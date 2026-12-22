@@ -122,12 +122,7 @@ public final class TradeEngine {
           deal);
     }
     deal.shop().holdings().remove(deal.quantity());
-    CompletableFuture<Optional<String>> delivery;
-    try {
-      delivery = deal.customer().holdings().addAsync(deal.quantity());
-    } catch (RuntimeException error) {
-      delivery = CompletableFuture.failedFuture(error);
-    }
+    var delivery = ledger(() -> deal.customer().holdings().addAsync(deal.quantity()));
     return delivery
         .handleAsync(
             (refusal, error) -> {

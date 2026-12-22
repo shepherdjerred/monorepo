@@ -1,6 +1,7 @@
 import * as promotion from "./promotion/index.ts";
 import * as stormNews from "./promotion/news.ts";
 import * as redditOutreach from "./promotion/reddit-outreach.ts";
+import { stormHomelabWorkflows } from "./homelab/storm-exports.ts";
 export const {
   runStormRedditOutreach,
   reconcileStormRedditReply,
@@ -12,7 +13,12 @@ export const {
   allocateStormPromotionAi,
   reportStormPromotion,
   reportStormPromotionAcceptance,
-} = { ...promotion, ...redditOutreach };
+  runStormPlotReconciliationWorkflow,
+  runStormFountainReconciliationWorkflow,
+  runStormSeasonalWorldReconciliationWorkflow,
+  stormSeasonalCalendar,
+  runRwfRecordingArchiveWorkflow,
+} = { ...promotion, ...redditOutreach, ...stormHomelabWorkflows };
 export const scanStormWeeklyNews = stormNews.scanStormWeeklyNews;
 export const publishStormWeeklyNews = stormNews.publishStormWeeklyNews;
 import * as canary from "./notification-canary.ts";
@@ -67,11 +73,6 @@ import type {
   CheckPrMergeConflictsInput,
 } from "#shared/schemas.ts";
 import { runZfsMaintenanceWorkflow as _runZfsMaintenanceWorkflow } from "./homelab/zfs-maintenance.ts";
-import { runStormPlotReconciliationWorkflow as reconcileStormPlots } from "./homelab/storm-plots.ts";
-import { runStormFountainReconciliationWorkflow as reconcileFountain } from "./homelab/storm-seasonal-fountain.ts";
-import { runStormSeasonalWorldReconciliationWorkflow as reconcileSeasonalWorld } from "./homelab/storm-seasonal-world.ts";
-import * as seasonal from "./homelab/storm-seasonal-calendar.ts";
-import { runRwfRecordingArchiveWorkflow as archiveRwfRecordings } from "./homelab/rwf-recording-archive.ts";
 import { runBugsinkHousekeepingWorkflow as _runBugsinkHousekeepingWorkflow } from "./bugsink.ts";
 import { runScoutImageGcWorkflow as _runScoutImageGcWorkflow } from "./scout/scout-image-gc.ts";
 import type {
@@ -244,12 +245,6 @@ export async function sleepAc(input?: SleepAutomationInput): Promise<void> {
   return _sleepAc(input);
 }
 export const runZfsMaintenanceWorkflow = () => _runZfsMaintenanceWorkflow();
-export const runStormPlotReconciliationWorkflow = () => reconcileStormPlots();
-export const runStormFountainReconciliationWorkflow = () => reconcileFountain();
-export const runStormSeasonalWorldReconciliationWorkflow = () =>
-  reconcileSeasonalWorld();
-export const stormSeasonalCalendar = seasonal.stormSeasonalCalendar;
-export const runRwfRecordingArchiveWorkflow = () => archiveRwfRecordings();
 export async function runBugsinkHousekeepingWorkflow(): Promise<void> {
   return _runBugsinkHousekeepingWorkflow();
 }

@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, expect, test } from "vitest";
-import type { SeasonalOverviewResponse } from "@shepherdjerred/storm-stats/shared/domain-contracts.ts";
+import type { SeasonalOverviewResponse } from "@shepherdjerred/storm-stats/shared/seasonal-contracts.ts";
 import { SEASONAL_API_PATH } from "@shepherdjerred/storm-stats/shared/routes.ts";
 import { ViewerRoleContext } from "@shepherdjerred/storm-stats/client/api.ts";
 import { SeasonalEventsPanel } from "./seasonal-panels.tsx";

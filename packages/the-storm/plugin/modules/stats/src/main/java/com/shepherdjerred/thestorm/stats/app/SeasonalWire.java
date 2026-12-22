@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.stats.app;
 
+import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import com.shepherdjerred.thestorm.core.players.PlayerNames;
 import com.shepherdjerred.thestorm.seasonal.app.SeasonalStatsRead;
 import com.shepherdjerred.thestorm.stats.domain.CombatClassifier;
@@ -21,30 +22,33 @@ public final class SeasonalWire {
 
   public record Standing(String uuid, String name, long value) {}
 
+  public record ActivityHeader(String id, String name, String kind) {}
+
+  public record ActivityTotals(long total, long target, int participants) {}
+
   public record ActivitySnapshot(
-      String id,
-      String name,
-      String kind,
-      long total,
-      long target,
-      int participants,
+      @JsonUnwrapped ActivityHeader header,
+      @JsonUnwrapped ActivityTotals totals,
       List<Standing> leaders) {
     public ActivitySnapshot {
       leaders = List.copyOf(leaders);
     }
   }
 
+  public record EventHeader(String id, String title, String theme, String currency) {}
+
+  public record EventWindow(String firstDay, String lastDay, boolean inGracePeriod) {}
+
   public record ActiveEventSnapshot(
-      String id,
-      String title,
-      String theme,
-      String currency,
-      String firstDay,
-      String lastDay,
-      boolean inGracePeriod,
+      @JsonUnwrapped EventHeader header,
+      @JsonUnwrapped EventWindow window,
       List<ActivitySnapshot> activities) {
     public ActiveEventSnapshot {
       activities = List.copyOf(activities);
+    }
+
+    public boolean inGracePeriod() {
+      return window.inGracePeriod();
     }
   }
 
@@ -65,13 +69,8 @@ public final class SeasonalWire {
         snapshot.activeEvents().stream()
             .map(event ->
                 new ActiveEventSnapshot(
-                    event.id(),
-                    event.title(),
-                    event.theme(),
-                    event.currency(),
-                    event.firstDay(),
-                    event.lastDay(),
-                    event.inGracePeriod(),
+                    new EventHeader(event.id(), event.title(), event.theme(), event.currency()),
+                    new EventWindow(event.firstDay(), event.lastDay(), event.inGracePeriod()),
                     event.activities().stream()
                         .map(activity -> toActivity(activity, names))
                         .toList()))
@@ -96,12 +95,11 @@ public final class SeasonalWire {
                     Math.max(0L, standing.value())))
             .toList();
     return new ActivitySnapshot(
-        activity.id(),
-        activity.name(),
-        activity.kind(),
-        Math.max(0L, activity.total()),
-        Math.max(0L, activity.target()),
-        Math.max(0, activity.participants()),
+        new ActivityHeader(activity.id(), activity.name(), activity.kind()),
+        new ActivityTotals(
+            Math.max(0L, activity.total()),
+            Math.max(0L, activity.target()),
+            Math.max(0, activity.participants())),
         leaders);
   }
 

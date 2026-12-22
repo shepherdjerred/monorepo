@@ -1,11 +1,25 @@
 import type { Database } from "bun:sqlite";
-import type { SeasonalOverviewResponse } from "@shepherdjerred/storm-stats/shared/domain-contracts.ts";
+import type { SeasonalOverviewResponse } from "@shepherdjerred/storm-stats/shared/seasonal-contracts.ts";
 import {
   parseSeasonalActiveEventsJson,
   parseSeasonalUpcomingEventsJson,
   type SeasonalStateRow,
 } from "@shepherdjerred/storm-stats/server/schema-domains.ts";
 import { loadSkinHashLookup } from "./skin-hashes.ts";
+
+const SEASONAL_STATE_DDL = `
+CREATE TABLE IF NOT EXISTS seasonal_state (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  captured_at TEXT NOT NULL,
+  time_zone TEXT NOT NULL,
+  active_events_json TEXT NOT NULL DEFAULT '[]',
+  upcoming_events_json TEXT NOT NULL DEFAULT '[]'
+);
+`;
+
+export function initializeSeasonalSchema(db: Database): void {
+  db.run(SEASONAL_STATE_DDL);
+}
 
 export function querySeasonalOverview(
   db: Database,

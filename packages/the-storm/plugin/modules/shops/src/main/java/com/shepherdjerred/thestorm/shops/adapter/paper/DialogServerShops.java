@@ -290,13 +290,15 @@ final class DialogServerShops implements ServerShops {
    */
   private record Pick(Visit visit, CatalogEntry entry) {}
 
+  private record TradeOrder(Direction direction, int lots) {}
+
+  private record TradeLabel(String itemName, String goods) {}
+
   private record TradePlan(
       Pick pick,
-      Direction direction,
-      int lots,
+      TradeOrder order,
       com.shepherdjerred.thestorm.shops.app.Holdings customerHoldings,
-      String itemName,
-      String goods) {}
+      TradeLabel label) {}
 
   private void trade(Player player, Pick pick, Direction direction, Optional<Integer> lots) {
     var entry = pick.entry();
@@ -325,11 +327,11 @@ final class DialogServerShops implements ServerShops {
                 player,
                 new TradePlan(
                     pick,
-                    direction,
-                    lots.orElseThrow(),
+                    new TradeOrder(direction, lots.orElseThrow()),
                     offer.customerHoldings(player),
-                    offer.displayName(),
-                    entryGoods(entry, lots.orElseThrow(), offer.displayName())));
+                    new TradeLabel(
+                        offer.displayName(),
+                        entryGoods(entry, lots.orElseThrow(), offer.displayName()))));
           });
       return;
     }
@@ -338,23 +340,23 @@ final class DialogServerShops implements ServerShops {
         player,
         new TradePlan(
             pick,
-            direction,
-            lots.orElseThrow(),
+            new TradeOrder(direction, lots.orElseThrow()),
             InventoryHoldings.ofPlayer(
                 player.getServer(),
                 player.getUniqueId(),
                 ItemStack.of(material),
                 ShopBlocks.locationOf(player)),
-            ItemNames.pretty(entry.itemKey()),
-            ShopTexts.goods(entry.quantity() * lots.orElseThrow(), entry.itemKey())));
+            new TradeLabel(
+                ItemNames.pretty(entry.itemKey()),
+                ShopTexts.goods(entry.quantity() * lots.orElseThrow(), entry.itemKey()))));
   }
 
   private void executeTrade(Player player, TradePlan plan) {
     var pick = plan.pick();
     var catalog = pick.visit().catalog();
     var entry = pick.entry();
-    var direction = plan.direction();
-    var lots = plan.lots();
+    var direction = plan.order().direction();
+    var lots = plan.order().lots();
     var order =
         new CatalogTrades.Order(
             catalog, entry, direction, lots, customer(player), plan.customerHoldings());
@@ -368,8 +370,8 @@ final class DialogServerShops implements ServerShops {
               texts,
               new Replies.Outcome(
                   outcome,
-                  plan.itemName(),
-                  paid -> texts.completed(direction, plan.goods(), paid, catalog.name())));
+                  plan.label().itemName(),
+                  paid -> texts.completed(direction, plan.label().goods(), paid, catalog.name())));
           if (outcome instanceof TradeOutcome.Completed(var receipt)) {
             analytics.interaction(
                 player.getUniqueId(),

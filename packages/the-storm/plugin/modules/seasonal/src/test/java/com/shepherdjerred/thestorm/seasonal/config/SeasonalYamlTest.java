@@ -49,7 +49,7 @@ final class SeasonalYamlTest {
               schedule: {type: daily, visitsPerDay: 1}
               spawnRadius: 64
               doors:
-                - {east: 1, up: 0, south: 0, material: OAK_DOOR, label: "Test Door", hint: "Near Spawn"}
+                - {offset: {east: 1, up: 0, south: 0}, material: OAK_DOOR, guide: {label: "Test Door", hint: "Near Spawn"}}
               outcomes:
                 - {kind: TREAT, weight: 1, reward: {type: item, material: BREAD, amount: 1}}
             - type: goal
@@ -205,9 +205,9 @@ final class SeasonalYamlTest {
     assertThat(SeasonalYaml.parse("seasonal.yml", advent).isOk()).isTrue();
     var crowded =
         advent.replace(
-            "- {east: 1, up: 0, south: 0, material: OAK_DOOR, label: \"Test Door\", hint: \"Near Spawn\"}",
-            "- {east: 1, up: 0, south: 0, material: OAK_DOOR, label: \"Test Door\", hint: \"Near Spawn\"}\n"
-                + "          - {east: 2, up: 0, south: 0, material: OAK_DOOR, label: \"Door Two\", hint: \"East of Spawn\"}");
+            "- {offset: {east: 1, up: 0, south: 0}, material: OAK_DOOR, guide: {label: \"Test Door\", hint: \"Near Spawn\"}}",
+            "- {offset: {east: 1, up: 0, south: 0}, material: OAK_DOOR, guide: {label: \"Test Door\", hint: \"Near Spawn\"}}\n"
+                + "          - {offset: {east: 2, up: 0, south: 0}, material: OAK_DOOR, guide: {label: \"Door Two\", hint: \"East of Spawn\"}}");
     assertRejected(crowded);
   }
 

@@ -73,13 +73,11 @@ final class SeasonalStatsService implements SeasonalStatsRead {
     }
     return listFuture.thenApply(activities ->
         new ActiveEvent(
-            event.id(),
-            event.title(),
-            event.theme(),
-            event.currency(),
-            running.occurrence().first().toString(),
-            running.occurrence().last().toString(),
-            entry.grace(),
+            new EventMeta(event.id(), event.title(), event.theme(), event.currency()),
+            new EventWindow(
+                running.occurrence().first().toString(),
+                running.occurrence().last().toString(),
+                entry.grace()),
             activities));
   }
 
@@ -118,12 +116,8 @@ final class SeasonalStatsService implements SeasonalStatsRead {
             })
             .toList();
     return new ActivitySnapshot(
-        activity.id(),
-        activity.name(),
-        kind,
-        summary.total(),
-        target,
-        summary.participants(),
+        new ActivityMeta(activity.id(), activity.name(), kind),
+        new ActivityMetrics(summary.total(), target, summary.participants()),
         leaders);
   }
 

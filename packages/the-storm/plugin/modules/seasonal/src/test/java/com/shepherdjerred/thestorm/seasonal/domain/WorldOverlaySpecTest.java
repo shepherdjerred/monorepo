@@ -19,10 +19,13 @@ final class WorldOverlaySpecTest {
       Path.of("../../../server/owned/plugins/TheStorm/winter-vigil-fountain.json");
 
   private static final WorldOverlaySpec.Box BOUNDS =
-      new WorldOverlaySpec.Box(-100, 50, -210, 150, 120, 100);
+      new WorldOverlaySpec.Box(
+          new WorldOverlaySpec.Pos(-100, 50, -210), new WorldOverlaySpec.Pos(150, 120, 100));
   private static final WorldOverlaySpec.NamedBox FOUNTAIN =
       new WorldOverlaySpec.NamedBox(
-          "winter-vigil-fountain", new WorldOverlaySpec.Box(-6, 62, -6, 6, 77, 6));
+          "winter-vigil-fountain",
+          new WorldOverlaySpec.Box(
+              new WorldOverlaySpec.Pos(-6, 62, -6), new WorldOverlaySpec.Pos(6, 77, 6)));
 
   @Test
   void shippedWinterOverlaysLoadCleanlyAreDisjointAndRespectFountainAndParcels() {
@@ -61,21 +64,18 @@ final class WorldOverlaySpecTest {
       assertThat(snowPositions).doesNotContain(b.x() + "," + b.y() + "," + b.z());
     }
 
-    // Verify neither overlay touches the Winter Vigil fountain prism (blocks or biomes).
+    // Verify neither overlay touches the Winter Vigil fountain prism (blocks or 4x4x4 biome cells).
     var fountain = ConfigFiles.load(FOUNTAIN_FILE, FountainLayout.class);
     var fountainBox =
         new WorldOverlaySpec.Box(
-            fountain.first().x(),
-            fountain.first().y(),
-            fountain.first().z(),
-            fountain.last().x(),
-            fountain.last().y(),
-            fountain.last().z());
+            new WorldOverlaySpec.Pos(
+                fountain.first().x(), fountain.first().y(), fountain.first().z()),
+            new WorldOverlaySpec.Pos(
+                fountain.last().x(), fountain.last().y(), fountain.last().z()));
     for (var overlay : overlays) {
       assertThat(overlay.blocks()).noneMatch(b -> fountainBox.contains(b.x(), b.y(), b.z()));
       assertThat(overlay.biomes())
           .noneMatch(c -> fountainBox.intersectsColumn(c.x(), c.z(), c.minY(), c.maxY()));
-      // Verify exclusions include all 12 North Market rental parcels.
       assertThat(overlay.exclusions())
           .extracting(WorldOverlaySpec.NamedBox::name)
           .contains(
@@ -90,18 +90,23 @@ final class WorldOverlaySpecTest {
   void acceptsValidDisjointBlocksAndBiomesAndEvaluatesCrossYearWindow() {
     var spec =
         new WorldOverlaySpec(
-            "spawn-winter-snow",
-            "world",
-            true,
-            "12-21",
-            "01-24",
-            true,
-            BOUNDS,
-            List.of(FOUNTAIN),
-            List.of("minecraft:air", "minecraft:snow[layers=1]"),
-            List.of(new WorldOverlaySpec.BlockDelta(10, 65, 10, 0, 1)),
-            List.of("minecraft:plains", "minecraft:snowy_taiga"),
-            List.of(new WorldOverlaySpec.BiomeColumn(12, 12, 60, 100, 0, 1)));
+            new WorldOverlaySpec.Meta("spawn-winter-snow", "world", true, true),
+            new WorldOverlaySpec.Window("12-21", "01-24"),
+            new WorldOverlaySpec.Region(BOUNDS, List.of(FOUNTAIN)),
+            new WorldOverlaySpec.Layers(
+                new WorldOverlaySpec.BlockLayer(
+                    List.of("minecraft:air", "minecraft:snow[layers=1]"),
+                    List.of(
+                        new WorldOverlaySpec.BlockDelta(
+                            new WorldOverlaySpec.Pos(10, 65, 10), 0, 1))),
+                new WorldOverlaySpec.BiomeLayer(
+                    List.of("minecraft:plains", "minecraft:snowy_taiga"),
+                    List.of(
+                        new WorldOverlaySpec.BiomeColumn(
+                            12,
+                            12,
+                            new WorldOverlaySpec.YRange(60, 100),
+                            new WorldOverlaySpec.PalettePair(0, 1))))));
 
     assertThat(spec.activeOn(LocalDate.of(2026, 12, 20))).isFalse();
     assertThat(spec.activeOn(LocalDate.of(2026, 12, 21))).isTrue();
@@ -111,37 +116,40 @@ final class WorldOverlaySpecTest {
 
   @Test
   void rejectsBlockOrBiomeCellOverlappingExclusionPrism() {
+    var meta = new WorldOverlaySpec.Meta("spawn-winter-snow", "world", true, true);
+    var window = new WorldOverlaySpec.Window("12-21", "01-24");
+    var region = new WorldOverlaySpec.Region(BOUNDS, List.of(FOUNTAIN));
+
     assertThatThrownBy(() ->
             new WorldOverlaySpec(
-                "spawn-winter-snow",
-                "world",
-                true,
-                "12-21",
-                "01-24",
-                true,
-                BOUNDS,
-                List.of(FOUNTAIN),
-                List.of("minecraft:air", "minecraft:snow[layers=1]"),
-                List.of(new WorldOverlaySpec.BlockDelta(0, 65, 0, 0, 1)),
-                List.of(),
-                List.of()))
+                meta,
+                window,
+                region,
+                new WorldOverlaySpec.Layers(
+                    new WorldOverlaySpec.BlockLayer(
+                        List.of("minecraft:air", "minecraft:snow[layers=1]"),
+                        List.of(
+                            new WorldOverlaySpec.BlockDelta(
+                                new WorldOverlaySpec.Pos(0, 65, 0), 0, 1))),
+                    new WorldOverlaySpec.BiomeLayer(List.of(), List.of()))))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessageContaining("winter-vigil-fountain");
 
     assertThatThrownBy(() ->
             new WorldOverlaySpec(
-                "spawn-winter-snow",
-                "world",
-                true,
-                "12-21",
-                "01-24",
-                true,
-                BOUNDS,
-                List.of(FOUNTAIN),
-                List.of(),
-                List.of(),
-                List.of("minecraft:plains", "minecraft:snowy_taiga"),
-                List.of(new WorldOverlaySpec.BiomeColumn(0, 0, 60, 80, 0, 1))))
+                meta,
+                window,
+                region,
+                new WorldOverlaySpec.Layers(
+                    new WorldOverlaySpec.BlockLayer(List.of(), List.of()),
+                    new WorldOverlaySpec.BiomeLayer(
+                        List.of("minecraft:plains", "minecraft:snowy_taiga"),
+                        List.of(
+                            new WorldOverlaySpec.BiomeColumn(
+                                0,
+                                0,
+                                new WorldOverlaySpec.YRange(60, 80),
+                                new WorldOverlaySpec.PalettePair(0, 1)))))))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessageContaining("winter-vigil-fountain");
 
@@ -149,18 +157,19 @@ final class WorldOverlaySpecTest {
     // z=-6..6.
     assertThatThrownBy(() ->
             new WorldOverlaySpec(
-                "spawn-winter-snow",
-                "world",
-                true,
-                "12-21",
-                "01-24",
-                true,
-                BOUNDS,
-                List.of(FOUNTAIN),
-                List.of(),
-                List.of(),
-                List.of("minecraft:plains", "minecraft:snowy_taiga"),
-                List.of(new WorldOverlaySpec.BiomeColumn(-5, -8, 60, 80, 0, 1))))
+                meta,
+                window,
+                region,
+                new WorldOverlaySpec.Layers(
+                    new WorldOverlaySpec.BlockLayer(List.of(), List.of()),
+                    new WorldOverlaySpec.BiomeLayer(
+                        List.of("minecraft:plains", "minecraft:snowy_taiga"),
+                        List.of(
+                            new WorldOverlaySpec.BiomeColumn(
+                                -5,
+                                -8,
+                                new WorldOverlaySpec.YRange(60, 80),
+                                new WorldOverlaySpec.PalettePair(0, 1)))))))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessageContaining("winter-vigil-fountain");
   }

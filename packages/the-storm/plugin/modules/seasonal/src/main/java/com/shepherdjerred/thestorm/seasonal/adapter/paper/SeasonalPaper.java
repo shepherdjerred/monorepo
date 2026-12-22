@@ -118,8 +118,8 @@ public final class SeasonalPaper implements Listener {
     var giver =
         new RewardGiver(
             new RewardGiver.Ports(
-                services.find(Wallets.class),
-                services.find(MoneyFormatter.class),
+                new RewardGiver.EconomyPorts(
+                    services.find(Wallets.class), services.find(MoneyFormatter.class)),
                 services.find(SpellScrolls.class),
                 services.find(StormShards.class),
                 services.find(TitleGrants.class)));

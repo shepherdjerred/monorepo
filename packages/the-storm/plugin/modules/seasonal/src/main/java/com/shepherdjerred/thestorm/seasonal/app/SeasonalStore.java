@@ -191,7 +191,17 @@ public interface SeasonalStore {
     }
   }
 
+  /** Swept counts for a seasonal currency expiration pass. */
+  record SweepStats(int playersSwept, long totalExpired) {}
+
   /** Audit record for one post-event currency expiration sweep. */
-  record CurrencyExpiration(
-      String eventId, int year, int playersSwept, long totalExpired, Instant at) {}
+  record CurrencyExpiration(String eventId, int year, SweepStats stats, Instant at) {
+    public int playersSwept() {
+      return stats.playersSwept();
+    }
+
+    public long totalExpired() {
+      return stats.totalExpired();
+    }
+  }
 }

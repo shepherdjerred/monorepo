@@ -273,8 +273,7 @@ final class SeasonalCurrencyExpiry {
         new SeasonalStore.CurrencyExpiration(
             event.id(),
             occurrence.year(),
-            totals.players(),
-            totals.amount(),
+            new SeasonalStore.SweepStats(totals.players(), totals.amount()),
             runtime.time().instant());
     var _ =
         runtime

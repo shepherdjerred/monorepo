@@ -12,10 +12,10 @@ import type {
   MinigamesOverviewResponse,
   ProgressionOverviewResponse,
   RwfMatchDetailResponse,
-  SeasonalOverviewResponse,
   ServerHealthResponse,
   ServerHealthWindow,
 } from "@shepherdjerred/storm-stats/shared/domain-contracts.ts";
+import type { SeasonalOverviewResponse } from "@shepherdjerred/storm-stats/shared/seasonal-contracts.ts";
 import type {
   GameplayOverviewResponse,
   PvpOverviewResponse,

@@ -92,7 +92,11 @@ final class EffectRunner {
         wiring
             .rewards()
             .payCurrency(
-                new Rewards.CurrencyPayment(effect, player, currency, amount, "quest:" + quest)));
+                new Rewards.CurrencyPayment(
+                    effect,
+                    player,
+                    new Rewards.CurrencyAmount(currency, amount),
+                    "quest:" + quest)));
   }
 
   private CompletableFuture<Boolean> settlePayment(

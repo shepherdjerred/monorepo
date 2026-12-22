@@ -176,29 +176,17 @@ function registerV1ReadRoutes(
       : c.json(profile, 200);
   });
 
-  app.get("/api/v1/pvp", (c) =>
-    c.json(deps.store.getPvpOverview(nowFn()), 200),
-  );
-
-  app.get("/api/v1/gameplay", (c) =>
-    c.json(deps.store.getGameplayOverview(nowFn()), 200),
-  );
-
-  app.get("/api/v1/progression", (c) =>
-    c.json(deps.store.getProgressionOverview(nowFn()), 200),
-  );
-
-  app.get(SEASONAL_API_PATH, (c) =>
-    c.json(deps.store.getSeasonalOverview(nowFn()), 200),
-  );
-
-  app.get("/api/v1/economy", (c) =>
-    c.json(deps.store.getEconomyOverview(nowFn()), 200),
-  );
-
-  app.get("/api/v1/minigames", (c) =>
-    c.json(deps.store.getMinigamesOverview(nowFn()), 200),
-  );
+  const overviewRoutes: readonly [string, (now: Date) => unknown][] = [
+    ["/api/v1/pvp", (now) => deps.store.getPvpOverview(now)],
+    ["/api/v1/gameplay", (now) => deps.store.getGameplayOverview(now)],
+    ["/api/v1/progression", (now) => deps.store.getProgressionOverview(now)],
+    [SEASONAL_API_PATH, (now) => deps.store.getSeasonalOverview(now)],
+    ["/api/v1/economy", (now) => deps.store.getEconomyOverview(now)],
+    ["/api/v1/minigames", (now) => deps.store.getMinigamesOverview(now)],
+  ];
+  for (const [path, query] of overviewRoutes) {
+    app.get(path, (c) => c.json(query(nowFn()), 200));
+  }
 
   app.get("/api/v1/minigames/rwf/matches/:id", (c) => {
     const match = deps.store.getRwfMatchDetail(c.req.param("id"), nowFn());

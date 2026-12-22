@@ -21,9 +21,9 @@ import {
   MinigamesOverviewResponseSchema,
   ProgressionOverviewResponseSchema,
   RwfMatchDetailResponseSchema,
-  SeasonalOverviewResponseSchema,
   ServerHealthResponseSchema,
 } from "@shepherdjerred/storm-stats/shared/domain-contracts.ts";
+import { SeasonalOverviewResponseSchema } from "@shepherdjerred/storm-stats/shared/seasonal-contracts.ts";
 import { PvpOverviewResponseSchema } from "@shepherdjerred/storm-stats/shared/gameplay-contract.ts";
 import {
   ADVANCEMENT_NAMESPACES,
@@ -47,11 +47,6 @@ import {
   RwfMapSnapshotSchema,
   RwfMatchPlayerSchema,
   SHARD_OUTCOMES,
-  SeasonalActiveEventSnapshotSchema,
-  SeasonalActivitySnapshotSchema,
-  SeasonalSnapshotSchema,
-  SeasonalStandingSnapshotSchema,
-  SeasonalUpcomingEventSnapshotSchema,
   ServerHealthSnapshotSchema,
   ShopMarketItemSnapshotSchema,
   ShopMarketSnapshotSchema,
@@ -63,6 +58,13 @@ import {
   WorldHealthSnapshotSchema,
   type ServerHealthSnapshot,
 } from "@shepherdjerred/storm-stats/shared/ingest-domain-schemas.ts";
+import {
+  SeasonalActiveEventSnapshotSchema,
+  SeasonalActivitySnapshotSchema,
+  SeasonalSnapshotSchema,
+  SeasonalStandingSnapshotSchema,
+  SeasonalUpcomingEventSnapshotSchema,
+} from "@shepherdjerred/storm-stats/shared/ingest-seasonal-schemas.ts";
 import {
   AdvancementUnlockedEventSchema,
   ArenaRunCompletedEventSchema,

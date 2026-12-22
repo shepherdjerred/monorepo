@@ -54,9 +54,15 @@ final class SeasonalWorldOverlay implements Listener {
 
   private record Marker(NamespacedKey key, NamespacedKey biomeBackupKey, String appliedValue) {}
 
-  private record BlockChange(int x, int y, int z, BlockData original, BlockData overlay) {}
+  private record BlockPos(int x, int y, int z) {}
 
-  private record BiomeChange(int x, int z, int minY, int maxY, Biome original, Biome overlay) {}
+  private record BlockChange(BlockPos pos, BlockData original, BlockData overlay) {}
+
+  private record YRange(int min, int max) {}
+
+  private record BiomePair(Biome original, Biome overlay) {}
+
+  private record BiomeChange(int x, int z, YRange y, BiomePair biomes) {}
 
   private record ChunkEdits(List<BlockChange> blocks, List<BiomeChange> biomes) {}
 
@@ -104,9 +110,7 @@ final class SeasonalWorldOverlay implements Listener {
           .blocks()
           .add(
               new BlockChange(
-                  delta.x(),
-                  delta.y(),
-                  delta.z(),
+                  new BlockPos(delta.x(), delta.y(), delta.z()),
                   blockPalette.get(delta.original()),
                   blockPalette.get(delta.overlay())));
     }
@@ -119,10 +123,9 @@ final class SeasonalWorldOverlay implements Listener {
               new BiomeChange(
                   col.x(),
                   col.z(),
-                  col.minY(),
-                  col.maxY(),
-                  biomePalette.get(col.original()),
-                  biomePalette.get(col.overlay())));
+                  new YRange(col.minY(), col.maxY()),
+                  new BiomePair(
+                      biomePalette.get(col.original()), biomePalette.get(col.overlay()))));
     }
     var markerId = "seasonal_overlay_" + spec.id().replace('-', '_');
     var marker =
@@ -361,14 +364,14 @@ final class SeasonalWorldOverlay implements Listener {
     if (!pdc.has(overlay.marker().biomeBackupKey(), PersistentDataType.STRING)) {
       var saved = new ArrayList<String>(biomes.size());
       for (var col : biomes) {
-        saved.add(world.getBiome(col.x(), col.minY(), col.z()).getKey().asString());
+        saved.add(world.getBiome(col.x(), col.y().min(), col.z()).getKey().asString());
       }
       pdc.set(
           overlay.marker().biomeBackupKey(), PersistentDataType.STRING, String.join(",", saved));
     }
     for (var col : biomes) {
-      for (int y = col.minY(); y <= col.maxY(); y += 4) {
-        world.setBiome(col.x(), y, col.z(), col.overlay());
+      for (int y = col.y().min(); y <= col.y().max(); y += 4) {
+        world.setBiome(col.x(), y, col.z(), col.biomes().overlay());
       }
     }
   }
@@ -386,9 +389,9 @@ final class SeasonalWorldOverlay implements Listener {
     var saved = raw == null || raw.isEmpty() ? new String[0] : raw.split(",");
     for (int i = 0; i < biomes.size(); i++) {
       var col = biomes.get(i);
-      var target =
-          i < saved.length ? resolveOrFallback(registry, saved[i], col.original()) : col.original();
-      for (int y = col.minY(); y <= col.maxY(); y += 4) {
+      var original = col.biomes().original();
+      var target = i < saved.length ? resolveOrFallback(registry, saved[i], original) : original;
+      for (int y = col.y().min(); y <= col.y().max(); y += 4) {
         world.setBiome(col.x(), y, col.z(), target);
       }
     }
@@ -407,7 +410,8 @@ final class SeasonalWorldOverlay implements Listener {
   private static void applyBlocks(Chunk chunk, List<BlockChange> blocks, boolean apply) {
     for (var change : blocks) {
       var target = apply ? change.overlay() : change.original();
-      chunk.getBlock(change.x() & 15, change.y(), change.z() & 15).setBlockData(target, false);
+      var pos = change.pos();
+      chunk.getBlock(pos.x() & 15, pos.y(), pos.z() & 15).setBlockData(target, false);
     }
   }
 

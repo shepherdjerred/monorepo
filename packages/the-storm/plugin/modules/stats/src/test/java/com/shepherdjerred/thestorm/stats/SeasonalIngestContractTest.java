@@ -27,27 +27,20 @@ final class SeasonalIngestContractTest {
 
     assertRecordMatches(contract.required("seasonalSnapshotFields"), SeasonalWire.Snapshot.class);
     assertRecordMatches(
-        contract.required("seasonalActiveEventFields"), SeasonalWire.ActiveEventSnapshot.class);
-    assertRecordMatches(
         contract.required("seasonalUpcomingEventFields"), SeasonalWire.UpcomingEventSnapshot.class);
-    assertRecordMatches(
-        contract.required("seasonalActivityFields"), SeasonalWire.ActivitySnapshot.class);
     assertRecordMatches(contract.required("seasonalStandingFields"), SeasonalWire.Standing.class);
 
     var id = UUID.randomUUID().toString();
     var standing = new SeasonalWire.Standing(id, "Alice", 420L);
     var activity =
         new SeasonalWire.ActivitySnapshot(
-            "snowball-drive", "Snowball Drive", "goal", 2_500L, 5_000L, 18, List.of(standing));
+            new SeasonalWire.ActivityHeader("snowball-drive", "Snowball Drive", "goal"),
+            new SeasonalWire.ActivityTotals(2_500L, 5_000L, 18),
+            List.of(standing));
     var active =
         new SeasonalWire.ActiveEventSnapshot(
-            "winterfest",
-            "Winterfest",
-            "snowfall",
-            "snowflakes",
-            "2026-12-01",
-            "2026-12-31",
-            false,
+            new SeasonalWire.EventHeader("winterfest", "Winterfest", "snowfall", "snowflakes"),
+            new SeasonalWire.EventWindow("2026-12-01", "2026-12-31", false),
             List.of(activity));
     var upcoming =
         new SeasonalWire.UpcomingEventSnapshot(

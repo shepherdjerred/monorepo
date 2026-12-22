@@ -232,18 +232,19 @@ final class SeasonalUpgradesTest {
 
     var spec =
         new WorldOverlaySpec(
-            "spawn-winter-snow",
-            "world",
-            false,
-            "12-21",
-            "01-24",
-            true,
-            new WorldOverlaySpec.Box(-20, 50, -20, 20, 80, 20),
-            List.of(),
-            List.of("minecraft:air", "minecraft:snow_block"),
-            List.of(new WorldOverlaySpec.BlockDelta(10, 65, 10, 0, 1)),
-            List.of(),
-            List.of());
+            new WorldOverlaySpec.Meta("spawn-winter-snow", "world", false, true),
+            new WorldOverlaySpec.Window("12-21", "01-24"),
+            new WorldOverlaySpec.Region(
+                new WorldOverlaySpec.Box(
+                    new WorldOverlaySpec.Pos(-20, 50, -20), new WorldOverlaySpec.Pos(20, 80, 20)),
+                List.of()),
+            new WorldOverlaySpec.Layers(
+                new WorldOverlaySpec.BlockLayer(
+                    List.of("minecraft:air", "minecraft:snow_block"),
+                    List.of(
+                        new WorldOverlaySpec.BlockDelta(
+                            new WorldOverlaySpec.Pos(10, 65, 10), 0, 1))),
+                new WorldOverlaySpec.BiomeLayer(List.of(), List.of())));
     var overlay = SeasonalWorldOverlay.create(runtime, new ChunkTickets(plugin), List.of(spec));
 
     overlay.reconcileLoaded();

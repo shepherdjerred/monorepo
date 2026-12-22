@@ -21,32 +21,77 @@ public interface SeasonalStatsRead {
     }
   }
 
-  record ActiveEvent(
-      String id,
-      String title,
-      String theme,
-      String currency,
-      String firstDay,
-      String lastDay,
-      boolean inGracePeriod,
-      List<ActivitySnapshot> activities) {
+  record EventMeta(String id, String title, String theme, String currency) {}
+
+  record EventWindow(String firstDay, String lastDay, boolean inGracePeriod) {}
+
+  record ActiveEvent(EventMeta meta, EventWindow window, List<ActivitySnapshot> activities) {
     public ActiveEvent {
       activities = List.copyOf(activities);
+    }
+
+    public String id() {
+      return meta.id();
+    }
+
+    public String title() {
+      return meta.title();
+    }
+
+    public String theme() {
+      return meta.theme();
+    }
+
+    public String currency() {
+      return meta.currency();
+    }
+
+    public String firstDay() {
+      return window.firstDay();
+    }
+
+    public String lastDay() {
+      return window.lastDay();
+    }
+
+    public boolean inGracePeriod() {
+      return window.inGracePeriod();
     }
   }
 
   record UpcomingEvent(String id, String title, String firstDay, String lastDay) {}
 
-  record ActivitySnapshot(
-      String id,
-      String name,
-      String kind,
-      long total,
-      long target,
-      int participants,
-      List<Standing> leaders) {
+  record ActivityMeta(String id, String name, String kind) {}
+
+  record ActivityMetrics(long total, long target, int participants) {}
+
+  record ActivitySnapshot(ActivityMeta meta, ActivityMetrics metrics, List<Standing> leaders) {
     public ActivitySnapshot {
       leaders = List.copyOf(leaders);
+    }
+
+    public String id() {
+      return meta.id();
+    }
+
+    public String name() {
+      return meta.name();
+    }
+
+    public String kind() {
+      return meta.kind();
+    }
+
+    public long total() {
+      return metrics.total();
+    }
+
+    public long target() {
+      return metrics.target();
+    }
+
+    public int participants() {
+      return metrics.participants();
     }
   }
 

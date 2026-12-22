@@ -35,10 +35,12 @@ import org.bukkit.inventory.ItemStack;
  */
 final class RewardGiver {
 
+  /** Optional economy ports (wallet ledger + configured currency formatter). */
+  record EconomyPorts(Optional<Wallets> wallets, Optional<MoneyFormatter> money) {}
+
   /** The optional modules rewards are paid through. */
   record Ports(
-      Optional<Wallets> wallets,
-      Optional<MoneyFormatter> money,
+      EconomyPorts economy,
       Optional<SpellScrolls> scrolls,
       Optional<StormShards> shards,
       Optional<TitleGrants> titles) {
@@ -47,7 +49,15 @@ final class RewardGiver {
         Optional<SpellScrolls> scrolls,
         Optional<StormShards> shards,
         Optional<TitleGrants> titles) {
-      this(wallets, Optional.empty(), scrolls, shards, titles);
+      this(new EconomyPorts(wallets, Optional.empty()), scrolls, shards, titles);
+    }
+
+    Optional<Wallets> wallets() {
+      return economy.wallets();
+    }
+
+    Optional<MoneyFormatter> money() {
+      return economy.money();
     }
   }
 

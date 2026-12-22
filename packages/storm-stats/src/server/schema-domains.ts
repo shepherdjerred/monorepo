@@ -1,19 +1,21 @@
 import { z } from "zod";
 import {
   EconomySummarySnapshotSchema,
-  SeasonalActiveEventSnapshotSchema,
-  SeasonalUpcomingEventSnapshotSchema,
   ServerHealthSnapshotSchema,
   ShopMarketItemSnapshotSchema,
   ShopMerchantSnapshotSchema,
   WorldHealthSnapshotSchema,
   type EconomySummarySnapshot,
-  type SeasonalActiveEventSnapshot,
-  type SeasonalUpcomingEventSnapshot,
   type ShopMarketItemSnapshot,
   type ShopMerchantSnapshot,
   type WorldHealthSnapshot,
 } from "@shepherdjerred/storm-stats/shared/ingest-domain-schemas.ts";
+import {
+  SeasonalActiveEventSnapshotSchema,
+  SeasonalUpcomingEventSnapshotSchema,
+  type SeasonalActiveEventSnapshot,
+  type SeasonalUpcomingEventSnapshot,
+} from "@shepherdjerred/storm-stats/shared/ingest-seasonal-schemas.ts";
 
 const SignedIntRecordSchema = z.record(z.string(), z.number().int());
 const WorldHealthArraySchema = z.array(WorldHealthSnapshotSchema);

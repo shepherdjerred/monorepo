@@ -50,7 +50,7 @@ public final class WorldOverlayFiles {
     } catch (IOException e) {
       throw new IllegalStateException("Could not read seasonal overlay: " + file, e);
     }
-    return switch (StrictYaml.parse(file.toString(), json, WorldOverlaySpec.class)) {
+    return switch (StrictYaml.parseJson(file.toString(), json, WorldOverlaySpec.class)) {
       case Result.Ok<WorldOverlaySpec, List<Problem>>(var value) -> value;
       case Result.Err<WorldOverlaySpec, List<Problem>>(var problems) ->
           throw new IllegalStateException(

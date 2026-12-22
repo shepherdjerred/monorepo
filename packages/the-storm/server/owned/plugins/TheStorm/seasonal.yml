@@ -347,28 +347,31 @@ events:
         spawnRadius: 128
         doors:
           - {
-              east: 18,
-              up: -2,
-              south: 7,
+              offset: { east: 18, up: -2, south: 7 },
               material: SPRUCE_DOOR,
-              label: "East Market Square",
-              hint: "East of the Spawn Fountain, beside Pip and Justy's stalls.",
+              guide:
+                {
+                  label: "East Market Square",
+                  hint: "East of the Spawn Fountain, beside Pip and Justy's stalls.",
+                },
             }
           - {
-              east: -7,
-              up: 2,
-              south: -52,
+              offset: { east: -7, up: 2, south: -52 },
               material: OAK_DOOR,
-              label: "North Road Gatehouse",
-              hint: "Follow the north road past the square to Mason's shelter and the North Watch.",
+              guide:
+                {
+                  label: "North Road Gatehouse",
+                  hint: "Follow the north road past the square to Mason's shelter and the North Watch.",
+                },
             }
           - {
-              east: -49,
-              up: 5,
-              south: 24,
+              offset: { east: -49, up: 5, south: 24 },
               material: SPRUCE_DOOR,
-              label: "The Smithy",
-              hint: "Southwest of the plaza at Thomas the Blacksmith's forge door.",
+              guide:
+                {
+                  label: "The Smithy",
+                  hint: "Southwest of the plaza at Thomas the Blacksmith's forge door.",
+                },
             }
         outcomes:
           - { kind: TREAT, weight: 45, reward: { type: tokens, amount: 3 } }
@@ -662,92 +665,103 @@ events:
         spawnRadius: 128
         doors:
           - {
-              east: -7,
-              up: 2,
-              south: -52,
+              offset: { east: -7, up: 2, south: -52 },
               material: OAK_DOOR,
-              label: "North Road Gatehouse",
-              hint: "Follow the north road past the square to Mason's shelter and the North Watch.",
+              guide:
+                {
+                  label: "North Road Gatehouse",
+                  hint: "Follow the north road past the square to Mason's shelter and the North Watch.",
+                },
             }
           - {
-              east: -28,
-              up: 7,
-              south: -34,
+              offset: { east: -28, up: 7, south: -34 },
               material: SPRUCE_DOOR,
-              label: "Wizard's Tower",
-              hint: "Up the northwest hillside by Lynn and Walter's tower study.",
+              guide:
+                {
+                  label: "Wizard's Tower",
+                  hint: "Up the northwest hillside by Lynn and Walter's tower study.",
+                },
             }
           - {
-              east: -4,
-              up: 2,
-              south: -41,
+              offset: { east: -4, up: 2, south: -41 },
               material: JUNGLE_DOOR,
-              label: "North Road Cabin",
-              hint: "Along the northern road just south of the North Watch gatehouse.",
+              guide:
+                {
+                  label: "North Road Cabin",
+                  hint: "Along the northern road just south of the North Watch gatehouse.",
+                },
             }
           - {
-              east: -55,
-              up: 4,
-              south: -4,
+              offset: { east: -55, up: 4, south: -4 },
               material: SPRUCE_DOOR,
-              label: "Engineer's Workshop",
-              hint: "Due west of Spawn up the lane toward the West Watch and Rowan's workshop.",
+              guide:
+                {
+                  label: "Engineer's Workshop",
+                  hint: "Due west of Spawn up the lane toward the West Watch and Rowan's workshop.",
+                },
             }
           - {
-              east: -76,
-              up: 4,
-              south: 22,
+              offset: { east: -76, up: 4, south: 22 },
               material: OAK_DOOR,
-              label: "The Bakery",
-              hint: "Far southwest past the smithy where Bobert and Malachi bake.",
+              guide:
+                {
+                  label: "The Bakery",
+                  hint: "Far southwest past the smithy where Bobert and Malachi bake.",
+                },
             }
           - {
-              east: -49,
-              up: 5,
-              south: 24,
+              offset: { east: -49, up: 5, south: 24 },
               material: SPRUCE_DOOR,
-              label: "The Smithy",
-              hint: "Southwest of the plaza at Thomas the Blacksmith's forge door.",
+              guide:
+                {
+                  label: "The Smithy",
+                  hint: "Southwest of the plaza at Thomas the Blacksmith's forge door.",
+                },
             }
           - {
-              east: -8,
-              up: -2,
-              south: 43,
+              offset: { east: -8, up: -2, south: 43 },
               material: SPRUCE_DOOR,
-              label: "Butcher's Lane",
-              hint: "South of the fountain along the tavern road near Cade and Bram's smokehouse.",
+              guide:
+                {
+                  label: "Butcher's Lane",
+                  hint: "South of the fountain along the tavern road near Cade and Bram's smokehouse.",
+                },
             }
           - {
-              east: -38,
-              up: 9,
-              south: 49,
+              offset: { east: -38, up: 9, south: 49 },
               material: SPRUCE_DOOR,
-              label: "South Ridge Cottage",
-              hint: "Up the southwest hillside above the smithy at Edgar's cold-hearth cottage.",
+              guide:
+                {
+                  label: "South Ridge Cottage",
+                  hint: "Up the southwest hillside above the smithy at Edgar's cold-hearth cottage.",
+                },
             }
           - {
-              east: -8,
-              up: 2,
-              south: 65,
+              offset: { east: -8, up: 2, south: 65 },
               material: SPRUCE_DOOR,
-              label: "The Tavern Porch",
-              hint: "Further south past the butcher at the warm porch of Nat's tavern.",
+              guide:
+                {
+                  label: "The Tavern Porch",
+                  hint: "Further south past the butcher at the warm porch of Nat's tavern.",
+                },
             }
           - {
-              east: 18,
-              up: -2,
-              south: 7,
+              offset: { east: 18, up: -2, south: 7 },
               material: SPRUCE_DOOR,
-              label: "East Market Square",
-              hint: "East of the Spawn Fountain, beside Pip and Justy's stalls.",
+              guide:
+                {
+                  label: "East Market Square",
+                  hint: "East of the Spawn Fountain, beside Pip and Justy's stalls.",
+                },
             }
           - {
-              east: 69,
-              up: 4,
-              south: 66,
+              offset: { east: 69, up: 4, south: 66 },
               material: SPRUCE_DOOR,
-              label: "The East Windmill",
-              hint: "Follow the southeastern farm road past Martha's wheat fields to the Windmill.",
+              guide:
+                {
+                  label: "The East Windmill",
+                  hint: "Follow the southeastern farm road past Martha's wheat fields to the Windmill.",
+                },
             }
         outcomes:
           - {
@@ -911,76 +925,85 @@ events:
         spawnRadius: 128
         doors:
           - {
-              east: 18,
-              up: -2,
-              south: 7,
+              offset: { east: 18, up: -2, south: 7 },
               material: SPRUCE_DOOR,
-              label: "East Market Square",
-              hint: "East of the Spawn Fountain, beside Pip and Justy's stalls.",
+              guide:
+                {
+                  label: "East Market Square",
+                  hint: "East of the Spawn Fountain, beside Pip and Justy's stalls.",
+                },
             }
           - {
-              east: -28,
-              up: 7,
-              south: -34,
+              offset: { east: -28, up: 7, south: -34 },
               material: SPRUCE_DOOR,
-              label: "Wizard's Tower",
-              hint: "Up the northwest hillside by Lynn and Walter's tower study.",
+              guide:
+                {
+                  label: "Wizard's Tower",
+                  hint: "Up the northwest hillside by Lynn and Walter's tower study.",
+                },
             }
           - {
-              east: -7,
-              up: 2,
-              south: -52,
+              offset: { east: -7, up: 2, south: -52 },
               material: OAK_DOOR,
-              label: "North Road Gatehouse",
-              hint: "Follow the north road past the square to Mason's shelter and the North Watch.",
+              guide:
+                {
+                  label: "North Road Gatehouse",
+                  hint: "Follow the north road past the square to Mason's shelter and the North Watch.",
+                },
             }
           - {
-              east: -55,
-              up: 4,
-              south: -4,
+              offset: { east: -55, up: 4, south: -4 },
               material: SPRUCE_DOOR,
-              label: "Engineer's Workshop",
-              hint: "Due west of Spawn up the lane toward the West Watch and Rowan's workshop.",
+              guide:
+                {
+                  label: "Engineer's Workshop",
+                  hint: "Due west of Spawn up the lane toward the West Watch and Rowan's workshop.",
+                },
             }
           - {
-              east: -49,
-              up: 5,
-              south: 24,
+              offset: { east: -49, up: 5, south: 24 },
               material: SPRUCE_DOOR,
-              label: "The Smithy",
-              hint: "Southwest of the plaza at Thomas the Blacksmith's forge door.",
+              guide:
+                {
+                  label: "The Smithy",
+                  hint: "Southwest of the plaza at Thomas the Blacksmith's forge door.",
+                },
             }
           - {
-              east: -8,
-              up: -2,
-              south: 43,
+              offset: { east: -8, up: -2, south: 43 },
               material: SPRUCE_DOOR,
-              label: "Butcher's Lane",
-              hint: "South of the fountain along the tavern road near Cade and Bram's smokehouse.",
+              guide:
+                {
+                  label: "Butcher's Lane",
+                  hint: "South of the fountain along the tavern road near Cade and Bram's smokehouse.",
+                },
             }
           - {
-              east: -38,
-              up: 9,
-              south: 49,
+              offset: { east: -38, up: 9, south: 49 },
               material: SPRUCE_DOOR,
-              label: "South Ridge Cottage",
-              hint: "Up the southwest hillside above the smithy at Edgar's cold-hearth cottage.",
+              guide:
+                {
+                  label: "South Ridge Cottage",
+                  hint: "Up the southwest hillside above the smithy at Edgar's cold-hearth cottage.",
+                },
             }
           - {
-              east: -8,
-              up: 2,
-              south: 65,
+              offset: { east: -8, up: 2, south: 65 },
               material: SPRUCE_DOOR,
-              label: "The Tavern Porch",
-              hint: "Further south past the butcher at the warm porch of Nat's tavern.",
+              guide:
+                {
+                  label: "The Tavern Porch",
+                  hint: "Further south past the butcher at the warm porch of Nat's tavern.",
+                },
             }
           - {
-              east: 69,
-              up: 4,
-              south: 66,
+              offset: { east: 69, up: 4, south: 66 },
               material: SPRUCE_DOOR,
-              label: "The East Windmill",
-              hint: "Follow the southeastern farm road past Martha's wheat fields to the Windmill.",
+              guide:
+                {
+                  label: "The East Windmill",
+                  hint: "Follow the southeastern farm road past Martha's wheat fields to the Windmill.",
+                },
             }
         outcomes:
           - {

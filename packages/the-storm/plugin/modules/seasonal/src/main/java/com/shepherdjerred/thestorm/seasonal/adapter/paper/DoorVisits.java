@@ -142,16 +142,19 @@ final class DoorVisits implements Listener {
                     return;
                   }
                   if (player.isOnline()) {
-                    answer(player, new DoorAnswer(active, door, period, outcome, status));
+                    answer(
+                        player,
+                        new DoorAnswer(active, new DoorTarget(door, period), outcome, status));
                   }
                 },
                 runtime.scheduler().mainThread());
   }
 
+  private record DoorTarget(int door, String period) {}
+
   private record DoorAnswer(
       SeasonalRuntime.Active<Activity.Doors> active,
-      int door,
-      String period,
+      DoorTarget target,
       Outcome outcome,
       DoorRules.Status status) {}
 
@@ -170,7 +173,7 @@ final class DoorVisits implements Listener {
       case DAILY_LIMIT -> SeasonalText.info(player, title, SeasonalCopy.doorDailyLimit());
       case GRANTED -> {
         if (displays != null) {
-          displays.markOpened(player, active.ref(), reply.period(), reply.door());
+          displays.markOpened(player, active.ref(), reply.target().period(), reply.target().door());
         }
         runtime
             .analytics()
@@ -183,7 +186,7 @@ final class DoorVisits implements Listener {
                     "activity",
                     active.activity().id(),
                     "door",
-                    reply.door() + 1,
+                    reply.target().door() + 1,
                     "kind",
                     reply.outcome().kind().name().toLowerCase(Locale.ROOT)));
         player.sendMessage(

@@ -175,21 +175,14 @@ final class StatsBackfillCoordinatorTest {
                     "America/Los_Angeles",
                     List.of(
                         new SeasonalStatsRead.ActiveEvent(
-                            "winterfest",
-                            "Winterfest",
-                            "snowfall",
-                            "snowflakes",
-                            "2026-12-01",
-                            "2026-12-31",
-                            true,
+                            new SeasonalStatsRead.EventMeta(
+                                "winterfest", "Winterfest", "snowfall", "snowflakes"),
+                            new SeasonalStatsRead.EventWindow("2026-12-01", "2026-12-31", true),
                             List.of(
                                 new SeasonalStatsRead.ActivitySnapshot(
-                                    "snowball-drive",
-                                    "Snowball Drive",
-                                    "goal",
-                                    4_200L,
-                                    5_000L,
-                                    19,
+                                    new SeasonalStatsRead.ActivityMeta(
+                                        "snowball-drive", "Snowball Drive", "goal"),
+                                    new SeasonalStatsRead.ActivityMetrics(4_200L, 5_000L, 19),
                                     List.of(
                                         new SeasonalStatsRead.Standing(
                                             firstPlayer, "StaleName", 800L),
