@@ -1,5 +1,5 @@
 import { Database } from "bun:sqlite";
-import { chmod, mkdtemp, rm } from "node:fs/promises";
+import { chmod, mkdtemp, rm, stat } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
@@ -9,7 +9,10 @@ import { createMigratedMailTestDatabase } from "@shepherdjerred/mail/server/post
 import { MailStore } from "@shepherdjerred/mail/server/store.ts";
 import { buildSampleEnqueueInput } from "@shepherdjerred/mail/server/store-contract.ts";
 import { importMailSqliteIntoPostgres } from "./import-sqlite.ts";
-import { openMailSqliteSnapshot } from "./sqlite-to-postgres.ts";
+import {
+  cleanupStaleMailSnapshotDirs,
+  openMailSqliteSnapshot,
+} from "./sqlite-to-postgres.ts";
 import { verifyMailSqliteImport } from "./verify-sqlite-import.ts";
 
 const tempDirs: string[] = [];
@@ -295,6 +298,67 @@ describe("SQLite -> PostgreSQL cutover importer and parity verifier", () => {
       }
     } finally {
       await prisma.$disconnect();
+      await db.drop();
+    }
+  });
+
+  test("streams multi-batch copies and SHA-256 parity across pagination boundaries and removes stale snapshot directories", async () => {
+    const db = await createMigratedMailTestDatabase();
+    const dir = await mkdtemp(path.join(os.tmpdir(), "mail-import-batch-"));
+    tempDirs.push(dir);
+    const sqlitePath = path.join(dir, "mail.sqlite");
+    const staleDir = await mkdtemp(path.join(dir, "mail-sqlite-snapshot-"));
+    const keepDir = await mkdtemp(path.join(dir, "keep-other-"));
+
+    try {
+      const removed = await cleanupStaleMailSnapshotDirs(dir);
+      expect(removed).toBe(1);
+      expect(await Bun.file(staleDir).exists()).toBe(false);
+      expect(await stat(keepDir)).toBeDefined();
+
+      const store = MailStore.open(sqlitePath, {
+        nowIso: "2026-12-16T10:00:00.000Z",
+      });
+      for (let i = 0; i < 65; i += 1) {
+        const enq = store.enqueueMessage(
+          buildSampleEnqueueInput({
+            clientId: "alert-dashboard",
+            protocol: "http",
+            idempotencyKey: `batch-key-${String(i)}`,
+            rfcMessageId: `<batch-${String(i)}@sjer.red>`,
+            subject: `Batch message ${String(i)}`,
+            tag: "batch-test",
+            rawMime: new Uint8Array([i & 0xff, (i * 7) & 0xff, 0x00, 0xfe]),
+            nowIso: "2026-12-16T09:00:00.000Z",
+          }),
+        );
+        store.recordAttempt({
+          messageId: enq.message.id,
+          startedAt: "2026-12-16T09:00:01.000Z",
+          finishedAt: "2026-12-16T09:00:02.000Z",
+          durationMs: 10 + i,
+          outcome: "sent",
+          smtpCode: 250,
+          smtpResponse: "250 Ok",
+        });
+      }
+      store.close();
+
+      const cutover = await importMailSqliteIntoPostgres({
+        from: sqlitePath,
+        databaseUrl: db.databaseUrl,
+        cutover: true,
+      });
+      expect(cutover.status).toBe("cut-over");
+      if (cutover.status === "cut-over") {
+        expect(cutover.report.ok).toBe(true);
+        expect(cutover.report.tables[0]?.sqliteRows).toBe(65);
+        expect(cutover.report.tables[0]?.postgresRows).toBe(65);
+        expect(cutover.report.tables[1]?.sqliteRows).toBe(65);
+        expect(cutover.report.tables[1]?.postgresRows).toBe(65);
+        expect(cutover.report.rawMime.allBytesEqual).toBe(true);
+      }
+    } finally {
       await db.drop();
     }
   });

@@ -14,6 +14,7 @@ import { parseArgs } from "node:util";
 import { PostgresMailStore } from "@shepherdjerred/mail/server/postgres/store.ts";
 import { createMailPrismaClient } from "@shepherdjerred/mail/server/postgres/sql.ts";
 import {
+  cleanupStaleMailSnapshotDirs,
   copyMailSqliteToPostgres,
   openMailSqliteSnapshot,
   readMailCutoverMarker,
@@ -104,6 +105,7 @@ function readCliConfig(): {
 }
 
 if (import.meta.main) {
+  await cleanupStaleMailSnapshotDirs();
   const result = await importMailSqliteIntoPostgres(readCliConfig());
   process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
   const isFailure = result.status === "failed" || result.status === "refused";

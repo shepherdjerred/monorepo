@@ -70,8 +70,8 @@ function buildMailSqliteImportContainer(
     ],
     securityContext: restrictedContainer(1000),
     resources: {
-      cpu: { request: Cpu.millis(50), limit: Cpu.millis(1000) },
-      memory: { request: Size.mebibytes(256), limit: Size.mebibytes(1024) },
+      cpu: { request: Cpu.millis(100), limit: Cpu.millis(2000) },
+      memory: { request: Size.mebibytes(256), limit: Size.gibibytes(2) },
     },
     envVariables: { ...dbEnv, HOME: EnvValue.fromValue("/tmp") },
   };

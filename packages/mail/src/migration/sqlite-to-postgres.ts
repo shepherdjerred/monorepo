@@ -7,7 +7,7 @@
  * marker is written.
  */
 import { Database } from "bun:sqlite";
-import { copyFile, mkdtemp, rm, stat } from "node:fs/promises";
+import { copyFile, mkdtemp, readdir, rm, stat } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import type { PrismaClient } from "#generated/prisma/client.ts";
@@ -24,9 +24,32 @@ import { toPrismaBytes } from "@shepherdjerred/mail/server/postgres/sql.ts";
 /** Written once the cutover import passes every verification gate. */
 export const STORAGE_CUTOVER_KEY = "storage_cutover";
 
-const MESSAGE_BATCH = 100;
+const SNAPSHOT_DIR_PREFIX = "mail-sqlite-snapshot-";
+const MESSAGE_BATCH = 25;
 const ATTEMPT_BATCH = 500;
 const COPY_TRANSACTION = { maxWait: 60_000, timeout: 30 * 60_000 } as const;
+
+/**
+ * Removes orphaned `mail-sqlite-snapshot-*` staging directories left in
+ * `os.tmpdir()` by crashed or OOMKilled retries so ephemeral storage stays
+ * bounded across init-container restarts.
+ */
+export async function cleanupStaleMailSnapshotDirs(
+  baseDir = os.tmpdir(),
+): Promise<number> {
+  const entries = await readdir(baseDir, { withFileTypes: true }).catch(
+    () => [],
+  );
+  let removed = 0;
+  for (const entry of entries) {
+    if (!entry.isDirectory() || !entry.name.startsWith(SNAPSHOT_DIR_PREFIX)) {
+      continue;
+    }
+    await rm(path.join(baseDir, entry.name), { recursive: true, force: true });
+    removed += 1;
+  }
+  return removed;
+}
 
 export type MailTable = "messages" | "delivery_attempts";
 
@@ -62,9 +85,7 @@ export async function openMailSqliteSnapshot(
   sqlitePath: string,
 ): Promise<MailSqliteSnapshot> {
   await stat(sqlitePath);
-  const stagingDir = await mkdtemp(
-    path.join(os.tmpdir(), "mail-sqlite-snapshot-"),
-  );
+  const stagingDir = await mkdtemp(path.join(os.tmpdir(), SNAPSHOT_DIR_PREFIX));
   const stagedPath = path.join(stagingDir, "mail.sqlite");
   try {
     await copyFile(sqlitePath, stagedPath);
@@ -72,6 +93,8 @@ export async function openMailSqliteSnapshot(
     await copyIfExists(`${sqlitePath}-shm`, `${stagedPath}-shm`);
 
     const db = new Database(stagedPath);
+    db.run("PRAGMA cache_size = -16000;");
+    db.run("PRAGMA mmap_size = 0;");
     db.run("PRAGMA foreign_keys = ON;");
     db.run("BEGIN");
     // First read pins the snapshot transaction for every subsequent query.
@@ -128,13 +151,21 @@ function sqliteSequenceHighWater(db: Database, table: string): number {
 type Tx = Parameters<Parameters<PrismaClient["$transaction"]>[0]>[0];
 
 async function copyMessages(db: Database, tx: Tx): Promise<number> {
-  const page = db.query<MessageRow, [number, number]>(
-    "SELECT * FROM messages ORDER BY id ASC LIMIT ? OFFSET ?",
+  const firstPage = db.query<MessageRow, [number]>(
+    "SELECT * FROM messages ORDER BY id ASC LIMIT ?",
+  );
+  const nextPage = db.query<MessageRow, [string, number]>(
+    "SELECT * FROM messages WHERE id > ? ORDER BY id ASC LIMIT ?",
   );
   let copied = 0;
+  let afterId: string | null = null;
   for (;;) {
-    const rows = page.all(MESSAGE_BATCH, copied);
-    if (rows.length === 0) {
+    const rows: MessageRow[] =
+      afterId === null
+        ? firstPage.all(MESSAGE_BATCH)
+        : nextPage.all(afterId, MESSAGE_BATCH);
+    const last = rows.at(-1);
+    if (last === undefined) {
       return copied;
     }
     await tx.message.createMany({
@@ -169,6 +200,7 @@ async function copyMessages(db: Database, tx: Tx): Promise<number> {
       })),
     });
     copied += rows.length;
+    afterId = last.id;
   }
 }
 

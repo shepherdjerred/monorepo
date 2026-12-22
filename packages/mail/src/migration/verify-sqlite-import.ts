@@ -1,26 +1,20 @@
-import { createHash } from "node:crypto";
+import { createHash, type Hash } from "node:crypto";
 import type { PrismaClient } from "#generated/prisma/client.ts";
-import type {
-  DeliveryAttemptRow,
-  MessageRow,
-} from "@shepherdjerred/mail/server/schema.ts";
+import type { MessageRow } from "@shepherdjerred/mail/server/schema.ts";
 import type { MailRepository } from "@shepherdjerred/mail/server/store-types.ts";
 import type { PrismaMessageFields } from "@shepherdjerred/mail/server/postgres/sql.ts";
-import type { MailSqliteSnapshot, MailTable } from "./sqlite-to-postgres.ts";
+import type { MailSqliteSnapshot } from "./sqlite-to-postgres.ts";
+import {
+  compareDeliveryAttemptsTable,
+  feedJsonHash,
+  type TableParitySummary,
+} from "./verify-attempts-parity.ts";
 import {
   compareReadPaths,
   type ReadPathParitySummary,
 } from "./verify-read-paths.ts";
 
-export type TableParitySummary = {
-  readonly table: MailTable;
-  readonly sqliteRows: number;
-  readonly postgresRows: number;
-  readonly sqliteSha256: string;
-  readonly postgresSha256: string;
-  readonly rowsEqual: boolean;
-  readonly mismatches: readonly string[];
-};
+const VERIFY_MESSAGE_BATCH = 50;
 
 export type RawMimeParitySummary = {
   readonly messageCount: number;
@@ -44,30 +38,15 @@ type CanonicalMessageRecord = PrismaMessageFields & {
   readonly rawMimeLength: number;
 };
 
-type CanonicalAttemptRecord = {
-  readonly id: number;
-  readonly messageId: string;
-  readonly attemptNumber: number;
-  readonly startedAt: string;
-  readonly finishedAt: string;
-  readonly durationMs: number;
-  readonly outcome: string;
-  readonly smtpCode: number | null;
-  readonly smtpResponse: string | null;
-  readonly error: string | null;
-};
-
 function sha256Bytes(bytes: Uint8Array): string {
   return createHash("sha256").update(bytes).digest("hex");
 }
 
-function sha256Json(records: readonly unknown[]): string {
-  const hash = createHash("sha256");
-  for (const record of records) {
-    hash.update(JSON.stringify(record));
-    hash.update("\n");
-  }
-  return hash.digest("hex");
+function feedRawMimeHash(hash: Hash, id: string, rawBytes: Uint8Array): void {
+  hash.update(id);
+  hash.update(":");
+  hash.update(rawBytes);
+  hash.update("\n");
 }
 
 function canonicalMessageFromParts(
@@ -121,31 +100,101 @@ function canonicalizeSqliteMessage(row: MessageRow) {
   );
 }
 
-function accumulateMessages(
-  items: readonly {
-    readonly record: CanonicalMessageRecord;
-    readonly rawBytes: Uint8Array;
-  }[],
-): {
-  readonly canonical: CanonicalMessageRecord[];
-  readonly rawById: Map<string, string>;
-  readonly rawDigest: string;
-  readonly totalBytes: number;
-} {
-  const canonical: CanonicalMessageRecord[] = [];
-  const rawById = new Map<string, string>();
-  const rawHash = createHash("sha256");
-  let totalBytes = 0;
-  for (const { record, rawBytes } of items) {
-    canonical.push(record);
-    rawById.set(record.id, record.rawMimeSha256);
-    rawHash.update(record.id);
-    rawHash.update(":");
-    rawHash.update(rawBytes);
-    rawHash.update("\n");
-    totalBytes += rawBytes.byteLength;
+async function recordExtraPostgresMessages(options: {
+  readonly prisma: PrismaClient;
+  readonly seenIds: ReadonlySet<string>;
+  readonly pgRowHash: Hash;
+  readonly pgRawHash: Hash;
+  readonly tableMismatches: string[];
+  readonly rawMismatches: string[];
+}): Promise<number> {
+  const {
+    prisma,
+    seenIds,
+    pgRowHash,
+    pgRawHash,
+    tableMismatches,
+    rawMismatches,
+  } = options;
+  const allPgIds = await prisma.message.findMany({
+    select: { id: true },
+    orderBy: { id: "asc" },
+  });
+  const extraIds = allPgIds
+    .map((row) => row.id)
+    .filter((id) => !seenIds.has(id));
+  for (let i = 0; i < extraIds.length; i += VERIFY_MESSAGE_BATCH) {
+    const slice = extraIds.slice(i, i + VERIFY_MESSAGE_BATCH);
+    const rows = await prisma.message.findMany({
+      where: { id: { in: slice } },
+      orderBy: { id: "asc" },
+    });
+    for (const { rawMime, ...rest } of rows) {
+      const right = canonicalMessageFromParts(rest, new Uint8Array(rawMime));
+      feedJsonHash(pgRowHash, right.record);
+      feedRawMimeHash(pgRawHash, right.record.id, right.rawBytes);
+      tableMismatches.push(`messages:extra-in-postgres:${right.record.id}`);
+      rawMismatches.push(`raw_mime:extra-in-postgres:${right.record.id}`);
+    }
   }
-  return { canonical, rawById, rawDigest: rawHash.digest("hex"), totalBytes };
+  return extraIds.length;
+}
+
+type MessageCompareState = {
+  readonly sqliteRowHash: Hash;
+  readonly pgRowHash: Hash;
+  readonly sqliteRawHash: Hash;
+  readonly pgRawHash: Hash;
+  readonly seenSqliteIds: Set<string>;
+  readonly tableMismatches: string[];
+  readonly rawMismatches: string[];
+  sqliteRows: number;
+  matchedPgRows: number;
+  totalBytes: number;
+};
+
+async function compareMessageBatch(
+  batch: readonly MessageRow[],
+  prisma: PrismaClient,
+  state: MessageCompareState,
+): Promise<void> {
+  const batchIds = batch.map((row) => row.id);
+  const pgBatch = await prisma.message.findMany({
+    where: { id: { in: batchIds } },
+  });
+  const pgById = new Map(pgBatch.map((row) => [row.id, row]));
+
+  for (const sqliteRow of batch) {
+    const left = canonicalizeSqliteMessage(sqliteRow);
+    state.seenSqliteIds.add(left.record.id);
+    state.sqliteRows += 1;
+    state.totalBytes += left.rawBytes.byteLength;
+    feedJsonHash(state.sqliteRowHash, left.record);
+    feedRawMimeHash(state.sqliteRawHash, left.record.id, left.rawBytes);
+
+    const pgRow = pgById.get(left.record.id);
+    if (pgRow === undefined) {
+      state.tableMismatches.push(
+        `messages:missing-in-postgres:${left.record.id}`,
+      );
+      state.rawMismatches.push(
+        `raw_mime:missing-in-postgres:${left.record.id}`,
+      );
+      continue;
+    }
+    const { rawMime, ...rest } = pgRow;
+    const right = canonicalMessageFromParts(rest, new Uint8Array(rawMime));
+    state.matchedPgRows += 1;
+    feedJsonHash(state.pgRowHash, right.record);
+    feedRawMimeHash(state.pgRawHash, right.record.id, right.rawBytes);
+
+    if (!Bun.deepEquals(left.record, right.record, true)) {
+      state.tableMismatches.push(`messages:row-mismatch:${left.record.id}`);
+    }
+    if (left.record.rawMimeSha256 !== right.record.rawMimeSha256) {
+      state.rawMismatches.push(`raw_mime:sha256-mismatch:${left.record.id}`);
+    }
+  }
 }
 
 async function compareMessagesTable(
@@ -155,147 +204,81 @@ async function compareMessagesTable(
   readonly table: TableParitySummary;
   readonly rawMime: RawMimeParitySummary;
 }> {
-  const sqliteRows = snapshot.db
-    .query<MessageRow, []>("SELECT * FROM messages ORDER BY id ASC")
-    .all();
-  const pgRows = await prisma.message.findMany({ orderBy: { id: "asc" } });
-
-  const left = accumulateMessages(
-    sqliteRows.map((row) => canonicalizeSqliteMessage(row)),
+  const firstPage = snapshot.db.query<MessageRow, [number]>(
+    "SELECT * FROM messages ORDER BY id ASC LIMIT ?",
   );
-  const right = accumulateMessages(
-    pgRows.map(({ rawMime, ...rest }) =>
-      canonicalMessageFromParts(rest, new Uint8Array(rawMime)),
-    ),
+  const nextPage = snapshot.db.query<MessageRow, [string, number]>(
+    "SELECT * FROM messages WHERE id > ? ORDER BY id ASC LIMIT ?",
   );
 
-  const tableMismatches: string[] = [];
-  const rawMismatches: string[] = [];
-  const pgById = new Map(right.canonical.map((row) => [row.id, row]));
-  const sqliteById = new Map(left.canonical.map((row) => [row.id, row]));
+  const state: MessageCompareState = {
+    sqliteRowHash: createHash("sha256"),
+    pgRowHash: createHash("sha256"),
+    sqliteRawHash: createHash("sha256"),
+    pgRawHash: createHash("sha256"),
+    seenSqliteIds: new Set<string>(),
+    tableMismatches: [],
+    rawMismatches: [],
+    sqliteRows: 0,
+    matchedPgRows: 0,
+    totalBytes: 0,
+  };
 
-  for (const [id, leftRow] of sqliteById) {
-    const rightRow = pgById.get(id);
-    if (rightRow === undefined) {
-      tableMismatches.push(`messages:missing-in-postgres:${id}`);
-      rawMismatches.push(`raw_mime:missing-in-postgres:${id}`);
-      continue;
-    }
-    if (!Bun.deepEquals(leftRow, rightRow, true)) {
-      tableMismatches.push(`messages:row-mismatch:${id}`);
-    }
-    if (left.rawById.get(id) !== right.rawById.get(id)) {
-      rawMismatches.push(`raw_mime:sha256-mismatch:${id}`);
-    }
-  }
-  for (const id of pgById.keys()) {
-    if (!sqliteById.has(id)) {
-      tableMismatches.push(`messages:extra-in-postgres:${id}`);
-      rawMismatches.push(`raw_mime:extra-in-postgres:${id}`);
-    }
+  let afterId: string | null = null;
+  for (;;) {
+    const batch: MessageRow[] =
+      afterId === null
+        ? firstPage.all(VERIFY_MESSAGE_BATCH)
+        : nextPage.all(afterId, VERIFY_MESSAGE_BATCH);
+    const last = batch.at(-1);
+    if (last === undefined) break;
+    await compareMessageBatch(batch, prisma, state);
+    afterId = last.id;
   }
 
-  const sqliteSha256 = sha256Json(left.canonical);
-  const postgresSha256 = sha256Json(right.canonical);
+  const totalPgCount = await prisma.message.count();
+  const extraPgRows =
+    totalPgCount === state.matchedPgRows
+      ? 0
+      : await recordExtraPostgresMessages({
+          prisma,
+          seenIds: state.seenSqliteIds,
+          pgRowHash: state.pgRowHash,
+          pgRawHash: state.pgRawHash,
+          tableMismatches: state.tableMismatches,
+          rawMismatches: state.rawMismatches,
+        });
+
+  const postgresRows = state.matchedPgRows + extraPgRows;
+  const sqliteSha256 = state.sqliteRowHash.digest("hex");
+  const postgresSha256 = state.pgRowHash.digest("hex");
+  const sqliteRawDigest = state.sqliteRawHash.digest("hex");
+  const postgresRawDigest = state.pgRawHash.digest("hex");
 
   return {
     table: {
       table: "messages",
-      sqliteRows: left.canonical.length,
-      postgresRows: right.canonical.length,
+      sqliteRows: state.sqliteRows,
+      postgresRows,
       sqliteSha256,
       postgresSha256,
       rowsEqual:
-        left.canonical.length === right.canonical.length &&
+        state.sqliteRows === postgresRows &&
         sqliteSha256 === postgresSha256 &&
-        tableMismatches.length === 0,
-      mismatches: tableMismatches,
+        state.tableMismatches.length === 0,
+      mismatches: state.tableMismatches,
     },
     rawMime: {
-      messageCount: left.canonical.length,
-      totalBytes: left.totalBytes,
-      sqliteSha256: left.rawDigest,
-      postgresSha256: right.rawDigest,
+      messageCount: state.sqliteRows,
+      totalBytes: state.totalBytes,
+      sqliteSha256: sqliteRawDigest,
+      postgresSha256: postgresRawDigest,
       allBytesEqual:
-        left.canonical.length === right.canonical.length &&
-        left.rawDigest === right.rawDigest &&
-        rawMismatches.length === 0,
-      mismatches: rawMismatches,
+        state.sqliteRows === postgresRows &&
+        sqliteRawDigest === postgresRawDigest &&
+        state.rawMismatches.length === 0,
+      mismatches: state.rawMismatches,
     },
-  };
-}
-
-async function compareDeliveryAttemptsTable(
-  snapshot: MailSqliteSnapshot,
-  prisma: PrismaClient,
-): Promise<TableParitySummary> {
-  const sqliteRows = snapshot.db
-    .query<DeliveryAttemptRow, []>(
-      "SELECT * FROM delivery_attempts ORDER BY id ASC",
-    )
-    .all();
-  const pgRows = await prisma.deliveryAttempt.findMany({
-    orderBy: { id: "asc" },
-  });
-
-  const sqliteCanonical: CanonicalAttemptRecord[] = sqliteRows.map((row) => ({
-    id: row.id,
-    messageId: row.message_id,
-    attemptNumber: row.attempt_number,
-    startedAt: row.started_at,
-    finishedAt: row.finished_at,
-    durationMs: row.duration_ms,
-    outcome: row.outcome,
-    smtpCode: row.smtp_code,
-    smtpResponse: row.smtp_response,
-    error: row.error,
-  }));
-
-  const pgCanonical: CanonicalAttemptRecord[] = pgRows.map((row) => ({
-    id: row.id,
-    messageId: row.messageId,
-    attemptNumber: row.attemptNumber,
-    startedAt: row.startedAt,
-    finishedAt: row.finishedAt,
-    durationMs: row.durationMs,
-    outcome: row.outcome,
-    smtpCode: row.smtpCode,
-    smtpResponse: row.smtpResponse,
-    error: row.error,
-  }));
-
-  const mismatches: string[] = [];
-  const sqliteById = new Map(sqliteCanonical.map((row) => [row.id, row]));
-  const pgById = new Map(pgCanonical.map((row) => [row.id, row]));
-
-  for (const [id, left] of sqliteById) {
-    const right = pgById.get(id);
-    if (right === undefined) {
-      mismatches.push(`delivery_attempts:missing-in-postgres:${String(id)}`);
-    } else if (!Bun.deepEquals(left, right, true)) {
-      mismatches.push(`delivery_attempts:row-mismatch:${String(id)}`);
-    }
-  }
-  for (const id of pgById.keys()) {
-    if (!sqliteById.has(id)) {
-      mismatches.push(`delivery_attempts:extra-in-postgres:${String(id)}`);
-    }
-  }
-
-  const sqliteSha256 = sha256Json(sqliteCanonical);
-  const postgresSha256 = sha256Json(pgCanonical);
-
-  return {
-    table: "delivery_attempts",
-    sqliteRows: sqliteCanonical.length,
-    postgresRows: pgCanonical.length,
-    sqliteSha256,
-    postgresSha256,
-    rowsEqual:
-      sqliteCanonical.length === pgCanonical.length &&
-      sqliteSha256 === postgresSha256 &&
-      mismatches.length === 0,
-    mismatches,
   };
 }
 
