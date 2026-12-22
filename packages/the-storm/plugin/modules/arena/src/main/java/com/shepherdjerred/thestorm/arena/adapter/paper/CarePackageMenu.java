@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.arena.adapter.paper;
 
+import com.shepherdjerred.thestorm.arena.domain.ArenaCopy;
 import com.shepherdjerred.thestorm.arena.domain.upgrade.CarePackageDraft;
 import com.shepherdjerred.thestorm.arena.domain.upgrade.CarePackagePerk;
 import com.shepherdjerred.thestorm.arena.domain.upgrade.CarePackageState;
@@ -64,12 +65,8 @@ final class CarePackageMenu {
     var holder = new Holder(player.getUniqueId());
     var title =
         Component.text(
-            draft.tier().title()
-                + " Care Package · Wave "
-                + draft.wave()
-                + " (Pick 1 of "
-                + draft.options().size()
-                + ")",
+            ArenaCopy.carePackageMenuTitle(
+                draft.tier().title(), draft.wave(), draft.options().size()),
             tierColor(draft.tier()));
     var inventory = server.createInventory(holder, SIZE, title);
     holder.inventory = inventory;
@@ -83,7 +80,7 @@ final class CarePackageMenu {
     for (var slot = 0; slot < SIZE; slot++) {
       inventory.setItem(slot, filler);
     }
-    var badge = pane(tierPane(draft.tier()), draft.tier().title() + " Care Package");
+    var badge = pane(tierPane(draft.tier()), ArenaCopy.carePackageBadgeTitle(draft.tier().title()));
     for (var i = 0; i < draft.options().size() && i < CHOICE_SLOTS.length; i++) {
       inventory.setItem(HEADER_SLOTS[i], badge);
       inventory.setItem(CHOICE_SLOTS[i], perkIcon(draft.options().get(i)));
@@ -113,7 +110,8 @@ final class CarePackageMenu {
               .decoration(TextDecoration.BOLD, TextDecoration.State.TRUE));
       var lore = new ArrayList<Component>();
       lore.add(
-          Component.text(perk.tier().title() + " Perk", NamedTextColor.GRAY)
+          Component.text(
+                  ArenaCopy.carePackagePerkTierLabel(perk.tier().title()), NamedTextColor.GRAY)
               .decoration(TextDecoration.ITALIC, TextDecoration.State.FALSE));
       for (var line : wrap(perk.description(), 34)) {
         lore.add(
@@ -121,7 +119,7 @@ final class CarePackageMenu {
                 .decoration(TextDecoration.ITALIC, TextDecoration.State.FALSE));
       }
       lore.add(
-          Component.text("Click to claim", NamedTextColor.GREEN)
+          Component.text(ArenaCopy.carePackageClickToClaim(), NamedTextColor.GREEN)
               .decoration(TextDecoration.ITALIC, TextDecoration.State.FALSE));
       meta.lore(lore);
       meta.setEnchantmentGlintOverride(true);
@@ -134,15 +132,17 @@ final class CarePackageMenu {
     stack.editMeta(meta -> {
       meta.displayName(
           Component.text(
-                  rerolls > 0 ? "Reroll Options (" + rerolls + " left)" : "No Rerolls Left",
+                  rerolls > 0
+                      ? ArenaCopy.carePackageRerollTitle(rerolls)
+                      : ArenaCopy.carePackageRerollNoneTitle(),
                   rerolls > 0 ? NamedTextColor.LIGHT_PURPLE : NamedTextColor.DARK_GRAY)
               .decoration(TextDecoration.ITALIC, TextDecoration.State.FALSE));
       meta.lore(
           List.of(
               Component.text(
                       rerolls > 0
-                          ? "Spend 1 reroll token for 3 fresh choices."
-                          : "Defeat a boss to earn another reroll token.",
+                          ? ArenaCopy.carePackageRerollLore()
+                          : ArenaCopy.carePackageRerollNoneLore(),
                       NamedTextColor.GRAY)
                   .decoration(TextDecoration.ITALIC, TextDecoration.State.FALSE)));
       if (rerolls > 0) {
@@ -156,29 +156,28 @@ final class CarePackageMenu {
     var stack = ItemStack.of(Material.HEART_OF_THE_SEA);
     stack.editMeta(meta -> {
       meta.displayName(
-          Component.text("Your Run Build", NamedTextColor.GOLD)
+          Component.text(ArenaCopy.carePackageBuildTitle(), NamedTextColor.GOLD)
               .decoration(TextDecoration.ITALIC, TextDecoration.State.FALSE));
       var lore = new ArrayList<Component>();
       lore.add(
           Component.text(
-                  "Heart Containers: +"
-                      + state.heartContainers()
-                      + " ("
-                      + (int) (state.targetMaxHealth() / 2)
-                      + " max hearts)",
+                  ArenaCopy.carePackageBuildHearts(
+                      state.heartContainers(), (int) (state.targetMaxHealth() / 2)),
                   NamedTextColor.RED)
               .decoration(TextDecoration.ITALIC, TextDecoration.State.FALSE));
       lore.add(
-          Component.text("Pending Packages: " + state.pendingCount(), NamedTextColor.AQUA)
+          Component.text(
+                  ArenaCopy.carePackageBuildPending(state.pendingCount()), NamedTextColor.AQUA)
               .decoration(TextDecoration.ITALIC, TextDecoration.State.FALSE));
       if (state.owned().isEmpty()) {
         lore.add(
-            Component.text("Active Perks: none yet", NamedTextColor.GRAY)
+            Component.text(ArenaCopy.carePackageBuildNoPerks(), NamedTextColor.GRAY)
                 .decoration(TextDecoration.ITALIC, TextDecoration.State.FALSE));
       } else {
         for (var perk : state.owned()) {
           lore.add(
-              Component.text("• " + perk.title(), tierColor(perk.tier()))
+              Component.text(
+                      ArenaCopy.carePackageBuildPerkEntry(perk.title()), tierColor(perk.tier()))
                   .decoration(TextDecoration.ITALIC, TextDecoration.State.FALSE));
         }
       }

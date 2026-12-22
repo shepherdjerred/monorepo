@@ -1,6 +1,16 @@
 import path from "node:path";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
+const CORE_COPY_FILE = path.join(
+  ROOT,
+  "plugin",
+  "core",
+  "src",
+  "main",
+  "resources",
+  "copy",
+  "core.yml",
+);
 const MODULES_DIR = path.join(ROOT, "plugin", "modules");
 const OWNED_DIR = path.join(ROOT, "server", "owned", "plugins", "TheStorm");
 
@@ -24,10 +34,18 @@ type CopyEntry = {
 };
 
 async function collectModuleCopy(): Promise<CopyEntry[]> {
+  const entries: CopyEntry[] = [];
+  const coreFile = Bun.file(CORE_COPY_FILE);
+  if (await coreFile.exists()) {
+    const raw = await coreFile.text();
+    entries.push({
+      source: path.relative(ROOT, CORE_COPY_FILE),
+      content: raw.trimEnd(),
+    });
+  }
   const glob = new Bun.Glob("*/src/main/resources/copy/*.yml");
   const scanned = await Array.fromAsync(glob.scan({ cwd: MODULES_DIR }));
   const matches = scanned.toSorted();
-  const entries: CopyEntry[] = [];
   for (const rel of matches) {
     const full = path.join(MODULES_DIR, rel);
     const raw = await Bun.file(full).text();
@@ -77,7 +95,7 @@ async function main(): Promise<void> {
 
   if (summaryOnly) {
     process.stdout.write(
-      `Module copy catalogs: ${String(moduleEntries.length)}\n` +
+      `Plugin copy catalogs: ${String(moduleEntries.length)}\n` +
         (includeContent
           ? `Server-owned YAML files: ${String(ownedEntries.length)}\n`
           : ""),
@@ -98,7 +116,7 @@ async function main(): Promise<void> {
   );
   process.stdout.write(
     `# The Storm Copy Export\n\n` +
-      `Module catalogs: ${String(moduleEntries.length)}` +
+      `Plugin catalogs: ${String(moduleEntries.length)}` +
       (includeContent
         ? ` | Server-owned YAML: ${String(ownedEntries.length)}`
         : "") +

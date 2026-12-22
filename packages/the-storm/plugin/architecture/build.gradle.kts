@@ -20,9 +20,14 @@ tasks.test {
 
   // CopyCatalogTest reads source and resource files directly.
   val copyCatalogSources =
-      fileTree("../modules") {
-        include("*/src/main/java/**/*.java", "*/src/main/resources/copy/*.yml")
-      }
+      files(
+          fileTree("../core") {
+            include("src/main/java/**/*.java", "src/main/resources/copy/*.yml")
+          },
+          fileTree("../modules") {
+            include("*/src/main/java/**/*.java", "*/src/main/resources/copy/*.yml")
+          },
+      )
   inputs
       .files(copyCatalogSources)
       .withPropertyName("copyCatalogSources")
