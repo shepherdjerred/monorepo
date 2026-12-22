@@ -111,7 +111,7 @@
           {
             "actor_id": 6317684,
             "actor_type": "Integration",
-            "bypass_mode": "pull_request"
+            "bypass_mode": "exempt"
           },
           {
             "actor_id": 5,

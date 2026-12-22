@@ -88,7 +88,9 @@ export async function runMergeWork(
       reason:
         "Prepared base, tree or native stack changed. Recheck before retrying.",
     };
-  return submitNativeMerge(top, io.put, (sha) => reconcile(work, io, sha));
+  return submitNativeMerge(top, io.put, (sha) => reconcile(work, io, sha), {
+    bypassRules: work.members.length === 1,
+  });
 }
 
 const MergeCommitQuerySchema = z.object({

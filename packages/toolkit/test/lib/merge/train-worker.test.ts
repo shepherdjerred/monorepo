@@ -641,8 +641,8 @@ describe("merge train red-main guards and recovery", () => {
   });
 });
 
-describe("merge train atomic stack bottom-up REST landing (AI-2018)", () => {
-  test("lands multi-PR stacks bottom-up via standard REST PUT /merge, retargets child PRs, stops on 403, and returns unknown on partial failure", async () => {
+describe("merge train atomic stack native merge-async landing (AI-2018)", () => {
+  test("lands multi-PR stacks atomically via PUT /pulls/{top}/merge-async without bypass_rules and surfaces details.message on 400", async () => {
     const stackWork = trainWork({
       kind: "land",
       branchName: "merge-train/MT-7-a1",
@@ -661,75 +661,36 @@ describe("merge train atomic stack bottom-up REST landing (AI-2018)", () => {
         },
       ],
     });
-    const stackedPull102 = {
-      ...openPull(102, HEAD2),
-      base: {
-        ref: "feat-101",
-        sha: HEAD1,
-        repo: { full_name: "shepherdjerred/monorepo" },
-      },
-    };
     const routes = new Map<string, unknown>([
       [pullPath(101), openPull(101, HEAD1)],
-      [pullPath(102), stackedPull102],
+      [pullPath(102), openPull(102, HEAD2)],
     ]);
-    let pr101Merged = false;
-    let pr102Merged = false;
-    let pull102ReadsAfterMerge = 0;
-    let pr102Attempts = 0;
-    const putOrder: string[] = [];
-    const patchCalls: string[] = [];
-    const put = vi.fn(async (path: string) => {
-      putOrder.push(path);
-      if (path === `${pullPath(101)}/merge`) {
-        pr101Merged = true;
-        return recordMergedPr(routes, {
-          pr: 101,
-          head: HEAD1,
-          mergedSha: LANDED1,
-          treeSha: TREE1,
-          parentSha: BASE,
-          directRest: true,
-        });
-      }
-      if (pr102Attempts === 0 && path === `${pullPath(102)}/merge`) {
-        pr102Attempts += 1;
-        return Response.json(
-          { message: "Pull Request is not mergeable" },
-          { status: 405 },
-        );
-      }
-      pr102Merged = true;
+    const sentBodies: { path: string; body: unknown }[] = [];
+    const put = vi.fn(async (path: string, body: string) => {
+      sentBodies.push({ path, body: JSON.parse(body) });
+      // GitHub's native stack merge lands PR #101 then PR #102 atomically.
+      recordMergedPr(routes, {
+        pr: 101,
+        head: HEAD1,
+        mergedSha: LANDED1,
+        treeSha: TREE1,
+        parentSha: BASE,
+      });
       return recordMergedPr(routes, {
         pr: 102,
         head: HEAD2,
         mergedSha: LANDED2,
         treeSha: TREE2,
         parentSha: LANDED1,
-        directRest: true,
+        asyncUuid: "22222222-2222-4222-8222-222222222222",
       });
     });
-    const send = vi.fn(
-      async (path: string, init: { method: string; body?: string }) => {
-        if (init.method === "PATCH") {
-          patchCalls.push(path);
-          if (path === pullPath(102)) {
-            routes.set(pullPath(102), openPull(102, HEAD2));
-          }
-          return Response.json({}, { status: 200 });
-        }
-        return new Response(null, { status: 204 });
-      },
-    );
     const read = vi.fn(async (path: string) => {
-      if (pr101Merged && !pr102Merged && path === pullPath(102)) {
-        pull102ReadsAfterMerge += 1;
-      }
       const value = routes.get(path);
       if (value === undefined) throw new Error("Unexpected read " + path);
       return value;
     });
-    const { io } = makeTrainIO({ put, read, send });
+    const { io } = makeTrainIO({ put, read });
     const result = await runMergeTrainWork(stackWork, io);
     expect(result).toMatchObject({
       kind: "landed",
@@ -741,79 +702,38 @@ describe("merge train atomic stack bottom-up REST landing (AI-2018)", () => {
         },
       ],
     });
-    expect(patchCalls).toEqual([pullPath(102)]);
-    expect(pull102ReadsAfterMerge).toBeGreaterThanOrEqual(2);
-    expect(putOrder).toEqual([
-      `${pullPath(101)}/merge`,
-      `${pullPath(102)}/merge`,
-      `${pullPath(102)}/merge`,
+    expect(sentBodies).toEqual([
+      {
+        path: `${pullPath(102)}/merge-async`,
+        body: {
+          sha: HEAD2,
+          merge_method: "squash",
+          merge_action: "direct_merge",
+        },
+      },
     ]);
 
-    const forbiddenPut = vi.fn(async () =>
-      Response.json({ message: "Forbidden" }, { status: 403 }),
+    // Surfaces details.message cleanly when GitHub declines with HTTP 400.
+    const declinedPut = vi.fn(async () =>
+      Response.json(
+        {
+          status: "failed",
+          details: { message: "Stack cannot be merged right now." },
+        },
+        { status: 400 },
+      ),
     );
-    const forbidden = makeTrainIO({
-      put: forbiddenPut,
-      read: vi.fn(async () => openPull(101, HEAD1)),
-    });
-    expect(await runMergeTrainWork(stackWork, forbidden.io)).toMatchObject({
+    const declined = makeTrainIO({ put: declinedPut });
+    expect(await runMergeTrainWork(stackWork, declined.io)).toMatchObject({
       kind: "landed",
-      memberResults: [{ batchId: "MB-10", status: "needs_action" }],
+      memberResults: [
+        {
+          batchId: "MB-10",
+          status: "needs_action",
+          reason: expect.stringContaining("Stack cannot be merged right now."),
+        },
+      ],
     });
-    expect(forbiddenPut).toHaveBeenCalledTimes(1);
-
-    const partialRoutes = new Map<string, unknown>([
-      [pullPath(101), openPull(101, HEAD1)],
-      [pullPath(102), openPull(102, HEAD2)],
-    ]);
-    const partialPut = vi.fn(async (path: string) => {
-      if (path === `${pullPath(101)}/merge`) {
-        return Response.json(
-          { sha: LANDED1, merged: true, message: "Merged" },
-          { status: 200 },
-        );
-      }
-      return Response.json({ message: "Rejected" }, { status: 422 });
-    });
-    const partial = makeTrainIO({
-      put: partialPut,
-      read: vi.fn(async (path: string) => {
-        const value = partialRoutes.get(path);
-        if (value === undefined) throw new Error("Unexpected read " + path);
-        return value;
-      }),
-    });
-    expect(await runMergeTrainWork(stackWork, partial.io)).toMatchObject({
-      kind: "unknown",
-      reason: expect.stringContaining("Partial stack landing after PR #101"),
-    });
-
-    // Refuses to merge a child PR whose base never retargets to main.
-    const stuckRoutes = new Map<string, unknown>([
-      [pullPath(101), openPull(101, HEAD1)],
-      [pullPath(102), stackedPull102],
-    ]);
-    const stuckPut = vi.fn(async (path: string) => {
-      if (path === `${pullPath(101)}/merge`) {
-        return Response.json(
-          { sha: LANDED1, merged: true, message: "Merged" },
-          { status: 200 },
-        );
-      }
-      throw new Error("Should never PUT /merge when child base != main");
-    });
-    const stuck = makeTrainIO({
-      put: stuckPut,
-      read: vi.fn(async (path: string) => {
-        const value = stuckRoutes.get(path);
-        if (value === undefined) throw new Error("Unexpected read " + path);
-        return value;
-      }),
-    });
-    expect(await runMergeTrainWork(stackWork, stuck.io)).toMatchObject({
-      kind: "unknown",
-      reason: expect.stringContaining("did not retarget to main"),
-    });
-    expect(stuckPut).toHaveBeenCalledTimes(1);
+    expect(declinedPut).toHaveBeenCalledTimes(1);
   });
 });

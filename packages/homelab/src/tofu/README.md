@@ -567,8 +567,10 @@ Three branch rulesets separate merge authority on `monorepo`:
   the exclusive `shepherdjerred-merge` App before landing, while the App holds **no** bypass on
   `main`. Repository admins retain a PR-only bypass for reviewed control-plane recovery; direct
   pushes remain subject to the ruleset.
-- `merge-writer` (`monorepo_merge_writer`): restricts `main` updates (`update = true`) with a
-  PR-only bypass for the `shepherdjerred-merge` App and repository admins.
+- `merge-writer` (`monorepo_merge_writer`): restricts `main` updates (`update = true`) with an
+  exemption (`bypass_mode = "exempt"`) for the `shepherdjerred-merge` App (so GitHub's native
+  stacked-PR `merge-async` API, which does not allow `bypass_rules: true`, can land verified stacks
+  atomically while `monorepo_main` keeps zero App bypass) and a PR-only bypass for repository admins.
 - `merge-train-refs` (`monorepo_merge_train_refs`): restricts creation, update, and deletion of
   `refs/heads/merge-train/*` and `refs/heads/merge-train-staging/*` exclusively to the
   `shepherdjerred-merge` App and repository admins.

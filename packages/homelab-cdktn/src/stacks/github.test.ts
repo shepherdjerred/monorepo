@@ -60,7 +60,7 @@ test("the active App has only an update exception on PRs and cannot skip any che
     enforcement: "active",
     conditions: { ref_name: { include: ["~DEFAULT_BRANCH"], exclude: [] } },
     bypass_actors: [
-      { actor_id: 123, actor_type: "Integration", bypass_mode: "pull_request" },
+      { actor_id: 123, actor_type: "Integration", bypass_mode: "exempt" },
       admin,
     ],
     rules: { update: true },
