@@ -1,6 +1,6 @@
 import type { GatewayCredentials } from "./types.ts";
 
-const LLM_CALLER_HEADER = "X-LLM-Caller";
+export const LLM_CALLER_HEADER = "X-LLM-Caller";
 const LLM_HOST_HEADER = "X-LLM-Host";
 
 export type ResolvedGatewayConfig = {
