@@ -168,7 +168,7 @@
     "packages/glitter-boys-launcher/crates/launcher-core/src/support.rs": 910,
     "packages/glitter-boys-launcher/crates/launcher-core/src/updates.rs": 1045,
     "packages/homelab/scripts/velero/velero-report.py": 798,
-    "packages/homelab/src/cdk8s/config/bazarr/subhd.py": 529,
+    "packages/homelab/src/cdk8s/config/bazarr/subhd.py": 528,
     "packages/homelab/src/cdk8s/config/bazarr/test_subhd.py": 826,
     "packages/homelab/src/cdk8s/config/bazarr/zimuku.py": 522,
     "packages/landing-pages/src/items/the-storm/landing.css": 557,

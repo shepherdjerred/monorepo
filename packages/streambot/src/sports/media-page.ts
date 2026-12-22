@@ -9,6 +9,7 @@ type Client = {
   ) => Promise<{ tabId: string }>;
   readonly json: (path: string, signal: AbortSignal) => Promise<unknown>;
   readonly close: (tab: string) => Promise<void>;
+  readonly tabPrefix?: string;
 };
 const PageSchema = z.object({ html: z.string() });
 const CaptureSchema = z.object({
@@ -29,7 +30,7 @@ export async function readSportsMediaPage(
 ) {
   signal.throwIfAborted();
   const { tabId } = await client.open(url, signal);
-  const path = `/tabs/${encodeURIComponent(tabId)}`;
+  const path = `${client.tabPrefix ?? "/tabs"}/${encodeURIComponent(tabId)}`;
   try {
     const page = PageSchema.parse(await client.json(path + "/html", signal));
     const capture = CaptureSchema.parse(

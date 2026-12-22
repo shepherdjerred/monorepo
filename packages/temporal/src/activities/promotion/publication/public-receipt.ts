@@ -55,6 +55,7 @@ export async function capturePublicRedditReceipt(input: {
   url: string;
   baseUrl: string;
   token: string;
+  protocol?: "first-party" | "pinchtab";
   signal: AbortSignal;
   saveEvidence: (bytes: Uint8Array) => Promise<string>;
   expectedQuote: string;
@@ -67,6 +68,7 @@ export async function capturePublicRedditReceipt(input: {
     {
       signal: input.signal,
       temporaryProfile: true,
+      ...(input.protocol === undefined ? {} : { protocol: input.protocol }),
       ...(input.beforeRedditNavigation === undefined
         ? {}
         : { beforeRedditNavigation: input.beforeRedditNavigation }),

@@ -499,4 +499,38 @@ describe("PinchtabSportsBrowser concurrent startup", () => {
     expect(profileCreates).toBe(1);
     expect(profileStarts).toBe(1);
   });
+
+  it("supports the first-party browser /v1/* protocol when configured", async () => {
+    const requests: string[] = [];
+    vi.stubGlobal("fetch", async (input: string) => {
+      requests.push(input);
+      if (input.endsWith("/v1/profiles/streambot/start")) {
+        return Response.json({ id: "sess-fp-1" });
+      }
+      if (input.endsWith("/v1/tabs/open")) {
+        return Response.json({ id: "tab-fp-1", tabId: "tab-fp-1" });
+      }
+      if (input.endsWith("/v1/tabs/tab-fp-1/html")) {
+        return Response.json({ html: "<title>First-Party</title>" });
+      }
+      return Response.json({ closed: true });
+    });
+
+    const browser = new PinchtabSportsBrowser({
+      baseUrl: "http://browser.browser.svc.cluster.local:7490",
+      token: "tok-streambot",
+      protocol: "first-party",
+    });
+    const html = await browser.html(
+      "https://v2.streameast.ga/",
+      new AbortController().signal,
+    );
+    expect(html).toBe("<title>First-Party</title>");
+    expect(requests).toEqual([
+      "http://browser.browser.svc.cluster.local:7490/v1/profiles/streambot/start",
+      "http://browser.browser.svc.cluster.local:7490/v1/tabs/open",
+      "http://browser.browser.svc.cluster.local:7490/v1/tabs/tab-fp-1/html",
+      "http://browser.browser.svc.cluster.local:7490/v1/tabs/tab-fp-1/close",
+    ]);
+  });
 });

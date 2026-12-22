@@ -3,7 +3,8 @@ import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 import { Hono } from "hono";
 import type { ScopeName } from "#contract/schemas.ts";
 import type { BrowserManager } from "#core/manager.ts";
-import { mountRestShim, type ScopeResolver } from "./rest-shim.ts";
+import { mountRestShim } from "./rest-shim.ts";
+import type { ScopeResolver } from "./rest-shim-helpers.ts";
 import { browserRouter } from "./trpc.ts";
 
 export type TokenScopeMap = ReadonlyMap<string, ScopeName>;

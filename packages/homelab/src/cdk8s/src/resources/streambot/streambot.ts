@@ -29,9 +29,14 @@ import {
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 import {
   ANALYTICS_INGEST_ENDPOINT,
+  BROWSER_ENDPOINT,
   ERRORS_INGEST_ENDPOINT,
   PINCHTAB_ENDPOINT,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
+import {
+  BROWSER_VAULT_ITEM,
+  isBrowserActive,
+} from "@shepherdjerred/homelab/cdk8s/src/resources/browser/index.ts";
 import {
   STREAMBOT_BUSY_INGRESS_POLICY,
   STREAMBOT_METRICS_SERVICE,
@@ -57,6 +62,62 @@ const STREAMBOT_GID = 1000;
  * Runs in the `media` namespace so it can read-only mount the existing movies/tv libraries
  * (RWO PVCs, same single node as Plex). yt-dlp + ffmpeg are baked into the image.
  */
+function streambotBrowserBindings(chart: Chart): {
+  readonly env: Record<string, EnvValue>;
+  readonly egress: readonly {
+    to: ReturnType<typeof PINCHTAB_ENDPOINT.namespacePeer>[];
+    ports: ReturnType<typeof PINCHTAB_ENDPOINT.tcp>[];
+  }[];
+} {
+  const pinchtabItem = onePasswordSecret(
+    chart,
+    "streambot-pinchtab-1p",
+    "t2dgtdx47yd2gegad6zeelzylu",
+    { name: "streambot-pinchtab-token" },
+  );
+  const pinchtabSecret = Secret.fromSecretName(
+    chart,
+    "streambot-pinchtab-token-secret",
+    pinchtabItem.name,
+  );
+  const env: Record<string, EnvValue> = {
+    PINCHTAB_BASE_URL: EnvValue.fromValue(PINCHTAB_ENDPOINT.url),
+    PINCHTAB_TOKEN: EnvValue.fromSecretValue({
+      secret: pinchtabSecret,
+      key: "PINCHTAB_TOKEN",
+    }),
+  };
+  const egress = [
+    {
+      to: [PINCHTAB_ENDPOINT.namespacePeer()],
+      ports: [PINCHTAB_ENDPOINT.tcp()],
+    },
+  ];
+  if (isBrowserActive()) {
+    const browserItem = onePasswordSecret(
+      chart,
+      "streambot-browser-1p",
+      BROWSER_VAULT_ITEM,
+      { name: "streambot-browser-token" },
+    );
+    const browserSecret = Secret.fromSecretName(
+      chart,
+      "streambot-browser-token-secret",
+      browserItem.name,
+    );
+    env["BROWSER_URL"] = EnvValue.fromValue(BROWSER_ENDPOINT.url);
+    env["BROWSER_TOKEN_STREAMBOT"] = EnvValue.fromSecretValue({
+      secret: browserSecret,
+      key: "BROWSER_TOKEN_STREAMBOT",
+    });
+    egress.push({
+      to: [BROWSER_ENDPOINT.namespacePeer()],
+      ports: [BROWSER_ENDPOINT.tcp()],
+    });
+  }
+  return { env, egress };
+}
+
 export function createStreambotDeployment(
   chart: Chart,
   claims: { movies: PersistentVolumeClaim; tv: PersistentVolumeClaim },
@@ -101,19 +162,7 @@ export function createStreambotDeployment(
     openAiItem.name,
   );
 
-  // Streambot uses the same PinchTab bearer token as the browser service, but its own
-  // profile. The token is synced into the media namespace through this declared 1Password item.
-  const pinchtabItem = onePasswordSecret(
-    chart,
-    "streambot-pinchtab-1p",
-    "t2dgtdx47yd2gegad6zeelzylu",
-    { name: "streambot-pinchtab-token" },
-  );
-  const pinchtabSecret = Secret.fromSecretName(
-    chart,
-    "streambot-pinchtab-token-secret",
-    pinchtabItem.name,
-  );
+  const browserBindings = streambotBrowserBindings(chart);
 
   // Mirror the shared SeaweedFS credentials into the media namespace. Voice
   // diagnostics use a private, lifecycle-managed bucket and never make the
@@ -210,11 +259,7 @@ export function createStreambotDeployment(
             // last human exits. Sourced from the canonical map in resources/userbot-ids.ts.
             // Bootstrap for the flag client — cannot come from a flag.
             ...flagsEnv({ deployment: "streambot/prod" }),
-            PINCHTAB_BASE_URL: EnvValue.fromValue(PINCHTAB_ENDPOINT.url),
-            PINCHTAB_TOKEN: EnvValue.fromSecretValue({
-              secret: pinchtabSecret,
-              key: "PINCHTAB_TOKEN",
-            }),
+            ...browserBindings.env,
             PEER_USERBOT_IDS: EnvValue.fromValue(peerUserbotIds("streambot")),
             // Enables movie/TV poster art on the now-playing embed for local files. Sourced from the
             // dedicated streambot-tmdb item. Required — the item must carry TMDB_API_KEY or the pod
@@ -383,10 +428,7 @@ export function createStreambotDeployment(
           // Intra-namespace Plex API (`PLEX_BASE_URL`).
           { to: [{ podSelector: {} }], ports: [tcp(32_400)] },
           flagsEgress(),
-          {
-            to: [PINCHTAB_ENDPOINT.namespacePeer()],
-            ports: [PINCHTAB_ENDPOINT.tcp()],
-          },
+          ...browserBindings.egress,
           seaweedfsEgress(),
           otlpEgress(),
           lokiOtlpEgress(),

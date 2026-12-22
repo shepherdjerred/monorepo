@@ -4,7 +4,7 @@ import {
   type PromotionTarget,
 } from "#shared/promotion/model.ts";
 import { PromotionBrowser } from "#activities/promotion/browser.ts";
-import { promotionRequiredEnv } from "#activities/promotion/transport.ts";
+import { resolvePromotionBrowserConnection } from "#activities/promotion/access/browser-connection.ts";
 import type { PromotionStore } from "#activities/promotion/store.ts";
 import type { RedditListingPost } from "#activities/promotion/reddit-discovery/model.ts";
 import {
@@ -54,29 +54,26 @@ export function createRedditOutreachBrowser(input: {
     owned: boolean,
   ) {
     const run = async () => {
-      const tab = new PromotionBrowser(
-        target,
-        promotionRequiredEnv("PINCHTAB_BASE_URL"),
-        promotionRequiredEnv("PINCHTAB_TOKEN"),
-        {
-          signal: input.signal,
-          captureChallenges: false,
-          beforeRedditNavigation,
-          redditAccount: {
-            failure: async (failure) => {
-              await recordRedditAccountFailure(input.store, {
-                ...failure,
-                detail: {
-                  ...failure.detail,
-                  source: failure.detail?.source ?? target.id,
-                  occurrenceId: input.occurrenceId,
-                },
-              });
-            },
-            success: () => Promise.resolve(),
+      const conn = resolvePromotionBrowserConnection();
+      const tab = new PromotionBrowser(target, conn.baseUrl, conn.token, {
+        protocol: conn.protocol,
+        signal: input.signal,
+        captureChallenges: false,
+        beforeRedditNavigation,
+        redditAccount: {
+          failure: async (failure) => {
+            await recordRedditAccountFailure(input.store, {
+              ...failure,
+              detail: {
+                ...failure.detail,
+                source: failure.detail?.source ?? target.id,
+                occurrenceId: input.occurrenceId,
+              },
+            });
           },
+          success: () => Promise.resolve(),
         },
-      );
+      });
       try {
         const result = await task(tab);
         await recordRedditAccountSuccess(input.store);
