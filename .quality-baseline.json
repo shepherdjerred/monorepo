@@ -661,7 +661,6 @@
     },
     "packages/alert-dashboard/oxlint.config.ts": {
       "exclude-files src/shared/time.ts @ src/**/*.ts,src/**/*.tsx": "#shared/time is the Temporal gateway that alone converts to the Date that ops-model accepts",
-      "ignore architecture-fixtures/**": "legacy: unreviewed",
       "ignore dist/**": "legacy: unreviewed",
       "ignore generated/**": "legacy: unreviewed",
       "ignore playwright-report/**": "legacy: unreviewed",
@@ -1650,7 +1649,8 @@
       "exempt both packages/scout-for-lol/packages/frontend/src/lib/champion-meta/__fixtures__/snapshot-v2/**": "stated in the config",
       "exempt format **/*.sql": "stated in the config",
       "exempt format **/{Dockerfile,Dockerfile.*,*.Dockerfile,*.dockerfile}": "stated in the config",
-      "exempt lint **/*.{json,jsonc}": "stated in the config"
+      "exempt lint **/*.{json,jsonc}": "stated in the config",
+      "exempt lint packages/alert-dashboard/architecture-fixtures/**": "stated in the config"
     },
     "scripts/oxlint.config.ts": {
       "ignore observability/local-stack/**": "legacy: unreviewed",

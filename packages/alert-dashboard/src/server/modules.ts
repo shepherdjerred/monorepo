@@ -18,6 +18,11 @@ import {
   resolveAgentsUpstreamConfig,
 } from "../modules/agents/server.ts";
 import {
+  createBrowserOperatorCheck,
+  createBrowserServerModule,
+  resolveBrowserUpstreamConfig,
+} from "../modules/browser/server.ts";
+import {
   createExperimentsServerModule,
   type ExperimentsUpstream,
 } from "../modules/experiments/server.ts";
@@ -109,6 +114,7 @@ export function createServerModules(
   const archive = configuredArchive(config);
   const experiments = configuredExperiments(config, verifyOperator);
   const agentsUpstream = resolveAgentsUpstreamConfig(config);
+  const browserUpstream = resolveBrowserUpstreamConfig(config);
   const llmGatewayUpstream = resolveLlmGatewayUpstreamConfig(config);
   const incidents = createIncidentsServerModule({
     databaseUrl: config.INCIDENTS_DATABASE_URL,
@@ -175,6 +181,19 @@ export function createServerModules(
             }),
           },
       { ownerWakeupEnabled: agentOwnerWakeupEnabled },
+    ),
+    createBrowserServerModule(
+      browserUpstream === null
+        ? null
+        : {
+            origin: browserUpstream.origin,
+            token: browserUpstream.token,
+            authorize: createBrowserOperatorCheck({
+              identityDirectory: browserUpstream.identityDirectory,
+              operatorLogins: browserUpstream.operatorLogins,
+              peerAddress,
+            }),
+          },
     ),
     createLlmGatewayServerModule(
       llmGatewayUpstream === null

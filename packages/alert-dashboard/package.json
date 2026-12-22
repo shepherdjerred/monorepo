@@ -87,6 +87,7 @@
   },
   "devDependencies": {
     "@shepherdjerred/architecture": "workspace:*",
+    "@shepherdjerred/browser": "workspace:*",
     "@shepherdjerred/console-ui": "workspace:*",
     "@shepherdjerred/oxlint-config": "workspace:*",
     "@shepherdjerred/test-postgres": "workspace:*",

@@ -34,6 +34,7 @@ import "./agents.css";
 const HUB_AGENT_VIEWS = [
   { to: "/agents", label: "Fleet" },
   { to: "/agents/archive", label: "Discover & Archive" },
+  { to: "/browsers", label: "Browsers" },
   { to: "/llm", label: "LLM Console" },
 ] as const;
 

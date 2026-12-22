@@ -48,6 +48,7 @@ import {
   agentsArchiveSearch,
   agentsFleetSearch,
 } from "#modules/agents/api.ts";
+import { createBrowserRoutes } from "#modules/browser/client.tsx";
 import {
   DetailPage as ExperimentDetailPage,
   ListPage as ExperimentsListPage,
@@ -86,27 +87,18 @@ function useRouteParams<T>(schema: z.ZodType<T>): T {
   return schema.parse(params);
 }
 
-/** A page, lazily loaded or not, as a route's component. */
 function routePage(page: ComponentType): () => React.JSX.Element {
-  const PageComponent = page;
-  return function RoutePage() {
-    return <PageComponent />;
-  };
+  const Component = page;
+  return () => <Component />;
 }
 
-/**
- * Sends a retired URL to its new path with the query string and fragment
- * intact, replacing the history entry.
- */
+/** Sends a retired URL to its new path with search and fragment intact. */
 function Moved({ to }: { readonly to: string }): React.JSX.Element {
-  // `true` carries the current search and fragment over.
   return <Navigate to={to} search hash replace />;
 }
 
 function movedTo(to: string): () => React.JSX.Element {
-  return function MovedRoute() {
-    return <Moved to={to} />;
-  };
+  return () => <Moved to={to} />;
 }
 
 // The whole URL space, in sidebar order. Every page renders inside the shell;
@@ -340,8 +332,7 @@ const agentDetailRoute = createRoute({
   },
 });
 
-// LLM Console.
-// LLM Gateway console: unified overview, traces, policies, and spend.
+const browserRoutes = createBrowserRoutes(() => rootRoute);
 const llmRoutes = createLlmRoutes(() => rootRoute);
 
 // Security: pages from `@shepherdjerred/security`.
@@ -350,10 +341,7 @@ const securityRoutes = createSecurityRoutes(() => rootRoute);
 // Experiments: served only once the service is configured; until then its
 // URLs are not found, as any other unknown path.
 function experimentsPage(page: ComponentType): () => React.JSX.Element {
-  const PageComponent = experimentsEnabled ? page : NotFoundPage;
-  return function ExperimentsRoute() {
-    return <PageComponent />;
-  };
+  return routePage(experimentsEnabled ? page : NotFoundPage);
 }
 const experimentsRoute = createRoute({
   ...route("/experiments"),
@@ -415,6 +403,7 @@ export const routeTree = rootRoute.addChildren([
   agentsRoute,
   agentsArchiveRoute,
   agentDetailRoute,
+  ...browserRoutes,
   ...llmRoutes,
   ...securityRoutes,
   experimentsRoute,

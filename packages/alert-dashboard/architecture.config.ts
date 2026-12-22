@@ -7,6 +7,7 @@ import { defineArchitecture } from "@shepherdjerred/architecture";
  */
 export const MODULE_IDS: readonly string[] = [
   "agents",
+  "browser",
   "incidents",
   "llm",
   "merge",

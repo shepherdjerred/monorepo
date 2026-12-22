@@ -33,6 +33,7 @@ import { createOpsFixture } from "#test-fixtures/ops-services";
 import { createPromotionFixtureFetch } from "#test-fixtures/promotion";
 import { seedReportFixtures } from "#test-fixtures/reports-fixture";
 import { createFixtureAgentsServerModule } from "../src/modules/agents/fixtures.ts";
+import { createFixtureBrowserServerModule } from "../src/modules/browser/fixtures.ts";
 import { createFixtureIncidentsServerModule } from "../src/modules/incidents/server.ts";
 import { createFixtureLlmServerModule } from "../src/modules/llm/fixtures.ts";
 import { mergeFixtureModule } from "../src/modules/merge/fixture.ts";
@@ -393,6 +394,7 @@ const app = createApp({
     createFixtureTrackerServerModule(),
     createFixtureLlmServerModule(),
     await createFixtureAgentsServerModule(),
+    createFixtureBrowserServerModule(),
   ],
 });
 const port = Number(
@@ -400,8 +402,4 @@ const port = Number(
 );
 if (!Number.isSafeInteger(port) || port < 1 || port > 65_535)
   throw new Error("ALERT_DASHBOARD_E2E_PORT must be a valid TCP port");
-Bun.serve({
-  hostname: "127.0.0.1",
-  port,
-  fetch: app.fetch,
-});
+Bun.serve({ hostname: "127.0.0.1", port, fetch: app.fetch });

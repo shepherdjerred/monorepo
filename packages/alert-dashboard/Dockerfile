@@ -40,6 +40,7 @@ COPY --parents \
   packages/agent-identity \
   packages/agents \
   packages/alert-dashboard \
+  packages/browser \
   packages/console-client \
   packages/console-server \
   packages/bugsink-config \
