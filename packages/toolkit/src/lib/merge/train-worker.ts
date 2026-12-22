@@ -31,6 +31,31 @@ async function readTrainPipeline(
   return { pipeline, url: pipelineUrl(pipeline, config) };
 }
 
+async function cancelTrainPipeline(
+  config: WoodpeckerConfig,
+  branch: string,
+  sha: string,
+): Promise<void> {
+  if (config.token === "") return;
+  const listed = await listPipelines(config, { event: "push", branch });
+  const active = listed.filter(
+    (entry) =>
+      entry.commit === sha &&
+      ["created", "pending", "running"].includes(entry.status),
+  );
+  for (const entry of active) {
+    await fetch(
+      `${config.baseUrl}/api/repos/${String(config.repoId)}/pipelines/${String(entry.number)}/cancel`,
+      {
+        method: "POST",
+        headers: { Authorization: `Bearer ${config.token}` },
+        redirect: "error",
+        signal: AbortSignal.timeout(10_000),
+      },
+    );
+  }
+}
+
 export async function runMergeTrainWork(
   work: MergeTrainWork,
   io: TrainLandIO,
@@ -94,6 +119,8 @@ export function trainWorkerAdapter(
     mergeCommit: (pr) => readMergeCommitSha(github, pr),
     trainPipeline: (branch, sha) =>
       readTrainPipeline(woodpeckerConfig, branch, sha),
+    cancelTrainPipeline: (branch, sha) =>
+      cancelTrainPipeline(woodpeckerConfig, branch, sha),
     read: async (path) => {
       const response = await send(path, { method: "GET" });
       if (!response.ok) {

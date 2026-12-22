@@ -3,11 +3,11 @@ import {
   type MergeRelease,
 } from "@shepherdjerred/ops-model/merge-release.ts";
 import { z } from "zod";
-import { changedFilesSince } from "#src/github-compare.ts";
 import type { FetchLike } from "#src/http.ts";
 import { parseMergeTrainBranch } from "#src/pipeline/merge/train-ref.ts";
 import type { Pipeline } from "#src/schemas.ts";
 import { verifyTrainMember } from "./merge-train-member.ts";
+import { resolveMergeTrainPaths } from "./merge-train-paths.ts";
 
 const REPOSITORY = "shepherdjerred/monorepo";
 const SHA_RE = /^[a-f0-9]{40}$/u;
@@ -294,12 +294,13 @@ export async function mergeTrainSelection(
     if (trust.isolatedCache) isolatedCache = true;
   }
 
-  const paths = await changedFilesSince(
-    REPOSITORY,
-    trailers.baseSha,
-    pipeline.commit,
+  const paths = await resolveMergeTrainPaths({
+    repository: REPOSITORY,
+    baseSha: trailers.baseSha,
+    headSha: pipeline.commit,
+    members: trailers.members,
     authenticated,
-  );
+  });
   return {
     trainId: trailers.trainId,
     attempt: trailers.attempt,

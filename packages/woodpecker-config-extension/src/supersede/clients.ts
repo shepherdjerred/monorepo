@@ -5,7 +5,7 @@ import type { WoodpeckerApiOptions } from "#src/woodpecker-api.ts";
 export const WorkflowStateSchema = z.looseObject({
   name: z.string(),
   state: z.string(),
-  started: z.number().int().nonnegative().optional(),
+  started: z.number().int().nonnegative().nullish(),
 });
 
 export const ActiveMainSummarySchema = z.looseObject({
@@ -15,11 +15,14 @@ export const ActiveMainSummarySchema = z.looseObject({
   branch: z.string(),
   event: z.string(),
   status: z.string(),
-  created: z.number().int().nonnegative().optional(),
+  created: z.number().int().nonnegative().nullish(),
 });
 
 export const ActiveMainDetailSchema = ActiveMainSummarySchema.extend({
-  workflows: z.array(WorkflowStateSchema).default([]),
+  workflows: z
+    .array(WorkflowStateSchema)
+    .nullish()
+    .transform((value) => value ?? []),
 });
 
 const GitHubCompareStatusSchema = z.looseObject({
@@ -31,12 +34,11 @@ export type ActiveMainDetail = z.infer<typeof ActiveMainDetailSchema>;
 
 export function createWoodpeckerClient(options: WoodpeckerApiOptions) {
   const fetchImpl = options.fetchImpl ?? fetch;
-  const signal = AbortSignal.timeout(5000);
   const request = async (path: string, method = "GET") => {
     const response = await fetchImpl(new URL(path, options.baseUrl), {
       method,
       headers: { authorization: `Bearer ${options.token}` },
-      signal,
+      signal: AbortSignal.timeout(5000),
     });
     if (!response.ok) {
       throw new Error(
@@ -64,7 +66,7 @@ function isOlderMainPush(
     entry.event === "push" &&
     entry.branch === defaultBranch &&
     entry.ref === `refs/heads/${defaultBranch}` &&
-    ["pending", "running"].includes(entry.status)
+    ["created", "pending", "running"].includes(entry.status)
   );
 }
 
@@ -108,7 +110,7 @@ export async function listActiveCandidates(
   defaultBranch: string,
 ): Promise<ActiveMainSummary[]> {
   const candidates = new Map<number, ActiveMainSummary>();
-  for (const status of ["running", "pending"]) {
+  for (const status of ["running", "pending", "created"]) {
     await collectCandidatesForStatus({
       api,
       prefix,
@@ -131,7 +133,7 @@ export async function loadActiveDetails(
     const detail = ActiveMainDetailSchema.parse(
       await api.json(`${prefix}/${summary.number.toString()}`),
     );
-    if (["pending", "running"].includes(detail.status)) {
+    if (["created", "pending", "running"].includes(detail.status)) {
       details.push(detail);
     }
   }

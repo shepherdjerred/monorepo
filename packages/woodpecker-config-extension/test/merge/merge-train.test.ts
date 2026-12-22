@@ -99,6 +99,7 @@ type MockPull = {
   readonly mergedAt?: string | null;
   readonly fork?: boolean;
   readonly approvedSha?: string;
+  readonly files?: readonly string[];
 };
 
 function buildMockPullResponse(pull: MockPull | undefined): Response {
@@ -204,6 +205,20 @@ function createGitHubMock(options: {
           message,
           parents: parents.map((sha) => ({ sha })),
         }),
+      );
+    }
+    const filesMatch = /^\/pulls\/(\d+)\/files$/u.exec(path);
+    if (filesMatch?.[1] !== undefined) {
+      const pull = pullByNumber.get(Number(filesMatch[1]));
+      if (pull?.files === undefined) {
+        return Promise.resolve(new Response("not found", { status: 404 }));
+      }
+      const perPage = Number(url.searchParams.get("per_page") ?? "100");
+      const page = Number(url.searchParams.get("page") ?? "1");
+      const start = (page - 1) * perPage;
+      const slice = pull.files.slice(start, start + perPage);
+      return Promise.resolve(
+        Response.json(slice.map((filename) => ({ filename }))),
       );
     }
     const reviewMatch = /^\/pulls\/(\d+)\/reviews$/u.exec(path);
@@ -481,6 +496,53 @@ describe("Woodpecker merge-train HTTP verification mode", () => {
       expect(names).not.toContain(".woodpecker/images.yaml");
       expect(names).not.toContain(".woodpecker/delivery-publish.yaml");
     }
+  });
+
+  test("300-file truncated compare unions paginated member PR files and avoids false playwright-e2e selection", async () => {
+    const pr1Files = Array.from(
+      { length: 210 },
+      (_, i) => `packages/toolkit/src/file-${String(i)}.ts`,
+    );
+    const pr2Files = Array.from(
+      { length: 150 },
+      (_, i) => `packages/homelab/src/file-${String(i)}.ts`,
+    );
+    const runTruncatedTrain = async (extraPr1Files: readonly string[]) => {
+      const github = createGitHubMock({
+        changedFiles: "truncated",
+        pulls: [
+          {
+            number: 6101,
+            headSha: PR1_SHA,
+            author: "shepherdjerred",
+            files: [...pr1Files, ...extraPr1Files],
+          },
+          {
+            number: 6102,
+            headSha: PR2_SHA,
+            author: "derrej",
+            files: pr2Files,
+          },
+        ],
+      });
+      const response = await createTrainApp(github).app.request(
+        await signedRequest(),
+      );
+      expect(response.status).toBe(200);
+      return ConfigResponseSchema.parse(await response.json()).configs.map(
+        (entry) => entry.name,
+      );
+    };
+
+    const names = await runTruncatedTrain([]);
+    expect(names).toContain(".woodpecker/verify.yaml");
+    expect(names).toContain(".woodpecker/pr-dryrun.yaml");
+    expect(names).not.toContain(".woodpecker/playwright-e2e.yaml");
+
+    // When a member PR in a >300-file train actually changes ci/ci-playwright/**,
+    // playwright-e2e is still selected.
+    const pwNames = await runTruncatedTrain(["ci/ci-playwright/Dockerfile"]);
+    expect(pwNames).toContain(".woodpecker/playwright-e2e.yaml");
   });
 });
 

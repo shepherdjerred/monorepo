@@ -257,9 +257,53 @@ describe("signed Justin pipeline authorization", () => {
   });
 
   test.each([
+    {
+      event: "pull_request_closed",
+      author: "shepherdjerred",
+      sender: "shepherdjerred-merge[bot]",
+    },
+    {
+      event: "pull_request_metadata",
+      event_reason: ["edited"],
+      author: "shepherdjerred",
+      sender: "cubic-dev-ai[bot]",
+    },
+    {
+      event: "pull_request_metadata",
+      event_reason: ["edited"],
+      author: "shepherdjerred",
+      sender: "shepherdjerred-merge[bot]",
+    },
+  ])(
+    "non-work PR lifecycle webhooks from non-CI bots on trusted PRs return empty configs instead of 403: %j",
+    async (overrides) => {
+      const { app, imageFetcher, changedBase, cancelSupersededPr } = harness();
+      const response = await app.request(await request(overrides));
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ configs: [] });
+      expect(imageFetcher).not.toHaveBeenCalled();
+      expect(changedBase).not.toHaveBeenCalled();
+      expect(cancelSupersededPr).not.toHaveBeenCalled();
+    },
+  );
+
+  test.each([
     { sender: "mallory" },
     { author: "mallory" },
+    { author: "mallory", event: "pull_request_closed", sender: "mallory" },
+    {
+      event: "pull_request_metadata",
+      event_reason: ["ready_for_review"],
+      author: "shepherdjerred",
+      sender: "cubic-dev-ai[bot]",
+    },
     { from_fork: true },
+    {
+      from_fork: true,
+      event: "pull_request_closed",
+      author: "shepherdjerred",
+      sender: "cubic-dev-ai[bot]",
+    },
     { author: "app/justin-principal-engineer" },
   ])("refuses %j before reading forge data", async (overrides) => {
     const { app, imageFetcher, base, changedBase, cancelSupersededPr } =
