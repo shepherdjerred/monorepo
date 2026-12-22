@@ -342,6 +342,16 @@
           "vault_field": "OPENAI_API_KEY"
         }
       ]
+    },
+    "llm-gateway-2026-12": {
+      "project_key": "llm-gateway",
+      "name": "LLM gateway 2026-12",
+      "onepassword_targets": [
+        {
+          "vault_item_id": "3fb4jqdzw2mhnqx63xs6wc5pga",
+          "vault_field": "OPENAI_API_KEY"
+        }
+      ]
     }
   },
   "openai_organization_users": {
@@ -1125,6 +1135,10 @@
     "storm-brain": {
       "project_spend_limit_key": "storm-brain-monthly",
       "api_key_id": "key_QBAHJLYLkmQ9NJz4"
+    },
+    "llm-gateway-2026-12": {
+      "project_spend_limit_key": "llm-gateway-monthly",
+      "service_account_key": "llm-gateway-2026-12"
     }
   }
 }
