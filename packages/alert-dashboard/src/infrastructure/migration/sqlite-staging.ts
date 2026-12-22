@@ -1,5 +1,5 @@
 import { Database } from "bun:sqlite";
-import { chmod, copyFile, mkdtemp, rm } from "node:fs/promises";
+import { chmod, copyFile, mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { z } from "zod";
@@ -63,6 +63,27 @@ export function emptyTableCounts(): Record<HubTableName, number> {
   };
 }
 
+const STAGING_DIR_PREFIX = "hub-sqlite-import-";
+
+/**
+ * Removes leftover staging directories from previously killed init-container
+ * attempts so retries do not accumulate multi-gigabyte copies in `/tmp`.
+ */
+export async function cleanupStaleStagingDirs(
+  root: string = tmpdir(),
+): Promise<number> {
+  const entries = await readdir(root, { withFileTypes: true }).catch(() => []);
+  let removed = 0;
+  for (const entry of entries) {
+    if (!entry.isDirectory() || !entry.name.startsWith(STAGING_DIR_PREFIX)) {
+      continue;
+    }
+    await rm(path.join(root, entry.name), { recursive: true, force: true });
+    removed += 1;
+  }
+  return removed;
+}
+
 /**
  * Stages a SQLite file (plus sibling `-wal` / `-shm` files when present) into
  * a private temporary directory, checkpoints any uncheckpointed WAL on the
@@ -77,7 +98,7 @@ export async function stageAndOpenSqlite(
   if (!(await Bun.file(sourcePath).exists())) {
     return null;
   }
-  const stageDir = await mkdtemp(path.join(tmpdir(), "hub-sqlite-import-"));
+  const stageDir = await mkdtemp(path.join(tmpdir(), STAGING_DIR_PREFIX));
   const baseName = path.basename(sourcePath);
   const stagedPath = path.join(stageDir, baseName);
   try {

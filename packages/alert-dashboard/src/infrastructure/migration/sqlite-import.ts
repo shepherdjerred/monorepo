@@ -3,6 +3,7 @@ import { parseArgs } from "node:util";
 
 import { createPrismaClient } from "#infrastructure/prisma-client";
 import {
+  cleanupStaleStagingDirs,
   emptyTableCounts,
   stageAndOpenSqlite,
   type HubTableCounts,
@@ -186,6 +187,7 @@ function parseCliOptions(): HubCutoverOptions {
 
 if (import.meta.main) {
   try {
+    await cleanupStaleStagingDirs();
     const result = await runHubSqliteCutover(parseCliOptions());
     await Bun.write(
       Bun.stdout,

@@ -49,8 +49,8 @@ export function sqliteImportContainer(
       "cd /app/packages/alert-dashboard && bun src/infrastructure/migration/sqlite-import.ts",
     ],
     resources: {
-      cpu: { request: Cpu.millis(50), limit: Cpu.millis(500) },
-      memory: { request: Size.mebibytes(256), limit: Size.gibibytes(1) },
+      cpu: { request: Cpu.millis(100), limit: Cpu.millis(2000) },
+      memory: { request: Size.mebibytes(256), limit: Size.gibibytes(2) },
     },
     securityContext: restrictedContainer(1000),
     envVariables: {
