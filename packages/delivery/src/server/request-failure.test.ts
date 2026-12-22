@@ -5,6 +5,7 @@ import {
   isUniqueViolation,
   prismaMeta,
   TRANSIENT_DATABASE_CODES,
+  transientDatabaseFailureReason,
 } from "./request-failure.ts";
 
 /** What `PrismaClientKnownRequestError` carries, without importing the engine. */
@@ -145,13 +146,72 @@ describe("database failure classes", () => {
     },
   );
 
-  test("only a Prisma code classifies an error", () => {
-    expect(isTransientDatabaseFailure(new Error("P2028"))).toBe(false);
+  test("classifies raw pg-pool acquisition timeouts and pg socket/shutdown errors as transient", () => {
+    expect(
+      transientDatabaseFailureReason(
+        new Error("timeout exceeded when trying to connect"),
+      ),
+    ).toBe("pool_timeout");
+    expect(
+      transientDatabaseFailureReason(
+        new Error("Connection terminated unexpectedly"),
+      ),
+    ).toBe("connection_closed");
+    expect(
+      transientDatabaseFailureReason(
+        new Error("Connection terminated due to connection timeout"),
+      ),
+    ).toBe("connection_closed");
+    expect(
+      transientDatabaseFailureReason(
+        Object.assign(new Error("connection reset"), { code: "ECONNRESET" }),
+      ),
+    ).toBe("connection_closed");
+    expect(
+      transientDatabaseFailureReason(
+        Object.assign(
+          new Error("terminating connection due to admin command"),
+          {
+            code: "57P01",
+          },
+        ),
+      ),
+    ).toBe("database_unavailable");
+    expect(
+      transientDatabaseFailureReason(
+        Object.assign(new Error("the database system is starting up"), {
+          code: "57P03",
+        }),
+      ),
+    ).toBe("database_unavailable");
+    expect(
+      transientDatabaseFailureReason(
+        new Error("wrapper", {
+          cause: new Error("timeout exceeded when trying to connect"),
+        }),
+      ),
+    ).toBe("pool_timeout");
+    expect(
+      transientDatabaseFailureReason(
+        prismaError("P2010", {
+          driverAdapterError: {
+            cause: { originalCode: "57P01" },
+          },
+        }),
+      ),
+    ).toBe("database_unavailable");
     expect(
       isTransientDatabaseFailure(
         Object.assign(new Error("connection reset"), { code: "ECONNRESET" }),
       ),
-    ).toBe(false);
+    ).toBe(true);
+  });
+
+  test("does not classify arbitrary errors or unique/constraint violations as transient", () => {
+    expect(isTransientDatabaseFailure(new Error("P2028"))).toBe(false);
+    expect(isTransientDatabaseFailure(new Error("something unexpected"))).toBe(
+      false,
+    );
     expect(isUniqueViolation(prismaError("P2002"))).toBe(true);
     expect(isUniqueViolation(prismaError("P2028"))).toBe(false);
   });

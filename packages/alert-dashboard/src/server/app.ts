@@ -22,9 +22,9 @@ import {
   createInvestigateHandlers,
   registerInvestigateRoutes,
   type InvestigateOperatorVerifier,
-  type InvestigateTempoPort,
   type LokiProxyPort,
 } from "#server/investigate-routes";
+import type { InvestigateTempoPort } from "./investigate/tempo.ts";
 import type { Metrics } from "#server/metrics";
 import { withSpan } from "#infrastructure/observability";
 import { opsErrorResponse, registerOpsRoutes } from "#server/ops-routes";

@@ -1,5 +1,4 @@
 import { Temporal } from "@js-temporal/polyfill";
-import type { TempoClient } from "@shepherdjerred/ops-clients/tempo.ts";
 import { ServiceIndex } from "@shepherdjerred/ops-model/catalog.ts";
 import type { Context, Hono } from "hono";
 
@@ -7,14 +6,11 @@ import type { SeriesPort } from "#application/ports";
 import {
   grafanaExploreLogsUrl,
   grafanaExploreMetricsUrl,
-  grafanaExploreTracesUrl,
   type GrafanaDatasourceUids,
 } from "#domain/ops-links";
 import {
   InvestigateLogsInputSchema,
   InvestigateMetricsInputSchema,
-  InvestigateTraceIdSchema,
-  InvestigateTracesInputSchema,
   type InvestigateLogsInput,
   type InvestigateLogsResponse,
   type InvestigateMetricsInput,
@@ -23,19 +19,21 @@ import {
   type InvestigateTracesInput,
   type InvestigateTracesResponse,
 } from "#shared/investigate-schema";
-import { toContractDate } from "#shared/time";
 import {
   buildDefaultLogQl,
-  buildGeneralTraceQl,
   buildPresetPromQl,
-  cloneWaterfallSpans,
   metricSeriesName,
   normalizeLokiStreamsPayload,
-  normalizeOtlpTraceToWaterfall,
   QuerySemaphore,
   resolveBoundedRange,
   resolveNamespaces,
 } from "./investigate-helpers.ts";
+import {
+  InvestigateError,
+  runInvestigateTraceById,
+  runInvestigateTraces,
+  type InvestigateTempoPort,
+} from "./investigate/tempo.ts";
 
 const DEFAULT_CONCURRENCY = 6;
 
@@ -57,8 +55,6 @@ export type LokiProxyPort = {
   }) => Promise<unknown>;
 };
 
-export type InvestigateTempoPort = Pick<TempoClient, "search" | "getTrace">;
-
 export type InvestigateRoutesOptions = {
   readonly series?: SeriesPort | undefined;
   readonly loki?: LokiProxyPort | undefined;
@@ -69,18 +65,6 @@ export type InvestigateRoutesOptions = {
   readonly maxConcurrency?: number | undefined;
   readonly nowMs?: (() => number) | undefined;
 };
-
-export type InvestigateErrorStatus = 400 | 401 | 403 | 404 | 503;
-
-export class InvestigateError extends Error {
-  constructor(
-    readonly status: InvestigateErrorStatus,
-    message: string,
-  ) {
-    super(message);
-    this.name = "InvestigateError";
-  }
-}
 
 export type InvestigateHandlers = {
   readonly metrics: (
@@ -96,10 +80,12 @@ export type InvestigateHandlers = {
   readonly traces: (
     input: InvestigateTracesInput,
     request: Request,
+    signal?: AbortSignal,
   ) => Promise<InvestigateTracesResponse>;
   readonly traceById: (
     traceId: string,
     request: Request,
+    signal?: AbortSignal,
   ) => Promise<InvestigateTraceDetailResponse>;
 };
 
@@ -142,6 +128,9 @@ async function respondJson(
     return context.json(await load());
   } catch (error) {
     if (error instanceof InvestigateError) {
+      if (error.status === 499) {
+        return Response.json({ error: error.message }, { status: 499 });
+      }
       return context.json({ error: error.message }, error.status);
     }
     throw error;
@@ -258,81 +247,34 @@ async function runLogs(
   };
 }
 
-function requireTempo(runtime: InvestigateRuntime): InvestigateTempoPort {
-  if (runtime.options.tempo === undefined || runtime.options.tempo === null) {
-    throw new InvestigateError(503, "Tempo is not configured");
-  }
-  return runtime.options.tempo;
+function tempoRuntime(runtime: InvestigateRuntime) {
+  return {
+    tempo: runtime.options.tempo,
+    semaphore: runtime.semaphore,
+    uids: runtime.uids,
+    requireRange: (fromMs: number | undefined, toMs: number | undefined) =>
+      requireBoundedRange(fromMs, toMs, runtime.nowMs()),
+  };
 }
 
 async function runTraces(
   runtime: InvestigateRuntime,
   input: InvestigateTracesInput,
   request: Request,
+  signal?: AbortSignal,
 ): Promise<InvestigateTracesResponse> {
   await assertAuthorized(request, runtime.options.verifyOperator);
-  const tempo = requireTempo(runtime);
-  const parsed = InvestigateTracesInputSchema.parse(input);
-  const range = requireBoundedRange(
-    parsed.fromMs,
-    parsed.toMs,
-    runtime.nowMs(),
-  );
-  const traceQl = buildGeneralTraceQl(parsed);
-  const result = await runtime.semaphore.run(() =>
-    tempo.search({
-      query: traceQl,
-      start: toContractDate(
-        Temporal.Instant.fromEpochMilliseconds(range.fromMs),
-      ),
-      end: toContractDate(Temporal.Instant.fromEpochMilliseconds(range.toMs)),
-      limit: parsed.limit,
-    }),
-  );
-  return {
-    query: traceQl,
-    fromMs: range.fromMs,
-    toMs: range.toMs,
-    truncated: result.truncated,
-    traces: result.traces.map((trace) => ({
-      traceId: trace.traceId,
-      rootServiceName: trace.rootServiceName ?? "unknown",
-      rootTraceName: trace.rootTraceName ?? trace.traceId.slice(0, 12),
-      startedAtMs: trace.startedAt.getTime(),
-      durationMs: trace.durationMs,
-      spanCount: trace.spanCount ?? null,
-      errorCount: trace.errorCount ?? 0,
-    })),
-    grafanaExploreUrl: grafanaExploreTracesUrl({
-      query: traceQl,
-      tempoUid: runtime.uids.tempo,
-      range,
-    }),
-  };
+  return runInvestigateTraces(tempoRuntime(runtime), input, signal);
 }
 
 async function runTraceById(
   runtime: InvestigateRuntime,
   rawTraceId: string,
   request: Request,
+  signal?: AbortSignal,
 ): Promise<InvestigateTraceDetailResponse> {
   await assertAuthorized(request, runtime.options.verifyOperator);
-  const tempo = requireTempo(runtime);
-  const traceId = InvestigateTraceIdSchema.parse(rawTraceId);
-  const rawTrace = await runtime.semaphore.run(() => tempo.getTrace(traceId));
-  if (rawTrace === null) {
-    throw new InvestigateError(404, "Trace not found");
-  }
-  const waterfall = normalizeOtlpTraceToWaterfall(rawTrace);
-  return {
-    traceId: waterfall.traceId,
-    totalDurationMs: waterfall.totalDurationMs,
-    spans: cloneWaterfallSpans(waterfall.spans),
-    grafanaExploreUrl: grafanaExploreTracesUrl({
-      query: traceId,
-      tempoUid: runtime.uids.tempo,
-    }),
-  };
+  return runInvestigateTraceById(tempoRuntime(runtime), rawTraceId, signal);
 }
 
 export function createInvestigateHandlers(
@@ -355,9 +297,10 @@ export function createInvestigateHandlers(
     metrics: (input, request, signal) =>
       runMetrics(runtime, input, request, signal),
     logs: (input, request, signal) => runLogs(runtime, input, request, signal),
-    traces: (input, request) => runTraces(runtime, input, request),
-    traceById: (rawTraceId, request) =>
-      runTraceById(runtime, rawTraceId, request),
+    traces: (input, request, signal) =>
+      runTraces(runtime, input, request, signal),
+    traceById: (rawTraceId, request, signal) =>
+      runTraceById(runtime, rawTraceId, request, signal),
   };
 }
 
@@ -391,12 +334,20 @@ export function registerInvestigateRoutes(
   );
   app.get("/api/v1/investigate/traces", (context) =>
     respondJson(context, () =>
-      handlers.traces(context.req.query(), context.req.raw),
+      handlers.traces(
+        context.req.query(),
+        context.req.raw,
+        context.req.raw.signal,
+      ),
     ),
   );
   app.get("/api/v1/investigate/traces/:traceId", (context) =>
     respondJson(context, () =>
-      handlers.traceById(context.req.param("traceId"), context.req.raw),
+      handlers.traceById(
+        context.req.param("traceId"),
+        context.req.raw,
+        context.req.raw.signal,
+      ),
     ),
   );
 }

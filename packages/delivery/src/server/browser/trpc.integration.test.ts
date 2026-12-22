@@ -422,4 +422,45 @@ describe("the browser API's guards and signals over tRPC", () => {
     });
     expect(reported).toEqual([failure]);
   });
+
+  test("transient database tRPC failures answer 503 UNAVAILABLE without Sentry and increment metrics", async () => {
+    const failure = new Error("timeout exceeded when trying to connect");
+    const reported: Error[] = [];
+    const warnings: string[] = [];
+    const failing = createTestApp(
+      delivery,
+      {
+        machineCredentials: [],
+        writesEnabled: () => Promise.reject(failure),
+      },
+      undefined,
+      { reportError: (error) => reported.push(error) },
+    );
+    const originalWarn = console.warn;
+    console.warn = (line: string) => warnings.push(line);
+    try {
+      const result = await refusal(
+        trpcFor(failing).deployment.cancel.mutate({ id: "missing" }),
+      );
+      expect(result).toEqual({
+        status: 503,
+        code: "UNAVAILABLE",
+        message: "Delivery's database was unavailable; retry the request",
+      });
+    } finally {
+      console.warn = originalWarn;
+    }
+    expect(reported).toHaveLength(0);
+    expect(warnings).toHaveLength(1);
+    expect(JSON.parse(warnings[0] ?? "")).toMatchObject({
+      message: "delivery_transient_database_failure",
+      reason: "pool_timeout",
+      route: "/trpc/deployment.cancel",
+    });
+    const metricsResponse = await failing.request("/metrics");
+    const metrics = await metricsResponse.text();
+    expect(metrics).toContain(
+      'delivery_transient_database_failures_total{reason="pool_timeout"} 1',
+    );
+  });
 });

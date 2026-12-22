@@ -322,14 +322,16 @@ export const appRouter = t.router({
     traces: publicProcedure
       .input(InvestigateTracesInputSchema)
       .output(InvestigateTracesResponseSchema)
-      .query(({ ctx, input }) =>
-        translate(() => ctx.investigate.traces(input, ctx.request)),
+      .query(({ ctx, input, signal }) =>
+        translate(() => ctx.investigate.traces(input, ctx.request, signal)),
       ),
     traceById: publicProcedure
       .input(InvestigateTraceDetailInputSchema)
       .output(InvestigateTraceDetailResponseSchema)
-      .query(({ ctx, input }) =>
-        translate(() => ctx.investigate.traceById(input.traceId, ctx.request)),
+      .query(({ ctx, input, signal }) =>
+        translate(() =>
+          ctx.investigate.traceById(input.traceId, ctx.request, signal),
+        ),
       ),
   }),
   promotion: t.router({

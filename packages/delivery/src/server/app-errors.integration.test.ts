@@ -60,6 +60,18 @@ beforeAll(async () => {
     app.post(`/transient-${code}-probe`, () => {
       throw prismaFailure(code, {});
     });
+  app.post("/transient-pool-timeout-probe", () => {
+    throw new Error("timeout exceeded when trying to connect");
+  });
+  app.post("/transient-socket-close-probe", () => {
+    throw new Error("Connection terminated unexpectedly");
+  });
+  app.post("/transient-econnreset-probe", () => {
+    throw Object.assign(new Error("read ECONNRESET"), { code: "ECONNRESET" });
+  });
+  app.post("/transient-57P01-probe", () => {
+    throw Object.assign(new Error("terminating connection"), { code: "57P01" });
+  });
 }, 60_000);
 
 afterAll(async () => {
@@ -111,24 +123,57 @@ test("an unexpected Prisma failure answers 500 and logs its code, route and the 
   expect(reported[0]?.name).toBe("PrismaClientKnownRequestError");
 });
 
+async function postTransientProbe(path: string) {
+  reported.length = 0;
+  const warnings: string[] = [];
+  const originalWarn = console.warn;
+  console.warn = (line: string) => warnings.push(line);
+  try {
+    const response = await app.request(path, { method: "POST" });
+    expect(response.status).toBe(503);
+    expect(await response.json()).toMatchObject({
+      error: { code: "UNAVAILABLE" },
+    });
+  } finally {
+    console.warn = originalWarn;
+  }
+  expect(reported).toHaveLength(0);
+  expect(warnings).toHaveLength(1);
+  return JSON.parse(warnings[0] ?? "");
+}
+
 test.each(TRANSIENT_CODES)(
-  "a transient database failure (%s) answers 503 UNAVAILABLE so a caller can retry",
+  "a transient database failure (%s) answers 503 UNAVAILABLE, warns without Sentry, and increments metrics",
   async (code) => {
-    const original = console.error;
-    console.error = () => {
-      // The failure's log line is not under test here.
-    };
-    try {
-      const response = await app.request(`/transient-${code}-probe`, {
-        method: "POST",
-      });
-      expect(response.status).toBe(503);
-      expect(await response.json()).toMatchObject({
-        error: { code: "UNAVAILABLE" },
-      });
-    } finally {
-      console.error = original;
-    }
+    const logged = await postTransientProbe(`/transient-${code}-probe`);
+    expect(logged).toMatchObject({
+      message: "delivery_transient_database_failure",
+      code,
+    });
+  },
+);
+
+test.each([
+  ["/transient-pool-timeout-probe", "pool_timeout"],
+  ["/transient-socket-close-probe", "connection_closed"],
+  ["/transient-econnreset-probe", "connection_closed"],
+  ["/transient-57P01-probe", "database_unavailable"],
+])(
+  "raw pg transient error at %s answers 503 UNAVAILABLE without Sentry and increments %s counter",
+  async (path, reason) => {
+    const logged = await postTransientProbe(path);
+    expect(logged).toMatchObject({
+      message: "delivery_transient_database_failure",
+      reason,
+    });
+    const metricsResponse = await app.request("/metrics");
+    const metrics = await metricsResponse.text();
+    expect(metrics).toMatch(
+      new RegExp(
+        `delivery_transient_database_failures_total\\{reason="${reason}"\\} [1-9]`,
+        "u",
+      ),
+    );
   },
 );
 

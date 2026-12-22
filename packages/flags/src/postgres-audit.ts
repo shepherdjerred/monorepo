@@ -48,9 +48,30 @@ export type PendingAuditRow = {
   readonly afterBody: string | null;
 };
 
+export function flagsPoolConfig(databaseUrl: string) {
+  return {
+    connectionString: databaseUrl,
+    application_name: "flags",
+    max: 25,
+    connectionTimeoutMillis: 15_000,
+    idleTimeoutMillis: 30_000,
+    keepAlive: true,
+    keepAliveInitialDelayMillis: 10_000,
+  };
+}
+
 export function createFlagsPrismaClient(databaseUrl: string): PrismaClient {
   return new PrismaClient({
-    adapter: new PrismaPg({ connectionString: databaseUrl }),
+    adapter: new PrismaPg(flagsPoolConfig(databaseUrl), {
+      onPoolError: (error) => {
+        console.warn(
+          JSON.stringify({
+            message: "flags_database_idle_client_error",
+            errorType: error.name,
+          }),
+        );
+      },
+    }),
   });
 }
 

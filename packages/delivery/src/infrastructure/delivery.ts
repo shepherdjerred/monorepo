@@ -67,6 +67,7 @@ import type { DeliveryPolicy } from "./config.ts";
 import { pending, monitor, orphan, submitted } from "./delivery-dispatch.ts";
 import {
   detail,
+  detailWithRow,
   versions,
   version,
   overview,
@@ -205,6 +206,7 @@ export class Delivery implements DeliveryContext {
   orphan = orphan;
   submitted = submitted;
   detail = detail;
+  detailWithRow = detailWithRow;
   versions = versions;
   version = version;
   overview = overview;

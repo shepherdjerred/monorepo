@@ -20,6 +20,8 @@ import {
   invalidRequestMessage,
   isTransientDatabaseFailure,
   isUniqueViolation,
+  transientDatabaseFailureReason,
+  type TransientDatabaseFailureReason,
 } from "#server/request-failure.ts";
 import type {
   TrpcProcedureResult,
@@ -183,6 +185,9 @@ export function mountDeliveryTRPC(
       type: TrpcProcedureType,
       result: TrpcProcedureResult,
     ) => void;
+    recordTransientDatabaseFailure?: (
+      reason: TransientDatabaseFailureReason,
+    ) => void;
   },
 ) {
   const handle = (c: Context<{ Variables: { requestId: string } }>) =>
@@ -211,14 +216,26 @@ export function mountDeliveryTRPC(
             : { recordProcedure: options.recordProcedure }),
         };
       },
-      // As REST's `failedRequest`: an internal failure or a dropped database.
+      // As REST's `failedRequest`: transient database blips warn + meter
+      // without Sentry noise; unexpected internal failures report to Sentry.
       onError: ({ error, path }) => {
         const cause = error.cause ?? error;
-        if (
-          error.code !== "INTERNAL_SERVER_ERROR" &&
-          !isTransientDatabaseFailure(cause)
-        )
+        const transientReason = transientDatabaseFailureReason(cause);
+        if (transientReason !== null) {
+          options.recordTransientDatabaseFailure?.(transientReason);
+          console.warn(
+            JSON.stringify({
+              message: "delivery_transient_database_failure",
+              reason: transientReason,
+              requestId: c.get("requestId"),
+              method: c.req.method,
+              route: `/trpc/${path ?? "unknown"}`,
+              ...(cause instanceof Error ? describeFailure(cause) : {}),
+            }),
+          );
           return;
+        }
+        if (error.code !== "INTERNAL_SERVER_ERROR") return;
         options.reportError?.(cause);
         console.error(
           JSON.stringify({

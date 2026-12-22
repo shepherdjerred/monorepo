@@ -1,4 +1,5 @@
 import { Temporal } from "@js-temporal/polyfill";
+import { UpstreamError } from "@shepherdjerred/ops-clients/http.ts";
 import { Hono } from "hono";
 import { describe, expect, test } from "vitest";
 import { z } from "zod";
@@ -226,5 +227,103 @@ describe("Interactive observability investigation routes (/api/v1/investigate/*)
     expect(seenTraceQuery).toBe(
       '{ resource.service.name = "hub" } && { status = error && duration >= 250ms }',
     );
+  });
+});
+
+describe("Interactive observability Tempo error mapping and cancellation", () => {
+  test("forwards request signal to Tempo and maps TimeoutError/UpstreamError to 502 and AbortError to 499 without leaking 500", async () => {
+    let searchSignal: AbortSignal | undefined;
+    let traceSignal: AbortSignal | undefined;
+    let searchError: Error | null = null;
+    let traceError: Error | null = null;
+    let leakedErrors = 0;
+
+    const app = new Hono();
+    app.onError((_error, context) => {
+      leakedErrors += 1;
+      return context.json({ error: "Internal server error" }, 500);
+    });
+    registerInvestigateRoutes(app, {
+      verifyOperator: () => Promise.resolve({ login: "jerred" }),
+      tempo: {
+        search: (req) => {
+          searchSignal = req.signal;
+          if (searchError !== null) return Promise.reject(searchError);
+          return Promise.resolve({ truncated: false, traces: [] });
+        },
+        getTrace: (_traceId, signal) => {
+          traceSignal = signal;
+          if (traceError !== null) return Promise.reject(traceError);
+          return Promise.resolve(null);
+        },
+      },
+    });
+
+    const okController = new AbortController();
+    const okSearch = await app.request("/api/v1/investigate/traces", {
+      signal: okController.signal,
+    });
+    expect(okSearch.status).toBe(200);
+    expect(searchSignal).toBeDefined();
+
+    const okTrace = await app.request(
+      "/api/v1/investigate/traces/abcdef0123456789abcdef0123456789",
+      { signal: okController.signal },
+    );
+    expect(okTrace.status).toBe(404);
+    expect(traceSignal).toBeDefined();
+
+    // Tempo TimeoutError -> 502
+    searchError = new DOMException("The operation timed out", "TimeoutError");
+    const searchTimeout = await app.request("/api/v1/investigate/traces");
+    expect(searchTimeout.status).toBe(502);
+    expect(await searchTimeout.json()).toEqual({
+      error: "Tempo request timed out",
+    });
+
+    traceError = new DOMException("The operation timed out", "TimeoutError");
+    const traceTimeout = await app.request(
+      "/api/v1/investigate/traces/abcdef0123456789abcdef0123456789",
+    );
+    expect(traceTimeout.status).toBe(502);
+    expect(await traceTimeout.json()).toEqual({
+      error: "Tempo request timed out",
+    });
+
+    // Tempo UpstreamError -> 502
+    searchError = new UpstreamError("tempo", "HTTP 503", 503);
+    const searchUpstream = await app.request("/api/v1/investigate/traces");
+    expect(searchUpstream.status).toBe(502);
+    expect(await searchUpstream.json()).toEqual({
+      error: "Tempo is currently unavailable",
+    });
+
+    traceError = new UpstreamError("tempo", "HTTP 502", 502);
+    const traceUpstream = await app.request(
+      "/api/v1/investigate/traces/abcdef0123456789abcdef0123456789",
+    );
+    expect(traceUpstream.status).toBe(502);
+    expect(await traceUpstream.json()).toEqual({
+      error: "Tempo is currently unavailable",
+    });
+
+    // Client AbortError -> 499
+    searchError = new DOMException("Aborted", "AbortError");
+    const searchAborted = await app.request("/api/v1/investigate/traces");
+    expect(searchAborted.status).toBe(499);
+    expect(await searchAborted.json()).toEqual({
+      error: "Trace request cancelled",
+    });
+
+    traceError = new DOMException("Aborted", "AbortError");
+    const traceAborted = await app.request(
+      "/api/v1/investigate/traces/abcdef0123456789abcdef0123456789",
+    );
+    expect(traceAborted.status).toBe(499);
+    expect(await traceAborted.json()).toEqual({
+      error: "Trace request cancelled",
+    });
+
+    expect(leakedErrors).toBe(0);
   });
 });
