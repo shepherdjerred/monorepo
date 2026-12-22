@@ -158,19 +158,15 @@ export async function executePrismaIngestEvent(
       normalizedEvent.release !== null &&
       normalizedEvent.release.length > 0
     ) {
-      await tx.release.upsert({
-        where: {
-          projectId_version: {
+      await tx.release.createMany({
+        data: [
+          {
             projectId: project.id,
             version: normalizedEvent.release,
+            releasedAt: normalizedEvent.timestamp,
           },
-        },
-        create: {
-          projectId: project.id,
-          version: normalizedEvent.release,
-          releasedAt: normalizedEvent.timestamp,
-        },
-        update: {},
+        ],
+        skipDuplicates: true,
       });
     }
 
