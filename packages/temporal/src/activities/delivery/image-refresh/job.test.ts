@@ -1,3 +1,12 @@
+import type * as KubernetesClient from "@kubernetes/client-node";
+import {
+  V1Job,
+  V1JobSpec,
+  V1LabelSelector,
+  V1ObjectMeta,
+  V1PodSpec,
+  V1PodTemplateSpec,
+} from "@kubernetes/client-node";
 import { beforeEach, expect, test, vi } from "vitest";
 import { imageRefreshJobManifest } from "@shepherdjerred/ops-model/image-refresh-job.ts";
 
@@ -8,28 +17,27 @@ const mocks = vi.hoisted(() => ({
   patch: vi.fn(),
 }));
 vi.mock("#lib/delivery/client.ts", () => ({ deliveryRequest: mocks.request }));
-vi.mock("@kubernetes/client-node", () => ({
-  BatchV1Api: vi.fn(),
-  V1Job: class {
-    metadata = undefined;
-  },
-  KubeConfig: class {
-    loadFromCluster() {
-      return null;
-    }
-    makeApiClient() {
-      return {
-        readNamespacedJob: mocks.read,
-        createNamespacedJob: mocks.create,
-        patchNamespacedJob: mocks.patch,
-      };
-    }
-  },
-  PatchStrategy: { JsonPatch: "application/json-patch+json" },
-  setHeaderOptions: (name: string, value: string) => ({
-    headers: { [name]: value },
-  }),
-}));
+vi.mock("@kubernetes/client-node", async () => {
+  const actual = await vi.importActual<typeof KubernetesClient>(
+    "@kubernetes/client-node",
+  );
+  return {
+    ...actual,
+    BatchV1Api: vi.fn(),
+    KubeConfig: class {
+      loadFromCluster() {
+        return null;
+      }
+      makeApiClient() {
+        return {
+          readNamespacedJob: mocks.read,
+          createNamespacedJob: mocks.create,
+          patchNamespacedJob: mocks.patch,
+        };
+      }
+    },
+  };
+});
 import { imageRefreshJobActivities as activities } from "./job.ts";
 
 const id = "c0c988d5-1111-4111-8111-111111111111";
@@ -162,4 +170,69 @@ test("cancellation evidence refuses a replaced, queued or unsuspended Job", asyn
   await expect(
     activities.assertUnqueuedImageRefreshJob({ id, uid: "job-uid" }),
   ).rejects.toThrow("queued");
+});
+
+test("accepts real @kubernetes/client-node V1Job instances with K8s defaults and Kueue metadata", async () => {
+  const plain = liveJob();
+  const unqueuedV1Job = Object.assign(new V1Job(), {
+    ...plain,
+    metadata: Object.assign(new V1ObjectMeta(), plain.metadata),
+    spec: Object.assign(new V1JobSpec(), {
+      ...plain.spec,
+      podReplacementPolicy: "TerminatingOrFailed",
+      selector: Object.assign(new V1LabelSelector(), {
+        matchLabels: { "batch.kubernetes.io/controller-uid": "job-uid" },
+      }),
+      template: Object.assign(new V1PodTemplateSpec(), {
+        metadata: Object.assign(
+          new V1ObjectMeta(),
+          plain.spec.template.metadata,
+        ),
+        spec: Object.assign(new V1PodSpec(), plain.spec.template.spec),
+      }),
+    }),
+  });
+  mocks.read.mockResolvedValueOnce(unqueuedV1Job);
+  expect(await activities.readImageRefreshJob(id)).toMatchObject({
+    uid: "job-uid",
+    requestId: id,
+  });
+
+  const admittedV1Job = Object.assign(new V1Job(), {
+    ...plain,
+    metadata: Object.assign(new V1ObjectMeta(), {
+      ...plain.metadata,
+      labels: {
+        ...plain.metadata.labels,
+        "kueue.x-k8s.io/queue-name": "delivery",
+      },
+    }),
+    spec: Object.assign(new V1JobSpec(), {
+      ...plain.spec,
+      suspend: false,
+      podReplacementPolicy: "TerminatingOrFailed",
+      selector: Object.assign(new V1LabelSelector(), {
+        matchLabels: { "batch.kubernetes.io/controller-uid": "job-uid" },
+      }),
+      template: Object.assign(new V1PodTemplateSpec(), {
+        metadata: Object.assign(new V1ObjectMeta(), {
+          annotations: {
+            "kueue.x-k8s.io/workload": `job-${expected.metadata.name}-0d6d9`,
+          },
+          labels: {
+            ...plain.spec.template.metadata.labels,
+            "batch.kubernetes.io/controller-uid": "job-uid",
+            "batch.kubernetes.io/job-name": expected.metadata.name,
+            "kueue.x-k8s.io/cluster-queue-name": "delivery",
+            "kueue.x-k8s.io/local-queue-name": "delivery",
+            "kueue.x-k8s.io/podset": "main",
+          },
+        }),
+        spec: Object.assign(new V1PodSpec(), plain.spec.template.spec),
+      }),
+    }),
+  });
+  mocks.request.mockResolvedValue(bound);
+  mocks.read.mockResolvedValueOnce(admittedV1Job);
+  await expect(activities.describeImageRefreshJob(id)).resolves.toBe("running");
 });

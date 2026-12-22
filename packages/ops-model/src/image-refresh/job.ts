@@ -5,6 +5,7 @@ import {
   HOMELAB_CA_BUNDLE,
   HOMELAB_CA_BUNDLE_FILE,
 } from "@shepherdjerred/ops-model/kubernetes/homelab-ca.ts";
+import { assertPodMetadata } from "./pod-metadata.ts";
 
 export const IMAGE_REFRESH_NAMESPACE = "delivery-image-refresh-jobs";
 export const IMAGE_REFRESH_QUEUE = "delivery";
@@ -271,45 +272,47 @@ function assertJobIdentity(
   return labels;
 }
 
-function assertJobPolicy(
-  job: Record<string, unknown>,
-  labels: Record<string, unknown>,
-) {
+const ALLOWED_JOB_FIELDS = new Set([
+  "suspend",
+  "parallelism",
+  "completions",
+  "backoffLimit",
+  "activeDeadlineSeconds",
+  "completionMode",
+  "manualSelector",
+  "managedBy",
+  "podReplacementPolicy",
+  "selector",
+  "template",
+]);
+
+const REQUIRED_JOB_POLICY: readonly [string, unknown][] = [
+  ["parallelism", 1],
+  ["completions", 1],
+  ["backoffLimit", 0],
+  ["activeDeadlineSeconds", 21_600],
+];
+
+const DEFAULT_JOB_POLICY: readonly [string, unknown][] = [
+  ["completionMode", "NonIndexed"],
+  ["manualSelector", false],
+  ["managedBy", "kubernetes.io/job-controller"],
+  ["podReplacementPolicy", "TerminatingOrFailed"],
+];
+
+function assertJobPolicy(job: Record<string, unknown>, queued: boolean) {
   const spec = record(job["spec"]);
-  if (
-    (spec["suspend"] !== true && spec["suspend"] !== false) ||
-    (labels["kueue.x-k8s.io/queue-name"] === undefined && !spec["suspend"])
-  )
+  if (typeof spec["suspend"] !== "boolean" || (!queued && !spec["suspend"]))
     throw new Error("Unqueued image refresh Job must remain suspended");
-  const allowedJobFields = new Set([
-    "suspend",
-    "parallelism",
-    "completions",
-    "backoffLimit",
-    "activeDeadlineSeconds",
-    "completionMode",
-    "manualSelector",
-    "managedBy",
-    "selector",
-    "template",
-  ]);
-  if (Object.keys(spec).some((key) => !allowedJobFields.has(key)))
+  if (Object.keys(spec).some((key) => !ALLOWED_JOB_FIELDS.has(key)))
     throw new Error("Image refresh Job has unexpected execution policy fields");
-  if (
-    spec["parallelism"] !== 1 ||
-    spec["completions"] !== 1 ||
-    spec["backoffLimit"] !== 0 ||
-    spec["activeDeadlineSeconds"] !== 21_600 ||
-    (spec["completionMode"] !== undefined &&
-      spec["completionMode"] !== "NonIndexed") ||
-    (spec["manualSelector"] !== undefined &&
-      spec["manualSelector"] !== false) ||
-    (spec["managedBy"] !== undefined &&
-      spec["managedBy"] !== "kubernetes.io/job-controller") ||
-    spec["podFailurePolicy"] !== undefined ||
-    spec["successPolicy"] !== undefined ||
-    spec["ttlSecondsAfterFinished"] !== undefined
-  )
+  const requiredMismatch = REQUIRED_JOB_POLICY.some(
+    ([key, value]) => spec[key] !== value,
+  );
+  const defaultMismatch = DEFAULT_JOB_POLICY.some(
+    ([key, value]) => spec[key] !== undefined && spec[key] !== value,
+  );
+  if (requiredMismatch || defaultMismatch)
     throw new Error(
       "Image refresh Job execution policy differs from its frozen request",
     );
@@ -331,39 +334,16 @@ function assertJobTemplate(
   spec: Record<string, unknown>,
   expected: RefreshManifest,
   expectedUid: string,
+  queued: boolean,
 ) {
   const template = record(spec["template"]);
-  const templateMetadata = record(template["metadata"]);
-  const podLabels = record(templateMetadata["labels"]);
-  if (
-    templateMetadata["annotations"] !== undefined ||
-    Object.keys(templateMetadata).some((key) => key !== "labels") ||
-    Object.keys(podLabels).some(
-      (key) =>
-        ![
-          "app",
-          "batch.kubernetes.io/controller-uid",
-          "controller-uid",
-          "batch.kubernetes.io/job-name",
-          "job-name",
-        ].includes(key),
-    )
-  )
-    throw new Error("Image refresh Job has unexpected pod metadata");
-  if (
-    podLabels["app"] !== "delivery-image-refresh" ||
-    (podLabels["batch.kubernetes.io/controller-uid"] !== undefined &&
-      podLabels["batch.kubernetes.io/controller-uid"] !== expectedUid) ||
-    (podLabels["controller-uid"] !== undefined &&
-      podLabels["controller-uid"] !== expectedUid) ||
-    (podLabels["batch.kubernetes.io/job-name"] !== undefined &&
-      podLabels["batch.kubernetes.io/job-name"] !== expected.metadata.name) ||
-    (podLabels["job-name"] !== undefined &&
-      podLabels["job-name"] !== expected.metadata.name)
-  )
-    throw new Error(
-      "Image refresh Job pod identity differs from its frozen request",
-    );
+  assertPodMetadata({
+    raw: template["metadata"],
+    expectedName: expected.metadata.name,
+    expectedUid,
+    queueName: IMAGE_REFRESH_QUEUE,
+    queued,
+  });
   if (
     canonical(normalizePod(template["spec"])) !==
     canonical(normalizePod(expected.spec.template.spec))
@@ -380,13 +360,14 @@ export function assertImageRefreshJob(
   expectedUid: string,
 ) {
   const expected = imageRefreshJobManifest(request);
-  const job = record(raw);
+  const job = record(structuredClone(raw));
   const labels = assertJobIdentity(
     record(job["metadata"]),
     expected,
     expectedUid,
   );
-  const spec = assertJobPolicy(job, labels);
+  const queued = labels["kueue.x-k8s.io/queue-name"] === IMAGE_REFRESH_QUEUE;
+  const spec = assertJobPolicy(job, queued);
   assertJobSelector(spec, expectedUid);
-  assertJobTemplate(spec, expected, expectedUid);
+  assertJobTemplate(spec, expected, expectedUid, queued);
 }

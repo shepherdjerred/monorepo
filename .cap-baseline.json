@@ -598,7 +598,6 @@
     "packages/ops-clients/src/tempo-otlp.ts#normalizeRawTrace": 16,
     "packages/ops-clients/src/web-insights/gsc-client.ts#querySearchAnalytics": 17,
     "packages/ops-clients/src/web-insights/gsc-client.ts#resolveDateRange": 18,
-    "packages/ops-model/src/image-refresh/job.ts#assertJobPolicy": 19,
     "packages/ops-model/src/images/image-targets.ts#parseImageTargetsPolicy": 19,
     "packages/ops-model/src/promotion/activity.ts#promotionSourceActivity": 16,
     "packages/ops-model/src/promotion/summary.ts#interventionFor": 16,
