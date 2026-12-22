@@ -274,7 +274,12 @@ const exceptions: FlagsExceptionsResponse = {
   ],
 };
 
-function stubApi(options: { readonly exceptionsFails?: boolean } = {}) {
+function stubApi(
+  options: {
+    readonly exceptionsFails?: boolean;
+    readonly exceptionsResponse?: FlagsExceptionsResponse;
+  } = {},
+) {
   stubFlagsApi((call: FlagsCall) => {
     switch (call.path) {
       case "deployments.list": {
@@ -289,7 +294,7 @@ function stubApi(options: { readonly exceptionsFails?: boolean } = {}) {
       case "exceptions": {
         return options.exceptionsFails === true
           ? refuse("INTERNAL_SERVER_ERROR", "exceptions unavailable")
-          : exceptions;
+          : (options.exceptionsResponse ?? exceptions);
       }
       case "deployments.get": {
         return (
@@ -458,6 +463,40 @@ test("/review filters by status, deployment, search, and clears filters", async 
   await press(clearButton);
   expect(page.location()).toBe("/review");
   expect(page.all("tbody tr")).toHaveLength(3);
+});
+
+test("/review builds flag and deployment links from deployment ID when it differs from catalog/stage", async () => {
+  stubApi({
+    exceptionsResponse: {
+      items: [
+        {
+          deployment: "minecraft/tsmc",
+          catalog: "the-storm",
+          stage: "prod",
+          key: "tsmc_learning_enabled",
+          purpose: "Gate learning quests on The Storm",
+          owner: "the-storm",
+          liveState: "off",
+          betaState: null,
+          exception: {
+            status: "product_review",
+            reason: "Ready on tsmc; awaiting owner playtest",
+            whereToTest: "tsmc server",
+            enableWhen: "Playtest approved",
+            issue: "AI-1900",
+          },
+        },
+      ],
+    },
+  });
+  const page = await open("/review");
+  const row = page.query("tbody tr");
+  expect(row.querySelector("th a")?.getAttribute("href")).toBe(
+    "/minecraft/tsmc/tsmc_learning_enabled",
+  );
+  expect(
+    row.querySelector('td[data-label="Deployment"] a')?.getAttribute("href"),
+  ).toBe("/minecraft/tsmc");
 });
 
 test("/review shows a read failure when exceptions fail to load", async () => {

@@ -11,6 +11,7 @@ import type { FlagExceptionItem } from "@shepherdjerred/flags/client/management-
 import {
   deploymentPath,
   flagPath,
+  splitDeploymentId,
 } from "@shepherdjerred/flags/client/model.ts";
 import { RouterLink } from "@shepherdjerred/flags/client/router.tsx";
 import {
@@ -72,6 +73,7 @@ function ReviewRow({
   readonly today: string;
 }): React.JSX.Element {
   const { exception } = item;
+  const route = splitDeploymentId(item.deployment);
   const overdue = isOverdueException(exception, today);
   const hasLinks =
     exception.issue !== undefined || exception.experimentId !== undefined;
@@ -83,7 +85,7 @@ function ReviewRow({
       <th scope="row" data-label="Flag" data-wrap="">
         <RouterLink
           className="ui-mono fl-review-key"
-          href={flagPath(item.catalog, item.stage, item.key)}
+          href={flagPath(route.catalog, route.stage, item.key)}
         >
           {item.key}
         </RouterLink>
@@ -94,7 +96,7 @@ function ReviewRow({
       <td data-label="Deployment">
         <RouterLink
           className="ui-mono"
-          href={deploymentPath(item.catalog, item.stage)}
+          href={deploymentPath(route.catalog, route.stage)}
         >
           {item.deployment}
         </RouterLink>
