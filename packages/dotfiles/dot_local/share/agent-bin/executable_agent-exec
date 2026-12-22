@@ -320,8 +320,12 @@ if [ "${AGENT_SAFE:-}" = 1 ]; then
       exec_agent "$@" ;;
     codex)
       exec_agent --ask-for-approval on-request --sandbox read-only "$@" ;;
+    muse)
+      exec_agent "$@" ;;
+    *)
+      echo "agent-exec: AGENT_SAFE does not support '$name'; refusing launch" >&2
+      exit 2 ;;
   esac
-  exec_agent "$@"
 fi
 # Default flags are fixed words chosen by the wrappers (no spaces or globs), so
 # word splitting them is intended.

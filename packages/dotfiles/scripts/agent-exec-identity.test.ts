@@ -400,6 +400,12 @@ describe.skipIf(process.platform === "win32")(
       expect(muse.run({ AGENT_SAFE: "1" }, ["--", "--yolo"]).args).toEqual([
         "--yolo",
       ]);
+      for (const retired of ["cursor-agent", "agent", "kimi"]) {
+        const unsupported = await createHarness(retired);
+        expect(() => unsupported.run({ AGENT_SAFE: "1" })).toThrow(
+          `AGENT_SAFE does not support '${retired}'; refusing launch`,
+        );
+      }
     });
 
     test("parses AGENT_EFFORT from CLI args when unset and preserves explicit AGENT_EFFORT", async () => {

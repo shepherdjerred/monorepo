@@ -2209,7 +2209,7 @@
     "packages/voice-assistant/src/local-models.ts": 437,
     "packages/voice-assistant/src/realtime/realtime-turn.ts": 404,
     "packages/woodpecker-config-extension/src/pipeline/emit.ts": 433,
-    "scripts/checks/check-agent-guidance.ts": 455,
+    "scripts/checks/check-agent-guidance.ts": 441,
     "scripts/checks/check-ai-architecture.ts": 462,
     "scripts/checks/check-analytics-sites.ts": 445,
     "scripts/checks/ci/check-ci-env.ts": 440,
