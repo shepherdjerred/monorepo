@@ -13,6 +13,9 @@
     "typecheck": {
       "inputs": [
         "$TURBO_DEFAULT$",
+        "!**/README.md",
+        "!**/AGENTS.md",
+        "!**/CLAUDE.md",
         "$TURBO_ROOT$/packages/version-catalog/src/catalog.json",
         "$TURBO_ROOT$/packages/flags/src/flag-usage.generated.json"
       ]
@@ -20,6 +23,9 @@
     "lint": {
       "inputs": [
         "$TURBO_DEFAULT$",
+        "!**/README.md",
+        "!**/AGENTS.md",
+        "!**/CLAUDE.md",
         "$TURBO_ROOT$/packages/version-catalog/src/catalog.json",
         "$TURBO_ROOT$/packages/flags/src/flag-usage.generated.json"
       ]
@@ -28,6 +34,9 @@
       "passThroughEnv": ["MISE_DATA_DIR"],
       "inputs": [
         "$TURBO_EXTENDS$",
+        "!**/README.md",
+        "!**/AGENTS.md",
+        "!**/CLAUDE.md",
         "$TURBO_ROOT$/packages/version-catalog/src/catalog.json",
         "$TURBO_ROOT$/packages/flags/src/flag-usage.generated.json"
       ]
@@ -36,6 +45,11 @@
     // so `turbo run test:ci` (verify) runs unit tests and the three balanced
     // workflow shards concurrently on the 12-CPU verify pod instead of serializing
     // ~9 minutes of Temporal suites behind CI_VITEST_MAX_WORKERS=2.
+    //
+    // Each shard hashes all package source/fixtures/config while excluding
+    // Markdown docs (checked by root //#markdownlint) and sibling shards'
+    // *.test.ts files (no source or test imports another *.test.ts), so editing
+    // README.md or a single shard's test does not invalidate unrelated shards.
     "test:ci": {
       "dependsOn": [
         "test:ci:unit-activities",
@@ -43,6 +57,12 @@
         "test:ci:workflows-media",
         "test:ci:workflows-delivery-ci",
         "test:ci:workflows-core"
+      ],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!**/README.md",
+        "!**/AGENTS.md",
+        "!**/CLAUDE.md"
       ]
     },
     "test:ci:unit-activities": {
@@ -51,6 +71,22 @@
       "dependsOn": ["^build", "^generate", "generate"],
       "inputs": [
         "$TURBO_DEFAULT$",
+        "!**/README.md",
+        "!**/AGENTS.md",
+        "!**/CLAUDE.md",
+        "!src/workflows/**/*.test.ts",
+        "!src/workflows/*.test.ts",
+        "!src/schedules/**/*.test.ts",
+        "!src/shared/**/*.test.ts",
+        "!src/lib/**/*.test.ts",
+        "!src/config/**/*.test.ts",
+        "!src/event-bridge/**/*.test.ts",
+        "!src/observability/**/*.test.ts",
+        "!src/worker-config.test.ts",
+        "!src/integration.test.ts",
+        "!scripts/**/*.test.ts",
+        "!evals/**/*.test.ts",
+        "!**/*.integration.test.ts",
         "$TURBO_ROOT$/scripts/ci/ci-reporting.ts",
         "$TURBO_ROOT$/scripts/ci/test-manifest-schema.ts",
         "$TURBO_ROOT$/scripts/ci/mstest-configuration.ts",
@@ -69,6 +105,14 @@
       "dependsOn": ["^build", "^generate", "generate"],
       "inputs": [
         "$TURBO_DEFAULT$",
+        "!**/README.md",
+        "!**/AGENTS.md",
+        "!**/CLAUDE.md",
+        "!src/activities/**/*.test.ts",
+        "!src/workflows/**/*.test.ts",
+        "!src/workflows/*.test.ts",
+        "!src/integration.test.ts",
+        "!**/*.integration.test.ts",
         "$TURBO_ROOT$/scripts/ci/ci-reporting.ts",
         "$TURBO_ROOT$/scripts/ci/test-manifest-schema.ts",
         "$TURBO_ROOT$/scripts/ci/mstest-configuration.ts",
@@ -87,6 +131,26 @@
       "dependsOn": ["^build", "^generate", "generate"],
       "inputs": [
         "$TURBO_DEFAULT$",
+        "!**/README.md",
+        "!**/AGENTS.md",
+        "!**/CLAUDE.md",
+        "!src/activities/**/*.test.ts",
+        "!src/schedules/**/*.test.ts",
+        "!src/shared/**/*.test.ts",
+        "!src/lib/**/*.test.ts",
+        "!src/config/**/*.test.ts",
+        "!src/event-bridge/**/*.test.ts",
+        "!src/observability/**/*.test.ts",
+        "!src/worker-config.test.ts",
+        "!src/integration.test.ts",
+        "!scripts/**/*.test.ts",
+        "!evals/**/*.test.ts",
+        "!src/workflows/*.test.ts",
+        "!src/workflows/delivery/**/*.test.ts",
+        "!src/workflows/ci/**/*.test.ts",
+        "!src/workflows/media/retention.test.ts",
+        "!src/workflows/media/movie-editions/retention.test.ts",
+        "!**/*.integration.test.ts",
         "$TURBO_ROOT$/scripts/ci/ci-reporting.ts",
         "$TURBO_ROOT$/scripts/ci/test-manifest-schema.ts",
         "$TURBO_ROOT$/scripts/ci/mstest-configuration.ts",
@@ -105,6 +169,40 @@
       "dependsOn": ["^build", "^generate", "generate"],
       "inputs": [
         "$TURBO_DEFAULT$",
+        "!**/README.md",
+        "!**/AGENTS.md",
+        "!**/CLAUDE.md",
+        "!src/activities/**/*.test.ts",
+        "!src/schedules/**/*.test.ts",
+        "!src/shared/**/*.test.ts",
+        "!src/lib/**/*.test.ts",
+        "!src/config/**/*.test.ts",
+        "!src/event-bridge/**/*.test.ts",
+        "!src/observability/**/*.test.ts",
+        "!src/worker-config.test.ts",
+        "!src/integration.test.ts",
+        "!scripts/**/*.test.ts",
+        "!evals/**/*.test.ts",
+        "!src/workflows/media/**/*.test.ts",
+        "!src/workflows/agent-chat/**/*.test.ts",
+        "!src/workflows/agent-chat-catalog/**/*.test.ts",
+        "!src/workflows/apple/**/*.test.ts",
+        "!src/workflows/billing/**/*.test.ts",
+        "!src/workflows/discord-archive/**/*.test.ts",
+        "!src/workflows/glitter/**/*.test.ts",
+        "!src/workflows/ha/**/*.test.ts",
+        "!src/workflows/homelab/**/*.test.ts",
+        "!src/workflows/infra/**/*.test.ts",
+        "!src/workflows/maintenance/**/*.test.ts",
+        "!src/workflows/ops/**/*.test.ts",
+        "!src/workflows/photon/**/*.test.ts",
+        "!src/workflows/promotion/**/*.test.ts",
+        "!src/workflows/repo/**/*.test.ts",
+        "!src/workflows/scout/**/*.test.ts",
+        "!src/workflows/streambot/**/*.test.ts",
+        "!src/workflows/testing/**/*.test.ts",
+        "!src/workflows/tracing/**/*.test.ts",
+        "!**/*.integration.test.ts",
         "$TURBO_ROOT$/scripts/ci/ci-reporting.ts",
         "$TURBO_ROOT$/scripts/ci/test-manifest-schema.ts",
         "$TURBO_ROOT$/scripts/ci/mstest-configuration.ts",
@@ -123,6 +221,25 @@
       "dependsOn": ["^build", "^generate", "generate"],
       "inputs": [
         "$TURBO_DEFAULT$",
+        "!**/README.md",
+        "!**/AGENTS.md",
+        "!**/CLAUDE.md",
+        "!src/activities/**/*.test.ts",
+        "!src/schedules/**/*.test.ts",
+        "!src/shared/**/*.test.ts",
+        "!src/lib/**/*.test.ts",
+        "!src/config/**/*.test.ts",
+        "!src/event-bridge/**/*.test.ts",
+        "!src/observability/**/*.test.ts",
+        "!src/worker-config.test.ts",
+        "!src/integration.test.ts",
+        "!scripts/**/*.test.ts",
+        "!evals/**/*.test.ts",
+        "!src/workflows/media/**/*.test.ts",
+        "!src/workflows/delivery/**/*.test.ts",
+        "!src/workflows/delivery*.test.ts",
+        "!src/workflows/ci/**/*.test.ts",
+        "!**/*.integration.test.ts",
         "$TURBO_ROOT$/scripts/ci/ci-reporting.ts",
         "$TURBO_ROOT$/scripts/ci/test-manifest-schema.ts",
         "$TURBO_ROOT$/scripts/ci/mstest-configuration.ts",
