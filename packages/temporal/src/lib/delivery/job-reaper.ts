@@ -1,5 +1,10 @@
 import { ApiException, type V1Job } from "@kubernetes/client-node";
 import { z } from "zod";
+import {
+  isDeploymentSettledForJobReap,
+  isImageRefreshIntentSettledForJobReap,
+  settledPlatformRecoveryDeploymentId,
+} from "./job-reaper/settlement.ts";
 
 export const DELIVERY_REQUEST_ANNOTATION =
   "delivery.shepherdjerred.com/request";
@@ -7,31 +12,23 @@ export const DELIVERY_WORKER_JOBS_NAMESPACE = "delivery-worker-jobs";
 export const DELIVERY_PLATFORM_JOBS_NAMESPACE = "delivery-platform-jobs";
 export const DELIVERY_IMAGE_REFRESH_JOBS_NAMESPACE =
   "delivery-image-refresh-jobs";
+export const DELIVERY_RECOVERY_INSPECTOR_SERVICE_ACCOUNT =
+  "delivery-recovery-inspector";
 export const MAX_CANDIDATES_PER_SWEEP = 100;
-
-const TERMINAL_DEPLOYMENT_STATUSES = new Set([
-  "succeeded",
-  "failed",
-  "canceled",
-]);
-const SETTLED_INTENT_STATES = new Set(["succeeded", "failed"]);
-const TERMINAL_IMAGE_REFRESH_INTENT_STATES = new Set([
-  "succeeded",
-  "failed",
-  "canceled",
-  "superseded",
-]);
 
 export type DeliveryJobReaperNamespace =
   | typeof DELIVERY_WORKER_JOBS_NAMESPACE
   | typeof DELIVERY_PLATFORM_JOBS_NAMESPACE
   | typeof DELIVERY_IMAGE_REFRESH_JOBS_NAMESPACE;
 
+export type DeliveryJobCandidateKind = "deployment" | "platform-recovery";
+
 export type TerminalDeliveryJobCandidate = {
   name: string;
   namespace: DeliveryJobReaperNamespace;
   uid: string | undefined;
   deploymentId: string;
+  kind: DeliveryJobCandidateKind;
   sortTimestampMs: number;
 };
 
@@ -59,6 +56,7 @@ export type DeliveryJobReaperDependencies = {
   namespace: DeliveryJobReaperNamespace;
   jobs: DeliveryJobReaperKubernetesClient;
   inspectDeployment: (deploymentId: string) => Promise<unknown>;
+  inspectPlatformRecovery?: (intentId: string) => Promise<unknown>;
   heartbeat?: (detail: unknown) => void;
   signal?: AbortSignal;
   maxCandidates?: number;
@@ -74,37 +72,6 @@ export type ImageRefreshJobReaperDependencies = {
   sweepIndex?: number;
   ignoreMissingNamespace?: boolean;
 };
-
-const SettledImageRefreshIntentSchema = z.object({
-  id: z.string().min(1),
-  state: z.string().min(1),
-});
-
-const RecoveryIntentInspectionSchema = z.object({
-  outcome: z.string().optional(),
-  status: z.string().optional(),
-  settledAt: z.string().nullable().optional(),
-  barrier: z.unknown().optional(),
-  dispatchBarrier: z.unknown().optional(),
-  barrierRestoredAt: z.string().nullable().optional(),
-});
-
-const SettledDeploymentInspectionSchema = z.object({
-  deployment: z.object({
-    id: z.string().min(1),
-    status: z.string().min(1),
-    recoveryRequired: z.boolean(),
-    handoffAt: z.string().nullable().optional(),
-  }),
-  environment: z
-    .object({
-      activeDeploymentId: z.string().nullable(),
-    })
-    .optional(),
-  recoveryIntents: z.array(RecoveryIntentInspectionSchema),
-  contentRecoveries: z.array(RecoveryIntentInspectionSchema).default([]),
-  platformRecoveries: z.array(RecoveryIntentInspectionSchema).default([]),
-});
 
 function parseTimestampMs(
   value: Date | string | undefined,
@@ -127,6 +94,17 @@ function isTerminalJobConditionPresent(job: V1Job): boolean {
         condition.status === "True",
     ) === true
   );
+}
+
+function classifyDeliveryJobKind(
+  job: V1Job,
+  expectedNamespace: DeliveryJobReaperNamespace,
+): DeliveryJobCandidateKind {
+  return expectedNamespace === DELIVERY_PLATFORM_JOBS_NAMESPACE &&
+    job.spec?.template.spec?.serviceAccountName ===
+      DELIVERY_RECOVERY_INSPECTOR_SERVICE_ACCOUNT
+    ? "platform-recovery"
+    : "deployment";
 }
 
 /**
@@ -165,90 +143,9 @@ export function classifyDeliveryJobCandidate(
     namespace: expectedNamespace,
     uid: metadata.uid,
     deploymentId,
+    kind: classifyDeliveryJobKind(job, expectedNamespace),
     sortTimestampMs,
   };
-}
-
-function isRecoveryIntentSettled(
-  intent: z.infer<typeof RecoveryIntentInspectionSchema>,
-): boolean {
-  if (intent.outcome === "pending" || intent.status === "pending") {
-    return false;
-  }
-  const hasState = intent.outcome !== undefined || intent.status !== undefined;
-  if (!hasState) {
-    return false;
-  }
-  if (
-    intent.outcome !== undefined &&
-    !SETTLED_INTENT_STATES.has(intent.outcome)
-  ) {
-    return false;
-  }
-  if (
-    intent.status !== undefined &&
-    !SETTLED_INTENT_STATES.has(intent.status)
-  ) {
-    return false;
-  }
-  if (intent.outcome !== undefined && intent.settledAt === null) {
-    return false;
-  }
-  const hasBarrier =
-    (intent.dispatchBarrier !== undefined && intent.dispatchBarrier !== null) ||
-    (intent.barrier !== undefined && intent.barrier !== null);
-  return !hasBarrier || (intent.barrierRestoredAt ?? null) !== null;
-}
-
-/**
- * Fail-closed settlement check against `GET /api/v1/deployments/:id`.
- * Any schema mismatch, non-terminal deployment, `recoveryRequired: true`,
- * active/handoff state, pending recovery intent, or unrestored barrier returns `false`.
- */
-export function isDeploymentSettledForJobReap(
-  deploymentId: string,
-  rawDetail: unknown,
-): boolean {
-  const parsed = SettledDeploymentInspectionSchema.safeParse(rawDetail);
-  if (!parsed.success) {
-    return false;
-  }
-  const { deployment, environment } = parsed.data;
-  if (
-    deployment.id !== deploymentId ||
-    !TERMINAL_DEPLOYMENT_STATUSES.has(deployment.status) ||
-    deployment.recoveryRequired ||
-    (deployment.handoffAt ?? null) !== null ||
-    environment?.activeDeploymentId === deploymentId
-  ) {
-    return false;
-  }
-  const allIntents = [
-    ...parsed.data.recoveryIntents,
-    ...parsed.data.contentRecoveries,
-    ...parsed.data.platformRecoveries,
-  ];
-  return allIntents.every((intent) => isRecoveryIntentSettled(intent));
-}
-
-/**
- * Fail-closed settlement check against `GET /api/v1/image-refresh/intents/:id`.
- * Only terminal settled states (`succeeded`, `failed`, `canceled`, `superseded`)
- * allow reaping; `requested`, `bound`, mismatched IDs, or invalid payloads
- * return `false`.
- */
-export function isImageRefreshIntentSettledForJobReap(
-  intentId: string,
-  rawDetail: unknown,
-): boolean {
-  const parsed = SettledImageRefreshIntentSchema.safeParse(rawDetail);
-  if (!parsed.success) {
-    return false;
-  }
-  return (
-    parsed.data.id === intentId &&
-    TERMINAL_IMAGE_REFRESH_INTENT_STATES.has(parsed.data.state)
-  );
 }
 
 function httpStatusCode(error: unknown): number | undefined {
@@ -291,11 +188,11 @@ async function listJobsForReap(
 }
 
 async function checkSettledSafely(
-  isSettled: (requestId: string) => Promise<boolean>,
-  requestId: string,
+  isSettled: (candidate: TerminalDeliveryJobCandidate) => Promise<boolean>,
+  candidate: TerminalDeliveryJobCandidate,
 ): Promise<boolean> {
   try {
-    return await isSettled(requestId);
+    return await isSettled(candidate);
   } catch {
     return false;
   }
@@ -304,7 +201,7 @@ async function checkSettledSafely(
 async function reapSettledJobsInNamespace(options: {
   namespace: DeliveryJobReaperNamespace;
   jobs: DeliveryJobReaperKubernetesClient;
-  isSettled: (requestId: string) => Promise<boolean>;
+  isSettled: (candidate: TerminalDeliveryJobCandidate) => Promise<boolean>;
   heartbeat?: ((detail: unknown) => void) | undefined;
   signal?: AbortSignal | undefined;
   maxCandidates?: number | undefined;
@@ -345,14 +242,17 @@ async function reapSettledJobsInNamespace(options: {
     sweepIndex,
   );
 
-  const settlementByRequest = new Map<string, Promise<boolean>>();
-  const checkSettled = (requestId: string): Promise<boolean> => {
-    const cached = settlementByRequest.get(requestId);
+  const settlementByCandidate = new Map<string, Promise<boolean>>();
+  const checkSettled = (
+    candidate: TerminalDeliveryJobCandidate,
+  ): Promise<boolean> => {
+    const cacheKey = `${candidate.kind}:${candidate.deploymentId}`;
+    const cached = settlementByCandidate.get(cacheKey);
     if (cached !== undefined) {
       return cached;
     }
-    const pending = checkSettledSafely(options.isSettled, requestId);
-    settlementByRequest.set(requestId, pending);
+    const pending = checkSettledSafely(options.isSettled, candidate);
+    settlementByCandidate.set(cacheKey, pending);
     return pending;
   };
 
@@ -368,7 +268,7 @@ async function reapSettledJobsInNamespace(options: {
       namespace,
       job: candidate.name,
     });
-    if (!(await checkSettled(candidate.deploymentId))) {
+    if (!(await checkSettled(candidate))) {
       skippedUnsettled += 1;
       continue;
     }
@@ -403,12 +303,45 @@ async function reapSettledJobsInNamespace(options: {
 export async function reapSettledDeliveryJobs(
   options: DeliveryJobReaperDependencies,
 ): Promise<DeliveryJobReapResult> {
+  const deploymentSettlements = new Map<string, Promise<boolean>>();
+  const checkDeploymentSettled = (deploymentId: string): Promise<boolean> => {
+    const cached = deploymentSettlements.get(deploymentId);
+    if (cached !== undefined) {
+      return cached;
+    }
+    const pending = (async () => {
+      try {
+        const detail = await options.inspectDeployment(deploymentId);
+        return isDeploymentSettledForJobReap(deploymentId, detail);
+      } catch {
+        return false;
+      }
+    })();
+    deploymentSettlements.set(deploymentId, pending);
+    return pending;
+  };
+
   return await reapSettledJobsInNamespace({
     namespace: options.namespace,
     jobs: options.jobs,
-    isSettled: async (deploymentId) => {
-      const detail = await options.inspectDeployment(deploymentId);
-      return isDeploymentSettledForJobReap(deploymentId, detail);
+    isSettled: async (candidate) => {
+      if (candidate.kind === "platform-recovery") {
+        if (options.inspectPlatformRecovery === undefined) {
+          return false;
+        }
+        const detail = await options.inspectPlatformRecovery(
+          candidate.deploymentId,
+        );
+        const parentDeploymentId = settledPlatformRecoveryDeploymentId(
+          candidate.deploymentId,
+          detail,
+        );
+        if (parentDeploymentId === undefined) {
+          return false;
+        }
+        return await checkDeploymentSettled(parentDeploymentId);
+      }
+      return await checkDeploymentSettled(candidate.deploymentId);
     },
     heartbeat: options.heartbeat,
     signal: options.signal,
@@ -423,9 +356,12 @@ export async function reapSettledImageRefreshJobs(
   return await reapSettledJobsInNamespace({
     namespace: DELIVERY_IMAGE_REFRESH_JOBS_NAMESPACE,
     jobs: options.jobs,
-    isSettled: async (intentId) => {
-      const detail = await options.inspectIntent(intentId);
-      return isImageRefreshIntentSettledForJobReap(intentId, detail);
+    isSettled: async (candidate) => {
+      const detail = await options.inspectIntent(candidate.deploymentId);
+      return isImageRefreshIntentSettledForJobReap(
+        candidate.deploymentId,
+        detail,
+      );
     },
     heartbeat: options.heartbeat,
     signal: options.signal,

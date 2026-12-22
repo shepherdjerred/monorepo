@@ -13,6 +13,9 @@ import {
 
 async function reapNamespace(
   namespace: DeliveryJobReaperNamespace,
+  options?: {
+    inspectPlatformRecovery?: (intentId: string) => Promise<unknown>;
+  },
 ): Promise<DeliveryJobReapResult> {
   const kubernetes = new KubeConfig();
   kubernetes.loadFromCluster();
@@ -25,6 +28,9 @@ async function reapNamespace(
         `deployments/${encodeURIComponent(deploymentId)}`,
         z.unknown(),
       ),
+    ...(options?.inspectPlatformRecovery === undefined
+      ? {}
+      : { inspectPlatformRecovery: options.inspectPlatformRecovery }),
     heartbeat: (detail) => {
       context.heartbeat(detail);
     },
@@ -71,5 +77,11 @@ export async function reapSettledDeliveryWorkerJobs(): Promise<DeliveryJobReapRe
 }
 
 export async function reapSettledDeliveryPlatformJobs(): Promise<DeliveryJobReapResult> {
-  return await reapNamespace(DELIVERY_PLATFORM_JOBS_NAMESPACE);
+  return await reapNamespace(DELIVERY_PLATFORM_JOBS_NAMESPACE, {
+    inspectPlatformRecovery: async (intentId) =>
+      await deliveryRequest(
+        `platform-recovery/${encodeURIComponent(intentId)}`,
+        z.unknown(),
+      ),
+  });
 }
