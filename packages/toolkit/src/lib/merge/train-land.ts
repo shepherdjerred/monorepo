@@ -45,6 +45,17 @@ function isTransientTrainInfraFailure(pipeline: WoodpeckerPipeline): boolean {
   );
 }
 
+function earlyFailedWorkflows(pipeline: WoodpeckerPipeline): string[] {
+  return pipeline.workflows
+    .filter(
+      (workflow) =>
+        workflow.name !== "ci-complete" &&
+        (workflow.state === "failure" || workflow.state === "error"),
+    )
+    .map((workflow) => workflow.name)
+    .slice(0, 5);
+}
+
 function pipelineCiWindow(pipeline: WoodpeckerPipeline) {
   const { started, finished } = pipeline;
   if (
@@ -80,6 +91,38 @@ async function cleanupStaleTrain(
   }
 }
 
+async function handleRunningTrainPipeline(
+  work: MergeTrainWork,
+  found: { readonly pipeline: WoodpeckerPipeline; readonly url: string },
+  io: TrainLandIO,
+): Promise<MergeTrainOutcome> {
+  const { pipeline, url } = found;
+  const earlyFailures = earlyFailedWorkflows(pipeline);
+  if (earlyFailures.length === 0) {
+    return {
+      kind: "pending",
+      reason: `Running combined Merge Train CI (#${String(pipeline.number)})`,
+      pipelineUrl: url,
+    };
+  }
+  const main = await io.mainStatus();
+  if (main.state === "red" && work.incidentId === undefined) {
+    return {
+      kind: "pending",
+      reason:
+        "Main is red; holding train verification instead of bisecting clean PRs.",
+      pipelineUrl: url,
+    };
+  }
+  await cleanupStaleTrain(work, io);
+  return {
+    kind: "ci-failed",
+    reason: `Merge Train CI #${String(pipeline.number)} failed early (${earlyFailures.join(", ")})`,
+    pipelineUrl: url,
+    ci: pipelineCiWindow(pipeline),
+  };
+}
+
 export async function verifyTrain(
   work: MergeTrainWork,
   io: TrainLandIO,
@@ -110,11 +153,7 @@ export async function verifyTrain(
   const { pipeline, url } = found;
   const ci = pipelineCiWindow(pipeline);
   if (["created", "pending", "running"].includes(pipeline.status)) {
-    return {
-      kind: "pending",
-      reason: `Running combined Merge Train CI (#${String(pipeline.number)})`,
-      pipelineUrl: url,
-    };
+    return handleRunningTrainPipeline(work, found, io);
   }
   const complete = pipeline.workflows.some(
     (workflow) =>

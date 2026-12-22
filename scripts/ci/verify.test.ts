@@ -10,6 +10,7 @@ import {
   ROOT_SCRIPTS_EXTERNAL_INPUTS,
   unhashedReadsCommand,
 } from "../verify.ts";
+import { verifyContinueFlag } from "../verify-tasks.ts";
 
 const REPO_ROOT = new URL("../../", import.meta.url);
 
@@ -322,5 +323,17 @@ describe("check-unhashed-reads after the Turbo run", () => {
 
   test("dry-runs every task itself when the run wrote no summary", () => {
     expect(unhashedReadsCommand({ base, changedFiles: [] })).toEqual(check);
+  });
+});
+
+describe("verifyContinueFlag", () => {
+  test("defaults to --continue and switches to --continue=never when CI_VERIFY_FAIL_FAST=1", () => {
+    expect(verifyContinueFlag([], {})).toEqual(["--continue"]);
+    expect(verifyContinueFlag([], { CI_VERIFY_FAIL_FAST: "1" })).toEqual([
+      "--continue=never",
+    ]);
+    expect(
+      verifyContinueFlag(["--continue=always"], { CI_VERIFY_FAIL_FAST: "1" }),
+    ).toEqual([]);
   });
 });
