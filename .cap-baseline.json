@@ -2108,7 +2108,7 @@
     "packages/temporal/src/workflows/deps-summary.ts": 463,
     "packages/temporal/src/workflows/discord-archive/discord-archive.ts": 499,
     "packages/temporal/src/workflows/ha/good-morning.ts": 405,
-    "packages/temporal/src/workflows/index.ts": 478,
+    "packages/temporal/src/workflows/index.ts": 473,
     "packages/temporal/src/workflows/media/core.ts": 450,
     "packages/temporal/src/workflows/media/series-pack/fixtures/acquisition-before-prepare.ts": 467,
     "packages/temporal/src/workflows/scout/scout-queue-windows.ts": 470,
