@@ -44,20 +44,21 @@ import type { Placement } from "./placement-composer.tsx";
 
 const FRAME_KINDS = new Set(["html", "site", "mermaid"]);
 
-function FocusedStatusPage({
-  title,
-  kind,
-  message,
+function FocusedStatusBody({
+  error,
 }: {
-  readonly title: string;
-  readonly kind: "error" | "loading";
-  readonly message: string;
+  readonly error?: string;
 }): React.JSX.Element {
-  return (
-    <main id="content" tabIndex={-1}>
-      <HeaderBar title={title} />
-      <State kind={kind}>{message}</State>
-    </main>
+  return error === undefined ? (
+    <>
+      <HeaderBar title="Artifact" />
+      <State kind="loading">Loading…</State>
+    </>
+  ) : (
+    <>
+      <HeaderBar title="Artifact not found" />
+      <State kind="error">{error}</State>
+    </>
   );
 }
 
@@ -254,20 +255,19 @@ export function FocusedPage(): React.JSX.Element {
     resolve,
   });
 
-  if (artifact.isError) {
+  // Keep the focused <main> element mounted while the query settles.
+  if (artifact.isError)
     return (
-      <FocusedStatusPage
-        title="Artifact not found"
-        kind="error"
-        message={artifact.error.message}
-      />
+      <main id="content" tabIndex={-1}>
+        <FocusedStatusBody error={artifact.error.message} />
+      </main>
     );
-  }
-  if (shown === undefined || artifact.data === undefined) {
+  if (shown === undefined || artifact.data === undefined)
     return (
-      <FocusedStatusPage title="Artifact" kind="loading" message="Loading…" />
+      <main id="content" tabIndex={-1}>
+        <FocusedStatusBody />
+      </main>
     );
-  }
 
   const detail = artifact.data;
   const latest = sorted[0]?.number ?? shown.number;
