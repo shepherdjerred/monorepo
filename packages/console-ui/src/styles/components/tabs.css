@@ -6,8 +6,9 @@
 @layer ui.components {
   .ui-tabs {
     display: flex;
+    flex-wrap: wrap;
     align-self: stretch;
-    gap: 18px;
+    gap: var(--ui-space-1) 18px;
     margin-left: var(--ui-space-2);
   }
   .ui-tab {
