@@ -1,5 +1,6 @@
 import {
   WorkerPoolSnapshotSchema,
+  retiringWorkerIdsOf,
   workerHostSpecification,
   type DeploymentDetail,
   type WorkerPoolSnapshot,
@@ -124,9 +125,9 @@ export function withStageWorkerPool<
 }
 
 /**
- * The pool the worker chart renders: every live host, plus the host a
+ * The pool the worker chart renders: every live host, plus the hosts a
  * `retire-host` deployment is retiring, at zero replicas, so its own sync
- * scales it down and its step reads the Pods back gone. A host an earlier
+ * scales them down and its step reads the Pods back gone. A host an earlier
  * retirement already scaled to zero is left out. That retirement's accepted
  * proof showed Temporal routes nothing to its build and no open execution is
  * pinned to it, and it has no Pod, so its objects serve nothing; the owned
@@ -139,10 +140,11 @@ export function withStageWorkerPool<
 export function renderedWorkerPool(
   pool: WorkerPoolSnapshot,
 ): WorkerPoolSnapshot {
+  const retiring = new Set(retiringWorkerIdsOf(pool));
   return {
     ...pool,
     versions: pool.versions.filter(
-      (worker) => worker.replicas === 1 || worker.id === pool.retiringWorkerId,
+      (worker) => worker.replicas === 1 || retiring.has(worker.id),
     ),
   };
 }

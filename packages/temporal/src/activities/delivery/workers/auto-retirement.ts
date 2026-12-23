@@ -1,7 +1,10 @@
 import { connectInClusterTemporal } from "#lib/delivery/temporal-connection.ts";
 import { log } from "@temporalio/activity";
 import { z } from "zod";
-import { WorkerPoolSnapshotSchema } from "@shepherdjerred/delivery/contract";
+import {
+  BATCH_WORKER_RETIREMENT_LIMIT,
+  WorkerPoolSnapshotSchema,
+} from "@shepherdjerred/delivery/contract";
 import { deliveryRequest } from "#lib/delivery/client.ts";
 import {
   proveWorkerRetirement,
@@ -44,13 +47,16 @@ function poolCandidateBuildId(pool: unknown): string | undefined {
   return parsed.success ? parsed.data.candidateBuildId : undefined;
 }
 
+export type ProvedWorker = { id: string; generation: number };
+
 /**
- * Proposes, per idle worker environment, the first retained host whose
- * read-only retirement proof passes now (AI-472). Delivery requests the
- * guarded `retire-host` deployment itself, and the executor's fence re-proves
- * the host before scale-to-zero, so a proof that goes stale costs only a
- * refused retirement, which Delivery offers again only after a different set
- * revision is accepted.
+ * Proposes, per idle worker environment, every retained host whose
+ * read-only retirement proof passes now, as one batch retirement (AI-472).
+ * Delivery requests the guarded `retire-host` deployment itself, and the
+ * executor's fence re-proves each host before scale-to-zero, so a proof
+ * that goes stale costs only a refused retirement, which Delivery offers
+ * again only after a different set revision is accepted. Hosts past the
+ * batch limit keep their pods and are proposed on the next tick.
  */
 export async function proposeDrainedRetirements<Pool>(
   candidates: {
@@ -62,28 +68,35 @@ export async function proposeDrainedRetirements<Pool>(
     }[];
   },
   prove: (pool: Pool, workerId: string) => Promise<unknown>,
-  request: (workerId: string, body: unknown) => Promise<void>,
+  requestBatch: (
+    environment: { environmentId: string; generation: number },
+    workers: ProvedWorker[],
+  ) => Promise<void>,
   observeLiveRoutes?: (pool: Pool) => Promise<LiveWorkerRouteObservation[]>,
 ): Promise<AutoRetirementResult> {
   const result: AutoRetirementResult = { requested: [], skipped: [] };
   const refused: unknown[] = [];
   for (const environment of candidates.environments) {
-    const proved = await firstProved(
+    const proved = await provedBatch(
       environment,
       prove,
       result,
       observeLiveRoutes,
     );
-    if (proved === undefined) continue;
+    if (proved.length === 0) continue;
     try {
-      await request(proved.id, {
-        expectedEnvironmentGeneration: environment.generation,
-        expectedWorkerGeneration: proved.generation,
-      });
-      result.requested.push({
-        environmentId: environment.environmentId,
-        workerId: proved.id,
-      });
+      await requestBatch(
+        {
+          environmentId: environment.environmentId,
+          generation: environment.generation,
+        },
+        proved,
+      );
+      for (const worker of proved)
+        result.requested.push({
+          environmentId: environment.environmentId,
+          workerId: worker.id,
+        });
     } catch (error) {
       // One environment's refusal never stops the others' proposals.
       refused.push(error);
@@ -132,8 +145,8 @@ async function resolveLiveActiveBuilds<Pool>(
   );
 }
 
-/** The environment's first host whose proof passes; failures are recorded as skipped. */
-async function firstProved<Pool>(
+/** Every host in the environment whose proof passes, up to the batch limit; failures are recorded as skipped. */
+async function provedBatch<Pool>(
   environment: {
     environmentId: string;
     pool: Pool;
@@ -142,14 +155,16 @@ async function firstProved<Pool>(
   prove: (pool: Pool, workerId: string) => Promise<unknown>,
   result: AutoRetirementResult,
   observeLiveRoutes?: (pool: Pool) => Promise<LiveWorkerRouteObservation[]>,
-) {
+): Promise<ProvedWorker[]> {
   const liveActiveBuilds = await resolveLiveActiveBuilds(
     environment,
     result,
     observeLiveRoutes,
   );
-  if (liveActiveBuilds === "lagging") return;
+  if (liveActiveBuilds === "lagging") return [];
+  const proved: ProvedWorker[] = [];
   for (const worker of environment.workers) {
+    if (proved.length >= BATCH_WORKER_RETIREMENT_LIMIT) break;
     if (worker.buildId !== undefined && liveActiveBuilds.has(worker.buildId)) {
       result.skipped.push({
         environmentId: environment.environmentId,
@@ -160,7 +175,7 @@ async function firstProved<Pool>(
     }
     try {
       await prove(environment.pool, worker.id);
-      return worker;
+      proved.push({ id: worker.id, generation: worker.generation });
     } catch (error) {
       result.skipped.push({
         environmentId: environment.environmentId,
@@ -169,7 +184,7 @@ async function firstProved<Pool>(
       });
     }
   }
-  return;
+  return proved;
 }
 
 export async function retireDrainedWorkerHosts(): Promise<AutoRetirementResult> {
@@ -182,18 +197,23 @@ export async function retireDrainedWorkerHosts(): Promise<AutoRetirementResult> 
   const connection = await connectInClusterTemporal();
   try {
     const effects = retirementEffects(connection);
+    // The batch limit bounds this proof sweep; the deadline leaves room for
+    // it inside the housekeeping activity's 3-minute timeout.
     const result = await connection.withDeadline(
-      Date.now() + 90_000,
+      Date.now() + 150_000,
       async () =>
         await proposeDrainedRetirements(
           candidates,
           async (pool, workerId) =>
             await proveWorkerRetirement(pool, workerId, effects),
-          async (workerId, body) => {
+          async (environment, workers) => {
             await deliveryRequest(
-              `workers/${encodeURIComponent(workerId)}/auto-retire`,
+              "workers/auto-retire-batch",
               z.object({ id: z.string() }),
-              body,
+              {
+                expectedEnvironmentGeneration: environment.generation,
+                workers,
+              },
             );
           },
           async (pool) => {

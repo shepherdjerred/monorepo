@@ -317,7 +317,7 @@ string is refused before the stage records an operation or a Job exists, rather
 than failing in the container with `argument list too long`.
 
 The chart's `delivery.workerPool` parameter carries the live hosts, plus the
-host a `retire-host` deployment is retiring, at zero replicas. A host an
+hosts a `retire-host` deployment is retiring, at zero replicas. A host an
 earlier retirement scaled to zero is left out: that retirement's accepted
 proof showed its build neither current nor ramping and no open execution
 pinned to it, and its Pods are gone, so its objects serve nothing. ArgoCD
@@ -364,13 +364,20 @@ plan and reattaches to any Job whose stage is already recorded.
 A `retire-host` deployment of a model recipe runs only the worker
 Application's apply-safety, sync, `worker-rollout` and oracle suite steps; it
 re-selects the accepted set revision, so it activates no site or plugin
-archive. Apply-safety and sync each submit a fresh drainage and routing proof
-to the deployment's claim immediately before writing the body and before
-syncing it, as the v1 executor does before its sync. The sync renders the
-retiring host at zero replicas. The `worker-rollout` step then promotes
-nothing: it reads the hosts back until the retired host has no Pod and every
-retained host is ready with healthy pollers, and proves every served route
-still reaches a retained host.
+archive. Apply-safety and sync each submit fresh drainage and routing proofs
+(one per retiring host) to the deployment's claim immediately before writing
+the body and before syncing it, as the v1 executor does before its sync. The
+sync renders the retiring hosts at zero replicas. The `worker-rollout` step
+then promotes nothing: it reads the hosts back until the retired hosts have
+no Pod and every retained host is ready with healthy pollers, and proves
+every served route still reaches a retained host. Automatic retirement
+proves every drained host in an idle environment and requests one batch
+retirement for up to 16 of them, so a backlog of drained hosts clears in a
+few deployments rather than one deployment per host; hosts past the limit
+are proposed again on the next housekeeping tick. An operator retirement
+still names a single host, which is a batch of one. Snapshots frozen before
+batching carry only the singular retiring identity; the plural set is
+derived from it, so those deployments still claim and settle.
 
 A compound recipe, such as TSMC's companion and server, runs its sub-recipes'
 steps in recipe order under one deployment and one lease. Each step key is
