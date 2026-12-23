@@ -58,6 +58,96 @@ test("the executor requests a guarded retirement as delivery/auto-retire, once p
   expect(environments).toEqual([]);
 });
 
+test("the executor retires a batch of drained hosts in one guarded deployment", async () => {
+  const pool = await suite.fixture.acceptedPool();
+  const { workerA, workerB, env } = pool;
+  // A newer accepted release makes workerB a retained host beside workerA.
+  const c = await suite.fixture.acceptedRelease(3);
+  const workerC = await suite.fixture.adopt(c);
+  await suite.fixture.freeze(c);
+  const current = await suite.cluster.database.environment.findUniqueOrThrow({
+    where: { id: env.id },
+  });
+  const input = {
+    expectedEnvironmentGeneration: current.generation,
+    workers: [
+      { id: workerA.id, generation: workerA.generation },
+      { id: workerB.id, generation: workerB.generation },
+    ],
+  };
+  const requested = await suite.delivery.autoRetireWorkers(input, testExecutor);
+  expect(requested).toMatchObject({
+    kind: "retire-host",
+    requestedBy: AUTO_RETIRE_ACTOR.id,
+  });
+  expect(requested.workerSnapshot).toMatchObject({
+    candidateBuildId: workerC.buildId,
+    retiringWorkerId: workerA.id,
+    retiringWorkerIds: [workerA.id, workerB.id],
+  });
+  const byId = new Map(
+    (requested.workerSnapshot?.versions ?? []).map((row) => [row.id, row]),
+  );
+  expect(byId.get(workerA.id)).toMatchObject({ replicas: 0 });
+  expect(byId.get(workerB.id)).toMatchObject({ replicas: 0 });
+  expect(byId.get(workerC.id)).toMatchObject({ replicas: 1 });
+  // Replaying the exact batch returns the original deployment.
+  expect(await suite.delivery.autoRetireWorkers(input, testExecutor)).toEqual(
+    requested,
+  );
+  // A claim that proves only one host of the batch is refused.
+  await expect(
+    suite.delivery.claim(requested.id, testExecutor, {
+      workers: [
+        {
+          workerId: workerA.id,
+          proofs: freshWorkerProof(workerA, workerC.buildId).proofs,
+        },
+      ],
+    }),
+  ).rejects.toMatchObject({ code: "INVALID" });
+  const claimed = await suite.delivery.claim(requested.id, testExecutor, {
+    workers: [
+      {
+        workerId: workerA.id,
+        proofs: freshWorkerProof(workerA, workerC.buildId).proofs,
+      },
+      {
+        workerId: workerB.id,
+        proofs: freshWorkerProof(workerB, workerC.buildId).proofs,
+      },
+    ],
+  });
+  expect(claimed.deployment.status).toBe("running");
+  await suite.delivery.finish(
+    requested.id,
+    {
+      status: "succeeded",
+      message: "Retired batch",
+      recoveryRequired: false,
+      observedRevisionId: requested.versionSetRevisionId,
+      evidence: [
+        { kind: "reconciliation", summary: "Exact frozen pool applied" },
+        { kind: "acceptance", summary: "Retired hosts absent" },
+      ],
+    },
+    testExecutor,
+  );
+  const rows = await suite.cluster.database.workerVersion.findMany({
+    where: { id: { in: [workerA.id, workerB.id] } },
+  });
+  expect(rows).toHaveLength(2);
+  for (const row of rows) {
+    expect(row.replicas).toBe(0);
+    expect(row.retiredAt).not.toBeNull();
+  }
+  expect(
+    await suite.cluster.database.workerVersion.findUniqueOrThrow({
+      where: { id: workerC.id },
+    }),
+  ).toMatchObject({ replicas: 1 });
+});
+
 test("only the executor proposes retirements", async () => {
   const { workerA, env } = await suite.fixture.acceptedPool();
   await expect(

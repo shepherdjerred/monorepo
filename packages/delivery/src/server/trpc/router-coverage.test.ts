@@ -60,6 +60,7 @@ const REST_TO_TRPC: Readonly<Record<string, string>> = {
   "GET /api/v1/environments/:id/workers": "workers.list",
   "POST /api/v1/workers": "workers.register",
   "GET /api/v1/workers/retirement-candidates": "workers.retirementCandidates",
+  "POST /api/v1/workers/auto-retire-batch": "workers.autoRetireBatch",
   "POST /api/v1/workers/:id/auto-retire": "workers.autoRetire",
   "POST /api/v1/workers/:id/retire": "workers.retire",
   "GET /api/v1/recovery-intents/:id": "recoveryIntent.detail",
@@ -195,7 +196,7 @@ describe("Delivery tRPC router coverage", () => {
 
     expect(restRoutes).toEqual(Object.keys(REST_TO_TRPC).toSorted());
     expect(trpcProcedures).toEqual(Object.values(REST_TO_TRPC).toSorted());
-    expect(trpcProcedures.length).toBe(126);
+    expect(trpcProcedures.length).toBe(127);
     expect(recorded).toEqual([]);
   });
 

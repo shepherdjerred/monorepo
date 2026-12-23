@@ -1,5 +1,5 @@
 import type { Deployment } from "#generated/prisma/client.ts";
-import type { Principal, WorkerRetirementClaim } from "#shared/contract.ts";
+import type { AnyWorkerRetirementClaim, Principal } from "#shared/contract.ts";
 import type { DeliveryContext } from "#infrastructure/delivery-context.ts";
 import { id, type Transaction } from "#infrastructure/delivery-data.ts";
 import { audit, lock } from "#infrastructure/delivery-records.ts";
@@ -14,7 +14,7 @@ export async function readmitDeployment(
   row: Deployment,
   input: {
     actor: Principal;
-    retirementProof: WorkerRetirementClaim | undefined;
+    retirementProof: AnyWorkerRetirementClaim | undefined;
   },
 ) {
   await admitControlPlaneUpgrade(tx, row, this.catalog);

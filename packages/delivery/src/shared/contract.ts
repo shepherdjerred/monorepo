@@ -137,6 +137,18 @@ export const WorkerPoolSnapshotSchema = workers.WorkerPoolSnapshotSchema;
 export const RegisterWorkerVersionSchema = workers.RegisterWorkerVersionSchema;
 export const RetireWorkerVersionSchema = workers.RetireWorkerVersionSchema;
 export const WorkerRetirementClaimSchema = workers.WorkerRetirementClaimSchema;
+export const BatchWorkerRetirementClaimSchema =
+  workers.BatchWorkerRetirementClaimSchema;
+export type WorkerRetirementClaimEntry = workers.WorkerRetirementClaimEntry;
+export type BatchWorkerRetirementClaim = workers.BatchWorkerRetirementClaim;
+export type AnyWorkerRetirementClaim = workers.AnyWorkerRetirementClaim;
+export const BATCH_WORKER_RETIREMENT_LIMIT =
+  workers.BATCH_WORKER_RETIREMENT_LIMIT;
+export function retiringWorkerIdsOf(
+  snapshot: Parameters<typeof workers.retiringWorkerIdsOf>[0],
+) {
+  return workers.retiringWorkerIdsOf(snapshot);
+}
 export type WorkerPoolTarget = workers.WorkerPoolTarget;
 export type WorkerHostSpecification = workers.WorkerHostSpecification;
 export type WorkerVersion = workers.WorkerVersion;

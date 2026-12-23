@@ -1,8 +1,48 @@
 import { describe, expect, test } from "vitest";
 import {
   WorkerHostSpecificationSchema,
+  WorkerPoolSnapshotSchema,
+  retiringWorkerIdsOf,
   workerHostSpecification,
+  type WorkerVersion,
 } from "./worker-contract.ts";
+
+const digest = `sha256:${"a".repeat(64)}`;
+function version(id: string, buildId: string, replicas: 0 | 1): WorkerVersion {
+  return {
+    id,
+    environmentId: "temporal-workers/prod",
+    buildId,
+    artifactId: `artifact-${id}`,
+    artifactBuildId: `build-${id}`,
+    sourceRevision: buildId,
+    image: `docker.io/shepherdjerred/temporal-worker@${digest}`,
+    digest,
+    runtimeDigests: [],
+    introducedByDeploymentId: "deployment-1",
+    host: workerHostSpecification("central"),
+    replicas,
+    generation: 0,
+    retiredAt: replicas === 0 ? "2026-12-23T00:00:00.000Z" : null,
+  };
+}
+const candidate = version("worker-c", "c".repeat(40), 1);
+const hostA = version("worker-a", "a".repeat(40), 0);
+const hostB = version("worker-b", "b".repeat(40), 0);
+function snapshot(overrides: Record<string, unknown>) {
+  return {
+    schema: "delivery-worker-pool/v1",
+    environmentId: "temporal-workers/prod",
+    environmentGeneration: 1,
+    target: "central",
+    candidateBuildId: candidate.buildId,
+    restoredFromDeploymentId: null,
+    workerOperation: "retire",
+    retiringWorkerId: hostA.id,
+    versions: [candidate, hostA, hostB],
+    ...overrides,
+  };
+}
 
 describe("WorkerHostSpecificationSchema central dual-acceptance", () => {
   test("workerHostSpecification('central') targets application 'temporal-workers' after split", () => {
@@ -28,6 +68,51 @@ describe("WorkerHostSpecificationSchema central dual-acceptance", () => {
         ...workerHostSpecification("central"),
         application: "arcade",
       }).success,
+    ).toBe(false);
+  });
+});
+
+describe("WorkerPoolSnapshotSchema retiring set", () => {
+  test("a legacy singular retirement parses and derives its one-host set", () => {
+    const parsed = WorkerPoolSnapshotSchema.parse(snapshot({}));
+    expect(parsed.retiringWorkerIds).toEqual([]);
+    expect(retiringWorkerIdsOf(parsed)).toEqual([hostA.id]);
+  });
+
+  test("a batch retirement parses when retiringWorkerId mirrors the first host", () => {
+    const parsed = WorkerPoolSnapshotSchema.parse(
+      snapshot({ retiringWorkerIds: [hostA.id, hostB.id] }),
+    );
+    expect(retiringWorkerIdsOf(parsed)).toEqual([hostA.id, hostB.id]);
+  });
+
+  test("rejects a batch whose legacy mirror names another host", () => {
+    expect(
+      WorkerPoolSnapshotSchema.safeParse(
+        snapshot({
+          retiringWorkerId: hostB.id,
+          retiringWorkerIds: [hostA.id, hostB.id],
+        }),
+      ).success,
+    ).toBe(false);
+  });
+
+  test("rejects a retirement with no retiring host", () => {
+    expect(
+      WorkerPoolSnapshotSchema.safeParse(
+        snapshot({ retiringWorkerId: null, retiringWorkerIds: [] }),
+      ).success,
+    ).toBe(false);
+  });
+
+  test("rejects a non-retirement carrying a retiring set", () => {
+    expect(
+      WorkerPoolSnapshotSchema.safeParse(
+        snapshot({
+          workerOperation: "rollout",
+          retiringWorkerIds: [hostA.id],
+        }),
+      ).success,
     ).toBe(false);
   });
 });

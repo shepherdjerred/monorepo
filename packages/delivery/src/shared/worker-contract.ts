@@ -129,6 +129,12 @@ export const WorkerPoolSnapshotSchema = z
       .enum(["rollout", "retire", "baseline"])
       .default("rollout"),
     retiringWorkerId: Key.nullable().default(null),
+    // The full retiring set for a batch `retire` snapshot. Snapshots frozen
+    // before batching carry only `retiringWorkerId`; readers derive the set
+    // through `retiringWorkerIdsOf`, so this defaults to empty rather than
+    // rejecting every historical snapshot. New writes set both fields, with
+    // `retiringWorkerId` mirroring the first entry for legacy readers.
+    retiringWorkerIds: z.array(Key).max(1000).default([]),
     versions: z.array(WorkerVersionSchema).min(1).max(1000),
   })
   .strict()
@@ -159,15 +165,46 @@ export const WorkerPoolSnapshotSchema = z
         code: "custom",
         message: "Worker candidate must have a live frozen host",
       });
-    if (
-      (snapshot.workerOperation !== "retire") !==
-      (snapshot.retiringWorkerId === null)
+    const retiringIds = retiringWorkerIdsOf(snapshot);
+    if (snapshot.workerOperation !== "retire") {
+      if (retiringIds.length > 0)
+        ctx.addIssue({
+          code: "custom",
+          message: "Retirement identity must match worker operation",
+        });
+    } else if (
+      retiringIds.length === 0 ||
+      new Set(retiringIds).size !== retiringIds.length ||
+      (snapshot.retiringWorkerIds.length > 0 &&
+        snapshot.retiringWorkerId !== retiringIds[0]) ||
+      retiringIds.some(
+        (workerId) =>
+          !snapshot.versions.some((version) => version.id === workerId),
+      )
     )
       ctx.addIssue({
         code: "custom",
-        message: "Retirement identity must match worker operation",
+        message:
+          "Retirement must name a unique set of frozen hosts, mirrored by retiringWorkerId",
       });
   });
+
+/**
+ * The hosts a snapshot retires: the plural set when present, otherwise the
+ * legacy singular identity (which is also the plural set's first entry on
+ * new writes, so both readers agree).
+ */
+export function retiringWorkerIdsOf(snapshot: {
+  retiringWorkerId: string | null;
+  retiringWorkerIds?: readonly string[];
+}): string[] {
+  if (
+    snapshot.retiringWorkerIds !== undefined &&
+    snapshot.retiringWorkerIds.length > 0
+  )
+    return [...snapshot.retiringWorkerIds];
+  return snapshot.retiringWorkerId === null ? [] : [snapshot.retiringWorkerId];
+}
 export type WorkerPoolSnapshot = z.infer<typeof WorkerPoolSnapshotSchema>;
 export const RegisterWorkerVersionSchema = z
   .object({
@@ -227,3 +264,31 @@ export const WorkerRetirementClaimSchema = z
   })
   .strict();
 export type WorkerRetirementClaim = z.infer<typeof WorkerRetirementClaimSchema>;
+/** One worker's proofs inside a batch retirement claim. */
+export const WorkerRetirementClaimEntrySchema = z
+  .object({
+    workerId: Key,
+    proofs: z.array(RouteProofSchema).min(1).max(2),
+  })
+  .strict();
+export type WorkerRetirementClaimEntry = z.infer<
+  typeof WorkerRetirementClaimEntrySchema
+>;
+/**
+ * The claim a batch retirement submits: one proof set per retiring host.
+ * A legacy singular claim remains acceptable for a one-host retirement;
+ * see `normalizeWorkerRetirementClaims`.
+ */
+export const BatchWorkerRetirementClaimSchema = z
+  .object({
+    workers: z.array(WorkerRetirementClaimEntrySchema).min(1).max(1000),
+  })
+  .strict();
+export type BatchWorkerRetirementClaim = z.infer<
+  typeof BatchWorkerRetirementClaimSchema
+>;
+export type AnyWorkerRetirementClaim =
+  | WorkerRetirementClaim
+  | BatchWorkerRetirementClaim;
+/** Hosts one batch retirement deployment may retire; bounds proof and claim size per deployment. */
+export const BATCH_WORKER_RETIREMENT_LIMIT = 16;

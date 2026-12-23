@@ -86,6 +86,7 @@ import { registerWorker, workers } from "./worker-pool/registration.ts";
 import { retireWorker } from "./worker-pool/retirement.ts";
 import {
   autoRetireWorker,
+  autoRetireWorkers,
   retirementCandidates,
 } from "./worker-pool/auto-retirement.ts";
 import {
@@ -223,6 +224,7 @@ export class Delivery implements DeliveryContext {
   retireWorker = retireWorker;
   retirementCandidates = retirementCandidates;
   autoRetireWorker = autoRetireWorker;
+  autoRetireWorkers = autoRetireWorkers;
   requestWorkerRecovery = requestWorkerRecovery;
   workerRecovery = workerRecovery;
   pendingWorkerRecovery = pendingWorkerRecovery;
