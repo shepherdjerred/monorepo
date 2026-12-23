@@ -58,6 +58,7 @@ export const MergeTrainConfigSchema = z.strictObject({
   maxPrsPerTrain: trainBatchBound.default(15),
   speculativeOverlap: z.boolean(),
   trainFirst: z.boolean().default(false),
+  flakeRetryEnabled: z.boolean().default(true),
 });
 export type MergeTrainConfig = z.infer<typeof MergeTrainConfigSchema>;
 
@@ -68,6 +69,7 @@ export const DEFAULT_MERGE_TRAIN_CONFIG: MergeTrainConfig = {
   maxPrsPerTrain: 15,
   speculativeOverlap: true,
   trainFirst: false,
+  flakeRetryEnabled: true,
 };
 
 export const MergeTrainStateSchema = z.enum([
@@ -113,6 +115,7 @@ export const MergeTrainStatusSchema = z.strictObject({
   id: MergeTrainIdSchema,
   attempt: positive,
   revision: positive,
+  flakeRetries: z.int().nonnegative().default(0),
   incidentId: MergeIncidentIdSchema.optional(),
   state: MergeTrainStateSchema,
   baseSha: sha,
@@ -153,6 +156,8 @@ export const MergeTrainWorkSchema = z.strictObject({
   id: MergeTrainIdSchema,
   attempt: positive,
   revision: positive,
+  flakeRetries: z.int().nonnegative().optional(),
+  flakeRetryEnabled: z.boolean().optional(),
   incidentId: MergeIncidentIdSchema.optional(),
   kind: MergeTrainWorkKindSchema,
   baseSha: sha,
@@ -236,11 +241,14 @@ export const MergeTrainOutcomeSchema = z.discriminatedUnion("kind", [
         finishedAt: z.iso.datetime(),
       })
       .optional(),
+    configError: z.boolean().optional(),
   }),
   z.strictObject({
     kind: z.literal("stale-base"),
     newBaseSha: sha,
     reason,
+    flakeRetry: z.boolean().optional(),
+    configError: z.boolean().optional(),
   }),
   z.strictObject({
     kind: z.literal("landed"),

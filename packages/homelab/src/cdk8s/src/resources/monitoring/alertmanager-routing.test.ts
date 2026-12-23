@@ -12,6 +12,7 @@ import { parseAllDocuments, stringify } from "yaml";
 import { z } from "zod";
 import { chartValidationValues } from "homelab/scripts/helm/helm-delivery-publication.ts";
 import { deliveryAlertRules } from "@shepherdjerred/homelab/cdk8s/src/resources/delivery/monitoring.ts";
+import { getMergeRuleGroups } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/monitoring/rules/merge/merge.ts";
 import { INCIDENT_ALERTNAMES } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/observability/incidents-alerts.ts";
 import { HUB_EDITORIAL_PALETTE } from "@shepherdjerred/ops-model/email/themes.ts";
 
@@ -752,6 +753,13 @@ describe("Incidents auto-open route", () => {
       namespace: "delivery",
       ...rule.labels,
     })),
+    ...getMergeRuleGroups().flatMap((group) =>
+      (group.rules ?? []).map((rule) => ({
+        alertname: rule.alert ?? "",
+        namespace: "prometheus",
+        ...rule.labels,
+      })),
+    ),
   ];
 
   beforeAll(async () => {
@@ -778,19 +786,26 @@ describe("Incidents auto-open route", () => {
     expect(receiver["email_configs"]).toBeUndefined();
   });
 
-  it("names only alerts Delivery's rules define", () => {
-    const defined = new Set(deliveryAlertRules(true).map((rule) => rule.alert));
+  it("names only alerts Delivery and Merge rules define", () => {
+    const defined = new Set([
+      ...deliveryAlertRules(true).map((rule) => rule.alert),
+      ...getMergeRuleGroups().flatMap((group) =>
+        (group.rules ?? []).flatMap((rule) =>
+          rule.alert === undefined ? [] : [rule.alert],
+        ),
+      ),
+    ]);
     for (const alertname of INCIDENT_ALERTNAMES) {
       expect(defined.has(alertname), alertname).toBe(true);
     }
   });
 
-  it("copies each curated Delivery alert to Incidents and still notifies the Alerts ledger", () => {
+  it("copies each curated Delivery and Merge alert to Incidents and still notifies the Alerts ledger", () => {
     for (const alertname of INCIDENT_ALERTNAMES) {
       expect(
         resolveReceivers(route, {
           alertname,
-          namespace: "delivery",
+          namespace: alertname.startsWith("Merge") ? "prometheus" : "delivery",
           severity: "warning",
         }),
         alertname,

@@ -1,6 +1,7 @@
-import type {
-  MergeTrainMember,
-  MergeTrainStatus,
+import {
+  MergeTrainStatusSchema,
+  type MergeTrainMember,
+  type MergeTrainStatus,
 } from "@shepherdjerred/ops-model/merge-train.ts";
 import { describe, expect, test } from "vitest";
 import {
@@ -35,6 +36,7 @@ function train(overrides: Partial<MergeTrainStatus> = {}): MergeTrainStatus {
     id: "MT-1",
     attempt: 1,
     revision: 1,
+    flakeRetries: 0,
     state: "assembling",
     baseSha,
     branchName: null,
@@ -168,8 +170,32 @@ describe("merge train state machine", () => {
     );
     expect(reassembled.state).toBe("assembling");
     expect(reassembled.attempt).toBe(2);
+    expect(reassembled.flakeRetries).toBe(0);
     expect(reassembled.baseSha).toBe(nextBase);
     expect(reassembled.branchName).toBeNull();
+
+    const flakeRetried = applyTrainOutcome(
+      train({
+        state: "verifying",
+        branchName: "merge-train/MT-1-a1",
+        trainSha,
+      }),
+      "verify",
+      {
+        kind: "stale-base",
+        newBaseSha: baseSha,
+        flakeRetry: true,
+        reason: "Disjoint-lane 1x flake retry",
+      },
+    );
+    expect(flakeRetried.state).toBe("assembling");
+    expect(flakeRetried.attempt).toBe(2);
+    expect(flakeRetried.flakeRetries).toBe(1);
+
+    const { flakeRetries: _omitted, ...legacyWithoutFlakeRetries } = train();
+    expect(
+      MergeTrainStatusSchema.parse(legacyWithoutFlakeRetries).flakeRetries,
+    ).toBe(0);
 
     const fenced = claimTrainSnapshot(train({ state: "landing" }), "reconcile");
     expect(fenced.state).toBe("unknown");

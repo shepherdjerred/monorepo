@@ -172,19 +172,22 @@ others are counted as `uncurated`. The fingerprint is the signal key, the
 `summary` annotation the title, and `message` or `description` the summary;
 the generator URL and `runbook_url` become links.
 
-| Alertname                        | Severity | Why                                                                         |
-| -------------------------------- | -------- | --------------------------------------------------------------------------- |
-| `DeliveryUnavailable`            | sev1     | The control plane is down, so no release can be submitted or recovered      |
-| `DeliveryRecoveryRequired`       | sev1     | A recovery-required holder keeps the dispatch barrier and never self-clears |
-| `DeliveryContentBarrierStuck`    | sev1     | Every Delivery claim answers BUSY until the barrier is restored             |
-| `DeliveryDispatchDelayed`        | sev2     | Releases are late but nothing is lost; the outbox holds them                |
-| `DeliveryQueueStalled`           | sev2     | One environment is stuck; others may still ship                             |
-| `DeliveryPlatformLockStranded`   | sev2     | Only platform deployments are blocked; workloads still ship                 |
-| `DeliveryRecoveryIntentsPending` | sev3     | Blocks control-plane upgrades and the handover; ordinary deploys proceed    |
+| Alertname                        | System   | Severity | Why                                                                                  |
+| -------------------------------- | -------- | -------- | ------------------------------------------------------------------------------------ |
+| `DeliveryUnavailable`            | delivery | sev1     | The control plane is down, so no release can be submitted or recovered               |
+| `DeliveryRecoveryRequired`       | delivery | sev1     | A recovery-required holder keeps the dispatch barrier and never self-clears          |
+| `DeliveryContentBarrierStuck`    | delivery | sev1     | Every Delivery claim answers BUSY until the barrier is restored                      |
+| `DeliveryDispatchDelayed`        | delivery | sev2     | Releases are late but nothing is lost; the outbox holds them                         |
+| `DeliveryQueueStalled`           | delivery | sev2     | One environment is stuck; others may still ship                                      |
+| `DeliveryPlatformLockStranded`   | delivery | sev2     | Only platform deployments are blocked; workloads still ship                          |
+| `DeliveryRecoveryIntentsPending` | delivery | sev3     | Blocks control-plane upgrades and the handover; ordinary deploys proceed             |
+| `MergeConfigExtensionErrors`     | merge    | sev1     | Woodpecker config-extension errors fail trains without workflows, blocking all lands |
+| `MergeTrainStalled`              | merge    | sev2     | Active train or queued batches stopped progressing while main CI is green            |
+| `MergeTickStale`                 | merge    | sev2     | Temporal's `prod/merge-tick` schedule stopped completing                             |
+| `MergeQueueBacklogGrowing`       | merge    | sev3     | Multiple queued batches waited over 2 hours while main CI is green                   |
 
-All map to the `delivery` system. The homelab route imports
-`INCIDENT_ALERTNAMES` from `./alert-rules` as its matcher list, so the route
-and the receiver cannot drift.
+The homelab route imports `INCIDENT_ALERTNAMES` from `./alert-rules` as its
+matcher list, so the route and the receiver cannot drift.
 
 ### main-ci
 

@@ -18,6 +18,10 @@ export const INCIDENT_ALERTNAMES = [
   "DeliveryQueueStalled",
   "DeliveryPlatformLockStranded",
   "DeliveryRecoveryIntentsPending",
+  "MergeTrainStalled",
+  "MergeConfigExtensionErrors",
+  "MergeTickStale",
+  "MergeQueueBacklogGrowing",
 ] as const;
 export type IncidentAlertname = (typeof INCIDENT_ALERTNAMES)[number];
 
@@ -87,6 +91,38 @@ export const INCIDENT_ALERT_RULES: Readonly<
       "Blocks control-plane upgrades and the ownership handover; ordinary deployments proceed.",
     exitCondition:
       "Every pending recovery intent is settled or abandoned and DeliveryRecoveryIntentsPending has resolved.",
+  },
+  MergeTrainStalled: {
+    system: "merge",
+    severity: "sev2",
+    reason:
+      "Active Merge Train or queued batches made no progress for over 45 minutes while main CI is green.",
+    exitCondition:
+      "The stalled Merge Train advances or clears, queued batches drain, and MergeTrainStalled has resolved.",
+  },
+  MergeConfigExtensionErrors: {
+    system: "merge",
+    severity: "sev1",
+    reason:
+      "Woodpecker config-extension errors are failing Merge Train pipelines without running any workflow, blocking all merges.",
+    exitCondition:
+      "Woodpecker config-extension responds cleanly to Merge Train pushes, a train verifies past pipeline creation, and MergeConfigExtensionErrors has resolved.",
+  },
+  MergeTickStale: {
+    system: "merge",
+    severity: "sev2",
+    reason:
+      "Temporal's prod/merge-tick schedule has stopped completing, so Hub Merge Queue claims and transitions are frozen.",
+    exitCondition:
+      "Temporal schedule prod/merge-tick completes cleanly again and MergeTickStale has resolved.",
+  },
+  MergeQueueBacklogGrowing: {
+    system: "merge",
+    severity: "sev3",
+    reason:
+      "Multiple queued PR batches have waited over 2 hours while main CI is green, signaling degraded merge throughput.",
+    exitCondition:
+      "The queued Merge backlog drains below threshold and MergeQueueBacklogGrowing has resolved.",
   },
 };
 

@@ -129,6 +129,10 @@ export function createServerModules(
             producerTokens: config.mergeProducerTokens,
             trainConfig: mergeTrainConfig,
             verifyOperator,
+            mainCiRed: async () => {
+              const open = await incidents.service.check({ system: "main-ci" });
+              return open.incidents.length > 0;
+            },
             activeIncident: async (id, pr) => {
               const open = await incidents.service.check({ system: "main-ci" });
               if (

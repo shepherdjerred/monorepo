@@ -11,6 +11,14 @@ import {
   type PutMerge,
 } from "#lib/git-spice/merge-async.ts";
 import type { WoodpeckerPipeline } from "#lib/woodpecker/ci.ts";
+import {
+  enrichSingleBatchFailureReason,
+  shouldDeferEarlyFailureForDisjointLane,
+} from "./train-diagnostics.ts";
+import {
+  pipelineCiWindow,
+  resolveFailedTrainPipeline,
+} from "./train-verify.ts";
 import { deleteBranchRef, type TrainGitApi } from "./train-assemble.ts";
 import {
   awaitNativeMerge,
@@ -28,22 +36,9 @@ export type TrainLandIO = TrainGitApi & {
     sha: string,
   ) => Promise<{ pipeline: WoodpeckerPipeline; url: string } | null>;
   cancelTrainPipeline?: (branch: string, sha: string) => Promise<void>;
+  failingStepSummary?: (pipeline: WoodpeckerPipeline) => Promise<string | null>;
   sleep?: (ms: number) => Promise<void>;
 };
-
-const MAX_INFRA_RETRY_ATTEMPTS = 3;
-
-function isTransientTrainInfraFailure(pipeline: WoodpeckerPipeline): boolean {
-  const hasWorkflowFailure = pipeline.workflows.some(
-    (workflow) => workflow.state === "failure" || workflow.state === "error",
-  );
-  if (hasWorkflowFailure) return false;
-  return (
-    pipeline.status === "killed" ||
-    pipeline.status === "canceled" ||
-    (pipeline.status === "error" && pipeline.workflows.length === 0)
-  );
-}
 
 function earlyFailedWorkflows(pipeline: WoodpeckerPipeline): string[] {
   return pipeline.workflows
@@ -54,21 +49,6 @@ function earlyFailedWorkflows(pipeline: WoodpeckerPipeline): string[] {
     )
     .map((workflow) => workflow.name)
     .slice(0, 5);
-}
-
-function pipelineCiWindow(pipeline: WoodpeckerPipeline) {
-  const { started, finished } = pipeline;
-  if (
-    started === undefined ||
-    finished === undefined ||
-    started <= 0 ||
-    finished < started
-  )
-    return;
-  return {
-    startedAt: new Date(started * 1000).toISOString(),
-    finishedAt: new Date(finished * 1000).toISOString(),
-  };
 }
 
 async function bestEffortDeleteTrainBranch(
@@ -82,7 +62,6 @@ async function bestEffortDeleteTrainBranch(
     // Hub's dedicated cleanup work and the orphan ref reaper retry asynchronously.
   }
 }
-
 async function cleanupStaleTrain(
   work: MergeTrainWork,
   io: TrainLandIO,
@@ -111,6 +90,13 @@ async function handleRunningTrainPipeline(
       pipelineUrl: url,
     };
   }
+  if (shouldDeferEarlyFailureForDisjointLane(work, pipeline, earlyFailures)) {
+    return {
+      kind: "pending",
+      reason: `Waiting for verify to settle before evaluating disjoint-lane retry (#${String(pipeline.number)})`,
+      pipelineUrl: url,
+    };
+  }
   const main = await io.mainStatus();
   if (main.state === "red" && work.incidentId === undefined) {
     return {
@@ -128,9 +114,15 @@ async function handleRunningTrainPipeline(
     }
   }
   await bestEffortDeleteTrainBranch(work, io);
+  const baseReason = `Merge Train CI #${String(pipeline.number)} failed early (${earlyFailures.join(", ")})`;
   return {
     kind: "ci-failed",
-    reason: `Merge Train CI #${String(pipeline.number)} failed early (${earlyFailures.join(", ")})`,
+    reason: await enrichSingleBatchFailureReason(
+      work,
+      baseReason,
+      pipeline,
+      io.failingStepSummary,
+    ),
     pipelineUrl: url,
     ci: pipelineCiWindow(pipeline),
   };
@@ -164,7 +156,6 @@ export async function verifyTrain(
     };
   }
   const { pipeline, url } = found;
-  const ci = pipelineCiWindow(pipeline);
   if (["created", "pending", "running"].includes(pipeline.status)) {
     return handleRunningTrainPipeline(work, found, io);
   }
@@ -173,43 +164,19 @@ export async function verifyTrain(
       workflow.name === "ci-complete" && workflow.state === "success",
   );
   if (complete && pipeline.status === "success") {
-    return { kind: "verified", pipelineUrl: url, ci };
-  }
-  if (
-    isTransientTrainInfraFailure(pipeline) &&
-    work.attempt < MAX_INFRA_RETRY_ATTEMPTS
-  ) {
-    await cleanupStaleTrain(work, io);
     return {
-      kind: "stale-base",
-      newBaseSha: currentMain,
-      reason: `Merge Train CI #${String(pipeline.number)} ended with transient status ${pipeline.status} before any workflow failed; re-assembling automatically (attempt ${String(work.attempt + 1)}/${String(MAX_INFRA_RETRY_ATTEMPTS)}).`,
-    };
-  }
-  const main = await io.mainStatus();
-  if (main.state === "red" && work.incidentId === undefined) {
-    return {
-      kind: "pending",
-      reason:
-        "Main is red; holding train verification instead of bisecting clean PRs.",
+      kind: "verified",
       pipelineUrl: url,
+      ci: pipelineCiWindow(pipeline),
     };
   }
-  const failedNames = pipeline.workflows
-    .filter((workflow) => workflow.state !== "success")
-    .map((workflow) => workflow.name)
-    .slice(0, 5);
-  const summary =
-    failedNames.length > 0
-      ? failedNames.join(", ")
-      : `status ${pipeline.status}`;
-  await bestEffortDeleteTrainBranch(work, io);
-  return {
-    kind: "ci-failed",
-    reason: `Merge Train CI #${String(pipeline.number)} failed (${summary})`,
-    pipelineUrl: url,
-    ci,
-  };
+  return resolveFailedTrainPipeline(work, found, currentMain, {
+    mainStatus: io.mainStatus,
+    read: io.read,
+    cleanupStale: () => cleanupStaleTrain(work, io),
+    deleteTrainBranch: () => bestEffortDeleteTrainBranch(work, io),
+    failingStepSummary: io.failingStepSummary,
+  });
 }
 
 async function landSingleEntry(

@@ -19,6 +19,10 @@ export const INCIDENT_ALERTNAMES = [
   "DeliveryQueueStalled",
   "DeliveryPlatformLockStranded",
   "DeliveryRecoveryIntentsPending",
+  "MergeTrainStalled",
+  "MergeConfigExtensionErrors",
+  "MergeTickStale",
+  "MergeQueueBacklogGrowing",
 ] as const;
 
 export const INCIDENT_ALERT_RECEIVER = "incidents";

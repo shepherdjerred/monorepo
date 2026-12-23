@@ -335,15 +335,75 @@ describe("Alertmanager translation", () => {
     ]);
   });
 
-  it("curates every Delivery control-plane alert that blocks releases", async () => {
-    const monitoring = await Bun.file(
-      new URL(
-        "../../../homelab/src/cdk8s/src/resources/delivery/monitoring.ts",
-        import.meta.url,
-      ),
-    ).text();
-    for (const alertname of INCIDENT_ALERTNAMES)
-      expect(monitoring).toContain(`alert: "${alertname}"`);
+  it("maps curated Merge alerts to the merge system with expected severities", () => {
+    const translation = alertmanagerSignals(
+      webhook([
+        {
+          status: "firing",
+          labels: { alertname: "MergeConfigExtensionErrors" },
+          annotations: {
+            summary:
+              "Merge train pipelines are failing with Woodpecker config errors",
+            description: "Multiple workflow-less status errors in 15m.",
+          },
+          startsAt: "2026-12-22T12:00:00Z",
+          endsAt: "0001-01-01T00:00:00Z",
+          generatorURL: "http://prometheus.example/graph",
+          fingerprint: "fp-merge-config",
+        },
+        {
+          status: "firing",
+          labels: { alertname: "MergeTrainStalled" },
+          annotations: {
+            summary: "Merge train has made no progress for over 45 minutes",
+            description: "Active train made no progress.",
+          },
+          startsAt: "2026-12-22T12:05:00Z",
+          endsAt: "0001-01-01T00:00:00Z",
+          generatorURL: "http://prometheus.example/graph",
+          fingerprint: "fp-merge-stall",
+        },
+      ]),
+    );
+    expect(translation.ignored).toBe(0);
+    expect(translation.signals).toMatchObject([
+      {
+        key: "fp-merge-config",
+        system: "merge",
+        severity: "sev1",
+        exitCondition:
+          INCIDENT_ALERT_RULES.MergeConfigExtensionErrors.exitCondition,
+      },
+      {
+        key: "fp-merge-stall",
+        system: "merge",
+        severity: "sev2",
+        exitCondition: INCIDENT_ALERT_RULES.MergeTrainStalled.exitCondition,
+      },
+    ]);
+  });
+
+  it("curates every Delivery control-plane and Merge Queue alert defined in homelab monitoring", async () => {
+    const [deliveryMonitoring, mergeMonitoring] = await Promise.all([
+      Bun.file(
+        new URL(
+          "../../../homelab/src/cdk8s/src/resources/delivery/monitoring.ts",
+          import.meta.url,
+        ),
+      ).text(),
+      Bun.file(
+        new URL(
+          "../../../homelab/src/cdk8s/src/resources/monitoring/monitoring/rules/merge/merge.ts",
+          import.meta.url,
+        ),
+      ).text(),
+    ]);
+    for (const alertname of INCIDENT_ALERTNAMES) {
+      const rule = INCIDENT_ALERT_RULES[alertname];
+      const source =
+        rule.system === "merge" ? mergeMonitoring : deliveryMonitoring;
+      expect(source, alertname).toContain(`alert: "${alertname}"`);
+    }
     expect(Object.keys(INCIDENT_ALERT_RULES).sort()).toEqual(
       [...INCIDENT_ALERTNAMES].sort(),
     );

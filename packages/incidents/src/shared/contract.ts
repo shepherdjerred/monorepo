@@ -40,6 +40,7 @@ export function parseIncidentNumber(value: string): number | null {
 export const INCIDENT_SYSTEMS = [
   "main-ci",
   "delivery",
+  "merge",
   "argocd",
   "cluster",
   "observability",
@@ -60,6 +61,7 @@ export const INCIDENT_SYSTEM_LABELS: Readonly<Record<IncidentSystem, string>> =
   {
     "main-ci": "Main CI",
     delivery: "Delivery",
+    merge: "Merge Queue",
     argocd: "Argo CD",
     cluster: "Cluster",
     observability: "Observability",
@@ -490,9 +492,7 @@ export const HandoffInputSchema = z
 export const ResolveInputSchema = z
   .object({ ...Revisioned, note: Note, force: z.boolean().default(false) })
   .strict();
-export const ReopenInputSchema = z
-  .object({ ...Revisioned, note: Note })
-  .strict();
+export const ReopenInputSchema = z.strictObject({ ...Revisioned, note: Note });
 
 // ---------------------------------------------------------------------------
 // Signals: machine producers that auto-open, attach to, and clear incidents.

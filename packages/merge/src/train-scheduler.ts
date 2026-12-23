@@ -297,6 +297,10 @@ export function applyTrainOutcome(
         ...status,
         state: "assembling",
         attempt: status.attempt + 1,
+        flakeRetries:
+          outcome.flakeRetry === true
+            ? status.flakeRetries + 1
+            : status.flakeRetries,
         baseSha: outcome.newBaseSha,
         branchName: null,
         trainSha: null,

@@ -23,6 +23,7 @@ describe("merge train flag configuration", () => {
   it("resolves live boolean and JSON variant settings from Flags", async () => {
     const answers: Record<string, unknown> = {
       mergeTrainEnabled: true,
+      mergeTrainFlakeRetryEnabled: false,
       mergeTrainSettings: JSON.stringify({
         coalesceWindowSeconds: 45,
         maxBatchSize: 8,
@@ -32,7 +33,7 @@ describe("merge train flag configuration", () => {
       }),
     };
     flag.mockImplementation(({ key }: { key: string }) =>
-      Promise.resolve({ value: answers[key] }),
+      Promise.resolve(key in answers ? { value: answers[key] } : undefined),
     );
     expect(await mergeTrainConfig()).toEqual({
       enabled: true,
@@ -41,10 +42,11 @@ describe("merge train flag configuration", () => {
       maxPrsPerTrain: 10,
       speculativeOverlap: false,
       trainFirst: true,
+      flakeRetryEnabled: false,
     });
   });
 
-  it("applies schema defaults for maxPrsPerTrain and trainFirst when omitted", async () => {
+  it("applies schema defaults for maxPrsPerTrain, trainFirst, and flakeRetryEnabled when omitted", async () => {
     const answers: Record<string, unknown> = {
       mergeTrainEnabled: true,
       mergeTrainSettings: JSON.stringify({
@@ -54,7 +56,7 @@ describe("merge train flag configuration", () => {
       }),
     };
     flag.mockImplementation(({ key }: { key: string }) =>
-      Promise.resolve({ value: answers[key] }),
+      Promise.resolve(key in answers ? { value: answers[key] } : undefined),
     );
     expect(await mergeTrainConfig()).toEqual({
       enabled: true,
@@ -63,18 +65,22 @@ describe("merge train flag configuration", () => {
       maxPrsPerTrain: 15,
       speculativeOverlap: true,
       trainFirst: false,
+      flakeRetryEnabled: true,
     });
   });
 
   it("preserves explicit false without falling through to defaults", async () => {
     flag.mockImplementation(({ key }: { key: string }) =>
       Promise.resolve(
-        key === "mergeTrainEnabled" ? { value: false } : undefined,
+        key === "mergeTrainEnabled" || key === "mergeTrainFlakeRetryEnabled"
+          ? { value: false }
+          : undefined,
       ),
     );
     expect(await mergeTrainConfig()).toEqual({
       ...DEFAULT_MERGE_TRAIN_CONFIG,
       enabled: false,
+      flakeRetryEnabled: false,
     });
   });
 

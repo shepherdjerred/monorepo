@@ -1159,6 +1159,20 @@
         "count": 1
       }
     ],
+    "merge-train-flake-retry-enabled": [
+      {
+        "package": "@shepherdjerred/alert-dashboard",
+        "file": "packages/alert-dashboard/src/infrastructure/digest-flag.ts",
+        "kind": "call-argument",
+        "count": 1
+      },
+      {
+        "package": "@shepherdjerred/alert-dashboard",
+        "file": "packages/alert-dashboard/src/infrastructure/digest-flag.ts",
+        "kind": "config-flag-name",
+        "count": 1
+      }
+    ],
     "merge-train-settings": [
       {
         "package": "@shepherdjerred/alert-dashboard",
@@ -2923,7 +2937,6 @@
     ]
   },
   "unreferenced": [
-    "merge-train-flake-retry-enabled",
     "mvp_votes_enabled",
     "the-storm-rwf-bomb-effects-enabled",
     "the-storm-rwf-candidate-visits-enabled",

@@ -139,6 +139,7 @@ async function createTrainRecord(
       id,
       attempt: 1,
       revision: 0,
+      flakeRetries: 0,
       ...(params.incidentId === undefined
         ? {}
         : { incidentId: params.incidentId }),
@@ -296,6 +297,8 @@ export async function nextTrainWork(
     id: saved.id,
     attempt: saved.attempt,
     revision: saved.revision,
+    flakeRetries: saved.flakeRetries,
+    flakeRetryEnabled: config.flakeRetryEnabled,
     ...(saved.incidentId === undefined ? {} : { incidentId: saved.incidentId }),
     kind,
     baseSha: saved.baseSha,
@@ -311,6 +314,19 @@ function trainOutcomeBackoff(outcome: MergeTrainOutcome): number {
   if (outcome.kind === "landed") return 15;
   if (outcome.kind === "pending" || outcome.kind === "assembled") return 10;
   return 0;
+}
+
+function trainOutcomeEvent(outcome: MergeTrainOutcome): string {
+  if (outcome.kind === "stale-base" && outcome.flakeRetry === true) {
+    return "flake-retry";
+  }
+  if (
+    (outcome.kind === "stale-base" || outcome.kind === "ci-failed") &&
+    outcome.configError === true
+  ) {
+    return "config-error";
+  }
+  return outcome.kind;
 }
 
 export async function finishTrainWork(
@@ -332,7 +348,7 @@ export async function finishTrainWork(
     applyTrainOutcome(status, claimed, result.outcome),
     {
       actor: worker,
-      event: result.outcome.kind,
+      event: trainOutcomeEvent(result.outcome),
       delaySeconds: trainOutcomeBackoff(result.outcome),
       branchCleaned:
         result.outcome.kind === "cleaned" ||

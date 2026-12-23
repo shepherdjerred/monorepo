@@ -19,6 +19,8 @@ export type ServerModule = {
   };
   /** Backs `/readyz/<id>`. A module without it is always ready. */
   readonly ready?: () => Promise<boolean>;
+  /** Optional Prometheus text exposition appended to Hub's `/metrics`. */
+  readonly metrics?: () => Promise<string>;
   /** Releases the module's resources on shutdown. */
   readonly close?: () => Promise<void>;
 };
