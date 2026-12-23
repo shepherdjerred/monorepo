@@ -1,4 +1,5 @@
 import {
+  patched,
   proxyActivities,
   sleep,
   continueAsNew,
@@ -20,6 +21,55 @@ import type {
 } from "@shepherdjerred/media/automation";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 import { findWithSubtitleLease } from "#workflows/media/subtitle-provider.ts";
+
+/** Histories recorded before #6749 lack this marker and replay the retired
+ * movie-scoped and upgrade-replacement paths. Those Activities no longer
+ * exist; only completed legacy runs (retained histories) are expected, so the
+ * contracts are typed locally. */
+const SIMPLIFIED_SUBTITLES_PATCH = "media-subtitles-simplified-v1";
+type LegacyMovieScope = {
+  rootMediaId: string;
+  mediaId: string;
+  edition: string;
+};
+type LegacyJob = SubtitleMaintenanceJobV1 & { movieScope?: LegacyMovieScope };
+type LegacyFound = Awaited<
+  ReturnType<MediaNetworkActivities["findMediaSubtitles"]>
+>;
+type LegacyReplacementState = {
+  state: string;
+  receiptOutcome: string | null;
+  reservationActive: boolean;
+};
+const legacyNetwork = proxyActivities<{
+  findMovieSubtitlesV4: (input: unknown) => Promise<LegacyFound>;
+  subtitleReplacementState: (input: unknown) => Promise<LegacyReplacementState>;
+  beginAutomaticSubtitleReplacementV1: (input: unknown) => Promise<{
+    replacementId: string;
+    preparationOperationId: string;
+  } | null>;
+  approveAutomaticSubtitleReplacementV1: (
+    input: unknown,
+  ) => Promise<"waiting" | "protected" | "approved">;
+}>({
+  taskQueue: TASK_QUEUES.MEDIA_NETWORK,
+  startToCloseTimeout: "2 minutes",
+  scheduleToCloseTimeout: "10 minutes",
+  retry: { maximumAttempts: 2 },
+});
+const legacyFiles = proxyActivities<{
+  installMovieSubtitlesV4: (input: unknown) => Promise<{
+    status: string;
+    reason?: string;
+  }>;
+}>({
+  taskQueue: TASK_QUEUES.MEDIA_FILES,
+  startToCloseTimeout: "12 hours",
+  scheduleToCloseTimeout: "13 hours",
+  heartbeatTimeout: "1 minute",
+  cancellationType: ActivityCancellationType.WAIT_CANCELLATION_COMPLETED,
+  retry: { maximumAttempts: 2 },
+});
 
 const network = proxyActivities<
   SubtitleMaintenanceActivitiesV1 &
@@ -71,9 +121,63 @@ function subtitleInput(job: SubtitleMaintenanceJobV1) {
     ...(job.upgradeV1 === undefined ? {} : { upgradeV1: job.upgradeV1 }),
   };
 }
-async function maintain(job: SubtitleMaintenanceJobV1) {
+async function replaceLegacy(job: LegacyJob, candidateSubtitleId: string) {
+  const prepared = await legacyNetwork.beginAutomaticSubtitleReplacementV1({
+    job,
+    candidateSubtitleId,
+  });
+  if (prepared === null)
+    return finish(job, "subtitle_upgrade_authority_unavailable");
+  const approvalInput = {
+    job,
+    candidateSubtitleId,
+    replacementId: prepared.replacementId,
+  };
+  let approval =
+    await legacyNetwork.approveAutomaticSubtitleReplacementV1(approvalInput);
+  while (approval === "waiting") {
+    await sleep("15 seconds");
+    approval =
+      await legacyNetwork.approveAutomaticSubtitleReplacementV1(approvalInput);
+  }
+  if (approval === "protected")
+    return finish(job, "subtitle_upgrade_requires_review", true);
+  const input = {
+    replacementId: prepared.replacementId,
+    operationId: prepared.preparationOperationId,
+    ...(job.movieScope === undefined ? {} : { movieScope: job.movieScope }),
+  };
+  let state = await legacyNetwork.subtitleReplacementState(input);
+  while (
+    state.receiptOutcome === null &&
+    ["preparing", "awaiting_review", "applying", "reconciling"].includes(
+      state.state,
+    )
+  ) {
+    await sleep("30 seconds");
+    state = await legacyNetwork.subtitleReplacementState(input);
+  }
+  return finish(
+    job,
+    state.receiptOutcome === "installed"
+      ? null
+      : "subtitle_upgrade_not_applied",
+    state.reservationActive,
+  );
+}
+async function maintain(rawJob: SubtitleMaintenanceJobV1) {
+  const legacy = !patched(SIMPLIFIED_SUBTITLES_PATCH);
+  const job: LegacyJob = rawJob;
+  const { movieScope } = job;
   const input = subtitleInput(job);
-  const find = () => network.findMediaSubtitles(input);
+  const find = () =>
+    legacy && movieScope !== undefined
+      ? legacyNetwork.findMovieSubtitlesV4({
+          ...input,
+          schemaVersion: 4,
+          scope: movieScope,
+        })
+      : network.findMediaSubtitles(input);
   let found = await findWithSubtitleLease(find);
   while (
     found.status === "waiting" &&
@@ -96,10 +200,21 @@ async function maintain(job: SubtitleMaintenanceJobV1) {
   });
   if (prepared.status !== "prepared")
     return finish(job, prepared.reason ?? "subtitle_speech_requires_review");
-  const installed = await files.installMediaSubtitles({
-    operationId: job.operationId,
-    subtitleId: found.subtitleId,
-  });
+  if (legacy && job.upgradeV1 !== undefined)
+    return replaceLegacy(job, found.subtitleId);
+  const installed =
+    legacy && movieScope !== undefined
+      ? await legacyFiles.installMovieSubtitlesV4({
+          schemaVersion: 4,
+          operationId: job.operationId,
+          subtitleId: found.subtitleId,
+          assetId: job.assetId,
+          scope: movieScope,
+        })
+      : await files.installMediaSubtitles({
+          operationId: job.operationId,
+          subtitleId: found.subtitleId,
+        });
   return finish(
     job,
     installed.status === "installed"

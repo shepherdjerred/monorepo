@@ -1,0 +1,352 @@
+{
+  "events": [
+    {
+      "eventId": "1",
+      "eventTime": "2026-12-23T02:46:00.176840882Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_EXECUTION_STARTED",
+      "taskId": "179309060",
+      "userMetadata": {
+        "summary": {
+          "metadata": {
+            "encoding": "anNvbi9wbGFpbg=="
+          },
+          "data": "IlJ1biBvYnNlcnZlTWVkaWFDYXBhY2l0eVdvcmtmbG93Ig=="
+        },
+        "details": {
+          "metadata": {
+            "encoding": "anNvbi9wbGFpbg=="
+          },
+          "data": "Ik9ic2VydmUgY2Fub25pY2FsIG1lZGlhIGxpYnJhcnkgY2FwYWNpdHkgd2l0aG91dCBncmFudGluZyBmaWxlIGF1dGhvcml0eVxuXG4tIEVudmlyb25tZW50OiBgcHJvZGBcbi0gRG9tYWluOiBgcGxhdGZvcm1gXG4tIFRyaWdnZXI6IGBzY2hlZHVsZWBcbi0gUmVsZWFzZSBjb21taXQ6IGBlMjA2Y2E1NmI4ODBkODJkZmVjY2U5YWM3YmZhNjc2ZmMyNWFkNWE0YCI="
+        }
+      },
+      "workflowExecutionStartedEventAttributes": {
+        "workflowType": {
+          "name": "observeMediaCapacityWorkflow"
+        },
+        "taskQueue": {
+          "name": "monorepo-workflows",
+          "kind": "TASK_QUEUE_KIND_NORMAL"
+        },
+        "input": {},
+        "workflowExecutionTimeout": "300s",
+        "workflowRunTimeout": "300s",
+        "workflowTaskTimeout": "10s",
+        "continuedFailure": {
+          "message": "Activity task failed",
+          "cause": {
+            "message": "Capacity observation failed",
+            "source": "TypeScriptSDK",
+            "stackTrace": "ApplicationFailure: Capacity observation failed\n    at create (/app/node_modules/.bun/@temporalio+common@1.27.0+2753bd1384ff1c95/node_modules/@temporalio/common/lib/failure.js:184:20)\n    at capacityCall (/app/packages/temporal/src/activities/media/capacity-execution.ts:52:30)\n    at async <anonymous> (/app/packages/temporal/src/observability/activity-errors.ts:76:20)\n    at async reportActivityFailure (/app/packages/temporal/src/observability/activity-errors.ts:74:32)\n    at async execute (/app/packages/temporal/src/observability/activity-errors.ts:49:22)\n    at async execute (/app/node_modules/.bun/@temporalio+worker@1.27.0+f8e95f1d9807a7f7/node_modules/@temporalio/worker/lib/activity.js:107:146)\n    at async withAbortSignal (/app/node_modules/.bun/@temporalio+worker@1.27.0+f8e95f1d9807a7f7/node_modules/@temporalio/worker/lib/connection.js:172:46)\n    at async withAbortSignal (/app/node_modules/.bun/@temporalio+client@1.27.0+2753bd1384ff1c95/node_modules/@temporalio/client/lib/base-client.js:67:38)\n    at async <anonymous> (/app/node_modules/.bun/@temporalio+worker@1.27.0+f8e95f1d9807a7f7/node_modules/@temporalio/worker/lib/activity.js:174:43)\n    at async <anonymous> (/app/node_modules/.bun/@temporalio+worker@1.27.0+f8e95f1d9807a7f7/node_modules/@temporalio/worker/lib/worker.js:857:52)\n    at processTicksAndRejections (native:7:39)",
+            "applicationFailureInfo": {
+              "type": "CapacityObservationFailure"
+            }
+          },
+          "activityFailureInfo": {
+            "scheduledEventId": "5",
+            "startedEventId": "6",
+            "identity": "7@media-media-network-5899b69779-2vpbk",
+            "activityType": {
+              "name": "observeMediaCapacityMounts"
+            },
+            "activityId": "1",
+            "retryState": "RETRY_STATE_MAXIMUM_ATTEMPTS_REACHED"
+          }
+        },
+        "lastCompletionResult": {
+          "payloads": [
+            {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg=="
+              },
+              "data": "eyJzdGF0dXMiOiJjb21wbGV0ZWQiLCJzYW1wbGVkIjoyLCJ1bmF2YWlsYWJsZSI6MH0="
+            }
+          ]
+        },
+        "originalExecutionRunId": "01a2a0ca-92f0-7cd1-819d-e6692da65045",
+        "identity": "temporal-scheduler-prod-media-capacity",
+        "firstExecutionRunId": "01a2a0ca-92f0-7cd1-819d-e6692da65045",
+        "attempt": 1,
+        "workflowExecutionExpirationTime": "2026-12-23T02:51:00.176Z",
+        "firstWorkflowTaskBackoff": "0s",
+        "memo": {
+          "fields": {
+            "description": {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg=="
+              },
+              "data": "Ik9ic2VydmUgY2Fub25pY2FsIG1lZGlhIGxpYnJhcnkgY2FwYWNpdHkgd2l0aG91dCBncmFudGluZyBmaWxlIGF1dGhvcml0eSI="
+            }
+          }
+        },
+        "searchAttributes": {
+          "indexedFields": {
+            "Domain": {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg==",
+                "type": "S2V5d29yZA=="
+              },
+              "data": "InBsYXRmb3JtIg=="
+            },
+            "Environment": {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg==",
+                "type": "S2V5d29yZA=="
+              },
+              "data": "InByb2Qi"
+            },
+            "ReleaseCommit": {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg==",
+                "type": "S2V5d29yZA=="
+              },
+              "data": "ImUyMDZjYTU2Yjg4MGQ4MmRmZWNjZTlhYzdiZmE2NzZmYzI1YWQ1YTQi"
+            },
+            "TemporalScheduledById": {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg==",
+                "type": "S2V5d29yZA=="
+              },
+              "data": "Im1lZGlhLWNhcGFjaXR5Ig=="
+            },
+            "TemporalScheduledStartTime": {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg==",
+                "type": "RGF0ZXRpbWU="
+              },
+              "data": "IjIwMjYtMTItMjNUMDI6NDY6MDBaIg=="
+            },
+            "Trigger": {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg==",
+                "type": "S2V5d29yZA=="
+              },
+              "data": "InNjaGVkdWxlIg=="
+            }
+          }
+        },
+        "header": {},
+        "workflowId": "media-capacity-workflow-2026-12-23T02:46:00Z"
+      }
+    },
+    {
+      "eventId": "2",
+      "eventTime": "2026-12-23T02:46:00.176894142Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_SCHEDULED",
+      "taskId": "179309061",
+      "workflowTaskScheduledEventAttributes": {
+        "taskQueue": {
+          "name": "monorepo-workflows",
+          "kind": "TASK_QUEUE_KIND_NORMAL"
+        },
+        "startToCloseTimeout": "10s",
+        "attempt": 1
+      }
+    },
+    {
+      "eventId": "3",
+      "eventTime": "2026-12-23T02:46:00.198768145Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_STARTED",
+      "taskId": "179309067",
+      "workflowTaskStartedEventAttributes": {
+        "scheduledEventId": "2",
+        "identity": "7@temporal-delivery-wf-retained-e206ca56b880-6b9dd8db44-rn5p4",
+        "requestId": "507f8341-0b58-4796-a408-802459d04cd9",
+        "historySizeBytes": "2840"
+      }
+    },
+    {
+      "eventId": "4",
+      "eventTime": "2026-12-23T02:46:00.233729180Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_COMPLETED",
+      "taskId": "179309071",
+      "workflowTaskCompletedEventAttributes": {
+        "scheduledEventId": "2",
+        "startedEventId": "3",
+        "identity": "7@temporal-delivery-wf-retained-e206ca56b880-6b9dd8db44-rn5p4",
+        "workerVersion": {
+          "buildId": "e206ca56b880d82dfecce9ac7bfa676fc25ad5a4"
+        },
+        "sdkMetadata": {
+          "coreUsedFlags": [1, 4, 2, 3],
+          "sdkName": "temporal-typescript",
+          "sdkVersion": "1.27.0"
+        },
+        "meteringMetadata": {},
+        "versioningBehavior": "VERSIONING_BEHAVIOR_AUTO_UPGRADE",
+        "workerDeploymentName": "monorepo-central-workflows",
+        "deploymentVersion": {
+          "buildId": "e206ca56b880d82dfecce9ac7bfa676fc25ad5a4",
+          "deploymentName": "monorepo-central-workflows"
+        }
+      }
+    },
+    {
+      "eventId": "5",
+      "eventTime": "2026-12-23T02:46:00.233801155Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_SCHEDULED",
+      "taskId": "179309072",
+      "userMetadata": {
+        "summary": {
+          "metadata": {
+            "encoding": "anNvbi9wbGFpbg=="
+          },
+          "data": "IlJ1biBvYnNlcnZlIG1lZGlhIGNhcGFjaXR5IG1vdW50cyBhY3Rpdml0eSI="
+        }
+      },
+      "activityTaskScheduledEventAttributes": {
+        "activityId": "1",
+        "activityType": {
+          "name": "observeMediaCapacityMounts"
+        },
+        "taskQueue": {
+          "name": "media-network",
+          "kind": "TASK_QUEUE_KIND_NORMAL"
+        },
+        "header": {
+          "fields": {
+            "_tracer-data": {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg=="
+              },
+              "data": "eyJ0cmFjZXBhcmVudCI6IjAwLTM5NzkwMGU3ODdhNmZiY2YwYjBmOGNiNTA3MjZiZWYyLTBkMzY2OTU1OTA5NTJlNmYtMDEifQ=="
+            }
+          }
+        },
+        "scheduleToCloseTimeout": "180s",
+        "scheduleToStartTimeout": "120s",
+        "startToCloseTimeout": "45s",
+        "heartbeatTimeout": "40s",
+        "workflowTaskCompletedEventId": "4",
+        "retryPolicy": {
+          "initialInterval": "2s",
+          "backoffCoefficient": 2,
+          "maximumInterval": "200s",
+          "maximumAttempts": 2
+        }
+      }
+    },
+    {
+      "eventId": "6",
+      "eventTime": "2026-12-23T02:46:02.264512429Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_STARTED",
+      "taskId": "179309136",
+      "activityTaskStartedEventAttributes": {
+        "scheduledEventId": "5",
+        "identity": "7@media-media-network-5899b69779-2vpbk",
+        "requestId": "21b2f49a-243a-4fa7-8841-d6fe73ddbe97",
+        "attempt": 2,
+        "lastFailure": {
+          "message": "Capacity observation failed",
+          "source": "TypeScriptSDK",
+          "stackTrace": "ApplicationFailure: Capacity observation failed\n    at create (/app/node_modules/.bun/@temporalio+common@1.27.0+2753bd1384ff1c95/node_modules/@temporalio/common/lib/failure.js:184:20)\n    at capacityCall (/app/packages/temporal/src/activities/media/capacity-execution.ts:52:30)\n    at async <anonymous> (/app/packages/temporal/src/observability/activity-errors.ts:76:20)\n    at async reportActivityFailure (/app/packages/temporal/src/observability/activity-errors.ts:74:32)\n    at async execute (/app/packages/temporal/src/observability/activity-errors.ts:49:22)\n    at async execute (/app/node_modules/.bun/@temporalio+worker@1.27.0+f8e95f1d9807a7f7/node_modules/@temporalio/worker/lib/activity.js:107:146)\n    at async withAbortSignal (/app/node_modules/.bun/@temporalio+worker@1.27.0+f8e95f1d9807a7f7/node_modules/@temporalio/worker/lib/connection.js:172:46)\n    at async withAbortSignal (/app/node_modules/.bun/@temporalio+client@1.27.0+2753bd1384ff1c95/node_modules/@temporalio/client/lib/base-client.js:67:38)\n    at async <anonymous> (/app/node_modules/.bun/@temporalio+worker@1.27.0+f8e95f1d9807a7f7/node_modules/@temporalio/worker/lib/activity.js:174:43)\n    at async <anonymous> (/app/node_modules/.bun/@temporalio+worker@1.27.0+f8e95f1d9807a7f7/node_modules/@temporalio/worker/lib/worker.js:857:52)\n    at processTicksAndRejections (native:7:39)",
+          "applicationFailureInfo": {
+            "type": "CapacityObservationFailure"
+          }
+        },
+        "workerVersion": {
+          "buildId": "@temporalio/worker@1.27.0"
+        }
+      }
+    },
+    {
+      "eventId": "7",
+      "eventTime": "2026-12-23T02:46:02.275318041Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_FAILED",
+      "taskId": "179309137",
+      "activityTaskFailedEventAttributes": {
+        "failure": {
+          "message": "Capacity observation failed",
+          "source": "TypeScriptSDK",
+          "stackTrace": "ApplicationFailure: Capacity observation failed\n    at create (/app/node_modules/.bun/@temporalio+common@1.27.0+2753bd1384ff1c95/node_modules/@temporalio/common/lib/failure.js:184:20)\n    at capacityCall (/app/packages/temporal/src/activities/media/capacity-execution.ts:52:30)\n    at async <anonymous> (/app/packages/temporal/src/observability/activity-errors.ts:76:20)\n    at async reportActivityFailure (/app/packages/temporal/src/observability/activity-errors.ts:74:32)\n    at async execute (/app/packages/temporal/src/observability/activity-errors.ts:49:22)\n    at async execute (/app/node_modules/.bun/@temporalio+worker@1.27.0+f8e95f1d9807a7f7/node_modules/@temporalio/worker/lib/activity.js:107:146)\n    at async withAbortSignal (/app/node_modules/.bun/@temporalio+worker@1.27.0+f8e95f1d9807a7f7/node_modules/@temporalio/worker/lib/connection.js:172:46)\n    at async withAbortSignal (/app/node_modules/.bun/@temporalio+client@1.27.0+2753bd1384ff1c95/node_modules/@temporalio/client/lib/base-client.js:67:38)\n    at async <anonymous> (/app/node_modules/.bun/@temporalio+worker@1.27.0+f8e95f1d9807a7f7/node_modules/@temporalio/worker/lib/activity.js:174:43)\n    at async <anonymous> (/app/node_modules/.bun/@temporalio+worker@1.27.0+f8e95f1d9807a7f7/node_modules/@temporalio/worker/lib/worker.js:857:52)\n    at processTicksAndRejections (native:7:39)",
+          "applicationFailureInfo": {
+            "type": "CapacityObservationFailure"
+          }
+        },
+        "scheduledEventId": "5",
+        "startedEventId": "6",
+        "identity": "7@media-media-network-5899b69779-2vpbk",
+        "retryState": "RETRY_STATE_MAXIMUM_ATTEMPTS_REACHED"
+      }
+    },
+    {
+      "eventId": "8",
+      "eventTime": "2026-12-23T02:46:02.275331990Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_SCHEDULED",
+      "taskId": "179309138",
+      "workflowTaskScheduledEventAttributes": {
+        "taskQueue": {
+          "name": "7@temporal-delivery-wf-retained-e206ca56b880-6b9dd8db44-rn5p4-f49c0f6d60484d1db0571cee3b62eafa",
+          "kind": "TASK_QUEUE_KIND_STICKY",
+          "normalName": "monorepo-workflows"
+        },
+        "startToCloseTimeout": "10s",
+        "attempt": 1
+      }
+    },
+    {
+      "eventId": "9",
+      "eventTime": "2026-12-23T02:46:02.282789564Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_STARTED",
+      "taskId": "179309142",
+      "workflowTaskStartedEventAttributes": {
+        "scheduledEventId": "8",
+        "identity": "7@temporal-delivery-wf-retained-e206ca56b880-6b9dd8db44-rn5p4",
+        "requestId": "d10c6820-77ab-41bd-9e7d-b09d99af3783",
+        "historySizeBytes": "6810"
+      }
+    },
+    {
+      "eventId": "10",
+      "eventTime": "2026-12-23T02:46:02.300877768Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_COMPLETED",
+      "taskId": "179309146",
+      "workflowTaskCompletedEventAttributes": {
+        "scheduledEventId": "8",
+        "startedEventId": "9",
+        "identity": "7@temporal-delivery-wf-retained-e206ca56b880-6b9dd8db44-rn5p4",
+        "workerVersion": {
+          "buildId": "e206ca56b880d82dfecce9ac7bfa676fc25ad5a4"
+        },
+        "sdkMetadata": {},
+        "meteringMetadata": {},
+        "versioningBehavior": "VERSIONING_BEHAVIOR_AUTO_UPGRADE",
+        "workerDeploymentName": "monorepo-central-workflows",
+        "deploymentVersion": {
+          "buildId": "e206ca56b880d82dfecce9ac7bfa676fc25ad5a4",
+          "deploymentName": "monorepo-central-workflows"
+        }
+      }
+    },
+    {
+      "eventId": "11",
+      "eventTime": "2026-12-23T02:46:02.300922129Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_EXECUTION_FAILED",
+      "taskId": "179309147",
+      "workflowExecutionFailedEventAttributes": {
+        "failure": {
+          "message": "Activity task failed",
+          "cause": {
+            "message": "Capacity observation failed",
+            "source": "TypeScriptSDK",
+            "stackTrace": "ApplicationFailure: Capacity observation failed\n    at create (/app/node_modules/.bun/@temporalio+common@1.27.0+2753bd1384ff1c95/node_modules/@temporalio/common/lib/failure.js:184:20)\n    at capacityCall (/app/packages/temporal/src/activities/media/capacity-execution.ts:52:30)\n    at async <anonymous> (/app/packages/temporal/src/observability/activity-errors.ts:76:20)\n    at async reportActivityFailure (/app/packages/temporal/src/observability/activity-errors.ts:74:32)\n    at async execute (/app/packages/temporal/src/observability/activity-errors.ts:49:22)\n    at async execute (/app/node_modules/.bun/@temporalio+worker@1.27.0+f8e95f1d9807a7f7/node_modules/@temporalio/worker/lib/activity.js:107:146)\n    at async withAbortSignal (/app/node_modules/.bun/@temporalio+worker@1.27.0+f8e95f1d9807a7f7/node_modules/@temporalio/worker/lib/connection.js:172:46)\n    at async withAbortSignal (/app/node_modules/.bun/@temporalio+client@1.27.0+2753bd1384ff1c95/node_modules/@temporalio/client/lib/base-client.js:67:38)\n    at async <anonymous> (/app/node_modules/.bun/@temporalio+worker@1.27.0+f8e95f1d9807a7f7/node_modules/@temporalio/worker/lib/activity.js:174:43)\n    at async <anonymous> (/app/node_modules/.bun/@temporalio+worker@1.27.0+f8e95f1d9807a7f7/node_modules/@temporalio/worker/lib/worker.js:857:52)\n    at processTicksAndRejections (native:7:39)",
+            "applicationFailureInfo": {
+              "type": "CapacityObservationFailure"
+            }
+          },
+          "activityFailureInfo": {
+            "scheduledEventId": "5",
+            "startedEventId": "6",
+            "identity": "7@media-media-network-5899b69779-2vpbk",
+            "activityType": {
+              "name": "observeMediaCapacityMounts"
+            },
+            "activityId": "1",
+            "retryState": "RETRY_STATE_MAXIMUM_ATTEMPTS_REACHED"
+          }
+        },
+        "retryState": "RETRY_STATE_RETRY_POLICY_NOT_SET",
+        "workflowTaskCompletedEventId": "10"
+      }
+    }
+  ]
+}
