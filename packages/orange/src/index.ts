@@ -15,6 +15,7 @@ import {
   reportError,
   shutdownObservability,
 } from "./observability.ts";
+import { createOrangeServerAnalytics } from "./server/analytics.ts";
 import { createHnApps } from "./server/app.ts";
 import { createLiveHnProxy } from "./server/hn-proxy/client.ts";
 import { createFixtureHnProxy } from "./server/hn-proxy/fixture.ts";
@@ -55,6 +56,12 @@ await runWithServerErrors(async () => {
 
   const behavior = createBehaviorConfig(useFlags);
   const secrets = resolveRuntimeSecrets(config);
+  const analytics = createOrangeServerAnalytics({
+    ingestUrl: config.ANALYTICS_INGEST_URL,
+    siteKey: config.ANALYTICS_SITE_KEY,
+    writeToken: config.ANALYTICS_WRITE_TOKEN,
+    hmacKey: secrets.sessionHmacKey,
+  });
   const metrics = createHnMetrics();
   const store = createStore(config);
 
@@ -92,6 +99,7 @@ await runWithServerErrors(async () => {
     environment: config.ENVIRONMENT,
     clientDistDir,
     metrics,
+    analytics,
     reportError,
   });
 
@@ -125,6 +133,7 @@ await runWithServerErrors(async () => {
       metricsServer.stop(true),
     ]);
     await store.close();
+    await analytics.shutdown();
     if (useFlags) {
       await shutdownFeatureFlags();
     }

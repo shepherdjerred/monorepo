@@ -87,6 +87,7 @@ const CONSUMER_NAMESPACES = [
   "experiments",
   "tasknotes",
   "test-engine",
+  "orange",
 ] as const;
 
 /**

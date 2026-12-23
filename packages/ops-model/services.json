@@ -21,6 +21,7 @@
     "media": "streambot/prod",
     "media-app": "media/prod",
     "minecraft-tsmc": "minecraft/tsmc",
+    "orange": "orange/prod",
     "redlib": "self-hosted-apps/redlib",
     "s3-static-sites": "static-sites/proxy",
     "scout-beta": "scout-for-lol/beta",
@@ -1087,15 +1088,20 @@
       "package": "orange",
       "aliases": [],
       "namespaces": ["orange"],
-      "argoApps": [],
-      "charts": ["orange"],
-      "rootReleaseExclusions": { "orange": "inactive" },
+      "argoApps": ["orange"],
+      "charts": [],
       "images": ["orange"],
       "bootstrapImages": [],
       "bugsinkProjects": ["orange"],
-      "analyticsSites": [],
+      "analyticsSites": ["orange"],
       "grafanaDashboards": [],
-      "deploy": []
+      "deploy": [
+        {
+          "name": "prod",
+          "versionKey": "shepherdjerred/orange",
+          "argoApp": "orange"
+        }
+      ]
     }
   ]
 }

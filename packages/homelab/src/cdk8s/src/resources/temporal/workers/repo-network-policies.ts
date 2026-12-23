@@ -9,6 +9,7 @@ import { ALERTMANAGER_GATEWAY_PORT } from "@shepherdjerred/homelab/cdk8s/src/res
 import {
   AGENTS_ENDPOINT,
   FEEDS_ENDPOINT,
+  ORANGE_INTERNAL_ENDPOINT,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 
 export function createTemporalRepoWorkerNetworkPolicies(
@@ -44,6 +45,20 @@ export function createTemporalRepoWorkerNetworkPolicies(
       podSelector: { matchLabels: { component: "repo-worker" } },
       policyTypes: ["Egress"],
       egress: [{ to: [FEEDS_ENDPOINT.peer()], ports: [FEEDS_ENDPOINT.tcp()] }],
+    },
+  });
+
+  new KubeNetworkPolicy(chart, "temporal-worker-orange-netpol", {
+    metadata: { name: "temporal-worker-orange-netpol" },
+    spec: {
+      podSelector: { matchLabels: { component: "repo-worker" } },
+      policyTypes: ["Egress"],
+      egress: [
+        {
+          to: [ORANGE_INTERNAL_ENDPOINT.peer()],
+          ports: [ORANGE_INTERNAL_ENDPOINT.tcp()],
+        },
+      ],
     },
   });
 

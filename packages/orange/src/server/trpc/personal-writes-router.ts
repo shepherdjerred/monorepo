@@ -1,6 +1,8 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
+import type { OrangeProxyActionName } from "@shepherdjerred/orange/server/analytics.ts";
 import { decryptCookieForAccount } from "@shepherdjerred/orange/server/crypto.ts";
+import { HnProxyError } from "@shepherdjerred/orange/server/hn-proxy/types.ts";
 import type { AccountRecord } from "@shepherdjerred/orange/server/store-types.ts";
 import {
   authedProcedure,
@@ -52,6 +54,7 @@ function invalidateCommentCaches(
 async function executeHnWrite<T>(
   deps: HnTrpcDeps,
   account: AccountRecord,
+  actionName: OrangeProxyActionName,
   action: (cookie: string) => Promise<T>,
 ): Promise<T> {
   if (!(await deps.behavior.writesEnabled())) {
@@ -72,7 +75,19 @@ async function executeHnWrite<T>(
     deps.secrets.cookieEncryptionKey,
     account.hnUsernameLower,
   );
-  return runProxyCall(deps, account.id, () => action(cookie));
+  try {
+    const result = await runProxyCall(deps, account.id, () => action(cookie));
+    deps.analytics.trackProxyWrite(account.id, actionName, "ok");
+    return result;
+  } catch (error) {
+    const outcome = deps.proxy.isCircuitOpen()
+      ? "circuit_open"
+      : error instanceof HnProxyError && error.code === "HN_RATE_LIMITED"
+        ? "rate_limited"
+        : "error";
+    deps.analytics.trackProxyWrite(account.id, actionName, outcome);
+    throw error;
+  }
 }
 
 export function createHnActionsRouter(deps: HnTrpcDeps) {
@@ -86,7 +101,7 @@ export function createHnActionsRouter(deps: HnTrpcDeps) {
       )
       .mutation(async ({ ctx, input }) => {
         const { account } = ctx.viewer;
-        await executeHnWrite(deps, account, (cookie) =>
+        await executeHnWrite(deps, account, "vote", (cookie) =>
           deps.proxy.vote(account.id, cookie, input.itemId, input.direction),
         );
         await deps.store.setUpvotedItem(
@@ -106,7 +121,7 @@ export function createHnActionsRouter(deps: HnTrpcDeps) {
       )
       .mutation(async ({ ctx, input }) => {
         const { account } = ctx.viewer;
-        await executeHnWrite(deps, account, (cookie) =>
+        await executeHnWrite(deps, account, "favorite", (cookie) =>
           deps.proxy.favorite(
             account.id,
             cookie,
@@ -132,7 +147,7 @@ export function createHnActionsRouter(deps: HnTrpcDeps) {
       )
       .mutation(async ({ ctx, input }) => {
         const { account } = ctx.viewer;
-        await executeHnWrite(deps, account, (cookie) =>
+        await executeHnWrite(deps, account, "hide", (cookie) =>
           deps.proxy.hide(account.id, cookie, input.itemId, input.hidden),
         );
         await deps.store.setHiddenItem(
@@ -154,7 +169,7 @@ export function createHnActionsRouter(deps: HnTrpcDeps) {
       )
       .mutation(async ({ ctx, input }) => {
         const { account } = ctx.viewer;
-        const result = await executeHnWrite(deps, account, (cookie) =>
+        const result = await executeHnWrite(deps, account, "reply", (cookie) =>
           deps.proxy.reply(account.id, cookie, input.parentId, input.text),
         );
         invalidateCommentCaches(deps, input.storyId, input.parentId);
@@ -171,7 +186,7 @@ export function createHnActionsRouter(deps: HnTrpcDeps) {
       )
       .mutation(async ({ ctx, input }) => {
         const { account } = ctx.viewer;
-        await executeHnWrite(deps, account, (cookie) =>
+        await executeHnWrite(deps, account, "edit_comment", (cookie) =>
           deps.proxy.editComment(account.id, cookie, input.itemId, input.text),
         );
         invalidateCommentCaches(deps, input.storyId, input.itemId);
@@ -187,7 +202,7 @@ export function createHnActionsRouter(deps: HnTrpcDeps) {
       )
       .mutation(async ({ ctx, input }) => {
         const { account } = ctx.viewer;
-        await executeHnWrite(deps, account, (cookie) =>
+        await executeHnWrite(deps, account, "delete_comment", (cookie) =>
           deps.proxy.deleteComment(account.id, cookie, input.itemId),
         );
         invalidateCommentCaches(deps, input.storyId, input.itemId);
@@ -212,7 +227,7 @@ export function createHnActionsRouter(deps: HnTrpcDeps) {
           });
         }
         const { account } = ctx.viewer;
-        const result = await executeHnWrite(deps, account, (cookie) =>
+        const result = await executeHnWrite(deps, account, "submit", (cookie) =>
           deps.proxy.submitStory(account.id, cookie, {
             title: input.title,
             url: input.url,

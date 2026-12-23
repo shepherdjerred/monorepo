@@ -75,6 +75,7 @@ async function finalizeLogin(
   deps: HnTrpcDeps,
   ctx: HnTrpcContext,
   loginResult: HnLoginResult,
+  method: "password" | "cookie",
 ): Promise<ViewerState> {
   await assertLoginAllowed(deps, loginResult.username);
   const encryptedHnCookie = encryptCookieForAccount(
@@ -97,6 +98,7 @@ async function finalizeLogin(
     expiresAt: new Date(Date.now() + SESSION_TTL_MS),
   });
   ctx.setSessionCookie(rawToken, SESSION_TTL_SECONDS);
+  deps.analytics.trackLogin(account.id, method);
 
   void syncAccountListsBestEffort(deps, account, loginResult.cookie);
   return buildViewerState(account, deps.behavior);
@@ -124,7 +126,7 @@ export function createAuthRouter(deps: HnTrpcDeps) {
             ctx.clientIp,
           ),
         );
-        return finalizeLogin(deps, ctx, loginResult);
+        return finalizeLogin(deps, ctx, loginResult, "password");
       }),
 
     loginWithCookie: publicProcedure
@@ -138,7 +140,7 @@ export function createAuthRouter(deps: HnTrpcDeps) {
         const loginResult = await runProxyCall(deps, null, () =>
           deps.proxy.loginWithCookie(input.cookie, ctx.clientIp),
         );
-        return finalizeLogin(deps, ctx, loginResult);
+        return finalizeLogin(deps, ctx, loginResult, "cookie");
       }),
 
     logout: publicProcedure.mutation(async ({ ctx }) => {

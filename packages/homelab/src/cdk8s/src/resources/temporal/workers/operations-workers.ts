@@ -16,7 +16,10 @@ import { llmGatewayEnvVars } from "@shepherdjerred/homelab/cdk8s/src/misc/llm-pr
 import { cloneScratch } from "./clone-scratch.ts";
 import { createTemporalDomainWorker } from "./domain-worker.ts";
 import { temporalWorkloadOpenAiEnv } from "./openai-workload-env.ts";
-import { webInsightsWorkerEnv } from "./worker-secrets.ts";
+import {
+  repoWorkerServiceEnv,
+  webInsightsWorkerEnv,
+} from "./worker-secrets.ts";
 import { temporalRuntimeEnv } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/runtime-env.ts";
 import { opsSnapshotEnv } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/ops-snapshot-env.ts";
 import { rwfArchiveEnv } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/rwf-archive-env.ts";
@@ -28,7 +31,6 @@ import {
 import {
   AGENTS_ENDPOINT,
   DELIVERY_ENDPOINT,
-  FEEDS_ENDPOINT,
   TEST_ENGINE_ENDPOINT,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 import { AGENTS_ACTIVE } from "@shepherdjerred/homelab/cdk8s/src/resources/agents/index.ts";
@@ -78,6 +80,7 @@ export type TemporalOperationsWorkerProps = {
   secret: ISecret;
   flagsAuthSecret: ISecret;
   feedsAuthSecret: ISecret;
+  orangeAuthSecret: ISecret;
   analyticsAuthSecret: ISecret;
   googleWebInsightsSecret: ISecret;
   bingWebmasterSecret: ISecret;
@@ -354,11 +357,7 @@ export function createTemporalOperationsWorkers(
         secret: props.flagsAuthSecret,
         key: "FLAGS_MACHINE_TOKEN",
       }),
-      FEEDS_URL: EnvValue.fromValue(FEEDS_ENDPOINT.url),
-      FEEDS_MACHINE_TOKEN: EnvValue.fromSecretValue({
-        secret: props.feedsAuthSecret,
-        key: "FEEDS_MACHINE_TOKEN",
-      }),
+      ...repoWorkerServiceEnv(props),
       ...agentsClientEnv(props.secret, agentsEnabled),
       ...seaweedfsS3.bucketEnv("GIT_BACKUP_S3_BUCKET", "temporal"),
       GIT_BACKUP_GITHUB_TOKEN_FILE: EnvValue.fromValue(

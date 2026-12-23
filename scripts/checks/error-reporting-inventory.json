@@ -698,5 +698,20 @@
         "reason": "Rust Errors SDK integration is deferred until after initial gateway activation; structured JSON error logs and OTLP spans are active."
       }
     }
+  },
+  "orange": {
+    "kind": "components",
+    "components": {
+      "server": {
+        "kind": "project",
+        "project": "orange",
+        "source": "packages/orange/src/observability.ts"
+      },
+      "browser": {
+        "kind": "project",
+        "project": "orange",
+        "source": "packages/orange/src/client/main.tsx"
+      }
+    }
   }
 }

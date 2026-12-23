@@ -57,6 +57,18 @@ export const HiddenDynamicSitePolicySchema = z.strictObject({
   htmlEntrypoint: z.string().min(1),
 });
 
+const hiddenDynamic = (hostname: string, htmlEntrypoint: string) => ({
+  kind: "hidden-dynamic" as const,
+  hostname,
+  htmlEntrypoint,
+});
+
+const nonWeb = (hostname: string, reason: string) => ({
+  kind: "non-web" as const,
+  hostname,
+  reason,
+});
+
 export const NonWebSitePolicySchema = z.strictObject({
   kind: z.literal("non-web"),
   hostname: z.string().min(1),
@@ -358,43 +370,25 @@ export const SITE_HEALTH_POLICY: readonly SiteHealthPolicyEntry[] =
     },
 
     // Hidden dynamic sites
-    {
-      kind: "hidden-dynamic",
-      hostname: "arcade.sjer.red",
-      htmlEntrypoint: "packages/arcade/packages/frontend/index.html",
-    },
-    {
-      kind: "hidden-dynamic",
-      hostname: "streambot.sjer.red",
-      htmlEntrypoint: "packages/streambot/src/web/client/index.html",
-    },
-    {
-      kind: "hidden-dynamic",
-      hostname: "account.ts-mc.net",
-      htmlEntrypoint: "packages/storm-account/index.html",
-    },
+    hiddenDynamic(
+      "arcade.sjer.red",
+      "packages/arcade/packages/frontend/index.html",
+    ),
+    hiddenDynamic(
+      "streambot.sjer.red",
+      "packages/streambot/src/web/client/index.html",
+    ),
+    hiddenDynamic("account.ts-mc.net", "packages/storm-account/index.html"),
+    hiddenDynamic("orange.sjer.red", "packages/orange/index.html"),
 
     // Non-web services, webhooks, APIs, third-party apps, retired hosts
-    {
-      kind: "non-web",
-      hostname: "argocd.sjer.red",
-      reason: "Third-party ArgoCD GitOps control plane",
-    },
-    {
-      kind: "non-web",
-      hostname: "bluemap.ts-mc.net",
-      reason: "Cloudflare redirect to LiveMap",
-    },
-    {
-      kind: "non-web",
-      hostname: "bugsink.sjer.red",
-      reason: "Third-party Bugsink error ingestion endpoint",
-    },
-    {
-      kind: "non-web",
-      hostname: "clauderon.com",
-      reason: "Retired static site pending Cloudflare redirect cutover",
-    },
+    nonWeb("argocd.sjer.red", "Third-party ArgoCD GitOps control plane"),
+    nonWeb("bluemap.ts-mc.net", "Cloudflare redirect to LiveMap"),
+    nonWeb("bugsink.sjer.red", "Third-party Bugsink error ingestion endpoint"),
+    nonWeb(
+      "clauderon.com",
+      "Retired static site pending Cloudflare redirect cutover",
+    ),
     {
       kind: "non-web",
       hostname: "download.scout-for-lol.com",
@@ -402,76 +396,35 @@ export const SITE_HEALTH_POLICY: readonly SiteHealthPolicyEntry[] =
         "Binary downloads and desktop updater feeds; no web package source",
       cspRequired: true,
     },
-    {
-      kind: "non-web",
-      hostname: "feeds.sjer.red",
-      reason: "Private RSS reader service",
-    },
-    {
-      kind: "non-web",
-      hostname: "homeassistant.sjer.red",
-      reason: "Third-party Home Assistant portal",
-    },
-    {
-      kind: "non-web",
-      hostname: "launcher.glitter-boys.com",
-      reason: "Glitter Boys desktop launcher API service",
-    },
-    {
-      kind: "non-web",
-      hostname: "livemap.ts-mc.net",
-      reason: "Minecraft LiveMap viewer and tile API served by the game server",
-    },
-    {
-      kind: "non-web",
-      hostname: "logging.sjer.red",
-      reason: "First-party Errors ingestion endpoint",
-    },
-    {
-      kind: "non-web",
-      hostname: "overseerr.sjer.red",
-      reason: "Cloudflare redirect to Seerr",
-    },
-    {
-      kind: "non-web",
-      hostname: "plex.sjer.red",
-      reason: "Third-party Plex Media Server",
-    },
-    {
-      kind: "non-web",
-      hostname: "pr-bot.sjer.red",
-      reason: "GitHub webhook receiver for Temporal worker",
-    },
-    {
-      kind: "non-web",
-      hostname: "seerr.sjer.red",
-      reason: "Third-party Seerr media request portal",
-    },
-    {
-      kind: "non-web",
-      hostname: "t.sjer.red",
-      reason: "First-party analytics ingestion endpoint",
-    },
-    {
-      kind: "non-web",
-      hostname: "temporal-agent-tasks.sjer.red",
-      reason: "Temporal agent-tasks webhook endpoint",
-    },
-    {
-      kind: "non-web",
-      hostname: "temporal-sleep.sjer.red",
-      reason: "Temporal sleep webhook endpoint",
-    },
-    {
-      kind: "non-web",
-      hostname: "woodpecker.sjer.red",
-      reason: "Third-party Woodpecker CI UI and webhook receiver",
-    },
-    {
-      kind: "non-web",
-      hostname: "xcode-cloud-webhook.sjer.red",
-      reason: "Xcode Cloud build webhook receiver for Temporal worker",
-    },
+    nonWeb("feeds.sjer.red", "Private RSS reader service"),
+    nonWeb("homeassistant.sjer.red", "Third-party Home Assistant portal"),
+    nonWeb(
+      "launcher.glitter-boys.com",
+      "Glitter Boys desktop launcher API service",
+    ),
+    nonWeb(
+      "livemap.ts-mc.net",
+      "Minecraft LiveMap viewer and tile API served by the game server",
+    ),
+    nonWeb("logging.sjer.red", "First-party Errors ingestion endpoint"),
+    nonWeb("overseerr.sjer.red", "Cloudflare redirect to Seerr"),
+    nonWeb("plex.sjer.red", "Third-party Plex Media Server"),
+    nonWeb("pr-bot.sjer.red", "GitHub webhook receiver for Temporal worker"),
+    nonWeb("seerr.sjer.red", "Third-party Seerr media request portal"),
+    nonWeb("t.sjer.red", "First-party analytics ingestion endpoint"),
+    nonWeb(
+      "temporal-agent-tasks.sjer.red",
+      "Temporal agent-tasks webhook endpoint",
+    ),
+    nonWeb("temporal-sleep.sjer.red", "Temporal sleep webhook endpoint"),
+    nonWeb(
+      "woodpecker.sjer.red",
+      "Third-party Woodpecker CI UI and webhook receiver",
+    ),
+    nonWeb(
+      "xcode-cloud-webhook.sjer.red",
+      "Xcode Cloud build webhook receiver for Temporal worker",
+    ),
   ]);
 
 const POLICY_BY_HOSTNAME = new Map<string, SiteHealthPolicyEntry>(

@@ -61,6 +61,18 @@ export const BootstrapSchema = z.object({
   ),
   FLAGS_DEPLOYMENT: z.string().min(1).default("orange/prod"),
   BUGSINK_DSN: z.preprocess(emptyStringToUndefined, z.url().optional()),
+  ANALYTICS_INGEST_URL: z.preprocess(
+    emptyStringToUndefined,
+    z.url().optional(),
+  ),
+  ANALYTICS_SITE_KEY: z.preprocess(
+    emptyStringToUndefined,
+    z.string().min(1).default("orange"),
+  ),
+  ANALYTICS_WRITE_TOKEN: z.preprocess(
+    emptyStringToUndefined,
+    z.string().min(1).optional(),
+  ),
   VERSION: z.preprocess(emptyStringToUndefined, z.string().min(1).optional()),
   OTEL_EXPORTER_OTLP_ENDPOINT: z.preprocess(
     emptyStringToUndefined,

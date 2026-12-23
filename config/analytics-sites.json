@@ -123,6 +123,11 @@
       "key": "glitter-boys-launcher",
       "hostname": "launcher.glitter-boys.com",
       "captureFriction": false
+    },
+    {
+      "key": "orange",
+      "hostname": "orange.sjer.red",
+      "captureFriction": true
     }
   ],
   "excludedHosts": [

@@ -760,5 +760,11 @@
     "name": "pgdata-mail-postgresql-0",
     "backup": "enabled",
     "reason": "Mail PostgreSQL database (outbound message outbox, raw MIME payloads, and delivery attempt ledger)"
+  },
+  {
+    "namespace": "orange",
+    "name": "pgdata-orange-postgresql-0",
+    "backup": "enabled",
+    "reason": "Orange PostgreSQL database (accounts, encrypted HN sessions, author notes, mute filters, saved items, and chronological front-page rank snapshots)"
   }
 ]

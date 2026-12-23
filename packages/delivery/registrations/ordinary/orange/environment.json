@@ -1,0 +1,10 @@
+{
+  "id": "orange/prod",
+  "serviceId": "orange",
+  "name": "prod",
+  "application": "orange",
+  "pipelineRevisionId": "orange/prod/1",
+  "configurationRevision": "orange/prod/1",
+  "configuration": {},
+  "automatic": true
+}

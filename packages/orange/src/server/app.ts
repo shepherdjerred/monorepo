@@ -3,6 +3,7 @@ import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { getCookie } from "hono/cookie";
+import { NOOP_ORANGE_ANALYTICS } from "./analytics.ts";
 import {
   classifyPublicRoute,
   ensureSecurityHeaders,
@@ -214,6 +215,7 @@ export function createHnApps(deps: CreateHnAppsDeps): HnApps {
     proxy: deps.proxy,
     behavior: deps.behavior,
     secrets: deps.secrets,
+    analytics: deps.analytics ?? NOOP_ORANGE_ANALYTICS,
   });
 
   return {
