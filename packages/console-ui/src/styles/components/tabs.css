@@ -6,10 +6,21 @@
 @layer ui.components {
   .ui-tabs {
     display: flex;
-    flex-wrap: wrap;
     align-self: stretch;
-    gap: var(--ui-space-1) 18px;
+    gap: 18px;
     margin-left: var(--ui-space-2);
+  }
+  /*
+   * Filter tabs above a table wrap onto extra lines when the viewport
+   * cannot fit them (ten nowrap options at phone width overflowed the
+   * page). Header and nav tab groups keep the single-line layout. The
+   * three-class selector outranks the toolbar's fixed tab height below,
+   * so wrapped rows grow the box instead of spilling out of it.
+   */
+  .ui-toolbar .ui-filterbar-filters .ui-tabs {
+    flex-wrap: wrap;
+    height: auto;
+    min-height: var(--ui-control);
   }
   .ui-tab {
     display: inline-flex;
