@@ -48,6 +48,7 @@ import { ciWorkspaceGoldenRamActivities } from "./maintenance/ci-ram/ci-workspac
 import { ciRamPoolTrimActivities } from "./maintenance/ci-ram/ci-ram-pool-trim.ts";
 import { ciMaintenanceHealthActivities } from "./ops/ci-maintenance/ci-maintenance-health.ts";
 import { feedsActivities } from "./maintenance/feeds/feeds.ts";
+import { orangeActivities } from "./maintenance/orange/orange.ts";
 import { flagInventoryActivities } from "./flag-inventory-sync.ts";
 import { llmBilledCostActivities } from "./agent/llm-billed-cost.ts";
 import { externalAccountActivities } from "./agent/external-accounts.ts";
@@ -175,6 +176,7 @@ export const repoActivities = {
   ...llmCatalogRefreshActivities,
   ...pokeemeraldDataRefreshActivities,
   ...feedsActivities,
+  ...orangeActivities,
   ...flagInventoryActivities,
 };
 

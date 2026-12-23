@@ -66,6 +66,10 @@ export const PLAYWRIGHT_TARGETS: readonly PlaywrightTarget[] = [
     reportDirectory: "shepherdjerred__media",
   },
   {
+    package: "@shepherdjerred/orange",
+    reportDirectory: "shepherdjerred__orange",
+  },
+  {
     package: "@scout-for-lol/app",
     reportDirectory: "scout-for-lol__app",
     task: "test:browser",

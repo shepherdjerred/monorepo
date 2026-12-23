@@ -85,6 +85,11 @@ export const flagDeployments = [
     stage: "prod",
   },
   {
+    id: "orange/prod",
+    catalog: "orange",
+    stage: "prod",
+  },
+  {
     id: "scout/beta",
     catalog: "scout",
     stage: "beta",

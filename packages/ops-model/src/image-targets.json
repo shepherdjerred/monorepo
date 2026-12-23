@@ -29,7 +29,8 @@
     "test-engine": "@shepherdjerred/test-engine",
     "agents": "@shepherdjerred/agents",
     "llm-gateway": "@shepherdjerred/llm-gateway",
-    "browser": "@shepherdjerred/browser"
+    "browser": "@shepherdjerred/browser",
+    "orange": "@shepherdjerred/orange"
   },
   "infrastructure": [
     "buildkitd",

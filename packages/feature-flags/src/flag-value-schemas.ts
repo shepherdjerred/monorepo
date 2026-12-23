@@ -312,6 +312,9 @@ export const flagValueSchemas = {
   "browser-pool-max-persistent-browsers": variantNumber(
     z.number().int().min(1).max(16),
   ),
+
+  // orange (`orange/src/config.ts`)
+  "orange-login-allowlist": variantJson(NonEmptyStringListSchema),
 } as const satisfies Record<ManagedVariantFlagKey, VariantValueSpec>;
 
 type FlagValueSchemas = typeof flagValueSchemas;

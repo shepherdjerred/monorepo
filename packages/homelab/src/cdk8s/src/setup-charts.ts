@@ -76,6 +76,8 @@ import { createStormAccountChart } from "./cdk8s-charts/storm-account.ts";
 import { createLlmGatewayChart } from "./cdk8s-charts/llm-gateway.ts";
 import { createBrowserChart } from "./cdk8s-charts/browser/index.ts";
 
+import { createOrangeChart } from "./cdk8s-charts/orange/orange.ts";
+
 /**
  * Sets up all charts for the application
  */
@@ -167,6 +169,8 @@ export async function setupCharts(
 
   createLlmGatewayChart(app);
   createBrowserChart(app);
+
+  createOrangeChart(app);
 
   // Must run last: reads the probe registry populated by every
   // TailscaleIngress/createIngress/createCloudflareTunnelBinding call above.

@@ -110,6 +110,11 @@
       "key": "test-engine",
       "name": "Test Engine",
       "description": "First-party CI test and eval reporting runtime controls."
+    },
+    {
+      "key": "orange",
+      "name": "Orange",
+      "description": "Orange feature flags."
     }
   ],
   "flags": [
@@ -4050,6 +4055,54 @@
       "purpose": "Maximum concurrent persistent profile Chromium instances on the cluster browser pod.",
       "type": "variant",
       "default": "4",
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
+      "key": "orange-login-enabled",
+      "owner": "orange",
+      "namespace": "orange",
+      "source": "code",
+      "purpose": "Allow Hacker News account login sessions in Orange.",
+      "type": "boolean",
+      "default": true,
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
+      "key": "orange-writes-enabled",
+      "owner": "orange",
+      "namespace": "orange",
+      "source": "code",
+      "purpose": "Allow authenticated Hacker News write actions (voting, commenting, submitting) in Orange.",
+      "type": "boolean",
+      "default": true,
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
+      "key": "orange-rank-snapshot-enabled",
+      "owner": "orange",
+      "namespace": "orange",
+      "source": "code",
+      "purpose": "Capture periodic Hacker News front-page rank snapshots in Orange.",
+      "type": "boolean",
+      "default": true,
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
+      "key": "orange-login-allowlist",
+      "owner": "orange",
+      "namespace": "orange",
+      "source": "code",
+      "purpose": "Optional JSON array of Hacker News usernames permitted to sign in to Orange; empty permits any user.",
+      "type": "variant",
+      "default": "[]",
       "rollouts": [],
       "rules": [],
       "thresholdRollouts": []

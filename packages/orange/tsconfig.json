@@ -1,0 +1,18 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
+    "types": ["bun"],
+    "noEmit": true
+  },
+  "include": [
+    "src",
+    "e2e",
+    "oxlint.config.ts",
+    "prisma.config.ts",
+    "vite.config.ts",
+    "vitest.browser.config.ts",
+    "playwright.config.ts"
+  ]
+}

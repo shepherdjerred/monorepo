@@ -1,0 +1,107 @@
+import { beforeEach, expect, test } from "vitest";
+import { App } from "cdk8s";
+import { z } from "zod";
+import { createOrangeChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/orange/orange.ts";
+import { resetProbeRegistry } from "@shepherdjerred/homelab/cdk8s/src/misc/probes/probe-registry.ts";
+
+const Manifest = z.looseObject({
+  kind: z.string(),
+  metadata: z.looseObject({ name: z.string().optional() }).optional(),
+});
+
+const ServiceManifest = z.looseObject({
+  kind: z.literal("Service"),
+  metadata: z.looseObject({ name: z.string() }),
+  spec: z.looseObject({
+    selector: z.record(z.string(), z.string()),
+    ports: z.array(
+      z.looseObject({ name: z.string().optional(), port: z.number() }),
+    ),
+  }),
+});
+
+const DeploymentManifest = z.looseObject({
+  kind: z.literal("Deployment"),
+  spec: z.looseObject({
+    template: z.looseObject({
+      spec: z.looseObject({
+        containers: z.array(
+          z.looseObject({
+            name: z.string(),
+            ports: z.array(
+              z.looseObject({
+                name: z.string().optional(),
+                containerPort: z.number(),
+              }),
+            ),
+            env: z.array(
+              z.looseObject({ name: z.string(), value: z.string().optional() }),
+            ),
+          }),
+        ),
+      }),
+    }),
+  }),
+});
+
+beforeEach(resetProbeRegistry);
+
+test("a prepared service renders only its activation marker", () => {
+  const resources = createOrangeChart(new App(), false).toJson();
+  expect(resources).toHaveLength(1);
+  expect(resources[0]).toMatchObject({
+    kind: "ConfigMap",
+    data: { active: "false" },
+  });
+});
+
+test("an activated service renders its workload, internal service, and metrics monitor", () => {
+  const manifests = z
+    .array(Manifest)
+    .parse(createOrangeChart(new App(), true).toJson());
+  const kinds = manifests.map((manifest) => manifest.kind);
+  expect(kinds).toEqual(
+    expect.arrayContaining([
+      "Namespace",
+      "Deployment",
+      "NetworkPolicy",
+      "Service",
+      "ServiceMonitor",
+      "Ingress",
+    ]),
+  );
+
+  const services = manifests
+    .filter((manifest) => manifest.kind === "Service")
+    .map((manifest) => ServiceManifest.parse(manifest));
+  expect(services.map((svc) => svc.metadata.name)).toEqual(
+    expect.arrayContaining(["orange", "orange-internal"]),
+  );
+
+  const internalService = services.find(
+    (svc) => svc.metadata.name === "orange-internal",
+  );
+  expect(internalService?.spec).toMatchObject({
+    selector: { app: "orange" },
+    ports: [{ name: "internal", port: 7451 }],
+  });
+
+  const deployment = DeploymentManifest.parse(
+    manifests.find((manifest) => manifest.kind === "Deployment"),
+  );
+  const server = deployment.spec.template.spec.containers[0];
+  expect(server?.ports).toEqual(
+    expect.arrayContaining([
+      { name: "http", containerPort: 7450 },
+      { name: "metrics", containerPort: 9470 },
+      { name: "internal", containerPort: 7451 },
+    ]),
+  );
+  expect(server?.env).toEqual(
+    expect.arrayContaining([
+      { name: "ORANGE_INTERNAL_PORT", value: "7451" },
+      { name: "ORANGE_METRICS_PORT", value: "9470" },
+      { name: "ORANGE_PUBLIC_ORIGIN", value: "https://orange.sjer.red" },
+    ]),
+  );
+});

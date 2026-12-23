@@ -41,11 +41,7 @@ export const PLAYWRIGHT_PACKAGE_TARGETS: readonly PlaywrightPackageTarget[] = [
     section: "dependencies",
     dependency: "playwright",
   },
-  {
-    path: "packages/toolkit/package.json",
-    section: "devDependencies",
-    dependency: "playwright-core",
-  },
+  ...devTargets("playwright-core", ["packages/toolkit/package.json"]),
   ...devTargets("@playwright/test", [
     "packages/sjer.red/package.json",
     "packages/scout-for-lol/packages/design-audit/package.json",
@@ -55,6 +51,7 @@ export const PLAYWRIGHT_PACKAGE_TARGETS: readonly PlaywrightPackageTarget[] = [
     "packages/delivery/package.json",
     "packages/media/package.json",
     "packages/artifacts/package.json",
+    "packages/orange/package.json",
   ]),
   // Vitest browser mode drives Chromium through the `playwright` package.
   ...devTargets("playwright", [
@@ -77,6 +74,7 @@ export const PLAYWRIGHT_PACKAGE_TARGETS: readonly PlaywrightPackageTarget[] = [
     "packages/golink/package.json",
     "packages/incidents/package.json",
     "packages/mail/package.json",
+    "packages/orange/package.json",
     "packages/security/package.json",
     "packages/storm-livemap/package.json",
     "packages/streambot/package.json",

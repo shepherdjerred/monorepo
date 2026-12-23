@@ -102,6 +102,8 @@ import { createStormAccountApp } from "@shepherdjerred/homelab/cdk8s/src/resourc
 import { createLlmGatewayApp } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/apps/llm-gateway/index.ts";
 import { createBrowserApp } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/apps/browser/index.ts";
 
+import { createOrangeApp } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/apps/orange/index.ts";
+
 export async function createAppsChart(app: App) {
   const chart = new Chart(app, "apps", {
     namespace: "argocd",
@@ -218,6 +220,8 @@ export async function createAppsChart(app: App) {
 
   createLlmGatewayApp(chart);
   createBrowserApp(chart);
+
+  createOrangeApp(chart);
 
   // ArgoCD AppProject
   createProject(chart);

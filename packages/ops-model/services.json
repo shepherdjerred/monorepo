@@ -1079,6 +1079,23 @@
       "analyticsSites": [],
       "grafanaDashboards": [],
       "deploy": []
+    },
+    {
+      "id": "orange",
+      "title": "Orange",
+      "kind": "product",
+      "package": "orange",
+      "aliases": [],
+      "namespaces": ["orange"],
+      "argoApps": [],
+      "charts": ["orange"],
+      "rootReleaseExclusions": { "orange": "inactive" },
+      "images": ["orange"],
+      "bootstrapImages": [],
+      "bugsinkProjects": ["orange"],
+      "analyticsSites": [],
+      "grafanaDashboards": [],
+      "deploy": []
     }
   ]
 }

@@ -596,6 +596,7 @@
         "@shepherdjerred/golink#generate",
         "@shepherdjerred/incidents#generate",
         "@shepherdjerred/mail#generate",
+        "@shepherdjerred/orange#generate",
         "@shepherdjerred/oxlint-config#build",
         "@shepherdjerred/security#generate",
         "@shepherdjerred/test-engine#generate",

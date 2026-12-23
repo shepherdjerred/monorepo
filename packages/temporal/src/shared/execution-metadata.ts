@@ -152,6 +152,7 @@ const WORKFLOW_TYPE_DOMAINS: Readonly<Record<string, ExecutionDomain>> = {
   fetchSkillCappedManifest: "repo",
   runFreshRssSyncWorkflow: "repo",
   runFeedsRefreshWorkflow: "repo",
+  runOrangeRankSnapshotWorkflow: "repo",
   runFlagInventorySync: "repo",
   runLlmBilledCostReconciliation: "platform",
   runExternalAccountMonitoring: "platform",

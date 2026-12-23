@@ -44,6 +44,8 @@ hold only scoped invariants that agents must keep in context.
 | [storm-stats](storm-stats/)                     | Plan-style player and gameplay analytics for The Storm (`stats.ts-mc.net` + tailnet staff views)          |
 | [storm-theme](storm-theme/)                     | Shared Storm calendar, palettes, artwork, preferences, and social-card renderer                           |
 
+| [orange](orange/) | Orange (web, bun) |
+
 ## Discord streaming
 
 | Package                                               | Description                                                                     |
