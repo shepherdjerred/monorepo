@@ -8,6 +8,11 @@ import {
   type CommitUploadResponse,
   type CreateUploadRequest,
 } from "#shared/contract.ts";
+import {
+  formatDecisionValidationError,
+  isMarkdownFile,
+  validateMarkdownDecisionBlocks,
+} from "#shared/decision-markdown.ts";
 import type { CommitConflictSchema } from "#shared/procedures.ts";
 import {
   applyOps,
@@ -139,7 +144,10 @@ async function putBlob(
   if (upload instanceof Response) return upload;
   if (!Sha256Schema.safeParse(sha256).success)
     return problem(400, "invalid sha256");
-  const declared = upload.request.files.find((file) => file.sha256 === sha256);
+  const matching = upload.request.files.filter(
+    (file) => file.sha256 === sha256,
+  );
+  const declared = matching[0];
   if (declared === undefined)
     return problem(404, "the manifest has no such digest");
   const bytes = await request.arrayBuffer();
@@ -150,6 +158,24 @@ async function putBlob(
     );
   if (sha256Hex(bytes) !== sha256)
     return problem(400, "sha256 does not match the body");
+  const markdownFile = matching.find((file) =>
+    isMarkdownFile(file.path, file.mediaType),
+  );
+  if (markdownFile !== undefined) {
+    const errors = validateMarkdownDecisionBlocks(
+      new TextDecoder().decode(bytes),
+    );
+    if (errors.length > 0) {
+      return json(
+        {
+          error: formatDecisionValidationError(markdownFile.path, errors),
+          filePath: markdownFile.path,
+          decisionErrors: errors,
+        },
+        400,
+      );
+    }
+  }
   store.blobs.set(sha256, new Blob([bytes]));
   return new Response(null, { status: 204 });
 }

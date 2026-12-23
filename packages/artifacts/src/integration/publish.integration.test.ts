@@ -394,6 +394,84 @@ describe("blob uploads", () => {
     ).toEqual(expect.arrayContaining(["stored"]));
     expect(runtime.store.keys()).toHaveLength(before + 1);
   });
+
+  it("validates Markdown ```decision blocks on upload and rejects invalid blocks with 400", async () => {
+    const validDoc = `# Rollout Sign-Off
+
+\`\`\`decision
+id: rollout
+title: Rollout
+fields:
+  - name: action
+    label: Action
+    type: radio
+    required: true
+    options:
+      - value: proceed
+        label: Proceed
+      - value: hold
+        label: Hold
+\`\`\`
+`;
+    const ok = await publish(
+      agent,
+      { "plan.md": { body: validDoc, mediaType: "text/markdown" } },
+      { board: "decision-validation", title: "Valid Decision Plan" },
+    );
+    expect(ok.committed.number).toBe(1);
+
+    const nestedDocsExample = `# Decision Block Docs
+
+\`\`\`\`markdown
+\`\`\`decision
+title: Broken example inside nested fence
+unknown_key: true
+\`\`\`
+\`\`\`\`
+`;
+    const nestedOk = await publish(
+      agent,
+      {
+        "guide.markdown": { body: nestedDocsExample, mediaType: "text/plain" },
+      },
+      { board: "decision-validation", title: "Nested Fence Docs" },
+    );
+    expect(nestedOk.committed.number).toBe(1);
+
+    const brokenDoc = `# Broken Plan
+
+\`\`\`decision
+title: Bad block
+fields:
+  - name: choice
+    label: Choice
+    type: radio
+    invalid_prop: nope
+\`\`\`
+`;
+    const before = runtime.store.keys().length;
+    const errorBody = await expectHttp(
+      publish(
+        agent,
+        { "broken.md": { body: brokenDoc, mediaType: "text/markdown" } },
+        { board: "decision-validation", title: "Broken Decision Plan" },
+      ),
+      400,
+    );
+    expect(errorBody).toMatchObject({
+      filePath: "broken.md",
+      decisionErrors: [
+        expect.objectContaining({
+          index: 1,
+          line: 3,
+        }),
+      ],
+    });
+    expect(JSON.stringify(errorBody)).toContain("broken.md");
+    expect(JSON.stringify(errorBody)).toContain("block #1");
+    expect(JSON.stringify(errorBody)).toContain("invalid_prop");
+    expect(runtime.store.keys()).toHaveLength(before);
+  });
 });
 
 describe("publish limits", () => {

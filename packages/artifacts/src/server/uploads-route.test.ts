@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { ArtifactsError } from "#application/errors.ts";
+import {
+  formatDecisionValidationError,
+  validateMarkdownDecisionBlocks,
+} from "#shared/decision-markdown.ts";
 import { memoryObjectStore } from "#testing/memory-object-store.ts";
 import { sha256Hex } from "#testing/client.ts";
 import { watchStream } from "./stream-errors.ts";
@@ -117,6 +121,31 @@ describe("receiveBlob", () => {
       status: "stored",
     });
     expect(store.keys()).toHaveLength(1);
+  });
+
+  it("deletes the object and fails with 400 when validateText rejects an invalid decision block", async () => {
+    const { sink, store } = sinkOf();
+    const badMarkdown = text(
+      "# Plan\n\n```decision\ntitle: Missing fields\n```\n",
+    );
+    const digest = await sha256Hex(badMarkdown);
+    sink.validateText = (decoded) => {
+      const errors = validateMarkdownDecisionBlocks(decoded);
+      if (errors.length > 0) {
+        throw new ArtifactsError(
+          "BAD_REQUEST",
+          formatDecisionValidationError("plan.md", errors),
+          { filePath: "plan.md", decisionErrors: errors },
+        );
+      }
+    };
+    const error = await rejection(
+      receiveBlob(sink, streamOf(badMarkdown), digest, badMarkdown.length),
+    );
+    expect(error.code).toBe("BAD_REQUEST");
+    expect(error.message).toContain("plan.md");
+    expect(error.message).toContain("block #1");
+    expect(store.keys()).toEqual([]);
   });
 });
 

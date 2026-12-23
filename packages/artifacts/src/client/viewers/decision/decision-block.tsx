@@ -2,16 +2,20 @@ import { AlertTriangleIcon } from "lucide-react";
 import { useEffect, useId, useMemo } from "react";
 import type { ViewerStateBridge } from "#client/viewers/types.ts";
 import { DecisionFieldRow } from "./decision-fields.tsx";
-import { parseDecisionBlock } from "./decision-parser.ts";
+import { parseDecisionBlock } from "#shared/decision.ts";
 
 function DecisionHeader({
   title,
   description,
+  hasRequired,
 }: {
   readonly title: string | undefined;
   readonly description: string | undefined;
+  readonly hasRequired: boolean;
 }): React.JSX.Element | null {
-  if (title === undefined && description === undefined) return null;
+  if (title === undefined && description === undefined && !hasRequired) {
+    return null;
+  }
   return (
     <header className="ar-decision-head">
       {title === undefined ? null : (
@@ -20,6 +24,15 @@ function DecisionHeader({
       {description === undefined ? null : (
         <p className="ar-decision-desc">{description}</p>
       )}
+      {hasRequired ? (
+        <p className="ar-decision-required-note">
+          Fields marked{" "}
+          <span className="ar-decision-required" aria-hidden="true">
+            *
+          </span>{" "}
+          are required.
+        </p>
+      ) : null}
     </header>
   );
 }
@@ -66,6 +79,7 @@ export function DecisionBlock({
   }
 
   const { spec } = parsed;
+  const hasRequired = spec.fields.some((field) => field.required === true);
   const disabled = commentMode || state === null;
   const data = state?.data ?? {};
 
@@ -76,7 +90,11 @@ export function DecisionBlock({
       data-testid="decision-block"
       data-delta-flash={flashAttr}
     >
-      <DecisionHeader title={spec.title} description={spec.description} />
+      <DecisionHeader
+        title={spec.title}
+        description={spec.description}
+        hasRequired={hasRequired}
+      />
       <div className="ar-decision-fields">
         {spec.fields.map((field) => (
           <DecisionFieldRow

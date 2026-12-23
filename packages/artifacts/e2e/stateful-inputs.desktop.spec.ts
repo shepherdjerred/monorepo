@@ -160,6 +160,7 @@ fields:
   - name: liskov_qos
     label: 1. kubelet MemoryQoS on liskov
     type: radio
+    required: true
     options:
       - value: keep
         label: Keep now
@@ -173,6 +174,7 @@ fields:
   - name: rationale
     label: Notes
     type: textarea
+    required: true
     placeholder: Optional rationale
 \`\`\`
 `;
@@ -189,6 +191,19 @@ fields:
     await openFocused(page, published.artifactId);
     const card = page.getByTestId("decision-block");
     await expect(card).toBeVisible();
+    await expect(card).toContainText("Fields marked * are required.");
+    await expect(card.locator('textarea[name="rationale"]')).toHaveAttribute(
+      "required",
+      "",
+    );
+    await expect(card.locator('textarea[name="rationale"]')).toHaveAttribute(
+      "aria-required",
+      "true",
+    );
+    await expect(card.locator('fieldset[role="radiogroup"]')).toHaveAttribute(
+      "aria-required",
+      "true",
+    );
     await expect(page.getByTestId("artifact-state-bar")).toBeVisible();
 
     await card.getByLabel(/Keep now/u).check();

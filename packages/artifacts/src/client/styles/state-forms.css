@@ -237,6 +237,23 @@
     line-height: 1.35;
   }
 
+  .ar-decision-required {
+    margin-inline-start: 0.25em;
+    color: var(--ui-sev-error-text);
+    font-weight: 600;
+  }
+
+  .ar-decision-required-note {
+    margin: 6px 0 0;
+    color: var(--ui-muted);
+    font-size: 0.78rem;
+    line-height: 1.4;
+  }
+
+  .ar-decision-required-note .ar-decision-required {
+    margin-inline-start: 0;
+  }
+
   .ar-decision-hint {
     margin: 0;
     color: var(--ui-muted);

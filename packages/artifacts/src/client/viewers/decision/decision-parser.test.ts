@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { parseDecisionBlock } from "./decision-parser.ts";
+import { parseDecisionBlock } from "#shared/decision.ts";
 
 describe("parseDecisionBlock", () => {
   test("parses JSON decision blocks with options and defaults", () => {
@@ -110,5 +110,23 @@ fields:
     if (!result.ok) {
       expect(result.error).toContain('duplicate field name "choice"');
     }
+  });
+
+  test("preserves required boolean flag from YAML and JSON", () => {
+    const yaml = parseDecisionBlock(`
+fields:
+  - name: choice
+    label: Required choice
+    type: radio
+    required: true
+    options: [a, b]
+  - name: optional_note
+    label: Optional note
+    required: false
+`);
+    expect(yaml.ok).toBe(true);
+    if (!yaml.ok) return;
+    expect(yaml.spec.fields[0]?.required).toBe(true);
+    expect(yaml.spec.fields[1]?.required).toBe(false);
   });
 });
