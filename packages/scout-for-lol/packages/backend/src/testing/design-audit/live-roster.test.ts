@@ -42,8 +42,8 @@ describe("the design-audit live game", () => {
   test("holds a rank for the friend and form for the strangers it read", () => {
     const friend = roster.participants.find((p) => p.puuid === friendPuuid);
     expect(friend?.rank?.tier).toBe("emerald");
-    // Scout read eight of the nine strangers; the friend has no entry at all.
-    expect(Object.keys(roster.recentForm)).toHaveLength(8);
+    // Scout read all nine strangers; the friend has no entry at all.
+    expect(Object.keys(roster.recentForm)).toHaveLength(9);
     expect(Object.keys(roster.recentForm)).not.toContain(friendPuuid);
   });
 

@@ -74,7 +74,7 @@ const SEATS: readonly Seat[] = [
     lane: "top",
     spells: [FLASH, IGNITE],
     keystoneId: CONQUEROR,
-    rank: rank("emerald", 3, 40),
+    rank: null,
   },
   {
     riotId: "Sundial#4410",
@@ -161,6 +161,7 @@ const SEATS: readonly Seat[] = [
 
 /** The ranks Scout read for the strangers, by seat. */
 const READ_RANKS: Readonly<Record<number, Rank>> = {
+  0: rank("emerald", 3, 40),
   1: rank("emerald", 2, 12),
   3: rank("emerald", 2, 60),
   4: rank("platinum", 1, 90),
@@ -234,7 +235,7 @@ export function buildDesignAuditLiveRoster(input: {
     ] as const;
   const recentForm = LiveRecentFormMapSchema.parse(
     Object.fromEntries([
-      ...[1, 3, 4, 5, 9].map((seat) =>
+      ...[0, 1, 3, 4, 5, 9].map((seat) =>
         fetched(seat, { games: 5, wins: 3, streak: null, onChampion: [2, 1] }),
       ),
       fetched(6, { games: 5, wins: 5, streak: 5, onChampion: [4, 3] }),
