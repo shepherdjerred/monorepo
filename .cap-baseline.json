@@ -1662,7 +1662,7 @@
     "packages/temporal/src/activities/promotion/index.ts": 447,
     "packages/temporal/src/activities/promotion/reddit-discovery/browser-reader.ts": 442,
     "packages/temporal/src/activities/promotion/reddit-discovery/decisions.ts": 482,
-    "packages/temporal/src/activities/promotion/reddit-outreach/ownership.ts": 414,
+    "packages/temporal/src/activities/promotion/reddit-outreach/ownership.ts": 413,
     "packages/temporal/src/activities/promotion/reddit-sweep.ts": 488,
     "packages/temporal/src/activities/promotion/tools.ts": 482,
     "packages/temporal/src/activities/remediation/codex-pr-remediation.ts": 412,

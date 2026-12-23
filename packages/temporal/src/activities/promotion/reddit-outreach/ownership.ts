@@ -275,14 +275,13 @@ export async function recoverClosedRedditOwner(
   signal: AbortSignal,
 ) {
   const context = Context.current();
-  const namespace = parseTemporalNamespace(context.info.namespace);
   const owner = await reconcileClosedRedditOwner(
     store,
     async (workflowId, runId) => {
       const lookupSignal = AbortSignal.any([signal, AbortSignal.timeout(4000)]);
       try {
         const { closeTime } = await withBoundedTemporalReadClient(
-          namespace,
+          parseTemporalNamespace(context.info.namespace),
           4000,
           (client) =>
             client.connection.withAbortSignal(lookupSignal, () =>
