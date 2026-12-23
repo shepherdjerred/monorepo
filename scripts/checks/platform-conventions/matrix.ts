@@ -258,11 +258,6 @@ export const CAPABILITY_MATRIX: readonly CapabilityMatrixEntry[] = [
   { workspace: "packages/cooklang-rich-preview", workloadClass: "native-app" },
   { workspace: "packages/dotfiles", workloadClass: "native-app" },
   { workspace: "packages/hkctl", workloadClass: "native-app" },
-  {
-    workspace: "packages/justin-principal-engineer",
-    workloadClass: "native-app",
-    flagCatalog: "justin",
-  },
   { workspace: "packages/macos-machine-vitals", workloadClass: "native-app" },
   { workspace: "packages/pr-fleet-controller", workloadClass: "native-app" },
   {

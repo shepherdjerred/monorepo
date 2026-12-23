@@ -10,8 +10,8 @@ import {
 
 const HUMAN_AUTHOR = { login: "shepherdjerred", type: "User" } as const;
 const RENOVATE_BOT = { login: "renovate[bot]", type: "Bot" } as const;
-const AGENT_BOT = {
-  login: "justin-principal-engineer[bot]",
+const REPO_BOT = {
+  login: "long-summer-intern[bot]",
   type: "Bot",
 } as const;
 
@@ -98,11 +98,11 @@ describe("selectNextWeightedProvider", () => {
       reason: "all-skipped",
     });
 
-    // Agent bot is allowlisted for Codex while Qodo still skips it.
+    // Repository bot is allowlisted for Codex while Qodo still skips it.
     const codexOnly = selectNextWeightedProvider({
       state: EMPTY_SMOOTH_WEIGHTED_STATE,
       weights: { qodo: 5, codex: 1 },
-      author: AGENT_BOT,
+      author: REPO_BOT,
       nowMs: 1000,
     });
     expect(codexOnly.selection).toEqual({

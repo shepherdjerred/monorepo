@@ -68,7 +68,6 @@ A `ReviewProvider` (see `src/types.ts`) declares everything consumers need:
 - **`botAuthorAllowlist`** — with policy `review`, the exact GitHub App logins
   whose PRs the provider is known to review; every other `Bot` author is
   skipped (`reviewGateSkipReasonForAuthor` → `bot-author`). Codex lists
-  `justin-principal-engineer[bot]` (the local agent runner) and
   `long-summer-intern[bot]` (the ci-base/ci-playwright image pin promotions,
   `ci/scripts/images/update-ci-image-pin-github.ts`). Promotion PRs arm
   `gh pr merge --auto`, and the gate only passes with a review in hand: a

@@ -5,7 +5,6 @@ import { z } from "zod";
 import {
   ALLOY_GATEWAY_CONFIG,
   createAlloyGatewayApp,
-  JUSTIN_METRIC_NAMES,
 } from "./alloy-gateway.ts";
 
 const PortSchema = z.looseObject({ name: z.string(), port: z.number() });
@@ -76,9 +75,8 @@ describe("Alloy gateway tailnet metrics receiver", () => {
     expect(receiver).not.toMatch(/traces|logs/);
 
     const filter = block('otelcol.processor.filter "tailnet_metrics"');
-    expect(filter).toContain(
-      String.raw`not (resource.attributes[\"service.name\"] == \"justin-principal-engineer\" and IsMatch(name, \"^(${JUSTIN_METRIC_NAMES.join("|")})$\"))`,
-    );
+    expect(filter).toContain('"true"');
+    expect(ALLOY_GATEWAY_CONFIG).not.toContain("justin_");
     expect(ALLOY_GATEWAY_CONFIG).not.toContain("ai_usage_");
     expect(ALLOY_GATEWAY_CONFIG).not.toContain("ai_subscription_");
     expect(ALLOY_GATEWAY_CONFIG).not.toContain("llm_external_");

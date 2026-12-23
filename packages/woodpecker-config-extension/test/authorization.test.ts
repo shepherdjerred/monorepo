@@ -86,7 +86,6 @@ describe("pipeline authorization", () => {
     for (const login of [
       "derrej",
       "long-summer-intern[bot]",
-      "justin-principal-engineer[bot]",
       "renovate[bot]",
     ]) {
       const result = authorizePipeline(
@@ -103,11 +102,11 @@ describe("pipeline authorization", () => {
     expect(result.allowed).toBe(false);
   });
 
-  test("Justin still requires a trusted sender and a non-fork PR", () => {
+  test("repository bot still requires a trusted sender and a non-fork PR", () => {
     expect(
       authorizePipeline(
         pipeline({
-          author: "justin-principal-engineer[bot]",
+          author: "long-summer-intern[bot]",
           sender: "mallory",
         }),
       ).allowed,
@@ -115,8 +114,8 @@ describe("pipeline authorization", () => {
     expect(
       authorizePipeline(
         pipeline({
-          author: "justin-principal-engineer[bot]",
-          sender: "justin-principal-engineer[bot]",
+          author: "long-summer-intern[bot]",
+          sender: "long-summer-intern[bot]",
           from_fork: true,
         }),
       ).allowed,
@@ -124,8 +123,8 @@ describe("pipeline authorization", () => {
     expect(
       authorizePipeline(
         pipeline({
-          author: "app/justin-principal-engineer",
-          sender: "app/justin-principal-engineer",
+          author: "app/long-summer-intern",
+          sender: "app/long-summer-intern",
         }),
       ).allowed,
     ).toBe(false);
@@ -240,7 +239,6 @@ describe("pipeline authorization", () => {
   test("allowlists exactly the owner's accounts", () => {
     expect([...TRUSTED_ACTORS].sort()).toEqual([
       "derrej",
-      "justin-principal-engineer[bot]",
       "long-summer-intern[bot]",
       "renovate[bot]",
       "shepherdjerred",

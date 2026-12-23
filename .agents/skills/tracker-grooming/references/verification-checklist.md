@@ -18,22 +18,22 @@ toolkit forum list --limit 100 --json > "$BASE/post_forum_active.json"
 Verify every invariant programmatically from the fresh exports (not from
 in-memory mutation logs):
 
-| Invariant                                                                             | Required Result                                                                                        |
-| ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `SJ` baseline revisions (`base_sj` vs `post_sj`)                                      | **0 diffs** (strictly untouched)                                                                       |
-| `AI` open issues in `Triage`                                                          | **0**                                                                                                  |
-| `AI` open issues missing `project`                                                    | **0**                                                                                                  |
-| `AI` closed unarchived issues missing `project`                                       | **0**                                                                                                  |
-| `AI` open issues missing `urgency`, `impact`, or `effort`                             | **0**                                                                                                  |
-| `AI` open issues with `priority == 0`                                                 | **0**                                                                                                  |
-| `AI` open issues with unintended `priorityManual == true`                             | **0**                                                                                                  |
-| `AI` open issues with `len(type_labels) != 1`                                         | **0**                                                                                                  |
-| `AI` open issues carrying mass-applied `agent:ready`/`agent:autonomous`/`agent:codex` | **0**                                                                                                  |
-| `AI` open issues missing `<Area>: <outcome>` title prefix                             | **0**                                                                                                  |
-| `AI` open children whose parent is closed or archived                                 | **0**                                                                                                  |
-| `AI` open parents with 100% completed children                                        | **0** (or explicitly justified & narrowed to remaining human/live acceptance with `agent:needs-human`) |
-| `AI` saved views live match counts                                                    | **All > 0** (zero broken/empty views)                                                                  |
-| Concurrent new intake filed during the pass                                           | Explicitly listed and either triaged or reported                                                       |
+| Invariant                                                                              | Required Result                                                                                        |
+| -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `SJ` baseline revisions (`base_sj` vs `post_sj`)                                       | **0 diffs** (strictly untouched)                                                                       |
+| `AI` open issues in `Triage`                                                           | **0**                                                                                                  |
+| `AI` open issues missing `project`                                                     | **0**                                                                                                  |
+| `AI` closed unarchived issues missing `project`                                        | **0**                                                                                                  |
+| `AI` open issues missing `urgency`, `impact`, or `effort`                              | **0**                                                                                                  |
+| `AI` open issues with `priority == 0`                                                  | **0**                                                                                                  |
+| `AI` open issues with unintended `priorityManual == true`                              | **0**                                                                                                  |
+| `AI` open issues with `len(type_labels) != 1`                                          | **0**                                                                                                  |
+| `AI` open issues carrying retired dispatch labels (instead of native Tracker dispatch) | **0**                                                                                                  |
+| `AI` open issues missing `<Area>: <outcome>` title prefix                              | **0**                                                                                                  |
+| `AI` open children whose parent is closed or archived                                  | **0**                                                                                                  |
+| `AI` open parents with 100% completed children                                         | **0** (or explicitly justified & narrowed to remaining human/live acceptance with `agent:needs-human`) |
+| `AI` saved views live match counts                                                     | **All > 0** (zero broken/empty views)                                                                  |
+| Concurrent new intake filed during the pass                                            | Explicitly listed and either triaged or reported                                                       |
 
 ## 3. Closeout deliverables
 

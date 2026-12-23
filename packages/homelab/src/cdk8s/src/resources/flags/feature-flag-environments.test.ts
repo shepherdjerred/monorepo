@@ -305,10 +305,9 @@ describe("First-party Flags consumer deployments", () => {
     expect(minecraftEnv["FLAGS_URL"]).toBe(FLAGS_EVALUATION_URL);
     expect(minecraftEnv["FLAGS_DEPLOYMENT"]).toBe("minecraft/tsmc");
     selected.add(String(minecraftEnv["FLAGS_DEPLOYMENT"]));
-    // Host LaunchAgent workloads (`justin/prod`) select their deployment outside
-    // cdk8s charts, and `storm/beta` is rendered only when a beta release is
-    // active in `storm-forum/releases.json`.
-    const nonChartDeployments = new Set(["justin/prod", "storm/beta"]);
+    // `storm/beta` is rendered only when a beta release is active in
+    // `storm-forum/releases.json`.
+    const nonChartDeployments = new Set(["storm/beta"]);
     expect([...selected].sort()).toEqual(
       flagDeployments
         .map((deployment) => deployment.id)

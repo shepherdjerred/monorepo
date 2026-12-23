@@ -1596,28 +1596,6 @@
         "vitest": "5.1.2",
       },
     },
-    "packages/justin-principal-engineer": {
-      "name": "@shepherdjerred/justin-principal-engineer",
-      "version": "0.1.0",
-      "bin": {
-        "justin-principal-engineer": "./src/cli.ts",
-      },
-      "dependencies": {
-        "@openai/codex-sdk": "0.172.0",
-        "@shepherdjerred/config": "workspace:*",
-        "@shepherdjerred/feature-flags": "workspace:*",
-        "@shepherdjerred/llm-runtime": "workspace:*",
-        "zod": "^4.4.3",
-      },
-      "devDependencies": {
-        "@shepherdjerred/oxlint-config": "workspace:*",
-        "@types/bun": "1.4.5",
-        "@vitest/coverage-istanbul": "5.1.2",
-        "tsrs": "catalog:",
-        "typescript": "^6.0.3",
-        "vitest": "5.1.2",
-      },
-    },
     "packages/landing-pages": {
       "name": "@shepherdjerred/landing-pages",
       "version": "1.0.0",
@@ -5136,8 +5114,6 @@
     "@shepherdjerred/home-assistant": ["@shepherdjerred/home-assistant@workspace:packages/home-assistant"],
 
     "@shepherdjerred/incidents": ["@shepherdjerred/incidents@workspace:packages/incidents"],
-
-    "@shepherdjerred/justin-principal-engineer": ["@shepherdjerred/justin-principal-engineer@workspace:packages/justin-principal-engineer"],
 
     "@shepherdjerred/landing-pages": ["@shepherdjerred/landing-pages@workspace:packages/landing-pages"],
 

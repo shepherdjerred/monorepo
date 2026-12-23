@@ -5,8 +5,7 @@
  * workload reads a second document. Two workloads that read the same catalog
  * and stage share one row, because they share one document. Storm forum and
  * storm brain both read `storm`/`prod`. The forum beta chart publishes no
- * release, so nothing reads `storm`/`beta`. `justin` runs via LaunchAgent
- * with `FLAGS_DEPLOYMENT=justin/prod`.
+ * release, so nothing reads `storm`/`beta`.
  *
  * The Temporal ingress gateway and Temporal workers both read `temporal/prod`
  * now that the beta Photon owner list is carried in the production override.
@@ -63,11 +62,6 @@ export const flagDeployments = [
   {
     id: "golink/prod",
     catalog: "golink",
-    stage: "prod",
-  },
-  {
-    id: "justin/prod",
-    catalog: "justin",
     stage: "prod",
   },
   {

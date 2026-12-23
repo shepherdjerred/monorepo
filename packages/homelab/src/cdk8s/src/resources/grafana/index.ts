@@ -3,7 +3,6 @@ import { exportFeatureFlagsDashboardJson } from "@shepherdjerred/homelab/cdk8s/g
 import { exportCiCapacityDashboardJson } from "@shepherdjerred/homelab/cdk8s/grafana/shared/ci-capacity-dashboard.ts";
 import { ConfigMap } from "cdk8s-plus-31";
 import { exportAiProviderDashboardJson } from "@shepherdjerred/homelab/cdk8s/grafana/ai/ai-provider-dashboard.ts";
-import { exportJustinDashboardJson } from "@shepherdjerred/homelab/cdk8s/grafana/justin-dashboard.ts";
 import { exportScoutDashboardJson } from "@shepherdjerred/homelab/cdk8s/grafana/scout/scout-dashboard.ts";
 import { exportScoutDurableDashboardJson } from "@shepherdjerred/homelab/cdk8s/grafana/scout/scout-durable-dashboard.ts";
 import { exportSmartctlDashboardJson } from "@shepherdjerred/homelab/cdk8s/grafana/storage/smartctl-dashboard.ts";
@@ -193,12 +192,6 @@ export const ALL_DASHBOARDS: DashboardConfig[] = [
   BUILDKITD_DASHBOARD,
   CI_CAPACITY_DASHBOARD,
   DISCORD_PLAYS_DASHBOARD,
-  {
-    id: "justin-dashboard-configmap",
-    name: "justin-dashboard",
-    jsonFilename: "justin.json",
-    exportFn: exportJustinDashboardJson,
-  },
   {
     id: "minecraft-tsmc-dashboard-configmap",
     name: "minecraft-tsmc-dashboard",

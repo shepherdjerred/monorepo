@@ -8,7 +8,6 @@ export const MANAGED_NAMESPACES = [
   "arcade",
   "tracker",
   "woodpecker",
-  "justin",
   "scout",
   "streambot",
   "starlight-karma-bot",
@@ -159,23 +158,6 @@ export const WOODPECKER_FLAG_KEYS = [
 ] as const;
 
 export type WoodpeckerFlagKey = (typeof WOODPECKER_FLAG_KEYS)[number];
-
-export const JUSTIN_BOOLEAN_FLAG_KEYS = [
-  "justin_autonomous_devex_enabled",
-] as const;
-
-export type JustinBooleanFlagKey = (typeof JUSTIN_BOOLEAN_FLAG_KEYS)[number];
-
-export const JUSTIN_VARIANT_FLAG_KEYS = [] as const;
-
-export type JustinVariantFlagKey = (typeof JUSTIN_VARIANT_FLAG_KEYS)[number];
-
-export const JUSTIN_FLAG_KEYS = [
-  ...JUSTIN_BOOLEAN_FLAG_KEYS,
-  ...JUSTIN_VARIANT_FLAG_KEYS,
-] as const;
-
-export type JustinFlagKey = (typeof JUSTIN_FLAG_KEYS)[number];
 
 export const SCOUT_BOOLEAN_FLAG_KEYS = [
   "scout_support_conversations_enabled",
@@ -685,7 +667,6 @@ export const MANAGED_FLAG_KEYS = [
   ...ARCADE_FLAG_KEYS,
   ...TRACKER_FLAG_KEYS,
   ...WOODPECKER_FLAG_KEYS,
-  ...JUSTIN_FLAG_KEYS,
   ...SCOUT_FLAG_KEYS,
   ...STREAMBOT_FLAG_KEYS,
   ...STARLIGHT_KARMA_BOT_FLAG_KEYS,
@@ -712,7 +693,6 @@ export const MANAGED_BOOLEAN_FLAG_KEYS = [
   ...ARCADE_BOOLEAN_FLAG_KEYS,
   ...TRACKER_BOOLEAN_FLAG_KEYS,
   ...WOODPECKER_BOOLEAN_FLAG_KEYS,
-  ...JUSTIN_BOOLEAN_FLAG_KEYS,
   ...SCOUT_BOOLEAN_FLAG_KEYS,
   ...STREAMBOT_BOOLEAN_FLAG_KEYS,
   ...STARLIGHT_KARMA_BOT_BOOLEAN_FLAG_KEYS,
@@ -739,7 +719,6 @@ export const MANAGED_VARIANT_FLAG_KEYS = [
   ...ARCADE_VARIANT_FLAG_KEYS,
   ...TRACKER_VARIANT_FLAG_KEYS,
   ...WOODPECKER_VARIANT_FLAG_KEYS,
-  ...JUSTIN_VARIANT_FLAG_KEYS,
   ...SCOUT_VARIANT_FLAG_KEYS,
   ...STREAMBOT_VARIANT_FLAG_KEYS,
   ...STARLIGHT_KARMA_BOT_VARIANT_FLAG_KEYS,

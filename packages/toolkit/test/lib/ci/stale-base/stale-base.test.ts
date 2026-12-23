@@ -244,9 +244,11 @@ export const HISTORICAL_REPLAY_CASES: readonly ReplayCase[] = [
   {
     id: "disjoint-06",
     kind: "disjoint",
-    prLabel: "justin-principal-engineer reconcile",
+    prLabel: "pr-fleet-controller reconciliation",
     mainLabel: "golink domain resolver",
-    prFiles: [modified("packages/justin-principal-engineer/src/reconcile.ts")],
+    prFiles: [
+      modified("packages/pr-fleet-controller/src/controller/reconciliation.ts"),
+    ],
     mainFiles: [modified("packages/golink/src/domain/resolver.ts")],
   },
   {

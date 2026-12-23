@@ -7,11 +7,9 @@ test("reports inventory documents no deployment reads", () => {
   const keys = unread.map(
     (document) => `${document.catalog}/${document.stage}`,
   );
-  expect(keys).toContain("justin/beta");
   expect(keys).toContain("temporal/beta");
   expect(keys).toContain("delivery/beta");
   expect(keys).not.toContain("storm/beta");
-  expect(keys).not.toContain("justin/prod");
   expect(keys).not.toContain("scout/beta");
   expect(keys).not.toContain("scout/prod");
   expect(keys).not.toContain("temporal/prod");

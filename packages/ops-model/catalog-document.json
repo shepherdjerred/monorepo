@@ -4213,7 +4213,7 @@
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "alloy-gateway/prod/2",
-      "configurationRevisionId": "alloy-gateway/prod/6"
+      "configurationRevisionId": "alloy-gateway/prod/7"
     },
     {
       "id": "promtail/prod",

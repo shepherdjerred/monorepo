@@ -163,12 +163,8 @@ describe("Flags inventory reconciler activity", () => {
       'feature_flag_inventory_observed_timestamp_seconds{deployment="golink/prod"}',
     );
     expect(metricsText).toContain(
-      'feature_flag_inventory_observed_timestamp_seconds{deployment="justin/prod"}',
-    );
-    expect(metricsText).toContain(
       'feature_flag_inventory_observed_timestamp_seconds{deployment="storm/prod"}',
     );
-    expect(metricsText).not.toContain('deployment="justin/beta"');
   });
 
   test("requires FLAGS_URL and FLAGS_MACHINE_TOKEN in activity entrypoint", async () => {

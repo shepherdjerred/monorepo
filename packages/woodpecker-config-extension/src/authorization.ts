@@ -48,8 +48,6 @@ export const OWNER_CONTROLLED_ACTORS: readonly string[] = [
   // The repository's own GitHub App: release commits and the CI image refresh
   // lanes all push under this identity.
   REPOSITORY_BOT,
-  // The local Tracker queue publishes its owner-requested work under this App.
-  "justin-principal-engineer[bot]",
 ];
 
 /** Hosted systems whose proposed code must not receive credentials by default. */
