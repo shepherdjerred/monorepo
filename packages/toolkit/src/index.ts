@@ -49,6 +49,7 @@ async function resolveCommandCredentials(
       "edge",
       "perf",
       "insights",
+      "monarch",
     ].includes(command)
   ) {
     return;

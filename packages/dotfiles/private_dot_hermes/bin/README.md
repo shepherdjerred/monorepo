@@ -12,6 +12,7 @@ the Facet REST API.
 | `mail`     | accounts, recent, search, read | —                                        |
 | `contacts` | search, birthdays, who         | —                                        |
 | `facet`    | summary, list, projects, show  | add, done, reopen, edit, comment, delete |
+| `monarch`  | status, ls, download, cat      | —                                        |
 
 Each command has `--help`; global `--json` for machine output (put it before the subcommand).
 Shared code: `_mac.py`. Docs for the agent: the `personal-data-cli` skill.
@@ -23,6 +24,7 @@ Shared code: `_mac.py`. Docs for the agent: the `personal-data-cli` skill.
 - Mail: `~/Library/Mail/V10/MailData/Envelope Index` + `.emlx` files
 - Contacts: `~/Library/Application Support/AddressBook/Sources/*/AddressBook-v22.abcddb`
 - Facet: `https://tasknotes.tailnet-1a49.ts.net/api/v1`, token `MCP_FACET_API_KEY` in `~/.hermes/.env`
+- Monarch exports: `https://seaweedfs-s3.tailnet-1a49.ts.net/monarch-exports`, scoped read-only keys `MONARCH_EXPORT_S3_ACCESS_KEY_ID` and `MONARCH_EXPORT_S3_SECRET_ACCESS_KEY` in `~/.hermes/.env`
 
 Needs Full Disk Access on `~/.hermes/AppleData.app` (`com.jerred.hermes.apple-data`,
 signed with Jerred's Developer ID). Grant it once on the Jobs display. Rebuilds

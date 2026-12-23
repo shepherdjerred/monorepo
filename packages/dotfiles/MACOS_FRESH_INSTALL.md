@@ -98,9 +98,9 @@ Chezmoi manages the durable Hermes host files on this profile:
   and Finder launches.
 - `~/.hermes/AppleData.app` — Developer ID helper that opens Messages,
   Calendar, Mail, Contacts, and Accounts for the personal-data CLIs.
-- `~/.hermes/bin/` (`_mac.py`, `cal`, `contacts`, `facet`, `mail`, `msgs`) —
-  read-only SQLite + JXA / Facet personal-data CLIs. Protected reads go
-  through `AppleData.app`.
+- `~/.hermes/bin/` (`_mac.py`, `cal`, `contacts`, `facet`, `mail`, `monarch`,
+  `msgs`) — read-only SQLite + JXA / Facet / Monarch S3 personal-data CLIs.
+  Protected reads go through `AppleData.app`.
 - `~/.hermes/scripts/heartbeat-monitor.py`, `~/.hermes/scripts/set-dashboard-login.sh`,
   `~/.hermes/SOUL.md`, `~/HEARTBEAT.md`, and `~/PROACTIVE_PREFERENCES.md`.
 
@@ -161,8 +161,10 @@ At the console (or KVM) once:
        base_url: https://llm-gateway.tailnet-1a49.ts.net/openai/v1
    ```
 
-   Also add `MCP_FACET_API_KEY` and the Photon iMessage credentials to
-   `~/.hermes/.env`. No provider API key belongs on the host.
+   Also add `MCP_FACET_API_KEY`, the scoped read-only
+   `MONARCH_EXPORT_S3_ACCESS_KEY_ID` / `MONARCH_EXPORT_S3_SECRET_ACCESS_KEY`
+   keys, and the Photon iMessage credentials to `~/.hermes/.env`. No provider
+   API key belongs on the host.
 
 7. Run `~/.hermes/scripts/set-dashboard-login.sh` to set the dashboard login
    hash in `~/.hermes/config.yaml`, set `dashboard.public_url` to

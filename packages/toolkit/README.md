@@ -1607,6 +1607,39 @@ A missing `agent-share` profile reports the fix: `chezmoi apply ~/.aws/config`,
 then confirm `toolkit aws credential agent-share >/dev/null` exits 0. Error
 text is scrubbed of key, token, and signature values.
 
+### Monarch Money exports
+
+```bash
+toolkit monarch status [--json]
+toolkit monarch ls [--json]
+toolkit monarch download [--snapshot <id>] [--out <dir>] [--format csv|json|all] [--decompress] [--force] [--json]
+toolkit monarch cat <transactions|balances|manifest> [--snapshot <id>]
+```
+
+`monarch` inspects and downloads daily Monarch Money transaction and account
+balance exports from the private `monarch-exports` SeaweedFS S3 bucket
+(`https://seaweedfs-s3.tailnet-1a49.ts.net`).
+
+- `status` reads `latest.json` and reports the latest snapshot id, export and
+  verification timestamps, row counts, Monarch session expiry countdown, and
+  artifact sizes.
+- `ls` lists available dated snapshots under `snapshots/` (newest first).
+- `download` verifies every downloaded file's SHA-256 against `manifest.json`
+  before atomically writing it to `--out` (default `./monarch-<snapshotId>`).
+  Existing local files whose SHA-256 already matches the manifest are skipped
+  unless `--force` is passed. `--format` selects `csv` (default:
+  `transactions.csv` and `account-balances.csv`), `json` (`.json.zst` files),
+  or `all`; `--decompress` expands `.json.zst` files to `.json`.
+- `cat` verifies SHA-256 and streams `transactions`, `balances`, or `manifest`
+  directly to stdout.
+
+Credentials resolve from `--profile <name>`, then ambient
+`MONARCH_EXPORT_S3_ACCESS_KEY_ID` / `MONARCH_EXPORT_S3_SECRET_ACCESS_KEY`,
+then toolkit's brokered SeaweedFS S3 credentials. Override the bucket or
+endpoint with `--bucket` / `MONARCH_EXPORT_S3_BUCKET` and `--endpoint` /
+`MONARCH_EXPORT_S3_ENDPOINT`. Error text is scrubbed of keys and signatures.
+Exit codes: `0` ok, `2` usage, auth, S3, or checksum error.
+
 ### Deployment and browser acceptance
 
 `toolkit deployed [SELECTOR]` traces a commit through merge, image publication,

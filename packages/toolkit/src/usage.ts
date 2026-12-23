@@ -46,6 +46,7 @@ Monorepo workflows:
   pr asset [PR] <FILE|DIR...>  Upload review media to public.sjer.red
   share <public|private> <PATH...>  Share files by URL (private = tailnet-only;
                                public = world-readable, only when asked)
+  monarch <status|ls|download|cat> Download and inspect daily Monarch exports from SeaweedFS
   pr review <ACTION> <PR>      Inspect or resolve review-provider findings
   deployed [SELECTOR]          Trace a commit or service to the live homelab
   deploy <COMMAND>            Select, promote, approve, and inspect releases
