@@ -2,9 +2,6 @@ import {
   AgentStatusSchema,
   type AgentRecord,
   type DiscoverHit,
-  type LinksByRefInput,
-  type LinksByRefOutput,
-  type LinkWithAgent,
   type ListAgentsInput,
   type ListAgentsOutput,
   type ParsedAgentTarget,
@@ -18,11 +15,7 @@ import type {
   PrismaClient,
 } from "#generated/prisma/client.ts";
 import { fetchPrismaListEnrichments } from "#infrastructure/prisma-list-enrichments.ts";
-import {
-  asJsonRecord,
-  toAgentRecord,
-  toLink,
-} from "#infrastructure/prisma-mapping.ts";
+import { asJsonRecord, toAgentRecord } from "#infrastructure/prisma-mapping.ts";
 import { sortAgentsByLiveness } from "#infrastructure/repository.ts";
 
 export async function listPrismaAgents(
@@ -217,47 +210,6 @@ export async function resolvePrismaTarget(
     primaryAgent: agents[0] ?? null,
     matchedVia,
   };
-}
-
-export async function findPrismaLinksByRef(
-  prisma: PrismaClient,
-  input: LinksByRefInput,
-): Promise<LinksByRefOutput> {
-  const { kind } = input;
-  const directRows = await prisma.agentLink.findMany({
-    where: { kind, refId: input.refId },
-    include: { agent: true },
-    orderBy: { updatedAt: "desc" },
-  });
-  const links: LinkWithAgent[] = directRows.map((row) => ({
-    ...toLink(row),
-    agent: toAgentRecord(row.agent),
-  }));
-
-  const derivedLinks: LinkWithAgent[] = [];
-  if (input.includeDerived !== false && directRows.length > 0) {
-    let frontier = directRows.map((row) => row.id);
-    const seen = new Set<string>(frontier);
-    for (let depth = 0; depth < 5 && frontier.length > 0; depth += 1) {
-      const nextRows = await prisma.agentLink.findMany({
-        where: { viaLinkId: { in: frontier } },
-        include: { agent: true },
-        orderBy: { updatedAt: "desc" },
-      });
-      const nextFrontier: string[] = [];
-      for (const row of nextRows) {
-        if (seen.has(row.id)) continue;
-        seen.add(row.id);
-        nextFrontier.push(row.id);
-        derivedLinks.push({
-          ...toLink(row),
-          agent: toAgentRecord(row.agent),
-        });
-      }
-      frontier = nextFrontier;
-    }
-  }
-  return { links, derivedLinks };
 }
 
 export async function searchPrismaEntities(

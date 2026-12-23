@@ -1,3 +1,4 @@
+import { buildAgentClusterIndex } from "@shepherdjerred/agent-identity/pr-ownership-clusters";
 import {
   OwnershipLinkKindSchema,
   type AgentKey,
@@ -28,6 +29,12 @@ export type GraphAgent = {
   readonly key: AgentKey;
   readonly parentKey: string | null;
   readonly status: AgentStatus;
+  readonly launchId?: string | null | undefined;
+  readonly herdrCoreId?: string | null | undefined;
+  readonly hcTerminal?: string | null | undefined;
+  readonly machineId?: string | null | undefined;
+  readonly hostname?: string | null | undefined;
+  readonly lastHeartbeatAt?: string | undefined;
 };
 
 export type WorktreeOwnershipRow = {
@@ -203,14 +210,14 @@ export function buildAgentOwnership(input: {
 }
 
 function coveredPlaces(
-  graph: ReadonlyMap<string, GraphAgent>,
+  agents: readonly GraphAgent[],
   worktrees: readonly WorktreeOwnershipRow[],
 ): Set<string> {
+  const clusters = buildAgentClusterIndex(agents);
   const covered = new Set<string>();
   for (const row of worktrees) {
     if (row.status !== "active") continue;
-    const root = rootAgent(graph, row.agentKey);
-    if (!isLiveAgentStatus(root.status)) continue;
+    if (!clusters.isClusterLive(row.agentKey)) continue;
     covered.add(placeKey(row.machineId, row.path));
   }
   return covered;
@@ -222,7 +229,7 @@ export function selectWorktreeOrphans(
   limit: number,
 ): WorktreeOrphan[] {
   const graph = graphFromAgents(agents);
-  const covered = coveredPlaces(graph, worktrees);
+  const covered = coveredPlaces(agents, worktrees);
   const chosen = new Map<string, WorktreeOwnershipRow>();
   for (const row of worktrees) {
     if (row.status !== "active") continue;
@@ -267,15 +274,43 @@ function sortedKeys(keys: ReadonlySet<AgentKey>): AgentKey[] {
   return [...keys].toSorted((left, right) => left.localeCompare(right));
 }
 
+function collectUnclaimedDeadRows(
+  clusters: ReturnType<typeof buildAgentClusterIndex<GraphAgent>>,
+  rows: readonly PullRequestLinkRow[],
+): PullRequestLinkRow[] | null {
+  const byCluster = new Map<string, PullRequestLinkRow[]>();
+  for (const row of rows) {
+    const cid = clusters.clusterIdOf(row.agentKey);
+    const bucket = byCluster.get(cid);
+    if (bucket === undefined) byCluster.set(cid, [row]);
+    else bucket.push(row);
+  }
+  const activeRows: PullRequestLinkRow[] = [];
+  for (const clusterRows of byCluster.values()) {
+    const newest = [...clusterRows].toSorted((a, b) =>
+      b.updatedAt.localeCompare(a.updatedAt),
+    )[0];
+    if (newest === undefined) continue;
+    if (newest.status?.trim().toLowerCase() === "released") continue;
+    if (clusters.isClusterLive(newest.agentKey)) return null;
+    activeRows.push(...clusterRows);
+  }
+  return activeRows;
+}
+
 function prOrphanGroup(
   graph: ReadonlyMap<string, GraphAgent>,
+  clusters: ReturnType<typeof buildAgentClusterIndex<GraphAgent>>,
   refId: string,
   rows: readonly PullRequestLinkRow[],
 ): { readonly updatedAt: string; readonly item: PrOrphan } | null {
+  const activeRows = collectUnclaimedDeadRows(clusters, rows);
+  if (activeRows === null) return null;
+
   const agentKeys = new Set<AgentKey>();
   const rootKeys = new Set<AgentKey>();
   let latest = "";
-  for (const row of rows) {
+  for (const row of activeRows) {
     const root = rootAgent(graph, row.agentKey);
     if (isLiveAgentStatus(root.status)) return null;
     agentKeys.add(row.agentKey);
@@ -289,9 +324,9 @@ function prOrphanGroup(
     updatedAt: latest,
     item: {
       refId,
-      title: newestPresent(rows, (row) => row.title),
-      url: newestPresent(rows, (row) => row.url),
-      status: newestPresent(rows, (row) => row.status),
+      title: newestPresent(activeRows, (row) => row.title),
+      url: newestPresent(activeRows, (row) => row.url),
+      status: newestPresent(activeRows, (row) => row.status),
       agentKeys: sortedKeys(agentKeys),
       rootKeys: sortedKeys(rootKeys),
     },
@@ -304,6 +339,7 @@ export function selectPrOrphans(
   limit: number,
 ): PrOrphan[] {
   const graph = graphFromAgents(agents);
+  const clusters = buildAgentClusterIndex(agents);
   const groups = new Map<string, PullRequestLinkRow[]>();
   for (const link of links) {
     if (link.kind !== "pr") continue;
@@ -316,7 +352,7 @@ export function selectPrOrphans(
     readonly item: PrOrphan;
   }[] = [];
   for (const [refId, rows] of groups) {
-    const group = prOrphanGroup(graph, refId, rows);
+    const group = prOrphanGroup(graph, clusters, refId, rows);
     if (group !== null) grouped.push(group);
   }
   return grouped

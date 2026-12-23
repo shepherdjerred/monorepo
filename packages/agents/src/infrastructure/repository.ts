@@ -19,6 +19,8 @@ import {
   type EndAgentInput,
   type HeartbeatBatchInput,
   type HeartbeatBatchOutput,
+  type LinksByKindInput,
+  type LinksByKindOutput,
   type LinksByRefInput,
   type LinksByRefOutput,
   type ListAgentsInput,
@@ -99,6 +101,7 @@ export type AgentsRepository = {
     now: Date,
   ) => Promise<UpsertAgentLinksOutput>;
   findLinksByRef: (input: LinksByRefInput) => Promise<LinksByRefOutput>;
+  listLinksByKind: (input: LinksByKindInput) => Promise<LinksByKindOutput>;
 
   // ── Worktrees ────────────────────────────────────────────────────────────
   reportWorktree: (

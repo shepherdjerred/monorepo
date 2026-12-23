@@ -13,6 +13,7 @@ import {
   DiscoverAgentsInputSchema,
   EndAgentInputSchema,
   HeartbeatBatchInputSchema,
+  LinksByKindInputSchema,
   LinksByRefInputSchema,
   ListAgentsInputSchema,
   ListPlansInputSchema,
@@ -284,6 +285,9 @@ export const appRouter = router({
     byRef: readProcedure
       .input(LinksByRefInputSchema)
       .query(async ({ ctx, input }) => ctx.repository.findLinksByRef(input)),
+    byKind: readProcedure
+      .input(LinksByKindInputSchema)
+      .query(async ({ ctx, input }) => ctx.repository.listLinksByKind(input)),
   }),
 
   worktrees: router({

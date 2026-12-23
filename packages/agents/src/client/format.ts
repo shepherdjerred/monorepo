@@ -105,10 +105,22 @@ export function machineKeyOf(agent: AgentRecord): string {
     : "cluster";
 }
 
+const MACHINE_GROUP_LABELS = new Map<string, string>([
+  ["macbook", "MacBook"],
+  ["karpathy", "Karpathy"],
+  ["desktop", "Desktop"],
+  ["jobs", "Jobs"],
+  ["cluster", "Cluster"],
+]);
+
+export const PREFERRED_MACHINE_ORDER = [...MACHINE_GROUP_LABELS.keys()];
+
 export function machineGroupOf(agent: AgentRecord): string {
   const host = machineKeyOf(agent).toLowerCase();
   if (host.includes("macbook")) return "macbook";
   if (host.includes("karpathy")) return "karpathy";
+  if (host.includes("desktop")) return "desktop";
+  if (host.includes("jobs")) return "jobs";
   if (
     host.includes("talos") ||
     host.includes("temporal") ||
@@ -121,20 +133,7 @@ export function machineGroupOf(agent: AgentRecord): string {
 }
 
 export function formatMachineGroupLabel(group: string): string {
-  switch (group) {
-    case "macbook": {
-      return "MacBook";
-    }
-    case "karpathy": {
-      return "Karpathy";
-    }
-    case "cluster": {
-      return "Cluster";
-    }
-    default: {
-      return group;
-    }
-  }
+  return MACHINE_GROUP_LABELS.get(group) ?? group;
 }
 
 export function buildReachCommand(agent: AgentRecord): string {
