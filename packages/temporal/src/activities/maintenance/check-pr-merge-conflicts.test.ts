@@ -2,6 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type * as SentryModule from "@sentry/bun";
+import { z } from "zod";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { runCommand } from "#activities/data-dragon/data-dragon-shell.ts";
 
@@ -681,5 +682,170 @@ describe("runCheckPrMergeConflictsImpl transient git merge-tree retries", () => 
     expect(sleepCalls).toEqual([1500, 2500]);
     expect(result).toMatchObject({ clean: 1, conflicts: 0, errored: 0 });
     expect(statusCalls[0]?.state).toBe("success");
+  });
+});
+
+const CONFLICT_STDOUT = [
+  "treeoidtreeoidtreeoidtreeoidtreeoidtreeoid",
+  "100644 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa 1\tpackages/media/src/app.ts",
+  "CONFLICT (content): Merge conflict in packages/media/src/app.ts",
+].join("\n");
+
+const RecordedWakeupBodySchema = z.record(z.string(), z.unknown());
+
+function mockAgentsWakeupFetch(recorded: Record<string, unknown>[]) {
+  return async (input: string | URL | Request, init?: RequestInit) => {
+    const url = new URL(
+      typeof input === "string"
+        ? input
+        : input instanceof URL
+          ? input.href
+          : input.url,
+    );
+    if (url.pathname === "/trpc/agents.resolveTarget") {
+      return Response.json({
+        result: {
+          data: {
+            parsed: {
+              kind: "pr",
+              refId: `${OWNER}/${REPO}#6749`,
+              repo: `${OWNER}/${REPO}`,
+              prNumber: 6749,
+            },
+            agents: [],
+            primaryAgent: {
+              id: "11111111-1111-4111-8111-111111111111",
+              key: "codex:owner-6749",
+              kind: "agent",
+              name: "Owner 6749",
+              parentKey: null,
+              launchId: null,
+              hostname: "karpathy",
+              machineId: "karpathy",
+              platform: "darwin",
+              harness: "codex",
+              harnessVersion: null,
+              executable: null,
+              model: null,
+              effort: null,
+              sessionId: null,
+              sessionFile: null,
+              sessionLink: null,
+              brimSessionId: null,
+              costProvenance: null,
+              herdrCoreId: "karpathy",
+              hcTerminal: "t9",
+              hcAddress: "karpathy/t9",
+              herdrSpace: null,
+              herdrSpaceName: null,
+              herdrTab: null,
+              herdrTabName: null,
+              herdrPane: null,
+              status: "idle",
+              terminalState: "idle",
+              startedAt: "2026-12-22T18:00:00.000Z",
+              lastHeartbeatAt: "2026-12-22T19:00:00.000Z",
+              lastActivityAt: "2026-12-22T19:00:00.000Z",
+              endedAt: null,
+              exitReason: null,
+              seenCount: 1,
+              firstMetadata: {},
+              metadata: {},
+              createdAt: "2026-12-22T18:00:00.000Z",
+              updatedAt: "2026-12-22T19:00:00.000Z",
+            },
+            matchedVia: "link:pr",
+          },
+        },
+      });
+    }
+    if (url.pathname === "/trpc/wakeups.enqueue") {
+      const body = RecordedWakeupBodySchema.parse(
+        JSON.parse(typeof init?.body === "string" ? init.body : "{}"),
+      );
+      recorded.push(body);
+      return Response.json({
+        result: {
+          data: {
+            wakeup: null,
+            created: true,
+            deduplicated: false,
+            suppressed: false,
+            reason: null,
+          },
+        },
+      });
+    }
+    return Response.json({ error: "unexpected" }, { status: 404 });
+  };
+}
+
+async function runConflictWakeupScenario(options: {
+  readonly headSha: string;
+  readonly previousClean: boolean;
+  readonly ownerWakeupEnabled?: boolean;
+}) {
+  const { client, statusCalls } = makeClient([pull(6749, options.headSha)]);
+  const recorded: Record<string, unknown>[] = [];
+  const result = await runCheckPrMergeConflictsImpl(
+    { kind: "all-prs", owner: OWNER, repo: REPO, mainSha: MAIN_SHA },
+    {
+      ...singlePrDeps,
+      createClient: () =>
+        options.previousClean
+          ? { ...client, readCommitStatus: async () => CLEAN_STATUS }
+          : client,
+      runMergeTree: async () => ({
+        exitCode: 1,
+        stdout: CONFLICT_STDOUT,
+        stderr: "",
+      }),
+      agentsTarget: {
+        baseUrl: "https://agents.example.test",
+        token: "tok",
+        fetch: mockAgentsWakeupFetch(recorded),
+        signal: undefined,
+      },
+      ...(options.ownerWakeupEnabled === undefined
+        ? {}
+        : { ownerWakeupEnabled: options.ownerWakeupEnabled }),
+    },
+  );
+  return { result, statusCalls, recorded };
+}
+
+describe("runCheckPrMergeConflictsImpl owner wakeup emission", () => {
+  it("enqueues pr-merge-conflict wakeup when ci/merge-conflict transitions success -> failure after main advances", async () => {
+    const headSha = "f".repeat(40);
+    const { result, statusCalls, recorded } = await runConflictWakeupScenario({
+      headSha,
+      previousClean: true,
+    });
+    expect(result.conflicts).toBe(1);
+    expect(statusCalls[0]?.state).toBe("failure");
+    expect(recorded).toHaveLength(1);
+    expect(recorded[0]).toMatchObject({
+      agentKey: "codex:owner-6749",
+      prNumber: 6749,
+      eventKind: "pr-merge-conflict",
+      headSha,
+      baseSha: MAIN_SHA,
+    });
+  });
+
+  it("does not enqueue wakeup when previous status was not success or when ownerWakeupEnabled is false", async () => {
+    const headSha = "e".repeat(40);
+    const notPreviouslyClean = await runConflictWakeupScenario({
+      headSha,
+      previousClean: false,
+    });
+    expect(notPreviouslyClean.recorded).toHaveLength(0);
+
+    const disabled = await runConflictWakeupScenario({
+      headSha,
+      previousClean: true,
+      ownerWakeupEnabled: false,
+    });
+    expect(disabled.recorded).toHaveLength(0);
   });
 });

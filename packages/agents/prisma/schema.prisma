@@ -58,6 +58,7 @@ model Agent {
   plans      AgentPlan[]
   snapshots  AgentSnapshot[]
   priorities HerdrPriority[]
+  wakeups    AgentWakeup[]
 
   @@index([status, lastHeartbeatAt])
   @@index([hostname, status])
@@ -169,4 +170,37 @@ model HerdrPriority {
   @@index([priority, ended])
   @@index([agentId])
   @@map("herdr_priorities")
+}
+
+model AgentWakeup {
+  id               String    @id @default(uuid()) @db.Uuid
+  agentId          String    @map("agent_id") @db.Uuid
+  agentKey         String    @map("agent_key")
+  hostname         String?
+  machineId        String?   @map("machine_id")
+  hcTerminal       String?   @map("hc_terminal")
+  hcAddress        String?   @map("hc_address")
+  prNumber         Int       @map("pr_number")
+  eventKind        String    @map("event_kind")
+  headSha          String    @map("head_sha")
+  baseSha          String    @map("base_sha")
+  status           String    @default("pending")
+  message          String
+  metadata         Json      @default("{}")
+  suppressedReason String?   @map("suppressed_reason")
+  deliveryError    String?   @map("delivery_error")
+  attemptCount     Int       @default(0) @map("attempt_count")
+  claimedAt        DateTime? @map("claimed_at") @db.Timestamptz(6)
+  deliveredAt      DateTime? @map("delivered_at") @db.Timestamptz(6)
+  expiresAt        DateTime  @map("expires_at") @db.Timestamptz(6)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  agent Agent @relation(fields: [agentId], references: [id], onDelete: Cascade)
+
+  @@unique([agentKey, prNumber, eventKind, headSha, baseSha])
+  @@index([status, hostname, createdAt])
+  @@index([status, machineId, createdAt])
+  @@index([agentId, status])
+  @@map("agent_wakeups")
 }

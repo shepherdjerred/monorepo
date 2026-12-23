@@ -8,17 +8,23 @@ import {
 import {
   AgentNotFoundError,
   PlanNotFoundError,
+  WakeupNotFoundError,
   type UpsertPlanRecordInput,
 } from "#infrastructure/repository.ts";
 
+const NOT_FOUND_ERROR_CONSTRUCTORS = [
+  AgentNotFoundError,
+  PlanNotFoundError,
+  WakeupNotFoundError,
+] as const;
+
 export function mapDomainError(error: unknown): never {
   if (
-    error instanceof AgentNotFoundError ||
-    error instanceof PlanNotFoundError
+    NOT_FOUND_ERROR_CONSTRUCTORS.some((errorType) => error instanceof errorType)
   ) {
     throw new TRPCError({
       code: "NOT_FOUND",
-      message: error.message,
+      message: error instanceof Error ? error.message : String(error),
       cause: error,
     });
   }

@@ -1,6 +1,20 @@
 {
   "version": 1,
   "flags": {
+    "agent-owner-wakeup-enabled": [
+      {
+        "package": "@shepherdjerred/alert-dashboard",
+        "file": "packages/alert-dashboard/src/infrastructure/digest-flag.ts",
+        "kind": "call-argument",
+        "count": 1
+      },
+      {
+        "package": "@shepherdjerred/alert-dashboard",
+        "file": "packages/alert-dashboard/src/infrastructure/digest-flag.ts",
+        "kind": "config-flag-name",
+        "count": 1
+      }
+    ],
     "ai_reports_enabled": [
       {
         "package": "@scout-for-lol/backend",
@@ -2197,6 +2211,14 @@
         "count": 1
       }
     ],
+    "temporal-owner-wakeup-enabled": [
+      {
+        "package": "@shepherdjerred/temporal",
+        "file": "packages/temporal/src/config/owner-wakeups.ts",
+        "kind": "constant",
+        "count": 1
+      }
+    ],
     "temporal-renovate-llm-delta-enabled": [
       {
         "package": "@shepherdjerred/temporal",
@@ -2901,10 +2923,8 @@
     ]
   },
   "unreferenced": [
-    "agent-owner-wakeup-enabled",
     "merge-train-flake-retry-enabled",
     "mvp_votes_enabled",
-    "temporal-owner-wakeup-enabled",
     "the-storm-rwf-bomb-effects-enabled",
     "the-storm-rwf-candidate-visits-enabled",
     "the-storm-rwf-carry-over-enabled",

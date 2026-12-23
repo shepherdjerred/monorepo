@@ -1,5 +1,7 @@
 import {
   AgentHarnessSchema,
+  type AckWakeupInput,
+  type AckWakeupOutput,
   type AgentEnvelope,
   type AgentKey,
   type AgentLink,
@@ -15,8 +17,12 @@ import {
   type AgentWorktree,
   type AgentWorktreeRemovedInput,
   type AgentWorktreeReport,
+  type ClaimPendingWakeupsInput,
+  type ClaimPendingWakeupsOutput,
   type DiscoverHit,
   type EndAgentInput,
+  type EnqueueWakeupInput,
+  type EnqueueWakeupOutput,
   type HeartbeatBatchInput,
   type HeartbeatBatchOutput,
   type LinksByKindInput,
@@ -26,6 +32,8 @@ import {
   type ListAgentsInput,
   type ListAgentsOutput,
   type ListPlansInput,
+  type ListWakeupsInput,
+  type ListWakeupsOutput,
   type ListWorktreesInput,
   type MarkWorktreeRemovedOutput,
   type PriorityDelete,
@@ -54,6 +62,16 @@ export class AgentNotFoundError extends Error {
 
 export class PlanNotFoundError extends Error {
   override readonly name = "PlanNotFoundError";
+}
+
+export class WakeupNotFoundError extends Error {
+  override readonly name = "WakeupNotFoundError";
+  readonly wakeupId: string;
+
+  constructor(wakeupId: string) {
+    super(`Agent wakeup not found: ${wakeupId}`);
+    this.wakeupId = wakeupId;
+  }
 }
 
 export type UpsertPlanRecordInput = Omit<
@@ -149,6 +167,18 @@ export type AgentsRepository = {
     now: Date,
   ) => Promise<PriorityMutationResult>;
   importHerdrPriorities: (input: PriorityImport, now: Date) => Promise<number>;
+
+  // ── Owner Wakeup Queue ───────────────────────────────────────────────────
+  enqueueWakeup: (
+    input: EnqueueWakeupInput,
+    now: Date,
+  ) => Promise<EnqueueWakeupOutput>;
+  claimPendingWakeups: (
+    input: ClaimPendingWakeupsInput,
+    now: Date,
+  ) => Promise<ClaimPendingWakeupsOutput>;
+  ackWakeup: (input: AckWakeupInput, now: Date) => Promise<AckWakeupOutput>;
+  listWakeups: (input: ListWakeupsInput) => Promise<ListWakeupsOutput>;
 
   // ── Lifecycle ────────────────────────────────────────────────────────────
   ping: () => Promise<boolean>;

@@ -36,6 +36,7 @@ import {
   backlinkHerdrPrioritiesInTx,
   createPrismaPriorityOperations,
 } from "#infrastructure/prisma-priorities.ts";
+import { createPrismaWakeupOperations } from "#infrastructure/wakeups/prisma.ts";
 import {
   getPrismaAgentOwnership,
   listPrismaAgentKeys,
@@ -75,6 +76,7 @@ export function createPrismaAgentsRepository(
     ...createPrismaPriorityOperations(prisma),
     ...createPrismaPlanQueries(prisma),
     ...createPrismaLinkQueries(prisma),
+    ...createPrismaWakeupOperations(prisma),
 
     async registerAgent(
       input: RegisterAgentExpandedInput,
@@ -411,14 +413,10 @@ export function createPrismaAgentsRepository(
     },
 
     searchEntities: (options) => searchPrismaEntities(prisma, options),
-
-    async ping(): Promise<boolean> {
+    ping: async (): Promise<boolean> => {
       await prisma.$queryRaw`SELECT 1`;
       return true;
     },
-
-    async close(): Promise<void> {
-      await prisma.$disconnect();
-    },
+    close: (): Promise<void> => prisma.$disconnect(),
   };
 }

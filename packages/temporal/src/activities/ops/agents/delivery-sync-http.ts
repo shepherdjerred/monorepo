@@ -1,3 +1,4 @@
+import { AgentKeySchema } from "@shepherdjerred/agent-identity/schema";
 import { z } from "zod";
 
 export type FetchLike = (
@@ -95,3 +96,67 @@ export async function fetchAgentsMutation<T>(
   const envelope = TrpcEnvelopeSchema.parse(await response.json());
   return schema.parse(envelope.result.data);
 }
+
+const BuildItemSchema = z.object({
+  id: z.string().min(1),
+  serviceId: z.string().min(1),
+  sourceRevision: z.string().min(7),
+  ciUrl: z.string().nullable().optional(),
+  status: z.string().min(1),
+});
+export type BuildItem = z.infer<typeof BuildItemSchema>;
+
+export const BuildPageSchema = z.object({
+  items: z.array(BuildItemSchema),
+  nextCursor: z.string().nullable().optional(),
+});
+
+export const TraceDeploymentSchema = z.object({
+  id: z.string().min(1),
+  environmentId: z.string().min(1),
+  serviceId: z.string().min(1).optional(),
+  status: z.string().min(1),
+});
+
+export const ExecutionTraceSchema = z.object({
+  build: BuildItemSchema.nullable().optional(),
+  deployments: z.array(TraceDeploymentSchema).default([]),
+});
+
+const SourceChangeDataSchema = z.object({
+  sha: z.string().min(7),
+  headline: z.string().default(""),
+  body: z.string().default(""),
+  url: z.string().optional(),
+  pullRequest: z
+    .object({
+      number: z.number().int().positive(),
+      title: z.string().optional(),
+      url: z.string().optional(),
+    })
+    .nullable()
+    .optional(),
+});
+export type SourceChangeData = z.infer<typeof SourceChangeDataSchema>;
+
+export const SourceChangeIntegrationSchema = z.discriminatedUnion("state", [
+  z.object({ state: z.literal("available"), data: SourceChangeDataSchema }),
+  z.object({ state: z.literal("unavailable") }),
+]);
+
+const LinkMatchSchema = z.object({
+  id: z.string().min(1),
+  kind: z.string(),
+  refId: z.string(),
+  agent: z.object({ key: AgentKeySchema }),
+});
+
+export const LinksByRefResponseSchema = z.object({
+  links: z.array(LinkMatchSchema),
+  derivedLinks: z.array(LinkMatchSchema).optional(),
+});
+
+export const SweepStaleResponseSchema = z.object({
+  sweptCount: z.number().int().nonnegative(),
+  sweptKeys: z.array(AgentKeySchema),
+});

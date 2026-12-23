@@ -6,12 +6,26 @@ import {
 } from "@shepherdjerred/agent-identity/schema";
 import { z } from "zod";
 import {
+  BuildPageSchema,
+  ExecutionTraceSchema,
+  LinksByRefResponseSchema,
+  SourceChangeIntegrationSchema,
+  SweepStaleResponseSchema,
   fetchAgentsMutation,
   fetchAgentsQuery,
   fetchDeliveryJson,
+  type BuildItem,
   type FetchLike,
   type HttpTarget,
+  type SourceChangeData,
+  type TraceDeploymentSchema,
 } from "./delivery-sync-http.ts";
+import {
+  reconcileDeliverySyncOwnerWakeups,
+  type DeliverySyncWakeupOptions,
+  type OwnerWakeupSyncSummary,
+} from "./owner-wakeups.ts";
+import { resolveDeliverySyncWakeupBootstrap } from "./owner-wakeups-github.ts";
 
 const SOURCE = "temporal";
 const DEFAULT_MAX_BUILDS = 50;
@@ -19,71 +33,7 @@ const AGENT_KEY_TRAILER_PATTERN = /^[ \t]*Agent-Key:[ \t]*(\S+)[ \t]*$/gimu;
 const GITHUB_PR_URL_PATTERN =
   /^https?:\/\/github\.com\/([^/]+\/[^/]+)\/pull\/(\d+)/iu;
 
-const BuildItemSchema = z.object({
-  id: z.string().min(1),
-  serviceId: z.string().min(1),
-  sourceRevision: z.string().min(7),
-  ciUrl: z.string().nullable().optional(),
-  status: z.string().min(1),
-});
-type BuildItem = z.infer<typeof BuildItemSchema>;
-
-const BuildPageSchema = z.object({
-  items: z.array(BuildItemSchema),
-  nextCursor: z.string().nullable().optional(),
-});
-
-const TraceDeploymentSchema = z.object({
-  id: z.string().min(1),
-  environmentId: z.string().min(1),
-  serviceId: z.string().min(1).optional(),
-  status: z.string().min(1),
-});
-
-const ExecutionTraceSchema = z.object({
-  build: BuildItemSchema.nullable().optional(),
-  deployments: z.array(TraceDeploymentSchema).default([]),
-});
-
-const SourceChangeDataSchema = z.object({
-  sha: z.string().min(7),
-  headline: z.string().default(""),
-  body: z.string().default(""),
-  url: z.string().optional(),
-  pullRequest: z
-    .object({
-      number: z.number().int().positive(),
-      title: z.string().optional(),
-      url: z.string().optional(),
-    })
-    .nullable()
-    .optional(),
-});
-type SourceChangeData = z.infer<typeof SourceChangeDataSchema>;
-
-const SourceChangeIntegrationSchema = z.discriminatedUnion("state", [
-  z.object({ state: z.literal("available"), data: SourceChangeDataSchema }),
-  z.object({ state: z.literal("unavailable") }),
-]);
-
-const LinkMatchSchema = z.object({
-  id: z.string().min(1),
-  kind: z.string(),
-  refId: z.string(),
-  agent: z.object({ key: AgentKeySchema }),
-});
-
-const LinksByRefResponseSchema = z.object({
-  links: z.array(LinkMatchSchema),
-  derivedLinks: z.array(LinkMatchSchema).optional(),
-});
-
-const SweepStaleResponseSchema = z.object({
-  sweptCount: z.number().int().nonnegative(),
-  sweptKeys: z.array(AgentKeySchema),
-});
-
-export type ReconcileAgentDeliveryOptions = {
+export type ReconcileAgentDeliveryOptions = DeliverySyncWakeupOptions & {
   readonly deliveryApiUrl: string;
   readonly deliveryToken: string;
   readonly agentsApiUrl: string;
@@ -99,6 +49,7 @@ export type AgentDeliverySyncResult = {
   readonly linksUpserted: number;
   readonly sweptCount: number;
   readonly sweptKeys: readonly AgentKey[];
+  readonly ownerWakeups?: OwnerWakeupSyncSummary | undefined;
 };
 
 type AgentAttribution = {
@@ -404,12 +355,19 @@ export async function reconcileAgentDelivery(
     SweepStaleResponseSchema,
   );
 
+  const ownerWakeups = await reconcileDeliverySyncOwnerWakeups(
+    agentsTarget,
+    doFetch,
+    options,
+  );
+
   return {
     buildsScanned: builds.length,
     deploymentsMatched,
     linksUpserted,
     sweptCount: sweep.sweptCount,
     sweptKeys: sweep.sweptKeys,
+    ...(ownerWakeups === undefined ? {} : { ownerWakeups }),
   };
 }
 
@@ -434,12 +392,14 @@ export async function syncAgentDelivery(): Promise<AgentDeliverySyncResult> {
     );
   }
 
+  const signal = Context.current().cancellationSignal;
   return reconcileAgentDelivery({
     deliveryApiUrl,
     deliveryToken,
     agentsApiUrl,
     agentsToken,
-    signal: Context.current().cancellationSignal,
+    ...resolveDeliverySyncWakeupBootstrap(Bun.env, signal),
+    signal,
   });
 }
 

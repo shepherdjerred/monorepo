@@ -84,6 +84,12 @@ const DEFINITION = {
     }),
     names: { flag: "merge-train-settings" },
   },
+  agentOwnerWakeupEnabled: {
+    schema: z.boolean(),
+    sources: ["flag", "default"],
+    default: managedBooleanDefault("agent-owner-wakeup-enabled"),
+    names: { flag: "agent-owner-wakeup-enabled" },
+  },
 } as const;
 
 function createResolver() {
@@ -104,6 +110,7 @@ function createResolver() {
           digestEmailTo: flagValueKind("alert-dashboard-digest-email-to"),
           mergeTrainEnabled: "boolean",
           mergeTrainSettings: flagValueKind("merge-train-settings"),
+          agentOwnerWakeupEnabled: "boolean",
         },
       }),
     },
@@ -126,6 +133,11 @@ function createResolver() {
 /** Resolve per request so the dashboard can be disabled without a restart. */
 export function ciDashboardEnabled(): Promise<boolean> {
   return createResolver().value("ciJobsEnabled");
+}
+
+/** Resolve per request so Hub Agents wakeup reads can be disabled without a restart. */
+export function agentOwnerWakeupEnabled(): Promise<boolean> {
+  return createResolver().value("agentOwnerWakeupEnabled");
 }
 
 /** Resolve per Merge Train scheduling check so flag changes apply live without restart. */

@@ -187,6 +187,10 @@ export function createAgentsDeployment(
                 ...nsPeer("temporal"),
                 podSelector: { matchLabels: { component: "infra-worker" } },
               },
+              {
+                ...nsPeer("temporal"),
+                podSelector: { matchLabels: { component: "repo-worker" } },
+              },
             ],
             ports: [AGENTS_ENDPOINT.tcp()],
           },

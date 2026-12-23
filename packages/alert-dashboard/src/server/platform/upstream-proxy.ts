@@ -115,10 +115,23 @@ export function createAuthenticatedProxyModule(options: {
   readonly apiPrefix: string;
   readonly routePattern: string;
   readonly isAllowedPath: (path: string) => boolean;
+  readonly beforeForward?:
+    | ((path: string) => Promise<{
+        readonly status: 403 | 503;
+        readonly error: string;
+      } | null>)
+    | undefined;
   readonly config: HubProxyUpstreamConfig | null;
 }): ServerModule {
-  const { id, displayName, apiPrefix, routePattern, isAllowedPath, config } =
-    options;
+  const {
+    id,
+    displayName,
+    apiPrefix,
+    routePattern,
+    isAllowedPath,
+    beforeForward,
+    config,
+  } = options;
   const requestUpstream = config?.fetch ?? globalThis.fetch;
   const origin = config === null ? null : new URL(config.origin).origin;
 
@@ -155,6 +168,15 @@ export function createAuthenticatedProxyModule(options: {
           return context.json(
             { error: failure.error },
             failure.status,
+            PRIVATE_HEADERS,
+          );
+        }
+        const blocked =
+          beforeForward === undefined ? null : await beforeForward(path);
+        if (blocked !== null) {
+          return context.json(
+            { error: blocked.error },
+            blocked.status,
             PRIVATE_HEADERS,
           );
         }

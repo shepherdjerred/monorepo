@@ -29,19 +29,20 @@ import {
   type UpsertAgentLinksExpandedInput,
   type UpsertAgentLinksOutput,
 } from "#shared/contract.ts";
-import {
-  detectMaterialChanges,
-  extractMaterialState,
-} from "#domain/snapshot.ts";
+import { extractMaterialState } from "#domain/snapshot.ts";
 import { isAgentStale, predatesShellRecovery } from "#domain/staleness.ts";
 import { InMemoryPrioritiesStore } from "#infrastructure/in-memory-priorities.ts";
+import { InMemoryWakeupsStore } from "#infrastructure/wakeups/in-memory.ts";
 import {
   orphansFromMemory,
   ownershipFromMemory,
   subtreeAgentsFromMemory,
 } from "#infrastructure/in-memory-ownership.ts";
 import {
+  findInMemoryPlanByAgentAndPath,
+  findInMemoryPlanById,
   inMemoryAgentProfile,
+  recordInMemorySnapshotIfChanged,
   searchInMemoryEntities,
 } from "#infrastructure/in-memory-discover.ts";
 import {
@@ -93,6 +94,7 @@ export class InMemoryAgentsRepository implements AgentsRepository {
       ),
     (agentId) => this.#agentsById.get(agentId)?.lastHeartbeatAt ?? null,
   );
+  readonly #wakeups = new InMemoryWakeupsStore((k) => this.#agentsByKey.get(k));
 
   #snapshotState() {
     return {
@@ -120,23 +122,16 @@ export class InMemoryAgentsRepository implements AgentsRepository {
     }
   }
 
-  #recordSnapshotIfChanged(
+  readonly #recordSnapshotIfChanged = (
     agent: StoredAgent,
-    previous: ReturnType<typeof extractMaterialState> | null,
+    prev: ReturnType<typeof extractMaterialState> | null,
     recordedAt: Date,
     extraPayload?: Readonly<Record<string, unknown>>,
-  ): boolean {
-    const diff = detectMaterialChanges(previous, extractMaterialState(agent));
-    if (!diff.changed || diff.eventKind === null) return false;
-    this.#snapshots.push({
-      id: crypto.randomUUID(),
-      agentId: agent.id,
-      eventKind: diff.eventKind,
-      payload: { changes: diff.changes, ...extraPayload },
-      recordedAt: recordedAt.toISOString(),
+  ) =>
+    recordInMemorySnapshotIfChanged(this.#snapshots, agent, prev, {
+      recordedAt,
+      extraPayload,
     });
-    return true;
-  }
   #upsertAgentInternal(options: {
     readonly envelope: AgentEnvelope;
     readonly status?: AgentStatus | undefined;
@@ -443,15 +438,15 @@ export class InMemoryAgentsRepository implements AgentsRepository {
     return Promise.resolve(plan);
   };
   findPlanById = (id: string) =>
-    Promise.resolve([...this.#plans.values()].find((p) => p.id === id) ?? null);
-  findPlanByAgentAndPath = (agentKey: AgentKey, sourcePath: string) => {
-    const id = this.#agentsByKey.get(agentKey)?.id;
-    return Promise.resolve(
-      id === undefined
-        ? null
-        : (this.#plans.get(`${id}\u0000${sourcePath}`) ?? null),
+    Promise.resolve(findInMemoryPlanById(this.#plans, id));
+  findPlanByAgentAndPath = (agentKey: AgentKey, sourcePath: string) =>
+    Promise.resolve(
+      findInMemoryPlanByAgentAndPath(
+        this.#snapshotState(),
+        agentKey,
+        sourcePath,
+      ),
     );
-  };
   listPlans = (input: ListPlansInput) =>
     this.#forAgent(input.agentKey, (id) =>
       filterInMemoryPlans(this.#plans.values(), id, input),
@@ -468,6 +463,10 @@ export class InMemoryAgentsRepository implements AgentsRepository {
     Promise.resolve(this.#priorities.deletePriority(c, t, i, now));
   importHerdrPriorities = (input: PriorityImport, now: Date) =>
     Promise.resolve(this.#priorities.importPriorities(input, now));
+  enqueueWakeup = this.#wakeups.enqueue;
+  claimPendingWakeups = this.#wakeups.claimPending;
+  ackWakeup = this.#wakeups.ack;
+  listWakeups = this.#wakeups.list;
   ping = () => Promise.resolve(true);
   close = () => Promise.resolve();
 }

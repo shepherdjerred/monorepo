@@ -25,6 +25,7 @@ import { readTiming } from "./timing.ts";
 export type MergeServerOptions = {
   databaseUrl: string;
   workerToken: string;
+  opsIngestToken?: string | undefined;
   producerTokens?: Partial<Record<MergeProducer, string>>;
   verifyOperator:
     | ((
@@ -85,6 +86,31 @@ function producerRoute(
     );
   });
 }
+function internalReadRoute(
+  app: Hono,
+  store: MergeStore,
+  options: MergeServerOptions,
+) {
+  const allowed = [
+    digest("Bearer " + z.string().min(32).parse(options.workerToken)),
+    ...(options.opsIngestToken === undefined
+      ? []
+      : [digest("Bearer " + z.string().min(32).parse(options.opsIngestToken))]),
+  ];
+  app.get("/internal/v1/batches", async (context) => {
+    const presented = digest(context.req.header("authorization") ?? "");
+    const ok = allowed.some((expected) => timingSafeEqual(expected, presented));
+    if (!ok) {
+      return context.json({ error: "Merge internal credential required" }, 401);
+    }
+    const filter = parse(
+      z.enum(["true", "false"]).optional(),
+      context.req.query("needsAction"),
+    );
+    return context.json(await store.list(filter === "true"));
+  });
+}
+
 function authorizeWorker(app: Hono, workerToken: string) {
   const expected = digest("Bearer " + z.string().min(32).parse(workerToken));
   app.use("/internal/*", async (context, next) => {
@@ -123,6 +149,7 @@ function register(app: Hono, store: MergeStore, options: MergeServerOptions) {
     }),
   );
   producerRoute(app, store, options);
+  internalReadRoute(app, store, options);
   authorizeWorker(app, options.workerToken);
   app.get("/internal/v1/batches/:id", async (context) => {
     const id = parse(MergeIdSchema, context.req.param("id"));

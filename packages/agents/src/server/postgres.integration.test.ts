@@ -35,6 +35,7 @@ function createRepository(): AgentsRepository {
 async function clean(): Promise<void> {
   await db().$executeRaw`
     TRUNCATE
+      agent_wakeups,
       agent_snapshots,
       agent_plans,
       agent_links,
@@ -671,5 +672,139 @@ describe("PostgreSQL AgentsRepository — HerdrPriority persistence", () => {
     expect(prLinksByShortRef.links.map((item) => item.refId)).toEqual([
       "shepherdjerred/monorepo#100",
     ]);
+  });
+});
+
+describe("PostgreSQL AgentsRepository — AgentWakeup queue", () => {
+  it("persists deduplicated wakeups, suppresses blocked/ended agents, claims atomically, and handles ack transitions", async () => {
+    await clean();
+    const repo = createRepository();
+
+    await repo.registerAgent(
+      {
+        agent: {
+          key: "codex:pg-wakeup-live",
+          kind: "agent",
+          name: "PG Live Wakeup",
+          metadata: {
+            hostname: "karpathy.local",
+            machineId: "karpathy",
+            herdrCoreId: "karpathy",
+            hcTerminal: "t77",
+            hcAddress: "karpathy/t77",
+          },
+        },
+        status: "active",
+      },
+      T0,
+    );
+    await repo.registerAgent(
+      {
+        agent: {
+          key: "claude-code:pg-wakeup-blocked",
+          kind: "agent",
+          name: "PG Blocked Wakeup",
+          metadata: {
+            hostname: "karpathy.local",
+            machineId: "karpathy",
+            hcTerminal: "t78",
+          },
+        },
+        status: "blocked",
+      },
+      T0,
+    );
+
+    const headSha = "1".repeat(40);
+    const baseSha = "2".repeat(40);
+
+    // Concurrent enqueue calls race safely on the unique index.
+    const raced = await Promise.all(
+      Array.from({ length: 4 }, () =>
+        repo.enqueueWakeup(
+          {
+            agentKey: "codex:pg-wakeup-live",
+            prNumber: 6749,
+            eventKind: "pr-merge-conflict",
+            headSha,
+            baseSha,
+            message: "PR #6749 conflicts with main.",
+            metadata: { conflictPaths: ["a.ts"] },
+          },
+          T0,
+        ),
+      ),
+    );
+    expect(raced.filter((r) => r.created)).toHaveLength(1);
+    expect(new Set(raced.map((r) => r.wakeup?.id)).size).toBe(1);
+
+    const blocked = await repo.enqueueWakeup(
+      {
+        agentKey: "claude-code:pg-wakeup-blocked",
+        prNumber: 6749,
+        eventKind: "pr-merge-conflict",
+        headSha,
+        baseSha,
+        message: "Should be suppressed.",
+      },
+      T0,
+    );
+    expect(blocked.suppressed).toBe(true);
+    expect(blocked.wakeup?.status).toBe("suppressed");
+
+    const claimed = await repo.claimPendingWakeups(
+      { hostname: "karpathy", machineId: "karpathy", limit: 10 },
+      T0,
+    );
+    expect(claimed.items).toHaveLength(1);
+    const id = claimed.items[0]?.id;
+    expect(id).toBeDefined();
+    if (id === undefined) throw new Error("expected claimed wakeup");
+
+    // Second claim within lease yields zero items.
+    const claimedAgain = await repo.claimPendingWakeups(
+      { hostname: "karpathy" },
+      new Date(T0.getTime() + 10_000),
+    );
+    expect(claimedAgain.items).toHaveLength(0);
+
+    // Three failed acks transition to expired.
+    const fail1 = await repo.ackWakeup(
+      { id, outcome: "failed", reason: "err-1" },
+      new Date(T0.getTime() + 15_000),
+    );
+    expect(fail1.wakeup.status).toBe("pending");
+    const fail2 = await repo.ackWakeup(
+      { id, outcome: "failed", reason: "err-2" },
+      new Date(T0.getTime() + 20_000),
+    );
+    expect(fail2.wakeup.status).toBe("pending");
+    const fail3 = await repo.ackWakeup(
+      { id, outcome: "failed", reason: "err-3" },
+      new Date(T0.getTime() + 25_000),
+    );
+    expect(fail3.wakeup.status).toBe("expired");
+    expect(fail3.wakeup.attemptCount).toBe(3);
+
+    // Distinct baseSha creates a new wakeup and delivers cleanly.
+    const second = await repo.enqueueWakeup(
+      {
+        agentKey: "codex:pg-wakeup-live",
+        prNumber: 6749,
+        eventKind: "pr-merge-conflict",
+        headSha,
+        baseSha: "3".repeat(40),
+        message: "PR #6749 conflicts with newer main.",
+      },
+      new Date(T0.getTime() + 30_000),
+    );
+    expect(second.created).toBe(true);
+    const secondId = second.wakeup?.id;
+    if (secondId === undefined) throw new Error("expected second wakeup");
+    const acked = await repo.ackWakeup(
+      { id: secondId, outcome: "delivered" },
+      new Date(T0.getTime() + 35_000),
+    );
+    expect(acked.wakeup.status).toBe("delivered");
   });
 });

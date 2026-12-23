@@ -113,7 +113,7 @@ test("an activated service renders its PostgreSQL cluster, migration init, and w
   );
 });
 
-test("admits only the Agents tailnet proxy, Prometheus, Hub, first-party services, and Temporal infra worker", () => {
+test("admits only the Agents tailnet proxy, Prometheus, Hub, first-party services, and Temporal infra/repo workers", () => {
   const resources = createAgentsChart(new App(), true).toJson();
   const metadata = z.object({
     kind: z.string(),
@@ -175,6 +175,12 @@ test("admits only the Agents tailnet proxy, Prometheus, Hub, first-party service
                     matchLabels: { "kubernetes.io/metadata.name": "temporal" },
                   },
                   podSelector: { matchLabels: { component: "infra-worker" } },
+                },
+                {
+                  namespaceSelector: {
+                    matchLabels: { "kubernetes.io/metadata.name": "temporal" },
+                  },
+                  podSelector: { matchLabels: { component: "repo-worker" } },
                 },
               ],
               ports: [{ port: 7460, protocol: "TCP" }],

@@ -116,6 +116,20 @@ function producerEnvironment(
   };
 }
 
+function agentsClientEnv(
+  secret: ISecret,
+  enabled: boolean,
+): Record<string, EnvValue> {
+  if (!enabled) return {};
+  return {
+    AGENTS_API_URL: EnvValue.fromValue(AGENTS_ENDPOINT.url),
+    AGENTS_SCHEDULER_TOKEN: EnvValue.fromSecretValue({
+      secret,
+      key: "AGENTS_SCHEDULER_TOKEN",
+    }),
+  };
+}
+
 export function createTemporalOperationsWorkers(
   chart: Chart,
   props: TemporalOperationsWorkerProps,
@@ -197,13 +211,9 @@ export function createTemporalOperationsWorkers(
         secret: props.stormDiscordSecret,
         key: "DISCORD_BOT_TOKEN",
       }),
+      ...agentsClientEnv(props.secret, agentsEnabled),
       ...(agentsEnabled
         ? {
-            AGENTS_API_URL: EnvValue.fromValue(AGENTS_ENDPOINT.url),
-            AGENTS_SCHEDULER_TOKEN: EnvValue.fromSecretValue({
-              secret: props.secret,
-              key: "AGENTS_SCHEDULER_TOKEN",
-            }),
             DELIVERY_API_URL: EnvValue.fromValue(DELIVERY_ENDPOINT.url),
             DELIVERY_READ_TOKEN: EnvValue.fromSecretValue({
               secret: props.secret,
@@ -348,6 +358,7 @@ export function createTemporalOperationsWorkers(
         secret: props.feedsAuthSecret,
         key: "FEEDS_MACHINE_TOKEN",
       }),
+      ...agentsClientEnv(props.secret, agentsEnabled),
       ...seaweedfsS3.bucketEnv("GIT_BACKUP_S3_BUCKET", "temporal"),
       GIT_BACKUP_GITHUB_TOKEN_FILE: EnvValue.fromValue(
         "/run/secrets/git-backup/password",

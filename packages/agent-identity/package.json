@@ -12,6 +12,7 @@
     "./pr-ownership": "./src/pr-ownership.ts",
     "./pr-ownership-contract": "./src/pr-ownership-contract.ts",
     "./pr-ownership-clusters": "./src/pr-ownership-clusters.ts",
+    "./wakeup-contract": "./src/wakeup-contract.ts",
     "./detect": "./src/detect.ts",
     "./client": "./src/client.ts",
     "./testing": "./src/testing.ts"
