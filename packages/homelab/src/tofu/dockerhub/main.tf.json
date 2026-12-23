@@ -22,11 +22,11 @@
         { "name": "flags", "visibility": "private" },
         { "name": "glitter-boys-launcher", "visibility": "private" },
         { "name": "golink", "visibility": "private" },
-        { "name": "hn", "visibility": "private" },
         { "name": "llm-gateway", "visibility": "private" },
         { "name": "macos-cross-compiler", "visibility": "public" },
         { "name": "mail", "visibility": "private" },
         { "name": "media", "visibility": "private" },
+        { "name": "orange", "visibility": "private" },
         { "name": "redlib", "visibility": "private" },
         { "name": "scout-for-lol", "visibility": "private" },
         { "name": "starlight-karma-bot", "visibility": "private" },
@@ -59,6 +59,10 @@
     {
       "from": "docker_hub_repository.image[\"brim-service\"]",
       "to": "docker_hub_repository.retired_brim_service"
+    },
+    {
+      "from": "docker_hub_repository.image[\"hn\"]",
+      "to": "docker_hub_repository.retired_hn"
     }
   ],
   "provider": { "docker": [{}] },
@@ -69,6 +73,10 @@
     },
     {
       "from": "docker_hub_repository.retired_brim_service",
+      "lifecycle": { "destroy": false }
+    },
+    {
+      "from": "docker_hub_repository.retired_hn",
       "lifecycle": { "destroy": false }
     }
   ],

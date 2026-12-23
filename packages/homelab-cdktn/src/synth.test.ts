@@ -133,6 +133,10 @@ describe("dockerhub", () => {
         from: 'docker_hub_repository.image["brim-service"]',
         to: "docker_hub_repository.retired_brim_service",
       },
+      {
+        from: 'docker_hub_repository.image["hn"]',
+        to: "docker_hub_repository.retired_hn",
+      },
     ]);
     expect(dockerhub.removed).toEqual([
       {
@@ -141,6 +145,10 @@ describe("dockerhub", () => {
       },
       {
         from: "docker_hub_repository.retired_brim_service",
+        lifecycle: { destroy: false },
+      },
+      {
+        from: "docker_hub_repository.retired_hn",
         lifecycle: { destroy: false },
       },
     ]);
