@@ -1,8 +1,9 @@
 import { z } from "zod";
+import { DEFAULT_OFF_EXCEPTION_STATUSES } from "./exception-status.ts";
 
-// The Flags management API's response shapes. This module imports only Zod,
-// so browser code (the Flags operator UI) can parse responses with the same
-// schemas the server-side clients use.
+// The Flags management API's response shapes. This module imports only Zod
+// and dependency-free status constants, so browser code (the Flags operator
+// UI) can parse responses with the same schemas the server-side clients use.
 
 const SegmentConstraintSchema = z.strictObject({
   property: z.string().min(1),
@@ -113,6 +114,29 @@ export const FlagsCreatedAtBasisSchema = z.enum([
   "unknown",
 ]);
 
+export const FlagsExceptionStatusSchema = z.enum(
+  DEFAULT_OFF_EXCEPTION_STATUSES,
+);
+
+export const FlagsExceptionMetadataSchema = z.strictObject({
+  status: FlagsExceptionStatusSchema,
+  reason: z.string().min(1),
+  issue: z.string().min(1).optional(),
+  enableWhen: z.string().min(1).optional(),
+  reviewBy: z.iso.date().optional(),
+  whereToTest: z.string().min(1).optional(),
+  experimentId: z.uuid().optional(),
+});
+
+export const FlagsRolloutStateWireSchema = z.enum([
+  "on",
+  "off",
+  "targeted",
+  "partial",
+  "missing",
+  "invalid",
+]);
+
 export const FlagsMetadataResponseSchema = z.strictObject({
   deployment: z.string().min(1),
   auditStartedAt: z.iso.datetime(),
@@ -124,10 +148,27 @@ export const FlagsMetadataResponseSchema = z.strictObject({
       namespace: z.string().min(1).optional(),
       source: z.string().min(1).optional(),
       declared: z.boolean(),
+      exception: FlagsExceptionMetadataSchema.optional(),
       createdAt: z.iso.datetime().nullable(),
       createdAtBasis: FlagsCreatedAtBasisSchema,
       lastChangedAt: z.iso.datetime().nullable(),
       lastChangedBy: FlagsActorSchema.nullable(),
+    }),
+  ),
+});
+
+export const FlagsExceptionsResponseSchema = z.strictObject({
+  items: z.array(
+    z.strictObject({
+      deployment: z.string().min(1),
+      catalog: z.string().min(1),
+      stage: z.string().min(1),
+      key: z.string().min(1),
+      purpose: z.string().min(1),
+      owner: z.string().min(1),
+      liveState: FlagsRolloutStateWireSchema,
+      betaState: FlagsRolloutStateWireSchema.nullable(),
+      exception: FlagsExceptionMetadataSchema,
     }),
   ),
 });
@@ -153,7 +194,13 @@ export const FlagsArchiveResponseSchema = z.strictObject({
 
 export type FlagsActorWire = z.infer<typeof FlagsActorSchema>;
 export type FlagsHistoryResponse = z.infer<typeof FlagsHistoryResponseSchema>;
+export type FlagsExceptionMetadata = z.infer<
+  typeof FlagsExceptionMetadataSchema
+>;
 export type FlagsMetadataResponse = z.infer<typeof FlagsMetadataResponseSchema>;
+export type FlagsExceptionsResponse = z.infer<
+  typeof FlagsExceptionsResponseSchema
+>;
 export type FlagsArchiveResponse = z.infer<typeof FlagsArchiveResponseSchema>;
 
 // Where flags are read (`GET /v1/usage`): the committed static index of read

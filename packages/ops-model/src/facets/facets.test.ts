@@ -863,3 +863,57 @@ describe("Renovate enriched version delta schemas", () => {
     expect(enriched.attempts).toHaveLength(1);
   });
 });
+
+describe("FlagsFacet structured exception status fields", () => {
+  it("parses both legacy payloads and structured exception metadata while rejecting unknown statuses", () => {
+    const legacyRaw: unknown = sampleProductFacets().flags;
+    const legacy = FlagsFacetSchema.parse(legacyRaw);
+    expect(legacy.productReviewCount).toBeUndefined();
+
+    const structured = FlagsFacetSchema.parse({
+      ...legacy,
+      productReviewCount: 2,
+      implementingCount: 1,
+      rolloutGatedCount: 3,
+      flags: [
+        ...legacy.flags,
+        {
+          namespace: "scout",
+          key: "scout-preview-feature",
+          prodEnabled: false,
+          betaEnabled: true,
+          defaultOffReason: "Awaiting product review on beta",
+          reviewBy: "2026-12-30",
+          exceptionStatus: "product_review",
+          issue: "AI-42",
+          whereToTest: "https://beta.scout.sjer.red",
+          experimentId: "11111111-1111-4111-8111-111111111111",
+        },
+      ],
+    });
+    expect(structured.productReviewCount).toBe(2);
+    expect(structured.implementingCount).toBe(1);
+    expect(structured.rolloutGatedCount).toBe(3);
+    expect(structured.flags[1]).toMatchObject({
+      exceptionStatus: "product_review",
+      issue: "AI-42",
+      whereToTest: "https://beta.scout.sjer.red",
+      experimentId: "11111111-1111-4111-8111-111111111111",
+    });
+
+    expect(
+      FlagsFacetSchema.safeParse({
+        ...legacy,
+        flags: [
+          {
+            namespace: "scout",
+            key: "bad-status",
+            prodEnabled: false,
+            betaEnabled: false,
+            exceptionStatus: "unknown_status",
+          },
+        ],
+      }).success,
+    ).toBe(false);
+  });
+});

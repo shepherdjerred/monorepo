@@ -5,9 +5,16 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { RouterLink } from "./router.tsx";
-import { StatusGlyph, type Severity } from "@shepherdjerred/console-ui";
+import { Chip, StatusGlyph, type Severity } from "@shepherdjerred/console-ui";
 import type { FlagValue } from "@shepherdjerred/feature-flags/evaluate.ts";
-import { flagPath, flagState, searchSuffix, type FlagState } from "./model.ts";
+import type { FlagsExceptionMetadata } from "@shepherdjerred/feature-flags/flags-wire.ts";
+import { flagPath, flagState, type FlagState } from "./model.ts";
+import {
+  EXCEPTION_STATUS_LABEL,
+  deploymentSearchSuffix,
+  exceptionSeverity,
+  isOverdueException,
+} from "./views/review-model.ts";
 
 /*
  * On is ok (green). Off is neutral (`unknown`'s grey) rather than an error:
@@ -50,15 +57,40 @@ export function FlagStateCell({
   );
 }
 
+function ExceptionStatusChip({
+  exception,
+}: {
+  readonly exception: FlagsExceptionMetadata;
+}): React.JSX.Element {
+  const overdue = isOverdueException(exception);
+  const label = EXCEPTION_STATUS_LABEL[exception.status];
+  return (
+    <Chip
+      severity={exceptionSeverity(exception)}
+      title={
+        overdue && exception.reviewBy !== undefined
+          ? `${label} · overdue since ${exception.reviewBy}`
+          : exception.reason
+      }
+    >
+      {overdue ? `${label} · overdue` : label}
+    </Chip>
+  );
+}
+
 export type FlagTableProps = {
   readonly catalog: string;
   readonly stage: string;
   readonly flags: readonly FlagValue[];
   /** Inventory descriptions by key, shown muted under each key. */
   readonly descriptions?: ReadonlyMap<string, string> | undefined;
+  /** Declared exception metadata by key, shown as a compact chip for off/targeted flags. */
+  readonly exceptions?: ReadonlyMap<string, FlagsExceptionMetadata> | undefined;
   readonly selectedKey: string | undefined;
   /** The active search; links carry it so a row click keeps the filter. */
   readonly query: string;
+  /** Active lifecycle status filter; links carry it when not `"all"`. */
+  readonly statusFilter?: string | undefined;
 };
 
 /** Flag, State and Type for each flag; the selected row is `aria-current`. */
@@ -67,9 +99,12 @@ export function FlagTable({
   stage,
   flags,
   descriptions,
+  exceptions,
   selectedKey,
   query,
+  statusFilter,
 }: FlagTableProps): React.JSX.Element {
+  const suffix = deploymentSearchSuffix(query, statusFilter);
   return (
     <div
       className="ui-table-scroll"
@@ -89,12 +124,17 @@ export function FlagTable({
           {flags.map((flag) => {
             const selected = flag.key === selectedKey;
             const description = descriptions?.get(flag.key);
+            const exception = exceptions?.get(flag.key);
+            const state = flagState(flag);
+            const showException =
+              exception !== undefined &&
+              (state.kind === "off" || state.kind === "targeted");
             return (
               <tr key={flag.key} data-current={selected ? "" : undefined}>
                 <th scope="row" data-label="Flag">
                   <RouterLink
                     className="ui-row-link fl-key"
-                    href={`${flagPath(catalog, stage, flag.key)}${searchSuffix(query)}`}
+                    href={`${flagPath(catalog, stage, flag.key)}${suffix}`}
                     aria-current={selected ? "page" : undefined}
                   >
                     {flag.key}
@@ -106,7 +146,14 @@ export function FlagTable({
                   )}
                 </th>
                 <td data-label="State">
-                  <FlagStateCell flag={flag} />
+                  {showException ? (
+                    <span className="fl-state-cell">
+                      <FlagStateCell flag={flag} />
+                      <ExceptionStatusChip exception={exception} />
+                    </span>
+                  ) : (
+                    <FlagStateCell flag={flag} />
+                  )}
                 </td>
                 <td className="ui-muted" data-label="Type">
                   {flag.type}

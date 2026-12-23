@@ -59,7 +59,7 @@ export function createFeatureFlagsDashboard() {
   builder.withPanel(
     createStatPanel({
       title: "Overdue exception reviews",
-      query: `count(max by (${scope}, flag, issue) (feature_flag_exception_review_timestamp_seconds) < time()) or vector(0)`,
+      query: `count(max by (${scope}, flag, issue, status) (feature_flag_exception_review_timestamp_seconds{status=~"implementing|rollout_gated"}) < time()) or vector(0)`,
       legend: "reviews",
       instant: true,
       thresholds: [
@@ -80,7 +80,7 @@ export function createFeatureFlagsDashboard() {
       title: "Default-off exceptions and review deadlines",
       description:
         "Review dates are UTC. Each issue identifies the enablement criteria; beta copies do not imply deployed beta services.",
-      query: `1000 * max by (${scope}, flag, issue) (feature_flag_exception_review_timestamp_seconds)`,
+      query: `1000 * max by (${scope}, flag, issue, status) (feature_flag_exception_review_timestamp_seconds)`,
     },
     {
       title: "Running consumer provider identity",
@@ -109,13 +109,15 @@ export function createFeatureFlagsDashboard() {
               deployment: 0,
               flag: 1,
               state: 2,
-              issue: 2,
-              Value: 3,
+              status: 2,
+              issue: 3,
+              Value: 4,
             },
             renameByName: {
               deployment: "Deployment",
               flag: "Flag",
               state: "State",
+              status: "Status",
               issue: "Issue",
               Value: "Review by (UTC)",
             },
@@ -123,6 +125,7 @@ export function createFeatureFlagsDashboard() {
         })
         .overrideByName("Flag", [{ id: "custom.width", value: 450 }])
         .overrideByName("Deployment", [{ id: "custom.width", value: 200 }])
+        .overrideByName("Status", [{ id: "custom.width", value: 140 }])
         .overrideByName("Issue", [{ id: "custom.width", value: 80 }])
         .overrideByName("Review by (UTC)", [
           { id: "custom.width", value: 230 },

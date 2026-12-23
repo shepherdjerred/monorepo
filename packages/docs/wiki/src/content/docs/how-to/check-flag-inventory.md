@@ -44,6 +44,11 @@ command that fixes each category. A deployment heading's drift badge links to
 its section. Press <kbd>⌘K</kbd> to search deployments and flags across every
 deployment.
 
+To triage default-off and targeted exceptions, open **Review** (`/review`) in
+the sidebar. Filter by lifecycle status, deployment, or overdue deadlines,
+compare live and beta rollout state alongside `whereToTest` instructions and
+linked issues or experiments, and jump directly to a flag's editor.
+
 Changing a managed flag in the UI without updating
 [`managed-flag-inventory.json`](https://github.com/shepherdjerred/monorepo/blob/main/packages/feature-flags/src/managed-flag-inventory.json)
 raises drift on the next reconciliation run.
@@ -56,13 +61,15 @@ brokers `FLAGS_MACHINE_TOKEN` from `flags-auth` when `--machine` is passed. The
 endpoint resolves from `--url`, `FLAGS_URL`, `[flags].url`, or
 `https://flags.tailnet-1a49.ts.net`.
 
-| Command                                          | Purpose                                                                                      |
-| ------------------------------------------------ | -------------------------------------------------------------------------------------------- |
-| `toolkit flags deployments [--json]`             | List every stored deployment, its current revision, and its flag count.                      |
-| `toolkit flags list <deployment> [--json]`       | List keys, types, and `on`/`off`/`targeted` or variant values in `<catalog>/<stage>`.        |
-| `toolkit flags get <deployment> <flag> [--json]` | Print one flag and the deployment's current `revision`.                                      |
-| `toolkit flags diff [--json]`                    | Compare all deployments against the inventory; exits `1` when any key is drifted or invalid. |
-| `toolkit flags apply --file <json> [--machine]`  | Apply a reviewed JSON batch bound to `expectedRevision`; exits `2` on conflict (`409`).      |
+| Command                                                                                 | Purpose                                                                                                       |
+| --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `toolkit flags deployments [--json]`                                                    | List every stored deployment, its current revision, and its flag count.                                       |
+| `toolkit flags list <deployment> [--json]`                                              | List keys, types, and `on`/`off`/`targeted` or variant values in `<catalog>/<stage>`.                         |
+| `toolkit flags get <deployment> <flag> [--json]`                                        | Print one flag and the deployment's current `revision`.                                                       |
+| `toolkit flags diff [--json]`                                                           | Compare all deployments against the inventory; exits `1` when any key is drifted or invalid.                  |
+| `toolkit flags exceptions [--status <status>] [--deployment <id>] [--overdue] [--json]` | List declared default-off exceptions with live/beta state, issue, review date, and `whereToTest`/reason.      |
+| `toolkit flags review [--status <status>] [--deployment <id>] [--overdue] [--json]`     | Alias for `exceptions` that defaults to `--status product_review` unless `--status` or `--overdue` is passed. |
+| `toolkit flags apply --file <json> [--machine]`                                         | Apply a reviewed JSON batch bound to `expectedRevision`; exits `2` on conflict (`409`).                       |
 
 Read the current revision first, then submit an exact JSON file:
 
@@ -90,6 +97,11 @@ invalid flag values; nothing was written:
 `toolkit flags diff` prints one line per dirty deployment (`missing`, `extra`,
 `drift`, and `invalid` keys), followed by an indented line for each schema issue
 in an invalid live value. Fix an invalid value with a reviewed `apply`.
+
+`toolkit flags exceptions --overdue` filters to alerting exceptions
+(`implementing` and `rollout_gated`) whose `reviewBy` date is before today in
+UTC. Run `toolkit flags review` for the ready-for-sign-off (`product_review`)
+queue.
 
 ## 3. Run the snapshot inventory check
 
@@ -140,9 +152,20 @@ the managed inventory fails preflight before mutation.
 ## 5. Plan and apply a declared rollout
 
 Update `packages/feature-flags/src/managed-flag-inventory.json` before changing
-an existing rollout. Keep any non-global boolean's `defaultOffExceptions` scoped
-to its environment with a reason, `AI` issue, enablement criteria, and review
-date (or `noDeployedConsumer: true`).
+an existing rollout. Scope each non-global boolean's `defaultOffExceptions`
+entry to its environment with a lifecycle `status`:
+
+- **Alerting (`implementing`, `rollout_gated`):** require `reason`, an `AI`
+  `issue`, `enableWhen`, and `reviewBy` (plus optional `whereToTest` and
+  `experimentId`). An overdue `reviewBy` date fires
+  `FeatureFlagExceptionReviewOverdue`.
+- **Alert-free (`product_review`, `beta_only`, `parked`, `entitlement`,
+  `no_deployed_consumer`):** require `reason` (and `enableWhen` except on
+  `entitlement`) and do not alert on review dates; omit `reviewBy` on
+  `entitlement` and `no_deployed_consumer`. Transition finished work to
+  `product_review` with `whereToTest` so it surfaces in `/review` and
+  `toolkit flags review`, and remove the exception once the flag defaults on
+  globally.
 
 Preview the selected keys for one deployment:
 

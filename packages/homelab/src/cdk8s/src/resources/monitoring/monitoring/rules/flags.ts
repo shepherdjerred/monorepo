@@ -14,11 +14,11 @@ export function getFlagsRuleGroups(): PrometheusRuleSpecGroups[] {
               "Feature flag {{ $labels.flag }} review is overdue",
             ),
             description: escapePrometheusTemplate(
-              "Default-off exception {{ $labels.issue }} for flag {{ $labels.flag }} in {{ $labels.deployment }} is past its review date. Review the linked Tracker issue and either enable the flag, remove it, or extend the exception.",
+              "Default-off exception {{ $labels.issue }} ({{ $labels.status }}) for flag {{ $labels.flag }} in {{ $labels.deployment }} is past its review date. Review the linked Tracker issue and either enable the flag, remove it, or extend the exception.",
             ),
           },
           expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
-            "time() > max by (deployment, flag, issue) (feature_flag_exception_review_timestamp_seconds)",
+            'time() > max by (deployment, flag, issue, status) (feature_flag_exception_review_timestamp_seconds{status=~"implementing|rollout_gated"})',
           ),
           for: "15m",
           labels: { severity: "warning" },

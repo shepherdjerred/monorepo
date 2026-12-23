@@ -2,21 +2,96 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$defs": {
     "defaultOffException": {
-      "type": "object",
-      "required": ["environment", "reason", "issue", "enableWhen"],
-      "properties": {
-        "environment": { "type": "string", "minLength": 1 },
-        "reason": { "type": "string", "minLength": 1 },
-        "issue": { "type": "string", "pattern": "^AI-[1-9][0-9]*$" },
-        "enableWhen": { "type": "string", "minLength": 1 },
-        "reviewBy": { "type": "string", "format": "date" },
-        "noDeployedConsumer": { "const": true }
-      },
-      "anyOf": [
-        { "required": ["reviewBy"] },
-        { "required": ["noDeployedConsumer"] }
-      ],
-      "additionalProperties": false
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "environment",
+            "status",
+            "reason",
+            "issue",
+            "enableWhen",
+            "reviewBy"
+          ],
+          "properties": {
+            "environment": { "type": "string", "minLength": 1 },
+            "status": { "enum": ["implementing", "rollout_gated"] },
+            "reason": { "type": "string", "minLength": 1 },
+            "issue": { "type": "string", "pattern": "^AI-[1-9][0-9]*$" },
+            "enableWhen": { "type": "string", "minLength": 1 },
+            "reviewBy": { "type": "string", "format": "date" },
+            "whereToTest": { "type": "string", "minLength": 1 },
+            "experimentId": { "type": "string", "format": "uuid" }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["environment", "status", "reason", "enableWhen"],
+          "properties": {
+            "environment": { "type": "string", "minLength": 1 },
+            "status": { "const": "product_review" },
+            "reason": { "type": "string", "minLength": 1 },
+            "enableWhen": { "type": "string", "minLength": 1 },
+            "whereToTest": { "type": "string", "minLength": 1 },
+            "issue": { "type": "string", "pattern": "^AI-[1-9][0-9]*$" },
+            "reviewBy": { "type": "string", "format": "date" },
+            "experimentId": { "type": "string", "format": "uuid" }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["environment", "status", "reason", "enableWhen"],
+          "properties": {
+            "environment": { "type": "string", "minLength": 1 },
+            "status": { "const": "beta_only" },
+            "reason": { "type": "string", "minLength": 1 },
+            "enableWhen": { "type": "string", "minLength": 1 },
+            "issue": { "type": "string", "pattern": "^AI-[1-9][0-9]*$" },
+            "reviewBy": { "type": "string", "format": "date" },
+            "whereToTest": { "type": "string", "minLength": 1 }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["environment", "status", "reason", "enableWhen"],
+          "properties": {
+            "environment": { "type": "string", "minLength": 1 },
+            "status": { "const": "parked" },
+            "reason": { "type": "string", "minLength": 1 },
+            "enableWhen": { "type": "string", "minLength": 1 },
+            "issue": { "type": "string", "pattern": "^AI-[1-9][0-9]*$" },
+            "reviewBy": { "type": "string", "format": "date" }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["environment", "status", "reason"],
+          "properties": {
+            "environment": { "type": "string", "minLength": 1 },
+            "status": { "const": "entitlement" },
+            "reason": { "type": "string", "minLength": 1 },
+            "issue": { "type": "string", "pattern": "^AI-[1-9][0-9]*$" },
+            "enableWhen": { "type": "string", "minLength": 1 }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["environment", "status", "reason", "enableWhen"],
+          "properties": {
+            "environment": { "type": "string", "minLength": 1 },
+            "status": { "const": "no_deployed_consumer" },
+            "reason": { "type": "string", "minLength": 1 },
+            "enableWhen": { "type": "string", "minLength": 1 },
+            "issue": { "type": "string", "pattern": "^AI-[1-9][0-9]*$" }
+          },
+          "additionalProperties": false
+        }
+      ]
     },
     "constraint": {
       "type": "object",

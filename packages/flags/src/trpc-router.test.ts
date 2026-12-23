@@ -1,5 +1,6 @@
 import { createTRPCClient, httpLink, TRPCClientError } from "@trpc/client";
 import { describe, expect, test } from "vitest";
+import { managedFlagInventory } from "@shepherdjerred/feature-flags/managed-flag-inventory.ts";
 import { createFlagsApp } from "./app.test-support.ts";
 import { FlagStore } from "./store.ts";
 import type { AppRouter } from "./trpc-contract.ts";
@@ -74,6 +75,7 @@ describe("flags tRPC management API", () => {
         client({ authorization: "Bearer wrong" }).deployments.list.query(),
       ),
     ).toBe("UNAUTHORIZED");
+    expect(await codeOf(client({}).exceptions.query())).toBe("UNAUTHORIZED");
   });
 
   test("reads deployments, documents, flags and the reports", async () => {
@@ -228,5 +230,89 @@ describe("flags tRPC management API", () => {
         }).deployments.list.query(),
       ),
     ).toBe("FORBIDDEN");
+  });
+});
+
+describe("flags tRPC exceptions API", () => {
+  test("populates metadata.exception and returns live exception states via exceptions.query", async () => {
+    const { store, client } = harness();
+    const api = client(machine);
+    const metadata = await api.deployments.metadata.query({
+      deployment: "scout/prod",
+    });
+    const scoutProdException = managedFlagInventory.flags.find(
+      (flag) =>
+        flag.type === "boolean" &&
+        flag.namespace === "scout" &&
+        flag.defaultOffExceptions?.some(
+          (entry) => entry.environment === "prod",
+        ),
+    );
+    if (scoutProdException === undefined) {
+      throw new Error(
+        "expected at least one scout/prod exception in inventory",
+      );
+    }
+    const scoutProdWithoutException = managedFlagInventory.flags.find(
+      (flag) =>
+        flag.namespace === "scout" &&
+        (flag.type === "variant" ||
+          !flag.defaultOffExceptions?.some(
+            (entry) => entry.environment === "prod",
+          )),
+    );
+    if (scoutProdWithoutException === undefined) {
+      throw new Error(
+        "expected at least one scout/prod flag without a prod exception",
+      );
+    }
+
+    const scoutMeta = metadata.flags.find(
+      (flag) => flag.key === scoutProdException.key,
+    );
+    expect(scoutMeta?.exception).toBeDefined();
+    expect(
+      metadata.flags.find((flag) => flag.key === scoutProdWithoutException.key)
+        ?.exception,
+    ).toBeUndefined();
+
+    const exceptions = await api.exceptions.query();
+    const matched = exceptions.items.find(
+      (item) =>
+        item.deployment === "scout/prod" && item.key === scoutProdException.key,
+    );
+    expect(matched).toMatchObject({
+      deployment: "scout/prod",
+      catalog: "scout",
+      stage: "prod",
+      key: scoutProdException.key,
+      exception: scoutMeta?.exception,
+    });
+    expect(matched?.betaState).not.toBeNull();
+
+    // Turning a declared-exception flag on updates its liveState in `exceptions`.
+    const beforeFlip = revision(store, "scout/prod");
+    expect(
+      await api.deployments.applyFlags.mutate({
+        deployment: "scout/prod",
+        expectedRevision: beforeFlip,
+        flags: [
+          {
+            type: "boolean",
+            key: scoutProdException.key,
+            default: true,
+            rollouts: [],
+          },
+        ],
+      }),
+    ).toEqual({ kind: "saved", revision: beforeFlip + 1 });
+    const afterFlip = await api.exceptions.query();
+    expect(
+      afterFlip.items.find(
+        (item) =>
+          item.deployment === "scout/prod" &&
+          item.key === scoutProdException.key,
+      )?.liveState,
+    ).toBe("on");
   });
 });

@@ -7,6 +7,7 @@ import { createTRPCClient, httpLink, TRPCClientError } from "@trpc/client";
 import { z } from "zod";
 import { FlagsValueSchema } from "@shepherdjerred/feature-flags/flags-wire.ts";
 import type { AppRouter } from "@shepherdjerred/flags/trpc-contract.ts";
+import { runFlagsExceptions } from "./exceptions.ts";
 
 export const DEFAULT_FLAGS_URL = "https://flags.tailnet-1a49.ts.net";
 
@@ -128,40 +129,75 @@ function refused(io: FlagsIo, error: unknown): number {
   return 1;
 }
 
-export async function runFlags(
+export type FlagsOptions = {
+  readonly json: boolean;
+  readonly file: string | undefined;
+  readonly status?: string | undefined;
+  readonly deployment?: string | undefined;
+  readonly overdue?: boolean | undefined;
+  readonly now?: (() => Date) | undefined;
+};
+
+async function dispatchFlagsCommand(
   args: readonly string[],
+  api: FlagsApi,
   io: FlagsIo,
-  options: { readonly json: boolean; readonly file: string | undefined },
+  options: FlagsOptions,
 ): Promise<number> {
   const [command, ...rest] = args;
   const { json } = options;
-  const api = flagsApi(io);
-  try {
-    switch (command) {
-      case "deployments":
-        return await deployments(api, io, json, rest);
-      case "list":
-        return await list(api, io, json, rest);
-      case "get":
-        return await get(api, io, json, rest);
-      case "apply":
-        if (options.file === undefined || rest.length > 0) {
-          usage(io);
-          return 1;
-        }
-        return await applyFlagsFile(api, io, options.file, json);
-      case "diff":
-        return await diff(api, io, json, rest);
-      case undefined:
-      case "--help":
-      case "-h":
-        usage(io);
-        return command === undefined ? 1 : 0;
-      default:
-        io.stderr(`Unknown flags command: ${command}`);
+  switch (command) {
+    case "deployments":
+      return await deployments(api, io, json, rest);
+    case "list":
+      return await list(api, io, json, rest);
+    case "get":
+      return await get(api, io, json, rest);
+    case "apply":
+      if (options.file === undefined || rest.length > 0) {
         usage(io);
         return 1;
-    }
+      }
+      return await applyFlagsFile(api, io, options.file, json);
+    case "diff":
+      return await diff(api, io, json, rest);
+    case "exceptions":
+    case "review":
+      return await runFlagsExceptions({
+        query: () => api.exceptions.query(),
+        stdout: io.stdout,
+        printUsage: () => {
+          usage(io);
+        },
+        validateDeployment: deploymentId,
+        rest,
+        json,
+        status: options.status,
+        deployment: options.deployment,
+        overdue: options.overdue,
+        now: options.now,
+        defaultToProductReview: command === "review",
+      });
+    case undefined:
+    case "--help":
+    case "-h":
+      usage(io);
+      return command === undefined ? 1 : 0;
+    default:
+      io.stderr(`Unknown flags command: ${command}`);
+      usage(io);
+      return 1;
+  }
+}
+
+export async function runFlags(
+  args: readonly string[],
+  io: FlagsIo,
+  options: FlagsOptions,
+): Promise<number> {
+  const api = flagsApi(io);
+  try {
+    return await dispatchFlagsCommand(args, api, io, options);
   } catch (error) {
     if (error instanceof TRPCClientError) return refused(io, error);
     io.stderr(error instanceof Error ? error.message : "flags command failed");
@@ -175,7 +211,9 @@ function usage(io: FlagsIo): void {
   toolkit flags list <deployment> [--json]
   toolkit flags get <deployment> <flag> [--json]
   toolkit flags apply --file <reviewed-json> [--json] [--machine]
-  toolkit flags diff [--json]`);
+  toolkit flags diff [--json]
+  toolkit flags exceptions [--status <status>] [--deployment <id>] [--overdue] [--json]
+  toolkit flags review [--status <status>] [--deployment <id>] [--overdue] [--json]`);
 }
 
 async function deployments(

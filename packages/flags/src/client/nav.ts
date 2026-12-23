@@ -1,6 +1,7 @@
 import {
   ArchiveIcon,
   BoxIcon,
+  ClipboardCheckIcon,
   FlaskConicalIcon,
   GitCompareArrowsIcon,
   LayoutGridIcon,
@@ -9,7 +10,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-export type View = "home" | "compare" | "drift" | "archive";
+export type View = "home" | "compare" | "drift" | "review" | "archive";
 
 export const VIEWS: readonly {
   readonly view: View;
@@ -25,6 +26,12 @@ export const VIEWS: readonly {
     icon: GitCompareArrowsIcon,
   },
   { view: "drift", label: "Drift", href: "/drift", icon: RadarIcon },
+  {
+    view: "review",
+    label: "Review",
+    href: "/review",
+    icon: ClipboardCheckIcon,
+  },
   { view: "archive", label: "Archived", href: "/archive", icon: ArchiveIcon },
 ];
 
@@ -44,6 +51,9 @@ export function viewTitle(view: View): string {
     }
     case "drift": {
       return "Drift · Flags";
+    }
+    case "review": {
+      return "Review · Flags";
     }
     case "archive": {
       return "Archived · Flags";

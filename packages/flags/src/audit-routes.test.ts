@@ -8,9 +8,11 @@ import type { FlagValue } from "@shepherdjerred/feature-flags/evaluate.ts";
 import { retiredKeysForDeployment } from "@shepherdjerred/feature-flags/flags-reconcile.ts";
 import {
   FlagsArchiveResponseSchema,
+  FlagsExceptionsResponseSchema,
   FlagsHistoryResponseSchema,
   FlagsMetadataResponseSchema,
 } from "@shepherdjerred/feature-flags/flags-wire.ts";
+import { managedFlagInventory } from "@shepherdjerred/feature-flags/managed-flag-inventory.ts";
 import { projectDeploymentFlags } from "@shepherdjerred/feature-flags/project-deployment.ts";
 import { createFlagsEvaluationApp } from "./app.ts";
 import { createFlagsApp } from "./app.test-support.ts";
@@ -187,6 +189,64 @@ test("operator apply, history, metadata bases, machine retire and archive", asyn
       lastChangedAt: null,
       lastChangedBy: null,
     });
+    const scoutProdException = managedFlagInventory.flags.find(
+      (flag) =>
+        flag.type === "boolean" &&
+        flag.namespace === "scout" &&
+        flag.defaultOffExceptions?.some(
+          (entry) => entry.environment === "prod",
+        ),
+    );
+    if (scoutProdException === undefined) {
+      throw new Error(
+        "expected at least one scout/prod exception in inventory",
+      );
+    }
+    expect(byKey.get(scoutProdException.key)?.exception).toMatchObject({
+      status: expect.any(String),
+      reason: expect.any(String),
+    });
+    const scoutProdWithoutException = managedFlagInventory.flags.find(
+      (flag) =>
+        flag.namespace === "scout" &&
+        (flag.type === "variant" ||
+          !flag.defaultOffExceptions?.some(
+            (entry) => entry.environment === "prod",
+          )),
+    );
+    if (scoutProdWithoutException === undefined) {
+      throw new Error(
+        "expected at least one scout/prod flag without a prod exception",
+      );
+    }
+    expect(byKey.get(scoutProdWithoutException.key)?.exception).toBeUndefined();
+
+    const exceptionsResponse = await app.request("/v1/exceptions", {
+      headers: machineHeaders,
+    });
+    expect(exceptionsResponse.status).toBe(200);
+    const exceptions = FlagsExceptionsResponseSchema.parse(
+      await exceptionsResponse.json(),
+    );
+    const scoutExceptionItem = exceptions.items.find(
+      (item) =>
+        item.deployment === "scout/prod" && item.key === scoutProdException.key,
+    );
+    expect(scoutExceptionItem).toMatchObject({
+      deployment: "scout/prod",
+      catalog: "scout",
+      stage: "prod",
+      key: scoutProdException.key,
+      owner: scoutProdException.owner,
+      purpose: scoutProdException.purpose,
+    });
+    expect(scoutExceptionItem?.betaState).not.toBeNull();
+    const betaOrProdOnlyItem = exceptions.items.find(
+      (item) => item.stage === "beta",
+    );
+    if (betaOrProdOnlyItem !== undefined) {
+      expect(betaOrProdOnlyItem.betaState).toBeNull();
+    }
 
     const retired = await app.request("/v1/deployments/scout/prod/retire", {
       method: "POST",
@@ -237,7 +297,7 @@ test("operator apply, history, metadata bases, machine retire and archive", asyn
     );
 
     const rendered = await metrics.registry.metrics();
-    for (const route of ["history", "metadata", "archive"]) {
+    for (const route of ["history", "metadata", "archive", "exceptions"]) {
       expect(rendered).toContain(
         `surface="management",api="rest",route="${route}",status="200",service="flags"`,
       );
@@ -307,6 +367,8 @@ test("history validates its page query and 404s an unknown deployment", async ()
     expect(metadata.status).toBe(404);
     const anonymous = await app.request("/v1/archive");
     expect(anonymous.status).toBe(401);
+    const anonymousExceptions = await app.request("/v1/exceptions");
+    expect(anonymousExceptions.status).toBe(401);
   } finally {
     store.close();
   }
@@ -318,6 +380,7 @@ test("the evaluation app does not mount the audit views", async () => {
     const evaluation = createFlagsEvaluationApp({ store });
     for (const route of [
       "/v1/archive",
+      "/v1/exceptions",
       "/v1/deployments/scout/prod/metadata",
       "/v1/deployments/scout/prod/flags/dares_enabled/history",
     ]) {

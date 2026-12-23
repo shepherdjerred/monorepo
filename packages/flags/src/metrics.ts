@@ -21,6 +21,7 @@ export type FlagsRouteLabel =
   | "history"
   | "metadata"
   | "archive"
+  | "exceptions"
   | "usage"
   | "other";
 
@@ -57,6 +58,7 @@ const EXACT_MANAGEMENT_ROUTES: Readonly<Record<string, FlagsRouteLabel>> = {
   "/v1/deployments": "deployments",
   "/v1/diff": "diff",
   "/v1/archive": "archive",
+  "/v1/exceptions": "exceptions",
   "/v1/usage": "usage",
 };
 

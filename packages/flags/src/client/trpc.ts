@@ -22,3 +22,4 @@ export type FlagsMetadata = FlagsOutputs["deployments"]["metadata"];
 export type FlagsArchive = FlagsOutputs["archive"];
 export type FlagsDrift = FlagsOutputs["diff"];
 export type FlagsUsage = FlagsOutputs["usage"];
+export type FlagsExceptions = FlagsOutputs["exceptions"];

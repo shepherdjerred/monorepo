@@ -2,6 +2,7 @@ import {
   flagDeploymentForSelector,
   type FlagDeployment,
 } from "@shepherdjerred/feature-flags/deployments.ts";
+import { isAlertingException } from "@shepherdjerred/feature-flags/exception-status.ts";
 import {
   compareDeploymentFlags,
   fetchFlagsDeploymentSnapshot,
@@ -10,6 +11,7 @@ import {
 import {
   managedFlagInventory,
   materializeManagedNamespaceEnvironment,
+  type DefaultOffException,
   type ManagedFlag,
   type ManagedFlagInventory,
 } from "@shepherdjerred/feature-flags/managed-flag-inventory.ts";
@@ -25,6 +27,105 @@ const SNAPSHOT_TIMEOUT_MS = 4000;
 
 function isFlagEnabled(flag: ManagedFlag): boolean {
   return flag.type === "variant" || classifyManagedBoolean(flag) !== "off";
+}
+
+function exceptionReviewBy(entry: DefaultOffException): string | undefined {
+  return "reviewBy" in entry ? entry.reviewBy : undefined;
+}
+
+function exceptionWhereToTest(entry: DefaultOffException): string | undefined {
+  return "whereToTest" in entry ? entry.whereToTest : undefined;
+}
+
+function exceptionExperimentId(entry: DefaultOffException): string | undefined {
+  return "experimentId" in entry ? entry.experimentId : undefined;
+}
+
+type ExceptionCounters = {
+  defaultOffExceptionsCount: number;
+  overdueExceptionsCount: number;
+  productReviewCount: number;
+  implementingCount: number;
+  rolloutGatedCount: number;
+};
+
+function accumulateExceptionCounts(
+  exceptions: readonly DefaultOffException[],
+  todayIso: string,
+  counters: ExceptionCounters,
+): void {
+  counters.defaultOffExceptionsCount += exceptions.length;
+  for (const ex of exceptions) {
+    switch (ex.status) {
+      case "product_review":
+        counters.productReviewCount += 1;
+        break;
+      case "implementing":
+        counters.implementingCount += 1;
+        break;
+      case "rollout_gated":
+        counters.rolloutGatedCount += 1;
+        break;
+      case "beta_only":
+      case "parked":
+      case "entitlement":
+      case "no_deployed_consumer":
+        break;
+    }
+    const reviewDate = exceptionReviewBy(ex);
+    if (
+      reviewDate !== undefined &&
+      reviewDate < todayIso &&
+      isAlertingException(ex)
+    ) {
+      counters.overdueExceptionsCount += 1;
+    }
+  }
+}
+
+function summarizeFlagExceptionFields(
+  exceptions: readonly DefaultOffException[],
+): Pick<
+  FlagsFacet["flags"][number],
+  | "defaultOffReason"
+  | "reviewBy"
+  | "exceptionStatus"
+  | "issue"
+  | "whereToTest"
+  | "experimentId"
+> {
+  const primary =
+    exceptions.find((ex) => ex.environment === "prod") ?? exceptions[0];
+  const alertingReviewDates = exceptions
+    .flatMap((ex) => {
+      const reviewDate = exceptionReviewBy(ex);
+      return reviewDate !== undefined && isAlertingException(ex)
+        ? [reviewDate]
+        : [];
+    })
+    .toSorted((a, b) => a.localeCompare(b));
+  const allReviewDates = exceptions
+    .flatMap((ex) => {
+      const reviewDate = exceptionReviewBy(ex);
+      return reviewDate === undefined ? [] : [reviewDate];
+    })
+    .toSorted((a, b) => a.localeCompare(b));
+  const reviewBy = alertingReviewDates[0] ?? allReviewDates[0];
+  const defaultOffReason = primary?.reason;
+  const exceptionStatus = primary?.status;
+  const issue = primary?.issue;
+  const whereToTest =
+    primary === undefined ? undefined : exceptionWhereToTest(primary);
+  const experimentId =
+    primary === undefined ? undefined : exceptionExperimentId(primary);
+  return {
+    ...(defaultOffReason === undefined ? {} : { defaultOffReason }),
+    ...(reviewBy === undefined ? {} : { reviewBy }),
+    ...(exceptionStatus === undefined ? {} : { exceptionStatus }),
+    ...(issue === undefined ? {} : { issue }),
+    ...(whereToTest === undefined ? {} : { whereToTest }),
+    ...(experimentId === undefined ? {} : { experimentId }),
+  };
 }
 
 async function evaluateDeployment(input: {
@@ -109,42 +210,30 @@ export async function collectFlagsFacet(options?: {
 
   let prodEnabledCount = 0;
   let betaEnabledCount = 0;
-  let defaultOffExceptionsCount = 0;
-  let overdueExceptionsCount = 0;
+  const counters: ExceptionCounters = {
+    defaultOffExceptionsCount: 0,
+    overdueExceptionsCount: 0,
+    productReviewCount: 0,
+    implementingCount: 0,
+    rolloutGatedCount: 0,
+  };
 
   const flags: FlagsFacet["flags"] = inventory.flags.map((flag) => {
-    const prodFlag = prodByKey.get(flag.key) ?? flag;
-    const betaFlag = betaByKey.get(flag.key) ?? flag;
-    const prodEnabled = isFlagEnabled(prodFlag);
-    const betaEnabled = isFlagEnabled(betaFlag);
-    if (prodEnabled) {
-      prodEnabledCount += 1;
-    }
-    if (betaEnabled) {
-      betaEnabledCount += 1;
-    }
+    const prodEnabled = isFlagEnabled(prodByKey.get(flag.key) ?? flag);
+    const betaEnabled = isFlagEnabled(betaByKey.get(flag.key) ?? flag);
+    if (prodEnabled) prodEnabledCount += 1;
+    if (betaEnabled) betaEnabledCount += 1;
 
     const exceptions =
       flag.type === "boolean" ? (flag.defaultOffExceptions ?? []) : [];
-    defaultOffExceptionsCount += exceptions.length;
-    for (const ex of exceptions) {
-      if (ex.reviewBy !== undefined && ex.reviewBy < todayIso) {
-        overdueExceptionsCount += 1;
-      }
-    }
-    const reviewDates = exceptions
-      .flatMap((ex) => (ex.reviewBy === undefined ? [] : [ex.reviewBy]))
-      .sort((a, b) => a.localeCompare(b));
-    const earliestReviewBy = reviewDates[0];
-    const firstReason = exceptions[0]?.reason;
+    accumulateExceptionCounts(exceptions, todayIso, counters);
 
     return {
       namespace: flag.namespace,
       key: flag.key,
       prodEnabled,
       betaEnabled,
-      ...(firstReason === undefined ? {} : { defaultOffReason: firstReason }),
-      ...(earliestReviewBy === undefined ? {} : { reviewBy: earliestReviewBy }),
+      ...summarizeFlagExceptionFields(exceptions),
     };
   });
 
@@ -153,8 +242,7 @@ export async function collectFlagsFacet(options?: {
       totalFlags: inventory.flags.length,
       prodEnabledCount,
       betaEnabledCount,
-      defaultOffExceptionsCount,
-      overdueExceptionsCount,
+      ...counters,
       namespaces: inventory.namespaces.map((ns) => ({
         namespace: ns.key,
         name: ns.name,
@@ -208,8 +296,7 @@ export async function collectFlagsFacet(options?: {
     totalFlags: inventory.flags.length,
     prodEnabledCount,
     betaEnabledCount,
-    defaultOffExceptionsCount,
-    overdueExceptionsCount,
+    ...counters,
     namespaces,
     flags,
   };

@@ -211,8 +211,19 @@ describe("renderProductServiceView (Flags, Bugsink, Golink, Scout)", () => {
                 key: "legacy-kill-switch",
                 prodEnabled: false,
                 betaEnabled: false,
+                exceptionStatus: "implementing" as const,
+                issue: "AI-901",
                 defaultOffReason: "Kill switch pending cleanup",
                 reviewBy: "2020-01-01",
+              },
+              {
+                namespace: "legacy",
+                key: "legacy-parked-flag",
+                prodEnabled: false,
+                betaEnabled: false,
+                exceptionStatus: "parked" as const,
+                defaultOffReason: "Paused until v2 migration",
+                reviewBy: "2020-02-02",
               },
             ],
           };
@@ -234,14 +245,22 @@ describe("renderProductServiceView (Flags, Bugsink, Golink, Scout)", () => {
       expect(html).toContain("Prod enabled");
       expect(html).toContain("Beta enabled");
       expect(html).toContain("Default-off exceptions");
+      expect(html).toContain("Product review");
+      expect(html).toContain("Implementing");
       expect(html).toContain("Overdue exceptions");
       expect(html).toContain("Rollout mix across managed flags");
       expect(html).toContain("Drift");
       expect(html).toContain("Missing");
       expect(html).toContain("scout-experimental-voice-recap");
+      expect(html).toContain("Rollout gated");
       expect(html).toContain("Validating Opus TTS budget in scout-beta first");
       expect(html).toContain("! Review by 2026-12-15");
+      expect(html).toContain("scout-match-timeline-preview");
+      expect(html).toContain("https://beta.scout.sjer.red/matches");
       expect(html).toContain("✕ Overdue (2020-01-01)");
+      expect(html).toContain("Parked");
+      expect(html).toContain("Review by 2020-02-02");
+      expect(html).not.toContain("✕ Overdue (2020-02-02)");
     } finally {
       nowSpy.mockRestore();
     }

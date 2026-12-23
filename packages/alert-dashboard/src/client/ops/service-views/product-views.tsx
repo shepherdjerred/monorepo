@@ -1,15 +1,12 @@
 import {
   ButtonLink,
   DataTable,
-  type DataTableColumn,
   Section,
   StackedMeter,
   StatusMatrix,
   type StatusMatrixCell,
-  Chip,
   buildCrossOriginHref,
 } from "@shepherdjerred/console-ui";
-import { Temporal } from "@js-temporal/polyfill";
 import type {
   FlagsFlagSummary,
   FlagsNamespaceStatus,
@@ -23,6 +20,10 @@ import { ExternalLinkIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import {
+  FLAGS_INVENTORY_COLUMNS,
+  matchesFlagState,
+} from "./flags-inventory-columns.tsx";
+import {
   BugsinkServiceView,
   ScoutServiceView,
 } from "./product-analytics-views.tsx";
@@ -30,12 +31,7 @@ import {
   GolinkServiceView,
   renderSimpleProductAppView,
 } from "./product-app-views.tsx";
-import {
-  FacetSection,
-  kpi,
-  PresetGrid,
-  txtCol,
-} from "./product-view-helpers.tsx";
+import { FacetSection, kpi, PresetGrid } from "./product-view-helpers.tsx";
 import { MetricStrip } from "#client/ops/ops-ui.tsx";
 import type { SeriesRange } from "#shared/ops-schema";
 import "#styles/product.css";
@@ -50,95 +46,6 @@ function mapFlagsCell(status: FlagsNamespaceStatus): StatusMatrixCell {
       return { status: "missing", label: "Missing" };
     case "unknown":
       return { status: "warning", label: "Unavailable" };
-  }
-}
-
-function isReviewOverdue(reviewBy: string): boolean {
-  try {
-    return (
-      Temporal.PlainDate.compare(
-        Temporal.PlainDate.from(reviewBy),
-        Temporal.Now.plainDateISO(),
-      ) < 0
-    );
-  } catch {
-    return false;
-  }
-}
-
-function enabledPill(enabled: boolean): React.JSX.Element {
-  return (
-    <Chip {...(enabled ? { severity: "ok" as const } : {})}>
-      {enabled ? "✓ Enabled" : "— Off"}
-    </Chip>
-  );
-}
-
-const FLAGS_INVENTORY_COLUMNS: readonly DataTableColumn<FlagsFlagSummary>[] = [
-  txtCol(
-    "key",
-    "Flag key",
-    (f) => <span className="mono">{f.key}</span>,
-    (f) => f.key,
-  ),
-  txtCol(
-    "namespace",
-    "Namespace",
-    (f) => <span className="mono">{f.namespace}</span>,
-    (f) => f.namespace,
-  ),
-  txtCol(
-    "prod",
-    "Prod",
-    (f) => enabledPill(f.prodEnabled),
-    (f) => (f.prodEnabled ? 1 : 0),
-  ),
-  txtCol(
-    "beta",
-    "Beta",
-    (f) => enabledPill(f.betaEnabled),
-    (f) => (f.betaEnabled ? 1 : 0),
-  ),
-  txtCol(
-    "exception",
-    "Default-off exception & review",
-    (f) => {
-      if (f.defaultOffReason === undefined && f.reviewBy === undefined) {
-        return <span className="muted">—</span>;
-      }
-      const overdue = f.reviewBy !== undefined && isReviewOverdue(f.reviewBy);
-      return (
-        <div className="product-cell-stack">
-          {f.defaultOffReason === undefined ? null : (
-            <span className="product-cell-primary">{f.defaultOffReason}</span>
-          )}
-          {f.reviewBy === undefined ? null : (
-            <Chip severity={overdue ? "error" : "warning"}>
-              {overdue
-                ? `✕ Overdue (${f.reviewBy})`
-                : `! Review by ${f.reviewBy}`}
-            </Chip>
-          )}
-        </div>
-      );
-    },
-    (f) => f.reviewBy ?? f.defaultOffReason ?? null,
-  ),
-];
-
-function matchesFlagState(
-  flag: FlagsFlagSummary,
-  stateFilter: string,
-): boolean {
-  switch (stateFilter) {
-    case "prod-on":
-      return flag.prodEnabled;
-    case "beta-only":
-      return !flag.prodEnabled && flag.betaEnabled;
-    case "default-off":
-      return !flag.prodEnabled || flag.defaultOffReason !== undefined;
-    default:
-      return true;
   }
 }
 
@@ -166,8 +73,10 @@ function FlagsInventorySection(props: {
       rowKey={(f) => `${f.namespace}:${f.key}`}
       columns={FLAGS_INVENTORY_COLUMNS}
       defaultSort={{ key: "key", direction: "ascending" }}
-      searchPlaceholder="Search flag key, namespace, or exception reason…"
-      searchText={(f) => `${f.namespace} ${f.key} ${f.defaultOffReason ?? ""}`}
+      searchPlaceholder="Search flag key, namespace, status, issue, or reason…"
+      searchText={(f) =>
+        `${f.namespace} ${f.key} ${f.exceptionStatus ?? ""} ${f.issue ?? ""} ${f.whereToTest ?? ""} ${f.defaultOffReason ?? ""}`
+      }
       filters={[
         {
           key: "state",
@@ -179,6 +88,12 @@ function FlagsInventorySection(props: {
             { value: "prod-on", label: "Prod on" },
             { value: "beta-only", label: "Beta only" },
             { value: "default-off", label: "Default-off" },
+            { value: "product_review", label: "Product review" },
+            { value: "implementing", label: "Implementing" },
+            { value: "rollout_gated", label: "Rollout gated" },
+            { value: "beta_only", label: "Beta-only exception" },
+            { value: "parked", label: "Parked" },
+            { value: "entitlement", label: "Entitlement" },
           ],
         },
         {
@@ -216,6 +131,8 @@ function FlagsServiceView({
             flags.totalFlags -
               Math.max(flags.prodEnabledCount, flags.betaEnabledCount),
           );
+          const productReviewCount = flags.productReviewCount ?? 0;
+          const implementingCount = flags.implementingCount ?? 0;
           const kpis: readonly Metric[] = [
             kpi("flags.total", "Total flags", flags.totalFlags),
             kpi("flags.prod", "Prod enabled", flags.prodEnabledCount),
@@ -226,6 +143,10 @@ function FlagsServiceView({
               flags.defaultOffExceptionsCount,
               { severity: flags.defaultOffExceptionsCount > 0 ? "info" : "ok" },
             ),
+            kpi("flags.productReview", "Product review", productReviewCount, {
+              severity: productReviewCount > 0 ? "info" : "ok",
+            }),
+            kpi("flags.implementing", "Implementing", implementingCount),
             kpi(
               "flags.overdue",
               "Overdue exceptions",

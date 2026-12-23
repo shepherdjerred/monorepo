@@ -12,6 +12,7 @@ import {
 import type { FlagValueKeyIssue } from "@shepherdjerred/feature-flags/flag-write-validation.ts";
 import {
   FlagsArchiveResponseSchema,
+  FlagsExceptionsResponseSchema,
   FlagsHistoryResponseSchema,
   FlagsMetadataResponseSchema,
   FlagsUsageResponseSchema,
@@ -19,7 +20,12 @@ import {
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { actorOf } from "./audit-routes.ts";
-import { archiveView, historyView, metadataView } from "./audit-views.ts";
+import {
+  archiveView,
+  exceptionsView,
+  historyView,
+  metadataView,
+} from "./audit-views.ts";
 import { principalOf } from "./auth.ts";
 import {
   ApplyBodySchema,
@@ -259,6 +265,10 @@ export const flagsRouter = router({
   archive: operatorProcedure
     .output(FlagsArchiveResponseSchema)
     .query(({ ctx }) => archiveView(ctx.store)),
+  /** Declared default-off / targeted exceptions across every active deployment. */
+  exceptions: operatorProcedure
+    .output(FlagsExceptionsResponseSchema)
+    .query(({ ctx }) => exceptionsView(ctx.store)),
 });
 
 export type FlagsRouter = typeof flagsRouter;

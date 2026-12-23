@@ -4,24 +4,30 @@ import {
   FigureStrip,
   FilterBar,
   Section,
+  Select,
   State,
   type Figure,
+  type PickerOptions,
   type ThemeStore,
 } from "@shepherdjerred/console-ui";
 import type { FlagValue } from "@shepherdjerred/feature-flags/evaluate.ts";
+import type { FlagsExceptionMetadata } from "@shepherdjerred/feature-flags/flags-wire.ts";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { useDeployments, useDocument } from "./api.ts";
 import { DeploymentHeading } from "./deployment-heading.tsx";
 import { Editor } from "./editor.tsx";
 import { FlagTable } from "./flag-table.tsx";
-import { useArchive, useFlagMetadata } from "./management-api.ts";
+import {
+  useArchive,
+  useFlagExceptions,
+  useFlagMetadata,
+} from "./management-api.ts";
 import {
   deploymentPath,
   filterFlags,
   flagState,
   pageTitle,
-  searchSuffix,
   splitDeploymentId,
 } from "./model.ts";
 import { viewOf, viewTitle } from "./nav.ts";
@@ -33,6 +39,7 @@ import {
   useDeploymentSearch,
   usePathname,
   useSearchText,
+  useUpdateSearch,
 } from "./router.tsx";
 import { FlagsShell, renderRouterLink } from "./shell.tsx";
 import { ThemeContext } from "./theme-context.ts";
@@ -40,8 +47,20 @@ import { ArchivePage, archivedCount } from "./views/archive-page.tsx";
 import { ComparePage } from "./views/compare-page.tsx";
 import { itemCount, totalCounts } from "./views/drift-model.ts";
 import { DriftPage } from "./views/drift-page.tsx";
-import { descriptionsOf } from "./views/flag-meta.tsx";
+import { descriptionsOf, exceptionsOf } from "./views/flag-meta.tsx";
 import { HomePage } from "./views/home-page.tsx";
+import {
+  EXCEPTION_STATUS_LABEL,
+  EXCEPTION_STATUS_ORDER,
+  actionableCount,
+  deploymentSearchSuffix,
+  exceptionSearchText,
+  isActionableException,
+  matchesDeploymentStatusFilter,
+  parseDeploymentStatusFilter,
+  type DeploymentStatusFilter,
+} from "./views/review-model.ts";
+import { ReviewPage } from "./views/review-page.tsx";
 import { useDrift } from "./views/views-api.ts";
 
 /** The navigation, the palette and the tab title around every page. */
@@ -53,6 +72,12 @@ function Shell({ theme }: { theme: ThemeStore }) {
   const driftCount = Loaded.getOrElse(
     Loaded.map(Loaded.fromQuery(useDrift()), (drift) =>
       itemCount(totalCounts(drift.deployments)),
+    ),
+    undefined,
+  );
+  const reviewCount = Loaded.getOrElse(
+    Loaded.map(Loaded.fromQuery(useFlagExceptions()), (exceptions) =>
+      actionableCount(exceptions.items),
     ),
     undefined,
   );
@@ -73,6 +98,7 @@ function Shell({ theme }: { theme: ThemeStore }) {
     route,
     view,
     driftCount,
+    reviewCount,
     archivedCount: retiredCount,
     status:
       deployments.status === "loading" ? "Loading deployments…" : undefined,
@@ -119,6 +145,57 @@ function flagFigures(flags: readonly FlagValue[]): Figure[] {
   ];
 }
 
+function flagSearchHaystack(
+  description: string | undefined,
+  exception: FlagsExceptionMetadata | undefined,
+): string | undefined {
+  const parts = [
+    description,
+    exception === undefined ? undefined : exceptionSearchText(exception),
+  ].filter((part): boolean => part !== undefined && part.length > 0);
+  return parts.length === 0 ? undefined : parts.join(" ");
+}
+
+function deploymentStatusOptions(
+  flags: readonly FlagValue[],
+  exceptions: ReadonlyMap<string, FlagsExceptionMetadata>,
+  selected: DeploymentStatusFilter,
+): PickerOptions {
+  const matched = flags.flatMap((flag) => {
+    const exception = exceptions.get(flag.key);
+    return exception === undefined ? [] : [exception];
+  });
+  const actionable = matched.filter((exception) =>
+    isActionableException(exception),
+  ).length;
+  const byStatus = EXCEPTION_STATUS_ORDER.flatMap((status) => {
+    const count = matched.filter(
+      (exception) => exception.status === status,
+    ).length;
+    return selected === status || count > 0
+      ? [
+          {
+            value: status,
+            label: EXCEPTION_STATUS_LABEL[status],
+            detail: String(count),
+          },
+        ]
+      : [];
+  });
+  return [
+    { value: "all", label: "All flags", detail: String(flags.length) },
+    {
+      value: "with_exception",
+      label: "With exception",
+      detail: String(matched.length),
+    },
+    { value: "actionable", label: "Actionable", detail: String(actionable) },
+    ...(byStatus.length === 0
+      ? []
+      : [{ label: "Lifecycle status", options: byStatus }]),
+  ];
+}
+
 function Deployment({
   catalog,
   stage,
@@ -129,14 +206,17 @@ function Deployment({
   flagKey: string | undefined;
 }) {
   const documentQuery = useDocument(catalog, stage);
-  const descriptions = descriptionsOf(
-    Loaded.getOrElse(
-      Loaded.fromQuery(useFlagMetadata(catalog, stage)),
-      undefined,
-    )?.flags,
-  );
-  const [query, search] = useSearchText("q", useDeploymentSearch().q ?? "");
-  const backTo = `${deploymentPath(catalog, stage)}${searchSuffix(query)}`;
+  const metadataFlags = Loaded.getOrElse(
+    Loaded.fromQuery(useFlagMetadata(catalog, stage)),
+    undefined,
+  )?.flags;
+  const descriptions = descriptionsOf(metadataFlags);
+  const exceptions = exceptionsOf(metadataFlags);
+  const searchState = useDeploymentSearch();
+  const updateSearch = useUpdateSearch();
+  const [query, search] = useSearchText("q", searchState.q ?? "");
+  const statusFilter = parseDeploymentStatusFilter(searchState.status);
+  const backTo = `${deploymentPath(catalog, stage)}${deploymentSearchSuffix(query, statusFilter)}`;
   const lead =
     flagKey === undefined ? undefined : (
       <BackLink
@@ -145,6 +225,13 @@ function Deployment({
         renderLink={renderRouterLink(undefined)}
       />
     );
+  function setStatusFilter(next: string): void {
+    const parsed = parseDeploymentStatusFilter(next);
+    updateSearch(
+      { status: parsed === "all" ? undefined : parsed },
+      { replace: true },
+    );
+  }
   return (
     <LoadingBlock
       values={{ document: Loaded.fromQuery(documentQuery) }}
@@ -175,9 +262,16 @@ function Deployment({
           ? splitDeploymentId(document.id)
           : { catalog, stage };
         const flags = document.flags;
-        const shown = filterFlags(flags, query, (flag) =>
-          descriptions.get(flag.key),
+        const byStatus = flags.filter((flag) =>
+          matchesDeploymentStatusFilter(exceptions.get(flag.key), statusFilter),
         );
+        const shown = filterFlags(byStatus, query, (flag) =>
+          flagSearchHaystack(
+            descriptions.get(flag.key),
+            exceptions.get(flag.key),
+          ),
+        );
+        const showStatusSelect = exceptions.size > 0 || statusFilter !== "all";
 
         return (
           <main id="main" className="fl-deployment">
@@ -203,6 +297,20 @@ function Deployment({
                       placeholder: "Filter flags by key or description",
                       onChange: search,
                     }}
+                    filters={
+                      showStatusSelect ? (
+                        <Select
+                          label="Lifecycle status"
+                          value={statusFilter}
+                          onValueChange={setStatusFilter}
+                          options={deploymentStatusOptions(
+                            flags,
+                            exceptions,
+                            statusFilter,
+                          )}
+                        />
+                      ) : undefined
+                    }
                     count={{
                       shown: shown.length,
                       total: flags.length,
@@ -210,15 +318,21 @@ function Deployment({
                     }}
                   />
                   {shown.length === 0 ? (
-                    <State kind="empty">No flags match “{query.trim()}”.</State>
+                    <State kind="empty">
+                      {query.trim().length > 0
+                        ? `No flags match “${query.trim()}”.`
+                        : "No flags match the selected status."}
+                    </State>
                   ) : (
                     <FlagTable
                       catalog={listed.catalog}
                       stage={listed.stage}
                       flags={shown}
                       descriptions={descriptions}
+                      exceptions={exceptions}
                       selectedKey={loading ? undefined : flagKey}
                       query={query}
+                      statusFilter={statusFilter}
                     />
                   )}
                 </Section>
@@ -264,6 +378,7 @@ export function createFlagsAppRouter(
       home: () => <HomePage />,
       compare: () => <ComparePage />,
       drift: () => <DriftPage />,
+      review: () => <ReviewPage />,
       archive: () => <ArchivePage />,
       deployment: () => <DeploymentPage />,
     },
