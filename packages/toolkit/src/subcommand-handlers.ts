@@ -102,6 +102,13 @@ export const SUBCOMMAND_HANDLERS = new Map<
   ],
   ["mc", () => import("./handlers/mc.ts").then((m) => m.handleMcCommand)],
   [
+    "monarch",
+    () =>
+      import("./commands/monarch/handler.ts").then(
+        (m) => m.handleMonarchCommand,
+      ),
+  ],
+  [
     "share",
     () =>
       import("./commands/share/handler.ts").then((m) => m.handleShareCommand),
