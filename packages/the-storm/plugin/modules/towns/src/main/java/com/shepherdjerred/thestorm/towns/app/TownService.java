@@ -40,11 +40,18 @@ public final class TownService {
   private final Claiming claiming;
   private final OwnerLevels levels;
   private final TownMilestoneHub milestones = new TownMilestoneHub();
+  private final GuestService guests;
 
   public TownService(Settling settling, Claiming claiming, OwnerLevels levels) {
     this.settling = settling;
     this.claiming = claiming;
     this.levels = levels;
+    this.guests = new GuestService(settling);
+  }
+
+  /** Guest passes and alliances. */
+  public GuestService guests() {
+    return guests;
   }
 
   public Settling settling() {

@@ -99,6 +99,13 @@ public final class Explanations {
           TownsCopy.explainTownTooMuchLand(claims, player, limit);
       case TownProblem.TargetInCamp(var player) -> TownsCopy.explainTownTargetInCamp(player);
       case TownProblem.NotHistorical(var town) -> TownsCopy.explainTownNotHistorical(town);
+      case TownProblem.CannotManageGuests(var role) ->
+          TownsCopy.explainTownCannotManageGuests(article(role));
+      case TownProblem.AlreadyGuest(var player) -> TownsCopy.explainTownAlreadyGuest(player);
+      case TownProblem.NotGuest(var player) -> TownsCopy.explainTownNotGuest(player);
+      case TownProblem.AlreadyAllied(var town) -> TownsCopy.explainTownAlreadyAllied(town);
+      case TownProblem.NoAlliance(var town) -> TownsCopy.explainTownNoAlliance(town);
+      case TownProblem.AlliancePending(var town) -> TownsCopy.explainTownAlliancePending(town);
     };
   }
 

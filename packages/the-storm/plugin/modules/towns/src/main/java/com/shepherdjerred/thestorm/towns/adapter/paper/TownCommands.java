@@ -2,6 +2,8 @@ package com.shepherdjerred.thestorm.towns.adapter.paper;
 
 import static com.mojang.brigadier.arguments.BoolArgumentType.bool;
 import static com.mojang.brigadier.arguments.BoolArgumentType.getBool;
+import static com.mojang.brigadier.arguments.IntegerArgumentType.getInteger;
+import static com.mojang.brigadier.arguments.IntegerArgumentType.integer;
 import static com.mojang.brigadier.arguments.StringArgumentType.getString;
 import static com.mojang.brigadier.arguments.StringArgumentType.word;
 
@@ -141,7 +143,8 @@ final class TownCommands {
       Services runtime,
       AutoClaim autoClaim,
       ClaimBorderView borders,
-      TownAdminCommands admin) {}
+      TownAdminCommands admin,
+      GuestCommands guests) {}
 
   TownCommands(TownService towns, TownsState state, Parts parts) {
     this.towns = towns;
@@ -179,17 +182,13 @@ final class TownCommands {
     parts.members().attach(town);
     parts.treasuryCommands().attach(town);
     parts.admin().attach(town);
+    parts.guests().attach(town);
     town.then(
         Commands.literal("list")
             .executes(context -> showDirectory(context, 1))
             .then(
-                Commands.argument(
-                        "page", com.mojang.brigadier.arguments.IntegerArgumentType.integer(1))
-                    .executes(context ->
-                        showDirectory(
-                            context,
-                            com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(
-                                context, "page")))));
+                Commands.argument("page", integer(1))
+                    .executes(context -> showDirectory(context, getInteger(context, "page")))));
     town.then(
         Commands.literal("info")
             .then(

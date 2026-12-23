@@ -44,8 +44,10 @@ public final class TownsState
       new com.shepherdjerred.thestorm.towns.domain.heritage.HeritageIndex(List.of());
   private @Nullable ParcelBook parcels;
   private ClaimTrust.Friends friends = ClaimTrust.Friends.NONE;
+  private java.time.InstantSource clock = java.time.InstantSource.system();
   private final Map<String, Land.RegionLand> regionLands = new HashMap<>();
   private final Map<String, AdminRegion> workAreas = new HashMap<>();
+  private final GuestBook guests = new GuestBook();
   private final Map<UUID, Town> towns = new HashMap<>();
   private final Map<UUID, UUID> townOfPlayer = new HashMap<>();
   private final Map<String, UUID> townByName = new HashMap<>();
@@ -77,6 +79,7 @@ public final class TownsState
     }
     snapshot.towns().forEach(this::addTown);
     snapshot.claims().forEach(this::addClaim);
+    guests.load(snapshot.guestPasses(), snapshot.alliances());
   }
 
   /** Replaces everything with {@code snapshot}, the stored truth, after a failed save. */
@@ -86,7 +89,13 @@ public final class TownsState
     townByName.clear();
     claims.clear();
     chunksByTown.clear();
+    guests.clear();
     load(snapshot);
+  }
+
+  /** Guest passes and alliances. */
+  public GuestBook guests() {
+    return guests;
   }
 
   public RegionIndex regions() {
@@ -106,6 +115,11 @@ public final class TownsState
   /** Counts friendships for claims with the friends flag on; until attached nobody has friends. */
   public void attachFriends(ClaimTrust.Friends friends) {
     this.friends = friends;
+  }
+
+  /** The clock guest pass expiry reads; the system clock until attached. */
+  public void attachClock(java.time.InstantSource clock) {
+    this.clock = clock;
   }
 
   public void attachParcels(ParcelBook parcels) {
@@ -318,7 +332,21 @@ public final class TownsState
     if (town == null) {
       throw new IllegalStateException("claim for unknown town " + claim.townId());
     }
-    return ClaimTrust.withFriends(friends).trust(town, claim, player, act);
+    var level = ClaimTrust.withFriends(friends).trust(town, claim, player, act);
+    // Guest builders stand below claim trust: a pass or an alliance only lifts an outsider to
+    // guest on shared claims. A resident's chunk stays the resident's to share (claim trust).
+    if (level == TrustLevel.OUTSIDER && claim.resident().isEmpty()) {
+      if (guests.isGuest(player, claim.townId(), clock.instant())) {
+        return TrustLevel.GUEST;
+      }
+      var ownTown = townOfPlayer.get(player);
+      if (ownTown != null
+          && !ownTown.equals(claim.townId())
+          && guests.allied(ownTown, claim.townId())) {
+        return TrustLevel.GUEST;
+      }
+    }
+    return level;
   }
 
   /** True when {@code player} owns or assists {@code townId}. */
@@ -408,6 +436,7 @@ public final class TownsState
     }
     townByName.remove(town.name().toLowerCase(Locale.ROOT));
     town.members().keySet().forEach(townOfPlayer::remove);
+    guests.forgetTown(townId);
     var held = claimsOf(townId);
     held.forEach(claim -> removeClaim(claim.chunk()));
     return held;

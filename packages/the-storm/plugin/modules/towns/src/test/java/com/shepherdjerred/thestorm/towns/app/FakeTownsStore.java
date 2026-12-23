@@ -2,7 +2,9 @@ package com.shepherdjerred.thestorm.towns.app;
 
 import com.shepherdjerred.thestorm.towns.domain.land.ChunkPos;
 import com.shepherdjerred.thestorm.towns.domain.land.Claim;
+import com.shepherdjerred.thestorm.towns.domain.town.GuestPass;
 import com.shepherdjerred.thestorm.towns.domain.town.Town;
+import com.shepherdjerred.thestorm.towns.domain.town.TownAlliance;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -20,6 +22,8 @@ import java.util.concurrent.CompletableFuture;
  */
 final class FakeTownsStore implements TownsStore {
 
+  private final Map<String, GuestPass> passes = new LinkedHashMap<>();
+  private final Map<String, TownAlliance> alliances = new LinkedHashMap<>();
   private final Map<UUID, Town> towns = new LinkedHashMap<>();
   private final Map<ChunkPos, Claim> claims = new LinkedHashMap<>();
   private final Map<UUID, TownPayout> payouts = new LinkedHashMap<>();
@@ -38,7 +42,11 @@ final class FakeTownsStore implements TownsStore {
   }
 
   TownsSnapshot snapshot() {
-    return new TownsSnapshot(List.copyOf(towns.values()), List.copyOf(claims.values()));
+    return new TownsSnapshot(
+        List.copyOf(towns.values()),
+        List.copyOf(claims.values()),
+        List.copyOf(passes.values()),
+        List.copyOf(alliances.values()));
   }
 
   int pending() {
@@ -188,5 +196,28 @@ final class FakeTownsStore implements TownsStore {
   @Override
   public CompletableFuture<Void> saveClaims(List<Claim> updated) {
     return record(() -> updated.forEach(claim -> claims.put(claim.chunk(), claim)));
+  }
+
+  @Override
+  public CompletableFuture<Void> saveGuestPass(GuestPass pass) {
+    return record(() -> passes.put(pass.townId() + ":" + pass.guest(), pass));
+  }
+
+  @Override
+  public CompletableFuture<Void> deleteGuestPass(UUID townId, UUID guest) {
+    return record(() -> passes.remove(townId + ":" + guest));
+  }
+
+  @Override
+  public CompletableFuture<Void> saveAlliance(TownAlliance alliance) {
+    return record(() -> alliances.put(alliance.key(), alliance));
+  }
+
+  @Override
+  public CompletableFuture<Void> deleteAlliance(UUID firstTown, UUID secondTown) {
+    return record(() ->
+        alliances.remove(
+            TownAlliance.between(firstTown, secondTown, firstTown, TownAlliance.Status.PENDING)
+                .key()));
   }
 }

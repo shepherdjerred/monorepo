@@ -416,7 +416,7 @@
     "packages/the-storm/plugin/modules/towns/src/main/java/com/shepherdjerred/thestorm/towns/adapter/paper/LockGuard.java": 536,
     "packages/the-storm/plugin/modules/towns/src/main/java/com/shepherdjerred/thestorm/towns/adapter/paper/LockListener.java": 822,
     "packages/the-storm/plugin/modules/towns/src/main/java/com/shepherdjerred/thestorm/towns/adapter/paper/PackedShops.java": 629,
-    "packages/the-storm/plugin/modules/towns/src/main/java/com/shepherdjerred/thestorm/towns/adapter/paper/TownCommands.java": 703,
+    "packages/the-storm/plugin/modules/towns/src/main/java/com/shepherdjerred/thestorm/towns/adapter/paper/TownCommands.java": 702,
     "packages/the-storm/plugin/modules/towns/src/main/java/com/shepherdjerred/thestorm/towns/app/LockService.java": 529,
     "packages/the-storm/plugin/modules/towns/src/test/java/com/shepherdjerred/thestorm/towns/adapter/db/JooqTownsStoreTest.java": 576,
     "packages/the-storm/plugin/modules/towns/src/test/java/com/shepherdjerred/thestorm/towns/adapter/paper/LockListenersTest.java": 797,

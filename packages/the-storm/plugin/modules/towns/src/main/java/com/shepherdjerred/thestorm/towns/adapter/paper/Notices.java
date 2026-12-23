@@ -232,6 +232,8 @@ final class Notices {
     return switch (denial) {
       case Denial.ByTown(var townId, var action) ->
           error(LABEL, TownsCopy.denialByTown(townName(townId), verb(action)));
+      case Denial.AsGuest(var townId, var action) ->
+          error(LABEL, TownsCopy.denialAsGuest(townName(townId), verb(action)));
       case Denial.ByRegion(var region, var action) ->
           error(PROTECTION, TownsCopy.denialByRegion(region, verb(action)));
       case Denial.NoPvp() -> error(PVP, TownsCopy.denialNoPvp());

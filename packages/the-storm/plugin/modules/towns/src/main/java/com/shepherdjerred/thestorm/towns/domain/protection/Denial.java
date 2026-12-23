@@ -9,6 +9,9 @@ public sealed interface Denial {
   /** The land belongs to a town that does not let this player do that. */
   record ByTown(UUID townId, Action action) implements Denial {}
 
+  /** A guest builder tried something beyond placing and taking back their own blocks. */
+  record AsGuest(UUID townId, Action action) implements Denial {}
+
   /** The land is an admin region that does not allow that. */
   record ByRegion(String regionName, Action action) implements Denial {}
 
