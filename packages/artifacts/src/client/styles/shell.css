@@ -54,7 +54,7 @@
   min-width: 0;
   margin: 0;
   overflow: hidden;
-  font-size: var(--ui-text-lg);
+  font-size: var(--ui-text-xl);
   font-weight: var(--ui-weight-strong);
   text-overflow: ellipsis;
   white-space: nowrap;
