@@ -75,6 +75,8 @@ export const SEAWEEDFS_BACKUP_EXCLUDED_BUCKETS: Readonly<
   "sjer-red": "Static site, rebuilt from the repository",
   "statically-typed": "Static site, rebuilt from the repository",
   "stocks-sjer-red": "Static site, rebuilt from the repository",
+  "tempo-traces":
+    "Short-lived Tempo trace blocks (~25 GiB/day; compactor-managed retention)",
   "ts-mc": "Retired portal; objects expire after 90 days",
   "ts-mc-docs": "Static site, rebuilt from the repository",
   webring: "Static site, rebuilt from the repository",

@@ -195,6 +195,9 @@ describe("SeaweedFS backup to Backblaze", () => {
         bucket,
       );
     }
+    expect(Object.keys(SEAWEEDFS_BACKUP_EXCLUDED_BUCKETS)).toContain(
+      "tempo-traces",
+    );
   });
 
   test("filer.backup copies /buckets except the excluded ones, with the Backblaze key", () => {

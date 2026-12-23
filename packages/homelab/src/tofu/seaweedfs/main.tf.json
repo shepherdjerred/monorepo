@@ -107,6 +107,7 @@
         "lifecycle": { "prevent_destroy": true }
       },
       "streambot_voice_captures": { "bucket": "streambot-voice-captures" },
+      "tempo_traces": { "bucket": "tempo-traces" },
       "test_engine": { "bucket": "test-engine" },
       "the_storm_capture_fixtures": {
         "bucket": "the-storm-capture-fixtures",

@@ -91,6 +91,7 @@ const BUCKETS = {
   storm_forum_backups: "storm-forum-backups",
   storm_forum_releases: "storm-forum-releases",
   streambot_voice_captures: "streambot-voice-captures",
+  tempo_traces: "tempo-traces",
   test_engine: "test-engine",
   the_storm_capture_fixtures: "the-storm-capture-fixtures",
   the_storm_rwf_recordings: "the-storm-rwf-recordings",
