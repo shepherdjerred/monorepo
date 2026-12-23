@@ -60,7 +60,9 @@ final class KitOutfitter {
     }
     for (var slot = 0; slot < inventory.getSize(); slot++) {
       var stack = inventory.getItem(slot);
-      if (stack != null && items.isArenaItem(stack)) {
+      if (stack != null && items.isArenaItem(stack) && stack.getType().getMaxDurability() > 0) {
+        // Food and other undamageable items must not gain a damage component: it stops them
+        // stacking with the next wave's fresh copies.
         stack.editMeta(Damageable.class, meta -> meta.setDamage(0));
       }
     }
