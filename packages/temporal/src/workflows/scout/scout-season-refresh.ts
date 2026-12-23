@@ -112,15 +112,17 @@ function seasonChecks(
           : "failed"
         : "skipped",
       summary: result.prUrl ?? "No PR required",
-      evidenceReceiptIds: proposalRequired ? ["sentinel-diff"] : [],
+      evidenceReceiptIds: proposalRequired ? ["proposal"] : [],
     },
   ];
 }
 
 function seasonEvidence(
   result: ScoutSeasonRefreshResult,
+  state: SeasonReportState,
   observedAt: string,
 ): ActivityReportInput["evidence"] {
+  const proposalRequired = result.outcome === "pr-created";
   const sourceExcerpt = JSON.stringify({
     urls: result.sourceUrls,
     requiredDates: result.requiredDates,
@@ -156,6 +158,20 @@ function seasonEvidence(
         "cd packages/scout-for-lol/packages/data && bun run test -- src/seasons.test.ts",
       excerpt: result.validationPassed ? "passed" : "failed",
     },
+    ...(proposalRequired
+      ? [
+          {
+            id: "proposal",
+            source: "GitHub pull request publication",
+            observedAt,
+            status: state.proposalComplete
+              ? ("success" as const)
+              : ("failure" as const),
+            ...(result.prUrl === undefined ? {} : { url: result.prUrl }),
+            excerpt: result.prUrl ?? "PR URL missing",
+          },
+        ]
+      : []),
   ];
 }
 
@@ -205,7 +221,7 @@ export function scoutSeasonReport(
       : "inconclusive",
     headline: seasonHeadline(result, state),
     checks: seasonChecks(result, state),
-    evidence: seasonEvidence(result, observedAt),
+    evidence: seasonEvidence(result, state, observedAt),
     findings: seasonFindings(result, state),
     limitations: state.complete ? [] : [result.reason],
     actions: state.complete

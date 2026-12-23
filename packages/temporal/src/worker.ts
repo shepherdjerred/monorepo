@@ -63,6 +63,7 @@ import {
 import { createQueueWorker } from "./worker-factory.ts";
 import { restoreDiscordArchiveMetricsAfterWorkerStart } from "./observability/restore-startup-metrics.ts";
 import { prepareAgentChatRuntimeRoot } from "./activities/agent/chat/runtime-root.ts";
+import { cleanupOrphanedBotCloneTempDirs } from "./activities/bot-clone.ts";
 import { connectTemporalWhenReady } from "./lib/temporal-startup-connection.ts";
 import { createShutdownSafeGrpcRetryInterceptor } from "./lib/grpc-retry-shutdown.ts";
 import { createWorkerShutdown } from "./lib/worker-shutdown.ts";
@@ -296,39 +297,30 @@ async function startRoleServices(options: StartRoleServicesOptions): Promise<{
 }
 
 // Local development and a manual `docker build` without --build-arg GIT_SHA
-// (which bakes the Dockerfile's ARG GIT_SHA=unknown default) can leave the
-// bootstrap metadata unset or "unknown".
-// ReleaseCommitSchema requires an exact 40-character hex SHA and
-// ExecutionEnvironmentSchema has no default of its own, so without this the
-// worker throws in parseTemporalBootstrapMetadata before it ever connects.
-// Kubernetes deployments always set both explicitly, so this never masks a
-// real deploy-config bug — only the two local paths above.
-function localBootstrapEnvironment(value: string | undefined = "dev"): string {
-  return value;
-}
-
-function localReleaseCommit(value: string | undefined): string {
-  return value === undefined || value === "unknown"
-    ? "0000000000000000000000000000000000000000"
-    : value;
-}
-
+// can leave ENVIRONMENT/GIT_SHA unset or "unknown"; fall back to local defaults
+// because Kubernetes deployments always set both explicitly.
 async function main(): Promise<void> {
   initializeBugsink();
   const role = parseWorkerRole(Bun.env["TEMPORAL_WORKER_ROLE"]);
-  if (workerRoleRunsAgent(role)) {
-    await prepareAgentChatRuntimeRoot();
+  const removed = await cleanupOrphanedBotCloneTempDirs();
+  if (removed.length > 0) {
+    jsonLog("info", "Cleaned orphaned bot clone temp directories on startup", {
+      role,
+      count: removed.length,
+    });
   }
+  if (workerRoleRunsAgent(role)) await prepareAgentChatRuntimeRoot();
   const bootstrap = parseTemporalBootstrap(Bun.env);
   const roleContract = getWorkerRoleContract(role);
   const namespace = parseTemporalNamespace(Bun.env["TEMPORAL_NAMESPACE"]);
   assertCentralWorkerNamespace(role, namespace);
-  if (role === "workflows") {
-    requireWorkerDeployment(bootstrap);
-  }
+  if (role === "workflows") requireWorkerDeployment(bootstrap);
+  const gitSha = Bun.env["GIT_SHA"];
   const bootstrapMetadata = parseTemporalBootstrapMetadata(
-    localBootstrapEnvironment(Bun.env["ENVIRONMENT"]),
-    localReleaseCommit(Bun.env["GIT_SHA"]),
+    Bun.env["ENVIRONMENT"] ?? "dev",
+    gitSha === undefined || gitSha === "unknown"
+      ? "0000000000000000000000000000000000000000"
+      : gitSha,
   );
   installRuntime(role, bootstrap);
   const { callGraphTracing, temporalTracing } = await initializeTemporalTracing(

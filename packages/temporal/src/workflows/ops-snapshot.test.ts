@@ -251,4 +251,28 @@ describe("Hub CI scheduled workflows", () => {
     });
     expect(calls).toBe(2);
   }, 60_000);
+
+  test("runOpsCiDashboardTimings retries a transient refresh failure once", async () => {
+    const environment = getEnvironment();
+    let calls = 0;
+    await runWorkflowWithActivityWorker(environment, {
+      activityTaskQueue: TASK_QUEUES.OPS,
+      workflowPath,
+      activities: {
+        refreshCiDashboardTimings: () => {
+          calls += 1;
+          if (calls === 1) {
+            throw new Error("Hub restarting (503)");
+          }
+        },
+      },
+      execute: () =>
+        environment.client.workflow.execute(runOpsCiDashboardTimings, {
+          args: [],
+          taskQueue: TASK_QUEUES.WORKFLOWS,
+          workflowId: `test-hub-ci-timings-retry-${crypto.randomUUID()}`,
+        }),
+    });
+    expect(calls).toBe(2);
+  }, 60_000);
 });

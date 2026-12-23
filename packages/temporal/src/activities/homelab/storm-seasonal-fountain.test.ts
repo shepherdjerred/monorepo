@@ -76,4 +76,31 @@ describe("The Storm fountain reconciliation activity", () => {
       reconcileStormFountainWithCommand(fixture(1, 1, response)),
     ).rejects.toThrow();
   });
+
+  test("includes a bounded sanitized RCON excerpt in mismatch errors", async () => {
+    await expect(
+      reconcileStormFountainWithCommand(
+        fixture(
+          1,
+          1,
+          `\n${String.fromCodePoint(0x1b)}[33mUnknown\t\tcommand\nline2${String.fromCodePoint(0x1b)}[0m`,
+        ),
+      ),
+    ).rejects.toThrow(
+      "The Storm returned a mismatched fountain reconciliation response: Unknown command line2",
+    );
+
+    const longResponse = `FOUNTAIN_ERR ${"y".repeat(300)}`;
+    const err = await reconcileStormFountainWithCommand(
+      fixture(1, 1, longResponse),
+    ).catch((error: unknown) => error);
+    expect(err).toBeInstanceOf(Error);
+    const message = err instanceof Error ? err.message : "";
+    const excerpt = message.replace(
+      "The Storm returned a mismatched fountain reconciliation response: ",
+      "",
+    );
+    expect(excerpt.length).toBe(200);
+    expect(excerpt.endsWith("...")).toBe(true);
+  });
 });

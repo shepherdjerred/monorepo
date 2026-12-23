@@ -15,6 +15,7 @@ import {
 import { llmGatewayEnvVars } from "@shepherdjerred/homelab/cdk8s/src/misc/llm-provider-credentials.ts";
 import { createTemporalDomainWorker, RAM_TMP } from "./domain-worker.ts";
 import { temporalWorkloadOpenAiEnv } from "./openai-workload-env.ts";
+import { webInsightsWorkerEnv } from "./worker-secrets.ts";
 import { temporalRuntimeEnv } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/runtime-env.ts";
 import { opsSnapshotEnv } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/ops-snapshot-env.ts";
 import { rwfArchiveEnv } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/rwf-archive-env.ts";
@@ -79,6 +80,7 @@ export type TemporalOperationsWorkerProps = {
   analyticsAuthSecret: ISecret;
   googleWebInsightsSecret: ISecret;
   bingWebmasterSecret: ISecret;
+  cloudflareWebInsightsSecret: ISecret;
   appleAscSecret: ISecret;
   stormDiscordSecret: ISecret;
   ciGithubSecret: ISecret;
@@ -214,18 +216,7 @@ export function createTemporalOperationsWorkers(
       CLOUDFLARE_DDNS_API_TOKEN_FILE: EnvValue.fromValue(
         "/run/secrets/ddns/api-token",
       ),
-      GSC_SERVICE_ACCOUNT_JSON: EnvValue.fromSecretValue({
-        secret: props.googleWebInsightsSecret,
-        key: "GSC_SERVICE_ACCOUNT_JSON",
-      }),
-      GOOGLE_WEB_INSIGHTS_API_KEY: EnvValue.fromSecretValue({
-        secret: props.googleWebInsightsSecret,
-        key: "GOOGLE_WEB_INSIGHTS_API_KEY",
-      }),
-      BING_WEBMASTER_API_KEY: EnvValue.fromSecretValue({
-        secret: props.bingWebmasterSecret,
-        key: "BING_WEBMASTER_API_KEY",
-      }),
+      ...webInsightsWorkerEnv(props),
       ASC_ISSUER_ID: EnvValue.fromSecretValue({
         secret: props.appleAscSecret,
         key: "issuer-id",

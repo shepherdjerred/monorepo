@@ -1,5 +1,6 @@
 import { z } from "zod";
 import {
+  formatStormRconExcerpt,
   kubectl,
   stormRcon,
   stormServerReady,
@@ -26,7 +27,7 @@ export async function reconcileStormSeasonalWorldWithCommand(
   const [prefix, state, ...unexpected] = response.trim().split(/\s+/);
   if (prefix !== PREFIX || unexpected.length > 0) {
     throw new Error(
-      "The Storm returned a mismatched seasonal world reconciliation response",
+      `The Storm returned a mismatched seasonal world reconciliation response: ${formatStormRconExcerpt(response)}`,
     );
   }
   return State.parse(state);

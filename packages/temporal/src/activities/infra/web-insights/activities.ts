@@ -56,7 +56,9 @@ function readCredentialsFromEnv(): WebInsightsCredentials {
   return {
     gscServiceAccountJson: Bun.env["GSC_SERVICE_ACCOUNT_JSON"],
     bingApiKey: Bun.env["BING_WEBMASTER_API_KEY"],
-    cloudflareToken: Bun.env["CLOUDFLARE_API_TOKEN"],
+    cloudflareToken:
+      Bun.env["CLOUDFLARE_WEB_INSIGHTS_API_TOKEN"] ??
+      Bun.env["CLOUDFLARE_API_TOKEN"],
     googleApiKey: Bun.env["GOOGLE_WEB_INSIGHTS_API_KEY"],
   };
 }

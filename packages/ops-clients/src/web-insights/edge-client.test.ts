@@ -359,6 +359,18 @@ const telemetryMockFetch: EdgeFetch = async (input, init) =>
   telemetryRestResponse(toUrlString(input)) ??
   telemetryGraphqlResponse(parseGraphqlBody(init).query);
 
+const authzNullPathFetch: EdgeFetch = async () =>
+  Response.json({
+    data: null,
+    errors: [
+      {
+        message: "does not have access to the path",
+        path: null,
+        extensions: { code: "authz" },
+      },
+    ],
+  });
+
 describe("EdgeClient REST and GraphQL helpers", () => {
   test("rejects empty token", () => {
     expect(() => new EdgeClient({ token: "   " })).toThrow("CF_API_TOKEN");
@@ -459,6 +471,23 @@ describe("EdgeClient REST and GraphQL helpers", () => {
     expect(String(gqlErr)).toContain("Free-plan analytics datasets");
     expect(String(gqlErr)).toContain("[REDACTED]");
     expect(String(gqlErr)).not.toContain(TEST_TOKEN);
+  });
+
+  test("parses Cloudflare GraphQL authz errors when path is null", async () => {
+    const client = new EdgeClient({
+      token: TEST_TOKEN,
+      fetch: authzNullPathFetch,
+    });
+
+    await expect(
+      client.queryGraphQL(
+        "query { viewer { zones { zoneTag } } }",
+        {},
+        z.unknown(),
+      ),
+    ).rejects.toThrow(
+      "Cloudflare GraphQL error: does not have access to the path",
+    );
   });
 
   test("normalizes status filters and RUM units cleanly", () => {

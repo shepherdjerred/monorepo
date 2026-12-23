@@ -56,7 +56,7 @@ const GraphqlRequestSchema = z.looseObject({
 const NodesVariablesSchema = z.looseObject({ ids: z.array(z.string()).min(1) });
 const GraphqlErrorEntrySchema = z.looseObject({
   type: z.string().optional(),
-  path: z.array(z.union([z.string(), z.number()])).optional(),
+  path: z.union([z.string(), z.number()]).array().nullable().optional(),
   message: z.string().optional(),
 });
 const GraphqlNodesResponseSchema = z.looseObject({

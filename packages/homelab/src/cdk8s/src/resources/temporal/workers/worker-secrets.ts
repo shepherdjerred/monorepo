@@ -1,0 +1,110 @@
+import type { Chart } from "cdk8s";
+import { EnvValue, Secret, type ISecret } from "cdk8s-plus-31";
+import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
+
+export function createBillingWorkerSecrets(chart: Chart) {
+  const openAiUsageMonitorItem = onePasswordSecret(
+    chart,
+    "temporal-openai-usage-monitor-1p",
+    "openai-usage-monitor",
+    { name: "temporal-openai-usage-monitor" },
+  );
+  const openAiUsageMonitorSecret = Secret.fromSecretName(
+    chart,
+    "temporal-openai-usage-monitor-secret",
+    openAiUsageMonitorItem.name,
+  );
+  const billingAntiCaptchaItem = onePasswordSecret(
+    chart,
+    "temporal-billing-anti-captcha-1p",
+    "xopb2rmxjbgsxcl6vbq6yu2e24",
+    { name: "temporal-billing-anti-captcha" },
+  );
+  const billingAntiCaptchaSecret = Secret.fromSecretName(
+    chart,
+    "temporal-billing-anti-captcha-secret",
+    billingAntiCaptchaItem.name,
+  );
+  const billingAirVpnItem = onePasswordSecret(
+    chart,
+    "temporal-billing-airvpn-1p",
+    "74rqjncejp7rpgelymnmul5ssm",
+    { name: "temporal-billing-airvpn" },
+  );
+  const billingAirVpnSecret = Secret.fromSecretName(
+    chart,
+    "temporal-billing-airvpn-secret",
+    billingAirVpnItem.name,
+  );
+  return {
+    openAiUsageMonitorSecret,
+    billingAntiCaptchaSecret,
+    billingAirVpnSecret,
+  };
+}
+
+export function createWebInsightsWorkerSecrets(chart: Chart) {
+  const googleWebInsightsItem = onePasswordSecret(
+    chart,
+    "temporal-google-web-insights-1p",
+    "toolkit-google-web-insights",
+    { name: "temporal-google-web-insights" },
+  );
+  const googleWebInsightsSecret = Secret.fromSecretName(
+    chart,
+    "temporal-google-web-insights-secret",
+    googleWebInsightsItem.name,
+  );
+  const bingWebmasterItem = onePasswordSecret(
+    chart,
+    "temporal-bing-webmaster-1p",
+    "toolkit-bing-webmaster",
+    { name: "temporal-bing-webmaster" },
+  );
+  const bingWebmasterSecret = Secret.fromSecretName(
+    chart,
+    "temporal-bing-webmaster-secret",
+    bingWebmasterItem.name,
+  );
+  const cloudflareWebInsightsItem = onePasswordSecret(
+    chart,
+    "temporal-cloudflare-web-insights-1p",
+    "vp4l6tpe2cly6q4w5aremgvnbe",
+    { name: "temporal-cloudflare-web-insights" },
+  );
+  const cloudflareWebInsightsSecret = Secret.fromSecretName(
+    chart,
+    "temporal-cloudflare-web-insights-secret",
+    cloudflareWebInsightsItem.name,
+  );
+  return {
+    googleWebInsightsSecret,
+    bingWebmasterSecret,
+    cloudflareWebInsightsSecret,
+  };
+}
+
+export function webInsightsWorkerEnv(props: {
+  googleWebInsightsSecret: ISecret;
+  bingWebmasterSecret: ISecret;
+  cloudflareWebInsightsSecret: ISecret;
+}): Record<string, EnvValue> {
+  return {
+    GSC_SERVICE_ACCOUNT_JSON: EnvValue.fromSecretValue({
+      secret: props.googleWebInsightsSecret,
+      key: "GSC_SERVICE_ACCOUNT_JSON",
+    }),
+    GOOGLE_WEB_INSIGHTS_API_KEY: EnvValue.fromSecretValue({
+      secret: props.googleWebInsightsSecret,
+      key: "GOOGLE_WEB_INSIGHTS_API_KEY",
+    }),
+    BING_WEBMASTER_API_KEY: EnvValue.fromSecretValue({
+      secret: props.bingWebmasterSecret,
+      key: "BING_WEBMASTER_API_KEY",
+    }),
+    CLOUDFLARE_WEB_INSIGHTS_API_TOKEN: EnvValue.fromSecretValue({
+      secret: props.cloudflareWebInsightsSecret,
+      key: "credential",
+    }),
+  };
+}

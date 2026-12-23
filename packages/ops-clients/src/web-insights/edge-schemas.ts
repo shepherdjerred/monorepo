@@ -17,7 +17,10 @@ export function cloudflareRestEnvelopeSchema<T extends z.ZodType>(
 
 export const CloudflareGraphqlErrorSchema = z.object({
   message: z.string(),
-  path: z.array(z.union([z.string(), z.number()])).optional(),
+  path: z
+    .array(z.union([z.string(), z.number()]))
+    .nullable()
+    .optional(),
   extensions: z
     .object({
       code: z.string().optional(),

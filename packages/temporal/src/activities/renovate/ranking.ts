@@ -1,4 +1,3 @@
-import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import {
@@ -16,7 +15,11 @@ import {
   activityCancellationSignalOrUndefined,
   safeHeartbeat,
 } from "#activities/agent/agent-task-runtime.ts";
-import { rootInstallWithoutHooks } from "#activities/bot-clone.ts";
+import {
+  rootInstallWithoutHooks,
+  withTemporaryMonorepoClone,
+  type BotCloneCommandRunner,
+} from "#activities/bot-clone.ts";
 import { captureCommand } from "#activities/command-runner.ts";
 import { mapWithBoundedConcurrency } from "#activities/ops/renovate-delta/changelog-fetcher.ts";
 import { compareSemver } from "#activities/ops/renovate-delta/semver-utils.ts";
@@ -200,30 +203,15 @@ function createLookupCommandRunner(
   };
 }
 
-async function collectRenovateRanking(
-  temp: string,
-  signal: AbortSignal | undefined,
-  scannedAt: Date,
-  previous: RenovateRankingSnapshot | undefined,
-): Promise<{ snapshot: RenovateRankingSnapshot; artifact: ArtifactCheck }> {
-  const repoDir = path.join(temp, "repo");
-  const run = createLookupCommandRunner(temp, signal);
-  safeHeartbeat({ phase: "clone-main" });
-  await run(
-    [
-      "git",
-      "clone",
-      "--depth",
-      "1",
-      "--branch",
-      "main",
-      "--single-branch",
-      "--",
-      REPO_URL,
-      repoDir,
-    ],
-    { cwd: temp },
-  );
+async function collectRenovateRanking(input: {
+  readonly temp: string;
+  readonly repoDir: string;
+  readonly run: BotCloneCommandRunner;
+  readonly signal: AbortSignal | undefined;
+  readonly scannedAt: Date;
+  readonly previous: RenovateRankingSnapshot | undefined;
+}): Promise<{ snapshot: RenovateRankingSnapshot; artifact: ArtifactCheck }> {
+  const { temp, repoDir, run, signal, scannedAt, previous } = input;
   const baseSha = await run(["git", "rev-parse", "HEAD"], { cwd: repoDir });
   const { token } = await createGitHubAppInstallationToken({
     permissions: { contents: "read" },
@@ -344,15 +332,34 @@ export async function rankRenovateUpdates(
   scannedAt: Date,
   previous?: RenovateRankingSnapshot,
 ): Promise<{ snapshot: RenovateRankingSnapshot; artifact: ArtifactCheck }> {
-  const temp = await mkdtemp(path.join(tmpdir(), "renovate-ranking-"));
   const signal = activityCancellationSignalOrUndefined();
   const heartbeat = setInterval(() => {
     safeHeartbeat({ phase: "ranking" });
   }, 15_000);
   try {
-    return await collectRenovateRanking(temp, signal, scannedAt, previous);
+    return await withTemporaryMonorepoClone(
+      {
+        prefix: "renovate-ranking-",
+        rootDir: tmpdir(),
+        repoDirName: "repo",
+        repoUrl: REPO_URL,
+        branch: "main",
+        createCommandRunner: (temp) => createLookupCommandRunner(temp, signal),
+        onBeforeClone: () => {
+          safeHeartbeat({ phase: "clone-main" });
+        },
+      },
+      async ({ tempDir, repoDir, commandRunner }) =>
+        await collectRenovateRanking({
+          temp: tempDir,
+          repoDir,
+          run: commandRunner,
+          signal,
+          scannedAt,
+          previous,
+        }),
+    );
   } finally {
     clearInterval(heartbeat);
-    await rm(temp, { recursive: true, force: true });
   }
 }

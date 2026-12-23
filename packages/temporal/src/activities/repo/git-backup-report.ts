@@ -148,7 +148,7 @@ export function buildGitBackupReport(
             summary: "Git backup discovered zero repositories",
             detail:
               "Check GIT_BACKUP_GITHUB_TOKEN_FILE permissions and GitHub token expiration.",
-            evidenceReceiptIds: ["git-backup-run"],
+            evidenceReceiptIds: ["git-backup-discovery"],
           },
         ]
       : [];
@@ -170,7 +170,7 @@ export function buildGitBackupReport(
         required: true,
         status: result.discoveredCount > 0 ? "passed" : "failed",
         summary: `Discovered ${String(result.discoveredCount)} repositories across configured user and organizations.`,
-        evidenceReceiptIds: ["git-backup-run"],
+        evidenceReceiptIds: ["git-backup-discovery"],
       },
       {
         id: "mirror-and-s3-snapshots",
@@ -182,6 +182,13 @@ export function buildGitBackupReport(
       },
     ],
     evidence: [
+      {
+        id: "git-backup-discovery",
+        source: "git-backup-daily GitHub discovery",
+        observedAt: result.completedAt,
+        status: result.discoveredCount > 0 ? "success" : "failure",
+        excerpt: `Discovered ${String(result.discoveredCount)} repositories across configured user and organizations.`,
+      },
       {
         id: "git-backup-run",
         source: "git-backup-daily activity",

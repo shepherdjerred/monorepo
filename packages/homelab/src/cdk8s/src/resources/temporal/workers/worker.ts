@@ -42,6 +42,10 @@ import { temporalFeatureFlagEnvironment } from "@shepherdjerred/homelab/cdk8s/sr
 import { createTemporalPromotionWorker } from "./promotion-worker.ts";
 import { createTemporalRenovateProposalWorker } from "./renovate-proposal-worker.ts";
 import {
+  createBillingWorkerSecrets,
+  createWebInsightsWorkerSecrets,
+} from "./worker-secrets.ts";
+import {
   telemetryEnv,
   bugsinkEnv,
   seaweedfsS3,
@@ -50,47 +54,6 @@ import {
 export type CreateTemporalWorkerDeploymentProps = {
   serverServiceName: string;
 };
-
-function createBillingWorkerSecrets(chart: Chart) {
-  const openAiUsageMonitorItem = onePasswordSecret(
-    chart,
-    "temporal-openai-usage-monitor-1p",
-    "openai-usage-monitor",
-    { name: "temporal-openai-usage-monitor" },
-  );
-  const openAiUsageMonitorSecret = Secret.fromSecretName(
-    chart,
-    "temporal-openai-usage-monitor-secret",
-    openAiUsageMonitorItem.name,
-  );
-  const billingAntiCaptchaItem = onePasswordSecret(
-    chart,
-    "temporal-billing-anti-captcha-1p",
-    "xopb2rmxjbgsxcl6vbq6yu2e24",
-    { name: "temporal-billing-anti-captcha" },
-  );
-  const billingAntiCaptchaSecret = Secret.fromSecretName(
-    chart,
-    "temporal-billing-anti-captcha-secret",
-    billingAntiCaptchaItem.name,
-  );
-  const billingAirVpnItem = onePasswordSecret(
-    chart,
-    "temporal-billing-airvpn-1p",
-    "74rqjncejp7rpgelymnmul5ssm",
-    { name: "temporal-billing-airvpn" },
-  );
-  const billingAirVpnSecret = Secret.fromSecretName(
-    chart,
-    "temporal-billing-airvpn-secret",
-    billingAirVpnItem.name,
-  );
-  return {
-    openAiUsageMonitorSecret,
-    billingAntiCaptchaSecret,
-    billingAirVpnSecret,
-  };
-}
 
 export function createTemporalWorkerDeployment(
   chart: Chart,
@@ -148,28 +111,11 @@ export function createTemporalWorkerDeployment(
     "temporal-analytics-internal-auth-secret",
     analyticsAuthItem.name,
   );
-  const googleWebInsightsItem = onePasswordSecret(
-    chart,
-    "temporal-google-web-insights-1p",
-    "toolkit-google-web-insights",
-    { name: "temporal-google-web-insights" },
-  );
-  const googleWebInsightsSecret = Secret.fromSecretName(
-    chart,
-    "temporal-google-web-insights-secret",
-    googleWebInsightsItem.name,
-  );
-  const bingWebmasterItem = onePasswordSecret(
-    chart,
-    "temporal-bing-webmaster-1p",
-    "toolkit-bing-webmaster",
-    { name: "temporal-bing-webmaster" },
-  );
-  const bingWebmasterSecret = Secret.fromSecretName(
-    chart,
-    "temporal-bing-webmaster-secret",
-    bingWebmasterItem.name,
-  );
+  const {
+    googleWebInsightsSecret,
+    bingWebmasterSecret,
+    cloudflareWebInsightsSecret,
+  } = createWebInsightsWorkerSecrets(chart);
   const appleAscItem = onePasswordSecret(
     chart,
     "temporal-apple-asc-1p",
@@ -485,6 +431,7 @@ export function createTemporalWorkerDeployment(
     analyticsAuthSecret,
     googleWebInsightsSecret,
     bingWebmasterSecret,
+    cloudflareWebInsightsSecret,
     appleAscSecret,
     stormDiscordSecret,
     ciGithubSecret,

@@ -7,6 +7,10 @@ import type { ScoutQueueWindowsResult } from "#activities/scout/scout-queue-wind
 import { queueWarningFinding } from "#activities/scout/scout-queue-windows-report.ts";
 import { notificationCondition } from "#activities/reports/report-notification-policy.ts";
 import type { ScoutSeasonRefreshResult } from "#activities/scout/scout-season-refresh.ts";
+import { buildHomelabAuditReport } from "#activities/homelab/homelab-audit-report.ts";
+import { buildLinkRotReport } from "#activities/maintenance/link-rot/link-rot-scan-report.ts";
+import { buildMainVulnScanReport } from "#activities/maintenance/main-vuln-scan-report.ts";
+import { buildGitBackupReport } from "#activities/repo/git-backup-report.ts";
 import type { ActivityReportInput } from "#activities/reports/report-delivery.ts";
 import { ReportEnvelopeV1Schema } from "#shared/reports/report.ts";
 import { dataDragonReport } from "./scout/data-dragon.ts";
@@ -160,6 +164,33 @@ describe("deterministic maintenance report outcomes", () => {
         }),
       ),
     ).toMatchObject({ execution: "partial", verdict: "inconclusive" });
+    const disagreedPrReport = validate(
+      scoutSeasonReport(STARTED_AT, {
+        ...current,
+        outcome: "pr-created",
+        changedFiles: ["seasons.ts"],
+        prUrl: "https://github.com/shepherdjerred/monorepo/pull/22",
+        sentinelAgreement: false,
+        reason: "Sentinel disagrees with diff after PR opened",
+      }),
+    );
+    expect(disagreedPrReport).toMatchObject({
+      execution: "partial",
+      verdict: "inconclusive",
+    });
+    expect(
+      disagreedPrReport.checks.find((item) => item.id === "proposal"),
+    ).toMatchObject({
+      status: "passed",
+      evidenceReceiptIds: ["proposal"],
+    });
+    expect(
+      disagreedPrReport.evidence.find((item) => item.id === "proposal")?.status,
+    ).toBe("success");
+    expect(
+      disagreedPrReport.evidence.find((item) => item.id === "sentinel-diff")
+        ?.status,
+    ).toBe("failure");
   });
 
   test("queue warnings retain fingerprint and consecutive-run evidence", () => {
@@ -475,5 +506,186 @@ describe("Scout queue-window liveness", () => {
       summary:
         "1 queue-window edit published in https://github.com/shepherdjerred/monorepo/pull/303.",
     });
+  });
+});
+
+describe("partial-failure report envelope conformance", () => {
+  test("git-backup separates discovery and run receipts on partial and zero-discovery failures", () => {
+    const partialBackup = validate(
+      buildGitBackupReport({
+        startedAt: STARTED_AT,
+        completedAt: OBSERVED_AT,
+        durationSeconds: 60,
+        discoveredCount: 5,
+        snapshottedCount: 2,
+        unchangedCount: 2,
+        failedCount: 1,
+        prunedKeysCount: 0,
+        repositories: [
+          {
+            owner: "shepherdjerred",
+            name: "broken-repo",
+            status: "failed",
+            error: "fatal: repository unavailable",
+          },
+        ],
+      }),
+    );
+    expect(partialBackup).toMatchObject({
+      execution: "partial",
+      verdict: "attention",
+    });
+    expect(partialBackup.checks[0]).toMatchObject({
+      id: "github-discovery",
+      status: "passed",
+      evidenceReceiptIds: ["git-backup-discovery"],
+    });
+    expect(partialBackup.checks[1]).toMatchObject({
+      id: "mirror-and-s3-snapshots",
+      status: "failed",
+      evidenceReceiptIds: ["git-backup-run"],
+    });
+    expect(partialBackup.evidence.map((e) => [e.id, e.status])).toEqual([
+      ["git-backup-discovery", "success"],
+      ["git-backup-run", "failure"],
+    ]);
+
+    const zeroDiscoveryBackup = validate(
+      buildGitBackupReport({
+        startedAt: STARTED_AT,
+        completedAt: OBSERVED_AT,
+        durationSeconds: 2,
+        discoveredCount: 0,
+        snapshottedCount: 0,
+        unchangedCount: 0,
+        failedCount: 0,
+        prunedKeysCount: 0,
+        repositories: [],
+      }),
+    );
+    expect(zeroDiscoveryBackup).toMatchObject({
+      execution: "failed",
+      verdict: "attention",
+    });
+    expect(zeroDiscoveryBackup.findings[0]?.evidenceReceiptIds).toEqual([
+      "git-backup-discovery",
+    ]);
+  });
+
+  test("main-vuln-scan, link-rot, and homelab-audit partial failures satisfy ReportEnvelopeV1Schema", () => {
+    expect(
+      validate(
+        buildMainVulnScanReport(
+          STARTED_AT,
+          {
+            repoSha: "a".repeat(40),
+            observedAt: OBSERVED_AT,
+            command: "trivy fs .",
+            exitCode: 0,
+            excerpt: "1 HIGH finding",
+            vulnerabilities: [
+              {
+                vulnerabilityId: "CVE-2026-0001",
+                pkgName: "example",
+                installedVersion: "1.0.0",
+                fixedVersion: "1.0.1",
+                severity: "HIGH",
+                title: "Example vuln",
+                target: "bun.lock",
+              },
+            ],
+          },
+          {
+            outcome: "partial",
+            changedFiles: [],
+            resolvedCount: 0,
+            unresolvedCount: 1,
+            summary: "Remediation failed without opening a PR",
+          },
+        ),
+      ),
+    ).toMatchObject({ execution: "complete", verdict: "attention" });
+
+    expect(
+      validate(
+        buildLinkRotReport(
+          STARTED_AT,
+          {
+            repoSha: "b".repeat(40),
+            observedAt: OBSERVED_AT,
+            command: "lychee",
+            exitCode: 2,
+            excerpt: "1 dead link",
+            totalLinks: 10,
+            successfulLinks: 9,
+            excludedLinks: 0,
+            ignoredRootRelativeLinks: 0,
+            deadLinks: [
+              {
+                source: "README.md",
+                url: "https://example.invalid/dead",
+                status: "404 Not Found",
+              },
+            ],
+            timedOutLinks: [],
+          },
+          {
+            outcome: "partial",
+            changedFiles: [],
+            resolvedCount: 0,
+            unresolvedCount: 1,
+            summary: "Dead-link remediation failed without PR",
+          },
+        ),
+      ),
+    ).toMatchObject({ execution: "complete", verdict: "attention" });
+
+    expect(
+      validate(
+        buildHomelabAuditReport(
+          {
+            startedAt: STARTED_AT,
+            completedAt: OBSERVED_AT,
+            checks: [
+              {
+                id: "prometheus-alerts",
+                label: "Firing Prometheus alerts",
+                required: true,
+                status: "passed",
+                summary: "0 alerts",
+                evidenceReceiptIds: ["prometheus-alerts-evidence"],
+              },
+              {
+                id: "ci-main",
+                label: "CI main pipelines",
+                required: true,
+                status: "failed",
+                summary: "Woodpecker returned HTTP 503",
+                evidenceReceiptIds: ["ci-main-evidence"],
+              },
+            ],
+            evidence: [
+              {
+                id: "prometheus-alerts-evidence",
+                source: "Firing Prometheus alerts",
+                observedAt: OBSERVED_AT,
+                status: "success",
+                excerpt: "{}",
+              },
+              {
+                id: "ci-main-evidence",
+                source: "Woodpecker REST API",
+                observedAt: OBSERVED_AT,
+                status: "failure",
+                excerpt: "Woodpecker returned HTTP 503",
+              },
+            ],
+            findings: [],
+            limitations: ["CI main did not complete: HTTP 503"],
+          },
+          undefined,
+        ),
+      ),
+    ).toMatchObject({ execution: "partial", verdict: "inconclusive" });
   });
 });

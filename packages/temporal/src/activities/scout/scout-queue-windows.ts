@@ -1,4 +1,4 @@
-import { submitQueueWindow } from "./scout-queue-windows-submit.ts";
+import { reconcileQueueWindowAutoMerge } from "./scout-queue-windows-submit.ts";
 import {
   GetObjectCommand,
   NoSuchKey,
@@ -7,11 +7,13 @@ import {
   S3ServiceException,
 } from "@aws-sdk/client-s3";
 import { Context } from "@temporalio/activity";
-import { simpleGit } from "simple-git";
 import { z } from "zod/v4";
 import { createGitHubAppInstallationToken } from "#lib/github-app-token.ts";
 import { SCOUT_QUEUE_WINDOWS_LOOKBACK_DAYS } from "#shared/scout-queue-windows-lookback.ts";
-import { installScoutWorkspace } from "#activities/bot-clone.ts";
+import {
+  installScoutWorkspace,
+  withTemporaryMonorepoClone,
+} from "#activities/bot-clone.ts";
 import { discardFormattingOnlyChanges } from "./scout-generated-preflight.ts";
 import {
   BUCKET,
@@ -46,7 +48,6 @@ const GENERATED_PATHS = [QUEUE_WINDOWS_PATH];
 const LOOKBACK_DAYS = SCOUT_QUEUE_WINDOWS_LOOKBACK_DAYS;
 const PROPOSAL_BRANCH = "chore/scout-queue-windows";
 const WARNING_STATE_KEY = "reports/state/scout-queue-windows.json";
-const AutoMergeStateSchema = z.enum(["true", "false"]);
 
 const WarningStateSchema = z.object({
   schemaVersion: z.literal(1),
@@ -248,10 +249,6 @@ export const scoutQueueWindowsActivities = {
    */
   async refreshScoutQueueWindows(): Promise<ScoutQueueWindowsResult> {
     const start = Date.now();
-    const id = crypto.randomUUID();
-    const tempDir = `/tmp/scout-queue-windows-${id}`;
-    const repoDir = `${tempDir}/monorepo`;
-    const reportPath = `${tempDir}/queue-windows-report.json`;
 
     const heartbeat = setInterval(() => {
       Context.current().heartbeat({
@@ -269,205 +266,159 @@ export const scoutQueueWindowsActivities = {
       }
 
       const { token: githubToken } = await createGitHubAppInstallationToken();
-      await runCommand(["mkdir", "-p", tempDir], { cwd: "/tmp" });
-      await simpleGit().clone(REPO_URL, repoDir, [
-        "--branch",
-        MAIN_BRANCH,
-        "--single-branch",
-        "--depth",
-        "1",
-      ]);
-
-      await installScoutWorkspace(repoDir);
-
-      const region = resolveS3Region();
-      await runCommand(
-        [
-          "bun",
-          "run",
-          "--filter=./packages/backend",
-          "update-queue-windows",
-          "--",
-          "--bucket",
-          BUCKET,
-          "--lookback-days",
-          LOOKBACK_DAYS.toString(),
-          "--report",
-          reportPath,
-          "--endpoint-url",
-          s3Endpoint,
-        ],
+      return await withTemporaryMonorepoClone(
         {
-          cwd: `${repoDir}/${SCOUT_ROOT}`,
-          // S3 env parity with the lane-priors CLI: creds come from the pod's
-          // AWS_* env; region + endpoint are passed explicitly, and ENVIRONMENT
-          // is cleared so scout's env-var validation doesn't reject the pod's
-          // ENVIRONMENT=production.
-          env: {
-            AWS_REGION: region,
-            AWS_DEFAULT_REGION: region,
-            ENVIRONMENT: undefined,
-          },
+          prefix: "scout-queue-windows-",
+          repoUrl: REPO_URL,
+          branch: MAIN_BRANCH,
         },
-      );
+        async ({ tempDir, repoDir }) => {
+          const reportPath = `${tempDir}/queue-windows-report.json`;
 
-      const rawReport: unknown = await Bun.file(reportPath).json();
-      const report = QueueWindowsReportSchema.parse(rawReport);
-      const livenessChecks = await checkSparseQueueLiveness({
-        report,
-        queueWindowsFile: `${repoDir}/${QUEUE_WINDOWS_PATH}`,
-        lookbackDays: LOOKBACK_DAYS,
-      });
-      await applyConfirmedEndedQueueCloses({
-        queueWindowsFile: `${repoDir}/${QUEUE_WINDOWS_PATH}`,
-        report,
-        livenessChecks,
-      });
-      const warningState = await updateWarningState(
-        s3Endpoint,
-        region,
-        unverifiedWarnings(report.warnings, livenessChecks),
-      );
-      const details = resultDetails(report, warningState, livenessChecks);
+          await installScoutWorkspace(repoDir);
 
-      let files = await changedFilesInPaths(repoDir, GENERATED_PATHS);
-      await discardFormattingOnlyChanges({
-        repoDir,
-        changedFiles: files,
-        component: "scout-queue-windows",
-      });
-      files = await changedFilesInPaths(repoDir, GENERATED_PATHS);
-      if (files.length === 0) {
-        // Fresh match evidence can invalidate a close proposal that is still
-        // awaiting human review. Reconcile the shared branch's open PR before
-        // returning so an obsolete close cannot be merged after drift vanished.
-        await closeSeasonRefreshPr({
-          repoDir,
-          branch: PROPOSAL_BRANCH,
-          ghToken: githubToken,
-          repoSlug: REPO_SLUG,
-          reason:
-            "Closing this automated proposal because the latest scout-prod evidence produces no queue-window drift. A future drift run will open a fresh proposal.",
-        });
-        if (report.warnings.length > 0) {
-          return {
-            changedFiles: [],
-            branchName: undefined,
-            commitHash: undefined,
-            prUrl: undefined,
-            autoMergeRequested: false,
-            autoMergeConfigured: undefined,
-            ...details,
-            outcome: "no-diff-warned",
-          };
-        }
-        return {
-          changedFiles: [],
-          branchName: undefined,
-          commitHash: undefined,
-          prUrl: undefined,
-          autoMergeRequested: false,
-          autoMergeConfigured: undefined,
-          ...details,
-          outcome: "no-diff",
-        };
-      }
-
-      await validateScoutQueueWindowsInRepo(repoDir);
-      files = await changedFilesInPaths(repoDir, GENERATED_PATHS);
-
-      const autoMerge = canAutoMerge(report.edits);
-      let autoMergeConfigured: boolean | undefined;
-      // All daily runs reuse one proposal branch. A close proposal needs human
-      // review and may outlive a schedule interval; reopening it updates the
-      // same PR rather than generating a duplicate each day. The shared Git
-      // helper fetches the branch before its force-with-lease push, so retries
-      // and later runs retain the remote lease.
-      const branch = PROPOSAL_BRANCH;
-      const title = "chore(scout-for-lol): update queue availability windows";
-      const body = buildPrBody(report, autoMerge);
-
-      const { commitHash, prUrl } = await openSeasonRefreshPr({
-        repoDir,
-        tempDir,
-        branch,
-        title,
-        body,
-        files: GENERATED_PATHS,
-        ghToken: githubToken,
-        repoSlug: REPO_SLUG,
-        mainBranch: MAIN_BRANCH,
-      });
-
-      if (autoMerge) {
-        try {
-          await submitQueueWindow({ repoDir, prUrl, githubToken, commitHash });
-          autoMergeConfigured = true;
-        } catch (error: unknown) {
-          // Non-fatal: the PR still exists and can be merged manually.
-          console.error(
-            `scout queue-windows PR auto-merge setup failed: ${error instanceof Error ? error.message : String(error)}`,
-          );
-          autoMergeConfigured = false;
-        }
-      } else {
-        // A shared proposal may previously have contained only additive edits
-        // and therefore have auto-merge armed. If later evidence turns that
-        // same PR into a close proposal, disable auto-merge before returning it
-        // for required human confirmation.
-        const autoMergeState = AutoMergeStateSchema.parse(
+          const region = resolveS3Region();
           await runCommand(
             [
-              "gh",
-              "pr",
-              "view",
-              prUrl,
-              "--repo",
-              REPO_SLUG,
-              "--json",
-              "autoMergeRequest",
-              "--jq",
-              ".autoMergeRequest != null",
+              "bun",
+              "run",
+              "--filter=./packages/backend",
+              "update-queue-windows",
+              "--",
+              "--bucket",
+              BUCKET,
+              "--lookback-days",
+              LOOKBACK_DAYS.toString(),
+              "--report",
+              reportPath,
+              "--endpoint-url",
+              s3Endpoint,
             ],
             {
-              cwd: repoDir,
-              env: { GH_TOKEN: githubToken },
-              redactOutput: true,
-              operation: "pr-read-auto-merge",
-            },
-          ),
-        );
-        if (autoMergeState === "true") {
-          await runCommand(
-            ["gh", "pr", "merge", prUrl, "--repo", REPO_SLUG, "--disable-auto"],
-            {
-              cwd: repoDir,
-              env: { GH_TOKEN: githubToken },
-              redactOutput: true,
-              operation: "pr-disable-auto-merge",
+              cwd: `${repoDir}/${SCOUT_ROOT}`,
+              // S3 env parity with the lane-priors CLI: creds come from the pod's
+              // AWS_* env; region + endpoint are passed explicitly, and ENVIRONMENT
+              // is cleared so scout's env-var validation doesn't reject the pod's
+              // ENVIRONMENT=production.
+              env: {
+                AWS_REGION: region,
+                AWS_DEFAULT_REGION: region,
+                ENVIRONMENT: undefined,
+              },
             },
           );
-        }
-        autoMergeConfigured = true;
-      }
 
-      return {
-        changedFiles: files,
-        branchName: branch,
-        commitHash,
-        prUrl,
-        autoMergeRequested: autoMerge,
-        autoMergeConfigured,
-        ...details,
-        outcome: "pr-created",
-      };
+          const rawReport: unknown = await Bun.file(reportPath).json();
+          const report = QueueWindowsReportSchema.parse(rawReport);
+          const livenessChecks = await checkSparseQueueLiveness({
+            report,
+            queueWindowsFile: `${repoDir}/${QUEUE_WINDOWS_PATH}`,
+            lookbackDays: LOOKBACK_DAYS,
+          });
+          await applyConfirmedEndedQueueCloses({
+            queueWindowsFile: `${repoDir}/${QUEUE_WINDOWS_PATH}`,
+            report,
+            livenessChecks,
+          });
+          const warningState = await updateWarningState(
+            s3Endpoint,
+            region,
+            unverifiedWarnings(report.warnings, livenessChecks),
+          );
+          const details = resultDetails(report, warningState, livenessChecks);
+
+          let files = await changedFilesInPaths(repoDir, GENERATED_PATHS);
+          await discardFormattingOnlyChanges({
+            repoDir,
+            changedFiles: files,
+            component: "scout-queue-windows",
+          });
+          files = await changedFilesInPaths(repoDir, GENERATED_PATHS);
+          if (files.length === 0) {
+            // Fresh match evidence can invalidate a close proposal that is still
+            // awaiting human review. Reconcile the shared branch's open PR before
+            // returning so an obsolete close cannot be merged after drift vanished.
+            await closeSeasonRefreshPr({
+              repoDir,
+              branch: PROPOSAL_BRANCH,
+              ghToken: githubToken,
+              repoSlug: REPO_SLUG,
+              reason:
+                "Closing this automated proposal because the latest scout-prod evidence produces no queue-window drift. A future drift run will open a fresh proposal.",
+            });
+            if (report.warnings.length > 0) {
+              return {
+                changedFiles: [],
+                branchName: undefined,
+                commitHash: undefined,
+                prUrl: undefined,
+                autoMergeRequested: false,
+                autoMergeConfigured: undefined,
+                ...details,
+                outcome: "no-diff-warned",
+              };
+            }
+            return {
+              changedFiles: [],
+              branchName: undefined,
+              commitHash: undefined,
+              prUrl: undefined,
+              autoMergeRequested: false,
+              autoMergeConfigured: undefined,
+              ...details,
+              outcome: "no-diff",
+            };
+          }
+
+          await validateScoutQueueWindowsInRepo(repoDir);
+          files = await changedFilesInPaths(repoDir, GENERATED_PATHS);
+
+          const autoMerge = canAutoMerge(report.edits);
+          // All daily runs reuse one proposal branch. A close proposal needs human
+          // review and may outlive a schedule interval; reopening it updates the
+          // same PR rather than generating a duplicate each day. The shared Git
+          // helper fetches the branch before its force-with-lease push, so retries
+          // and later runs retain the remote lease.
+          const branch = PROPOSAL_BRANCH;
+          const title =
+            "chore(scout-for-lol): update queue availability windows";
+          const body = buildPrBody(report, autoMerge);
+
+          const { commitHash, prUrl } = await openSeasonRefreshPr({
+            repoDir,
+            tempDir,
+            branch,
+            title,
+            body,
+            files: GENERATED_PATHS,
+            ghToken: githubToken,
+            repoSlug: REPO_SLUG,
+            mainBranch: MAIN_BRANCH,
+          });
+
+          const autoMergeConfigured = await reconcileQueueWindowAutoMerge({
+            autoMerge,
+            repoDir,
+            repoSlug: REPO_SLUG,
+            prUrl,
+            githubToken,
+            commitHash,
+          });
+
+          return {
+            changedFiles: files,
+            branchName: branch,
+            commitHash,
+            prUrl,
+            autoMergeRequested: autoMerge,
+            autoMergeConfigured,
+            ...details,
+            outcome: "pr-created",
+          };
+        },
+      );
     } finally {
       clearInterval(heartbeat);
-      try {
-        await runCommand(["rm", "-rf", tempDir], { cwd: "/tmp" });
-      } catch {
-        // best-effort cleanup
-      }
     }
   },
 };
