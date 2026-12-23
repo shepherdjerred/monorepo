@@ -509,8 +509,11 @@ binds the authenticated actor and the exact inputs.
 - `rebind` keeps the accepted set revision and changes the recipe or
   configuration revision.
 - `retire-host` removes one retained host after drainage proof. Delivery
-  requests it itself, once per host, for a host the executor proves drained
-  in an environment without required approval.
+  requests it itself for a host the executor proves drained, once per host
+  and accepted set revision; under a required approval policy the request
+  awaits approval like any other (H1). A
+  failed or canceled retirement suppresses its host until a different set
+  revision is accepted (as D2 and D3 do for a selection), never permanently.
 - `carry` is recorded by the cutover's catalog reconcile, never requested: it
   freezes an accepted selection carried onto the catalog's identities
   (section 7), has no stages or effects, and is accepted in the same
@@ -551,7 +554,8 @@ which releases them (D11).
   explicitly. Automatic request identity keys on the environment's last
   terminal deployment, not on the binding generation. A newer eligible
   automatic worker release may take the slot of an unclaimed automated
-  host retirement. Supersession and the replacement request commit together.
+  host retirement, queued or awaiting an undecided approval, so a pending
+  retirement never starves releases. Supersession and the replacement request commit together.
   The superseded retirement can be proposed again with fresh proof after a
   different set revision is accepted.
 - D4. Cancellation is a request to stop at a safe boundary, never an

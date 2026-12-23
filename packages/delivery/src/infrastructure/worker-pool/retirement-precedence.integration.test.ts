@@ -533,8 +533,7 @@ test.each(["operator-canceled", "superseded"] as const)(
   "a %s retirement stays deferred without a qualifying change in acceptance",
   async (reason) => {
     const { delivery, fixture } = suite;
-    const { env, host, retirementInput, reconcile } =
-      await automaticWorkerPool();
+    const { host, retirementInput, reconcile } = await automaticWorkerPool();
     const retirement = await delivery.autoRetireWorker(
       host.id,
       retirementInput,
@@ -542,21 +541,21 @@ test.each(["operator-canceled", "superseded"] as const)(
     );
     if (reason === "operator-canceled")
       await delivery.cancel(retirement.id, testOperator);
-    const next = await fixture.publishRelease(3);
+    await fixture.publishRelease(3);
     const [releaseId] = await reconcile();
     if (releaseId === undefined) throw new Error("Missing automatic release");
     await delivery.claim(releaseId, testExecutor);
+    await delivery.finish(
+      releaseId,
+      {
+        status: "failed",
+        message: "Replacement did not accept",
+        recoveryRequired: false,
+        evidence: [],
+      },
+      testExecutor,
+    );
     if (reason === "superseded") {
-      await delivery.finish(
-        releaseId,
-        {
-          status: "failed",
-          message: "Replacement did not accept",
-          recoveryRequired: false,
-          evidence: [],
-        },
-        testExecutor,
-      );
       const replay = await delivery.autoRetireWorker(
         host.id,
         retirementInput,
@@ -564,17 +563,8 @@ test.each(["operator-canceled", "superseded"] as const)(
       );
       expect(replay).toMatchObject({ id: retirement.id, status: "canceled" });
     } else {
-      await finishRelease(releaseId, next.version.id);
-      const current = await delivery.workers(env.id, testOperator);
       await expect(
-        delivery.autoRetireWorker(
-          host.id,
-          {
-            ...retirementInput,
-            expectedEnvironmentGeneration: current.generation,
-          },
-          testExecutor,
-        ),
+        delivery.autoRetireWorker(host.id, retirementInput, testExecutor),
       ).rejects.toMatchObject({ code: "CONFLICT" });
     }
     const { environments } = await delivery.retirementCandidates(testExecutor);
@@ -584,3 +574,149 @@ test.each(["operator-canceled", "superseded"] as const)(
     expect(offered).not.toContain(host.id);
   },
 );
+
+test("an operator-canceled retirement is offered again once a different set revision is accepted", async () => {
+  const { delivery, fixture } = suite;
+  const { env, host, retirementInput, reconcile } = await automaticWorkerPool();
+  const retirement = await delivery.autoRetireWorker(
+    host.id,
+    retirementInput,
+    testExecutor,
+  );
+  await delivery.cancel(retirement.id, testOperator);
+  const next = await fixture.publishRelease(3);
+  const [releaseId] = await reconcile();
+  if (releaseId === undefined) throw new Error("Missing automatic release");
+  await delivery.claim(releaseId, testExecutor);
+  await finishRelease(releaseId, next.version.id);
+  const { environments } = await delivery.retirementCandidates(testExecutor);
+  expect(
+    environments.flatMap(({ workers }) => workers.map(({ id }) => id)),
+  ).toContain(host.id);
+  const current = await delivery.workers(env.id, testOperator);
+  const offeredAgain = await delivery.autoRetireWorker(
+    host.id,
+    { ...retirementInput, expectedEnvironmentGeneration: current.generation },
+    testExecutor,
+  );
+  expect(offeredAgain.id).not.toBe(retirement.id);
+  expect(offeredAgain).toMatchObject({
+    status: "queued",
+    versionSetRevisionId: next.version.id,
+  });
+});
+
+/** The automatic pool, with every release and retirement awaiting approval. */
+async function approvalGatedWorkerPool() {
+  const pool = await automaticWorkerPool();
+  await suite.cluster.database.environment.update({
+    where: { id: pool.env.id },
+    data: { approvalPolicy: "required" },
+  });
+  return pool;
+}
+
+test("an approval-gated environment's drained host is proposed and waits for a person", async () => {
+  const { delivery } = suite;
+  const { env, host, retirementInput } = await approvalGatedWorkerPool();
+  const { environments } = await delivery.retirementCandidates(testExecutor);
+  expect(
+    environments
+      .filter(({ environmentId }) => environmentId === env.id)
+      .flatMap(({ workers }) => workers.map(({ id }) => id)),
+  ).toContain(host.id);
+  const retirement = await delivery.autoRetireWorker(
+    host.id,
+    retirementInput,
+    testExecutor,
+  );
+  expect(retirement).toMatchObject({
+    kind: "retire-host",
+    status: "awaiting_approval",
+    requestedBy: AUTO_RETIRE_ACTOR.id,
+  });
+  const detail = await delivery.detail(retirement.id);
+  expect(detail.approval).toMatchObject({ status: "pending" });
+  // Nothing more is offered while the proposal waits.
+  const waiting = await delivery.retirementCandidates(testExecutor);
+  expect(
+    waiting.environments.some(({ environmentId }) => environmentId === env.id),
+  ).toBe(false);
+});
+
+test("a newer automatic release supersedes a retirement awaiting an undecided approval, and the host is offered again after it is accepted", async () => {
+  const { delivery, fixture } = suite;
+  const db = suite.cluster.database;
+  const { env, host, retirementInput, reconcile } =
+    await approvalGatedWorkerPool();
+  const retirement = await delivery.autoRetireWorker(
+    host.id,
+    retirementInput,
+    testExecutor,
+  );
+  const next = await fixture.publishRelease(3);
+  const [releaseId] = await reconcile();
+  if (releaseId === undefined)
+    throw new Error("A pending retirement approval starved the release");
+  expect(await delivery.detail(retirement.id)).toMatchObject({
+    deployment: { status: "canceled", startedAt: null },
+    approval: { status: "expired" },
+  });
+  expect(
+    await db.audit.count({
+      where: { action: "deployment.superseded", entityId: retirement.id },
+    }),
+  ).toBe(1);
+  const release = await delivery.detail(releaseId);
+  expect(release.deployment).toMatchObject({
+    status: "awaiting_approval",
+    automatic: true,
+    versionSetRevisionId: next.version.id,
+  });
+  await delivery.approve(
+    releaseId,
+    { decision: "approve", reason: "Accept the newer release" },
+    testOperator,
+  );
+  await delivery.claim(releaseId, testExecutor);
+  await finishRelease(releaseId, next.version.id);
+  // The supersession left no permanent suppression.
+  const { environments } = await delivery.retirementCandidates(testExecutor);
+  expect(
+    environments
+      .filter(({ environmentId }) => environmentId === env.id)
+      .flatMap(({ workers }) => workers.map(({ id }) => id)),
+  ).toContain(host.id);
+  const current = await delivery.workers(env.id, testOperator);
+  const again = await delivery.autoRetireWorker(
+    host.id,
+    { ...retirementInput, expectedEnvironmentGeneration: current.generation },
+    testExecutor,
+  );
+  expect(again.id).not.toBe(retirement.id);
+  expect(again).toMatchObject({
+    status: "awaiting_approval",
+    versionSetRevisionId: next.version.id,
+  });
+});
+
+test("a granted retirement approval is never superseded (D3)", async () => {
+  const { delivery, fixture } = suite;
+  const { host, retirementInput, reconcile } = await approvalGatedWorkerPool();
+  const retirement = await delivery.autoRetireWorker(
+    host.id,
+    retirementInput,
+    testExecutor,
+  );
+  await delivery.approve(
+    retirement.id,
+    { decision: "approve", reason: "Retire the drained host" },
+    testOperator,
+  );
+  await fixture.publishRelease(3);
+  expect(await reconcile()).toEqual([]);
+  expect(await delivery.detail(retirement.id)).toMatchObject({
+    deployment: { status: "queued" },
+    approval: { status: "granted" },
+  });
+});

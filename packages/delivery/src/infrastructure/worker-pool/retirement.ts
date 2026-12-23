@@ -20,6 +20,7 @@ import type {
 import { DeliveryError } from "#domain/error.ts";
 import { requireScope } from "#infrastructure/auth.ts";
 import type { DeliveryContext } from "#infrastructure/delivery-context.ts";
+import type { Database } from "#infrastructure/database.ts";
 import {
   serviceCatalogRevision,
   id,
@@ -33,6 +34,29 @@ import {
   retiringWorker,
   validateRetirementProof,
 } from "./proof.ts";
+
+/**
+ * The accepted deployment a retirement freezes its pool from: the latest
+ * succeeded deployment of the accepted set revision that froze a pool. A
+ * retirement keeps the accepted set revision, so a chain of retirements and
+ * the release or promotion they follow all qualify; host-only adoption and
+ * TRMNL repair never carry the accepted routing candidate. Candidate offers
+ * and the request read this same row, so they cannot disagree.
+ */
+export function acceptedWorkerDeployment(
+  database: Transaction | Database,
+  env: { id: string; acceptedVersionSetRevisionId: string | null },
+) {
+  return database.deployment.findFirst({
+    where: {
+      environmentId: env.id,
+      versionSetRevisionId: env.acceptedVersionSetRevisionId ?? "",
+      status: "succeeded",
+      kind: { notIn: ["adopt-worker", "repair-trmnl"] },
+    },
+    orderBy: { finishedAt: "desc" },
+  });
+}
 
 export async function retireWorker(
   this: DeliveryContext,
@@ -81,15 +105,7 @@ export async function retireWorker(
       );
     await requireUnreferencedWorker(tx, { worker });
     const accepted = required(
-      await tx.deployment.findFirst({
-        where: {
-          environmentId: env.id,
-          versionSetRevisionId: env.acceptedVersionSetRevisionId ?? "",
-          status: "succeeded",
-          kind: { notIn: ["adopt-worker", "repair-trmnl"] },
-        },
-        orderBy: { finishedAt: "desc" },
-      }),
+      await acceptedWorkerDeployment(tx, env),
       "Accepted worker deployment",
     );
     if (accepted.workerSnapshot === null)

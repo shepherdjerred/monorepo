@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { Prisma } from "#generated/prisma/client.ts";
 import { retryRequest } from "#infrastructure/selection/request.ts";
 import type { WorkerVersion } from "#shared/contract.ts";
 import { recipeFromPipeline } from "#shared/model/recipe-adapter.ts";
@@ -74,17 +75,36 @@ test("only the executor proposes retirements", async () => {
   ).rejects.toMatchObject({ code: "FORBIDDEN" });
 });
 
-test("a host whose retirement failed is left to an operator", async () => {
-  const { workerA, workerB, env } = await suite.fixture.acceptedPool();
+type Refusal = "failed" | "auto-canceled" | "operator-requested-canceled";
+
+/** Ends a retirement of `workerA` without retiring it, as `refusal` describes. */
+async function refuseRetirement(
+  refusal: Refusal,
+  pool: Awaited<ReturnType<typeof suite.fixture.acceptedPool>>,
+) {
+  const { workerA, workerB, env } = pool;
   const input = {
     expectedEnvironmentGeneration: env.generation,
     expectedWorkerGeneration: workerA.generation,
   };
+  if (refusal === "operator-requested-canceled") {
+    const requested = await suite.delivery.retireWorker(
+      workerA.id,
+      { requestId: "operator-retirement", ...input },
+      testOperator,
+    );
+    await suite.delivery.cancel(requested.id, testOperator);
+    return;
+  }
   const requested = await suite.delivery.autoRetireWorker(
     workerA.id,
     input,
     testExecutor,
   );
+  if (refusal === "auto-canceled") {
+    await suite.delivery.cancel(requested.id, testOperator);
+    return;
+  }
   await suite.delivery.claim(
     requested.id,
     testExecutor,
@@ -100,27 +120,136 @@ test("a host whose retirement failed is left to an operator", async () => {
     },
     testExecutor,
   );
+}
+
+function offeredHosts(
+  environments: Awaited<
+    ReturnType<typeof suite.delivery.retirementCandidates>
+  >["environments"],
+) {
+  return environments.flatMap(({ workers }) => workers.map(({ id }) => id));
+}
+
+test.each(["failed", "auto-canceled", "operator-requested-canceled"] as const)(
+  "a %s retirement suppresses its host only until a different set revision is accepted",
+  async (refusal) => {
+    const pool = await suite.fixture.acceptedPool();
+    const { workerA, env } = pool;
+    await refuseRetirement(refusal, pool);
+    const { environments } =
+      await suite.delivery.retirementCandidates(testExecutor);
+    expect(offeredHosts(environments)).not.toContain(workerA.id);
+    await expect(
+      suite.delivery.autoRetireWorker(
+        workerA.id,
+        {
+          expectedEnvironmentGeneration: env.generation,
+          expectedWorkerGeneration: workerA.generation,
+        },
+        testExecutor,
+      ),
+    ).rejects.toMatchObject({ code: "CONFLICT" });
+
+    // A new accepted selection fixes forward (D2, D3): the host is offered
+    // again, and the request still re-proves it at claim.
+    const c = await suite.fixture.acceptedRelease(3);
+    const workerC = await suite.fixture.adopt(c);
+    await suite.fixture.freeze(c);
+    const next = await suite.delivery.retirementCandidates(testExecutor);
+    expect(offeredHosts(next.environments)).toContain(workerA.id);
+    const offer = next.environments.find(
+      ({ environmentId }) => environmentId === env.id,
+    );
+    if (offer === undefined) throw new Error("Environment was not offered");
+    const requested = await suite.delivery.autoRetireWorker(
+      workerA.id,
+      {
+        expectedEnvironmentGeneration: offer.generation,
+        expectedWorkerGeneration: workerA.generation,
+      },
+      testExecutor,
+    );
+    expect(requested).toMatchObject({
+      kind: "retire-host",
+      status: "queued",
+      requestedBy: AUTO_RETIRE_ACTOR.id,
+      versionSetRevisionId: c.version.id,
+    });
+    await expect(
+      suite.delivery.claim(requested.id, testExecutor),
+    ).rejects.toMatchObject({ code: "INVALID" });
+    const claimed = await suite.delivery.claim(
+      requested.id,
+      testExecutor,
+      freshWorkerProof(workerA, workerC.buildId),
+    );
+    expect(claimed.deployment.status).toBe("running");
+  },
+);
+
+test("offers follow the accepted set's frozen pool, not an accepted pointer that froze none", async () => {
+  const { a, b, workerA, workerB, env } = await suite.fixture.acceptedPool();
+  const database = suite.cluster.database;
+  // A later host-only acceptance of the same set moves the accepted pointer
+  // to a deployment that carries no routing candidate.
+  const later = new Date(Date.now() + 60_000);
+  await database.deployment.update({
+    where: { id: a.deployment.id },
+    data: {
+      kind: "adopt-worker",
+      versionSetRevisionId: b.version.id,
+      workerSnapshot: Prisma.DbNull,
+      finishedAt: later,
+    },
+  });
+  await database.environment.update({
+    where: { id: env.id },
+    data: { acceptedDeploymentId: a.deployment.id },
+  });
   const { environments } =
     await suite.delivery.retirementCandidates(testExecutor);
-  expect(environments).toEqual([]);
-  await expect(
-    suite.delivery.autoRetireWorker(
-      workerA.id,
-      { ...input, expectedWorkerGeneration: workerA.generation },
-      testExecutor,
-    ),
-  ).rejects.toMatchObject({ code: "CONFLICT" });
+  expect(environments).toHaveLength(1);
+  expect(environments[0]?.pool.candidateBuildId).toBe(workerB.buildId);
+  expect(offeredHosts(environments)).toEqual([workerA.id]);
+  const requested = await suite.delivery.autoRetireWorker(
+    workerA.id,
+    {
+      expectedEnvironmentGeneration: env.generation,
+      expectedWorkerGeneration: workerA.generation,
+    },
+    testExecutor,
+  );
+  expect(requested.workerSnapshot).toMatchObject({
+    candidateBuildId: workerB.buildId,
+    restoredFromDeploymentId: b.deployment.id,
+    retiringWorkerId: workerA.id,
+  });
 });
 
-test("an environment whose releases require approval keeps retirement an operator decision", async () => {
-  const { env } = await suite.fixture.acceptedPool();
+test("an environment whose releases require approval is offered, and its retirement awaits approval", async () => {
+  const { workerA, env } = await suite.fixture.acceptedPool();
   await suite.cluster.database.environment.update({
     where: { id: env.id },
     data: { approvalPolicy: "required" },
   });
   const { environments } =
     await suite.delivery.retirementCandidates(testExecutor);
-  expect(environments).toEqual([]);
+  expect(offeredHosts(environments)).toEqual([workerA.id]);
+  const requested = await suite.delivery.autoRetireWorker(
+    workerA.id,
+    {
+      expectedEnvironmentGeneration: env.generation,
+      expectedWorkerGeneration: workerA.generation,
+    },
+    testExecutor,
+  );
+  expect(requested).toMatchObject({
+    kind: "retire-host",
+    status: "awaiting_approval",
+  });
+  await expect(
+    suite.delivery.claim(requested.id, testExecutor),
+  ).rejects.toMatchObject({ code: "CONFLICT" });
 });
 
 test("an environment that no longer admits releases is never offered", async () => {

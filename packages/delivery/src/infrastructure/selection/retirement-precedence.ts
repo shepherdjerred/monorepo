@@ -69,7 +69,12 @@ async function requireForwardSelection(
     retirementStillPending();
 }
 
-/** Called under the global claim, exact deployment and environment locks. */
+/**
+ * A newer automatic release takes the slot of an unclaimed automated host
+ * retirement, queued or awaiting an undecided approval, so a retirement
+ * proposal never starves releases (D3). Called under the global claim, exact
+ * deployment and environment locks.
+ */
 export async function supersedeAutomaticRetirement(
   tx: Transaction,
   input: {
@@ -102,7 +107,13 @@ export async function supersedeAutomaticRetirement(
       id: replacement.retirementId,
       kind: "retire-host",
       requestedBy: AUTO_RETIRE_ACTOR.id,
-      status: "queued",
+      // Queued, or awaiting an undecided approval in an approval-gated
+      // environment; a granted approval is never superseded (D3).
+      status: { in: ["queued", "awaiting_approval"] },
+      OR: [
+        { approval: { is: null } },
+        { approval: { is: { status: "pending" } } },
+      ],
       cancelRequested: false,
       recoveryRequired: false,
       startedAt: null,
@@ -110,7 +121,6 @@ export async function supersedeAutomaticRetirement(
       workflowRunId: null,
       leaseExpiresAt: null,
       handoffAt: null,
-      approval: { is: null },
       locks: { none: {} },
       stages: { none: {} },
       recoveryIntents: { none: {} },
@@ -143,6 +153,10 @@ export async function supersedeAutomaticRetirement(
     },
   });
   await tx.outbox.deleteMany({ where: { deploymentId: row.id } });
+  await tx.approval.updateMany({
+    where: { deploymentId: row.id, status: "pending" },
+    data: { status: "expired", decidedAt: new Date() },
+  });
   await audit(tx, input.actor, {
     action: "deployment.superseded",
     entityId: row.id,

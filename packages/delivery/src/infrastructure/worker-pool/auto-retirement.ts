@@ -2,7 +2,7 @@ import { z } from "zod";
 import { DeliveryError } from "#domain/error.ts";
 import { requireScope } from "#infrastructure/auth.ts";
 import type { DeliveryContext } from "#infrastructure/delivery-context.ts";
-import { retireWorker } from "./retirement.ts";
+import { acceptedWorkerDeployment, retireWorker } from "./retirement.ts";
 import {
   WorkerPoolSnapshotSchema,
   type Principal,
@@ -19,10 +19,16 @@ import { requireUnreferencedWorker } from "./proof.ts";
  * drainage and routing before the scale-to-zero. Nothing here trusts the
  * proposal beyond choosing which host to request.
  *
- * A failed or operator-canceled retirement leaves the host to an operator.
- * A superseded retirement did not try to drain the host and can be proposed
- * again after a different selection is accepted. An environment whose
- * releases require approval keeps retirements operator-requested.
+ * A failed or canceled retirement, whoever requested it and however it
+ * ended, suppresses its host only while the environment still accepts the set
+ * revision it was requested under (as D2 and D3 suppress a failed or canceled
+ * selection until a newer one is accepted). Safety never rests on that
+ * suppression: every offer and both claim fences re-prove the host. It only
+ * stops automation from retrying the same refusal against the same accepted
+ * routing; once a different set revision is accepted, the host is offered
+ * again with fresh proof. In an environment whose releases require
+ * approval, the request waits in `awaiting_approval` for a person; a newer
+ * automatic release supersedes it while that approval is undecided (D3).
  */
 export const AUTO_RETIRE_ACTOR: Principal = {
   id: "delivery/auto-retire",
@@ -48,13 +54,14 @@ export type RetirementCandidates = {
 
 async function idleWorkerEnvironments(database: DeliveryContext["database"]) {
   const environments = await database.environment.findMany({
-    // An approval-gated environment's retirement stays an operator decision.
+    // An approval-gated environment is offered too: its retirement request
+    // waits for a person's approval, and a newer automatic release
+    // supersedes it while that approval is undecided (D3).
     where: {
       // Only an admitting environment accepts the retirement request.
       lifecycle: "active",
       activeDeploymentId: null,
       acceptedDeploymentId: { not: null },
-      approvalPolicy: { not: "required" },
     },
     orderBy: { id: "asc" },
   });
@@ -79,42 +86,26 @@ type RetirementEnvironment = {
   acceptedVersionSetRevisionId: string | null;
 };
 
-/** Failed or canceled retirements suppress a host, except an audited preclaim supersession after acceptance advances. */
+/**
+ * Hosts whose retirement failed or was canceled under the currently accepted
+ * set revision, including a supersession whose replacement did not accept.
+ */
 async function attemptedRetirements(
   database: DeliveryContext["database"],
   env: RetirementEnvironment,
 ): Promise<Set<string>> {
+  if (env.acceptedVersionSetRevisionId === null) return new Set();
   const rows = await database.deployment.findMany({
     where: {
       environmentId: env.id,
       kind: "retire-host",
       status: { in: ["failed", "canceled"] },
+      versionSetRevisionId: env.acceptedVersionSetRevisionId,
     },
-    select: {
-      id: true,
-      status: true,
-      requestedBy: true,
-      versionSetRevisionId: true,
-      workerSnapshot: true,
-    },
+    select: { workerSnapshot: true },
   });
-  const possiblySuperseded = rows.filter(
-    (row) =>
-      row.status === "canceled" &&
-      row.requestedBy === AUTO_RETIRE_ACTOR.id &&
-      row.versionSetRevisionId !== env.acceptedVersionSetRevisionId,
-  );
-  const audit = await database.audit.findMany({
-    where: {
-      action: "deployment.superseded",
-      entityId: { in: possiblySuperseded.map(({ id }) => id) },
-    },
-    select: { entityId: true },
-  });
-  const superseded = new Set(audit.map(({ entityId }) => entityId));
   return new Set(
     rows.flatMap((row) => {
-      if (superseded.has(row.id)) return [];
       const snapshot = WorkerPoolSnapshotSchema.safeParse(row.workerSnapshot);
       const id = snapshot.success ? snapshot.data.retiringWorkerId : null;
       return id === null ? [] : [id];
@@ -141,15 +132,11 @@ async function unreferenced(
 /** One idle environment's offer, or null when it has no retirable host. */
 async function environmentCandidates(
   database: DeliveryContext["database"],
-  env: RetirementEnvironment & {
-    generation: number;
-    acceptedDeploymentId: string | null;
-  },
+  env: RetirementEnvironment & { generation: number },
 ): Promise<RetirementCandidates["environments"][number] | null> {
-  const accepted = await database.deployment.findUnique({
-    where: { id: env.acceptedDeploymentId ?? "" },
-    select: { workerSnapshot: true },
-  });
+  // The same baseline the retirement request freezes, not merely the
+  // accepted pointer, which may name a deployment that froze no pool.
+  const accepted = await acceptedWorkerDeployment(database, env);
   const snapshot = accepted?.workerSnapshot ?? null;
   if (snapshot === null) return null;
   const baseline = WorkerPoolSnapshotSchema.parse(snapshot);
@@ -179,8 +166,8 @@ async function environmentCandidates(
 
 /**
  * Idle, active worker environments and their retained hosts that an operator could
- * retire now: live, not the accepted candidate, unreferenced, and never
- * refused before. The pool carries the current host rows so the executor
+ * retire now: live, not the accepted candidate, unreferenced, and not already
+ * refused under the accepted set revision. The pool carries the current host rows so the executor
  * proves the exact host it proposes.
  */
 export async function retirementCandidates(
@@ -235,8 +222,9 @@ export async function autoRetireWorker(
   );
   if (attempted.has(workerId)) {
     // An exact superseded request can still be replayed after a later
-    // attempt leaves the host to an operator. The request ledger returns the
-    // original cancellation without creating another retirement.
+    // attempt under the same accepted set revision suppresses the host. The
+    // request ledger returns the original cancellation without creating
+    // another retirement.
     const superseded =
       replay === null
         ? null
@@ -247,7 +235,7 @@ export async function autoRetireWorker(
     if (superseded === null)
       throw new DeliveryError(
         "CONFLICT",
-        "This host's retirement already failed; an operator decides",
+        "This host's retirement already failed or was canceled under the accepted set revision; it is offered again after a different one is accepted",
       );
   }
   return retireWorker.call(

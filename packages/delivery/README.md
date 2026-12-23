@@ -1128,15 +1128,22 @@ The intent changes no worker replica state and accepts no caller-supplied proof.
 
 Delivery also retires drained hosts itself. Each dispatch tick, the executor
 reads execute-scoped `GET /api/v1/workers/retirement-candidates`: idle
-environments without required approval, and their live, unreferenced hosts
-other than the accepted candidate. For each environment it runs the read-only
+environments and their live, unreferenced hosts other than the accepted
+candidate. For each environment it runs the read-only
 retirement proof below and proposes the first host that passes through
 `POST /api/v1/workers/:id/auto-retire`. Delivery then requests the same
-`retire-host` deployment as `delivery/auto-retire`. A newer eligible automatic
-worker release may supersede a queued automated retirement before it claims.
-The same host can be offered again with fresh proof after a different set
-revision is accepted. A failed retirement or an operator cancellation leaves
-that host to an operator.
+`retire-host` deployment as `delivery/auto-retire`. In an environment whose
+releases require approval, such as Scout production, that request waits in
+`awaiting_approval` for a person, and no further host is proposed while it
+waits. A newer eligible automatic worker release or promotion supersedes a
+queued automated retirement, or one awaiting an undecided approval, before it
+claims, so a pending proposal never holds releases back; a granted approval is
+never superseded.
+A failed or canceled retirement, automatic or operator-requested, suppresses
+its host only while the environment still accepts the set revision it was
+requested under; once a different set revision is accepted, the host is
+offered again with fresh proof. Safety never rests on that suppression: every
+offer and both claim fences re-prove the host.
 
 The executor supplies fresh proof when claiming retirement and again immediately
 before effects. Every served namespace/queue must exclude the retired build from

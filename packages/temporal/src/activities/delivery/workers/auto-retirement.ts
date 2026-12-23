@@ -49,7 +49,8 @@ function poolCandidateBuildId(pool: unknown): string | undefined {
  * read-only retirement proof passes now (AI-472). Delivery requests the
  * guarded `retire-host` deployment itself, and the executor's fence re-proves
  * the host before scale-to-zero, so a proof that goes stale costs only a
- * refused retirement, which Delivery never retries automatically.
+ * refused retirement, which Delivery offers again only after a different set
+ * revision is accepted.
  */
 export async function proposeDrainedRetirements<Pool>(
   candidates: {
