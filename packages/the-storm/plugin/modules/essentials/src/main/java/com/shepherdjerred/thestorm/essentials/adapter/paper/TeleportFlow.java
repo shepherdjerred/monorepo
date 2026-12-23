@@ -219,6 +219,7 @@ final class TeleportFlow implements TeleportTravel {
   @Override
   public CompletableFuture<Status> status(Player player) {
     var permissions = exemptions(player);
+    var leavingSpawn = atSpawn(player);
     var firstSeen = rtpFirstSeen;
     var seen =
         firstSeen == null
@@ -232,7 +233,10 @@ final class TeleportFlow implements TeleportTravel {
           var now = runtime.time().instant();
           var quotes = new EnumMap<TeleportKind, Quote>(TeleportKind.class);
           for (var kind : TeleportKind.values()) {
-            var free = permissions.free() || (kind == TeleportKind.RTP && now.isBefore(freeUntil));
+            var free =
+                permissions.free()
+                    || (kind == TeleportKind.RTP && now.isBefore(freeUntil))
+                    || (kind != TeleportKind.SPAWN && leavingSpawn);
             quotes.put(
                 kind,
                 services
@@ -262,8 +266,22 @@ final class TeleportFlow implements TeleportTravel {
                 permissions.ignoresCooldown()));
   }
 
-  private CompletableFuture<Result<Quote, TeleportRefusal>> check(Player payer, TeleportKind kind) {
+  /**
+   * Leaving spawn is free: any teleport whose moving player stands at spawn costs nothing, except
+   * {@code /spawn} itself. Getting back to spawn still takes a paid trip, so the free leg cannot
+   * chain. The check runs again for the final price, so a mover who left spawn in the meantime is
+   * quoted the paid price and the trip stops on the price change instead of charging silently.
+   */
+  private boolean freeDeparture(Player mover, TeleportKind kind) {
+    return kind != TeleportKind.SPAWN && atSpawn(mover);
+  }
+
+  private CompletableFuture<Result<Quote, TeleportRefusal>> check(
+      Player payer, Player mover, TeleportKind kind) {
+    var free = freeDeparture(mover, kind);
     return exemptionsFor(payer, kind)
+        .thenApply(
+            exemptions -> free ? new Exemptions(true, exemptions.ignoresCooldown()) : exemptions)
         .thenCompose(
             exemptions -> services.payments().quote(payer.getUniqueId(), kind, exemptions));
   }
@@ -291,7 +309,7 @@ final class TeleportFlow implements TeleportTravel {
     }
     lock(ticket);
     next(
-        check(player, kind),
+        check(player, player, kind),
         ticket,
         "quoting a teleport",
         quoted -> {
@@ -372,7 +390,7 @@ final class TeleportFlow implements TeleportTravel {
     }
     lock(ticket);
     next(
-        check(payer, ticket.kind()),
+        check(payer, mover, ticket.kind()),
         ticket,
         "quoting a teleport",
         quoted -> afterQuote(ticket, quoted));
@@ -540,7 +558,7 @@ final class TeleportFlow implements TeleportTravel {
 
   private void quoteFinalPrice(Ticket ticket, Location target) {
     next(
-        check(ticket.payer(), ticket.kind()),
+        check(ticket.payer(), ticket.mover(), ticket.kind()),
         ticket,
         "checking the final teleport price",
         quoted -> {
@@ -829,26 +847,8 @@ final class TeleportFlow implements TeleportTravel {
     };
   }
 
-  /**
-   * Places players pick themselves are checked against claims; staff-set spawn and warps are not.
-   */
   private boolean atSpawn(Player player) {
-    var here = Positions.current(player);
-    if (services.arrivals().contains(here)) {
-      return true;
-    }
-    var radius = services.arrivals().radius();
-    return withinRadius(here, services.spawn(), radius)
-        || withinRadius(here, services.newcomerSpawn(), radius);
-  }
-
-  private static boolean withinRadius(Location here, Position origin, int radius) {
-    if (!here.getWorld().getName().equals(origin.world())) {
-      return false;
-    }
-    var east = here.getX() - origin.x();
-    var south = here.getZ() - origin.z();
-    return east * east + south * south <= (double) radius * radius;
+    return SpawnDeparture.atSpawn(services, player);
   }
 
   private static String label(TeleportKind kind) {
