@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.quests.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.analytics.ProductAnalytics;
+import com.shepherdjerred.thestorm.core.metrics.GameMetrics;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.players.Nicknames;
 import com.shepherdjerred.thestorm.core.players.PaperPlayerNames;
@@ -73,7 +74,6 @@ public final class QuestsPaper {
             ports.markers(),
             sidebars,
             context.hud().actionBars(),
-            config.mainWorld(),
             context.services().require(SealedWorlds.class),
             Duration.ofSeconds(config.spawnedMobSeconds()),
             context.services().require(ActiveSeasons.class)));
@@ -95,7 +95,19 @@ public final class QuestsPaper {
         .registerEvents(
             new QuestListener(
                 new QuestListener.Wiring(
-                    service, service.content(), sidebars, config, context.time())),
+                    service,
+                    service.content(),
+                    sidebars,
+                    config,
+                    context.time(),
+                    context
+                        .services()
+                        .require(GameMetrics.class)
+                        .counter(
+                            "thestorm_quest_events_total",
+                            "Quest event decisions by the listener.",
+                            java.util.List.of("event", "world", "outcome")),
+                    context.logger())),
             context.plugin());
     var commands =
         new QuestCommands(
@@ -114,8 +126,7 @@ public final class QuestsPaper {
                     () -> context.services().find(Nicknames.class),
                     context.scheduler().mainThread()),
                 context.scheduler().mainThread(),
-                context.logger(),
-                config.mainWorld()));
+                context.logger()));
     context
         .lifecycle()
         .registerEventHandler(

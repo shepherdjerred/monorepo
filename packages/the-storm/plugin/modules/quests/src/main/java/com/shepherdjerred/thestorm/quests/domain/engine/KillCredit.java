@@ -17,10 +17,20 @@ public final class KillCredit {
 
   private KillCredit() {}
 
-  /** Whether a creature with this original spawn reason and these tags counts for a kill quest. */
-  public static boolean eligible(String reason, Collection<String> tags) {
-    return !FARMED_SPAWNS.contains(reason)
-        && !tags.contains(QUEST_SPAWNED)
-        && !tags.contains(ARENA_ENTITY);
+  /**
+   * Whether a creature with this original spawn reason, entity type, and these tags counts for a
+   * kill quest. Cave spiders are the one exception to the spawner rule: they have no meaningful
+   * natural source, so a kill objective for them could never progress if spawner kills were
+   * rejected.
+   */
+  public static boolean eligible(String reason, String entityType, Collection<String> tags) {
+    if (tags.contains(QUEST_SPAWNED) || tags.contains(ARENA_ENTITY)) {
+      return false;
+    }
+    if (!FARMED_SPAWNS.contains(reason)) {
+      return true;
+    }
+    return entityType.equals("CAVE_SPIDER")
+        && (reason.equals("SPAWNER") || reason.equals("TRIAL_SPAWNER"));
   }
 }

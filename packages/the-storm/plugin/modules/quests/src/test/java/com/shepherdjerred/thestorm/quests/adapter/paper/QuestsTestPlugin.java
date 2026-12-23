@@ -152,6 +152,9 @@ public class QuestsTestPlugin extends JavaPlugin {
     var services = new Services();
     services.provide(SealedWorlds.class, sealed);
     services.provide(
+        com.shepherdjerred.thestorm.core.metrics.GameMetrics.class,
+        new com.shepherdjerred.thestorm.core.metrics.GameMetrics());
+    services.provide(
         CatalogCommands.class, CatalogCommands.load(QuestsTestPlugin.class.getClassLoader()));
     var context =
         new ModuleContext(

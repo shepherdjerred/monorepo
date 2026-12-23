@@ -61,8 +61,7 @@ final class QuestCommands {
       BiConsumer<Player, Journal.View> journal,
       PlayerNames players,
       Executor mainThread,
-      ComponentLogger logger,
-      String mainWorld) {}
+      ComponentLogger logger) {}
 
   private final Wiring wiring;
 
@@ -271,9 +270,6 @@ final class QuestCommands {
       sender.sendMessage(error(QuestsCopy.commandJournalPlayersOnly()));
       return Command.SINGLE_SUCCESS;
     }
-    if (!available(player)) {
-      return Command.SINGLE_SUCCESS;
-    }
     var view = wiring.service().journal(player.getUniqueId());
     if (view.isEmpty()) {
       sender.sendMessage(
@@ -291,9 +287,7 @@ final class QuestCommands {
 
   private int track(CommandSender sender, String quest) {
     if (sender instanceof Player player) {
-      if (available(player)) {
-        wiring.service().track(player.getUniqueId(), quest);
-      }
+      wiring.service().track(player.getUniqueId(), quest);
     } else {
       sender.sendMessage(error(QuestsCopy.commandTrackPlayersOnly()));
     }
@@ -302,7 +296,7 @@ final class QuestCommands {
 
   private int untrack(CommandSender sender) {
     if (sender instanceof Player player) {
-      if (available(player)) wiring.service().untrack(player.getUniqueId());
+      wiring.service().untrack(player.getUniqueId());
     } else {
       sender.sendMessage(error(QuestsCopy.commandTrackPlayersOnly()));
     }
@@ -311,9 +305,7 @@ final class QuestCommands {
 
   private int abandon(CommandSender sender, String quest) {
     if (sender instanceof Player player) {
-      if (available(player)) {
-        wiring.service().abandon(player.getUniqueId(), quest);
-      }
+      wiring.service().abandon(player.getUniqueId(), quest);
     } else {
       sender.sendMessage(error(QuestsCopy.commandAbandonPlayersOnly()));
     }
@@ -343,14 +335,6 @@ final class QuestCommands {
                 },
                 wiring.mainThread());
     return Command.SINGLE_SUCCESS;
-  }
-
-  private boolean available(Player player) {
-    if (player.getWorld().getName().equals(wiring.mainWorld())) {
-      return true;
-    }
-    player.sendMessage(error(QuestsCopy.commandWorldUnavailable(wiring.mainWorld())));
-    return false;
   }
 
   /** "1. Name: 12" lines, in standing order. */

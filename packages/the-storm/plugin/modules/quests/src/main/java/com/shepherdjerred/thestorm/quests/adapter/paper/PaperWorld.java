@@ -54,7 +54,6 @@ final class PaperWorld implements QuestWorld {
       NpcMarkers markers,
       SidebarDisplay sidebars,
       ActionBarChannel actionBars,
-      String mainWorld,
       SealedWorlds sealed,
       Duration spawnedMobLife,
       ActiveSeasons seasons) {}
@@ -73,9 +72,9 @@ final class PaperWorld implements QuestWorld {
 
   @Override
   public Optional<Player> player(UUID player) {
-    return Optional.ofNullable(parts.server().getPlayer(player))
-        .filter(Player::isOnline)
-        .filter(found -> found.getWorld().getName().equals(parts.mainWorld()));
+    // Quest state, rewards, and deliveries follow the player in every world, not just the NPC's
+    // world: a player who earned a turn-in while out in the frontier still gets paid.
+    return Optional.ofNullable(parts.server().getPlayer(player)).filter(Player::isOnline);
   }
 
   @Override
