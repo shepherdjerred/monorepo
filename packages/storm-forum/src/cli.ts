@@ -1,6 +1,5 @@
 import { NativeConnection, Worker } from "@temporalio/worker";
 import * as Sentry from "@sentry/bun";
-import { privateServerErrorOptions } from "@shepherdjerred/bugsink-config/server";
 import {
   initFeatureFlags,
   shutdownFeatureFlags,
@@ -14,7 +13,11 @@ import {
   publishForumAnnouncement,
 } from "./activities.ts";
 import { recoverForumRelease } from "./recovery.ts";
-import { reportForumActivity } from "./activity-reporting.ts";
+import {
+  captureForumActivityError,
+  createForumErrorOptions,
+  reportForumActivity,
+} from "./activity-reporting.ts";
 import type { StormForumActivities } from "./contracts.ts";
 const command = z.enum(["assemble", "release", "worker"]).parse(Bun.argv[2]);
 switch (command) {
@@ -32,10 +35,7 @@ switch (command) {
   }
   case "worker": {
     Sentry.init(
-      privateServerErrorOptions(
-        Bun.env["STORM_FORUM_STAGE"] ?? "unknown",
-        "Forum activity error (details redacted)",
-      ),
+      createForumErrorOptions(Bun.env["STORM_FORUM_STAGE"] ?? "unknown"),
     );
     const env = z
       .object({
@@ -59,18 +59,18 @@ switch (command) {
             reportForumActivity(
               () => importStormForumErrors(env.STORM_FORUM_STAGE),
               (error) => {
-                Sentry.captureException(error);
+                captureForumActivityError("importStormForumErrors", error);
               },
             ),
           maintainStormForum: () =>
             reportForumActivity(maintain, (error) => {
-              Sentry.captureException(error);
+              captureForumActivityError("maintainStormForum", error);
             }),
           publishForumAnnouncement: (announcement: unknown) =>
             reportForumActivity(
               () => publishForumAnnouncement(announcement),
               (error) => {
-                Sentry.captureException(error);
+                captureForumActivityError("publishForumAnnouncement", error);
               },
             ),
         } satisfies StormForumActivities,

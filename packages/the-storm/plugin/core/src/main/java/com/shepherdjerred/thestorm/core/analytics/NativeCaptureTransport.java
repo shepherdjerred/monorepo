@@ -37,10 +37,15 @@ final class NativeCaptureTransport implements AnalyticsTransport {
             .build();
     return client
         .sendAsync(request, HttpResponse.BodyHandlers.discarding())
-        .thenAccept(response -> {
-          if (response.statusCode() < 200 || response.statusCode() >= 300)
-            throw new IllegalStateException(
-                "Analytics capture returned HTTP " + response.statusCode());
+        .handle((response, failure) -> {
+          if (failure != null) {
+            throw new AnalyticsTransportException(
+                "Analytics capture request failed", AnalyticsTransportException.unwrap(failure));
+          }
+          if (response.statusCode() < 200 || response.statusCode() >= 300) {
+            throw new AnalyticsTransportException(response.statusCode());
+          }
+          return (Void) null;
         });
   }
 

@@ -12,6 +12,7 @@ import {
   parseStaffNumericFilters,
 } from "./app-query-parsers.ts";
 import { MAX_INGEST_BODY_BYTES, verifyBearerToken } from "./config.ts";
+import { logStormStatsRequestError } from "./error-reporting.ts";
 import { readBoundedBodyText } from "./http-body.ts";
 import type { SkinTextureService } from "./skin-textures.ts";
 import type { LiveMapPresenceCache } from "./livemap-presence.ts";
@@ -92,14 +93,7 @@ function attachErrorHandler(
 ): void {
   app.onError((error, c) => {
     reportError?.(error);
-    console.error(
-      JSON.stringify({
-        level: "error",
-        service: "storm-stats",
-        path: c.req.path,
-        error: error.message,
-      }),
-    );
+    logStormStatsRequestError(c.req.path, error);
     return c.json({ error: "Internal server error" }, 500);
   });
 }

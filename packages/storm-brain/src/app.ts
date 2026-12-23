@@ -336,7 +336,6 @@ async function decide<Request, Body>(
     return context.json(decided.response);
   } catch (error) {
     stopTimer();
-    dependencies.reportError?.(error, flow);
     if (error instanceof BrainUpstreamError) {
       if (error.usage !== undefined) {
         charge(flow, error.usage, dependencies.metrics);
@@ -348,6 +347,7 @@ async function decide<Request, Body>(
       });
       return context.text("upstream error\n", 502);
     }
+    dependencies.reportError?.(error, flow);
     outcome("error");
     dependencies.logger.error("Brain request failed", {
       error: error instanceof Error ? error.message : String(error),

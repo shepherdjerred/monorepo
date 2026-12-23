@@ -11,20 +11,25 @@ import com.shepherdjerred.thestorm.chat.app.Subscription;
 import com.shepherdjerred.thestorm.core.players.HostPresence;
 import com.shepherdjerred.thestorm.core.schedule.Cancellable;
 import com.shepherdjerred.thestorm.core.schedule.Scheduler;
+import java.lang.reflect.Proxy;
+import java.net.http.HttpTimeoutException;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.InstantSource;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.Executor;
 import java.util.function.Consumer;
 import java.util.random.RandomGenerator;
 import org.junit.jupiter.api.Test;
+import org.slf4j.Logger;
 import org.slf4j.helpers.NOPLogger;
 
 final class HostPresenceServiceTest {
@@ -200,6 +205,8 @@ final class HostPresenceServiceTest {
           }
         };
 
+    Logger logger = NOPLogger.NOP_LOGGER;
+
     HostPresenceService service() {
       return new HostPresenceService(
           config(),
@@ -210,7 +217,7 @@ final class HostPresenceServiceTest {
               request -> welcomeClient.generate(request),
               gateway,
               chat,
-              NOPLogger.NOP_LOGGER),
+              logger),
           new HostPresenceService.Game() {
             @Override
             public boolean isPlayerOnline(UUID playerId) {
@@ -381,5 +388,62 @@ final class HostPresenceServiceTest {
     // !away forces OFF
     service.onOwnerDm(OWNER_DISCORD, 1L, 3L, "!away");
     assertThat(h.hostPresence.active()).isEmpty();
+  }
+
+  @Test
+  void logsWarnForExpectedUpstreamWelcomeFailuresAndErrorForUnexpectedFailures() {
+    var h = new Harness();
+    var logs = new ArrayList<String>();
+    h.logger =
+        (Logger)
+            Proxy.newProxyInstance(
+                Logger.class.getClassLoader(),
+                new Class<?>[] {Logger.class},
+                (proxy, method, args) -> {
+                  if ("warn".equals(method.getName()) || "error".equals(method.getName())) {
+                    logs.add(method.getName() + ":" + Arrays.toString(args));
+                  }
+                  return method.getReturnType() == boolean.class ? true : null;
+                });
+    var service = h.service();
+    service.start();
+
+    h.welcomeClient =
+        req ->
+            CompletableFuture.failedFuture(
+                new CompletionException(
+                    new WelcomeClient.UpstreamException(
+                        502, "storm-brain welcome returned HTTP 502: upstream error")));
+    var first = UUID.randomUUID();
+    h.online.put(first, "UpstreamOne");
+    service.onPlayerJoin(first, "UpstreamOne", false, 0);
+
+    h.welcomeClient =
+        req ->
+            CompletableFuture.failedFuture(
+                new CompletionException(
+                    new WelcomeClient.UpstreamException(
+                        "storm-brain welcome call failed",
+                        new HttpTimeoutException("request timed out"))));
+    var second = UUID.randomUUID();
+    h.online.put(second, "TimeoutTwo");
+    service.onPlayerJoin(second, "TimeoutTwo", false, 0);
+
+    var contractBug = new IllegalStateException("storm-brain welcome response was invalid");
+    h.welcomeClient = req -> CompletableFuture.failedFuture(new CompletionException(contractBug));
+    var third = UUID.randomUUID();
+    h.online.put(third, "ContractThree");
+    service.onPlayerJoin(third, "ContractThree", false, 0);
+
+    assertThat(logs).hasSize(3);
+    assertThat(logs.getFirst()).startsWith("warn:").contains("UpstreamOne").contains("HTTP 502");
+    assertThat(logs.get(1))
+        .startsWith("warn:")
+        .contains("TimeoutTwo")
+        .contains("HttpTimeoutException");
+    assertThat(logs.get(2))
+        .startsWith("error:")
+        .contains("ContractThree")
+        .contains("storm-brain welcome response was invalid");
   }
 }

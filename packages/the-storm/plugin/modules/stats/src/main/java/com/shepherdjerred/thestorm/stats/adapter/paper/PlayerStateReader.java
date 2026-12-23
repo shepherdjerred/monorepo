@@ -167,6 +167,9 @@ public final class PlayerStateReader {
   }
 
   public @Nullable Integer pingOf(Player player) {
+    if (!player.isOnline()) {
+      return null;
+    }
     var platform = Platform.detect(player.getUniqueId(), player.getClientBrandName());
     if (platform == Platform.BEDROCK) {
       var geyserPing = externalClients.bedrockPingMs(player.getUniqueId());
@@ -174,7 +177,16 @@ public final class PlayerStateReader {
         return SessionLedger.clampPing(geyserPing.getAsInt());
       }
     }
-    return SessionLedger.clampPing(player.getPing());
+    var ping = readBukkitPing(player);
+    return ping.isPresent() ? SessionLedger.clampPing(ping.getAsInt()) : null;
+  }
+
+  private static OptionalInt readBukkitPing(Player player) {
+    try {
+      return OptionalInt.of(player.getPing());
+    } catch (UnsupportedOperationException unsupported) {
+      return OptionalInt.empty();
+    }
   }
 
   public @Nullable Integer mobLevelOf(Entity entity) {

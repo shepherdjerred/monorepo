@@ -31,11 +31,27 @@ export async function runPhp(
     )
   ) {
     // Native exception messages can contain DSNs. Expose only operation and status.
-    throw new Error(
-      `PHP operation ${args[0] ?? "unknown"} failed (${String(code)}); captured ${String(stdout.length + stderr.length)} diagnostic bytes`,
+    throw new PhpOperationError(
+      args[0] ?? "unknown",
+      code,
+      stdout.length + stderr.length,
     );
   }
   return stdout;
+}
+/** A PHP subprocess returned a non-zero exit code or emitted a fatal error marker. */
+export class PhpOperationError extends Error {
+  readonly exitCode: number;
+  readonly operation: string;
+
+  constructor(operation: string, exitCode: number, diagnosticBytes: number) {
+    super(
+      `PHP operation ${operation} failed (${String(exitCode)}); captured ${String(diagnosticBytes)} diagnostic bytes`,
+    );
+    this.name = "PhpOperationError";
+    this.operation = operation;
+    this.exitCode = exitCode;
+  }
 }
 /** The native announcement command rejected its request before publication. */
 export class InvalidForumAnnouncementError extends Error {

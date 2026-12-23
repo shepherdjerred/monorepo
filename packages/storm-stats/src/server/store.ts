@@ -68,6 +68,13 @@ import {
   queryWorldChanges,
 } from "./queries/travel.ts";
 
+export function configureSqlitePragmas(db: Database): void {
+  db.run("PRAGMA journal_mode = WAL");
+  db.run("PRAGMA busy_timeout = 10000");
+  db.run("PRAGMA synchronous = NORMAL");
+  db.run("PRAGMA foreign_keys = ON");
+}
+
 function resolveNowIso(now?: Date | string): string {
   if (now === undefined) {
     return new Date().toISOString();
@@ -86,6 +93,7 @@ export class StormStatsStore {
 
   static open(databasePath = ":memory:"): StormStatsStore {
     const db = new Database(databasePath, { create: true });
+    configureSqlitePragmas(db);
     return new StormStatsStore(db);
   }
 
