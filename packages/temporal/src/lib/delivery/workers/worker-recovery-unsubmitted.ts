@@ -35,10 +35,26 @@ const UnsubmittedSyncSchema = z.object({
       phase: z.literal("Succeeded"),
       startedAt: Instant,
       finishedAt: Instant,
-      operation: z.object({ info: Info }),
+      operation: z.object({
+        info: Info.nullish(),
+        initiatedBy: z
+          .object({
+            automated: z.boolean().optional(),
+            username: z.string().optional(),
+          })
+          .nullish(),
+      }),
       syncResult: z.object({ source: Source }),
     }),
-    history: z.array(z.object({ id: z.number().int(), source: Source })).min(1),
+    history: z
+      .array(
+        z.object({
+          id: z.number().int(),
+          deployedAt: Instant.optional(),
+          source: Source,
+        }),
+      )
+      .min(1),
   }),
 });
 
@@ -48,17 +64,17 @@ export function carriesRequest(observed: unknown, requestId: string): boolean {
     .object({
       status: z.object({
         operationState: z
-          .object({ operation: z.object({ info: Info.default([]) }) })
+          .object({ operation: z.object({ info: Info.nullish() }) })
           .optional(),
       }),
     })
     .safeParse(observed);
   return (
     parsed.success &&
-    parsed.data.status.operationState?.operation.info.some(
+    (parsed.data.status.operationState?.operation.info ?? []).some(
       (entry) =>
         entry.name === "ci.sjer.red/request-id" && entry.value === requestId,
-    ) === true
+    )
   );
 }
 
@@ -67,6 +83,37 @@ function uniqueInfo(info: z.infer<typeof Info>, name: string) {
   if (values.length !== 1 || values[0] === undefined)
     throw new Error(`The last Argo operation has no unique ${name}`);
   return values[0].value;
+}
+
+function describePriorOperation(
+  operation: z.infer<
+    typeof UnsubmittedSyncSchema
+  >["status"]["operationState"]["operation"],
+  previousDeploymentId: string,
+  modelRequestId: string,
+): string {
+  const info = operation.info ?? [];
+  if (info.length === 0) {
+    if (
+      operation.initiatedBy?.automated === true &&
+      operation.initiatedBy.username === undefined
+    )
+      return "is an automated Argo self-heal sync";
+    throw new Error(
+      "The last Argo operation has no unique ci.sjer.red/request-id",
+    );
+  }
+  const request = uniqueInfo(info, "ci.sjer.red/request-id");
+  const receipt = z.uuid().parse(uniqueInfo(info, "ci.sjer.red/operation-id"));
+  if (request === modelRequestId)
+    throw new Error(
+      "This deployment's sync request reached the worker Application",
+    );
+  if (request !== deliveryOperationId(previousDeploymentId))
+    throw new Error(
+      "The worker Application's last operation is not the previous accepted release's sync",
+    );
+  return `${receipt} is the previous accepted release's request ${request}`;
 }
 
 /**
@@ -78,9 +125,9 @@ function uniqueInfo(info: z.infer<typeof Info>, name: string) {
  *
  * - nothing is in flight, the Application belongs to this environment, and
  *   its automation is explicitly off;
- * - the last operation is exactly the previous accepted deployment's request,
- *   never this deployment's, and it started and finished before this
- *   deployment started;
+ * - the last operation is either the previous accepted deployment's request or
+ *   an automated Argo self-heal sync with no request metadata, never this
+ *   deployment's, and it started and finished before this deployment started;
  * - that operation synced the latest history source, and replacing
  *   `spec.source` with it reproduces the prior-source fingerprint this
  *   deployment recorded before writing, so apply-safety changed nothing else;
@@ -124,21 +171,11 @@ export function requireUnsubmittedSync(
   )
     throw new Error("The worker Application's automated sync is enabled");
   const operation = application.status.operationState;
-  const request = uniqueInfo(
-    operation.operation.info,
-    "ci.sjer.red/request-id",
+  const priorOperation = describePriorOperation(
+    operation.operation,
+    previous,
+    model.requestId,
   );
-  const receipt = z
-    .uuid()
-    .parse(uniqueInfo(operation.operation.info, "ci.sjer.red/operation-id"));
-  if (request === model.requestId)
-    throw new Error(
-      "This deployment's sync request reached the worker Application",
-    );
-  if (request !== deliveryOperationId(previous))
-    throw new Error(
-      "The worker Application's last operation is not the previous accepted release's sync",
-    );
   const started = Date.parse(deployment.startedAt);
   if (
     !(Date.parse(operation.startedAt) < started) ||
@@ -150,6 +187,13 @@ export function requireUnsubmittedSync(
   const latest = application.status.history.reduce((left, right) =>
     left.id > right.id ? left : right,
   );
+  if (
+    latest.deployedAt !== undefined &&
+    !(Date.parse(latest.deployedAt) < started)
+  )
+    throw new Error(
+      "The worker Application's latest history entry ran after this deployment started",
+    );
   if (
     canonicalJson(operation.syncResult.source) !== canonicalJson(latest.source)
   )
@@ -178,7 +222,7 @@ export function requireUnsubmittedSync(
     throw new Error(
       "The worker Application does not hold this deployment's written body",
     );
-  return `; sync request ${model.requestId} never reached Argo: the last operation ${receipt} is the previous accepted release's request ${request}, finished ${operation.finishedAt} before this deployment started ${deployment.startedAt}, and synced history ${String(latest.id)}, which reproduces the recorded prior source`;
+  return `; sync request ${model.requestId} never reached Argo: the last operation ${priorOperation}, finished ${operation.finishedAt} before this deployment started ${deployment.startedAt}, and synced history ${String(latest.id)}, which reproduces the recorded prior source`;
 }
 
 /**

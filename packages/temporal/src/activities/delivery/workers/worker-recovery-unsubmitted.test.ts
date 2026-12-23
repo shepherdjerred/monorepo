@@ -125,7 +125,57 @@ describe("worker sync recorded but never submitted to Argo (scout-beta 01372cf9)
     ]);
   });
 
+  test("settles when an automated Argo self-heal sync ran before this deployment started", async () => {
+    const proof = await prove(
+      application((app) => {
+        Object.assign(app.status.operationState.operation, {
+          info: undefined,
+          initiatedBy: { automated: true },
+        });
+      }),
+    );
+    const summary = proof.evidence.find(
+      (entry) => entry.kind === "reconciliation",
+    )?.summary;
+    expect(summary).toContain("unsynced candidate body stays");
+    expect(summary).toContain(
+      "the last operation is an automated Argo self-heal sync",
+    );
+    expect(summary).toContain("synced history 1060");
+  });
+
   const refusals: [string, RegExp, (app: Application) => void][] = [
+    [
+      "a manual sync with no request metadata",
+      /has no unique ci\.sjer\.red\/request-id/u,
+      (app) => {
+        Object.assign(app.status.operationState.operation, {
+          info: undefined,
+          initiatedBy: { username: "admin" },
+        });
+      },
+    ],
+    [
+      "an automated flag paired with a username and no request metadata",
+      /has no unique ci\.sjer\.red\/request-id/u,
+      (app) => {
+        Object.assign(app.status.operationState.operation, {
+          info: undefined,
+          initiatedBy: { automated: true, username: "admin" },
+        });
+      },
+    ],
+    [
+      "an automated self-heal sync that finished after this deployment started",
+      /ran after this deployment started/u,
+      (app) => {
+        Object.assign(app.status.operationState.operation, {
+          info: undefined,
+          initiatedBy: { automated: true },
+        });
+        app.status.operationState.finishedAt = "2026-12-10T08:50:00Z";
+      },
+    ],
     [
       "another release's operation",
       /not the previous accepted release's sync/u,
