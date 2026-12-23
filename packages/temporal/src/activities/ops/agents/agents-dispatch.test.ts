@@ -7,7 +7,7 @@ import {
   runAgentsDispatchTickActivity,
 } from "./agents-dispatch.ts";
 import { infraActivities } from "#activities/index.ts";
-import { AGENTS_DISPATCH_TICK_SCHEDULE } from "#schedules/agents-dispatch.ts";
+import { AGENTS_DISPATCH_TICK_SCHEDULE } from "#schedules/maintenance/agents-dispatch.ts";
 import { SCHEDULES } from "#schedules/schedule-definitions.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 

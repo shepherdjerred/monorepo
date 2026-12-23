@@ -28,7 +28,7 @@ import { SITE_HEALTH_AUDIT_SCHEDULE } from "./site-health-audit-schedule.ts";
 import { LITTER_ROBOT_METRICS_SCHEDULE } from "./litter-robot-metrics-schedule.ts";
 import { WEB_INSIGHTS_MONITOR_SCHEDULE } from "./web-insights/definition.ts";
 import { TEMPORAL_FAILURE_WATCH_SCHEDULE } from "./temporal-failure-watch.ts";
-import { AGENTS_DISPATCH_TICK_SCHEDULE } from "./agents-dispatch.ts";
+import { AGENTS_DISPATCH_TICK_SCHEDULE } from "./maintenance/agents-dispatch.ts";
 import { DELIVERY_SCHEDULES } from "./delivery.ts";
 import { MEDIA_SCHEDULES } from "./media.ts";
 import { MEDIA_PLAYBACK_SCHEDULE } from "./media-playback.ts";
