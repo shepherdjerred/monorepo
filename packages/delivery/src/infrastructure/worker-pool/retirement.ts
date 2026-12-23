@@ -109,7 +109,11 @@ export async function createRetirementDeployment(
     restoredFromDeploymentId: accepted.id,
     workerOperation: "retire",
     retiringWorkerId: input.retiring[0]?.id ?? null,
-    retiringWorkerIds: input.retiring.map((worker) => worker.id),
+    // Only a true batch emits the plural field; a one-host retirement stays
+    // byte-identical to the legacy singular snapshot for older readers.
+    ...(input.retiring.length > 1
+      ? { retiringWorkerIds: input.retiring.map((worker) => worker.id) }
+      : {}),
     versions: input.versions.map((row) =>
       retiringIds.has(row.id)
         ? {

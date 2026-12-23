@@ -1687,7 +1687,7 @@
     "packages/temporal/src/lib/delivery/model/tracked-worker-compatibility.ts": 402,
     "packages/temporal/src/lib/delivery/previous-job-bootstraps.ts": 426,
     "packages/temporal/src/lib/delivery/workers/worker-hosts.ts": 426,
-    "packages/temporal/src/lib/delivery/workers/worker-recovery.ts": 496,
+    "packages/temporal/src/lib/delivery/workers/worker-recovery.ts": 498,
     "packages/temporal/src/lib/delivery/workers/worker-rollout.ts": 452,
     "packages/temporal/src/observability/metrics.ts": 476,
     "packages/temporal/src/schedules/schedule-definitions.ts": 469,

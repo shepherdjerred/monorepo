@@ -129,12 +129,15 @@ export const WorkerPoolSnapshotSchema = z
       .enum(["rollout", "retire", "baseline"])
       .default("rollout"),
     retiringWorkerId: Key.nullable().default(null),
-    // The full retiring set for a batch `retire` snapshot. Snapshots frozen
-    // before batching carry only `retiringWorkerId`; readers derive the set
-    // through `retiringWorkerIdsOf`, so this defaults to empty rather than
-    // rejecting every historical snapshot. New writes set both fields, with
-    // `retiringWorkerId` mirroring the first entry for legacy readers.
-    retiringWorkerIds: z.array(Key).max(1000).default([]),
+    // The full retiring set for a batch `retire` snapshot. This stays
+    // optional with no default on purpose: snapshots frozen before batching
+    // carry only `retiringWorkerId`, and emitting a new field for them would
+    // change rendered Application bytes and break strict readers still
+    // running the old contract. Writers set it only for a batch of more
+    // than one host, with `retiringWorkerId` mirroring the first entry for
+    // legacy readers; everyone derives the set through
+    // `retiringWorkerIdsOf`.
+    retiringWorkerIds: z.array(Key).max(1000).optional(),
     versions: z.array(WorkerVersionSchema).min(1).max(1000),
   })
   .strict()
@@ -172,22 +175,34 @@ export const WorkerPoolSnapshotSchema = z
           code: "custom",
           message: "Retirement identity must match worker operation",
         });
-    } else if (
-      retiringIds.length === 0 ||
-      new Set(retiringIds).size !== retiringIds.length ||
-      (snapshot.retiringWorkerIds.length > 0 &&
-        snapshot.retiringWorkerId !== retiringIds[0]) ||
-      retiringIds.some(
-        (workerId) =>
-          !snapshot.versions.some((version) => version.id === workerId),
-      )
-    )
+    } else if (!validRetiringSet(snapshot, retiringIds))
       ctx.addIssue({
         code: "custom",
         message:
           "Retirement must name a unique set of frozen hosts, mirrored by retiringWorkerId",
       });
   });
+
+/** A retire snapshot's set is unique, non-empty, frozen, and mirrored by the legacy singular field. */
+function validRetiringSet(
+  snapshot: {
+    retiringWorkerId: string | null;
+    retiringWorkerIds?: readonly string[] | undefined;
+    versions: readonly { id: string }[];
+  },
+  retiringIds: string[],
+): boolean {
+  return (
+    retiringIds.length > 0 &&
+    new Set(retiringIds).size === retiringIds.length &&
+    (snapshot.retiringWorkerIds === undefined ||
+      snapshot.retiringWorkerIds.length === 0 ||
+      snapshot.retiringWorkerId === retiringIds[0]) &&
+    retiringIds.every((workerId) =>
+      snapshot.versions.some((version) => version.id === workerId),
+    )
+  );
+}
 
 /**
  * The hosts a snapshot retires: the plural set when present, otherwise the
@@ -196,7 +211,7 @@ export const WorkerPoolSnapshotSchema = z
  */
 export function retiringWorkerIdsOf(snapshot: {
   retiringWorkerId: string | null;
-  retiringWorkerIds?: readonly string[];
+  retiringWorkerIds?: readonly string[] | undefined;
 }): string[] {
   if (
     snapshot.retiringWorkerIds !== undefined &&

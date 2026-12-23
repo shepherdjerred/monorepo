@@ -75,7 +75,9 @@ describe("WorkerHostSpecificationSchema central dual-acceptance", () => {
 describe("WorkerPoolSnapshotSchema retiring set", () => {
   test("a legacy singular retirement parses and derives its one-host set", () => {
     const parsed = WorkerPoolSnapshotSchema.parse(snapshot({}));
-    expect(parsed.retiringWorkerIds).toEqual([]);
+    // No new field is emitted for a legacy snapshot, so its rendered and
+    // stored bytes stay exactly what the old contract produced.
+    expect(parsed.retiringWorkerIds).toBeUndefined();
     expect(retiringWorkerIdsOf(parsed)).toEqual([hostA.id]);
   });
 
