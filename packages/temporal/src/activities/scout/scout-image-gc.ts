@@ -76,7 +76,7 @@ export function showcaseExemptKeysByBucket(
 export async function fetchShowcaseExemptKeys(
   url: string = SHOWCASE_MANIFEST_URL,
 ): Promise<Map<string, Set<string>>> {
-  const response = await fetch(url);
+  const response = await fetch(url, { signal: AbortSignal.timeout(30_000) });
   if (!response.ok) {
     throw new Error(
       `[scout-image-gc] failed to fetch showcase manifest (${String(response.status)}) — refusing to prune without the exemption list`,

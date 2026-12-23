@@ -1,4 +1,4 @@
-import { createTemporalClient } from "#client";
+import { withBoundedTemporalClient } from "#client";
 import { ciMaintenanceEnabled } from "#config/ci-maintenance.ts";
 import {
   CI_MAINTENANCE_ID,
@@ -21,17 +21,25 @@ import {
   type StuckMaintenanceOutcome,
 } from "./ci-maintenance-age-out.ts";
 
+/** Strictly below `reads`'s 2-minute `startToCloseTimeout`. */
+const CI_MAINTENANCE_WAKE_DEADLINE_MS = 45_000;
+
 export const ciMaintenanceActivities = {
   async wakeCiMaintenance(): Promise<void> {
     if (!(await ciMaintenanceEnabled())) return;
-    const client = await createTemporalClient();
-    await client.workflow.signalWithStart("runCiMaintenanceCoordinator", {
-      workflowId: CI_MAINTENANCE_ID,
-      taskQueue: TASK_QUEUES.WORKFLOWS,
-      args: [],
-      signal: "maintenanceTick",
-      signalArgs: [],
-    });
+    await withBoundedTemporalClient(
+      undefined,
+      CI_MAINTENANCE_WAKE_DEADLINE_MS,
+      async (client) => {
+        await client.workflow.signalWithStart("runCiMaintenanceCoordinator", {
+          workflowId: CI_MAINTENANCE_ID,
+          taskQueue: TASK_QUEUES.WORKFLOWS,
+          args: [],
+          signal: "maintenanceTick",
+          signalArgs: [],
+        });
+      },
+    );
   },
   async inspectCiMaintenance(
     pending: MaintenanceRequest | null,

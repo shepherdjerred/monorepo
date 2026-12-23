@@ -13,12 +13,11 @@ import type {
   MonorepoCodeReviewProvider,
 } from "@shepherdjerred/ops-model/facets.ts";
 import { z } from "zod";
-import { createTemporalReadClient } from "#client";
 import {
   codeReviewConfig,
   type CodeReviewRuntimeConfig,
 } from "#config/code-review.ts";
-import { withScheduleReads } from "#activities/ops/temporal-schedule-reads.ts";
+import { withScopedTemporalRead } from "#activities/ops/temporal-schedule-reads.ts";
 import {
   CODE_REVIEW_COORDINATOR_WORKFLOW_ID,
   DEFAULT_CODE_REVIEW_SETTINGS,
@@ -112,30 +111,23 @@ export async function describeCodeReviewCoordinatorMemo(
 }
 
 export async function readProdCodeReviewCoordinator(
-  getClient: () => Promise<Client> = () => createTemporalReadClient("prod"),
+  getClient?: () => Promise<Client>,
 ): Promise<CoordinatorObservation> {
   if ((Bun.env["TEMPORAL_ADDRESS"] ?? "").trim() === "") {
     return UNAVAILABLE_COORDINATOR;
   }
-  const signal = activityCancellationSignal();
   try {
-    return await withScheduleReads(
-      async (scope) => {
-        const client = await scope.read(getClient);
-        return await scope.read(() =>
-          client.connection.withAbortSignal(scope.signal, () =>
-            client.connection.withDeadline(scope.deadline, () =>
-              describeCodeReviewCoordinatorMemo(() =>
-                client.workflow
-                  .getHandle(CODE_REVIEW_COORDINATOR_WORKFLOW_ID)
-                  .describe(),
-              ),
-            ),
-          ),
-        );
-      },
-      signal === undefined ? {} : { signal },
-    );
+    return await withScopedTemporalRead({
+      namespace: "prod",
+      signal: activityCancellationSignal(),
+      getClient,
+      operation: (client) =>
+        describeCodeReviewCoordinatorMemo(() =>
+          client.workflow
+            .getHandle(CODE_REVIEW_COORDINATOR_WORKFLOW_ID)
+            .describe(),
+        ),
+    });
   } catch {
     return UNAVAILABLE_COORDINATOR;
   }

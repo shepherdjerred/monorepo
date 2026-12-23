@@ -10,6 +10,7 @@ import {
   type PodStatus,
 } from "@shepherdjerred/ops-clients/kubernetes.ts";
 import { z } from "zod";
+import { createServiceAccountFetch } from "#activities/ops/temporal-schedule-reads.ts";
 import {
   normalizeImageRepo,
   normalizeVersionString,
@@ -342,10 +343,7 @@ export function createInClusterConnection(
   }
   const serviceAccountDir = "/var/run/secrets/kubernetes.io/serviceaccount";
   const baseUrl = `https://${host}:${port}`;
-  const clusterFetch: Fetch = async (input, init) => {
-    const ca = await Bun.file(`${serviceAccountDir}/ca.crt`).text();
-    return await fetch(input, { ...init, tls: { ca } });
-  };
+  const clusterFetch = createServiceAccountFetch(serviceAccountDir);
   const token = async () => {
     const raw = await Bun.file(`${serviceAccountDir}/token`).text();
     return raw.trim();

@@ -1,4 +1,8 @@
 import { AsyncLocalStorage } from "node:async_hooks";
+import type { Client } from "@temporalio/client";
+import type { Fetch } from "@shepherdjerred/ops-clients/http.ts";
+import { withBoundedTemporalReadClient } from "#client";
+import type { TemporalNamespace } from "#shared/infra/temporal-namespace.ts";
 
 export type ScheduleRead = <T>(operation: () => Promise<T>) => Promise<T>;
 export type ScheduleReadScope = {
@@ -84,4 +88,50 @@ export async function withScheduleReads<T>(
     controller.abort();
     signal.removeEventListener("abort", abort);
   }
+}
+
+/**
+ * Run a scoped read against a Temporal namespace using an injected client (for
+ * unit tests) or a short-lived isolated read client bounded by the read scope.
+ */
+export async function withScopedTemporalRead<T>(input: {
+  namespace: TemporalNamespace;
+  signal?: AbortSignal | undefined;
+  getClient?: (() => Promise<Client>) | undefined;
+  operation: (client: Client) => Promise<T>;
+}): Promise<T> {
+  return await withScheduleReads(
+    async (scope) => {
+      const readWithClient = async (client: Client): Promise<T> =>
+        await client.connection.withAbortSignal(scope.signal, () =>
+          client.connection.withDeadline(scope.deadline, () =>
+            input.operation(client),
+          ),
+        );
+      if (input.getClient !== undefined) {
+        const client = await scope.read(input.getClient);
+        return await scope.read(() => readWithClient(client));
+      }
+      return await scope.read(() =>
+        withBoundedTemporalReadClient(
+          input.namespace,
+          Math.max(1, scope.deadline - Date.now()),
+          readWithClient,
+        ),
+      );
+    },
+    input.signal === undefined ? {} : { signal: input.signal },
+  );
+}
+
+/** Trusts the projected Kubernetes service-account CA and bounds every call. */
+export function createServiceAccountFetch(
+  serviceAccountDir: string,
+  fallbackTimeoutMs = 30_000,
+): Fetch {
+  return async (input, init) => {
+    const ca = await Bun.file(`${serviceAccountDir}/ca.crt`).text();
+    const signal = init?.signal ?? AbortSignal.timeout(fallbackTimeoutMs);
+    return await fetch(input, { ...init, signal, tls: { ca } });
+  };
 }

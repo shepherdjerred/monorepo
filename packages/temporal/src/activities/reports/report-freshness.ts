@@ -1,4 +1,4 @@
-import { createTemporalClient } from "#client";
+import { withBoundedTemporalReadClient } from "#client";
 import { reportFreshnessState } from "#observability/metrics-report.ts";
 import {
   ReportDeliveryReceiptV1Schema,
@@ -242,10 +242,12 @@ async function latestSkippedAt(
   );
 }
 
+/** Strictly below `inspectReportFreshness`'s 5-minute `startToCloseTimeout`. */
+const REPORT_FRESHNESS_TEMPORAL_DEADLINE_MS = 60_000;
+
 export async function inspectReportFreshness(): Promise<
   ReportFreshnessResult[]
 > {
-  const client = await createTemporalClient();
   const deployed = new Map<
     string,
     {
@@ -258,21 +260,27 @@ export async function inspectReportFreshness(): Promise<
   const registeredIds = new Set(
     REPORT_SCHEDULE_REGISTRY.map((entry) => entry.scheduleId),
   );
-  for await (const schedule of client.schedule.list()) {
-    const description = registeredIds.has(schedule.scheduleId)
-      ? await client.schedule.getHandle(schedule.scheduleId).describe()
-      : undefined;
-    deployed.set(
-      schedule.scheduleId,
-      freshnessDeploymentState({
-        scheduleId: schedule.scheduleId,
-        createdAt: description?.info.createdAt,
-        memo: schedule.memo,
-        paused: schedule.state.paused,
-        recentActions: schedule.info.recentActions,
-      }),
-    );
-  }
+  await withBoundedTemporalReadClient(
+    undefined,
+    REPORT_FRESHNESS_TEMPORAL_DEADLINE_MS,
+    async (client) => {
+      for await (const schedule of client.schedule.list()) {
+        const description = registeredIds.has(schedule.scheduleId)
+          ? await client.schedule.getHandle(schedule.scheduleId).describe()
+          : undefined;
+        deployed.set(
+          schedule.scheduleId,
+          freshnessDeploymentState({
+            scheduleId: schedule.scheduleId,
+            createdAt: description?.info.createdAt,
+            memo: schedule.memo,
+            paused: schedule.state.paused,
+            recentActions: schedule.info.recentActions,
+          }),
+        );
+      }
+    },
+  );
   const storage = reportReceiptStore();
   const now = new Date();
   const results = await Promise.all(

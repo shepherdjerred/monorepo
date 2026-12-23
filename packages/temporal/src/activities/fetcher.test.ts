@@ -114,7 +114,10 @@ describe("manifest lookup through the public Firestore REST API", () => {
       "manifest-fixture.json",
     );
     expect(fetchMock).toHaveBeenCalledOnce();
-    expect(fetchMock).toHaveBeenCalledWith(documentUrl);
+    expect(fetchMock).toHaveBeenCalledWith(
+      documentUrl,
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
   });
 
   test("rejects a missing manifest document", async () => {

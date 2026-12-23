@@ -2,7 +2,8 @@ import { ApplicationFailure, Context } from "@temporalio/activity";
 import { REST } from "discord.js";
 import { chunkGraphemes } from "@shepherdjerred/text";
 import { z } from "zod/v4";
-import { createTemporalClient } from "#client";
+import { withBoundedTemporalClient } from "#client";
+import { AGENT_CHAT_COMMAND_WAIT_TIMEOUT_MS } from "#shared/agent/agent-chat.ts";
 import { continueAgentChat, runAgentChatTurn } from "#lib/agent-chat-client.ts";
 import {
   DISCORD_MESSAGE_LIMIT,
@@ -19,6 +20,9 @@ import {
 
 const HEARTBEAT_INTERVAL_MS = 20_000;
 const DISCORD_DELIVERY_REQUEST_TIMEOUT_MS = 25_000;
+/** Strictly below `commandActivities`'s `AGENT_CHAT_COMMAND_WAIT_TIMEOUT_MS` `startToCloseTimeout`. */
+const DISCORD_AGENT_CHAT_DEADLINE_MS =
+  AGENT_CHAT_COMMAND_WAIT_TIMEOUT_MS - 30_000;
 const DiscordRestErrorSchema = z.object({
   status: z.number().int().min(400).max(599),
 });
@@ -52,7 +56,6 @@ export async function executeDiscordAgentChatCommand(
   heartbeat();
   const heartbeatTimer = setInterval(heartbeat, HEARTBEAT_INTERVAL_MS);
   try {
-    const client = await createTemporalClient();
     const source = discordAgentChatSource(command);
     const request = {
       turnId: `discord-${command.interactionId}`,
@@ -62,21 +65,24 @@ export async function executeDiscordAgentChatCommand(
       source,
       sourceSequence: command.interactionId,
     };
-    const result = await client.withAbortSignal(
-      context.cancellationSignal,
-      async () =>
-        command.kind === "new"
-          ? await runAgentChatTurn({
-              client: client.workflow,
-              config: discordAgentChatConfig(command),
-              request,
-              bindSource: true,
-            })
-          : await continueAgentChat({
-              client: client.workflow,
-              request,
-              chatId: command.chatId,
-            }),
+    const result = await withBoundedTemporalClient(
+      undefined,
+      DISCORD_AGENT_CHAT_DEADLINE_MS,
+      async (client) =>
+        await client.withAbortSignal(context.cancellationSignal, async () =>
+          command.kind === "new"
+            ? await runAgentChatTurn({
+                client: client.workflow,
+                config: discordAgentChatConfig(command),
+                request,
+                bindSource: true,
+              })
+            : await continueAgentChat({
+                client: client.workflow,
+                request,
+                chatId: command.chatId,
+              }),
+        ),
     );
     return DiscordAgentChatCommandResultSchema.parse({
       messages: chunkDiscordAgentChatText(result.finalText),

@@ -4,11 +4,16 @@ import {
   type TemporalNamespace,
   parseTemporalNamespace,
 } from "#shared/infra/temporal-namespace.ts";
-import type { WorkflowVisibilityClient } from "#shared/infra/workflow-visibility-client.ts";
 import { parseTemporalBootstrapMetadata } from "./shared/execution-metadata.ts";
 import { ExecutionMetadataClientInterceptor } from "./lib/execution-metadata-client-interceptor.ts";
 
 const DEFAULT_ADDRESS = "temporal-server.temporal.svc.cluster.local:7233";
+const ISOLATED_CHANNEL_ARGS = { "grpc.use_local_subchannel_pool": 1 } as const;
+
+type BoundedTemporalClientOptions = {
+  address?: string;
+  connectTimeout?: ConnectionOptions["connectTimeout"];
+};
 
 const cachedClients = new Map<TemporalNamespace, Client>();
 const cachedVisibilityClients = new Map<TemporalNamespace, Client>();
@@ -20,7 +25,7 @@ function buildWorkflowInterceptors(): Client["options"]["interceptors"] {
   );
   // worker.ts's main() sets this once at boot from the same
   // temporal-call-graph-tracing decision its own Worker uses, so an Activity
-  // that calls createTemporalClient() to start another workflow (e.g.
+  // that uses withBoundedTemporalClient() to start another workflow (e.g.
   // deliverAgentTaskReport -> deliverReportWorkflow) propagates the active
   // trace context into it instead of silently starting a disconnected trace.
   const callGraphTracing = Bun.env["TEMPORAL_CALL_GRAPH_TRACING"] === "true";
@@ -46,6 +51,7 @@ export async function createTemporalClient(
   const connection = await Connection.connect({
     address,
     connectTimeout: "10 seconds",
+    channelArgs: ISOLATED_CHANNEL_ARGS,
   });
   const client = new Client({
     connection,
@@ -54,6 +60,39 @@ export async function createTemporalClient(
   });
   cachedClients.set(namespace, client);
   return client;
+}
+
+async function withIsolatedTemporalConnection<T>(
+  config: {
+    namespace: TemporalNamespace;
+    deadlineMs: number;
+    interceptors: Client["options"]["interceptors"] | undefined;
+    options: BoundedTemporalClientOptions;
+  },
+  operation: (client: Client) => Promise<T>,
+): Promise<T> {
+  const { namespace, deadlineMs, interceptors, options } = config;
+  const address =
+    options.address ?? Bun.env["TEMPORAL_ADDRESS"] ?? DEFAULT_ADDRESS;
+  const connection = Connection.lazy({
+    address,
+    connectTimeout: options.connectTimeout ?? "10 seconds",
+    channelArgs: ISOLATED_CHANNEL_ARGS,
+  });
+  try {
+    await connection.ensureConnected();
+    const client = new Client({
+      connection,
+      namespace,
+      ...(interceptors === undefined ? {} : { interceptors }),
+    });
+    return await connection.withDeadline(
+      Date.now() + deadlineMs,
+      async () => await operation(client),
+    );
+  } finally {
+    await connection.close();
+  }
 }
 
 /**
@@ -67,42 +106,43 @@ export async function createTemporalClient(
  * transport state cannot poison subsequent ticks.
  */
 export async function withBoundedTemporalClient<T>(
-  namespace: TemporalNamespace,
+  namespace: TemporalNamespace | undefined,
   deadlineMs: number,
   operation: (client: Client) => Promise<T>,
-  options: {
-    address?: string;
-    connectTimeout?: ConnectionOptions["connectTimeout"];
-  } = {},
+  options: BoundedTemporalClientOptions = {},
 ): Promise<T> {
-  const address =
-    options.address ?? Bun.env["TEMPORAL_ADDRESS"] ?? DEFAULT_ADDRESS;
-  const connection = Connection.lazy({
-    address,
-    connectTimeout: options.connectTimeout ?? "10 seconds",
-    channelArgs: { "grpc.use_local_subchannel_pool": 1 },
-  });
-  try {
-    await connection.ensureConnected();
-    const client = new Client({
-      connection,
-      namespace,
+  return await withIsolatedTemporalConnection(
+    {
+      namespace:
+        namespace ?? parseTemporalNamespace(Bun.env["TEMPORAL_NAMESPACE"]),
+      deadlineMs,
       interceptors: buildWorkflowInterceptors(),
-    });
-    return await connection.withDeadline(
-      Date.now() + deadlineMs,
-      async () => await operation(client),
-    );
-  } finally {
-    await connection.close();
-  }
+      options,
+    },
+    operation,
+  );
 }
 
-export async function createTemporalVisibilityClient(
-  namespace: TemporalNamespace,
-): Promise<WorkflowVisibilityClient> {
-  const client = await createTemporalReadClient(namespace);
-  return { workflow: client.workflow };
+/**
+ * Read-only counterpart to `withBoundedTemporalClient` without workflow
+ * start/signal interceptors, for visibility, describe, and schedule reads.
+ */
+export async function withBoundedTemporalReadClient<T>(
+  namespace: TemporalNamespace | undefined,
+  deadlineMs: number,
+  operation: (client: Client) => Promise<T>,
+  options: BoundedTemporalClientOptions = {},
+): Promise<T> {
+  return await withIsolatedTemporalConnection(
+    {
+      namespace:
+        namespace ?? parseTemporalNamespace(Bun.env["TEMPORAL_NAMESPACE"]),
+      deadlineMs,
+      interceptors: undefined,
+      options,
+    },
+    operation,
+  );
 }
 
 export async function createTemporalReadClient(
@@ -115,7 +155,11 @@ export async function createTemporalReadClient(
   }
 
   const address = Bun.env["TEMPORAL_ADDRESS"] ?? DEFAULT_ADDRESS;
-  const connection = await Connection.connect({ address, ...options });
+  const connection = await Connection.connect({
+    address,
+    ...options,
+    channelArgs: ISOLATED_CHANNEL_ARGS,
+  });
   const client = new Client({ connection, namespace });
   cachedVisibilityClients.set(namespace, client);
   return client;

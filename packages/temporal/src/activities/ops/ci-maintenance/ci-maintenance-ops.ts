@@ -2,9 +2,8 @@ import { Context } from "@temporalio/activity";
 import { WorkflowNotFoundError, type Client } from "@temporalio/client";
 import type { Link, SignalInput } from "@shepherdjerred/ops-model/snapshot.ts";
 import { z } from "zod";
-import { createTemporalReadClient } from "#client";
 import { truncate } from "#activities/ops/ops-types.ts";
-import { withScheduleReads } from "#activities/ops/temporal-schedule-reads.ts";
+import { withScopedTemporalRead } from "#activities/ops/temporal-schedule-reads.ts";
 import {
   CI_MAINTENANCE_ID,
   CI_MAINTENANCE_KINDS,
@@ -170,24 +169,17 @@ export async function describeCiMaintenanceMemo(
 }
 
 export async function readProdCiMaintenanceMemo(
-  getClient: () => Promise<Client> = () => createTemporalReadClient("prod"),
+  getClient?: () => Promise<Client>,
 ): Promise<unknown> {
-  const signal = activityCancellationSignal();
-  return await withScheduleReads(
-    async (scope) => {
-      const client = await scope.read(getClient);
-      return await scope.read(() =>
-        client.connection.withAbortSignal(scope.signal, () =>
-          client.connection.withDeadline(scope.deadline, () =>
-            describeCiMaintenanceMemo(() =>
-              client.workflow.getHandle(CI_MAINTENANCE_ID).describe(),
-            ),
-          ),
-        ),
-      );
-    },
-    signal === undefined ? {} : { signal },
-  );
+  return await withScopedTemporalRead({
+    namespace: "prod",
+    signal: activityCancellationSignal(),
+    getClient,
+    operation: (client) =>
+      describeCiMaintenanceMemo(() =>
+        client.workflow.getHandle(CI_MAINTENANCE_ID).describe(),
+      ),
+  });
 }
 
 export async function collectCiMaintenanceBlockedSignals(

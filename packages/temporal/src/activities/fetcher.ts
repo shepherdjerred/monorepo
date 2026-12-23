@@ -96,7 +96,9 @@ export type FetcherActivities = typeof fetcherActivities;
 
 export const fetcherActivities = {
   async getFirestoreManifestUrl(): Promise<string> {
-    const response = await fetch(FIRESTORE_MANIFEST_DOCUMENT_URL);
+    const response = await fetch(FIRESTORE_MANIFEST_DOCUMENT_URL, {
+      signal: AbortSignal.timeout(30_000),
+    });
     if (!response.ok) {
       const detail = await formatFirestoreErrorDetail(response);
       throw new Error(`Failed to fetch Firestore manifest document: ${detail}`);
@@ -119,7 +121,9 @@ export const fetcherActivities = {
       );
     }
 
-    const response = await fetch(url);
+    const response = await fetch(url, {
+      signal: AbortSignal.timeout(60_000),
+    });
     if (!response.ok) {
       throw new Error(
         `Failed to fetch manifest: ${String(response.status)} ${response.statusText}`,

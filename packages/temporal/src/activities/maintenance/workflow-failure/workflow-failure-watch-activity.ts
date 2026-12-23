@@ -1,7 +1,7 @@
 import * as Sentry from "@sentry/bun";
 import { Context } from "@temporalio/activity";
 import { z } from "zod/v4";
-import { createTemporalVisibilityClient } from "#client";
+import { withBoundedTemporalReadClient } from "#client";
 import {
   createAlertmanagerPoster,
   type AlertPoster,
@@ -43,6 +43,9 @@ import { withWorkflowFailureRpcTimeout } from "./workflow-failure-watch-timeout.
 
 const HEARTBEAT_INTERVAL_MS = 10_000;
 const PREVIOUS_CURSOR_RPC_TIMEOUT_MS = 10_000;
+/** Strictly below `pollWorkflowFailures`'s 2-minute `startToCloseTimeout`. */
+const PREVIOUS_CURSOR_CLIENT_DEADLINE_MS = 25_000;
+const NAMESPACE_POLL_CLIENT_DEADLINE_MS = 45_000;
 
 const PreviousWorkflowTaskCursorsResultSchema = z.object({
   workflowTaskCursors: z
@@ -144,15 +147,13 @@ async function runPollWorkflowFailuresImpl(
   );
   const activeNamespace = parseTemporalNamespace(Bun.env["TEMPORAL_NAMESPACE"]);
   const namespaces = temporalNamespacesForMonitoring(activeNamespace);
-  const clients = new Map<TemporalNamespace, WorkflowVisibilityClient>();
-  for (const namespace of namespaces) {
-    clients.set(namespace, await createTemporalVisibilityClient(namespace));
-  }
   const previousCursors = hasHeartbeatWorkflowTaskCheckpoints
     ? {}
-    : await loadPreviousWorkflowTaskCursors(
-        clients.get(activeNamespace) ??
-          (await createTemporalVisibilityClient(activeNamespace)),
+    : await withBoundedTemporalReadClient(
+        activeNamespace,
+        PREVIOUS_CURSOR_CLIENT_DEADLINE_MS,
+        async (client) =>
+          await loadPreviousWorkflowTaskCursors({ workflow: client.workflow }),
       );
   const aggregate: PollWorkflowFailuresResult = {
     scanned: 0,
@@ -165,50 +166,58 @@ async function runPollWorkflowFailuresImpl(
   > = {};
   let workflowTaskReported = 0;
   for (const namespace of namespaces) {
-    const client = clients.get(namespace);
-    if (client === undefined) continue;
-    const checkpoint = checkpointForPolling(checkpoints[namespace]);
-    const result = await pollWorkflowFailuresOnce(client, poster, {
+    await withBoundedTemporalReadClient(
       namespace,
-      now: new Date(),
-      lookbackMs: DEFAULT_LOOKBACK_MS,
-      lookbackSince,
-      ttlMs: readTtlMs(),
-      onCheckpoint: (nextCheckpoint) => {
-        onCheckpoint(namespace, nextCheckpoint);
-      },
-      onWorkflowTaskFailure: (failure) => {
-        workflowTaskReported += 1;
-        reportWorkflowTaskFailureToErrors(failure);
-      },
-      ...(checkpoint === undefined ? {} : { checkpoint }),
-    });
-    aggregate.scanned += result.scanned;
-    aggregate.alerted += result.alerted;
-    aggregate.errored += result.errored;
-    aggregate.overflowed ||= result.overflowed;
+      NAMESPACE_POLL_CLIENT_DEADLINE_MS,
+      async (temporalClient) => {
+        const client: WorkflowVisibilityClient = {
+          workflow: temporalClient.workflow,
+        };
+        const checkpoint = checkpointForPolling(checkpoints[namespace]);
+        const result = await pollWorkflowFailuresOnce(client, poster, {
+          namespace,
+          now: new Date(),
+          lookbackMs: DEFAULT_LOOKBACK_MS,
+          lookbackSince,
+          ttlMs: readTtlMs(),
+          onCheckpoint: (nextCheckpoint) => {
+            onCheckpoint(namespace, nextCheckpoint);
+          },
+          onWorkflowTaskFailure: (failure) => {
+            workflowTaskReported += 1;
+            reportWorkflowTaskFailureToErrors(failure);
+          },
+          ...(checkpoint === undefined ? {} : { checkpoint }),
+        });
+        aggregate.scanned += result.scanned;
+        aggregate.alerted += result.alerted;
+        aggregate.errored += result.errored;
+        aggregate.overflowed ||= result.overflowed;
 
-    const taskCheckpoint =
-      workflowTaskCheckpoints[namespace] ?? previousCursors[namespace];
-    const taskResult = await pollWorkflowTaskFailuresOnce(
-      client,
-      (failure) => {
-        workflowTaskReported += 1;
-        reportWorkflowTaskFailureToErrors(failure);
-      },
-      {
-        namespace,
-        onCheckpoint: (nextCheckpoint) => {
-          onWorkflowTaskCheckpoint(namespace, nextCheckpoint);
-        },
-        ...(taskCheckpoint === undefined ? {} : { checkpoint: taskCheckpoint }),
+        const taskCheckpoint =
+          workflowTaskCheckpoints[namespace] ?? previousCursors[namespace];
+        const taskResult = await pollWorkflowTaskFailuresOnce(
+          client,
+          (failure) => {
+            workflowTaskReported += 1;
+            reportWorkflowTaskFailureToErrors(failure);
+          },
+          {
+            namespace,
+            onCheckpoint: (nextCheckpoint) => {
+              onWorkflowTaskCheckpoint(namespace, nextCheckpoint);
+            },
+            ...(taskCheckpoint === undefined
+              ? {}
+              : { checkpoint: taskCheckpoint }),
+          },
+        );
+        if (taskResult.nextCursor !== undefined) {
+          nextWorkflowTaskCursors[namespace] =
+            serializeWorkflowTaskFailureCursor(taskResult.nextCursor);
+        }
       },
     );
-    if (taskResult.nextCursor !== undefined) {
-      nextWorkflowTaskCursors[namespace] = serializeWorkflowTaskFailureCursor(
-        taskResult.nextCursor,
-      );
-    }
   }
   if (workflowTaskReported > 0) {
     await Sentry.flush(2000);

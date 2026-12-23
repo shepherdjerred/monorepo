@@ -2,7 +2,7 @@ import type {
   WorkflowExecutionDescription,
   WorkflowExecutionInfo,
 } from "@temporalio/client";
-import { createTemporalReadClient } from "#client";
+import { withBoundedTemporalReadClient } from "#client";
 import type { TemporalNamespace } from "#shared/infra/temporal-namespace.ts";
 import type { ReportEnvelopeV1 } from "#shared/reports/report.ts";
 import { withScheduleReads } from "#activities/ops/temporal-schedule-reads.ts";
@@ -177,17 +177,24 @@ export async function collectTemporalNamespaceWithDeps(
   return { namespace, failed, stalled, scheduleCount: schedules.length };
 }
 
+/** Strictly below `collectHomelabAuditEvidence`'s 8-minute `startToCloseTimeout`. */
+const TEMPORAL_HEALTH_DEADLINE_MS = 90_000;
+
 export async function collectTemporalNamespace(
   namespace: TemporalNamespace,
   queries: ReturnType<typeof temporalHealthQueries>,
 ): Promise<TemporalNamespaceHealth> {
-  const client = await createTemporalReadClient(namespace);
-  return await collectTemporalNamespaceWithDeps(namespace, queries, {
-    reader: scheduleHealthReader(client),
-    listWorkflows: (query) => client.workflow.list({ query }),
-    describeWorkflow: (workflowId, runId) =>
-      client.workflow.getHandle(workflowId, runId).describe(),
-  });
+  return await withBoundedTemporalReadClient(
+    namespace,
+    TEMPORAL_HEALTH_DEADLINE_MS,
+    async (client) =>
+      await collectTemporalNamespaceWithDeps(namespace, queries, {
+        reader: scheduleHealthReader(client),
+        listWorkflows: (query) => client.workflow.list({ query }),
+        describeWorkflow: (workflowId, runId) =>
+          client.workflow.getHandle(workflowId, runId).describe(),
+      }),
+  );
 }
 
 export function temporalFindings(

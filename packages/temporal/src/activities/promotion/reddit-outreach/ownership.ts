@@ -1,6 +1,6 @@
 import { Context } from "@temporalio/activity";
 import { z } from "zod/v4";
-import { createTemporalReadClient } from "#client";
+import { withBoundedTemporalReadClient } from "#client";
 import { parseTemporalNamespace } from "#shared/infra/temporal-namespace.ts";
 import { setRedditAccountHoldMetric } from "#observability/metrics-promotion.ts";
 import type { RedditAccountFailureDetail } from "#activities/promotion/access/browser-profile.ts";
@@ -59,8 +59,12 @@ const INITIAL: AccountState = {
   lastFailureAt: null,
 };
 
+function readAccount(store: PromotionStore, signal?: AbortSignal) {
+  return store.read(ACCOUNT_KEY, RedditAccountStateSchema, signal);
+}
+
 export async function readRedditPromotionAccount(store: PromotionStore) {
-  const account = await store.read(ACCOUNT_KEY, RedditAccountStateSchema);
+  const account = await readAccount(store);
   return account?.value ?? { ...INITIAL };
 }
 
@@ -195,7 +199,7 @@ export async function withRedditPromotionAccount<T>(
   owner: string,
   task: () => Promise<T>,
 ): Promise<T> {
-  const current = await store.read(ACCOUNT_KEY, RedditAccountStateSchema);
+  const current = await readAccount(store);
   assertRedditPromotionAccountAvailable(current?.value ?? INITIAL);
   if (current?.value.owner !== undefined && current.value.owner !== null)
     throw new RedditAccountBusy(
@@ -239,11 +243,7 @@ export async function reconcileClosedRedditOwner(
   ownerClosed: (workflowId: string, runId: string) => Promise<boolean>,
   signal?: AbortSignal,
 ): Promise<string | null> {
-  const current = await store.read(
-    ACCOUNT_KEY,
-    RedditAccountStateSchema,
-    signal,
-  );
+  const current = await readAccount(store, signal);
   if (current === undefined) return null;
   const { owner } = current.value;
   if (owner === null) return null;
@@ -254,11 +254,7 @@ export async function reconcileClosedRedditOwner(
   )
     return null;
   if (execution.kind !== "read") {
-    const observed = await store.read(
-      ACCOUNT_KEY,
-      RedditAccountStateSchema,
-      signal,
-    );
+    const observed = await readAccount(store, signal);
     if (observed?.etag !== current.etag) return null;
     if (!(await fenceClosedRedditPublisher(store, owner, execution, signal)))
       return null;
@@ -284,15 +280,16 @@ export async function recoverClosedRedditOwner(
     async (workflowId, runId) => {
       const lookupSignal = AbortSignal.any([signal, AbortSignal.timeout(4000)]);
       try {
-        const client = await createTemporalReadClient(
+        const { closeTime } = await withBoundedTemporalReadClient(
           parseTemporalNamespace(context.info.namespace),
+          4000,
+          (client) =>
+            client.connection.withAbortSignal(lookupSignal, () =>
+              client.workflow.getHandle(workflowId, runId).describe(),
+            ),
           { connectTimeout: 4000 },
         );
-        const execution = await client.connection.withAbortSignal(
-          lookupSignal,
-          () => client.workflow.getHandle(workflowId, runId).describe(),
-        );
-        return execution.closeTime !== undefined;
+        return closeTime !== undefined;
       } catch {
         context.log.warn("Could not verify a Reddit account owner", {
           workflowId,

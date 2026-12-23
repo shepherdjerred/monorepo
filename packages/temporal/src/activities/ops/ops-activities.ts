@@ -60,6 +60,7 @@ import type {
   OpsSourceResult,
 } from "./ops-types.ts";
 import { readTemporalScheduleHealth } from "./temporal-schedules-client.ts";
+import { createServiceAccountFetch } from "./temporal-schedule-reads.ts";
 import { collectTemporalSchedules } from "./temporal-schedules-collector.ts";
 import { collectCiMaintenanceBlockedSignals } from "./ci-maintenance/ci-maintenance-ops.ts";
 import { collectExperiments } from "./experiments/collector.ts";
@@ -125,10 +126,7 @@ const SERVICE_ACCOUNT_DIR = "/var/run/secrets/kubernetes.io/serviceaccount";
 const GITHUB_PR_CACHE_TTL_MS = 30_000;
 
 /** Trusts the cluster CA the pod's service account projects. */
-const clusterFetch: Fetch = async (input, init) => {
-  const ca = await Bun.file(`${SERVICE_ACCOUNT_DIR}/ca.crt`).text();
-  return await fetch(input, { ...init, tls: { ca } });
-};
+const clusterFetch: Fetch = createServiceAccountFetch(SERVICE_ACCOUNT_DIR);
 
 /** Re-read per request so a rotated projected token is picked up. */
 async function serviceAccountToken(): Promise<string> {

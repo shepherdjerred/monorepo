@@ -13,7 +13,7 @@ const temporal = vi.hoisted(() => ({
   describeRun: vi.fn(),
   workflow: vi.fn(),
 }));
-vi.mock("#client", () => ({ createTemporalReadClient: temporal.client }));
+vi.mock("#client", () => ({ withBoundedTemporalReadClient: temporal.client }));
 
 const scheduleId = "the-storm-reddit-outreach";
 const startTime = new Date("2026-11-01T07:15:00.000Z");
@@ -44,15 +44,23 @@ beforeEach(() => {
     await Promise.resolve();
     yield { workflowId: "older-run", runId: "run", startTime };
   });
-  temporal.client.mockResolvedValue({
-    connection: {
-      withDeadline: (_deadline: number, read: () => Promise<unknown>) => read(),
-      withAbortSignal: (_signal: AbortSignal, read: () => Promise<unknown>) =>
-        read(),
-    },
-    schedule: { getHandle: temporal.schedule },
-    workflow: { list: temporal.list, getHandle: temporal.workflow },
-  });
+  temporal.client.mockImplementation(
+    async (
+      _namespace: string,
+      _deadlineMs: number,
+      operation: (client: unknown) => Promise<unknown>,
+    ) =>
+      await operation({
+        connection: {
+          withAbortSignal: (
+            _signal: AbortSignal,
+            read: () => Promise<unknown>,
+          ) => read(),
+        },
+        schedule: { getHandle: temporal.schedule },
+        workflow: { list: temporal.list, getHandle: temporal.workflow },
+      }),
+  );
 });
 
 afterEach(() => {
@@ -80,9 +88,12 @@ it("reads the production schedule and describes only workflows without audited o
     new Set(["audited/run"]),
     new Set(["missing-audit/run", "earlier/manual/run"]),
   );
-  expect(temporal.client).toHaveBeenCalledWith("prod", {
-    connectTimeout: 4000,
-  });
+  expect(temporal.client).toHaveBeenCalledWith(
+    "prod",
+    4000,
+    expect.any(Function),
+    { connectTimeout: 4000 },
+  );
   expect(temporal.schedule).toHaveBeenCalledWith(scheduleId);
   expect(temporal.list).toHaveBeenCalledWith({
     query: `TemporalScheduledById = "${scheduleId}" AND StartTime >= "2026-10-31T00:00:00Z"`,
