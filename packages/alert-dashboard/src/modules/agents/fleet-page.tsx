@@ -48,6 +48,18 @@ const HUB_AGENT_VIEWS = [
   { to: "/llm", label: "LLM Console" },
 ] as const;
 
+const MACHINE_FILTER_OPTIONS = [
+  { value: "", label: "All machines" },
+  { value: "macbook", label: "MacBook" },
+  { value: "karpathy", label: "Karpathy" },
+  { value: "desktop", label: "Desktop" },
+  { value: "cluster", label: "Cluster" },
+] as const;
+
+function nonEmpty(value: string): string | undefined {
+  return value.length === 0 ? undefined : value;
+}
+
 export function HubAgentsShell({
   title,
   tabs,
@@ -143,14 +155,14 @@ export function AgentsFleetPageView(): React.JSX.Element {
             aria-label="Filter by machine"
             value={search.machine ?? ""}
             onChange={(event) => {
-              const value = event.currentTarget.value;
-              updateSearch({ machine: value.length === 0 ? undefined : value });
+              updateSearch({ machine: nonEmpty(event.currentTarget.value) });
             }}
           >
-            <option value="">All machines</option>
-            <option value="macbook">MacBook</option>
-            <option value="karpathy">Karpathy</option>
-            <option value="cluster">Cluster</option>
+            {MACHINE_FILTER_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
           </select>
         </label>
         <label className="hub-agents-field">

@@ -1,6 +1,5 @@
 import type {
   AgentOrphansOutput,
-  PrOrphan,
   WorktreeOrphan,
 } from "@shepherdjerred/agents/contract";
 import { AGENT_STATUS_LABEL } from "@shepherdjerred/agents/format";
@@ -14,6 +13,7 @@ import { Link } from "@tanstack/react-router";
 import { StaleNotice } from "#client/stale-notice.tsx";
 
 import { agentsOrphansQuery } from "./api.ts";
+import { PullRequestOwnershipSection } from "./pr-ownership-section.tsx";
 
 function OwningAgentLink({
   agentKey,
@@ -109,46 +109,8 @@ function WorktreeOrphanList({
   );
 }
 
-function PullRequestOrphanList({
-  items,
-}: {
-  readonly items: readonly PrOrphan[];
-}): React.JSX.Element {
-  return (
-    <Section title="Pull requests" headingLevel={3} count={items.length}>
-      {items.length === 0 ? (
-        <State kind="empty">No orphan pull requests.</State>
-      ) : (
-        <ul className="hub-agents-list" role="list">
-          {items.map((item) => (
-            <li key={item.refId} className="hub-agents-row">
-              <div className="hub-agents-row-head">
-                <div className="hub-agents-identity">
-                  <span>{item.title ?? item.refId}</span>
-                  {item.title === null ? null : (
-                    <span className="hub-agents-key">{item.refId}</span>
-                  )}
-                  {item.status === null ? null : (
-                    <Chip severity="info">{item.status}</Chip>
-                  )}
-                </div>
-                <div className="hub-agents-chips">
-                  {item.agentKeys.map((agentKey) => (
-                    <OwningAgentLink key={agentKey} agentKey={agentKey} />
-                  ))}
-                </div>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
-    </Section>
-  );
-}
-
 export function HubOrphansSection(): React.JSX.Element {
   const worktrees = useQuery(agentsOrphansQuery("worktree"));
-  const pullRequests = useQuery(agentsOrphansQuery("pr"));
   return (
     <Section title="Orphans">
       <OrphanFrame
@@ -167,22 +129,7 @@ export function HubOrphansSection(): React.JSX.Element {
           )
         }
       </OrphanFrame>
-      <OrphanFrame
-        title="Pull requests"
-        query={pullRequests}
-        loading="Loading orphan pull requests…"
-        errorLabel="orphan pull requests"
-      >
-        {(orphans) =>
-          orphans.kind === "pr" ? (
-            <PullRequestOrphanList items={orphans.items} />
-          ) : (
-            <State kind="error">
-              Orphan pull requests response had kind {orphans.kind}.
-            </State>
-          )
-        }
-      </OrphanFrame>
+      <PullRequestOwnershipSection />
     </Section>
   );
 }

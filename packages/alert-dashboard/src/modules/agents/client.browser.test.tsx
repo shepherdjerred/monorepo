@@ -6,7 +6,6 @@ import type {
   AgentUsageSummary,
   DiscoverHit,
   ListAgentsOutput,
-  PrOrphan,
   WorktreeOrphan,
 } from "@shepherdjerred/agents/contract";
 import type { QueryClient } from "@tanstack/react-query";
@@ -16,14 +15,24 @@ import {
   createHubMountHarness,
   installHubJsdomGlobals,
 } from "#client/test-mount.tsx";
+import { opsFacetResponseSchema } from "#shared/ops-schema";
+import {
+  makeEmptyAgentList,
+  makeTestPrLink,
+} from "#test-fixtures/agent-fixtures";
 
 import {
   agentByKeyQuery,
   agentOwnershipQuery,
+  agentsLinksByKindQuery,
   agentsListQuery,
   agentsOrphansQuery,
+  hubGithubFacetQuery,
+  hubMergeBatchesQuery,
 } from "./api.ts";
 import { agentsClientModule, createAgentsPaletteSearch } from "./client.tsx";
+
+const GITHUB_FACET_SCHEMA = opsFacetResponseSchema("github");
 
 vi.hoisted(() => {
   Reflect.set(globalThis, "matchMedia", () => ({
@@ -329,23 +338,114 @@ const ORPHAN_WORKTREE = {
   rootStatus: "ended",
 } satisfies WorktreeOrphan;
 
-const ORPHAN_PR = {
-  refId: "shepherdjerred/monorepo#6402",
-  title: "Orphan pull request",
-  url: "https://github.com/shepherdjerred/monorepo/pull/6402",
-  status: "open",
-  agentKeys: [ORPHAN_PR_AGENT],
-  rootKeys: [ORPHAN_PR_AGENT],
-} satisfies PrOrphan;
-
-function seedEmptyOrphans(queryClient: QueryClient): void {
+function seedOrphansQueries(
+  queryClient: QueryClient,
+  options?: {
+    readonly worktrees?: readonly WorktreeOrphan[];
+    readonly openPrs?: readonly Record<string, unknown>[];
+    readonly agents?: readonly AgentRecord[];
+    readonly links?: readonly ReturnType<typeof makeTestPrLink>[];
+  },
+): void {
   queryClient.setQueryData(agentsOrphansQuery("worktree").queryKey, {
     kind: "worktree",
-    items: [],
+    items: [...(options?.worktrees ?? [])],
   });
-  queryClient.setQueryData(agentsOrphansQuery("pr").queryKey, {
-    kind: "pr",
+  queryClient.setQueryData(hubGithubFacetQuery().queryKey, () =>
+    GITHUB_FACET_SCHEMA.parse({
+      key: "github",
+      generatedAt: NOW_ISO,
+      receivedAt: NOW_ISO,
+      stale: false,
+      data: {
+        openPrs: [...(options?.openPrs ?? [])],
+        merged7d: [],
+        mergesByAuthor7d: {},
+        rateLimits: { graphql: null, core: null },
+      },
+    }),
+  );
+  queryClient.setQueryData(hubMergeBatchesQuery().queryKey, () => ({
     items: [],
+  }));
+  queryClient.setQueryData(
+    agentsListQuery({ limit: 200 }).queryKey,
+    makeEmptyAgentList(options?.agents ?? []),
+  );
+  queryClient.setQueryData(agentsLinksByKindQuery("pr").queryKey, {
+    items: [...(options?.links ?? [])],
+  });
+}
+
+function seedEmptyOrphans(queryClient: QueryClient): void {
+  seedOrphansQueries(queryClient);
+}
+
+function seedPopulatedOrphans(queryClient: QueryClient): void {
+  const blockedAgent = agentRecord({
+    id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    key: ORPHAN_PR_AGENT,
+    name: "Blocked PR Owner",
+    status: "blocked",
+    herdrCoreId: "karpathy",
+    herdrSpaceName: "checkout",
+  });
+  queryClient.setQueryData(
+    agentsListQuery({ activeOnly: true, limit: 100 }).queryKey,
+    makeEmptyAgentList(),
+  );
+  seedOrphansQueries(queryClient, {
+    worktrees: [ORPHAN_WORKTREE],
+    openPrs: [
+      {
+        number: 6402,
+        title: "Orphan pull request",
+        url: "https://github.com/shepherdjerred/monorepo/pull/6402",
+        authorLogin: "shepherdjerred",
+        authorKind: "human",
+        draft: false,
+        createdAt: NOW_ISO,
+        updatedAt: NOW_ISO,
+        ageHours: 2,
+        branch: "feat/orphan-pr",
+        baseRefName: "main",
+        checks: "PASSING",
+        reviewDecision: null,
+        exactHeadApproved: false,
+        mergeable: "MERGEABLE",
+        labels: [],
+        isRenovate: false,
+      },
+      {
+        number: 6403,
+        title: "Blocked owner pull request",
+        url: "https://github.com/shepherdjerred/monorepo/pull/6403",
+        authorLogin: "shepherdjerred",
+        authorKind: "human",
+        draft: false,
+        createdAt: NOW_ISO,
+        updatedAt: NOW_ISO,
+        ageHours: 1,
+        branch: "feat/blocked-pr",
+        baseRefName: "main",
+        checks: "FAILING",
+        reviewDecision: null,
+        exactHeadApproved: false,
+        mergeable: "CONFLICTING",
+        labels: [],
+        isRenovate: false,
+      },
+    ],
+    agents: [blockedAgent],
+    links: [
+      makeTestPrLink({
+        id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+        pr: 6403,
+        agent: blockedAgent,
+        title: "Blocked owner pull request",
+        now: NOW_ISO,
+      }),
+    ],
   });
 }
 
@@ -483,6 +583,11 @@ describe("Hub Agents client module", () => {
       expect(fleetContainer.textContent).toContain("Hub Consolidation Lead");
     }, 10_000);
     expect(fleetContainer.textContent).toContain("MacBook");
+    expect(
+      fleetContainer.querySelector(
+        'select[aria-label="Filter by machine"] option[value="desktop"]',
+      ),
+    ).not.toBeNull();
     expect(fleetContainer.textContent).toContain("hc://macbook/t12");
     expect(fleetContainer.textContent).toContain("P0");
     expect(fleetContainer.textContent).toContain("Pinned");
@@ -639,32 +744,14 @@ describe("Hub agent ownership neighborhood", () => {
     expect(container.textContent).not.toContain("Stopped Child");
   });
 
-  it("renders fleet orphan worktrees and pull requests linked to their owners", async () => {
+  it("renders fleet orphan worktrees and GitHub-first PR ownership linked to their owners", async () => {
     const { container } = await mountHub("/agents", (queryClient) => {
-      queryClient.setQueryData(
-        agentsListQuery({ activeOnly: true, limit: 100 }).queryKey,
-        {
-          items: [],
-          nextCursor: null,
-          total: 0,
-          countsByKey: {},
-          prioritiesByKey: {},
-          topLinksByKey: {},
-          usageByKey: {},
-        },
-      );
-      queryClient.setQueryData(agentsOrphansQuery("worktree").queryKey, {
-        kind: "worktree",
-        items: [ORPHAN_WORKTREE],
-      });
-      queryClient.setQueryData(agentsOrphansQuery("pr").queryKey, {
-        kind: "pr",
-        items: [ORPHAN_PR],
-      });
+      seedPopulatedOrphans(queryClient);
     });
     await vi.waitFor(() => {
       expect(container.textContent).toContain(ORPHAN_WORKTREE_PATH);
       expect(container.textContent).toContain("Orphan pull request");
+      expect(container.textContent).toContain("Blocked owner pull request");
     }, 10_000);
 
     expect(container.textContent).toContain("Orphans");

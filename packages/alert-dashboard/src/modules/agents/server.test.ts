@@ -66,13 +66,17 @@ describe("Agents Hub proxy", () => {
     );
   });
 
-  it("forwards ownership and orphan reads", async () => {
+  it("forwards ownership, orphan, and links.byKind reads", async () => {
     const { app, forward } = fixture();
     const ownership = await app.request("/api/agents/trpc/agents.ownership");
     const orphans = await app.request("/api/agents/trpc/agents.orphans");
+    const linksByKind = await app.request(
+      "/api/agents/trpc/links.byKind?input=%7B%22kind%22%3A%22pr%22%7D",
+    );
     expect(ownership.status).toBe(200);
     expect(orphans.status).toBe(200);
-    expect(forward).toHaveBeenCalledTimes(2);
+    expect(linksByKind.status).toBe(200);
+    expect(forward).toHaveBeenCalledTimes(3);
   });
 
   it("blocks unauthorized callers before hitting upstream", async () => {

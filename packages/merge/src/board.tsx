@@ -15,14 +15,26 @@ import {
   SquareTerminal,
 } from "lucide-react";
 import type { KeyboardEvent } from "react";
-import { MergeFlow, modeLabel, previewMembers } from "./flow.tsx";
-import { group, statusText, type Pulls } from "./queue-model.ts";
+import {
+  BatchOwnerChip,
+  MergeFlow,
+  modeLabel,
+  previewMembers,
+} from "./flow.tsx";
+import {
+  group,
+  statusText,
+  type BatchOwnerInfo,
+  type BatchOwners,
+  type Pulls,
+} from "./queue-model.ts";
 import "./board.css";
 
 type BoardProps = {
   items: MergeStatus[];
   selectedId: string | null;
   pulls: Pulls;
+  owners?: BatchOwners | undefined;
   onSelect: (id: string) => void;
   onDetails: (id: string) => void;
 };
@@ -132,12 +144,14 @@ function Evidence({ batch }: { batch: MergeStatus }) {
 
 type BatchProps = Pick<BoardProps, "pulls" | "onSelect" | "onDetails"> & {
   batch: MergeStatus;
+  owner: BatchOwnerInfo | undefined;
   selected: boolean;
   navigate: (event: KeyboardEvent<HTMLButtonElement>) => void;
 };
 
 function Batch({
   batch,
+  owner,
   pulls,
   selected,
   onSelect,
@@ -194,6 +208,11 @@ function Batch({
           {modeLabel[batch.mode]} · Attempt {batch.attempt}
           {batch.trainId === undefined ? null : ` · ${batch.trainId}`}
         </div>
+        {owner === undefined || batch.terminal ? null : (
+          <div className="mq-board-owner">
+            <BatchOwnerChip batch={batch} owner={owner} />
+          </div>
+        )}
         <Members batch={batch} pulls={pulls} />
         <Summary batch={batch} />
       </div>
@@ -238,6 +257,7 @@ function move(
 export function MergeBoard({
   items,
   pulls,
+  owners,
   selectedId,
   onSelect,
   onDetails,
@@ -271,6 +291,7 @@ export function MergeBoard({
                 <Batch
                   key={batch.id}
                   batch={batch}
+                  owner={owners?.get(batch.id)}
                   selected={batch.id === current.id}
                   pulls={pulls}
                   onSelect={onSelect}

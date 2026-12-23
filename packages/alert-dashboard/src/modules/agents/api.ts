@@ -1,6 +1,7 @@
 import {
   AgentHarnessSchema,
   AgentStatusSchema,
+  type AgentLinkKind,
   type AgentPlanContentInput,
   type AgentTranscriptInput,
   type DiscoverAgentsInput,
@@ -9,9 +10,21 @@ import {
 } from "@shepherdjerred/agents/contract";
 import type { AppRouter } from "@shepherdjerred/agents/router";
 import { searchText, zodSearch } from "@shepherdjerred/console-client";
+import {
+  MergeListSchema,
+  type MergeList,
+} from "@shepherdjerred/ops-model/merge.ts";
 import { queryOptions } from "@tanstack/react-query";
 import { createTRPCClient, httpBatchLink } from "@trpc/client";
 import { z } from "zod";
+
+import {
+  opsFacetResponseSchema,
+  type OpsFacetResponse,
+} from "#shared/ops-schema";
+
+const GITHUB_FACET_SCHEMA = opsFacetResponseSchema("github");
+const HUB_READ_REQUEST = { cache: "no-store", redirect: "error" } as const;
 
 export const AGENTS_TRPC_URL = "/api/agents/trpc";
 
@@ -137,5 +150,67 @@ export function agentPlanContentQuery(
       agentsTrpcClient.agents.planContent.query(input, { signal }),
     enabled,
     staleTime: 60_000,
+  });
+}
+
+export function agentsLinksByKindQuery(kind: AgentLinkKind) {
+  const input = { kind, limit: 500 } as const;
+  return queryOptions({
+    queryKey: ["hub-agents", "linksByKind", input] as const,
+    queryFn: ({ signal }) =>
+      agentsTrpcClient.links.byKind.query(input, { signal }),
+    staleTime: 15_000,
+  });
+}
+
+function isGracefullyUnavailable(status: number): boolean {
+  return status === 401 || status === 403 || status === 404;
+}
+
+async function fetchHubGithubFacet(
+  signal: AbortSignal,
+): Promise<OpsFacetResponse<"github"> | null> {
+  const response = await fetch("/api/v1/ops/facets/github", {
+    ...HUB_READ_REQUEST,
+    signal,
+  });
+  if (isGracefullyUnavailable(response.status)) return null;
+  if (!response.ok) {
+    throw new Error("Hub could not load GitHub pull requests.");
+  }
+  return GITHUB_FACET_SCHEMA.parse(await response.json());
+}
+
+export function hubGithubFacetQuery() {
+  return queryOptions({
+    queryKey: ["hub-agents", "githubFacet"] as const,
+    queryFn: ({ signal }) => fetchHubGithubFacet(signal),
+    retry: false,
+    staleTime: 30_000,
+    refetchInterval: 60_000,
+  });
+}
+
+async function fetchHubMergeBatches(
+  signal: AbortSignal,
+): Promise<MergeList | null> {
+  const response = await fetch("/api/merge/v1", {
+    ...HUB_READ_REQUEST,
+    signal,
+  });
+  if (isGracefullyUnavailable(response.status)) return null;
+  if (!response.ok) {
+    throw new Error("Hub could not load Merge Queue batches.");
+  }
+  return MergeListSchema.parse(await response.json());
+}
+
+export function hubMergeBatchesQuery() {
+  return queryOptions({
+    queryKey: ["hub-agents", "mergeBatches"] as const,
+    queryFn: ({ signal }) => fetchHubMergeBatches(signal),
+    retry: false,
+    staleTime: 15_000,
+    refetchInterval: 30_000,
   });
 }

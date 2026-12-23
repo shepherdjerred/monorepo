@@ -18,12 +18,25 @@ import {
   Terminal,
   Workflow,
 } from "lucide-react";
-import { group, statusText, timestamp, type Pulls } from "./queue-model.ts";
+import { BatchOwnerChip } from "./flow.tsx";
+import {
+  group,
+  statusText,
+  timestamp,
+  type BatchOwnerInfo,
+  type Pulls,
+} from "./queue-model.ts";
 import { AttemptTimes } from "./times.tsx";
 import "./inspector.css";
 
 type Detail = { batch: MergeStatus; pulls: Pulls };
-function EvidenceLinks({ batch }: { batch: MergeStatus }) {
+function EvidenceLinks({
+  batch,
+  owner,
+}: {
+  batch: MergeStatus;
+  owner: BatchOwnerInfo | undefined;
+}) {
   const proof = batch.mainPipeline;
   return (
     <div className="mq-inline-links">
@@ -62,6 +75,7 @@ function EvidenceLinks({ batch }: { batch: MergeStatus }) {
       {batch.incidentId === undefined ? null : (
         <Chip href={"/incidents/" + batch.incidentId}>{batch.incidentId}</Chip>
       )}
+      <BatchOwnerChip batch={batch} owner={owner} linkToAgent />
     </div>
   );
 }
@@ -98,7 +112,15 @@ function evidenceHeading(batch: MergeStatus) {
   return statusText(batch);
 }
 
-function Evidence({ batch, stale }: { batch: MergeStatus; stale: boolean }) {
+function Evidence({
+  batch,
+  owner,
+  stale,
+}: {
+  batch: MergeStatus;
+  owner: BatchOwnerInfo | undefined;
+  stale: boolean;
+}) {
   const proof = batch.mainPipeline;
   const problem = batch.state === "unknown";
   const Glyph = problem
@@ -128,7 +150,7 @@ function Evidence({ batch, stale }: { batch: MergeStatus; stale: boolean }) {
         </p>
       ) : null}
       <Recovery batch={batch} stale={stale} />
-      <EvidenceLinks batch={batch} />
+      <EvidenceLinks batch={batch} owner={owner} />
       <div className="mq-inline-updated">
         <Clock3 size={13} aria-hidden />
         Updated{" "}
@@ -223,14 +245,19 @@ function Members({ batch, pulls }: Detail) {
 export function Inspector({
   batch,
   pulls,
+  owner,
   scope,
   stale,
-}: Detail & { scope: string; stale: boolean }) {
+}: Detail & {
+  owner?: BatchOwnerInfo | undefined;
+  scope: string;
+  stale: boolean;
+}) {
   return (
     <section className="mq-inline" aria-label={batch.id + " details"}>
       <h2 className="ui-sr-only">{batch.id} details</h2>
       <div className="mq-inline-body">
-        <Evidence batch={batch} stale={stale} />
+        <Evidence batch={batch} owner={owner} stale={stale} />
         <Members batch={batch} pulls={pulls} />
       </div>
       <AttemptTimes batch={batch} scope={scope} />

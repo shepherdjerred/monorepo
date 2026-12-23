@@ -5,10 +5,17 @@ import {
 import type { ClientModule } from "#client/platform/module.ts";
 import { opsFacetResponseSchema } from "#shared/ops-schema";
 
+import { readHubMergeBatchOwners } from "./pr-owners.ts";
+
 const github = opsFacetResponseSchema("github");
 
 export function MergePage() {
-  return <Queue parseGithub={(input) => github.parse(input)} />;
+  return (
+    <Queue
+      parseGithub={(input) => github.parse(input)}
+      readOwners={readHubMergeBatchOwners}
+    />
+  );
 }
 
 export const mergeClientModule: ClientModule =
