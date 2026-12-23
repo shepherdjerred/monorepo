@@ -401,7 +401,6 @@
     "packages/scout-for-lol/packages/backend/src/scout-client/ingress.ts#createObservation": 18,
     "packages/scout-for-lol/packages/backend/src/scout-client/replay-upload.ts#<anonymous>": 16,
     "packages/scout-for-lol/packages/backend/src/scout-client/replay/container.ts#validateReplayContainer": 18,
-    "packages/scout-for-lol/packages/backend/src/storage/raw-json.ts#isTransientStorageError": 16,
     "packages/scout-for-lol/packages/backend/src/testing/consumer-champion-group.ts#lobby": 16,
     "packages/scout-for-lol/packages/backend/src/testing/report-lake/rows.ts#completeMatchRowFromFact": 20,
     "packages/scout-for-lol/packages/backend/src/testing/riot/rate-simulation.ts#handle": 19,

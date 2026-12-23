@@ -1,5 +1,6 @@
 import * as Sentry from "@sentry/bun";
 import type { Client } from "@temporalio/client";
+import { z } from "zod";
 import { createLogger } from "#src/logger.ts";
 import {
   SCOUT_TEMPORAL_QUEUE_CLASSES,
@@ -22,6 +23,70 @@ import {
 } from "./connected-runtime.ts";
 
 const logger = createLogger("temporal-supervisor");
+
+/**
+ * Consecutive transient transport failures before escalating to Bugsink.
+ * Brief Temporal server restarts produce 1–2 `ConnectionRefused` attempts
+ * (5s + 10s backoff) and self-heal; sustained outages still page at attempt 3+.
+ */
+export const TRANSIENT_TRANSPORT_ESCALATION_ATTEMPTS = 3;
+
+const TRANSIENT_TRANSPORT_CODES = new Set([
+  "ECONNREFUSED",
+  "ECONNRESET",
+  "ETIMEDOUT",
+  "EPIPE",
+  "EAI_AGAIN",
+  "ENOTFOUND",
+  "EHOSTUNREACH",
+  "ENETUNREACH",
+]);
+
+const ErrorCodeSchema = z.object({ code: z.string() });
+const ErrorCauseSchema = z.object({ cause: z.unknown() });
+
+const TRANSIENT_TRANSPORT_MESSAGE_PATTERN =
+  /tonic::transport::Error|ConnectionRefused|Connection refused|tcp connect error|ECONNREFUSED|Failed to connect before the deadline|UNAVAILABLE:.*No connection established|connection reset|connection closed/iu;
+
+function isDirectTemporalTransportError(error: unknown): boolean {
+  if (
+    error instanceof Error &&
+    (error.name === "TransportError" ||
+      TRANSIENT_TRANSPORT_MESSAGE_PATTERN.test(error.message))
+  ) {
+    return true;
+  }
+  const coded = ErrorCodeSchema.safeParse(error);
+  return coded.success && TRANSIENT_TRANSPORT_CODES.has(coded.data.code);
+}
+
+export function isTransientTemporalTransportError(
+  error: unknown,
+  depth = 0,
+): boolean {
+  if (error === null || error === undefined || depth > 5) {
+    return false;
+  }
+  if (isDirectTemporalTransportError(error)) {
+    return true;
+  }
+  const withCause = ErrorCauseSchema.safeParse(error);
+  return (
+    withCause.success &&
+    withCause.data.cause !== undefined &&
+    isTransientTemporalTransportError(withCause.data.cause, depth + 1)
+  );
+}
+
+export function shouldReportSupervisorDegradedError(
+  error: unknown,
+  consecutiveFailures: number,
+): boolean {
+  return (
+    !isTransientTemporalTransportError(error) ||
+    consecutiveFailures >= TRANSIENT_TRANSPORT_ESCALATION_ATTEMPTS
+  );
+}
 
 export function sameQueueClasses(
   left: ReadonlySet<ScoutTemporalQueueClass>,
@@ -247,14 +312,16 @@ export class ScoutTemporalSupervisor {
       stack: error instanceof Error ? error.stack : undefined,
       cause: error instanceof Error ? error.cause : undefined,
     });
-    Sentry.captureException(error, {
-      tags: { source: "temporal-supervisor" },
-      extra: {
-        attempt: this.#attempt,
-        consecutiveFailures: this.#consecutiveFailures,
-        namespace: this.#options.namespace,
-      },
-    });
+    if (shouldReportSupervisorDegradedError(error, this.#consecutiveFailures)) {
+      Sentry.captureException(error, {
+        tags: { source: "temporal-supervisor" },
+        extra: {
+          attempt: this.#attempt,
+          consecutiveFailures: this.#consecutiveFailures,
+          namespace: this.#options.namespace,
+        },
+      });
+    }
     setScoutTemporalHealth({
       state: "degraded",
       workerCount: 0,

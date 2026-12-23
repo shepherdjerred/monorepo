@@ -49,6 +49,23 @@ function isRiotUpstreamError(value: unknown): boolean {
   );
 }
 
+const SPECTATOR_ACTIVE_GAMES_PATH =
+  "/lol/spectator/v5/active-games/by-summoner/";
+
+/**
+ * Riot's Spectator V5 active-games endpoint occasionally returns HTTP 409
+ * Conflict during transient game-state transitions. `spectatorFailure` handles
+ * it as expected upstream unavailability; drop it here too as defense in depth
+ * while keeping non-spectator 409s and other spectator 4xx/5xx visible.
+ */
+function isExpectedSpectatorConflict(value: unknown): boolean {
+  return (
+    value instanceof RiotHttpError &&
+    value.status === 409 &&
+    value.url.includes(SPECTATOR_ACTIVE_GAMES_PATH)
+  );
+}
+
 /**
  * `name` set by `DiscordUpstreamError` (`lib/discord-rest.ts`). Matched by
  * name rather than `instanceof` because that module pulls in the Prisma
@@ -125,6 +142,8 @@ function groupEvent(event: ErrorEvent, original: unknown): ErrorEvent {
  * - Riot API upstream HTTP errors with status 502, 503, 504, 520, 522, 524 →
  *   **sampled** at the rate from `getRiot5xxSampleRate()`. Only matches the
  *   native client's `RiotHttpError`, so other upstream APIs remain visible.
+ * - Riot Spectator V5 active-games HTTP 409 Conflict → **dropped entirely**
+ *   (expected transient upstream unavailability, handled by `spectatorFailure`).
  * - boundary `ZodError`s on user-supplied Riot IDs from Discord slash
  *   commands → **dropped entirely**.
  * - `LlmBudgetExceeded` (the designed token-budget throttle, already counted
@@ -149,6 +168,10 @@ export function filterScoutBugsinkEvent(
   if (isRiotUpstreamError(original)) {
     const sampleRate = getRiot5xxSampleRate();
     return random() < sampleRate ? groupEvent(event, original) : null;
+  }
+
+  if (isExpectedSpectatorConflict(original)) {
+    return null;
   }
 
   if (original instanceof ZodError) {

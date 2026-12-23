@@ -185,12 +185,79 @@ describe("isTransientStorageError & PendingArchiveError", () => {
       ),
     ).toBe(true);
 
+    // Transient PostgreSQL & Prisma disconnect / primary-failover errors
+    expect(
+      isTransientStorageError(new Error("Connection terminated unexpectedly")),
+    ).toBe(true);
+    expect(
+      isTransientStorageError(
+        new Error("Connection terminated due to connection timeout"),
+      ),
+    ).toBe(true);
+    expect(
+      isTransientStorageError(
+        new Error("timeout exceeded when trying to connect"),
+      ),
+    ).toBe(true);
+    for (const code of [
+      "25006",
+      "57P01",
+      "57P03",
+      "08006",
+      "P1001",
+      "P1002",
+      "P1017",
+      "P2024",
+    ]) {
+      expect(
+        isTransientStorageError(Object.assign(new Error("db blip"), { code })),
+      ).toBe(true);
+      expect(
+        isTransientStorageError(
+          new Error("outer", {
+            cause: Object.assign(new Error("inner"), { code }),
+          }),
+        ),
+      ).toBe(true);
+    }
+    expect(
+      isTransientStorageError(
+        Object.assign(
+          new Error(
+            "Invalid `prisma.riotPayloadCapture.updateMany()` invocation:\nDatabase error. Code: `25006`. Message: `cannot execute UPDATE in a read-only transaction`",
+          ),
+          {
+            code: "P2010",
+            meta: {
+              driverAdapterError: {
+                cause: { originalCode: "25006" },
+              },
+            },
+          },
+        ),
+      ),
+    ).toBe(true);
+    expect(
+      isTransientStorageError(
+        Object.assign(new Error("driver adapter failure"), {
+          code: "P2036",
+          meta: { originalCode: "57P01" },
+        }),
+      ),
+    ).toBe(true);
+
+    // Non-transient storage and database errors stay non-transient
     expect(isTransientStorageError(s3Exception(403))).toBe(false);
     expect(
       isTransientStorageError(
         new Error("Raw evidence requires an object-store bucket"),
       ),
     ).toBe(false);
+    for (const code of ["P2002", "P2025", "42P01"]) {
+      expect(
+        isTransientStorageError(Object.assign(new Error("db bug"), { code })),
+      ).toBe(false);
+    }
   });
 
   test("PendingArchiveError only escalates for stale rows or non-transient failures", () => {
@@ -202,6 +269,22 @@ describe("isTransientStorageError & PendingArchiveError", () => {
     expect(transientFresh.hasStaleRows).toBe(false);
     expect(transientFresh.hasNonTransientErrors).toBe(false);
     expect(transientFresh.shouldEscalate).toBe(false);
+
+    const pgTransientFresh = createPendingArchiveError("pending", [
+      { error: new Error("Connection terminated unexpectedly"), ageMs: 5000 },
+      {
+        error: Object.assign(
+          new Error(
+            "Database error. Code: `25006`. Message: `cannot execute UPDATE in a read-only transaction`",
+          ),
+          { code: "P2010" },
+        ),
+        ageMs: 10_000,
+      },
+    ]);
+    expect(pgTransientFresh.hasStaleRows).toBe(false);
+    expect(pgTransientFresh.hasNonTransientErrors).toBe(false);
+    expect(pgTransientFresh.shouldEscalate).toBe(false);
 
     const transientStale = createPendingArchiveError("pending", [
       {

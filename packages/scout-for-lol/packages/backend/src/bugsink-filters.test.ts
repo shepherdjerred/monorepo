@@ -378,7 +378,56 @@ describe("filterScoutBugsinkEvent — grouping", () => {
       ),
     ).toBeNull();
   });
+});
 
+describe("filterScoutBugsinkEvent — Riot Spectator 409", () => {
+  const spectatorUrl =
+    "https://jp1.api.riotgames.com/lol/spectator/v5/active-games/by-summoner/puuid-123";
+
+  test("drops Spectator V5 active-games HTTP 409 as expected upstream unavailability", () => {
+    expect(
+      filterScoutBugsinkEvent(
+        baseEvent,
+        makeHint(riotErrorAt(409, spectatorUrl)),
+      ),
+    ).toBeNull();
+  });
+
+  test("preserves non-spectator HTTP 409 errors", () => {
+    const matchUrl =
+      "https://americas.api.riotgames.com/lol/match/v5/matches/NA1_1";
+    expect(
+      filterScoutBugsinkEvent(baseEvent, makeHint(riotErrorAt(409, matchUrl))),
+    ).toEqual({
+      ...baseEvent,
+      fingerprint: [
+        "riot-http",
+        "409",
+        "americas.api.riotgames.com/lol/match/v5/matches/{matchId}",
+      ],
+    });
+  });
+
+  test("preserves unexpected non-409 Spectator errors", () => {
+    for (const status of [400, 401, 403, 429, 500]) {
+      expect(
+        filterScoutBugsinkEvent(
+          baseEvent,
+          makeHint(riotErrorAt(status, spectatorUrl)),
+        ),
+      ).toEqual({
+        ...baseEvent,
+        fingerprint: [
+          "riot-http",
+          status.toString(),
+          "jp1.api.riotgames.com/lol/spectator/v5/active-games/by-summoner/{puuid}",
+        ],
+      });
+    }
+  });
+});
+
+describe("filterScoutBugsinkEvent — DuckDB grouping", () => {
   test("groups DuckDB out-of-memory errors into one issue", () => {
     const result = filterScoutBugsinkEvent(
       baseEvent,
