@@ -122,7 +122,7 @@ dispatcher in Kubernetes.
 4. **Verify the Temporal schedule:** Confirm `agents-dispatch-tick` is
    registered and active in Temporal (`prod` namespace, `2 minutes` interval,
    `SKIP` overlap policy)
-   ([`agents-dispatch.ts`](https://github.com/shepherdjerred/monorepo/blob/main/packages/temporal/src/schedules/agents-dispatch.ts)).
+   ([`agents-dispatch.ts`](https://github.com/shepherdjerred/monorepo/blob/main/packages/temporal/src/schedules/maintenance/agents-dispatch.ts)).
    Each tick calls
    [`DispatchController.tick`](https://github.com/shepherdjerred/monorepo/blob/main/packages/agents/src/domain/dispatch/dispatcher.ts)
    to probe workers, reconcile finished sessions, and launch up to three queued

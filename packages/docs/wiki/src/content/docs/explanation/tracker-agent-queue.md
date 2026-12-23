@@ -41,7 +41,7 @@ Gateway quota telemetry in one PostgreSQL-backed service. A sleeping laptop no
 longer stalls queue visibility or loses assignment state.
 
 Recurring reconciliation runs through the 2-minute Temporal interval schedule
-[`agents-dispatch-tick`](https://github.com/shepherdjerred/monorepo/blob/main/packages/temporal/src/schedules/agents-dispatch.ts)
+[`agents-dispatch-tick`](https://github.com/shepherdjerred/monorepo/blob/main/packages/temporal/src/schedules/maintenance/agents-dispatch.ts)
 with `SKIP` overlap protection. That avoids host `launchd` plists and
 in-process timers while keeping tick execution observable in Temporal.
 
