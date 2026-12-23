@@ -1,11 +1,9 @@
-import os from "node:os";
-import {
-  buildAgentEnvelope,
-  isAgentEnvironment,
-  normalizeMachineId,
-} from "@shepherdjerred/agent-identity/detect";
+import { isAgentEnvironment } from "@shepherdjerred/agent-identity/detect";
 import type { AgentsClient } from "#lib/agent/client.ts";
-import type { ExtendedAgentLinkInput } from "@shepherdjerred/agent-identity/registry-contract";
+import {
+  recordPrOwnershipLinks,
+  type PrOwnershipLinkTarget,
+} from "#lib/agent/pr-link.ts";
 import {
   getPullDetail,
   readBranchExtra,
@@ -34,6 +32,7 @@ export type RegisterSubmittedPrInput = {
   readonly runGit: GitRunner;
   readonly agentsClient: GitSpiceAgentsClient | null | undefined;
   readonly isMockedSpawn: boolean;
+  readonly stderr?: ((line: string) => void) | undefined;
 };
 
 export type RegisterSubmittedPrRuntime = {
@@ -49,6 +48,7 @@ export type RegisterSubmittedPrRuntime = {
   readonly options: {
     readonly agentsClient?: GitSpiceAgentsClient | null | undefined;
     readonly spawnGitSpice?: unknown;
+    readonly stderr?: ((line: string) => void) | undefined;
   };
 };
 
@@ -72,6 +72,7 @@ export async function registerSubmittedPrLinksForSubmit(
     runGit: rt.io.runGit,
     agentsClient: rt.options.agentsClient,
     isMockedSpawn: rt.options.spawnGitSpice !== undefined,
+    stderr: rt.options.stderr,
   });
 }
 
@@ -93,14 +94,6 @@ async function resolveRepoSlug(
     : `${match[1]}/${match[2]}`;
 }
 
-function tryMachineId(host: string): string | undefined {
-  try {
-    return normalizeMachineId(host);
-  } catch {
-    return undefined;
-  }
-}
-
 async function resolveBranchPrNumber(
   branch: string,
   meta: SpiceBranchMetadata | undefined,
@@ -112,12 +105,22 @@ async function resolveBranchPrNumber(
   return resolveOpenPrNumber(undefined, extra.upstream ?? branch, input.api);
 }
 
-async function buildBranchPrLink(
+function pickBranchTitle(
+  detailTitle: string | undefined,
+  branch: string,
+  input: RegisterSubmittedPrInput,
+): string | undefined {
+  const raw =
+    detailTitle ?? (branch === input.anchorBranch ? input.title : undefined);
+  return raw !== undefined && raw.trim().length > 0 ? raw : undefined;
+}
+
+async function buildBranchPrTarget(
   branch: string,
   repoSlug: string,
   shas: ReadonlyMap<string, string>,
   input: RegisterSubmittedPrInput,
-): Promise<ExtendedAgentLinkInput | null> {
+): Promise<PrOwnershipLinkTarget | null> {
   const meta = input.postMap.get(branch);
   const prNumber = await resolveBranchPrNumber(branch, meta, input);
   if (prNumber === null) return null;
@@ -127,90 +130,86 @@ async function buildBranchPrLink(
       ? null
       : await getPullDetail(input.api, prNumber).catch(() => null);
   const headSha = shas.get(branch) ?? detail?.head?.sha;
-  const baseBranch = meta?.baseName ?? input.trunk;
-  const draft = detail?.draft ?? !input.wantsReady;
-  const rawTitle =
-    detail?.title ?? (branch === input.anchorBranch ? input.title : undefined);
-  const title =
-    rawTitle !== undefined && rawTitle.trim().length > 0 ? rawTitle : undefined;
+  const title = pickBranchTitle(detail?.title, branch, input);
 
   return {
-    kind: "pr",
     ref: `${repoSlug}#${String(prNumber)}`,
+    repo: repoSlug,
     role: "creator",
+    status: "claimed",
     ...(title === undefined ? {} : { title }),
     url: `https://github.com/${repoSlug}/pull/${String(prNumber)}`,
     source: "git-spice",
     metadata: {
       ...(headSha === undefined ? {} : { headSha }),
       headBranch: branch,
-      baseBranch,
-      draft,
+      baseBranch: meta?.baseName ?? input.trunk,
+      draft: detail?.draft ?? !input.wantsReady,
     },
   };
+}
+
+function targetBranches(input: RegisterSubmittedPrInput): readonly string[] {
+  if (input.targets.length > 0) return input.targets;
+  return input.anchorBranch === null ? [] : [input.anchorBranch];
+}
+
+async function collectSubmittedTargets(
+  repoSlug: string,
+  branches: readonly string[],
+  input: RegisterSubmittedPrInput,
+): Promise<PrOwnershipLinkTarget[]> {
+  const shas = await resolveBranchShas(branches, input.runGit, input.cwd);
+  const targets: PrOwnershipLinkTarget[] = [];
+  for (const branch of branches) {
+    const target = await buildBranchPrTarget(branch, repoSlug, shas, input);
+    if (target !== null) targets.push(target);
+  }
+  return targets;
+}
+
+function shouldRegisterSubmitLinks(input: RegisterSubmittedPrInput): boolean {
+  if (input.agentsClient === null) return false;
+  if (input.agentsClient === undefined && input.isMockedSpawn) return false;
+  return isAgentEnvironment(input.env);
 }
 
 export async function registerSubmittedPrLinks(
   input: RegisterSubmittedPrInput,
 ): Promise<void> {
+  if (!shouldRegisterSubmitLinks(input)) return;
   try {
-    if (input.agentsClient === null) return;
-    if (input.agentsClient === undefined && input.isMockedSpawn) return;
-    if (!isAgentEnvironment(input.env)) return;
-
     const repoSlug = await resolveRepoSlug(
       input.api,
       input.runGit,
       input.cwd,
       input.remote,
     );
-    if (repoSlug === null) return;
+    const branches = targetBranches(input);
+    if (repoSlug === null || branches.length === 0) return;
+    const targets = await collectSubmittedTargets(repoSlug, branches, input);
+    if (targets.length === 0) return;
 
-    const branches =
-      input.targets.length > 0
-        ? input.targets
-        : input.anchorBranch === null
-          ? []
-          : [input.anchorBranch];
-    if (branches.length === 0) return;
-
-    const shas = await resolveBranchShas(branches, input.runGit, input.cwd);
-    const links: ExtendedAgentLinkInput[] = [];
-    for (const branch of branches) {
-      const link = await buildBranchPrLink(branch, repoSlug, shas, input);
-      if (link !== null) links.push(link);
-    }
-    if (links.length === 0) return;
-
-    const host = os.hostname();
-    const agent = buildAgentEnvelope({
+    await recordPrOwnershipLinks({
+      targets,
+      source: "git-spice",
+      role: "creator",
+      status: "claimed",
+      repo: repoSlug,
       env: input.env,
-      context: {
-        interactive: false,
-        name: "agent",
-        cwd: input.cwd,
-        hostname: host,
-        platform: process.platform,
-        machineId: tryMachineId(host),
-        branch: input.anchorBranch ?? undefined,
-        worktree: input.cwd,
-        repoHead: input.anchorSha,
-      },
+      cwd: input.cwd,
+      branch: input.anchorBranch ?? undefined,
+      worktree: input.cwd,
+      repoHead: input.anchorSha,
+      client: input.agentsClient,
+      herdr: input.agentsClient === undefined ? undefined : null,
+      bestEffort: true,
+      stderr: input.stderr,
     });
-    let client = input.agentsClient;
-    if (client === undefined) {
-      const { createAgentsClient } =
-        await import("#lib/agent/client-config.ts");
-      client = await createAgentsClient({
-        timeoutMs: 2000,
-        environment: input.env,
-      });
-    }
-    await client.register(
-      { agent, links, source: "git-spice" },
-      { timeoutMs: 2000 },
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : String(error);
+    (input.stderr ?? console.error)(
+      `toolkit: warning: failed to record PR ownership link: ${message}`,
     );
-  } catch {
-    // Best-effort: never fail git-spice submit when packages/agents is offline.
   }
 }

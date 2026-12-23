@@ -13,76 +13,8 @@ import type {
   AgentWorktreeReport,
 } from "@shepherdjerred/agent-identity/schema";
 import type { z } from "zod";
-import {
-  AgentOrphansInputSchema,
-  AgentOrphansOutputSchema,
-  AgentOwnershipOutputSchema,
-  type AgentOrphansInput,
-  type AgentOrphansOutput,
-  type AgentOwnership,
-} from "@shepherdjerred/agent-identity/ownership-contract";
-import {
-  AgentByKeyInputSchema,
-  AgentPlanContentInputSchema,
-  AgentPlanContentOutputSchema,
-  AgentPlanSchema,
-  AgentProfileSchema,
-  AgentRecordSchema,
-  AgentTranscriptInputSchema,
-  AgentTranscriptOutputSchema,
-  AgentWorktreeSchema,
-  DiscoverAgentsInputSchema,
-  DiscoverAgentsOutputSchema,
-  EndAgentInputSchema,
-  HeartbeatBatchInputSchema,
-  HeartbeatBatchOutputSchema,
-  LinksByRefInputSchema,
-  LinksByRefOutputSchema,
-  ListAgentsInputSchema,
-  ListAgentsOutputSchema,
-  ListPlansInputSchema,
-  ListPlansOutputSchema,
-  ListWorktreesInputSchema,
-  ListWorktreesOutputSchema,
-  MarkWorktreeRemovedOutputSchema,
-  RegisterAgentExpandedInputSchema,
-  RegisterAgentOutputSchema,
-  ResolveTargetInputSchema,
-  ResolveTargetOutputSchema,
-  UpsertAgentLinksExpandedInputSchema,
-  UpsertAgentLinksOutputSchema,
-  UpsertPlanInputSchema,
-  type AgentByKeyInput,
-  type AgentPlan,
-  type AgentPlanContentInput,
-  type AgentPlanContentOutput,
-  type AgentProfile,
-  type AgentRecord,
-  type AgentTranscriptInput,
-  type AgentTranscriptOutput,
-  type AgentWorktree,
-  type DiscoverAgentsInput,
-  type DiscoverAgentsOutput,
-  type EndAgentInput,
-  type HeartbeatBatchInput,
-  type HeartbeatBatchOutput,
-  type LinksByRefInput,
-  type LinksByRefOutput,
-  type ListAgentsInput,
-  type ListAgentsOutput,
-  type ListPlansInput,
-  type ListPlansOutput,
-  type ListWorktreesInput,
-  type ListWorktreesOutput,
-  type MarkWorktreeRemovedOutput,
-  type RegisterAgentExpandedInput,
-  type RegisterAgentOutput,
-  type ResolveTargetInput,
-  type ResolveTargetOutput,
-  type UpsertAgentLinksExpandedInput,
-  type UpsertAgentLinksOutput,
-  type UpsertPlanInput,
-} from "@shepherdjerred/agent-identity/registry-contract";
+import * as OC from "@shepherdjerred/agent-identity/ownership-contract";
+import * as RC from "@shepherdjerred/agent-identity/registry-contract";
 
 export const DEFAULT_AGENTS_API_URL = "https://agents.tailnet-1a49.ts.net";
 
@@ -99,6 +31,13 @@ type ProcedureCallSpec<TInput, TOutput> = {
   readonly outputSchema: z.ZodType<TOutput>;
   readonly rawInput: unknown;
   readonly options?: AgentsRegistryCallOptions | undefined;
+};
+
+type ProcedureDef<TInput, TOutput> = {
+  readonly method: "GET" | "POST";
+  readonly procedure: string;
+  readonly inputSchema: z.ZodType<TInput>;
+  readonly outputSchema: z.ZodType<TOutput>;
 };
 
 /**
@@ -126,9 +65,9 @@ export class AgentsClient {
   }
 
   async register(
-    input: RegisterAgentExpandedInput,
+    input: RC.RegisterAgentExpandedInput,
     options?: AgentsRegistryCallOptions,
-  ): Promise<RegisterAgentOutput> {
+  ): Promise<RC.RegisterAgentOutput> {
     const hasExtended =
       input.links?.some(
         (link) => link.status !== undefined || link.viaLinkId !== undefined,
@@ -141,163 +80,185 @@ export class AgentsClient {
       return this.parseOutput(
         "agents.register",
         data,
-        RegisterAgentOutputSchema,
+        RC.RegisterAgentOutputSchema,
       );
     }
-    return this.call({
-      method: "POST",
-      procedure: "agents.register",
-      inputSchema: RegisterAgentExpandedInputSchema,
-      outputSchema: RegisterAgentOutputSchema,
-      rawInput: input,
+    return this.invoke(
+      {
+        method: "POST",
+        procedure: "agents.register",
+        inputSchema: RC.RegisterAgentExpandedInputSchema,
+        outputSchema: RC.RegisterAgentOutputSchema,
+      },
+      input,
       options,
-    });
+    );
   }
 
   heartbeatBatch(
-    input: HeartbeatBatchInput,
+    input: RC.HeartbeatBatchInput,
     options?: AgentsRegistryCallOptions,
-  ): Promise<HeartbeatBatchOutput> {
-    return this.call({
-      method: "POST",
-      procedure: "agents.heartbeatBatch",
-      inputSchema: HeartbeatBatchInputSchema,
-      outputSchema: HeartbeatBatchOutputSchema,
-      rawInput: input,
+  ): Promise<RC.HeartbeatBatchOutput> {
+    return this.invoke(
+      {
+        method: "POST",
+        procedure: "agents.heartbeatBatch",
+        inputSchema: RC.HeartbeatBatchInputSchema,
+        outputSchema: RC.HeartbeatBatchOutputSchema,
+      },
+      input,
       options,
-    });
+    );
   }
 
   end(
-    input: EndAgentInput,
+    input: RC.EndAgentInput,
     options?: AgentsRegistryCallOptions,
-  ): Promise<AgentRecord> {
-    return this.call({
-      method: "POST",
-      procedure: "agents.end",
-      inputSchema: EndAgentInputSchema,
-      outputSchema: AgentRecordSchema,
-      rawInput: input,
+  ): Promise<RC.AgentRecord> {
+    return this.invoke(
+      {
+        method: "POST",
+        procedure: "agents.end",
+        inputSchema: RC.EndAgentInputSchema,
+        outputSchema: RC.AgentRecordSchema,
+      },
+      input,
       options,
-    });
+    );
   }
 
   list(
-    input?: ListAgentsInput,
+    input?: RC.ListAgentsInput,
     options?: AgentsRegistryCallOptions,
-  ): Promise<ListAgentsOutput> {
-    return this.call({
-      method: "GET",
-      procedure: "agents.list",
-      inputSchema: ListAgentsInputSchema.optional(),
-      outputSchema: ListAgentsOutputSchema,
-      rawInput: input,
+  ): Promise<RC.ListAgentsOutput> {
+    return this.invoke(
+      {
+        method: "GET",
+        procedure: "agents.list",
+        inputSchema: RC.ListAgentsInputSchema.optional(),
+        outputSchema: RC.ListAgentsOutputSchema,
+      },
+      input,
       options,
-    });
+    );
   }
 
   discover(
-    input: DiscoverAgentsInput,
+    input: RC.DiscoverAgentsInput,
     options?: AgentsRegistryCallOptions,
-  ): Promise<DiscoverAgentsOutput> {
-    return this.call({
-      method: "GET",
-      procedure: "agents.discover",
-      inputSchema: DiscoverAgentsInputSchema,
-      outputSchema: DiscoverAgentsOutputSchema,
-      rawInput: input,
+  ): Promise<RC.DiscoverAgentsOutput> {
+    return this.invoke(
+      {
+        method: "GET",
+        procedure: "agents.discover",
+        inputSchema: RC.DiscoverAgentsInputSchema,
+        outputSchema: RC.DiscoverAgentsOutputSchema,
+      },
+      input,
       options,
-    });
+    );
   }
 
   byKey(
-    input: AgentByKeyInput,
+    input: RC.AgentByKeyInput,
     options?: AgentsRegistryCallOptions,
-  ): Promise<AgentProfile> {
-    return this.call({
-      method: "GET",
-      procedure: "agents.byKey",
-      inputSchema: AgentByKeyInputSchema,
-      outputSchema: AgentProfileSchema,
-      rawInput: input,
+  ): Promise<RC.AgentProfile> {
+    return this.invoke(
+      {
+        method: "GET",
+        procedure: "agents.byKey",
+        inputSchema: RC.AgentByKeyInputSchema,
+        outputSchema: RC.AgentProfileSchema,
+      },
+      input,
       options,
-    });
+    );
   }
 
   ownership(
-    input: AgentByKeyInput,
+    input: RC.AgentByKeyInput,
     options?: AgentsRegistryCallOptions,
-  ): Promise<AgentOwnership> {
-    return this.call({
-      method: "GET",
-      procedure: "agents.ownership",
-      inputSchema: AgentByKeyInputSchema,
-      outputSchema: AgentOwnershipOutputSchema,
-      rawInput: input,
+  ): Promise<OC.AgentOwnership> {
+    return this.invoke(
+      {
+        method: "GET",
+        procedure: "agents.ownership",
+        inputSchema: RC.AgentByKeyInputSchema,
+        outputSchema: OC.AgentOwnershipOutputSchema,
+      },
+      input,
       options,
-    });
+    );
   }
 
   orphans(
-    input: AgentOrphansInput,
+    input: OC.AgentOrphansInput,
     options?: AgentsRegistryCallOptions,
-  ): Promise<AgentOrphansOutput> {
-    return this.call({
-      method: "GET",
-      procedure: "agents.orphans",
-      inputSchema: AgentOrphansInputSchema,
-      outputSchema: AgentOrphansOutputSchema,
-      rawInput: input,
+  ): Promise<OC.AgentOrphansOutput> {
+    return this.invoke(
+      {
+        method: "GET",
+        procedure: "agents.orphans",
+        inputSchema: OC.AgentOrphansInputSchema,
+        outputSchema: OC.AgentOrphansOutputSchema,
+      },
+      input,
       options,
-    });
+    );
   }
 
   resolveTarget(
-    input: ResolveTargetInput,
+    input: RC.ResolveTargetInput,
     options?: AgentsRegistryCallOptions,
-  ): Promise<ResolveTargetOutput> {
-    return this.call({
-      method: "GET",
-      procedure: "agents.resolveTarget",
-      inputSchema: ResolveTargetInputSchema,
-      outputSchema: ResolveTargetOutputSchema,
-      rawInput: input,
+  ): Promise<RC.ResolveTargetOutput> {
+    return this.invoke(
+      {
+        method: "GET",
+        procedure: "agents.resolveTarget",
+        inputSchema: RC.ResolveTargetInputSchema,
+        outputSchema: RC.ResolveTargetOutputSchema,
+      },
+      input,
       options,
-    });
+    );
   }
 
   transcript(
-    input: AgentTranscriptInput,
+    input: RC.AgentTranscriptInput,
     options?: AgentsRegistryCallOptions,
-  ): Promise<AgentTranscriptOutput> {
-    return this.call({
-      method: "GET",
-      procedure: "agents.transcript",
-      inputSchema: AgentTranscriptInputSchema,
-      outputSchema: AgentTranscriptOutputSchema,
-      rawInput: input,
+  ): Promise<RC.AgentTranscriptOutput> {
+    return this.invoke(
+      {
+        method: "GET",
+        procedure: "agents.transcript",
+        inputSchema: RC.AgentTranscriptInputSchema,
+        outputSchema: RC.AgentTranscriptOutputSchema,
+      },
+      input,
       options,
-    });
+    );
   }
 
   planContent(
-    input: AgentPlanContentInput,
+    input: RC.AgentPlanContentInput,
     options?: AgentsRegistryCallOptions,
-  ): Promise<AgentPlanContentOutput> {
-    return this.call({
-      method: "GET",
-      procedure: "agents.planContent",
-      inputSchema: AgentPlanContentInputSchema,
-      outputSchema: AgentPlanContentOutputSchema,
-      rawInput: input,
+  ): Promise<RC.AgentPlanContentOutput> {
+    return this.invoke(
+      {
+        method: "GET",
+        procedure: "agents.planContent",
+        inputSchema: RC.AgentPlanContentInputSchema,
+        outputSchema: RC.AgentPlanContentOutputSchema,
+      },
+      input,
       options,
-    });
+    );
   }
 
   async upsertLinks(
-    input: UpsertAgentLinksExpandedInput,
+    input: RC.UpsertAgentLinksExpandedInput,
     options?: AgentsRegistryCallOptions,
-  ): Promise<UpsertAgentLinksOutput> {
+  ): Promise<RC.UpsertAgentLinksOutput> {
     const hasExtended = input.links.some(
       (link) => link.status !== undefined || link.viaLinkId !== undefined,
     );
@@ -309,48 +270,68 @@ export class AgentsClient {
       return this.parseOutput(
         "agents.upsertLinks",
         data,
-        UpsertAgentLinksOutputSchema,
+        RC.UpsertAgentLinksOutputSchema,
       );
     }
-    return this.call({
-      method: "POST",
-      procedure: "agents.upsertLinks",
-      inputSchema: UpsertAgentLinksExpandedInputSchema,
-      outputSchema: UpsertAgentLinksOutputSchema,
-      rawInput: input,
+    return this.invoke(
+      {
+        method: "POST",
+        procedure: "agents.upsertLinks",
+        inputSchema: RC.UpsertAgentLinksExpandedInputSchema,
+        outputSchema: RC.UpsertAgentLinksOutputSchema,
+      },
+      input,
       options,
-    });
+    );
   }
 
   linksByRef(
-    input: LinksByRefInput,
+    input: RC.LinksByRefInput,
     options?: AgentsRegistryCallOptions,
-  ): Promise<LinksByRefOutput> {
-    return this.call({
-      method: "GET",
-      procedure: "links.byRef",
-      inputSchema: LinksByRefInputSchema,
-      outputSchema: LinksByRefOutputSchema,
-      rawInput: input,
+  ): Promise<RC.LinksByRefOutput> {
+    return this.invoke(
+      {
+        method: "GET",
+        procedure: "links.byRef",
+        inputSchema: RC.LinksByRefInputSchema,
+        outputSchema: RC.LinksByRefOutputSchema,
+      },
+      input,
       options,
-    });
+    );
+  }
+
+  listLinksByKind(
+    input: OC.LinksByKindInput,
+    options?: AgentsRegistryCallOptions,
+  ): Promise<OC.LinksByKindOutput> {
+    return this.invoke(
+      {
+        method: "GET",
+        procedure: "links.byKind",
+        inputSchema: OC.LinksByKindInputSchema,
+        outputSchema: OC.LinksByKindOutputSchema,
+      },
+      input,
+      options,
+    );
   }
 
   async reportWorktree(
     input: AgentWorktreeReport,
     options?: AgentsRegistryCallOptions,
-  ): Promise<AgentWorktree> {
+  ): Promise<RC.AgentWorktree> {
     const data = await this.registry.reportWorktree(input, {
       ...options,
       bestEffort: false,
     });
-    return this.parseOutput("worktrees.report", data, AgentWorktreeSchema);
+    return this.parseOutput("worktrees.report", data, RC.AgentWorktreeSchema);
   }
 
   async markWorktreeRemoved(
     input: AgentWorktreeRemovedInput,
     options?: AgentsRegistryCallOptions,
-  ): Promise<MarkWorktreeRemovedOutput> {
+  ): Promise<RC.MarkWorktreeRemovedOutput> {
     const data = await this.registry.markWorktreeRemoved(input, {
       ...options,
       bestEffort: false,
@@ -358,50 +339,64 @@ export class AgentsClient {
     return this.parseOutput(
       "worktrees.markRemoved",
       data,
-      MarkWorktreeRemovedOutputSchema,
+      RC.MarkWorktreeRemovedOutputSchema,
     );
   }
 
   listWorktrees(
-    input?: ListWorktreesInput,
+    input?: RC.ListWorktreesInput,
     options?: AgentsRegistryCallOptions,
-  ): Promise<ListWorktreesOutput> {
-    return this.call({
-      method: "GET",
-      procedure: "worktrees.list",
-      inputSchema: ListWorktreesInputSchema.optional(),
-      outputSchema: ListWorktreesOutputSchema,
-      rawInput: input,
+  ): Promise<RC.ListWorktreesOutput> {
+    return this.invoke(
+      {
+        method: "GET",
+        procedure: "worktrees.list",
+        inputSchema: RC.ListWorktreesInputSchema.optional(),
+        outputSchema: RC.ListWorktreesOutputSchema,
+      },
+      input,
       options,
-    });
+    );
   }
 
   upsertPlan(
-    input: UpsertPlanInput,
+    input: RC.UpsertPlanInput,
     options?: AgentsRegistryCallOptions,
-  ): Promise<AgentPlan> {
-    return this.call({
-      method: "POST",
-      procedure: "plans.upsert",
-      inputSchema: UpsertPlanInputSchema,
-      outputSchema: AgentPlanSchema,
-      rawInput: input,
+  ): Promise<RC.AgentPlan> {
+    return this.invoke(
+      {
+        method: "POST",
+        procedure: "plans.upsert",
+        inputSchema: RC.UpsertPlanInputSchema,
+        outputSchema: RC.AgentPlanSchema,
+      },
+      input,
       options,
-    });
+    );
   }
 
   listPlans(
-    input?: ListPlansInput,
+    input?: RC.ListPlansInput,
     options?: AgentsRegistryCallOptions,
-  ): Promise<ListPlansOutput> {
-    return this.call({
-      method: "GET",
-      procedure: "plans.list",
-      inputSchema: ListPlansInputSchema.optional(),
-      outputSchema: ListPlansOutputSchema,
-      rawInput: input,
+  ): Promise<RC.ListPlansOutput> {
+    return this.invoke(
+      {
+        method: "GET",
+        procedure: "plans.list",
+        inputSchema: RC.ListPlansInputSchema.optional(),
+        outputSchema: RC.ListPlansOutputSchema,
+      },
+      input,
       options,
-    });
+    );
+  }
+
+  private invoke<TIn, TOut>(
+    def: ProcedureDef<TIn, TOut>,
+    rawInput: unknown,
+    options?: AgentsRegistryCallOptions,
+  ): Promise<TOut> {
+    return this.call({ ...def, rawInput, options });
   }
 
   private procedureUrl(procedure: string): string {

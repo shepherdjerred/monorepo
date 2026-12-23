@@ -296,6 +296,11 @@ Subcommands:
   review recheck [PR]  Signal Temporal to recheck ci/code-review immediately
   review harvest <PR…> Report gates that failed only because the review
                        landed late; --retry to actually re-run them
+  orphans              Audit open PRs for live Herdr ownership and suggest owners
+  claim <PR...>        Record explicit PR ownership for the current agent
+  unclaim <PR...>      Release PR ownership for the current agent
+  handoff <PR...> --to <TARGET>
+                       Transfer PR ownership to a live non-blocked Herdr agent
 
 Options:
   --repo <owner/repo>   (review) Repository (default: auto-detect)
@@ -341,6 +346,26 @@ Credentials (asset):
     case "review":
       await handleReview(args);
       break;
+    case "orphans": {
+      const { handlePrOrphans } = await import("#commands/pr/ownership/cli.ts");
+      await handlePrOrphans(args);
+      break;
+    }
+    case "claim": {
+      const { handlePrClaim } = await import("#commands/pr/ownership/cli.ts");
+      await handlePrClaim(args);
+      break;
+    }
+    case "unclaim": {
+      const { handlePrUnclaim } = await import("#commands/pr/ownership/cli.ts");
+      await handlePrUnclaim(args);
+      break;
+    }
+    case "handoff": {
+      const { handlePrHandoff } = await import("#commands/pr/ownership/cli.ts");
+      await handlePrHandoff(args);
+      break;
+    }
     default:
       console.error(`Unknown pr subcommand: ${subcommand}`);
       process.exit(1);

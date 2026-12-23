@@ -30,6 +30,7 @@ import {
   type HerdrTerminal,
 } from "./herdr.ts";
 import { syncLocalPlansIfSupported } from "./daemon/plans-sync.ts";
+import { readUsageSessionRecords } from "./daemon/usage-sessions.ts";
 import {
   defaultAgentReporterPaths,
   LocalSessionRecordSchema,
@@ -257,6 +258,7 @@ export async function runAgentDaemonOnce(
     locations,
     rawSessions,
     rawCodex,
+    usageSessions,
     worktrees,
     previous,
   ] = await Promise.all([
@@ -267,6 +269,7 @@ export async function runAgentDaemonOnce(
       paths.codexRestartIdentitiesDir,
       CodexRestartIdentitySchema,
     ),
+    readUsageSessionRecords(path.join(paths.root, "usage")),
     readJsonDirectory(paths.worktreesDir, LocalWorktreeRecordSchema),
     readDaemonState(paths.daemonStateFile),
   ]);
@@ -285,7 +288,11 @@ export async function runAgentDaemonOnce(
       );
     }
   }
-  const sessions = [...rawSessions, ...normalizeCodexIdentities(rawCodex)];
+  const sessions = [
+    ...rawSessions,
+    ...normalizeCodexIdentities(rawCodex),
+    ...usageSessions,
+  ];
   const { entries, liveSnapshots } = await collectEntries({
     terminals,
     bareShells,
@@ -347,14 +354,11 @@ export async function runAgentDaemonOnce(
 function sleepAbortable(ms: number, signal: AbortSignal): Promise<void> {
   return new Promise<void>((resolve) => {
     const timer = setTimeout(resolve, ms);
-    signal.addEventListener(
-      "abort",
-      () => {
-        clearTimeout(timer);
-        resolve();
-      },
-      { once: true },
-    );
+    const onAbort = (): void => {
+      clearTimeout(timer);
+      resolve();
+    };
+    signal.addEventListener("abort", onAbort, { once: true });
   });
 }
 
@@ -367,10 +371,8 @@ export async function runAgentDaemonLoop(
     readonly onError?: ((error: unknown) => void) | undefined;
   } = {},
 ): Promise<void> {
-  const intervalMs = Math.max(
-    1000,
-    (options.intervalSec ?? DEFAULT_AGENT_DAEMON_INTERVAL_SEC) * 1000,
-  );
+  const sec = options.intervalSec ?? DEFAULT_AGENT_DAEMON_INTERVAL_SEC;
+  const intervalMs = Math.max(1000, sec * 1000);
   const controller = new AbortController();
   const stop = (): void => {
     controller.abort();
@@ -378,12 +380,10 @@ export async function runAgentDaemonLoop(
   options.signal?.addEventListener("abort", stop, { once: true });
   process.on("SIGINT", stop);
   process.on("SIGTERM", stop);
-
   try {
     while (!controller.signal.aborted) {
       try {
-        const report = await runAgentDaemonOnce(deps);
-        options.onTick?.(report);
+        options.onTick?.(await runAgentDaemonOnce(deps));
       } catch (error: unknown) {
         options.onError?.(error);
       }

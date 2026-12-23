@@ -43,6 +43,7 @@ import {
   type CoordinationSummary,
 } from "#lib/forum.ts";
 import { incidentSuffix, redMainIncident } from "#lib/incidents/main-ci.ts";
+import { recordPrOwnershipForTarget } from "#lib/agent/pr-link.ts";
 import {
   mainFailure,
   reportCommandError,
@@ -60,6 +61,7 @@ export type CiOptions = {
   /** `wait --main`: follow main's tip until a current tip passes. */
   follow?: boolean | undefined;
   sinceMs?: number | undefined;
+  claimPr?: ((prNumber: number, repo: string) => Promise<void>) | undefined;
 };
 
 export async function reportResult(
@@ -238,6 +240,12 @@ async function runWait(
   observer: CiObserver,
   options: CiOptions,
 ): Promise<void> {
+  await (options.claimPr === undefined
+    ? recordPrOwnershipForTarget(number, {
+        source: "toolkit:ci-wait",
+        repo: observer.github.repo,
+      })
+    : options.claimPr(number, observer.github.repo));
   await withCancellation(async (signal) => {
     const result = await waitForPr(
       number,
@@ -366,12 +374,9 @@ async function showLoad(
   json: boolean,
 ): Promise<void> {
   const report = await ciLoad(config, AbortSignal.timeout(60_000));
-  console.log(
-    sanitizeText(json ? JSON.stringify(report, null, 2) : formatLoad(report), [
-      config.token,
-    ]),
-  );
-  process.exitCode = [
+  const text = json ? JSON.stringify(report, null, 2) : formatLoad(report);
+  console.log(sanitizeText(text, [config.token]));
+  const sections = [
     report.queue,
     report.admission,
     report.cpu,
@@ -379,9 +384,8 @@ async function showLoad(
     report.disk,
     report.ioPressure,
     report.pods,
-  ].some((section) => !section.available)
-    ? 2
-    : 0;
+  ];
+  process.exitCode = sections.some((s) => !s.available) ? 2 : 0;
 }
 
 async function showMain(observer: CiObserver, json: boolean): Promise<void> {
@@ -483,14 +487,10 @@ export async function ciCommand(
       const pipelines = await pipelineHistory(config, since, until);
       const evidence = await latencyEvidence(pipelines, config);
       const report = latencyReport(pipelines, since, until, evidence);
-      console.log(
-        sanitizeText(
-          options.json
-            ? JSON.stringify(report, null, 2)
-            : formatLatency(report),
-          secrets,
-        ),
-      );
+      const out = options.json
+        ? JSON.stringify(report, null, 2)
+        : formatLatency(report);
+      console.log(sanitizeText(out, secrets));
       return;
     }
     if (action === "maintenance") {
@@ -504,12 +504,8 @@ export async function ciCommand(
     }
     const token = await githubToken();
     secrets.push(token);
-    await execute(
-      action,
-      pr,
-      new CiObserver(GitHubClient.shared(token), config),
-      options,
-    );
+    const observer = new CiObserver(GitHubClient.shared(token), config);
+    await execute(action, pr, observer, options);
   } catch (error) {
     reportCommandError(error, secrets, options.json);
   }

@@ -12,6 +12,7 @@ import {
 } from "#lib/merge/deployment.ts";
 import { parseTimeout } from "#lib/ci/arguments.ts";
 import { waitForMerge, type MergeClient } from "#lib/merge/client.ts";
+import { recordPrOwnershipLinks } from "#lib/agent/pr-link.ts";
 import type { submitMembers } from "#lib/git-spice/merge-stack.ts";
 import type { refreshMembers } from "#lib/git-spice/merge-refresh.ts";
 
@@ -215,7 +216,29 @@ type Runtime = {
   refresh?: typeof refreshMembers;
   signal: AbortSignal;
   accepted?: (item: MergeStatus) => void;
+  claimPrs?:
+    | ((prs: readonly number[], source: string) => Promise<void>)
+    | undefined;
 };
+
+async function claimBatchMembers(
+  item: MergeStatus,
+  source: string,
+  runtime: Runtime,
+): Promise<void> {
+  const prs = item.members.map((member) => member.pr);
+  if (prs.length === 0) return;
+  if (runtime.claimPrs !== undefined) {
+    await runtime.claimPrs(prs, source);
+    return;
+  }
+  await recordPrOwnershipLinks({
+    targets: prs.map((pr) => ({ ref: pr })),
+    source,
+    role: "owner",
+    status: "claimed",
+  });
+}
 
 async function retryMembers(
   item: MergeStatus,
@@ -254,6 +277,7 @@ async function submit(options: Options, runtime: Runtime) {
     },
     signal,
   );
+  await claimBatchMembers(item, "toolkit:merge-submit", runtime);
   if (!land || item.needsAction || item.terminal) return item;
   runtime.accepted?.(item);
   return waitForMerge(client, item.id, 0, signal);
@@ -280,8 +304,20 @@ export async function runMerge(
       component: options.component,
     });
   }
-  if (command === "wait")
-    return waitForMerge(client, id, options.after, signal);
+  if (command === "wait") {
+    let claimed = false;
+    const observedClient: Pick<MergeClient, "status"> = {
+      status: async (batchId, sig, after) => {
+        const snapshot = await client.status(batchId, sig, after);
+        if (!claimed) {
+          claimed = true;
+          await claimBatchMembers(snapshot, "toolkit:merge-wait", runtime);
+        }
+        return snapshot;
+      },
+    };
+    return waitForMerge(observedClient, id, options.after, signal);
+  }
   const item = await client.status(id, signal);
   if (command === "status") return item;
   return mutate(item, options, runtime);

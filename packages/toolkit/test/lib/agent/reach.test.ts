@@ -68,6 +68,22 @@ describe("parseTarget", () => {
   ])("classifies %s as %s", (raw, kind) => {
     expect(parseTarget(raw).kind).toBe(kind);
   });
+  test("normalizes short and full PR refs to canonical owner/repo#N", () => {
+    expect(parseTarget("PR#6749")).toEqual({
+      kind: "pr",
+      ref: "shepherdjerred/monorepo#6749",
+    });
+    expect(parseTarget("#6749")).toEqual({
+      kind: "pr",
+      ref: "shepherdjerred/monorepo#6749",
+    });
+    expect(
+      parseTarget("https://github.com/ShepherdJerred/Monorepo/pull/6749"),
+    ).toEqual({
+      kind: "pr",
+      ref: "shepherdjerred/monorepo#6749",
+    });
+  });
   test("rejects an empty target", () => {
     expect(() => parseTarget("  ")).toThrow("Target is required");
   });
@@ -450,6 +466,26 @@ describe("agentReach / agentSend", () => {
       reachable: true,
       role: "incident",
     });
+
+    const seenTargets: string[] = [];
+    deps.agents = {
+      resolveTarget: async ({ target }) => {
+        seenTargets.push(target);
+        return {
+          parsed: {
+            kind: "pr",
+            refId: target,
+            repo: "shepherdjerred/monorepo",
+            prNumber: 6749,
+          },
+          agents: [],
+          primaryAgent: null,
+          matchedVia: "pr",
+        };
+      },
+    };
+    await agentReach(deps, "PR#6749");
+    expect(seenTargets).toEqual(["shepherdjerred/monorepo#6749"]);
 
     // When packages/agents is offline, AI-1 falls back seamlessly to Tracker.
     const offline = fakeDeps();

@@ -48,8 +48,10 @@ const APP_HARNESS_MAP: Readonly<Record<string, string>> = {
   muse: "muse",
 };
 
-function harnessFromApp(app: string | null): string | undefined {
-  return app === null ? undefined : APP_HARNESS_MAP[app.trim().toLowerCase()];
+export function normalizeHarnessName(
+  app: string | null | undefined,
+): string | undefined {
+  return app == null ? undefined : APP_HARNESS_MAP[app.trim().toLowerCase()];
 }
 
 const IDLE_STATES = new Set(["idle", "waiting", "done"]);
@@ -67,7 +69,7 @@ function firstNonEmpty(
 }
 
 function fieldOf<T, K extends keyof T>(obj: T | null | undefined, key: K) {
-  return obj === undefined || obj === null ? undefined : obj[key];
+  return obj == null ? undefined : obj[key];
 }
 
 /** True when a Herdr terminal belongs to the local host (no `<machine>/` prefix). */
@@ -123,21 +125,24 @@ function pickPreferredSession(
   candidates: readonly LocalSessionRecord[],
   launchId: string | undefined,
 ): LocalSessionRecord | undefined {
-  if (candidates.length === 0) return undefined;
-  const matchingLaunch =
+  const compatible =
+    launchId === undefined
+      ? candidates
+      : candidates.filter(
+          (c) => c.launchId === undefined || c.launchId === launchId,
+        );
+  if (compatible.length === 0) return undefined;
+  const matched =
     launchId === undefined
       ? []
-      : candidates.filter((candidate) => candidate.launchId === launchId);
-  const pool = matchingLaunch.length > 0 ? matchingLaunch : candidates;
+      : compatible.filter((c) => c.launchId === launchId);
+  const pool = matched.length > 0 ? matched : compatible;
   if (pool.length <= 1) return pool[0];
-  return pool.toSorted((left, right) => {
-    const byUpdated = (right.updatedAt ?? "").localeCompare(
-      left.updatedAt ?? "",
-    );
-    return byUpdated === 0
-      ? (right.startedAt ?? "").localeCompare(left.startedAt ?? "")
-      : byUpdated;
-  })[0];
+  return pool.toSorted(
+    (a, b) =>
+      (b.updatedAt ?? "").localeCompare(a.updatedAt ?? "") ||
+      (b.startedAt ?? "").localeCompare(a.startedAt ?? ""),
+  )[0];
 }
 
 export function matchSessionForTerminal(
@@ -173,15 +178,14 @@ export function matchWorktreeForTerminal(
   terminal: HerdrTerminal,
   worktrees: readonly LocalWorktreeRecord[],
 ): LocalWorktreeRecord | undefined {
+  const { cwd } = terminal;
   return (
     worktrees.find((w) => w.hcAddress === terminal.address) ??
     worktrees.find((w) => w.hcTerminal === terminal.bare) ??
-    (terminal.cwd === null
+    (cwd === null
       ? undefined
       : worktrees.find(
-          (w) =>
-            terminal.cwd === w.path ||
-            terminal.cwd?.startsWith(`${w.path}${path.sep}`) === true,
+          (w) => cwd === w.path || cwd.startsWith(`${w.path}${path.sep}`),
         ))
   );
 }
@@ -296,19 +300,6 @@ export function resolveHeartbeatParentKey(input: {
   return key;
 }
 
-function gitMetadataFields(
-  terminal: HerdrTerminal,
-  session: LocalSessionRecord | undefined,
-  worktree: HeartbeatWorktree | undefined,
-): Record<string, string> {
-  return compactDefined({
-    branch: fieldOf(worktree, "branch") ?? fieldOf(session, "branch"),
-    worktree: fieldOf(worktree, "path") ?? fieldOf(session, "worktree"),
-    repoHead: fieldOf(worktree, "headSha"),
-    cwd: terminal.cwd ?? fieldOf(session, "cwd"),
-  });
-}
-
 type HeartbeatEntryInput = {
   readonly terminal: HerdrTerminal;
   readonly location: HerdrLocation | undefined;
@@ -348,9 +339,13 @@ function buildEntryMetadata(
     ...sessionMetadataFields(session, terminal.labels),
     ...locationMetadataFields(location, terminal.labels, session),
     ...herdrLabelMetadataFields(terminal.labels),
-    ...gitMetadataFields(terminal, session, worktree),
-    // Unknown parents stay absent. Null would overwrite a stored parentKey.
-    ...compactDefined({ parentKey }),
+    ...compactDefined({
+      branch: fieldOf(worktree, "branch") ?? fieldOf(session, "branch"),
+      worktree: fieldOf(worktree, "path") ?? fieldOf(session, "worktree"),
+      repoHead: fieldOf(worktree, "headSha"),
+      cwd: terminal.cwd ?? fieldOf(session, "cwd"),
+      parentKey,
+    }),
   };
 }
 
@@ -360,7 +355,7 @@ function resolveHeartbeatIdentity(
   machineId: string,
 ): HeartbeatIdentity | null {
   const inferredHarness =
-    fieldOf(session, "harness") ?? harnessFromApp(terminal.app);
+    fieldOf(session, "harness") ?? normalizeHarnessName(terminal.app);
   if (inferredHarness === undefined && session === undefined) return null;
   const coreId =
     fieldOf(session, "herdrCoreId") ?? terminal.machine ?? machineId;
@@ -391,12 +386,13 @@ export function buildHeartbeatEntry(
     terminals: input.terminals ?? [],
     sessions: input.sessions ?? [],
   });
+  const metadata = buildEntryMetadata(input, identity, parentKey);
   return {
     agent: {
       key: identity.key,
       kind: "agent",
       name: identity.displayName,
-      metadata: buildEntryMetadata(input, identity, parentKey),
+      metadata,
     },
     status: mapTerminalStatus(terminal.state),
     ...(terminal.state === null ? {} : { terminalState: terminal.state }),

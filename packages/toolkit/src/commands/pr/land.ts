@@ -23,6 +23,7 @@ import {
   type StaleBaseEvaluator,
 } from "#lib/ci/stale-base/receipts.ts";
 import { waitForPr, withCancellation } from "#commands/ci.ts";
+import { recordPrOwnershipForTarget } from "#lib/agent/pr-link.ts";
 import {
   createLiveGitSpiceHooks,
   spawnGitSpiceMergeProcess,
@@ -126,6 +127,7 @@ export type LandDependencies = {
   staleBase?: StaleBaseEvaluator | undefined;
   waitForMainIncident?: WaitForMainIncident | undefined;
   checkRedMainAuthorization?: CheckRedMainAuthorization | undefined;
+  claimPr?: ((number: number) => Promise<void>) | undefined;
   stateDir?: string | undefined;
   secrets?: readonly string[] | undefined;
 };
@@ -150,6 +152,10 @@ type LandContext = {
   started: number;
 };
 
+function blockedAttempt(result: WaitResult, verdict: Verdict): Attempt {
+  return { done: { result: landed(result, verdict), mergeCommitSha: null } };
+}
+
 async function evaluatePreMergeBlocker(
   context: LandContext,
   result: WaitResult,
@@ -159,12 +165,11 @@ async function evaluatePreMergeBlocker(
   const { number, signal, started, dependencies } = context;
   if (current.head.sha !== ready.pr.head.sha) {
     const reason = `PR head changed from ${ready.pr.head.sha} to ${current.head.sha} before merging`;
-    const verdict: Verdict = {
+    return blockedAttempt(result, {
       outcome: "head_changed",
       reasons: [reason],
       commands: [`toolkit pr land ${String(number)}`],
-    };
-    return { done: { result: landed(result, verdict), mergeCommitSha: null } };
+    });
   }
   const redMainCheck = await authorizeRedMainMerge({
     prNumber: number,
@@ -174,12 +179,7 @@ async function evaluatePreMergeBlocker(
     signal,
   });
   if (redMainCheck.blocker !== null) {
-    return {
-      done: {
-        result: landed(result, redMainCheck.blocker),
-        mergeCommitSha: null,
-      },
-    };
+    return blockedAttempt(result, redMainCheck.blocker);
   }
   const staleVerdict = await gateSnapshotStaleBase({
     pr: number,
@@ -191,11 +191,7 @@ async function evaluatePreMergeBlocker(
     secrets: dependencies.secrets,
     stateDir: dependencies.stateDir,
   });
-  if (staleVerdict !== null) {
-    return {
-      done: { result: landed(result, staleVerdict), mergeCommitSha: null },
-    };
-  }
+  if (staleVerdict !== null) return blockedAttempt(result, staleVerdict);
   const before = await context.quota(signal, false);
   if (before !== null) {
     return {
@@ -216,14 +212,11 @@ async function evaluatePreMergeBlocker(
     };
     const preparation = await dependencies.prepareMerge(target, signal);
     if (!preparation.ok) {
-      const verdict: Verdict = {
+      return blockedAttempt(result, {
         outcome: "merge_failed",
         reasons: preparation.reasons,
         commands: preparation.commands,
-      };
-      return {
-        done: { result: landed(result, verdict), mergeCommitSha: null },
-      };
+      });
     }
   }
   return null;
@@ -345,6 +338,7 @@ export async function landPr(
     : "report";
   let mainPolicy: MainPolicy = defaultMainPolicy;
   const retryState: RetryState = { quotaRetried: false, transportRetries: 0 };
+  await dependencies.claimPr?.(context.number);
   await dependencies.preflight?.(context.signal);
   let head = options.head;
   for (;;) {
@@ -406,32 +400,38 @@ export async function landCommand(
     secrets.push(token, config.token);
     const observer = new CiObserver(GitHubClient.shared(token), config);
     const mergeEnv = { ...Bun.env, GH_TOKEN: token };
-    const merger = merge ?? createGitSpiceMerge(mergeEnv);
+    const claimPr = async (n: number) => {
+      await recordPrOwnershipForTarget(n, {
+        source: "toolkit:pr-land",
+        repo: observer.github.repo,
+      });
+    };
+    const hooks =
+      merge === undefined
+        ? createLiveGitSpiceHooks(number, observer, mergeEnv)
+        : {};
     await withCancellation(async (signal) => {
       const { result, mergeCommitSha } = await landPr(
         { number, observer, signal },
         options,
         {
           wait: waitForPr,
-          merge: merger,
+          merge: merge ?? createGitSpiceMerge(mergeEnv),
           waitForMainIncident: defaultWaitForMainIncident,
           checkRedMainAuthorization: defaultCheckRedMainAuthorization,
+          claimPr,
           secrets,
-          ...(merge === undefined
-            ? createLiveGitSpiceHooks(number, observer, mergeEnv)
-            : {}),
+          ...hooks,
         },
       );
       const report = {
         ...(await resultReport(result, observer, signal)),
         mergeCommitSha,
       };
-      console.log(
-        sanitizeText(
-          options.json ? JSON.stringify(report, null, 2) : formatResult(report),
-          secrets,
-        ),
-      );
+      const out = options.json
+        ? JSON.stringify(report, null, 2)
+        : formatResult(report);
+      console.log(sanitizeText(out, secrets));
       process.exitCode = EXIT_CODES[result.verdict.outcome];
     });
   } catch (error) {

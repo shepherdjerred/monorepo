@@ -208,6 +208,9 @@ const FIXTURE_RESPONSES: Record<string, unknown> = {
     links: [{ ...SAMPLE_LINK, agent: SAMPLE_AGENT }],
     derivedLinks: [],
   },
+  "links.byKind": {
+    items: [{ ...SAMPLE_LINK, agent: SAMPLE_AGENT }],
+  },
   "worktrees.report": SAMPLE_WORKTREE,
   "worktrees.markRemoved": { removedCount: 1 },
   "worktrees.list": { items: [SAMPLE_WORKTREE] },
@@ -350,12 +353,20 @@ describe("AgentsClient", () => {
       refId: "shepherdjerred/monorepo#450",
     });
     expect(links.links).toHaveLength(1);
+    const linksByKind = await client.listLinksByKind({
+      kind: "pr",
+      limit: 50,
+    });
+    expect(linksByKind.items).toHaveLength(1);
+    expect(linksByKind.items[0]?.refId).toBe("shepherdjerred/monorepo#450");
     const worktrees = await client.listWorktrees({ machineId: "karpathy" });
     expect(worktrees.items).toHaveLength(1);
     const plans = await client.listPlans({ agentKey: SAMPLE_AGENT.key });
     expect(plans.items).toHaveLength(1);
 
-    expect(calls).toHaveLength(11);
+    expect(calls).toHaveLength(12);
+    const byKindCall = calls.find((call) => call.url.includes("/links.byKind"));
+    expect(byKindCall?.body).toMatchObject({ kind: "pr", limit: 50 });
     const orphansCall = calls.find((call) =>
       call.url.includes("/agents.orphans"),
     );

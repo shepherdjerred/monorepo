@@ -1,3 +1,4 @@
+import { normalizePullRequestRef } from "@shepherdjerred/agent-identity/pr-ownership-contract";
 import type { AgentRecord } from "@shepherdjerred/agent-identity/registry-contract";
 import type { HerdrLocation, HerdrTerminal } from "./herdr.ts";
 
@@ -46,13 +47,6 @@ export type ReachTarget =
 const uuidPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 
-const prUrlPattern =
-  /^https?:\/\/github\.com\/([^/\s]+\/[^/\s]+)\/pull\/(\d+)(?:\/.*)?$/iu;
-
-const prShortPattern = /^(?:PR#?|#)(\d+)$/iu;
-
-const prRepoPattern = /^([\w.-]+\/[\w.-]+)#(\d+)$/iu;
-
 /**
  * Classify a CLI target:
  * - FM-N / UUID -> forum post
@@ -72,15 +66,10 @@ export function parseTarget(raw: string): ReachTarget {
     return { kind: "incident", identifier: value.toUpperCase() };
   if (/^[A-Z][A-Z0-9]*-\d+$/iu.test(value))
     return { kind: "issue", identifier: value.toUpperCase() };
-  const prUrl = prUrlPattern.exec(value);
-  if (prUrl?.[1] !== undefined && prUrl[2] !== undefined)
-    return { kind: "pr", ref: `${prUrl[1]}#${prUrl[2]}` };
-  const prRepo = prRepoPattern.exec(value);
-  if (prRepo?.[1] !== undefined && prRepo[2] !== undefined)
-    return { kind: "pr", ref: `${prRepo[1]}#${prRepo[2]}` };
-  const prShort = prShortPattern.exec(value);
-  if (prShort?.[1] !== undefined)
-    return { kind: "pr", ref: `PR#${prShort[1]}` };
+  if (!/^\d+$/u.test(value)) {
+    const normalizedPr = normalizePullRequestRef(value);
+    if (normalizedPr !== null) return { kind: "pr", ref: normalizedPr.refId };
+  }
   if (
     value.startsWith("/") ||
     value.startsWith("~/") ||
