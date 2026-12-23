@@ -11,6 +11,16 @@ const DedicatedColumnSchema = z.object({
   options: z.array(z.string()),
 });
 
+const EnvEntrySchema = z.union([
+  z.object({ name: z.string(), value: z.string() }),
+  z.object({
+    name: z.string(),
+    valueFrom: z.object({
+      secretKeyRef: z.object({ name: z.string(), key: z.string() }),
+    }),
+  }),
+]);
+
 const TempoApplicationSchema = z.object({
   kind: z.literal("Application"),
   metadata: z.object({
@@ -33,9 +43,8 @@ const TempoApplicationSchema = z.object({
           tempo: z.object({
             retention: z.string(),
             memBallastSizeMbs: z.number(),
-            extraEnv: z.array(
-              z.object({ name: z.string(), value: z.string() }),
-            ),
+            extraArgs: z.record(z.string(), z.string()),
+            extraEnv: z.array(EnvEntrySchema),
             resources: z.object({ limits: z.object({ memory: z.string() }) }),
             queryFrontend: z.object({
               search: z.object({ concurrent_jobs: z.number() }),
@@ -43,7 +52,15 @@ const TempoApplicationSchema = z.object({
             storage: z.object({
               trace: z.object({
                 backend: z.string(),
-                local: z.object({ path: z.string() }),
+                s3: z.object({
+                  bucket: z.string(),
+                  endpoint: z.string(),
+                  region: z.string(),
+                  access_key: z.string(),
+                  secret_key: z.string(),
+                  insecure: z.boolean(),
+                  forcepathstyle: z.boolean(),
+                }),
                 wal: z.object({ path: z.string() }),
                 block: z.object({
                   version: z.string(),
@@ -69,11 +86,39 @@ const TempoApplicationSchema = z.object({
   }),
 });
 
-function tempoApplication() {
+const OnePasswordItemSchema = z.object({
+  kind: z.literal("OnePasswordItem"),
+  metadata: z.object({ name: z.string(), namespace: z.string() }),
+  spec: z.object({ itemPath: z.string() }),
+});
+
+const NetworkPolicySchema = z.object({
+  kind: z.literal("NetworkPolicy"),
+  metadata: z.object({
+    name: z.literal("tempo-netpol"),
+    namespace: z.literal("tempo"),
+  }),
+  spec: z.object({
+    egress: z.array(
+      z.object({
+        to: z.array(z.record(z.string(), z.unknown())),
+        ports: z
+          .array(z.object({ port: z.number(), protocol: z.string() }))
+          .optional(),
+      }),
+    ),
+  }),
+});
+
+function synthesizedDocuments() {
   const app = new App();
   createTempoApp(new Chart(app, "test"));
-  const manifest = parseAllDocuments(app.synthYaml())
-    .map((document) => TempoApplicationSchema.safeParse(document.toJS()))
+  return parseAllDocuments(app.synthYaml()).map((document) => document.toJS());
+}
+
+function tempoApplication() {
+  const manifest = synthesizedDocuments()
+    .map((document) => TempoApplicationSchema.safeParse(document))
     .find((result) => result.success);
   if (!manifest?.success)
     throw new Error("Tempo Application was not synthesized");
@@ -92,7 +137,7 @@ describe("Tempo Argo CD application", () => {
     expect(tempo.queryFrontend.search.concurrent_jobs).toBe(8);
   });
 
-  it("uses grafana-community chart with vParquet5 blob columns and bounded compaction", () => {
+  it("uses grafana-community chart with SeaweedFS S3 backend, vParquet5 blob columns, and bounded compaction", () => {
     const { source } = tempoApplication().spec;
     expect(source.repoURL).toBe(
       "https://grafana-community.github.io/helm-charts",
@@ -103,9 +148,37 @@ describe("Tempo Argo CD application", () => {
     expect(config).toContain("max_block_bytes: 67108864");
     expect(config).toContain("max_attribute_bytes: 50000000");
 
+    expect(tempo.extraArgs).toEqual({ "config.expand-env": "true" });
+    expect(tempo.extraEnv).toContainEqual({
+      name: "AWS_ACCESS_KEY_ID",
+      valueFrom: {
+        secretKeyRef: {
+          name: "tempo-seaweedfs-s3",
+          key: "SEAWEEDFS_ACCESS_KEY_ID",
+        },
+      },
+    });
+    expect(tempo.extraEnv).toContainEqual({
+      name: "AWS_SECRET_ACCESS_KEY",
+      valueFrom: {
+        secretKeyRef: {
+          name: "tempo-seaweedfs-s3",
+          key: "SEAWEEDFS_SECRET_ACCESS_KEY",
+        },
+      },
+    });
+
     expect(tempo.storage.trace).toEqual({
-      backend: "local",
-      local: { path: "/var/tempo/traces" },
+      backend: "s3",
+      s3: {
+        bucket: "tempo-traces",
+        endpoint: "seaweedfs-s3.seaweedfs.svc.cluster.local:8333",
+        region: "us-east-1",
+        access_key: "${AWS_ACCESS_KEY_ID}",
+        secret_key: "${AWS_SECRET_ACCESS_KEY}",
+        insecure: true,
+        forcepathstyle: true,
+      },
       wal: { path: "/var/tempo/wal" },
       block: {
         version: "vParquet5",
@@ -125,6 +198,47 @@ describe("Tempo Argo CD application", () => {
         })),
       },
     });
+  });
+
+  it("mirrors SeaweedFS S3 credentials and permits egress to seaweedfs-s3 on port 8333", () => {
+    const documents = synthesizedDocuments();
+    const s3Item = documents
+      .map((document) => OnePasswordItemSchema.safeParse(document))
+      .find(
+        (result) =>
+          result.success && result.data.metadata.name === "tempo-seaweedfs-s3",
+      );
+    expect(s3Item?.success).toBe(true);
+    if (s3Item?.success) {
+      expect(s3Item.data.metadata.namespace).toBe("tempo");
+      expect(s3Item.data.spec.itemPath).toMatch(
+        /^vaults\/[a-z0-9]+\/items\/vet52jaeh75chsalu6lulugium$/u,
+      );
+    }
+
+    const netpol = documents
+      .map((document) => NetworkPolicySchema.safeParse(document))
+      .find((result) => result.success);
+    expect(netpol?.success).toBe(true);
+    if (netpol?.success) {
+      expect(netpol.data.spec.egress).toContainEqual({
+        to: [
+          {
+            namespaceSelector: {
+              matchLabels: { "kubernetes.io/metadata.name": "seaweedfs" },
+            },
+            podSelector: {
+              matchLabels: {
+                "app.kubernetes.io/name": "seaweedfs",
+                "app.kubernetes.io/instance": "seaweedfs",
+                "app.kubernetes.io/component": "s3",
+              },
+            },
+          },
+        ],
+        ports: [{ port: 8333, protocol: "TCP" }],
+      });
+    }
   });
 
   it("configures 7-day retention and 256Gi NVMe persistence", () => {
