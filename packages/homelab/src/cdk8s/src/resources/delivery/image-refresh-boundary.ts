@@ -117,12 +117,10 @@ export function createImageRefreshBoundary(
           ports: [tcp(7354)],
         },
         {
-          to: [
-            {
-              ...nsPeer("buildkitd"),
-              podSelector: { matchLabels: { app: "buildkitd" } },
-            },
-          ],
+          // buildkitd is a dedicated single-workload namespace whose cdk8s-plus
+          // Deployment pods do not carry app=buildkitd; match the namespace
+          // peer on port 1234 just like woodpecker-ci.
+          to: [nsPeer("buildkitd")],
           ports: [tcp(1234)],
         },
       ],
