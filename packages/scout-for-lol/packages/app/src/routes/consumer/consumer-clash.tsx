@@ -115,6 +115,7 @@ function ClashGuildPicker(props: {
       <span className="text-scout-subtle">Server</span>
       <select
         id="clash-guild"
+        name="guildId"
         className="rounded-lg border border-scout-border/60 bg-scout-canvas px-2.5 py-2 text-sm"
         value={props.rosterGuildId ?? ""}
         onChange={(event) => {

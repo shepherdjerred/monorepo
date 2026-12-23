@@ -59,6 +59,7 @@ export function CompetitionBuilderEntrants(props: {
         </div>
         <input
           id="competition-include-all-entrants"
+          name="includeAllEntrants"
           type="checkbox"
           className="size-6 shrink-0"
           checked={includeAll}

@@ -171,20 +171,18 @@ function ReportDataTable(props: {
           value={tableId}
           onValueChange={(value) => {
             if (
-              value === "match_participants" ||
-              value === "prematch_participants"
-            ) {
-              const nextTable = props.schema.find(
-                (entry) => entry.id === value,
-              );
-              if (nextTable === undefined || value === tableId) return;
-              setSelectedColumns(defaultColumnIds(nextTable));
-              setSortColumn(nextTable.defaultSort);
-              setFilters([]);
-              setCursor(0);
-              props.onTableChange(value);
-              track("data_explorer_action", { action: "table_switch" });
-            }
+              value !== "match_participants" &&
+              value !== "prematch_participants"
+            )
+              return;
+            const nextTable = props.schema.find((entry) => entry.id === value);
+            if (nextTable === undefined || value === tableId) return;
+            setSelectedColumns(defaultColumnIds(nextTable));
+            setSortColumn(nextTable.defaultSort);
+            setFilters([]);
+            setCursor(0);
+            props.onTableChange(value);
+            track("data_explorer_action", { action: "table_switch" });
           }}
         >
           <SelectTrigger aria-label="Data table">
@@ -214,6 +212,8 @@ function ReportDataTable(props: {
                   >
                     <label className="flex items-center gap-2">
                       <input
+                        name="columns"
+                        value={column.id}
                         type="checkbox"
                         className="size-6 shrink-0"
                         checked={selectedColumns.includes(column.id)}
@@ -292,15 +292,14 @@ function ReportDataTable(props: {
             <Select
               value={filter.operator}
               onValueChange={(operator) => {
-                if (
-                  operator === "eq" ||
-                  operator === "contains" ||
-                  operator === "gte" ||
-                  operator === "lte"
-                ) {
-                  updateFilter(filters, setFilters, filter.id, { operator });
-                  setCursor(0);
-                }
+                const parsed = (["eq", "contains", "gte", "lte"] as const).find(
+                  (candidate) => candidate === operator,
+                );
+                if (parsed === undefined) return;
+                updateFilter(filters, setFilters, filter.id, {
+                  operator: parsed,
+                });
+                setCursor(0);
               }}
             >
               <SelectTrigger aria-label="Filter operator">
@@ -314,6 +313,7 @@ function ReportDataTable(props: {
               </SelectContent>
             </Select>
             <Input
+              name="filterValue"
               aria-label="Filter value"
               value={filter.value}
               onChange={(event) => {
@@ -345,18 +345,17 @@ function ReportDataTable(props: {
           size="sm"
           disabled={filters.length >= 5}
           onClick={() => {
-            const firstColumn = table.columns[0]?.id;
-            if (firstColumn !== undefined) {
-              setFilters((current) => [
-                ...current,
-                {
-                  id: globalThis.crypto.randomUUID(),
-                  column: firstColumn,
-                  operator: "eq",
-                  value: "",
-                },
-              ]);
-            }
+            const column = table.columns[0]?.id;
+            if (column === undefined) return;
+            setFilters((current) => [
+              ...current,
+              {
+                id: globalThis.crypto.randomUUID(),
+                column,
+                operator: "eq",
+                value: "",
+              },
+            ]);
           }}
         >
           <Plus />
@@ -386,10 +385,9 @@ function ReportDataTable(props: {
         <Select
           value={sortDirection}
           onValueChange={(direction) => {
-            if (direction === "asc" || direction === "desc") {
-              setSortDirection(direction);
-              setCursor(0);
-            }
+            if (direction !== "asc" && direction !== "desc") return;
+            setSortDirection(direction);
+            setCursor(0);
           }}
         >
           <SelectTrigger className="w-36" aria-label="Sort direction">

@@ -47,6 +47,13 @@ function formatDate(value: Date | string): string {
   return new Date(value).toLocaleString();
 }
 
+function buildPlayerListInput(guildId: string, search: string) {
+  const query = search.trim();
+  return query.length > 0
+    ? { guildId, query, limit: 50 }
+    : { guildId, limit: 50 };
+}
+
 export function PlayerList() {
   const guildId = useRouteGuildId();
   const trpc = useTRPC();
@@ -56,11 +63,7 @@ export function PlayerList() {
   const [search, setSearch] = useState("");
   const [isAddOpen, setAddOpen] = useState(false);
   const safeGuildId = guildId ?? "";
-  const trimmedSearch = search.trim();
-  const listInput =
-    trimmedSearch.length > 0
-      ? { guildId: safeGuildId, query: trimmedSearch, limit: 50 }
-      : { guildId: safeGuildId, limit: 50 };
+  const listInput = buildPlayerListInput(safeGuildId, search);
 
   const playersQuery = useInfiniteQuery(
     trpc.player.listPlayers.infiniteQueryOptions(listInput, {
@@ -137,6 +140,8 @@ export function PlayerList() {
 
       <div className="max-w-md">
         <Input
+          name="search"
+          aria-label="Search players by alias"
           value={search}
           onChange={(event) => {
             setSearch(event.target.value);

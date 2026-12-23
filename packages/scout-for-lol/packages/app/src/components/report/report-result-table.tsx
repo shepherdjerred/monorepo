@@ -141,13 +141,15 @@ export function ReportResultTable(props: {
     hasGamesColumn,
   ]);
 
-  const handleCopyCsv = async () => {
-    const csv = tableToCsv(
+  const buildCsv = () =>
+    tableToCsv(
       props.columns,
       indexedRows.map((r) => r.row),
       { notice: exportNotice },
     );
-    await navigator.clipboard.writeText(csv);
+
+  const handleCopyCsv = async () => {
+    await navigator.clipboard.writeText(buildCsv());
     setCopied(true);
     setTimeout(() => {
       setCopied(false);
@@ -155,14 +157,9 @@ export function ReportResultTable(props: {
   };
 
   const handleDownloadCsv = () => {
-    const csv = tableToCsv(
-      props.columns,
-      indexedRows.map((r) => r.row),
-      { notice: exportNotice },
-    );
     downloadCsv(
       isLimitedPreview ? "scout-report-data-preview" : "scout-report-data",
-      csv,
+      buildCsv(),
     );
   };
 
@@ -185,7 +182,9 @@ export function ReportResultTable(props: {
           <div className="relative max-w-xs flex-1">
             <Search className="absolute left-2.5 top-2.5 size-3.5 text-scout-subtle" />
             <Input
+              name="tableSearch"
               type="search"
+              aria-label="Search rows"
               placeholder="Search rows…"
               value={filterText}
               onChange={(e) => {

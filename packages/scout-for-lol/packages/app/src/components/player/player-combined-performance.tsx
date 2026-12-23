@@ -81,6 +81,7 @@ export function CombinedPerformance(props: {
               <span>Filter matches by champion</span>
               <Input
                 id="champion-history-search"
+                name="championSearch"
                 value={props.championSearch ?? ""}
                 onChange={(event) =>
                   props.onChampionSearchChange?.(event.target.value)

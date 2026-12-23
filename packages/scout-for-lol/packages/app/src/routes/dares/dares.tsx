@@ -83,24 +83,28 @@ export function Dares() {
   );
 }
 
+const DARE_STATE_FILTERS = [
+  "all",
+  "draft",
+  "pending_accept",
+  "activating",
+  "active",
+  "achieved",
+  "unachieved",
+  "declined",
+  "expired",
+  "voided",
+  "cancelled",
+] as const;
+
+type DareStateFilter = (typeof DARE_STATE_FILTERS)[number];
+
 function DareListPage(props: { guildId: DiscordGuildId }) {
   const trpc = useTRPC();
   const navigate = useNavigate();
   const [scope, setScope] = useState<"mine" | "guild" | "needs_action">("mine");
   const [search, setSearch] = useState("");
-  const [stateFilter, setStateFilter] = useState<
-    | "all"
-    | "draft"
-    | "pending_accept"
-    | "activating"
-    | "active"
-    | "achieved"
-    | "unachieved"
-    | "declined"
-    | "expired"
-    | "voided"
-    | "cancelled"
-  >("all");
+  const [stateFilter, setStateFilter] = useState<DareStateFilter>("all");
   const [role, setRole] = useState<
     "all" | "challenger" | "target" | "involved"
   >("all");
@@ -166,6 +170,7 @@ function DareListPage(props: { guildId: DiscordGuildId }) {
         <div className="relative sm:w-80">
           <Search className="absolute top-1/2 left-2 size-4 -translate-y-1/2 text-scout-subtle" />
           <Input
+            name="search"
             aria-label="Search dares"
             placeholder="Search dares or targets"
             value={search}
@@ -180,39 +185,24 @@ function DareListPage(props: { guildId: DiscordGuildId }) {
       <div className="grid gap-3 sm:grid-cols-3">
         <FilterSelect
           label="State"
+          name="state"
           value={stateFilter}
-          options={[
-            "all",
-            "draft",
-            "pending_accept",
-            "activating",
-            "active",
-            "achieved",
-            "unachieved",
-            "declined",
-            "expired",
-            "voided",
-            "cancelled",
-          ]}
-          onChange={(value) => {
-            setStateFilter(value);
-          }}
+          options={DARE_STATE_FILTERS}
+          onChange={setStateFilter}
         />
         <FilterSelect
           label="Role"
+          name="role"
           value={role}
           options={["all", "involved", "challenger", "target"]}
-          onChange={(value) => {
-            setRole(value);
-          }}
+          onChange={setRole}
         />
         <FilterSelect
           label="Sort"
+          name="sort"
           value={sort}
           options={["updated", "needs_action", "deadline"]}
-          onChange={(value) => {
-            setSort(value);
-          }}
+          onChange={setSort}
         />
       </div>
 

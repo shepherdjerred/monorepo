@@ -19,6 +19,7 @@ export function ExploreModelControls(props: {
       <label className="flex items-center gap-2">
         Model
         <select
+          name="model"
           aria-label="Explore model"
           value={props.model}
           onChange={(event) => {

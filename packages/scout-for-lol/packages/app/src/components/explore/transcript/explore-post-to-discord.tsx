@@ -41,6 +41,7 @@ function PostToDiscordDialog(props: {
         <label className="flex flex-col gap-1">
           <span className="font-medium text-scout-subtle">Server</span>
           <select
+            name="guildId"
             value={props.activeGuildId ?? ""}
             onChange={(event) => {
               props.onSelectGuild(event.target.value);
@@ -58,6 +59,7 @@ function PostToDiscordDialog(props: {
       <label className="flex flex-col gap-1">
         <span className="font-medium text-scout-subtle">Channel</span>
         <select
+          name="channelId"
           value={props.activeChannelId ?? ""}
           disabled={props.loadingChannels || props.channels.length === 0}
           onChange={(event) => {

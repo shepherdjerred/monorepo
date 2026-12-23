@@ -51,6 +51,7 @@ function ScheduleOverrideFields(props: {
           <span className="font-medium text-scout-subtle">Schedule</span>
           <select
             id={`${props.idPrefix}-schedule`}
+            name="cronExpression"
             disabled={props.disabled}
             value={props.cronExpression}
             onChange={(event) => {
@@ -71,6 +72,7 @@ function ScheduleOverrideFields(props: {
           <span className="font-medium text-scout-subtle">Timezone</span>
           <input
             id={`${props.idPrefix}-tz`}
+            name="scheduleTimezone"
             type="text"
             disabled={props.disabled}
             value={props.scheduleTimezone}
@@ -107,6 +109,7 @@ export function EditableIntentControls(props: {
           <span className="font-medium text-scout-subtle">Title</span>
           <input
             id={`${idPrefix}-title`}
+            name="title"
             type="text"
             maxLength={100}
             disabled={disabled}
@@ -124,6 +127,7 @@ export function EditableIntentControls(props: {
           <span className="font-medium text-scout-subtle">Channel</span>
           <select
             id={`${idPrefix}-channel`}
+            name="channelId"
             disabled={disabled}
             value={values.channelId}
             onChange={(event) => {
@@ -162,6 +166,7 @@ export function EditableIntentControls(props: {
         >
           <input
             id={`${idPrefix}-include-all`}
+            name="includeAllTrackedPlayers"
             type="checkbox"
             disabled={disabled}
             checked={values.includeAllTrackedPlayers}

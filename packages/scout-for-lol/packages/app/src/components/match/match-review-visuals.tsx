@@ -17,6 +17,7 @@ export function ComparePlayer(props: {
     <label className="block space-y-1 text-sm">
       <span>Compare player</span>
       <select
+        name="comparePlayer"
         className="w-full rounded border bg-background p-2"
         value={props.selectedId ?? ""}
         onChange={(event) => {

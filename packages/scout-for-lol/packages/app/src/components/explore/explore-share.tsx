@@ -8,6 +8,7 @@ export function ExploreShareRow(props: { shareLink: string; copied: boolean }) {
       <label className="flex items-center gap-2 text-xs text-scout-subtle">
         Share link
         <input
+          name="shareLink"
           readOnly
           value={props.shareLink}
           onFocus={(event) => {

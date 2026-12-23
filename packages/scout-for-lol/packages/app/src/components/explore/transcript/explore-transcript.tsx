@@ -313,6 +313,8 @@ const UserTurn = memo(function UserTurnView(props: {
     return (
       <div className="space-y-2">
         <Textarea
+          name="editQuestion"
+          aria-label="Edit question"
           value={draft}
           rows={3}
           onChange={(event) => {
