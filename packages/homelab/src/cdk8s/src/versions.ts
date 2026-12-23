@@ -71,6 +71,17 @@ export const ADAPTIVE_LIGHTING_TARBALL_SHA256 =
   "8e3183c652a6bce859ee8962375cc54c8483d0c2006a88ee6f3535866448eca4";
 
 /**
+ * SHA-256 of the GitHub release tarball for `audiconnect/audi_connect_ha`,
+ * pinned to the version above. See EUFY_TARBALL_SHA256 for why this exists.
+ *
+ * To regenerate after a version bump:
+ *   VERSION=$(bun -e 'import v from "./src/versions.ts"; console.log(v["audiconnect/audi_connect_ha"])')
+ *   curl -fSL "https://codeload.github.com/audiconnect/audi_connect_ha/tar.gz/refs/tags/$VERSION" | sha256sum
+ */
+export const AUDI_CONNECT_TARBALL_SHA256 =
+  "f65523c96b1979cebfca415c5354984bacfeb14f147d588348098aa67496e69a";
+
+/**
  * SHA-256 of the GitHub release tarball for `JeffSteinbok/hass-dreo`, pinned
  * to the version above. See EUFY_TARBALL_SHA256 for why this exists.
  *

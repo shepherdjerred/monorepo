@@ -511,6 +511,17 @@
       "value": "v1.34.1"
     },
     {
+      "name": "audiconnect/audi_connect_ha",
+      "category": "upstream",
+      "artifactType": "source",
+      "management": {
+        "managed": true,
+        "datasource": "github-releases",
+        "versioning": "semver"
+      },
+      "value": "v2.5.2"
+    },
+    {
       "name": "JeffSteinbok/hass-dreo",
       "category": "upstream",
       "artifactType": "source",

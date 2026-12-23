@@ -42,6 +42,7 @@ export const VersionMapSchema = z
     "koush/scrypted": z.string(),
     "fuatakgun/eufy_security": z.string(),
     "basnijholt/adaptive-lighting": z.string(),
+    "audiconnect/audi_connect_ha": z.string(),
     "JeffSteinbok/hass-dreo": z.string(),
     "magico13/ha-emporia-vue": z.string(),
     "dlarrick/hass-kumo": z.string(),
