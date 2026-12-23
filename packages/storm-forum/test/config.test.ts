@@ -48,8 +48,8 @@ describe("forum configuration contracts", () => {
       }),
     ).toThrow();
   });
-  it("keeps registration closed until a managed flag explicitly enables it", async () => {
-    expect(await createForumConfig().value("registrationEnabled")).toBe(false);
+  it("keeps registration open by default and honors explicit flag overrides", async () => {
+    expect(await createForumConfig().value("registrationEnabled")).toBe(true);
     const enabled = createForumConfig({
       name: "flag",
       get: () => Promise.resolve({ value: true }),
@@ -74,12 +74,12 @@ describe("forum configuration contracts", () => {
       get: () => Promise.resolve(undefined),
     });
     expect(await absent.value("season")).toBe("auto");
-    expect(await absent.value("calendarEnabled")).toBe(false);
+    expect(await absent.value("calendarEnabled")).toBe(true);
     const outage = createForumConfig({
       name: "flag",
       get: () => Promise.reject(new Error("unavailable")),
     });
-    expect(await outage.value("calendarEnabled")).toBe(false);
+    expect(await outage.value("calendarEnabled")).toBe(true);
     const explicit = createForumConfig({
       name: "flag",
       get: () => Promise.resolve({ value: false }),

@@ -897,8 +897,9 @@
           "status": "rollout_gated",
           "reason": "This experimental cache or automatic seed publisher remains excluded from the selected reader rollout.",
           "issue": "AI-269",
-          "enableWhen": "Owner accepts current fleet runtime, physical-write and resource evidence under AI-269 before production promotion.",
-          "reviewBy": "2026-12-07"
+          "enableWhen": "Retire or promote once Experiment 3584a24c (Liskov CI latency & SSD writes) closes and superseded CI workspace paths are finalized under AI-269.",
+          "reviewBy": "2027-01-15",
+          "experimentId": "3584a24c-648c-4b69-b892-59583fd2b749"
         }
       ]
     },
@@ -970,8 +971,9 @@
           "status": "rollout_gated",
           "reason": "This experimental cache or automatic seed publisher remains excluded from the selected reader rollout.",
           "issue": "AI-269",
-          "enableWhen": "Owner accepts current fleet runtime, physical-write and resource evidence under AI-269 before production promotion.",
-          "reviewBy": "2026-12-07"
+          "enableWhen": "Retire or promote once Experiment 3584a24c (Liskov CI latency & SSD writes) closes and superseded CI workspace paths are finalized under AI-269.",
+          "reviewBy": "2027-01-15",
+          "experimentId": "3584a24c-648c-4b69-b892-59583fd2b749"
         }
       ]
     },
@@ -1007,8 +1009,9 @@
           "status": "rollout_gated",
           "reason": "This experimental cache or automatic seed publisher remains excluded from the selected reader rollout.",
           "issue": "AI-269",
-          "enableWhen": "Owner accepts current fleet runtime, physical-write and resource evidence under AI-269 before production promotion.",
-          "reviewBy": "2026-12-07"
+          "enableWhen": "Retire or promote once Experiment 3584a24c (Liskov CI latency & SSD writes) closes and superseded CI workspace paths are finalized under AI-269.",
+          "reviewBy": "2027-01-15",
+          "experimentId": "3584a24c-648c-4b69-b892-59583fd2b749"
         }
       ]
     },
@@ -1054,7 +1057,8 @@
           "reason": "Gates the Merge-Train-First CI cutover (FM-1088); remains off until the GitHub main ruleset removes ci/woodpecker/pr/ci-complete and Hub enables trainFirst mode.",
           "issue": "AI-2022",
           "enableWhen": "Merge-Train-First PRs (main ruleset update, Hub trainFirst preflight/coalescer, Woodpecker merge-train priority routing, and toolkit readiness) are deployed to prod.",
-          "reviewBy": "2027-01-21"
+          "reviewBy": "2027-01-21",
+          "experimentId": "c6ff9fbc-03a0-47e2-8a53-4f46cb9d823f"
         }
       ]
     },
@@ -1076,7 +1080,8 @@
           "reason": "Routing waits for liskov's RAM workspace pool to pass its live canary after #5495-#5500 roll out; merging the routing change must not route workspaces before then.",
           "issue": "AI-1474",
           "enableWhen": "The ci-ram-pool pod runs with zfspv-pool-ram ONLINE, the RAM golden is seeded, the pr-ram and main-ram agents are Ready and connected, and the liskov README routing canary passes, including the velero.io/backup readback.",
-          "reviewBy": "2026-12-24"
+          "reviewBy": "2026-12-24",
+          "experimentId": "3584a24c-648c-4b69-b892-59583fd2b749"
         }
       ]
     },
@@ -1112,8 +1117,9 @@
           "status": "rollout_gated",
           "reason": "This experimental cache or automatic seed publisher remains excluded from the selected reader rollout.",
           "issue": "AI-269",
-          "enableWhen": "Owner accepts current fleet runtime, physical-write and resource evidence under AI-269 before production promotion.",
-          "reviewBy": "2026-12-07"
+          "enableWhen": "Retire or promote once Experiment 3584a24c (Liskov CI latency & SSD writes) closes and superseded CI workspace paths are finalized under AI-269.",
+          "reviewBy": "2027-01-15",
+          "experimentId": "3584a24c-648c-4b69-b892-59583fd2b749"
         }
       ]
     },
@@ -1172,20 +1178,10 @@
       "source": "storm-forum",
       "purpose": "Enable registration on The Storm production forum.",
       "type": "boolean",
-      "default": false,
+      "default": true,
       "rollouts": [],
       "rules": [],
-      "thresholdRollouts": [],
-      "defaultOffExceptions": [
-        {
-          "environment": "prod",
-          "status": "rollout_gated",
-          "reason": "Existing targeting is retained outside the owner-approved production rollout.",
-          "issue": "AI-442",
-          "enableWhen": "Owner authorizes broader availability and the feature passes acceptance in its intended consumer.",
-          "reviewBy": "2026-12-07"
-        }
-      ]
+      "thresholdRollouts": []
     },
     {
       "key": "storm-forum-season",
@@ -1206,20 +1202,10 @@
       "source": "storm-forum",
       "purpose": "Enable Pacific-time seasonal appearance on The Storm production forum.",
       "type": "boolean",
-      "default": false,
+      "default": true,
       "rollouts": [],
       "rules": [],
-      "thresholdRollouts": [],
-      "defaultOffExceptions": [
-        {
-          "environment": "prod",
-          "status": "rollout_gated",
-          "reason": "Existing targeting is retained outside the owner-approved production rollout.",
-          "issue": "AI-442",
-          "enableWhen": "Owner authorizes broader availability and the feature passes acceptance in its intended consumer.",
-          "reviewBy": "2026-12-07"
-        }
-      ]
+      "thresholdRollouts": []
     },
     {
       "key": "scout_support_conversations_enabled",
@@ -1248,10 +1234,9 @@
         {
           "environment": "prod",
           "status": "parked",
-          "reason": "Owner retains ticket-scoped authorization for autonomous delivery.",
-          "issue": "AI-442",
-          "enableWhen": "Owner explicitly authorizes additional curated tickets and autonomous-delivery acceptance passes.",
-          "reviewBy": "2026-12-07"
+          "reason": "Intentionally left off; LaunchAgent remains unloaded pending 1Password GitHub App creds (AI-1954) and unattended OpenAI key setup (AI-166).",
+          "issue": "AI-1954",
+          "enableWhen": "Owner explicitly authorizes additional curated tickets and autonomous-delivery acceptance passes."
         }
       ]
     },
@@ -1262,41 +1247,17 @@
       "source": "scout-policy",
       "purpose": "Enable Scout AI report generation.",
       "type": "boolean",
-      "default": false,
-      "rollouts": [
-        {
-          "segmentKey": "scout-guild-1337623164146155593",
-          "segmentOperator": "OR_SEGMENT_OPERATOR",
-          "matchType": "ALL_SEGMENT_MATCH_TYPE",
-          "constraints": [
-            {
-              "type": "STRING_CONSTRAINT_COMPARISON_TYPE",
-              "property": "server",
-              "operator": "eq",
-              "value": "1337623164146155593"
-            }
-          ],
-          "result": true
-        }
-      ],
+      "default": true,
+      "rollouts": [],
       "rules": [],
       "thresholdRollouts": [],
       "defaultOffExceptions": [
         {
           "environment": "beta",
           "status": "beta_only",
-          "reason": "Existing beta configuration is retained during a production-only rollout; a stored Flags projection is not a deployed beta service.",
-          "issue": "AI-442",
-          "enableWhen": "A real beta consumer and its rollout are authorized and accepted; otherwise retain the recorded targeting.",
-          "reviewBy": "2026-12-07"
-        },
-        {
-          "environment": "prod",
-          "status": "product_review",
-          "reason": "Owner deferred this Scout production feature; only Temporal tracing changes in this rollout.",
-          "issue": "AI-442",
-          "enableWhen": "Owner authorizes this feature and compatible artifacts plus its feature-specific production acceptance pass.",
-          "reviewBy": "2026-12-07"
+          "reason": "Intentionally scoped to the beta test guild (1337623164146155593) on scout/beta.",
+          "enableWhen": "Owner decides to broaden scout/beta beyond the dedicated beta test guild.",
+          "whereToTest": "Beta Discord guild 1337623164146155593 & https://beta.scout-for-lol.com"
         }
       ]
     },
@@ -1330,16 +1291,12 @@
         {
           "environment": "beta",
           "status": "entitlement",
-          "reason": "Operator-only entitlement; global enablement would broaden privileged or unlimited behavior.",
-          "issue": "AI-442",
-          "enableWhen": "Owner explicitly changes the entitlement policy and access-boundary acceptance passes."
+          "reason": "Permanent operator-only AI report quota exemption scoped to the owner Discord user (160509172704739328); never globally default-on."
         },
         {
           "environment": "prod",
           "status": "entitlement",
-          "reason": "Operator-only entitlement; global enablement would broaden privileged or unlimited behavior.",
-          "issue": "AI-442",
-          "enableWhen": "Owner explicitly changes the entitlement policy and access-boundary acceptance passes."
+          "reason": "Permanent operator-only AI report quota exemption scoped to the owner Discord user (160509172704739328); never globally default-on."
         }
       ]
     },
@@ -1373,18 +1330,18 @@
         {
           "environment": "beta",
           "status": "beta_only",
-          "reason": "Existing beta configuration is retained during a production-only rollout; a stored Flags projection is not a deployed beta service.",
-          "issue": "AI-442",
-          "enableWhen": "A real beta consumer and its rollout are authorized and accepted; otherwise retain the recorded targeting.",
-          "reviewBy": "2026-12-07"
+          "reason": "Intentionally scoped to the beta test guild (1337623164146155593) on scout/beta.",
+          "enableWhen": "Owner decides to broaden scout/beta beyond the dedicated beta test guild.",
+          "whereToTest": "Beta Discord guild 1337623164146155593 & https://beta.scout-for-lol.com"
         },
         {
           "environment": "prod",
           "status": "implementing",
-          "reason": "Owner deferred this Scout production feature; only Temporal tracing changes in this rollout.",
+          "reason": "Still under construction and hard-disabled in production by PRODUCTION_HARD_DISABLED_FLAGS; Dares currently targets only the beta guild.",
           "issue": "AI-442",
-          "enableWhen": "Owner authorizes this feature and compatible artifacts plus its feature-specific production acceptance pass.",
-          "reviewBy": "2026-12-07"
+          "enableWhen": "Remove from PRODUCTION_HARD_DISABLED_FLAGS after implementation and beta acceptance pass, then authorize production rollout.",
+          "reviewBy": "2027-01-31",
+          "whereToTest": "Beta Discord guild 1337623164146155593"
         }
       ]
     },
@@ -1418,18 +1375,18 @@
         {
           "environment": "beta",
           "status": "beta_only",
-          "reason": "Existing beta configuration is retained during a production-only rollout; a stored Flags projection is not a deployed beta service.",
-          "issue": "AI-442",
-          "enableWhen": "A real beta consumer and its rollout are authorized and accepted; otherwise retain the recorded targeting.",
-          "reviewBy": "2026-12-07"
+          "reason": "Intentionally scoped to the beta test guild (1337623164146155593) on scout/beta.",
+          "enableWhen": "Owner decides to broaden scout/beta beyond the dedicated beta test guild.",
+          "whereToTest": "Beta Discord guild 1337623164146155593 & https://beta.scout-for-lol.com"
         },
         {
           "environment": "prod",
           "status": "implementing",
-          "reason": "Owner deferred this Scout production feature; only Temporal tracing changes in this rollout.",
+          "reason": "Challenge runs are not yet ready for production release; keep off in scout/prod while implementation and product polish continue.",
           "issue": "AI-442",
-          "enableWhen": "Owner authorizes this feature and compatible artifacts plus its feature-specific production acceptance pass.",
-          "reviewBy": "2026-12-07"
+          "enableWhen": "Challenge runs implementation and owner acceptance pass on scout/beta.",
+          "reviewBy": "2027-01-31",
+          "whereToTest": "https://beta.scout-for-lol.com (guild 1337623164146155593)"
         }
       ]
     },
@@ -1463,18 +1420,17 @@
         {
           "environment": "beta",
           "status": "beta_only",
-          "reason": "Existing beta configuration is retained during a production-only rollout; a stored Flags projection is not a deployed beta service.",
-          "issue": "AI-442",
-          "enableWhen": "A real beta consumer and its rollout are authorized and accepted; otherwise retain the recorded targeting.",
-          "reviewBy": "2026-12-07"
+          "reason": "Intentionally scoped to the beta test guild (1337623164146155593) on scout/beta.",
+          "enableWhen": "Owner decides to broaden scout/beta beyond the dedicated beta test guild.",
+          "whereToTest": "Beta Discord guild 1337623164146155593 & https://beta.scout-for-lol.com"
         },
         {
           "environment": "prod",
           "status": "product_review",
-          "reason": "Owner deferred this Scout production feature; only Temporal tracing changes in this rollout.",
+          "reason": "Implemented and live on scout/beta; awaiting owner product verification before enabling in production.",
           "issue": "AI-442",
-          "enableWhen": "Owner authorizes this feature and compatible artifacts plus its feature-specific production acceptance pass.",
-          "reviewBy": "2026-12-07"
+          "enableWhen": "Owner verifies product quality and UX on scout/beta and approves production rollout.",
+          "whereToTest": "Beta Discord guild 1337623164146155593 & https://beta.scout-for-lol.com (Clash schedule, roster, and Explore Clash tools)"
         }
       ]
     },
@@ -1493,18 +1449,18 @@
         {
           "environment": "beta",
           "status": "beta_only",
-          "reason": "Existing beta configuration is retained during a production-only rollout; a stored Flags projection is not a deployed beta service.",
-          "issue": "AI-442",
-          "enableWhen": "A real beta consumer and its rollout are authorized and accepted; otherwise retain the recorded targeting.",
-          "reviewBy": "2026-12-07"
+          "reason": "Intentionally scoped to the beta test guild (1337623164146155593) on scout/beta.",
+          "enableWhen": "Owner decides to broaden scout/beta beyond the dedicated beta test guild.",
+          "whereToTest": "Beta Discord guild 1337623164146155593 & https://beta.scout-for-lol.com"
         },
         {
           "environment": "prod",
           "status": "implementing",
-          "reason": "Owner deferred this Scout production feature; only Temporal tracing changes in this rollout.",
+          "reason": "Still under construction and hard-disabled in production by PRODUCTION_HARD_DISABLED_FLAGS alongside dares_enabled.",
           "issue": "AI-442",
-          "enableWhen": "Owner authorizes this feature and compatible artifacts plus its feature-specific production acceptance pass.",
-          "reviewBy": "2026-12-07"
+          "enableWhen": "Remove from PRODUCTION_HARD_DISABLED_FLAGS after implementation and beta acceptance pass, then authorize production rollout.",
+          "reviewBy": "2027-01-31",
+          "whereToTest": "Beta Discord guild 1337623164146155593"
         }
       ]
     },
@@ -1538,16 +1494,12 @@
         {
           "environment": "beta",
           "status": "entitlement",
-          "reason": "Operator-only entitlement; global enablement would broaden privileged or unlimited behavior.",
-          "issue": "AI-442",
-          "enableWhen": "Owner explicitly changes the entitlement policy and access-boundary acceptance passes."
+          "reason": "Permanent operator-only diagnostic entitlement scoped to the owner Discord user (160509172704739328); never globally default-on."
         },
         {
           "environment": "prod",
           "status": "entitlement",
-          "reason": "Operator-only entitlement; global enablement would broaden privileged or unlimited behavior.",
-          "issue": "AI-442",
-          "enableWhen": "Owner explicitly changes the entitlement policy and access-boundary acceptance passes."
+          "reason": "Permanent operator-only diagnostic entitlement scoped to the owner Discord user (160509172704739328); never globally default-on."
         }
       ]
     },
@@ -1581,18 +1533,18 @@
         {
           "environment": "beta",
           "status": "beta_only",
-          "reason": "Existing beta configuration is retained during a production-only rollout; a stored Flags projection is not a deployed beta service.",
-          "issue": "AI-442",
-          "enableWhen": "A real beta consumer and its rollout are authorized and accepted; otherwise retain the recorded targeting.",
-          "reviewBy": "2026-12-07"
+          "reason": "Intentionally scoped to the beta test guild (1337623164146155593) on scout/beta.",
+          "enableWhen": "Owner decides to broaden scout/beta beyond the dedicated beta test guild.",
+          "whereToTest": "Beta Discord guild 1337623164146155593 & https://beta.scout-for-lol.com"
         },
         {
           "environment": "prod",
           "status": "implementing",
-          "reason": "Owner deferred this Scout production feature; only Temporal tracing changes in this rollout.",
+          "reason": "Still under construction and hard-disabled in production by PRODUCTION_HARD_DISABLED_FLAGS; not ready for general release.",
           "issue": "AI-442",
-          "enableWhen": "Owner authorizes this feature and compatible artifacts plus its feature-specific production acceptance pass.",
-          "reviewBy": "2026-12-07"
+          "enableWhen": "Remove from PRODUCTION_HARD_DISABLED_FLAGS after implementation and beta acceptance pass, then authorize production rollout.",
+          "reviewBy": "2027-01-31",
+          "whereToTest": "Beta Discord guild 1337623164146155593"
         }
       ]
     },
@@ -1615,20 +1567,10 @@
       "source": "scout-policy",
       "purpose": "Let Explore prepare report, subscription and competition creations for confirmation.",
       "type": "boolean",
-      "default": false,
+      "default": true,
       "rollouts": [],
       "rules": [],
-      "thresholdRollouts": [],
-      "defaultOffExceptions": [
-        {
-          "environment": "beta",
-          "status": "beta_only",
-          "reason": "Existing beta configuration is retained during a production-only rollout; a stored Flags projection is not a deployed beta service.",
-          "issue": "AI-442",
-          "enableWhen": "A real beta consumer and its rollout are authorized and accepted; otherwise retain the recorded targeting.",
-          "reviewBy": "2026-12-07"
-        }
-      ]
+      "thresholdRollouts": []
     },
     {
       "key": "explore_on_demand_riot_enabled",
@@ -1645,18 +1587,17 @@
         {
           "environment": "beta",
           "status": "beta_only",
-          "reason": "Existing beta configuration is retained during a production-only rollout; a stored Flags projection is not a deployed beta service.",
-          "issue": "AI-442",
-          "enableWhen": "A real beta consumer and its rollout are authorized and accepted; otherwise retain the recorded targeting.",
-          "reviewBy": "2026-12-07"
+          "reason": "Intentionally scoped to the beta test guild (1337623164146155593) on scout/beta.",
+          "enableWhen": "Owner decides to broaden scout/beta beyond the dedicated beta test guild.",
+          "whereToTest": "Beta Discord guild 1337623164146155593 & https://beta.scout-for-lol.com"
         },
         {
           "environment": "prod",
           "status": "rollout_gated",
-          "reason": "Owner deferred this Scout production feature; only Temporal tracing changes in this rollout.",
-          "issue": "AI-442",
-          "enableWhen": "Owner authorizes this feature and compatible artifacts plus its feature-specific production acceptance pass.",
-          "reviewBy": "2026-12-07"
+          "reason": "On-demand Riot fetches (up to 100 matches per Explore query) stay off in prod until europe limit_type=unknown 429s (AI-2033) and social-graph onboarding budget headroom (#6646) settle.",
+          "issue": "AI-2033",
+          "enableWhen": "AI-2033 resolves europe unknown-limit 429 handling and production Riot budget headroom confirms safe burst capacity.",
+          "reviewBy": "2027-01-31"
         }
       ]
     },
@@ -1690,18 +1631,17 @@
         {
           "environment": "beta",
           "status": "beta_only",
-          "reason": "Existing beta configuration is retained during a production-only rollout; a stored Flags projection is not a deployed beta service.",
-          "issue": "AI-442",
-          "enableWhen": "A real beta consumer and its rollout are authorized and accepted; otherwise retain the recorded targeting.",
-          "reviewBy": "2026-12-07"
+          "reason": "Intentionally scoped to the beta test guild (1337623164146155593) on scout/beta.",
+          "enableWhen": "Owner decides to broaden scout/beta beyond the dedicated beta test guild.",
+          "whereToTest": "Beta Discord guild 1337623164146155593 & https://beta.scout-for-lol.com"
         },
         {
           "environment": "prod",
           "status": "product_review",
-          "reason": "Owner deferred this Scout production feature; only Temporal tracing changes in this rollout.",
+          "reason": "Implemented and live on scout/beta; awaiting owner product verification before enabling in production.",
           "issue": "AI-442",
-          "enableWhen": "Owner authorizes this feature and compatible artifacts plus its feature-specific production acceptance pass.",
-          "reviewBy": "2026-12-07"
+          "enableWhen": "Owner verifies product quality and UX on scout/beta and approves production rollout.",
+          "whereToTest": "Beta Discord guild 1337623164146155593 (10% postmatch tip footers on match reports)"
         }
       ]
     },
@@ -1735,18 +1675,17 @@
         {
           "environment": "beta",
           "status": "beta_only",
-          "reason": "Existing beta configuration is retained during a production-only rollout; a stored Flags projection is not a deployed beta service.",
-          "issue": "AI-442",
-          "enableWhen": "A real beta consumer and its rollout are authorized and accepted; otherwise retain the recorded targeting.",
-          "reviewBy": "2026-12-07"
+          "reason": "Intentionally scoped to the beta test guild (1337623164146155593) on scout/beta.",
+          "enableWhen": "Owner decides to broaden scout/beta beyond the dedicated beta test guild.",
+          "whereToTest": "Beta Discord guild 1337623164146155593 & https://beta.scout-for-lol.com"
         },
         {
           "environment": "prod",
           "status": "product_review",
-          "reason": "Owner deferred this Scout production feature; only Temporal tracing changes in this rollout.",
+          "reason": "Implemented and live on scout/beta; awaiting owner product verification before enabling in production.",
           "issue": "AI-442",
-          "enableWhen": "Owner authorizes this feature and compatible artifacts plus its feature-specific production acceptance pass.",
-          "reviewBy": "2026-12-07"
+          "enableWhen": "Owner verifies product quality and UX on scout/beta and approves production rollout.",
+          "whereToTest": "Beta Discord guild 1337623164146155593 & https://beta.scout-for-lol.com (Hall of Fame records & breakage embeds)"
         }
       ]
     },
@@ -1757,20 +1696,10 @@
       "source": "scout-policy",
       "purpose": "Enable the initial Scout match-history import.",
       "type": "boolean",
-      "default": false,
+      "default": true,
       "rollouts": [],
       "rules": [],
-      "thresholdRollouts": [],
-      "defaultOffExceptions": [
-        {
-          "environment": "prod",
-          "status": "product_review",
-          "reason": "Owner deferred this Scout production feature; only Temporal tracing changes in this rollout.",
-          "issue": "AI-442",
-          "enableWhen": "Owner authorizes this feature and compatible artifacts plus its feature-specific production acceptance pass.",
-          "reviewBy": "2026-12-07"
-        }
-      ]
+      "thresholdRollouts": []
     },
     {
       "key": "karma-admin-user-id",
@@ -1819,51 +1748,6 @@
       "rollouts": [],
       "rules": [],
       "thresholdRollouts": []
-    },
-    {
-      "key": "mvp_votes_enabled",
-      "owner": "scout",
-      "namespace": "scout",
-      "source": "scout-policy",
-      "purpose": "Enable post-match community MVP voting on Discord reports for ranked 5-stacks.",
-      "type": "boolean",
-      "default": false,
-      "rollouts": [
-        {
-          "segmentKey": "scout-guild-1337623164146155593",
-          "segmentOperator": "OR_SEGMENT_OPERATOR",
-          "matchType": "ALL_SEGMENT_MATCH_TYPE",
-          "constraints": [
-            {
-              "type": "STRING_CONSTRAINT_COMPARISON_TYPE",
-              "property": "server",
-              "operator": "eq",
-              "value": "1337623164146155593"
-            }
-          ],
-          "result": true
-        }
-      ],
-      "rules": [],
-      "thresholdRollouts": [],
-      "defaultOffExceptions": [
-        {
-          "environment": "beta",
-          "status": "beta_only",
-          "reason": "Existing beta configuration is retained during a production-only rollout; a stored Flags projection is not a deployed beta service.",
-          "issue": "AI-442",
-          "enableWhen": "A real beta consumer and its rollout are authorized and accepted; otherwise retain the recorded targeting.",
-          "reviewBy": "2026-12-07"
-        },
-        {
-          "environment": "prod",
-          "status": "implementing",
-          "reason": "Owner deferred this Scout production feature; only Temporal tracing changes in this rollout.",
-          "issue": "AI-442",
-          "enableWhen": "Owner authorizes this feature and compatible artifacts plus its feature-specific production acceptance pass.",
-          "reviewBy": "2026-12-07"
-        }
-      ]
     },
     {
       "key": "alert-dashboard-email-enabled",
@@ -2182,20 +2066,10 @@
       "source": "scout-dynamic",
       "purpose": "Enable full raw match datasets and isolated JavaScript analysis after the lake rebuild.",
       "type": "boolean",
-      "default": false,
+      "default": true,
       "rollouts": [],
       "rules": [],
-      "thresholdRollouts": [],
-      "defaultOffExceptions": [
-        {
-          "environment": "prod",
-          "status": "product_review",
-          "reason": "Owner deferred this Scout production feature; only Temporal tracing changes in this rollout.",
-          "issue": "AI-442",
-          "enableWhen": "Owner authorizes this feature and compatible artifacts plus its feature-specific production acceptance pass.",
-          "reviewBy": "2026-12-07"
-        }
-      ]
+      "thresholdRollouts": []
     },
     {
       "key": "scout-explore-model",
@@ -2224,10 +2098,10 @@
         {
           "environment": "prod",
           "status": "product_review",
-          "reason": "Owner deferred this Scout production feature; only Temporal tracing changes in this rollout.",
+          "reason": "Implemented and live on scout/beta; awaiting owner product verification before enabling in production.",
           "issue": "AI-442",
-          "enableWhen": "Owner authorizes this feature and compatible artifacts plus its feature-specific production acceptance pass.",
-          "reviewBy": "2026-12-07"
+          "enableWhen": "Owner verifies product quality and UX on scout/beta and approves production rollout.",
+          "whereToTest": "https://beta.scout-for-lol.com (Explore model picker dropdown; default ON in scout/beta)"
         }
       ]
     },
@@ -2330,10 +2204,10 @@
         {
           "environment": "prod",
           "status": "beta_only",
-          "reason": "Promotion gated on replay and admission evidence: production keeps its existing Riot processing contract until workflow replay is clean and every new match gets an admission row with live intents unchanged.",
+          "reason": "Scout Desktop/client evidence recovery is currently beta-only; production remains off pending AI-856 and staged owner-first client rollout (AI-553).",
           "issue": "AI-553",
-          "enableWhen": "Workflow replay against production histories is clean, and after promotion every new match gets an admission row with live intents per match unchanged.",
-          "reviewBy": "2026-12-11"
+          "enableWhen": "AI-856 (NULL game_creation_at) is resolved and owner authorizes Scout Client production rollout under AI-553.",
+          "whereToTest": "scout/beta backend & Scout Desktop client"
         }
       ]
     },
@@ -2404,20 +2278,10 @@
       "source": "scout-dynamic",
       "purpose": "Enable Temporal client call-graph tracing in the Scout backend on restart.",
       "type": "boolean",
-      "default": false,
+      "default": true,
       "rollouts": [],
       "rules": [],
-      "thresholdRollouts": [],
-      "defaultOffExceptions": [
-        {
-          "environment": "beta",
-          "status": "beta_only",
-          "reason": "Existing beta configuration is retained during a production-only rollout; a stored Flags projection is not a deployed beta service.",
-          "issue": "AI-442",
-          "enableWhen": "A real beta consumer and its rollout are authorized and accepted; otherwise retain the recorded targeting.",
-          "reviewBy": "2026-12-07"
-        }
-      ]
+      "thresholdRollouts": []
     },
     {
       "key": "scout_client_ingestion",
@@ -2434,10 +2298,10 @@
         {
           "environment": "prod",
           "status": "beta_only",
-          "reason": "Production rollout gated on owner-first evidence (AI-553): the client reaches the owner, then the owner's server, then everyone, each step taken in Flags only on evidence.",
+          "reason": "Production rollout gated on owner-first evidence (AI-553): the client reaches the owner, then the owner's server, then everyone, each step taken in Flags only on evidence. Scout Desktop/client is currently beta-only.",
           "issue": "AI-553",
           "enableWhen": "1. scout-evidence-recovery-enabled is on in prod with workflow replay clean, every new match getting an admission row, and live intents per match unchanged. 2. The lake migration rebuild publishes and a known Riot match reads identically before and after. 3. Owner only: one real game each of Classic, ARAM Mayhem, bot custom and human custom reaches Discord once and appears on its match page. 4. Owner's server, then everyone: no duplicate posts, quarantines explained, backlogs draining, with AI-524 (unknown deliveries) fixed before widening past the owner.",
-          "reviewBy": "2026-12-12"
+          "whereToTest": "Scout Desktop connected to scout/beta (guild 1337623164146155593)"
         }
       ]
     },
@@ -2456,10 +2320,10 @@
         {
           "environment": "prod",
           "status": "beta_only",
-          "reason": "Production rollout gated on owner-first evidence (AI-553): recovery follows scout_client_ingestion to the owner, then the owner's server, then everyone, each step taken in Flags only on evidence.",
+          "reason": "Production rollout gated on owner-first evidence (AI-553): recovery follows scout_client_ingestion to the owner, then the owner's server, then everyone, each step taken in Flags only on evidence. Scout Desktop/client is currently beta-only.",
           "issue": "AI-553",
           "enableWhen": "1. scout-evidence-recovery-enabled is on in prod with workflow replay clean, every new match getting an admission row, and live intents per match unchanged. 2. The lake migration rebuild publishes and a known Riot match reads identically before and after. 3. Owner only: one real game each of Classic, ARAM Mayhem, bot custom and human custom reaches Discord once and appears on its match page. 4. Owner's server, then everyone: no duplicate posts, quarantines explained, backlogs draining, with AI-524 (unknown deliveries) fixed before widening past the owner.",
-          "reviewBy": "2026-12-12"
+          "whereToTest": "Scout Desktop connected to scout/beta (guild 1337623164146155593)"
         }
       ]
     },
@@ -2470,28 +2334,10 @@
       "source": "scout-policy",
       "purpose": "Offer the durable-pipeline operations console. Visibility only; the Git-managed operator allowlist decides access.",
       "type": "boolean",
-      "default": false,
+      "default": true,
       "rollouts": [],
       "rules": [],
-      "thresholdRollouts": [],
-      "defaultOffExceptions": [
-        {
-          "environment": "beta",
-          "status": "beta_only",
-          "reason": "Existing beta configuration is retained during a production-only rollout; a stored Flags projection is not a deployed beta service.",
-          "issue": "AI-442",
-          "enableWhen": "A real beta consumer and its rollout are authorized and accepted; otherwise retain the recorded targeting.",
-          "reviewBy": "2026-12-07"
-        },
-        {
-          "environment": "prod",
-          "status": "product_review",
-          "reason": "Owner authorized the operations console for the Scout operations guild only; the Git-managed operator allowlist still gates access.",
-          "issue": "AI-442",
-          "enableWhen": "Owner widens the console beyond the operations guild after operator acceptance; otherwise retain the guild targeting.",
-          "reviewBy": "2026-12-07"
-        }
-      ]
+      "thresholdRollouts": []
     },
     {
       "key": "storm-brain-decisions-model",
@@ -3060,10 +2906,9 @@
         {
           "environment": "prod",
           "status": "parked",
-          "reason": "Owner retains detection without corrective actions pending legitimate custom-gameplay qualification.",
+          "reason": "Owner retains detection without corrective actions pending legitimate custom-gameplay qualification. Intentionally left off for the foreseeable future.",
           "issue": "AI-442",
-          "enableWhen": "Owner authorizes correction and native movement, abilities and legitimate gameplay compatibility pass.",
-          "reviewBy": "2026-12-07"
+          "enableWhen": "Owner authorizes correction and native movement, abilities and legitimate gameplay compatibility pass."
         }
       ]
     },
@@ -3094,10 +2939,9 @@
         {
           "environment": "prod",
           "status": "parked",
-          "reason": "Production client-IP enforcement remains deferred pending verified Java and Bedrock forwarding paths.",
+          "reason": "Production client-IP enforcement remains deferred pending verified Java and Bedrock forwarding paths. Intentionally left off for the foreseeable future.",
           "issue": "AI-442",
-          "enableWhen": "Real public client IPs are verified through both supported ingress paths without proxy or private-address lockout.",
-          "reviewBy": "2026-12-07"
+          "enableWhen": "Real public client IPs are verified through both supported ingress paths without proxy or private-address lockout."
         }
       ]
     },
@@ -3260,10 +3104,10 @@
         {
           "environment": "prod",
           "status": "rollout_gated",
-          "reason": "Irreversible log deletion remains outside the approved rollout.",
-          "issue": "AI-442",
-          "enableWhen": "Owner reviews the exact dry-run candidates and retention policy before authorizing deletion.",
-          "reviewBy": "2026-12-07"
+          "reason": "Live dry-run (woodpecker-log-retention-dryrun-20261222T225635Z) failed with RetentionContractError (LogsSchema rejects null step logs on canceled steps; digest-pinned Delivery images force protectAllMain: true). Tracked in AI-2047.",
+          "issue": "AI-2047",
+          "enableWhen": "Fix AI-2047, complete a clean dryRun: true run with reviewed candidates, then enable flag and unpause woodpecker-log-retention-daily.",
+          "reviewBy": "2027-01-31"
         }
       ]
     },
@@ -3498,10 +3342,10 @@
         {
           "environment": "prod",
           "status": "implementing",
-          "reason": "No accepted learned Trooper model has passed the bounded pilot gates.",
+          "reason": "Trooper RL model training and pilot evaluation are still in progress (AI-286 has 1 recorded duel; AI-287 has 0 RL pilot runs).",
           "issue": "AI-287",
           "enableWhen": "The frozen model passes genuine demonstrations, win-rate, blind preference, parity, regression and load gates.",
-          "reviewBy": "2026-12-07"
+          "reviewBy": "2027-02-01"
         }
       ]
     },
@@ -3520,10 +3364,10 @@
         {
           "environment": "prod",
           "status": "implementing",
-          "reason": "No accepted learned Trooper model has passed the bounded pilot gates.",
+          "reason": "Trooper RL model training and pilot evaluation are still in progress (AI-286 has 1 recorded duel; AI-287 has 0 RL pilot runs).",
           "issue": "AI-287",
           "enableWhen": "The frozen model passes genuine demonstrations, win-rate, blind preference, parity, regression and load gates.",
-          "reviewBy": "2026-12-07"
+          "reviewBy": "2027-02-01"
         }
       ]
     },
@@ -3821,18 +3665,18 @@
         {
           "environment": "beta",
           "status": "beta_only",
-          "reason": "Existing beta configuration is retained during a production-only rollout; a stored Flags projection is not a deployed beta service.",
-          "issue": "AI-442",
-          "enableWhen": "A real beta consumer and its rollout are authorized and accepted; otherwise retain the recorded targeting.",
-          "reviewBy": "2026-12-07"
+          "reason": "Intentionally scoped to the beta test guild (1337623164146155593) on scout/beta.",
+          "enableWhen": "Owner decides to broaden scout/beta beyond the dedicated beta test guild.",
+          "whereToTest": "Beta Discord guild 1337623164146155593 & https://beta.scout-for-lol.com"
         },
         {
           "environment": "prod",
           "status": "implementing",
-          "reason": "Owner deferred this Scout production feature; only Temporal tracing changes in this rollout.",
+          "reason": "Still under construction and hard-disabled in production by PRODUCTION_HARD_DISABLED_FLAGS; awaits PR #6573 (LLM gateway STT/TTS) and production wiring.",
           "issue": "AI-442",
-          "enableWhen": "Owner authorizes this feature and compatible artifacts plus its feature-specific production acceptance pass.",
-          "reviewBy": "2026-12-07"
+          "enableWhen": "Remove from PRODUCTION_HARD_DISABLED_FLAGS after implementation and beta acceptance pass, then authorize production rollout.",
+          "reviewBy": "2027-01-31",
+          "whereToTest": "Beta Discord guild 1337623164146155593"
         }
       ]
     },
@@ -4029,7 +3873,8 @@
           "reason": "Gates the Phase 1 Autonomous Merge Train Hub Experiment (FM-1088); remains off until the server-side train assembly, merge-train-refs ruleset, and Hub Merge Queue consumer deploy.",
           "issue": "AI-2022",
           "enableWhen": "Phase 1 Autonomous Merge Train PRs (merge-train-refs ruleset, Hub Merge Queue coalescing, Temporal worker assembly, Woodpecker train pipelines, and Hub UI) land and deploy to production, and the Hub Experiment is started.",
-          "reviewBy": "2027-01-21"
+          "reviewBy": "2027-01-21",
+          "experimentId": "c6ff9fbc-03a0-47e2-8a53-4f46cb9d823f"
         }
       ],
       "type": "boolean",
@@ -4246,29 +4091,6 @@
           "thresholdRollouts": []
         },
         {
-          "key": "explore_creation_enabled",
-          "type": "boolean",
-          "default": false,
-          "rollouts": [
-            {
-              "segmentKey": "scout-guild-1337623164146155593",
-              "segmentOperator": "OR_SEGMENT_OPERATOR",
-              "matchType": "ALL_SEGMENT_MATCH_TYPE",
-              "constraints": [
-                {
-                  "type": "STRING_CONSTRAINT_COMPARISON_TYPE",
-                  "property": "server",
-                  "operator": "eq",
-                  "value": "1337623164146155593"
-                }
-              ],
-              "result": true
-            }
-          ],
-          "rules": [],
-          "thresholdRollouts": []
-        },
-        {
           "key": "explore_on_demand_riot_enabled",
           "type": "boolean",
           "default": false,
@@ -4292,23 +4114,7 @@
           "thresholdRollouts": []
         },
         {
-          "key": "initial_match_history_import_enabled",
-          "type": "boolean",
-          "default": true,
-          "rollouts": [],
-          "rules": [],
-          "thresholdRollouts": []
-        },
-        {
           "key": "scout-consumer-player-profiles-enabled",
-          "type": "boolean",
-          "default": true,
-          "rollouts": [],
-          "rules": [],
-          "thresholdRollouts": []
-        },
-        {
-          "key": "scout-explore-analysis-enabled",
           "type": "boolean",
           "default": true,
           "rollouts": [],
@@ -4356,29 +4162,6 @@
           "thresholdRollouts": []
         },
         {
-          "key": "scout_operations_console_enabled",
-          "type": "boolean",
-          "default": false,
-          "rollouts": [
-            {
-              "segmentKey": "scout-guild-1337623164146155593",
-              "segmentOperator": "OR_SEGMENT_OPERATOR",
-              "matchType": "ALL_SEGMENT_MATCH_TYPE",
-              "constraints": [
-                {
-                  "type": "STRING_CONSTRAINT_COMPARISON_TYPE",
-                  "property": "server",
-                  "operator": "eq",
-                  "value": "1337623164146155593"
-                }
-              ],
-              "result": true
-            }
-          ],
-          "rules": [],
-          "thresholdRollouts": []
-        },
-        {
           "key": "scout-explore-quota-limits",
           "type": "variant",
           "default": "{\"userMinute\":12,\"userHour\":90,\"userDay\":300,\"userWeek\":900,\"globalHour\":360,\"globalDay\":1800,\"globalWeek\":6000}",
@@ -4411,18 +4194,25 @@
           "thresholdRollouts": []
         },
         {
-          "key": "storm-forum-registration-enabled",
+          "key": "ai_reports_enabled",
           "type": "boolean",
-          "default": true,
-          "rollouts": [],
-          "rules": [],
-          "thresholdRollouts": []
-        },
-        {
-          "key": "storm-forum-calendar-enabled",
-          "type": "boolean",
-          "default": true,
-          "rollouts": [],
+          "default": false,
+          "rollouts": [
+            {
+              "segmentKey": "scout-guild-1337623164146155593",
+              "segmentOperator": "OR_SEGMENT_OPERATOR",
+              "matchType": "ALL_SEGMENT_MATCH_TYPE",
+              "constraints": [
+                {
+                  "type": "STRING_CONSTRAINT_COMPARISON_TYPE",
+                  "property": "server",
+                  "operator": "eq",
+                  "value": "1337623164146155593"
+                }
+              ],
+              "result": true
+            }
+          ],
           "rules": [],
           "thresholdRollouts": []
         }
@@ -4600,60 +4390,6 @@
           "thresholdRollouts": []
         },
         {
-          "key": "storm-forum-registration-enabled",
-          "type": "boolean",
-          "default": false,
-          "rollouts": [
-            {
-              "segmentKey": "storm-forum-prod",
-              "segmentOperator": "OR_SEGMENT_OPERATOR",
-              "matchType": "ALL_SEGMENT_MATCH_TYPE",
-              "constraints": [
-                {
-                  "type": "STRING_CONSTRAINT_COMPARISON_TYPE",
-                  "property": "stage",
-                  "operator": "eq",
-                  "value": "prod"
-                }
-              ],
-              "result": true
-            }
-          ],
-          "rules": [],
-          "thresholdRollouts": []
-        },
-        {
-          "key": "storm-forum-calendar-enabled",
-          "type": "boolean",
-          "default": false,
-          "rollouts": [
-            {
-              "segmentKey": "storm-forum-prod",
-              "segmentOperator": "OR_SEGMENT_OPERATOR",
-              "matchType": "ALL_SEGMENT_MATCH_TYPE",
-              "constraints": [
-                {
-                  "type": "STRING_CONSTRAINT_COMPARISON_TYPE",
-                  "property": "stage",
-                  "operator": "eq",
-                  "value": "prod"
-                }
-              ],
-              "result": true
-            }
-          ],
-          "rules": [],
-          "thresholdRollouts": []
-        },
-        {
-          "key": "ai_reports_enabled",
-          "type": "boolean",
-          "default": false,
-          "rollouts": [],
-          "rules": [],
-          "thresholdRollouts": []
-        },
-        {
           "key": "ai_reports_unlimited",
           "type": "boolean",
           "default": false,
@@ -4694,14 +4430,6 @@
           "thresholdRollouts": []
         },
         {
-          "key": "explore_creation_enabled",
-          "type": "boolean",
-          "default": true,
-          "rollouts": [],
-          "rules": [],
-          "thresholdRollouts": []
-        },
-        {
           "key": "feature_tips_enabled",
           "type": "boolean",
           "default": false,
@@ -4711,14 +4439,6 @@
         },
         {
           "key": "hall_of_fame_enabled",
-          "type": "boolean",
-          "default": false,
-          "rollouts": [],
-          "rules": [],
-          "thresholdRollouts": []
-        },
-        {
-          "key": "mvp_votes_enabled",
           "type": "boolean",
           "default": false,
           "rollouts": [],
@@ -4746,29 +4466,6 @@
           "type": "boolean",
           "default": false,
           "rollouts": [],
-          "rules": [],
-          "thresholdRollouts": []
-        },
-        {
-          "key": "scout_operations_console_enabled",
-          "type": "boolean",
-          "default": false,
-          "rollouts": [
-            {
-              "segmentKey": "scout-guild-1337623164146155593",
-              "segmentOperator": "OR_SEGMENT_OPERATOR",
-              "matchType": "ALL_SEGMENT_MATCH_TYPE",
-              "constraints": [
-                {
-                  "type": "STRING_CONSTRAINT_COMPARISON_TYPE",
-                  "property": "server",
-                  "operator": "eq",
-                  "value": "1337623164146155593"
-                }
-              ],
-              "result": true
-            }
-          ],
           "rules": [],
           "thresholdRollouts": []
         },
@@ -5222,14 +4919,6 @@
         },
         {
           "key": "temporal-daily-report-notifications-enabled",
-          "type": "boolean",
-          "default": true,
-          "rollouts": [],
-          "rules": [],
-          "thresholdRollouts": []
-        },
-        {
-          "key": "scout-temporal-call-graph-tracing",
           "type": "boolean",
           "default": true,
           "rollouts": [],

@@ -22,7 +22,10 @@ import {
   OperationsIntentStatusSchema,
   type DiscordAccountId,
 } from "@scout-for-lol/data";
-import { resetFlagOverrides } from "#src/configuration/flags.ts";
+import {
+  addFlagOverride,
+  resetFlagOverrides,
+} from "#src/configuration/flags.ts";
 import { upsertIntent } from "#src/database/durable/intent-repository.ts";
 import type { OperationsMachineCredential } from "#src/operations/machine-credential.ts";
 import {
@@ -238,6 +241,7 @@ describe("authentication and authorization", () => {
 
   test("an operator's token meets a hidden surface when the console flag is off", async () => {
     resetFlagOverrides("scout_operations_console_enabled");
+    addFlagOverride("scout_operations_console_enabled", false, {});
     const response = await call("/api/operations/v1/intents", {
       method: "POST",
       body: resolveNotDelivered("flag-off-attempt-1"),

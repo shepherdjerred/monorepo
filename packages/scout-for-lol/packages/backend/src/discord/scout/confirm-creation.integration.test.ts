@@ -141,6 +141,7 @@ describe("the Discord Confirm button", () => {
     const intentId = await mintReport();
     await handleScoutCreateButton(click(intentId, OWNER, GUILD).interaction);
     resetFlagOverrides("explore_creation_enabled");
+    addFlagOverride("explore_creation_enabled", false, { server: GUILD });
     const again = click(intentId, OWNER, GUILD);
     await handleScoutCreateButton(again.interaction);
     expect(again.replies.at(-1)?.content).toContain("your report is created");

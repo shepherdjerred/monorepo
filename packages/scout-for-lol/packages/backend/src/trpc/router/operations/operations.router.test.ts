@@ -30,7 +30,10 @@ import {
   type OperationsIntentPayload,
 } from "@scout-for-lol/data";
 import configuration from "#src/configuration.ts";
-import { resetFlagOverrides } from "#src/configuration/flags.ts";
+import {
+  addFlagOverride,
+  resetFlagOverrides,
+} from "#src/configuration/flags.ts";
 import type { MatchNotificationIntentRecord } from "#src/database/durable/intent-row.ts";
 import {
   upsertIntent,
@@ -221,6 +224,7 @@ describe("operations authorization", () => {
     // The flag can only ever REMOVE the surface, so an operator meeting a
     // disabled console is hidden from rather than forbidden.
     resetFlagOverrides("scout_operations_console_enabled");
+    addFlagOverride("scout_operations_console_enabled", false, {});
     await expect(
       caller().operations.prepare({
         payload: { kind: "ops_reconcile_pipeline", version: 1 },

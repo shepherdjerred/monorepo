@@ -180,7 +180,7 @@ export function createForumConfig(flagSource?: ConfigSource) {
       registrationEnabled: {
         schema: z.boolean(),
         sources: ["flag", "default"],
-        default: false,
+        default: true,
         names: { flag: "storm-forum-registration-enabled" },
       },
       season: {
@@ -192,7 +192,7 @@ export function createForumConfig(flagSource?: ConfigSource) {
       calendarEnabled: {
         schema: z.boolean(),
         sources: ["flag", "default"],
-        default: false,
+        default: true,
         names: { flag: "storm-forum-calendar-enabled" },
       },
     } as const,

@@ -231,6 +231,7 @@ test("web and Discord join one conversation without requiring a web account for 
 });
 test("operations inbox stays available when the match console is off", async () => {
   resetFlagOverrides("scout_operations_console_enabled");
+  addFlagOverride("scout_operations_console_enabled", false, {});
   const response8 = await operator.operations.inbox.availability();
   expect(response8.available).toBe(true);
   const response9 = await operator.operations.inbox.list({});

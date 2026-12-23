@@ -17,7 +17,7 @@ export type DevAuthMode = "dev-login" | "oauth";
  */
 export const DEFAULT_STATIC_FLAG_OVERRIDES = {
   riot_account_linking_enabled: false,
-  ai_reports_enabled: false,
+  ai_reports_enabled: true,
   ai_reports_unlimited: false,
   dares_enabled: false,
   challenge_runs_enabled: false,
@@ -25,14 +25,15 @@ export const DEFAULT_STATIC_FLAG_OVERRIDES = {
   dare_notifications_enabled: false,
   debug: false,
   duels_enabled: false,
-  explore_creation_enabled: false,
+  explore_creation_enabled: true,
   explore_on_demand_riot_enabled: false,
   feature_tips_enabled: false,
   hall_of_fame_enabled: false,
-  initial_match_history_import_enabled: false,
-  scout_operations_console_enabled: false,
+  initial_match_history_import_enabled: true,
+  scout_operations_console_enabled: true,
   scout_support_conversations_enabled: false,
   "scout-consumer-player-profiles-enabled": true,
+  // Local dev sets TELEMETRY_ENABLED=false; connected-runtime refuses call-graph tracing without telemetry.
   "scout-temporal-call-graph-tracing": false,
   // Local runs keep the beta evidence-recovery contract, as before the gate
   // had its own key.

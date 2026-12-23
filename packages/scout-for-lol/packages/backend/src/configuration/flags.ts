@@ -245,16 +245,7 @@ const FLAG_REGISTRY: Record<FlagName, FlagConfig> = {
       { value: true, attributes: { server: MY_SERVER }, betaOnly: true },
     ],
   },
-  ai_reports_enabled: {
-    default: false,
-    overrides: [
-      {
-        value: true,
-        attributes: { server: MY_SERVER },
-        betaOnly: true,
-      },
-    ],
-  },
+  ai_reports_enabled: { default: true, overrides: [] },
   ai_reports_unlimited: {
     default: false,
     overrides: [{ value: true, attributes: { user: ME }, betaOnly: true }],
@@ -292,10 +283,7 @@ const FLAG_REGISTRY: Record<FlagName, FlagConfig> = {
    * rather than stay beta-only. It is re-read at confirm time, so revoking it
    * blocks intents that were already prepared.
    */
-  explore_creation_enabled: {
-    default: false,
-    overrides: [],
-  },
+  explore_creation_enabled: { default: true, overrides: [] },
   /** On-demand Riot reads are beta-only until their cost and rate impact settle. */
   explore_on_demand_riot_enabled: {
     default: false,
@@ -318,15 +306,9 @@ const FLAG_REGISTRY: Record<FlagName, FlagConfig> = {
    * re-read at confirm time so revoking it also blocks intents already
    * prepared.
    */
-  scout_operations_console_enabled: {
-    default: false,
-    overrides: [],
-  },
+  scout_operations_console_enabled: { default: true, overrides: [] },
   scout_support_conversations_enabled: { default: false, overrides: [] },
-  initial_match_history_import_enabled: {
-    default: false,
-    overrides: [],
-  },
+  initial_match_history_import_enabled: { default: true, overrides: [] },
   "scout-consumer-player-profiles-enabled": {
     default: false,
     overrides: [],

@@ -96,7 +96,7 @@ const DEFINITION = {
   exploreAnalysisEnabled: {
     schema: z.boolean(),
     sources: ["flag", "default"],
-    default: false,
+    default: true,
     names: { flag: "scout-explore-analysis-enabled" },
   },
   exploreModelPickerEnabled: {
@@ -387,7 +387,7 @@ function buildSnapshot(
     resolver,
     seed: {
       exploreSpendPolicy: DEFAULT_EXPLORE_SPEND_POLICY,
-      exploreAnalysisEnabled: false,
+      exploreAnalysisEnabled: true,
       exploreModelPickerEnabled: false,
       evidenceRecoveryEnabled: evidenceRecoveryDefault(environment),
       riotBudgetMode: "observe",
@@ -536,7 +536,7 @@ export function resolveExploreModel(
 }
 
 export function exploreAnalysisEnabled(): boolean {
-  return snapshot?.get("exploreAnalysisEnabled") ?? false;
+  return snapshot?.get("exploreAnalysisEnabled") ?? true;
 }
 export function exploreModelPickerEnabled(): boolean {
   return snapshot?.get("exploreModelPickerEnabled") ?? false;

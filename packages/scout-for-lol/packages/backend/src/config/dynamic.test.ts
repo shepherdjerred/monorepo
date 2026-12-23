@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from "vitest";
 import { StaticProvider } from "@shepherdjerred/feature-flags/providers/static.ts";
 import {
+  exploreAnalysisEnabled,
   exploreGuildAllowlist,
   exploreModel,
   exploreQuotaLimits,
@@ -129,7 +130,7 @@ describe("scout dynamic config", () => {
     expect(Array.isArray(value)).toBe(true);
   });
 
-  test("the boot-time call-graph read resolves instead of throwing", async () => {
+  test("the boot-time call-graph read resolves to the managed environment default", async () => {
     // index.ts calls this during startup, before any refresh. `snapshot.get`
     // throws on an unseeded key and the accessor's `?? false` only guards a
     // null snapshot, so an unseeded key kills the backend at boot — it shipped
@@ -138,6 +139,17 @@ describe("scout dynamic config", () => {
       environment: DISABLED,
       seed: SEED,
       startPolling: false,
+    });
+    expect(temporalCallGraphTracing()).toBe(true);
+    await shutdownDynamicConfig();
+
+    await initializeDynamicConfig({
+      environment: { ...DISABLED, ENVIRONMENT: "prod" },
+      seed: SEED,
+      startPolling: false,
+      provider: new StaticProvider({
+        "scout-temporal-call-graph-tracing": false,
+      }),
     });
     expect(temporalCallGraphTracing()).toBe(false);
   });
@@ -476,5 +488,26 @@ describe("riot budget mode", () => {
       provider: new StaticProvider({ "scout-riot-budget-mode": "turbo" }),
     });
     expect(riotBudgetMode()).toBe("observe");
+  });
+});
+
+describe("exploreAnalysisEnabled", () => {
+  test("defaults on and honors an explicit false flag", async () => {
+    expect(exploreAnalysisEnabled()).toBe(true);
+    await initializeDynamicConfig({
+      environment: DISABLED,
+      seed: SEED,
+      startPolling: false,
+    });
+    expect(exploreAnalysisEnabled()).toBe(true);
+    await shutdownDynamicConfig();
+
+    await initializeDynamicConfig({
+      environment: DISABLED,
+      seed: SEED,
+      startPolling: false,
+      provider: new StaticProvider({ "scout-explore-analysis-enabled": false }),
+    });
+    expect(exploreAnalysisEnabled()).toBe(false);
   });
 });

@@ -6,18 +6,22 @@
  * otherwise a delegated Manager the UI told could use the editor always gets
  * 403.
  *
- * `ai_reports_enabled` defaults to false, so a caller that PASSES authorization
- * deterministically falls through to the "not enabled" 403 (no LLM call). That
- * makes the auth decision observable by the error message: a denied caller is
- * rejected with the missing permission, an authorized one with the
- * feature-disabled message.
- *
- * The same fall-through is what keeps production safe now that the flag governs
- * this route instead of the hard-disable policy: the flag carries no production
- * rollout, so production authorization ends at the disabled 403.
+ * This suite disables `ai_reports_enabled` via flag override so a caller that
+ * PASSES authorization deterministically falls through to the "not enabled" 403
+ * (no LLM call). That makes the auth decision observable by the error message:
+ * a denied caller is rejected with the missing permission, an authorized one
+ * with the feature-disabled message.
  */
 
-import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  test,
+} from "vitest";
 import { z } from "zod";
 import {
   DiscordAccountIdSchema,
@@ -29,6 +33,10 @@ import {
   seedOfflineUser,
   seedServerPermissions,
 } from "#src/testing/test-trpc-caller.ts";
+import {
+  addFlagOverride,
+  resetFlagOverrides,
+} from "#src/configuration/flags.ts";
 import configuration, {
   resetConfigurationForTests,
 } from "#src/configuration.ts";
@@ -79,7 +87,13 @@ afterAll(async () => {
   await trpc.prisma.$disconnect();
 });
 
+beforeEach(() => {
+  resetFlagOverrides("ai_reports_enabled");
+  addFlagOverride("ai_reports_enabled", false, {});
+});
+
 afterEach(() => {
+  resetFlagOverrides("ai_reports_enabled");
   if (originalEnvironment === undefined) {
     delete Bun.env["ENVIRONMENT"];
   } else {
@@ -89,12 +103,10 @@ afterEach(() => {
 });
 
 describe("report AI stream endpoint authorization", () => {
-  test("generates nothing in production even for an authorized caller", async () => {
-    // The route is no longer absent in production: ai_reports_enabled left the
-    // hard-disable policy, so the flag governs it like any other surface. What
-    // must still hold is that production reaches no LLM call — the flag carries
-    // no production rollout, so an authorized caller lands on the disabled 403
-    // rather than a generation.
+  test("when disabled by flag, generates nothing in production even for an authorized caller", async () => {
+    // The route is governed by `ai_reports_enabled` rather than the
+    // hard-disable policy. When the flag is switched off in production, an
+    // authorized caller lands on the disabled 403 rather than a generation.
     Bun.env["ENVIRONMENT"] = "prod";
     resetConfigurationForTests();
     trpc.setMembership([{ guildId, asAdmin: false }]);

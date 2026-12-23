@@ -282,4 +282,8 @@ export const retiredFlagDeclarations = [
     namespace: "delivery",
     key: "delivery-enabled-environments",
   },
+  // Community MVP Votes was removed in PR #5739 (AI-1351); zero code readers
+  // remain in beta or production.
+  { environment: "beta", namespace: "scout", key: "mvp_votes_enabled" },
+  { environment: "prod", namespace: "scout", key: "mvp_votes_enabled" },
 ] as const;
