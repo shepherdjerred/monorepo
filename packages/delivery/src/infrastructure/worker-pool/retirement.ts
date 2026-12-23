@@ -101,10 +101,17 @@ export async function createRetirementDeployment(
       "Retirement requires an accepted frozen worker pool baseline",
     );
   const baseline = WorkerPoolSnapshotSchema.parse(accepted.workerSnapshot);
+  // A retirement that follows a batch retirement baselines on that batch's
+  // snapshot, plural field included. This freeze names its own retiring
+  // set, so the inherited one must not survive the spread below: a
+  // one-host retirement would otherwise carry a stale set whose first
+  // entry disagrees with its singular identity and fails validation.
+  const { retiringWorkerIds: _inheritedRetiringIds, ...baselinePool } =
+    baseline;
   const retiringIds = new Set(input.retiring.map((worker) => worker.id));
   const retiredAt = new Date().toISOString();
   const frozen = WorkerPoolSnapshotSchema.parse({
-    ...baseline,
+    ...baselinePool,
     environmentGeneration: env.generation,
     restoredFromDeploymentId: accepted.id,
     workerOperation: "retire",

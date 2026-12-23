@@ -148,6 +148,86 @@ test("the executor retires a batch of drained hosts in one guarded deployment", 
   ).toMatchObject({ replicas: 1 });
 });
 
+test("a one-host retirement after a batch does not inherit the batch retiring set", async () => {
+  const pool = await suite.fixture.acceptedPool();
+  const { workerA, workerB, env } = pool;
+  const c = await suite.fixture.acceptedRelease(3);
+  const workerC = await suite.fixture.adopt(c);
+  await suite.fixture.freeze(c);
+  const d = await suite.fixture.acceptedRelease(4);
+  const workerD = await suite.fixture.adopt(d);
+  await suite.fixture.freeze(d);
+  const current = await suite.cluster.database.environment.findUniqueOrThrow({
+    where: { id: env.id },
+  });
+  const batch = await suite.delivery.autoRetireWorkers(
+    {
+      expectedEnvironmentGeneration: current.generation,
+      workers: [
+        { id: workerA.id, generation: workerA.generation },
+        { id: workerB.id, generation: workerB.generation },
+      ],
+    },
+    testExecutor,
+  );
+  await suite.delivery.claim(batch.id, testExecutor, {
+    workers: [
+      {
+        workerId: workerA.id,
+        proofs: freshWorkerProof(workerA, workerD.buildId).proofs,
+      },
+      {
+        workerId: workerB.id,
+        proofs: freshWorkerProof(workerB, workerD.buildId).proofs,
+      },
+    ],
+  });
+  await suite.delivery.finish(
+    batch.id,
+    {
+      status: "succeeded",
+      message: "Retired batch",
+      recoveryRequired: false,
+      observedRevisionId: batch.versionSetRevisionId,
+      evidence: [
+        { kind: "reconciliation", summary: "Exact frozen pool applied" },
+        { kind: "acceptance", summary: "Retired hosts absent" },
+      ],
+    },
+    testExecutor,
+  );
+  // WorkerC is still live under the same accepted revision, whose latest
+  // succeeded pool is the batch's. Retiring it alone must freeze a singular
+  // snapshot, not the batch's inherited plural set.
+  const [freshEnv, freshC] = await Promise.all([
+    suite.cluster.database.environment.findUniqueOrThrow({
+      where: { id: env.id },
+    }),
+    suite.cluster.database.workerVersion.findUniqueOrThrow({
+      where: { id: workerC.id },
+    }),
+  ]);
+  const single = await suite.delivery.autoRetireWorker(
+    workerC.id,
+    {
+      expectedEnvironmentGeneration: freshEnv.generation,
+      expectedWorkerGeneration: freshC.generation,
+    },
+    testExecutor,
+  );
+  expect(single.workerSnapshot).toMatchObject({
+    candidateBuildId: workerD.buildId,
+    retiringWorkerId: workerC.id,
+  });
+  expect(single.workerSnapshot?.retiringWorkerIds).toBeUndefined();
+  const claimed = await suite.delivery.claim(
+    single.id,
+    testExecutor,
+    freshWorkerProof(workerC, workerD.buildId),
+  );
+  expect(claimed.deployment.status).toBe("running");
+});
+
 test("only the executor proposes retirements", async () => {
   const { workerA, env } = await suite.fixture.acceptedPool();
   await expect(
