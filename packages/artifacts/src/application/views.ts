@@ -1,10 +1,15 @@
 import type { Board } from "#generated/prisma/client.ts";
 import type {
   ArtifactSummary,
+  BoardOwner,
   BoardSummary,
   VersionSummary,
 } from "#shared/procedures.ts";
 import { ViewportSchema, type Viewport } from "#shared/contract.ts";
+import type {
+  AgentLookupInfo,
+  ArtifactsAgentsReporter,
+} from "#infrastructure/agents-registry.ts";
 import type { Database } from "#infrastructure/database.ts";
 import type { Deps } from "./types.ts";
 
@@ -15,6 +20,129 @@ export const iso = (date: Date): string => date.toISOString();
 export type BoardStats = { artifactCount: number; totalBytes: number };
 
 type StatsRow = { boardId: string; count: number; bytes: bigint };
+
+export type BoardOwnerRow = {
+  boardId: string;
+  key: string;
+  kind: "human" | "agent" | "runner";
+  name: string;
+  workspaceKey: string | null;
+  metadata: unknown;
+};
+
+function parseMetadataStrings(raw: unknown): Map<string, string> {
+  const map = new Map<string, string>();
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return map;
+  for (const [key, value] of Object.entries(raw)) {
+    if (typeof value === "string") {
+      const trimmed = value.trim();
+      if (trimmed.length > 0) map.set(key, trimmed);
+    }
+  }
+  return map;
+}
+
+function deviceFromWorkspaceKey(
+  workspaceKey: string | null | undefined,
+): string | null {
+  if (workspaceKey === null || workspaceKey === undefined) return null;
+  const separator = workspaceKey.indexOf(":");
+  if (separator <= 0) return null;
+  const prefix = workspaceKey.slice(0, separator).trim();
+  return prefix.length > 0 ? prefix : null;
+}
+
+function metaDevice(
+  meta: ReadonlyMap<string, string>,
+  workspaceKey: string | null | undefined,
+): string | null {
+  return (
+    meta.get("machineId") ??
+    meta.get("hostname") ??
+    deviceFromWorkspaceKey(workspaceKey)
+  );
+}
+
+/** Extracts a `BoardOwner` from a publisher `Actor` row and optional live Agents info. */
+export function ownerFromActor(
+  actor: {
+    key: string;
+    kind: "human" | "agent" | "runner";
+    name: string;
+    workspaceKey?: string | null;
+    metadata?: unknown;
+  },
+  live?: AgentLookupInfo,
+): BoardOwner {
+  const meta = parseMetadataStrings(actor.metadata);
+  return {
+    key: actor.key,
+    kind: actor.kind,
+    name: actor.name,
+    harness: live?.harness ?? meta.get("harness") ?? null,
+    device: live?.device ?? metaDevice(meta, actor.workspaceKey),
+    worktree: meta.get("worktree") ?? null,
+    branch: meta.get("branch") ?? null,
+    status: live?.status ?? null,
+    agentUrl: live?.agentUrl ?? null,
+  };
+}
+
+/** Resolves `BoardOwner` records from raw actor rows, enriching via Agents when enabled. */
+export async function resolveBoardOwners(
+  rows: readonly BoardOwnerRow[],
+  agents?: ArtifactsAgentsReporter,
+): Promise<Map<string, BoardOwner>> {
+  const owners = new Map<string, BoardOwner>();
+  if (rows.length === 0) return owners;
+
+  let liveByKey: ReadonlyMap<string, AgentLookupInfo> = new Map();
+  if (agents?.enabled === true) {
+    const keys = [
+      ...new Set(
+        rows.filter((row) => row.kind !== "human").map((row) => row.key),
+      ),
+    ];
+    if (keys.length > 0) {
+      try {
+        liveByKey = await agents.lookupAgents(keys);
+      } catch {
+        // Fail open: Inbox and board reads must never break if Agents is down.
+      }
+    }
+  }
+
+  for (const row of rows) {
+    owners.set(row.boardId, ownerFromActor(row, liveByKey.get(row.key)));
+  }
+  return owners;
+}
+
+/**
+ * Latest published version's actor per board in a single batched query,
+ * optionally enriched with live status/device/URL from the Agents service.
+ */
+export async function boardOwners(
+  db: Database,
+  boardIds: string[],
+  agents?: ArtifactsAgentsReporter,
+): Promise<Map<string, BoardOwner>> {
+  if (boardIds.length === 0) return new Map();
+  const rows = await db.$queryRaw<BoardOwnerRow[]>`
+    SELECT DISTINCT ON (a."boardId")
+           a."boardId" AS "boardId",
+           act."key" AS "key",
+           act."kind" AS "kind",
+           act."name" AS "name",
+           act."workspaceKey" AS "workspaceKey",
+           act."metadata" AS "metadata"
+    FROM "Artifact" a
+    JOIN "Version" v ON v."artifactId" = a."id"
+    JOIN "Actor" act ON act."id" = v."publisherId"
+    WHERE a."boardId" = ANY(${boardIds}::text[]) AND a."deletedAt" IS NULL
+    ORDER BY a."boardId", v."createdAt" DESC, v."id" DESC`;
+  return resolveBoardOwners(rows, agents);
+}
 
 /** Artifact counts and live bytes (non-purged versions) per board. */
 export async function boardStats(
@@ -61,12 +189,15 @@ export async function presentBoard(
   deps: Pick<Deps, "settings">,
   board: Board,
   stats: BoardStats | undefined,
+  owner: BoardOwner | null = null,
 ): Promise<BoardSummary> {
   const expiresAt = await boardExpiry(deps, board);
   return {
     id: board.id,
     slug: board.slug,
     title: board.title,
+    description: board.description,
+    owner,
     revision: board.revision,
     keep: board.keep,
     createdAt: iso(board.createdAt),

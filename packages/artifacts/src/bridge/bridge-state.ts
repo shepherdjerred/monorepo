@@ -300,6 +300,15 @@ export function createBridgeState(options: {
     }
   }
 
+  function flushAllForms(): void {
+    if ("querySelectorAll" in document) {
+      for (const node of document.querySelectorAll(STATE_FORM_SELECTOR)) {
+        if (node instanceof HTMLFormElement) pendingForms.add(node);
+      }
+    }
+    flushPendingForms();
+  }
+
   function installApi(): void {
     const stateApi = Object.freeze({
       get: () => clonePlainObject(stateData),
@@ -324,7 +333,7 @@ export function createBridgeState(options: {
       },
       submit(submitOptions?: { readonly summary?: string }): void {
         announceReady();
-        flushPendingForms();
+        flushAllForms();
         const raw = submitOptions?.summary?.trim();
         sendSubmit(
           raw !== undefined && raw !== ""

@@ -1,4 +1,5 @@
-import { State, Tabs } from "@shepherdjerred/console-ui";
+import { Tabs } from "@shepherdjerred/console-ui";
+import { MessageCircleIcon } from "lucide-react";
 import { useState } from "react";
 import type { ThreadView } from "@shepherdjerred/artifacts/procedures";
 import { useWaiters, usePending } from "#client/data/queries.ts";
@@ -132,7 +133,19 @@ export function ThreadList({
         ) : null}
       </div>
       {shown.length === 0 ? (
-        <State kind="empty">{empty}</State>
+        <div className="ar-threads-empty" role="status">
+          <span className="ar-threads-empty-icon" aria-hidden="true">
+            <MessageCircleIcon size={16} strokeWidth={1.75} />
+          </span>
+          <p className="ar-threads-empty-title">
+            {filter === "open"
+              ? "No open comments"
+              : filter === "resolved"
+                ? "No resolved comments"
+                : "No comments yet"}
+          </p>
+          <p className="ar-threads-empty-copy">{empty}</p>
+        </div>
       ) : (
         <ul className="ar-threads" aria-label="Threads">
           {shown.map((thread) => (

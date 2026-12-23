@@ -15,7 +15,7 @@ import { useArrangeKeys } from "./arrange/use-keys.ts";
 import { useArrangeSessions } from "./arrange/use-sessions.ts";
 import { screenToWorld, type Camera, type WorldRect } from "./camera.ts";
 import { CanvasFrame } from "./canvas-frame.tsx";
-import type { Tap, Tool } from "./gestures.ts";
+import { isDrawTool, type Tap, type Tool } from "./gestures.ts";
 import {
   readingOrder,
   type CanvasFrameModel,
@@ -25,7 +25,6 @@ import { MIN_LOAD_BUTTON_SCALE } from "./placeholder.tsx";
 import { commentTool, drawingTools, pointerTools } from "./toolbar.tsx";
 import { CanvasOverlay } from "./canvas-overlay.tsx";
 import { NoteWorld } from "./notes/note-parts.tsx";
-import { isDrawTool } from "./gestures.ts";
 import { useNotes } from "./notes/use-notes.ts";
 import { useCanvasCamera } from "./use-camera.ts";
 import { useCanvasKeys } from "./use-canvas-keys.ts";
@@ -68,7 +67,10 @@ export type CanvasProps = {
   readonly data: Pick<BoardData, "index" | "artifacts">;
   readonly pins: readonly CanvasPin[];
   readonly selectedThreadId: string | null;
-  readonly onSelectThread: (threadId: string | null) => void;
+  readonly onSelectThread: (
+    threadId: string | null,
+    options?: { readonly expandIfCollapsed?: boolean },
+  ) => void;
   /** Pixels on the right that the open comments panel covers. */
   readonly rightInset: number;
 };
@@ -113,16 +115,8 @@ export function Canvas({
   const dropLive = useCallback(() => {
     setActiveId(null);
   }, []);
-  const {
-    tool,
-    commentMode,
-    selectTool,
-    handTool,
-    pickTool,
-    toggleHand,
-    toggleComment,
-    leaveComment,
-  } = useToolModes({ placement: dropPlacement, live: dropLive });
+  const tools = useToolModes({ placement: dropPlacement, live: dropLive });
+  const { tool, commentMode } = tools;
   const [marquee, setMarquee] = useState<WorldRect | null>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [tick, setTick] = useState(0);
@@ -140,8 +134,8 @@ export function Canvas({
     activeId,
   });
 
-  const leaveCommentRef = useRef(leaveComment);
-  leaveCommentRef.current = leaveComment;
+  const leaveCommentRef = useRef(tools.leaveComment);
+  leaveCommentRef.current = tools.leaveComment;
   const latest = useRef({ commentMode, activeId, byId, tool });
   latest.current = { commentMode, activeId, byId, tool };
 
@@ -186,7 +180,7 @@ export function Canvas({
     controller,
     frames: byId,
     tool,
-    selectTool,
+    selectTool: tools.selectTool,
   });
   const selectionRef = useRef(selection);
   selectionRef.current = selection;
@@ -284,7 +278,7 @@ export function Canvas({
       {
         onSuccess: (thread) => {
           setPlacement(null);
-          onSelectThread(thread.id);
+          onSelectThread(thread.id, { expandIfCollapsed: false });
         },
       },
     );
@@ -328,8 +322,8 @@ export function Canvas({
   const toolGroups = pointerTools({
     tool,
     commenting: commentMode,
-    onSelect: selectTool,
-    onHand: handTool,
+    onSelect: tools.selectTool,
+    onHand: tools.handTool,
   });
 
   useCanvasKeys({
@@ -339,19 +333,17 @@ export function Canvas({
     activeId,
     commentMode,
     tool,
-    selectTool,
-    pickTool,
+    selectTool: tools.selectTool,
+    pickTool: tools.pickTool,
     onEnter: () => {
       if (only !== undefined) activate(only.id);
       else if (notes.onlyNote !== undefined) notes.startEdit(notes.onlyNote.id);
     },
-    toggleHand,
-    toggleComment,
-    cancelPlacement: () => {
-      setPlacement(null);
-    },
+    toggleHand: tools.toggleHand,
+    toggleComment: tools.toggleComment,
+    cancelPlacement: dropPlacement,
     deactivate,
-    leaveComment,
+    leaveComment: tools.leaveComment,
     clearSelection: () => {
       setSelection(new Set());
     },
@@ -363,8 +355,6 @@ export function Canvas({
     (onlyNote?.note.type === "box" || onlyNote?.note.type === "sticky"
       ? onlyNote
       : undefined);
-
-  const removing = selectedFrames.map((frame) => frame.summary.title);
 
   return (
     <section
@@ -400,8 +390,17 @@ export function Canvas({
           marquee={marquee}
           toolGroups={[
             toolGroups.pointer,
-            drawingTools({ tool, commenting: commentMode, onPick: pickTool }),
-            [commentTool({ commenting: commentMode, onToggle: toggleComment })],
+            drawingTools({
+              tool,
+              commenting: commentMode,
+              onPick: tools.pickTool,
+            }),
+            [
+              commentTool({
+                commenting: commentMode,
+                onToggle: tools.toggleComment,
+              }),
+            ],
           ]}
           pins={pins}
           rects={rects}
@@ -470,9 +469,7 @@ export function Canvas({
           pane={section}
           pending={create.isPending}
           onSubmit={submitPlacement}
-          onCancel={() => {
-            setPlacement(null);
-          }}
+          onCancel={dropPlacement}
         />
       )}
       {commentMode && placement === null ? (
@@ -481,10 +478,8 @@ export function Canvas({
         </p>
       ) : null}
       <RemoveDialog
-        titles={removing}
-        frameId={
-          selectedFrames.length === 1 ? (selectedFrames[0]?.id ?? null) : null
-        }
+        titles={selectedFrames.map((frame) => frame.summary.title)}
+        frameId={only?.id ?? null}
         open={confirmRemove}
         onClose={() => {
           setConfirmRemove(false);

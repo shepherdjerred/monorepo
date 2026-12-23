@@ -4,13 +4,13 @@ import { encodeActor } from "./client.ts";
 import {
   agentApi,
   commentWithMode,
-  enterCommentMode,
   drain,
+  enterCommentMode,
   KARPATHY,
   openFocused,
   openPanel,
-  selectVersion,
   resetAndSeed,
+  selectVersion,
   sharedFixtures,
 } from "./review-setup.ts";
 import { publishFixture, type SeededBoards } from "./seed.ts";
@@ -50,12 +50,9 @@ test.describe("inbox", () => {
     await expect(rows).toHaveCount(1);
     await demo.getByRole("button", { name: "Kept" }).click();
 
-    // Archive confirms first and says when the files go.
     await page.getByRole("radio", { name: /^Active/u }).click();
-    await rows
-      .filter({ hasText: "Concepts" })
-      .getByRole("button", { name: "Archive" })
-      .click();
+    const concepts = rows.filter({ hasText: "Concepts" });
+    await concepts.getByRole("button", { name: "Archive" }).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toContainText("7 days");
     await dialog.getByRole("button", { name: "Cancel" }).click();
@@ -97,6 +94,7 @@ test.describe("pdf", () => {
     await commentWithMode(page, "The heading on page two is too small");
 
     await expect(page.getByTestId("pin")).toHaveText("1");
+    await openPanel(page);
     await expect(page.getByTestId("delivery-chip")).toHaveText("Queued");
 
     const claim = await agentApi(baseURL).feedback.claim.mutate({
@@ -217,7 +215,7 @@ test.describe("html frames", () => {
     );
     await commentWithMode(page, "Version one needs a logo");
     await expect(page.getByTestId("pin")).toHaveCount(1);
-    // Viewing the version it was opened on: no badge, no "View on v1".
+    await openPanel(page);
     const onV1 = page
       .getByTestId("thread")
       .filter({ hasText: "Version one needs a logo" });
@@ -440,37 +438,30 @@ test.describe("threads", () => {
     const artifactId = seeded.demo.webm.artifactId;
     await openFocused(page, artifactId);
     await openPanel(page);
-    // The breadcrumb names the board by its title, not its slug.
     await expect(page.locator(".ar-fnav-crumb")).toHaveText("Demo board");
-    await expect(page.getByTestId("waiting")).toHaveText(/No agent waiting/u);
+    const waiting = page.getByTestId("waiting");
+    await expect(waiting).toHaveText(/No agent waiting/u);
 
     await page.getByLabel("General comment").fill("Audio is missing");
-    await page
-      .getByRole("button", { name: "Comment", exact: true })
-      .last()
-      .click();
-    await expect(page.getByTestId("waiting")).toHaveText(/1 queued/u);
+    const commentBtn = page.getByRole("button", {
+      name: "Comment",
+      exact: true,
+    });
+    await commentBtn.last().click();
+    await expect(waiting).toHaveText(/1 queued/u);
 
+    const url = `${String(baseURL)}/api/feedback/stream?artifact=${artifactId}`;
     const controller = new AbortController();
-    const stream = await fetch(
-      `${String(baseURL)}/api/feedback/stream?artifact=${artifactId}`,
-      {
-        headers: { [ACTOR_HEADER]: encodeActor(KARPATHY) },
-        signal: controller.signal,
-      },
-    );
+    const headers = { [ACTOR_HEADER]: encodeActor(KARPATHY) };
+    const stream = await fetch(url, { headers, signal: controller.signal });
     expect(stream.status).toBe(200);
-    // A stream nobody reads is dropped; an agent's `wait` reads it.
     void drain(stream.body);
-    // The stream's connect wakes the page; the 60 s poll is only a fallback.
-    await expect(page.getByTestId("waiting")).toHaveText("karpathy waiting", {
-      timeout: 5000,
-    });
+    const waitOpts = { timeout: 5000 };
+    await expect(waiting).toHaveText("karpathy waiting", waitOpts);
 
-    const claim = await api.feedback.claim.mutate({
-      scope: { type: "artifact", artifactId },
-    });
-    const item = claim.items[0];
+    const scope = { type: "artifact" as const, artifactId };
+    const { items } = await api.feedback.claim.mutate({ scope });
+    const item = items[0];
     if (item === undefined) throw new Error("nothing to claim");
     await api.feedback.ack.mutate({ commentIds: [item.comment.id] });
     await api.threads.reply.mutate({
@@ -480,9 +471,6 @@ test.describe("threads", () => {
     });
     await expect(page.getByTestId("delivery-chip")).toHaveText("Replied");
     controller.abort();
-    // Closing the stream is announced too: the header does not wait for the poll.
-    await expect(page.getByTestId("waiting")).toHaveText("No agent waiting", {
-      timeout: 5000,
-    });
+    await expect(waiting).toHaveText("No agent waiting", waitOpts);
   });
 });

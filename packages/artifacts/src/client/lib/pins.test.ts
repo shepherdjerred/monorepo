@@ -38,6 +38,21 @@ describe("pinsOf", () => {
     const pins = pinsOf([thread("p", { type: "frame", x: 0.1, y: 0.2 }, 1)], 2);
     expect(pins[0]?.stale).toBe(true);
   });
+
+  test("includes text anchors as placed pins", () => {
+    const pins = pinsOf(
+      [
+        thread(
+          "t",
+          { type: "text", path: "plan.md", quote: "rollout window" },
+          1,
+        ),
+      ],
+      1,
+    );
+    expect(pins).toHaveLength(1);
+    expect(pins[0]).toMatchObject({ id: "t", index: 1, stale: false });
+  });
 });
 
 describe("isOtherVersion", () => {
@@ -60,5 +75,22 @@ describe("anchorLabel", () => {
     expect(anchorLabel({ type: "page", page: 2, x: 0, y: 0 })).toBe("Page 2");
     expect(anchorLabel({ type: "time", t: 75.4 })).toBe("At 1:15");
     expect(anchorLabel({ type: "general" })).toBe("General");
+    expect(
+      anchorLabel({
+        type: "text",
+        path: "doc.md",
+        quote: "  short   quote \n here ",
+      }),
+    ).toBe("“short quote here”");
+    const longQuote =
+      "This is a substantially longer passage selected across multiple words in a Markdown document";
+    const label = anchorLabel({
+      type: "text",
+      path: "doc.md",
+      quote: longQuote,
+    });
+    expect(label.startsWith("“")).toBe(true);
+    expect(label.endsWith("…”")).toBe(true);
+    expect(label.length).toBeLessThanOrEqual(50);
   });
 });

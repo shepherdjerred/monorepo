@@ -57,6 +57,7 @@ model Board {
   id             String          @id @default(uuid())
   slug           String          @unique
   title          String
+  description    String          @default("")
   /// BoardIndex (schema 1), validated by the contract on every write.
   index          Json
   revision       Int             @default(1)

@@ -174,5 +174,80 @@ test.describe("artifacts reader overhaul @desktop", () => {
     const frame = page.frameLocator("iframe.ar-frame");
     await expect(frame.locator("#diagram svg")).toBeVisible();
     await expect(frame.locator("#zoom-controls")).toBeVisible();
+    // Viewport width presets are hidden for diagrams (only shown on web demos with a viewport).
+    await expect(
+      page.getByRole("radiogroup", { name: "Viewport width" }),
+    ).toHaveCount(0);
+  });
+});
+
+test.describe("markdown text-selection comments @desktop", () => {
+  test("selecting text in Markdown opens a Comment button, renders a non-mutating highlight, and shows the quote", async ({
+    page,
+    baseURL,
+  }) => {
+    if (baseURL === undefined) throw new Error("baseURL is required");
+    const doc = `# Design Proposal
+
+We should replace the stacked floating controls with a single flush bottom dock so prose is never covered.
+
+Second paragraph for context.
+`;
+    const mdPath = await tempDir.write("selection-comments.md", doc);
+    const published = await publishFixture(baseURL, {
+      board: "text-selection-test",
+      title: "Design Proposal",
+      entryPath: "proposal.md",
+      files: [
+        { path: "proposal.md", absPath: mdPath, mediaType: "text/markdown" },
+      ],
+    });
+
+    await openFocused(page, published.artifactId);
+    const paragraph = page
+      .locator(".ar-md p")
+      .filter({ hasText: "single flush bottom dock" });
+    await expect(paragraph).toBeVisible();
+
+    // Select a phrase inside the paragraph via DOM Range + mouseup.
+    await paragraph.evaluate((el) => {
+      const textNode = el.firstChild;
+      if (textNode === null || textNode.nodeType !== Node.TEXT_NODE) {
+        throw new Error("expected text node");
+      }
+      const content = textNode.textContent ?? "";
+      const start = content.indexOf("single flush bottom dock");
+      const range = document.createRange();
+      range.setStart(textNode, start);
+      range.setEnd(textNode, start + "single flush bottom dock".length);
+      const selection = globalThis.getSelection();
+      selection?.removeAllRanges();
+      selection?.addRange(range);
+      document.dispatchEvent(new Event("selectionchange"));
+      el.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+    });
+
+    const commentBtn = page.getByTestId("selection-comment-btn");
+    await expect(commentBtn).toBeVisible();
+    await commentBtn.click();
+
+    const composer = page.getByTestId("placement-composer");
+    await expect(composer).toBeVisible();
+    await composer.getByRole("textbox").fill("Love this direction");
+    await composer.getByRole("button", { name: "Comment" }).click();
+
+    await expect(page.getByTestId("thread-quote")).toContainText(
+      "single flush bottom dock",
+    );
+    await expect(page.getByTestId("text-highlight").first()).toBeVisible();
+
+    // Highlight survives a reload and selects the thread when clicked.
+    await page.reload();
+    const highlight = page.getByTestId("text-highlight").first();
+    await expect(highlight).toBeVisible();
+    await highlight.click();
+    await expect(
+      page.getByTestId("thread").filter({ hasText: "Love this direction" }),
+    ).toHaveAttribute("data-selected", "true");
   });
 });

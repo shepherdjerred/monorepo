@@ -55,18 +55,27 @@ export function useArrangeKeys({
 
   useEffect(() => {
     function onKey(event: KeyboardEvent): void {
-      if (event.key.toLowerCase() !== "z" || event.altKey) return;
-      if (!(event.metaKey || event.ctrlKey) || event.isComposing) return;
+      if (event.altKey || event.isComposing) return;
+      if (!(event.metaKey || event.ctrlKey)) return;
+      const isZ =
+        event.key.toLowerCase() === "z" ||
+        (event.ctrlKey && event.key === "\u{1A}");
+      if (!isZ) return;
       // In a text field Mod+Z is the field's own undo.
       if (isTypingTarget(event.target)) return;
-      if (document.querySelector("dialog[open]") !== null) return;
+      if (
+        document.querySelector(
+          'dialog[open], [role="dialog"][data-open]:not([data-ending-style]):not([data-closed])',
+        ) !== null
+      )
+        return;
       event.preventDefault();
       if (event.shiftKey) redo();
       else undo();
     }
-    document.addEventListener("keydown", onKey);
+    globalThis.addEventListener("keydown", onKey, true);
     return () => {
-      document.removeEventListener("keydown", onKey);
+      globalThis.removeEventListener("keydown", onKey, true);
     };
   }, [undo, redo]);
 }

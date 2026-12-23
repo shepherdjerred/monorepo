@@ -1,6 +1,7 @@
 import type { MaintenanceCleanupOutput } from "#shared/procedures.ts";
 import { transact } from "#infrastructure/database.ts";
 import { logEvent, reportError } from "#infrastructure/log.ts";
+import type { MultipartUploadCursor } from "#infrastructure/object-store.ts";
 import { recordEvents } from "./events.ts";
 import type { Deps } from "./types.ts";
 
@@ -52,10 +53,179 @@ async function queryMaintenanceGauges(deps: Deps) {
   };
 }
 
+/**
+ * Drops a board's content: the manifest rows of every version and the
+ * upload records that name the same blobs. Threads, comments, versions and
+ * the index stay, so feedback history survives. Blobs go later.
+ */
+async function purgeBoard(
+  deps: Deps,
+  boardId: string,
+  actorId: string,
+  due: { archivedBefore: Date; idleBefore: Date },
+): Promise<boolean> {
+  const purged = await transact(deps.db, async (tx) => {
+    await tx.$queryRaw`SELECT "id" FROM "Board" WHERE "id" = ${boardId} FOR UPDATE`;
+    const board = await tx.board.findUnique({ where: { id: boardId } });
+    if (board === null || board.keep || board.expiredAt !== null) return null;
+    // A publish or unarchive may have landed between selecting the candidate
+    // and taking the lock; only a board that is still due loses its content.
+    const archiveDue =
+      board.archivedAt !== null && board.archivedAt <= due.archivedBefore;
+    const idleDue = board.lastActivityAt <= due.idleBefore;
+    if (!archiveDue && !idleDue) return null;
+    const versions = await tx.version.findMany({
+      where: { artifact: { boardId } },
+      select: { id: true },
+    });
+    const ids = versions.map((version) => version.id);
+    await tx.versionFile.deleteMany({ where: { versionId: { in: ids } } });
+    await tx.uploadFile.deleteMany({
+      where: { upload: { boardId, committedVersionId: { not: null } } },
+    });
+    await tx.version.updateMany({
+      where: { id: { in: ids }, purgedAt: null },
+      data: { purgedAt: deps.now() },
+    });
+    await tx.board.update({
+      where: { id: boardId },
+      data: { expiredAt: deps.now() },
+    });
+    await recordEvents(tx, [
+      {
+        boardId,
+        kind: "board.purged",
+        entityId: boardId,
+        actorId,
+        requestId: "maintenance",
+      },
+    ]);
+    return ids;
+  });
+  if (purged === null) return false;
+  for (const id of purged) deps.tokens.invalidateVersion(id);
+  return true;
+}
+
+async function purgeBoards(
+  deps: Deps,
+  actorId: string,
+): Promise<{ count: number; more: boolean }> {
+  const now = deps.now().getTime();
+  const [idleDays, graceDays] = await Promise.all([
+    deps.settings.value("boardIdleDays"),
+    deps.settings.value("archiveGraceDays"),
+  ]);
+  const cutoffs = {
+    archivedBefore: new Date(now - graceDays * DAY_MS),
+    idleBefore: new Date(now - idleDays * DAY_MS),
+  };
+  const due = await deps.db.board.findMany({
+    where: {
+      keep: false,
+      expiredAt: null,
+      OR: [
+        { archivedAt: { not: null, lte: cutoffs.archivedBefore } },
+        { lastActivityAt: { lte: cutoffs.idleBefore } },
+      ],
+    },
+    select: { id: true },
+    take: BOARD_BATCH,
+  });
+  let count = 0;
+  for (const board of due)
+    if (await purgeBoard(deps, board.id, actorId, cutoffs)) count += 1;
+  return { count, more: due.length === BOARD_BATCH };
+}
+
+/** Locks the blob row, re-checks references, deletes the row, then the object. */
+async function deleteBlob(deps: Deps, sha256: string): Promise<boolean> {
+  const storageKey = await transact(deps.db, async (tx) => {
+    const rows = await tx.$queryRaw<{ storageKey: string }[]>`
+      SELECT "storageKey" FROM "Blob" WHERE "sha256" = ${sha256} FOR UPDATE`;
+    const blob = rows[0];
+    if (blob === undefined) return null;
+    const referenced = await tx.$queryRaw<{ n: number }[]>`
+      SELECT (
+        (SELECT COUNT(*) FROM "VersionFile" WHERE "sha256" = ${sha256}) +
+        (SELECT COUNT(*) FROM "UploadFile" WHERE "sha256" = ${sha256}) +
+        (SELECT COUNT(*) FROM "Version" WHERE "posterSha256" = ${sha256})
+      )::int AS "n"`;
+    if ((referenced[0]?.n ?? 0) > 0) return null;
+    await tx.blob.delete({ where: { sha256 } });
+    return blob.storageKey;
+  });
+  if (storageKey === null) return false;
+  await deps.store.delete(storageKey);
+  return true;
+}
+
+async function deleteBlobs(
+  deps: Deps,
+): Promise<{ count: number; more: boolean }> {
+  const grace = await deps.settings.value("blobGraceHours");
+  const cutoff = new Date(deps.now().getTime() - grace * HOUR_MS);
+  const unreferenced = await deps.db.$queryRaw<{ sha256: string }[]>`
+    SELECT b."sha256" FROM "Blob" b
+    WHERE b."createdAt" < ${cutoff}
+      AND NOT EXISTS (SELECT 1 FROM "VersionFile" f WHERE f."sha256" = b."sha256")
+      AND NOT EXISTS (SELECT 1 FROM "UploadFile" u WHERE u."sha256" = b."sha256")
+      AND NOT EXISTS (SELECT 1 FROM "Version" v WHERE v."posterSha256" = b."sha256")
+    ORDER BY b."createdAt"
+    LIMIT ${BLOB_BATCH}`;
+  let count = 0;
+  for (const row of unreferenced) {
+    try {
+      if (await deleteBlob(deps, row.sha256)) count += 1;
+    } catch (error) {
+      reportError(error, "artifacts_blob_delete_failed");
+    }
+  }
+  return { count, more: unreferenced.length === BLOB_BATCH };
+}
+
+/**
+ * Aborts incomplete multipart uploads older than the blob grace so an
+ * interrupted upload does not leak parts in SeaweedFS. Pages across runs.
+ */
+async function abortStaleMultipartUploads(
+  deps: Deps,
+  cursor: MultipartUploadCursor | null,
+): Promise<{
+  count: number;
+  more: boolean;
+  nextCursor: MultipartUploadCursor | null;
+}> {
+  const grace = await deps.settings.value("blobGraceHours");
+  const cutoff = new Date(deps.now().getTime() - grace * HOUR_MS);
+  const page = await deps.store.listMultipartUploads(
+    "objects/",
+    cursor,
+    ORPHAN_PAGE,
+  );
+  let count = 0;
+  for (const upload of page.uploads) {
+    if (upload.initiated >= cutoff) continue;
+    try {
+      await deps.store.abortMultipartUpload(upload.key, upload.uploadId);
+      count += 1;
+    } catch (error) {
+      reportError(error, "artifacts_multipart_abort_failed");
+    }
+  }
+  return {
+    count,
+    more: page.truncated,
+    nextCursor: page.truncated ? page.nextCursor : null,
+  };
+}
+
 export function createMaintenance(deps: Deps) {
   const { db } = deps;
   /** Where the next orphan sweep resumes; null starts over. */
   let orphanCursor: string | null = null;
+  /** Where the next multipart upload sweep resumes; null starts over. */
+  let multipartCursor: MultipartUploadCursor | null = null;
 
   async function systemActorId() {
     const actor = await db.actor.upsert({
@@ -76,133 +246,6 @@ export function createMaintenance(deps: Deps) {
       where: { id: { in: expired.map((session) => session.id) } },
     });
     return { count: result.count, more: expired.length === SESSION_BATCH };
-  }
-
-  /**
-   * Drops a board's content: the manifest rows of every version and the
-   * upload records that name the same blobs. Threads, comments, versions and
-   * the index stay, so feedback history survives. Blobs go later.
-   */
-  async function purgeBoard(
-    boardId: string,
-    actorId: string,
-    due: { archivedBefore: Date; idleBefore: Date },
-  ): Promise<boolean> {
-    const purged = await transact(db, async (tx) => {
-      await tx.$queryRaw`SELECT "id" FROM "Board" WHERE "id" = ${boardId} FOR UPDATE`;
-      const board = await tx.board.findUnique({ where: { id: boardId } });
-      if (board === null || board.keep || board.expiredAt !== null) return null;
-      // A publish or unarchive may have landed between selecting the candidate
-      // and taking the lock; only a board that is still due loses its content.
-      const archiveDue =
-        board.archivedAt !== null && board.archivedAt <= due.archivedBefore;
-      const idleDue = board.lastActivityAt <= due.idleBefore;
-      if (!archiveDue && !idleDue) return null;
-      const versions = await tx.version.findMany({
-        where: { artifact: { boardId } },
-        select: { id: true },
-      });
-      const ids = versions.map((version) => version.id);
-      await tx.versionFile.deleteMany({ where: { versionId: { in: ids } } });
-      await tx.uploadFile.deleteMany({
-        where: { upload: { boardId, committedVersionId: { not: null } } },
-      });
-      await tx.version.updateMany({
-        where: { id: { in: ids }, purgedAt: null },
-        data: { purgedAt: deps.now() },
-      });
-      await tx.board.update({
-        where: { id: boardId },
-        data: { expiredAt: deps.now() },
-      });
-      await recordEvents(tx, [
-        {
-          boardId,
-          kind: "board.purged",
-          entityId: boardId,
-          actorId,
-          requestId: "maintenance",
-        },
-      ]);
-      return ids;
-    });
-    if (purged === null) return false;
-    for (const id of purged) deps.tokens.invalidateVersion(id);
-    return true;
-  }
-
-  async function purgeBoards(
-    actorId: string,
-  ): Promise<{ count: number; more: boolean }> {
-    const now = deps.now().getTime();
-    const [idleDays, graceDays] = await Promise.all([
-      deps.settings.value("boardIdleDays"),
-      deps.settings.value("archiveGraceDays"),
-    ]);
-    const cutoffs = {
-      archivedBefore: new Date(now - graceDays * DAY_MS),
-      idleBefore: new Date(now - idleDays * DAY_MS),
-    };
-    const due = await db.board.findMany({
-      where: {
-        keep: false,
-        expiredAt: null,
-        OR: [
-          { archivedAt: { not: null, lte: cutoffs.archivedBefore } },
-          { lastActivityAt: { lte: cutoffs.idleBefore } },
-        ],
-      },
-      select: { id: true },
-      take: BOARD_BATCH,
-    });
-    let count = 0;
-    for (const board of due)
-      if (await purgeBoard(board.id, actorId, cutoffs)) count += 1;
-    return { count, more: due.length === BOARD_BATCH };
-  }
-
-  /** Locks the blob row, re-checks references, deletes the row, then the object. */
-  async function deleteBlob(sha256: string): Promise<boolean> {
-    const storageKey = await transact(db, async (tx) => {
-      const rows = await tx.$queryRaw<{ storageKey: string }[]>`
-        SELECT "storageKey" FROM "Blob" WHERE "sha256" = ${sha256} FOR UPDATE`;
-      const blob = rows[0];
-      if (blob === undefined) return null;
-      const referenced = await tx.$queryRaw<{ n: number }[]>`
-        SELECT (
-          (SELECT COUNT(*) FROM "VersionFile" WHERE "sha256" = ${sha256}) +
-          (SELECT COUNT(*) FROM "UploadFile" WHERE "sha256" = ${sha256}) +
-          (SELECT COUNT(*) FROM "Version" WHERE "posterSha256" = ${sha256})
-        )::int AS "n"`;
-      if ((referenced[0]?.n ?? 0) > 0) return null;
-      await tx.blob.delete({ where: { sha256 } });
-      return blob.storageKey;
-    });
-    if (storageKey === null) return false;
-    await deps.store.delete(storageKey);
-    return true;
-  }
-
-  async function deleteBlobs(): Promise<{ count: number; more: boolean }> {
-    const grace = await deps.settings.value("blobGraceHours");
-    const cutoff = new Date(deps.now().getTime() - grace * HOUR_MS);
-    const unreferenced = await db.$queryRaw<{ sha256: string }[]>`
-      SELECT b."sha256" FROM "Blob" b
-      WHERE b."createdAt" < ${cutoff}
-        AND NOT EXISTS (SELECT 1 FROM "VersionFile" f WHERE f."sha256" = b."sha256")
-        AND NOT EXISTS (SELECT 1 FROM "UploadFile" u WHERE u."sha256" = b."sha256")
-        AND NOT EXISTS (SELECT 1 FROM "Version" v WHERE v."posterSha256" = b."sha256")
-      ORDER BY b."createdAt"
-      LIMIT ${BLOB_BATCH}`;
-    let count = 0;
-    for (const row of unreferenced) {
-      try {
-        if (await deleteBlob(row.sha256)) count += 1;
-      } catch (error) {
-        reportError(error, "artifacts_blob_delete_failed");
-      }
-    }
-    return { count, more: unreferenced.length === BLOB_BATCH };
   }
 
   /**
@@ -253,14 +296,17 @@ export function createMaintenance(deps: Deps) {
           purgedBoards: 0,
           deletedBlobs: 0,
           deletedOrphans: 0,
+          abortedMultipartUploads: 0,
           prunedEvents: 0,
           more: false,
         };
       const actorId = await systemActorId();
       const sessions = await expireSessions();
-      const boards = await purgeBoards(actorId);
-      const blobs = await deleteBlobs();
+      const boards = await purgeBoards(deps, actorId);
+      const blobs = await deleteBlobs(deps);
       const orphans = await sweepOrphans();
+      const multipart = await abortStaleMultipartUploads(deps, multipartCursor);
+      multipartCursor = multipart.nextCursor;
       const events = await pruneEvents();
       const result: MaintenanceCleanupOutput = {
         status: "ok",
@@ -268,12 +314,14 @@ export function createMaintenance(deps: Deps) {
         purgedBoards: boards.count,
         deletedBlobs: blobs.count,
         deletedOrphans: orphans.count,
+        abortedMultipartUploads: multipart.count,
         prunedEvents: events.count,
         more:
           sessions.more ||
           boards.more ||
           blobs.more ||
           orphans.more ||
+          multipart.more ||
           events.more,
       };
       // The scrape reads this row, so the gauge survives a restart.
@@ -292,6 +340,7 @@ export function createMaintenance(deps: Deps) {
         purgedBoards: result.purgedBoards,
         deletedBlobs: result.deletedBlobs,
         deletedOrphans: result.deletedOrphans,
+        abortedMultipartUploads: result.abortedMultipartUploads,
         prunedEvents: result.prunedEvents,
         more: result.more,
       });

@@ -1,8 +1,25 @@
 import { AlertTriangleIcon } from "lucide-react";
 import { useEffect, useId, useMemo } from "react";
+import type { StateJsonValue, StateObject } from "#shared/state.ts";
 import type { ViewerStateBridge } from "#client/viewers/types.ts";
 import { DecisionFieldRow } from "./decision-fields.tsx";
-import { parseDecisionBlock } from "#shared/decision.ts";
+import { parseDecisionBlock, type DecisionField } from "#shared/decision.ts";
+
+export function buildDecisionDefaults(
+  fields: readonly DecisionField[],
+): StateObject {
+  const entries: [string, StateJsonValue][] = [];
+  for (const field of fields) {
+    const def = field.defaultValue;
+    if (def !== undefined) {
+      const value: StateJsonValue = typeof def === "object" ? [...def] : def;
+      entries.push([field.name, value]);
+    } else if (field.type === "checkbox" && field.options.length === 0) {
+      entries.push([field.name, false]);
+    }
+  }
+  return Object.fromEntries(entries);
+}
 
 function DecisionHeader({
   title,
@@ -54,11 +71,15 @@ export function DecisionBlock({
 }): React.JSX.Element {
   const idPrefix = useId();
   const parsed = useMemo(() => parseDecisionBlock(code), [code]);
+  const defaults = useMemo(
+    () => (parsed.ok ? buildDecisionDefaults(parsed.spec.fields) : {}),
+    [parsed],
+  );
   const onInteractive = state?.onInteractive;
 
   useEffect(() => {
-    if (parsed.ok) onInteractive?.();
-  }, [parsed.ok, onInteractive]);
+    if (parsed.ok) onInteractive?.({ trusted: true, defaults });
+  }, [parsed.ok, onInteractive, defaults]);
 
   const flashClass = deltaFlash ? " ar-md-delta-flash" : "";
   const flashAttr = deltaFlash ? "true" : undefined;
@@ -104,7 +125,11 @@ export function DecisionBlock({
             raw={data[field.name]}
             disabled={disabled}
             onCommit={(next) => {
-              state?.onPatch("patch", { [field.name]: next });
+              state?.onPatch("patch", {
+                ...defaults,
+                ...data,
+                [field.name]: next,
+              });
             }}
           />
         ))}

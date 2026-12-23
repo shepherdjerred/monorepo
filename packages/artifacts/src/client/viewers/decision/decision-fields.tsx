@@ -209,7 +209,7 @@ function ChoiceField({
     const checked = readBoolean(raw, field.defaultValue);
     return (
       <div className="ar-decision-field">
-        <label className="ar-decision-check">
+        <label className="ar-decision-check" data-selected={checked}>
           <input
             type="checkbox"
             name={field.name}
@@ -253,7 +253,11 @@ function ChoiceField({
           {field.options.map((option) => {
             const checked = current.includes(option.value);
             return (
-              <label key={option.value} className="ar-decision-opt">
+              <label
+                key={option.value}
+                className="ar-decision-opt"
+                data-selected={checked}
+              >
                 <input
                   type="checkbox"
                   name={field.name}

@@ -111,7 +111,7 @@ test.describe("floating comments panel", () => {
   );
 
   test(
-    "clicking a pin, or placing a comment, expands the panel on the thread",
+    "clicking a pin expands the panel, while placing a comment while collapsed stays collapsed and updates the pill count",
     { tag: "@desktop" },
     async ({ page, baseURL }) => {
       const api = agentApi(baseURL);
@@ -142,7 +142,7 @@ test.describe("floating comments panel", () => {
       await expect(thread).toBeInViewport();
       await expect(thread).toHaveAttribute("data-selected", "true");
 
-      // Collapse, then place a new board comment: it opens on the new thread.
+      // Collapse, then place a new board comment: panel stays collapsed and pill updates to 2.
       await toggle(page).click();
       await expect(panel).toHaveCount(0);
       await page.keyboard.press("c");
@@ -152,10 +152,40 @@ test.describe("floating comments panel", () => {
       const composer = page.getByTestId("placement-composer");
       await composer.getByRole("textbox").fill("A fresh one");
       await composer.getByRole("button", { name: "Comment" }).click();
-      await expect(page.getByTestId("comments-panel")).toBeVisible();
+      await expect(page.getByTestId("comments-panel")).toHaveCount(0);
+      await expect(toggle(page)).toContainText("2");
+      await toggle(page).click();
       await expect(
         page.getByTestId("thread").filter({ hasText: "A fresh one" }),
       ).toBeInViewport();
+    },
+  );
+
+  test(
+    "focused view docks the comments panel flush to the right edge and supports drag-resizing",
+    { tag: "@desktop" },
+    async ({ page }) => {
+      await openFocused(page, seeded.demo.png.artifactId);
+      const panel = page.getByTestId("comments-panel");
+      await expect(panel).toBeVisible();
+      await expect(panel).toHaveAttribute("data-variant", "docked");
+      const box = await panel.boundingBox();
+      const viewport = page.viewportSize();
+      if (box === null || viewport === null) throw new Error("no boxes");
+      expect(box.y).toBeCloseTo(0, 0);
+      expect(viewport.width - (box.x + box.width)).toBeCloseTo(0, 0);
+      expect(box.height).toBeCloseTo(viewport.height, 0);
+
+      // Keyboard resize via the separator handle persists width and double-click resets it.
+      const handle = page.getByTestId("panel-resize-handle");
+      await handle.focus();
+      await page.keyboard.press("ArrowLeft");
+      await page.keyboard.press("ArrowLeft");
+      const wider = await panel.boundingBox();
+      expect(wider?.width ?? 0).toBeGreaterThan(box.width);
+      await handle.dblclick();
+      const reset = await panel.boundingBox();
+      expect(reset?.width ?? 0).toBeCloseTo(360, 0);
     },
   );
 
@@ -224,12 +254,21 @@ test.describe("floating nav", () => {
       .getByRole("button", { name: /switch app/u });
     await page.goto("/b/concepts");
     await expect(page.getByTestId("floating-nav")).toBeVisible();
-    await expect(navSwitcher).toHaveCount(1);
-    if (!isMobile) await expect(rail).toBeVisible();
+    if (isMobile) {
+      // Mobile PhoneNav already provides the app switcher; FloatingNav hides its duplicate.
+      await expect(navSwitcher).toBeHidden();
+    } else {
+      await expect(navSwitcher).toBeVisible();
+      await expect(rail).toBeVisible();
+    }
     await openFocused(page, seeded.demo.png.artifactId);
     await expect(page.getByTestId("floating-nav")).toBeVisible();
-    await expect(navSwitcher).toHaveCount(1);
-    if (!isMobile) await expect(rail).toBeVisible();
+    if (isMobile) {
+      await expect(navSwitcher).toBeHidden();
+    } else {
+      await expect(navSwitcher).toBeVisible();
+      await expect(rail).toBeVisible();
+    }
     await page.goto("/");
     await expect(navSwitcher).toHaveCount(0);
     await expect(page.getByTestId("floating-nav")).toHaveCount(0);
@@ -240,7 +279,7 @@ test.describe("floating nav", () => {
     if (!isMobile) await expect(rail).toBeVisible();
   });
 
-  test("the canvas is full-bleed inside the workspace; the focused viewer starts below the pill", async ({
+  test("the canvas is full-bleed inside the workspace; the focused viewer starts below the pill and never clips below the viewport", async ({
     page,
     isMobile,
   }) => {
@@ -252,9 +291,19 @@ test.describe("floating nav", () => {
       .getByRole("region", { name: "Artifact" })
       .boundingBox();
     const pill = await page.getByTestId("floating-nav").boundingBox();
+    const viewport = page.viewportSize();
     expect(pane?.y).toBeGreaterThanOrEqual(
       (pill?.y ?? 0) + (pill?.height ?? 0),
     );
+    if (pane !== null && viewport !== null) {
+      expect(pane.y + pane.height).toBeLessThanOrEqual(viewport.height + 1);
+    }
+    const dock = await page
+      .getByRole("toolbar", { name: "Viewer tools" })
+      .boundingBox();
+    if (dock !== null && viewport !== null) {
+      expect(dock.y + dock.height).toBeLessThanOrEqual(viewport.height + 1);
+    }
   });
 
   test("the nav pill keeps the workspace switcher and Inbox, and the heading is the board title", async ({
@@ -266,11 +315,8 @@ test.describe("floating nav", () => {
     await expect(
       page.getByRole("heading", { name: "Concepts", level: 1 }),
     ).toBeVisible();
-    await expect(
-      nav.getByRole("button", { name: /switch app/u }),
-    ).toBeVisible();
     if (isMobile) {
-      // The phone keeps the mark, the title and an overflow button.
+      // The phone keeps the title and an overflow button (PhoneNav holds the app switcher).
       await expect(nav.getByRole("link", { name: "Inbox" })).toBeHidden();
       await nav.getByRole("button", { name: "More" }).click();
       const menu = page.getByRole("menu");
@@ -284,6 +330,9 @@ test.describe("floating nav", () => {
       await nav.getByRole("button", { name: "More" }).click();
       await page.getByRole("menuitem", { name: "Inbox" }).click();
     } else {
+      await expect(
+        nav.getByRole("button", { name: /switch app/u }),
+      ).toBeVisible();
       await nav.getByRole("link", { name: "List view" }).click();
       await expect(page).toHaveURL(/\/b\/concepts\/outline/u);
       await page.goBack();

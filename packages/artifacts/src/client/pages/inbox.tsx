@@ -1,42 +1,31 @@
 import {
   Button,
-  Chip,
   Dialog,
   DialogClose,
   HeaderBar,
+  SearchField,
   State,
   Tabs,
+  useSearchShortcut,
 } from "@shepherdjerred/console-ui";
-import { ArchiveIcon, ArchiveRestoreIcon, PinIcon } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
-  RouterLink,
   useRouteSearch,
   useSearchUpdate,
 } from "@shepherdjerred/console-client";
 import type { InboxBoard } from "#client/data/api.ts";
-import { useArchive, useSetKeep } from "#client/data/mutations.ts";
+import { useArchive } from "#client/data/mutations.ts";
 import { useInbox } from "#client/data/queries.ts";
 import { useLiveUpdates } from "#client/data/live.ts";
-import { expiryNote } from "#client/lib/expiry.ts";
-import { formatAge, formatBytes } from "#client/lib/format.ts";
 import { inboxSearch, type InboxTab } from "#client/search.ts";
-
-export function inTab(board: InboxBoard, tab: InboxTab): boolean {
-  const archived = board.archivedAt !== null;
-  switch (tab) {
-    case "review":
-      return (
-        !archived && (board.needsReviewCount > 0 || board.unhandledCount > 0)
-      );
-    case "active":
-      return !archived;
-    case "kept":
-      return !archived && board.keep;
-    case "archived":
-      return archived;
-  }
-}
+import {
+  compareBoards,
+  InboxBoardTable,
+  inTab,
+  matchesQuery,
+  type SortDir,
+  type SortKey,
+} from "./inbox-table.tsx";
 
 const EMPTY: Readonly<Record<InboxTab, string>> = {
   review: "Nothing needs your review.",
@@ -45,94 +34,80 @@ const EMPTY: Readonly<Record<InboxTab, string>> = {
   archived: "No archived boards.",
 };
 
-function Row({
-  board,
+function InboxBody({
+  tab,
+  inCurrentTab,
+  shown,
+  query,
+  searchRef,
+  sortKey,
+  sortDir,
+  onQueryChange,
+  onSort,
   onArchive,
 }: {
-  readonly board: InboxBoard;
+  readonly tab: InboxTab;
+  readonly inCurrentTab: readonly InboxBoard[];
+  readonly shown: readonly InboxBoard[];
+  readonly query: string;
+  readonly searchRef: React.RefObject<HTMLInputElement | null>;
+  readonly sortKey: SortKey;
+  readonly sortDir: SortDir;
+  readonly onQueryChange: (value: string) => void;
+  readonly onSort: (key: SortKey) => void;
   readonly onArchive: (board: InboxBoard) => void;
 }): React.JSX.Element {
-  const keep = useSetKeep();
-  const archive = useArchive();
-  const expiry = expiryNote(board);
-  const archived = board.archivedAt !== null;
+  if (inCurrentTab.length === 0) {
+    return <State kind="empty">{EMPTY[tab]}</State>;
+  }
+  const trimmed = query.trim();
+  const countLabel =
+    trimmed === ""
+      ? `${String(shown.length)} ${shown.length === 1 ? "board" : "boards"}`
+      : `${String(shown.length)} of ${String(inCurrentTab.length)}`;
   return (
-    <tr data-testid="inbox-row">
-      <th scope="row" className="ui-fill" data-label="Board">
-        <RouterLink
-          className="ui-row-link ui-truncate"
-          href={`/b/${board.slug}`}
-        >
-          {board.title}
-        </RouterLink>
-      </th>
-      <td data-label="Artifacts">
-        {board.artifactCount}{" "}
-        {board.artifactCount === 1 ? "artifact" : "artifacts"}
-      </td>
-      <td data-label="Last active">{formatAge(board.lastActivityAt)}</td>
-      <td className="ui-num" data-label="Size">
-        {board.totalBytes > 0 ? formatBytes(board.totalBytes) : "–"}
-      </td>
-      <td data-label="Threads">
-        {board.openThreadCount > 0
-          ? `${String(board.openThreadCount)} open${
-              board.unhandledCount > 0
-                ? `, ${String(board.unhandledCount)} unanswered`
-                : ""
-            }`
-          : "–"}
-      </td>
-      <td data-label="Expires">
-        {expiry === null ? (
-          <Chip severity="ok">Kept</Chip>
-        ) : (
-          <span data-testid="expiry">
-            {expiry.amber ? (
-              <Chip severity="warning">{expiry.text}</Chip>
-            ) : (
-              <Chip>{expiry.text}</Chip>
-            )}
-          </span>
-        )}
-      </td>
-      <td data-label="Actions">
-        <div className="ui-chips">
-          {archived ? null : (
-            <Button
-              aria-pressed={board.keep}
-              disabled={keep.isPending}
-              onClick={() => {
-                keep.mutate({ slug: board.slug, keep: !board.keep });
-              }}
-            >
-              <PinIcon aria-hidden="true" />
-              {board.keep ? "Kept" : "Keep"}
-            </Button>
-          )}
-          {archived ? (
-            <Button
-              disabled={archive.isPending}
-              onClick={() => {
-                archive.mutate({ slug: board.slug, archived: false });
-              }}
-            >
-              <ArchiveRestoreIcon aria-hidden="true" />
-              Restore
-            </Button>
-          ) : (
-            <Button
-              onClick={() => {
-                onArchive(board);
-              }}
-            >
-              <ArchiveIcon aria-hidden="true" />
-              Archive
-            </Button>
-          )}
+    <>
+      <div className="ar-inbox-tools">
+        <div className="ar-inbox-search">
+          <SearchField
+            ref={searchRef}
+            label="Filter boards"
+            placeholder="Filter boards…"
+            value={query}
+            onChange={(event) => {
+              onQueryChange(event.target.value);
+            }}
+          />
         </div>
-      </td>
-    </tr>
+        <span className="ar-inbox-count" role="status">
+          {countLabel}
+        </span>
+      </div>
+      {shown.length === 0 ? (
+        <State
+          kind="empty"
+          action={
+            <Button
+              onClick={() => {
+                onQueryChange("");
+              }}
+            >
+              Clear filter
+            </Button>
+          }
+        >
+          No boards match “{trimmed}”.
+        </State>
+      ) : (
+        <InboxBoardTable
+          boards={shown}
+          sortKey={sortKey}
+          sortDir={sortDir}
+          onSort={onSort}
+          onArchive={onArchive}
+        />
+      )}
+    </>
   );
 }
 
@@ -143,14 +118,35 @@ export function InboxPage(): React.JSX.Element {
   const tab = useRouteSearch(inboxSearch).tab ?? "review";
   const updateSearch = useSearchUpdate();
   const [confirm, setConfirm] = useState<InboxBoard | null>(null);
+  const [query, setQuery] = useState("");
+  const [sortKey, setSortKey] = useState<SortKey>("activity");
+  const [sortDir, setSortDir] = useState<SortDir>("desc");
+  const searchRef = useRef<HTMLInputElement>(null);
+  useSearchShortcut(searchRef);
 
-  const boards = inbox.data?.boards ?? [];
-  const sorted = [...boards].sort(
-    (a, b) => Date.parse(b.lastActivityAt) - Date.parse(a.lastActivityAt),
+  const boards = useMemo(() => inbox.data?.boards ?? [], [inbox.data?.boards]);
+  const inCurrentTab = useMemo(
+    () => boards.filter((board) => inTab(board, tab)),
+    [boards, tab],
   );
-  const shown = sorted.filter((board) => inTab(board, tab));
+  const shown = useMemo(
+    () =>
+      inCurrentTab
+        .filter((board) => matchesQuery(board, query))
+        .toSorted((a, b) => compareBoards(a, b, sortKey, sortDir)),
+    [inCurrentTab, query, sortKey, sortDir],
+  );
   const count = (candidate: InboxTab): number =>
-    sorted.filter((board) => inTab(board, candidate)).length;
+    boards.filter((board) => inTab(board, candidate)).length;
+
+  function toggleSort(next: SortKey): void {
+    if (sortKey === next) {
+      setSortDir((current) => (current === "asc" ? "desc" : "asc"));
+    } else {
+      setSortKey(next);
+      setSortDir(next === "title" ? "asc" : "desc");
+    }
+  }
 
   return (
     <main id="content" tabIndex={-1}>
@@ -190,33 +186,19 @@ export function InboxPage(): React.JSX.Element {
         <State kind="error">
           Could not load the inbox: {inbox.error.message}
         </State>
-      ) : shown.length === 0 ? (
-        <State kind="empty">{EMPTY[tab]}</State>
       ) : (
-        <div className="ui-table-scroll">
-          <table className="ui-table" data-stack aria-label="Boards">
-            <thead>
-              <tr>
-                <th scope="col">Board</th>
-                <th scope="col">Artifacts</th>
-                <th scope="col">Last active</th>
-                <th scope="col" className="ui-num">
-                  Size
-                </th>
-                <th scope="col">Threads</th>
-                <th scope="col">Expires</th>
-                <th scope="col">
-                  <span className="ui-sr-only">Actions</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {shown.map((board) => (
-                <Row key={board.id} board={board} onArchive={setConfirm} />
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <InboxBody
+          tab={tab}
+          inCurrentTab={inCurrentTab}
+          shown={shown}
+          query={query}
+          searchRef={searchRef}
+          sortKey={sortKey}
+          sortDir={sortDir}
+          onQueryChange={setQuery}
+          onSort={toggleSort}
+          onArchive={setConfirm}
+        />
       )}
       <Dialog
         open={confirm !== null}

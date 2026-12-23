@@ -1,16 +1,16 @@
-/*
- * The board canvas. Three layers share the viewport: the world (scaled by the
- * camera), the unscaled overlay (chips, selection, pins, tools) and the pan
- * blanket. Nothing here transitions or animates, so reduced motion has nothing
- * to turn off: the camera jumps, and chips and pins follow it exactly.
- */
+/* Board canvas: world (camera-scaled), unscaled overlay (chips, pins, tools), pan blanket. */
 .ar-cv {
   position: relative;
   container-type: inline-size;
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  background: var(--ui-track);
+  background-color: var(--ui-track);
+  background-image: radial-gradient(
+    color-mix(in srgb, var(--ui-btn-edge) 75%, transparent) 1px,
+    transparent 1px
+  );
+  background-size: 20px 20px;
 }
 .ar-cv-viewport {
   position: absolute;
@@ -249,11 +249,11 @@
 .ar-cv-tool {
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: 34px;
+  height: 34px;
   padding: 0;
   border: 0;
-  border-radius: 10px;
+  border-radius: 8px;
   background: transparent;
   color: var(--ui-ink);
   cursor: pointer;
@@ -277,14 +277,14 @@
   }
 }
 .ar-cv-zoom {
-  min-width: 52px;
-  height: 40px;
+  min-width: 46px;
+  height: 34px;
   padding: 0 6px;
   border: 0;
-  border-radius: 10px;
+  border-radius: 8px;
   background: transparent;
   color: var(--ui-ink);
-  font-size: 12.5px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
 }
@@ -513,12 +513,12 @@
   }
 }
 /* A canvas too narrow for both pills side by side: zoom sits above the tools. */
-@container (max-width: 940px) {
+@container (max-width: 680px) {
   .ar-cv-zoompill {
     right: 10px;
-    bottom: 74px;
+    bottom: 66px;
   }
   .ar-cv-palette {
-    bottom: 130px;
+    bottom: 120px;
   }
 }

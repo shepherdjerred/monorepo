@@ -1,28 +1,32 @@
 /*
- * The floating shell of the canvas and the focused view: a nav pill at the top
- * left (the shell bar and the page header as one), and the comments as a card
- * on the right that collapses to a pill. Nothing animates.
+ * The shell of the canvas and the focused view: a floating context pill at the
+ * top left, and the comments panel on the right (flush hairline-docked on
+ * Focused view, floating card on Canvas, bottom sheet on narrow screens, and
+ * drag-resizable on wide screens).
  */
 .ar-fnav {
   position: absolute;
-  top: 12px;
+  top: 10px;
   left: 12px;
   z-index: 25;
   display: flex;
   align-items: center;
   gap: 2px;
   max-width: calc(100% - var(--ar-inset-right, 0px) - 24px);
-  padding: 4px 6px 4px 4px;
+  padding: 3px 6px 3px 4px;
   border: 1px solid var(--ui-line);
-  border-radius: 14px;
+  border-radius: 12px;
   background: var(--ui-panel);
   box-shadow: var(--ui-shadow-menu);
+}
+.ar-fnav-switcher {
+  display: contents;
 }
 @layer ui.app {
   .ar-fnav-links a {
     display: inline-block;
-    padding: 6px 10px;
-    border-radius: 8px;
+    padding: 5px 9px;
+    border-radius: 7px;
     color: var(--ui-ink);
     font-weight: 500;
     text-decoration: none;
@@ -34,8 +38,8 @@
 .ar-fnav-sep {
   flex: none;
   width: 1px;
-  height: 22px;
-  margin: 0 6px;
+  height: 20px;
+  margin: 0 5px;
   background: var(--ui-line);
 }
 .ar-fnav-lead {
@@ -50,7 +54,7 @@
   min-width: 0;
   margin: 0;
   overflow: hidden;
-  font-size: var(--ui-text-xl);
+  font-size: var(--ui-text-lg);
   font-weight: var(--ui-weight-strong);
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -62,6 +66,9 @@
   text-decoration: none;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.ar-fnav-crumb:hover {
+  color: var(--ui-ink);
 }
 .ar-fnav-arrow {
   color: var(--ui-muted);
@@ -76,7 +83,7 @@
     height: 28px;
     padding: 0 6px;
     border: 1px solid var(--ui-btn-edge);
-    border-radius: 8px;
+    border-radius: 7px;
     background: var(--ui-panel);
     color: var(--ui-ink);
     font-size: 12.5px;
@@ -89,7 +96,7 @@
   height: 28px;
   padding: 0 8px;
   border: 1px solid var(--ui-btn-edge);
-  border-radius: 8px;
+  border-radius: 7px;
   background: var(--ui-panel);
   color: var(--ui-ink-2);
   font-size: 12.5px;
@@ -111,27 +118,27 @@
   gap: 2px;
 }
 .ar-opt-step {
-  width: 30px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
 }
 .ar-opt-pill {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 28px;
-  height: 28px;
+  min-width: 26px;
+  height: 26px;
   padding: 0 7px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 6px;
   background: transparent;
   color: var(--ui-ink-2);
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
 }
 .ar-opt-pill:hover {
-  background: var(--ui-head);
+  background: var(--ui-hover);
   color: var(--ui-ink);
 }
 .ar-opt-pill[data-active="true"] {
@@ -139,35 +146,78 @@
   color: var(--ui-on-accent);
 }
 .ar-opt-counter {
-  padding: 0 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--ui-line);
+  border-radius: 6px;
+  background: var(--ui-panel);
   color: var(--ui-ink-2);
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+  cursor: pointer;
+}
+.ar-opt-counter:hover {
+  background: var(--ui-hover);
+  color: var(--ui-ink);
+}
+.ar-jump-num {
+  color: var(--ui-muted);
+  font-family: var(--ui-font-mono);
+  font-size: var(--ui-text-xs);
+  margin-right: 4px;
+}
+.ar-jump-check {
+  margin-left: auto;
+  color: var(--ui-accent);
 }
 .ar-fnav-more {
   display: none;
 }
+@media (max-width: 900px) {
+  .ar-fnav-switcher {
+    display: none;
+  }
+}
 @media (max-width: 640px) {
   .ar-fnav {
-    right: 12px;
+    top: 8px;
+    right: 10px;
+    left: 10px;
     max-width: none;
+    padding: 3px 4px 3px 10px;
   }
   .ar-fnav-links,
+  .ar-fnav-desktop-sep,
   .ar-fnav-actions,
   .ar-fnav-end {
     display: none;
   }
   .ar-fnav-lead {
     flex: 1;
+    padding: 0;
   }
   .ar-fnav-more {
     display: inline-grid;
     margin-left: auto;
   }
 }
-/* Comments */
+
+/* ── Comments panel (docked hairline on Focused, floating card on Canvas) ─── */
+html[data-ar-resizing="true"] {
+  cursor: col-resize;
+  user-select: none;
+}
+@layer ui.app {
+  html[data-ar-resizing="true"] iframe {
+    pointer-events: none;
+  }
+}
+
 .ar-panel {
   position: absolute;
   top: 12px;
@@ -176,12 +226,47 @@
   z-index: 24;
   display: flex;
   flex-direction: column;
-  width: 360px;
+  width: var(--ar-panel-width, 360px);
   overflow: hidden;
   border: 1px solid var(--ui-line);
-  border-radius: 14px;
+  border-radius: 12px;
   background: var(--ui-panel);
   box-shadow: var(--ui-shadow-menu);
+}
+.ar-panel[data-variant="docked"] {
+  top: 0;
+  right: 0;
+  bottom: 0;
+  border-width: 0 0 0 1px;
+  border-radius: 0;
+  box-shadow: none;
+}
+.ar-panel-resize {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -3px;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  width: 7px;
+  cursor: col-resize;
+}
+.ar-panel-resize::after {
+  width: 2px;
+  height: 32px;
+  border-radius: 2px;
+  background: transparent;
+  content: "";
+  transition: background-color 120ms ease;
+}
+.ar-panel-resize:hover::after,
+.ar-panel-resize:focus-visible::after,
+.ar-panel-resize[data-dragging="true"]::after {
+  background: var(--ui-accent);
+}
+.ar-panel-resize:focus-visible {
+  outline: none;
 }
 .ar-panel-head {
   display: flex;
@@ -191,60 +276,93 @@
   min-width: 0;
   padding: 8px 8px 8px 14px;
   border-bottom: 1px solid var(--ui-line);
+  background: var(--ui-head);
 }
 @layer ui.app {
   .ar-panel-head h2 {
     margin: 0;
-    font-size: 14px;
+    font-size: 13.5px;
     font-weight: 600;
   }
+}
+.ar-panel-waiting-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  padding: 2px 7px;
+  border-radius: var(--ui-radius-sm);
+  background: var(--ui-sev-ok-soft);
+  color: var(--ui-sev-ok-text);
+  font-size: var(--ui-text-xs);
+  font-weight: var(--ui-weight-strong);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ar-panel-status-quiet {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ui-muted);
+  font-size: var(--ui-text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .ar-panel-header-extra {
   display: grid;
   flex: none;
   grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
+  gap: 4px;
   min-width: 0;
-  padding: 10px 12px;
-  border-bottom: 1px solid var(--ui-line);
+  padding: 6px 14px;
+  border-bottom: 1px solid var(--ui-line-soft);
+  background: var(--ui-head);
 }
 .ar-panel-body {
   display: grid;
   flex: 1 1 0;
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
-  gap: 12px;
+  gap: 10px;
   min-width: 0;
   min-height: 0;
-  padding: 12px;
+  padding: 10px 12px;
   overflow-x: hidden;
   overflow-y: auto;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
 }
 .ar-panel-footer {
   display: grid;
   flex: none;
   grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
+  gap: 6px;
   min-width: 0;
-  padding: 10px 12px;
+  padding: 8px 10px 10px;
   border-top: 1px solid var(--ui-line);
+  background: var(--ui-head);
 }
 .ar-panel-pill {
   position: absolute;
-  top: 12px;
+  top: 10px;
   right: 12px;
   z-index: 24;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 40px;
-  padding: 0 14px;
+  height: 36px;
+  padding: 0 12px;
   border: 1px solid var(--ui-line);
-  border-radius: 20px;
+  border-radius: 18px;
   background: var(--ui-panel);
   box-shadow: var(--ui-shadow-menu);
   color: var(--ui-ink);
   cursor: pointer;
+}
+.ar-panel-pill:hover {
+  background: var(--ui-hover);
 }
 .ar-panel-count {
   font-variant-numeric: tabular-nums;
@@ -258,20 +376,30 @@
     min-height: 44px;
   }
 }
-/* A narrow screen: the card is a bottom sheet, and its pill sits above the tools. */
+/* A narrow screen: the panel is a bottom sheet, and its pill sits clear of text & tools. */
 @media (max-width: 900px) {
-  .ar-panel {
+  .ar-panel,
+  .ar-panel[data-variant="docked"] {
     top: auto;
     right: 8px;
     bottom: 8px;
     left: 8px;
     width: auto;
     height: min(55dvh, 520px);
+    border: 1px solid var(--ui-line);
+    border-radius: 12px;
+    box-shadow: var(--ui-shadow-menu);
+  }
+  .ar-panel-resize {
+    display: none;
   }
   .ar-panel-pill {
     top: auto;
-    right: auto;
-    bottom: 130px;
-    left: 10px;
+    right: 12px;
+    bottom: 58px;
+    left: auto;
+  }
+  .ar-board .ar-panel-pill {
+    bottom: 124px;
   }
 }

@@ -15,11 +15,20 @@ export type BoardSibling = {
   readonly shortLabel: string;
 };
 
-const SHORT_PREFIX = /^([A-Za-z0-9]{1,3})\s*·\s*/u;
+const PREFIX_LABEL = /^([A-Za-z0-9]{1,3})\s*[·:—–-]\s*/u;
+const NAMED_OPTION =
+  /^(?:concept|option|direction|take|variant)\s+([a-z0-9]{1,3})\b/iu;
+const STANDALONE_LABEL = /^([A-Za-z0-9]{1,3})$/u;
 
-function shortLabelFor(title: string, index: number): string {
-  const match = SHORT_PREFIX.exec(title);
-  return match?.[1] ?? String(index + 1);
+export function shortLabelFor(title: string, index: number): string {
+  const trimmed = title.trim();
+  const prefixed = PREFIX_LABEL.exec(trimmed);
+  if (prefixed?.[1] !== undefined) return prefixed[1].toUpperCase();
+  const named = NAMED_OPTION.exec(trimmed);
+  if (named?.[1] !== undefined) return named[1].toUpperCase();
+  const standalone = STANDALONE_LABEL.exec(trimmed);
+  if (standalone?.[1] !== undefined) return standalone[1].toUpperCase();
+  return String(index + 1);
 }
 
 function buildSiblings(

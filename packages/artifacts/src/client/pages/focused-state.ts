@@ -1,179 +1,191 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { mergeStatePatch, type StateObject } from "#shared/state.ts";
 import {
-  useResetArtifactState,
   useSaveArtifactState,
   useSubmitArtifactState,
 } from "#client/data/mutations.ts";
 import { useArtifactState } from "#client/data/queries.ts";
-import type { StateSaveAck, ViewerStateBridge } from "#client/viewers/types.ts";
+import type {
+  InteractiveRegistration,
+  StateSaveAck,
+  ViewerStateBridge,
+} from "#client/viewers/types.ts";
+import {
+  createStateWriteQueue,
+  type SaveStateRequest,
+  type StateWriteQueue,
+} from "./state-write-queue.ts";
 
-export type SaveStateRequest = {
+/** Quiet settle window before trusted Markdown decision edits auto-submit. */
+const AUTO_SUBMIT_DELAY_MS = 8000;
+
+type SubmitPrompt = { readonly summary?: string | undefined };
+
+type OptimisticState = {
   readonly artifactId: string;
-  readonly versionId: string | undefined;
-  readonly mode: "replace" | "patch";
   readonly data: StateObject;
+  readonly minRevision: number;
 };
 
-type QueuedWrite = {
-  readonly artifactId: string;
-  readonly versionId: string | undefined;
-  mode: "replace" | "patch";
-  data: StateObject;
-  acks: ((result: StateSaveAck) => void)[];
-};
+function useAutoSubmitCountdown(
+  deadline: number | null,
+  enabled: boolean,
+  onExpire: () => void,
+): number | null {
+  const [nowTick, setNowTick] = useState(() => Date.now());
+  const onExpireRef = useRef(onExpire);
+  onExpireRef.current = onExpire;
 
-type SubmitPrompt = {
-  readonly summary?: string | undefined;
-};
-
-export type StateWriteQueue = {
-  readonly enqueue: (
-    request: SaveStateRequest,
-    ack?: (result: StateSaveAck) => void,
-  ) => void;
-  readonly waitForArtifact: (artifactId: string) => Promise<void>;
-  readonly cancelAndWaitForArtifact: (artifactId: string) => Promise<void>;
-  readonly hasPendingForArtifact: (artifactId: string) => boolean;
-};
-
-/**
- * Serializes draft saves across rapid edits and artifact switches. Each queued
- * batch is stamped with its own `artifactId` and `versionId`, so switching
- * artifacts never writes stale edits onto the newly opened artifact, and
- * `submit` / `reset` genuinely await in-flight saves before mutating the row.
- */
-export function createStateWriteQueue(options: {
-  readonly save: (
-    request: SaveStateRequest,
-  ) => Promise<{ readonly revision: number }>;
-  readonly onSavingChange: (artifactId: string | null) => void;
-  readonly onSaved: (artifactId: string) => void;
-  readonly onError: (artifactId: string, message: string) => void;
-  readonly onBatchFinished: (artifactId: string) => void;
-}): StateWriteQueue {
-  const queue: QueuedWrite[] = [];
-  let drainPromise: Promise<void> | null = null;
-  let activeSave: {
-    readonly artifactId: string;
-    readonly promise: Promise<void>;
-  } | null = null;
-
-  async function runBatch(batch: QueuedWrite): Promise<void> {
-    options.onSavingChange(batch.artifactId);
-    try {
-      const saved = await options.save({
-        artifactId: batch.artifactId,
-        versionId: batch.versionId,
-        mode: batch.mode,
-        data: batch.data,
-      });
-      options.onSaved(batch.artifactId);
-      for (const ack of batch.acks) {
-        ack({ ok: true, revision: saved.revision });
-      }
-    } catch (error_) {
-      const message =
-        error_ instanceof Error ? error_.message : "Could not save draft";
-      options.onError(batch.artifactId, message);
-      for (const ack of batch.acks) {
-        ack({ ok: false, revision: null, error: message });
-      }
+  useEffect(() => {
+    if (deadline === null || !enabled) return;
+    setNowTick(Date.now());
+    if (deadline - Date.now() <= 0) {
+      onExpireRef.current();
+      return;
     }
-  }
-
-  function drain(): Promise<void> {
-    if (drainPromise !== null) return drainPromise;
-    const running = (async (): Promise<void> => {
-      try {
-        while (queue.length > 0) {
-          const batch = queue.shift();
-          if (batch === undefined) continue;
-          const batchPromise = runBatch(batch);
-          activeSave = { artifactId: batch.artifactId, promise: batchPromise };
-          try {
-            await batchPromise;
-          } finally {
-            activeSave = null;
-            options.onBatchFinished(batch.artifactId);
-          }
-        }
-      } finally {
-        drainPromise = null;
-        options.onSavingChange(null);
+    const tick = globalThis.setInterval(() => {
+      const now = Date.now();
+      setNowTick(now);
+      if (deadline - now <= 0) {
+        globalThis.clearInterval(tick);
+        onExpireRef.current();
       }
-    })();
-    drainPromise = running;
-    return running;
-  }
+    }, 500);
+    return () => {
+      globalThis.clearInterval(tick);
+    };
+  }, [deadline, enabled]);
 
+  if (deadline === null || !enabled) return null;
+  return Math.max(1, Math.ceil((deadline - nowTick) / 1000));
+}
+
+function nextOptimisticState(options: {
+  readonly current: OptimisticState | null;
+  readonly artifactId: string;
+  readonly serverData: StateObject;
+  readonly mode: "replace" | "patch";
+  readonly patchData: StateObject;
+}): OptimisticState {
+  const { current, artifactId, serverData, mode, patchData } = options;
+  const base = current?.artifactId === artifactId ? current.data : serverData;
+  const nextData =
+    mode === "replace" ? patchData : mergeStatePatch(base, patchData);
   return {
-    enqueue(request, ack) {
-      const tail = queue.at(-1);
+    artifactId,
+    data: nextData,
+    minRevision: current?.minRevision ?? 0,
+  };
+}
+
+async function flushAndSubmitState(options: {
+  readonly targetArtifactId: string;
+  readonly targetVersionId: string | undefined;
+  readonly summary: string | undefined;
+  readonly queue: StateWriteQueue | null;
+  readonly currentArtifactId: () => string;
+  readonly serverData: () => StateObject;
+  readonly defaults: () => StateObject;
+  readonly save: (request: {
+    readonly artifactId: string;
+    readonly versionId: string | undefined;
+    readonly mode: "patch";
+    readonly data: StateObject;
+  }) => Promise<unknown>;
+  readonly submit: (input: {
+    readonly artifactId: string;
+    readonly versionId: string | undefined;
+    readonly summary: string | undefined;
+  }) => Promise<{ readonly thread: { readonly id: string } }>;
+}): Promise<
+  | { readonly status: "stale" }
+  | { readonly status: "ok"; readonly threadId: string }
+> {
+  await options.queue?.waitForArtifact(options.targetArtifactId);
+  if (options.currentArtifactId() !== options.targetArtifactId) {
+    return { status: "stale" };
+  }
+  const defaults = options.defaults();
+  if (
+    Object.keys(options.serverData()).length === 0 &&
+    Object.keys(defaults).length > 0
+  ) {
+    await options.save({
+      artifactId: options.targetArtifactId,
+      versionId: options.targetVersionId,
+      mode: "patch",
+      data: defaults,
+    });
+  }
+  if (options.currentArtifactId() !== options.targetArtifactId) {
+    return { status: "stale" };
+  }
+  const result = await options.submit({
+    artifactId: options.targetArtifactId,
+    versionId: options.targetVersionId,
+    summary: options.summary,
+  });
+  return options.currentArtifactId() === options.targetArtifactId
+    ? { status: "ok", threadId: result.thread.id }
+    : { status: "stale" };
+}
+
+function useArtifactWriteQueue(options: {
+  readonly refs: React.RefObject<{
+    readonly artifactId: string;
+    readonly trusted: boolean;
+    readonly save: (
+      request: SaveStateRequest,
+    ) => Promise<{ readonly revision: number }>;
+  }>;
+  readonly onSavingChange: (artifactId: string | null) => void;
+  readonly onError: (message: string | null) => void;
+  readonly onOptimistic: React.Dispatch<
+    React.SetStateAction<OptimisticState | null>
+  >;
+  readonly onScheduleAutoSubmit: (deadline: number) => void;
+}): React.RefObject<StateWriteQueue | null> {
+  const queueRef = useRef<StateWriteQueue | null>(null);
+  queueRef.current ??= createStateWriteQueue({
+    save: (request) => options.refs.current.save(request),
+    onSavingChange: options.onSavingChange,
+    onSaved: (savedArtifactId, savedRev) => {
+      if (options.refs.current.artifactId !== savedArtifactId) return;
+      options.onError(null);
+      options.onOptimistic((current) =>
+        current?.artifactId === savedArtifactId
+          ? { ...current, minRevision: Math.max(current.minRevision, savedRev) }
+          : current,
+      );
+      if (options.refs.current.trusted) {
+        options.onScheduleAutoSubmit(Date.now() + AUTO_SUBMIT_DELAY_MS);
+      }
+    },
+    onError: (failedArtifactId, message) => {
+      if (options.refs.current.artifactId === failedArtifactId) {
+        options.onError(message);
+      }
+    },
+    onBatchFinished: (finishedArtifactId) => {
       if (
-        tail !== undefined &&
-        tail.artifactId === request.artifactId &&
-        tail.versionId === request.versionId
+        queueRef.current?.hasPendingForArtifact(finishedArtifactId) === true
       ) {
-        if (request.mode === "replace") {
-          tail.mode = "replace";
-          tail.data = request.data;
-        } else {
-          tail.data = mergeStatePatch(tail.data, request.data);
-        }
-        if (ack !== undefined) tail.acks.push(ack);
-      } else {
-        queue.push({
-          artifactId: request.artifactId,
-          versionId: request.versionId,
-          mode: request.mode,
-          data: request.data,
-          acks: ack === undefined ? [] : [ack],
-        });
+        return;
       }
-      void drain();
-    },
-
-    async waitForArtifact(artifactId) {
-      while (
-        activeSave?.artifactId === artifactId ||
-        queue.some((item) => item.artifactId === artifactId)
-      ) {
-        await (drainPromise ?? drain());
-      }
-    },
-
-    async cancelAndWaitForArtifact(artifactId) {
-      const kept: QueuedWrite[] = [];
-      for (const item of queue) {
-        if (item.artifactId === artifactId) {
-          for (const ack of item.acks) {
-            ack({ ok: false, revision: null, error: "State reset" });
-          }
-        } else {
-          kept.push(item);
-        }
-      }
-      queue.splice(0, queue.length, ...kept);
-      if (activeSave?.artifactId === artifactId) {
-        await activeSave.promise;
-      }
-    },
-
-    hasPendingForArtifact(artifactId) {
-      return (
-        activeSave?.artifactId === artifactId ||
-        queue.some((item) => item.artifactId === artifactId)
+      options.onOptimistic((current) =>
+        current?.artifactId === finishedArtifactId ? null : current,
       );
     },
-  };
+  });
+  return queueRef;
 }
 
 /**
  * Coordinates persisted reviewer state for one focused artifact: hydrates from
- * `state.get`, coalesces rapid edits sequentially per artifact, gates
- * iframe-initiated submissions behind a trusted host confirmation modal, and
- * exposes status/actions for `ArtifactStateBar`.
+ * `state.get`, coalesces rapid edits sequentially per artifact without cache
+ * flicker, auto-submits trusted Markdown decision blocks after a quiet settle
+ * window (merging declared defaults), and gates iframe-initiated submissions
+ * behind a trusted host confirmation modal.
  */
 export function useFocusedArtifactState(options: {
   readonly artifactId: string;
@@ -183,56 +195,67 @@ export function useFocusedArtifactState(options: {
   const { artifactId, versionId, onSubmittedThread } = options;
   const query = useArtifactState(artifactId);
   const saveMutation = useSaveArtifactState();
-  const resetMutation = useResetArtifactState();
   const submitMutation = useSubmitArtifactState();
 
   const [prevId, setPrevId] = useState(artifactId);
   const [hasInteractive, setHasInteractive] = useState(false);
-  const [optimistic, setOptimistic] = useState<{
-    readonly artifactId: string;
-    readonly data: StateObject;
-  } | null>(null);
+  const [trustedAutoSubmit, setTrustedAutoSubmit] = useState(false);
+  const [defaults, setDefaults] = useState<StateObject>({});
+  const [optimistic, setOptimistic] = useState<OptimisticState | null>(null);
   const [savingArtifactId, setSavingArtifactId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [submitPrompt, setSubmitPrompt] = useState<SubmitPrompt | null>(null);
+  const [autoSubmitDeadline, setAutoSubmitDeadline] = useState<number | null>(
+    null,
+  );
 
   if (artifactId !== prevId) {
     setPrevId(artifactId);
     setHasInteractive(false);
+    setTrustedAutoSubmit(false);
+    setDefaults({});
     setOptimistic(null);
     setError(null);
     setSubmitPrompt(null);
+    setAutoSubmitDeadline(null);
   }
 
-  const versionIdRef = useRef(versionId);
-  versionIdRef.current = versionId;
-  const artifactIdRef = useRef(artifactId);
-  artifactIdRef.current = artifactId;
-  const saveRef = useRef(saveMutation.mutateAsync);
-  saveRef.current = saveMutation.mutateAsync;
+  const refs = useRef({
+    versionId,
+    artifactId,
+    serverData: query.data?.data ?? {},
+    defaults,
+    trusted: trustedAutoSubmit,
+    save: saveMutation.mutateAsync,
+  });
+  refs.current = {
+    versionId,
+    artifactId,
+    serverData: query.data?.data ?? {},
+    defaults,
+    trusted: trustedAutoSubmit,
+    save: saveMutation.mutateAsync,
+  };
 
-  const queueRef = useRef<StateWriteQueue | null>(null);
-  queueRef.current ??= createStateWriteQueue({
-    save: (request) => saveRef.current(request),
+  const queueRef = useArtifactWriteQueue({
+    refs,
     onSavingChange: setSavingArtifactId,
-    onSaved: (savedArtifactId) => {
-      if (artifactIdRef.current === savedArtifactId) setError(null);
-    },
-    onError: (failedArtifactId, message) => {
-      if (artifactIdRef.current === failedArtifactId) setError(message);
-    },
-    onBatchFinished: (finishedArtifactId) => {
-      const queue = queueRef.current;
-      if (queue?.hasPendingForArtifact(finishedArtifactId) === true) return;
-      setOptimistic((current) =>
-        current?.artifactId === finishedArtifactId ? null : current,
-      );
-    },
+    onError: setError,
+    onOptimistic: setOptimistic,
+    onScheduleAutoSubmit: setAutoSubmitDeadline,
   });
 
-  const onInteractive = useCallback(() => {
-    setHasInteractive(true);
-  }, []);
+  const onInteractive = useCallback(
+    (registration?: InteractiveRegistration) => {
+      setHasInteractive(true);
+      if (registration?.trusted === true) setTrustedAutoSubmit(true);
+      const nextDefaults = registration?.defaults;
+      if (nextDefaults !== undefined && Object.keys(nextDefaults).length > 0) {
+        setDefaults((current) => mergeStatePatch(current, nextDefaults));
+      }
+    },
+    [],
+  );
 
   const onPatch = useCallback(
     (
@@ -240,19 +263,22 @@ export function useFocusedArtifactState(options: {
       patchData: StateObject,
       ack?: (result: StateSaveAck) => void,
     ) => {
-      const targetArtifactId = artifactIdRef.current;
-      const targetVersionId = versionIdRef.current;
+      const targetArtifactId = refs.current.artifactId;
+      const targetVersionId = refs.current.versionId;
       setHasInteractive(true);
       setError(null);
-      setOptimistic((current) => {
-        const base =
-          current?.artifactId === targetArtifactId
-            ? current.data
-            : (query.data?.data ?? {});
-        const nextData =
-          mode === "replace" ? patchData : mergeStatePatch(base, patchData);
-        return { artifactId: targetArtifactId, data: nextData };
-      });
+      setOptimistic((current) =>
+        nextOptimisticState({
+          current,
+          artifactId: targetArtifactId,
+          serverData: refs.current.serverData,
+          mode,
+          patchData,
+        }),
+      );
+      if (refs.current.trusted) {
+        setAutoSubmitDeadline(Date.now() + AUTO_SUBMIT_DELAY_MS);
+      }
       queueRef.current?.enqueue(
         {
           artifactId: targetArtifactId,
@@ -263,7 +289,7 @@ export function useFocusedArtifactState(options: {
         ack,
       );
     },
-    [query.data?.data],
+    [],
   );
 
   const onRequestSubmit = useCallback((summary?: string) => {
@@ -273,15 +299,21 @@ export function useFocusedArtifactState(options: {
 
   const serverState = query.data ?? null;
   const effectiveData = useMemo<StateObject>(() => {
-    if (optimistic?.artifactId === artifactId) return optimistic.data;
-    return serverState?.data ?? {};
-  }, [optimistic, artifactId, serverState]);
+    const base =
+      optimistic?.artifactId === artifactId
+        ? optimistic.data
+        : (serverState?.data ?? {});
+    return Object.keys(defaults).length > 0
+      ? mergeStatePatch(defaults, base)
+      : base;
+  }, [optimistic, artifactId, serverState, defaults]);
 
   const revision = serverState?.revision ?? 0;
   const submittedRev = serverState?.submittedRev ?? null;
   const hasSavedData =
-    serverState !== null || Object.keys(effectiveData).length > 0;
-  const showBar = hasInteractive || serverState !== null;
+    serverState !== null ||
+    Object.keys(effectiveData).length > 0 ||
+    Object.keys(defaults).length > 0;
 
   const bridge = useMemo<ViewerStateBridge>(
     () => ({
@@ -304,23 +336,27 @@ export function useFocusedArtifactState(options: {
 
   const runSubmit = useCallback(
     async (summary?: string): Promise<void> => {
-      const targetArtifactId = artifactIdRef.current;
-      const targetVersionId = versionIdRef.current;
+      const targetArtifactId = refs.current.artifactId;
       setError(null);
-      await queueRef.current?.waitForArtifact(targetArtifactId);
-      if (artifactIdRef.current !== targetArtifactId) return;
+      setAutoSubmitDeadline(null);
       try {
-        const result = await submitMutation.mutateAsync({
-          artifactId: targetArtifactId,
-          versionId: targetVersionId,
+        const outcome = await flushAndSubmitState({
+          targetArtifactId,
+          targetVersionId: refs.current.versionId,
           summary,
+          queue: queueRef.current,
+          currentArtifactId: () => refs.current.artifactId,
+          serverData: () => refs.current.serverData,
+          defaults: () => refs.current.defaults,
+          save: (request) => refs.current.save(request),
+          submit: (input) => submitMutation.mutateAsync(input),
         });
-        if (artifactIdRef.current === targetArtifactId) {
+        if (outcome.status === "ok") {
           setSubmitPrompt(null);
-          onSubmittedThread(result.thread.id);
+          onSubmittedThread(outcome.threadId);
         }
       } catch (error_) {
-        if (artifactIdRef.current === targetArtifactId) {
+        if (refs.current.artifactId === targetArtifactId) {
           setError(
             error_ instanceof Error
               ? error_.message
@@ -332,34 +368,25 @@ export function useFocusedArtifactState(options: {
     [submitMutation, onSubmittedThread],
   );
 
-  const runReset = useCallback(async (): Promise<void> => {
-    const targetArtifactId = artifactIdRef.current;
-    setError(null);
-    setOptimistic((current) =>
-      current?.artifactId === targetArtifactId ? null : current,
-    );
-    await queueRef.current?.cancelAndWaitForArtifact(targetArtifactId);
-    try {
-      await resetMutation.mutateAsync({ artifactId: targetArtifactId });
-    } catch (error_) {
-      if (artifactIdRef.current === targetArtifactId) {
-        setError(
-          error_ instanceof Error ? error_.message : "Could not reset state",
-        );
-      }
-    }
-  }, [resetMutation]);
+  const autoSubmitSecondsLeft = useAutoSubmitCountdown(
+    autoSubmitDeadline,
+    trustedAutoSubmit,
+    () => {
+      void runSubmit();
+    },
+  );
 
   return {
     bridge,
-    showBar,
+    showBar: hasInteractive || serverState !== null,
+    trustedAutoSubmit,
+    autoSubmitSecondsLeft,
     data: effectiveData,
     revision,
     submittedRev,
     hasSavedData,
     saving: savingArtifactId === artifactId,
     submitting: submitMutation.isPending,
-    resetting: resetMutation.isPending,
     error,
     submitPrompt,
     closeSubmitPrompt: () => {
@@ -370,9 +397,6 @@ export function useFocusedArtifactState(options: {
     },
     directSubmit: () => {
       void runSubmit();
-    },
-    reset: () => {
-      void runReset();
     },
   };
 }

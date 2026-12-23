@@ -4,46 +4,25 @@
  * tokens inside `@layer ui.app`.
  */
 @layer ui.app {
-  /* ── Trusted host state bar (docked cleanly at bottom of focused pane) ─── */
-  .ar-form-bar-wrap {
-    position: absolute;
-    left: 50%;
-    bottom: 72px;
-    z-index: 22;
-    transform: translateX(-50%);
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
+  /* ── Inline state status inside the single flush Focused bottom bar ───── */
+  .ar-state-inline {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
     gap: 8px;
-    width: min(calc(100% - 32px), 680px);
-    pointer-events: none;
-  }
-
-  .ar-form-bar,
-  .ar-form-json {
-    pointer-events: auto;
-    border: 1px solid var(--ui-line);
-    border-radius: var(--ui-radius-md);
-    background: var(--ui-panel);
-    box-shadow: var(--ui-shadow-overlay);
     font-family: var(--ui-font-sans);
   }
 
-  .ar-form-bar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px 14px;
-    padding: 8px 12px;
+  .ar-state-inline[data-error="true"] .ar-form-status {
+    color: var(--ui-sev-error-text);
   }
 
-  .ar-form-bar[data-error="true"] {
-    border-color: var(--ui-sev-error);
+  .ar-state-inline[data-submitted="true"] .ar-form-status {
+    color: var(--ui-sev-ok-text);
   }
 
-  .ar-form-bar[data-submitted="true"] {
-    border-color: var(--ui-sev-ok);
+  .ar-state-dot {
+    background: var(--ui-sev-ok);
   }
 
   .ar-form-status {
@@ -53,49 +32,6 @@
     color: var(--ui-muted);
     font-size: 0.78rem;
     font-variant-numeric: tabular-nums;
-  }
-
-  .ar-form-bar[data-error="true"] .ar-form-status {
-    color: var(--ui-sev-error-text);
-  }
-
-  .ar-form-bar[data-submitted="true"] .ar-form-status {
-    color: var(--ui-sev-ok-text);
-  }
-
-  .ar-form-actions {
-    display: inline-flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px;
-  }
-
-  .ar-form-json {
-    overflow: hidden;
-  }
-
-  .ar-form-json-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 6px 10px 6px 12px;
-    border-bottom: 1px solid var(--ui-line);
-    background: var(--ui-head);
-    color: var(--ui-muted);
-    font-size: 0.74rem;
-    font-weight: 500;
-  }
-
-  .ar-form-json pre {
-    max-height: 220px;
-    margin: 0;
-    padding: 10px 12px;
-    overflow: auto;
-    background: var(--ui-head);
-    color: var(--ui-ink);
-    font-family: var(--ui-font-mono);
-    font-size: 0.76rem;
-    line-height: 1.5;
   }
 
   /* ── Trusted host confirmation modal for iframe-triggered submits ──────── */
@@ -279,7 +215,9 @@
     background: var(--ui-panel);
     color: var(--ui-ink);
     cursor: pointer;
-    transition: border-color 120ms ease;
+    transition:
+      border-color 120ms ease,
+      background-color 120ms ease;
   }
 
   .ar-decision-opt:hover,
@@ -287,7 +225,8 @@
     border-color: var(--ui-accent);
   }
 
-  .ar-decision-opt[data-selected="true"] {
+  .ar-decision-opt[data-selected="true"],
+  .ar-decision-check[data-selected="true"] {
     border-color: var(--ui-accent);
     background: var(--ui-sev-ok-soft);
   }

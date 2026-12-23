@@ -18,6 +18,17 @@ import {
 } from "#shared/contract.ts";
 import type { StateObject } from "#shared/state.ts";
 
+export const EMPTY_CLEANUP = {
+  status: "ok" as const,
+  expiredSessions: 0,
+  purgedBoards: 0,
+  deletedBlobs: 0,
+  deletedOrphans: 0,
+  prunedEvents: 0,
+  abortedMultipartUploads: 0,
+  more: false,
+};
+
 export type FakeServiceOptions = {
   /** How long a human comment settles before an agent can claim it. Default 10 s. */
   readonly settleMs?: number;
@@ -37,6 +48,7 @@ export type BoardRec = {
   readonly id: string;
   readonly slug: string;
   title: string;
+  description: string;
   index: BoardIndex;
   revision: number;
   keep: boolean;
@@ -155,6 +167,8 @@ export type Store = {
   uploadKeys: Map<string, string>;
   /** Actor key to the last time a request carried it. */
   seen: Map<string, number>;
+  /** Actor key to the most recently observed full actor envelope. */
+  actors: Map<string, Actor>;
   subscribers: Set<Subscriber>;
   waiters: Set<Waiter>;
 };
@@ -183,6 +197,7 @@ export function emptyData(): Pick<
   | "uploads"
   | "uploadKeys"
   | "seen"
+  | "actors"
 > {
   return {
     seq: 0,
@@ -196,6 +211,7 @@ export function emptyData(): Pick<
     uploads: new Map(),
     uploadKeys: new Map(),
     seen: new Map(),
+    actors: new Map(),
   };
 }
 

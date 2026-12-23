@@ -128,6 +128,7 @@ export function createFakeService(
 
   function touchActor(actor: Actor): void {
     store.seen.set(actor.key, store.options.now());
+    store.actors.set(actor.key, actor);
   }
 
   async function trpc(request: Request, actor: Actor): Promise<Response> {

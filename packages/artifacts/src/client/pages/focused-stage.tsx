@@ -72,46 +72,48 @@ export function FocusedStage({
       aria-label="Artifact"
       {...USER_CONTENT}
     >
-      {version === undefined ? (
-        <State kind="loading">Loading version…</State>
-      ) : showDiff ? (
-        <MarkdownDiffViewer
-          title={detail.title}
-          versions={sorted}
-          shown={shown}
-          currentVersion={version}
-          initialBaseNumber={diffBaseNumber}
-          onClose={onCloseDiff}
-        />
-      ) : (
-        <ArtifactViewer
-          artifact={detail}
-          version={version}
-          mode="focus"
-          active={active}
-          onActiveChange={onActiveChange}
-          preset={preset}
-          adapterRef={adapterRef}
-          onOpenDiff={onOpenDiff}
-          review={review}
-          state={state}
-        />
-      )}
+      <div className="ar-viewer-body">
+        {version === undefined ? (
+          <State kind="loading">Loading version…</State>
+        ) : showDiff ? (
+          <MarkdownDiffViewer
+            title={detail.title}
+            versions={sorted}
+            shown={shown}
+            currentVersion={version}
+            initialBaseNumber={diffBaseNumber}
+            onClose={onCloseDiff}
+          />
+        ) : (
+          <ArtifactViewer
+            artifact={detail}
+            version={version}
+            mode="focus"
+            active={active}
+            onActiveChange={onActiveChange}
+            preset={preset}
+            adapterRef={adapterRef}
+            onOpenDiff={onOpenDiff}
+            review={review}
+            state={state}
+          />
+        )}
+        {placement === null ? null : (
+          <PlacementComposer
+            placement={placement}
+            pane={pane}
+            pending={pending}
+            onSubmit={onSubmitPlacement}
+            onCancel={onCancelPlacement}
+          />
+        )}
+        {showHint ? (
+          <p className="ar-mode-hint" role="status">
+            Comment mode: click to pin comments. Esc or C to exit.
+          </p>
+        ) : null}
+      </div>
       {footer}
-      {placement === null ? null : (
-        <PlacementComposer
-          placement={placement}
-          pane={pane}
-          pending={pending}
-          onSubmit={onSubmitPlacement}
-          onCancel={onCancelPlacement}
-        />
-      )}
-      {showHint ? (
-        <p className="ar-mode-hint" role="status">
-          Comment mode: click to pin comments. Esc or C to exit.
-        </p>
-      ) : null}
     </section>
   );
 }

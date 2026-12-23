@@ -1,5 +1,6 @@
 import {
   ButtonLink,
+  Chip,
   HeaderBar,
   Section,
   State,
@@ -8,6 +9,7 @@ import { noop } from "#client/lib/noop.ts";
 import { RouterLink } from "@shepherdjerred/console-client";
 import { useParams } from "@tanstack/react-router";
 import { slugOf } from "#client/search.ts";
+import { displayBoardTitle } from "./inbox-table.tsx";
 import { useCreateThread } from "#client/data/mutations.ts";
 import { useLiveUpdates } from "#client/data/live.ts";
 import { useBoard, useBoardThreads } from "#client/data/queries.ts";
@@ -55,18 +57,26 @@ export function OutlinePage(): React.JSX.Element {
   const all = threads.data ?? [];
   const boardLevel = all.filter((thread) => thread.artifactId === null);
 
+  const boardHeading = displayBoardTitle(
+    board.data.board.title,
+    board.data.board.slug,
+  );
+
   return (
     <main id="content" tabIndex={-1}>
-      <title>{`${board.data.board.title} outline · Artifacts`}</title>
+      <title>{`${boardHeading} outline · Artifacts`}</title>
       <HeaderBar
-        title={board.data.board.title}
+        title={boardHeading}
         actions={
           <ButtonLink render={<RouterLink href={`/b/${slug}?view=canvas`} />}>
             Visual board
           </ButtonLink>
         }
       />
-      <div className="ui-section-body">
+      <div className="ui-section-body ar-outline-summary">
+        {board.data.board.description === "" ? null : (
+          <p className="ui-muted">{board.data.board.description}</p>
+        )}
         <WaitingHeader scope={{ type: "board", board: slug }} />
       </div>
       <ol className="ar-outline-list" role="list" aria-label="Frames">
@@ -74,20 +84,32 @@ export function OutlinePage(): React.JSX.Element {
           const artifact = byId.get(id);
           if (artifact === undefined) return [];
           const own = all.filter((thread) => thread.artifactId === id);
+          const openCount = own.filter(
+            (thread) => thread.state === "open",
+          ).length;
           return [
             <li key={id} data-testid="outline-frame">
               <Section
                 title={
-                  <RouterLink href={`/a/${id}`}>{artifact.title}</RouterLink>
+                  <span className="ar-outline-head">
+                    <Chip>{KIND_LABEL[artifact.kind]}</Chip>
+                    <RouterLink className="ar-outline-title" href={`/a/${id}`}>
+                      {artifact.title}
+                    </RouterLink>
+                  </span>
+                }
+                actions={
+                  <ButtonLink render={<RouterLink href={`/a/${id}`} />}>
+                    Open
+                  </ButtonLink>
                 }
               >
                 <div className="ui-section-body ar-outline-body">
                   <p className="ui-muted">
-                    {KIND_LABEL[artifact.kind]}
                     {artifact.currentVersion === null
-                      ? ""
-                      : ` · v${String(artifact.currentVersion.number)} by ${artifact.currentVersion.publisher.name}`}
-                    {` · ${String(own.filter((thread) => thread.state === "open").length)} open`}
+                      ? "No version"
+                      : `v${String(artifact.currentVersion.number)} by ${artifact.currentVersion.publisher.name}`}
+                    {` · ${String(openCount)} open`}
                   </p>
                   {own.length === 0 ? null : (
                     <ul
@@ -110,6 +132,7 @@ export function OutlinePage(): React.JSX.Element {
                   )}
                   <Composer
                     label={`Comment on ${artifact.title}`}
+                    compact
                     pending={create.isPending}
                     onSubmit={(body) => {
                       create.mutate({
@@ -164,6 +187,7 @@ export function OutlinePage(): React.JSX.Element {
           )}
           <Composer
             label="Comment on the board"
+            compact
             pending={create.isPending}
             onSubmit={(body) => {
               create.mutate({

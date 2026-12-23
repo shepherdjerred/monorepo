@@ -6,6 +6,7 @@ import { requiredCredentialsFor } from "#lib/credential-commands.ts";
 import { artifactsCommand } from "#commands/artifacts/index.ts";
 import type { Runtime } from "#commands/artifacts/runtime.ts";
 import { createArtifactsClient } from "#lib/artifacts/client.ts";
+import { humanizeSlug } from "#lib/artifacts/boards.ts";
 import { buildSource } from "#lib/artifacts/manifest.ts";
 import {
   ACTOR,
@@ -1058,4 +1059,96 @@ test("state prints persisted reviewer state as readable text or JSON", async () 
     await artifactsCommand("state", [IDS.artifact, "--json"], jsonRun.runtime),
   ).toBe(0);
   expect(JSON.parse(jsonRun.out.join(""))).toEqual(saved);
+});
+
+test("humanizeSlug formats board slugs into readable titles while preserving acronyms", () => {
+  expect(humanizeSlug("pr-orphan-ownership-plan")).toBe(
+    "PR Orphan Ownership Plan",
+  );
+  expect(humanizeSlug("artifacts-ui-ux-pass")).toBe("Artifacts UI UX Pass");
+  expect(humanizeSlug("ci-tsmc-ssd-sql-api-url-pdf-html-css")).toBe(
+    "CI TSMC SSD SQL API URL PDF HTML CSS",
+  );
+  expect(humanizeSlug("k8s-dns-tls-ai-mcp-cli-tui-e2e")).toBe(
+    "K8S DNS TLS AI MCP CLI TUI E2E",
+  );
+});
+
+test("publish computes readable boardTitle and forwards --board-title and --description", async () => {
+  // 1) Explicit --board-title and --description win over everything.
+  const explicit = publishService();
+  expect(
+    await artifactsCommand(
+      "publish",
+      [
+        await htmlFile(),
+        "--board",
+        "artifacts-ui-ux-pass",
+        "--title",
+        "Option A",
+        "--board-title",
+        "Artifacts Inbox Redesign",
+        "--description",
+        "Comparing card density and metadata layout",
+      ],
+      runtimeFor(explicit.service).runtime,
+    ),
+  ).toBe(0);
+  expect(explicit.created[0]?.body).toMatchObject({
+    board: "artifacts-ui-ux-pass",
+    boardTitle: "Artifacts Inbox Redesign",
+    boardDescription: "Comparing card density and metadata layout",
+    title: "Option A",
+  });
+
+  // 2) Single-file publish with --title uses plan.title for boardTitle even when --board is passed.
+  const singleTitled = publishService();
+  expect(
+    await artifactsCommand(
+      "publish",
+      [
+        await htmlFile(),
+        "--board",
+        "pr-orphan-ownership-plan",
+        "--title",
+        "PR Orphan Ownership Plan",
+      ],
+      runtimeFor(singleTitled.service).runtime,
+    ),
+  ).toBe(0);
+  expect(singleTitled.created[0]?.body["boardTitle"]).toBe(
+    "PR Orphan Ownership Plan",
+  );
+
+  // 3) --board without --board-title or single-file --title humanizes the slug.
+  const fromSlug = publishService();
+  expect(
+    await artifactsCommand(
+      "publish",
+      [await htmlFile(), "--board", "artifacts-ui-ux-pass"],
+      runtimeFor(fromSlug.service).runtime,
+    ),
+  ).toBe(0);
+  expect(fromSlug.created[0]?.body["boardTitle"]).toBe("Artifacts UI UX Pass");
+
+  // 4) Validation errors for invalid --board-title / --description.
+  const badTitle = runtimeFor(publishService().service);
+  expect(
+    await artifactsCommand(
+      "publish",
+      [await htmlFile(), "--board-title", "   "],
+      badTitle.runtime,
+    ),
+  ).toBe(2);
+  expect(badTitle.err.join("")).toContain("--board-title");
+
+  const badDesc = runtimeFor(publishService().service);
+  expect(
+    await artifactsCommand(
+      "publish",
+      [await htmlFile(), "--description", "x".repeat(501)],
+      badDesc.runtime,
+    ),
+  ).toBe(2);
+  expect(badDesc.err.join("")).toContain("--description");
 });

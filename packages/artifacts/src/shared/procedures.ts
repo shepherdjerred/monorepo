@@ -24,10 +24,25 @@ const Bytes = z.number().int().min(0);
 
 // ── Boards ──────────────────────────────────────────────────────────────────
 
+export const BoardOwnerSchema = z.strictObject({
+  key: z.string(),
+  kind: z.enum(["human", "agent", "runner"]),
+  name: z.string(),
+  harness: z.string().nullable().default(null),
+  device: z.string().nullable().default(null),
+  worktree: z.string().nullable().default(null),
+  branch: z.string().nullable().default(null),
+  status: z.string().nullable().default(null),
+  agentUrl: z.url().nullable().default(null),
+});
+export type BoardOwner = z.infer<typeof BoardOwnerSchema>;
+
 export const BoardSummarySchema = z.strictObject({
   id: Id,
   slug: BoardSlugSchema,
   title: z.string(),
+  description: z.string().default(""),
+  owner: BoardOwnerSchema.nullable().default(null),
   revision: z.number().int().min(1),
   keep: z.boolean(),
   createdAt: Timestamp,
@@ -54,11 +69,13 @@ export const BoardRefInputSchema = z.strictObject({ slug: BoardSlugSchema });
 export const BoardCreateInputSchema = z.strictObject({
   slug: BoardSlugSchema,
   title: z.string().trim().min(1).max(200),
+  description: z.string().trim().max(500).optional(),
 });
 
 export const BoardUpdateInputSchema = z.strictObject({
   slug: BoardSlugSchema,
   title: z.string().trim().min(1).max(200),
+  description: z.string().trim().max(500).optional(),
 });
 
 export const BoardArchiveInputSchema = z.strictObject({
@@ -361,6 +378,8 @@ export const MaintenanceCleanupOutputSchema = z.strictObject({
   deletedBlobs: z.number().int().min(0),
   /** Objects no `Blob` row named, swept after the blob grace. */
   deletedOrphans: z.number().int().min(0),
+  /** Incomplete multipart uploads aborted after the blob grace. */
+  abortedMultipartUploads: z.number().int().min(0).default(0),
   prunedEvents: z.number().int().min(0),
   /** True when a bounded batch stopped early; run the cleanup again. */
   more: z.boolean(),

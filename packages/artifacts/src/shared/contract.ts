@@ -12,6 +12,11 @@ import {
   AgentMetadataSchema,
 } from "@shepherdjerred/agent-identity/schema";
 import { Coordinate, PageIndex, Size, Unit } from "./board-primitives.ts";
+import {
+  hasControlCharacter,
+  validateBoardIndex,
+  validateUploadFiles,
+} from "./contract-validators.ts";
 import { NoteSchema } from "./notes.ts";
 import type { AppRouter as ServerRouter } from "#server/router.ts";
 
@@ -118,14 +123,6 @@ export class InvalidArtifactPathError extends Error {
   }
 }
 
-function hasControlCharacter(text: string): boolean {
-  for (const character of text) {
-    const code = character.codePointAt(0) ?? 0;
-    if (code === 0x7f || code < 0x20) return true;
-  }
-  return false;
-}
-
 /**
  * Normalizes a path inside an artifact to Unicode NFC and rejects what could
  * escape or collide with the service's own namespace: `..` and `.` segments,
@@ -203,39 +200,7 @@ export const BoardIndexSchema = z
     order: z.array(z.string().min(1).max(64)),
     notes: z.record(NoteIdSchema, NoteSchema),
   })
-  .superRefine((index, context) => {
-    const pages = index.pages.length;
-    for (const [id, frame] of Object.entries(index.frames))
-      if (frame.page >= pages)
-        context.addIssue({
-          code: "custom",
-          path: ["frames", id, "page"],
-          message: "page is not in pages",
-        });
-    for (const [id, note] of Object.entries(index.notes))
-      if (note.page >= pages)
-        context.addIssue({
-          code: "custom",
-          path: ["notes", id, "page"],
-          message: "page is not in pages",
-        });
-    const seen = new Set<string>();
-    for (const [position, id] of index.order.entries()) {
-      if (seen.has(id))
-        context.addIssue({
-          code: "custom",
-          path: ["order", position],
-          message: "duplicate id in order",
-        });
-      seen.add(id);
-      if (!(id in index.frames) && !(id in index.notes))
-        context.addIssue({
-          code: "custom",
-          path: ["order", position],
-          message: "id is neither a frame nor a note",
-        });
-    }
-  });
+  .superRefine(validateBoardIndex);
 export type BoardIndex = z.infer<typeof BoardIndexSchema>;
 
 /** The index of a board nothing was placed on. */
@@ -313,6 +278,14 @@ export const AnchorSchema = z.discriminatedUnion("type", [
     docWidth: z.number().positive(),
   }),
   z.strictObject({
+    type: z.literal("text"),
+    path: ArtifactPathSchema,
+    quote: z.string().trim().min(1).max(2000),
+    prefix: z.string().max(200).optional(),
+    suffix: z.string().max(200).optional(),
+    y: z.number().min(0).optional(),
+  }),
+  z.strictObject({
     type: z.literal("page"),
     page: z.number().int().min(1),
     x: Unit,
@@ -358,6 +331,8 @@ export const CreateUploadRequestSchema = z
     note: z.string().max(10_000).optional(),
     /** Titles a board created by this upload; defaults to the slug. */
     boardTitle: z.string().trim().min(1).max(200).optional(),
+    /** Optional human-readable description for the board. */
+    boardDescription: z.string().trim().max(500).optional(),
     viewport: ViewportSchema.optional(),
     placement: z
       .strictObject({ w: Size, h: Size, rightOf: z.uuid().optional() })
@@ -366,24 +341,7 @@ export const CreateUploadRequestSchema = z
     expectedCurrentVersionId: z.uuid().nullable(),
     files: z.array(UploadFileSchema).min(1).max(MAX_MANIFEST_FILES),
   })
-  .superRefine((request, context) => {
-    const paths = new Set<string>();
-    for (const [position, file] of request.files.entries()) {
-      if (paths.has(file.path))
-        context.addIssue({
-          code: "custom",
-          path: ["files", position, "path"],
-          message: "duplicate path",
-        });
-      paths.add(file.path);
-    }
-    if (!paths.has(request.entryPath))
-      context.addIssue({
-        code: "custom",
-        path: ["entryPath"],
-        message: "entryPath is not in files",
-      });
-  });
+  .superRefine(validateUploadFiles);
 export type CreateUploadRequest = z.infer<typeof CreateUploadRequestSchema>;
 
 export const CreateUploadResponseSchema = z.strictObject({

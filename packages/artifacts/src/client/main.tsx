@@ -3,6 +3,7 @@ import "@shepherdjerred/console-ui/styles/index.css";
 import "katex/dist/katex.min.css";
 import "./styles/base.css";
 import "./styles/viewers.css";
+import "./styles/diff.css";
 import "./styles/markdown.css";
 import "./styles/markdown-blocks.css";
 import "./styles/state-forms.css";

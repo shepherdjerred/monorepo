@@ -13,17 +13,14 @@ import { CommentsPanel } from "#client/shell/comments-panel.tsx";
 import { FloatingNav } from "#client/shell/floating-nav.tsx";
 import {
   NARROW_QUERY,
-  PANEL_CLEARANCE,
+  PANEL_INSET,
   usePanelInset,
   usePanelState,
 } from "#client/shell/panel-state.ts";
 import { Composer } from "#client/threads/composer.tsx";
-import {
-  ThreadList,
-  WaitingHeader,
-  useThreadFilter,
-} from "#client/threads/thread-panel.tsx";
+import { ThreadList, useThreadFilter } from "#client/threads/thread-panel.tsx";
 import { boardSearch, slugOf } from "#client/search.ts";
+import { displayBoardTitle } from "./inbox-table.tsx";
 
 /**
  * The board as a free canvas of frames, with the board's threads beside it.
@@ -57,15 +54,14 @@ export function BoardPage(): React.JSX.Element {
   const openCount = all.filter((thread) => thread.state === "open").length;
   // A wide screen keeps the open panel's strip clear; a narrow one overlays a sheet.
   const wide = !globalThis.matchMedia(NARROW_QUERY).matches;
-  const inset = wide && !panel.collapsed ? PANEL_CLEARANCE : 0;
+  const inset = wide && !panel.collapsed ? panel.width + 2 * PANEL_INSET : 0;
   usePanelInset(inset);
   const { expand } = panel;
   const selectThread = useCallback(
-    (id: string | null) => {
+    (id: string | null, options?: { readonly expandIfCollapsed?: boolean }) => {
       setSelectedThreadId(id);
       if (id === null) return;
-      // Selecting a thread (a pin, J/K, a new comment) opens the panel on it.
-      expand();
+      if (options?.expandIfCollapsed !== false) expand();
       requestAnimationFrame(() => {
         document
           .querySelector(`[id="thread-${id}"]`)
@@ -128,6 +124,10 @@ export function BoardPage(): React.JSX.Element {
       </main>
     );
 
+  const boardHeading = displayBoardTitle(
+    board.data.board.title,
+    board.data.board.slug,
+  );
   return (
     <main
       className="ar-board"
@@ -135,7 +135,7 @@ export function BoardPage(): React.JSX.Element {
       tabIndex={-1}
       {...pageType("workspace")}
     >
-      <title>{`${board.data.board.title} · Artifacts`}</title>
+      <title>{`${boardHeading} · Artifacts`}</title>
       <Canvas
         key={slug}
         slug={slug}
@@ -146,7 +146,7 @@ export function BoardPage(): React.JSX.Element {
         rightInset={inset}
       />
       <FloatingNav
-        lead={<h1 className="ar-fnav-title">{board.data.board.title}</h1>}
+        lead={<h1 className="ar-fnav-title">{boardHeading}</h1>}
         actions={
           <RouterLink
             className="ui-icon-btn"
@@ -161,12 +161,14 @@ export function BoardPage(): React.JSX.Element {
       />
       <CommentsPanel
         state={panel}
+        variant="floating"
         scope={{ board: slug }}
         openCount={openCount}
-        header={<WaitingHeader scope={{ type: "board", board: slug }} />}
         footer={
           <Composer
             label="Comment on the board"
+            placeholder="Add a board comment…"
+            hideLabel
             pending={create.isPending}
             onSubmit={(body) => {
               create.mutate({

@@ -15,6 +15,15 @@ function clock(seconds: number): string {
   return `${String(minutes)}:${String(whole % 60).padStart(2, "0")}`;
 }
 
+const MAX_INLINE_QUOTE = 120;
+
+function inlineQuote(text: string): string {
+  const compact = text.replaceAll(/\s+/gu, " ").trim();
+  return compact.length <= MAX_INLINE_QUOTE
+    ? compact
+    : `${compact.slice(0, MAX_INLINE_QUOTE - 3)}...`;
+}
+
 /** Where a thread points, in a few words an agent can act on. */
 export function anchorSummary(anchor: Anchor): string {
   switch (anchor.type) {
@@ -26,6 +35,10 @@ export function anchorSummary(anchor: Anchor): string {
       return `frame at ${percent(anchor.x)} across, ${percent(anchor.y)} down`;
     case "doc":
       return `${anchor.path} at ${percent(anchor.x)} across, ${String(Math.round(anchor.y))}px down`;
+    case "text":
+      return anchor.path.length > 0
+        ? `on "${inlineQuote(anchor.quote)}" (${anchor.path})`
+        : `on "${inlineQuote(anchor.quote)}"`;
     case "page":
       return `page ${String(anchor.page)} at ${percent(anchor.x)} across, ${percent(anchor.y)} down`;
     case "time":
@@ -58,11 +71,24 @@ function versionNote(item: FeedbackItem): string {
     : ` v${String(artifact.commentedOnVersion)} (now v${String(artifact.currentVersion)})`;
 }
 
+function textAnchorBlock(anchor: Anchor): string[] {
+  if (anchor.type !== "text") return [];
+  const trimmed = anchor.quote.trim();
+  if (!trimmed.includes("\n") && trimmed.length <= MAX_INLINE_QUOTE) return [];
+  return [
+    `Quoted passage${anchor.path.length > 0 ? ` (${anchor.path})` : ""}:`,
+    "",
+    quote(trimmed),
+    "",
+  ];
+}
+
 function itemDigest(item: FeedbackItem): string {
   const title = item.artifact?.title ?? "Board";
   const lines = [
     `### ${title}${versionNote(item)} · ${anchorSummary(item.thread.anchor)} · thread ${item.thread.id}`,
     "",
+    ...textAnchorBlock(item.thread.anchor),
     comment(item.comment),
   ];
   if (item.thread.priorComments.length > 0) {

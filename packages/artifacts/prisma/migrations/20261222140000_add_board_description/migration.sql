@@ -1,0 +1,1 @@
+ALTER TABLE "Board" ADD COLUMN "description" TEXT NOT NULL DEFAULT '';

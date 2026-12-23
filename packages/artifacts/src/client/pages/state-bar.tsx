@@ -1,27 +1,20 @@
 import { Button } from "@shepherdjerred/console-ui";
-import {
-  CheckCircle2Icon,
-  Code2Icon,
-  RotateCcwIcon,
-  SendIcon,
-  XIcon,
-} from "lucide-react";
-import { useId, useState } from "react";
+import { CheckCircle2Icon, SendIcon } from "lucide-react";
+import { useId } from "react";
 import type { StateObject } from "#shared/state.ts";
 import { useModalDialog } from "#client/lib/modal-dialog.ts";
 import type { useFocusedArtifactState } from "./focused-state.ts";
 
-export type ArtifactStateBarProps = {
-  readonly data: StateObject;
+export type ArtifactStateInlineProps = {
   readonly revision: number;
   readonly submittedRev: number | null;
   readonly hasSavedData: boolean;
+  readonly trustedAutoSubmit: boolean;
+  readonly autoSubmitSecondsLeft: number | null;
   readonly saving: boolean;
   readonly submitting: boolean;
-  readonly resetting: boolean;
   readonly error: string | null;
   readonly onSubmit: () => void;
-  readonly onReset: () => void;
 };
 
 function statusLabel(options: {
@@ -29,118 +22,87 @@ function statusLabel(options: {
   readonly submitting: boolean;
   readonly revision: number;
   readonly submittedRev: number | null;
+  readonly autoSubmitSecondsLeft: number | null;
+  readonly trustedAutoSubmit: boolean;
   readonly error: string | null;
 }): string {
-  const { saving, submitting, revision, submittedRev, error } = options;
+  const {
+    saving,
+    submitting,
+    revision,
+    submittedRev,
+    autoSubmitSecondsLeft,
+    trustedAutoSubmit,
+    error,
+  } = options;
   if (error !== null) return error;
-  if (submitting) return "Submitting responses…";
-  if (saving) return "Saving draft…";
-  if (revision === 0) return "Autosaves draft";
-  if (submittedRev === revision) return `Submitted · rev ${String(revision)}`;
-  if (submittedRev !== null) {
-    return `Draft updated · rev ${String(revision)} (submitted rev ${String(submittedRev)})`;
+  if (submitting) return "Sending to agent…";
+  if (saving) return "Saving…";
+  if (autoSubmitSecondsLeft !== null) {
+    return `Sending in ${String(autoSubmitSecondsLeft)}s…`;
   }
-  return `Draft saved · rev ${String(revision)}`;
+  if (submittedRev === revision && revision > 0) {
+    return `Sent · rev ${String(revision)}`;
+  }
+  if (revision === 0) {
+    return trustedAutoSubmit ? "Auto-saves & sends" : "Autosaves draft";
+  }
+  return `Saved · rev ${String(revision)}`;
 }
 
 /**
- * Trusted host chrome bar for interactive artifacts (HTML forms and Markdown
- * decision blocks). Gives the reviewer explicit visibility over persisted JSON,
- * draft/submitted revision status, reset, and submission to waiting agents.
+ * Compact inline state status + send action rendered inside the single flush
+ * Focused bottom bar (no stacked floating card, no Reset/View JSON clutter).
  */
-export function ArtifactStateBar({
-  data,
+export function ArtifactStateInline({
   revision,
   submittedRev,
   hasSavedData,
+  trustedAutoSubmit,
+  autoSubmitSecondsLeft,
   saving,
   submitting,
-  resetting,
   error,
   onSubmit,
-  onReset,
-}: ArtifactStateBarProps): React.JSX.Element {
-  const [showJson, setShowJson] = useState(false);
+}: ArtifactStateInlineProps): React.JSX.Element {
   const isSubmittedCurrent = revision > 0 && submittedRev === revision;
   const label = statusLabel({
     saving,
     submitting,
     revision,
     submittedRev,
+    autoSubmitSecondsLeft,
+    trustedAutoSubmit,
     error,
   });
 
+  const showSendNow = !isSubmittedCurrent && hasSavedData;
+
   return (
-    <div className="ar-form-bar-wrap" data-testid="artifact-state-bar">
-      {showJson ? (
-        <div
-          className="ar-form-json"
-          data-testid="artifact-state-json"
-          role="region"
-          aria-label="Saved state JSON"
+    <div
+      className="ar-state-inline"
+      data-testid="artifact-state-bar"
+      data-error={error !== null}
+      data-submitted={isSubmittedCurrent}
+    >
+      <span className="ar-form-status" role="status" aria-live="polite">
+        {isSubmittedCurrent ? (
+          <CheckCircle2Icon aria-hidden="true" size={14} />
+        ) : autoSubmitSecondsLeft === null ? null : (
+          <span className="ar-dot ar-state-dot" aria-hidden="true" />
+        )}
+        <span>{label}</span>
+      </span>
+      {showSendNow ? (
+        <Button
+          variant={trustedAutoSubmit ? "default" : "primary"}
+          disabled={saving || submitting}
+          onClick={onSubmit}
         >
-          <div className="ar-form-json-head">
-            <span>Persisted state (rev {String(revision)})</span>
-            <button
-              type="button"
-              className="ar-md-tool-btn"
-              aria-label="Close JSON preview"
-              onClick={() => {
-                setShowJson(false);
-              }}
-            >
-              <XIcon aria-hidden="true" size={13} />
-            </button>
-          </div>
-          <pre>
-            <code>{JSON.stringify(data, null, 2)}</code>
-          </pre>
-        </div>
+          <SendIcon aria-hidden="true" size={13} />
+          <span>{trustedAutoSubmit ? "Send now" : "Send to agent"}</span>
+        </Button>
       ) : null}
-      <div
-        className="ar-form-bar"
-        data-error={error !== null}
-        data-submitted={isSubmittedCurrent}
-      >
-        <span className="ar-form-status" role="status" aria-live="polite">
-          {isSubmittedCurrent ? (
-            <CheckCircle2Icon aria-hidden="true" size={14} />
-          ) : null}
-          <span>{label}</span>
-        </span>
-        <div className="ar-form-actions">
-          <button
-            type="button"
-            className="ar-md-tool-btn"
-            aria-expanded={showJson}
-            onClick={() => {
-              setShowJson((open) => !open);
-            }}
-          >
-            <Code2Icon aria-hidden="true" size={13} />
-            <span>View JSON</span>
-          </button>
-          <button
-            type="button"
-            className="ar-md-tool-btn"
-            disabled={!hasSavedData || resetting || submitting}
-            onClick={onReset}
-          >
-            <RotateCcwIcon aria-hidden="true" size={13} />
-            <span>Reset</span>
-          </button>
-          <Button
-            variant="primary"
-            disabled={!hasSavedData || saving || submitting || resetting}
-            onClick={onSubmit}
-          >
-            <SendIcon aria-hidden="true" size={13} />
-            <span>
-              {isSubmittedCurrent ? "Resubmit responses" : "Submit responses"}
-            </span>
-          </Button>
-        </div>
-      </div>
     </div>
   );
 }
@@ -182,10 +144,10 @@ export function SubmitConfirmModal({
         <div className="ar-form-modal-body">
           <header className="ar-form-modal-head">
             <h2 id={titleId} className="ar-form-modal-title">
-              Submit responses to agent?
+              Send responses to agent?
             </h2>
             <p className="ar-form-modal-copy">
-              This posts your saved answers as a review comment and wakes any
+              This posts your selected answers as a review comment and wakes any
               waiting agent.
             </p>
             {summary === undefined || summary === "" ? null : (
@@ -206,36 +168,12 @@ export function SubmitConfirmModal({
               onClick={onConfirm}
             >
               <SendIcon aria-hidden="true" size={13} />
-              <span>{submitting ? "Submitting…" : "Submit responses"}</span>
+              <span>{submitting ? "Sending…" : "Send responses"}</span>
             </Button>
           </div>
         </div>
       ) : null}
     </dialog>
-  );
-}
-
-export function FocusedStateFooter({
-  state,
-  diffMode,
-}: {
-  readonly state: ReturnType<typeof useFocusedArtifactState>;
-  readonly diffMode: boolean;
-}): React.JSX.Element | null {
-  if (diffMode || !state.showBar) return null;
-  return (
-    <ArtifactStateBar
-      data={state.data}
-      revision={state.revision}
-      submittedRev={state.submittedRev}
-      hasSavedData={state.hasSavedData}
-      saving={state.saving}
-      submitting={state.submitting}
-      resetting={state.resetting}
-      error={state.error}
-      onSubmit={state.directSubmit}
-      onReset={state.reset}
-    />
   );
 }
 

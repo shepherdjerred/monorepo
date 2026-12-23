@@ -16,6 +16,7 @@ import remarkDirective from "remark-directive";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import { changedLineRanges, type LineRange } from "#client/lib/doc-diff.ts";
+import { createMarkdownAnchorAdapter } from "#client/lib/text-selection.ts";
 import { DiagramLightbox, type LightboxContent } from "./diagram-lightbox.tsx";
 import {
   MARKDOWN_COMPONENTS,
@@ -27,9 +28,10 @@ import {
   DocumentOutlineRail,
   useMarkdownOutline,
 } from "./markdown/outline-rail.tsx";
+import { MarkdownSelectionOverlay } from "./markdown/markdown-selection-overlay.tsx";
 import { remarkAdmonitions } from "./remark-admonitions.ts";
 import { contentFileUrl, type ViewerProps } from "./types.ts";
-import { useDocAnchorAdapter } from "./use-adapter-registration.ts";
+import { useAdapterRegistration } from "./use-adapter-registration.ts";
 
 const FLASH_DURATION_MS = 2600;
 const TOAST_DURATION_MS = 8000;
@@ -37,14 +39,12 @@ const TOAST_DURATION_MS = 8000;
 export type MarkdownViewerProps = ViewerProps & {
   readonly onOpenDiff?: ((baseVersionNumber: number) => void) | undefined;
 };
-
 type FlashState = {
   readonly key: number;
   readonly ranges: readonly LineRange[];
   readonly fromVersion: number;
   readonly toVersion: number;
 };
-
 type ToastState = {
   readonly key: number;
   readonly fromVersion: number;
@@ -66,7 +66,7 @@ const REHYPE_PLUGINS: React.ComponentProps<
   typeof ReactMarkdown
 >["rehypePlugins"] = [[rehypeKatex, { strict: "ignore", throwOnError: false }]];
 
-function useMarkdownDelta(options: {
+function useMarkdownDelta(opts: {
   readonly artifactId: string;
   readonly versionNumber: number;
   readonly text: string | null;
@@ -74,14 +74,6 @@ function useMarkdownDelta(options: {
   readonly scrollRef: RefObject<HTMLDivElement | null>;
   readonly contentRef: RefObject<HTMLElement | null>;
 }) {
-  const {
-    artifactId,
-    versionNumber,
-    text,
-    isPlaceholderData,
-    scrollRef,
-    contentRef,
-  } = options;
   const prevRef = useRef<{
     artifactId: string;
     versionNumber: number;
@@ -93,80 +85,82 @@ function useMarkdownDelta(options: {
   const [toast, setToast] = useState<ToastState | null>(null);
 
   useEffect(() => {
-    if (text === null || isPlaceholderData) return;
+    if (opts.text === null || opts.isPlaceholderData) return;
     const prev = prevRef.current;
-    if (prev !== null && prev.artifactId !== artifactId) {
+    if (prev !== null && prev.artifactId !== opts.artifactId) {
       setFlash(null);
       setToast(null);
       firstChangedRef.current = null;
     } else if (
-      prev?.artifactId === artifactId &&
-      versionNumber > prev.versionNumber &&
-      text !== prev.text
+      prev?.artifactId === opts.artifactId &&
+      opts.versionNumber > prev.versionNumber &&
+      opts.text !== prev.text
     ) {
-      const ranges = changedLineRanges(prev.text, text);
       flashKeyRef.current += 1;
       const key = flashKeyRef.current;
       firstChangedRef.current = null;
       setFlash({
         key,
-        ranges,
+        ranges: changedLineRanges(prev.text, opts.text),
         fromVersion: prev.versionNumber,
-        toVersion: versionNumber,
+        toVersion: opts.versionNumber,
       });
       setToast({
         key,
         fromVersion: prev.versionNumber,
-        toVersion: versionNumber,
+        toVersion: opts.versionNumber,
         hasChangedEl: false,
         offScreen: false,
       });
     }
-    prevRef.current = { artifactId, versionNumber, text };
-  }, [artifactId, versionNumber, text, isPlaceholderData]);
+    prevRef.current = {
+      artifactId: opts.artifactId,
+      versionNumber: opts.versionNumber,
+      text: opts.text,
+    };
+  }, [opts.artifactId, opts.versionNumber, opts.text, opts.isPlaceholderData]);
 
   useEffect(() => {
     if (flash === null) return;
-    const flashKey = flash.key;
+    const k = flash.key;
+    const raf = requestAnimationFrame(() => {
+      const scroller = opts.scrollRef.current;
+      const content = opts.contentRef.current;
+      if (scroller === null || content === null) return;
+      const changed = content.querySelectorAll('[data-delta-flash="true"]');
+      const first = changed[0] ?? null;
+      firstChangedRef.current = first;
+      if (first === null) return;
+      const sr = scroller.getBoundingClientRect();
+      const visible = [...changed].some((el) => {
+        const r = el.getBoundingClientRect();
+        return r.bottom > sr.top && r.top < sr.bottom;
+      });
+      setToast((cur) =>
+        cur?.key === k
+          ? { ...cur, hasChangedEl: true, offScreen: !visible }
+          : cur,
+      );
+    });
     const timer = globalThis.setTimeout(() => {
-      setFlash((current) => (current?.key === flashKey ? null : current));
+      setFlash((cur) => (cur?.key === k ? null : cur));
     }, FLASH_DURATION_MS);
     return () => {
+      cancelAnimationFrame(raf);
       globalThis.clearTimeout(timer);
     };
-  }, [flash]);
+  }, [flash, opts.scrollRef, opts.contentRef]);
 
   const toastKey = toast?.key ?? null;
   useEffect(() => {
     if (toastKey === null) return;
     const timer = globalThis.setTimeout(() => {
-      setToast((current) => (current?.key === toastKey ? null : current));
+      setToast((cur) => (cur?.key === toastKey ? null : cur));
     }, TOAST_DURATION_MS);
     return () => {
       globalThis.clearTimeout(timer);
     };
   }, [toastKey]);
-
-  useEffect(() => {
-    if (flash === null) return;
-    const scroller = scrollRef.current;
-    const content = contentRef.current;
-    if (scroller === null || content === null) return;
-    const changed = content.querySelectorAll('[data-delta-flash="true"]');
-    const first = changed[0] ?? null;
-    firstChangedRef.current = first;
-    if (first === null) return;
-    const scrollerRect = scroller.getBoundingClientRect();
-    const anyVisible = [...changed].some((element) => {
-      const rect = element.getBoundingClientRect();
-      return rect.bottom > scrollerRect.top && rect.top < scrollerRect.bottom;
-    });
-    setToast((current) =>
-      current !== null && current.key === flash.key
-        ? { ...current, hasChangedEl: true, offScreen: !anyVisible }
-        : current,
-    );
-  }, [flash, scrollRef, contentRef]);
 
   const jumpToChange = useCallback(() => {
     firstChangedRef.current?.scrollIntoView({
@@ -174,63 +168,54 @@ function useMarkdownDelta(options: {
       block: "center",
     });
   }, []);
-
   const dismissToast = useCallback(() => {
     setToast(null);
   }, []);
-
   return { flash, toast, jumpToChange, dismissToast };
 }
 
-function UpdateToast({
-  toast,
-  onJump,
-  onOpenDiff,
-  onDismiss,
-}: {
-  readonly toast: ToastState;
-  readonly onJump: () => void;
+function UpdateToast(props: {
+  readonly delta: ReturnType<typeof useMarkdownDelta>;
   readonly onOpenDiff: ((baseVersionNumber: number) => void) | undefined;
-  readonly onDismiss: () => void;
-}): React.JSX.Element {
+}): React.JSX.Element | null {
+  const { toast, jumpToChange, dismissToast } = props.delta;
+  if (toast === null) return null;
   return (
     <div className="ar-update-toast" data-testid="update-toast" role="status">
       <span>Updated to v{toast.toVersion}</span>
       {toast.hasChangedEl && toast.offScreen ? (
-        <button type="button" onClick={onJump}>
+        <button type="button" onClick={jumpToChange}>
           Jump to change
         </button>
       ) : null}
-      {onOpenDiff === undefined ? null : (
+      {props.onOpenDiff === undefined ? null : (
         <button
           type="button"
           onClick={() => {
-            onOpenDiff(toast.fromVersion);
+            props.onOpenDiff?.(toast.fromVersion);
           }}
         >
           View diff
         </button>
       )}
-      <button type="button" aria-label="Dismiss" onClick={onDismiss}>
+      <button type="button" aria-label="Dismiss" onClick={dismissToast}>
         <XIcon aria-hidden="true" size={14} />
       </button>
     </div>
   );
 }
 
-export function MarkdownViewer({
-  artifact,
-  version,
-  mode,
-  review,
-  state = null,
-  adapterRef,
-  onViewChange,
-  onOpenDiff,
-}: MarkdownViewerProps): React.JSX.Element {
+export function MarkdownViewer(props: MarkdownViewerProps): React.JSX.Element {
+  const { artifact, version, mode, review, state = null, adapterRef } = props;
+  const { onViewChange, onOpenDiff } = props;
   const scrollRef = useRef<HTMLDivElement>(null);
+  const shellRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLElement>(null);
   const [lightbox, setLightbox] = useState<LightboxContent | null>(null);
+  const closeLightbox = useCallback(() => {
+    setLightbox(null);
+  }, []);
+  const [layoutTick, setLayoutTick] = useState(0);
 
   const documentUrl = contentFileUrl(version, version.entryPath);
   const prefix = version.contentUrl;
@@ -255,7 +240,6 @@ export function MarkdownViewer({
     scrollRef,
     contentRef,
   });
-
   const outline = useMarkdownOutline({
     enabled: mode === "focus",
     text,
@@ -263,32 +247,50 @@ export function MarkdownViewer({
     contentRef,
     scrollRef,
   });
-
+  const onContentViewChange = useCallback(() => {
+    onViewChange();
+    setLayoutTick((v) => v + 1);
+  }, [onViewChange]);
   const handleScroll = useCallback(() => {
     onViewChange();
     outline.updateActive();
   }, [onViewChange, outline]);
 
-  useDocAnchorAdapter({
-    entryPath: version.entryPath,
-    contentRef,
-    scrollRef,
-    adapterRef,
-    onViewChange,
-    observeKey: text,
-  });
+  const adapter = useMemo(
+    () =>
+      createMarkdownAnchorAdapter({
+        entryPath: version.entryPath,
+        mode,
+        getContent: () => contentRef.current,
+        getScroller: () => scrollRef.current,
+      }),
+    [version.entryPath, mode],
+  );
+  useAdapterRegistration(adapterRef, adapter, onViewChange);
+
+  useEffect(() => {
+    const c = contentRef.current;
+    const s = shellRef.current;
+    if (c === null && s === null) return;
+    const observer = new ResizeObserver(onContentViewChange);
+    if (c !== null) observer.observe(c);
+    if (s !== null) observer.observe(s);
+    return () => {
+      observer.disconnect();
+    };
+  }, [onContentViewChange, text]);
 
   const renderContext = useMemo<MarkdownRenderContextValue>(
     () => ({
       documentUrl,
       prefix,
-      onViewChange,
+      onViewChange: onContentViewChange,
       ranges: delta.flash?.ranges ?? [],
       commentMode,
       state,
       onOpenLightbox: setLightbox,
     }),
-    [documentUrl, prefix, onViewChange, delta.flash, commentMode, state],
+    [documentUrl, prefix, onContentViewChange, delta.flash, commentMode, state],
   );
 
   if (documentUrl === null || prefix === null)
@@ -302,6 +304,15 @@ export function MarkdownViewer({
 
   return (
     <div className="ar-md-container">
+      {mode === "focus" ? (
+        <DocumentOutlineRail
+          entries={outline.entries}
+          activeId={outline.activeId}
+          pinned={outline.pinned}
+          onTogglePin={outline.togglePin}
+          onSelect={outline.select}
+        />
+      ) : null}
       <div
         className="ar-md-scroll"
         ref={scrollRef}
@@ -313,16 +324,7 @@ export function MarkdownViewer({
             Showing the last available document. The refresh failed.
           </Banner>
         )}
-        <div className="ar-md-shell">
-          {mode === "focus" ? (
-            <DocumentOutlineRail
-              entries={outline.entries}
-              activeId={outline.activeId}
-              pinned={outline.pinned}
-              onTogglePin={outline.togglePin}
-              onSelect={outline.select}
-            />
-          ) : null}
+        <div className="ar-md-shell" ref={shellRef}>
           <article
             className="ar-md"
             ref={contentRef}
@@ -339,22 +341,21 @@ export function MarkdownViewer({
               </ReactMarkdown>
             </MarkdownRenderContext>
           </article>
+          <MarkdownSelectionOverlay
+            mode={mode}
+            review={review}
+            artifactId={artifact.id}
+            versionId={version.id}
+            entryPath={version.entryPath}
+            text={text}
+            layoutTick={layoutTick}
+            contentRef={contentRef}
+            shellRef={shellRef}
+          />
         </div>
       </div>
-      <DiagramLightbox
-        content={lightbox}
-        onClose={() => {
-          setLightbox(null);
-        }}
-      />
-      {delta.toast === null ? null : (
-        <UpdateToast
-          toast={delta.toast}
-          onJump={delta.jumpToChange}
-          onOpenDiff={onOpenDiff}
-          onDismiss={delta.dismissToast}
-        />
-      )}
+      <DiagramLightbox content={lightbox} onClose={closeLightbox} />
+      <UpdateToast delta={delta} onOpenDiff={onOpenDiff} />
     </div>
   );
 }

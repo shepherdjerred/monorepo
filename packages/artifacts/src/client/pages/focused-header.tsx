@@ -1,7 +1,5 @@
 import { Tabs } from "@shepherdjerred/console-ui";
 import {
-  ChevronLeftIcon,
-  ChevronRightIcon,
   ExternalLinkIcon,
   GitCompareArrowsIcon,
   MessageCircleIcon,
@@ -14,7 +12,9 @@ import type {
 import { FloatingNav } from "#client/shell/floating-nav.tsx";
 import { formatAge } from "#client/lib/format.ts";
 import type { PresetId } from "#client/viewers/types.ts";
+import { displayBoardTitle } from "./inbox-table.tsx";
 import type { BoardSibling } from "./focused-data.ts";
+import { FocusedOptionSwitcher } from "./focused-option-switcher.tsx";
 
 export const PRESET_OPTIONS: readonly { value: PresetId; label: string }[] = [
   { value: "mobile", label: "390" },
@@ -104,7 +104,7 @@ function buildFocusedMenu({
   }
   items.push({
     key: "board",
-    label: `Board: ${boardTitle}`,
+    label: `Board: ${displayBoardTitle(boardTitle, boardSlug)}`,
     to: `/b/${boardSlug}?view=canvas`,
   });
   if (raw !== null) {
@@ -163,7 +163,7 @@ export function FocusedNav({
             className="ar-fnav-crumb"
             href={`/b/${boardSlug}?view=canvas`}
           >
-            {boardTitle}
+            {displayBoardTitle(boardTitle, boardSlug)}
           </RouterLink>
           <span className="ar-fnav-arrow" aria-hidden="true">
             ›
@@ -251,9 +251,9 @@ export function VersionMeta({
   );
 }
 
-/** The bottom pill of the focused view: option switcher, viewport width, and comment mode. */
+/** The single flush bottom bar of the focused view: options, web viewport width, comment mode, and inline state status. */
 export function FocusedTools({
-  framed,
+  showViewportPresets,
   preset,
   onPreset,
   commentMode,
@@ -261,8 +261,9 @@ export function FocusedTools({
   siblings,
   currentArtifactId,
   onSelectSibling,
+  stateSlot,
 }: {
-  readonly framed: boolean;
+  readonly showViewportPresets: boolean;
   readonly preset: PresetId;
   readonly onPreset: (preset: PresetId) => void;
   readonly commentMode: boolean;
@@ -270,120 +271,60 @@ export function FocusedTools({
   readonly siblings?: readonly BoardSibling[] | undefined;
   readonly currentArtifactId?: string | undefined;
   readonly onSelectSibling?: ((id: string) => void) | undefined;
+  readonly stateSlot?: React.ReactNode;
 }): React.JSX.Element {
   const hasSiblings =
     siblings !== undefined &&
     siblings.length > 1 &&
     onSelectSibling !== undefined;
-  const currentIndex =
-    siblings === undefined || currentArtifactId === undefined
-      ? -1
-      : siblings.findIndex((sibling) => sibling.id === currentArtifactId);
-  const safeIndex = Math.max(0, currentIndex);
-
-  function stepSibling(direction: 1 | -1): void {
-    if (!hasSiblings) return;
-    const target =
-      siblings[(safeIndex + direction + siblings.length) % siblings.length];
-    if (target !== undefined) onSelectSibling(target.id);
-  }
 
   return (
     <div
-      className="ar-cv-toolbar ar-focus-tools"
+      className="ar-focus-dock"
       role="toolbar"
       aria-label="Viewer tools"
+      data-testid="focused-dock"
     >
-      {hasSiblings ? (
-        <>
-          <div className="ar-opt-switch" data-testid="option-switcher">
-            <button
-              type="button"
-              className="ar-cv-tool ar-opt-step"
-              aria-label="Previous option"
-              aria-keyshortcuts=","
-              title="Previous option (,)"
-              data-testid="prev-option"
-              onClick={() => {
-                stepSibling(-1);
-              }}
-            >
-              <ChevronLeftIcon
-                aria-hidden="true"
-                size={18}
-                strokeWidth={1.75}
-              />
-            </button>
-            {siblings.length <= 7 ? (
-              siblings.map((sibling) => {
-                const isCurrent = sibling.id === currentArtifactId;
-                return (
-                  <button
-                    key={sibling.id}
-                    type="button"
-                    className="ar-opt-pill"
-                    title={sibling.title}
-                    aria-current={isCurrent ? "page" : undefined}
-                    data-active={isCurrent}
-                    onClick={() => {
-                      onSelectSibling(sibling.id);
-                    }}
-                  >
-                    {sibling.shortLabel}
-                  </button>
-                );
-              })
-            ) : (
-              <span className="ar-opt-counter">
-                {safeIndex + 1} / {siblings.length}
-              </span>
-            )}
-            <button
-              type="button"
-              className="ar-cv-tool ar-opt-step"
-              aria-label="Next option"
-              aria-keyshortcuts="."
-              title="Next option (.)"
-              data-testid="next-option"
-              onClick={() => {
-                stepSibling(1);
-              }}
-            >
-              <ChevronRightIcon
-                aria-hidden="true"
-                size={18}
-                strokeWidth={1.75}
-              />
-            </button>
-          </div>
-          <span className="ar-cv-sep" aria-hidden="true" />
-        </>
-      ) : null}
-      {framed ? (
-        <>
-          <Tabs
-            label="Viewport width"
-            value={preset}
-            onChange={onPreset}
-            options={PRESET_OPTIONS}
+      <div className="ar-focus-dock-left">
+        {hasSiblings ? (
+          <FocusedOptionSwitcher
+            siblings={siblings}
+            currentArtifactId={currentArtifactId}
+            onSelectSibling={onSelectSibling}
           />
-          <span className="ar-cv-sep" aria-hidden="true" />
-        </>
-      ) : null}
-      <button
-        type="button"
-        className="ar-cv-tool"
-        aria-label="Comment mode"
-        aria-pressed={commentMode}
-        aria-keyshortcuts="C"
-        data-testid="comment-mode"
-        title="Comment mode: click to place a pin (C)"
-        onClick={() => {
-          onCommentMode(!commentMode);
-        }}
-      >
-        <MessageCircleIcon aria-hidden="true" size={20} strokeWidth={1.5} />
-      </button>
+        ) : null}
+        {showViewportPresets ? (
+          <>
+            <Tabs
+              label="Viewport width"
+              value={preset}
+              onChange={onPreset}
+              options={PRESET_OPTIONS}
+            />
+            <span className="ar-cv-sep" aria-hidden="true" />
+          </>
+        ) : null}
+        <button
+          type="button"
+          className="ar-dock-pill"
+          aria-label={
+            commentMode ? "Commenting — exit comment mode" : "Comment mode"
+          }
+          aria-pressed={commentMode}
+          aria-keyshortcuts="C"
+          data-testid="comment-mode"
+          title="Comment mode: click to place a pin (C)"
+          onClick={() => {
+            onCommentMode(!commentMode);
+          }}
+        >
+          <MessageCircleIcon aria-hidden="true" size={15} strokeWidth={1.75} />
+          <span>{commentMode ? "Commenting" : "Comment"}</span>
+        </button>
+      </div>
+      {stateSlot === undefined || stateSlot === null ? null : (
+        <div className="ar-focus-dock-right">{stateSlot}</div>
+      )}
     </div>
   );
 }
