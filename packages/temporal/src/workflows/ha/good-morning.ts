@@ -9,17 +9,15 @@ import {
 import { z } from "zod";
 import {
   anyoneHome,
-  callOptionalMediaPlayerService,
   callServiceUnchecked,
   getEntityState,
   sendNotification,
   setOutcome,
-  volumeUpBy,
 } from "./util.ts";
+import { tryOptionalMediaPlayerService, volumeUpBy } from "./media-player.ts";
 import type { WeatherActivities } from "#activities/weather.ts";
 import {
   HA_ENTITY_NOT_FOUND_ERROR_TYPE,
-  HA_OPTIONAL_MEDIA_PLAYER_ERROR_TYPE,
   OUTDOOR_WEATHER_UNAVAILABLE_ERROR_TYPE,
 } from "#shared/infra/ha-errors.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
@@ -143,28 +141,6 @@ function isOutdoorWeatherUnavailableFailure(error: unknown): boolean {
     isApplicationFailureOfType(error, OUTDOOR_WEATHER_UNAVAILABLE_ERROR_TYPE) &&
     patched(WEATHER_OUTAGE_PATCH)
   );
-}
-
-function isOptionalMediaPlayerFailure(error: unknown): boolean {
-  return isApplicationFailureOfType(error, HA_OPTIONAL_MEDIA_PLAYER_ERROR_TYPE);
-}
-
-async function tryOptionalMediaPlayerService(
-  service: string,
-  data: Record<string, unknown>,
-): Promise<boolean> {
-  try {
-    await callOptionalMediaPlayerService(service, data);
-    return true;
-  } catch (error: unknown) {
-    if (!isOptionalMediaPlayerFailure(error)) {
-      throw error;
-    }
-    log.warn(
-      `good_morning_get_up: optional media_player.${service} unavailable; continuing without that speaker`,
-    );
-    return false;
-  }
 }
 
 // A total Mysa setup failure removes the entity outright instead of leaving it
@@ -378,10 +354,14 @@ async function joinAvailableExtraPlayers(): Promise<{
   let mediaDegraded = false;
   const availableExtraPlayers: string[] = [];
   for (const player of EXTRA_MEDIA_PLAYERS) {
-    const available = await tryOptionalMediaPlayerService("volume_set", {
-      entity_id: player,
-      volume_level: 0,
-    });
+    const available = await tryOptionalMediaPlayerService(
+      "volume_set",
+      {
+        entity_id: player,
+        volume_level: 0,
+      },
+      "good_morning_get_up",
+    );
     if (available) {
       availableExtraPlayers.push(player);
     } else {
@@ -392,10 +372,14 @@ async function joinAvailableExtraPlayers(): Promise<{
   if (availableExtraPlayers.length === 0) {
     return { joinedExtraPlayers: [], mediaDegraded };
   }
-  const joined = await tryOptionalMediaPlayerService("join", {
-    entity_id: BEDROOM_MEDIA,
-    group_members: availableExtraPlayers,
-  });
+  const joined = await tryOptionalMediaPlayerService(
+    "join",
+    {
+      entity_id: BEDROOM_MEDIA,
+      group_members: availableExtraPlayers,
+    },
+    "good_morning_get_up",
+  );
   return joined
     ? { joinedExtraPlayers: availableExtraPlayers, mediaDegraded }
     : { joinedExtraPlayers: [], mediaDegraded: true };
@@ -412,9 +396,13 @@ async function rampGetUpVolume(
           entity_id: player,
         });
       } else if (
-        !(await tryOptionalMediaPlayerService("volume_up", {
-          entity_id: player,
-        }))
+        !(await tryOptionalMediaPlayerService(
+          "volume_up",
+          {
+            entity_id: player,
+          },
+          "good_morning_get_up",
+        ))
       ) {
         mediaDegraded = true;
       }
