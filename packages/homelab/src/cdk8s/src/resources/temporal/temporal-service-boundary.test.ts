@@ -445,4 +445,44 @@ describe("Temporal reports worker internal endpoints", () => {
       ],
     });
   });
+
+  test("wires Merge producer token and Hub egress policy on the glitter context worker", () => {
+    const synthesized = resources();
+    const { container } = findTemporalWorkerContainer(
+      synthesized,
+      "temporal-temporal-glitter-context-worker",
+    );
+    const tokenEntry = container.env.find(
+      (variable) => variable.name === "MERGE_GLITTER_CONTEXT_TOKEN",
+    );
+    expect(tokenEntry?.valueFrom?.secretKeyRef).toEqual({
+      name: "merge-submit-glitter-context",
+      key: "MERGE_GLITTER_CONTEXT_TOKEN",
+    });
+
+    const policy = synthesized.find(
+      (resource) =>
+        resource.kind === "NetworkPolicy" &&
+        resource.metadata.name.includes("merge-glitter-context-worker-egress"),
+    );
+    expect(policy?.spec).toMatchObject({
+      podSelector: { matchLabels: { component: "glitter-context-worker" } },
+      policyTypes: ["Egress"],
+      egress: [
+        {
+          to: [
+            {
+              namespaceSelector: {
+                matchLabels: {
+                  "kubernetes.io/metadata.name": "alert-dashboard",
+                },
+              },
+              podSelector: { matchLabels: { app: "alert-dashboard" } },
+            },
+          ],
+          ports: [{ port: 7341, protocol: "TCP" }],
+        },
+      ],
+    });
+  });
 });

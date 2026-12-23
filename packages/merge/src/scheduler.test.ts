@@ -5,6 +5,7 @@ import {
 } from "@shepherdjerred/ops-model/merge.ts";
 import {
   applyOutcome,
+  batchNeedsAction,
   candidateGroup,
   claimKind,
   claimSnapshot,
@@ -201,4 +202,41 @@ test("cancelling a needs-action batch preserves prior failure context", () => {
     expectedAttempt: 1,
   });
   expect(plain.reason).toBe("Cancelled by operator");
+});
+
+test("batchNeedsAction clears superseded merged batches while preserving failed, missing, and ambiguous proofs (AI-2042)", () => {
+  const proof = {
+    id: 42,
+    url: "https://woodpecker.sjer.red/repos/1/pipeline/42",
+    urls: ["https://woodpecker.sjer.red/repos/1/pipeline/42"],
+    duplicateCount: 0,
+    reason: "Main proof",
+  };
+  expect(
+    batchNeedsAction({
+      state: "merged",
+      mainPipeline: { ...proof, status: "success" },
+    }),
+  ).toBe(false);
+  expect(
+    batchNeedsAction({
+      state: "merged",
+      mainPipeline: { ...proof, status: "superseded" },
+    }),
+  ).toBe(false);
+  expect(batchNeedsAction({ state: "merged", mainPipeline: undefined })).toBe(
+    false,
+  );
+  for (const statusName of ["failed", "missing", "ambiguous"] as const) {
+    expect(
+      batchNeedsAction({
+        state: "merged",
+        mainPipeline: { ...proof, status: statusName },
+      }),
+      statusName,
+    ).toBe(true);
+  }
+  expect(batchNeedsAction({ state: "needs-action" })).toBe(true);
+  expect(batchNeedsAction({ state: "unknown" })).toBe(true);
+  expect(batchNeedsAction({ state: "landed" })).toBe(false);
 });

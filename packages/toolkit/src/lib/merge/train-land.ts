@@ -71,6 +71,18 @@ function pipelineCiWindow(pipeline: WoodpeckerPipeline) {
   };
 }
 
+async function bestEffortDeleteTrainBranch(
+  work: MergeTrainWork,
+  io: TrainLandIO,
+): Promise<void> {
+  if (work.branchName === null) return;
+  try {
+    await deleteBranchRef(io, work.branchName);
+  } catch {
+    // Hub's dedicated cleanup work and the orphan ref reaper retry asynchronously.
+  }
+}
+
 async function cleanupStaleTrain(
   work: MergeTrainWork,
   io: TrainLandIO,
@@ -82,13 +94,7 @@ async function cleanupStaleTrain(
       // Best-effort cancellation; stale train re-assembly proceeds regardless.
     }
   }
-  if (work.branchName !== null) {
-    try {
-      await deleteBranchRef(io, work.branchName);
-    } catch {
-      // Cleanup will retry asynchronously if delete fails here.
-    }
-  }
+  await bestEffortDeleteTrainBranch(work, io);
 }
 
 async function handleRunningTrainPipeline(
@@ -121,6 +127,7 @@ async function handleRunningTrainPipeline(
       // Best-effort cancellation; bisection proceeds even if Woodpecker stop fails.
     }
   }
+  await bestEffortDeleteTrainBranch(work, io);
   return {
     kind: "ci-failed",
     reason: `Merge Train CI #${String(pipeline.number)} failed early (${earlyFailures.join(", ")})`,
@@ -196,6 +203,7 @@ export async function verifyTrain(
     failedNames.length > 0
       ? failedNames.join(", ")
       : `status ${pipeline.status}`;
+  await bestEffortDeleteTrainBranch(work, io);
   return {
     kind: "ci-failed",
     reason: `Merge Train CI #${String(pipeline.number)} failed (${summary})`,
@@ -317,7 +325,12 @@ export async function landTrain(
   io: TrainLandIO,
 ): Promise<MergeTrainOutcome> {
   const blocked = checkMainLandingGate(work, await io.mainStatus());
-  if (blocked !== null) return blocked;
+  if (blocked !== null) {
+    if (blocked.kind === "stale-base") {
+      await bestEffortDeleteTrainBranch(work, io);
+    }
+    return blocked;
+  }
 
   const sleep = io.sleep ?? ((ms: number) => pause(ms));
   const active = work.members.filter((member) => member.status === "included");
@@ -371,13 +384,7 @@ export async function landTrain(
     };
   }
 
-  if (work.branchName !== null) {
-    try {
-      await deleteBranchRef(io, work.branchName);
-    } catch {
-      // Dedicated cleanup work retries asynchronously if needed.
-    }
-  }
+  await bestEffortDeleteTrainBranch(work, io);
   const landedCount = results.filter((item) => item.status === "landed").length;
   return {
     kind: "landed",

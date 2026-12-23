@@ -9,7 +9,7 @@ import {
   StyleCardSchema,
   type StyleCard,
 } from "@shepherdjerred/glitter-context/schema";
-import { createGitHubAppInstallationToken } from "#lib/github-app-token.ts";
+import { publishGlitterContextRefreshPr } from "./glitter-context-refresh-submit.ts";
 import { providerBudgetFailure } from "#lib/agent-runner/provider-budget.ts";
 import { deferAiProviderBudget } from "#observability/metrics-ai-budget.ts";
 import {
@@ -57,7 +57,6 @@ import {
 } from "./glitter-context-refresh-state.ts";
 import { createArchiveStore } from "#activities/discord-archive/discord-archive-store.ts";
 import { glitterGuildProfile } from "#shared/discord-archive/guild-profiles.ts";
-import { openSeasonRefreshPr } from "#activities/scout/scout-season-refresh-git.ts";
 import {
   glitterContextProposalChecksum,
   glitterContextRunIdentity,
@@ -443,45 +442,19 @@ export const glitterContextRefreshActivities = {
         };
       }
 
-      const { token } = await createGitHubAppInstallationToken();
       const { branch } = identity;
-      const title = "chore(glitter-context): refresh verified Discord context";
-      const body = [
-        "Automated weekly Glitter context refresh from Temporal.",
-        "",
-        `Verified snapshot: \`${corpus.reference.snapshotSha256}\``,
-        `Style cards refreshed: ${String(refreshedPeople.size)}`,
-        // A reviewer has to be told which people this PR does NOT refresh;
-        // otherwise a silently skipped card looks like one with no new evidence.
-        ...(skippedPeople.length === 0
-          ? []
-          : [
-              `Style cards skipped: ${String(skippedPeople.length)}`,
-              ...skippedPeople.map(
-                (skipped) => `- \`${skipped.personId}\`: ${skipped.reason}`,
-              ),
-            ]),
-        `Relationship updates proposed: ${String(relationshipProposalCount)}`,
-        `Uncached generation cost: $${baseResult.generation.actualUncachedCostUsd.toFixed(4)} / $${baseResult.generation.maxUncachedCostUsd.toFixed(2)}`,
-        `Generation cache: ${String(baseResult.generation.cacheHits)} hits, ${String(baseResult.generation.cacheMisses)} misses`,
-        "",
-        "The model received only bounded, attachment-free, mention-free,",
-        "URL-free corpus samples. Relationship changes cite exact message IDs.",
-        "This PR requires human review and is never auto-merged.",
-        "",
-        "Changed files:",
-        ...files.map((file) => `- \`${file}\``),
-      ].join("\n");
-      const { commitHash, prUrl } = await openSeasonRefreshPr({
+      const { commitHash, prUrl } = await publishGlitterContextRefreshPr({
         repoDir,
         tempDir,
         branch,
-        title,
-        body,
-        files,
-        ghToken: token,
         repoSlug: REPO_SLUG,
         mainBranch: MAIN_BRANCH,
+        snapshotSha256: corpus.reference.snapshotSha256,
+        refreshedPeopleCount: refreshedPeople.size,
+        skippedPeople,
+        relationshipProposalCount,
+        generation: baseResult.generation,
+        files,
       });
       glitterContextRefreshRunsTotal.inc({ outcome: "pr-created" });
       return {

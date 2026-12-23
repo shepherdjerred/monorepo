@@ -28,6 +28,7 @@ const temporalProducers = {
     "scout-champion-meta",
     "scout-tips",
   ],
+  "glitter-context-worker": ["glitter-context"],
 } as const satisfies Record<string, readonly MergeProducer[]>;
 const hubEgress = {
   to: [

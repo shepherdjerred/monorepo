@@ -11,7 +11,10 @@ import type {
 } from "@shepherdjerred/ops-model/merge-train.ts";
 import { createGitHubAppInstallationToken } from "#lib/github-app-token.ts";
 import { z } from "zod";
-import type { MergeWorkerCredentials } from "./merge-shared.ts";
+import {
+  mergeAppTokenRequest,
+  type MergeWorkerCredentials,
+} from "./merge-shared.ts";
 
 export const BOT_REBASE_RECONCILE_TTL_MS = 5 * 60_000;
 
@@ -219,14 +222,7 @@ export async function mintRebaseToken(
 ): Promise<string> {
   const request = deps.request ?? fetch;
   const { token } = await (deps.mint ?? createGitHubAppInstallationToken)({
-    env: {
-      GITHUB_APP_ID: env.MERGE_GITHUB_APP_ID,
-      GITHUB_APP_INSTALLATION_ID: env.MERGE_GITHUB_APP_INSTALLATION_ID,
-      GITHUB_APP_PRIVATE_KEY: env.MERGE_GITHUB_APP_PRIVATE_KEY,
-    },
-    fetch: (url: string, init: RequestInit) =>
-      request(url, { ...init, signal }),
-    repositories: ["monorepo"],
+    ...mergeAppTokenRequest(env, request, signal),
     permissions: write
       ? { contents: "write", pull_requests: "write" }
       : { pull_requests: "read" },

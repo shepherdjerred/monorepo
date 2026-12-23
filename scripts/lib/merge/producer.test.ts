@@ -32,6 +32,8 @@ const branches: Record<MergeProducer, string> = {
   "scout-tips": "chore/scout-tips-16.2.1",
   "scout-queue-windows": "chore/scout-queue-windows",
   "link-rot": "chore/link-rot-1234abcd",
+  "glitter-context":
+    "chore/glitter-context-refresh-00000000-0000-4000-8000-000000000123",
 };
 const pull = {
   number: 19,

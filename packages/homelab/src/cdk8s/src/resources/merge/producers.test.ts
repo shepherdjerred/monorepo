@@ -20,6 +20,9 @@ test("prepared producers have no submission grants", () => {
   ciProducerResources(scope, "woodpecker-ci", release);
   expect(temporalProducerEnv(scope, "repo-worker", release)).toEqual({});
   expect(temporalProducerEnv(scope, "scout-worker", release)).toEqual({});
+  expect(temporalProducerEnv(scope, "glitter-context-worker", release)).toEqual(
+    {},
+  );
   expect(scope.toJson()).toEqual([]);
   expect(mergeCiIngress(release)).toEqual([]);
 });
@@ -39,6 +42,9 @@ test("provisioned submitters receive only their own credentials", () => {
     "MERGE_SCOUT_QUEUE_WINDOWS_TOKEN",
     "MERGE_SCOUT_TIPS_TOKEN",
   ]);
+  expect(
+    Object.keys(temporalProducerEnv(scope, "glitter-context-worker", release)),
+  ).toEqual(["MERGE_GLITTER_CONTEXT_TOKEN"]);
   const ci = chart("woodpecker");
   ciProducerResources(ci, "woodpecker-ci", release);
   const rendered = ci.toJson();

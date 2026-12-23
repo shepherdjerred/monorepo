@@ -1,5 +1,6 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { GlitterContextRefreshInputSchema } from "./glitter-context-refresh.ts";
+import { submitGlitterContextRefreshPr } from "./glitter-context-refresh-submit.ts";
 import { validateRefreshClone } from "./glitter-context-refresh-validate.ts";
 import { shouldFailRefreshRun } from "./glitter-context-refresh-state.ts";
 import {
@@ -140,5 +141,34 @@ describe("Glitter refresh clone validation", () => {
         cwd: "/tmp/glitter-clone",
       },
     ]);
+  });
+});
+
+describe("Glitter refresh Merge Queue submission", () => {
+  test("submits created PR as the glitter-context producer and preserves PR on transient failure", async () => {
+    const submit = vi.fn(async () => true);
+    const prUrl = "https://github.com/shepherdjerred/monorepo/pull/6800";
+    const commitHash = "a".repeat(40);
+    const githubToken = "ghs_glitter_test";
+
+    await expect(
+      submitGlitterContextRefreshPr({ prUrl, commitHash, githubToken }, submit),
+    ).resolves.toBe(true);
+    expect(submit).toHaveBeenCalledWith({
+      producer: "glitter-context",
+      pr: prUrl,
+      githubToken,
+      headSha: commitHash,
+    });
+
+    const failingSubmit = vi.fn(async () => {
+      throw new Error("Hub unavailable (503)");
+    });
+    await expect(
+      submitGlitterContextRefreshPr(
+        { prUrl, commitHash, githubToken },
+        failingSubmit,
+      ),
+    ).resolves.toBe(false);
   });
 });

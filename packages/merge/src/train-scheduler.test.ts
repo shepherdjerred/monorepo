@@ -8,6 +8,7 @@ import {
   claimTrainSnapshot,
   splitForBisect,
   trainClaimKind,
+  trainNeedsAction,
 } from "./train-scheduler.ts";
 
 const baseSha = "a".repeat(40);
@@ -172,5 +173,41 @@ describe("merge train state machine", () => {
 
     const fenced = claimTrainSnapshot(train({ state: "landing" }), "reconcile");
     expect(fenced.state).toBe("unknown");
+  });
+
+  test("trainNeedsAction clears superseded merged trains while preserving failed, missing, and ambiguous proofs (AI-2042)", () => {
+    const proof = {
+      id: 501,
+      url: "https://woodpecker.sjer.red/repos/1/pipeline/501",
+      urls: ["https://woodpecker.sjer.red/repos/1/pipeline/501"],
+      duplicateCount: 0,
+      reason: "Main proof",
+    };
+    expect(
+      trainNeedsAction({
+        state: "merged",
+        mainPipeline: { ...proof, status: "success" },
+      }),
+    ).toBe(false);
+    expect(
+      trainNeedsAction({
+        state: "merged",
+        mainPipeline: { ...proof, status: "superseded" },
+      }),
+    ).toBe(false);
+    expect(trainNeedsAction({ state: "merged", mainPipeline: undefined })).toBe(
+      false,
+    );
+    for (const statusName of ["failed", "missing", "ambiguous"] as const) {
+      expect(
+        trainNeedsAction({
+          state: "merged",
+          mainPipeline: { ...proof, status: statusName },
+        }),
+        statusName,
+      ).toBe(true);
+    }
+    expect(trainNeedsAction({ state: "unknown" })).toBe(true);
+    expect(trainNeedsAction({ state: "failed" })).toBe(false);
   });
 });

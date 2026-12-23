@@ -14,6 +14,7 @@ import type { MergeTrainConfig } from "@shepherdjerred/ops-model/merge-train.ts"
 import {
   applyOutcome,
   automaticGrouping,
+  batchNeedsAction,
   candidateGroup,
   claimKind,
   claimSnapshot,
@@ -43,10 +44,7 @@ export async function persistBatch(
     revision: change.revision + 1,
     queuePosition: null,
     terminal: landed || change.state === "cancelled",
-    needsAction:
-      change.state === "needs-action" ||
-      change.state === "unknown" ||
-      (change.state === "merged" && change.mainPipeline?.status !== "success"),
+    needsAction: batchNeedsAction(change),
     updatedAt: now,
     landedAt: landed ? (change.landedAt ?? now) : undefined,
   });

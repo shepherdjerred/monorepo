@@ -154,6 +154,9 @@ function register(app: Hono, store: MergeStore, options: MergeServerOptions) {
       await store.trainResult(await body(context, MergeTrainResultSchema)),
     ),
   );
+  app.get("/internal/v1/trains", async (context) =>
+    context.json(await store.listTrains()),
+  );
 
   const operator = async (context: Context) => {
     const actor = await options.verifyOperator?.(context.req.raw);

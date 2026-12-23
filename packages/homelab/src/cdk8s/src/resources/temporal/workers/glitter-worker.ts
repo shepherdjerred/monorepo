@@ -1,4 +1,5 @@
 import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
+import { temporalProducerEnv } from "@shepherdjerred/homelab/cdk8s/src/resources/merge/producers.ts";
 import type { Chart } from "cdk8s";
 import { Size } from "cdk8s";
 import {
@@ -166,7 +167,10 @@ export function createTemporalGlitterWorkers(
     contextDeployment: createGlitterWorker(chart, {
       name: "temporal-glitter-context-worker",
       component: "glitter-context-worker",
-      envVariables: props.contextEnvVariables,
+      envVariables: {
+        ...props.contextEnvVariables,
+        ...temporalProducerEnv(chart, "glitter-context-worker"),
+      },
       // 30d CPU p99 0.05 cores, peak 0.12 (5m rate); the 2-core limit covers
       // bursts.
       cpuRequest: Cpu.millis(250),

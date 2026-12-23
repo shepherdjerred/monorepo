@@ -500,6 +500,14 @@ metadata:
 spec:
   itemPath: vaults/v64ocnykdqju4ui6j6pua56xw4/items/c323t4o65npkfdgjqjrjkriyv4
 ---
+apiVersion: onepassword.com/v1
+kind: OnePasswordItem
+metadata:
+  name: merge-submit-glitter-context
+  namespace: alert-dashboard
+spec:
+  itemPath: vaults/v64ocnykdqju4ui6j6pua56xw4/items/ui6pxqkhgntkqibp6kiwugfyau
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -629,6 +637,11 @@ spec:
                 secretKeyRef:
                   key: MERGE_SCOUT_TIPS_TOKEN
                   name: merge-submit-scout-tips
+            - name: MERGE_GLITTER_CONTEXT_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  key: MERGE_GLITTER_CONTEXT_TOKEN
+                  name: merge-submit-glitter-context
             - name: HOME
               value: /tmp
             - name: HOST

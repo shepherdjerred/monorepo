@@ -24,6 +24,7 @@ import {
   claimTrainSnapshot,
   includedTrainMembers,
   trainClaimKind,
+  trainNeedsAction,
   trainTerminal,
 } from "./train-scheduler.ts";
 
@@ -88,9 +89,7 @@ async function persistTrain(
     ...change,
     revision: change.revision + 1,
     terminal,
-    needsAction:
-      change.state === "unknown" ||
-      (change.state === "merged" && change.mainPipeline?.status !== "success"),
+    needsAction: trainNeedsAction(change),
     updatedAt: now,
     landedAt: landed ? (change.landedAt ?? now) : undefined,
   });

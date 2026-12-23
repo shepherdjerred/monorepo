@@ -1,8 +1,10 @@
 import {
   MergeClaimResponseSchema,
+  MergeListSchema,
   MergeStatusSchema,
   type MergeOutcome,
 } from "@shepherdjerred/ops-model/merge.ts";
+import { migrateMerge } from "@shepherdjerred/merge/migrate";
 import {
   MergeTrainClaimResponseSchema,
   MergeTrainListSchema,
@@ -866,4 +868,180 @@ test("internal bot-retry endpoint retries an evicted single-PR batch once and en
     auth,
   );
   expect(secondRetryRes.status).toBe(409);
+});
+
+test("merged with superseded mainPipeline yields needsAction: false, exposes internal trains list, and migration 003 clears legacy rows (AI-2042)", async () => {
+  await using fx = await setup({ trainFirst: true, coalesceWindowSeconds: 0 });
+  const b1 = await fx.submitPr(951);
+  const prep = await fx.claimBatch();
+  if (!prep) throw new Error("Expected prepare");
+  await fx.reportBatch(prep, {
+    kind: "needs-train",
+    baseSha,
+    reason: "Eligible",
+  });
+  const assemble = await fx.claimTrain();
+  if (!assemble) throw new Error("Expected assemble");
+  await fx.reportTrain(assemble, {
+    kind: "assembled",
+    baseSha,
+    branchName: "merge-train/MT-1-a1",
+    trainSha,
+    included: [{ batchId: b1.id, expectedTreeSha: tree1 }],
+    evicted: [],
+  });
+  await fx.sql`UPDATE merge_trains SET available_at = now() WHERE id = ${assemble.id}`;
+  const verify = await fx.claimTrain();
+  if (!verify) throw new Error("Expected verify");
+  await fx.reportTrain(verify, {
+    kind: "verified",
+    pipelineUrl: woodpeckerPipelineLink(95).url,
+  });
+  const land = await fx.claimTrain();
+  if (!land) throw new Error("Expected land");
+  await fx.reportTrain(land, {
+    kind: "landed",
+    reason: "Landed 1/1 batch",
+    memberResults: [{ batchId: b1.id, status: "landed", commits: [commit1] }],
+  });
+  await fx.sql`UPDATE merge_trains SET available_at = now() WHERE id = ${assemble.id}`;
+  const reconcile = await fx.claimTrain();
+  if (!reconcile) throw new Error("Expected reconcile");
+
+  const supersededPipeline = {
+    id: 96,
+    url: woodpeckerPipelineLink(96).url,
+    status: "superseded" as const,
+    duplicateCount: 0,
+    urls: [woodpeckerPipelineLink(96).url],
+    reason: "Exact push interrupted with a later main push present.",
+  };
+  const mergedTrain = await fx.reportTrain(reconcile, {
+    kind: "merged",
+    memberResults: [{ batchId: b1.id, status: "landed", commits: [commit1] }],
+    mainPipeline: supersededPipeline,
+  });
+  expect(mergedTrain.state).toBe("merged");
+  expect(mergedTrain.needsAction).toBe(false);
+
+  const batchRes = await fx.app.request(`${base}/${b1.id}`, {
+    headers: operator,
+  });
+  const mergedBatch = MergeStatusSchema.parse(await batchRes.json());
+  expect(mergedBatch.state).toBe("merged");
+  expect(mergedBatch.needsAction).toBe(false);
+
+  const needsActionListRes = await fx.app.request(`${base}?needsAction=true`, {
+    headers: operator,
+  });
+  expect(MergeListSchema.parse(await needsActionListRes.json()).items).toEqual(
+    [],
+  );
+
+  // Worker-authenticated internal trains endpoint lists the train and rejects missing auth.
+  await expect(fx.app.request(`${internal}/trains`)).resolves.toMatchObject({
+    status: 401,
+  });
+  const internalTrainsRes = await fx.app.request(`${internal}/trains`, {
+    headers: auth,
+  });
+  expect(internalTrainsRes.status).toBe(200);
+  expect(
+    MergeTrainListSchema.parse(await internalTrainsRes.json()).items[0],
+  ).toMatchObject({
+    id: assemble.id,
+    state: "merged",
+    needsAction: false,
+  });
+
+  // Also create a second batch with a genuinely failed mainPipeline to confirm migration preserves it.
+  const b2 = await fx.submitPr(952);
+  const prep2 = await fx.claimBatch();
+  if (!prep2) throw new Error("Expected prepare2");
+  await fx.reportBatch(prep2, {
+    kind: "needs-train",
+    baseSha,
+    reason: "Eligible",
+  });
+  const assemble2 = await fx.claimTrain();
+  if (!assemble2) throw new Error("Expected assemble2");
+  await fx.reportTrain(assemble2, {
+    kind: "assembled",
+    baseSha,
+    branchName: "merge-train/MT-2-a1",
+    trainSha,
+    included: [{ batchId: b2.id, expectedTreeSha: tree2 }],
+    evicted: [],
+  });
+  await fx.sql`UPDATE merge_trains SET available_at = now() WHERE id = ${assemble2.id}`;
+  const verify2 = await fx.claimTrain();
+  if (!verify2) throw new Error("Expected verify2");
+  await fx.reportTrain(verify2, {
+    kind: "verified",
+    pipelineUrl: woodpeckerPipelineLink(97).url,
+  });
+  const land2 = await fx.claimTrain();
+  if (!land2) throw new Error("Expected land2");
+  await fx.reportTrain(land2, {
+    kind: "landed",
+    reason: "Landed 1/1 batch",
+    memberResults: [{ batchId: b2.id, status: "landed", commits: [commit2] }],
+  });
+  await fx.sql`UPDATE merge_trains SET available_at = now() WHERE id = ${assemble2.id}`;
+  const reconcile2 = await fx.claimTrain();
+  if (!reconcile2) throw new Error("Expected reconcile2");
+  const failedTrain = await fx.reportTrain(reconcile2, {
+    kind: "merged",
+    memberResults: [{ batchId: b2.id, status: "landed", commits: [commit2] }],
+    mainPipeline: {
+      id: 98,
+      url: woodpeckerPipelineLink(98).url,
+      status: "failed",
+      duplicateCount: 0,
+      urls: [woodpeckerPipelineLink(98).url],
+      reason: "Main CI failed",
+    },
+  });
+  expect(failedTrain.needsAction).toBe(true);
+
+  // Simulate legacy pre-AI-2042 rows that still had needsAction: true on merged+superseded.
+  await fx.sql`
+    UPDATE merge_batches
+    SET snapshot = jsonb_set(snapshot, '{needsAction}', 'true'::jsonb)
+    WHERE id = ${b1.id}`;
+  await fx.sql`
+    UPDATE merge_trains
+    SET snapshot = jsonb_set(snapshot, '{needsAction}', 'true'::jsonb)
+    WHERE id = ${assemble.id}`;
+
+  // Running migrateMerge clears legacy superseded rows idempotently and preserves genuine failed rows.
+  await migrateMerge(fx.sql);
+  await migrateMerge(fx.sql);
+
+  const afterBatchRes = await fx.app.request(`${base}/${b1.id}`, {
+    headers: operator,
+  });
+  expect(MergeStatusSchema.parse(await afterBatchRes.json()).needsAction).toBe(
+    false,
+  );
+  const afterTrainRes = await fx.app.request(`${base}/trains/${assemble.id}`, {
+    headers: operator,
+  });
+  expect(
+    MergeTrainStatusSchema.parse(await afterTrainRes.json()).needsAction,
+  ).toBe(false);
+
+  const failedBatchRes = await fx.app.request(`${base}/${b2.id}`, {
+    headers: operator,
+  });
+  expect(MergeStatusSchema.parse(await failedBatchRes.json()).needsAction).toBe(
+    true,
+  );
+  const failedTrainRes = await fx.app.request(
+    `${base}/trains/${assemble2.id}`,
+    { headers: operator },
+  );
+  expect(
+    MergeTrainStatusSchema.parse(await failedTrainRes.json()).needsAction,
+  ).toBe(true);
 });

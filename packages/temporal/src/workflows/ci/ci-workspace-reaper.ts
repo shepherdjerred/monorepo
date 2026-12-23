@@ -1,6 +1,9 @@
-import { log, proxyActivities } from "@temporalio/workflow";
+import { log, patched, proxyActivities } from "@temporalio/workflow";
 import type { CiWorkspaceReaperActivities } from "#activities/maintenance/ci-workspace-reaper.ts";
+import type { MergeActivities } from "#activities/ci/merge.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
+
+const REAP_ORPHAN_MERGE_TRAIN_REFS_PATCH = "reap-orphan-merge-train-refs-v1";
 
 /**
  * Deletes Woodpecker step pods and workspace claims that outlived every
@@ -24,6 +27,24 @@ const { reapLeakedCiWorkspaces } = proxyActivities<CiWorkspaceReaperActivities>(
   },
 );
 
+/**
+ * Deletes orphaned `merge-train/*` and `merge-train-staging/*` refs on GitHub
+ * once older than 15 minutes and no longer owned by an active train attempt.
+ * Runs on the merge queue, whose worker holds the scoped Merge App and Hub
+ * worker bearer required by the `merge-train-refs` ruleset.
+ */
+const { reapOrphanMergeTrainRefs } = proxyActivities<MergeActivities>({
+  taskQueue: TASK_QUEUES.MERGE,
+  startToCloseTimeout: "5 minutes",
+  heartbeatTimeout: "1 minute",
+  retry: {
+    maximumAttempts: 3,
+    initialInterval: "30s",
+    backoffCoefficient: 2,
+    maximumInterval: "2 minutes",
+  },
+});
+
 export async function runCiWorkspaceReaperWorkflow(): Promise<void> {
   const result = await reapLeakedCiWorkspaces();
   log.info("CI workspace reap complete", {
@@ -34,4 +55,13 @@ export async function runCiWorkspaceReaperWorkflow(): Promise<void> {
     deferredClaims: result.deferredClaims,
     mountedClaims: result.mountedClaims.length,
   });
+  if (patched(REAP_ORPHAN_MERGE_TRAIN_REFS_PATCH)) {
+    const refResult = await reapOrphanMergeTrainRefs();
+    log.info("Orphan merge-train ref reap complete", {
+      deletedRefs: refResult.deletedRefs.length,
+      skippedRefs: refResult.skippedRefs.length,
+      keptActiveRefs: refResult.keptActiveRefs.length,
+      deferredRefs: refResult.deferredRefs,
+    });
+  }
 }

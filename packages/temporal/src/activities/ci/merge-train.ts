@@ -83,7 +83,9 @@ function trainInstallationScope(work: MergeTrainWork) {
   if (work.kind === "verify") {
     return {
       permissions: {
-        contents: "read",
+        // verify only issues DELETE on merge-train/* refs when cleaning up
+        // stale or failed train branches (enforced in train-worker.ts).
+        contents: "write",
         pull_requests: "read",
         checks: "read",
         statuses: "read",

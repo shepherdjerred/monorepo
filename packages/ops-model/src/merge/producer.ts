@@ -13,6 +13,8 @@ const branches: Record<MergeProducer, RegExp> = {
   "scout-tips": /^chore\/scout-tips-\d+\.\d+\.\d+$/u,
   "scout-queue-windows": /^chore\/scout-queue-windows$/u,
   "link-rot": /^chore\/link-rot-[0-9a-f]{8}$/u,
+  "glitter-context":
+    /^chore\/glitter-context-refresh-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u,
 };
 
 const RepoSchema = z.object({

@@ -28,6 +28,7 @@ import {
   claimAndRunMergeTrainImpl,
   recordMergeTrainResultImpl,
 } from "./merge-train.ts";
+import { reapOrphanMergeTrainRefsImpl } from "./merge-train-ref-reaper.ts";
 import {
   MergeWorkerCredentialsSchema,
   postMergeHub,
@@ -319,6 +320,16 @@ export const mergeActivities = {
     return recordMergeTrainResultImpl(result, {
       env: Bun.env,
       signal: Context.current().cancellationSignal,
+    });
+  },
+  async reapOrphanMergeTrainRefs() {
+    const context = Context.current();
+    return reapOrphanMergeTrainRefsImpl({
+      env: Bun.env,
+      signal: context.cancellationSignal,
+      heartbeat: (progress) => {
+        context.heartbeat(progress);
+      },
     });
   },
 };

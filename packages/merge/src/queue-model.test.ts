@@ -80,16 +80,20 @@ test("confirmed landings remain in progress until the exact main proof is availa
     duplicateCount: 0,
     reason: "Main publication",
   };
-  for (const status of [
-    "missing",
-    "ambiguous",
-    "failed",
-    "superseded",
-  ] as const) {
+  for (const status of ["missing", "ambiguous", "failed"] as const) {
     expect(
       phaseStatus({ ...merged, mainPipeline: { ...proof, status } }, "main"),
     ).toBe("attention");
+    expect(group({ ...merged, mainPipeline: { ...proof, status } })).toBe(
+      "attention",
+    );
   }
+  const superseded = {
+    ...merged,
+    mainPipeline: { ...proof, status: "superseded" as const },
+  };
+  expect(group(superseded)).toBe("finished");
+  expect(phaseStatus(superseded, "main")).toBe("done");
   const success = {
     ...merged,
     mainPipeline: { ...proof, status: "success" as const },
