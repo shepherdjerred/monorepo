@@ -19,14 +19,55 @@ import {
   CHRISTMAS_ARRIVAL_VOLUME,
   CHRISTMAS_PLAYLIST_MEMO_KEY,
 } from "#shared/infra/christmas-music.ts";
+import {
+  roomAdaptiveGroups,
+  TV_ENTERTAINMENT_SENSOR,
+} from "#shared/infra/hue-lighting.ts";
 import { PRESENCE_COOLDOWN_SECONDS } from "#shared/infra/presence.ts";
 
 export const WELCOME_CHRISTMAS_MUSIC_PATCH = "welcome-home-christmas-music-v1";
+export const WELCOME_ADAPTIVE_LIGHTS_PATCH = "welcome-home-adaptive-lights-v1";
 
 const LIVING_ROOM_SCENE = "scene.living_room_bright" as const;
 const ENTRYWAY_LIGHT = "switch.light_2" as const;
 const FRONT_DOOR_LIGHT = "switch.light" as const;
 const SUN = "sun.sun" as const;
+const UNAVAILABLE_STATES = new Set(["unavailable", "unknown"]);
+
+async function turnOnLivingRoomAdaptiveLights(): Promise<void> {
+  const [tvSyncState, lightStates] = await Promise.all([
+    getEntityStateUnchecked(TV_ENTERTAINMENT_SENSOR),
+    getEntitiesInDomain("light"),
+  ]);
+  const skipTvStrips = tvSyncState.state !== "off";
+  const availableLightIds = new Set(
+    lightStates
+      .filter(
+        (light) => !UNAVAILABLE_STATES.has(light.state.trim().toLowerCase()),
+      )
+      .map((light) => light.entity_id),
+  );
+
+  for (const group of roomAdaptiveGroups("living_room", skipTvStrips)) {
+    const entityIds = group.lights.filter((light) =>
+      availableLightIds.has(light),
+    );
+    if (entityIds.length === 0) continue;
+    await callServiceUnchecked("adaptive_lighting", "set_manual_control", {
+      entity_id: group.adaptiveSwitch,
+      lights: entityIds,
+      manual_control: false,
+    });
+    await callServiceUnchecked("adaptive_lighting", "apply", {
+      entity_id: group.adaptiveSwitch,
+      lights: entityIds,
+      turn_on_lights: true,
+      adapt_brightness: true,
+      adapt_color: true,
+      transition: 1,
+    });
+  }
+}
 
 async function playChristmasArrivalMusic(firstArrival: boolean): Promise<void> {
   if (!firstArrival) {
@@ -181,11 +222,13 @@ export async function welcomeHome(firstArrival = true): Promise<void> {
 
   // The front-door lock is owned by the debounced reconcileLock workflow, not
   // unlocked here — edge-triggered unlock/lock on raw presence flap caused the
-  // door to cycle. This workflow handles the welcome notification, scene,
-  // lights, vacuum docking, and seasonal ambient Christmas music.
-  await callServiceUnchecked("scene", "turn_on", {
-    entity_id: LIVING_ROOM_SCENE,
-  });
+  // door to cycle. This workflow handles the welcome notification, adaptive
+  // living-room lighting, entry lights, vacuum docking, and seasonal music.
+  await (patched(WELCOME_ADAPTIVE_LIGHTS_PATCH)
+    ? turnOnLivingRoomAdaptiveLights()
+    : callServiceUnchecked("scene", "turn_on", {
+        entity_id: LIVING_ROOM_SCENE,
+      }));
 
   const sun = await getEntityStateUnchecked(SUN);
   if (sun.state === "below_horizon") {

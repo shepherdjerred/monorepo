@@ -29,6 +29,10 @@ import {
 import { ROBOROCK_VACUUM_ENTITIES } from "#shared/infra/roborock.ts";
 import { CHRISTMAS_TREE_LIGHT } from "#shared/infra/christmas-tree.ts";
 import {
+  handleHueLightingStateChanged,
+  isHueLightingEntity,
+} from "./hue-lighting.ts";
+import {
   bumpLockReconciler,
   signalChristmasTreeReconciler,
   signalClimateReconciler,
@@ -290,9 +294,19 @@ async function handlePersonTransition(
 async function handleTransitionedEntity(
   client: Client,
   rest: HomeAssistantRestClient,
-  transition: { entityId: string; oldState: string; newState: string },
+  transition: {
+    entityId: string;
+    oldState: string;
+    newState: string;
+    newAttributes?: Record<string, unknown> | undefined;
+  },
 ): Promise<void> {
   const { entityId, oldState, newState } = transition;
+  if (isHueLightingEntity(entityId)) {
+    await handleHueLightingStateChanged(rest, transition);
+    return;
+  }
+
   const motionLight = MOTION_LIGHT_ROOMS_BY_ENTITY.get(entityId);
   if (motionLight !== undefined) {
     if (oldState === "off" && newState === "on") {
@@ -359,6 +373,7 @@ export function handleStateChanged(
       entityId,
       oldState,
       newState,
+      newAttributes: parsed.data.new_state?.attributes,
     });
   };
 }

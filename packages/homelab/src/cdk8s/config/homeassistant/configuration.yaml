@@ -420,3 +420,74 @@ light:
     entities:
       - light.room_and_board_1
       - light.room_and_board_2
+
+# Bulb-only Adaptive Lighting instances (never mix groups with child bulbs, or
+# detect_non_ha_changes marks child bulbs manually controlled). Christmas Tree
+# is excluded and owned by reconcileChristmasTree. TV Ambiance is paused and
+# resumed automatically by the Temporal HA event bridge whenever Hue Sync
+# (binary_sensor.tv_entertainment_configuration) starts or stops.
+adaptive_lighting:
+  - name: "Indoors"
+    lights:
+      - light.bronze_lamp_upper
+      - light.bronze_lamp_middle
+      - light.bronze_lamp_lower
+      - light.signe_lamp
+      - light.room_and_board_1
+      - light.room_and_board_2
+      - light.hue_color_lamp_1
+      - light.bludot_stilt_lamp
+    min_brightness: 35
+    max_brightness: 100
+    min_color_temp: 2500
+    max_color_temp: 5500
+    brightness_mode: tanh
+    brightness_mode_time_dark: 900
+    brightness_mode_time_light: 3600
+    transition: 45
+    initial_transition: 1
+    interval: 90
+    take_over_control: true
+    take_over_control_mode: pause_changed
+    detect_non_ha_changes: true
+    autoreset_control_seconds: 10800
+
+  - name: "TV Ambiance"
+    lights:
+      - light.hue_play_gradient_lightstrip_1
+      - light.light_strip
+    min_brightness: 35
+    max_brightness: 100
+    min_color_temp: 2500
+    max_color_temp: 5500
+    brightness_mode: tanh
+    brightness_mode_time_dark: 900
+    brightness_mode_time_light: 3600
+    transition: 45
+    initial_transition: 1
+    interval: 90
+    take_over_control: true
+    take_over_control_mode: pause_changed
+    detect_non_ha_changes: true
+    autoreset_control_seconds: 10800
+
+  - name: "Bedroom"
+    lights:
+      - light.bludot_bender_lamp
+      - light.room_and_board_table_lamp
+    min_brightness: 20
+    max_brightness: 100
+    min_color_temp: 2200
+    max_color_temp: 5500
+    sleep_brightness: 5
+    sleep_color_temp: 2000
+    brightness_mode: tanh
+    brightness_mode_time_dark: 900
+    brightness_mode_time_light: 3600
+    transition: 45
+    initial_transition: 1
+    interval: 90
+    take_over_control: true
+    take_over_control_mode: pause_changed
+    detect_non_ha_changes: true
+    autoreset_control_seconds: 10800

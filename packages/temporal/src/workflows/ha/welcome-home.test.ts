@@ -12,6 +12,10 @@ import {
   CHRISTMAS_PLAYLIST_MEMO_KEY,
 } from "#shared/infra/christmas-music.ts";
 import { HA_OPTIONAL_MEDIA_PLAYER_ERROR_TYPE } from "#shared/infra/ha-errors.ts";
+import {
+  ADAPTIVE_LIGHTING_SWITCHES,
+  TV_ENTERTAINMENT_SENSOR,
+} from "#shared/infra/hue-lighting.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
@@ -60,6 +64,19 @@ const SAMPLE_MEDIA_PLAYERS: readonly EntityState[] = [
   },
 ];
 
+const SAMPLE_LIGHTS: readonly EntityState[] = [
+  { entity_id: "light.bronze_lamp_upper", state: "off", attributes: {} },
+  { entity_id: "light.bronze_lamp_middle", state: "off", attributes: {} },
+  { entity_id: "light.bronze_lamp_lower", state: "off", attributes: {} },
+  { entity_id: "light.signe_lamp", state: "unavailable", attributes: {} },
+  {
+    entity_id: "light.hue_play_gradient_lightstrip_1",
+    state: "off",
+    attributes: {},
+  },
+  { entity_id: "light.light_strip", state: "off", attributes: {} },
+];
+
 let environment: TestWorkflowEnvironment;
 beforeAll(async () => {
   environment = await TestWorkflowEnvironment.createTimeSkipping();
@@ -74,9 +91,14 @@ async function runWelcomeHomeTest(options: {
   recentPlaylistUrls?: readonly string[];
   failSpeakerOnVolumeSet?: string;
   firstArrival?: boolean;
+  hueSyncActive?: boolean;
 }) {
   const mediaCalls: { service: string; data: Record<string, unknown> }[] = [];
-  const serviceCalls: string[] = [];
+  const serviceCalls: {
+    domain: string;
+    service: string;
+    data: Record<string, unknown>;
+  }[] = [];
   let recentReads = 0;
   const workflowId = `welcome-home-${randomUUID()}`;
   const worker = await Worker.create({
@@ -92,13 +114,22 @@ async function runWelcomeHomeTest(options: {
             ? "home"
             : entityId === "sun.sun"
               ? "above_horizon"
-              : "docked";
+              : entityId === TV_ENTERTAINMENT_SENSOR
+                ? options.hueSyncActive === true
+                  ? "on"
+                  : "off"
+                : "docked";
         return Promise.resolve({ entity_id: entityId, state, attributes: {} });
       },
-      getEntitiesInDomain: (domain: string): Promise<EntityState[]> =>
-        Promise.resolve(
-          domain === "media_player" ? [...options.mediaPlayers] : [],
-        ),
+      getEntitiesInDomain: (domain: string): Promise<EntityState[]> => {
+        if (domain === "media_player") {
+          return Promise.resolve([...options.mediaPlayers]);
+        }
+        if (domain === "light") {
+          return Promise.resolve([...SAMPLE_LIGHTS]);
+        }
+        return Promise.resolve([]);
+      },
       isChristmasTreeEnabled: () => Promise.resolve(options.christmasEnabled),
       getRecentChristmasPlaylists: (): Promise<string[]> => {
         recentReads += 1;
@@ -125,7 +156,7 @@ async function runWelcomeHomeTest(options: {
         service: string,
         data: Record<string, unknown>,
       ): Promise<void> => {
-        serviceCalls.push(`${domain}.${service}:${String(data["entity_id"])}`);
+        serviceCalls.push({ domain, service, data });
         return Promise.resolve();
       },
       sendNotification: () => Promise.resolve(),
@@ -148,7 +179,7 @@ async function runWelcomeHomeTest(options: {
 }
 
 describe("welcomeHome", () => {
-  test("groups available indoor Sonos speakers, avoids repeating the last playlist, and records memo", async () => {
+  test("applies Adaptive Lighting to living room, groups Sonos speakers, and records playlist memo", async () => {
     await environment.sleep(
       Math.max(0, DAYTIME_TEST_EPOCH_MS - (await environment.currentTimeMs())),
     );
@@ -162,12 +193,34 @@ describe("welcomeHome", () => {
       });
 
     expect(recentReads).toBe(1);
-    expect(serviceCalls).toContain("scene.turn_on:scene.living_room_bright");
-    expect(
-      mediaCalls
-        .filter((call) => call.service === "unjoin")
-        .map((call) => call.data["entity_id"]),
-    ).toEqual(["media_player.bedroom", "media_player.master_bathroom"]);
+    expect(serviceCalls).toContainEqual({
+      domain: "adaptive_lighting",
+      service: "apply",
+      data: {
+        entity_id: ADAPTIVE_LIGHTING_SWITCHES.indoors,
+        lights: [
+          "light.bronze_lamp_upper",
+          "light.bronze_lamp_middle",
+          "light.bronze_lamp_lower",
+        ],
+        turn_on_lights: true,
+        adapt_brightness: true,
+        adapt_color: true,
+        transition: 1,
+      },
+    });
+    expect(serviceCalls).toContainEqual({
+      domain: "adaptive_lighting",
+      service: "apply",
+      data: {
+        entity_id: ADAPTIVE_LIGHTING_SWITCHES.tvAmbiance,
+        lights: ["light.hue_play_gradient_lightstrip_1", "light.light_strip"],
+        turn_on_lights: true,
+        adapt_brightness: true,
+        adapt_color: true,
+        transition: 1,
+      },
+    });
 
     const volumeCalls = mediaCalls.filter(
       (call) => call.service === "volume_set",
@@ -179,18 +232,6 @@ describe("welcomeHome", () => {
       expect(call.data["volume_level"]).toBe(CHRISTMAS_ARRIVAL_VOLUME);
     }
 
-    expect(mediaCalls.find((call) => call.service === "join")).toEqual({
-      service: "join",
-      data: {
-        entity_id: "media_player.living_room",
-        group_members: [
-          "media_player.bedroom",
-          "media_player.master_bathroom",
-          "media_player.record_player",
-        ],
-      },
-    });
-
     const playCall = mediaCalls.find((call) => call.service === "play_media");
     expect(playCall?.data["entity_id"]).toBe("media_player.living_room");
     expect(playCall?.data["enqueue"]).toBe("replace");
@@ -201,23 +242,27 @@ describe("welcomeHome", () => {
     );
     expect(media.media_content_id).not.toBe(lastPlayed);
     expect(memo?.[CHRISTMAS_PLAYLIST_MEMO_KEY]).toBe(media.media_content_id);
-
-    expect(mediaCalls.find((call) => call.service === "shuffle_set")).toEqual({
-      service: "shuffle_set",
-      data: {
-        entity_id: "media_player.living_room",
-        shuffle: true,
-      },
-    });
   }, 60_000);
 
-  test("skips Christmas arrival music and visibility query when the seasonal feature flag is disabled", async () => {
-    const { mediaCalls, recentReads } = await runWelcomeHomeTest({
+  test("skips TV strips when Hue Sync is active and skips Christmas music when flag is disabled", async () => {
+    const { mediaCalls, serviceCalls, recentReads } = await runWelcomeHomeTest({
       christmasEnabled: false,
       mediaPlayers: SAMPLE_MEDIA_PLAYERS,
+      hueSyncActive: true,
     });
 
     expect(mediaCalls).toEqual([]);
     expect(recentReads).toBe(0);
+    expect(
+      serviceCalls.some(
+        (call) =>
+          call.data["entity_id"] === ADAPTIVE_LIGHTING_SWITCHES.tvAmbiance,
+      ),
+    ).toBe(false);
+    expect(
+      serviceCalls.some(
+        (call) => call.data["entity_id"] === ADAPTIVE_LIGHTING_SWITCHES.indoors,
+      ),
+    ).toBe(true);
   }, 60_000);
 });

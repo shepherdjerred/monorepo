@@ -14,6 +14,7 @@ import {
   signalClimateReconciler,
   syncRoborockStates,
 } from "./ha-signals.ts";
+import { syncHueSyncAdaptiveLighting } from "./hue-lighting.ts";
 import { startGithubWebhook, type WebhookHandle } from "./github-webhook.ts";
 import {
   startAgentTaskApi,
@@ -122,6 +123,7 @@ export type StartEventBridgeDeps = {
   readonly onStateChanged?: (event: EventEnvelope) => Promise<void>;
   readonly syncPetCare?: () => Promise<void>;
   readonly syncRoborock?: () => Promise<void>;
+  readonly syncHueSync?: () => Promise<void>;
   readonly signalClimate?: () => Promise<void>;
   readonly signalChristmasTree?: () => Promise<void>;
 };
@@ -152,7 +154,8 @@ function resolveEventBridgeClients(deps: StartEventBridgeDeps | undefined): {
     deps?.rest === undefined &&
     (deps?.onStateChanged === undefined ||
       deps.syncPetCare === undefined ||
-      deps.syncRoborock === undefined);
+      deps.syncRoborock === undefined ||
+      deps.syncHueSync === undefined);
   if (!needsRest && deps.events !== undefined) {
     return { events: deps.events, rest: deps.rest };
   }
@@ -160,6 +163,32 @@ function resolveEventBridgeClients(deps: StartEventBridgeDeps | undefined): {
   return {
     events: deps?.events ?? defaults.events,
     rest: deps?.rest ?? defaults.rest,
+  };
+}
+
+function resolveEventBridgeSyncers(
+  client: Client,
+  deps: StartEventBridgeDeps | undefined,
+  requireRest: () => HomeAssistantRestClient,
+): {
+  readonly syncPetCare: () => Promise<void>;
+  readonly syncRoborock: () => Promise<void>;
+  readonly syncHueSync: () => Promise<void>;
+  readonly signalClimate: () => Promise<void>;
+  readonly signalChristmasTree: () => Promise<void>;
+} {
+  return {
+    syncPetCare:
+      deps?.syncPetCare ?? (() => syncPetCareStates(client, requireRest())),
+    syncRoborock:
+      deps?.syncRoborock ?? (() => syncRoborockStates(client, requireRest())),
+    syncHueSync:
+      deps?.syncHueSync ?? (() => syncHueSyncAdaptiveLighting(requireRest())),
+    signalClimate:
+      deps?.signalClimate ?? (() => signalClimateReconciler(client)),
+    signalChristmasTree:
+      deps?.signalChristmasTree ??
+      (() => signalChristmasTreeReconciler(client, "sync")),
   };
 }
 
@@ -173,6 +202,7 @@ function resolveEventBridgeRuntime(
   readonly onStateChanged: (event: EventEnvelope) => Promise<void>;
   readonly syncPetCare: () => Promise<void>;
   readonly syncRoborock: () => Promise<void>;
+  readonly syncHueSync: () => Promise<void>;
   readonly signalClimate: () => Promise<void>;
   readonly signalChristmasTree: () => Promise<void>;
 } {
@@ -189,15 +219,7 @@ function resolveEventBridgeRuntime(
     onIosAction: deps?.onIosAction ?? handleIosAction(client),
     onStateChanged:
       deps?.onStateChanged ?? handleStateChanged(client, requireRest()),
-    syncPetCare:
-      deps?.syncPetCare ?? (() => syncPetCareStates(client, requireRest())),
-    syncRoborock:
-      deps?.syncRoborock ?? (() => syncRoborockStates(client, requireRest())),
-    signalClimate:
-      deps?.signalClimate ?? (() => signalClimateReconciler(client)),
-    signalChristmasTree:
-      deps?.signalChristmasTree ??
-      (() => signalChristmasTreeReconciler(client, "sync")),
+    ...resolveEventBridgeSyncers(client, deps, requireRest),
   };
 }
 
@@ -256,6 +278,7 @@ export async function startEventBridge(
       try {
         await runStateSyncStep("pet-care states", runtime.syncPetCare);
         await runStateSyncStep("Roborock states", runtime.syncRoborock);
+        await runStateSyncStep("Hue Sync lighting", runtime.syncHueSync);
         await runStateSyncStep("climate", runtime.signalClimate);
         await runStateSyncStep("christmas-tree", runtime.signalChristmasTree);
       } finally {
@@ -295,6 +318,7 @@ export async function startEventBridge(
     health.subscriptionsStarted();
     await runtime.syncPetCare();
     await runtime.syncRoborock();
+    await runtime.syncHueSync();
     await runtime.signalClimate();
     await runtime.signalChristmasTree();
   } catch (error: unknown) {
