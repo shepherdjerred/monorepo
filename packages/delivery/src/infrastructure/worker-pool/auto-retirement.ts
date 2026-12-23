@@ -76,9 +76,6 @@ export const AutoRetireWorkersBatchSchema = z
       .max(BATCH_WORKER_RETIREMENT_LIMIT),
   })
   .strict();
-export type AutoRetireWorkersBatch = z.infer<
-  typeof AutoRetireWorkersBatchSchema
->;
 
 export type RetirementCandidates = {
   environments: {
