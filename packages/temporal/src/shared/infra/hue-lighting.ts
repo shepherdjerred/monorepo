@@ -8,7 +8,7 @@ export const ADAPTIVE_LIGHTING_SWITCHES = {
 } as const;
 
 export const ADAPTIVE_LIGHTING_SLEEP_SWITCHES = {
-  bedroom: "switch.adaptive_lighting_sleep_mode_bedroom",
+  bedroom: "switch.adaptive_lighting_bedroom_sleep_mode",
 } as const;
 
 export const LIVING_ROOM_AMBIENT_LIGHTS = [
