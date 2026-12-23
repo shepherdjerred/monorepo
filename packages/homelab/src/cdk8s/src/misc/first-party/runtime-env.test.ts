@@ -207,22 +207,34 @@ describe("bugsinkEnv", () => {
 describe("seaweedfsS3", () => {
   const Item = z.object({
     kind: z.literal("OnePasswordItem"),
-    metadata: z.object({ name: z.string() }),
+    metadata: z.object({
+      name: z.string(),
+      namespace: z.string().optional(),
+    }),
     spec: z.object({ itemPath: z.string() }),
   });
 
-  function items(name?: string) {
+  function items(name?: string, namespace?: string) {
     const chart = Testing.chart();
-    seaweedfsS3.item(chart, "s3-credentials", name);
+    seaweedfsS3.item(chart, "s3-credentials", name, namespace);
     return Testing.synth(chart).map((document) => Item.parse(document));
   }
 
   test("the mirrored item points at the shared credentials in the homelab vault", () => {
     const [item] = items("relay-seaweedfs-s3-credentials");
     expect(item?.metadata.name).toBe("relay-seaweedfs-s3-credentials");
+    expect(item?.metadata.namespace).toBeUndefined();
     expect(item?.spec.itemPath).toMatch(
       /^vaults\/[a-z0-9]+\/items\/vet52jaeh75chsalu6lulugium$/u,
     );
+  });
+
+  test("an explicit namespace is stamped on the mirrored item metadata", () => {
+    const [item] = items("tempo-seaweedfs-s3", "tempo");
+    expect(item?.metadata).toEqual({
+      name: "tempo-seaweedfs-s3",
+      namespace: "tempo",
+    });
   });
 
   test("without a name the item keeps the name cdk8s derives from its id", () => {

@@ -10,9 +10,11 @@ import {
   intraNamespaceRule,
   nsPeer,
   prometheusServerPeer,
+  seaweedfsEgress,
   tcp,
   tempoPeer,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
+import { seaweedfsS3 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 import { PROMETHEUS_GATEWAY_PORT } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/observability/monitoring-auth-gateways.ts";
 import type { HelmValuesForChart } from "@shepherdjerred/homelab/cdk8s/src/misc/typed-helm-parameters.ts";
 import { escapeHelmGoTemplate } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/monitoring/rules/shared.ts";
@@ -22,85 +24,13 @@ import { helmApplication } from "@shepherdjerred/homelab/cdk8s/src/misc/argo/app
 const MAX_TRACE_BYTES = 50_000_000;
 const MAX_COMPACTED_BLOCK_BYTES = 67_108_864; // 64 MiB (Tempo default is 100 GiB)
 const PARQUET_ROW_GROUP_SIZE_BYTES = 16_000_000; // 16 MB (Tempo default is 100 MB)
+const TEMPO_S3_BUCKET = "tempo-traces";
+const TEMPO_S3_ENDPOINT = new URL(seaweedfsS3.endpoint).host;
 
-/**
- * Large LLM span body attributes kept whole by `max_attribute_bytes` (OTel
- * GenAI + Codex tool keys). Storing them as
- * vParquet5 dedicated `blob` columns uses dictionary-less zstd compression so
- * high-cardinality JSON bodies cannot blow up the shared `Attrs.Value`
- * `RLE_DICTIONARY` page during compaction or search.
- */
-const LLM_BLOB_ATTRIBUTE_NAMES = [
-  "gen_ai.input.messages",
-  "gen_ai.output.messages",
-  "gen_ai.system_instructions",
-  "gen_ai.input.tools",
-  "gen_ai.tool.stdout",
-  "gen_ai.tool.stderr",
-] as const;
-
-/** Objects the root renders beside the Application; the `tempo-companion` companion chart renders the same objects under transition rendering. */
-export function createTempoResources(chart: Chart): OnePasswordItem {
-  new KubeNetworkPolicy(chart, "tempo-netpol", {
-    metadata: {
-      name: "tempo-netpol",
-      namespace: "tempo",
-    },
-    spec: {
-      podSelector: tempoPeer().podSelector,
-      policyTypes: ["Ingress", "Egress"],
-      ingress: [
-        intraNamespaceRule(),
-        {
-          from: [nsPeer("alloy-gateway")],
-          ports: [tcp(4318)],
-        },
-        {
-          from: [
-            prometheusServerPeer(),
-            grafanaPeer(),
-            nsPeer("alert-dashboard"),
-            {
-              ...nsPeer("temporal"),
-              podSelector: { matchLabels: { component: "infra-worker" } },
-            },
-          ],
-          ports: [tcp(3200)],
-        },
-      ],
-      egress: [
-        dnsEgressRule(),
-        { to: [{ podSelector: {} }] },
-        {
-          to: [prometheusServerPeer()],
-          ports: [tcp(PROMETHEUS_GATEWAY_PORT)],
-        },
-      ],
-    },
-  });
-
-  return onePasswordSecret(
-    chart,
-    "tempo-monitoring-auth-onepassword",
-    "gnx5xq5rrsdlncvajjc4i577gm",
-    { name: "tempo-monitoring-api-auth", namespace: "tempo" },
-  );
-}
-
-/**
- * Creates Grafana Tempo for distributed tracing.
- * Receives traces over the OTLP protocol.
- * Deployed in SingleBinary mode suitable for homelab scale.
- */
-export function createTempoApp(chart: Chart) {
-  const monitoringAuth = createTempoResources(chart);
-
-  // Tempo values - SingleBinary mode with OTLP receiver enabled
-  const tempoValues: HelmValuesForChart<"tempo"> = {
-    // This chart exposes distributor settings through its configuration template.
-    // Keep attributes whole within the existing trace cap: Tempo's default 2KiB
-    // truncation cuts JSON messages and vectors into invalid, incomplete bodies.
-    config: escapeHelmGoTemplate(`
+// This chart exposes distributor settings through its configuration template.
+// Keep attributes whole within the existing trace cap: Tempo's default 2KiB
+// truncation cuts JSON messages and vectors into invalid, incomplete bodies.
+const TEMPO_CONFIG_TEMPLATE = escapeHelmGoTemplate(`
 memberlist:
   cluster_label: "{{ .Release.Name }}.{{ .Release.Namespace }}"
 multitenancy_enabled: {{ .Values.tempo.multitenancyEnabled }}
@@ -145,7 +75,94 @@ metrics_generator:
   traces_storage:
     path: {{ .Values.tempo.metricsGenerator.traces_storage.path | quote }}
 {{- end }}
-`),
+`);
+
+/**
+ * Large LLM span body attributes kept whole by `max_attribute_bytes` (OTel
+ * GenAI + Codex tool keys). Storing them as
+ * vParquet5 dedicated `blob` columns uses dictionary-less zstd compression so
+ * high-cardinality JSON bodies cannot blow up the shared `Attrs.Value`
+ * `RLE_DICTIONARY` page during compaction or search.
+ */
+const LLM_BLOB_ATTRIBUTE_NAMES = [
+  "gen_ai.input.messages",
+  "gen_ai.output.messages",
+  "gen_ai.system_instructions",
+  "gen_ai.input.tools",
+  "gen_ai.tool.stdout",
+  "gen_ai.tool.stderr",
+] as const;
+
+/** Objects the root renders beside the Application; the `tempo-companion` companion chart renders the same objects under transition rendering. */
+export function createTempoResources(chart: Chart): {
+  monitoringAuth: OnePasswordItem;
+  seaweedfsS3Secret: OnePasswordItem;
+} {
+  new KubeNetworkPolicy(chart, "tempo-netpol", {
+    metadata: {
+      name: "tempo-netpol",
+      namespace: "tempo",
+    },
+    spec: {
+      podSelector: tempoPeer().podSelector,
+      policyTypes: ["Ingress", "Egress"],
+      ingress: [
+        intraNamespaceRule(),
+        {
+          from: [nsPeer("alloy-gateway")],
+          ports: [tcp(4318)],
+        },
+        {
+          from: [
+            prometheusServerPeer(),
+            grafanaPeer(),
+            nsPeer("alert-dashboard"),
+            {
+              ...nsPeer("temporal"),
+              podSelector: { matchLabels: { component: "infra-worker" } },
+            },
+          ],
+          ports: [tcp(3200)],
+        },
+      ],
+      egress: [
+        dnsEgressRule(),
+        { to: [{ podSelector: {} }] },
+        {
+          to: [prometheusServerPeer()],
+          ports: [tcp(PROMETHEUS_GATEWAY_PORT)],
+        },
+        seaweedfsEgress(),
+      ],
+    },
+  });
+
+  const monitoringAuth = onePasswordSecret(
+    chart,
+    "tempo-monitoring-auth-onepassword",
+    "gnx5xq5rrsdlncvajjc4i577gm",
+    { name: "tempo-monitoring-api-auth", namespace: "tempo" },
+  );
+  const seaweedfsS3Secret = seaweedfsS3.item(
+    chart,
+    "tempo-seaweedfs-s3-onepassword",
+    "tempo-seaweedfs-s3",
+    "tempo",
+  );
+  return { monitoringAuth, seaweedfsS3Secret };
+}
+
+/**
+ * Creates Grafana Tempo for distributed tracing.
+ * Receives traces over the OTLP protocol.
+ * Deployed in SingleBinary mode suitable for homelab scale.
+ */
+export function createTempoApp(chart: Chart) {
+  const { monitoringAuth, seaweedfsS3Secret } = createTempoResources(chart);
+
+  // Tempo values - SingleBinary mode with OTLP receiver enabled
+  const tempoValues: HelmValuesForChart<"tempo"> = {
+    config: TEMPO_CONFIG_TEMPLATE,
     tempo: {
       // Enable OTLP receivers for trace ingestion
       receivers: {
@@ -160,17 +177,27 @@ metrics_generator:
           },
         },
       },
-      // Retention configuration: 7 days keeps compacted vParquet5 blocks
-      // (including full LLM span body blob columns at ~25 GiB/day on disk)
-      // comfortably within the 256 GiB PVC (~175 GiB steady state + headroom).
+      // Retention configuration: 7 days of compacted vParquet5 blocks stored
+      // in the SeaweedFS S3 `tempo-traces` bucket (~25 GiB/day LLM trace
+      // volume, ~175 GiB steady state), keeping the local PVC strictly for WAL
+      // and metrics-generator state.
       retention: "168h",
-      // Store traces in vParquet5 with smaller row groups and dictionary-less
-      // `blob` dedicated columns for large LLM body attributes so compaction
-      // and search stay bounded inside the 4 GiB container limit.
+      // Store trace blocks in SeaweedFS S3 using vParquet5 with smaller row
+      // groups and dictionary-less `blob` dedicated columns for large LLM body
+      // attributes so compaction and search stay bounded inside the 4 GiB
+      // container limit while keeping block storage off the local NVMe PVC.
       storage: {
         trace: {
-          backend: "local",
-          local: { path: "/var/tempo/traces" },
+          backend: "s3",
+          s3: {
+            bucket: TEMPO_S3_BUCKET,
+            endpoint: TEMPO_S3_ENDPOINT,
+            region: seaweedfsS3.region,
+            access_key: "${AWS_ACCESS_KEY_ID}",
+            secret_key: "${AWS_SECRET_ACCESS_KEY}",
+            insecure: true,
+            forcepathstyle: true,
+          },
           wal: { path: "/var/tempo/wal" },
           block: {
             version: "vParquet5",
@@ -238,7 +265,30 @@ metrics_generator:
       // Replace the chart's 1 GiB ballast with a soft Go memory limit that
       // targets 1 GiB of headroom for file cache and other memory.
       memBallastSizeMbs: 0,
-      extraEnv: [{ name: "GOMEMLIMIT", value: "3GiB" }],
+      // Expand `${AWS_ACCESS_KEY_ID}` / `${AWS_SECRET_ACCESS_KEY}` from pod
+      // env at startup so S3 credentials never appear in the ConfigMap.
+      extraArgs: { "config.expand-env": "true" },
+      extraEnv: [
+        { name: "GOMEMLIMIT", value: "3GiB" },
+        {
+          name: "AWS_ACCESS_KEY_ID",
+          valueFrom: {
+            secretKeyRef: {
+              name: seaweedfsS3Secret.name,
+              key: "SEAWEEDFS_ACCESS_KEY_ID",
+            },
+          },
+        },
+        {
+          name: "AWS_SECRET_ACCESS_KEY",
+          valueFrom: {
+            secretKeyRef: {
+              name: seaweedfsS3Secret.name,
+              key: "SEAWEEDFS_SECRET_ACCESS_KEY",
+            },
+          },
+        },
+      ],
       // Reserve the baseline and allow bounded compaction/query bursts. CPU
       // peaked at 0.02 cores over 30 days (5m rate); it has no limit to burst.
       resources: {

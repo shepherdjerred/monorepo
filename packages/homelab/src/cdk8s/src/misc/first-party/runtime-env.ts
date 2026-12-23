@@ -207,15 +207,26 @@ export const seaweedfsS3 = {
   },
 
   /**
-   * Mirror the credentials item into the scope's namespace. `name` sets the
-   * resulting Secret's name; without it cdk8s derives one from `id`.
+   * Mirror the credentials item into the scope's namespace (or `namespace` when
+   * rendering into a root chart). `name` sets the resulting Secret's name;
+   * without it cdk8s derives one from `id`.
    */
-  item(scope: Construct, id: string, name?: string): OnePasswordItem {
+  item(
+    scope: Construct,
+    id: string,
+    name?: string,
+    namespace?: string,
+  ): OnePasswordItem {
     return onePasswordSecret(
       scope,
       id,
       SEAWEEDFS_S3_ITEM_ID,
-      name === undefined ? undefined : { name },
+      name === undefined && namespace === undefined
+        ? undefined
+        : {
+            ...(name === undefined ? {} : { name }),
+            ...(namespace === undefined ? {} : { namespace }),
+          },
     );
   },
 
