@@ -18,9 +18,11 @@ import {
 } from "#shared/infra/hue-lighting.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
+import { losAngelesHour } from "./climate-policy.ts";
 
-// 2026-12-22T20:00:00Z = 12:00 America/Los_Angeles (inside 07:00-22:00 window)
-const DAYTIME_TEST_EPOCH_MS = Date.UTC(2026, 11, 22, 20, 0, 0);
+// Target Los Angeles local hours for daytime (inside 07:00-22:00) and quiet-hours tests.
+const DAYTIME_LOCAL_HOUR = 12;
+const QUIET_LOCAL_HOUR = 2;
 
 const PlayMediaPayloadSchema = z.object({
   media_content_id: z.string(),
@@ -178,11 +180,22 @@ async function runWelcomeHomeTest(options: {
   return { mediaCalls, serviceCalls, recentReads, memo: description.memo };
 }
 
+async function advanceToLosAngelesHour(targetHour: number): Promise<void> {
+  // Advance forward relative to the test server's current clock (which starts
+  // at wall-clock time) rather than sleeping to a hardcoded past epoch. Loop up
+  // to twice so DST spring-forward / fall-back days still land on targetHour.
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const now = await environment.currentTimeMs();
+    const current = losAngelesHour(new Date(now));
+    const deltaHours = (targetHour - current + 24) % 24;
+    if (deltaHours === 0) return;
+    await environment.sleep(deltaHours * 60 * 60 * 1000);
+  }
+}
+
 describe("welcomeHome", () => {
   test("applies Adaptive Lighting to living room, groups Sonos speakers, and records playlist memo", async () => {
-    await environment.sleep(
-      Math.max(0, DAYTIME_TEST_EPOCH_MS - (await environment.currentTimeMs())),
-    );
+    await advanceToLosAngelesHour(DAYTIME_LOCAL_HOUR);
     const lastPlayed = CHRISTMAS_ARRIVAL_PLAYLISTS[0]?.url ?? "";
     const { mediaCalls, serviceCalls, recentReads, memo } =
       await runWelcomeHomeTest({
@@ -264,5 +277,16 @@ describe("welcomeHome", () => {
         (call) => call.data["entity_id"] === ADAPTIVE_LIGHTING_SWITCHES.indoors,
       ),
     ).toBe(true);
+  }, 60_000);
+
+  test("skips Christmas music during Los Angeles quiet hours", async () => {
+    await advanceToLosAngelesHour(QUIET_LOCAL_HOUR);
+    const { mediaCalls, recentReads } = await runWelcomeHomeTest({
+      christmasEnabled: true,
+      mediaPlayers: SAMPLE_MEDIA_PLAYERS,
+    });
+
+    expect(mediaCalls).toEqual([]);
+    expect(recentReads).toBe(0);
   }, 60_000);
 });
