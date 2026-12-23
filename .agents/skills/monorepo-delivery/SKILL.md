@@ -139,6 +139,11 @@ queued; rebase only after conflict or CI eviction). For red-`main` recovery,
 `--incident <INC-N>` requires active `main-ci` commandership. Never use
 `gh pr merge --admin` as a routine bypass (only on explicit user instruction).
 
+`toolkit git-spice submit`, `toolkit pr land`, `toolkit merge submit`, `toolkit merge wait`,
+and `toolkit ci wait` automatically register PR ownership in `packages/agents`. Use
+`toolkit pr claim <PR>` for parked or stacked PRs, `toolkit pr handoff <PR> --to <addr>`
+to transfer custody, and load `pr-ownership` to audit or triage open PR orphans across Herdr.
+
 ## Close out
 
 Before answering "are we done?" or ending, finish any remaining in-scope items:
