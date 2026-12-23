@@ -153,8 +153,7 @@ import {
   workerDeploymentCanaryWorkflow as workerDeploymentCanaryWorkflowImplementation,
   type WorkerDeploymentCanaryInput,
 } from "./worker-deployment-canary.ts";
-import { runLlmBilledCostReconciliation as _runLlmBilledCostReconciliation } from "./llm-billed-cost.ts";
-import { runExternalAccountMonitoring as _runExternalAccountMonitoring } from "./billing/external-account-monitoring.ts";
+import { billingAndFinanceWorkflows } from "./billing/exports.ts";
 import * as opsSnapshot from "./ops-snapshot.ts";
 import * as agentDeliverySync from "./ops/agent-delivery-sync.ts";
 import * as opsCiDashboard from "./ops/ci-dashboard.ts";
@@ -359,10 +358,11 @@ export async function runGlitterContextAudit(
   return _runGlitterContextAudit(input);
 }
 
-export const runLlmBilledCostReconciliation = () =>
-  _runLlmBilledCostReconciliation();
-export const runExternalAccountMonitoring = () =>
-  _runExternalAccountMonitoring();
+export const {
+  runLlmBilledCostReconciliation,
+  runExternalAccountMonitoring,
+  runMonarchExportWorkflow,
+} = { ...billingAndFinanceWorkflows };
 export const runAnthropicBatchReconciliation = () =>
   _runAnthropicBatchReconciliation();
 export const runOpsSnapshot = opsSnapshot.runOpsSnapshot;

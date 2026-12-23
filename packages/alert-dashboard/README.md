@@ -110,7 +110,7 @@ The core module has two halves in one process:
   rows archive their `DigestReport` JSON, rendered HTML/plain-text bodies,
   subject, severity, signal counts, and `skipReason`. `/reports`
   (`src/client/reports/reports-page.tsx`) combines five headline KPIs, the
-  13-stream recurring schedule matrix (11 Temporal scheduled reports + daily and
+  14-stream recurring schedule matrix (12 Temporal scheduled reports + daily and
   weekly Ops digests with 30-day Pacific activity strips, freshness budgets, and
   PR badges), and a unified filterable feed across scheduled reports, digests,
   agent tasks, and incident outbox mail. Deep-dive inspectors at
@@ -136,7 +136,7 @@ shared visual primitives:
 | `/renovate`    | `src/client/ops/pages/renovate-page.tsx`    | `renovate` facet + velocity presets: ranked backlog with urgency, effort, bake date, evidence, and bundle PR status, plus tracker `?tab=` queues and `?expand=` version-delta drawers                                                              |
 | `/product`     | `src/client/ops/pages/product-page.tsx`     | `product` snapshot section + `analytics` facet: 24h/7d traffic KPIs, conversion funnels with step retention, site traffic & Core Web Vitals (`p75` LCP/INP, exceptions, rageclicks), and top pages/referrers                                       |
 | `/the-storm`   | `src/client/ops/pages/the-storm-page.tsx`   | `minecraft`, `storm-brain`, and `storm-forum` service health, `ts-mc.net` slice of the `analytics` facet, player, Storm Brain, and `target="minecraft"` namespace presets, filtered signals/changes, `/promotion` link                             |
-| `/reports`     | `src/client/reports/reports-page.tsx`       | `ReportRun` + archived `DigestRun` + incident `EmailOutbox` ledger: 13-stream 30d Pacific schedule matrix, URL-synced unified feed, and `/reports/{runs/:id,digests/:kind/:periodKey,mail/:id}` inspectors                                         |
+| `/reports`     | `src/client/reports/reports-page.tsx`       | `ReportRun` + archived `DigestRun` + incident `EmailOutbox` ledger: 14-stream 30d Pacific schedule matrix, URL-synced unified feed, and `/reports/{runs/:id,digests/:kind/:periodKey,mail/:id}` inspectors                                         |
 
 These pages share the **Visuals Kit** (`src/client/visuals/`), drawn on the
 shared console look:

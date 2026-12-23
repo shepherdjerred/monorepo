@@ -870,6 +870,8 @@ const WORKFLOWS_WITHOUT_LONG_SLEEPS = new Set([
   "runExternalAccountMonitoring",
   // Single infra-queue Activity auditing App Store Connect certificates, profiles, and Bundle IDs.
   "runAppleAscAudit",
+  // Single monarch-queue Activity fetching Monarch Money exports and persisting them to SeaweedFS S3.
+  "runMonarchExportWorkflow",
 ]);
 
 const SLACK_MS = 5 * ONE_MINUTE;

@@ -269,55 +269,7 @@ export class SeaweedfsStack extends HomelabStack {
       ],
     });
 
-    // Private buckets are intentionally absent from the Caddy public bucket
-    // inventory.
-    this.bucket("the-storm-capture-fixtures", { protected: true });
-    this.consumed({ env: "BUNDLE_BUCKET" }, { protected: true });
-    this.bucket("storm-forum-backups", { protected: true });
-    this.consumed(
-      { env: "S3_BUCKET", namespace: "tracker" },
-      { protected: true },
-    );
-
-    // Private. Agent artifact blobs, written by the artifacts service. No
-    // lifecycle rule: its hourly Temporal cleanup decides what expires (boards
-    // archived or idle past their grace, unreferenced blobs) so the database
-    // and the objects never disagree, and boards marked keep never expire.
-    // Backed up to Backblaze like every bucket not listed as excluded.
-    this.consumed(
-      { env: "S3_BUCKET", namespace: "artifacts" },
-      { protected: true },
-    );
-
-    // Private, loss-intolerant raw Discord corpus for Glitter Boys. Immutable
-    // response pages, manifests, and projections are written and re-read
-    // (checksum-verified) before a snapshot pointer is advanced, and the bucket
-    // is replicated to Backblaze B2 by filer.backup like every bucket not
-    // listed as excluded. No expiry: Discord history and captured deletions
-    // are not reliably reconstructible.
-    this.consumed({ env: "GLITTER_CORPUS_S3_BUCKET" }, { protected: true });
-
-    // Private, loss-intolerant Discord Archive storage for every guild whose
-    // profile does not name its own bucket, plus the per-application REST
-    // rate-limit leases under `coordination/`. Same write, verify and B2
-    // replication guarantees as the Glitter corpus bucket. No expiry.
-    this.consumed({ env: "DISCORD_ARCHIVE_S3_BUCKET" }, { protected: true });
-
-    // Private. Archived Red Warfare match recordings (pseudonymous, for
-    // review and bot training). The Temporal archive confirms each copy here
-    // before marking the recording archived, after which The Storm's
-    // retention may delete the server's copy, so this bucket becomes the only
-    // copy. No expiry.
-    this.consumed({ env: "RWF_ARCHIVE_S3_BUCKET" }, { protected: true });
-
-    // Private. Daily Git repository zstd bundles, GitHub issue archives, and
-    // latest manifests written by Temporal's git-backup-daily schedule and
-    // replicated to Backblaze B2 by filer.backup. Retention (keep = 10 per
-    // repository) is owned by the activity; the bucket itself is protected.
-    this.consumed(
-      { env: "GIT_BACKUP_S3_BUCKET", namespace: "temporal" },
-      { protected: true },
-    );
+    this.declarePrivateProtectedBuckets();
 
     // Public artifact bucket, served at https://public.sjer.red via Caddy
     // s3proxy. PR screenshots live under the `pr/assets/<number>/` prefix
@@ -538,6 +490,24 @@ export class SeaweedfsStack extends HomelabStack {
 
     // OpenTofu state backend for all modules.
     this.bucket(STATE_BUCKET, { protected: true });
+  }
+
+  /** Private buckets excluded from Caddy's public inventory, protected from destroy. */
+  private declarePrivateProtectedBuckets(): void {
+    this.bucket("the-storm-capture-fixtures", { protected: true });
+    this.consumed({ env: "BUNDLE_BUCKET" }, { protected: true });
+    this.bucket("storm-forum-backups", { protected: true });
+    const protectedConsumed: Parameters<typeof consumedBucket>[0][] = [
+      { env: "S3_BUCKET", namespace: "tracker" },
+      { env: "S3_BUCKET", namespace: "artifacts" },
+      { env: "GLITTER_CORPUS_S3_BUCKET" },
+      { env: "DISCORD_ARCHIVE_S3_BUCKET" },
+      { env: "RWF_ARCHIVE_S3_BUCKET" },
+      { env: "GIT_BACKUP_S3_BUCKET", namespace: "temporal" },
+      { env: "MONARCH_EXPORT_S3_BUCKET", namespace: "temporal" },
+    ];
+    for (const spec of protectedConsumed)
+      this.consumed(spec, { protected: true });
   }
 
   /**

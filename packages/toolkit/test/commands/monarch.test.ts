@@ -12,10 +12,10 @@ import {
   monarchStatusCommand,
   type MonarchCommandDeps,
 } from "#commands/monarch/monarch.ts";
+import type { MonarchExportLatestManifest } from "@shepherdjerred/ops-model/monarch/export-manifest.ts";
 import type { MonarchExportReader } from "#lib/monarch/exports.ts";
 import {
   describeMonarchS3Error,
-  type MonarchExportLatestManifest,
   sha256Hex,
   validateSnapshotId,
 } from "#lib/monarch/manifest.ts";

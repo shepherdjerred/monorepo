@@ -1,4 +1,5 @@
 import path from "node:path";
+import type { MonarchExportLatestManifest } from "@shepherdjerred/ops-model/monarch/export-manifest.ts";
 import {
   createS3MonarchExportReader,
   downloadSnapshot,
@@ -13,7 +14,6 @@ import {
   DEFAULT_MONARCH_EXPORT_BUCKET,
   describeMonarchS3Error,
   type MonarchDownloadFormat,
-  type MonarchExportLatestManifest,
 } from "#lib/monarch/manifest.ts";
 
 export const MONARCH_EXIT_CODES = { ok: 0, error: 2 } as const;

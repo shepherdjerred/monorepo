@@ -81,6 +81,10 @@
       },
       "landing_pages": { "bucket": "landing-pages" },
       "llm_archive": { "bucket": "llm-archive" },
+      "monarch_exports": {
+        "bucket": "monarch-exports",
+        "lifecycle": { "prevent_destroy": true }
+      },
       "private_sjer_red": { "bucket": "private-sjer-red" },
       "public_sjer_red": { "bucket": "public-sjer-red" },
       "resume": { "bucket": "resume" },

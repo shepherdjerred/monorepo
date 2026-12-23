@@ -17,6 +17,12 @@ export const GIT_BACKUP_STALE_EXPR =
 export const GIT_BACKUP_REPO_FAILED_EXPR =
   "max by (owner, repository) (git_backup_repo_success) == 0";
 
+export const MONARCH_EXPORT_AUTH_EXPIRED_EXPR =
+  "max(monarch_export_auth_expired) == 1";
+
+export const MONARCH_EXPORT_STALE_EXPR =
+  "absent_over_time(monarch_export_last_success_timestamp_seconds[28h]) or (time() - max(max_over_time(monarch_export_last_success_timestamp_seconds[28h])) > 28 * 3600)";
+
 export const STORM_REDDIT_OUTREACH_HOLD_EXPR =
   "max by (hold) (storm_reddit_outreach_account_hold) == 1";
 
@@ -93,6 +99,41 @@ export function getTemporalOpsScheduleRuleGroups(): PrometheusRuleSpecGroups[] {
           },
           expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
             GIT_BACKUP_REPO_FAILED_EXPR,
+          ),
+          for: "30m",
+          labels: {
+            severity: "warning",
+          },
+        },
+      ],
+    },
+    {
+      name: "temporal-monarch-export",
+      rules: [
+        {
+          alert: "MonarchExportAuthExpired",
+          annotations: {
+            summary: "Monarch Money daily export session expired",
+            description:
+              "Temporal monarch-export-daily rejected the stored Monarch Money browser session cookies. Run `bun run --cwd packages/monarch login:sync` on a workstation to update the temporal-monarch-session 1Password item (temporal-monarch-worker auto-restarts).",
+          },
+          expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
+            MONARCH_EXPORT_AUTH_EXPIRED_EXPR,
+          ),
+          for: "5m",
+          labels: {
+            severity: "warning",
+          },
+        },
+        {
+          alert: "MonarchExportStale",
+          annotations: {
+            summary: "Daily Monarch Money data export is stale",
+            description:
+              "Temporal monarch-export-daily has not completed a successful export to SeaweedFS monarch-exports in the last 28 hours. Check the monarch-export-daily schedule in the Temporal UI, Hub /reports, and temporal-monarch-worker logs.",
+          },
+          expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
+            MONARCH_EXPORT_STALE_EXPR,
           ),
           for: "30m",
           labels: {

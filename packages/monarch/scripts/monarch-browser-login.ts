@@ -1,9 +1,11 @@
 import { chromium, type Browser } from "playwright";
 import { saveMonarchSession } from "../src/lib/monarch/session.ts";
+import { syncSessionToOnePassword } from "../src/lib/monarch/onepassword-sync.ts";
 
 const APP_URL = "https://app.monarch.com/login";
 const GRAPHQL_HOSTNAME = "api.monarch.com";
 const SESSION_WAIT_TIMEOUT_MS = 10 * 60 * 1000;
+const SHOULD_SYNC_ONEPASSWORD = process.argv.includes("--sync-1password");
 
 type CapturedHeaders = {
   origin?: string;
@@ -58,12 +60,19 @@ page.on("request", async (request) => {
     }
 
     saved = true;
-    await saveMonarchSession({
+    const session = {
       createdAt: new Date().toISOString(),
       cookies,
       headers: compactHeaders(capturedHeaders),
-    });
+    };
+    await saveMonarchSession(session);
     console.log("Saved Monarch session to .monarch-session.json");
+    if (SHOULD_SYNC_ONEPASSWORD) {
+      const synced = await syncSessionToOnePassword(session);
+      console.log(
+        `${synced.action === "created" ? "Created" : "Updated"} 1Password item "${synced.title}" (id: ${synced.itemId}, cookies: ${String(synced.cookieCount)})`,
+      );
+    }
     resolveSaved();
   } catch (error: unknown) {
     saving = false;

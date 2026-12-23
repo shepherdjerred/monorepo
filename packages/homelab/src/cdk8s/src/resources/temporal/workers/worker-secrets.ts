@@ -1,6 +1,52 @@
 import type { Chart } from "cdk8s";
-import { EnvValue, Secret, type ISecret } from "cdk8s-plus-31";
+import { EnvValue, Secret, Volume, type ISecret } from "cdk8s-plus-31";
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
+
+export function createOperationsSecretVolumes(chart: Chart) {
+  const ddnsApiTokenItem = onePasswordSecret(
+    chart,
+    "temporal-ddns-api-token-1p",
+    "nhyb6lnjpvjsau2gkmb7n42oeq",
+    { name: "temporal-ddns-api-token" },
+  );
+  const ddnsApiTokenSecret = Secret.fromSecretName(
+    chart,
+    "temporal-ddns-api-token-secret",
+    ddnsApiTokenItem.name,
+  );
+  const ddnsApiTokenVolume = Volume.fromSecret(
+    chart,
+    "temporal-ddns-api-token-volume",
+    ddnsApiTokenSecret,
+    {
+      name: "ddns-api-token",
+      items: { api_token: { path: "api-token" } },
+      defaultMode: 0o400,
+    },
+  );
+  const gitBackupTokenItem = onePasswordSecret(
+    chart,
+    "temporal-git-backup-github-token-1p",
+    "zshiow4egtiuec5n7stcskyxmm",
+    { name: "temporal-git-backup-github-token" },
+  );
+  const gitBackupTokenSecret = Secret.fromSecretName(
+    chart,
+    "temporal-git-backup-github-token-secret",
+    gitBackupTokenItem.name,
+  );
+  const gitBackupTokenVolume = Volume.fromSecret(
+    chart,
+    "temporal-git-backup-github-token-volume",
+    gitBackupTokenSecret,
+    {
+      name: "git-backup-github-token",
+      items: { password: { path: "password" } },
+      defaultMode: 0o400,
+    },
+  );
+  return { ddnsApiTokenVolume, gitBackupTokenVolume };
+}
 
 export function createBillingWorkerSecrets(chart: Chart) {
   const openAiUsageMonitorItem = onePasswordSecret(

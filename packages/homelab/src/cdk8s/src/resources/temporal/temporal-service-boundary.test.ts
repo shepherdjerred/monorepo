@@ -218,7 +218,7 @@ describe("Temporal internal service boundary", () => {
     });
   });
 
-  test("permits cluster S3 only for its six additional consuming roles", () => {
+  test("permits cluster S3 only for its seven additional consuming roles", () => {
     const synthesized = resources();
     const components = [
       "reports-worker",
@@ -227,6 +227,7 @@ describe("Temporal internal service boundary", () => {
       "discord-archive-worker",
       "glitter-context-worker",
       "infra-worker",
+      "monarch-worker",
     ];
     // The infra worker mounts its service-account token, so it is read
     // directly rather than through the token-less worker helper.

@@ -624,6 +624,11 @@
       "env": "REPORT_RECEIPT_BUCKET"
     },
     {
+      "bucket": "monarch-exports",
+      "namespace": "temporal",
+      "env": "MONARCH_EXPORT_S3_BUCKET"
+    },
+    {
       "bucket": "private-sjer-red",
       "namespace": "s3-static-sites",
       "env": "S3_BUCKET"

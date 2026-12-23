@@ -1,0 +1,106 @@
+import { describe, expect, test } from "vitest";
+import { z } from "zod";
+import {
+  findTemporalResource,
+  findTemporalWorkerContainer,
+  synthesizeTemporalResources,
+} from "@shepherdjerred/homelab/cdk8s/src/temporal-test-resources.ts";
+
+function resources() {
+  return synthesizeTemporalResources(".test-synth-temporal-monarch-worker");
+}
+
+describe("Temporal Monarch export isolation boundary", () => {
+  test("projects the Monarch session secret and monarch-exports bucket only into temporal-monarch-worker", () => {
+    const synthesized = resources();
+    const { pod, container } = findTemporalWorkerContainer(
+      synthesized,
+      "temporal-temporal-monarch-worker",
+    );
+    expect(pod.metadata.labels["component"]).toBe("monarch-worker");
+    expect(container.env.map((entry) => entry.name).sort()).toEqual([
+      "AWS_ACCESS_KEY_ID",
+      "AWS_DEFAULT_REGION",
+      "AWS_REGION",
+      "AWS_SECRET_ACCESS_KEY",
+      "BUGSINK_DSN",
+      "ENVIRONMENT",
+      "FEATURE_FLAGS_MODE",
+      "MONARCH_EXPORT_S3_BUCKET",
+      "MONARCH_SESSION_FILE",
+      "OTEL_EXPORTER_OTLP_ENDPOINT",
+      "OTEL_SERVICE_NAME",
+      "OTLP_ENDPOINT",
+      "S3_ENDPOINT",
+      "S3_FORCE_PATH_STYLE",
+      "S3_REGION",
+      "TELEMETRY_ENABLED",
+      "TELEMETRY_SERVICE_NAME",
+      "TEMPORAL_ADDRESS",
+      "TEMPORAL_METRICS_ADDRESS",
+      "TEMPORAL_NAMESPACE",
+      "TEMPORAL_WORKER_ROLE",
+      "TZ",
+    ]);
+    expect(container.env).toContainEqual({
+      name: "MONARCH_EXPORT_S3_BUCKET",
+      value: "monarch-exports",
+    });
+    expect(container.env).toContainEqual({
+      name: "MONARCH_SESSION_FILE",
+      value: "/run/secrets/monarch/session.json",
+    });
+
+    expect(
+      JSON.stringify(
+        synthesized.filter(
+          (resource) =>
+            resource.metadata.name !== "temporal-temporal-monarch-worker" &&
+            resource.metadata.name !== "temporal-monarch-session",
+        ),
+      ),
+    ).not.toContain("temporal-monarch-session");
+
+    const item = findTemporalResource(
+      synthesized,
+      "OnePasswordItem",
+      "temporal-monarch-session",
+    );
+    expect(
+      z.object({ itemPath: z.string() }).parse(item.spec).itemPath,
+    ).toMatch(/\/items\/btzud6jj22z6ziecnjzyvpgd44$/u);
+  });
+
+  test("allows only metrics, DNS, Temporal, tracing, HTTPS, and SeaweedFS", () => {
+    const synthesized = resources();
+    const base = findTemporalResource(
+      synthesized,
+      "NetworkPolicy",
+      "temporal-monarch-worker-netpol",
+    );
+    const baseJson = JSON.stringify(base.spec);
+    for (const port of [53, 443, 4318, 7233, 9464, 9465]) {
+      expect(baseJson).toContain(String(port));
+    }
+    const seaweed = findTemporalResource(
+      synthesized,
+      "NetworkPolicy",
+      "temporal-workers-seaweedfs-netpol",
+    );
+    expect(JSON.stringify(seaweed.spec)).toContain("monarch-worker");
+
+    const flags = findTemporalResource(
+      synthesized,
+      "NetworkPolicy",
+      "temporal-workers-flags-egress",
+    );
+    expect(JSON.stringify(flags.spec)).not.toContain("monarch-worker");
+
+    const llm = findTemporalResource(
+      synthesized,
+      "NetworkPolicy",
+      "temporal-workers-llm-gateway-egress",
+    );
+    expect(JSON.stringify(llm.spec)).not.toContain("monarch-worker");
+  });
+});

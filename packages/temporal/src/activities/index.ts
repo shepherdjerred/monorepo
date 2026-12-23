@@ -88,6 +88,7 @@ import { bugsinkHousekeepingActivities } from "./bugsink.ts";
 import { ddnsActivities } from "./infra/ddns.ts";
 import { analyticsActivities } from "./infra/analytics/index.ts";
 import { gitBackupActivities } from "./repo/git-backup.ts";
+import { monarchActivities } from "./monarch/monarch-export.ts";
 
 export const homeActivities = {
   ...haActivities,
@@ -219,6 +220,10 @@ export const maintenanceWorkerActivities = {
 export const billingActivities = {
   ...llmBilledCostActivities,
   ...externalAccountActivities,
+};
+
+export const monarchWorkerActivities = {
+  ...monarchActivities,
 };
 
 export const agentChatIngressActivities = {

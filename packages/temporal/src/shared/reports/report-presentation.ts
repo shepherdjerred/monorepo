@@ -8,6 +8,7 @@ export const TAILORED_REPORT_TYPES = [
   "homelab-audit",
   "link-rot-scan",
   "main-vuln-scan",
+  "monarch-export",
   "scout-data-dragon",
   "scout-lane-priors",
   "scout-queue-windows",
@@ -23,6 +24,8 @@ export function reportEyebrow(reportType: string): string {
       return "Homelab Check";
     case "git-backup":
       return "Git Backup";
+    case "monarch-export":
+      return "Monarch Export";
     case "dependency-summary":
       return "Repo Dependencies";
     case "scout-data-dragon":
@@ -159,6 +162,16 @@ const SUBJECT_POLICIES = {
       inconclusive: "Security scan: Could not finish",
       partial: "Security scan: Could not finish",
       failed: "Security scan: Run failed",
+    }),
+  "monarch-export": (report) =>
+    subjectFromCopy(report, {
+      clear: "Monarch export: Data verified (unchanged)",
+      changed: "Monarch export: Daily snapshot archived",
+      attention: "Monarch export: Session expired — refresh required",
+      pending: "Monarch export: Still pending",
+      inconclusive: "Monarch export: Could not finish",
+      partial: "Monarch export: Could not finish",
+      failed: "Monarch export: Run failed",
     }),
   "scout-data-dragon": (report) =>
     subjectFromCopy(report, {
