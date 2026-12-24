@@ -52,6 +52,7 @@ test("an activated browser service renders firewall init, extensions init, Xvfb 
         },
         spec: {
           automountServiceAccountToken: false,
+          shareProcessNamespace: true,
           initContainers: [
             expect.objectContaining({
               name: "install-browser-firewall",
@@ -69,7 +70,6 @@ test("an activated browser service renders firewall init, extensions init, Xvfb 
           containers: [
             expect.objectContaining({
               name: "browser",
-              args: [expect.stringContaining("xvfb-run")],
               env: expect.arrayContaining([
                 { name: "FLAGS_DEPLOYMENT", value: "browser/prod" },
                 { name: "BROWSER_DATA_DIR", value: "/data" },
@@ -86,6 +86,41 @@ test("an activated browser service renders firewall init, extensions init, Xvfb 
       },
     },
   });
+});
+
+test("the server runs the image's own command and can index extensions", () => {
+  const Pod = z.object({
+    spec: z.object({
+      template: z.object({
+        spec: z.object({
+          containers: z.array(
+            z.object({
+              command: z.unknown().optional(),
+              args: z.unknown().optional(),
+              volumeMounts: z.array(
+                z.object({
+                  mountPath: z.string(),
+                  readOnly: z.boolean().optional(),
+                }),
+              ),
+            }),
+          ),
+        }),
+      }),
+    }),
+  });
+  const [server] = Pod.parse(
+    createBrowserChart(new App(), true)
+      .toJson()
+      .find((entry) => Manifest.safeParse(entry).data?.kind === "Deployment"),
+  ).spec.template.spec.containers;
+  expect(server?.command).toBeUndefined();
+  expect(server?.args).toBeUndefined();
+  const extensions = server?.volumeMounts.find(
+    (mount) => mount.mountPath === "/opt/browser-extensions",
+  );
+  expect(extensions).toBeDefined();
+  expect(extensions?.readOnly).not.toBe(true);
 });
 
 test("every browser container runs an image the browser service releases", () => {

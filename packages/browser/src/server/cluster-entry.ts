@@ -8,6 +8,7 @@ import { BrowserManager } from "#core/manager.ts";
 import { EXTENSIONS_MANIFEST_REL } from "#protocol/paths.ts";
 import { createBearerScopeResolver, createBrowserApp } from "./app.ts";
 import { readClusterRuntimeSettings } from "./cluster-flags.ts";
+import { startVirtualDisplay } from "./virtual-display.ts";
 
 const SCOPE_ENV_VARS: readonly (readonly [string, ScopeName])[] = [
   ["BROWSER_TOKEN_STREAMBOT", "streambot"],
@@ -75,6 +76,9 @@ export async function startClusterServer(): Promise<void> {
     stage: Bun.env["ENVIRONMENT"] ?? "production",
     disabled: flagsDisabled,
   });
+  // Headed Chromium inherits DISPLAY from this process.
+  const virtualDisplay = await startVirtualDisplay();
+  Bun.env["DISPLAY"] = virtualDisplay.display;
   const manager = new BrowserManager({
     host: Bun.env["BROWSER_HOST_NAME"] ?? "cluster-browser",
     hostKind: "cluster",
@@ -110,17 +114,31 @@ export async function startClusterServer(): Promise<void> {
     },
   });
 
-  const shutdown = async (): Promise<void> => {
+  const stopping = new AbortController();
+  const shutdown = async (exitCode: number): Promise<void> => {
+    if (stopping.signal.aborted) return;
+    stopping.abort();
     await server.stop(true);
     await manager.shutdown();
-    process.exit(0);
+    await virtualDisplay.stop();
+    process.exit(exitCode);
   };
 
+  // Headed sessions cannot work without the display, so let the pod restart.
+  void (async () => {
+    const exitCode = await virtualDisplay.exited;
+    if (stopping.signal.aborted) return;
+    reportConsoleError(
+      new Error(`Virtual display exited with code ${String(exitCode)}`),
+    );
+    await shutdown(1);
+  })();
+
   process.on("SIGTERM", () => {
-    void shutdown();
+    void shutdown(0);
   });
   process.on("SIGINT", () => {
-    void shutdown();
+    void shutdown(0);
   });
 }
 
