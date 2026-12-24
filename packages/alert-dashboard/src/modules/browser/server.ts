@@ -80,7 +80,10 @@ export function createBrowserServerModule(
     isAllowedPath: (path) => isAllowedTrpcPath(path, ALLOWED_READ_PROCEDURES),
     isAllowedPostPath: (path) =>
       isAllowedTrpcPath(path, ALLOWED_WRITE_PROCEDURES),
+    // Doctor and profile starts launch Chromium; reads only report state, so an
+    // unreachable service should show as an error rather than a long load.
     timeoutMs: 30_000,
+    readTimeoutMs: 5000,
     config,
   });
 }

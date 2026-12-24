@@ -138,6 +138,8 @@ export function createAuthenticatedProxyModule(options: {
   readonly isAllowedPostPath?: (path: string) => boolean;
   readonly postMaxBodyBytes?: number;
   readonly timeoutMs?: number;
+  /** Deadline for GET reads; `timeoutMs` when omitted. */
+  readonly readTimeoutMs?: number;
   readonly config: HubProxyUpstreamConfig | null;
 }): ServerModule {
   const {
@@ -150,6 +152,7 @@ export function createAuthenticatedProxyModule(options: {
     isAllowedPostPath,
     postMaxBodyBytes = 64 * 1024,
     timeoutMs = 15_000,
+    readTimeoutMs = timeoutMs,
     config,
   } = options;
   const requestUpstream = config?.fetch ?? globalThis.fetch;
@@ -212,7 +215,7 @@ export function createAuthenticatedProxyModule(options: {
         redirect: "error",
         signal: AbortSignal.any([
           context.req.raw.signal,
-          AbortSignal.timeout(timeoutMs),
+          AbortSignal.timeout(method === "GET" ? readTimeoutMs : timeoutMs),
         ]),
         headers,
         ...(body === undefined ? {} : { body }),
