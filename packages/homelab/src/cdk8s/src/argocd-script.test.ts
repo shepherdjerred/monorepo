@@ -1,5 +1,5 @@
-import { describe, expect, test } from "vitest";
-import { App } from "cdk8s";
+import { beforeAll, describe, expect, test } from "vitest";
+import { App, type Chart } from "cdk8s";
 import { z } from "zod";
 import path from "node:path";
 import { CLUSTER_SCOPED_ROOT_RESOURCE_KINDS } from "@shepherdjerred/homelab/scripts/argocd/argocd.ts";
@@ -1144,49 +1144,58 @@ const SCOUT_SYNC_ARGS = [
   "1",
 ] as const;
 
-test("lists every cluster-scoped kind synthesized in apps in CLUSTER_SCOPED_ROOT_RESOURCE_KINDS (AI-233)", async () => {
-  const app = new App({ outdir: ".test-synth-root-cluster-scope" });
-  await setupCharts(app);
-  const rootChart = app.charts.find((chart) => chart.node.id === "apps");
-  if (rootChart === undefined)
-    throw new Error("apps chart was not synthesized");
-  const synthesizedClusterKinds = renderedClusterResources(rootChart).map(
-    ({ group, kind }) => `${group}/${kind}`,
-  );
-  const ManifestMetaSchema = z.looseObject({
-    apiVersion: z.string(),
-    kind: z.string(),
-    metadata: z.looseObject({ namespace: z.string().optional() }).optional(),
+describe("root chart cluster scope", () => {
+  // Synthesizing every chart passes the 5 s test limit on a busy CI node, so
+  // it belongs in a hook, which has a 60 s limit.
+  let rootChart: Chart;
+  beforeAll(async () => {
+    const app = new App({ outdir: ".test-synth-root-cluster-scope" });
+    await setupCharts(app);
+    const chart = app.charts.find((candidate) => candidate.node.id === "apps");
+    if (chart === undefined) throw new Error("apps chart was not synthesized");
+    rootChart = chart;
   });
-  const unnamespacedManifestKinds = z
-    .array(ManifestMetaSchema)
-    .parse(rootChart.toJson())
-    .filter(
-      (m) => m.metadata?.namespace === undefined || m.metadata.namespace === "",
-    )
-    .map((m) => {
-      const sep = m.apiVersion.indexOf("/");
-      const group = apiGroupName(
-        sep === -1 ? "core" : m.apiVersion.slice(0, sep),
-      );
-      return `${group}/${m.kind}`;
+
+  test("lists every cluster-scoped kind synthesized in apps in CLUSTER_SCOPED_ROOT_RESOURCE_KINDS (AI-233)", () => {
+    const synthesizedClusterKinds = renderedClusterResources(rootChart).map(
+      ({ group, kind }) => `${group}/${kind}`,
+    );
+    const ManifestMetaSchema = z.looseObject({
+      apiVersion: z.string(),
+      kind: z.string(),
+      metadata: z.looseObject({ namespace: z.string().optional() }).optional(),
     });
-  const requiredKinds = new Set([
-    ...synthesizedClusterKinds,
-    ...unnamespacedManifestKinds,
-  ]);
-  expect(requiredKinds).toContain("cert-manager.io/ClusterIssuer");
-  expect(requiredKinds).toContain("kueue.x-k8s.io/WorkloadPriorityClass");
-  expect(
-    [...requiredKinds].filter(
-      (k) => !CLUSTER_SCOPED_ROOT_RESOURCE_KINDS.has(k),
-    ),
-  ).toEqual([]);
-  expect(
-    [...CLUSTER_SCOPED_ROOT_RESOURCE_KINDS].filter(
-      (k) => !CLUSTER_SCOPED_KINDS.has(k),
-    ),
-  ).toEqual([]);
+    const unnamespacedManifestKinds = z
+      .array(ManifestMetaSchema)
+      .parse(rootChart.toJson())
+      .filter(
+        (m) =>
+          m.metadata?.namespace === undefined || m.metadata.namespace === "",
+      )
+      .map((m) => {
+        const sep = m.apiVersion.indexOf("/");
+        const group = apiGroupName(
+          sep === -1 ? "core" : m.apiVersion.slice(0, sep),
+        );
+        return `${group}/${m.kind}`;
+      });
+    const requiredKinds = new Set([
+      ...synthesizedClusterKinds,
+      ...unnamespacedManifestKinds,
+    ]);
+    expect(requiredKinds).toContain("cert-manager.io/ClusterIssuer");
+    expect(requiredKinds).toContain("kueue.x-k8s.io/WorkloadPriorityClass");
+    expect(
+      [...requiredKinds].filter(
+        (k) => !CLUSTER_SCOPED_ROOT_RESOURCE_KINDS.has(k),
+      ),
+    ).toEqual([]);
+    expect(
+      [...CLUSTER_SCOPED_ROOT_RESOURCE_KINDS].filter(
+        (k) => !CLUSTER_SCOPED_KINDS.has(k),
+      ),
+    ).toEqual([]);
+  });
 });
 
 test.each([

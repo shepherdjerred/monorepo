@@ -39,28 +39,24 @@ type K8sResource = z.infer<typeof K8sResourceSchema>;
 // Helm-reserved annotation prefixes that should not be used by generated manifests
 const HELM_RESERVED_ANNOTATIONS = ["meta.helm.sh/", "helm.sh/"];
 
-/**
- * Synthesizes all CDK8s charts and returns the YAML content
- */
-async function synthesizeApp(): Promise<string> {
-  const app = new App({ outdir: ".test-synth" });
-  await setupCharts(app);
-  return app.synthYaml();
-}
-
+/** Every CDK8s chart, built once: no test here changes them. */
+const app = new App({ outdir: ".test-synth" });
+let yamlContent: string;
+let allResources: { file: string; resource: K8sResource }[];
 /** Every synthesized resource with the chart that renders it. */
-async function synthesizeChartResources(): Promise<
-  { chart: string; resource: unknown }[]
-> {
-  const app = new App({ outdir: ".test-synth" });
+let chartResources: { chart: string; resource: unknown }[];
+
+beforeAll(async () => {
   await setupCharts(app);
-  return app.charts.flatMap((chart) =>
+  yamlContent = app.synthYaml();
+  allResources = parseResources(yamlContent);
+  chartResources = app.charts.flatMap((chart) =>
     z
       .array(z.unknown())
       .parse(chart.toJson())
       .map((resource) => ({ chart: chart.node.id, resource })),
   );
-}
+});
 
 /** Data-layer charts and the application chart each takes its cluster from. */
 const DATA_LAYER_CHARTS: Readonly<Record<string, string>> = {
@@ -134,10 +130,10 @@ function isDeclaredMirror(
  * Parse all K8s resources from synthesized YAML content
  */
 function parseResources(
-  yamlContent: string,
+  yaml: string,
 ): { file: string; resource: K8sResource }[] {
   const resources: { file: string; resource: K8sResource }[] = [];
-  const documents = yamlContent
+  const documents = yaml
     .split(/^---$/m)
     .map((doc) => doc.trim())
     .filter((doc) => doc.length > 0);
@@ -161,13 +157,6 @@ function parseResources(
 }
 
 describe("Helm Compatibility - Annotations and Labels", () => {
-  let allResources: { file: string; resource: K8sResource }[];
-
-  beforeAll(async () => {
-    const yamlContent = await synthesizeApp();
-    allResources = parseResources(yamlContent);
-  });
-
   describe("Annotation Validation", () => {
     it("should not use Helm-reserved annotation prefixes", () => {
       const violations: {
@@ -329,23 +318,15 @@ describe("Helm Compatibility - Annotations and Labels", () => {
 });
 
 describe("Helm Compatibility - Templates and Structure", () => {
-  let yamlContent: string;
-  let allResources: { file: string; resource: K8sResource }[];
-
-  beforeAll(async () => {
-    yamlContent = await synthesizeApp();
-    allResources = parseResources(yamlContent);
-  });
-
   // Template syntax validation moved to helm-template.test.ts (reads from dist/ without synthesis)
 
   describe("Resource Uniqueness", () => {
-    it("should not have duplicate resources (same kind/name/namespace)", async () => {
+    it("should not have duplicate resources (same kind/name/namespace)", () => {
       const resourceMap = new Map<
         string,
         { chart: string; resource: unknown }[]
       >();
-      for (const { chart, resource } of await synthesizeChartResources()) {
+      for (const { chart, resource } of chartResources) {
         const parsed = K8sResourceSchema.parse(resource);
         const namespace = parsed.metadata?.namespace ?? "default";
         const name = parsed.metadata?.name ?? "unnamed";
@@ -397,7 +378,8 @@ describe("Helm Compatibility - Templates and Structure", () => {
       }
 
       expect(violations).toEqual([]);
-    });
+      // Parses every manifest, which takes seconds on a loaded CI node.
+    }, 60_000);
   });
 
   describe("Metadata Requirements", () => {
