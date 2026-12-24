@@ -10,19 +10,22 @@ import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { cookHighlighting, cookLanguage } from "./syntax/cook-language.ts";
 import { parseRecipe } from "./cook-parser.ts";
 import { renderRecipe } from "./cook-renderer.ts";
-import type CooklangPlugin from "./main.ts";
+import type { CooklangSettings } from "./settings.ts";
 
 export const VIEW_TYPE_COOK = "cook";
 
+/** Read on every render, so a settings change shows without reopening the view. */
+type SettingsSource = { readonly settings: CooklangSettings };
+
 export class CookView extends TextFileView {
-  plugin: CooklangPlugin;
+  plugin: SettingsSource;
   private editor: EditorView | null = null;
   private readonly editorEl: HTMLElement;
   private readonly previewEl: HTMLElement;
   private isPreview: boolean;
   private toggleBtn: HTMLElement | null = null;
 
-  constructor(leaf: WorkspaceLeaf, plugin: CooklangPlugin) {
+  constructor(leaf: WorkspaceLeaf, plugin: SettingsSource) {
     super(leaf);
     this.plugin = plugin;
     this.isPreview = plugin.settings.defaultView === "preview";

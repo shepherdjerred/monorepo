@@ -144,6 +144,7 @@ describe("affected verification filters", () => {
     "packages/homelab/mac-ci/bootstrap.sh",
     "packages/homelab/mac-ci/provision-host.sh",
     "packages/feature-flags/src/managed-flag-inventory.ts",
+    "packages/feature-flags/src/managed-flag-schema.ts",
     "packages/feature-flags/src/flags-drift.ts",
     "packages/feature-flags/src/flags-reconcile.ts",
     "packages/feature-flags/src/managed-flag-inventory.json",

@@ -1,16 +1,30 @@
 import type {
-  AudioDurationUsage,
-  AudioGenerationUsage,
-  Catalog,
-  DecisionUsage,
-  ModelEntry,
-  TextUsage,
-} from "./index.ts";
-import type {
   ModelPricing,
   ServiceTier,
   TextPricing,
 } from "./pricing-schema.ts";
+import type {
+  AudioDurationUsage,
+  AudioGenerationUsage,
+  DecisionUsage,
+  TextUsage,
+} from "./usage.ts";
+
+/** The catalog entry fields that decide a price. */
+type PricedModel = {
+  provider: string;
+  pricing: ModelPricing;
+  pricingAliases?: readonly string[] | undefined;
+  pricingPeriods?:
+    | readonly {
+        effectiveFrom?: string | undefined;
+        effectiveUntil?: string | undefined;
+        pricing: ModelPricing;
+      }[]
+    | undefined;
+};
+
+type PricedCatalog = Readonly<Record<string, PricedModel>>;
 
 export function hasNonOverlappingPricingPeriods(entry: {
   pricingPeriods?:
@@ -67,9 +81,9 @@ export function hasValidApiEquivalentModels(
 }
 
 export function getPricingEntry(
-  catalog: Catalog,
+  catalog: PricedCatalog,
   id: string,
-): ModelEntry | undefined {
+): PricedModel | undefined {
   return Object.hasOwn(catalog, id)
     ? catalog[id]
     : Object.values(catalog).find(
@@ -92,7 +106,7 @@ function resolveInstantMs(at: Date | string | undefined): number {
  * falling back to the model's base `pricing`.
  */
 export function resolvePricingForEntry(
-  entry: ModelEntry,
+  entry: PricedModel,
   at?: Date | string,
 ): ModelPricing {
   const periods = entry.pricingPeriods;
@@ -212,7 +226,7 @@ function audioCost(
   return { input, output };
 }
 
-function cachedInputRate(entry: ModelEntry, pricing: TextPricing): number {
+function cachedInputRate(entry: PricedModel, pricing: TextPricing): number {
   if (pricing.cachedInput !== undefined) return pricing.cachedInput;
   if (entry.provider === "google" && pricing.cacheRead !== undefined) {
     return pricing.cacheRead;
@@ -243,7 +257,7 @@ function longContextMultipliers(
  * duplicating the billing formula.
  */
 export function computeTextUsageCost(
-  catalog: Catalog,
+  catalog: PricedCatalog,
   id: string,
   usage: TextUsage,
 ): number | undefined {
@@ -309,7 +323,7 @@ export function computeTextUsageCost(
 
 /** Total USD for an OpenAI `/v1/decisions` request against an explicit `Catalog`. */
 export function computeDecisionUsageCost(
-  catalog: Catalog,
+  catalog: PricedCatalog,
   modelId: string,
   usage: DecisionUsage,
 ): number | undefined {
@@ -344,7 +358,7 @@ export function computeDecisionUsageCost(
 
 /** Total USD for an audio-duration transcription turn against an explicit `Catalog`. */
 export function computeAudioDurationCost(
-  catalog: Catalog,
+  catalog: PricedCatalog,
   id: string,
   usage: AudioDurationUsage,
 ): number | undefined {
@@ -376,7 +390,7 @@ function billableTerm(
 
 /** Total USD for a text-to-speech audio-generation turn against an explicit `Catalog`. */
 export function computeAudioGenerationCost(
-  catalog: Catalog,
+  catalog: PricedCatalog,
   id: string,
   usage: AudioGenerationUsage,
 ): number | undefined {

@@ -99,10 +99,7 @@ const ROOT_SCRIPTS_PIN_AND_MANIFEST_INPUTS = [
 
 const ROOT_SCRIPTS_HOST_AND_FLAG_INPUTS = [
   pkgInput("dotfiles/dot_local/bin/executable_cf"),
-  pkgInput("feature-flags/src/flags-drift.ts"),
-  pkgInput("feature-flags/src/flags-reconcile.ts"),
-  pkgInput("feature-flags/src/managed-flag-inventory.json"),
-  pkgInput("feature-flags/src/managed-flag-inventory.ts"),
+  pkgInput("feature-flags/src/"),
   pkgInput("fonts/patch-berkeley-mono.py"),
   pkgInput("homelab/mac-ci/bootstrap.sh"),
   pkgInput("homelab/mac-ci/provision-host.sh"),

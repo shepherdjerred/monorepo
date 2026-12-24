@@ -15,6 +15,7 @@
     "src/**/*.ts",
     "test/**/*.ts",
     "scripts/**/*.ts",
-    "oxlint.config.ts"
+    "oxlint.config.ts",
+    "architecture.config.ts"
   ]
 }

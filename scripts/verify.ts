@@ -37,10 +37,8 @@ export const ROOT_SCRIPTS_EXTERNAL_INPUTS = [
   "packages/homelab/src/cdk8s/src/resources/woodpecker/bun-cache-gc.sh",
   "packages/homelab/mac-ci/bootstrap.sh",
   "packages/homelab/mac-ci/provision-host.sh",
-  "packages/feature-flags/src/managed-flag-inventory.ts",
-  "packages/feature-flags/src/flags-drift.ts",
-  "packages/feature-flags/src/flags-reconcile.ts",
-  "packages/feature-flags/src/managed-flag-inventory.json",
+  // check-flag-inventory and flag-usage import several modules of this package.
+  "packages/feature-flags/src/",
   // renovate-config.test.ts extracts every hinted version pin from its file.
   "packages/temporal/Dockerfile",
   "packages/media/Dockerfile",

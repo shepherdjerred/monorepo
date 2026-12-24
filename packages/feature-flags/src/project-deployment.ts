@@ -3,9 +3,11 @@ import type { FlagValue, SegmentRollout } from "./evaluate.ts";
 import {
   managedFlagInventory,
   materializeManagedNamespaceEnvironment,
-  type ManagedFlag,
-  type ManagedFlagInventory,
 } from "./managed-flag-inventory.ts";
+import type {
+  ManagedFlag,
+  ManagedFlagInventory,
+} from "./managed-flag-schema.ts";
 
 const STRING_EQUALITY = "STRING_CONSTRAINT_COMPARISON_TYPE";
 const ALL_MATCH = "ALL_SEGMENT_MATCH_TYPE";

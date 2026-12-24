@@ -20,6 +20,11 @@
       "types": "./dist/pricing-schema.d.ts",
       "default": "./dist/pricing-schema.js"
     },
+    "./usage": {
+      "bun": "./src/usage.ts",
+      "types": "./dist/usage.d.ts",
+      "default": "./dist/usage.js"
+    },
     "./catalog.json": "./src/catalog.json"
   },
   "scripts": {
@@ -28,7 +33,7 @@
     "sync": "bun run scripts/sync-from-upstreams.ts",
     "scan": "bun run scripts/model-version-scanner/cli.ts scan",
     "typecheck": "bun --no-install run tsrs --noEmit",
-    "lint": "oxlint-run .",
+    "lint": "oxlint-run . && check-architecture",
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run test",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts"
   },
@@ -36,6 +41,7 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@shepherdjerred/architecture": "workspace:*",
     "@shepherdjerred/oxlint-config": "workspace:*",
     "@tsconfig/node-lts": "^24.0.0",
     "@tsconfig/recommended": "^1.0.13",

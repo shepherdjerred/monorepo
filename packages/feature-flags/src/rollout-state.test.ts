@@ -8,7 +8,7 @@ import {
   managedFlagInventory,
   ManagedFlagInventorySchema,
 } from "./managed-flag-inventory.ts";
-import type { ManagedFlag } from "./managed-flag-inventory.ts";
+import type { ManagedFlag } from "./managed-flag-schema.ts";
 import type { FlagValue } from "./evaluate.ts";
 import { FlagsProvider } from "./providers/flags.ts";
 
