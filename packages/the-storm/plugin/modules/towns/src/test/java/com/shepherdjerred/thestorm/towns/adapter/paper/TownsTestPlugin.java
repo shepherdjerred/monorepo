@@ -32,6 +32,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.random.RandomGenerator;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -91,6 +92,14 @@ public class TownsTestPlugin extends JavaPlugin {
 
   StormDatabase database() {
     return Objects.requireNonNull(database, "database");
+  }
+
+  /**
+   * Waits for every save already asked for. One thread writes in order, so once an empty write is
+   * done, so are the ones before it, and what follows them is queued for the next tick.
+   */
+  void awaitSaves() {
+    database().write(dsl -> 0).orTimeout(30, TimeUnit.SECONDS).join();
   }
 
   static org.mockbukkit.mockbukkit.world.WorldMock addWorld(

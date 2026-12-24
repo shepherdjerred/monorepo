@@ -16,6 +16,7 @@ command:
   top_header: "Most quest points:"
   top_empty: " Nobody yet."
   top_entry: " {rank}. {player}: {points}"
+  paused_here: "Quests are paused in arenas and minigame or creative worlds."
 
 admin:
   effects_unavailable: "Quest effects are unavailable right now."

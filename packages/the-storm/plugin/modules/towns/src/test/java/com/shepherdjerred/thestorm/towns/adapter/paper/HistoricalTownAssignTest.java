@@ -155,7 +155,7 @@ final class HistoricalTownAssignTest extends AegisServer {
           message = player.nextComponentMessage()) {
         seen.add(plain(message));
       }
-      Thread.sleep(5);
+      plugin.awaitSaves();
     }
     return seen;
   }

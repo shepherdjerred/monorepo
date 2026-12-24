@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.fail;
 
 import com.shepherdjerred.thestorm.tracks.app.Track;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import net.kyori.adventure.text.Component;
@@ -100,7 +101,8 @@ abstract class AegisServer {
   /** Ticks until {@code player} receives a line containing {@code text}; returns what they saw. */
   List<String> awaitLine(PlayerMock player, String text) throws InterruptedException {
     var seen = new ArrayList<String>();
-    for (var attempt = 0; attempt < 400; attempt++) {
+    var deadline = System.nanoTime() + Duration.ofSeconds(10).toNanos();
+    while (System.nanoTime() < deadline) {
       server.getScheduler().performOneTick();
       for (var message = player.nextComponentMessage();
           message != null;

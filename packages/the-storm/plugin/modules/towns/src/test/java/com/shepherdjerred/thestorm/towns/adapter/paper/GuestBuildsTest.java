@@ -66,6 +66,18 @@ final class GuestBuildsTest extends AegisServer {
   }
 
   @Test
+  void aMemberPlacingTheSameMaterialClearsAStaleGuestMark() throws InterruptedException {
+    grant();
+    place(bob, CLAIM_X + 3, Material.TORCH);
+    // Its support went, so it dropped without any event naming the torch.
+    block(CLAIM_X + 3, Y, Z).setType(Material.AIR);
+
+    place(alice, CLAIM_X + 3, Material.TORCH);
+
+    assertThat(breakAllowed(bob, block(CLAIM_X + 3, Y, Z))).isFalse();
+  }
+
+  @Test
   void aMarkOnlyCoversTheMaterialTheGuestPlaced() throws InterruptedException {
     grant();
     place(bob, CLAIM_X + 3, Material.COBBLESTONE);

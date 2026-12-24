@@ -13,6 +13,7 @@ import com.shepherdjerred.thestorm.quests.domain.engine.QuestEvent;
 import java.time.InstantSource;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import net.kyori.adventure.text.logger.slf4j.ComponentLogger;
@@ -38,10 +39,10 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.ItemStack;
 
 /**
- * Turns what players do into quest events, in every world: progress is not tied to the world the
- * giver lives in. Everything listens at MONITOR and ignores cancelled events, so only what really
- * happened counts. Kills and pickups are shared with players within the party radius when they have
- * recently played.
+ * Turns what players do into quest events, in every ordinary world: progress is not tied to the
+ * world the giver lives in. Sealed worlds and arenas do not count ({@link QuestPresence}).
+ * Everything listens at MONITOR and ignores cancelled events, so only what really happened counts.
+ * Kills and pickups are shared with players within the party radius when they have recently played.
  */
 final class QuestListener implements Listener {
 
@@ -52,6 +53,7 @@ final class QuestListener implements Listener {
       QuestService service,
       QuestContent content,
       SidebarDisplay sidebars,
+      QuestPresence presence,
       QuestsConfig config,
       InstantSource time,
       GameMetrics.Counter events,
@@ -60,6 +62,7 @@ final class QuestListener implements Listener {
   private final QuestService service;
   private final QuestContent content;
   private final SidebarDisplay sidebars;
+  private final QuestPresence presence;
   private final QuestsConfig config;
   private final InstantSource time;
   private final GameMetrics.Counter events;
@@ -71,6 +74,7 @@ final class QuestListener implements Listener {
     this.service = wiring.service();
     this.content = wiring.content();
     this.sidebars = wiring.sidebars();
+    this.presence = wiring.presence();
     this.config = wiring.config();
     this.time = wiring.time();
     this.events = wiring.events();
@@ -94,6 +98,10 @@ final class QuestListener implements Listener {
 
   @EventHandler(priority = EventPriority.MONITOR)
   void onWorldChanged(PlayerChangedWorldEvent event) {
+    if (!presence.takesPart(event.getPlayer())) {
+      sidebars.show(event.getPlayer(), Optional.empty());
+      return;
+    }
     activity.acted(event.getPlayer().getUniqueId(), time.instant());
     if (service.state(event.getPlayer().getUniqueId()).isEmpty()) {
       var _ = service.join(event.getPlayer().getUniqueId());
@@ -106,7 +114,10 @@ final class QuestListener implements Listener {
   void onDeath(EntityDeathEvent event) {
     var killer = event.getEntity().getKiller();
     var spawnReason = event.getEntity().getEntitySpawnReason();
-    if (killer == null || spawnReason == null || event.getEntity() instanceof Player) {
+    if (killer == null
+        || spawnReason == null
+        || event.getEntity() instanceof Player
+        || !presence.takesPart(killer)) {
       return;
     }
     var entityType = event.getEntity().getType().name();
@@ -131,7 +142,7 @@ final class QuestListener implements Listener {
 
   @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
   void onPickup(EntityPickupItemEvent event) {
-    if (!(event.getEntity() instanceof Player player)) {
+    if (!(event.getEntity() instanceof Player player) || !presence.takesPart(player)) {
       return;
     }
     count("pickup", player, "credited");
@@ -168,7 +179,7 @@ final class QuestListener implements Listener {
 
   @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
   void onCraft(CraftItemEvent event) {
-    if (!(event.getWhoClicked() instanceof Player player)) {
+    if (!(event.getWhoClicked() instanceof Player player) || !presence.takesPart(player)) {
       return;
     }
     activity.acted(player.getUniqueId(), time.instant());
@@ -190,7 +201,8 @@ final class QuestListener implements Listener {
 
   @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
   void onFish(PlayerFishEvent event) {
-    if (event.getState() == PlayerFishEvent.State.CAUGHT_FISH
+    if (presence.takesPart(event.getPlayer())
+        && event.getState() == PlayerFishEvent.State.CAUGHT_FISH
         && event.getCaught() instanceof Item caught) {
       count("fish", event.getPlayer(), "credited");
       activity.acted(event.getPlayer().getUniqueId(), time.instant());
@@ -203,6 +215,9 @@ final class QuestListener implements Listener {
 
   @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
   void onBreak(BlockBreakEvent event) {
+    if (!presence.takesPart(event.getPlayer())) {
+      return;
+    }
     count("mined", event.getPlayer(), "credited");
     activity.acted(event.getPlayer().getUniqueId(), time.instant());
     if (placed.broken(position(event.getBlock()))) {
@@ -215,6 +230,9 @@ final class QuestListener implements Listener {
 
   @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
   void onPlace(BlockPlaceEvent event) {
+    if (!presence.takesPart(event.getPlayer())) {
+      return;
+    }
     count("placed", event.getPlayer(), "credited");
     activity.acted(event.getPlayer().getUniqueId(), time.instant());
     placed.placed(position(event.getBlockPlaced()));
@@ -226,7 +244,7 @@ final class QuestListener implements Listener {
 
   @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
   void onMove(PlayerMoveEvent event) {
-    if (!event.hasChangedBlock()) {
+    if (!event.hasChangedBlock() || !presence.takesPart(event.getPlayer())) {
       return;
     }
     activity.acted(event.getPlayer().getUniqueId(), time.instant());

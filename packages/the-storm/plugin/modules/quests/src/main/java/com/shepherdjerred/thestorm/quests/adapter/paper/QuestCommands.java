@@ -55,11 +55,13 @@ final class QuestCommands {
    *
    * @param journal shows the journal to a player (a dialog on a real server)
    * @param players names for {@code /quests top}
+   * @param presence who quests act on
    */
   record Wiring(
       QuestService service,
       BiConsumer<Player, Journal.View> journal,
       PlayerNames players,
+      QuestPresence presence,
       Executor mainThread,
       ComponentLogger logger) {}
 
@@ -270,6 +272,9 @@ final class QuestCommands {
       sender.sendMessage(error(QuestsCopy.commandJournalPlayersOnly()));
       return Command.SINGLE_SUCCESS;
     }
+    if (!available(player)) {
+      return Command.SINGLE_SUCCESS;
+    }
     var view = wiring.service().journal(player.getUniqueId());
     if (view.isEmpty()) {
       sender.sendMessage(
@@ -287,7 +292,9 @@ final class QuestCommands {
 
   private int track(CommandSender sender, String quest) {
     if (sender instanceof Player player) {
-      wiring.service().track(player.getUniqueId(), quest);
+      if (available(player)) {
+        wiring.service().track(player.getUniqueId(), quest);
+      }
     } else {
       sender.sendMessage(error(QuestsCopy.commandTrackPlayersOnly()));
     }
@@ -296,7 +303,9 @@ final class QuestCommands {
 
   private int untrack(CommandSender sender) {
     if (sender instanceof Player player) {
-      wiring.service().untrack(player.getUniqueId());
+      if (available(player)) {
+        wiring.service().untrack(player.getUniqueId());
+      }
     } else {
       sender.sendMessage(error(QuestsCopy.commandTrackPlayersOnly()));
     }
@@ -305,7 +314,9 @@ final class QuestCommands {
 
   private int abandon(CommandSender sender, String quest) {
     if (sender instanceof Player player) {
-      wiring.service().abandon(player.getUniqueId(), quest);
+      if (available(player)) {
+        wiring.service().abandon(player.getUniqueId(), quest);
+      }
     } else {
       sender.sendMessage(error(QuestsCopy.commandAbandonPlayersOnly()));
     }
@@ -335,6 +346,14 @@ final class QuestCommands {
                 },
                 wiring.mainThread());
     return Command.SINGLE_SUCCESS;
+  }
+
+  private boolean available(Player player) {
+    if (wiring.presence().takesPart(player)) {
+      return true;
+    }
+    player.sendMessage(error(QuestsCopy.commandPausedHere()));
+    return false;
   }
 
   /** "1. Name: 12" lines, in standing order. */

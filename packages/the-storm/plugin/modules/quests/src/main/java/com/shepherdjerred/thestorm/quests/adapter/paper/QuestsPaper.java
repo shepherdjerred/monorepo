@@ -74,9 +74,13 @@ public final class QuestsPaper {
             ports.markers(),
             sidebars,
             context.hud().actionBars(),
-            context.services().require(SealedWorlds.class),
+            presence(),
             Duration.ofSeconds(config.spawnedMobSeconds()),
             context.services().require(ActiveSeasons.class)));
+  }
+
+  private QuestPresence presence() {
+    return new QuestPresence(context.services().require(SealedWorlds.class), context.services());
   }
 
   /** The journal as a dialog (runtime dialogs are not in MockBukkit). */
@@ -98,6 +102,7 @@ public final class QuestsPaper {
                     service,
                     service.content(),
                     sidebars,
+                    presence(),
                     config,
                     context.time(),
                     context
@@ -125,6 +130,7 @@ public final class QuestsPaper {
                     ports.players(),
                     () -> context.services().find(Nicknames.class),
                     context.scheduler().mainThread()),
+                presence(),
                 context.scheduler().mainThread(),
                 context.logger()));
     context

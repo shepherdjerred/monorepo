@@ -97,13 +97,9 @@ final class LockSettingsTest extends AegisServer {
   private void tick() {
     for (var i = 0; i < 5; i++) {
       server.getScheduler().performOneTick();
-      try {
-        Thread.sleep(5);
-      } catch (InterruptedException e) {
-        Thread.currentThread().interrupt();
-        throw new IllegalStateException(e);
-      }
+      plugin.awaitSaves();
     }
+    server.getScheduler().performOneTick();
   }
 
   private void settings(String line) {
