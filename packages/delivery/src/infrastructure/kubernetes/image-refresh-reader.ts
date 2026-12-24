@@ -2,6 +2,14 @@ import { readFile } from "node:fs/promises";
 import { request } from "node:https";
 import { z } from "zod";
 import { DeliveryError } from "#domain/error.ts";
+import {
+  KubernetesStatusError,
+  KubernetesUnavailableError,
+} from "./projected-identity.ts";
+import {
+  isKubernetesUnavailable,
+  reportFailedRead,
+} from "./projected-reader.ts";
 
 const NAMESPACE = "delivery-image-refresh-jobs";
 const NAME = /^[a-z0-9](?:[-a-z0-9]*[a-z0-9])?$/u;
@@ -73,7 +81,11 @@ function collectBounded(
   });
 }
 
-/** Reads only named resources in the refresh namespace, using a projected read-only identity. */
+/**
+ * Reads only named resources in the refresh namespace, using a projected
+ * read-only identity. A Kubernetes API that does not answer is UNAVAILABLE,
+ * which a caller may retry; every other failed read pauses the refresh.
+ */
 export function createImageRefreshReader(directory: string) {
   async function get(
     namespace: string,
@@ -132,7 +144,14 @@ export function createImageRefreshReader(directory: string) {
             }
             if (response.statusCode !== 200) {
               response.resume();
-              reject(new Error("Native read failed"));
+              const status = response.statusCode ?? 0;
+              reject(
+                status === 429 || status >= 500
+                  ? new KubernetesUnavailableError(
+                      `Native read answered HTTP ${String(status)}`,
+                    )
+                  : new KubernetesStatusError(status),
+              );
               return;
             }
             const limit = type === "logs" ? 16 * 1024 * 1024 : 1024 * 1024;
@@ -147,7 +166,9 @@ export function createImageRefreshReader(directory: string) {
           },
         );
         const timer = setTimeout(() => {
-          child.destroy(new Error("Native read timed out"));
+          child.destroy(
+            new KubernetesUnavailableError("Native read timed out"),
+          );
         }, 5000);
         child.on("close", () => {
           clearTimeout(timer);
@@ -158,6 +179,12 @@ export function createImageRefreshReader(directory: string) {
     } catch (error) {
       if (allowNotFound && error instanceof ImageRefreshResourceNotFound)
         return null;
+      reportFailedRead("image-refresh", path, error);
+      if (isKubernetesUnavailable(error))
+        throw new DeliveryError(
+          "UNAVAILABLE",
+          "The Kubernetes API did not answer the image refresh read; retry once it serves",
+        );
       throw new DeliveryError(
         "PAUSED",
         "Image refresh Kubernetes observation is unavailable",
