@@ -339,7 +339,10 @@ Use this procedure when the weekly refresh fails or stops making progress.
    continue, then retried from the current source in up to six passes: the first
    at once, the others ten minutes apart. A normal deployment of the same service
    supersedes its refresh, so several passes are common while `main` is busy. A
-   service still blocked after the last pass is reported. When Delivery is not yet running the image policy of
+   service still blocked after the last pass is reported. If a service's own
+   Workflow fails, the run pauses for ten minutes, finishes any refresh Delivery
+   still holds, and retries that service in a later pass; the child Workflow
+   keeps the reason. Five failures in a row end the run. When Delivery is not yet running the image policy of
    the newest verified main push, the Workflow retries every ten minutes, up to
    24 times; its memo says so. Waiting for a verified source has its own
    24-attempt limit; waiting for Delivery readiness has none. If it fails with

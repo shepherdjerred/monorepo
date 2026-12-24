@@ -4,6 +4,7 @@ import {
   CancelledFailure,
   continueAsNew,
   executeChild,
+  log,
   proxyActivities,
   sleep,
   upsertMemo,
@@ -21,6 +22,7 @@ import {
 } from "./image-refresh-receipt.ts";
 import {
   mayAwaitPolicy,
+  mayOutliveFailure,
   mayRepeatPaused,
   mayRetryBlocked,
   refusedAs,
@@ -362,16 +364,30 @@ export async function runImageRefreshWorkflow(): Promise<void> {
   const active = await delivery.getActiveImageRefreshIntent();
   const blocked = new Set<string>();
   let index = 0;
-  const refresh = async (serviceId: string, action: string) => {
+  let failures = 0;
+  const refresh = async (serviceId: string, action: string): Promise<void> => {
     recordFleet(
       `${action} ${serviceId}; blocked: ${[...blocked].join(", ") || "none"}`,
     );
-    const result = await executeChild(runImageRefreshServiceWorkflow, {
-      taskQueue: TASK_QUEUES.WORKFLOWS,
-      workflowId: `${workflowInfo().workflowId}/service/${index.toString()}`,
-      args: [serviceId],
-    });
-    index++;
+    let result: "succeeded" | "blocked";
+    try {
+      result = await executeChild(runImageRefreshServiceWorkflow, {
+        taskQueue: TASK_QUEUES.WORKFLOWS,
+        workflowId: `${workflowInfo().workflowId}/service/${(index++).toString()}`,
+        args: [serviceId],
+      });
+    } catch (error) {
+      if (!mayOutliveFailure(error, ++failures)) throw error;
+      log.warn("Image refresh failed for one service", { serviceId, error });
+      blocked.add(serviceId);
+      recordFleet(`Pausing after the refresh of ${serviceId} failed`);
+      await sleep("10 minutes");
+      // Delivery allows one active refresh, so finish the one it still holds.
+      const held = await delivery.getActiveImageRefreshIntent();
+      if (held !== null) await refresh(held.serviceId, "Reconciling");
+      return;
+    }
+    failures = 0;
     if (result === "blocked") blocked.add(serviceId);
     else blocked.delete(serviceId);
   };
