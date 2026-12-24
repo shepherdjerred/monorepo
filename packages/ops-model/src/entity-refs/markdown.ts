@@ -113,8 +113,10 @@ export function findMarkdownEntityRefs(
       return [{ type: "text", value }];
     },
     link: (url) => {
-      if (urls)
-        refs.push(...findEntityRefs(url, { urls }).map(({ ref }) => ref));
+      if (!urls || !url.startsWith("https://")) return;
+      const [match] = findEntityRefs(url, { urls });
+      // Only the address itself counts, not text after a space in it.
+      if (match?.start === 0) refs.push(match.ref);
     },
   });
   return refs;

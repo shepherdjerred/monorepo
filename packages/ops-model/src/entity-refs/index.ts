@@ -78,7 +78,7 @@ const TYPED = new RegExp(
   "iu",
 );
 // What a link's kind lets it leave out. `normalizePullRequestRef` in
-// agent-identity reads the same spellings; one test holds both to one table.
+// agent-identity reads these too; a test in toolkit compares the two.
 const LINKED_PULL_REQUESTS = [
   new RegExp(String.raw`^(?:PR#?|#|(?<repo>${REPO})#)?(?<digits>\d+)$`, "iu"),
   new RegExp(
@@ -209,11 +209,14 @@ const OUR_PATHS =
  * one to the wrong pull request.
  */
 function followsAnotherRepo(before: string): boolean {
+  if (!/\s$/u.test(before)) return false;
+  const words = before.trim().split(/\s+/u);
   // A lone slash only separates: `AI-1 / PR #12`.
-  const word = /(?<word>\S+)(?:\s+\/)?\s+$/u.exec(before)?.groups?.["word"];
+  const word = words.at(words.at(-1) === "/" ? -2 : -1) ?? "";
   return (
-    word !== undefined &&
     (word.includes("/") || word.length > BEFORE_LENGTH / 2) &&
+    // The next sentence or clause is about something else.
+    !/[.,]$/u.test(word) &&
     !OUR_PATHS.test(word)
   );
 }

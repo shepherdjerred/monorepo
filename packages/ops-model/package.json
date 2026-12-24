@@ -13,7 +13,6 @@
     "typecheck": "bun --no-install run tsrs --noEmit"
   },
   "devDependencies": {
-    "@shepherdjerred/agent-identity": "workspace:*",
     "@shepherdjerred/console-ui": "workspace:*",
     "@shepherdjerred/architecture": "workspace:*",
     "@shepherdjerred/oxlint-config": "workspace:*",

@@ -1,5 +1,4 @@
 import { readFile } from "node:fs/promises";
-import { normalizePullRequestRef } from "@shepherdjerred/agent-identity/pr-ownership-contract";
 import { describe, expect, it } from "vitest";
 import {
   MergeIdSchema,
@@ -107,7 +106,6 @@ describe("parseEntityRef", () => {
 });
 
 describe("parseEntityLink", () => {
-  // Agents stores and looks up pull requests with the other function.
   it.each([
     ["12", PR_12.id],
     ["#12", PR_12.id],
@@ -133,12 +131,8 @@ describe("parseEntityLink", () => {
     ["https://github.com/oven-sh/bun/issues/12", null],
     ["https://github.com/oven-sh/bun/pull/12x", null],
     ["https://github.com.evil.test/oven-sh/bun/pull/12", null],
-  ])("reads the pull request %j as normalizePullRequestRef does", (ref, id) => {
-    const link = parseEntityLink("pr", ref);
-    expect(link?.id ?? null).toBe(id);
-    const other = normalizePullRequestRef(ref);
-    expect(other?.refId ?? null).toBe(id);
-    expect(other?.number).toBe(link?.number);
+  ])("reads the pull request %j", (ref, id) => {
+    expect(parseEntityLink("pr", ref)?.id ?? null).toBe(id);
   });
 
   it("reads the kind names Agents and Incidents store", () => {
@@ -265,7 +259,8 @@ describe("findEntityRefs", () => {
   });
 
   it.each([
-    "restart build/prune. Then PR #2",
+    "restart build/prune. PR #2",
+    "in packages/tracker, PR #2",
     "shepherdjerred/monorepo PR #2",
     "(https://github.com/shepherdjerred/monorepo PR #2",
     "CI/CD PR #2",
@@ -332,6 +327,8 @@ describe("findEntityRefs", () => {
       " ".repeat(size),
       // The word before every match is read, so this needs that read's cap.
       "PR #1 ".repeat(size),
+      "PR#1,".repeat(size),
+      "(PR#1".repeat(size),
       "https://github.com/shepherdjerred/monorepo/pull/".repeat(size / 10),
     ];
     const started = performance.now();

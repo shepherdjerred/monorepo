@@ -147,9 +147,7 @@ export type NormalizedPullRequestRef = {
 const GITHUB_PR_URL_RE =
   /^https?:\/\/github\.com\/([^/\s]+\/[^/\s]+)\/pull\/(\d+)(?:[/?#].*)?$/iu;
 const REPO_PR_RE = /^([\w.-]+\/[\w.-]+)#(\d+)$/iu;
-// `parseEntityLink` in ops-model reads the same spellings; its test holds both
-// to one table.
-const SHORT_PR_RE = /^(?:pr(?:\s?#|-)?|#)?(\d+)$/iu;
+const SHORT_PR_RE = /^(?:pr#?|#)?(\d+)$/iu;
 
 function parsePositivePrNumber(digits: string | undefined): number | null {
   if (digits === undefined) return null;

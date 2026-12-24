@@ -47,6 +47,17 @@ describe("findMarkdownEntityRefs", () => {
   });
 
   it.each([
+    "AI-3",
+    "#AI-3",
+    "mailto:AI-3",
+    "/issues/AI-3",
+    "https://x.test/ AI-3",
+    "#https://tracker.tailnet-1a49.ts.net/issues/AI-3",
+  ])("does not read the link address %j as ours", (url) => {
+    expect(ids(link(url, "it"), { urls: true })).toEqual([]);
+  });
+
+  it.each([
     ["code", code("oven-sh/bun")],
     ["emphasis", parent("strong", text("oven-sh/bun"))],
     ["a link's label", link("https://x.test/", "oven-sh/bun")],
@@ -58,6 +69,11 @@ describe("findMarkdownEntityRefs", () => {
         parent("paragraph", repo, text(" "), parent("strong", text("PR #12"))),
       ),
     ).toEqual([]);
+  });
+
+  it("links a pull request in the sentence after a path in code", () => {
+    const tree = parent("paragraph", code("ci/prod"), text(". PR #12"));
+    expect(ids(tree)).toEqual(["shepherdjerred/monorepo#12"]);
   });
 
   it("does not carry text from one block into the next", () => {
