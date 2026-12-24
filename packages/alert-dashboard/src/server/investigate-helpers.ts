@@ -1,5 +1,8 @@
 import { LokiStreamsDataSchema } from "@shepherdjerred/ops-clients/loki.ts";
-import type { OtlpSpan, OtlpTrace } from "@shepherdjerred/ops-clients/tempo.ts";
+import type {
+  OtlpSpan,
+  OtlpTrace,
+} from "@shepherdjerred/ops-clients/tempo-trace.ts";
 import type { ServiceIndex } from "@shepherdjerred/ops-model/catalog.ts";
 import { z } from "zod";
 

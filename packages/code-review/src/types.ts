@@ -9,6 +9,8 @@
  * rather than being re-hardcoded per consumer.
  */
 
+import type { CompletionSignal } from "./signal.ts";
+
 /** Review-comment severities, most-severe first (index 0 = most severe). */
 export const REVIEW_SEVERITIES = ["P0", "P1", "P2", "P3"] as const;
 export type ReviewSeverity = (typeof REVIEW_SEVERITIES)[number];
@@ -334,4 +336,42 @@ export type ReviewProvider = {
    * single provider's mention, so requesting the wrong bot cannot happen.
    */
   requestReview: ReviewRequestStrategy | null;
+};
+
+/** What one resolution of a provider's review of the head commit found. */
+export type ReviewStateResult = {
+  state: ReviewState;
+  completionSignal: CompletionSignal;
+  /** Commit the provider most recently reviewed, when known. */
+  reviewedCommit: string | null;
+  /** ISO time of that review/reaction, when known. */
+  reviewedAt: string | null;
+  /**
+   * A clean 👍 reaction exists but could not be bound to the current head (it
+   * predates the head push, or the push time is unknown), so it did NOT satisfy
+   * the gate. Telemetry only — the `state` already reflects the non-pass.
+   */
+  staleReaction: boolean;
+  /**
+   * The provider's persistent issue comment, for issue-comment providers only.
+   * Carried so `fetchReviewThreads` can reuse this poll iteration's fetch
+   * instead of paginating the whole comment history a second time.
+   * `undefined` means "not fetched"; `null` means "fetched, none found".
+   */
+  issueComment?: ReviewIssueComment | null;
+  /** Provider skip reason (check-run providers only), or null. */
+  skipReason: string | null;
+  /**
+   * Provider-side block slug (e.g. `"usage-limited"`), or null. Set only with
+   * `state: "errored"`: no review happened, so the gate fails fast with the
+   * provider's remediation instead of polling to its deadline.
+   */
+  blockedReason: string | null;
+  /**
+   * The provider already finished a review of an earlier commit of this pull
+   * request. After that first round the gate blocks only on P0 findings and
+   * never waits on this provider again (see `evaluateMultiGate`). Resolved for
+   * `review-at-head` providers; absent means no earlier round is known.
+   */
+  priorRound?: boolean;
 };

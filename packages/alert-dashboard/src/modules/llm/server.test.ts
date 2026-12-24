@@ -1,5 +1,5 @@
 import type { ArchiveConfig } from "@shepherdjerred/llm-observability";
-import type { OtlpTrace } from "@shepherdjerred/ops-clients/tempo.ts";
+import type { OtlpTrace } from "@shepherdjerred/ops-clients/tempo-trace.ts";
 import { Hono } from "hono";
 import { describe, expect, it, vi } from "vitest";
 

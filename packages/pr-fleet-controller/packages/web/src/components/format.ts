@@ -1,5 +1,5 @@
 import type { RecordedRunEvent } from "@shepherdjerred/pr-fleet-controller/src/domain/run-events.ts";
-import type { SpanRecord, TimelineItem } from "#lib/fold";
+import type { SpanRecord, TimelineItem } from "#lib/run-view";
 
 type Category =
   | "run"

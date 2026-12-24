@@ -91,7 +91,8 @@
       ]
     },
     "packages/storm-account": {
-      "entry": ["src/server/index.ts"]
+      // check-architecture loads this config by filename from the package root.
+      "entry": ["architecture.config.ts", "src/server/index.ts"]
     },
     "packages/artifacts": {
       "entry": [
@@ -748,6 +749,22 @@
       "entry": ["architecture.config.ts"]
     },
     "packages/mail": {
+      // check-architecture loads this config by filename from the package root.
+      "entry": ["architecture.config.ts"]
+    },
+    "packages/ops-clients": {
+      // check-architecture loads this config by filename from the package root.
+      "entry": ["architecture.config.ts"]
+    },
+    "packages/pr-fleet-controller/packages/web": {
+      // check-architecture loads this config by filename from the package root.
+      "entry": ["architecture.config.ts"]
+    },
+    "packages/storm-stats": {
+      // check-architecture loads this config by filename from the package root.
+      "entry": ["architecture.config.ts"]
+    },
+    "packages/voice-assistant": {
       // check-architecture loads this config by filename from the package root.
       "entry": ["architecture.config.ts"]
     },

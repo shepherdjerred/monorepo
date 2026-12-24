@@ -1,5 +1,6 @@
 import type { ReactElement } from "react";
-import { sortedTimeline, type TimelineItem } from "#lib/fold";
+import { sortedTimeline } from "#lib/fold";
+import type { TimelineItem } from "#lib/run-view";
 import { describe } from "./format.ts";
 
 function clockTime(epoch: number): string {

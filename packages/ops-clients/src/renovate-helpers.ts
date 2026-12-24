@@ -3,10 +3,21 @@
  * Dependency Dashboard Markdown bodies.
  */
 
-import type {
-  RenovateDeprecation,
-  RenovateUpdateType,
-} from "@shepherdjerred/ops-clients/renovate.ts";
+export type RenovateUpdateType =
+  | "major"
+  | "minor"
+  | "patch"
+  | "digest"
+  | "pin"
+  | "unknown";
+
+export type RenovateDeprecation = {
+  datasource: string;
+  packageName: string;
+  packageUrl: string | undefined;
+  replacement: string | undefined;
+  replacementAvailable: boolean;
+};
 
 const ECOSYSTEM_KEYWORDS: readonly (readonly [RegExp, string])[] = [
   [/\brust crate\b/iu, "rust"],

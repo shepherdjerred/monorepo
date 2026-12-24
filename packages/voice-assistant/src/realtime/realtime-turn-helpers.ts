@@ -15,10 +15,8 @@ import {
   type VerifiedWakeTranscript,
   type WakeTranscriptTolerance,
 } from "./realtime-transcript.ts";
-import type {
-  RealtimeCommandTurnResult,
-  RealtimeVerifiedCommandRouter,
-} from "./realtime-turn.ts";
+import type { RealtimeCommandTurnResult } from "./realtime-turn-result.ts";
+import type { RealtimeVerifiedCommandRouter } from "./verified-command-route.ts";
 
 function audioTokenCount(
   details: readonly Readonly<Record<string, unknown>>[],

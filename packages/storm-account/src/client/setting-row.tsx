@@ -1,7 +1,7 @@
 import { useId, useState } from "react";
 import type { SettingValue } from "#account/contract.ts";
 import type { SettingDefinition } from "#account/server/catalog.ts";
-import type { Settings } from "./settings-page.tsx";
+import type { Settings } from "./trpc.ts";
 
 type Latest = Settings["changes"][string] | undefined;
 type Current = Settings["settings"][string] | undefined;

@@ -46,13 +46,14 @@
   "scripts": {
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run",
     "typecheck": "bun --no-install run tsrs --noEmit",
-    "lint": "oxlint-run . --max-warnings=0",
+    "lint": "oxlint-run . --max-warnings=0 && check-architecture",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts"
   },
   "dependencies": {
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@shepherdjerred/architecture": "workspace:*",
     "@shepherdjerred/oxlint-config": "workspace:*",
     "@types/bun": "1.4.5",
     "typescript": "^6.0.3",

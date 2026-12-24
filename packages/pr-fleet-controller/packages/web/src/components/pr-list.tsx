@@ -1,6 +1,6 @@
 import type { ReactElement } from "react";
 import type { PrState } from "@shepherdjerred/pr-fleet-controller/src/domain/schemas.ts";
-import type { PrProgress } from "#lib/fold";
+import type { PrProgress } from "#lib/run-view";
 
 export type PrEntry = {
   number: number;

@@ -16,7 +16,7 @@
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run src",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts",
     "typecheck": "bun --no-install run tsrs --noEmit",
-    "lint": "oxlint-run . --max-warnings=0"
+    "lint": "oxlint-run . --max-warnings=0 && check-architecture"
   },
   "dependencies": {
     "@sentry/bun": "^11.18.0",
@@ -33,6 +33,7 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@shepherdjerred/architecture": "workspace:*",
     "@shepherdjerred/oxlint-config": "workspace:*",
     "@shepherdjerred/storm-theme": "workspace:*",
     "@types/bun": "1.4.5",

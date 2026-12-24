@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import type { TraceSummary } from "@shepherdjerred/ops-clients/tempo.ts";
+import type { TraceSummary } from "@shepherdjerred/ops-clients/tempo-trace.ts";
 import { ServiceIndex } from "@shepherdjerred/ops-model/catalog.ts";
 import { SignalSchema } from "@shepherdjerred/ops-model/snapshot.ts";
 import { mapTraces } from "./traces.ts";

@@ -6,7 +6,7 @@ import {
   formatHours,
   formatInt,
 } from "@shepherdjerred/storm-stats/client/format.ts";
-import type { CalendarHeatmapPoint } from "./charts-matrix.tsx";
+import type { CalendarHeatmapPoint } from "./calendar-heatmap-point.ts";
 import { ResponsiveTable, useHorizontalOverflow } from "./sortable-table.tsx";
 
 /*

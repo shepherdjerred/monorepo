@@ -1,6 +1,6 @@
 import type { ReactElement } from "react";
 import type { PrState } from "@shepherdjerred/pr-fleet-controller/src/domain/schemas.ts";
-import type { PrProgress, TimelineItem } from "#lib/fold";
+import type { PrProgress, TimelineItem } from "#lib/run-view";
 import { EvidencePanel } from "./evidence-panel.tsx";
 import { OperatorRequest } from "./operator-request.tsx";
 import { Transcript } from "./transcript.tsx";

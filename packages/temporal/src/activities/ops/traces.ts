@@ -1,7 +1,7 @@
 import type {
   TraceSearch,
   TraceSummary,
-} from "@shepherdjerred/ops-clients/tempo.ts";
+} from "@shepherdjerred/ops-clients/tempo-trace.ts";
 import { METRIC_IDS } from "@shepherdjerred/ops-model/metric-ids.ts";
 import { OPS_POLICY } from "@shepherdjerred/ops-model/policy.ts";
 import type { SignalInput } from "@shepherdjerred/ops-model/snapshot.ts";

@@ -9,8 +9,11 @@ import {
   stringField,
 } from "./github-http.ts";
 import { isProviderAuthor } from "./identity.ts";
-import type { ReviewIssueComment, ReviewProvider } from "./types.ts";
-import type { ReviewStateResult } from "./github.ts";
+import type {
+  ReviewIssueComment,
+  ReviewProvider,
+  ReviewStateResult,
+} from "./types.ts";
 
 /**
  * The latest persistent issue comment authored by an issue-comment provider.

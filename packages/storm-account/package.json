@@ -13,7 +13,7 @@
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run src",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts",
     "typecheck": "bunx --no-install @typescript/native --noEmit",
-    "lint": "oxlint-run . --max-warnings=0"
+    "lint": "oxlint-run . --max-warnings=0 && check-architecture"
   },
   "dependencies": {
     "@sentry/bun": "^11.18.0",
@@ -33,6 +33,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@shepherdjerred/architecture": "workspace:*",
     "@shepherdjerred/oxlint-config": "workspace:*",
     "@types/bun": "1.4.5",
     "@types/react": "catalog:",

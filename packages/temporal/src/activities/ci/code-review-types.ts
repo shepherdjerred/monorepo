@@ -4,9 +4,9 @@ import type {
   PullRequestAuthor,
   ReviewProvider,
   ReviewState,
+  ReviewStateResult,
   ReviewThread,
 } from "@shepherdjerred/code-review";
-import type { ReviewStateResult } from "@shepherdjerred/code-review/github";
 import type { ReviewRequestOutcome } from "@shepherdjerred/code-review/request-review";
 import type { CodeReviewRuntimeConfig } from "#config/code-review.ts";
 import type { GitHubAppTokenResult } from "#lib/github-app-token.ts";
