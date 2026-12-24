@@ -985,7 +985,7 @@ describe("Scheduled reports auto-remediation and quiet-clear digest rollout", ()
         (flag) => flag.key === "seaweedfs-lifecycle-enforcer-buckets",
       )?.default,
     ).toBe(
-      "ci-handoff,llm-archive,private-sjer-red,public-sjer-red,streambot-voice-captures",
+      "ci-handoff,llm-archive,private-sjer-red,public-sjer-red,streambot-voice-captures,test-engine",
     );
   });
 });

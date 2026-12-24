@@ -5136,7 +5136,7 @@
         {
           "key": "seaweedfs-lifecycle-enforcer-buckets",
           "type": "variant",
-          "default": "ci-handoff,llm-archive,private-sjer-red,public-sjer-red,streambot-voice-captures",
+          "default": "ci-handoff,llm-archive,private-sjer-red,public-sjer-red,streambot-voice-captures,test-engine",
           "rollouts": [],
           "rules": [],
           "thresholdRollouts": []
