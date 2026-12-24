@@ -314,6 +314,7 @@ export class WoodpeckerClient {
   async pipelines(options: {
     page: number;
     perPage: number;
+    branch?: string;
     status?: WoodpeckerPipelineStatus;
     events?: readonly string[];
     after?: string;
@@ -323,18 +324,14 @@ export class WoodpeckerClient {
       `/api/repos/${String(this.#repoId)}/pipelines`,
       this.#baseUrl,
     );
-    url.searchParams.set("page", String(options.page));
-    url.searchParams.set("perPage", String(options.perPage));
-    if (options.status !== undefined)
-      url.searchParams.set("status", options.status);
-    if (options.events !== undefined)
-      url.searchParams.set("event", options.events.join(","));
-    if (options.after !== undefined)
-      url.searchParams.set("after", options.after);
+    const { events, signal, ...filters } = options;
+    const query = { ...filters, event: events?.join(",") };
+    for (const [key, value] of Object.entries(query))
+      if (value !== undefined) url.searchParams.set(key, String(value));
     const pipelines = await this.#read(
       url,
       z.array(PipelineSummarySchema),
-      options.signal,
+      signal,
     );
     return pipelines.map((pipeline) => this.#summary(pipeline));
   }

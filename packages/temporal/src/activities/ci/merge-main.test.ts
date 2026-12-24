@@ -157,3 +157,56 @@ test("a mismatched pipeline detail cannot certify the listed push", async () => 
     mainPipeline: { status: "ambiguous" },
   });
 });
+
+/** Serve pages the way Woodpecker does: filter by branch, then paginate. */
+function history(runs: ReturnType<typeof run>[]) {
+  return async (endpoint: string) => {
+    const query = new URL(endpoint).searchParams;
+    if (!query.has("page")) return Response.json(run(1));
+    const branch = query.get("branch");
+    const start = (Number(query.get("page")) - 1) * 50;
+    return Response.json(
+      runs
+        .filter((item) => branch === null || item.branch === branch)
+        .slice(start, start + 50),
+    );
+  };
+}
+
+test("merge-train pushes do not exhaust the main proof scan", async () => {
+  const trains = Array.from({ length: 600 }, (_, index) => ({
+    ...run(1000 - index, "success", previous),
+    branch: "merge-train/MT-" + String(index),
+    ref: "refs/heads/merge-train/MT-" + String(index),
+  }));
+  expect(
+    await observeMergeMain({
+      ...base,
+      landedAt: new Date().toISOString(),
+      request: history([...trains, run(1)]),
+    }),
+  ).toMatchObject({
+    kind: "merged",
+    mainPipeline: { status: "success", id: 1, url: url(1) },
+  });
+});
+
+test("main history beyond the page limit stays ambiguous", async () => {
+  const pushes = Array.from({ length: 501 }, (_, index) =>
+    run(1000 - index, "success", previous),
+  );
+  expect(
+    await observeMergeMain({
+      ...base,
+      landedAt: new Date().toISOString(),
+      request: history(pushes),
+    }),
+  ).toMatchObject({
+    kind: "merged",
+    mainPipeline: {
+      status: "ambiguous",
+      reason:
+        "Main push history exceeds the scan page limit. Inspect Woodpecker directly.",
+    },
+  });
+});

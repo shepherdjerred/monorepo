@@ -468,3 +468,42 @@ test("landing releases main and wakes observers independently of exact-tip publi
   expect(settled.terminal).toBe(true);
   expect(settled.landedAt).toBe(landed.landedAt);
 });
+
+test("migrateMerge clears legacy proof-scan-limit ambiguous rows while preserving competing verdicts", async () => {
+  await using fixture = await setup();
+  const { first, sql } = fixture;
+  const finishAmbiguous = async (pr: number, reason: string) => {
+    const { id } = await first.status(base, single(pr));
+    await first.report(await first.work("prepare"), ready);
+    const commits = [String(pr).padStart(40, "a").slice(0, 40)];
+    await first.report(await first.work("dispatch"), {
+      kind: "landed",
+      commits,
+      reason: "Waiting",
+    });
+    await sql`UPDATE merge_batches SET available_at = now() WHERE id = ${id}`;
+    const settled = await first.report(await first.work("reconcile"), {
+      kind: "merged",
+      commits,
+      mainPipeline: { ...mainPipeline, status: "ambiguous", reason },
+    });
+    expect(settled.needsAction).toBe(true);
+    return id;
+  };
+  const scanLimitId = await finishAmbiguous(
+    30,
+    "Main push history exceeds the proof scan limit. Inspect Woodpecker directly.",
+  );
+  const competingId = await finishAmbiguous(
+    31,
+    "Competing exact main push verdicts. Inspect all publication attempts.",
+  );
+  await migrateMerge(sql);
+  await migrateMerge(sql);
+  expect(await first.status(`${base}/${scanLimitId}`)).toMatchObject({
+    needsAction: false,
+  });
+  expect(await first.status(`${base}/${competingId}`)).toMatchObject({
+    needsAction: true,
+  });
+});

@@ -11,7 +11,7 @@ import type {
 const HOUR = 3_600_000;
 const PROOF_TIMEOUT = 4 * HOUR;
 const PAGE_SIZE = 50;
-const MAX_PAGES = 5;
+const MAX_PAGES = 10;
 const MAX_LINKS = 100;
 const inProgress = new Set(["created", "blocked", "pending", "running"]);
 const interrupted = new Set(["killed", "canceled", "skipped"]);
@@ -39,7 +39,9 @@ async function findRuns(
   signal: AbortSignal,
 ) {
   // GitHub readback can lag the push. Search across the landing boundary,
-  // including duplicate webhook deliveries and overlapping API pages.
+  // including duplicate webhook deliveries and overlapping API pages. Filter to
+  // main on the server: merge-train branch pushes outnumber main pushes and
+  // would otherwise exhaust the page limit on a busy day.
   const after = new Date(landedAt - 24 * HOUR).toISOString();
   const matches = new Map<number, WoodpeckerPipelineSummary>();
   let newer = 0;
@@ -48,6 +50,7 @@ async function findRuns(
     const runs = await client.pipelines({
       page,
       perPage: PAGE_SIZE,
+      branch: "main",
       events: ["push"],
       after,
       signal,
@@ -143,7 +146,7 @@ async function proof(
       ...links,
       status: "ambiguous",
       reason:
-        "Main push history exceeds the proof scan limit. Inspect Woodpecker directly.",
+        "Main push history exceeds the scan page limit. Inspect Woodpecker directly.",
     };
   const { selected, ...result } = verdict(
     exact,
