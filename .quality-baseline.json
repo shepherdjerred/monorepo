@@ -610,7 +610,6 @@
       "ignoreBinaries promtool @ packages/homelab/src/cdk8s": "Prometheus's rule evaluator is pinned in the root mise toolchain",
       "ignoreBinaries swift @ .": "legacy: unreviewed",
       "ignoreBinaries swiftlint @ .": "legacy: unreviewed",
-      "ignoreBinaries typeshare @ packages/facet-protocol": "legacy: unreviewed",
       "ignoreBinaries uv @ .": "legacy: unreviewed",
       "ignoreBinaries xcodegen @ .": "legacy: unreviewed",
       "ignoreBinaries xelatex @ packages/resume": "installed by the resume CI image",

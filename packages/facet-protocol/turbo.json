@@ -2,6 +2,26 @@
   "$schema": "https://turborepo.dev/schema.json",
   "extends": ["//"],
   "tasks": {
+    // The tests compare the generator's output with the committed copies in
+    // the client packages, so editing one of those copies must rerun them.
+    "test": {
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "$TURBO_ROOT$/packages/tasknotes-macos/Sources/TaskNotesKit/Generated/**",
+        "$TURBO_ROOT$/packages/tasknotes-server/src/protocol/generated.ts",
+        "$TURBO_ROOT$/packages/tasknotes-web/src/ui/generated-tokens.css",
+        "$TURBO_ROOT$/packages/tasknotes-windows/src/TaskNotes.Windows.Host/Generated/FacetDesignTokens.cs"
+      ]
+    },
+    "test:ci": {
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "$TURBO_ROOT$/packages/tasknotes-macos/Sources/TaskNotesKit/Generated/**",
+        "$TURBO_ROOT$/packages/tasknotes-server/src/protocol/generated.ts",
+        "$TURBO_ROOT$/packages/tasknotes-web/src/ui/generated-tokens.css",
+        "$TURBO_ROOT$/packages/tasknotes-windows/src/TaskNotes.Windows.Host/Generated/FacetDesignTokens.cs"
+      ]
+    },
     "lint": {
       "passThroughEnv": [
         "$TURBO_EXTENDS$",

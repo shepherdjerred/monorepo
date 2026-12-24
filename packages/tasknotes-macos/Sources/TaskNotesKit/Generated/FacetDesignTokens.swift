@@ -185,22 +185,34 @@ public enum FacetDesignTokens: Sendable {
 
     public static let light = ThemePalette(
         brand: RGBColor(hex: "#4A6B2A", red: 74 / 255.0, green: 107 / 255.0, blue: 42 / 255.0),
-        brandAction: RGBColor(hex: "#4F722D", red: 79 / 255.0, green: 114 / 255.0, blue: 45 / 255.0),
-        brandActionHover: RGBColor(hex: "#3F5D22", red: 63 / 255.0, green: 93 / 255.0, blue: 34 / 255.0),
-        brandPill: RGBColor(hex: "#EFF5E8", red: 239 / 255.0, green: 245 / 255.0, blue: 232 / 255.0),
+        brandAction: RGBColor(
+            hex: "#4F722D", red: 79 / 255.0, green: 114 / 255.0, blue: 45 / 255.0),
+        brandActionHover: RGBColor(
+            hex: "#3F5D22", red: 63 / 255.0, green: 93 / 255.0, blue: 34 / 255.0),
+        brandPill: RGBColor(
+            hex: "#EFF5E8", red: 239 / 255.0, green: 245 / 255.0, blue: 232 / 255.0),
         surfaces: SurfacePalette(
-            canvas: RGBColor(hex: "#FFFFFF", red: 255 / 255.0, green: 255 / 255.0, blue: 255 / 255.0),
-            sidebar: RGBColor(hex: "#FCFAF8", red: 252 / 255.0, green: 250 / 255.0, blue: 248 / 255.0),
-            elevated: RGBColor(hex: "#FFFFFF", red: 255 / 255.0, green: 255 / 255.0, blue: 255 / 255.0),
-            separator: RGBColor(hex: "#EAE7E1", red: 234 / 255.0, green: 231 / 255.0, blue: 225 / 255.0),
-            control: RGBColor(hex: "#76716B", red: 118 / 255.0, green: 113 / 255.0, blue: 107 / 255.0),
-            check: RGBColor(hex: "#FFFFFF", red: 255 / 255.0, green: 255 / 255.0, blue: 255 / 255.0),
+            canvas: RGBColor(
+                hex: "#FFFFFF", red: 255 / 255.0, green: 255 / 255.0, blue: 255 / 255.0),
+            sidebar: RGBColor(
+                hex: "#FCFAF8", red: 252 / 255.0, green: 250 / 255.0, blue: 248 / 255.0),
+            elevated: RGBColor(
+                hex: "#FFFFFF", red: 255 / 255.0, green: 255 / 255.0, blue: 255 / 255.0),
+            separator: RGBColor(
+                hex: "#EAE7E1", red: 234 / 255.0, green: 231 / 255.0, blue: 225 / 255.0),
+            control: RGBColor(
+                hex: "#76716B", red: 118 / 255.0, green: 113 / 255.0, blue: 107 / 255.0),
+            check: RGBColor(
+                hex: "#FFFFFF", red: 255 / 255.0, green: 255 / 255.0, blue: 255 / 255.0),
             text: RGBColor(hex: "#202020", red: 32 / 255.0, green: 32 / 255.0, blue: 32 / 255.0),
-            textSecondary: RGBColor(hex: "#66625D", red: 102 / 255.0, green: 98 / 255.0, blue: 93 / 255.0),
-            textTertiary: RGBColor(hex: "#76716B", red: 118 / 255.0, green: 113 / 255.0, blue: 107 / 255.0)
+            textSecondary: RGBColor(
+                hex: "#66625D", red: 102 / 255.0, green: 98 / 255.0, blue: 93 / 255.0),
+            textTertiary: RGBColor(
+                hex: "#76716B", red: 118 / 255.0, green: 113 / 255.0, blue: 107 / 255.0)
         ),
         semantic: SemanticPalette(
-            success: RGBColor(hex: "#15803D", red: 21 / 255.0, green: 128 / 255.0, blue: 61 / 255.0),
+            success: RGBColor(
+                hex: "#15803D", red: 21 / 255.0, green: 128 / 255.0, blue: 61 / 255.0),
             warning: RGBColor(hex: "#AD6200", red: 173 / 255.0, green: 98 / 255.0, blue: 0 / 255.0),
             error: RGBColor(hex: "#D1453B", red: 209 / 255.0, green: 69 / 255.0, blue: 59 / 255.0)
         ),
@@ -211,33 +223,46 @@ public enum FacetDesignTokens: Sendable {
             p4: RGBColor(hex: "#66625D", red: 102 / 255.0, green: 98 / 255.0, blue: 93 / 255.0)
         ),
         dueDate: DueDatePalette(
-            overdue: RGBColor(hex: "#D1453B", red: 209 / 255.0, green: 69 / 255.0, blue: 59 / 255.0),
+            overdue: RGBColor(
+                hex: "#D1453B", red: 209 / 255.0, green: 69 / 255.0, blue: 59 / 255.0),
             today: RGBColor(hex: "#15803D", red: 21 / 255.0, green: 128 / 255.0, blue: 61 / 255.0),
-            tomorrow: RGBColor(hex: "#AD6200", red: 173 / 255.0, green: 98 / 255.0, blue: 0 / 255.0),
-            thisWeek: RGBColor(hex: "#692EC2", red: 105 / 255.0, green: 46 / 255.0, blue: 194 / 255.0),
+            tomorrow: RGBColor(
+                hex: "#AD6200", red: 173 / 255.0, green: 98 / 255.0, blue: 0 / 255.0),
+            thisWeek: RGBColor(
+                hex: "#692EC2", red: 105 / 255.0, green: 46 / 255.0, blue: 194 / 255.0),
             later: RGBColor(hex: "#66625D", red: 102 / 255.0, green: 98 / 255.0, blue: 93 / 255.0)
         )
     )
 
     public static let dark = ThemePalette(
         brand: RGBColor(hex: "#9ED666", red: 158 / 255.0, green: 214 / 255.0, blue: 102 / 255.0),
-        brandAction: RGBColor(hex: "#4F722D", red: 79 / 255.0, green: 114 / 255.0, blue: 45 / 255.0),
-        brandActionHover: RGBColor(hex: "#598033", red: 89 / 255.0, green: 128 / 255.0, blue: 51 / 255.0),
+        brandAction: RGBColor(
+            hex: "#4F722D", red: 79 / 255.0, green: 114 / 255.0, blue: 45 / 255.0),
+        brandActionHover: RGBColor(
+            hex: "#598033", red: 89 / 255.0, green: 128 / 255.0, blue: 51 / 255.0),
         brandPill: RGBColor(hex: "#2A3520", red: 42 / 255.0, green: 53 / 255.0, blue: 32 / 255.0),
         surfaces: SurfacePalette(
             canvas: RGBColor(hex: "#1E1E1E", red: 30 / 255.0, green: 30 / 255.0, blue: 30 / 255.0),
             sidebar: RGBColor(hex: "#262626", red: 38 / 255.0, green: 38 / 255.0, blue: 38 / 255.0),
-            elevated: RGBColor(hex: "#2A2A2A", red: 42 / 255.0, green: 42 / 255.0, blue: 42 / 255.0),
-            separator: RGBColor(hex: "#343434", red: 52 / 255.0, green: 52 / 255.0, blue: 52 / 255.0),
-            control: RGBColor(hex: "#949089", red: 148 / 255.0, green: 144 / 255.0, blue: 137 / 255.0),
-            check: RGBColor(hex: "#FFFFFF", red: 255 / 255.0, green: 255 / 255.0, blue: 255 / 255.0),
+            elevated: RGBColor(
+                hex: "#2A2A2A", red: 42 / 255.0, green: 42 / 255.0, blue: 42 / 255.0),
+            separator: RGBColor(
+                hex: "#343434", red: 52 / 255.0, green: 52 / 255.0, blue: 52 / 255.0),
+            control: RGBColor(
+                hex: "#949089", red: 148 / 255.0, green: 144 / 255.0, blue: 137 / 255.0),
+            check: RGBColor(
+                hex: "#FFFFFF", red: 255 / 255.0, green: 255 / 255.0, blue: 255 / 255.0),
             text: RGBColor(hex: "#ECECEC", red: 236 / 255.0, green: 236 / 255.0, blue: 236 / 255.0),
-            textSecondary: RGBColor(hex: "#A8A59F", red: 168 / 255.0, green: 165 / 255.0, blue: 159 / 255.0),
-            textTertiary: RGBColor(hex: "#949089", red: 148 / 255.0, green: 144 / 255.0, blue: 137 / 255.0)
+            textSecondary: RGBColor(
+                hex: "#A8A59F", red: 168 / 255.0, green: 165 / 255.0, blue: 159 / 255.0),
+            textTertiary: RGBColor(
+                hex: "#949089", red: 148 / 255.0, green: 144 / 255.0, blue: 137 / 255.0)
         ),
         semantic: SemanticPalette(
-            success: RGBColor(hex: "#4ADE80", red: 74 / 255.0, green: 222 / 255.0, blue: 128 / 255.0),
-            warning: RGBColor(hex: "#FFB454", red: 255 / 255.0, green: 180 / 255.0, blue: 84 / 255.0),
+            success: RGBColor(
+                hex: "#4ADE80", red: 74 / 255.0, green: 222 / 255.0, blue: 128 / 255.0),
+            warning: RGBColor(
+                hex: "#FFB454", red: 255 / 255.0, green: 180 / 255.0, blue: 84 / 255.0),
             error: RGBColor(hex: "#FF7A70", red: 255 / 255.0, green: 122 / 255.0, blue: 112 / 255.0)
         ),
         priority: PriorityPalette(
@@ -247,10 +272,13 @@ public enum FacetDesignTokens: Sendable {
             p4: RGBColor(hex: "#9A9A9A", red: 154 / 255.0, green: 154 / 255.0, blue: 154 / 255.0)
         ),
         dueDate: DueDatePalette(
-            overdue: RGBColor(hex: "#FF7A70", red: 255 / 255.0, green: 122 / 255.0, blue: 112 / 255.0),
+            overdue: RGBColor(
+                hex: "#FF7A70", red: 255 / 255.0, green: 122 / 255.0, blue: 112 / 255.0),
             today: RGBColor(hex: "#4ADE80", red: 74 / 255.0, green: 222 / 255.0, blue: 128 / 255.0),
-            tomorrow: RGBColor(hex: "#FFB454", red: 255 / 255.0, green: 180 / 255.0, blue: 84 / 255.0),
-            thisWeek: RGBColor(hex: "#C09CFF", red: 192 / 255.0, green: 156 / 255.0, blue: 255 / 255.0),
+            tomorrow: RGBColor(
+                hex: "#FFB454", red: 255 / 255.0, green: 180 / 255.0, blue: 84 / 255.0),
+            thisWeek: RGBColor(
+                hex: "#C09CFF", red: 192 / 255.0, green: 156 / 255.0, blue: 255 / 255.0),
             later: RGBColor(hex: "#9A9A9A", red: 154 / 255.0, green: 154 / 255.0, blue: 154 / 255.0)
         )
     )

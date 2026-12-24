@@ -8,7 +8,14 @@ import palette from "./presentation/palette.json" with { type: "json" };
 import presentationSchema from "./presentation/presentation.schema.json" with { type: "json" };
 import referenceMatrix from "./presentation/reference-matrix.json" with { type: "json" };
 import tokens from "./presentation/tokens.json" with { type: "json" };
+import {
+  findDriftedFiles,
+  PROTOCOL_PATHS,
+  renderGeneratedFiles,
+} from "./render-outputs.ts";
 import { type JsonSchema, validateAgainstSchema } from "./schema-validator.ts";
+import { layoutSwift } from "./swift-layout.ts";
+import { verifyGeneratedParity } from "./verify-parity.ts";
 
 function relativeLuminance(hex: string): number {
   const clean = hex.replace("#", "");
@@ -365,5 +372,35 @@ describe("generated design token outputs", () => {
     expect(csharpTokens).not.toMatch(/Microsoft\.UI|Windows\.UI/u);
     expect(csharpTokens).toContain(`"${palette.light.brand}"`);
     expect(csharpTokens).toContain(`"${palette.dark.brand}"`);
+  });
+});
+
+describe("committed generator output", () => {
+  // The protocol TypeScript and Swift need `typeshare`, which the CI image
+  // does not ship; there they are held to parity and Swift layout instead.
+  test("is byte-for-byte what the generator renders", async () => {
+    const { files, spec } = await renderGeneratedFiles(Bun.which("typeshare"));
+
+    expect(await findDriftedFiles(files)).toEqual([]);
+    await verifyGeneratedParity(spec, PROTOCOL_PATHS);
+    const protocolSwift = await Bun.file(PROTOCOL_PATHS.swiftPath).text();
+    expect(layoutSwift(protocolSwift)).toBe(protocolSwift);
+  });
+
+  test("reports a committed file that differs from the render", async () => {
+    const { files } = await renderGeneratedFiles(null);
+
+    const stale = files.map((file) => ({
+      ...file,
+      content: `${file.content}\n`,
+    }));
+
+    expect(await findDriftedFiles(stale)).toHaveLength(files.length);
+  });
+
+  test("Swift layout refuses an over-long line it cannot wrap", () => {
+    expect(() => layoutSwift(`let value = "${"a".repeat(100)}"`)).toThrow(
+      "Cannot lay out Swift line",
+    );
   });
 });

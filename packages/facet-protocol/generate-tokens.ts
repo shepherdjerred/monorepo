@@ -1,12 +1,12 @@
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
 import { PaletteSchema, TokensSchema } from "./design-tokens-spec.ts";
-import { writeFileIfChanged } from "./generate-csharp.ts";
 import { renderCSharpDesignTokens } from "./render-csharp-tokens.ts";
 import { renderSwiftDesignTokens } from "./render-swift-tokens.ts";
 import { renderWebTokensCss } from "./render-web-tokens.ts";
+import { layoutSwift } from "./swift-layout.ts";
 
 export async function runTool(
   cmd: readonly string[],
@@ -30,14 +30,25 @@ export async function runTool(
   }
 }
 
-export async function generateDesignTokens(
+async function formatCss(rawCss: string, root: string): Promise<string> {
+  const tempDir = await mkdtemp(path.join(os.tmpdir(), "facet-tokens-"));
+  try {
+    const tempCssPath = path.join(tempDir, "generated-tokens.css");
+    await Bun.write(tempCssPath, rawCss);
+    await runTool(
+      ["bunx", "--no-install", "oxfmt", "--write", tempCssPath],
+      root,
+    );
+    return await Bun.file(tempCssPath).text();
+  } finally {
+    await rm(tempDir, { recursive: true, force: true });
+  }
+}
+
+export async function renderDesignTokens(
   protocolDir: string,
   root: string,
-): Promise<{
-  readonly webCssPath: string;
-  readonly swiftTokensPath: string;
-  readonly csharpTokensPath: string;
-}> {
+): Promise<readonly { readonly path: string; readonly content: string }[]> {
   const presentationDir = path.join(protocolDir, "presentation");
   const [palette, tokens] = await Promise.all([
     Bun.file(path.join(presentationDir, "palette.json"))
@@ -48,72 +59,27 @@ export async function generateDesignTokens(
       .then((json: unknown) => TokensSchema.parse(json)),
   ]);
 
-  const webCssPath = path.join(
-    root,
-    "packages/tasknotes-web/src/ui/generated-tokens.css",
-  );
-  const macosRoot = path.join(root, "packages/tasknotes-macos");
-  const swiftTokensPath = path.join(
-    macosRoot,
-    "Sources/TaskNotesKit/Generated/FacetDesignTokens.swift",
-  );
-  const windowsRoot = path.join(root, "packages/tasknotes-windows");
-  const csharpTokensPath = path.join(
-    windowsRoot,
-    "src/TaskNotes.Windows.Host/Generated/FacetDesignTokens.cs",
-  );
-
-  await Promise.all([
-    mkdir(path.dirname(webCssPath), { recursive: true }),
-    mkdir(path.dirname(swiftTokensPath), { recursive: true }),
-    mkdir(path.dirname(csharpTokensPath), { recursive: true }),
-  ]);
-
-  const rawCss = renderWebTokensCss(palette, tokens);
-  const rawSwift = renderSwiftDesignTokens(palette);
-  const rawCSharp = renderCSharpDesignTokens(palette);
-
-  const tempDir = await mkdtemp(path.join(os.tmpdir(), "facet-tokens-"));
-  try {
-    const tempCssPath = path.join(tempDir, "generated-tokens.css");
-    const tempSwiftPath = path.join(tempDir, "FacetDesignTokens.swift");
-    await Promise.all([
-      Bun.write(tempCssPath, rawCss),
-      Bun.write(tempSwiftPath, rawSwift),
-    ]);
-
-    await runTool(
-      ["bunx", "--no-install", "oxfmt", "--write", tempCssPath],
-      root,
-    );
-
-    const xcrunBin = Bun.which("xcrun");
-    if (xcrunBin !== null) {
-      const swiftFormatConfig = path.join(macosRoot, ".swift-format");
-      await runTool([
-        xcrunBin,
-        "swift-format",
-        "format",
-        "--in-place",
-        "--configuration",
-        swiftFormatConfig,
-        tempSwiftPath,
-      ]);
-    }
-
-    const [finalCss, finalSwift] = await Promise.all([
-      Bun.file(tempCssPath).text(),
-      Bun.file(tempSwiftPath).text(),
-    ]);
-
-    await Promise.all([
-      writeFileIfChanged(webCssPath, finalCss),
-      writeFileIfChanged(swiftTokensPath, finalSwift),
-      writeFileIfChanged(csharpTokensPath, rawCSharp),
-    ]);
-  } finally {
-    await rm(tempDir, { recursive: true, force: true });
-  }
-
-  return { webCssPath, swiftTokensPath, csharpTokensPath };
+  return [
+    {
+      path: path.join(
+        root,
+        "packages/tasknotes-web/src/ui/generated-tokens.css",
+      ),
+      content: await formatCss(renderWebTokensCss(palette, tokens), root),
+    },
+    {
+      path: path.join(
+        root,
+        "packages/tasknotes-macos/Sources/TaskNotesKit/Generated/FacetDesignTokens.swift",
+      ),
+      content: layoutSwift(renderSwiftDesignTokens(palette)),
+    },
+    {
+      path: path.join(
+        root,
+        "packages/tasknotes-windows/src/TaskNotes.Windows.Host/Generated/FacetDesignTokens.cs",
+      ),
+      content: renderCSharpDesignTokens(palette),
+    },
+  ];
 }
