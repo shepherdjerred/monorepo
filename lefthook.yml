@@ -113,6 +113,10 @@ pre-commit:
                   glob: "{.mise.toml,mise.lock}"
                   run: bun scripts/checks/deps/check-mise-lock-sync.ts
 
+                - name: check-tool-pin-age
+                  glob: "{.mise.toml,config/tool-pin-ages.json,scripts/checks/tool-pin-age/**}"
+                  run: bun scripts/checks/tool-pin-age/index.ts
+
                 - name: guard-migration
                   run: bun scripts/checks/guard-no-package-exclusions.ts
 

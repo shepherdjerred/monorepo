@@ -69,6 +69,14 @@ new upstream software they introduce separately. For example, The Storm's own
 plugin can ship immediately. The `the-storm/paper` dashboard entry tracks
 PaperMC's server, so use the publication time of the exact Paper build.
 
+For tools in [`.mise.toml`](.mise.toml), `bun run check-tool-pin-age` enforces
+the limit in CI. It compares the release and adoption dates recorded in
+[`config/tool-pin-ages.json`](config/tool-pin-ages.json) and reads no network.
+After changing a tool version, run `bun run check-tool-pin-age --update` to look
+up and record its dates. A missing date fails. The check does not cover the
+version catalog, or an artifact rebuilt under an unchanged version, such as the
+Python builds in `mise.lock`; check those by hand.
+
 [Bun](bunfig.toml) applies the limit to new resolutions and preserves existing
 lockfile entries. [Renovate](renovate.json) requires release timestamps.
 When a feed omits them, verify the artifact manually before updating it.
@@ -78,6 +86,20 @@ poses a greater risk than adopting the new release. Document the advisory,
 our exposure, why the fix cannot wait, and the exact artifacts in the PR.
 Limit the exception to that fix and keep normal review and verification.
 Do not create a standing exemption for a package or an entire class of updates.
+For a tool in `.mise.toml`, also add this to its record in
+`config/tool-pin-ages.json`:
+
+```json
+"exception": {
+  "kind": "critical-security-fix",
+  "advisory": "CVE-2026-12345",
+  "reason": "Our exposure, and why the fix cannot wait 30 days."
+}
+```
+
+Entries of kind `starting-list` were already too young when the check was added.
+No new ones are accepted. Once such a release is 30 days old,
+`bun run check-tool-pin-age --update` removes its entry.
 
 ### Temporary overrides
 

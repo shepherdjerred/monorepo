@@ -175,17 +175,23 @@ applying an upgrade manually, refresh those files on the same branch as the pin.
 1. Check out the branch with the proposed pin change.
 2. Refresh the companion the package rule names, from the checksum file
    upstream publishes for that release.
-3. For a `.mise.toml` change, relock:
+3. For a `.mise.toml` change, relock and record the release date:
 
    ```bash
    mise lock --platform linux-x64,macos-arm64
+   bun run check-tool-pin-age --update
    ```
+
+   The second command fails if the release is under 30 days old. See
+   [Software updates](README.md#software-updates) for the rule and its one
+   exception.
 
 4. Run the sync checks, then push:
 
    ```bash
    bun run toolchain-version-sync
    bun run mise-lock-sync
+   bun run check-tool-pin-age
    ```
 
 ### A Storm plugin

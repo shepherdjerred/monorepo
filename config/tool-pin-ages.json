@@ -1,0 +1,252 @@
+{
+  "tools": {
+    "bun": {
+      "version": "1.4.5",
+      "released": "2026-11-19T08:47:28.000Z",
+      "adopted": "2026-12-24T13:24:35.457Z",
+      "source": "mise ls-remote bun --json"
+    },
+    "node": {
+      "version": "24.24.0",
+      "released": "2026-12-09T08:56:39.000Z",
+      "adopted": "2026-12-10T13:25:09.000Z",
+      "source": "https://github.com/nodejs/node/releases/tag/v24.24.0",
+      "exception": {
+        "kind": "starting-list",
+        "oldEnoughOn": "2027-01-08"
+      }
+    },
+    "python": {
+      "version": "3.15.2",
+      "released": "2026-10-26T09:38:28.000Z",
+      "adopted": "2026-12-24T13:24:35.457Z",
+      "source": "mise ls-remote python --json"
+    },
+    "aqua:temporalio/cli": {
+      "version": "1.10.2",
+      "released": "2026-12-08T01:16:18.000Z",
+      "adopted": "2026-12-10T13:25:09.000Z",
+      "source": "https://github.com/temporalio/cli/releases/tag/v1.10.2",
+      "exception": {
+        "kind": "starting-list",
+        "oldEnoughOn": "2027-01-07"
+      }
+    },
+    "aqua:ip7z/7zip": {
+      "version": "26.06",
+      "released": "2026-11-07T11:45:33.000Z",
+      "adopted": "2026-12-24T13:24:35.457Z",
+      "source": "https://github.com/ip7z/7zip/releases/tag/26.06"
+    },
+    "rust": {
+      "version": "1.100.1",
+      "released": "2026-11-27T19:31:41.000Z",
+      "adopted": "2026-12-10T13:25:09.000Z",
+      "source": "https://releases.rs/docs/1.100.1/",
+      "exception": {
+        "kind": "starting-list",
+        "oldEnoughOn": "2026-12-27"
+      }
+    },
+    "sccache": {
+      "version": "0.21.0",
+      "released": "2026-12-04T23:40:42.000Z",
+      "adopted": "2026-12-10T13:25:09.000Z",
+      "source": "https://github.com/mozilla/sccache/releases/tag/v0.21.0",
+      "exception": {
+        "kind": "starting-list",
+        "oldEnoughOn": "2027-01-03"
+      }
+    },
+    "aqua:yonaskolb/XcodeGen": {
+      "version": "2.49.0",
+      "released": "2026-11-25T22:53:59.000Z",
+      "adopted": "2026-11-28T13:45:21.000Z",
+      "source": "https://github.com/yonaskolb/XcodeGen/releases/tag/2.49.0",
+      "exception": {
+        "kind": "starting-list",
+        "oldEnoughOn": "2026-12-25"
+      }
+    },
+    "github:rorkai/App-Store-Connect-CLI": {
+      "version": "7.18.3",
+      "released": "2026-12-15T12:32:58.000Z",
+      "adopted": "2026-12-16T15:02:40.000Z",
+      "source": "https://github.com/rorkai/App-Store-Connect-CLI/releases/tag/7.18.3",
+      "exception": {
+        "kind": "starting-list",
+        "oldEnoughOn": "2027-01-14"
+      }
+    },
+    "cargo:cargo-packager": {
+      "version": "0.11.8",
+      "released": "2025-11-27T12:39:29.000Z",
+      "adopted": "2026-09-22T05:37:32.000Z",
+      "source": "mise ls-remote cargo:cargo-packager --json"
+    },
+    "dotnet": {
+      "version": "10.0.405",
+      "released": "2026-12-08T00:00:00.000Z",
+      "adopted": "2026-12-10T13:25:09.000Z",
+      "source": "mise ls-remote dotnet --json",
+      "exception": {
+        "kind": "starting-list",
+        "oldEnoughOn": "2027-01-07"
+      }
+    },
+    "java": {
+      "version": "corretto-25.0.5.1.2",
+      "released": "2026-11-18T03:20:06.930Z",
+      "adopted": "2026-12-24T13:24:35.457Z",
+      "source": "mise ls-remote java --json"
+    },
+    "gradle": {
+      "version": "9.9.3",
+      "released": "2026-11-27T14:22:31.000Z",
+      "adopted": "2026-12-04T00:49:01.000Z",
+      "source": "https://github.com/gradle/gradle-distributions/releases/tag/v9.9.3",
+      "exception": {
+        "kind": "starting-list",
+        "oldEnoughOn": "2026-12-27"
+      }
+    },
+    "gitleaks": {
+      "version": "8.30.1",
+      "released": "2026-03-21T02:17:58.000Z",
+      "adopted": "2026-10-12T00:44:52.000Z",
+      "source": "https://github.com/gitleaks/gitleaks/releases/tag/v8.30.1"
+    },
+    "shellcheck": {
+      "version": "0.12.0",
+      "released": "2026-12-03T04:47:02.000Z",
+      "adopted": "2026-12-10T13:25:09.000Z",
+      "source": "https://github.com/koalaman/shellcheck/releases/tag/v0.12.0",
+      "exception": {
+        "kind": "starting-list",
+        "oldEnoughOn": "2027-01-02"
+      }
+    },
+    "chezmoi": {
+      "version": "2.74.1",
+      "released": "2026-11-10T21:42:48.000Z",
+      "adopted": "2026-12-12T17:56:15.000Z",
+      "source": "https://github.com/twpayne/chezmoi/releases/tag/v2.74.1"
+    },
+    "hadolint": {
+      "version": "2.16.1",
+      "released": "2026-12-07T12:58:46.000Z",
+      "adopted": "2026-12-10T13:25:09.000Z",
+      "source": "https://github.com/hadolint/hadolint/releases/tag/v2.16.1",
+      "exception": {
+        "kind": "starting-list",
+        "oldEnoughOn": "2027-01-06"
+      }
+    },
+    "go": {
+      "version": "1.27.5",
+      "released": "2026-12-08T16:43:44.000Z",
+      "adopted": "2026-12-10T13:25:09.000Z",
+      "source": "mise ls-remote go --json",
+      "exception": {
+        "kind": "starting-list",
+        "oldEnoughOn": "2027-01-07"
+      }
+    },
+    "golangci-lint": {
+      "version": "2.16.0",
+      "released": "2026-12-09T12:45:05.000Z",
+      "adopted": "2026-12-10T13:25:09.000Z",
+      "source": "https://github.com/golangci/golangci-lint/releases/tag/v2.16.0",
+      "exception": {
+        "kind": "starting-list",
+        "oldEnoughOn": "2027-01-08"
+      }
+    },
+    "gh": {
+      "version": "2.106.1",
+      "released": "2026-12-04T00:13:44.000Z",
+      "adopted": "2026-12-10T13:25:09.000Z",
+      "source": "https://github.com/cli/cli/releases/tag/v2.106.1",
+      "exception": {
+        "kind": "starting-list",
+        "oldEnoughOn": "2027-01-03"
+      }
+    },
+    "jq": {
+      "version": "1.8.2",
+      "released": "2026-06-20T14:11:27.000Z",
+      "adopted": "2026-10-12T00:44:52.000Z",
+      "source": "https://github.com/jqlang/jq/releases/tag/jq-1.8.2"
+    },
+    "lychee": {
+      "version": "0.24.2",
+      "released": "2026-05-01T15:41:38.000Z",
+      "adopted": "2026-08-25T06:43:35.000Z",
+      "source": "https://github.com/lycheeverse/lychee/releases/tag/lychee-v0.24.2"
+    },
+    "yq": {
+      "version": "4.54.3",
+      "released": "2026-11-09T04:51:53.000Z",
+      "adopted": "2026-12-24T13:24:35.457Z",
+      "source": "https://github.com/mikefarah/yq/releases/tag/v4.54.3"
+    },
+    "github:theseus-rs/postgresql-binaries": {
+      "version": "18.7.0",
+      "released": "2026-11-12T19:45:10.000Z",
+      "adopted": "2026-12-24T13:24:35.457Z",
+      "source": "https://github.com/theseus-rs/postgresql-binaries/releases/tag/18.7.0"
+    },
+    "helm": {
+      "version": "4.3.3",
+      "released": "2026-12-06T22:37:48.000Z",
+      "adopted": "2026-12-10T13:25:09.000Z",
+      "source": "https://github.com/helm/helm/releases/tag/v4.3.3",
+      "exception": {
+        "kind": "starting-list",
+        "oldEnoughOn": "2027-01-05"
+      }
+    },
+    "opentofu": {
+      "version": "1.13.11",
+      "released": "2026-11-30T15:11:05.000Z",
+      "adopted": "2026-12-10T13:25:09.000Z",
+      "source": "https://github.com/opentofu/opentofu/releases/tag/v1.13.11",
+      "exception": {
+        "kind": "starting-list",
+        "oldEnoughOn": "2026-12-30"
+      }
+    },
+    "kubeconform": {
+      "version": "0.8.0",
+      "released": "2026-06-04T20:08:59.000Z",
+      "adopted": "2026-08-25T09:03:59.000Z",
+      "source": "https://github.com/yannh/kubeconform/releases/tag/v0.8.0"
+    },
+    "aqua:prometheus/prometheus": {
+      "version": "3.16.0",
+      "released": "2026-11-05T16:06:52.000Z",
+      "adopted": "2026-12-24T13:24:35.457Z",
+      "source": "https://github.com/prometheus/prometheus/releases/tag/v3.16.0"
+    },
+    "argocd": {
+      "version": "3.6.3",
+      "released": "2026-11-24T16:53:09.000Z",
+      "adopted": "2026-11-28T13:45:21.000Z",
+      "source": "https://github.com/argoproj/argo-cd/releases/tag/v3.6.3",
+      "exception": {
+        "kind": "starting-list",
+        "oldEnoughOn": "2026-12-24"
+      }
+    },
+    "awscli": {
+      "version": "2.43.6",
+      "released": "2026-12-09T20:09:00.379Z",
+      "adopted": "2026-12-10T13:25:09.000Z",
+      "source": "https://github.com/aws/aws-cli/releases/tag/2.43.6",
+      "exception": {
+        "kind": "starting-list",
+        "oldEnoughOn": "2027-01-08"
+      }
+    }
+  }
+}

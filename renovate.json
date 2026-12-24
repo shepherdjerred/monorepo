@@ -886,6 +886,13 @@
       "enabled": false
     },
     {
+      "description": "Every .mise.toml bump is a half upgrade: Mend-hosted Renovate cannot run mise, so scripts/checks/deps/check-mise-lock-sync.ts and scripts/checks/tool-pin-age fail until a human refreshes the lockfile and the recorded release date.",
+      "matchFileNames": [".mise.toml"],
+      "prBodyNotes": [
+        "**Half upgrade.** Run `mise lock --platform linux-x64,macos-arm64` and `bun run check-tool-pin-age --update`, then commit `mise.lock` and `config/tool-pin-ages.json`."
+      ]
+    },
+    {
       "description": "mise opentofu and the Temporal worker TOFU_VERSION must be equal (scripts/checks/deps/check-toolchain-version-sync.ts).",
       "groupName": "OpenTofu",
       "matchDatasources": ["github-releases"],
