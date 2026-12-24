@@ -623,6 +623,14 @@
         "resource": "onepassword_item.backup"
       },
       "consumer": "external"
+    },
+    {
+      "itemTitle": "backblaze-etcd-snapshots",
+      "writer": {
+        "stack": "backblaze",
+        "resource": "onepassword_item.backup"
+      },
+      "namespace": "temporal"
     }
   ],
   "bucketConsumers": [

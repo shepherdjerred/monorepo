@@ -18,6 +18,7 @@ describe("Temporal worker role", () => {
     "control",
     "delivery",
     "delivery-platform",
+    "etcd-backup",
     "glitter",
     "glitter-context",
     "discord-archive",

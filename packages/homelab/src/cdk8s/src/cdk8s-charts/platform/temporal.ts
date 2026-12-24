@@ -115,6 +115,7 @@ const grpcClientComponents = [
   "glitter-context-worker",
   "billing-worker",
   "monarch-worker",
+  "etcd-backup-worker",
   "central-workflows",
 ];
 

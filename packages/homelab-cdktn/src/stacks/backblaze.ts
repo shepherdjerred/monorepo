@@ -36,6 +36,10 @@ const MANAGED_BACKUP_VERSION_LIFECYCLE = {
   daysFromHidingToDeleting: 1,
 };
 
+// A week in which not even the key that wrote a snapshot can destroy it. The
+// worker deletes nothing younger than 14 days, so the lock never blocks it.
+const ETCD_SNAPSHOT_LOCK_DAYS = 7;
+
 /** One scoped key per bucket, by the bucket's resource name. */
 const KEYS = {
   seaweedfs_backups: {
@@ -73,6 +77,13 @@ const KEYS = {
       "writeFiles",
       "deleteFiles",
     ],
+  },
+  etcd_snapshots: {
+    title: "backblaze-etcd-snapshots",
+    aws_credentials_file: false,
+    // No `readFiles`: the worker verifies an upload from its listing, and a
+    // restore uses an operator's own key.
+    capabilities: ["listBuckets", "listFiles", "writeFiles", "deleteFiles"],
   },
 } as const;
 
@@ -154,10 +165,28 @@ export class BackblazeStack extends HomelabStack {
       lifecycleRules: [MANAGED_BACKUP_VERSION_LIFECYCLE],
       lifecycle: { preventDestroy: true },
     });
+    // The worker chooses what to delete, because it must keep the newest
+    // snapshots however old they are. Lifecycle rules only purge what it hid.
+    const etcdSnapshots = new Bucket(this, "etcd_snapshots", {
+      bucketName: "sjerred-etcd-snapshots",
+      bucketType: "allPrivate",
+      fileLockConfiguration: [
+        {
+          isFileLockEnabled: true,
+          defaultRetention: {
+            mode: "governance",
+            period: { duration: ETCD_SNAPSHOT_LOCK_DAYS, unit: "days" },
+          },
+        },
+      ],
+      lifecycleRules: [MANAGED_BACKUP_VERSION_LIFECYCLE],
+      lifecycle: { preventDestroy: true },
+    });
     return {
       seaweedfs_backups: seaweedfsBackups,
       velero,
       postgres_wal: postgresWal,
+      etcd_snapshots: etcdSnapshots,
     };
   }
 

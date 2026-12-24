@@ -21,7 +21,7 @@ const ConfigurationSchema = z.looseObject({
 const readStack = useSynthesizedApp();
 const backblaze = () => readStack("backblaze", ConfigurationSchema);
 
-const KEYS = ["postgres_wal", "seaweedfs_backups", "velero"];
+const KEYS = ["etcd_snapshots", "postgres_wal", "seaweedfs_backups", "velero"];
 
 const KEY_ID = "${b2_application_key.backup[each.key].application_key_id}";
 const SECRET = "${b2_application_key.backup[each.key].application_key}";
@@ -52,6 +52,7 @@ test("every bucket is private, protected and expires only hidden versions", () =
   const { resource } = backblaze();
   const buckets = resource["b2_bucket"] ?? {};
   const hiddenDaysByBucket: Record<string, number> = {
+    etcd_snapshots: 1,
     seaweedfs_backups: 30,
     velero: 1,
     postgres_wal: 1,
@@ -69,10 +70,20 @@ test("every bucket is private, protected and expires only hidden versions", () =
       ],
     });
   }
-  // Only seaweedfs-backups has File Lock, and none has a default retention.
-  expect(buckets["seaweedfs_backups"]).toMatchObject({
-    file_lock_configuration: [{ is_file_lock_enabled: true }],
-  });
+  // The SeaweedFS lock has no default retention, so gc/ stays deletable.
+  expect(buckets["seaweedfs_backups"]).toHaveProperty(
+    "file_lock_configuration",
+    [{ is_file_lock_enabled: true }],
+  );
+  expect(buckets["etcd_snapshots"]).toHaveProperty("file_lock_configuration", [
+    {
+      default_retention: {
+        mode: "governance",
+        period: { duration: 7, unit: "days" },
+      },
+      is_file_lock_enabled: true,
+    },
+  ]);
   expect(buckets["velero"]).not.toHaveProperty("file_lock_configuration");
   expect(buckets["postgres_wal"]).not.toHaveProperty("file_lock_configuration");
 });
@@ -128,6 +139,17 @@ test("each scoped key is written to its own item, with Velero's credentials file
         },
       },
     ],
+  });
+});
+
+test("the etcd snapshot key can neither read a snapshot nor bypass its lock", () => {
+  const { resource } = backblaze();
+  expect(resource["b2_application_key"]?.["backup"]).toMatchObject({
+    for_each: {
+      etcd_snapshots: {
+        capabilities: ["listBuckets", "listFiles", "writeFiles", "deleteFiles"],
+      },
+    },
   });
 });
 

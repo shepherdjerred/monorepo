@@ -1166,6 +1166,12 @@ images using its namespace's reader Secret. Its credential authenticates only
 the Docker Hub token exchange for first-party repositories; upstream metadata
 lookups remain anonymous.
 
+The `etcd-backup` worker takes the six-hourly `etcd-snapshot`. It has its own
+pod because its Talos credential can read all of etcd, and no other work should share
+a pod with that. It can encrypt snapshots but not decrypt them. The Schedule starts paused; unpause it
+once every Workflow worker runs `runEtcdSnapshotWorkflow`. The wiki covers
+[restoring a snapshot](../docs/wiki/src/content/docs/how-to/restore-etcd-from-a-snapshot.md).
+
 The infra worker's daily DNS audit reads the validated
 `packages/homelab/src/domain-registry.json` inventory in its `getDomains`
 Activity. Domains with `fastmailReady` are audited as mail domains; the others
@@ -1197,6 +1203,7 @@ schedule reconciliation.
 | `discord-archive` | `discord-archive`                                                                      |                                   1 |
 | `glitter-context` | `glitter-context`                                                                      |                                   1 |
 | `maintenance`     | `maintenance`                                                                          |                                   1 |
+| `etcd-backup`     | `etcd-backup`                                                                          |                                   1 |
 | `media-network`   | `media-network`                                                                        |                                   4 |
 | `media-files`     | `media-files`                                                                          |                                   1 |
 | `workflows`       | `monorepo-workflows`                                                                   |                                none |

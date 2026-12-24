@@ -50,6 +50,22 @@ export const gitBackupDurationSeconds = new Histogram({
 });
 
 // ---------------------------------------------------------------------------
+// etcd-snapshot workflow metrics (temporal-etcd-backup-worker)
+// ---------------------------------------------------------------------------
+
+export const etcdSnapshotLastSuccessTimestampSeconds = new Gauge({
+  name: "etcd_snapshot_last_success_timestamp_seconds",
+  help: "Unix capture time of the newest etcd snapshot stored offsite",
+  registers: [register],
+});
+
+export const etcdSnapshotStoredBytes = new Gauge({
+  name: "etcd_snapshot_stored_bytes",
+  help: "Encrypted size of the newest etcd snapshot stored offsite",
+  registers: [register],
+});
+
+// ---------------------------------------------------------------------------
 // monarch-export-daily workflow metrics (temporal-monarch-worker)
 // ---------------------------------------------------------------------------
 

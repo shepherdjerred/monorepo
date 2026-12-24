@@ -45,7 +45,6 @@ export const runWoodpeckerLogRetention = (
 ) => _runWoodpeckerLogRetention(input);
 import { generateDependencySummary as _generateDependencySummary } from "./deps-summary.ts";
 import { runDnsAudit as _runDnsAudit } from "./homelab/dns-audit.ts";
-import { runDdnsSyncWorkflow as _runDdnsSyncWorkflow } from "./infra/ddns-workflow.ts";
 import { runGitBackupWorkflow as _runGitBackupWorkflow } from "./repo/git-backup-workflow.ts";
 import {
   goodMorningGetUp as _goodMorningGetUp,
@@ -209,7 +208,6 @@ export const generateDependencySummary = (
   reportTaskQueue?: string,
 ): Promise<void> => _generateDependencySummary(daysBack, reportTaskQueue);
 export const runDnsAudit = (): Promise<void> => _runDnsAudit();
-export const runDdnsSyncWorkflow = () => _runDdnsSyncWorkflow();
 export const runGitBackupWorkflow = (reportTaskQueue?: string) =>
   _runGitBackupWorkflow(reportTaskQueue);
 export const goodMorningPreheat = (): Promise<void> => _goodMorningPreheat();
@@ -393,7 +391,7 @@ export const {
   deliveryPlatformRecoveryWorkflow,
   deliveryHandoffWorkflow,
 } = { ...codeReviewCoordinator, ...prCodeReview, ...delivery };
-import * as analyticsWorkflows from "./infra/analytics.ts";
+import { infraWorkflows } from "./infra/exports.ts";
 import * as streambot from "./streambot/streambot.ts";
 export const {
   runAnalyticsPinterestSyncWorkflow,
@@ -401,7 +399,9 @@ export const {
   runStormDiscordInvitesSyncWorkflow,
   reconcileStreambotPlaybackWorkflow,
   refreshStreambotSportsListingsWorkflow,
-} = { ...analyticsWorkflows, ...streambot };
+  runDdnsSyncWorkflow,
+  runEtcdSnapshotWorkflow,
+} = { ...infraWorkflows, ...streambot };
 import * as mediaWorkflows from "./media/exports.ts";
 export const {
   reconcileMediaPlaybackWorkflow,

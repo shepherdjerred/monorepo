@@ -880,6 +880,8 @@ const WORKFLOWS_WITHOUT_LONG_SLEEPS = new Set([
   "runAppleAscAudit",
   // Single monarch-queue Activity fetching Monarch Money exports and persisting them to SeaweedFS S3.
   "runMonarchExportWorkflow",
+  // One capture Activity, then one prune Activity; no Workflow-level sleeps.
+  "runEtcdSnapshotWorkflow",
 ]);
 
 const SLACK_MS = 5 * ONE_MINUTE;

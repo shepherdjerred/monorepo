@@ -353,7 +353,7 @@ describe("Temporal agent worker network policies", () => {
       ).toBe(true);
   });
 
-  test("lets only the infra worker reach the Talos API, at the node endpoint", () => {
+  test("lets only the infra and etcd-backup workers reach the Talos API, at the node endpoint", () => {
     const policies = resources().flatMap((resource) => {
       const parsed = NetworkPolicySchema.safeParse(resource);
       return parsed.success ? [parsed.data] : [];
@@ -367,20 +367,30 @@ describe("Temporal agent worker network policies", () => {
         .map((rule) => ({ policy, rule })),
     );
 
-    // talosctl dials torvalds only; the key-exchange probe also completes one
+    // Both workers run talosctl, which dials torvalds only; the key-exchange probe also completes one
     // TLS handshake with liskov's apid and never sends a request.
-    expect(talosRules.map(({ policy }) => policy.metadata.name)).toEqual([
-      "temporal-infra-api-netpol",
-      "temporal-infra-pq-probe-netpol",
-    ]);
-    for (const { policy } of talosRules) {
-      expect(policy.spec.podSelector.matchLabels).toEqual({
-        component: "infra-worker",
-      });
-    }
-    expect(talosRules.map(({ rule }) => rule.to)).toEqual([
-      [{ ipBlock: { cidr: `${PROD_NODE_INTERNAL_IP}/32` } }],
-      [{ ipBlock: { cidr: `${CI_NODE_INTERNAL_IP}/32` } }],
+    expect(
+      talosRules.map(({ policy, rule }) => [
+        policy.metadata.name,
+        policy.spec.podSelector.matchLabels["component"],
+        rule.to,
+      ]),
+    ).toEqual([
+      [
+        "temporal-etcd-backup-worker-netpol",
+        "etcd-backup-worker",
+        [{ ipBlock: { cidr: `${PROD_NODE_INTERNAL_IP}/32` } }],
+      ],
+      [
+        "temporal-infra-api-netpol",
+        "infra-worker",
+        [{ ipBlock: { cidr: `${PROD_NODE_INTERNAL_IP}/32` } }],
+      ],
+      [
+        "temporal-infra-pq-probe-netpol",
+        "infra-worker",
+        [{ ipBlock: { cidr: `${CI_NODE_INTERNAL_IP}/32` } }],
+      ],
     ]);
   });
 });
