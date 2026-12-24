@@ -1,5 +1,6 @@
 use super::capture::{BodyCapture, CaptureBudget, Shared, finish};
 use crate::parsers::{HttpExchange, ParsedExchange, parse_http_exchange};
+use crate::types::body_cut::BodyCut;
 use chrono::Utc;
 use flate2::Compression;
 use flate2::write::GzEncoder;
@@ -324,6 +325,8 @@ fn bodies_share_a_budget_and_keep_their_usage_without_it() -> TestResult {
         kept,
         json!({"truncated": true, "usage": {"input_tokens": 7}})
     );
+    assert_eq!(capture().cut, Some(BodyCut::CaptureFull));
+    assert!(whole.iter().all(|kept| kept.cut.is_none()));
     drop(whole);
     assert_eq!(capture().bytes, body.as_bytes());
     Ok(())

@@ -9,6 +9,7 @@ use uuid::Uuid;
 
 pub mod admin;
 mod alias;
+pub mod body_cut;
 pub mod limits;
 pub mod passthrough;
 mod recorded_provider;

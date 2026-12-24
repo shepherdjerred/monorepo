@@ -1,6 +1,7 @@
 //! Copies intercepted bodies for the provider parsers while they stream past.
 
 use crate::body_scan::{AccountingFields, BodyScanner};
+use crate::types::body_cut::BodyCut;
 use bytes::Bytes;
 use flate2::write::GzDecoder;
 use hyper::body::{Body, Frame, Incoming, SizeHint};
@@ -42,6 +43,7 @@ impl CaptureBudget {
 pub(super) struct Captured {
     pub(super) bytes: Vec<u8>,
     held: Option<OwnedSemaphorePermit>,
+    pub(super) cut: Option<BodyCut>,
 }
 
 /// The start of a decoded body, and the accounting fields of whatever follows it.
@@ -51,7 +53,8 @@ struct Digest {
     start: Captured,
     max_bytes: usize,
     budget: CaptureBudget,
-    truncated: bool,
+    /// Set once something was left out.
+    cut: Option<BodyCut>,
     /// `None` for a compression this gateway cannot read.
     scanner: Option<BodyScanner>,
     later: AccountingFields,
@@ -63,7 +66,7 @@ impl Digest {
         self.start.bytes.extend_from_slice(kept);
         self.scan(kept);
         if !rest.is_empty() {
-            self.truncated = true;
+            self.cut.get_or_insert(BodyCut::TooLong);
             self.scan(rest);
         }
     }
@@ -86,13 +89,14 @@ impl Digest {
             } else {
                 // What is kept has to be a whole start, so nothing is added later either.
                 self.max_bytes = capacity;
+                self.cut = Some(BodyCut::CaptureFull);
             }
         }
         wanted.min(self.max_bytes.saturating_sub(length))
     }
 
     fn scan(&mut self, bytes: &[u8]) {
-        let (truncated, later) = (self.truncated, &mut self.later);
+        let (truncated, later) = (self.cut.is_some(), &mut self.later);
         if let Some(scanner) = &mut self.scanner {
             scanner.feed(bytes, &mut |document, _| {
                 if truncated {
@@ -105,7 +109,8 @@ impl Digest {
     /// The whole body, or its start followed by the accounting fields of the rest.
     fn finish(&mut self) -> Captured {
         let mut body = std::mem::take(&mut self.start);
-        let Some(scanner) = self.scanner.as_mut().filter(|_| self.truncated) else {
+        body.cut = self.cut;
+        let Some(scanner) = self.scanner.as_mut().filter(|_| self.cut.is_some()) else {
             return body;
         };
         let mut later = std::mem::take(&mut self.later);
@@ -123,6 +128,7 @@ impl Digest {
         Captured {
             bytes: later.into_document(),
             held: None,
+            cut: self.cut,
         }
     }
 }
@@ -170,7 +176,7 @@ impl BodyCapture {
             start: Captured::default(),
             max_bytes,
             budget: budget.clone(),
-            truncated: false,
+            cut: None,
             scanner: readable
                 .then(|| BodyScanner::new(content_type.as_deref().unwrap_or_default())),
             later: AccountingFields::default(),
