@@ -18,7 +18,7 @@ pub(crate) mod spend;
 #[derive(Clone)]
 pub(crate) struct Reports {
     pool: PgPool,
-    /// For what is no report.
+    /// For heartbeats and lookups.
     requests: PgPool,
     catalog: Arc<ModelCatalog>,
 }
@@ -71,8 +71,13 @@ impl Reports {
         }
     }
 
+    #[cfg(all(test, feature = "postgres-tests"))]
     pub(crate) const fn pool(&self) -> &PgPool {
         &self.pool
+    }
+
+    pub(crate) const fn requests(&self) -> &PgPool {
+        &self.requests
     }
 
     /// Run a query whose only column is `to_jsonb` of a row.
