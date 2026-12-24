@@ -1959,11 +1959,14 @@ Plex identities cannot resolve to their old-manager files.
 
 The authenticated owner API exposes `GET /api/v1/admin/runtime` and
 `PUT /api/v1/admin/runtime`. PUT requires CSRF, an `Idempotency-Key`, and
-`{ "mode": "active" | "observe", "expectedVersion": <current version> }`.
-The response contains mode, version, recovery epoch, and ownership confirmation.
-Starting requires fresh trusted canonical storage observations from the workers;
-it does not require importing a migration bundle or stopping legacy controllers.
-Pausing stops Media automation while the existing stack continues operating.
+`{ "mode": "active" | "paused", "expectedVersion": <current version> }`.
+The response contains mode, reason, version and recovery epoch. Pausing stops
+Media automation while the existing stack continues operating.
+
+A request made while Media is paused is still a request. It waits, and the
+six-hourly `media-due` sweep picks it up once Media is active. Restoring a removed
+file is refused while paused. The `media-watch` sweep records watch state but
+queues no removal checks while `media-quarantine-enabled` is off.
 
 #### Operator access from Kubernetes
 
@@ -2142,16 +2145,9 @@ verified. Superseding a request or restoring another epoch fences both delivery
 and token consumption. Final sends and receipt reconciliation recheck current
 authority under runtime and recipient locks; unknown sends are never retried.
 
-These commands use the ordinary durable outbox. With the default paused schedules,
-requesting verification alone does not send an email. After reviewing the exact
-Temporal namespace and worker build, run `dispatchMediaOutboxWorkflow` once on
-`monorepo-workflows`, or enable only the managed `media-outbox` schedule. The
-workflow executor and `media-network` worker must be available. Keep runtime in
-observe mode, acquisition/files effect gates disabled, and the other schedules
-paused during bootstrap. Dispatch also encounters other queued commands, whose
-ordinary authority guards remain protected. A queued command is not delivery
-acceptance; verify its attempt and provider receipt. The owner recovery page
-reviews protections and does not itself restore writer or storage authority.
+These commands use the ordinary durable outbox, which the `media-outbox` schedule
+dispatches every minute. A queued command is not delivery acceptance; verify its
+attempt and provider receipt.
 
 Media reuses the existing Streambot Discord application and its
 `media-streambot-config` Secret. The owning `streambot-config` password-manager

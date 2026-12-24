@@ -114,6 +114,12 @@ async function sweepDefaultWatchItem(
   if (item.availability !== "available" && item.availability !== "quarantined")
     return;
   await observeRequesterWatch(context, item.id);
+  // A check with removal switched off only records that it is off, for every title every sweep.
+  const removalEnabled =
+    item.availability === "quarantined"
+      ? context.gates.purge
+      : context.gates.quarantine;
+  if (!(await removalEnabled())) return;
   await queueRetentionCheck(
     context,
     item.id,
