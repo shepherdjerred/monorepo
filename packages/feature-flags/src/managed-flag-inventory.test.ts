@@ -991,7 +991,7 @@ describe("Scheduled reports auto-remediation and quiet-clear digest rollout", ()
 });
 
 describe("Delivery artifact retention flags", () => {
-  test("report only, with bounded caps, in every environment", () => {
+  test("deletes only in prod, with bounded caps, and reports by default", () => {
     const prodFlags = materializeManagedNamespaceEnvironment(
       managedFlagInventory,
       "prod",
@@ -1004,10 +1004,15 @@ describe("Delivery artifact retention flags", () => {
           .map((flag) => [flag.key, flag.default]),
       ),
     ).toEqual({
-      "delivery-artifact-retention-mode": "report",
+      "delivery-artifact-retention-mode": "delete",
       "delivery-artifact-retention-max-deletes": "500",
       "delivery-artifact-retention-max-delete-bytes": "50000000000",
     });
+    expect(
+      managedFlagInventory.flags.find(
+        (flag) => flag.key === "delivery-artifact-retention-mode",
+      )?.default,
+    ).toBe("report");
   });
 });
 
