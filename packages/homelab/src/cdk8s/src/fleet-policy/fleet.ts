@@ -50,6 +50,7 @@ export type FleetContainerSpec = z.infer<typeof ContainerSchema>;
 
 const PodSpecSchema = z.looseObject({
   hostNetwork: z.boolean().optional(),
+  terminationGracePeriodSeconds: z.number().optional(),
   containers: z.array(ContainerSchema),
   initContainers: z.array(ContainerSchema).optional(),
   securityContext: z
@@ -183,6 +184,8 @@ export type FleetWorkload = {
   name: string;
   longRunning: boolean;
   hostNetwork: boolean;
+  /** Kubernetes gives a pod that names no grace 30 seconds. */
+  terminationGraceSeconds: number;
   podLabels: Readonly<Record<string, string>>;
   podSeccomp: string | undefined;
   containers: readonly FleetContainer[];
@@ -284,6 +287,7 @@ function toWorkload(object: SynthesizedObject): FleetWorkload {
     name: object.metadata.name,
     longRunning,
     hostNetwork: template.spec.hostNetwork === true,
+    terminationGraceSeconds: template.spec.terminationGracePeriodSeconds ?? 30,
     podLabels: template.metadata?.labels ?? {},
     podSeccomp: template.spec.securityContext?.seccompProfile?.type,
     containers: [

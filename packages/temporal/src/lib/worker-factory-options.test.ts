@@ -11,7 +11,7 @@ vi.mock("@temporalio/worker", () => ({
   NativeConnection: { connect: async () => ({}) },
 }));
 
-it("gives both promotion Activity queues the existing 17-minute deadline, preserving other defaults", async () => {
+it("gives promotion its 17-minute drain, other Activity workers 15 seconds, and Workflow workers none", async () => {
   const options = {
     connection: await NativeConnection.connect(),
     workflowsPath: "/unused",
@@ -43,7 +43,9 @@ it("gives both promotion Activity queues the existing 17-minute deadline, preser
     options,
     "dev",
   );
-  expect(create.mock.calls.at(-1)?.[0]).not.toHaveProperty("shutdownGraceTime");
+  expect(create).toHaveBeenLastCalledWith(
+    expect.objectContaining({ shutdownGraceTime: 15_000 }),
+  );
   await createQueueWorker(
     { kind: "workflow", role: "workflows", taskQueue: TASK_QUEUES.WORKFLOWS },
     options,

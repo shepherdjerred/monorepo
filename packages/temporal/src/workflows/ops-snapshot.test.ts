@@ -159,7 +159,7 @@ describe("ops snapshot workflow", () => {
           }),
       }),
     ).rejects.toThrow("Workflow execution failed");
-    expect(publishAttempts).toBe(3);
+    expect(publishAttempts).toBe(6);
   }, 60_000);
 });
 

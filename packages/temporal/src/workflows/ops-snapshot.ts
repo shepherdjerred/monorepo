@@ -11,6 +11,7 @@ import type { OpsSnapshotTransportOutcome } from "#activities/ops/facets/renovat
 import type { SourceId } from "@shepherdjerred/ops-model/snapshot.ts";
 import type { DigestKind as OpsDigestKind } from "@shepherdjerred/ops-model/digest.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
+import { FIRST_PARTY_OUTAGE_RETRY } from "#workflows/infra/first-party-retry.ts";
 
 type CollectorName = Exclude<
   Extract<keyof OpsActivities, `collectOps${string}`>,
@@ -58,12 +59,10 @@ const { assembleAndPublishOpsSnapshot, assembleAndPublishPackedOpsSnapshot } =
   proxyActivities<OpsActivities>({
     taskQueue: TASK_QUEUES.OPS,
     startToCloseTimeout: "30 seconds",
-    retry: {
-      maximumAttempts: 3,
-      initialInterval: "5 seconds",
-      backoffCoefficient: 2,
-      maximumInterval: "20 seconds",
-    },
+    // With 125s of collector attempts, inside the five-minute execution.
+    scheduleToCloseTimeout: "150 seconds",
+    // A lost response at worst leaves one extra row in the snapshot history.
+    retry: FIRST_PARTY_OUTAGE_RETRY,
   });
 
 // The dashboard renders and sends the digest and is idempotent per period,

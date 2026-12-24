@@ -38,7 +38,7 @@ export function effectContext() {
 /**
  * Whether this Activity was cancelled because its own worker is shutting
  * down while the step still held its lease. The SDK cancels every running
- * Activity with a `WORKER_SHUTDOWN` CancelledFailure on worker shutdown, so
+ * Activity with a `WORKER_SHUTDOWN` CancelledFailure when the drain ends, so
  * `effectSignal` killed the step's effects; nothing about the target was
  * decided. A lost lease, a requested cancellation or a timeout is never this.
  */

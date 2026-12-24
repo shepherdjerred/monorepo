@@ -9,6 +9,8 @@ import { TASK_QUEUES } from "#shared/task-queues.ts";
 // temporal-home-worker and publishes all petcare_* gauges in one synchronous
 // block. A source failure is recorded via petcare_source_up=0 rather than
 // failing the workflow, so LitterRobotDiagnosticsStale owns staleness paging.
+// Retries therefore cover only a lost worker; the next two-minute tick covers
+// a Home Assistant or Whisker outage.
 const { pollLitterRobotMetrics } =
   proxyActivities<LitterRobotMetricsActivities>({
     taskQueue: TASK_QUEUES.HOME,

@@ -1,5 +1,5 @@
 import { VersioningBehavior } from "@temporalio/common";
-import { PROMOTION_ACTIVITY_DRAIN_MS } from "@shepherdjerred/ops-model/promotion/drain-policy.ts";
+import { activityDrainMs } from "@shepherdjerred/ops-model/temporal/worker-drain.ts";
 import { Worker } from "@temporalio/worker";
 import type { NativeConnection } from "@temporalio/worker";
 import type { createTemporalWorkerTracing } from "@shepherdjerred/temporal-observability/interceptors";
@@ -87,9 +87,7 @@ export async function createQueueWorker(
     connection,
     namespace,
     activities: definition.activities,
-    ...(definition.role === "promotion"
-      ? { shutdownGraceTime: PROMOTION_ACTIVITY_DRAIN_MS }
-      : {}),
+    shutdownGraceTime: activityDrainMs(definition.role),
     taskQueue: definition.taskQueue,
     interceptors: {
       activity: [

@@ -12,6 +12,7 @@ import {
   portContainersWithoutProbe,
   servedWorkloadsWithoutProbe,
   temporalWorkerContainers,
+  temporalWorkersKilledWhileDraining,
   temporalWorkersWithoutErrorReporting,
   upstreamNamespacesWithoutPolicy,
   workloadsWithoutPolicy,
@@ -112,6 +113,11 @@ const RULES: readonly {
   {
     name: "every Temporal worker reports to Errors",
     violations: temporalWorkersWithoutErrorReporting,
+    allowlist: NO_DEBT,
+  },
+  {
+    name: "every Temporal worker pod outlives its Activity drain",
+    violations: temporalWorkersKilledWhileDraining,
     allowlist: NO_DEBT,
   },
   {
@@ -288,6 +294,26 @@ describe("temporalWorkersWithoutErrorReporting", () => {
       temporalWorkersWithoutErrorReporting(
         fixtureFleet({
           workloads: [workload("temporal", "worker", 9464, env)],
+        }),
+      ),
+    ).toEqual(expected);
+  });
+});
+
+describe("temporalWorkersKilledWhileDraining", () => {
+  test.each([
+    ["reports", 30, []],
+    ["reports", 29, ["temporal/worker/main"]],
+    ["promotion", 1080, []],
+    ["promotion", 30, ["temporal/worker/main"]],
+  ])("a %s worker with a %i second grace", (role, seconds, expected) => {
+    const worker = workload("temporal", "worker", 9464, {
+      TEMPORAL_WORKER_ROLE: role,
+    });
+    expect(
+      temporalWorkersKilledWhileDraining(
+        fixtureFleet({
+          workloads: [{ ...worker, terminationGraceSeconds: seconds }],
         }),
       ),
     ).toEqual(expected);
