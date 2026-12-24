@@ -29,6 +29,8 @@ fetching — the site is fully static.
 ```bash
 bun run build    # build dist/ (requires glitter-context's dist; see below)
 bun run test     # bun run test test
+bun run lint     # oxlint-run . over scripts/ and test/
+bun run typecheck # tsc --noEmit over scripts/, test/ and public/*.js (checkJs)
 bun run deploy   # bun ../../scripts/release/deploy-site.ts glitter
 ```
 

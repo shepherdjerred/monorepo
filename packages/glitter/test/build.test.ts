@@ -4,7 +4,7 @@ import {
   getRelationshipHistory,
   people,
 } from "@shepherdjerred/glitter-context";
-import { assignParallelOffsets } from "../public/link-layout.js";
+import { assignParallelOffsets } from "#public/link-layout.js";
 
 describe("Glitter relationship graph data", () => {
   test("renders only the current Caitlyn and Richard relationship", () => {

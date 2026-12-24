@@ -260,6 +260,10 @@
     "packages/docs/wiki": {
       "entry": ["playwright.config.ts"]
     },
+    "packages/glitter": {
+      // check-architecture loads this config by filename from the package root.
+      "entry": ["architecture.config.ts"]
+    },
     "packages/glitter-boys-launcher": {
       "entry": [
         // Invoked by the credential wrapper using command-line filenames.
