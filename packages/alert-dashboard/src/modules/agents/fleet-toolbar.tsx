@@ -6,13 +6,18 @@ import {
   type AgentInitiator,
   type AgentStatus,
 } from "@shepherdjerred/agents/contract";
-import { AGENT_STATUS_LABEL } from "@shepherdjerred/agents/format";
+import {
+  AGENT_STATUS_LABEL,
+  formatMachineGroupLabel,
+  PREFERRED_MACHINE_ORDER,
+} from "@shepherdjerred/agents/format";
 import {
   Button,
   SearchField,
   Tabs,
   type TabOption,
 } from "@shepherdjerred/console-ui";
+import { useCallback, useRef, useState } from "react";
 
 import type { AgentsFleetSearch } from "./api.ts";
 
@@ -48,12 +53,81 @@ function hasActiveFilters(search: AgentsFleetSearch): boolean {
   );
 }
 
+/** The known machines, any other machine in the fleet, and the current filter. */
+function machineOptions(
+  machines: readonly string[],
+  selected: string | undefined,
+): readonly string[] {
+  return [
+    ...new Set([
+      ...PREFERRED_MACHINE_ORDER,
+      ...machines.toSorted((left, right) => left.localeCompare(right)),
+      ...(selected === undefined ? [] : [selected]),
+    ]),
+  ];
+}
+
+const SEARCH_DELAY_MS = 250;
+
+/**
+ * The URL holds the trimmed query. While the field has focus it shows what was
+ * typed, because reading the value back would drop each space as it is typed.
+ * The URL follows once typing pauses, since each change reloads the fleet.
+ */
+function FleetSearchField({
+  query,
+  onUpdateSearch,
+}: {
+  readonly query: string | undefined;
+  readonly onUpdateSearch: (patch: Partial<AgentsFleetSearch>) => void;
+}): React.JSX.Element {
+  const [draft, setDraft] = useState<string | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  // A pending search must not bring the reader back to a page they left.
+  const cancelOnUnmount = useCallback(
+    () => () => {
+      clearTimeout(timer.current);
+    },
+    [],
+  );
+
+  function commit(value: string): void {
+    clearTimeout(timer.current);
+    const next = value.trim();
+    onUpdateSearch({ q: next.length === 0 ? undefined : next });
+  }
+
+  return (
+    <SearchField
+      ref={cancelOnUnmount}
+      label="Filter agents"
+      placeholder="Filter key, name, model, branch…"
+      value={draft ?? query ?? ""}
+      onChange={(event) => {
+        const value = event.currentTarget.value;
+        setDraft(value);
+        clearTimeout(timer.current);
+        timer.current = setTimeout(() => {
+          commit(value);
+        }, SEARCH_DELAY_MS);
+      }}
+      onBlur={() => {
+        if (draft !== null) commit(draft);
+        setDraft(null);
+      }}
+    />
+  );
+}
+
 export function FleetFilterToolbar({
   search,
+  machines,
   initiatorCounts,
   onUpdateSearch,
 }: {
   readonly search: AgentsFleetSearch;
+  /** Machine groups present in the loaded fleet. */
+  readonly machines: readonly string[];
   readonly initiatorCounts: InitiatorCounts | undefined;
   readonly onUpdateSearch: (patch: Partial<AgentsFleetSearch>) => void;
 }): React.JSX.Element {
@@ -76,15 +150,7 @@ export function FleetFilterToolbar({
           options={buildInitiatorOptions(initiatorCounts)}
         />
       </div>
-      <SearchField
-        label="Filter agents"
-        placeholder="Filter key, name, model, branch…"
-        value={search.q ?? ""}
-        onChange={(event) => {
-          const value = event.currentTarget.value.trim();
-          onUpdateSearch({ q: value.length === 0 ? undefined : value });
-        }}
-      />
+      <FleetSearchField query={search.q} onUpdateSearch={onUpdateSearch} />
       <label className="hub-agents-field">
         Machine
         <select
@@ -97,10 +163,11 @@ export function FleetFilterToolbar({
           }}
         >
           <option value="">All machines</option>
-          <option value="macbook">MacBook</option>
-          <option value="karpathy">Karpathy</option>
-          <option value="desktop">Desktop</option>
-          <option value="cluster">Cluster</option>
+          {machineOptions(machines, search.machine).map((machine) => (
+            <option key={machine} value={machine}>
+              {formatMachineGroupLabel(machine)}
+            </option>
+          ))}
         </select>
       </label>
       <label className="hub-agents-field">

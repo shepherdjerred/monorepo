@@ -18,6 +18,35 @@ import { fetchPrismaListEnrichments } from "#infrastructure/prisma-list-enrichme
 import { asJsonRecord, toAgentRecord } from "#infrastructure/prisma-mapping.ts";
 import { sortAgentsByLiveness } from "#infrastructure/repository.ts";
 
+/**
+ * Agents with `query` as literal text in any one of these fields, ignoring
+ * case. The in-memory repository applies the same rule to the same fields.
+ * Prisma passes the text to LIKE as a pattern, so its wildcards are escaped.
+ */
+function matchesAgentQuery(query: string): Prisma.AgentWhereInput {
+  const literal = query.replaceAll(/[\\%_]/gu, (match) => `\\${match}`);
+  const contains = { contains: literal, mode: "insensitive" as const };
+  return {
+    OR: [
+      { key: contains },
+      { name: contains },
+      { hostname: contains },
+      { machineId: contains },
+      { harness: contains },
+      { model: contains },
+      { sessionId: contains },
+      { hcAddress: contains },
+      ...["branch", "worktree"].map((field) => ({
+        metadata: {
+          path: [field],
+          string_contains: literal,
+          mode: "insensitive" as const,
+        },
+      })),
+    ],
+  };
+}
+
 export async function listPrismaAgents(
   prisma: PrismaClient,
   input: ListAgentsInput,
@@ -29,23 +58,19 @@ export async function listPrismaAgents(
     ...(input.activeOnly === true
       ? { status: { in: [...LIVE_AGENT_STATUSES] } }
       : {}),
-    ...(input.machine === undefined
-      ? {}
-      : { OR: [{ hostname: input.machine }, { machineId: input.machine }] }),
     ...(input.harness === undefined ? {} : { harness: input.harness }),
     ...(input.parentKey === undefined ? {} : { parentKey: input.parentKey }),
-    ...(input.query === undefined
-      ? {}
-      : {
-          OR: [
-            { key: { contains: input.query, mode: "insensitive" } },
-            { name: { contains: input.query, mode: "insensitive" } },
-            { hostname: { contains: input.query, mode: "insensitive" } },
-            { model: { contains: input.query, mode: "insensitive" } },
-            { sessionId: { contains: input.query, mode: "insensitive" } },
-            { hcAddress: { contains: input.query, mode: "insensitive" } },
-          ],
-        }),
+    // Each of these is an OR, so they must be ANDed rather than spread together.
+    AND: [
+      ...(input.machine === undefined
+        ? []
+        : [
+            {
+              OR: [{ hostname: input.machine }, { machineId: input.machine }],
+            },
+          ]),
+      ...(input.query === undefined ? [] : [matchesAgentQuery(input.query)]),
+    ],
   };
 
   let cursorFilter: Prisma.AgentWhereInput | undefined;

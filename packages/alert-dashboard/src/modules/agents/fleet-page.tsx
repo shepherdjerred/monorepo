@@ -85,6 +85,21 @@ function filterByMachine(
 }
 
 /**
+ * Machine groups are derived here, not by the API, so a machine filter sees
+ * only the loaded page. Says so whenever there is more than that page.
+ */
+function filterNote(
+  machine: string | undefined,
+  { matches, loaded, total }: Record<"matches" | "loaded" | "total", number>,
+): string | null {
+  if (machine === undefined || loaded >= total) {
+    return matches === 0 ? "No agents match the current filters." : null;
+  }
+  const checked = `Only the ${String(loaded)} most recent of ${String(total)} agents were checked for ${formatMachineGroupLabel(machine)}`;
+  return `${checked}${matches === 0 ? ", and none match" : ""}. Search or add a filter to reach older ones.`;
+}
+
+/**
  * Tab counts come from server totals, so they stay right past the first page.
  * Machine groups are derived client-side, so the server cannot count them and
  * the tabs omit counts while a machine filter is set.
@@ -124,14 +139,19 @@ export function AgentsFleetPageView(): React.JSX.Element {
   );
 
   function updateSearch(patch: Partial<AgentsFleetSearch>): void {
-    const next: Record<string, string> = {};
-    const merged = { ...search, ...patch };
-    for (const [key, value] of Object.entries(merged)) {
-      if (typeof value === "string" && value.length > 0) {
-        next[key] = value;
-      }
-    }
-    void navigate({ to: "/agents", search: next, replace: true });
+    void navigate({
+      to: "/agents",
+      // From the latest URL: the search field commits after a delay, and as
+      // it loses focus to another filter that is about to change too.
+      search: (previous: Record<string, unknown>) => {
+        const next: Record<string, string> = {};
+        for (const [key, value] of Object.entries({ ...previous, ...patch })) {
+          if (typeof value === "string" && value.length > 0) next[key] = value;
+        }
+        return next;
+      },
+      replace: true,
+    });
   }
 
   const initiatorCounts = useInitiatorCounts(search);
@@ -153,6 +173,9 @@ export function AgentsFleetPageView(): React.JSX.Element {
     >
       <FleetFilterToolbar
         search={search}
+        machines={(listQuery.data?.items ?? []).map((agent) =>
+          machineGroupOf(agent),
+        )}
         initiatorCounts={initiatorCounts}
         onUpdateSearch={updateSearch}
       />
@@ -174,6 +197,11 @@ export function AgentsFleetPageView(): React.JSX.Element {
         {({ list }, meta) => {
           const items = filterByMachine(list.items, search.machine);
           const groups = groupAgentsByMachine(items);
+          const note = filterNote(search.machine, {
+            matches: items.length,
+            loaded: list.items.length,
+            total: list.total,
+          });
           const liveCount = items.filter(
             (agent) =>
               agent.status === "active" ||
@@ -225,9 +253,8 @@ export function AgentsFleetPageView(): React.JSX.Element {
                   },
                 ]}
               />
-              {items.length === 0 ? (
-                <State kind="empty">No agents match the current filters.</State>
-              ) : groupBy === "machine" ? (
+              {note === null ? null : <State kind="empty">{note}</State>}
+              {items.length === 0 ? null : groupBy === "machine" ? (
                 groups.map(({ group, agents }) => (
                   <Section
                     key={group}
