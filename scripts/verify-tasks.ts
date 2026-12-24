@@ -48,6 +48,7 @@ export const VERIFY_TASKS = [
   "react-version-sync",
   "toolchain-version-sync",
   "mise-lock-sync",
+  "check-tool-pin-age",
   "renovate-hints",
   "large-files-scout",
   "large-files-homelab",

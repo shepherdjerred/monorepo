@@ -901,6 +901,21 @@
         "ci/scripts/toolchain.sh"
       ]
     },
+    // Offline: it reads recorded release dates. Its starting list may only
+    // shrink against the merge base (CI_CHANGED_BASE or origin/main), which no
+    // input hash covers, so it is never cached.
+    "//#check-tool-pin-age": {
+      "cache": false,
+      "passThroughEnv": ["CI_CHANGED_BASE"],
+      "inputs": [
+        ".mise.toml",
+        "config/tool-pin-ages.json",
+        "scripts/checks/tool-pin-age/**",
+        "scripts/lib/run.ts",
+        "scripts/tools/change-scope.ts",
+        "scripts/tools/value-ratchet.ts"
+      ]
+    },
     // A `# renovate:` hint can sit in any tracked text file, so every file is
     // an input; the check itself only reads the files `git grep` finds.
     "//#renovate-hints": {
