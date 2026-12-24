@@ -412,6 +412,12 @@ function expectRoutedLabels(
   });
 }
 
+const BROWSER_WORKFLOWS = [
+  "playwright-e2e",
+  "playwright-apps-e2e",
+  "playwright-media-e2e",
+] as const;
+
 describe("Woodpecker merge-train HTTP verification mode", () => {
   test("merge-train-staging/* returns empty configs immediately without forge or image reads", async () => {
     const github = vi.fn(createGitHubMock({}));
@@ -548,12 +554,36 @@ describe("Woodpecker merge-train HTTP verification mode", () => {
     const names = await runTruncatedTrain([]);
     expect(names).toContain(".woodpecker/verify.yaml");
     expect(names).toContain(".woodpecker/pr-dryrun.yaml");
-    expect(names).not.toContain(".woodpecker/playwright-e2e.yaml");
+    for (const key of BROWSER_WORKFLOWS)
+      expect(names, key).not.toContain(`.woodpecker/${key}.yaml`);
 
     // When a member PR in a >300-file train actually changes ci/ci-playwright/**,
-    // playwright-e2e is still selected.
+    // the browser workflows are still selected.
     const pwNames = await runTruncatedTrain(["ci/ci-playwright/Dockerfile"]);
-    expect(pwNames).toContain(".woodpecker/playwright-e2e.yaml");
+    for (const key of BROWSER_WORKFLOWS)
+      expect(pwNames, key).toContain(`.woodpecker/${key}.yaml`);
+  });
+
+  test("a browser image promotion splits the suites across three workflows that ci-complete waits for", async () => {
+    // One pod cannot run every suite uncached within 30 minutes (AI-2194).
+    const github = createGitHubMock({
+      changedFiles: ["ci/ci-playwright/DIGEST", "ci/ci-playwright/STATE.json"],
+    });
+    const { app } = createTrainApp(github);
+    const response = await app.request(await signedRequest());
+    expect(response.status).toBe(200);
+    const { configs } = ConfigResponseSchema.parse(await response.json());
+    const complete = workflowData(configs, "ci-complete");
+    for (const [key, partition] of [
+      ["playwright-e2e", "primary"],
+      ["playwright-apps-e2e", "apps"],
+      ["playwright-media-e2e", "media"],
+    ] as const) {
+      const workflow = workflowData(configs, key);
+      expect(workflow, key).toContain(`--partition ${partition}`);
+      expect(workflow, key).toContain(`export CI_CHANGED_BASE=${BASE_SHA}`);
+      expect(complete, key).toContain(`ci/woodpecker/push/${key}`);
+    }
   });
 });
 
