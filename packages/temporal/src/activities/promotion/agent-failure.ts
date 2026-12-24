@@ -9,6 +9,7 @@ import { recordAiProviderBudgetDeferred } from "#observability/metrics-ai-budget
 import type { OpenAiWorkload } from "#shared/agent/openai-workload-credentials.ts";
 import { redactSecrets } from "#shared/redact.ts";
 import { recordPromotionExecutionHealth } from "./control/execution-health.ts";
+import { PromotionSignInError } from "./discord-session.ts";
 import { recordPromotionDiagnostic } from "./publication/diagnostic.ts";
 
 export function promotionErrorDetail(error: unknown): string {
@@ -33,6 +34,9 @@ export async function failPromotionAgent(input: {
       deferred === undefined && !Context.current().cancellationSignal.aborted
         ? "failure"
         : "skip",
+    ...(input.error instanceof PromotionSignInError
+      ? { signInReason: input.error.reason }
+      : {}),
   });
   try {
     await recordPromotionDiagnostic(input.diagnostic);

@@ -331,8 +331,9 @@ async function acknowledgePromotionAlert(
   fingerprint: string,
 ) {
   promotionTarget(targetId);
+  const snapshots = await states();
   await updatePromotionState(promotionStore(), targetId, (state) =>
-    promotionAlertFingerprint(state) === fingerprint
+    promotionAlertFingerprint(state, snapshots) === fingerprint
       ? { ...state, lastAlertFingerprint: fingerprint }
       : state,
   );

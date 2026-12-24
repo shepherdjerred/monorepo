@@ -10,6 +10,7 @@ export function promotionSecretTokens(
         email?: string | undefined;
         password: string;
         otp?: string | undefined;
+        session?: string | undefined;
       }
     >
   >,
@@ -23,6 +24,7 @@ export function promotionSecretTokens(
     ...Object.values(logins).flatMap((login) => [
       login.password,
       login.otp,
+      login.session,
       ...(login.otp !== undefined && URL.canParse(login.otp)
         ? [new URL(login.otp).searchParams.get("secret") ?? undefined]
         : []),

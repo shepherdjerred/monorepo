@@ -16,7 +16,7 @@ import {
   readPromotionState,
   updatePromotionState,
 } from "#activities/promotion/store.ts";
-import { PromotionLoginsSchema } from "#activities/promotion/tools.ts";
+import { PromotionLoginsSchema } from "#activities/promotion/logins.ts";
 import { promotionSecretTokens } from "#activities/promotion/redaction.ts";
 import { redactSecrets } from "#shared/redact.ts";
 import { localPromotionStore, claimLocalSession } from "./local-store.ts";

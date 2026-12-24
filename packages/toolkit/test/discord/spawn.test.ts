@@ -1,3 +1,7 @@
+import {
+  DiscordLoginError,
+  discordGatewayFailure,
+} from "#lib/discord/login-failure.ts";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -44,6 +48,24 @@ describe("discord daemon spawn helpers", () => {
     await expect(awaitDiscordDaemonReady(() => 1, 1000)).rejects.toThrow(
       `Daemon exited early with code 1. Logs: ${discordDaemonLogPath()}`,
     );
+  });
+
+  test("awaitDiscordDaemonReady names the login failure behind the exit code", async () => {
+    const failure = new DiscordLoginError("session-expired");
+    await expect(
+      awaitDiscordDaemonReady(() => failure.exitCode, 1000),
+    ).rejects.toThrow("Discord login failed [session-expired]");
+  });
+
+  test.each([
+    [
+      Object.assign(new Error("An invalid token"), { code: "TOKEN_INVALID" }),
+      "session-expired",
+    ],
+    [Object.assign(new Error("connect"), { code: "ECONNRESET" }), "network"],
+    [new Error("request with fixture-token"), "unknown"],
+  ])("classifies a refused gateway login %#", (error, reason) => {
+    expect(discordGatewayFailure(error)).toBe(reason);
   });
 
   test("formats platform-specific workstation secret enrollment commands", () => {

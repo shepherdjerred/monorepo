@@ -14,6 +14,7 @@ import {
 } from "#activities/promotion/manifest.ts";
 import {
   promotionAlertFingerprint,
+  promotionAlertStates,
   promotionReport,
 } from "#activities/promotion/report.ts";
 import {
@@ -103,14 +104,18 @@ export async function inspectPromotionTick(scheduled = false) {
     : [];
   const spend = await solverSpend();
   const alerts = snapshots.flatMap((state) => {
-    const fingerprint = promotionAlertFingerprint(state);
+    const fingerprint = promotionAlertFingerprint(state, snapshots);
     return fingerprint === null || fingerprint === state.lastAlertFingerprint
       ? []
       : [
           {
             targetId: state.targetId,
             fingerprint,
-            report: promotionReport([state], spend, fingerprint),
+            report: promotionReport(
+              promotionAlertStates(state, snapshots),
+              spend,
+              fingerprint,
+            ),
           },
         ];
   });

@@ -11,6 +11,10 @@ import {
   discordDaemonEnvironment,
 } from "#lib/discord/auth.ts";
 import {
+  DiscordLoginError,
+  discordGatewayFailure,
+} from "#lib/discord/login-failure.ts";
+import {
   type DaemonContext,
   identities,
   leaveVoice,
@@ -36,7 +40,9 @@ function waitForReady(
 ): Promise<void> {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
-      reject(new Error(`${label} client not ready after 30s`));
+      const error = new Error(`${label} client not ready after 30s`);
+      error.name = "TimeoutError";
+      reject(error);
     }, 30_000);
     client.once("ready", () => {
       clearTimeout(timer);
@@ -77,9 +83,12 @@ async function loginUser(token: string): Promise<UserClient> {
   user.on("error", (error) => {
     logLine("user client error", { error: getErrorMessage(error) });
   });
-  const ready = waitForReady(user, "user");
-  await user.login(token);
-  await ready;
+  try {
+    await Promise.all([waitForReady(user, "user"), user.login(token)]);
+  } catch (error) {
+    user.destroy();
+    throw new DiscordLoginError(discordGatewayFailure(error));
+  }
   logLine("user ready", { tag: user.user?.tag });
   return user;
 }
@@ -109,11 +118,9 @@ async function loginUserWithPassword(): Promise<UserClient> {
     await Promise.all([waitForReady(user, "user"), user.login(token)]);
     logLine("user ready", { tag: user.user?.tag });
     return user;
-  } catch {
+  } catch (error) {
     user.destroy();
-    throw new Error(
-      "Discord credential login failed or requires an interactive challenge; use a saved session token for this account",
-    );
+    throw new DiscordLoginError(discordGatewayFailure(error));
   }
 }
 

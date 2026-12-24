@@ -1,10 +1,12 @@
 import { MockActivityEnvironment } from "@temporalio/testing";
 import { describe, expect, it } from "vitest";
 import { initialPromotionState } from "#shared/promotion/model.ts";
+import { promotionManifest } from "./manifest.ts";
 import { ReportEnvelopeV1Schema } from "#shared/reports/report.ts";
 import {
   includeRedditOutreachReport,
   promotionAlertFingerprint,
+  promotionAlertStates,
   promotionReport,
 } from "./report.ts";
 
@@ -23,7 +25,68 @@ const attempt = (id: string, status: "unconfirmed" | "uncertain") => ({
   evidenceKey: null,
 });
 
+const discordIds = promotionManifest.targets
+  .filter((target) => target.hosts.includes("discord.com"))
+  .map((target) => target.id);
+
+function signInOutage(reason: "session-expired" | "captcha") {
+  return discordIds.map((id) => ({
+    ...initialPromotionState(id, 900),
+    executionHealth: {
+      consecutiveFailures: 1,
+      lastOccurrenceId: `failed-${id}`,
+      signInReason: reason,
+    },
+  }));
+}
+
 describe("promotion operator reports", () => {
+  it("raises one sign-in alert for every Discord target", async () => {
+    const states = [
+      ...signInOutage("session-expired"),
+      initialPromotionState("pmc", 900),
+    ];
+    const [first] = states;
+    if (first === undefined) throw new Error("Discord targets missing");
+    expect(discordIds.length).toBeGreaterThan(1);
+    expect(
+      new Set(
+        states
+          .slice(0, -1)
+          .map((state) => promotionAlertFingerprint(state, states)),
+      ).size,
+    ).toBe(1);
+    const report = parseReportEnvelope(
+      await new MockActivityEnvironment().run(() =>
+        Promise.resolve(
+          promotionReport(promotionAlertStates(first, states), 0, "shared"),
+        ),
+      ),
+    );
+    expect(report.checks.map((check) => check.id)).toEqual(discordIds);
+    expect(report.actions).toHaveLength(1);
+    expect(report.actions[0]).toContain("Jerred: sign in");
+  });
+  it("alerts again for a new reason or a new outage", () => {
+    const fingerprint = (states: ReturnType<typeof signInOutage>) => {
+      const [first] = states;
+      if (first === undefined) throw new Error("Discord targets missing");
+      return promotionAlertFingerprint(first, states);
+    };
+    const expired = signInOutage("session-expired");
+    const recovered = expired.map((state, index) =>
+      index === 1
+        ? {
+            ...state,
+            attempts: [
+              { ...attempt("later", "uncertain"), status: "verified" as const },
+            ],
+          }
+        : state,
+    );
+    expect(fingerprint(signInOutage("captcha"))).not.toBe(fingerprint(expired));
+    expect(fingerprint(recovered)).not.toBe(fingerprint(expired));
+  });
   it("keeps reviewed budget allocations distinct from recorded charges and unknown exact usage", async () => {
     const environment = new MockActivityEnvironment();
     const result = await environment.run(() =>

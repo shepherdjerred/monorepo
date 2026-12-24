@@ -2,7 +2,7 @@ import { promotionLoginEmail } from "#activities/promotion/access/login-email.ts
 import { parseArgs } from "node:util";
 import { spawn } from "node:child_process";
 import { z } from "zod/v4";
-import { PromotionLoginsSchema } from "#activities/promotion/tools.ts";
+import { PromotionLoginsSchema } from "#activities/promotion/logins.ts";
 
 const Binding = z.strictObject({
   account: z.string().min(1),
@@ -16,6 +16,7 @@ const Binding = z.strictObject({
       password: z.string().min(1),
       email: z.string().min(1).optional(),
       otp: z.string().min(1).optional(),
+      session: z.string().min(1).optional(),
     })
     .optional(),
 });
@@ -151,6 +152,12 @@ for (const binding of bindings) {
       ? entry.type === "OTP"
       : entry.label === binding.fields.otp,
   )?.value;
+  const session =
+    binding.fields?.session === undefined
+      ? logins[binding.account]?.session
+      : loginField(source, "", binding.fields.session)?.trim();
+  if (binding.fields?.session !== undefined && (session ?? "") === "")
+    throw new Error(`Session field missing for ${binding.account}`);
   const email = promotionLoginEmail(source.fields, binding.fields?.email);
   if (
     username === undefined ||
@@ -169,12 +176,14 @@ for (const binding of bindings) {
     password,
     hosts: binding.hosts,
     ...(otp === undefined ? {} : { otp }),
+    ...(session === undefined ? {} : { session }),
     ...(z.email().safeParse(email).success ? { email } : {}),
   };
   print({
     account: binding.account,
     sourceRead: true,
     hostBound: true,
+    hasSession: session !== undefined,
     hasStoredEmail: z.email().safeParse(email).success,
   });
 }
