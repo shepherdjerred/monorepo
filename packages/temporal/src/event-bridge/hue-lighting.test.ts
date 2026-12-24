@@ -443,7 +443,6 @@ describe("Hue press timing", () => {
   test.each([
     "event.hue_dimmer_switch_1_button_1",
     "event.hue_dimmer_switch_1_button_4",
-    "event.hue_smart_button_3_button_1",
   ])("%s acts once, on press rather than release", async (entityId) => {
     const { rest, calls } = createMockRest({
       "light.room_and_board_1": entity("light.room_and_board_1", "on"),

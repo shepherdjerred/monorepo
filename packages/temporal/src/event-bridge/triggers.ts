@@ -28,6 +28,7 @@ import {
 } from "#shared/infra/pet-care.ts";
 import { ROBOROCK_VACUUM_ENTITIES } from "#shared/infra/roborock.ts";
 import { CHRISTMAS_TREE_LIGHT } from "#shared/infra/christmas-tree.ts";
+import { AUDI_BUTTON, handleAudiButton } from "./audi/audi-button.ts";
 import {
   handleHueLightingStateChanged,
   isHueLightingEntity,
@@ -304,6 +305,11 @@ async function handleTransitionedEntity(
   const { entityId, oldState, newState } = transition;
   if (isHueLightingEntity(entityId)) {
     await handleHueLightingStateChanged(rest, transition);
+    return;
+  }
+
+  if (entityId === AUDI_BUTTON) {
+    await handleAudiButton(rest, transition);
     return;
   }
 
