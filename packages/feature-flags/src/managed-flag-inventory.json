@@ -3813,6 +3813,28 @@
       "thresholdRollouts": []
     },
     {
+      "key": "temporal-renovate-auto-merge-enabled",
+      "owner": "temporal",
+      "namespace": "temporal",
+      "source": "temporal",
+      "purpose": "Submit published Renovate bundle PRs of effort M or lower to Hub's merge queue, and retire the ones that conflict with main.",
+      "type": "boolean",
+      "default": false,
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": [],
+      "defaultOffExceptions": [
+        {
+          "environment": "prod",
+          "status": "rollout_gated",
+          "reason": "One live Renovate bundle PR has not yet been observed from publication through the merge queue to main.",
+          "issue": "AI-2102",
+          "enableWhen": "The renovate merge producer credential is deployed and one bundle PR is observed live through submission and landing.",
+          "reviewBy": "2027-01-22"
+        }
+      ]
+    },
+    {
       "key": "temporal-renovate-publishing-enabled",
       "owner": "temporal",
       "namespace": "temporal",

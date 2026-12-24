@@ -27,12 +27,22 @@ test("prepared producers have no submission grants", () => {
   expect(mergeCiIngress(release)).toEqual([]);
 });
 
+test("a producer without a vault item gets no credential", () => {
+  const scope = chart("temporal");
+  const release = fixtureMergeRelease("provisioned");
+  release.producerItems.renovate = null;
+  expect(
+    Object.keys(temporalProducerEnv(scope, "repo-worker", release)),
+  ).toEqual(["MERGE_LINK_ROT_TOKEN"]);
+  expect(JSON.stringify(scope.toJson())).not.toContain("merge-submit-renovate");
+});
+
 test("provisioned submitters receive only their own credentials", () => {
   const scope = chart("temporal");
   const release = fixtureMergeRelease("provisioned");
   expect(
     Object.keys(temporalProducerEnv(scope, "repo-worker", release)),
-  ).toEqual(["MERGE_LINK_ROT_TOKEN"]);
+  ).toEqual(["MERGE_LINK_ROT_TOKEN", "MERGE_RENOVATE_TOKEN"]);
   expect(
     Object.keys(temporalProducerEnv(scope, "scout-worker", release)).sort(),
   ).toEqual([

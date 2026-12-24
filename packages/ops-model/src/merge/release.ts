@@ -10,7 +10,9 @@ const bound = z.strictObject({
   authItem: item,
   providerItem: item,
   producerLogins: z.record(MergeProducerSchema, z.string().trim().min(1)),
-  producerItems: z.record(MergeProducerSchema, item),
+  /** `null` registers a producer whose vault item does not exist yet. It gets
+   * no credential, so Hub refuses its submissions. */
+  producerItems: z.record(MergeProducerSchema, item.nullable()),
 });
 export const MergeReleaseSchema = z
   .discriminatedUnion("stage", [
@@ -23,7 +25,7 @@ export const MergeReleaseSchema = z
     const items = [
       release.authItem,
       release.providerItem,
-      ...Object.values(release.producerItems),
+      ...Object.values(release.producerItems).filter((id) => id !== null),
     ];
     return (
       new Set(items).size === items.length &&
@@ -47,6 +49,7 @@ export const MERGE_RELEASE = MergeReleaseSchema.parse({
     "scout-champion-meta": "long-summer-intern[bot]",
     "scout-tips": "long-summer-intern[bot]",
     "glitter-context": "long-summer-intern[bot]",
+    renovate: "long-summer-intern[bot]",
   },
   producerItems: {
     "ci-image-pin": "vrb3yecxkfu7rrtmsyuncmxpmu",
@@ -58,6 +61,7 @@ export const MERGE_RELEASE = MergeReleaseSchema.parse({
     "scout-champion-meta": "di3mbcuspy5scblpmm4p35d5dy",
     "scout-tips": "c323t4o65npkfdgjqjrjkriyv4",
     "glitter-context": "ui6pxqkhgntkqibp6kiwugfyau",
+    renovate: null,
   },
 });
 export const MERGE_WRITER_RULESET = "merge-writer";

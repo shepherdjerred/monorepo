@@ -105,11 +105,10 @@ export function ciDeclaredSecretItems(source: string): Map<string, string> {
   const declarations = declaredSecretItems(source);
   if (MERGE_RELEASE.stage !== "prepared") {
     for (const producer of MergeProducerSchema.options) {
-      if (!Object.hasOwn(MERGE_CI_PRODUCERS, producer)) continue;
-      declarations.set(
-        mergeProducerSecretName(producer),
-        MERGE_RELEASE.producerItems[producer],
-      );
+      const itemId = MERGE_RELEASE.producerItems[producer];
+      if (itemId === null || !Object.hasOwn(MERGE_CI_PRODUCERS, producer))
+        continue;
+      declarations.set(mergeProducerSecretName(producer), itemId);
     }
   }
   return declarations;

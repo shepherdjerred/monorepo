@@ -840,8 +840,9 @@ and keeps its operator state across reconciliations.
    bearers of at least 32 characters. Each producer item has the single
    field named by `mergeProducerTokenName`. Hub receives the bearers.
    Only the worker receives the provider item. The repo worker gets link
-   repair, Scout gets its five generators, and only image refresh and
-   Cooklang publication steps receive their respective CI credentials.
+   repair and Renovate bundles, Scout gets its five generators, and only
+   image refresh and Cooklang publication steps receive their respective CI
+   credentials.
 3. Refresh the homelab vault snapshot and configure `provisioned` with
    the item IDs and verified logins. Check every field and run
    `bun run --cwd packages/homelab/src/cdk8s check:1password`. Deploy

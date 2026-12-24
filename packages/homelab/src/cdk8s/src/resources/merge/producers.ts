@@ -20,7 +20,7 @@ import {
 import { CI_STEP_POD_LABEL } from "@shepherdjerred/homelab/cdk8s/src/resources/woodpecker/pod-labels.ts";
 
 const temporalProducers = {
-  "repo-worker": ["link-rot"],
+  "repo-worker": ["link-rot", "renovate"],
   "scout-worker": [
     "data-dragon",
     "scout-queue-windows",
@@ -56,17 +56,14 @@ export function producerTokens(
 ): Record<string, EnvValue> {
   if (release.stage === "prepared") return {};
   return Object.fromEntries(
-    producers.map((producer) => {
+    producers.flatMap((producer) => {
+      const itemId = release.producerItems[producer];
+      if (itemId === null) return [];
       const name = mergeProducerSecretName(producer);
-      const item = onePasswordSecret(
-        chart,
-        name,
-        release.producerItems[producer],
-        { name },
-      );
+      const item = onePasswordSecret(chart, name, itemId, { name });
       const secret = Secret.fromSecretName(chart, name + "-secret", item.name);
       const key = mergeProducerTokenName(producer);
-      return [key, EnvValue.fromSecretValue({ secret, key })];
+      return [[key, EnvValue.fromSecretValue({ secret, key })]];
     }),
   );
 }
@@ -94,9 +91,11 @@ export function ciProducerResources(
 ) {
   if (release.stage === "prepared") return;
   for (const producer of MergeProducerSchema.options) {
-    if (!Object.hasOwn(MERGE_CI_PRODUCERS, producer)) continue;
+    const itemId = release.producerItems[producer];
+    if (itemId === null || !Object.hasOwn(MERGE_CI_PRODUCERS, producer))
+      continue;
     const name = mergeProducerSecretName(producer);
-    onePasswordSecret(chart, name, release.producerItems[producer], {
+    onePasswordSecret(chart, name, itemId, {
       name,
       namespace,
     });

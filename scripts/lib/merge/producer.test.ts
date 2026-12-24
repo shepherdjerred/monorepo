@@ -34,6 +34,7 @@ const branches: Record<MergeProducer, string> = {
   "link-rot": "chore/link-rot-1234abcd",
   "glitter-context":
     "chore/glitter-context-refresh-00000000-0000-4000-8000-000000000123",
+  renovate: "chore/renovate-bundle-0123456789abcdef",
 };
 const pull = {
   number: 19,
