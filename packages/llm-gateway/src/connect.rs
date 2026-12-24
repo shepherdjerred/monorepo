@@ -5,7 +5,6 @@ use crate::parsers::{
     HttpExchange, ParsedExchange, WsExchange, parse_http_exchange, parse_ws_exchange, reads_bodies,
 };
 use crate::tls::{CertAuthority, strip_port};
-use crate::types::passthrough::PassthroughStore;
 use crate::types::{GatewayError, GatewayStore, TelemetrySink};
 use bytes::Bytes;
 use capture::{BodyCapture, TeeBody};
@@ -17,7 +16,7 @@ use hyper::body::Incoming;
 use hyper::service::service_fn;
 use hyper_util::rt::{TokioExecutor, TokioIo};
 use hyper_util::server::conn::auto::Builder as AutoServerBuilder;
-use interception::Passthroughs;
+pub use interception::Passthroughs;
 use rustls::RootCertStore;
 use rustls::pki_types::ServerName;
 use std::collections::HashMap;
@@ -95,8 +94,8 @@ impl ConnectProxyState {
 
     /// Let operators pass a subscription host on without decrypting it.
     #[must_use]
-    pub fn with_passthroughs(mut self, store: Arc<dyn PassthroughStore>) -> Self {
-        self.passthroughs = Passthroughs::new(store);
+    pub fn with_passthroughs(mut self, passthroughs: Passthroughs) -> Self {
+        self.passthroughs = passthroughs;
         self
     }
 

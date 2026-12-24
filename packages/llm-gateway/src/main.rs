@@ -5,7 +5,7 @@ use axum::routing::get;
 use llm_gateway::admin::{AdminState, router as admin_router};
 use llm_gateway::catalog::ModelCatalog;
 use llm_gateway::config::GatewayConfig;
-use llm_gateway::connect::{ConnectProxy, ConnectProxyState};
+use llm_gateway::connect::{ConnectProxy, ConnectProxyState, Passthroughs};
 use llm_gateway::db::{MemoryStore, PostgresStore};
 use llm_gateway::metrics::TelemetryPipeline;
 use llm_gateway::policy::PolicyEngine;
@@ -106,7 +106,7 @@ async fn run() -> Result<(), GatewayError> {
         Some(pool) => proxy_state.with_anthropic_batch_pool(pool)?,
         None => proxy_state,
     });
-    let passthroughs = ledger.clone();
+    let passthroughs = Passthroughs::load(ledger.clone()).await?;
     let mut admin_state = AdminState::new(config.clone(), store.clone(), ledger, catalog.clone())
         .with_ca_cert_pem(cert_authority.ca_cert_pem().to_owned())
         .with_anthropic_batch_proxy(&proxy_state);
