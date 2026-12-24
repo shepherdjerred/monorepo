@@ -12,6 +12,7 @@ export const VERIFY_TASKS = [
   "check-ai-architecture",
   "check-console-stack",
   "check-platform-conventions",
+  "check-system-budgets",
   "check-react-suspense",
   "check-floating-deps",
   "check-patched-deps",

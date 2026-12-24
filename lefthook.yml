@@ -117,6 +117,12 @@ pre-commit:
                   glob: "{.mise.toml,config/tool-pin-ages.json,scripts/checks/tool-pin-age/**}"
                   run: bun scripts/checks/tool-pin-age/index.ts
 
+                # Trains and main hold a row only to its headroom, so this is
+                # where a written baseline must equal the measured numbers.
+                - name: check-system-budgets
+                  glob: "{config/system-budgets.json,scripts/checks/system-budgets/**}"
+                  run: bun scripts/checks/system-budgets/index.ts
+
                 - name: guard-migration
                   run: bun scripts/checks/guard-no-package-exclusions.ts
 

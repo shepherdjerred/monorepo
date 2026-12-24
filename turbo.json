@@ -505,7 +505,7 @@
         // workspace scripts/package.json depends on.
         "scripts/**",
         "ci/scripts/**",
-        "packages/{delivery,llm-runtime,release-tools,s3-signed-request,script-kit}/src/**",
+        "packages/{architecture,delivery,llm-runtime,release-tools,s3-signed-request,script-kit}/src/**",
         "packages/ops-model/**",
         "packages/version-catalog/**",
         "packages/the-storm/vitest.e2e.config.ts",
@@ -933,6 +933,30 @@
         "scripts/lib/run.ts",
         "scripts/tools/change-scope.ts",
         "scripts/tools/value-ratchet.ts"
+      ]
+    },
+    // Measures the source of every workspace and compares the recorded budgets
+    // with the merge base (CI_CHANGED_BASE or origin/main), which no input hash
+    // covers, so it is never cached. The other CI_ variables say whether the
+    // tree under test is one pull request or several changes together.
+    "//#check-system-budgets": {
+      "cache": false,
+      "passThroughEnv": [
+        "CI_CHANGED_BASE",
+        "CI_PIPELINE_EVENT",
+        "CI_COMMIT_TARGET_BRANCH",
+        "CI_REPO_DEFAULT_BRANCH"
+      ],
+      "inputs": [
+        "package.json",
+        "config/system-budgets.json",
+        "scripts/checks/system-budgets/**",
+        "scripts/checks/check-directory-file-counts.ts",
+        "scripts/lib/run.ts",
+        "scripts/lib/tracked-files.ts",
+        "scripts/tools/change-scope.ts",
+        "scripts/tools/value-ratchet.ts",
+        "packages/architecture/src/**"
       ]
     },
     // A `# renovate:` hint can sit in any tracked text file, so every file is

@@ -1,0 +1,929 @@
+{
+  "version": 1,
+  "rows": {
+    "packages/agent-identity": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 3484,
+        "modules": 15,
+        "transitivePairs": 26,
+        "edgesPerModule": 1.4,
+        "exports": 419,
+        "entryPoints": 13,
+        "versionedIds": 0,
+        "workspaceDeps": 2
+      },
+      "reason": null
+    },
+    "packages/agents": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 15686,
+        "modules": 79,
+        "transitivePairs": 733,
+        "edgesPerModule": 3.03,
+        "exports": 566,
+        "entryPoints": 8,
+        "versionedIds": 0,
+        "workspaceDeps": 8
+      },
+      "reason": null
+    },
+    "packages/alert-dashboard": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 65549,
+        "modules": 318,
+        "transitivePairs": 6251,
+        "edgesPerModule": 3.21,
+        "exports": 1441,
+        "entryPoints": 1,
+        "versionedIds": 6,
+        "workspaceDeps": 22
+      },
+      "reason": null
+    },
+    "packages/analytics": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 17553,
+        "modules": 81,
+        "transitivePairs": 921,
+        "edgesPerModule": 3.15,
+        "exports": 442,
+        "entryPoints": 3,
+        "versionedIds": 0,
+        "workspaceDeps": 10
+      },
+      "reason": null
+    },
+    "packages/arcade/packages/backend": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 6476,
+        "modules": 42,
+        "transitivePairs": 172,
+        "edgesPerModule": 2.12,
+        "exports": 63,
+        "entryPoints": 1,
+        "versionedIds": 0,
+        "workspaceDeps": 11
+      },
+      "reason": null
+    },
+    "packages/arcade/packages/frontend": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 5480,
+        "modules": 32,
+        "transitivePairs": 305,
+        "edgesPerModule": 1.91,
+        "exports": 87,
+        "entryPoints": 0,
+        "versionedIds": 0,
+        "workspaceDeps": 7
+      },
+      "reason": null
+    },
+    "packages/artifacts": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 31737,
+        "modules": 198,
+        "transitivePairs": 7569,
+        "edgesPerModule": 3.48,
+        "exports": 890,
+        "entryPoints": 3,
+        "versionedIds": 0,
+        "workspaceDeps": 11
+      },
+      "reason": null
+    },
+    "packages/better-skill-capped": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 4340,
+        "modules": 59,
+        "transitivePairs": 513,
+        "edgesPerModule": 2.59,
+        "exports": 129,
+        "entryPoints": 0,
+        "versionedIds": 0,
+        "workspaceDeps": 5
+      },
+      "reason": null
+    },
+    "packages/browser": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 5730,
+        "modules": 35,
+        "transitivePairs": 280,
+        "edgesPerModule": 2.86,
+        "exports": 202,
+        "entryPoints": 10,
+        "versionedIds": 0,
+        "workspaceDeps": 6
+      },
+      "reason": null
+    },
+    "packages/code-review": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 6423,
+        "modules": 27,
+        "transitivePairs": 143,
+        "edgesPerModule": 3.07,
+        "exports": 198,
+        "entryPoints": 9,
+        "versionedIds": 0,
+        "workspaceDeps": 2
+      },
+      "reason": null
+    },
+    "packages/console-ui": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 14689,
+        "modules": 112,
+        "transitivePairs": 404,
+        "edgesPerModule": 2.47,
+        "exports": 803,
+        "entryPoints": 5,
+        "versionedIds": 0,
+        "workspaceDeps": 2
+      },
+      "reason": null
+    },
+    "packages/delivery": {
+      "mode": "frozen",
+      "baseline": {
+        "sourceLines": 68848,
+        "modules": 399,
+        "transitivePairs": 26051,
+        "edgesPerModule": 5.42,
+        "exports": 2171,
+        "entryPoints": 11,
+        "versionedIds": 18,
+        "workspaceDeps": 13
+      },
+      "reason": null
+    },
+    "packages/discord-plays-core": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 4187,
+        "modules": 33,
+        "transitivePairs": 44,
+        "edgesPerModule": 1.03,
+        "exports": 149,
+        "entryPoints": 2,
+        "versionedIds": 0,
+        "workspaceDeps": 5
+      },
+      "reason": null
+    },
+    "packages/discord-plays-mario-kart/packages/backend": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 5120,
+        "modules": 40,
+        "transitivePairs": 117,
+        "edgesPerModule": 1.95,
+        "exports": 176,
+        "entryPoints": 1,
+        "versionedIds": 0,
+        "workspaceDeps": 6
+      },
+      "reason": null
+    },
+    "packages/discord-plays-pokemon": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 3117,
+        "modules": 18,
+        "transitivePairs": 36,
+        "edgesPerModule": 1.61,
+        "exports": 80,
+        "entryPoints": 0,
+        "versionedIds": 0,
+        "workspaceDeps": 2
+      },
+      "reason": null
+    },
+    "packages/discord-plays-pokemon/packages/backend": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 18236,
+        "modules": 122,
+        "transitivePairs": 1236,
+        "edgesPerModule": 2.39,
+        "exports": 507,
+        "entryPoints": 1,
+        "versionedIds": 11,
+        "workspaceDeps": 9
+      },
+      "reason": null
+    },
+    "packages/discord-video-stream": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 8440,
+        "modules": 40,
+        "transitivePairs": 345,
+        "edgesPerModule": 2.4,
+        "exports": 169,
+        "entryPoints": 2,
+        "versionedIds": 0,
+        "workspaceDeps": 0
+      },
+      "reason": null
+    },
+    "packages/dotfiles": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 21163,
+        "modules": 52,
+        "transitivePairs": 67,
+        "edgesPerModule": 0.98,
+        "exports": 353,
+        "entryPoints": 0,
+        "versionedIds": 0,
+        "workspaceDeps": 2
+      },
+      "reason": null
+    },
+    "packages/errors": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 11490,
+        "modules": 53,
+        "transitivePairs": 427,
+        "edgesPerModule": 2.98,
+        "exports": 310,
+        "entryPoints": 2,
+        "versionedIds": 0,
+        "workspaceDeps": 13
+      },
+      "reason": null
+    },
+    "packages/experiments": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 4209,
+        "modules": 26,
+        "transitivePairs": 138,
+        "edgesPerModule": 2.42,
+        "exports": 114,
+        "entryPoints": 8,
+        "versionedIds": 0,
+        "workspaceDeps": 11
+      },
+      "reason": null
+    },
+    "packages/feature-flags": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 6355,
+        "modules": 30,
+        "transitivePairs": 147,
+        "edgesPerModule": 1.93,
+        "exports": 378,
+        "entryPoints": 2,
+        "versionedIds": 0,
+        "workspaceDeps": 1
+      },
+      "reason": null
+    },
+    "packages/feeds": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 12224,
+        "modules": 53,
+        "transitivePairs": 282,
+        "edgesPerModule": 2.36,
+        "exports": 330,
+        "entryPoints": 2,
+        "versionedIds": 1,
+        "workspaceDeps": 10
+      },
+      "reason": null
+    },
+    "packages/flags": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 13470,
+        "modules": 71,
+        "transitivePairs": 871,
+        "edgesPerModule": 3.01,
+        "exports": 381,
+        "entryPoints": 1,
+        "versionedIds": 0,
+        "workspaceDeps": 10
+      },
+      "reason": null
+    },
+    "packages/golink": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 4229,
+        "modules": 27,
+        "transitivePairs": 176,
+        "edgesPerModule": 2.33,
+        "exports": 102,
+        "entryPoints": 2,
+        "versionedIds": 0,
+        "workspaceDeps": 11
+      },
+      "reason": null
+    },
+    "packages/homelab-cdktn": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 8118,
+        "modules": 45,
+        "transitivePairs": 195,
+        "edgesPerModule": 2.27,
+        "exports": 105,
+        "entryPoints": 0,
+        "versionedIds": 0,
+        "workspaceDeps": 5
+      },
+      "reason": null
+    },
+    "packages/homelab/src/cdk8s": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 70760,
+        "modules": 545,
+        "transitivePairs": 16082,
+        "edgesPerModule": 3.4,
+        "exports": 1614,
+        "entryPoints": 0,
+        "versionedIds": 8,
+        "workspaceDeps": 11
+      },
+      "reason": null
+    },
+    "packages/incidents": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 9819,
+        "modules": 50,
+        "transitivePairs": 407,
+        "edgesPerModule": 3.68,
+        "exports": 374,
+        "entryPoints": 7,
+        "versionedIds": 0,
+        "workspaceDeps": 9
+      },
+      "reason": null
+    },
+    "packages/llm-observability": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 3005,
+        "modules": 16,
+        "transitivePairs": 35,
+        "edgesPerModule": 1.94,
+        "exports": 159,
+        "entryPoints": 10,
+        "versionedIds": 0,
+        "workspaceDeps": 5
+      },
+      "reason": null
+    },
+    "packages/llm-runtime": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 4888,
+        "modules": 19,
+        "transitivePairs": 68,
+        "edgesPerModule": 2.53,
+        "exports": 262,
+        "entryPoints": 4,
+        "versionedIds": 0,
+        "workspaceDeps": 4
+      },
+      "reason": null
+    },
+    "packages/mail": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 9816,
+        "modules": 55,
+        "transitivePairs": 451,
+        "edgesPerModule": 2.95,
+        "exports": 287,
+        "entryPoints": 3,
+        "versionedIds": 0,
+        "workspaceDeps": 9
+      },
+      "reason": null
+    },
+    "packages/mc-build": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 9870,
+        "modules": 55,
+        "transitivePairs": 334,
+        "edgesPerModule": 2.82,
+        "exports": 269,
+        "entryPoints": 2,
+        "versionedIds": 0,
+        "workspaceDeps": 2
+      },
+      "reason": null
+    },
+    "packages/mc-harness": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 29837,
+        "modules": 189,
+        "transitivePairs": 2450,
+        "edgesPerModule": 3.91,
+        "exports": 906,
+        "entryPoints": 9,
+        "versionedIds": 0,
+        "workspaceDeps": 7
+      },
+      "reason": null
+    },
+    "packages/media": {
+      "mode": "frozen",
+      "baseline": {
+        "sourceLines": 149414,
+        "modules": 1088,
+        "transitivePairs": 62129,
+        "edgesPerModule": 5.08,
+        "exports": 3484,
+        "entryPoints": 16,
+        "versionedIds": 310,
+        "workspaceDeps": 9
+      },
+      "reason": null
+    },
+    "packages/merge": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 5948,
+        "modules": 23,
+        "transitivePairs": 76,
+        "edgesPerModule": 1.96,
+        "exports": 104,
+        "entryPoints": 3,
+        "versionedIds": 0,
+        "workspaceDeps": 5
+      },
+      "reason": null
+    },
+    "packages/monarch": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 12315,
+        "modules": 97,
+        "transitivePairs": 612,
+        "edgesPerModule": 2.85,
+        "exports": 348,
+        "entryPoints": 0,
+        "versionedIds": 0,
+        "workspaceDeps": 4
+      },
+      "reason": null
+    },
+    "packages/ops-clients": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 11492,
+        "modules": 44,
+        "transitivePairs": 56,
+        "edgesPerModule": 1.18,
+        "exports": 432,
+        "entryPoints": 1,
+        "versionedIds": 0,
+        "workspaceDeps": 5
+      },
+      "reason": null
+    },
+    "packages/ops-model": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 12463,
+        "modules": 77,
+        "transitivePairs": 122,
+        "edgesPerModule": 0.92,
+        "exports": 797,
+        "entryPoints": 21,
+        "versionedIds": 14,
+        "workspaceDeps": 3
+      },
+      "reason": null
+    },
+    "packages/orange": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 23956,
+        "modules": 131,
+        "transitivePairs": 2057,
+        "edgesPerModule": 3.37,
+        "exports": 610,
+        "entryPoints": 2,
+        "versionedIds": 0,
+        "workspaceDeps": 10
+      },
+      "reason": null
+    },
+    "packages/oxlint-config": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 7001,
+        "modules": 40,
+        "transitivePairs": 70,
+        "edgesPerModule": 1.1,
+        "exports": 112,
+        "entryPoints": 3,
+        "versionedIds": 0,
+        "workspaceDeps": 0
+      },
+      "reason": null
+    },
+    "packages/pr-fleet-controller": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 12156,
+        "modules": 72,
+        "transitivePairs": 454,
+        "edgesPerModule": 3.29,
+        "exports": 267,
+        "entryPoints": 2,
+        "versionedIds": 14,
+        "workspaceDeps": 6
+      },
+      "reason": null
+    },
+    "packages/scout-for-lol/packages/app": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 76003,
+        "modules": 518,
+        "transitivePairs": 5081,
+        "edgesPerModule": 2.81,
+        "exports": 1790,
+        "entryPoints": 0,
+        "versionedIds": 1,
+        "workspaceDeps": 10
+      },
+      "reason": null
+    },
+    "packages/scout-for-lol/packages/backend": {
+      "mode": "frozen",
+      "baseline": {
+        "sourceLines": 207608,
+        "modules": 1229,
+        "transitivePairs": 126731,
+        "edgesPerModule": 3.79,
+        "exports": 5142,
+        "entryPoints": 3,
+        "versionedIds": 18,
+        "workspaceDeps": 17
+      },
+      "reason": null
+    },
+    "packages/scout-for-lol/packages/data": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 46054,
+        "modules": 274,
+        "transitivePairs": 4094,
+        "edgesPerModule": 2.8,
+        "exports": 2492,
+        "entryPoints": 3,
+        "versionedIds": 6,
+        "workspaceDeps": 5
+      },
+      "reason": null
+    },
+    "packages/scout-for-lol/packages/design-system": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 18757,
+        "modules": 168,
+        "transitivePairs": 690,
+        "edgesPerModule": 1.82,
+        "exports": 959,
+        "entryPoints": 32,
+        "versionedIds": 2,
+        "workspaceDeps": 6
+      },
+      "reason": null
+    },
+    "packages/scout-for-lol/packages/domain": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 3091,
+        "modules": 25,
+        "transitivePairs": 79,
+        "edgesPerModule": 1.52,
+        "exports": 227,
+        "entryPoints": 1,
+        "versionedIds": 2,
+        "workspaceDeps": 2
+      },
+      "reason": null
+    },
+    "packages/scout-for-lol/packages/frontend": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 5725,
+        "modules": 51,
+        "transitivePairs": 67,
+        "edgesPerModule": 0.96,
+        "exports": 216,
+        "entryPoints": 0,
+        "versionedIds": 7,
+        "workspaceDeps": 8
+      },
+      "reason": null
+    },
+    "packages/scout-for-lol/packages/report": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 10608,
+        "modules": 77,
+        "transitivePairs": 487,
+        "edgesPerModule": 1.96,
+        "exports": 210,
+        "entryPoints": 6,
+        "versionedIds": 0,
+        "workspaceDeps": 5
+      },
+      "reason": null
+    },
+    "packages/scout-for-lol/packages/temporal": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 9380,
+        "modules": 40,
+        "transitivePairs": 344,
+        "edgesPerModule": 3.73,
+        "exports": 655,
+        "entryPoints": 14,
+        "versionedIds": 5,
+        "workspaceDeps": 4
+      },
+      "reason": null
+    },
+    "packages/security": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 14307,
+        "modules": 54,
+        "transitivePairs": 342,
+        "edgesPerModule": 3.81,
+        "exports": 384,
+        "entryPoints": 5,
+        "versionedIds": 0,
+        "workspaceDeps": 7
+      },
+      "reason": null
+    },
+    "packages/starlight-karma-bot": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 3125,
+        "modules": 32,
+        "transitivePairs": 138,
+        "edgesPerModule": 2,
+        "exports": 100,
+        "entryPoints": 0,
+        "versionedIds": 0,
+        "workspaceDeps": 5
+      },
+      "reason": null
+    },
+    "packages/storm-livemap": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 5616,
+        "modules": 26,
+        "transitivePairs": 107,
+        "edgesPerModule": 2.23,
+        "exports": 122,
+        "entryPoints": 1,
+        "versionedIds": 0,
+        "workspaceDeps": 5
+      },
+      "reason": null
+    },
+    "packages/storm-stats": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 34144,
+        "modules": 137,
+        "transitivePairs": 1990,
+        "edgesPerModule": 4.5,
+        "exports": 857,
+        "entryPoints": 1,
+        "versionedIds": 2,
+        "workspaceDeps": 7
+      },
+      "reason": null
+    },
+    "packages/storm-theme": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 3403,
+        "modules": 16,
+        "transitivePairs": 33,
+        "edgesPerModule": 1.44,
+        "exports": 78,
+        "entryPoints": 10,
+        "versionedIds": 0,
+        "workspaceDeps": 2
+      },
+      "reason": null
+    },
+    "packages/streambot": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 66728,
+        "modules": 401,
+        "transitivePairs": 19123,
+        "edgesPerModule": 4.86,
+        "exports": 1681,
+        "entryPoints": 2,
+        "versionedIds": 1,
+        "workspaceDeps": 13
+      },
+      "reason": null
+    },
+    "packages/tasknotes-server": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 14214,
+        "modules": 59,
+        "transitivePairs": 430,
+        "edgesPerModule": 3.88,
+        "exports": 405,
+        "entryPoints": 0,
+        "versionedIds": 0,
+        "workspaceDeps": 8
+      },
+      "reason": null
+    },
+    "packages/tasknotes-web": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 21470,
+        "modules": 100,
+        "transitivePairs": 1036,
+        "edgesPerModule": 3.92,
+        "exports": 396,
+        "entryPoints": 0,
+        "versionedIds": 2,
+        "workspaceDeps": 4
+      },
+      "reason": null
+    },
+    "packages/tasknotes-windows": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 4401,
+        "modules": 25,
+        "transitivePairs": 16,
+        "edgesPerModule": 0.52,
+        "exports": 40,
+        "entryPoints": 0,
+        "versionedIds": 0,
+        "workspaceDeps": 3
+      },
+      "reason": null
+    },
+    "packages/temporal": {
+      "mode": "frozen",
+      "baseline": {
+        "sourceLines": 195996,
+        "modules": 1236,
+        "transitivePairs": 19148,
+        "edgesPerModule": 3.03,
+        "exports": 5547,
+        "entryPoints": 0,
+        "versionedIds": 89,
+        "workspaceDeps": 35
+      },
+      "reason": null
+    },
+    "packages/test-engine": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 9868,
+        "modules": 37,
+        "transitivePairs": 215,
+        "edgesPerModule": 3.19,
+        "exports": 224,
+        "entryPoints": 1,
+        "versionedIds": 0,
+        "workspaceDeps": 10
+      },
+      "reason": null
+    },
+    "packages/test-postgres": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 3163,
+        "modules": 13,
+        "transitivePairs": 72,
+        "edgesPerModule": 3,
+        "exports": 211,
+        "entryPoints": 3,
+        "versionedIds": 0,
+        "workspaceDeps": 2
+      },
+      "reason": null
+    },
+    "packages/the-storm": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 49778,
+        "modules": 351,
+        "transitivePairs": 3871,
+        "edgesPerModule": 2.64,
+        "exports": 952,
+        "entryPoints": 8,
+        "versionedIds": 0,
+        "workspaceDeps": 4
+      },
+      "reason": null
+    },
+    "packages/toolkit": {
+      "mode": "frozen",
+      "baseline": {
+        "sourceLines": 103985,
+        "modules": 505,
+        "transitivePairs": 7536,
+        "edgesPerModule": 2.92,
+        "exports": 2747,
+        "entryPoints": 1,
+        "versionedIds": 2,
+        "workspaceDeps": 24
+      },
+      "reason": null
+    },
+    "packages/tracker": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 35654,
+        "modules": 197,
+        "transitivePairs": 7561,
+        "edgesPerModule": 4.48,
+        "exports": 920,
+        "entryPoints": 1,
+        "versionedIds": 0,
+        "workspaceDeps": 11
+      },
+      "reason": null
+    },
+    "packages/voice-assistant": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 4618,
+        "modules": 32,
+        "transitivePairs": 109,
+        "edgesPerModule": 2.5,
+        "exports": 158,
+        "entryPoints": 2,
+        "versionedIds": 0,
+        "workspaceDeps": 2
+      },
+      "reason": null
+    },
+    "packages/woodpecker-config-extension": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 13057,
+        "modules": 87,
+        "transitivePairs": 1032,
+        "edgesPerModule": 4.32,
+        "exports": 330,
+        "entryPoints": 0,
+        "versionedIds": 0,
+        "workspaceDeps": 7
+      },
+      "reason": null
+    },
+    "scripts": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 53707,
+        "modules": 280,
+        "transitivePairs": 770,
+        "edgesPerModule": 1.55,
+        "exports": 1399,
+        "entryPoints": 19,
+        "versionedIds": 3,
+        "workspaceDeps": 9
+      },
+      "reason": null
+    }
+  }
+}
