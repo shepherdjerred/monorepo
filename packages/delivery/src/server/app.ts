@@ -3,6 +3,7 @@ import { serveStatic } from "@hono/bun";
 import { secureHeaders } from "hono/secure-headers";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
+import { traceRequest } from "@shepherdjerred/console-server";
 import { DeliveryError } from "#domain/error.ts";
 import { authenticate, requireScope } from "#infrastructure/auth.ts";
 import type { Principal } from "#shared/contract.ts";
@@ -87,7 +88,17 @@ export function createApp(options: AppOptions) {
     const requestId = crypto.randomUUID();
     c.set("requestId", requestId);
     c.header("x-request-id", requestId);
-    await trackRequest(options.load, c.req.method, c.req.path, next);
+    await traceRequest(
+      c,
+      {
+        tracerName: "delivery",
+        route: () => {
+          const [route, ...batched] = requestRoutes(c, procedures);
+          return route === undefined || batched.length > 0 ? "/trpc/*" : route;
+        },
+      },
+      () => trackRequest(options.load, c.req.method, c.req.path, next),
+    );
     for (const route of requestRoutes(c, procedures))
       requestCounts.record(c.req.method, route, c.res.status);
   });

@@ -46,8 +46,19 @@ import { attachDeliveryRecoveryReaders } from "@shepherdjerred/homelab/cdk8s/src
 import { TailscaleIngress } from "@shepherdjerred/homelab/cdk8s/src/misc/tailscale.ts";
 import { createDeliveryIngressObserver } from "@shepherdjerred/homelab/cdk8s/src/resources/delivery/ingress.ts";
 import { DELIVERY_TAILSCALE_INGRESS } from "@shepherdjerred/ops-model/delivery-ingress.ts";
-import { flagsEnv } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
+import {
+  flagsEnv,
+  otelEnv,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 import { DELIVERY_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
+
+/** Where the API reads its flags and sends its traces. */
+function deliveryRuntimeEnv() {
+  return {
+    ...flagsEnv({ deployment: "delivery/prod" }),
+    ...otelEnv("delivery"),
+  };
+}
 
 function imageRefreshCapability(chart: Chart, activation: DeliveryActivation) {
   if (imageRefreshBoundaryActivation(activation) === undefined) return;
@@ -246,7 +257,7 @@ export function createDeliveryChart(
           secret: ciReader,
           key: "WOODPECKER_TOKEN",
         }),
-        ...flagsEnv({ deployment: "delivery/prod" }),
+        ...deliveryRuntimeEnv(),
       },
     }),
   );

@@ -280,7 +280,10 @@ listening; the browser then refetches the visible queries each change can
 affect. After a reconnect it refetches everything, because the stream does not
 replay. A dropped connection reconnects on `EventSource`'s schedule; a refused
 or ended stream subscribes again after 3 seconds. While the stream is down,
-visible queries poll every 30 seconds.
+visible queries poll every 30 seconds. A stopping server finishes its drain,
+then ends every open stream so its listener can close. It waits for each other
+request whose client is still connected, but not for a handler whose client has
+already gone.
 
 The REST routes stay beside `/trpc` while first-party callers migrate in
 three staged steps:
@@ -1379,6 +1382,14 @@ row per released row, and counts it in
 recovery-required deployment. A release means some transition, or a manual
 database change, settled a deployment without releasing it. The response is
 [Respond to a stalled Delivery dispatch](../docs/wiki/src/content/docs/how-to/cut-a-homelab-release.md#respond-to-a-stalled-delivery-dispatch).
+
+The API traces every request to Tempo as service `delivery` through the shared
+[console tracing](../console-server/README.md#tracing): a server span named by
+method and route pattern, and one `trpc.<procedure>` child per procedure call.
+Spans carry the method, path (with its record IDs), status and an error's class
+or code; never a query string, header, credential, body or error message. A
+slow or missing collector never delays a request, and holds shutdown for at
+most two seconds.
 
 PostgreSQL is the permanent record and audit source; Temporal owns durable
 execution. Scheduled Velero backups of the database volumes are the only
