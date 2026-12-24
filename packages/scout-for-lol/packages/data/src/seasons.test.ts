@@ -131,6 +131,7 @@ describe("seasons", () => {
       const choices = getSeasonChoices(new Date("2026-06-15T12:00:00-07:00"));
 
       expect(choices.map((choice) => choice.value)).toEqual([
+        "2027_SEASON_1_ACT_1",
         "2026_SEASON_3_ACT_2",
         "2026_SEASON_3_ACT_1",
         "2026_SEASON_2_ACT_2",
@@ -141,6 +142,7 @@ describe("seasons", () => {
       const choices = getSeasonChoices(new Date("2026-10-06T23:59:59-07:00"));
 
       expect(choices).toEqual([
+        { name: "2027 Season 1 (Act 1)", value: "2027_SEASON_1_ACT_1" },
         {
           name: "Worlds 2026",
           value: "2026_SEASON_3_ACT_2",
@@ -153,13 +155,14 @@ describe("seasons", () => {
     });
 
     test("returns no choices after every bundled season has ended", () => {
-      expect(getSeasonChoices(new Date("2027-01-06T00:00:00-08:00"))).toEqual(
+      expect(getSeasonChoices(new Date("2027-02-23T00:00:00-08:00"))).toEqual(
         [],
       );
     });
 
     test("keeps Worlds available after Act I ends", () => {
       expect(getSeasonChoices(new Date("2026-10-07T11:00:00-07:00"))).toEqual([
+        { name: "2027 Season 1 (Act 1)", value: "2027_SEASON_1_ACT_1" },
         { name: "Worlds 2026", value: "2026_SEASON_3_ACT_2" },
       ]);
     });

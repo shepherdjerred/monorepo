@@ -32,6 +32,7 @@ export const SeasonIdSchema = z.enum([
   "2026_SEASON_2_ACT_2",
   "2026_SEASON_3_ACT_1",
   "2026_SEASON_3_ACT_2",
+  "2027_SEASON_1_ACT_1",
 ]);
 
 export type SeasonId = z.infer<typeof SeasonIdSchema>;
@@ -99,6 +100,17 @@ export const SEASONS: Record<SeasonId, SeasonData> = {
     // https://wiki.leagueoflegends.com/en-us/Season_3_(Season_2026)
     startDate: new Date("2026-10-07T11:00:00-07:00"),
     endDate: new Date("2027-01-05T23:59:59-08:00"),
+  },
+  "2027_SEASON_1_ACT_1": {
+    id: "2027_SEASON_1_ACT_1",
+    displayName: "2027 Season 1 (Act 1)",
+    // PROVISIONAL: Riot has not published this act's name or dates. The start
+    // is the day after ranked Season 3 ends and patch 27.01 ships; the end is
+    // the day before patch 27.04. Correct both in place once Riot does:
+    // https://www.leagueoflegends.com/en-us/news/game-updates/league-of-legends-patch-26-24-notes/
+    // https://support.riotgames.com/en-us/league-of-legends/gameplay/patch-schedule-league-of-legends
+    startDate: new Date("2027-01-07T00:00:00-08:00"),
+    endDate: new Date("2027-02-22T23:59:59-08:00"),
   },
 };
 
