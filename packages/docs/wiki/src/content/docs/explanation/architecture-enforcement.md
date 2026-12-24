@@ -280,6 +280,15 @@ errors, but the preset's React rules apply only to `.tsx` files in workspaces
 that set `react: true`, and most hooks live in `.ts` files. The ratchet counts
 all four in both.
 
+`custom-rules/no-render-phase-updates` covers what the native rules leave out.
+The preset's `react/set-state-in-render` reports only unconditional updates,
+which loop forever and so never survive a first run; the updates that do survive
+sit behind a condition. The custom rule counts those, and any timer or microtask
+scheduled during render. It also counts the guarded form React documents, a
+previous value kept in state and compared on each render: that form is allowed,
+but a `key` or a derived value is usually simpler, so each new one is a reviewed
+line in the baseline.
+
 ## Suppressions may not grow, in any language
 
 A gate is only as strong as its off switch. Every linter, formatter and test

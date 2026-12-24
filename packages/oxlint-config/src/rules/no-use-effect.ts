@@ -3,6 +3,7 @@ import {
   ESLintUtils,
   type TSESTree,
 } from "@typescript-eslint/utils";
+import { collectReactBindings, reactExportOf } from "./react-imports.js";
 
 const createRule = ESLintUtils.RuleCreator(
   (name) =>
@@ -26,71 +27,6 @@ const EFFECT_HOOKS = new Set([
 
 const ALTERNATIVES =
   "Prefer, in order: (1) derive the value during render, (2) do the work in the event handler that causes it, (3) reset state with a `key`, (4) subscribe to an external store with useSyncExternalStore; only then use an effect. See https://react.dev/learn/you-might-not-need-an-effect";
-
-/** The local names an effect hook is reachable through in one file. */
-type EffectBindings = {
-  /** `import { useEffect } from "react"`, including aliased imports. */
-  hooks: Map<string, string>;
-  /** `import React from "react"` and `import * as React from "react"`. */
-  namespaces: Set<string>;
-};
-
-function importedName(specifier: TSESTree.ImportSpecifier): string {
-  return specifier.imported.type === AST_NODE_TYPES.Identifier
-    ? specifier.imported.name
-    : specifier.imported.value;
-}
-
-function addSpecifier(
-  bindings: EffectBindings,
-  specifier: TSESTree.ImportClause,
-): void {
-  if (specifier.type !== AST_NODE_TYPES.ImportSpecifier) {
-    bindings.namespaces.add(specifier.local.name);
-    return;
-  }
-  const name = importedName(specifier);
-  if (EFFECT_HOOKS.has(name) && specifier.importKind !== "type") {
-    bindings.hooks.set(specifier.local.name, name);
-  }
-}
-
-function collectEffectBindings(program: TSESTree.Program): EffectBindings {
-  const bindings: EffectBindings = { hooks: new Map(), namespaces: new Set() };
-  for (const statement of program.body) {
-    if (
-      statement.type === AST_NODE_TYPES.ImportDeclaration &&
-      statement.source.value === "react" &&
-      statement.importKind !== "type"
-    ) {
-      statement.specifiers.forEach((specifier) => {
-        addSpecifier(bindings, specifier);
-      });
-    }
-  }
-  return bindings;
-}
-
-/** The effect hook a call invokes, or undefined when it is not one. */
-function effectHookOf(
-  callee: TSESTree.Expression,
-  bindings: EffectBindings,
-): string | undefined {
-  if (callee.type === AST_NODE_TYPES.Identifier) {
-    return bindings.hooks.get(callee.name);
-  }
-  if (
-    callee.type === AST_NODE_TYPES.MemberExpression &&
-    !callee.computed &&
-    callee.object.type === AST_NODE_TYPES.Identifier &&
-    bindings.namespaces.has(callee.object.name) &&
-    callee.property.type === AST_NODE_TYPES.Identifier &&
-    EFFECT_HOOKS.has(callee.property.name)
-  ) {
-    return callee.property.name;
-  }
-  return undefined;
-}
 
 function includesAny(text: string, needles: readonly string[]): boolean {
   return needles.some((needle) => text.includes(needle));
@@ -146,11 +82,11 @@ export const noUseEffect = createRule<[], MessageIds>({
   },
   defaultOptions: [],
   create(context) {
-    const bindings = collectEffectBindings(context.sourceCode.ast);
+    const bindings = collectReactBindings(context.sourceCode.ast);
     return {
       CallExpression(node: TSESTree.CallExpression) {
-        const hook = effectHookOf(node.callee, bindings);
-        if (hook === undefined) {
+        const hook = reactExportOf(node.callee, bindings);
+        if (hook === undefined || !EFFECT_HOOKS.has(hook)) {
           return;
         }
         const [effectArg, depsArg] = node.arguments;
