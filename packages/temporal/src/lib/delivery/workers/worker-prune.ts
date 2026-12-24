@@ -183,8 +183,9 @@ async function proveHost(
     if (
       kindOf(resource) === HOST_DEPLOYMENT &&
       (!isZeroReplicaDeployment(raw) ||
-        HostBuild.parse(raw).spec.template.metadata.labels[BUILD_LABEL] !==
-          worker.buildId)
+        HostBuild.safeParse(raw).data?.spec.template.metadata.labels[
+          BUILD_LABEL
+        ] !== worker.buildId)
     )
       return "deployment-not-at-zero-for-its-build";
     seen.add(native.metadata.uid);

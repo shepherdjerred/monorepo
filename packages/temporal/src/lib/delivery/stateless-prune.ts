@@ -402,11 +402,9 @@ export async function statelessObjectSyncPrunes(
   read: ArgoRead,
   onDecline: (decline: StatelessPruneDecline) => void,
 ): Promise<boolean> {
+  let evaluation: StatelessPruneEvaluation;
   try {
-    const evaluation = await evaluateStatelessPrune(release, read);
-    if (!evaluation.allowed && evaluation.reason !== "no-obsolete-resources")
-      onDecline(declineOf(evaluation));
-    return evaluation.allowed;
+    evaluation = await evaluateStatelessPrune(release, read);
   } catch (error) {
     onDecline({
       reason: `proof-failed: ${error instanceof Error ? error.message : String(error)}`,
@@ -415,4 +413,7 @@ export async function statelessObjectSyncPrunes(
     });
     return false;
   }
+  if (!evaluation.allowed && evaluation.reason !== "no-obsolete-resources")
+    onDecline(declineOf(evaluation));
+  return evaluation.allowed;
 }

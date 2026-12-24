@@ -295,8 +295,13 @@ describe("retired worker host pruning", () => {
     const [deployment] = stillRunning;
     if (deployment === undefined) throw new Error("No fixture Deployment");
     Object.assign(deployment, { status: { replicas: 1, readyReplicas: 1 } });
+    const unlabelled = retiredHost();
+    Object.assign(unlabelled[0] ?? {}, {
+      spec: { replicas: 0, template: { metadata: {} } },
+    });
     for (const host of [
       retiredHost(1),
+      unlabelled,
       retiredHost(0, "f".repeat(40)),
       stillRunning,
       // The Deployment is proven last, after its other objects passed.
