@@ -587,14 +587,20 @@ test("IssueAgentSection shows and announces why the last finished run failed", a
 });
 
 test("IssueAgentSection shows quiet unavailable note when agents backend fails", async () => {
-  vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("offline"));
+  vi.spyOn(globalThis, "fetch").mockImplementation(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    throw new Error("offline");
+  });
   const unmount = await mountSection();
   try {
-    const note = await waitFor(
-      () => document.querySelector(".dispatch-note"),
+    // The loading note has the same class, so wait for the failure's own text.
+    await waitFor(
+      () =>
+        [...document.querySelectorAll(".dispatch-note")].find((note) =>
+          note.textContent.includes("unavailable"),
+        ),
       "unavailable note",
     );
-    expect(note.textContent).toContain("unavailable");
   } finally {
     await unmount();
   }
