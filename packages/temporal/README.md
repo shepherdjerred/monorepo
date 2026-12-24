@@ -2498,6 +2498,15 @@ Run both checks on demand with the production schedule command.
 toolkit temporal --namespace prod schedule trigger --schedule-id llm-catalog-refresh-weekly
 ```
 
+### Clone scratch space
+
+`temporal-repo-worker` and `temporal-scout-worker` clone the monorepo into
+`/tmp`. One clone plus its root install needs about 6.8 GiB, and the git backup
+bundle needs more, so each worker mounts `/tmp` on its own 64 GiB `zfs-hdd`
+claim instead of RAM or the NVMe pool. The claim outlives the pod: an init
+container empties it before each start, which is safe only because these workers
+use the `Recreate` strategy.
+
 ### Scheduled report PR remediation
 
 `temporal-report-auto-remediation-enabled` (`src/config/report-remediation.ts`,

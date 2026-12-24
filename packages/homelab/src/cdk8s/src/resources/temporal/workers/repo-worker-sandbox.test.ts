@@ -13,6 +13,7 @@ const SeccompProfileSchema = z.object({
 
 const VolumeSchema = z.looseObject({
   name: z.string(),
+  persistentVolumeClaim: z.looseObject({ claimName: z.string() }).optional(),
   emptyDir: z
     .looseObject({
       medium: z.string().optional(),
@@ -102,7 +103,17 @@ describe("Temporal repo worker Codex remediation sandbox", () => {
       runAsNonRoot: true,
     });
     expect(podSpec.securityContext?.seccompProfile).toBeUndefined();
-    expect(podSpec.initContainers).toBeUndefined();
+    expect(podSpec.initContainers).toMatchObject([
+      {
+        name: "empty-tmp",
+        securityContext: {
+          runAsUser: 1000,
+          runAsNonRoot: true,
+          privileged: false,
+          allowPrivilegeEscalation: false,
+        },
+      },
+    ]);
     expect(podSpec.tolerations).toBeUndefined();
     expect(
       container.env.find((variable) => variable.name === "AGENT_PROVIDER_UID"),
@@ -145,35 +156,57 @@ describe("Temporal repo worker Codex remediation sandbox", () => {
     }
   });
 
-  test("mounts memory-backed 4Gi /tmp on repo and scout workers with 8Gi memory limits", () => {
+  test("mounts an exclusive disk-backed /tmp on the workers that clone the monorepo", () => {
     const synthesized = synthesizeTemporalResources(
-      ".test-synth-temporal-tmp-memory",
+      ".test-synth-temporal-tmp-disk",
     );
 
-    for (const [deploymentName, volumeName] of [
-      ["temporal-temporal-repo-worker", "repo-worker-tmp"],
-      ["temporal-temporal-scout-worker", "scout-worker-tmp"],
+    for (const [deploymentName, claimName] of [
+      ["temporal-temporal-repo-worker", "temporal-repo-worker-scratch"],
+      ["temporal-temporal-scout-worker", "temporal-scout-worker-scratch"],
     ] as const) {
+      const claim = findTemporalResource(
+        synthesized,
+        "PersistentVolumeClaim",
+        claimName,
+      );
+      expect(claim.metadata, claimName).toMatchObject({
+        annotations: { "argocd.argoproj.io/sync-wave": "3" },
+        labels: { "velero.io/backup": "disabled" },
+      });
+      expect(claim.spec, claimName).toMatchObject({
+        storageClassName: "zfs-hdd",
+        resources: { requests: { storage: "64Gi" } },
+      });
+
       const deployment = DeploymentSpecSchema.parse(
         findTemporalResource(synthesized, "Deployment", deploymentName).spec,
       );
-      const tmpVolume = deployment.template.spec.volumes?.find(
-        (volume) => volume.name === volumeName,
-      );
-      expect(tmpVolume?.emptyDir, deploymentName).toEqual({
-        medium: "Memory",
-        sizeLimit: "4096Mi",
+      // The init container deletes everything in /tmp, so no other pod may
+      // still be using the claim when a new one starts.
+      expect(deployment, deploymentName).toMatchObject({
+        strategy: { type: "Recreate" },
       });
+      const tmpVolume = deployment.template.spec.volumes?.find(
+        (volume) => volume.persistentVolumeClaim?.claimName === claimName,
+      );
+      expect(tmpVolume, deploymentName).toBeDefined();
+      const tmpMount = { mountPath: "/tmp", name: tmpVolume?.name };
+      const container = deployment.template.spec.containers[0];
+      expect(container?.volumeMounts, deploymentName).toContainEqual(tmpMount);
+      expect(container?.resources?.limits?.["memory"], deploymentName).toBe(
+        "6144Mi",
+      );
       expect(
-        deployment.template.spec.containers[0]?.resources?.limits?.["memory"],
+        deployment.template.spec.initContainers,
         deploymentName,
-      ).toBe("8192Mi");
-      expect(
-        deployment.template.spec.containers[0]?.volumeMounts?.some(
-          (mount) => mount.mountPath === "/tmp" && mount.name === volumeName,
-        ),
-        deploymentName,
-      ).toBe(true);
+      ).toMatchObject([
+        {
+          name: "empty-tmp",
+          command: ["find", "/tmp", "-mindepth", "1", "-delete"],
+          volumeMounts: [tmpMount],
+        },
+      ]);
     }
 
     const infra = DeploymentSpecSchema.parse(

@@ -24,6 +24,7 @@ export const BOT_CLONE_TEMP_DIR_PREFIXES = [
   "schedule-rehearsal-",
   "glitter-context-audit-",
   "glitter-context-refresh-",
+  "git-backup-bundle-",
 ] as const;
 
 // Mirrors scripts/lib/transient.ts's TRANSIENT_ERROR_PATTERN, kept in sync by
@@ -270,8 +271,8 @@ export type CloneMonorepoForAutomationOptions = {
 
 /**
  * Shallow blobless sparse-clone of the monorepo excluding `sandbox/` (~249 MiB
- * of notebooks/data), avoiding `/tmp` RAM-backed emptyDir ENOSPC during
- * scheduled automation runs.
+ * of notebooks/data). A clone plus its root install still needs about 6.8 GiB,
+ * so workers running these activities mount a disk-backed `/tmp`.
  */
 export async function cloneMonorepoForAutomation(
   options: CloneMonorepoForAutomationOptions,

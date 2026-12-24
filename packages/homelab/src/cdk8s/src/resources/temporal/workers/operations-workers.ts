@@ -13,7 +13,8 @@ import {
   Volume,
 } from "cdk8s-plus-31";
 import { llmGatewayEnvVars } from "@shepherdjerred/homelab/cdk8s/src/misc/llm-provider-credentials.ts";
-import { createTemporalDomainWorker, RAM_TMP } from "./domain-worker.ts";
+import { cloneScratch } from "./clone-scratch.ts";
+import { createTemporalDomainWorker } from "./domain-worker.ts";
 import { temporalWorkloadOpenAiEnv } from "./openai-workload-env.ts";
 import { webInsightsWorkerEnv } from "./worker-secrets.ts";
 import { temporalRuntimeEnv } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/runtime-env.ts";
@@ -313,7 +314,7 @@ export function createTemporalOperationsWorkers(
     cpuRequest: Cpu.millis(250),
     cpuLimit: Cpu.millis(1500),
     memoryRequest: Size.mebibytes(288),
-    ...RAM_TMP,
+    ...cloneScratch("temporal-repo-worker-scratch"),
     envVariables: {
       ...producerEnvironment(chart, props, "repo"),
       // Providers like Codex only honor review trigger comments posted by the
@@ -388,7 +389,7 @@ export function createTemporalOperationsWorkers(
     cpuRequest: Cpu.millis(250),
     cpuLimit: Cpu.millis(1500),
     memoryRequest: Size.mebibytes(512),
-    ...RAM_TMP,
+    ...cloneScratch("temporal-scout-worker-scratch"),
     envVariables: {
       ...producerEnvironment(chart, props, "scout"),
       DISABLE_AUTOUPDATER: EnvValue.fromValue("1"),
