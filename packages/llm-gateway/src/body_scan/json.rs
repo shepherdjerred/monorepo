@@ -1,8 +1,8 @@
-//! Incremental reader of the few response fields that accounting needs.
+//! Incremental reader of the few JSON fields that accounting needs.
 //!
-//! Responses can be far larger than anything worth buffering, and the usage object usually comes
+//! Bodies can be far larger than anything worth buffering, and the usage object usually comes
 //! last. The scanner walks JSON as bytes arrive, keeps only the allowlisted fields, and skips
-//! everything else, so its memory does not depend on the size of the response. It does not
+//! everything else, so its memory does not depend on the size of the body. It does not
 //! validate: malformed input yields missing fields, never an error.
 
 use memchr::memchr2;
@@ -22,6 +22,8 @@ enum Role {
     Response,
     /// The `message` object of an Anthropic event.
     Message,
+    /// The `request` object of an Antigravity request.
+    Request,
     Other,
 }
 
@@ -45,14 +47,15 @@ struct Capture {
 
 /// The kept fields of one JSON document.
 #[derive(Debug, Default)]
-pub(super) struct Document {
+pub(crate) struct Document {
     root: Map<String, Value>,
     response: Map<String, Value>,
     message: Map<String, Value>,
+    request: Map<String, Value>,
     generated_content: bool,
     images: u64,
     image_urls: u64,
-    pub(super) in_chunk_array: bool,
+    pub(crate) in_chunk_array: bool,
 }
 
 impl Document {
@@ -61,14 +64,14 @@ impl Document {
     }
 
     /// Whether this event carries generated output rather than stream bookkeeping.
-    pub(super) fn has_output(&self) -> bool {
+    pub(crate) fn has_output(&self) -> bool {
         self.kind().map_or(self.generated_content, |kind| {
             kind.ends_with(".delta") || kind == "content_block_delta"
         })
     }
 
     /// Finished images, by inline data or, for the images API, by link.
-    pub(super) fn image_count(&self, count_urls: bool) -> u64 {
+    pub(crate) fn image_count(&self, count_urls: bool) -> u64 {
         if self.kind().is_some_and(|kind| kind.contains("partial")) {
             return 0;
         }
@@ -77,10 +80,15 @@ impl Document {
             .max(if count_urls { self.image_urls } else { 0 })
     }
 
-    /// The kept fields in the shape of the original response.
-    pub(super) fn into_value(self) -> Value {
+    /// The kept fields in the shape of the original document.
+    pub(crate) fn into_value(self) -> Value {
         let mut root = self.root;
-        for (key, fields) in [("response", self.response), ("message", self.message)] {
+        let objects = [
+            ("response", self.response),
+            ("message", self.message),
+            ("request", self.request),
+        ];
+        for (key, fields) in objects {
             if !fields.is_empty() {
                 root.insert(key.to_owned(), Value::Object(fields));
             }
@@ -93,6 +101,7 @@ impl Document {
             Role::Document => &mut self.root,
             Role::Response => &mut self.response,
             Role::Message => &mut self.message,
+            Role::Request => &mut self.request,
             Role::ChunkArray | Role::Other => return,
         };
         fields.insert(key.to_owned(), value);
@@ -100,7 +109,7 @@ impl Document {
 }
 
 #[derive(Debug, Default)]
-pub(super) struct JsonScanner {
+pub(crate) struct JsonScanner {
     stack: Vec<Container>,
     document: Document,
     in_string: bool,
@@ -118,7 +127,7 @@ pub(super) struct JsonScanner {
 
 impl JsonScanner {
     /// Consume `input`, calling `emit` for each document it completes.
-    pub(super) fn feed(&mut self, mut input: &[u8], emit: &mut dyn FnMut(Document)) {
+    pub(crate) fn feed(&mut self, mut input: &[u8], emit: &mut dyn FnMut(Document)) {
         while !self.abandoned
             && let Some((&byte, rest)) = input.split_first()
         {
@@ -132,7 +141,7 @@ impl JsonScanner {
     }
 
     /// Emit what an unfinished document had and start afresh.
-    pub(super) fn reset(&mut self, emit: &mut dyn FnMut(Document)) {
+    pub(crate) fn reset(&mut self, emit: &mut dyn FnMut(Document)) {
         if !self.stack.is_empty() {
             emit(std::mem::take(&mut self.document));
         }
@@ -255,6 +264,7 @@ impl JsonScanner {
                 (Role::ChunkArray, _) if is_object => Role::Document,
                 (Role::Document, Some("response")) if is_object => Role::Response,
                 (Role::Document, Some("message")) if is_object => Role::Message,
+                (Role::Document, Some("request")) if is_object => Role::Request,
                 _ => Role::Other,
             },
         }
@@ -343,8 +353,21 @@ fn is_kept(role: Role, key: &str) -> bool {
                 | "service_tier"
                 | "duration"
                 | "type"
+                | "rate_limits"
+                | "subscription_usage"
+                | "user_prompt_id"
         ),
-        Role::Response | Role::Message => matches!(key, "usage" | "model" | "service_tier"),
+        Role::Response => matches!(
+            key,
+            "usage"
+                | "usageMetadata"
+                | "model"
+                | "modelVersion"
+                | "service_tier"
+                | "cost_in_usd_ticks"
+        ),
+        Role::Message => matches!(key, "usage" | "model" | "service_tier"),
+        Role::Request => key == "sessionId",
         Role::ChunkArray | Role::Other => false,
     }
 }
@@ -359,8 +382,14 @@ fn known_key(raw: &[u8]) -> Option<&'static str> {
         "service_tier",
         "duration",
         "type",
+        "rate_limits",
+        "subscription_usage",
+        "user_prompt_id",
+        "cost_in_usd_ticks",
+        "sessionId",
         "response",
         "message",
+        "request",
         "b64_json",
         "inlineData",
         "inline_data",

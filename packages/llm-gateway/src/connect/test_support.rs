@@ -1,6 +1,7 @@
 use super::*;
 use crate::db_usage::{SessionUsageQuery, SessionUsageSummary};
 use crate::types::limits::{LimitStore, RateOutcome, SharedBudget};
+use crate::types::passthrough::UnrecordedReason;
 use crate::types::{
     BudgetPeriod, BudgetPolicy, CapturedTurn, CreateVirtualKeyInput, KeepSaved, KillSwitch,
     KillSwitchScope, ModelAlias, Provider, ProviderPriority, QuotaSnapshot, RejectionReason,
@@ -17,6 +18,7 @@ pub(super) struct MockSinkAndStore {
     pub(super) turns: AsyncMutex<Vec<CapturedTurn>>,
     pub(super) quotas: AsyncMutex<Vec<QuotaSnapshot>>,
     pub(super) spends: AsyncMutex<Vec<SpendEventRecord>>,
+    pub(super) unrecorded: std::sync::Mutex<Vec<(String, UnrecordedReason)>>,
 }
 
 #[async_trait]
@@ -33,6 +35,11 @@ impl TelemetrySink for MockSinkAndStore {
         _provider: Provider,
         _reason: RejectionReason,
     ) {
+    }
+    fn record_unrecorded_tunnel(&self, host: &str, reason: UnrecordedReason) {
+        if let Ok(mut unrecorded) = self.unrecorded.lock() {
+            unrecorded.push((host.to_owned(), reason));
+        }
     }
 }
 

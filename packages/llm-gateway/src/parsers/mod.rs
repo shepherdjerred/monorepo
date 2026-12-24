@@ -2,6 +2,7 @@ pub mod agy;
 pub(crate) mod agy_quota;
 pub mod claude;
 pub mod codex;
+pub mod cursor;
 pub mod grok;
 pub mod muse;
 
@@ -20,6 +21,7 @@ use std::io::Read;
 use uuid::Uuid;
 
 const MAX_DECOMPRESSED_BYTES: usize = 8 * 1024 * 1024;
+const GZIP_MAGIC: [u8; 2] = [0x1f, 0x8b];
 
 /// Result of parsing an intercepted HTTP or WebSocket exchange.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -80,6 +82,12 @@ pub struct SseEvent {
     pub data: String,
 }
 
+/// Whether the host's parser reads request and response bodies.
+#[must_use]
+pub fn reads_bodies(host: &str) -> bool {
+    !strip_port(host).eq_ignore_ascii_case(cursor::HOST)
+}
+
 /// Dispatch an intercepted HTTP exchange to the matching provider parser.
 #[must_use]
 pub fn parse_http_exchange(exchange: &HttpExchange<'_>) -> ParsedExchange {
@@ -89,6 +97,7 @@ pub fn parse_http_exchange(exchange: &HttpExchange<'_>) -> ParsedExchange {
         "daily-cloudcode-pa.googleapis.com" => agy::parse_http(exchange),
         "cli-chat-proxy.grok.com" => grok::parse_http(exchange),
         "api.meta.ai" => muse::parse_http(exchange),
+        cursor::HOST => cursor::parse_http(exchange),
         _ => ParsedExchange::default(),
     }
 }
@@ -224,7 +233,8 @@ pub(crate) fn maybe_decompress_body<'a>(
 ) -> Cow<'a, [u8]> {
     let is_gzip = header_ci(headers, "content-encoding")
         .is_some_and(|enc| enc.to_ascii_lowercase().contains("gzip"));
-    if !is_gzip || body.is_empty() {
+    // The CONNECT proxy hands over bodies already decoded, with the headers they arrived with.
+    if !is_gzip || !body.starts_with(&GZIP_MAGIC) {
         return Cow::Borrowed(body);
     }
 

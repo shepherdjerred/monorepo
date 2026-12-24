@@ -81,7 +81,8 @@ than API keys, so they cannot route through a standard reverse proxy. Port
 `llm-proxy` (`packages/llm-gateway/src/connect.rs`).
 
 Its certificate authority carries an X.509 `NameConstraints` extension limited
-to five subscription hosts (`packages/llm-gateway/src/tls.rs`):
+to subscription hosts. The proxy can decrypt six of them
+(`packages/llm-gateway/src/tls.rs`):
 
 | Host                                | Parser   | Traffic observed      |
 | ----------------------------------- | -------- | --------------------- |
@@ -90,6 +91,16 @@ to five subscription hosts (`packages/llm-gateway/src/tls.rs`):
 | `daily-cloudcode-pa.googleapis.com` | `agy`    | HTTP / SSE            |
 | `cli-chat-proxy.grok.com`           | `grok`   | HTTP / SSE            |
 | `api.meta.ai`                       | `muse`   | HTTP / SSE            |
+| `api2.cursor.sh`                    | `cursor` | Connect / gRPC calls  |
+
+The current CA predates `api2.cursor.sh` and does not permit it. The proxy
+tunnels a host that its CA does not permit, so Grok Build keeps working and
+interception starts once a CA that covers the host is deployed. That host's
+payloads have no published schema. Its streaming calls are therefore recorded
+without a model, usage or price.
+
+An operator can also pass a listed host through unread, without a deploy, when a
+CLI update breaks under interception (`packages/llm-gateway/README.md`).
 
 Connections to any other host tunnel opaquely over raw TCP without TLS
 termination. Because the CA is name-constrained, a compromised CA key cannot
