@@ -72,6 +72,14 @@ export const LLM_GATEWAY_MIN_REQUESTS_FOR_ERROR_RATE = 5;
 export const LLM_BILLED_PROJECT_CAP_WARNING_RATIO = 0.85;
 
 /**
+ * Least 7-day billed spend, in USD, for a project's cap to matter. A retired
+ * project keeps its month-to-date total until the month ends, but no caller is
+ * left for the cap to reject. LlmGatewayUpstreamQuotaRejected covers a project
+ * whose cap has already stopped its spend.
+ */
+export const LLM_BILLED_PROJECT_IN_USE_WEEKLY_USD = 1;
+
+/**
  * Minimum number of upstream HTTP 429 responses on API-billed gateway traffic
  * over 15 minutes before alerting on sustained quota/spend-limit rejections.
  */
@@ -115,8 +123,10 @@ const BILLED_COST_7D = 'sum(llm_billed_cost_usd{window="7d"})';
 // The billing worker refreshes these in-memory gauges hourly, so a rollout
 // drops them until the next run. Look back over two runs: a project over its
 // cap must not read as recovered because its worker was replaced.
-const BILLED_MTD_ACTIVE_BY_ACCOUNT =
-  'max by (provider, account_id, account) (last_over_time(llm_billed_cost_usd{account_status="active",window="mtd"}[2h]))';
+function billedByAccount(window: "7d" | "mtd"): string {
+  return `max by (provider, account_id, account) (last_over_time(llm_billed_cost_usd{account_status="active",window="${window}"}[2h]))`;
+}
+const BILLED_MTD_ACTIVE_BY_ACCOUNT = `(${billedByAccount("mtd")} and on(provider, account_id, account) (${billedByAccount("7d")} >= ${LLM_BILLED_PROJECT_IN_USE_WEEKLY_USD.toString()}))`;
 const BILLED_PROJECT_CAP_BY_ACCOUNT =
   'max by (provider, account_id, account) (last_over_time(llm_billed_project_cap_usd{cap_status="api-managed"}[2h])) > 0';
 const BILLED_PROJECT_CAP_RATIO = `(${BILLED_MTD_ACTIVE_BY_ACCOUNT} / on(provider, account_id, account) group_left() (${BILLED_PROJECT_CAP_BY_ACCOUNT}))`;
