@@ -14,8 +14,8 @@
     "lint:swift": {
       "inputs": [
         "ios/**/*.swift",
-        "$TURBO_ROOT$/packages/tasknotes-macos/.swiftlint.yml",
-        "$TURBO_ROOT$/packages/tasknotes-macos/.swiftlint-appkit-baseline.json"
+        "ios/.swiftlint.yml",
+        "$TURBO_ROOT$/packages/swift-config/.swiftlint.base.yml"
       ]
     },
     "test": {

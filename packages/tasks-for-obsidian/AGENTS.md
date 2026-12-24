@@ -18,6 +18,7 @@ extension (`TasksWidget`), and Siri / App Intents (`AddTaskIntent`,
 - Bearer API tokens live in Keychain with
   `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly` so `BGProcessingTaskRequest`
   sync can authenticate while the device is locked after first unlock.
-- All Swift sources under `ios/` obey `../tasknotes-macos/.swiftlint.yml`
+- All Swift sources under `ios/` obey `ios/.swiftlint.yml`, which inherits
+  `../swift-config/.swiftlint.base.yml`
   (Swift 6, `-warnings-as-errors`, no `try?`, no `print(`, no `default:` in
   switches).

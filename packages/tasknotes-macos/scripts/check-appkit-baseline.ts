@@ -56,17 +56,35 @@ export function validateAppKitBaseline(
   }
 }
 
-export function validateAppKitConfiguration(configuration: string): void {
+export const sharedConfigurationPath = Bun.fileURLToPath(
+  import.meta.resolve("@shepherdjerred/swift-config/swiftlint.base.yml"),
+);
+
+/** The entries of one top-level list in a SwiftLint configuration. */
+function ruleList(configuration: string, key: string): string {
+  return configuration.split(`\n${key}:`)[1]?.split(/^[A-Z_]\w*:/im)[0] ?? "";
+}
+
+/** The tree's configuration and the shared one it inherits, checked together. */
+export function validateAppKitConfiguration(
+  configuration: string,
+  shared: string,
+): void {
   if (!/^baseline: \.swiftlint-appkit-baseline\.json$/m.test(configuration)) {
     throw new Error("SwiftLint must use only the approved AppKit baseline");
   }
-  const disabled =
-    configuration.split("disabled_rules:")[1]?.split(/^[A-Z_]\w*:/im)[0] ?? "";
   if (
-    /^\s*- discouraged_optional_collection\s*$/m.test(disabled) ||
-    !/^\s*- discouraged_optional_collection\s*$/m.test(
-      configuration.split("opt_in_rules:")[1] ?? "",
+    !/^parent_config: \.\.\/swift-config\/\.swiftlint\.base\.yml$/m.test(
+      configuration,
     )
+  ) {
+    throw new Error("SwiftLint must inherit the shared configuration");
+  }
+  const entry = /^\s*- discouraged_optional_collection\s*$/m;
+  if (
+    entry.test(ruleList(configuration, "disabled_rules")) ||
+    entry.test(ruleList(shared, "disabled_rules")) ||
+    !entry.test(ruleList(shared, "opt_in_rules"))
   ) {
     throw new Error(
       "Ordinary optional collections must retain their strict SwiftLint rule",
@@ -77,6 +95,7 @@ export function validateAppKitConfiguration(configuration: string): void {
 export async function checkAppKitBaseline(root: string): Promise<void> {
   validateAppKitConfiguration(
     await Bun.file(path.resolve(root, ".swiftlint.yml")).text(),
+    await Bun.file(sharedConfigurationPath).text(),
   );
   const baseline: unknown = await Bun.file(
     path.resolve(root, ".swiftlint-appkit-baseline.json"),

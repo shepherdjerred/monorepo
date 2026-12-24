@@ -9,7 +9,7 @@ swiftlint_scripts=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 swiftlint_repository=$(cd "$swiftlint_scripts/../../.." && pwd)
 swiftlint_pins="$swiftlint_scripts/pins.json"
 swiftlint_version=$(python3 "$swiftlint_scripts/validate-inputs.py" "$swiftlint_repository")
-swiftlint_config="$swiftlint_repository/packages/tasknotes-macos/.swiftlint.yml"
+swiftlint_config="$swiftlint_repository/packages/swift-config/.swiftlint.base.yml"
 
 if command -v swiftlint >/dev/null; then
   # A corrupt executable fails at its actual boundary instead of triggering an
@@ -52,8 +52,7 @@ for swiftlint_input in \
   ci/scripts/swiftlint/runtime.sh \
   ci/scripts/swiftlint/verify-capabilities.sh \
   ci/scripts/swiftlint/verify-runtime-libraries.py \
-  packages/tasknotes-macos/.swiftlint.yml \
-  packages/tasknotes-macos/.swiftlint-appkit-baseline.json; do
+  packages/swift-config/.swiftlint.base.yml; do
   mkdir -p "$swiftlint_build/context/$(dirname "$swiftlint_input")"
   cp "$swiftlint_repository/$swiftlint_input" "$swiftlint_build/context/$swiftlint_input"
 done

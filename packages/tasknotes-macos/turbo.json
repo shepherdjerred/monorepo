@@ -28,6 +28,7 @@
         "project.yml",
         ".swiftlint.yml",
         "Tests/.swiftlint.yml",
+        "$TURBO_ROOT$/packages/swift-config/.swiftlint.base.yml",
         "ci/no-suppressions.sh",
         ".swiftlint-appkit-baseline.json",
         "scripts/**",
@@ -36,6 +37,19 @@
         "!.build/**"
       ],
       "outputs": []
+    },
+    // `scripts/check-appkit-baseline.test.ts` reads the shared SwiftLint rules.
+    "test": {
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "$TURBO_ROOT$/packages/swift-config/.swiftlint.base.yml"
+      ]
+    },
+    "test:ci": {
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "$TURBO_ROOT$/packages/swift-config/.swiftlint.base.yml"
+      ]
     }
   }
 }

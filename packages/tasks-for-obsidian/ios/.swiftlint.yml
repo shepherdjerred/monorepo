@@ -1,0 +1,6 @@
+# The rules for every Swift source under `ios/`. `lint:swift` passes this file
+# with `--config`, so no nested config applies here.
+parent_config: ../../swift-config/.swiftlint.base.yml
+# SwiftLint does not inherit `strict` through `parent_config`, so each tree
+# states it.
+strict: true

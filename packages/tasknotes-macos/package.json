@@ -34,6 +34,7 @@
   },
   "devDependencies": {
     "@shepherdjerred/oxlint-config": "workspace:*",
+    "@shepherdjerred/swift-config": "workspace:*",
     "@tsconfig/node-lts": "^24.0.0",
     "@tsconfig/recommended": "^1.0.13",
     "@tsconfig/strictest": "^2.0.8",

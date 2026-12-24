@@ -217,6 +217,7 @@
     "packages/storm-stats",
     "packages/storm-theme",
     "packages/streambot",
+    "packages/swift-config",
     "packages/facet-protocol",
     "packages/tasknotes-windows",
     "packages/tasknotes-macos",

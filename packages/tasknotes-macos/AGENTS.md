@@ -35,8 +35,8 @@ Load `tasknotes-development` for cross-package workflows.
 - `try?`, `print(`, `default:` in `switch` statements over closed/value types,
   `Bool?` / `[T]?` declarations, `unsafeBitCast`, `unsafeDowncast`,
   `@unchecked Sendable`, `assumingMemoryBound`, and `swiftlint:disable` /
-  `swift-format-ignore` directives are banned by `.swiftlint.yml` and
-  `ci/no-suppressions.sh`.
+  `swift-format-ignore` directives are banned by
+  `../swift-config/.swiftlint.base.yml` and `ci/no-suppressions.sh`.
 - Keep `Sources/TaskNotesFacetUI/Presentation/FacetWindowCloseGuard.swift` aligned
   with `.swiftlint-appkit-baseline.json` (`scripts/check-appkit-baseline.ts`).
 

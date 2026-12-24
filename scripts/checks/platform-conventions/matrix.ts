@@ -363,6 +363,7 @@ export const CAPABILITY_MATRIX: readonly CapabilityMatrixEntry[] = [
   { workspace: "packages/script-kit", workloadClass: "library" },
   { workspace: "packages/security", workloadClass: "library" },
   { workspace: "packages/storm-theme", workloadClass: "library" },
+  { workspace: "packages/swift-config", workloadClass: "library" },
   { workspace: "packages/temporal-observability", workloadClass: "library" },
   {
     workspace: "packages/terraform-provider-apple",

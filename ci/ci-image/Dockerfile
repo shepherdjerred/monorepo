@@ -42,12 +42,12 @@ COPY --from=swiftlint-builder /swiftlint-output/ /
 COPY ci/scripts/swiftlint/producer.py /swiftlint-input/producer.py
 COPY ci/scripts/swiftlint/runtime.sh /opt/swiftlint/swiftlint
 COPY ci/scripts/swiftlint/pins.json ci/scripts/swiftlint/verify-capabilities.sh /opt/swiftlint/contract/
-COPY packages/tasknotes-macos/.swiftlint.yml packages/tasknotes-macos/.swiftlint-appkit-baseline.json /opt/swiftlint/contract/
+COPY packages/swift-config/.swiftlint.base.yml /opt/swiftlint/contract/
 RUN chmod 755 /opt/swiftlint/swiftlint \
     && ln -s /opt/swiftlint/swiftlint /usr/local/bin/swiftlint \
     && python3 /swiftlint-input/producer.py verify-runtime-dependencies \
     && version="$(python3 -c 'import json; print(json.load(open("/opt/swiftlint/contract/pins.json"))["version"])')" \
-    && bash /opt/swiftlint/contract/verify-capabilities.sh /usr/local/bin/swiftlint /opt/swiftlint/contract/.swiftlint.yml "$version"
+    && bash /opt/swiftlint/contract/verify-capabilities.sh /usr/local/bin/swiftlint /opt/swiftlint/contract/.swiftlint.base.yml "$version"
 RUN python3 /swiftlint-input/producer.py export-runtime
 
 FROM scratch AS swiftlint-export
