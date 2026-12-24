@@ -41,6 +41,7 @@ const applicationOverrides: Readonly<Record<string, BakeTarget>> = {
 };
 
 const infrastructureOverrides: Readonly<Record<string, BakeTarget>> = {
+  redlib: { contexts: { "apt-snapshot": "ci/scripts" } },
   "glitter-boys-launcher": {
     context: "packages/glitter-boys-launcher",
     contexts: { "errors-rust": "packages/errors-rust" },

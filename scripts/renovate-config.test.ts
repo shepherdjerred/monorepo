@@ -1424,3 +1424,28 @@ test("holds the OpenTelemetry 2.x SDK line below API 1.10 until the v3 migration
     Bun.semver.satisfies("0.302.0", String(otelExporters[0]?.allowedVersions)),
   ).toBe(false);
 });
+
+test("follows Debian image dates with their publication times", async () => {
+  const config = z
+    .object({
+      customDatasources: z.object({
+        "debian-image-dates": z.object({
+          transformTemplates: z.tuple([z.string()]),
+        }),
+      }),
+    })
+    .parse(await Bun.file(`${root}/renovate.json`).json());
+  const [transform] =
+    config.customDatasources["debian-image-dates"].transformTemplates;
+  const releases: unknown = await jsonata(transform).evaluate({
+    results: [
+      { name: "trixie-20261123-slim", last_updated: "2026-11-24T05:28:27Z" },
+      { name: "trixie-20261123", last_updated: "2026-11-24T05:28:25Z" },
+    ],
+  });
+  expect(structuredClone(releases)).toEqual({
+    releases: [
+      { version: "20261123", releaseTimestamp: "2026-11-24T05:28:25Z" },
+    ],
+  });
+});

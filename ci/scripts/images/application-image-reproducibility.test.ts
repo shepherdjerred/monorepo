@@ -245,3 +245,64 @@ describe("application image reproducibility", () => {
     }
   });
 });
+
+const APT_PIN = "bash /tmp/apt-snapshot.sh";
+
+/** Whether the instruction runs apt before anything pinned its archive. */
+function runsUnpinnedApt(instruction: string): boolean {
+  const apt = /apt(?:-get)? (?:-\S+ )*(?:update|install)/u.exec(instruction);
+  if (apt === null) return false;
+  const pin = instruction.indexOf(APT_PIN);
+  return pin === -1 || pin > apt.index;
+}
+
+function aptStages(dockerfile: string): {
+  pinned: string[];
+  unpinned: string[];
+} {
+  const pinned: string[] = [];
+  const unpinned: string[] = [];
+  for (const [index, stage] of dockerStages(dockerfile).entries()) {
+    const name = stage.name === "" ? `#${String(index)}` : stage.name;
+    const pin = stage.instructions.findIndex((line) => line.includes(APT_PIN));
+    // A stage inherits its parent stage's apt sources.
+    const inherits = pinned.includes(stage.parent);
+    const beforePin = stage.instructions.slice(
+      0,
+      pin === -1 ? undefined : pin + 1,
+    );
+    if (!inherits && beforePin.some((line) => runsUnpinnedApt(line)))
+      unpinned.push(name);
+    if (inherits || pin !== -1) pinned.push(name);
+  }
+  return { pinned, unpinned };
+}
+
+test("every stage that runs apt installs from the dated archive", async () => {
+  expect(
+    aptStages(
+      `FROM a AS base\nRUN ${APT_PIN} && apt-get update\nFROM base AS child\nRUN apt-get install x\nFROM a AS late\nRUN apt-get update && ${APT_PIN}\nFROM a\nRUN apt-get -qq update`,
+    ),
+  ).toEqual({ pinned: ["base", "child", "late"], unpinned: ["late", "#3"] });
+
+  const listed = Bun.spawnSync(["git", "ls-files", "-z"], {
+    cwd: repoRoot,
+    windowsHide: true,
+  });
+  const dockerfiles = listed.stdout
+    .toString()
+    .split("\0")
+    .filter(
+      (file) =>
+        /(?:^|[/.])Dockerfile$/u.test(file) && !file.startsWith("sandbox/"),
+    );
+  const unpinned: string[] = [];
+  let pinnedStages = 0;
+  for (const file of dockerfiles) {
+    const stages = aptStages(await Bun.file(`${repoRoot}/${file}`).text());
+    unpinned.push(...stages.unpinned.map((stage) => `${file} ${stage}`));
+    pinnedStages += stages.pinned.length;
+  }
+  expect(unpinned).toEqual([]);
+  expect(pinnedStages).toBeGreaterThanOrEqual(25);
+});

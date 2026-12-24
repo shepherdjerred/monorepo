@@ -25,12 +25,10 @@
 FROM oven/bun:1.4.5@sha256:3aa040e5445efa09d75bb428a64ba50db13e2b3ac9b6b0c7f145615f62b2ee18 AS spaghetti-builder
 
 # Toolchain plus the libraries upstream's Linux build takes from the system.
-# Unpinned on purpose: Debian/Ubuntu drop superseded point releases from the
-# archive, so an exact `pkg=version` pin turns every upstream security respin
-# into a build failure here. Acknowledged per-site so a NEW unpinned install
-# still fails.
+# apt-snapshot.sh pins every package to one dated archive.
 # hadolint ignore=DL3008
-RUN apt-get update \
+RUN --mount=type=bind,source=ci/scripts/apt-snapshot.sh,target=/tmp/apt-snapshot.sh \
+    bash /tmp/apt-snapshot.sh && apt-get update \
   && apt-get install -y --no-install-recommends \
     ca-certificates git patch jq g++ cmake ninja-build pkg-config python3 \
     libsdl2-dev libsdl2-net-dev libpng-dev libzip-dev zipcmp zipmerge ziptool \

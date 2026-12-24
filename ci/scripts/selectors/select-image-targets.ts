@@ -37,30 +37,19 @@ import {
   IMAGE_TARGET_OWNERS,
 } from "../images/image-targets.ts";
 
-import { GLOBAL_IMAGE_INPUTS } from "./select-image-targets-inputs.ts";
-
-// These files shape every application solve. Application-only harness and
-// bin-link files stay separate from GLOBAL_IMAGE_INPUTS so editing them does
-// not rebuild infra; root workspace inputs that the-storm-server's
-// _storm-livemap-ui stage also reads are additionally listed under infra below.
-const SHARED_APPLICATION_IMAGE_INPUTS = [
-  "ci/application-image-smoke.Dockerfile",
-  "ci/scripts/images/application-image-runtime.ts",
-  "ci/scripts/images/smoke-app-in-image.ts",
-  // Every application Dockerfile projects its install closure (manifests,
-  // bun.lock and patches) and completes its production tree with these.
-  "ci/scripts/images/complete-bin-links.ts",
-  "ci/scripts/images/workspace-manifests.ts",
-  "ci/scripts/images/install-projection/install-projection.ts",
-  ".dockerignore",
-  "bunfig.toml",
-  "tsconfig.base.json",
-];
+import {
+  APT_SNAPSHOT,
+  APT_SNAPSHOT_PREFIXES,
+  GLOBAL_IMAGE_INPUTS,
+  SHARED_APPLICATION_IMAGE_INPUTS,
+} from "./select-image-targets-inputs.ts";
 
 export const TARGET_PATH_PREFIXES: Readonly<Record<string, readonly string[]>> =
   {
+    ...APT_SNAPSHOT_PREFIXES,
     "storm-account": ["packages/the-storm/contracts/player-settings.json"],
     "scout-for-lol": [
+      APT_SNAPSHOT,
       "packages/scout-for-lol/scripts/contract-hash.ts",
       "packages/scout-for-lol/tsconfig.base.json",
     ],
@@ -68,6 +57,7 @@ export const TARGET_PATH_PREFIXES: Readonly<Record<string, readonly string[]>> =
     // toolkit is deliberately not a runtime workspace dependency.
     // Its dependency stage also owns the Codex launcher permission producer.
     "temporal-worker": [
+      APT_SNAPSHOT,
       "packages/toolkit/",
       "ci/scripts/images/harden-codex-launcher.ts",
       // The runtime copies scripts/lib, and the Delivery Argo CD bundle
@@ -85,6 +75,7 @@ export const TARGET_PATH_PREFIXES: Readonly<Record<string, readonly string[]>> =
     // Emerald ABI context is the Pokemon Dockerfile's wasm-abi-test stage,
     // built from the pinned wasm-src inputs.
     arcade: [
+      APT_SNAPSHOT,
       "packages/discord-plays-mario-kart/Dockerfile",
       "packages/discord-plays-mario-kart/spaghetti-src/",
       "packages/discord-plays-pokemon/Dockerfile",
@@ -106,8 +97,9 @@ export const TARGET_PATH_PREFIXES: Readonly<Record<string, readonly string[]>> =
     golink: ["packages/homelab/src/platform-model.json"],
     // llm-gateway bundles the model catalog into the runtime image.
     "llm-gateway": ["packages/llm-models/src/catalog.json"],
-    errors: ["ci/scripts/images/smoke/errors-postgres.ts"],
+    errors: [APT_SNAPSHOT, "ci/scripts/images/smoke/errors-postgres.ts"],
     infra: [
+      APT_SNAPSHOT,
       "packages/homelab/src/domain-registry.json",
       "packages/homelab/src/domain-registry.ts",
       "packages/homelab/images/",

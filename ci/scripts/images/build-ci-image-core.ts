@@ -47,6 +47,7 @@ function repositoryFiles(directory: string): readonly string[] {
 function windowsCrossCompilerSources(): readonly string[] {
   return [
     `${WINDOWS_CROSS_COMPILER_ROOT}/Dockerfile`,
+    "ci/scripts/apt-snapshot.sh",
     ...repositoryFiles(`${WINDOWS_CROSS_COMPILER_ROOT}/bin`),
     ...repositoryFiles(`${WINDOWS_CROSS_COMPILER_ROOT}/msbuild`),
     ...repositoryFiles(`${WINDOWS_CROSS_COMPILER_ROOT}/wine-patches`),
@@ -66,6 +67,7 @@ export function ciImageDefinition(name: string): CiImageDefinition {
         sourceFiles: [
           "ci/ci-image/Dockerfile",
           "ci/scripts/apt-https.sh",
+          "ci/scripts/apt-snapshot.sh",
           "ci/scripts/swiftlint/pins.json",
           "ci/scripts/swiftlint/extract-source.py",
           "ci/scripts/swiftlint/producer.py",
@@ -91,6 +93,7 @@ export function ciImageDefinition(name: string): CiImageDefinition {
         sourceFiles: [
           "ci/ci-playwright/Dockerfile",
           "ci/scripts/apt-https.sh",
+          "ci/scripts/apt-snapshot.sh",
           ".mise.toml",
           "mise.lock",
         ],

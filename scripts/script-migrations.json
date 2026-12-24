@@ -233,6 +233,16 @@
       "reason": "Image and step-pod bootstrap boundary: switches Debian and Ubuntu apt sources to HTTPS before apt runs, because Woodpecker step pods egress only on TCP 443; runs in BuildKit stages and stale images before Bun exists."
     },
     {
+      "source": "ci/scripts/apt-snapshot.sh",
+      "disposition": "retain",
+      "reason": "Image build bootstrap boundary: points Debian and Ubuntu apt sources at one dated archive before the first apt step; runs in BuildKit stages before Bun exists."
+    },
+    {
+      "source": "ci/scripts/apt-snapshot.test.sh",
+      "disposition": "retain",
+      "reason": "Isolated shell contract test for the dated apt archive switch over fixture source trees, without network access."
+    },
+    {
       "source": "ci/scripts/apt-https.test.sh",
       "disposition": "retain",
       "reason": "Isolated shell contract test for the HTTPS apt switch over fixture source trees, plus ordering checks for every CI apt path, without network access."

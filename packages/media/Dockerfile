@@ -58,10 +58,11 @@ CMD ["bun", "src/server/index.ts"]
 FROM runtime AS smoke
 USER 0:0
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
-# Debian security updates replace package versions; the application runtime is
-# inherited unchanged and the database tools exist only in this test stage.
+# The application runtime is inherited unchanged; the database tools exist only
+# in this test stage.
 # hadolint ignore=DL3008
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl libxml2 && rm -rf /var/lib/apt/lists/*
+RUN --mount=type=bind,source=ci/scripts/apt-snapshot.sh,target=/tmp/apt-snapshot.sh \
+    bash /tmp/apt-snapshot.sh && apt-get update && apt-get install -y --no-install-recommends ca-certificates curl libxml2 && rm -rf /var/lib/apt/lists/*
 # renovate: datasource=github-releases depName=theseus-rs/postgresql-binaries
 ARG POSTGRESQL_BINARIES_VERSION=18.7.0
 RUN set -eu; \

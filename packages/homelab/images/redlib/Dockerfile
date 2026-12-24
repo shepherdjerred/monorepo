@@ -25,12 +25,10 @@
 ARG SMOKE_SOURCE=release
 FROM rust:slim-bookworm@sha256:e7e97f5b70b6b2ddad4aa07a235d2cf56863618ea254483aebf9e93fbac6f3bc AS builder
 
-# Unpinned on purpose: Debian/Ubuntu drop superseded point releases from the
-# archive, so an exact `pkg=version` pin turns every upstream security respin
-# into a build failure here. Reproducibility would need a snapshot archive, not
-# a version pin. Acknowledged per-site so a NEW unpinned install still fails.
+# apt-snapshot.sh pins every package to one dated archive.
 # hadolint ignore=DL3008
-RUN apt-get update \
+RUN --mount=type=bind,from=apt-snapshot,source=apt-snapshot.sh,target=/tmp/apt-snapshot.sh \
+    bash /tmp/apt-snapshot.sh && apt-get update \
   && apt-get -y install --no-install-recommends git ca-certificates build-essential cmake libclang-dev \
   && rm -rf /var/lib/apt/lists/*
 
@@ -60,12 +58,10 @@ FROM ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5
 # /settings probe. The minimal Ubuntu image does not ship wget, so install it
 # (upstream's Dockerfile.ubuntu relies on the base having a probe tool; the base
 # image does not). Without this the smoke solve fails with `wget: not found`.
-# Unpinned on purpose: Debian/Ubuntu drop superseded point releases from the
-# archive, so an exact `pkg=version` pin turns every upstream security respin
-# into a build failure here. Reproducibility would need a snapshot archive, not
-# a version pin. Acknowledged per-site so a NEW unpinned install still fails.
+# apt-snapshot.sh pins every package to one dated archive.
 # hadolint ignore=DL3008
-RUN apt-get update \
+RUN --mount=type=bind,from=apt-snapshot,source=apt-snapshot.sh,target=/tmp/apt-snapshot.sh \
+    bash /tmp/apt-snapshot.sh && apt-get update \
   && apt-get -y install --no-install-recommends wget \
   && rm -rf /var/lib/apt/lists/*
 

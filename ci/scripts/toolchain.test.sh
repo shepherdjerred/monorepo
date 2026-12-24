@@ -94,7 +94,7 @@ if ! awk '
   exit 1
 fi
 bash "${SCRIPT_DIR}/android-sdk.test.sh"
-bash "${SCRIPT_DIR}/apt-https.test.sh"
+for apt_test in apt-https apt-snapshot; do bash "${SCRIPT_DIR}/${apt_test}.test.sh"; done
 bash "${SCRIPT_DIR}/toolchain-mise-claim.test.sh"
 
 if ! rg -Fq 'bash ci/scripts/swiftlint/bootstrap.sh' "$TOOLCHAIN" ||

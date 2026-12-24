@@ -70,9 +70,10 @@ FROM runtime AS smoke
 # The smoke migrates a throwaway PostgreSQL and serves from it. The database
 # server is installed only here; the `image` stage inherits from `runtime`.
 USER 0
-# Unpinned on purpose: Debian drops superseded point releases from the archive.
+# apt-snapshot.sh pins every package to one dated archive.
 # hadolint ignore=DL3008
-RUN apt-get update && apt-get install -y --no-install-recommends postgresql postgresql-client && rm -rf /var/lib/apt/lists/*
+RUN --mount=type=bind,source=ci/scripts/apt-snapshot.sh,target=/tmp/apt-snapshot.sh \
+    bash /tmp/apt-snapshot.sh && apt-get update && apt-get install -y --no-install-recommends postgresql postgresql-client && rm -rf /var/lib/apt/lists/*
 USER 1000:1000
 COPY ci/scripts/images/smoke-app-in-image.ts /app/ci/scripts/images/smoke-app-in-image.ts
 ARG SMOKE_TARGET=feeds

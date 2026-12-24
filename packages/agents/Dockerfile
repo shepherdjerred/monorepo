@@ -35,10 +35,10 @@ RUN bun /tools/complete-bin-links.ts node_modules/.bun
 
 FROM base AS runtime
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
-# Unpinned on purpose: Debian drops superseded point releases from the archive;
-# the base digest owns reproducibility while security fixes stay installable.
+# apt-snapshot.sh pins every package to one dated archive.
 # hadolint ignore=DL3008
-RUN apt-get update -qq \
+RUN --mount=type=bind,source=ci/scripts/apt-snapshot.sh,target=/tmp/apt-snapshot.sh \
+    bash /tmp/apt-snapshot.sh && apt-get update -qq \
  && apt-get install -y -qq --no-install-recommends ca-certificates curl netcat-openbsd openssh-client \
  && rm -rf /var/lib/apt/lists/*
 ARG TARGETARCH

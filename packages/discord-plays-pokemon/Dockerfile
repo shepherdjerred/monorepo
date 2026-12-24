@@ -29,12 +29,10 @@ ENV OTTOHG_SHA=c101be5ac2ae53c5d18ee063f16eeeda751639f8
 # sound-data tooling.
 # renovate: datasource=pypi depName=uv
 ARG UV_VERSION=0.13.13
-# Unpinned on purpose: Debian/Ubuntu drop superseded point releases from the
-# archive, so an exact `pkg=version` pin turns every upstream security respin
-# into a build failure here. Reproducibility would need a snapshot archive, not
-# a version pin. Acknowledged per-site so a NEW unpinned install still fails.
+# apt-snapshot.sh pins every package to one dated archive.
 # hadolint ignore=DL3008
-RUN apt-get update \
+RUN --mount=type=bind,source=ci/scripts/apt-snapshot.sh,target=/tmp/apt-snapshot.sh \
+    bash /tmp/apt-snapshot.sh && apt-get update \
   && apt-get install -y --no-install-recommends \
     clang lld llvm build-essential libpng-dev zlib1g-dev pkg-config \
     git make ca-certificates python3 python3-pip \

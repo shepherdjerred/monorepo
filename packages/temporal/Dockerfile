@@ -161,10 +161,10 @@ ENV DOTNET_ROOT=/opt/dotnet \
     DOTNET_NOLOGO=1 \
     PATH="/opt/dotnet:${PATH}"
 COPY .mise.toml /tmp/media-mise.toml
-# Debian's archive removes superseded point releases; the base digest owns
-# reproducibility while system security fixes remain available.
+# apt-snapshot.sh pins every package to one dated archive.
 # hadolint ignore=DL3008
-RUN apt-get update -qq \
+RUN --mount=type=bind,source=ci/scripts/apt-snapshot.sh,target=/tmp/apt-snapshot.sh \
+    bash /tmp/apt-snapshot.sh && apt-get update -qq \
     && apt-get install -y -qq --no-install-recommends ca-certificates curl libgssapi-krb5-2 libicu76 libssl3t64 libstdc++6 tzdata \
     && rm -rf /var/lib/apt/lists/* \
     && bun -e 'if (Bun.TOML.parse(await Bun.file("/tmp/media-mise.toml").text()).tools.dotnet !== process.env.DOTNET_SDK_VERSION) throw new Error("Media regex SDK must match the repository pin");' \
@@ -243,12 +243,10 @@ ARG POSTGRESQL_BINARIES_VERSION=18.7.0
 # binary links it (pg_isready and initdb do not, which is why the step's own
 # version checks passed while `postgres --version` died on a missing
 # libxml2.so.2). Both the x86_64 and aarch64 tarballs need it.
-# Unpinned on purpose: Debian/Ubuntu drop superseded point releases from the
-# archive, so an exact `pkg=version` pin turns every upstream security respin
-# into a build failure here. Reproducibility would need a snapshot archive, not
-# a version pin. Acknowledged per-site so a NEW unpinned install still fails.
+# apt-snapshot.sh pins every package to one dated archive.
 # hadolint ignore=DL3008
-RUN set -e; \
+RUN --mount=type=bind,source=ci/scripts/apt-snapshot.sh,target=/tmp/apt-snapshot.sh set -e; \
+    bash /tmp/apt-snapshot.sh; \
     apt-get update -qq; \
     apt-get install -y -qq --no-install-recommends bubblewrap ca-certificates curl ffmpeg fonts-dejavu-core git git-lfs iptables libatomic1 libgssapi-krb5-2 libicu76 libssl3t64 libstdc++6 libxml2 procps socat tini tzdata util-linux xz-utils; chmod 0711 /usr/bin/tini; \
     rm -rf /var/lib/apt/lists/* /var/log/apt/* /var/log/dpkg.log /var/log/alternatives.log /var/cache/ldconfig/aux-cache
@@ -403,10 +401,7 @@ RUN set -e; \
     gcx --version
 
 # --- Python + pip (required by the uv install below) ---
-# Unpinned on purpose: Debian/Ubuntu drop superseded point releases from the
-# archive, so an exact `pkg=version` pin turns every upstream security respin
-# into a build failure here. Reproducibility would need a snapshot archive, not
-# a version pin. Acknowledged per-site so a NEW unpinned install still fails.
+# apt-snapshot.sh pins every package to one dated archive.
 # hadolint ignore=DL3008
 RUN set -e; \
     apt-get update -qq; \

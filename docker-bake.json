@@ -520,6 +520,9 @@
     "redlib": {
       "context": "packages/homelab/images/redlib",
       "target": "image",
+      "contexts": {
+        "apt-snapshot": "ci/scripts"
+      },
       "tags": [
         "redlib:dev"
       ],

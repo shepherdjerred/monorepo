@@ -25,11 +25,11 @@ ARG LLVM_VERSION
 ARG TBD_LIBRARY_COMMIT=2a5705470a92691520fa2ff589482ea6c4039740
 # renovate: datasource=git-refs depName=cctools-port packageName=https://github.com/tpoechtrager/cctools-port ref=HEAD
 ARG CCTOOLS_COMMIT=ef969083aecf77dee1814d6961a06b88af23edef
-# Unpinned on purpose: Ubuntu drops superseded point releases from the
-# archive, so an exact `pkg=version` pin turns every upstream security respin
-# into a build failure. LLVM is pinned by major version (LLVM_VERSION).
+# apt-snapshot.sh pins every package to one dated archive.
+# LLVM comes from apt.llvm.org, pinned by major version (LLVM_VERSION).
 # hadolint ignore=DL3008
-RUN apt-get update \
+RUN --mount=type=bind,from=apt-snapshot,source=apt-snapshot.sh,target=/tmp/apt-snapshot.sh \
+    bash /tmp/apt-snapshot.sh && apt-get update \
  && apt-get install -y --no-install-recommends git cmake ninja-build python3 autoconf automake make uuid-dev libssl-dev curl gnupg ca-certificates \
  && curl -sSf https://apt.llvm.org/llvm-snapshot.gpg.key | gpg --dearmor -o /usr/share/keyrings/llvm.gpg \
  && echo "deb [signed-by=/usr/share/keyrings/llvm.gpg] https://apt.llvm.org/noble/ llvm-toolchain-noble-$LLVM_VERSION main" > /etc/apt/sources.list.d/llvm.list \
@@ -60,11 +60,11 @@ ARG APPLE_CODESIGN_VERSION=0.29.0
 
 # LLVM matching rustc's (1.99.0 → LLVM 23.1): the Rust static archive carries
 # bitcode that older LLVM tools (lipo, ar, LTO) cannot read.
-# Unpinned on purpose: Ubuntu drops superseded point releases from the
-# archive, so an exact `pkg=version` pin turns every upstream security respin
-# into a build failure. LLVM is pinned by major version (LLVM_VERSION).
+# apt-snapshot.sh pins every package to one dated archive.
+# LLVM comes from apt.llvm.org, pinned by major version (LLVM_VERSION).
 # hadolint ignore=DL3008
-RUN apt-get update \
+RUN --mount=type=bind,from=apt-snapshot,source=apt-snapshot.sh,target=/tmp/apt-snapshot.sh \
+    bash /tmp/apt-snapshot.sh && apt-get update \
  && apt-get install -y --no-install-recommends file jq curl ca-certificates xz-utils zip gnupg \
  && curl -sSf https://apt.llvm.org/llvm-snapshot.gpg.key | gpg --dearmor -o /usr/share/keyrings/llvm.gpg \
  && echo "deb [signed-by=/usr/share/keyrings/llvm.gpg] https://apt.llvm.org/noble/ llvm-toolchain-noble-$LLVM_VERSION main" > /etc/apt/sources.list.d/llvm.list \

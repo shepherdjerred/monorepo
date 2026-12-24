@@ -82,6 +82,7 @@ test("defines CI images independently", () => {
   expect(ciImageDefinition("ci-playwright").sourceFiles).toEqual([
     "ci/ci-playwright/Dockerfile",
     "ci/scripts/apt-https.sh",
+    "ci/scripts/apt-snapshot.sh",
     ".mise.toml",
     "mise.lock",
   ]);

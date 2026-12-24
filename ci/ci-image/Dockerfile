@@ -34,7 +34,8 @@ RUN python3 /swiftlint-input/verify-runtime-libraries.py /swiftlint-output/opt/s
 
 FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e AS swiftlint-runtime
 # hadolint ignore=DL3008
-RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends \
+RUN --mount=type=bind,source=ci/scripts/apt-snapshot.sh,target=/tmp/apt-snapshot.sh \
+    bash /tmp/apt-snapshot.sh && apt-get update -qq && apt-get install -y -qq --no-install-recommends \
     ca-certificates libcurl4 libxml2 libstdc++6 libgcc-s1 libatomic1 \
     zlib1g libtinfo6 libedit2 libsqlite3-0 libz3-4 python3 \
     && rm -rf /var/lib/apt/lists/*
@@ -59,12 +60,10 @@ FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad
 # printf | sha256sum) must fail the build, not be masked by the consumer.
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
-# Unpinned on purpose: Debian/Ubuntu drop superseded point releases from the
-# archive, so an exact `pkg=version` pin turns every upstream security respin
-# into a build failure here. Reproducibility would need a snapshot archive, not
-# a version pin. Acknowledged per-site so a NEW unpinned install still fails.
+# apt-snapshot.sh pins every package to one dated archive.
 # hadolint ignore=DL3008
-RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends \
+RUN --mount=type=bind,source=ci/scripts/apt-snapshot.sh,target=/tmp/apt-snapshot.sh \
+    bash /tmp/apt-snapshot.sh && apt-get update -qq && apt-get install -y -qq --no-install-recommends \
     ca-certificates curl git minisign unzip xz-utils zstd python3 ripgrep rsync \
     build-essential pkg-config libssl-dev libxml2 libicu72 libcurl4 libatomic1 \
     libtinfo6 libedit2 libsqlite3-0 libz3-4 util-linux ffmpeg procps \

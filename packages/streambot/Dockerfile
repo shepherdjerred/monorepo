@@ -24,18 +24,16 @@ WORKDIR /app
 # Mirrors the old single-stage apt layer exactly (ffmpeg + VAAPI + compilers)
 # so the node-datachannel / node-av native builds see the same environment.
 FROM base AS base-build
-# Unpinned on purpose: Debian/Ubuntu drop superseded point releases from the
-# archive, so an exact `pkg=version` pin turns every upstream security respin
-# into a build failure here. Reproducibility would need a snapshot archive, not
-# a version pin. Acknowledged per-site so a NEW unpinned install still fails.
+# apt-snapshot.sh pins every package to one dated archive.
 # hadolint ignore=DL3008
-RUN set -e; \
+RUN --mount=type=bind,source=ci/scripts/apt-snapshot.sh,target=/tmp/apt-snapshot.sh set -e; \
     if [ -f /etc/apt/sources.list.d/debian.sources ]; then \
       sed -i 's/^Components: main.*/Components: main contrib non-free non-free-firmware/' /etc/apt/sources.list.d/debian.sources; \
     fi; \
     if [ -f /etc/apt/sources.list ]; then \
       sed -i 's/ main$/ main contrib non-free non-free-firmware/' /etc/apt/sources.list; \
     fi; \
+    bash /tmp/apt-snapshot.sh; \
     apt-get update -qq; \
     apt-get install -y -qq --no-install-recommends \
       ca-certificates curl npm python3 build-essential cmake pkg-config \
@@ -142,18 +140,16 @@ COPY --from=voice-models /opt/streambot/voice/ /
 
 # ── runtime: ffmpeg/VAAPI stack + COPY-only app layers — no compilers ───────
 FROM base AS runtime
-# Unpinned on purpose: Debian/Ubuntu drop superseded point releases from the
-# archive, so an exact `pkg=version` pin turns every upstream security respin
-# into a build failure here. Reproducibility would need a snapshot archive, not
-# a version pin. Acknowledged per-site so a NEW unpinned install still fails.
+# apt-snapshot.sh pins every package to one dated archive.
 # hadolint ignore=DL3008
-RUN set -e; \
+RUN --mount=type=bind,source=ci/scripts/apt-snapshot.sh,target=/tmp/apt-snapshot.sh set -e; \
     if [ -f /etc/apt/sources.list.d/debian.sources ]; then \
       sed -i 's/^Components: main.*/Components: main contrib non-free non-free-firmware/' /etc/apt/sources.list.d/debian.sources; \
     fi; \
     if [ -f /etc/apt/sources.list ]; then \
       sed -i 's/ main$/ main contrib non-free non-free-firmware/' /etc/apt/sources.list; \
     fi; \
+    bash /tmp/apt-snapshot.sh; \
     apt-get update -qq; \
     apt-get install -y -qq --no-install-recommends \
       ca-certificates curl python3 \

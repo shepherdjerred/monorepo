@@ -260,7 +260,7 @@
     "packages/tasknotes-windows/tests/TaskNotes.Windows.Tests/Sync/RecurrenceCodecTests.cs": 587,
     "packages/tasknotes-windows/tests/TaskNotes.Windows.Tests/Wave5/FacetEntityCrudAndCommentsTests.cs": 654,
     "packages/tasknotes-windows/tests/TaskNotes.Windows.Tests/Wave5/FacetPresentationWave5Tests.cs": 656,
-    "packages/temporal/Dockerfile": 664,
+    "packages/temporal/Dockerfile": 659,
     "packages/terraform-provider-apple/internal/ascrunner/cloudkit.go": 684,
     "packages/terraform-provider-apple/internal/ascrunner/official.go": 602,
     "packages/terraform-provider-apple/internal/ascrunner/official_access.go": 679,
