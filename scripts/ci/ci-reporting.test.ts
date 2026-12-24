@@ -716,15 +716,16 @@ describe("CI reporting manifest", () => {
   });
 
   test("keeps script coverage cached and serializes CDK8s test reports after build", async () => {
-    const rootTurbo = await Bun.file(
-      path.join(repositoryRoot, "turbo.json"),
-    ).text();
-    expect(rootTurbo).toContain(
-      '"//#script-coverage": {\n      "dependsOn": ["//#check-script-migrations"],\n      "inputs": [',
-    );
-    expect(rootTurbo).not.toContain(
-      '"//#script-coverage": {\n      "dependsOn": ["//#check-script-migrations"],\n      "cache": false,',
-    );
+    const { tasks } = await readRootTurbo();
+    const coverage = tasks["//#script-coverage"];
+    expect(coverage?.["cache"]).not.toBe(false);
+    expect(coverage?.inputs?.length).toBeGreaterThan(0);
+    // The covered tests load both packages through their built entry points.
+    expect(coverage?.dependsOn).toEqual([
+      "//#check-script-migrations",
+      "@shepherdjerred/llm-models#build",
+      "@shepherdjerred/oxlint-config#build",
+    ]);
 
     await assertCdk8sTestCiGroups();
   });
