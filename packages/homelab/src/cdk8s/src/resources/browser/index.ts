@@ -106,10 +106,6 @@ function buildBrowserContainers(chart: Chart) {
     ],
     server: {
       image: firstPartyImageRecipe("browser"),
-      command: ["/bin/sh", "-c"],
-      args: [
-        "exec xvfb-run -a --server-args='-screen 0 1920x1080x24' bun src/server/cluster-entry.ts",
-      ],
       securityContext: restrictedContainer(BROWSER_UID),
       resources: {
         cpu: { request: Cpu.millis(250), limit: Cpu.millis(2000) },
@@ -165,6 +161,8 @@ export function createBrowserDeployment(chart: Chart) {
     deployment: {
       strategy: DeploymentStrategy.recreate(),
       automountServiceAccountToken: false,
+      // The pause process reaps the helper processes that Chromium orphans.
+      shareProcessNamespace: true,
       securityContext: {
         fsGroup: BROWSER_UID,
         ensureNonRoot: false,
@@ -209,7 +207,9 @@ export function createBrowserDeployment(chart: Chart) {
   }
   firewallInit.mount("/run", firewallRunVolume);
   extensionsInit.mount(EXTENSION_ROOT, extensionsVolume);
-  serverContainer.mount(EXTENSION_ROOT, extensionsVolume, { readOnly: true });
+  // Chromium writes each extension's rule index into its directory. On a
+  // read-only mount the load fails and the browser waits on an error dialog.
+  serverContainer.mount(EXTENSION_ROOT, extensionsVolume);
   serverContainer.mount("/dev/shm", shmVolume);
 
   return service;

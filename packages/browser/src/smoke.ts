@@ -6,13 +6,10 @@ const SMOKE_PORT = 17_490;
 const SMOKE_TOKEN = "smoke-only-browser-bearer-token-32ch";
 const BROWSER_ROOT = path.join(import.meta.dirname, "..");
 
-if (Bun.which("xvfb-run") === null) {
-  throw new Error("xvfb-run is missing from PATH in browser image");
-}
-
 const workDir = await mkdtemp(path.join(os.tmpdir(), "browser-smoke-"));
 const baseUrl = `http://127.0.0.1:${String(SMOKE_PORT)}`;
 
+// The image's CMD, which the chart runs unchanged. It starts Xvfb itself.
 const proc = Bun.spawn(["bun", "src/server/cluster-entry.ts"], {
   cwd: BROWSER_ROOT,
   env: {
