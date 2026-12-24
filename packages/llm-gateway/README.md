@@ -17,7 +17,37 @@ Realtime. `?model=` is required; a session without it is rejected with
 and `output_token_details.audio_tokens` — priced with the model's
 `audioInput` / `cachedAudioInput` / `audioOutput` catalog rates. Audio tokens
 are a subset of the input/output totals, so the text rates apply to the
-remainder. Image input tokens are priced at the text input rate.
+remainder. Image input tokens are priced at the text input rate. A model alias
+in `?model=` is resolved before the upstream session opens; an alias to another
+provider is rejected with `400`.
+
+### Multipart requests
+
+Audio and image uploads name their model inside a `multipart/form-data` body.
+The gateway reads that field so ACLs, aliases and kill switches apply, and
+forwards every other byte unchanged. A form with two `model` fields is rejected
+with `400`.
+
+A key limited to certain models is refused with `403` when a request that would
+run a model has no readable `model`: a missing field, a body the gateway cannot
+parse, a Responses call that names only a stored `prompt`, or an OpenAI batch,
+whose models are inside a file. An endpoint the gateway does not know is treated
+as running a model. Listing, retrieving, cancelling, file uploads and token
+counting stay available.
+
+### What is recorded from a response
+
+Usage, model, service tier and time to first token are read from the whole
+response as it streams, with fixed memory per connection. Archiving is separate
+and keeps the first 2 MiB. A Codex WebSocket turn is recorded from its request
+and final event, however many frames are in between.
+
+Only a request that runs a model creates spend. Retrieving or cancelling a
+stored response returns the usage its creation was charged for, so those are
+recorded with no usage and basis `not_applicable`. This leaves a gap for OpenAI
+background responses (`background: true`) and OpenAI batches: the creating
+request returns no usage and is `unknown`, and the later retrieval is not
+charged. Nothing in this repository uses either through the gateway.
 
 ## Admin API
 
@@ -129,8 +159,38 @@ amount. `provider_reported` comes from the provider, `catalog` uses the rate
 catalog, and `recorded` preserves a cost supplied by a trace import.
 `api_equivalent` is a comparison at a published standard API rate, and
 `cost_basis_model` identifies the rate used. `unknown` means cost was
-unavailable. Older records can omit the basis. Both spend endpoints expose
+unavailable. Spend events also use `not_applicable` when no cost was expected:
+the request failed without usage, or the endpoint does not run a model. The trace
+index stores no basis for those. Older records can omit the basis. Both spend endpoints expose
 `unpriced_request_count` so consumers can identify partial totals.
+
+Catalog prices depend on the model's modality:
+
+| Modality           | Priced by                                                                                        |
+| ------------------ | ------------------------------------------------------------------------------------------------ |
+| `text`             | Tokens. Decisions pay for input only. OpenAI cache writes are part of input; Anthropic's are not |
+| `image`            | Finished images in the response, plus input tokens                                               |
+| `audio_duration`   | Seconds in the response, else measured from a WAV or MP3 upload                                  |
+| `audio_generation` | Characters submitted, or tokens when the response reports them                                   |
+| `free`             | $0 with basis `catalog`                                                                          |
+
+A speech response sent as plain audio carries no token counts, so a model priced
+by token is `unknown` unless the client streams events.
+
+OpenAI gives eligible organizations free daily tokens on traffic they share with
+it, and [those tokens do not appear as a cost](https://help.openai.com/en/articles/10306912-sharing-feedback-evaluation-and-fine-tuning-data-and-api-inputs-and-outputs-with-openai);
+tool use is not included. A response whose service tier is `incentivized-tier`
+(or `incentivized`) is recorded that way: `cost_usd` excludes its tokens,
+`gross_catalog_cost_usd` keeps the catalog price, and
+`complimentary_discount_usd` is the difference. That tier name comes from
+OpenAI's Usage API. OpenAI does not document it as a value in responses, so free
+traffic may arrive as `default` and be recorded at full price.
+
+A service tier with no multiplier in the catalog is priced at the standard rate,
+so it still counts against budgets. The gateway logs a warning and increments
+`gateway_llm_tier_rate_missing_total`, and `service_tier` keeps the tier it saw.
+Until the catalog has a multiplier for that model and tier, the fallback
+understates a tier dearer than standard and overstates a cheaper one.
 
 Muse Code's `muse-wonder-1.0-contributor` gets an API-equivalent estimate from
 the Standard `muse-wonder-1.0` rates. Meta publishes $4 per million uncached

@@ -1223,6 +1223,7 @@ dependencies = [
  "http-body-util",
  "hyper",
  "hyper-util",
+ "memchr",
  "prometheus-client",
  "rcgen",
  "regex",

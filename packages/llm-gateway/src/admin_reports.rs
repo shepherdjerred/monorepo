@@ -100,8 +100,8 @@ mod tests {
     use crate::admin::tests::{test_admin_config, test_catalog};
     use crate::db::MemoryStore;
     use crate::types::{
-        BillingMode, DailySpendRow, GatewayStore, NormalizedUsage, Provider, SpendEventRecord,
-        TraceQuery,
+        BillingMode, DailySpendRow, GatewayStore, NormalizedUsage, Provider, SpendEventDetails,
+        SpendEventRecord, TraceQuery,
     };
     use serde_json::json;
     use tokio::net::TcpListener;
@@ -152,6 +152,7 @@ mod tests {
             agent_key: None,
             session_id: None,
             trace_id: None,
+            details: SpendEventDetails::default(),
         })
     }
 

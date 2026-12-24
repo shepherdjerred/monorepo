@@ -1,14 +1,16 @@
 mod dispatch;
+mod labels;
 
 use crate::archive::ArchiveClient;
 use crate::config::GatewayConfig;
 use crate::otel::OtlpTraceExporter;
 use crate::types::{
-    AgyQuotaResponse, CapturedTurn, GatewayError, GatewayStore, Provider, QuotaSnapshot,
-    TelemetrySink,
+    AgyQuotaResponse, BudgetPeriod, CapturedTurn, CostBasis, GatewayError, GatewayStore, Provider,
+    QuotaSnapshot, RejectionReason, TelemetrySink,
 };
 use async_trait::async_trait;
 use dispatch::dispatch_event;
+use labels::{LabelLimiter, non_empty_label};
 use prometheus_client::encoding::EncodeLabelSet;
 use prometheus_client::encoding::prometheus_text::encode;
 use prometheus_client::metrics::counter::Counter;
@@ -66,6 +68,20 @@ pub struct BudgetRejectedLabels {
     pub reason: String,
 }
 
+#[derive(Clone, Debug, Hash, PartialEq, Eq, EncodeLabelSet)]
+pub struct SoftLimitLabels {
+    pub provider: String,
+    pub caller: String,
+    pub period: String,
+}
+
+#[derive(Clone, Debug, Hash, PartialEq, Eq, EncodeLabelSet)]
+pub struct TierLabels {
+    pub provider: String,
+    pub model: String,
+    pub tier: String,
+}
+
 #[derive(Debug)]
 pub struct GatewayMetrics {
     registry: Registry,
@@ -77,6 +93,13 @@ pub struct GatewayMetrics {
     quota_reset_timestamp_seconds: Family<QuotaLabels, Gauge<f64, AtomicU64>>,
     agy_quota_responses: Family<AgyQuotaResponse, Counter>,
     budget_rejected: Family<BudgetRejectedLabels, Counter>,
+    ttft_seconds: Family<TurnDimensionLabels, Histogram>,
+    unpriced_requests: Family<TurnDimensionLabels, Counter>,
+    tier_rate_missing: Family<TierLabels, Counter>,
+    soft_limit_exceeded: Family<SoftLimitLabels, Counter>,
+    models: LabelLimiter,
+    callers: LabelLimiter,
+    tiers: LabelLimiter,
 }
 
 impl Default for GatewayMetrics {
@@ -101,6 +124,12 @@ impl GatewayMetrics {
         let quota_reset_timestamp_seconds = Family::<QuotaLabels, Gauge<f64, AtomicU64>>::default();
         let agy_quota_responses = Family::<AgyQuotaResponse, Counter>::default();
         let budget_rejected = Family::<BudgetRejectedLabels, Counter>::default();
+        let ttft_seconds = Family::<TurnDimensionLabels, Histogram>::new_with_constructor(|| {
+            Histogram::new(DURATION_BUCKETS)
+        });
+        let unpriced_requests = Family::<TurnDimensionLabels, Counter>::default();
+        let tier_rate_missing = Family::<TierLabels, Counter>::default();
+        let soft_limit_exceeded = Family::<SoftLimitLabels, Counter>::default();
 
         registry.register(
             "gateway_llm_requests",
@@ -142,6 +171,26 @@ impl GatewayMetrics {
             "Total requests rejected by budget or policy checks",
             budget_rejected.clone(),
         );
+        registry.register(
+            "gateway_llm_ttft_seconds",
+            "Time from request to first streamed output in seconds",
+            ttft_seconds.clone(),
+        );
+        registry.register(
+            "gateway_llm_unpriced_requests",
+            "Total LLM requests that should have a cost but could not be priced",
+            unpriced_requests.clone(),
+        );
+        registry.register(
+            "gateway_llm_tier_rate_missing",
+            "Total LLM requests priced at the standard rate because their service tier has no multiplier",
+            tier_rate_missing.clone(),
+        );
+        registry.register(
+            "gateway_budget_soft_limit_exceeded",
+            "Total requests admitted while a budget soft limit was exceeded",
+            soft_limit_exceeded.clone(),
+        );
 
         Self {
             registry,
@@ -153,14 +202,22 @@ impl GatewayMetrics {
             quota_reset_timestamp_seconds,
             agy_quota_responses,
             budget_rejected,
+            ttft_seconds,
+            unpriced_requests,
+            tier_rate_missing,
+            soft_limit_exceeded,
+            models: LabelLimiter::default(),
+            callers: LabelLimiter::default(),
+            tiers: LabelLimiter::default(),
         }
     }
 
     pub fn record_turn(&self, turn: &CapturedTurn) {
         let provider = turn.provider.as_str().to_owned();
-        let model = non_empty_label(&turn.model);
+        // A mistyped or invented model fails upstream, so only a successful one earns a label.
+        let model = self.models.bound(&turn.model, turn.status_code < 400);
         let billing_mode = turn.billing_mode.as_str().to_owned();
-        let caller = non_empty_label(&turn.caller.caller);
+        let caller = self.callers.bound(&turn.caller.caller, true);
         let status = turn.status_code.to_string();
 
         self.requests
@@ -184,6 +241,26 @@ impl GatewayMetrics {
         self.request_duration_seconds
             .get_or_create(&dims)
             .observe(duration_secs);
+
+        if let Some(ttft_ms) = turn.ttft_ms {
+            self.ttft_seconds
+                .get_or_create(&dims)
+                .observe((ttft_ms as f64) / 1000.0);
+        }
+        if turn.effective_cost_basis() == CostBasis::Unknown {
+            self.unpriced_requests.get_or_create(&dims).inc();
+        }
+
+        if turn.tier_rate_missing {
+            let tier = turn.usage.service_tier.as_deref().unwrap_or_default();
+            self.tier_rate_missing
+                .get_or_create(&TierLabels {
+                    provider,
+                    model,
+                    tier: self.tiers.bound(tier, true),
+                })
+                .inc();
+        }
 
         self.record_token_count(&dims, "input", turn.usage.input_tokens);
         self.record_token_count(&dims, "cached_input", turn.usage.cached_input_tokens);
@@ -224,12 +301,32 @@ impl GatewayMetrics {
         }
     }
 
-    pub fn record_budget_rejected(&self, caller: &str, provider: Provider, reason: &str) {
+    pub fn record_budget_rejected(
+        &self,
+        caller: &str,
+        provider: Provider,
+        reason: RejectionReason,
+    ) {
         self.budget_rejected
             .get_or_create(&BudgetRejectedLabels {
                 provider: provider.as_str().to_owned(),
-                caller: non_empty_label(caller),
-                reason: non_empty_label(reason),
+                caller: self.callers.bound(caller, true),
+                reason: reason.as_str().to_owned(),
+            })
+            .inc();
+    }
+
+    pub fn record_soft_limit_exceeded(
+        &self,
+        caller: &str,
+        provider: Provider,
+        period: BudgetPeriod,
+    ) {
+        self.soft_limit_exceeded
+            .get_or_create(&SoftLimitLabels {
+                provider: provider.as_str().to_owned(),
+                caller: self.callers.bound(caller, true),
+                period: period.as_str().to_owned(),
             })
             .inc();
     }
@@ -266,11 +363,6 @@ impl GatewayMetrics {
 pub enum TelemetryEvent {
     Turn(Box<CapturedTurn>),
     Quota(QuotaSnapshot),
-    BudgetRejected {
-        caller: String,
-        provider: Provider,
-        reason: String,
-    },
 }
 
 pub struct TelemetryPipeline {
@@ -380,181 +472,21 @@ impl TelemetrySink for TelemetryPipeline {
         self.metrics.record_agy_quota_response(response);
     }
 
-    async fn record_budget_rejected(&self, caller: &str, provider: Provider, reason: &str) {
+    async fn record_budget_rejected(
+        &self,
+        caller: &str,
+        provider: Provider,
+        reason: RejectionReason,
+    ) {
         self.metrics
             .record_budget_rejected(caller, provider, reason);
-        if let Err(err) = self.sender.try_send(TelemetryEvent::BudgetRejected {
-            caller: caller.to_owned(),
-            provider,
-            reason: reason.to_owned(),
-        }) {
-            tracing::warn!(error = %err, "telemetry queue full or closed; dropping budget rejection event");
-        }
     }
-}
 
-fn non_empty_label(raw: &str) -> String {
-    let trimmed = raw.trim();
-    if trimmed.is_empty() {
-        "unknown".to_owned()
-    } else {
-        trimmed.to_owned()
+    fn record_soft_limit_exceeded(&self, caller: &str, provider: Provider, period: BudgetPeriod) {
+        self.metrics
+            .record_soft_limit_exceeded(caller, provider, period);
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::archive::ArchiveConfig;
-    use crate::db::MemoryStore;
-    use crate::types::{BillingMode, CallerContext, NormalizedUsage, QuotaWindow, TraceQuery};
-    use chrono::{TimeZone, Utc};
-    use serde_json::json;
-    use std::collections::HashMap;
-
-    #[test]
-    fn renders_all_seven_prometheus_metrics_with_bounded_labels()
-    -> Result<(), Box<dyn std::error::Error>> {
-        let metrics = GatewayMetrics::new();
-        let ts = Utc
-            .with_ymd_and_hms(2026, 12, 16, 6, 3, 16)
-            .single()
-            .ok_or("invalid timestamp")?;
-
-        let turn = CapturedTurn {
-            trace_id: "0123456789abcdef0123456789abcdef".to_owned(),
-            span_id: "0123456789abcdef".to_owned(),
-            parent_span_id: None,
-            billing_mode: BillingMode::Api,
-            provider: Provider::Openai,
-            model: "gpt-4o".to_owned(),
-            response_model: None,
-            operation: "chat".to_owned(),
-            endpoint: "/v1/chat/completions".to_owned(),
-            caller: CallerContext {
-                caller: "scout-backend".to_owned(),
-                workload: "summary".to_owned(),
-                host: "karpathy".to_owned(),
-                session_id: Some("unbounded-session-999".to_owned()),
-                ..Default::default()
-            },
-            status_code: 200,
-            duration_ms: 450,
-            usage: NormalizedUsage {
-                input_tokens: 100,
-                cached_input_tokens: 20,
-                output_tokens: 50,
-                ..Default::default()
-            },
-            catalog_cost_usd: Some(0.0025),
-            cost_basis: None,
-            cost_basis_model: None,
-            request_headers: HashMap::new(),
-            response_headers: HashMap::new(),
-            request_body: json!({}),
-            response_body: json!({}),
-            started_at: ts,
-            ended_at: ts,
-        };
-
-        metrics.record_turn(&turn);
-        metrics.record_quota(&QuotaSnapshot {
-            provider: Provider::Anthropic.into(),
-            account_key: "default".to_owned(),
-            source_cli: "claude".to_owned(),
-            host: "macbook".to_owned(),
-            plan_tier: Some("max".to_owned()),
-            credits_balance: None,
-            windows: vec![QuotaWindow {
-                window_id: "5h".to_owned(),
-                window_label: "5-hour".to_owned(),
-                window_kind: "rolling".to_owned(),
-                used_percent: 42.5,
-                resets_at: Some(ts),
-            }],
-            captured_at: ts,
-        });
-        metrics.record_budget_rejected("scout-backend", Provider::Openai, "hard_limit");
-
-        let output = metrics.render_metrics()?;
-        assert!(output.contains("gateway_llm_requests_total"));
-        assert!(output.contains("gateway_llm_request_duration_seconds"));
-        assert!(output.contains("gateway_llm_tokens_total"));
-        assert!(output.contains("gateway_llm_cost_usd_total"));
-        assert!(output.contains("gateway_subscription_quota_used_ratio"));
-        assert!(output.contains("gateway_subscription_quota_reset_timestamp_seconds"));
-        assert!(output.contains("gateway_budget_rejected_total"));
-        assert!(!output.contains("unbounded-session-999"));
-        assert!(!output.contains("0123456789abcdef0123456789abcdef"));
-        assert!(output.contains("0.425"));
-        Ok(())
-    }
-
-    #[tokio::test]
-    async fn telemetry_pipeline_persists_archive_and_quota()
-    -> Result<(), Box<dyn std::error::Error>> {
-        let store = Arc::new(MemoryStore::new());
-        let archive = ArchiveClient::new(ArchiveConfig {
-            endpoint: None,
-            bucket: "llm-archive".to_owned(),
-            access_key: None,
-            secret_key: None,
-            region: "us-east-1".to_owned(),
-            extra_secrets: Vec::new(),
-        })?;
-        let otlp = OtlpTraceExporter::new(None, "llm-gateway".to_owned(), Vec::new())?;
-        let pipeline = TelemetryPipeline::new(store.clone(), archive, otlp);
-
-        let ts = Utc
-            .with_ymd_and_hms(2026, 12, 16, 6, 3, 16)
-            .single()
-            .ok_or("invalid timestamp")?;
-        let turn = CapturedTurn {
-            trace_id: "0123456789abcdef0123456789abcdef".to_owned(),
-            span_id: "0123456789abcdef".to_owned(),
-            parent_span_id: None,
-            billing_mode: BillingMode::Subscription,
-            provider: Provider::Anthropic,
-            model: "claude-sonnet-4-6".to_owned(),
-            response_model: None,
-            operation: "chat".to_owned(),
-            endpoint: "/v1/messages".to_owned(),
-            caller: CallerContext {
-                caller: "codex".to_owned(),
-                workload: "coding".to_owned(),
-                host: "karpathy".to_owned(),
-                ..Default::default()
-            },
-            status_code: 200,
-            duration_ms: 1200,
-            usage: NormalizedUsage {
-                input_tokens: 200,
-                output_tokens: 100,
-                ..Default::default()
-            },
-            catalog_cost_usd: Some(0.01),
-            cost_basis: None,
-            cost_basis_model: None,
-            request_headers: HashMap::new(),
-            response_headers: HashMap::new(),
-            request_body: json!({"messages": [{"role": "user", "content": "hi"}]}),
-            response_body: json!({"content": [{"type": "text", "text": "hello"}]}),
-            started_at: ts,
-            ended_at: ts,
-        };
-
-        pipeline.record_turn(turn.clone()).await;
-        pipeline
-            .process_event_now(TelemetryEvent::Turn(Box::new(turn)))
-            .await;
-
-        let traces = store.query_traces(TraceQuery::default()).await?;
-        assert_eq!(traces.len(), 1);
-        assert_eq!(traces[0].archive_bucket, "llm-archive");
-
-        let rendered = pipeline.render_metrics()?;
-        assert!(rendered.contains("gateway_llm_requests_total"));
-        pipeline.abort_worker().await;
-        Ok(())
-    }
-}
+mod tests;

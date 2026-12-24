@@ -5,6 +5,9 @@ use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::Path;
 
+mod modality;
+pub use modality::{AudioDurationPricing, AudioGenerationPricing, ImagePricing};
+
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LongContextSurcharge {
@@ -53,28 +56,10 @@ pub struct TextPricing {
 }
 
 #[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AudioDurationPricing {
-    pub per_hour_usd: f64,
-    pub min_billable_seconds: Option<f64>,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AudioGenerationPricing {
-    pub per_million_input_chars: Option<f64>,
-    pub audio_output_per_million_tokens: Option<f64>,
-    pub text_input_per_million_tokens: Option<f64>,
-}
-
-#[derive(Debug, Clone, Deserialize)]
 #[serde(tag = "modality", rename_all = "snake_case")]
 pub enum ModelPricing {
     Text(Box<TextPricing>),
-    Image {
-        #[serde(flatten)]
-        _extra: serde_json::Value,
-    },
+    Image(ImagePricing),
     AudioDuration(AudioDurationPricing),
     AudioGeneration(AudioGenerationPricing),
     Free,
@@ -113,11 +98,19 @@ pub struct ModelCatalog {
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct PricedCost<'a> {
     pub usd: f64,
+    /// Price before a complimentary tier's discount. `None` for a cost the provider reported.
+    pub gross_usd: Option<f64>,
     pub basis: CostBasis,
     pub basis_model: Option<&'a str>,
+    /// The standard rate stood in for a service tier the catalog has no multiplier for.
+    pub tier_rate_missing: bool,
 }
 
 impl<'a> PricedCost<'a> {
+    pub(crate) fn discount_usd(&self) -> f64 {
+        self.gross_usd.map_or(0.0, |gross| gross - self.usd)
+    }
+
     pub(crate) fn with_api_equivalent_model(mut self, model: &'a str) -> Self {
         if self.basis == CostBasis::Catalog {
             self.basis = CostBasis::ApiEquivalent;
@@ -224,34 +217,64 @@ impl ModelCatalog {
         &entry.pricing
     }
 
+    /// Whether the catalog price is an API equivalent rather than what this model is billed.
+    fn is_equivalent_only(&self, model_id: &str) -> bool {
+        self.pricing_entry(model_id)
+            .is_some_and(|entry| entry.api_equivalent_model.is_some())
+    }
+
+    /// Whether `usage` names a service tier this model has no multiplier for.
+    pub(crate) fn lacks_tier_rate(
+        &self,
+        model_id: &str,
+        usage: &NormalizedUsage,
+        at: DateTime<Utc>,
+    ) -> bool {
+        self.pricing_entry(model_id).is_some_and(|entry| {
+            matches!(self.resolve_pricing(entry, at), ModelPricing::Text(text)
+                if text.tier_multiplier(usage.service_tier.as_deref()).is_none())
+        })
+    }
+
+    fn is_free(&self, model_id: &str, at: DateTime<Utc>) -> bool {
+        self.pricing_entry(model_id)
+            .is_some_and(|entry| matches!(self.resolve_pricing(entry, at), ModelPricing::Free))
+    }
+
     pub(crate) fn price_usage(
         &self,
         model_id: &str,
         usage: &NormalizedUsage,
         at: DateTime<Utc>,
     ) -> Option<PricedCost<'_>> {
-        if let Some(usd) = usage.provider_reported_cost_usd {
-            return Some(PricedCost {
-                usd,
-                basis: CostBasis::ProviderReported,
-                basis_model: None,
-            });
-        }
-        let entry = self.pricing_entry(model_id)?;
-        if entry.api_equivalent_model.is_some() {
+        let basis = if usage.provider_reported_cost_usd.is_some() {
+            CostBasis::ProviderReported
+        } else if self.is_equivalent_only(model_id) {
             return None;
-        }
-        let usd = if matches!(self.resolve_pricing(entry, at), ModelPricing::Free) {
-            0.0
-        } else if usage.has_priceable_usage() {
-            self.compute_cost_usd(model_id, usage, at)?
+        } else if usage.has_priceable_usage() || self.is_free(model_id, at) {
+            CostBasis::Catalog
         } else {
             return None;
         };
+        let usd = self.compute_cost_usd(model_id, usage, at)?;
+        let gross_usd = match basis {
+            CostBasis::ProviderReported => None,
+            _ if is_complimentary(usage) => {
+                let charged = NormalizedUsage {
+                    service_tier: None,
+                    ..usage.clone()
+                };
+                self.compute_cost_usd(model_id, &charged, at)
+            }
+            _ => Some(usd),
+        };
         Some(PricedCost {
             usd,
-            basis: CostBasis::Catalog,
+            gross_usd,
+            basis,
             basis_model: None,
+            tier_rate_missing: basis == CostBasis::Catalog
+                && self.lacks_tier_rate(model_id, usage, at),
         })
     }
 
@@ -268,20 +291,16 @@ impl ModelCatalog {
         let entry = self.pricing_entry(model_id)?;
         let pricing = match self.resolve_pricing(entry, at) {
             ModelPricing::Text(text) => text,
+            ModelPricing::Image(image) => return Some(image.cost_usd(usage)),
+            ModelPricing::AudioDuration(audio) => return audio.cost_usd(usage),
+            ModelPricing::AudioGeneration(audio) => return audio.cost_usd(usage),
             ModelPricing::Free => return Some(0.0),
-            ModelPricing::Image { .. }
-            | ModelPricing::AudioDuration(_)
-            | ModelPricing::AudioGeneration(_) => return None,
         };
 
-        let tier_multiplier = match usage.service_tier.as_deref() {
-            None | Some("standard") | Some("default") | Some("auto") => 1.0,
-            Some("incentivized-tier") | Some("incentivized") => *pricing
-                .service_tier_multipliers
-                .as_ref()?
-                .get("incentivized")?,
-            Some(tier) => *pricing.service_tier_multipliers.as_ref()?.get(tier)?,
-        };
+        // A tier the catalog does not know still costs something, so it must reach the budget.
+        let tier_multiplier = pricing
+            .tier_multiplier(usage.service_tier.as_deref())
+            .unwrap_or(1.0);
 
         let tool_cost = if usage.web_search_requests == 0 {
             0.0
@@ -340,8 +359,17 @@ impl ModelCatalog {
         let text_output = usage
             .output_tokens
             .saturating_sub(usage.audio_output_tokens);
-        let uncached_input = text_input.saturating_sub(text_cached_input);
-        let billed_input_tokens = usage.input_tokens + usage.cache_read_tokens + write_tokens;
+        // OpenAI counts cache writes within the input total; Anthropic reports them beside it.
+        let (writes_within_input, writes_beside_input) = if entry.provider == Provider::Openai {
+            (write_tokens, 0)
+        } else {
+            (0, write_tokens)
+        };
+        let uncached_input = text_input
+            .saturating_sub(text_cached_input)
+            .saturating_sub(writes_within_input);
+        let billed_input_tokens =
+            usage.input_tokens + usage.cache_read_tokens + writes_beside_input;
 
         let (input_mult, output_mult) = match &pricing.long_context_surcharge {
             Some(surcharge) if billed_input_tokens > surcharge.threshold_input_tokens => {
@@ -358,13 +386,38 @@ impl ModelCatalog {
             * input_mult
             + ((text_output as f64) * pricing.output + audio.output) * output_mult;
 
-        // The complimentary tier covers tokens only; tool fees are still billed.
-        let tool_multiplier = match usage.service_tier.as_deref() {
-            Some("incentivized-tier" | "incentivized") => 1.0,
-            _ => tier_multiplier,
+        // The complimentary tier covers tokens; tool fees are still charged.
+        let tool_multiplier = if is_complimentary(usage) {
+            1.0
+        } else {
+            tier_multiplier
         };
         Some(token_cost / 1_000_000.0 * tier_multiplier + tool_cost * tool_multiplier)
     }
+}
+
+impl TextPricing {
+    /// `None` when the catalog has no multiplier for `tier`.
+    fn tier_multiplier(&self, tier: Option<&str>) -> Option<f64> {
+        match tier {
+            None | Some("standard" | "default" | "auto" | "on_demand") => Some(1.0),
+            Some(tier) if COMPLIMENTARY_TIERS.contains(&tier) => Some(0.0),
+            Some(tier) => self.service_tier_multipliers.as_ref()?.get(tier).copied(),
+        }
+    }
+}
+
+/// OpenAI's free daily tokens for shared traffic. Its help centre says they do not appear as a cost
+/// and that tool use is not included. `incentivized-tier` is how its Usage API labelled them; its
+/// API reference does not list either name as a response tier, so a response may never carry one.
+/// <https://help.openai.com/en/articles/10306912>
+const COMPLIMENTARY_TIERS: [&str; 2] = ["incentivized-tier", "incentivized"];
+
+fn is_complimentary(usage: &NormalizedUsage) -> bool {
+    usage
+        .service_tier
+        .as_deref()
+        .is_some_and(|tier| COMPLIMENTARY_TIERS.contains(&tier))
 }
 
 /// Unscaled (per-1M) audio token cost for a turn.

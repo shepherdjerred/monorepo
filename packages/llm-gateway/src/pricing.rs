@@ -2,14 +2,19 @@
 
 use crate::catalog::{ModelCatalog, PricedCost};
 use crate::parsers::price_subscription_usage;
-use crate::types::{CapturedTurn, GatewayError, NormalizedUsage, Provider, SpendEventRecord};
+use crate::types::{
+    CapturedTurn, GatewayError, NormalizedUsage, Provider, SpendEventDetails, SpendEventRecord,
+};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum CostBasis {
+    /// The turn should have a price and none could be established.
     Unknown,
+    /// Nothing was generated: the request failed, or the endpoint does not run a model.
+    NotApplicable,
     Catalog,
     ProviderReported,
     ApiEquivalent,
@@ -21,6 +26,7 @@ impl CostBasis {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Unknown => "unknown",
+            Self::NotApplicable => "not_applicable",
             Self::Catalog => "catalog",
             Self::ProviderReported => "provider_reported",
             Self::ApiEquivalent => "api_equivalent",
@@ -31,6 +37,7 @@ impl CostBasis {
     pub(crate) fn parse_stored(raw: &str) -> Result<Self, GatewayError> {
         match raw {
             "unknown" => Ok(Self::Unknown),
+            "not_applicable" => Ok(Self::NotApplicable),
             "catalog" => Ok(Self::Catalog),
             "provider_reported" => Ok(Self::ProviderReported),
             "api_equivalent" => Ok(Self::ApiEquivalent),
@@ -43,6 +50,15 @@ impl CostBasis {
 }
 
 impl NormalizedUsage {
+    /// The usage a decision is charged for: its input, since decisions have no output price.
+    pub(crate) fn without_output(&self) -> Self {
+        Self {
+            output_tokens: 0,
+            audio_output_tokens: 0,
+            ..self.clone()
+        }
+    }
+
     pub(crate) fn has_priceable_usage(&self) -> bool {
         [
             self.input_tokens,
@@ -56,9 +72,12 @@ impl NormalizedUsage {
             self.cached_audio_input_tokens,
             self.audio_output_tokens,
             self.web_search_requests,
+            self.input_chars,
+            self.image_count,
         ]
         .into_iter()
         .any(|count| count > 0)
+            || self.audio_duration_seconds.is_some()
     }
 }
 
@@ -86,11 +105,26 @@ impl CapturedTurn {
         if self.catalog_cost_usd.is_none()
             && let Some(price) = catalog.and_then(|catalog| price_subscription_turn(catalog, self))
         {
-            self.catalog_cost_usd = Some(price.usd);
-            self.cost_basis_model = price.basis_model.map(str::to_owned);
-            self.cost_basis = Some(price.basis);
+            self.apply_price(price);
         }
         self.cost_basis = Some(self.effective_cost_basis());
+    }
+
+    pub(crate) fn apply_price(&mut self, price: PricedCost<'_>) {
+        self.catalog_cost_usd = Some(price.usd);
+        self.gross_catalog_cost_usd = price.gross_usd;
+        self.complimentary_discount_usd = price.discount_usd();
+        self.cost_basis_model = price.basis_model.map(str::to_owned);
+        self.cost_basis = Some(price.basis);
+        self.tier_rate_missing = price.tier_rate_missing;
+        if price.tier_rate_missing {
+            tracing::warn!(
+                provider = self.provider.as_str(),
+                model = self.response_model.as_deref().unwrap_or(&self.model),
+                service_tier = self.usage.service_tier.as_deref().unwrap_or_default(),
+                "no catalog multiplier for this service tier; priced at the standard rate"
+            );
+        }
     }
 
     pub(crate) fn spend_event(&self, model: &str) -> SpendEventRecord {
@@ -113,6 +147,17 @@ impl CapturedTurn {
             agent_key: self.caller.agent_key.clone(),
             session_id: self.caller.session_id.clone(),
             trace_id: Some(self.trace_id.clone()),
+            details: self.spend_details(),
+        }
+    }
+
+    pub(crate) fn spend_details(&self) -> SpendEventDetails {
+        SpendEventDetails {
+            response_model: self.response_model.clone(),
+            ttft_ms: self.ttft_ms,
+            cost_basis_model: self.cost_basis_model.clone(),
+            gross_catalog_cost_usd: self.gross_catalog_cost_usd,
+            complimentary_discount_usd: self.complimentary_discount_usd,
         }
     }
 
@@ -128,6 +173,8 @@ impl CapturedTurn {
                 CostBasis::ProviderReported
             } else if self.catalog_cost_usd.is_some() {
                 CostBasis::Catalog
+            } else if self.status_code >= 400 && !self.usage.has_priceable_usage() {
+                CostBasis::NotApplicable
             } else {
                 CostBasis::Unknown
             }

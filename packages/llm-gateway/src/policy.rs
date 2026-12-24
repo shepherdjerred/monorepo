@@ -1,6 +1,6 @@
 use crate::types::{
-    BudgetPeriod, GatewayError, GatewayStore, KillSwitch, KillSwitchScope, Provider,
-    VirtualKeyRecord,
+    BudgetPeriod, GatewayError, GatewayStore, KillSwitch, KillSwitchScope, PolicyRejection,
+    Provider, RejectionReason, VirtualKeyRecord,
 };
 use chrono::{DateTime, Datelike, Duration as ChronoDuration, Utc};
 use std::collections::{HashMap, VecDeque};
@@ -17,7 +17,8 @@ pub struct PolicyDecision {
     pub provider: Provider,
     pub model: Option<String>,
     pub alias_applied: Option<String>,
-    pub soft_budget_warnings: Vec<String>,
+    /// Budget periods whose soft limit is reached. The request still proceeds.
+    pub soft_limits_exceeded: Vec<BudgetPeriod>,
 }
 
 /// Evaluates kill-switches, logical model aliases, key ACLs, budgets, and sliding-window rate limits.
@@ -43,12 +44,15 @@ impl PolicyEngine {
         provider: Provider,
         requested_model: Option<&str>,
         estimated_tokens: u64,
-    ) -> Result<PolicyDecision, GatewayError> {
+    ) -> Result<PolicyDecision, PolicyRejection> {
         if !key.enabled || key.revoked_at.is_some() {
-            return Err(GatewayError::Forbidden(format!(
-                "virtual key '{}' is disabled or revoked",
-                key.name
-            )));
+            return Err(PolicyRejection::new(
+                RejectionReason::KeyDisabled,
+                GatewayError::Forbidden(format!(
+                    "virtual key '{}' is disabled or revoked",
+                    key.name
+                )),
+            ));
         }
 
         let kill_switches = self.store.list_kill_switches().await?;
@@ -72,7 +76,7 @@ impl PolicyEngine {
             resolved_model.as_deref(),
         )?;
 
-        let soft_budget_warnings = self.check_budgets(key).await?;
+        let soft_limits_exceeded = self.check_budgets(key).await?;
         self.check_and_record_rate_limit(key, estimated_tokens)
             .await?;
 
@@ -80,7 +84,7 @@ impl PolicyEngine {
             provider: resolved_provider,
             model: resolved_model,
             alias_applied,
-            soft_budget_warnings,
+            soft_limits_exceeded,
         })
     }
 
@@ -108,50 +112,49 @@ impl PolicyEngine {
         Ok((route_provider, Some(model_name.to_owned()), None))
     }
 
-    async fn check_budgets(&self, key: &VirtualKeyRecord) -> Result<Vec<String>, GatewayError> {
+    async fn check_budgets(
+        &self,
+        key: &VirtualKeyRecord,
+    ) -> Result<Vec<BudgetPeriod>, PolicyRejection> {
         let budgets = self.store.list_budgets(Some(key.id)).await?;
         if budgets.is_empty() {
             return Ok(Vec::new());
         }
 
         let now = Utc::now();
-        let mut warnings = Vec::new();
+        let mut soft_limits_exceeded = Vec::new();
 
         for budget in budgets {
             let since = period_start_utc(budget.period, now);
             let spent = self.store.budget_debit_since(key.id, since).await?;
             if spent >= budget.hard_limit_usd {
-                return Err(GatewayError::BudgetExceeded(format!(
-                    "{} budget hard limit (${:.4}) reached for key '{}' (spent ${:.4})",
-                    budget.period.as_str(),
-                    budget.hard_limit_usd,
-                    key.name,
-                    spent
-                )));
+                return Err(PolicyRejection::new(
+                    budget.period.into(),
+                    GatewayError::BudgetExceeded(format!(
+                        "{} budget hard limit (${:.4}) reached for key '{}' (spent ${:.4})",
+                        budget.period.as_str(),
+                        budget.hard_limit_usd,
+                        key.name,
+                        spent
+                    )),
+                ));
             }
             if let Some(soft) = budget.soft_limit_usd
                 && spent >= soft
             {
-                let msg = format!(
-                    "{} budget soft limit (${:.4}) reached for key '{}' (spent ${:.4})",
-                    budget.period.as_str(),
-                    soft,
-                    key.name,
-                    spent
-                );
                 tracing::warn!(virtual_key = %key.name, period = budget.period.as_str(), spent_usd = spent, soft_limit_usd = soft, "soft budget threshold reached");
-                warnings.push(msg);
+                soft_limits_exceeded.push(budget.period);
             }
         }
 
-        Ok(warnings)
+        Ok(soft_limits_exceeded)
     }
 
     async fn check_and_record_rate_limit(
         &self,
         key: &VirtualKeyRecord,
         estimated_tokens: u64,
-    ) -> Result<(), GatewayError> {
+    ) -> Result<(), PolicyRejection> {
         if key.rpm_limit.is_none() && key.tpm_limit.is_none() {
             return Ok(());
         }
@@ -170,26 +173,35 @@ impl PolicyEngine {
 
         if let Some(rpm_limit) = key.rpm_limit {
             if rpm_limit <= 0 {
-                return Err(GatewayError::RateLimited(format!(
-                    "RPM limit ({rpm_limit}) exceeded for key '{}'",
-                    key.name
-                )));
+                return Err(PolicyRejection::new(
+                    RejectionReason::RpmLimit,
+                    GatewayError::RateLimited(format!(
+                        "RPM limit ({rpm_limit}) exceeded for key '{}'",
+                        key.name
+                    )),
+                ));
             }
             let max_rpm = usize::try_from(rpm_limit).unwrap_or(usize::MAX);
             if window.len() >= max_rpm {
-                return Err(GatewayError::RateLimited(format!(
-                    "RPM limit ({rpm_limit}/min) exceeded for key '{}'",
-                    key.name
-                )));
+                return Err(PolicyRejection::new(
+                    RejectionReason::RpmLimit,
+                    GatewayError::RateLimited(format!(
+                        "RPM limit ({rpm_limit}/min) exceeded for key '{}'",
+                        key.name
+                    )),
+                ));
             }
         }
 
         if let Some(tpm_limit) = key.tpm_limit {
             if tpm_limit <= 0 {
-                return Err(GatewayError::RateLimited(format!(
-                    "TPM limit ({tpm_limit}) exceeded for key '{}'",
-                    key.name
-                )));
+                return Err(PolicyRejection::new(
+                    RejectionReason::TpmLimit,
+                    GatewayError::RateLimited(format!(
+                        "TPM limit ({tpm_limit}) exceeded for key '{}'",
+                        key.name
+                    )),
+                ));
             }
             let max_tpm = u64::try_from(tpm_limit).unwrap_or(u64::MAX);
             let current_tokens: u64 = window
@@ -199,10 +211,13 @@ impl PolicyEngine {
             if current_tokens >= max_tpm
                 || current_tokens.saturating_add(estimated_tokens) > max_tpm
             {
-                return Err(GatewayError::RateLimited(format!(
-                    "TPM limit ({tpm_limit}/min) exceeded for key '{}'",
-                    key.name
-                )));
+                return Err(PolicyRejection::new(
+                    RejectionReason::TpmLimit,
+                    GatewayError::RateLimited(format!(
+                        "TPM limit ({tpm_limit}/min) exceeded for key '{}'",
+                        key.name
+                    )),
+                ));
             }
         }
 
@@ -214,21 +229,24 @@ impl PolicyEngine {
 fn check_global_and_key_kill_switches(
     switches: &[KillSwitch],
     key: &VirtualKeyRecord,
-) -> Result<(), GatewayError> {
+) -> Result<(), PolicyRejection> {
     let key_id_str = key.id.to_string();
     for ks in switches.iter().filter(|k| k.active) {
         match ks.scope {
             KillSwitchScope::Global => {
-                return Err(GatewayError::KillSwitched(format!(
-                    "global kill switch active: {}",
-                    ks.reason
-                )));
+                return Err(PolicyRejection::new(
+                    RejectionReason::KillSwitch,
+                    GatewayError::KillSwitched(format!("global kill switch active: {}", ks.reason)),
+                ));
             }
             KillSwitchScope::VirtualKey if ks.target == key_id_str || ks.target == key.name => {
-                return Err(GatewayError::KillSwitched(format!(
-                    "virtual key '{}' kill-switched: {}",
-                    key.name, ks.reason
-                )));
+                return Err(PolicyRejection::new(
+                    RejectionReason::KillSwitch,
+                    GatewayError::KillSwitched(format!(
+                        "virtual key '{}' kill-switched: {}",
+                        key.name, ks.reason
+                    )),
+                ));
             }
             _ => {}
         }
@@ -242,28 +260,34 @@ fn check_provider_and_model_kill_switches(
     requested_model: Option<&str>,
     resolved_provider: Provider,
     resolved_model: Option<&str>,
-) -> Result<(), GatewayError> {
+) -> Result<(), PolicyRejection> {
     for ks in switches.iter().filter(|k| k.active) {
         match ks.scope {
             KillSwitchScope::Provider => {
                 if ks.target.eq_ignore_ascii_case(route_provider.as_str())
                     || ks.target.eq_ignore_ascii_case(resolved_provider.as_str())
                 {
-                    return Err(GatewayError::KillSwitched(format!(
-                        "provider '{}' kill-switched: {}",
-                        resolved_provider.as_str(),
-                        ks.reason
-                    )));
+                    return Err(PolicyRejection::new(
+                        RejectionReason::KillSwitch,
+                        GatewayError::KillSwitched(format!(
+                            "provider '{}' kill-switched: {}",
+                            resolved_provider.as_str(),
+                            ks.reason
+                        )),
+                    ));
                 }
             }
             KillSwitchScope::Model => {
                 let matches_req = requested_model.is_some_and(|m| m == ks.target);
                 let matches_res = resolved_model.is_some_and(|m| m == ks.target);
                 if matches_req || matches_res {
-                    return Err(GatewayError::KillSwitched(format!(
-                        "model '{}' kill-switched: {}",
-                        ks.target, ks.reason
-                    )));
+                    return Err(PolicyRejection::new(
+                        RejectionReason::KillSwitch,
+                        GatewayError::KillSwitched(format!(
+                            "model '{}' kill-switched: {}",
+                            ks.target, ks.reason
+                        )),
+                    ));
                 }
             }
             KillSwitchScope::Global | KillSwitchScope::VirtualKey => {}
@@ -277,17 +301,20 @@ fn check_key_permissions(
     resolved_provider: Provider,
     requested_model: Option<&str>,
     resolved_model: Option<&str>,
-) -> Result<(), GatewayError> {
+) -> Result<(), PolicyRejection> {
     if !key.allowed_providers.is_empty() {
         let provider_ok = key.allowed_providers.iter().any(|allowed| {
             allowed == "*" || allowed.eq_ignore_ascii_case(resolved_provider.as_str())
         });
         if !provider_ok {
-            return Err(GatewayError::Forbidden(format!(
-                "virtual key '{}' is not permitted to use provider '{}'",
-                key.name,
-                resolved_provider.as_str()
-            )));
+            return Err(PolicyRejection::new(
+                RejectionReason::ProviderDenied,
+                GatewayError::Forbidden(format!(
+                    "virtual key '{}' is not permitted to use provider '{}'",
+                    key.name,
+                    resolved_provider.as_str()
+                )),
+            ));
         }
     }
 
@@ -299,10 +326,13 @@ fn check_key_permissions(
                 || requested_model.is_some_and(|req| model_matches(pattern, req))
         });
         if !model_ok {
-            return Err(GatewayError::Forbidden(format!(
-                "virtual key '{}' is not permitted to use model '{target_model}'",
-                key.name
-            )));
+            return Err(PolicyRejection::new(
+                RejectionReason::ModelDenied,
+                GatewayError::Forbidden(format!(
+                    "virtual key '{}' is not permitted to use model '{target_model}'",
+                    key.name
+                )),
+            ));
         }
     }
 
@@ -341,164 +371,4 @@ fn period_start_utc(period: BudgetPeriod, now: DateTime<Utc>) -> DateTime<Utc> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::attribution::{NewSpendEvent, build_spend_event};
-    use crate::db::MemoryStore;
-    use crate::types::{
-        BillingMode, CallerContext, CreateVirtualKeyInput, ModelAlias, NormalizedUsage,
-    };
-
-    async fn seed_key(
-        store: &MemoryStore,
-        rpm: Option<i32>,
-        tpm: Option<i32>,
-    ) -> Result<VirtualKeyRecord, GatewayError> {
-        store
-            .create_virtual_key(
-                CreateVirtualKeyInput {
-                    name: "test-key".to_owned(),
-                    workload: "tests".to_owned(),
-                    owner: "jerred".to_owned(),
-                    allowed_providers: vec!["openai".to_owned(), "groq".to_owned()],
-                    allowed_models: vec!["gpt-5".to_owned(), "llama-*".to_owned()],
-                    rpm_limit: rpm,
-                    tpm_limit: tpm,
-                },
-                "gw_11112222".to_owned(),
-                "hash_test".to_owned(),
-            )
-            .await
-    }
-
-    #[tokio::test]
-    async fn resolves_model_alias_and_checks_acl() -> Result<(), GatewayError> {
-        let store = Arc::new(MemoryStore::new());
-        let key = seed_key(&store, None, None).await?;
-        store
-            .upsert_alias(ModelAlias {
-                alias: "fast".to_owned(),
-                target_provider: Provider::Groq.into(),
-                target_model: "llama-3.3-70b".to_owned(),
-                fallback_provider: None,
-                fallback_model: None,
-                enabled: true,
-                updated_at: Utc::now(),
-            })
-            .await?;
-
-        let engine = PolicyEngine::new(store);
-        let decision = engine
-            .evaluate_request(&key, Provider::Openai, Some("fast"), 100)
-            .await?;
-        assert_eq!(decision.provider, Provider::Groq);
-        assert_eq!(decision.model.as_deref(), Some("llama-3.3-70b"));
-        assert_eq!(decision.alias_applied.as_deref(), Some("fast"));
-
-        let denied = engine
-            .evaluate_request(&key, Provider::Anthropic, Some("claude-sonnet-4"), 100)
-            .await;
-        assert!(matches!(denied, Err(GatewayError::Forbidden(_))));
-        Ok(())
-    }
-
-    #[tokio::test]
-    async fn enforces_kill_switches() -> Result<(), GatewayError> {
-        let store = Arc::new(MemoryStore::new());
-        let key = seed_key(&store, None, None).await?;
-        let engine = PolicyEngine::new(store.clone());
-
-        store
-            .upsert_kill_switch(
-                KillSwitchScope::Model,
-                "gpt-5".to_owned(),
-                "incident".to_owned(),
-                true,
-            )
-            .await?;
-
-        let res = engine
-            .evaluate_request(&key, Provider::Openai, Some("gpt-5"), 50)
-            .await;
-        assert!(matches!(res, Err(GatewayError::KillSwitched(_))));
-
-        store
-            .upsert_kill_switch(
-                KillSwitchScope::Model,
-                "gpt-5".to_owned(),
-                "resolved".to_owned(),
-                false,
-            )
-            .await?;
-        engine
-            .evaluate_request(&key, Provider::Openai, Some("gpt-5"), 50)
-            .await?;
-
-        store
-            .upsert_kill_switch(
-                KillSwitchScope::Global,
-                "all".to_owned(),
-                "emergency".to_owned(),
-                true,
-            )
-            .await?;
-        let global_res = engine
-            .evaluate_request(&key, Provider::Openai, Some("gpt-5"), 50)
-            .await;
-        assert!(matches!(global_res, Err(GatewayError::KillSwitched(_))));
-        Ok(())
-    }
-
-    #[tokio::test]
-    async fn enforces_hard_budget_and_rate_limits() -> Result<(), GatewayError> {
-        let store = Arc::new(MemoryStore::new());
-        let key = seed_key(&store, Some(2), Some(500)).await?;
-        store
-            .upsert_budget(key.id, BudgetPeriod::Daily, Some(2.0), 5.0)
-            .await?;
-
-        let engine = PolicyEngine::new(store.clone());
-        let d1 = engine
-            .evaluate_request(&key, Provider::Openai, Some("gpt-5"), 300)
-            .await?;
-        assert!(d1.soft_budget_warnings.is_empty());
-        let tpm_err = engine
-            .evaluate_request(&key, Provider::Openai, Some("gpt-5"), 300)
-            .await;
-        assert!(matches!(tpm_err, Err(GatewayError::RateLimited(_))));
-        engine
-            .evaluate_request(&key, Provider::Openai, Some("gpt-5"), 100)
-            .await?;
-        let rpm_err = engine
-            .evaluate_request(&key, Provider::Openai, Some("gpt-5"), 10)
-            .await;
-        assert!(matches!(rpm_err, Err(GatewayError::RateLimited(_))));
-
-        store
-            .record_spend(build_spend_event(NewSpendEvent {
-                caller: &CallerContext {
-                    virtual_key_id: Some(key.id),
-                    caller: key.name.clone(),
-                    host: "local".to_owned(),
-                    ..Default::default()
-                },
-                trace_id: None,
-                billing_mode: BillingMode::Api,
-                provider: Provider::Openai,
-                model: "gpt-5".to_owned(),
-                usage: NormalizedUsage::default(),
-                cost_usd: 5.50,
-                cost_basis: None,
-                status_code: 200,
-                duration_ms: 40,
-                created_at: Utc::now(),
-            }))
-            .await?;
-
-        let budget_err = PolicyEngine::new(store)
-            .evaluate_request(&key, Provider::Openai, Some("gpt-5"), 10)
-            .await;
-        assert!(matches!(budget_err, Err(GatewayError::BudgetExceeded(_))));
-        Ok(())
-    }
-}
+mod tests;

@@ -1,3 +1,4 @@
+use super::observer::{ResponseFacts, ResponseObserver};
 use super::*;
 use crate::attribution::{NewSpendEvent, build_spend_event};
 use crate::auth::generate_virtual_key;
@@ -5,17 +6,22 @@ use crate::config::{UpstreamKeys, UpstreamUrls};
 use crate::db::MemoryStore;
 use crate::types::{
     BudgetPeriod, CreateVirtualKeyInput, KillSwitchScope, ModelAlias, QuotaSnapshot,
+    RejectionReason,
 };
 use async_trait::async_trait;
+use axum::body::Bytes;
 use axum::routing::post;
+use futures_util::{SinkExt, StreamExt};
 use std::path::PathBuf;
 use tokio::net::TcpListener;
 use tokio::sync::Mutex;
+use tokio_tungstenite::tungstenite::Message as TungsteniteMessage;
+use tokio_tungstenite::tungstenite::client::IntoClientRequest;
 
 #[derive(Default)]
 pub(super) struct RecordingTelemetry {
-    turns: Mutex<Vec<CapturedTurn>>,
-    rejections: Mutex<Vec<(String, Provider, String)>>,
+    pub(super) turns: Mutex<Vec<CapturedTurn>>,
+    pub(super) rejections: Mutex<Vec<(String, Provider, RejectionReason)>>,
 }
 
 #[async_trait]
@@ -26,11 +32,16 @@ impl TelemetrySink for RecordingTelemetry {
 
     async fn record_quota(&self, _snapshot: QuotaSnapshot) {}
 
-    async fn record_budget_rejected(&self, caller: &str, provider: Provider, reason: &str) {
+    async fn record_budget_rejected(
+        &self,
+        caller: &str,
+        provider: Provider,
+        reason: RejectionReason,
+    ) {
         self.rejections
             .lock()
             .await
-            .push((caller.to_owned(), provider, reason.to_owned()));
+            .push((caller.to_owned(), provider, reason));
     }
 }
 
@@ -303,25 +314,45 @@ async fn rejects_unauth_kill_switch_403_and_budget_429() -> Result<(), Box<dyn s
         .send()
         .await?;
     assert_eq!(over_budget.status(), StatusCode::TOO_MANY_REQUESTS);
-    assert_eq!(telemetry.rejections.lock().await.len(), 1);
+    let reasons: Vec<_> = telemetry
+        .rejections
+        .lock()
+        .await
+        .iter()
+        .map(|(_, _, reason)| *reason)
+        .collect();
+    assert_eq!(
+        reasons,
+        [RejectionReason::KillSwitch, RejectionReason::BudgetDaily]
+    );
 
     Ok(())
+}
+
+fn facts(content_type: &str, body: &[u8]) -> ResponseFacts {
+    let operation = Operation::ChatCompletions;
+    let mut observer = ResponseObserver::new(Some(content_type), None, operation, Instant::now());
+    observer.observe(body);
+    observer.finish()
 }
 
 #[test]
 fn extracts_anthropic_and_google_usage_metadata() {
     let gemini_bytes = br#"{"modelVersion":"gemini-2.5-flash","usageMetadata":{"promptTokenCount":120,"candidatesTokenCount":45,"thoughtsTokenCount":15,"cachedContentTokenCount":30,"totalTokenCount":180}}"#;
-    let (usage, model, _) = extract_usage_and_body(gemini_bytes, Some("application/json"), false);
+    let ResponseFacts { usage, model, .. } = facts("application/json", gemini_bytes);
     assert_eq!(model.as_deref(), Some("gemini-2.5-flash"));
     assert_eq!(usage.input_tokens, 120);
-    assert_eq!(usage.output_tokens, 45);
+    assert_eq!(usage.output_tokens, 60, "thinking tokens bill as output");
     assert_eq!(usage.reasoning_tokens, 15);
     assert_eq!(usage.cached_input_tokens, 30);
     assert_eq!(usage.total_tokens, 180);
 
     let anthropic_sse = b"event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"model\":\"claude-sonnet-4-5\",\"usage\":{\"input_tokens\":40,\"cache_read_input_tokens\":500,\"cache_creation_input_tokens\":100,\"output_tokens\":1}}}\n\nevent: message_delta\ndata: {\"type\":\"message_delta\",\"usage\":{\"output_tokens\":85}}\n\n";
-    let (a_usage, a_model, _) =
-        extract_usage_and_body(anthropic_sse, Some("text/event-stream"), false);
+    let ResponseFacts {
+        usage: a_usage,
+        model: a_model,
+        ..
+    } = facts("text/event-stream", anthropic_sse);
     assert_eq!(a_model.as_deref(), Some("claude-sonnet-4-5"));
     assert_eq!(a_usage.input_tokens, 40);
     assert_eq!(a_usage.cache_read_tokens, 500);

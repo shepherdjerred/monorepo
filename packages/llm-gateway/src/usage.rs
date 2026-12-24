@@ -4,7 +4,8 @@ use crate::types::NormalizedUsage;
 use serde_json::Value;
 
 /// Merge every usage object a provider response may carry (`usage`, `x_groq.usage`,
-/// `response.usage`, `message.usage`, `usageMetadata`) into `usage`.
+/// `response.usage`, `message.usage`, `usageMetadata`) into `usage`, with the service tier the
+/// response was served at.
 pub(crate) fn extract_usage_from_value(usage: &mut NormalizedUsage, val: &Value) {
     if let Some(u) = val.get("usage") {
         merge_usage_json(usage, u);
@@ -20,6 +21,15 @@ pub(crate) fn extract_usage_from_value(usage: &mut NormalizedUsage, val: &Value)
     }
     if let Some(u) = val.get("usageMetadata") {
         merge_usage_json(usage, u);
+    }
+    // OpenAI reports the tier beside `usage`. Later events of a stream report the tier actually
+    // used, so the last one wins.
+    if let Some(tier) = val
+        .get("service_tier")
+        .or_else(|| val.pointer("/response/service_tier"))
+        .and_then(Value::as_str)
+    {
+        usage.service_tier = Some(tier.to_owned());
     }
 }
 
@@ -82,7 +92,12 @@ pub(crate) fn merge_usage_json(usage: &mut NormalizedUsage, val: &Value) {
         usage.cache_read_tokens = usage.cache_read_tokens.max(v);
     }
 
-    if let Some(v) = val.get("cache_write_tokens").and_then(Value::as_u64) {
+    if let Some(v) = val
+        .get("cache_write_tokens")
+        .or_else(|| val.pointer("/input_tokens_details/cache_write_tokens"))
+        .or_else(|| val.pointer("/prompt_tokens_details/cache_write_tokens"))
+        .and_then(Value::as_u64)
+    {
         usage.cache_write_tokens = usage.cache_write_tokens.max(v);
     } else if let Some(v) = val
         .get("cache_creation_input_tokens")
@@ -108,8 +123,11 @@ pub(crate) fn merge_usage_json(usage: &mut NormalizedUsage, val: &Value) {
         usage.output_tokens = usage.output_tokens.max(v);
     } else if let Some(v) = val.get("completion_tokens").and_then(Value::as_u64) {
         usage.output_tokens = usage.output_tokens.max(v);
-    } else if let Some(v) = val.get("candidatesTokenCount").and_then(Value::as_u64) {
-        usage.output_tokens = usage.output_tokens.max(v);
+    } else {
+        // Gemini bills thinking at the output rate but leaves it out of `candidatesTokenCount`.
+        let count = |key| val.get(key).and_then(Value::as_u64).unwrap_or(0);
+        let billed = count("candidatesTokenCount").saturating_add(count("thoughtsTokenCount"));
+        usage.output_tokens = usage.output_tokens.max(billed);
     }
 
     if let Some(v) = val.get("reasoning_tokens").and_then(Value::as_u64) {
@@ -142,6 +160,11 @@ pub(crate) fn merge_usage_json(usage: &mut NormalizedUsage, val: &Value) {
         .and_then(Value::as_u64)
     {
         usage.web_search_requests = usage.web_search_requests.max(ws);
+    }
+    if val.get("type").and_then(Value::as_str) == Some("duration")
+        && let Some(seconds) = val.get("seconds").and_then(Value::as_f64)
+    {
+        usage.audio_duration_seconds = Some(seconds);
     }
     if let Some(cost) = val.get("cost").and_then(Value::as_f64) {
         usage.provider_reported_cost_usd = Some(cost);
@@ -185,4 +208,10 @@ pub(crate) fn accumulate_usage(acc: &mut NormalizedUsage, add: &NormalizedUsage)
     acc.audio_output_tokens = acc
         .audio_output_tokens
         .saturating_add(add.audio_output_tokens);
+    acc.web_search_requests = acc
+        .web_search_requests
+        .saturating_add(add.web_search_requests);
+    if add.service_tier.is_some() {
+        acc.service_tier.clone_from(&add.service_tier);
+    }
 }

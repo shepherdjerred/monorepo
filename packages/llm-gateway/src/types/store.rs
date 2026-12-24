@@ -1,8 +1,8 @@
 use super::{
     AgyQuotaResponse, BudgetPeriod, BudgetPolicy, CapturedTurn, CreateVirtualKeyInput,
     DailySpendRow, GatewayError, KillSwitch, KillSwitchScope, ModelAlias, Provider,
-    ProviderPriority, QuotaSnapshot, SessionUsageQuery, SessionUsageSummary, SpendEventRecord,
-    SpendSummaryRow, TraceArchiveRow, TraceQuery, VirtualKeyRecord,
+    ProviderPriority, QuotaSnapshot, RejectionReason, SessionUsageQuery, SessionUsageSummary,
+    SpendEventRecord, SpendSummaryRow, TraceArchiveRow, TraceQuery, VirtualKeyRecord,
 };
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
@@ -95,5 +95,17 @@ pub trait TelemetrySink: Send + Sync {
     async fn record_turn(&self, turn: CapturedTurn);
     async fn record_quota(&self, snapshot: QuotaSnapshot);
     fn record_agy_quota_response(&self, _response: AgyQuotaResponse) {}
-    async fn record_budget_rejected(&self, caller: &str, provider: Provider, reason: &str);
+    async fn record_budget_rejected(
+        &self,
+        caller: &str,
+        provider: Provider,
+        reason: RejectionReason,
+    );
+    fn record_soft_limit_exceeded(
+        &self,
+        _caller: &str,
+        _provider: Provider,
+        _period: BudgetPeriod,
+    ) {
+    }
 }

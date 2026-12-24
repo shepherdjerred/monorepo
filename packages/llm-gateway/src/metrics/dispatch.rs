@@ -39,6 +39,5 @@ pub(super) async fn dispatch_event(
                 tracing::warn!(error = %err, "failed to persist quota snapshot");
             }
         }
-        TelemetryEvent::BudgetRejected { .. } => {}
     }
 }
