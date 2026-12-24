@@ -88,6 +88,11 @@ impl MigrationSource<'static> for EmbeddedMigrations {
                     "unpriced_spend_index",
                     include_str!("../../migrations/0015_unpriced_spend_index.sql"),
                 ),
+                (
+                    16,
+                    "connect_passthrough",
+                    include_str!("../../migrations/0016_connect_passthrough.sql"),
+                ),
             ]
             .into_iter()
             .map(|(version, description, sql)| {

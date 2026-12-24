@@ -12,12 +12,13 @@ use std::sync::Arc;
 use tokio::sync::RwLock;
 
 /// Upstream hostnames whose TLS traffic is intercepted for subscription CLI observability.
-pub const INTERCEPTED_HOSTS: [&str; 5] = [
+pub const INTERCEPTED_HOSTS: [&str; 6] = [
     "api.anthropic.com",
     "chatgpt.com",
     "daily-cloudcode-pa.googleapis.com",
     "cli-chat-proxy.grok.com",
     "api.meta.ai",
+    "api2.cursor.sh",
 ];
 
 /// Strip an optional `:port` suffix from a host or `CONNECT` authority, handling bracketed IPv6.
@@ -151,6 +152,28 @@ impl CertAuthority {
             cache: RwLock::new(HashMap::new()),
         };
         Ok((cert_pem, key_pem, authority))
+    }
+
+    /// Whether the CA's name constraints let clients accept its certificates for `host`.
+    #[must_use]
+    pub fn permits(&self, host: &str) -> bool {
+        let Some(constraints) = &self.ca_cert.params().name_constraints else {
+            return true;
+        };
+        let bare = strip_port(host).to_ascii_lowercase();
+        let covers = |subtree: &GeneralSubtree| match subtree {
+            GeneralSubtree::DnsName(name) => {
+                let name = name.to_ascii_lowercase();
+                bare.strip_suffix(name.as_str())
+                    .is_some_and(|rest| rest.is_empty() || name.is_empty() || rest.ends_with('.'))
+            }
+            _ => false,
+        };
+        let names_dns = |subtree: &GeneralSubtree| matches!(subtree, GeneralSubtree::DnsName(_));
+        let permitted = &constraints.permitted_subtrees;
+        // Constraints on other kinds of name say nothing about DNS names.
+        (!permitted.iter().any(names_dns) || permitted.iter().any(covers))
+            && !constraints.excluded_subtrees.iter().any(covers)
     }
 
     /// Return the CA certificate PEM string.
@@ -294,8 +317,7 @@ mod tests {
     #[tokio::test]
     async fn name_constrained_ca_enforces_permitted_subtrees()
     -> Result<(), Box<dyn std::error::Error>> {
-        let (cert_pem, _key_pem, ca) =
-            CertAuthority::generate_ephemeral_ca(&["api.anthropic.com"])?;
+        let (cert_pem, key_pem, ca) = CertAuthority::generate_ephemeral_ca(&["api.anthropic.com"])?;
         let mut reader = BufReader::new(cert_pem.as_bytes());
         let ca_der = rustls_pemfile::certs(&mut reader)
             .collect::<Result<Vec<_>, _>>()?
@@ -316,6 +338,16 @@ mod tests {
             "CA certificate should contain NameConstraints extension"
         );
         let _cfg = ca.server_config_for_host("api.anthropic.com").await?;
+
+        let reloaded = CertAuthority::from_pem_strs(&cert_pem, &key_pem)?;
+        for ca in [&ca, &reloaded] {
+            assert!(ca.permits("API.anthropic.com:443"));
+            assert!(!ca.permits("api2.cursor.sh"));
+            assert!(!ca.permits("evil-api.anthropic.com.example"));
+            assert!(!ca.permits("notapi.anthropic.com"));
+        }
+        let (_, _, unconstrained) = CertAuthority::generate_ephemeral_ca(&[])?;
+        assert!(unconstrained.permits("api2.cursor.sh"));
         Ok(())
     }
 }

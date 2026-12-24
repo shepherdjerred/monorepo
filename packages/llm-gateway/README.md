@@ -21,6 +21,30 @@ remainder. Image input tokens are priced at the text input rate. A model alias
 in `?model=` is resolved before the upstream session opens; an alias to another
 provider is rejected with `400`.
 
+### Subscription CONNECT proxy
+
+The proxy decrypts connections to the hosts in `INTERCEPTED_HOSTS` (`src/tls.rs`)
+and tunnels every other host unread. Two things also leave a listed host
+unread. Each such connection is logged and counted in
+`gateway_connect_unrecorded_total{host, reason}`:
+
+- `passthrough`: an operator listed the host. Use this when a CLI update breaks
+  under interception. `PUT /admin/v1/connect-passthrough` with
+  `{"host": "api2.cursor.sh", "reason": "..."}` applies to the next connection
+  and needs no deploy. While PostgreSQL is unreachable, each replica keeps the
+  last list it read.
+- `ca_not_permitted`: the CA's name constraints leave the host out, so clients
+  would refuse its certificates.
+
+The proxy keeps the first 8 MiB of a decoded body. From the rest it keeps only
+the fields that accounting needs, such as usage and model, marked
+`"truncated": true`. It reads plain and gzip bodies.
+
+Grok Build's calls to `api2.cursor.sh` are Protocol Buffers without a published
+schema. Each streaming call (Connect streaming, or gRPC) is recorded as one xAI
+turn of model `unknown`, with no usage, price or body. Unary Connect calls are
+not recorded.
+
 ### Multipart requests
 
 Audio and image uploads name their model inside a `multipart/form-data` body.
@@ -168,17 +192,18 @@ All `/admin/v1/*` routes require `Authorization: Bearer $ADMIN_TOKEN`.
 
 ### Policy
 
-| Route                                                       | Purpose                                                      |
-| ----------------------------------------------------------- | ------------------------------------------------------------ |
-| `GET`, `POST /keys`                                         | List keys with spend and current rate, or create one         |
-| `PATCH /keys/{id}`                                          | Change limits, allowed providers and models, or metadata     |
-| `POST /keys/{id}/toggle`                                    | Enable or disable a key                                      |
-| `POST /keys/{id}/rotate`                                    | Replace the secret; `{"grace_seconds": n}` keeps the old one |
-| `DELETE /keys/{id}`                                         | Revoke a key for good                                        |
-| `GET`, `PUT /budgets`, `DELETE /budgets/{id}`               | Budgets of one key, with what is spent, reserved and left    |
-| `GET`, `PUT /shared-budgets`, `DELETE /shared-budgets/{id}` | Budgets across keys, reported the same way                   |
-| `GET`, `PUT /kill-switches`, `DELETE /kill-switches/{id}`   | Kill switches                                                |
-| `GET /audit-log`                                            | Policy changes, newest first                                 |
+| Route                                                                   | Purpose                                                      |
+| ----------------------------------------------------------------------- | ------------------------------------------------------------ |
+| `GET`, `POST /keys`                                                     | List keys with spend and current rate, or create one         |
+| `PATCH /keys/{id}`                                                      | Change limits, allowed providers and models, or metadata     |
+| `POST /keys/{id}/toggle`                                                | Enable or disable a key                                      |
+| `POST /keys/{id}/rotate`                                                | Replace the secret; `{"grace_seconds": n}` keeps the old one |
+| `DELETE /keys/{id}`                                                     | Revoke a key for good                                        |
+| `GET`, `PUT /budgets`, `DELETE /budgets/{id}`                           | Budgets of one key, with what is spent, reserved and left    |
+| `GET`, `PUT /shared-budgets`, `DELETE /shared-budgets/{id}`             | Budgets across keys, reported the same way                   |
+| `GET`, `PUT /kill-switches`, `DELETE /kill-switches/{id}`               | Kill switches                                                |
+| `GET`, `PUT /connect-passthrough`, `DELETE /connect-passthrough/{host}` | Subscription hosts to tunnel without decrypting              |
+| `GET /audit-log`                                                        | Policy changes, newest first                                 |
 
 - In a `PATCH`, an absent field stays as it is. `null` clears `rpm_limit`,
   `tpm_limit` or `expires_at`. An empty list of providers or models allows all.
@@ -194,8 +219,8 @@ All `/admin/v1/*` routes require `Authorization: Bearer $ADMIN_TOKEN`.
   budgets go, and its name becomes free.
 - `last_used_at` is exact to the minute.
 
-Migration 11 adds triggers that write each change to a key, budget, alias, kill
-switch or provider priority to `policy_audit_log`, in the same transaction. That
+Triggers write each change to a key, budget, alias, kill switch, provider
+priority, plan, credit grant or passthrough host to `policy_audit_log`, in the same transaction. That
 covers direct SQL too, whose actor is `unattributed`. All admin callers share one
 token, so the actor is only what the `X-LLM-Admin-Actor` header claims, or
 `admin` without it. `GET /audit-log` accepts `resource_type`, `resource_id`,

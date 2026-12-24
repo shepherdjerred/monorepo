@@ -2,19 +2,22 @@ use crate::attribution::apply_proxy_caller_identity;
 pub use crate::attribution::{ProxyCallerIdentity, extract_caller_identity_from_proxy_auth};
 use crate::catalog::ModelCatalog;
 use crate::parsers::{
-    HttpExchange, ParsedExchange, WsExchange, parse_http_exchange, parse_ws_exchange,
+    HttpExchange, ParsedExchange, WsExchange, parse_http_exchange, parse_ws_exchange, reads_bodies,
 };
-use crate::tls::{CertAuthority, is_intercepted_host, strip_port};
+use crate::tls::{CertAuthority, strip_port};
+use crate::types::passthrough::PassthroughStore;
 use crate::types::{GatewayError, GatewayStore, TelemetrySink};
 use bytes::Bytes;
+use capture::{BodyCapture, TeeBody};
 use chrono::{DateTime, Utc};
 use futures_util::{SinkExt, StreamExt};
 use http::{HeaderMap, Method, Request, Response, StatusCode, Version, header};
 use http_body_util::{BodyExt, Empty, Full, combinators::BoxBody};
-use hyper::body::{Body, Frame, Incoming, SizeHint};
+use hyper::body::Incoming;
 use hyper::service::service_fn;
 use hyper_util::rt::{TokioExecutor, TokioIo};
 use hyper_util::server::conn::auto::Builder as AutoServerBuilder;
+use interception::Passthroughs;
 use rustls::RootCertStore;
 use rustls::pki_types::ServerName;
 use std::collections::HashMap;
@@ -22,7 +25,7 @@ use std::convert::Infallible;
 use std::io;
 use std::net::SocketAddr;
 use std::pin::Pin;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::task::{Context, Poll};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, ReadBuf};
 use tokio::net::{TcpListener, TcpStream};
@@ -33,9 +36,12 @@ use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::tungstenite::protocol::Role;
 use ws_turn::{ServerSignal, WsTurn};
 
+mod capture;
+mod interception;
 mod ws_turn;
 
-const DEFAULT_MAX_CAPTURE_BYTES: usize = 4 * 1024 * 1024;
+/// Decoded bytes kept of one body.
+const DEFAULT_MAX_CAPTURE_BYTES: usize = 8 * 1024 * 1024;
 const MAX_CONNECT_HEAD_BYTES: usize = 16 * 1024;
 
 /// Shared runtime state for [`ConnectProxy`].
@@ -47,6 +53,7 @@ pub struct ConnectProxyState {
     pub upstream_client_config: Arc<rustls::ClientConfig>,
     pub catalog: Option<Arc<ModelCatalog>>,
     pub max_capture_bytes: usize,
+    passthroughs: Passthroughs,
 }
 
 impl ConnectProxyState {
@@ -65,6 +72,7 @@ impl ConnectProxyState {
             upstream_client_config,
             catalog: None,
             max_capture_bytes: DEFAULT_MAX_CAPTURE_BYTES,
+            passthroughs: Passthroughs::default(),
         })
     }
 
@@ -82,6 +90,13 @@ impl ConnectProxyState {
     #[must_use]
     pub fn with_upstream_client_config(mut self, cfg: Arc<rustls::ClientConfig>) -> Self {
         self.upstream_client_config = cfg;
+        self
+    }
+
+    /// Let operators pass a subscription host on without decrypting it.
+    #[must_use]
+    pub fn with_passthroughs(mut self, store: Arc<dyn PassthroughStore>) -> Self {
+        self.passthroughs = Passthroughs::new(store);
         self
     }
 
@@ -214,12 +229,7 @@ async fn handle_client_connection(
         inner: stream,
     };
 
-    if !is_intercepted_host(&req.bare_host) {
-        tracing::info!(
-            host = %req.bare_host,
-            caller = %req.caller_identity.host,
-            "blind CONNECT tunnel"
-        );
+    if !interception::intercepts(&state, &req.bare_host, &req.caller_identity.host).await {
         let mut upstream = connect_upstream_tcp(&state, &req.bare_host, req.port).await?;
         let _ = tokio::io::copy_bidirectional(&mut client_stream, &mut upstream).await;
         return Ok(());
@@ -699,13 +709,15 @@ async fn handle_http_request(req: Request<Incoming>, ctx: Arc<InterceptContext>)
     let negotiated_h2 = upstream_tls.get_ref().1.alpn_protocol() == Some(b"h2");
 
     let (parts, req_incoming) = req.into_parts();
-    let req_capture = Arc::new(Mutex::new(Vec::new()));
-    let req_tee = TeeBody::new(
-        req_incoming,
-        Arc::clone(&req_capture),
-        ctx.state.max_capture_bytes,
-        None,
-    );
+    let capture = |headers: &HashMap<String, String>| {
+        if reads_bodies(&ctx.bare_host) {
+            BodyCapture::new(headers, ctx.state.max_capture_bytes)
+        } else {
+            BodyCapture::off()
+        }
+    };
+    let req_capture = capture(&req_headers_map);
+    let req_tee = TeeBody::new(req_incoming, Arc::clone(&req_capture), None);
 
     let target_uri_str = if negotiated_h2 {
         let authority = if ctx.port == 443 {
@@ -810,16 +822,12 @@ async fn handle_http_request(req: Request<Incoming>, ctx: Arc<InterceptContext>)
     let resp_headers = resp.headers().clone();
     let resp_headers_map = header_map_to_hashmap(&resp_headers);
 
-    let resp_capture = Arc::new(Mutex::new(Vec::new()));
+    let resp_capture = capture(&resp_headers_map);
     let ctx_done = Arc::clone(&ctx);
-    let req_capture_done = Arc::clone(&req_capture);
 
-    let on_complete: CompletionFn = Box::new(move |resp_bytes: Vec<u8>| {
+    let on_complete = Box::new(move |resp_bytes: Vec<u8>| {
         let ended_at = Utc::now();
-        let req_bytes = req_capture_done
-            .lock()
-            .map(|g| g.clone())
-            .unwrap_or_default();
+        let req_bytes = capture::finish(&req_capture);
 
         tokio::spawn(async move {
             let parsed = {
@@ -842,12 +850,7 @@ async fn handle_http_request(req: Request<Incoming>, ctx: Arc<InterceptContext>)
         });
     });
 
-    let resp_tee = TeeBody::new(
-        resp.into_body(),
-        resp_capture,
-        ctx.state.max_capture_bytes,
-        Some(on_complete),
-    );
+    let resp_tee = TeeBody::new(resp.into_body(), resp_capture, Some(on_complete));
 
     let mut client_resp = Response::new(resp_tee.boxed());
     *client_resp.status_mut() = status;
@@ -978,86 +981,10 @@ async fn emit_parsed_exchange(
     }
 }
 
-type CompletionFn = Box<dyn FnOnce(Vec<u8>) + Send + Sync>;
-
-struct TeeBody {
-    inner: Incoming,
-    buffer: Arc<Mutex<Vec<u8>>>,
-    max_bytes: usize,
-    on_complete: Option<CompletionFn>,
-}
-
-impl TeeBody {
-    fn new(
-        inner: Incoming,
-        buffer: Arc<Mutex<Vec<u8>>>,
-        max_bytes: usize,
-        on_complete: Option<CompletionFn>,
-    ) -> Self {
-        Self {
-            inner,
-            buffer,
-            max_bytes,
-            on_complete,
-        }
-    }
-
-    fn finish(&mut self) {
-        if let Some(cb) = self.on_complete.take() {
-            let captured = self
-                .buffer
-                .lock()
-                .map(|mut g| std::mem::take(&mut *g))
-                .unwrap_or_default();
-            cb(captured);
-        }
-    }
-}
-
-impl Body for TeeBody {
-    type Data = Bytes;
-    type Error = hyper::Error;
-
-    fn poll_frame(
-        mut self: Pin<&mut Self>,
-        cx: &mut Context<'_>,
-    ) -> Poll<Option<Result<Frame<Self::Data>, Self::Error>>> {
-        let res = Pin::new(&mut self.inner).poll_frame(cx);
-        match &res {
-            Poll::Ready(Some(Ok(frame))) => {
-                if let Some(data) = frame.data_ref()
-                    && let Ok(mut guard) = self.buffer.lock()
-                {
-                    let remaining = self.max_bytes.saturating_sub(guard.len());
-                    if remaining > 0 {
-                        let take = data.len().min(remaining);
-                        guard.extend_from_slice(&data[..take]);
-                    }
-                }
-            }
-            Poll::Ready(None) | Poll::Ready(Some(Err(_))) => {
-                self.finish();
-            }
-            Poll::Pending => {}
-        }
-        res
-    }
-
-    fn is_end_stream(&self) -> bool {
-        self.inner.is_end_stream()
-    }
-
-    fn size_hint(&self) -> SizeHint {
-        self.inner.size_hint()
-    }
-}
-
-impl Drop for TeeBody {
-    fn drop(&mut self) {
-        self.finish();
-    }
-}
-
+#[cfg(test)]
+mod capture_tests;
+#[cfg(test)]
+mod interception_tests;
 #[cfg(test)]
 mod test_support;
 #[cfg(test)]
