@@ -63,6 +63,10 @@ export function ScanResult({ summary }: { summary: LibraryScanSummary }) {
           <dd>{String(summary.updatedAssets)}</dd>
         </div>
         <div>
+          <dt>Missing files</dt>
+          <dd>{String(summary.removedFiles)}</dd>
+        </div>
+        <div>
           <dt>Skipped files</dt>
           <dd>{String(summary.skippedFiles.length)}</dd>
         </div>

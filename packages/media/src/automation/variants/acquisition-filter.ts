@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { Database } from "#infrastructure/database.ts";
 import { IntegrationError } from "#integrations/http.ts";
 import type { ProviderCandidate } from "#integrations/providers.ts";
@@ -10,6 +11,8 @@ import {
   type VariantDecisionClient,
 } from "./decisions.ts";
 
+const DownloadedFileSchema = z.object({ releaseId: z.string() });
+
 export type UpgradeLockReader = {
   mediaIntent: {
     findUnique: (args: {
@@ -20,14 +23,18 @@ export type UpgradeLockReader = {
   assetCoverage: {
     findFirst: (args: {
       where: { mediaId: string; edition: "default"; current: true };
-      select: { asset: { select: { upgradeLocked: true } } };
-    }) => PromiseLike<{ asset: { upgradeLocked: boolean } } | null>;
+      select: { asset: { select: { upgradeLocked: true; properties: true } } };
+    }) => PromiseLike<{
+      asset: { upgradeLocked: boolean; properties: unknown };
+    } | null>;
   };
 };
 
 /**
  * Returns true when an automatic upgrade must be skipped because either the
- * target intent or its current published asset is marked `upgradeLocked`.
+ * target intent or its current published asset is marked `upgradeLocked`, or
+ * Media did not download the current file. An adopted file has no release to
+ * compare against, and its owner never asked Media to replace it.
  */
 export async function isUpgradeLocked(
   db: UpgradeLockReader,
@@ -40,11 +47,16 @@ export async function isUpgradeLocked(
     }),
     db.assetCoverage.findFirst({
       where: { mediaId, edition: "default", current: true },
-      select: { asset: { select: { upgradeLocked: true } } },
+      select: { asset: { select: { upgradeLocked: true, properties: true } } },
     }),
   ]);
   if (currentCoverage === null) return false;
-  return intent?.upgradeLocked === true || currentCoverage.asset.upgradeLocked;
+  const { asset } = currentCoverage;
+  return (
+    intent?.upgradeLocked === true ||
+    asset.upgradeLocked ||
+    !DownloadedFileSchema.safeParse(asset.properties).success
+  );
 }
 
 export type IntentVariantScope = {

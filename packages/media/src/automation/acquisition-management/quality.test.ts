@@ -64,13 +64,20 @@ function currentAttributes(
   };
 }
 
-function lockReader(upgradeLocked: boolean): UpgradeLockReader {
+const downloaded = { releaseId: "rel-current" };
+
+function lockReader(
+  upgradeLocked: boolean,
+  properties: unknown = downloaded,
+): UpgradeLockReader {
   return {
     mediaIntent: {
       findUnique: vi.fn(() => Promise.resolve({ upgradeLocked })),
     },
     assetCoverage: {
-      findFirst: vi.fn(() => Promise.resolve({ asset: { upgradeLocked } })),
+      findFirst: vi.fn(() =>
+        Promise.resolve({ asset: { upgradeLocked, properties } }),
+      ),
     },
   };
 }
@@ -99,6 +106,31 @@ describe("candidateUpgradeAllowed manual grab overrides", () => {
         identity: null,
         profile,
         mediaIds: ["media-1"],
+        selectedReleaseId: upgrade.id,
+      }),
+    ).resolves.toBe(true);
+  });
+
+  test("never upgrades a file Media did not download, but allows a manual replacement", async () => {
+    const upgrade = releaseRow("rel-upgrade", "Bluray-1080p");
+    const input = {
+      release: upgrade,
+      identity: null,
+      profile,
+      mediaIds: ["media-1"],
+    };
+    const deps = {
+      db: lockReader(false, { relativePath: "Adopted/Adopted.mkv" }),
+      readCurrent: () =>
+        Promise.resolve(currentAttributes("rel-current", "WEB-1080p")),
+    };
+
+    await expect(evaluateCandidateUpgradeAllowed(deps, input)).resolves.toBe(
+      false,
+    );
+    await expect(
+      evaluateCandidateUpgradeAllowed(deps, {
+        ...input,
         selectedReleaseId: upgrade.id,
       }),
     ).resolves.toBe(true);

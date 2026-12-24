@@ -3,6 +3,7 @@ import type { Prisma } from "#generated/prisma/client.ts";
 import { snapshotHash } from "#shared/encoding/hash.ts";
 import { nativeJson } from "#shared/encoding/json.ts";
 import type { ProbedFileFacts } from "#shared/library-scan/contract.ts";
+import { markAvailable, restoreRecordedCoverage } from "./available.ts";
 import type {
   ParsedEpisodeFile,
   ParsedMovieFile,
@@ -11,7 +12,11 @@ import type {
 
 export type LibraryScanTx = Pick<
   Prisma.TransactionClient,
-  "mediaItem" | "mediaIntent" | "libraryAsset" | "assetCoverage"
+  | "mediaItem"
+  | "mediaIntent"
+  | "libraryAsset"
+  | "assetCoverage"
+  | "acquisitionReservation"
 >;
 
 export type LibraryScanDatabase = {
@@ -200,6 +205,7 @@ export async function adoptMovie(
       },
       update: shouldBeCurrent ? { current: true } : {},
     });
+    if (shouldBeCurrent) await markAvailable(tx, movie.id);
     return { adopted: asset.created, updated: asset.updated };
   });
 }
@@ -287,6 +293,7 @@ async function ensureEpisodeCoverage(
       current: existingCurrent === null,
     },
   });
+  if (existingCurrent === null) await markAvailable(tx, episode.id);
   return true;
 }
 
@@ -329,6 +336,8 @@ export async function adoptEpisodes(
       epoch,
       facts,
     });
+    if (!asset.created && (await restoreRecordedCoverage(tx, asset.assetId)))
+      return { adoptedCount: 0, updated: asset.updated };
     let adoptedCount = 0;
     for (const episodeNumber of parsed.episodeNumbers) {
       const created = await ensureEpisodeCoverage(tx, {

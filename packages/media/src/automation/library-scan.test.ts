@@ -166,6 +166,7 @@ describe("scanMediaLibrary (read-only walk & unresolvable handling)", () => {
       adoptedMovies: 0,
       adoptedEpisodes: 0,
       updatedAssets: 0,
+      removedFiles: 0,
       skippedFiles: [
         {
           relativePath: "Unknown Film (2024)/Unknown Film (2024).mkv",
@@ -196,6 +197,7 @@ describe("POST /api/v1/manage/library/scan", () => {
       adoptedMovies: 1,
       adoptedEpisodes: 1,
       updatedAssets: 0,
+      removedFiles: 0,
       skippedFiles: [],
       errors: [],
     };

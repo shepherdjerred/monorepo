@@ -32,6 +32,7 @@ import { createCatalogCoverageFacet } from "./reconciliation/library-series.ts";
 import { TmdbClient } from "#integrations/tmdb.ts";
 import type { MediaAutomationContext } from "./context.ts";
 import { createMediaFileActivities } from "./files/activities.ts";
+import { createLibraryScanFacet } from "#automation/library-scan/run.ts";
 import { collectLibraryDiskFiles } from "./library-scan.ts";
 import { createRetentionActivities } from "./retention.ts";
 import { createNotificationActivities } from "./notifications.ts";
@@ -317,6 +318,7 @@ export async function createMediaNetworkRuntime(
       matchSeriesPackFeedSource: createSeriesPackFeedFacetV1(context),
     },
     catalogCoverage: createCatalogCoverageFacet(context),
+    libraryScan: createLibraryScanFacet(context),
     ...createPlexRuntimeFacets(context, async () => {
       const flag = await behavior.get("plexEventHintsEnabled");
       return flag.value;

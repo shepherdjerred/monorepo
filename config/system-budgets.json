@@ -466,16 +466,16 @@
     "packages/media": {
       "mode": "frozen",
       "baseline": {
-        "sourceLines": 149414,
-        "modules": 1088,
-        "transitivePairs": 62129,
-        "edgesPerModule": 5.08,
-        "exports": 3484,
+        "sourceLines": 150050,
+        "modules": 1095,
+        "transitivePairs": 62775,
+        "edgesPerModule": 5.07,
+        "exports": 3505,
         "entryPoints": 16,
         "versionedIds": 310,
         "workspaceDeps": 9
       },
-      "reason": null
+      "reason": "Noticing deleted library files, following existing series and renumbering catalog episodes add new modules."
     },
     "packages/merge": {
       "mode": "growing",

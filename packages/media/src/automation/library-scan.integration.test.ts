@@ -134,6 +134,7 @@ test("scanMediaLibrary adopts movies and TV episodes idempotently against Postgr
   });
   expect(first).toEqual({
     scannedFiles: 2,
+    removedFiles: 0,
     adoptedMovies: 1,
     adoptedEpisodes: 2,
     updatedAssets: 0,
@@ -148,6 +149,7 @@ test("scanMediaLibrary adopts movies and TV episodes idempotently against Postgr
   });
   expect(second).toEqual({
     scannedFiles: 2,
+    removedFiles: 0,
     adoptedMovies: 0,
     adoptedEpisodes: 0,
     updatedAssets: 0,

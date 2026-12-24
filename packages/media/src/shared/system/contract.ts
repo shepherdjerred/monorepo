@@ -36,6 +36,7 @@ export const LibraryScanSummarySchema = z.strictObject({
   adoptedMovies: z.int().nonnegative(),
   adoptedEpisodes: z.int().nonnegative(),
   updatedAssets: z.int().nonnegative(),
+  removedFiles: z.int().nonnegative(),
   skippedFiles: z.array(
     z.strictObject({ relativePath: z.string(), reason: z.string() }),
   ),

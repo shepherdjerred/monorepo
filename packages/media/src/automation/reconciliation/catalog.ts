@@ -17,10 +17,14 @@ import { normalizeMovieReleases } from "#domain/calendar/release-dates.ts";
 import { seriesLifecycleStatus } from "#domain/household/calendar.ts";
 import {
   findCatalogEpisode,
-  findCatalogSeason,
   upsertCatalogEpisode,
   upsertCatalogSeason,
 } from "./catalog-rows.ts";
+import {
+  detachRemovedEpisodes,
+  lockCatalogPage,
+  restoreEpisodeMonitoring,
+} from "./catalog-page.ts";
 
 const SeasonSchema = z.object({
   id: z.number().int(),
@@ -153,6 +157,9 @@ export function createCatalogActivities(
               series: media,
               season: parent,
             })) || changed;
+        if (finishedSeason)
+          changed =
+            (await detachRemovedEpisodes(tx, parent.id, episodes)) || changed;
         if (changed)
           await tx.mediaItem.update({
             where: { id: media.id },
@@ -209,42 +216,6 @@ async function refreshMovieCalendar(
   return { processed: 1, nextCursor: null };
 }
 
-async function lockCatalogPage(
-  tx: Prisma.TransactionClient,
-  seriesId: string,
-  season: z.infer<typeof SeasonSchema>,
-  page: z.infer<typeof EpisodeSchema>[],
-) {
-  const previousSeason = await findCatalogSeason(tx, seriesId, season);
-  const episodes = await tx.mediaItem.findMany({
-    where: { kind: "episode", tmdbId: { in: page.map((item) => item.id) } },
-  });
-  if (episodes.some((item) => item.parentId !== previousSeason?.id))
-    throw new Error(
-      "Catalog episode identity conflicts with existing numbering",
-    );
-  const placeholders =
-    previousSeason === null
-      ? []
-      : await tx.mediaItem.findMany({
-          where: {
-            kind: "episode",
-            parentId: previousSeason.id,
-            seasonNumber: season.season_number,
-            episodeNumber: { in: page.map((item) => item.episode_number) },
-            tmdbId: null,
-          },
-        });
-  // Root is already held. Acquire the complete existing set once before
-  // upserting any row; upstream episode order is not the database lock order.
-  await lockCanonicalMedia(tx, [
-    ...(previousSeason === null ? [] : [previousSeason.id]),
-    ...episodes.map((item) => item.id),
-    ...placeholders.map((item) => item.id),
-  ]);
-  return previousSeason;
-}
-
 async function persistEpisode(
   tx: Prisma.TransactionClient,
   episode: z.infer<typeof EpisodeSchema>,
@@ -255,16 +226,8 @@ async function persistEpisode(
     .record(z.string(), z.json())
     .parse(existing?.externalIds ?? {});
   assertEpisodeReferences(externalIds, episode.id, parents.series.tmdbId);
-  if (
-    episode.season_number !== parents.season.seasonNumber ||
-    (existing !== null &&
-      (existing.parentId !== parents.season.id ||
-        existing.seasonNumber !== episode.season_number ||
-        existing.episodeNumber !== episode.episode_number))
-  )
-    throw new Error(
-      "Catalog episode identity conflicts with existing numbering",
-    );
+  if (episode.season_number !== parents.season.seasonNumber)
+    throw new Error("Catalog episode is listed under another season");
   const airDate =
     episode.air_date === null || episode.air_date === ""
       ? null
@@ -309,6 +272,7 @@ async function persistEpisode(
     await persistEpisodeRelease(tx, existing.id, airDate);
     return false;
   }
+  await restoreEpisodeMonitoring(tx, existing);
   const media = await upsertCatalogEpisode(tx, existing, {
     kind: "episode",
     ...fields,

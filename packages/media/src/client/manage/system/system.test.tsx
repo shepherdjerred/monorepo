@@ -130,6 +130,7 @@ describe("/manage/system control panel cards", () => {
           adoptedMovies: 1,
           adoptedEpisodes: 0,
           updatedAssets: 0,
+          removedFiles: 0,
           skippedFiles: [
             { relativePath: "Unknown/Unknown.mkv", reason: "missing_tmdb_id" },
           ],

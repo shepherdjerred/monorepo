@@ -261,7 +261,7 @@ describe("Wave 3B PostgreSQL integration", () => {
         path: `/movies/Blade Runner (1982) {tmdb-78902} {edition-Final Cut}/Blade Runner (1982) {tmdb-78902} {edition-Final Cut}-${crypto.randomUUID()}.mkv`,
         sizeBytes: 2048n,
         checksum: "c".repeat(64),
-        properties: {},
+        properties: { releaseId: "fixture" },
         owned: true,
         ownershipEpoch: 1,
         state: "published",
