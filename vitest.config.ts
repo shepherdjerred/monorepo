@@ -88,12 +88,8 @@ function resolveVitestCachePaths(options: VitestConfigTestOverrides): {
   const runtime = options.runtime ?? currentRuntimeIdentifier();
   const readMtime = options.readDirMtime ?? readDirectoryMtimeToken;
   const vitestRealpath =
-    options.resolveVitestRealpath === undefined
-      ? resolveVitestPackageRealpath(
-          options.workspaceRoot,
-          options.repositoryRoot,
-        )
-      : options.resolveVitestRealpath();
+    options.resolveVitestRealpath?.() ??
+    resolveVitestPackageRealpath(options.workspaceRoot, options.repositoryRoot);
 
   const digest = createHash("sha256")
     .update(
@@ -134,16 +130,30 @@ function resolveVitestCachePaths(options: VitestConfigTestOverrides): {
   };
 }
 
-function vitestMaxWorkers(value: string | undefined): number {
-  if (value === undefined) return 4;
-  const workers = Number(value);
-  if (!Number.isInteger(workers) || workers < 1) {
-    throw new Error(
-      `CI_VITEST_MAX_WORKERS must be a positive integer: ${value}`,
-    );
+function positiveInteger(name: string, fallback: number): number {
+  const parsed = Number(env[name] ?? fallback);
+  if (!Number.isInteger(parsed) || parsed < 1) {
+    throw new Error(`${name} must be a positive integer: ${String(env[name])}`);
   }
-  return workers;
+  return parsed;
 }
+
+// fast-check runs per property: 100 in the ci tier, 10,000 in the extended
+// tier; FC_NUM_RUNS overrides both.
+function propertyRuns(tier = env["CI_TEST_TIER"]): string {
+  const runs = tier === "extended" ? 10_000 : 100;
+  return String(positiveInteger("FC_NUM_RUNS", runs));
+}
+
+// Configures fast-check inside each `*.property.test.ts` file, so a workspace
+// needs no setup file and no other test imports fast-check.
+const propertyRunsPlugin = {
+  name: "property-runs",
+  transform(code: string, id: string) {
+    if (!/\.property\.test\.[cm]?[jt]sx?$/u.test(id)) return;
+    return `import __fc from "fast-check"; __fc.configureGlobal({ numRuns: Number(process.env["FC_NUM_RUNS"]) }); ${code}`;
+  },
+};
 
 const IMPORT_META_PREFIX = "import.meta.";
 const CHAR_SLASH = 47;
@@ -324,14 +334,17 @@ function createVitestConfig(
   };
   const setupFiles = [...(setupFilesByWorkspace[workspace] ?? [])];
 
+  const scoutExclusions = [
+    "**/generated/**",
+    "**/*.test.ts",
+    "**/*.integration.test.ts",
+    "**/node_modules/**",
+    "**/__tests__/**",
+  ];
   const coverageExclusions =
     workspace === "packages/scout-for-lol"
       ? [
-          "**/generated/**",
-          "**/*.test.ts",
-          "**/*.integration.test.ts",
-          "**/node_modules/**",
-          "**/__tests__/**",
+          ...scoutExclusions,
           "**/dist/**",
           // Scope this to Scout's package tree: CI checks out the
           // repository below /workspace/build, so an unanchored **/build/**
@@ -339,14 +352,14 @@ function createVitestConfig(
           path.join(workspaceRoot, "packages", "**", "build", "**"),
         ]
       : workspace === "packages/scout-for-lol/packages/backend"
-        ? [
-            "**/generated/**",
-            "**/*.test.ts",
-            "**/*.integration.test.ts",
-            "**/node_modules/**",
-            "**/__tests__/**",
-          ]
+        ? scoutExclusions
         : ["**/node_modules/**"];
+
+  // Scout's branded-types suite runs outside Vitest.
+  const brandedTypesSuite = new Map([
+    ["packages/scout-for-lol", "packages/backend/scripts"],
+    ["packages/scout-for-lol/packages/backend", "scripts"],
+  ]).get(workspace);
 
   return {
     root: workspaceRoot,
@@ -368,6 +381,7 @@ function createVitestConfig(
           : {},
     },
     plugins: [
+      propertyRunsPlugin,
       {
         name: "bun-import-meta",
         transform(code: string, id: string) {
@@ -397,34 +411,24 @@ function createVitestConfig(
       },
     ],
     test: {
-      env: { TZ: "UTC" },
+      env: { TZ: "UTC", FC_NUM_RUNS: propertyRuns(custom?.tier) },
       pool: "forks",
       fsModuleCachePath: cachePaths.fsModuleCachePath,
       // Verify runs several package tasks at once on a 12-CPU pod and sets
       // CI_VITEST_MAX_WORKERS so nested worker pools cannot oversubscribe it.
-      maxWorkers: vitestMaxWorkers(env["CI_VITEST_MAX_WORKERS"]),
+      maxWorkers: positiveInteger("CI_VITEST_MAX_WORKERS", 4),
       exclude: [
         ...defaultTestExclude,
         // Globs, so forward slashes: `path.join` gives backslashes on Windows,
         // which a glob reads as escapes, and the file is then collected anyway.
-        ...(workspace === "packages/scout-for-lol"
-          ? [
+        ...(brandedTypesSuite === undefined
+          ? []
+          : [
               path
-                .join(
-                  workspaceRoot,
-                  "packages/backend/scripts/branded-types.test.ts",
-                )
+                .join(workspaceRoot, brandedTypesSuite, "branded-types.test.ts")
                 .split(path.sep)
                 .join("/"),
-            ]
-          : workspace === "packages/scout-for-lol/packages/backend"
-            ? [
-                path
-                  .join(workspaceRoot, "scripts/branded-types.test.ts")
-                  .split(path.sep)
-                  .join("/"),
-              ]
-            : []),
+            ]),
       ],
       setupFiles,
       ...(workspace === "packages/tracker" ||

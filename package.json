@@ -263,6 +263,7 @@
     "@vitejs/plugin-react": "^6.0.1",
     "@vitest/coverage-istanbul": "5.1.2",
     "clsx": "^2.1.1",
+    "fast-check": "4.10.2",
     "hono": "^4.12.18",
     "lucide-react": "^1.14.0",
     "monaco-editor": "^0.58.0",

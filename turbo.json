@@ -148,7 +148,7 @@
     },
     "test": {
       "dependsOn": ["^build", "^generate", "generate"],
-      "env": ["NODE_ENV"],
+      "env": ["NODE_ENV", "FC_NUM_RUNS"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/vitest.config.ts"]
     },
     // CI uses the same cache semantics as `test`, but packages emit JUnit on
@@ -160,7 +160,7 @@
     // $TURBO_DEFAULT$, so editing one workspace's steps reruns only that
     // workspace. A package that overrides test:ci inputs must keep both.
     "test:ci": {
-      "env": ["NODE_ENV"],
+      "env": ["NODE_ENV", "FC_NUM_RUNS"],
       "passThroughEnv": ["MISE_DATA_DIR"],
       "dependsOn": ["^build", "^generate", "generate"],
       "inputs": [
@@ -183,7 +183,7 @@
     // purpose: the point of the run is execution against binaries Turbo cannot
     // hash, and a "cached" line would hide whether the suite ran.
     "test:extended": {
-      "env": ["NODE_ENV"],
+      "env": ["NODE_ENV", "FC_NUM_RUNS"],
       "passThroughEnv": ["MISE_DATA_DIR"],
       "dependsOn": ["^build", "^generate", "generate"],
       "cache": false

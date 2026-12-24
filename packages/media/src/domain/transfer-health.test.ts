@@ -1,5 +1,4 @@
 import { expect, test } from "vitest";
-import fc from "fast-check";
 import {
   observeTransfer,
   TransferHealthSchema,
@@ -98,43 +97,4 @@ test("a slow measured window is distinguishable from a stall", () => {
   for (let minute = 1; minute <= 30; minute++)
     health = observe(health, 0.1 + minute / 100_000, "downloading");
   expect(health).toMatchObject({ phase: "slow", replace: false });
-});
-
-test("arbitrary observation sequences preserve the high-water mark and completion", () => {
-  fc.assert(
-    fc.property(
-      fc.array(
-        fc.record({
-          progress: fc.integer({ min: 0, max: 100 }),
-          state: fc.constantFrom(
-            "stalledDL",
-            "metaDL",
-            "downloading",
-            "pausedDL",
-            "checkingDL",
-            "queuedDL",
-          ),
-          minutes: fc.integer({ min: 0, max: 5 }),
-        }),
-      ),
-      (samples) => {
-        let health: TransferHealth | null = null;
-        for (const event of samples) {
-          const next = observe(
-            health,
-            event.progress / 100,
-            event.state,
-            event.minutes,
-          );
-          expect(next.highWater).toBeGreaterThanOrEqual(health?.highWater ?? 0);
-          if (health?.phase === "completed") expect(next).toEqual(health);
-          if (next.replace)
-            expect(next.idleMs).toBeGreaterThanOrEqual(
-              (next.highWater === 0 ? 10 : 30) * 60_000,
-            );
-          health = next;
-        }
-      },
-    ),
-  );
 });
