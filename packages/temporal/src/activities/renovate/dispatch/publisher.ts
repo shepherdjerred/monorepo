@@ -10,6 +10,7 @@ import type {
 import type { withRenovatePublicationCheckout } from "#activities/renovate/bundle-publication-checkout.ts";
 import { BUNDLE_DIFF_OPTIONS } from "#activities/renovate/bundle-verify.ts";
 import { observePullRequest } from "#activities/renovate/dispatch-state.ts";
+import { failedPullRequests } from "./landing.ts";
 import {
   currentMainReverificationReason,
   type mainOverlapScope,
@@ -109,7 +110,8 @@ export async function publishVerifiedBundle(
       reason:
         "Publishing is paused or Woodpecker reached capacity during verification.",
     };
-  const open = await github.openWorkPaths();
+  const failed = failedPullRequests(record);
+  const open = await github.openWorkPaths(failed);
   if (bundle.changedFiles.some((path) => open.has(path)))
     return {
       status: "queued",
@@ -157,7 +159,7 @@ export async function publishVerifiedBundle(
             { baseSha, diffSha256, signal, repoDir: checkout.repoDir },
             headSha,
           );
-          const currentOpen = await github.openWorkPaths();
+          const currentOpen = await github.openWorkPaths(failed);
           if (
             !(await ctx.canPublish()) ||
             changedFiles.some((path) => currentOpen.has(path))

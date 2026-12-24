@@ -5,7 +5,10 @@ import {
 } from "@shepherdjerred/ops-model/renovate-ranking.ts";
 import { z } from "zod/v4";
 import { openSeasonRefreshPr } from "#activities/scout/scout-season-refresh-git.ts";
-import { renovatePublishingEnabled } from "#config/renovate-publishing.ts";
+import {
+  renovateAutoMergeEnabled,
+  renovatePublishingEnabled,
+} from "#config/renovate-publishing.ts";
 import type { readLatestRenovateEnrichment } from "#activities/ops/renovate-delta/s3-cache.ts";
 import { RenovateVerificationReceiptSchema } from "#lib/renovate-verification/contract.ts";
 import { createStructuredLogger } from "#observability/logging.ts";
@@ -28,13 +31,18 @@ import {
   publishVerifiedBundle,
   verifyCommittedBundle,
 } from "./dispatch/publisher.ts";
+import { recordAttempt } from "./dispatch/attempt.ts";
+import {
+  failedPullRequests,
+  submitRenovateBundle,
+} from "./dispatch/landing.ts";
 import { admissionHold, hasRoomToFinish } from "./dispatch/admission.ts";
 import { mainOverlapScope } from "./dispatch/main-overlap.ts";
+import { pruneDispatch } from "./dispatch/prune.ts";
 import {
   candidatesForDispatch,
   createDispatchSave,
   needsPublicationReconciliation,
-  pruneDispatch,
   reconcilePublications,
   recordDisposition,
 } from "./dispatch-state.ts";
@@ -44,7 +52,7 @@ import {
   woodpeckerAdmissionAvailable,
   type RenovateGitHub,
 } from "./publication.ts";
-import { createRenovateStore, type DispatchRecord } from "./store.ts";
+import { createRenovateStore } from "./store.ts";
 import { hasManualOnlyTarget } from "./manual-only.ts";
 
 const log = createStructuredLogger("renovate.dispatch");
@@ -101,36 +109,11 @@ type DispatchDependencies = {
   hasRoom?: typeof woodpeckerAdmissionAvailable;
   hasReceipt?: typeof hasWoodpeckerReceipt;
   enabled?: typeof renovatePublishingEnabled;
+  autoMerge?: typeof renovateAutoMergeEnabled;
+  submit?: typeof submitRenovateBundle;
   readEnrichment?: typeof readLatestRenovateEnrichment;
   now?: () => number;
 };
-
-function recordAttempt(
-  record: DispatchRecord,
-  result: RenovateBundleResult,
-  now: number,
-): void {
-  for (const disposition of result.dispositions) {
-    recordDisposition(
-      record,
-      disposition.id,
-      {
-        status: disposition.status === "reserved" ? "queued" : "blocked",
-        reason: disposition.reason,
-        ...(disposition.status === "oversized" ? { revisedEffort: "l" } : {}),
-      },
-      now,
-    );
-  }
-  if (result.publication?.status !== "queued") return;
-  for (const id of result.candidateIds)
-    recordDisposition(
-      record,
-      id,
-      { status: "queued", reason: result.publication.reason },
-      now,
-    );
-}
 
 function dispatchServices(deps: DispatchDependencies) {
   return {
@@ -146,6 +129,8 @@ function dispatchServices(deps: DispatchDependencies) {
     hasRoom: deps.hasRoom ?? woodpeckerAdmissionAvailable,
     hasReceipt: deps.hasReceipt ?? hasWoodpeckerReceipt,
     isEnabled: deps.enabled ?? renovatePublishingEnabled,
+    autoMerge: deps.autoMerge ?? renovateAutoMergeEnabled,
+    submit: deps.submit ?? submitRenovateBundle,
   };
 }
 
@@ -192,6 +177,8 @@ async function admitDispatch(
               ),
             ),
           hasReceipt,
+          autoMerge: await services.autoMerge(),
+          submit: services.submit,
           now,
           save,
         });
@@ -236,11 +223,13 @@ type ReadyDispatch = Extract<
 >;
 
 async function bundleInput(
-  { snapshot, candidates, github }: ReadyDispatch,
+  { snapshot, candidates, github, record }: ReadyDispatch,
   deps: DispatchDependencies,
   transport: "in-process" | "activity",
 ): Promise<RenovateBundleInput> {
-  const reservedPaths = (await github?.openWorkPaths()) ?? new Set<string>();
+  const reservedPaths =
+    (await github?.openWorkPaths(failedPullRequests(record))) ??
+    new Set<string>();
   const input = {
     candidates,
     reservedPaths: [...reservedPaths],

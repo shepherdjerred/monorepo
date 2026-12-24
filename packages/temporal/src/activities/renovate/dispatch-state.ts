@@ -15,13 +15,19 @@ import type {
   createRenovateStore,
 } from "./store.ts";
 import { hasManualOnlyTarget } from "./manual-only.ts";
+import { isBackingOff, recordFailure } from "./dispatch/backoff.ts";
+import {
+  closeConflicted,
+  failedPullRequests,
+  landPublication,
+  type submitRenovateBundle,
+} from "./dispatch/landing.ts";
 import {
   currentMainReverificationReason,
   reverificationReason,
 } from "./dispatch/main-overlap.ts";
 
 const PUBLISH_SETTLEMENT_MS = 5 * 60 * 1000;
-const RETAIN_MS = 30 * 24 * 60 * 60 * 1000;
 const RECOVERY_REF_CONFLICT =
   "The PR refs do not match the verified dependency bundle. Inspect the PR before retrying.";
 
@@ -45,18 +51,22 @@ export function recordDisposition(
   };
 }
 
-export function observePullRequest(
-  record: DispatchRecord,
-  publication: Publication,
-  pr: BundlePullRequest,
-  now: number,
-): void {
+function syncPullRequest(publication: Publication, pr: BundlePullRequest) {
   publication.prNumber = pr.number;
   publication.state = pr.state;
   if (publication.observedHeadSha !== pr.headSha) {
     publication.woodpeckerSeen = false;
     publication.observedHeadSha = pr.headSha;
   }
+}
+
+export function observePullRequest(
+  record: DispatchRecord,
+  publication: Publication,
+  pr: BundlePullRequest,
+  now: number,
+): void {
+  syncPullRequest(publication, pr);
   const status = pr.state === "open" ? "published" : pr.state;
   const reason =
     pr.state === "open"
@@ -68,10 +78,6 @@ export function observePullRequest(
         : "Bundle was closed without merging.";
   for (const { id } of publication.candidates)
     recordDisposition(record, id, { status, reason, prUrl: pr.url }, now);
-}
-
-function isActivePublication(publication: Publication): boolean {
-  return publication.state !== "closed" && publication.state !== "merged";
 }
 
 export function needsPublicationReconciliation(
@@ -111,6 +117,8 @@ type ReconcileContext = {
   canPublish: () => Promise<boolean>;
   stillEligible: (publication: Publication) => boolean;
   hasReceipt: typeof hasWoodpeckerReceipt;
+  autoMerge: boolean;
+  submit: typeof submitRenovateBundle;
   now: number;
   save: () => Promise<void>;
 };
@@ -148,7 +156,7 @@ async function recoverPublication(
     deferPublication(record, publication, stale, now);
     return { state: "dropped" as const };
   }
-  const paths = await github.openWorkPaths();
+  const paths = await github.openWorkPaths(failedPullRequests(record));
   if (publication.files.some((path) => paths.has(path))) {
     for (const { id } of publication.candidates) {
       recordDisposition(
@@ -230,6 +238,70 @@ function hasUnverifiedReadback(
   );
 }
 
+function requeueConflicted(
+  { record, now }: ReconcileContext,
+  publication: Publication,
+): void {
+  // Preparing a bundle that had also failed again could repeat the failure.
+  if (publication.failed === true)
+    for (const { id } of publication.candidates) recordFailure(record, id, now);
+  deferPublication(
+    record,
+    publication,
+    "The previous PR conflicted with main and was closed. Ready to prepare again.",
+    now,
+  );
+}
+
+async function landOrRetire(
+  ctx: ReconcileContext,
+  publication: Publication,
+  pr: BundlePullRequest,
+): Promise<void> {
+  const { record, github, now } = ctx;
+  const landing = await landPublication(publication, pr, github, ctx.submit);
+  publication.retiring = landing.status === "conflict";
+  if (landing.status === "conflict") {
+    await ctx.save();
+    if (await closeConflicted(pr, github)) {
+      requeueConflicted(ctx, publication);
+      return;
+    }
+  }
+  const status = landing.status === "conflict" ? "published" : landing.status;
+  for (const { id } of publication.candidates)
+    recordDisposition(
+      record,
+      id,
+      { status, reason: landing.reason, prUrl: pr.url },
+      now,
+    );
+}
+
+/** True while Woodpecker has not acknowledged a verified head. */
+async function advanceReadback(
+  ctx: ReconcileContext,
+  publication: Publication,
+  pr: BundlePullRequest,
+): Promise<boolean> {
+  syncPullRequest(publication, pr);
+  if (publication.retiring === true && pr.state === "closed") {
+    requeueConflicted(ctx, publication);
+    return false;
+  }
+  if (pr.state === "open" && !publication.woodpeckerSeen)
+    publication.woodpeckerSeen = await ctx.hasReceipt(pr.number, pr.headSha);
+  if (pr.state === "open" && ctx.autoMerge)
+    await landOrRetire(ctx, publication, pr);
+  else observePullRequest(ctx.record, publication, pr, ctx.now);
+  // Another head may never get a receipt, so only its own PR waits for one.
+  return (
+    pr.state === "open" &&
+    !publication.woodpeckerSeen &&
+    pr.headSha === publication.headSha
+  );
+}
+
 export async function reconcilePublications(
   ctx: ReconcileContext,
 ): Promise<boolean> {
@@ -259,11 +331,7 @@ export async function reconcilePublications(
       );
       continue;
     }
-    observePullRequest(ctx.record, publication, pr, ctx.now);
-    if (pr.state === "open" && !publication.woodpeckerSeen) {
-      publication.woodpeckerSeen = await ctx.hasReceipt(pr.number, pr.headSha);
-      awaitingReceipt ||= !publication.woodpeckerSeen;
-    }
+    if (await advanceReadback(ctx, publication, pr)) awaitingReceipt = true;
   }
   return awaitingReceipt;
 }
@@ -292,7 +360,7 @@ export function candidatesForDispatch(
 ) {
   const reserved = new Set(
     Object.values(record.value.publications)
-      .filter(({ state }) => state === undefined)
+      .filter(({ state }) => state === undefined || state === "open")
       .flatMap(({ candidates }) => candidates.map(({ id }) => id)),
   );
   return snapshot.candidates
@@ -301,42 +369,13 @@ export function candidatesForDispatch(
         !reserved.has(candidate.id) &&
         !hasManualOnlyTarget(candidate) &&
         isRenovateUpdateEligible(candidate, now) &&
+        !isBackingOff(record, candidate.id, now) &&
         !blocksCurrentScan(
           record.value.dispositions[candidate.id],
           snapshot.scannedAt,
         ),
     )
     .sort(compareRankedRenovateUpdates);
-}
-
-export function pruneDispatch(
-  record: DispatchRecord,
-  snapshot: RenovateRankingSnapshot,
-  now: number,
-): void {
-  const retained = new Set(snapshot.candidates.map(({ id }) => id));
-  record.value.publications = Object.fromEntries(
-    Object.entries(record.value.publications).filter(
-      ([, publication]) =>
-        isActivePublication(publication) ||
-        publication.candidates.some(
-          ({ id }) =>
-            retained.has(id) ||
-            Date.parse(
-              record.value.dispositions[id]?.updatedAt ?? publication.plannedAt,
-            ) >=
-              now - RETAIN_MS,
-        ),
-    ),
-  );
-  for (const publication of Object.values(record.value.publications)) {
-    for (const { id } of publication.candidates) retained.add(id);
-  }
-  record.value.dispositions = Object.fromEntries(
-    Object.entries(record.value.dispositions).filter(([id]) =>
-      retained.has(id),
-    ),
-  );
 }
 
 export function createDispatchSave(

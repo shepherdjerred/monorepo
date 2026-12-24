@@ -2474,6 +2474,27 @@ reserves its changed paths and lockfiles until it merges or closes, except
 `bun.lock`, which too many pull requests touch. The Merge Train detects those
 conflicts. A native or
 operator check the worker cannot complete is shown as a blocker in Hub.
+An update that fails waits 1, 2, 4, 8, then 14 daily scans before its next try.
+A new target version is a new update and does not wait.
+
+When `temporal-renovate-auto-merge-enabled` is on, every dispatch run also moves
+the open bundle pull requests towards main:
+
+- After Woodpecker acknowledges the pull request, the run submits its head to
+  Hub's merge queue as the `renovate` producer. Submitting the same head again
+  returns the same batch, so each run also reads the batch's state. The queue
+  still requires the review and conflict gates and combined CI. It holds
+  while main is red.
+- Only two heads are submitted: the verified commit, and the merge App's own
+  signed merge of main into it. A pull request with any other commit is left to
+  a person and is never closed.
+- If the queue rejects the pull request and GitHub reports a conflict with main,
+  the run closes it and puts its updates back in the queue for a fresh bundle.
+- If CI or review rejects it, it stays open and Hub shows the reason. It no
+  longer reserves its files, so other updates continue.
+
+Turning the flag off stops new submissions. Cancel a submitted pull request with
+`toolkit merge cancel MB-N`.
 The verifier image supplies the pinned Prisma schema engine for offline client
 generation. Python verification downloads locked wheels before running builds
 and tests offline. A dependency that requires an uncached source build stays
@@ -2501,7 +2522,9 @@ Verify the PR and exact Woodpecker head, then trigger again to confirm the first
 head is unchanged. Unpause `renovate-bundle-dispatch` after those checks.
 If publication needs to stop, pause `renovate-bundle-dispatch` and disable
 `temporal-renovate-publishing-enabled` in production. The publishing flag also
-allows pausing submissions while keeping the scheduled PR status readback active.
+allows pausing new pull requests while keeping the scheduled PR status readback
+active. Pull requests that are already open can still merge, unless
+`temporal-renovate-auto-merge-enabled` is also off.
 
 ### Weekly LLM catalog refresh
 

@@ -10,7 +10,7 @@ import {
   MergeReleaseSchema,
 } from "@shepherdjerred/ops-model/merge-release.ts";
 import { producerMember } from "@shepherdjerred/ops-model/merge-producer.ts";
-import { submitProducer } from "./producer.ts";
+import { submitProducer, submitProducerBatch } from "./producer.ts";
 
 const login = "publisher[bot]";
 const repo = { full_name: "shepherdjerred/monorepo" };
@@ -164,4 +164,21 @@ test("only pre-cutover returns control to the direct path", async () => {
   await expect(
     submitProducer(input, { release, env, request }),
   ).rejects.toThrow("Unverified");
+});
+
+test("an evicted batch is readable but never counts as submitted", async () => {
+  const evicted = { ...receipt, state: "needs-action", needsAction: true };
+  const request = vi.fn((url: string) =>
+    Promise.resolve(
+      Response.json(url.startsWith(MERGE_SUBMIT_ORIGIN) ? evicted : pull),
+    ),
+  );
+  const runtime = { release, env, request };
+  await expect(submitProducerBatch(input, runtime)).resolves.toMatchObject({
+    id: "MB-5",
+    state: "needs-action",
+  });
+  await expect(submitProducer(input, runtime)).rejects.toThrow(
+    "requires operator action",
+  );
 });

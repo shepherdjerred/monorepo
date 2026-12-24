@@ -5,6 +5,7 @@ import {
   MaintenancePipelineSchema,
 } from "#activities/maintenance/ci-maintenance-client.ts";
 import { createGitHubAppInstallationToken } from "#lib/github-app-token.ts";
+import { mergeQueueGitHub } from "./dispatch/merge-queue-github.ts";
 import type { Publication } from "./store.ts";
 
 export const RENOVATE_REPOSITORY = {
@@ -85,6 +86,8 @@ export type BundlePullRequest = {
   url: string;
   headSha: string;
   state: "open" | "merged" | "closed";
+  /** Null until GitHub has checked the PR against main. */
+  mergeable: boolean | null;
 };
 
 type RecoveredBundlePullRequest = BundlePullRequest & {
@@ -131,12 +134,14 @@ export async function createRenovateGitHub() {
       url: data.html_url,
       headSha: data.head.sha,
       state: data.merged ? "merged" : data.state,
+      mergeable: data.mergeable,
     };
   }
 
   return {
     token,
     slug: REPO_SLUG,
+    ...mergeQueueGitHub(client, repo),
     findPullRequest,
     async branchHead(branch: string): Promise<string | undefined> {
       try {
@@ -195,6 +200,7 @@ export async function createRenovateGitHub() {
         baseSha: data.base.sha,
         baseAccepted: await acceptsBase(data.base.sha),
         state: "open",
+        mergeable: null,
       };
       if (data.head.sha === publication.headSha && created.baseAccepted)
         return created;
@@ -231,9 +237,12 @@ export async function createRenovateGitHub() {
     /**
      * Files that open PRs own. `bun.lock` is not one of them: several open PRs
      * touch it at any time, which would hold every npm update. The Merge Train
-     * detects a real lockfile conflict.
+     * detects a real lockfile conflict. Bundles in `failed` own nothing: they
+     * wait for a person and must not hold other updates.
      */
-    async openWorkPaths(): Promise<Set<string>> {
+    async openWorkPaths(
+      failed: ReadonlySet<number> = new Set(),
+    ): Promise<Set<string>> {
       const open = await client.paginate(client.rest.pulls.list, {
         ...repo,
         state: "open",
@@ -243,6 +252,7 @@ export async function createRenovateGitHub() {
       const files = new Set<string>();
       // Paginate exact paths rather than matching dependency names in PR titles.
       for (const pr of open) {
+        if (failed.has(pr.number)) continue;
         const paths = await client.paginate(client.rest.pulls.listFiles, {
           ...repo,
           pull_number: pr.number,

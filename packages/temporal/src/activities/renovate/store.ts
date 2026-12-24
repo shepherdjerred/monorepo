@@ -4,6 +4,10 @@ import {
   S3ServiceException,
 } from "@aws-sdk/client-s3";
 import {
+  MergeIdSchema,
+  MergeStateSchema,
+} from "@shepherdjerred/ops-model/merge.ts";
+import {
   RankedRenovateUpdateSchema,
   RenovateDispositionSchema,
   RenovateRankingSnapshotSchema,
@@ -47,12 +51,25 @@ export const PublicationSchema = z.object({
   prNumber: z.number().int().positive().optional(),
   state: z.enum(["open", "merged", "closed"]).optional(),
   woodpeckerSeen: z.boolean().default(false),
+  mergeBatch: z
+    .object({ id: MergeIdSchema, state: MergeStateSchema })
+    .optional(),
+  /** The merge queue rejected the PR and it waits for a person. */
+  failed: z.boolean().optional(),
+  /** Journaled before closing a conflicted PR, so a crash still requeues it. */
+  retiring: z.boolean().optional(),
 });
 export type Publication = z.infer<typeof PublicationSchema>;
 
 const DispatchStateSchema = z.object({
   dispositions: z.record(z.string(), RenovateDispositionSchema),
   publications: z.record(z.string(), PublicationSchema),
+  failures: z
+    .record(
+      z.string(),
+      z.object({ count: z.number().int(), retryAt: z.iso.datetime() }),
+    )
+    .optional(),
 });
 export type DispatchState = z.infer<typeof DispatchStateSchema>;
 export type DispatchRecord = { value: DispatchState; etag?: string };

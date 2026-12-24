@@ -33,6 +33,7 @@ const PR: BundlePullRequest = {
   url: "https://github.com/example/repo/pull/99",
   headSha: HEAD,
   state: "open",
+  mergeable: true,
 };
 
 const githubApi = vi.hoisted(() => ({
@@ -42,13 +43,19 @@ const githubApi = vi.hoisted(() => ({
   get: vi.fn(),
   update: vi.fn(),
   compare: vi.fn(),
+  getCommit: vi.fn(),
+  comment: vi.fn(),
 }));
 
 vi.mock("octokit", () => ({
   Octokit: class {
     rest = {
       pulls: githubApi,
-      repos: { compareCommitsWithBasehead: githubApi.compare },
+      repos: {
+        compareCommitsWithBasehead: githubApi.compare,
+        getCommit: githubApi.getCommit,
+      },
+      issues: { createComment: githubApi.comment },
     };
     async paginate(method: () => Promise<unknown>) {
       return await method();
@@ -140,6 +147,8 @@ function fixture(candidates: RankedRenovateUpdate[]) {
       Promise.resolve({ paths: new Set<string>() }),
     ),
     openWorkPaths: async () => new Set(),
+    isMergeQueueUpdate: async () => false,
+    closeConflictedPullRequest: async () => true,
   };
   const published = vi.fn(async (input: Parameters<OpenPr>[0]) => {
     await input.beforePush?.(HEAD);
@@ -498,6 +507,30 @@ describe("Renovate dispatch", () => {
     expect(state().dispositions["alpha"]?.status).toBe("published");
     expect(deps.openPr).toHaveBeenCalledTimes(1);
   });
+});
+
+test("does not repeat an identical failure within a later scan", async () => {
+  const { deps, advance } = fixture([candidate("alpha")]);
+  const execute = vi.fn<Execute>(async () => ({
+    candidateIds: [],
+    attemptedCandidateIds: ["alpha"],
+    dispositions: [{ id: "alpha", status: "failed", reason: "Tests failed" }],
+  }));
+  const scan = async () => {
+    const snapshot = await deps.store.readRanking();
+    snapshot.scannedAt = new Date(deps.now()).toISOString();
+    await dispatchRenovateBundle({}, { ...deps, execute });
+    advance();
+    await dispatchRenovateBundle({}, { ...deps, execute });
+  };
+  await scan();
+  expect(execute).toHaveBeenCalledTimes(1);
+  advance(24 * 60 * 60 * 1000);
+  await scan();
+  expect(execute).toHaveBeenCalledTimes(2);
+  advance(24 * 60 * 60 * 1000);
+  await scan();
+  expect(execute).toHaveBeenCalledTimes(2);
 });
 
 describe("Renovate dispatch proposal input", () => {
@@ -1069,6 +1102,75 @@ describe("GitHub publication checks", () => {
     await expect(github.mainChangesSince(MAIN, SKEWED)).resolves.toEqual({
       reason: expect.any(String),
     });
+  });
+
+  const queueUpdate = {
+    author: { login: "shepherdjerred-merge[bot]" },
+    commit: { verification: { verified: true } },
+    parents: [{ sha: HEAD }, { sha: MAIN }],
+  };
+  test.each([
+    ["the merge App's signed merge of main", queueUpdate, true],
+    ["a person's merge", { ...queueUpdate, author: { login: "a" } }, false],
+    [
+      "an unsigned imitation",
+      { ...queueUpdate, commit: { verification: { verified: false } } },
+      false,
+    ],
+    [
+      "a merge into another head",
+      { ...queueUpdate, parents: [{ sha: SKEWED }, { sha: MAIN }] },
+      false,
+    ],
+    ["a plain commit", { ...queueUpdate, parents: [{ sha: HEAD }] }, false],
+  ])("recognizes %s as a queue update", async (_label, data, expected) => {
+    githubApi.getCommit.mockResolvedValueOnce({ data });
+    const github = await createRenovateGitHub();
+    await expect(github.isMergeQueueUpdate(HEAD, SKEWED)).resolves.toBe(
+      expected,
+    );
+  });
+
+  test.each([
+    ["the same conflicted head", { sha: HEAD, mergeable: false }, HEAD, true],
+    ["a new head", { sha: SKEWED, mergeable: false }, HEAD, false],
+    ["a resolved conflict", { sha: HEAD, mergeable: true }, HEAD, false],
+    [
+      "a head pushed during the close",
+      { sha: HEAD, mergeable: false },
+      SKEWED,
+      false,
+    ],
+  ])(
+    "closes a conflicted PR only on %s",
+    async (_label, { sha, mergeable }, closedSha, expected) => {
+      githubApi.get.mockReset().mockResolvedValueOnce({
+        data: { state: "open", head: { sha }, mergeable },
+      });
+      githubApi.update
+        .mockReset()
+        .mockResolvedValue({ data: { head: { sha: closedSha } } });
+      githubApi.comment.mockClear();
+      const github = await createRenovateGitHub();
+      await expect(
+        github.closeConflictedPullRequest(PR.number, HEAD),
+      ).resolves.toBe(expected);
+      expect(githubApi.comment).toHaveBeenCalledTimes(expected ? 1 : 0);
+      if (closedSha === SKEWED)
+        expect(githubApi.update).toHaveBeenLastCalledWith(
+          expect.objectContaining({ state: "open" }),
+        );
+    },
+  );
+
+  test("does not reserve the files of a failed bundle", async () => {
+    githubApi.list.mockResolvedValueOnce([{ number: PR.number }]);
+    githubApi.listFiles.mockClear();
+    const github = await createRenovateGitHub();
+    await expect(github.openWorkPaths(new Set([PR.number]))).resolves.toEqual(
+      new Set(),
+    );
+    expect(githubApi.listFiles).not.toHaveBeenCalled();
   });
 
   test("does not accept a failed comparison", async () => {

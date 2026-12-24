@@ -4,6 +4,7 @@ import type { MergeRelease } from "@shepherdjerred/ops-model/merge-release.ts";
 import type {
   MergeProducer,
   MergeMember,
+  MergeStatus,
 } from "@shepherdjerred/ops-model/merge.ts";
 
 const REPO = "shepherdjerred/monorepo";
@@ -80,12 +81,12 @@ async function readMember(
   return member;
 }
 
-/** Only a release before exclusive cutover can return false. Once active,
- * missing credentials and ambiguous responses stop here, without gh fallback. */
-export async function submitProducer(
+/** Submit one PR head, or read its batch when it was submitted before. Only a
+ * release before exclusive cutover returns undefined. */
+export async function submitProducerBatch(
   input: Publisher,
   runtime?: Runtime,
-): Promise<boolean> {
+): Promise<MergeStatus | undefined> {
   // Pin promotion must start and support dry runs before an install.
   // Only the publishing lanes need the workspace's Merge dependencies.
   const { MERGE_RELEASE, MERGE_SUBMIT_ORIGIN } =
@@ -96,7 +97,7 @@ export async function submitProducer(
     env: systemEnvironment,
     request: fetch,
   };
-  if (release.stage !== "active") return false;
+  if (release.stage !== "active") return undefined;
   const { mergeProducerTokenName, MergeStatusSchema } =
     await import("@shepherdjerred/ops-model/merge.ts");
   const credential = env[mergeProducerTokenName(producer)];
@@ -139,8 +140,19 @@ export async function submitProducer(
     receipt.data.members[0].headSha !== member.headSha
   )
     throw new Error(`Unverified Merge receipt for ${key}`);
-  if (receipt.data.needsAction || receipt.data.state === "cancelled")
-    throw new Error(`Merge ${receipt.data.id} requires operator action`);
-  console.log(`Merge ${receipt.data.id}: ${receipt.data.state}`);
+  return receipt.data;
+}
+
+/** Only a release before exclusive cutover can return false. Once active,
+ * missing credentials and ambiguous responses stop here, without gh fallback. */
+export async function submitProducer(
+  input: Publisher,
+  runtime?: Runtime,
+): Promise<boolean> {
+  const batch = await submitProducerBatch(input, runtime);
+  if (batch === undefined) return false;
+  if (batch.needsAction || batch.state === "cancelled")
+    throw new Error(`Merge ${batch.id} requires operator action`);
+  console.log(`Merge ${batch.id}: ${batch.state}`);
   return true;
 }
