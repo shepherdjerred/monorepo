@@ -11,6 +11,10 @@ import { createTimeseriesPanel } from "./ai-provider-dashboard-panels.ts";
  * - `gateway_llm_tokens_total{provider, model, billing_mode, caller, token_type}`
  * - `gateway_llm_cost_usd_total{provider, model, billing_mode, caller}`
  * - `gateway_budget_rejected_total{provider, caller, reason}`
+ * - `gateway_budget_soft_limit_exceeded_total{provider, caller, period}`
+ * - `gateway_llm_ttft_seconds_bucket{provider, model, billing_mode, caller, le}`
+ * - `gateway_llm_unpriced_requests_total{provider, model, billing_mode, caller}`
+ * - `gateway_llm_tier_rate_missing_total{provider, model, tier}`
  * - `gateway_subscription_quota_used_ratio{provider, host, window_id}`
  * - `gateway_subscription_quota_reset_timestamp_seconds{provider, host, window_id}`
  * - `gateway_antigravity_quota_responses_total{rpc, status, shape}`
@@ -114,14 +118,14 @@ export function addLlmGatewayPanels(
 
   builder.withPanel(
     createTimeseriesPanel({
-      title: "Gateway Budget & Rate-Limit Rejections (15m)",
+      title: "Gateway Policy Rejections (15m)",
       description:
-        "Requests rejected by llm-gateway virtual key hard budgets or RPM/TPM limits over the trailing 15m, grouped by provider and caller.",
+        "Requests refused by llm-gateway over the trailing 15m, by provider, caller and reason: hard budgets, RPM/TPM limits, kill switches, provider and model ACLs, and disabled keys. LlmGatewayBudgetRejected alerts on the budget and rate-limit reasons only.",
       targets: [
         {
           query:
-            'sum by (provider, caller) (increase(gateway_budget_rejected_total{provider=~"$gateway_provider",caller=~"$gateway_caller"}[15m])) or on() vector(0)',
-          legend: "{{provider}} {{caller}}",
+            'sum by (provider, caller, reason) (increase(gateway_budget_rejected_total{provider=~"$gateway_provider",caller=~"$gateway_caller"}[15m])) or on() vector(0)',
+          legend: "{{provider}} {{caller}} [{{reason}}]",
         },
       ],
       gridPos: { x: 12, y: 124, w: 12, h: 8 },
@@ -176,6 +180,84 @@ export function addLlmGatewayPanels(
         },
       ],
       gridPos: { x: 0, y: 140, w: 24, h: 8 },
+      unit: "short",
+    }),
+  );
+
+  addLlmGatewayAccountingPanels(builder, gatewayFilter);
+}
+
+/** Streaming latency, and requests the recorded spend or a budget does not fully cover. */
+function addLlmGatewayAccountingPanels(
+  builder: dashboard.DashboardBuilder,
+  gatewayFilter: string,
+): void {
+  builder.withPanel(
+    createTimeseriesPanel({
+      title: "Gateway Time to First Token (p50 & p95)",
+      description:
+        "Time from request to first streamed output, by provider and model. Responses sent whole are not included.",
+      targets: [
+        {
+          query: `histogram_quantile(0.5, sum by (le, provider, model) (rate(gateway_llm_ttft_seconds_bucket{${gatewayFilter}}[5m])))`,
+          legend: "p50 {{provider}} {{model}}",
+        },
+        {
+          query: `histogram_quantile(0.95, sum by (le, provider, model) (rate(gateway_llm_ttft_seconds_bucket{${gatewayFilter}}[5m])))`,
+          legend: "p95 {{provider}} {{model}}",
+        },
+      ],
+      gridPos: { x: 0, y: 148, w: 12, h: 8 },
+      unit: "s",
+    }),
+  );
+
+  builder.withPanel(
+    createTimeseriesPanel({
+      title: "Gateway Unpriced Requests (24h)",
+      description:
+        "Requests that ran a model but have no recorded cost, so spend is understated and budgets do not see them.",
+      targets: [
+        {
+          query: `sum by (provider, model, caller) (increase(gateway_llm_unpriced_requests_total{${gatewayFilter}}[24h])) or on() vector(0)`,
+          legend: "{{provider}} {{model}} {{caller}}",
+        },
+      ],
+      gridPos: { x: 12, y: 148, w: 12, h: 8 },
+      unit: "short",
+    }),
+  );
+
+  builder.withPanel(
+    createTimeseriesPanel({
+      title: "Gateway Service Tiers Without a Rate (24h)",
+      description:
+        "Requests priced at the standard rate because the catalog has no multiplier for their service tier. Add the multiplier to llm-models.",
+      targets: [
+        {
+          query:
+            'sum by (provider, model, tier) (increase(gateway_llm_tier_rate_missing_total{provider=~"$gateway_provider"}[24h])) or on() vector(0)',
+          legend: "{{provider}} {{model}} {{tier}}",
+        },
+      ],
+      gridPos: { x: 0, y: 156, w: 12, h: 8 },
+      unit: "short",
+    }),
+  );
+
+  builder.withPanel(
+    createTimeseriesPanel({
+      title: "Gateway Soft Budget Limit Exceeded (15m)",
+      description:
+        "Requests admitted while a virtual key was over a budget soft limit, by provider, caller and budget period.",
+      targets: [
+        {
+          query:
+            'sum by (provider, caller, period) (increase(gateway_budget_soft_limit_exceeded_total{provider=~"$gateway_provider",caller=~"$gateway_caller"}[15m])) or on() vector(0)',
+          legend: "{{provider}} {{caller}} [{{period}}]",
+        },
+      ],
+      gridPos: { x: 12, y: 156, w: 12, h: 8 },
       unit: "short",
     }),
   );

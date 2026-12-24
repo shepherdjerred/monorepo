@@ -72,6 +72,18 @@ export const LLM_GATEWAY_MIN_REQUESTS_FOR_ERROR_RATE = 5;
 export const LLM_BILLED_PROJECT_CAP_WARNING_RATIO = 0.85;
 
 /**
+ * Rejections caused by a virtual key running into a limit. The metric also counts
+ * kill-switch, ACL and disabled-key refusals, which are policy working as set.
+ */
+export const LLM_GATEWAY_LIMIT_REASONS = [
+  "budget_daily",
+  "budget_weekly",
+  "budget_monthly",
+  "rpm_limit",
+  "tpm_limit",
+] as const;
+
+/**
  * Minimum number of upstream HTTP 429 responses on API-billed gateway traffic
  * over 15 minutes before alerting on sustained quota/spend-limit rejections.
  */
@@ -414,7 +426,7 @@ function getLlmCapAndGatewayAlertRules(): LlmRule[] {
     {
       alert: "LlmGatewayBudgetRejected",
       expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
-        "sum by (provider, caller) (increase(gateway_budget_rejected_total[15m])) > 0",
+        `sum by (provider, caller) (increase(gateway_budget_rejected_total{reason=~"${LLM_GATEWAY_LIMIT_REASONS.join("|")}"}[15m])) > 0`,
       ),
       labels: { severity: "warning", category: "llm" },
       annotations: {

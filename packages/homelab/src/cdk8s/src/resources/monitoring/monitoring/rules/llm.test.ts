@@ -5,6 +5,7 @@ import {
   LLM_DAILY_SPEND_CRITICAL_USD,
   LLM_DAILY_SPEND_WARNING_USD,
   LLM_GATEWAY_ERROR_RATE_WARNING_RATIO,
+  LLM_GATEWAY_LIMIT_REASONS,
   LLM_GATEWAY_MIN_REQUESTS_FOR_ERROR_RATE,
   LLM_GATEWAY_UPSTREAM_QUOTA_MIN_REJECTIONS,
   LLM_LONG_CONTEXT_DAILY_WARNING_USD,
@@ -17,6 +18,11 @@ import {
 
 const GATEWAY_METRICS_RS = new URL(
   "../../../../../../../../llm-gateway/src/metrics.rs",
+  import.meta.url,
+);
+
+const GATEWAY_REJECTIONS_RS = new URL(
+  "../../../../../../../../llm-gateway/src/types/rejection.rs",
   import.meta.url,
 );
 
@@ -188,6 +194,18 @@ test("detects a billed reconciliation that stopped succeeding", () => {
   expect(stale).toContain("and on()");
 });
 
+test("alerts on budget and rate-limit rejections but not on kill switches or ACLs", async () => {
+  const budgetExpr = alertNamed("LlmGatewayBudgetRejected")?.expr?.value;
+  expect(budgetExpr).toContain("sum by (provider, caller)");
+  expect(budgetExpr).toContain(
+    'increase(gateway_budget_rejected_total{reason=~"budget_daily|budget_weekly|budget_monthly|rpm_limit|tpm_limit"}[15m])',
+  );
+  const rejectionsRs = await Bun.file(GATEWAY_REJECTIONS_RS).text();
+  for (const reason of LLM_GATEWAY_LIMIT_REASONS) {
+    expect(rejectionsRs).toContain(`"${reason}"`);
+  }
+});
+
 test("covers llm-gateway recording and alert rules using exact metrics from metrics.rs", async () => {
   const rules = allRules();
   const serialized = JSON.stringify(getLlmRuleGroups());
@@ -235,10 +253,6 @@ test("covers llm-gateway recording and alert rules using exact metrics from metr
   );
   expect(alertNamed("LlmGatewayHighErrorRate")?.for).toBe("5m");
 
-  const budgetExpr = alertNamed("LlmGatewayBudgetRejected")?.expr?.value;
-  expect(budgetExpr).toContain("sum by (provider, caller)");
-  expect(budgetExpr).toContain("increase(gateway_budget_rejected_total[15m])");
-
   const upstreamQuotaExpr = alertNamed("LlmGatewayUpstreamQuotaRejected")?.expr
     ?.value;
   expect(upstreamQuotaExpr).toContain("sum by (provider, caller)");
@@ -262,7 +276,7 @@ test("covers llm-gateway recording and alert rules using exact metrics from metr
       (match) => match[1] ?? "",
     ),
   );
-  expect(registeredBases.size).toBe(8);
+  expect(registeredBases.size).toBe(12);
 
   const queriedMetrics = new Set(
     rules.flatMap((rule) => {
