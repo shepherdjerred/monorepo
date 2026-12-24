@@ -8,7 +8,7 @@
     },
     {
       "runner": "command",
-      "name": "anthropic-batch-postgres",
+      "name": "postgres",
       "tier": "extended",
       "command": [
         "bun",
@@ -27,7 +27,7 @@
         "--features",
         "postgres-tests",
         "--lib",
-        "postgres_batch",
+        "postgres_",
         "--",
         "--test-threads=1"
       ]
