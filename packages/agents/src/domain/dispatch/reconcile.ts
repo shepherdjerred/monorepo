@@ -134,6 +134,7 @@ export async function reconcileRunningAssignments(params: {
         ? await params.assignments.update(
             assignment.id,
             {
+              expectedStatus: assignment.status,
               status: "failed",
               lastError: "Agent session disappeared before opening a PR",
               completedAt: params.now,
@@ -143,6 +144,7 @@ export async function reconcileRunningAssignments(params: {
         : await params.assignments.update(
             assignment.id,
             {
+              expectedStatus: assignment.status,
               status: "pr_ready",
               prUrl: pr.prUrl,
               prNumber: pr.prNumber,

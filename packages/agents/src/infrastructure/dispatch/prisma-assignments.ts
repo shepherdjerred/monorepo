@@ -85,6 +85,30 @@ function buildUpdateData(
   };
 }
 
+function buildCreateData(
+  input: EnqueueDispatchInput,
+  runtimeKind: string,
+  now: Date,
+): Prisma.AgentAssignmentCreateInput {
+  return {
+    issueIdentifier: input.issueIdentifier,
+    issueTitle: input.issueTitle ?? null,
+    issueDescription: input.issueDescription ?? null,
+    issueEffort: input.issueEffort ?? null,
+    issueKind: input.issueKind ?? null,
+    issueLabels: [...(input.issueLabels ?? [])],
+    status: "queued",
+    requestedProvider: input.provider,
+    requestedWorker: input.worker ?? null,
+    runtimeKind,
+    resourceLocks: [...(input.resourceLocks ?? [])],
+    note: input.note ?? null,
+    requestedBy: input.requestedBy ?? null,
+    createdAt: now,
+    updatedAt: now,
+  };
+}
+
 export function createPrismaAssignmentsStore(
   prisma: PrismaClient,
 ): AssignmentsStore {
@@ -108,29 +132,29 @@ export function createPrismaAssignmentsStore(
       now: Date,
     ): Promise<EnqueueStoredResult> {
       const existing = await findActiveByIssue(input.issueIdentifier);
-      if (existing !== null) {
+      const restart =
+        input.restartPrReady === true && existing?.status === "pr_ready";
+      if (existing !== null && !restart) {
         return { assignment: existing, created: false };
       }
       try {
-        const created = await prisma.agentAssignment.create({
-          data: {
-            issueIdentifier: input.issueIdentifier,
-            issueTitle: input.issueTitle ?? null,
-            issueDescription: input.issueDescription ?? null,
-            issueEffort: input.issueEffort ?? null,
-            issueKind: input.issueKind ?? null,
-            issueLabels: [...(input.issueLabels ?? [])],
-            status: "queued",
-            requestedProvider: input.provider,
-            requestedWorker: input.worker ?? null,
-            runtimeKind,
-            resourceLocks: [...(input.resourceLocks ?? [])],
-            note: input.note ?? null,
-            requestedBy: input.requestedBy ?? null,
-            createdAt: now,
-            updatedAt: now,
-          },
+        const create = prisma.agentAssignment.create({
+          data: buildCreateData(input, runtimeKind, now),
         });
+        if (existing === null) {
+          return {
+            assignment: toStoredAssignment(await create),
+            created: true,
+          };
+        }
+        // Atomic, so a losing concurrent restart keeps the winner's run.
+        const [, created] = await prisma.$transaction([
+          prisma.agentAssignment.updateMany({
+            where: { id: existing.id, status: "pr_ready" },
+            data: { status: "completed", completedAt: now, updatedAt: now },
+          }),
+          create,
+        ]);
         return { assignment: toStoredAssignment(created), created: true };
       } catch (error: unknown) {
         if (isUniqueViolation(error)) {
@@ -199,7 +223,12 @@ export function createPrismaAssignmentsStore(
     ): Promise<StoredAssignment | null> {
       try {
         const updated = await prisma.agentAssignment.update({
-          where: { id },
+          where: {
+            id,
+            ...(patch.expectedStatus === undefined
+              ? {}
+              : { status: patch.expectedStatus }),
+          },
           data: buildUpdateData(patch, now),
         });
         return toStoredAssignment(updated);

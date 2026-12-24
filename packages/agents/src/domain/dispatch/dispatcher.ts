@@ -216,7 +216,11 @@ export class DispatchController {
     const updated =
       (await this.assignments.update(
         active.id,
-        { status: "running", questionSummary: null },
+        {
+          expectedStatus: active.status,
+          status: "running",
+          questionSummary: null,
+        },
         this.now(),
       )) ?? active;
     return {

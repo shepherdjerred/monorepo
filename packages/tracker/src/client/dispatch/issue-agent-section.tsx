@@ -19,6 +19,7 @@ import {
   useTakeOverIssueDispatch,
 } from "./api.ts";
 import {
+  ASSIGNMENT_STATUS_LABELS,
   AssignmentMeta,
   HerdrEscapeRow,
   buildProviderOptions,
@@ -41,18 +42,12 @@ function ActiveRunCard({
   readonly onCancel: () => void;
   readonly onTakeOver: () => void;
 }) {
-  const statusLabel =
-    assignment.status === "queued"
-      ? "Queued"
-      : assignment.status === "dispatching"
-        ? "Dispatching"
-        : "Running";
   const tone = assignment.status === "running" ? "is-ok" : "is-info";
   return (
     <div className="dispatch-card" data-dispatch-status={assignment.status}>
       <span className={`dispatch-status-pill ${tone}`}>
         <span className="dispatch-dot" aria-hidden="true" />
-        <span>{statusLabel}</span>
+        <span>{ASSIGNMENT_STATUS_LABELS[assignment.status]}</span>
       </span>
       <AssignmentMeta assignment={assignment} workers={workers} />
       <Button variant="danger" disabled={cancelling} onClick={onCancel}>
@@ -103,7 +98,7 @@ function NeedsReplyCard({
     <div className="dispatch-card" data-dispatch-status="needs_human">
       <span className="dispatch-status-pill is-warn">
         <span className="dispatch-dot" aria-hidden="true" />
-        <span>Needs reply</span>
+        <span>{ASSIGNMENT_STATUS_LABELS.needs_human}</span>
       </span>
       <AssignmentMeta assignment={assignment} workers={workers} />
       {assignment.questionSummary !== null &&
@@ -162,7 +157,7 @@ function PrReadyCard({
     <div className="dispatch-card" data-dispatch-status="pr_ready">
       <span className="dispatch-status-pill is-ok">
         <span className="dispatch-dot" aria-hidden="true" />
-        <span>PR ready</span>
+        <span>{ASSIGNMENT_STATUS_LABELS.pr_ready}</span>
       </span>
       <AssignmentMeta assignment={assignment} workers={workers} />
       <Button disabled={sending} onClick={onSendAgain}>
@@ -251,6 +246,12 @@ export function IssueAgentSection({
   const assignment = issueQuery.data?.assignment ?? null;
   const active =
     assignment !== null && isActiveAssignmentStatus(assignment.status);
+  // `assignment` is only ever the active run; a finished one is in history.
+  const lastAssignment = assignment ?? issueQuery.data?.history[0] ?? null;
+  const announcement =
+    lastAssignment !== null && (active || lastAssignment.status === "failed")
+      ? `Agent status: ${ASSIGNMENT_STATUS_LABELS[lastAssignment.status]}`
+      : "";
   const workers = statusQuery.data?.workers ?? [];
   const providers = statusQuery.data?.providers ?? [];
 
@@ -295,6 +296,7 @@ export function IssueAgentSection({
               identifier: issue.identifier,
               provider: "auto",
               worker: null,
+              restartPrReady: true,
             });
           }}
         />
@@ -324,7 +326,7 @@ export function IssueAgentSection({
     }
     return (
       <IdleDispatchCard
-        lastAssignment={assignment}
+        lastAssignment={lastAssignment}
         providers={providers}
         workers={workers}
         sending={enqueue.isPending}
@@ -341,6 +343,10 @@ export function IssueAgentSection({
 
   return (
     <Section title="Agent">
+      {/* Outlives the cards, which remount per status, so changes announce. */}
+      <p className="ui-sr-only" role="status" aria-atomic="true">
+        {announcement}
+      </p>
       <div className="dispatch-rail-body">{renderBody()}</div>
     </Section>
   );

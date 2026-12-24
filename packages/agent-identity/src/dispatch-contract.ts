@@ -139,6 +139,8 @@ export const EnqueueDispatchInputSchema = z.object({
   resourceLocks: z.array(z.string().trim().min(1).max(64)).max(16).optional(),
   note: z.string().max(4000).optional(),
   requestedBy: z.string().trim().max(256).optional(),
+  /** Complete an existing `pr_ready` run and queue a fresh one in its place. */
+  restartPrReady: z.boolean().optional(),
 });
 export type EnqueueDispatchInput = z.infer<typeof EnqueueDispatchInputSchema>;
 

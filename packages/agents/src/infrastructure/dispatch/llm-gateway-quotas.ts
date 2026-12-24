@@ -57,15 +57,23 @@ function nonEmpty(value: string | undefined): string | null {
   return trimmed.length > 0 ? trimmed : null;
 }
 
-export function createDefaultQuotaSnapshots(): ProviderQuotaSnapshot[] {
-  return DISPATCH_PROVIDERS.map((provider) => ({
+function createDefaultQuotaSnapshot(
+  provider: DispatchProvider,
+): ProviderQuotaSnapshot {
+  return {
     provider,
     remainingPct: 100,
     fiveHourUsedPct: null,
     weeklyUsedPct: null,
     resetsAt: null,
     exhausted: false,
-  }));
+  };
+}
+
+export function createDefaultQuotaSnapshots(): ProviderQuotaSnapshot[] {
+  return DISPATCH_PROVIDERS.map((provider) =>
+    createDefaultQuotaSnapshot(provider),
+  );
 }
 
 function isFiveHourWindow(window: UpstreamQuotaWindow): boolean {
@@ -157,14 +165,13 @@ export function mapUpstreamQuotaSnapshots(
       latestByProvider.set(mapped, row);
     }
   }
-  const snapshots: ProviderQuotaSnapshot[] = [];
-  for (const provider of DISPATCH_PROVIDERS) {
+  // A provider the gateway has not measured is unknown, not unavailable.
+  return DISPATCH_PROVIDERS.map((provider) => {
     const row = latestByProvider.get(provider);
-    if (row !== undefined) {
-      snapshots.push(mapUpstreamSnapshot(provider, row));
-    }
-  }
-  return snapshots;
+    return row === undefined
+      ? createDefaultQuotaSnapshot(provider)
+      : mapUpstreamSnapshot(provider, row);
+  });
 }
 
 export function createLlmGatewayQuotaSource(

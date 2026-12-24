@@ -27,6 +27,8 @@ export type EnqueueStoredResult = {
 };
 
 export type AssignmentUpdatePatch = {
+  /** Apply the patch only while the row still has this status; else null. */
+  readonly expectedStatus?: AssignmentStatus | undefined;
   readonly status?: AssignmentStatus | undefined;
   readonly provider?: DispatchProvider | null | undefined;
   readonly workerMachine?: string | null | undefined;

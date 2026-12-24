@@ -3,6 +3,13 @@ import { DISPATCH_PROVIDERS } from "@shepherdjerred/agent-identity/dispatch-cont
 import { createLlmGatewayQuotaSource } from "#infrastructure/dispatch/llm-gateway-quotas.ts";
 import { createTrackerForumLeasesSource } from "#infrastructure/dispatch/tracker-forum-leases.ts";
 
+function quotasFor(rows: readonly unknown[]) {
+  return createLlmGatewayQuotaSource({
+    adminUrl: "https://gw.internal",
+    fetch: () => Promise.resolve(Response.json(rows)),
+  }).listQuotas();
+}
+
 describe("createLlmGatewayQuotaSource", () => {
   it("returns default healthy snapshots when unconfigured", async () => {
     const source = createLlmGatewayQuotaSource();
@@ -137,6 +144,22 @@ describe("createLlmGatewayQuotaSource", () => {
     const muse = quotas.find((q) => q.provider === "muse");
     expect(muse?.remainingPct).toBe(85);
     expect(muse?.exhausted).toBe(false);
+  });
+
+  it("keeps every provider available when the gateway reports none or some", async () => {
+    const empty = await quotasFor([]);
+    expect(empty.map((q) => q.provider)).toEqual([...DISPATCH_PROVIDERS]);
+
+    const partial = await quotasFor([
+      {
+        provider: "openai",
+        captured_at: "2026-12-22T11:58:00Z",
+        windows: [{ window_id: "7d", used_percent: 40 }],
+      },
+    ]);
+    expect(partial.map((q) => q.provider)).toEqual([...DISPATCH_PROVIDERS]);
+    expect(partial.find((q) => q.provider === "codex")?.remainingPct).toBe(60);
+    expect(partial.find((q) => q.provider === "muse")?.exhausted).toBe(false);
   });
 
   it("falls back to defaults on HTTP error or network failure", async () => {

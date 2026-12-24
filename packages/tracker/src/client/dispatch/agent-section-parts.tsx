@@ -28,6 +28,17 @@ const WORKER_ICONS: Readonly<Record<string, string>> = {
   windows: "WN",
 };
 
+export const ASSIGNMENT_STATUS_LABELS = {
+  queued: "Queued",
+  dispatching: "Dispatching",
+  running: "Running",
+  needs_human: "Needs reply",
+  pr_ready: "PR ready",
+  completed: "Completed",
+  failed: "Failed",
+  cancelled: "Cancelled",
+} as const satisfies Record<AgentAssignment["status"], string>;
+
 export function providerLabel(choice: DispatchProviderChoice | null): string {
   if (choice === null || choice === "auto") return "Auto";
   return PROVIDER_META.find((item) => item.value === choice)?.label ?? choice;

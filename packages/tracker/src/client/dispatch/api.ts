@@ -73,6 +73,12 @@ export function useIssuesDispatch(
         enabled: unique.length > 0,
         staleTime: 10_000,
         retry: false,
+        refetchInterval: ({ state }) =>
+          Object.values(state.data?.byIssue ?? {}).some((assignment) =>
+            isActiveAssignmentStatus(assignment.status),
+          )
+            ? ACTIVE_POLL_INTERVAL_MS
+            : false,
       },
     ),
   );
@@ -84,6 +90,7 @@ export async function enqueueIssueDispatch(input: {
   provider?: DispatchProviderChoice;
   worker?: string | null;
   note?: string;
+  restartPrReady?: boolean;
 }) {
   const result = await api.dispatch.enqueue.mutate({
     actor: currentActor(),
@@ -91,6 +98,9 @@ export async function enqueueIssueDispatch(input: {
     provider: input.provider ?? "auto",
     worker: input.worker ?? null,
     ...(input.note === undefined ? {} : { note: input.note }),
+    ...(input.restartPrReady === undefined
+      ? {}
+      : { restartPrReady: input.restartPrReady }),
   });
   invalidateIssueDispatch(input.identifier);
   return result;

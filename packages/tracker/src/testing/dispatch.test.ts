@@ -184,6 +184,7 @@ it("forwards authoritative issue metadata from Tracker DB on dispatch.enqueue", 
     identifier: issue.identifier,
     provider: "claude-code",
     worker: "karpathy",
+    restartPrReady: true,
   });
 
   expect(result.created).toBe(true);
@@ -197,5 +198,6 @@ it("forwards authoritative issue metadata from Tracker DB on dispatch.enqueue", 
     provider: "claude-code",
     worker: "karpathy",
     requestedBy: "Jerred",
+    restartPrReady: true,
   });
 });

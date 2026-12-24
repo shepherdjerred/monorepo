@@ -47,6 +47,20 @@ function updateLocalVitalsDispatchedAt(
   }
 }
 
+function replaceActiveAssignment(
+  activeAssignments: StoredAssignment[],
+  id: string,
+  next: StoredAssignment | null,
+): void {
+  const idx = activeAssignments.findIndex((item) => item.id === id);
+  if (idx === -1) return;
+  if (next === null) {
+    activeAssignments.splice(idx, 1);
+  } else {
+    activeAssignments[idx] = next;
+  }
+}
+
 async function dispatchSingleQueued(params: {
   readonly assignment: StoredAssignment;
   readonly worker: RuntimeWorkerConfig;
@@ -61,9 +75,10 @@ async function dispatchSingleQueued(params: {
 }): Promise<boolean> {
   const { assignment, worker, provider, now, assignments, agents, runtime } =
     params;
-  await assignments.update(
+  const claimed = await assignments.update(
     assignment.id,
     {
+      expectedStatus: "queued",
       status: "dispatching",
       provider,
       workerMachine: worker.id,
@@ -71,6 +86,12 @@ async function dispatchSingleQueued(params: {
     },
     now,
   );
+
+  if (claimed === null) {
+    // Cancelled or claimed elsewhere since the tick listed it: never start it.
+    replaceActiveAssignment(params.activeAssignments, assignment.id, null);
+    return false;
+  }
 
   const prompt = buildAssignmentPrompt({
     issueIdentifier: assignment.issueIdentifier,
@@ -96,23 +117,24 @@ async function dispatchSingleQueued(params: {
   if (!started.ok) {
     const message = started.error ?? "startRun failed";
     params.errors.push(`${assignment.issueIdentifier}: ${message}`);
-    const failed = await assignments.update(
+    await assignments.update(
       assignment.id,
-      { status: "failed", lastError: message, completedAt: now },
+      {
+        expectedStatus: "dispatching",
+        status: "failed",
+        lastError: message,
+        completedAt: now,
+      },
       now,
     );
-    if (failed !== null) {
-      const idx = params.activeAssignments.findIndex(
-        (item) => item.id === assignment.id,
-      );
-      if (idx !== -1) params.activeAssignments.splice(idx, 1);
-    }
+    replaceActiveAssignment(params.activeAssignments, assignment.id, null);
     return false;
   }
 
   const running = await assignments.update(
     assignment.id,
     {
+      expectedStatus: "dispatching",
       status: "running",
       provider,
       workerMachine: worker.id,
@@ -127,11 +149,24 @@ async function dispatchSingleQueued(params: {
   await agents.touchWorkerDispatchedAt(worker.id, now);
   updateLocalVitalsDispatchedAt(params.vitalsByMachine, worker, now);
 
-  if (running !== null) {
-    const idx = params.activeAssignments.findIndex(
-      (item) => item.id === assignment.id,
+  replaceActiveAssignment(params.activeAssignments, assignment.id, running);
+  if (running === null) {
+    // Cancelled while the session was starting. The runtime cannot stop it, so
+    // keep its location on the row and report it instead of losing track of it.
+    await assignments.update(
+      assignment.id,
+      {
+        sessionRef: started.sessionRef,
+        workspaceRef: started.workspaceRef,
+        branch: started.branch,
+        dispatchedAt: now,
+      },
+      now,
     );
-    if (idx !== -1) params.activeAssignments[idx] = running;
+    params.errors.push(
+      `${assignment.issueIdentifier}: assignment changed while starting; session ${started.sessionRef ?? "unknown"} on ${worker.id} is untracked`,
+    );
+    return false;
   }
   return true;
 }

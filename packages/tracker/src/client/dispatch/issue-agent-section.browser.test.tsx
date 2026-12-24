@@ -507,12 +507,14 @@ test("IssueAgentSection pr_ready state renders PR link and Send again action", a
     prNumber: 421,
     prUrl: "https://github.com/shepherdjerred/monorepo/pull/421",
   });
+  let current = prAssignment;
   const calls = installTrpcMock((procedure) => {
     if (procedure === "dispatch.status") return MOCK_STATUS;
     if (procedure === "dispatch.forIssue") {
-      return { assignment: prAssignment, history: [prAssignment] };
+      return { assignment: current, history: [current] };
     }
     if (procedure === "dispatch.enqueue") {
+      current = makeAssignment({ status: "queued" });
       return {
         assignment: makeAssignment({ status: "queued" }),
         created: true,
@@ -537,9 +539,47 @@ test("IssueAgentSection pr_ready state renders PR link and Send again action", a
       (b) => b.textContent.trim() === "Send again",
     );
     sendAgain?.click();
-    await waitFor(
+    const statusRegion = document.querySelector('p[role="status"]');
+    expect(statusRegion?.textContent).toBe("Agent status: PR ready");
+    const reenqueue = await waitFor(
       () => calls.find((c) => c.procedure === "dispatch.enqueue"),
       "re-enqueue call",
+    );
+    expect(reenqueue.input).toMatchObject({ restartPrReady: true });
+    // The same element must survive the card swap for the change to announce.
+    await waitFor(
+      () =>
+        statusRegion?.textContent === "Agent status: Queued" ? true : null,
+      "queued announcement",
+    );
+    expect(statusRegion?.isConnected).toBe(true);
+  } finally {
+    await unmount();
+  }
+});
+
+test("IssueAgentSection shows and announces why the last finished run failed", async () => {
+  installTrpcMock((procedure) => {
+    if (procedure === "dispatch.status") return MOCK_STATUS;
+    if (procedure === "dispatch.forIssue") {
+      return {
+        assignment: null,
+        history: [
+          makeAssignment({ status: "failed", lastError: "worker crashed" }),
+        ],
+      };
+    }
+    return {};
+  });
+  const unmount = await mountSection();
+  try {
+    const note = await waitFor(
+      () => document.querySelector(".dispatch-note.is-error"),
+      "failure note",
+    );
+    expect(note.textContent).toBe("worker crashed");
+    expect(document.querySelector('p[role="status"]')?.textContent).toBe(
+      "Agent status: Failed",
     );
   } finally {
     await unmount();

@@ -1020,4 +1020,42 @@ describe("PostgreSQL PrismaAssignmentsStore — partial unique index and lifecyc
     expect(history).toHaveLength(4);
     expect(history[0]?.id).toBe(fourth.assignment.id);
   });
+
+  it("guards updates by expected status and restarts a pr_ready run once under concurrency", async () => {
+    await clean();
+    const store = createPrismaAssignmentsStore(db());
+    const input = { issueIdentifier: "AI-778", provider: "auto" } as const;
+    const first = await store.enqueue(input, "herdr", T0);
+
+    expect(
+      await store.update(
+        first.assignment.id,
+        { expectedStatus: "running", status: "pr_ready" },
+        T0,
+      ),
+    ).toBeNull();
+    const ready = await store.update(
+      first.assignment.id,
+      { expectedStatus: "queued", status: "pr_ready" },
+      T0,
+    );
+    expect(ready?.status).toBe("pr_ready");
+
+    const plain = await store.enqueue(input, "herdr", T0);
+    expect(plain.created).toBe(false);
+
+    const later = new Date(T0.getTime() + 1000);
+    const restarts = await Promise.all(
+      Array.from({ length: 4 }, () =>
+        store.enqueue({ ...input, restartPrReady: true }, "herdr", later),
+      ),
+    );
+    expect(restarts.filter((result) => result.created)).toHaveLength(1);
+    const ids = new Set(restarts.map((result) => result.assignment.id));
+    expect(ids.size).toBe(1);
+    expect(ids.has(first.assignment.id)).toBe(false);
+    expect(await store.getById(first.assignment.id)).toMatchObject({
+      status: "completed",
+    });
+  });
 });

@@ -59,10 +59,16 @@ export class InMemoryAssignmentsStore implements AssignmentsStore {
   ): Promise<EnqueueStoredResult> {
     const existing = this.#findActiveForIssue(input.issueIdentifier);
     if (existing !== null) {
-      return Promise.resolve({
-        assignment: cloneAssignment(existing),
-        created: false,
-      });
+      if (input.restartPrReady !== true || existing.status !== "pr_ready") {
+        return Promise.resolve({
+          assignment: cloneAssignment(existing),
+          created: false,
+        });
+      }
+      this.#records.set(
+        existing.id,
+        applyPatch(existing, { status: "completed", completedAt: now }, now),
+      );
     }
     const created = createQueuedAssignment(input, runtimeKind, now);
     this.#records.set(created.id, created);
@@ -137,7 +143,13 @@ export class InMemoryAssignmentsStore implements AssignmentsStore {
     now: Date,
   ): Promise<StoredAssignment | null> {
     const existing = this.#records.get(id);
-    if (existing === undefined) return Promise.resolve(null);
+    if (
+      existing === undefined ||
+      (patch.expectedStatus !== undefined &&
+        existing.status !== patch.expectedStatus)
+    ) {
+      return Promise.resolve(null);
+    }
     const updated = applyPatch(existing, patch, now);
     this.#records.set(id, updated);
     return Promise.resolve(cloneAssignment(updated));

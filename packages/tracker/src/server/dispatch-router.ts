@@ -63,6 +63,7 @@ export const dispatchRouter = t.router({
         provider: DispatchProviderChoiceSchema.default("auto"),
         worker: z.string().trim().min(1).max(64).nullable().optional(),
         note: z.string().max(4000).optional(),
+        restartPrReady: z.boolean().optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -85,6 +86,9 @@ export const dispatchRouter = t.router({
           provider: input.provider,
           worker,
           ...(input.note === undefined ? {} : { note: input.note }),
+          ...(input.restartPrReady === undefined
+            ? {}
+            : { restartPrReady: input.restartPrReady }),
           requestedBy: input.actor.name,
         }),
       );
