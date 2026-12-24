@@ -26,6 +26,7 @@ import {
 } from "./repo-pins.ts";
 import { runRenovateDeltaEnrichmentPipeline } from "./renovate-delta.ts";
 import type { RepoPinEntry } from "./version-resolver.ts";
+import { isWebResearchEnabled } from "./research-stage.ts";
 
 function requestUrl(input: string | URL | Request): string {
   if (typeof input === "string") {
@@ -485,5 +486,55 @@ describe("Feature flag gating, LLM synthesis fallback, and S3 pipeline", () => {
     expect(delta.repoRelevance).toContain("packages/homelab");
     expect(delta.repoRelevance).toContain("version-catalog");
     expect(delta.versionsBehindCount).toBe(3);
+  });
+
+  test("enables web research when LLM gateway credentials are configured without legacy OpenAI keys", () => {
+    expect(
+      isWebResearchEnabled(
+        {},
+        {
+          ENVIRONMENT: "production",
+          TEMPORAL_NAMESPACE: "prod",
+          LLM_GATEWAY_URL:
+            "http://llm-gateway.llm-gateway.svc.cluster.local:7480",
+          LLM_GATEWAY_API_KEY: "gw_fixture_virtualkey",
+        },
+      ),
+    ).toBe(true);
+    expect(
+      isWebResearchEnabled(
+        {},
+        {
+          ENVIRONMENT: "production",
+          TEMPORAL_NAMESPACE: "prod",
+          OPENAI_API_KEY_RENOVATE_ENRICHMENT: "sk-legacy-workload",
+        },
+      ),
+    ).toBe(true);
+    expect(
+      isWebResearchEnabled(
+        {},
+        { ENVIRONMENT: "production", TEMPORAL_NAMESPACE: "prod" },
+      ),
+    ).toBe(false);
+    expect(
+      isWebResearchEnabled(
+        { enableWebResearch: false },
+        {
+          LLM_GATEWAY_URL:
+            "http://llm-gateway.llm-gateway.svc.cluster.local:7480",
+          LLM_GATEWAY_API_KEY: "gw_fixture_virtualkey",
+        },
+      ),
+    ).toBe(false);
+    expect(() =>
+      isWebResearchEnabled(
+        {},
+        {
+          LLM_GATEWAY_URL:
+            "http://llm-gateway.llm-gateway.svc.cluster.local:7480",
+        },
+      ),
+    ).toThrow("missing LLM_GATEWAY_API_KEY");
   });
 });

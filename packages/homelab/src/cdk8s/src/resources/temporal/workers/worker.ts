@@ -260,7 +260,7 @@ export function createTemporalWorkerDeployment(
   );
   const agentDeployment = createTemporalAgentWorker(chart, {
     serviceAccount: agentServiceAccount,
-    // Durable Claude chats run on their subscription; the gateway records them.
+    // Durable Claude and Codex chats run on subscriptions; the gateway records them.
     providerLlmProxyCaller: "temporal-agent-runner",
     envVariables: {
       ...temporalFeatureFlagEnvironment(),

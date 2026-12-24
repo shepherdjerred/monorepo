@@ -113,13 +113,19 @@ Responses-API model provider pointed at `/openai/v1`, tagged
 `X-LLM-Caller: temporal-agent-runner` and an `X-LLM-Workload` per job; the
 built-in provider's `openai_base_url` would first retry a WebSocket upgrade the
 reverse proxy does not serve. The provider subprocess therefore holds a revocable,
-budgeted virtual key rather than an OpenAI project key. Durable Claude chats
-keep their subscription login and send HTTPS through `llm-proxy` as host
+budgeted virtual key rather than an OpenAI project key. Durable Claude and Codex
+chats keep their subscription logins and send HTTPS through `llm-proxy` as host
 `temporal-agent-runner`, trusting the public CA pinned in
 `resources/llm-gateway/public-ca.pem`; the 1Password item holding the CA also
 holds its signing key, so it is never synced into a client namespace. The
 agent worker's uid firewall admits the provider uid to the proxy Service only,
 by conntrack's pre-DNAT destination, while the port stays closed elsewhere.
+
+Arcade's Codex goal worker uses the same proxy as host `arcade`. In both pods
+the route arrives as `AGENT_LLM_PROXY_URL` and `AGENT_LLM_PROXY_CA_FILE`, which
+the application turns into `HTTPS_PROXY` and CA variables for the CLI child
+only. A proxy outage therefore stops coding-agent turns without touching the
+pod's own HTTPS, such as Arcade's Discord traffic.
 
 ### Dedicated PostgreSQL store
 

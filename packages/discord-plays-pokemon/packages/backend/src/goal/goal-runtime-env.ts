@@ -19,6 +19,43 @@ const INHERITED_ENVIRONMENT_ALLOWLIST = [
   "CODEX_ACCESS_TOKEN",
 ];
 
+/** Codex reaches its control server and in-cluster Services directly. */
+const LLM_PROXY_BYPASS = "localhost,127.0.0.1,::1,.svc,.cluster.local";
+
+/**
+ * Translate the pod's `AGENT_LLM_PROXY_URL` and `AGENT_LLM_PROXY_CA_FILE` into
+ * proxy variables for the Codex child alone, so an llm-proxy outage stops
+ * goals but never the pod's Discord traffic. Absent means Codex goes direct;
+ * half a route is a deployment mistake and throws.
+ *
+ * Both CA variables add to the public roots. `SSL_CERT_FILE` would replace
+ * them and break tunneled hosts such as `auth.openai.com`, so it stays unset.
+ */
+async function llmProxyEnvironment(
+  sourceEnv: Readonly<Record<string, string | undefined>>,
+): Promise<Record<string, string>> {
+  const url = sourceEnv["AGENT_LLM_PROXY_URL"] ?? "";
+  const caFile = sourceEnv["AGENT_LLM_PROXY_CA_FILE"] ?? "";
+  if (url === "" && caFile === "") return {};
+  if (url === "" || caFile === "") {
+    throw new Error(
+      `The Codex LLM proxy route is partially configured; missing ${url === "" ? "AGENT_LLM_PROXY_URL" : "AGENT_LLM_PROXY_CA_FILE"}`,
+    );
+  }
+  const certificate = await Bun.file(caFile).text();
+  if (!certificate.includes("-----BEGIN CERTIFICATE-----")) {
+    throw new Error(
+      `AGENT_LLM_PROXY_CA_FILE at ${caFile} does not contain a PEM certificate`,
+    );
+  }
+  return {
+    HTTPS_PROXY: url,
+    NO_PROXY: LLM_PROXY_BYPASS,
+    CODEX_CA_CERTIFICATE: caFile,
+    NODE_EXTRA_CA_CERTS: caFile,
+  };
+}
+
 export async function prepareRuntimeTools(
   helperDirectory: string,
 ): Promise<string> {
@@ -52,18 +89,19 @@ export type BuildEnvironmentInput = {
   goalId: string;
 };
 
-export function buildEnvironment(
+export async function buildEnvironment(
   input: BuildEnvironmentInput,
-): Record<string, string> {
+  sourceEnv: Readonly<Record<string, string | undefined>> = Bun.env,
+): Promise<Record<string, string>> {
   const inherited: Record<string, string> = {};
   for (const key of INHERITED_ENVIRONMENT_ALLOWLIST) {
-    const value = Bun.env[key];
+    const value = sourceEnv[key];
     if (value !== undefined && value.length > 0) {
       inherited[key] = value;
     }
   }
 
-  const inheritedPath = Bun.env["PATH"];
+  const inheritedPath = sourceEnv["PATH"];
   const pathParts = [
     input.helperDirectory,
     path.join(input.runtimeDirectory, "node_modules", ".bin"),
@@ -84,6 +122,7 @@ export function buildEnvironment(
   return {
     ...inherited,
     ...codexCredentialEnvironment,
+    ...(await llmProxyEnvironment(sourceEnv)),
     PATH: pathParts.join(":"),
     POKEMONCTL_URL: `http://${input.controlHost}:${String(input.controlPort)}`,
     POKEMONCTL_TOKEN: input.controlToken,

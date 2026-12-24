@@ -1,10 +1,10 @@
 import type { Chart } from "cdk8s";
-import { type Container, EnvValue, Volume } from "cdk8s-plus-31";
+import type { Container } from "cdk8s-plus-31";
 import { LLM_PROXY_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 import {
-  createLlmGatewayCaConfigMap,
-  LLM_GATEWAY_CA_FILE,
-} from "@shepherdjerred/homelab/cdk8s/src/resources/llm-gateway/public-ca.ts";
+  agentLlmProxyEnv,
+  llmGatewayCaMount,
+} from "@shepherdjerred/homelab/cdk8s/src/resources/llm-gateway/agent-proxy-client.ts";
 
 /** An agent worker whose provider subscription traffic uses the LLM proxy. */
 export type ProviderLlmProxyProps = {
@@ -15,16 +15,6 @@ export type ProviderLlmProxyProps = {
    */
   providerLlmProxyCaller?: string;
 };
-
-const LLM_GATEWAY_CA_DIRECTORY = "/etc/llm-gateway-ca";
-
-/** In-cluster LLM CONNECT proxy (`llm-proxy.llm-gateway`, HTTP 8080). */
-export function llmProxyEgress() {
-  return {
-    to: [LLM_PROXY_ENDPOINT.peer()],
-    ports: [LLM_PROXY_ENDPOINT.tcp()],
-  };
-}
 
 /**
  * Admit the provider uid to the LLM proxy Service before the port rejections.
@@ -71,21 +61,9 @@ export function routeProviderThroughLlmProxy(
 ): void {
   const caller = props.providerLlmProxyCaller;
   if (caller === undefined) return;
-  container.env.addVariable(
-    "AGENT_LLM_PROXY_URL",
-    EnvValue.fromValue(
-      `http://${caller}@${LLM_PROXY_ENDPOINT.host}:${LLM_PROXY_ENDPOINT.port.toString()}`,
-    ),
-  );
-  container.env.addVariable(
-    "AGENT_LLM_PROXY_CA_FILE",
-    EnvValue.fromValue(`${LLM_GATEWAY_CA_DIRECTORY}/${LLM_GATEWAY_CA_FILE}`),
-  );
-  const caVolume = Volume.fromConfigMap(
-    chart,
-    `${name}-llm-gateway-ca`,
-    createLlmGatewayCaConfigMap(chart),
-    { name: "llm-gateway-ca", defaultMode: 0o444 },
-  );
-  container.mount(LLM_GATEWAY_CA_DIRECTORY, caVolume, { readOnly: true });
+  for (const [key, value] of Object.entries(agentLlmProxyEnv(caller))) {
+    container.env.addVariable(key, value);
+  }
+  const { path, volume, readOnly } = llmGatewayCaMount(chart, name);
+  container.mount(path, volume, { readOnly });
 }

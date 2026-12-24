@@ -197,11 +197,6 @@ test("an activated service renders HA workload, Postgres, 1Password secrets, CA 
                 matchLabels: { "kubernetes.io/metadata.name": "temporal" },
               },
             },
-            {
-              namespaceSelector: {
-                matchLabels: { "kubernetes.io/metadata.name": "torrents" },
-              },
-            },
           ]),
           ports: [{ port: 7480, protocol: "TCP" }],
         },
@@ -218,12 +213,18 @@ test("an activated service renders HA workload, Postgres, 1Password secrets, CA 
               },
               podSelector: { matchLabels: { component: "agent-worker" } },
             },
+            {
+              namespaceSelector: {
+                matchLabels: { "kubernetes.io/metadata.name": "arcade" },
+              },
+            },
           ],
           ports: [{ port: 8080, protocol: "TCP" }],
         },
       ],
     },
   });
+  expect(JSON.stringify(netpol)).not.toContain('"torrents"');
 });
 
 test("the gateway server receives its dedicated Gemini key", () => {

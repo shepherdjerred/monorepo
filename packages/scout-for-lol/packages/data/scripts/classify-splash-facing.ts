@@ -243,7 +243,9 @@ export async function classifySplashFacing(
     };
   }
 
-  const credentials = providerCredentialsFromEnv();
+  const credentials = providerCredentialsFromEnv(Bun.env, {
+    caller: "scout-splash-facing",
+  });
   requireCredentialsFor(MODEL, credentials);
   const runtime = createLlmRuntime({
     credentials,

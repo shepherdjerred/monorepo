@@ -128,16 +128,17 @@ forward proxy must refresh `~/.toolkit/llm-gateway/ca.pem` and `ca-bundle.pem`.
 
 1. Include the new public certificate in the gateway rollout change at
    `packages/homelab/src/cdk8s/src/resources/llm-gateway/public-ca.pem` (mounted
-   into the Temporal agent worker via
-   `packages/homelab/src/cdk8s/src/resources/temporal/workers/agent-worker-llm-proxy.ts`).
+   into the Temporal agent worker and Arcade via
+   `packages/homelab/src/cdk8s/src/resources/llm-gateway/agent-proxy-client.ts`).
    Keep the signing key in the gateway's 1Password item.
 
-2. Confirm the Temporal agent worker's mounted `llm-gateway-public-ca` file has
-   synced the new certificate before the gateway serves it, so new durable
-   Claude turns do not race kubelet ConfigMap propagation:
+2. Confirm each pod's mounted `llm-gateway-public-ca` file has synced the new
+   certificate before the gateway serves it, so new durable chat turns and
+   Arcade goals do not race kubelet ConfigMap propagation:
 
    ```bash
    kubectl exec -n temporal deploy/temporal-agent-worker -- openssl x509 -in /etc/llm-gateway-ca/ca.pem -noout -subject -dates -fingerprint
+   kubectl exec -n arcade deploy/arcade -- cat /etc/llm-gateway-ca/ca.pem | openssl x509 -noout -subject -dates -fingerprint
    ```
 
 3. Wait for `deployment/llm-gateway` in namespace `llm-gateway` to finish

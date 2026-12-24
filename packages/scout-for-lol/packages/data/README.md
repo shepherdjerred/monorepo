@@ -248,24 +248,17 @@ generated tip names the sources it rests on (`basis`); the eval reports how
 often the generator and the judges name each one.
 
 Credentials come from the environment through `@shepherdjerred/llm-runtime`
-(`ANTHROPIC_API_KEY` or the federation variables, `OPENAI_API_KEY` for the
-OpenAI judge). Locally, through the 1Password-backed wrapper and an env file of
-`op://` references:
+(`LLM_GATEWAY_URL` and `LLM_GATEWAY_API_KEY`). Locally, `toolkit run` supplies
+the developer virtual key:
 
 ```bash
-scripts/onepassword/with-service-account.sh \
-  op run --env-file=<env file> -- \
-  env -u OP_SERVICE_ACCOUNT_TOKEN \
+toolkit run --env LLM_GATEWAY_URL,LLM_GATEWAY_API_KEY,LLM_GATEWAY_HOST -- \
   bun packages/scout-for-lol/packages/data/scripts/pipeline/full-run.ts \
   --max-cost-usd 5
 ```
 
-The Anthropic reference is
-`packages/dotfiles/private_dot_config/private_fish/anthropic.env.example`; the
-OpenAI reference is the `OPENAI_API_KEY` line of
-`packages/scout-for-lol/dev-web.env.tpl`. A scheduled run in Temporal needs its
-own Anthropic credentials on the Scout worker; without them the model call
-throws and the run fails visibly.
+A scheduled run in Temporal needs gateway credentials on the Scout worker;
+without them the model call throws and the run fails visibly.
 
 `scripts/tips-eval/eval-tips.ts` runs the fixed cases in `src/tips/eval/cases.json`
 (30 pairs, 10 single champions) through the same generator without writing
