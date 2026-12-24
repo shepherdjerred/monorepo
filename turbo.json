@@ -959,6 +959,31 @@
         "packages/architecture/src/**"
       ]
     },
+    // Measures the lines a change adds since its own parent, and in a Merge
+    // Train those of every member (their heads are fetched). The verdict comes
+    // from commits and pipeline variables no input hash covers, so it is never
+    // cached.
+    "//#check-large-change": {
+      "cache": false,
+      "passThroughEnv": [
+        "CI_CHANGED_BASE",
+        "CI_PIPELINE_EVENT",
+        "CI_COMMIT_BRANCH",
+        "CI_COMMIT_TARGET_BRANCH",
+        "CI_REPO_DEFAULT_BRANCH"
+      ],
+      "inputs": [
+        "package.json",
+        "config/large-changes/**",
+        "scripts/checks/large-change/**",
+        "scripts/checks/check-directory-file-counts.ts",
+        "scripts/lib/run.ts",
+        "scripts/tools/change-scope.ts",
+        "scripts/tools/quality-ratchet-files.ts",
+        "scripts/tools/value-ratchet.ts",
+        "packages/ops-model/src/merge/train.ts"
+      ]
+    },
     // A `# renovate:` hint can sit in any tracked text file, so every file is
     // an input; the check itself only reads the files `git grep` finds.
     "//#renovate-hints": {

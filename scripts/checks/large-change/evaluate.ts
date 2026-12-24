@@ -1,0 +1,116 @@
+/** The large-change rules, as a pure function of one measured change. */
+
+import { z } from "zod";
+import type { DeclarationFile, Measured } from "./measure.ts";
+import { DECLARATIONS_DIR, LOCAL_CHECKS, parseDeclaration } from "./schema.ts";
+
+/** A change that adds more source lines than this needs a declaration. */
+export const LINE_THRESHOLD = 3000;
+/** A change that creates more workspaces than this needs a declaration. */
+export const WORKSPACE_THRESHOLD = 1;
+
+const FILE_NAME = /\/[a-z0-9]+(?:-[a-z0-9]+)*\.json$/u;
+const WIKI =
+  "packages/docs/wiki/src/content/docs/explanation/architecture-enforcement.md";
+
+export function needsDeclaration(measured: Measured): boolean {
+  return (
+    measured.addedSourceLines > LINE_THRESHOLD ||
+    measured.createdWorkspaces.length > WORKSPACE_THRESHOLD
+  );
+}
+
+/** How far a declared count may be from the measured one. */
+export function tolerance(measuredLines: number): number {
+  return Math.max(100, Math.floor(measuredLines / 10));
+}
+
+export function describe(measured: Measured): string {
+  const created = measured.createdWorkspaces;
+  return `${String(measured.addedSourceLines)} added source lines, ${String(created.length)} created workspace(s)${created.length === 0 ? "" : ` (${created.join(", ")})`}`;
+}
+
+function missing(measured: Measured): string {
+  const largest = measured.files
+    .slice(0, 5)
+    .map(({ path, added }) => `    ${String(added)}  ${path}`);
+  return `${describe(measured)}, and no new declaration (limits without one: ${String(LINE_THRESHOLD)} lines, ${String(WORKSPACE_THRESHOLD)} workspace).
+  Split the change, or say why it is one change and show it was checked:
+    1. Run ${LOCAL_CHECKS.join(", ")}. This check is the one failure to expect.
+    2. Add ${DECLARATIONS_DIR}/<branch-name>.json in this change and delete any other file there.
+  Format: ${WIKI}
+  Largest files:
+${largest.join("\n")}`;
+}
+
+const text = (value: string): string => value.trim().replaceAll(/\s+/gu, " ");
+
+/** Whether an earlier declaration gave the same reason, word for word. */
+function repeats(
+  whyNotSplit: string,
+  earlier: readonly DeclarationFile[],
+): boolean {
+  const Reason = z.object({ whyNotSplit: z.string() });
+  return earlier.some(
+    (file) =>
+      text(Reason.parse(JSON.parse(file.text)).whyNotSplit) ===
+      text(whyNotSplit),
+  );
+}
+
+function declarationViolations(
+  file: DeclarationFile,
+  measured: Measured,
+): string[] {
+  const parsed = parseDeclaration(file.text);
+  if ("problem" in parsed) return [`${file.path}: ${parsed.problem}`];
+  const { addedSourceLines, createdWorkspaces, whyNotSplit } =
+    parsed.declaration;
+  const violations: string[] = [];
+  if (!FILE_NAME.test(file.path))
+    violations.push(`${file.path}: name the file in lower-case-with-hyphens.`);
+  if (
+    Math.abs(addedSourceLines - measured.addedSourceLines) >
+    tolerance(measured.addedSourceLines)
+  )
+    violations.push(
+      `${file.path}: addedSourceLines is ${String(addedSourceLines)}, but this change adds ${String(measured.addedSourceLines)}. Update the number, and the check results if the code changed since.`,
+    );
+  if (
+    createdWorkspaces.toSorted().join("\n") !==
+    measured.createdWorkspaces.join("\n")
+  )
+    violations.push(
+      `${file.path}: createdWorkspaces is [${createdWorkspaces.join(", ")}], but this change creates [${measured.createdWorkspaces.join(", ")}].`,
+    );
+  if (repeats(whyNotSplit, measured.declarationsAtBase))
+    violations.push(
+      `${file.path}: whyNotSplit is copied from an earlier declaration. Say why this change cannot be split.`,
+    );
+  return violations;
+}
+
+/**
+ * Every broken rule. Only a declaration file this change adds covers it: one
+ * that its parent already has was written for another change.
+ */
+export function evaluate(measured: Measured): string[] {
+  const atBase = new Set(measured.declarationsAtBase.map(({ path }) => path));
+  const added = measured.declarationsAtHead.filter(
+    ({ path }) => !atBase.has(path),
+  );
+  const [declaration, ...extra] = added;
+  if (declaration === undefined)
+    return needsDeclaration(measured) ? [missing(measured)] : [];
+  if (extra.length > 0)
+    return [
+      `This change adds ${String(added.length)} declarations (${added.map(({ path }) => path).join(", ")}). Keep one.`,
+    ];
+  return [
+    ...declarationViolations(declaration, measured),
+    ...measured.keptDeclarations.map(
+      (path) =>
+        `Delete ${path} in this change: it covers an earlier one, and Git history keeps it.`,
+    ),
+  ];
+}
