@@ -68,7 +68,7 @@ function buildBrowserContainers(chart: Chart) {
     init: [
       {
         name: "install-browser-firewall",
-        image: firstPartyImageRecipe("temporal-worker"),
+        image: firstPartyImageRecipe("browser"),
         command: ["/bin/sh", "-c"],
         args: [BROWSER_FIREWALL_SCRIPT],
         securityContext: netAdminFirewallSecurityContext(true),

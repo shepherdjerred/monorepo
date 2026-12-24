@@ -88,6 +88,31 @@ test("an activated browser service renders firewall init, extensions init, Xvfb 
   });
 });
 
+test("every browser container runs an image the browser service releases", () => {
+  const resources = createBrowserChart(new App(), true).toJson();
+  const PodSpec = z.object({
+    spec: z.object({
+      template: z.object({
+        spec: z.object({
+          initContainers: z.array(z.object({ image: z.string() })),
+          containers: z.array(z.object({ image: z.string() })),
+        }),
+      }),
+    }),
+  });
+  const pod = PodSpec.parse(
+    resources.find(
+      (entry) => Manifest.safeParse(entry).data?.kind === "Deployment",
+    ),
+  ).spec.template.spec;
+  const images = [...pod.initContainers, ...pod.containers].map(
+    (container) => container.image,
+  );
+  expect(images).toHaveLength(3);
+  for (const image of images)
+    expect(image).toMatch(/^docker\.io\/shepherdjerred\/browser[:@]/u);
+});
+
 test("browser NetworkPolicy admits Hub, Temporal, Media, Tailscale, and Prometheus and limits egress to DNS, Flags, and HTTPS 443", () => {
   const resources = createBrowserChart(new App(), true).toJson();
   const netpol = resources.find(
