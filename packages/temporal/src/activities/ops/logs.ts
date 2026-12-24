@@ -34,7 +34,7 @@ export function mapLogs(
       needsMe: false,
       title: `${row.namespace}: ${String(row.lines)} error lines in ${LOG_WINDOW}`,
       attributes: { namespace: row.namespace, lines: row.lines },
-      links: [errorLogsLink(row.namespace)],
+      links: [errorLogsLink([row.namespace])],
     }));
   return {
     signals,

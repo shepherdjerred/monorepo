@@ -290,8 +290,8 @@ describe("PLATFORM_SURFACES", () => {
       consoleId: "test-engine",
       slug: "test-engine",
       hostname: "tests.tailnet-1a49.ts.net",
-      projectId: null,
-      publicKey: null,
+      projectId: 48,
+      publicKey: "c2d8e4f1a9b7435091f6a3c8d5e27b49",
     });
 
     // CONSOLE_LINKS contains every operator console, personal app, and tool.

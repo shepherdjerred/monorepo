@@ -129,18 +129,24 @@ test("derives all operator console error projects from PLATFORM_SURFACES", () =>
     "https://3acbef2bbdad474e83425a05b0a7033f@logging.sjer.red/41",
   );
 
-  // Excluded (`errors`) and unseeded (`test-engine`) consoles safely no-op.
+  sentry.init.mockClear();
+  initConsoleBrowserErrors({
+    service: "test-engine",
+    production: true,
+    hostname: "tests.tailnet-1a49.ts.net",
+    release: "r2",
+  });
+  const testEngineConfig: BrowserOptions = sentry.init.mock.calls[0]?.[0];
+  expect(testEngineConfig.dsn).toBe(
+    "https://c2d8e4f1a9b7435091f6a3c8d5e27b49@logging.sjer.red/48",
+  );
+
+  // The excluded `errors` console safely no-ops.
   sentry.init.mockClear();
   initConsoleBrowserErrors({
     service: "errors",
     production: true,
     hostname: "errors.tailnet-1a49.ts.net",
-    release: "r2",
-  });
-  initConsoleBrowserErrors({
-    service: "test-engine",
-    production: true,
-    hostname: "tests.tailnet-1a49.ts.net",
     release: "r2",
   });
   expect(sentry.init).not.toHaveBeenCalled();

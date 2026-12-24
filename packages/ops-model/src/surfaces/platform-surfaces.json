@@ -136,7 +136,10 @@
       "primaryRail": false,
       "hasStandaloneConsole": true,
       "errorsProjectSlug": "test-engine",
-      "errorsProject": null
+      "errorsProject": {
+        "id": 48,
+        "keyParts": ["c2d8e4f1a9b74350", "91f6a3c8d5e27b49"]
+      }
     },
     {
       "id": "mail",

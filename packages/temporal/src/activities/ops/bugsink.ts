@@ -4,6 +4,7 @@ import {
   type ErrorsIssue,
   type ErrorsProject,
 } from "@shepherdjerred/ops-clients/errors.ts";
+import { errorsProjectNamespaces } from "@shepherdjerred/ops-model/delivery-catalog/errors-projects.ts";
 import { METRIC_IDS } from "@shepherdjerred/ops-model/metric-ids.ts";
 import type { SignalInput } from "@shepherdjerred/ops-model/snapshot.ts";
 import { BUGSINK_URL, errorLogsLink } from "./ops-links.ts";
@@ -33,7 +34,7 @@ function issueSignal(
 ): SignalInput {
   const service = context.services.byBugsinkProject(project.slug);
   const isNew = hoursSince(issue.firstSeen, context.now) <= NEW_ISSUE_HOURS;
-  const namespace = service?.namespaces[0];
+  const namespaces = errorsProjectNamespaces(project.slug);
   return {
     id: `bugsink:issue:${issue.id}`,
     source: "bugsink",
@@ -64,7 +65,7 @@ function issueSignal(
         label: `${project.name} issues`,
         url: errorsProjectUrl(BUGSINK_URL, project.slug),
       },
-      ...(namespace === undefined ? [] : [errorLogsLink(namespace)]),
+      ...(namespaces.length === 0 ? [] : [errorLogsLink(namespaces)]),
     ],
   };
 }
