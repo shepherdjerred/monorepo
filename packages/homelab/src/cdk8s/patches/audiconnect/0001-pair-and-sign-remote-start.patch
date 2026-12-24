@@ -1,5 +1,5 @@
---- a/custom_components/audiconnect/__init__.py	2026-11-09 22:52:06
-+++ b/custom_components/audiconnect/__init__.py	2026-12-23 16:59:43
+--- a/custom_components/audiconnect/__init__.py
++++ b/custom_components/audiconnect/__init__.py
 @@ -8,8 +8,13 @@
  
  import homeassistant.helpers.config_validation as cv
@@ -53,8 +53,8 @@
          )
      if not hass.services.has_service(DOMAIN, SERVICE_START_ENGINE):
          hass.services.async_register(
---- a/custom_components/audiconnect/audi_account.py	2026-11-09 22:52:06
-+++ b/custom_components/audiconnect/audi_account.py	2026-12-23 16:59:43
+--- a/custom_components/audiconnect/audi_account.py
++++ b/custom_components/audiconnect/audi_account.py
 @@ -10,6 +10,7 @@
  from homeassistant.core import HomeAssistant, ServiceCall
  from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
@@ -103,8 +103,8 @@
  
      async def handle_notification(self, vin: str, action: str) -> None:
          if self.config_entry.options.get(CONF_REFRESH_AFTER_ACTION, False):
---- a/custom_components/audiconnect/audi_connect_account.py	2026-11-09 22:52:06
-+++ b/custom_components/audiconnect/audi_connect_account.py	2026-12-23 16:59:19
+--- a/custom_components/audiconnect/audi_connect_account.py
++++ b/custom_components/audiconnect/audi_connect_account.py
 @@ -732,6 +732,11 @@
                      "Cloud refresh failed after pre-heater for %s: %s", vin, ex
                  )
@@ -117,8 +117,8 @@
      async def start_engine(self, vin: str):
          if not self._loggedin:
              await self.login()
---- a/custom_components/audiconnect/audi_services.py	2026-11-09 22:52:06
-+++ b/custom_components/audiconnect/audi_services.py	2026-12-23 16:59:43
+--- a/custom_components/audiconnect/audi_services.py
++++ b/custom_components/audiconnect/audi_services.py
 @@ -7,6 +7,8 @@
  import logging
  import os
@@ -257,8 +257,30 @@
                      "spin": self._spin,
                  }
              ),
---- a/custom_components/audiconnect/remote_start.py	1969-12-31 16:00:00
-+++ b/custom_components/audiconnect/remote_start.py	2026-12-23 16:59:58
+@@ -1455,14 +1534,13 @@
+         await self.check_bff_request_succeeded(vin, res["data"]["requestID"])
+ 
+     async def stop_engine(self, vin: str) -> None:
+-        headers = {
+-            "Accept": "application/json",
+-            "Accept-charset": "utf-8",
+-            "Authorization": "Bearer " + self._bearer_token_json["access_token"],
+-            "User-Agent": AudiAPI.HDR_USER_AGENT,
+-            "Content-Type": "application/json; charset=utf-8",
+-            "Accept-encoding": "gzip",
+-        }
++        pairing = (await self.pairing_store.async_load() or {}).get(vin.upper())
++        if pairing is None:
++            raise Exception("Run audiconnect.pair_remote_start before stopping")
++
++        headers = self._remote_start_headers(pairing["device_id"])
++        # The request has no body; declaring one makes no sense to the API.
++        del headers["Content-Type"]
+ 
+         res = await self._api.request(
+             "POST",
+--- a/custom_components/audiconnect/remote_start.py
++++ b/custom_components/audiconnect/remote_start.py
 @@ -0,0 +1,59 @@
 +"""Crypto for myAudi remote start: key derivation, pairing proof, start signature."""
 +
@@ -319,8 +341,8 @@
 +    return (
 +        _xtea(head, key) + _xtea(proof, key) + _xtea(tail + bytes([crc, 0]), key)
 +    ).hex()
---- a/custom_components/audiconnect/services.yaml	2026-11-09 22:52:06
-+++ b/custom_components/audiconnect/services.yaml	2026-12-23 16:59:19
+--- a/custom_components/audiconnect/services.yaml
++++ b/custom_components/audiconnect/services.yaml
 @@ -150,6 +150,14 @@
            step: 5
            unit_of_measurement: "%"
@@ -336,8 +358,8 @@
  start_engine:
    fields:
      device_id:
---- a/custom_components/audiconnect/strings.json	2026-11-09 22:52:06
-+++ b/custom_components/audiconnect/strings.json	2026-12-23 16:59:43
+--- a/custom_components/audiconnect/strings.json
++++ b/custom_components/audiconnect/strings.json
 @@ -259,6 +259,16 @@
          }
        }
@@ -355,8 +377,8 @@
      "start_engine": {
        "name": "Start Engine",
        "description": "Remotely start the vehicle engine. Requires the S-PIN to be set in the configuration.",
---- a/custom_components/audiconnect/translations/en.json	2026-11-09 22:52:06
-+++ b/custom_components/audiconnect/translations/en.json	2026-12-23 16:59:43
+--- a/custom_components/audiconnect/translations/en.json
++++ b/custom_components/audiconnect/translations/en.json
 @@ -259,6 +259,16 @@
          }
        }
