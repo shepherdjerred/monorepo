@@ -99,13 +99,8 @@ function syncedItem(chart: Chart, title: string): ISecret {
   return secret;
 }
 
-/**
- * Workloads whose worker runs untrusted code as the worker's own user. A
- * process that one job leaves behind can read the key that a later child gets,
- * so these workers cannot hold a key per workload until that code runs as
- * another user or in a sandbox.
- */
-const UNISOLATED_WORKLOADS = new Map<GatewayWorkload, string>([
+/** Workloads whose worker holds one key for all of them. */
+const SINGLE_KEY_WORKLOADS = new Map<GatewayWorkload, string>([
   ["temporal-scout-data-dragon", "scout-worker"],
   ["temporal-scout-queue-windows", "scout-worker"],
   ["temporal-scout-season-refresh", "scout-worker"],
@@ -133,10 +128,10 @@ export function llmWorkloadKeyEnvVars(
     if (variable in variables) {
       throw new Error(`LLM workload ${workload} is named twice`);
     }
-    const unisolated = UNISOLATED_WORKLOADS.get(workload);
-    if (unisolated !== undefined) {
+    const singleKeyWorker = SINGLE_KEY_WORKLOADS.get(workload);
+    if (singleKeyWorker !== undefined) {
       throw new Error(
-        `LLM workload ${workload} runs on ${unisolated}, which runs untrusted code as its own user and must keep a single key`,
+        `LLM workload ${workload} runs on ${singleKeyWorker}, which keeps a single key`,
       );
     }
     const key = VIRTUAL_KEYS_DESIRED_STATE.keys.find(
