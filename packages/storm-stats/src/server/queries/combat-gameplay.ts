@@ -3,7 +3,6 @@ import type { TownSummarySnapshot } from "@shepherdjerred/storm-stats/shared/ing
 import type {
   BossSlayerRow,
   GameplayOverviewResponse,
-  HighestMobKillRow,
   MobCombatRow,
   PvpLeaderRow,
   PvpOverviewResponse,
@@ -12,6 +11,7 @@ import type {
 } from "@shepherdjerred/storm-stats/shared/gameplay-contract.ts";
 import { loadTownsDirectory } from "./economy.ts";
 import { toCombatFeedRow, type RawCombatRow } from "./players.ts";
+import { queryHighestMobKills } from "./highest-mob-kills.ts";
 import { loadSkinHashLookup } from "./skin-hashes.ts";
 import {
   parseNumberRecordJson,
@@ -24,47 +24,6 @@ import {
 } from "@shepherdjerred/storm-stats/server/time.ts";
 
 const TICKS_PER_HOUR = 72_000;
-
-function queryHighestMobKills(db: Database): HighestMobKillRow[] {
-  const rows = db
-    .query<
-      {
-        uuid: string;
-        name: string;
-        prog_max: number | null;
-        event_max: number | null;
-        mob_kills: number;
-      },
-      []
-    >(
-      `SELECT p.uuid, p.name, p.mob_kills,
-              pr.highest_mob_level_slain AS prog_max,
-              (SELECT MAX(c.mob_level)
-               FROM combat_events c
-               WHERE c.killer_uuid = p.uuid AND c.combat_kind = 'pve_kill' AND c.mob_level IS NOT NULL) AS event_max
-       FROM players p
-       LEFT JOIN player_progression pr ON pr.player_uuid = p.uuid`,
-    )
-    .all();
-
-  const skinHashOf = loadSkinHashLookup(db);
-  return rows
-    .map((r) => ({
-      uuid: r.uuid,
-      name: r.name,
-      skinHash: skinHashOf(r.uuid),
-      highestMobLevel: Math.max(r.prog_max ?? 0, r.event_max ?? 0),
-      mobKills: r.mob_kills,
-    }))
-    .filter((r) => r.highestMobLevel > 0)
-    .sort(
-      (a, b) =>
-        b.highestMobLevel - a.highestMobLevel ||
-        b.mobKills - a.mobKills ||
-        a.name.localeCompare(b.name),
-    )
-    .slice(0, 20);
-}
 
 function queryBossSlayers(db: Database): BossSlayerRow[] {
   const rows = db

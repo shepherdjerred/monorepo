@@ -1485,7 +1485,7 @@
     "packages/storm-stats/src/server/app.ts": 427,
     "packages/storm-stats/src/server/demo/domains-events.ts": 437,
     "packages/storm-stats/src/server/player-activity.ts": 444,
-    "packages/storm-stats/src/server/queries/combat-gameplay.ts": 458,
+    "packages/storm-stats/src/server/queries/combat-gameplay.ts": 417,
     "packages/storm-stats/src/server/queries/minigames.ts": 436,
     "packages/storm-stats/src/server/queries/overview.ts": 417,
     "packages/storm-stats/src/server/queries/player-domains.ts": 459,
