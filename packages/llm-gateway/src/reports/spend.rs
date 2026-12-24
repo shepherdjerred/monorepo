@@ -35,7 +35,7 @@ impl GroupBy {
 }
 
 const DAY: &str = "to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD')";
-const MAX_GROUPS: i64 = 5000;
+pub(super) const MAX_GROUPS: usize = 5000;
 
 type CacheUse = (
     Option<String>,
@@ -68,9 +68,15 @@ impl Reports {
         builder.push(format!(
             " GROUP BY 1, 2, billing_mode \
              ORDER BY day, api_cost_usd DESC, subscription_equivalent_usd DESC, group_value \
-             LIMIT {MAX_GROUPS}) AS report"
+             LIMIT {MAX_GROUPS} + 1) AS report"
         ));
         let mut rows = self.json_rows("grouped_spend", builder).await?;
+        // Part of a report would pass for all of it.
+        if rows.len() > MAX_GROUPS {
+            return Err(GatewayError::BadRequest(format!(
+                "this report has more than {MAX_GROUPS} rows; ask for a shorter window or filter it"
+            )));
+        }
         let savings = self.cache_savings(window, group, day, filter).await?;
         for row in &mut rows {
             let text = |field: &str| row[field].as_str().map(str::to_owned);

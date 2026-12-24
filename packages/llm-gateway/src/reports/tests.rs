@@ -176,6 +176,40 @@ async fn postgres_grouped_spend_keeps_estimates_apart_and_prices_cache_savings()
 }
 
 #[tokio::test]
+async fn postgres_grouped_spend_is_complete_or_refused() -> TestResult {
+    let fixture = Fixture::create().await?;
+    let add_callers = async |first: usize, last: usize| {
+        sqlx::query(
+            "INSERT INTO spend_events (id, caller, host, billing_mode, provider, model, \
+               status_code, created_at) \
+             SELECT gen_random_uuid(), 'caller-' || n, 'h', 'api', 'openai', 'm', 200, $3 \
+             FROM generate_series($1, $2) n",
+        )
+        .bind(i32::try_from(first).unwrap_or_default())
+        .bind(i32::try_from(last).unwrap_or_default())
+        .bind(fixture.now - Duration::minutes(1))
+        .execute(fixture.reports.pool())
+        .await
+    };
+    let (window, all) = (fixture.last_day(), SpendFilter::default());
+    let report = || {
+        fixture
+            .reports
+            .grouped_spend(window, GroupBy::Caller, &all, true)
+    };
+    add_callers(1, spend::MAX_GROUPS).await?;
+    assert_eq!(report().await?.len(), spend::MAX_GROUPS);
+    add_callers(spend::MAX_GROUPS + 1, spend::MAX_GROUPS + 1).await?;
+    let refused = report().await;
+    assert!(
+        matches!(&refused, Err(GatewayError::BadRequest(why)) if why.contains("shorter window")),
+        "{refused:?}"
+    );
+    fixture.schema.drop().await?;
+    Ok(())
+}
+
+#[tokio::test]
 async fn postgres_sessions_group_turns_by_their_best_key() -> TestResult {
     let fixture = Fixture::create().await?;
     let turns = [
