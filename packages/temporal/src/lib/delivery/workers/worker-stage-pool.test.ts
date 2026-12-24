@@ -36,6 +36,7 @@ import {
   renderedWorkerPool,
   stageWorkerPool,
 } from "./worker-pool.ts";
+import { unappliedWorkerPool } from "./worker-recovery.ts";
 
 /** The bound a stage request stays under however long the pool's history grows. */
 const STAGE_REQUEST_BOUND = 100 * 1024;
@@ -287,6 +288,54 @@ describe("rendered worker pool", () => {
     );
     expect(rendered).toContain(raised.buildId);
     expect(rendered).toHaveLength(3);
+  });
+
+  test("a batch retirement renders every retiring host at zero, and only those", () => {
+    const pool = withHistory(2).deployment.workerSnapshot;
+    if (pool === null) throw new Error("The fixture has no worker pool");
+    const stable = pool.versions.find((worker) => worker.buildId === STABLE);
+    const [extra, other] = pool.versions.filter(
+      (worker) => worker.replicas === 0,
+    );
+    if (stable === undefined || extra === undefined || other === undefined)
+      throw new Error("The fixture lacks a stable and two retired hosts");
+    const batch = WorkerPoolSnapshotSchema.parse({
+      ...pool,
+      workerOperation: "retire",
+      retiringWorkerId: stable.id,
+      retiringWorkerIds: [stable.id, extra.id],
+      versions: pool.versions.map((worker) =>
+        worker.id === stable.id
+          ? {
+              ...worker,
+              replicas: 0,
+              generation: worker.generation + 1,
+              retiredAt: "2026-10-31T00:00:00.000Z",
+            }
+          : worker,
+      ),
+    });
+    const rendered = renderedWorkerPool(batch);
+    expect(
+      rendered.versions.map((worker) => [worker.buildId, worker.replicas]),
+    ).toEqual(
+      expect.arrayContaining([
+        [CANDIDATE, 1],
+        [STABLE, 0],
+        [extra.buildId, 0],
+      ]),
+    );
+    expect(
+      rendered.versions.some((worker) => worker.buildId === other.buildId),
+    ).toBe(false);
+    // Before the sync applies, recovery restores every retiring host live.
+    const unapplied = unappliedWorkerPool(batch, "deployment-x");
+    expect(
+      unapplied.versions.find((worker) => worker.id === stable.id),
+    ).toMatchObject({ replicas: 1, retiredAt: null });
+    expect(
+      unapplied.versions.find((worker) => worker.id === extra.id),
+    ).toMatchObject({ replicas: 1, retiredAt: null });
   });
 
   test("accepts central temporal-workers rollouts and host specifications in deliveryWorkerPool and workerImageProofInput", () => {

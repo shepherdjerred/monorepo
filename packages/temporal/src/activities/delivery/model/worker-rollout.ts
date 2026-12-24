@@ -1,6 +1,7 @@
 import { ApplicationFailure, Context } from "@temporalio/activity";
 import {
   DeploymentDetailSchema,
+  retiringWorkerIdsOf,
   type DeploymentDetail,
   type WorkerPoolSnapshot,
   type WorkerRolloutAction,
@@ -269,8 +270,8 @@ export async function runWorkerRolloutStep(
 
 /**
  * The retirement form of the step. The sync already scaled exactly the
- * retiring host to zero under a fresh drainage proof, so nothing is
- * promoted or routed. It reads back until the retired host has no Pod,
+ * retiring hosts to zero under fresh drainage proofs, so nothing is
+ * promoted or routed. It reads back until the retired hosts have no Pod,
  * terminating ones included, and every retained host serves its exact image
  * with healthy pollers, then proves every served route still reaches a
  * retained host.
@@ -281,11 +282,11 @@ async function settleWorkerRetirement(
   key: string,
   effects: WorkerRolloutEffects,
 ): Promise<void> {
-  const retired = pool.versions.find(
-    (worker) => worker.id === pool.retiringWorkerId,
+  const retired = pool.versions.filter((worker) =>
+    retiringWorkerIdsOf(pool).includes(worker.id),
   );
-  if (retired?.replicas !== 0)
-    throw new Error("A retirement scales exactly its retiring host to zero");
+  if (retired.length === 0 || retired.some((worker) => worker.replicas !== 0))
+    throw new Error("A retirement scales exactly its retiring hosts to zero");
   const id = current.deployment.id;
   const operationId = deliveryOperationId(`${id}:worker-rollout`);
   if (stageOf(current, key) === undefined)
@@ -311,7 +312,7 @@ async function settleWorkerRetirement(
         summary: JSON.stringify({
           adapter: "worker-retirement",
           target: pool.target,
-          retiredBuildId: retired.buildId,
+          retiredBuildIds: retired.map((worker) => worker.buildId),
           candidateBuildId: pool.candidateBuildId,
           retained: pool.versions
             .filter((worker) => worker.replicas === 1)

@@ -11,6 +11,7 @@ import {
 } from "@shepherdjerred/delivery/contract";
 import {
   proveWorkerRetirement,
+  proveWorkerRetirementBatch,
   requirePoolRoutingCoverage,
   workerOpenExecutionQuery,
   inactiveWorkerVersion,
@@ -601,6 +602,50 @@ describe("Inactive worker incarnation retirement", () => {
         NOW,
       ),
     ).rejects.toThrow("open pinned");
+  });
+});
+describe("Batch retirement proofs", () => {
+  it("keeps a full batch's earliest proof inside the claim freshness window", async () => {
+    vi.useFakeTimers({ now: NOW });
+    try {
+      const pool = snapshot();
+      const [old, current] = pool.versions;
+      if (old === undefined || current === undefined)
+        throw new Error("Missing fixture workers");
+      const retired = Array.from({ length: 16 }, (_, index) => ({
+        ...old,
+        id: `retired/${String(index)}`,
+        buildId: index.toString(16).padStart(40, "0"),
+        sourceRevision: index.toString(16).padStart(40, "0"),
+      }));
+      const ids = retired.map((worker) => worker.id);
+      let open = 0;
+      let peak = 0;
+      const claim = proveWorkerRetirementBatch(
+        { ...pool, versions: [...retired, current] },
+        ids,
+        effects({
+          // Two namespaces at two seconds each: 64 seconds if run one by one.
+          async openExecutions() {
+            peak = Math.max(peak, ++open);
+            await new Promise((resolve) => setTimeout(resolve, 2000));
+            open--;
+            return 0;
+          },
+        }),
+      );
+      await vi.runAllTimersAsync();
+      const { workers } = await claim;
+      expect(workers.map((worker) => worker.workerId)).toEqual(ids);
+      expect(peak).toBe(4);
+      const observed = workers.flatMap((worker) =>
+        worker.proofs.map((proof) => Date.parse(proof.observedAt)),
+      );
+      expect(observed).toHaveLength(32);
+      expect(Date.now() - Math.min(...observed)).toBeLessThan(45_000);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 describe("Retained worker routing, coverage and runtime", () => {

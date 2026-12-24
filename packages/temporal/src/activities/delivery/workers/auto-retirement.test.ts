@@ -26,9 +26,13 @@ const candidates = {
 };
 
 describe("proposeDrainedRetirements", () => {
-  it("requests one host per environment: the first whose proof passes", async () => {
+  it("requests every proved host per environment as one batch", async () => {
     const proved: string[] = [];
-    const requested: { workerId: string; body: unknown }[] = [];
+    const requested: {
+      environmentId: string;
+      generation: number;
+      workerIds: string[];
+    }[] = [];
     const result = await proposeDrainedRetirements(
       candidates,
       async (_pool, workerId) => {
@@ -40,19 +44,27 @@ describe("proposeDrainedRetirements", () => {
         if (workerId === "pinned")
           throw new Error("Retained worker still has open pinned executions");
       },
-      async (workerId, body) => {
-        requested.push({ workerId, body });
+      async (environment, workers) => {
+        requested.push({
+          environmentId: environment.environmentId,
+          generation: environment.generation,
+          workerIds: workers.map((worker) => worker.id),
+        });
       },
     );
-    expect(proved).toEqual(["serving", "drained-1", "pinned"]);
+    expect(proved).toEqual(["serving", "drained-1", "drained-2", "pinned"]);
     expect(requested).toEqual([
       {
-        workerId: "drained-1",
-        body: { expectedEnvironmentGeneration: 7, expectedWorkerGeneration: 2 },
+        environmentId: "temporal/prod",
+        generation: 7,
+        workerIds: ["drained-1", "drained-2"],
       },
     ]);
     expect(result).toEqual({
-      requested: [{ environmentId: "temporal/prod", workerId: "drained-1" }],
+      requested: [
+        { environmentId: "temporal/prod", workerId: "drained-1" },
+        { environmentId: "temporal/prod", workerId: "drained-2" },
+      ],
       skipped: [
         {
           environmentId: "temporal/prod",
@@ -74,9 +86,9 @@ describe("proposeDrainedRetirements", () => {
       proposeDrainedRetirements(
         candidates,
         () => Promise.resolve(),
-        (workerId) => {
-          requested.push(workerId);
-          return workerId === "serving"
+        (environment, workers) => {
+          requested.push(...workers.map((worker) => worker.id));
+          return environment.environmentId === "temporal/prod"
             ? Promise.reject(
                 new Error("Environment temporal/prod is not active"),
               )
@@ -84,7 +96,35 @@ describe("proposeDrainedRetirements", () => {
         },
       ),
     ).rejects.toThrow("not active");
-    expect(requested).toEqual(["serving", "pinned"]);
+    expect(requested).toEqual(["serving", "drained-1", "drained-2", "pinned"]);
+  });
+
+  it("caps one environment's batch at the retirement limit and leaves the rest for the next tick", async () => {
+    const workers = Array.from({ length: 20 }, (_, index) => ({
+      id: `host-${index.toString()}`,
+      generation: 0,
+      buildId: index.toString(16).padStart(40, "0"),
+    }));
+    const batches: string[][] = [];
+    const result = await proposeDrainedRetirements(
+      {
+        environments: [
+          {
+            environmentId: "temporal/prod",
+            generation: 1,
+            pool: pool("central"),
+            workers,
+          },
+        ],
+      },
+      () => Promise.resolve(),
+      async (_environment, proved) => {
+        batches.push(proved.map((worker) => worker.id));
+      },
+    );
+    expect(batches).toHaveLength(1);
+    expect(batches[0]).toHaveLength(16);
+    expect(result.requested).toHaveLength(16);
   });
 
   it("skips workers owning live routing and environments whose accepted candidate lags live routing before running proofs (AI-642)", async () => {
@@ -124,8 +164,8 @@ describe("proposeDrainedRetirements", () => {
       async (_pool, workerId) => {
         proved.push(workerId);
       },
-      async (workerId) => {
-        requested.push(workerId);
+      async (_environment, workers) => {
+        requested.push(...workers.map((worker) => worker.id));
       },
       async (observedPool) =>
         observedPool.name === "central"

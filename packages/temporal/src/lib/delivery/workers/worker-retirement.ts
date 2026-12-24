@@ -138,6 +138,38 @@ export async function proveWorkerRetirement(
   return WorkerRetirementClaimSchema.parse({ proofs });
 }
 
+/** Hosts proven at once: a full batch fits the freshness window without flooding visibility reads. */
+const RETIREMENT_PROOF_CONCURRENCY = 4;
+
+/**
+ * One proof set per retiring host, in the given order. Delivery refuses any
+ * observation older than 60 seconds, so callers bound the whole batch with one
+ * deadline below that window rather than one deadline per host.
+ */
+export async function proveWorkerRetirementBatch(
+  pool: WorkerPoolSnapshot,
+  workerIds: readonly string[],
+  effects: WorkerRetirementEffects,
+) {
+  const workers = [];
+  for (
+    let start = 0;
+    start < workerIds.length;
+    start += RETIREMENT_PROOF_CONCURRENCY
+  )
+    workers.push(
+      ...(await Promise.all(
+        workerIds
+          .slice(start, start + RETIREMENT_PROOF_CONCURRENCY)
+          .map(async (workerId) => {
+            const claim = await proveWorkerRetirement(pool, workerId, effects);
+            return { workerId, proofs: claim.proofs };
+          }),
+      )),
+    );
+  return { workers };
+}
+
 async function recheckInactive(
   route: Route,
   buildId: string,

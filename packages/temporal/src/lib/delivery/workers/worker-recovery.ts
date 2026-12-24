@@ -3,6 +3,7 @@ import { z } from "zod";
 import { DELIVERY_WORKER_RECOVERY_REFUSED } from "#shared/delivery-executor.ts";
 import {
   CompleteWorkerRecoverySchema,
+  retiringWorkerIdsOf,
   type CompleteWorkerRecovery,
   type WorkerRecoveryContext,
   type WorkerPoolSnapshot,
@@ -155,10 +156,11 @@ export function unappliedWorkerPool(
 ): WorkerPoolSnapshot {
   if (pool.workerOperation === "baseline") return pool;
   if (pool.workerOperation === "retire") {
+    const retiring = new Set(retiringWorkerIdsOf(pool));
     return {
       ...pool,
       versions: pool.versions.map((worker) =>
-        worker.id === pool.retiringWorkerId
+        retiring.has(worker.id)
           ? {
               ...worker,
               replicas: 1,
