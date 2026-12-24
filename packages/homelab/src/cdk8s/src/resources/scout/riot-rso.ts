@@ -1,5 +1,5 @@
 import { EnvValue, type ISecret } from "cdk8s-plus-31";
-import type { Stage } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/scout.ts";
+import type { Stage } from "@shepherdjerred/homelab/cdk8s/src/resources/scout/topology.ts";
 
 // Credential bootstrap only. Set a stage true after provisioning both fields
 // and refreshing the vault snapshot. Product rollout belongs to Flags.

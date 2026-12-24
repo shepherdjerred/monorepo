@@ -111,6 +111,19 @@ export default defineArchitecture({
   `sourceRoot` and `sourceRoots` is refused.
 - **Files at the package root are not covered.** A source root is a directory.
 
+### Nested workspaces
+
+A workspace inside a source root is part of its parent's graph. `homelab`
+cruises `src/`, so it covers `src/cdk8s` as well, and it is the only check that
+sees a cycle between the two: the nested workspace's own check stops at its own
+tree. A parent like that needs two more things:
+
+- **Its `lint` task runs after the nested workspace's `build`**, which may
+  delete and rewrite files during the walk.
+- **An entry in `scripts/ci/undeclared-readers.ts`**, unless the parent depends
+  on the nested workspace. Without it a pull request that touches only the
+  nested workspace does not select the parent's check.
+
 ### Nested layers
 
 A layer may be a nested directory — `lib/amazon` as well as `amazon`. That

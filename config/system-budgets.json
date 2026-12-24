@@ -337,6 +337,20 @@
       },
       "reason": null
     },
+    "packages/homelab": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 25869,
+        "modules": 111,
+        "transitivePairs": 402,
+        "edgesPerModule": 1.62,
+        "exports": 679,
+        "entryPoints": 0,
+        "versionedIds": 1,
+        "workspaceDeps": 7
+      },
+      "reason": "First measured when packages/homelab opted into check-architecture; the code is not new."
+    },
     "packages/homelab-cdktn": {
       "mode": "growing",
       "baseline": {

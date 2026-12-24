@@ -21,7 +21,7 @@ import {
   setRevisionHistoryLimit,
   withCommonProps,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
-import type { Stage } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/scout.ts";
+import type { Stage } from "@shepherdjerred/homelab/cdk8s/src/resources/scout/topology.ts";
 
 /**
  * Scout's stage workflow worker stays outside `createTemporalDomainWorker`.

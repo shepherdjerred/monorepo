@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "build": "rm -rf dist/ && bun run src/app.ts && bun run scripts/patch.ts",
-    "lint": "oxlint-run .",
+    "lint": "oxlint-run . && check-architecture",
     "typecheck": "bun --no-install run tsrs --noEmit",
     "pretypecheck": "bun --no-install run --cwd ../helm-types build",
     "test": "bun run scripts/run-test.ts",
@@ -55,6 +55,7 @@
     "@grafana/grafana-foundation-sdk": "11.6.0-cogv0.0.x.1769699379"
   },
   "devDependencies": {
+    "@shepherdjerred/architecture": "workspace:*",
     "@shepherdjerred/delivery": "workspace:*",
     "@shepherdjerred/oxlint-config": "workspace:*",
     "@shepherdjerred/incidents": "workspace:*",

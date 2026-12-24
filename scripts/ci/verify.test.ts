@@ -82,6 +82,16 @@ describe("affected verification filters", () => {
     ]);
   });
 
+  test("selects homelab's cross-workspace cycle check when only cdk8s changes", async () => {
+    expect(
+      await affectedVerifyFilters(
+        { CI_CHANGED_BASE: "abc123" },
+        () => Promise.resolve(0),
+        () => Promise.resolve(["packages/homelab/src/cdk8s/src/app.ts"]),
+      ),
+    ).toContain("--filter=homelab");
+  });
+
   test("unions the affected package graph with root invariants", async () => {
     const commands: string[][] = [];
     const filters = await affectedVerifyFilters(

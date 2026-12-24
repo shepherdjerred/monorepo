@@ -3,7 +3,7 @@ import {
   VAULT_ID,
   type OpItem,
 } from "homelab/src/cdk8s/scripts/onepassword-lib.ts";
-import type { AuditReference } from "./audit-core.ts";
+import type { AuditReference } from "./audit-reference.ts";
 import { jsonCredential } from "homelab/scripts/tofu/application-secrets.ts";
 
 type Field = NonNullable<OpItem["fields"]>[number];

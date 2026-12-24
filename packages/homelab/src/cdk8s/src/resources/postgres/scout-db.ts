@@ -3,7 +3,7 @@ import {
   PostgresqlSpecPostgresqlVersion,
 } from "@shepherdjerred/homelab/cdk8s/generated/imports/acid.zalan.do.ts";
 import type { Chart } from "cdk8s";
-import type { Stage } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/scout.ts";
+import type { Stage } from "@shepherdjerred/homelab/cdk8s/src/resources/scout/topology.ts";
 import { createHomelabIssuedCertificate } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/platform/cluster-pki.ts";
 import {
   backedUpPostgresMetadata,

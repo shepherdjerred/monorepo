@@ -38,8 +38,11 @@
       ]
     },
     // lint also runs go vet and golangci-lint over src/talos/seccomp with the
-    // root .golangci.yml.
+    // root .golangci.yml. check-architecture walks the nested cdk8s and
+    // helm-types workspaces, so it runs after their builds: @homelab/cdk8s#build
+    // deletes and rewrites its dist/, and builds helm-types first.
     "lint": {
+      "dependsOn": ["^build", "^generate", "generate", "@homelab/cdk8s#build"],
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/packages/version-catalog/src/catalog.json",

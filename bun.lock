@@ -1557,6 +1557,7 @@
         "zod": "^4.4.3",
       },
       "devDependencies": {
+        "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
         "@total-typescript/ts-reset": "^0.6.1",
         "@types/bun": "1.4.5",
@@ -1607,6 +1608,7 @@
         "zod": "^4.4.3",
       },
       "devDependencies": {
+        "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/delivery": "workspace:*",
         "@shepherdjerred/incidents": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",

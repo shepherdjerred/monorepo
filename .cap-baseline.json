@@ -1159,7 +1159,7 @@
     "packages/homelab/src/cdk8s/grafana/shared/ci-capacity-panels.ts": 417,
     "packages/homelab/src/cdk8s/grafana/streambot/streambot-voice-dashboard.ts": 446,
     "packages/homelab/src/cdk8s/grafana/temporal/temporal-dashboard.ts": 447,
-    "packages/homelab/src/cdk8s/scripts/onepassword/audit-core.ts": 447,
+    "packages/homelab/src/cdk8s/scripts/onepassword/audit-core.ts": 435,
     "packages/homelab/src/cdk8s/scripts/onepassword/audit-vault.ts": 403,
     "packages/homelab/src/cdk8s/src/catalog/catalog-revisions.ts": 452,
     "packages/homelab/src/cdk8s/src/misc/network-policies.ts": 426,
