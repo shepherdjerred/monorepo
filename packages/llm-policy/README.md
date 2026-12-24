@@ -8,6 +8,7 @@ show the same drift. Nothing here makes a request.
 | ------------------------------------------------------------ | ------------------------------------------------------------- |
 | `@shepherdjerred/llm-policy`                                 | `VIRTUAL_KEYS_DESIRED_STATE`, the validated declaration       |
 | `@shepherdjerred/llm-policy/schema`                          | `VirtualKeysDesiredStateSchema` and its types                 |
+| `@shepherdjerred/llm-policy/workloads`                       | The key names as a type, and each one's variable name         |
 | `@shepherdjerred/llm-policy/live`                            | Schemas for the gateway's key, budget and shared budget lists |
 | `@shepherdjerred/llm-policy/plan`                            | `planVirtualKeys(desired, live)`                              |
 | `@shepherdjerred/llm-policy/virtual-keys-desired-state.json` | The raw file                                                  |
@@ -42,5 +43,43 @@ delete anything. `reconcile --prune` prints the keys and budgets that are not
 declared, with a code. `reconcile --prune --confirm <code>` deletes exactly that
 list, and refuses if the list has changed.
 
-A key has no effect until its workload reads it. A process reads one
-`LLM_GATEWAY_API_KEY`, so workloads that share a process share a key today.
+## Giving a workload its key
+
+A key has no effect until its workload reads it. A process that runs one
+workload needs no code change: point its `LLM_GATEWAY_API_KEY` at the key's item.
+
+A process that runs several reads one key per workload that has moved:
+
+- `LLM_GATEWAY_WORKLOADS` lists those workloads, separated by commas.
+- `LLM_GATEWAY_API_KEY_<NAME>` holds each one's key. `<NAME>` is the key name in
+  upper case with underscores (`gatewayKeyVariable` in `./workloads`).
+- Every other workload keeps using `LLM_GATEWAY_API_KEY`. Once the last one has
+  moved, remove that variable; a call that names no workload then fails.
+
+In the manifests, add `llmWorkloadKeyEnvVars(chart, [...])` after
+`llmGatewayEnvVars`. It writes both variables and refuses a workload that still
+has a `cutoverBlocker`.
+
+The process checks the list at startup and stops if a name is unknown, empty or
+repeated, if a listed key is missing, or if a key is not listed. It then takes
+the keys out of its environment, so child processes do not inherit them. A child
+that calls models gets its own workload's key as `LLM_GATEWAY_API_KEY`.
+
+## Settings that a key limits
+
+Once a workload uses its own key, the gateway answers 403 for a model that the
+key does not allow. The error names the workload and the model, and nothing retries it or
+tries another key. These settings can name any model, but their keys allow only
+`gpt-*`. Change the key here first if you want a Claude or Gemini model:
+
+| Setting                                                  | Key                                                    |
+| -------------------------------------------------------- | ------------------------------------------------------ |
+| Flags `scout-explore-model`, `scout-report-ai-model`     | `scout-prod-text`, `scout-beta-text`                   |
+| Flags `storm-brain-model`, `storm-brain-decisions-model` | `storm-brain`                                          |
+| Flag `the-storm-promotion-settings` (`model`)            | `temporal-storm-promotion`, `temporal-reddit-outreach` |
+| Agent task input `model`                                 | `temporal-agent-task`                                  |
+| `monarch --model`                                        | `monarch`                                              |
+| `pr:fleet --model`                                       | `pr-fleet`                                             |
+
+Every other key lists the exact models its code names, so changing a model in
+the code means changing the key too.

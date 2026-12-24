@@ -1,3 +1,7 @@
+import {
+  GATEWAY_WORKLOADS,
+  gatewayKeyVariable,
+} from "@shepherdjerred/llm-policy/workloads";
 import { OPENAI_WORKLOAD_CREDENTIALS } from "./openai-workload-credentials.ts";
 
 // Direct inference keys, provider or LLM gateway virtual key. No agent may
@@ -11,6 +15,7 @@ export const DIRECT_PROVIDER_CREDENTIAL_KEYS = [
   "GOOGLE_GENERATIVE_AI_API_KEY",
   "GROQ_API_KEY",
   "LLM_GATEWAY_API_KEY",
+  ...GATEWAY_WORKLOADS.map((workload) => gatewayKeyVariable(workload)),
   "OPENAI_API_KEY",
   ...Object.values(OPENAI_WORKLOAD_CREDENTIALS),
   "XAI_API_KEY",

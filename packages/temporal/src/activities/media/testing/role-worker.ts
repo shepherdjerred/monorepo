@@ -131,6 +131,7 @@ function pinnedRuntime(name: "temporal" | "node") {
   const resolved = Bun.spawnSync(["mise", "which", name], {
     stdout: "pipe",
     stderr: "inherit",
+    env: Bun.env,
     windowsHide: true,
   });
   if (resolved.exitCode !== 0) throw new Error(`Pinned ${name} required`);

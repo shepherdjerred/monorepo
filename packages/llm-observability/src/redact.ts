@@ -41,9 +41,15 @@ const SECRET_ENV_NAMES = [
   "ANTHROPIC_API_KEY",
   "XAI_API_KEY",
   "GEMINI_API_KEY",
+  "LLM_GATEWAY_API_KEY",
   "POKEMONCTL_TOKEN",
   "GH_TOKEN",
 ] as const;
+
+// An LLM gateway virtual key, as `generate_virtual_key` in llm-gateway makes it.
+// A process can hold several under names this module does not know, or outside
+// the environment, so the key is recognised by its own shape.
+const VIRTUAL_KEY_PATTERN = /gw_[0-9a-f]{8}_[0-9a-f]{24}/g;
 
 // Secret-shaped field-name fragment, reused by the assignment patterns below.
 const SECRET_NAME = String.raw`\w*(?:API[_-]?KEY|ACCESS[_-]?KEY|SECRET|PASSWORD|TOKEN|CREDENTIAL)\w*`;
@@ -67,13 +73,14 @@ const SECRET_JSON_PATTERN = new RegExp(
 
 /**
  * Redact secrets from a flat text body (command line, stdout, stderr) before it
- * is logged or archived. Four passes:
+ * is logged or archived. Five passes:
  *   1. Literal values of known secret env vars (only when ≥8 chars, so short/
  *      empty values can't blank out unrelated substrings), plus every non-empty
  *      explicitly supplied secret regardless of length.
  *   2. Unquoted `NAME=value` assignments with secret-shaped names.
  *   3. Quoted JSON `"name": "value"` fields with secret-shaped names.
  *   4. `Bearer <token>` substrings.
+ *   5. LLM gateway virtual keys, wherever they appear.
  */
 export function redactText(
   value: string,
@@ -99,6 +106,7 @@ export function redactText(
     SECRET_JSON_PATTERN,
     (_match, prefix: string) => `${prefix}"[REDACTED]"`,
   );
+  out = out.replaceAll(VIRTUAL_KEY_PATTERN, "[REDACTED]");
   out = out.replaceAll(DISCORD_SENSITIVE_URL_PATTERN, "[REDACTED]");
   return out.replaceAll(BEARER_PATTERN, "Bearer [REDACTED]");
 }

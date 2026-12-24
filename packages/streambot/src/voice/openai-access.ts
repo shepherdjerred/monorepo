@@ -46,12 +46,22 @@ export function resolveVoiceOpenAiAccess(
 /** The voice config's credential fields, read the same way `loadConfig` reads them. */
 export function voiceCredentialsFromEnv(
   env: Readonly<Record<string, string | undefined>> = Bun.env,
+  workload: "streambot-voice" | "streambot-curators" = "streambot-voice",
 ): Pick<Config["voice"], "gateway" | "openAiApiKey"> {
-  const credentials = providerCredentialsFromEnv(env);
+  const credentials = providerCredentialsFromEnv(env, { workload });
   return {
     gateway: credentials.gateway,
     openAiApiKey: credentials.openai?.apiKey,
   };
+}
+
+/** The station curators' access: the same routes as voice, billed to their own key. */
+export function curatorOpenAiAccess(
+  env: Readonly<Record<string, string | undefined>> = Bun.env,
+): VoiceOpenAiAccess | undefined {
+  return resolveVoiceOpenAiAccess(
+    voiceCredentialsFromEnv(env, "streambot-curators"),
+  );
 }
 
 /**

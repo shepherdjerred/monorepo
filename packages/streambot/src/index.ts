@@ -1,3 +1,4 @@
+import "@shepherdjerred/llm-runtime/take-workload-keys";
 import path from "node:path";
 import { createPosterFetcher } from "@shepherdjerred/streambot/metadata/tmdb.ts";
 import { PlexArtwork } from "@shepherdjerred/streambot/metadata/plex.ts";
@@ -74,7 +75,7 @@ import { LolPlaybackSchedules } from "@shepherdjerred/streambot/sports/playback-
 import { scheduledPlaybackPorts } from "@shepherdjerred/streambot/session/scheduled-playback.ts";
 import { startScheduleServer } from "@shepherdjerred/streambot/sports/schedule-server.ts";
 import { createSportsResolver } from "@shepherdjerred/streambot/sources/create-sports-resolver.ts";
-import { resolveVoiceOpenAiAccess } from "@shepherdjerred/streambot/voice/openai-access.ts";
+import { curatorOpenAiAccess } from "@shepherdjerred/streambot/voice/openai-access.ts";
 
 const LIBRARY_REFRESH_MS = 5 * 60 * 1000;
 
@@ -284,7 +285,7 @@ async function main(): Promise<void> {
         searchYoutube: (query, signal, limit) =>
           searchYoutube(config, query, signal, limit),
         ytDlpPath: config.ytDlpPath,
-        openAi: resolveVoiceOpenAiAccess(config.voice),
+        openAi: curatorOpenAiAccess(),
       }),
       tv: createTvCurator({
         history,
@@ -294,7 +295,7 @@ async function main(): Promise<void> {
         searchYoutube: (query, signal, limit) =>
           searchYoutube(config, query, signal, limit),
         ytDlpPath: config.ytDlpPath,
-        openAi: resolveVoiceOpenAiAccess(config.voice),
+        openAi: curatorOpenAiAccess(),
       }),
     },
   });

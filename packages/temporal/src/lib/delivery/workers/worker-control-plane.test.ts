@@ -208,6 +208,7 @@ async function run(command: readonly string[]) {
   const child = Bun.spawn([...command], {
     stdout: "pipe",
     stderr: "pipe",
+    env: Bun.env,
     windowsHide: true,
   });
   const [stdout, stderr, code] = await Promise.all([

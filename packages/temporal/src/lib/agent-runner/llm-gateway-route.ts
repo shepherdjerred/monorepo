@@ -1,6 +1,7 @@
 import { hostname } from "node:os";
 import { providerCredentialsFromEnv } from "@shepherdjerred/llm-runtime";
 import {
+  GATEWAY_WORKLOAD_OF,
   requireOpenAiWorkloadKey,
   type OpenAiWorkload,
 } from "#shared/agent/openai-workload-credentials.ts";
@@ -56,7 +57,9 @@ export function codexApiAuth(
   workload: OpenAiWorkload,
   env: SourceEnvironment = Bun.env,
 ): CodexApiAuth {
-  const { gateway } = providerCredentialsFromEnv(env);
+  const { gateway } = providerCredentialsFromEnv(env, {
+    workload: GATEWAY_WORKLOAD_OF[workload],
+  });
   if (gateway !== undefined) {
     return {
       kind: "llm-gateway",

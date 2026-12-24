@@ -335,3 +335,14 @@ test("redactSecrets handles cyclic structures and shared DAG references safely",
     token: "[REDACTED]",
   });
 });
+
+test("redacts LLM gateway virtual keys by name and by shape", () => {
+  const key = ["gw", "0123abcd", "0123456789abcdef01234567"].join("_");
+  expect(redactText(`LLM_GATEWAY_API_KEY_STREAMBOT_VOICE=${key}`)).toBe(
+    "LLM_GATEWAY_API_KEY_STREAMBOT_VOICE=[REDACTED]",
+  );
+  expect(redactText(`refused ${key}, stopping`)).toBe(
+    "refused [REDACTED], stopping",
+  );
+  expect(redactSecrets({ note: `x${key}x` })).toEqual({ note: "x[REDACTED]x" });
+});

@@ -1,5 +1,5 @@
-import { providerCredentialsFromEnv } from "@shepherdjerred/llm-runtime";
 import configuration from "#src/configuration.ts";
+import { scoutCredentials } from "#src/configuration/inference.ts";
 import { isPolicyEnabled, type FlagName } from "#src/configuration/flags.ts";
 import type { CommandReply } from "#src/discord/commands/define-command.ts";
 import { getDashboardUrl, getDocsUrl } from "#src/discord/commands/links.ts";
@@ -95,8 +95,8 @@ const flagGatedCommands: {
     // join cannot be served, so listing it would be a promise this pod cannot
     // keep.
     deploymentGate: () =>
-      providerCredentialsFromEnv().gateway !== undefined ||
-      configuration.voiceAssistant.openAiApiKey !== undefined,
+      scoutCredentials(configuration.environment, "voice").gateway !==
+        undefined || configuration.voiceAssistant.openAiApiKey !== undefined,
   },
 ];
 

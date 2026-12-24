@@ -11,6 +11,7 @@ import {
 } from "@shepherdjerred/llm-models";
 import { RepositoryOpenTelemetry } from "@shepherdjerred/llm-observability/ai-sdk-telemetry";
 import { createFederatedAnthropicFetch } from "./anthropic-federation.ts";
+import { rejectGatewayDenials } from "./gateway-denial.ts";
 import { gatewayAttributionHeaders, resolveGatewayConfig } from "./gateway.ts";
 import {
   imageMetricsMiddleware,
@@ -115,8 +116,13 @@ function asFetchFunction(runtimeFetch: RuntimeFetch): typeof fetch {
 function createProviderClients(options: LlmRuntimeOptions): {
   get: <P extends Provider>(provider: P) => ProviderClients[P];
 } {
-  const baseFetch: RuntimeFetch | undefined = options.fetch;
   const gateway = resolveGatewayConfig(options.credentials.gateway);
+  const baseFetch: RuntimeFetch | undefined =
+    gateway === undefined
+      ? options.fetch
+      : rejectGatewayDenials(
+          options.fetch ?? ((input, init) => fetch(input, init)),
+        );
   const attribution = gatewayAttributionHeaders(gateway);
   const gatewayHeaders =
     Object.keys(attribution).length === 0 ? undefined : attribution;

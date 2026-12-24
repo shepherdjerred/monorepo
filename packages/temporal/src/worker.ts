@@ -1,3 +1,4 @@
+import "@shepherdjerred/llm-runtime/take-workload-keys";
 import { Client, Connection } from "@temporalio/client";
 import { z } from "zod/v4";
 import * as Sentry from "@sentry/bun";
@@ -70,11 +71,9 @@ import { createWorkerShutdown } from "./lib/worker-shutdown.ts";
 import { exitAfterDrain } from "./lib/worker-exit.ts";
 
 const DEFAULT_ADDRESS = "temporal-server.temporal.svc.cluster.local:7233";
-const DEFAULT_METRICS_ADDRESS = "0.0.0.0:9464";
 
 function installRuntime(role: WorkerRole, bootstrap: TemporalBootstrap): void {
-  const metricsAddress =
-    Bun.env["TEMPORAL_METRICS_ADDRESS"] ?? DEFAULT_METRICS_ADDRESS;
+  const metricsAddress = Bun.env["TEMPORAL_METRICS_ADDRESS"] ?? "0.0.0.0:9464";
 
   Runtime.install({
     logger: new DefaultLogger("INFO", (entry) => {

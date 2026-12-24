@@ -1,3 +1,4 @@
+import { takenGatewayKeys } from "@shepherdjerred/llm-runtime/gateway-workloads";
 import type { AgentTaskProvider } from "#shared/agent/agent-task.ts";
 import { isProviderCredentialKey } from "#shared/agent/provider-credentials.ts";
 import { z } from "zod/v4";
@@ -13,21 +14,24 @@ const CodexCredentialTokensSchema = z.object({
 export function agentTaskProviderSecretTokens(
   environment: Readonly<Record<string, string | undefined>>,
 ): string[] {
-  return Object.entries(environment).flatMap(([key, value]) => {
-    if (value === undefined || value === "" || !isProviderCredentialKey(key))
-      return [];
-    if (key !== "CODEX_AUTH_JSON_B64") return [value];
-    const decoded = Buffer.from(value, "base64").toString("utf8");
-    const parsed: unknown = JSON.parse(decoded);
-    const auth = CodexCredentialTokensSchema.parse(parsed);
-    return [
-      value,
-      decoded,
-      ...Object.values(auth.tokens).flatMap((token) =>
-        token === undefined || token === "" ? [] : [token],
-      ),
-    ];
-  });
+  const fromEnvironment = Object.entries(environment).flatMap(
+    ([key, value]) => {
+      if (value === undefined || value === "" || !isProviderCredentialKey(key))
+        return [];
+      if (key !== "CODEX_AUTH_JSON_B64") return [value];
+      const decoded = Buffer.from(value, "base64").toString("utf8");
+      const parsed: unknown = JSON.parse(decoded);
+      const auth = CodexCredentialTokensSchema.parse(parsed);
+      return [
+        value,
+        decoded,
+        ...Object.values(auth.tokens).flatMap((token) =>
+          token === undefined || token === "" ? [] : [token],
+        ),
+      ];
+    },
+  );
+  return [...fromEnvironment, ...takenGatewayKeys()];
 }
 
 const MOUNTED_SECRET_PATHS = [
@@ -161,6 +165,7 @@ export function agentTaskSecretTokens(
   );
   const tokens: (string | undefined)[] = [
     ...environmentSecretTokens,
+    ...takenGatewayKeys(),
     ...mountedSecretTokens,
   ];
   tokens.push(githubAppToken);

@@ -51,6 +51,7 @@
     "@shepherdjerred/helm-types": "workspace:*",
     "@shepherdjerred/feature-flags": "workspace:*",
     "@shepherdjerred/version-catalog": "workspace:*",
+    "@shepherdjerred/llm-policy": "workspace:*",
     "@shepherdjerred/ops-model": "workspace:*",
     "@grafana/grafana-foundation-sdk": "11.6.0-cogv0.0.x.1769699379"
   },
@@ -58,6 +59,7 @@
     "@shepherdjerred/delivery": "workspace:*",
     "@shepherdjerred/oxlint-config": "workspace:*",
     "@shepherdjerred/incidents": "workspace:*",
+    "@shepherdjerred/llm-runtime": "workspace:*",
     "@types/bun": "1.4.5",
     "@types/lodash": "^4.17.24",
     "tsrs": "catalog:",

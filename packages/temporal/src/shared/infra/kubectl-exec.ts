@@ -23,6 +23,7 @@ export async function kubectlExecInPod(input: {
     stdin: "ignore",
     stdout: "pipe",
     stderr: "pipe",
+    env: Bun.env,
     windowsHide: true,
   });
   const [stdout, stderr, exitCode] = await Promise.all([

@@ -144,4 +144,23 @@ describe("OpenAI voice audio adapter", () => {
       );
     }
   });
+
+  test("a model the gateway key does not allow is named in the error", async () => {
+    const message =
+      "forbidden: virtual key 'scout-prod-voice' is not permitted to use model 'gpt-4o-transcribe'";
+    await expect(
+      transcribeVoiceQuestion({
+        apiKey: "test-key",
+        pcm16k: new Float32Array(16),
+        signal: AbortSignal.timeout(1000),
+        fetcher: () =>
+          Promise.resolve(
+            Response.json(
+              { error: { code: "forbidden", message } },
+              { status: 403 },
+            ),
+          ),
+      }),
+    ).rejects.toThrow(message);
+  });
 });
