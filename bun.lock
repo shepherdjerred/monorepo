@@ -2120,6 +2120,10 @@
         "vitest-browser-react": "^2.3.0",
       },
     },
+    "packages/otel-rust": {
+      "name": "@shepherdjerred/otel-rust",
+      "version": "0.1.0",
+    },
     "packages/oxlint-config": {
       "name": "@shepherdjerred/oxlint-config",
       "version": "0.1.0",
@@ -5314,6 +5318,8 @@
     "@shepherdjerred/ops-model": ["@shepherdjerred/ops-model@workspace:packages/ops-model"],
 
     "@shepherdjerred/orange": ["@shepherdjerred/orange@workspace:packages/orange"],
+
+    "@shepherdjerred/otel-rust": ["@shepherdjerred/otel-rust@workspace:packages/otel-rust"],
 
     "@shepherdjerred/oxlint-config": ["@shepherdjerred/oxlint-config@workspace:packages/oxlint-config"],
 

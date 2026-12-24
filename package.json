@@ -182,6 +182,7 @@
     "packages/ops-clients",
     "packages/ops-model",
     "packages/orange",
+    "packages/otel-rust",
     "packages/oxlint-config",
     "packages/monarch",
     "packages/native-release",

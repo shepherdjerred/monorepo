@@ -55,6 +55,21 @@ describe("affected verification filters", () => {
     ).toContain("--filter=@shepherdjerred/storm-theme");
   });
 
+  test("selects the services that use the tracing crate when it changes", async () => {
+    expect(
+      await affectedVerifyFilters(
+        { CI_CHANGED_BASE: "abc123" },
+        () => Promise.resolve(0),
+        () => Promise.resolve(["packages/otel-rust/src/export.rs"]),
+      ),
+    ).toEqual([
+      "--filter=...[abc123]",
+      "--filter=//",
+      "--filter=@shepherdjerred/charts",
+      "--filter=@shepherdjerred/ci-cache",
+    ]);
+  });
+
   test("unions the affected package graph with root invariants", async () => {
     const commands: string[][] = [];
     const filters = await affectedVerifyFilters(

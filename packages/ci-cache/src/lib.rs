@@ -14,6 +14,7 @@ use std::sync::Arc;
 use axum::Router;
 use axum::extract::DefaultBodyLimit;
 use axum::routing::{any, get, post};
+use otel_rust::HttpTracer;
 
 use crate::auth::BasicCredentials;
 use crate::config::Config;
@@ -26,6 +27,8 @@ pub struct AppState {
     pub metrics: Arc<Metrics>,
     pub gradle_creds: BasicCredentials,
     pub sccache_creds: BasicCredentials,
+    /// Read by `/metrics` for the spans it lost.
+    pub tracer: HttpTracer,
 }
 
 impl AppState {
@@ -55,6 +58,7 @@ impl AppState {
             metrics,
             gradle_creds,
             sccache_creds,
+            tracer: HttpTracer::disabled(),
         })
     }
 }

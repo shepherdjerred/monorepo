@@ -2,6 +2,7 @@ import { readdir } from "node:fs/promises";
 import nodePath from "node:path";
 import { z } from "zod";
 import { rootCheckEnvironment } from "./ci/root-check-inputs.ts";
+import { undeclaredReaderFilters } from "./ci/undeclared-readers.ts";
 import { VERIFY_TASKS, verifyContinueFlag } from "./verify-tasks.ts";
 
 /**
@@ -138,16 +139,7 @@ export async function affectedVerifyFilters(
   // hashes changed. Package tasks cover changed workspaces plus reverse
   // dependents and their task dependencies.
   const filters = [`--filter=...[${base}]`, "--filter=//"];
-  // The shared theme's title consistency test reads player pages. The docs
-  // already depend on the theme, so declaring the reverse workspace edge
-  // would create a cycle; select this cross-package test explicitly.
-  if (
-    changedFiles.some((file) =>
-      file.startsWith("packages/ts-mc-docs/src/content/docs/"),
-    )
-  ) {
-    filters.push("--filter=@shepherdjerred/storm-theme");
-  }
+  filters.push(...undeclaredReaderFilters(changedFiles));
   if (rootScriptsInputsChanged(changedFiles)) {
     filters.push("--filter=@shepherdjerred/root-scripts");
   }

@@ -1,0 +1,14 @@
+{
+  "name": "@shepherdjerred/otel-rust",
+  "version": "0.1.0",
+  "type": "module",
+  "private": true,
+  "description": "Shared OTLP request tracing for first-party Rust HTTP services",
+  "scripts": {
+    "build": "mise exec rust sccache -- cargo build --locked",
+    "test": "mise exec rust sccache -- cargo test --all-features --locked",
+    "test:ci": "bun ../../scripts/ci/run-ci-test.ts",
+    "typecheck": "mise exec rust sccache -- cargo check --all-targets --all-features --locked",
+    "lint": "mise exec rust sccache -- cargo fmt --all -- --check && mise exec rust sccache -- cargo clippy --all-targets --all-features --locked -- -D warnings"
+  }
+}

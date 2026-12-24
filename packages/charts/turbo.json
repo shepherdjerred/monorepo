@@ -16,7 +16,12 @@
     },
     "typecheck": {
       "dependsOn": ["^build", "^generate", "generate"],
-      "inputs": ["$TURBO_DEFAULT$", "!target/**"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!target/**",
+        "$TURBO_ROOT$/packages/otel-rust/Cargo.toml",
+        "$TURBO_ROOT$/packages/otel-rust/src/**"
+      ],
       "passThroughEnv": [
         "MISE_DATA_DIR",
         "CARGO_PROFILE_DEV_DEBUG",
@@ -25,7 +30,13 @@
     },
     "lint": {
       "dependsOn": ["^build", "^generate", "generate"],
-      "inputs": ["$TURBO_DEFAULT$", "!target/**", "$TURBO_ROOT$/clippy.toml"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!target/**",
+        "$TURBO_ROOT$/clippy.toml",
+        "$TURBO_ROOT$/packages/otel-rust/Cargo.toml",
+        "$TURBO_ROOT$/packages/otel-rust/src/**"
+      ],
       "passThroughEnv": [
         "MISE_DATA_DIR",
         "CARGO_PROFILE_DEV_DEBUG",
@@ -38,7 +49,9 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/vitest.config.ts",
-        "!target/**"
+        "!target/**",
+        "$TURBO_ROOT$/packages/otel-rust/Cargo.toml",
+        "$TURBO_ROOT$/packages/otel-rust/src/**"
       ],
       "passThroughEnv": [
         "MISE_DATA_DIR",
@@ -47,6 +60,12 @@
       ]
     },
     "test:ci": {
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "!target/**",
+        "$TURBO_ROOT$/packages/otel-rust/Cargo.toml",
+        "$TURBO_ROOT$/packages/otel-rust/src/**"
+      ],
       "passThroughEnv": [
         "$TURBO_EXTENDS$",
         "CARGO_PROFILE_DEV_DEBUG",

@@ -46,7 +46,7 @@ pub async fn metrics(State(state): State<Arc<AppState>>) -> Response {
             return (StatusCode::INTERNAL_SERVER_ERROR, "metrics error\n").into_response();
         }
     };
-    let text = state.metrics.render(&gauges);
+    let text = state.metrics.render(&gauges, state.tracer.dropped_spans());
     (
         StatusCode::OK,
         [(
