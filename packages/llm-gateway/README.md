@@ -230,6 +230,7 @@ noted. Except for `/traces`, these routes need PostgreSQL.
 - A turn belongs to its session ID, else its launch ID, else its trace ID.
 - `/sessions` and grouped spend accept `provider`, `billing_mode`, `caller`,
   `host` and `model`.
+- Grouped spend answers `400` rather than leave rows out of a report of more than 5000. Use a shorter window or a filter.
 - `api_cost_usd` is money. `subscription_equivalent_usd` is only what the API
   would have charged for subscription traffic, so grouped spend never adds the
   two together.
