@@ -3,17 +3,25 @@ import { expect, test } from "vitest";
 import {
   ArgoReadError,
   isTransientArgoRead,
+  ONE_OFF_READ_ATTEMPTS,
   POLLED_READ_RETRY_MS,
+  readOnce,
   readWithinDeadline,
 } from "./argocd-application-read.ts";
 import type { PolledReadClock } from "./argocd-application-read.ts";
 
-function fakeClock(): PolledReadClock & { readonly slept: number[] } {
+function fakeClock(): PolledReadClock & {
+  readonly slept: number[];
+  readonly pass: (milliseconds: number) => void;
+} {
   let now = 0;
   const slept: number[] = [];
   return {
     slept,
     now: () => now,
+    pass: (milliseconds) => {
+      now += milliseconds;
+    },
     sleep: (milliseconds) => {
       slept.push(milliseconds);
       now += milliseconds;
@@ -83,4 +91,41 @@ test("throws the last transient failure once the deadline passes", async () => {
   const read = answers(new ArgoReadError("down", 502), last);
   await expect(readWithinDeadline(read, 1500, clock)).rejects.toBe(last);
   expect(clock.slept).toEqual([1500]);
+});
+
+/** Reads that each hang for 32 seconds before their result (INC-147). */
+function hangs(
+  clock: ReturnType<typeof fakeClock>,
+  read: () => Promise<string>,
+): () => Promise<string> {
+  return () => {
+    clock.pass(32_000);
+    return read();
+  };
+}
+
+test("a one-off read repeats a hang that outlasts its window", async () => {
+  const clock = fakeClock();
+  const read = answers(new ArgoReadError("hung", 504), "manifests");
+  await expect(readOnce(hangs(clock, read), clock)).resolves.toBe("manifests");
+  expect(clock.slept).toEqual([POLLED_READ_RETRY_MS]);
+});
+
+test("a one-off read stops after its attempts when every one hangs", async () => {
+  const clock = fakeClock();
+  const last = new ArgoReadError("still hung", 504);
+  const read = answers(
+    new ArgoReadError("hung", 504),
+    new ArgoReadError("hung", 504),
+    last,
+  );
+  await expect(readOnce(hangs(clock, read), clock)).rejects.toBe(last);
+  expect(clock.slept).toHaveLength(ONE_OFF_READ_ATTEMPTS - 1);
+});
+
+test("a one-off read never repeats a definitive answer", async () => {
+  const clock = fakeClock();
+  const forbidden = new ArgoReadError("rbac", 403);
+  await expect(readOnce(answers(forbidden), clock)).rejects.toBe(forbidden);
+  expect(clock.slept).toEqual([]);
 });
