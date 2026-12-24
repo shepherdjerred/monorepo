@@ -12,7 +12,12 @@ const failures = {
   pointer_preflight_failed: {
     code: "pointer_preflight_failed",
     message:
-      "Pointer preflight failed before click dispatch. The control may be covered or out of reach. Inspect the page, scroll or reposition, then refresh the snapshot and try the observed control again. No click was sent.",
+      "Pointer preflight failed before click dispatch. The control may be covered or out of reach. Inspect the page, scroll or reposition, then refresh the snapshot and try the observed control again, or focus it and use the keyboard. No click was sent.",
+  },
+  click_refused: {
+    code: "click_refused",
+    message:
+      "PinchTab refused the click before sending it. Controls inside web components always report as occluded. Focus this ref, then use Space or Enter. No click was sent.",
   },
   captcha_required: {
     code: "captcha_required",
@@ -31,6 +36,7 @@ export class PromotionControlError extends Error {
     | "control_not_interactable"
     | "control_inspection_failed"
     | "pointer_preflight_failed"
+    | "click_refused"
     | "captcha_required"
     | "unapproved_payload";
   readonly dispatchState = "not_started";
@@ -38,8 +44,13 @@ export class PromotionControlError extends Error {
   constructor(
     readonly ref: string,
     reason: keyof typeof failures = "not_interactable",
+    cause?: unknown,
   ) {
-    super(failures[reason].message);
+    super(
+      cause instanceof Error
+        ? `${failures[reason].message} Browser error: ${cause.message}`
+        : failures[reason].message,
+    );
     this.code = failures[reason].code;
   }
 }

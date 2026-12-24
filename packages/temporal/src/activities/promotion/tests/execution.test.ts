@@ -116,19 +116,23 @@ function independentRedditDestinations() {
 
 function standalonePromptTests() {
   it.each([
-    ["reddit-mcservers", "mcservers", "Select SMP"],
-    ["reddit-minecraftserver", "MinecraftServer", "Select Advertising"],
+    ["reddit-mcservers", "mcservers", "needs the flair SMP"],
+    [
+      "reddit-minecraftserver",
+      "MinecraftServer",
+      "needs the flair Advertising",
+    ],
     [
       "reddit-minecraftserverfinder",
       "MinecraftServerFinder",
-      "Select Advertising",
+      "needs the flair Advertising",
     ],
     [
       "reddit-minecraftservers",
       "MinecraftServers",
       "emoji:grass_block: Java & emoji:bedrock: Bedrock",
     ],
-    ["reddit-minecraftsmps", "MinecraftSMPs", "Leave optional flair unset"],
+    ["reddit-minecraftsmps", "MinecraftSMPs", "Flair is optional here"],
   ])(
     "routes %s to its native composer and assigned flair",
     async (targetId, community, flair) => {
@@ -239,7 +243,7 @@ describe("promotion execution boundaries", () => {
       target: promotionTarget("reddit-mcservers"),
     });
     expect(modern).toContain("https://www.reddit.com/r/mcservers/submit/");
-    expect(modern).toContain("Leave all fields and flair options untouched");
+    expect(modern).toContain("Leave the title and body empty");
     for (const assignment of [
       {
         target: promotionTarget("reddit-mcservers"),

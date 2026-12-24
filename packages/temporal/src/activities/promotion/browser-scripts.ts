@@ -16,3 +16,22 @@ export function captchaApplicationScript(token: string): string {
     return true;
   })()`;
 }
+
+/** Describe the focused control, following focus into Reddit's shadow roots. */
+export const focusedControlScript = String.raw`(() => {
+  const picker = "r-post-flairs-modal";
+  let focused = document.activeElement;
+  let inPicker = focused?.closest(picker) != null;
+  while (focused?.shadowRoot?.activeElement) {
+    focused = focused.shadowRoot.activeElement;
+    inPicker ||= focused.closest(picker) !== null;
+  }
+  const label = focused?.getAttribute("aria-label") ?? focused?.innerText ?? "";
+  return {
+    tag: focused?.localName ?? "",
+    type: focused?.getAttribute("type") ?? null,
+    role: focused?.getAttribute("role") ?? null,
+    name: label.replace(/\s+/g, " ").trim().slice(0, 200),
+    inPicker,
+  };
+})()`;

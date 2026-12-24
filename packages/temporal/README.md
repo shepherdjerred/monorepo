@@ -2316,10 +2316,13 @@ For a native owner bump, the executor uses the existing listing's bump control
 and records acceptance, rejection or an explicit site cooldown. It does not need
 an independent historical eligibility proof before attempting the selected bump.
 Preview inspects that path and stops before the effect; it cannot prove acceptance.
-Reddit replies use `old.reddit.com`. The standalone r/mcservers task opens
-the modern composer and qualifies the `SMP` flair while the composer is blank.
-Its scoped picker interaction verifies native keyboard focus before opening the
-picker. The existing account, challenge, and publication checks still apply.
+Reddit replies use `old.reddit.com`. Standalone Reddit posts use the modern
+composer. Its controls live in shadow roots, where PinchTab 0.15.2 refuses every
+click as occluded, so the agent can also focus controls and press keys. It decides
+how to choose the flair and fill the post. Those steps never create a submission
+checkpoint. Pressing Post does, and a run may do it once. A preview can choose
+flair but cannot fill or post. The existing account, challenge, and publication
+checks still apply.
 The caller supplies appropriate approved content, including substantive news
 when selecting a forum news action.
 
