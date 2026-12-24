@@ -1,0 +1,443 @@
+{
+  "version": 1,
+  "allow": [
+    {
+      "rule": "canonical-json",
+      "path": "ci/ci-image/image-refresh-verifier.mjs",
+      "count": 1,
+      "reason": "Runs as a standalone script in the CI image and imports only Node built-ins, so it cannot reach a workspace package."
+    },
+    {
+      "rule": "canonical-json",
+      "path": "ci/scripts/images/application-image-runtime.ts",
+      "count": 1,
+      "reason": "Starting list: predates the check. Its output may be hashed or signed, so pin its bytes before moving it to an owner."
+    },
+    {
+      "rule": "canonical-json",
+      "path": "packages/alert-dashboard/src/infrastructure/migration/verify-sqlite-rows.ts",
+      "count": 1,
+      "reason": "Starting list: predates the check. Its output may be hashed or signed, so pin its bytes before moving it to an owner."
+    },
+    {
+      "rule": "canonical-json",
+      "path": "packages/cooklang-for-obsidian/scripts/publish-manifest.ts",
+      "count": 1,
+      "reason": "Starting list: predates the check. Its output may be hashed or signed, so pin its bytes before moving it to an owner."
+    },
+    {
+      "rule": "canonical-json",
+      "path": "packages/delivery/src/infrastructure/delivery-records.ts",
+      "count": 1,
+      "reason": "Starting list: predates the check. Its output may be hashed or signed, so pin its bytes before moving it to an owner."
+    },
+    {
+      "rule": "canonical-json",
+      "path": "packages/delivery/src/shared/image-refresh/image-refresh-attestation.ts",
+      "count": 1,
+      "reason": "Starting list: predates the check. Its output may be hashed or signed, so pin its bytes before moving it to an owner."
+    },
+    {
+      "rule": "canonical-json",
+      "path": "packages/delivery/src/shared/model/catalog-contract.ts",
+      "count": 1,
+      "reason": "Starting list: predates the check. Its output may be hashed or signed, so pin its bytes before moving it to an owner."
+    },
+    {
+      "rule": "canonical-json",
+      "path": "packages/homelab-cdktn/src/stacks/apple-shared.ts",
+      "count": 1,
+      "reason": "Starting list: predates the check. Its output may be hashed or signed, so pin its bytes before moving it to an owner."
+    },
+    {
+      "rule": "canonical-json",
+      "path": "packages/homelab/scripts/argocd/argocd.ts",
+      "count": 1,
+      "reason": "Starting list: predates the check. Its output may be hashed or signed, so pin its bytes before moving it to an owner."
+    },
+    {
+      "rule": "canonical-json",
+      "path": "packages/homelab/scripts/canonical-json.ts",
+      "count": 1,
+      "reason": "Starting list: predates the check. Its output may be hashed or signed, so pin its bytes before moving it to an owner."
+    },
+    {
+      "rule": "canonical-json",
+      "path": "packages/media/src/domain/quality-guide/compile.ts",
+      "count": 1,
+      "reason": "Starting list: predates the check. Its output may be hashed or signed, so pin its bytes before moving it to an owner."
+    },
+    {
+      "rule": "canonical-json",
+      "path": "packages/media/src/infrastructure/command-base.ts",
+      "count": 1,
+      "reason": "Starting list: predates the check. Its output may be hashed or signed, so pin its bytes before moving it to an owner."
+    },
+    {
+      "rule": "canonical-json",
+      "path": "packages/media/src/shared/encoding/hash.ts",
+      "count": 1,
+      "reason": "Starting list: predates the check. Its output may be hashed or signed, so pin its bytes before moving it to an owner."
+    },
+    {
+      "rule": "canonical-json",
+      "path": "packages/ops-model/src/image-refresh/job.ts",
+      "count": 1,
+      "reason": "Starting list: predates the check. Its output may be hashed or signed, so pin its bytes before moving it to an owner."
+    },
+    {
+      "rule": "canonical-json",
+      "path": "packages/pr-fleet-controller/src/domain/run-hashing.ts",
+      "count": 1,
+      "reason": "Starting list: predates the check. Its output may be hashed or signed, so pin its bytes before moving it to an owner."
+    },
+    {
+      "rule": "canonical-json",
+      "path": "packages/scout-for-lol/packages/backend/scripts/s3/scout-client-fixtures.ts",
+      "count": 1,
+      "reason": "Redacts identities and orders keys in the same walk so fixture diffs stay stable. It is not a serialiser."
+    },
+    {
+      "rule": "canonical-json",
+      "path": "packages/scout-for-lol/packages/backend/src/evidence/raw-riot.ts",
+      "count": 1,
+      "reason": "Starting list: predates the check. Its output may be hashed or signed, so pin its bytes before moving it to an owner."
+    },
+    {
+      "rule": "canonical-json",
+      "path": "packages/scout-for-lol/packages/backend/src/scout-client/archive/envelope.ts",
+      "count": 1,
+      "reason": "Starting list: predates the check. Its output may be hashed or signed, so pin its bytes before moving it to an owner."
+    },
+    {
+      "rule": "canonical-json",
+      "path": "packages/scout-for-lol/packages/data/src/tips/input-hash.ts",
+      "count": 1,
+      "reason": "Starting list: predates the check. Its output may be hashed or signed, so pin its bytes before moving it to an owner."
+    },
+    {
+      "rule": "canonical-json",
+      "path": "packages/temporal/src/activities/remediation/main-vuln-version-check.ts",
+      "count": 1,
+      "reason": "Starting list: predates the check. Its output may be hashed or signed, so pin its bytes before moving it to an owner."
+    },
+    {
+      "rule": "canonical-json",
+      "path": "packages/temporal/src/activities/renovate/bundle/pins.ts",
+      "count": 1,
+      "reason": "Starting list: predates the check. Its output may be hashed or signed, so pin its bytes before moving it to an owner."
+    },
+    {
+      "rule": "canonical-json",
+      "path": "packages/temporal/src/shared/agent/agent-task-identifiers.ts",
+      "count": 1,
+      "reason": "Starting list: predates the check. Its output may be hashed or signed, so pin its bytes before moving it to an owner."
+    },
+    {
+      "rule": "canonical-json",
+      "path": "packages/temporal/src/shared/agent/agent-task-json-schema.ts",
+      "count": 1,
+      "reason": "Starting list: predates the check. Its output may be hashed or signed, so pin its bytes before moving it to an owner."
+    },
+    {
+      "rule": "canonical-json",
+      "path": "scripts/checks/extended-verification/fingerprint.ts",
+      "count": 1,
+      "reason": "Starting list: predates the check. Its output may be hashed or signed, so pin its bytes before moving it to an owner."
+    },
+    {
+      "rule": "canonical-json",
+      "path": "scripts/lib/delivery/immutable-revisions.ts",
+      "count": 1,
+      "reason": "Starting list: predates the check. Its output may be hashed or signed, so pin its bytes before moving it to an owner."
+    },
+    {
+      "rule": "console-raw-hono",
+      "path": "packages/alert-dashboard/src/modules/llm/fixtures.ts",
+      "count": 1,
+      "reason": "A fake LLM gateway that only tests and the e2e server use."
+    },
+    {
+      "rule": "console-raw-hono",
+      "path": "packages/alert-dashboard/src/server/app.ts",
+      "count": 1,
+      "reason": "Starting list: predates the check. Move it to createConsoleServer or a shared factory."
+    },
+    {
+      "rule": "console-raw-hono",
+      "path": "packages/alert-dashboard/src/server/platform/module.ts",
+      "count": 1,
+      "reason": "Starting list: predates the check. Move it to createConsoleServer or a shared factory."
+    },
+    {
+      "rule": "console-raw-hono",
+      "path": "packages/analytics/src/server/ingest-app.ts",
+      "count": 1,
+      "reason": "Starting list: predates the check. Move it to createConsoleServer or a shared factory."
+    },
+    {
+      "rule": "console-raw-hono",
+      "path": "packages/artifacts/src/server/app-host.ts",
+      "count": 1,
+      "reason": "Starting list: predates the check. Move it to createConsoleServer or a shared factory."
+    },
+    {
+      "rule": "console-raw-hono",
+      "path": "packages/artifacts/src/server/internal-host.ts",
+      "count": 1,
+      "reason": "Starting list: predates the check. Move it to createConsoleServer or a shared factory."
+    },
+    {
+      "rule": "console-raw-hono",
+      "path": "packages/delivery/src/server/app.ts",
+      "count": 1,
+      "reason": "Starting list: predates the check. Move it to createConsoleServer or a shared factory."
+    },
+    {
+      "rule": "console-raw-hono",
+      "path": "packages/errors/src/server/ingest-app.ts",
+      "count": 1,
+      "reason": "Starting list: predates the check. Move it to createConsoleServer or a shared factory."
+    },
+    {
+      "rule": "console-raw-hono",
+      "path": "packages/experiments/src/app.ts",
+      "count": 1,
+      "reason": "Starting list: predates the check. Move it to createConsoleServer or a shared factory."
+    },
+    {
+      "rule": "console-raw-hono",
+      "path": "packages/feeds/src/server/app.ts",
+      "count": 1,
+      "reason": "Starting list: predates the check. Move it to createConsoleServer or a shared factory."
+    },
+    {
+      "rule": "console-raw-hono",
+      "path": "packages/feeds/src/server/greader.ts",
+      "count": 2,
+      "reason": "Starting list: predates the check. Move it to createConsoleServer or a shared factory."
+    },
+    {
+      "rule": "console-raw-hono",
+      "path": "packages/flags/src/app.ts",
+      "count": 2,
+      "reason": "Starting list: predates the check. Move it to createConsoleServer or a shared factory."
+    },
+    {
+      "rule": "console-raw-hono",
+      "path": "packages/tracker/src/server/app.ts",
+      "count": 1,
+      "reason": "Starting list: predates the check. Move it to createConsoleServer or a shared factory."
+    },
+    {
+      "rule": "constant-time-compare",
+      "path": "packages/agents/src/server/priority-routes.ts",
+      "count": 1,
+      "reason": "Starting list: predates the check. Move it to one shared comparer."
+    },
+    {
+      "rule": "constant-time-compare",
+      "path": "packages/alert-dashboard/src/server/bearer.ts",
+      "count": 1,
+      "reason": "Starting list: predates the check. Move it to one shared comparer."
+    },
+    {
+      "rule": "constant-time-compare",
+      "path": "packages/analytics/src/domain/write-token.ts",
+      "count": 1,
+      "reason": "Starting list: predates the check. Move it to one shared comparer."
+    },
+    {
+      "rule": "constant-time-compare",
+      "path": "packages/analytics/src/server/admin-app.ts",
+      "count": 1,
+      "reason": "Starting list: predates the check. Move it to one shared comparer."
+    },
+    {
+      "rule": "constant-time-compare",
+      "path": "packages/browser/src/server/app.ts",
+      "count": 1,
+      "reason": "Starting list: predates the check. Move it to one shared comparer."
+    },
+    {
+      "rule": "constant-time-compare",
+      "path": "packages/delivery/src/infrastructure/auth.ts",
+      "count": 1,
+      "reason": "Starting list: predates the check. Move it to one shared comparer."
+    },
+    {
+      "rule": "constant-time-compare",
+      "path": "packages/discord-plays-core/src/auth/discord-oauth.ts",
+      "count": 2,
+      "reason": "Starting list: predates the check. Move it to one shared comparer."
+    },
+    {
+      "rule": "constant-time-compare",
+      "path": "packages/errors/src/infrastructure/repository-helpers.ts",
+      "count": 1,
+      "reason": "Starting list: predates the check. Move it to one shared comparer."
+    },
+    {
+      "rule": "constant-time-compare",
+      "path": "packages/experiments/src/app.ts",
+      "count": 1,
+      "reason": "Starting list: predates the check. Move it to one shared comparer."
+    },
+    {
+      "rule": "constant-time-compare",
+      "path": "packages/feeds/src/server/auth.ts",
+      "count": 1,
+      "reason": "Starting list: predates the check. Move it to one shared comparer."
+    },
+    {
+      "rule": "constant-time-compare",
+      "path": "packages/feeds/src/server/greader-ids.ts",
+      "count": 1,
+      "reason": "Starting list: predates the check. Move it to one shared comparer."
+    },
+    {
+      "rule": "constant-time-compare",
+      "path": "packages/feeds/src/server/greader.ts",
+      "count": 2,
+      "reason": "Starting list: predates the check. Move it to one shared comparer."
+    },
+    {
+      "rule": "constant-time-compare",
+      "path": "packages/flags/src/auth.ts",
+      "count": 1,
+      "reason": "Starting list: predates the check. Move it to one shared comparer."
+    },
+    {
+      "rule": "constant-time-compare",
+      "path": "packages/incidents/src/server/bearer.ts",
+      "count": 1,
+      "reason": "Starting list: predates the check. Move it to one shared comparer."
+    },
+    {
+      "rule": "constant-time-compare",
+      "path": "packages/mail/src/server/auth.ts",
+      "count": 1,
+      "reason": "Starting list: predates the check. Move it to one shared comparer."
+    },
+    {
+      "rule": "constant-time-compare",
+      "path": "packages/media/src/application/security.ts",
+      "count": 1,
+      "reason": "Starting list: predates the check. Move it to one shared comparer."
+    },
+    {
+      "rule": "constant-time-compare",
+      "path": "packages/media/src/server/plex-events/routes.ts",
+      "count": 1,
+      "reason": "Starting list: predates the check. Move it to one shared comparer."
+    },
+    {
+      "rule": "constant-time-compare",
+      "path": "packages/merge/src/hub-server.ts",
+      "count": 3,
+      "reason": "Starting list: predates the check. Move it to one shared comparer."
+    },
+    {
+      "rule": "constant-time-compare",
+      "path": "packages/orange/src/server/crypto.ts",
+      "count": 1,
+      "reason": "Starting list: predates the check. Move it to one shared comparer."
+    },
+    {
+      "rule": "constant-time-compare",
+      "path": "packages/scout-for-lol/packages/backend/src/operations/machine-credential.ts",
+      "count": 1,
+      "reason": "Starting list: predates the check. Move it to one shared comparer."
+    },
+    {
+      "rule": "constant-time-compare",
+      "path": "packages/scout-for-lol/packages/backend/src/scout-client/secrets.ts",
+      "count": 1,
+      "reason": "Starting list: predates the check. Move it to one shared comparer."
+    },
+    {
+      "rule": "constant-time-compare",
+      "path": "packages/storm-account/src/server/auth.ts",
+      "count": 2,
+      "reason": "Starting list: predates the check. Move it to one shared comparer."
+    },
+    {
+      "rule": "constant-time-compare",
+      "path": "packages/storm-brain/src/app.ts",
+      "count": 1,
+      "reason": "Starting list: predates the check. Move it to one shared comparer."
+    },
+    {
+      "rule": "constant-time-compare",
+      "path": "packages/storm-stats/src/server/config.ts",
+      "count": 1,
+      "reason": "Starting list: predates the check. Move it to one shared comparer."
+    },
+    {
+      "rule": "constant-time-compare",
+      "path": "packages/streambot/src/sports/schedule-server.ts",
+      "count": 1,
+      "reason": "Starting list: predates the check. Move it to one shared comparer."
+    },
+    {
+      "rule": "constant-time-compare",
+      "path": "packages/streambot/src/web/server/artwork.ts",
+      "count": 1,
+      "reason": "Starting list: predates the check. Move it to one shared comparer."
+    },
+    {
+      "rule": "constant-time-compare",
+      "path": "packages/streambot/src/web/server/auth.ts",
+      "count": 2,
+      "reason": "Starting list: predates the check. Move it to one shared comparer."
+    },
+    {
+      "rule": "constant-time-compare",
+      "path": "packages/tasknotes-server/src/v1/auth-types.ts",
+      "count": 1,
+      "reason": "Starting list: predates the check. Move it to one shared comparer."
+    },
+    {
+      "rule": "constant-time-compare",
+      "path": "packages/temporal/src/activities/promotion/control/status-server.ts",
+      "count": 1,
+      "reason": "Starting list: predates the check. Move it to one shared comparer."
+    },
+    {
+      "rule": "constant-time-compare",
+      "path": "packages/temporal/src/event-bridge/agent-task-api.ts",
+      "count": 1,
+      "reason": "Starting list: predates the check. Move it to one shared comparer."
+    },
+    {
+      "rule": "constant-time-compare",
+      "path": "packages/temporal/src/event-bridge/http-auth.ts",
+      "count": 1,
+      "reason": "Starting list: predates the check. Move it to one shared comparer."
+    },
+    {
+      "rule": "constant-time-compare",
+      "path": "packages/temporal/src/event-bridge/sleep-webhook.ts",
+      "count": 1,
+      "reason": "Starting list: predates the check. Move it to one shared comparer."
+    },
+    {
+      "rule": "constant-time-compare",
+      "path": "packages/temporal/src/event-bridge/xcode-cloud-webhook.ts",
+      "count": 1,
+      "reason": "Starting list: predates the check. Move it to one shared comparer."
+    },
+    {
+      "rule": "constant-time-compare",
+      "path": "packages/test-engine/src/ingest.ts",
+      "count": 1,
+      "reason": "Starting list: predates the check. Move it to one shared comparer."
+    },
+    {
+      "rule": "constant-time-compare",
+      "path": "packages/the-storm/tests/e2e/harness/external/files-service.ts",
+      "count": 1,
+      "reason": "A test-only sidecar that never ships in a server image."
+    }
+  ]
+}

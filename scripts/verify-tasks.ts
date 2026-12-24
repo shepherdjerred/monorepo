@@ -20,6 +20,7 @@ export const VERIFY_TASKS = [
   "check-script-migrations",
   "check-language-coverage",
   "check-config-suppressions",
+  "check-single-owners",
   "check-test-standardization",
   "script-coverage",
   "markdownlint",

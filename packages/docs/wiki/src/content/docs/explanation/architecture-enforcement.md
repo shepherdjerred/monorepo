@@ -159,6 +159,38 @@ Because the fixture has to reach the real module, renaming the module without
 updating the rule fails the meta-test instead of leaving a rule that matches
 nothing.
 
+## Some concepts have one owner in the whole repository
+
+An import rule sees edges between modules of one package. Some duplication has
+no edge to see: a call to `timingSafeEqual`, a function that sorts object keys
+at every depth, a `new Hono()` in a console. Each copy is short and looks
+harmless, yet a comparison that leaks timing or two serialisers that order keys
+differently is a real fault, and nobody reviews the tenth copy as carefully as
+the first.
+
+`bun run check-single-owners` (`scripts/checks/single-owners/`) finds these
+concepts in every tracked TypeScript and JavaScript file. It reads the syntax
+tree and matches the shape of the code, not a name, because many of the key
+sorters are not called anything like "canonical". Tests and `sandbox/` are left
+out.
+
+The copies that already existed are listed in `config/single-owners.json`. The
+list shrinks: a copy it does not hold fails, and so does an entry whose copy is
+gone, until `--write` lowers or removes it. An entry allows a number of
+occurrences in one file. It holds no line numbers and no total, so an unrelated
+edit to a listed file changes nothing, and two changes that each remove a copy
+combine cleanly.
+
+A new copy is sometimes right, such as in a script that cannot import a
+package. Its entry is written by hand, and the check refuses a reason that the
+merge base already used for that rule, so the starting entries' shared reason
+cannot be pasted onto a new one. The reviewer reads the argument in the diff.
+
+The check has limits. It does not see a secret compared with `===`, which looks
+like any other comparison, nor two functions that sort keys by calling each
+other, nor other languages. It covers raw Hono apps only in the packages the
+console standard names.
+
 ## A rule needs a shape to point at
 
 Boundaries are path-prefix rules, so a package needs directories before it can
