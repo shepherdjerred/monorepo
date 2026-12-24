@@ -40,6 +40,21 @@ async function runAnthropicBatchReconciliation() {
   return result;
 }
 
+const { checkLlmBudgetTotals } = proxyActivities<LlmLedgerActivities>({
+  taskQueue: TASK_QUEUES.INFRA,
+  startToCloseTimeout: "1 minute",
+  // The gateway answers 503 while its one report connection is taken.
+  retry: { initialInterval: "10 seconds", maximumAttempts: 5 },
+});
+
+async function runLlmBudgetTotalsCheck() {
+  const result = await checkLlmBudgetTotals();
+  if (result.different > 0) {
+    log.warn("LLM budget totals do not match the recorded turns", result);
+  }
+  return result;
+}
+
 /** 100,000 turns. A run that stops here reports itself incomplete. */
 const MAX_PAGES = 100;
 
@@ -86,5 +101,6 @@ async function runLlmPriceBackfill(): Promise<LlmPriceBackfillResult> {
 
 export const llmLedgerWorkflows = {
   runAnthropicBatchReconciliation,
+  runLlmBudgetTotalsCheck,
   runLlmPriceBackfill,
 };
