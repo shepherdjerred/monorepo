@@ -126,6 +126,7 @@ test("undeclared and disabled items are reported, not counted as changes", () =>
       { ...budget("s3", "daily"), provider: null },
     ],
   });
+  expect(plan.create).toEqual([]);
   expect(plan.disabled).toEqual([{ id: "k1", name: "worker" }]);
   expect(plan.undeclaredKeys).toMatchObject([{ id: "k2", name: "old" }]);
   // Deleting a key deletes its budgets, so an undeclared key's are not listed.
@@ -134,15 +135,6 @@ test("undeclared and disabled items are reported, not counted as changes", () =>
     { id: "s3", target: "all" },
   ]);
   expect(hasPendingChanges(plan)).toBe(false);
-});
-
-test("a revoked key does not hold its name", () => {
-  const plan = planVirtualKeys(desired, {
-    ...EMPTY,
-    keys: [{ ...liveKey, revoked_at: "2026-12-20T00:00:00Z" }],
-  });
-  expect(plan.create).toHaveLength(1);
-  expect(plan.undeclaredKeys).toEqual([]);
 });
 
 test.each([

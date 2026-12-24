@@ -13,7 +13,19 @@ type AdminRequest = {
   readonly body?: unknown;
 };
 
+/** The gateway's own refusal, so the caller can tell it from a lost answer. */
+export class GatewayRejection extends Error {
+  readonly status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = "GatewayRejection";
+    this.status = status;
+  }
+}
+
 export type GatewayAdmin = {
+  /** What the gateway's audit log calls this run. No other run has the same name. */
+  readonly actor: string;
   /** The response of a successful request. Any other status throws. */
   readonly send: (request: AdminRequest) => Promise<Response>;
 };
@@ -30,7 +42,9 @@ export async function openGatewayAdmin(options: {
   assertTrustedGatewayOrigin(options.adminUrl);
   const token = await options.token();
   const fetchImpl = options.fetchImpl ?? fetch;
+  const actor = `toolkit-llm-keys/${crypto.randomUUID()}`;
   return {
+    actor,
     send: async ({ method, path, body }) => {
       assertTrustedGatewayOrigin(options.adminUrl);
       const response = await fetchImpl(
@@ -41,7 +55,7 @@ export async function openGatewayAdmin(options: {
           signal: AbortSignal.timeout(TIMEOUT_MS),
           headers: {
             authorization: `Bearer ${token}`,
-            "x-llm-admin-actor": "toolkit-llm-keys",
+            "x-llm-admin-actor": actor,
             ...(body === undefined
               ? {}
               : { "content-type": "application/json" }),
@@ -52,7 +66,8 @@ export async function openGatewayAdmin(options: {
       if (response.ok) return response;
       const text = await response.text();
       const detail = text.trim().slice(0, MAX_ERROR_LENGTH);
-      throw new Error(
+      throw new GatewayRejection(
+        response.status,
         `llm-gateway answered ${String(response.status)} to ${method} ${path}: ${detail || response.statusText}`,
       );
     },

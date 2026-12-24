@@ -77,14 +77,16 @@ export type SecretVault = {
   readonly createItem: (item: SecretItem) => Promise<string>;
 };
 
-/** Takes the write account's token first, so that a missing one fails before any other work. */
+/** Takes the account's token first, so that a missing one fails before any other work. */
 export async function openSecretVault(
   deps: {
+    /** Whether `createItem` will be called. Refused at once where it cannot work. */
+    readonly creates?: boolean | undefined;
     readonly run?: OpRun | undefined;
     readonly credentials?: CredentialDeps | undefined;
   } = {},
 ): Promise<SecretVault> {
-  if (deps.run === undefined && process.platform === "win32") {
+  if (deps.creates === true && process.platform === "win32") {
     throw new Error(
       "Writing a secret to 1Password needs a real pipe, which toolkit has only on macOS and Linux. Run this command there.",
     );

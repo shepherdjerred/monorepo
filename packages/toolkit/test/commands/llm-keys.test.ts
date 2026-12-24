@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { VirtualKeysDesiredStateSchema } from "@shepherdjerred/llm-policy/schema";
 import { handleKeys, type KeysCommandDeps } from "#commands/llm-keys.ts";
 import type { SecretItem, SecretVault } from "#lib/llm/credential-writes.ts";
@@ -52,22 +52,33 @@ const oldKey = {
 type Reply = { readonly status?: number; readonly body: unknown };
 type Override = (call: string) => Reply | Error | undefined;
 
-/** A gateway that remembers its keys. `override` replaces single answers. */
+/** A gateway that remembers its keys. */
 function setup(
   options: {
     readonly keys?: readonly object[];
+    /** An answer that replaces the gateway's own, after it did the work. */
     readonly override?: Override;
+    /** An answer given instead of doing the work. */
+    readonly refuse?: Override;
     readonly vault?: Partial<SecretVault>;
   } = {},
 ) {
   const calls: { call: string; body: unknown }[] = [];
   const keys: object[] = [...(options.keys ?? [])];
+  const audit: object[] = [];
   const stored: SecretItem[] = [];
   const lines: string[] = [];
-  const answer = (call: string): unknown => {
+  const answer = (call: string, actor: string | null): unknown => {
     if (call === "GET /keys") return keys;
+    if (call.startsWith("GET /audit-log?")) return audit;
     if (call === "POST /keys") {
       keys.push({ ...oldKey, id: "new", name: "worker" });
+      audit.push({
+        actor,
+        action: "create",
+        resource_id: "new",
+        diff: { before: null, after: { name: "worker" } },
+      });
       return { key: { id: "new" }, plaintext_key: SECRET };
     }
     return [];
@@ -89,8 +100,10 @@ function setup(
         call,
         body: typeof init.body === "string" ? JSON.parse(init.body) : null,
       });
-      const fallback = answer(call);
-      const reply = options.override?.(call) ?? { body: fallback };
+      const refused = options.refuse?.(call);
+      const actor = new Headers(init.headers).get("x-llm-admin-actor");
+      const fallback = refused === undefined ? answer(call, actor) : undefined;
+      const reply = refused ?? options.override?.(call) ?? { body: fallback };
       return reply instanceof Error
         ? Promise.reject(reply)
         : Promise.resolve(
@@ -226,6 +239,63 @@ test.each<[string, Reply | Error]>([
   expect(run.writes().at(-1)).toBe("POST /keys/new/toggle");
 });
 
+// Two runs overlap: this one planned to create a key that the other one then made.
+test.each<[string, Reply | Error, string]>([
+  [
+    "refused",
+    { status: 400, body: "duplicate record" },
+    "this run made no key and disabled none",
+  ],
+  [
+    "lost",
+    new Error("connection reset"),
+    "Nothing was disabled. A key named worker (theirs) exists",
+  ],
+  [
+    "answered with 500",
+    { status: 500, body: "storage" },
+    "Nothing was disabled. A key named worker (theirs) exists",
+  ],
+])(
+  "another run's key stays enabled when the create is %s",
+  async (_, reply, expected) => {
+    const theirs = { ...oldKey, id: "theirs", name: "worker" };
+    let raced = false;
+    const run = setup({
+      refuse: (call) => {
+        if (call === "POST /keys") {
+          raced = true;
+          return reply;
+        }
+        if (raced && call === "GET /keys") return { body: [theirs] };
+        return raced && call.startsWith("GET /audit-log?")
+          ? {
+              body: [
+                {
+                  actor: "toolkit-llm-keys/another-run",
+                  action: "create",
+                  resource_id: "theirs",
+                  diff: { before: null, after: { name: "worker" } },
+                },
+              ],
+            }
+          : undefined;
+      },
+    });
+    expect(await failure(run)).toContain(expected);
+    expect(run.writes().filter((call) => call.includes("toggle"))).toEqual([]);
+  },
+);
+
+test("a create that never arrived is not called live", async () => {
+  const run = setup({
+    refuse: (call) =>
+      call === "POST /keys" ? new Error("connection refused") : undefined,
+  });
+  expect(await failure(run)).toContain("No key named worker exists now");
+  expect(run.writes().at(-1)).toBe("POST /keys");
+});
+
 test("a key that cannot be disabled is called live", async () => {
   const run = setup({
     vault: { createItem: () => Promise.reject(new Error("op refused")) },
@@ -293,23 +363,83 @@ test.each([
   expect(run.calls).toEqual([]);
 });
 
-test("a blocked key is skipped, and refused when it is named", async () => {
-  const blocked = {
-    ...desired,
-    keys: desired.keys.map((key) => ({
-      ...key,
-      cutoverBlocker: "It needs a budget",
-    })),
-  };
-  const all = setup();
-  await handleKeys(["reconcile"], { ...all.deps, desired: blocked });
-  expect(all.writes()).toEqual(["PUT /shared-budgets", "PUT /shared-budgets"]);
-  expect(all.lines.join("\n")).toContain("worker: It needs a budget");
+const live = {
+  ...oldKey,
+  id: "k1",
+  name: "worker",
+  workload: "worker",
+  description: "A worker",
+  allowed_providers: ["openai"],
+  allowed_models: ["gpt-6-luna"],
+  rpm_limit: 30,
+  tpm_limit: 1000,
+};
 
-  const named = setup();
-  const deps = { ...named.deps, desired: blocked };
+test.each([
+  ["named when its item is missing", live, [], true],
+  ["not named when its item exists", live, ["worker-llm-gateway"], false],
+  [
+    "neither named nor created again when it is disabled",
+    { ...live, enabled: false, revoked_at: "2026-12-20T00:00:00Z" },
+    [],
+    false,
+  ],
+])("a live declared key is %s", async (_, key, items, reported) => {
+  const run = setup({
+    keys: [key],
+    vault: { itemNames: () => Promise.resolve(new Set(items)) },
+  });
+  await handleKeys(["reconcile", "--only", "worker"], run.deps);
   expect(
-    await failure({ ...named, deps }, ["reconcile", "--only", "worker"]),
-  ).toContain("Nothing was changed. worker is blocked");
-  expect(named.calls).toEqual([]);
+    run.lines.some((line) => line.startsWith("NO SECRET: key worker")),
+  ).toBe(reported);
+  // Report only: the budgets are ordinary drift, and the key is left alone.
+  expect(run.writes()).toEqual(["PUT /budgets", "PUT /budgets"]);
+});
+
+describe("a blocked key", () => {
+  const [ready] = desired.keys;
+  if (ready === undefined) throw new Error("fixture has no key");
+  const waiting = {
+    ...ready,
+    name: "waiting",
+    onePassword: { item: "waiting-llm-gateway", field: "KEY" },
+    cutoverBlocker: "It needs a budget",
+  };
+  const mixed = { sharedBudgets: [], keys: [waiting, ready] };
+
+  test.each([
+    ["does not exist", []],
+    [
+      "differs from its declaration",
+      [{ ...live, id: "w1", name: "waiting", rpm_limit: 1 }],
+    ],
+  ])(
+    "that %s is named and skipped, and the ready keys go on",
+    async (_, keys) => {
+      const run = setup({ keys });
+      await handleKeys(["reconcile"], { ...run.deps, desired: mixed });
+      expect(run.writes()).toEqual([
+        "POST /keys",
+        "PUT /budgets",
+        "PUT /budgets",
+      ]);
+      expect(run.stored.map((item) => item.title)).toEqual([
+        "worker-llm-gateway",
+      ]);
+      expect(run.lines[0]).toContain("Keys to create (1)\n  worker:");
+      expect(run.lines[0]).toContain(
+        "neither created nor changed (1)\n  waiting: It needs a budget",
+      );
+    },
+  );
+
+  test("is refused when --only names it", async () => {
+    const run = setup();
+    const deps = { ...run.deps, desired: mixed };
+    expect(
+      await failure({ ...run, deps }, ["reconcile", "--only", "waiting"]),
+    ).toContain("Nothing was changed. waiting is blocked");
+    expect(run.calls).toEqual([]);
+  });
 });

@@ -105,7 +105,7 @@
       "providers": ["openai"],
       "models": ["gpt-6-luna"],
       "rpmLimit": 60,
-      "tpmLimit": 1900000,
+      "tpmLimit": 2000000,
       "measuredPeak": {
         "caller": "temporal-agent-runner",
         "rpm": 26,
@@ -134,7 +134,7 @@
       "providers": ["openai"],
       "models": ["gpt-*"],
       "rpmLimit": 60,
-      "tpmLimit": 1900000,
+      "tpmLimit": 2000000,
       "measuredPeak": {
         "caller": "temporal-agent-runner",
         "rpm": 26,
@@ -163,7 +163,7 @@
       "providers": ["openai"],
       "models": ["gpt-*"],
       "rpmLimit": 60,
-      "tpmLimit": 1900000,
+      "tpmLimit": 2000000,
       "measuredPeak": {
         "caller": "temporal-agent-runner",
         "rpm": 26,
@@ -251,7 +251,7 @@
       "providers": ["openai"],
       "models": ["gpt-6-luna"],
       "rpmLimit": 60,
-      "tpmLimit": 1900000,
+      "tpmLimit": 2000000,
       "measuredPeak": {
         "caller": "temporal-agent-runner",
         "rpm": 26,
@@ -368,7 +368,7 @@
       "providers": ["openai"],
       "models": ["gpt-6.1-sol", "gpt-6-luna"],
       "rpmLimit": 60,
-      "tpmLimit": 1900000,
+      "tpmLimit": 2000000,
       "measuredPeak": {
         "caller": "temporal-agent-runner",
         "rpm": 26,
@@ -397,7 +397,7 @@
       "providers": ["openai"],
       "models": ["gpt-6-luna"],
       "rpmLimit": 60,
-      "tpmLimit": 1900000,
+      "tpmLimit": 2000000,
       "measuredPeak": {
         "caller": "temporal-agent-runner",
         "rpm": 26,
@@ -426,7 +426,7 @@
       "providers": ["openai"],
       "models": ["gpt-*"],
       "rpmLimit": 60,
-      "tpmLimit": 1900000,
+      "tpmLimit": 2000000,
       "measuredPeak": {
         "caller": "temporal-agent-runner",
         "rpm": 26,

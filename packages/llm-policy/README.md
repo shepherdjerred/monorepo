@@ -29,8 +29,13 @@ show the same drift. Nothing here makes a request.
 3. Run `toolkit llm keys reconcile`, or add `--only <name>` for one key.
 
 Reconcile creates a key, sets its budgets, and then puts its secret in a new
-1Password item. It never overwrites an item. If any of these steps fails, it
-disables the key and says what to delete before the next attempt.
+1Password item. It never overwrites an item. If a step fails after the create, it
+disables the key and says what to delete before the next attempt. If the create's
+own answer was lost, it disables only a key that the gateway's audit log
+attributes to this run, and otherwise names what it found.
+
+It also names each live declared key whose 1Password item does not exist, as a
+run that was killed halfway leaves one. It does not repair that.
 
 It does not re-enable a declared key that someone disabled, and it does not
 delete anything. `reconcile --prune` prints the keys and budgets that are not
