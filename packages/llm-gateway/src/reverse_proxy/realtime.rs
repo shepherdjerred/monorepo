@@ -204,38 +204,37 @@ async fn bridge_realtime_websocket(
         .catalog
         .price_usage(model_for_cost, &total_usage, ended_at)
         .or_else(|| state.catalog.price_usage(&model, &total_usage, ended_at));
-    record_api_turn(
-        state.store.as_ref(),
-        state.telemetry.as_ref(),
-        CapturedTurn {
-            trace_id,
-            span_id,
-            parent_span_id: caller.parent_span_id.clone(),
-            billing_mode: BillingMode::Api,
-            provider: Provider::Openai,
-            model,
-            response_model,
-            operation: "realtime".to_owned(),
-            endpoint: "/openai/v1/realtime".to_owned(),
-            caller,
-            status_code: 101,
-            duration_ms,
-            usage: total_usage,
-            ttft_ms: None,
-            catalog_cost_usd: price.map(|p| p.usd),
-            gross_catalog_cost_usd: None,
-            complimentary_discount_usd: 0.0,
-            cost_basis: Some(price.map_or(CostBasis::Unknown, |p| p.basis)),
-            cost_basis_model: None,
-            request_headers,
-            response_headers: HashMap::new(),
-            request_body: Value::Null,
-            response_body: Value::Null,
-            started_at,
-            ended_at,
-        },
-    )
-    .await;
+    let mut turn = CapturedTurn {
+        trace_id,
+        span_id,
+        parent_span_id: caller.parent_span_id.clone(),
+        billing_mode: BillingMode::Api,
+        provider: Provider::Openai,
+        model,
+        response_model,
+        operation: "realtime".to_owned(),
+        endpoint: "/openai/v1/realtime".to_owned(),
+        caller,
+        status_code: 101,
+        duration_ms,
+        usage: total_usage,
+        ttft_ms: None,
+        catalog_cost_usd: None,
+        gross_catalog_cost_usd: None,
+        complimentary_discount_usd: 0.0,
+        cost_basis: Some(CostBasis::Unknown),
+        cost_basis_model: None,
+        request_headers,
+        response_headers: HashMap::new(),
+        request_body: Value::Null,
+        response_body: Value::Null,
+        started_at,
+        ended_at,
+    };
+    if let Some(price) = price {
+        turn.apply_price(price);
+    }
+    record_api_turn(state.store.as_ref(), state.telemetry.as_ref(), turn).await;
 }
 
 fn axum_to_tungstenite(msg: AxumWsMessage) -> Option<TungsteniteMessage> {

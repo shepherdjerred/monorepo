@@ -151,6 +151,22 @@ the request failed without usage, or the endpoint does not run a model. The trac
 index stores no basis for those. Older records can omit the basis. Both spend endpoints expose
 `unpriced_request_count` so consumers can identify partial totals.
 
+Catalog prices depend on the model's modality:
+
+| Modality           | Priced by                                                                                        |
+| ------------------ | ------------------------------------------------------------------------------------------------ |
+| `text`             | Tokens. Decisions pay for input only. OpenAI cache writes are part of input; Anthropic's are not |
+| `image`            | Finished images in the response, plus input tokens                                               |
+| `audio_duration`   | Seconds in the response, else measured from a WAV or MP3 upload                                  |
+| `audio_generation` | Characters submitted, or tokens when the response reports them                                   |
+| `free`             | $0 with basis `catalog`                                                                          |
+
+A speech response sent as plain audio carries no token counts, so a model priced
+by token is `unknown` unless the client streams events. OpenAI marks traffic it
+did not charge for with the `incentivized-tier` service tier: `cost_usd` excludes
+its tokens, `gross_catalog_cost_usd` keeps the catalog price, and
+`complimentary_discount_usd` is the difference.
+
 Muse Code's `muse-wonder-1.0-contributor` gets an API-equivalent estimate from
 the Standard `muse-wonder-1.0` rates. Meta publishes $4 per million uncached
 input tokens, $0.20 per million cached input tokens, and $20 per million output

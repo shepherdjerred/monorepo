@@ -33,6 +33,21 @@ impl Gateway {
         upstream: Router,
         models: &[&str],
     ) -> Result<Self, BoxError> {
+        Self::build(upstream, models, load_test_catalog()?).await
+    }
+
+    pub(super) async fn start_with_catalog(
+        upstream: Router,
+        catalog: ModelCatalog,
+    ) -> Result<Self, BoxError> {
+        Self::build(upstream, &[], catalog).await
+    }
+
+    async fn build(
+        upstream: Router,
+        models: &[&str],
+        catalog: ModelCatalog,
+    ) -> Result<Self, BoxError> {
         let upstream_addr = serve(upstream).await?;
         let store = Arc::new(MemoryStore::new());
         let (key, prefix, digest) = generate_virtual_key();
@@ -64,7 +79,7 @@ impl Gateway {
             Arc::new(config),
             store.clone(),
             Arc::new(PolicyEngine::new(store.clone())),
-            Arc::new(load_test_catalog()?),
+            Arc::new(catalog),
             telemetry.clone(),
         )?)))
         .await?;

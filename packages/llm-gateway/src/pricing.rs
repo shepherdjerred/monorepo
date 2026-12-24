@@ -50,6 +50,15 @@ impl CostBasis {
 }
 
 impl NormalizedUsage {
+    /// The usage a decision is charged for: its input, since decisions have no output price.
+    pub(crate) fn without_output(&self) -> Self {
+        Self {
+            output_tokens: 0,
+            audio_output_tokens: 0,
+            ..self.clone()
+        }
+    }
+
     pub(crate) fn has_priceable_usage(&self) -> bool {
         [
             self.input_tokens,
@@ -96,11 +105,17 @@ impl CapturedTurn {
         if self.catalog_cost_usd.is_none()
             && let Some(price) = catalog.and_then(|catalog| price_subscription_turn(catalog, self))
         {
-            self.catalog_cost_usd = Some(price.usd);
-            self.cost_basis_model = price.basis_model.map(str::to_owned);
-            self.cost_basis = Some(price.basis);
+            self.apply_price(price);
         }
         self.cost_basis = Some(self.effective_cost_basis());
+    }
+
+    pub(crate) fn apply_price(&mut self, price: PricedCost<'_>) {
+        self.catalog_cost_usd = Some(price.usd);
+        self.gross_catalog_cost_usd = price.gross_usd;
+        self.complimentary_discount_usd = price.discount_usd();
+        self.cost_basis_model = price.basis_model.map(str::to_owned);
+        self.cost_basis = Some(price.basis);
     }
 
     pub(crate) fn spend_event(&self, model: &str) -> SpendEventRecord {
