@@ -343,7 +343,6 @@ describe("Renovate dispatch", () => {
         worker_count: 3,
         running_count: 2,
         pending_count: 0,
-        waiting_on_deps_count: 0,
       },
     };
     expect(woodpeckerHasRoom(queue)).toBe(true);
@@ -357,7 +356,7 @@ describe("Renovate dispatch", () => {
     expect(
       woodpeckerHasRoom({
         ...queue,
-        stats: { ...queue.stats, waiting_on_deps_count: 1 },
+        stats: { ...queue.stats, running_count: 3 },
       }),
     ).toBe(false);
   });
@@ -679,6 +678,42 @@ describe("Isolated Renovate dispatch", () => {
       reason: "Publishing is paused by the Temporal flag.",
     });
     expect(deps.openPr).not.toHaveBeenCalled();
+  });
+
+  test("keeps finished results when Woodpecker fills up during verification", async () => {
+    const verified = candidate("alpha");
+    const publishing = fixture([verified]);
+    publishing.deps.hasRoom.mockResolvedValue(false);
+    await expect(
+      finishIsolatedRenovateDispatch(
+        {},
+        isolatedAttempt([verified]),
+        publishing.deps,
+      ),
+    ).resolves.toMatchObject({
+      outcome: "processed",
+      result: { publication: { status: "published" } },
+    });
+
+    const failing = fixture([verified]);
+    failing.deps.hasRoom.mockResolvedValue(false);
+    await finishIsolatedRenovateDispatch(
+      {},
+      {
+        result: {
+          candidateIds: [],
+          attemptedCandidateIds: ["alpha"],
+          dispositions: [
+            { id: "alpha", status: "failed", reason: "Typecheck failed." },
+          ],
+        },
+      },
+      failing.deps,
+    );
+    expect(failing.state().dispositions["alpha"]).toMatchObject({
+      status: "blocked",
+      reason: "Typecheck failed.",
+    });
   });
 
   test("holds publication when the selected candidate leaves the fresh ranking", async () => {

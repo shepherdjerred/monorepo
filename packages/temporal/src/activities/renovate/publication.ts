@@ -23,10 +23,13 @@ const WoodpeckerQueueSchema = z.object({
     worker_count: z.number(),
     pending_count: z.number(),
     running_count: z.number(),
-    waiting_on_deps_count: z.number(),
   }),
 });
 
+/**
+ * Steps waiting on dependencies are not a backlog: every running multi-step
+ * pipeline has some, however many workers are idle.
+ */
 export function woodpeckerHasRoom(
   queue: z.infer<typeof WoodpeckerQueueSchema>,
 ): boolean {
@@ -34,7 +37,6 @@ export function woodpeckerHasRoom(
   return (
     !queue.paused &&
     stats.pending_count === 0 &&
-    stats.waiting_on_deps_count === 0 &&
     stats.running_count < stats.worker_count
   );
 }

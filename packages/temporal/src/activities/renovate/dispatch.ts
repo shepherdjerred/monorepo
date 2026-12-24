@@ -28,6 +28,7 @@ import {
   publishVerifiedBundle,
   verifyCommittedBundle,
 } from "./dispatch/publisher.ts";
+import { admissionHold, hasRoomToFinish } from "./dispatch/admission.ts";
 import { mainOverlapScope } from "./dispatch/main-overlap.ts";
 import {
   candidatesForDispatch,
@@ -103,20 +104,6 @@ type DispatchDependencies = {
   readEnrichment?: typeof readLatestRenovateEnrichment;
   now?: () => number;
 };
-
-async function admissionHold(input: {
-  preview: boolean;
-  enabled: boolean;
-  awaitingReceipt: boolean;
-  candidates: number;
-  hasRoom: typeof woodpeckerAdmissionAvailable;
-}): Promise<string | undefined> {
-  if (input.preview || input.candidates === 0) return;
-  if (!input.enabled) return "Publishing is paused by the Temporal flag.";
-  if (input.awaitingReceipt)
-    return "Waiting for Woodpecker to acknowledge a previously submitted bundle.";
-  return (await input.hasRoom()) ? undefined : "Woodpecker is at capacity.";
-}
 
 function recordAttempt(
   record: DispatchRecord,
@@ -365,7 +352,7 @@ export async function finishIsolatedRenovateDispatch(
   signal.throwIfAborted();
   const preview = DispatchInputSchema.parse(request).preview === true;
   const { result, verified } = parseIsolatedAttempt(attempt);
-  const services = dispatchServices(deps);
+  const services = dispatchServices({ ...deps, hasRoom: hasRoomToFinish });
   const admission = await admitDispatch(preview, services);
   if (admission.outcome !== "ready") return admission;
 
