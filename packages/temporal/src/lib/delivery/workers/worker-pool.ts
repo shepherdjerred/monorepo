@@ -129,8 +129,8 @@ export function withStageWorkerPool<
  * scales them down and its step reads the Pods back gone. A host an earlier
  * retirement already scaled to zero is left out. That retirement's accepted
  * proof showed Temporal routes nothing to its build and no open execution is
- * pinned to it, and it has no Pod, so its objects serve nothing; the owned
- * sync prunes them (`workerSyncPrunes`). The Application, which ArgoCD
+ * pinned to it, and it has no Pod, so its objects serve nothing; the sync
+ * step prunes them (`provenRetiredHostPrunes`). The Application, which ArgoCD
  * stores whole in etcd with several copies of this parameter, then stays
  * bounded by the live hosts instead of growing with every release. The
  * frozen pool still keeps every retired row, so a rollback or redeploy that

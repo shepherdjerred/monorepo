@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { Context } from "@temporalio/activity";
 import { ApplicationFailure } from "@temporalio/common";
 import type { DeploymentDetail } from "@shepherdjerred/delivery/contract";
 import { effectSignal } from "#lib/delivery/model/effect-signal.ts";
@@ -107,6 +108,12 @@ export async function syncPruneDecision(
   return await statelessObjectSyncPrunes(
     renderedRelease(rendered),
     argoRequest,
+    (decline) => {
+      Context.current().log.info("Sync leaves obsolete objects unpruned", {
+        application: rendered.name,
+        ...decline,
+      });
+    },
   );
 }
 

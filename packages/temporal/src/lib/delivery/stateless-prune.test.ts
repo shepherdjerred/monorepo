@@ -2,8 +2,13 @@ import { describe, expect, test } from "vitest";
 import {
   evaluateStatelessPrune,
   statelessObjectSyncPrunes,
+  type StatelessPruneDecline,
 } from "./stateless-prune.ts";
 import type { RetiredRouteRelease } from "./retired-route-prune.ts";
+
+const ignoreDecline = () => {
+  // The decline itself is asserted in its own test.
+};
 
 const APP = "example-app";
 const NAMESPACE = "example-ns";
@@ -204,7 +209,9 @@ describe("statelessObjectSyncPrunes (AI-855) — allowlist and GVK classificatio
       candidates: [],
       refused: [],
     });
-    expect(await statelessObjectSyncPrunes(makeRelease(), read)).toBe(false);
+    expect(
+      await statelessObjectSyncPrunes(makeRelease(), read, ignoreDecline),
+    ).toBe(false);
   });
 
   test.each([
@@ -323,7 +330,9 @@ describe("statelessObjectSyncPrunes (AI-855) — allowlist and GVK classificatio
       const result = await evaluateStatelessPrune(makeRelease(), read);
       expect(result.allowed).toBe(true);
       expect(result.candidates).toHaveLength(1);
-      expect(await statelessObjectSyncPrunes(makeRelease(), read)).toBe(true);
+      expect(
+        await statelessObjectSyncPrunes(makeRelease(), read, ignoreDecline),
+      ).toBe(true);
     },
   );
 });
@@ -404,7 +413,9 @@ describe("statelessObjectSyncPrunes (AI-855) — stateful and unknown GVK refusa
         reason: "disallowed-gvk",
       }),
     ]);
-    expect(await statelessObjectSyncPrunes(makeRelease(), read)).toBe(false);
+    expect(
+      await statelessObjectSyncPrunes(makeRelease(), read, ignoreDecline),
+    ).toBe(false);
   });
 });
 
@@ -440,7 +451,9 @@ describe("statelessObjectSyncPrunes (AI-855) — Deployment and Job proofs", () 
       const result = await evaluateStatelessPrune(makeRelease(), read);
       expect(result.allowed).toBe(false);
       expect(result.refused[0]?.reason).toBe("non-zero-deployment");
-      expect(await statelessObjectSyncPrunes(makeRelease(), read)).toBe(false);
+      expect(
+        await statelessObjectSyncPrunes(makeRelease(), read, ignoreDecline),
+      ).toBe(false);
     }
   });
 
@@ -510,7 +523,9 @@ describe("statelessObjectSyncPrunes (AI-855) — lifecycle and target-absence in
     expect(result.allowed).toBe(false);
     expect(result.refused).toHaveLength(1);
     expect(result.refused[0]?.kind).toBe("PersistentVolumeClaim");
-    expect(await statelessObjectSyncPrunes(makeRelease(), read)).toBe(false);
+    expect(
+      await statelessObjectSyncPrunes(makeRelease(), read, ignoreDecline),
+    ).toBe(false);
   });
 
   test("ALWAYS refuses when an obsolete candidate is still present in the rendered target chart revision", async () => {
@@ -604,5 +619,57 @@ describe("statelessObjectSyncPrunes (AI-855) — lifecycle and target-absence in
     if (!mutatedResult.allowed) {
       expect(mutatedResult.reason).toBe("application-changed-during-proof");
     }
+  });
+});
+
+async function declines(read: (path: string) => Promise<unknown>) {
+  const found: StatelessPruneDecline[] = [];
+  await statelessObjectSyncPrunes(makeRelease(), read, (decline) => {
+    found.push(decline);
+  });
+  return found;
+}
+
+describe("statelessObjectSyncPrunes — decline reasons", () => {
+  const service = {
+    apiVersion: "v1",
+    group: "",
+    kind: "Service",
+    name: "retired-svc",
+  };
+  const account = {
+    apiVersion: "v1",
+    group: "",
+    kind: "ServiceAccount",
+    name: "retired-account",
+  };
+
+  test("counts what one refused kind holds back", async () => {
+    expect(
+      await declines(makeReader({ obsolete: [service, account] })),
+    ).toEqual([
+      {
+        reason: "refused-disallowed-gvk",
+        proven: 1,
+        refused: { "disallowed-gvk /ServiceAccount": 1 },
+      },
+    ]);
+  });
+
+  test("names a proof that failed instead of swallowing it", async () => {
+    expect(
+      await declines(() => Promise.reject(new Error("Argo is unavailable"))),
+    ).toEqual([
+      {
+        reason: "proof-failed: Argo is unavailable",
+        proven: 0,
+        refused: {},
+      },
+    ]);
+  });
+
+  test("stays silent when nothing is obsolete or everything is pruned", async () => {
+    expect(await declines(makeReader({ obsolete: [] }))).toEqual([]);
+    expect(await declines(makeReader({ obsolete: [service] }))).toEqual([]);
   });
 });

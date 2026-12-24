@@ -37,6 +37,14 @@ export async function mockActivityModule<T extends Record<string, unknown>>(
         heartbeat: () => {
           // No-op in unit tests.
         },
+        log: {
+          info: () => {
+            // No-op in unit tests.
+          },
+          warn: () => {
+            // No-op in unit tests.
+          },
+        },
       }),
     },
   };

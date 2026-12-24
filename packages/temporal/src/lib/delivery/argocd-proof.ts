@@ -218,9 +218,9 @@ export function verifyArgoRelease(
 }
 
 /**
- * Verifies an owned release receipt where `workerSyncPrunes` intentionally
- * synced with `prune: false`, leaving obsolete resources prune-pending
- * (`AI-792`). Accepts `Synced`, or `OutOfSync` only when `status.resources`
+ * Verifies an owned release receipt where the sync intentionally ran
+ * with `prune: false`, or pruned only its proven retired hosts, leaving other
+ * obsolete resources prune-pending (`AI-792`). Accepts `Synced`, or `OutOfSync` only when `status.resources`
  * proves every `OutOfSync` resource has `requiresPruning === true`.
  */
 export function verifyPrunePendingArgoRelease(

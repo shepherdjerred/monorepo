@@ -111,3 +111,50 @@ export function hasLiveLegacyMediaIngresses(
       parseObject(resource.liveState, resource, "liveState") !== null,
   );
 }
+
+export const MediaPruneOperationInfo = z.object({
+  operation: z.object({
+    info: z.array(z.object({ name: z.string(), value: z.string() })),
+  }),
+});
+
+export function assertOwnedMediaPruneInfo(
+  application: unknown,
+  expected: MediaIngressPruning | undefined,
+) {
+  if (expected === undefined) return;
+  const { operation } = MediaPruneOperationInfo.parse(application);
+  if (mediaIngressPruneInfo(operation.info) !== JSON.stringify(expected))
+    throw new Error(
+      "Owned Argo operation has a different Media ingress prune scope",
+    );
+}
+
+/** The `sync-managed` options every prune scope is checked against. */
+export type PruneFlagScope = {
+  app: string;
+  revision: string | undefined;
+  requestId: string | undefined;
+  recoveryFile: string | undefined;
+};
+
+export function mediaIngressPruningOption(
+  raw: string,
+  argv: readonly string[],
+  scope: PruneFlagScope,
+): MediaIngressPruning {
+  if (
+    scope.app !== "media" ||
+    !argv.includes("--prune") ||
+    argv.includes("--terminate-after-applied") ||
+    scope.recoveryFile !== undefined ||
+    scope.requestId === undefined ||
+    scope.revision === undefined ||
+    !/^2\.0\.0-\d+$/.test(scope.revision)
+  ) {
+    throw new Error(
+      "Media ingress pruning requires a full owned Media sync at an exact revision",
+    );
+  }
+  return parseMediaIngressPruning(raw);
+}

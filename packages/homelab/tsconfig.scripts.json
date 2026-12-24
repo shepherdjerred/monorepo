@@ -44,6 +44,7 @@
     "scripts/argocd/argocd-delivery-recovery.ts",
     "scripts/argocd/argocd-delivery.test.ts",
     "scripts/argocd/argocd-release-scheduling.ts",
+    "scripts/argocd/argocd-selected-prunes.ts",
     "scripts/canonical-json.ts",
     "scripts/homelab-build-inputs.test.ts",
     "scripts/argocd/argocd-verified-receipt.ts",

@@ -51,6 +51,9 @@ defines the retained hosts, rollout proofs, and independent recovery boundary.
 
    Retirement independently rechecks native drainage and execution visibility.
    It sets the retained host's desired replicas to zero and preserves its record.
+   A later deployment of the same environment deletes the host's Kubernetes
+   objects once it proves them; anything it cannot prove stays prune-pending,
+   with the reason in the sync step's log.
 
 5. For a failed deployment that retains ownership, stop its prior executor and
    request independent recovery inspection:

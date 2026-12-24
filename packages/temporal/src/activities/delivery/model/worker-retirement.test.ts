@@ -37,7 +37,7 @@ vi.mock("@temporalio/activity", async (importOriginal) => ({
       cancellationSignal: new AbortController().signal,
       heartbeat: vi.fn(),
       info: { workflowExecution: { workflowId: "wf", runId: "run" } },
-      log: { warn: vi.fn() },
+      log: { info: vi.fn(), warn: vi.fn() },
     }),
   },
 }));

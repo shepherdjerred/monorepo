@@ -97,13 +97,24 @@ import { withIgnoredDifferencesApplied } from "./argocd-ignored-differences.ts";
 import { DELIVERY_ENVIRONMENT_ANNOTATION } from "#delivery-ownership";
 import {
   assertMediaIngressPruneInventory,
+  assertOwnedMediaPruneInfo,
   MEDIA_INGRESS_PRUNE_FLAG,
   MEDIA_INGRESS_PRUNE_INFO,
   mediaIngressPruneInfo,
+  mediaIngressPruningOption,
   mediaIngressSourceHash,
+  MediaPruneOperationInfo,
   parseMediaIngressPruning,
   type MediaIngressPruning,
+  type PruneFlagScope,
 } from "./argocd-media-ingress-prunes.ts";
+import {
+  assertSelectedPruneInventory,
+  SELECTED_PRUNE_FLAG,
+  selectedPruneResources,
+  selectedPrunesOption,
+  type SelectedPrune,
+} from "./argocd-selected-prunes.ts";
 import {
   renderedTargetState,
   resourceIdentity,
@@ -527,7 +538,7 @@ async function assertApplySafe(
   appName: string,
   token: string,
   revision: string | undefined,
-  expectedMediaPrunes?: MediaIngressPruning,
+  { expectedMediaPrunes, selectedPrunes }: PruneScope = {},
 ): Promise<void> {
   // The hard refresh is the price of a trustworthy answer, not an oversight.
   // `managed-resources` is served from Argo's cached comparison, which the
@@ -590,6 +601,8 @@ async function assertApplySafe(
       scoped,
     );
   }
+  if (selectedPrunes !== undefined)
+    assertSelectedPruneInventory(appName, selectedPrunes, scoped);
 }
 
 const MediaIngressPruneApplication = z.object({
@@ -605,24 +618,6 @@ const MediaIngressPruneApplication = z.object({
     destination: z.object({ namespace: z.literal("media") }),
   }),
 });
-const MediaPruneOperationInfo = z.object({
-  operation: z.object({
-    info: z.array(z.object({ name: z.string(), value: z.string() })),
-  }),
-});
-
-function assertOwnedMediaPruneInfo(
-  application: unknown,
-  expected: MediaIngressPruning | undefined,
-) {
-  if (expected === undefined) return;
-  const { operation } = MediaPruneOperationInfo.parse(application);
-  if (mediaIngressPruneInfo(operation.info) !== JSON.stringify(expected))
-    throw new Error(
-      "Owned Argo operation has a different Media ingress prune scope",
-    );
-}
-
 function renderedResourceIdentity(manifestSource: string): string {
   const resource = RenderedResourceSchema.parse(JSON.parse(manifestSource));
   const separator = resource.apiVersion.indexOf("/");
@@ -980,6 +975,17 @@ type ExpectedSyncResultIdentities = {
   readonly nonApplicationPrunes?: readonly SyncOperationResource[];
   readonly selective?: boolean;
 };
+
+function selectedPruneIdentities({
+  selectedPrunes,
+}: PruneScope): ExpectedSyncResultIdentities | undefined {
+  if (selectedPrunes === undefined) return undefined;
+  return {
+    desired: new Set(),
+    pruned: operationResourceIdentities(selectedPruneResources(selectedPrunes)),
+    selective: true,
+  };
+}
 
 async function getExpectedSyncResultIdentities(
   appName: string,
@@ -1909,9 +1915,14 @@ async function assertRootPruneSafe(
  * that caused it, where the CI retry wrapper re-syncs through
  * transient webhook downtime.
  */
-type SyncOptions = {
-  prune: boolean;
+type PruneScope = {
   expectedMediaPrunes?: MediaIngressPruning;
+  /** Prune exactly these proven objects and apply nothing. */
+  selectedPrunes?: readonly SelectedPrune[];
+};
+
+type SyncOptions = PruneScope & {
+  prune: boolean;
   requestId?: string;
   releasePhase?: ReleasePhase;
   terminateAfterApplied?: boolean;
@@ -2010,7 +2021,7 @@ async function sync(
       "Active-root-prune recovery requires an identity-bound atomic apps prune",
     );
   }
-  let expectedResourceIdentities: ExpectedSyncResultIdentities | undefined;
+  let expectedResourceIdentities = selectedPruneIdentities(options);
   if (appName === "apps" && options.prune) {
     if (options.revision === undefined) {
       throw new Error(
@@ -2204,12 +2215,7 @@ async function sync(
 
   if (!adopted) {
     if (options.expectedMediaPrunes !== undefined)
-      await assertApplySafe(
-        appName,
-        token,
-        options.revision,
-        options.expectedMediaPrunes,
-      );
+      await assertApplySafe(appName, token, options.revision, options);
     const url = `${serverUrl()}/api/v1/applications/${appName}/sync`;
     const res = await fetch(url, {
       method: "POST",
@@ -4072,7 +4078,8 @@ function usage(): never {
       "  bun packages/homelab/scripts/argocd/argocd.ts sync-managed <app> " +
       "[--revision <v>] [--prune] [--terminate-after-applied] " +
       "[--request-id <uuid>] [--delivery-selection <recovery.json>] " +
-      "[--expected-media-ingress-prunes <json>] [--timeout <s>] [--dry-run]\n" +
+      "[--expected-media-ingress-prunes <json>] [--prune-selected <json>] " +
+      "[--timeout <s>] [--dry-run]\n" +
       "  bun packages/homelab/scripts/argocd/argocd.ts release-root apps <expected.json> " +
       "--revision <v> --request-id <uuid> [--timeout <s>] [--dry-run]\n" +
       "  bun packages/homelab/scripts/argocd/argocd.ts assert-apply-safe <app> " +
@@ -4108,30 +4115,25 @@ function flag(argv: string[], name: string): string | undefined {
   return v;
 }
 
-function mediaIngressPruningOption(
+/** What `sync-managed` may prune: everything obsolete, a reviewed Media set, or a proven selection. */
+function managedPruneOptions(
   argv: string[],
-  scope: {
-    app: string;
-    revision: string | undefined;
-    requestId: string | undefined;
-    recoveryFile: string | undefined;
-  },
-): MediaIngressPruning | undefined {
-  const raw = flag(argv, MEDIA_INGRESS_PRUNE_FLAG.slice(2));
-  if (raw === undefined) return undefined;
-  if (
-    scope.app !== "media" ||
-    !argv.includes("--prune") ||
-    argv.includes("--terminate-after-applied") ||
-    scope.recoveryFile !== undefined ||
-    scope.requestId === undefined ||
-    !BuildRevisionSchema.safeParse(scope.revision).success
-  ) {
-    throw new Error(
-      "Media ingress pruning requires a full owned Media sync at an exact revision",
-    );
+  scope: PruneFlagScope,
+): Pick<SyncOptions, "prune" | "resources" | keyof PruneScope> {
+  const media = flag(argv, MEDIA_INGRESS_PRUNE_FLAG.slice(2));
+  const selected = flag(argv, SELECTED_PRUNE_FLAG.slice(2));
+  if (selected !== undefined) {
+    const selectedPrunes = selectedPrunesOption(selected, argv, scope);
+    const resources = selectedPruneResources(selectedPrunes);
+    return { prune: true, selectedPrunes, resources };
   }
-  return parseMediaIngressPruning(raw);
+  const prune = argv.includes("--prune");
+  return media === undefined
+    ? { prune }
+    : {
+        prune,
+        expectedMediaPrunes: mediaIngressPruningOption(media, argv, scope),
+      };
 }
 
 async function main(): Promise<void> {
@@ -4179,12 +4181,8 @@ async function main(): Promise<void> {
           ? undefined
           : SyncRequestIdSchema.parse(requestId);
       const recoveryFile = flag(argv, "delivery-selection");
-      const expectedMediaPrunes = mediaIngressPruningOption(argv, {
-        app,
-        revision,
-        requestId,
-        recoveryFile,
-      });
+      const scope = { app, revision, requestId, recoveryFile };
+      const pruning = managedPruneOptions(argv, scope);
       if (recoveryFile !== undefined) {
         if (
           revision === undefined ||
@@ -4207,14 +4205,18 @@ async function main(): Promise<void> {
           },
         );
       }
-      if (!dryRun && expectedMediaPrunes === undefined) {
-        await assertApplySafe(app, requireEnv("ARGOCD_TOKEN"), revision);
+      if (!dryRun && pruning.expectedMediaPrunes === undefined) {
+        await assertApplySafe(
+          app,
+          requireEnv("ARGOCD_TOKEN"),
+          revision,
+          pruning,
+        );
       }
       await sync(app, timeoutOverride ?? DEFAULT_SYNC_TIMEOUT_S, dryRun, {
-        prune: argv.includes("--prune"),
+        ...pruning,
         ...MANAGED_SYNC,
         terminateAfterApplied,
-        ...(expectedMediaPrunes === undefined ? {} : { expectedMediaPrunes }),
         ...(revision === undefined ? {} : { revision }),
         ...(exactRequestId === undefined ? {} : { requestId: exactRequestId }),
       });
