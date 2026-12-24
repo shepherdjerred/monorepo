@@ -65,15 +65,7 @@ repeated, if a listed key is missing, or if a key is not listed. It then takes
 the keys out of its environment, so child processes do not inherit them. A child
 that calls models gets its own workload's key as `LLM_GATEWAY_API_KEY`.
 
-On Linux, `/proc` still shows the values that a process started with. A process
-that runs agents or other untrusted code must also close that route. The
-Temporal worker does so in `packages/temporal/src/lib/worker-environment/guard.ts`,
-and does not start if a child can still read a key.
-
-Give the Temporal Scout and repo workers one key each for now. Both run
-untrusted code as the worker's own user: the Scout season refresh agent has no
-sandbox, and the repo worker builds updated dependencies outside one. A process
-that such a job leaves behind can read the key that a later child receives.
+The Temporal Scout and repo workers keep one key each for now.
 `llmWorkloadKeyEnvVars` refuses the workloads of both.
 
 ## Settings that a key limits

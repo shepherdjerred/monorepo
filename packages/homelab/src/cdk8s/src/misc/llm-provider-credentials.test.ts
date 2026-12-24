@@ -32,8 +32,7 @@ function environmentOf(node: unknown): z.infer<typeof EnvVar>[] {
   });
 }
 
-// These share a worker, and its user, with untrusted code.
-const UNISOLATED = [
+const SINGLE_KEY = [
   "temporal-scout-data-dragon",
   "temporal-scout-queue-windows",
   "temporal-scout-season-refresh",
@@ -74,7 +73,7 @@ describe("llmWorkloadKeyEnvVars", () => {
         ? GATEWAY_WORKLOADS.filter(
             (name) =>
               name === key.name &&
-              !UNISOLATED.some((unisolated) => unisolated === name),
+              !SINGLE_KEY.some((single) => single === name),
           )
         : [],
     );
@@ -94,8 +93,7 @@ describe("llmWorkloadKeyEnvVars", () => {
       if (key.cutoverBlocker === undefined) continue;
       const blocked = GATEWAY_WORKLOADS.filter(
         (name) =>
-          name === key.name &&
-          !UNISOLATED.some((unisolated) => unisolated === name),
+          name === key.name && !SINGLE_KEY.some((single) => single === name),
       );
       if (blocked.length === 0) continue;
       expect(() => llmWorkloadKeyEnvVars(newChart(), blocked)).toThrow(
@@ -104,11 +102,14 @@ describe("llmWorkloadKeyEnvVars", () => {
     }
   });
 
-  test.each(UNISOLATED)("refuses %s, which has no isolation", (workload) => {
-    expect(() => llmWorkloadKeyEnvVars(newChart(), [workload])).toThrow(
-      "runs untrusted code as its own user and must keep a single key",
-    );
-  });
+  test.each(SINGLE_KEY)(
+    "refuses %s, whose worker keeps a single key",
+    (workload) => {
+      expect(() => llmWorkloadKeyEnvVars(newChart(), [workload])).toThrow(
+        "keeps a single key",
+      );
+    },
+  );
 
   test("refuses a workload named twice", () => {
     expect(() =>
