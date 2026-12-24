@@ -995,7 +995,7 @@
   "max-lines": {
     "ci/scripts/images/bake-images.ts": 486,
     "ci/scripts/images/guards/workspace-import-graph.ts": 485,
-    "ci/scripts/images/smoke-app-in-image.ts": 490,
+    "ci/scripts/images/smoke-app-in-image.ts": 489,
     "ci/scripts/images/update-ci-image-pin-core.ts": 460,
     "ci/scripts/images/update-ci-image-pin.ts": 482,
     "ci/scripts/selectors/select-image-targets.ts": 494,
@@ -1656,7 +1656,7 @@
     "packages/temporal/src/shared/discord-archive/discord-rest-client.ts": 416,
     "packages/temporal/src/shared/llm-billing/anthropic.ts": 485,
     "packages/temporal/src/shared/promotion/model.ts": 463,
-    "packages/temporal/src/worker.ts": 463,
+    "packages/temporal/src/worker.ts": 462,
     "packages/temporal/src/workflows/agent-chat-catalog.ts": 476,
     "packages/temporal/src/workflows/ci/fixtures/ci-maintenance-before-inspection-tracking.ts": 455,
     "packages/temporal/src/workflows/deps-summary.ts": 463,

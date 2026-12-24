@@ -1474,6 +1474,15 @@ Claude also requires a node and container policy that permit its sandbox's
 user namespaces. Installed binaries alone do not prove that the sandbox can
 start; verify a provider turn under the production subprocess identity.
 
+The worker keeps its environment private to its own process. At startup it
+checks this from a child process, and in `beta` and `prod` it exits with an
+error that names the visible process if the check fails. Delivery's workers and
+the maintenance worker log the error and continue. A side effect is that a
+crashed worker leaves no core dump, and that a debugger or `kubectl exec` as the
+worker's user cannot attach to it or read its environment; use
+`kubectl describe` for the configured variables. See
+[`guard.ts`](src/lib/worker-environment/guard.ts).
+
 The shared agent runner keeps authentication separate from tool environments.
 API-key automation uses the Codex SDK. Subscription chats use Claude Agent
 SDK or Codex App Server with in-memory `chatgptAuthTokens` authentication and

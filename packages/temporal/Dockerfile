@@ -250,7 +250,7 @@ ARG POSTGRESQL_BINARIES_VERSION=18.7.0
 # hadolint ignore=DL3008
 RUN set -e; \
     apt-get update -qq; \
-    apt-get install -y -qq --no-install-recommends bubblewrap ca-certificates curl ffmpeg fonts-dejavu-core git git-lfs iptables libatomic1 libgssapi-krb5-2 libicu76 libssl3t64 libstdc++6 libxml2 procps socat tini tzdata util-linux xz-utils; \
+    apt-get install -y -qq --no-install-recommends bubblewrap ca-certificates curl ffmpeg fonts-dejavu-core git git-lfs iptables libatomic1 libgssapi-krb5-2 libicu76 libssl3t64 libstdc++6 libxml2 procps socat tini tzdata util-linux xz-utils; chmod 0711 /usr/bin/tini; \
     rm -rf /var/lib/apt/lists/* /var/log/apt/* /var/log/dpkg.log /var/log/alternatives.log /var/cache/ldconfig/aux-cache
 
 # Use the same upstream 7zz artifact as local and CI tests. Debian's 7zip
@@ -630,8 +630,8 @@ ENV BUN_INSTALL_CACHE_DIR=/tmp/bun-install-cache
 # Run from the package dir so Bun resolves this package's tsconfig + imports map
 # (the `#generated/*`, `#activities/*`, … subpath imports).
 WORKDIR /app/packages/temporal
-# Reap orphaned provider/tool descendants before the dedicated UID is reused.
-ENTRYPOINT ["/usr/bin/tini", "-s", "--"]
+# Reap orphaned provider/tool descendants before the dedicated UID is reused. Unreadable, and started by a second exec, tini keeps its environment private too (src/lib/worker-environment/guard.ts).
+ENTRYPOINT ["/usr/bin/env", "/usr/bin/tini", "-s", "--"]
 CMD ["bun", "src/worker.ts"]
 
 FROM runtime AS smoke
