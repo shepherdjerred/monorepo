@@ -228,6 +228,7 @@ function browserStep(
         "packages/ci-cache/**",
         "packages/storm-livemap/**",
         "packages/streambot/**",
+        "packages/browser/**",
         "packages/errors/**",
         // The console audit serves every console client from its fixture server.
         "packages/console-audit/**",

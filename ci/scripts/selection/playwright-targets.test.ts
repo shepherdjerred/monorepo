@@ -59,6 +59,10 @@ const workspaces = new Map<string, WorkspacePackage>([
     { dir: "packages/orange/", workspaceDependencies: [] },
   ],
   [
+    "@shepherdjerred/browser",
+    { dir: "packages/browser/", workspaceDependencies: [] },
+  ],
+  [
     "@shepherdjerred/console-ui",
     { dir: "packages/console-ui/", workspaceDependencies: [] },
   ],
@@ -386,6 +390,18 @@ describe("Vitest browser-mode targets", () => {
     ]);
     expect(selection.targets.map((target) => playwrightTask(target))).toEqual([
       "test:browser",
+      "test:browser",
+    ]);
+  });
+
+  test("selects the browser daemon's Chromium suite for its changes", async () => {
+    const selection = await selectPlaywrightTargets(
+      ["packages/browser/src/engine/chromium.ts"],
+      ".",
+      workspaces,
+    );
+    expect(packages(selection)).toEqual(["@shepherdjerred/browser"]);
+    expect(selection.targets.map((target) => playwrightTask(target))).toEqual([
       "test:browser",
     ]);
   });

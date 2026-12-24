@@ -139,6 +139,11 @@ export const PLAYWRIGHT_TARGETS: readonly PlaywrightTarget[] = [
     reportDirectory: "shepherdjerred__console-audit",
     task: "test:browser",
   },
+  {
+    package: "@shepherdjerred/browser",
+    reportDirectory: "shepherdjerred__browser",
+    task: "test:browser",
+  },
 ] as const;
 
 const ALL_TARGET_INPUTS = [

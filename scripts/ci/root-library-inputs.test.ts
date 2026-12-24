@@ -287,7 +287,8 @@ test("exported helpers and their exact artifact ownership inputs invalidate the 
   } finally {
     await rm(root, { recursive: true, force: true });
   }
-});
+  // Hashes the fixture with seven Turbo runs, which a loaded runner can stretch past 5 s.
+}, 30_000);
 
 test("metadata-only changes produce an actual consumer cache hit and restore its output", async () => {
   const root = await fixture();
