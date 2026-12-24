@@ -25,6 +25,7 @@ import com.shepherdjerred.thestorm.towns.domain.protection.TrustLevel;
 import com.shepherdjerred.thestorm.towns.domain.region.RegionIndex;
 import com.shepherdjerred.thestorm.towns.domain.town.GuestPass;
 import com.shepherdjerred.thestorm.towns.domain.town.PlayerRef;
+import com.shepherdjerred.thestorm.towns.domain.town.TownProblem;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.InstantSource;
@@ -172,6 +173,24 @@ final class GuestAndAllianceTest {
     assertThat(service.guests().declineAlliance(OWNER, "Bastion"))
         .as("already active")
         .isInstanceOf(Result.Err.class);
+  }
+
+  @Test
+  void neitherOwnerCanChangeAnAllianceWhileTheOthersChangeIsSaving() {
+    service.guests().requestAlliance(OTHER_TOWN_OWNER, "Aegis");
+    store.succeedAll();
+
+    service.guests().acceptAlliance(OWNER, "Bastion");
+    assertThat(service.guests().endAlliance(OTHER_TOWN_OWNER, "Aegis"))
+        .isEqualTo(Result.err(List.of(new TownProblem.Busy())));
+    store.succeedAll();
+    assertThat(state.guests().allied(TOWN_A, TOWN_B)).isTrue();
+
+    assertThat(service.guests().endAlliance(OTHER_TOWN_OWNER, "Aegis"))
+        .isInstanceOf(Result.Ok.class);
+    store.succeedAll();
+    assertThat(state.guests().allied(TOWN_A, TOWN_B)).isFalse();
+    assertThat(settling.isSettling()).isFalse();
   }
 
   @Test

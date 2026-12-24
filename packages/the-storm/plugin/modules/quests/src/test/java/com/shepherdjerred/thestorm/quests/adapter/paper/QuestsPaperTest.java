@@ -256,16 +256,10 @@ final class QuestsPaperTest {
     assertThat(state(alice).active("hunt").orElseThrow().progress()).containsExactly(1);
   }
 
-  @ParameterizedTest
-  @ValueSource(booleans = {false, true})
-  void creativeOrSealedCompletionsKeepQuestCreditWithoutSeasonalEligibility(boolean sealed)
-      throws InterruptedException {
+  @Test
+  void creativeCompletionsKeepQuestCreditWithoutSeasonalEligibility() throws InterruptedException {
     var alice = join("alice");
-    if (sealed) {
-      plugin().sealed.seal(world);
-    } else {
-      alice.setGameMode(GameMode.CREATIVE);
-    }
+    alice.setGameMode(GameMode.CREATIVE);
     var service = plugin().service();
     var completions = new ArrayList<QuestCompletions.Completed>();
     try (var _ = service.onCompletion(completions::add)) {
@@ -284,6 +278,60 @@ final class QuestsPaperTest {
         .containsExactly(new QuestCompletions.Completed(alice.getUniqueId(), "hunt", false));
     assertThat(state(alice).completions()).containsKey("hunt");
     assertThat(state(alice).points()).isEqualTo(2);
+  }
+
+  /**
+   * A sealed world and an arena both lend the player a temporary inventory, so an item reward must
+   * wait for the real one and nothing done there may count.
+   */
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void rewardsAndProgressWaitWhileThePlayerHasABorrowedInventory(boolean arena)
+      throws InterruptedException {
+    var away = server.addSimpleWorld("away");
+    var alice = join("alice");
+    var id = alice.getUniqueId();
+    clickAction(alice, "thomas", action -> action.equals("quests.accept.smith"));
+    plugin().service().accept(id, "hunt", "captain");
+    await(
+        "quests accepted",
+        () -> state(alice).active("smith").isPresent() && state(alice).active("hunt").isPresent());
+    alice.getInventory().addItem(new ItemStack(Material.IRON_INGOT, 5));
+
+    // Leave between the hand-in and its delivery, which completes off the main thread.
+    clickAction(alice, "thomas", action -> action.equals("quests.turnin.smith"));
+    if (arena) {
+      plugin().inArena.add(id);
+    } else {
+      plugin().sealed.seal(away);
+    }
+    alice.teleport(new Location(away, 0, 64, 0));
+    assertThat(plugin().sidebars.get(id)).isEmpty();
+    messages(alice);
+    server.dispatchCommand(alice, "quests");
+    assertThat(messages(alice)).anyMatch(line -> line.contains("Quests are paused"));
+
+    var zombie = (LivingEntity) away.spawnEntity(new Location(away, 1, 64, 0), EntityType.ZOMBIE);
+    ((EntityMock) zombie).setSpawnReason(CreatureSpawnEvent.SpawnReason.NATURAL);
+    zombie.setKiller(alice);
+    zombie.setHealth(0);
+    for (var tick = 0; tick < 40; tick++) {
+      server.getScheduler().performOneTick();
+      Thread.sleep(5);
+    }
+    assertThat(ingots(alice)).as("untouched while away").isEqualTo(5);
+    assertThat(plugin().paid).isEmpty();
+
+    plugin().inArena.remove(id);
+    alice.teleport(new Location(world, 0, 64, 0));
+    await("rewards delivered", () -> ingots(alice) == 3 && plugin().paid.size() == 1);
+    assertThat(state(alice).active("hunt").orElseThrow().progress()).containsExactly(0);
+  }
+
+  private static int ingots(PlayerMock player) {
+    return player.getInventory().all(Material.IRON_INGOT).values().stream()
+        .mapToInt(ItemStack::getAmount)
+        .sum();
   }
 
   @Test

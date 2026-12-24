@@ -330,39 +330,36 @@ public final class JooqTownsStore extends JooqGuestRecords implements TownRoles 
     }
   }
 
+  /** Deletes a town or camp and everything that belongs to it; fails when it is not stored. */
+  private static void deleteTownRows(DSLContext dsl, String id) {
+    var chunks =
+        DSL.select(TOWNS_CLAIM.WORLD, TOWNS_CLAIM.CHUNK_X, TOWNS_CLAIM.CHUNK_Z)
+            .from(TOWNS_CLAIM)
+            .where(TOWNS_CLAIM.TOWN_ID.eq(id));
+    dsl.deleteFrom(TOWNS_CLAIM_TRUST)
+        .where(
+            DSL.row(TOWNS_CLAIM_TRUST.WORLD, TOWNS_CLAIM_TRUST.CHUNK_X, TOWNS_CLAIM_TRUST.CHUNK_Z)
+                .in(chunks))
+        .execute();
+    dsl.deleteFrom(TOWNS_CLAIM_FLAG)
+        .where(
+            DSL.row(TOWNS_CLAIM_FLAG.WORLD, TOWNS_CLAIM_FLAG.CHUNK_X, TOWNS_CLAIM_FLAG.CHUNK_Z)
+                .in(chunks))
+        .execute();
+    dsl.deleteFrom(TOWNS_CLAIM).where(TOWNS_CLAIM.TOWN_ID.eq(id)).execute();
+    dsl.deleteFrom(TOWNS_MEMBER).where(TOWNS_MEMBER.TOWN_ID.eq(id)).execute();
+    deleteGuestRecords(dsl, id);
+    if (dsl.deleteFrom(TOWNS_TOWN).where(TOWNS_TOWN.ID.eq(id)).execute() != 1) {
+      throw new IllegalStateException("town " + id + " is not stored");
+    }
+  }
+
   @Override
   public CompletableFuture<Void> deleteTown(TownPayout payout) {
     return reportRoles(
         write(dsl -> {
           var id = payout.townId().toString();
-          dsl.deleteFrom(TOWNS_CLAIM_TRUST)
-              .where(
-                  DSL.row(
-                          TOWNS_CLAIM_TRUST.WORLD,
-                          TOWNS_CLAIM_TRUST.CHUNK_X,
-                          TOWNS_CLAIM_TRUST.CHUNK_Z)
-                      .in(
-                          DSL.select(TOWNS_CLAIM.WORLD, TOWNS_CLAIM.CHUNK_X, TOWNS_CLAIM.CHUNK_Z)
-                              .from(TOWNS_CLAIM)
-                              .where(TOWNS_CLAIM.TOWN_ID.eq(id))))
-              .execute();
-          dsl.deleteFrom(TOWNS_CLAIM_FLAG)
-              .where(
-                  DSL.row(
-                          TOWNS_CLAIM_FLAG.WORLD,
-                          TOWNS_CLAIM_FLAG.CHUNK_X,
-                          TOWNS_CLAIM_FLAG.CHUNK_Z)
-                      .in(
-                          DSL.select(TOWNS_CLAIM.WORLD, TOWNS_CLAIM.CHUNK_X, TOWNS_CLAIM.CHUNK_Z)
-                              .from(TOWNS_CLAIM)
-                              .where(TOWNS_CLAIM.TOWN_ID.eq(id))))
-              .execute();
-          dsl.deleteFrom(TOWNS_CLAIM).where(TOWNS_CLAIM.TOWN_ID.eq(id)).execute();
-          dsl.deleteFrom(TOWNS_MEMBER).where(TOWNS_MEMBER.TOWN_ID.eq(id)).execute();
-          var deleted = dsl.deleteFrom(TOWNS_TOWN).where(TOWNS_TOWN.ID.eq(id)).execute();
-          if (deleted != 1) {
-            throw new IllegalStateException("town " + payout.townId() + " is not stored");
-          }
+          deleteTownRows(dsl, id);
           dsl.insertInto(TOWNS_PENDING_PAYOUT)
               .set(TOWNS_PENDING_PAYOUT.TOWN_ID, id)
               .set(TOWNS_PENDING_PAYOUT.OWNER_ID, payout.ownerId().toString())
@@ -374,29 +371,7 @@ public final class JooqTownsStore extends JooqGuestRecords implements TownRoles 
   @Override
   public CompletableFuture<Void> deleteCamp(UUID townId, Map<UUID, String> notices) {
     return write(dsl -> {
-      var id = townId.toString();
-      dsl.deleteFrom(TOWNS_CLAIM_TRUST)
-          .where(
-              DSL.row(TOWNS_CLAIM_TRUST.WORLD, TOWNS_CLAIM_TRUST.CHUNK_X, TOWNS_CLAIM_TRUST.CHUNK_Z)
-                  .in(
-                      DSL.select(TOWNS_CLAIM.WORLD, TOWNS_CLAIM.CHUNK_X, TOWNS_CLAIM.CHUNK_Z)
-                          .from(TOWNS_CLAIM)
-                          .where(TOWNS_CLAIM.TOWN_ID.eq(id))))
-          .execute();
-      dsl.deleteFrom(TOWNS_CLAIM_FLAG)
-          .where(
-              DSL.row(TOWNS_CLAIM_FLAG.WORLD, TOWNS_CLAIM_FLAG.CHUNK_X, TOWNS_CLAIM_FLAG.CHUNK_Z)
-                  .in(
-                      DSL.select(TOWNS_CLAIM.WORLD, TOWNS_CLAIM.CHUNK_X, TOWNS_CLAIM.CHUNK_Z)
-                          .from(TOWNS_CLAIM)
-                          .where(TOWNS_CLAIM.TOWN_ID.eq(id))))
-          .execute();
-      dsl.deleteFrom(TOWNS_CLAIM).where(TOWNS_CLAIM.TOWN_ID.eq(id)).execute();
-      dsl.deleteFrom(TOWNS_MEMBER).where(TOWNS_MEMBER.TOWN_ID.eq(id)).execute();
-      var deleted = dsl.deleteFrom(TOWNS_TOWN).where(TOWNS_TOWN.ID.eq(id)).execute();
-      if (deleted != 1) {
-        throw new IllegalStateException("camp " + townId + " is not stored");
-      }
+      deleteTownRows(dsl, townId.toString());
       for (var notice : notices.entrySet()) {
         var player = notice.getKey().toString();
         dsl.deleteFrom(TOWNS_CAMP_NOTICE).where(TOWNS_CAMP_NOTICE.PLAYER_ID.eq(player)).execute();

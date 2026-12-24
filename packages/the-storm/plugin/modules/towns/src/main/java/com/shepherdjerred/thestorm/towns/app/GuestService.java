@@ -9,6 +9,7 @@ import com.shepherdjerred.thestorm.towns.domain.town.TownProblem;
 import com.shepherdjerred.thestorm.towns.domain.town.TownRole;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -113,11 +114,11 @@ public final class GuestService {
       }
       // They asked us first: this request is the acceptance.
       var accepted = current.accepted();
-      return Result.ok(persistAlliance(accepted, held));
+      return Result.ok(persistAlliance(accepted, held, theirs));
     }
     var alliance =
         TownAlliance.between(held.id(), theirs.id(), held.id(), TownAlliance.Status.PENDING);
-    return Result.ok(persistAlliance(alliance, held));
+    return Result.ok(persistAlliance(alliance, held, theirs));
   }
 
   /** Accepts a waiting alliance request from the town named {@code otherName}. Owners only. */
@@ -148,7 +149,7 @@ public final class GuestService {
     if (current.requestedByTown().equals(held.id())) {
       return Result.err(List.of(new TownProblem.AlliancePending(theirs.name())));
     }
-    return Result.ok(persistAlliance(current.accepted(), held));
+    return Result.ok(persistAlliance(current.accepted(), held, theirs));
   }
 
   /** Ends the alliance or request between {@code actor}'s town and {@code otherName}, at once. */
@@ -177,7 +178,7 @@ public final class GuestService {
         settling.persist(
             current,
             settling.store().deleteAlliance(current.firstTown(), current.secondTown()),
-            Settling.Busy.of(held, Set.of())));
+            bothTowns(held, theirs)));
   }
 
   /** Turns down a pending request {@code otherName} made to {@code actor}'s town. */
@@ -208,17 +209,29 @@ public final class GuestService {
     if (role != TownRole.OWNER) {
       return new TownProblem.NotOwner(role);
     }
-    if (settling.isPlayerBusy(actor)) {
+    if (settling.isPlayerBusy(actor)
+        || settling.isBusy(bothTowns(held, theirs))
+        || settling.isBusy(Settling.Busy.of(theirs, Set.of()))) {
       return new TownProblem.Busy();
     }
     return null;
   }
 
-  private Change<TownAlliance> persistAlliance(TownAlliance alliance, Town held) {
+  /**
+   * Keeps every member of both towns busy, so neither owner can change the pair while the other's
+   * change is still being saved.
+   */
+  private static Settling.Busy bothTowns(Town held, Town theirs) {
+    var players = new HashSet<>(held.members().keySet());
+    players.addAll(theirs.members().keySet());
+    return new Settling.Busy(held.id(), players, Set.of());
+  }
+
+  private Change<TownAlliance> persistAlliance(TownAlliance alliance, Town held, Town theirs) {
     return settling.persist(
         alliance,
         settling.store().saveAlliance(alliance),
-        Settling.Busy.of(held, Set.of()),
+        bothTowns(held, theirs),
         () -> state().guests().putAlliance(alliance));
   }
 

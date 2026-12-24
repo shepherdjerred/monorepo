@@ -63,10 +63,18 @@ final class BlockListener implements Listener {
         && player.getUniqueId().equals(guestBuilds.placedBy(block));
   }
 
-  /** Remembers a guest's placements, so only those blocks may be broken by the guest later. */
+  /**
+   * Remembers a guest's placements, so only those blocks may be broken by the guest later. Whoever
+   * places it, a new block first clears the old mark: a torch that dropped with its support leaves
+   * one behind.
+   */
   @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-  void onGuestPlaced(BlockPlaceEvent event) {
+  void onPlaced(BlockPlaceEvent event) {
     var block = event.getBlock();
+    if (event instanceof BlockMultiPlaceEvent multi) {
+      multi.getReplacedBlockStates().forEach(state -> guestBuilds.forget(state.getBlock()));
+    }
+    guestBuilds.forget(block);
     if (guard.isGuest(event.getPlayer(), guard.land(block))) {
       guestBuilds.record(block, event.getPlayer().getUniqueId());
     }

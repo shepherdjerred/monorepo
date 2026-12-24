@@ -46,6 +46,13 @@ abstract class JooqGuestRecords implements TownsStore {
     return alliances;
   }
 
+  /** Deletes every pass and alliance of a town being deleted, inside that transaction. */
+  static void deleteGuestRecords(DSLContext dsl, String townId) {
+    dsl.execute("delete from towns_guest_pass where town_id = ?", townId);
+    dsl.execute(
+        "delete from towns_alliance where first_town_id = ? or second_town_id = ?", townId, townId);
+  }
+
   @Override
   public CompletableFuture<Void> saveGuestPass(GuestPass pass) {
     return write(dsl ->

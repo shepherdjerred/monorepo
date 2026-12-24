@@ -4,6 +4,7 @@ import static com.shepherdjerred.thestorm.quests.domain.Fixtures.quest;
 import static com.shepherdjerred.thestorm.quests.domain.Fixtures.stage;
 import static com.shepherdjerred.thestorm.quests.domain.Fixtures.talk;
 
+import com.shepherdjerred.thestorm.arena.app.ArenaPresence;
 import com.shepherdjerred.thestorm.core.commands.CatalogCommands;
 import com.shepherdjerred.thestorm.core.compute.DirectComputePool;
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
@@ -42,10 +43,12 @@ import java.nio.file.Path;
 import java.time.InstantSource;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.random.RandomGenerator;
@@ -130,6 +133,7 @@ public class QuestsTestPlugin extends JavaPlugin {
 
   final DialogueRegistry dialogues = new DialogueRegistry();
   final SealedWorlds sealed = new SealedWorlds();
+  final Set<UUID> inArena = new HashSet<>();
   final ActionRegistry actions = new ActionRegistry();
   final Map<UUID, Map<String, QuestMarker>> markers = new HashMap<>();
   final Map<UUID, Optional<Journal.Sidebar>> sidebars = new HashMap<>();
@@ -151,6 +155,7 @@ public class QuestsTestPlugin extends JavaPlugin {
     db.migrate("quests", getClass().getClassLoader());
     var services = new Services();
     services.provide(SealedWorlds.class, sealed);
+    services.provide(ArenaPresence.class, new Arenas());
     services.provide(
         com.shepherdjerred.thestorm.core.metrics.GameMetrics.class,
         new com.shepherdjerred.thestorm.core.metrics.GameMetrics());
@@ -218,6 +223,23 @@ public class QuestsTestPlugin extends JavaPlugin {
     }
     if (database != null) {
       database.close();
+    }
+  }
+
+  private final class Arenas implements ArenaPresence {
+    @Override
+    public Optional<String> arenaOf(UUID player) {
+      return inArena.contains(player) ? Optional.of("settlement") : Optional.empty();
+    }
+
+    @Override
+    public boolean isGameRunningAt(Location location) {
+      return false;
+    }
+
+    @Override
+    public int activeArenaCount() {
+      return 0;
     }
   }
 

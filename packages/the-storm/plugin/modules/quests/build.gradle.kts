@@ -9,6 +9,8 @@ dependencies {
   implementation(project(":npcs"))
   // Crystal rewards are paid through the economy's Wallets port.
   implementation(project(":economy"))
+  // Quests pause for players in an arena, asked through its ArenaPresence port.
+  implementation(project(":arena"))
   // Level objectives and track conditions read the tracks' TrackLevels port.
   implementation(project(":tracks"))
   // Quest spellbook rewards use the spells module's item factory.

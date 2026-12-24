@@ -7,7 +7,6 @@ import com.shepherdjerred.thestorm.core.protection.ProtectedAction;
 import com.shepherdjerred.thestorm.core.protection.Protection;
 import com.shepherdjerred.thestorm.core.schedule.Scheduler;
 import com.shepherdjerred.thestorm.core.season.ActiveSeasons;
-import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.npcs.app.NpcDirectory;
 import com.shepherdjerred.thestorm.npcs.app.NpcMarkers;
 import com.shepherdjerred.thestorm.npcs.app.QuestMarker;
@@ -54,7 +53,7 @@ final class PaperWorld implements QuestWorld {
       NpcMarkers markers,
       SidebarDisplay sidebars,
       ActionBarChannel actionBars,
-      SealedWorlds sealed,
+      QuestPresence presence,
       Duration spawnedMobLife,
       ActiveSeasons seasons) {}
 
@@ -72,17 +71,16 @@ final class PaperWorld implements QuestWorld {
 
   @Override
   public Optional<Player> player(UUID player) {
-    // Quest state, rewards, and deliveries follow the player in every world, not just the NPC's
-    // world: a player who earned a turn-in while out in the frontier still gets paid.
-    return Optional.ofNullable(parts.server().getPlayer(player)).filter(Player::isOnline);
+    // Quest state, rewards, and deliveries follow the player in every ordinary world, not just the
+    // NPC's world: a player who earned a turn-in while out in the frontier still gets paid.
+    return Optional.ofNullable(parts.server().getPlayer(player))
+        .filter(Player::isOnline)
+        .filter(parts.presence()::takesPart);
   }
 
   @Override
   public boolean ordinarySurvival(UUID player) {
-    return player(player)
-        .filter(found -> found.getGameMode() == GameMode.SURVIVAL)
-        .filter(found -> !parts.sealed().isSealed(found.getWorld()))
-        .isPresent();
+    return player(player).filter(found -> found.getGameMode() == GameMode.SURVIVAL).isPresent();
   }
 
   @Override

@@ -618,7 +618,7 @@ final class LockListenersTest extends AegisServer {
         return false;
       }
       server.getScheduler().performOneTick();
-      Thread.sleep(5);
+      plugin.awaitSaves();
     }
     return false;
   }
