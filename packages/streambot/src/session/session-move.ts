@@ -20,6 +20,7 @@ const log = logger.child("session-manager");
 type MovableSession = {
   key: string;
   voiceChannelId: ChannelId;
+  snapshotTail: Promise<void>;
   readonly actor: { send: (event: PlaybackEvent) => void };
 };
 
@@ -35,6 +36,22 @@ type MoveSessionParams<TSession extends MovableSession> = {
   readonly logInfo: (message: string, metadata: Record<string, string>) => void;
   readonly logWarn: (message: string, metadata: Record<string, string>) => void;
 };
+
+/**
+ * Move the resume-state file on the session's save queue. Teardown drains that queue before it
+ * deletes the file, so a session stopped right after a move cannot have its file re-created.
+ */
+async function moveStateAfter(
+  previous: Promise<void>,
+  move: Parameters<typeof moveState>[0],
+): Promise<void> {
+  try {
+    await previous;
+  } catch {
+    // The checkpoint path already logged its own write failure; the move is independent.
+  }
+  await moveState(move);
+}
 
 function moveSessionRecord<TSession extends MovableSession>(
   params: MoveSessionParams<TSession>,
@@ -71,7 +88,7 @@ function moveSessionRecord<TSession extends MovableSession>(
   // a plain delete-then-hope would leave a crash window with no state file at either path. moveState
   // write-then-deletes (rewriting the file's channel id) so a resumable snapshot is present at all
   // times; the next checkpoint overwrites it.
-  void moveState({
+  session.snapshotTail = moveStateAfter(session.snapshotTail, {
     fromPath: stateFilePath(
       params.stateDir,
       params.guildId,
