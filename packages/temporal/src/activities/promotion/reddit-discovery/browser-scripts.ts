@@ -110,6 +110,7 @@ function browserAccessScript(modernMcservers: boolean) {
     widgetChallenge: widget !== null,
     challenge: siteChallenge || widget !== null,
     composerChallenge,
+    serverError: status >= 500,
     rateLimited: status === 429 || /too many requests|rate limit exceeded|you've been doing that a lot|you are doing that too much/i.test(error),
     retryAfterSeconds: seconds,
     cursorExpired: /invalid (?:after|cursor)|expired (?:after|cursor)|cursor (?:is )?(?:invalid|expired)/i.test(error),

@@ -1937,7 +1937,8 @@ be resent automatically. Existing Reddit promotions and outreach share the
 account lock and cooldown. A Reddit rate limit stops browser work for both.
 The worker honors an observed retry time or backs off from 30 minutes up to six
 hours. Signed-in reply work uses Old Reddit. After a login hold, scheduled sweeps
-can recheck the existing profile read-only at most every 30 minutes. After a
+can recheck the existing profile read-only at most every 30 minutes. A Reddit
+server error page never counts as a sign-out; the sweep skips that community. After a
 challenge hold, scheduled sweeps attempt up to three backed-off read-only probes
 on Old Reddit (1h, 2h, and 6h) before leaving the hold strictly operator-owned.
 A successful signed-in feed read releases the hold and writes a restoration audit.

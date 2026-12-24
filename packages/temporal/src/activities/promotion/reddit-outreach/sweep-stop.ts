@@ -77,6 +77,15 @@ function failureCategory(error: unknown): RedditOutreachFailureCategory {
     : "other";
 }
 
+/** A listing failure that skips one community instead of ending the sweep. */
+export function redditListingFailure(error: unknown): Error | undefined {
+  if (error instanceof PromotionUrlScopeError)
+    return new Error("Reddit listing was outside its allowed URL scope");
+  return error instanceof RedditBrowserReadError && error.kind === "page"
+    ? error
+    : undefined;
+}
+
 export function recordSweepFailure(
   summary: SweepSummary,
   subreddit: string,

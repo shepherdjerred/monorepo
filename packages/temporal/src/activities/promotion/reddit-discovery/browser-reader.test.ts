@@ -40,12 +40,13 @@ function read(
     script = mcserversModernBrowserAccessScript,
     title = "Reddit fixture",
     bodyText = "",
+    status = 200,
   } = {},
 ) {
   const ownAccount = { "logged-in-user-id": accountId };
   return runInNewContext(script, {
     location: new URL(url),
-    performance: { getEntriesByType: () => [] },
+    performance: { getEntriesByType: () => [{ responseStatus: status }] },
     getComputedStyle: () => ({ display: "inline", visibility: widget }),
     document: {
       title,
@@ -81,6 +82,32 @@ function read(
     },
   }) as unknown;
 }
+
+describe("Reddit server errors", () => {
+  const feed = "https://old.reddit.com/r/MinecraftServers/new/";
+  const failure = (status: number, title = "") => {
+    try {
+      assertRedditBrowserAccess(
+        read(feed, { script: redditBrowserAccessScript, status, title }),
+        "the_storm_mc",
+      );
+    } catch (error) {
+      return error;
+    }
+    throw new Error("Expected the page to be refused");
+  };
+  it("treats a gateway error without an account header as a page failure", () => {
+    expect(failure(504)).toMatchObject({ kind: "page" });
+  });
+  it("still reports a sign-out, a rate limit, and a challenge", () => {
+    expect(failure(200)).toMatchObject({
+      kind: "identity",
+      signal: "logged-out",
+    });
+    expect(failure(429)).toMatchObject({ kind: "rate-limit" });
+    expect(failure(503, "Just a moment")).toMatchObject({ kind: "challenge" });
+  });
+});
 
 describe("scoped modern Reddit access", () => {
   const composer = "https://www.reddit.com/r/mcservers/submit/";

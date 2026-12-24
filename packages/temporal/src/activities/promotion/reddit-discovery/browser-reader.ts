@@ -48,6 +48,7 @@ const BrowserAccessSchema = z.object({
   challenge: z.boolean(),
   composerChallenge: z.boolean().optional(),
   composerIdentityPending: z.boolean().optional(),
+  serverError: z.boolean().optional(),
   rateLimited: z.boolean(),
   retryAfterSeconds: z
     .number()
@@ -120,11 +121,9 @@ export function assertRedditBrowserAccess(
       "page",
       "The signed-in Reddit composer has not rendered both identity markers",
     );
-  if (!allowModernMcservers && access.oldReddit === false)
-    throw new RedditBrowserReadError(
-      "page",
-      "Use Old Reddit to verify the signed-in account",
-    );
+  // Reddit's gateway error page has no account header, so it proves no sign-out.
+  if (access.serverError === true)
+    throw new RedditBrowserReadError("page", "Reddit answered a server error");
   if (access.loggedInUsername?.toLowerCase() !== account.toLowerCase())
     throw new RedditBrowserReadError(
       "identity",
