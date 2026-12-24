@@ -12,23 +12,9 @@ import {
   type Transaction,
 } from "#infrastructure/delivery-data.ts";
 import { required, wire } from "#infrastructure/delivery-records.ts";
+import { expiredArchives } from "#infrastructure/artifact-retention/references.ts";
+import { ACCEPTING_KINDS } from "./accepting-kinds.ts";
 import { selectionOf } from "./views.ts";
-
-/** Kinds whose success moved the accepted selection (V1). */
-export const ACCEPTING_KINDS = [
-  "deploy",
-  "promote",
-  "rollback",
-  "rebind",
-  "retire-host",
-  "channel-publish",
-  "operator-run",
-  // Section 7: a carried selection is an accepted selection (L1, V2).
-  "carry",
-  "upgrade-control-plane",
-  "root-release",
-  "tofu-apply",
-];
 
 function compareVersions(left: string, right: string): number {
   const a = left.split(".").map(Number);
@@ -113,9 +99,10 @@ async function exclusion(
     row: AcceptedRow;
     current: AcceptedRow | undefined;
     later: AcceptedRow[];
+    expired: string | undefined;
   },
 ): Promise<string | null> {
-  const { row, current, later } = input;
+  const { row, current, later, expired } = input;
   if (current !== undefined && (await forwardOnlyChannel(tx, current)))
     return "the channel is forwardOnly and offers no rollback";
   const lowered =
@@ -126,18 +113,21 @@ async function exclusion(
           row.configurationId,
           current.configurationId,
         );
-  return lowered ?? crossedPointOfNoReturn(tx, later);
+  return (
+    lowered ?? (await crossedPointOfNoReturn(tx, later)) ?? expired ?? null
+  );
 }
 
 /**
  * The environment's previously accepted selections, newest first, each
  * marked eligible or excluded with its reason (D9): a forwardOnly
  * configuration key it would lower, a pointOfNoReturn step crossed since,
- * or a forwardOnly channel.
+ * a forwardOnly channel, or an archive retention no longer keeps (A6).
  */
 export async function rollbackCandidates(
   tx: Transaction | Database,
   environmentId: string,
+  rollbackWindowDays: number,
 ): Promise<RollbackCandidate[]> {
   const environment = required(
     await tx.environment.findUnique({ where: { id: environmentId } }),
@@ -162,6 +152,10 @@ export async function rollbackCandidates(
   const current = accepted.find(
     (row) => row.id === environment.acceptedDeploymentId,
   );
+  const expired = await expiredArchives(tx, {
+    rollbackWindowDays,
+    setIds: accepted.map((row) => row.versionSetRevisionId),
+  });
   const candidates: RollbackCandidate[] = [];
   for (const [index, row] of accepted.entries()) {
     // Retired v1 platform history and pre-revision legacy rows froze no model
@@ -175,6 +169,7 @@ export async function rollbackCandidates(
       row,
       current,
       later: accepted.slice(0, index),
+      expired: expired.get(row.versionSetRevisionId),
     });
     candidates.push({
       deploymentId: row.id,
@@ -190,10 +185,18 @@ export async function rollbackCandidates(
 /** Refuses a rollback the candidates exclude, stating why (D9). */
 export async function requireRollbackCandidate(
   tx: Transaction,
-  environmentId: string,
-  deploymentId: string,
+  input: {
+    environmentId: string;
+    deploymentId: string;
+    rollbackWindowDays: number;
+  },
 ) {
-  const candidates = await rollbackCandidates(tx, environmentId);
+  const { environmentId, deploymentId, rollbackWindowDays } = input;
+  const candidates = await rollbackCandidates(
+    tx,
+    environmentId,
+    rollbackWindowDays,
+  );
   const candidate = candidates.find(
     (entry) => entry.deploymentId === deploymentId,
   );

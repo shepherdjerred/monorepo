@@ -63,6 +63,7 @@ import {
   pendingRemovals,
   recordTargetRemoved,
 } from "#infrastructure/execution/removal.ts";
+import { ROLLBACK_WINDOW_DEFAULT_DAYS } from "#shared/artifact-retention-contract.ts";
 import type { DeliveryPolicy } from "./config.ts";
 import { pending, monitor, orphan, submitted } from "./delivery-dispatch.ts";
 import {
@@ -103,6 +104,7 @@ import {
   acquireUpstreamArtifact,
   findQualifiedArtifact,
 } from "./upstream-artifact.ts";
+import { evaluateArtifactRetention } from "./artifact-retention/evaluate.ts";
 import { createPlatformDeployment } from "./platform/requests.ts";
 import { recordTofuPlan, tofuPlan } from "./platform/plans.ts";
 import { approveTofuPlan } from "./platform/plan-decision.ts";
@@ -149,6 +151,8 @@ import {
 export const defaultDeliveryPolicy: DeliveryPolicy = {
   executorConcurrency: () => Promise.resolve(4),
   leaseSeconds: () => Promise.resolve(900),
+  rollbackWindowDays: () => Promise.resolve(ROLLBACK_WINDOW_DEFAULT_DAYS),
+  reclaimWindowDays: () => Promise.resolve(ROLLBACK_WINDOW_DEFAULT_DAYS),
 };
 
 /** PostgreSQL delivery operations, grouped by transactional responsibility. */
@@ -233,6 +237,7 @@ export class Delivery implements DeliveryContext {
   failWorkerRecovery = failWorkerRecovery;
   acquireUpstreamArtifact = acquireUpstreamArtifact;
   findQualifiedArtifact = findQualifiedArtifact;
+  evaluateArtifactRetention = evaluateArtifactRetention;
   createPlatformDeployment = createPlatformDeployment;
   recordTofuPlan = recordTofuPlan;
   tofuPlan = tofuPlan;

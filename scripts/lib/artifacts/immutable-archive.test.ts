@@ -80,12 +80,73 @@ test.each([
     expectedDelays: [],
     failure: "publication is unconfirmed (upload exit 254, readback exit 1)",
   },
+  {
+    name: "a create-only conflict with an old plain upload",
+    uploadExit: 254,
+    remoteBytes: "reviewed bytes",
+    readbackFailures: 0,
+    readbackError: "",
+    expectedDelays: [],
+    ageDays: 8,
+    refreshes: ["cp"],
+  },
+  {
+    name: "a create-only conflict with an old archive refreshed once before",
+    uploadExit: 254,
+    remoteBytes: "reviewed bytes",
+    readbackFailures: 0,
+    readbackError: "",
+    expectedDelays: [],
+    ageDays: 8,
+    etag: '"e-1"',
+    refreshes: ["put-object"],
+  },
+  {
+    name: "a create-only conflict whose old archive cannot be refreshed",
+    uploadExit: 254,
+    remoteBytes: "reviewed bytes",
+    readbackFailures: 0,
+    readbackError: "",
+    expectedDelays: [],
+    ageDays: 8,
+    refresh: "denied",
+    refreshes: ["cp", "cp", "cp", "cp", "cp"],
+    refreshDelays: [1000, 2000, 4000, 8000],
+    failure: "Reused archive was not refreshed (upload exit 254)",
+  },
+  {
+    name: "a refresh that keeps the ETag a delete would match",
+    uploadExit: 254,
+    remoteBytes: "reviewed bytes",
+    readbackFailures: 0,
+    readbackError: "",
+    expectedDelays: [],
+    ageDays: 8,
+    refresh: "same-etag",
+    refreshes: ["cp", "cp", "cp", "cp", "cp"],
+    refreshDelays: [1000, 2000, 4000, 8000],
+    failure: "Reused archive was not refreshed (upload exit 0)",
+  },
+  {
+    name: "a fresh upload, whose age needs no reading",
+    uploadExit: 0,
+    remoteBytes: "reviewed bytes",
+    readbackFailures: 0,
+    readbackError: "",
+    expectedDelays: [],
+    ageDays: 8,
+  },
 ])("requires exact immutable readback after $name", async (fixture) => {
   const root = await mkdtemp(path.join(tmpdir(), "immutable-archive-test-"));
   try {
     const source = path.join(root, "source.json");
     const remote = path.join(root, "remote.json");
     const log = path.join(root, "calls.log");
+    const state = path.join(root, "state");
+    await Bun.write(
+      state,
+      `${new Date(Date.now() - (fixture.ageDays ?? 0) * 86_400_000).toISOString()}\t${fixture.etag ?? '"e"'}\n`,
+    );
     await Bun.write(source, "reviewed bytes");
     await Bun.write(remote, fixture.remoteBytes);
     const aws = path.join(root, "aws");
@@ -98,9 +159,24 @@ test -z "\${AWS_SESSION_TOKEN:-}"
 test "$AWS_DEFAULT_REGION" = "us-east-1"
 test "$AWS_REQUEST_CHECKSUM_CALCULATION" = "WHEN_REQUIRED"
 test "$AWS_RESPONSE_CHECKSUM_VALIDATION" = "WHEN_REQUIRED"
-printf '%s\\n' "$@" >> "$FIXTURE_LOG"
-if [ "$1" = "s3api" ]; then exit "$FIXTURE_UPLOAD_EXIT"; fi
-if [ "$(grep -cx s3 "$FIXTURE_LOG")" -le "$FIXTURE_READBACK_FAILURES" ]; then
+printf '%s\\n' "$*" >> "$FIXTURE_LOG"
+refresh() {
+  test "$FIXTURE_REFRESH" = "same-etag" && set -- '"e"'
+  printf '%s\\t%s\\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" > "$FIXTURE_STATE"
+}
+if [ "$2" = "put-object" ]; then
+  case "$*" in *--if-none-match*) exit "$FIXTURE_UPLOAD_EXIT" ;; esac
+  refresh '"e"'
+  exit 0
+fi
+if [ "$2" = "head-object" ]; then cat "$FIXTURE_STATE"; exit 0; fi
+if [ "$2" = "cp" ] && [ "$3" = "$FIXTURE_SOURCE" ]; then
+  grep -q 'multipart_threshold = 1$' "$AWS_CONFIG_FILE"
+  test "$FIXTURE_REFRESH" = "denied" && exit 254
+  refresh '"e-1"'
+  exit 0
+fi
+if [ "$(grep -c '^s3 cp s3:' "$FIXTURE_LOG")" -le "$FIXTURE_READBACK_FAILURES" ]; then
   printf '%s\\n' "$FIXTURE_READBACK_ERROR" >&2
   exit 1
 fi
@@ -128,6 +204,9 @@ cp "$FIXTURE_REMOTE" "$4"
           PATH: `${root}:${Bun.env["PATH"] ?? ""}`,
           FIXTURE_LOG: log,
           FIXTURE_REMOTE: remote,
+          FIXTURE_SOURCE: source,
+          FIXTURE_STATE: state,
+          FIXTURE_REFRESH: fixture.refresh ?? "",
           FIXTURE_UPLOAD_EXIT: String(fixture.uploadExit),
           FIXTURE_READBACK_FAILURES: String(fixture.readbackFailures),
           FIXTURE_READBACK_ERROR: fixture.readbackError,
@@ -150,13 +229,20 @@ cp "$FIXTURE_REMOTE" "$4"
       expect(stderr).toContain(fixture.failure);
     const callLog = await Bun.file(log).text();
     const calls = callLog.split("\n");
-    expect(calls.filter((call) => call === "put-object")).toHaveLength(1);
-    expect(calls[calls.indexOf("--if-none-match") + 1]).toBe("*");
-    expect(calls.filter((call) => call === "cp")).toHaveLength(
+    expect(calls[0]).toMatch(/^s3api put-object .* --if-none-match \* /u);
+    expect(calls.filter((call) => call.startsWith("s3 cp s3:"))).toHaveLength(
       fixture.expectedDelays.length + 1,
     );
+    expect(
+      calls
+        .slice(1)
+        .filter((call) => /put-object|copy-object|^s3 cp \//u.test(call))
+        .map((call) => call.split(" ")[1]),
+    ).toEqual(fixture.refreshes ?? []);
     expect(stderr.match(/retry-delay-ms=\d+/gu) ?? []).toEqual(
-      fixture.expectedDelays.map((ms) => `retry-delay-ms=${String(ms)}`),
+      [...fixture.expectedDelays, ...(fixture.refreshDelays ?? [])].map(
+        (ms) => `retry-delay-ms=${String(ms)}`,
+      ),
     );
   } finally {
     await rm(root, { recursive: true });

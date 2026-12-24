@@ -188,6 +188,8 @@ describe("flagValueSchemas", () => {
 
   test.each([
     ["delivery-lease-seconds", "30", ""],
+    // Shorter than the archives' own minimum age.
+    ["delivery-rollback-window-days", "7", ""],
     ["delivery-lease-seconds", " 900", ""],
     ["delivery-lease-seconds", "9e999", ""],
     ["delivery-lease-seconds", "0x10", ""],
@@ -206,6 +208,9 @@ describe("flagValueSchemas", () => {
     ["temporal-email-sender", "Deps <deps@>", ""],
     ["explore-guild-allowlist", "123,abc", ""],
     ["temporal-agent-chat-photon-owners", "a,,b", ""],
+    ["delivery-artifact-retention-mode", "purge", ""],
+    ["delivery-artifact-retention-max-deletes", "2001", ""],
+    ["delivery-artifact-retention-max-delete-bytes", "0", ""],
     ["seaweedfs-lifecycle-enforcer-mode", "purge", ""],
     ["seaweedfs-lifecycle-enforcer-mode", "", ""],
     ["seaweedfs-lifecycle-enforcer-max-deletes", "0", ""],

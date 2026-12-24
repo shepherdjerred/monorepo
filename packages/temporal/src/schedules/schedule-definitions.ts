@@ -21,7 +21,7 @@ import { ARTIFACTS_CLEANUP_SCHEDULE } from "./artifacts-cleanup.ts";
 import { ANALYTICS_SCHEDULES } from "./analytics.ts";
 import { MAINTENANCE_SCHEDULES } from "./maintenance/index.ts";
 import { TRACKER_ATTACHMENT_SCHEDULE } from "./tracker-attachments.ts";
-import { SEAWEEDFS_LIFECYCLE_SCHEDULE } from "./seaweedfs-lifecycle-schedule.ts";
+import { SEAWEEDFS_RETENTION_SCHEDULES } from "./maintenance/seaweedfs-retention.ts";
 import { PQ_KEY_EXCHANGE_PROBE_SCHEDULE } from "./pq-key-exchange-probe-schedule.ts";
 import { SITE_HEALTH_AUDIT_SCHEDULE } from "./site-health-audit-schedule.ts";
 import { LITTER_ROBOT_METRICS_SCHEDULE } from "./litter-robot-metrics-schedule.ts";
@@ -90,7 +90,7 @@ export const SCHEDULES: ScheduleDefinition[] = schedulesInNamespace("prod", [
   ...MEDIA_SUBTITLE_MAINTENANCE_SCHEDULES_V1,
   TRACKER_ATTACHMENT_SCHEDULE,
   ...MAINTENANCE_SCHEDULES,
-  SEAWEEDFS_LIFECYCLE_SCHEDULE,
+  ...SEAWEEDFS_RETENTION_SCHEDULES,
   PQ_KEY_EXCHANGE_PROBE_SCHEDULE,
   SITE_HEALTH_AUDIT_SCHEDULE,
   LITTER_ROBOT_METRICS_SCHEDULE,

@@ -1,3 +1,6 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { withCiObjectStoreRetry } from "../ci/ci-object-store-retry.ts";
 import { runAllowExit, requireEnv } from "../run.ts";
 import { SEAWEEDFS_AWS_ENV, SEAWEEDFS_ENDPOINT } from "../seaweedfs.ts";
@@ -26,7 +29,114 @@ export function immutableArchiveKey(uri: string, digest: string): string {
   return key;
 }
 
-/** Conditional creation plus byte readback survives both retries and lost upload responses. */
+/**
+ * Delivery's retention pass deletes an unreferenced archive once it is
+ * RETENTION_MINIMUM_AGE_DAYS (14) old. A build that reproduces such an
+ * archive uploads nothing, so its object must become young again before the
+ * build registers it. Half that age leaves a week for the registration.
+ */
+const REUSED_ARCHIVE_REFRESH_AGE_MS = 7 * 86_400_000;
+
+type AwsOptions = Parameters<typeof runAllowExit>[1];
+
+function s3api(operation: string, key: string, ...rest: string[]): string[] {
+  return [
+    "aws",
+    "s3api",
+    operation,
+    "--bucket",
+    "delivery-artifacts",
+    "--key",
+    key,
+    ...rest,
+    "--endpoint-url",
+    SEAWEEDFS_ENDPOINT,
+    "--no-cli-pager",
+  ];
+}
+
+async function archiveState(key: string, options: AwsOptions) {
+  const head = await runAllowExit(
+    s3api(
+      "head-object",
+      key,
+      "--query",
+      "[LastModified,ETag]",
+      "--output",
+      "text",
+    ),
+    { ...options, capture: true },
+  );
+  const [lastModified = "", etag = ""] = head.stdout.trim().split(/\s+/u);
+  const modified = Date.parse(lastModified);
+  if (etag === "" || head.exitCode !== 0 || Number.isNaN(modified))
+    throw new TransientError(
+      `Reused archive age is unreadable (exit ${String(head.exitCode)})`,
+    );
+  return {
+    etag,
+    old: Date.now() - modified >= REUSED_ARCHIVE_REFRESH_AGE_MS,
+  };
+}
+
+/**
+ * Restarts a reused archive's retention age by writing the same bytes again
+ * with a different ETag. The retention pass deletes an object only while its
+ * ETag is the one it listed, so whichever of the two runs last, the archive
+ * exists afterwards. SeaweedFS keeps the ETag on a self-copy and ignores a
+ * last-modified condition, so the upload form changes instead: a multipart
+ * ETag ends in its part count, a plain one has none.
+ */
+async function refreshReusedArchive(
+  input: { key: string; uri: string; file: string },
+  options: AwsOptions,
+): Promise<void> {
+  const { key, uri, file } = input;
+  const configDirectory = await mkdtemp(
+    path.join(tmpdir(), "archive-refresh-"),
+  );
+  const multipart = path.join(configDirectory, "aws-config");
+  try {
+    await Bun.write(multipart, "[default]\ns3 =\n  multipart_threshold = 1\n");
+    const before = await withCiObjectStoreRetry(() =>
+      archiveState(key, options),
+    );
+    if (!before.old) return;
+    await withCiObjectStoreRetry(async () => {
+      const upload = before.etag.includes("-")
+        ? await runAllowExit(s3api("put-object", key, "--body", file), options)
+        : await runAllowExit(
+            [
+              "aws",
+              "s3",
+              "cp",
+              file,
+              uri,
+              "--endpoint-url",
+              SEAWEEDFS_ENDPOINT,
+              "--only-show-errors",
+            ],
+            {
+              ...options,
+              env: { ...options?.env, AWS_CONFIG_FILE: multipart },
+            },
+          );
+      const after = await archiveState(key, options);
+      if (upload.exitCode !== 0 || after.old || after.etag === before.etag)
+        throw new TransientError(
+          `Reused archive was not refreshed (upload exit ${String(upload.exitCode)})`,
+        );
+    });
+  } finally {
+    await rm(configDirectory, { recursive: true });
+  }
+}
+
+/**
+ * Conditional creation plus byte readback survives both retries and lost
+ * upload responses. An archive that already existed also has its retention
+ * age restarted, so the caller can register it.
+ */
 export async function publishImmutableArchive(input: {
   uri: string;
   file: string;
@@ -45,22 +155,7 @@ export async function publishImmutableArchive(input: {
     unsetEnv: ["OP_SERVICE_ACCOUNT_TOKEN", "AWS_SESSION_TOKEN"],
   };
   const publication = await runAllowExit(
-    [
-      "aws",
-      "s3api",
-      "put-object",
-      "--bucket",
-      "delivery-artifacts",
-      "--key",
-      key,
-      "--body",
-      input.file,
-      "--if-none-match",
-      "*",
-      "--endpoint-url",
-      SEAWEEDFS_ENDPOINT,
-      "--no-cli-pager",
-    ],
+    s3api("put-object", key, "--body", input.file, "--if-none-match", "*"),
     options,
   );
   await withCiObjectStoreRetry(async () => {
@@ -85,4 +180,9 @@ export async function publishImmutableArchive(input: {
   const digest = await staticArchiveDigest(input.readback);
   if (digest !== input.digest)
     throw new Error("Published archive failed immutable byte readback");
+  if (publication.exitCode !== 0)
+    await refreshReusedArchive(
+      { key, uri: input.uri, file: input.file },
+      options,
+    );
 }

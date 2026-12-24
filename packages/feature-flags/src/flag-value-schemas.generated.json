@@ -204,6 +204,32 @@
       "maximum": 16
     }
   },
+  "delivery-artifact-retention-max-delete-bytes": {
+    "encoding": "number",
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1000000000000
+    }
+  },
+  "delivery-artifact-retention-max-deletes": {
+    "encoding": "number",
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2000
+    }
+  },
+  "delivery-artifact-retention-mode": {
+    "encoding": "string",
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "string",
+      "enum": ["report", "delete"]
+    }
+  },
   "delivery-enrichment-sources": {
     "encoding": "json",
     "schema": {
@@ -236,6 +262,15 @@
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "array",
       "items": { "type": "string", "minLength": 1 }
+    }
+  },
+  "delivery-rollback-window-days": {
+    "encoding": "number",
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "integer",
+      "minimum": 14,
+      "maximum": 365
     }
   },
   "experiments-operator-logins": {

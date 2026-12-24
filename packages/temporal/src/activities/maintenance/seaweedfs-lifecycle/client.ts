@@ -16,7 +16,7 @@ function requiredEnv(
 ): string {
   const value = env[name]?.trim();
   if (value === undefined || value === "") {
-    throw new Error(`${name} is required for the SeaweedFS lifecycle sweep`);
+    throw new Error(`${name} is required for SeaweedFS maintenance`);
   }
   return value;
 }
@@ -111,18 +111,22 @@ function regionFrom(env: Readonly<Record<string, string | undefined>>): string {
  * The worker's shared first-party SeaweedFS identity (`S3_ENDPOINT`,
  * `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`), path-style as SeaweedFS needs.
  */
+export function createSeaweedfsClient(
+  env: Readonly<Record<string, string | undefined>> = Bun.env,
+): S3Client {
+  return new S3Client({
+    endpoint: requiredEnv(env, "S3_ENDPOINT"),
+    region: regionFrom(env),
+    forcePathStyle: true,
+    credentials: {
+      accessKeyId: requiredEnv(env, "AWS_ACCESS_KEY_ID"),
+      secretAccessKey: requiredEnv(env, "AWS_SECRET_ACCESS_KEY"),
+    },
+  });
+}
+
 export function createLifecycleS3(
   env: Readonly<Record<string, string | undefined>> = Bun.env,
 ): LifecycleS3 {
-  return lifecycleS3FromSender(
-    new S3Client({
-      endpoint: requiredEnv(env, "S3_ENDPOINT"),
-      region: regionFrom(env),
-      forcePathStyle: true,
-      credentials: {
-        accessKeyId: requiredEnv(env, "AWS_ACCESS_KEY_ID"),
-        secretAccessKey: requiredEnv(env, "AWS_SECRET_ACCESS_KEY"),
-      },
-    }),
-  );
+  return lifecycleS3FromSender(createSeaweedfsClient(env));
 }

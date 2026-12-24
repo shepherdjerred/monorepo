@@ -27,6 +27,10 @@ test("behavior defaults decode through the flag value registry", async () => {
     value: 900,
     source: "default",
   });
+  expect(await config.get("rollbackWindowDays")).toEqual({
+    value: 14,
+    source: "default",
+  });
 });
 
 const DATABASE_URL = "postgresql://localhost/delivery";

@@ -387,7 +387,7 @@ describe("automatic rebind and legacy rollback candidates (AI-454, AI-432)", () 
       data: { finishedAt: new Date(Date.now() + 3000) },
     });
 
-    const candidates = await rollbackCandidates(db, envId);
+    const candidates = await rollbackCandidates(db, envId, 14);
     expect(
       candidates.map((c) => [c.deploymentId, c.eligible, c.reason]),
     ).toEqual([

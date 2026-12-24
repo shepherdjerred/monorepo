@@ -220,6 +220,7 @@ if (args[1] === 'put-object') {
   await copyFile(args[args.indexOf('--body') + 1], process.env.FIXTURE_OBJECT);
   process.exitCode = 75; // Lost upload response: exact readback still proves creation.
 }
+else if (args[1] === 'head-object') console.log(new Date().toISOString() + '\t"e"');
 else if (args[0] === 's3') await copyFile(process.env.FIXTURE_OBJECT, args[3]);
 `,
     );
@@ -280,6 +281,8 @@ else if (args[0] === 's3') await copyFile(process.env.FIXTURE_OBJECT, args[3]);
     expect(calls.map((call) => call.args.slice(0, 2))).toEqual([
       ["s3api", "put-object"],
       ["s3", "cp"],
+      // The upload's answer was lost, so the object may be an old reused one.
+      ["s3api", "head-object"],
     ]);
     expect(calls[0]?.args).toContain("--if-none-match");
     expect(calls[0]?.args).toContain("*");

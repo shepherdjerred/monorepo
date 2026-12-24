@@ -603,6 +603,30 @@
         "count": 1
       }
     ],
+    "delivery-artifact-retention-max-delete-bytes": [
+      {
+        "package": "@shepherdjerred/temporal",
+        "file": "packages/temporal/src/config/delivery-artifact-retention.ts",
+        "kind": "constant",
+        "count": 1
+      }
+    ],
+    "delivery-artifact-retention-max-deletes": [
+      {
+        "package": "@shepherdjerred/temporal",
+        "file": "packages/temporal/src/config/delivery-artifact-retention.ts",
+        "kind": "constant",
+        "count": 1
+      }
+    ],
+    "delivery-artifact-retention-mode": [
+      {
+        "package": "@shepherdjerred/temporal",
+        "file": "packages/temporal/src/config/delivery-artifact-retention.ts",
+        "kind": "constant",
+        "count": 1
+      }
+    ],
     "delivery-enrichment-sources": [
       {
         "package": "@shepherdjerred/delivery",
@@ -651,6 +675,26 @@
         "file": "packages/delivery/src/infrastructure/config.ts",
         "kind": "call-argument",
         "count": 5
+      },
+      {
+        "package": "@shepherdjerred/delivery",
+        "file": "packages/delivery/src/infrastructure/config.ts",
+        "kind": "config-flag-name",
+        "count": 1
+      }
+    ],
+    "delivery-rollback-window-days": [
+      {
+        "package": "@shepherdjerred/delivery",
+        "file": "packages/delivery/src/domain/artifact-retention.ts",
+        "kind": "call-argument",
+        "count": 1
+      },
+      {
+        "package": "@shepherdjerred/delivery",
+        "file": "packages/delivery/src/infrastructure/config.ts",
+        "kind": "call-argument",
+        "count": 2
       },
       {
         "package": "@shepherdjerred/delivery",

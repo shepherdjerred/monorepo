@@ -38,12 +38,14 @@ const LARGE_BODY_TRPC_PROCEDURES = new Set([
   "platform.recordPlan",
   "catalog.reconcile",
   "platformRecovery.recordPlan",
+  "artifacts.evaluateRetention",
 ]);
 
 function needsLargeBodyLimit(path: string): boolean {
   if (
     path === "/api/v1/platform/plans" ||
     path === "/api/v1/catalog/reconcile" ||
+    path === "/api/v1/artifacts/retention" ||
     /^\/api\/v1\/platform-recovery\/[^/]+\/plan$/.test(path)
   )
     return true;

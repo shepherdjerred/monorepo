@@ -33,7 +33,7 @@ Woodpecker builds. 1Password holds secrets. Target adapters reconcile.
 
 | Id  | Property        | Meaning                                                                                                                                                                                                                                                  | Delivered by                         |
 | --- | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
-| G1  | Reproducibility | Any previously accepted selection can be identified, fetched byte-for-byte, and redeployed.                                                                                                                                                              | A1, A6, R1, P1, F1, precondition PC1 |
+| G1  | Reproducibility | Any previously accepted selection can be identified; a rollback source (A6) can also be fetched byte-for-byte and redeployed.                                                                                                                            | A1, A6, R1, P1, F1, precondition PC1 |
 | G2  | Consistency     | An environment's accepted selection is one set revision whose components satisfied every declared constraint; in settled state only the accepted selection and retained hosts are live; while a deployment is owned, its desired selection is also live. | K1, R2, A3, E4, M2, T3               |
 | G3  | Independence    | One service's release never waits on, or is broken by, another service's release unless a declared edge (a tracking reference or a prerequisite) says so.                                                                                                | S2, T1, D11, A5, Z1                  |
 | G4  | Evidence        | Every change to a running system is a recorded deployment with recorded acceptance, or, for `operator-run`, an operator attestation recorded with its evidence. Nothing is believed because a file in Git says so.                                       | C3, D1, V1, V3, T5                   |
@@ -265,12 +265,17 @@ multi-platform images), origin, `requires`, retention state.
   environment whose referenced component changed (R7), and every other
   composition takes that environment's accepted artifact. A tracking
   reference is a declared edge under G3.
-- A6. Every artifact referenced by a previously accepted selection is
-  retained in a registered artifact store, addressable by digest, until
-  every service referencing it is `removed`. Self-hosted stores satisfy this
-  through their own retention and PC1; external registries through their own retention, which is an
-  accepted risk (X11). An artifact whose store is not registered is not
-  selectable.
+- A6. Every artifact of a rollback source is retained in a registered artifact
+  store, addressable by digest. A previously accepted selection is a rollback
+  source of its environment while it is the accepted one, while it is the last
+  accepted one with a different set revision, and until the rollback window has
+  passed since its replacement was accepted. The window is configuration, 14
+  days by default and never less. What an unfinished deployment, a live set, an
+  open build or a platform, worker or forum record references is retained too.
+  Self-hosted stores satisfy this through their own retention and PC1;
+  external registries through their own retention, which is an accepted risk
+  (X11). An artifact whose store is not registered, or whose self-hosted
+  archive nothing retains any longer, is not selectable.
 
 **Is not.** A version. The version string is metadata. "Version" as a
 standalone noun does not exist in this model.
@@ -596,8 +601,8 @@ which releases them (D11).
 - D9. The API computes an environment's rollback candidates from previously
   accepted selections, excluding any that would cross a `forwardOnly`
   configuration key or a `pointOfNoReturn` sub-step since acceptance, or
-  whose target is a `forwardOnly` channel, and states the reason for each
-  exclusion.
+  whose target is a `forwardOnly` channel, or that has an archive A6 no longer
+  retains, and states the reason for each exclusion.
 - D10. A global executor concurrency bound, held as configuration, limits
   simultaneously `owned` deployments.
 - D11. A terminal deployment that is not `recovery-required` holds nothing:

@@ -29,6 +29,7 @@ describe("workflow bundle", () => {
       "runCiBudgetAuditWorkflow",
       "runStarlightKarmaRecap",
       "runSeaweedfsLifecycleEnforcer",
+      "runDeliveryArtifactRetention",
       "runArtifactsCleanup",
       "runAnalyticsMaintenanceWorkflow",
       "runAnalyticsPinterestSyncWorkflow",

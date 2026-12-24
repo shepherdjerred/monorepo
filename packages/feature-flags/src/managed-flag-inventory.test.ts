@@ -990,6 +990,27 @@ describe("Scheduled reports auto-remediation and quiet-clear digest rollout", ()
   });
 });
 
+describe("Delivery artifact retention flags", () => {
+  test("report only, with bounded caps, in every environment", () => {
+    const prodFlags = materializeManagedNamespaceEnvironment(
+      managedFlagInventory,
+      "prod",
+      "temporal",
+    );
+    expect(
+      Object.fromEntries(
+        prodFlags
+          .filter((flag) => flag.key.startsWith("delivery-artifact-retention-"))
+          .map((flag) => [flag.key, flag.default]),
+      ),
+    ).toEqual({
+      "delivery-artifact-retention-mode": "report",
+      "delivery-artifact-retention-max-deletes": "500",
+      "delivery-artifact-retention-max-delete-bytes": "50000000000",
+    });
+  });
+});
+
 describe("Autonomous Merge Train flags", () => {
   test("declares merge-train-enabled default-off with tracked prod exception and merge-train-settings defaults in alert-dashboard/prod", () => {
     const prodFlags = materializeManagedNamespaceEnvironment(

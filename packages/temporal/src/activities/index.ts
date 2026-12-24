@@ -76,6 +76,7 @@ import { deliverPhotonResponse } from "./agent/photon/deliver.ts";
 import { waitForPhotonCommand } from "./agent/photon/wait.ts";
 import { woodpeckerRetentionActivities } from "./maintenance/woodpecker-retention.ts";
 import { seaweedfsLifecycleActivities } from "./maintenance/seaweedfs-lifecycle/activities.ts";
+import { deliveryArtifactRetentionActivities } from "./maintenance/delivery-artifact-retention/activities.ts";
 import { ciMaintenanceActivities } from "./maintenance/ci-maintenance.ts";
 import { ciExtendedVerifyActivities } from "./maintenance/ci-extended-verify/ci-extended-verify.ts";
 import { ciExtendedVerifyEvidenceActivities } from "./maintenance/ci-extended-verify/evidence.ts";
@@ -124,6 +125,7 @@ export const infraActivities = {
   ...artifactsCleanupActivities,
   ...woodpeckerRetentionActivities,
   ...seaweedfsLifecycleActivities,
+  ...deliveryArtifactRetentionActivities,
   ...dnsAuditActivities,
   ...pqProbeActivities,
   ...siteHealthActivities,

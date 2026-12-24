@@ -14,7 +14,6 @@ import {
 } from "#infrastructure/delivery-data.ts";
 import type { Database } from "#infrastructure/database.ts";
 import { lock, required, wire } from "#infrastructure/delivery-records.ts";
-import { requireRollbackCandidate } from "./candidates.ts";
 import {
   optionalComponents,
   requiredComponents,
@@ -396,7 +395,7 @@ async function frozen(
  * The selection a model request freezes: `deploy` names a set revision and
  * `promote` takes the source's accepted one, both under the declared recipe
  * and configuration; `rollback` restores the named deployment's selection in
- * full; `rebind` keeps the accepted set revision under the declared recipe
+ * full, once `freezeSelection` has checked it is a candidate; `rebind` keeps the accepted set revision under the declared recipe
  * or configuration (4.9, 4.12, L2, P2).
  */
 export async function selectDeployment(
@@ -450,7 +449,6 @@ export async function selectDeployment(
         input.selectionDeploymentId ?? null,
         "Restored deployment",
       );
-      await requireRollbackCandidate(tx, env.id, restoredId);
       const restored = required(
         await tx.deployment.findUnique({ where: { id: restoredId } }),
         "Restored deployment",

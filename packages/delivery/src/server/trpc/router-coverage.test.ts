@@ -107,6 +107,7 @@ const REST_TO_TRPC: Readonly<Record<string, string>> = {
   "GET /api/v1/artifacts/latest-qualified": "artifacts.latestQualified",
   "GET /api/v1/artifacts/latest-retainable": "artifacts.latestRetainable",
   "GET /api/v1/artifacts/qualified-exact": "artifacts.findQualified",
+  "POST /api/v1/artifacts/retention": "artifacts.evaluateRetention",
   "POST /api/v1/artifacts/upstream": "artifacts.acquireUpstream",
   "POST /api/v1/pipelines": "registrations.pipeline",
   "POST /api/v1/environments": "registrations.environment",
@@ -196,7 +197,7 @@ describe("Delivery tRPC router coverage", () => {
 
     expect(restRoutes).toEqual(Object.keys(REST_TO_TRPC).toSorted());
     expect(trpcProcedures).toEqual(Object.values(REST_TO_TRPC).toSorted());
-    expect(trpcProcedures.length).toBe(127);
+    expect(trpcProcedures.length).toBe(128);
     expect(recorded).toEqual([]);
   });
 
