@@ -73,7 +73,7 @@ pub(crate) async fn summarize_session_usage(
         limit,
     };
 
-    match state.store.summarize_session_usage(query).await {
+    match state.report_store.summarize_session_usage(query).await {
         Ok(rows) => (StatusCode::OK, Json(rows)).into_response(),
         Err(err) => error_response(&err),
     }
@@ -89,7 +89,7 @@ pub(crate) async fn query_traces(
         Err(err) => return error_response(&err),
     };
     let limit = query.limit.unwrap_or(100).clamp(1, 1000);
-    let rows = match state.store.query_traces(query).await {
+    let rows = match state.report_store.query_traces(query).await {
         Ok(rows) => rows,
         Err(err) => return error_response(&err),
     };

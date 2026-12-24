@@ -16,7 +16,7 @@ impl Fixture {
     async fn create() -> TestResult<Self> {
         let schema = IsolatedSchema::create().await?;
         let pool = schema.replica().await?.pool().clone();
-        let finance = Finance::new(pool, test_catalog()?);
+        let finance = Finance::new(pool.clone(), pool, test_catalog()?);
         Ok(Self { schema, finance })
     }
 

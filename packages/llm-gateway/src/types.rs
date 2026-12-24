@@ -456,6 +456,12 @@ pub enum GatewayError {
     RateLimited(String),
     #[error("kill switch active: {0}")]
     KillSwitched(String),
+    /// Worth trying again soon.
+    #[error("busy: {0}")]
+    Busy(String),
+    /// Would take too long again.
+    #[error("timed out: {0}")]
+    TimedOut(String),
     #[error("upstream error: {0}")]
     Upstream(String),
     #[error("storage error: {0}")]

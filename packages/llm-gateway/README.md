@@ -336,6 +336,14 @@ noted. Except for `/traces`, these routes need PostgreSQL.
 | `GET /fleet/parity`                 | Each workstation's last heartbeat, and when each of its harnesses last used a subscription                             |
 | `POST /fleet/heartbeat`             | Records a heartbeat from `toolkit`                                                                                     |
 
+- Reports, including `/usage/sessions`, `/finance/summary` and `/finance/daily`,
+  have two connections of their own per replica, so that they cannot hold up
+  requests or the recording of spend:
+  - One that waits 15 seconds for the others answers `503` with the code `busy` and
+    `Retry-After`.
+  - A query is stopped after 60 seconds and answers `504` with the code `timed_out`.
+    Ask for a shorter window or filter it; the same request would take as long again.
+  - One whose client left keeps its place until its query ends.
 - `/traces`, `/facets`, `/sessions` and grouped spend share these filters:
   - `provider`, `billing_mode`, `host`, `caller`, `model`, `cost_basis` and
     `status_class` (such as `4xx`) take several values. Repeat the name, as in

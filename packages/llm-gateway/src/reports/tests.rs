@@ -27,7 +27,7 @@ impl Fixture {
             .ok_or("invalid time")?;
         Ok(Self {
             schema,
-            reports: Reports::new(pool, test_catalog()?),
+            reports: Reports::new(pool.clone(), pool, test_catalog()?),
             now,
         })
     }

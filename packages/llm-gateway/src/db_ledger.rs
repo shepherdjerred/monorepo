@@ -1,6 +1,7 @@
 //! [`SpendLedger`] for the PostgreSQL and in-memory stores, plus the `spend_events` and
 //! `trace_archive_index` writes shared with [`GatewayStore`](crate::types::GatewayStore).
 
+use crate::db::report_pool::report_error;
 use crate::db::{MemoryStore, PostgresStore, map_sqlx_err, u64_to_i64};
 use crate::types::{
     CostBasis, DailySpendRow, GatewayError, QuotaSnapshot, SpendEventRecord, SpendLedger,
@@ -231,7 +232,7 @@ impl SpendLedger for PostgresStore {
         .bind(until)
         .fetch_all(self.pool())
         .await
-        .map_err(|err| map_sqlx_err("daily_spend", err))?;
+        .map_err(|err| report_error("daily_spend", err))?;
 
         rows.iter().map(row_to_daily_spend).collect()
     }

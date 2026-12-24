@@ -1,6 +1,6 @@
 use super::credits::{Credit, allocate, day_start};
 use super::{DaySpan, Finance, Grant, Plan};
-use crate::db::map_sqlx_err;
+use crate::db::report_pool::report_error;
 use crate::types::GatewayError;
 use chrono::{DateTime, NaiveDate, Utc};
 use serde::Serialize;
@@ -279,9 +279,9 @@ impl Finance {
         )
         .bind(day_start(from))
         .bind(span.end())
-        .fetch_all(self.store.pool())
+        .fetch_all(&self.reports)
         .await
-        .map_err(|err| map_sqlx_err("finance recorded", err))?;
+        .map_err(|err| report_error("finance recorded", err))?;
         let billed: Vec<BilledRow> = sqlx::query_as(
             "SELECT provider, day, SUM(billed_usd)::float8, BOOL_AND(is_complete), \
                     SUM(incentivized_savings_usd)::float8, \
@@ -290,9 +290,9 @@ impl Finance {
         )
         .bind(from)
         .bind(span.last)
-        .fetch_all(self.store.pool())
+        .fetch_all(&self.reports)
         .await
-        .map_err(|err| map_sqlx_err("finance billed", err))?;
+        .map_err(|err| report_error("finance billed", err))?;
 
         let mut days = BTreeMap::<String, Days>::new();
         for (provider, day, api_usd, gross_usd, discount_usd, subscription_usd) in recorded {
