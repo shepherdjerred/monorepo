@@ -15,11 +15,11 @@ pub(crate) struct Position {
     pub(crate) gross_catalog_usd: f64,
     /// What the gateway recorded for API use, after complimentary discounts.
     pub(crate) gateway_api_usd: f64,
-    /// As the provider reports it for days with a bill, otherwise as the gateway recorded it.
+    /// As the provider reports it for days with a complete bill, otherwise as the gateway recorded it.
     pub(crate) complimentary_savings_usd: f64,
-    /// `null` when the provider reported no day in the window.
+    /// `null` when no day in the window has a complete bill.
     pub(crate) provider_billed_usd: Option<f64>,
-    /// Billed minus recorded, over the days with a bill. Positive is use that bypassed the gateway.
+    /// Billed minus recorded, over the days with a complete bill. Positive is use that bypassed the gateway.
     pub(crate) reconciliation_delta_usd: Option<f64>,
     /// Applied plus remaining.
     pub(crate) included_credit_available_usd: f64,
@@ -83,6 +83,7 @@ struct RecordedDay {
 #[derive(Debug, Clone, Copy, Default)]
 struct Bill {
     billed_usd: f64,
+    is_complete: bool,
     savings_usd: f64,
     flagship_tokens: i64,
     mini_tokens: i64,
@@ -95,13 +96,18 @@ struct Days {
 }
 
 impl Days {
-    /// The provider's bill where there is one, otherwise what the gateway recorded.
+    /// Bills for days that the provider has counted in full.
+    fn complete_bills(&self) -> impl Iterator<Item = (NaiveDate, &Bill)> {
+        let bills = self.billed.iter().filter(|(_, bill)| bill.is_complete);
+        bills.map(|(day, bill)| (*day, bill))
+    }
+
+    /// The provider's complete bill where there is one, otherwise what the gateway recorded.
     fn costs(&self) -> BTreeMap<NaiveDate, f64> {
         let recorded = self.recorded.iter().map(|(day, own)| (*day, own.api_usd));
         let billed = self
-            .billed
-            .iter()
-            .map(|(day, bill)| (*day, bill.billed_usd));
+            .complete_bills()
+            .map(|(day, bill)| (day, bill.billed_usd));
         recorded.chain(billed).collect()
     }
 }
@@ -136,7 +142,7 @@ impl Position {
 }
 
 type RecordedRow = (String, NaiveDate, f64, f64, f64, f64);
-type BilledRow = (String, NaiveDate, f64, f64, i64, i64);
+type BilledRow = (String, NaiveDate, f64, bool, f64, i64, i64);
 
 impl Finance {
     pub(crate) async fn summary(
@@ -219,7 +225,8 @@ impl Finance {
         .await
         .map_err(|err| map_sqlx_err("finance recorded", err))?;
         let billed: Vec<BilledRow> = sqlx::query_as(
-            "SELECT provider, day, SUM(billed_usd)::float8, SUM(incentivized_savings_usd)::float8, \
+            "SELECT provider, day, SUM(billed_usd)::float8, BOOL_AND(is_complete), \
+                    SUM(incentivized_savings_usd)::float8, \
                     SUM(incentivized_flagship_tokens)::bigint, SUM(incentivized_mini_tokens)::bigint \
              FROM provider_billed_daily WHERE day >= $1 AND day <= $2 GROUP BY 1, 2",
         )
@@ -239,9 +246,12 @@ impl Finance {
             };
             days.entry(provider).or_default().recorded.insert(day, own);
         }
-        for (provider, day, billed_usd, savings_usd, flagship_tokens, mini_tokens) in billed {
+        for (provider, day, billed_usd, is_complete, savings_usd, flagship_tokens, mini_tokens) in
+            billed
+        {
             let bill = Bill {
                 billed_usd,
+                is_complete,
                 savings_usd,
                 flagship_tokens,
                 mini_tokens,
@@ -264,12 +274,12 @@ fn position(
         position.gross_catalog_usd += own.gross_usd;
         position.gateway_api_usd += own.api_usd;
         position.subscription_api_equiv_usd += own.subscription_usd;
-        if !days.billed.contains_key(day) {
+        if !days.billed.get(day).is_some_and(|bill| bill.is_complete) {
             position.complimentary_savings_usd += own.discount_usd;
         }
     }
-    for (day, bill) in days.billed.iter().filter(|(day, _)| span.contains(**day)) {
-        let own = days.recorded.get(day).copied().unwrap_or_default();
+    for (day, bill) in days.complete_bills().filter(|(day, _)| span.contains(*day)) {
+        let own = days.recorded.get(&day).copied().unwrap_or_default();
         position.complimentary_savings_usd += bill.savings_usd;
         *position.provider_billed_usd.get_or_insert(0.0) += bill.billed_usd;
         *position.reconciliation_delta_usd.get_or_insert(0.0) += bill.billed_usd - own.api_usd;

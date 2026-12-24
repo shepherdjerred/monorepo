@@ -249,16 +249,32 @@ These routes need PostgreSQL.
 | `POST /finance/backfill`                                     | Prices turns recorded without a price                                                                  |
 | `POST /internal/v1/billing/reconcile`                        | Stores provider bills. Accepts only `LLM_GATEWAY_BILLING_INGEST_TOKEN`                                 |
 
-- A day's API cost is what the provider billed, or what the gateway recorded if
-  no bill has arrived. `reconciliation_delta_usd` is billed minus recorded, so a
-  positive value is use that bypassed the gateway.
+- A day's API cost is what the provider billed once the bill for that day is
+  complete, and what the gateway recorded until then. `reconciliation_delta_usd`
+  is billed minus recorded over days with a complete bill, so a positive value is
+  use that bypassed the gateway.
 - Each cost draws on the unexpired grant that expires first. `net_cash_api_usd`
   is what no credit covered.
 - The gateway creates a plan's monthly credit grant when it next reads a summary
   or receives a bill. Changing a plan leaves earlier grants alone.
 - Migration 14 seeds the plans, with billing cycle day 1 for all. Correct the
   day with `PATCH` where a plan renews on another one.
-- A bill replaces the stored bill for the same provider, account and day.
+
+`POST /internal/v1/billing/reconcile` takes one row per account and UTC day, and
+replaces the stored one:
+
+- **`billed_usd`** is the cost of use after the provider's discounts and free daily
+  tokens, and before any included or prepaid credit. The gateway applies the credit
+  itself, so an amount net of credit would count it twice.
+- **`is_complete`** says that the provider has counted the whole day. It is refused
+  for a day that is not over in UTC. A day counts as billed only when all its rows
+  are complete, so send every account, with a cost of zero if need be. Free tokens
+  used today are shown from incomplete rows.
+
+| Provider  | Source of `billed_usd`                                                                                                                             | Does it fit?                                                                                                                                                                                                                                        |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Anthropic | `cost.amount`, in cents, from [`GET /v1/organizations/analytics/cost`](https://platform.claude.com/docs/en/manage-claude/usage-cost-analytics-api) | Yes: "after discounts and before any credits are applied". Complete once `data_refreshed_at` is past the end of the day; corrections can follow. Priority Tier costs are not in it. The older `cost_report` does not say whether credit is deducted |
+| OpenAI    | `results[].amount.value` from `GET /v1/organization/costs`                                                                                         | In part: [free tokens do not appear as a cost](https://help.openai.com/en/articles/10306912). Whether credit is deducted, and when a day is complete, is not documented. Compare a day with the invoice before relying on it                        |
 
 `POST /finance/backfill` prices each turn from its stored usage, at the catalog
 price in force when it ran. It never changes a turn that has a price. The default
@@ -270,10 +286,16 @@ would start refusing requests. `{"dry_run": false}` prices one page of at most
 `POST /internal/v1/spend/backfill`, which accepts
 `LLM_GATEWAY_BATCH_RECONCILE_TOKEN`.
 
-A turn stays unpriced when the ledger lacks what its price depends on: image
-counts, or characters for speech models priced by character. The ledger also
-does not record the endpoint, so an unpriced Decisions turn would be charged for
-its output tokens. Check the dry run for such models first.
+A turn stays unpriced when the catalog does not list its model, or when the ledger
+lacks what its price depends on. That is image counts, characters for speech models
+priced by character, or any usage at all, as for the request that creates an OpenAI
+batch. `models` in the report lists those turns by model, with the reason in
+`outcome`.
+
+Two kinds of turn can get a wrong price, so look for them in the dry run first. The
+ledger does not record the endpoint, so an unpriced Decisions turn would be charged
+for its output tokens. Turns from before migration 6 have no service tier, so flex or
+priority use from then is priced at the standard rate.
 
 ### `GET /admin/v1/spend/daily?since=&until=`
 

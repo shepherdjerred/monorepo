@@ -101,7 +101,12 @@ pub(crate) struct BilledDay {
     account_id: String,
     account_name: String,
     account_status: AccountStatus,
+    /// Cost after the provider's discounts and free daily tokens, before included or prepaid
+    /// credit. The gateway applies the credit, so an amount net of it would count it twice.
     billed_usd: f64,
+    /// Whether the provider has counted the whole day. Until then the gateway's own cost stands,
+    /// because part of a day would look like a cheap one. A later correction replaces the bill.
+    is_complete: bool,
     #[serde(default)]
     standard_input_tokens: i64,
     #[serde(default)]
@@ -140,6 +145,17 @@ impl BillingReport {
             ];
             row.account_id.trim().is_empty() || counts.into_iter().any(|count| count < 0)
         });
+        let today = Utc::now().date_naive();
+        if let Some(row) = self
+            .rows
+            .iter()
+            .find(|row| row.is_complete && row.day >= today)
+        {
+            return Err(GatewayError::BadRequest(format!(
+                "{} is not over in UTC, so its bill cannot be complete",
+                row.day
+            )));
+        }
         match invalid {
             Some(row) => Err(GatewayError::BadRequest(format!(
                 "row for {} needs an account_id and token counts >= 0",
@@ -360,18 +376,19 @@ impl Finance {
         report.check()?;
         let written = sqlx::query(
             "INSERT INTO provider_billed_daily (day, provider, account_id, account_name, \
-               account_status, billed_usd, standard_input_tokens, cached_input_tokens, \
-               output_tokens, incentivized_flagship_tokens, incentivized_mini_tokens, \
-               incentivized_savings_usd) \
+               account_status, billed_usd, is_complete, standard_input_tokens, \
+               cached_input_tokens, output_tokens, incentivized_flagship_tokens, \
+               incentivized_mini_tokens, incentivized_savings_usd) \
              SELECT DISTINCT ON (day, account_id) day, $1, account_id, account_name, \
-               account_status, billed_usd, standard_input_tokens, cached_input_tokens, \
-               output_tokens, incentivized_flagship_tokens, incentivized_mini_tokens, \
-               incentivized_savings_usd \
+               account_status, billed_usd, is_complete, standard_input_tokens, \
+               cached_input_tokens, output_tokens, incentivized_flagship_tokens, \
+               incentivized_mini_tokens, incentivized_savings_usd \
              FROM jsonb_populate_recordset(NULL::provider_billed_daily, $2) \
              ON CONFLICT (provider, day, account_id) DO UPDATE SET \
                account_name = EXCLUDED.account_name, \
                account_status = EXCLUDED.account_status, \
                billed_usd = EXCLUDED.billed_usd, \
+               is_complete = EXCLUDED.is_complete, \
                standard_input_tokens = EXCLUDED.standard_input_tokens, \
                cached_input_tokens = EXCLUDED.cached_input_tokens, \
                output_tokens = EXCLUDED.output_tokens, \
