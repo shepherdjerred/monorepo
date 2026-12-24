@@ -1,0 +1,827 @@
+{
+  "sharedBudgets": [
+    {
+      "scope": "all",
+      "budgets": {
+        "daily": {
+          "softUsd": 35,
+          "hardUsd": 70
+        },
+        "monthly": {
+          "softUsd": 350,
+          "hardUsd": 500
+        }
+      }
+    },
+    {
+      "scope": "openai",
+      "budgets": {
+        "daily": {
+          "softUsd": 20,
+          "hardUsd": 40
+        },
+        "monthly": {
+          "softUsd": 170,
+          "hardUsd": 200
+        }
+      }
+    },
+    {
+      "scope": "anthropic",
+      "budgets": {
+        "daily": {
+          "softUsd": 20,
+          "hardUsd": 40
+        },
+        "monthly": {
+          "softUsd": 170,
+          "hardUsd": 200
+        }
+      }
+    },
+    {
+      "scope": "google",
+      "budgets": {
+        "daily": {
+          "softUsd": 10,
+          "hardUsd": 20
+        },
+        "monthly": {
+          "softUsd": 85,
+          "hardUsd": 100
+        }
+      }
+    },
+    {
+      "scope": "groq",
+      "budgets": {
+        "daily": {
+          "softUsd": 2,
+          "hardUsd": 5
+        },
+        "monthly": {
+          "softUsd": 10,
+          "hardUsd": 25
+        }
+      }
+    }
+  ],
+  "keys": [
+    {
+      "name": "temporal-renovate-enrichment",
+      "workload": "temporal-renovate-enrichment",
+      "owner": "jerred",
+      "description": "Temporal infra worker: Renovate upgrade research and summaries",
+      "providers": ["openai"],
+      "models": ["gpt-6.1-sol", "gpt-5.6-sol"],
+      "rpmLimit": 30,
+      "tpmLimit": 150000,
+      "budgets": {
+        "daily": {
+          "softUsd": 5,
+          "hardUsd": 12
+        },
+        "monthly": {
+          "softUsd": 25,
+          "hardUsd": 50
+        }
+      },
+      "onePassword": {
+        "item": "temporal-renovate-enrichment-llm-gateway",
+        "field": "LLM_GATEWAY_API_KEY"
+      },
+      "cutoverBlocker": "About $110 a month and 251k tokens in a minute were measured in December 2026, above these limits"
+    },
+    {
+      "name": "temporal-renovate-proposal",
+      "workload": "temporal-renovate-proposal",
+      "owner": "jerred",
+      "description": "Temporal Renovate proposal worker: Codex upgrade bundles",
+      "providers": ["openai"],
+      "models": ["gpt-6-luna", "gpt-6.1-sol", "gpt-6.2-sol"],
+      "rpmLimit": 30,
+      "tpmLimit": 150000,
+      "budgets": {
+        "daily": {
+          "softUsd": 3,
+          "hardUsd": 8
+        },
+        "monthly": {
+          "softUsd": 15,
+          "hardUsd": 30
+        }
+      },
+      "onePassword": {
+        "item": "temporal-renovate-proposal-llm-gateway",
+        "field": "LLM_GATEWAY_API_KEY"
+      },
+      "cutoverBlocker": "Codex jobs reached 904k tokens in a minute, above this TPM limit"
+    },
+    {
+      "name": "temporal-reddit-outreach",
+      "workload": "temporal-reddit-outreach",
+      "owner": "jerred",
+      "description": "Temporal promotion worker: Reddit discovery and replies",
+      "providers": ["openai"],
+      "models": ["gpt-6-luna", "gpt-6.1-sol"],
+      "rpmLimit": 60,
+      "tpmLimit": 200000,
+      "budgets": {
+        "daily": {
+          "softUsd": 2,
+          "hardUsd": 6
+        },
+        "monthly": {
+          "softUsd": 15,
+          "hardUsd": 30
+        }
+      },
+      "onePassword": {
+        "item": "temporal-reddit-outreach-llm-gateway",
+        "field": "LLM_GATEWAY_API_KEY"
+      }
+    },
+    {
+      "name": "temporal-storm-promotion",
+      "workload": "temporal-storm-promotion",
+      "owner": "jerred",
+      "description": "Temporal promotion worker: The Storm listings and weekly news",
+      "providers": ["openai"],
+      "models": ["gpt-6-luna", "gpt-6.1-sol", "gpt-6.2-sol"],
+      "rpmLimit": 30,
+      "tpmLimit": 150000,
+      "budgets": {
+        "daily": {
+          "softUsd": 4,
+          "hardUsd": 10
+        },
+        "monthly": {
+          "softUsd": 20,
+          "hardUsd": 40
+        }
+      },
+      "onePassword": {
+        "item": "temporal-storm-promotion-llm-gateway",
+        "field": "LLM_GATEWAY_API_KEY"
+      },
+      "cutoverBlocker": "Codex jobs reached 904k tokens in a minute, above this TPM limit"
+    },
+    {
+      "name": "temporal-glitter-context",
+      "workload": "temporal-glitter-context",
+      "owner": "jerred",
+      "description": "Temporal Glitter context worker: relationship and style refresh",
+      "providers": ["openai"],
+      "models": ["gpt-6-luna"],
+      "rpmLimit": 20,
+      "tpmLimit": 100000,
+      "budgets": {
+        "daily": {
+          "softUsd": 1,
+          "hardUsd": 3
+        },
+        "monthly": {
+          "softUsd": 5,
+          "hardUsd": 12
+        }
+      },
+      "onePassword": {
+        "item": "temporal-glitter-context-llm-gateway",
+        "field": "LLM_GATEWAY_API_KEY"
+      },
+      "cutoverBlocker": "253k tokens in a minute were measured, above this TPM limit"
+    },
+    {
+      "name": "temporal-scout-queue-windows",
+      "workload": "temporal-scout-queue-windows",
+      "owner": "jerred",
+      "description": "Temporal Scout worker: checks which queues are live, with web search",
+      "providers": ["openai"],
+      "models": ["gpt-5.6-sol", "gpt-6.1-sol"],
+      "rpmLimit": 20,
+      "tpmLimit": 100000,
+      "budgets": {
+        "daily": {
+          "softUsd": 1,
+          "hardUsd": 3
+        },
+        "monthly": {
+          "softUsd": 5,
+          "hardUsd": 12
+        }
+      },
+      "onePassword": {
+        "item": "temporal-scout-queue-windows-llm-gateway",
+        "field": "LLM_GATEWAY_API_KEY"
+      },
+      "cutoverBlocker": "About $11 a month was measured, above the soft limit and just below the hard one"
+    },
+    {
+      "name": "temporal-scout-season-refresh",
+      "workload": "temporal-scout-season-refresh",
+      "owner": "jerred",
+      "description": "Temporal Scout worker: season date refresh through Codex",
+      "providers": ["openai", "anthropic"],
+      "models": ["gpt-6*", "claude-sonnet-5*"],
+      "rpmLimit": 20,
+      "tpmLimit": 150000,
+      "budgets": {
+        "daily": {
+          "softUsd": 2,
+          "hardUsd": 6
+        },
+        "monthly": {
+          "softUsd": 10,
+          "hardUsd": 25
+        }
+      },
+      "onePassword": {
+        "item": "temporal-scout-season-refresh-llm-gateway",
+        "field": "LLM_GATEWAY_API_KEY"
+      },
+      "cutoverBlocker": "Codex jobs reached 904k tokens in a minute, above this TPM limit"
+    },
+    {
+      "name": "temporal-scout-tips-batch",
+      "workload": "temporal-scout-tips-batch",
+      "owner": "jerred",
+      "description": "Temporal Scout worker: champion tips per patch, and their Decisions checks",
+      "providers": ["anthropic", "openai"],
+      "models": [
+        "claude-sonnet-5*",
+        "claude-opus-5*",
+        "claude-haiku-5*",
+        "gpt-6-luna"
+      ],
+      "rpmLimit": 30,
+      "tpmLimit": 200000,
+      "budgets": {
+        "daily": {
+          "softUsd": 5,
+          "hardUsd": 15
+        },
+        "monthly": {
+          "softUsd": 30,
+          "hardUsd": 60
+        }
+      },
+      "onePassword": {
+        "item": "temporal-scout-tips-batch-llm-gateway",
+        "field": "LLM_GATEWAY_API_KEY"
+      },
+      "cutoverBlocker": "79 requests in a minute were measured, above this RPM limit"
+    },
+    {
+      "name": "temporal-scout-data-dragon",
+      "workload": "temporal-scout-data-dragon",
+      "owner": "jerred",
+      "description": "Temporal Scout worker: patch note analysis for Data Dragon updates",
+      "providers": ["anthropic"],
+      "models": ["claude-opus-5-5"],
+      "rpmLimit": 30,
+      "tpmLimit": 200000,
+      "budgets": {
+        "daily": {
+          "softUsd": 5,
+          "hardUsd": 15
+        },
+        "monthly": {
+          "softUsd": 30,
+          "hardUsd": 60
+        }
+      },
+      "onePassword": {
+        "item": "temporal-scout-data-dragon-llm-gateway",
+        "field": "LLM_GATEWAY_API_KEY"
+      },
+      "cutoverBlocker": "The limits are copied from temporal-scout-tips-batch and still need a decision"
+    },
+    {
+      "name": "temporal-homelab-audit",
+      "workload": "temporal-homelab-audit",
+      "owner": "jerred",
+      "description": "Temporal infra worker: daily homelab audit summary",
+      "providers": ["openai"],
+      "models": ["gpt-6.1-sol", "gpt-6-luna"],
+      "rpmLimit": 15,
+      "tpmLimit": 100000,
+      "budgets": {
+        "daily": {
+          "softUsd": 1,
+          "hardUsd": 3
+        },
+        "monthly": {
+          "softUsd": 5,
+          "hardUsd": 12
+        }
+      },
+      "onePassword": {
+        "item": "temporal-homelab-audit-llm-gateway",
+        "field": "LLM_GATEWAY_API_KEY"
+      }
+    },
+    {
+      "name": "temporal-deps-summary",
+      "workload": "temporal-deps-summary",
+      "owner": "jerred",
+      "description": "Temporal repo worker: weekly dependency summary and its Codex remediation",
+      "providers": ["openai"],
+      "models": ["gpt-6.1-sol", "gpt-6-luna"],
+      "rpmLimit": 15,
+      "tpmLimit": 100000,
+      "budgets": {
+        "daily": {
+          "softUsd": 1,
+          "hardUsd": 3
+        },
+        "monthly": {
+          "softUsd": 5,
+          "hardUsd": 12
+        }
+      },
+      "onePassword": {
+        "item": "temporal-deps-summary-llm-gateway",
+        "field": "LLM_GATEWAY_API_KEY"
+      },
+      "cutoverBlocker": "Codex jobs reached 904k tokens in a minute, above this TPM limit"
+    },
+    {
+      "name": "temporal-vuln-link-remediation",
+      "workload": "temporal-vuln-link-remediation",
+      "owner": "jerred",
+      "description": "Temporal repo worker: Codex fixes for vulnerabilities and dead links",
+      "providers": ["openai"],
+      "models": ["gpt-6-luna", "gpt-6.1-sol", "gpt-6.2-sol"],
+      "rpmLimit": 30,
+      "tpmLimit": 150000,
+      "budgets": {
+        "daily": {
+          "softUsd": 3,
+          "hardUsd": 8
+        },
+        "monthly": {
+          "softUsd": 15,
+          "hardUsd": 30
+        }
+      },
+      "onePassword": {
+        "item": "temporal-vuln-link-remediation-llm-gateway",
+        "field": "LLM_GATEWAY_API_KEY"
+      },
+      "cutoverBlocker": "Codex jobs reached 904k tokens in a minute, above this TPM limit"
+    },
+    {
+      "name": "temporal-agent-task",
+      "workload": "temporal-agent-task",
+      "owner": "jerred",
+      "description": "Temporal agent worker: scheduled and requested agent tasks",
+      "providers": ["openai", "anthropic"],
+      "models": ["gpt-6*", "claude-*"],
+      "rpmLimit": 30,
+      "tpmLimit": 200000,
+      "budgets": {
+        "daily": {
+          "softUsd": 4,
+          "hardUsd": 10
+        },
+        "monthly": {
+          "softUsd": 20,
+          "hardUsd": 45
+        }
+      },
+      "onePassword": {
+        "item": "temporal-agent-task-llm-gateway",
+        "field": "LLM_GATEWAY_API_KEY"
+      },
+      "cutoverBlocker": "Codex jobs reached 904k tokens in a minute, above this TPM limit"
+    },
+    {
+      "name": "scout-prod-text",
+      "workload": "scout-prod-text",
+      "owner": "jerred",
+      "description": "Scout production: Explore, reports and coaching",
+      "providers": ["openai", "anthropic"],
+      "models": ["gpt-6*", "text-embedding-3-small", "claude-sonnet-5*"],
+      "rpmLimit": 60,
+      "tpmLimit": 250000,
+      "budgets": {
+        "daily": {
+          "softUsd": 3,
+          "hardUsd": 10
+        },
+        "monthly": {
+          "softUsd": 20,
+          "hardUsd": 45
+        }
+      },
+      "onePassword": {
+        "item": "scout-prod-text-llm-gateway",
+        "field": "LLM_GATEWAY_API_KEY"
+      },
+      "cutoverBlocker": "257k tokens in a minute were measured once, above this TPM limit"
+    },
+    {
+      "name": "scout-prod-voice",
+      "workload": "scout-prod-voice",
+      "owner": "jerred",
+      "description": "Scout production: voice transcription and speech",
+      "providers": ["openai"],
+      "models": ["gpt-4o-transcribe", "gpt-4o-mini-tts", "gpt-realtime-*"],
+      "rpmLimit": 30,
+      "tpmLimit": 100000,
+      "budgets": {
+        "daily": {
+          "softUsd": 2,
+          "hardUsd": 5
+        },
+        "monthly": {
+          "softUsd": 10,
+          "hardUsd": 25
+        }
+      },
+      "onePassword": {
+        "item": "scout-prod-voice-llm-gateway",
+        "field": "LLM_GATEWAY_API_KEY"
+      }
+    },
+    {
+      "name": "scout-beta-text",
+      "workload": "scout-beta-text",
+      "owner": "jerred",
+      "description": "Scout beta: Explore, reports and coaching",
+      "providers": ["openai", "anthropic"],
+      "models": ["gpt-6*", "text-embedding-3-small", "claude-sonnet-5*"],
+      "rpmLimit": 60,
+      "tpmLimit": 250000,
+      "budgets": {
+        "daily": {
+          "softUsd": 2,
+          "hardUsd": 6
+        },
+        "monthly": {
+          "softUsd": 10,
+          "hardUsd": 25
+        }
+      },
+      "onePassword": {
+        "item": "scout-beta-text-llm-gateway",
+        "field": "LLM_GATEWAY_API_KEY"
+      }
+    },
+    {
+      "name": "scout-beta-voice",
+      "workload": "scout-beta-voice",
+      "owner": "jerred",
+      "description": "Scout beta: voice transcription and speech",
+      "providers": ["openai"],
+      "models": ["gpt-4o-transcribe", "gpt-4o-mini-tts", "gpt-realtime-*"],
+      "rpmLimit": 30,
+      "tpmLimit": 100000,
+      "budgets": {
+        "daily": {
+          "softUsd": 1,
+          "hardUsd": 4
+        },
+        "monthly": {
+          "softUsd": 8,
+          "hardUsd": 15
+        }
+      },
+      "onePassword": {
+        "item": "scout-beta-voice-llm-gateway",
+        "field": "LLM_GATEWAY_API_KEY"
+      }
+    },
+    {
+      "name": "media-api",
+      "workload": "media-api",
+      "owner": "jerred",
+      "description": "Media API: release variant decisions",
+      "providers": ["openai"],
+      "models": ["gpt-6-luna"],
+      "rpmLimit": 60,
+      "tpmLimit": 150000,
+      "budgets": {
+        "daily": {
+          "softUsd": 1,
+          "hardUsd": 3
+        },
+        "monthly": {
+          "softUsd": 5,
+          "hardUsd": 15
+        }
+      },
+      "onePassword": {
+        "item": "media-api-llm-gateway",
+        "field": "LLM_GATEWAY_API_KEY"
+      }
+    },
+    {
+      "name": "media-network",
+      "workload": "media-network",
+      "owner": "jerred",
+      "description": "Media network worker: release variant decisions",
+      "providers": ["openai"],
+      "models": ["gpt-6-luna"],
+      "rpmLimit": 60,
+      "tpmLimit": 150000,
+      "budgets": {
+        "daily": {
+          "softUsd": 1,
+          "hardUsd": 5
+        },
+        "monthly": {
+          "softUsd": 8,
+          "hardUsd": 20
+        }
+      },
+      "onePassword": {
+        "item": "media-network-llm-gateway",
+        "field": "LLM_GATEWAY_API_KEY"
+      }
+    },
+    {
+      "name": "storm-brain",
+      "workload": "storm-brain",
+      "owner": "jerred",
+      "description": "The Storm: chat moderation, triage and replies",
+      "providers": ["openai"],
+      "models": ["omni-moderation-latest", "gpt-6-luna", "gpt-6.1-sol"],
+      "rpmLimit": 120,
+      "tpmLimit": 150000,
+      "budgets": {
+        "daily": {
+          "softUsd": 1,
+          "hardUsd": 3
+        },
+        "monthly": {
+          "softUsd": 5,
+          "hardUsd": 15
+        }
+      },
+      "onePassword": {
+        "item": "storm-brain-llm-gateway",
+        "field": "LLM_GATEWAY_API_KEY"
+      }
+    },
+    {
+      "name": "streambot-voice",
+      "workload": "streambot-voice",
+      "owner": "jerred",
+      "description": "Streambot: voice assistant",
+      "providers": ["openai"],
+      "models": [
+        "gpt-realtime-*",
+        "gpt-4o-transcribe",
+        "gpt-4o-mini-tts",
+        "gpt-6-luna"
+      ],
+      "rpmLimit": 30,
+      "tpmLimit": 150000,
+      "budgets": {
+        "daily": {
+          "softUsd": 2,
+          "hardUsd": 6
+        },
+        "monthly": {
+          "softUsd": 10,
+          "hardUsd": 25
+        }
+      },
+      "onePassword": {
+        "item": "streambot-voice-llm-gateway",
+        "field": "LLM_GATEWAY_API_KEY"
+      }
+    },
+    {
+      "name": "streambot-curators",
+      "workload": "streambot-curators",
+      "owner": "jerred",
+      "description": "Streambot: radio and TV curation",
+      "providers": ["openai"],
+      "models": ["gpt-6-luna", "gpt-6.1-sol"],
+      "rpmLimit": 20,
+      "tpmLimit": 80000,
+      "budgets": {
+        "daily": {
+          "softUsd": 0.5,
+          "hardUsd": 2
+        },
+        "monthly": {
+          "softUsd": 4,
+          "hardUsd": 10
+        }
+      },
+      "onePassword": {
+        "item": "streambot-curators-llm-gateway",
+        "field": "LLM_GATEWAY_API_KEY"
+      }
+    },
+    {
+      "name": "tasknotes-server",
+      "workload": "tasknotes-server",
+      "owner": "jerred",
+      "description": "TaskNotes server: voice note transcription and analysis",
+      "providers": ["openai"],
+      "models": [
+        "gpt-4o-mini-transcribe",
+        "gpt-5.4-mini",
+        "gpt-6-luna",
+        "gpt-6.1-sol"
+      ],
+      "rpmLimit": 30,
+      "tpmLimit": 100000,
+      "budgets": {
+        "daily": {
+          "softUsd": 0.5,
+          "hardUsd": 2
+        },
+        "monthly": {
+          "softUsd": 3,
+          "hardUsd": 10
+        }
+      },
+      "onePassword": {
+        "item": "tasknotes-server-llm-gateway",
+        "field": "LLM_GATEWAY_API_KEY"
+      }
+    },
+    {
+      "name": "ci-release-refiner",
+      "workload": "ci-release-refiner",
+      "owner": "jerred",
+      "description": "Woodpecker release step: Codex release notes",
+      "providers": ["openai"],
+      "models": ["gpt-5.6-luna", "gpt-6-luna", "gpt-6.1-sol"],
+      "rpmLimit": 30,
+      "tpmLimit": 200000,
+      "budgets": {
+        "daily": {
+          "softUsd": 2,
+          "hardUsd": 5
+        },
+        "monthly": {
+          "softUsd": 10,
+          "hardUsd": 25
+        }
+      },
+      "onePassword": {
+        "item": "ok5jtcwiepufovl727idznvbyq",
+        "field": "LLM_GATEWAY_API_KEY"
+      },
+      "cutoverBlocker": "806k tokens in a minute were measured, above this TPM limit"
+    },
+    {
+      "name": "hermes",
+      "workload": "hermes",
+      "owner": "jerred",
+      "description": "Hermes assistant hosts: chat and voice",
+      "providers": ["openai", "anthropic", "google"],
+      "models": [
+        "gpt-6*",
+        "gpt-5.4-nano",
+        "gpt-4o-mini-tts",
+        "whisper-1",
+        "claude-*",
+        "gemini-*"
+      ],
+      "rpmLimit": 60,
+      "tpmLimit": 250000,
+      "budgets": {
+        "daily": {
+          "softUsd": 5,
+          "hardUsd": 15
+        },
+        "monthly": {
+          "softUsd": 40,
+          "hardUsd": 80
+        }
+      },
+      "onePassword": {
+        "item": "hermes-llm-gateway",
+        "field": "LLM_GATEWAY_API_KEY"
+      },
+      "cutoverBlocker": "788k tokens in a minute were measured, above this TPM limit"
+    },
+    {
+      "name": "herdr-naming",
+      "workload": "herdr-naming",
+      "owner": "jerred",
+      "description": "Herdr on every workstation: worktree names",
+      "providers": ["openai"],
+      "models": ["gpt-6-luna", "gpt-5.6-luna"],
+      "rpmLimit": 30,
+      "tpmLimit": 50000,
+      "budgets": {
+        "daily": {
+          "softUsd": 0.25,
+          "hardUsd": 1
+        },
+        "monthly": {
+          "softUsd": 2,
+          "hardUsd": 5
+        }
+      },
+      "onePassword": {
+        "item": "herdr-naming-llm-gateway",
+        "field": "LLM_GATEWAY_API_KEY"
+      }
+    },
+    {
+      "name": "monarch",
+      "workload": "monarch",
+      "owner": "jerred",
+      "description": "Monarch transaction categorizer, run locally",
+      "providers": ["openai"],
+      "models": ["gpt-6-luna", "gpt-6.1-sol", "gpt-6.1-terra"],
+      "rpmLimit": 30,
+      "tpmLimit": 100000,
+      "budgets": {
+        "daily": {
+          "softUsd": 0.5,
+          "hardUsd": 2
+        },
+        "monthly": {
+          "softUsd": 3,
+          "hardUsd": 8
+        }
+      },
+      "onePassword": {
+        "item": "monarch-llm-gateway",
+        "field": "LLM_GATEWAY_API_KEY"
+      }
+    },
+    {
+      "name": "mc-harness",
+      "workload": "mc-harness",
+      "owner": "jerred",
+      "description": "Minecraft build judge, run locally",
+      "providers": ["openai", "anthropic", "google"],
+      "models": ["gpt-6*", "claude-sonnet-5*", "gemini-*"],
+      "rpmLimit": 30,
+      "tpmLimit": 150000,
+      "budgets": {
+        "daily": {
+          "softUsd": 2,
+          "hardUsd": 6
+        },
+        "monthly": {
+          "softUsd": 10,
+          "hardUsd": 25
+        }
+      },
+      "onePassword": {
+        "item": "mc-harness-llm-gateway",
+        "field": "LLM_GATEWAY_API_KEY"
+      }
+    },
+    {
+      "name": "pr-fleet",
+      "workload": "pr-fleet",
+      "owner": "jerred",
+      "description": "PR fleet controller, run locally",
+      "providers": ["openai"],
+      "models": ["gpt-6-luna", "gpt-6.1-sol"],
+      "rpmLimit": 30,
+      "tpmLimit": 100000,
+      "budgets": {
+        "daily": {
+          "softUsd": 1,
+          "hardUsd": 3
+        },
+        "monthly": {
+          "softUsd": 5,
+          "hardUsd": 12
+        }
+      },
+      "onePassword": {
+        "item": "pr-fleet-llm-gateway",
+        "field": "LLM_GATEWAY_API_KEY"
+      }
+    },
+    {
+      "name": "developer",
+      "workload": "developer",
+      "owner": "jerred",
+      "description": "Interactive and one-off use from a workstation",
+      "providers": ["openai", "anthropic", "google", "groq"],
+      "models": "all",
+      "rpmLimit": 60,
+      "tpmLimit": 300000,
+      "budgets": {
+        "daily": {
+          "softUsd": 5,
+          "hardUsd": 15
+        },
+        "monthly": {
+          "softUsd": 25,
+          "hardUsd": 60
+        }
+      },
+      "onePassword": {
+        "item": "developer-llm-gateway",
+        "field": "LLM_GATEWAY_API_KEY"
+      }
+    }
+  ]
+}

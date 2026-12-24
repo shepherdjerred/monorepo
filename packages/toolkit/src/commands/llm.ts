@@ -1,4 +1,5 @@
 import { parseArgs } from "node:util";
+import { handleKeys } from "#commands/llm-keys.ts";
 import { handleQuotas } from "#commands/llm-quotas.ts";
 import {
   reportFleetHeartbeat,
@@ -35,6 +36,7 @@ Usage:
   toolkit llm proxy status [--json]
   toolkit llm quotas list --json
   toolkit llm quotas push-grok
+  toolkit llm keys [plan|reconcile] [--help]
 
 Supported CLIs:
   claude, codex, grok (alias: agent), agy, muse, ant, browser-use
@@ -364,7 +366,11 @@ export async function handleLlmCommand(
     await handleQuotas(args, deps, LLM_HELP);
     return;
   }
+  if (subcommand === "keys") {
+    await handleKeys(args, deps);
+    return;
+  }
   throw new Error(
-    `Unknown llm subcommand "${subcommand}". Expected proxy or quotas.`,
+    `Unknown llm subcommand "${subcommand}". Expected proxy, quotas or keys.`,
   );
 }

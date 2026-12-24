@@ -33,6 +33,12 @@ stdin on macOS).
 
 ## 1. Rotate an `llm-gateway` virtual key
 
+A workload's first key is not a rotation. Declare it in `packages/llm-policy`
+and run `toolkit llm keys reconcile --only <name>`, which also stores the secret
+in 1Password. A replacement made with the
+steps below has a different name, so `toolkit llm keys plan` lists it as not
+declared. Do not run `reconcile --prune` while it is in use.
+
 1. Issue a replacement virtual key with the same `workload`, `owner`, provider
    allowlist, model allowlist, and RPM/TPM limits, using either method:
    - **Hub UI:** Open `https://hub.tailnet-1a49.ts.net/llm/policies`, fill out
