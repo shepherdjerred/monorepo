@@ -76,10 +76,16 @@ export async function readMergeMetricsSnapshot(
           (
             SELECT GREATEST(
               0,
-              EXTRACT(EPOCH FROM (clock_timestamp() - MIN((snapshot->>'createdAt')::timestamptz)))
+              EXTRACT(EPOCH FROM (clock_timestamp() - MIN(attempt_start.queued_at)))
             )
-            FROM merge_batches
-            WHERE state IN ('queued', 'checking', 'ready')
+            FROM merge_batches AS batch
+            CROSS JOIN LATERAL (
+              SELECT MIN(event.recorded_at) AS queued_at
+              FROM merge_events AS event
+              WHERE event.batch_id = batch.id
+                AND event.attempt = (batch.snapshot->>'attempt')::int
+            ) AS attempt_start
+            WHERE batch.state IN ('queued', 'checking', 'ready')
           ),
           0
         )::double precision AS oldest_queued_age_seconds,
@@ -212,7 +218,7 @@ export function renderMergeMetrics(snapshot: MergeMetricsSnapshot): string {
       (state) =>
         `merge_queue_batches{state=${JSON.stringify(state)}} ${String(snapshot.batchesByState[state])}`,
     ),
-    "# HELP merge_queue_oldest_queued_age_seconds Age in seconds of the oldest waiting Merge Queue batch (0 when none queued)",
+    "# HELP merge_queue_oldest_queued_age_seconds Seconds since the oldest waiting Merge Queue batch was submitted or last retried (0 when none queued)",
     "# TYPE merge_queue_oldest_queued_age_seconds gauge",
     `merge_queue_oldest_queued_age_seconds ${String(snapshot.oldestQueuedAgeSeconds)}`,
     "# HELP merge_train_active_count Number of active Merge Trains by state",
