@@ -5,12 +5,13 @@
   "scripts": {
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run scripts/spaghetti.test.ts",
     "test:coverage": "bun --no-install --bun vitest --config ../../vitest.config.ts run --coverage.reporter=text --coverage.reporter=lcovonly --coverage.reportsDirectory=coverage --coverage scripts/spaghetti.test.ts --coverage.thresholds.lines=90 --coverage.thresholds.functions=90 --coverage.thresholds.statements=90",
-    "lint": "oxlint-run . --disable-nested-config",
+    "lint": "oxlint-run . --disable-nested-config && check-architecture",
     "typecheck": "bun --no-install run tsrs --noEmit",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts",
     "build:spaghetti": "bun scripts/build-spaghetti.ts"
   },
   "devDependencies": {
+    "@shepherdjerred/architecture": "workspace:*",
     "@shepherdjerred/oxlint-config": "workspace:*",
     "@types/bun": "1.4.5",
     "typescript": "^6.0.3",

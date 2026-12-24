@@ -12,7 +12,7 @@
     "build:local": "mise exec rust sccache -- cargo build --workspace --all-targets --locked",
     "typecheck": "mise exec rust sccache -- cargo check --workspace --all-targets --locked && bun --no-install run tsrs --noEmit",
     "test:local": "mise exec rust sccache -- cargo test --workspace --locked && bun --no-install --bun vitest --config ../../vitest.config.ts run scripts",
-    "lint": "mise exec rust sccache -- cargo fmt --all -- --check && mise exec rust sccache -- cargo clippy --workspace --all-targets --locked -- -D warnings && oxlint-run .",
+    "lint": "mise exec rust sccache -- cargo fmt --all -- --check && mise exec rust sccache -- cargo clippy --workspace --all-targets --locked -- -D warnings && oxlint-run . && check-architecture",
     "package": "mise exec rust sccache cargo:cargo-packager -- cargo packager --release --packages glitter-boys-app",
     "release": "mise exec rust sccache cargo:cargo-packager bun -- bun scripts/with-publication-credentials.ts release.ts",
     "release:prepare": "mise exec rust sccache cargo:cargo-packager bun -- bun scripts/with-publication-credentials.ts release.ts --prepare-only",
@@ -27,6 +27,7 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@shepherdjerred/architecture": "workspace:*",
     "@shepherdjerred/oxlint-config": "workspace:*",
     "@tsconfig/node-lts": "^24.0.0",
     "@tsconfig/recommended": "^1.0.13",

@@ -5,6 +5,7 @@
   "type": "module",
   "description": "Native Windows Facet client over /api/v1/sync and SQLite",
   "devDependencies": {
+    "@shepherdjerred/architecture": "workspace:*",
     "@shepherdjerred/oxlint-config": "workspace:*",
     "@tsconfig/node-lts": "^24.0.0",
     "@tsconfig/recommended": "^1.0.13",
@@ -25,7 +26,7 @@
     "format": "bun scripts/dotnet.ts tool restore && bun scripts/dotnet.ts csharpier format src tests && bun scripts/xaml-format.ts",
     "format:check": "bun scripts/dotnet.ts tool restore && bun scripts/dotnet.ts csharpier check src tests && bun scripts/xaml-format.ts --check",
     "analysis": "bun run typecheck && bun scripts/quality-check.ts && bunx jscpd --config .jscpd.json --silent",
-    "lint": "bun run format:check && bun run analysis && oxlint-run .",
+    "lint": "bun run format:check && bun run analysis && oxlint-run . && check-architecture",
     "test": "bun run test:scripts && bun run test:unit && bun run test:integration",
     "test:scripts": "bun run generate && bun --no-install --bun vitest --config ../../vitest.config.ts run scripts",
     "test:unit": "bun scripts/test.ts unit",

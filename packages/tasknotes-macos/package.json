@@ -5,7 +5,7 @@
   "license": "GPL-3.0-only",
   "description": "Native macOS Facet app and shared Apple SwiftUI/SQLite3 sync libraries.",
   "scripts": {
-    "lint": "if [ -d /Applications/Xcode.app/Contents/Developer ]; then export DEVELOPER_DIR=\"${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}\"; fi; swiftlint lint --strict --quiet && ./ci/no-suppressions.sh && oxlint-run .",
+    "lint": "if [ -d /Applications/Xcode.app/Contents/Developer ]; then export DEVELOPER_DIR=\"${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}\"; fi; swiftlint lint --strict --quiet && ./ci/no-suppressions.sh && oxlint-run . && check-architecture",
     "typecheck": "bun --no-install run tsrs --noEmit",
     "mac:notices": "bun run scripts/generate-native-notices.ts",
     "mac:generate": "bun run mac:notices && xcodegen generate",
@@ -33,6 +33,7 @@
     "@shepherdjerred/native-release": "workspace:*"
   },
   "devDependencies": {
+    "@shepherdjerred/architecture": "workspace:*",
     "@shepherdjerred/oxlint-config": "workspace:*",
     "@shepherdjerred/swift-config": "workspace:*",
     "@tsconfig/node-lts": "^24.0.0",

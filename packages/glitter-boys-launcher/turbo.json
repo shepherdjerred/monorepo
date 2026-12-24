@@ -96,6 +96,7 @@
         "!target/**",
         "prerequisites.json",
         "release-profile.json",
+        "architecture.config.ts",
         "oxlint.config.ts",
         "tsconfig.json",
         "scripts/**",
