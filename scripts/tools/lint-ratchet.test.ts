@@ -93,8 +93,12 @@ function component(effects: number): string {
   ].join("\n");
 }
 
-/** The real binary and the built plugin on a fixture tree: the gate's negative fixtures. */
-describe("count pass", () => {
+/**
+ * The real binary and the built plugin on a fixture tree: the gate's negative
+ * fixtures. One test starts oxlint up to eight times, which passes the default
+ * 5 s limit on a busy CI node.
+ */
+describe("count pass", { timeout: 60_000 }, () => {
   let root = "";
   let baselinePath = "";
   const tracked = new Set<string>();
