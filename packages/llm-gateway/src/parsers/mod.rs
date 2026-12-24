@@ -5,6 +5,7 @@ pub mod codex;
 pub mod cursor;
 pub mod grok;
 pub mod muse;
+mod readable;
 
 use crate::catalog::{ModelCatalog, PricedCost};
 use crate::tls::strip_port;
@@ -91,6 +92,10 @@ pub fn reads_bodies(host: &str) -> bool {
 /// Dispatch an intercepted HTTP exchange to the matching provider parser.
 #[must_use]
 pub fn parse_http_exchange(exchange: &HttpExchange<'_>) -> ParsedExchange {
+    readable::parse_http_bodies(exchange, parse_readable)
+}
+
+fn parse_readable(exchange: &HttpExchange<'_>) -> ParsedExchange {
     match strip_port(exchange.host).to_ascii_lowercase().as_str() {
         "api.anthropic.com" => claude::parse_http(exchange),
         "chatgpt.com" => codex::parse_http(exchange),
@@ -157,7 +162,7 @@ pub(crate) fn price_subscription_usage<'a>(
 #[must_use]
 pub fn parse_ws_exchange(exchange: &WsExchange<'_>) -> ParsedExchange {
     match strip_port(exchange.host).to_ascii_lowercase().as_str() {
-        "chatgpt.com" => codex::parse_ws(exchange),
+        "chatgpt.com" => readable::parse_ws_frames(exchange, codex::parse_ws),
         _ => ParsedExchange::default(),
     }
 }
@@ -366,9 +371,9 @@ pub(crate) fn parse_json_or_null(body: &[u8]) -> serde_json::Value {
 }
 
 pub(crate) fn sse_events_to_json_array(
-    events: &[(Option<String>, serde_json::Value)],
+    events: Vec<(Option<String>, serde_json::Value)>,
 ) -> serde_json::Value {
-    serde_json::Value::Array(events.iter().map(|(_, v)| v.clone()).collect())
+    serde_json::Value::Array(events.into_iter().map(|(_, event)| event).collect())
 }
 
 pub(crate) fn strip_query(path: &str) -> &str {

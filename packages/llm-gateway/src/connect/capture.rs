@@ -1,37 +1,66 @@
 //! Copies intercepted bodies for the provider parsers while they stream past.
 
-use crate::body_scan::{BodyScanner, Document};
+use crate::body_scan::{AccountingFields, BodyScanner};
 use bytes::Bytes;
 use flate2::write::GzDecoder;
 use hyper::body::{Body, Frame, Incoming, SizeHint};
-use serde_json::{Map, Value};
 use std::collections::HashMap;
 use std::io::{self, Write};
 use std::pin::Pin;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::task::{Context, Poll};
+use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 
 const GZIP_MAGIC: u8 = 0x1f;
-/// Kinds of event kept from beyond the limit. Providers use fewer than five that carry usage.
-const MAX_LATER_EVENTS: usize = 8;
+/// Text held for all bodies that are being captured or wait to be parsed.
+const CAPTURE_BUDGET_BYTES: usize = 64 * 1024 * 1024;
+const SMALLEST_BUFFER_BYTES: usize = 4 * 1024;
+
+#[derive(Clone)]
+pub(super) struct CaptureBudget(Arc<Semaphore>);
+
+impl Default for CaptureBudget {
+    fn default() -> Self {
+        Self::new(CAPTURE_BUDGET_BYTES)
+    }
+}
+
+impl CaptureBudget {
+    pub(super) fn new(bytes: usize) -> Self {
+        Self(Arc::new(Semaphore::new(bytes / 1024)))
+    }
+
+    /// Room for `bytes` more, or `None` at once if there is none.
+    pub(super) fn hold(&self, bytes: usize) -> Option<OwnedSemaphorePermit> {
+        let kib = u32::try_from(bytes.div_ceil(1024)).ok()?;
+        Arc::clone(&self.0).try_acquire_many_owned(kib).ok()
+    }
+}
+
+/// A captured body, which counts towards the budget until it is dropped.
+#[derive(Default)]
+pub(super) struct Captured {
+    pub(super) bytes: Vec<u8>,
+    held: Option<OwnedSemaphorePermit>,
+}
 
 /// The start of a decoded body, and the accounting fields of whatever follows it.
 ///
 /// Usage usually comes last, so it would be lost if a long body were only cut off.
 struct Digest {
-    start: Vec<u8>,
+    start: Captured,
     max_bytes: usize,
+    budget: CaptureBudget,
     truncated: bool,
     /// `None` for a compression this gateway cannot read.
     scanner: Option<BodyScanner>,
-    later: Vec<Map<String, Value>>,
+    later: AccountingFields,
 }
 
 impl Digest {
     fn read(&mut self, bytes: &[u8]) {
-        let room = self.max_bytes.saturating_sub(self.start.len());
-        let (kept, rest) = bytes.split_at(room.min(bytes.len()));
-        self.start.extend_from_slice(kept);
+        let (kept, rest) = bytes.split_at(self.room_for(bytes.len()));
+        self.start.bytes.extend_from_slice(kept);
         self.scan(kept);
         if !rest.is_empty() {
             self.truncated = true;
@@ -39,59 +68,62 @@ impl Digest {
         }
     }
 
+    /// How many of `wanted` bytes can be kept, after growing the buffer if the budget allows.
+    fn room_for(&mut self, wanted: usize) -> usize {
+        let (length, capacity) = (self.start.bytes.len(), self.start.bytes.capacity());
+        let needed = length.saturating_add(wanted).min(self.max_bytes);
+        if needed > capacity {
+            let grown = needed
+                .max(capacity * 2)
+                .max(SMALLEST_BUFFER_BYTES)
+                .min(self.max_bytes);
+            if let Some(more) = self.budget.hold(grown - capacity) {
+                self.start.bytes.reserve_exact(grown - length);
+                match &mut self.start.held {
+                    Some(held) => held.merge(more),
+                    held => *held = Some(more),
+                }
+            } else {
+                // What is kept has to be a whole start, so nothing is added later either.
+                self.max_bytes = capacity;
+            }
+        }
+        wanted.min(self.max_bytes.saturating_sub(length))
+    }
+
     fn scan(&mut self, bytes: &[u8]) {
         let (truncated, later) = (self.truncated, &mut self.later);
         if let Some(scanner) = &mut self.scanner {
             scanner.feed(bytes, &mut |document, _| {
                 if truncated {
-                    keep(later, document);
+                    later.keep(document);
                 }
             });
         }
     }
 
     /// The whole body, or its start followed by the accounting fields of the rest.
-    fn finish(&mut self) -> Vec<u8> {
+    fn finish(&mut self) -> Captured {
         let mut body = std::mem::take(&mut self.start);
         let Some(scanner) = self.scanner.as_mut().filter(|_| self.truncated) else {
             return body;
         };
-        let later = &mut self.later;
-        scanner.finish(&mut |document, _| keep(later, document));
+        let mut later = std::mem::take(&mut self.later);
+        scanner.finish(&mut |document, _| later.keep(document));
         if later.is_empty() {
             return body;
         }
-        if !scanner.is_stream() {
-            // Half a JSON document cannot be read, so its fields replace it.
-            body.clear();
-            let fields = later.drain(..).flatten().collect();
-            body.extend_from_slice(Value::Object(fields).to_string().as_bytes());
+        if scanner.is_stream() {
+            let events = later.into_events();
+            body.bytes.reserve_exact(events.len());
+            body.bytes.extend_from_slice(&events);
             return body;
         }
-        for event in later.drain(..) {
-            // The blank line also ends the event that the limit cut in two.
-            body.extend_from_slice(b"\n\ndata: ");
-            body.extend_from_slice(Value::Object(event).to_string().as_bytes());
+        // Half a JSON document cannot be read, so its fields replace it.
+        Captured {
+            bytes: later.into_document(),
+            held: None,
         }
-        body.extend_from_slice(b"\n\n");
-        body
-    }
-}
-
-/// Keep the latest fields of each kind of event, marked as an extract.
-fn keep(later: &mut Vec<Map<String, Value>>, document: Document) {
-    let Value::Object(mut fields) = document.into_value() else {
-        return;
-    };
-    if fields.keys().all(|key| key == "type") {
-        return;
-    }
-    fields.insert("truncated".to_owned(), Value::Bool(true));
-    let kind = fields.get("type");
-    if let Some(known) = later.iter_mut().find(|event| event.get("type") == kind) {
-        known.extend(fields);
-    } else if later.len() < MAX_LATER_EVENTS {
-        later.push(fields);
     }
 }
 
@@ -123,7 +155,11 @@ impl BodyCapture {
         Arc::new(Mutex::new(Self(Reader::Off)))
     }
 
-    pub(super) fn new(headers: &HashMap<String, String>, max_bytes: usize) -> Shared {
+    pub(super) fn new(
+        headers: &HashMap<String, String>,
+        max_bytes: usize,
+        budget: &CaptureBudget,
+    ) -> Shared {
         let content_type = headers.get("content-type").map(|v| v.to_ascii_lowercase());
         let encoding = headers
             .get("content-encoding")
@@ -131,12 +167,13 @@ impl BodyCapture {
         let encoding = encoding.as_deref().unwrap_or_default();
         let readable = matches!(encoding, "" | "identity") || encoding.contains("gzip");
         let digest = Digest {
-            start: Vec::new(),
+            start: Captured::default(),
             max_bytes,
+            budget: budget.clone(),
             truncated: false,
             scanner: readable
                 .then(|| BodyScanner::new(content_type.as_deref().unwrap_or_default())),
-            later: Vec::new(),
+            later: AccountingFields::default(),
         };
         let reader = if encoding.contains("gzip") {
             Reader::Waiting(digest)
@@ -177,18 +214,14 @@ impl BodyCapture {
             Reader::Waiting(digest) | Reader::Plain(digest) => digest,
             Reader::Gzip(decoder) => decoder.get_ref(),
         };
-        digest.start.capacity()
+        digest.start.bytes.capacity()
             + digest.scanner.as_ref().map_or(0, BodyScanner::heap_bytes)
-            + digest
-                .later
-                .iter()
-                .map(crate::body_scan::map_heap_bytes)
-                .sum::<usize>()
+            + digest.later.heap_bytes()
     }
 
-    pub(super) fn finish(&mut self) -> Vec<u8> {
+    pub(super) fn finish(&mut self) -> Captured {
         match &mut self.0 {
-            Reader::Off => Vec::new(),
+            Reader::Off => Captured::default(),
             Reader::Waiting(digest) | Reader::Plain(digest) => digest.finish(),
             Reader::Gzip(decoder) => {
                 // A client can leave before the end, and what arrived until then still counts.
@@ -201,14 +234,14 @@ impl BodyCapture {
 
 pub(super) type Shared = Arc<Mutex<BodyCapture>>;
 
-pub(super) fn finish(capture: &Shared) -> Vec<u8> {
+pub(super) fn finish(capture: &Shared) -> Captured {
     capture
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
         .finish()
 }
 
-type CompletionFn = Box<dyn FnOnce(Vec<u8>) + Send + Sync>;
+type CompletionFn = Box<dyn FnOnce(Captured) + Send + Sync>;
 
 /// Passes a body on unchanged and captures it on the way.
 pub(super) struct TeeBody {

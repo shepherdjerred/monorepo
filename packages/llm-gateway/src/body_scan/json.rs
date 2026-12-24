@@ -5,12 +5,13 @@
 //! everything else, so its memory does not depend on the size of the body. It does not
 //! validate: malformed input yields missing fields, never an error.
 
+use crate::body_scan::json_memory::structure_bytes;
 use memchr::memchr2;
 use serde_json::{Map, Value};
 
-/// Largest single field kept. Usage objects are well under 1 KiB. Parsed JSON can take over 30
-/// times the memory of its text, so this also decides how much a hostile body can hold.
-pub(crate) const MAX_FIELD_BYTES: usize = 8 * 1024;
+/// Largest single field kept. Usage objects are well under 1 KiB.
+const MAX_FIELD_BYTES: usize = 8 * 1024;
+const MAX_FIELD_STRUCTURE_BYTES: usize = 64 * 1024;
 const MAX_KEY_BYTES: usize = 32;
 const MAX_DEPTH: usize = 128;
 
@@ -332,6 +333,7 @@ impl JsonScanner {
             return;
         };
         if !capture.overflowed
+            && structure_bytes(&capture.bytes) <= MAX_FIELD_STRUCTURE_BYTES
             && let Ok(value) = serde_json::from_slice(&capture.bytes)
         {
             self.document.insert(capture.role, capture.key, value);
@@ -424,23 +426,9 @@ fn known_key(raw: &[u8]) -> Option<&'static str> {
     .find(|known| known.as_bytes() == raw)
 }
 
-/// An estimate: map entries are counted without the map's own overhead.
 #[cfg(test)]
 pub(crate) fn map_heap_bytes(map: &Map<String, Value>) -> usize {
-    fn value_heap_bytes(value: &Value) -> usize {
-        match value {
-            Value::String(text) => text.capacity(),
-            Value::Array(items) => {
-                items.capacity() * size_of::<Value>()
-                    + items.iter().map(value_heap_bytes).sum::<usize>()
-            }
-            Value::Object(fields) => map_heap_bytes(fields),
-            Value::Null | Value::Bool(_) | Value::Number(_) => 0,
-        }
-    }
-    map.iter()
-        .map(|(key, value)| size_of::<(String, Value)>() + key.capacity() + value_heap_bytes(value))
-        .sum()
+    crate::body_scan::json_memory::value_bytes(&Value::Object(map.clone()))
 }
 
 #[cfg(test)]
