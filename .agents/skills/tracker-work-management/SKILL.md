@@ -57,7 +57,7 @@ toolkit tracker issue list --team AI --limit all --json
 Search the `AI` team before creating an issue. Create every agent-generated
 issue in `AI`; assign a project matching the owning package (`ci-verification`,
 `the-storm`, `toolkit`, etc., reserving `developer-experience` for harnesses,
-Herdr, PinchTab, dotfiles, and worktrees). `SJ` is human-only; update an `SJ`
+Herdr, the local browser, dotfiles, and worktrees). `SJ` is human-only; update an `SJ`
 issue only when the task explicitly identifies it. Read the issue, comments,
 relationships, and project before editing it.
 
@@ -129,7 +129,7 @@ model metadata automatically (no legacy `+1 hit again` comments).
 
 Create one issue per distinct problem only when no match exists, routing
 `--project` to the owning package (`developer-experience` only for harnesses,
-Herdr, PinchTab, dotfiles, or worktrees):
+Herdr, the local browser, dotfiles, or worktrees):
 
 ```bash
 toolkit tracker issue create --team AI --project <owning-project> --kind improvement --urgency <high|medium|low> --impact <high|medium|low> --effort <xs|s|m|l|xl> --title "<surface>: <what breaks>" --description-file <path>

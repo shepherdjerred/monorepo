@@ -45,9 +45,9 @@ Search and metadata remain ordinary HTTP requests.
 A dedicated persistent browser profile performs download preparation and authorization.
 Only a validated CDN URL leaves the browser; its cookies and preparation ticket stay inside Chrome.
 
-The [PinchTab deployment](https://github.com/shepherdjerred/monorepo/blob/main/packages/homelab/src/cdk8s/src/resources/pinchtab/index.ts)
+The [browser deployment](https://github.com/shepherdjerred/monorepo/blob/main/packages/homelab/src/cdk8s/src/resources/browser/index.ts)
 retains its browser firewall and checks that Chrome is running before reporting readiness.
-The [browser network policy](https://github.com/shepherdjerred/monorepo/blob/main/packages/homelab/src/cdk8s/src/cdk8s-charts/pinchtab.ts)
+The [browser network policy](https://github.com/shepherdjerred/monorepo/blob/main/packages/homelab/src/cdk8s/src/resources/browser/network-policy.ts)
 permits Bazarr as an explicit consumer.
 Interactive challenges and source failures throttle the provider and leave the gap wanted.
 There is no automated CAPTCHA solver.

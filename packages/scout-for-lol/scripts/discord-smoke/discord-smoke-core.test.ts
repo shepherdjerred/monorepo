@@ -15,7 +15,7 @@ const fixture = DiscordSmokeFixtureSchema.parse({
   invokingUserId: "1515150733660520496",
   guildId: "100000000000000001",
   channelId: "100000000000000002",
-  pinchTabProfile: "scout-discord-smoke",
+  browserProfile: "scout-discord-smoke",
 });
 
 function response(body: unknown): Response {
@@ -58,16 +58,16 @@ test("preflight validates both identities, guild/channel access, app, and profil
       ),
     );
   });
-  const verifyPinchTabProfile = vi.fn(() => Promise.resolve());
+  const verifyBrowserProfile = vi.fn(() => Promise.resolve());
 
   await preflightDiscordSmoke(
     fixture,
     { DISCORD_BOT_TOKEN: "bot", DISCORD_USER_TOKEN: "user" },
-    { fetch: fetcher, verifyPinchTabProfile },
+    { fetch: fetcher, verifyBrowserProfile },
   );
 
   expect(fetcher).toHaveBeenCalledTimes(7);
-  expect(verifyPinchTabProfile).toHaveBeenCalledWith(
+  expect(verifyBrowserProfile).toHaveBeenCalledWith(
     "scout-discord-smoke",
     fixture.guildId,
     fixture.channelId,
@@ -76,7 +76,7 @@ test("preflight validates both identities, guild/channel access, app, and profil
 
 test("preflight refuses missing credentials before network or browser work", async () => {
   const fetcher = vi.fn(fetch);
-  const verifyPinchTabProfile = vi.fn(() => Promise.resolve());
+  const verifyBrowserProfile = vi.fn(() => Promise.resolve());
 
   await expect(
     preflightDiscordSmoke(
@@ -84,12 +84,12 @@ test("preflight refuses missing credentials before network or browser work", asy
       {},
       {
         fetch: fetcher,
-        verifyPinchTabProfile,
+        verifyBrowserProfile,
       },
     ),
   ).rejects.toThrow("DISCORD_BOT_TOKEN");
   expect(fetcher).not.toHaveBeenCalled();
-  expect(verifyPinchTabProfile).not.toHaveBeenCalled();
+  expect(verifyBrowserProfile).not.toHaveBeenCalled();
 });
 
 describe("invocation guard", () => {

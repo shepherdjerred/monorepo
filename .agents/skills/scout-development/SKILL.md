@@ -43,7 +43,7 @@ bun run --filter='./packages/scout-for-lol' dev:login  # prints a signed session
   approval), ensures the local
   dev Postgres, applies migrations, and serves the SPA. It defaults to
   `SCOUT_DEV_AUTH_MODE=dev-login`, so no real Discord login is needed; open the
-  `dev:login` URL with PinchTab.
+  `dev:login` URL with `toolkit browser`.
 - It copies the machine-wide lake seed in automatically. `dev:seed` only builds
   or refreshes that seed, and Explore reads the lake rather than the database.
 - The default boot leaves the BETA Discord gateway alone and runs the
@@ -76,15 +76,17 @@ the SPA behind `dev:web`, `frontend` and `docs-site` are Astro, and
 
 Verify UI changes in the browser rather than from source, and keep the
 screenshot or recording in an isolated per-agent temp directory (never share
-fixed `/tmp/*` or root scratchpad paths across parallel subagents; scope
-`PINCHTAB_SESSION` and close opened tabs when driving PinchTab directly):
+fixed `/tmp/*` or root scratchpad paths across parallel subagents; create
+your own session and revoke it when driving `toolkit browser` directly):
 
 ```bash
 SCRATCH="$(mktemp -d "${TMPDIR:-/tmp}/scout-XXXXXX")"
 toolkit screenshot scout-app /app/ --out "$SCRATCH/scout-app.png"
-# Or against your own isolated dev:web port with a scoped PinchTab session:
-PINCHTAB_SESSION="$SES" pinchtab nav "http://localhost:${WEB_PORT}/app/"
-PINCHTAB_SESSION="$SES" pinchtab screenshot -o "$SCRATCH/scout-app.png"
+# Or against your own isolated dev:web port in a session of your own:
+SES="$(toolkit browser session create --json | jq -r .id)"
+TAB="$(toolkit browser open "http://localhost:${WEB_PORT}/app/" --session "$SES" --json | jq -r .id)"
+toolkit browser screenshot --tab "$TAB" -o "$SCRATCH/scout-app.png"
+toolkit browser session revoke "$SES"
 ```
 
 Run focused tasks for only the affected Scout workspaces, then the relevant

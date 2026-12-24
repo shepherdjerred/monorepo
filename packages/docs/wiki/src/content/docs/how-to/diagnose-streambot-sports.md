@@ -11,7 +11,7 @@ Inspect Streambot and its shared browser:
 
 ```bash
 kubectl get pods -n media -l app=streambot
-kubectl get pods -n pinchtab
+kubectl get pods -n browser
 toolkit argocd app get media
 ```
 
@@ -50,10 +50,12 @@ Stop the harness after collecting the result and verify it leaves the voice chan
 
 ## 4. Check browser capability failures
 
-For `network_intercept_disabled`, compare the deployed browser configuration with the
-[declared PinchTab configuration](https://github.com/shepherdjerred/monorepo/blob/main/packages/homelab/src/cdk8s/src/resources/pinchtab/index.ts).
-Response inspection is a shared daemon capability, including for its other authenticated clients.
-Reconcile configuration through GitOps rather than editing the live browser dashboard.
+Streambot reads provider responses through the `streambot` profile of the shared browser service.
+"Sports browser is not configured" in the logs means the pod has no browser address or token.
+For an HTTP 401 or 403 from the browser, compare the pod's settings with the
+[declared Streambot configuration](https://github.com/shepherdjerred/monorepo/blob/main/packages/homelab/src/cdk8s/src/resources/streambot/streambot.ts)
+and the [browser client scopes](https://github.com/shepherdjerred/monorepo/blob/main/packages/browser/src/security/policy.ts).
+Reconcile configuration through GitOps rather than editing the live service.
 Do not disable its firewall or content scanning to inspect a failed source.
 
 ## Related

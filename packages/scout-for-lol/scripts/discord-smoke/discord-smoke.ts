@@ -8,7 +8,7 @@ import {
   ensureTestTemplate,
   sweepStaleTestDatabases,
 } from "@scout-for-lol/backend/testing/test-template.ts";
-import { verifyPinchTabProfile } from "./discord-smoke-browser.ts";
+import { verifyBrowserProfile } from "./discord-smoke-browser.ts";
 import {
   type DiscordSmokeFixture,
   type DiscordSmokeManifest,
@@ -144,7 +144,7 @@ async function loadPreflightFixture(): Promise<DiscordSmokeFixture> {
   const fixture = await loadDiscordSmokeFixture(FIXTURE_PATH);
   await preflightDiscordSmoke(fixture, Bun.env, {
     fetch,
-    verifyPinchTabProfile,
+    verifyBrowserProfile,
   });
   return fixture;
 }

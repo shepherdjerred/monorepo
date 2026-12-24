@@ -40,7 +40,7 @@ function requiredArg(name: string): string {
 }
 
 // Sampling knobs must be finite and positive. Number() otherwise accepts 0, -1,
-// "foo" (NaN), and "Infinity": a non-positive interval hammers PinchTab as fast
+// "foo" (NaN), and "Infinity": a non-positive interval hammers the browser as fast
 // as requests complete, and an infinite/NaN duration either never terminates or
 // dies later with the misleading "no samples collected" error. Fail up front.
 function positiveFiniteArg(name: string, fallback: number): number {
@@ -135,7 +135,7 @@ const HOOK = `(() => {
 })()`;
 
 // One poll tick: kick an async getStats() into globalThis.__vsLast and return
-// the PREVIOUS completed sample (PinchTab's evaluate is synchronous-only, so
+// the PREVIOUS completed sample (the page function returns without waiting, so
 // each call collects the sample the prior call scheduled — INTERVAL_MS stale,
 // with its own page-side Date.now() stamp).
 const POLL = `(() => {
@@ -304,7 +304,7 @@ if (RELOAD) {
   // A genuine reload tears down the evaluation context, so this evaluate can
   // reject even though the reload succeeded. Capture any error but DON'T treat
   // it as success — the fresh-realm hook below is the independent oracle. An
-  // HTTP/auth/network/PinchTab failure that prevents navigation is caught there.
+  // network or browser failure that prevents navigation is caught there.
   let reloadError: unknown;
   try {
     await evaluate("location.reload() ?? 'reloading'");
@@ -324,7 +324,7 @@ if (RELOAD) {
         : ` reload error: ${reloadError instanceof Error ? reloadError.message : JSON.stringify(reloadError)}`;
     throw new Error(
       `--reload did not navigate the tab (hook returned ${JSON.stringify(reHookResult)}); ` +
-        "the existing peer is still uncaptured. Check the PinchTab tab id, token, and connectivity." +
+        "the existing peer is still uncaptured. Check the browser tab id and `toolkit browser daemon status`." +
         reloadDetail,
     );
   }

@@ -7,7 +7,7 @@
 - Map every workspace in `packages/README.md` to one unambiguous project slug.
 - Never archive or repurpose a project that holds `SJ` issues (`continuous-ops`,
   `hermes`, etc.) without explicit authorization.
-- Keep `developer-experience` narrow (agent harnesses, Herdr, PinchTab,
+- Keep `developer-experience` narrow (agent harnesses, Herdr, local browser,
   dotfiles, worktree lifecycle, local host ergonomics) — route CI, Toolkit,
   The Storm/`mc-harness`, Ops Consoles, Websites, and AI Platform issues to
   their owning projects.

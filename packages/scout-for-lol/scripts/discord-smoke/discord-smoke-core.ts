@@ -12,7 +12,7 @@ export const DiscordSmokeFixtureSchema = z.object({
   invokingUserId: z.literal(DERREJ_USER_ID),
   guildId: SnowflakeSchema,
   channelId: SnowflakeSchema,
-  pinchTabProfile: z.literal("scout-discord-smoke"),
+  browserProfile: z.literal("scout-discord-smoke"),
 });
 export type DiscordSmokeFixture = z.infer<typeof DiscordSmokeFixtureSchema>;
 
@@ -58,7 +58,7 @@ export type DiscordSmokePreflightDependencies = {
     input: string | URL | Request,
     init?: RequestInit,
   ) => Promise<Response>;
-  readonly verifyPinchTabProfile: (
+  readonly verifyBrowserProfile: (
     profileName: string,
     guildId: string,
     channelId: string,
@@ -224,8 +224,8 @@ export async function preflightDiscordSmoke(
       `Discord bot token belongs to application ${application.id}, expected ${fixture.applicationId}`,
     );
   }
-  await dependencies.verifyPinchTabProfile(
-    fixture.pinchTabProfile,
+  await dependencies.verifyBrowserProfile(
+    fixture.browserProfile,
     fixture.guildId,
     fixture.channelId,
   );

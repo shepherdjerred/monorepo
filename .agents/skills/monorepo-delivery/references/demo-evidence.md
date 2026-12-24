@@ -4,9 +4,10 @@ Capture `before` from `main` first (before editing, from a `main` worktree, or
 `git stash`) with the same route, viewport, and input as `after`.
 
 - **Existing UI / page / layout:** `| Before | After |` table of screenshots
-  (`toolkit screenshot <package> [route]` or isolated `PINCHTAB_SESSION`
-  `pinchtab screenshot -o <file>`, closing tabs when done), plus a short
-  `.mp4`/`.webm` (`pinchtab record`) when an interaction, sheet, form, or
+  (`toolkit screenshot <package> [route]` or an isolated session with
+  `toolkit browser screenshot --tab <id> -o <file>`, revoked when done), plus a
+  short `.webm` (`toolkit browser session create --record-video`, then
+  `toolkit browser record save`) when an interaction, sheet, form, or
   transition changed.
 - **New UI / responsive / static site / report:** key states (populated,
   empty, error/edge; desktop + mobile when layout matters) or a

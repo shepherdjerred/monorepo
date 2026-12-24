@@ -189,7 +189,7 @@ bun run e2e:driver-feed --live --fps 60
 # Media / deployment harnesses:
 bun run e2e:audio             # Go-Live audio: synthetic sine by default; --rom for real end-to-end
 bun run e2e:driver-feed       # driver-feed chain vs real ffmpeg (synthetic frames; --live for real)
-bun run e2e:viewer-stats      # receive-side WebRTC stats from a PinchTab Discord viewer tab
+bun run e2e:viewer-stats      # receive-side WebRTC stats from a `toolkit browser` Discord viewer tab
 bun run smoke                 # run the real container entrypoint (CI image smoke)
 ```
 

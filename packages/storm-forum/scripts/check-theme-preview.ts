@@ -5,61 +5,59 @@ import { z } from "zod";
 import { themeCatalog } from "@shepherdjerred/storm-theme";
 
 // Drive the real native chooser in a disposable local preview, never a deployed forum.
+// Pass a tab from `toolkit browser open http://127.0.0.1:18796/ --json`.
 const tab = z
   .string()
-  .regex(/^[A-F0-9]+$/)
+  .regex(/^tab_[\w-]+$/)
   .parse(Bun.argv[2]);
 const output = z.string().min(1).parse(Bun.argv[3]);
 const modes =
   Bun.argv[4] === undefined
     ? (["light", "dark"] as const)
     : [z.enum(["light", "dark"]).parse(Bun.argv[4])];
-const configPath = z.string().min(1).parse(Bun.env["PINCHTAB_CONFIG"]);
-const browserConfig = z
-  .object({
-    server: z.object({
-      port: z.string().regex(/^\d+$/),
-      token: z.string().min(1),
-    }),
-  })
-  .parse(await Bun.file(configPath).json());
-const server = `http://127.0.0.1:${browserConfig.server.port}`;
 const origin = "http://127.0.0.1:18796";
-async function browserRequest(endpoint: string, body?: unknown) {
-  const response = await fetch(`${server}${endpoint}`, {
-    method: body === undefined ? "GET" : "POST",
-    headers: {
-      authorization: `Bearer ${browserConfig.server.token}`,
-      "content-type": "application/json",
-    },
-    body: body === undefined ? undefined : JSON.stringify(body),
-    signal: AbortSignal.timeout(30_000),
-  });
-  assert.equal(response.status, 200, `PinchTab failed: ${endpoint}`);
-  return response;
+async function browser(command: string, ...args: readonly string[]) {
+  const child = Bun.spawn(
+    ["toolkit", "browser", command, "--tab", tab, ...args, "--json"],
+    { stdout: "pipe", stderr: "pipe", timeout: 30_000, windowsHide: true },
+  );
+  const [stdout, stderr, exitCode] = await Promise.all([
+    new Response(child.stdout).text(),
+    new Response(child.stderr).text(),
+    child.exited,
+  ]);
+  assert.equal(exitCode, 0, `toolkit browser ${command} failed: ${stderr}`);
+  const parsed: unknown = JSON.parse(stdout);
+  return parsed;
+}
+async function evaluate(expression: string) {
+  return z
+    .object({ result: z.unknown() })
+    .parse(await browser("eval", expression)).result;
 }
 async function navigate(url: string) {
-  const response = await browserRequest(`/tabs/${tab}/navigate`, { url });
-  return response.json();
+  await browser("nav", url);
 }
-async function action(body: {
-  kind: "check" | "select" | "click";
-  selector: string;
-  value?: string;
-  submit?: boolean;
-}) {
-  const response = await browserRequest(`/tabs/${tab}/action`, body);
-  z.object({ success: z.literal(true) }).parse(await response.json());
+async function submit(selector: string) {
+  await evaluate("window.stormSubmitPending = true");
+  await browser("click", `css:${selector}`);
+  // The click returns before the form post finishes; a new document clears the mark.
+  const deadline = Date.now() + 30_000;
+  while (
+    (await evaluate(
+      "window.stormSubmitPending !== true && document.readyState === 'complete'",
+    )) !== true
+  ) {
+    assert.ok(Date.now() < deadline, "The chooser form was never submitted");
+    await Bun.sleep(100);
+  }
 }
 async function viewport(width: number, height: number) {
-  const response = await browserRequest("/emulation/viewport", {
-    tabId: tab,
-    width,
-    height,
-    deviceScaleFactor: 1,
-    mobile: false,
-  });
-  z.object({ status: z.literal("applied") }).parse(await response.json());
+  await browser(
+    "emulation",
+    "--viewport",
+    `${String(width)}x${String(height)}`,
+  );
 }
 const RenderSchema = z.object({
   origin: z.literal(origin),
@@ -72,8 +70,8 @@ const RenderSchema = z.object({
   errors: z.boolean(),
 });
 async function renderState() {
-  const response = await browserRequest(`/tabs/${tab}/evaluate`, {
-    expression: `({
+  return RenderSchema.parse(
+    await evaluate(`({
     origin:location.origin,
     nav:getComputedStyle(document.querySelector('.p-nav')).backgroundColor,
     scenery:getComputedStyle(document.body).backgroundImage,
@@ -82,10 +80,7 @@ async function renderState() {
     headerVisible:document.querySelector('.flexile-headerContent').getBoundingClientRect().height > 0,
     footer:getComputedStyle(document.querySelector('.p-footer')).backgroundColor,
     errors:document.title.startsWith('Oops!') || document.body.innerText.includes('An unexpected error occurred')
-  })`,
-  });
-  return RenderSchema.parse(
-    z.object({ result: z.unknown() }).parse(await response.json()).result,
+  })`),
   );
 }
 const rgb = (hex: string) =>
@@ -114,28 +109,14 @@ for (const mode of modes) {
   for (const theme of themeCatalog.themes) {
     await viewport(1440, 960);
     await navigate(`${origin}/misc/style`);
-    await action({
-      kind: "check",
-      selector: `input[name="storm_mode"][value="${mode}"]`,
-    });
-    await action({
-      kind: "select",
-      selector: 'select[name="storm_theme"]',
-      value: theme.id,
-    });
-    await action({
-      kind: "click",
-      selector: 'form[action*="misc/style"] button[type="submit"]',
-      submit: true,
-    });
+    await browser("check", `css:input[name="storm_mode"][value="${mode}"]`);
+    await browser("select", 'css:select[name="storm_theme"]', theme.id);
+    await submit('form[action*="misc/style"] button[type="submit"]');
     await navigate(`${origin}/misc/style`);
-    const selectionResponse = await browserRequest(`/tabs/${tab}/evaluate`, {
-      expression: `({mode:document.querySelector('input[name="storm_mode"]:checked').value,
+    const selection = await evaluate(
+      `({mode:document.querySelector('input[name="storm_mode"]:checked').value,
         theme:document.querySelector('select[name="storm_theme"]').value})`,
-    });
-    const selection = z
-      .object({ result: z.object({ mode: z.string(), theme: z.string() }) })
-      .parse(await selectionResponse.json()).result;
+    );
     assert.deepEqual(selection, { mode, theme: theme.id });
     await navigate(`${origin}/`);
     for (const [size, width, height] of [
@@ -173,12 +154,10 @@ for (const mode of modes) {
       );
       if (theme.decoration !== null)
         assert.ok(state.decoration.includes(theme.decoration));
-      const screenshot = await browserRequest(
-        `/tabs/${tab}/screenshot?format=png&raw=true`,
-      );
-      await Bun.write(
+      await browser(
+        "screenshot",
+        "-o",
         path.resolve(output, `${mode}-${theme.id}-${size}.png`),
-        await screenshot.arrayBuffer(),
       );
     }
     process.stdout.write(

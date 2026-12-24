@@ -872,11 +872,11 @@
     "packages/toolkit": {
       "mode": "frozen",
       "baseline": {
-        "sourceLines": 103985,
-        "modules": 505,
-        "transitivePairs": 7536,
+        "sourceLines": 102960,
+        "modules": 501,
+        "transitivePairs": 7518,
         "edgesPerModule": 2.92,
-        "exports": 2747,
+        "exports": 2718,
         "entryPoints": 1,
         "versionedIds": 2,
         "workspaceDeps": 24
