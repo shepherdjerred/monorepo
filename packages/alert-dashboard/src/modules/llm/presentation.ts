@@ -223,7 +223,7 @@ function filterActiveWindows(snapshot: QuotaSnapshot): readonly QuotaWindow[] {
   );
 }
 
-export function primaryQuotaWindow(
+function primaryQuotaWindow(
   snapshot: QuotaSnapshot,
   windows: readonly QuotaWindow[] = filterActiveWindows(snapshot),
 ): QuotaWindow | null {

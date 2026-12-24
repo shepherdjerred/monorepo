@@ -6,7 +6,7 @@ import type { TraceArchiveRow, TracePayloadHydration } from "./schema.ts";
 
 const JsonRecordSchema = z.record(z.string(), z.unknown());
 
-export type WaterfallSpanView = {
+type WaterfallSpanView = {
   readonly spanId: string;
   readonly name: string;
   readonly serviceName: string;
@@ -16,7 +16,7 @@ export type WaterfallSpanView = {
   readonly attributes: Readonly<Record<string, unknown>>;
 };
 
-export type ExtractedTraceSections = {
+type ExtractedTraceSections = {
   readonly durationMs: number | null;
   readonly endpoint: string | null;
   readonly requestHeaders: unknown;

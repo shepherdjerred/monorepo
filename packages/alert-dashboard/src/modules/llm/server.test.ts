@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { mountModules } from "#server/platform/module";
 import type { HubProxyUpstreamConfig } from "#server/platform/upstream-proxy";
+import { systemClock } from "#shared/time";
 
 import { createFixtureLlmServerModule } from "./fixtures.ts";
 import { FIXTURE_LLM_TRACE_IDS } from "./fixtures-tempo.ts";
@@ -590,7 +591,7 @@ describe("LLM Gateway Hub trace payload hydration", () => {
     ).toBe(404);
   });
 
-  it("returns source 'none' for summary-only traces and scans up to 1000 rows", async () => {
+  it("returns source 'none' for summary-only traces, looked up by ID", async () => {
     const sampleRow = makeSampleTraceRow();
     const { app, forward } = makeFixture({
       handler: () => Response.json([sampleRow]),
@@ -606,7 +607,24 @@ describe("LLM Gateway Hub trace payload hydration", () => {
     expect(parsed.archive_object).toBeNull();
     expect(parsed.tempo_trace).toBeNull();
     expect(parsed.summary?.trace_id).toBe(TRACE_ID);
-    expect(forward.mock.calls[0]?.[0].toString()).toContain("limit=1000");
+    expect(forward.mock.calls.map(([url]) => url.pathname)).toEqual([
+      `/admin/v1/traces/${TRACE_ID}`,
+    ]);
+  });
+
+  it("scans the newest traces when the gateway has no lookup by ID", async () => {
+    const { app, forward } = makeFixture({
+      handler: (url) =>
+        url.pathname.endsWith(TRACE_ID)
+          ? new Response(null, { status: 404 })
+          : Response.json([makeSampleTraceRow()]),
+      tempo: { getTrace: () => Promise.resolve(null) },
+    });
+    const res = await reqJson(app, `/api/llm/traces/${TRACE_ID}/payload`);
+    expect(TracePayloadHydrationSchema.parse(res.body).summary?.trace_id).toBe(
+      TRACE_ID,
+    );
+    expect(forward.mock.calls.at(-1)?.[0].search).toBe("?limit=1000");
   });
 
   it("returns 502 when S3 archive or Tempo throws a non-not-found error", async () => {
@@ -685,9 +703,15 @@ describe("LLM Gateway dev fixture server module", () => {
       SpendSummaryRowSchema.array().parse(spendRes.body).length,
     ).toBeGreaterThan(0);
 
-    const dailyRes = await reqJson(app, "/api/llm/spend/daily");
+    const until = systemClock.now().toString();
+    const since = systemClock.now().subtract({ hours: 96 }).toString();
+    const window = `since=${since}&until=${until}`;
+    const dailyRes = await reqJson(app, `/api/llm/spend/daily?${window}`);
     const daily = DailySpendRowSchema.array().parse(dailyRes.body);
-    const allTracesRes = await reqJson(app, "/api/llm/traces");
+    const allTracesRes = await reqJson(
+      app,
+      `/api/llm/traces?limit=1000&${window}`,
+    );
     expect(new Set(daily.map((row) => row.day)).size).toBeGreaterThan(1);
     expect(daily.reduce((sum, row) => sum + row.request_count, 0)).toBe(
       TraceArchiveRowSchema.array().parse(allTracesRes.body).length,

@@ -3,7 +3,6 @@ import type { TempoClient } from "@shepherdjerred/ops-clients/tempo.ts";
 import type { Context } from "hono";
 import { z } from "zod";
 
-import { reportRequestFailure } from "#server/platform/error-reports";
 import type { HubProxyUpstreamConfig } from "#server/platform/upstream-proxy";
 
 import {
@@ -13,6 +12,7 @@ import {
   TracePayloadHydrationSchema,
   type TraceArchiveRow,
 } from "./schema.ts";
+import { UNCONFIRMED_WRITE } from "#modules/llm/reports/api-error.ts";
 
 export const PRIVATE_HEADERS = {
   "cache-control": "no-store",
@@ -21,6 +21,11 @@ export const PRIVATE_HEADERS = {
 const UPSTREAM_TIMEOUT_MS = 15_000;
 const ALLOWED_UPSTREAM_STATUSES = new Set([200, 201, 400, 404, 503]);
 const JsonRecordSchema = z.record(z.string(), z.unknown());
+const OPERATOR_LOGIN_HEADER = "tailscale-user-login";
+const ACTOR_HEADER = "x-llm-admin-actor";
+const ActorSchema = z.string().regex(/^[\u{20}-\u{7E}]{1,200}$/u);
+export const NEXT_CURSOR_HEADER = "x-next-cursor";
+export const NOT_AVAILABLE_STATUS = 501;
 
 export type LlmArchiveReaderFn = (
   config: ArchiveConfig,
@@ -46,7 +51,7 @@ export type GatewayRuntime = {
   readonly tempo: LlmTempoPort | null;
 };
 
-export function unconfiguredResponse(context: Context): Response {
+function unconfiguredResponse(context: Context): Response {
   return context.json(
     { error: "LLM Gateway has not been configured in Hub" },
     503,
@@ -54,19 +59,28 @@ export function unconfiguredResponse(context: Context): Response {
   );
 }
 
-/** Pass the failure, unless `sendUpstream` has already reported it. */
-export function unavailableResponse(
-  context: Context,
-  error?: unknown,
-): Response {
-  if (error !== undefined)
-    reportRequestFailure(context, error, {
-      module: "llm",
-      upstream: "llm-gateway",
-    });
+export function unavailableResponse(context: Context): Response {
   return context.json(
     { error: "LLM Gateway is currently unavailable" },
     502,
+    PRIVATE_HEADERS,
+  );
+}
+
+/** A write that may have been made, which a reader must not take for a no. */
+function unconfirmedResponse(context: Context): Response {
+  return context.json({ error: UNCONFIRMED_WRITE }, 504, PRIVATE_HEADERS);
+}
+
+/**
+ * The running gateway has no such route, which happens while Hub is deployed
+ * ahead of it. The gateway answers its own 404s in JSON, so a bare one can only
+ * come from its router.
+ */
+function notAvailableResponse(context: Context): Response {
+  return context.json(
+    { error: "The running LLM Gateway does not offer this yet" },
+    NOT_AVAILABLE_STATUS,
     PRIVATE_HEADERS,
   );
 }
@@ -95,11 +109,54 @@ export async function authorizeRequest(
     : context.json({ error: failure.error }, failure.status, PRIVATE_HEADERS);
 }
 
+/**
+ * Who made the change, for the gateway's audit log. The operator check has
+ * already accepted this login from the trusted ingress proxy.
+ */
+function actorHeaders(context: Context): Record<string, string> {
+  const actor = ActorSchema.safeParse(
+    context.req.header(OPERATOR_LOGIN_HEADER)?.trim(),
+  );
+  return actor.success ? { [ACTOR_HEADER]: actor.data } : {};
+}
+
+function isJson(response: Response): boolean {
+  return (
+    response.headers.get("content-type")?.startsWith("application/json") ===
+    true
+  );
+}
+
+function relayUpstream(
+  context: Context,
+  upstream: Response,
+  write: boolean,
+): Response {
+  if ([404, 405].includes(upstream.status) && !isJson(upstream)) {
+    return notAvailableResponse(context);
+  }
+  if (!ALLOWED_UPSTREAM_STATUSES.has(upstream.status) || !isJson(upstream)) {
+    const refused = upstream.status >= 400 && upstream.status < 500;
+    return write && !refused
+      ? unconfirmedResponse(context)
+      : unavailableResponse(context);
+  }
+  const cursor = upstream.headers.get(NEXT_CURSOR_HEADER);
+  return new Response(upstream.body, {
+    status: upstream.status,
+    headers: {
+      ...PRIVATE_HEADERS,
+      "content-type": "application/json",
+      ...(cursor === null ? {} : { [NEXT_CURSOR_HEADER]: cursor }),
+    },
+  });
+}
+
 export async function sendUpstream(
   context: Context,
   runtime: GatewayRuntime,
   options: {
-    readonly method: "GET" | "POST" | "DELETE";
+    readonly method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
     readonly upstreamPath: string;
     readonly query?: URLSearchParams | undefined;
     readonly body?: string | undefined;
@@ -109,6 +166,7 @@ export async function sendUpstream(
     return unconfiguredResponse(context);
   }
   const target = new URL(options.upstreamPath, runtime.origin);
+  const write = options.method !== "GET";
   if (options.query !== undefined) target.search = options.query.toString();
   try {
     const headers: Record<string, string> = {
@@ -117,6 +175,7 @@ export async function sendUpstream(
       ...(options.body === undefined
         ? {}
         : { "content-type": "application/json" }),
+      ...(write ? actorHeaders(context) : {}),
     };
     const upstream = await runtime.requestUpstream(target, {
       method: options.method,
@@ -128,29 +187,11 @@ export async function sendUpstream(
       headers,
       ...(options.body === undefined ? {} : { body: options.body }),
     });
-    if (
-      !ALLOWED_UPSTREAM_STATUSES.has(upstream.status) ||
-      upstream.headers.get("content-type")?.startsWith("application/json") !==
-        true
-    ) {
-      await upstream.body?.cancel();
-      throw new Error(
-        `Unexpected LLM Gateway response: HTTP ${String(upstream.status)}`,
-      );
-    }
-    if (upstream.status >= 500) {
-      reportRequestFailure(
-        context,
-        new Error(`LLM Gateway answered HTTP ${String(upstream.status)}`),
-        { module: "llm", upstream: "llm-gateway" },
-      );
-    }
-    return new Response(upstream.body, {
-      status: upstream.status,
-      headers: { ...PRIVATE_HEADERS, "content-type": "application/json" },
-    });
-  } catch (error) {
-    return unavailableResponse(context, error);
+    const response = relayUpstream(context, upstream, write);
+    if (response.body !== upstream.body) await upstream.body?.cancel();
+    return response;
+  } catch {
+    return write ? unconfirmedResponse(context) : unavailableResponse(context);
   }
 }
 
@@ -170,38 +211,39 @@ function parseJsonRecord(
 async function fetchGatewayTraceRows(
   context: Context,
   runtime: GatewayRuntime,
+  traceId: string,
 ): Promise<
   | { readonly ok: true; readonly rows: readonly TraceArchiveRow[] }
   | { readonly ok: false; readonly response: Response }
 > {
-  const response = await sendUpstream(context, runtime, {
+  let response = await sendUpstream(context, runtime, {
     method: "GET",
-    upstreamPath: "/admin/v1/traces",
-    query: new URLSearchParams({ limit: "1000" }),
+    upstreamPath: `/admin/v1/traces/${encodeURIComponent(traceId)}`,
   });
+  if (response.status === 404) {
+    await response.body?.cancel();
+    return { ok: true, rows: [] };
+  }
+  // A gateway without the lookup still lists its newest traces.
+  if (response.status === NOT_AVAILABLE_STATUS) {
+    response = await sendUpstream(context, runtime, {
+      method: "GET",
+      upstreamPath: "/admin/v1/traces",
+      query: new URLSearchParams({ limit: "1000" }),
+    });
+  }
   if (response.status !== 200) {
     await response.body?.cancel();
-    return {
-      ok: false,
-      response: unavailableResponse(
-        context,
-        response.status >= 500
-          ? undefined
-          : new Error(`LLM Gateway answered HTTP ${String(response.status)}`),
-      ),
-    };
+    return { ok: false, response: unavailableResponse(context) };
   }
   try {
     const raw: unknown = await response.json();
     const parsed = z.array(TraceArchiveRowSchema).safeParse(raw);
     return parsed.success
       ? { ok: true, rows: parsed.data }
-      : {
-          ok: false,
-          response: unavailableResponse(context, parsed.error),
-        };
-  } catch (error) {
-    return { ok: false, response: unavailableResponse(context, error) };
+      : { ok: false, response: unavailableResponse(context) };
+  } catch {
+    return { ok: false, response: unavailableResponse(context) };
   }
 }
 
@@ -274,10 +316,14 @@ export async function handleTracePayload(
     requestedArchiveKey = parsedArchiveKey.data;
   }
 
-  const traceRowsResult = await fetchGatewayTraceRows(context, runtime);
+  const traceId = parsedTraceId.data;
+  const traceRowsResult = await fetchGatewayTraceRows(
+    context,
+    runtime,
+    traceId,
+  );
   if (!traceRowsResult.ok) return traceRowsResult.response;
 
-  const traceId = parsedTraceId.data;
   const summary = findMatchingTraceRow(
     traceRowsResult.rows,
     traceId,
@@ -291,8 +337,8 @@ export async function handleTracePayload(
       readArchivePayload(runtime, archiveKey),
       readTempoPayload(runtime, traceId),
     ]);
-  } catch (error) {
-    return unavailableResponse(context, error);
+  } catch {
+    return unavailableResponse(context);
   }
 
   if (archiveObject === null && tempoTrace === null && summary === null) {

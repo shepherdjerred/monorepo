@@ -1708,7 +1708,6 @@
     "packages/alert-dashboard/src/client/ops/pages/code-review-page.tsx#CodeReviewBody": 237,
     "packages/alert-dashboard/src/client/reports/reports-feed-section.tsx#ReportsFeedSection": 206,
     "packages/alert-dashboard/src/modules/llm/fixtures-data.ts#buildFixturePolicies": 229,
-    "packages/alert-dashboard/src/modules/llm/fixtures-traces.ts#buildFixtureTracesAndSpend": 368,
     "packages/alert-dashboard/src/modules/llm/overview-sections.tsx#TelemetryAndPolicyRow": 224,
     "packages/alert-dashboard/src/modules/llm/policies-page.tsx#CreateVirtualKeySection": 230,
     "packages/alert-dashboard/src/modules/llm/policies-sections.tsx#AliasesSection": 247,

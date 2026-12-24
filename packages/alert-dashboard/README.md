@@ -303,6 +303,11 @@ mail uses the credential `MAIL_API_TOKEN` and bootstrap connection setting
 SeaweedFS `LLM_ARCHIVE_S3_BUCKET`, `LLM_ARCHIVE_S3_PREFIX`, `S3_ENDPOINT`,
 `AWS_ACCESS_KEY_ID`, and `AWS_SECRET_ACCESS_KEY` to hydrate archived payloads.
 
+The `llm` module proxies the LLM Gateway admin API. A route that the running
+gateway does not have yet answers `501`, so its panel can say so instead of
+showing zeros. Writes carry the verified operator login as `X-LLM-Admin-Actor`,
+which the gateway records in its audit log.
+
 Incident mail uses `alert-dashboard-email-enabled` (default on). Incident
 sender and recipient come from `alert-dashboard-incident-email-from` /
 `alert-dashboard-incident-email-to`, and digest sender and recipient come from

@@ -19,7 +19,8 @@ import { useState } from "react";
 import { StaleNotice } from "#client/stale-notice.tsx";
 import { age, formatInstant } from "#client/time.ts";
 
-import { LlmApiError, llmTracePayloadQuery } from "./api.ts";
+import { llmTracePayloadQuery } from "./api.ts";
+import { LlmApiError } from "./reports/api-error.ts";
 import {
   buildTempoExploreUrl,
   extractPayloadSections,
