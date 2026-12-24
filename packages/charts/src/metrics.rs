@@ -1,5 +1,7 @@
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 
+use otel_rust::HttpTracer;
 use prometheus_client::encoding::EncodeLabelSet;
 use prometheus_client::encoding::text::encode;
 use prometheus_client::metrics::counter::Counter;
@@ -20,6 +22,7 @@ pub struct HttpRequestLabels {
 #[derive(Clone)]
 pub struct AppMetrics {
     inner: Arc<AppMetricsInner>,
+    tracer: HttpTracer,
 }
 
 struct AppMetricsInner {
@@ -30,6 +33,7 @@ struct AppMetricsInner {
     quota_bytes: Gauge,
     catalog_revision: Gauge,
     http_requests: Family<HttpRequestLabels, Counter>,
+    dropped_spans: Counter,
 }
 
 impl AppMetrics {
@@ -42,6 +46,7 @@ impl AppMetrics {
         let quota_gauge = Gauge::default();
         let catalog_revision = Gauge::default();
         let http_requests = Family::<HttpRequestLabels, Counter>::default();
+        let dropped_spans = Counter::default();
 
         quota_gauge.set(i64::try_from(quota_bytes).unwrap_or(i64::MAX));
 
@@ -76,6 +81,11 @@ impl AppMetrics {
             "Total HTTP requests handled by method, route, and status",
             http_requests.clone(),
         );
+        registry.register(
+            "charts_dropped_spans",
+            "Request trace spans lost to a full queue or a failed export",
+            dropped_spans.clone(),
+        );
 
         Self {
             inner: Arc::new(AppMetricsInner {
@@ -86,8 +96,16 @@ impl AppMetrics {
                 quota_bytes: quota_gauge,
                 catalog_revision,
                 http_requests,
+                dropped_spans,
             }),
+            tracer: HttpTracer::disabled(),
         }
+    }
+
+    /// Reports the spans `tracer` loses.
+    #[must_use]
+    pub fn with_tracer(self, tracer: HttpTracer) -> Self {
+        Self { tracer, ..self }
     }
 
     pub fn record_request(&self, method: &str, route: &str, status: u16) {
@@ -113,6 +131,11 @@ impl AppMetrics {
             .quota_bytes
             .set(i64::try_from(quota_bytes).unwrap_or(i64::MAX));
         self.inner.catalog_revision.set(stats.catalog_revision);
+        // The tracer keeps the total, which only grows.
+        self.inner
+            .dropped_spans
+            .inner()
+            .store(self.tracer.dropped_spans(), Ordering::Relaxed);
 
         let mut buffer = String::new();
         encode(&mut buffer, &self.inner.registry)

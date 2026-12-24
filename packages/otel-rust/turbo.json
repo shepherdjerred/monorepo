@@ -1,0 +1,42 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "build": {
+      "inputs": ["$TURBO_DEFAULT$", "!target/**", "!**/README.md"],
+      "outputs": [],
+      "passThroughEnv": ["MISE_DATA_DIR"]
+    },
+    "typecheck": {
+      "inputs": ["$TURBO_DEFAULT$", "!target/**"],
+      "passThroughEnv": [
+        "MISE_DATA_DIR",
+        "CARGO_PROFILE_DEV_DEBUG",
+        "CARGO_PROFILE_TEST_DEBUG"
+      ]
+    },
+    "lint": {
+      "inputs": ["$TURBO_DEFAULT$", "!target/**", "$TURBO_ROOT$/clippy.toml"],
+      "passThroughEnv": [
+        "MISE_DATA_DIR",
+        "CARGO_PROFILE_DEV_DEBUG",
+        "CARGO_PROFILE_TEST_DEBUG"
+      ]
+    },
+    "test": {
+      "inputs": ["$TURBO_DEFAULT$", "!target/**"],
+      "passThroughEnv": [
+        "MISE_DATA_DIR",
+        "CARGO_PROFILE_DEV_DEBUG",
+        "CARGO_PROFILE_TEST_DEBUG"
+      ]
+    },
+    "test:ci": {
+      "passThroughEnv": [
+        "$TURBO_EXTENDS$",
+        "CARGO_PROFILE_DEV_DEBUG",
+        "CARGO_PROFILE_TEST_DEBUG"
+      ]
+    }
+  }
+}

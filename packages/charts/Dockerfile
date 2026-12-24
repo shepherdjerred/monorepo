@@ -75,6 +75,7 @@ ENV RUSTC_WRAPPER=/usr/local/bin/sccache \
 FROM rust-toolchain AS rust-build
 WORKDIR /src/packages/charts
 COPY packages/errors-rust /src/packages/errors-rust
+COPY packages/otel-rust /src/packages/otel-rust
 COPY packages/charts/Cargo.toml packages/charts/Cargo.lock ./
 COPY packages/charts/src ./src
 RUN --mount=type=cache,id=cargo-registry,target=/usr/local/cargo/registry,sharing=locked \

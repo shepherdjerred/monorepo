@@ -5,10 +5,14 @@ use std::sync::Arc;
 use ci_cache::config::Config;
 use ci_cache::evictor::spawn_background_workers;
 use ci_cache::{AppState, build_router, smoke};
+use otel_rust::{HttpTracer, Sampler};
 use tracing_subscriber::EnvFilter;
 use tracing_subscriber::prelude::*;
 
 mod reporting;
+
+/// A build reads thousands of artifacts, so a tenth of them describes it.
+const TRACE_SAMPLER: Sampler = Sampler::percent(10);
 
 fn init_tracing() {
     let filter =
@@ -80,8 +84,12 @@ async fn main() -> ExitCode {
     };
 
     let bind_addr = SocketAddr::new(config.host, config.port);
+    let tracer = HttpTracer::from_env("ci-cache", TRACE_SAMPLER);
     let state = match AppState::new(config) {
-        Ok(st) => Arc::new(st),
+        Ok(st) => Arc::new(AppState {
+            tracer: tracer.clone(),
+            ..st
+        }),
         Err(err) => {
             tracing::error!(error = %err, "failed to initialize cache store");
             return ExitCode::FAILURE;
@@ -90,7 +98,7 @@ async fn main() -> ExitCode {
 
     let (shutdown_tx, shutdown_rx) = tokio::sync::watch::channel(false);
     let (flush_handle, evict_handle) = spawn_background_workers(Arc::clone(&state), shutdown_rx);
-    let router = build_router(Arc::clone(&state));
+    let router = tracer.instrument(build_router(Arc::clone(&state)));
 
     let listener = match tokio::net::TcpListener::bind(bind_addr).await {
         Ok(l) => l,
@@ -131,6 +139,7 @@ async fn main() -> ExitCode {
     };
     let _ = flush_handle.await;
     let _ = evict_handle.await;
+    tracer.shutdown().await;
 
     if let Err(err) = serve_res {
         tracing::error!(error = %err, "server exited with error");

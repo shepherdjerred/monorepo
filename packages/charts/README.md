@@ -30,6 +30,7 @@ catalog console, replacing ChartMuseum on a single SQLite WAL + blob PVC.
 | `CHARTS_BASIC_AUTH_USER`      | unset                      | Username required for `POST /api/charts`.                      |
 | `CHARTS_BASIC_AUTH_PASS`      | unset                      | Password required for `POST /api/charts`.                      |
 | `CHARTS_BASIC_AUTH_PASS_FILE` | unset                      | File containing password for `POST /api/charts`.               |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | unset                      | OTLP collector for request traces. Tracing is off without it.  |
 
 ## Rollouts and shared data directories
 

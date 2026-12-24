@@ -151,7 +151,7 @@ impl Metrics {
         }
     }
 
-    pub fn render(&self, namespace_gauges: &[NamespaceGauge]) -> String {
+    pub fn render(&self, namespace_gauges: &[NamespaceGauge], dropped_spans: u64) -> String {
         let mut out = String::with_capacity(4096);
 
         let _ = writeln!(
@@ -300,6 +300,13 @@ impl Metrics {
             "ci_cache_low_watermark_bytes {}",
             self.low_watermark_bytes
         );
+
+        let _ = writeln!(
+            out,
+            "# HELP ci_cache_dropped_spans_total Request trace spans lost to a full queue or a failed export."
+        );
+        let _ = writeln!(out, "# TYPE ci_cache_dropped_spans_total counter");
+        let _ = writeln!(out, "ci_cache_dropped_spans_total {dropped_spans}");
 
         out
     }

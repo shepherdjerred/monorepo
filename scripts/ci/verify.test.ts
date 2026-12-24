@@ -10,6 +10,7 @@ import {
   ROOT_SCRIPTS_EXTERNAL_INPUTS,
   unhashedReadsCommand,
 } from "../verify.ts";
+import { UNDECLARED_READERS } from "./undeclared-readers.ts";
 import { verifyContinueFlag } from "../verify-tasks.ts";
 
 const REPO_ROOT = new URL("../../", import.meta.url);
@@ -43,6 +44,17 @@ describe("root scripts external inputs", () => {
   });
 });
 
+describe("undeclared reader inputs", () => {
+  test.each(UNDECLARED_READERS.map(({ input }) => input))(
+    "%s exists",
+    async (input) => {
+      await expect(
+        Bun.file(new URL(input, REPO_ROOT)).stat(),
+      ).resolves.toBeDefined();
+    },
+  );
+});
+
 describe("affected verification filters", () => {
   test("selects the theme consistency tests when only player docs change", async () => {
     expect(
@@ -53,6 +65,21 @@ describe("affected verification filters", () => {
           Promise.resolve(["packages/ts-mc-docs/src/content/docs/index.md"]),
       ),
     ).toContain("--filter=@shepherdjerred/storm-theme");
+  });
+
+  test("selects the services that use the tracing crate when it changes", async () => {
+    expect(
+      await affectedVerifyFilters(
+        { CI_CHANGED_BASE: "abc123" },
+        () => Promise.resolve(0),
+        () => Promise.resolve(["packages/otel-rust/src/export.rs"]),
+      ),
+    ).toEqual([
+      "--filter=...[abc123]",
+      "--filter=//",
+      "--filter=@shepherdjerred/charts",
+      "--filter=@shepherdjerred/ci-cache",
+    ]);
   });
 
   test("unions the affected package graph with root invariants", async () => {

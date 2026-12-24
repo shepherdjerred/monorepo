@@ -6,6 +6,7 @@ use charts::metrics::AppMetrics;
 use charts::routes::{AppState, build_router};
 use charts::smoke::run_smoke;
 use charts::storage::ChartStore;
+use otel_rust::{HttpTracer, Sampler};
 use tokio::net::TcpListener;
 use tracing_subscriber::EnvFilter;
 use tracing_subscriber::prelude::*;
@@ -58,7 +59,8 @@ async fn run_server() -> Result<(), String> {
     let config = Config::from_env().map_err(|err| err.to_string())?;
     let store =
         ChartStore::open(&config.data_dir, config.quota_bytes).map_err(|err| err.to_string())?;
-    let metrics = AppMetrics::new(config.quota_bytes);
+    let tracer = HttpTracer::from_env("charts", Sampler::ALL);
+    let metrics = AppMetrics::new(config.quota_bytes).with_tracer(tracer.clone());
 
     let bind_str = format!("{}:{}", config.host, config.port);
     let addr: SocketAddr = bind_str
@@ -80,17 +82,19 @@ async fn run_server() -> Result<(), String> {
         "charts registry listening"
     );
 
-    let app = build_router(AppState {
+    let app = tracer.instrument(build_router(AppState {
         store,
         metrics,
         basic_auth: config.basic_auth,
         static_dir: config.static_dir,
-    });
+    }));
 
-    axum::serve(listener, app)
+    let served = axum::serve(listener, app)
         .with_graceful_shutdown(shutdown_signal())
         .await
-        .map_err(|err| format!("http server error: {err}"))
+        .map_err(|err| format!("http server error: {err}"));
+    tracer.shutdown().await;
+    served
 }
 
 async fn shutdown_signal() {

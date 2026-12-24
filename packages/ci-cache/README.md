@@ -27,3 +27,9 @@ with on-the-fly SHA-256 hashing (`sync_data()` + atomic `rename()` into sharded
 Continuous eviction enforces per-namespace TTLs (`14d` for `turbo:*` and
 `sccache:pr`; `30d` for `gradle:main` and `sccache:trusted`) and byte watermarks
 (`850 GiB` high watermark -> `780 GiB` low watermark against a `1 TiB` quota).
+
+## Tracing
+
+Requests are traced through [`otel-rust`](../otel-rust/README.md) when
+`OTEL_EXPORTER_OTLP_ENDPOINT` is set: 10% of them, plus every `5xx` response. A
+caller's `traceparent` overrides the rate.
