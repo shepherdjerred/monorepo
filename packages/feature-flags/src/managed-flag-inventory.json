@@ -4423,7 +4423,7 @@
         {
           "key": "the-storm-promotion-settings",
           "type": "variant",
-          "default": "{\"model\":\"gpt-6-luna\",\"maxSteps\":80,\"timeoutMinutes\":15,\"monthlySolverUsd\":10,\"dailySpendUsd\":5,\"enabledTargets\":[\"pmc\",\"minecraftserver-buzz\",\"disboard-native-bump\",\"discord-mcadverts\",\"discord-lfg-fast\",\"discord-lfg-find-forum\",\"discord-lfg-6-hour\",\"discord-lfg-2-hour\",\"discord-lfg-1-hour\",\"discord-lfg-bedrock\",\"discord-lfg-java\",\"discord-lfg-smp\",\"discord-lfg-5-minute\",\"discord-lfg-15-minute\",\"discord-lfg-30-minute\",\"builtbybit\",\"pmc-forum\",\"minecraft-server-list\",\"minecraftservers\",\"minebrowse\",\"reddit-minecraftserver\",\"reddit-minecraftservers\"]}",
+          "default": "{\"model\":\"gpt-6-luna\",\"maxSteps\":80,\"timeoutMinutes\":15,\"monthlySolverUsd\":10,\"dailySpendUsd\":5,\"enabledTargets\":[\"pmc\",\"minecraftserver-buzz\",\"disboard-native-bump\",\"discord-mcadverts\",\"discord-lfg-fast\",\"discord-lfg-find-forum\",\"discord-lfg-6-hour\",\"discord-lfg-2-hour\",\"discord-lfg-1-hour\",\"discord-lfg-bedrock\",\"discord-lfg-java\",\"discord-lfg-smp\",\"discord-lfg-5-minute\",\"discord-lfg-15-minute\",\"discord-lfg-30-minute\",\"builtbybit\",\"pmc-forum\",\"minecraft-server-list\",\"minecraftservers\",\"minebrowse\",\"reddit-minecraftserver\",\"reddit-minecraftservers\",\"reddit-minecraft-realms\",\"reddit-smp\",\"reddit-minecraftserverfinder\",\"reddit-minecraftsmps\",\"reddit-mcservers\"]}",
           "rollouts": [],
           "rules": [],
           "thresholdRollouts": []
