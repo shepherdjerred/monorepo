@@ -258,4 +258,10 @@ export const CANONICAL_PROJECTS: readonly CanonicalProjectSeed[] = [
     name: "Orange",
     publicKey: joinPublicKey("6a2c436f2c506818", "562018770a51fb47"),
   },
+  {
+    id: 50,
+    slug: "browser",
+    name: "Browser",
+    publicKey: joinPublicKey("15af27e020e8f65b", "0fce1eb828ba9c33"),
+  },
 ];

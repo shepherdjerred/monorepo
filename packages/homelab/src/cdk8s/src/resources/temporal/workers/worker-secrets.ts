@@ -1,10 +1,22 @@
 import type { Chart } from "cdk8s";
 import { EnvValue, Secret, Volume, type ISecret } from "cdk8s-plus-31";
 import {
+  DELIVERY_ENDPOINT,
   FEEDS_ENDPOINT,
   ORANGE_INTERNAL_ENDPOINT,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
+
+/** Read-only Delivery API access for the infra worker's agent dispatches. */
+export function deliveryReadEnv(secret: ISecret): Record<string, EnvValue> {
+  return {
+    DELIVERY_API_URL: EnvValue.fromValue(DELIVERY_ENDPOINT.url),
+    DELIVERY_READ_TOKEN: EnvValue.fromSecretValue({
+      secret,
+      key: "DELIVERY_READ_TOKEN",
+    }),
+  };
+}
 
 export function createOperationsSecretVolumes(chart: Chart) {
   const ddnsApiTokenItem = onePasswordSecret(

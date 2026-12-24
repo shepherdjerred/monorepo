@@ -1891,7 +1891,7 @@
     "packages/homelab/src/cdk8s/src/resources/storm-forum/index.ts#createStormForumChart": 356,
     "packages/homelab/src/cdk8s/src/resources/streambot/streambot.ts#createStreambotDeployment": 261,
     "packages/homelab/src/cdk8s/src/resources/temporal/workers/agent-worker.ts#createTemporalAgentWorker": 255,
-    "packages/homelab/src/cdk8s/src/resources/temporal/workers/operations-workers.ts#createTemporalOperationsWorkers": 259,
+    "packages/homelab/src/cdk8s/src/resources/temporal/workers/operations-workers.ts#createTemporalOperationsWorkers": 252,
     "packages/homelab/src/cdk8s/src/resources/temporal/workers/worker-network-policies.ts#createTemporalWorkerNetworkPolicies": 207,
     "packages/homelab/src/cdk8s/src/resources/temporal/workers/worker.ts#createTemporalWorkerDeployment": 331,
     "packages/homelab/src/cdk8s/src/resources/torrents/qbittorrent.ts#createQBitTorrentDeployment": 272,

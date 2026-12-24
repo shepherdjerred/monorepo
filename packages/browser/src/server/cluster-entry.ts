@@ -1,4 +1,8 @@
 import path from "node:path";
+import {
+  reportConsoleError,
+  runWithConsoleErrorReporting,
+} from "@shepherdjerred/console-server";
 import type { ScopeName } from "#contract/schemas.ts";
 import { BrowserManager } from "#core/manager.ts";
 import { EXTENSIONS_MANIFEST_REL } from "#protocol/paths.ts";
@@ -28,6 +32,14 @@ export function loadClusterTokens(
     }
   }
   return map;
+}
+
+async function reapExpiredSessions(manager: BrowserManager): Promise<void> {
+  try {
+    await manager.reapExpired();
+  } catch (error) {
+    reportConsoleError(error);
+  }
 }
 
 export async function startClusterServer(): Promise<void> {
@@ -81,6 +93,7 @@ export async function startClusterServer(): Promise<void> {
   const app = createBrowserApp({
     manager,
     resolveScope: createBearerScopeResolver(tokens),
+    reportError: reportConsoleError,
   });
 
   let lastReapAt = Date.now();
@@ -91,7 +104,7 @@ export async function startClusterServer(): Promise<void> {
       const now = Date.now();
       if (now - lastReapAt >= REAP_MIN_INTERVAL_MS) {
         lastReapAt = now;
-        void manager.reapExpired();
+        void reapExpiredSessions(manager);
       }
       return app.fetch(request);
     },
@@ -112,5 +125,5 @@ export async function startClusterServer(): Promise<void> {
 }
 
 if (import.meta.main) {
-  await startClusterServer();
+  await runWithConsoleErrorReporting(startClusterServer);
 }

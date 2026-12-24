@@ -218,14 +218,14 @@ export function postScaffoldCommands(
   ];
 }
 
-/** Parses missing prerequisite edges printed by `generate:catalog` failures. */
+/** Parses missing prerequisite edges, plain or as Vitest `-` diff lines. */
 export function parseMissingEdgesFromCatalogOutput(
   output: string,
 ): CatalogEdge[] {
   const edges: CatalogEdge[] = [];
   const pattern =
-    /\{\s*"?dependent"?:\s*"([^"]+)",\s*"?prerequisite"?:\s*"([^"]+)",\s*"?rule"?:\s*"(any-accepted|same-or-later-order-key)"\s*\}/gu;
-  for (const match of output.matchAll(pattern)) {
+    /\{\s*"?dependent"?:\s*"([^"]+)",\s*"?prerequisite"?:\s*"([^"]+)",\s*"?rule"?:\s*"(any-accepted|same-or-later-order-key)",?\s*\}/gu;
+  for (const match of output.replaceAll(/^-\s/gmu, "").matchAll(pattern)) {
     const dependent = match[1];
     const prerequisite = match[2];
     const rule = match[3];

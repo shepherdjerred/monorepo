@@ -713,5 +713,15 @@
         "source": "packages/orange/src/client/main.tsx"
       }
     }
+  },
+  "browser": {
+    "kind": "components",
+    "components": {
+      "server": {
+        "kind": "project",
+        "project": "browser",
+        "source": "packages/browser/src/server/cluster-entry.ts"
+      }
+    }
   }
 }

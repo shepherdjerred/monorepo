@@ -118,7 +118,7 @@ export function activateCatalogDocument(
         deploy: [
           {
             name: "prod",
-            versionKey: name,
+            versionKey: `shepherdjerred/${name}`,
             argoApp: name,
           },
         ],
@@ -134,7 +134,8 @@ export function activateCatalogDocument(
       lifecycle: "active" as const,
       approvalPolicy: "none" as const,
       automatic: true,
-      recipeRevisionId: `${envId}/1`,
+      // The ordinary pipeline registration already owns `<env>/1`.
+      recipeRevisionId: `${envId}/2`,
       configurationRevisionId: `${envId}/1`,
     },
   ];
@@ -294,10 +295,11 @@ export function addCatalogEdges(
   if (additions.length === 0) {
     return { text: catalogText, added: 0 };
   }
+  // Code-unit order, dependent first, as catalog-inventory.test.ts derives it.
   const nextEdges = [...core.edges, ...additions].toSorted((a, b) =>
-    `${a.prerequisite}->${a.dependent}`.localeCompare(
-      `${b.prerequisite}->${b.dependent}`,
-    ),
+    `${a.dependent}\0${a.prerequisite}` < `${b.dependent}\0${b.prerequisite}`
+      ? -1
+      : 1,
   );
   return {
     text: JSON.stringify({ ...core, edges: nextEdges }, undefined, 2),

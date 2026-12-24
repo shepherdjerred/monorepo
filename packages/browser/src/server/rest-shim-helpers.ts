@@ -50,6 +50,8 @@ export async function withScope(
     return await run(scope);
   } catch (error) {
     const mapped = mapRestErrorStatus(error);
+    // The app's reporting middleware reads this for 5xx responses.
+    if (error instanceof Error) c.error = error;
     return c.json({ error: mapped.message }, mapped.status);
   }
 }

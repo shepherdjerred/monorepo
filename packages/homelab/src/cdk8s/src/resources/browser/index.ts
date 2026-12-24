@@ -12,6 +12,7 @@ import { restrictedContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/comm
 import { BROWSER_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 import {
   bunServerEnv,
+  errorsEnv,
   flagsEnv,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 import { FirstPartyWebService } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/web-service.ts";
@@ -20,6 +21,7 @@ import {
   netAdminFirewallSecurityContext,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/net-admin-firewall.ts";
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
+import { tailnetService } from "homelab/src/platform-model.ts";
 import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import {
   BROWSER_FIREWALL_SCRIPT,
@@ -31,7 +33,7 @@ import {
  * and the root renders no Argo Application, so nothing deploys. Activating the
  * service is a reviewed change of its own: run `toolkit service activate browser`.
  */
-export const BROWSER_ACTIVE = false;
+export const BROWSER_ACTIVE = true;
 
 export function isBrowserActive(): boolean {
   return BROWSER_ACTIVE;
@@ -117,6 +119,10 @@ function buildBrowserContainers(chart: Chart) {
         ...bunServerEnv(BROWSER_ENDPOINT.port),
         ENVIRONMENT: EnvValue.fromValue("production"),
         ...flagsEnv({ deployment: "browser/prod" }),
+        ...errorsEnv({
+          projectId: 50,
+          publicKey: "15af27e020e8f65b0fce1eb828ba9c33",
+        }),
         BROWSER_HOST_NAME: EnvValue.fromValue("browser-cluster"),
         BROWSER_DATA_DIR: EnvValue.fromValue("/data"),
         BROWSER_EXTENSIONS_DIR: EnvValue.fromValue(EXTENSION_ROOT),
@@ -182,13 +188,7 @@ export function createBrowserDeployment(chart: Chart) {
       hosts: [
         {
           id: "browser-ingress",
-          // Prepared service: activation declares "browser" in
-          // platform-model.json and replaces this with tailnetService("browser").
-          host: {
-            host: "browser",
-            namespace: "browser",
-            exposure: "ingress",
-          },
+          host: tailnetService("browser"),
         },
       ],
     },

@@ -143,7 +143,7 @@ test("browser NetworkPolicy admits Hub, Temporal, Media, Tailscale, and Promethe
               namespaceSelector: {
                 matchLabels: { "kubernetes.io/metadata.name": "temporal" },
               },
-              podSelector: { matchLabels: { component: "promotion-worker" } },
+              podSelector: { matchLabels: { component: "infra-worker" } },
             },
           ]),
           ports: [{ port: 7490, protocol: "TCP" }],

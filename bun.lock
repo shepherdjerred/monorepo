@@ -464,6 +464,7 @@
       "version": "0.1.0",
       "dependencies": {
         "@shepherdjerred/config": "workspace:*",
+        "@shepherdjerred/console-server": "workspace:*",
         "@shepherdjerred/feature-flags": "workspace:*",
         "@shepherdjerred/unix-socket-daemon": "workspace:*",
         "@trpc/client": "catalog:",

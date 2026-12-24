@@ -752,6 +752,17 @@ spec:
               value: /var/run/hub-experiments-ingress
             - name: LLM_GATEWAY_OPERATOR_LOGINS
               value: shepherdjerred@gmail.com
+            - name: BROWSER_INTERNAL_URL
+              value: http://browser.browser.svc.cluster.local:7490
+            - name: BROWSER_HUB_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  key: BROWSER_TOKEN_HUB
+                  name: alert-dashboard-hub-browser-auth
+            - name: BROWSER_INGRESS_IDENTITY_DIR
+              value: /var/run/hub-experiments-ingress
+            - name: BROWSER_OPERATOR_LOGINS
+              value: shepherdjerred@gmail.com
             - name: AGENTS_INTERNAL_URL
               value: http://agents.agents.svc.cluster.local:7460
             - name: AGENTS_API_URL
@@ -1143,6 +1154,14 @@ metadata:
 spec:
   itemPath: vaults/v64ocnykdqju4ui6j6pua56xw4/items/7kw3hhk64c5dwsmzgb2yf6usbi
 ---
+apiVersion: onepassword.com/v1
+kind: OnePasswordItem
+metadata:
+  name: alert-dashboard-hub-browser-auth
+  namespace: alert-dashboard
+spec:
+  itemPath: vaults/v64ocnykdqju4ui6j6pua56xw4/items/browser
+---
 apiVersion: v1
 kind: Service
 metadata:
@@ -1396,6 +1415,16 @@ spec:
           podSelector:
             matchLabels:
               app: agents
+    - ports:
+        - port: 7490
+          protocol: TCP
+      to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: browser
+          podSelector:
+            matchLabels:
+              app: browser
     - ports:
         - port: 7480
           protocol: TCP
