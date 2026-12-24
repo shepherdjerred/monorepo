@@ -25,8 +25,16 @@ function authenticationEndpoint(api: unknown, path: string[]): Endpoint {
 }
 
 /** Use the SDK's HTTP session and client context for the two login endpoints. */
-export function discordAuthenticationTransport() {
-  const client = new Client({ retryLimit: 0, restRequestTimeout: 30_000 });
+export function discordAuthenticationTransport(
+  api = "https://discord.com/api",
+) {
+  const client = new Client({
+    retryLimit: 0,
+    // The SDK's default solver throws and hides that Discord asked for a captcha.
+    captchaRetryLimit: 0,
+    restRequestTimeout: 30_000,
+    http: { api },
+  });
   const login = authenticationEndpoint(client.api, ["auth", "login"]);
   const totp = authenticationEndpoint(client.api, ["auth", "mfa", "totp"]);
   return {

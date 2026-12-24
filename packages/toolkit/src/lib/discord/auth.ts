@@ -2,6 +2,7 @@ import { z } from "zod";
 import { discordAuthenticationTransport } from "#lib/discord/auth-transport.ts";
 import {
   DiscordLoginError,
+  discordLoginErrorFailure,
   discordLoginResponseFailure,
   type DiscordLoginFailure,
 } from "#lib/discord/login-failure.ts";
@@ -70,7 +71,7 @@ export async function discordPasswordToken(
   const send = request ?? transport?.request;
   if (send === undefined)
     throw new Error("Discord authentication transport missing");
-  let reason: DiscordLoginFailure = "network";
+  let reason: DiscordLoginFailure;
   try {
     const response = await send("https://discord.com/api/v9/auth/login", {
       method: "POST",
@@ -125,8 +126,9 @@ export async function discordPasswordToken(
       if (verification.ok && session.success) return session.data.token;
       reason = discordLoginResponseFailure(verification.status, verified);
     }
-  } catch {
+  } catch (error) {
     // Native HTTP errors can carry the credential-bearing request. Do not forward them.
+    reason = discordLoginErrorFailure(error);
   } finally {
     transport?.close();
   }

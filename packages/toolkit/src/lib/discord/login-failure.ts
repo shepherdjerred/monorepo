@@ -117,6 +117,33 @@ export function discordLoginResponseFailure(
   return "unknown";
 }
 
+const RejectedRequest = z.object({
+  httpStatus: z.number(),
+  code: z.unknown(),
+  captcha: z.unknown(),
+  message: z.string(),
+});
+
+/**
+ * Classify what the SDK throws for a refused login request. It keeps Discord's
+ * status and numeric code but only the text of form errors, never their codes.
+ */
+export function discordLoginErrorFailure(error: unknown): DiscordLoginFailure {
+  const parsed = RejectedRequest.safeParse(error);
+  // Anything else failed before Discord answered.
+  if (!parsed.success) return "network";
+  const { httpStatus, code, captcha, message } = parsed.data;
+  if ((captcha ?? null) !== null || message.includes("captcha-required"))
+    return "captcha";
+  if (/login or password is invalid/i.test(message)) return "bad-credentials";
+  if (/new login location|check your e-?mail/i.test(message))
+    return "verification-required";
+  // A suspended account is a 403 whose body has a token and no error code.
+  if (httpStatus === 403 && code === undefined && message !== "")
+    return "account-restricted";
+  return discordLoginResponseFailure(httpStatus, { code });
+}
+
 /** Classify a rejected gateway login; the SDK reports close code 4004 by name. */
 export function discordGatewayFailure(error: unknown): DiscordLoginFailure {
   if (error instanceof DiscordLoginError) return error.reason;
