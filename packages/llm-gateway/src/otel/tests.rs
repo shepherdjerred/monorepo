@@ -43,6 +43,7 @@ fn sample_turn(ts: DateTime<Utc>) -> CapturedTurn {
         complimentary_discount_usd: 0.0,
         cost_basis: None,
         cost_basis_model: None,
+        tier_rate_missing: false,
         request_headers: HashMap::new(),
         response_headers: HashMap::new(),
         request_body: json!({

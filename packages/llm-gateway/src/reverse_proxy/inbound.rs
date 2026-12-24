@@ -12,7 +12,6 @@ pub(super) struct InboundBody {
     bytes: Bytes,
     json: Option<Value>,
     form: Option<FormIndex>,
-    is_multipart: bool,
 }
 
 impl InboundBody {
@@ -32,12 +31,7 @@ impl InboundBody {
         } else {
             parse_json(content_type, &bytes)
         };
-        Ok(Self {
-            bytes,
-            json,
-            form,
-            is_multipart,
-        })
+        Ok(Self { bytes, json, form })
     }
 
     pub(super) fn model(&self) -> Option<&str> {
@@ -45,12 +39,6 @@ impl InboundBody {
             Some(form) => form.model.as_ref().map(|(model, _)| model.as_str()),
             None => self.json.as_ref()?.get("model")?.as_str(),
         }
-    }
-
-    /// Whether this is a form for `operation` whose model could not be read, so that no rule about
-    /// models can be applied to it.
-    pub(super) fn hides_model(&self, operation: Operation) -> bool {
-        self.is_multipart && operation.requires_model() && self.model().is_none()
     }
 
     pub(super) fn estimated_tokens(&self) -> u64 {

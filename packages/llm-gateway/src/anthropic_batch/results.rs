@@ -51,6 +51,10 @@ impl BatchItemUsage {
             service_tier: Some("batch".to_owned()),
             ..self.usage.clone()
         };
+        // A batch is refused rather than reserved at a rate it will not be billed.
+        if catalog.lacks_tier_rate(&self.model, &token_usage, at) {
+            return None;
+        }
         let tool_usage = NormalizedUsage {
             web_search_requests: self.usage.web_search_requests,
             ..Default::default()
@@ -268,6 +272,27 @@ mod tests {
     use std::path::Path;
 
     const SUCCESS: &str = r#"{"custom_id":"result-2","result":{"type":"succeeded","message":{"model":"claude-haiku-4-5-20251001","content":[{"type":"text","text":"résultat"}],"usage":{"input_tokens":100,"output_tokens":50,"cache_read_input_tokens":20,"cache_creation_input_tokens":300,"cache_creation":{"ephemeral_5m_input_tokens":100,"ephemeral_1h_input_tokens":200},"output_tokens_details":{"thinking_tokens":5},"server_tool_use":{"web_search_requests":2}}}}}"#;
+
+    #[test]
+    fn a_model_without_a_batch_rate_has_no_batch_price() -> Result<(), crate::types::GatewayError> {
+        let priced = |multipliers: serde_json::Value| {
+            let raw = serde_json::json!({"m": {"id": "m", "provider": "anthropic",
+                "displayName": "M", "status": "current", "pricing": {"modality": "text",
+                    "input": 1.0, "output": 2.0, "serviceTierMultipliers": multipliers}}});
+            let item = BatchItemUsage {
+                model: "m".to_owned(),
+                usage: NormalizedUsage {
+                    input_tokens: 1_000_000,
+                    ..NormalizedUsage::default()
+                },
+            };
+            ModelCatalog::from_json_str(&raw.to_string())
+                .map(|catalog| item.cost_usd(&catalog, Utc::now()))
+        };
+        assert_eq!(priced(serde_json::json!({"batch": 0.5}))?, Some(0.5));
+        assert_eq!(priced(serde_json::json!({"priority": 2.0}))?, None);
+        Ok(())
+    }
 
     #[test]
     fn streams_fragmented_results_with_one_item_per_call() -> Result<(), BatchDecodeError> {

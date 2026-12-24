@@ -102,6 +102,8 @@ pub(crate) struct PricedCost<'a> {
     pub gross_usd: Option<f64>,
     pub basis: CostBasis,
     pub basis_model: Option<&'a str>,
+    /// The standard rate stood in for a service tier the catalog has no multiplier for.
+    pub tier_rate_missing: bool,
 }
 
 impl<'a> PricedCost<'a> {
@@ -221,6 +223,19 @@ impl ModelCatalog {
             .is_some_and(|entry| entry.api_equivalent_model.is_some())
     }
 
+    /// Whether `usage` names a service tier this model has no multiplier for.
+    pub(crate) fn lacks_tier_rate(
+        &self,
+        model_id: &str,
+        usage: &NormalizedUsage,
+        at: DateTime<Utc>,
+    ) -> bool {
+        self.pricing_entry(model_id).is_some_and(|entry| {
+            matches!(self.resolve_pricing(entry, at), ModelPricing::Text(text)
+                if text.tier_multiplier(usage.service_tier.as_deref()).is_none())
+        })
+    }
+
     fn is_free(&self, model_id: &str, at: DateTime<Utc>) -> bool {
         self.pricing_entry(model_id)
             .is_some_and(|entry| matches!(self.resolve_pricing(entry, at), ModelPricing::Free))
@@ -258,6 +273,8 @@ impl ModelCatalog {
             gross_usd,
             basis,
             basis_model: None,
+            tier_rate_missing: basis == CostBasis::Catalog
+                && self.lacks_tier_rate(model_id, usage, at),
         })
     }
 
@@ -280,12 +297,10 @@ impl ModelCatalog {
             ModelPricing::Free => return Some(0.0),
         };
 
-        let tier_multiplier = match usage.service_tier.as_deref() {
-            None | Some("standard") | Some("default") | Some("auto") => 1.0,
-            // OpenAI names this tier only on traffic it did not charge for.
-            Some(tier) if COMPLIMENTARY_TIERS.contains(&tier) => 0.0,
-            Some(tier) => *pricing.service_tier_multipliers.as_ref()?.get(tier)?,
-        };
+        // A tier the catalog does not know still costs something, so it must reach the budget.
+        let tier_multiplier = pricing
+            .tier_multiplier(usage.service_tier.as_deref())
+            .unwrap_or(1.0);
 
         let tool_cost = if usage.web_search_requests == 0 {
             0.0
@@ -378,6 +393,18 @@ impl ModelCatalog {
             tier_multiplier
         };
         Some(token_cost / 1_000_000.0 * tier_multiplier + tool_cost * tool_multiplier)
+    }
+}
+
+impl TextPricing {
+    /// `None` when the catalog has no multiplier for `tier`.
+    fn tier_multiplier(&self, tier: Option<&str>) -> Option<f64> {
+        match tier {
+            None | Some("standard" | "default" | "auto" | "on_demand") => Some(1.0),
+            // OpenAI names this tier only on traffic it did not charge for.
+            Some(tier) if COMPLIMENTARY_TIERS.contains(&tier) => Some(0.0),
+            Some(tier) => self.service_tier_multipliers.as_ref()?.get(tier).copied(),
+        }
     }
 }
 

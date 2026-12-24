@@ -116,6 +116,15 @@ impl CapturedTurn {
         self.complimentary_discount_usd = price.discount_usd();
         self.cost_basis_model = price.basis_model.map(str::to_owned);
         self.cost_basis = Some(price.basis);
+        self.tier_rate_missing = price.tier_rate_missing;
+        if price.tier_rate_missing {
+            tracing::warn!(
+                provider = self.provider.as_str(),
+                model = self.response_model.as_deref().unwrap_or(&self.model),
+                service_tier = self.usage.service_tier.as_deref().unwrap_or_default(),
+                "no catalog multiplier for this service tier; priced at the standard rate"
+            );
+        }
     }
 
     pub(crate) fn spend_event(&self, model: &str) -> SpendEventRecord {

@@ -75,6 +75,13 @@ pub struct SoftLimitLabels {
     pub period: String,
 }
 
+#[derive(Clone, Debug, Hash, PartialEq, Eq, EncodeLabelSet)]
+pub struct TierLabels {
+    pub provider: String,
+    pub model: String,
+    pub tier: String,
+}
+
 #[derive(Debug)]
 pub struct GatewayMetrics {
     registry: Registry,
@@ -88,9 +95,11 @@ pub struct GatewayMetrics {
     budget_rejected: Family<BudgetRejectedLabels, Counter>,
     ttft_seconds: Family<TurnDimensionLabels, Histogram>,
     unpriced_requests: Family<TurnDimensionLabels, Counter>,
+    tier_rate_missing: Family<TierLabels, Counter>,
     soft_limit_exceeded: Family<SoftLimitLabels, Counter>,
     models: LabelLimiter,
     callers: LabelLimiter,
+    tiers: LabelLimiter,
 }
 
 impl Default for GatewayMetrics {
@@ -119,6 +128,7 @@ impl GatewayMetrics {
             Histogram::new(DURATION_BUCKETS)
         });
         let unpriced_requests = Family::<TurnDimensionLabels, Counter>::default();
+        let tier_rate_missing = Family::<TierLabels, Counter>::default();
         let soft_limit_exceeded = Family::<SoftLimitLabels, Counter>::default();
 
         registry.register(
@@ -172,6 +182,11 @@ impl GatewayMetrics {
             unpriced_requests.clone(),
         );
         registry.register(
+            "gateway_llm_tier_rate_missing",
+            "Total LLM requests priced at the standard rate because their service tier has no multiplier",
+            tier_rate_missing.clone(),
+        );
+        registry.register(
             "gateway_budget_soft_limit_exceeded",
             "Total requests admitted while a budget soft limit was exceeded",
             soft_limit_exceeded.clone(),
@@ -189,9 +204,11 @@ impl GatewayMetrics {
             budget_rejected,
             ttft_seconds,
             unpriced_requests,
+            tier_rate_missing,
             soft_limit_exceeded,
             models: LabelLimiter::default(),
             callers: LabelLimiter::default(),
+            tiers: LabelLimiter::default(),
         }
     }
 
@@ -232,6 +249,17 @@ impl GatewayMetrics {
         }
         if turn.effective_cost_basis() == CostBasis::Unknown {
             self.unpriced_requests.get_or_create(&dims).inc();
+        }
+
+        if turn.tier_rate_missing {
+            let tier = turn.usage.service_tier.as_deref().unwrap_or_default();
+            self.tier_rate_missing
+                .get_or_create(&TierLabels {
+                    provider,
+                    model,
+                    tier: self.tiers.bound(tier, true),
+                })
+                .inc();
         }
 
         self.record_token_count(&dims, "input", turn.usage.input_tokens);

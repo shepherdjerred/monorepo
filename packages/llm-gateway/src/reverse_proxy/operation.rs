@@ -82,28 +82,57 @@ impl Operation {
         matches!(self, Self::Transcriptions | Self::Translations)
     }
 
-    /// Whether the endpoint names its model in the request body, multipart included.
-    pub(super) const fn requires_model(self) -> bool {
-        matches!(
-            self,
-            Self::Transcriptions | Self::Translations | Self::Images
-        )
-    }
-
-    /// Whether a request runs a model, so that a missing price is a gap rather than expected.
-    pub(super) fn runs_model(self, method: &Method) -> bool {
-        method == Method::POST && !matches!(self, Self::CountTokens | Self::Models | Self::Files)
+    /// Whether a request runs a model, so that it creates spend and must name what it runs. An
+    /// endpoint this gateway does not know is assumed to.
+    pub(super) fn runs_model(self, method: &Method, rest: &str) -> bool {
+        if method != Method::POST {
+            return false;
+        }
+        if !is_plain_path(rest) {
+            return true;
+        }
+        let path = resource(rest);
+        match self {
+            Self::CountTokens | Self::Models | Self::Files => false,
+            // Cancelling a background response returns it, usage included.
+            Self::Responses => !matches!(path[..], [_, _, "cancel"] | [_, "input_tokens"]),
+            // Editing a stored completion's metadata also returns its usage.
+            Self::ChatCompletions => !matches!(path[..], ["chat", "completions", _]),
+            Self::Other(_) => !matches!(
+                path[..],
+                ["batches", _, "cancel"]
+                    | [
+                        "uploads" | "vector_stores" | "containers" | "conversations",
+                        ..
+                    ]
+            ),
+            _ => true,
+        }
     }
 }
 
-/// Whether `rest` is `name` or something below it, after an optional version segment.
+/// Whether `rest` reaches the upstream as written. Anything a URL parser would treat specially
+/// could make the upstream see a different endpoint from the one inferred here.
+pub(super) fn is_plain_path(rest: &str) -> bool {
+    rest.bytes()
+        .all(|b| b.is_ascii_alphanumeric() || b"-._~/:@".contains(&b))
+        && !rest.split('/').any(|part| part == "." || part == "..")
+}
+
+/// The path segments after any API prefix, such as `openai/v1` or `upload/v1beta`.
+fn resource(rest: &str) -> Vec<&str> {
+    let is_prefix = |part: &str| {
+        matches!(part, "" | "openai" | "upload")
+            || part
+                .strip_prefix('v')
+                .is_some_and(|v| v.starts_with(|c: char| c.is_ascii_digit()))
+    };
+    rest.split('/').skip_while(|part| is_prefix(part)).collect()
+}
+
+/// Whether `rest` is `name` or something below it.
 fn is_collection(rest: &str, name: &str) -> bool {
-    !rest.contains(':')
-        && rest
-            .split('/')
-            .filter(|s| !s.is_empty())
-            .take(2)
-            .any(|s| s == name)
+    !rest.contains(':') && resource(rest).first() == Some(&name)
 }
 
 fn method_name(method: &Method) -> &'static str {
@@ -171,10 +200,39 @@ mod tests {
             (Method::POST, "v1/images/edits", "images", true),
             (Method::DELETE, "v1/responses/resp_1", "responses", false),
             (Method::GET, "v1/batches", "get", false),
+            (Method::POST, "v1/batches", "post", true),
+            (Method::POST, "v1/batches/b_1/cancel", "post", false),
+            (Method::POST, "v1/responses/r_1/cancel", "responses", false),
+            (
+                Method::POST,
+                "v1/responses/input_tokens",
+                "responses",
+                false,
+            ),
+            (Method::POST, "v1/responses/compact", "responses", true),
+            (Method::GET, "v1/responses/r_1", "responses", false),
+            (
+                Method::POST,
+                "v1/chat/completions/c_1",
+                "chat.completions",
+                false,
+            ),
+            (Method::POST, "openai/v1/files", "files", false),
+            (Method::POST, "upload/v1beta/files", "files", false),
+            (Method::POST, "v1/uploads/u_1/parts", "post", false),
+            (Method::POST, "v1/threads/runs", "post", true),
+            (Method::POST, "v1/files/../batches", "files", true),
+            (Method::POST, "v1/files/%2e%2e/batches", "files", true),
+            (
+                Method::POST,
+                "v1/responses?x=/r_1/cancel",
+                "responses",
+                true,
+            ),
         ] {
             let operation = Operation::infer(&method, path);
             assert_eq!(operation.as_str(), name, "{path}");
-            assert_eq!(operation.runs_model(&method), runs_model, "{path}");
+            assert_eq!(operation.runs_model(&method, path), runs_model, "{path}");
         }
     }
 }
