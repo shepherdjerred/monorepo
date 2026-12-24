@@ -6,28 +6,23 @@ import {
 } from "@tanstack/react-router";
 import {
   ActivityIcon,
+  BoxesIcon,
   CpuIcon,
   DollarSignIcon,
   KeyRoundIcon,
+  MonitorIcon,
   WaypointsIcon,
 } from "lucide-react";
 import type { ComponentType } from "react";
-import { z } from "zod";
 
-import type {
-  ClientModule,
-  ModuleSearch,
-  ModuleSearchResult,
-} from "#client/platform/module.ts";
+import type { ClientModule } from "#client/platform/module.ts";
 
-import { fetchLlmJson } from "./api.ts";
+import { llmPaletteSearch } from "./palette/palette.ts";
 import {
-  ModelAliasSchema,
-  TraceArchiveRowSchema,
-  TraceIdParamSchema,
-  VirtualKeyRecordSchema,
-} from "./schema.ts";
-import { llmWorkbenchSearch } from "./workbench/search.ts";
+  aliasSelection,
+  keySelection,
+  llmWorkbenchSearch,
+} from "./workbench/search.ts";
 
 const LlmOverviewPage = queryComponent("hub-llm:LlmOverviewPage", async () => {
   const mod = await import("./overview-page.tsx");
@@ -47,6 +42,16 @@ const LlmPoliciesPage = queryComponent("hub-llm:LlmPoliciesPage", async () => {
 const LlmSpendPage = queryComponent("hub-llm:LlmSpendPage", async () => {
   const mod = await import("./spend-page.tsx");
   return { default: mod.LlmSpendPage };
+});
+
+const LlmModelsPage = queryComponent("hub-llm:LlmModelsPage", async () => {
+  const mod = await import("./models/models-page.tsx");
+  return { default: mod.LlmModelsPage };
+});
+
+const LlmFleetPage = queryComponent("hub-llm:LlmFleetPage", async () => {
+  const mod = await import("./fleet/fleet-page.tsx");
+  return { default: mod.LlmFleetPage };
 });
 
 function llmPage(page: ComponentType): () => React.JSX.Element {
@@ -105,89 +110,20 @@ export function createLlmRoutes<TRoot extends AnyRootRoute>(
       path: "/brim/$",
       component: retiredBrim("/llm"),
     }),
+    createRoute({
+      getParentRoute,
+      path: "/llm/models",
+      validateSearch: llmWorkbenchSearch,
+      component: llmPage(LlmModelsPage),
+    }),
+    createRoute({
+      getParentRoute,
+      path: "/llm/fleet",
+      validateSearch: llmWorkbenchSearch,
+      component: llmPage(LlmFleetPage),
+    }),
   ] as const;
 }
-
-export const llmPaletteSearch: ModuleSearch = async (query, signal) => {
-  const trimmed = query.trim();
-  if (trimmed === "") {
-    return [];
-  }
-  const needle = trimmed.toLowerCase();
-  const results: ModuleSearchResult[] = [];
-
-  if (TraceIdParamSchema.safeParse(trimmed).success) {
-    results.push({
-      id: `trace-jump-${trimmed}`,
-      group: "LLM Console",
-      label: `Inspect LLM trace ${trimmed.slice(0, 12)}…`,
-      detail: "Open in Traces & Sessions",
-      to: `/llm/traces?traceId=${encodeURIComponent(trimmed)}`,
-    });
-  }
-
-  try {
-    const [keys, aliases, traces] = await Promise.all([
-      fetchLlmJson("/keys", z.array(VirtualKeyRecordSchema), signal),
-      fetchLlmJson("/aliases", z.array(ModelAliasSchema), signal),
-      fetchLlmJson("/traces?limit=40", z.array(TraceArchiveRowSchema), signal),
-    ]);
-
-    for (const keyRecord of keys) {
-      if (
-        keyRecord.name.toLowerCase().includes(needle) ||
-        keyRecord.workload.toLowerCase().includes(needle)
-      ) {
-        results.push({
-          id: `key-${keyRecord.id}`,
-          group: "LLM Keys & Policies",
-          label: keyRecord.name,
-          detail: `${keyRecord.workload} · ${keyRecord.key_prefix}`,
-          to: "/llm/policies",
-        });
-      }
-    }
-
-    for (const alias of aliases) {
-      if (
-        alias.alias.toLowerCase().includes(needle) ||
-        alias.target_model.toLowerCase().includes(needle)
-      ) {
-        results.push({
-          id: `alias-${alias.alias}`,
-          group: "LLM Aliases",
-          label: alias.alias,
-          detail: `${alias.target_provider}/${alias.target_model}`,
-          to: "/llm/policies",
-        });
-      }
-    }
-
-    for (const trace of traces.slice(0, 20)) {
-      if (
-        trace.caller.toLowerCase().includes(needle) ||
-        trace.model.toLowerCase().includes(needle) ||
-        trace.provider.toLowerCase().includes(needle) ||
-        trace.trace_id.toLowerCase().includes(needle)
-      ) {
-        results.push({
-          id: `trace-${trace.trace_id}-${trace.span_id}`,
-          group: "LLM Traces",
-          label: `${trace.caller} · ${trace.provider}/${trace.model}`,
-          detail: `${trace.billing_mode.toUpperCase()} · ${trace.host}`,
-          to: `/llm/traces?traceId=${encodeURIComponent(trace.trace_id)}`,
-        });
-      }
-    }
-  } catch (error: unknown) {
-    if (signal.aborted) {
-      throw error;
-    }
-    return results;
-  }
-
-  return results.slice(0, 10);
-};
 
 export const llmClientModule: ClientModule = {
   id: "llm",
@@ -248,6 +184,51 @@ export const llmClientModule: ClientModule = {
       keywords: ["llm", "spend", "billing", "reconciliation", "cost"],
       run: ({ navigate }) => {
         navigate("/llm/spend");
+      },
+    },
+    {
+      id: "models",
+      label: "LLM Console: Models & Prices",
+      icon: BoxesIcon,
+      keywords: ["llm", "catalog", "pricing", "unmapped"],
+      run: ({ navigate }) => {
+        navigate("/llm/models");
+      },
+    },
+    {
+      id: "fleet",
+      label: "LLM Console: Fleet",
+      icon: MonitorIcon,
+      keywords: ["llm", "hosts", "harness", "proxy", "certificate", "parity"],
+      run: ({ navigate }) => {
+        navigate("/llm/fleet");
+      },
+    },
+    {
+      id: "new-key",
+      label: "LLM Console: New virtual key",
+      icon: KeyRoundIcon,
+      keywords: ["llm", "create", "issue", "api key"],
+      run: ({ navigate }) => {
+        navigate(`/llm/policies?selected=${keySelection(null)}`);
+      },
+    },
+    {
+      id: "new-alias",
+      label: "LLM Console: New model alias",
+      icon: WaypointsIcon,
+      keywords: ["llm", "create", "route", "fallback"],
+      run: ({ navigate }) => {
+        navigate(`/llm/policies?selected=${aliasSelection(null)}`);
+      },
+    },
+    {
+      id: "errors",
+      label: "LLM Console: Failed requests",
+      icon: ActivityIcon,
+      keywords: ["llm", "errors", "4xx", "5xx", "429"],
+      run: ({ navigate }) => {
+        navigate("/llm/traces?view=flat&status=error");
       },
     },
   ],

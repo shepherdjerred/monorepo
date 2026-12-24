@@ -43,7 +43,8 @@ export const llmWorkbenchSearch = zodSearch({
   groupBy: searchText.pipe(SpendGroupBySchema),
   /**
    * What the inspector shows: `session:<key>`, `trace:<trace>:<span>`,
-   * `credit:<provider>`, `key:<id>` or `alias:<name>`. An empty name after
+   * `credit:<provider>`, `model:<catalog id>`, `host:<name>`, `key:<id>` or
+   * `alias:<name>`. An empty name after
    * `key:` or `alias:` starts a new one.
    */
   selected: searchText.pipe(z.string().min(1)),
@@ -165,6 +166,8 @@ export function rangeDays(
 export type Selection =
   | { readonly kind: "credit"; readonly provider: string }
   | { readonly kind: "session"; readonly key: string }
+  | { readonly kind: "model"; readonly id: string }
+  | { readonly kind: "host"; readonly name: string }
   /** Null starts a new one. */
   | { readonly kind: "key"; readonly id: string | null }
   | { readonly kind: "alias"; readonly name: string | null }
@@ -182,6 +185,14 @@ export function creditSelection(provider: string): string {
   return `credit:${provider}`;
 }
 
+export function modelSelection(id: string): string {
+  return `model:${id}`;
+}
+
+export function hostSelection(name: string): string {
+  return `host:${name}`;
+}
+
 export function keySelection(id: string | null): string {
   return `key:${id ?? ""}`;
 }
@@ -197,22 +208,23 @@ export function traceSelection(traceId: string, spanId: string): string {
 /** `kind:rest` as one selection, or null for an unknown or empty one. */
 function parseSelected(selected: string): Selection | null {
   const separator = selected.indexOf(":");
-  if (separator === -1) return null;
+  const kind = selected.slice(0, Math.max(0, separator));
   const rest = selected.slice(separator + 1);
-  switch (selected.slice(0, separator)) {
-    case "key":
-      return { kind: "key", id: rest === "" ? null : rest };
-    case "alias":
-      return { kind: "alias", name: rest === "" ? null : rest };
+  if (kind === "key") return { kind, id: rest === "" ? null : rest };
+  if (kind === "alias") return { kind, name: rest === "" ? null : rest };
+  if (rest === "") return null;
+  switch (kind) {
     case "session":
-      return rest === "" ? null : { kind: "session", key: rest };
+      return { kind, key: rest };
+    case "model":
+      return { kind, id: rest };
+    case "host":
+      return { kind, name: rest };
     case "credit":
-      return rest === "" ? null : { kind: "credit", provider: rest };
+      return { kind, provider: rest };
     case "trace": {
       const [id = "", spanId] = rest.split(":");
-      return id === ""
-        ? null
-        : { kind: "trace", traceId: id, spanId: spanId ?? null };
+      return id === "" ? null : { kind, traceId: id, spanId: spanId ?? null };
     }
     default:
       return null;

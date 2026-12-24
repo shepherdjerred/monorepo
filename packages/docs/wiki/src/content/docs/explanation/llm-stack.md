@@ -255,16 +255,26 @@ nothing to escalate with.
 trajectory viewer under `/llm` (`packages/alert-dashboard/src/modules/llm/`),
 talking to `llm-gateway`'s admin API, Tempo, and `s3://llm-archive`:
 
-- `/llm` — gateway status, live subscription quota windows, provider priority
-  ordering, and the Herdr Auto-Pick harness recommendation.
-- `/llm/traces` — split-pane trace and trajectory inspector filterable by
-  billing mode, provider, and caller/model/trace ID, hydrating span waterfalls,
-  `gen_ai.*` attributes, and redacted request/response payloads from Tempo and
-  SeaweedFS.
-- `/llm/policies` — virtual key issuance and revocation, soft/hard USD budgets,
-  model aliases, and scoped kill switches.
-- `/llm/spend` — API cash spend versus subscription equivalent value, daily UTC
-  reconciliation charts, and per-workload breakdowns.
+- `/llm` — requests, cost, cache rate and latency for the chosen range, the
+  largest sessions, live subscription quota windows, provider priority ordering,
+  and the Herdr Auto-Pick harness recommendation.
+- `/llm/traces` — requests grouped by session or as a flat list. The inspector
+  steps through a session's turns and shows the conversation, a cost receipt,
+  the span waterfall, and the redacted payloads from Tempo and SeaweedFS.
+- `/llm/spend` — API cash, plan use at API prices, provider plans and credits,
+  daily charts, spend by any dimension, and the gateway's record against each
+  provider's bill. It also replaces the former `/ai` page, which redirects here.
+- `/llm/policies` — virtual keys with their budgets and rate limits, shared
+  budgets, model aliases with ordered fallbacks, scoped kill switches, and the
+  policy change log.
+- `/llm/models` — the model catalog with prices and 30-day use, and the model
+  names that the catalog lacks.
+- `/llm/fleet` — each workstation's proxy, certificate and toolkit version, its
+  last traffic per harness, and the quota windows it last read.
+
+The filters and the range stay in the URL from page to page. Models and fleet
+always cover the last 30 days. The console shows a value that the gateway did not
+report as unknown, never as zero.
 
 ### Prometheus metrics and spend reconciliation
 

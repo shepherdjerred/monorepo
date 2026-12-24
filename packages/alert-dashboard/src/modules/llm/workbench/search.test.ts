@@ -5,8 +5,10 @@ import {
   TOTALS_FILTERS,
   aliasSelection,
   applicableFilters,
+  hostSelection,
   llmWorkbenchSearch,
   keySelection,
+  modelSelection,
   parseSelection,
   rangeDays,
   sessionSelection,
@@ -37,6 +39,19 @@ describe("the shared URL state", () => {
       until: "2026-12-16",
     });
     expect(rangeDays("24h", now).since).toBe("2026-12-15");
+  });
+
+  it("reads models and hosts, and rejects empty ones", () => {
+    expect(parseSelection({ selected: modelSelection("gpt-5.4") })).toEqual({
+      kind: "model",
+      id: "gpt-5.4",
+    });
+    expect(parseSelection({ selected: hostSelection("macbook") })).toEqual({
+      kind: "host",
+      name: "macbook",
+    });
+    expect(parseSelection({ selected: "model:" })).toBeNull();
+    expect(parseSelection({ selected: "host:" })).toBeNull();
   });
 
   it("reads sessions with colons, traces, and inbound trace links", () => {

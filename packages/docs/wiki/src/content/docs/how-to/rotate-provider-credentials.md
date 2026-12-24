@@ -35,46 +35,38 @@ stdin on macOS).
 
 A workload's first key is not a rotation. Declare it in `packages/llm-policy`
 and run `toolkit llm keys reconcile --only <name>`, which also stores the secret
-in 1Password. A replacement made with the
-steps below has a different name, so `toolkit llm keys plan` lists it as not
-declared. Do not run `reconcile --prune` while it is in use.
+in 1Password.
 
-1. Issue a replacement virtual key with the same `workload`, `owner`, provider
-   allowlist, model allowlist, and RPM/TPM limits, using either method:
-   - **Hub UI:** Open `https://hub.tailnet-1a49.ts.net/llm/policies`, fill out
-     **Create Virtual Key**, and click **Issue Virtual Key**.
-   - **Admin API:** Call `POST /admin/v1/keys` with the gateway `ADMIN_TOKEN`
-     resolved via 1Password:
+1. Rotate the key in place. It keeps its ID, limits, budgets and spend. Use
+   either method:
+   - **Hub UI:** Open `https://hub.tailnet-1a49.ts.net/llm/policies`, select the
+     key, and click **Rotate**. Choose how long the current secret still works,
+     then click **Rotate key**.
+   - **Admin API:** Call `POST /admin/v1/keys/<key-uuid>/rotate` with the gateway
+     `ADMIN_TOKEN`. `grace_seconds` keeps the current secret for up to seven days;
+     without it, that secret stops at once. The response contains the new secret,
+     so write it to a file that only you can read, not to the terminal:
 
      ```bash
+     umask 077
      scripts/onepassword/with-service-account.sh op run -- sh -c '
-       curl -fsS -X POST https://llm-gateway.tailnet-1a49.ts.net/admin/v1/keys \
+       curl -fsS -X POST "https://llm-gateway.tailnet-1a49.ts.net/admin/v1/keys/<key-uuid>/rotate" \
          -H "Authorization: Bearer $ADMIN_TOKEN" \
          -H "Content-Type: application/json" \
-         -d '\''{"name":"<workload>-<date>","workload":"<workload>","owner":"jerred","allowed_providers":["openai","anthropic"],"allowed_models":[],"rpm_limit":60,"tpm_limit":150000}'\''
+         -d '\''{"grace_seconds":86400}'\'' \
+         -o "$HOME/rotated-llm-key.json"
      '
      ```
 
-2. Copy the one-time `gw_*` plaintext key immediately into the consumer's
-   1Password item as `LLM_GATEWAY_API_KEY` (the gateway stores only its SHA-256
-   hash and never displays it again).
-3. Recreate any `daily`, `weekly`, or `monthly` spend budgets for the new key
-   ID in Hub `/llm/policies` or via `POST /admin/v1/budgets`.
-4. Wait for 1Password Connect to refresh the consumer's Kubernetes Secret (or
+2. Copy the one-time `gw_*` secret immediately into the consumer's 1Password item
+   as `LLM_GATEWAY_API_KEY`, then delete the file. The gateway stores only the
+   SHA-256 hash and never displays the secret again.
+3. Wait for 1Password Connect to refresh the consumer's Kubernetes Secret (or
    update the workstation environment), restart the workload, and confirm a
-   live call succeeds under the new key in
-   `https://hub.tailnet-1a49.ts.net/llm/traces`.
-5. Disable the previous virtual key in Hub `/llm/policies` (**Disable**) or via
-   the Admin API:
+   live call succeeds in `https://hub.tailnet-1a49.ts.net/llm/traces` before the
+   grace period ends.
 
-   ```bash
-   scripts/onepassword/with-service-account.sh op run -- sh -c '
-     curl -fsS -X POST "https://llm-gateway.tailnet-1a49.ts.net/admin/v1/keys/<old-key-uuid>/toggle" \
-       -H "Authorization: Bearer $ADMIN_TOKEN" \
-       -H "Content-Type: application/json" \
-       -d '\''{"enabled":false}'\''
-   '
-   ```
+A second rotation during the grace period ends the older secret at once.
 
 ## 2. Rotate `llm-gateway` `ADMIN_TOKEN` and upstream keys
 

@@ -21,7 +21,6 @@
     "packages/alert-dashboard/src/infrastructure/prisma-reconcile.ts#observeSnapshotAlert": 19,
     "packages/alert-dashboard/src/infrastructure/prisma-webhook-ingest.ts#updateOccurrence": 18,
     "packages/alert-dashboard/src/infrastructure/reports/prisma-report-repository.ts#listReportRuns": 20,
-    "packages/alert-dashboard/src/modules/llm/client.tsx#<anonymous>": 16,
     "packages/alert-dashboard/src/modules/llm/payload-helpers.ts#extractPayloadSections": 17,
     "packages/alert-dashboard/src/server/investigate-helpers.ts#detectLogSeverity": 17,
     "packages/alert-dashboard/src/test-fixtures/ops-memory.ts#sampleSeriesValue": 19,

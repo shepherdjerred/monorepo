@@ -38,6 +38,19 @@ async function mainText(container: HTMLElement): Promise<string> {
   return container.querySelector("#content main")?.textContent ?? "";
 }
 
+describe("the LLM console's routes", () => {
+  it.each([
+    "/llm",
+    "/llm/traces",
+    "/llm/spend",
+    "/llm/policies",
+    "/llm/models",
+    "/llm/fleet",
+  ])("resolves %s to its own page", async (path) => {
+    await expect(resolve(path)).resolves.toMatchObject({ routeId: path });
+  });
+});
+
 describe("Hub's route tree", () => {
   it("declares every page Hub serves, under its URL", () => {
     const router = createHubRouter(createMemoryHistory());
@@ -91,6 +104,8 @@ describe("Hub's route tree", () => {
         "/brim/$",
         "/brim/sessions/$",
         "/brim/usage",
+        "/llm/models",
+        "/llm/fleet",
         "/security",
         "/security/findings",
         "/security/$project",
@@ -158,23 +173,11 @@ describe("Hub's route tree", () => {
       routeId: "/security/$project/scans",
       params: { project: "monorepo" },
     });
-    await expect(resolve("/llm")).resolves.toMatchObject({
-      routeId: "/llm",
-    });
     await expect(
       resolve("/browsers?host=macbook&tab=sessions"),
     ).resolves.toMatchObject({
       routeId: "/browsers",
       search: { host: "macbook", tab: "sessions" },
-    });
-    await expect(resolve("/llm/traces")).resolves.toMatchObject({
-      routeId: "/llm/traces",
-    });
-    await expect(resolve("/llm/policies")).resolves.toMatchObject({
-      routeId: "/llm/policies",
-    });
-    await expect(resolve("/llm/spend")).resolves.toMatchObject({
-      routeId: "/llm/spend",
     });
   });
 

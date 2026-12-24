@@ -1,0 +1,13 @@
+/* Fleet: the host names of the matrix, and quota cards in the inspector. */
+@layer ui.app {
+  .llm-host {
+    color: var(--ui-ink);
+    font-weight: var(--ui-weight-strong);
+  }
+  .llm-card-title {
+    margin: 0;
+    color: var(--ui-ink);
+    font-size: var(--ui-text-sm);
+    font-weight: var(--ui-weight-strong);
+  }
+}

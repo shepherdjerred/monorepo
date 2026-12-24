@@ -7,6 +7,8 @@ import "@shepherdjerred/console-ui/styles/index.css";
 import "#styles/globals.css";
 // The routes load these on demand. Loading them here keeps the time Vite needs
 // to compile a page out of the first test that opens it.
+import "#modules/llm/fleet/fleet-page.tsx";
+import "#modules/llm/models/models-page.tsx";
 import "#modules/llm/overview-page.tsx";
 import "#modules/llm/policies-page.tsx";
 import "#modules/llm/spend-page.tsx";

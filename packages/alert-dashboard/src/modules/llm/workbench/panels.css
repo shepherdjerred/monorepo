@@ -203,6 +203,20 @@
   .llm-micro-track > [data-sev="error"] {
     background: var(--ui-sev-error);
   }
+  .llm-two-lines {
+    display: grid;
+    gap: 1px;
+    padding-block: 5px;
+    justify-items: start;
+  }
+  .llm-two-lines[data-end] {
+    justify-items: end;
+  }
+  .llm-two-lines small {
+    color: var(--ui-muted);
+    font-size: var(--ui-text-xs);
+    font-weight: var(--ui-weight-regular);
+  }
   .llm-more {
     display: flex;
     flex-wrap: wrap;
@@ -297,6 +311,9 @@
     font-size: var(--ui-text-sm);
     font-weight: var(--ui-weight-strong);
   }
+  .llm-ledger a {
+    color: var(--ui-accent);
+  }
   .llm-ledger > ul {
     margin: 0;
     padding-block: 0;
@@ -373,6 +390,9 @@
 
   /* Stacked rows on a phone have the whole width to themselves. */
   @media (width <= 600px) {
+    .llm-two-lines[data-end] {
+      justify-items: start;
+    }
     :is(.llm-entity, .llm-entity[data-name], .llm-micro) {
       inline-size: 100%;
       padding-block: 0;
