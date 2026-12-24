@@ -32,6 +32,16 @@ function environmentOf(node: unknown): z.infer<typeof EnvVar>[] {
   });
 }
 
+// These share a worker, and its user, with untrusted code.
+const UNISOLATED = [
+  "temporal-scout-data-dragon",
+  "temporal-scout-queue-windows",
+  "temporal-scout-season-refresh",
+  "temporal-scout-tips-batch",
+  "temporal-deps-summary",
+  "temporal-vuln-link-remediation",
+] as const;
+
 describe("llmWorkloadKeyEnvVars", () => {
   test("adds nothing when no workload has moved", () => {
     const chart = newChart();
@@ -42,17 +52,17 @@ describe("llmWorkloadKeyEnvVars", () => {
   test("lists the workloads and reads each key from its own item", () => {
     const chart = newChart();
     const variables = llmWorkloadKeyEnvVars(chart, [
-      "temporal-deps-summary",
+      "temporal-agent-task",
       "temporal-homelab-audit",
     ]);
     expect(variables["LLM_GATEWAY_WORKLOADS"]?.value).toBe(
-      "temporal-deps-summary,temporal-homelab-audit",
+      "temporal-agent-task,temporal-homelab-audit",
     );
     expect(
-      variables["LLM_GATEWAY_API_KEY_TEMPORAL_DEPS_SUMMARY"]?.valueFrom
+      variables["LLM_GATEWAY_API_KEY_TEMPORAL_AGENT_TASK"]?.valueFrom
         ?.secretKeyRef,
     ).toEqual({
-      name: "temporal-deps-summary-llm-gateway",
+      name: "temporal-agent-task-llm-gateway",
       key: "LLM_GATEWAY_API_KEY",
     });
     expect(Testing.synth(chart)).toHaveLength(2);
@@ -61,7 +71,11 @@ describe("llmWorkloadKeyEnvVars", () => {
   test("writes exactly what a process accepts at startup", () => {
     const workloads = VIRTUAL_KEYS_DESIRED_STATE.keys.flatMap((key) =>
       key.cutoverBlocker === undefined
-        ? GATEWAY_WORKLOADS.filter((name) => name === key.name)
+        ? GATEWAY_WORKLOADS.filter(
+            (name) =>
+              name === key.name &&
+              !UNISOLATED.some((unisolated) => unisolated === name),
+          )
         : [],
     );
     const variables = llmWorkloadKeyEnvVars(newChart(), workloads);
@@ -78,11 +92,22 @@ describe("llmWorkloadKeyEnvVars", () => {
   test("refuses a workload that llm-policy still blocks", () => {
     for (const key of VIRTUAL_KEYS_DESIRED_STATE.keys) {
       if (key.cutoverBlocker === undefined) continue;
-      const blocked = GATEWAY_WORKLOADS.filter((name) => name === key.name);
+      const blocked = GATEWAY_WORKLOADS.filter(
+        (name) =>
+          name === key.name &&
+          !UNISOLATED.some((unisolated) => unisolated === name),
+      );
+      if (blocked.length === 0) continue;
       expect(() => llmWorkloadKeyEnvVars(newChart(), blocked)).toThrow(
         `${key.name} cannot move to its own key yet`,
       );
     }
+  });
+
+  test.each(UNISOLATED)("refuses %s, which has no isolation", (workload) => {
+    expect(() => llmWorkloadKeyEnvVars(newChart(), [workload])).toThrow(
+      "runs untrusted code as its own user and must keep a single key",
+    );
   });
 
   test("refuses a workload named twice", () => {

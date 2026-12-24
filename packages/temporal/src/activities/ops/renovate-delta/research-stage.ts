@@ -1,3 +1,4 @@
+import { canCallOpenAi } from "#activities/agent/synthesis-runtime.ts";
 import type { Fetch } from "@shepherdjerred/ops-clients/http.ts";
 import type {
   RenovateAttempt,
@@ -21,6 +22,15 @@ import {
   researchCandidateReleaseNotes,
   type WebResearchLlm,
 } from "./web-researcher.ts";
+
+export function isWebResearchEnabled(deps: {
+  readonly enableWebResearch?: boolean;
+  readonly researchLlm?: WebResearchLlm;
+}): boolean {
+  if (deps.enableWebResearch !== undefined) return deps.enableWebResearch;
+  if (deps.researchLlm !== undefined) return true;
+  return canCallOpenAi("renovate-enrichment");
+}
 
 export type StageOneResult = {
   readonly candidate: ResolvedRenovateCandidate;

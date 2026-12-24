@@ -33,6 +33,12 @@ export function temporalLlmCredentials(workload: OpenAiWorkload) {
   );
 }
 
+/** Whether the workload can reach OpenAI, through the gateway or directly. */
+export function canCallOpenAi(workload: OpenAiWorkload): boolean {
+  const { gateway, openai } = temporalLlmCredentials(workload);
+  return gateway !== undefined || openai !== undefined;
+}
+
 export function temporalLlmRuntime(
   // Renovate's public researcher and summarizer also serve the local eval runner.
   workload: OpenAiWorkload = "renovate-enrichment",

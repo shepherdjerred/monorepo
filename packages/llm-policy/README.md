@@ -74,6 +74,7 @@ Give the Temporal Scout and repo workers one key each for now. Both run
 untrusted code as the worker's own user: the Scout season refresh agent has no
 sandbox, and the repo worker builds updated dependencies outside one. A process
 that such a job leaves behind can read the key that a later child receives.
+`llmWorkloadKeyEnvVars` refuses the workloads of both.
 
 ## Settings that a key limits
 
