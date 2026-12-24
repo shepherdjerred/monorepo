@@ -66,7 +66,7 @@ async fn run() -> Result<(), GatewayError> {
         "loaded model catalog"
     );
 
-    let (store, ledger, batch_pool): (Arc<dyn GatewayStore>, Arc<dyn AdminStore>, _) =
+    let (store, ledger, pool): (Arc<dyn GatewayStore>, Arc<dyn AdminStore>, _) =
         match &config.database_url {
             Some(url) => {
                 let postgres = Arc::new(PostgresStore::connect_and_migrate(url).await?);
@@ -103,16 +103,18 @@ async fn run() -> Result<(), GatewayError> {
         catalog.clone(),
         telemetry_sink.clone(),
     )?;
-    let proxy_state = Arc::new(match batch_pool {
+    let proxy_state = Arc::new(match pool.clone() {
         Some(pool) => proxy_state.with_anthropic_batch_pool(pool)?,
         None => proxy_state,
     });
     let lifecycle = proxy_state.lifecycle.clone();
-    let admin_state = Arc::new(
-        AdminState::new(config.clone(), store.clone(), ledger, catalog.clone())
-            .with_ca_cert_pem(cert_authority.ca_cert_pem().to_owned())
-            .with_anthropic_batch_proxy(&proxy_state),
-    );
+    let mut admin_state = AdminState::new(config.clone(), store.clone(), ledger, catalog.clone())
+        .with_ca_cert_pem(cert_authority.ca_cert_pem().to_owned())
+        .with_anthropic_batch_proxy(&proxy_state);
+    if let Some(pool) = pool {
+        admin_state = admin_state.with_reports(pool);
+    }
+    let admin_state = Arc::new(admin_state);
 
     let metrics_pipeline = telemetry.clone();
     let app: Router = Router::new()

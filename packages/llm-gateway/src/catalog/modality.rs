@@ -1,9 +1,9 @@
 //! Prices for models that are not billed by text tokens.
 
 use crate::types::NormalizedUsage;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ImagePricing {
     pub per_image: f64,
@@ -17,7 +17,7 @@ impl ImagePricing {
     }
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AudioDurationPricing {
     pub per_hour_usd: f64,
@@ -35,7 +35,7 @@ impl AudioDurationPricing {
     }
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AudioGenerationPricing {
     pub per_million_input_chars: Option<f64>,

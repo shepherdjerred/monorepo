@@ -1,5 +1,6 @@
 use super::*;
 use crate::db::MemoryStore;
+use crate::types::{BillingMode, TraceArchiveRow, TraceQuery};
 use crate::types::{GatewayStore, NormalizedUsage, Provider, SpendEventDetails};
 use chrono::Duration;
 use uuid::Uuid;
