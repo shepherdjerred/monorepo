@@ -372,9 +372,11 @@ describe("createTipBatchClient", () => {
     expect(calls[0]?.headers.get("x-llm-caller")).toBe("scout-data");
   });
 
-  test("fails loudly when neither gateway nor Anthropic credentials are configured", () => {
-    expect(() => createTipBatchClient({})).toThrow(
-      "no LLM gateway or Anthropic credentials are configured",
-    );
+  test("stops without a gateway even when a direct Anthropic key is set", () => {
+    for (const env of [{}, { ANTHROPIC_API_KEY: "sk-ant" }]) {
+      expect(() => createTipBatchClient(env)).toThrow(
+        "set LLM_GATEWAY_URL and LLM_GATEWAY_API_KEY",
+      );
+    }
   });
 });

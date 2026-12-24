@@ -72,7 +72,7 @@ Library/Application Support/eza/theme.yml
 {{- end }}
 
 {{- if ne .profile "workstation" }}
-# The personal Anthropic API credential is scoped to workstation commands.
+# Anthropic access through the developer gateway key is for workstations only.
 .config/fish/anthropic.env.example
 .config/fish/functions/with-anthropic.fish
 # Agent and assistant hosts install only the casks their .chezmoidata

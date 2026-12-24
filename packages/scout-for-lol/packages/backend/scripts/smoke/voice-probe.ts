@@ -10,8 +10,7 @@
  *  - macOS with ffmpeg on PATH (AVFoundation capture);
  *  - trained hey-scout assets in --assets-dir (see
  *    `src/voice-assistant/constants.ts` for the manifest filenames);
- *  - LLM_GATEWAY_URL and LLM_GATEWAY_API_KEY (via `toolkit run`) or legacy
- *    VOICE_OPENAI_API_KEY in the environment.
+ *  - LLM_GATEWAY_URL and LLM_GATEWAY_API_KEY (via `toolkit run`).
  *
  * Usage:
  *   bun scripts/smoke/voice-probe.ts --list-devices
@@ -22,7 +21,7 @@
  * expect a printed transcript and verified command.
  */
 import { parseArgs } from "node:util";
-import { providerCredentialsFromEnv } from "@shepherdjerred/llm-runtime";
+import { gatewayCredentialsFromEnv } from "@shepherdjerred/llm-runtime/credentials";
 import {
   createNoopVoiceMetrics,
   buildAvfoundationCaptureCommand,
@@ -73,31 +72,17 @@ type VoiceProbeCredential = VoiceAudioEndpoint & { readonly apiKey: string };
 export function resolveVoiceProbeCredential(
   env: Readonly<Record<string, string | undefined>> = Bun.env,
 ): VoiceProbeCredential {
-  const credentials = providerCredentialsFromEnv(env, {
+  const { gateway } = gatewayCredentialsFromEnv(env, {
     caller: "scout-voice-probe",
   });
-  if (credentials.gateway !== undefined) {
-    const headers: Record<string, string> = {};
-    if (credentials.gateway.caller !== undefined) {
-      headers["X-LLM-Caller"] = credentials.gateway.caller;
-    }
-    if (credentials.gateway.host !== undefined) {
-      headers["X-LLM-Host"] = credentials.gateway.host;
-    }
-    return {
-      apiKey: credentials.gateway.apiKey,
-      baseUrl: `${credentials.gateway.url}/openai`,
-      ...(Object.keys(headers).length === 0 ? {} : { headers }),
-    };
-  }
-  const directKey =
-    env["VOICE_OPENAI_API_KEY"]?.trim() || credentials.openai?.apiKey;
-  if (directKey !== undefined && directKey.length > 0) {
-    return { apiKey: directKey };
-  }
-  throw new Error(
-    "Set LLM_GATEWAY_URL and LLM_GATEWAY_API_KEY (or VOICE_OPENAI_API_KEY) for voice transcription",
-  );
+  const headers: Record<string, string> = {};
+  if (gateway.caller !== undefined) headers["X-LLM-Caller"] = gateway.caller;
+  if (gateway.host !== undefined) headers["X-LLM-Host"] = gateway.host;
+  return {
+    apiKey: gateway.apiKey,
+    baseUrl: `${gateway.url}/openai`,
+    ...(Object.keys(headers).length === 0 ? {} : { headers }),
+  };
 }
 
 async function listDevices(): Promise<void> {

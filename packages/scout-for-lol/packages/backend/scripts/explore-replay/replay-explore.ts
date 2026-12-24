@@ -15,6 +15,7 @@
  */
 
 import path from "node:path";
+import { gatewayCredentialsFromEnv } from "@shepherdjerred/llm-runtime/credentials";
 import {
   USAGE,
   defaultDatasetPinPath,
@@ -96,6 +97,9 @@ async function main(): Promise<void> {
       ].join("\n"),
     );
   }
+
+  // The agent's own runtime still accepts a direct key; a replay must not.
+  gatewayCredentialsFromEnv();
 
   // Required by `configuration.ts` whatever the environment, and it must
   // name a real stage. An address is deliberately not set, so a namespace on

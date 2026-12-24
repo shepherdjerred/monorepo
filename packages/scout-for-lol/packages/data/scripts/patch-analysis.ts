@@ -8,12 +8,12 @@
 // model call is the only impure part. Failures propagate: `update-data-dragon`
 // fails the refresh rather than shipping a changelog without the analysis.
 
+import { gatewayCredentialsFromEnv } from "@shepherdjerred/llm-runtime/credentials";
 import {
   createLlmRuntime,
-  providerCredentialsFromEnv,
   generateValidatedObject,
   requireCredentialsFor,
-  type ProviderCredentials,
+  type GatewayCredentials,
 } from "@shepherdjerred/llm-runtime";
 import type { RiotPatch } from "./riot-patch.ts";
 import {
@@ -109,7 +109,7 @@ export function parsePatchAnalysis(
 /**
  * Ask Opus to produce the structured changeset from content
  * fetched by deterministic application code. Throws on any transport or
- * output-contract failure, and up front when the provider has no credentials,
+ * output-contract failure, and up front when the LLM gateway is unconfigured,
  * so a misconfigured worker fails the refresh. The final object comes only
  * from schema-backed structured output; prose and fenced JSON are never parsed.
  */
@@ -117,7 +117,9 @@ export async function analyzePatch(
   patch: RiotPatch,
   officialPatchContent: string,
   date: Date = new Date(),
-  credentials: ProviderCredentials = providerCredentialsFromEnv(Bun.env, {
+  credentials: {
+    readonly gateway: GatewayCredentials;
+  } = gatewayCredentialsFromEnv(Bun.env, {
     caller: "scout-data",
   }),
 ): Promise<PatchChangeset> {

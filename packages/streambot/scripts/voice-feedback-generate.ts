@@ -1,6 +1,6 @@
 /**
  * Regenerate committed spoken-feedback clips using the same OpenAI voice as the assistant.
- * Requires OpenAI credentials. The WAVs are committed assets, not build outputs.
+ * Requires LLM_GATEWAY_URL and LLM_GATEWAY_API_KEY. The WAVs are committed assets, not build outputs.
  *
  *   bun run scripts/voice-feedback-generate.ts [--phrase hey-streambot|hey-scout]
  *

@@ -43,7 +43,6 @@ const GRAFANA_API_TOKEN_ITEM = "Grafana API token";
 // breaks op:// path parsing; keep the item ID until the item is renamed.
 const CLOUDFLARE_CLI_OP_ITEM = "vp4l6tpe2cly6q4w5aremgvnbe";
 const TEMPORAL_EXTERNAL_AUTH_ITEM = "temporal-external-auth";
-const PROMOTION_OPENAI_ITEM_ID = "mjgnqqh37jxyzseqrddde2jgaq";
 
 export const CREDENTIAL_REGISTRY: Record<string, CredentialSpec> = {
   MC_BRIDGE_TOKEN: {
@@ -191,14 +190,6 @@ export const CREDENTIAL_REGISTRY: Record<string, CredentialSpec> = {
     source: {
       kind: "keychain",
       service: "monorepo-workstation-herdr-naming-llm-gateway-key",
-    },
-  },
-  OPENAI_API_KEY: {
-    description:
-      "OpenAI API key for promotion Decisions evals and local previews",
-    source: {
-      kind: "op",
-      ref: `${HOMELAB_VAULT_REF}/${PROMOTION_OPENAI_ITEM_ID}/OPENAI_API_KEY`,
     },
   },
   KUBE_CERTIFICATE_AUTHORITY_DATA: {

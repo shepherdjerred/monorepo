@@ -3,10 +3,8 @@
 // grounding as a cached prefix. It has no tool use, so it judges from the
 // prefetched grounding and wiki notes alone.
 
-import {
-  createLlmRuntime,
-  providerCredentialsFromEnv,
-} from "@shepherdjerred/llm-runtime";
+import { gatewayCredentialsFromEnv } from "@shepherdjerred/llm-runtime/credentials";
+import { createLlmRuntime } from "@shepherdjerred/llm-runtime";
 import type { TipScores } from "#src/tips/eval/decisions.ts";
 import type { JudgePrompt } from "#src/tips/eval/judge.ts";
 
@@ -44,7 +42,7 @@ const CHOICES = [
 
 export function createTipDecisions() {
   const runtime = createLlmRuntime({
-    credentials: providerCredentialsFromEnv(Bun.env, { caller: "scout-data" }),
+    credentials: gatewayCredentialsFromEnv(Bun.env, { caller: "scout-data" }),
     service: "scout-data",
     appName: "scout-tips-decisions/1.0",
   });

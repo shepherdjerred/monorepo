@@ -1,4 +1,4 @@
-function with-anthropic --description 'Run an external command with the workstation Anthropic API credential'
+function with-anthropic --description 'Run an external command with Anthropic API access through the LLM gateway'
     if not set -q argv[1]
         echo 'Usage: with-anthropic <command> [args...]' >&2
         return 2

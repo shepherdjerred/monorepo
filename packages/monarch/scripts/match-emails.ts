@@ -16,10 +16,8 @@ import {
   fetchCategories,
   setTransactionNotes,
 } from "../src/lib/monarch/client.ts";
-import {
-  providerCredentialsFromEnv,
-  requireCredentialsFor,
-} from "@shepherdjerred/llm-runtime";
+import { gatewayCredentialsFromEnv } from "@shepherdjerred/llm-runtime/credentials";
+import { requireCredentialsFor } from "@shepherdjerred/llm-runtime";
 import { initLlm } from "../src/lib/classifier/llm.ts";
 import { loadEmailIndex } from "../src/lib/mail/index.ts";
 import {
@@ -66,7 +64,7 @@ const CONCURRENCY = Math.max(1, Number(values.concurrency));
 
 requireCredentialsFor(
   values.model,
-  providerCredentialsFromEnv(Bun.env, { caller: "monarch" }),
+  gatewayCredentialsFromEnv(Bun.env, { caller: "monarch" }),
 );
 initLlm(values.model);
 

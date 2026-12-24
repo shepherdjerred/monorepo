@@ -1,7 +1,5 @@
-import {
-  providerCredentialsFromEnv,
-  type ProviderCredentials,
-} from "@shepherdjerred/llm-runtime";
+import { gatewayCredentialsFromEnv } from "@shepherdjerred/llm-runtime/credentials";
+import type { ProviderCredentials } from "@shepherdjerred/llm-runtime";
 import {
   openAiRealtimeUrl,
   type VoiceAudioEndpoint,
@@ -43,21 +41,17 @@ export function resolveVoiceOpenAiAccess(
     : { kind: "direct", apiKey: voice.openAiApiKey };
 }
 
-/** The voice config's credential fields, read the same way `loadConfig` reads them. */
+/**
+ * Voice config credentials for local scripts, straight from the environment. Scripts use the
+ * gateway only: a direct key is ignored, and a missing `LLM_GATEWAY_*` setting throws.
+ */
 export function voiceCredentialsFromEnv(
   env: Readonly<Record<string, string | undefined>> = Bun.env,
-): Pick<Config["voice"], "gateway" | "openAiApiKey"> {
-  const credentials = providerCredentialsFromEnv(env);
-  return {
-    gateway: credentials.gateway,
-    openAiApiKey: credentials.openai?.apiKey,
-  };
+): Pick<Config["voice"], "gateway"> {
+  return gatewayCredentialsFromEnv(env);
 }
 
-/**
- * The same resolution for local scripts, straight from the environment: `LLM_GATEWAY_*` first,
- * then the legacy direct key. Throws when neither is set.
- */
+/** The same script credentials, resolved for the audio and SDK clients. */
 export function requireVoiceOpenAiAccessFromEnv(
   env: Readonly<Record<string, string | undefined>> = Bun.env,
 ): VoiceOpenAiAccess {

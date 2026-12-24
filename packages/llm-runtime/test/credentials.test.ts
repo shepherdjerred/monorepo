@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { gatewayCredentialsFromEnv } from "@shepherdjerred/llm-runtime/credentials";
 import {
   providerCredentialsFromEnv,
   requireCredentialsFor,
@@ -167,5 +168,51 @@ describe("requireCredentialsFor", () => {
     expect(() => {
       requireCredentialsFor("gpt-5.6-luna", {});
     }).toThrow("set OPENAI_API_KEY");
+  });
+});
+
+describe("gateway-only credentials for scripts", () => {
+  const direct = {
+    ...FEDERATION,
+    OPENAI_API_KEY: "sk-openai",
+    ANTHROPIC_API_KEY: "sk-ant",
+    GEMINI_API_KEY: "gemini-key",
+  };
+
+  test("returns only the gateway, never a direct provider key", () => {
+    expect(
+      gatewayCredentialsFromEnv(
+        {
+          ...direct,
+          LLM_GATEWAY_URL: "https://llm-gateway.example.test/",
+          LLM_GATEWAY_API_KEY: "gw-test-key",
+        },
+        { caller: "monarch" },
+      ),
+    ).toEqual({
+      gateway: {
+        url: "https://llm-gateway.example.test",
+        apiKey: "gw-test-key",
+        caller: "monarch",
+      },
+    });
+  });
+
+  test("direct keys alone stop with an error naming both gateway settings", () => {
+    expect(() => gatewayCredentialsFromEnv(direct)).toThrow(
+      "LLM gateway is not configured; set LLM_GATEWAY_URL and LLM_GATEWAY_API_KEY",
+    );
+  });
+
+  test("a half-configured gateway names the missing setting", () => {
+    expect(() =>
+      gatewayCredentialsFromEnv({
+        ...direct,
+        LLM_GATEWAY_URL: "https://llm-gateway.example.test",
+      }),
+    ).toThrow("missing LLM_GATEWAY_API_KEY");
+    expect(() =>
+      gatewayCredentialsFromEnv({ ...direct, LLM_GATEWAY_API_KEY: "gw" }),
+    ).toThrow("missing LLM_GATEWAY_URL");
   });
 });

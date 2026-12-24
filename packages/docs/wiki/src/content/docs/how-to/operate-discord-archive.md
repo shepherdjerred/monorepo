@@ -219,9 +219,10 @@ bun run glitter:refresh-local \
 ```
 
 It needs the shared Discord Archive storage credentials, the Glitter bucket
-variable from the Glitter profile's `bucketEnv`, and the provider key its models
-route to (`OPENAI_API_KEY` for the catalog defaults); `--dry-run=false` additionally needs the `GITHUB_APP_*`
-credentials because it opens the PR. Cached generation artifacts are keyed by
+variable from the Glitter profile's `bucketEnv`, and `LLM_GATEWAY_URL` with
+`LLM_GATEWAY_API_KEY` (it ignores direct provider keys);
+`--dry-run=false` additionally needs the `GITHUB_APP_*` credentials because it
+opens the PR. Cached generation artifacts are keyed by
 request digest rather than by run, so a local run reuses everything a production
 run already paid for. Pin `--snapshot-id`/`--snapshot-sha256` to reuse the most
 cache; omit both to read the latest verified snapshot.

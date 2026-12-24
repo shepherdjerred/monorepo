@@ -35,14 +35,14 @@ Commands for the PR fleet controller. Package:
 | `--help`                     | print usage, flags, and interactive commands           |
 
 The model must be a stable ID from `@shepherdjerred/llm-models` with tool and
-structured-output capabilities. Set the key for the provider it routes to
-before starting the controller:
+structured-output capabilities. Every model call goes through the LLM gateway;
+direct provider keys are ignored. Set these before starting the controller:
 
-| Provider  | Variable            |
-| --------- | ------------------- |
-| OpenAI    | `OPENAI_API_KEY`    |
-| Anthropic | `ANTHROPIC_API_KEY` |
-| Google    | `GEMINI_API_KEY`    |
+| Variable              | Required | Purpose                       |
+| --------------------- | -------- | ----------------------------- |
+| `LLM_GATEWAY_URL`     | yes      | Gateway address               |
+| `LLM_GATEWAY_API_KEY` | yes      | Gateway virtual key           |
+| `LLM_GATEWAY_HOST`    | no       | Host name shown in the traces |
 
 One exact catalog model powers the master and every bounded worker.
 

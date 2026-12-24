@@ -26,10 +26,10 @@ import {
   encodePng,
   Renderer,
 } from "@shepherdjerred/mc-build/render/index.ts";
+import { gatewayCredentialsFromEnv } from "@shepherdjerred/llm-runtime/credentials";
 import {
   createLlmRuntime,
   generateValidatedObject,
-  providerCredentialsFromEnv,
   requireCredentialsFor,
   type LlmImageInput,
   type LlmRuntime,
@@ -45,7 +45,7 @@ import { BuildWorkspace } from "./workspace.ts";
 
 /**
  * OpenAI's flagship vision model (image input, structured outputs). Override
- * with --model; llm-runtime resolves the provider credential.
+ * with --model; calls go through the LLM gateway.
  */
 export const DEFAULT_JUDGE_MODEL = "gpt-6.1-sol";
 
@@ -287,9 +287,9 @@ export async function scoreAbsolute(
   };
 }
 
-/** The llm-runtime a judge or critic call goes through; fails fast without the provider's credentials. */
+/** The llm-runtime a judge or critic call goes through; fails fast without the LLM gateway. */
 export function judgeRuntime(model: string): LlmRuntime {
-  const creds = providerCredentialsFromEnv(Bun.env, { caller: "mc-harness" });
+  const creds = gatewayCredentialsFromEnv(Bun.env, { caller: "mc-harness" });
   requireCredentialsFor(model, creds);
   return createLlmRuntime({
     credentials: creds,
@@ -298,7 +298,7 @@ export function judgeRuntime(model: string): LlmRuntime {
   });
 }
 
-/** A real model behind `AskJudge`; fails fast without the provider's credentials. */
+/** A real model behind `AskJudge`; fails fast without the LLM gateway. */
 export function llmJudge(
   model: string,
   rubric: JudgeRubric = "micro",
@@ -318,7 +318,7 @@ export function llmJudge(
   };
 }
 
-/** A real model behind `AskScore`; fails fast without the provider's credentials. */
+/** A real model behind `AskScore`; fails fast without the LLM gateway. */
 export function llmScorer(model: string, rubric: JudgeRubric): AskScore {
   const runtime = judgeRuntime(model);
   const prompt = absolutePrompt(rubric);

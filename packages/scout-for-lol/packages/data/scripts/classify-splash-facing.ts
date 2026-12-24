@@ -16,10 +16,10 @@
 
 import path from "node:path";
 import { z } from "zod";
+import { gatewayCredentialsFromEnv } from "@shepherdjerred/llm-runtime/credentials";
 import {
   createLlmRuntime,
   generateValidatedObject,
-  providerCredentialsFromEnv,
   requireCredentialsFor,
   StructuredOutputUsageError,
 } from "@shepherdjerred/llm-runtime";
@@ -243,7 +243,7 @@ export async function classifySplashFacing(
     };
   }
 
-  const credentials = providerCredentialsFromEnv(Bun.env, {
+  const credentials = gatewayCredentialsFromEnv(Bun.env, {
     caller: "scout-splash-facing",
   });
   requireCredentialsFor(MODEL, credentials);

@@ -9,7 +9,6 @@ const config = loadConfig({
   LLM_GATEWAY_URL: Bun.env["LLM_GATEWAY_URL"],
   LLM_GATEWAY_API_KEY: Bun.env["LLM_GATEWAY_API_KEY"],
   LLM_GATEWAY_CALLER: Bun.env["LLM_GATEWAY_CALLER"],
-  OPENAI_API_KEY: Bun.env["OPENAI_API_KEY"],
   VOICE_ASSETS_DIR: Bun.env["VOICE_ASSETS_DIR"],
 });
 for (const runtime of ["native", "wasm"] as const) {

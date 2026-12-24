@@ -768,14 +768,8 @@ describe("command credential mapping", () => {
     expect(
       requiredCredentialsFor("discord", "daemon", {}, ["daemon", "status"]),
     ).toEqual([]);
-    expect(CREDENTIAL_REGISTRY["OPENAI_API_KEY"]).toEqual({
-      description:
-        "OpenAI API key for promotion Decisions evals and local previews",
-      source: {
-        kind: "op",
-        ref: "op://v64ocnykdqju4ui6j6pua56xw4/mjgnqqh37jxyzseqrddde2jgaq/OPENAI_API_KEY",
-      },
-    });
+    // Local model calls use the gateway key, never a provider key.
+    expect(CREDENTIAL_REGISTRY).not.toHaveProperty("OPENAI_API_KEY");
     for (const command of ["grafana", "prom", "loki", "tempo"]) {
       expect(requiredCredentialsFor(command, "x")).toEqual(["GRAFANA_API_KEY"]);
     }

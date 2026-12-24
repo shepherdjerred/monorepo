@@ -33,9 +33,10 @@ hook can load its agents.
 ## Anthropic API access in Fish
 
 On the workstation, run `with-anthropic <command> [args...]` for an external
-tool that needs the Anthropic API key. 1Password resolves the workstation
-credential for that command. Coding-agent wrappers still use subscription
-logins.
+tool that needs the Anthropic API. It sets `ANTHROPIC_BASE_URL` to the LLM
+gateway's Anthropic route and `ANTHROPIC_API_KEY` to the developer gateway key
+from 1Password, so the tool must honor `ANTHROPIC_BASE_URL`. It needs the
+tailnet. Coding-agent wrappers still use subscription logins.
 
 ## Agent wrappers
 
