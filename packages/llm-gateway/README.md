@@ -94,10 +94,16 @@ its caller and what was too large.
 
 ### What is recorded from a response
 
-Usage, model, service tier and time to first token are read from the whole
-response as it streams, with fixed memory per connection. Archiving is separate
-and keeps the first 2 MiB. A Codex WebSocket turn is recorded from its request
-and final event, however many frames are in between.
+Usage, model and service tier are read from the whole response as it streams,
+with fixed memory per connection. Archiving is separate and keeps the first
+2 MiB. A Codex WebSocket turn is recorded from its request and final event,
+however many frames are in between.
+
+Time to first token runs from the request to the first event that carries
+output, on both the reverse proxy and intercepted subscription traffic. A
+response sent whole has none, and neither has a Realtime turn or a response in a
+format the gateway cannot read, such as Grok Build's protobuf or a compression
+other than gzip.
 
 Only a request that runs a model creates spend. Retrieving or cancelling a
 stored response returns the usage its creation was charged for, so those are

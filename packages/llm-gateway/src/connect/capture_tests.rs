@@ -8,7 +8,9 @@ use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::io::Write;
 
-type TestResult = Result<(), Box<dyn std::error::Error>>;
+mod first_output;
+
+type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 const LIMIT: usize = 512;
 const BLOCK: usize = 64 * 1024;
 const DECODED: usize = 32 * 1024 * 1024;
