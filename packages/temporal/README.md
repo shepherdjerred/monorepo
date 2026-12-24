@@ -344,14 +344,26 @@ live pool; retained hosts are never control-plane workloads, so its result is
 unchanged. A rollback or redeploy that raises a retired build renders its host
 again, from the frozen pool's retained row.
 
-The next owned sync prunes the left-out hosts' objects (`workerSyncPrunes`).
-It prunes only when every obsolete object of the Application is a left-out
-host's Deployment, ServiceAccount, Service or ServiceMonitor, each with its
-exact UID and Argo tracking, and the Deployment is at zero replicas for that
-build. Any other obsolete object leaves the sync unpruned and prune-pending,
-as before; an object named for a retired host that is still scaled, serves
-another build or is not this Application's fails the sync step before Argo
-syncs.
+The sync step prunes the left-out hosts' objects (`provenRetiredHostPrunes`).
+Its full sync still prunes all or nothing under the generic guard
+(`statelessObjectSyncPrunes`), which refuses any ServiceAccount or custom
+resource. When that leaves objects prune-pending, the step proves each
+retired host on its own: the frozen pool holds its build at zero, every one of
+its obsolete objects has its exact UID, namespace and Argo tracking, and its
+Deployment is at zero replicas for that build. A second operation, under the
+same request ID and revision, then prunes only those objects through ArgoCD's
+`operation.sync.resources` (`argocd.ts sync-managed --prune-selected`). It
+follows the full sync and never replaces it, because a selective operation
+skips hooks and writes no history entry. One operation carries at most 200
+objects, in whole hosts; later syncs take the rest.
+
+Every other obsolete object stays prune-pending. The step logs each reason and
+sets `delivery_worker_prune_pending_objects`, labelled by Application and by
+owner (`retained-host` or `other`). A proof that fails, or a prune refused
+before ArgoCD accepts it, keeps the accepted sync; a prune that fails after
+ArgoCD accepted it fails the step. The `temporal` Application's own retired
+hosts predate `temporal-workers`: its deployments freeze no worker pool, so
+nothing proves those hosts and they stay pending.
 
 A worker pod's termination grace is a maximum for in-flight Activities, never
 a wait. On SIGTERM the entrypoint stops polling, lets every Worker's `run()`

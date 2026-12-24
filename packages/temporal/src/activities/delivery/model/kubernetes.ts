@@ -56,46 +56,12 @@ import {
   syncPruneDecision,
   type ApplicationStep,
 } from "./refused-sync.ts";
+import { reconciliationEvidence } from "./reconciliation-evidence.ts";
+import { pruneRetiredHosts } from "./retired-host-prune.ts";
 
 const DEFAULT_READBACK_TIMEOUT_SECONDS = 600;
 const READBACK_INTERVAL_MS = 5000;
 const CHART_READ_RETRY_DELAYS_MS = [5000, 10_000, 20_000] as const;
-/** The Delivery API caps an evidence summary at 4000 chars; chunk below it. */
-const EVIDENCE_SUMMARY_BUDGET = 3500;
-
-function reconciliationEvidence(
-  proof: Extract<ReturnType<typeof applicationProgress>, { settled: true }>,
-  rendered: RenderedApplication,
-): EvidenceInput[] {
-  const base = `Owned operation ${proof.operationId} synced ${rendered.name} to ${proof.revision}; Synced and Healthy with the exact rendered source`;
-  if (proof.prunePending.length === 0)
-    return [
-      { kind: "reconciliation", operationId: proof.operationId, summary: base },
-    ];
-  const summaries: string[] = [];
-  let prefix = `${base}; prune pending (${proof.prunePending.length.toString()}): `;
-  let current = prefix;
-  for (const identity of proof.prunePending) {
-    let entry = current === prefix ? identity : `, ${identity}`;
-    if (current.length + entry.length > EVIDENCE_SUMMARY_BUDGET) {
-      summaries.push(current);
-      prefix = `Owned operation ${proof.operationId} prune pending (continued): `;
-      current = prefix;
-      entry = identity;
-    }
-    const room = EVIDENCE_SUMMARY_BUDGET - current.length;
-    current +=
-      entry.length <= room
-        ? entry
-        : `${entry.slice(0, Math.max(0, room - 1))}…`;
-  }
-  summaries.push(current);
-  return summaries.map((summary) => ({
-    kind: "reconciliation" as const,
-    operationId: proof.operationId,
-    summary,
-  }));
-}
 
 /** A Charts restart can interrupt this GET, before Delivery writes to ArgoCD. */
 async function fetchChartSource(uri: string, redirect: "error" | "follow") {
@@ -410,6 +376,11 @@ async function syncOwned(
 ) {
   const rendered = renderApplication(current, recipe);
   const requestId = deliveryOperationId(current.deployment.id);
+  const syncTimeoutSeconds = childSyncTimeoutSeconds(
+    rendered.name,
+    1200,
+    CHILD_SYNC_TIMEOUT_FLOORS,
+  );
   const raw = await getArgoApplication(rendered.name, {
     signal: effectSignal(),
   });
@@ -447,23 +418,33 @@ async function syncOwned(
         requestId,
         ...(prune ? ["--prune"] : []),
         "--timeout",
-        childSyncTimeoutSeconds(
-          rendered.name,
-          1200,
-          CHILD_SYNC_TIMEOUT_FLOORS,
-        ).toString(),
+        syncTimeoutSeconds.toString(),
       ],
       { operationId: requestId, application: rendered.name },
     );
   }
-  const proof = await waitForReadback(
+  const synced = await waitForReadback(
     rendered,
     requestId,
     current.deployment.id,
   );
+  const pruned = await pruneRetiredHosts({
+    current,
+    rendered,
+    requestId,
+    operationId: synced.operationId,
+    timeoutSeconds: syncTimeoutSeconds,
+  });
+  const proof =
+    pruned === null
+      ? synced
+      : await waitForReadback(rendered, requestId, current.deployment.id);
   await recordStage(current, key, "succeeded", {
     operationId: requestId,
-    evidence: reconciliationEvidence(proof, rendered),
+    evidence: [
+      ...reconciliationEvidence(proof, rendered),
+      ...(pruned === null ? [] : [pruned]),
+    ],
   });
 }
 

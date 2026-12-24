@@ -196,6 +196,13 @@ async function verifyObsoleteCandidate(input: {
   };
 }
 
+const CHANGED_DURING_PROOF: StatelessPruneEvaluation = {
+  allowed: false,
+  reason: "application-changed-during-proof",
+  candidates: [],
+  refused: [],
+};
+
 /**
  * Evaluates whether every obsolete (`requiresPruning`) managed resource of
  * `release` is provably stateless, absent from the exact rendered target chart
@@ -335,39 +342,48 @@ export async function evaluateStatelessPrune(
   const afterRaw = await read(appPath);
   const afterParsed = ApplicationSchema.safeParse(afterRaw);
   if (!afterParsed.success || !isSettledApplication(afterParsed.data)) {
-    return {
-      allowed: false,
-      reason: "application-changed-during-proof",
-      candidates: [],
-      refused: [],
-    };
+    return CHANGED_DURING_PROOF;
   }
   try {
     release.source(afterRaw);
   } catch {
-    return {
-      allowed: false,
-      reason: "application-changed-during-proof",
-      candidates: [],
-      refused: [],
-    };
+    return CHANGED_DURING_PROOF;
   }
   if (
     afterParsed.data.metadata.uid !== frozen.metadata.uid ||
     canonicalJson(afterParsed.data.spec) !== canonicalJson(frozen.spec)
   ) {
-    return {
-      allowed: false,
-      reason: "application-changed-during-proof",
-      candidates: [],
-      refused: [],
-    };
+    return CHANGED_DURING_PROOF;
   }
 
   return {
     allowed: true,
     candidates,
     refused: [],
+  };
+}
+
+/** Why a sync leaves obsolete objects unpruned, for the caller to log. */
+export type StatelessPruneDecline = {
+  reason: string;
+  /** Objects that passed their own proof but wait on the refused ones. */
+  proven: number;
+  /** Refused objects, counted by reason and kind. */
+  refused: Record<string, number>;
+};
+
+function declineOf(
+  evaluation: Extract<StatelessPruneEvaluation, { allowed: false }>,
+): StatelessPruneDecline {
+  const refused: Record<string, number> = {};
+  for (const { reason, group, kind } of evaluation.refused) {
+    const key = `${reason} ${gvkKey(group, kind)}`;
+    refused[key] = (refused[key] ?? 0) + 1;
+  }
+  return {
+    reason: evaluation.reason,
+    proven: evaluation.candidates.length,
+    refused,
   };
 }
 
@@ -378,16 +394,25 @@ export async function evaluateStatelessPrune(
  * {@link evaluateStatelessPrune} proves every obsolete object is allowlisted
  * stateless, absent from the rendered target chart revision, owned by this
  * Application, and the Application remained stable across the proof. Any
- * refusal or read/parse failure returns `false`, leaving the sync unpruned.
+ * refusal or read/parse failure returns `false`, leaving the sync unpruned,
+ * and tells `onDecline` why.
  */
 export async function statelessObjectSyncPrunes(
   release: RetiredRouteRelease,
   read: ArgoRead,
+  onDecline: (decline: StatelessPruneDecline) => void,
 ): Promise<boolean> {
   try {
     const evaluation = await evaluateStatelessPrune(release, read);
+    if (!evaluation.allowed && evaluation.reason !== "no-obsolete-resources")
+      onDecline(declineOf(evaluation));
     return evaluation.allowed;
-  } catch {
+  } catch (error) {
+    onDecline({
+      reason: `proof-failed: ${error instanceof Error ? error.message : String(error)}`,
+      proven: 0,
+      refused: {},
+    });
     return false;
   }
 }
