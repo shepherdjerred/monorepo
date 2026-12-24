@@ -114,7 +114,7 @@ COPY --parents \
   packages/ops-clients \
   packages/ops-model \
   packages/analytics/src/shared \
-  packages/artifacts/src/shared \
+  packages/artifacts/src/shared packages/browser/src \
   packages/console-server/src/caller.ts \
   packages/delivery/src/shared \
   packages/errors/src/shared \
