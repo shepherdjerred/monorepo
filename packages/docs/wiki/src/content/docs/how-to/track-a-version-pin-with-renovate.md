@@ -182,9 +182,8 @@ applying an upgrade manually, refresh those files on the same branch as the pin.
    bun run check-tool-pin-age --update
    ```
 
-   The second command fails if the release is under 30 days old. See
-   [Software updates](README.md#software-updates) for the rule and its one
-   exception.
+   The second command fails if the release is under 30 days old. For a targeted
+   update, see [Take a release under 30 days old](#take-a-release-under-30-days-old).
 
 4. Run the sync checks, then push:
 
@@ -216,6 +215,30 @@ publishes no SHA-256, so the rest is manual.
    ```
 
 The image build checks `sha256` when it downloads each plugin.
+
+## Take a release under 30 days old
+
+An update sweep takes only releases published at least 30 full days ago, so that
+others can find a compromised release first. A sweep moves software because newer
+versions exist: Renovate, the automated bundles, or a bulk bump. The limit covers
+transitive versions and rebuilt image digests, and a sweep holds any release whose
+date is unknown.
+
+A targeted install or update, where someone chose that software, may always use
+the latest version and the new dependencies it needs. Two checks need to be told:
+
+- For a tool in `.mise.toml`, name it when you record its date:
+
+  ```bash
+  bun run check-tool-pin-age --update --targeted <tool>
+  ```
+
+- For a Bun package, turn the limit off for that one command. Packages already in
+  the lockfile keep their versions:
+
+  ```bash
+  bun add <package>@latest --minimum-release-age=0
+  ```
 
 ## Related
 

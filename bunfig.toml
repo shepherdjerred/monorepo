@@ -1,5 +1,6 @@
 [install]
-# Require 30 full days for newly resolved direct and transitive packages.
+# Require 30 full days for newly resolved direct and transitive packages. For a
+# targeted install, pass --minimum-release-age=0.
 minimumReleaseAge = 2592000
 
 # Isolated linker: strict per-instance peer/dep resolution (no phantom deps,

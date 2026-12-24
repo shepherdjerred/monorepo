@@ -20,6 +20,12 @@ export type ReleaseLookup = (
   version: string,
 ) => Promise<Release | undefined>;
 
+/** When the changed pins are adopted, and which tools were chosen by name. */
+export type Adoption = Readonly<{
+  now: Date;
+  targeted?: ReadonlySet<string>;
+}>;
+
 const RemoteVersionsSchema = z.array(
   z.looseObject({
     version: z.string(),
@@ -59,20 +65,29 @@ function readopted(record: PinRecord, now: Date): PinRecord {
 /**
  * Records for exactly the current pins. An unchanged pin keeps its record, a
  * changed one is looked up and adopted now, and a tool with no published date
- * is returned in `unknown` with no record, so the check keeps failing.
+ * is returned in `unknown` with no record, so the check keeps failing. A young
+ * release of a tool in `targeted` is recorded as a targeted update.
  */
 export async function updateRecords(
   pins: Pins,
   records: Records,
-  now: Date,
+  { now, targeted = new Set() }: Adoption,
   lookup: ReleaseLookup,
 ): Promise<{ records: Records; unknown: string[] }> {
+  const unpinned = [...targeted].filter((tool) => !(tool in pins));
+  if (unpinned.length > 0) {
+    throw new Error(`not pinned, so not updated: ${unpinned.join(", ")}`);
+  }
+  const mark = (tool: string, record: PinRecord): PinRecord =>
+    targeted.has(tool) && adoptedYoung(record)
+      ? { ...record, exception: { kind: "targeted" } }
+      : record;
   const updated: Record<string, PinRecord> = {};
   const unknown: string[] = [];
   for (const [tool, version] of Object.entries(pins)) {
     const current = records[tool];
     if (current?.version === version) {
-      updated[tool] = readopted(current, now);
+      updated[tool] = mark(tool, readopted(current, now));
       continue;
     }
     const release = await lookup(tool, version);
@@ -80,12 +95,12 @@ export async function updateRecords(
       unknown.push(`${tool}@${version}`);
       continue;
     }
-    updated[tool] = {
+    updated[tool] = mark(tool, {
       version,
       released: release.released,
       adopted: now.toISOString(),
       source: release.source,
-    };
+    });
   }
   return { records: updated, unknown };
 }

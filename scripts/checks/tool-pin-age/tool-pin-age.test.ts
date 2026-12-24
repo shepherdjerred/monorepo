@@ -10,11 +10,7 @@ import {
 import { releaseFrom, updateRecords } from "./update.ts";
 
 const NOW = new Date("2026-12-24T12:00:00.000Z");
-const SECURITY_FIX = {
-  kind: "critical-security-fix",
-  advisory: "CVE-2026-12345",
-  reason: "Remote code execution in the CI runner; every build is exposed.",
-} as const;
+const TARGETED = { kind: "targeted" } as const;
 
 function pin(overrides: Partial<PinRecord> = {}): PinRecord {
   return {
@@ -32,9 +28,8 @@ function onStartingList(oldEnoughOn: string): PinRecord {
   return pin({ ...young, exception: { kind: "starting-list", oldEnoughOn } });
 }
 
-function fileWithAdvisory(advisory: string): string {
-  const exception = { ...SECURITY_FIX, advisory };
-  return JSON.stringify({ tools: { jq: { ...pin(), exception } } });
+function fileWithException(kind: string): string {
+  return JSON.stringify({ tools: { jq: { ...pin(), exception: { kind } } } });
 }
 
 const noLookup = () => Promise.reject(new Error("unexpected lookup"));
@@ -71,12 +66,12 @@ describe("ageViolations", () => {
     ]);
   });
 
-  test("accepts an early adoption that names an advisory", () => {
-    expect(violations(pin({ ...young, exception: SECURITY_FIX }))).toEqual([]);
+  test("accepts a targeted update of any age", () => {
+    expect(violations(pin({ ...young, exception: TARGETED }))).toEqual([]);
   });
 
   test("rejects an exception that is no longer needed", () => {
-    expect(violations(pin({ exception: SECURITY_FIX }))).toEqual([
+    expect(violations(pin({ exception: TARGETED }))).toEqual([
       expect.stringContaining("remove its exception"),
     ]);
   });
@@ -123,13 +118,9 @@ describe("parsing", () => {
     ).toEqual({ jq: "1.8.2", gen: "2.1.0" });
   });
 
-  test("rejects a security exception without a real advisory", () => {
-    expect(
-      parseRecords(fileWithAdvisory("GHSA-jfh8-c2jp-5v3q")),
-    ).toHaveProperty("jq");
-    expect(() => parseRecords(fileWithAdvisory("an important fix"))).toThrow(
-      "name the advisory",
-    );
+  test("rejects an exception of an unknown kind", () => {
+    expect(parseRecords(fileWithException("targeted"))).toHaveProperty("jq");
+    expect(() => parseRecords(fileWithException("sweep"))).toThrow();
   });
 });
 
@@ -175,11 +166,11 @@ describe("updateRecords", () => {
     const result = await updateRecords(
       { jq: "2.0.1", yq: "2.0.0" },
       {
-        jq: pin({ ...young, exception: SECURITY_FIX }),
+        jq: pin({ ...young, exception: TARGETED }),
         yq: kept,
         gone: pin(),
       },
-      NOW,
+      { now: NOW },
       (tool) => (tool === "jq" ? Promise.resolve(released) : noLookup()),
     );
     expect(result).toEqual({
@@ -191,9 +182,43 @@ describe("updateRecords", () => {
     });
   });
 
+  test("marks only the named tool as targeted, and only while it is young", async () => {
+    const pins = { jq: "2.0.1", yq: "2.0.1" };
+    const update = (now: Date) =>
+      updateRecords(pins, {}, { now, targeted: new Set(["jq"]) }, () =>
+        Promise.resolve(released),
+      );
+    const { records } = await update(NOW);
+    expect(records["jq"]?.exception).toEqual(TARGETED);
+    expect(records["yq"]?.exception).toBeUndefined();
+    expect(ageViolations(pins, records, NOW)).toEqual([
+      expect.stringMatching(/^yq@2\.0\.1: .*--targeted <tool>/u),
+    ]);
+    const old = await update(new Date("2027-02-01T00:00:00.000Z"));
+    expect(old.records["jq"]?.exception).toBeUndefined();
+  });
+
+  test("marks an already recorded young pin as targeted", async () => {
+    const pins = { jq: "2.0.0" };
+    const early = new Date("2026-11-30T23:59:59.500Z");
+    const { records } = await updateRecords(
+      pins,
+      { jq: pin(young) },
+      { now: early, targeted: new Set(["jq"]) },
+      noLookup,
+    );
+    expect(ageViolations(pins, records, early)).toEqual([]);
+  });
+
+  test("rejects a targeted tool that nothing pins", async () => {
+    await expect(
+      updateRecords({}, {}, { now: NOW, targeted: new Set(["jqq"]) }, noLookup),
+    ).rejects.toThrow("not pinned, so not updated: jqq");
+  });
+
   test("leaves a pin with no published date unrecorded", async () => {
     const pins = { jq: "2.0.1" };
-    const result = await updateRecords(pins, { jq: pin() }, NOW, () =>
+    const result = await updateRecords(pins, { jq: pin() }, { now: NOW }, () =>
       Promise.resolve(undefined),
     );
     expect(result).toEqual({ records: {}, unknown: ["jq@2.0.1"] });
@@ -201,12 +226,22 @@ describe("updateRecords", () => {
   });
 
   test("accepts a young release again once it has turned 30 days old", async () => {
-    const listed = pin({ ...young, exception: SECURITY_FIX });
+    const listed = pin({ ...young, exception: TARGETED });
     const pins = { jq: "2.0.0" };
     const early = new Date("2026-11-30T23:59:59.500Z");
-    const before = await updateRecords(pins, { jq: listed }, early, noLookup);
+    const before = await updateRecords(
+      pins,
+      { jq: listed },
+      { now: early },
+      noLookup,
+    );
     expect(before.records).toEqual({ jq: listed });
-    const after = await updateRecords(pins, { jq: listed }, NOW, noLookup);
+    const after = await updateRecords(
+      pins,
+      { jq: listed },
+      { now: NOW },
+      noLookup,
+    );
     expect(after.records).toEqual({ jq: pin({ adopted: NOW.toISOString() }) });
   });
 });

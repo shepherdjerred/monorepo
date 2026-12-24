@@ -52,9 +52,9 @@ or in-process timers.
 - Do not add fallbacks for corrupt data, unknown enums, missing assets, or
   required tools. Fix the producer or contract.
 - Do not skip tests because generated output is missing; build the prerequisite.
-- Verify new upstream software is at least 30 days old, including transitive versions
-  and digests. Hold unknown dates. Only [critical security fixes](README.md#software-updates)
-  can qualify early. Fix upgrades forward with migration guides and validation tools.
+- [Update sweeps](packages/docs/wiki/src/content/docs/how-to/track-a-version-pin-with-renovate.md#take-a-release-under-30-days-old) take only releases at least 30 days old,
+  including transitive versions and digests, and hold unknown dates. A targeted install
+  or update may always use the latest version. Fix upgrades forward with migration guides and validation tools.
 - Use one language-neutral data source and validate it in each language.
 - After about two failed attempts at a workaround, reconsider the design instead
   of layering more exceptions.

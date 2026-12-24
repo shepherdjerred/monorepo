@@ -1,5 +1,6 @@
 /**
- * The 30-day rule for tool pins, judged from recorded dates alone.
+ * The 30-day rule for tool pins, judged from recorded dates alone. It applies
+ * to update sweeps; a targeted update of one named tool may be any age.
  *
  * `config/tool-pin-ages.json` holds one record per tool in `.mise.toml`: the
  * version, when upstream published it, and when this repository adopted it (or
@@ -16,17 +17,8 @@ export const UPDATE_COMMAND = "bun run check-tool-pin-age --update";
 
 const MINIMUM_AGE_DAYS = 30;
 const DAY_MS = 86_400_000;
-const MINIMUM_REASON_LENGTH = 40;
 
 const TimestampSchema = z.iso.datetime();
-
-/** An advisory a reader can look up, so an exception names what it fixes. */
-const AdvisorySchema = z
-  .string()
-  .regex(
-    /^(?:CVE-\d{4}-\d{4,}|GHSA(?:-[2-9cfghjmpqrvwx]{4}){3}|RUSTSEC-\d{4}-\d{4}|GO-\d{4}-\d{4,})$/u,
-    "name the advisory by its CVE, GHSA, RUSTSEC or GO identifier",
-  );
 
 const ExceptionSchema = z.discriminatedUnion("kind", [
   // Young when this check was added. The set can only shrink.
@@ -34,11 +26,8 @@ const ExceptionSchema = z.discriminatedUnion("kind", [
     kind: z.literal("starting-list"),
     oldEnoughOn: z.iso.date(),
   }),
-  z.strictObject({
-    kind: z.literal("critical-security-fix"),
-    advisory: AdvisorySchema,
-    reason: z.string().trim().min(MINIMUM_REASON_LENGTH),
-  }),
+  // Someone chose to update this one tool, so its age does not matter.
+  z.strictObject({ kind: z.literal("targeted") }),
 ]);
 
 const PinRecordSchema = z.strictObject({
@@ -107,7 +96,7 @@ function recordProblems(record: PinRecord, now: Date): string[] {
   }
   if (exception === undefined) {
     return [
-      `released ${released} and adopted ${adopted}, under ${String(MINIMUM_AGE_DAYS)} days later. Wait until ${oldEnoughAt(released).toISOString()}, then run \`${UPDATE_COMMAND}\`. Only a critical security fix qualifies early, with an exception that names the advisory`,
+      `released ${released} and adopted ${adopted}, under ${String(MINIMUM_AGE_DAYS)} days later. Wait until ${oldEnoughAt(released).toISOString()}, then run \`${UPDATE_COMMAND}\`. If this tool was updated on purpose, not in a sweep, run \`${UPDATE_COMMAND} --targeted <tool>\` now`,
     ];
   }
   return exception.kind === "starting-list" &&

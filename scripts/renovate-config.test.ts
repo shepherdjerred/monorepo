@@ -1209,7 +1209,7 @@ test("names the companion a reviewer must refresh on a half upgrade", async () =
   ).toContain("FONT_PATCHER_SHA256");
 });
 
-test("requires 30 days and a timestamp for every software update", async () => {
+test("requires 30 days and a timestamp for every update sweep", async () => {
   const bun = z
     .object({
       install: z.object({
