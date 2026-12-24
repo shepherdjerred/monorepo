@@ -20,6 +20,7 @@ import {
   type ProjectSummary,
   type ReleaseItem,
 } from "#shared/contract.ts";
+import { trackerIssueRoute } from "#test-support/tracker-issue-route.ts";
 import { groupStackFrames, issueSeverity, trackerIssueUrl } from "./format.ts";
 import { IssueDetailView } from "./issue-detail-view.tsx";
 import { IssuesInboxView } from "./issues-table.tsx";
@@ -413,9 +414,7 @@ describe("IssueDetailView & stacktrace grouping", () => {
 
     expect(html).toContain("Scout Web</a>");
     expect(html).toContain("Open AI-412 ↗");
-    expect(html).toContain(
-      "https://tracker.tailnet-1a49.ts.net/AI/issues/AI-412",
-    );
+    expect(html).toContain("https://tracker.tailnet-1a49.ts.net/issues/AI-412");
     expect(html).toContain("Copy Markdown");
     expect(html).toContain("2 stored / 18 total");
     expect(html).toContain("fp-match-loader-null");
@@ -515,6 +514,12 @@ describe("Typed API client & format helpers", () => {
     vi.restoreAllMocks();
   });
 
+  test("Tracker links open Tracker's declared issue route", async () => {
+    expect(new URL(trackerIssueUrl("AI-412")).pathname).toBe(
+      await trackerIssueRoute("AI-412"),
+    );
+  });
+
   test("maps severities and relative ages accurately", () => {
     expect(issueSeverity(ATTENTION_ISSUE)).toBe("error");
     expect(issueSeverity(SECOND_ISSUE)).toBe("warning");
@@ -560,7 +565,7 @@ describe("Typed API client & format helpers", () => {
         case "/trpc/issues.createTrackerIssue": {
           return reply({
             trackerIssueIdentifier: "AI-500",
-            trackerUrl: "https://tracker.tailnet-1a49.ts.net/AI/issues/AI-500",
+            trackerUrl: "https://tracker.tailnet-1a49.ts.net/issues/AI-500",
             created: true,
             issue: { ...ATTENTION_ISSUE, trackerIssueIdentifier: "AI-500" },
           });

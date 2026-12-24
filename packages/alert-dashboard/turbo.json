@@ -13,10 +13,22 @@
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/config/analytics-sites.json"]
     },
     "test": {
-      "inputs": ["$TURBO_EXTENDS$", "$TURBO_ROOT$/config/analytics-sites.json"]
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "$TURBO_ROOT$/config/analytics-sites.json",
+        // The cross-console link tests read the routes these files declare.
+        "$TURBO_ROOT$/packages/tracker/src/client/router.tsx",
+        "$TURBO_ROOT$/packages/delivery/src/client/routes/service.tsx"
+      ]
     },
     "test:ci": {
-      "inputs": ["$TURBO_EXTENDS$", "$TURBO_ROOT$/config/analytics-sites.json"]
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "$TURBO_ROOT$/config/analytics-sites.json",
+        // The cross-console link tests read the routes these files declare.
+        "$TURBO_ROOT$/packages/tracker/src/client/router.tsx",
+        "$TURBO_ROOT$/packages/delivery/src/client/routes/service.tsx"
+      ]
     },
     "test:e2e": {
       "dependsOn": ["build", "^build", "^generate"],

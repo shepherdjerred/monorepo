@@ -84,7 +84,7 @@ export function matchDeliverySearch(
         kind: "service",
         label: title,
         detail: `${serviceId} · Delivery pipeline`,
-        path: `/services/${encodeURIComponent(serviceId)}`,
+        path: `/pipelines/${encodeURIComponent(serviceId)}`,
       });
     }
   }

@@ -51,13 +51,13 @@ let fixtureTicketCounter = 600;
 const trackerClient = useFixture
   ? {
       issueUrlForIdentifier: (identifier: string) =>
-        `${DEFAULT_TRACKER_BASE_URL}/AI/issues/${identifier}`,
+        `${DEFAULT_TRACKER_BASE_URL}/issues/${identifier}`,
       createIssue: () => {
         fixtureTicketCounter += 1;
         const identifier = `AI-${String(fixtureTicketCounter)}`;
         return Promise.resolve({
           identifier,
-          url: `${DEFAULT_TRACKER_BASE_URL}/AI/issues/${identifier}`,
+          url: `${DEFAULT_TRACKER_BASE_URL}/issues/${identifier}`,
         });
       },
     }

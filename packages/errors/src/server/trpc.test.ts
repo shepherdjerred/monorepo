@@ -22,13 +22,13 @@ async function setup(options: { readonly machineToken?: string } = {}) {
     machineToken: options.machineToken,
     trackerCreationEnabled: () => Promise.resolve(true),
     trackerClient: {
-      issueUrlForIdentifier: (id) => `https://tracker.example/AI/issues/${id}`,
+      issueUrlForIdentifier: (id) => `https://tracker.example/issues/${id}`,
       createIssue: () => {
         ticket += 1;
         const identifier = `AI-${String(ticket)}`;
         return Promise.resolve({
           identifier,
-          url: `https://tracker.example/AI/issues/${identifier}`,
+          url: `https://tracker.example/issues/${identifier}`,
         });
       },
     },

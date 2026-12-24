@@ -60,7 +60,7 @@ describe("matchDeliverySearch", () => {
         kind: "service",
         label: "Scout for LoL",
         detail: "scout-for-lol · Delivery pipeline",
-        path: "/services/scout-for-lol",
+        path: "/pipelines/scout-for-lol",
       },
       {
         id: "deployment:dep-run-42",

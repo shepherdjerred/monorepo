@@ -145,8 +145,6 @@ export async function searchTrackerSource(
   const issueItems: HubFederatedSearchItem[] =
     issuesResult.status === "fulfilled"
       ? issuesResult.value.items.slice(0, PER_SOURCE_LIMIT).map((issue) => {
-          const teamKey =
-            issue.team?.key ?? issue.identifier.split("-")[0] ?? "AI";
           return {
             id: `tracker:${issue.identifier}`,
             category: "Tracker",
@@ -154,7 +152,7 @@ export async function searchTrackerSource(
             ...optionalDetail(issue.state?.name),
             href: absoluteHref(
               APP_HOSTS.tracker,
-              `/${encodeURIComponent(teamKey)}/issues/${encodeURIComponent(issue.identifier)}`,
+              `/issues/${encodeURIComponent(issue.identifier)}`,
             ),
             icon: "list-todo",
           };

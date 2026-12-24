@@ -12,6 +12,7 @@ import {
   type SearchOpsPort,
 } from "#server/search-routes";
 import { AlertListResponseSchema } from "#shared/schema";
+import { declaredRouteFor } from "#test-fixtures/console-routes";
 
 function stubAlertService(): SearchAlertPort {
   return {
@@ -244,7 +245,7 @@ describe("Hub federated search & rail-status routes", () => {
       body.results.some(
         (r) =>
           r.category === "Tracker" &&
-          r.href === `${APP_HOSTS.tracker}/AI/issues/AI-42`,
+          r.href === `${APP_HOSTS.tracker}/issues/AI-42`,
       ),
     ).toBe(true);
     expect(
@@ -316,6 +317,9 @@ describe("Hub federated search & rail-status routes", () => {
     const body = HubFederatedSearchResponseSchema.parse(await res.json());
     expect(body.degradedSources).toEqual([]);
     expect(body.results.map((r) => r.id)).toEqual(["tracker:SJ-7"]);
+    expect(await declaredRouteFor("tracker", body.results[0]?.href ?? "")).toBe(
+      "/issues/$",
+    );
   });
 
   test("returns rail-status payload with 30s cache headers matching HubRailStatusResponseSchema", async () => {

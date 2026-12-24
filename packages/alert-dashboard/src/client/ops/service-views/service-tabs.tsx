@@ -37,7 +37,7 @@ export function ServiceReleasesTab({
   );
   const deliveryHref = buildCrossOriginHref({
     targetHost: APP_HOSTS.delivery,
-    path: `/services/${encodeURIComponent(service.id)}`,
+    path: `/pipelines/${encodeURIComponent(service.id)}`,
     fromAppId: "hub",
     returnTo: `/services/${encodeURIComponent(service.id)}`,
   });

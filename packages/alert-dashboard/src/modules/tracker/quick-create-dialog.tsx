@@ -36,10 +36,9 @@ export const trackerTrpcClient = createTRPCClient<HubTrackerRouter>({
 });
 
 export function trackerIssueHref(issue: TrackerIssue): string {
-  const teamKey = issue.team?.key ?? issue.identifier.split("-")[0] ?? "AI";
   return buildCrossOriginHref({
     targetHost: APP_HOSTS.tracker,
-    path: `/${encodeURIComponent(teamKey)}/issues/${encodeURIComponent(issue.identifier)}`,
+    path: `/issues/${encodeURIComponent(issue.identifier)}`,
     fromAppId: "hub",
     returnTo: "/",
   });
