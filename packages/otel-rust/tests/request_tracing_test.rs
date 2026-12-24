@@ -176,9 +176,13 @@ async fn export_resumes_after_an_outage_and_never_follows_a_redirect() -> TestRe
 }
 
 #[tokio::test]
-async fn a_missing_collector_or_bad_endpoint_never_fails_requests() -> TestResult {
-    let closed = std::net::TcpListener::bind("127.0.0.1:0")?.local_addr()?;
-    for endpoint in [format!("http://{closed}"), "not a url".to_owned()] {
+async fn a_broken_collector_or_bad_endpoint_never_fails_requests() -> TestResult {
+    // Closes every connection. It keeps its port, which another test's collector
+    // could otherwise be given.
+    let broken = std::net::TcpListener::bind("127.0.0.1:0")?;
+    let addr = broken.local_addr()?;
+    std::thread::spawn(move || broken.incoming().for_each(drop));
+    for endpoint in [format!("http://{addr}"), "not a url".to_owned()] {
         let tracer = HttpTracer::start(&endpoint, "demo", Sampler::ALL);
         let router = router(&tracer);
         assert_eq!(

@@ -100,23 +100,30 @@ fn a_large_artifact_streams_through_unchanged() -> Result<(), Box<dyn Error>> {
         )
     };
 
+    let step = |name: &'static str| move |err: std::io::Error| format!("{name}: {err}");
     let mut upload = service.connect()?;
     upload.write_all(head("PUT", &format!("content-length: {SIZE}\r\n")).as_bytes())?;
-    upload.write_all(&artifact)?;
+    upload.write_all(&artifact).map_err(step("upload"))?;
     let mut stored = String::new();
-    upload.read_to_string(&mut stored)?;
+    upload
+        .read_to_string(&mut stored)
+        .map_err(step("upload answer"))?;
     assert!(stored.starts_with("HTTP/1.1 2"), "{stored}");
 
     let mut download = service.connect()?;
     download.write_all(head("GET", "").as_bytes())?;
     // Both spans arrive while the download is unread: tracing neither buffers
     // the body nor waits for its end.
-    collector.requests_until(&[
-        r#""name":"PUT /v8/artifacts/{hash}""#,
-        r#""name":"GET /v8/artifacts/{hash}""#,
-    ])?;
+    collector
+        .requests_until(&[
+            r#""name":"PUT /v8/artifacts/{hash}""#,
+            r#""name":"GET /v8/artifacts/{hash}""#,
+        ])
+        .map_err(step("spans"))?;
     let mut response = Vec::new();
-    download.read_to_end(&mut response)?;
+    download
+        .read_to_end(&mut response)
+        .map_err(step("download"))?;
     assert!(response.starts_with(b"HTTP/1.1 200 OK\r\n"));
     assert!(response.ends_with(&artifact), "{} bytes", response.len());
     assert!(service.terminate()?.0.success());

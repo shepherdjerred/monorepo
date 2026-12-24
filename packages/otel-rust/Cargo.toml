@@ -29,6 +29,10 @@ tower = { version = "0.5", features = ["util"] }
 name = "request_tracing_test"
 required-features = ["testing"]
 
+[[test]]
+name = "service_test"
+required-features = ["testing"]
+
 [lints.rust]
 unsafe_code = "forbid"
 unsafe_op_in_unsafe_fn = "deny"

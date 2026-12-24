@@ -80,6 +80,7 @@ async fn run_server() -> Result<(), String> {
         .local_addr()
         .map_err(|err| format!("failed querying bound address: {err}"))?;
 
+    let shutdown = shutdown_signal();
     tracing::info!(
         listen = %bound_addr,
         data_dir = %config.data_dir.display(),
@@ -96,35 +97,40 @@ async fn run_server() -> Result<(), String> {
     }));
 
     let served = axum::serve(listener, app)
-        .with_graceful_shutdown(shutdown_signal())
+        .with_graceful_shutdown(shutdown)
         .await
         .map_err(|err| format!("http server error: {err}"));
     tracer.shutdown().await;
     served
 }
 
-async fn shutdown_signal() {
-    let ctrl_c = async {
-        let _ = tokio::signal::ctrl_c().await;
-    };
-
+/// Completes on `SIGTERM` or Ctrl-C. `SIGTERM` is handled from this call on, not
+/// from the first poll: until then it would kill the process without a drain.
+fn shutdown_signal() -> impl Future<Output = ()> {
     #[cfg(unix)]
-    let terminate = async {
-        if let Ok(mut sigterm) =
-            tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
-        {
-            let _ = sigterm.recv().await;
-        } else {
-            std::future::pending::<()>().await;
+    let sigterm = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate());
+
+    async move {
+        let ctrl_c = async {
+            let _ = tokio::signal::ctrl_c().await;
+        };
+
+        #[cfg(unix)]
+        let terminate = async {
+            if let Ok(mut sigterm) = sigterm {
+                let _ = sigterm.recv().await;
+            } else {
+                std::future::pending::<()>().await;
+            }
+        };
+
+        #[cfg(not(unix))]
+        let terminate = std::future::pending::<()>();
+
+        tokio::select! {
+            () = ctrl_c => {},
+            () = terminate => {},
         }
-    };
-
-    #[cfg(not(unix))]
-    let terminate = std::future::pending::<()>();
-
-    tokio::select! {
-        () = ctrl_c => {},
-        () = terminate => {},
+        tracing::info!("shutdown signal received");
     }
-    tracing::info!("shutdown signal received");
 }

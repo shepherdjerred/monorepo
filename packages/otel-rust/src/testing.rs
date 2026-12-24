@@ -1,11 +1,13 @@
 //! Collectors and a service runner for tests. Everything here blocks, so async
 //! tests call it from a blocking thread.
 
-use std::io::{self, Read, Write};
+use std::io::{self, BufRead as _, BufReader, Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::path::Path;
-use std::process::{Child, Command, ExitStatus};
+use std::process::{Child, Command, ExitStatus, Stdio};
 use std::sync::mpsc::{Receiver, channel};
+use std::sync::{Arc, Mutex, PoisonError};
+use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 const STARTUP_TIMEOUT: Duration = Duration::from_secs(20);
@@ -118,32 +120,69 @@ fn content_length(head: &str) -> usize {
         .unwrap_or(0)
 }
 
-/// A service binary under test. Dropping it kills the process.
+/// A service binary under test. Dropping it kills the process and prints its
+/// log, which the test harness shows only when the test fails.
 pub struct Service {
     child: Child,
     addr: SocketAddr,
+    log: Arc<Mutex<String>>,
+    readers: Vec<JoinHandle<()>>,
 }
 
 impl Service {
-    /// Starts `binary` on a free port, exporting to `otlp_endpoint`, and waits
-    /// until it answers `/healthz`.
+    /// Starts `binary`, exporting to `otlp_endpoint`, and waits until it logs
+    /// `listening` with its address. The service picks its own free port: one
+    /// picked here could be taken by another test before the service binds it.
     pub fn start(binary: &Path, otlp_endpoint: &str, env: &[(&str, &Path)]) -> io::Result<Self> {
-        let addr = TcpListener::bind("127.0.0.1:0")?.local_addr()?;
-        let child = Command::new(binary)
+        let mut child = Command::new(binary)
             .env("HOST", "127.0.0.1")
-            .env("PORT", addr.port().to_string())
+            .env("PORT", "0")
+            .env("RUST_LOG", "info")
+            .env("NO_COLOR", "1")
             .env("OTEL_EXPORTER_OTLP_ENDPOINT", otlp_endpoint)
             .envs(env.iter().copied())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
             .spawn()?;
-        let service = Self { child, addr };
-        let deadline = Instant::now() + STARTUP_TIMEOUT;
-        while service.get("/healthz", "").is_err() {
-            if Instant::now() > deadline {
-                return Err(io::Error::other("the service did not start"));
-            }
-            std::thread::sleep(Duration::from_millis(20));
-        }
+        let log = Arc::new(Mutex::new(String::new()));
+        let stdout = child.stdout.take().map(|out| collect_log(out, &log));
+        let stderr = child.stderr.take().map(|err| collect_log(err, &log));
+        let mut service = Self {
+            child,
+            addr: SocketAddr::from(([127, 0, 0, 1], 0)),
+            log,
+            readers: stdout.into_iter().chain(stderr).collect(),
+        };
+        service.addr = service.wait_until_listening()?;
         Ok(service)
+    }
+
+    fn wait_until_listening(&mut self) -> io::Result<SocketAddr> {
+        let deadline = Instant::now() + STARTUP_TIMEOUT;
+        while Instant::now() < deadline {
+            if let Some(addr) = self.log_text().lines().find_map(listening_address) {
+                return Ok(addr);
+            }
+            if let Some(status) = self.child.try_wait()? {
+                return Err(io::Error::other(format!(
+                    "the service exited before it listened ({status}); see its log"
+                )));
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        Err(io::Error::other("the service did not start; see its log"))
+    }
+
+    fn log_text(&self) -> String {
+        self.log
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
+    #[must_use]
+    pub fn addr(&self) -> SocketAddr {
+        self.addr
     }
 
     /// A connection for a request the test writes and reads itself.
@@ -172,15 +211,15 @@ impl Service {
         self.wait(start)
     }
 
-    /// Sends `SIGTERM` and returns once new connections are refused.
+    /// Sends `SIGTERM` and returns once the service logs that it is stopping.
     pub fn begin_shutdown(&self) -> io::Result<()> {
         let start = Instant::now();
         self.send_sigterm()?;
-        while self.connect().is_ok() {
+        while !self.log_text().contains("shutdown signal received") {
             if start.elapsed() > EXIT_TIMEOUT {
-                return Err(io::Error::other("the service still accepts connections"));
+                return Err(io::Error::other("the service did not begin to stop"));
             }
-            std::thread::sleep(Duration::from_millis(10));
+            std::thread::sleep(Duration::from_millis(5));
         }
         Ok(())
     }
@@ -210,7 +249,41 @@ impl Service {
 
 impl Drop for Service {
     fn drop(&mut self) {
+        let early = self.child.try_wait();
         let _ = self.child.kill();
-        let _ = self.child.wait();
+        let last = self.child.wait();
+        for reader in self.readers.drain(..) {
+            let _ = reader.join();
+        }
+        let state = match (early, last) {
+            (Ok(Some(status)), _) => format!("had exited ({status})"),
+            (_, Ok(_)) => "was still running".to_owned(),
+            (_, Err(err)) => format!("is in an unknown state ({err})"),
+        };
+        println!(
+            "--- the service {state} at the end of the test; its log:\n{}---",
+            self.log_text()
+        );
     }
+}
+
+/// Appends each line of `output` to `log` until the service closes it.
+fn collect_log(output: impl Read + Send + 'static, log: &Arc<Mutex<String>>) -> JoinHandle<()> {
+    let log = Arc::clone(log);
+    std::thread::spawn(move || {
+        for line in BufReader::new(output).split(b'\n').map_while(Result::ok) {
+            let mut log = log.lock().unwrap_or_else(PoisonError::into_inner);
+            log.push_str(&String::from_utf8_lossy(&line));
+            log.push('\n');
+        }
+    })
+}
+
+/// The address in the line a service logs once it has bound its port.
+fn listening_address(line: &str) -> Option<SocketAddr> {
+    let (_, fields) = line.split_once("listening")?;
+    let (_, rest) = fields.split_once("127.0.0.1:")?;
+    let digits = rest.split(|c: char| !c.is_ascii_digit()).next()?;
+    let port = digits.parse().ok().filter(|port| *port != 0)?;
+    Some(SocketAddr::from(([127, 0, 0, 1], port)))
 }
