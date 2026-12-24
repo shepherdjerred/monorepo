@@ -1,19 +1,14 @@
-import { z } from "zod/v4";
-
-export const CloudflareResultSchema = z.object({
-  solver: z.literal("cloudflare"),
-  solved: z.boolean(),
-  attempts: z.number().int().nonnegative(),
-  handoff: z.literal("paused_handoff").optional(),
-});
-
-/** Capture only Turnstile challenge arguments and keep the callback inside the page. */
 const cloudflareTitle =
   "just a moment|checking your browser|attention required|performing security verification";
-export const cloudflareInterstitial = `Boolean(window._cf_chl_opt && /${cloudflareTitle}/i.test(document.title) && !document.querySelector('textarea,input[type="password"],[contenteditable="true"],form:not(#challenge-form)'))`;
-export const cloudflareChallengeActive = `/${cloudflareTitle}/i.test(document.title)`;
 
+/**
+ * Captures Turnstile's challenge arguments and keeps the callback in the page.
+ * Runs before any page script, so a widget that renders at once is captured.
+ * The page installs it again for every document of the tab. A widget's own
+ * frame is left alone; it holds no caller arguments.
+ */
 export const installChallengeCapture = `(() => {
+  if (window.top !== window.self) return false;
   if (window.__stormCaptchaCapture) return true;
   const state = {challenge:null,callback:null,documentId:crypto.randomUUID()};
   Object.defineProperty(window,'__stormCaptchaCapture',{value:state,configurable:true});

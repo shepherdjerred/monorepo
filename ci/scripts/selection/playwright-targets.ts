@@ -144,6 +144,12 @@ export const PLAYWRIGHT_TARGETS: readonly PlaywrightTarget[] = [
     reportDirectory: "shepherdjerred__browser",
     task: "test:browser",
   },
+  {
+    // Storm promotion's client against the real browser service.
+    package: "@shepherdjerred/temporal",
+    reportDirectory: "shepherdjerred__temporal",
+    task: "test:browser",
+  },
 ] as const;
 
 const ALL_TARGET_INPUTS = [

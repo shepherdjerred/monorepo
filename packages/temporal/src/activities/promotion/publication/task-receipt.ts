@@ -4,7 +4,10 @@ import type {
 } from "#shared/promotion/model.ts";
 import { promotionNeedsNews } from "#shared/promotion/model.ts";
 import type { PromotionTaskResult } from "./task-contract.ts";
-import { promotionObservationText } from "./observation.ts";
+import {
+  promotionObservationIsDialogOnly,
+  promotionObservationText,
+} from "./observation.ts";
 
 export type RedditCommentReceipt = {
   id: string;
@@ -64,7 +67,10 @@ export function assertPromotionTaskReceipt(input: {
   if (
     target.action === "bump" &&
     target.discord === undefined &&
-    !pending.beforeSubmission.some((item) => item.url === page.url)
+    !pending.beforeSubmission.some(
+      (item) =>
+        item.url === page.url && !promotionObservationIsDialogOnly(item.text),
+    )
   )
     throw new Error("Bump receipt requires the original page baseline");
   assertReceiptIsNew(target, pending, receipt, page);

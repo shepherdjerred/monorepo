@@ -3,6 +3,10 @@ import type { PromotionBrowser } from "#activities/promotion/browser.ts";
 import { PromotionControlError } from "#activities/promotion/control-error.ts";
 import type { PromotionTaskJournal } from "#activities/promotion/publication/task.ts";
 import { isRedditStandaloneComposerUrl } from "#activities/promotion/reddit-discovery/browser-scripts.ts";
+import {
+  outcomeMayBeElsewhere,
+  type PromotionActionResult,
+} from "./action-result.ts";
 import { PromotionBrowserHttpError } from "./browser-http-error.ts";
 import { writeRedditPostBody } from "./reddit-editor.ts";
 
@@ -45,12 +49,9 @@ const CHOICE_BUTTON =
 const POST_BUTTON = /^(?:post|submit)$/i;
 const POST_BODY = /^post body\b/i;
 
-/** PinchTab checks what is topmost before it presses the mouse button. */
+/** The browser checks a control before it presses the mouse button. */
 function isRefusedClick(error: unknown): boolean {
-  return (
-    error instanceof PromotionBrowserHttpError &&
-    error.detail.includes("action click: element is occluded")
-  );
+  return error instanceof PromotionBrowserHttpError && error.refusedBeforeInput;
 }
 
 /** Enter in a form field can submit the form, so a radio accepts only Space. */
@@ -67,9 +68,8 @@ function isChoiceKey(control: FocusedControl, key: string): boolean {
 }
 
 /**
- * Reddit's composer lives in shadow roots, where PinchTab reports every control
- * as occluded. The agent therefore works it by pointer or keyboard, whichever
- * responds. Choosing options never counts as posting. The run may post once.
+ * The agent works Reddit's composer by pointer or keyboard, whichever responds.
+ * Choosing options never counts as posting. The run may post once.
  */
 export class RedditComposerControls {
   private posted = false;
@@ -119,16 +119,24 @@ export class RedditComposerControls {
       const { enabled } = await browser.controlState(ref);
       if (!enabled) throw new PromotionControlError(ref);
     }
-    const click = () => this.sendClick(ref);
+    // A sent post leaves the composer; choosing an option must not.
+    const click = () =>
+      this.sendClick({
+        kind: "click",
+        ref,
+        ...(post ? { waitNav: true } : {}),
+      });
     return { handled: true, result: await (post ? this.post(click) : click()) };
   }
 
-  private async sendClick(ref: string): Promise<unknown> {
+  private async sendClick(
+    body: Action & { ref: string },
+  ): Promise<PromotionActionResult> {
     try {
-      return await this.input.browser.action({ kind: "click", ref });
+      return await this.input.browser.action(body);
     } catch (error: unknown) {
       throw isRefusedClick(error)
-        ? new PromotionControlError(ref, "click_refused", error)
+        ? new PromotionControlError(body.ref, "click_refused", error)
         : error;
     }
   }
@@ -137,6 +145,8 @@ export class RedditComposerControls {
     const { browser } = this.input;
     const key = body.key === "Space" ? " " : (body.key ?? "");
     const press = () => browser.action({ kind: "press", key });
+    const pressPost = () =>
+      browser.action({ kind: "press", key, waitNav: true });
     if (body.ref !== undefined)
       await browser.action({ kind: "focus", ref: body.ref });
     if (MOVE_KEYS.has(key)) return { handled: true, result: await press() };
@@ -145,7 +155,7 @@ export class RedditComposerControls {
       if (isChoiceKey(control, key))
         return { handled: true, result: await press() };
       if (control.tag === "button" && POST_BUTTON.test(control.name))
-        return { handled: true, result: await this.post(press) };
+        return { handled: true, result: await this.post(pressPost) };
     }
     throw new Error(
       `Key not sent. In the composer, use Tab, arrows or Escape to move, Space or Enter on a flair control, and Enter on Post. Focus is on ${control.tag} "${control.name}".`,
@@ -157,6 +167,8 @@ export class RedditComposerControls {
     if (this.posted) throw new Error("This run already submitted its post");
     const text = body.text ?? body.value;
     if (text === undefined) throw new Error("Composer text is missing");
+    if (body.submit === true)
+      throw new Error("Fill the composer first, then use its Post button");
     await this.input.journal.beforeMutation({
       key: body.ref ?? body.selector ?? "input",
       text,
@@ -170,7 +182,9 @@ export class RedditComposerControls {
     return await browser.action(body);
   }
 
-  private async post(send: () => Promise<unknown>): Promise<unknown> {
+  private async post(
+    send: () => Promise<PromotionActionResult>,
+  ): Promise<unknown> {
     if (this.posted)
       throw new Error(
         "This run already submitted its post. Inspect the result instead of submitting again.",
@@ -180,6 +194,7 @@ export class RedditComposerControls {
     try {
       const result = await send();
       this.posted = true;
+      if (outcomeMayBeElsewhere(result)) journal.mutationFailed();
       return result;
     } catch (error: unknown) {
       if (error instanceof PromotionControlError) throw error;

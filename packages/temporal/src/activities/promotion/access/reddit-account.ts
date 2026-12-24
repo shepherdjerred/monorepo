@@ -46,7 +46,7 @@ export class RedditBrowserAccount {
   assertRequest(suffix: string) {
     if (
       this.stopped !== undefined &&
-      !/^\/instances\/[^/]+\/tabs$|\/tabs\/[^/]+\/close$/.test(suffix)
+      !/^\/v1\/tabs\/[^/]+\/close$/.test(suffix)
     )
       throw this.stopped;
   }
@@ -76,10 +76,24 @@ export async function reportRedditBrowserFailure(
   recordedFailures.add(error);
 }
 
+/**
+ * A server error page has no account header, so it proves no sign-out. Its rate
+ * limits and challenges are recognised before the identity is.
+ */
+function assertRedditPageServed(
+  error: RedditBrowserReadError,
+  httpStatus = 200,
+): void {
+  if (error.kind === "identity" && httpStatus >= 500)
+    throw new RedditBrowserReadError("page", "Reddit answered a server error");
+}
+
 export async function checkRedditAccountRead(input: {
   options: PromotionBrowserOptions;
   targetId: string;
   url: string;
+  /** The site's HTTP status, when the browser service loaded this page. */
+  httpStatus?: number | undefined;
   evaluate: (script: string) => Promise<unknown>;
 }) {
   if (input.options.redditAccount === undefined) return;
@@ -110,6 +124,7 @@ export async function checkRedditAccountRead(input: {
     );
   } catch (error) {
     if (error instanceof RedditBrowserReadError) {
+      assertRedditPageServed(error, input.httpStatus);
       if (modernMcservers && !isComposer && error.kind === "identity")
         throw new RedditBrowserReadError(
           "page",

@@ -11,7 +11,7 @@ import {
   updatePromotionState,
   type PromotionStore,
 } from "#activities/promotion/store.ts";
-import { promotionRequiredEnv } from "#activities/promotion/transport.ts";
+import { promotionBrowserConnection } from "#activities/promotion/transport.ts";
 import type {
   PromotionState,
   PromotionTarget,
@@ -59,8 +59,7 @@ export async function redditPostStillVisible(
   const page = await capturePublicRedditReceipt({
     target,
     url: prior.receiptUrl,
-    baseUrl: promotionRequiredEnv("PINCHTAB_BASE_URL"),
-    token: promotionRequiredEnv("PINCHTAB_TOKEN"),
+    ...promotionBrowserConnection(),
     signal,
     saveEvidence: (bytes) =>
       savePromotionEvidence(target.id, occurrenceId, bytes, false),

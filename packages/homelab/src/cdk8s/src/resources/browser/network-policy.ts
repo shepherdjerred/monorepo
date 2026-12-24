@@ -76,6 +76,10 @@ export function createBrowserNetworkPolicies(): NonNullable<
               podSelector: { matchLabels: { component: "infra-worker" } },
             },
             {
+              ...nsPeer("temporal"),
+              podSelector: { matchLabels: { component: "promotion-worker" } },
+            },
+            {
               ...nsPeer("media"),
               podSelector: { matchLabels: { app: "bazarr" } },
             },

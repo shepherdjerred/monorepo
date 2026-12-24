@@ -31,7 +31,7 @@ export function readRedditDecisionsBackoff(store: PromotionStore) {
 
 export function redditThreadReadBlockedReason(error: unknown) {
   if (error instanceof PromotionSnapshotBlocked)
-    return `PinchTab content scanner blocked ${error.selector ?? "the thread"}`;
+    return `Browser content scanner blocked ${error.selector ?? "the thread"}`;
   if (error instanceof PromotionUrlScopeError)
     return "Reddit thread was outside its allowed URL scope";
   return null;

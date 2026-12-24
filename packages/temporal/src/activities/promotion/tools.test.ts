@@ -1,3 +1,4 @@
+import type { PromotionActionResult } from "./access/action-result.ts";
 import { describe, expect, it, vi } from "vitest";
 import { harness } from "./tool-test-support.ts";
 
@@ -249,6 +250,12 @@ describe("native browser connection", () => {
         body: { kind: "press", ref: "e1", key: "Enter" },
       });
       expect(test.action).toHaveBeenCalledTimes(2);
+      expect(test.action).toHaveBeenLastCalledWith({
+        kind: "press",
+        ref: "e1",
+        key: "Enter",
+        waitNav: true,
+      });
       test.attribute.mockImplementation((_ref, name) =>
         Promise.resolve(name === "role" ? "textbox" : null),
       );
@@ -263,7 +270,7 @@ describe("native browser connection", () => {
   );
   it("serializes overlapping commands without losing either request", async () => {
     const test = await harness();
-    const gate = Promise.withResolvers<{ success: boolean }>();
+    const gate = Promise.withResolvers<PromotionActionResult>();
     test.action.mockReturnValueOnce(gate.promise);
     const first = test.handle({
       endpoint: "action",
@@ -274,7 +281,7 @@ describe("native browser connection", () => {
       body: { kind: "scroll", scrollY: 200 },
     });
     await vi.waitFor(() => expect(test.action).toHaveBeenCalledTimes(1));
-    gate.resolve({ success: true });
+    gate.resolve({ success: true, navigated: false, openedTabIds: [] });
     await Promise.all([first, second]);
     expect(test.action.mock.calls.map(([body]) => body["scrollY"])).toEqual([
       100, 200,
@@ -378,7 +385,7 @@ describe("credential isolation and preview restrictions", () => {
     expect(test.action.mock.calls).toEqual([
       [{ kind: "fill", ref: "e1", text: "fixture-user" }],
       [{ kind: "fill", ref: "e2", text: "fixture-password" }],
-      [{ kind: "click", ref: "e3" }],
+      [{ kind: "click", ref: "e3", waitNav: true }],
     ]);
     await expect(
       test.handle({ endpoint: "action", body: { kind: "click", ref: "e3" } }),
@@ -439,6 +446,13 @@ describe("credential isolation and preview restrictions", () => {
     expect(test.action).not.toHaveBeenCalled();
     expect(test.open).not.toHaveBeenCalled();
   });
+  it("has no unmetered challenge solver", async () => {
+    const test = await harness(false);
+    await expect(test.handle({ endpoint: "solve-cloudflare" })).rejects.toThrow(
+      "Invalid discriminator value",
+    );
+  });
+
   it("keeps raw credentials and eval out of preview, and solving out of reconciliation", async () => {
     const test = await harness();
     await expect(

@@ -71,6 +71,37 @@ describe("approved promotion news", () => {
     expect(test.action).not.toHaveBeenCalled();
   });
 
+  it("does not accept a dialog as the public placement's baseline", async () => {
+    const test = await harness(false, false, 80, {
+      targetId: "topg",
+      news: { body },
+    });
+    test.control.mockResolvedValue({
+      ref: "e1",
+      role: "textbox",
+      name: "Changelog",
+      tag: "textarea",
+    });
+    const fill = {
+      endpoint: "action",
+      body: { kind: "fill", ref: "e1", text: body },
+    };
+    const observe = (dialogScoped: boolean) => {
+      test.journal.observe({
+        url: test.target.url,
+        text: JSON.stringify({
+          snapshot: { nodes: [{ name: "Earlier changelog" }], dialogScoped },
+        }),
+      });
+    };
+    observe(true);
+    await expect(test.handle(fill)).rejects.toThrow("public placement");
+    expect(test.action).not.toHaveBeenCalled();
+    observe(false);
+    await test.handle(fill);
+    expect(test.action).toHaveBeenCalledOnce();
+  });
+
   it("requires the approved changelog title before submitting", async () => {
     const title = "New village";
     const test = await harness(false, false, 80, {

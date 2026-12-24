@@ -152,7 +152,7 @@ export function getTemporalOpsScheduleRuleGroups(): PrometheusRuleSpecGroups[] {
               "The Storm Reddit promotion account is held ({{ $labels.hold }})",
             ),
             description: escapePrometheusTemplate(
-              "The shared u/the_storm_mc Reddit promotion account has been held on {{ $labels.hold }} for over 30 minutes, pausing 5-minute outreach sweeps and standalone Reddit posts. Check Hub /promotion for the triggering source, signal, and URL, restore the signed-in PinchTab session if needed, and run restoreStormRedditAccount on monorepo-workflows in prod.",
+              "The shared u/the_storm_mc Reddit promotion account has been held on {{ $labels.hold }} for over 30 minutes, pausing 5-minute outreach sweeps and standalone Reddit posts. Check Hub /promotion for the triggering source, signal, and URL, restore the signed-in browser session if needed, and run restoreStormRedditAccount on monorepo-workflows in prod.",
             ),
           },
           expr: PrometheusRuleSpecGroupsRulesExpr.fromString(

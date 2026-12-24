@@ -53,6 +53,7 @@ function capture(nodes: object[], after: boolean) {
       domEpoch: after ? "ep_after" : "ep_before",
     },
     pairing: { navigated: false, captureDurationMs: 450 },
+    omittedFrames: 0,
     capturedAt: after
       ? "2026-11-29T20:06:32.123456789Z"
       : "2026-11-29T20:06:30.123456789Z",
@@ -284,11 +285,11 @@ describe("BuiltByBit native bump", () => {
   });
 });
 
-describe("PinchTab paired capture contract", () => {
+describe("paired capture contract", () => {
   it.each([
     { ...second, untrustedContent: false },
     { ...second, idpiWarning: "warning" },
-    { ...second, frame: { id: "child-frame" } },
+    { ...second, omittedFrames: undefined },
     { ...second, tabId: "foreign-tab" },
     { ...second, image: { ...second.image, bytes: 100 } },
     { ...second, snapshot: { ...second.snapshot, nodeCount: 40 } },

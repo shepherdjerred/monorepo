@@ -149,6 +149,10 @@
   ],
   "excludedSuites": [
     {
+      "path": "test/promotion-browser.integration.test.ts",
+      "reason": "Needs Chromium: runs as test:browser in the Playwright lane (ci/scripts/selection/playwright-targets.ts)."
+    },
+    {
       "path": "src/integration.test.ts",
       "reason": "Requires a live Temporal server on localhost:7233; run it with test:integration against a dev server."
     }

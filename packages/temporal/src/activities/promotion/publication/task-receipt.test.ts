@@ -245,3 +245,32 @@ describe("a new Reddit post the agent opened again", () => {
     ).toThrow("already present");
   });
 });
+
+describe("bump baseline", () => {
+  it("needs a bump baseline that read the page, not only a dialog", () => {
+    const bump = promotionTarget("pmc");
+    const quote = "This submission was bumped today";
+    const check = (dialogScoped: boolean) => () => {
+      assertPromotionTaskReceipt({
+        target: bump,
+        pending: {
+          ...pending,
+          beforeSubmission: [
+            {
+              id: "before",
+              capturedAt: pending.attemptedAt,
+              url: bump.url,
+              text: JSON.stringify({
+                snapshot: { nodes: [{ name: "Cookies" }], dialogScoped },
+              }),
+            },
+          ],
+        },
+        page: { url: bump.url, text: quote },
+        receipt: { ...receipt, url: bump.url, quote },
+      });
+    };
+    expect(check(false)).not.toThrow();
+    expect(check(true)).toThrow("original page baseline");
+  });
+});

@@ -118,7 +118,7 @@ function browserAccessScript(modernMcservers: boolean) {
 })()`;
 }
 
-/** Read-only metadata, used only after PinchTab scans the corresponding DOM. */
+/** Read-only metadata, used only after the browser scans the corresponding DOM. */
 export const redditBrowserAccessScript = browserAccessScript(false);
 export const mcserversModernBrowserAccessScript = browserAccessScript(true);
 

@@ -14,7 +14,10 @@ vi.mock("./public-receipt.ts", async (importOriginal) => ({
   capturePublicRedditReceipt: capture,
 }));
 vi.mock("#activities/promotion/transport.ts", () => ({
-  promotionRequiredEnv: () => "fixture",
+  promotionBrowserConnection: () => ({
+    baseUrl: "http://browser.invalid",
+    token: "fixture",
+  }),
 }));
 
 it("holds a later Reddit removal while preserving the original receipt", async () => {

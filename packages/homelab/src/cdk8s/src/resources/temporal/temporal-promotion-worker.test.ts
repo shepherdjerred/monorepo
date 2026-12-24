@@ -5,6 +5,8 @@ import { z } from "zod/v4";
 import { describe, expect, it } from "vitest";
 import { createTemporalPromotionWorker } from "./workers/promotion-worker.ts";
 import { createTemporalAgentWorker } from "./workers/agent-worker.ts";
+import { BROWSER_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
+import { createBrowserNetworkPolicies } from "@shepherdjerred/homelab/cdk8s/src/resources/browser/network-policy.ts";
 import promotionPolicy from "homelab/src/talos/seccomp/promotion-policy.json" with { type: "json" };
 
 const SeccompProfileSchema = z.object({
@@ -23,6 +25,12 @@ const SecurityContextSchema = z.object({
     drop: z.array(z.string()),
   }),
   seccompProfile: SeccompProfileSchema.optional(),
+});
+
+const NetworkPolicySchema = z.object({
+  kind: z.literal("NetworkPolicy"),
+  metadata: z.object({ name: z.literal("temporal-promotion-worker-netpol") }),
+  spec: z.object({ egress: z.array(z.unknown()) }),
 });
 
 const DeploymentSchema = z.object({
@@ -266,6 +274,38 @@ describe("promotion worker sandbox isolation", () => {
   });
 });
 
+describe("promotion worker browser access", () => {
+  it("opens the same port on both sides and no longer reaches PinchTab", () => {
+    const app = new App();
+    const chart = new Chart(app, "temporal", { namespace: "temporal" });
+    createTemporalPromotionWorker(chart, {
+      serverServiceName: "temporal-server",
+      temporalSecret: Secret.fromSecretName(
+        chart,
+        "test-secret",
+        "temporal-worker",
+      ),
+    });
+    const egress = parseAllDocuments(app.synthYaml())
+      .map((document) => NetworkPolicySchema.safeParse(document.toJSON()))
+      .find((parsed) => parsed.success)?.data?.spec.egress;
+    expect(egress).toContainEqual({
+      to: [BROWSER_ENDPOINT.peer()],
+      ports: [{ port: BROWSER_ENDPOINT.port, protocol: "TCP" }],
+    });
+    expect(JSON.stringify(egress)).not.toContain("pinchtab");
+
+    const rules = createBrowserNetworkPolicies().flatMap(
+      (policy) => policy.ingress ?? [],
+    );
+    const admitted = rules.filter((rule) =>
+      JSON.stringify(rule.from).includes('"component":"promotion-worker"'),
+    );
+    expect(admitted).toHaveLength(1);
+    expect(admitted[0]?.ports).toEqual([BROWSER_ENDPOINT.tcp()]);
+  });
+});
+
 describe("promotion worker authority", () => {
   it("keeps publication credentials in the parent role and retains provider isolation", () => {
     const app = new App();
@@ -296,7 +336,20 @@ describe("promotion worker authority", () => {
         },
       },
     });
-    expect(names).toContain("PINCHTAB_TOKEN");
+    expect(container.env).toContainEqual({
+      name: "BROWSER_INTERNAL_URL",
+      value: BROWSER_ENDPOINT.url,
+    });
+    expect(container.env).toContainEqual({
+      name: "BROWSER_TOKEN_TEMPORAL",
+      valueFrom: {
+        secretKeyRef: {
+          name: "temporal-promotion-browser-token",
+          key: "BROWSER_TOKEN_TEMPORAL",
+        },
+      },
+    });
+    expect(names.filter((name) => name.startsWith("PINCHTAB"))).toEqual([]);
     expect(container.env).toContainEqual({
       name: "STORM_PROMOTION_LOGINS",
       valueFrom: {

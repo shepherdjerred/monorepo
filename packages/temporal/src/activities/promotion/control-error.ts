@@ -17,7 +17,7 @@ const failures = {
   click_refused: {
     code: "click_refused",
     message:
-      "PinchTab refused the click before sending it. Controls inside web components always report as occluded. Focus this ref, then use Space or Enter. No click was sent.",
+      "The browser refused the click before sending it. Something may cover the control, or it may be hidden or replaced. Refresh the snapshot and try the observed control, or focus it and use Space or Enter. No click was sent.",
   },
   captcha_required: {
     code: "captcha_required",

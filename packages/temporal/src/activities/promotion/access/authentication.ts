@@ -83,6 +83,9 @@ export class PromotionAuthentication {
     if (await this.browser.requiresCaptchaResponse())
       throw new PromotionControlError(body.ref, "captcha_required");
     this.submitted.add(kind);
-    return await this.browser.action(body);
+    // Signing in usually loads another page.
+    return await this.browser.action(
+      body["submit"] === true ? body : { ...body, waitNav: true },
+    );
   }
 }

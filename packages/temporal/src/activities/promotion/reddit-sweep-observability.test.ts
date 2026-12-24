@@ -724,7 +724,7 @@ describe("Reddit outreach sweep audit records", () => {
     {
       obstruction: "scanner-blocked",
       error: (url: string) => new PromotionSnapshotBlocked(url, "#siteTable"),
-      reason: "PinchTab content scanner blocked #siteTable",
+      reason: "Browser content scanner blocked #siteTable",
     },
     {
       obstruction: "out-of-scope",

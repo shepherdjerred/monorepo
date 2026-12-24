@@ -34,6 +34,42 @@ describe("Cloudflare challenge bridge", () => {
       chlPageData: "fixture-page",
     });
   });
+  it.each([
+    ["Performing security verification", {}, null, true],
+    ["Just a moment...", {}, {}, false],
+    ["Just a moment...", undefined, null, false],
+    ["Submit a server", {}, null, false],
+  ])(
+    "applies a token only on an interstitial without a login or publication form: %s",
+    (title, options, field, applies) => {
+      const callback = vi.fn();
+      const context = {
+        window: {
+          __stormCaptchaCapture: {
+            challenge: { chlPageData: "fixture-page" },
+            callback,
+          },
+          _cf_chl_opt: options,
+        },
+        document: { title, querySelector: () => field },
+      };
+      const apply = () =>
+        runInNewContext(
+          applyCloudflareChallenge("fixture"),
+          context,
+        ) as unknown;
+      if (applies) expect(apply()).toBe(true);
+      else expect(apply).toThrow("unavailable");
+      expect(callback).toHaveBeenCalledTimes(applies ? 1 : 0);
+    },
+  );
+  it("leaves a widget's own frame alone", () => {
+    const window = { top: {}, self: {} };
+    expect(runInNewContext(installChallengeCapture, { window, crypto })).toBe(
+      false,
+    );
+    expect(window).toEqual({ top: {}, self: {} });
+  });
   it("runs a captured interstitial callback once and refuses promotion forms", () => {
     const callback = vi.fn();
     const state = { challenge: { chlPageData: "fixture-page" }, callback };

@@ -21,6 +21,10 @@ const SnapshotSchema = z.object({
   idpiNotice: z.string(),
   untrustedContent: z.boolean(),
   idpiWarning: z.string().optional(),
+  /** Embedded frames whose content is missing from `nodes`. */
+  omittedFrames: z.number().int().nonnegative(),
+  /** Only the open dialog was read, not the page behind it. */
+  dialogScoped: z.boolean(),
 });
 export type AccessibleNode = z.infer<typeof AccessibleNodeSchema>;
 export type SnapshotScope = {
@@ -28,34 +32,22 @@ export type SnapshotScope = {
   depth?: number | undefined;
 };
 
-const IdpiBlockResponseSchema = z.object({
-  error: z.string().startsWith("snapshot blocked by IDPI scanner:"),
-});
-
 export class PromotionSnapshotBlocked extends Error {
   constructor(
     readonly url: string,
     readonly selector: string | null,
   ) {
     super(
-      `PinchTab content scanner blocked ${selector ?? "the page"} at ${url}`,
+      `Browser content scanner blocked ${selector ?? "the page"} at ${url}`,
     );
     this.name = "PromotionSnapshotBlocked";
-  }
-}
-
-function isPinchTabSnapshotBlock(status: number, detail: string) {
-  if (status !== 403) return false;
-  try {
-    return IdpiBlockResponseSchema.safeParse(JSON.parse(detail)).success;
-  } catch {
-    return false;
   }
 }
 
 export async function readPromotionBrowserSnapshot(input: {
   targetId: string;
   url: string;
+  httpStatus?: number | undefined;
   scope: SnapshotScope | undefined;
   options: PromotionBrowserOptions;
   readSnapshot: (parameters: URLSearchParams) => Promise<unknown>;
@@ -75,7 +67,8 @@ export async function readPromotionBrowserSnapshot(input: {
     } catch (error) {
       if (
         error instanceof PromotionBrowserHttpError &&
-        isPinchTabSnapshotBlock(error.status, error.detail)
+        error.status === 403 &&
+        error.code === "idpi_blocked"
       )
         throw new PromotionSnapshotBlocked(
           promotionPublicUrl(input.url),
@@ -84,24 +77,28 @@ export async function readPromotionBrowserSnapshot(input: {
       throw error;
     }
   }
-  // PinchTab's snapshot performs its content scanning/wrapping before data
-  // enters an agent prompt. Keep that endpoint in the observation path.
+  // The browser scans and labels page content before it enters an agent prompt. Keep that endpoint in the observation path.
   const parameters = new URLSearchParams({
-    format: "json",
+    mode: "accessibility",
     ...(scope?.selector === undefined ? {} : { selector: scope.selector }),
     ...(scope?.depth === undefined ? {} : { depth: String(scope.depth) }),
   });
-  // PinchTab replaces its element references on every scan. Leave the controls
+  // Only the references of the latest scan can be used. Leave the controls
   // last and require both scopes to pass before evaluating account metadata.
   if (input.options.redditAccount !== undefined)
     await readScannedSnapshot(
-      new URLSearchParams({ format: "json", selector: "body", depth: "3" }),
+      new URLSearchParams({
+        mode: "accessibility",
+        selector: "body",
+        depth: "3",
+      }),
     );
   const snapshot = await readScannedSnapshot(parameters);
   await checkRedditAccountRead({
     options: input.options,
     targetId: input.targetId,
     url: input.url,
+    httpStatus: input.httpStatus,
     evaluate: (script) => input.evaluate(script),
   });
   const times = await input.evaluate(
@@ -125,5 +122,10 @@ export async function readPromotionBrowserSnapshot(input: {
           ),
         )
     : null;
-  return { nodes: snapshot.nodes, text, publishedAt, scope };
+  return {
+    nodes: snapshot.nodes,
+    text,
+    publishedAt,
+    scope,
+  };
 }

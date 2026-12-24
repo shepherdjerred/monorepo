@@ -42,7 +42,7 @@ describe("promotion observation redaction", () => {
     };
     const tokens = promotionSecretTokens(logins, {
       STORM_PROMOTION_LOGINS: JSON.stringify(logins),
-      PINCHTAB_TOKEN: "fixture-browser-token",
+      BROWSER_TOKEN_TEMPORAL: "fixture-browser-token",
     });
     expect(
       redactSecrets(

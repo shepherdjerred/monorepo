@@ -1825,7 +1825,7 @@ channel is verified. Publication also requires
 `the-storm-reddit-outreach` runs `runStormRedditOutreach` every five minutes in
 `prod`, on the existing workflow and promotion worker queues. Overlapping runs
 and missed schedule ticks are skipped. It uses the signed-in
-`storm-promotion-reddit` PinchTab profile to scan MinecraftServer,
+`storm-promotion-reddit` browser profile to scan MinecraftServer,
 MinecraftSMPs, MinecraftServers, mcservers, Minecraft_Realms and smp in turn.
 Only communities whose rules allow server advertising, or do not mention it,
 belong on this list. MinecraftServerFinder is left out because its rules forbid
@@ -1842,8 +1842,8 @@ least two seconds and stops when it fills the remaining allowance of ten
 replies per sweep and twenty-five per Pacific calendar day. Further conversations
 remain manual.
 
-Read-only outreach retries the same URL at most once when PinchTab rejects it
-before navigation with its exact unresolved-host error. Both attempts retain
+Read-only outreach retries the same URL at most once when the browser service
+reports that the site's name did not resolve, so no request reached the site. Both attempts retain
 the account owner, cancellation, two-second spacing, and page-open budget.
 Policy blocks, challenges, and rate limits still stop the read.
 If a listing opens outside the allowed URL scope, the sweep records a browser
@@ -1910,7 +1910,7 @@ incomplete window can also have unread pages and resumes at its checkpoint.
 Completed windows reach the time cutoff or the end of the feed.
 Run details also let operators open the observed posts and see each Reddit
 link, fit score when available, outcome, and recorded reason.
-A PinchTab content block or an out-of-scope URL on an individual thread is
+A browser content block or an out-of-scope URL on an individual thread is
 recorded in the audit. The sweep skips that thread and continues with the
 remaining posts.
 
@@ -1997,7 +1997,13 @@ The [target manifest](../the-storm/promotion/targets.json) and approved copy are
 into the worker image. Original page baselines remain in private object storage.
 The complete ledger remains available to the runner.
 
-`BROWSER.md` documents native PinchTab navigation, scoped scanned snapshots,
+Browser work uses the first-party [browser service](../browser/README.md)
+through `BROWSER_INTERNAL_URL` and `BROWSER_TOKEN_TEMPORAL`. The token opens only
+`storm-promotion-*` profiles and the `storm-public-<uuid>` profiles that
+signed-out receipt checks create and delete. An action error states whether the
+page saw any input. Unless it says no, promotion treats the effect as possibly
+sent and never repeats it.
+`BROWSER.md` documents native browser navigation, scoped scanned snapshots,
 element references, attributes, screenshots, and actions. The agent chooses its
 own controls and sequence; native input references work inside web components.
 The small connection helper scopes operations to the target's persistent profile.
@@ -2047,11 +2053,8 @@ that cached result. An ambiguous provider failure is retained instead of
 silently buying another task. A new document or changed widget gets a distinct
 cache entry and remains subject to the occurrence and monthly budgets.
 The agent must report an unresolved required CAPTCHA as blocked.
-`bun browser.ts solve-cloudflare` invokes PinchTab's named native solver after a
-scanned snapshot of a Cloudflare interstitial. It rejects ordinary login and
-publication forms, allows one attempt per page and two pages per run, and checks
-that the challenge title has cleared. A paused handoff is a blocker, not a retry.
-The agent must inspect the resulting page to establish actual access.
+`bun captcha.ts` also handles a Cloudflare interstitial that does not clear by
+itself. The agent must inspect the resulting page to establish actual access.
 
 `runStormPromotion({ targetId, mode })` accepts `run`, `preview`, or `reconcile`.
 The stable Workflow ID is `storm-promotion/<targetId>`.
@@ -2145,7 +2148,8 @@ completion digest. An interrupted identical import can resume; an existing
 different completion digest cannot be replaced. Stop local publishing before
 handoff and keep it stopped while production owns the ledger.
 
-For a local dry run, start the local PinchTab daemon and run from the repository
+For a local dry run, start the local browser daemon
+(`toolkit browser daemon start`) and run from the repository
 root with the enrolled 1Password service account:
 
 ```bash
@@ -2284,9 +2288,9 @@ For BuiltByBit device verification, keep `builtbybit` off the production
 allowlist during qualification and verify that `storm-promotion/builtbybit`
 has no running owner. Run the local preview on the Mac with
 `--hosted-builtbybit --mailmate builtbybit` and inject
-`STORM_PROMOTION_HOSTED_BROWSER_TOKEN` from the existing homelab PinchTab
-1Password item through the service account. This selects the persistent
-`storm-promotion-builtbybit` profile on hosted PinchTab. MailMate lookup
+`STORM_PROMOTION_HOSTED_BROWSER_TOKEN` from `BROWSER_TOKEN_TEMPORAL` in the homelab
+`browser` 1Password item through the service account. This selects the persistent
+`storm-promotion-builtbybit` profile on the hosted browser service. MailMate lookup
 stays on the Mac, restricted to a new BuiltByBit message for the account.
 The preview performs no promotion action. Before enabling the destination,
 run a normal production preview and verify that it can reach the native bump
@@ -2395,8 +2399,8 @@ and records acceptance, rejection or an explicit site cooldown. It does not need
 an independent historical eligibility proof before attempting the selected bump.
 Preview inspects that path and stops before the effect; it cannot prove acceptance.
 Reddit replies use `old.reddit.com`. Standalone Reddit posts use the modern
-composer. Its controls live in shadow roots, where PinchTab 0.15.2 refuses every
-click as occluded, so the agent can also focus controls and press keys. It decides
+composer, which the agent works by clicking, or by focusing controls and pressing
+keys. It decides
 how to choose the flair and fill the post. Those steps never create a submission
 checkpoint. Pressing Post does, and a run may do it once. A preview can choose
 flair but cannot fill or post. The existing account, challenge, and publication
@@ -2464,11 +2468,10 @@ the local suite shares one solver budget and reports reservations, actual costs
 and unsettled charges. A staged response token need not change the visible
 checkbox; site acceptance remains unverified until an authorized submission.
 Ordinary form callbacks never run automatically. Captured Cloudflare
-interstitial callbacks may complete security navigation. Managed challenges that
-the native Cloudflare solver cannot clear still require complete captured
-parameters for the paid solver. Capturing them before render requires a browser
-page-init capability; current-document evaluation alone does not guarantee that
-paid managed-challenge path.
+interstitial callbacks may complete security navigation. Every promotion tab
+captures a widget's parameters through a script that runs before the page's own,
+in each document, so the paid solver also covers managed challenges that render
+at once.
 Preview permits
 navigation, screenshots, scrolling, native read-only search inputs and one
 stored-credential sign-in. Message composers remain blocked.

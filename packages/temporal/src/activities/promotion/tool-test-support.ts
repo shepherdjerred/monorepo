@@ -2,6 +2,7 @@ import { vi } from "vitest";
 import { PromotionBrowser } from "./browser.ts";
 import { PromotionTaskJournal } from "./publication/task.ts";
 import { createPromotionToolHandler } from "./tools.ts";
+import { fixtureActionResult } from "./access/browser-test-support.ts";
 import { promotionTarget } from "./manifest.ts";
 import { memoryPromotionStore } from "./test-support.ts";
 import { updatePromotionState } from "./store.ts";
@@ -38,8 +39,7 @@ export async function harness(
   }));
   const browser = new PromotionBrowser(
     target,
-    "http://browser.invalid",
-    "fixture-token",
+    { baseUrl: "http://browser.invalid", token: "fixture-token" },
     { signal: new AbortController().signal },
   );
   vi.spyOn(browser, "hasCaptchaResponse").mockResolvedValue(false);
@@ -56,7 +56,7 @@ export async function harness(
     .mockResolvedValue(undefined);
   const action = vi
     .spyOn(browser, "action")
-    .mockResolvedValue({ success: true });
+    .mockResolvedValue({ ...fixtureActionResult, openedTabIds: [] });
   vi.spyOn(browser, "assertRedditReplyThread").mockResolvedValue(undefined);
   const flair = vi
     .spyOn(browser, "isRedditFlairDisclosure")

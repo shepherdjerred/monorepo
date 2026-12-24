@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod/v4";
 import { PromotionBrowser } from "#activities/promotion/browser.ts";
+import {
+  browserSessionFixtureRoute,
+  fixtureConnection,
+  fixtureScan,
+} from "#activities/promotion/access/browser-test-support.ts";
 import { promotionTarget } from "#activities/promotion/manifest.ts";
 import { redditListingScript } from "./browser-scripts.ts";
 import { installChallengeCapture } from "#activities/promotion/access/challenge-scripts.ts";
@@ -29,15 +34,13 @@ describe("scanned Reddit discovery reader", () => {
       fetch: async (request) => {
         const url = new URL(request.url);
         routes.push(url.pathname);
-        if (url.pathname === "/profiles")
-          return Response.json([{ name: "storm-promotion-reddit" }]);
-        if (url.pathname === "/instances")
-          return Response.json([
-            { id: "owned", profileName: "storm-promotion-reddit" },
-          ]);
-        if (url.pathname.endsWith("/tabs")) return Response.json([]);
-        if (url.pathname.endsWith("/tabs/open"))
-          return Response.json({ tabId: "owned-tab" });
+        if (url.pathname === "/v1/tabs/open")
+          expect(await request.clone().json()).toEqual({
+            sessionId: "session",
+            url: currentUrl,
+          });
+        const session = browserSessionFixtureRoute(url.pathname, target);
+        if (session !== undefined) return session;
         if (url.pathname.endsWith("/navigate")) {
           currentUrl = z
             .object({ url: z.string() })
@@ -49,8 +52,7 @@ describe("scanned Reddit discovery reader", () => {
             return new Response("IDPI content scan blocked", { status: 451 });
           return Response.json({
             nodes: [{ ref: "title", role: "link", name: listing[0]?.title }],
-            idpiNotice: "UNTRUSTED CONTENT",
-            untrustedContent: true,
+            ...fixtureScan,
           });
         }
         if (url.pathname.endsWith("/evaluate")) {
@@ -62,7 +64,7 @@ describe("scanned Reddit discovery reader", () => {
             return Response.json({ result: currentUrl });
           if (expression === redditListingScript(25)) {
             extracted++;
-            expect(routes.slice(0, -1)).toContain("/tabs/owned-tab/snapshot");
+            expect(routes.slice(0, -1)).toContain("/v1/tabs/page/snapshot");
             return Response.json({ result: listing });
           }
           return Response.json({
@@ -75,15 +77,10 @@ describe("scanned Reddit discovery reader", () => {
       },
     });
     try {
-      const browser = new PromotionBrowser(
-        target,
-        server.url.origin,
-        "test-token",
-        {
-          signal: new AbortController().signal,
-          captureChallenges: false,
-        },
-      );
+      const browser = new PromotionBrowser(target, fixtureConnection(server), {
+        signal: new AbortController().signal,
+        captureChallenges: false,
+      });
       await browser.open(currentUrl);
       expect(
         await browser.readRedditListing({

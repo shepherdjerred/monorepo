@@ -29,7 +29,7 @@ describe("cluster browser feature-flag config", () => {
       idpiMode: "untrusted-external",
       useXvfbForStealth: true,
       maxEphemeralContexts: 16,
-      maxPersistentBrowsers: 4,
+      maxPersistentBrowsers: 8,
     });
   });
 

@@ -1,5 +1,9 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { z } from "zod/v4";
+import {
+  fixtureConnection,
+  fixtureScan,
+} from "#activities/promotion/access/browser-test-support.ts";
 import { capturePublicRedditReceipt } from "./public-receipt.ts";
 import { PromotionBrowser } from "#activities/promotion/browser.ts";
 import { promotionTarget } from "#activities/promotion/manifest.ts";
@@ -20,112 +24,110 @@ function evaluationResult(expression: string) {
     : [];
 }
 
+type ProfileState = "stopped" | "starting" | "running" | "stopping";
+type FixtureProfile = { name: string; state: ProfileState };
+type Fault =
+  | "create"
+  | "create-rejected"
+  | "create-late"
+  | "start"
+  | "snapshot"
+  | "stop"
+  | "delete";
+
+const refused = (status: number, code: string, details?: object) =>
+  Response.json(
+    { error: `Fixture ${code}`, code, retryable: false, details },
+    { status },
+  );
+
 function harness(
   options: {
-    fault?: "create" | "start" | "snapshot" | "stop" | "delete";
+    fault?: Fault;
     cancel?: boolean;
     duplicate?: boolean;
-    conflictOnCreate?: boolean;
+    /** Reads during which the stopped browser still holds the profile. */
     stopLag?: number;
+    /** Deletions refused because Chrome still holds the files. */
+    deleteLag?: number;
   } = {},
 ) {
   const controller = new AbortController();
-  const persistent = {
-    id: "signed-in",
+  const persistent: FixtureProfile = {
     name: "storm-promotion-reddit",
-    running: true,
+    state: "running",
   };
   const profiles = new Map([[persistent.name, { ...persistent }]]);
   if (options.duplicate === true) {
     vi.spyOn(crypto, "randomUUID").mockReturnValue(uuid);
-    const collision = {
-      id: "other-owner",
-      name: `storm-public-${uuid}`,
-      running: true,
-    };
-    profiles.set(collision.name, collision);
+    const name = `storm-public-${uuid}`;
+    profiles.set(name, { name, state: "running" });
   }
   const calls: { method: string; path: string }[] = [];
-  let anonymous: { id: string; name: string; running: boolean } | undefined;
-  let stopped = false,
-    remainingStopReads = options.stopLag ?? 0;
-  const readProfile = (path: string) => {
-    const key = decodeURIComponent(path.slice("/profiles/".length));
-    const profile = [...profiles.values()].find(
-      (p) => p.id === key || p.name === key,
-    );
-    if (profile === undefined) return new Response("Missing", { status: 404 });
-    if (profile === anonymous && stopped && remainingStopReads-- <= 0)
-      profile.running = false;
-    return Response.json(profile);
+  let stopReads = options.stopLag ?? 0;
+  let deleteRefusals = options.deleteLag ?? 0;
+
+  const create = async (request: Request) => {
+    const { name } = z
+      .strictObject({ name: z.string(), exclusive: z.literal(true) })
+      .parse(await request.json());
+    if (profiles.has(name)) return refused(409, "profile_exists");
+    if (options.fault === "create-rejected")
+      return refused(500, "profile_create_failed", { outcome: "rejected" });
+    const add = () => profiles.set(name, { name, state: "stopped" });
+    if (options.fault === "create-late") {
+      setTimeout(add, 300);
+      return refused(500, "profile_create_failed", { outcome: "uncertain" });
+    }
+    add();
+    return options.fault === "create"
+      ? new Response("Creation response lost", { status: 503 })
+      : Response.json({ name, created: true });
+  };
+  const read = (profile: FixtureProfile) => {
+    if (profile.state === "stopping" && stopReads-- <= 0)
+      profile.state = "stopped";
+    return Response.json({ id: profile.name, ...profile });
+  };
+  const remove = (profile: FixtureProfile) => {
+    if (profile.state !== "stopped")
+      throw new Error("Cannot remove a running fixture profile");
+    if (options.fault === "delete")
+      return new Response("Delete failed", { status: 503 });
+    if (deleteRefusals-- > 0) return refused(409, "profile_in_use");
+    profiles.delete(profile.name);
+    return Response.json({ deleted: true });
   };
   const profileRequest = async (request: Request, path: string) => {
-    if (path === "/profiles" && request.method === "GET")
-      return Response.json([...profiles.values()]);
-    if (path === "/profiles" && request.method === "POST") {
-      const { name } = z
-        .object({ name: z.string() })
-        .parse(await request.json());
-      anonymous = { id: "temporary-id", name, running: false };
-      profiles.set(name, anonymous);
-      if (options.conflictOnCreate === true)
-        return new Response("Another owner created this name", { status: 409 });
-      return options.fault === "create"
-        ? new Response("Creation response lost", { status: 503 })
-        : Response.json(anonymous);
-    }
-    if (path.startsWith("/profiles/") && request.method === "GET")
-      return readProfile(path);
-    if (path.endsWith("/start")) {
-      if (anonymous === undefined) throw new Error("Fixture profile missing");
-      anonymous.running = true;
+    if (path === "/v1/profiles") return await create(request);
+    const [, name = "", verb] =
+      /^\/v1\/profiles\/([^/]+)(?:\/(start|stop))?$/.exec(path) ?? [];
+    const profile = profiles.get(name);
+    if (profile === undefined) return refused(404, "profile_not_found");
+    if (verb === "start") {
+      profile.state = "running";
       return options.fault === "start"
         ? new Response("Start response lost", { status: 503 })
-        : Response.json({ instanceId: "owned" });
+        : Response.json({ id: "session" });
     }
-    return;
-  };
-  const cleanupRequest = (request: Request, path: string) => {
-    if (path === "/profiles/temporary-id/stop") {
+    if (verb === "stop") {
       if (options.fault === "stop")
         return new Response("Stop failed", { status: 503 });
-      if (anonymous?.running !== true)
-        return new Response("No instance", { status: 404 });
-      stopped = true;
-      return Response.json({ status: "stopped" });
+      profile.state = "stopping";
+      return Response.json({ stopped: true });
     }
-    if (path === "/profiles/temporary-id" && request.method === "DELETE") {
-      if (anonymous === undefined || anonymous.running)
-        throw new Error("Cannot remove a running or unowned fixture profile");
-      if (options.fault === "delete")
-        return new Response("Delete failed", { status: 503 });
-      profiles.delete(anonymous.name);
-      return Response.json({ status: "deleted" });
-    }
-    return;
+    return request.method === "DELETE" ? remove(profile) : read(profile);
   };
   const server = Bun.serve({
     hostname: "127.0.0.1",
     port: 0,
     fetch: async (request) => {
-      const url = new URL(request.url),
-        path = url.pathname;
+      const path = new URL(request.url).pathname;
       calls.push({ method: request.method, path });
-      expect(url.searchParams.has("force")).toBe(false);
-      const handled =
-        (await profileRequest(request, path)) ?? cleanupRequest(request, path);
-      if (handled !== undefined) return handled;
-      if (path === "/instances")
-        return Response.json([
-          { id: "signed-in-instance", profileName: persistent.name },
-          ...(anonymous?.running === true
-            ? [{ id: "owned", profileName: anonymous.name, mode: "headless" }]
-            : []),
-        ]);
-      if (path === "/instances/owned/tabs") return Response.json([]);
-      if (path === "/instances/owned/tabs/open")
-        return Response.json({ tabId: "page" });
-      if (path === "/tabs/page/evaluate") {
+      if (path.startsWith("/v1/profiles"))
+        return await profileRequest(request, path);
+      if (path === "/v1/tabs/open") return Response.json({ id: "page" });
+      if (path === "/v1/tabs/page/evaluate") {
         const { expression } = z
           .object({ expression: z.string() })
           .parse(await request.json());
@@ -133,18 +135,17 @@ function harness(
           result: evaluationResult(expression),
         });
       }
-      if (path === "/tabs/page/snapshot") {
+      if (path === "/v1/tabs/page/snapshot") {
         if (options.cancel === true)
           controller.abort(new Error("Fixture cancellation"));
         return options.fault === "snapshot"
           ? new Response("Snapshot failed", { status: 503 })
           : Response.json({
-              idpiNotice: "UNTRUSTED",
-              untrustedContent: true,
+              ...fixtureScan,
               nodes: [{ ref: "e1", role: "heading", name: quote }],
             });
       }
-      return path === "/tabs/page/screenshot"
+      return path === "/v1/tabs/page/screenshot"
         ? new Response(png)
         : new Response("Unexpected fixture route", { status: 500 });
     },
@@ -153,8 +154,7 @@ function harness(
   const input = {
     target: promotionTarget("reddit-mcservers"),
     url: receiptUrl,
-    baseUrl: server.url.origin,
-    token: "fixture",
+    ...fixtureConnection(server),
     signal: controller.signal,
     expectedQuote: quote,
     saveEvidence: async (bytes: Uint8Array) => {
@@ -165,8 +165,12 @@ function harness(
   return { input, profiles, calls, persistent, controller };
 }
 
+const anonymousPath: unknown = expect.stringMatching(
+  /^\/v1\/profiles\/storm-public-[\da-f-]{36}$/,
+);
+
 it("stops and deletes its anonymous profile after successful verification, preserving the signed-in profile", async () => {
-  const test = harness({ stopLag: 2 });
+  const test = harness({ stopLag: 2, deleteLag: 1 });
   const beforeRedditNavigation = vi.fn(() => Promise.resolve());
   const receipt = await capturePublicRedditReceipt({
     ...test.input,
@@ -178,17 +182,17 @@ it("stops and deletes its anonymous profile after successful verification, prese
     screenshotKey: "fixture.png",
   });
   expect([...test.profiles.values()]).toEqual([test.persistent]);
-  expect(test.calls).toContainEqual({
-    method: "POST",
-    path: "/profiles/temporary-id/stop",
-  });
-  expect(test.calls).toContainEqual({
-    method: "DELETE",
-    path: "/profiles/temporary-id",
-  });
-  expect(test.calls.some((call) => call.path.includes("signed-in"))).toBe(
-    false,
+  expect(test.calls.filter((call) => call.path.endsWith("/stop"))).toHaveLength(
+    1,
   );
+  // The last request confirms that the profile is gone.
+  expect(test.calls.slice(-2)).toEqual([
+    { method: "DELETE", path: anonymousPath },
+    { method: "GET", path: anonymousPath },
+  ]);
+  expect(
+    test.calls.some((call) => call.path.includes(test.persistent.name)),
+  ).toBe(false);
 });
 
 it.each(["create", "start", "snapshot"] as const)(
@@ -199,7 +203,7 @@ it.each(["create", "start", "snapshot"] as const)(
     expect([...test.profiles.values()]).toEqual([test.persistent]);
     expect(test.calls).toContainEqual({
       method: "DELETE",
-      path: "/profiles/temporary-id",
+      path: anonymousPath,
     });
   },
 );
@@ -216,37 +220,39 @@ it("finishes owned cleanup after task cancellation", async () => {
 it("does not reuse or delete an existing profile if its generated name collides", async () => {
   const test = harness({ duplicate: true });
   await expect(capturePublicRedditReceipt(test.input)).rejects.toThrow(
-    "already exists",
+    "profile_exists",
   );
   expect(test.profiles.size).toBe(2);
-  expect(test.calls.every((call) => call.method === "GET")).toBe(true);
+  expect(test.calls).toEqual([{ method: "POST", path: "/v1/profiles" }]);
 });
 
-it("does not remove a profile when creation was definitively rejected", async () => {
-  const test = harness({ conflictOnCreate: true });
-  await expect(capturePublicRedditReceipt(test.input)).rejects.toThrow("409");
-  expect(test.profiles.size).toBe(2);
-  expect(
-    test.calls.some(
-      (call) => call.method === "DELETE" || call.path.endsWith("/stop"),
-    ),
-  ).toBe(false);
+it("does not clean up when creation was definitively rejected", async () => {
+  const test = harness({ fault: "create-rejected" });
+  await expect(capturePublicRedditReceipt(test.input)).rejects.toThrow(
+    "profile_create_failed",
+  );
+  expect(test.calls).toEqual([{ method: "POST", path: "/v1/profiles" }]);
+});
+
+it("reads an uncertain creation back until a late profile is removed", async () => {
+  const test = harness({ fault: "create-late" });
+  await expect(capturePublicRedditReceipt(test.input)).rejects.toThrow(
+    "uncertain",
+  );
+  expect([...test.profiles.values()]).toEqual([test.persistent]);
+  expect(test.calls.at(-1)).toEqual({ method: "GET", path: anonymousPath });
+  expect(test.calls).toContainEqual({ method: "DELETE", path: anonymousPath });
 });
 
 it("rejects combining anonymous ownership with a supplied persistent profile", () => {
   const test = harness();
   expect(
     () =>
-      new PromotionBrowser(
-        test.input.target,
-        test.input.baseUrl,
-        test.input.token,
-        {
-          signal: test.input.signal,
-          temporaryProfile: true,
-          profile: test.persistent.name,
-        },
-      ),
+      new PromotionBrowser(test.input.target, test.input, {
+        signal: test.input.signal,
+        temporaryProfile: true,
+        profile: test.persistent.name,
+      }),
   ).toThrow("cannot reuse");
   expect(test.calls).toHaveLength(0);
 });
@@ -267,12 +273,10 @@ it.each(["stop", "delete"] as const)(
 
 it("makes successful disposal idempotent without touching persistent browser lifecycle", async () => {
   const test = harness();
-  const browser = new PromotionBrowser(
-    test.input.target,
-    test.input.baseUrl,
-    test.input.token,
-    { signal: test.input.signal, temporaryProfile: true },
-  );
+  const browser = new PromotionBrowser(test.input.target, test.input, {
+    signal: test.input.signal,
+    temporaryProfile: true,
+  });
   await browser.open(receiptUrl);
   await browser.close();
   const requests = test.calls.length;

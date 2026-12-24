@@ -14,15 +14,10 @@ export async function readPromotionScreenshot(
 
 export async function readPairedPromotionReceipt(
   path: string,
+  tabId: string,
   request: (suffix: string) => Promise<unknown>,
 ) {
-  const raw = await request(
-    `${path}/capture?filter=all&format=png&output=inline&requirePair=true&wait=none&withBounds=false`,
-  );
-  return parsePairedPromotionReceipt(
-    raw,
-    decodeURIComponent(path.slice("/tabs/".length)),
-  );
+  return parsePairedPromotionReceipt(await request(`${path}/capture`), tabId);
 }
 
 const PairedCapture = z.object({
@@ -39,7 +34,7 @@ const PairedCapture = z.object({
     navigated: z.literal(false),
     captureDurationMs: z.number().int().nonnegative(),
   }),
-  frame: z.never().optional(),
+  omittedFrames: z.number().int().nonnegative(),
   untrustedContent: z.literal(true),
   idpiNotice: z.string().min(1),
   idpiWarning: z.never().optional(),
@@ -85,6 +80,8 @@ export function parsePairedPromotionReceipt(raw: unknown, tabId: string) {
         nodes: pair.snapshot.nodes,
         idpiNotice: pair.idpiNotice,
         untrustedContent: true,
+        omittedFrames: pair.omittedFrames,
+        dialogScoped: false,
       },
       scope: {},
       timestamps: [],
@@ -101,5 +98,6 @@ export function parsePairedPromotionReceipt(raw: unknown, tabId: string) {
     frameId: pair.epoch.frameId,
     loaderId: pair.epoch.loaderId,
     captureDurationMs: pair.pairing.captureDurationMs,
+    omittedFrames: pair.omittedFrames,
   };
 }

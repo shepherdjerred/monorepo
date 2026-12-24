@@ -3,21 +3,25 @@ import { PromotionBrowserHttpError } from "#activities/promotion/access/browser-
 import { openRedditRead } from "./read-navigation.ts";
 
 const url = "https://old.reddit.com/r/MinecraftServer/new/";
-const body = JSON.stringify({
-  error: "could not resolve navigation host",
-  code: "error",
-});
+const navigationFailure = (netError: string, requestSent: unknown) =>
+  JSON.stringify({
+    error: `page.goto: net::${netError}`,
+    code: "navigation_failed",
+    retryable: requestSent === false,
+    details: { netError, requestSent },
+  });
+const body = navigationFailure("ERR_NAME_NOT_RESOLVED", false);
 const signal = new AbortController().signal;
 const resolverFailure = () =>
-  new PromotionBrowserHttpError("/instances/owned/tabs/open", 403, body);
+  new PromotionBrowserHttpError("/v1/tabs/open", 500, body);
 
 describe("outreach read navigation", () => {
-  it.each(["/instances/owned/tabs/open", "/tabs/owned/navigate"])(
+  it.each(["/v1/tabs/open", "/v1/tabs/owned/navigate"])(
     "reopens the identical validated destination once after %s resolver rejection",
     async (path) => {
       const open = vi
         .fn()
-        .mockRejectedValueOnce(new PromotionBrowserHttpError(path, 403, body))
+        .mockRejectedValueOnce(new PromotionBrowserHttpError(path, 500, body))
         .mockResolvedValueOnce({ url });
       await openRedditRead({ open }, url, signal);
       expect(open.mock.calls).toEqual([[url], [url]]);
@@ -32,29 +36,31 @@ describe("outreach read navigation", () => {
   });
 
   it.each([
-    new PromotionBrowserHttpError("/tabs/owned/navigate", 429, body),
-    new PromotionBrowserHttpError("/tabs/owned/action", 403, body),
-    new PromotionBrowserHttpError("/tabs/owned/snapshot", 403, body),
-    new PromotionBrowserHttpError("/tabs/owned/navigate", 403, "Forbidden"),
+    new PromotionBrowserHttpError("/v1/tabs/owned/action", 500, body),
+    new PromotionBrowserHttpError("/v1/tabs/owned/snapshot", 500, body),
+    new PromotionBrowserHttpError("/v1/tabs/owned/navigate", 403, "Forbidden"),
     new PromotionBrowserHttpError(
-      "/tabs/owned/navigate",
-      403,
-      JSON.stringify({
-        error: "navigation target resolves to blocked private/internal IP",
-        code: "error",
-      }),
+      "/v1/tabs/owned/navigate",
+      500,
+      navigationFailure("ERR_NAME_NOT_RESOLVED", "unknown"),
     ),
     new PromotionBrowserHttpError(
-      "/tabs/owned/navigate",
+      "/v1/tabs/owned/navigate",
+      500,
+      navigationFailure("ERR_CONNECTION_RESET", "unknown"),
+    ),
+    new PromotionBrowserHttpError(
+      "/v1/tabs/owned/navigate",
       403,
       JSON.stringify({
-        error: "challenge required",
-        code: "error",
+        error: "Navigation to this address is not allowed",
+        code: "forbidden",
+        retryable: false,
       }),
     ),
     new Error("Reddit account mismatch"),
     new Error("Uncertain submission receipt"),
-    new Error("could not resolve navigation host"),
+    new Error("net::ERR_NAME_NOT_RESOLVED"),
   ])(
     "does not retry other refusal or uncertain states: %s",
     async (failure) => {

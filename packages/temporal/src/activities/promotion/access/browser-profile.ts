@@ -1,5 +1,11 @@
 import { z } from "zod/v4";
 import type { RedditAccountFailureSignal } from "#activities/promotion/reddit-discovery/browser-reader.ts";
+import {
+  browserHttpError,
+  type PromotionBrowserConnection,
+  requestPromotionBrowser,
+} from "./browser-connection.ts";
+import { PromotionBrowserHttpError } from "./browser-http-error.ts";
 
 export type RedditAccountFailureDetail = {
   source?: string | undefined;
@@ -26,136 +32,158 @@ export type PromotionBrowserOptions = {
   };
 };
 
-export const BrowserIdentifierSchema = z.object({
-  id: z.string().optional(),
-  instanceId: z.string().optional(),
-  tabId: z.string().optional(),
-});
-
-const ProfileName = z.object({ name: z.string() });
-export const ProfilesSchema = z.union([
-  z.array(ProfileName),
-  z.object({ profiles: z.array(ProfileName) }),
-]);
-const Instance = z.object({
-  id: z.string(),
-  profileName: z.string().optional(),
-  mode: z.enum(["headed", "headless"]).optional(),
-  headless: z.boolean().optional(),
-});
-export const InstancesSchema = z.union([
-  z.array(Instance),
-  z.object({ instances: z.array(Instance) }),
-]);
-const RejectedCreation = z.object({
-  status: z.number().int().min(400).max(499),
-});
+const PROFILE_CLEANUP_MS = 20_000;
+/** How long a create request that lost its reply may still take effect. */
+const LATE_CREATION_MS = 1000;
 
 const Profile = z.object({
-  id: z.string().min(1),
   name: z.string(),
-  running: z.boolean(),
+  state: z.enum(["stopped", "starting", "running", "stopping", "deleting"]),
 });
 
-export class PromotionBrowserProfile {
-  readonly name: string | undefined;
-  private readonly temporary: boolean;
-  private created = false;
+function profilePath(name: string): string {
+  return `/v1/profiles/${encodeURIComponent(name)}`;
+}
 
-  constructor(options: { profile?: string; temporaryProfile?: true }) {
+function missing(error: PromotionBrowserHttpError): boolean {
+  return error.status === 404;
+}
+
+/** Whether the service proved that it created nothing. */
+function creationWasRejected(error: unknown): boolean {
+  return (
+    error instanceof PromotionBrowserHttpError &&
+    ((error.status >= 400 && error.status < 500) ||
+      (error.code === "profile_create_failed" &&
+        error.details["outcome"] === "rejected"))
+  );
+}
+
+export class PromotionBrowserProfile {
+  readonly name: string;
+  private readonly temporary: boolean;
+  private ownership: "none" | "created" | "uncertain" = "none";
+  private prepared = false;
+
+  constructor(options: {
+    account: string;
+    profile?: string | undefined;
+    temporaryProfile?: true | undefined;
+  }) {
     if (options.temporaryProfile === true && options.profile !== undefined)
       throw new Error("Temporary profiles cannot reuse a supplied profile");
     this.temporary = options.temporaryProfile === true;
     this.name = this.temporary
       ? `storm-public-${crypto.randomUUID()}`
-      : options.profile;
+      : (options.profile ?? `storm-promotion-${options.account}`);
   }
 
+  /** Makes the profile exist. A temporary one must be new to be used. */
   async prepare(
-    name: string,
-    profiles: { name: string }[],
-    create: () => Promise<unknown>,
-  ) {
-    if (profiles.some((profile) => profile.name === name)) {
-      if (this.temporary)
-        throw new Error(
-          "Anonymous profile already exists; refusing to reuse it",
-        );
-      return;
-    }
-    this.created = this.temporary;
+    json: (suffix: string, body?: unknown) => Promise<unknown>,
+  ): Promise<void> {
+    if (this.prepared) return;
+    if (this.temporary) this.ownership = "uncertain";
     try {
-      await create();
+      const reply = z.object({ name: z.string(), created: z.boolean() }).parse(
+        await json("/v1/profiles", {
+          name: this.name,
+          exclusive: this.temporary,
+        }),
+      );
+      if (reply.name !== this.name || (this.temporary && !reply.created))
+        throw new Error("Browser returned a different or existing profile");
     } catch (error) {
-      if (RejectedCreation.safeParse(error).success) this.created = false;
+      if (creationWasRejected(error)) this.ownership = "none";
       throw error;
     }
+    if (this.temporary) this.ownership = "created";
+    this.prepared = true;
   }
 
-  async close(baseUrl: string, token: string) {
-    if (!this.created) return false;
-    if (this.name === undefined)
-      throw new Error("Owned temporary profile is missing");
+  async close(connection: PromotionBrowserConnection): Promise<boolean> {
+    if (this.ownership === "none") return false;
     await disposeTemporaryPromotionProfile({
-      baseUrl,
-      token,
+      ...connection,
       profile: this.name,
+      creationUncertain: this.ownership === "uncertain",
     });
-    this.created = false;
+    this.ownership = "none";
     return true;
   }
 }
 
-/** Only the unpredictable anonymous profile created by this caller may be removed. */
+/**
+ * Stops and deletes an anonymous profile, then confirms that it is gone. Only
+ * the unpredictable profile created by this caller may be removed.
+ */
 export async function disposeTemporaryPromotionProfile(input: {
   baseUrl: string;
   token: string;
   profile: string;
-}) {
-  z.string()
+  /** The create request had no usable reply, so its profile may appear late. */
+  creationUncertain: boolean;
+}): Promise<void> {
+  const name = z
+    .string()
     .regex(/^storm-public-[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/)
     .parse(input.profile);
+  const resource = profilePath(name);
   // Task cancellation must not cancel cleanup of its own browser resources.
-  const signal = AbortSignal.timeout(10_000);
-  const request = async (suffix: string, method = "GET") => {
-    const response = await fetch(`${input.baseUrl}${suffix}`, {
+  const signal = AbortSignal.timeout(PROFILE_CLEANUP_MS);
+  const started = Date.now();
+  const request = async (
+    suffix: string,
+    method: "GET" | "POST" | "DELETE",
+    accepted: (error: PromotionBrowserHttpError) => boolean,
+  ) => {
+    const response = await requestPromotionBrowser(input, suffix, {
       method,
-      headers: { authorization: `Bearer ${input.token}` },
       signal,
     });
-    if (!response.ok && response.status !== 404)
-      throw new Error(
-        `Anonymous browser cleanup ${suffix} HTTP ${String(response.status)}`,
-      );
-    return response;
+    if (response.ok) return response;
+    const error = await browserHttpError(suffix, response);
+    if (accepted(error)) return null;
+    throw new Error(
+      `Anonymous browser cleanup ${suffix} HTTP ${String(response.status)}`,
+      { cause: error },
+    );
   };
-  const read = async (key: string) => {
-    const response = await request(`/profiles/${encodeURIComponent(key)}`);
-    if (response.status === 404) return null;
+  const read = async () => {
+    const response = await request(resource, "GET", missing);
+    if (response === null) return null;
     const profile = Profile.parse(await response.json());
-    if (profile.name !== input.profile)
+    if (profile.name !== name)
       throw new Error("Anonymous profile identity changed before cleanup");
     return profile;
   };
-  const owned = await read(input.profile);
-  if (owned === null) return;
-  const resource = `/profiles/${encodeURIComponent(owned.id)}`;
-  await request(`${resource}/stop`, "POST");
-  const deadline = Date.now() + 5000;
+  let seen = false;
   for (;;) {
-    const current = await read(owned.id);
-    if (current === null) return;
-    if (current.id !== owned.id)
-      throw new Error("Anonymous profile ID changed before cleanup");
-    if (!current.running) break;
-    if (Date.now() >= deadline)
-      throw new Error("Anonymous browser instance did not finish stopping");
-    await Bun.sleep(50);
+    const profile = await read();
+    if (profile === null) {
+      const settled =
+        seen ||
+        !input.creationUncertain ||
+        Date.now() - started >= LATE_CREATION_MS;
+      if (settled) return;
+    } else {
+      seen = true;
+      if (profile.state === "running")
+        await request(`${resource}/stop`, "POST", missing);
+      // Chrome may not have let go of the files yet; if so, look again.
+      else if (profile.state === "stopped")
+        await request(
+          resource,
+          "DELETE",
+          (error) => missing(error) || error.code === "profile_in_use",
+        );
+    }
+    if (signal.aborted)
+      throw new Error(
+        `Anonymous profile was not deleted in time; it is ${profile?.state ?? "missing"}`,
+      );
+    await Bun.sleep(100);
   }
-  // PinchTab's non-forced deletion also refuses a profile with an active holder.
-  await request(resource, "DELETE");
-  if ((await read(owned.id)) !== null)
-    throw new Error("Anonymous profile deletion has no confirmed readback");
 }
 
 /** Failures the account state already holds, so nothing records them twice. */

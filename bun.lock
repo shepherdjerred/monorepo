@@ -3268,6 +3268,7 @@
         "@scout-for-lol/data": "workspace:*",
         "@shepherdjerred/alert-dashboard": "workspace:*",
         "@shepherdjerred/architecture": "workspace:*",
+        "@shepherdjerred/browser": "workspace:*",
         "@shepherdjerred/feeds": "workspace:*",
         "@shepherdjerred/flags": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
