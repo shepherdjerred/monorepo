@@ -57,6 +57,7 @@
   "x-execution": {
     "maxInputCharacters": 8000000,
     "matchTimeoutMilliseconds": 25,
+    "matchAttempts": 4,
     "processTimeoutMilliseconds": 60000
   }
 }

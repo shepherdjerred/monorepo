@@ -2604,7 +2604,8 @@ The image build and the native-tools setup both run
 [`self-check.ts`](scripts/regex-oracle/self-check.ts). It passes `--self-check`,
 which uses the same matching code with a 30 second match deadline and exits with
 an error on a timeout, so a busy host cannot look like a protocol mismatch.
-Production never passes the flag; there a timeout stays an `unknown` observation.
+Production never passes the flag; there a match that expires on every attempt is
+an `unknown` observation.
 
 Native verification requires that same self-contained matcher on `PATH`; a
 missing executable fails the check. From the repository root, publish with the
@@ -2720,7 +2721,9 @@ Attributed edition text alone does not define an edition target or permit
 replacing a different edition; the explicit movie choice supplies that scope.
 
 TypeScript and C# validate the shared
-[protocol](src/automation/resolved-evidence/regex-protocol.schema.json).
+[protocol](src/automation/resolved-evidence/regex-protocol.schema.json). Its
+match timeout is wall-clock time, so the matcher retries an expired match and
+reports `unknown` only when every attempt expires.
 
 ## Filesystem library scanner
 
