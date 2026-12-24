@@ -72,7 +72,9 @@ describe("catalog integrity", () => {
       // Anthropic
       "claude-fable-5-2",
       "claude-fable-5-1",
+      "claude-opus-5-6",
       "claude-opus-5-5",
+      "claude-sonnet-5-6",
       "claude-sonnet-5-5",
       "claude-haiku-5-5",
       "claude-opus-4-8",
@@ -189,6 +191,8 @@ describe("pricing accessors", () => {
     const million = { inputTokens: 1_000_000, outputTokens: 1_000_000 };
     expect(costForTextUsage("claude-fable-5-2", million)).toBeCloseTo(48, 6);
     expect(costForTextUsage("claude-fable-5-1", million)).toBeCloseTo(60, 6);
+    expect(costForTextUsage("claude-opus-5-6", million)).toBeCloseTo(24, 6);
+    expect(costForTextUsage("claude-sonnet-5-6", million)).toBeCloseTo(12, 6);
     expect(costForTextUsage("claude-opus-5-5", million)).toBeCloseTo(24, 6);
     expect(costForTextUsage("claude-sonnet-5-5", million)).toBeCloseTo(12, 6);
     expect(
