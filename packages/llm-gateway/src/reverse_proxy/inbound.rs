@@ -14,18 +14,25 @@ use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 
 /// Memory for the parsed requests of all clients, besides their text.
 const REQUEST_MEMORY_KIB: usize = 64 * 1024;
-/// A request that needs at most this never waits, so a few large ones cannot hold up all others.
-/// Two thousand at once would take as much memory as the deployment has.
-const SMALL_STRUCTURE_BYTES: usize = 256 * 1024;
+/// Requests that need at most this have room of their own, so a few large ones cannot hold them up.
+const SMALL_STRUCTURE_BYTES: usize = 64 * 1024;
+/// Enough for 512 of the largest small requests at once.
+const SMALL_REQUEST_MEMORY_KIB: usize = 32 * 1024;
 const REQUEST_MEMORY_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// Requests stay parsed until they are archived, so what they take together has a limit.
 #[derive(Clone)]
-pub(crate) struct RequestMemory(Arc<Semaphore>);
+pub(crate) struct RequestMemory {
+    large: Arc<Semaphore>,
+    small: Arc<Semaphore>,
+}
 
 impl Default for RequestMemory {
     fn default() -> Self {
-        Self(Arc::new(Semaphore::new(REQUEST_MEMORY_KIB)))
+        Self {
+            large: Arc::new(Semaphore::new(REQUEST_MEMORY_KIB)),
+            small: Arc::new(Semaphore::new(SMALL_REQUEST_MEMORY_KIB)),
+        }
     }
 }
 
@@ -52,15 +59,17 @@ impl RequestMemory {
                 "the request has too many JSON values".to_owned(),
             ));
         }
-        if structure <= SMALL_STRUCTURE_BYTES {
-            return Ok(None);
-        }
+        let memory = if structure <= SMALL_STRUCTURE_BYTES {
+            &self.small
+        } else {
+            &self.large
+        };
         let kib = u32::try_from(structure.div_ceil(1024)).unwrap_or(u32::MAX);
-        let room = Arc::clone(&self.0).acquire_many_owned(kib);
+        let room = Arc::clone(memory).acquire_many_owned(kib);
         match tokio::time::timeout(REQUEST_MEMORY_TIMEOUT, room).await {
             Ok(held) => Ok(held.ok()),
             Err(_) => Err(GatewayError::RateLimited(
-                "the gateway is busy with other large requests; try again".to_owned(),
+                "the gateway is busy with other requests; try again".to_owned(),
             )),
         }
     }
@@ -210,9 +219,18 @@ mod tests {
         let waited = tokio::time::timeout(Duration::from_millis(50), &mut third).await;
         assert!(waited.is_err());
         // One held room and the other is queued for it, but a small request passes both.
-        let small = memory.read_batch(dense(300));
-        let small = tokio::time::timeout(Duration::from_millis(50), small).await;
-        assert!(matches!(small, Ok(Ok((_, None)))));
+        let small = async || {
+            let read = memory.read_batch(dense(80));
+            tokio::time::timeout(Duration::from_millis(50), read).await
+        };
+        let mut held = Vec::new();
+        while let Ok(read) = small().await {
+            held.push(read?);
+        }
+        // Small requests have a limit too, which they share only with each other.
+        assert_eq!(held.len(), 512);
+        held.pop();
+        assert!(small().await.is_ok());
         drop(first);
         third.await?;
         drop(second);
