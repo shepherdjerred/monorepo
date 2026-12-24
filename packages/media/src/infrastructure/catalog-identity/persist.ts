@@ -39,6 +39,7 @@ type CatalogMediaInput = {
   identity: CatalogIdentity;
   artwork: CatalogArtwork;
   seriesStatus?: z.infer<typeof SeriesStatusSchema>;
+  titleDistinct?: boolean;
   releaseDates?: MovieReleaseDate[];
   observedAt?: Date;
 };
@@ -56,6 +57,13 @@ export async function persistCatalogMedia(
 ) {
   const observedAt = input.observedAt ?? new Date();
   const item = await persistVersionedCatalog(tx, input, observedAt);
+  // Like artwork, this follows other titles on TMDB rather than the series
+  // itself, so it must not invalidate a command someone is about to send.
+  if (input.titleDistinct !== undefined)
+    await tx.mediaItem.update({
+      where: { id: item.id },
+      data: { titleDistinct: input.titleDistinct },
+    });
   return await persistCatalogArtwork(tx, item.id, input.artwork, observedAt);
 }
 

@@ -3,6 +3,7 @@ import type { CredentialCipher } from "#application/security.ts";
 import type { PlexClient } from "#integrations/plex.ts";
 import type { QbittorrentClient } from "#integrations/qbittorrent.ts";
 import type { ProviderRegistry } from "./providers.ts";
+import type { SearchPageCache } from "./provider-search/page-cache.ts";
 import type { WorkflowStarter } from "./store.ts";
 import type { TmdbClient } from "#integrations/tmdb.ts";
 import type { WatchExecution } from "./plex-events/execution.ts";
@@ -33,6 +34,7 @@ export type MediaAutomationContext = {
   tmdb: TmdbClient;
   cipher: CredentialCipher;
   providers: ProviderRegistry;
+  searchPages?: SearchPageCache;
   variantDecisions?: VariantDecisionClient | undefined;
   qbittorrent: QbittorrentClient;
   plex: PlexClient;

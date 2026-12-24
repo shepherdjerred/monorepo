@@ -148,18 +148,27 @@ export async function persistCandidateSnapshot(
       JSON.parse(context.cipher.decrypt(row.encryptedSource, aad)),
     );
     if (
-      identity(current) !== identity(next) ||
       candidateSourceIdentity(previousSource) !==
-        candidateSourceIdentity(source)
+      candidateSourceIdentity(source)
+    )
+      return null;
+    const claimed =
+      (await tx.acquisitionAttempt.count({ where: { releaseId } })) > 0;
+    // The listing is the evidence; what its name means is a reading of it. An
+    // unclaimed listing takes a better reading, such as the right show's after
+    // another show's search saved it, but never loses an exact one.
+    if (
+      identity(current) !== identity(next) &&
+      (claimed || next.identityConfidence !== "exact")
     )
       return null;
     await updateAvailability(tx, row, source);
-    if ((await tx.acquisitionAttempt.count({ where: { releaseId } })) > 0)
-      return current;
+    if (claimed) return current;
     const attributes = PublicReleaseAttributesSchema.parse(next);
     await tx.releaseCandidate.update({
       where: { id: releaseId },
       data: {
+        mediaIds: [...next.mediaIds],
         attributes,
         evaluation,
         encryptedSource: context.cipher.encrypt(JSON.stringify(source), aad),

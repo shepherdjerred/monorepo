@@ -10,6 +10,7 @@ test("019 preserves historical watch/intent/operation bytes and creates only bou
   try {
     const media = await db.mediaItem.create({
       data: { kind: "movie", title: "Historical" },
+      select: { id: true },
     });
     await db.$executeRaw`
       INSERT INTO "MediaEditionDefinition" ("rootMediaId", "key", "policy", "pathLabel", "plexLabel", "displayLabel")

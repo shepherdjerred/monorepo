@@ -6,7 +6,10 @@ import type { QualityProfile } from "#shared/contract.ts";
 import type { MediaAutomationContext } from "#automation/context.ts";
 import type { matchRelease } from "#domain/release-parser.ts";
 import { EpisodeNumberingSchema } from "#shared/numbering.ts";
-import { canonicalReferences } from "#infrastructure/acquisition-identity/references.ts";
+import {
+  canonicalReferences,
+  seriesReleaseIdentity,
+} from "#infrastructure/acquisition-identity/references.ts";
 import type { ProviderCandidate } from "#integrations/providers.ts";
 
 function buildKnownEpisodes(
@@ -48,6 +51,7 @@ function buildTargetIdentity(
   series: {
     kind: string;
     title: string;
+    titleDistinct: boolean | null;
     year: number | null;
     tmdbId: number | null;
     externalIds: unknown;
@@ -61,8 +65,7 @@ function buildTargetIdentity(
   };
   applyCatalogIdentity(identity, series ?? media);
   if (series !== null) {
-    identity.seriesTitle = series.title;
-    if (series.year !== null) identity.seriesYear = series.year;
+    Object.assign(identity, seriesReleaseIdentity(series));
   }
   if (media.seasonNumber !== null) identity.seasonNumber = media.seasonNumber;
   if (media.episodeNumber !== null)

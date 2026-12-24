@@ -2635,6 +2635,21 @@ guessing. File inspection replaces advertised resolution and audio with
 measured values. Missing catalog runtime or original-language evidence remains
 unknown; no default English track or guessed runtime is introduced.
 
+A TV release name may carry the episode's title, the year, `COMPLETE` on a
+season pack and an index site's trailing tag. Those are set aside; a language, an
+extra subtitle track or another cut in the same place still protects. The names
+in `src/automation/resolved-evidence/fixtures/sonarr-tv-names.json` are real listings with Sonarr's
+reading of each.
+
+TV releases rarely state a year, so a missing one is accepted when no other
+series people know shares the title. The catalog refresh asks TMDB and stores
+the answer as `titleDistinct`: a namesake counts once it has 5% as many ratings
+as the series itself. "Sherlock" may omit its year; "The Office" may not. A
+translated or alternative title always needs its year.
+
+Every episode of a show asks a tracker the same question, so the worker keeps
+each search page in memory for ten minutes and the episodes share it.
+
 Progressive movie profiles accept UHD BluRay and hybrid remux labels after an
 exact canonical title match. The parser preserves the original release suffix
 for custom-format scoring and records a new assessment version alongside prior

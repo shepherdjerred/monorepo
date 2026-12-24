@@ -7,7 +7,10 @@ import {
   identityHash,
   canonicalSemantics,
 } from "#infrastructure/acquisition-identity/snapshot.ts";
-import { canonicalReferences } from "#infrastructure/acquisition-identity/references.ts";
+import {
+  canonicalReferences,
+  seriesReleaseIdentity,
+} from "#infrastructure/acquisition-identity/references.ts";
 import { referenceConflict } from "#infrastructure/acquisition-identity/evaluation.ts";
 import { matchSeriesPackReleaseV1 } from "#domain/acquisition-identity/series-pack-matcher.ts";
 import { seriesPackCatalogV1, seriesPackChanged } from "./catalog.ts";
@@ -69,10 +72,7 @@ export async function assertSeriesPackAuthorityV1(
         kind: "episode",
         title: current.primary.title,
         year: current.primary.year,
-        seriesTitle: current.root.title,
-        ...(current.root.year === null
-          ? {}
-          : { seriesYear: current.root.year }),
+        ...seriesReleaseIdentity(current.root),
         aliases: catalog.aliases,
         externalIds: Object.fromEntries(
           catalog.references.map((ref) => [ref.namespace, ref.value]),

@@ -3,6 +3,7 @@ import { StoredCandidateSchema } from "#automation/providers.ts";
 import { PROVIDER_SEARCH_WINDOW_MS } from "#shared/acquisition/provider-search.ts";
 import { automationTestHarness } from "#testing/automation.ts";
 import { searchEpisodeProviders } from "./episode-search.ts";
+import { SearchPageCache } from "./page-cache.ts";
 
 const { context, database, fixture } = automationTestHarness();
 
@@ -54,4 +55,46 @@ test("an episode delayed beyond the search pass gets one generation-bound rechec
     payload: { mediaId: f.media.id, generation: f.input.generation },
     outbox: { availableAt: new Date(eligibleAt) },
   });
+});
+
+test("episodes of one show ask a tracker their shared question once", async () => {
+  const f = await fixture("124", { kind: "episode" });
+  const ctx = context();
+  const now = new Date();
+  ctx.now = () => now;
+  ctx.searchPages = new SearchPageCache();
+  let reads = 0;
+  ctx.providers = {
+    withProvider: async (_id, work) =>
+      await work({
+        search: () => {
+          reads++;
+          return Promise.resolve([StoredCandidateSchema.parse(f.source)]);
+        },
+      }),
+  };
+  const search = (episode: string, query: string) =>
+    searchEpisodeProviders({
+      context: ctx,
+      operation: { ...f.input, operationId: crypto.randomUUID() },
+      providers: [{ id: "knaben", credentialId: null, configuration: {} }],
+      criteria: { episode },
+      search: { query, kind: "tv" },
+      assertAuthority: () => Promise.resolve(),
+      assess: () =>
+        Promise.resolve({
+          candidate: {
+            releaseId: f.release.id,
+            rank: 0,
+            score: 0,
+            priority: 0,
+          },
+        }),
+    });
+
+  expect(await search("first", "Example series")).toEqual([f.release.id]);
+  expect(await search("second", "Example series")).toEqual([f.release.id]);
+  expect(reads).toBe(1);
+  expect(await search("first", "Another series")).toEqual([f.release.id]);
+  expect(reads).toBe(2);
 });

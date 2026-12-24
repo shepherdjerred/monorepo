@@ -241,10 +241,11 @@ export class TmdbCatalogApplication implements CatalogApplication {
       );
       return { mediaId: item.id };
     }
-    const { details: series, identity } = await loadSeriesCatalogIdentity(
-      this.tmdb,
-      externalId,
-    );
+    const {
+      details: series,
+      identity,
+      titleDistinct,
+    } = await loadSeriesCatalogIdentity(this.tmdb, externalId);
     return serializable(this.db, async (db) => {
       const item = await persistCatalogMedia(db, {
         kind,
@@ -254,6 +255,7 @@ export class TmdbCatalogApplication implements CatalogApplication {
         originalLanguage: series.original_language,
         runtimeMinutes: null,
         identity,
+        titleDistinct,
         artwork: catalogArtwork(series),
         seriesStatus: seriesLifecycleStatus(series.status),
       });

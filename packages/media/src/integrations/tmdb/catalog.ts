@@ -16,6 +16,16 @@ export const SeriesTitlesSchema = z.object({
   id: Id,
   results: z.array(Alias).max(500),
 });
+export const SeriesNamesSchema = z.object({
+  results: z.array(
+    z.object({
+      id: Id,
+      name: z.string(),
+      original_name: z.string(),
+      vote_count: z.number().int().nonnegative(),
+    }),
+  ),
+});
 export const EpisodeGroupsSchema = z.object({
   id: Id,
   results: z

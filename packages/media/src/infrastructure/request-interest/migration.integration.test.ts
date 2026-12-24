@@ -34,6 +34,7 @@ test("household migration keeps existing library without manufacturing permanent
     });
     const series = await db.mediaItem.create({
       data: { kind: "series", title: "Existing favourite" },
+      select: { id: true },
     });
     const episode = await db.mediaItem.create({
       data: {
@@ -42,6 +43,7 @@ test("household migration keeps existing library without manufacturing permanent
         parentId: series.id,
         airDate: new Date("2026-01-02T00:00:00.000Z"),
       },
+      select: { id: true },
     });
     await db.$executeRaw`
       INSERT INTO "MediaIntent" ("mediaId", "updatedAt")

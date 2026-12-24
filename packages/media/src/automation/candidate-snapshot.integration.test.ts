@@ -136,6 +136,47 @@ test("unclaimed source identity drift is protected; identical identity refresh i
     PublicReleaseAttributesSchema.parse(f.attributes),
   );
 });
+test("an unclaimed listing takes an exact reading of its name and never loses one", async () => {
+  const f = await snapshotFixture();
+  const persist = (attributes: typeof f.attributes) =>
+    persistCandidateSnapshot(f.ctx, {
+      source: f.source,
+      attributes,
+      evaluation,
+    });
+  const row = async () =>
+    await database().releaseCandidate.findUniqueOrThrow({
+      where: { id: f.row.id },
+    });
+  const ambiguous = {
+    ...f.attributes,
+    identityConfidence: "ambiguous" as const,
+  };
+  await database().releaseCandidate.update({
+    where: { id: f.row.id },
+    data: {
+      mediaIds: [],
+      attributes: PublicReleaseAttributesSchema.parse({
+        ...ambiguous,
+        mediaIds: [],
+      }),
+    },
+  });
+  expect(await persist(f.attributes)).toMatchObject({
+    id: f.row.id,
+    identityConfidence: "exact",
+  });
+  expect(await row()).toMatchObject({
+    mediaIds: [f.media.id],
+    attributes: { identityConfidence: "exact" },
+  });
+  expect(await persist(ambiguous)).toBeNull();
+  expect(await row()).toMatchObject({
+    attributes: { identityConfidence: "exact" },
+  });
+  await database().acquisitionAttempt.create({ data: f.claim });
+  expect(await persist({ ...f.attributes, quality: "WEB-720p" })).toBeNull();
+});
 test("a claim holding its FK lock prevents refresh until claimed evidence and source are immutable", async () => {
   const f = await snapshotFixture();
   const claimed = Promise.withResolvers<undefined>();

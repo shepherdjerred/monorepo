@@ -177,6 +177,8 @@ test.each(["manual", "group", "catalog"] as const)(
       if (writer === "catalog") {
         const tmdbId = z.int().positive().parse(f.series.tmdbId);
         const context = harness.context((url) => {
+          if (url.pathname.endsWith("search/tv"))
+            return Promise.resolve(Response.json({ results: [] }));
           if (url.pathname.endsWith("alternative_titles"))
             return Promise.resolve(Response.json({ id: tmdbId, results: [] }));
           if (url.pathname.endsWith("external_ids"))

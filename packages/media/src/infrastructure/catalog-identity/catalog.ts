@@ -6,6 +6,7 @@ import {
   type CatalogReference,
 } from "#shared/acquisition/catalog.ts";
 import { snapshotHash } from "#shared/encoding/hash.ts";
+import { normalizeMediaTitle } from "#domain/release-parser.ts";
 
 function buildCatalogIdentity(input: {
   kind: "movie" | "series";
@@ -71,6 +72,34 @@ export async function loadMovieCatalogIdentity(tmdb: TmdbClient, id: number) {
   };
 }
 
+/**
+ * A namesake with fewer ratings than this share of the series' own is not one
+ * a release name would mean. TMDB lists a 2023 "Sherlock" with 4 ratings beside
+ * the BBC's 7,000; the two versions of "The Office" have 1,000 and 5,900.
+ */
+const NAMESAKE_RATING_SHARE = 0.05;
+
+/**
+ * Whether the bare title is enough to identify this series in a release name.
+ * A series missing from its own search cannot be compared, so it is not.
+ */
+export function isDistinctSeriesTitle(
+  series: { id: number; name: string },
+  found: Awaited<ReturnType<TmdbClient["searchSeries"]>>,
+) {
+  const own = found.find((other) => other.id === series.id);
+  if (own === undefined) return false;
+  const title = normalizeMediaTitle(series.name);
+  return !found.some(
+    (other) =>
+      other.id !== series.id &&
+      [other.name, other.original_name].some(
+        (name) => normalizeMediaTitle(name) === title,
+      ) &&
+      other.vote_count >= Math.max(1, own.vote_count * NAMESAKE_RATING_SHARE),
+  );
+}
+
 export async function loadSeriesCatalogIdentity(tmdb: TmdbClient, id: number) {
   const [details, external, aliases] = await Promise.all([
     tmdb.series(id),
@@ -81,6 +110,10 @@ export async function loadSeriesCatalogIdentity(tmdb: TmdbClient, id: number) {
     throw new Error("Catalog series identity changed");
   return {
     details,
+    titleDistinct: isDistinctSeriesTitle(
+      details,
+      await tmdb.searchSeries(details.name),
+    ),
     identity: buildCatalogIdentity({
       kind: "series",
       tmdbId: id,

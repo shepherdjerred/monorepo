@@ -1,0 +1,402 @@
+{
+  "source": "Sonarr 4 /api/v3/parse",
+  "capturedAt": "2026-12-24",
+  "cases": [
+    {
+      "title": "Sherlock S01E01 A Study in Pink 1080p NF WEB-DL DD5 1 H 264-playWEB",
+      "qualityId": 3,
+      "revision": {
+        "version": 1,
+        "real": 0
+      },
+      "releaseGroup": "playWEB"
+    },
+    {
+      "title": "30 Rock S01 1080p AMZN WEB-DL DD+ 5 1 H.264-NTb",
+      "qualityId": 3,
+      "revision": {
+        "version": 1,
+        "real": 0
+      },
+      "releaseGroup": "NTb"
+    },
+    {
+      "title": "30 Rock S01E02 2006 1080p NF WEB-DL DDP5 1 H 264-HHWEB",
+      "qualityId": 3,
+      "revision": {
+        "version": 1,
+        "real": 0
+      },
+      "releaseGroup": "HHWEB"
+    },
+    {
+      "title": "30 Rock S01E11 The Head And The Hair 1080p AMZN WEBRip DD5 1 x264-NTb",
+      "qualityId": 15,
+      "revision": {
+        "version": 1,
+        "real": 0
+      },
+      "releaseGroup": "NTb"
+    },
+    {
+      "title": "30.Rock.S01.1080p.WEBRip.x265-KONTRAST",
+      "qualityId": 15,
+      "revision": {
+        "version": 1,
+        "real": 0
+      },
+      "releaseGroup": "KONTRAST"
+    },
+    {
+      "title": "30.Rock.S02.1080p.BluRay.x265-KONTRAST",
+      "qualityId": 7,
+      "revision": {
+        "version": 1,
+        "real": 0
+      },
+      "releaseGroup": "KONTRAST"
+    },
+    {
+      "title": "30.Rock.S04.PROPER.1080p.BluRay.x265-KONTRAST",
+      "qualityId": 7,
+      "revision": {
+        "version": 2,
+        "real": 0
+      },
+      "releaseGroup": "KONTRAST"
+    },
+    {
+      "title": "Andor S01E09 REPACK 1080p WEB H264-GGEZ",
+      "qualityId": 3,
+      "revision": {
+        "version": 2,
+        "real": 0
+      },
+      "releaseGroup": "GGEZ"
+    },
+    {
+      "title": "Andor S02E05 720p WEB H264-SYLiX",
+      "qualityId": 5,
+      "revision": {
+        "version": 1,
+        "real": 0
+      },
+      "releaseGroup": "SYLiX"
+    },
+    {
+      "title": "Andor Season 1 S01 1080p DSNP WEBRip AAC5.1 10bits x265-Rapta",
+      "qualityId": 15,
+      "revision": {
+        "version": 1,
+        "real": 0
+      },
+      "releaseGroup": "Rapta"
+    },
+    {
+      "title": "Andor.2022.S02.2160p.10bit.HDR.DSNP.WEBRip.DDP5.1.HEVC.x265-Vyndros",
+      "qualityId": 17,
+      "revision": {
+        "version": 1,
+        "real": 0
+      },
+      "releaseGroup": "Vyndros"
+    },
+    {
+      "title": "Andor.S01.COMPLETE.720p.DSNP.WEBRip.x264-GalaxyTV",
+      "qualityId": 14,
+      "revision": {
+        "version": 1,
+        "real": 0
+      },
+      "releaseGroup": "GalaxyTV"
+    },
+    {
+      "title": "Andor.S01E12.Rix.Road.1080p.DSNP.WEBRip.DDP5.1.H.264-NTb[TGx]",
+      "qualityId": 15,
+      "revision": {
+        "version": 1,
+        "real": 0
+      },
+      "releaseGroup": "NTb"
+    },
+    {
+      "title": "Andor.S01E11.1080p.WEB.H264-GGEZ[TGx]",
+      "qualityId": 3,
+      "revision": {
+        "version": 1,
+        "real": 0
+      },
+      "releaseGroup": "GGEZ"
+    },
+    {
+      "title": "Better Call Saul S01E02 Mijo 1080p WEB-DL DD5 1 x265 HEVC-PSA",
+      "qualityId": 3,
+      "revision": {
+        "version": 1,
+        "real": 0
+      },
+      "releaseGroup": "PSA"
+    },
+    {
+      "title": "Better Call Saul S01E10 Marco 2160p NF WEB-DL DDP5 1 HEVC-HHWEB",
+      "qualityId": 18,
+      "revision": {
+        "version": 1,
+        "real": 0
+      },
+      "releaseGroup": "HHWEB"
+    },
+    {
+      "title": "Better Call Saul S02E01 REPACK 1080p BluRay DD5 1 x264-NTb",
+      "qualityId": 7,
+      "revision": {
+        "version": 2,
+        "real": 0
+      },
+      "releaseGroup": "NTb"
+    },
+    {
+      "title": "Better Call Saul S02E01 Switch BluRay 1080p DTS-HD MA 5 1 AVC REMUX-FraMeST",
+      "qualityId": 20,
+      "revision": {
+        "version": 1,
+        "real": 0
+      },
+      "releaseGroup": "FraMeST"
+    },
+    {
+      "title": "Better Call Saul S02E04 Gloves Off BluRay 1080p 10Bit DDP5 1 H265-d3g",
+      "qualityId": 7,
+      "revision": {
+        "version": 1,
+        "real": 0
+      },
+      "releaseGroup": "d3g"
+    },
+    {
+      "title": "Better Call Saul S05E07 JMM REPACK 1080p 10bit WEBRip 6CH x265 HEVC-PSA",
+      "qualityId": 15,
+      "revision": {
+        "version": 2,
+        "real": 0
+      },
+      "releaseGroup": "PSA"
+    },
+    {
+      "title": "Better.Call.Saul.S03.COMPLETE.720p.WEB-DL.2CH.x265.HEVC-PSA",
+      "qualityId": 5,
+      "revision": {
+        "version": 1,
+        "real": 0
+      },
+      "releaseGroup": "PSA"
+    },
+    {
+      "title": "Better.Call.Saul.S05.Complete.1080p.NF.WEBRip.DD+5.1.x264-AJP69",
+      "qualityId": 15,
+      "revision": {
+        "version": 1,
+        "real": 0
+      },
+      "releaseGroup": "AJP69"
+    },
+    {
+      "title": "Better.Call.Saul.Season.4.S04.720p.WEB-DL.x265-HETeam",
+      "qualityId": 5,
+      "revision": {
+        "version": 1,
+        "real": 0
+      },
+      "releaseGroup": "HETeam"
+    },
+    {
+      "title": "Chernobyl Inside the Meltdown S01E03 Sacrifice 720p DSNP WEB-DL AAC2 0 H 264-playWEB",
+      "qualityId": 5,
+      "revision": {
+        "version": 1,
+        "real": 0
+      },
+      "releaseGroup": "playWEB"
+    },
+    {
+      "title": "Chernobyl S01 2019.1080p.BluRay.DTS.5.1.HEVC-DDR[EtHD]",
+      "qualityId": 7,
+      "revision": {
+        "version": 1,
+        "real": 0
+      },
+      "releaseGroup": "DDR"
+    },
+    {
+      "title": "Chernobyl S01 UHD BluRay 2160p DTS-HD MA 5 1 DV HEVC REMUX-FraMeSToR",
+      "qualityId": 21,
+      "revision": {
+        "version": 1,
+        "real": 0
+      },
+      "releaseGroup": "FraMeSToR"
+    },
+    {
+      "title": "Chernobyl S01E05 720p WEBRip x264-TBS",
+      "qualityId": 14,
+      "revision": {
+        "version": 1,
+        "real": 0
+      },
+      "releaseGroup": "TBS"
+    },
+    {
+      "title": "Chernobyl.2019.S01.COMPLETE.1080p.AMZN.WEBRip.x265-PGW",
+      "qualityId": 15,
+      "revision": {
+        "version": 1,
+        "real": 0
+      },
+      "releaseGroup": "PGW"
+    },
+    {
+      "title": "Chernobyl.COMPLETE.Season.1.S01.1080p.AMZN.WEB-DL.x265-HETeam",
+      "qualityId": 3,
+      "revision": {
+        "version": 1,
+        "real": 0
+      },
+      "releaseGroup": "HETeam"
+    },
+    {
+      "title": "Chernobyl.S01.720p.BluRay.X264-REWARD",
+      "qualityId": 6,
+      "revision": {
+        "version": 1,
+        "real": 0
+      },
+      "releaseGroup": "REWARD"
+    },
+    {
+      "title": "Chernobyl.S01E02.720p.WEBRip.x264-TBS[TGx]",
+      "qualityId": 14,
+      "revision": {
+        "version": 1,
+        "real": 0
+      },
+      "releaseGroup": "TBS"
+    },
+    {
+      "title": "Chernobyl.S01E05.720p.WEB.x265-MiNX[TGx]",
+      "qualityId": 5,
+      "revision": {
+        "version": 1,
+        "real": 0
+      },
+      "releaseGroup": "MiNX"
+    },
+    {
+      "title": "Fallout.2024.S01.COMPLETE.1080p.AMZN.WEB.h264-MIXED[TGx]",
+      "qualityId": 3,
+      "revision": {
+        "version": 1,
+        "real": 0
+      },
+      "releaseGroup": "MIXED"
+    },
+    {
+      "title": "Fallout.2024.S01.COMPLETE.2160p.AMZN.WEB.H265-LAZYCUNTS[TGx]",
+      "qualityId": 18,
+      "revision": {
+        "version": 1,
+        "real": 0
+      },
+      "releaseGroup": "LAZYCUNTS"
+    },
+    {
+      "title": "Fallout.S02E01.REPACK.2160p.AMZN.WEB-DL.DDP5.1.Atmos.H.265-Draken02",
+      "qualityId": 18,
+      "revision": {
+        "version": 2,
+        "real": 0
+      },
+      "releaseGroup": "Draken02"
+    },
+    {
+      "title": "Severance S01 1080p ATVP WEB-DL DDP5 1 Atmos H264-TEPES",
+      "qualityId": 3,
+      "revision": {
+        "version": 1,
+        "real": 0
+      },
+      "releaseGroup": "TEPES"
+    },
+    {
+      "title": "Severance S02E04 1080p WEBRip 10bit DDP5 1 x265-HODL",
+      "qualityId": 15,
+      "revision": {
+        "version": 1,
+        "real": 0
+      },
+      "releaseGroup": "HODL"
+    },
+    {
+      "title": "Severance.S01.Hybrid.MULTI.2160p.WEB-DL.DV.HDR.H265-AOC",
+      "qualityId": 18,
+      "revision": {
+        "version": 1,
+        "real": 0
+      },
+      "releaseGroup": "AOC"
+    },
+    {
+      "title": "Sherlock Holmes 1984 S07E02 The Dying Detective 720p BluRay FLAC2 0 x264-NTb",
+      "qualityId": 6,
+      "revision": {
+        "version": 1,
+        "real": 0
+      },
+      "releaseGroup": "NTb"
+    },
+    {
+      "title": "Sherlock.S01.2160p.UHD.BluRay.x265-TERMiNAL",
+      "qualityId": 19,
+      "revision": {
+        "version": 1,
+        "real": 0
+      },
+      "releaseGroup": "TERMiNAL"
+    },
+    {
+      "title": "Sherlock.S04.1080p.BluRay.REMUX.AVC.TrueHD.7.1.Atmos-NOGRP",
+      "qualityId": 20,
+      "revision": {
+        "version": 1,
+        "real": 0
+      },
+      "releaseGroup": "NOGRP"
+    },
+    {
+      "title": "Succession S04E10 With Open Eyes REPACK 1080p MAX WEBRip DDP5 1 x264-NTb",
+      "qualityId": 15,
+      "revision": {
+        "version": 2,
+        "real": 0
+      },
+      "releaseGroup": "NTb"
+    },
+    {
+      "title": "The Office S05E07 Business Trip AAC5 1 1080p Bluray x265-SiQ",
+      "qualityId": 7,
+      "revision": {
+        "version": 1,
+        "real": 0
+      },
+      "releaseGroup": "SiQ"
+    },
+    {
+      "title": "The.Office.US.S01.1080p.BluRay.REMUX.AVC.DD5.1-NOGRP",
+      "qualityId": 20,
+      "revision": {
+        "version": 1,
+        "real": 0
+      },
+      "releaseGroup": "NOGRP"
+    }
+  ]
+}

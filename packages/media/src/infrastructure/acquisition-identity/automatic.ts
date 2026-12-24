@@ -8,7 +8,7 @@ import {
 import { PublicReleaseAttributesSchema } from "#shared/api.ts";
 import { referenceConflict } from "./evaluation.ts";
 import { buildCanonicalIdentity, identityHash } from "./snapshot.ts";
-import { canonicalReferences } from "./references.ts";
+import { canonicalReferences, seriesReleaseIdentity } from "./references.ts";
 
 /** Recheck identity only; never replace immutable quality evidence with reparsed fields. */
 export async function assertAutomaticIdentity(
@@ -53,8 +53,7 @@ export async function assertAutomaticIdentity(
     ),
   };
   if (current.kind === "series") {
-    media.seriesTitle = root.title;
-    if (root.year !== null) media.seriesYear = root.year;
+    Object.assign(media, seriesReleaseIdentity(root));
   }
   const matchInput: Parameters<typeof matchRelease>[0] = {
     id: release.id,

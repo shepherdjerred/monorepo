@@ -31,6 +31,14 @@ test("movie and series catalog namespaces retain aliases and refresh without era
     backdrop_path: "/first-backdrop.jpg",
   };
   const ctx = harness.context((url) => {
+    if (url.pathname.endsWith("search/tv"))
+      return Promise.resolve(
+        Response.json({
+          results: [
+            { id, name: "Series", original_name: "Series", vote_count: 90 },
+          ],
+        }),
+      );
     if (url.pathname.endsWith("alternative_titles"))
       return Promise.resolve(
         Response.json(
@@ -91,7 +99,7 @@ test("movie and series catalog namespaces retain aliases and refresh without era
   expect(movieRow).toMatchObject({ version: 0, ...stored });
   expect(
     await db.mediaItem.findUniqueOrThrow({ where: { id: series.mediaId } }),
-  ).toMatchObject({ version: 0, ...stored });
+  ).toMatchObject({ version: 0, titleDistinct: true, ...stored });
   const ids = z.record(z.string(), z.json()).parse(movieRow.externalIds);
   await db.mediaItem.update({
     where: { id: movie.mediaId },

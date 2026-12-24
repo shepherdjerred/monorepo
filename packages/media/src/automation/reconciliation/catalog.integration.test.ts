@@ -44,6 +44,12 @@ function seriesWithThrottledSecondSeason() {
   let seasonCalls = 0;
   let secondSeasonCalls = 0;
   const ctx = context(async (url) => {
+    if (url.pathname.endsWith("/search/tv"))
+      return Response.json({
+        results: [
+          { id: 123, name: "Series", original_name: "Series", vote_count: 50 },
+        ],
+      });
     if (url.pathname.endsWith("/alternative_titles"))
       return Response.json({
         id: 123,
