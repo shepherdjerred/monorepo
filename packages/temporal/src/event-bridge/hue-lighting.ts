@@ -275,12 +275,9 @@ async function executeButtonAction(
   await handlePress(rest, action.kind, groups);
 }
 
-/** Bedroom Off/Toggle holds toggle sleep mode and must not also switch lights. */
+/** Holding the bedroom toggle switches sleep mode and must not also switch lights. */
 function holdTogglesSleepMode(action: HueButtonAction): boolean {
-  return (
-    action.room === "bedroom" &&
-    (action.kind === "off" || action.kind === "toggle")
-  );
+  return action.room === "bedroom" && action.kind === "toggle";
 }
 
 /**

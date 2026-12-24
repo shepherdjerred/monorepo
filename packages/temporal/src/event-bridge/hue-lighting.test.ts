@@ -457,8 +457,21 @@ describe("Hue press timing", () => {
   test.each([
     "event.bedroom_wall_switch_button_4",
     "event.bedroom_switch_button_4",
-    "event.hue_smart_button_1_button_1",
-  ])("%s waits for release so a hold only toggles sleep", async (entityId) => {
+  ])("%s turns off on press and a hold adds nothing", async (entityId) => {
+    const { rest, calls } = createMockRest({
+      "light.bludot_bender_lamp": entity("light.bludot_bender_lamp", "on"),
+    });
+    for (const eventType of ["initial_press", "long_press", "short_release"]) {
+      await handleHueLightingStateChanged(rest, press(entityId, eventType));
+      expect(calls.map((call) => call.service)).toEqual([
+        "turn_off",
+        "set_manual_control",
+      ]);
+    }
+  });
+
+  test("Smart Button 1 waits for release so a hold only toggles sleep", async () => {
+    const entityId = "event.hue_smart_button_1_button_1";
     const { rest, calls } = createMockRest({
       "light.bludot_bender_lamp": entity("light.bludot_bender_lamp", "on"),
     });
