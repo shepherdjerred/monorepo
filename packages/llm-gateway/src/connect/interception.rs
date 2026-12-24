@@ -2,6 +2,7 @@
 
 use super::ConnectProxyState;
 use crate::tls::is_intercepted_host;
+use crate::types::GatewayError;
 use crate::types::passthrough::{PassthroughStore, UnrecordedReason};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
@@ -10,18 +11,20 @@ const LOOKUP_TIMEOUT: Duration = Duration::from_secs(2);
 
 /// The operator's passthrough list, read for each connection so that a change needs no restart.
 #[derive(Default)]
-pub(super) struct Passthroughs {
+pub struct Passthroughs {
     store: Option<Arc<dyn PassthroughStore>>,
     /// The last list read, which stays in force while the store cannot be reached.
     last: Mutex<Vec<String>>,
 }
 
 impl Passthroughs {
-    pub(super) fn new(store: Arc<dyn PassthroughStore>) -> Self {
-        Self {
+    /// Fails if the list cannot be read, since listed hosts would be decrypted until it could.
+    pub async fn load(store: Arc<dyn PassthroughStore>) -> Result<Self, GatewayError> {
+        let entries = store.list_passthroughs().await?;
+        Ok(Self {
             store: Some(store),
-            last: Mutex::default(),
-        }
+            last: Mutex::new(entries.into_iter().map(|entry| entry.host).collect()),
+        })
     }
 
     async fn contains(&self, host: &str) -> bool {

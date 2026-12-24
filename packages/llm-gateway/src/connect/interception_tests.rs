@@ -4,7 +4,7 @@ use super::test_support::*;
 use super::*;
 use crate::db::MemoryStore;
 use crate::tls::INTERCEPTED_HOSTS;
-use crate::types::passthrough::{ConnectPassthrough, UnrecordedReason};
+use crate::types::passthrough::{ConnectPassthrough, PassthroughStore, UnrecordedReason};
 use crate::types::{BillingMode, CostBasis, Provider};
 use async_trait::async_trait;
 use http_body_util::StreamBody;
@@ -51,7 +51,7 @@ async fn start(ca_hosts: &[&str], passthroughs: Arc<dyn PassthroughStore>) -> Te
     let state = ConnectProxyState::new(gateway_ca.clone(), mock.clone(), mock.clone())?
         .with_upstream_overrides(HashMap::from([(HOST.to_owned(), upstream_addr)]))
         .with_upstream_client_config(client_config_trusting_ca(&upstream_ca)?)
-        .with_passthroughs(passthroughs);
+        .with_passthroughs(Passthroughs::load(passthroughs).await?);
     let listener = TcpListener::bind("127.0.0.1:0").await?;
     let proxy = listener.local_addr()?;
     let (stop, stopped) = watch::channel(false);
@@ -190,8 +190,20 @@ impl PassthroughStore for Flaky {
 #[tokio::test]
 async fn the_passthrough_switch_takes_effect_on_the_next_connection() -> TestResult {
     let store = Arc::new(Flaky::default());
-    let session = start(&INTERCEPTED_HOSTS, store.clone()).await?;
     let kind = "application/connect+proto";
+    // The proxy does not start without the list, and knows it before the first connection.
+    store.down.store(true, Ordering::SeqCst);
+    assert!(start(&INTERCEPTED_HOSTS, store.clone()).await.is_err());
+    store.down.store(false, Ordering::SeqCst);
+    store
+        .set_passthrough(HOST.to_owned(), "from before".to_owned())
+        .await?;
+    let session = start(&INTERCEPTED_HOSTS, store.clone()).await?;
+    store.down.store(true, Ordering::SeqCst);
+    session.call(&session.upstream_ca, kind).await?;
+    assert_eq!(session.unrecorded(), [UnrecordedReason::Passthrough]);
+    store.down.store(false, Ordering::SeqCst);
+    store.delete_passthrough(HOST).await?;
     session.call(&session.gateway_ca, kind).await?;
 
     store
@@ -200,7 +212,7 @@ async fn the_passthrough_switch_takes_effect_on_the_next_connection() -> TestRes
     session.call(&session.upstream_ca, kind).await?;
     store.down.store(true, Ordering::SeqCst);
     session.call(&session.upstream_ca, kind).await?;
-    assert_eq!(session.unrecorded(), [UnrecordedReason::Passthrough; 2]);
+    assert_eq!(session.unrecorded(), [UnrecordedReason::Passthrough; 3]);
 
     store.down.store(false, Ordering::SeqCst);
     store.delete_passthrough(HOST).await?;
