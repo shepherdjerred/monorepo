@@ -2,6 +2,7 @@
 
 use super::test_support::Gateway;
 use super::*;
+use axum::body::Bytes;
 use axum::routing::post;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
@@ -157,16 +158,18 @@ fn upload(audio: &[u8]) -> Vec<u8> {
     .concat()
 }
 
+// Upstreams that take an upload read it, as providers do. Answering without reading closes the
+// connection mid-upload, which the gateway reports as a 502.
 #[tokio::test]
 async fn transcriptions_are_priced_by_reported_or_measured_duration() -> TestResult {
     let app = Router::new()
         .route(
             "/v1/audio/transcriptions",
-            post(|| async { axum::Json(json!({"text": "hello"})) }),
+            post(|_upload: Bytes| async { axum::Json(json!({"text": "hello"})) }),
         )
         .route(
             "/v1/audio/translations",
-            post(|| async { axum::Json(json!({"text": "hello", "duration": 72.0})) }),
+            post(|_upload: Bytes| async { axum::Json(json!({"text": "hello", "duration": 72.0})) }),
         );
     let gw = Gateway::start_with_catalog(app, audio_catalog()?).await?;
     for (path, seconds) in [("transcriptions", 36.0), ("translations", 72.0)] {
@@ -191,7 +194,9 @@ async fn transcriptions_are_priced_by_reported_or_measured_duration() -> TestRes
 async fn a_refused_upload_is_not_charged_for_its_length() -> TestResult {
     let app = Router::new().route(
         "/v1/audio/transcriptions",
-        post(|| async { (StatusCode::BAD_REQUEST, axum::Json(json!({"error": {}}))) }),
+        post(|_upload: Bytes| async {
+            (StatusCode::BAD_REQUEST, axum::Json(json!({"error": {}})))
+        }),
     );
     let gw = Gateway::start_with_catalog(app, audio_catalog()?).await?;
     let form = upload(&audio_length::silent_wav(36));
