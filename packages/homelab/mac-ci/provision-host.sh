@@ -131,11 +131,10 @@ security find-identity -v -p codesigning
 
 echo "==> Running the native preflight"
 cd "$REPO_ROOT"
-# The preflight is the acceptance check CI uses. Run both suites so
+# The preflight is the acceptance check CI uses. Run it here so
 # this host script fails with the same actionable reason CI would report.
 # shellcheck source=ci/scripts/macos-native-env.sh
 . ci/scripts/macos-native-env.sh
-bun --no-install ci/scripts/macos/macos-native-preflight.ts quotabar
 bun --no-install ci/scripts/macos/macos-native-preflight.ts tasknotes
 
 echo
@@ -148,4 +147,4 @@ echo "Run the affected native preflight from:"
 echo "  $REPO_ROOT"
 echo
 echo "  . ci/scripts/macos-native-env.sh"
-echo "  bun --no-install ci/scripts/macos/macos-native-preflight.ts quotabar"
+echo "  bun --no-install ci/scripts/macos/macos-native-preflight.ts tasknotes"

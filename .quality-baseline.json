@@ -574,7 +574,6 @@
       "ignore packages/scout-for-lol/packages/frontend/src/lib/champion-meta/__fixtures__/snapshot-v2/": "written compact by scripts/write-champion-meta-fixture.ts; a test compares bytes",
       "ignore packages/scout-for-lol/packages/frontend/src/pages/whatsnew.astro": "oxfmt 0.82 re-nests this page's markup; restructure it, then format (language-coverage gap astro|format)",
       "ignore packages/tasks-for-obsidian/ios/*/*.xcassets/": "Xcode-managed asset catalogs; Xcode rewrites their Contents.json in its own layout",
-      "ignore packages/the-storm/plugin/dist/src/main/resources/paper-plugin.yml": "server/Dockerfile greps the built jar for the single-quoted api-version line that oxfmt would double-quote",
       "ignore packages/the-storm/server/owned/plugins/TheStorm/rwf/maps/**/details.json": "versioned map payloads are byte-hash-bound by details.provenance.json",
       "ignore pnpm-lock.yaml": "lock files written by their package manager",
       "ignore sandbox/archive/": "archived projects, marked do-not-modify",

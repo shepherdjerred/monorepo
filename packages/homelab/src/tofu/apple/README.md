@@ -6,8 +6,8 @@ Store Connect REST API v1 through the in-repo
 `.mise.toml`-pinned `asc` CLI:
 
 - Bundle IDs and official capabilities for all first-party monorepo Apple apps
-  (`tasks-for-obsidian`, `tasknotes-macos`, `macos-ai-subscription-tracker`,
-  `hkctl`, `macos-machine-vitals`)
+  (`tasks-for-obsidian`, `tasknotes-macos`, `hkctl`, `macos-machine-vitals`,
+  `scout-for-lol/packages/desktop`)
 - App Store Connect app metadata (`apple_app_metadata`, update-only) and
   TestFlight beta groups / localizations
 - Read-only signing certificate, provisioning profile, and device inventory

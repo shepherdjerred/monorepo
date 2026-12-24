@@ -513,12 +513,6 @@
     "xml|lint": {
       "closes": "D-W4: XML and property-list well-formedness check"
     },
-    "yaml|format": {
-      "closes": "oxfmt ignores the Storm paper-plugin.yml: server/Dockerfile greps its single-quoted api-version line (finding, no slice yet)",
-      "files": {
-        "packages/the-storm": 1
-      }
-    },
     "yaml|lint": {
       "closes": "D-H5: yamllint"
     }

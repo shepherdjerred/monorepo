@@ -673,7 +673,7 @@ remains the token lifecycle owner.
 
 ### Apple (`apple` and `apple-portal`)
 
-Apple Developer Team `63ZAG7X889` resources for all five monorepo Apple apps (`tasks-for-obsidian`, `tasknotes-macos`, `macos-ai-subscription-tracker`, `hkctl`, `macos-machine-vitals`), synthesized from [`packages/homelab/src/apple-apps.json`](../apple-apps.json) through the in-repo [`terraform-provider-apple`](../../../terraform-provider-apple/) backed by the `.mise.toml`-pinned `asc` CLI. Split into unattended `.p8` API resources (`apple/README.md`) and interactive 2FA Developer Portal, CloudKit, and Xcode Cloud resources (`apple-portal/README.md`).
+Apple Developer Team `63ZAG7X889` resources for all five monorepo Apple apps (`tasks-for-obsidian`, `tasknotes-macos`, `hkctl`, `macos-machine-vitals`, `scout-for-lol/packages/desktop`), synthesized from [`packages/homelab/src/apple-apps.json`](../apple-apps.json) through the in-repo [`terraform-provider-apple`](../../../terraform-provider-apple/) backed by the `.mise.toml`-pinned `asc` CLI. Split into unattended `.p8` API resources (`apple/README.md`) and interactive 2FA Developer Portal, CloudKit, and Xcode Cloud resources (`apple-portal/README.md`).
 
 ### Asus routers
 
