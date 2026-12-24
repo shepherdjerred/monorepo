@@ -217,7 +217,7 @@ describe("PLATFORM_SURFACES", () => {
       "merge",
       "incidents",
       "agents",
-      "brim",
+      "llm",
       "security",
       "experiments",
     ]);
