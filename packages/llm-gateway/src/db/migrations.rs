@@ -110,6 +110,16 @@ impl MigrationSource<'static> for EmbeddedMigrations {
                     "spend_trace_index",
                     include_str!("../../migrations/0013_spend_trace_index.sql"),
                 ),
+                (
+                    14,
+                    "finance",
+                    include_str!("../../migrations/0014_finance.sql"),
+                ),
+                (
+                    15,
+                    "unpriced_spend_index",
+                    include_str!("../../migrations/0015_unpriced_spend_index.sql"),
+                ),
             ]
             .into_iter()
             .map(|(version, description, sql)| {
