@@ -110,6 +110,7 @@ test("explicit terminal recovery dispatches the exact intent to the Delivery wor
 /** Run a two-service fleet; `settle` picks each state from the attempts so far. */
 async function runTwoServiceFleet(
   settle: (serviceId: string | undefined, attempts: number) => string,
+  overrides: NonNullable<WorkerOptions["activities"]> = {},
 ) {
   const env = await TestWorkflowEnvironment.createTimeSkipping();
   const seen: string[] = [];
@@ -135,6 +136,7 @@ async function runTwoServiceFleet(
     settleImageRefreshIntent: (id: string) => ({
       state: settle(services.get(id), seen.length),
     }),
+    ...overrides,
   });
   const repoRun = repoWorker.run();
   const deliveryRun = deliveryWorker.run();
@@ -187,6 +189,77 @@ test("fleet recovers a service that repeated deployments superseded", async () =
   expect(outcome.status).toBe("fulfilled");
   // svc-b already succeeded, so only the blocked service is rebuilt.
   expect(seen).toEqual(["svc-a", "svc-b", "svc-a", "svc-a", "svc-a"]);
+}, 60_000);
+
+/** A Job the cluster refuses, as while its image policy is mid-rollout. */
+function refusedJobs(refuse: () => boolean) {
+  return {
+    createImageRefreshJob: (id: string) => {
+      if (refuse())
+        throw ApplicationFailure.nonRetryable("denied by admission policy");
+      return defaultDelivery.createImageRefreshJob(id);
+    },
+    readImageRefreshJob: () => null,
+    getImageRefreshIntent: (id: string) => ({
+      id,
+      state: "requested",
+      jobUid: null,
+    }),
+    cancelImageRefreshIntent: () => ({}),
+  };
+}
+
+test("fleet outlives one service's failure and retries it in a later pass", async () => {
+  let creates = 0;
+  const { seen, outcome } = await runTwoServiceFleet(
+    () => "succeeded",
+    refusedJobs(() => ++creates === 1),
+  );
+  expect(outcome.status).toBe("fulfilled");
+  expect(seen).toEqual(["svc-a", "svc-b", "svc-a"]);
+}, 60_000);
+
+test("fleet finishes a failed service's bound Job before starting another", async () => {
+  let held: string | null = null;
+  let settles = 0;
+  const { seen, outcome } = await runTwoServiceFleet(() => "succeeded", {
+    getActiveImageRefreshIntent: () =>
+      held === null
+        ? null
+        : {
+            id: held,
+            serviceId: "svc-a",
+            state: "bound",
+            jobNamespace: "delivery-image-refresh-jobs",
+            jobName: "job",
+            jobUid: held,
+            specFingerprint: "a".repeat(64),
+          },
+    settleImageRefreshIntent: (id: string) => {
+      if (++settles === 1) {
+        held = id;
+        throw ApplicationFailure.nonRetryable(
+          "Kubernetes observation is unavailable",
+          "DeliveryApi:PAUSED",
+        );
+      }
+      held = null;
+      return { state: "succeeded" };
+    },
+  });
+  expect(outcome.status).toBe("fulfilled");
+  // svc-a settles from the Job it already ran, so it is never rebuilt.
+  expect(seen).toEqual(["svc-a", "svc-b"]);
+  expect(settles).toBe(3);
+}, 60_000);
+
+test("fleet stops after five failures in a row", async () => {
+  const { seen, outcome } = await runTwoServiceFleet(
+    () => "succeeded",
+    refusedJobs(() => true),
+  );
+  expect(outcome.status).toBe("rejected");
+  expect(seen).toEqual(["svc-a", "svc-b", "svc-a", "svc-b", "svc-a"]);
 }, 60_000);
 
 // Delivery replays recent production runs before every worker release, so an

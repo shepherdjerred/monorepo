@@ -1,6 +1,8 @@
 import {
   ActivityFailure,
   ApplicationFailure,
+  ChildWorkflowFailure,
+  isCancellation,
   patched,
 } from "@temporalio/workflow";
 
@@ -30,6 +32,22 @@ export function mayRepeatPaused(error: unknown, retries: number): boolean {
     refusedAs(error, "PAUSED") &&
     retries < MAX_DELIVERY_WAITS &&
     patched("image-refresh-paused-wait-v1")
+  );
+}
+
+const MAX_CONSECUTIVE_FAILURES = 5;
+
+/**
+ * One service's failure, such as a rollout or a dependency that was briefly
+ * away, must not end the whole fleet. Several in a row are an outage, which
+ * must. Runs recorded before this existed failed here, and must replay so.
+ */
+export function mayOutliveFailure(error: unknown, consecutive: number) {
+  return (
+    error instanceof ChildWorkflowFailure &&
+    !isCancellation(error) &&
+    consecutive < MAX_CONSECUTIVE_FAILURES &&
+    patched("image-refresh-service-failure-v1")
   );
 }
 
