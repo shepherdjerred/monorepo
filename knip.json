@@ -289,6 +289,22 @@
       // check-architecture loads this config by filename from the package root.
       "entry": ["architecture.config.ts", "playwright.config.ts"]
     },
+    "packages/arcade": {
+      // check-architecture loads this config by filename from the package root.
+      "entry": ["architecture.config.ts"]
+    },
+    "packages/charts": {
+      // check-architecture loads this config by filename from the package root.
+      "entry": ["architecture.config.ts"]
+    },
+    "packages/ci-cache": {
+      // check-architecture loads this config by filename from the package root.
+      "entry": ["architecture.config.ts"]
+    },
+    "packages/statically-typed": {
+      // check-architecture loads this config by filename from the package root.
+      "entry": ["architecture.config.ts"]
+    },
     "packages/glitter": {
       // check-architecture loads this config by filename from the package root.
       "entry": ["architecture.config.ts"]

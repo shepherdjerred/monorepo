@@ -7,11 +7,12 @@
     "generate": "bun packages/backend/src/runtime/generate-wire.ts",
     "build": "bun run generate",
     "typecheck": "bun --no-install run tsrs --noEmit",
-    "lint": "oxlint-run . --disable-nested-config",
+    "lint": "oxlint-run . --disable-nested-config && check-architecture",
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run runtimes",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts"
   },
   "devDependencies": {
+    "@shepherdjerred/architecture": "workspace:*",
     "@arcade/backend": "workspace:*",
     "@arcade/common": "workspace:*",
     "@shepherdjerred/oxlint-config": "workspace:*",

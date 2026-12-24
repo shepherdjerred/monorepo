@@ -201,6 +201,7 @@
       "devDependencies": {
         "@arcade/backend": "workspace:*",
         "@arcade/common": "workspace:*",
+        "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
         "@types/bun": "1.4.5",
         "tsrs": "catalog:",
@@ -519,6 +520,7 @@
       "name": "@shepherdjerred/charts",
       "version": "0.1.0",
       "devDependencies": {
+        "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/console-client": "workspace:*",
         "@shepherdjerred/console-ui": "workspace:*",
         "@shepherdjerred/loaded": "workspace:*",
@@ -556,6 +558,7 @@
         "zod": "catalog:",
       },
       "devDependencies": {
+        "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/console-ui": "workspace:*",
         "@shepherdjerred/ops-model": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
@@ -897,6 +900,7 @@
     "packages/discord-plays-mario-kart": {
       "name": "@shepherdjerred/discord-plays-mario-kart-scripts",
       "devDependencies": {
+        "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
         "@types/bun": "1.4.5",
         "@vitest/coverage-istanbul": "5.1.2",
@@ -956,6 +960,7 @@
     "packages/discord-plays-pokemon": {
       "name": "@shepherdjerred/discord-plays-pokemon-scripts",
       "devDependencies": {
+        "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
         "@types/bun": "1.4.5",
         "@vitest/coverage-istanbul": "5.1.2",
@@ -1424,6 +1429,7 @@
         "zod": "^4.4.3",
       },
       "devDependencies": {
+        "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
         "@tsconfig/node-lts": "^24.0.0",
         "@tsconfig/recommended": "^1.0.13",
@@ -2795,6 +2801,7 @@
       "name": "@shepherdjerred/statically-typed",
       "version": "0.1.0",
       "devDependencies": {
+        "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
         "@types/bun": "1.4.5",
         "@vitest/coverage-istanbul": "5.1.2",
@@ -3069,6 +3076,7 @@
         "@shepherdjerred/native-release": "workspace:*",
       },
       "devDependencies": {
+        "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
         "@shepherdjerred/swift-config": "workspace:*",
         "@tsconfig/node-lts": "^24.0.0",
@@ -3141,6 +3149,7 @@
     "packages/tasknotes-windows": {
       "name": "tasknotes-windows",
       "devDependencies": {
+        "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
         "@tsconfig/node-lts": "^24.0.0",
         "@tsconfig/recommended": "^1.0.13",
@@ -3159,6 +3168,7 @@
       "name": "tasks-for-obsidian",
       "version": "0.1.0",
       "devDependencies": {
+        "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
         "@types/bun": "1.4.5",
         "@vitest/coverage-istanbul": "5.1.2",

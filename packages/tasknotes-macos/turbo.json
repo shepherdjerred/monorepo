@@ -32,6 +32,7 @@
         "ci/no-suppressions.sh",
         ".swiftlint-appkit-baseline.json",
         "scripts/**",
+        "architecture.config.ts",
         "oxlint.config.ts",
         "tsconfig.json",
         "!.build/**"

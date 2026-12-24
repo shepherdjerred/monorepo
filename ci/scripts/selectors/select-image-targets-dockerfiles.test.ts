@@ -37,12 +37,13 @@ const CONTENT_AWARE_INPUTS = [
 // image. glitter-boys-launcher's builder copies its whole package but compiles
 // only the glitter-boys-service crate graph: launcher-core compiles in
 // catalog.json, prerequisites.json and release-profile.json, assets/ belong
-// to the desktop app, and the TypeScript lint and type-check configs cover
-// scripts/ only.
+// to the desktop app, and the TypeScript lint, architecture and type-check
+// configs cover scripts/ only.
 const BUILD_ONLY_CONTEXT_FILES: Readonly<Record<string, readonly string[]>> = {
   infra: [
     "packages/glitter-boys-launcher/.gitignore",
     "packages/glitter-boys-launcher/README.md",
+    "packages/glitter-boys-launcher/architecture.config.ts",
     "packages/glitter-boys-launcher/assets/**",
     "packages/glitter-boys-launcher/oxlint.config.ts",
     "packages/glitter-boys-launcher/package.json",

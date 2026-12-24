@@ -5,7 +5,7 @@
   "scripts": {
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run scripts",
     "test:coverage": "bun --no-install --bun vitest --config ../../vitest.config.ts run --coverage.reporter=text --coverage.reporter=lcovonly --coverage.reportsDirectory=coverage --coverage scripts/build-wasm.test.ts --coverage.thresholds.lines=90 --coverage.thresholds.functions=90 --coverage.thresholds.statements=90",
-    "lint": "oxlint-run . --disable-nested-config",
+    "lint": "oxlint-run . --disable-nested-config && check-architecture",
     "typecheck": "bun --no-install run tsrs --noEmit",
     "build:wasm": "bun scripts/build-wasm.ts",
     "generate:knowledge": "bun scripts/generate-knowledge.ts",
@@ -13,6 +13,7 @@
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts"
   },
   "devDependencies": {
+    "@shepherdjerred/architecture": "workspace:*",
     "@shepherdjerred/oxlint-config": "workspace:*",
     "@types/bun": "1.4.5",
     "ajv": "^8.20.0",
