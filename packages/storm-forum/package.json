@@ -13,7 +13,7 @@
   },
   "scripts": {
     "build": "bun --no-install build src/cli.ts --outdir dist --target bun --packages external && bun --no-install build browser/minecraft.ts --target browser --minify --outfile dist/minecraft.js && bun --no-install build browser/keyboard.ts --target browser --minify --outfile dist/keyboard.js",
-    "lint": "oxlint-run . --max-warnings=0",
+    "lint": "oxlint-run . --max-warnings=0 && check-architecture",
     "typecheck": "bun --no-install run tsrs --noEmit && bun --no-install run tsrs --noEmit -p browser/tsconfig.json",
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run test",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts",
@@ -34,6 +34,7 @@
   },
   "devDependencies": {
     "oxfmt": "catalog:",
+    "@shepherdjerred/architecture": "workspace:*",
     "@shepherdjerred/oxlint-config": "workspace:*",
     "@tsconfig/node-lts": "^24.0.0",
     "@tsconfig/recommended": "^1.0.13",

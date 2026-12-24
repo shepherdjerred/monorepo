@@ -14,7 +14,7 @@
     "migrate": "bun run scripts/migrate.ts",
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run",
     "typecheck": "bun --no-install run tsrs --noEmit",
-    "lint": "oxlint-run .",
+    "lint": "oxlint-run . && check-architecture",
     "format": "bunx oxfmt --check .",
     "format:fix": "bunx oxfmt --write .",
     "docker:build": "docker buildx build --cache-from type=registry,ref=docker.io/shepherdjerred/starlight-karma-bot:buildcache ${DOCKER_BUILD_EXTRA_ARGS:-} --load -t starlight-karma-bot:dev -f Dockerfile ../..",
@@ -47,6 +47,7 @@
     "url": "https://github.com/shepherdjerred/monorepo/issues"
   },
   "devDependencies": {
+    "@shepherdjerred/architecture": "workspace:*",
     "@shepherdjerred/oxlint-config": "workspace:*",
     "@types/bun": "1.4.5",
     "bun-types": "1.4.5",

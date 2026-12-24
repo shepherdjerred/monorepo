@@ -16,7 +16,7 @@
     "test:browser": "bun --no-install --bun vitest --config vitest.browser.config.ts run",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts",
     "typecheck": "bun --no-install run tsrs --noEmit",
-    "lint": "oxlint-run . --max-warnings=0"
+    "lint": "oxlint-run . --max-warnings=0 && check-architecture"
   },
   "dependencies": {
     "@base-ui/react": "catalog:",
@@ -30,6 +30,7 @@
   },
   "devDependencies": {
     "@shepherdjerred/console-ui": "workspace:*",
+    "@shepherdjerred/architecture": "workspace:*",
     "@shepherdjerred/oxlint-config": "workspace:*",
     "@types/bun": "1.4.5",
     "@types/react": "catalog:",

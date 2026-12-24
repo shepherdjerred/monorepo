@@ -269,7 +269,8 @@
       ]
     },
     "packages/docs/wiki": {
-      "entry": ["playwright.config.ts"]
+      // check-architecture loads this config by filename from the package root.
+      "entry": ["architecture.config.ts", "playwright.config.ts"]
     },
     "packages/glitter": {
       // check-architecture loads this config by filename from the package root.
@@ -430,7 +431,13 @@
       ]
     },
     "packages/scout-for-lol/packages/docs-site": {
-      "entry": ["src/**/*.astro", "src/**/*.tsx", "public/**/*.js"],
+      // check-architecture loads this config by filename from the package root.
+      "entry": [
+        "architecture.config.ts",
+        "src/**/*.astro",
+        "src/**/*.tsx",
+        "public/**/*.js"
+      ],
       "project": ["src/**/*.{ts,tsx,astro,mdx}", "*.ts", "public/**/*.js"]
     },
     "packages/scout-for-lol/packages/app": {
@@ -450,7 +457,12 @@
       "project": ["scripts/**/*.ts"]
     },
     "packages/scout-for-lol/packages/design-audit": {
-      "entry": ["playwright.config.ts", "scripts/prepare-ci.ts"]
+      // check-architecture loads this config by filename from the package root.
+      "entry": [
+        "architecture.config.ts",
+        "playwright.config.ts",
+        "scripts/prepare-ci.ts"
+      ]
     },
     "packages/scout-for-lol/packages/design-system": {
       "entry": [
@@ -491,10 +503,13 @@
       ]
     },
     "packages/stocks-sjer-red": {
-      "entry": ["src/**/*.astro"],
+      // check-architecture loads this config by filename from the package root.
+      "entry": ["architecture.config.ts", "src/**/*.astro"],
       "project": ["src/**/*.{ts,astro,css}", "*.ts"]
     },
     "packages/ts-mc-docs": {
+      // check-architecture loads this config by filename from the package root.
+      "entry": ["architecture.config.ts"],
       "project": ["src/**/*.{ts,astro,mdx}", "*.ts"]
     },
     // Docker acceptance harnesses invoke these fixtures as subprocesses.
@@ -589,7 +604,13 @@
       "project": ["src/**/*.ts", "prisma/**/*.prisma"]
     },
     "packages/tasknotes-web": {
-      "entry": ["playwright.config.ts", "e2e/server.ts", "e2e/**/*.spec.ts"]
+      // check-architecture loads this config by filename from the package root.
+      "entry": [
+        "architecture.config.ts",
+        "playwright.config.ts",
+        "e2e/server.ts",
+        "e2e/**/*.spec.ts"
+      ]
     },
     "packages/homelab": {
       "entry": ["scripts/**/*.ts"],
@@ -723,6 +744,34 @@
       "entry": ["architecture.config.ts"]
     },
     "packages/glitter-boys": {
+      // check-architecture loads this config by filename from the package root.
+      "entry": ["architecture.config.ts"]
+    },
+    "packages/mail": {
+      // check-architecture loads this config by filename from the package root.
+      "entry": ["architecture.config.ts"]
+    },
+    "packages/ops-model": {
+      // check-architecture loads this config by filename from the package root.
+      "entry": ["architecture.config.ts"]
+    },
+    "packages/storm-brain": {
+      // check-architecture loads this config by filename from the package root.
+      "entry": ["architecture.config.ts"]
+    },
+    "packages/storm-livemap": {
+      // check-architecture loads this config by filename from the package root.
+      "entry": ["architecture.config.ts"]
+    },
+    "packages/test-engine": {
+      // check-architecture loads this config by filename from the package root.
+      "entry": ["architecture.config.ts"]
+    },
+    "packages/version-catalog": {
+      // check-architecture loads this config by filename from the package root.
+      "entry": ["architecture.config.ts"]
+    },
+    "packages/windows-cross-compiler": {
       // check-architecture loads this config by filename from the package root.
       "entry": ["architecture.config.ts"]
     },

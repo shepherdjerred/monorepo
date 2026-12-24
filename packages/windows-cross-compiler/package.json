@@ -4,12 +4,13 @@
   "type": "module",
   "description": "Linux container toolchain that cross-compiles C, C++, Rust, .NET, and WinUI/MSIX projects for Windows",
   "scripts": {
-    "lint": "oxlint-run . --max-warnings=0 && cd samples/rust && mise exec rust -- cargo fmt --all -- --check",
+    "lint": "oxlint-run . --max-warnings=0 && check-architecture && cd samples/rust && mise exec rust -- cargo fmt --all -- --check",
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run src",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts",
     "typecheck": "bun --no-install run tsrs --noEmit"
   },
   "devDependencies": {
+    "@shepherdjerred/architecture": "workspace:*",
     "@shepherdjerred/oxlint-config": "workspace:*",
     "@tsconfig/node-lts": "^24.0.0",
     "@tsconfig/recommended": "^1.0.13",

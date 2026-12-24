@@ -23,7 +23,7 @@
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts",
     "test:extended": "bun ../../scripts/ci/run-ci-test.ts --tier extended",
     "typecheck": "PATH=node_modules/@typescript/native/bin:$PATH tsc --noEmit",
-    "lint": "oxlint-run . --max-warnings=0"
+    "lint": "oxlint-run . --max-warnings=0 && check-architecture"
   },
   "dependencies": {
     "@prisma/adapter-pg": "catalog:",
@@ -49,6 +49,7 @@
   "devDependencies": {
     "@shepherdjerred/console-client": "workspace:*",
     "@shepherdjerred/console-ui": "workspace:*",
+    "@shepherdjerred/architecture": "workspace:*",
     "@shepherdjerred/oxlint-config": "workspace:*",
     "@shepherdjerred/test-postgres": "workspace:*",
     "@tanstack/react-router": "catalog:",

@@ -19,7 +19,7 @@
   "type": "module",
   "version": "1.12.0",
   "scripts": {
-    "lint": "oxlint-run .",
+    "lint": "oxlint-run . && check-architecture",
     "build": "PATH=node_modules/@typescript/native/bin:$PATH tsc",
     "watch": "PATH=node_modules/@typescript/native/bin:$PATH tsc -w",
     "test": "bun run typedoc && bun --no-install --bun vitest --config ../../vitest.config.ts run src/",
@@ -47,6 +47,7 @@
   },
   "devDependencies": {
     "@shepherdjerred/bugsink-config": "workspace:*",
+    "@shepherdjerred/architecture": "workspace:*",
     "@shepherdjerred/oxlint-config": "workspace:*",
     "@tsconfig/node24": "^24.0.4",
     "@tsconfig/strictest": "^2.0.8",
