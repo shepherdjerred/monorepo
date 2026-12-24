@@ -8,6 +8,7 @@ import {
   staleExemptionErrors,
 } from "./compliance-required-scripts.ts";
 import { collectArchitectureOptInErrors } from "./compliance/architecture-opt-in.ts";
+import { collectCargoProfileErrors } from "./compliance/cargo-profile.ts";
 import { collectKnipGenerateSyncErrors } from "./compliance/knip-sync.ts";
 import { collectTypeScriptToolchainErrors } from "./compliance/typescript-toolchain.ts";
 import { collectUncoveredListErrors } from "./script-coverage/repository.ts";
@@ -177,6 +178,7 @@ export async function findComplianceErrors(root: string): Promise<string[]> {
   errors.push(...staleExemptionErrors(packages, usedExemptions));
   errors.push(...(await collectArchitectureOptInErrors(root, packages)));
   errors.push(...(await collectKnipGenerateSyncErrors(root, packages)));
+  errors.push(...(await collectCargoProfileErrors(root, packages)));
   return errors;
 }
 

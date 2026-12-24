@@ -34,8 +34,9 @@ type SccacheTrustDomain = "trusted" | "pull-request";
  * steps only, and main and pull requests write the same one, so `sccache` hits
  * carry across. `test` inherits the `dev` override. Strict env mode strips the
  * two `CARGO_PROFILE_*` variables, so each Rust package's `turbo.json` passes
- * them through on its cargo tasks. The root `turbo.json` is a global
- * verification input and must not name them.
+ * them through on its cargo tasks; the root `compliance-check` requires it
+ * (`scripts/checks/compliance/cargo-profile.ts`). The root `turbo.json` is a
+ * global verification input and must not name them.
  *
  * Do not lower the workspace level to `line-tables-only` without changing Scout
  * desktop's `proactive_boundary` test. It searches the built binary for

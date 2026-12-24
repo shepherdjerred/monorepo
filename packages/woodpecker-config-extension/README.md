@@ -209,9 +209,11 @@ workspace crates to `limited` debuginfo (function names and line tables), and
 `[profile.dev.package."*"] debug = "none"` into `$CARGO_HOME/config.toml`,
 because Cargo has no environment form for a per-package override. Each Rust
 package's `turbo.json` passes the two profile variables through on its cargo
-tasks (never the root `turbo.json`, a global input). Release profiles,
-`Cargo.toml` and local builds keep their own settings, and the config file is
-identical on main and in pull requests, so `sccache` keys still match.
+tasks (never the root `turbo.json`, a global input), and the root
+`compliance-check`, which every affected run includes, fails a cargo task that
+does not. Release profiles, `Cargo.toml` and local builds keep their own
+settings, and the config file is identical on main and in pull requests, so
+`sccache` keys still match.
 
 ### Experimental workspace reuse
 
