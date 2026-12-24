@@ -1660,7 +1660,7 @@
     "packages/temporal/src/shared/discord-archive/discord-archive-schemas.ts": 453,
     "packages/temporal/src/shared/discord-archive/discord-rest-client.ts": 416,
     "packages/temporal/src/shared/llm-billing/anthropic.ts": 485,
-    "packages/temporal/src/shared/promotion/model.ts": 468,
+    "packages/temporal/src/shared/promotion/model.ts": 463,
     "packages/temporal/src/worker.ts": 463,
     "packages/temporal/src/workflows/agent-chat-catalog.ts": 476,
     "packages/temporal/src/workflows/ci/fixtures/ci-maintenance-before-inspection-tracking.ts": 455,

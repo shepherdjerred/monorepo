@@ -10,6 +10,7 @@ export const promotionFailureStatuses: readonly string[] = [
   "blocked",
   "failed",
   "uncertain",
+  "unconfirmed",
   "rejected",
   "filtered",
   "interrupted",
@@ -75,7 +76,7 @@ function failureReason(detail: string) {
   if (/cloudflare/i.test(detail)) return "Cloudflare blocked access";
   if (/timed? out|timeout/i.test(detail)) return "The request timed out";
   return /unconfirmed|uncertain|ambiguous/i.test(detail)
-    ? "Could not confirm the action; duplicate prevention is active"
+    ? "Could not confirm the action; it runs again after the usual interval"
     : "The source did not complete successfully";
 }
 
@@ -184,7 +185,7 @@ export function classifyRunSource(context: Context): RunState {
       health: "error",
       outcome: "error",
       reason:
-        "Could not confirm the previous action; duplicate prevention is active",
+        "Could not confirm the previous action; it runs again after the usual interval",
     };
   const setup = setupReason(context);
   return setup === null

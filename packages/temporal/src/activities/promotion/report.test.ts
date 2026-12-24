@@ -12,6 +12,17 @@ function parseReportEnvelope(value: unknown) {
   return ReportEnvelopeV1Schema.parse(value);
 }
 
+const attempt = (id: string, status: "unconfirmed" | "uncertain") => ({
+  occurrenceId: id,
+  attemptedAt: "2026-12-01T19:00:00Z",
+  settledAt: null,
+  status,
+  contentHash: "fixture",
+  beforeSubmission: [],
+  receiptUrl: null,
+  evidenceKey: null,
+});
+
 describe("promotion operator reports", () => {
   it("keeps reviewed budget allocations distinct from recorded charges and unknown exact usage", async () => {
     const environment = new MockActivityEnvironment();
@@ -93,6 +104,20 @@ describe("promotion operator reports", () => {
       ).toBe(needsRestoration);
     },
   );
+  it("alerts when two actions in a row could not be confirmed", () => {
+    const state = initialPromotionState("pmc", 900);
+    const one = [attempt("a", "unconfirmed"), attempt("b", "uncertain")];
+    expect(promotionAlertFingerprint({ ...state, attempts: one })).toBeNull();
+    const two = [attempt("a", "unconfirmed"), attempt("b", "unconfirmed")];
+    const alert = promotionAlertFingerprint({ ...state, attempts: two });
+    expect(alert).not.toBeNull();
+    expect(
+      promotionAlertFingerprint({
+        ...state,
+        attempts: [...two, attempt("c", "uncertain")],
+      }),
+    ).toBe(alert);
+  });
   it("alerts once for a sustained outage, however each failure is worded", () => {
     const once = {
       ...initialPromotionState("pmc", 900),

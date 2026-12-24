@@ -62,6 +62,7 @@ export async function inspectPromotionTick(scheduled = false) {
     currentStates.map((state) =>
       reconcileClosedPromotionOwner({
         store,
+        target: promotionTarget(state.targetId),
         state,
         ownerRunning: async (workflowId, runId) => {
           unsettledOwners.add(state.targetId);

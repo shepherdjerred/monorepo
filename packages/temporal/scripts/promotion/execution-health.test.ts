@@ -1,7 +1,7 @@
+import { promotionFailureNotice } from "#shared/promotion/attention.ts";
 import { expect, it } from "vitest";
 import {
   initialPromotionState,
-  promotionFailureNotice,
   promotionRunBlocked,
   resumePromotionState,
 } from "#shared/promotion/model.ts";

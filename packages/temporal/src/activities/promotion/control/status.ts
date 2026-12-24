@@ -1,3 +1,4 @@
+import { promotionFailureNotice } from "#shared/promotion/attention.ts";
 import { createHash } from "node:crypto";
 import {
   PromotionBatchSchema,
@@ -16,7 +17,6 @@ import {
   PromotionStateSchema,
   initialPromotionState,
   promotionDispatchAt,
-  promotionFailureNotice,
   promotionModerationHold,
   type PromotionState,
 } from "#shared/promotion/model.ts";

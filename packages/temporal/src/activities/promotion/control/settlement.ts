@@ -1,3 +1,4 @@
+import { promotionAttemptAt } from "#shared/promotion/attempt-time.ts";
 import { randomInt } from "node:crypto";
 import {
   nextPromotionEligibleAt,
@@ -48,7 +49,7 @@ export function scheduleAfterReceipt(
                 .filter((item) => item.status !== "no-action")
                 .map(
                   (item) =>
-                    Date.parse(item.settledAt ?? item.attemptedAt) +
+                    promotionAttemptAt(item) +
                     (target.minimumIntervalSeconds + next.bufferSeconds) * 1000,
                 ),
             ),
