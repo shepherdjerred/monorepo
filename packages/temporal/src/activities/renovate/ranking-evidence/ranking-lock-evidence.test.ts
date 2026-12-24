@@ -1,10 +1,18 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { describe, expect, test } from "vitest";
+import { cloneMonorepoForAutomation } from "#activities/bot-clone.ts";
 import {
   readRenovateAdvisories,
   renovateAdvisoryMissingVersions,
 } from "#activities/renovate/ranking-advisories.ts";
 import { parseRenovateLookupInventory } from "#activities/renovate/ranking-report.ts";
-import { installedVersionEvidence } from "./ranking-lock-evidence.ts";
+import { runCommand } from "#activities/scout/scout-season-refresh-git.ts";
+import {
+  installedVersionEvidence,
+  readInstalledVersionEvidence,
+} from "./ranking-lock-evidence.ts";
 
 const bunDependency = {
   manager: "bun",
@@ -172,4 +180,42 @@ describe("version evidence at the scanned revision", () => {
       `OSV needs the exact installed version for ${nugetDependency.packageName} in ${filePath}.`,
     ]);
   });
+});
+
+test("reads lockfiles from an automation clone, which omits sandbox", async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), "renovate-lock-evidence-"));
+  try {
+    const source = path.join(dir, "source");
+    for (const file of ["bun.lock", "sandbox/archive/old/bun.lock"])
+      await Bun.write(path.join(source, file), bunLock("4.12.18"), {
+        createPath: true,
+      });
+    const git = (...args: string[]) =>
+      runCommand(["git", ...args], { cwd: source });
+    await git("init", "--initial-branch=main");
+    await git("config", "uploadpack.allowFilter", "true");
+    await git("add", ".");
+    await git(
+      "-c",
+      "user.name=Test",
+      "-c",
+      "user.email=test@example.invalid",
+      "commit",
+      "--no-verify",
+      "-m",
+      "fixture",
+    );
+    const repoDir = path.join(dir, "repo");
+    await cloneMonorepoForAutomation({ repoDir, repoUrl: `file://${source}` });
+    expect(
+      await Bun.file(
+        path.join(repoDir, "sandbox/archive/old/bun.lock"),
+      ).exists(),
+    ).toBe(false);
+
+    const resolve = await readInstalledVersionEvidence(repoDir, runCommand);
+    expect(resolve).toBeTypeOf("function");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });

@@ -201,6 +201,9 @@ export async function readInstalledVersionEvidence(
       ":(glob)**/packages.*.lock.json",
       ":(glob)**/*.csproj",
       ":(glob)**/Directory.Packages.props",
+      // Renovate ignores this directory, and automation clones leave it out of
+      // the working tree although Git still lists it.
+      ":(exclude)sandbox",
     ],
     { cwd: repoDir },
   );
