@@ -266,26 +266,40 @@ noted. Except for `/traces`, these routes need PostgreSQL.
 | `GET /facets`                       | Counts per provider, host, billing mode, caller, model, status class and cost basis, for the same filters as `/traces` |
 | `GET /sessions`                     | Sessions with turns in the window. Totals cover those turns only                                                       |
 | `GET /sessions/{session_key}/turns` | A session's turns, oldest first, paged with `limit` and `offset`                                                       |
-| `GET /spend?group_by=`              | Usage per `caller`, `model`, `provider`, `virtual_key`, `host` or `billing_mode`                                       |
+| `GET /spend?group_by=`              | Usage per `caller`, `model`, `provider`, `virtual_key`, `host` or `billing_mode`, or in one row with `total`           |
 | `GET /spend/daily?group_by=`        | The same per UTC day, over 30 days by default                                                                          |
 | `GET /catalog`                      | The loaded catalog, and what each model ID was used for in 30 days. `catalog_id` is `null` for an ID the catalog lacks |
 | `GET /fleet/parity`                 | Each workstation's last heartbeat, and when each of its harnesses last used a subscription                             |
 | `POST /fleet/heartbeat`             | Records a heartbeat from `toolkit`                                                                                     |
 
-- `/traces` and `/facets` accept `provider`, `billing_mode`, `caller`, `model`,
-  `host`, `session_id`, `launch_id`, `agent_key`, `cost_basis`, `unpriced_only`,
-  `status_min`, `status_max`, `since` and `until`. Each facet ignores its own
-  filter, so that its other values stay selectable. `/traces` has no default
-  window.
-- A full page of `/traces` has an `x-next-cursor` header. Send its value back as
-  `cursor` for the next page.
+- `/traces`, `/facets`, `/sessions` and grouped spend share these filters:
+  - `provider`, `billing_mode`, `host`, `caller`, `model`, `cost_basis` and
+    `status_class` (such as `4xx`) take several values. Repeat the name, as in
+    `host=a&host=b`; a comma is part of the value. Any of the values may match,
+    and no value means no filter.
+  - `status_min` and `status_max`, both inclusive.
+  - `unpriced_only=true` keeps turns that used something but have no price.
+- `/traces` and `/facets` also accept `session_id`, `launch_id`, `agent_key`,
+  `since` and `until`. Each facet ignores its own filter, so that its other
+  values stay selectable. `/traces` has no default window.
+- A full page of `/traces` or `/sessions` has an `x-next-cursor` header. Send its
+  value back as `cursor`, with the same filters, for the next page.
 - A turn belongs to its session ID, else its launch ID, else its trace ID.
-- `/sessions` and grouped spend accept `provider`, `billing_mode`, `caller`,
-  `host` and `model`.
+- On `/sessions` the filters select turns, not whole sessions. A session is listed
+  when at least one of its turns matches, and its totals cover only the turns that
+  do. `/sessions/{session_key}/turns` has all of them.
+- The cursor of `/sessions` carries the window of the first page, so turns that
+  arrive later cannot move a session between pages. The exception is a turn that is
+  written late: one that ended inside the window but was stored after the first page
+  was read, as batches and imports are. It can move its session past the reader.
 - Grouped spend answers `400` rather than leave rows out of a report of more than 5000. Use a shorter window or a filter.
 - `api_cost_usd` is money. `subscription_equivalent_usd` is only what the API
   would have charged for subscription traffic, so grouped spend never adds the
   two together.
+- `group_by=total` computes percentiles from the turns, which percentiles of groups
+  cannot give. It covers both billing modes, so it reports `api_cache_savings_usd`
+  and `subscription_cache_savings_usd` apart.
+- Without `group_by`, `/spend` and `/spend/daily` ignore the filters.
 - `cache_savings_usd` compares cache reads with plain input at the catalog's
   standard rates. It leaves out cache write fees and long-context surcharges.
 
@@ -296,6 +310,7 @@ These routes need PostgreSQL.
 | Route                                                        | Purpose                                                                                                |
 | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
 | `GET /finance/summary?since=&until=`                         | Cash position per provider and in total, over whole UTC days (both included, month to date by default) |
+| `GET /finance/daily?since=&until=`                           | API cost, bill, applied credit and cash per day and provider, over the same days                       |
 | `GET /finance/plans`, `PATCH /finance/plans/{provider}`      | Subscription fee, included API credit, cycle day and free daily tokens                                 |
 | `GET`, `POST /finance/grants`, `DELETE /finance/grants/{id}` | Credit grants                                                                                          |
 | `POST /finance/backfill`                                     | Prices turns recorded without a price                                                                  |
@@ -305,6 +320,9 @@ These routes need PostgreSQL.
   complete, and what the gateway recorded until then. `reconciliation_delta_usd`
   is billed minus recorded over days with a complete bill, so a positive value is
   use that bypassed the gateway.
+- `/finance/daily` adds up to `/finance/summary` for the same days.
+  `provider_billed_usd` is `null` until `is_complete`. A provider has no row for a
+  day without turns or a bill.
 - Each cost draws on the unexpired grant that expires first. `net_cash_api_usd`
   is what no credit covered.
 - The gateway creates a plan's monthly credit grant when it next reads a summary

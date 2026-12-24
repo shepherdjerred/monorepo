@@ -17,7 +17,7 @@ use llm_gateway::reverse_proxy::{
 use llm_gateway::tls::{CertAuthority, INTERCEPTED_HOSTS};
 use llm_gateway::types::{
     BillingMode, BudgetPeriod, CostBasis, CreateVirtualKeyInput, GatewayStore, ModelAlias,
-    Provider, TelemetrySink, TraceQuery,
+    Provider, TelemetrySink, TraceQuery, TurnFilter,
 };
 use rcgen::{CertificateParams, DnType, KeyPair, SanType};
 use rustls::RootCertStore;
@@ -442,7 +442,10 @@ async fn e2e_connect_proxy_captures_muse_quota_and_trace() -> Result<(), Box<dyn
         .query_traces(TraceQuery {
             launch_id: Some("e2e-launch-1".to_owned()),
             agent_key: Some("antigravity:e2e-agent".to_owned()),
-            host: Some("desktop".to_owned()),
+            filter: TurnFilter {
+                host: vec!["desktop".to_owned()],
+                ..TurnFilter::default()
+            },
             ..Default::default()
         })
         .await?;

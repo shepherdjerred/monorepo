@@ -1,6 +1,6 @@
-use super::sessions::{SpendFilter, push_window};
+use super::sessions::{push_filter, push_window};
 use super::{LATENCIES, PROVIDER, Reports, TOTALS, Window};
-use crate::types::GatewayError;
+use crate::types::{BillingMode, GatewayError, TurnFilter};
 use chrono::{DateTime, Duration, Utc};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -16,6 +16,8 @@ pub(crate) enum GroupBy {
     VirtualKey,
     Host,
     BillingMode,
+    /// One row for all turns, whose percentiles come from the turns themselves.
+    Total,
 }
 
 impl GroupBy {
@@ -30,6 +32,7 @@ impl GroupBy {
             }
             Self::Host => "host",
             Self::BillingMode => "billing_mode",
+            Self::Total => "NULL::text",
         }
     }
 }
@@ -49,24 +52,32 @@ type CacheUse = (
 
 impl Reports {
     /// Usage per group and billing mode, and per UTC day when `daily`. Billing modes stay apart
-    /// because a subscription's cost is only an estimate of what the API would have charged.
+    /// because a subscription's cost is only an estimate of what the API would have charged. A
+    /// total spans both modes, and keeps the two amounts in columns of their own.
     pub(crate) async fn grouped_spend(
         &self,
         window: Window,
         group_by: GroupBy,
-        filter: &SpendFilter,
+        filter: &TurnFilter,
         daily: bool,
     ) -> Result<Vec<Value>, GatewayError> {
         let group = group_by.column();
         let day = if daily { DAY } else { "NULL::text" };
+        let is_total = group_by == GroupBy::Total;
+        let (mode, groups) = match (is_total, daily) {
+            (false, _) => ("billing_mode", " GROUP BY 1, 2, 3"),
+            (true, true) => ("NULL::text", " GROUP BY 1"),
+            // One row even without turns.
+            (true, false) => ("NULL::text", ""),
+        };
         let mut builder = QueryBuilder::new(format!(
             "SELECT to_jsonb(report) FROM (SELECT {day} AS day, {group} AS group_value, \
-             billing_mode, {TOTALS}, {LATENCIES} FROM spend_events"
+             {mode} AS billing_mode, {TOTALS}, {LATENCIES} FROM spend_events"
         ));
         push_window(&mut builder, window);
-        filter.push(&mut builder);
+        push_filter(&mut builder, filter);
         builder.push(format!(
-            " GROUP BY 1, 2, billing_mode \
+            "{groups} \
              ORDER BY day, api_cost_usd DESC, subscription_equivalent_usd DESC, group_value \
              LIMIT {MAX_GROUPS} + 1) AS report"
         ));
@@ -80,8 +91,18 @@ impl Reports {
         let savings = self.cache_savings(window, group, day, filter).await?;
         for row in &mut rows {
             let text = |field: &str| row[field].as_str().map(str::to_owned);
-            let key = (text("day"), text("group_value"), text("billing_mode"));
-            row["cache_savings_usd"] = json!(savings.get(&key).copied().unwrap_or_default());
+            let (day, group, mode) = (text("day"), text("group_value"), text("billing_mode"));
+            let saved = |mode: Option<String>| {
+                let key = (day.clone(), group.clone(), mode);
+                json!(savings.get(&key).copied().unwrap_or_default())
+            };
+            if is_total {
+                let of = |mode: BillingMode| saved(Some(mode.as_str().to_owned()));
+                row["api_cache_savings_usd"] = of(BillingMode::Api);
+                row["subscription_cache_savings_usd"] = of(BillingMode::Subscription);
+            } else {
+                row["cache_savings_usd"] = saved(mode);
+            }
             if !daily && let Some(row) = row.as_object_mut() {
                 row.remove("day");
             }
@@ -95,7 +116,7 @@ impl Reports {
         window: Window,
         group: &str,
         day: &str,
-        filter: &SpendFilter,
+        filter: &TurnFilter,
     ) -> Result<HashMap<(Option<String>, Option<String>, Option<String>), f64>, GatewayError> {
         let mut builder = QueryBuilder::new(format!(
             "SELECT {day}, {group}, billing_mode, COALESCE(cost_basis_model, model), \
@@ -105,7 +126,7 @@ impl Reports {
              FROM spend_events"
         ));
         push_window(&mut builder, window);
-        filter.push(&mut builder);
+        push_filter(&mut builder, filter);
         // Complimentary turns cost nothing with or without a cache. Prices can change between days.
         builder.push(format!(
             " AND complimentary_discount_usd = 0 \

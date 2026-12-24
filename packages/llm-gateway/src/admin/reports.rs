@@ -1,13 +1,13 @@
 //! Read-only reports, and the fleet heartbeat that feeds one of them.
 
 use super::AdminState;
-use crate::admin_usage::TraceQueryParams;
+use crate::admin_usage::{NEXT_CURSOR_HEADER, TraceQueryParams};
 use crate::reports::fleet::Heartbeat;
-use crate::reports::sessions::SpendFilter;
+use crate::reports::sessions::SessionCursor;
 use crate::reports::spend::GroupBy;
 use crate::reports::{Reports, Window};
 use crate::reverse_proxy::error_response;
-use crate::types::GatewayError;
+use crate::types::{GatewayError, TurnFilter};
 use axum::Json;
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
@@ -24,11 +24,8 @@ pub(crate) struct ReportParams {
     pub(crate) until: Option<DateTime<Utc>>,
     limit: Option<i64>,
     pub(crate) group_by: Option<GroupBy>,
-    provider: Option<String>,
-    billing_mode: Option<String>,
-    host: Option<String>,
-    caller: Option<String>,
-    model: Option<String>,
+    /// The `x-next-cursor` header of the previous page of sessions.
+    cursor: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -47,25 +44,6 @@ impl ReportParams {
             ));
         }
         Ok(Window { since, until })
-    }
-
-    fn filter(self) -> Result<SpendFilter, GatewayError> {
-        let trace = TraceQueryParams {
-            provider: self.provider,
-            billing_mode: self.billing_mode,
-            host: self.host,
-            caller: self.caller,
-            model: self.model,
-            ..TraceQueryParams::default()
-        }
-        .into_query()?;
-        Ok(SpendFilter {
-            provider: trace.provider,
-            billing_mode: trace.billing_mode,
-            host: trace.host,
-            caller: trace.caller,
-            model: trace.model,
-        })
     }
 }
 
@@ -87,12 +65,13 @@ pub(crate) fn respond<T: Serialize>(outcome: Result<T, GatewayError>) -> Respons
 pub(crate) async fn grouped_spend(
     state: &AdminState,
     params: ReportParams,
+    pairs: &[(String, String)],
     group_by: GroupBy,
     daily: bool,
 ) -> Response {
     let report = async {
         let window = params.window(Duration::days(if daily { 30 } else { 1 }))?;
-        let filter = params.filter()?;
+        let filter = TurnFilter::from_pairs(pairs)?;
         let reports = state.reports()?;
         reports
             .grouped_spend(window, group_by, &filter, daily)
@@ -104,14 +83,28 @@ pub(crate) async fn grouped_spend(
 pub(super) async fn sessions(
     State(state): State<Arc<AdminState>>,
     Query(params): Query<ReportParams>,
+    Query(pairs): Query<Vec<(String, String)>>,
 ) -> Response {
     let report = async {
-        let window = params.window(Duration::days(1))?;
+        let after = params.cursor.as_deref().map(SessionCursor::parse);
+        let after = after.transpose()?;
+        // Later pages keep the first page's window, so that new turns cannot reorder them.
+        let window = match &after {
+            Some(cursor) => cursor.window,
+            None => params.window(Duration::days(1))?,
+        };
         let limit = params.limit.unwrap_or(100).clamp(1, 500);
-        let filter = params.filter()?;
-        state.reports()?.sessions(window, &filter, limit).await
+        let filter = TurnFilter::from_pairs(&pairs)?;
+        let reports = state.reports()?;
+        reports.sessions(window, &filter, limit, after).await
     };
-    respond(report.await)
+    match report.await {
+        Ok((rows, next)) => {
+            let cursor = next.map(|next| [(NEXT_CURSOR_HEADER, next.encode())]);
+            (StatusCode::OK, cursor, Json(rows)).into_response()
+        }
+        Err(err) => error_response(&err),
+    }
 }
 
 pub(super) async fn session_turns(
@@ -153,9 +146,10 @@ pub(super) async fn trace(
 pub(super) async fn facets(
     State(state): State<Arc<AdminState>>,
     Query(params): Query<TraceQueryParams>,
+    Query(pairs): Query<Vec<(String, String)>>,
 ) -> Response {
     let report = async {
-        let mut query = params.into_query()?;
+        let mut query = params.into_query(&pairs)?;
         let day_ago = || Utc::now() - Duration::days(1);
         query.since = Some(query.since.unwrap_or_else(day_ago));
         state.reports()?.facets(&query).await

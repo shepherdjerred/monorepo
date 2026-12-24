@@ -17,6 +17,7 @@ mod rejection;
 pub mod routing;
 mod store;
 mod trace_query;
+pub(crate) mod turn_filter;
 pub use alias::{
     FallbackTarget, ModelAlias, RETRYABLE_STATUSES, RouteTarget, default_retry_statuses,
 };
@@ -24,6 +25,7 @@ pub use recorded_provider::{RecordedProvider, RetiredProvider};
 pub use rejection::{PolicyRejection, RejectionReason};
 pub use store::{GatewayStore, SpendLedger, TelemetrySink, TraceImportOutcome};
 pub use trace_query::{TraceCursor, TraceQuery};
+pub use turn_filter::TurnFilter;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]

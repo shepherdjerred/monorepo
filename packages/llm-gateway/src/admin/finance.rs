@@ -9,7 +9,7 @@ use axum::Json;
 use axum::extract::{Path, Query, Request, State};
 use axum::middleware::Next;
 use axum::response::Response;
-use chrono::{Datelike, NaiveDate, Utc};
+use chrono::{DateTime, Datelike, NaiveDate, Utc};
 use serde::Deserialize;
 use serde_json::json;
 use std::sync::Arc;
@@ -21,6 +21,14 @@ use uuid::Uuid;
 pub(super) struct SummaryParams {
     since: Option<NaiveDate>,
     until: Option<NaiveDate>,
+}
+
+impl SummaryParams {
+    fn span(self, now: DateTime<Utc>) -> Result<DaySpan, GatewayError> {
+        let until = self.until.unwrap_or_else(|| now.date_naive());
+        let month_start = until.with_day(1).unwrap_or(until);
+        DaySpan::new(self.since.unwrap_or(month_start), until)
+    }
 }
 
 impl AdminState {
@@ -35,13 +43,17 @@ pub(super) async fn summary(
     State(state): State<Arc<AdminState>>,
     Query(params): Query<SummaryParams>,
 ) -> Response {
-    let report = async {
-        let now = Utc::now();
-        let until = params.until.unwrap_or_else(|| now.date_naive());
-        let month_start = until.with_day(1).unwrap_or(until);
-        let span = DaySpan::new(params.since.unwrap_or(month_start), until)?;
-        state.finance()?.summary(span, now).await
-    };
+    let now = Utc::now();
+    let report = async { state.finance()?.summary(params.span(now)?, now).await };
+    respond(report.await)
+}
+
+pub(super) async fn daily(
+    State(state): State<Arc<AdminState>>,
+    Query(params): Query<SummaryParams>,
+) -> Response {
+    let now = Utc::now();
+    let report = async { state.finance()?.daily(params.span(now)?, now).await };
     respond(report.await)
 }
 

@@ -37,6 +37,10 @@ async fn traces_are_filtered_and_paged_by_cursor() -> TestResult {
 
     for (query, expected) in [
         ("status_min=400&status_max=499", 1),
+        ("status_class=4xx&status_class=5xx", 2),
+        ("host=x&host=h", 3),
+        ("host=x,h", 0),
+        ("provider=xai&provider=openai&host=", 3),
         ("model=other", 0),
         ("cost_basis=catalog", 0),
         ("until=2020-01-01T00:00:00Z", 0),
@@ -45,7 +49,7 @@ async fn traces_are_filtered_and_paged_by_cursor() -> TestResult {
         let (_, rows) = admin.send("GET", &path, Value::Null).await?;
         assert_eq!(rows.as_array().map(Vec::len), Some(expected), "{query}");
     }
-    for query in ["cursor=nonsense", "cost_basis=guess"] {
+    for query in ["cursor=nonsense", "cost_basis=guess", "status_class=404"] {
         let path = format!("/traces?{query}");
         assert_eq!(
             admin.send("GET", &path, Value::Null).await?.0,

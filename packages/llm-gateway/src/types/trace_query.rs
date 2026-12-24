@@ -1,22 +1,14 @@
-use super::{BillingMode, CostBasis, GatewayError, RecordedProvider, TraceArchiveRow};
+use super::{GatewayError, TraceArchiveRow, TurnFilter};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct TraceQuery {
     pub limit: Option<i64>,
-    pub provider: Option<RecordedProvider>,
-    pub billing_mode: Option<BillingMode>,
-    pub caller: Option<String>,
-    pub model: Option<String>,
+    pub filter: TurnFilter,
     pub session_id: Option<String>,
     pub launch_id: Option<String>,
     pub agent_key: Option<String>,
-    pub host: Option<String>,
-    pub cost_basis: Option<CostBasis>,
-    pub unpriced_only: bool,
-    pub status_min: Option<i32>,
-    pub status_max: Option<i32>,
     pub since: Option<DateTime<Utc>>,
     /// Exclusive.
     pub until: Option<DateTime<Utc>>,
