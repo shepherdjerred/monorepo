@@ -136,8 +136,8 @@ export function buildRemoteStartArgv(
   if (worker.platform === "win32") {
     const psScript = [
       `$env:HERDR_WORKTREE_REQUEST = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${encoded}'))`,
-      "if (Get-Command herdr-new-worktree -ErrorAction SilentlyContinue) { herdr-new-worktree --request-env --json }",
-      String.raw`else { bun (Join-Path $HOME 'bin\herdr-new-worktree.ts') --request-env --json }`,
+      // One statement: PowerShell rejects an `else` that follows a `;`.
+      String.raw`if (Get-Command herdr-new-worktree -ErrorAction SilentlyContinue) { herdr-new-worktree --request-env --json } else { bun (Join-Path $HOME 'bin\herdr-new-worktree.ts') --request-env --json }`,
     ].join("; ");
     return [
       ...prefix,

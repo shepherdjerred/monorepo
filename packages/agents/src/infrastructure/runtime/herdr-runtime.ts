@@ -7,6 +7,8 @@ import {
   type RuntimeWorkerConfig,
   type StartRunInput,
   type StartRunResult,
+  type StopRunInput,
+  type StopRunResult,
   type TakeOverInput,
   type TakeOverResult,
   type WorkerProbeResult,
@@ -33,6 +35,11 @@ import {
 const DEFAULT_PROBE_TIMEOUT_MS = 10_000;
 const DEFAULT_START_RUN_TIMEOUT_MS = 180_000;
 const DEFAULT_COMMAND_TIMEOUT_MS = 15_000;
+// Tracker abandons a cancel call after 8 seconds, so stopping must settle first.
+const STOP_ATTEMPTS = 2;
+const STOP_WATCH_SECONDS = 2;
+const STOP_TIMEOUT_MS = 3500;
+const InterruptResultSchema = z.looseObject({ outcome: z.string().min(1) });
 const RuntimeWorkersArraySchema = z.array(RuntimeWorkerConfigSchema);
 
 export type HerdrExecutionRuntimeOptions = {
@@ -54,6 +61,15 @@ function failedStartRun(error: string): StartRunResult {
     worktreePath: null,
     error,
   };
+}
+
+/** hc exits 0 whatever the key press did; only the outcome says it stopped. */
+function parseInterruptOutcome(stdout: string): string {
+  try {
+    return InterruptResultSchema.parse(JSON.parse(stdout)).outcome;
+  } catch {
+    return "unreadable output";
+  }
 }
 
 export function parseRuntimeWorkersEnv(
@@ -150,6 +166,31 @@ export class HerdrExecutionRuntime implements ExecutionRuntime {
       : { delivered: false, error: commandError(result, "hc send") };
   }
 
+  async stopRun(input: StopRunInput): Promise<StopRunResult> {
+    const target = qualifySessionRef(input.worker.id, input.sessionRef);
+    const argv = [
+      this.hcBinary,
+      "interrupt",
+      "--json",
+      "--timeout",
+      String(STOP_WATCH_SECONDS),
+      target,
+    ];
+    let outcome = "unknown";
+    // A message queued behind the stopped turn starts another one, so an agent
+    // that is still working gets a second press.
+    for (let attempt = 0; attempt < STOP_ATTEMPTS; attempt += 1) {
+      const result = await this.runSafe(argv, { timeoutMs: STOP_TIMEOUT_MS });
+      if (result.exitCode !== 0) {
+        return { ok: false, error: commandError(result, "hc interrupt") };
+      }
+      outcome = parseInterruptOutcome(result.stdout);
+      if (outcome === "stopped") return { ok: true, error: null };
+      if (outcome !== "still_working") break;
+    }
+    return { ok: false, error: `hc interrupt reported ${outcome}` };
+  }
+
   async takeOver(input: TakeOverInput): Promise<TakeOverResult> {
     const target = qualifySessionRef(input.worker.id, input.sessionRef);
     const result = await this.runSafe(
@@ -189,6 +230,13 @@ export class NoopExecutionRuntime implements ExecutionRuntime {
     return Promise.resolve({
       delivered: false,
       error: "noop runtime cannot deliver guidance",
+    });
+  }
+
+  stopRun(): Promise<StopRunResult> {
+    return Promise.resolve({
+      ok: false,
+      error: "noop runtime cannot stop sessions",
     });
   }
 

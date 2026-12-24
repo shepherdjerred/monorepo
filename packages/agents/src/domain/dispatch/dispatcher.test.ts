@@ -326,6 +326,7 @@ function createFakeRuntime() {
     deliverGuidance: vi.fn(() =>
       Promise.resolve({ delivered: true, error: null }),
     ),
+    stopRun: vi.fn(() => Promise.resolve({ ok: true, error: null })),
     takeOver: vi.fn(() => Promise.resolve({ ok: true, error: null })),
   };
 
@@ -418,6 +419,38 @@ describe("DispatchController queueing, guidance, and takeOver", () => {
     const history = await controller.forIssue("AI-101");
     expect(history.assignment?.id).toBe(second.assignment.id);
     expect(history.history).toHaveLength(2);
+  });
+
+  it("stops the session on cancel, says when it could not, and leaves pr_ready alone", async () => {
+    const { assignments, fake, controller } = createHarness();
+    const start = async (issueIdentifier: string) => {
+      const { assignment } = await controller.enqueue({
+        issueIdentifier,
+        provider: "auto",
+      });
+      await controller.tick();
+      return assignment.id;
+    };
+
+    await start("AI-111");
+    const stopped = await controller.cancel({ issueIdentifier: "AI-111" });
+    expect(stopped.assignment?.lastError).toBe("cancelled");
+    expect(fake.runtime.stopRun).toHaveBeenCalledTimes(1);
+
+    await start("AI-112");
+    vi.mocked(fake.runtime.stopRun).mockResolvedValueOnce({
+      ok: false,
+      error: "worker offline",
+    });
+    const orphaned = await controller.cancel({ issueIdentifier: "AI-112" });
+    expect(orphaned.cancelled).toBe(true);
+    expect(orphaned.assignment?.status).toBe("cancelled");
+    expect(orphaned.assignment?.lastError).toContain("worker offline");
+
+    const ready = await start("AI-113");
+    await assignments.update(ready, { status: "pr_ready" }, T0);
+    await controller.cancel({ issueIdentifier: "AI-113" });
+    expect(fake.runtime.stopRun).toHaveBeenCalledTimes(2);
   });
 
   it("skips tick when disabled", async () => {

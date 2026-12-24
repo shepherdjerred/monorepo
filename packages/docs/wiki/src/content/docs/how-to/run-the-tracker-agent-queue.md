@@ -58,6 +58,10 @@ section or run:
 toolkit agent cancel AI-123 --reason "re-scoping"
 ```
 
+Cancelling interrupts the agent's current turn and leaves its Herdr session and
+worktree open. If the stop cannot be confirmed, the assignment is still
+cancelled and its error says that the session may still be running.
+
 ## 3. Reply to an agent or take over in Herdr
 
 When an agent pauses for input, the **Agent** section switches to **Needs
