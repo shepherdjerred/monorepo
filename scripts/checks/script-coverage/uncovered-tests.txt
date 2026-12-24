@@ -24,7 +24,6 @@ ci/scripts/selectors/select-image-targets-dockerfiles.test.ts: loads ci/scripts/
 ci/scripts/selectors/select-image-targets.test.ts: loads ci/scripts/selectors/select-image-targets.ts, which is 77% covered
 scripts/checks/check-ai-architecture.test.ts: loads scripts/checks/check-ai-architecture.ts, which is 89% covered
 scripts/checks/check-console-stack.test.ts: loads scripts/checks/check-console-stack.ts, which is 81% covered
-scripts/checks/check-directory-file-counts.test.ts: loads scripts/checks/check-directory-file-counts.ts, which is 74% covered
 scripts/checks/check-flag-inventory.test.ts: loads packages/feature-flags/src/flags-reconcile.ts, which is 3% covered
 scripts/checks/check-immutable-delivery-revisions.test.ts: loads packages/delivery/src/shared/model/recipe-view.ts, which is 0% covered
 scripts/checks/check-script-migrations.test.ts: loads scripts/checks/check-script-migrations.ts, which is 31% covered

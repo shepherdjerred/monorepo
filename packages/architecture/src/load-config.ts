@@ -2,7 +2,7 @@ import { stat } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import {
-  type ArchitectureDefinition,
+  type ResolvedArchitecture,
   resolveArchitecture,
 } from "#src/definition.ts";
 
@@ -40,7 +40,7 @@ async function configFileExists(configPath: string): Promise<boolean> {
  */
 export async function loadArchitectureDefinition(
   packageRoot: string,
-): Promise<ArchitectureDefinition> {
+): Promise<ResolvedArchitecture> {
   const configPath = path.join(packageRoot, CONFIG_FILE_NAME);
   if (!(await configFileExists(configPath))) {
     return resolveArchitecture({});

@@ -280,6 +280,18 @@ rules are usually satisfied by moving modules, remember that relocating an
 existing test file means editing its entry there too. ESLint fails with a
 parsing error rather than a missing-file error, so the cause is not obvious.
 
+## Measuring a package
+
+`cruiseModuleGraph({ packageRoot, definition })`, from
+`@shepherdjerred/architecture/measure`, returns the import graph the
+check would judge, as `modules` and unique `edges`, with no rules applied and
+without `generated/` directories. Several `sourceRoots` give one graph, and a
+missing or empty one throws. The repository's system budgets
+(`bun run check-system-budgets`, described in the wiki page "Why module
+boundaries are a lint gate") count from it. It throws when dependency-cruiser
+cannot load its TypeScript extractor, because the fallback parser finds slightly
+fewer edges and the counts would not match the committed ones.
+
 ## Design notes
 
 - **Rules are derived, never duplicated.** `sourceRules()` and `fixtureRules()`

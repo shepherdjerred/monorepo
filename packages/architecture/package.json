@@ -5,6 +5,9 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./definition": "./src/definition.ts",
+    "./load-config": "./src/load-config.ts",
+    "./measure": "./src/measure.ts",
     "./testing": "./src/testing.ts"
   },
   "imports": {

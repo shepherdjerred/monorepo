@@ -309,6 +309,69 @@ The comparison and update logic lives in `scripts/tools/value-ratchet.ts`, with
 its driver in `ratchet-run.ts` and the change detection in `change-scope.ts`, so
 that later ratchets with the same `rule -> key -> value` shape share it.
 
+## Each large workspace has a size and shape budget
+
+The limits above hold one file or one edge at a time. A package can pass all of
+them and still double in a month, or have every module end up depending on every
+other. `bun run check-system-budgets` (`scripts/checks/system-budgets/`) holds
+the whole package: every workspace over 3,000 source lines has a row in
+`config/system-budgets.json` with eight measured numbers.
+
+| Number            | What it counts                                                                                 |
+| ----------------- | ---------------------------------------------------------------------------------------------- |
+| `sourceLines`     | Physical lines of tracked TypeScript and JavaScript under the source root                      |
+| `modules`         | Those files; tests, `.d.ts` files, `generated/` directories and nested workspaces are left out |
+| `transitivePairs` | Pairs of modules where the first reaches the second through imports                            |
+| `edgesPerModule`  | Imports between those modules, of every kind, per module                                       |
+| `exports`         | Names exported by those modules; `export *` counts as one                                      |
+| `entryPoints`     | Keys in the package's `exports`                                                                |
+| `versionedIds`    | Distinct identifiers such as `parseV2`, a second version kept beside the first                 |
+| `workspaceDeps`   | Distinct `workspace:` dependencies                                                             |
+
+The modules and imports come from the same dependency-cruiser setup as the
+boundary rules, so the source roots are the ones in `architecture.config.ts`,
+and several `sourceRoots` are measured as one graph. A workspace with no
+TypeScript there, no `tsconfig.json`, or another language, is not measured.
+`--json` prints every measurement and names the workspaces it cannot measure.
+
+A row is `growing` or `frozen`, and the mode sets how far a number may move from
+its baseline. The table is a constant in the check, because a field in the data
+file would let a change grant itself slack.
+
+| Number                                      | `growing`                            | `frozen` |
+| ------------------------------------------- | ------------------------------------ | -------- |
+| `sourceLines`, `modules`, `transitivePairs` | 10%, or 1,000, 10 and 100 if greater | 1%       |
+| `exports`                                   | 5%, or 10 if greater                 | 1%       |
+| `edgesPerModule`                            | 0.10                                 | 0.02     |
+| `entryPoints`, `workspaceDeps`              | 1                                    | 0        |
+| `versionedIds`                              | 2                                    | 0        |
+
+A number above its ceiling fails. So does one below its floor: the baseline is
+stale, and the slack would be spent later. The packages whose growth is under
+review start `frozen`; the rest are `growing`.
+
+Growth is allowed, but it is written down. The change that needs it runs
+`bun run check-system-budgets -- --write packages/<name>` and sets `reason` on
+that row, in at least 20 characters. A new row, a raised number or a row moved
+from `frozen` to `growing` fails without a reason that differs from the one at
+the merge base. A baseline the change wrote must equal the measured values, so a
+raise cannot be padded and numbers are never edited by hand. Rows the change did
+not write are held only to their headroom. New files count once Git tracks them.
+
+Several changes tested together can break a budget that each kept alone. The
+headroom absorbs most of that. When it does not, the Merge Train fails with the
+number and the workspace, and the later change records the growth after a
+restack.
+
+The exact rule is enforced locally: by `bun run check-system-budgets`, and by the
+pre-commit hook when `config/system-budgets.json` is staged. A ready pull request
+normally gets its full checks in a train, and there, on `main` and in a pull
+request stacked on another branch, only the headroom applies. One change may have
+written a row that another then moved within headroom, which looks the same as
+padding. So a commit made with `--no-verify` can pad a raise, by at most one
+headroom, because a baseline further from the measured value fails its floor.
+Every other rule, including the reason for a raise, holds in the train.
+
 ## Rules with many findings are counted, not warned about
 
 A new lint rule usually arrives with more existing findings than one change can
