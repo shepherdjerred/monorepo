@@ -16,6 +16,8 @@ import {
   type TestClass,
   type TriggerKind,
 } from "../../../packages/test-engine/src/shared/ingest-schema.ts";
+import { logTestEngineFailure } from "./test-engine/failure.ts";
+import { postIngestPayload } from "./test-engine/ingest.ts";
 import {
   nonEmpty,
   putS3Object,
@@ -27,7 +29,6 @@ import { collectTestCases } from "./timings/test-cases.ts";
 
 const COVERAGE_ROOT = path.join(".ci-reports", "coverage", "raw");
 const JUNIT_ROOT = path.join(".ci-reports", "junit");
-const INGEST_TIMEOUT_MS = 60_000;
 const MAX_COVERAGE_BYTES = 50 * 1024 * 1024;
 
 export type TestEngineUploadIdentity = {
@@ -129,7 +130,8 @@ async function readCoverageFile(fullPath: string): Promise<string | undefined> {
   if (file.size === 0 || file.size > MAX_COVERAGE_BYTES) return undefined;
   try {
     return await file.text();
-  } catch {
+  } catch (error) {
+    logTestEngineFailure("coverage report read", error);
     return undefined;
   }
 }
@@ -299,40 +301,9 @@ async function uploadArtifactsToS3(input: {
       );
     }
     return true;
-  } catch {
-    console.error("Test Engine S3 upload failed; continuing");
-    return false;
-  }
-}
-
-async function postIngestPayload(
-  ingestUrl: string,
-  token: string | undefined,
-  payload: IngestRunPayload,
-  fetchImpl: TestEngineFetch,
-): Promise<boolean> {
-  try {
-    const endpoint = `${ingestUrl.replace(/\/+$/u, "")}/api/ingest/run`;
-    const headers: Record<string, string> = {
-      "Content-Type": "application/json",
-      ...(token === undefined ? {} : { Authorization: `Bearer ${token}` }),
-    };
-    const response = await fetchImpl(endpoint, {
-      method: "POST",
-      headers,
-      body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(INGEST_TIMEOUT_MS),
-    });
-    await response.body?.cancel();
-    if (!response.ok) {
-      console.error(
-        `Test Engine ingest returned HTTP ${response.status.toString()}; continuing`,
-      );
-      return false;
-    }
-    return true;
-  } catch {
-    console.error("Test Engine ingest POST failed; continuing");
+  } catch (error) {
+    const target = `s3://${config.bucket}/${s3Prefix}/`;
+    logTestEngineFailure(`S3 upload to ${target}`, error);
     return false;
   }
 }
@@ -436,8 +407,8 @@ export async function uploadToTestEngine(
       testCaseCount: testCases.length,
       coverageWorkspaceCount: coverage.length,
     };
-  } catch {
-    console.error("Test Engine upload failed unexpectedly; continuing");
+  } catch (error) {
+    logTestEngineFailure("report collection", error);
     return { ...skippedResult(), skipped: false };
   }
 }

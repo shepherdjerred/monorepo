@@ -1,11 +1,11 @@
-import { describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { IngestEvalPayloadSchema } from "../../../packages/test-engine/src/shared/ingest-schema.ts";
 import type { TestEngineFetch } from "./test-engine-s3.ts";
 import { uploadEvalToTestEngine } from "./test-engine-eval-upload.ts";
 
-const failingFetch: TestEngineFetch = async () => {
-  throw new Error("connection refused");
-};
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 describe("uploadEvalToTestEngine", () => {
   test("skips cleanly when neither ingest URL nor S3 credentials are configured", async () => {
@@ -151,35 +151,160 @@ describe("uploadEvalToTestEngine", () => {
     expect(validated.metrics).toHaveLength(1);
     expect(validated.cases).toHaveLength(1);
   });
+});
 
-  test("never throws when S3 or ingest endpoint fails", async () => {
-    const result = await uploadEvalToTestEngine({
-      payload: {
-        suite: "mc-harness",
-        workspace: "@shepherdjerred/mc-harness",
-        cadence: "manual",
-        commitSha: "c".repeat(40),
-        branch: "feature/eval",
-        status: "failed",
-        primaryMetricName: "task_pass_rate",
-        primaryMetricValue: 0.5,
-        durationMs: 1000,
-        startedAt: "2026-12-15T06:00:00.000Z",
+function captureErrors(): unknown[] {
+  const logged: unknown[] = [];
+  vi.spyOn(console, "error").mockImplementation((line: unknown) => {
+    logged.push(line);
+  });
+  return logged;
+}
+
+describe("eval upload failures", () => {
+  test.each<[string, TestEngineFetch, string, string]>([
+    [
+      "S3 and ingest refuse the credential",
+      async (input) =>
+        input instanceof Request
+          ? new Response(
+              "<Error><Code>AccessDenied</Code><Message>sk</Message></Error>",
+              { status: 403 },
+            )
+          : new Response("secret-token", { status: 401 }),
+      "authorization (HTTP 403 AccessDenied)",
+      "authentication (HTTP 401)",
+    ],
+    [
+      "nothing answers",
+      async () => {
+        throw Object.assign(new Error("secret-token"), {
+          code: "ECONNREFUSED",
+        });
       },
+      "network (ECONNREFUSED)",
+      "network (ECONNREFUSED)",
+    ],
+    [
+      "S3 fails and the ingest body breaks off",
+      async (input) =>
+        input instanceof Request
+          ? new Response("", { status: 500 })
+          : new Response(
+              new ReadableStream({
+                start(controller) {
+                  controller.error(
+                    Object.assign(new Error("secret-token"), {
+                      code: "ECONNRESET",
+                    }),
+                  );
+                },
+              }),
+              { status: 201 },
+            ),
+      "server response (HTTP 500)",
+      "network (ECONNRESET)",
+    ],
+  ])(
+    "logs why and never throws when %s",
+    async (_name, fetchImpl, s3, ingest) => {
+      const logged: unknown[] = [];
+      vi.spyOn(console, "error").mockImplementation((line: unknown) => {
+        logged.push(line);
+      });
+      const result = await uploadEvalToTestEngine({
+        payload: {
+          suite: "mc-harness",
+          workspace: "@shepherdjerred/mc-harness",
+          cadence: "manual",
+          commitSha: "c".repeat(40),
+          branch: "feature/eval",
+          status: "failed",
+          primaryMetricName: "task_pass_rate",
+          primaryMetricValue: 0.5,
+          durationMs: 1000,
+          startedAt: "2026-12-15T06:00:00.000Z",
+        },
+        rawArtifactJson: "{}",
+        env: {
+          TEST_ENGINE_INGEST_URL: "https://tests.tailnet-1a49.ts.net",
+          TEST_ENGINE_INGEST_TOKEN: "secret-token",
+          TEST_ENGINE_S3_ACCESS_KEY_ID: "ak",
+          TEST_ENGINE_S3_SECRET_ACCESS_KEY: "sk",
+        },
+        fetchImpl,
+      });
+      expect(logged).toEqual([
+        `Test Engine eval S3 upload to s3://test-engine/evals/mc-harness/20261215-060000Z-cccccccccccc/ failed: ${s3}; continuing`,
+        `Test Engine eval ingest POST to /api/ingest/eval failed: ${ingest}; continuing`,
+      ]);
+      expect(result).toEqual({
+        skipped: false,
+        s3Uploaded: false,
+        ingestPosted: false,
+        s3Prefix: null,
+        evalRunId: undefined,
+      });
+    },
+  );
+
+  const payload = {
+    suite: "mc-harness",
+    workspace: "@shepherdjerred/mc-harness",
+    cadence: "manual",
+    commitSha: "c".repeat(40),
+    branch: "feature/eval",
+    status: "failed",
+    primaryMetricName: "task_pass_rate",
+    primaryMetricValue: 0.5,
+    durationMs: 1000,
+    startedAt: "2026-12-15T06:00:00.000Z",
+  } as const;
+  const credentials = {
+    TEST_ENGINE_INGEST_TOKEN: "secret-token",
+    TEST_ENGINE_S3_ACCESS_KEY_ID: "ak",
+    TEST_ENGINE_S3_SECRET_ACCESS_KEY: "sk",
+  };
+
+  test("classifies malformed URLs as invalid data without echoing them", async () => {
+    const logged = captureErrors();
+    await uploadEvalToTestEngine({
+      payload,
       rawArtifactJson: "{}",
       env: {
-        TEST_ENGINE_INGEST_URL: "https://tests.tailnet-1a49.ts.net",
-        TEST_ENGINE_S3_ACCESS_KEY_ID: "ak",
-        TEST_ENGINE_S3_SECRET_ACCESS_KEY: "sk",
+        ...credentials,
+        TEST_ENGINE_INGEST_URL: "not a url secret-token",
+        TEST_ENGINE_S3_ENDPOINT: "not a url secret-token",
       },
-      fetchImpl: failingFetch,
     });
-    expect(result).toEqual({
-      skipped: false,
-      s3Uploaded: false,
-      ingestPosted: false,
-      s3Prefix: null,
-      evalRunId: undefined,
+    expect(logged).toEqual([
+      "Test Engine eval S3 upload to s3://test-engine/evals/mc-harness/20261215-060000Z-cccccccccccc/ failed: invalid data (malformed URL (ERR_INVALID_URL)); continuing",
+      "Test Engine eval ingest POST to /api/ingest/eval failed: invalid data (malformed URL (ERR_INVALID_URL)); continuing",
+    ]);
+  });
+
+  test("keeps the status when a response body has already failed", async () => {
+    const logged = captureErrors();
+    const result = await uploadEvalToTestEngine({
+      payload,
+      rawArtifactJson: "{}",
+      env: {
+        ...credentials,
+        TEST_ENGINE_INGEST_URL: "https://tests.tailnet-1a49.ts.net",
+      },
+      fetchImpl: async (input) =>
+        new Response(
+          new ReadableStream({
+            start(controller) {
+              controller.error(new Error("secret-token"));
+            },
+          }),
+          { status: input instanceof Request ? 200 : 401 },
+        ),
     });
+    expect(logged).toEqual([
+      "Test Engine eval ingest POST to /api/ingest/eval failed: authentication (HTTP 401); continuing",
+    ]);
+    expect(result).toMatchObject({ s3Uploaded: true, ingestPosted: false });
   });
 });

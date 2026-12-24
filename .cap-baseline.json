@@ -1778,7 +1778,7 @@
     "scripts/ci/run-ci-test.ts": 500,
     "scripts/e2e-affected.ts": 430,
     "scripts/lib/ci/ci-artifact-archive.ts": 429,
-    "scripts/lib/ci/test-engine-upload.ts": 439,
+    "scripts/lib/ci/test-engine-upload.ts": 410,
     "scripts/lib/ci/timings/test-cases.ts": 476,
     "scripts/lib/npm-release-eligibility.ts": 431,
     "scripts/misc/new-service-activate.ts": 424,
