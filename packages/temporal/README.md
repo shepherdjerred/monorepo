@@ -15,6 +15,16 @@ of the error it replaced. Media wrappers log that class, code and the stack's
 code locations on every attempt (`Media Activity attempt failed`). Messages are
 never logged or reported there, because they can hold URLs, tokens and titles.
 
+### Outages of first-party services
+
+A scheduled job whose Activity is safe to repeat uses
+`FIRST_PARTY_OUTAGE_RETRY` (`src/workflows/infra/first-party-retry.ts`): six
+attempts over 95 seconds, enough for a routine pod restart, bounded by the
+Schedule's execution timeout so no later tick is skipped. Jobs that tick
+every minute or two keep a short budget, because their next tick is the better
+retry. `check:reliability-safety` rejects a scheduled proxy whose backoff alone
+cannot fit its deadline.
+
 ### Workflow task failures
 
 Workflow code runs in Temporal's deterministic sandbox. Worker activity
@@ -135,15 +145,16 @@ acceptance and finishes. A refused claim changes nothing; an unverified
 successor finishes recovery-required with the locks and barrier held.
 
 The sync that applies a self-hosted change can replace the Delivery worker
-running it. The SDK cancels that Activity with `WORKER_SHUTDOWN`, which kills
-the guarded Argo command; while the lease is still held `runDeliveryModelStep`
-returns `{ waiting: false, executorReplaced: true }` with its stage left
-`running` instead of failing the Activity, and the Workflow renews the lease and
-runs the same step on the replacement worker (histories that recorded the
-earlier `DeliveryExecutorReplaced` Activity failure continue to replay
-identically). Because the request already reached the Application, that attempt
-only reads it back (or adopts the live matching operation through the guarded
-command) and settles the stage, so the deployment hands off instead of ending
+running it. When the 15-second drain ends before the sync settles, the SDK
+cancels that Activity with `WORKER_SHUTDOWN`, which kills the guarded Argo
+command; while the lease is still held `runDeliveryModelStep` returns `{
+waiting: false, executorReplaced: true }` with its stage left `running` instead
+of failing the Activity, and the Workflow renews the lease and runs the same
+step on the replacement worker (histories that recorded the earlier
+`DeliveryExecutorReplaced` Activity failure continue to replay identically).
+Because the request already reached the Application, that attempt only reads it
+back (or adopts the live matching operation through the guarded command) and
+settles the stage, so the deployment hands off instead of ending
 recovery-required. A Failed owned operation, a refused or failed guarded
 command, a lost lease, a requested cancellation, an ordinary deployment, and a
 fourth consecutive replacement of one step still fail as before. The
@@ -365,20 +376,24 @@ ArgoCD accepted it fails the step. The `temporal` Application's own retired
 hosts predate `temporal-workers`: its deployments freeze no worker pool, so
 nothing proves those hosts and they stay pending.
 
-A worker pod's termination grace is a maximum for in-flight Activities, never
-a wait. On SIGTERM the entrypoint stops polling, lets every Worker's `run()`
-settle, then closes its servers, its Temporal connections and telemetry. An
-open `NativeConnection` keeps the SDK runtime referenced, so the process must
-close it to exit. `POST_DRAIN_EXIT_MS` (10 s) bounds that cleanup: a process
-still alive that long after its drain completed logs a warning and exits 1.
-The bound starts only when the drain has completed, so it never shortens one.
-This matters to a rollout because worker Deployments use `Recreate`: the new
-pod is not created until the old one is gone, and the sync readback (10
-minutes) and the Deployment progress deadline (600 s) are both shorter than
-the promotion worker's 18-minute grace. An idle worker that idled out its
-grace would fail its own rollout; a worker that is still running a promotion
-legitimately may, and that sync is retried by recovery rather than by
-shortening the grace.
+A worker pod's termination grace is a maximum for in-flight Activities, never a
+wait. On SIGTERM the entrypoint stops polling and gives running Activities
+`activityDrainMs` to finish: 15 seconds, or 17 minutes on the promotion worker
+(`packages/ops-model/src/temporal/worker-drain.ts`). The SDK then cancels what
+is left, which costs those Activities an attempt. The homelab fleet policy test
+fails when a worker pod's grace is shorter than its drain plus 15 seconds of
+cleanup. Once every Worker's `run()` has settled, the entrypoint closes its
+servers, its Temporal connections and telemetry. An open `NativeConnection`
+keeps the SDK runtime referenced, so the process must close it to exit.
+`POST_DRAIN_EXIT_MS` (10 s) bounds that cleanup: a process still alive that
+long after its drain completed logs a warning and exits 1. The bound starts
+only when the drain has completed, so it never shortens one. This matters to a
+rollout because worker Deployments use `Recreate`: the new pod is not created
+until the old one is gone, and the sync readback (10 minutes) and the
+Deployment progress deadline (600 s) are both shorter than the promotion
+worker's 18-minute grace. An idle worker that idled out its grace would fail
+its own rollout; a worker that is still running a promotion legitimately may,
+and that sync is retried by recovery rather than by shortening the grace.
 
 A model recipe's `worker-rollout` step runs the same Jobs. Its apply-safety
 step first proves every retained image's Build ID and the served routes, and

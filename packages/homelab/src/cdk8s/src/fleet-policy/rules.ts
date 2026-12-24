@@ -1,3 +1,7 @@
+import {
+  WORKER_CLEANUP_MS,
+  activityDrainMs,
+} from "@shepherdjerred/ops-model/temporal/worker-drain.ts";
 import { ERRORS_INGEST_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 import {
   selectorMatches,
@@ -127,6 +131,28 @@ export function temporalWorkersWithoutErrorReporting(fleet: Fleet): string[] {
         ),
     )
     .map((container) => container.key);
+}
+
+/**
+ * Temporal workers whose pod is killed before their Activities have drained
+ * and cleaned up, as `<namespace>/<workload>/<container>`. The worker takes
+ * its drain from the same `activityDrainMs`.
+ */
+export function temporalWorkersKilledWhileDraining(fleet: Fleet): string[] {
+  return fleet.workloads.flatMap((workload) =>
+    workload.containers
+      .filter(({ spec }) => {
+        const role = (spec.env ?? []).find(
+          ({ name }) => name === "TEMPORAL_WORKER_ROLE",
+        )?.value;
+        return (
+          role !== undefined &&
+          workload.terminationGraceSeconds * 1000 <
+            activityDrainMs(role) + WORKER_CLEANUP_MS
+        );
+      })
+      .map(({ key }) => key),
+  );
 }
 
 function hasReadinessGate(container: FleetContainer): boolean {

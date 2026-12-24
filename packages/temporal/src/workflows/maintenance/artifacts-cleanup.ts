@@ -4,15 +4,16 @@ import type {
   ArtifactsCleanupResult,
 } from "#activities/maintenance/artifacts/artifacts-cleanup.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
+import { FIRST_PARTY_OUTAGE_RETRY } from "#workflows/infra/first-party-retry.ts";
 
 const { cleanupArtifacts } = proxyActivities<ArtifactsCleanupActivities>({
   taskQueue: TASK_QUEUES.INFRA,
   startToCloseTimeout: "2 minutes",
-  retry: {
-    // The next hourly Schedule retries the cleanup; a pass that failed
-    // part-way is idempotent, so nothing is lost by waiting for it.
-    maximumAttempts: 1,
-  },
+  // No schedule-to-close limit: this queue runs one Activity at a time, so a
+  // pass may wait its turn. The 30-minute execution timeout bounds the run.
+  // A pass that failed part-way is idempotent: it re-selects what is due and
+  // re-checks each row under its lock.
+  retry: FIRST_PARTY_OUTAGE_RETRY,
 });
 
 /** Each pass is bounded server-side; the cap keeps one run inside its timeout. */

@@ -6,11 +6,18 @@ import {
   resolveExportedSymbol,
   type ResolverContext,
 } from "./check-temporal-reliability-resolver.ts";
+import {
+  durationOptionMs,
+  extractDurationLiteral,
+  retryBackoffMs,
+} from "./check-temporal-reliability-retries.ts";
 
 export type ScheduleTimeoutViolation = {
   readonly file: string;
   readonly line: number;
-  readonly rule: "schedule-activity-timeout-exceeds-workflow";
+  readonly rule:
+    | "schedule-activity-timeout-exceeds-workflow"
+    | "schedule-retry-budget-exceeds-deadline";
   readonly detail: string;
 };
 
@@ -19,54 +26,8 @@ type ActivityProxyTimeout = {
   readonly timeoutRaw: string | number;
   readonly timeoutMs: number;
   readonly line: number;
+  readonly options: ts.ObjectLiteralExpression;
 };
-
-const DURATION_UNIT_MS: Readonly<Record<string, number>> = {
-  ms: 1,
-  millisecond: 1,
-  milliseconds: 1,
-  s: 1000,
-  sec: 1000,
-  secs: 1000,
-  second: 1000,
-  seconds: 1000,
-  m: 60_000,
-  min: 60_000,
-  mins: 60_000,
-  minute: 60_000,
-  minutes: 60_000,
-  h: 3_600_000,
-  hr: 3_600_000,
-  hrs: 3_600_000,
-  hour: 3_600_000,
-  hours: 3_600_000,
-  d: 86_400_000,
-  day: 86_400_000,
-  days: 86_400_000,
-};
-
-function parseDurationStringMs(raw: string): number | undefined {
-  const match = /^\s*(\d+(?:\.\d+)?)\s*([a-z]+)\s*$/iu.exec(raw);
-  if (match?.[1] === undefined || match[2] === undefined) return undefined;
-  const unitMs = DURATION_UNIT_MS[match[2].toLowerCase()];
-  if (unitMs === undefined) return undefined;
-  const value = Number(match[1]);
-  return Number.isFinite(value) ? value * unitMs : undefined;
-}
-
-function extractDurationLiteral(
-  expr: ts.Expression,
-): { raw: string | number; ms: number } | undefined {
-  if (ts.isStringLiteral(expr)) {
-    const ms = parseDurationStringMs(expr.text);
-    return ms === undefined ? undefined : { raw: expr.text, ms };
-  }
-  if (ts.isNumericLiteral(expr)) {
-    const ms = Number(expr.text.replaceAll("_", ""));
-    return Number.isFinite(ms) ? { raw: ms, ms } : undefined;
-  }
-  return undefined;
-}
 
 function enclosingProxyNames(call: ts.CallExpression): string[] {
   let current: ts.Node = call.parent;
@@ -116,6 +77,7 @@ function extractProxyTimeoutFromCall(
       timeoutRaw: duration.raw,
       timeoutMs: duration.ms,
       line: sf.getLineAndCharacterOfPosition(entry.getStart(sf)).line + 1,
+      options,
     };
   }
   return undefined;
@@ -229,12 +191,27 @@ async function checkScheduleTimeout(
       !hasFunction ||
       proxy.names.length === 0 ||
       proxy.names.some((name) => used.has(name));
-    if (referenced && proxy.timeoutMs > workflowTimeoutMs) {
+    if (!referenced) continue;
+    if (proxy.timeoutMs > workflowTimeoutMs) {
       violations.push({
         file: target.file,
         line: proxy.line,
         rule: "schedule-activity-timeout-exceeds-workflow",
         detail: `schedule "${schedule.id}" (${schedule.workflowType}) has workflowExecutionTimeout=${String(schedule.workflowExecutionTimeout)} (${String(workflowTimeoutMs)}ms) < activity proxy startToCloseTimeout=${String(proxy.timeoutRaw)} (${String(proxy.timeoutMs)}ms)`,
+      });
+    }
+    const backoffMs = await retryBackoffMs(proxy.options, target.file, sf, ctx);
+    const deadlineMs = Math.min(
+      workflowTimeoutMs,
+      durationOptionMs(proxy.options, "scheduleToCloseTimeout") ??
+        workflowTimeoutMs,
+    );
+    if (backoffMs !== undefined && backoffMs >= deadlineMs) {
+      violations.push({
+        file: target.file,
+        line: proxy.line,
+        rule: "schedule-retry-budget-exceeds-deadline",
+        detail: `schedule "${schedule.id}" (${schedule.workflowType}) has an activity proxy whose retries wait ${String(backoffMs)}ms, which cannot fit its ${String(deadlineMs)}ms deadline (the shorter of workflowExecutionTimeout and scheduleToCloseTimeout)`,
       });
     }
   }

@@ -89,14 +89,15 @@ describe("runArtifactsCleanup", () => {
     expect(result).toMatchObject({ status: "paused", passes: 1 });
   }, 60_000);
 
-  test("does not retry a failed pass", async () => {
+  test("repeats a pass until the artifacts service is back", async () => {
     let calls = 0;
-    await expect(
-      run(() => {
-        calls += 1;
-        return Promise.reject(new Error("artifacts unavailable"));
-      }),
-    ).rejects.toThrow();
-    expect(calls).toBe(1);
+    const result = await run(() => {
+      calls += 1;
+      return calls < 6
+        ? Promise.reject(new Error("artifacts unavailable"))
+        : Promise.resolve(EMPTY);
+    });
+    expect(calls).toBe(6);
+    expect(result).toMatchObject({ status: "ok", passes: 1 });
   }, 60_000);
 });

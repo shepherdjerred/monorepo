@@ -2,6 +2,7 @@ import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
 import { PROMOTION_POD_TERMINATION_SECONDS } from "@shepherdjerred/ops-model/promotion/drain-policy.ts";
 import { collectOutput, waitForLog } from "./fixtures/wait-for-log.ts";
+import { WORKER_CLEANUP_MS } from "@shepherdjerred/ops-model/temporal/worker-drain.ts";
 import { POST_DRAIN_EXIT_MS } from "./worker-exit.ts";
 
 it("forces a process with a leaked handle out once its drain completes, never before", async () => {
@@ -54,12 +55,9 @@ it("keeps the post-drain backstop far inside every worker's termination grace", 
   // whole 18-minute grace, past the Delivery sync readback (120 × 5 s) and
   // the Deployment progress deadline (600 s), and failed its own rollout.
   // The grace is a maximum for in-flight promotions, not a wait: an idle
-  // worker must be gone within the backstop, and the backstop must fit the
-  // 30 s default grace every other worker pod has.
-  const DEFAULT_POD_TERMINATION_SECONDS = 30;
-  expect(POST_DRAIN_EXIT_MS).toBeLessThanOrEqual(
-    (DEFAULT_POD_TERMINATION_SECONDS * 1000) / 2,
-  );
+  // worker must be gone within the backstop. The fleet policy test holds
+  // every worker pod to its drain plus this cleanup time.
+  expect(POST_DRAIN_EXIT_MS).toBeLessThan(WORKER_CLEANUP_MS);
   expect(POST_DRAIN_EXIT_MS).toBeLessThan(
     PROMOTION_POD_TERMINATION_SECONDS * 1000,
   );

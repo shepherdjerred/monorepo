@@ -266,9 +266,9 @@ export const EARLY_SCHEDULES = schedulesInNamespace("prod", [
     taskQueue: TASK_QUEUES.WORKFLOWS,
     overlap: ScheduleOverlapPolicy.SKIP,
     catchupWindow: "5 minutes",
-    // Two 60s collector attempts run in parallel, then up to three 30s
-    // publish attempts with backoff: about four minutes in the worst case,
-    // inside one five-minute cadence.
+    // Two 60s collector attempts run in parallel, then up to 150s of publish
+    // attempts with backoff: 4m35s in the worst case, inside one five-minute
+    // cadence.
     workflowExecutionTimeout: "5 minutes",
     memo: "Every-five-minute ops overview snapshot collection and dashboard ingest",
   },

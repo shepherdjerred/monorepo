@@ -31,6 +31,7 @@ export function workload(
     name,
     longRunning: true,
     hostNetwork: false,
+    terminationGraceSeconds: 30,
     podLabels: { app: name },
     podSeccomp: undefined,
     containers: [

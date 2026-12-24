@@ -285,4 +285,49 @@ describe("findScheduleTimeoutViolations", () => {
       "schedule-activity-timeout-exceeds-workflow",
     );
   });
+
+  test.each([
+    ["the workflow execution timeout", "", 90_000, 1],
+    [
+      "scheduleToCloseTimeout",
+      'scheduleToCloseTimeout: "80 seconds",',
+      300_000,
+      1,
+    ],
+    ["neither deadline", "", 300_000, 0],
+  ])(
+    "compares an imported retry policy's 95s of backoff with %s",
+    async (_name, option, workflowExecutionTimeout, expected) => {
+      const root = await createTempFixture({
+        "index.ts": 'export { retryTick } from "./retry.ts";\n',
+        "policy.ts":
+          'export const OUTAGE = { initialInterval: "5 seconds", backoffCoefficient: 2, maximumInterval: "30 seconds", maximumAttempts: 6 } as const;\n',
+        "retry.ts": [
+          'import { proxyActivities } from "@temporalio/workflow";',
+          'import { OUTAGE } from "#workflows/policy.ts";',
+          `const job = proxyActivities({ startToCloseTimeout: "1 minute", ${option} retry: OUTAGE });`,
+          "export async function retryTick() {",
+          "  return await job.run();",
+          "}",
+        ].join("\n"),
+      });
+      const violations = await findScheduleTimeoutViolations({
+        schedules: [
+          {
+            id: "retry-tick",
+            workflowType: "retryTick",
+            workflowExecutionTimeout,
+          },
+        ],
+        workflowsIndexFile: path.join(root, "index.ts"),
+        workflowsRoot: root,
+      });
+      expect(violations.map((violation) => violation.rule)).toEqual(
+        Array.from(
+          { length: expected },
+          () => "schedule-retry-budget-exceeds-deadline",
+        ),
+      );
+    },
+  );
 });

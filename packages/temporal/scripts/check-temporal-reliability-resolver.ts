@@ -123,6 +123,19 @@ function findReferencedImport(
   return found;
 }
 
+/** The export an identifier in `file` was imported from, if resolvable. */
+export function resolveReferencedExport(
+  node: ts.Identifier,
+  file: string,
+  sf: ts.SourceFile,
+  ctx: ResolverContext,
+): WorkflowTarget | undefined {
+  return matchReferencedImport(
+    node,
+    collectImports(sf, file, ctx.workflowsRoot),
+  );
+}
+
 export async function loadSourceFile(
   file: string,
   cache: Map<string, ts.SourceFile>,
