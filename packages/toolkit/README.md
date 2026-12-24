@@ -1325,7 +1325,8 @@ Main is checked automatically. Push runs and full manual main runs contribute
 to its verdict. A manual run must include verification, release admission,
 image publication, chart publication and ArgoCD reconciliation without skipped
 workflows; partial manual jobs cannot clear a failure. A failed last completed
-run keeps main red while its recovery build is pending. Keep working if main is
+run keeps main red until the run of main's current commit has passed every
+workflow that failed; main is then pending until that run finishes. Keep working if main is
 red; the report names the main-ci incident: `toolkit incident take` it if you
 caused it, otherwise hold `toolkit incident wait` on it (see
 [Incidents](#incidents)); otherwise continue your task. `ci explain --main` is an
