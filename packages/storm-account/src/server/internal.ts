@@ -1,3 +1,4 @@
+import { reportServerError } from "@shepherdjerred/bugsink-config/server";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
@@ -34,7 +35,8 @@ export function internalApp(
     return next();
   });
   app.use("/internal/v1/*", bodyLimit({ maxSize: 64 * 1024 }));
-  app.onError((_error, c) => {
+  app.onError((error, c) => {
+    reportServerError(error);
     console.error("Storm Account internal request failed");
     return c.json({ error: "internal_error" }, 500);
   });

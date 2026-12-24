@@ -353,14 +353,12 @@ public final class StatsService implements AutoCloseable {
                   Boolean.TRUE.equals(enabled) && !stopped
                       ? drain(transport)
                       : CompletableFuture.completedFuture(null));
+      observe(inFlight, "export stats");
       return inFlight;
     }
   }
 
   private CompletableFuture<Void> drain(StatsTransport activeTransport) {
-    if (stopped) {
-      return CompletableFuture.completedFuture(null);
-    }
     return store
         .pendingEvents(StatsWire.MAX_EVENTS_PER_BATCH)
         .thenCompose(pending -> sendNextBatch(activeTransport, pending));
