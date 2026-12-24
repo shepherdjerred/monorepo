@@ -1,5 +1,4 @@
-use super::capture::{BodyCapture, Shared, finish};
-use crate::body_scan::MAX_FIELD_BYTES;
+use super::capture::{BodyCapture, CaptureBudget, Shared, finish};
 use crate::parsers::{HttpExchange, ParsedExchange, parse_http_exchange};
 use chrono::Utc;
 use flate2::Compression;
@@ -21,13 +20,13 @@ fn headers(pairs: &[(&str, &str)]) -> HashMap<String, String> {
 }
 
 fn captured(headers: &HashMap<String, String>, body: &[u8], chunk: usize) -> Vec<u8> {
-    let capture: Shared = BodyCapture::new(headers, LIMIT);
+    let capture: Shared = BodyCapture::new(headers, LIMIT, &CaptureBudget::default());
     for piece in body.chunks(chunk) {
         if let Ok(mut capture) = capture.lock() {
             capture.read(piece);
         }
     }
-    finish(&capture)
+    finish(&capture).bytes
 }
 
 fn gzip(body: &[u8]) -> std::io::Result<Vec<u8>> {
@@ -229,7 +228,7 @@ fn bomb(head: &str, filler: &str, tail: &str) -> std::io::Result<Vec<u8>> {
 /// Feed a compressed body in small pieces; return the most heap it held, and what it kept.
 fn peak(content_type: &str, body: &[u8]) -> (usize, String) {
     let headers = headers(&[("content-encoding", "gzip"), ("content-type", content_type)]);
-    let capture = BodyCapture::new(&headers, LIMIT);
+    let capture = BodyCapture::new(&headers, LIMIT, &CaptureBudget::default());
     let mut most = 0;
     for piece in body.chunks(64) {
         if let Ok(mut capture) = capture.lock() {
@@ -237,7 +236,7 @@ fn peak(content_type: &str, body: &[u8]) -> (usize, String) {
             most = most.max(capture.heap_bytes());
         }
     }
-    let kept = String::from_utf8_lossy(&finish(&capture)).into_owned();
+    let kept = String::from_utf8_lossy(&finish(&capture).bytes).into_owned();
     (most, kept)
 }
 
@@ -273,7 +272,8 @@ fn a_highly_compressed_body_uses_little_memory() -> TestResult {
 /// is kept, and of the shape that grows most when parsed.
 #[test]
 fn a_body_of_large_accounting_fields_has_a_fixed_limit() -> TestResult {
-    let dense = format!("[{}[0]]", "[0],".repeat(MAX_FIELD_BYTES / 4 - 2));
+    // As many objects as a field may have. More would drop the field.
+    let dense = format!("[{}{{}}]", r#"{"":0},"#.repeat(75));
     let object = |keys: &[&str]| {
         let fields: Vec<_> = keys
             .iter()
@@ -297,6 +297,34 @@ fn a_body_of_large_accounting_fields_has_a_fixed_limit() -> TestResult {
         ));
     }
     let (most, _) = peak("text/event-stream", &gzip(events.as_bytes())?);
-    assert!(most < 48 * 1024 * 1024, "{most} bytes");
+    assert!(most < 12 * 1024 * 1024, "{most} bytes");
+    Ok(())
+}
+
+#[test]
+fn bodies_share_a_budget_and_keep_their_usage_without_it() -> TestResult {
+    const BODY: usize = 64 * 1024;
+    let budget = CaptureBudget::new(2 * BODY);
+    let headers = headers(&[("content-type", "application/json")]);
+    let text = "x".repeat(BODY - 60);
+    let body = json!({"a": text, "usage": {"input_tokens": 7}}).to_string();
+    let capture = || {
+        let capture = BodyCapture::new(&headers, BODY, &budget);
+        if let Ok(mut capture) = capture.lock() {
+            for piece in body.as_bytes().chunks(1000) {
+                capture.read(piece);
+            }
+        }
+        finish(&capture)
+    };
+    let whole = [capture(), capture()];
+    assert!(whole.iter().all(|kept| kept.bytes == body.as_bytes()));
+    let kept: Value = serde_json::from_slice(&capture().bytes)?;
+    assert_eq!(
+        kept,
+        json!({"truncated": true, "usage": {"input_tokens": 7}})
+    );
+    drop(whole);
+    assert_eq!(capture().bytes, body.as_bytes());
     Ok(())
 }

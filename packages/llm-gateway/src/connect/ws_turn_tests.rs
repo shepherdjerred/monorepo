@@ -2,6 +2,7 @@
 
 use super::test_support::*;
 use super::*;
+use std::time::Duration;
 use tokio_tungstenite::client_async_tls_with_config;
 use tokio_tungstenite::tungstenite::client::IntoClientRequest;
 
@@ -62,8 +63,9 @@ async fn codex_session(
     let proxy = TcpListener::bind("127.0.0.1:0").await?;
     let proxy_addr = proxy.local_addr()?;
     let (stop, rx) = watch::channel(false);
+    let served = Arc::clone(&state);
     tokio::spawn(async move {
-        let _ = ConnectProxy::serve(proxy, state, rx).await;
+        let _ = ConnectProxy::serve(proxy, served, rx).await;
     });
 
     let mut tcp = TcpStream::connect(proxy_addr).await?;
@@ -84,6 +86,13 @@ async fn codex_session(
     }
     while ws.next().await.is_some() {}
     let _ = stop.send(true);
+    // Whatever still records a turn holds the state.
+    tokio::time::timeout(Duration::from_secs(10), async {
+        while Arc::strong_count(&state) > 1 {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    })
+    .await?;
     Ok(mock)
 }
 

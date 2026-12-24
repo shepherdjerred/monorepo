@@ -1,11 +1,14 @@
 //! Finds the JSON documents in a body as it streams: one, an array of them, or Server-Sent Events.
 
+mod accounting;
 mod json;
+pub(crate) mod json_memory;
 
+pub(crate) use accounting::{AccountingFields, accounting_body};
 pub(crate) use json::Document;
 use json::JsonScanner;
 #[cfg(test)]
-pub(crate) use json::{MAX_FIELD_BYTES, map_heap_bytes};
+pub(crate) use json::map_heap_bytes;
 use memchr::memchr;
 
 const SSE_DATA_FIELD: &[u8] = b"data:";

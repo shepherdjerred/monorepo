@@ -1,13 +1,10 @@
-use crate::attribution::apply_proxy_caller_identity;
 pub use crate::attribution::{ProxyCallerIdentity, extract_caller_identity_from_proxy_auth};
 use crate::catalog::ModelCatalog;
-use crate::parsers::{
-    HttpExchange, ParsedExchange, WsExchange, parse_http_exchange, parse_ws_exchange, reads_bodies,
-};
+use crate::parsers::{HttpExchange, parse_http_exchange, reads_bodies};
 use crate::tls::{CertAuthority, strip_port};
 use crate::types::{GatewayError, GatewayStore, TelemetrySink};
 use bytes::Bytes;
-use capture::{BodyCapture, TeeBody};
+use capture::{BodyCapture, Captured, TeeBody};
 use chrono::{DateTime, Utc};
 use futures_util::{SinkExt, StreamExt};
 use http::{HeaderMap, Method, Request, Response, StatusCode, Version, header};
@@ -17,6 +14,7 @@ use hyper::service::service_fn;
 use hyper_util::rt::{TokioExecutor, TokioIo};
 use hyper_util::server::conn::auto::Builder as AutoServerBuilder;
 pub use interception::Passthroughs;
+use recording::{Recording, WsSession, record, record_ws_turn};
 use rustls::RootCertStore;
 use rustls::pki_types::ServerName;
 use std::collections::HashMap;
@@ -37,6 +35,7 @@ use ws_turn::{ServerSignal, WsTurn};
 
 mod capture;
 mod interception;
+mod recording;
 mod ws_turn;
 
 /// Decoded bytes kept of one body.
@@ -53,6 +52,7 @@ pub struct ConnectProxyState {
     pub catalog: Option<Arc<ModelCatalog>>,
     pub max_capture_bytes: usize,
     passthroughs: Passthroughs,
+    recording: Recording,
 }
 
 impl ConnectProxyState {
@@ -72,6 +72,7 @@ impl ConnectProxyState {
             catalog: None,
             max_capture_bytes: DEFAULT_MAX_CAPTURE_BYTES,
             passthroughs: Passthroughs::default(),
+            recording: Recording::default(),
         })
     }
 
@@ -631,6 +632,13 @@ async fn relay_websocket_frames<C, U>(
     U: AsyncRead + AsyncWrite + Unpin + Send,
 {
     let mut turn = WsTurn::new(started_at);
+    let session = Arc::new(WsSession {
+        state: Arc::clone(&ctx.state),
+        caller: ctx.caller_identity.clone(),
+        host: ctx.bare_host.clone(),
+        path,
+        handshake_headers,
+    });
 
     loop {
         tokio::select! {
@@ -657,22 +665,9 @@ async fn relay_websocket_frames<C, U>(
                 let send_err = client_ws.send(msg).await.is_err();
 
                 if let Some((signal, text)) = signal {
-                    let ended_at = Utc::now();
-                    let mut parsed = parse_ws_exchange(&WsExchange {
-                        host: &ctx.bare_host,
-                        path: &path,
-                        handshake_headers: &handshake_headers,
-                        frames: &turn.frames(text.as_str(), received_at),
-                        caller_host: &ctx.caller_identity.host,
-                        started_at: turn.started_at(),
-                        ended_at,
-                    });
-                    if let Some(captured) = &mut parsed.turn {
-                        captured.ttft_ms = turn.ttft_ms();
-                    }
-                    emit_parsed_exchange(&ctx.state, &ctx.caller_identity, parsed).await;
+                    record_ws_turn(&session, &turn, text.as_str(), received_at);
                     if signal == ServerSignal::Completed {
-                        turn = WsTurn::new(ended_at);
+                        turn = WsTurn::new(Utc::now());
                     }
                 }
 
@@ -710,7 +705,8 @@ async fn handle_http_request(req: Request<Incoming>, ctx: Arc<InterceptContext>)
     let (parts, req_incoming) = req.into_parts();
     let capture = |headers: &HashMap<String, String>| {
         if reads_bodies(&ctx.bare_host) {
-            BodyCapture::new(headers, ctx.state.max_capture_bytes)
+            let state = &ctx.state;
+            BodyCapture::new(headers, state.max_capture_bytes, &state.recording.captured)
         } else {
             BodyCapture::off()
         }
@@ -824,28 +820,28 @@ async fn handle_http_request(req: Request<Incoming>, ctx: Arc<InterceptContext>)
     let resp_capture = capture(&resp_headers_map);
     let ctx_done = Arc::clone(&ctx);
 
-    let on_complete = Box::new(move |resp_bytes: Vec<u8>| {
+    let on_complete = Box::new(move |response: Captured| {
         let ended_at = Utc::now();
-        let req_bytes = capture::finish(&req_capture);
+        let request = capture::finish(&req_capture);
 
         tokio::spawn(async move {
-            let parsed = {
-                let ex = HttpExchange {
-                    host: &ctx_done.bare_host,
+            let ctx = Arc::clone(&ctx_done);
+            let parse = move || {
+                parse_http_exchange(&HttpExchange {
+                    host: &ctx.bare_host,
                     method: &method_str,
                     path: &path,
                     status_code: status.as_u16(),
                     request_headers: &req_headers_map,
                     response_headers: &resp_headers_map,
-                    request_body: &req_bytes,
-                    response_body: &resp_bytes,
-                    caller_host: &ctx_done.caller_identity.host,
+                    request_body: &request.bytes,
+                    response_body: &response.bytes,
+                    caller_host: &ctx.caller_identity.host,
                     started_at,
                     ended_at,
-                };
-                parse_http_exchange(&ex)
+                })
             };
-            emit_parsed_exchange(&ctx_done.state, &ctx_done.caller_identity, parsed).await;
+            record(&ctx_done.state, &ctx_done.caller_identity, parse).await;
         });
     });
 
@@ -951,33 +947,6 @@ fn header_map_to_hashmap(headers: &HeaderMap) -> HashMap<String, String> {
         }
     }
     out
-}
-
-async fn emit_parsed_exchange(
-    state: &ConnectProxyState,
-    caller_identity: &ProxyCallerIdentity,
-    mut parsed: ParsedExchange,
-) {
-    if let Some(mut turn) = parsed.turn.take() {
-        apply_proxy_caller_identity(&mut turn, caller_identity);
-        turn.price_subscription(state.catalog.as_deref());
-        let spend_event = turn.spend_event(&turn.model);
-        state.telemetry.record_turn(turn).await;
-        if let Err(err) = state.store.record_spend(spend_event).await {
-            tracing::warn!(error = %err, "failed to record proxy spend event");
-        }
-    }
-
-    if let Some(response) = parsed.agy_quota_response {
-        state.telemetry.record_agy_quota_response(response);
-    }
-
-    for snapshot in parsed.quotas {
-        state.telemetry.record_quota(snapshot.clone()).await;
-        if let Err(err) = state.store.upsert_quota_snapshot(snapshot).await {
-            tracing::warn!(error = %err, "failed to persist proxy quota snapshot");
-        }
-    }
 }
 
 #[cfg(test)]

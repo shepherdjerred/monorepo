@@ -1,3 +1,4 @@
+mod body_memory;
 mod dispatch;
 mod labels;
 
@@ -12,6 +13,7 @@ use crate::types::{
     RejectionReason, TelemetrySink,
 };
 use async_trait::async_trait;
+use body_memory::BodyMemory;
 use dispatch::dispatch_event;
 pub use labels::{
     BudgetRejectedLabels, FallbackLabels, QuotaLabels, RequestLabels, SoftLimitLabels, TierLabels,
@@ -26,10 +28,12 @@ use prometheus_client::metrics::histogram::Histogram;
 use prometheus_client::registry::Registry;
 use std::sync::Arc;
 use std::sync::atomic::AtomicU64;
-use tokio::sync::{Mutex, mpsc};
+use tokio::sync::{Mutex, OwnedSemaphorePermit, mpsc};
 use tokio::task::JoinHandle;
 
 const DEFAULT_TELEMETRY_CHANNEL_CAPACITY: usize = 1024;
+/// An event, with its share of the memory for bodies.
+type QueuedEvent = (TelemetryEvent, Option<OwnedSemaphorePermit>);
 const DURATION_BUCKETS: [f64; 14] = [
     0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0, 60.0, 120.0,
 ];
@@ -354,7 +358,8 @@ pub struct TelemetryPipeline {
     archive: ArchiveClient,
     otlp: OtlpTraceExporter,
     metrics: Arc<GatewayMetrics>,
-    sender: mpsc::Sender<TelemetryEvent>,
+    sender: mpsc::Sender<QueuedEvent>,
+    bodies: BodyMemory,
     worker: Mutex<Option<JoinHandle<()>>>,
 }
 
@@ -394,14 +399,14 @@ impl TelemetryPipeline {
         capacity: usize,
     ) -> Self {
         let bounded_capacity = capacity.max(1);
-        let (sender, mut receiver) = mpsc::channel::<TelemetryEvent>(bounded_capacity);
+        let (sender, mut receiver) = mpsc::channel::<QueuedEvent>(bounded_capacity);
         let metrics = Arc::new(GatewayMetrics::new());
 
         let worker_store = Arc::clone(&store);
         let worker_archive = archive.clone();
         let worker_otlp = otlp.clone();
         let handle = tokio::spawn(async move {
-            while let Some(event) = receiver.recv().await {
+            while let Some((event, _held)) = receiver.recv().await {
                 dispatch_event(&worker_store, &worker_archive, &worker_otlp, event).await;
             }
         });
@@ -412,6 +417,7 @@ impl TelemetryPipeline {
             otlp,
             metrics,
             sender,
+            bodies: BodyMemory::default(),
             worker: Mutex::new(Some(handle)),
         }
     }
@@ -438,16 +444,21 @@ impl TelemetryPipeline {
 
 #[async_trait]
 impl TelemetrySink for TelemetryPipeline {
-    async fn record_turn(&self, turn: CapturedTurn) {
+    async fn record_turn(&self, mut turn: CapturedTurn) {
         self.metrics.record_turn(&turn);
-        if let Err(err) = self.sender.try_send(TelemetryEvent::Turn(Box::new(turn))) {
+        let held = self.bodies.hold(&mut turn).await;
+        let event = TelemetryEvent::Turn(Box::new(turn));
+        if let Err(err) = self.sender.try_send((event, held)) {
             tracing::warn!(error = %err, "telemetry queue full or closed; dropping turn event");
         }
     }
 
     async fn record_quota(&self, snapshot: QuotaSnapshot) {
         self.metrics.record_quota(&snapshot);
-        if let Err(err) = self.sender.try_send(TelemetryEvent::Quota(snapshot)) {
+        if let Err(err) = self
+            .sender
+            .try_send((TelemetryEvent::Quota(snapshot), None))
+        {
             tracing::warn!(error = %err, "telemetry queue full or closed; dropping quota event");
         }
     }
