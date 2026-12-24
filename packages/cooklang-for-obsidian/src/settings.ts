@@ -1,5 +1,4 @@
-import { type App, PluginSettingTab, Setting } from "obsidian";
-import type CooklangPlugin from "./main.ts";
+import { type App, type Plugin, PluginSettingTab, Setting } from "obsidian";
 
 export type CooklangSettings = {
   showInlineQuantities: boolean;
@@ -15,10 +14,16 @@ export const DEFAULT_SETTINGS: CooklangSettings = {
   showCheckboxes: true,
 };
 
-export class CooklangSettingTab extends PluginSettingTab {
-  plugin: CooklangPlugin;
+/** The plugin members the settings tab uses. */
+type SettingsHost = Plugin & {
+  settings: CooklangSettings;
+  saveSettings: () => Promise<void>;
+};
 
-  constructor(app: App, plugin: CooklangPlugin) {
+export class CooklangSettingTab extends PluginSettingTab {
+  plugin: SettingsHost;
+
+  constructor(app: App, plugin: SettingsHost) {
     super(app, plugin);
     this.plugin = plugin;
   }

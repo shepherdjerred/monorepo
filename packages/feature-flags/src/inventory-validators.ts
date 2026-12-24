@@ -1,6 +1,6 @@
 import type { z } from "zod";
 import { classifyManagedBoolean } from "./rollout-state.ts";
-import type { ManagedFlagInventory } from "./managed-flag-inventory.ts";
+import type { ManagedFlagInventory } from "./managed-flag-schema.ts";
 
 type InventoryRefinementContext = z.core.$RefinementCtx<ManagedFlagInventory>;
 

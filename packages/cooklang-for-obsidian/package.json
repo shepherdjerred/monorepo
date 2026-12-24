@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "bun esbuild.config.mjs",
     "build": "bun esbuild.config.mjs production",
-    "lint": "oxlint-run .",
+    "lint": "oxlint-run . && check-architecture",
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run",
     "typecheck": "bun --no-install run tsrs --noEmit",
     "publish:plugin": "bun scripts/publish.ts",
@@ -14,6 +14,7 @@
   },
   "devDependencies": {
     "@happy-dom/global-registrator": "^21.0.4",
+    "@shepherdjerred/architecture": "workspace:*",
     "@shepherdjerred/oxlint-config": "workspace:*",
     "@shepherdjerred/root-scripts": "workspace:*",
     "@codemirror/commands": "^6.10.3",

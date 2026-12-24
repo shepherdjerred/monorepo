@@ -11,9 +11,11 @@ import {
 import {
   managedFlagInventory,
   materializeManagedNamespaceEnvironment,
-  type DefaultOffException,
-  type ManagedFlagInventory,
 } from "@shepherdjerred/feature-flags/managed-flag-inventory.ts";
+import type {
+  DefaultOffException,
+  ManagedFlagInventory,
+} from "@shepherdjerred/feature-flags/managed-flag-schema.ts";
 import {
   FLAG_ROLLOUT_STATES,
   classifyFlagBoolean,

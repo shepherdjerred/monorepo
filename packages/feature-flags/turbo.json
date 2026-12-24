@@ -19,6 +19,7 @@
         "src/managed-flag-inventory.json",
         "scripts/generate-flag-types.ts",
         "src/managed-flag-inventory.ts",
+        "src/managed-flag-schema.ts",
         "src/inventory-validators.ts",
         "src/flag-value-schemas.ts",
         "src/flag-value-settings.ts",

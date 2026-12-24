@@ -5,15 +5,12 @@
  * is arithmetic done here against the catalog. That is why the catalog carries
  * per-TTL cache prices, service tiers, and per-request tool charges.
  */
-import {
-  costForTextUsage,
-  type Provider,
-  type TextUsage,
-} from "@shepherdjerred/llm-models";
+import { costForTextUsage, type Provider } from "@shepherdjerred/llm-models";
 import type {
   CacheTtl,
   ServiceTier,
 } from "@shepherdjerred/llm-models/pricing-schema";
+import type { TextUsage } from "@shepherdjerred/llm-models/usage";
 import { z } from "zod";
 import type { LlmCallMetadata, TokenBreakdown } from "./types.ts";
 

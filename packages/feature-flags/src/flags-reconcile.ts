@@ -12,8 +12,8 @@ import {
 import {
   managedFlagInventory,
   materializeManagedNamespaceEnvironment,
-  type ManagedFlagInventory,
 } from "./managed-flag-inventory.ts";
+import type { ManagedFlagInventory } from "./managed-flag-schema.ts";
 import { projectDeploymentFlags } from "./project-deployment.ts";
 import { retiredFlagDeclarations } from "./retired-flag-declarations.ts";
 

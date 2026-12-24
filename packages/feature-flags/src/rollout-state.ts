@@ -1,5 +1,5 @@
 import type { FlagValue } from "./evaluate.ts";
-import type { ManagedFlag } from "./managed-flag-inventory.ts";
+import type { ManagedFlag } from "./managed-flag-schema.ts";
 
 export const FLAG_ROLLOUT_STATES = [
   "on",

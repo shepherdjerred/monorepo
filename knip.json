@@ -331,7 +331,8 @@
       "project": ["src/**/*.ts", "test/**/*.ts"]
     },
     "packages/llm-models": {
-      "entry": ["test/**/*.ts"],
+      // check-architecture loads this config by filename from the package root.
+      "entry": ["architecture.config.ts", "test/**/*.ts"],
       "project": ["src/**/*.ts", "test/**/*.ts"]
     },
     "packages/glitter-context": {
@@ -705,9 +706,14 @@
       "project": ["bin/*.ts", "scripts/*.ts", "dot_agents/skills/**/*.cjs"]
     },
     "packages/cooklang-for-obsidian": {
-      // The root Vitest config preloads test/setup.ts.
-      "entry": ["test/setup.ts"],
+      // The root Vitest config preloads test/setup.ts, and check-architecture
+      // loads its config by filename from the package root.
+      "entry": ["architecture.config.ts", "test/setup.ts"],
       "project": ["src/**/*.ts", "test/**/*.ts", "scripts/**/*.ts"]
+    },
+    "packages/feature-flags": {
+      // check-architecture loads this config by filename from the package root.
+      "entry": ["architecture.config.ts"]
     },
     "packages/analytics-client": {
       // check-architecture loads this config by filename from the package root.

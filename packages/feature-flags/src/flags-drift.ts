@@ -6,8 +6,8 @@ import { variantValueIssues } from "./flag-write-validation.ts";
 import {
   managedFlagInventory,
   managedFlagNamespaces,
-  type ManagedFlagInventory,
 } from "./managed-flag-inventory.ts";
+import type { ManagedFlagInventory } from "./managed-flag-schema.ts";
 import { projectDeploymentFlags } from "./project-deployment.ts";
 import * as wireSchema from "./flags-wire.ts";
 
