@@ -23,6 +23,7 @@
         "zod": "catalog:",
       },
       "devDependencies": {
+        "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
         "@tsconfig/node-lts": "^24.0.1",
         "@tsconfig/recommended": "^1.0.13",
@@ -228,6 +229,7 @@
         "zod": "^4.4.3",
       },
       "devDependencies": {
+        "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
         "@types/bun": "1.4.5",
         "@types/express": "^5.0.1",
@@ -247,6 +249,7 @@
         "zod": "^4.4.3",
       },
       "devDependencies": {
+        "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
         "tsrs": "catalog:",
         "typescript": "^6.0.3",
@@ -269,6 +272,7 @@
         "zod": "^4.4.3",
       },
       "devDependencies": {
+        "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
         "@types/dom-webcodecs": "^0.1.18",
         "@types/node": "^26.1.1",
@@ -376,6 +380,7 @@
       },
       "devDependencies": {
         "@fontsource/roboto": "^5.2.10",
+        "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
         "@tsconfig/node24": "^24.0.4",
         "@tsconfig/strictest": "^2.0.8",
@@ -419,6 +424,7 @@
         "zod": "^4.4.3",
       },
       "devDependencies": {
+        "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
         "@tailwindcss/vite": "^4.2.4",
         "@tanstack/eslint-plugin-query": "^5.101.4",
@@ -681,6 +687,7 @@
         "zod": "catalog:",
       },
       "devDependencies": {
+        "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
         "@tsconfig/node-lts": "^24.0.1",
         "@tsconfig/recommended": "^1.0.13",
@@ -743,6 +750,7 @@
       },
       "devDependencies": {
         "@astrojs/check": "^0.9.8",
+        "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
         "tsrs": "catalog:",
         "typescript": "^6.0.3",
@@ -761,6 +769,7 @@
       },
       "devDependencies": {
         "@astrojs/check": "^0.9.8",
+        "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
         "tsrs": "catalog:",
         "typescript": "^6.0.3",
@@ -847,6 +856,7 @@
         "zod": "^4.4.3",
       },
       "devDependencies": {
+        "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
         "@types/bun": "1.4.5",
         "@types/express": "^5.0.1",
@@ -909,6 +919,7 @@
         "zod": "^4.4.3",
       },
       "devDependencies": {
+        "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
         "@types/node": "^26.1.1",
         "@typescript/native": "npm:typescript@7.0.2",
@@ -971,6 +982,7 @@
         "zod": "^4.4.3",
       },
       "devDependencies": {
+        "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
         "@types/node": "^26.1.1",
         "@typescript/native": "npm:typescript@7.0.2",
@@ -996,6 +1008,7 @@
         "vite": "^8.0.11",
       },
       "devDependencies": {
+        "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
         "@types/dom-webcodecs": "^0.1.18",
         "@types/react": "^19.3.0",
@@ -1014,6 +1027,7 @@
         "xstate": "^5.32.4",
       },
       "devDependencies": {
+        "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
         "@types/bun": "1.4.5",
         "@types/node": "^26.1.1",
@@ -1171,6 +1185,7 @@
         "zod": "catalog:",
       },
       "devDependencies": {
+        "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/console-client": "workspace:*",
         "@shepherdjerred/console-ui": "workspace:*",
         "@shepherdjerred/loaded": "workspace:*",
@@ -1242,6 +1257,7 @@
         "zod": "catalog:",
       },
       "devDependencies": {
+        "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/console-client": "workspace:*",
         "@shepherdjerred/console-ui": "workspace:*",
         "@shepherdjerred/loaded": "workspace:*",
@@ -1284,6 +1300,7 @@
         "zod": "catalog:",
       },
       "devDependencies": {
+        "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/console-client": "workspace:*",
         "@shepherdjerred/console-ui": "workspace:*",
         "@shepherdjerred/llm-models": "workspace:*",
@@ -1347,6 +1364,7 @@
         "sharp": "^0.35.0",
       },
       "devDependencies": {
+        "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
         "@types/bun": "1.4.5",
         "@types/react": "^19.3.0",
@@ -1381,6 +1399,7 @@
         "zod": "^4.4.3",
       },
       "devDependencies": {
+        "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
         "@tsconfig/node-lts": "^24.0.0",
         "@tsconfig/recommended": "^1.0.13",
@@ -1460,6 +1479,7 @@
         "zod": "^4.4.3",
       },
       "devDependencies": {
+        "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
         "@tsconfig/node-lts": "^24.0.0",
         "@tsconfig/recommended": "^1.0.13",
@@ -1507,6 +1527,7 @@
         "zod": "^4.4.3",
       },
       "devDependencies": {
+        "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
         "@types/bun": "1.4.5",
         "tsrs": "catalog:",
@@ -1623,6 +1644,7 @@
         "sharp": "^0.35.0",
       },
       "devDependencies": {
+        "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
         "@types/bun": "1.4.5",
         "tsrs": "catalog:",
@@ -1636,6 +1658,7 @@
         "zod": "^4.4.3",
       },
       "devDependencies": {
+        "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
         "@types/bun": "1.4.5",
         "@vitest/coverage-istanbul": "5.1.2",

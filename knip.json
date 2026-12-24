@@ -469,7 +469,8 @@
       "project": ["src/**/*.ts", "scripts/**/*.ts"]
     },
     "packages/landing-pages": {
-      "entry": ["src/**/*.astro"],
+      // check-architecture loads this config by filename from the package root.
+      "entry": ["architecture.config.ts", "src/**/*.astro"],
       "project": ["src/**/*.{ts,astro}", "*.ts"],
       // Astro's font API resolves these woff2 package paths from string
       // sources in astro.config.ts, which knip cannot see as imports.
@@ -608,6 +609,8 @@
       "project": ["src/**/*.ts", "test/**/*.ts"]
     },
     "packages/discord-plays-web": {
+      // check-architecture loads this config by filename from the package root.
+      "entry": ["architecture.config.ts"],
       // @svgr/core loads this plugin by name from its plugins option.
       "ignoreDependencies": ["@svgr/plugin-jsx"]
     },
@@ -675,6 +678,38 @@
       "entry": ["architecture.config.ts"]
     },
     "packages/unix-socket-daemon": {
+      // check-architecture loads this config by filename from the package root.
+      "entry": ["architecture.config.ts"]
+    },
+    "packages/agent-identity": {
+      // check-architecture loads this config by filename from the package root.
+      "entry": ["architecture.config.ts"]
+    },
+    "packages/arcade/packages/backend": {
+      // check-architecture loads this config by filename from the package root.
+      "entry": ["architecture.config.ts"]
+    },
+    "packages/arcade/packages/common": {
+      // check-architecture loads this config by filename from the package root.
+      "entry": ["architecture.config.ts"]
+    },
+    "packages/arcade/packages/frontend": {
+      // check-architecture loads this config by filename from the package root.
+      "entry": ["architecture.config.ts"]
+    },
+    "packages/experiments": {
+      // check-architecture loads this config by filename from the package root.
+      "entry": ["architecture.config.ts", "src/index.ts"]
+    },
+    "packages/feeds": {
+      // check-architecture loads this config by filename from the package root.
+      "entry": ["architecture.config.ts"]
+    },
+    "packages/flags": {
+      // check-architecture loads this config by filename from the package root.
+      "entry": ["architecture.config.ts"]
+    },
+    "packages/glitter-boys": {
       // check-architecture loads this config by filename from the package root.
       "entry": ["architecture.config.ts"]
     },

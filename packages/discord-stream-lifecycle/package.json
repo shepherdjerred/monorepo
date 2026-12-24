@@ -24,7 +24,7 @@
     "build": "bunx --no-install @typescript/native -p tsconfig.build.json",
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run test/",
     "typecheck": "bun --no-install run tsrs --noEmit",
-    "lint": "oxlint-run .",
+    "lint": "oxlint-run . && check-architecture",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts"
   },
   "dependencies": {
@@ -35,6 +35,7 @@
     "discord.js-selfbot-v13": "^3.6.1"
   },
   "devDependencies": {
+    "@shepherdjerred/architecture": "workspace:*",
     "@shepherdjerred/oxlint-config": "workspace:*",
     "@types/bun": "1.4.5",
     "@types/node": "^26.1.1",

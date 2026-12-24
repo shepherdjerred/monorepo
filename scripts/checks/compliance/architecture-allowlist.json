@@ -3,24 +3,8 @@
   "measured": "2026-12-18",
   "workspaces": [
     {
-      "workspace": "packages/agent-identity",
-      "reason": "Passes today; opting in is a config add."
-    },
-    {
       "workspace": "packages/arcade",
       "reason": "No TypeScript under src/: opting in needs a sourceRoot in architecture.config.ts."
-    },
-    {
-      "workspace": "packages/arcade/packages/backend",
-      "reason": "Passes today; opting in is a config add."
-    },
-    {
-      "workspace": "packages/arcade/packages/common",
-      "reason": "Passes today; opting in is a config add."
-    },
-    {
-      "workspace": "packages/arcade/packages/frontend",
-      "reason": "Passes today; opting in is a config add."
     },
     {
       "workspace": "packages/architecture",
@@ -29,14 +13,6 @@
     {
       "workspace": "packages/artifacts",
       "reason": "Fails today: 49 no-circular violation(s) to break before opting in."
-    },
-    {
-      "workspace": "packages/astro-opengraph-images",
-      "reason": "Passes today; opting in is a config add."
-    },
-    {
-      "workspace": "packages/better-skill-capped",
-      "reason": "Passes today; opting in is a config add."
     },
     {
       "workspace": "packages/charts",
@@ -51,24 +27,8 @@
       "reason": "Fails today: 3 no-circular violation(s) to break before opting in."
     },
     {
-      "workspace": "packages/console-ui",
-      "reason": "Passes today; opting in is a config add."
-    },
-    {
       "workspace": "packages/cooklang-for-obsidian",
       "reason": "Fails today: 3 no-circular violation(s) to break before opting in."
-    },
-    {
-      "workspace": "packages/cooklang-rich-preview",
-      "reason": "Passes today; opting in is a config add."
-    },
-    {
-      "workspace": "packages/cross-compilers-site",
-      "reason": "Passes today; opting in is a config add."
-    },
-    {
-      "workspace": "packages/discord-plays-core",
-      "reason": "Passes today; opting in is a config add."
     },
     {
       "workspace": "packages/discord-plays-mario-kart",
@@ -79,24 +39,8 @@
       "reason": "Fails today: 1 no-circular violation(s) to break before opting in."
     },
     {
-      "workspace": "packages/discord-plays-mario-kart/packages/common",
-      "reason": "Passes today; opting in is a config add."
-    },
-    {
       "workspace": "packages/discord-plays-pokemon",
       "reason": "No TypeScript under src/: opting in needs a sourceRoot in architecture.config.ts."
-    },
-    {
-      "workspace": "packages/discord-plays-pokemon/packages/common",
-      "reason": "Passes today; opting in is a config add."
-    },
-    {
-      "workspace": "packages/discord-plays-web",
-      "reason": "Passes today; opting in is a config add."
-    },
-    {
-      "workspace": "packages/discord-stream-lifecycle",
-      "reason": "Passes today; opting in is a config add."
     },
     {
       "workspace": "packages/discord-video-stream",
@@ -111,44 +55,16 @@
       "reason": "No TypeScript under src/: opting in needs a sourceRoot in architecture.config.ts."
     },
     {
-      "workspace": "packages/experiments",
-      "reason": "Passes today; opting in is a config add."
-    },
-    {
       "workspace": "packages/feature-flags",
       "reason": "Fails today: 1 no-circular violation(s) to break before opting in."
-    },
-    {
-      "workspace": "packages/feeds",
-      "reason": "Passes today; opting in is a config add."
-    },
-    {
-      "workspace": "packages/flags",
-      "reason": "Passes today; opting in is a config add."
-    },
-    {
-      "workspace": "packages/glitter-boys",
-      "reason": "Passes today; opting in is a config add."
     },
     {
       "workspace": "packages/glitter-boys-launcher",
       "reason": "No TypeScript under src/: opting in needs a sourceRoot in architecture.config.ts."
     },
     {
-      "workspace": "packages/glitter-context",
-      "reason": "Passes today; opting in is a config add."
-    },
-    {
-      "workspace": "packages/home-assistant",
-      "reason": "Passes today; opting in is a config add."
-    },
-    {
       "workspace": "packages/homelab",
       "reason": "Fails today: 14 no-circular violation(s) to break before opting in."
-    },
-    {
-      "workspace": "packages/homelab-cdktn",
-      "reason": "Passes today; opting in is a config add."
     },
     {
       "workspace": "packages/homelab/src/cdk8s",
@@ -157,14 +73,6 @@
     {
       "workspace": "packages/homelab/src/helm-types",
       "reason": "Fails today: 1 no-circular violation(s) to break before opting in."
-    },
-    {
-      "workspace": "packages/landing-pages",
-      "reason": "Passes today; opting in is a config add."
-    },
-    {
-      "workspace": "packages/leetcode",
-      "reason": "Passes today; opting in is a config add."
     },
     {
       "workspace": "packages/llm-models",
