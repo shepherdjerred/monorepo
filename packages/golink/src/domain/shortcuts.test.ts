@@ -15,7 +15,7 @@ describe("typed references", () => {
     ["sj-4", "https://tracker.example.ts.net/issues/SJ-4"],
     ["FM-9", "https://tracker.example.ts.net/forum/FM-9"],
     ["INC-12", "https://hub.example.ts.net/incidents/INC-12"],
-    ["sec-7", "https://hub.example.ts.net/security/findings?q=SEC-7"],
+    ["sec-7", "https://hub.example.ts.net/security/findings?q=SEC-7&focus=0"],
     ["MB-31", "https://hub.example.ts.net/merge"],
     ["MT-5", "https://hub.example.ts.net/merge"],
     ["PR-6923", "https://github.com/shepherdjerred/monorepo/pull/6923"],

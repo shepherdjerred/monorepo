@@ -88,7 +88,7 @@ export function builtinShortcuts(tailnetDomain: string): ShortcutSpec[] {
     {
       pattern: "sec-<num>",
       exampleShort: "sec-7",
-      exampleTargetUrl: `${hubHost}/security/findings?q=SEC-7`,
+      exampleTargetUrl: `${hubHost}/security/findings?q=SEC-7&focus=0`,
       description: "Hub security finding, by search.",
     },
     {
@@ -158,7 +158,10 @@ function makeShortcutRedirect(
 /** The page for a reference, on this tailnet when a first-party app serves it. */
 function entityLocation(ref: EntityRef, tailnetDomain: string): string {
   const { app, path, url } = entityRefPage(ref);
-  return app === null ? url : `https://${app}.${tailnetDomain}${path}`;
+  if (app === null) return url;
+  // An app's key is not always its host name: `ciCache` is `ci-cache`.
+  const [host = app] = new URL(url).hostname.split(".", 1);
+  return `https://${host}.${tailnetDomain}${path}`;
 }
 
 function resolveGithubShortcut(
