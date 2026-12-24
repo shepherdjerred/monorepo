@@ -28,7 +28,7 @@
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts",
     "test:extended": "bun ../../scripts/ci/run-ci-test.ts --tier extended",
     "typecheck": "bun --no-install run tsrs --noEmit",
-    "lint": "oxlint-run . --max-warnings=0",
+    "lint": "oxlint-run . --max-warnings=0 && check-architecture",
     "test:browser": "bun --no-install --bun vitest --config vitest.browser.config.ts run"
   },
   "dependencies": {
@@ -47,6 +47,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@shepherdjerred/architecture": "workspace:*",
     "@shepherdjerred/console-client": "workspace:*",
     "@shepherdjerred/console-ui": "workspace:*",
     "@shepherdjerred/loaded": "workspace:*",

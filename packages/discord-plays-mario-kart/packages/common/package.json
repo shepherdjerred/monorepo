@@ -10,7 +10,7 @@
     "build": "bun --no-install run build:runtime && bunx --no-install @typescript/native -p tsconfig.build.json",
     "build:runtime": "bun --no-install build src/index.ts --outdir dist --target browser --packages external",
     "watch": "bunx --no-install @typescript/native --watch",
-    "lint": "oxlint-run .",
+    "lint": "oxlint-run . && check-architecture",
     "lint:fix": "oxlint-run . --fix"
   },
   "dependencies": {
@@ -18,6 +18,7 @@
     "@shepherdjerred/discord-plays-core": "workspace:*"
   },
   "devDependencies": {
+    "@shepherdjerred/architecture": "workspace:*",
     "@shepherdjerred/oxlint-config": "workspace:*",
     "@types/node": "^26.1.1",
     "typescript": "^6.0.3",

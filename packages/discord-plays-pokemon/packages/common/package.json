@@ -7,7 +7,7 @@
     "typecheck": "bun --no-install run tsrs --noEmit",
     "build": "bunx --no-install @typescript/native",
     "watch": "bunx --no-install @typescript/native --watch",
-    "lint": "oxlint-run .",
+    "lint": "oxlint-run . && check-architecture",
     "lint:fix": "oxlint-run . --fix"
   },
   "dependencies": {
@@ -15,6 +15,7 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@shepherdjerred/architecture": "workspace:*",
     "@shepherdjerred/oxlint-config": "workspace:*",
     "@types/node": "^26.1.1",
     "typescript": "^6.0.3",

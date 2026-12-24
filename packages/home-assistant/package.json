@@ -42,7 +42,7 @@
   "scripts": {
     "build": "PATH=node_modules/@typescript/native/bin:$PATH tsc -p tsconfig.build.json",
     "typecheck": "bun --no-install run tsrs --noEmit",
-    "lint": "oxlint-run .",
+    "lint": "oxlint-run . && check-architecture",
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run",
     "prepublishOnly": "bun run build",
     "publish:npm": "bun ../../scripts/release/publish-npm.ts .",
@@ -52,6 +52,7 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@shepherdjerred/architecture": "workspace:*",
     "@shepherdjerred/oxlint-config": "workspace:*",
     "@tsconfig/node-lts": "^24.0.0",
     "@tsconfig/recommended": "^1.0.13",

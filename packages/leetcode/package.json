@@ -10,7 +10,7 @@
     "build:db": "bun run src/build-db.ts",
     "build:search": "bun run src/build-search-index.ts",
     "search": "bun run src/search.ts",
-    "lint": "oxlint-run .",
+    "lint": "oxlint-run . && check-architecture",
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run",
     "typecheck": "bun --no-install run tsrs --noEmit",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts"
@@ -19,6 +19,7 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@shepherdjerred/architecture": "workspace:*",
     "@shepherdjerred/oxlint-config": "workspace:*",
     "@types/bun": "1.4.5",
     "typescript": "^6.0.3",

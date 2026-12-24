@@ -22,7 +22,7 @@
     "#src/*": "./src/*"
   },
   "scripts": {
-    "lint": "oxlint-run . --no-astro-check",
+    "lint": "oxlint-run . --no-astro-check && check-architecture",
     "build": "PATH=node_modules/@typescript/native/bin:$PATH tsc",
     "build:runtime": "bun build src/index.ts src/types.ts src/util.ts src/extract.ts --outdir dist --target node --packages external",
     "watch": "PATH=node_modules/@typescript/native/bin:$PATH tsc -w",
@@ -69,6 +69,7 @@
   },
   "devDependencies": {
     "@fontsource/roboto": "^5.2.10",
+    "@shepherdjerred/architecture": "workspace:*",
     "@shepherdjerred/oxlint-config": "workspace:*",
     "@tsconfig/node24": "^24.0.4",
     "@tsconfig/strictest": "^2.0.8",
