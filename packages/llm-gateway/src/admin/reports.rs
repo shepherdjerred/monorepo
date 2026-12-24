@@ -1,6 +1,7 @@
 //! Read-only reports, and the fleet heartbeat that feeds one of them.
 
 use super::AdminState;
+use super::batch::verify_service_token;
 use crate::admin_usage::{NEXT_CURSOR_HEADER, TraceQueryParams};
 use crate::reports::fleet::Heartbeat;
 use crate::reports::sessions::SessionCursor;
@@ -9,12 +10,16 @@ use crate::reports::{Reports, Window};
 use crate::reverse_proxy::error_response;
 use crate::types::{GatewayError, TurnFilter};
 use axum::Json;
-use axum::extract::{Path, Query, State};
+use axum::extract::{Path, Query, Request, State};
 use axum::http::StatusCode;
+use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use chrono::{DateTime, Duration, Utc};
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
+
+/// Room for the longest heartbeat that `Heartbeat::check` accepts.
+pub(super) const HEARTBEAT_BODY_LIMIT_BYTES: usize = 16 * 1024;
 
 #[derive(Debug, Clone, Deserialize)]
 pub(crate) struct ReportParams {
@@ -176,6 +181,19 @@ pub(super) async fn catalog(State(state): State<Arc<AdminState>>) -> Response {
 pub(super) async fn check_budget_totals(State(state): State<Arc<AdminState>>) -> Response {
     let check = async { state.reports()?.check_budget_totals().await };
     respond(check.await)
+}
+
+/// Accepts only the token that workstations hold, before the body is read.
+pub(super) async fn require_heartbeat_token(
+    State(state): State<Arc<AdminState>>,
+    request: Request,
+    next: Next,
+) -> Response {
+    let token = state.config.fleet_heartbeat_token.as_deref();
+    match verify_service_token(request.headers(), token, "fleet heartbeat") {
+        Ok(()) => next.run(request).await,
+        Err(err) => error_response(&err),
+    }
 }
 
 pub(super) async fn heartbeat(

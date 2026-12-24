@@ -276,10 +276,12 @@ test("each gateway token comes from an item of its own", () => {
     itemOf("ADMIN_TOKEN"),
     itemOf("LLM_GATEWAY_BATCH_RECONCILE_TOKEN"),
     itemOf("LLM_GATEWAY_BILLING_INGEST_TOKEN"),
+    itemOf("LLM_GATEWAY_FLEET_HEARTBEAT_TOKEN"),
   ];
   expect(items).toEqual([
     expect.stringMatching(/\/llm-gateway-admin-token$/u),
     expect.stringMatching(/\/llm-gateway-batch-reconciliation$/u),
     expect.stringMatching(/\/llm-gateway-billing-ingest$/u),
+    expect.stringMatching(/\/llm-gateway-fleet-heartbeat$/u),
   ]);
 });

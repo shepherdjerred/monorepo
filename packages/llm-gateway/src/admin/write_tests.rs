@@ -52,10 +52,21 @@ impl Admin {
         path: &str,
         body: Value,
     ) -> TestResult<(u16, http::HeaderMap, Value)> {
+        let uri = format!("/admin/v1{path}");
+        self.request(method, &uri, "super-secret-admin", body).await
+    }
+
+    pub(super) async fn request(
+        &self,
+        method: &str,
+        uri: &str,
+        token: &str,
+        body: Value,
+    ) -> TestResult<(u16, http::HeaderMap, Value)> {
         let request = axum::http::Request::builder()
             .method(method)
-            .uri(format!("/admin/v1{path}"))
-            .header("authorization", "Bearer super-secret-admin")
+            .uri(uri)
+            .header("authorization", format!("Bearer {token}"))
             .header(CONTENT_TYPE, "application/json")
             .body(if body.is_null() {
                 Body::empty()

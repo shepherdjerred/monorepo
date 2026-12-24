@@ -9,6 +9,7 @@ pub(crate) fn test_admin_config() -> GatewayConfig {
     let mut config = GatewayConfig::test_default("super-secret-admin", "llm-gateway-admin-test");
     config.batch_reconcile_token = Some("test-batch-reconcile".to_owned());
     config.billing_ingest_token = Some("test-billing-ingest".to_owned());
+    config.fleet_heartbeat_token = Some("test-fleet-heartbeat".to_owned());
     config
 }
 
@@ -300,6 +301,8 @@ async fn service_credentials_grant_only_their_own_route() -> Result<(), Box<dyn 
     let scoped = "/internal/v1/anthropic-batches/reconcile";
     let bills = "/internal/v1/billing/reconcile";
     let backfill = "/internal/v1/spend/backfill";
+    let beats = "/internal/v1/fleet/heartbeat";
+    let own = "test-fleet-heartbeat";
     let refused = StatusCode::UNAUTHORIZED;
     let past_token = StatusCode::UNSUPPORTED_MEDIA_TYPE;
     for (verb, url, token, expected) in [
@@ -325,7 +328,21 @@ async fn service_credentials_grant_only_their_own_route() -> Result<(), Box<dyn 
         ("POST", bills, "test-batch-reconcile", refused),
         ("POST", backfill, "test-billing-ingest", refused),
         ("GET", "/admin/v1/keys", "test-billing-ingest", refused),
+        ("POST", beats, "super-secret-admin", refused),
+        ("POST", beats, "test-batch-reconcile", refused),
+        ("POST", beats, "test-billing-ingest", refused),
+        ("POST", scoped, own, refused),
+        ("POST", bills, own, refused),
+        ("POST", backfill, own, refused),
+        // The admin API lost its own heartbeat route.
+        (
+            "POST",
+            "/admin/v1/fleet/heartbeat",
+            "super-secret-admin",
+            StatusCode::NOT_FOUND,
+        ),
         // Past the token, an empty body is the next thing wrong.
+        ("POST", beats, own, past_token),
         ("POST", bills, "test-billing-ingest", past_token),
         ("POST", backfill, "test-batch-reconcile", past_token),
     ] {

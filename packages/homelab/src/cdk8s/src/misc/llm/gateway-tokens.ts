@@ -10,6 +10,8 @@ const TOKENS = {
   LLM_GATEWAY_BATCH_RECONCILE_TOKEN: "llm-gateway-batch-reconciliation",
   /** Provider bills. */
   LLM_GATEWAY_BILLING_INGEST_TOKEN: "llm-gateway-billing-ingest",
+  /** Workstation heartbeats. Toolkit holds this one, so it must grant nothing else. */
+  LLM_GATEWAY_FLEET_HEARTBEAT_TOKEN: "llm-gateway-fleet-heartbeat",
 };
 
 /**
@@ -50,6 +52,11 @@ export function llmGatewayServerTokens(
       scope,
       "llm-gateway-billing-ingest",
       "LLM_GATEWAY_BILLING_INGEST_TOKEN",
+    ),
+    LLM_GATEWAY_FLEET_HEARTBEAT_TOKEN: llmGatewayToken(
+      scope,
+      "llm-gateway-fleet-heartbeat",
+      "LLM_GATEWAY_FLEET_HEARTBEAT_TOKEN",
     ),
   };
 }
