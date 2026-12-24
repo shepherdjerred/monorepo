@@ -101,6 +101,21 @@ function createWebCatalog(
   });
 }
 
+function createSportsBrowser(config: ReturnType<typeof loadConfig>) {
+  return config.browser.baseUrl === undefined
+    ? new PinchtabSportsBrowser({
+        baseUrl:
+          config.pinchtab.baseUrl ??
+          "http://pinchtab.pinchtab.svc.cluster.local:9867",
+        token: config.pinchtab.token,
+      })
+    : new PinchtabSportsBrowser({
+        baseUrl: config.browser.baseUrl,
+        token: config.browser.token,
+        protocol: "first-party",
+      });
+}
+
 async function main(): Promise<void> {
   // Initialize before anything else so early failures are captured.
   const bugsink = initializeBugsink();
@@ -200,12 +215,7 @@ async function main(): Promise<void> {
     searchYoutube: (query, signal, limit) =>
       searchYoutube(config, query, signal, limit),
   });
-  const sportsBrowser = new PinchtabSportsBrowser({
-    baseUrl:
-      config.pinchtab.baseUrl ??
-      "http://pinchtab.pinchtab.svc.cluster.local:9867",
-    token: config.pinchtab.token,
-  });
+  const sportsBrowser = createSportsBrowser(config);
   const lol = new LolEsportsClient();
   const sports = new SportsService(sportsBrowser, lol);
   let schedules: LolPlaybackSchedules | undefined;

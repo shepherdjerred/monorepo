@@ -33,6 +33,10 @@ import {
  */
 export const BROWSER_ACTIVE = false;
 
+export function isBrowserActive(): boolean {
+  return BROWSER_ACTIVE;
+}
+
 /** 1Password item in Homelab (Kubernetes) holding scoped BROWSER_TOKEN_* values. */
 export const BROWSER_VAULT_ITEM = "browser";
 

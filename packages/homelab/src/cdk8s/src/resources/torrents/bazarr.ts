@@ -22,7 +22,14 @@ import {
   tcp,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
-import { PINCHTAB_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
+import {
+  BROWSER_ENDPOINT,
+  PINCHTAB_ENDPOINT,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
+import {
+  BROWSER_VAULT_ITEM,
+  isBrowserActive,
+} from "@shepherdjerred/homelab/cdk8s/src/resources/browser/index.ts";
 
 const providerSource = await Bun.file(
   new URL("../../../config/bazarr/subhd.py", import.meta.url),
@@ -106,6 +113,11 @@ export function createBazarrDeployment(
         "t2dgtdx47yd2gegad6zeelzylu",
         { name: "bazarr-pinchtab-token" },
       );
+      const browserTokenItem = isBrowserActive()
+        ? onePasswordSecret(chart, "bazarr-browser-1p", BROWSER_VAULT_ITEM, {
+            name: "bazarr-browser-token",
+          })
+        : undefined;
       return {
         init: [
           {
@@ -148,6 +160,20 @@ export function createBazarrDeployment(
             ),
             key: "PINCHTAB_TOKEN",
           }),
+          ...(browserTokenItem === undefined
+            ? {}
+            : {
+                SUBHD_BROWSER_URL: EnvValue.fromValue(BROWSER_ENDPOINT.url),
+                SUBHD_BROWSER_PROFILE: EnvValue.fromValue("subhd"),
+                SUBHD_BROWSER_TOKEN: EnvValue.fromSecretValue({
+                  secret: Secret.fromSecretName(
+                    chart,
+                    "bazarr-browser-secret",
+                    browserTokenItem.name,
+                  ),
+                  key: "BROWSER_TOKEN_BAZARR",
+                }),
+              }),
         },
         volumeMounts: MOUNTED_PROVIDERS.map((provider) => ({
           path: `${PROVIDER_DIRECTORY}/${provider}`,
@@ -184,11 +210,19 @@ export function createBazarrDeployment(
         name: "bazarr-egress-netpol",
         selects: "app",
         egress: mediaAppEgress([
-          // SubHD's provider drives a PinchTab browser.
+          // SubHD's provider drives a PinchTab or first-party browser.
           {
             to: [PINCHTAB_ENDPOINT.namespacePeer()],
             ports: [PINCHTAB_ENDPOINT.tcp()],
           },
+          ...(isBrowserActive()
+            ? [
+                {
+                  to: [BROWSER_ENDPOINT.namespacePeer()],
+                  ports: [BROWSER_ENDPOINT.tcp()],
+                },
+              ]
+            : []),
           // Bazarr signs in to Plex with OAuth and uses the server URL
           // plex.tv returns: the home WAN address's `plex.direct` name, which
           // hairpins back to Plex. The WAN address is dynamic, so the rule

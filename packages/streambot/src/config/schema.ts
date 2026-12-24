@@ -165,6 +165,13 @@ export const ConfigSchema = z.strictObject({
       token: z.string().min(1).optional(),
     })
     .default({}),
+  /** First-party browser service bootstrap/credential config (preferred when set). */
+  browser: z
+    .strictObject({
+      baseUrl: z.url().optional(),
+      token: z.string().min(1).optional(),
+    })
+    .default({}),
   library: z.strictObject({
     /** Writable directory scanned for ad-hoc videos. */
     videosDir: z.string().min(1),

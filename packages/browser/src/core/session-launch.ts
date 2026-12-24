@@ -21,8 +21,9 @@ export function assertScopeOwnsSession(
   session: ManagedSession,
   action: "access" | "revoke",
 ): void {
-  if (session.scope === "hub" && session.profileName !== null) {
-    // An operator started this profile from Hub for the scopes that may use it.
+  if (session.profileName !== null) {
+    // A persistent profile runs once and is shared by every scope that may use
+    // it: Bazarr and Media both drive "subhd", and Hub may start either.
     assertAllowedProfile(scope, session.profileName);
     return;
   }

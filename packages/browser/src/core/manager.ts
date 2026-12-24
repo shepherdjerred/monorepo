@@ -195,6 +195,8 @@ export class BrowserManager {
 
   async openTab(scope: Wire.ScopeName, input: Wire.OpenTabInput) {
     assertScopeCapability(scope, "browse", this.capabilityOverrides);
+    if (input.initScript !== undefined)
+      assertScopeCapability(scope, "addInitScript", this.capabilityOverrides);
     this.onActivity?.();
     const session = await this.pool.resolveForOpen(scope, input);
     return openManagedTab({
@@ -210,7 +212,6 @@ export class BrowserManager {
       },
     });
   }
-
   listTabs(
     scope: Wire.ScopeName,
     filter?: {
@@ -225,7 +226,6 @@ export class BrowserManager {
       filter,
     });
   }
-
   closeTab(scope: Wire.ScopeName, tabId: string): Promise<boolean> {
     return closeManagedTab({
       scope,
@@ -275,6 +275,7 @@ export class BrowserManager {
   snapshot(s: Wire.ScopeName, i: Wire.SnapshotInput) {
     const { tab, session } = this.getOwnedTab(s, i.tabId);
     return TA.buildTabSnapshot({
+      adapter: this.adapter,
       tab,
       input: i,
       idpiMode: this.idpiMode,

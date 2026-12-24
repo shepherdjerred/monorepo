@@ -10,7 +10,10 @@
       "runner": "vitest",
       "name": "chromium-integration",
       "tier": "extended",
-      "args": ["test/chromium.integration.test.ts"]
+      "args": [
+        "test/chromium.integration.test.ts",
+        "test/rest-consumers.integration.test.ts"
+      ]
     }
   ]
 }

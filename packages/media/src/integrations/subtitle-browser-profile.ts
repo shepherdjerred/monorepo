@@ -22,9 +22,16 @@ const connection = z.object({
   token: z.string().min(1).max(16_384),
 });
 const profileId = z.string().regex(/^prof_[a-f\d]{8}$/u);
+const firstPartyProfileName = z.string().regex(/^[a-zA-Z0-9][\w.-]{0,63}$/u);
 export const SubtitleBrowserCredentialSchema = z.union([
   connection.extend({ instanceId: z.string().min(1).max(16_384) }).strict(),
   connection.extend({ profileId }).strict(),
+  connection
+    .extend({
+      protocol: z.literal("first-party"),
+      profileName: firstPartyProfileName,
+    })
+    .strict(),
 ]);
 export type SubtitleBrowserCredential = z.infer<
   typeof SubtitleBrowserCredentialSchema
@@ -141,6 +148,19 @@ export async function resolveSubtitleBrowserInstance(
     );
     return await json(response, Service);
   };
+  if ("protocol" in credential) {
+    const started = z
+      .object({ id: z.string().min(1) })
+      .safeParse(
+        await call(
+          `v1/profiles/${encodeURIComponent(credential.profileName)}/start`,
+          { headed: false, extensions: true },
+        ),
+      );
+    if (!started.success)
+      throw new IntegrationError(Service, "invalid-response");
+    return started.data.id;
+  }
   const findInstance = async () => {
     const instances = InstanceList.safeParse(await call("instances"));
     if (!instances.success)
@@ -162,4 +182,17 @@ export async function resolveSubtitleBrowserInstance(
       ? await startProfile(credential.profileId, call)
       : { expectedId: initial.id };
   return await waitForRunningInstance(findInstance, receipt, startupSignal);
+}
+
+export function parseOpenedSubtitleTabId(raw: unknown): string {
+  const parsed = z
+    .object({
+      tabId: z.string().min(1).optional(),
+      id: z.string().min(1).optional(),
+    })
+    .parse(raw);
+  const tabId = parsed.tabId ?? parsed.id;
+  if (tabId === undefined)
+    throw new IntegrationError(Service, "invalid-response");
+  return tabId;
 }

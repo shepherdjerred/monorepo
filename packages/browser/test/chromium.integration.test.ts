@@ -33,7 +33,9 @@ describe("BrowserManager real Chromium integration", () => {
     <button id="btn" onclick="document.querySelector('#out').textContent='clicked'">Submit</button>
     <input aria-label="Username" id="user" />
     <div id="out">idle</div>
+    <div id="init-seen"></div>
   </main>
+  <script>document.querySelector('#init-seen').textContent = window.__earlyInitRan || 'missing';</script>
 </body>
 </html>`);
     });
@@ -162,4 +164,32 @@ describe("BrowserManager real Chromium integration", () => {
     const status = await manager.status("local");
     expect(status.sessions).toHaveLength(0);
   }, 60_000);
+
+  it("executes openTab initScript before page scripts on initial navigation (AI-374)", async () => {
+    const session = await manager.createSession("temporal", {
+      engine: "chromium",
+      extensions: false,
+      headed: false,
+      humanize: false,
+      recordVideo: false,
+    });
+    const tab = await manager.openTab("temporal", {
+      sessionId: session.id,
+      url: `${baseUrl}/turnstile-race`,
+      initScript: "window.__earlyInitRan = 'before-page-scripts';",
+      waitUntil: "domcontentloaded",
+      timeoutMs: 15_000,
+    });
+    const observed = await manager.evaluate("temporal", {
+      tabId: tab.id,
+      expression:
+        "({ prop: window.__earlyInitRan, dom: document.querySelector('#init-seen')?.textContent })",
+      timeoutMs: 5000,
+    });
+    expect(observed.result).toEqual({
+      prop: "before-page-scripts",
+      dom: "before-page-scripts",
+    });
+    await manager.revokeSession("temporal", session.id);
+  }, 30_000);
 });

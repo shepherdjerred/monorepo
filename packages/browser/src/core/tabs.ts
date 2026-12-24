@@ -177,6 +177,9 @@ export async function openManagedTab(options: {
     page,
     tabs: options.tabs,
   });
+  if (options.input.initScript !== undefined) {
+    await page.addInitScript(options.input.initScript);
+  }
   if (options.input.url !== undefined) {
     try {
       await page.goto(options.input.url, {

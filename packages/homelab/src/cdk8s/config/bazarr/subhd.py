@@ -277,13 +277,15 @@ class SubhdProvider(Provider):
     def __init__(self) -> None:
         self.session: HttpSession | None = None
         self.browser: HttpSession | None = None
-        self.browser_url = os.environ.get("SUBHD_PINCHTAB_URL", "").rstrip("/")
-        self.profile = os.environ.get("SUBHD_PINCHTAB_PROFILE", "subhd")
+        fp = os.environ.get("SUBHD_BROWSER_URL", "").rstrip("/")
+        self._first_party = bool(fp)
+        self.browser_url = fp or os.environ.get("SUBHD_PINCHTAB_URL", "").rstrip("/")
+        self.profile = os.environ.get("SUBHD_BROWSER_PROFILE") or os.environ.get("SUBHD_PINCHTAB_PROFILE", "subhd")
 
     def initialize(self) -> None:
-        token = os.environ.get("SUBHD_PINCHTAB_TOKEN")
+        token = os.environ.get("SUBHD_BROWSER_TOKEN" if self._first_party else "SUBHD_PINCHTAB_TOKEN")
         if not self.browser_url or not token:
-            raise ConfigurationError("subhd: PinchTab endpoint and token are required")
+            raise ConfigurationError("subhd: browser endpoint and token are required")
         self.session = HttpSession()
         self.session.headers.update({"User-Agent": "Mozilla/5.0", "Accept-Language": "zh-CN,zh;q=0.9"})
         # Never share the credential-bearing session with a public site.
@@ -322,10 +324,32 @@ class SubhdProvider(Provider):
             response.raise_for_status()
             return response.json()
         except (RequestException, ValueError):
-            # Response bodies and exception URLs can contain sensitive data.
             raise APIThrottled("subhd: browser request failed; inspect browser health or human handoff") from None
 
+    def _tab_path(self, tab: str, suffix: str) -> str:
+        return ("/v1/tabs/" if self._first_party else "/tabs/") + tab + suffix
+
+    def _eval(self, tab: str, expression: str, await_promise: bool = False) -> object:
+        body: dict[str, object] = {"expression": expression}
+        if await_promise and not self._first_party:
+            body["awaitPromise"] = True
+        payload = self.browser_request("POST", self._tab_path(tab, "/evaluate"), body)
+        return payload.get("result") if isinstance(payload, dict) else None
+
+    def _instances(self) -> list[dict[str, object]]:
+        items = self.browser_request("GET", "/instances")
+        if not isinstance(items, list):
+            raise APIThrottled("subhd: invalid instance response")
+        return [i for i in items if isinstance(i, dict)]
+
     def browser_instance(self) -> str:
+        if self._first_party:
+            path = "/v1/profiles/" + quote(self.profile, safe="") + "/start"
+            session = self.browser_request("POST", path, {"headed": False, "extensions": True})
+            sid = session.get("id") if isinstance(session, dict) else None
+            if not isinstance(sid, str) or not sid:
+                raise APIThrottled("subhd: invalid first-party browser session identity")
+            return sid
         profiles = self.browser_request("GET", "/profiles")
         if not isinstance(profiles, list):
             raise APIThrottled("subhd: invalid profile response")
@@ -334,28 +358,16 @@ class SubhdProvider(Provider):
             profile = self.browser_request("POST", "/profiles", {"name": self.profile})
         if not isinstance(profile, dict) or not isinstance(profile.get("id"), str):
             raise APIThrottled("subhd: invalid profile identity")
-        instances = self.browser_request("GET", "/instances")
-        if not isinstance(instances, list):
-            raise APIThrottled("subhd: invalid instance response")
-        instance = next((i for i in instances if isinstance(i, dict) and i.get("profileId") == profile["id"]), None)
+        instance = next((i for i in self._instances() if i.get("profileId") == profile["id"]), None)
         if instance is None:
-            instance = self.browser_request(
-                "POST",
-                "/profiles/" + quote(profile["id"], safe="") + "/start",
-                {"headless": True, "securityPolicy": {"allowedDomains": ["subhd.tv", "www.subhd.tv"]}},
-            )
-        if not isinstance(instance, dict):
-            raise APIThrottled("subhd: invalid browser identity")
-        instance_id = instance.get("instanceId", instance.get("id"))
+            url = "/profiles/" + quote(profile["id"], safe="") + "/start"
+            body = {"headless": True, "securityPolicy": {"allowedDomains": ["subhd.tv", "www.subhd.tv"]}}
+            instance = self.browser_request("POST", url, body)
+        instance_id = instance.get("instanceId", instance.get("id")) if isinstance(instance, dict) else None
         if not isinstance(instance_id, str) or not instance_id:
             raise APIThrottled("subhd: invalid browser identity")
         for _ in range(15):
-            instances = self.browser_request("GET", "/instances")
-            if not isinstance(instances, list):
-                raise APIThrottled("subhd: invalid instance response")
-            state = next(
-                (i.get("status") for i in instances if isinstance(i, dict) and i.get("id") == instance_id), None
-            )
+            state = next((i.get("status") for i in self._instances() if i.get("id") == instance_id), None)
             if state == "running":
                 return instance_id
             if state != "starting":
@@ -414,18 +426,14 @@ class SubhdProvider(Provider):
         )
 
     def _wait_page(self, tab: str, path: str, prepare: bool = False) -> None:
+        expr = (
+            "({ready:document.readyState,"
+            "challenge:!!document.querySelector('#challenge-running,iframe[src*=challenges]')"
+            "||/Just a moment|下载页面已失效/.test(document.title),path:location.pathname,"
+            "prepare:!!document.querySelector('.subtitle-prepare-download')&&!!window.jQuery})"
+        )
         for _ in range(12):
-            state = self.browser_request(
-                "POST",
-                "/tabs/" + tab + "/evaluate",
-                {
-                    "expression": "({ready:document.readyState,"
-                    "challenge:!!document.querySelector('#challenge-running,iframe[src*=challenges]')"
-                    "||/Just a moment|下载页面已失效/.test(document.title),path:location.pathname,"
-                    "prepare:!!document.querySelector('.subtitle-prepare-download')&&!!window.jQuery})"
-                },
-            )
-            result = state.get("result") if isinstance(state, dict) else None
+            result = self._eval(tab, expr)
             if (
                 isinstance(result, dict)
                 and result.get("ready") == "complete"
@@ -439,20 +447,20 @@ class SubhdProvider(Provider):
 
     def authorize_download(self, subtitle: SubhdSubtitle) -> str:
         instance = self.browser_instance()
-        opened = self.browser_request(
-            "POST",
-            "/instances/" + quote(instance, safe="") + "/tabs/open",
-            {"url": self.server_url + "/a/" + subtitle.sid},
+        open_url = self.server_url + "/a/" + subtitle.sid
+        open_path = "/v1/tabs/open" if self._first_party else "/instances/" + quote(instance, safe="") + "/tabs/open"
+        open_body: dict[str, object] = (
+            {"sessionId": instance, "url": open_url} if self._first_party else {"url": open_url}
         )
-        if not isinstance(opened, dict) or not isinstance(opened.get("tabId"), str):
+        opened = self.browser_request("POST", open_path, open_body)
+        raw_tab = opened.get("tabId") or opened.get("id") if isinstance(opened, dict) else None
+        if not isinstance(raw_tab, str) or not raw_tab:
             raise APIThrottled("subhd: invalid browser tab response")
-        tab = quote(opened["tabId"], safe="")
+        tab = quote(raw_tab, safe="")
         try:
             self._wait_page(tab, "/a/" + subtitle.sid, prepare=True)
             self._pace()
-            # This is the detail page's own prepare-download flow. The ticket
-            # remains in the browser. Defer navigation briefly so the evaluate
-            # response resolves before its JavaScript context is replaced.
+            # Defer navigation briefly so evaluate resolves before its context is replaced.
             prepare_expression = (
                 "(async()=>{const r=await fetch('/api/sub/prepare-download',{method:'POST',"
                 "headers:{'Content-Type':'application/json','X-Requested-With':'XMLHttpRequest'},"
@@ -465,10 +473,7 @@ class SubhdProvider(Provider):
                 + json.dumps("/down/" + subtitle.sid)
                 + ")return {prepared:false};setTimeout(()=>location.assign(target.href),100);return {prepared:true}})()"
             )
-            prepared = self.browser_request(
-                "POST", "/tabs/" + tab + "/evaluate", {"expression": prepare_expression, "awaitPromise": True}
-            )
-            result = prepared.get("result") if isinstance(prepared, dict) else None
+            result = self._eval(tab, prepare_expression, await_promise=True)
             if not isinstance(result, dict) or result.get("prepared") is not True:
                 raise APIThrottled("subhd: download preparation failed; source may be unavailable")
             self._wait_page(tab, "/down/" + subtitle.sid)
@@ -479,17 +484,13 @@ class SubhdProvider(Provider):
                 + json.dumps(subtitle.sid)
                 + "})});if(!r.ok)return {success:false};return await r.json()})()"
             )
-            payload = self.browser_request(
-                "POST", "/tabs/" + tab + "/evaluate", {"expression": expression, "awaitPromise": True}
-            )
-            result = payload.get("result") if isinstance(payload, dict) else None
+            result = self._eval(tab, expression, await_promise=True)
             if not isinstance(result, dict) or result.get("success") is not True:
                 raise APIThrottled("subhd: download authorization failed; human intervention may be required")
             return validate_cdn_url(result.get("url"))
         finally:
-            # Cleanup errors are visible, but must not reveal response bodies.
             try:
-                self.browser_request("POST", "/tabs/" + tab + "/close", {})
+                self.browser_request("POST", self._tab_path(tab, "/close"), {})
             except APIThrottled:
                 logger.warning("subhd: browser tab cleanup failed")
 
@@ -501,8 +502,6 @@ class SubhdProvider(Provider):
             url = self.authorize_download(subtitle)
             self._pace()
             try:
-                # Validate each redirect before issuing a request. No arbitrary
-                # hosts, auth headers, exported browser cookies, or large bodies.
                 for _ in range(3):
                     with self.session.get(url, timeout=30, stream=True, allow_redirects=False) as response:
                         if response.is_redirect:

@@ -79,6 +79,9 @@ export async function evaluateOnTab(options: {
   const target = activeTarget(options.tab);
   const result: unknown = await target.evaluate(
     `(async () => (${options.input.expression}))()`,
+    undefined,
+    undefined,
+    false,
   );
   const guarded = applyIdpiGuard({
     content: "",

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import type { FetchTransport } from "./http.ts";
 import { PinchTabSubtitleBrowser } from "./browser-subtitles.ts";
 import { SubtitleBrowserCredentialSchema } from "./subtitle-browser-profile.ts";
 
@@ -208,5 +209,39 @@ describe("SubHD PinchTab profile", () => {
     );
     await browser.close("owned-tab");
     expect(transport).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("SubHD first-party browser profile", () => {
+  it("supports the first-party browser /v1/* protocol when configured", async () => {
+    const calls: string[] = [];
+    const transport: FetchTransport = async (url, init) => {
+      calls.push(`${init.method ?? "GET"} ${url.pathname}`);
+      if (url.pathname === "/v1/profiles/subhd/start") {
+        return Response.json({ id: "sess_1" });
+      }
+      if (url.pathname === "/v1/tabs/open") {
+        return Response.json({ id: "tab_1", tabId: "tab_1" });
+      }
+      if (url.pathname === "/v1/tabs/tab_1/close") {
+        return Response.json({ closed: true });
+      }
+      return Response.json({});
+    };
+    const credential = SubtitleBrowserCredentialSchema.parse({
+      baseUrl: "http://browser.browser.svc.cluster.local:7490",
+      token: "tok-media",
+      protocol: "first-party",
+      profileName: "subhd",
+    });
+    const browser = new PinchTabSubtitleBrowser(credential, transport);
+    const tabId = await browser.openSubhd("abc123");
+    expect(tabId).toBe("tab_1");
+    await browser.close(tabId);
+    expect(calls).toEqual([
+      "POST /v1/profiles/subhd/start",
+      "POST /v1/tabs/open",
+      "POST /v1/tabs/tab_1/close",
+    ]);
   });
 });
