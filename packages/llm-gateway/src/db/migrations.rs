@@ -1,10 +1,28 @@
-use sqlx::migrate::{Migration, MigrationSource, MigrationType};
+use crate::types::GatewayError;
+use sqlx::PgPool;
+use sqlx::migrate::{Migration, MigrationSource, MigrationType, Migrator};
 use std::borrow::Cow;
 use std::future::Future;
 use std::pin::Pin;
 
+/// Apply this release's embedded migrations.
+///
+/// Migrations are additive, so a pod on the previous release must still start after a newer release
+/// has migrated the database: during a rolling deploy, or after a rollback. Checksums of the
+/// migrations this release does know are still verified.
+pub(super) async fn run(pool: &PgPool) -> Result<(), GatewayError> {
+    let mut migrator = Migrator::new(EmbeddedMigrations)
+        .await
+        .map_err(|err| GatewayError::Storage(format!("postgres migrator init failed: {err}")))?;
+    migrator.set_ignore_missing(true);
+    migrator
+        .run(pool)
+        .await
+        .map_err(|err| GatewayError::Storage(format!("postgres migration failed: {err}")))
+}
+
 #[derive(Debug)]
-pub(super) struct EmbeddedMigrations;
+struct EmbeddedMigrations;
 
 impl MigrationSource<'static> for EmbeddedMigrations {
     fn resolve(

@@ -13,7 +13,6 @@ use crate::types::{
 };
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-use sqlx::migrate::Migrator;
 use sqlx::postgres::{PgPoolOptions, PgRow};
 use sqlx::types::Json;
 use sqlx::{PgPool, Row};
@@ -22,7 +21,9 @@ use tokio::sync::RwLock;
 use uuid::Uuid;
 
 mod migrations;
-use migrations::EmbeddedMigrations;
+
+#[cfg(all(test, feature = "postgres-tests"))]
+mod newer_migration_tests;
 
 /// PostgreSQL-backed implementation of [`GatewayStore`] using runtime `sqlx` queries.
 #[derive(Debug, Clone)]
@@ -45,13 +46,7 @@ impl PostgresStore {
             .await
             .map_err(|err| GatewayError::Storage(format!("postgres connect failed: {err}")))?;
 
-        let migrator = Migrator::new(EmbeddedMigrations).await.map_err(|err| {
-            GatewayError::Storage(format!("postgres migrator init failed: {err}"))
-        })?;
-        migrator
-            .run(&pool)
-            .await
-            .map_err(|err| GatewayError::Storage(format!("postgres migration failed: {err}")))?;
+        migrations::run(&pool).await?;
 
         Ok(Self { pool })
     }
