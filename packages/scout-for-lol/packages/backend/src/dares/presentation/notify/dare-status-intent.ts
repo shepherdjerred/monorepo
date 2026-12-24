@@ -16,6 +16,7 @@ import {
   DiscordAccountIdSchema,
   DiscordChannelIdSchema,
   DiscordGuildIdSchema,
+  type DiscordGuildId,
 } from "@scout-for-lol/data";
 import {
   NotificationIntentKeySchema,
@@ -79,7 +80,7 @@ export async function mintDareStatusIntents(
   }
 
   const dare = await db.dare.findUniqueOrThrow({
-    where: { id: input.dareId },
+    where: { id: input.dareId, serverId: input.serverId },
     select: {
       serverId: true,
       challengerDiscordId: true,
@@ -178,6 +179,7 @@ export async function mintDareResultIntent(
   db: Db,
   input: {
     dareId: number;
+    serverId: DiscordGuildId;
     revision: number;
     result: DareResultAnnouncement;
     matchId?: RiotMatchId | undefined;
@@ -185,7 +187,7 @@ export async function mintDareResultIntent(
   },
 ): Promise<void> {
   const dare = await db.dare.findUniqueOrThrow({
-    where: { id: input.dareId },
+    where: { id: input.dareId, serverId: input.serverId },
     select: { serverId: true, channelId: true },
   });
   const key = NotificationIntentKeySchema.parse(

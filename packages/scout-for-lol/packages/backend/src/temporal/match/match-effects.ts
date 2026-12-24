@@ -1,6 +1,7 @@
 import { settleDaresWithTimeline } from "#src/dares/evaluation/dare-postmatch-timeline.ts";
 import { listDareIdsSettledByMatch } from "#src/dares/settlement/dare-settle.ts";
 import { prisma } from "#src/database/index.ts";
+import { unscopedPrisma } from "#src/database/tenancy/unscoped.ts";
 import {
   MATCH_RECEIPT_KINDS,
   progressionEvidenceCodec,
@@ -63,7 +64,7 @@ export async function settleMatchDares(input: {
         matchData: context.matchData,
         matchDataSource: context.matchDataSource,
         trackedPlayers: context.trackedPlayers,
-        prismaClient: prisma,
+        prismaClient: unscopedPrisma,
         notify: (await matchMayAnnounce(prisma, input.riotMatchId))
           ? "enqueue"
           : "withhold",
@@ -71,7 +72,7 @@ export async function settleMatchDares(input: {
       await fence.assertHeld();
       const resolvedDareIds = await listDareIdsSettledByMatch(
         input.riotMatchId,
-        prisma,
+        unscopedPrisma,
       );
       return {
         fact: await recordMatchReceipt({

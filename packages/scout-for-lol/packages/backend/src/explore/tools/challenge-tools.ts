@@ -5,10 +5,14 @@ import {
   AccountIdSchema,
   ChallengeContractV1Schema,
   DiscordGuildIdSchema,
-  type DiscordAccountId,
 } from "@scout-for-lol/data";
 import { isPolicyEnabled } from "#src/configuration/flags.ts";
 import { prisma } from "#src/database/index.ts";
+import {
+  authorizedGuildsWhere,
+  MULTI_GUILD_SERVER_ORDER,
+} from "#src/database/tenancy/prisma.ts";
+import type { AuthorizedGuildScope } from "#src/database/tenancy/scope.ts";
 import {
   previewChallengeDraft,
   validateChallengeDraft,
@@ -35,7 +39,7 @@ export async function challengeExploreEnabled(
 }
 
 export function createChallengeExploreTools(options: {
-  readonly requesterId: DiscordAccountId;
+  readonly scope: AuthorizedGuildScope;
   readonly track: ToolTracker;
 }) {
   return {
@@ -47,8 +51,10 @@ export function createChallengeExploreTools(options: {
       execute: () =>
         options.track("list_challenge_accounts", async () => {
           const players = await prisma.player.findMany({
-            where: { discordId: options.requesterId },
-            orderBy: [{ alias: "asc" }, { serverId: "asc" }],
+            where: authorizedGuildsWhere(options.scope, {
+              discordId: options.scope.userId,
+            }),
+            orderBy: [{ alias: "asc" }, ...MULTI_GUILD_SERVER_ORDER],
             include: { accounts: { orderBy: { alias: "asc" } } },
           });
           const accounts = players.flatMap((player) =>
@@ -85,7 +91,7 @@ export function createChallengeExploreTools(options: {
       execute: (input) =>
         options.track("draft_challenge_contract", async () => {
           const draft = await validateChallengeDraft(prisma, {
-            ownerDiscordId: options.requesterId,
+            ownerDiscordId: options.scope.userId,
             contract: input.contract,
             ...(input.sourceTemplateId === undefined
               ? {}
@@ -112,7 +118,7 @@ export function createChallengeExploreTools(options: {
       execute: (input) =>
         options.track("preview_challenge_draft", async () => {
           const preview = await previewChallengeDraft(prisma, {
-            ownerDiscordId: options.requesterId,
+            scope: options.scope,
             draftId: input.draftId,
             accountIds: input.accountIds,
             startAt: new Date(input.startAt),

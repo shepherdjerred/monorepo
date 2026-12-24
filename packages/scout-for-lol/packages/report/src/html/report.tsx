@@ -145,7 +145,7 @@ export function Report({ match }: { match: CompletedMatch }) {
                   .filter((p) => p.rankAfterMatch)
                   .map((player) => (
                     <div
-                      key={player.champion.riotIdGameName}
+                      key={player.playerConfig.league.leagueAccount.puuid}
                       style={{
                         display: "flex",
                         flexDirection: "column",

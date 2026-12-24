@@ -1,4 +1,5 @@
 import type { Db } from "#src/database/index.ts";
+import type { DiscordGuildId } from "@scout-for-lol/data";
 
 export function pendingDareCalloutRefresh() {
   return {
@@ -34,9 +35,15 @@ export function pendingDareCalloutRefresh() {
 export async function withholdDareCallout(
   tx: Db,
   dareId: number,
+  serverId: DiscordGuildId,
 ): Promise<void> {
   await tx.dare.updateMany({
-    where: { id: dareId, calloutRefreshPending: true, messageRef: null },
+    where: {
+      id: dareId,
+      serverId,
+      calloutRefreshPending: true,
+      messageRef: null,
+    },
     data: { calloutRefreshPending: false },
   });
 }

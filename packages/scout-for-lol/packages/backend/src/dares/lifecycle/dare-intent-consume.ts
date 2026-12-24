@@ -50,6 +50,7 @@ async function executeAction(
   tx: Db,
   input: {
     target: DareIntentTarget;
+    serverId: DiscordGuildId;
     actorDiscordId: DiscordAccountId;
     payload: DareIntentPayload;
     now: Date;
@@ -57,6 +58,7 @@ async function executeAction(
 ) {
   const common = {
     dareId: input.target.dareId,
+    serverId: input.serverId,
     revision: input.target.revision,
     actorDiscordId: input.actorDiscordId,
     now: input.now,
@@ -86,11 +88,9 @@ export async function consumeDareConfirmationIntent(
   now: Date = new Date(),
 ) {
   const intent = await dependencies.prismaClient.confirmationIntent.findUnique({
-    where: { id: input.intentId },
+    where: { id: input.intentId, serverId: input.serverId },
   });
-  // The guild is stored on the intent, so this is the same check the join
-  // through `dare.serverId` used to make.
-  if (intent?.serverId !== input.serverId) {
+  if (intent === null) {
     return { kind: "not_found" } as const;
   }
   if (intent.actorDiscordId !== input.actorDiscordId) {
@@ -124,12 +124,14 @@ export async function consumeDareConfirmationIntent(
     dependencies.prismaClient,
     {
       intentId: intent.id,
+      serverId: input.serverId,
       actorDiscordId: input.actorDiscordId,
       now,
     },
     async (tx) =>
       await executeAction(tx, {
         target,
+        serverId: input.serverId,
         actorDiscordId: input.actorDiscordId,
         payload,
         now,

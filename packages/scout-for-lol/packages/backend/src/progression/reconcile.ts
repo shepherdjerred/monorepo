@@ -1,5 +1,6 @@
 import type { ScoutStage } from "@scout-for-lol/temporal";
 import { prisma } from "#src/database/index.ts";
+import { unscopedPrisma } from "#src/database/tenancy/unscoped.ts";
 import { launchChallengeRunRecompute } from "#src/progression/challenges/launch.ts";
 import { advanceDuelEvent } from "#src/progression/duels/advancement.ts";
 import { signalDuelSeries } from "#src/progression/duels/launch.ts";
@@ -42,7 +43,7 @@ async function reconcileDuelSeries(stage: ScoutStage): Promise<void> {
   const reconciliationRequestId = crypto.randomUUID();
   let cursor: string | undefined;
   for (;;) {
-    const seriesPage = await prisma.duelSeries.findMany({
+    const seriesPage = await unscopedPrisma.duelSeries.findMany({
       where: {
         deadlineAt: { not: null },
         seriesState: {

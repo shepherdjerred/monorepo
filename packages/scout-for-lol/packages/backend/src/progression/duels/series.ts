@@ -123,7 +123,7 @@ export async function createDirectDuel(
   const series = await db.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('scout-direct-duel'), hashtext(${seriesId}))`;
     const existing = await tx.duelSeries.findUnique({
-      where: { id: seriesId },
+      where: { id: seriesId, guildId: options.guildId },
       include: {
         competitorOne: { include: { members: true } },
         competitorTwo: { include: { members: true } },

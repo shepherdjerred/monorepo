@@ -16,7 +16,7 @@
 import { Client, GatewayIntentBits } from "discord.js";
 import { afterAll, beforeEach, describe, expect, test } from "vitest";
 import type { DiscordGuildId } from "@scout-for-lol/data";
-import type { ExtendedPrismaClient } from "#src/database/index.ts";
+import type { UnscopedPrismaClient } from "#src/database/tenancy/unscoped.ts";
 import { DiscordUpstreamError } from "#src/lib/discord-rest.ts";
 import type { DiscordChannel } from "#src/lib/discord/bot-rest-schemas.ts";
 import {
@@ -121,7 +121,7 @@ const EMPTY: GuildRowCounts = {
 };
 
 function dependencies(input: {
-  db?: ExtendedPrismaClient;
+  db?: UnscopedPrismaClient;
   /** Guilds Discord confirms Scout is still in. Everything else is orphaned. */
   present?: readonly string[];
   /** Guilds whose confirmation fails outright. */
@@ -152,7 +152,7 @@ function dependencies(input: {
  */
 function faultOnPermissionErrorDelete(
   serverId: DiscordGuildId,
-): ExtendedPrismaClient {
+): UnscopedPrismaClient {
   return prisma.$extends({
     query: {
       guildPermissionError: {

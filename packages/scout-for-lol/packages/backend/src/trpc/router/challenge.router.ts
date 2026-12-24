@@ -12,6 +12,11 @@ import configuration from "#src/configuration.ts";
 import { isPolicyEnabled } from "#src/configuration/flags.ts";
 import { prisma } from "#src/database/index.ts";
 import {
+  authorizedGuildsWhere,
+  MULTI_GUILD_SERVER_ORDER,
+} from "#src/database/tenancy/prisma.ts";
+import type { AuthorizedGuildScope } from "#src/database/tenancy/scope.ts";
+import {
   assertChallengeRunsEnabled,
   challengeRunsEnabled,
 } from "#src/progression/challenges/access.ts";
@@ -76,11 +81,11 @@ function userInputError(error: unknown): never {
 }
 
 async function startRunForUser(
-  discordId: DiscordAccountId,
+  scope: AuthorizedGuildScope,
   input: StartRunInput,
 ): Promise<{ readonly runId: string; readonly revision: number }> {
   const request = await startChallengeRun(prisma, {
-    ownerDiscordId: ownerId(discordId),
+    scope,
     templateId: input.templateId,
     templateVersionId: input.templateVersionId,
     accountIds: input.accountIds,
@@ -148,10 +153,10 @@ export const challengeRouter = router({
       return await getChallengeTemplate(prisma, input.templateId);
     }),
   linkedAccounts: webProcedure.query(async ({ ctx }) => {
-    await assertChallengeRunsEnabled(ctx.user);
+    const scope = await assertChallengeRunsEnabled(ctx.user);
     const players = await prisma.player.findMany({
-      where: { discordId: ctx.user.discordId },
-      orderBy: [{ alias: "asc" }, { serverId: "asc" }],
+      where: authorizedGuildsWhere(scope, { discordId: scope.userId }),
+      orderBy: [{ alias: "asc" }, ...MULTI_GUILD_SERVER_ORDER],
       include: { accounts: { orderBy: { alias: "asc" } } },
     });
     return players.flatMap((player) =>
@@ -196,10 +201,10 @@ export const challengeRouter = router({
   previewDraft: webMutationProcedure
     .input(PreviewInputSchema)
     .mutation(async ({ ctx, input }) => {
-      await assertChallengeRunsEnabled(ctx.user);
+      const scope = await assertChallengeRunsEnabled(ctx.user);
       try {
         return await previewChallengeDraft(prisma, {
-          ownerDiscordId: ownerId(ctx.user.discordId),
+          scope,
           draftId: input.draftId,
           accountIds: input.accountIds,
           startAt: input.startAt,
@@ -225,9 +230,9 @@ export const challengeRouter = router({
   startRun: webMutationProcedure
     .input(StartRunInputSchema)
     .mutation(async ({ ctx, input }) => {
-      await assertChallengeRunsEnabled(ctx.user);
+      const scope = await assertChallengeRunsEnabled(ctx.user);
       try {
-        return await startRunForUser(ctx.user.discordId, input);
+        return await startRunForUser(scope, input);
       } catch (error) {
         return userInputError(error);
       }
@@ -235,9 +240,9 @@ export const challengeRouter = router({
   restartRun: webMutationProcedure
     .input(StartRunInputSchema)
     .mutation(async ({ ctx, input }) => {
-      await assertChallengeRunsEnabled(ctx.user);
+      const scope = await assertChallengeRunsEnabled(ctx.user);
       try {
-        return await startRunForUser(ctx.user.discordId, input);
+        return await startRunForUser(scope, input);
       } catch (error) {
         return userInputError(error);
       }
@@ -250,10 +255,10 @@ export const challengeRouter = router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      await assertChallengeRunsEnabled(ctx.user);
+      const scope = await assertChallengeRunsEnabled(ctx.user);
       try {
         const request = await changeChallengeRunAccounts(prisma, {
-          ownerDiscordId: ownerId(ctx.user.discordId),
+          scope,
           runId: input.runId,
           accountIds: input.accountIds,
           stage: configuration.environment,
@@ -271,10 +276,17 @@ export const challengeRouter = router({
   getRun: webProcedure
     .input(z.strictObject({ runId: z.uuid() }))
     .query(async ({ ctx, input }) => {
-      await assertChallengeRunsEnabled(ctx.user);
+      const scope = await assertChallengeRunsEnabled(ctx.user);
       try {
         const canManage = await assertRunVisibility(ctx.user, input.runId);
-        return { ...(await getChallengeRun(prisma, input.runId)), canManage };
+        return {
+          ...(await getChallengeRun(
+            prisma,
+            input.runId,
+            canManage ? undefined : scope,
+          )),
+          canManage,
+        };
       } catch (error) {
         return userInputError(error);
       }

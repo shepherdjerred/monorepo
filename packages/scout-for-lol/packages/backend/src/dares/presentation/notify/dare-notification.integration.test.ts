@@ -56,6 +56,7 @@ async function mint(
   await db.$transaction(async (tx) => {
     await mintDareStatusIntents(tx, {
       dareId,
+      serverId: SERVER,
       revision: 1,
       category: "progress",
       kind: "advanced",

@@ -34,7 +34,7 @@ const { prisma } = createTestDatabase("snapshots-test");
 // Test helpers
 async function createTestCompetition(criteria: CompetitionCriteria) {
   const competition = await createCompetitionFixture(prisma, { criteria });
-  return { competitionId: competition.id };
+  return { competitionId: competition.id, serverId: competition.serverId };
 }
 
 async function createTestPlayer(
@@ -55,11 +55,12 @@ async function createAndReadStartSnapshot(
   puuid: LeaguePuuid,
   criteria: CompetitionCriteria,
 ) {
-  const { competitionId } = await createTestCompetition(criteria);
+  const { competitionId, serverId } = await createTestCompetition(criteria);
   const { playerId } = await createTestPlayer(alias, puuid, "AMERICA_NORTH");
   await createSnapshot(prisma, {
     competitionId: CompetitionIdSchema.parse(competitionId),
     playerId: PlayerIdSchema.parse(playerId),
+    serverId,
     snapshotType: "START",
     criteria,
   });
@@ -90,7 +91,7 @@ describe("createSnapshot - START snapshot", () => {
       queues: ["solo"],
     };
 
-    const { competitionId } = await createTestCompetition(criteria);
+    const { competitionId, serverId } = await createTestCompetition(criteria);
     const puuid = testPuuid("test-snapshot");
     const { playerId } = await createTestPlayer(
       "TestPlayer",
@@ -106,6 +107,7 @@ describe("createSnapshot - START snapshot", () => {
       await createSnapshot(prisma, {
         competitionId: CompetitionIdSchema.parse(competitionId),
         playerId: PlayerIdSchema.parse(playerId),
+        serverId,
         snapshotType: "START",
         criteria,
       });
@@ -157,13 +159,14 @@ describe("createSnapshot - START snapshot", () => {
       queues: ["solo"],
     };
 
-    const { competitionId } = await createTestCompetition(criteria);
+    const { competitionId, serverId } = await createTestCompetition(criteria);
     const nonExistentPlayerId = 99_999;
 
     await expect(
       createSnapshot(prisma, {
         competitionId: CompetitionIdSchema.parse(competitionId),
         playerId: PlayerIdSchema.parse(nonExistentPlayerId),
+        serverId,
         snapshotType: "START",
         criteria,
       }),
@@ -176,7 +179,7 @@ describe("createSnapshot - START snapshot", () => {
       queues: ["solo"],
     };
 
-    const { competitionId } = await createTestCompetition(criteria);
+    const { competitionId, serverId } = await createTestCompetition(criteria);
 
     // Create player without accounts
     const now = new Date();
@@ -195,6 +198,7 @@ describe("createSnapshot - START snapshot", () => {
       createSnapshot(prisma, {
         competitionId: CompetitionIdSchema.parse(competitionId),
         playerId: PlayerIdSchema.parse(player.id),
+        serverId,
         snapshotType: "START",
         criteria,
       }),
@@ -214,7 +218,7 @@ describe("createSnapshot - END snapshot", () => {
       queues: ["solo"],
     };
 
-    const { competitionId } = await createTestCompetition(criteria);
+    const { competitionId, serverId } = await createTestCompetition(criteria);
     const puuid = LeaguePuuidSchema.parse("b".repeat(78));
     const { playerId } = await createTestPlayer("RankPlayer", puuid, "EU_WEST");
 
@@ -225,12 +229,14 @@ describe("createSnapshot - END snapshot", () => {
       await createSnapshot(prisma, {
         competitionId: CompetitionIdSchema.parse(competitionId),
         playerId: PlayerIdSchema.parse(playerId),
+        serverId,
         snapshotType: "START",
         criteria,
       });
       await createSnapshot(prisma, {
         competitionId: CompetitionIdSchema.parse(competitionId),
         playerId: PlayerIdSchema.parse(playerId),
+        serverId,
         snapshotType: "END",
         criteria,
       });
@@ -277,7 +283,7 @@ describe("createSnapshot - Idempotency", () => {
       queues: ["solo", "flex"],
     };
 
-    const { competitionId } = await createTestCompetition(criteria);
+    const { competitionId, serverId } = await createTestCompetition(criteria);
     const puuid = LeaguePuuidSchema.parse("c".repeat(78));
     const { playerId } = await createTestPlayer(
       "IdempotentPlayer",
@@ -292,6 +298,7 @@ describe("createSnapshot - Idempotency", () => {
       await createSnapshot(prisma, {
         competitionId: CompetitionIdSchema.parse(competitionId),
         playerId: PlayerIdSchema.parse(playerId),
+        serverId,
         snapshotType: "START",
         criteria,
       });
@@ -319,6 +326,7 @@ describe("createSnapshot - Idempotency", () => {
       await createSnapshot(prisma, {
         competitionId: CompetitionIdSchema.parse(competitionId),
         playerId: PlayerIdSchema.parse(playerId),
+        serverId,
         snapshotType: "START",
         criteria,
       });

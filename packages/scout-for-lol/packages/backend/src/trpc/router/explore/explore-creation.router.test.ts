@@ -175,15 +175,16 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
-  await db.confirmationIntent.deleteMany();
+  const testGuilds = { serverId: { in: [GUILD, OTHER_GUILD] } };
+  await db.confirmationIntent.deleteMany({ where: testGuilds });
   await db.auditLog.deleteMany();
   await db.reportScheduleOutbox.deleteMany();
-  await db.report.deleteMany();
+  await db.report.deleteMany({ where: testGuilds });
   await db.competitionParticipant.deleteMany();
-  await db.competition.deleteMany();
-  await db.subscription.deleteMany();
-  await db.account.deleteMany();
-  await db.player.deleteMany();
+  await db.competition.deleteMany({ where: testGuilds });
+  await db.subscription.deleteMany({ where: testGuilds });
+  await db.account.deleteMany({ where: testGuilds });
+  await db.player.deleteMany({ where: testGuilds });
   await db.serverPermission.deleteMany();
   clearAllRateLimits();
 
@@ -303,7 +304,7 @@ describe("explore.confirmCreationIntent — report updates", () => {
     await grant({ resource: "reports", action: "update" });
     const reportId = await seedReportForUpdate();
     const before = await db.report.findUniqueOrThrow({
-      where: { id: reportId },
+      where: { id: reportId, serverId: GUILD },
     });
     const intentId = await mintIntent(updatePayload(reportId));
 
@@ -316,7 +317,7 @@ describe("explore.confirmCreationIntent — report updates", () => {
       guildId: GUILD,
     });
     const report = await db.report.findUniqueOrThrow({
-      where: { id: reportId },
+      where: { id: reportId, serverId: GUILD },
     });
     expect(report.title).toBe("Weekly wins");
     expect(report.queryText).toContain("wins");
@@ -341,7 +342,7 @@ describe("explore.confirmCreationIntent — report updates", () => {
       caller().explore.confirmCreationIntent({ intentId }),
     ).rejects.toMatchObject({ code: "FORBIDDEN" });
     const report = await db.report.findUniqueOrThrow({
-      where: { id: reportId },
+      where: { id: reportId, serverId: GUILD },
     });
     expect(report.title).toBe("Weekly games");
   });
@@ -371,7 +372,7 @@ describe("explore.confirmCreationIntent — report updates", () => {
 
     expect(result).toMatchObject({ kind: "report_system_managed" });
     const report = await db.report.findUniqueOrThrow({
-      where: { id: reportId },
+      where: { id: reportId, serverId: GUILD },
     });
     expect(report.title).toBe("Weekly games");
   });
@@ -392,7 +393,7 @@ describe("explore.confirmCreationIntent — report updates", () => {
 
     expect(result).toMatchObject({ kind: "updated" });
     const report = await db.report.findUniqueOrThrow({
-      where: { id: reportId },
+      where: { id: reportId, serverId: GUILD },
     });
     expect(report.isEnabled).toBe(false);
     expect(report.nextScheduledRunAt).toBeNull();
@@ -649,9 +650,11 @@ describe("explore.confirmCreationIntent — authorization", () => {
     await expect(
       caller().explore.confirmCreationIntent({ intentId }),
     ).rejects.toMatchObject({ code: "FORBIDDEN" });
-    expect(await db.report.count()).toBe(0);
+    expect(await db.report.count({ where: { serverId: GUILD } })).toBe(0);
     expect(
-      await db.confirmationIntent.count({ where: { consumedAt: null } }),
+      await db.confirmationIntent.count({
+        where: { serverId: GUILD, consumedAt: null },
+      }),
     ).toBe(1);
   });
 
@@ -662,7 +665,7 @@ describe("explore.confirmCreationIntent — authorization", () => {
     await expect(
       caller().explore.confirmCreationIntent({ intentId }),
     ).rejects.toMatchObject({ code: "FORBIDDEN" });
-    expect(await db.competition.count()).toBe(0);
+    expect(await db.competition.count({ where: { serverId: GUILD } })).toBe(0);
   });
 
   test("an intent in another guild is NOT_FOUND, not FORBIDDEN", async () => {
@@ -688,7 +691,7 @@ describe("explore.confirmCreationIntent — authorization", () => {
     await expect(
       caller().explore.confirmCreationIntent({ intentId }),
     ).rejects.toMatchObject({ code: "NOT_FOUND" });
-    expect(await db.report.count()).toBe(0);
+    expect(await db.report.count({ where: { serverId: GUILD } })).toBe(0);
   });
 
   test("a dare intent cannot be confirmed through the creation procedure", async () => {
@@ -718,10 +721,10 @@ describe("explore.confirmCreationIntent — authorization", () => {
     ).rejects.toMatchObject({ code: "NOT_FOUND" });
 
     const stored = await db.confirmationIntent.findUniqueOrThrow({
-      where: { id: intent.id },
+      where: { id: intent.id, serverId: GUILD },
     });
     expect(stored.consumedAt).toBeNull();
-    await db.dare.deleteMany();
+    await db.dare.deleteMany({ where: { serverId: GUILD } });
   });
 
   test("revoking the feature flag blocks an already-pending intent", async () => {
@@ -733,7 +736,7 @@ describe("explore.confirmCreationIntent — authorization", () => {
     await expect(
       caller().explore.confirmCreationIntent({ intentId }),
     ).rejects.toMatchObject({ code: "FORBIDDEN" });
-    expect(await db.report.count()).toBe(0);
+    expect(await db.report.count({ where: { serverId: GUILD } })).toBe(0);
   });
 
   test("an unauthenticated caller is rejected", async () => {
@@ -755,7 +758,7 @@ describe("explore.confirmCreationIntent — single use", () => {
     const result = await caller().explore.confirmCreationIntent({ intentId });
 
     expect(result).toEqual({ kind: "intent_expired" });
-    expect(await db.report.count()).toBe(0);
+    expect(await db.report.count({ where: { serverId: GUILD } })).toBe(0);
   });
 
   test("a second confirmation replays the outcome and creates nothing", async () => {
@@ -898,9 +901,11 @@ describe("explore.confirmCreationIntent — editable overrides", () => {
       }),
     ).rejects.toMatchObject({ code: "BAD_REQUEST" });
 
-    expect(await db.report.count()).toBe(0);
+    expect(await db.report.count({ where: { serverId: GUILD } })).toBe(0);
     expect(
-      await db.confirmationIntent.count({ where: { consumedAt: null } }),
+      await db.confirmationIntent.count({
+        where: { serverId: GUILD, consumedAt: null },
+      }),
     ).toBe(1);
   });
 });
@@ -972,7 +977,7 @@ describe("explore.confirmCreationIntent — competition includeAllTrackedPlayers
       overrides: { includeAllTrackedPlayers: true },
     });
     expect(result).toMatchObject({ kind: "missing_permission" });
-    expect(await db.competition.count()).toBe(0);
+    expect(await db.competition.count({ where: { serverId: GUILD } })).toBe(0);
   });
 });
 

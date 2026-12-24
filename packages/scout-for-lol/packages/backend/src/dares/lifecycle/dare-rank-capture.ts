@@ -1,4 +1,7 @@
-import { prisma, type ExtendedPrismaClient } from "#src/database/index.ts";
+import {
+  unscopedPrisma,
+  type UnscopedPrismaClient,
+} from "#src/database/tenancy/unscoped.ts";
 import {
   getLatestRankBefore,
   saveMatchRankHistory,
@@ -23,12 +26,12 @@ export type PostmatchRankChanges = ReadonlyMap<
 >;
 
 export type DareRankCaptureDependencies = {
-  prismaClient: ExtendedPrismaClient;
+  prismaClient: UnscopedPrismaClient;
   getRank: typeof getRankByPuuid;
 };
 
 const DEFAULT_DEPENDENCIES: DareRankCaptureDependencies = {
-  prismaClient: prisma,
+  prismaClient: unscopedPrisma,
   getRank: getRankByPuuid,
 };
 
@@ -44,7 +47,7 @@ function storedRanks(ranks: Ranks) {
 async function rankRequiredPuuids(
   matchData: CanonicalMatch,
   queue: "solo" | "flex",
-  prismaClient: ExtendedPrismaClient,
+  prismaClient: UnscopedPrismaClient,
 ): Promise<Set<string>> {
   const rows = await prismaClient.dare.findMany({
     where: {

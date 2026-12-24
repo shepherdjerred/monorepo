@@ -96,8 +96,12 @@ registerConsumerProfileFeatureTestLifecycle({
     await testPrisma.currentRankSnapshot.deleteMany();
     await testPrisma.matchRankHistory.deleteMany();
     await testPrisma.matchProcessingReceipt.deleteMany();
-    await testPrisma.account.deleteMany();
-    await testPrisma.player.deleteMany();
+    await testPrisma.account.deleteMany({
+      where: { serverId: { in: [guildId, otherGuildId] } },
+    });
+    await testPrisma.player.deleteMany({
+      where: { serverId: { in: [guildId, otherGuildId] } },
+    });
     await profileFeature.resetLake();
   },
   cleanup: async () => {

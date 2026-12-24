@@ -144,7 +144,7 @@ async function commitSubscription(params: {
   }
 
   const playerAccount = await db.account.findUnique({
-    where: { id: account.id },
+    where: { id: account.id, serverId: guildId },
     include: { player: { include: { accounts: true } } },
   });
 

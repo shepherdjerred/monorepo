@@ -1,4 +1,7 @@
-import { prisma, type ExtendedPrismaClient } from "#src/database/index.ts";
+import {
+  unscopedPrisma,
+  type UnscopedPrismaClient,
+} from "#src/database/tenancy/unscoped.ts";
 import {
   DiscordChannelIdSchema,
   DiscordGuildIdSchema,
@@ -8,7 +11,7 @@ import {
 
 export async function subscriptionGuildOfChannel(
   channelId: DiscordChannelId,
-  database: ExtendedPrismaClient = prisma,
+  database: UnscopedPrismaClient = unscopedPrisma,
 ): Promise<DiscordGuildId | null> {
   const subscription = await database.subscription.findFirst({
     where: { channelId: DiscordChannelIdSchema.parse(channelId) },

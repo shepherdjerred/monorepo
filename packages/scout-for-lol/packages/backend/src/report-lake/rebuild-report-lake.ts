@@ -1,6 +1,6 @@
 import { mkdir, rm, unlink } from "node:fs/promises";
 import path from "node:path";
-import type { ExtendedPrismaClient } from "#src/database/index.ts";
+import type { UnscopedPrismaClient } from "#src/database/tenancy/unscoped.ts";
 import configuration from "#src/configuration.ts";
 import { createLogger } from "#src/logger.ts";
 import {
@@ -73,7 +73,7 @@ const GC_KEEP_BUILDS = 2;
 const REBUILD_TIMEOUT_MINUTES = 75;
 
 export async function rebuildReportLake(
-  prisma: ExtendedPrismaClient,
+  prisma: UnscopedPrismaClient,
   lakeDir: string,
   startedAt: number,
   options: Pick<CompactionOptions, "onProgress" | "abortSignal"> = {},

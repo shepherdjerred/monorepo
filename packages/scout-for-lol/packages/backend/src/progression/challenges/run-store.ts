@@ -14,7 +14,10 @@ import {
   type ScoutStage,
 } from "@scout-for-lol/temporal";
 import type { Db, ExtendedPrismaClient } from "#src/database/index.ts";
+import { authorizedGuildsWhere } from "#src/database/tenancy/prisma.ts";
+import type { AuthorizedGuildScope } from "#src/database/tenancy/scope.ts";
 import { lockChallengeProgression } from "#src/progression/challenges/locking.ts";
+import { resolveNonOwnerAccountDisplayNames } from "#src/progression/challenges/run-display.ts";
 import { parseProgressionJson } from "#src/progression/json.ts";
 import { fetchProgressionMatches } from "#src/progression/progression-lake-reads.ts";
 
@@ -35,17 +38,17 @@ async function lockChallengeTemplate(
 
 async function selectOwnedAccounts(
   db: ExtendedPrismaClient,
-  ownerDiscordId: DiscordAccountId,
+  scope: AuthorizedGuildScope,
   accountIds: readonly z.infer<typeof AccountIdSchema>[],
 ) {
   if (new Set(accountIds).size !== accountIds.length) {
     throw new Error("A challenge run cannot select an account twice");
   }
   const accounts = await db.account.findMany({
-    where: {
+    where: authorizedGuildsWhere(scope, {
       id: { in: [...accountIds] },
-      player: { discordId: ownerDiscordId },
-    },
+      player: { discordId: scope.userId },
+    }),
   });
   if (accounts.length !== accountIds.length) {
     throw new Error(
@@ -93,7 +96,7 @@ function runSnapshotFromRow(row: {
 export async function startChallengeRun(
   db: ExtendedPrismaClient,
   options: {
-    readonly ownerDiscordId: DiscordAccountId;
+    readonly scope: AuthorizedGuildScope;
     readonly templateId: string;
     readonly templateVersionId: string;
     readonly accountIds: z.infer<typeof AccountIdSchema>[];
@@ -104,9 +107,10 @@ export async function startChallengeRun(
     readonly stage: ScoutStage;
   },
 ) {
+  const ownerDiscordId = options.scope.userId;
   const accounts = await selectOwnedAccounts(
     db,
-    options.ownerDiscordId,
+    options.scope,
     options.accountIds,
   );
   const now = new Date();
@@ -138,7 +142,7 @@ export async function startChallengeRun(
     );
     await tx.challengeRun.updateMany({
       where: {
-        ownerDiscordId: options.ownerDiscordId,
+        ownerDiscordId,
         templateId: options.templateId,
         runState: { not: "archived" },
       },
@@ -146,13 +150,13 @@ export async function startChallengeRun(
     });
     await tx.challengeActiveRun.deleteMany({
       where: {
-        ownerDiscordId: options.ownerDiscordId,
+        ownerDiscordId,
         templateId: options.templateId,
       },
     });
     const run = await tx.challengeRun.create({
       data: {
-        ownerDiscordId: options.ownerDiscordId,
+        ownerDiscordId,
         templateId: options.templateId,
         templateVersionId: version.id,
         originalStartAt: startAt,
@@ -178,7 +182,7 @@ export async function startChallengeRun(
     });
     await tx.challengeActiveRun.create({
       data: {
-        ownerDiscordId: options.ownerDiscordId,
+        ownerDiscordId,
         templateId: options.templateId,
         runId: run.id,
       },
@@ -190,15 +194,16 @@ export async function startChallengeRun(
 export async function changeChallengeRunAccounts(
   db: ExtendedPrismaClient,
   options: {
-    readonly ownerDiscordId: DiscordAccountId;
+    readonly scope: AuthorizedGuildScope;
     readonly runId: string;
     readonly accountIds: z.infer<typeof AccountIdSchema>[];
     readonly stage: ScoutStage;
   },
 ) {
+  const ownerDiscordId = options.scope.userId;
   const accounts = await selectOwnedAccounts(
     db,
-    options.ownerDiscordId,
+    options.scope,
     options.accountIds,
   );
   return await db.$transaction(async (tx) => {
@@ -208,20 +213,20 @@ export async function changeChallengeRunAccounts(
       [options.runId],
     );
     const runReference = await tx.challengeRun.findFirstOrThrow({
-      where: { id: options.runId, ownerDiscordId: options.ownerDiscordId },
+      where: { id: options.runId, ownerDiscordId },
       select: { templateId: true },
     });
     await lockChallengeTemplate(tx, runReference.templateId);
     await tx.$executeRaw`SELECT 1 FROM "ChallengeRun" WHERE "id" = ${options.runId} FOR UPDATE`;
     const run = await tx.challengeRun.findFirstOrThrow({
-      where: { id: options.runId, ownerDiscordId: options.ownerDiscordId },
+      where: { id: options.runId, ownerDiscordId },
     });
     if (run.runState === "archived") {
       throw new Error("Archived challenge runs cannot be changed");
     }
     const current = await tx.challengeRun.findFirst({
       where: {
-        ownerDiscordId: options.ownerDiscordId,
+        ownerDiscordId,
         templateId: run.templateId,
         runState: { not: "archived" },
       },
@@ -257,12 +262,12 @@ export async function changeChallengeRunAccounts(
     await tx.challengeActiveRun.upsert({
       where: {
         ownerDiscordId_templateId: {
-          ownerDiscordId: options.ownerDiscordId,
+          ownerDiscordId,
           templateId: run.templateId,
         },
       },
       create: {
-        ownerDiscordId: options.ownerDiscordId,
+        ownerDiscordId,
         templateId: run.templateId,
         runId: run.id,
       },
@@ -272,7 +277,11 @@ export async function changeChallengeRunAccounts(
   });
 }
 
-export async function getChallengeRun(db: ExtendedPrismaClient, runId: string) {
+export async function getChallengeRun(
+  db: ExtendedPrismaClient,
+  runId: string,
+  viewerScope?: AuthorizedGuildScope,
+) {
   const run = await db.challengeRun.findUniqueOrThrow({
     where: { id: runId },
     include: {
@@ -281,6 +290,22 @@ export async function getChallengeRun(db: ExtendedPrismaClient, runId: string) {
       snapshots: { orderBy: { revision: "desc" } },
     },
   });
+  const parsedRevisions = run.revisions.map((revision) => ({
+    revision,
+    accounts: parseProgressionJson(
+      revision.selectedAccountsJson,
+      ChallengeSelectedAccountsSchema,
+    ),
+  }));
+  const shouldRedact =
+    viewerScope !== undefined && viewerScope.userId !== run.ownerDiscordId;
+  const displayLabels = shouldRedact
+    ? await resolveNonOwnerAccountDisplayNames(
+        db,
+        viewerScope,
+        parsedRevisions.flatMap((entry) => entry.accounts),
+      )
+    : undefined;
   const current = run.snapshots.find(
     (snapshot) => snapshot.id === run.currentSnapshotId,
   );
@@ -295,14 +320,18 @@ export async function getChallengeRun(db: ExtendedPrismaClient, runId: string) {
     recomputing: run.recomputing,
     evaluationRevision: run.evaluationRevision,
     currentSnapshot: current === undefined ? null : runSnapshotFromRow(current),
-    revisions: run.revisions.map((revision) => ({
+    revisions: parsedRevisions.map(({ revision, accounts }) => ({
       revision: revision.revision,
       state: revision.revisionState,
       errorMessage: revision.errorMessage,
-      accounts: parseProgressionJson(
-        revision.selectedAccountsJson,
-        ChallengeSelectedAccountsSchema,
-      ),
+      accounts:
+        displayLabels === undefined
+          ? accounts
+          : accounts.map((account) => ({
+              ...account,
+              alias:
+                displayLabels.get(account.accountId) ?? "Linked Riot account",
+            })),
       createdAt: revision.createdAt.toISOString(),
     })),
     history: run.snapshots.map((snapshot) => runSnapshotFromRow(snapshot)),

@@ -76,6 +76,7 @@ async function createSeries(
   );
   const existing = await db.duelSeries.findUnique({
     where: {
+      guildId: event.guildId,
       eventId_bracket_roundNumber_position: {
         eventId: event.id,
         bracket: options.bracket,
@@ -323,9 +324,7 @@ async function advanceSingleElimination(
       .map((series) => series.roundNumber ?? 1),
   );
   const winners = singleEliminationRoundWinners(event, currentRound);
-  if (winners.length === 0 || winners.includes(null)) {
-    return [];
-  }
+  if (winners.length === 0 || winners.includes(null)) return [];
   const resolvedWinners = winners.flatMap((winner) =>
     winner === null ? [] : [winner],
   );
@@ -336,11 +335,10 @@ async function advanceSingleElimination(
     });
     return [];
   }
-  const nextRound = currentRound + 1;
   return await createSeriesRound(db, event, {
     pairs: pairAdjacent(resolvedWinners),
     bracket: "winners",
-    roundNumber: nextRound,
+    roundNumber: currentRound + 1,
     stage,
   });
 }

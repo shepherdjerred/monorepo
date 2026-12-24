@@ -20,6 +20,7 @@ import {
   scoutMatchStageEvidenceCodec,
 } from "@scout-for-lol/temporal/match-receipts";
 import { prisma } from "#src/database/index.ts";
+import { unscopedPrisma } from "#src/database/tenancy/unscoped.ts";
 import { advanceAccountCursor } from "#src/database/durable/account-cursor-repository.ts";
 import { getObservation } from "#src/database/durable/observation-repository.ts";
 import {
@@ -245,7 +246,7 @@ export async function advanceMatchCursor(input: {
       });
       continue;
     }
-    const cursor = await advanceAccountCursor(prisma, {
+    const cursor = await advanceAccountCursor(unscopedPrisma, {
       puuid: association.puuid,
       matchId,
       matchTime,

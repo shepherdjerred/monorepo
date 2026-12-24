@@ -1,4 +1,5 @@
 import type { ExtendedPrismaClient } from "#src/database/index.ts";
+import type { UnscopedPrismaClient } from "#src/database/tenancy/unscoped.ts";
 import {
   DiscordAccountIdSchema,
   LeaguePuuidSchema,
@@ -123,7 +124,7 @@ export function trackedPlayerFactory(
  * the suite finishes. Call once per test file, right after
  * `createTestDatabase`.
  */
-export function usePlayerAccountCleanup(prisma: ExtendedPrismaClient): void {
+export function usePlayerAccountCleanup(prisma: UnscopedPrismaClient): void {
   beforeEach(async () => {
     await prisma.account.deleteMany();
     await prisma.player.deleteMany();

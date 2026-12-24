@@ -354,13 +354,18 @@ async function runPostCommit(params: {
  */
 async function claimCreation<Result>(
   run: (tx: Db) => Promise<Result>,
-  input: { intentId: string; actorDiscordId: DiscordAccountId },
+  input: {
+    intentId: string;
+    serverId: DiscordGuildId;
+    actorDiscordId: DiscordAccountId;
+  },
 ): Promise<Result | ClaimRefusal> {
   try {
     return await claimAndExecute(
       prisma,
       {
         intentId: input.intentId,
+        serverId: input.serverId,
         actorDiscordId: input.actorDiscordId,
         now: new Date(),
       },
@@ -446,6 +451,7 @@ export async function confirmCreation(input: {
     },
     {
       intentId: loaded.intent.id,
+      serverId: loaded.guildId,
       actorDiscordId: loaded.userId,
     },
   );

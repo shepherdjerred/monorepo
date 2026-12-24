@@ -75,6 +75,14 @@ export async function initialMatchHistoryImportLockWaiters(
   return Number(waiters);
 }
 
+const SharedCursorRowsSchema = z.array(
+  z.object({
+    lastProcessedMatchId: RiotMatchIdSchema,
+    lastMatchTime: z.date().nullable(),
+    lastCheckedAt: z.date().nullable(),
+  }),
+);
+
 async function installSharedCursor(input: {
   db: Db;
   puuid: LeaguePuuid;
@@ -83,29 +91,36 @@ async function installSharedCursor(input: {
   handedOffAt: Date;
   requestedAt: Date;
 }): Promise<void> {
-  const latestAccount = await input.db.account.findFirst({
-    where: { puuid: input.puuid, lastProcessedMatchId: { not: null } },
-    orderBy: { lastCheckedAt: { sort: "desc", nulls: "last" } },
-    select: {
-      lastProcessedMatchId: true,
-      lastMatchTime: true,
-      lastCheckedAt: true,
-    },
-  });
+  // PUUID cursors are shared across guilds so a second guild adding an
+  // already-tracked Riot account inherits its live cursor inside the same
+  // account-creation transaction without re-polling historical matches.
+  const latestRows = SharedCursorRowsSchema.parse(
+    await input.db.$queryRaw`
+      SELECT "lastProcessedMatchId", "lastMatchTime", "lastCheckedAt"
+      FROM "Account"
+      WHERE "puuid" = ${input.puuid}
+        AND "lastProcessedMatchId" IS NOT NULL
+      ORDER BY "lastCheckedAt" DESC NULLS LAST
+      LIMIT 1
+    `,
+  );
+  const latestAccount = latestRows[0];
   const cursor =
     latestAccount?.lastProcessedMatchId ??
     (input.newestMatchId === null
       ? null
       : RiotMatchIdSchema.parse(input.newestMatchId));
-  await input.db.account.updateMany({
-    where: { puuid: input.puuid, lastProcessedMatchId: null },
-    data: {
-      lastProcessedMatchId: cursor,
-      lastMatchTime: latestAccount?.lastMatchTime ?? input.newestMatchTime,
-      lastCheckedAt: latestAccount?.lastCheckedAt ?? input.handedOffAt,
-      updatedTime: input.requestedAt,
-    },
-  });
+  const lastMatchTime = latestAccount?.lastMatchTime ?? input.newestMatchTime;
+  const lastCheckedAt = latestAccount?.lastCheckedAt ?? input.handedOffAt;
+  await input.db.$executeRaw`
+    UPDATE "Account"
+    SET "lastProcessedMatchId" = ${cursor},
+        "lastMatchTime" = ${lastMatchTime},
+        "lastCheckedAt" = ${lastCheckedAt},
+        "updatedTime" = ${input.requestedAt}
+    WHERE "puuid" = ${input.puuid}
+      AND "lastProcessedMatchId" IS NULL
+  `;
 }
 
 async function installSharedCursorIfHandedOff(input: {

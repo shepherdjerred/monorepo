@@ -1,6 +1,7 @@
 import {
   DiscordAccountIdSchema,
   DiscordGuildIdSchema,
+  type DiscordGuildId,
 } from "@scout-for-lol/data";
 import { defineVersionedCodec } from "@scout-for-lol/domain/codec/versioned.ts";
 import {
@@ -31,6 +32,7 @@ export const DareNotificationKindSchema = z.enum([
 
 export type DareNotificationEventInput = {
   dareId: number;
+  serverId: DiscordGuildId;
   revision: number;
   category: z.infer<typeof DareNotificationCategorySchema>;
   kind: z.infer<typeof DareNotificationKindSchema>;

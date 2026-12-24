@@ -6,7 +6,7 @@
  * lastMatchTime from the cursor writers alone.
  */
 
-import { prisma } from "#src/database/index.ts";
+import { unscopedPrisma } from "#src/database/tenancy/unscoped.ts";
 import { backfillLastMatchTime } from "#src/league/api/backfill-match-history.ts";
 import {
   LeagueAccountSchema,
@@ -48,7 +48,7 @@ export async function refreshMatchTimes(): Promise<void> {
   // Find accounts that need refreshing. An account with a cursor is excluded:
   // its lastMatchTime belongs to the cursor writers (see updateLastMatchTime),
   // so refreshing it would spend Riot calls on a write that is refused.
-  const accountsToRefresh = await prisma.account.findMany({
+  const accountsToRefresh = await unscopedPrisma.account.findMany({
     where: {
       lastProcessedMatchId: null,
       OR: [{ lastMatchTime: null }, { lastMatchTime: { lt: staleThreshold } }],

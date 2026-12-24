@@ -8,7 +8,10 @@ import type {
   MatchNotificationIntentRecord,
   NotificationIntentRecord,
 } from "#src/database/durable/intent-row.ts";
-import { prisma, type ExtendedPrismaClient } from "#src/database/index.ts";
+import {
+  unscopedPrisma,
+  type UnscopedPrismaClient,
+} from "#src/database/tenancy/unscoped.ts";
 import { notificationOptOuts } from "#src/database/riot-accounts.ts";
 import { getChannelsSubscribedToPlayers } from "#src/database/subscribed-channels.ts";
 import { readReportScoreboard } from "#src/evidence/report-scoreboard.ts";
@@ -65,7 +68,7 @@ async function readSubjects(
 /** Current owner preferences are read at every boundary; the report content stays intact. */
 export async function matchNotificationPreferenceSuppression(
   record: NotificationIntentRecord,
-  db: ExtendedPrismaClient = prisma,
+  db: UnscopedPrismaClient = unscopedPrisma,
   subjects: (
     record: MatchNotificationIntentRecord,
   ) => Promise<MatchNotificationSubjects> = readSubjects,

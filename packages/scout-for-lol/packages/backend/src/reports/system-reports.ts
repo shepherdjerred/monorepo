@@ -1,4 +1,4 @@
-import type { ExtendedPrismaClient } from "#src/database/index.ts";
+import type { UnscopedPrismaClient } from "#src/database/tenancy/unscoped.ts";
 import {
   enqueueReportScheduleUpsert,
   notifyReportScheduleReconciler,
@@ -17,7 +17,7 @@ export type SystemReportSyncResult = {
  * rows recreated by an older application version during a rollback window.
  */
 export async function syncSystemReports(params: {
-  prisma: ExtendedPrismaClient;
+  prisma: UnscopedPrismaClient;
   now?: Date;
 }): Promise<SystemReportSyncResult> {
   const staleReports = await params.prisma.report.findMany({

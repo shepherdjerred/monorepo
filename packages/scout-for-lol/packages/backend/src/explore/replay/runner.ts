@@ -216,7 +216,12 @@ export async function runReplayCase(
   try {
     modelMessages = buildMessages(
       params,
-      await loadCreationIntentStates(prisma, params.history, new Date()),
+      await loadCreationIntentStates(
+        prisma,
+        params.history,
+        new Date(),
+        params.guildIds,
+      ),
     );
     const result = await dependencies.executeAgent(params);
     return {

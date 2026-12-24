@@ -269,10 +269,11 @@ export async function recordLiveRosterRecentForm(
   }
   const participants = LiveRosterParticipantsSchema.parse(row.participants);
   const stored = LiveRecentFormMapSchema.parse(row.recentForm);
+  // Fetch recentForm uniformly for every identified participant so a player
+  // tracked only by another Discord server still gets a normal scouting card
+  // for viewers in other servers without revealing foreign tracking state.
   const pending = participants.flatMap((participant) =>
-    !participant.isTracked &&
-    participant.puuid !== null &&
-    stored[participant.puuid] === undefined
+    participant.puuid !== null && stored[participant.puuid] === undefined
       ? [{ ...participant, puuid: participant.puuid }]
       : [],
   );

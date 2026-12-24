@@ -1,4 +1,8 @@
-import { exploreLoadoutCardKey } from "@scout-for-lol/data";
+import {
+  DiscordAccountIdSchema,
+  DiscordGuildIdSchema,
+  exploreLoadoutCardKey,
+} from "@scout-for-lol/data";
 import {
   exploreAnalysisEnabled,
   exploreModel,
@@ -12,6 +16,7 @@ import {
   resetFlagOverrides,
 } from "#src/configuration/flags.ts";
 import { prisma } from "#src/database/index.ts";
+import { unscopedPrisma } from "#src/database/tenancy/unscoped.ts";
 import { streamExploreAgent } from "#src/explore/agent.ts";
 import { exploreAgentInstructions } from "#src/explore/prompt.ts";
 import {
@@ -81,10 +86,6 @@ import {
   closeDuckDB,
   withDuckDBConnection,
 } from "#src/reports/duckdb/instance.ts";
-import {
-  DiscordAccountIdSchema,
-  DiscordGuildIdSchema,
-} from "@scout-for-lol/data";
 import type { DiscordGuildId } from "@scout-for-lol/domain/identity/discord.ts";
 import { readdir } from "node:fs/promises";
 import path from "node:path";
@@ -110,9 +111,7 @@ export type ReplayRunOutcome = {
 };
 
 function sha256Hex(data: string | Uint8Array): string {
-  const hasher = new Bun.CryptoHasher("sha256");
-  hasher.update(data);
-  return hasher.digest("hex");
+  return new Bun.CryptoHasher("sha256").update(data).digest("hex");
 }
 
 function accountsParquetPath(pin: StageDatasetPin): string {
@@ -169,7 +168,7 @@ async function verifyDataset(pin: StageDatasetPin): Promise<void> {
   if (schemaIssues.length > 0) throw new Error(schemaIssues.join("\n"));
   const [databaseRows, lakeFacts, snapshotId, writableRows] = await Promise.all(
     [
-      prisma.account.count(),
+      unscopedPrisma.account.count(),
       lakeAccountFacts(pin),
       // What this snapshot contains. Checked so a pin reused against a later
       // pull is refused rather than silently describing data it never saw —
@@ -180,7 +179,7 @@ async function verifyDataset(pin: StageDatasetPin): Promise<void> {
     ],
   );
 
-  const present = await prisma.account.findMany({
+  const present = await unscopedPrisma.account.findMany({
     where: { puuid: { in: [...lakeFacts.sampledPuuids] } },
     select: { puuid: true },
   });

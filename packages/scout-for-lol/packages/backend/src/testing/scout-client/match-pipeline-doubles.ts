@@ -7,6 +7,7 @@ import {
 import type { RiotMatchId } from "@scout-for-lol/domain/identity/brands.ts";
 import type { LeaguePuuid } from "@scout-for-lol/domain/identity/league-account.ts";
 import type { ExtendedPrismaClient } from "#src/database/index.ts";
+import type { UnscopedPrismaClient } from "#src/database/tenancy/unscoped.ts";
 import type { fetchMatchData } from "#src/league/tasks/postmatch/match-data-fetcher.ts";
 import { listStagingFiles } from "#src/report-lake/staging.ts";
 import {
@@ -65,7 +66,7 @@ export function archivedRecordIn(objects: ReadonlyMap<string, string>) {
 
 /** Every row a match-pipeline test writes, children first. */
 export async function clearMatchPipelineRows(
-  prisma: ExtendedPrismaClient,
+  prisma: UnscopedPrismaClient,
 ): Promise<void> {
   await prisma.$transaction([
     prisma.matchNotificationIntent.deleteMany(),

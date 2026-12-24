@@ -14,6 +14,7 @@
 import { createContext } from "#src/trpc/context.ts";
 import { resolveGuildPermissions } from "#src/trpc/guild-permission.ts";
 import { prisma } from "#src/database/index.ts";
+import { unscopedPrisma } from "#src/database/tenancy/unscoped.ts";
 import { loadLeaderboardImage } from "#src/storage/s3-leaderboard-image.ts";
 import { loadReportRunImage } from "#src/storage/s3-report-run.ts";
 import { createLogger } from "#src/logger.ts";
@@ -50,7 +51,7 @@ async function serveCompetitionLeaderboardImage(
   competitionId: number,
   cors: Cors,
 ): Promise<Response> {
-  const competition = await prisma.competition.findUnique({
+  const competition = await unscopedPrisma.competition.findUnique({
     where: { id: competitionId },
     select: { serverId: true },
   });

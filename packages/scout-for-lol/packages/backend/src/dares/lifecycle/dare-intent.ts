@@ -68,7 +68,7 @@ export async function createDareConfirmationIntent(
   const payload = DareIntentPayloadSchema.parse(input.payload);
   const action = dareIntentAction(payload.kind);
   const dare = await dependencies.prismaClient.dare.findUnique({
-    where: { id: input.dareId },
+    where: { id: input.dareId, serverId: input.serverId },
     include: {
       targets: { select: { discordId: true } },
       revisions: {
@@ -78,7 +78,7 @@ export async function createDareConfirmationIntent(
       },
     },
   });
-  if (dare?.serverId !== input.serverId) {
+  if (dare === null) {
     return { kind: "not_found" } as const;
   }
   if (!actorAuthorized(action, input.actorDiscordId, dare)) {

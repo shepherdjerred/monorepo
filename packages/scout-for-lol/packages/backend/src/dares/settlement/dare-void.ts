@@ -31,7 +31,11 @@ export async function voidDare(
   const now = options.now ?? new Date();
   return await prismaClient.$transaction(async (tx) => {
     const claim = await tx.dare.updateMany({
-      where: { id: dare.id, dareState: { in: ["active", "activating"] } },
+      where: {
+        id: dare.id,
+        serverId: dare.serverId,
+        dareState: { in: ["active", "activating"] },
+      },
       data: {
         dareState: "voided",
         settledAt: now,
@@ -49,10 +53,15 @@ export async function voidDare(
     });
     await announceOrWithholdDare(
       tx,
-      { dareId: dare.id, notify: options.notify ?? "enqueue" },
+      {
+        dareId: dare.id,
+        serverId: dare.serverId,
+        notify: options.notify ?? "enqueue",
+      },
       async () => {
         await mintDareResultIntent(tx, {
           dareId: dare.id,
+          serverId: dare.serverId,
           revision: revisionNumber,
           result: {
             resolution: "voided",
@@ -67,6 +76,7 @@ export async function voidDare(
         });
         await mintDareStatusIntents(tx, {
           dareId: dare.id,
+          serverId: dare.serverId,
           revision: revisionNumber,
           category: "lifecycle",
           kind: "voided",

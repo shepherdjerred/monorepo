@@ -3,6 +3,7 @@ import { createDareDraft } from "#src/dares/lifecycle/dare-draft.ts";
 import { consumeDareConfirmationIntent } from "#src/dares/lifecycle/dare-intent-consume.ts";
 import { createDareConfirmationIntent } from "#src/dares/lifecycle/dare-intent.ts";
 import type { ExtendedPrismaClient } from "#src/database/index.ts";
+import type { UnscopedPrismaClient } from "#src/database/tenancy/unscoped.ts";
 import {
   DareContractSchema,
   type DareDeadlineSpec,
@@ -24,7 +25,7 @@ export const ONE_WIN_SQL =
   "SELECT COUNT(*) >= 1 AS achieved FROM T1 p WHERE p.win";
 
 /** Every Dare-owned row, children first. */
-export async function clearDareTables(db: ExtendedPrismaClient): Promise<void> {
+export async function clearDareTables(db: UnscopedPrismaClient): Promise<void> {
   await db.matchNotificationIntent.deleteMany();
   await db.confirmationIntent.deleteMany();
   await db.dareEvidence.deleteMany();
@@ -38,7 +39,7 @@ export async function clearDareTables(db: ExtendedPrismaClient): Promise<void> {
  * immediately rather than at its deadline.
  */
 export async function freezeDareAsMonotone(
-  db: ExtendedPrismaClient,
+  db: UnscopedPrismaClient,
   dareId: number,
 ): Promise<void> {
   const active = await db.dare.findUniqueOrThrow({

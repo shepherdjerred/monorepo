@@ -32,7 +32,7 @@ function createInput(overrides: Record<string, unknown> = {}) {
 beforeEach(async () => {
   await testPrisma.auditLog.deleteMany();
   await testPrisma.reportScheduleOutbox.deleteMany();
-  await testPrisma.report.deleteMany();
+  await testPrisma.report.deleteMany({ where: { serverId: guildId } });
 });
 
 afterAll(async () => {

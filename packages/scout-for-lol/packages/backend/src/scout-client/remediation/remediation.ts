@@ -9,6 +9,7 @@ import type {
 } from "@scout-for-lol/domain/artifacts/descriptors.ts";
 import type { RemediationDeps } from "./deps.ts";
 import type { Db } from "#src/database/index.ts";
+import type { UnscopedDb } from "#src/database/tenancy/unscoped.ts";
 import { carriesClientTimeline } from "#src/scout-client/canonical-match.ts";
 import { platformRouteOf } from "#src/durable/match/match-identity.ts";
 import {
@@ -321,7 +322,10 @@ export function isPlanEmpty(plan: RemediationPlan): boolean {
   );
 }
 
-async function trackedAliasesFor(db: Db, match: RawMatch): Promise<string[]> {
+async function trackedAliasesFor(
+  db: UnscopedDb,
+  match: RawMatch,
+): Promise<string[]> {
   const accounts = await db.account.findMany({
     where: { puuid: { in: match.metadata.participants } },
     select: { alias: true },
@@ -339,21 +343,10 @@ async function removeClientArtifacts(
   deps: RemediationDeps,
   matchId: RiotMatchId,
 ): Promise<void> {
-  for (const kind of ARTIFACT_KINDS) {
-    const descriptor = await storedRawArchiveDescriptor(db, matchId, kind);
-    if (descriptor !== null) await deps.objects.delete(descriptor.key);
-  }
-  await db.matchProcessingReceipt.deleteMany({
-    where: {
-      riotMatchId: matchId,
-      kind: {
-        in: [
-          ...ARTIFACT_KINDS.map((kind) => rawArchiveReceiptKind(kind)),
-          lakeStagingReceiptKind("match"),
-          lakeStagingReceiptKind("timeline"),
-        ],
-      },
-    },
+  await removeArtifacts(db, deps, {
+    matchId,
+    kinds: ARTIFACT_KINDS,
+    staged: ["match", "timeline"],
   });
 }
 
@@ -406,7 +399,7 @@ async function removeArtifacts(
  * timeline is simply removed. The lake rebuild drops its projection.
  */
 async function replaceClientTimeline(
-  db: Db,
+  db: UnscopedDb,
   deps: RemediationDeps,
   matchId: RiotMatchId,
 ): Promise<void> {
@@ -427,7 +420,7 @@ async function replaceClientTimeline(
 }
 
 async function rederiveMatch(
-  db: Db,
+  db: UnscopedDb,
   deps: RemediationDeps,
   matchId: RiotMatchId,
 ): Promise<void> {
@@ -500,7 +493,7 @@ async function deleteObservations(
  * revoke, then per-match artifacts, then raw evidence, then refreshes.
  */
 export async function applyRemediationPlan(
-  db: Db,
+  db: UnscopedDb,
   plan: RemediationPlan,
   deps: RemediationDeps,
 ): Promise<void> {

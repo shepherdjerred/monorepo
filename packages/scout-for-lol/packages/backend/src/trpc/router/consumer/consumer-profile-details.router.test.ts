@@ -101,8 +101,12 @@ registerConsumerProfileFeatureTestLifecycle({
       { guildId: guildOne, asAdmin: false },
       { guildId: guildTwo, asAdmin: false },
     ]);
-    await trpc.prisma.account.deleteMany();
-    await trpc.prisma.player.deleteMany();
+    await trpc.prisma.account.deleteMany({
+      where: { serverId: { in: [guildOne, guildTwo] } },
+    });
+    await trpc.prisma.player.deleteMany({
+      where: { serverId: { in: [guildOne, guildTwo] } },
+    });
     await profileFeature.resetLake();
   },
   cleanup: async () => {

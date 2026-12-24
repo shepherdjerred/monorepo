@@ -82,13 +82,20 @@ async function prepareAction(
   });
 }
 
+const MUTATING_DARE_OUTCOMES = new Set([
+  "published",
+  "accepted",
+  "declined",
+  "cancelled",
+]);
+
 async function consumeIntent(
   context: DareDiscordContext,
   intentId: string,
 ): Promise<void> {
   const intent =
     await context.dependencies.prismaClient.confirmationIntent.findUnique({
-      where: { id: intentId },
+      where: { id: intentId, serverId: context.serverId },
       select: { dareId: true },
     });
   await context.interaction.deferUpdate();
@@ -105,7 +112,7 @@ async function consumeIntent(
   );
   let deliveryFailed = false;
   const dareId = intent?.dareId ?? null;
-  if (dareId !== null) {
+  if (dareId !== null && MUTATING_DARE_OUTCOMES.has(outcome.kind)) {
     try {
       await ensureDareCallout(dareId, context.dependencies);
     } catch (error) {

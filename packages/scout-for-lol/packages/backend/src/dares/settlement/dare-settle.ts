@@ -19,6 +19,10 @@ import {
 } from "#src/dares/settlement/dare-settle-types.ts";
 import { voidDare } from "#src/dares/settlement/dare-void.ts";
 import { prisma, type ExtendedPrismaClient } from "#src/database/index.ts";
+import {
+  unscopedPrisma,
+  type UnscopedPrismaClient,
+} from "#src/database/tenancy/unscoped.ts";
 import { createLogger } from "#src/logger.ts";
 import type { DareContract, CanonicalMatch } from "@scout-for-lol/data";
 import type { RiotMatchId } from "@scout-for-lol/domain/identity/brands.ts";
@@ -82,7 +86,7 @@ async function inspectStoredContract(
 
 export async function settleDaresForMatch(
   matchData: CanonicalMatch,
-  prismaClient: ExtendedPrismaClient = prisma,
+  prismaClient: UnscopedPrismaClient = unscopedPrisma,
   options: {
     now?: Date | undefined;
     /** Whether this match is owed a public announcement. */
@@ -188,7 +192,7 @@ export async function settleActiveDareAtBound(
  */
 export async function listDareIdsSettledByMatch(
   matchId: RiotMatchId,
-  prismaClient: ExtendedPrismaClient = prisma,
+  prismaClient: UnscopedPrismaClient = unscopedPrisma,
 ): Promise<number[]> {
   const rows = await prismaClient.dare.findMany({
     where: { settledMatchId: matchId },

@@ -124,18 +124,12 @@ export function readableRelationalDareContract(
 }
 
 export async function currentDareState(
-  reader: {
-    dare: {
-      findUniqueOrThrow: (args: {
-        where: { id: number };
-        select: { dareState: true };
-      }) => Promise<{ dareState: string }>;
-    };
-  },
+  reader: Db,
   dareId: number,
+  serverId: DiscordGuildId,
 ): Promise<DareState> {
   const row = await reader.dare.findUniqueOrThrow({
-    where: { id: dareId },
+    where: { id: dareId, serverId },
     select: { dareState: true },
   });
   return DareStateSchema.parse(row.dareState);

@@ -1,6 +1,6 @@
 import { mkdir, unlink } from "node:fs/promises";
 import path from "node:path";
-import { prisma as defaultPrisma } from "#src/database/index.ts";
+import { unscopedPrisma as defaultPrisma } from "#src/database/tenancy/unscoped.ts";
 import { readBuildFingerprint } from "#src/report-lake/build-manifest.ts";
 import { createLogger } from "#src/logger.ts";
 import {

@@ -100,6 +100,7 @@ export async function runNotificationIntentExpiry(): Promise<{
   retirement: NotificationIntentRetirementCounts;
 }> {
   const { prisma } = await import("#src/database/index.ts");
+  const { unscopedPrisma } = await import("#src/database/tenancy/unscoped.ts");
   const now = new Date();
   const expiry = await expireOverdueNotificationIntents(prisma, {
     now,
@@ -109,7 +110,7 @@ export async function runNotificationIntentExpiry(): Promise<{
     `Notification intent expiry: expired ${expiry.expired.toString()} of ${expiry.selected.toString()} overdue intent(s)`,
     expiry,
   );
-  const retirement = await retireOrphanedNotificationIntents(prisma, {
+  const retirement = await retireOrphanedNotificationIntents(unscopedPrisma, {
     now,
     limit: NOTIFICATION_INTENT_EXPIRY_BATCH,
   });

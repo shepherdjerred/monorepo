@@ -3,6 +3,7 @@ import {
   type VoidableDareRow,
 } from "#src/dares/settlement/dare-void.ts";
 import { prisma } from "#src/database/index.ts";
+import { unscopedPrisma } from "#src/database/tenancy/unscoped.ts";
 import { getAccountsWithState } from "#src/database/player-accounts.ts";
 import { getActiveServerIds } from "#src/discord/utils/guild-membership.ts";
 import { getPuuidsBlockedFromLivePolling } from "#src/league/initial-history/live-polling.ts";
@@ -75,7 +76,7 @@ async function collectMatchDiscovery(
 ): Promise<MatchDiscovery> {
   const currentTime = new Date();
   const [allAccountsWithState, blockedPuuids, activeDares] =
-    await prisma.$transaction(
+    await unscopedPrisma.$transaction(
       async (tx) =>
         await Promise.all([
           getAccountsWithState(tx, getActiveServerIds()),

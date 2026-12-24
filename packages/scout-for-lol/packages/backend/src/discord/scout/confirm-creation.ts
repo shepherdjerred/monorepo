@@ -6,7 +6,7 @@ import {
   DiscordGuildIdSchema,
   type DiscordGuildId,
 } from "@scout-for-lol/data";
-import { prisma } from "#src/database/index.ts";
+import { unscopedPrisma } from "#src/database/tenancy/unscoped.ts";
 import { getGuildPageUrl } from "#src/discord/commands/links.ts";
 import { parseScoutCreateCustomId } from "#src/discord/scout/custom-id.ts";
 import { NO_GENERATED_MENTIONS } from "#src/discord/scout/messages.ts";
@@ -80,7 +80,7 @@ export function creationOutcomeMessage(
 }
 
 async function intentGuild(intentId: string): Promise<DiscordGuildId | null> {
-  const intent = await prisma.confirmationIntent.findUnique({
+  const intent = await unscopedPrisma.confirmationIntent.findUnique({
     where: { id: intentId },
     select: { serverId: true },
   });

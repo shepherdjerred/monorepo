@@ -180,8 +180,12 @@ export async function unlinkDiscord(
 export async function deletePlayer(ctx: WebCtx, input: DeletePlayerInputData) {
   const player = await getPlayerOrThrow(input);
   await prisma.$transaction(async (tx) => {
-    await tx.subscription.deleteMany({ where: { playerId: player.id } });
-    await tx.account.deleteMany({ where: { playerId: player.id } });
+    await tx.subscription.deleteMany({
+      where: { serverId: input.guildId, playerId: player.id },
+    });
+    await tx.account.deleteMany({
+      where: { serverId: input.guildId, playerId: player.id },
+    });
     await tx.competitionParticipant.deleteMany({
       where: { playerId: player.id },
     });
@@ -230,7 +234,7 @@ export async function mergePlayers(ctx: WebCtx, input: MergePlayersInputData) {
 
   await prisma.$transaction(async (tx) => {
     await tx.account.updateMany({
-      where: { playerId: source.id },
+      where: { serverId: input.guildId, playerId: source.id },
       data: { playerId: target.id, updatedTime: now },
     });
     const targetChannels = new Set(
@@ -239,7 +243,9 @@ export async function mergePlayers(ctx: WebCtx, input: MergePlayersInputData) {
     const sourceOnlyChannels = source.subscriptions
       .map((subscription) => subscription.channelId)
       .filter((channelId) => !targetChannels.has(channelId));
-    await tx.subscription.deleteMany({ where: { playerId: source.id } });
+    await tx.subscription.deleteMany({
+      where: { serverId: input.guildId, playerId: source.id },
+    });
     if (sourceOnlyChannels.length > 0) {
       await tx.subscription.createMany({
         data: sourceOnlyChannels.map((channelId) => ({

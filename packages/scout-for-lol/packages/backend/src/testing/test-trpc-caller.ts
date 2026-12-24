@@ -48,7 +48,7 @@ import {
 import { vi } from "vitest";
 import { DiscordAccountIdSchema } from "@scout-for-lol/data";
 import type { User } from "#generated/prisma/client/index.js";
-import type { ExtendedPrismaClient } from "#src/database/index.ts";
+import type { UnscopedPrismaClient } from "#src/database/tenancy/unscoped.ts";
 // Type-only import — erased at runtime, so it does NOT load the router before
 // the mocks are installed.
 import type { AppRouter } from "#src/trpc/router/index.ts";
@@ -96,7 +96,7 @@ function makeUser(
 
 export type OfflineTrpcHarness = {
   /** The isolated, migrated test DB the router writes to. Disconnect in afterAll. */
-  prisma: ExtendedPrismaClient;
+  prisma: UnscopedPrismaClient;
   /** Filesystem path of the test DB (handy for debugging). */
   dbPath: string;
   /** The router, imported AFTER the mocks are installed. */
@@ -189,6 +189,9 @@ export async function createOfflineTrpcHarness(
   vi.doMock("#src/database/index.ts", () => ({
     ...databaseModule,
     prisma,
+  }));
+  vi.doMock("#src/database/tenancy/unscoped.ts", () => ({
+    unscopedPrisma: prisma,
   }));
   // The RBAC guard resolves membership/admin via fetchUserGuildsForRequest +
   // the bot's guild cache. Stub those two seams so the REAL

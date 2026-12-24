@@ -92,10 +92,10 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
-  await db.confirmationIntent.deleteMany();
+  await db.confirmationIntent.deleteMany({ where: { serverId: GUILD } });
   await db.auditLog.deleteMany();
   await db.reportScheduleOutbox.deleteMany();
-  await db.report.deleteMany();
+  await db.report.deleteMany({ where: { serverId: GUILD } });
   resetFlagOverrides("explore_creation_enabled");
   addFlagOverride("explore_creation_enabled", true, { server: GUILD });
   trpc.setGuildOwner(GUILD, OWNER);
@@ -116,7 +116,7 @@ describe("the Discord Confirm button", () => {
     const pressed = click(await mintReport(), OWNER, GUILD);
     await handleScoutCreateButton(pressed.interaction);
 
-    expect(await db.report.count()).toBe(1);
+    expect(await db.report.count({ where: { serverId: GUILD } })).toBe(1);
     expect(await db.auditLog.count()).toBe(1);
     expect(pressed.replies.at(-1)?.content).toContain("your report is created");
     expect(pressed.replies.at(-1)?.content).toContain(
@@ -127,13 +127,13 @@ describe("the Discord Confirm button", () => {
   test("works from a DM, taking the server from the intent", async () => {
     const pressed = click(await mintReport(), OWNER, null);
     await handleScoutCreateButton(pressed.interaction);
-    expect(await db.report.count()).toBe(1);
+    expect(await db.report.count({ where: { serverId: GUILD } })).toBe(1);
   });
 
   test("someone else's press creates nothing", async () => {
     const pressed = click(await mintReport(), STRANGER, GUILD);
     await handleScoutCreateButton(pressed.interaction);
-    expect(await db.report.count()).toBe(0);
+    expect(await db.report.count({ where: { serverId: GUILD } })).toBe(0);
     expect(pressed.replies.at(-1)?.content).toContain("not yours");
   });
 
@@ -152,7 +152,7 @@ describe("the Discord Confirm button", () => {
     await handleScoutCreateButton(click(intentId, OWNER, GUILD).interaction);
     const again = click(intentId, OWNER, GUILD);
     await handleScoutCreateButton(again.interaction);
-    expect(await db.report.count()).toBe(1);
+    expect(await db.report.count({ where: { serverId: GUILD } })).toBe(1);
     expect(again.replies.at(-1)?.content).toContain("your report is created");
   });
 });

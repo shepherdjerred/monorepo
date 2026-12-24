@@ -5,6 +5,10 @@ import type { RiotMatchId } from "@scout-for-lol/domain/identity/brands.ts";
 import { prisma, type ExtendedPrismaClient } from "#src/database/index.ts";
 import { getGuildAccountConfigs } from "#src/database/player-accounts.ts";
 import {
+  unscopedPrisma,
+  type UnscopedPrismaClient,
+} from "#src/database/tenancy/unscoped.ts";
+import {
   filterGuildTrackedRoster,
   type GuildTrackedRoster,
 } from "#src/database/tenancy/scope.ts";
@@ -104,7 +108,7 @@ export async function resumeGuildArchivedPrematchContext(
 
 export async function resumeArchivedPrematchContext(
   riotMatchId: RiotMatchId,
-  database: ExtendedPrismaClient = prisma,
+  database: UnscopedPrismaClient = unscopedPrisma,
   abortSignal?: AbortSignal,
   serverId?: DiscordGuildId,
 ): Promise<ScoutPrematchContext | null> {

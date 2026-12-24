@@ -6,16 +6,23 @@ import {
 } from "#src/dares/presentation/notify/dare-status-intent.ts";
 import type { DareProof } from "#src/dares/settlement/dare-settle-types.ts";
 import type { Db } from "#src/database/index.ts";
-import { DiscordAccountIdSchema } from "@scout-for-lol/data";
+import {
+  DiscordAccountIdSchema,
+  type DiscordGuildId,
+} from "@scout-for-lol/data";
 import type { RiotMatchId } from "@scout-for-lol/domain/identity/brands.ts";
 
 export async function announceOrWithholdDare(
   tx: Db,
-  input: { dareId: number; notify: DareNotificationDisposition },
+  input: {
+    dareId: number;
+    serverId: DiscordGuildId;
+    notify: DareNotificationDisposition;
+  },
   enqueue: () => Promise<void>,
 ): Promise<void> {
   if (input.notify === "withhold") {
-    await withholdDareCallout(tx, input.dareId);
+    await withholdDareCallout(tx, input.dareId, input.serverId);
     return;
   }
   await enqueue();
@@ -27,6 +34,7 @@ export async function recordTerminalDareAnnouncement(
   input: {
     dare: {
       id: number;
+      serverId: DiscordGuildId;
       challengerDiscordId: string;
       targets: readonly {
         targetKey: string;
@@ -51,10 +59,15 @@ export async function recordTerminalDareAnnouncement(
   }
   await announceOrWithholdDare(
     tx,
-    { dareId: input.dare.id, notify: input.notify },
+    {
+      dareId: input.dare.id,
+      serverId: input.dare.serverId,
+      notify: input.notify,
+    },
     async () => {
       await enqueueTerminalDareNotification(tx, {
         dareId: input.dare.id,
+        serverId: input.dare.serverId,
         revision: input.contract.revision,
         resolution,
         matchId: input.matchId,
@@ -62,6 +75,7 @@ export async function recordTerminalDareAnnouncement(
       });
       await mintDareResultIntent(tx, {
         dareId: input.dare.id,
+        serverId: input.dare.serverId,
         revision: input.contract.revision,
         result: {
           resolution,

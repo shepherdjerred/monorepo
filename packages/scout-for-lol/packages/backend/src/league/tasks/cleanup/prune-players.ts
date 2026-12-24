@@ -5,7 +5,10 @@ import type {
   CompetitionParticipant,
   Account,
 } from "#generated/prisma/client/index.js";
-import { type ExtendedPrismaClient, prisma } from "#src/database/index.ts";
+import {
+  unscopedPrisma,
+  type UnscopedPrismaClient,
+} from "#src/database/tenancy/unscoped.ts";
 import type { Client } from "discord.js";
 import { groupBy } from "remeda";
 import {
@@ -149,7 +152,7 @@ If you want to track these players again, add them from the Scout dashboard or u
  * - Any competition participations with status 'INVITED' or 'LEFT' (cascade)
  */
 export async function pruneOrphanedPlayers(
-  prismaClient: ExtendedPrismaClient = prisma,
+  prismaClient: UnscopedPrismaClient = unscopedPrisma,
   notifyOwners = true,
   discordClient: Client | null = null,
 ): Promise<PruneResult> {
@@ -387,7 +390,7 @@ export async function runPlayerPruning(): Promise<void> {
     // Lazy import Discord client to avoid circular dependencies and test issues
     const { client } = await import("../../../discord/client.js");
 
-    const result = await pruneOrphanedPlayers(prisma, true, client);
+    const result = await pruneOrphanedPlayers(unscopedPrisma, true, client);
     logger.info(`[PlayerPruning] ✅ Scheduled player pruning complete`);
     logger.info(
       `[PlayerPruning]   Summary: ${result.totalPlayersPruned.toString()} players, ${result.totalAccountsDeleted.toString()} accounts`,

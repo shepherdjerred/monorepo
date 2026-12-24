@@ -1,6 +1,6 @@
 import { mkdir, rm, unlink } from "node:fs/promises";
 import path from "node:path";
-import type { ExtendedPrismaClient } from "#src/database/index.ts";
+import type { UnscopedPrismaClient } from "#src/database/tenancy/unscoped.ts";
 import { accountToLakeRow } from "#src/report-lake/flatten.ts";
 import { NdjsonFileWriter } from "#src/report-lake/ndjson-writer.ts";
 import {
@@ -14,7 +14,7 @@ const COMPACTION_TIMEOUT_MS = 30 * 60 * 1000;
 const ACCOUNT_BATCH_SIZE = 500;
 
 export async function writeAccountsParquet(
-  prisma: ExtendedPrismaClient,
+  prisma: UnscopedPrismaClient,
   buildDir: string,
   abortSignal?: AbortSignal,
 ): Promise<number> {

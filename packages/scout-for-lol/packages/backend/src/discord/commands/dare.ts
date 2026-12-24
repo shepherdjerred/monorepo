@@ -126,11 +126,13 @@ function noDraftComponents(conversationId: string) {
 
 async function loadCreatedDraft(
   client: ExtendedPrismaClient,
+  serverId: DiscordGuildId,
   conversationId: string,
   challengerDiscordId: DiscordAccountId,
 ) {
   const dare = await client.dare.findFirst({
     where: {
+      serverId,
       originConversationId: conversationId,
       challengerDiscordId,
       dareState: "draft",
@@ -239,6 +241,7 @@ async function draftDareInExplore(
     const { conversationId } = terminal;
     const draft = await loadCreatedDraft(
       client,
+      input.serverId,
       conversationId,
       input.challengerDiscordId,
     );

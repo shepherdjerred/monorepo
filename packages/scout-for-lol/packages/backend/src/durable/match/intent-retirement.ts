@@ -10,6 +10,7 @@ import {
   type NotificationTransitionResult,
 } from "@scout-for-lol/domain/notifications/intent-transitions.ts";
 import type { Db } from "#src/database/index.ts";
+import type { UnscopedDb } from "#src/database/tenancy/unscoped.ts";
 import {
   listRetirableIntents,
   transitionIntent,
@@ -69,7 +70,7 @@ export const SUBSCRIPTION_AUDIENCE_KINDS: ReadonlySet<NotificationIntentKind> =
  * the subscription's owner can reverse; it is not the audience being deleted.
  */
 export async function subscriptionAudienceStands(
-  db: Db,
+  db: UnscopedDb,
   args: { matchId: RiotMatchId; channelId: DiscordChannelId },
 ): Promise<boolean> {
   const { channelId } = args;
@@ -101,7 +102,7 @@ export async function subscriptionAudienceStands(
  * other intent has no database evidence either way.
  */
 export async function subscriptionRetirementOf(
-  db: Db,
+  db: UnscopedDb,
   record: MatchNotificationIntentRecord,
 ): Promise<"subscription-deleted" | undefined> {
   const target = record.intent.target;
@@ -177,7 +178,7 @@ export type NotificationIntentRetirementCounts = {
  * about; an orphan past the batch is still retired by its own send.
  */
 export async function retireOrphanedNotificationIntents(
-  db: Db,
+  db: UnscopedDb,
   args: { now: Date; limit: number },
 ): Promise<NotificationIntentRetirementCounts> {
   const records = await listRetirableIntents(db, {

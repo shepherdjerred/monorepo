@@ -8,6 +8,7 @@ import type {
 import type { RiotMatchId } from "@scout-for-lol/domain/identity/brands.ts";
 import type { LeaguePuuid } from "@scout-for-lol/domain/identity/league-account.ts";
 import { prisma } from "#src/database/index.ts";
+import { unscopedPrisma } from "#src/database/tenancy/unscoped.ts";
 import {
   getAccountConfigsByPuuids,
   getAccountsWithState,
@@ -134,7 +135,10 @@ async function canonicalMatchData(riotMatchId: RiotMatchId): Promise<{
 export async function resolveScoutMatchContext(
   riotMatchId: RiotMatchId,
 ): Promise<ScoutMatchContext> {
-  const accounts = await getAccountsWithState(prisma, getActiveServerIds());
+  const accounts = await getAccountsWithState(
+    unscopedPrisma,
+    getActiveServerIds(),
+  );
   const allPlayerConfigs = accounts.map((account) => account.config);
   const { matchData, matchDataSource } = await canonicalMatchData(riotMatchId);
   const participants = new Set<string>(matchData.metadata.participants);
@@ -224,7 +228,7 @@ export async function resolveScoutObservedMatchContext(
     // binding, which an integration test's module mock cannot redirect.
     trackedPlayers: await getAccountConfigsByPuuids(
       observedPuuids,
-      prisma,
+      unscopedPrisma,
       serverId,
     ),
   };

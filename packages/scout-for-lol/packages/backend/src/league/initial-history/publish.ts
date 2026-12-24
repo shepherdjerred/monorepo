@@ -1,9 +1,9 @@
-import type { ExtendedPrismaClient } from "#src/database/index.ts";
+import type { UnscopedPrismaClient } from "#src/database/tenancy/unscoped.ts";
 import { initialHistoryImportPhasesTotal } from "#src/metrics/initial-history-import.ts";
 import { runReportLakeFold } from "#src/report-lake/compactor.ts";
 
 export async function publishReadyImports(
-  db: ExtendedPrismaClient,
+  db: UnscopedPrismaClient,
   now: Date,
 ): Promise<void> {
   const jobs = await db.initialMatchHistoryImport.findMany({

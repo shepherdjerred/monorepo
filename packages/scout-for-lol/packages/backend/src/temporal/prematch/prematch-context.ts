@@ -7,7 +7,10 @@ import type {
 import type { RiotMatchId } from "@scout-for-lol/domain/identity/brands.ts";
 import type { ScoutPrematchGameRef } from "@scout-for-lol/temporal/pipeline-contracts";
 import { scoutPrematchGameMatchId } from "@scout-for-lol/temporal/identifiers";
-import { prisma, type ExtendedPrismaClient } from "#src/database/index.ts";
+import {
+  unscopedPrisma,
+  type UnscopedPrismaClient,
+} from "#src/database/tenancy/unscoped.ts";
 import { getAccountsWithState } from "#src/database/player-accounts.ts";
 import { resolvePrematch as getActiveGame } from "#src/evidence/prematch.ts";
 import { prematchRosterCompletion } from "#src/evidence/prematch-roster.ts";
@@ -154,7 +157,7 @@ export async function resolveScoutPrematchContext(
  * gatewayless process already pays today for every guild.
  */
 export async function trackedAccountConfigs(
-  database: ExtendedPrismaClient = prisma,
+  database: UnscopedPrismaClient = unscopedPrisma,
   serverId?: DiscordGuildId,
 ): Promise<PlayerConfigEntry[]> {
   const accounts = await getAccountsWithState(

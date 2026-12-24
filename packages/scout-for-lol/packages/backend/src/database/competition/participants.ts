@@ -9,6 +9,10 @@ import {
 } from "@scout-for-lol/data";
 import type { CompetitionParticipant } from "#generated/prisma/client/index.js";
 import type { Db, ExtendedPrismaClient } from "#src/database/index.ts";
+import type {
+  UnscopedDb,
+  UnscopedPrismaClient,
+} from "#src/database/tenancy/unscoped.ts";
 import { isCompetitionActive } from "#src/database/competition/validation.ts";
 import { match } from "ts-pattern";
 
@@ -57,20 +61,32 @@ function findParticipant(
  * @returns Created participant record
  * @throws If competition not found, participant limit reached, or duplicate participant
  */
-export async function addParticipant(options: {
-  prisma: Db;
-  competitionId: CompetitionId;
-  playerId: PlayerId;
-  status: ParticipantStatus;
-  invitedBy?: DiscordAccountId;
-}): Promise<CompetitionParticipant> {
+export async function addParticipant(
+  options: (
+    | { prisma: Db; guildId: DiscordGuildId }
+    | { prisma: UnscopedDb; guildId?: undefined }
+  ) & {
+    competitionId: CompetitionId;
+    playerId: PlayerId;
+    status: ParticipantStatus;
+    invitedBy?: DiscordAccountId;
+  },
+): Promise<CompetitionParticipant> {
   const { prisma, competitionId, playerId, status, invitedBy = null } = options;
   const now = new Date();
 
   // Get competition to check limits and status
-  // Use getCompetitionById to ensure dates are populated from seasonId
-  const { getCompetitionById } = await import("./queries.js");
-  const competition = await getCompetitionById(prisma, competitionId);
+  // Use getGuildCompetitionById / getCompetitionById to ensure dates are populated from seasonId
+  const { getCompetitionById, getGuildCompetitionById } =
+    await import("./queries.js");
+  const competition =
+    options.guildId === undefined
+      ? await getCompetitionById(options.prisma, competitionId)
+      : await getGuildCompetitionById(
+          options.prisma,
+          competitionId,
+          options.guildId,
+        );
 
   if (!competition) {
     throw new Error(`Competition ${competitionId.toString()} not found`);
@@ -158,8 +174,12 @@ export async function bulkEnrollTrackedPlayers(options: {
 }): Promise<{ added: number }> {
   const { prisma, competitionId, guildId } = options;
 
-  const { getCompetitionById } = await import("./queries.js");
-  const competition = await getCompetitionById(prisma, competitionId);
+  const { getGuildCompetitionById } = await import("./queries.js");
+  const competition = await getGuildCompetitionById(
+    prisma,
+    competitionId,
+    guildId,
+  );
   if (!competition) {
     throw new Error(`Competition ${competitionId.toString()} not found`);
   }
@@ -211,6 +231,7 @@ export async function bulkEnrollTrackedPlayers(options: {
     }
     await addParticipant({
       prisma,
+      guildId,
       competitionId,
       playerId: PlayerIdSchema.parse(player.id),
       status: "JOINED",
@@ -250,7 +271,7 @@ export async function enrollInitialPlayers(options: {
   }
 
   const players = await prisma.player.findMany({
-    where: { id: { in: playerIds } },
+    where: { id: { in: playerIds }, serverId: guildId },
     select: { id: true, serverId: true },
   });
   if (
@@ -441,7 +462,7 @@ export async function getParticipantStatus(
  * @returns Object with canJoin boolean and optional reason string
  */
 export async function canJoinCompetition(
-  prisma: ExtendedPrismaClient,
+  prisma: UnscopedPrismaClient,
   competitionId: CompetitionId,
   playerId: PlayerId,
 ): Promise<{ canJoin: boolean; reason?: string }> {

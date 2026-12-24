@@ -2,7 +2,7 @@ import { deriveDareProgress } from "#src/dares/presentation/dare-progress.ts";
 import { mintDareStatusIntents } from "#src/dares/presentation/notify/dare-status-intent.ts";
 import type { DareFinality } from "#src/dares/settlement/dare-settle-types.ts";
 import type { Db } from "#src/database/index.ts";
-import type { DareContract } from "@scout-for-lol/data";
+import type { DareContract, DiscordGuildId } from "@scout-for-lol/data";
 import type { RiotMatchId } from "@scout-for-lol/domain/identity/brands.ts";
 
 type TerminalResolution = "achieved" | "unachieved" | "voided";
@@ -33,6 +33,7 @@ export async function enqueueTerminalDareNotification(
   tx: Db,
   input: {
     dareId: number;
+    serverId: DiscordGuildId;
     revision: number;
     resolution: TerminalResolution;
     matchId?: RiotMatchId | undefined;
@@ -41,6 +42,7 @@ export async function enqueueTerminalDareNotification(
 ): Promise<void> {
   await mintDareStatusIntents(tx, {
     dareId: input.dareId,
+    serverId: input.serverId,
     revision: input.revision,
     category: "lifecycle",
     kind: terminalKind(input.resolution),
@@ -55,6 +57,7 @@ async function enqueueProgressNotification(
   tx: Db,
   input: {
     dareId: number;
+    serverId: DiscordGuildId;
     revision: number;
     kind: ProgressNotificationKind;
     matchId: RiotMatchId;
@@ -64,6 +67,7 @@ async function enqueueProgressNotification(
 ): Promise<void> {
   await mintDareStatusIntents(tx, {
     dareId: input.dareId,
+    serverId: input.serverId,
     revision: input.revision,
     category: "progress",
     kind: input.kind,
@@ -96,6 +100,7 @@ export async function enqueueMaterialDareProgressNotification(
   tx: Db,
   input: {
     dareId: number;
+    serverId: DiscordGuildId;
     contract: DareContract;
     evidence: readonly {
       matchId: RiotMatchId;
@@ -140,6 +145,7 @@ export async function enqueueMaterialDareProgressNotification(
       : "advanced");
   await enqueueProgressNotification(tx, {
     dareId: input.dareId,
+    serverId: input.serverId,
     revision: input.contract.revision,
     kind,
     matchId: input.matchId,

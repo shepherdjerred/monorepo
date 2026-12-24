@@ -94,8 +94,12 @@ function matchFact(options: {
 beforeEach(async () => {
   await testPrisma.currentRankSnapshot.deleteMany();
   await testPrisma.matchRankHistory.deleteMany();
-  await testPrisma.account.deleteMany();
-  await testPrisma.player.deleteMany();
+  await testPrisma.account.deleteMany({
+    where: { serverId: { in: [guildId, otherGuildId] } },
+  });
+  await testPrisma.player.deleteMany({
+    where: { serverId: { in: [guildId, otherGuildId] } },
+  });
   await resetTestLake(lakeDir);
 });
 

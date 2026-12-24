@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   DiscordGuildIdSchema,
+  type DiscordGuildId,
   type ExploreMessage,
   type ExploreTraceEntry,
 } from "@scout-for-lol/data";
@@ -89,13 +90,14 @@ export async function loadCreationIntentStates(
   db: ExtendedPrismaClient,
   history: readonly ExploreMessage[],
   now: Date,
+  guildIds: readonly DiscordGuildId[],
 ): Promise<ReadonlyMap<string, CreationIntentState>> {
   const ids = history.flatMap((message) =>
     preparedIntents(message.trace).map((intent) => intent.intentId),
   );
-  if (ids.length === 0) return new Map();
+  if (ids.length === 0 || guildIds.length === 0) return new Map();
   const rows = await db.confirmationIntent.findMany({
-    where: { id: { in: ids } },
+    where: { id: { in: ids }, serverId: { in: [...guildIds] } },
     select: { id: true, consumedAt: true, expiresAt: true, resultJson: true },
   });
   return new Map(

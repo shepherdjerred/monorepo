@@ -12,13 +12,14 @@ import {
   dropOwnedTestDatabase,
 } from "@shepherdjerred/test-postgres";
 import type { ExtendedPrismaClient } from "#src/database/index.ts";
+import type { UnscopedPrismaClient } from "#src/database/tenancy/unscoped.ts";
 import {
   ensureTestTemplateSync,
   getTestTemplateDatabase,
   invalidateTestTemplateCache,
 } from "#src/testing/test-template.ts";
 
-function extendClient(client: PrismaClient): ExtendedPrismaClient {
+function extendClient(client: PrismaClient): UnscopedPrismaClient {
   return client.$extends({
     query: {
       $allModels: {
@@ -30,7 +31,7 @@ function extendClient(client: PrismaClient): ExtendedPrismaClient {
   });
 }
 
-export function connectTestDatabase(databaseUrl: string): ExtendedPrismaClient {
+export function connectTestDatabase(databaseUrl: string): UnscopedPrismaClient {
   const parsed = new URL(databaseUrl);
   if (
     parsed.protocol !== "postgres:" ||
@@ -71,7 +72,7 @@ export function normalizeTestDatabaseName(databaseName: string): string {
 }
 
 export function createTestDatabase(testName: string): {
-  prisma: ExtendedPrismaClient;
+  prisma: UnscopedPrismaClient;
   dbPath: string;
   dbUrl: string;
 } {
@@ -137,7 +138,7 @@ export async function testDatabaseModule(
 }
 
 export async function resetPlayerAdminTables(
-  prisma: ExtendedPrismaClient,
+  prisma: UnscopedPrismaClient,
 ): Promise<void> {
   await deleteIfExists(() => prisma.auditLog.deleteMany());
   await deleteIfExists(() => prisma.subscription.deleteMany());

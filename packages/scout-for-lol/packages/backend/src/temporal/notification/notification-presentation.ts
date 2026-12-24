@@ -16,6 +16,10 @@ import {
   type Db,
   type ExtendedPrismaClient,
 } from "#src/database/index.ts";
+import {
+  unscopedPrisma,
+  type UnscopedPrismaClient,
+} from "#src/database/tenancy/unscoped.ts";
 import type { NotificationIntent } from "@scout-for-lol/domain/notifications/intent.ts";
 import type { MatchNotificationIntentRecord } from "#src/database/durable/intent-row.ts";
 import { fetchChannelForDelivery } from "#src/discord/utils/channel.ts";
@@ -166,7 +170,7 @@ export const NotificationMessageSnapshotSchema = z.strictObject({
  */
 async function guildForNotificationPresentation(
   channelId: DiscordChannelId,
-  database: ExtendedPrismaClient,
+  database: UnscopedPrismaClient,
 ) {
   try {
     const channel = await fetchChannelForDelivery(channelId);
@@ -187,7 +191,7 @@ async function guildForNotificationPresentation(
 
 export async function prepareNotificationPresentation(
   record: MatchNotificationIntentRecord,
-  database: ExtendedPrismaClient = prisma,
+  database: UnscopedPrismaClient = unscopedPrisma,
 ) {
   if (record.intent.kind !== "prematch" && record.intent.kind !== "postmatch")
     return null;

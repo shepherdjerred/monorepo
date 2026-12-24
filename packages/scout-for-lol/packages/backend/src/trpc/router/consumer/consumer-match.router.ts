@@ -8,8 +8,11 @@ import {
   isArenaQueueOrMode,
 } from "@scout-for-lol/data";
 import type { User } from "#generated/prisma/client/index.js";
+import type { DiscordGuildId } from "@scout-for-lol/domain/identity/discord.ts";
 import { assertConsumerPlayerScope } from "#src/consumer/player-access.ts";
 import { prisma } from "#src/database/index.ts";
+import { MULTI_GUILD_SERVER_ORDER } from "#src/database/tenancy/prisma.ts";
+import { resolveMatchAliasesByPuuid } from "#src/trpc/router/consumer/consumer-match-aliases.ts";
 import {
   groupPeople,
   personOfPlayer,
@@ -79,7 +82,11 @@ type AuthorizedMatch = {
 
 type ScopedPlayer = {
   guilds: Awaited<ReturnType<typeof assertConsumerPlayerScope>>;
-  player: { id: number; puuids: Set<string> };
+  player: {
+    id: number;
+    serverId: DiscordGuildId | undefined;
+    puuids: Set<string>;
+  };
   viewerPuuids: Set<string>;
 };
 
@@ -97,8 +104,10 @@ async function findScopedPlayer(
   const guilds = await assertConsumerPlayerScope(user);
   const players = await prisma.player.findMany({
     where: { serverId: { in: guilds.map((guild) => guild.id) } },
+    orderBy: MULTI_GUILD_SERVER_ORDER,
     select: {
       id: true,
+      serverId: true,
       discordId: true,
       accounts: { select: { puuid: true } },
     },
@@ -108,12 +117,14 @@ async function findScopedPlayer(
   if (person === undefined) {
     throw new TRPCError({ code: "NOT_FOUND", message: "Match was not found" });
   }
+  const selectedRow = players.find((row) => row.id === input.playerId);
   const viewer = personOfViewer(people, user.discordId);
   return {
     guilds,
     viewerPuuids: new Set<string>(personPuuids(viewer ?? [])),
     player: {
       id: input.playerId,
+      serverId: selectedRow?.serverId,
       puuids: new Set<string>(personPuuids(person)),
     },
   };
@@ -131,38 +142,11 @@ async function completeAuthorization(
   if (!rows.some((row) => isPlayerRow(row, player.puuids))) {
     throw new TRPCError({ code: "NOT_FOUND", message: "Match was not found" });
   }
-  const trackedAccounts = await prisma.account.findMany({
-    where: {
-      puuid: {
-        in: rows.flatMap((row) => (row.puuid === null ? [] : [row.puuid])),
-      },
-      player: { serverId: { in: guilds.map((guild) => guild.id) } },
-    },
-    select: {
-      puuid: true,
-      player: { select: { id: true, alias: true, serverId: true } },
-    },
+  const aliasesByPuuid = await resolveMatchAliasesByPuuid({
+    guilds,
+    rows,
+    preferredServerId: player.serverId,
   });
-  const guildNameById = new Map(
-    guilds.map((guild) => [guild.id, guild.name] as const),
-  );
-  const aliasesByPuuid = new Map<
-    string,
-    { playerId: number; alias: string; guildName: string }[]
-  >();
-  for (const account of trackedAccounts) {
-    const guildName = guildNameById.get(account.player.serverId);
-    if (guildName === undefined) {
-      throw new Error("Tracked match alias resolved outside its request scope");
-    }
-    const aliases = aliasesByPuuid.get(account.puuid) ?? [];
-    aliases.push({
-      playerId: account.player.id,
-      alias: account.player.alias,
-      guildName,
-    });
-    aliasesByPuuid.set(account.puuid, aliases);
-  }
   return { player, viewerPuuids, rows, aliasesByPuuid };
 }
 

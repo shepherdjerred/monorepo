@@ -23,7 +23,7 @@ import {
   guildUnconfigured,
   guildUnconfiguredTotal,
 } from "#src/metrics/guild-health.ts";
-import type { ExtendedPrismaClient } from "#src/database/index.ts";
+import type { UnscopedPrismaClient } from "#src/database/tenancy/unscoped.ts";
 import { createLogger } from "#src/logger.ts";
 
 const logger = createLogger("metrics-usage");
@@ -35,12 +35,12 @@ const logger = createLogger("metrics-usage");
  * (imported lazily to avoid circular dependencies at module load).
  */
 export async function updateUsageMetrics(
-  prismaClient?: ExtendedPrismaClient,
+  prismaClient?: UnscopedPrismaClient,
 ): Promise<void> {
   try {
     // Imported lazily to avoid circular dependencies at module load.
-    const databaseModule = await import("../database/index.js");
-    const prisma = prismaClient ?? databaseModule.prisma;
+    const databaseModule = await import("../database/tenancy/unscoped.js");
+    const prisma = prismaClient ?? databaseModule.unscopedPrisma;
 
     // Get total counts
     const [

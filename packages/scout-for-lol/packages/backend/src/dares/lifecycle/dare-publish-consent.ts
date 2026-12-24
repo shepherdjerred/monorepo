@@ -16,6 +16,7 @@ import {
   DiscordAccountIdSchema,
   PlayerIdSchema,
   type DiscordAccountId,
+  type DiscordGuildId,
 } from "@scout-for-lol/data";
 
 /**
@@ -49,6 +50,7 @@ export async function publishDareInTransaction(
   tx: Db,
   input: {
     dareId: number;
+    serverId: DiscordGuildId;
     revision: number;
     actorDiscordId: DiscordAccountId;
     now: Date;
@@ -89,6 +91,7 @@ export async function publishDareInTransaction(
   const claimed = await tx.dare.updateManyAndReturn({
     where: {
       id: input.dareId,
+      serverId: input.serverId,
       challengerDiscordId: input.actorDiscordId,
       dareState: "draft",
       currentRevision: input.revision,
@@ -104,7 +107,7 @@ export async function publishDareInTransaction(
   });
   const dare = claimed[0];
   if (dare === undefined || claimed.length !== 1) {
-    const state = await currentDareState(tx, input.dareId);
+    const state = await currentDareState(tx, input.dareId, input.serverId);
     return { kind: "not_publishable", dareState: state } as const;
   }
   await tx.dareTarget.createMany({
@@ -119,6 +122,7 @@ export async function publishDareInTransaction(
   });
   await mintDareStatusIntents(tx, {
     dareId: dare.id,
+    serverId: dare.serverId,
     revision: input.revision,
     category: "lifecycle",
     kind: "published",
@@ -135,10 +139,53 @@ export async function publishDareInTransaction(
   } as const;
 }
 
+async function expirePendingAcceptWindow(
+  tx: Db,
+  input: {
+    dareId: number;
+    serverId: DiscordGuildId;
+    revision: number;
+    actorDiscordId: DiscordAccountId;
+    now: Date;
+  },
+) {
+  const expired = await tx.dare.updateMany({
+    where: {
+      id: input.dareId,
+      serverId: input.serverId,
+      dareState: "pending_accept",
+    },
+    data: {
+      dareState: "expired",
+      settledAt: input.now,
+      ...pendingDareCalloutRefresh(),
+    },
+  });
+  if (expired.count !== 1) {
+    return {
+      kind: "not_accepting",
+      dareState: await currentDareState(tx, input.dareId, input.serverId),
+    } as const;
+  }
+  await mintDareStatusIntents(tx, {
+    dareId: input.dareId,
+    serverId: input.serverId,
+    revision: input.revision,
+    category: "lifecycle",
+    kind: "expired",
+    actorDiscordId: input.actorDiscordId,
+    summary: "The acceptance window expired.",
+    deduplicationKey: `dare:${input.dareId.toString()}:revision:${input.revision.toString()}:expired`,
+    occurredAt: input.now,
+  });
+  return { kind: "accept_window_expired", dareState: "expired" } as const;
+}
+
 export async function acceptDareInTransaction(
   tx: Db,
   input: {
     dareId: number;
+    serverId: DiscordGuildId;
     revision: number;
     actorDiscordId: DiscordAccountId;
     now: Date;
@@ -147,6 +194,7 @@ export async function acceptDareInTransaction(
   const claim = await tx.dare.updateMany({
     where: {
       id: input.dareId,
+      serverId: input.serverId,
       dareState: "pending_accept",
       publishedRevision: input.revision,
       acceptDeadline: { gt: input.now },
@@ -157,7 +205,7 @@ export async function acceptDareInTransaction(
     },
   });
   if (claim.count !== 1) {
-    const state = await currentDareState(tx, input.dareId);
+    const state = await currentDareState(tx, input.dareId, input.serverId);
     return {
       kind:
         state === "pending_accept" ? "accept_window_expired" : "not_accepting",
@@ -183,6 +231,7 @@ export async function acceptDareInTransaction(
   if (unaccepted > 0) {
     await mintDareStatusIntents(tx, {
       dareId: input.dareId,
+      serverId: input.serverId,
       revision: input.revision,
       category: "lifecycle",
       kind: "accepted",
@@ -199,7 +248,9 @@ export async function acceptDareInTransaction(
     } as const;
   }
   const [dare, revision] = await Promise.all([
-    tx.dare.findUniqueOrThrow({ where: { id: input.dareId } }),
+    tx.dare.findUniqueOrThrow({
+      where: { id: input.dareId, serverId: input.serverId },
+    }),
     tx.dareRevision.findUniqueOrThrow({
       where: {
         dareId_revision: { dareId: input.dareId, revision: input.revision },
@@ -211,38 +262,18 @@ export async function acceptDareInTransaction(
   const deadlineSpec = parseDareDeadline(revision.deadlineSpecJson);
   const deadlineAt = bindDareDeadline(deadlineSpec, input.now);
   if (deadlineAt <= input.now) {
-    const expired = await tx.dare.updateMany({
-      where: { id: input.dareId, dareState: "pending_accept" },
-      data: {
-        dareState: "expired",
-        settledAt: input.now,
-        ...pendingDareCalloutRefresh(),
-      },
-    });
-    if (expired.count !== 1) {
-      return {
-        kind: "not_accepting",
-        dareState: await currentDareState(tx, input.dareId),
-      } as const;
-    }
-    await mintDareStatusIntents(tx, {
-      dareId: input.dareId,
-      revision: input.revision,
-      category: "lifecycle",
-      kind: "expired",
-      actorDiscordId: input.actorDiscordId,
-      summary: "The acceptance window expired.",
-      deduplicationKey: `dare:${input.dareId.toString()}:revision:${input.revision.toString()}:expired`,
-      occurredAt: input.now,
-    });
-    return { kind: "accept_window_expired", dareState: "expired" } as const;
+    return await expirePendingAcceptWindow(tx, input);
   }
   const compilation = DareSqlCompilationSchema.parse(
     JSON.parse(revision.compiledPlan),
   );
   if (compilation.activation.kind !== "immediate") {
     const activating = await tx.dare.updateMany({
-      where: { id: input.dareId, dareState: "pending_accept" },
+      where: {
+        id: input.dareId,
+        serverId: input.serverId,
+        dareState: "pending_accept",
+      },
       data: {
         dareState: "activating",
         activatedAt: null,
@@ -266,6 +297,7 @@ export async function acceptDareInTransaction(
     });
     await mintDareStatusIntents(tx, {
       dareId: input.dareId,
+      serverId: input.serverId,
       revision: input.revision,
       category: "lifecycle",
       kind: "accepted",
@@ -289,7 +321,11 @@ export async function acceptDareInTransaction(
     activationSnapshot: null,
   });
   const activated = await tx.dare.updateMany({
-    where: { id: input.dareId, dareState: "pending_accept" },
+    where: {
+      id: input.dareId,
+      serverId: input.serverId,
+      dareState: "pending_accept",
+    },
     data: {
       dareState: "active",
       activatedAt: input.now,
@@ -304,6 +340,7 @@ export async function acceptDareInTransaction(
   }
   await mintDareStatusIntents(tx, {
     dareId: input.dareId,
+    serverId: input.serverId,
     revision: input.revision,
     category: "lifecycle",
     kind: "accepted",
@@ -314,6 +351,7 @@ export async function acceptDareInTransaction(
   });
   await mintDareStatusIntents(tx, {
     dareId: input.dareId,
+    serverId: input.serverId,
     revision: input.revision,
     category: "lifecycle",
     kind: "activated",

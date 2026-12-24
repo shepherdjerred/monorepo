@@ -49,7 +49,7 @@ export async function dareStatusSuppression(
 ): Promise<NotificationPolicySuppressionReason | undefined> {
   const announcement = dareStatusAnnouncementOf(record);
   const dare = await prisma.dare.findUnique({
-    where: { id: record.dareId },
+    where: { id: record.dareId, serverId: announcement.guildId },
     select: { serverId: true },
   });
   if (dare?.serverId !== announcement.guildId) {

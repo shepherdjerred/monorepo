@@ -3,12 +3,15 @@ import {
   matchTouchesRelationalDare,
   relationalDareMatchContext,
 } from "#src/dares/evaluation/dare-match-eligibility.ts";
-import { prisma, type ExtendedPrismaClient } from "#src/database/index.ts";
+import {
+  unscopedPrisma,
+  type UnscopedPrismaClient,
+} from "#src/database/tenancy/unscoped.ts";
 import type { RawMatch } from "@scout-for-lol/data";
 
 export async function dareMatchNeedsTimeline(
   matchData: RawMatch,
-  prismaClient: ExtendedPrismaClient = prisma,
+  prismaClient: UnscopedPrismaClient = unscopedPrisma,
 ): Promise<boolean> {
   const context = relationalDareMatchContext(matchData);
   if (context === null) return false;

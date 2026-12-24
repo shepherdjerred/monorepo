@@ -11,6 +11,7 @@ import {
 import type { ScoutClientObservation } from "@scout-for-lol/data";
 import type { DiscordAccountId } from "@scout-for-lol/domain/identity/discord.ts";
 import { prisma } from "#src/database/index.ts";
+import { unscopedPrisma } from "#src/database/tenancy/unscoped.ts";
 import { isScoutClientEvidenceLive } from "./access/policy.ts";
 import { projectResultEvidence } from "#src/evidence/result-projection.ts";
 import {
@@ -142,7 +143,7 @@ export async function readClientGameResults(
 }> {
   if (!(await isScoutClientEvidenceLive()))
     return { results: [], conflicts: [] };
-  const accounts = await prisma.account.findMany({
+  const accounts = await unscopedPrisma.account.findMany({
     where: { player: { discordId: ownerId } },
     distinct: ["puuid"],
     select: { puuid: true },

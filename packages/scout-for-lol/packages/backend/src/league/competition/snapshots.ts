@@ -1,6 +1,7 @@
 import {
   type CompetitionCriteria,
   type CompetitionId,
+  type DiscordGuildId,
   getSnapshotSchemaForCriteria,
   type PlayerId,
   type SnapshotType,
@@ -34,18 +35,19 @@ export async function createSnapshot(
   params: {
     competitionId: CompetitionId;
     playerId: PlayerId;
+    serverId: DiscordGuildId;
     snapshotType: SnapshotType;
     criteria: CompetitionCriteria;
   },
 ): Promise<void> {
-  const { competitionId, playerId, snapshotType, criteria } = params;
+  const { competitionId, playerId, serverId, snapshotType, criteria } = params;
   logger.info(
     `[Snapshots] Creating ${snapshotType} snapshot for competition ${competitionId.toString()}, player ${playerId.toString()}`,
   );
 
   // Get player with accounts (include preserves branded types from Prisma)
   const playerData = await prisma.player.findUnique({
-    where: { id: playerId },
+    where: { id: playerId, serverId },
     include: { accounts: true },
   });
 
@@ -191,6 +193,7 @@ export async function createSnapshotsForAllParticipants(
       createSnapshot(prisma, {
         competitionId,
         playerId: participant.playerId,
+        serverId: participant.player.serverId,
         snapshotType,
         criteria,
       }),

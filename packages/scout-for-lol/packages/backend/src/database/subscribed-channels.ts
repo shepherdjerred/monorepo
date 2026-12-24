@@ -8,11 +8,11 @@ import {
 } from "@scout-for-lol/data";
 import * as Sentry from "@sentry/bun";
 import { createLogger } from "#src/logger.ts";
+import { isTransientDatabaseError } from "#src/database/index.ts";
 import {
-  isTransientDatabaseError,
-  prisma,
-  type ExtendedPrismaClient,
-} from "#src/database/index.ts";
+  unscopedPrisma,
+  type UnscopedPrismaClient,
+} from "#src/database/tenancy/unscoped.ts";
 import { notificationOptOuts } from "#src/database/riot-accounts.ts";
 
 const logger = createLogger("database");
@@ -35,7 +35,7 @@ export type SubscribedChannel = {
 
 export async function getChannelsSubscribedToPlayers(
   puuids: LeaguePuuid[],
-  prismaClient: ExtendedPrismaClient = prisma,
+  prismaClient: UnscopedPrismaClient = unscopedPrisma,
 ): Promise<SubscribedChannel[]> {
   logger.info(
     `🔍 Fetching channels subscribed to ${puuids.length.toString()} players`,

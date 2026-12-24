@@ -82,7 +82,7 @@ export async function findOperationsIntent(args: {
   operator: DiscordAccountId;
 }): Promise<LoadedOperationsIntent | null> {
   const intent = await prisma.confirmationIntent.findUnique({
-    where: { id: args.intentId },
+    where: { id: args.intentId, serverId: SCOUT_OPERATIONS_GUILD },
   });
   if (
     intent?.actorDiscordId !== args.operator ||
@@ -166,7 +166,12 @@ export async function confirmOperationsIntent(args: {
   };
   const claimed = await claimAndExecute(
     prisma,
-    { intentId: loaded.intent.id, actorDiscordId: actor.operator, now },
+    {
+      intentId: loaded.intent.id,
+      serverId: SCOUT_OPERATIONS_GUILD,
+      actorDiscordId: actor.operator,
+      now,
+    },
     async (tx) => {
       const executed = await executeOperationsIntent(tx, {
         payload: loaded.payload,

@@ -1,6 +1,6 @@
 import type { DiscordGuildId } from "@scout-for-lol/data";
 import type * as AccessModule from "#src/consumer/access.ts";
-import type { ExtendedPrismaClient } from "#src/database/index.ts";
+import type { UnscopedPrismaClient } from "#src/database/tenancy/unscoped.ts";
 import { afterAll, beforeAll, beforeEach, expect, vi } from "vitest";
 import {
   initFeatureFlags,
@@ -131,7 +131,7 @@ export async function withUnavailableMembershipFor(
 
 /** Empty the tables a consumer profile test seeds, before each test. */
 export async function clearConsumerProfileTables(
-  prisma: ExtendedPrismaClient,
+  prisma: UnscopedPrismaClient,
 ): Promise<void> {
   await prisma.currentRankSnapshot.deleteMany();
   await prisma.matchRankHistory.deleteMany();

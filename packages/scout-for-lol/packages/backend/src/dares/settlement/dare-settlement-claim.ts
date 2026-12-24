@@ -1,5 +1,6 @@
 import { pendingDareCalloutRefresh } from "#src/dares/presentation/dare-callout-refresh-state.ts";
 import type { Db } from "#src/database/index.ts";
+import type { DiscordGuildId } from "@scout-for-lol/data";
 import type { RiotMatchId } from "@scout-for-lol/domain/identity/brands.ts";
 
 type DareTerminalResolution = "achieved" | "unachieved" | "voided";
@@ -8,6 +9,7 @@ export async function claimActiveDareSettlement(
   tx: Db,
   input: {
     dareId: number;
+    serverId: DiscordGuildId;
     value: boolean | null;
     proof: unknown;
     now: Date;
@@ -22,7 +24,7 @@ export async function claimActiveDareSettlement(
         ? "unachieved"
         : "voided";
   const settled = await tx.dare.updateMany({
-    where: { id: input.dareId, dareState: "active" },
+    where: { id: input.dareId, serverId: input.serverId, dareState: "active" },
     data: {
       dareState: resolution,
       settledAt: input.now,

@@ -68,7 +68,7 @@ export const dareActionProcedures = {
       });
       if (outcome.kind !== "intent_created") return outcome;
       const dare = await prisma.dare.findUniqueOrThrow({
-        where: { id: input.dareId },
+        where: { id: input.dareId, serverId: input.guildId },
         select: {
           targets: { orderBy: { id: "asc" }, select: { alias: true } },
         },
@@ -89,7 +89,7 @@ export const dareActionProcedures = {
     .mutation(async ({ ctx, input }) => {
       await assertDaresScope(ctx.user, input.guildId);
       const intent = await prisma.confirmationIntent.findUnique({
-        where: { id: input.intentId },
+        where: { id: input.intentId, serverId: input.guildId },
         select: { dareId: true },
       });
       const outcome = await consumeDareConfirmationIntent({

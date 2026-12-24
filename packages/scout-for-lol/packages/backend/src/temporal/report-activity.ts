@@ -1,13 +1,16 @@
 import { ApplicationFailure } from "@temporalio/common";
 import type { ScoutReportActivityInput } from "@scout-for-lol/temporal/contracts";
 import { ReportRunIdSchema, type ReportRunId } from "@scout-for-lol/data";
-import { prisma, type ExtendedPrismaClient } from "#src/database/index.ts";
+import {
+  unscopedPrisma,
+  type UnscopedPrismaClient,
+} from "#src/database/tenancy/unscoped.ts";
 import { runReport } from "#src/reports/runner.ts";
 import { runScheduledReportOccurrence } from "#src/reports/schedule/scheduler.ts";
 import { InvalidSavedQueryError } from "#src/reports/query/query-engine.ts";
 
 type ScoutReportRecord = Awaited<
-  ReturnType<ExtendedPrismaClient["report"]["findUnique"]>
+  ReturnType<UnscopedPrismaClient["report"]["findUnique"]>
 >;
 
 function parseManualRunId(
@@ -26,7 +29,7 @@ function parseManualRunId(
 
 async function isCompletedManualRun(
   manualRunId: ReportRunId | undefined,
-  database: ExtendedPrismaClient,
+  database: UnscopedPrismaClient,
 ): Promise<boolean> {
   if (manualRunId === undefined) return false;
   const existingRun = await database.reportRun.findUnique({
@@ -49,7 +52,7 @@ function reportExecutionIsStale(
 async function markStaleReportExecution(
   input: ScoutReportActivityInput,
   manualRunId: ReportRunId | undefined,
-  database: ExtendedPrismaClient,
+  database: UnscopedPrismaClient,
 ): Promise<void> {
   if (manualRunId !== undefined) {
     await database.reportRun.updateMany({
@@ -81,7 +84,7 @@ async function markStaleReportExecution(
 async function executeScheduledReport(
   input: ScoutReportActivityInput,
   report: NonNullable<ScoutReportRecord>,
-  database: ExtendedPrismaClient,
+  database: UnscopedPrismaClient,
 ): Promise<void> {
   try {
     await runScheduledReportOccurrence({
@@ -101,7 +104,7 @@ async function executeManualReport(
   input: ScoutReportActivityInput,
   report: NonNullable<ScoutReportRecord>,
   runId: ReportRunId,
-  database: ExtendedPrismaClient,
+  database: UnscopedPrismaClient,
 ): Promise<void> {
   const existingRun = await database.reportRun.findUniqueOrThrow({
     where: { id: runId },
@@ -156,7 +159,7 @@ async function executeManualReport(
 
 export async function runScoutReportActivity(
   input: ScoutReportActivityInput,
-  database: ExtendedPrismaClient = prisma,
+  database: UnscopedPrismaClient = unscopedPrisma,
 ): Promise<void> {
   const reportId = Number(input.reportId);
   if (!Number.isSafeInteger(reportId) || reportId <= 0) {

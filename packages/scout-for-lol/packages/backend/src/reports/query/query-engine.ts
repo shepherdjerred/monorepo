@@ -184,11 +184,11 @@ async function runReportQueryPlan(
     });
   }
   const now = params.now ?? new Date();
+  const { range, competition } = await planQueryRange(params, plan, now);
   const playerIds =
     plan.source === "competition_match_participants"
       ? await competitionPlayerIds(params, plan)
       : undefined;
-  const { range, competition } = await planQueryRange(params, plan, now);
   const playerPuuids = await resolvePlanPlayerRefs(params, plan);
   const limit = effectiveRowLimit(plan, params.rowLimitCeiling);
   const current = await runPlanAggregation({
@@ -334,15 +334,14 @@ async function loadCompetition(
 ): Promise<CompetitionBoundary> {
   const serverId = requireGuildScope(params.scope, "Competition reports");
   const competitionId = resolveCompetitionId(params, plan);
-  const competition = parseCompetition(
-    await params.prisma.competition.findUniqueOrThrow({
-      where: { id: competitionId },
-      include: { season: true },
-    }),
-  );
-  if (competition.serverId !== serverId) {
-    throw new Error("Report competition does not belong to this server.");
+  const row = await params.prisma.competition.findFirst({
+    where: { id: CompetitionIdSchema.parse(competitionId), serverId },
+    include: { season: true },
+  });
+  if (row === null) {
+    throw new Error("Competition not found.");
   }
+  const competition = parseCompetition(row);
   return { startDate: competition.startDate, endDate: competition.endDate };
 }
 

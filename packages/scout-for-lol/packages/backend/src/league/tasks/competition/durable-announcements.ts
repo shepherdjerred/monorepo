@@ -9,6 +9,7 @@ import {
   DEFAULT_COMPETITION_CRON,
 } from "@scout-for-lol/data/model/competitions/competition-cron.ts";
 import { prisma, type ExtendedPrismaClient } from "#src/database/index.ts";
+import { unscopedPrisma } from "#src/database/tenancy/unscoped.ts";
 import { getDueCompetitions } from "#src/database/competition/queries.ts";
 import { prepareDurableCompetitionUpdate } from "#src/league/tasks/competition/daily-update.ts";
 import { mintProductAnnouncement } from "#src/temporal/notification/product/announcement.ts";
@@ -22,7 +23,7 @@ export async function runDurableCompetitionUpdates(): Promise<{
   failed: number;
 }> {
   const now = new Date();
-  const due = await getDueCompetitions(prisma, now);
+  const due = await getDueCompetitions(unscopedPrisma, now);
   let succeeded = 0;
   let failed = 0;
   for (const competition of due) {
@@ -37,6 +38,7 @@ export async function runDurableCompetitionUpdates(): Promise<{
         const advanced = await db.competition.updateMany({
           where: {
             id: competition.id,
+            serverId: competition.serverId,
             nextScheduledUpdateAt: competition.nextScheduledUpdateAt,
             updatedTime: competition.updatedTime,
             scheduledUpdatesEnabled: true,
@@ -106,6 +108,7 @@ export async function queueCompetitionLifecycle(
     const advanced = await db.competition.updateMany({
       where: {
         id: competition.id,
+        serverId: competition.serverId,
         updatedTime: competition.updatedTime,
         isCancelled: false,
         ...(phase === "start"

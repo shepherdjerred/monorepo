@@ -49,7 +49,7 @@ describe("subscription.setMuted (tRPC web mutation, no login)", () => {
     expect(result.kind).toBe("updated");
 
     const row = await testPrisma.subscription.findFirst({
-      where: { playerId: player.id, channelId },
+      where: { serverId: guildId, playerId: player.id, channelId },
     });
     expect(row?.isMuted).toBe(true);
 
@@ -66,7 +66,7 @@ describe("subscription.setMuted (tRPC web mutation, no login)", () => {
   test("unmutes a muted subscription", async () => {
     const player = await seedSubscription("Solo");
     await testPrisma.subscription.updateMany({
-      where: { playerId: player.id },
+      where: { serverId: guildId, playerId: player.id },
       data: { isMuted: true },
     });
 
@@ -79,7 +79,7 @@ describe("subscription.setMuted (tRPC web mutation, no login)", () => {
     expect(result.kind).toBe("updated");
 
     const row = await testPrisma.subscription.findFirst({
-      where: { playerId: player.id, channelId },
+      where: { serverId: guildId, playerId: player.id, channelId },
     });
     expect(row?.isMuted).toBe(false);
   });
@@ -113,7 +113,7 @@ describe("subscription.setMuted (tRPC web mutation, no login)", () => {
   test("list surfaces isMuted", async () => {
     const player = await seedSubscription("Solo");
     await testPrisma.subscription.updateMany({
-      where: { playerId: player.id },
+      where: { serverId: guildId, playerId: player.id },
       data: { isMuted: true },
     });
 

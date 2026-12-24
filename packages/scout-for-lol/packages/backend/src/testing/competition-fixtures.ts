@@ -1,4 +1,5 @@
 import type { ExtendedPrismaClient } from "#src/database/index.ts";
+import type { UnscopedPrismaClient } from "#src/database/tenancy/unscoped.ts";
 import { createCompetition } from "#src/database/competition/queries.ts";
 import type { addParticipant } from "#src/database/competition/participants.ts";
 import {
@@ -130,7 +131,7 @@ export async function addCompetitionParticipantFixture(
 }
 
 export async function resetCompetitionFixtures(
-  prisma: ExtendedPrismaClient,
+  prisma: UnscopedPrismaClient,
 ): Promise<void> {
   await prisma.competitionSnapshot.deleteMany();
   await prisma.competitionParticipant.deleteMany();

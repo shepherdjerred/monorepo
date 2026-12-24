@@ -1,10 +1,9 @@
-import { PrismaClient } from "#generated/prisma/client/index.js";
-import { PrismaPg } from "@prisma/adapter-pg";
 import { z } from "zod";
-import { createLogger } from "#src/logger.ts";
-import { databaseQueriesTotal } from "#src/metrics/platform/database-metrics.ts";
-
-const logger = createLogger("database");
+import { createUnscopedPrismaClient } from "#src/database/tenancy/client-factory.ts";
+import {
+  asTenantSafeClient,
+  type TenantSafePrismaClient,
+} from "#src/database/tenancy/prisma.ts";
 
 const TransientDatabaseErrorCodeSchema = z.object({
   code: z.enum([
@@ -43,48 +42,27 @@ export function isTransientDatabaseError(error: unknown, depth = 0): boolean {
   );
 }
 
-logger.info("🗄️  Initializing Prisma database client");
-
-const basePrisma = new PrismaClient({
-  // The pg pool connects lazily on first query, so importing this module does
-  // not require the database to be reachable — test-setup.ts relies on that to
-  // stub DATABASE_URL before mocks intercept the singleton.
-  adapter: new PrismaPg({
-    connectionString:
-      Bun.env["DATABASE_URL"] ??
-      `postgres://scout@127.0.0.1:${Bun.env["SCOUT_PG_PORT"] ?? "5472"}/scout_dev_3000`,
-    idleTimeoutMillis: 120_000,
-    connectionTimeoutMillis: 10_000,
-    query_timeout: 30_000,
-    keepAlive: true,
-    keepAliveInitialDelayMillis: 10_000,
-  }),
-});
-
-export const prisma = basePrisma.$extends({
-  query: {
-    $allModels: {
-      async $allOperations({ operation, args, query }) {
-        databaseQueriesTotal.inc({ operation });
-        return query(args);
-      },
-    },
-  },
-});
+/**
+ * Default tenant-safe Prisma client.
+ *
+ * Queries on core tenant-owned models (`player`, `account`, `subscription`,
+ * `competition`, `dare`, `duelSeries`, `confirmationIntent`, `report`) require
+ * an explicit `serverId` / `guildId` filter at compile time. Legitimately
+ * global operations import `unscopedPrisma` from
+ * `#src/database/tenancy/unscoped.ts`.
+ */
+export const prisma: TenantSafePrismaClient = asTenantSafeClient(
+  createUnscopedPrismaClient(true),
+);
 
 export type ExtendedPrismaClient = typeof prisma;
 
 /**
- * The transaction client that the extended Prisma client supplies to
+ * The transaction client that the tenant-safe Prisma client supplies to
  * `$transaction` callbacks.
- *
- * This belongs with the client rather than an application helper so repository
- * modules can accept an atomic client without depending on a feature layer.
  */
 type TxCallback = Extract<
   Parameters<ExtendedPrismaClient["$transaction"]>[0],
   (arg: never) => unknown
 >;
 export type Db = Parameters<TxCallback>[0];
-
-logger.info("✅ Database client initialized");

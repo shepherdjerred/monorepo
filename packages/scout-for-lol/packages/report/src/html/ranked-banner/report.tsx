@@ -17,17 +17,20 @@ import {
 } from "#src/html/shared/grade.ts";
 import { SquadRow } from "#src/html/ranked-banner/squad-row.tsx";
 import { winningTeamOf } from "#src/html/shared/format.ts";
-import { splitSquad } from "#src/html/shared/squad-layout.ts";
+import {
+  playerPuuid,
+  splitSquad,
+  squadGroupKey,
+} from "#src/html/shared/squad-layout.ts";
 
 export const BANNER_WIDTH = 4760;
 export const BANNER_HEIGHT = 1500;
 
 /**
- * Width for one squad-group column in the large-squad row layout. Cross-guild
- * duplicate configs can push `splitSquad` past two groups (see
- * squad-layout.ts), so this sizes off the actual group count instead of a
- * hardcoded 50% — matches the `squadCardWidth` pattern in ranked-square's
- * report.tsx. The -1.5 fudge keeps the columns' gap from overflowing 100%.
+ * Width for one squad-group column in the large-squad row layout. Sizes off
+ * the actual group count instead of a hardcoded 50% — matches the
+ * `squadCardWidth` pattern in ranked-square's report.tsx. The -1.5 fudge keeps
+ * the columns' gap from overflowing 100%.
  */
 function squadGroupWidth(groupCount: number): string {
   return groupCount <= 1 ? "100%" : `${(100 / groupCount - 1.5).toString()}%`;
@@ -315,9 +318,7 @@ export function RankedBannerReport({ match }: { match: CompletedMatch }) {
               >
                 {squadGroups.map((group) => (
                   <div
-                    key={group
-                      .map((player) => player.champion.riotIdGameName)
-                      .join("|")}
+                    key={squadGroupKey(group)}
                     style={{
                       display: "flex",
                       flexDirection: "column",
@@ -327,7 +328,7 @@ export function RankedBannerReport({ match }: { match: CompletedMatch }) {
                   >
                     {group.map((player) => (
                       <SquadRow
-                        key={player.champion.riotIdGameName}
+                        key={playerPuuid(player)}
                         player={player}
                         isMvp={match.players.indexOf(player) === mvpIndex}
                         compact={isLargeSquad}

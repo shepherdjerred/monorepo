@@ -7,7 +7,10 @@ import {
   type RiotMatchId,
 } from "@scout-for-lol/data";
 import type { InitialMatchHistoryImport } from "#generated/prisma/client/index.js";
-import { prisma, type ExtendedPrismaClient } from "#src/database/index.ts";
+import {
+  unscopedPrisma,
+  type UnscopedPrismaClient,
+} from "#src/database/tenancy/unscoped.ts";
 import { extractHttpStatus } from "#src/league/api/client/errors.ts";
 import {
   ImportStorageError,
@@ -59,22 +62,16 @@ function classifyFailure(
 ):
   | { kind: "permanent"; code: "authentication" | "contract" }
   | { kind: "retry"; reason: RetryReason } {
-  if (error instanceof PermanentImportError) {
+  if (error instanceof PermanentImportError)
     return { kind: "permanent", code: error.code };
-  }
-  if (error instanceof ZodError) {
-    return { kind: "permanent", code: "contract" };
-  }
-  if (error instanceof LakeStagingError) {
+  if (error instanceof ZodError) return { kind: "permanent", code: "contract" };
+  if (error instanceof LakeStagingError)
     return { kind: "retry", reason: "staging" };
-  }
-  if (error instanceof ImportStorageError) {
+  if (error instanceof ImportStorageError)
     return { kind: "retry", reason: "storage" };
-  }
   const status = extractHttpStatus(error);
-  if (status === 401 || status === 403) {
+  if (status === 401 || status === 403)
     return { kind: "permanent", code: "authentication" };
-  }
   if (status !== 429 && status !== undefined && status >= 400 && status < 500) {
     return { kind: "permanent", code: "contract" };
   }
@@ -85,7 +82,7 @@ function classifyFailure(
 }
 
 async function trackedAliases(
-  db: ExtendedPrismaClient,
+  db: UnscopedPrismaClient,
   puuid: LeaguePuuid,
 ): Promise<string[]> {
   const accounts = await db.account.findMany({
@@ -96,7 +93,7 @@ async function trackedAliases(
 }
 
 export async function claimTrackedJobOrCompleteUntracked(
-  db: ExtendedPrismaClient,
+  db: UnscopedPrismaClient,
   selected: InitialMatchHistoryImport,
   now: Date,
 ): Promise<boolean> {
@@ -135,7 +132,7 @@ export async function claimTrackedJobOrCompleteUntracked(
 }
 
 async function handOffLiveCursor(
-  db: ExtendedPrismaClient,
+  db: UnscopedPrismaClient,
   job: InitialMatchHistoryImport,
   now: Date,
 ): Promise<InitialMatchHistoryImport> {
@@ -167,16 +164,15 @@ async function handOffLiveCursor(
 }
 
 async function ingestOneMatch(
-  db: ExtendedPrismaClient,
+  db: UnscopedPrismaClient,
   job: InitialMatchHistoryImport,
   matchIds: RiotMatchId[],
   now: Date,
 ): Promise<InitialMatchHistoryImport> {
   const matchId = RiotMatchIdSchema.parse(matchIds[job.nextMatchIndex]);
-  const region = job.region;
   const match = await fetchInitialMatch({
     matchId,
-    region,
+    region: job.region,
     priority: "backfill",
   });
   if (match === null) {
@@ -229,7 +225,7 @@ async function ingestOneMatch(
 }
 
 export async function processRiotPhases(
-  db: ExtendedPrismaClient,
+  db: UnscopedPrismaClient,
   selected: InitialMatchHistoryImport,
   now: Date,
   availableCalls: number,
@@ -329,7 +325,7 @@ export async function processRiotPhases(
 }
 
 export async function persistFailure(
-  db: ExtendedPrismaClient,
+  db: UnscopedPrismaClient,
   job: InitialMatchHistoryImport,
   error: unknown,
   now: Date,
@@ -381,7 +377,7 @@ export async function persistFailure(
 }
 
 export async function refreshQueueMetrics(
-  db: ExtendedPrismaClient,
+  db: UnscopedPrismaClient,
 ): Promise<void> {
   const [counts, oldest] = await Promise.all([
     db.initialMatchHistoryImport.groupBy({
@@ -408,7 +404,7 @@ export async function refreshQueueMetrics(
 }
 
 export async function runInitialHistoryImportTick(
-  db: ExtendedPrismaClient = prisma,
+  db: UnscopedPrismaClient = unscopedPrisma,
   now = new Date(),
 ): Promise<void> {
   if (workerInProgress) return;

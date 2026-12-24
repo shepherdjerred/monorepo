@@ -27,6 +27,15 @@ type BindingCandidates<Game extends LobbyBoundGame> = {
   readonly participantPuuids: (game: Game) => readonly string[];
 };
 
+function duelMembers<T>(game: {
+  series: { competitorOne: { members: T[] }; competitorTwo: { members: T[] } };
+}): T[] {
+  return [
+    ...game.series.competitorOne.members,
+    ...game.series.competitorTwo.members,
+  ];
+}
+
 async function currentBindingResolution<
   Custom extends LobbyBoundGame,
   Duel extends LobbyBoundGame,
@@ -116,10 +125,7 @@ export async function bindObservedLobby(
   );
   const rosterMatchingDuels = duelGames.filter(
     (game) =>
-      sameRoster(observed, [
-        ...game.series.competitorOne.members,
-        ...game.series.competitorTwo.members,
-      ]) &&
+      sameRoster(observed, duelMembers(game)) &&
       observedLobbyMatchesDuelSettings(observation.payload) &&
       observedLobbyMatchesDuelTeams(
         observation.payload,
@@ -136,11 +142,7 @@ export async function bindObservedLobby(
     ),
     replaceableLobbyBindings(
       rosterMatchingDuels,
-      (game) =>
-        [
-          ...game.series.competitorOne.members,
-          ...game.series.competitorTwo.members,
-        ].map((participant) => participant.puuid),
+      (game) => duelMembers(game).map((participant) => participant.puuid),
       observedLobby,
     ),
   ]);
@@ -229,10 +231,7 @@ async function eligibleBoundGames(
     sameRoster(observed, game.participants),
   );
   const duelCandidates = duelGames.filter((game) =>
-    sameRoster(observed, [
-      ...game.series.competitorOne.members,
-      ...game.series.competitorTwo.members,
-    ]),
+    sameRoster(observed, duelMembers(game)),
   );
   return currentBindingResolution(
     {
@@ -243,10 +242,7 @@ async function eligibleBoundGames(
     {
       games: duelCandidates,
       participantPuuids: (game) =>
-        [
-          ...game.series.competitorOne.members,
-          ...game.series.competitorTwo.members,
-        ].map((participant) => participant.puuid),
+        duelMembers(game).map((participant) => participant.puuid),
     },
     observedMatchEndedAt(observation),
   );
@@ -303,10 +299,7 @@ async function projectionBoundGames(
   const matchingDuelGames =
     postGameMatchId === null
       ? duelGames.filter((game) =>
-          sameRoster(observedRoster, [
-            ...game.series.competitorOne.members,
-            ...game.series.competitorTwo.members,
-          ]),
+          sameRoster(observedRoster, duelMembers(game)),
         )
       : duelGames.filter((game) => game.matchId === postGameMatchId);
   return currentBindingResolution(
@@ -318,10 +311,7 @@ async function projectionBoundGames(
     {
       games: matchingDuelGames,
       participantPuuids: (game) =>
-        [
-          ...game.series.competitorOne.members,
-          ...game.series.competitorTwo.members,
-        ].map((participant) => participant.puuid),
+        duelMembers(game).map((participant) => participant.puuid),
     },
     postGameMatchId === null
       ? new Date(observation.capturedAt)
@@ -489,7 +479,11 @@ export async function projectObservedGameState(
       data: { gameState: "in_progress" },
     });
     await transaction.duelSeries.updateMany({
-      where: { id: duel.seriesId, seriesState: "code_ready" },
+      where: {
+        id: duel.seriesId,
+        guildId: duel.series.guildId,
+        seriesState: "code_ready",
+      },
       data: { seriesState: "in_progress" },
     });
   });
