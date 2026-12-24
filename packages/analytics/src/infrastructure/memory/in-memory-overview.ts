@@ -13,6 +13,7 @@ import {
   type StoredEvent,
 } from "./in-memory-store.ts";
 import type { WebsiteBreakdownTables } from "#infrastructure/repository.ts";
+import { isExcludedStormDistinctId } from "#infrastructure/storm-exclusions.ts";
 import {
   DAY_MS,
   HOUR_MS,
@@ -316,11 +317,10 @@ export function inMemoryOpsFacet(
     `${days7[0] ?? now.toISOString().slice(0, 10)}T00:00:00.000Z`,
   );
   const cutoff24h = new Date(now.getTime() - 24 * HOUR_MS);
-  const windowEvents = filterWindowEvents(store, {
-    start: start7d,
-    end: now,
-    stage: "prod",
-  });
+  const window = { start: start7d, end: now, stage: "prod" };
+  const windowEvents = filterWindowEvents(store, window).filter(
+    (ev) => !isExcludedStormDistinctId(ev.distinctId),
+  );
 
   const overview = inMemoryOverview(store, { days: 7, stage: "prod" }, now);
   const { funnelCounts, topPages24h, topReferrers24h } =

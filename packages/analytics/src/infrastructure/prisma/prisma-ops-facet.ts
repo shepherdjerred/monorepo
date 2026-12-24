@@ -3,6 +3,7 @@ import type { Pool } from "pg";
 import type { OpsFacetInput } from "#shared/contract.ts";
 import { OPS_FUNNEL_DEFINITIONS } from "#shared/dashboards.ts";
 import { toNullableNumber, toNumber } from "./prisma-sql-helpers.ts";
+import { STORM_OWNER_DISTINCT_ID_SQL } from "#infrastructure/storm-exclusions.ts";
 import { HOUR_MS, utcDayStrings } from "#infrastructure/time-helpers.ts";
 
 export async function prismaGetOpsFacet(
@@ -128,7 +129,7 @@ export async function prismaGetOpsFacet(
          COUNT(*) AS count_7d
        FROM "resolved_events"
        WHERE "occurred_at" >= $1 AND "occurred_at" <= $2
-         AND "stage" = 'prod'
+         AND "stage" = 'prod' AND ${STORM_OWNER_DISTINCT_ID_SQL}
          AND "event" = ANY($4::text[])
        GROUP BY "event"`,
       [start7d, now, cutoff24h, funnelEvents],

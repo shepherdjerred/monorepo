@@ -6,7 +6,7 @@ import type {
 } from "@shepherdjerred/storm-stats/shared/contract.ts";
 import type { OnlineActivityResponse } from "@shepherdjerred/storm-stats/shared/activity-contract.ts";
 import {
-  MONITOR_BOT_UUIDS_SQL_LIST,
+  ANALYTICS_EXCLUDED_UUIDS_SQL_LIST,
   filterHumanEntries,
 } from "@shepherdjerred/storm-stats/server/hygiene.ts";
 import type { PlayerCalendarDay } from "@shepherdjerred/storm-stats/shared/player-contract.ts";
@@ -126,7 +126,7 @@ function buildPunchcard(db: Database): PunchcardCell[] {
               COUNT(DISTINCT player_uuid) AS players,
               COUNT(DISTINCT session_id) AS sessions
        FROM session_intervals
-       WHERE player_uuid NOT IN (${MONITOR_BOT_UUIDS_SQL_LIST})
+       WHERE player_uuid NOT IN (${ANALYTICS_EXCLUDED_UUIDS_SQL_LIST})
        GROUP BY pacific_dow, pacific_hour`,
     )
     .all();
@@ -195,7 +195,7 @@ function buildRetentionCohorts(
   const players = db
     .query<{ uuid: string; first_seen_at: string }, []>(
       `SELECT uuid, first_seen_at FROM players
-       WHERE uuid NOT IN (${MONITOR_BOT_UUIDS_SQL_LIST})`,
+       WHERE uuid NOT IN (${ANALYTICS_EXCLUDED_UUIDS_SQL_LIST})`,
     )
     .all();
 
@@ -212,7 +212,9 @@ function buildRetentionCohorts(
   const intervalDays = db
     .query<{ player_uuid: string; pacific_day: string }, [string]>(
       `SELECT DISTINCT player_uuid, pacific_day
-       FROM session_intervals WHERE pacific_day >= ?`,
+       FROM session_intervals
+       WHERE pacific_day >= ?
+         AND player_uuid NOT IN (${ANALYTICS_EXCLUDED_UUIDS_SQL_LIST})`,
     )
     .all(earliestCohort);
   for (const row of intervalDays) {
@@ -221,7 +223,8 @@ function buildRetentionCohorts(
 
   const sessionDays = db
     .query<{ player_uuid: string; started_at: string }, []>(
-      "SELECT player_uuid, started_at FROM sessions",
+      `SELECT player_uuid, started_at FROM sessions
+       WHERE player_uuid NOT IN (${ANALYTICS_EXCLUDED_UUIDS_SQL_LIST})`,
     )
     .all();
   for (const row of sessionDays) {
@@ -281,7 +284,7 @@ function buildFirstSessionEngagement(db: Database): FirstSessionEngagement {
                   ORDER BY started_at ASC, session_id ASC
                 ) AS rn
          FROM sessions
-         WHERE player_uuid NOT IN (${MONITOR_BOT_UUIDS_SQL_LIST})
+         WHERE player_uuid NOT IN (${ANALYTICS_EXCLUDED_UUIDS_SQL_LIST})
        )
        WHERE rn = 1 AND ongoing = 0`,
     )

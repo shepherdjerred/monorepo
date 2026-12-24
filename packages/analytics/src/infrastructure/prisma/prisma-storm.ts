@@ -1,6 +1,7 @@
 import type { Pool } from "pg";
 import { toNumber } from "./prisma-sql-helpers.ts";
 import type { StormProductStats } from "#infrastructure/repository.ts";
+import { STORM_OWNER_DISTINCT_ID_SQL } from "#infrastructure/storm-exclusions.ts";
 import { DAY_MS } from "#infrastructure/time-helpers.ts";
 
 export async function prismaGetStormProductStats(
@@ -20,7 +21,7 @@ export async function prismaGetStormProductStats(
       'storm_playtime_recorded',
       'storm_feature_interacted',
       'storm_session_ended'
-    )`;
+    ) AND ${STORM_OWNER_DISTINCT_ID_SQL}`;
 
   const [
     activeRes,

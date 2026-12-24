@@ -1,6 +1,7 @@
 import type { PropertyFilter } from "#shared/contract.ts";
 
 const FIRST_CLASS_COLUMNS: Readonly<Record<string, string>> = {
+  distinct_id: "distinct_id",
   site_key: "site_key",
   siteKey: "site_key",
   host: "host",

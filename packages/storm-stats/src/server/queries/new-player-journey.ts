@@ -9,7 +9,7 @@ import {
   type NewPlayerJourneyWindow,
   type NewPlayerJourneyWindowKey,
 } from "@shepherdjerred/storm-stats/shared/activity-contract.ts";
-import { MONITOR_BOT_UUIDS_SQL_LIST } from "@shepherdjerred/storm-stats/server/hygiene.ts";
+import { ANALYTICS_EXCLUDED_UUIDS_SQL_LIST } from "@shepherdjerred/storm-stats/server/hygiene.ts";
 import {
   addCalendarDays,
   safePercent,
@@ -211,7 +211,7 @@ function loadJourneyPlayers(db: Database): JourneyPlayer[] {
        LEFT JOIN player_world_extras w ON w.player_uuid = p.uuid
        LEFT JOIN player_gameplay g ON g.player_uuid = p.uuid
        LEFT JOIN player_journey j ON j.player_uuid = p.uuid
-       WHERE p.uuid NOT IN (${MONITOR_BOT_UUIDS_SQL_LIST})`,
+       WHERE p.uuid NOT IN (${ANALYTICS_EXCLUDED_UUIDS_SQL_LIST})`,
     )
     .all()
     .map((row) => toJourneyPlayer(row));

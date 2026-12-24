@@ -33,6 +33,10 @@ import type {
   TravelWindow,
   WorldChangesResponse,
 } from "@shepherdjerred/storm-stats/shared/travel-contract.ts";
+import {
+  ANALYTICS_EXCLUDED_UUIDS_SQL_LIST,
+  isAnalyticsExcludedUuid,
+} from "./hygiene.ts";
 import { ingestBatchInTransaction } from "./ingest/batch.ts";
 import { loadServerState } from "./player-activity.ts";
 import { queryOnlineActivity } from "./queries/activity.ts";
@@ -120,13 +124,18 @@ export class StormStatsStore {
   playerCount(): number {
     return (
       this.#db
-        .query<{ c: number }, []>("SELECT COUNT(*) AS c FROM players")
+        .query<{ c: number }, []>(
+          `SELECT COUNT(*) AS c FROM players
+           WHERE uuid NOT IN (${ANALYTICS_EXCLUDED_UUIDS_SQL_LIST})`,
+        )
         .get()?.c ?? 0
     );
   }
 
   onlineCount(now?: Date | string): number {
-    return loadServerState(this.#db, resolveNowIso(now)).onlinePlayers.length;
+    return loadServerState(this.#db, resolveNowIso(now)).onlinePlayers.filter(
+      (p) => !isAnalyticsExcludedUuid(p.uuid),
+    ).length;
   }
 
   serverName(): string {

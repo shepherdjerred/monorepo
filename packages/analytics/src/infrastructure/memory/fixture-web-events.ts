@@ -1,4 +1,5 @@
 import type { NormalizedEvent } from "#domain/normalize.ts";
+import { STORM_OWNER_PLAYER_UUID } from "#infrastructure/storm-exclusions.ts";
 import { DAY_MS, HOUR_MS } from "#infrastructure/time-helpers.ts";
 
 export type SiteSpec = {
@@ -298,4 +299,26 @@ export function buildAiReferralEvents(now: Date): NormalizedEvent[] {
       maxScrollPct: 65,
     }),
   );
+}
+
+/** One human and the server owner, each first seen at `firstSeen` with a session then and at `recent`. */
+export function stormOwnerAndHumanSessions(
+  firstSeen: Date,
+  recent: Date,
+): NormalizedEvent[] {
+  return ["11111111-1111-4111-8111-111111111111", STORM_OWNER_PLAYER_UUID]
+    .flatMap((uuid) =>
+      [firstSeen, recent].map((occurredAt) => ({ uuid, occurredAt })),
+    )
+    .map(({ uuid, occurredAt }) =>
+      makeFixtureEvent({
+        occurredAt,
+        siteKey: "ts-mc",
+        source: "minecraft",
+        event: "storm_session_started",
+        distinctId: `the-storm:prod:player:${uuid}`,
+        sessionId: `${uuid}-${occurredAt.toISOString()}`,
+        properties: { first_seen_at: firstSeen.toISOString() },
+      }),
+    );
 }

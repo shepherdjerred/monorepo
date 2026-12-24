@@ -116,13 +116,13 @@ export function createStormStatsMetrics(options?: {
 
   const playersTotal = new Gauge({
     name: "storm_stats_players_total",
-    help: "Total unique players stored in storm-stats",
+    help: "Total unique players in storm-stats audience counts (shared analytics exclusion applied)",
     registers: [register],
   });
 
   const onlinePlayersGauge = new Gauge({
     name: "storm_stats_online_players",
-    help: "Players online in the most recent server snapshot",
+    help: "Players online in the most recent server snapshot (shared analytics exclusion applied)",
     registers: [register],
   });
 

@@ -57,6 +57,7 @@ ORDER BY 1 DESC, 2`,
 FROM resolved_events
 WHERE occurred_at >= NOW() - INTERVAL '30 days'
   AND event = 'storm_session_ended' AND stage = 'prod'
+  AND distinct_id NOT LIKE '%:player:455dad50-64e1-45ce-a45e-550b90c1d7b0'
 GROUP BY 1
 ORDER BY 1 DESC`,
   },

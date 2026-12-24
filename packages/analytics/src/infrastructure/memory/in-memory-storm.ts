@@ -4,6 +4,7 @@ import {
   type StoredEvent,
 } from "./in-memory-store.ts";
 import type { StormProductStats } from "#infrastructure/repository.ts";
+import { isExcludedStormDistinctId } from "#infrastructure/storm-exclusions.ts";
 import { DAY_MS, formatDateInTimezone } from "#infrastructure/time-helpers.ts";
 
 function safeNum(value: unknown): number {
@@ -274,7 +275,9 @@ export function inMemoryStormStats(
     siteKey: "ts-mc",
     source: "minecraft",
     stage,
-  }).filter((e) => stormNames.has(e.event));
+  }).filter(
+    (e) => stormNames.has(e.event) && !isExcludedStormDistinctId(e.distinctId),
+  );
 
   const acc: StormAccum = {
     dailySet: new Set(),

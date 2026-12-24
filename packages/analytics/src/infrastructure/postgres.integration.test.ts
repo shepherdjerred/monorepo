@@ -6,7 +6,10 @@ import type { PrismaDatabaseHandle } from "#infrastructure/prisma/prisma-reposit
 import { createMigratedTestDatabase } from "./postgres-test-database.ts";
 import type { AnalyticsRepository } from "#infrastructure/repository.ts";
 import { BUILTIN_DASHBOARDS } from "#shared/dashboards.ts";
-import { makeFixtureEvent } from "#infrastructure/memory/fixture-web-events.ts";
+import {
+  makeFixtureEvent,
+  stormOwnerAndHumanSessions,
+} from "#infrastructure/memory/fixture-web-events.ts";
 
 const FIXED_NOW = new Date("2026-12-05T18:00:00.000Z");
 
@@ -680,5 +683,41 @@ describe("analytics PostgreSQL 18 — Pinterest traffic", () => {
     );
     expect(mapped.summary.sessions).toBe(0);
     expect(mapped.adMetricsScope).toBe("campaign");
+  });
+});
+
+describe("analytics PostgreSQL 18 — Storm owner exclusion (SJ-301)", () => {
+  it("adds only the human to the retention tile, active players, and the ops player funnel", async () => {
+    const { r } = requireRepo();
+    const read = async () => {
+      const dash = await r.getDashboard(
+        { id: "storm-product", days: 90, stage: "prod" },
+        FIXED_NOW,
+      );
+      const tile = dash.tiles.find((t) => t.id === "retention");
+      const facet = await r.getOpsFacet(undefined, FIXED_NOW);
+      const stats = await r.getStormProductStats(90, "prod", FIXED_NOW);
+      return {
+        cohort:
+          tile?.kind === "retention"
+            ? (tile.data.cohorts.find((c) => c.cohortStart === "2026-11-02")
+                ?.cohortSize ?? 0)
+            : null,
+        daily: stats.activePlayers.dailyPlayers,
+        funnel: facet.funnels
+          .find((f) => f.id === "storm")
+          ?.steps.find((s) => s.label === "Session Started")?.count7d,
+      };
+    };
+    const before = await read();
+    await r.ingestEvents(
+      stormOwnerAndHumanSessions(new Date("2026-11-03T20:00:00Z"), FIXED_NOW),
+      [],
+    );
+    expect(await read()).toEqual({
+      cohort: 1,
+      daily: before.daily + 1,
+      funnel: (before.funnel ?? 0) + 1,
+    });
   });
 });

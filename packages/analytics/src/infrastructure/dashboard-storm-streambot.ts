@@ -4,6 +4,7 @@ import {
   STORM_DISCORD_GUILD_KEY,
 } from "./dashboard-storm-discord.ts";
 import type { AnalyticsRepository } from "./repository.ts";
+import { stormRetentionInput } from "./storm-exclusions.ts";
 
 function round2(value: number): number {
   return Math.round(value * 100) / 100;
@@ -19,23 +20,7 @@ export async function buildStormProductTiles(
   const [stats, discordArchive, retention] = await Promise.all([
     repo.getStormProductStats(days, effectiveStage, now),
     repo.getDiscordArchiveStats(STORM_DISCORD_GUILD_KEY),
-    repo.getRetention(
-      {
-        days,
-        siteKey: "ts-mc",
-        source: "minecraft",
-        stage: effectiveStage,
-        cohortEvent: "storm_session_started",
-        returnEvent: null,
-        period: "week",
-        periods: 4,
-        timezone: "America/Los_Angeles",
-        firstSeenOnly: true,
-        excludeIncompleteFollowingPeriod: true,
-        filters: [],
-      },
-      now,
-    ),
+    repo.getRetention(stormRetentionInput(days, effectiveStage), now),
   ]);
 
   return [

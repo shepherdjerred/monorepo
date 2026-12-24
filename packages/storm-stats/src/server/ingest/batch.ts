@@ -10,7 +10,10 @@ import {
   type PlayerGameplaySnapshot,
   type ServerSnapshot,
 } from "@shepherdjerred/storm-stats/shared/ingest-events.ts";
-import { isCitizensNpcUuid } from "@shepherdjerred/storm-stats/server/hygiene.ts";
+import {
+  isAnalyticsExcludedUuid,
+  isCitizensNpcUuid,
+} from "@shepherdjerred/storm-stats/server/hygiene.ts";
 import {
   applyAdvancementUnlocked,
   applyArenaRunCompleted,
@@ -194,7 +197,12 @@ function applyPlayerSnapshot(db: Database, snap: PlayerGameplaySnapshot): void {
 }
 
 function applyServerSnapshot(db: Database, snap: ServerSnapshot): void {
-  const onlineCount = snap.onlinePlayers.length;
+  // Peak and health-sample counts follow the shared analytics exclusion so
+  // a real or virtual owner presence entry never inflates them. The stored
+  // player list stays raw; read surfaces apply the same exclusion.
+  const onlineCount = snap.onlinePlayers.filter(
+    (p) => !isAnalyticsExcludedUuid(p.uuid),
+  ).length;
   const pacificDay = toPacificDay(snap.capturedAt);
 
   db.query(
