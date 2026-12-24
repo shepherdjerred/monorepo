@@ -106,6 +106,20 @@
         "*.ts"
       ]
     },
+    "packages/orange": {
+      "entry": [
+        "architecture.config.ts",
+        "playwright.config.ts",
+        "src/**/*.test.{ts,tsx}",
+        "e2e/**/*.ts"
+      ],
+      "project": [
+        "src/**/*.{ts,tsx}",
+        "e2e/**/*.ts",
+        "prisma/**/*.prisma",
+        "*.ts"
+      ]
+    },
     "packages/analytics": {
       "entry": ["src/**/*.test.{ts,tsx}", "architecture-fixtures/**/*.ts"],
       "project": [

@@ -1,0 +1,204 @@
+import type {
+  CommentNode,
+  UserNoteDto,
+} from "@shepherdjerred/orange/shared/types.ts";
+import {
+  formatExactUnix,
+  formatRelativeUnix,
+} from "@shepherdjerred/orange/client/lib/time.ts";
+import { RichText } from "./rich-text.tsx";
+import { UserBadge } from "./user-badge.tsx";
+
+export function MutedCommentCard(props: {
+  readonly comment: CommentNode;
+  readonly authorNote: UserNoteDto;
+  readonly onReveal: () => void;
+}) {
+  const { comment, authorNote } = props;
+  const noteSuffix = authorNote.note.length > 0 ? ` — ${authorNote.note}` : "";
+  const repliesSuffix =
+    comment.descendantCount > 0
+      ? `(+${String(comment.descendantCount)} replies)`
+      : "";
+
+  return (
+    <article
+      className="hn-comment"
+      id={`c-${String(comment.id)}`}
+      data-comment-id={comment.id}
+      data-deep={comment.depth >= 4 ? "true" : undefined}
+    >
+      <div className="hn-comment-muted">
+        <span>
+          muted: <strong>{comment.by ?? "[deleted]"}</strong>
+          {noteSuffix}
+        </span>
+        <button
+          type="button"
+          className="hn-comment-toggle"
+          onClick={props.onReveal}
+        >
+          [show {repliesSuffix}]
+        </button>
+      </div>
+    </article>
+  );
+}
+
+export function CommentVoteControl(props: {
+  readonly comment: CommentNode;
+  readonly onVote: (comment: CommentNode) => void;
+}) {
+  const { comment } = props;
+  if (comment.deleted || comment.dead) {
+    return <div style={{ width: "20px" }} />;
+  }
+
+  return (
+    <button
+      type="button"
+      className={comment.upvoted ? "hn-vote-btn is-upvoted" : "hn-vote-btn"}
+      aria-label={
+        comment.upvoted
+          ? `Remove upvote on comment by ${comment.by ?? "user"}`
+          : `Upvote comment by ${comment.by ?? "user"}`
+      }
+      aria-pressed={comment.upvoted}
+      onClick={() => {
+        props.onVote(comment);
+      }}
+    >
+      <span className="hn-vote-triangle" aria-hidden="true" />
+    </button>
+  );
+}
+
+export function CommentHead(props: {
+  readonly comment: CommentNode;
+  readonly rootId: number;
+  readonly prevSiblingId: number | null;
+  readonly nextSiblingId: number | null;
+  readonly isCollapsed: boolean;
+  readonly authenticated: boolean;
+  readonly onJumpTo: (commentId: number) => void;
+  readonly onToggleCollapse: (commentId: number) => void;
+}) {
+  const { comment, prevSiblingId, nextSiblingId, isCollapsed } = props;
+  const hiddenLabel = `[+${String(comment.descendantCount + 1)} more]`;
+
+  return (
+    <div className="hn-comment-head">
+      {comment.by === null ? (
+        <span>[deleted]</span>
+      ) : (
+        <UserBadge
+          username={comment.by}
+          note={comment.authorNote}
+          isOp={comment.isOp}
+          authenticated={props.authenticated}
+        />
+      )}
+
+      <a
+        href={`#c-${String(comment.id)}`}
+        title={formatExactUnix(comment.time)}
+      >
+        {formatRelativeUnix(comment.time)}
+      </a>
+
+      {comment.isNewSinceLastVisit && (
+        <span className="hn-new-pill">[new]</span>
+      )}
+
+      {comment.depth > 0 && (
+        <>
+          <span aria-hidden="true">|</span>
+          <button
+            type="button"
+            className="hn-comment-toggle"
+            onClick={() => {
+              props.onJumpTo(props.rootId);
+            }}
+          >
+            root
+          </button>
+          <span aria-hidden="true">|</span>
+          <button
+            type="button"
+            className="hn-comment-toggle"
+            onClick={() => {
+              props.onJumpTo(comment.parentId);
+            }}
+          >
+            parent
+          </button>
+        </>
+      )}
+
+      {prevSiblingId !== null && (
+        <>
+          <span aria-hidden="true">|</span>
+          <button
+            type="button"
+            className="hn-comment-toggle"
+            onClick={() => {
+              props.onJumpTo(prevSiblingId);
+            }}
+          >
+            prev
+          </button>
+        </>
+      )}
+
+      {nextSiblingId !== null && (
+        <>
+          <span aria-hidden="true">|</span>
+          <button
+            type="button"
+            className="hn-comment-toggle"
+            onClick={() => {
+              props.onJumpTo(nextSiblingId);
+            }}
+          >
+            next
+          </button>
+        </>
+      )}
+
+      <button
+        type="button"
+        className="hn-comment-toggle"
+        aria-expanded={!isCollapsed}
+        aria-label={
+          isCollapsed
+            ? `Expand comment thread (${String(comment.descendantCount + 1)} comments)`
+            : "Collapse comment thread"
+        }
+        onClick={() => {
+          props.onToggleCollapse(comment.id);
+        }}
+      >
+        {isCollapsed ? hiddenLabel : "[–]"}
+      </button>
+    </div>
+  );
+}
+
+export function CommentBody(props: { readonly comment: CommentNode }) {
+  const { comment } = props;
+  if (comment.deleted) {
+    return (
+      <div className="hn-richtext" style={{ color: "var(--hn-ink-meta)" }}>
+        [deleted]
+      </div>
+    );
+  }
+  if (comment.dead) {
+    return (
+      <div className="hn-richtext" style={{ color: "var(--hn-ink-meta)" }}>
+        [flagged]
+      </div>
+    );
+  }
+  return <RichText blocks={comment.blocks} />;
+}

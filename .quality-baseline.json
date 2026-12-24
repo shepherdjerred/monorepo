@@ -1062,6 +1062,9 @@
     "packages/ops-model/oxlint.config.ts": {
       "off custom-rules/no-type-guards @ src/images/image-selection-lockfile.ts": "legacy: unreviewed"
     },
+    "packages/orange/oxlint.config.ts": {
+      "off custom-rules/prefer-bun-apis @ prisma.config.ts": "Prisma CLI evaluates prisma.config.ts under Node, where Bun globals do not exist"
+    },
     "packages/oxlint-config/oxlint.config.ts": {
       "ignore dist/**/*": "legacy: unreviewed",
       "off complexity @ src/astro-lint.ts": "legacy: unreviewed",

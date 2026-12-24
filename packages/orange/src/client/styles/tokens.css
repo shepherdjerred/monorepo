@@ -1,0 +1,152 @@
+/* Classic Hacker News aesthetic tokens with native light-dark() support.
+ * Mirrors <meta name="color-scheme"> back to :root so JS-free system default
+ * and explicit Light/Dark overrides both flow through CSS natively. */
+:root {
+  color-scheme: light dark;
+
+  &:has(> head > meta[name="color-scheme"][content="dark"]) {
+    color-scheme: dark;
+  }
+
+  &:has(> head > meta[name="color-scheme"][content="light"]) {
+    color-scheme: light;
+  }
+
+  --hn-bg-outer: light-dark(#ffffff, #10100e);
+  --hn-bg-main: light-dark(#f6f6ef, #181815);
+  --hn-bg-elevated: light-dark(#ffffff, #22221e);
+  --hn-bg-hover: light-dark(#ecece2, #252520);
+  --hn-bg-focus-row: light-dark(#efeede, #24241e);
+  --hn-bg-code: light-dark(#ebeae0, #23231f);
+  --hn-bg-header: light-dark(#ff6600, #b54506);
+
+  --hn-header-ink: light-dark(#000000, #ffffff);
+  --hn-header-brand: light-dark(#000000, #ffffff);
+  --hn-header-active: light-dark(#000000, #ffffff);
+
+  --hn-ink: light-dark(#000000, #e5e5de);
+  --hn-ink-visited: light-dark(#6c6c64, #8a8a82);
+  --hn-ink-meta: light-dark(#5c5c55, #9c9c92);
+  --hn-ink-muted: light-dark(#6b6b63, #8f8f85);
+  --hn-link: light-dark(#000000, #e5e5de);
+  --hn-link-comment: light-dark(#000000, #e5e5de);
+  --hn-link-underline: light-dark(#6b6b63, #8a8a80);
+
+  --hn-accent: light-dark(#b84000, #ff7b29);
+  --hn-accent-soft: light-dark(#fff0e5, #331f12);
+  --hn-border: light-dark(#dfdfd4, #2c2c27);
+  --hn-border-strong: light-dark(#c8c8bc, #3d3d36);
+  --hn-rail: light-dark(#dadacf, #30302a);
+  --hn-rail-hover: light-dark(#ff6600, #ff7b29);
+  --hn-new-rail: light-dark(#ff6600, #ff7b29);
+  --hn-new-bg: light-dark(#fff7ef, #231b14);
+  --hn-op-bg: light-dark(#ffe4cf, #3a2313);
+  --hn-op-ink: light-dark(#9a3400, #ffb07a);
+  --hn-danger: light-dark(#b42318, #f97066);
+  --hn-danger-bg: light-dark(#fef3f2, #2c1615);
+
+  /* User note tag colors (accessible contrast in both schemes) */
+  --hn-note-none-bg: light-dark(#eaeae0, #2a2a24);
+  --hn-note-none-ink: light-dark(#3b3b35, #d5d5cc);
+  --hn-note-amber-bg: light-dark(#fef0c7, #382a10);
+  --hn-note-amber-ink: light-dark(#7a4b00, #fbd07c);
+  --hn-note-green-bg: light-dark(#dcfce7, #143222);
+  --hn-note-green-ink: light-dark(#14532d, #86efac);
+  --hn-note-blue-bg: light-dark(#dbeafe, #172a45);
+  --hn-note-blue-ink: light-dark(#1e40af, #93c5fd);
+  --hn-note-red-bg: light-dark(#fee2e2, #3c1818);
+  --hn-note-red-ink: light-dark(#991b1b, #fca5a5);
+  --hn-note-gray-bg: light-dark(#e5e7eb, #2c2e33);
+  --hn-note-gray-ink: light-dark(#374151, #cbd5e1);
+
+  --hn-font-sans:
+    Verdana, Geneva, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --hn-font-mono:
+    ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --hn-text-base: 13.33px;
+  --hn-text-story: 13.5px;
+  --hn-text-meta: 11px;
+  --hn-text-comment: 12.75px;
+  --hn-radius: 3px;
+  --hn-focus-ring: 2px solid var(--hn-accent);
+}
+
+@media (max-width: 768px) {
+  :root {
+    --hn-text-base: 15px;
+    --hn-text-story: 15.5px;
+    --hn-text-meta: 12.5px;
+    --hn-text-comment: 14.5px;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--hn-bg-outer);
+  color: var(--hn-ink);
+  font-family: var(--hn-font-sans);
+  font-size: var(--hn-text-base);
+  line-height: 1.45;
+  -webkit-text-size-adjust: 100%;
+  overflow-x: clip;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  background: var(--hn-bg-outer);
+  color: var(--hn-ink);
+  overflow-x: clip;
+}
+
+a {
+  color: var(--hn-link);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: var(--hn-focus-ring);
+  outline-offset: 2px;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+input,
+textarea,
+select {
+  font: inherit;
+  color: var(--hn-ink);
+  background: var(--hn-bg-elevated);
+  border: 1px solid var(--hn-border-strong);
+  border-radius: var(--hn-radius);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}

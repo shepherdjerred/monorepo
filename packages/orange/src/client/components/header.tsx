@@ -1,0 +1,131 @@
+import { Link } from "@tanstack/react-router";
+import type { ViewerState } from "@shepherdjerred/orange/shared/types.ts";
+
+export function Header(props: {
+  readonly viewer: ViewerState | undefined;
+  readonly onOpenShortcuts: () => void;
+}) {
+  const account = props.viewer?.account ?? null;
+
+  return (
+    <header className="hn-header">
+      <div className="hn-header-left">
+        <Link to="/" className="hn-logo-link" data-track="nav-home">
+          <span className="hn-logo-mark" aria-hidden="true">
+            O
+          </span>
+          <span>Orange</span>
+        </Link>
+
+        <nav className="hn-nav" aria-label="Primary feeds">
+          <Link to="/chrono" search={{ filter: undefined }}>
+            chrono
+          </Link>
+          <span className="hn-nav-sep" aria-hidden="true">
+            |
+          </span>
+          <Link to="/new" search={{ page: 1 }}>
+            new
+          </Link>
+          <span className="hn-nav-sep" aria-hidden="true">
+            |
+          </span>
+          <Link to="/best" search={{ page: 1 }}>
+            best
+          </Link>
+          <span className="hn-nav-sep" aria-hidden="true">
+            |
+          </span>
+          <Link to="/front" search={{ day: undefined, page: 1 }}>
+            past
+          </Link>
+          <span className="hn-nav-sep" aria-hidden="true">
+            |
+          </span>
+          <Link to="/ask" search={{ page: 1 }}>
+            ask
+          </Link>
+          <span className="hn-nav-sep" aria-hidden="true">
+            |
+          </span>
+          <Link to="/show" search={{ page: 1 }}>
+            show
+          </Link>
+          <span className="hn-nav-sep" aria-hidden="true">
+            |
+          </span>
+          <Link to="/jobs" search={{ page: 1 }}>
+            jobs
+          </Link>
+          <span className="hn-nav-sep" aria-hidden="true">
+            |
+          </span>
+          <Link
+            to="/search"
+            search={{
+              q: "",
+              type: "story",
+              sort: "relevance",
+              range: "all",
+              page: 0,
+            }}
+          >
+            search
+          </Link>
+          {account !== null && (
+            <>
+              <span className="hn-nav-sep" aria-hidden="true">
+                |
+              </span>
+              <Link to="/submit">submit</Link>
+            </>
+          )}
+        </nav>
+      </div>
+
+      <div className="hn-header-right">
+        {account === null ? (
+          <>
+            <Link to="/settings">settings</Link>
+            <span className="hn-nav-sep" aria-hidden="true">
+              |
+            </span>
+            <Link to="/login">login</Link>
+          </>
+        ) : (
+          <>
+            <Link
+              to="/user/$username"
+              params={{ username: account.hnUsername }}
+            >
+              {account.hnUsername}
+              {account.hnKarma === null ? "" : ` (${String(account.hnKarma)})`}
+            </Link>
+            <span className="hn-nav-sep" aria-hidden="true">
+              |
+            </span>
+            <Link to="/saved">saved</Link>
+            <span className="hn-nav-sep" aria-hidden="true">
+              |
+            </span>
+            <Link to="/notes">notes</Link>
+            <span className="hn-nav-sep" aria-hidden="true">
+              |
+            </span>
+            <Link to="/settings">settings</Link>
+          </>
+        )}
+        <button
+          type="button"
+          className="hn-shortcuts-btn"
+          title="Keyboard shortcuts (?)"
+          aria-label="Keyboard shortcuts"
+          data-track="open-shortcuts"
+          onClick={props.onOpenShortcuts}
+        >
+          ?
+        </button>
+      </div>
+    </header>
+  );
+}

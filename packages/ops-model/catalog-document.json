@@ -307,6 +307,12 @@
       "kind": "product",
       "package": "browser",
       "aliases": []
+    },
+    {
+      "id": "orange",
+      "title": "Orange",
+      "kind": "product",
+      "package": "orange"
     }
   ],
   "services": [
@@ -3453,6 +3459,35 @@
           "browser": "inactive"
         },
         "charts": ["browser"]
+      }
+    },
+    {
+      "id": "orange",
+      "title": "Orange",
+      "package": "orange",
+      "lifecycle": "active",
+      "selfHosted": false,
+      "group": "orange",
+      "components": [
+        {
+          "name": "image:orange",
+          "producer": "first-party"
+        },
+        {
+          "name": "chart:orange",
+          "producer": "first-party"
+        }
+      ],
+      "ops": {
+        "kind": "product",
+        "namespaces": ["orange"],
+        "bugsinkProjects": ["orange"]
+      },
+      "legacy": {
+        "rootReleaseExclusions": {
+          "orange": "inactive"
+        },
+        "charts": ["orange"]
       }
     }
   ],

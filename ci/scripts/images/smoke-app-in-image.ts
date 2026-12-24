@@ -71,6 +71,8 @@ function spaProbeSmoke(
 // Unreachable on purpose: services that require a database start without one.
 const SMOKE_POSTGRES = "postgresql://smoke:smoke@127.0.0.1:15432/";
 
+const TEST_MODE = { ENVIRONMENT: "test", FEATURE_FLAGS_MODE: "disabled" };
+
 function localEnv(
   port: number,
   extra: Record<string, string> = {},
@@ -93,8 +95,7 @@ const commands: Record<string, SmokeCommand> = {
     ].join("\n"),
     env: localEnv(17_353, {
       DATABASE_URL: `${SMOKE_POSTGRES}delivery`,
-      ENVIRONMENT: "test",
-      FEATURE_FLAGS_MODE: "disabled",
+      ...TEST_MODE,
       PUBLIC_ORIGIN: "http://127.0.0.1:17353",
     }),
   },
@@ -102,8 +103,7 @@ const commands: Record<string, SmokeCommand> = {
     command: spaProbeSmoke("golink", 17_352),
     env: localEnv(17_352, {
       DATABASE_URL: `${SMOKE_POSTGRES}golink`,
-      ENVIRONMENT: "test",
-      FEATURE_FLAGS_MODE: "disabled",
+      ...TEST_MODE,
     }),
   },
   media: {
@@ -154,7 +154,7 @@ const commands: Record<string, SmokeCommand> = {
       "cat /tmp/alert-dashboard-smoke.log",
       "exit 1",
     ].join("\n"),
-    env: {
+    env: localEnv(17_341, {
       ALERTMANAGER_URL: "http://127.0.0.1:19093",
       ALERT_DASHBOARD_WEBHOOK_TOKEN:
         "smoke-test-token-with-at-least-32-characters",
@@ -165,7 +165,6 @@ const commands: Record<string, SmokeCommand> = {
       FEATURE_FLAGS_MODE: "disabled",
       GRAFANA_API_KEY: "smoke-viewer-token",
       GRAFANA_URL: "http://127.0.0.1:13000",
-      HOST: "127.0.0.1",
       // Required at boot; nothing listens there, and Hub serves its pages
       // while /readyz/incidents reports the unreachable database.
       INCIDENTS_DATABASE_URL:
@@ -174,18 +173,16 @@ const commands: Record<string, SmokeCommand> = {
       SECURITY_DATABASE_URL:
         "postgresql://smoke:smoke@127.0.0.1:15472/security_db",
       OPS_INGEST_TOKEN: "smoke-ops-ingest-token-with-at-least-32-characters",
-      PORT: "17341",
       MAIL_API_TOKEN: "smoke-mail-api-token",
       MAIL_API_URL: "http://127.0.0.1:17371",
       PROMETHEUS_URL: "http://127.0.0.1:19090",
-    },
+    }),
   },
   tracker: {
     command: spaProbeSmoke("tracker", 17_351, "/issues/AI-1"),
     env: localEnv(17_351, {
       DATABASE_URL: `${SMOKE_POSTGRES}tracker`,
-      ENVIRONMENT: "test",
-      FEATURE_FLAGS_MODE: "disabled",
+      ...TEST_MODE,
       S3_ENDPOINT: "http://127.0.0.1:18333",
       S3_BUCKET: "tracker-smoke",
       AWS_ACCESS_KEY_ID: "smoke",
@@ -447,8 +444,7 @@ const commands: Record<string, SmokeCommand> = {
     ),
     env: localEnv(17_370, {
       ERRORS_INGEST_PORT: "17371",
-      ENVIRONMENT: "test",
-      FEATURE_FLAGS_MODE: "disabled",
+      ...TEST_MODE,
     }),
   },
   artifacts: {
@@ -463,8 +459,7 @@ const commands: Record<string, SmokeCommand> = {
       ARTIFACTS_APP_ORIGIN: "http://artifacts.smoke.test",
       ARTIFACTS_CONTENT_ORIGIN: "http://artifacts-content.smoke.test",
       ARTIFACTS_OPERATOR_LOGINS: "smoke@example.test",
-      ENVIRONMENT: "test",
-      FEATURE_FLAGS_MODE: "disabled",
+      ...TEST_MODE,
     }),
   },
   experiments: {
@@ -513,6 +508,10 @@ const commands: Record<string, SmokeCommand> = {
   },
   browser: {
     command: "cd /app/packages/browser && bun src/smoke.ts",
+    env: {},
+  },
+  orange: {
+    command: "cd /app/packages/orange && bun src/smoke.ts",
     env: {},
   },
 };

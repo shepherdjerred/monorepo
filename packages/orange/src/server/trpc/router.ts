@@ -1,0 +1,41 @@
+import { runRankSnapshot } from "@shepherdjerred/orange/server/rank-snapshot.ts";
+import { createAuthRouter } from "./auth-router.ts";
+import { createContentRouters } from "./content-router.ts";
+import { internalTrpc, trpc, type HnTrpcDeps } from "./context.ts";
+import { createPersonalRouters } from "./personal-router.ts";
+
+export function createHnTrpcRouters(deps: HnTrpcDeps) {
+  const auth = createAuthRouter(deps);
+  const { feeds, items, users, search } = createContentRouters(deps);
+  const { notes, library, hnActions } = createPersonalRouters(deps);
+
+  const appRouter = trpc.router({
+    auth,
+    feeds,
+    items,
+    users,
+    search,
+    notes,
+    library,
+    hnActions,
+  });
+
+  const internalRouter = internalTrpc.router({
+    snapshot: internalTrpc.router({
+      run: internalTrpc.procedure.mutation(() =>
+        runRankSnapshot({
+          store: deps.store,
+          upstream: deps.upstream,
+          behavior: deps.behavior,
+        }),
+      ),
+    }),
+  });
+
+  return { appRouter, internalRouter };
+}
+
+export type HnAppRouter = ReturnType<typeof createHnTrpcRouters>["appRouter"];
+export type HnInternalRouter = ReturnType<
+  typeof createHnTrpcRouters
+>["internalRouter"];

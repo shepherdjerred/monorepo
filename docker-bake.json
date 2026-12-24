@@ -36,7 +36,8 @@
         "test-engine",
         "agents",
         "llm-gateway",
-        "browser"
+        "browser",
+        "orange"
       ]
     },
     "infra": {
@@ -464,6 +465,19 @@
       ],
       "cache-from": [
         "type=registry,ref=docker.io/shepherdjerred/browser:buildcache"
+      ],
+      "cache-to": []
+    },
+    "orange": {
+      "inherits": [
+        "_app"
+      ],
+      "dockerfile": "packages/orange/Dockerfile",
+      "tags": [
+        "orange:dev"
+      ],
+      "cache-from": [
+        "type=registry,ref=docker.io/shepherdjerred/orange:buildcache"
       ],
       "cache-to": []
     },

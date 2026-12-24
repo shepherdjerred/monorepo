@@ -142,11 +142,10 @@ import {
   runTrivyDbRefreshWorkflow as runTrivyDbRefreshWorkflowImplementation,
   runTurboCacheCleanWorkflow as runTurboCacheCleanWorkflowImplementation,
 } from "./maintenance.ts";
-import { runFreshRssSyncWorkflow as _runFreshRssSyncWorkflow } from "./homelab/freshrss.ts";
-import { runFeedsRefreshWorkflow as _runFeedsRefreshWorkflow } from "./homelab/feeds-refresh.ts";
-import type { FeedsRefreshSummary } from "#activities/maintenance/feeds/feeds.ts";
-import { runFlagInventorySync as _runFlagInventorySync } from "./flag-inventory-sync.ts";
-import type { FlagInventoryResult } from "#activities/flag-inventory-sync.ts";
+import * as freshRss from "./homelab/freshrss.ts";
+import * as feedsRefresh from "./homelab/feeds-refresh.ts";
+import * as orangeRankSnapshot from "./homelab/orange-rank-snapshot.ts";
+import * as flagInventorySync from "./flag-inventory-sync.ts";
 import {
   workerDeploymentCanaryWorkflow as workerDeploymentCanaryWorkflowImplementation,
   type WorkerDeploymentCanaryInput,
@@ -201,12 +200,11 @@ export const runTrivyDbRefreshWorkflow = (): Promise<void> =>
   runTrivyDbRefreshWorkflowImplementation();
 export const runTurboCacheCleanWorkflow = (): Promise<void> =>
   runTurboCacheCleanWorkflowImplementation();
-export const runFreshRssSyncWorkflow = (): Promise<void> =>
-  _runFreshRssSyncWorkflow();
-export const runFeedsRefreshWorkflow = (): Promise<FeedsRefreshSummary> =>
-  _runFeedsRefreshWorkflow();
-export const runFlagInventorySync = (): Promise<FlagInventoryResult[]> =>
-  _runFlagInventorySync();
+export const runFreshRssSyncWorkflow = freshRss.runFreshRssSyncWorkflow;
+export const runFeedsRefreshWorkflow = feedsRefresh.runFeedsRefreshWorkflow;
+export const runOrangeRankSnapshotWorkflow =
+  orangeRankSnapshot.runOrangeRankSnapshotWorkflow;
+export const runFlagInventorySync = flagInventorySync.runFlagInventorySync;
 export const generateDependencySummary = (
   daysBack = 7,
   reportTaskQueue?: string,

@@ -20,6 +20,7 @@ import { createStormBrainChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-c
 import { createStormStatsChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/storm-stats.ts";
 import { createMailChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/mail.ts";
 import { createFeedsChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/feeds.ts";
+import { createOrangeChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/orange/orange.ts";
 import { createArtifactsChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/artifacts.ts";
 import { createErrorsChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/errors.ts";
 import { createDeliveryChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/platform/delivery.ts";
@@ -112,60 +113,60 @@ async function flagsConsumers(
 // `storm-forum/releases.json`.
 const nonChartDeployments = new Set(["storm/beta"]);
 
-describe("First-party Flags consumer deployments", () => {
-  const cases = [
-    {
-      name: "Scout beta",
-      deployment: "scout/beta",
-      // Application, gateway and activity worker all evaluate the
-      // same scout/beta flags from separate pods.
-      count: 3,
-      createChart: (app: App) => createScoutChart(app, "beta"),
+const FLAG_CONSUMER_CASES = [
+  {
+    name: "Scout beta",
+    deployment: "scout/beta",
+    // Application, gateway and activity worker all evaluate the
+    // same scout/beta flags from separate pods.
+    count: 3,
+    createChart: (app: App) => createScoutChart(app, "beta"),
+  },
+  {
+    name: "Scout prod",
+    deployment: "scout/prod",
+    // Application, gateway and activity worker share scout/prod.
+    count: 3,
+    createChart: (app: App) => createScoutChart(app, "prod"),
+  },
+  {
+    name: "Karma beta",
+    deployment: "starlight-karma-bot/beta",
+    count: 1,
+    createChart: (app: App) => createStarlightKarmaBotChart(app, "beta"),
+  },
+  {
+    name: "Karma prod",
+    deployment: "starlight-karma-bot/prod",
+    count: 1,
+    createChart: (app: App) => createStarlightKarmaBotChart(app, "prod"),
+  },
+  {
+    name: "Streambot",
+    deployment: "streambot/prod",
+    count: 1,
+    createChart: (app: App) => createMediaChart(app),
+  },
+  {
+    name: "Hub",
+    deployment: "alert-dashboard/prod",
+    count: 1,
+    createChart: (app: App) => {
+      createAlertDashboardChart(app);
     },
-    {
-      name: "Scout prod",
-      deployment: "scout/prod",
-      // Application, gateway and activity worker share scout/prod.
-      count: 3,
-      createChart: (app: App) => createScoutChart(app, "prod"),
+  },
+  {
+    name: "Temporal",
+    deployment: "temporal/prod",
+    count: 13,
+    createChart: (app: App) => {
+      createTemporalWorkersChart(app);
     },
-    {
-      name: "Karma beta",
-      deployment: "starlight-karma-bot/beta",
-      count: 1,
-      createChart: (app: App) => createStarlightKarmaBotChart(app, "beta"),
-    },
-    {
-      name: "Karma prod",
-      deployment: "starlight-karma-bot/prod",
-      count: 1,
-      createChart: (app: App) => createStarlightKarmaBotChart(app, "prod"),
-    },
-    {
-      name: "Streambot",
-      deployment: "streambot/prod",
-      count: 1,
-      createChart: (app: App) => createMediaChart(app),
-    },
-    {
-      name: "Hub",
-      deployment: "alert-dashboard/prod",
-      count: 1,
-      createChart: (app: App) => {
-        createAlertDashboardChart(app);
-      },
-    },
-    {
-      name: "Temporal",
-      deployment: "temporal/prod",
-      count: 13,
-      createChart: (app: App) => {
-        createTemporalWorkersChart(app);
-      },
-    },
-  ];
+  },
+];
 
-  test.each(cases)(
+describe("First-party Flags consumer deployments", () => {
+  test.each(FLAG_CONSUMER_CASES)(
     "sets $name to $deployment",
     async ({ deployment, count, createChart }) => {
       const consumers = await flagsConsumers(createChart);
@@ -243,6 +244,7 @@ describe("First-party Flags consumer deployments", () => {
       (app: App) => createStormStatsChart(app),
       (app: App) => createMailChart(app),
       (app: App) => createFeedsChart(app),
+      (app: App) => createOrangeChart(app, true),
       (app: App) => createErrorsChart(app),
       (app: App) => createArtifactsChart(app),
       (app: App) => createAnalyticsChart(app),

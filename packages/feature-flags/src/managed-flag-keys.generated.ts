@@ -25,6 +25,7 @@ export const MANAGED_NAMESPACES = [
   "experiments",
   "tasknotes",
   "test-engine",
+  "orange",
 ] as const;
 
 export type ManagedNamespaceKey = (typeof MANAGED_NAMESPACES)[number];
@@ -683,6 +684,25 @@ export const TEST_ENGINE_FLAG_KEYS = [
 
 export type TestEngineFlagKey = (typeof TEST_ENGINE_FLAG_KEYS)[number];
 
+export const ORANGE_BOOLEAN_FLAG_KEYS = [
+  "orange-login-enabled",
+  "orange-writes-enabled",
+  "orange-rank-snapshot-enabled",
+] as const;
+
+export type OrangeBooleanFlagKey = (typeof ORANGE_BOOLEAN_FLAG_KEYS)[number];
+
+export const ORANGE_VARIANT_FLAG_KEYS = ["orange-login-allowlist"] as const;
+
+export type OrangeVariantFlagKey = (typeof ORANGE_VARIANT_FLAG_KEYS)[number];
+
+export const ORANGE_FLAG_KEYS = [
+  ...ORANGE_BOOLEAN_FLAG_KEYS,
+  ...ORANGE_VARIANT_FLAG_KEYS,
+] as const;
+
+export type OrangeFlagKey = (typeof ORANGE_FLAG_KEYS)[number];
+
 export const MANAGED_FLAG_KEYS = [
   ...DELIVERY_FLAG_KEYS,
   ...MEDIA_FLAG_KEYS,
@@ -706,6 +726,7 @@ export const MANAGED_FLAG_KEYS = [
   ...EXPERIMENTS_FLAG_KEYS,
   ...TASKNOTES_FLAG_KEYS,
   ...TEST_ENGINE_FLAG_KEYS,
+  ...ORANGE_FLAG_KEYS,
 ] as const;
 
 export type ManagedFlagKey = (typeof MANAGED_FLAG_KEYS)[number];
@@ -733,6 +754,7 @@ export const MANAGED_BOOLEAN_FLAG_KEYS = [
   ...EXPERIMENTS_BOOLEAN_FLAG_KEYS,
   ...TASKNOTES_BOOLEAN_FLAG_KEYS,
   ...TEST_ENGINE_BOOLEAN_FLAG_KEYS,
+  ...ORANGE_BOOLEAN_FLAG_KEYS,
 ] as const;
 
 export type ManagedBooleanFlagKey = (typeof MANAGED_BOOLEAN_FLAG_KEYS)[number];
@@ -760,6 +782,7 @@ export const MANAGED_VARIANT_FLAG_KEYS = [
   ...EXPERIMENTS_VARIANT_FLAG_KEYS,
   ...TASKNOTES_VARIANT_FLAG_KEYS,
   ...TEST_ENGINE_VARIANT_FLAG_KEYS,
+  ...ORANGE_VARIANT_FLAG_KEYS,
 ] as const;
 
 export type ManagedVariantFlagKey = (typeof MANAGED_VARIANT_FLAG_KEYS)[number];

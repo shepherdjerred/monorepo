@@ -139,6 +139,12 @@ export const CAPABILITY_MATRIX: readonly CapabilityMatrixEntry[] = [
     flagCatalog: "media",
   },
   {
+    workspace: "packages/orange",
+    workloadClass: "hosted-web",
+    cdk8sSource: "resources/orange",
+    flagCatalog: "orange",
+  },
+  {
     workspace: "packages/scout-for-lol/packages/backend",
     workloadClass: "hosted-web",
     cdk8sSource: ["resources/scout", "cdk8s-charts/scout.ts"],

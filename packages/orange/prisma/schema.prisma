@@ -1,0 +1,166 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../generated/prisma"
+  runtime      = "bun"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum NoteColor {
+  NONE
+  AMBER
+  GREEN
+  BLUE
+  RED
+  GRAY
+}
+
+enum SavedKind {
+  BOOKMARK
+  HN_FAVORITE
+}
+
+enum MuteFilterKind {
+  DOMAIN
+  KEYWORD
+}
+
+model Account {
+  id                String    @id @default(uuid())
+  hnUsername        String    @unique @map("hn_username")
+  hnUsernameLower   String    @unique @map("hn_username_lower")
+  encryptedHnCookie String    @map("encrypted_hn_cookie")
+  hnSessionValid    Boolean   @default(true) @map("orange_session_valid")
+  hnKarma           Int?      @map("hn_karma")
+  hnSyncedAt        DateTime? @map("hn_synced_at") @db.Timestamptz(6)
+  preferences       Json      @default("{}")
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  sessions     Session[]
+  notes        UserNote[]
+  visits       StoryVisit[]
+  savedItems   SavedItem[]
+  hiddenItems  HiddenItem[]
+  upvotedItems UpvotedItem[]
+  muteFilters  MuteFilter[]
+
+  @@map("hn_accounts")
+}
+
+model Session {
+  id         String   @id @default(uuid())
+  accountId  String   @map("account_id")
+  account    Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  tokenHash  String   @unique @map("token_hash")
+  userAgent  String?  @map("user_agent")
+  expiresAt  DateTime @map("expires_at") @db.Timestamptz(6)
+  lastSeenAt DateTime @default(now()) @map("last_seen_at") @db.Timestamptz(6)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([accountId])
+  @@index([expiresAt])
+  @@map("orange_sessions")
+}
+
+model UserNote {
+  id                  String    @id @default(uuid())
+  accountId           String    @map("account_id")
+  account             Account   @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  targetUsername      String    @map("target_username")
+  targetUsernameLower String    @map("target_username_lower")
+  note                String
+  tag                 String?
+  color               NoteColor @default(NONE)
+  muted               Boolean   @default(false)
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([accountId, targetUsernameLower])
+  @@index([accountId, muted])
+  @@map("hn_user_notes")
+}
+
+model StoryVisit {
+  accountId        String   @map("account_id")
+  account          Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  itemId           Int      @map("item_id")
+  lastVisitedAt    DateTime @default(now()) @map("last_visited_at") @db.Timestamptz(6)
+  lastCommentCount Int      @default(0) @map("last_comment_count")
+  maxSeenCommentId Int      @default(0) @map("max_seen_comment_id")
+  visitedCount     Int      @default(1) @map("visited_count")
+
+  @@id([accountId, itemId])
+  @@index([accountId, lastVisitedAt(sort: Desc)])
+  @@map("hn_story_visits")
+}
+
+model SavedItem {
+  accountId      String    @map("account_id")
+  account        Account   @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  itemId         Int       @map("item_id")
+  kind           SavedKind
+  titleSnapshot  String?   @map("title_snapshot")
+  urlSnapshot    String?   @map("url_snapshot")
+  authorSnapshot String?   @map("author_snapshot")
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@id([accountId, itemId, kind])
+  @@index([accountId, createdAt(sort: Desc)])
+  @@map("hn_saved_items")
+}
+
+model HiddenItem {
+  accountId  String   @map("account_id")
+  account    Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  itemId     Int      @map("item_id")
+  syncedToHn Boolean  @default(false) @map("synced_to_hn")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@id([accountId, itemId])
+  @@map("hn_hidden_items")
+}
+
+model UpvotedItem {
+  accountId String   @map("account_id")
+  account   Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  itemId    Int      @map("item_id")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@id([accountId, itemId])
+  @@map("hn_upvoted_items")
+}
+
+model MuteFilter {
+  id        String         @id @default(uuid())
+  accountId String         @map("account_id")
+  account   Account        @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  kind      MuteFilterKind
+  pattern   String
+  createdAt DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([accountId, kind, pattern])
+  @@map("hn_mute_filters")
+}
+
+model StoryRankSnapshot {
+  itemId      Int      @id @map("item_id")
+  title       String
+  url         String?
+  domain      String?
+  by          String
+  storyTime   DateTime @map("story_time") @db.Timestamptz(6)
+  bestRank    Int      @map("best_rank")
+  currentRank Int?     @map("current_rank")
+  score       Int      @default(0)
+  descendants Int      @default(0)
+  firstSeenAt DateTime @default(now()) @map("first_seen_at") @db.Timestamptz(6)
+  lastSeenAt  DateTime @default(now()) @map("last_seen_at") @db.Timestamptz(6)
+
+  @@index([storyTime(sort: Desc)])
+  @@index([bestRank, storyTime(sort: Desc)])
+  @@map("hn_story_rank_snapshots")
+}

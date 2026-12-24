@@ -171,6 +171,15 @@ export const FEEDS_ENDPOINT = defineEndpoint({
   portName: "http",
 });
 
+/** Orange's cluster-only rank-snapshot tRPC listener (`resources/orange`). */
+export const ORANGE_INTERNAL_ENDPOINT = defineEndpoint({
+  namespace: "orange",
+  app: "orange",
+  service: "orange-internal",
+  port: 7451,
+  portName: "internal",
+});
+
 /** Errors's tailnet console and admin API (`resources/errors`). */
 export const ERRORS_ADMIN_ENDPOINT = defineEndpoint({
   namespace: "errors",

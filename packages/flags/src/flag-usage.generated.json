@@ -1235,6 +1235,62 @@
         "count": 1
       }
     ],
+    "orange-login-allowlist": [
+      {
+        "package": "@shepherdjerred/orange",
+        "file": "packages/orange/src/config.ts",
+        "kind": "call-argument",
+        "count": 2
+      },
+      {
+        "package": "@shepherdjerred/orange",
+        "file": "packages/orange/src/config.ts",
+        "kind": "config-flag-name",
+        "count": 1
+      }
+    ],
+    "orange-login-enabled": [
+      {
+        "package": "@shepherdjerred/orange",
+        "file": "packages/orange/src/config.ts",
+        "kind": "call-argument",
+        "count": 1
+      },
+      {
+        "package": "@shepherdjerred/orange",
+        "file": "packages/orange/src/config.ts",
+        "kind": "config-flag-name",
+        "count": 1
+      }
+    ],
+    "orange-rank-snapshot-enabled": [
+      {
+        "package": "@shepherdjerred/orange",
+        "file": "packages/orange/src/config.ts",
+        "kind": "call-argument",
+        "count": 1
+      },
+      {
+        "package": "@shepherdjerred/orange",
+        "file": "packages/orange/src/config.ts",
+        "kind": "config-flag-name",
+        "count": 1
+      }
+    ],
+    "orange-writes-enabled": [
+      {
+        "package": "@shepherdjerred/orange",
+        "file": "packages/orange/src/config.ts",
+        "kind": "call-argument",
+        "count": 1
+      },
+      {
+        "package": "@shepherdjerred/orange",
+        "file": "packages/orange/src/config.ts",
+        "kind": "config-flag-name",
+        "count": 1
+      }
+    ],
     "player-card-enabled": [
       {
         "package": "@shepherdjerred/streambot",

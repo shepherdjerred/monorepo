@@ -115,6 +115,19 @@ export const EARLY_SCHEDULES = schedulesInNamespace("prod", [
       "Awaiting 100% candidate traffic for runFeedsRefreshWorkflow; stable workers do not register this Workflow",
   },
   {
+    id: "orange-rank-snapshot",
+    workflowType: "runOrangeRankSnapshotWorkflow",
+    args: [],
+    timing: { kind: "interval", every: "5 minutes" },
+    taskQueue: TASK_QUEUES.WORKFLOWS,
+    overlap: ScheduleOverlapPolicy.SKIP,
+    catchupWindow: "5 minutes",
+    workflowExecutionTimeout: "5 minutes",
+    memo: "Every-5-minute @shepherdjerred/orange Hacker News front-page rank snapshot",
+    initialPauseNote:
+      "Awaiting orange/prod activation, ORANGE_MACHINE_TOKEN, and compatible worker",
+  },
+  {
     id: "flag-inventory-sync",
     workflowType: "runFlagInventorySync",
     args: [],

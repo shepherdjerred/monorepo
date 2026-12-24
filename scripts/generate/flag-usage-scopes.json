@@ -15,6 +15,7 @@
   "golink": ["packages/golink"],
   "mail": ["packages/mail"],
   "media": ["packages/media"],
+  "orange": ["packages/orange"],
   "scout": ["packages/scout-for-lol"],
   "starlight-karma-bot": ["packages/starlight-karma-bot"],
   "storm": [

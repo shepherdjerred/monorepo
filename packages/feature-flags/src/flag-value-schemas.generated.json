@@ -409,6 +409,14 @@
       "additionalProperties": false
     }
   },
+  "orange-login-allowlist": {
+    "encoding": "json",
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    }
+  },
   "scout-client-end-of-game-deadline-seconds": {
     "encoding": "number",
     "schema": {

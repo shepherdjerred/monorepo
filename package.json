@@ -181,6 +181,7 @@
     "packages/merge",
     "packages/ops-clients",
     "packages/ops-model",
+    "packages/orange",
     "packages/oxlint-config",
     "packages/monarch",
     "packages/native-release",

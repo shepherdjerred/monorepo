@@ -1,0 +1,43 @@
+import { useEffect } from "react";
+
+function isEditableTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable) return true;
+  const tag = target.tagName;
+  return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+}
+
+export type ShortcutHandlers = Readonly<Record<string, () => void>>;
+
+export function openStoryTarget(
+  story: { readonly id: number; readonly url: string | null },
+  openItem: (id: string) => void,
+): void {
+  if (story.url === null) {
+    openItem(String(story.id));
+  } else {
+    globalThis.open(story.url, "_blank", "noopener,noreferrer");
+  }
+}
+
+export function useKeyboardShortcuts(
+  handlers: ShortcutHandlers,
+  enabled = true,
+): void {
+  useEffect(() => {
+    if (!enabled) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      if (isEditableTarget(event.target)) return;
+      const fn = handlers[event.key];
+      if (fn !== undefined) {
+        event.preventDefault();
+        fn();
+      }
+    };
+    globalThis.addEventListener("keydown", onKeyDown);
+    return () => {
+      globalThis.removeEventListener("keydown", onKeyDown);
+    };
+  }, [handlers, enabled]);
+}
