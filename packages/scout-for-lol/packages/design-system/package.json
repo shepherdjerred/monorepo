@@ -14,6 +14,7 @@
     "./components/forms/*": "./src/components/forms/*.tsx",
     "./components/surfaces/*": "./src/components/surfaces/*.tsx",
     "./components/*": "./src/components/*.tsx",
+    "./domain/profile/matchup-picker-model": "./src/domain/profile/matchup-picker-model.ts",
     "./domain/*": "./src/domain/*.tsx",
     "./layout": "./src/layout/index.tsx",
     "./marketing": "./src/marketing/index.tsx",
@@ -52,7 +53,7 @@
     "test:browser": "bun --no-install --bun vitest --config vitest.browser.config.ts run",
     "test:ci": "bun ../../../../scripts/ci/run-ci-test.ts",
     "typecheck": "bun --no-install run tsrs --noEmit",
-    "lint": "oxlint-run -c ../../oxlint.config.ts . --max-warnings=0",
+    "lint": "oxlint-run -c ../../oxlint.config.ts . --max-warnings=0 && check-architecture",
     "format": "bun x --no-install oxfmt --check ."
   },
   "dependencies": {
@@ -87,6 +88,7 @@
   },
   "devDependencies": {
     "@shepherdjerred/bugsink-config": "workspace:*",
+    "@shepherdjerred/architecture": "workspace:*",
     "@shepherdjerred/oxlint-config": "workspace:*",
     "@storybook/addon-a11y": "^10.6.0",
     "@storybook/addon-docs": "^10.6.0",

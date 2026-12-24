@@ -1,9 +1,10 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vitest";
-import { MatchupPicker, type MatchupPickerOption } from "./matchup-picker.tsx";
+import { MatchupPicker } from "./matchup-picker.tsx";
 import {
   filterMatchupOptions,
   resolveMatchupSubmission,
+  type MatchupPickerOption,
 } from "./matchup-picker-model.ts";
 
 const OPPONENTS: MatchupPickerOption[] = [

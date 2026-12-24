@@ -26,7 +26,7 @@
     "build": "bunx --no-install @typescript/native -p tsconfig.build.json",
     "test": "bun --no-install --bun vitest --config ../../../../vitest.config.ts run",
     "test:cli": "bun --no-install --bun vitest --config ../../../../vitest.config.ts run src/cli.test.ts",
-    "lint": "oxlint-run .",
+    "lint": "oxlint-run . && check-architecture",
     "lint:fix": "oxlint-run . --fix",
     "typecheck": "bun --no-install run tsrs --noEmit",
     "prepublishOnly": "bun run build",
@@ -64,6 +64,7 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@shepherdjerred/architecture": "workspace:*",
     "@shepherdjerred/oxlint-config": "workspace:*",
     "@tsconfig/node24": "^24.0.4",
     "@tsconfig/strictest": "^2.0.8",

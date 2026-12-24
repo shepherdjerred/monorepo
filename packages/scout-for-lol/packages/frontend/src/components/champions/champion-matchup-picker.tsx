@@ -1,7 +1,5 @@
-import {
-  MatchupPicker,
-  type MatchupPickerOption,
-} from "@scout-for-lol/design-system/domain/profile/matchup-picker";
+import { MatchupPicker } from "@scout-for-lol/design-system/domain/profile/matchup-picker";
+import type { MatchupPickerOption } from "@scout-for-lol/design-system/domain/profile/matchup-picker-model";
 
 /**
  * Public champion-page island wrapping the shared hero matchup picker so Astro

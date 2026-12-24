@@ -1,26 +1,9 @@
 import { parseDocument } from "yaml";
 import { z } from "zod";
+import type { CommentWithMetadata } from "./types.js";
 import { filterCommentedOutYAML, isYAMLKey } from "./yaml-comment-filters.js";
 import { parseCommentsWithRegex } from "./yaml-comment-regex-parser.js";
 import { preprocessYAMLComments } from "./yaml-preprocess.js";
-
-/**
- * Metadata about how a comment was extracted
- */
-export type CommentMetadata = {
-  source: "AST" | "REGEX";
-  rawComment?: string;
-  indent?: number;
-  debugInfo?: string;
-};
-
-/**
- * Comment with metadata for debugging
- */
-export type CommentWithMetadata = {
-  text: string;
-  metadata: CommentMetadata;
-};
 
 /**
  * Helper: Check if a line looks like a simple YAML value assignment

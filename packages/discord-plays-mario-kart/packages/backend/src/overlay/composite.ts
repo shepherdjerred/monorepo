@@ -1,5 +1,6 @@
 import type { ScreenMode } from "#src/emulator/mk64-state.ts";
 import { drawHudOverlay } from "#src/stream/overlay.ts";
+import type { FrameSize } from "./layout.ts";
 import type { NameOverlay } from "./name-overlay.ts";
 
 /**
@@ -16,9 +17,6 @@ export type StreamOverlayContext = {
   rowScale: number;
   nameOverlay: NameOverlay | undefined;
 };
-
-/** Pixel size of the frame being composited. */
-export type FrameSize = { readonly width: number; readonly height: number };
 
 /**
  * Resolves the live overlay context at screenshot time, so each call reads the

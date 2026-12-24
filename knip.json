@@ -33,6 +33,8 @@
       // scripts/lib/ci/generated-steps.ts), which knip cannot see.
       // The trusted clone container invokes checkout/main.ts through flock.
       "entry": [
+        // check-architecture loads this config by filename from the package root.
+        "architecture.config.ts",
         "src/dump-steps.ts",
         "src/checkout/main.ts",
         "src/reproduction/render-media-pms.ts",
@@ -374,7 +376,8 @@
       "ignoreDependencies": ["cdktn-cli"]
     },
     "packages/homelab/src/helm-types": {
-      "entry": ["src/index.ts", "src/**/*.test.ts"],
+      // check-architecture loads this config by filename from the package root.
+      "entry": ["architecture.config.ts", "src/index.ts", "src/**/*.test.ts"],
       "project": ["src/**/*.ts"],
       "typescript": {
         "config": ["tsconfig.json", "tsconfig.build.json"]
@@ -396,7 +399,12 @@
       "project": ["scripts/**/*.ts"]
     },
     "packages/discord-plays-mario-kart/packages/backend": {
-      "entry": ["src/**/*.test.ts", "scripts/**/*.ts"],
+      // check-architecture loads this config by filename from the package root.
+      "entry": [
+        "architecture.config.ts",
+        "src/**/*.test.ts",
+        "scripts/**/*.ts"
+      ],
       "project": ["src/**/*.ts", "scripts/**/*.ts", "prisma/**/*.prisma"]
     },
     "packages/discord-plays-mario-kart/packages/common": {
@@ -481,6 +489,8 @@
     },
     "packages/scout-for-lol/packages/design-system": {
       "entry": [
+        // check-architecture loads this config by filename from the package root.
+        "architecture.config.ts",
         "src/**/*.stories.tsx",
         "src/**/*.browser.test.{ts,tsx}",
         ".storybook/manager-errors.ts"

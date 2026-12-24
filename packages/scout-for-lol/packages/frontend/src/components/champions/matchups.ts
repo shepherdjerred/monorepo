@@ -1,5 +1,5 @@
 import type { MetaRole } from "@scout-for-lol/data/meta/meta-serving.ts";
-import type { MatchupPickerOption } from "@scout-for-lol/design-system/domain/profile/matchup-picker";
+import type { MatchupPickerOption } from "@scout-for-lol/design-system/domain/profile/matchup-picker-model";
 import { formatPercent } from "@scout-for-lol/design-system/domain/profile/win-rate-bar";
 import { matchupHref } from "#src/components/champions/matchup/pages.ts";
 import type { SnapshotChampion } from "#src/lib/champion-meta/snapshot-v2-schema.ts";

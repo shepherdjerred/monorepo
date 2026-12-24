@@ -1181,7 +1181,7 @@
     "packages/homelab/src/cdk8s/src/resources/storm-forum/index.ts": 441,
     "packages/homelab/src/cdk8s/src/resources/temporal/workers/worker.ts": 403,
     "packages/homelab/src/helm-types/src/type-converter.ts": 455,
-    "packages/homelab/src/helm-types/src/yaml-comments.ts": 476,
+    "packages/homelab/src/helm-types/src/yaml-comments.ts": 465,
     "packages/homelab/src/platform-model.ts": 466,
     "packages/homelab/src/talos/promotion-sandbox.ts": 407,
     "packages/incidents/src/client/declare-page.tsx": 465,

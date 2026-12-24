@@ -5,7 +5,7 @@ import {
   type DiscordGuildId,
 } from "@scout-for-lol/data";
 import { browserModernChampions } from "@scout-for-lol/data/browser-assets";
-import type { MatchupPickerOption } from "@scout-for-lol/design-system/domain/profile/matchup-picker";
+import type { MatchupPickerOption } from "@scout-for-lol/design-system/domain/profile/matchup-picker-model";
 import { formatPercent } from "@scout-for-lol/design-system/domain/profile/win-rate-bar";
 import { matchupPath } from "#src/lib/matchup/matchup-path.ts";
 import type { PlayerProfileFilters } from "#src/lib/player/player-profile-filters.ts";
