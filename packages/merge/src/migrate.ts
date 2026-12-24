@@ -8,6 +8,9 @@ export async function migrateMerge(database: SQL): Promise<void> {
     await sql.file(import.meta.dir + "/001-merge.sql");
     await sql.file(import.meta.dir + "/002-merge-train.sql");
     await sql.file(import.meta.dir + "/003-clear-superseded-needs-action.sql");
+    await sql.file(
+      import.meta.dir + "/004-clear-truncated-ambiguous-needs-action.sql",
+    );
   });
 }
 

@@ -209,6 +209,7 @@ describe("WoodpeckerClient dashboard reads", () => {
       await wp.pipelines({
         page: 2,
         perPage: 50,
+        branch: "main",
         status: "success",
         events: ["pull_request", "pull_request_metadata"],
         after,
@@ -227,6 +228,7 @@ describe("WoodpeckerClient dashboard reads", () => {
     expect(Object.fromEntries(query)).toEqual({
       page: "2",
       perPage: "50",
+      branch: "main",
       status: "success",
       event: "pull_request,pull_request_metadata",
       after,
