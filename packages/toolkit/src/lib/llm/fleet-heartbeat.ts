@@ -1,6 +1,7 @@
 import path from "node:path";
 import { embeddedToolkitBuildStamp } from "#lib/version/staleness.ts";
 import { resolveCredentialValues } from "#lib/credentials.ts";
+import { isTrustedGatewayOrigin } from "./gateway-origin.ts";
 import { GATEWAY_PROXY_CLIS, type GatewayProxyCliName } from "./proxy-clis.ts";
 import {
   DEFAULT_GATEWAY_ADMIN_URL,
@@ -110,18 +111,6 @@ export function resolveHeartbeatToolkitVersion(
   return stamp === null
     ? baseVersion
     : `${baseVersion}+${stamp.commit.slice(0, 7)}`;
-}
-
-/**
- * Only the real gateway, over HTTPS, may receive the admin token. `sync-ca
- * --url` and the config file accept any URL, because fetching a CA certificate
- * needs no credential.
- */
-export function isTrustedGatewayOrigin(adminUrl: string): boolean {
-  return (
-    URL.canParse(adminUrl) &&
-    new URL(adminUrl).origin === new URL(DEFAULT_GATEWAY_ADMIN_URL).origin
-  );
 }
 
 /**

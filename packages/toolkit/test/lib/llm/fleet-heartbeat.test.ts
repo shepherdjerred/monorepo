@@ -3,10 +3,8 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { handleLlmCommand } from "#commands/llm.ts";
-import {
-  isTrustedGatewayOrigin,
-  sendFleetHeartbeat,
-} from "#lib/llm/fleet-heartbeat.ts";
+import { sendFleetHeartbeat } from "#lib/llm/fleet-heartbeat.ts";
+import { isTrustedGatewayOrigin } from "#lib/llm/gateway-origin.ts";
 import {
   DEFAULT_GATEWAY_ADMIN_URL,
   enableGatewayProxy,
