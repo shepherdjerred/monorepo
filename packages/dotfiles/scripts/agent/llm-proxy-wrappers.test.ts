@@ -200,19 +200,53 @@ describe.skipIf(process.platform === "win32")("llm-proxy wrappers", () => {
 });
 
 describe.skipIf(process.platform === "win32")("BASH_ENV", () => {
-  test("adds missing wrappers and otherwise keeps the caller's PATH", async () => {
+  test("adds missing wrappers right before the installed CLIs", async () => {
     const home = await bashHome();
+    const localBin = path.join(home.home, ".local/bin");
     const printPath = ["bash", "-euo", "pipefail", "-c", 'echo "$PATH"'];
     const pathFor = (value: string) =>
       home.run(printPath, { env: { BASH_ENV: home.file, PATH: value } });
 
-    expect(pathFor("/stub:/usr/bin:/bin")).toEqual({
-      exitCode: 0,
-      stdout: `${home.wrappers}:/stub:/usr/bin:/bin\n`,
-      stderr: "",
-    });
-    const virtualenv = `/venv/bin:${home.wrappers}:/usr/bin:/bin`;
-    expect(pathFor(virtualenv).stdout).toBe(`${virtualenv}\n`);
+    for (const installed of [
+      localBin,
+      "/opt/homebrew/bin",
+      "/home/linuxbrew/.linuxbrew/bin",
+    ]) {
+      expect(pathFor(`/venv/bin:/bin:${installed}:/usr/bin`)).toEqual({
+        exitCode: 0,
+        stdout: `/venv/bin:/bin:${home.wrappers}:${installed}:/usr/bin\n`,
+        stderr: "",
+      });
+    }
+    expect(pathFor(`/bin:${localBin}`).stdout).toBe(
+      `/bin:${home.wrappers}:${localBin}\n`,
+    );
+    for (const unchanged of [
+      "/stub:/usr/bin:/bin",
+      `/venv/bin:${home.wrappers}:${localBin}:/usr/bin:/bin`,
+    ]) {
+      expect(pathFor(unchanged).stdout).toBe(`${unchanged}\n`);
+    }
+  });
+
+  test("a stubbed CLI earlier on PATH wins; the real one stays wrapped", async () => {
+    const home = await bashHome();
+    const localBin = path.join(home.home, ".local/bin");
+    const stub = "#!/bin/sh\necho stub\n";
+    await writeExecutable(path.join(home.bin, "grok"), stub);
+    await writeExecutable(path.join(localBin, "grok"), stub);
+    const which = (value: string) =>
+      home
+        .run(["/bin/bash", "-c", "command -v grok"], {
+          env: { BASH_ENV: home.file, PATH: value },
+        })
+        .stdout.trim();
+    expect(which(`${home.bin}:${localBin}:/usr/bin:/bin`)).toBe(
+      path.join(home.bin, "grok"),
+    );
+    expect(which(`/usr/bin:/bin:${localBin}`)).toBe(
+      path.join(home.wrappers, "grok"),
+    );
   });
 
   test("never activates mise, prints, or fails a strict script", async () => {

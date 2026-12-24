@@ -46,6 +46,48 @@ export function requiredTrustFilesForCli(
   }
 }
 
+/** The only host `ant` calls whose TLS the gateway intercepts. */
+const ANT_INTERCEPTED_HOST = "api.anthropic.com";
+
+/**
+ * Why a CLI must bypass the proxy on this platform, or null when it can use it.
+ *
+ * Go programs built before Go 1.27 ignore SSL_CERT_FILE on macOS and Windows
+ * and trust only the OS store, so `ant` (Go 1.26) rejects the gateway's
+ * certificate. Its base URL cannot point at the gateway instead: that route
+ * accepts only gateway virtual keys and replaces the caller's credential.
+ * `agy` is Go too, but new enough to honor SSL_CERT_FILE.
+ */
+export function directCliReason(
+  cli: GatewayProxyCliName,
+  platform: NodeJS.Platform = process.platform,
+): string | null {
+  return cli === "ant" && (platform === "darwin" || platform === "win32")
+    ? "its Go runtime cannot trust the gateway CA here without an OS trust-store change"
+    : null;
+}
+
+function proxyHost(url: string | undefined): string | null {
+  return url !== undefined && URL.canParse(url) ? new URL(url).host : null;
+}
+
+/**
+ * Variables for a CLI that must go direct. An agent session exports the proxy to
+ * its children, so an `ant` started there needs its host exempted. Any other
+ * proxy the caller configured stays in effect.
+ */
+export function directCliEnv(
+  gatewayProxyUrl: string,
+  env: Readonly<Record<string, string | undefined>>,
+): Record<string, string> {
+  const inherited = proxyHost(env["HTTPS_PROXY"] ?? env["https_proxy"]);
+  if (inherited === null || inherited !== proxyHost(gatewayProxyUrl)) return {};
+  const noProxy = [env["NO_PROXY"] ?? env["no_proxy"], ANT_INTERCEPTED_HOST]
+    .filter((entry) => entry !== undefined && entry !== "")
+    .join(",");
+  return { NO_PROXY: noProxy, no_proxy: noProxy };
+}
+
 /** The CLI-scoped CA variables. Nothing is installed in an OS trust store. */
 export function gatewayTrustEnv(
   cli: GatewayProxyCliName,

@@ -3,6 +3,7 @@ import { embeddedToolkitBuildStamp } from "#lib/version/staleness.ts";
 import { resolveCredentialValues } from "#lib/credentials.ts";
 import { GATEWAY_PROXY_CLIS, type GatewayProxyCliName } from "./proxy-clis.ts";
 import {
+  DEFAULT_GATEWAY_ADMIN_URL,
   gatewayProxyStatus,
   resolveGatewayProxyPaths,
   type GatewayProxyPaths,
@@ -112,9 +113,22 @@ export function resolveHeartbeatToolkitVersion(
 }
 
 /**
+ * Only the real gateway, over HTTPS, may receive the admin token. `sync-ca
+ * --url` and the config file accept any URL, because fetching a CA certificate
+ * needs no credential.
+ */
+export function isTrustedGatewayOrigin(adminUrl: string): boolean {
+  return (
+    URL.canParse(adminUrl) &&
+    new URL(adminUrl).origin === new URL(DEFAULT_GATEWAY_ADMIN_URL).origin
+  );
+}
+
+/**
  * Reports workstation LLM proxy parity state to the gateway admin endpoint.
- * Fail-open by contract: missing tokens, 404 (pre-deployment), non-2xx
- * statuses, timeouts, and network failures never throw.
+ * Fail-open by contract: other origins, redirects, missing tokens, 404
+ * (pre-deployment), non-2xx statuses, timeouts, and network failures never
+ * throw.
  */
 export async function sendFleetHeartbeat(options: {
   readonly adminUrl: string;
@@ -125,17 +139,21 @@ export async function sendFleetHeartbeat(options: {
     | undefined;
   readonly timeoutMs?: number | undefined;
 }): Promise<FleetHeartbeatResult> {
+  if (!isTrustedGatewayOrigin(options.adminUrl)) {
+    return { sent: false, reason: "untrusted_origin" };
+  }
   const token = options.token?.trim() ?? "";
   if (token.length === 0) {
     return { sent: false, reason: "no_token" };
   }
-  const endpoint = `${options.adminUrl.replace(/\/+$/u, "")}/admin/v1/fleet/heartbeat`;
+  const endpoint = `${DEFAULT_GATEWAY_ADMIN_URL}/admin/v1/fleet/heartbeat`;
   const fetchFn =
     options.fetchImpl ??
     ((input: string, init?: RequestInit) => fetch(input, init));
   try {
     const response = await fetchFn(endpoint, {
       method: "POST",
+      redirect: "error",
       headers: {
         authorization: `Bearer ${token}`,
         "content-type": "application/json",
@@ -219,11 +237,13 @@ async function emitBestEffortFleetHeartbeat(
   deps: FleetHeartbeatDeps,
 ): Promise<void> {
   try {
+    const status = await gatewayProxyStatus({ paths, env: deps.env });
+    const adminUrl = adminUrlOverride ?? status.adminUrl;
+    if (!isTrustedGatewayOrigin(adminUrl)) return;
     const token = await resolveOptionalAdminToken(deps);
     if (token === null) return;
-    const status = await gatewayProxyStatus({ paths, env: deps.env });
     await sendFleetHeartbeat({
-      adminUrl: adminUrlOverride ?? status.adminUrl,
+      adminUrl,
       token,
       payload: {
         host: deps.callerHost ?? status.callerHost,

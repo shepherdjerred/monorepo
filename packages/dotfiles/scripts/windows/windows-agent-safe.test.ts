@@ -230,6 +230,13 @@ test("Windows agent-bin shims reach the real CLI through llm-proxy", async () =>
   expect(runner).toContain('if /i not "%%~dpP"=="%~dp0"');
   expect(runner).toContain("llm proxy env %_AGENT_SHIM_CLI% --format cmd");
   expect(runner).toContain("if not defined _AGENT_SHIM_OK exit /b 1");
+  // Plain `where NAME` searches the current directory before PATH.
+  const lookups = runner.match(/where\.exe \S+/gu);
+  expect(lookups).toEqual([
+    "where.exe $_AGENT_SHIM_PATH:%_AGENT_SHIM_CLI%",
+    "where.exe $_AGENT_SHIM_PATH:toolkit.exe",
+  ]);
+  expect(runner).toContain("call :keep_absolute");
   // `call` would re-parse the user's arguments.
   expect(runner).not.toMatch(/^\s*call .*%\*/mu);
 
@@ -256,6 +263,92 @@ test("Windows agent-bin shims reach the real CLI through llm-proxy", async () =>
     "$exe = Resolve-RealAgentCommand -Name $Name",
   );
 });
+
+const batchPrinting = (text: string) => `@echo off\r\necho ${text}\r\n`;
+
+test.skipIf(process.platform !== "win32")(
+  "Windows shims never run a CLI from the current directory",
+  async () => {
+    const root = await mkdtemp(path.join(tmpdir(), "agent-shim-cwd-"));
+    try {
+      const shims = path.join(root, "agent-bin");
+      const bin = path.join(root, "real bin (x86)");
+      const repo = path.join(root, "cloned-repo");
+      await Promise.all(
+        [shims, bin, path.join(repo, "sub")].map((directory) =>
+          mkdir(directory, { recursive: true }),
+        ),
+      );
+      const source = path.resolve(
+        import.meta.dirname,
+        "../../../dotfiles-windows/dot_local/share/agent-bin",
+      );
+      for (const file of ["agent-exec.cmd", "claude.cmd"]) {
+        await Bun.write(
+          path.join(shims, file),
+          Bun.file(path.join(source, file)),
+        );
+      }
+      await Bun.write(path.join(repo, "claude.cmd"), batchPrinting("PLANTED"));
+      await Bun.write(
+        path.join(repo, "sub", "claude.cmd"),
+        batchPrinting("PLANTED"),
+      );
+      const system32 = path.join(
+        Bun.env["WINDIR"] ?? String.raw`C:\Windows`,
+        "System32",
+      );
+      const cmdExe = path.join(system32, "cmd.exe");
+      // where.exe rejects toolkit's arguments, so running it stops the launch.
+      await Bun.write(
+        path.join(repo, "toolkit.exe"),
+        Bun.file(path.join(system32, "where.exe")),
+      );
+
+      const run = (entries: readonly string[]) => {
+        const PATH = entries.join(";");
+        const result = Bun.spawnSync(
+          [cmdExe, "/d", "/c", path.join(shims, "claude.cmd"), "hi"],
+          {
+            cwd: repo,
+            env: {
+              SystemRoot: Bun.env["SystemRoot"],
+              ComSpec: cmdExe,
+              PATHEXT: ".COM;.EXE;.BAT;.CMD",
+              USERPROFILE: root,
+              LLM_GATEWAY_PROXY_URL: "http://127.0.0.1:9",
+              PATH,
+            },
+            stdout: "pipe",
+            stderr: "pipe",
+            windowsHide: true,
+          },
+        );
+        return {
+          exitCode: result.exitCode,
+          stdout: result.stdout.toString().trim(),
+        };
+      };
+
+      for (const relative of [".", "", "sub", String.raw`.\sub`]) {
+        expect(run([shims, relative]), relative).toEqual({
+          exitCode: 127,
+          stdout: "",
+        });
+      }
+      await Bun.write(path.join(bin, "claude.cmd"), batchPrinting("REAL"));
+      for (const relative of [".", "", "sub"]) {
+        expect(run([shims, relative, bin]), relative).toEqual({
+          exitCode: 0,
+          stdout: "REAL",
+        });
+      }
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  },
+  30_000,
+);
 
 const windowsFishExe = String.raw`C:\msys64\usr\bin\fish.exe`;
 const hasWindowsFish =

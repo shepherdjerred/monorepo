@@ -5,6 +5,8 @@ import {
   type FleetHeartbeatDeps,
 } from "#lib/llm/fleet-heartbeat.ts";
 import {
+  directCliEnv,
+  directCliReason,
   GatewayProxyCliSchema,
   requiredTrustFilesForCli,
 } from "#lib/llm/proxy-clis.ts";
@@ -19,8 +21,8 @@ import {
   resolveEffectiveGatewayProxy,
   resolveGatewayProxyPaths,
   type GatewayProxyPaths,
-  type GatewayProxyStatus,
 } from "#lib/llm/proxy-env.ts";
+import { directClis, formatStatusText } from "#lib/llm/proxy-status-text.ts";
 
 const LLM_HELP = `
 toolkit llm — manage workstation LLM gateway proxy and CA trust
@@ -47,6 +49,7 @@ Notes:
     caller_host. A URL that already has a username is kept as is.
   - \`proxy env\` prints nothing (or \`{}\` for --format json) when disabled,
     and exits 1 when enabled if the required CA file has not been synced.
+  - \`ant\` goes direct on macOS and Windows; \`proxy status\` says why.
 `.trim();
 
 type LlmCommandDeps = FleetHeartbeatDeps & {
@@ -66,32 +69,6 @@ function defaultStdout(line: string): void {
 
 function defaultStderr(line: string): void {
   console.error(line);
-}
-
-function formatStatusText(status: GatewayProxyStatus): string {
-  const effectiveLabel = status.effectiveEnabled ? "enabled" : "disabled";
-  const overrideNote =
-    status.envOverrideUrl === null
-      ? ""
-      : ` (overridden by LLM_GATEWAY_PROXY_URL=${status.envOverrideUrl})`;
-  const caCertState = status.ca.certExists
-    ? status.ca.notAfter === null
-      ? "present"
-      : `present (valid to ${status.ca.notAfter})`
-    : "missing (run `toolkit llm proxy sync-ca`)";
-  const caBundleState = status.ca.bundleExists
-    ? "present"
-    : "missing (run `toolkit llm proxy sync-ca`)";
-  return [
-    `Gateway proxy: ${effectiveLabel}${overrideNote}`,
-    `Proxy URL:     ${status.proxyUrl}`,
-    `Caller host:   ${status.callerHost} (proxy URL username; the gateway's caller_host)`,
-    `Admin URL:     ${status.adminUrl}`,
-    `Config:        ${status.paths.configFile} (${status.configExists ? (status.enabled ? "enabled" : "disabled") : "not created"})`,
-    `CA cert:       ${status.paths.caCert} (${caCertState})`,
-    `CA bundle:     ${status.paths.caBundle} (${caBundleState})`,
-    `CLIs:          ${status.supportedClis.join(", ")}`,
-  ].join("\n");
 }
 
 function resolveProxyEnvCliArg(
@@ -152,6 +129,12 @@ async function handleProxyEnv(
   const parsedCli = GatewayProxyCliSchema.safeParse(cliName);
   if (!parsedCli.success) {
     if (format === "json") writeOut("{}");
+    return;
+  }
+  if (directCliReason(parsedCli.data, deps.platform) !== null) {
+    const direct = directCliEnv(effective.proxyUrl, env);
+    const text = formatGatewayProxyEnv(direct, format);
+    if (text !== "") writeOut(text);
     return;
   }
   for (const trustFile of requiredTrustFilesForCli(parsedCli.data, paths)) {
@@ -317,8 +300,11 @@ async function handleProxyStatus(
     paths: getPaths(deps),
     env: deps.env,
   });
+  const direct = directClis(deps.platform);
   writeOut(
-    flags.json ? JSON.stringify(status, null, 2) : formatStatusText(status),
+    flags.json
+      ? JSON.stringify({ ...status, directClis: direct }, null, 2)
+      : formatStatusText(status, direct),
   );
 }
 

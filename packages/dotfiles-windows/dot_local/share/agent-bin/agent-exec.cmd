@@ -17,11 +17,22 @@ if not defined _AGENT_SHIM_CLI (
   exit /b 2
 )
 
+rem `where NAME` searches the current directory first, so a claude.cmd in a cloned
+rem repository would run. `where $VAR:NAME` searches only the directories in VAR.
+rem Empty and relative PATH entries also mean the current directory, so VAR holds
+rem just the absolute ones.
+set "_AGENT_SHIM_PATH="
+set "_AGENT_SHIM_ENTRY=%PATH:"=%"
+for %%D in ("%_AGENT_SHIM_ENTRY:;=" "%") do (
+  set "_AGENT_SHIM_ENTRY=%%~D"
+  call :keep_absolute
+)
+
 rem npm-style installs also ship an extensionless sh script, which cmd cannot
 rem run, so only executable extensions count.
 set "_AGENT_SHIM_REAL="
 set "_AGENT_SHIM_EXT="
-for /f "delims=" %%P in ('%SystemRoot%\System32\where.exe %_AGENT_SHIM_CLI% 2^>nul') do (
+for /f "delims=" %%P in ('%SystemRoot%\System32\where.exe $_AGENT_SHIM_PATH:%_AGENT_SHIM_CLI% 2^>nul') do (
   if not defined _AGENT_SHIM_REAL if /i not "%%~dpP"=="%~dp0" (
     for %%X in (.exe .com .cmd .bat) do if /i "%%~xP"=="%%X" (
       set "_AGENT_SHIM_REAL=%%P"
@@ -39,7 +50,7 @@ if not defined LLM_GATEWAY_PROXY_URL if not exist "%USERPROFILE%\.toolkit\llm-ga
 set "_AGENT_SHIM_TOOLKIT=%USERPROFILE%\.local\bin\toolkit.exe"
 if exist "%_AGENT_SHIM_TOOLKIT%" goto :proxy
 set "_AGENT_SHIM_TOOLKIT="
-for /f "delims=" %%T in ('%SystemRoot%\System32\where.exe toolkit.exe 2^>nul') do (
+for /f "delims=" %%T in ('%SystemRoot%\System32\where.exe $_AGENT_SHIM_PATH:toolkit.exe 2^>nul') do (
   if not defined _AGENT_SHIM_TOOLKIT set "_AGENT_SHIM_TOOLKIT=%%T"
 )
 if not defined _AGENT_SHIM_TOOLKIT goto :run
@@ -67,6 +78,8 @@ set "_AGENT_SHIM_DIR="
 set "_AGENT_SHIM_TOOLKIT="
 set "_AGENT_SHIM_ARGS="
 set "_AGENT_SHIM_OK="
+set "_AGENT_SHIM_PATH="
+set "_AGENT_SHIM_ENTRY="
 if "%_AGENT_SHIM_EXT%"==".cmd" goto :run_batch
 if "%_AGENT_SHIM_EXT%"==".bat" goto :run_batch
 "%_AGENT_SHIM_REAL%" %*
@@ -74,3 +87,14 @@ exit /b %ERRORLEVEL%
 
 :run_batch
 "%_AGENT_SHIM_REAL%" %*
+exit /b %ERRORLEVEL%
+
+:keep_absolute
+if not defined _AGENT_SHIM_ENTRY exit /b 0
+if "%_AGENT_SHIM_ENTRY:~1,2%"==":\" goto :keep
+if "%_AGENT_SHIM_ENTRY:~1,2%"==":/" goto :keep
+if "%_AGENT_SHIM_ENTRY:~0,2%"=="\\" goto :keep
+exit /b 0
+:keep
+set "_AGENT_SHIM_PATH=%_AGENT_SHIM_PATH%%_AGENT_SHIM_ENTRY%;"
+exit /b 0

@@ -63,9 +63,11 @@ Each wrapper execs `agent-exec`, which:
   because it would keep serving requests directly.
 
 The `ant` and `browser-use` wrappers use `proxy-exec`, which adds only the
-llm-proxy variables. The `llm-proxy-setup` chezmoi hook syncs the gateway CA and
-enables the proxy on a new machine. It leaves an existing choice alone, so
-`toolkit llm proxy disable` survives later applies.
+llm-proxy variables. On macOS `ant` still goes direct, because its Go version
+cannot trust the gateway CA (see the toolkit README). The `llm-proxy-setup`
+chezmoi hook syncs the gateway CA and enables the proxy on a new machine. It
+leaves an existing choice alone, so `toolkit llm proxy disable` survives later
+applies.
 
 `AGENT_SAFE=1` also overrides persisted bypass settings: Antigravity uses
 request-review and the terminal sandbox, Claude and Grok use their explicitly

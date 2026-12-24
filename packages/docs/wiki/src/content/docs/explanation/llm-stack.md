@@ -103,7 +103,9 @@ OS trust store. `toolkit llm proxy` (`packages/toolkit/README.md`) downloads
 with the host's root certificates, and injects proxy and CA environment
 variables only for supported CLI wrappers. The dotfiles enable it on new
 workstations; `toolkit llm proxy disable` turns it off, and
-`LLM_GATEWAY_PROXY_URL` overrides it for one shell.
+`LLM_GATEWAY_PROXY_URL` overrides it for one shell. One CLI is not covered on
+macOS and Windows: `ant` goes direct, because its Go runtime accepts extra roots
+there only from the OS trust store.
 
 ### In-cluster coding agents
 
