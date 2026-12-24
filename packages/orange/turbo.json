@@ -7,6 +7,10 @@
     "build": {
       "dependsOn": ["^build", "generate"],
       "outputs": ["dist/**"]
+    },
+    // Playwright's web server builds the app, which imports the Prisma client.
+    "test:e2e": {
+      "dependsOn": ["generate", "^build"]
     }
   }
 }
