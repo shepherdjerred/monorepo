@@ -159,6 +159,18 @@ retained here before activation. Subreddits outside `targets.json` remain manual
 | r/MinecraftServerFinder | [1xmgy89](https://old.reddit.com/r/MinecraftServerFinder/comments/1xmgy89/the_storm_crossplay_survival_server_with_custom/) | 2026-11-03 02:24:49 | Advertising flair; caught by automated platform spam filter on submit ("Sorry, this post was removed by Reddit’s filters"). Previous live post: `1xh4wah`. | 24h — **2026-11-04 02:24:49 UTC** (6:24:49 PM PST). Count this filtered attempt.               |
 | r/MinecraftServer       | [1xmgu8r](https://old.reddit.com/r/MinecraftServer/comments/1xmgu8r/the_storm_looking_for_founding_players_to_rebuild/)     | 2026-11-03 02:19:40 | Advertising flair; **Live and public**, confirmed rendering while logged out, receiving views (unaffected by spam filters). Previous live post: `1xlksww`. | 24h — **2026-11-04 02:19:40 UTC** (6:19:40 PM PST)                                             |
 
+Post and reply only where a community allows server advertising or has no rule
+about it. A rule only against bots or automation does not exclude a community.
+Rules read while signed out on **2026-12-24**:
+
+- Added r/Minecraft_Realms ("Join and advertise Minecraft Realms and servers
+  here") and r/smp (no posted rules). Neither has a first post yet.
+- r/MinecraftServerFinder allows our own posts but not advertising on other
+  members' posts, so automated replies skip it.
+- Excluded: r/MinecraftBuddies (no large servers, no links), r/realms (one
+  advertising thread only), r/MinecraftBedrockers (megathreads only) and
+  r/BedrockMultiplayer ("No server advertising").
+
 Spigot, Bukkit, Paper, and admincraft were research sources, not completed promotion
 placements in this inventory. No ad should be assumed to exist there.
 

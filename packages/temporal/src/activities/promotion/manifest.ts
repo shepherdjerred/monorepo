@@ -29,7 +29,7 @@ async function redditTitle(
   const community = /^\/r\/(\w+)\/?$/i.exec(pathname)?.[1];
   if (
     community === undefined ||
-    target.content !== `reddit-${community.toLowerCase()}`
+    target.content !== `reddit-${community.toLowerCase().replaceAll("_", "-")}`
   )
     throw new Error(
       `Reddit copy does not match the destination for ${target.id}`,

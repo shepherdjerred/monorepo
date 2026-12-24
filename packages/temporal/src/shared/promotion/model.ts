@@ -1,3 +1,4 @@
+import { PromotionContentSchema } from "./content.ts";
 import { z } from "zod/v4";
 import { StormNewsAssignmentSchema } from "./news.ts";
 import { PromotionOperatorResolutionSchema } from "@shepherdjerred/ops-model/promotion/absence-resolution.ts";
@@ -45,14 +46,7 @@ export const PromotionTargetSchema = z.strictObject({
     "inspect",
     "pending",
   ]),
-  content: z.enum([
-    "directory",
-    "reddit-mcservers",
-    "reddit-minecraftserver",
-    "reddit-minecraftserverfinder",
-    "reddit-minecraftservers",
-    "reddit-minecraftsmps",
-  ]),
+  content: PromotionContentSchema,
   discordInviteSurface: z
     .string()
     .regex(/^[a-z0-9-]+$/)

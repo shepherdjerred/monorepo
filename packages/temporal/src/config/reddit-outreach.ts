@@ -13,9 +13,11 @@ export type RedditOutreachSettings = z.output<
 export const DEFAULT_REDDIT_OUTREACH_SETTINGS: RedditOutreachSettings = {
   subreddits: [
     "MinecraftServer",
-    "MinecraftServerFinder",
     "MinecraftSMPs",
     "MinecraftServers",
+    "mcservers",
+    "Minecraft_Realms",
+    "smp",
   ],
   maxPostAgeHours: 24,
   maxPostsPerSweep: 1500,

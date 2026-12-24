@@ -1799,7 +1799,10 @@ channel is verified. Publication also requires
 `prod`, on the existing workflow and promotion worker queues. Overlapping runs
 and missed schedule ticks are skipped. It uses the signed-in
 `storm-promotion-reddit` PinchTab profile to scan MinecraftServer,
-MinecraftServerFinder, MinecraftSMPs and MinecraftServers in turn. The first
+MinecraftSMPs, MinecraftServers, mcservers, Minecraft_Realms and smp in turn.
+Only communities whose rules allow server advertising, or do not mention it,
+belong on this list. MinecraftServerFinder is left out because its rules forbid
+advertising on other members' posts; it remains a target for our own posts. The first
 sweep starts with the last 15 minutes of posts. Later sweeps resume from
 per-community checkpoints and catch up within 24 hours. New windows revisit
 at least the past 30 minutes to catch late-visible posts and skip IDs with a
@@ -1833,8 +1836,9 @@ small or medium community, Bedrock or crossplay, and plain or semi-vanilla
 survival as met. Preferences such as "preferably" or "ideally" stay optional.
 A separate deal-breaker answer declines cracked or offline-mode accounts,
 a server outside North America, modded servers, other game modes such as
-lifesteal or anarchy, and strict pure vanilla. An applicable rule against bots,
-automated comments, promotional replies, or owner advertising blocks outreach.
+lifesteal or anarchy, and strict pure vanilla. An applicable rule against server
+advertising, promotional replies, or owner advertising blocks outreach. A rule
+only against bots or automated comments does not: the owner accepts that risk.
 A rule against advertising on other members' posts does not block a reply to an
 author who asks for a server. A sweep skips a community only when its rules
 cannot be read. Silence or ambiguity about permission leaves an otherwise
@@ -1866,7 +1870,7 @@ The schedule starts paused for a signed-in preview. A workflow input of
 `{ "preview": true }` uses a separate discovery checkpoint and returns drafts
 without submitting replies. Run it again to verify incremental scanning.
 To test an additional community, pass
-`{ "preview": true, "subreddits": ["BedrockMultiplayer"] }` to the same
+`{ "preview": true, "subreddits": ["Minecraft_Realms"] }` to the same
 workflow. This uses only the named feeds for that preview.
 Sweep audits include listing pages, thread reads, total page opens, elapsed
 sweep time, decisions, drafts, and the stop reason.

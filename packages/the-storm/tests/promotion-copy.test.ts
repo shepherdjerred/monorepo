@@ -29,6 +29,8 @@ const redditCopy = [
   "reddit-minecraftserverfinder.md",
   "reddit-minecraftservers.md",
   "reddit-minecraftsmps.md",
+  "reddit-minecraft-realms.md",
+  "reddit-smp.md",
 ];
 
 it.each(longForm)("%s states that The Storm accepts no money", async (file) => {

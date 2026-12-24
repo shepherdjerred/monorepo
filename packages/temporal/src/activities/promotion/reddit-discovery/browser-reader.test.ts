@@ -93,6 +93,8 @@ describe("scoped modern Reddit access", () => {
       "MinecraftServerFinder",
       "MinecraftServers",
       "MinecraftSMPs",
+      "Minecraft_Realms",
+      "smp",
     ]) {
       const targetComposer = `https://www.reddit.com/r/${community}/submit/`;
       expect(read(targetComposer, account)).toMatchObject({
@@ -135,6 +137,8 @@ describe("scoped modern Reddit access", () => {
     ["reddit-minecraftserverfinder", "MinecraftServerFinder"],
     ["reddit-minecraftservers", "MinecraftServers"],
     ["reddit-minecraftsmps", "MinecraftSMPs"],
+    ["reddit-minecraft-realms", "Minecraft_Realms"],
+    ["reddit-smp", "smp"],
   ])("scopes modern composer and own receipt to %s", async (targetId, name) => {
     const options = {
       signal: new AbortController().signal,
@@ -348,6 +352,8 @@ describe("created Reddit receipt routing", () => {
     ["reddit-minecraftservers", "MinecraftServers"],
     ["reddit-minecraftserverfinder", "MinecraftServerFinder"],
     ["reddit-minecraftsmps", "MinecraftSMPs"],
+    ["reddit-minecraft-realms", "Minecraft_Realms"],
+    ["reddit-smp", "smp"],
   ])("follows only %s's exact newly created post", async (targetId, name) => {
     const open = vi.fn(async () => null);
     await followCreatedRedditPost(
@@ -906,5 +912,24 @@ describe("same-feed Next validation", () => {
     expect(() => validateRedditFeedPageUrl(url, community)).toThrow(
       RedditBrowserReadError,
     );
+  });
+});
+
+function readRules(page: { innerText: string } | null): unknown {
+  return runInNewContext(redditRulesScript, {
+    document: { querySelector: () => page },
+  });
+}
+
+describe("old Reddit rules page", () => {
+  it("reads a rendered page without rules as a community that posted none", () => {
+    expect(readRules({ innerText: "  " })).toBe(
+      "This community has posted no rules.",
+    );
+    expect(readRules({ innerText: " 1. Be kind " })).toBe("1. Be kind");
+  });
+
+  it("fails when the rules page did not render", () => {
+    expect(() => readRules(null)).toThrow("Old Reddit rules did not render");
   });
 });

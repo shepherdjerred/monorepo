@@ -7,6 +7,8 @@ const standaloneCommunities: Readonly<Record<string, string>> = {
   "reddit-minecraftserverfinder": "MinecraftServerFinder",
   "reddit-minecraftservers": "MinecraftServers",
   "reddit-minecraftsmps": "MinecraftSMPs",
+  "reddit-minecraft-realms": "Minecraft_Realms",
+  "reddit-smp": "smp",
 };
 
 export function redditStandaloneComposer(targetId: string) {
@@ -151,7 +153,8 @@ export function redditFeedPageScript(limit: number): string {
 export const redditRulesScript = `(() => {
   const rules = document.querySelector('.subreddit-rules-page, .rules-page');
   if (!rules) throw new Error('Old Reddit rules did not render');
-  return rules.innerText?.trim() || rules.textContent?.trim() || '';
+  // The page rendered; an empty one means the community posted no rules.
+  return rules.innerText?.trim() || rules.textContent?.trim() || 'This community has posted no rules.';
 })()`;
 
 export function redditListingScript(limit: number): string {

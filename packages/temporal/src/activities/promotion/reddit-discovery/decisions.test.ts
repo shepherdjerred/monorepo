@@ -341,6 +341,12 @@ describe("Reddit Decisions owner rulings", () => {
     expect(instructions("community_reply_restriction")).toContain(
       "does not restrict a reply to an author who explicitly asks for a server",
     );
+    expect(instructions("community_reply_restriction")).toContain(
+      "forbid server advertising, promotional replies, or owner advertising",
+    );
+    expect(instructions("community_reply_restriction")).toContain(
+      "a rule against bots, automation, or automated comments is not a restriction",
+    );
     const dealBreaker = questions.find(({ name }) => name === "deal_breaker");
     expect(
       dealBreaker?.type === "choice"
