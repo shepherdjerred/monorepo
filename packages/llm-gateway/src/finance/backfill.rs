@@ -6,6 +6,7 @@
 use super::Finance;
 use crate::catalog::PricedCost;
 use crate::db::map_sqlx_err;
+use crate::db::report_pool::report;
 use crate::db_ledger::unpriced_sql;
 use crate::db_usage::decode_col as column;
 use crate::parsers::price_subscription_usage;
@@ -273,11 +274,10 @@ impl Finance {
         query
             .push(" ORDER BY created_at, id LIMIT ")
             .push_bind(limit);
-        let rows = query
-            .build()
-            .fetch_all(self.store.pool())
-            .await
-            .map_err(|err| map_sqlx_err("unpriced turns", err))?;
+        let rows = report(&self.reports, "unpriced turns", async |conn| {
+            query.build().fetch_all(conn).await
+        })
+        .await?;
         let is_full = i64::try_from(rows.len()).is_ok_and(|len| len == limit);
         let mut prices = Vec::new();
         tally.report.next = None;
@@ -355,8 +355,8 @@ impl Finance {
         .fetch_all(&mut *tx)
         .await
         .map_err(db_error)?;
-        // Spend events do not name their span, so only a trace with a single span is certain to
-        // be the same turn.
+        // Older spend events do not name their span, so only a trace with a single span is certain
+        // to be the same turn.
         sqlx::query(
             "UPDATE trace_archive_index trace \
              SET cost_usd = event.cost_usd, cost_basis = event.cost_basis, \
@@ -367,9 +367,10 @@ impl Finance {
                AND trace.input_tokens = event.input_tokens \
                AND trace.output_tokens = event.output_tokens \
                AND trace.cost_usd = 0 AND COALESCE(trace.cost_basis, 'unknown') = 'unknown' \
-               AND NOT EXISTS (SELECT FROM trace_archive_index other \
-                               WHERE other.trace_id = trace.trace_id \
-                                 AND other.span_id <> trace.span_id)",
+               AND (trace.span_id = event.span_id OR (event.span_id IS NULL AND NOT EXISTS \
+                     (SELECT FROM trace_archive_index other \
+                      WHERE other.trace_id = trace.trace_id \
+                        AND other.span_id <> trace.span_id)))",
         )
         .bind(&saved)
         .execute(&mut *tx)

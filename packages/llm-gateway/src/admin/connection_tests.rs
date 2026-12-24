@@ -22,6 +22,7 @@ async fn postgres_reports_use_their_own_connections_and_nothing_else_does() -> T
     let admin = Admin::over(state);
 
     for path in [
+        "/keys",
         "/traces",
         "/traces/t",
         "/sessions",
@@ -41,7 +42,6 @@ async fn postgres_reports_use_their_own_connections_and_nothing_else_does() -> T
         assert_eq!(status, 500, "{path}");
     }
     for path in [
-        "/keys",
         "/budgets",
         "/shared-budgets",
         "/aliases",

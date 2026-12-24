@@ -345,7 +345,8 @@ async fn postgres_backfill_reports_first_and_never_changes_a_priced_turn() -> Te
     // 100,000 input at $2 and 10,000 output at $10 per million: $0.30.
     let today = json!({"virtual_key_id": key.id, "trace_id": "t1"});
     let today = fixture.turn("2026-12-23T08:00:00Z", today).await?;
-    let earlier = json!({"virtual_key_id": key.id, "cost_basis": null});
+    let earlier =
+        json!({"virtual_key_id": key.id, "cost_basis": null, "trace_id": "t2", "span_id": "b"});
     let earlier = fixture.turn("2026-12-02T08:00:00Z", earlier).await?;
     let priced = json!({"cost_usd": 9.0, "cost_basis": "recorded"});
     let priced = fixture.turn("2026-12-02T09:00:00Z", priced).await?;
@@ -449,12 +450,17 @@ async fn postgres_backfill_reports_first_and_never_changes_a_priced_turn() -> Te
         (0.0, "not_applicable".to_owned())
     );
     let traces: Vec<(String, f64)> = sqlx::query_as(
-        "SELECT trace_id, cost_usd FROM trace_archive_index WHERE cost_basis <> 'unknown'",
+        "SELECT trace_id || span_id, cost_usd FROM trace_archive_index \
+         WHERE cost_basis <> 'unknown' ORDER BY 1",
     )
     .fetch_all(store.pool())
     .await?;
-    assert_eq!(traces.len(), 1);
-    close(traces[0].1, 0.3);
+    // A turn without a span is matched to a trace with one, and a turn with a span to that span.
+    let spans: Vec<_> = traces.iter().map(|(span, _)| span.as_str()).collect();
+    assert_eq!(spans, ["t1a", "t2b"]);
+    for (_, usd) in traces {
+        close(usd, 0.3);
+    }
     let again = run(json!({"dry_run": false})).await?;
     assert_eq!((again.scanned, again.priced), (2, 0));
     fixture.schema.drop().await?;

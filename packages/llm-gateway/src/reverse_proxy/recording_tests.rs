@@ -40,7 +40,11 @@ async fn service_tier_is_read_from_the_response_root() -> TestResult {
     let turn = gw.turn().await?;
     assert_eq!(turn.usage.service_tier.as_deref(), Some("priority"));
     // (1000 * $8 + 100 * $40) / 1M, doubled for priority.
-    assert!((gw.spend().await?.cost_usd - 0.024).abs() < 1e-12);
+    let event = gw.spend().await?;
+    assert!((event.cost_usd - 0.024).abs() < 1e-12);
+    // The archive is stored under the same two IDs.
+    assert_eq!(event.trace_id, Some(turn.trace_id));
+    assert_eq!(event.details.span_id, Some(turn.span_id));
     Ok(())
 }
 

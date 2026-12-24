@@ -5,17 +5,19 @@
 
 use super::map_sqlx_err;
 use crate::types::GatewayError;
-use sqlx::PgPool;
+use sqlx::pool::PoolConnection;
 use sqlx::postgres::PgPoolOptions;
+use sqlx::{PgConnection, PgPool, Postgres};
 use std::time::Duration;
 
-/// Reports of one replica that run at once. PostgreSQL has half a core and 512 MiB, and four
-/// large ones with parallel workers were enough to have it killed for memory.
-const MAX_REPORTS: u32 = 2;
+/// Reports of one replica that run at once. PostgreSQL has half a core, which one report fills.
+/// With two per replica, reports did not finish sooner, and requests waited up to two seconds.
+const MAX_REPORTS: u32 = 1;
 /// How long a report waits for others.
 const WAIT: Duration = Duration::from_secs(15);
-/// Ends reports whose client left, too.
-const STATEMENT_TIMEOUT: &str = "60s";
+const STATEMENT_TIMEOUT: &str = "30s";
+/// How often PostgreSQL looks for a closed connection while it works on a query.
+const DISCONNECT_CHECK: &str = "500ms";
 const QUERY_CANCELED: &str = "57014";
 
 /// A small pool to the database that `requests` serves.
@@ -26,6 +28,7 @@ pub(crate) fn report_pool(requests: &PgPool) -> PgPool {
 fn with_limits(requests: &PgPool, wait: Duration, statement_timeout: &str) -> PgPool {
     let options = requests.connect_options().as_ref().clone().options([
         ("statement_timeout", statement_timeout),
+        ("client_connection_check_interval", DISCONNECT_CHECK),
         ("max_parallel_workers_per_gather", "0"),
     ]);
     PgPoolOptions::new()
@@ -34,8 +37,42 @@ fn with_limits(requests: &PgPool, wait: Duration, statement_timeout: &str) -> Pg
         .connect_lazy_with(options)
 }
 
+/// Run a report on a connection of `pool`, and stop its query when the client leaves.
+pub(crate) async fn report<T>(
+    pool: &PgPool,
+    name: &str,
+    run: impl AsyncFnOnce(&mut PgConnection) -> Result<T, sqlx::Error>,
+) -> Result<T, GatewayError> {
+    let conn = pool
+        .acquire()
+        .await
+        .map_err(|err| report_error(name, err))?;
+    let mut running = Running {
+        conn,
+        answered: false,
+    };
+    let outcome = run(&mut running.conn).await;
+    running.answered = true;
+    outcome.map_err(|err| report_error(name, err))
+}
+
+struct Running {
+    conn: PoolConnection<Postgres>,
+    answered: bool,
+}
+
+impl Drop for Running {
+    /// The pool would keep the connection until its query ends. PostgreSQL stops the query of a
+    /// connection that is closed.
+    fn drop(&mut self) {
+        if !self.answered {
+            self.conn.close_on_drop();
+        }
+    }
+}
+
 /// Tells a report that found no room, or took too long, from one that failed.
-pub(crate) fn report_error(report: &str, err: sqlx::Error) -> GatewayError {
+fn report_error(report: &str, err: sqlx::Error) -> GatewayError {
     if matches!(err, sqlx::Error::PoolTimedOut) {
         return GatewayError::Busy(format!("{report}: other reports are still running"));
     }
@@ -50,18 +87,40 @@ pub(crate) fn report_error(report: &str, err: sqlx::Error) -> GatewayError {
 mod tests {
     use super::*;
     use crate::anthropic_batch::test_store::IsolatedSchema;
+    use crate::attribution::{NewSpendEvent, build_spend_event};
     use crate::auth::generate_virtual_key;
     use crate::reverse_proxy::error_response;
-    use crate::types::{CreateVirtualKeyInput, GatewayStore};
+    use crate::types::{
+        BillingMode, CallerContext, CreateVirtualKeyInput, GatewayStore, NormalizedUsage, Provider,
+        SpendEventRecord,
+    };
     use axum::http::StatusCode;
     use axum::http::header::RETRY_AFTER;
+    use chrono::Utc;
 
     type TestResult = Result<(), Box<dyn std::error::Error>>;
 
+    fn turn() -> SpendEventRecord {
+        build_spend_event(NewSpendEvent {
+            caller: &CallerContext::default(),
+            trace_id: None,
+            billing_mode: BillingMode::Api,
+            provider: Provider::Openai,
+            model: "m".to_owned(),
+            usage: NormalizedUsage::default(),
+            cost_usd: 0.0,
+            cost_basis: None,
+            status_code: 200,
+            duration_ms: 1,
+            created_at: Utc::now(),
+        })
+    }
+
     async fn sleep(pool: PgPool, seconds: f64) -> Result<(), GatewayError> {
         let query = sqlx::query("SELECT pg_sleep($1)").bind(seconds);
-        let slept = query.execute(&pool).await;
-        slept.map(|_| ()).map_err(|err| report_error("nap", err))
+        report(&pool, "nap", async |conn| query.execute(conn).await)
+            .await
+            .map(drop)
     }
 
     #[tokio::test]
@@ -77,9 +136,13 @@ mod tests {
             .create_virtual_key(input, prefix, hash.clone())
             .await?;
 
-        let reports = with_limits(requests.pool(), Duration::from_millis(300), "60s");
+        let reports = with_limits(
+            requests.pool(),
+            Duration::from_millis(300),
+            STATEMENT_TIMEOUT,
+        );
         let running: Vec<_> = (0..MAX_REPORTS)
-            .map(|_| tokio::spawn(sleep(reports.clone(), 2.0)))
+            .map(|_| tokio::spawn(sleep(reports.clone(), 25.0)))
             .collect();
         while reports.size() < MAX_REPORTS || reports.num_idle() > 0 {
             tokio::time::sleep(Duration::from_millis(5)).await;
@@ -92,17 +155,33 @@ mod tests {
         assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
         assert_eq!(response.headers()[RETRY_AFTER], "5");
 
-        let admission = requests.find_virtual_key_by_hash(&hash);
-        let found = tokio::time::timeout(Duration::from_millis(500), admission).await??;
+        let admit_and_record = async {
+            let found = requests.find_virtual_key_by_hash(&hash).await?;
+            requests.record_spend(turn()).await?;
+            Ok::<_, GatewayError>(found)
+        };
+        let found = tokio::time::timeout(Duration::from_millis(500), admit_and_record).await??;
         assert!(found.is_some());
         assert!(running.iter().all(|report| !report.is_finished()));
 
-        // A report keeps its place while PostgreSQL works on it, even if its client has left.
+        // The clients leave: their places are free, and PostgreSQL stops working.
         for report in running {
             report.abort();
         }
-        let refused = sleep(reports.clone(), 0.0).await;
-        assert!(matches!(refused, Err(GatewayError::Busy(_))));
+        sleep(reports.clone(), 0.0).await?;
+        let active = "SELECT COUNT(*) FROM pg_stat_activity \
+                      WHERE state = 'active' AND query = 'SELECT pg_sleep($1)'";
+        let all_stopped = async {
+            while sqlx::query_scalar::<_, i64>(active)
+                .fetch_one(requests.pool())
+                .await?
+                > 0
+            {
+                tokio::time::sleep(Duration::from_millis(50)).await;
+            }
+            Ok::<_, sqlx::Error>(())
+        };
+        tokio::time::timeout(Duration::from_secs(5), all_stopped).await??;
         reports.close().await;
         requests.pool().close().await;
         Ok(schema.drop().await?)
