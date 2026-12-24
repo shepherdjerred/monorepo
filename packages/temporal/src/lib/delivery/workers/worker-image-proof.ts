@@ -13,8 +13,8 @@ export const WorkerImageProofInputSchema = z.strictObject({
   controlPlane: WorkerChartProofSchema.nullable(),
 });
 /**
- * The image-provenance Job's input, carrying only the live hosts it proves.
- * The central control-plane proof renders the chart with that same live pool:
+ * The image-provenance Job's input, carrying the stage pool, whose live hosts
+ * it proves. The central control-plane proof renders the chart with that pool:
  * retained hosts render outside the control-plane workloads it fingerprints,
  * so the retired ones cannot change its result.
  */

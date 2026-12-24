@@ -97,19 +97,18 @@ function validateHosts(pool: WorkerPoolSnapshot) {
 }
 
 /**
- * The pool a worker stage Job reads: its live hosts only. Delivery keeps every
+ * The pool a worker stage Job reads: the pool the sync renders, which is every
+ * live host plus the hosts this deployment is retiring. Delivery keeps every
  * retired host in the frozen pool at zero replicas, so that pool grows with
- * every rollout. No Job reads a retired host: image provenance proves the live
- * images, routing finds the live candidate, a rollback matches the restored
- * live host, and the control-plane proof's chart render fingerprints only
- * control-plane workloads, which no retained host is. Freezing the whole pool
- * into the request made it outgrow the kernel's per-string exec limit.
+ * every rollout, and freezing it whole into the request made it outgrow the
+ * kernel's per-string exec limit. No Job acts on a retired host: image
+ * provenance proves the live images, routing finds the live candidate, a
+ * rollback matches the restored live host, and the control-plane proof
+ * fingerprints only control-plane workloads. The retiring hosts stay because
+ * a retirement snapshot must contain every host it names.
  */
 export function stageWorkerPool(pool: WorkerPoolSnapshot): WorkerPoolSnapshot {
-  return {
-    ...pool,
-    versions: pool.versions.filter((worker) => worker.replicas === 1),
-  };
+  return renderedWorkerPool(pool);
 }
 
 /** The deployment as a stage Job reads it, with {@link stageWorkerPool}. */
