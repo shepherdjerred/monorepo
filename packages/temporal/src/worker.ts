@@ -1,4 +1,4 @@
-import "@shepherdjerred/llm-runtime/take-workload-keys";
+import "./lib/worker-environment/start.ts";
 import { Client, Connection } from "@temporalio/client";
 import { z } from "zod/v4";
 import * as Sentry from "@sentry/bun";

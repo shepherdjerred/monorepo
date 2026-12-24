@@ -320,7 +320,9 @@ const commands: Record<string, SmokeCommand> = {
       "pgrep --version",
       "bwrap --version",
       "socat -V",
-      "tini --version",
+      // Agents can run as the worker's user, so a worker with workload keys
+      // must hide its own environment and that of its parent, tini.
+      `/usr/bin/env LLM_GATEWAY_WORKLOADS=temporal-deps-summary LLM_GATEWAY_API_KEY_TEMPORAL_DEPS_SUMMARY=smoke /usr/bin/tini -s -- bun src/lib/worker-environment/start.ts`,
       "toolkit --version",
       "toolkit woodpecker --version",
       "gcx --version",
