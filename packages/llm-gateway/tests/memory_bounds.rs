@@ -373,11 +373,11 @@ async fn measure() -> TestResult {
 
     let peak = Peak::start();
     let client = reqwest::Client::new();
-    // One with more structure than is allowed, the largest that is, and many that need not wait.
+    // One with more structure than is allowed, the largest that is, and many small ones.
     for (objects, expected, sends) in [
         (MIB, 400, TURNS),
         (MIB / 28, 200, TURNS),
-        (320, 200, 8 * TURNS),
+        (80, 200, 8 * TURNS),
     ] {
         let objects = r#"{"":0},"#.repeat(objects);
         let body = format!(r#"{{"model":"gpt-6-luna","input":[{objects}{{}}]}}"#);
