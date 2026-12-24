@@ -81,6 +81,7 @@
     "packages/console-ui/src/components/dialog.tsx": 1,
     "packages/console-ui/src/components/feedback/use-search-shortcut.ts": 1,
     "packages/console-ui/src/components/forms/error-summary.tsx": 1,
+    "packages/console-ui/src/components/nav-tabs.tsx": 1,
     "packages/console-ui/src/components/shell/console-shell.tsx": 1,
     "packages/discord-plays-web/src/feed/use-driver-feed.ts": 1,
     "packages/discord-plays-web/src/feed/use-feed-sound.ts": 1,

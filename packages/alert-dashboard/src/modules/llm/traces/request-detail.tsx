@@ -168,6 +168,13 @@ function Spans({
   readonly payload: TracePayloadHydration;
 }): React.JSX.Element {
   const spans = toTraceSpans(extractWaterfallSpans(payload, payload.summary));
+  if (spans.length === 0) {
+    return (
+      <State kind="empty">
+        Neither Tempo nor the archive has spans for this request.
+      </State>
+    );
+  }
   return (
     <>
       {payload.tempo_trace === null ? (

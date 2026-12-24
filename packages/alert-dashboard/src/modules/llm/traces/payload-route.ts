@@ -43,6 +43,7 @@ async function fetchGatewayTraceRows(
 ): Promise<
   | {
       readonly ok: true;
+      /** Of this trace only. */
       readonly rows: readonly TraceArchiveRow[];
       /** The trace has more requests than these. */
       readonly cut: boolean;
@@ -81,7 +82,9 @@ async function fetchGatewayTraceRows(
     return parsed.success
       ? {
           ok: true,
-          rows: parsed.data,
+          rows: parsed.data.filter(
+            (row) => row.trace_id.toLowerCase() === traceId.toLowerCase(),
+          ),
           cut: response.headers.get(TRUNCATED_HEADER) === "true",
         }
       : { ok: false, response: unavailableResponse(context) };
@@ -111,24 +114,16 @@ async function readTempoPayload(
   return checked.success ? checked.data : null;
 }
 
+/** A link may name only the trace; a wanted request is that one or none. */
 function findMatchingTraceRow(
   rows: readonly TraceArchiveRow[],
-  traceId: string,
   requestedArchiveKey: string | undefined,
-  cut: boolean,
 ): TraceArchiveRow | null {
-  const lower = traceId.toLowerCase();
-  if (requestedArchiveKey !== undefined) {
-    const exact = rows.find(
-      (row) =>
-        row.trace_id.toLowerCase() === lower &&
-        row.archive_key === requestedArchiveKey,
-    );
-    if (exact !== undefined) return exact;
-    // The wanted request may be past the cut, so another row is not a match.
-    if (cut) return null;
-  }
-  return rows.find((row) => row.trace_id.toLowerCase() === lower) ?? null;
+  const match =
+    requestedArchiveKey === undefined
+      ? rows[0]
+      : rows.find((row) => row.archive_key === requestedArchiveKey);
+  return match ?? null;
 }
 
 function resolveHydrationSource(
@@ -170,12 +165,8 @@ export async function handleTracePayload(
   );
   if (!traceRowsResult.ok) return traceRowsResult.response;
 
-  const summary = findMatchingTraceRow(
-    traceRowsResult.rows,
-    traceId,
-    requestedArchiveKey,
-    traceRowsResult.cut,
-  );
+  const { rows } = traceRowsResult;
+  const summary = findMatchingTraceRow(rows, requestedArchiveKey);
   const archiveKey = requestedArchiveKey ?? summary?.archive_key ?? null;
   let archiveObject: Record<string, unknown> | null;
   let tempoTrace: Record<string, unknown> | null;
@@ -188,9 +179,7 @@ export async function handleTracePayload(
     return unavailableResponse(context);
   }
 
-  const unmatched = archiveObject === null && summary === null;
-  const cut = unmatched && traceRowsResult.cut;
-  if (unmatched && tempoTrace === null && !cut) {
+  if (archiveObject === null && tempoTrace === null && rows.length === 0) {
     return context.json({ error: "Trace not found" }, 404, PRIVATE_HEADERS);
   }
   const source = resolveHydrationSource(archiveObject, tempoTrace);
@@ -202,7 +191,8 @@ export async function handleTracePayload(
       archive_object: archiveObject,
       tempo_trace: tempoTrace,
       summary,
-      search_cut: cut,
+      search_cut:
+        traceRowsResult.cut && archiveObject === null && summary === null,
     }),
     200,
     PRIVATE_HEADERS,

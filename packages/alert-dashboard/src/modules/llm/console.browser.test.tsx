@@ -477,9 +477,16 @@ describe("the session inspector", () => {
   });
 
   it.each([
-    { search_cut: true, shows: "too long to search fully" },
-    { shows: "No archived messages for this request." },
-  ])("explains a missing archive: $shows", async ({ shows, ...cut }) => {
+    {
+      search_cut: true,
+      shows: "too long to search fully",
+      spans: "too long to search fully",
+    },
+    {
+      shows: "No archived messages for this request.",
+      spans: "Neither Tempo nor the archive has spans",
+    },
+  ])("explains a missing archive: $shows", async ({ shows, spans, ...cut }) => {
     const { container } = await mount(
       `/llm/traces?selected=session:${SESSION}`,
       {
@@ -500,9 +507,40 @@ describe("the session inspector", () => {
               : null,
       },
     );
+    const inspector = () =>
+      container.querySelector(".llm-inspector")?.textContent;
     await vi.waitFor(() => {
-      expect(container.querySelector(".llm-inspector")?.textContent).toContain(
-        shows,
+      expect(inspector()).toContain(shows);
+    });
+    await userEvent.click(page.getByRole("radio", { name: "Spans" }));
+    await vi.waitFor(() => {
+      expect(inspector()).toContain(spans);
+    });
+  });
+
+  it("shortens a long model in the table and names it in full when opened", async () => {
+    const model = "llama-3.3-70b-versatile-long-context";
+    const { container } = await mount("/llm/traces?view=flat", {
+      intercept: ({ path }) =>
+        path.startsWith("/traces?")
+          ? Response.json([{ ...ARCHIVED, model }])
+          : null,
+    });
+    await vi.waitFor(() => {
+      const name = container.querySelector(".llm-entity-clip");
+      const cell = name?.closest("td")?.getBoundingClientRect();
+      expect(name?.textContent).toBe(model);
+      expect(name?.getAttribute("title")).toBe(model);
+      expect(name?.scrollWidth).toBeGreaterThan(name?.clientWidth ?? Infinity);
+      expect(name?.getBoundingClientRect().right).toBeLessThanOrEqual(
+        cell?.right ?? 0,
+      );
+    });
+    page.getByRole("button", { name: "codex", exact: true }).element().focus();
+    await userEvent.keyboard("{Enter}");
+    await vi.waitFor(() => {
+      expect(container.querySelector(".llm-facts")?.textContent).toContain(
+        model,
       );
     });
   });

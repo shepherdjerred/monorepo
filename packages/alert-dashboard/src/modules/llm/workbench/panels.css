@@ -143,6 +143,12 @@
     display: flex;
     gap: var(--ui-space-1);
   }
+  .llm-entity-clip {
+    max-inline-size: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
   .llm-entity .llm-row-btn {
     max-inline-size: 100%;
     overflow: hidden;

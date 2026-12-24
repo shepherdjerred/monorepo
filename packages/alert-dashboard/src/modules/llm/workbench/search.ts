@@ -59,7 +59,7 @@ const parseWorkbench = zodSearch({
   /** Inbound links from Agents and Tempo name only a trace. */
   traceId: searchText,
 });
-export type WorkbenchSearch = ReturnType<typeof parseWorkbench>;
+type WorkbenchSearch = ReturnType<typeof parseWorkbench>;
 
 export const FILTER_KEYS = [
   "billingMode",

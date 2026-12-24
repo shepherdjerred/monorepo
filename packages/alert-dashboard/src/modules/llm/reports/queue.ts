@@ -17,7 +17,7 @@ import {
 const WAIT_LIMIT_MS = 20_000;
 const RETRY_AFTER_SECONDS = 2;
 
-export type ReportQueue = {
+type ReportQueue = {
   /** Null when the caller left, or waited too long, before its turn. */
   readonly run: <T>(
     caller: AbortSignal,

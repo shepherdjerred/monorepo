@@ -51,7 +51,8 @@ function traceColumns(options: {
       sortValue: (row) => row.model,
       render: (row) => (
         <span className="llm-entity">
-          <span>
+          {/* Opening the row shows a name that does not fit in full. */}
+          <span className="llm-entity-clip" title={row.model}>
             <ProviderDot provider={row.provider} />
             {row.model}
           </span>
