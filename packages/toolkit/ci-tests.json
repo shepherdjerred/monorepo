@@ -47,7 +47,7 @@
   "excludedSuites": [
     {
       "path": "test-integration/screenshot.integration.test.ts",
-      "reason": "Drives a real PinchTab browser against a locally served site; run it with test:integration on a workstation with PinchTab."
+      "reason": "Drives a real local browser daemon against a locally served site; run it with test:integration on a workstation after `toolkit browser setup`."
     }
   ]
 }

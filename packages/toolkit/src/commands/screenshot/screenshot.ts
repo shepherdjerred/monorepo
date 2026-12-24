@@ -1,6 +1,6 @@
 /**
  * `toolkit screenshot` orchestration: boot/reuse a package's dev server,
- * drive PinchTab to capture a screenshot, and clean up only what this run
+ * drive the first-party browser to capture a screenshot, and clean up only what this run
  * itself started.
  */
 import { mkdir } from "node:fs/promises";
@@ -70,7 +70,7 @@ export async function screenshotCommand(
   // Signal-coordinated teardown: a Ctrl-C (or SIGTERM) mid-capture would
   // otherwise terminate the process before the finally blocks below run,
   // leaking BOTH the spawned dev server (Astro/Vite, or the whole Scout
-  // dev:web stack) AND the PinchTab session/tab.
+  // dev:web stack) AND the browser session/tab.
   const signals = attachSignalCleanups("toolkit screenshot");
   const { registerCleanup } = signals;
 

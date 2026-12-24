@@ -150,6 +150,12 @@ describe("first-party browser screenshot driver & lease tracking", () => {
     expect(() => assertAuthRouteReachable("scout-dev-login", "/")).toThrow(
       /scout-dev-login/,
     );
+    expect(() =>
+      assertAuthRouteReachable("streambot-preview-login", "/plex"),
+    ).not.toThrow();
+    expect(() =>
+      assertAuthRouteReachable("streambot-preview-login", "plex"),
+    ).toThrow(/streambot-preview-login/);
 
     const { client, events } = makeFakeClient({
       currentUrl: () => Promise.resolve("http://localhost:5188/plex"),

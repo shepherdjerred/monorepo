@@ -184,7 +184,7 @@ describe("AgentDispatchClient HTTP transport", () => {
       issueIdentifier: "AI-123",
       provider: "codex",
       worker: "karpathy",
-      resourceLocks: ["pinchtab"],
+      resourceLocks: ["docker"],
       note: "Run browser tests",
     });
     expect(enqueued.created).toBe(true);
@@ -210,7 +210,7 @@ describe("AgentDispatchClient HTTP transport", () => {
       issueIdentifier: "AI-123",
       provider: "codex",
       worker: "karpathy",
-      resourceLocks: ["pinchtab"],
+      resourceLocks: ["docker"],
       note: "Run browser tests",
     });
   });
