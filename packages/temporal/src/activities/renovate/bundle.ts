@@ -17,6 +17,7 @@ import { runCodexAgentTurn } from "#lib/agent-runner/codex.ts";
 import { providerSubprocessUid } from "#shared/agent/agent-subprocess-identity.ts";
 import {
   choicePrompt,
+  declinedDispositions,
   MAX_OFFERED_CANDIDATES,
   parseAgentChoice,
   type BundleEnrichment,
@@ -179,7 +180,10 @@ async function collectOfferedCandidates(input: {
     );
     if (
       !changesRootManifest &&
-      offered.some((other) => !canBundleTogether(other, candidate))
+      offered.some(
+        (other) =>
+          !canBundleTogether(other, candidate, input.repo.trackedPaths),
+      )
     )
       continue;
     const reserved = candidateReservedPaths(candidate, input.repo.trackedPaths);
@@ -357,16 +361,9 @@ async function tryBundle<E extends ProposedBundleEvidence>(
     });
     try {
       const choice = parseAgentChoice(rawChoice, offered);
-      const oversized = choice.oversized.map(
-        (id): RenovateBundleDisposition => ({
-          id,
-          status: "oversized",
-          reason:
-            "The implementation agent assessed the migration or required verification above M.",
-        }),
-      );
+      const declined = declinedDispositions(choice);
       if (choice.included.length === 0)
-        return { result: resultFor([...dispositions, ...oversized]) };
+        return { result: resultFor([...dispositions, ...declined]) };
       const evidence = await prepare({
         ...repo,
         tempDir: workspace.tempDir,
@@ -374,7 +371,7 @@ async function tryBundle<E extends ProposedBundleEvidence>(
         reservedPaths,
         verificationSandbox: deps.commandRunner === undefined,
       });
-      dispositions.push(...oversized);
+      dispositions.push(...declined);
       bundle = {
         ...evidence,
         baseSha,

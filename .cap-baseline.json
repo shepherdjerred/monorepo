@@ -1664,7 +1664,7 @@
     "packages/temporal/src/activities/promotion/tools.ts": 482,
     "packages/temporal/src/activities/remediation/codex-pr-remediation.ts": 412,
     "packages/temporal/src/activities/renovate/bundle-verify.ts": 435,
-    "packages/temporal/src/activities/renovate/bundle.ts": 495,
+    "packages/temporal/src/activities/renovate/bundle.ts": 492,
     "packages/temporal/src/activities/renovate/dispatch.ts": 409,
     "packages/temporal/src/activities/renovate/ranking-report.ts": 476,
     "packages/temporal/src/activities/repo/git-backup-git.ts": 499,

@@ -121,13 +121,29 @@ export function bundleLanes(
   return lanes;
 }
 
+const SMALL_EFFORTS: ReadonlySet<RankedRenovateUpdate["effort"]> = new Set([
+  "xs",
+  "s",
+]);
+
+/**
+ * Small updates that edit the same declaration or lockfile share a pull request:
+ * apart, each would conflict with the last. Anything larger gets its own, so its
+ * migration can be reviewed, bisected and reverted alone.
+ */
 export function canBundleTogether(
   left: RankedRenovateUpdate,
   right: RankedRenovateUpdate,
+  trackedPaths: ReadonlySet<string>,
 ): boolean {
+  if (!SMALL_EFFORTS.has(left.effort) || !SMALL_EFFORTS.has(right.effort))
+    return false;
   const leftLanes = bundleLanes(left);
   const rightLanes = bundleLanes(right);
+  const leftPaths = candidateReservedPaths(left, trackedPaths);
+  const rightPaths = candidateReservedPaths(right, trackedPaths);
   return (
+    [...leftPaths].some((path) => rightPaths.has(path)) &&
     leftLanes.size === rightLanes.size &&
     [...leftLanes].every((lane) => rightLanes.has(lane)) &&
     !left.targets.some((target) =>

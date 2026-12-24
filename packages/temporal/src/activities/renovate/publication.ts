@@ -228,6 +228,11 @@ export async function createRenovateGitHub() {
       }
       return created;
     },
+    /**
+     * Files that open PRs own. `bun.lock` is not one of them: several open PRs
+     * touch it at any time, which would hold every npm update. The Merge Train
+     * detects a real lockfile conflict.
+     */
     async openWorkPaths(): Promise<Set<string>> {
       const open = await client.paginate(client.rest.pulls.list, {
         ...repo,
@@ -259,6 +264,7 @@ export async function createRenovateGitHub() {
             files.add(path.previous_filename);
         }
       }
+      files.delete("bun.lock");
       return files;
     },
   };

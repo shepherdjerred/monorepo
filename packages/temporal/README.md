@@ -2451,7 +2451,9 @@ readable but cannot authorize publication. Security exceptions require
 manual review outside the automated queue. Repository-root
 `package.json` targets stay visible for manual upgrades because they select
 monorepo-wide checks. The repo worker checks admission, and the isolated Codex
-worker groups compatible candidates and prepares the upgrade. A credentialless
+worker prepares the upgrade. XS and S updates that share a dependency file go
+into one pull request, up to six at a time. An M update always gets its own. The
+agent rejects a bad candidate by itself and keeps the others. A credentialless
 Job verifies the exact pins, changed paths, lockfiles, and affected checks.
 A ranked npm range can admit a newer release than the ranked one, so the
 proposal worker checks the exact locked version and integrity before
@@ -2467,7 +2469,9 @@ reverification. The branch keeps the verified base as its parent, and the Merge
 Train tests it with current main, including changes to upstream workspaces.
 Each GitHub write is journaled in `renovate-ranking/v1/dispatch.json`. The next
 bundle can proceed after the exact head has a Woodpecker receipt. Open work
-reserves its changed paths and lockfiles until it merges or closes. A native or
+reserves its changed paths and lockfiles until it merges or closes, except
+`bun.lock`, which too many pull requests touch. The Merge Train detects those
+conflicts. A native or
 operator check the worker cannot complete is shown as a blocker in Hub.
 The verifier image supplies the pinned Prisma schema engine for offline client
 generation. Python verification downloads locked wheels before running builds

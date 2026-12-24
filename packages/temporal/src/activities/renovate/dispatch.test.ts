@@ -995,7 +995,7 @@ describe("GitHub publication checks", () => {
       githubApi.list.mockResolvedValueOnce([{ number: PR.number }]);
       githubApi.listFiles.mockResolvedValueOnce(
         Array.from({ length: 3000 }, (_, index) => ({
-          filename: `path-${String(index)}`,
+          filename: index === 0 ? "bun.lock" : `path-${String(index)}`,
         })),
       );
       githubApi.get.mockResolvedValueOnce({ data: { changed_files: count } });
@@ -1003,7 +1003,8 @@ describe("GitHub publication checks", () => {
 
       if (count === 3000) {
         const paths = await github.openWorkPaths();
-        expect(paths.size).toBe(3000);
+        expect(paths.size).toBe(2999);
+        expect(paths.has("bun.lock")).toBe(false);
         expect(paths.has("path-2999")).toBe(true);
       } else {
         await expect(github.openWorkPaths()).rejects.toThrow(

@@ -12,6 +12,7 @@ import { createScratchWorkspace } from "#activities/remediation/codex-pr-remedia
 import { runCommand } from "#activities/scout/scout-season-refresh-git.ts";
 import { actualPinFile, expectedPinFile } from "./bundle/pins.ts";
 import { hasManualOnlyTarget } from "./manual-only.ts";
+import { declinedDispositions, parseAgentChoice } from "./bundle-choice.ts";
 import { canBundleTogether, targetArtifactPaths } from "./bundle-policy.ts";
 import { sandboxBundleVerification } from "./bundle-sandbox.ts";
 import { missingVerification } from "./bundle-verification-plan.ts";
@@ -395,11 +396,63 @@ describe("Renovate exact bundle pin verification", () => {
     ).toBeUndefined();
   });
 
-  test("separates alternatives for the same pin, while grouping compatible dependencies", () => {
+  test("bundles small updates that share a dependency file and nothing else", () => {
+    const tracked = new Set(["bun.lock"]);
+    const together = (
+      left: RankedRenovateUpdate,
+      right: RankedRenovateUpdate,
+    ) => canBundleTogether(left, right, tracked);
+    const pin = (id: string, filePath: string, manager = "npm") =>
+      candidate(id, { ...target(id), filePath, manager });
+    expect(together(candidate(), candidate("same-pin", target()))).toBe(false);
+    expect(together(candidate(), candidate("second"))).toBe(true);
+    // Separate workspaces still share bun.lock.
+    expect(together(candidate(), pin("far", "packages/far/package.json"))).toBe(
+      true,
+    );
+    // A larger update never shares a pull request, in either order.
+    const larger: RankedRenovateUpdate = { ...candidate("big"), effort: "m" };
+    expect(together(candidate(), larger)).toBe(false);
+    expect(together(larger, candidate())).toBe(false);
+    const catalog = pin("redis", "catalog.json", "custom.regex");
     expect(
-      canBundleTogether(candidate(), candidate("alternative", target())),
+      together(catalog, pin("nginx", "catalog.json", "custom.regex")),
+    ).toBe(true);
+    expect(
+      together(catalog, pin("radarr", "providers.json", "custom.regex")),
     ).toBe(false);
-    expect(canBundleTogether(candidate(), candidate("second"))).toBe(true);
+  });
+
+  test("records a rejected candidate and keeps the rest of the bundle", () => {
+    const offered = [candidate("bad"), candidate("good")];
+    const choice = parseAgentChoice(
+      JSON.stringify({
+        included: ["good"],
+        oversized: [],
+        rejected: [{ id: "bad", reason: "This is a downgrade." }],
+      }),
+      offered,
+    );
+    expect(choice.included.map(({ id }) => id)).toEqual(["good"]);
+    expect(declinedDispositions(choice)).toEqual([
+      {
+        id: "bad",
+        status: "blocked",
+        reason:
+          "The implementation agent rejected this update: This is a downgrade.",
+      },
+    ]);
+    // One candidate cannot be both applied and rejected.
+    expect(() =>
+      parseAgentChoice(
+        JSON.stringify({
+          included: ["bad"],
+          oversized: [],
+          rejected: [{ id: "bad", reason: "Wrong." }],
+        }),
+        offered,
+      ),
+    ).toThrow("valid decision");
   });
 });
 
@@ -597,7 +650,7 @@ describe("Renovate proposal canary input", () => {
           );
           expect(offered).toEqual(
             usable
-              .slice(0, 12)
+              .slice(0, 6)
               .map((entry) => ({ ...entry, releaseNoteSummaries: [] })),
           );
           return await editPins(repoDir, ["usable-00"], manifest);
