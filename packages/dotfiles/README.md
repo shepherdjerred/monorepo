@@ -80,9 +80,11 @@ memory and telemetry opt-outs, and bypass defaults) live in
 and are applied through byte-preserving chezmoi `modify_` scripts across
 macOS/Linux (`.chezmoitemplates/modify-{json,toml}.py.tmpl`) and Windows
 (`../dotfiles-windows/.chezmoitemplates/modify-{json,toml}.ps1.tmpl`). Runtime
-keys such as trusted workspaces and caches remain local. Codex model and
-reasoning defaults are managed across hosts. Explicit launch options take
-precedence for that session.
+keys such as trusted workspaces and caches remain local. Codex and Claude Code
+model and reasoning defaults are managed across hosts, so an apply resets a
+`/model` or default-model `/effort` choice. Claude Code saves effort per model:
+add a `modelSettings` entry when the `opus` alias moves to a new release.
+Explicit launch options take precedence for that session.
 
 ### Coding-agent status lines
 
