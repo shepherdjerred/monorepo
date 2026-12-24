@@ -291,6 +291,8 @@ export async function runAgentDaemonLoop(
     readonly signal?: AbortSignal | undefined;
     readonly onTick?: ((report: AgentDaemonTickReport) => void) | undefined;
     readonly onError?: ((error: unknown) => void) | undefined;
+    /** Must return at once and never throw; see `createFleetHeartbeatSchedule`. */
+    readonly fleetHeartbeat?: (() => void) | undefined;
   } = {},
 ): Promise<void> {
   const sec = options.intervalSec ?? DEFAULT_AGENT_DAEMON_INTERVAL_SEC;
@@ -309,6 +311,7 @@ export async function runAgentDaemonLoop(
   process.on("SIGTERM", stop);
   try {
     while (!controller.signal.aborted) {
+      options.fleetHeartbeat?.();
       try {
         // Not `onTick?.(await ...)`: without an onTick that skips the tick itself.
         const report = await runAgentDaemonOnce(loopDeps);

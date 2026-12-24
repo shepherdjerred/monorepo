@@ -24,7 +24,7 @@ import {
 import type { ReadEvent } from "#lib/credential-reads.ts";
 import { CREDENTIAL_REGISTRY } from "#lib/credential-registry.ts";
 import { resolveCredentialValues } from "#lib/credentials.ts";
-import type { CredentialRun } from "#lib/credentials.ts";
+import type { CredentialRun } from "#lib/credentials/run.ts";
 
 const VALUE = "woodpecker-value-never-logged";
 const INSTALLED = "/installed/toolkit";

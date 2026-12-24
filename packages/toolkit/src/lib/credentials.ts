@@ -24,7 +24,6 @@ import {
 } from "#lib/credential-gui-bridge.ts";
 import type { GuiReader } from "#lib/credential-gui-bridge.ts";
 import {
-  defaultCredentialRun,
   liveDelegate,
   liveReadLog,
   liveReferenceLock,
@@ -32,6 +31,7 @@ import {
   readDelegated,
 } from "#lib/credential-reads.ts";
 import type { ReadLog, ReferenceLock } from "#lib/credential-reads.ts";
+import { credentialRunner, type CredentialRun } from "#lib/credentials/run.ts";
 import {
   defaultToolkitConfigPath,
   loadToolkitConfig,
@@ -62,18 +62,14 @@ const KEYCHAIN_ENROLL_REFS: Record<string, string> = {
   "monorepo-workstation-herdr-naming-llm-gateway-key": `${HOMELAB_VAULT_REF}/herdr-naming-llm-gateway/LLM_GATEWAY_API_KEY`,
 };
 
-/**
- * Subprocess seam: argv and extra environment in, exit plus captured streams
- * out. `extraEnvironment` carries the service-account token to `op` only.
- */
-export type CredentialRun = (
-  argv: string[],
-  extraEnvironment?: Readonly<Record<string, string>>,
-) => Promise<{ exit: number; stdout: string; stderr: string }>;
-
 export type CredentialDeps = {
   /** Subprocess seam; defaults to a Bun.spawn runner. */
   readonly run?: CredentialRun;
+  /**
+   * Ends the default runner's child when aborted, and starts no more. Reads
+   * have no time limit of their own, so an unattended caller should set one.
+   */
+  readonly signal?: AbortSignal | undefined;
   /** Defaults to `~/.toolkit/config.toml`; test hook for a tmpdir file. */
   readonly configPath?: string;
   /**
@@ -470,7 +466,7 @@ export async function resolutionContext(
     installedToolkit: deps?.installedToolkit,
     liveSubprocesses,
   });
-  const run = deps?.run ?? defaultCredentialRun;
+  const run = deps?.run ?? credentialRunner(deps?.signal);
   return {
     run,
     liveSubprocesses,

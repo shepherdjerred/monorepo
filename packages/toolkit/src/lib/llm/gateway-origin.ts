@@ -1,7 +1,7 @@
 import { DEFAULT_GATEWAY_ADMIN_URL } from "./proxy-env.ts";
 
 /**
- * Only the real gateway, over HTTPS, may receive the admin token. `sync-ca
+ * Only the real gateway, over HTTPS, may receive a gateway token. `sync-ca
  * --url` and the config file accept any URL, because fetching a CA certificate
  * needs no credential.
  */

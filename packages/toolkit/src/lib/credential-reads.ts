@@ -34,27 +34,6 @@ type Run = (
   extraEnvironment?: Readonly<Record<string, string>>,
 ) => Promise<{ exit: number; stdout: string; stderr: string }>;
 
-export async function defaultCredentialRun(
-  argv: string[],
-  extraEnvironment: Readonly<Record<string, string>> = {},
-): Promise<{ exit: number; stdout: string; stderr: string }> {
-  const env = { ...Bun.env };
-  delete env["OP_SERVICE_ACCOUNT_TOKEN"];
-  const child = Bun.spawn(argv, {
-    env: { ...env, ...extraEnvironment },
-    stdin: "ignore",
-    stdout: "pipe",
-    stderr: "pipe",
-    windowsHide: true,
-  });
-  const [stdout, stderr, exit] = await Promise.all([
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-    child.exited,
-  ]);
-  return { exit, stdout, stderr };
-}
-
 /** Set on a delegated child so it never delegates back. */
 export const DELEGATED_ENVIRONMENT = "TOOLKIT_CREDENTIAL_DELEGATED";
 

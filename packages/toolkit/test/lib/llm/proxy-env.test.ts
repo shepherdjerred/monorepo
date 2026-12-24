@@ -945,7 +945,7 @@ describe("fleet parity heartbeat", () => {
     const calls: { url: string; init: RequestInit | undefined }[] = [];
     const ok = await sendFleetHeartbeat({
       adminUrl: "https://llm-gateway.tailnet-1a49.ts.net/",
-      token: "admin-secret",
+      token: "beat-secret",
       payload,
       fetchImpl: async (url, init) => {
         calls.push({ url, init });
@@ -955,11 +955,11 @@ describe("fleet parity heartbeat", () => {
     expect(ok).toEqual({ sent: true, status: 200 });
     expect(calls).toHaveLength(1);
     expect(calls[0]?.url).toBe(
-      "https://llm-gateway.tailnet-1a49.ts.net/admin/v1/fleet/heartbeat",
+      "https://llm-gateway.tailnet-1a49.ts.net/internal/v1/fleet/heartbeat",
     );
     expect(calls[0]?.init?.method).toBe("POST");
     expect(calls[0]?.init?.headers).toMatchObject({
-      authorization: "Bearer admin-secret",
+      authorization: "Bearer beat-secret",
       "content-type": "application/json",
     });
     expect(parseJsonRequestBody(calls[0]?.init?.body)).toEqual(payload);
@@ -979,11 +979,11 @@ describe("fleet parity heartbeat", () => {
     ).toEqual({ sent: false, reason: "no_token" });
     expect(called).toBe(false);
 
-    // 404 before Wave 2 deploys must never throw.
+    // A gateway without the route must never throw.
     expect(
       await sendFleetHeartbeat({
         adminUrl: "https://llm-gateway.tailnet-1a49.ts.net",
-        token: "admin-secret",
+        token: "beat-secret",
         payload,
         fetchImpl: async () => new Response("Not Found", { status: 404 }),
       }),
@@ -993,7 +993,7 @@ describe("fleet parity heartbeat", () => {
     expect(
       await sendFleetHeartbeat({
         adminUrl: "https://llm-gateway.tailnet-1a49.ts.net",
-        token: "admin-secret",
+        token: "beat-secret",
         payload,
         fetchImpl: async () => {
           throw new Error("ECONNREFUSED");
@@ -1021,7 +1021,7 @@ describe("sync-ca fleet heartbeat", () => {
       env,
       callerHost: "macbook",
       platform: "linux",
-      adminToken: "tok-123",
+      heartbeatToken: "tok-123",
       readFileText: async () => SAMPLE_ROOT_PEM,
       whichImpl: (cli) =>
         cli === "claude" || cli === "grok" ? `/usr/local/bin/${cli}` : null,
@@ -1032,7 +1032,7 @@ describe("sync-ca fleet heartbeat", () => {
         if (url.endsWith("/ca.pem")) {
           return new Response(SAMPLE_GATEWAY_CA_PEM, { status: 200 });
         }
-        if (url.endsWith("/admin/v1/fleet/heartbeat")) {
+        if (url.endsWith("/internal/v1/fleet/heartbeat")) {
           seenHeartbeats.push(parseJsonRequestBody(init?.body));
           return new Response("Not Found", { status: 404 });
         }
@@ -1065,7 +1065,7 @@ describe("sync-ca fleet heartbeat", () => {
       env,
       callerHost: "macbook",
       platform: "linux",
-      adminToken: "tok-123",
+      heartbeatToken: "tok-123",
       heartbeatDeadlineMs: 20,
       exit: (code) => {
         events.push(`exit ${String(code)}`);
@@ -1095,7 +1095,7 @@ describe("sync-ca fleet heartbeat", () => {
       env,
       callerHost: "macbook",
       platform: "linux",
-      adminToken: "tok-123",
+      heartbeatToken: "tok-123",
       readFileText: async () => SAMPLE_ROOT_PEM,
       whichImpl: () => null,
       stdout: (line) => {
