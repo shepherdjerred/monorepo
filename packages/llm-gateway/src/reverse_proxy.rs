@@ -11,12 +11,13 @@ use axum::body::Body;
 use axum::extract::{Path, State};
 use axum::http::header::{CONTENT_LENGTH, CONTENT_TYPE, HeaderName, HeaderValue};
 use axum::http::{HeaderMap, Method, Request, StatusCode};
-use axum::response::{IntoResponse, Response};
+use axum::response::Response;
 use axum::routing::any;
 use breaker::CircuitBreaker;
 use capture::{TeeCapture, TeeStream};
 use chrono::Utc;
 use claude_chat::translate_body;
+pub use error::error_response;
 use google_path::extract_google_path_model;
 use inbound::{InboundBody, RequestMemory};
 use observer::ResponseObserver;
@@ -25,6 +26,7 @@ use realtime::{RealtimeSessionMeta, handle_realtime_ws};
 use recording::{FinalizeContext, finalize_http_turn, record_api_turn};
 use rejections::{BUDGET_WARNING_HEADER, RejectionRecorder, budget_warning};
 use routing::Dispatch;
+#[cfg(test)]
 use serde_json::json;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -37,6 +39,7 @@ mod audio_length;
 mod breaker;
 mod capture;
 mod claude_chat;
+mod error;
 mod google_path;
 mod inbound;
 mod multipart;
@@ -498,33 +501,6 @@ fn random_hex_16() -> String {
 
 fn random_hex_32() -> String {
     Uuid::new_v4().simple().to_string()
-}
-
-/// Convert a [`GatewayError`] into a structured JSON HTTP [`Response`].
-pub fn error_response(err: &GatewayError) -> Response {
-    let (status, code) = match err {
-        GatewayError::Unauthorized(_) => (StatusCode::UNAUTHORIZED, "unauthorized"),
-        GatewayError::Forbidden(_) => (StatusCode::FORBIDDEN, "forbidden"),
-        GatewayError::KillSwitched(_) => (StatusCode::FORBIDDEN, "kill_switched"),
-        GatewayError::BudgetExceeded(_) => (StatusCode::TOO_MANY_REQUESTS, "budget_exceeded"),
-        GatewayError::RateLimited(_) => (StatusCode::TOO_MANY_REQUESTS, "rate_limited"),
-        GatewayError::BadRequest(_) => (StatusCode::BAD_REQUEST, "bad_request"),
-        GatewayError::NotFound(_) => (StatusCode::NOT_FOUND, "not_found"),
-        GatewayError::Upstream(_) => (StatusCode::BAD_GATEWAY, "upstream_error"),
-        GatewayError::Config(_)
-        | GatewayError::Storage(_)
-        | GatewayError::Tls(_)
-        | GatewayError::Internal(_) => (StatusCode::INTERNAL_SERVER_ERROR, "internal_error"),
-    };
-
-    let body = json!({
-        "error": {
-            "code": code,
-            "message": err.to_string(),
-        }
-    });
-
-    (status, axum::Json(body)).into_response()
 }
 
 #[cfg(test)]

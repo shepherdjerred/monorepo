@@ -1,3 +1,4 @@
+use crate::db::report_pool::report_error;
 use crate::db::u64_to_i64;
 use crate::types::{GatewayError, SpendEventRecord};
 use chrono::{DateTime, Utc};
@@ -140,7 +141,7 @@ pub(crate) async fn summarize_session_usage_pg(
         .build()
         .fetch_all(pool)
         .await
-        .map_err(|err| GatewayError::Storage(format!("summarize_session_usage: {err}")))?;
+        .map_err(|err| report_error("summarize_session_usage", err))?;
 
     rows.iter().map(row_to_session_usage).collect()
 }

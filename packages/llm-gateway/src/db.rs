@@ -17,8 +17,7 @@ use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use sqlx::migrate::Migrator;
 use sqlx::postgres::{PgPoolOptions, PgRow};
-use sqlx::types::Json;
-use sqlx::{PgPool, Row};
+use sqlx::{PgPool, Row, types::Json};
 use std::collections::{BTreeMap, HashMap};
 use tokio::sync::RwLock;
 use uuid::Uuid;
@@ -28,6 +27,7 @@ mod aliases;
 mod keys;
 mod limits;
 mod migrations;
+pub(crate) mod report_pool;
 pub(crate) mod traces;
 use aliases::{ALIAS_COLUMNS, row_to_alias};
 use keys::new_key;
@@ -267,7 +267,7 @@ impl GatewayStore for PostgresStore {
         .bind(since)
         .fetch_all(&self.pool)
         .await
-        .map_err(|err| map_sqlx_err("summarize_spend", err))?;
+        .map_err(|err| report_pool::report_error("summarize_spend", err))?;
 
         rows.iter()
             .map(|row| {

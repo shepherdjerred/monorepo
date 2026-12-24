@@ -21,6 +21,8 @@ pub(crate) const MAX_BILLED_ROWS: usize = 5000;
 #[derive(Clone)]
 pub(crate) struct Finance {
     store: PostgresStore,
+    /// For queries over many turns.
+    reports: PgPool,
     catalog: Arc<ModelCatalog>,
 }
 
@@ -186,9 +188,10 @@ fn decode<T: serde::de::DeserializeOwned>(
 }
 
 impl Finance {
-    pub(crate) const fn new(pool: PgPool, catalog: Arc<ModelCatalog>) -> Self {
+    pub(crate) const fn new(pool: PgPool, reports: PgPool, catalog: Arc<ModelCatalog>) -> Self {
         Self {
             store: PostgresStore::new(pool),
+            reports,
             catalog,
         }
     }

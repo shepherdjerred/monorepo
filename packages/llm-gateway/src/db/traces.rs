@@ -1,5 +1,6 @@
 //! The trace index: what was archived, for whom, and what it cost.
 
+use crate::db::report_pool::report_error;
 use crate::db_usage::decode_col;
 use crate::types::turn_filter::Turn;
 use crate::types::{
@@ -78,7 +79,7 @@ pub(crate) async fn trace_spans(
     .bind(trace_id)
     .fetch_all(pool)
     .await
-    .map_err(|err| GatewayError::Storage(format!("trace_spans: {err}")))?
+    .map_err(|err| report_error("trace_spans", err))?
     .iter()
     .map(row_to_trace)
     .collect()
@@ -102,7 +103,7 @@ pub(crate) async fn query_traces_pg(
         .build()
         .fetch_all(pool)
         .await
-        .map_err(|err| GatewayError::Storage(format!("query_traces: {err}")))?;
+        .map_err(|err| report_error("query_traces", err))?;
 
     rows.iter().map(row_to_trace).collect()
 }

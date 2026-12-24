@@ -29,7 +29,7 @@ pub(crate) async fn summarize_spend(
     let since = params
         .since
         .unwrap_or_else(|| Utc::now() - Duration::hours(24));
-    match state.store.summarize_spend(since).await {
+    match state.report_store.summarize_spend(since).await {
         Ok(rows) => (StatusCode::OK, Json(rows)).into_response(),
         Err(err) => error_response(&err),
     }
@@ -52,7 +52,7 @@ pub(crate) async fn daily_spend(
             "since must be earlier than until".to_owned(),
         ));
     }
-    match state.ledger.daily_spend(since, until).await {
+    match state.report_ledger.daily_spend(since, until).await {
         Ok(rows) => (StatusCode::OK, Json(rows)).into_response(),
         Err(err) => error_response(&err),
     }
