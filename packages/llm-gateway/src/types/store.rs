@@ -37,6 +37,10 @@ pub trait GatewayStore: LimitStore {
         key_hash: String,
     ) -> Result<VirtualKeyRecord, GatewayError>;
     async fn set_virtual_key_enabled(&self, id: Uuid, enabled: bool) -> Result<(), GatewayError>;
+    /// Record that a key authenticated, to the minute.
+    async fn touch_virtual_key(&self, _id: Uuid) -> Result<(), GatewayError> {
+        Ok(())
+    }
     async fn list_budgets(&self, key_id: Option<Uuid>) -> Result<Vec<BudgetPolicy>, GatewayError>;
     async fn upsert_budget(
         &self,

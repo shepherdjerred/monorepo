@@ -55,6 +55,7 @@ impl LimitStore for PostgresStore {
         soft_limit_usd: Option<f64>,
         hard_limit_usd: f64,
     ) -> Result<SharedBudget, GatewayError> {
+        let mut tx = self.policy_change().await?;
         let row = sqlx::query_as::<_, SharedBudgetRow>(
             "INSERT INTO shared_budgets (id, provider, period, soft_limit_usd, hard_limit_usd) \
              VALUES ($1, $2, $3, $4, $5) \
@@ -69,9 +70,12 @@ impl LimitStore for PostgresStore {
         .bind(period.as_str())
         .bind(soft_limit_usd)
         .bind(hard_limit_usd)
-        .fetch_one(self.pool())
+        .fetch_one(&mut *tx)
         .await
         .map_err(|err| map_sqlx_err("upsert_shared_budget", err))?;
+        tx.commit()
+            .await
+            .map_err(|err| map_sqlx_err("upsert_shared_budget", err))?;
         shared_budget(row)
     }
 
@@ -186,7 +190,7 @@ fn current_bucket() -> Result<DateTime<Utc>, GatewayError> {
 }
 
 impl MemoryState {
-    fn rate_usage(&self, key_id: Uuid, bucket: DateTime<Utc>) -> RateUsage {
+    pub(super) fn rate_usage(&self, key_id: Uuid, bucket: DateTime<Utc>) -> RateUsage {
         let oldest = bucket - TimeDelta::seconds(RATE_LIMIT_WINDOW_SECONDS);
         self.rate_buckets
             .iter()

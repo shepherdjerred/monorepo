@@ -21,6 +21,7 @@ async fn postgres_batch_ledger_replays_results_and_preserves_the_submitting_owne
                 rpm_limit: None,
                 tpm_limit: None,
                 expires_at: None,
+                ..Default::default()
             },
             "gw_test".to_owned(),
             Uuid::new_v4().to_string(),

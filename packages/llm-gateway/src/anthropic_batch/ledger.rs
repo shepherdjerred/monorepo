@@ -389,6 +389,20 @@ pub(crate) async fn shared_debit_since<'a>(
     .map_err(db_error)
 }
 
+/// What batches admitted but not settled may still cost, for one key or for all of them.
+pub(crate) async fn reserved_usd(pool: &PgPool, key: Option<Uuid>) -> Result<f64, GatewayError> {
+    sqlx::query_scalar(
+        "SELECT COALESCE(SUM(item.reserved_cost_usd), 0)::DOUBLE PRECISION
+         FROM anthropic_batch_items item JOIN anthropic_batches batch ON batch.id = item.batch_id
+         WHERE ($1::uuid IS NULL OR batch.virtual_key_id = $1)
+           AND batch.released_at IS NULL AND item.outcome IS NULL",
+    )
+    .bind(key)
+    .fetch_one(pool)
+    .await
+    .map_err(db_error)
+}
+
 fn require_batch(updated: u64) -> Result<(), GatewayError> {
     if updated != 1 {
         return Err(GatewayError::Storage(
