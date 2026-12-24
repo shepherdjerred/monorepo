@@ -213,7 +213,11 @@ async function makeConfig(): Promise<Config> {
 }
 
 afterEach(async () => {
-  await Promise.all(dirs.splice(0).map((dir) => rm(dir, { recursive: true })));
+  // Teardown deletes state in the background. Without `force`, `rm` fails with ENOENT when a
+  // concurrent change makes it revisit a directory it has already removed.
+  await Promise.all(
+    dirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })),
+  );
 });
 
 const sleep = (ms: number): Promise<void> =>
@@ -410,65 +414,6 @@ describe("SessionManager", () => {
     expect(pool.acquireCount()).toBe(2);
     expect(manager.getExisting(GUILD, CHANNEL_A)).not.toBeNull();
     expect(manager.getExisting(GUILD, CHANNEL_B)).not.toBeNull();
-
-    await manager.destroyAll();
-  });
-
-  test("moveSession rekeys a live session to the new voice channel", async () => {
-    const { manager, pool } = await sessionHarness(1);
-    const handle = addFile(manager);
-    await waitUntil(() => handle?.view().state === "streaming");
-
-    expect(
-      manager.moveSession({
-        guildId: GUILD,
-        fromChannelId: CHANNEL_A,
-        toChannelId: CHANNEL_B,
-      }),
-    ).toBe(true);
-
-    expect(manager.getExisting(GUILD, CHANNEL_A)).toBeNull();
-    expect(manager.getExisting(GUILD, CHANNEL_B)).not.toBeNull();
-
-    manager.getExisting(GUILD, CHANNEL_B)?.dispatch({ type: "STOP" });
-    await waitUntil(() => manager.getExisting(GUILD, CHANNEL_B) === null);
-    expect(pool.released.length).toBe(1);
-
-    await manager.destroyAll();
-  });
-
-  test("moveSession carries the resume-state file to the new channel path", async () => {
-    const { config, manager } = await sessionHarness(1);
-    const handle = addFile(manager);
-    await waitUntil(() => handle?.view().state === "streaming");
-
-    // Seed a snapshot at the OLD channel path so we can prove it follows the move (VOICE_TARGET_MOVED
-    // alone writes no snapshot, so without moveState the new path would be empty).
-    const oldFile = stateFilePath(config.state.dir, GUILD, CHANNEL_A);
-    await saveState(oldFile, persistedAt(CHANNEL_A));
-
-    expect(
-      manager.moveSession({
-        guildId: GUILD,
-        fromChannelId: CHANNEL_A,
-        toChannelId: CHANNEL_B,
-      }),
-    ).toBe(true);
-
-    const newFile = stateFilePath(config.state.dir, GUILD, CHANNEL_B);
-    // moveState is fire-and-forget; wait for the new path to appear and the old one to vanish.
-    await waitForAsync(
-      async () =>
-        (await Bun.file(newFile).exists()) &&
-        !(await Bun.file(oldFile).exists()),
-    );
-    const moved = await loadState(newFile, 3600);
-    expect(moved).not.toBeNull();
-    // The file's channelId was rewritten to the destination so resume's channel check passes.
-    expect(moved?.channelId).toBe(CHANNEL_B);
-
-    manager.getExisting(GUILD, CHANNEL_B)?.dispatch({ type: "STOP" });
-    await waitUntil(() => manager.getExisting(GUILD, CHANNEL_B) === null);
 
     await manager.destroyAll();
   });
@@ -674,6 +619,93 @@ async function playingSession() {
  * marked failed and the queue advanced — burning queued tracks until the alone timer ended the
  * room. Captured incidents: 2026-12-10 07:33Z, 19:14Z and 2026-12-12 08:41Z.
  */
+describe("SessionManager channel moves", () => {
+  test("moveSession rekeys a live session to the new voice channel", async () => {
+    const { manager, pool } = await sessionHarness(1);
+    const handle = addFile(manager);
+    await waitUntil(() => handle?.view().state === "streaming");
+
+    expect(
+      manager.moveSession({
+        guildId: GUILD,
+        fromChannelId: CHANNEL_A,
+        toChannelId: CHANNEL_B,
+      }),
+    ).toBe(true);
+
+    expect(manager.getExisting(GUILD, CHANNEL_A)).toBeNull();
+    expect(manager.getExisting(GUILD, CHANNEL_B)).not.toBeNull();
+
+    manager.getExisting(GUILD, CHANNEL_B)?.dispatch({ type: "STOP" });
+    await waitUntil(() => manager.getExisting(GUILD, CHANNEL_B) === null);
+    expect(pool.released.length).toBe(1);
+
+    await manager.destroyAll();
+  });
+
+  test("a session stopped right after a move leaves no resume state", async () => {
+    const { config, manager } = await sessionHarness(1);
+    const handle = addFile(manager);
+    await waitUntil(() => handle?.view().state === "streaming");
+    const oldFile = stateFilePath(config.state.dir, GUILD, CHANNEL_A);
+    const newFile = stateFilePath(config.state.dir, GUILD, CHANNEL_B);
+    await saveState(oldFile, persistedAt(CHANNEL_A));
+
+    manager.moveSession({
+      guildId: GUILD,
+      fromChannelId: CHANNEL_A,
+      toChannelId: CHANNEL_B,
+    });
+    manager.getExisting(GUILD, CHANNEL_B)?.dispatch({ type: "STOP" });
+    await waitUntil(() => manager.getExisting(GUILD, CHANNEL_B) === null);
+
+    // The move removes the old file last, so once both are gone nothing can bring one back.
+    await waitForAsync(
+      async () =>
+        !(await Bun.file(oldFile).exists()) &&
+        !(await Bun.file(newFile).exists()),
+    );
+
+    await manager.destroyAll();
+  });
+
+  test("moveSession carries the resume-state file to the new channel path", async () => {
+    const { config, manager } = await sessionHarness(1);
+    const handle = addFile(manager);
+    await waitUntil(() => handle?.view().state === "streaming");
+
+    // Seed a snapshot at the OLD channel path so we can prove it follows the move (VOICE_TARGET_MOVED
+    // alone writes no snapshot, so without moveState the new path would be empty).
+    const oldFile = stateFilePath(config.state.dir, GUILD, CHANNEL_A);
+    await saveState(oldFile, persistedAt(CHANNEL_A));
+
+    expect(
+      manager.moveSession({
+        guildId: GUILD,
+        fromChannelId: CHANNEL_A,
+        toChannelId: CHANNEL_B,
+      }),
+    ).toBe(true);
+
+    const newFile = stateFilePath(config.state.dir, GUILD, CHANNEL_B);
+    // moveState is fire-and-forget; wait for the new path to appear and the old one to vanish.
+    await waitForAsync(
+      async () =>
+        (await Bun.file(newFile).exists()) &&
+        !(await Bun.file(oldFile).exists()),
+    );
+    const moved = await loadState(newFile, 3600);
+    expect(moved).not.toBeNull();
+    // The file's channelId was rewritten to the destination so resume's channel check passes.
+    expect(moved?.channelId).toBe(CHANNEL_B);
+
+    manager.getExisting(GUILD, CHANNEL_B)?.dispatch({ type: "STOP" });
+    await waitUntil(() => manager.getExisting(GUILD, CHANNEL_B) === null);
+
+    await manager.destroyAll();
+  });
+});
+
 describe("SessionManager send stalls in an empty room", () => {
   const SEND_STALL: StallInfo = {
     positionSeconds: 42,
