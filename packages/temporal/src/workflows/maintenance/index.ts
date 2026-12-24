@@ -1,3 +1,4 @@
+import * as hostMaintenance from "#workflows/maintenance.ts";
 import * as ciWorkspaceReaper from "#workflows/ci/ci-workspace-reaper.ts";
 import * as pqKeyExchangeProbe from "#workflows/homelab/pq-key-exchange-probe.ts";
 import * as siteHealthAuditWorkflow from "#workflows/homelab/site-health-audit.ts";
@@ -11,6 +12,7 @@ import * as browserFreshnessWorkflow from "#workflows/maintenance/browser-freshn
 import * as starlightKarmaRecapWorkflow from "#workflows/maintenance/starlight-karma-recap.ts";
 import * as trackerAttachments from "#workflows/maintenance/tracker-attachments.ts";
 
+export const uvCachePrune = hostMaintenance.runUvCachePruneWorkflow;
 export const reaper = ciWorkspaceReaper.runCiWorkspaceReaperWorkflow;
 export const pqKeyExchange = pqKeyExchangeProbe.runPqKeyExchangeProbe;
 export const siteHealthAudit = siteHealthAuditWorkflow.runSiteHealthAudit;
@@ -25,5 +27,5 @@ export const starlightKarmaRecap =
   starlightKarmaRecapWorkflow.runStarlightKarmaRecap;
 export const trackerCleanup = trackerAttachments.runTrackerAttachmentCleanup;
 export const seaweedfs = seaweedfsLifecycle.runSeaweedfsLifecycleEnforcer;
-export const deliveryArtifactRetention =
+export const retention =
   deliveryArtifactRetentionWorkflow.runDeliveryArtifactRetention;

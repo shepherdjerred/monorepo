@@ -138,7 +138,6 @@ import type { ScheduleRehearsalResult } from "#activities/scout/schedule-rehears
 import {
   runKometaWorkflow as runKometaWorkflowImplementation,
   runBunCacheGcWorkflow as runBunCacheGcWorkflowImplementation,
-  runUvCachePruneWorkflow as runUvCachePruneWorkflowImplementation,
   runTrivyDbRefreshWorkflow as runTrivyDbRefreshWorkflowImplementation,
   runTurboCacheCleanWorkflow as runTurboCacheCleanWorkflowImplementation,
 } from "./maintenance.ts";
@@ -183,8 +182,7 @@ export const runHubRetentionPurge = maintenanceWorkflows.hubRetentionPurge;
 export const runBrowserFreshnessCheck = maintenanceWorkflows.browserFreshness;
 export const runStarlightKarmaRecap = maintenanceWorkflows.starlightKarmaRecap;
 export const runSeaweedfsLifecycleEnforcer = maintenanceWorkflows.seaweedfs;
-export const runDeliveryArtifactRetention =
-  maintenanceWorkflows.deliveryArtifactRetention;
+export const runDeliveryArtifactRetention = maintenanceWorkflows.retention;
 export const runPqKeyExchangeProbe = maintenanceWorkflows.pqKeyExchange;
 export const runSiteHealthAudit = maintenanceWorkflows.siteHealthAudit;
 export const runAppleAscAudit = maintenanceWorkflows.appleAscAudit;
@@ -196,8 +194,7 @@ export const runScheduleRehearsalWorkflow =
     runScheduleRehearsalWorkflowImplementation();
 export const runBunCacheGcWorkflow = (): Promise<void> =>
   runBunCacheGcWorkflowImplementation();
-export const runUvCachePruneWorkflow = (): Promise<void> =>
-  runUvCachePruneWorkflowImplementation();
+export const runUvCachePruneWorkflow = maintenanceWorkflows.uvCachePrune;
 export const runTrivyDbRefreshWorkflow = (): Promise<void> =>
   runTrivyDbRefreshWorkflowImplementation();
 export const runTurboCacheCleanWorkflow = (): Promise<void> =>
