@@ -866,6 +866,8 @@ const WORKFLOWS_WITHOUT_LONG_SLEEPS = new Set([
   "runLitterRobotMetricsPoll",
   // One bounded Delivery -> Agents reconciliation + stale sweep Activity; no Workflow-level sleeps.
   "runAgentDeliverySync",
+  // One bounded Agents dispatch.tick Activity on the infra queue; no Workflow-level sleeps.
+  "runAgentsDispatchTickWorkflow",
   // Single billing-queue Activity polling Anti-Captcha balance and AirVPN userinfo.
   "runExternalAccountMonitoring",
   // Single infra-queue Activity auditing App Store Connect certificates, profiles, and Bundle IDs.

@@ -182,6 +182,10 @@ export type AgentsRepository = {
   listWakeups: (input: ListWakeupsInput) => Promise<ListWakeupsOutput>;
   // ── Worker Vitals ────────────────────────────────────────────────────────
   listWorkerVitals: () => Promise<WorkerVitalsRecord[]>;
+  touchWorkerDispatchedAt: (
+    machineId: string,
+    dispatchedAt: Date,
+  ) => Promise<void>;
 
   // ── Lifecycle ────────────────────────────────────────────────────────────
   ping: () => Promise<boolean>;

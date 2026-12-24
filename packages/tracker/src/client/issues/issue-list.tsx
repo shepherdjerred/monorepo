@@ -37,6 +37,7 @@ import {
   type ListRow,
 } from "#client/views/grouping.ts";
 import { GroupHeading, IssueRowItem, type RowOptions } from "./issue-row.tsx";
+import { useIssuesDispatch } from "#client/dispatch/api.ts";
 import { holdAnchor, visibleAnchor } from "./issue-list-anchor.ts";
 import { feedback } from "#client/feedback/index.ts";
 
@@ -67,9 +68,7 @@ function MoreRows({ eager }: { eager: boolean }) {
     }
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          loadMore.current();
-        }
+        if (entries.some((entry) => entry.isIntersecting)) loadMore.current();
       },
       { rootMargin: "800px 0px" },
     );
@@ -111,6 +110,7 @@ function MoreRows({ eager }: { eager: boolean }) {
 
 const rowKey = (row: ListRow) =>
   row.kind === "group" ? `group:${row.key}` : row.issue.id;
+const useRowAssignments = (ids: readonly string[]) => useIssuesDispatch(ids);
 
 /** The header of the group the top of the window is in, once it scrolled off. */
 function stickyHeader(
@@ -264,13 +264,13 @@ export function IssueList() {
   );
   const selection = useSelection(shell.selectionScope);
   const selecting = selection.ids.size > 0;
-  const statusChoices = useMemo(() => stateOptions(allStates), [allStates]);
   const options: RowOptions = {
-    states: statusChoices,
+    states: useMemo(() => stateOptions(allStates), [allStates]),
     priorities: priorityOptions,
     kinds: kindOptions,
     efforts: effortOptions,
     hidden: display.hidden,
+    assignments: useRowAssignments(order),
   };
   const fresh = useFreshRows();
   // One row is in the tab order; J/K and the arrow keys move between rows.

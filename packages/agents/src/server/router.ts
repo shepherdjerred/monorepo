@@ -1,7 +1,3 @@
-import {
-  createConsoleTRPC,
-  type ConsoleTRPCContext,
-} from "@shepherdjerred/console-server";
 import { TRPCError } from "@trpc/server";
 import {
   AckWakeupInputSchema,
@@ -32,54 +28,18 @@ import {
   type ListAgentsOutput,
   type WorkerVitalsRecord,
 } from "#shared/contract.ts";
-import {
-  sumUsageSummaries,
-  type LlmGatewayUsageClient,
-} from "#infrastructure/llm-gateway-usage.ts";
-import type { AgentsArchive } from "#infrastructure/plan-store.ts";
-import type { AgentsRepository } from "#infrastructure/repository.ts";
+import { sumUsageSummaries } from "#infrastructure/llm-gateway-usage.ts";
+import { dispatchRouter } from "#server/dispatch-router.ts";
 import {
   mapDomainError,
   resolvePlanRecordInput,
 } from "#server/router-helpers.ts";
-
-export type AgentsTRPCContext = ConsoleTRPCContext & {
-  readonly repository: AgentsRepository;
-  readonly archive: AgentsArchive;
-  readonly usageClient: LlmGatewayUsageClient;
-  readonly now: () => Date;
-  readonly enforceAuth: boolean;
-};
-
-const { router, publicProcedure } = createConsoleTRPC<AgentsTRPCContext>();
-
-function requireScopes(requiredScopes: readonly string[]) {
-  return publicProcedure.use(async ({ ctx, next }) => {
-    if (!ctx.enforceAuth) return next();
-    if (ctx.identity.kind === "viewer") return next();
-    if (ctx.identity.kind === "anonymous") {
-      throw new TRPCError({
-        code: "UNAUTHORIZED",
-        message: "Authentication required",
-      });
-    }
-    const allowed = requiredScopes.some(
-      (scope) =>
-        ctx.identity.kind === "machine" && ctx.identity.scopes.includes(scope),
-    );
-    if (!allowed) {
-      throw new TRPCError({
-        code: "FORBIDDEN",
-        message: `Credential lacks required scope (${requiredScopes.join(" or ")})`,
-      });
-    }
-    return next();
-  });
-}
-
-const readProcedure = requireScopes(["read", "hub", "device", "service"]);
-const writeProcedure = requireScopes(["write", "device", "service"]);
-const opsProcedure = requireScopes(["ops", "scheduler", "service", "device"]);
+import {
+  opsProcedure,
+  readProcedure,
+  router,
+  writeProcedure,
+} from "#server/trpc-procedures.ts";
 
 export const appRouter = router({
   agents: router({
@@ -392,6 +352,7 @@ export const appRouter = router({
         ctx.repository.listWakeups(input ?? { limit: 50 }),
       ),
   }),
+  dispatch: dispatchRouter,
 });
 
 export type AppRouter = typeof appRouter;

@@ -84,10 +84,23 @@ export async function listPrismaWorkerVitals(
   return rows.map((row) => toWorkerVitalsRecord(row));
 }
 
+export async function touchPrismaWorkerDispatchedAt(
+  prisma: PrismaClient,
+  machineId: string,
+  dispatchedAt: Date,
+): Promise<void> {
+  await prisma.workerVitals.updateMany({
+    where: { OR: [{ machineId }, { hostname: machineId }] },
+    data: { lastDispatchedAt: dispatchedAt, updatedAt: dispatchedAt },
+  });
+}
+
 export function createPrismaVitalsOperations(
   prisma: PrismaClient,
-): Pick<AgentsRepository, "listWorkerVitals"> {
+): Pick<AgentsRepository, "listWorkerVitals" | "touchWorkerDispatchedAt"> {
   return {
     listWorkerVitals: () => listPrismaWorkerVitals(prisma),
+    touchWorkerDispatchedAt: (machineId, dispatchedAt) =>
+      touchPrismaWorkerDispatchedAt(prisma, machineId, dispatchedAt),
   };
 }

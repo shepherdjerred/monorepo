@@ -3,6 +3,7 @@ import type { z } from "zod";
 import { PriorityStateSchema } from "#shared/priority-contract.ts";
 
 export * from "@shepherdjerred/agent-identity/schema";
+export * from "@shepherdjerred/agent-identity/dispatch-contract";
 export {
   WORKTREE_STATUSES,
   WorktreeStatusSchema,

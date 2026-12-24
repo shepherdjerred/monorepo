@@ -24,6 +24,7 @@ import { pickDue, pickProperty } from "#client/controls/issue-actions.ts";
 import { DueDate } from "#client/due/due-chip.tsx";
 import { duePanel } from "#client/due/due-picker.tsx";
 import { ParentField } from "#client/hierarchy/parent-field.tsx";
+import { IssueAgentSection } from "#client/dispatch/issue-agent-section.tsx";
 import {
   effortOptions,
   impactOptions,
@@ -331,6 +332,7 @@ export function IssueProperties({ issue, bootstrap, onDelete }: Props) {
           </Button>
         </div>
       </Section>
+      <IssueAgentSection issue={issue} />
     </aside>
   );
 }

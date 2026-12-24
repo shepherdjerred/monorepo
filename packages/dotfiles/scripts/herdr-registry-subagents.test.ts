@@ -27,7 +27,7 @@ const copiedChild = {
 
 test("registry list args are flags toolkit agent ls already accepts", async () => {
   const cli = await Bun.file(
-    path.join(import.meta.dirname, "../../toolkit/src/commands/agent-cli.ts"),
+    path.join(import.meta.dirname, "../../toolkit/src/commands/agent/help.ts"),
   ).text();
   const help = /ls \[--active\][^\n]*/u.exec(cli)?.[0] ?? "";
   for (const flag of ["--active", "--json", "--limit"]) {

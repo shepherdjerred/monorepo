@@ -3,6 +3,10 @@ import type { UnitOfWork } from "#application/unit-of-work.ts";
 import { TrackerError } from "#domain/error.ts";
 import { identifier as formatIssueIdentifier } from "#domain/issue.ts";
 import {
+  NOOP_TRACKER_DISPATCH_CLIENT,
+  type TrackerDispatchClient,
+} from "./agents-dispatch.ts";
+import {
   NOOP_TRACKER_AGENTS_REPORTER,
   type TrackerAgentsReporter,
 } from "./agents-registry.ts";
@@ -19,6 +23,7 @@ export class Collaboration {
     private readonly database: Database,
     private readonly unit: UnitOfWork,
     private readonly agents: TrackerAgentsReporter = NOOP_TRACKER_AGENTS_REPORTER,
+    private readonly dispatch: TrackerDispatchClient = NOOP_TRACKER_DISPATCH_CLIENT,
   ) {}
 
   async comments(identifier: string) {
@@ -77,8 +82,29 @@ export class Collaboration {
     );
     if (issueRef !== undefined) {
       this.agents.recordIssueCommented(input.actor, issueRef);
+      if (input.actor.kind === "human") {
+        void this.deliverGuidanceBestEffort({
+          issueIdentifier: issueRef.identifier,
+          author: input.actor.name,
+          body: input.body,
+          commentId: comment.id,
+        });
+      }
     }
     return comment;
+  }
+
+  private async deliverGuidanceBestEffort(input: {
+    issueIdentifier: string;
+    author: string;
+    body: string;
+    commentId: string;
+  }): Promise<void> {
+    try {
+      await this.dispatch.deliverGuidance(input);
+    } catch {
+      // Best-effort guidance delivery must never fail comment creation.
+    }
   }
 
   editComment(

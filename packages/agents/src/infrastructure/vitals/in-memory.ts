@@ -50,6 +50,30 @@ export class InMemoryWorkerVitalsStore {
     );
   }
 
+  touchDispatchedAt(machineId: string, dispatchedAt: Date): Promise<void> {
+    const iso = dispatchedAt.toISOString();
+    const direct = this.#vitals.get(machineId);
+    if (direct !== undefined) {
+      this.#vitals.set(machineId, {
+        ...direct,
+        lastDispatchedAt: iso,
+        updatedAt: iso,
+      });
+      return Promise.resolve();
+    }
+    for (const [key, record] of this.#vitals.entries()) {
+      if (record.hostname === machineId) {
+        this.#vitals.set(key, {
+          ...record,
+          lastDispatchedAt: iso,
+          updatedAt: iso,
+        });
+        return Promise.resolve();
+      }
+    }
+    return Promise.resolve();
+  }
+
   list(): WorkerVitalsRecord[] {
     return sortWorkerVitals(this.#vitals.values());
   }

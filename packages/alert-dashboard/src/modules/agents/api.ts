@@ -2,10 +2,12 @@ import {
   AgentHarnessSchema,
   AgentInitiatorSchema,
   AgentStatusSchema,
+  DispatchStatusResponseSchema,
   type AgentLinkKind,
   type AgentPlanContentInput,
   type AgentTranscriptInput,
   type DiscoverAgentsInput,
+  type DispatchStatusResponse,
   type ListAgentsInput,
   type OrphanKind,
 } from "@shepherdjerred/agents/contract";
@@ -214,5 +216,35 @@ export function hubMergeBatchesQuery() {
     retry: false,
     staleTime: 15_000,
     refetchInterval: 30_000,
+  });
+}
+
+const TrpcDataEnvelopeSchema = z.object({
+  result: z.object({ data: z.unknown() }),
+});
+
+async function fetchDispatchStatus(
+  signal: AbortSignal | undefined,
+): Promise<DispatchStatusResponse> {
+  const response = await fetch(`${AGENTS_TRPC_URL}/dispatch.status`, {
+    headers: { accept: "application/json" },
+    ...(signal === undefined ? {} : { signal }),
+  });
+  if (!response.ok) {
+    throw new Error(
+      `dispatch.status failed with HTTP ${String(response.status)}`,
+    );
+  }
+  const envelope = TrpcDataEnvelopeSchema.parse(await response.json());
+  return DispatchStatusResponseSchema.parse(envelope.result.data);
+}
+
+export function dispatchStatusQuery() {
+  return queryOptions({
+    queryKey: ["hub-agents", "dispatch-status"] as const,
+    queryFn: ({ signal }) => fetchDispatchStatus(signal),
+    refetchInterval: 15_000,
+    staleTime: 10_000,
+    retry: false,
   });
 }

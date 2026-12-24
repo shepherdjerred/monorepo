@@ -25,6 +25,7 @@ import {
   agentsListQuery,
   type AgentsFleetSearch,
 } from "./api.ts";
+import { HubDispatchStrip } from "./dispatch-strip.tsx";
 import { HubAgentRow } from "./fleet-row.tsx";
 import { FleetFilterToolbar, type InitiatorCounts } from "./fleet-toolbar.tsx";
 import { HubOrphansSection } from "./orphans-section.tsx";
@@ -154,6 +155,8 @@ export function AgentsFleetPageView(): React.JSX.Element {
         initiatorCounts={initiatorCounts}
         onUpdateSearch={updateSearch}
       />
+
+      <HubDispatchStrip />
 
       <LoadingBlock
         values={{ list: Loaded.fromQuery(listQuery, ["fleet"]) }}

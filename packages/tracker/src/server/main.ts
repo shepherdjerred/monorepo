@@ -2,6 +2,7 @@ import {
   initFeatureFlags,
   shutdownFeatureFlags,
 } from "@shepherdjerred/feature-flags";
+import { createTrackerDispatchClient } from "#infrastructure/agents-dispatch.ts";
 import { createTrackerAgentsReporter } from "#infrastructure/agents-registry.ts";
 import { BootstrapSchema, behaviorConfig } from "#infrastructure/config.ts";
 import { createDatabase } from "#infrastructure/database.ts";
@@ -40,13 +41,18 @@ const agents = createTrackerAgentsReporter({
   token: config.AGENTS_SERVICE_TOKEN,
   publicOrigin: config.TRACKER_PUBLIC_ORIGIN,
 });
+const dispatch = createTrackerDispatchClient({
+  baseUrl: config.AGENTS_API_URL,
+  token: config.AGENTS_SERVICE_TOKEN,
+});
 const app = createApp({
   forum: new Forum(database, unit, agents),
   forumEnabled: () => behavior.value("forumEnabled"),
   issues: new Issues(database, unit, agents),
-  collaboration: new Collaboration(database, unit, agents),
+  collaboration: new Collaboration(database, unit, agents, dispatch),
   catalog: new Catalog(unit),
   attachments: new Attachments(database, unit, store),
+  dispatch,
   attachmentMaxBytes: () => behavior.value("attachmentMaxBytes"),
   liveUpdatesEnabled: () => behavior.value("liveUpdatesEnabled"),
   changes,

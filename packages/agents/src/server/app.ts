@@ -10,6 +10,10 @@ import {
 } from "@shepherdjerred/console-server";
 import type { Context } from "hono";
 import { AGENT_STATUSES } from "#shared/contract.ts";
+import { DispatchController } from "#domain/dispatch/dispatcher.ts";
+import { InMemoryAssignmentsStore } from "#infrastructure/dispatch/in-memory-assignments.ts";
+import { createLlmGatewayQuotaSource } from "#infrastructure/dispatch/llm-gateway-quotas.ts";
+import { createTrackerForumLeasesSource } from "#infrastructure/dispatch/tracker-forum-leases.ts";
 import { InMemoryAgentsRepository } from "#infrastructure/in-memory-repository.ts";
 import {
   createNoopUsageClient,
@@ -20,6 +24,7 @@ import {
   type AgentsArchive,
 } from "#infrastructure/plan-store.ts";
 import type { AgentsRepository } from "#infrastructure/repository.ts";
+import { NoopExecutionRuntime } from "#infrastructure/runtime/herdr-runtime.ts";
 import {
   DEFAULT_HUB_PUBLIC_ORIGIN,
   type BearerScope,
@@ -35,6 +40,7 @@ export type CreateAgentsServerOptions = {
   readonly repository?: AgentsRepository;
   readonly archive?: AgentsArchive;
   readonly usageClient?: LlmGatewayUsageClient;
+  readonly dispatcher?: DispatchController;
   readonly tokens?: BearerTokensConfig;
   readonly tailscale?: TailscaleConfig;
   readonly hubPublicOrigin?: string;
@@ -133,6 +139,17 @@ export function createAgentsServer(
   const usageClient = options.usageClient ?? createNoopUsageClient();
   const tokens = options.tokens ?? {};
   const now = options.now ?? (() => new Date());
+  const dispatcher =
+    options.dispatcher ??
+    new DispatchController({
+      assignments: new InMemoryAssignmentsStore(),
+      agents: repository,
+      runtime: new NoopExecutionRuntime({ now }),
+      quotas: createLlmGatewayQuotaSource(),
+      forumLeases: createTrackerForumLeasesSource(),
+      workers: [],
+      now,
+    });
   const hubOrigin = (
     options.hubPublicOrigin ?? DEFAULT_HUB_PUBLIC_ORIGIN
   ).replace(/\/+$/u, "");
@@ -176,6 +193,7 @@ export function createAgentsServer(
         repository,
         archive,
         usageClient,
+        dispatcher,
         now,
         enforceAuth,
       }),

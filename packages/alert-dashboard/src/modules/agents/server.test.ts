@@ -70,17 +70,21 @@ describe("Agents Hub proxy", () => {
     );
   });
 
-  it("forwards ownership, orphan, and links.byKind reads", async () => {
+  it("forwards ownership, orphan, links.byKind, and dispatch status reads", async () => {
     const { app, forward } = fixture();
     const ownership = await app.request("/api/agents/trpc/agents.ownership");
     const orphans = await app.request("/api/agents/trpc/agents.orphans");
     const linksByKind = await app.request(
       "/api/agents/trpc/links.byKind?input=%7B%22kind%22%3A%22pr%22%7D",
     );
+    const dispatchStatus = await app.request(
+      "/api/agents/trpc/dispatch.status",
+    );
     expect(ownership.status).toBe(200);
     expect(orphans.status).toBe(200);
     expect(linksByKind.status).toBe(200);
-    expect(forward).toHaveBeenCalledTimes(3);
+    expect(dispatchStatus.status).toBe(200);
+    expect(forward).toHaveBeenCalledTimes(4);
   });
 
   it("gates wakeups.list on agent-owner-wakeup-enabled and rejects wakeup mutations", async () => {
@@ -137,9 +141,19 @@ describe("Agents Hub proxy", () => {
     const postMutation = await app.request("/api/agents/trpc/agents.register", {
       method: "POST",
     });
+    const dispatchEnqueue = await app.request(
+      "/api/agents/trpc/dispatch.enqueue",
+      { method: "POST" },
+    );
+    const dispatchCancel = await app.request(
+      "/api/agents/trpc/dispatch.cancel",
+      { method: "POST" },
+    );
     expect(writeProcedure.status).toBe(404);
     expect(opsProcedure.status).toBe(404);
     expect(postMutation.status).toBe(404);
+    expect(dispatchEnqueue.status).toBe(404);
+    expect(dispatchCancel.status).toBe(404);
     expect(forward).not.toHaveBeenCalled();
   });
 

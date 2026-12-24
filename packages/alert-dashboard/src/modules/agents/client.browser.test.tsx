@@ -5,6 +5,7 @@ import type {
   AgentRecord,
   AgentUsageSummary,
   DiscoverHit,
+  DispatchStatusResponse,
   ListAgentsOutput,
   WorktreeOrphan,
 } from "@shepherdjerred/agents/contract";
@@ -27,6 +28,7 @@ import {
   agentsLinksByKindQuery,
   agentsListQuery,
   agentsOrphansQuery,
+  dispatchStatusQuery,
   hubGithubFacetQuery,
   hubMergeBatchesQuery,
 } from "./api.ts";
@@ -936,5 +938,215 @@ describe("Hub agent ownership neighborhood", () => {
     expect(prOwner?.getAttribute("href")).toContain(
       `/agents/${encodeURIComponent(ORPHAN_PR_AGENT)}`,
     );
+  });
+});
+
+const SAMPLE_DISPATCH_STATUS: DispatchStatusResponse = {
+  enabled: true,
+  autoIntakeEnabled: true,
+  providers: [],
+  workers: [
+    {
+      id: "karpathy",
+      label: "Karpathy",
+      platform: "darwin",
+      online: true,
+      cpuUtilPct: 44.2,
+      cpuCores: 16,
+      memoryUsedPct: 61.8,
+      freeMemoryMb: 20_000,
+      onBattery: false,
+      activeAgents: 2,
+      activeMachineAgents: 1,
+      projectedCpuPct: 60,
+      activeLocks: ["test-postgres", "pinchtab"],
+      saturated: false,
+      lastDispatchedAt: NOW_ISO,
+    },
+    {
+      id: "macbook",
+      label: "MacBook",
+      platform: "darwin",
+      online: true,
+      cpuUtilPct: 18,
+      cpuCores: 12,
+      memoryUsedPct: 49,
+      freeMemoryMb: 18_000,
+      onBattery: false,
+      activeAgents: 1,
+      activeMachineAgents: 0,
+      projectedCpuPct: 25,
+      activeLocks: [],
+      saturated: false,
+      lastDispatchedAt: null,
+    },
+    {
+      id: "windows",
+      label: "Windows",
+      platform: "win32",
+      online: false,
+      cpuUtilPct: null,
+      cpuCores: null,
+      memoryUsedPct: null,
+      freeMemoryMb: null,
+      onBattery: null,
+      activeAgents: 0,
+      activeMachineAgents: 0,
+      projectedCpuPct: null,
+      activeLocks: [],
+      saturated: false,
+      lastDispatchedAt: null,
+    },
+  ],
+  activeAssignments: [
+    {
+      id: "asgn-1",
+      issueIdentifier: "AI-701",
+      issueTitle: "Ship Phase 3 CLI",
+      status: "running",
+      requestedProvider: "claude-code",
+      provider: "claude-code",
+      requestedWorker: "karpathy",
+      workerMachine: "karpathy",
+      runtimeKind: "herdr",
+      sessionRef: null,
+      workspaceRef: null,
+      branch: "feat/phase-3",
+      prNumber: 801,
+      prUrl: null,
+      resourceLocks: ["test-postgres"],
+      questionSummary: null,
+      lastError: null,
+      requestedBy: "jerred",
+      createdAt: NOW_ISO,
+      updatedAt: NOW_ISO,
+      dispatchedAt: NOW_ISO,
+      completedAt: null,
+    },
+    {
+      id: "asgn-2",
+      issueIdentifier: "AI-702",
+      issueTitle: "Review dispatch strip",
+      status: "needs_human",
+      requestedProvider: "codex",
+      provider: "codex",
+      requestedWorker: "macbook",
+      workerMachine: "macbook",
+      runtimeKind: "herdr",
+      sessionRef: null,
+      workspaceRef: null,
+      branch: null,
+      prNumber: null,
+      prUrl: null,
+      resourceLocks: [],
+      questionSummary: "Confirm lock policy",
+      lastError: null,
+      requestedBy: "jerred",
+      createdAt: NOW_ISO,
+      updatedAt: NOW_ISO,
+      dispatchedAt: NOW_ISO,
+      completedAt: null,
+    },
+    {
+      id: "asgn-3",
+      issueIdentifier: "AI-703",
+      issueTitle: "PR ready task",
+      status: "pr_ready",
+      requestedProvider: "auto",
+      provider: "antigravity",
+      requestedWorker: null,
+      workerMachine: "karpathy",
+      runtimeKind: "herdr",
+      sessionRef: null,
+      workspaceRef: null,
+      branch: "feat/ready",
+      prNumber: 803,
+      prUrl: null,
+      resourceLocks: [],
+      questionSummary: null,
+      lastError: null,
+      requestedBy: "jerred",
+      createdAt: NOW_ISO,
+      updatedAt: NOW_ISO,
+      dispatchedAt: NOW_ISO,
+      completedAt: null,
+    },
+  ],
+  recentAssignments: [],
+};
+
+function seedFleetWithDispatch(
+  queryClient: QueryClient,
+  dispatchStatus: DispatchStatusResponse,
+): void {
+  queryClient.setQueryData(
+    agentsListQuery({ activeOnly: true, limit: 100 }).queryKey,
+    {
+      items: [SAMPLE_AGENT],
+      nextCursor: null,
+      total: 1,
+      countsByKey: {},
+      prioritiesByKey: {},
+      topLinksByKey: {},
+      usageByKey: {},
+    },
+  );
+  queryClient.setQueryData(dispatchStatusQuery().queryKey, dispatchStatus);
+  seedEmptyOrphans(queryClient);
+}
+
+describe("Hub Agents Workers & Queue strip", () => {
+  it("renders workers with CPU/RAM/locks and active assignments linked to Tracker", async () => {
+    const { container } = await mountHub("/agents", (queryClient) => {
+      seedFleetWithDispatch(queryClient, SAMPLE_DISPATCH_STATUS);
+    });
+
+    await vi.waitFor(() => {
+      expect(container.textContent).toContain("Karpathy");
+      expect(container.textContent).toContain("AI-701");
+    }, 10_000);
+
+    const strip = container.querySelector('[aria-label="Workers & Queue"]');
+    expect(strip).not.toBeNull();
+    expect(strip?.textContent).toContain("Karpathy");
+    expect(strip?.textContent).toContain("44%");
+    expect(strip?.textContent).toContain("62%");
+    expect(strip?.textContent).toContain("test-postgres");
+    expect(strip?.textContent).toContain("pinchtab");
+    expect(strip?.textContent).toContain("MacBook");
+    expect(strip?.textContent).toContain("Windows");
+    expect(strip?.textContent).toContain("Offline");
+    expect(strip?.textContent).toContain("AI-701");
+    expect(strip?.textContent).toContain("Running");
+    expect(strip?.textContent).toContain("claude-code");
+    expect(strip?.textContent).toContain("AI-702");
+    expect(strip?.textContent).toContain("Needs human");
+    expect(strip?.textContent).toContain("AI-703");
+    expect(strip?.textContent).toContain("PR ready");
+
+    const issueLink = strip?.querySelector(
+      'a[href="https://tracker.tailnet-1a49.ts.net/issues/AI-701"]',
+    );
+    expect(issueLink?.textContent).toBe("AI-701");
+  });
+
+  it("quietly omits the Workers & Queue strip when empty", async () => {
+    const { container } = await mountHub("/agents", (queryClient) => {
+      seedFleetWithDispatch(queryClient, {
+        enabled: false,
+        autoIntakeEnabled: false,
+        providers: [],
+        workers: [],
+        activeAssignments: [],
+        recentAssignments: [],
+      });
+    });
+
+    await vi.waitFor(() => {
+      expect(container.textContent).toContain("Hub Consolidation Lead");
+    }, 10_000);
+    expect(
+      container.querySelector('[aria-label="Workers & Queue"]'),
+    ).toBeNull();
   });
 });

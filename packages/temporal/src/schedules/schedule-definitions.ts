@@ -9,10 +9,8 @@ import {
   SCOUT_LANE_PRIOR_UPDATE_CONFIG,
 } from "./schedule-payloads.ts";
 import { SECURITY_SCHEDULES } from "./security-schedule-definitions.ts";
-import {
-  schedulesInNamespace,
-  type ScheduleDefinition,
-} from "./schedule-types.ts";
+import { schedulesInNamespace } from "./schedule-types.ts";
+import type { ScheduleDefinition } from "./schedule-types.ts";
 import { SCOUT_SCHEDULES } from "./scout-schedule-definitions.ts";
 import { MINECRAFT_SCHEDULES } from "./minecraft-schedule-definitions.ts";
 import { STORM_FORUM_SCHEDULES } from "./storm-forum-schedule-definitions.ts";
@@ -30,6 +28,7 @@ import { SITE_HEALTH_AUDIT_SCHEDULE } from "./site-health-audit-schedule.ts";
 import { LITTER_ROBOT_METRICS_SCHEDULE } from "./litter-robot-metrics-schedule.ts";
 import { WEB_INSIGHTS_MONITOR_SCHEDULE } from "./web-insights/definition.ts";
 import { TEMPORAL_FAILURE_WATCH_SCHEDULE } from "./temporal-failure-watch.ts";
+import { AGENTS_DISPATCH_TICK_SCHEDULE } from "./maintenance/agents-dispatch.ts";
 import { DELIVERY_SCHEDULES } from "./delivery.ts";
 import { MEDIA_SCHEDULES } from "./media.ts";
 import { MEDIA_PLAYBACK_SCHEDULE } from "./media-playback.ts";
@@ -101,6 +100,7 @@ export const SCHEDULES: ScheduleDefinition[] = schedulesInNamespace("prod", [
   ARTIFACTS_CLEANUP_SCHEDULE,
   ...ANALYTICS_SCHEDULES,
   TEMPORAL_FAILURE_WATCH_SCHEDULE,
+  AGENTS_DISPATCH_TICK_SCHEDULE,
   ...DELIVERY_SCHEDULES,
   {
     id: "ddns-sync",

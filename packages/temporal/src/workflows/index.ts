@@ -156,6 +156,7 @@ import {
 import { billingAndFinanceWorkflows } from "./billing/exports.ts";
 import * as opsSnapshot from "./ops-snapshot.ts";
 import * as agentDeliverySync from "./ops/agent-delivery-sync.ts";
+import * as agentsDispatch from "./agents-dispatch.ts";
 import * as opsCiDashboard from "./ops/ci-dashboard.ts";
 import * as ciBudgetAudit from "./ops/ci-budget-audit.ts";
 import { runAnthropicBatchReconciliation as _runAnthropicBatchReconciliation } from "./ops/reconcile-anthropic-batches.ts";
@@ -271,8 +272,7 @@ export async function runScoutChampionMetaRefresh(
 ): Promise<ChampionMetaRefreshResult> {
   return _runScoutChampionMetaRefresh(input);
 }
-export const runScoutTipRefresh = scoutTipRefresh.runScoutTipRefresh;
-export const runScoutTipPatch = scoutTipRefresh.runScoutTipPatch;
+export const { runScoutTipRefresh, runScoutTipPatch } = { ...scoutTipRefresh };
 export async function runLlmCatalogRefresh(): Promise<LlmCatalogRefreshResult> {
   return _runLlmCatalogRefresh();
 }
@@ -365,9 +365,10 @@ export const {
 } = { ...billingAndFinanceWorkflows };
 export const runAnthropicBatchReconciliation = () =>
   _runAnthropicBatchReconciliation();
-export const runOpsSnapshot = opsSnapshot.runOpsSnapshot;
-export const runAgentDeliverySync = () =>
-  agentDeliverySync.runAgentDeliverySync();
+export const { runOpsSnapshot, runOpsDigest } = { ...opsSnapshot };
+export const runAgentDeliverySync = agentDeliverySync.runAgentDeliverySync;
+export const runAgentsDispatchTickWorkflow =
+  agentsDispatch.runAgentsDispatchTickWorkflow;
 export const runOpsCiDashboard = opsCiDashboard.runOpsCiDashboard;
 export const runOpsCiDashboardTimings = opsCiDashboard.runOpsCiDashboardTimings;
 export const runCiBudgetAuditWorkflow = ciBudgetAudit.runCiBudgetAuditWorkflow;
@@ -375,7 +376,6 @@ export const runRenovateDeltaEnrichment = () => _runRenovateDeltaEnrichment();
 export const runDailyRenovateRanking = renovate.runDailyRenovateRanking;
 export const runRenovateBundleDispatch = renovate.runRenovateBundleDispatch;
 export const runRenovateProposalCanary = renovate.runRenovateProposalCanary;
-export const runOpsDigest = opsSnapshot.runOpsDigest;
 export const agentChatWorkflow = agentChat.agentChatWorkflow;
 export const agentChatTurnReceiptWorkflow =
   agentChat.agentChatTurnReceiptWorkflow;
