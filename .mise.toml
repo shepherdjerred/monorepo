@@ -46,6 +46,16 @@ hadolint = "2.16.1"
 # Native-family shims
 go = "1.27.5"
 golangci-lint = "2.16.0"
+# PHP for storm-forum's formatter (packages/storm-forum/scripts/php-format.ts),
+# run as `frankenphp php-cli`: a single file for Linux and macOS with PHP 8.5.12
+# inside, where mise's own `php` compiles from source. PHP-CS-Fixer does not
+# support 8.6 yet. The deployed forum runs the php-fpm image, never this binary.
+# Upstream rebuilds a release's assets until the next release, so pin only a
+# superseded one and count the 30 days from its asset dates (2026-11-19 at the
+# latest for 1.13.5); a rebuilt asset would also fail mise.lock's checksum.
+"github:php/frankenphp" = { version = "1.13.5", rename_exe = "frankenphp" }
+# Installs PHP-CS-Fixer from packages/storm-forum/composer.lock.
+"github:composer/composer" = { version = "2.11.2", asset_pattern = "composer.phar" }
 # Release automation (cooklang publish, release commit-backs) shells out to gh
 gh = "2.106.1"
 # CI scripts (bake-images.ts affected-scoping + digest collection) use jq

@@ -1,4 +1,5 @@
 <?php
+
 // The operator wrapper supplies $payload through stdin; no remote image fetches.
 require '/app/forum/src/XF.php';
 \XF::start('/app/forum');
@@ -41,7 +42,9 @@ try {
         try {
             // Serialize with member avatar updates and re-read after taking the lock.
             $row = $db->fetchRow('SELECT user_id,avatar_date,gravatar FROM xf_user WHERE user_id=? FOR UPDATE', $item['expectedUserId']);
-            if (!$row) { throw new \RuntimeException('Historical profile missing'); }
+            if (!$row) {
+                throw new \RuntimeException('Historical profile missing');
+            }
             $app->em()->clearEntityCache();
             $user = $app->em()->find('XF:User', $item['expectedUserId']);
             $status = $row['avatar_date'] || $row['gravatar'] ? 'preserved' : 'missing';
@@ -51,26 +54,31 @@ try {
                     throw new \RuntimeException('Cannot stage avatar');
                 }
                 $avatar = $app->service('XF:User\Avatar', $user);
-                $avatar->logIp(false); $avatar->logChange(false); $avatar->silentRunning(true);
+                $avatar->logIp(false);
+                $avatar->logChange(false);
+                $avatar->silentRunning(true);
                 if (!$avatar->setImage($temp) || !$avatar->updateAvatar()) {
                     throw new \RuntimeException('Native avatar restoration failed');
                 }
                 $status = 'restored';
             }
-            $results[] = ['originalId'=>$item['originalId'], 'userId'=>$user->user_id,
-                'username'=>$user->username, 'status'=>$status,
-                'url'=>$user->avatar_date ? $user->getAvatarUrl('m', 'custom', true) : null];
+            $results[] = ['originalId' => $item['originalId'], 'userId' => $user->user_id,
+                'username' => $user->username, 'status' => $status,
+                'url' => $user->avatar_date ? $user->getAvatarUrl('m', 'custom', true) : null];
             $db->commit();
         } catch (\Throwable $error) {
-            $db->rollback(); throw $error;
+            $db->rollback();
+            throw $error;
         } finally {
-            if ($temp !== null && is_file($temp)) { unlink($temp); }
+            if ($temp !== null && is_file($temp)) {
+                unlink($temp);
+            }
         }
     }
     if (hash('sha256', serialize((new \XF\DataRegistry($db))->get('stormForumHistoricalUsers'))) !== $fingerprint) {
         throw new \RuntimeException('Historical registry changed during recovery');
     }
-    echo json_encode(['apply'=>$payload['apply'], 'historicalRegistryPreserved'=>true, 'avatars'=>$results], JSON_THROW_ON_ERROR) . "\n";
+    echo json_encode(['apply' => $payload['apply'], 'historicalRegistryPreserved' => true, 'avatars' => $results], JSON_THROW_ON_ERROR) . "\n";
 } finally {
     $db->fetchOne('SELECT RELEASE_LOCK(?)', 'storm-history-import');
 }

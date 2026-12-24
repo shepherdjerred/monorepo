@@ -241,6 +241,12 @@ export const TOOLS: readonly Tool[] = [
     /\bxaml-format\.ts --check\b/u,
   ),
   workspaceTool(
+    "PHP-CS-Fixer",
+    "format",
+    ["php"],
+    /\bphp-format\.ts --check\b/u,
+  ),
+  workspaceTool(
     "Roslyn analyzers (dotnet build)",
     "lint",
     ["csharp", "msbuild", "xaml"],

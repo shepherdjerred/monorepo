@@ -1,11 +1,16 @@
 <?php
+
 namespace Storm\Forum\Cli\Command;
+
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 
 final class Styles extends \XF\Cli\Command\AbstractCommand
 {
-    protected function configure(): void { $this->setName('storm:styles')->setDescription('Import private Flexile parents and owned Storm child styles.'); }
+    protected function configure(): void
+    {
+        $this->setName('storm:styles')->setDescription('Import private Flexile parents and owned Storm child styles.');
+    }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
@@ -17,7 +22,9 @@ final class Styles extends \XF\Cli\Command\AbstractCommand
             throw new \RuntimeException('Exactly one light and dark Flexile parent is required');
         }
         // Validate both archives before importing either one.
-        foreach ($dependencies as $dependency) { stormValidateStyleArchive('/app/forum/' . $dependency['path'], $dependency); }
+        foreach ($dependencies as $dependency) {
+            stormValidateStyleArchive('/app/forum/' . $dependency['path'], $dependency);
+        }
         \Storm\Forum\Service\ThemeCatalog::load(true);
         $season = $app->registry()->get('stormForumSeason') ?: 'normal';
         \Storm\Forum\Service\ThemeCatalog::theme($season);
@@ -27,13 +34,17 @@ final class Styles extends \XF\Cli\Command\AbstractCommand
             $parentKey = 'flexile-parent:' . $mode;
             $file = '/app/forum/' . $dependency['path'];
             $archiveImporter = $app->service('XF:Style\ArchiveImport', $file);
-            if (!$archiveImporter->validateArchive($errors)) { throw new \RuntimeException('Invalid vendor style archive'); }
+            if (!$archiveImporter->validateArchive($errors)) {
+                throw new \RuntimeException('Invalid vendor style archive');
+            }
             $document = \XF\Util\Xml::openFile($archiveImporter->getXmlFile());
             $importer = $app->service('XF:Style\Import');
             $importer->setArchiveImporter($archiveImporter);
             if (isset($map[$parentKey])) {
                 $parent = $app->em()->find('XF:Style', $map[$parentKey]);
-                if (!$parent) { throw new \RuntimeException('Managed Flexile parent is missing'); }
+                if (!$parent) {
+                    throw new \RuntimeException('Managed Flexile parent is missing');
+                }
                 $importer->setOverwriteStyle($parent);
             }
             if (!$importer->isValidXml($document, $error) || !$importer->isValidConfiguration($document, $errors)) {
@@ -48,7 +59,7 @@ final class Styles extends \XF\Cli\Command\AbstractCommand
             $app->service('XF:StyleProperty\Rebuild')->rebuildFullPropertyMap();
             $app->service('Storm\Forum:OwnedStyles')->apply($parent, $mode, $map);
         }
-        $app->service('Storm\Forum:SeasonPolicy')->apply($season, (bool)$app->registry()->get('stormForumFollowCalendar'));
+        $app->service('Storm\Forum:SeasonPolicy')->apply($season, (bool) $app->registry()->get('stormForumFollowCalendar'));
         $app->repository('XF:Style')->triggerStyleDataRebuild();
         $output->writeln('Private Flexile parents and owned Storm styles imported.');
         return 0;

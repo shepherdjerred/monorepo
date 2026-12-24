@@ -1,15 +1,18 @@
 <?php
+
 // Runs only against the disposable local installation, never a deployed forum.
 require '/app/forum/src/XF.php';
 XF::start('/app/forum');
 set_exception_handler(static function (Throwable $error): void {
-    fwrite(STDERR, (string)$error . "\n");
+    fwrite(STDERR, (string) $error . "\n");
     exit(1);
 });
 $app = XF::setupApp('XF\Cli\App');
 $app->start();
 $check = static function (bool $condition, string $message): void {
-    if (!$condition) { throw new RuntimeException($message); }
+    if (!$condition) {
+        throw new RuntimeException($message);
+    }
 };
 $map = $app->registry()->get('stormForumMap');
 $check(count(array_filter(array_keys($map), fn($key) => str_starts_with($key, 'node:'))) === 22, 'Managed node count incorrect');
@@ -19,7 +22,7 @@ $check($before == $app->db()->fetchOne('SELECT COUNT(*) FROM xf_node'), 'Repeat 
 $check($map === $app->registry()->get('stormForumMap'), 'Repeat configuration changed stable IDs');
 $reactions = $app->finder('XF:Reaction')->where('active', true)->order('display_order')->fetch();
 $check(count($reactions) === 10, 'Classic reaction choices differ');
-$check(array_map(fn($reaction) => (string)$reaction->title, array_values($reactions->toArray())) === ['Like','Agree','Disagree','Funny','Winner','Informative','Useful','Optimistic','Friendly','Creative'], 'Classic reaction titles/order differ');
+$check(array_map(fn($reaction) => (string) $reaction->title, array_values($reactions->toArray())) === ['Like','Agree','Disagree','Funny','Winner','Informative','Useful','Optimistic','Friendly','Creative'], 'Classic reaction titles/order differ');
 $check($map['reaction:like'] === 1, 'Native Like ID changed');
 $check($app->em()->find('XF:Reaction', $map['reaction:disagree'])->reaction_score === 0, 'Disagree should not punish reputation');
 $check($app->options()->registrationSetup['enabled'] === false, 'Registration must begin closed');
@@ -50,7 +53,9 @@ foreach (['MAIL_SMTP_PASSWORD', 'TURNSTILE_SECRET_KEY'] as $key) {
 echo "Configuration repeatability and secret storage assertions passed.\n";
 $makeUser = static function (string $name) use ($app) {
     $existing = $app->finder('XF:User')->where('username', $name)->fetchOne();
-    if ($existing) { return $existing; }
+    if ($existing) {
+        return $existing;
+    }
     $user = $app->repository('XF:User')->setupBaseUser();
     $user->username = $name;
     $user->email = strtolower($name) . '@example.test';
@@ -70,7 +75,7 @@ $check(\Storm\Forum\Service\StaffStats::playerPath('XiguaJerred') === '/api/staf
 $check(\Storm\Forum\Service\StaffStats::playerPath('../raw') === null, 'Staff player route accepts path traversal');
 $check(\Storm\Forum\Service\StaffStats::playerPath('00112233-4455-6677-8899-aabbccddeeff') !== null, 'Staff player route rejects UUID');
 $check(\Storm\Forum\Service\StaffStats::playerPath('00112233-4455-6677-8899-aabbccddeezz') === null, 'Staff player route accepts invalid UUID');
-$statsRequest = new XF\Http\Request(new XF\InputFilterer(), [], [], [], ['REQUEST_METHOD'=>'GET', 'HTTP_HOST'=>'ts-mc.net', 'HTTP_ORIGIN'=>'https://stats.ts-mc.net', 'REQUEST_URI'=>'/storm-stats/overview']);
+$statsRequest = new XF\Http\Request(new XF\InputFilterer(), [], [], [], ['REQUEST_METHOD' => 'GET', 'HTTP_HOST' => 'ts-mc.net', 'HTTP_ORIGIN' => 'https://stats.ts-mc.net', 'REQUEST_URI' => '/storm-stats/overview']);
 $statsController = $app->controller(Storm\Forum\Pub\Controller\Stats::class, $statsRequest);
 foreach ([$guest, $author] as $visitor) {
     $viewer = XF::asVisitor($visitor, fn() => $statsController->actionViewer());
@@ -81,8 +86,11 @@ foreach ([$guest, $author] as $visitor) {
 $viewer = XF::asVisitor($staff, fn() => $statsController->actionViewer());
 $check($viewer->getParam('data')['canView'] && $viewer->getParam('data')['viewer']['id'] === $staff->user_id, 'Staff viewer lost native identity or permission');
 $deniedPath = false;
-try { \Storm\Forum\Service\StaffStats::fetch('/api/staff/players/x/raw'); }
-catch (InvalidArgumentException $e) { $deniedPath = true; }
+try {
+    \Storm\Forum\Service\StaffStats::fetch('/api/staff/players/x/raw');
+} catch (InvalidArgumentException $e) {
+    $deniedPath = true;
+}
 $check($deniedPath, 'Stats proxy forwarded an unapproved route');
 $forum = $app->em()->find('XF:Forum', $map['node:reports']);
 $thread = XF::asVisitor($author, function () use ($app, $forum) {
@@ -94,7 +102,8 @@ $thread = XF::asVisitor($author, function () use ($app, $forum) {
 });
 $data = $app->service('XF:Attachment\Preparer')->insertDataFromFile(new XF\FileWrapper('/opt/storm-forum/assets/history/attachment-7.png', 'private-test.png'), $author->user_id);
 $attachment = $app->em()->create('XF:Attachment');
-$attachment->bulkSet(['data_id'=>$data->data_id, 'content_type'=>'post', 'content_id'=>$thread->first_post_id, 'unassociated'=>false]); $attachment->save();
+$attachment->bulkSet(['data_id' => $data->data_id, 'content_type' => 'post', 'content_id' => $thread->first_post_id, 'unassociated' => false]);
+$attachment->save();
 foreach ([[$guest, false], [$author, true], [$other, false], [$staff, true]] as [$visitor, $expected]) {
     $check(XF::asVisitor($visitor, fn() => $thread->canView()) === $expected, 'Private support visibility incorrect for ' . $visitor->username);
     $check(XF::asVisitor($visitor, fn() => $attachment->canView()) === $expected, 'Private attachment visibility incorrect for ' . $visitor->username);
@@ -138,5 +147,7 @@ for ($index = 1; $index <= 3; $index++) {
     $app->repository('XF:UserGroupPromotion')->updatePromotionsForUser($new);
     $check(in_array($map['group:trusted'], $new->secondary_group_ids, true) === ($index === 3), 'Promotion did not match actual approved posts');
 }
-foreach ($threads as $candidate) { $candidate->delete(); }
+foreach ($threads as $candidate) {
+    $candidate->delete();
+}
 echo "Actual pending-post counts, staff approval, and third-post promotion passed.\n";

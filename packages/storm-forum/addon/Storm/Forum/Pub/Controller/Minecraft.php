@@ -1,4 +1,5 @@
 <?php
+
 namespace Storm\Forum\Pub\Controller;
 
 use Storm\Forum\Service\ErrorBoundary;
@@ -15,7 +16,7 @@ final class Minecraft extends \XF\Pub\Controller\AbstractController
         return ErrorBoundary::run(__METHOD__, function (): \XF\Mvc\Reply\View {
             $this->assertRegistrationRequired();
             $this->app()->response()->setHeaders(['Cache-Control' => 'no-store', 'Referrer-Policy' => 'no-referrer']);
-            $userId = (int)\XF::visitor()->user_id;
+            $userId = (int) \XF::visitor()->user_id;
             $links = $this->service('Storm\Forum:MinecraftLinks');
             $linked = $links->linkedPlayer($userId);
             $available = is_string(getenv('STORM_FORUM_MINECRAFT_LINK_TOKEN'))

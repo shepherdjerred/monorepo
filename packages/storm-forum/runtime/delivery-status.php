@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 // Dedicated observer capability: this handler cannot mutate forum or configuration.
 header('Content-Type: application/json');
@@ -25,7 +26,9 @@ try {
         throw new RuntimeException('Forum release is unsettled.');
     }
     $bundle = trim((string) file_get_contents('/app/forum/.storm-assembly'));
-    if (!preg_match('/^[a-f0-9]{64}$/D', $bundle)) { throw new RuntimeException('Assembly identity missing.'); }
+    if (!preg_match('/^[a-f0-9]{64}$/D', $bundle)) {
+        throw new RuntimeException('Assembly identity missing.');
+    }
     require '/app/forum/src/XF.php';
     XF::start('/app/forum');
     $app = XF::setupApp('XF\\Install\\App');

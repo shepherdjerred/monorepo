@@ -1,4 +1,5 @@
 <?php
+
 namespace Storm\Forum\Pub\Controller;
 
 use Storm\Forum\Service\ErrorBoundary;
@@ -17,9 +18,13 @@ final class Portal extends \XF\Pub\Controller\AbstractController
                 throw new \RuntimeException('The Storm forum configuration has not been applied.');
             }
             $forum = $this->app()->find('XF:Forum', $map['node:news']);
-            if (!$forum) { throw new \RuntimeException('Managed news forum is missing.'); }
+            if (!$forum) {
+                throw new \RuntimeException('Managed news forum is missing.');
+            }
             $news = new \XF\Mvc\Entity\ArrayCollection([]);
-            $page = max(1, $this->filterPage()); $perPage = 12; $total = 0;
+            $page = max(1, $this->filterPage());
+            $perPage = 12;
+            $total = 0;
             if ($forum->canView()) {
                 $finder = $this->app()->finder('XF:Thread')
                 ->where('node_id', $map['node:news'])
@@ -32,7 +37,7 @@ final class Portal extends \XF\Pub\Controller\AbstractController
             // Filter permissions before exposing anything to a public portal.
             // Recent activity uses XF's native widget, which applies visitor permissions.
             $status = \Storm\Forum\Service\MinecraftStatus::read();
-            return $this->view('Storm\Forum:Portal', 'storm_portal', ['news' => $news, 'status' => $status, 'page'=>$page, 'perPage'=>$perPage, 'total'=>$total]);
+            return $this->view('Storm\Forum:Portal', 'storm_portal', ['news' => $news, 'status' => $status, 'page' => $page, 'perPage' => $perPage, 'total' => $total]);
         }, __FILE__, __LINE__);
     }
 }

@@ -1,0 +1,20 @@
+{
+  "name": "shepherdjerred/storm-forum",
+  "description": "Development tools for the forum's PHP. Nothing here is deployed.",
+  "type": "project",
+  "license": "proprietary",
+  "require": {
+    "php": "^8.5"
+  },
+  "require-dev": {
+    "php-cs-fixer/shim": "3.95.30"
+  },
+  "config": {
+    "allow-plugins": false,
+    "platform": {
+      "php": "8.5.12"
+    },
+    "sort-packages": true,
+    "vendor-dir": "node_modules/.composer"
+  }
+}

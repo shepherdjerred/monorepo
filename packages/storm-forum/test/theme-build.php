@@ -1,4 +1,5 @@
 <?php
+
 require '/app/forum/src/XF.php';
 XF::start('/app/forum');
 $app = XF::setupApp('XF\Cli\App');

@@ -1,4 +1,5 @@
 <?php
+
 namespace Storm\Forum\Pub\Controller;
 
 use Storm\Forum\Service\ErrorBoundary;
@@ -14,16 +15,16 @@ final class Member extends XFCP_Member
         $redirect = ErrorBoundary::run(__METHOD__, function () use ($params) {
             $users = $this->app()->registry()->get('stormForumHistoricalUsers') ?: [];
             foreach ($users as $identity) {
-                if (in_array((int)$params->user_id, $identity['retiredUserIds'] ?? [], true)
-                    && preg_match('#^members/([^/]+)\.' . (int)$params->user_id . '(?:/|$)#', $this->request->getRoutePath(), $match)
+                if (in_array((int) $params->user_id, $identity['retiredUserIds'] ?? [], true)
+                    && preg_match('#^members/([^/]+)\.' . (int) $params->user_id . '(?:/|$)#', $this->request->getRoutePath(), $match)
                     && in_array($match[1], $identity['slugs'], true)) {
                     $user = $this->assertViewableUser($identity['userId']);
                     return $this->redirectPermanently($this->buildLink('members', $user));
                 }
             }
             $old = $users[$params->user_id] ?? null;
-            if ($old && $old['userId'] !== (int)$params->user_id
-                && preg_match('#^members/([^/]+)\.' . (int)$params->user_id . '(?:/|$)#', $this->request->getRoutePath(), $match)
+            if ($old && $old['userId'] !== (int) $params->user_id
+                && preg_match('#^members/([^/]+)\.' . (int) $params->user_id . '(?:/|$)#', $this->request->getRoutePath(), $match)
                 && in_array($match[1], $old['slugs'], true)) {
                 $user = $this->assertViewableUser($old['userId']);
                 return $this->redirectPermanently($this->buildLink('members', $user));

@@ -1,9 +1,12 @@
 <?php
+
 require '/opt/storm-forum/addon/Storm/Forum/Service/StaffStats.php';
 use Storm\Forum\Service\StaffStats;
 
 $check = static function (bool $condition, string $message): void {
-    if (!$condition) { throw new RuntimeException($message); }
+    if (!$condition) {
+        throw new RuntimeException($message);
+    }
 };
 $check(StaffStats::playerPath('XiguaJerred') === '/api/staff/players/XiguaJerred/moderation', 'Player name route');
 $check(StaffStats::playerPath('00112233-4455-6677-8899-aabbccddeeff') !== null, 'UUID route');
@@ -17,8 +20,11 @@ foreach (['../raw', 'foo%2Fraw', 'https://example.com/', 'x?next=raw', '00112233
 }
 foreach (['/api/staff/players/x/raw', 'http://example.com/', '/api/staff/moderation?admin=1', '/api/staff/players/------------------------------------/moderation'] as $path) {
     $rejected = false;
-    try { StaffStats::fetch($path); }
-    catch (InvalidArgumentException $e) { $rejected = true; }
+    try {
+        StaffStats::fetch($path);
+    } catch (InvalidArgumentException $e) {
+        $rejected = true;
+    }
     $check($rejected, 'Unsafe upstream route accepted');
 }
 echo "Staff stats proxy route constraints passed.\n";

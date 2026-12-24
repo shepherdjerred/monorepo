@@ -1,14 +1,17 @@
 <?php
+
 require '/app/forum/src/XF.php';
 XF::start('/app/forum');
-$app = XF::setupApp('XF\Cli\App'); $app->start();
+$app = XF::setupApp('XF\Cli\App');
+$app->start();
 $console = require '/opt/storm-forum/runtime/console.php';
 $welcome = file_get_contents('/opt/storm-forum/config/welcome-announcement.json');
 $run = static function (string $payload, array $options = []) use ($console): string {
     $input = new Symfony\Component\Console\Input\ArrayInput($options);
     $input->setInteractive(false);
     $stream = fopen('php://memory', 'r+');
-    fwrite($stream, $payload); rewind($stream);
+    fwrite($stream, $payload);
+    rewind($stream);
     $input->setStream($stream);
     $output = new Symfony\Component\Console\Output\BufferedOutput();
     $code = $console->find('storm:announce')->run($input, $output);
@@ -19,20 +22,28 @@ $run = static function (string $payload, array $options = []) use ($console): st
         }
         throw new DomainException('Invalid forum announcement.');
     }
-    if ($code !== 0) { throw new RuntimeException('Announcement failed'); }
+    if ($code !== 0) {
+        throw new RuntimeException('Announcement failed');
+    }
     stormConsoleCleanup();
     return $output->fetch();
 };
 $rejects = static function (string $payload, string $case) use ($run): void {
-    try { $run($payload, ['--publish' => true, '--json' => true]); } catch (DomainException) { return; }
+    try {
+        $run($payload, ['--publish' => true, '--json' => true]);
+    } catch (DomainException) {
+        return;
+    }
     throw new RuntimeException('Accepted ' . $case);
 };
-$threads = static fn (): int => (int)$app->db()->fetchOne('SELECT COUNT(*) FROM xf_thread');
+$threads = static fn(): int => (int) $app->db()->fetchOne('SELECT COUNT(*) FROM xf_thread');
 $before = $threads();
 if (!str_contains($run($welcome), 'Preview only') || $threads() !== $before) {
     throw new RuntimeException('Preview mutated forum threads');
 }
-if (!str_contains($run($welcome, ['--publish' => true]), 'Published:')) { throw new RuntimeException('Native thread creation did not publish'); }
+if (!str_contains($run($welcome, ['--publish' => true]), 'Published:')) {
+    throw new RuntimeException('Native thread creation did not publish');
+}
 $thread = $app->registry()->get('stormForumAnnouncements')['welcome-2026'];
 $saved = $app->em()->find('XF:Thread', $thread, ['FirstPost']);
 $saved->FirstPost->message .= "\n\nA later editorial update.";
@@ -47,7 +58,7 @@ if (!str_contains($app->em()->find('XF:Thread', $thread, ['FirstPost'])->FirstPo
 
 // Automation publishes arbitrary keyed announcements to any managed forum with --json receipts.
 $event = ['key' => 'seasonal-test-2026', 'authorId' => 1, 'node' => 'general', 'title' => 'Test event starts', 'message' => 'The [B]test event[/B] is live.'];
-$result = static fn (array $options): array => json_decode(trim($run(json_encode($event), $options + ['--json' => true])), true, 512, JSON_THROW_ON_ERROR);
+$result = static fn(array $options): array => json_decode(trim($run(json_encode($event), $options + ['--json' => true])), true, 512, JSON_THROW_ON_ERROR);
 if ($result([]) !== ['status' => 'preview', 'threadId' => null, 'url' => null] || $threads() !== $before + 1) {
     throw new RuntimeException('JSON preview was wrong or mutated forum threads');
 }
@@ -69,5 +80,7 @@ $rejects(json_encode(['key' => 'string-author', 'authorId' => '1'] + $event), 'a
 $rejects(json_encode(['key' => 'missing-author', 'authorId' => PHP_INT_MAX] + $event), 'a missing native author');
 $rejects(json_encode($event + ['extra' => true]), 'an unknown field');
 $rejects('not json', 'malformed JSON');
-if ($threads() !== $before + 2) { throw new RuntimeException('Rejected announcements created threads'); }
+if ($threads() !== $before + 2) {
+    throw new RuntimeException('Rejected announcements created threads');
+}
 echo "Announcement preview, keyed publication, JSON receipts, repeatability, validation and edit preservation passed.\n";

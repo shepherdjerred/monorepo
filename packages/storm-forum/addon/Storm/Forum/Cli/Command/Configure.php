@@ -1,4 +1,5 @@
 <?php
+
 namespace Storm\Forum\Cli\Command;
 
 use Symfony\Component\Console\Input\InputInterface;

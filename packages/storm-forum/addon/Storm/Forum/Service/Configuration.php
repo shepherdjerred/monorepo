@@ -1,4 +1,5 @@
 <?php
+
 namespace Storm\Forum\Service;
 
 if (!class_exists(ErrorBoundary::class)) {
@@ -39,7 +40,9 @@ final class Configuration extends \XF\Service\AbstractService
     {
         if (isset($this->map[$key])) {
             $entity = $this->em()->find($type, $this->map[$key]);
-            if (!$entity) { throw new \RuntimeException("Managed entity missing: {$key}"); }
+            if (!$entity) {
+                throw new \RuntimeException("Managed entity missing: {$key}");
+            }
             return $entity;
         }
         return $this->em()->create($type);
@@ -63,7 +66,9 @@ final class Configuration extends \XF\Service\AbstractService
         }
         $service = $this->service('XF:UpdatePermissions');
         $service->setUserGroup($this->em()->find('XF:UserGroup', $groupId));
-        if ($nodeId !== null) { $service->setContent('node', $nodeId); }
+        if ($nodeId !== null) {
+            $service->setContent('node', $nodeId);
+        }
         $service->updatePermissions($values);
     }
 
@@ -103,7 +108,9 @@ final class Configuration extends \XF\Service\AbstractService
 
     private function owner(string $stage): void
     {
-        if ($stage !== 'prod') { return; }
+        if ($stage !== 'prod') {
+            return;
+        }
         // This is the same reviewed account identity guarded by storm:accounts.
         // An is_admin bit alone does not guarantee admin group permissions.
         $owner = $this->em()->find('XF:User', 1);
@@ -121,7 +128,9 @@ final class Configuration extends \XF\Service\AbstractService
         foreach ($manifest['nodes'] as $order => $definition) {
             $node = $this->managed('node:' . $definition['key'], 'XF:Node');
             $node->title = $definition['title'];
-            if (isset($definition['description'])) { $node->description = $definition['description']; }
+            if (isset($definition['description'])) {
+                $node->description = $definition['description'];
+            }
             $node->node_type_id = $definition['type'];
             $node->node_name = $definition['key'];
             $node->parent_node_id = isset($definition['parent']) ? $this->map['node:' . $definition['parent']] : 0;
@@ -140,7 +149,9 @@ final class Configuration extends \XF\Service\AbstractService
             // creating their children so XF can validate the parent relationship.
             $this->service('XF:Node\RebuildNestedSet', 'XF:Node', ['parentField' => 'parent_node_id'])->rebuildNestedSetInfo();
             $this->remember('node:' . $definition['key'], $node);
-            if ($definition['type'] !== 'Forum') { continue; }
+            if ($definition['type'] !== 'Forum') {
+                continue;
+            }
             $id = $node->node_id;
             $access = $definition['access'];
             if (in_array($access, ['public', 'announcements'], true)) {
@@ -148,7 +159,7 @@ final class Configuration extends \XF\Service\AbstractService
             }
             if ($access === 'public') {
                 foreach ([2, $this->map['group:trusted']] as $groupId) {
-                    $this->permissions($groupId, ['forum'=>['postThread'=>'content_allow', 'postReply'=>'content_allow']], $id);
+                    $this->permissions($groupId, ['forum' => ['postThread' => 'content_allow', 'postReply' => 'content_allow']], $id);
                 }
             }
             if ($access === 'author-staff') {
@@ -185,10 +196,16 @@ final class Configuration extends \XF\Service\AbstractService
         if (!$category || !$forum || $category->title !== 'Main category' || $forum->title !== 'Main forum'
             || $category->node_type_id !== 'Category' || $forum->node_type_id !== 'Forum' || $forum->parent_node_id !== 1
             || $this->db()->fetchOne('SELECT COUNT(*) FROM xf_thread WHERE node_id = 2')
-            || $this->db()->fetchOne('SELECT COUNT(*) FROM xf_node WHERE parent_node_id IN (1, 2) AND node_id <> 2')) { return; }
-        $category->display_in_list = false; $category->save();
+            || $this->db()->fetchOne('SELECT COUNT(*) FROM xf_node WHERE parent_node_id IN (1, 2) AND node_id <> 2')) {
+            return;
+        }
+        $category->display_in_list = false;
+        $category->save();
         $forum->display_in_list = false;
-        if ($forum->Data) { $forum->Data->allow_index = 'deny'; $forum->Data->save(); }
+        if ($forum->Data) {
+            $forum->Data->allow_index = 'deny';
+            $forum->Data->save();
+        }
         $forum->save();
         foreach ([1, 2] as $nodeId) {
             $this->permissions(1, ['general' => ['viewNode' => 'reset']], $nodeId);
@@ -209,14 +226,16 @@ final class Configuration extends \XF\Service\AbstractService
             'adminRequireTfa' => true,
             'attachmentMaxFileSize' => $manifest['attachmentLimitKiB'],
             'attachmentMaxPerMessage' => 10,
-            'registrationCheckDnsBl' => ['check'=>1, 'action'=>'moderate', 'projectHoneyPotKey'=>''],
+            'registrationCheckDnsBl' => ['check' => 1, 'action' => 'moderate', 'projectHoneyPotKey' => ''],
             'floodCheckLength' => 30, 'floodCheckLengthDiscussion' => 180,
             'maxContentSpamMessages' => 5,
             'stopForumSpam' => ['enabled' => true, 'denyThreshold' => 3, 'moderateThreshold' => 1, 'frequencyCutOff' => 5, 'lastSeenCutOff' => 7, 'hashEmail' => true, 'submitRejections' => false, 'apiKey' => false],
         ];
         $repository = $this->repository('XF:Option');
         foreach ($updates as $key => $value) {
-            if (!$this->em()->find('XF:Option', $key)) { throw new \RuntimeException("Unknown option: {$key}"); }
+            if (!$this->em()->find('XF:Option', $key)) {
+                throw new \RuntimeException("Unknown option: {$key}");
+            }
             $repository->updateOption($key, $value);
         }
     }
@@ -227,18 +246,25 @@ final class Configuration extends \XF\Service\AbstractService
         foreach ($manifest['reactions'] as $order => $definition) {
             $key = 'reaction:' . $definition['key'];
             $reaction = $definition['key'] === 'like' ? $this->em()->find('XF:Reaction', 1) : $this->managed($key, 'XF:Reaction');
-            if (!$reaction) { throw new \RuntimeException('Native Like reaction missing'); }
-            $reaction->bulkSet(['emoji_shortname'=>$definition['emoji'], 'image_url'=>'', 'image_url_2x'=>'', 'sprite_mode'=>false,
-                'reaction_score'=>$definition['score'], 'display_order'=>($order + 1) * 10, 'active'=>true]);
+            if (!$reaction) {
+                throw new \RuntimeException('Native Like reaction missing');
+            }
+            $reaction->bulkSet(['emoji_shortname' => $definition['emoji'], 'image_url' => '', 'image_url_2x' => '', 'sprite_mode' => false,
+                'reaction_score' => $definition['score'], 'display_order' => ($order + 1) * 10, 'active' => true]);
             $reaction->save();
-            $phrase = $reaction->getMasterPhrase(); $phrase->phrase_text = $definition['title']; $phrase->save();
+            $phrase = $reaction->getMasterPhrase();
+            $phrase->phrase_text = $definition['title'];
+            $phrase->save();
             $this->remember($key, $reaction);
         }
         // Retire the five stock extras, retaining their IDs, labels and existing votes.
         // Leave independently installed/customized reactions untouched.
-        foreach ([2=>':heart_eyes:', 3=>':rofl:', 4=>':astonished:', 5=>':slight_frown:', 6=>':rage:'] as $id=>$emoji) {
+        foreach ([2 => ':heart_eyes:', 3 => ':rofl:', 4 => ':astonished:', 5 => ':slight_frown:', 6 => ':rage:'] as $id => $emoji) {
             $reaction = $this->em()->find('XF:Reaction', $id);
-            if ($reaction && $reaction->emoji_shortname === $emoji && $reaction->active) { $reaction->active = false; $reaction->save(); }
+            if ($reaction && $reaction->emoji_shortname === $emoji && $reaction->active) {
+                $reaction->active = false;
+                $reaction->save();
+            }
         }
         $this->repository('XF:Reaction')->rebuildReactionCache();
         $this->repository('XF:Reaction')->rebuildReactionSpriteCache();
@@ -266,8 +292,12 @@ final class Configuration extends \XF\Service\AbstractService
             throw new \RuntimeException('Unsupported Storm navigation');
         }
         foreach (array_values($navigation['tabs']) as $index => $tab) {
-            if (!empty($tab['native'])) { continue; }
-            if (isset($tab['items'])) { throw new \RuntimeException('Managed Storm tabs cannot have menus: ' . $tab['id']); }
+            if (!empty($tab['native'])) {
+                continue;
+            }
+            if (isset($tab['items'])) {
+                throw new \RuntimeException('Managed Storm tabs cannot have menus: ' . $tab['id']);
+            }
             $link = isset($tab['forumRoute']) ? "{{ link('" . $tab['forumRoute'] . "') }}" : $tab['href'];
             if (!isset($tab['forumRoute']) && !str_starts_with($link, 'https://')) {
                 throw new \RuntimeException('Managed Storm tabs link to a route or an https URL: ' . $tab['id']);

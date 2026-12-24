@@ -379,6 +379,43 @@ url = "https://github.com/cli/cli/releases/download/v2.106.1/gh_2.106.1_windows_
 url_api = "https://api.github.com/repos/cli/cli/releases/assets/829691011"
 provenance = "github-attestations"
 
+[[tools."github:composer/composer"]]
+version = "2.11.2"
+backend = "github:composer/composer"
+specifiers = ["2.11.2"]
+
+[tools."github:composer/composer".options]
+asset_pattern = "composer.phar"
+
+[tools."github:composer/composer"."platforms.linux-x64"]
+checksum = "sha256:dd158c0afd41d15fac89e1b4e47b5d42911fe316c3687cd5edac98319b25d028"
+url = "https://github.com/composer/composer/releases/download/2.11.2/composer.phar"
+url_api = "https://api.github.com/repos/composer/composer/releases/assets/730809739"
+provenance = "github-attestations"
+
+[tools."github:composer/composer"."platforms.macos-arm64"]
+checksum = "sha256:dd158c0afd41d15fac89e1b4e47b5d42911fe316c3687cd5edac98319b25d028"
+url = "https://github.com/composer/composer/releases/download/2.11.2/composer.phar"
+url_api = "https://api.github.com/repos/composer/composer/releases/assets/730809739"
+provenance = "github-attestations"
+
+[[tools."github:php/frankenphp"]]
+version = "1.13.5"
+backend = "github:php/frankenphp"
+specifiers = ["1.13.5"]
+
+[tools."github:php/frankenphp"."platforms.linux-x64"]
+checksum = "sha256:1da3de11f32a3a3dca0dc52ce41f9dfc4037a4a18b58a4704a3d493e6cb4414c"
+url = "https://github.com/php/frankenphp/releases/download/v1.13.5/frankenphp-linux-x86_64-gnu"
+url_api = "https://api.github.com/repos/php/frankenphp/releases/assets/722472446"
+provenance = "github-attestations"
+
+[tools."github:php/frankenphp"."platforms.macos-arm64"]
+checksum = "sha256:2de72f9e9c5ad6bac2057a4fa74ad6fa7f5f260d5528b75b9f2f24569aa9c982"
+url = "https://github.com/php/frankenphp/releases/download/v1.13.5/frankenphp-mac-arm64"
+url_api = "https://api.github.com/repos/php/frankenphp/releases/assets/765736146"
+provenance = "github-attestations"
+
 [[tools."github:rorkai/App-Store-Connect-CLI"]]
 version = "7.18.3"
 backend = "github:rorkai/App-Store-Connect-CLI"

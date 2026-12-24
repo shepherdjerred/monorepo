@@ -1,4 +1,5 @@
 <?php
+
 require '/app/forum/src/XF.php';
 XF::start('/app/forum');
 set_exception_handler(static function (Throwable $error): void {
@@ -10,5 +11,7 @@ $app = XF::setupApp('XF\Cli\App');
 $app->start();
 $console = require '/opt/storm-forum/runtime/console.php';
 $status = $console->run();
-if ($status === 0) { stormConsoleCleanup(); }
+if ($status === 0) {
+    stormConsoleCleanup();
+}
 exit($status);

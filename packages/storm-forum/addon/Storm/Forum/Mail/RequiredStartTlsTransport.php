@@ -1,5 +1,7 @@
 <?php
+
 namespace Storm\Forum\Mail;
+
 use Storm\Forum\Service\ErrorBoundary;
 use Symfony\Component\Mailer\Exception\TransportException;
 use Symfony\Component\Mailer\Transport\Smtp\EsmtpTransport;
@@ -20,7 +22,9 @@ final class RequiredStartTlsTransport extends EsmtpTransport
             $this->requestedTls = false;
             $this->secured = false;
             parent::doHeloCommand();
-            if (!$this->secured) { throw new TransportException('The Storm mail transport requires STARTTLS.'); }
+            if (!$this->secured) {
+                throw new TransportException('The Storm mail transport requires STARTTLS.');
+            }
         }, __FILE__, __LINE__);
     }
     public function executeCommand(string $command, array $codes): string
@@ -35,7 +39,9 @@ final class RequiredStartTlsTransport extends EsmtpTransport
                 // succeeds with certificate and hostname verification enabled.
                 $this->secured = true;
             }
-            if ($command === "STARTTLS\r\n") { $this->requestedTls = true; }
+            if ($command === "STARTTLS\r\n") {
+                $this->requestedTls = true;
+            }
             return $response;
         }, __FILE__, __LINE__);
     }
