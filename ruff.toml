@@ -6,6 +6,11 @@ line-length = 120
 
 exclude = ["sandbox", "node_modules", ".venv", ".claude"]
 
+# The Hermes personal-data scripts run under macOS's own /usr/bin/python3, which
+# is 3.9, so ruff must not offer them newer syntax or library names there.
+[per-file-target-version]
+"packages/dotfiles/private_dot_hermes/bin/*" = "py39"
+
 [lint]
 select = [
   "E", # pycodestyle errors (incl. E722 bare except)

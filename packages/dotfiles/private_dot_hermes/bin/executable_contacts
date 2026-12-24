@@ -6,42 +6,58 @@
   contacts who HANDLE           phone/email -> contact name
 Add --json for machine output.
 """
+
+from __future__ import annotations
+
 import argparse
 import datetime as dt
 import os
 import sys
+from typing import Any
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
-import _mac as m  # noqa: E402
+import _mac as m
 
 
-def main():
-    ap = argparse.ArgumentParser(prog="contacts", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+def main() -> None:
+    ap = argparse.ArgumentParser(
+        prog="contacts", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     ap.add_argument("--json", action="store_true")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    s = sub.add_parser("search"); s.add_argument("text")
-    b = sub.add_parser("birthdays"); b.add_argument("--days", type=int, default=30)
-    w = sub.add_parser("who"); w.add_argument("handle")
+    s = sub.add_parser("search")
+    s.add_argument("text")
+    b = sub.add_parser("birthdays")
+    b.add_argument("--days", type=int, default=30)
+    w = sub.add_parser("who")
+    w.add_argument("handle")
     a = ap.parse_args()
 
     if a.cmd == "search":
         rows = sorted(m.find_contacts(a.text), key=lambda p: p["name"].lower())
-        def f(p):
+
+        def f(p: dict[str, Any]) -> str:
             bits = [p["name"]]
             if p["org"] and p["org"] != p["name"]:
-                bits.append("(%s%s)" % (p["title"] + ", " if p["title"] else "", p["org"]))
+                title = p["title"] + ", " if p["title"] else ""
+                bits.append(f"({title}{p['org']})")
             lines = [" ".join(bits)]
             for ph in p["phones"]:
                 lines.append("  phone: " + ph)
             for em in p["emails"]:
                 lines.append("  email: " + em)
             if p["birthday"]:
-                lines.append("  birthday: " + p["birthday"].strftime("%b %-d") + ("" if p["birthday"].year <= 1604 else " %d" % p["birthday"].year))
+                lines.append(
+                    "  birthday: "
+                    + p["birthday"].strftime("%b %-d")
+                    + ("" if p["birthday"].year <= 1604 else f" {p['birthday'].year}")
+                )
             return "\n".join(lines)
+
         m.emit(rows, a.json, f)
     elif a.cmd == "birthdays":
         today = dt.date.today()
-        rows = []
+        rows: list[dict[str, Any]] = []
         for p in m.load_contacts():
             b = p["birthday"]
             if not b:
@@ -56,11 +72,12 @@ def main():
             if days <= a.days:
                 rows.append({"name": p["name"], "date": nxt.isoformat(), "in_days": days})
         rows.sort(key=lambda r: r["in_days"])
-        m.emit(rows, a.json, lambda r: "%s  %s  (in %d days)" % (r["date"], r["name"], r["in_days"]))
+        m.emit(rows, a.json, lambda r: f"{r['date']}  {r['name']}  (in {r['in_days']} days)")
     elif a.cmd == "who":
         n = m.handle_to_name(a.handle)
         if a.json:
-            print('{"name": %s}' % ('null' if n is None else '"%s"' % n))
+            quoted = "null" if n is None else f'"{n}"'
+            print(f'{{"name": {quoted}}}')
         else:
             print(n or "(no contact)")
 

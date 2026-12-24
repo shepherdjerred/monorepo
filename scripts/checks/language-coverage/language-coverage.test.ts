@@ -738,6 +738,16 @@ describe("owners", () => {
     expect(toolsReaching("vendor/a.py", "python", "format", context)).toEqual(
       [],
     );
+    // An extensionless script is Python when its shebang says so.
+    const cli = { path: "bin/tool", firstLine: "#!/usr/bin/python3" };
+    expect(toolsReaching(cli, "python", "lint", context)).toEqual([
+      "ruff",
+      "pyright",
+    ]);
+    expect(toolsReaching(cli, "python", "format", context)).toEqual([
+      "ruff format",
+    ]);
+    expect(toolsReaching("bin/tool", "python", "lint", context)).toEqual([]);
     expect(
       toolsReaching(
         "packages/a/prisma/schema.prisma",

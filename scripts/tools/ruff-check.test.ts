@@ -1,16 +1,27 @@
-import { expect, test } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 
-import { RUFF_COMMANDS, RUFF_VERSION } from "./ruff-check.ts";
+import { fakeRun, resetFakeRun } from "../lib/fake-run.ts";
+import { checkRuff, RUFF_VERSION, ruffCommands } from "./ruff-check.ts";
+
+vi.mock("../lib/run.ts", () => import("../lib/fake-run.ts"));
+
+beforeEach(resetFakeRun);
 
 test("ruff is pinned for deterministic repository checks", () => {
   expect(RUFF_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
 });
 
 test("the Python gate lints and checks formatting with the pinned ruff", () => {
-  expect(RUFF_COMMANDS).toEqual([
-    ["uvx", `ruff@${RUFF_VERSION}`, "check", "."],
-    ["uvx", `ruff@${RUFF_VERSION}`, "format", "--check", "."],
+  expect(ruffCommands(["bin/tool"])).toEqual([
+    ["uvx", `ruff@${RUFF_VERSION}`, "check", ".", "bin/tool"],
+    ["uvx", `ruff@${RUFF_VERSION}`, "format", "--check", ".", "bin/tool"],
   ]);
+});
+
+test("the gate runs over the discovered scripts", async () => {
+  fakeRun.trackedFiles = ["README.md"];
+  await checkRuff();
+  expect(fakeRun.commands).toEqual(ruffCommands([]));
 });
 
 test("the root ruff config selects the self-expiring suppression rules", async () => {

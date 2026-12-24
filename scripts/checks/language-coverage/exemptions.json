@@ -371,14 +371,12 @@
     "python|format": {
       "closes": "B1: ruff format --check",
       "files": {
-        "packages/dotfiles": 5,
         "packages/dotfiles-windows": 1
       }
     },
     "python|lint": {
-      "closes": "A5: select Python by shebang; ruff and pyright for .pyw",
+      "closes": "A5: ruff and pyright for .pyw",
       "files": {
-        "packages/dotfiles": 5,
         "packages/dotfiles-windows": 1
       }
     },

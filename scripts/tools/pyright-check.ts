@@ -1,5 +1,6 @@
 import { run } from "../lib/run.ts";
 import { PYRIGHT_VERSION } from "../misc/migration-core.ts";
+import { trackedPythonScripts } from "./python-scripts.ts";
 
 export async function checkPythonTypes(): Promise<void> {
   if (!(await Bun.file(".venv/bin/python").exists())) {
@@ -16,7 +17,12 @@ export async function checkPythonTypes(): Promise<void> {
     "--python",
     ".venv/bin/python",
   ]);
-  await run(["bunx", "--bun", `pyright@${PYRIGHT_VERSION}`]);
+  const pyright = ["bunx", "--bun", `pyright@${PYRIGHT_VERSION}`];
+  await run(pyright);
+  // pyright finds files by extension, so Python with no extension is named.
+  // With no names it would check the whole tree again.
+  const scripts = await trackedPythonScripts();
+  if (scripts.length > 0) await run([...pyright, ...scripts]);
 }
 
 if (import.meta.main) {

@@ -15,6 +15,15 @@
     "packages/homelab/src/cdk8s/config/bazarr",
     ".venv"
   ],
+  // These run under macOS's own /usr/bin/python3, which is 3.9 (see ruff.toml).
+  // This rejects newer syntax there; standard library stubs still follow the
+  // pythonVersion above, so a newer library name is not caught.
+  "executionEnvironments": [
+    {
+      "root": "packages/dotfiles/private_dot_hermes/bin",
+      "pythonVersion": "3.9"
+    }
+  ],
   "reportUnknownMemberType": false,
   "reportUnknownArgumentType": false,
   "reportUnknownVariableType": false,

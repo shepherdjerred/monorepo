@@ -18,6 +18,7 @@ import {
   isShellcheckShebangCandidate,
 } from "../../tools/shellcheck.ts";
 import { isGoFormatCandidate } from "../../tools/golangci-fmt.ts";
+import { isPythonScript } from "../../tools/python-scripts.ts";
 import { selectSchemas } from "../prisma/check-prisma-schemas.ts";
 import {
   extensionOf,
@@ -180,18 +181,20 @@ export const TOOLS: readonly Tool[] = [
     aspect: "lint",
     types: ["python"],
     rootScript: "ruff",
-    reaches: (path, context) =>
-      ["py", "pyi"].includes(extensionOf(path) ?? "") &&
-      !context.ruffExcluded(path),
+    reaches: (path, context, firstLine) =>
+      isPythonScript(path, firstLine) ||
+      (["py", "pyi"].includes(extensionOf(path) ?? "") &&
+        !context.ruffExcluded(path)),
   },
   {
     name: "pyright",
     aspect: "lint",
     types: ["python"],
     rootScript: "pyright",
-    reaches: (path, context) =>
-      ["py", "pyi"].includes(extensionOf(path) ?? "") &&
-      !context.pyrightExcluded(path),
+    reaches: (path, context, firstLine) =>
+      isPythonScript(path, firstLine) ||
+      (["py", "pyi"].includes(extensionOf(path) ?? "") &&
+        !context.pyrightExcluded(path)),
   },
   {
     name: "oxlint",
@@ -205,9 +208,10 @@ export const TOOLS: readonly Tool[] = [
     types: ["python"],
     // `ruff format --check .` runs beside `ruff check .` in the ruff script.
     rootScript: "ruff",
-    reaches: (path, context) =>
-      ["py", "pyi"].includes(extensionOf(path) ?? "") &&
-      !context.ruffExcluded(path),
+    reaches: (path, context, firstLine) =>
+      isPythonScript(path, firstLine) ||
+      (["py", "pyi"].includes(extensionOf(path) ?? "") &&
+        !context.ruffExcluded(path)),
   },
   {
     // `golangci-lint fmt --diff` over every tracked Go file, from the root
