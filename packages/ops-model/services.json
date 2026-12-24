@@ -53,7 +53,7 @@
       "rootReleaseExclusions": { "delivery": "inactive" },
       "images": ["delivery"],
       "bootstrapImages": [],
-      "bugsinkProjects": [],
+      "bugsinkProjects": ["delivery"],
       "analyticsSites": [],
       "grafanaDashboards": [],
       "deploy": []
@@ -85,7 +85,7 @@
       "charts": [],
       "images": ["arcade"],
       "bootstrapImages": [],
-      "bugsinkProjects": [],
+      "bugsinkProjects": ["arcade"],
       "analyticsSites": ["arcade"],
       "grafanaDashboards": [],
       "deploy": [
@@ -107,7 +107,7 @@
       "charts": [],
       "images": ["scout-for-lol"],
       "bootstrapImages": [],
-      "bugsinkProjects": ["scout-for-lol", "sentinel"],
+      "bugsinkProjects": ["scout-for-lol", "sentinel", "scout-desktop-client"],
       "analyticsSites": ["scout-prod", "scout-beta", "scout-design-system"],
       "grafanaDashboards": ["scout-for-lol-durable"],
       "deploy": [
@@ -255,7 +255,7 @@
       "title": "Minecraft",
       "kind": "product",
       "package": "the-storm",
-      "aliases": [],
+      "aliases": ["the-storm"],
       "namespaces": ["minecraft-tsmc", "mc-router", "mc-sandbox"],
       "argoApps": ["minecraft-tsmc", "mc-router", "mc-sandbox"],
       "charts": ["minecraft", "minecraft-tsmc-companion"],
@@ -267,7 +267,7 @@
       },
       "images": ["the-storm-server"],
       "bootstrapImages": [],
-      "bugsinkProjects": [],
+      "bugsinkProjects": ["the-storm"],
       "analyticsSites": ["ts-mc", "ts-mc-docs", "storm-livemap"],
       "grafanaDashboards": [],
       "deploy": [
@@ -289,7 +289,7 @@
       "charts": [],
       "images": ["tracker"],
       "bootstrapImages": [],
-      "bugsinkProjects": [],
+      "bugsinkProjects": ["tracker"],
       "analyticsSites": [],
       "grafanaDashboards": [],
       "deploy": [
@@ -311,7 +311,7 @@
       "charts": [],
       "images": ["golink"],
       "bootstrapImages": [],
-      "bugsinkProjects": [],
+      "bugsinkProjects": ["golink"],
       "analyticsSites": [],
       "grafanaDashboards": [],
       "deploy": [
@@ -334,7 +334,7 @@
       "rootReleaseExclusions": { "storm-forum-beta": "inactive" },
       "images": ["storm-forum"],
       "bootstrapImages": [],
-      "bugsinkProjects": [],
+      "bugsinkProjects": ["storm-forum"],
       "analyticsSites": [],
       "grafanaDashboards": [],
       "deploy": []
@@ -350,7 +350,7 @@
       "charts": ["glitter-boys-launcher"],
       "images": ["glitter-boys-launcher"],
       "bootstrapImages": [],
-      "bugsinkProjects": [],
+      "bugsinkProjects": ["glitter-boys-launcher"],
       "analyticsSites": ["glitter-boys-launcher"],
       "grafanaDashboards": ["glitter-boys-launcher"],
       "deploy": [
@@ -483,7 +483,7 @@
       "charts": [],
       "images": ["alert-dashboard"],
       "bootstrapImages": [],
-      "bugsinkProjects": [],
+      "bugsinkProjects": ["hub"],
       "analyticsSites": [],
       "grafanaDashboards": ["alert-dashboard"],
       "deploy": [
@@ -505,7 +505,7 @@
       "charts": [],
       "images": ["storm-brain"],
       "bootstrapImages": [],
-      "bugsinkProjects": [],
+      "bugsinkProjects": ["storm-brain"],
       "analyticsSites": [],
       "grafanaDashboards": [],
       "deploy": [
@@ -633,7 +633,7 @@
       "id": "ci",
       "title": "CI (Woodpecker)",
       "kind": "platform",
-      "aliases": [],
+      "aliases": ["woodpecker"],
       "namespaces": [
         "woodpecker",
         "woodpecker-ci",
@@ -656,7 +656,7 @@
         "buildkitd"
       ],
       "bootstrapImages": [],
-      "bugsinkProjects": [],
+      "bugsinkProjects": ["woodpecker-config-extension"],
       "analyticsSites": [],
       "grafanaDashboards": ["ci-capacity-dashboard", "buildkitd-dashboard"],
       "deploy": []
@@ -680,7 +680,7 @@
       },
       "images": ["velero-plugin", "zfs-driver"],
       "bootstrapImages": [],
-      "bugsinkProjects": [],
+      "bugsinkProjects": ["velero-plugin"],
       "analyticsSites": [],
       "grafanaDashboards": ["zfs-dashboard"],
       "deploy": []
@@ -731,13 +731,13 @@
       "title": "Mail",
       "kind": "platform",
       "package": "mail",
-      "aliases": [],
+      "aliases": ["mail"],
       "namespaces": ["mail"],
       "argoApps": ["mail"],
       "charts": [],
       "images": ["mail"],
       "bootstrapImages": [],
-      "bugsinkProjects": [],
+      "bugsinkProjects": ["mail"],
       "analyticsSites": [],
       "grafanaDashboards": [],
       "deploy": [
@@ -789,7 +789,7 @@
       "charts": [],
       "images": ["flags"],
       "bootstrapImages": [],
-      "bugsinkProjects": [],
+      "bugsinkProjects": ["flags"],
       "analyticsSites": [],
       "grafanaDashboards": [],
       "deploy": [
@@ -811,7 +811,7 @@
       "charts": [],
       "images": ["storm-stats"],
       "bootstrapImages": [],
-      "bugsinkProjects": [],
+      "bugsinkProjects": ["storm-stats"],
       "analyticsSites": ["storm-stats"],
       "grafanaDashboards": [],
       "deploy": [
@@ -833,7 +833,7 @@
       "charts": [],
       "images": ["feeds"],
       "bootstrapImages": [],
-      "bugsinkProjects": [],
+      "bugsinkProjects": ["feeds"],
       "analyticsSites": ["feeds"],
       "grafanaDashboards": [],
       "deploy": [
@@ -856,7 +856,7 @@
       "rootReleaseExclusions": { "charts-bootstrap": "inactive" },
       "images": ["charts"],
       "bootstrapImages": [],
-      "bugsinkProjects": [],
+      "bugsinkProjects": ["charts"],
       "analyticsSites": [],
       "grafanaDashboards": [],
       "deploy": [
@@ -878,7 +878,7 @@
       "charts": [],
       "images": ["ci-cache"],
       "bootstrapImages": [],
-      "bugsinkProjects": [],
+      "bugsinkProjects": ["ci-cache"],
       "analyticsSites": [],
       "grafanaDashboards": [],
       "deploy": [
@@ -922,7 +922,7 @@
       "charts": [],
       "images": ["artifacts"],
       "bootstrapImages": [],
-      "bugsinkProjects": [],
+      "bugsinkProjects": ["artifacts"],
       "analyticsSites": [],
       "grafanaDashboards": [],
       "deploy": [
@@ -944,7 +944,7 @@
       "charts": [],
       "images": ["experiments"],
       "bootstrapImages": [],
-      "bugsinkProjects": [],
+      "bugsinkProjects": ["experiments"],
       "analyticsSites": [],
       "grafanaDashboards": [],
       "deploy": [
@@ -966,7 +966,7 @@
       "charts": [],
       "images": ["analytics"],
       "bootstrapImages": [],
-      "bugsinkProjects": [],
+      "bugsinkProjects": ["analytics"],
       "analyticsSites": [],
       "grafanaDashboards": [],
       "deploy": [
@@ -988,7 +988,7 @@
       "charts": [],
       "images": ["test-engine"],
       "bootstrapImages": [],
-      "bugsinkProjects": [],
+      "bugsinkProjects": ["test-engine"],
       "analyticsSites": [],
       "grafanaDashboards": [],
       "deploy": [
@@ -1010,7 +1010,7 @@
       "charts": [],
       "images": ["agents"],
       "bootstrapImages": [],
-      "bugsinkProjects": [],
+      "bugsinkProjects": ["agents"],
       "analyticsSites": [],
       "grafanaDashboards": [],
       "deploy": [
@@ -1032,7 +1032,7 @@
       "charts": [],
       "images": ["storm-account"],
       "bootstrapImages": [],
-      "bugsinkProjects": [],
+      "bugsinkProjects": ["storm-account"],
       "analyticsSites": ["storm-account"],
       "grafanaDashboards": [],
       "deploy": [

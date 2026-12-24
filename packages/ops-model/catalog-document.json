@@ -68,7 +68,7 @@
       "title": "Minecraft",
       "kind": "product",
       "package": "the-storm",
-      "aliases": []
+      "aliases": ["the-storm"]
     },
     {
       "id": "tracker",
@@ -202,7 +202,7 @@
       "title": "Mail",
       "kind": "platform",
       "package": "mail",
-      "aliases": []
+      "aliases": ["mail"]
     },
     {
       "id": "platform-services",
@@ -349,7 +349,7 @@
         "aliases": [],
         "namespaces": ["delivery"],
         "argoApps": ["delivery"],
-        "bugsinkProjects": [],
+        "bugsinkProjects": ["delivery"],
         "analyticsSites": [],
         "grafanaDashboards": []
       },
@@ -414,7 +414,7 @@
         "aliases": [],
         "namespaces": ["arcade"],
         "argoApps": ["arcade"],
-        "bugsinkProjects": [],
+        "bugsinkProjects": ["arcade"],
         "analyticsSites": ["arcade"],
         "grafanaDashboards": []
       },
@@ -462,7 +462,11 @@
         "aliases": [],
         "namespaces": ["scout-beta", "scout-prod"],
         "argoApps": ["scout-beta", "scout-prod"],
-        "bugsinkProjects": ["scout-for-lol", "sentinel"],
+        "bugsinkProjects": [
+          "scout-for-lol",
+          "sentinel",
+          "scout-desktop-client"
+        ],
         "analyticsSites": ["scout-prod", "scout-beta", "scout-design-system"],
         "grafanaDashboards": ["scout-for-lol-durable"]
       },
@@ -1009,7 +1013,7 @@
         "aliases": [],
         "namespaces": ["minecraft-tsmc", "mc-router", "mc-sandbox"],
         "argoApps": ["minecraft-tsmc", "mc-router", "mc-sandbox"],
-        "bugsinkProjects": [],
+        "bugsinkProjects": ["the-storm"],
         "analyticsSites": ["ts-mc", "ts-mc-docs", "storm-livemap"],
         "grafanaDashboards": []
       },
@@ -1073,7 +1077,7 @@
         "aliases": [],
         "namespaces": ["tracker"],
         "argoApps": ["tracker"],
-        "bugsinkProjects": [],
+        "bugsinkProjects": ["tracker"],
         "analyticsSites": [],
         "grafanaDashboards": []
       },
@@ -1117,7 +1121,7 @@
         "aliases": [],
         "namespaces": ["storm-forum"],
         "argoApps": ["storm-forum"],
-        "bugsinkProjects": [],
+        "bugsinkProjects": ["storm-forum"],
         "analyticsSites": [],
         "grafanaDashboards": []
       },
@@ -1150,7 +1154,7 @@
         "aliases": [],
         "namespaces": ["glitter-boys-launcher"],
         "argoApps": ["glitter-boys-launcher"],
-        "bugsinkProjects": [],
+        "bugsinkProjects": ["glitter-boys-launcher"],
         "analyticsSites": ["glitter-boys-launcher"],
         "grafanaDashboards": ["glitter-boys-launcher"]
       },
@@ -1449,7 +1453,7 @@
         "aliases": [],
         "namespaces": ["alert-dashboard"],
         "argoApps": ["alert-dashboard"],
-        "bugsinkProjects": [],
+        "bugsinkProjects": ["hub"],
         "analyticsSites": [],
         "grafanaDashboards": ["alert-dashboard"]
       },
@@ -1485,7 +1489,7 @@
         "aliases": [],
         "namespaces": ["storm-brain"],
         "argoApps": ["storm-brain"],
-        "bugsinkProjects": [],
+        "bugsinkProjects": ["storm-brain"],
         "analyticsSites": [],
         "grafanaDashboards": []
       },
@@ -1543,7 +1547,7 @@
         "aliases": [],
         "namespaces": ["golink"],
         "argoApps": ["golink"],
-        "bugsinkProjects": [],
+        "bugsinkProjects": ["golink"],
         "analyticsSites": [],
         "grafanaDashboards": []
       },
@@ -2394,10 +2398,10 @@
       ],
       "ops": {
         "kind": "platform",
-        "aliases": [],
+        "aliases": ["woodpecker"],
         "namespaces": ["woodpecker", "woodpecker-ci"],
         "argoApps": ["woodpecker"],
-        "bugsinkProjects": [],
+        "bugsinkProjects": ["woodpecker-config-extension"],
         "analyticsSites": [],
         "grafanaDashboards": ["ci-capacity-dashboard"]
       }
@@ -2620,7 +2624,7 @@
         "aliases": [],
         "namespaces": ["velero"],
         "argoApps": ["velero"],
-        "bugsinkProjects": [],
+        "bugsinkProjects": ["velero-plugin"],
         "analyticsSites": [],
         "grafanaDashboards": []
       },
@@ -2836,7 +2840,7 @@
         "aliases": [],
         "namespaces": ["mail"],
         "argoApps": ["mail"],
-        "bugsinkProjects": [],
+        "bugsinkProjects": ["mail"],
         "analyticsSites": [],
         "grafanaDashboards": []
       },
@@ -2980,7 +2984,7 @@
         "aliases": [],
         "namespaces": ["flags"],
         "argoApps": ["flags"],
-        "bugsinkProjects": [],
+        "bugsinkProjects": ["flags"],
         "analyticsSites": [],
         "grafanaDashboards": []
       },
@@ -3016,7 +3020,7 @@
         "aliases": [],
         "namespaces": ["storm-stats"],
         "argoApps": ["storm-stats"],
-        "bugsinkProjects": [],
+        "bugsinkProjects": ["storm-stats"],
         "analyticsSites": ["storm-stats"],
         "grafanaDashboards": []
       },
@@ -3052,7 +3056,7 @@
         "aliases": [],
         "namespaces": ["feeds"],
         "argoApps": ["feeds"],
-        "bugsinkProjects": [],
+        "bugsinkProjects": ["feeds"],
         "analyticsSites": ["feeds"],
         "grafanaDashboards": []
       },
@@ -3092,7 +3096,7 @@
         "aliases": [],
         "namespaces": ["charts"],
         "argoApps": ["charts"],
-        "bugsinkProjects": [],
+        "bugsinkProjects": ["charts"],
         "analyticsSites": [],
         "grafanaDashboards": []
       },
@@ -3132,7 +3136,7 @@
         "aliases": [],
         "namespaces": ["ci-cache"],
         "argoApps": ["ci-cache"],
-        "bugsinkProjects": [],
+        "bugsinkProjects": ["ci-cache"],
         "analyticsSites": [],
         "grafanaDashboards": []
       },
@@ -3204,7 +3208,7 @@
         "aliases": [],
         "namespaces": ["artifacts"],
         "argoApps": ["artifacts"],
-        "bugsinkProjects": [],
+        "bugsinkProjects": ["artifacts"],
         "analyticsSites": [],
         "grafanaDashboards": []
       },
@@ -3240,7 +3244,7 @@
         "aliases": [],
         "namespaces": ["experiments"],
         "argoApps": ["experiments"],
-        "bugsinkProjects": [],
+        "bugsinkProjects": ["experiments"],
         "analyticsSites": [],
         "grafanaDashboards": []
       },
@@ -3276,7 +3280,7 @@
         "aliases": [],
         "namespaces": ["analytics"],
         "argoApps": ["analytics"],
-        "bugsinkProjects": [],
+        "bugsinkProjects": ["analytics"],
         "analyticsSites": [],
         "grafanaDashboards": []
       },
@@ -3312,7 +3316,7 @@
         "aliases": [],
         "namespaces": ["test-engine"],
         "argoApps": ["test-engine"],
-        "bugsinkProjects": [],
+        "bugsinkProjects": ["test-engine"],
         "analyticsSites": [],
         "grafanaDashboards": []
       },
@@ -3348,7 +3352,7 @@
         "aliases": [],
         "namespaces": ["agents"],
         "argoApps": ["agents"],
-        "bugsinkProjects": [],
+        "bugsinkProjects": ["agents"],
         "analyticsSites": [],
         "grafanaDashboards": []
       },
@@ -3384,7 +3388,7 @@
         "aliases": [],
         "namespaces": ["storm-account"],
         "argoApps": ["storm-account"],
-        "bugsinkProjects": [],
+        "bugsinkProjects": ["storm-account"],
         "analyticsSites": ["storm-account"],
         "grafanaDashboards": []
       },
