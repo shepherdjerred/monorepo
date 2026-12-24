@@ -80,6 +80,28 @@ function SeverityLevelSelect({
   );
 }
 
+/** Why creating failed, or that it is still running. */
+function CreateStatus({
+  error,
+  isPending,
+}: {
+  readonly error: { readonly message: string } | null;
+  readonly isPending: boolean;
+}): React.JSX.Element | null {
+  if (isPending) {
+    return (
+      <Banner severity="info" role="status">
+        Creating…
+      </Banner>
+    );
+  }
+  return error === null ? null : (
+    <Banner severity="error" role="alert">
+      {error.message}
+    </Banner>
+  );
+}
+
 function QuickCreateIssueBody({
   draft,
 }: {
@@ -158,11 +180,7 @@ function QuickCreateIssueBody({
     return (
       <form className="trk-form" onSubmit={handleSubmit} noValidate>
         <p className="trk-form-note">Fields marked * are required.</p>
-        {createMutation.error === null ? null : (
-          <Banner severity="error" role="alert">
-            {createMutation.error.message}
-          </Banner>
-        )}
+        <CreateStatus {...createMutation} />
         <div>
           <label className="trk-field-label" htmlFor={titleId}>
             Title <span aria-hidden="true">*</span>
@@ -314,7 +332,7 @@ function QuickCreateIssueBody({
  * issue") or from Home, Alert detail, Incident detail, and Service detail.
  */
 export function QuickCreateIssueDialog(): React.JSX.Element {
-  const { open, session, draft } = useQuickCreateIssueState();
+  const { open, session, draft, busy } = useQuickCreateIssueState();
   return (
     <Dialog
       title="Create Tracker issue"
@@ -324,6 +342,7 @@ export function QuickCreateIssueDialog(): React.JSX.Element {
           : `Linked context: ${draft.contextLabel}`
       }
       open={open}
+      closeDisabled={busy}
       onOpenChange={(nextOpen) => {
         if (!nextOpen) closeQuickCreateIssue();
       }}

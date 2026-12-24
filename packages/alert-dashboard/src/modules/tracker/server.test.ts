@@ -233,3 +233,33 @@ describe("Hub Tracker Triage BFF (/api/tracker/trpc + /readyz/tracker)", () => {
     expect(conflictRes.status).toBe(409);
   });
 });
+
+describe("a Tracker create that is not answered", () => {
+  test("says to look for the issue when Tracker does not answer a create", async () => {
+    const app = new Hono();
+    mountModules(app, [
+      createTrackerServerModule({
+        origin: "http://tracker.internal:7351",
+        verifyOperator: () =>
+          Promise.resolve({ login: "jerred", displayName: null }),
+        timeoutMs: 20,
+        fetch: (_input, init) =>
+          new Promise<Response>((_resolve, reject) => {
+            init?.signal?.addEventListener("abort", () => {
+              reject(new DOMException("timed out", "TimeoutError"));
+            });
+          }),
+      }),
+    ]);
+
+    const response = await app.request("/api/tracker/trpc/issues.create", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ teamKey: "AI", title: "Fix alert noise" }),
+    });
+    expect(response.status).toBe(503);
+    expect(await response.text()).toContain(
+      "Look for the issue in Tracker before you try again.",
+    );
+  });
+});

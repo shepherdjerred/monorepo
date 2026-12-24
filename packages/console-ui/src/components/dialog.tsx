@@ -29,6 +29,12 @@ export type DialogProps = {
   /** Controlled open state; omit both to let `trigger` open it. */
   readonly open?: boolean;
   readonly onOpenChange?: (open: boolean) => void;
+  /**
+   * While set, the viewer cannot close the dialog: the title row's close
+   * button is disabled, and Escape, an outside click and `DialogClose` do
+   * nothing. The app can still close a controlled dialog through `open`.
+   */
+  readonly closeDisabled?: boolean;
   /** An element that opens the dialog, e.g. `<Button>Delete</Button>`. */
   readonly trigger?: ReactElement;
   /**
@@ -63,6 +69,14 @@ export function closingFocus(
   return opener instanceof HTMLElement && opener.isConnected ? opener : true;
 }
 
+/** Cancels every request to close; opening still reaches the caller. */
+function refuseClose(onOpenChange: DialogProps["onOpenChange"]) {
+  return (next: boolean, details: { cancel: () => void }): void => {
+    if (next) onOpenChange?.(next);
+    else details.cancel();
+  };
+}
+
 /**
  * A modal dialog (Base UI): backdrop, a 15px title row with a close button,
  * the body, and actions. Focus is trapped while open and returns to the
@@ -77,6 +91,7 @@ export function Dialog({
   size = "md",
   open,
   onOpenChange,
+  closeDisabled = false,
   trigger,
   finalFocus,
   children,
@@ -89,7 +104,10 @@ export function Dialog({
     if (open === true) opener.current = document.activeElement;
   }, [open]);
   return (
-    <DialogPrimitive.Root {...openStateProps(open, onOpenChange)}>
+    <DialogPrimitive.Root
+      {...openStateProps(open, onOpenChange)}
+      {...(closeDisabled ? { onOpenChange: refuseClose(onOpenChange) } : {})}
+    >
       {trigger === undefined ? null : (
         <DialogPrimitive.Trigger render={trigger} />
       )}
@@ -113,7 +131,11 @@ export function Dialog({
             <DialogPrimitive.Title className="ui-dialog-title">
               {title}
             </DialogPrimitive.Title>
-            <DialogPrimitive.Close className="ui-icon-btn" aria-label="Close">
+            <DialogPrimitive.Close
+              className="ui-icon-btn"
+              aria-label="Close"
+              disabled={closeDisabled}
+            >
               <CloseIcon aria-hidden="true" />
             </DialogPrimitive.Close>
           </div>

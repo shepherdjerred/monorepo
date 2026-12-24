@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 
 import {
   DESKTOP,
@@ -137,9 +137,16 @@ test("Take on an unowned, eligible incident makes the viewer commander", async (
  * Creation is answered in the browser: the fixture server is shared, and a new
  * triage issue there would lengthen Home while other specs measure it.
  */
-async function createLinkedIssue(page: Page, identifier: string) {
-  await page.route("**/issues.create", (route) =>
-    route.fulfill({
+async function createLinkedIssue(
+  page: Page,
+  identifier: string,
+  whileCreating?: (dialog: Locator) => Promise<void>,
+) {
+  const { promise: mayAnswer, resolve: answer } =
+    Promise.withResolvers<undefined>();
+  await page.route("**/issues.create", async (route) => {
+    await mayAnswer;
+    await route.fulfill({
       json: {
         result: {
           data: {
@@ -152,20 +159,27 @@ async function createLinkedIssue(page: Page, identifier: string) {
           },
         },
       },
-    }),
-  );
+    });
+  });
   await page.setViewportSize(DESKTOP);
   await gotoLoadedPage(page, "/incidents/INC-1");
   await page.getByRole("button", { name: "Create linked issue" }).click();
   const dialog = page.getByRole("dialog", { name: "Create Tracker issue" });
   await dialog.getByRole("button", { name: "Create issue" }).click();
+  await whileCreating?.(dialog);
+  answer(undefined);
   return dialog;
 }
 
 test("an issue created from an incident is linked to it and opens in Tracker", async ({
   page,
 }) => {
-  const dialog = await createLinkedIssue(page, "AI-970");
+  const dialog = await createLinkedIssue(page, "AI-970", async (pending) => {
+    await expect(
+      pending.getByRole("status").filter({ hasText: "Creating…" }),
+    ).toBeVisible();
+    await expect(pending.getByRole("button", { name: "Close" })).toBeDisabled();
+  });
   await expect(dialog.getByText("Created AI-970: ")).toBeVisible();
   await dialog.getByRole("button", { name: "Done" }).click();
   // It fades out, and half-faded text fails the contrast check below.
@@ -214,6 +228,7 @@ test("a failed link stays on screen and is tried again without a second issue", 
     dialog.getByText("Linking AI-971 to Incident INC-1…"),
   ).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Done" })).toBeDisabled();
+  await expect(dialog.getByRole("button", { name: "Close" })).toBeDisabled();
   await page.keyboard.press("Escape");
   failFirstLink(undefined);
   await expect(dialog.getByRole("alert")).toContainText(

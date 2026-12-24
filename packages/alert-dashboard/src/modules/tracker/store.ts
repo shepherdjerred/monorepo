@@ -56,6 +56,9 @@ function setBusy(busy: boolean): void {
   emit();
 }
 
+/** A held request that got no answer in time, so it may still have worked. */
+export class LateAnswerError extends Error {}
+
 /**
  * Keeps the dialog open until `work` settles, so closing it cannot hide a
  * failure. Fails with `lateMessage` when there is no answer in time, so an
@@ -72,7 +75,7 @@ export async function holdQuickCreateOpen<T>(
       work,
       new Promise<never>((_resolve, reject) => {
         timer = setTimeout(() => {
-          reject(new Error(lateMessage));
+          reject(new LateAnswerError(lateMessage));
         }, HOLD_LIMIT_MS);
       }),
     ]);

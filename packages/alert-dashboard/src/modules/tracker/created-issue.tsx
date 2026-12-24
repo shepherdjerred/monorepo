@@ -6,6 +6,7 @@ import type { TrackerIssue } from "./contract.ts";
 import {
   closeQuickCreateIssue,
   holdQuickCreateOpen,
+  LateAnswerError,
   type QuickCreateDraft,
 } from "./store.ts";
 
@@ -53,6 +54,10 @@ function LinkNotice({
     );
   }
   if (link.error !== null) {
+    const outcome =
+      link.error instanceof LateAnswerError
+        ? "may not be linked"
+        : "was not linked";
     return (
       <Banner
         severity="warning"
@@ -63,7 +68,7 @@ function LinkNotice({
           </Button>
         }
       >
-        {`${identifier} was not linked to ${contextLabel}: ${link.error.message}`}
+        {`${identifier} ${outcome} to ${contextLabel}: ${link.error.message}`}
       </Banner>
     );
   }
