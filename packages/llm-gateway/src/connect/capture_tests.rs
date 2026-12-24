@@ -1,4 +1,5 @@
 use super::capture::{BodyCapture, Shared, finish};
+use crate::body_scan::MAX_FIELD_BYTES;
 use crate::parsers::{HttpExchange, ParsedExchange, parse_http_exchange};
 use chrono::Utc;
 use flate2::Compression;
@@ -9,6 +10,8 @@ use std::io::Write;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 const LIMIT: usize = 512;
+const BLOCK: usize = 64 * 1024;
+const DECODED: usize = 32 * 1024 * 1024;
 
 fn headers(pairs: &[(&str, &str)]) -> HashMap<String, String> {
     pairs
@@ -209,4 +212,91 @@ fn a_long_body_without_accounting_fields_is_only_cut() {
     let long = json!({ "text": padding() }).to_string();
     let kept = captured(&headers(&[]), long.as_bytes(), 50);
     assert_eq!(Some(kept.as_slice()), long.as_bytes().get(..LIMIT));
+}
+
+/// Compress `head`, then `filler` until the body is `DECODED` bytes long, then `tail`.
+fn bomb(head: &str, filler: &str, tail: &str) -> std::io::Result<Vec<u8>> {
+    let block = filler.repeat(BLOCK / filler.len());
+    let mut encoder = GzEncoder::new(Vec::new(), Compression::default());
+    encoder.write_all(head.as_bytes())?;
+    for _ in 0..DECODED / BLOCK {
+        encoder.write_all(block.as_bytes())?;
+    }
+    encoder.write_all(tail.as_bytes())?;
+    encoder.finish()
+}
+
+/// Feed a compressed body in small pieces; return the most heap it held, and what it kept.
+fn peak(content_type: &str, body: &[u8]) -> (usize, String) {
+    let headers = headers(&[("content-encoding", "gzip"), ("content-type", content_type)]);
+    let capture = BodyCapture::new(&headers, LIMIT);
+    let mut most = 0;
+    for piece in body.chunks(64) {
+        if let Ok(mut capture) = capture.lock() {
+            capture.read(piece);
+            most = most.max(capture.heap_bytes());
+        }
+    }
+    let kept = String::from_utf8_lossy(&finish(&capture)).into_owned();
+    (most, kept)
+}
+
+#[test]
+fn a_highly_compressed_body_uses_little_memory() -> TestResult {
+    let end = r#""usage":{"input_tokens":7}}"#;
+    let cases = [
+        ("a long skipped string", r#"{"text":""#, "a", r#"","#),
+        ("a long kept field", r#"{"model":""#, "a", r#"","#),
+        ("a long key", r#"{""#, "a", r#"":1,"#),
+        ("a long number", r#"{"duration":"#, "1", ","),
+        (
+            "many values in a kept field",
+            r#"{"rate_limits":["#,
+            "[0],",
+            "0],",
+        ),
+        ("many skipped fields", "{", r#""text":"a","#, ""),
+    ];
+    for (name, head, filler, tail) in cases {
+        let body = bomb(head, filler, &format!("{tail}{end}"))?;
+        assert!(body.len() * 100 < DECODED, "{name}: {}", body.len());
+        let (most, kept) = peak("application/json", &body);
+        assert!(most < 512 * 1024, "{name}: {most} bytes");
+        assert!(kept.contains(r#""input_tokens":7"#), "{name}: {kept}");
+    }
+    let (most, _) = peak("application/json", &bomb("", "[", "")?);
+    assert!(most < 512 * 1024, "deep nesting: {most} bytes");
+    Ok(())
+}
+
+/// The most a body can make the capture hold: every field of every kind of event, each as large as
+/// is kept, and of the shape that grows most when parsed.
+#[test]
+fn a_body_of_large_accounting_fields_has_a_fixed_limit() -> TestResult {
+    let dense = format!("[{}[0]]", "[0],".repeat(MAX_FIELD_BYTES / 4 - 2));
+    let object = |keys: &[&str]| {
+        let fields: Vec<_> = keys
+            .iter()
+            .map(|key| format!(r#""{key}":{dense}"#))
+            .collect();
+        fields.join(",")
+    };
+    let shared = [
+        "usage",
+        "usageMetadata",
+        "model",
+        "modelVersion",
+        "service_tier",
+    ];
+    let root = object(&[&shared[..], &["x_groq", "duration", "rate_limits"]].concat());
+    let nested = object(&shared);
+    let mut events = String::new();
+    for kind in 0..20 {
+        events.push_str(&format!(
+            "data: {{\"type\":\"{kind}\",{root},\"response\":{{{nested}}},\"message\":{{{nested}}}}}\n\n"
+        ));
+    }
+    let (most, _) = peak("text/event-stream", &gzip(events.as_bytes())?);
+    assert!(most < 48 * 1024 * 1024, "{most} bytes");
+    Ok(())
 }

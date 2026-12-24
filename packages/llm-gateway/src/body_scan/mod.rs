@@ -5,6 +5,8 @@ pub(crate) mod value_memory;
 
 pub(crate) use json::Document;
 use json::JsonScanner;
+#[cfg(test)]
+pub(crate) use json::{MAX_FIELD_BYTES, map_heap_bytes};
 use memchr::memchr;
 
 const SSE_DATA_FIELD: &[u8] = b"data:";
@@ -49,6 +51,11 @@ impl BodyScanner {
             framing,
             scanner: JsonScanner::default(),
         }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn heap_bytes(&self) -> usize {
+        self.scanner.heap_bytes()
     }
 
     pub(crate) const fn is_stream(&self) -> bool {

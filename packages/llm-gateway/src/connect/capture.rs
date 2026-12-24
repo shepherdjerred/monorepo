@@ -13,7 +13,7 @@ use std::task::{Context, Poll};
 
 const GZIP_MAGIC: u8 = 0x1f;
 /// Kinds of event kept from beyond the limit. Providers use fewer than five that carry usage.
-const MAX_LATER_EVENTS: usize = 16;
+const MAX_LATER_EVENTS: usize = 8;
 
 /// The start of a decoded body, and the accounting fields of whatever follows it.
 ///
@@ -167,6 +167,23 @@ impl BodyCapture {
                 }
             }
         }
+    }
+
+    /// Heap this capture has in use, besides the decompressor's fixed buffers.
+    #[cfg(test)]
+    pub(super) fn heap_bytes(&self) -> usize {
+        let digest = match &self.0 {
+            Reader::Off => return 0,
+            Reader::Waiting(digest) | Reader::Plain(digest) => digest,
+            Reader::Gzip(decoder) => decoder.get_ref(),
+        };
+        digest.start.capacity()
+            + digest.scanner.as_ref().map_or(0, BodyScanner::heap_bytes)
+            + digest
+                .later
+                .iter()
+                .map(crate::body_scan::map_heap_bytes)
+                .sum::<usize>()
     }
 
     pub(super) fn finish(&mut self) -> Vec<u8> {
