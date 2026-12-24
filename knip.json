@@ -561,6 +561,8 @@
       "project": ["scripts/**/*.ts"]
     },
     "packages/facet-protocol": {
+      // check-architecture loads this config by filename from the package root.
+      "entry": ["architecture.config.ts"],
       "ignoreBinaries": ["typeshare"]
     },
     // The sync server is consumed by path, not by import: the integration tests

@@ -9,17 +9,62 @@ import {
   effectiveCivilDay,
   isValidCivilDay,
   taskCompletion,
+  type TaskCompletion,
 } from "./recurrence/index.ts";
 import { type JsonSchema, validateAgainstSchema } from "./schema-validator.ts";
 
-describe("conformance vector schema validation", () => {
-  const schema = conformanceSchema as JsonSchema;
+type NextOccurrenceVector = (typeof recurrenceVectors.next_occurrence)[number];
 
-  const files: ReadonlyArray<{
+function text(value: unknown): string | undefined {
+  return typeof value === "string" ? value : undefined;
+}
+
+/** Narrows the optional vector fields the JSON module type only partly knows. */
+function optionalInput(input: NextOccurrenceVector["input"]) {
+  const basis =
+    "basis" in input &&
+    (input.basis === "Scheduled" || input.basis === "Completion")
+      ? input.basis
+      : undefined;
+  const completedAt =
+    "completed_at" in input ? text(input.completed_at) : undefined;
+  return {
+    dueDate: "due_date" in input ? text(input.due_date) : undefined,
+    dueDatetime: "due_datetime" in input ? text(input.due_datetime) : undefined,
+    dueTimezone: "due_timezone" in input ? text(input.due_timezone) : undefined,
+    basis,
+    completedAt: completedAt === undefined ? undefined : new Date(completedAt),
+  } as const;
+}
+
+function expectCompletion(
+  completion: TaskCompletion,
+  expected: NextOccurrenceVector["expected"],
+): void {
+  if (expected.ended) {
+    expect(completion.kind).toBe("completed");
+    return;
+  }
+  expect(completion.kind).toBe("advanced");
+  if (
+    completion.kind === "advanced" &&
+    "expected_due_date" in expected &&
+    expected.expected_due_date !== null
+  ) {
+    expect(completion.dueDate?.toISOString().slice(0, 10)).toBe(
+      expected.expected_due_date,
+    );
+  }
+}
+
+describe("conformance vector schema validation", () => {
+  const schema: JsonSchema = conformanceSchema;
+
+  const files: readonly {
     readonly name: string;
     readonly def: string;
     readonly doc: unknown;
-  }> = [
+  }[] = [
     {
       name: "capture.vectors.json",
       def: "captureVectors",
@@ -89,27 +134,8 @@ describe("recurrence conformance vectors", () => {
   test.each(recurrenceVectors.next_occurrence)(
     "next_occurrence: $id",
     ({ input, expected }) => {
-      const dueDate =
-        "due_date" in input && typeof input.due_date === "string"
-          ? input.due_date
-          : undefined;
-      const dueDatetime =
-        "due_datetime" in input && typeof input.due_datetime === "string"
-          ? input.due_datetime
-          : undefined;
-      const dueTimezone =
-        "due_timezone" in input && typeof input.due_timezone === "string"
-          ? input.due_timezone
-          : undefined;
-      const basis =
-        "basis" in input &&
-        (input.basis === "Scheduled" || input.basis === "Completion")
-          ? input.basis
-          : undefined;
-      const completedAt =
-        "completed_at" in input && typeof input.completed_at === "string"
-          ? new Date(input.completed_at)
-          : undefined;
+      const { dueDate, dueDatetime, dueTimezone, basis, completedAt } =
+        optionalInput(input);
 
       const result = computeNextOccurrence({
         rule: input.rule,
@@ -131,31 +157,20 @@ describe("recurrence conformance vectors", () => {
       }
 
       if (completedAt !== undefined) {
-        const completion = taskCompletion(
-          {
-            is_recurring: true,
-            recurrence_rule: input.rule,
-            due_date: dueDate,
-            due_datetime: dueDatetime,
-            due_timezone: dueTimezone,
-            recurrence_basis: basis,
-          },
-          completedAt,
+        expectCompletion(
+          taskCompletion(
+            {
+              is_recurring: true,
+              recurrence_rule: input.rule,
+              due_date: dueDate,
+              due_datetime: dueDatetime,
+              due_timezone: dueTimezone,
+              recurrence_basis: basis,
+            },
+            completedAt,
+          ),
+          expected,
         );
-        if (expected.ended) {
-          expect(completion.kind).toBe("completed");
-        } else {
-          expect(completion.kind).toBe("advanced");
-          if (
-            completion.kind === "advanced" &&
-            "expected_due_date" in expected &&
-            expected.expected_due_date !== null
-          ) {
-            expect(completion.dueDate?.toISOString().slice(0, 10)).toBe(
-              expected.expected_due_date,
-            );
-          }
-        }
       }
     },
   );

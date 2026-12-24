@@ -30,8 +30,8 @@ function contrastRatio(foregroundHex: string, backgroundHex: string): number {
 }
 
 describe("presentation contract schema validation", () => {
-  const pSchema = presentationSchema as JsonSchema;
-  const fSchema = feedbackSchema as JsonSchema;
+  const pSchema: JsonSchema = presentationSchema;
+  const fSchema: JsonSchema = feedbackSchema;
 
   test("tokens.json conforms to presentation.schema.json root and $defs.tokens", () => {
     expect(validateAgainstSchema(tokens, pSchema, pSchema)).toEqual([]);
@@ -108,238 +108,210 @@ describe("presentation contract schema validation", () => {
   });
 });
 
+const lightPairs: readonly (readonly [string, string, string])[] = [
+  [
+    "light text on canvas",
+    palette.light.surfaces.text,
+    palette.light.surfaces.canvas,
+  ],
+  [
+    "light text on sidebar",
+    palette.light.surfaces.text,
+    palette.light.surfaces.sidebar,
+  ],
+  [
+    "light textSecondary on canvas",
+    palette.light.surfaces.textSecondary,
+    palette.light.surfaces.canvas,
+  ],
+  [
+    "light textSecondary on sidebar",
+    palette.light.surfaces.textSecondary,
+    palette.light.surfaces.sidebar,
+  ],
+  [
+    "light textTertiary on canvas",
+    palette.light.surfaces.textTertiary,
+    palette.light.surfaces.canvas,
+  ],
+  [
+    "light textTertiary on sidebar",
+    palette.light.surfaces.textTertiary,
+    palette.light.surfaces.sidebar,
+  ],
+  ["light brand on canvas", palette.light.brand, palette.light.surfaces.canvas],
+  [
+    "light brand on sidebar",
+    palette.light.brand,
+    palette.light.surfaces.sidebar,
+  ],
+  ["light brand on brandPill", palette.light.brand, palette.light.brandPill],
+  ["light white on brandAction", "#FFFFFF", palette.light.brandAction],
+  [
+    "light white on brandActionHover",
+    "#FFFFFF",
+    palette.light.brandActionHover,
+  ],
+  [
+    "light success on canvas",
+    palette.light.semantic.success,
+    palette.light.surfaces.canvas,
+  ],
+  [
+    "light warning on canvas",
+    palette.light.semantic.warning,
+    palette.light.surfaces.canvas,
+  ],
+  [
+    "light error on canvas",
+    palette.light.semantic.error,
+    palette.light.surfaces.canvas,
+  ],
+  [
+    "light p1 on canvas",
+    palette.light.priority.p1,
+    palette.light.surfaces.canvas,
+  ],
+  [
+    "light p2 on canvas",
+    palette.light.priority.p2,
+    palette.light.surfaces.canvas,
+  ],
+  [
+    "light p3 on canvas",
+    palette.light.priority.p3,
+    palette.light.surfaces.canvas,
+  ],
+  [
+    "light p4 on canvas",
+    palette.light.priority.p4,
+    palette.light.surfaces.canvas,
+  ],
+  [
+    "light overdue on canvas",
+    palette.light.dueDate.overdue,
+    palette.light.surfaces.canvas,
+  ],
+  [
+    "light today on canvas",
+    palette.light.dueDate.today,
+    palette.light.surfaces.canvas,
+  ],
+  [
+    "light tomorrow on canvas",
+    palette.light.dueDate.tomorrow,
+    palette.light.surfaces.canvas,
+  ],
+  [
+    "light thisWeek on canvas",
+    palette.light.dueDate.thisWeek,
+    palette.light.surfaces.canvas,
+  ],
+  [
+    "light later on canvas",
+    palette.light.dueDate.later,
+    palette.light.surfaces.canvas,
+  ],
+];
+
+const darkPairs: readonly (readonly [string, string, string])[] = [
+  [
+    "dark text on canvas",
+    palette.dark.surfaces.text,
+    palette.dark.surfaces.canvas,
+  ],
+  [
+    "dark text on sidebar",
+    palette.dark.surfaces.text,
+    palette.dark.surfaces.sidebar,
+  ],
+  [
+    "dark text on elevated",
+    palette.dark.surfaces.text,
+    palette.dark.surfaces.elevated,
+  ],
+  [
+    "dark textSecondary on canvas",
+    palette.dark.surfaces.textSecondary,
+    palette.dark.surfaces.canvas,
+  ],
+  [
+    "dark textSecondary on sidebar",
+    palette.dark.surfaces.textSecondary,
+    palette.dark.surfaces.sidebar,
+  ],
+  [
+    "dark textSecondary on elevated",
+    palette.dark.surfaces.textSecondary,
+    palette.dark.surfaces.elevated,
+  ],
+  [
+    "dark textTertiary on canvas",
+    palette.dark.surfaces.textTertiary,
+    palette.dark.surfaces.canvas,
+  ],
+  [
+    "dark textTertiary on sidebar",
+    palette.dark.surfaces.textTertiary,
+    palette.dark.surfaces.sidebar,
+  ],
+  [
+    "dark textTertiary on elevated",
+    palette.dark.surfaces.textTertiary,
+    palette.dark.surfaces.elevated,
+  ],
+  ["dark brand on canvas", palette.dark.brand, palette.dark.surfaces.canvas],
+  ["dark brand on sidebar", palette.dark.brand, palette.dark.surfaces.sidebar],
+  ["dark brand on brandPill", palette.dark.brand, palette.dark.brandPill],
+  ["dark white on brandAction", "#FFFFFF", palette.dark.brandAction],
+  ["dark white on brandActionHover", "#FFFFFF", palette.dark.brandActionHover],
+  [
+    "dark success on canvas",
+    palette.dark.semantic.success,
+    palette.dark.surfaces.canvas,
+  ],
+  [
+    "dark warning on canvas",
+    palette.dark.semantic.warning,
+    palette.dark.surfaces.canvas,
+  ],
+  [
+    "dark error on canvas",
+    palette.dark.semantic.error,
+    palette.dark.surfaces.canvas,
+  ],
+  ["dark p1 on canvas", palette.dark.priority.p1, palette.dark.surfaces.canvas],
+  ["dark p2 on canvas", palette.dark.priority.p2, palette.dark.surfaces.canvas],
+  ["dark p3 on canvas", palette.dark.priority.p3, palette.dark.surfaces.canvas],
+  ["dark p4 on canvas", palette.dark.priority.p4, palette.dark.surfaces.canvas],
+  [
+    "dark overdue on canvas",
+    palette.dark.dueDate.overdue,
+    palette.dark.surfaces.canvas,
+  ],
+  [
+    "dark today on canvas",
+    palette.dark.dueDate.today,
+    palette.dark.surfaces.canvas,
+  ],
+  [
+    "dark tomorrow on canvas",
+    palette.dark.dueDate.tomorrow,
+    palette.dark.surfaces.canvas,
+  ],
+  [
+    "dark thisWeek on canvas",
+    palette.dark.dueDate.thisWeek,
+    palette.dark.surfaces.canvas,
+  ],
+  [
+    "dark later on canvas",
+    palette.dark.dueDate.later,
+    palette.dark.surfaces.canvas,
+  ],
+];
+
 describe("Studio Moss WCAG AA contrast (>= 4.5:1)", () => {
-  const lightPairs: ReadonlyArray<readonly [string, string, string]> = [
-    [
-      "light text on canvas",
-      palette.light.surfaces.text,
-      palette.light.surfaces.canvas,
-    ],
-    [
-      "light text on sidebar",
-      palette.light.surfaces.text,
-      palette.light.surfaces.sidebar,
-    ],
-    [
-      "light textSecondary on canvas",
-      palette.light.surfaces.textSecondary,
-      palette.light.surfaces.canvas,
-    ],
-    [
-      "light textSecondary on sidebar",
-      palette.light.surfaces.textSecondary,
-      palette.light.surfaces.sidebar,
-    ],
-    [
-      "light textTertiary on canvas",
-      palette.light.surfaces.textTertiary,
-      palette.light.surfaces.canvas,
-    ],
-    [
-      "light textTertiary on sidebar",
-      palette.light.surfaces.textTertiary,
-      palette.light.surfaces.sidebar,
-    ],
-    [
-      "light brand on canvas",
-      palette.light.brand,
-      palette.light.surfaces.canvas,
-    ],
-    [
-      "light brand on sidebar",
-      palette.light.brand,
-      palette.light.surfaces.sidebar,
-    ],
-    ["light brand on brandPill", palette.light.brand, palette.light.brandPill],
-    ["light white on brandAction", "#FFFFFF", palette.light.brandAction],
-    [
-      "light white on brandActionHover",
-      "#FFFFFF",
-      palette.light.brandActionHover,
-    ],
-    [
-      "light success on canvas",
-      palette.light.semantic.success,
-      palette.light.surfaces.canvas,
-    ],
-    [
-      "light warning on canvas",
-      palette.light.semantic.warning,
-      palette.light.surfaces.canvas,
-    ],
-    [
-      "light error on canvas",
-      palette.light.semantic.error,
-      palette.light.surfaces.canvas,
-    ],
-    [
-      "light p1 on canvas",
-      palette.light.priority.p1,
-      palette.light.surfaces.canvas,
-    ],
-    [
-      "light p2 on canvas",
-      palette.light.priority.p2,
-      palette.light.surfaces.canvas,
-    ],
-    [
-      "light p3 on canvas",
-      palette.light.priority.p3,
-      palette.light.surfaces.canvas,
-    ],
-    [
-      "light p4 on canvas",
-      palette.light.priority.p4,
-      palette.light.surfaces.canvas,
-    ],
-    [
-      "light overdue on canvas",
-      palette.light.dueDate.overdue,
-      palette.light.surfaces.canvas,
-    ],
-    [
-      "light today on canvas",
-      palette.light.dueDate.today,
-      palette.light.surfaces.canvas,
-    ],
-    [
-      "light tomorrow on canvas",
-      palette.light.dueDate.tomorrow,
-      palette.light.surfaces.canvas,
-    ],
-    [
-      "light thisWeek on canvas",
-      palette.light.dueDate.thisWeek,
-      palette.light.surfaces.canvas,
-    ],
-    [
-      "light later on canvas",
-      palette.light.dueDate.later,
-      palette.light.surfaces.canvas,
-    ],
-  ];
-
-  const darkPairs: ReadonlyArray<readonly [string, string, string]> = [
-    [
-      "dark text on canvas",
-      palette.dark.surfaces.text,
-      palette.dark.surfaces.canvas,
-    ],
-    [
-      "dark text on sidebar",
-      palette.dark.surfaces.text,
-      palette.dark.surfaces.sidebar,
-    ],
-    [
-      "dark text on elevated",
-      palette.dark.surfaces.text,
-      palette.dark.surfaces.elevated,
-    ],
-    [
-      "dark textSecondary on canvas",
-      palette.dark.surfaces.textSecondary,
-      palette.dark.surfaces.canvas,
-    ],
-    [
-      "dark textSecondary on sidebar",
-      palette.dark.surfaces.textSecondary,
-      palette.dark.surfaces.sidebar,
-    ],
-    [
-      "dark textSecondary on elevated",
-      palette.dark.surfaces.textSecondary,
-      palette.dark.surfaces.elevated,
-    ],
-    [
-      "dark textTertiary on canvas",
-      palette.dark.surfaces.textTertiary,
-      palette.dark.surfaces.canvas,
-    ],
-    [
-      "dark textTertiary on sidebar",
-      palette.dark.surfaces.textTertiary,
-      palette.dark.surfaces.sidebar,
-    ],
-    [
-      "dark textTertiary on elevated",
-      palette.dark.surfaces.textTertiary,
-      palette.dark.surfaces.elevated,
-    ],
-    ["dark brand on canvas", palette.dark.brand, palette.dark.surfaces.canvas],
-    [
-      "dark brand on sidebar",
-      palette.dark.brand,
-      palette.dark.surfaces.sidebar,
-    ],
-    ["dark brand on brandPill", palette.dark.brand, palette.dark.brandPill],
-    ["dark white on brandAction", "#FFFFFF", palette.dark.brandAction],
-    [
-      "dark white on brandActionHover",
-      "#FFFFFF",
-      palette.dark.brandActionHover,
-    ],
-    [
-      "dark success on canvas",
-      palette.dark.semantic.success,
-      palette.dark.surfaces.canvas,
-    ],
-    [
-      "dark warning on canvas",
-      palette.dark.semantic.warning,
-      palette.dark.surfaces.canvas,
-    ],
-    [
-      "dark error on canvas",
-      palette.dark.semantic.error,
-      palette.dark.surfaces.canvas,
-    ],
-    [
-      "dark p1 on canvas",
-      palette.dark.priority.p1,
-      palette.dark.surfaces.canvas,
-    ],
-    [
-      "dark p2 on canvas",
-      palette.dark.priority.p2,
-      palette.dark.surfaces.canvas,
-    ],
-    [
-      "dark p3 on canvas",
-      palette.dark.priority.p3,
-      palette.dark.surfaces.canvas,
-    ],
-    [
-      "dark p4 on canvas",
-      palette.dark.priority.p4,
-      palette.dark.surfaces.canvas,
-    ],
-    [
-      "dark overdue on canvas",
-      palette.dark.dueDate.overdue,
-      palette.dark.surfaces.canvas,
-    ],
-    [
-      "dark today on canvas",
-      palette.dark.dueDate.today,
-      palette.dark.surfaces.canvas,
-    ],
-    [
-      "dark tomorrow on canvas",
-      palette.dark.dueDate.tomorrow,
-      palette.dark.surfaces.canvas,
-    ],
-    [
-      "dark thisWeek on canvas",
-      palette.dark.dueDate.thisWeek,
-      palette.dark.surfaces.canvas,
-    ],
-    [
-      "dark later on canvas",
-      palette.dark.dueDate.later,
-      palette.dark.surfaces.canvas,
-    ],
-  ];
-
   test.each([...lightPairs, ...darkPairs])(
     "%s meets WCAG AA (>= 4.5:1)",
     (_label, fg, bg) => {
