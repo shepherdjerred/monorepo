@@ -1,5 +1,6 @@
 import { parseArgs } from "node:util";
 import { VIRTUAL_KEYS_DESIRED_STATE } from "@shepherdjerred/llm-policy";
+import type { LiveVirtualKeysState } from "@shepherdjerred/llm-policy/live";
 import {
   hasPendingChanges,
   planVirtualKeys,
@@ -60,6 +61,7 @@ export type KeysCommandDeps = {
   readonly adminToken?: string | undefined;
   readonly desired?: VirtualKeysDesiredState | undefined;
   readonly openVault?: OpenVault | undefined;
+  readonly sleep?: ((ms: number) => Promise<void>) | undefined;
 };
 
 async function adminToken(): Promise<string> {
@@ -83,7 +85,20 @@ async function connect(deps: KeysCommandDeps): Promise<GatewayAdmin> {
     adminUrl: status.adminUrl,
     token: given === undefined ? adminToken : () => Promise.resolve(given),
     fetchImpl: deps.fetchImpl,
+    sleep: deps.sleep,
   });
+}
+
+/** A list that could not be read is an error, never an empty list. */
+async function readLive(admin: GatewayAdmin): Promise<LiveVirtualKeysState> {
+  try {
+    return await readLiveVirtualKeys(admin);
+  } catch (error) {
+    throw new Error(
+      `Nothing was changed: the live keys and budgets could not be read. ${error instanceof Error ? error.message : String(error)}`,
+      { cause: error },
+    );
+  }
 }
 
 function limitTo(
@@ -202,7 +217,7 @@ export async function handleKeys(
   const desired = limited ? limitTo(declared, options.only) : declared;
   if (limited && options.action === "reconcile") refuseBlocked(desired);
   const admin = await connect(deps);
-  const full = planVirtualKeys(desired, await readLiveVirtualKeys(admin));
+  const full = planVirtualKeys(desired, await readLive(admin));
   const plan = limited ? { ...full, ...NOTHING_UNDECLARED } : full;
 
   if (options.prune) {

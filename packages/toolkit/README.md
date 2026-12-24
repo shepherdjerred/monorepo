@@ -2741,6 +2741,10 @@ toolkit llm keys reconcile [--only <name>]...
 toolkit llm keys reconcile --prune [--confirm <code>]
 ```
 
+When the gateway is busy, reading the live keys and budgets is tried again a few
+times. If a list still cannot be read in full, the command stops before it
+changes anything.
+
 `plan` only reads. `reconcile` creates and updates. It lists keys and budgets that are not declared and leaves them alone. `reconcile --prune` prints the exact list of what is not declared, with a code, and `--confirm <code>` deletes that list. The code is refused if the list has changed.
 
 A new key's secret goes from the gateway's answer to a new 1Password item through a pipe, and is never printed. If that write fails, the key is disabled and the command says what to delete before the next attempt. `reconcile` also names each live declared key that has no 1Password item. Creating a key needs macOS or Linux, because `op` reads an item only from a real pipe.

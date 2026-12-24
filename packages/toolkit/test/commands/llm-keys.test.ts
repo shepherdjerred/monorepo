@@ -49,7 +49,11 @@ const oldKey = {
   enabled: true,
 };
 
-type Reply = { readonly status?: number; readonly body: unknown };
+type Reply = {
+  readonly status?: number;
+  readonly headers?: Record<string, string>;
+  readonly body: unknown;
+};
 type Override = (call: string) => Reply | Error | undefined;
 
 /** A gateway that remembers its keys. */
@@ -68,6 +72,7 @@ function setup(
   const audit: object[] = [];
   const stored: SecretItem[] = [];
   const lines: string[] = [];
+  const waits: number[] = [];
   const answer = (call: string, actor: string | null): unknown => {
     if (call === "GET /keys") return keys;
     if (call.startsWith("GET /audit-log?")) return audit;
@@ -90,6 +95,10 @@ function setup(
     stdout: (line) => {
       lines.push(line);
     },
+    sleep: (ms) => {
+      waits.push(ms);
+      return Promise.resolve();
+    },
     paths: PATHS,
     fetchImpl: (url, init) => {
       const base = `${DEFAULT_GATEWAY_ADMIN_URL}/admin/v1`;
@@ -107,7 +116,10 @@ function setup(
       return reply instanceof Error
         ? Promise.reject(reply)
         : Promise.resolve(
-            Response.json(reply.body, { status: reply.status ?? 200 }),
+            Response.json(reply.body, {
+              status: reply.status ?? 200,
+              headers: reply.headers ?? {},
+            }),
           );
     },
     openVault: () =>
@@ -122,7 +134,7 @@ function setup(
   };
   const writes = () =>
     calls.map((entry) => entry.call).filter((call) => !call.startsWith("GET "));
-  return { calls, deps, lines, stored, writes };
+  return { calls, deps, lines, stored, waits, writes };
 }
 
 /** Everything a person or a log could see from a failed run. */
@@ -441,5 +453,71 @@ describe("a blocked key", () => {
       await failure({ ...run, deps }, ["reconcile", "--only", "waiting"]),
     ).toContain("Nothing was changed. waiting is blocked");
     expect(run.calls).toEqual([]);
+  });
+});
+
+describe("a list that the gateway does not return", () => {
+  const busy = {
+    status: 503,
+    headers: { "retry-after": "7" },
+    body: { error: { code: "busy", message: "reports are busy" } },
+  };
+  const LISTS = ["GET /keys", "GET /budgets", "GET /shared-budgets"];
+
+  test("is read again after the wait that a busy gateway asks for", async () => {
+    let refusals = 0;
+    const run = setup({
+      keys: [live],
+      refuse: (call) => {
+        if (call === "GET /keys") refusals += 1;
+        return call === "GET /keys" && refusals <= 2 ? busy : undefined;
+      },
+    });
+    await handleKeys(["plan"], run.deps);
+    expect(run.waits).toEqual([7000, 7000]);
+    expect(run.lines.join("\n")).not.toContain("Keys to create");
+  });
+
+  test.each(LISTS)("stops reconcile when %s stays busy", async (list) => {
+    const run = setup({
+      refuse: (call) => (call === list ? busy : undefined),
+    });
+    const message = await failure(run);
+    expect(message).toContain("Nothing was changed");
+    expect(message).toContain("busy");
+    expect(run.waits).toEqual([7000, 7000, 7000]);
+    expect(run.writes()).toEqual([]);
+    expect(run.stored).toEqual([]);
+  });
+
+  test.each<[string, Reply | Error]>([
+    ["times out", { status: 504, body: { error: { code: "timed_out" } } }],
+    ["has another 503", { status: 503, body: "upstream" }],
+    ["is not a list", { body: { keys: [] } }],
+    ["has an incomplete key", { body: [live, { id: "k2" }] }],
+    ["is lost", new Error("connection reset")],
+  ])("stops plan, reconcile and prune at once when it %s", async (_, reply) => {
+    for (const args of [
+      ["plan"],
+      ["reconcile"],
+      ["reconcile", "--prune", "--confirm", "x"],
+    ]) {
+      const run = setup({
+        refuse: (call) => (call === "GET /keys" ? reply : undefined),
+      });
+      expect(await failure(run, args)).toContain("Nothing was changed");
+      expect(run.waits).toEqual([]);
+      expect(run.writes()).toEqual([]);
+      expect(run.lines).toEqual([]);
+    }
+  });
+
+  test("does not make a busy write run twice", async () => {
+    const run = setup({
+      refuse: (call) => (call === "PUT /shared-budgets" ? busy : undefined),
+    });
+    await failure(run);
+    expect(run.writes()).toEqual(["PUT /shared-budgets"]);
+    expect(run.waits).toEqual([]);
   });
 });
