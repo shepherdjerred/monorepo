@@ -867,14 +867,6 @@
         "count": 1
       }
     ],
-    "justin_autonomous_devex_enabled": [
-      {
-        "package": "@shepherdjerred/justin-principal-engineer",
-        "file": "packages/justin-principal-engineer/src/host/autonomy-policy.ts",
-        "kind": "config-flag-name",
-        "count": 1
-      }
-    ],
     "karma-admin-user-id": [
       {
         "package": "starlight-karma-bot",

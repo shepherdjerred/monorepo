@@ -61,18 +61,6 @@ describe("reviewGateSkipReasonForAuthor", () => {
     ).toBe("bot-author");
   });
 
-  test("requires Codex review for a GitHub App-authored PR", () => {
-    expect(
-      reviewGateSkipReasonForAuthor({
-        author: {
-          login: "justin-principal-engineer[bot]",
-          type: "Bot",
-        },
-        provider: codexProvider,
-      }),
-    ).toBeNull();
-  });
-
   test("requires Codex review for the CI image promotion bot's PRs", () => {
     // The promotion PR arms `gh pr merge --auto`; a skip here left #4312 to a
     // human because CodeRabbit's missing seat hard-fails the gate alone.

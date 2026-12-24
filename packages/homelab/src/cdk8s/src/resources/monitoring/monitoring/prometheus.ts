@@ -39,7 +39,6 @@ import { getLlmRuleGroups } from "./rules/llm.ts";
 import { getExternalAccountRuleGroups } from "./rules/external-accounts/index.ts";
 import { createWoodpeckerMonitoring } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/woodpecker.ts";
 import { getOpsSnapshotRuleGroups } from "./rules/ops-snapshot.ts";
-import { getJustinRuleGroups } from "./rules/host-automation/justin.ts";
 import { getStormBrainRuleGroups } from "./rules/storm-brain.ts";
 import { getMinecraftTsmcRuleGroups } from "./rules/games/minecraft-tsmc.ts";
 import { createBuildkitdMonitoring } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/buildkitd.ts";
@@ -69,15 +68,6 @@ export function createPrometheusMonitoring(chart: Chart) {
   createBuildkitdMonitoring(chart);
   createNetworkPolicyEnforcementMonitoring(chart);
   createObservabilityScrapers(chart);
-
-  new PrometheusRule(chart, "prometheus-justin-rules", {
-    metadata: {
-      name: "prometheus-justin-rules",
-      namespace: "prometheus",
-      labels: { release: "prometheus" },
-    },
-    spec: { groups: getJustinRuleGroups() },
-  });
 
   new PrometheusRule(chart, "prometheus-media-rules", {
     metadata: {

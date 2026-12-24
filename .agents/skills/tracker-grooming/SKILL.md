@@ -28,9 +28,12 @@ changes to `SJ` or in-flight work.
 - **Zero signal loss on duplicates:** Before closing as `Duplicate`, roll any
   unique repro details, file paths, and vote counts into the canonical issue
   (comment or description update) and add a native `duplicate` relation.
-- **Reserve Justin queue labels:** Keep `agent:ready`, `agent:autonomous`, and
-  `agent:codex` in the AI catalog for `packages/justin-principal-engineer`, but
-  never mass-apply them during grooming.
+- **No agent dispatch labels:** Autonomous agent dispatch uses native Tracker
+  assignments (`dispatch.enqueue` / the Issue Detail **Agent** section /
+  `toolkit agent dispatch`), not queue labels (`agent:ready`,
+  `agent:autonomous`, `agent:codex`, `agent:queued`, or `agent:blocked`). Never
+  create or apply dispatch labels during grooming; represent external
+  dependencies with native `blocks`/`blocked-by` relations.
 - **Single-coordinator mutations:** Subagents run strictly read-only against
   Tracker, Forum, and the repo, writing structured JSON reports to an isolated
   scratch directory. Only the coordinator mutates Tracker/Forum, using
@@ -103,8 +106,8 @@ revisions and `--expected-revision`:
 5. Apply diff-minimal updates to surviving open issues (skipping no-op diffs):
    canonical `project`, native `kind` (`bug|feature|improvement|ops|research`),
    `urgency`/`impact`/`effort`, `--priority auto`, verified disposition &
-   cross-cutting labels (`agent:needs-human`, `agent:blocked`, `flaky`,
-   `windows`, `security`), `--parent`, normalized `<Area>: <outcome>` title,
+   cross-cutting labels (`agent:needs-human`, `flaky`, `windows`, `security`),
+   `--parent`, normalized `<Area>: <outcome>` title,
    refreshed description (`--description-file`), and `Triage -> Backlog` drain.
 6. Add typed relations (`related`, `blocks`, `blocked-by`).
 7. Backfill missing `project` on closed `AI` issues.

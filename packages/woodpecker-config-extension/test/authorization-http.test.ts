@@ -18,7 +18,7 @@ import {
   TEST_CATALOG_JSON,
 } from "./signed-request.ts";
 
-const BOT = "justin-principal-engineer[bot]";
+const BOT = "long-summer-intern[bot]";
 const { publicKey, privateKey } = createTestSigningKeyPair();
 const catalog = TEST_CATALOG_JSON;
 
@@ -179,7 +179,7 @@ describe("registered top PR", () => {
   });
 });
 
-describe("signed Justin pipeline authorization", () => {
+describe("signed repository bot pipeline authorization", () => {
   test.each([
     { event: "tag", branch: "", ref: "refs/tags/v1.0.0", refspec: "" },
     {
@@ -304,7 +304,7 @@ describe("signed Justin pipeline authorization", () => {
       author: "shepherdjerred",
       sender: "cubic-dev-ai[bot]",
     },
-    { author: "app/justin-principal-engineer" },
+    { author: "app/long-summer-intern" },
   ])("refuses %j before reading forge data", async (overrides) => {
     const { app, imageFetcher, base, changedBase, cancelSupersededPr } =
       harness();
@@ -1240,7 +1240,7 @@ describe("repository bot dependency proposal authorization", () => {
   });
 
   test.each([
-    { author: BOT },
+    { author: "derrej" },
     { branch, refspec: `chore/regular-bot-pr:${branch}` },
     { refspec: `${branch}-extra:main` },
     { refspec: "chore/renovate-bundle-0123456789ABCDEf:main" },

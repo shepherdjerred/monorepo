@@ -183,10 +183,6 @@
       "reason": "Fails today: 1 no-circular violation(s) to break before opting in."
     },
     {
-      "workspace": "packages/justin-principal-engineer",
-      "reason": "Fails today: 1 no-circular violation(s) to break before opting in."
-    },
-    {
       "workspace": "packages/landing-pages",
       "reason": "Passes today; opting in is a config add."
     },

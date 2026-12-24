@@ -296,6 +296,5 @@ test("sets expected gauges only for active flagDeployments and matches observed 
   expect(expectedPairs).toContain("feeds/prod");
   expect(expectedPairs).toContain("errors/prod");
   expect(expectedPairs).toContain("storm/prod");
-  expect(expectedPairs).toContain("justin/prod");
   expect(expectedPairs).not.toContain("temporal/beta");
 });

@@ -468,7 +468,7 @@ export function evaluateThresholds(input: {
       reasons: rollbackReasons,
       rollbackActions: [
         "Pass `toolkit pr land --allow-stale-base` immediately for blocked merges",
-        "Revert the merge-time stale-base check in `packages/toolkit/src/commands/pr/land.ts` and `packages/justin-principal-engineer/src/reconcile-merge.ts`",
+        "Revert the merge-time stale-base check in `packages/toolkit/src/commands/pr/land.ts`",
       ],
     };
   }

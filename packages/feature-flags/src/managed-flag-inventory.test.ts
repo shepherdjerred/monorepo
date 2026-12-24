@@ -357,7 +357,6 @@ describe("ManagedFlagInventorySchema", () => {
       "arcade",
       "tracker",
       "woodpecker",
-      "justin",
       "scout",
       "streambot",
       "starlight-karma-bot",

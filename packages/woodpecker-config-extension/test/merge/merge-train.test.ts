@@ -736,7 +736,7 @@ describe("Woodpecker merge-train cache and trust isolation", () => {
       {
         number: 6101,
         headSha: PR1_SHA,
-        author: "justin-principal-engineer[bot]",
+        author: "long-summer-intern[bot]",
       },
     ]) {
       const github = createGitHubMock({

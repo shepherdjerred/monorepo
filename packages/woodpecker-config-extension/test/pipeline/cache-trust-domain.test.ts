@@ -62,13 +62,6 @@ const ACTORS: readonly {
     main: "trusted",
   },
   {
-    actor: "the owner's Tracker App",
-    author: "justin-principal-engineer[bot]",
-    sender: "justin-principal-engineer[bot]",
-    proposal: "pull-request",
-    main: "trusted",
-  },
-  {
     actor: "the owner's PR pushed to by an owner App",
     author: "shepherdjerred",
     sender: "long-summer-intern[bot]",

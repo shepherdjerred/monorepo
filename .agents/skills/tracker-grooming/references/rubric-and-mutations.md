@@ -26,9 +26,10 @@ toolkit tracker api projects.update --mutation --input-json '{"slug":"...","desc
 - **Disposition (verified only):**
   - `agent:needs-human`: human decision, OS/TCC grant, physical device
     enrollment, external portal/billing approval, or authorized cutover.
-  - `agent:blocked`: concrete upstream or external dependency hold.
-  - `agent:ready`, `agent:autonomous`, `agent:codex`: reserved strictly for
-    `packages/justin-principal-engineer` queue dispatch — never mass-apply.
+  - Do not use labels for agent dispatch or dependency holds. Queueing work for
+    autonomous agents uses native Tracker dispatch (`dispatch.enqueue`, the
+    Issue Detail **Agent** section, or `toolkit agent dispatch`) rather than
+    labels; dependency holds use native `blocks`/`blocked-by` relations.
 - **Cross-cutting filters:** `flaky`, `windows`, `security`. Never reintroduce
   legacy `Urgency:*`, `Impact:*`, `Effort:*`, or `area:*` labels.
 
@@ -44,8 +45,7 @@ toolkit tracker label create --team AI --name flaky --color '#F59E0B' --json
   `flag`, `bookmark`, `layers`) and valid `ViewParamsSchema` keys from
   `packages/tracker/src/shared/schema.ts`.
 - Standard AI suite: `High Urgency` (`flame`), `Top Voted Friction` (`star`),
-  `Quick Wins (XS–S)` (`rocket`, no `agent:ready` filter), `Active Work`
-  (`zap`), `Needs Human` (`user`), `Blocked (External)` (`flag`).
+  `Quick Wins (XS–S)` (`rocket`), `Active Work` (`zap`), `Needs Human` (`user`).
 
 ```bash
 toolkit tracker api views.update --mutation --input-json '{"id":"<uuid>","name":"...","icon":"flame","teamKey":"AI","params":{...}}' --json

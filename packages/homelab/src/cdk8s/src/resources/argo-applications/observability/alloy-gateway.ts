@@ -19,40 +19,8 @@ import { PROMETHEUS_GATEWAY_PORT } from "@shepherdjerred/homelab/cdk8s/src/resou
 import type { HelmValuesForChart } from "@shepherdjerred/homelab/cdk8s/src/misc/typed-helm-parameters.ts";
 import { helmApplication } from "@shepherdjerred/homelab/cdk8s/src/misc/argo/application.ts";
 
-// OTTL conditions embed as River strings, so their inner quotes need escaping.
-function riverString(value: string): string {
-  return `"${value
-    .replaceAll("\\", String.raw`\\`)
-    .replaceAll('"', String.raw`\"`)}"`;
-}
-
 /** OTLP/HTTP metrics port published on the tailnet as `otlp-metrics`. */
 export const TAILNET_METRICS_PORT = 4319;
-
-/**
- * Exact metric names the tailnet receiver admits from
- * `justin-principal-engineer`. Legacy Brim/external-push metrics
- * (`ai_usage_*`, `ai_subscription_*`, `llm_external_*`) are retired now that
- * `llm-gateway` exposes native `gateway_llm_*` and `gateway_subscription_quota_*`
- * metrics for in-cluster scraping.
- */
-export const JUSTIN_METRIC_NAMES = [
-  "justin_reconcile_last_started_timestamp_seconds",
-  "justin_reconcile_last_success_timestamp_seconds",
-  "justin_stage_deadline_timestamp_seconds",
-  "justin_consecutive_failures",
-  "justin_queue_eligible",
-  "justin_open_pull_requests",
-  "justin_tasks",
-  "justin_oldest_wait_seconds",
-  "justin_task_transitions_total",
-  "justin_stage_elapsed_seconds_total",
-  "justin_stages_total",
-  "justin_reconciles_total",
-  "justin_codex_tokens_total",
-  "justin_passes_total",
-] as const;
-const justinMetricNamePattern = "^(" + JUSTIN_METRIC_NAMES.join("|") + ")$";
 
 // Metrics-only OTLP/HTTP receiver for workstation/runner pushes arriving over
 // the Tailscale ingress. It is a separate receiver on its own port so the
@@ -60,12 +28,13 @@ const justinMetricNamePattern = "^(" + JUSTIN_METRIC_NAMES.join("|") + ")$";
 // so a tailnet client can never inject spans into Tempo.
 //
 // The Tailscale ingress is unauthenticated beyond tailnet ACLs, so the filter
-// is the allowlist: anything outside the `justin-principal-engineer` exact
-// allowlist is dropped before it reaches Prometheus. Metric names arrive
-// already in their final Prometheus spelling, so suffixes stay off.
-// `service.name` and `service.instance.id` map to `job` and `instance` by the
-// exporter itself; target_info and scope labels would only add noise series
-// and labels.
+// fails closed (dropping every metric) while no external push producer is
+// allowlisted. Legacy Brim/external-push metrics (`ai_usage_*`,
+// `ai_subscription_*`, `llm_external_*`) and retired host-runner metrics are
+// no longer admitted. Metric names arrive already in their final Prometheus
+// spelling, so suffixes stay off. `service.name` and `service.instance.id` map
+// to `job` and `instance` by the exporter itself; target_info and scope labels
+// would only add noise series and labels.
 const TAILNET_METRICS_CONFIG = `otelcol.receiver.otlp "tailnet_metrics" {
   http {
     endpoint = "0.0.0.0:${String(TAILNET_METRICS_PORT)}"
@@ -79,7 +48,7 @@ const TAILNET_METRICS_CONFIG = `otelcol.receiver.otlp "tailnet_metrics" {
 otelcol.processor.filter "tailnet_metrics" {
   metrics {
     metric = [
-      ${riverString(`not (resource.attributes["service.name"] == "justin-principal-engineer" and IsMatch(name, "${justinMetricNamePattern}"))`)},
+      "true",
     ]
   }
 

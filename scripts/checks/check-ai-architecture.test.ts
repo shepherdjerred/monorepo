@@ -229,11 +229,11 @@ describe("AI architecture guard", () => {
     expect(
       findAiArchitectureViolations([
         {
-          path: "packages/justin-principal-engineer/package.json",
+          path: "packages/example-agent/package.json",
           contents: '"@anthropic-ai/claude-agent-sdk": "0.3.270"',
         },
         {
-          path: "packages/justin-principal-engineer/src/agent/claude.ts",
+          path: "packages/example-agent/src/agent/claude.ts",
           contents:
             'import { query } from "@anthropic-ai/claude-agent-sdk";\nconst token = Bun.env.CLAUDE_CODE_OAUTH_TOKEN;',
         },
@@ -243,7 +243,7 @@ describe("AI architecture guard", () => {
     expect(
       findAiArchitectureViolations([
         {
-          path: "packages/justin-principal-engineer/src/agent/other.ts",
+          path: "packages/example-agent/src/agent/other.ts",
           contents:
             'import { query } from "@anthropic-ai/claude-agent-sdk";\nconst token = Bun.env.CLAUDE_CODE_OAUTH_TOKEN;',
         },

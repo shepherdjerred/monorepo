@@ -134,7 +134,6 @@ hold only scoped invariants that agents must keep in context.
 | [toolkit](toolkit/)                                       | CLI developer tools (`pr`, `alerts`, `bugsink`, `grafana`, `discord`, …)       |
 | [windows-cross-compiler](windows-cross-compiler/)         | Linux images that cross-compile C, C++, Rust, .NET, and WinUI/MSIX for Windows |
 | [pr-fleet-controller](pr-fleet-controller/)               | AI SDK controller that drives the open-PR fleet with a live dashboard          |
-| [justin-principal-engineer](justin-principal-engineer/)   | Local Tracker-to-PR queue with Docker coding turns and owner approval          |
 | [release-tools](release-tools/)                           | release-please wrapper for the release lane                                    |
 | [native-release](native-release/)                         | Shared Apple and Windows code-signing helpers for native release lanes         |
 | [dotfiles](dotfiles/)                                     | Dotfiles & shell config (chezmoi source)                                       |

@@ -54,11 +54,6 @@ export type Exemptions = {
 const EXEMPTIONS: Exemptions = {
   namesWithoutReading: [
     {
-      source: "packages/justin-principal-engineer/src/host/autonomy-scope.ts",
-      file: CATALOG,
-      reason: "lists packages/version-catalog among paths the agent may edit",
-    },
-    {
       source: "packages/ops-clients/src/github.test.ts",
       file: CATALOG,
       reason: "the path is a mocked GitHub contents-API request",

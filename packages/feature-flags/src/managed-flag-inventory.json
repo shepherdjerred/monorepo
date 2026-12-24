@@ -27,11 +27,6 @@
       "description": "CI runtime rollout controls."
     },
     {
-      "key": "justin",
-      "name": "Justin",
-      "description": "Justin autonomous DevEx queue rollout."
-    },
-    {
       "key": "scout",
       "name": "Scout",
       "description": "Scout for League of Legends feature flags."
@@ -1218,27 +1213,6 @@
       "rollouts": [],
       "rules": [],
       "thresholdRollouts": []
-    },
-    {
-      "key": "justin_autonomous_devex_enabled",
-      "owner": "justin-principal-engineer",
-      "namespace": "justin",
-      "source": "justin-policy",
-      "purpose": "Authorize curated DevEx tickets for autonomous delivery.",
-      "type": "boolean",
-      "default": false,
-      "rollouts": [],
-      "rules": [],
-      "thresholdRollouts": [],
-      "defaultOffExceptions": [
-        {
-          "environment": "prod",
-          "status": "parked",
-          "reason": "Intentionally left off; LaunchAgent remains unloaded pending 1Password GitHub App creds (AI-1954) and unattended OpenAI key setup (AI-166).",
-          "issue": "AI-1954",
-          "enableWhen": "Owner explicitly authorizes additional curated tickets and autonomous-delivery acceptance passes."
-        }
-      ]
     },
     {
       "key": "ai_reports_enabled",

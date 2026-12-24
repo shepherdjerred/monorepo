@@ -1,125 +1,171 @@
 ---
-title: The local Tracker agent queue
-description: Why Tracker intake, Docker coding turns, and owner-approved merges use separate boundaries.
+title: The Tracker agent queue
+description: Why agent dispatch moved to the Kubernetes control plane, how provider and worker routing work, and which isolation boundaries were dropped.
 sidebar:
   order: 5
 ---
 
-The local Tracker agent queue separates coding from delivery authority. Justin
-can keep taking work while the owner reviews earlier pull requests.
+Tracker agent dispatch separates durable orchestration in Kubernetes from
+interactive execution on workstation hosts. `packages/agents` owns assignment
+state, provider scoring, and worker scheduling, while personal machines run
+each coding session inside Herdr.
 
-Tracker holds the intake queue. The Mac owns durable task state, Docker
-owns each bounded coding turn, and GitHub owns review and merge evidence.
-
-```mermaid
-stateDiagram-v2
-  accTitle: Tracker agent implementation lifecycle
-  accDescr: An eligible Tracker issue is claimed, implemented in a container, and published by the host. A failing delivery check starts a bounded repair turn.
-  direction TB
-
-  [*] --> Claimed: eligible issue
-  Claimed --> Implementing: clone ready
-  Implementing --> Publishing: changes ready
-  Publishing --> AwaitingCI: PR published
-  AwaitingCI --> Implementing: fix required
-```
-
-## Waiting PRs leave the coding slot free
-
-[The launchd reconciler](https://github.com/shepherdjerred/monorepo/blob/main/packages/justin-principal-engineer/src/host/launchd.ts)
-starts one reconcile process every 60 seconds. [The reconciler state
-machine](https://github.com/shepherdjerred/monorepo/blob/main/packages/justin-principal-engineer/src/reconcile.ts)
-claims the local lock, observes waiting PRs, advances work, and exits. It runs
-one coding turn at a time and keeps up to three pull requests open.
-
-No model process or container remains alive while CI runs or approval is
-pending. A fresh SDK turn starts only for initial implementation, owner
-feedback, or a failing delivery gate.
-
-This makes a Mac restart ordinary recovery. The next invocation reads the task
-state and continues. The operating system owns the advisory lock, so it is
-released atomically when the reconcile process exits or crashes.
-
-## Authority is split at the container boundary
-
-The [Docker runner](https://github.com/shepherdjerred/monorepo/blob/main/packages/justin-principal-engineer/src/host/docker.ts)
-mounts one writable task clone, overlays its `.git` directory read-only, and
-supplies one provider credential. The coding agent has shell and network access
-because useful repository work needs both.
-
-The container does not receive the host home directory, Docker socket, GitHub
-App identity or CI credential. The host handles Tracker queue reads and writes.
-The coding turn receives issue context and cannot publish its
-own changes.
-
-The host computes changed paths, verifies the affected workspaces, stages them explicitly, and uses Git-Spice in
-the [workspace publisher](https://github.com/shepherdjerred/monorepo/blob/main/packages/justin-principal-engineer/src/host/git-workspace.ts)
-to publish. It also gathers provider-specific findings and CI logs before asking
-for a repair turn.
-
-## Curation limits DevEx changes
-
-Scoped DevEx work needs an explicit ticket label and host-resolved authorization.
-The host checks the full branch before publication and merge, including edits
-from earlier turns. That prevents a repair from expanding a small task into
-infrastructure, dependency, credential, or delivery-policy changes.
-
-Manifest filenames cannot distinguish test registration from dependency upgrades.
-The host compares dependency declarations and resolution fields while permitting
-package metadata and test registration. Required checks and review assess the
-complete change.
-
-The coding container cannot authorize its own merge. Git-Spice runs the host
-readiness check, and the merge request names the validated head. GitHub merge
-readback and base-branch ancestry are required before Tracker completion.
-The finish line is confirmed merge; deployment requires separate evidence.
+Explicit dispatch from Tracker replaces local polling daemons, label-based
+state machines, and single-host Docker wrappers.
 
 ```mermaid
-stateDiagram-v2
-  accTitle: Tracker agent merge authorization
-  accDescr: A pull request with green CI waits for approval of its current commit and completes after a confirmed merge.
-  direction TB
+flowchart LR
+  accTitle: Tracker agent dispatch architecture
+  accDescr: Tracker UI and toolkit CLI enqueue assignments into packages/agents. A 2-minute Temporal schedule triggers dispatch ticks that read LLM Gateway quotas, worker vitals, and Forum leases, then invoke HerdrExecutionRuntime over the agents-dispatcher Tailscale sidecar to start or message sessions on Karpathy, MacBook, and Windows.
 
-  CI --> Approval: green
-  Approval --> Merging: exact-head approval
-  Merging --> Done: confirmed merge
-  Done --> [*]
+  UI[Tracker UI & toolkit CLI]
+  CTRL[packages/agents\ncontrol plane & PostgreSQL]
+  TICK[Temporal schedule\nagents-dispatch-tick 2m]
+  QUOTA[LLM Gateway quotas\n& Forum leases]
+  RT[ExecutionRuntime\nHerdrExecutionRuntime]
+  WORKERS[Workstation workers\nKarpathy, MacBook, Windows]
+
+  UI -->|enqueue / cancel / guidance| CTRL
+  TICK -->|tick| CTRL
+  QUOTA --> CTRL
+  CTRL --> RT
+  RT -->|SSH via tag:agents-dispatcher| WORKERS
 ```
 
-## Approval is bound to the current commit
+## Why the control plane lives in Kubernetes behind `ExecutionRuntime`
 
-Green CI includes the repository's automated Codex review gate. The
-[GitHub integration](https://github.com/shepherdjerred/monorepo/blob/main/packages/justin-principal-engineer/src/integrations/github.ts)
-waits for an `APPROVED` review from Jerred's pinned account ID and login
-whose `commit_id` equals the current PR head.
+Running orchestration inside
+[`packages/agents`](https://github.com/shepherdjerred/monorepo/blob/main/packages/agents/src/domain/dispatch/dispatcher.ts)
+keeps queue assignments alongside the agent registry, machine vitals, and LLM
+Gateway quota telemetry in one PostgreSQL-backed service. A sleeping laptop no
+longer stalls queue visibility or loses assignment state.
 
-A push invalidates that authorization in the reconciler even if GitHub still
-displays an older approval. Merge performs the same gate and approval checks
-again, closing the race between observation and mutation.
+Recurring reconciliation runs through the 2-minute Temporal interval schedule
+[`agents-dispatch-tick`](https://github.com/shepherdjerred/monorepo/blob/main/packages/temporal/src/schedules/maintenance/agents-dispatch.ts)
+with `SKIP` overlap protection. That avoids host `launchd` plists and
+in-process timers while keeping tick execution observable in Temporal.
 
-## A pass frees the slot for another issue
+The controller talks to workers only through the
+[`ExecutionRuntime`](https://github.com/shepherdjerred/monorepo/blob/main/packages/agents/src/domain/execution-runtime.ts)
+interface (`probeWorkers`, `startRun`, `deliverGuidance`, and optional
+`takeOver`). Today
+[`HerdrExecutionRuntime`](https://github.com/shepherdjerred/monorepo/blob/main/packages/agents/src/infrastructure/runtime/herdr-runtime.ts)
+implements that contract over `hc` and SSH. Swapping in a Temporal durable-agent
+runtime later requires a new runtime adapter, not a rewrite of Tracker UI,
+provider ranking, or lock-aware scheduling.
 
-An implementation, checkout, or publishing failure gets one automatic retry.
-Repeated failure adds `agent:needs-human` and parks the task. Observation
-failures get five attempts to tolerate transient GitHub or CI outages;
-the [reconciler](https://github.com/shepherdjerred/monorepo/blob/main/packages/justin-principal-engineer/src/reconcile.ts)
-owns those transitions.
+## Explicit dispatch replaces Tracker label abuse
 
-Automated repairs have a bounded budget that survives restarts. Justin records
-a pass when it lacks a verifiable path forward. Closing a passed PR frees the
-slot while preserving the branch. A material Tracker edit can restart that
-issue, using the same PR and a fresh review.
+Tracker issues are queued explicitly from the Issue Detail **Agent** section
+([`issue-agent-section.tsx`](https://github.com/shepherdjerred/monorepo/blob/main/packages/tracker/src/client/dispatch/issue-agent-section.tsx)),
+the issue list context menu, or `toolkit agent dispatch`. Automatic backlog
+intake stays off by default (`AGENTS_DISPATCHER_AUTO_INTAKE_ENABLED=false`) in
+[`config.ts`](https://github.com/shepherdjerred/monorepo/blob/main/packages/agents/src/server/config.ts).
 
-Base drift is restacked with Git-Spice. If that stops on conflicts, a fresh
-agent turn resolves them and the host explicitly continues the interrupted
-rebase before it republishes the branch.
+Earlier automation overloaded issue labels (`agent:autonomous`, `agent:queued`,
+`agent:codex`, and `agent:blocked`) as a makeshift job queue. Labels are a poor
+control plane: they mix taxonomy with transient execution state, require manual
+cleanup after failures, and cannot hold provider, worker, branch, or PR
+metadata. First-class assignment records in `packages/agents` keep human-in-the-loop
+dispatch clear and keep Tracker's label catalog focused on issue triage.
 
-Parked state does not hold the single active slot. A later eligible issue can
-run. Requeuing the parked Tracker issue restores its recorded phase and reuses
-the existing checkout.
+## Human and machine sessions share one fleet
+
+Every dispatched Herdr session is tagged `agent.initiator=machine` when
+[`buildWorktreeRequest`](https://github.com/shepherdjerred/monorepo/blob/main/packages/agents/src/infrastructure/runtime/herdr-start-codec.ts)
+creates its worktree, while interactive sessions default to
+`agent.initiator=human`.
+
+Using one shared registry with an explicit initiator field avoids splitting
+observability across two tools. Herdr's tab bar and Hub's `/agents` fleet view
+([`fleet-page.tsx`](https://github.com/shepherdjerred/monorepo/blob/main/packages/alert-dashboard/src/modules/agents/fleet-page.tsx))
+both filter cleanly on `All | Human | Machine`. Machine sessions also contribute
+separate CPU headroom in worker load calculations, and taking over a session
+relabels it to `human` without restarting the terminal.
+
+## Five-provider routing balances capability and quota
+
+When an issue is dispatched with `Auto` provider selection,
+[`rankProviders`](https://github.com/shepherdjerred/monorepo/blob/main/packages/agents/src/domain/dispatch/provider-ranking.ts)
+scores every non-exhausted provider across `claude-code`, `codex`,
+`antigravity`, `grok`, and `muse`:
+
+```text
+score = remainingPct × tierWeight × resetUrgencyMultiplier
+```
+
+- **Task tiers:** [`classifyTaskTier`](https://github.com/shepherdjerred/monorepo/blob/main/packages/agents/src/domain/dispatch/provider-ranking.ts)
+  buckets issues into `complex_design`, `standard`, or `straightforward` from
+  effort, kind, labels, and keywords. Design and large refactors weight Claude
+  highest; routine engineering favors Codex and Antigravity; docs and chores
+  drain Grok and Muse before spending scarce frontier quota.
+- **Reset urgency:** [`computeResetUrgencyMultiplier`](https://github.com/shepherdjerred/monorepo/blob/main/packages/agents/src/domain/dispatch/provider-ranking.ts)
+  boosts providers with unused quota close to a reset window (up to `1.5×`) and
+  throttles low-remaining providers far from reset (down to `0.85×`).
+- **Exhaustion guard:** Providers marked exhausted, at `0%` remaining, at `>= 90%`
+  five-hour usage, or at `>= 100%` weekly usage are excluded before scoring.
+
+## Worker scheduling spreads load and respects shared locks
+
+[`selectWorker`](https://github.com/shepherdjerred/monorepo/blob/main/packages/agents/src/domain/dispatch/worker-scheduler.ts)
+chooses among Karpathy, MacBook, and Windows hosts in three stages:
+
+1. **Eligibility:** Rejects offline workers, platform mismatches inferred from
+   issue labels (such as `darwin` for Apple tasks or `win32` for Windows tasks),
+   saturated hosts (`>= 85%` CPU or `>= 90%` RAM), and lock conflicts
+   ([`reconcile.ts`](https://github.com/shepherdjerred/monorepo/blob/main/packages/agents/src/domain/dispatch/reconcile.ts)).
+2. **Effective load:** [`computeWorkerLoad`](https://github.com/shepherdjerred/monorepo/blob/main/packages/agents/src/domain/dispatch/worker-load.ts)
+   combines live CPU with a four-minute warmup penalty per recent dispatch,
+   per-machine-agent headroom, weighted memory usage, and a battery penalty for
+   unplugged laptops.
+3. **Banded round-robin:** Eligible workers within 15 load points of the
+   quietest host are ordered by oldest `lastDispatchedAt`, spreading bursts
+   across idle hosts rather than stacking work onto one workstation.
+
+Lock checks merge explicit locks on active assignments with open Tracker Forum
+`notice` leases parsed by
+[`tracker-forum-leases.ts`](https://github.com/shepherdjerred/monorepo/blob/main/packages/agents/src/infrastructure/dispatch/tracker-forum-leases.ts).
+Two runs that need the same simulator, browser, or local service cannot collide
+on one host.
+
+## Tracker comments keep the main loop out of terminals
+
+Autonomous work should not force context-switching into SSH or multiplexer tabs
+for routine questions. Posting in the **Agent** reply box or adding a normal
+Tracker comment triggers
+[`Collaboration.comment`](https://github.com/shepherdjerred/monorepo/blob/main/packages/tracker/src/infrastructure/collaboration.ts),
+which forwards human replies to
+[`deliverGuidance`](https://github.com/shepherdjerred/monorepo/blob/main/packages/agents/src/domain/dispatch/dispatcher.ts)
+and delivers them into the live session via `hc send`.
+
+Decisions stay attached to the issue audit trail. Only when interactive
+debugging is faster does the operator select **Take over in Herdr**, converting
+the session to `agent.initiator=human` as an escape hatch.
+
+## Why the Docker sandbox, custom GitHub App, and leak scanner were dropped
+
+The retired local runner wrapped every coding turn in a Docker container,
+authenticated publications through a dedicated GitHub App, and ran a custom host
+leak scanner before pushing.
+
+For a single-owner monorepo where coding agents already operate on trusted
+workstations, that extra layer created friction without adding a real security
+boundary:
+
+- **Host-native toolchains:** macOS Xcode builds, Windows WinUI checks, local
+  PinchTab sessions, and Herdr itself cannot run cleanly inside a generic Linux
+  container.
+- **Duplicate publishing identity:** Pushing from workstation git credentials
+  under existing owner-controlled accounts avoids maintaining a bespoke GitHub
+  App, private key rotation, and separate CI allowlist rules.
+- **Existing repository gates:** Secret scanning (`gitleaks`), Woodpecker CI,
+  and human PR review already gate every branch before merge, while Tailscale
+  ACLs confine `tag:agents-dispatcher` strictly to SSH ports `22` and `2222` on
+  admin workstations
+  ([`main.tf.json`](https://github.com/shepherdjerred/monorepo/blob/main/packages/homelab/src/tofu/tailscale/main.tf.json)).
 
 ## Related
 
 - [Run the Tracker agent queue](/how-to/run-the-tracker-agent-queue/)
+- [Homelab control-plane access](/reference/homelab-control-plane-access/)
 - [The agent task security boundary](/explanation/temporal/agent-task-boundary/)
-- [Run the PR fleet](/how-to/run-the-pr-fleet/)
