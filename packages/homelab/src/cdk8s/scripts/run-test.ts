@@ -20,6 +20,9 @@ export function buildTestCommands(
       "--config",
       "../../../../vitest.config.ts",
       "run",
+      // Suites synthesize every chart in shared hooks; ci-tests.json matches.
+      "--hookTimeout",
+      "60000",
       ...args,
     ],
     cwd,

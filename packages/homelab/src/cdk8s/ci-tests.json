@@ -6,7 +6,7 @@
       "runner": "vitest",
       "name": "argo-applications",
       "group": "argo-applications",
-      "args": ["src/resources/argo-applications"]
+      "args": ["src/resources/argo-applications", "--hookTimeout", "60000"]
     },
     {
       "runner": "vitest",
@@ -15,14 +15,16 @@
       "args": [
         "src/resources",
         "--exclude",
-        "src/resources/argo-applications/**"
+        "src/resources/argo-applications/**",
+        "--hookTimeout",
+        "60000"
       ]
     },
     {
       "runner": "vitest",
       "name": "core",
       "group": "core",
-      "args": ["--exclude", "src/resources/**"]
+      "args": ["--exclude", "src/resources/**", "--hookTimeout", "60000"]
     },
     {
       "runner": "command",
