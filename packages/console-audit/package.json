@@ -4,13 +4,14 @@
   "type": "module",
   "private": true,
   "scripts": {
-    "lint": "oxlint-run .",
+    "lint": "oxlint-run . && check-architecture",
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run src",
     "test:browser": "bun --no-install --bun vitest --config vitest.browser.config.ts run",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts",
     "typecheck": "bun --no-install run tsrs --noEmit"
   },
   "devDependencies": {
+    "@shepherdjerred/architecture": "workspace:*",
     "@shepherdjerred/console-ui": "workspace:*",
     "@shepherdjerred/oxlint-config": "workspace:*",
     "@tsconfig/node-lts": "^24.0.1",

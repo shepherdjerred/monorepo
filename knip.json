@@ -630,6 +630,54 @@
       "entry": ["test/setup.ts"],
       "project": ["src/**/*.ts", "test/**/*.ts", "scripts/**/*.ts"]
     },
+    "packages/analytics-client": {
+      // check-architecture loads this config by filename from the package root.
+      "entry": ["architecture.config.ts"]
+    },
+    "packages/bugsink-config": {
+      // check-architecture loads this config by filename from the package root.
+      "entry": ["architecture.config.ts"]
+    },
+    "packages/config": {
+      // check-architecture loads this config by filename from the package root.
+      "entry": ["architecture.config.ts"]
+    },
+    "packages/console-audit": {
+      // check-architecture loads this config by filename from the package root.
+      "entry": ["architecture.config.ts"]
+    },
+    "packages/llm-runtime": {
+      // check-architecture loads this config by filename from the package root.
+      "entry": ["architecture.config.ts"]
+    },
+    "packages/native-release": {
+      // check-architecture loads this config by filename from the package root.
+      "entry": ["architecture.config.ts"]
+    },
+    "packages/s3-signed-request": {
+      // check-architecture loads this config by filename from the package root.
+      "entry": ["architecture.config.ts"]
+    },
+    "packages/script-kit": {
+      // check-architecture loads this config by filename from the package root.
+      "entry": ["architecture.config.ts"]
+    },
+    "packages/temporal-observability": {
+      // check-architecture loads this config by filename from the package root.
+      "entry": ["architecture.config.ts"]
+    },
+    "packages/test-postgres": {
+      // check-architecture loads this config by filename from the package root.
+      "entry": ["architecture.config.ts"]
+    },
+    "packages/text": {
+      // check-architecture loads this config by filename from the package root.
+      "entry": ["architecture.config.ts"]
+    },
+    "packages/unix-socket-daemon": {
+      // check-architecture loads this config by filename from the package root.
+      "entry": ["architecture.config.ts"]
+    },
     "packages/release-tools": {
       // check-architecture loads this config by filename from the package root.
       "entry": ["architecture.config.ts"]

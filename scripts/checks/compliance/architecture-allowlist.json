@@ -7,10 +7,6 @@
       "reason": "Passes today; opting in is a config add."
     },
     {
-      "workspace": "packages/analytics-client",
-      "reason": "Passes today; opting in is a config add."
-    },
-    {
       "workspace": "packages/arcade",
       "reason": "No TypeScript under src/: opting in needs a sourceRoot in architecture.config.ts."
     },
@@ -43,10 +39,6 @@
       "reason": "Passes today; opting in is a config add."
     },
     {
-      "workspace": "packages/bugsink-config",
-      "reason": "Passes today; opting in is a config add."
-    },
-    {
       "workspace": "packages/charts",
       "reason": "No TypeScript under src/: opting in needs a sourceRoot in architecture.config.ts."
     },
@@ -57,22 +49,6 @@
     {
       "workspace": "packages/code-review",
       "reason": "Fails today: 3 no-circular violation(s) to break before opting in."
-    },
-    {
-      "workspace": "packages/config",
-      "reason": "Passes today; opting in is a config add."
-    },
-    {
-      "workspace": "packages/console-audit",
-      "reason": "Passes today; opting in is a config add."
-    },
-    {
-      "workspace": "packages/console-client",
-      "reason": "Passes today; opting in is a config add."
-    },
-    {
-      "workspace": "packages/console-server",
-      "reason": "Passes today; opting in is a config add."
     },
     {
       "workspace": "packages/console-ui",
@@ -199,23 +175,11 @@
       "reason": "Fails today: 2 no-circular violation(s) to break before opting in."
     },
     {
-      "workspace": "packages/llm-runtime",
-      "reason": "Passes today; opting in is a config add."
-    },
-    {
       "workspace": "packages/loaded",
       "reason": "Passes today; opting in is a config add."
     },
     {
       "workspace": "packages/mail",
-      "reason": "Passes today; opting in is a config add."
-    },
-    {
-      "workspace": "packages/mc-build",
-      "reason": "Passes today; opting in is a config add."
-    },
-    {
-      "workspace": "packages/native-release",
       "reason": "Passes today; opting in is a config add."
     },
     {
@@ -235,10 +199,6 @@
       "reason": "Fails today: 1 no-circular violation(s) to break before opting in."
     },
     {
-      "workspace": "packages/s3-signed-request",
-      "reason": "Passes today; opting in is a config add."
-    },
-    {
       "workspace": "packages/scout-for-lol",
       "reason": "Passes today; opting in is a config add."
     },
@@ -252,10 +212,6 @@
     },
     {
       "workspace": "packages/scout-for-lol/packages/docs-site",
-      "reason": "Passes today; opting in is a config add."
-    },
-    {
-      "workspace": "packages/script-kit",
       "reason": "Passes today; opting in is a config add."
     },
     {
@@ -315,19 +271,7 @@
       "reason": "No TypeScript under src/: opting in needs a sourceRoot in architecture.config.ts."
     },
     {
-      "workspace": "packages/temporal-observability",
-      "reason": "Passes today; opting in is a config add."
-    },
-    {
       "workspace": "packages/test-engine",
-      "reason": "Passes today; opting in is a config add."
-    },
-    {
-      "workspace": "packages/test-postgres",
-      "reason": "Passes today; opting in is a config add."
-    },
-    {
-      "workspace": "packages/text",
       "reason": "Passes today; opting in is a config add."
     },
     {
@@ -336,10 +280,6 @@
     },
     {
       "workspace": "packages/ts-mc-docs",
-      "reason": "Passes today; opting in is a config add."
-    },
-    {
-      "workspace": "packages/unix-socket-daemon",
       "reason": "Passes today; opting in is a config add."
     },
     {

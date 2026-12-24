@@ -11,7 +11,7 @@
     "./workflow-span-sink": "./src/workflow-span-sink.ts"
   },
   "scripts": {
-    "lint": "oxlint-run .",
+    "lint": "oxlint-run . && check-architecture",
     "typecheck": "bun --no-install run tsrs --noEmit",
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run test",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts"
@@ -29,6 +29,7 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@shepherdjerred/architecture": "workspace:*",
     "@shepherdjerred/oxlint-config": "workspace:*",
     "@tsconfig/node-lts": "^24.0.0",
     "@tsconfig/recommended": "^1.0.13",

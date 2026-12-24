@@ -181,6 +181,7 @@
       "name": "@shepherdjerred/analytics-client",
       "version": "0.1.0",
       "devDependencies": {
+        "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
         "@tsconfig/node-lts": "^24.0.1",
         "@tsconfig/recommended": "^1.0.13",
@@ -466,6 +467,7 @@
       },
       "devDependencies": {
         "@sentry/bun": "^11.18.0",
+        "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
         "@tsconfig/node-lts": "^24.0.0",
         "@tsconfig/recommended": "^1.0.13",
@@ -564,6 +566,7 @@
         "zod": "^4.4.3",
       },
       "devDependencies": {
+        "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
         "@tsconfig/node-lts": "^24.0.1",
         "@tsconfig/recommended": "^1.0.13",
@@ -579,6 +582,7 @@
       "name": "@shepherdjerred/console-audit",
       "version": "0.1.0",
       "devDependencies": {
+        "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/console-ui": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
         "@tsconfig/node-lts": "^24.0.1",
@@ -609,6 +613,7 @@
         "zod": "^4.4.3",
       },
       "devDependencies": {
+        "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/console-ui": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
         "@tsconfig/node-lts": "^24.0.1",
@@ -646,6 +651,7 @@
         "zod": "^4.4.3",
       },
       "devDependencies": {
+        "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
         "@tsconfig/node-lts": "^24.0.1",
         "@tsconfig/recommended": "^1.0.13",
@@ -1704,6 +1710,7 @@
         "zod": "^4.4.3",
       },
       "devDependencies": {
+        "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
         "@tsconfig/node-lts": "^24.0.0",
         "@tsconfig/recommended": "^1.0.13",
@@ -1805,6 +1812,7 @@
         "zod": "^4.4.3",
       },
       "devDependencies": {
+        "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
         "@types/bun": "1.4.5",
         "tsrs": "catalog:",
@@ -1939,6 +1947,7 @@
         "zod": "^4.4.3",
       },
       "devDependencies": {
+        "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
         "@tsconfig/node-lts": "^24.0.0",
         "@tsconfig/recommended": "^1.0.13",
@@ -2104,6 +2113,7 @@
       "name": "@shepherdjerred/s3-signed-request",
       "version": "1.0.0",
       "devDependencies": {
+        "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
         "@tsconfig/node-lts": "^24.0.0",
         "@tsconfig/recommended": "^1.0.13",
@@ -2518,6 +2528,7 @@
         "zod": "^4.4.3",
       },
       "devDependencies": {
+        "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
         "@types/bun": "1.4.5",
         "@vitest/coverage-istanbul": "5.1.2",
@@ -3116,6 +3127,7 @@
         "zod": "^4.4.3",
       },
       "devDependencies": {
+        "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
         "@tsconfig/node-lts": "^24.0.0",
         "@tsconfig/recommended": "^1.0.13",
@@ -3182,6 +3194,7 @@
         "zod": "^4.4.3",
       },
       "devDependencies": {
+        "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
         "@types/bun": "1.4.5",
         "@vitest/coverage-istanbul": "5.1.2",
@@ -3194,6 +3207,7 @@
       "name": "@shepherdjerred/text",
       "version": "1.0.0",
       "devDependencies": {
+        "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
         "@tsconfig/node-lts": "^24.0.0",
         "@tsconfig/recommended": "^1.0.13",
@@ -3366,6 +3380,7 @@
       "name": "@shepherdjerred/unix-socket-daemon",
       "version": "0.1.0",
       "devDependencies": {
+        "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
         "@types/bun": "1.4.5",
         "tsrs": "catalog:",

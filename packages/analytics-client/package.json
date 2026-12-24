@@ -13,11 +13,12 @@
   "scripts": {
     "build": "bun --no-install build src/browser.ts src/shared.ts --outdir dist --target browser && bun --no-install build src/node.ts --outdir dist --target node && bun --no-install build src/iife.ts --outfile dist/t.js --target browser --format iife --minify",
     "typecheck": "bun --no-install run tsrs --noEmit",
-    "lint": "oxlint-run . --max-warnings=0",
+    "lint": "oxlint-run . --max-warnings=0 && check-architecture",
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run src",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts"
   },
   "devDependencies": {
+    "@shepherdjerred/architecture": "workspace:*",
     "@shepherdjerred/oxlint-config": "workspace:*",
     "@tsconfig/node-lts": "^24.0.1",
     "@tsconfig/recommended": "^1.0.13",
