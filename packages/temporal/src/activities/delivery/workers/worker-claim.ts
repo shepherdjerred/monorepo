@@ -4,15 +4,16 @@ import {
   type DeploymentDetail,
 } from "@shepherdjerred/delivery/contract";
 import {
-  proveWorkerRetirement,
+  proveWorkerRetirementBatch,
   retirementEffects,
 } from "#lib/delivery/workers/worker-retirement.ts";
 import { deliveryWorkerPool } from "#lib/delivery/workers/worker-pool.ts";
 
 /**
  * Fresh drainage and routing proofs for every host a retirement scales to
- * zero, as one batch claim. Each host gets its own deadline so a batch is
- * bounded per host rather than by the size of the set.
+ * zero, as one batch claim. One deadline covers the whole batch, because the
+ * earliest proof must still be inside Delivery's 60-second freshness window
+ * when the claim is submitted.
  */
 export async function workerRetirementClaim(detail: DeploymentDetail) {
   const pool = deliveryWorkerPool(detail);
@@ -22,16 +23,15 @@ export async function workerRetirementClaim(detail: DeploymentDetail) {
     throw new Error("Missing retirement worker identity");
   const connection = await connectInClusterTemporal();
   try {
-    const effects = retirementEffects(connection);
-    const workers = [];
-    for (const workerId of retiringIds) {
-      const claim = await connection.withDeadline(
-        Date.now() + 45_000,
-        async () => await proveWorkerRetirement(pool, workerId, effects),
-      );
-      workers.push({ workerId, proofs: claim.proofs });
-    }
-    return { workers };
+    return await connection.withDeadline(
+      Date.now() + 45_000,
+      async () =>
+        await proveWorkerRetirementBatch(
+          pool,
+          retiringIds,
+          retirementEffects(connection),
+        ),
+    );
   } finally {
     await connection.close();
   }
