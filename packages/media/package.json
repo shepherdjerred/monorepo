@@ -8,6 +8,7 @@
     "./testing/provider-feed": "./src/testing/provider-feed.ts",
     "./contract": "./src/shared/contract.ts",
     "./capacity": "./src/shared/capacity/contract.ts",
+    "./library-scan": "./src/shared/library-scan/contract.ts",
     "./plex-events": "./src/shared/plex-events/contract.ts",
     "./playback": "./src/shared/household/playback.ts",
     "./plex-presentation": "./src/shared/plex-presentation/contract.ts",

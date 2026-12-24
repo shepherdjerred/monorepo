@@ -24,9 +24,7 @@ export const publishStormWeeklyNews = stormNews.publishStormWeeklyNews;
 import * as canary from "./notification-canary.ts";
 export const runDailyNotificationCanary = canary.runDailyNotificationCanary;
 import * as stormForum from "./homelab/storm-forum.ts";
-import type { ForumStage } from "@shepherdjerred/storm-forum/contracts";
-export const maintainStormForumWorkflow = (stage: ForumStage) =>
-  stormForum.maintainStormForumWorkflow(stage);
+export const maintainStormForumWorkflow = stormForum.maintainStormForumWorkflow;
 import { runWoodpeckerLogRetention as _runWoodpeckerLogRetention } from "./ci/woodpecker-retention.ts";
 import * as ciJobs from "./ci/maintenance.ts";
 import * as merge from "./ci/merge.ts";
@@ -432,5 +430,6 @@ export const {
   refreshMediaCatalogWorkflow,
   expandCatalogRequestsWorkflow,
   observeMediaCapacityWorkflow,
+  collectMediaLibraryDiskFilesWorkflow,
   observePlexEventHintWorkflow,
 } = { ...mediaWorkflows };

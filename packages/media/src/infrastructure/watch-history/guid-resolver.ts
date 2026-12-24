@@ -172,17 +172,27 @@ function extractTmdbIdFromGuids(
   return null;
 }
 
+export type PlexTokenProvider =
+  | string
+  | null
+  | (() => Promise<string | null>)
+  | undefined;
+
+async function resolvePlexToken(
+  provider: PlexTokenProvider,
+): Promise<string | null> {
+  if (typeof provider === "function") return await provider();
+  return provider ?? null;
+}
+
 async function fetchPlexCloudMetadata(
   ratingKey: string,
-  options: { plexToken?: string | null | undefined; fetcher: GuidFetcher },
+  options: { plexToken?: PlexTokenProvider; fetcher: GuidFetcher },
 ): Promise<PlexCloudMetadataItem | null> {
   const headers: Record<string, string> = { Accept: "application/json" };
-  if (
-    options.plexToken !== undefined &&
-    options.plexToken !== null &&
-    options.plexToken !== ""
-  ) {
-    headers["X-Plex-Token"] = options.plexToken;
+  const token = await resolvePlexToken(options.plexToken);
+  if (token !== null && token !== "") {
+    headers["X-Plex-Token"] = token;
   }
   const url = `https://metadata.provider.plex.tv/library/metadata/${encodeURIComponent(ratingKey)}`;
   const response = await options.fetcher(url, { headers });
@@ -230,7 +240,7 @@ async function persistIdentity(
 export function createPlexGuidResolver(
   db: GuidIdentityDb,
   options: {
-    plexToken?: string | null | undefined;
+    plexToken?: PlexTokenProvider;
     fetcher?: GuidFetcher | undefined;
     fetchTmdbPoster?:
       | ((kind: WatchKind, tmdbId: number) => Promise<string | null>)

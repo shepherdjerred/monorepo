@@ -115,13 +115,25 @@ export const PlexSettingsRowSchema = z.object({
 });
 export type PlexSettingsRow = z.infer<typeof PlexSettingsRowSchema>;
 
+const NullableTautulliIntSchema = z.preprocess((value) => {
+  if (value === null || value === undefined) return null;
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    if (trimmed === "") return null;
+    if (/^-?\d+$/u.test(trimmed)) return Number(trimmed);
+  }
+  return value;
+}, z.number().int().nullable());
+
 export const TautulliSessionRowSchema = z.object({
   id: z.union([z.number().int().positive(), z.string()]).optional(),
   user_id: z.union([z.number().int(), z.string()]),
   rating_key: z.union([z.number().int(), z.string()]).optional(),
   started: z.number().int().positive().optional(),
   stopped: z.number().int().positive().optional(),
-  duration: z.number().int().nonnegative().optional(),
+  duration: NullableTautulliIntSchema.transform((v) =>
+    v !== null && v >= 0 ? v : undefined,
+  ).optional(),
   percent_complete: z.number().min(0).max(100).optional(),
   media_type: z.string().default("movie"),
   full_title: z.string().nullable().optional(),
@@ -129,11 +141,11 @@ export const TautulliSessionRowSchema = z.object({
   grandparent_title: z.string().nullable().optional(),
   guid: z.string().nullable().optional(),
   grandparent_guid: z.string().nullable().optional(),
-  year: z.number().int().nullable().optional(),
-  parent_media_index: z.number().int().nullable().optional(),
-  media_index: z.number().int().nullable().optional(),
-  season_number: z.number().int().nullable().optional(),
-  episode_number: z.number().int().nullable().optional(),
+  year: NullableTautulliIntSchema.optional(),
+  parent_media_index: NullableTautulliIntSchema.optional(),
+  media_index: NullableTautulliIntSchema.optional(),
+  season_number: NullableTautulliIntSchema.optional(),
+  episode_number: NullableTautulliIntSchema.optional(),
 });
 export type TautulliSessionRow = z.infer<typeof TautulliSessionRowSchema>;
 

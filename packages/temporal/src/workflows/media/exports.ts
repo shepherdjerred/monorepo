@@ -39,6 +39,9 @@ export const expandCatalogRequestsWorkflow = m.expandCatalogRequestsWorkflow;
 import * as capacity from "#workflows/media/capacity.ts";
 export const observeMediaCapacityWorkflow =
   capacity.observeMediaCapacityWorkflow;
+import * as libraryScan from "#workflows/media/library-scan.ts";
+export const collectMediaLibraryDiskFilesWorkflow =
+  libraryScan.collectMediaLibraryDiskFilesWorkflow;
 import * as plexEvents from "#workflows/media/plex-events.ts";
 export const observePlexEventHintWorkflow =
   plexEvents.observePlexEventHintWorkflow;

@@ -2,10 +2,10 @@ import { z } from "zod";
 import type { Prisma } from "#generated/prisma/client.ts";
 import { snapshotHash } from "#shared/encoding/hash.ts";
 import { nativeJson } from "#shared/encoding/json.ts";
+import type { ProbedFileFacts } from "#shared/library-scan/contract.ts";
 import type {
   ParsedEpisodeFile,
   ParsedMovieFile,
-  ProbedFileFacts,
   ResolvedCatalogTarget,
 } from "./parse.ts";
 
@@ -15,6 +15,25 @@ export type LibraryScanTx = Pick<
 >;
 
 export type LibraryScanDatabase = {
+  libraryAsset: {
+    findMany: (args: {
+      where: Prisma.LibraryAssetWhereInput;
+      select: { path: true; editionRootId: true };
+    }) => Promise<{ path: string; editionRootId: string | null }[]>;
+  };
+  mediaItem: {
+    findMany: (args: {
+      where: { id: { in: string[] } };
+      select: { id: true; tmdbId: true; title: true; year: true };
+    }) => Promise<
+      {
+        id: string;
+        tmdbId: number | null;
+        title: string;
+        year: number | null;
+      }[]
+    >;
+  };
   mediaRuntimeState: {
     findUnique: (args: {
       where: { id: string };
@@ -165,15 +184,21 @@ export async function adoptMovie(
       epoch,
       facts,
     });
+    const existingCurrent = await tx.assetCoverage.findFirst({
+      where: { mediaId: movie.id, edition: "default", current: true },
+      select: { assetId: true },
+    });
+    const shouldBeCurrent =
+      existingCurrent === null || existingCurrent.assetId === asset.assetId;
     await tx.assetCoverage.upsert({
       where: { assetId_mediaId: { assetId: asset.assetId, mediaId: movie.id } },
       create: {
         assetId: asset.assetId,
         mediaId: movie.id,
         edition: "default",
-        current: true,
+        current: shouldBeCurrent,
       },
-      update: { current: true },
+      update: shouldBeCurrent ? { current: true } : {},
     });
     return { adopted: asset.created, updated: asset.updated };
   });
@@ -250,12 +275,16 @@ async function ensureEpisodeCoverage(
     },
   });
   if (existing !== null) return false;
+  const existingCurrent = await tx.assetCoverage.findFirst({
+    where: { mediaId: episode.id, edition: "default", current: true },
+    select: { assetId: true },
+  });
   await tx.assetCoverage.create({
     data: {
       assetId: input.assetId,
       mediaId: episode.id,
       edition: "default",
-      current: true,
+      current: existingCurrent === null,
     },
   });
   return true;

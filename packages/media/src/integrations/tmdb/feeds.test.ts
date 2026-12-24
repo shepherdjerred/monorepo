@@ -80,6 +80,7 @@ const kept = {
     poster_path: null,
     backdrop_path: null,
     original_language: "ja",
+    origin_country: ["JP"],
   },
 };
 

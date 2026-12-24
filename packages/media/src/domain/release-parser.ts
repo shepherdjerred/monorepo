@@ -65,7 +65,7 @@ function range(first: string | undefined, last?: string): number[] {
 
 function episodeEvidence(name: string) {
   const standard =
-    /\bS(?<season>\d{1,3})[ ._-]*E(?<first>\d{1,4})(?:(?<separator>[ ._]*E|[ ._]*-[ ._]*E?)(?<last>\d{1,4}))?/iu.exec(
+    /\bS(?<season>\d{1,3})[ ._-]*E(?<first>\d{1,4})(?:(?<separator>[ ._]*E|[ ._]*-[ ._]*E|-(?=\d{1,4}\b))(?<last>\d{1,4}))?/iu.exec(
       name,
     );
   const alternate =

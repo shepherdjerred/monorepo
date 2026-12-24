@@ -12,6 +12,7 @@ import { activatePlaybackCollector } from "./live-sync.ts";
 import {
   createPlexGuidResolver,
   type PlexGuidResolver,
+  type PlexTokenProvider,
 } from "./guid-resolver.ts";
 import {
   importWatchHistory,
@@ -41,7 +42,7 @@ export function createWatchHistoryService(deps: {
   playback: Pick<PlaybackHistoryApplication, "timeline">;
   tmdb?: Pick<TmdbClient, "movie" | "series"> | undefined;
   resolveGuid?: PlexGuidResolver | undefined;
-  plexToken?: string | null | undefined;
+  plexToken?: PlexTokenProvider;
   fetcher?: typeof fetch | undefined;
 }): WatchHistoryRoutesService {
   const resolveGuid =

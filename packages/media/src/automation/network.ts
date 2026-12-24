@@ -31,6 +31,7 @@ import { createCatalogCoverageFacet } from "./reconciliation/library-series.ts";
 import { TmdbClient } from "#integrations/tmdb.ts";
 import type { MediaAutomationContext } from "./context.ts";
 import { createMediaFileActivities } from "./files/activities.ts";
+import { collectLibraryDiskFiles } from "./library-scan.ts";
 import { createRetentionActivities } from "./retention.ts";
 import { createNotificationActivities } from "./notifications.ts";
 import { createNotificationTransport } from "#integrations/notification-transport.ts";
@@ -202,6 +203,13 @@ export async function createMediaFileRuntime(
         },
         roots: { movies: roots.movies.library, tv: roots.tv.library },
       }),
+    },
+    libraryScan: {
+      collectMediaLibraryDiskFiles: () =>
+        collectLibraryDiskFiles({
+          moviesRoot: roots.movies.library,
+          tvRoot: roots.tv.library,
+        }),
     },
     close: () => db.$disconnect(),
   };

@@ -32,6 +32,7 @@ import {
   mediaFileWorkerActivities,
 } from "./activities/media.ts";
 import { capacityFileActivities } from "./activities/media/capacity.ts";
+import { libraryScanFileActivities } from "./activities/media/library-scan.ts";
 import { plexEventNetworkActivities } from "./activities/media/plex-events.ts";
 import {
   promotionAgentActivities,
@@ -144,6 +145,7 @@ const ACTIVITY_WORKER_DEFINITIONS: readonly ActivityWorkerDefinition[] = [
     activities: {
       ...mediaFileWorkerActivities,
       ...capacityFileActivities,
+      ...libraryScanFileActivities,
     },
     maxConcurrentActivityTaskExecutions: 4,
   },
