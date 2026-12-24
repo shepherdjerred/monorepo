@@ -378,22 +378,18 @@ export class RelayWorker {
     }
   }
 
-  async #checkRelayEnabled(): Promise<boolean> {
-    try {
-      return await this.#isRelayEnabled();
-    } catch {
-      return true;
-    }
+  /** Whether to claim a message: not when stopped while the flag was read. */
+  async #mayClaim(): Promise<boolean> {
+    const enabled = await this.#isRelayEnabled().catch(() => true);
+    this.#metrics?.relayEnabled.set(enabled ? 1 : 0);
+    return enabled && !this.#stopped;
   }
 
   async #runLoop(): Promise<void> {
     while (!this.#stopped) {
       this.#wakePending = false;
 
-      const enabled = await this.#checkRelayEnabled();
-      this.#metrics?.relayEnabled.set(enabled ? 1 : 0);
-
-      if (!enabled) {
+      if (!(await this.#mayClaim())) {
         await this.#waitForWakeOrDelay(null);
         continue;
       }

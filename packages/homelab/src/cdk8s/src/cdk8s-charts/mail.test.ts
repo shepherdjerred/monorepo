@@ -62,6 +62,7 @@ const MailDeploymentSpecSchema = z.object({
   strategy: z.object({ type: z.string() }),
   template: z.object({
     spec: z.object({
+      terminationGracePeriodSeconds: z.number(),
       automountServiceAccountToken: z.boolean(),
       securityContext: z.object({ fsGroup: z.number() }),
       initContainers: z.array(
@@ -214,6 +215,8 @@ describe("createMailChart", () => {
     expect(podSpec.strategy.type).toBe("Recreate");
     expect(podSpec.template.spec.automountServiceAccountToken).toBe(false);
     expect(podSpec.template.spec.securityContext.fsGroup).toBe(1000);
+    // Longer than a stalled send: 15 s to connect, 15 s to greet, 30 s silent.
+    expect(podSpec.template.spec.terminationGracePeriodSeconds).toBe(90);
 
     const mailContainer = podSpec.template.spec.containers[0];
     expect(mailContainer?.name).toBe("mail");

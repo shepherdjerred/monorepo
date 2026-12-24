@@ -327,6 +327,18 @@ test("an activated service scopes network policy ingress and egress", () => {
           ],
           ports: [{ port: ERRORS_INGEST_ENDPOINT.port, protocol: "TCP" }],
         },
+        {
+          to: [
+            {
+              namespaceSelector: {
+                matchLabels: {
+                  "kubernetes.io/metadata.name": "alloy-gateway",
+                },
+              },
+            },
+          ],
+          ports: [{ port: 4318, protocol: "TCP" }],
+        },
       ],
       ingress: [
         {

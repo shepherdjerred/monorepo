@@ -61,6 +61,10 @@ const tracing = initServerTracing({ serviceName: "my-service" });
 await tracing.shutdown();
 ```
 
+It exports traces in the background. One export may take two seconds
+(`TRACE_EXPORT_TIMEOUT_MS`), retries included; `shutdown` waits no longer than
+that for the last one, and logs `trace_flush_failed` instead of rejecting.
+
 Services built on `@shepherdjerred/console-server` initialize this `NodeSDK`
 automatically whenever `OTEL_EXPORTER_OTLP_ENDPOINT` is set.
 

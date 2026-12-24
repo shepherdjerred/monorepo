@@ -68,7 +68,7 @@ server.start();
 | Health   | `/healthz` is `200 ok`. `/readyz` is `200 ready` only when every `health.ready` check resolves `true`; a throwing check is reported and counts as not ready (`503 not ready`).                                                                                                                                                                                         |
 | Metrics  | `/metrics` renders the registry (`createConsoleRegistry(name)`: `service=<name>` label, process metrics prefixed `<name>_`). Every request lands in `<name>_http_request_duration_seconds{method,route,status}`; `route` is the Hono route pattern, `static`/`spa` for files and `unmatched` for an unclaimed 404. `metrics.collect` refreshes gauges before a scrape. |
 | Logs     | One JSON line per request (`level`, `message: "http_request"`, `service`, `requestId`, `traceId` when tracing, `method`, `path`, `route`, `status`, `durationMs`); probes and scrapes are not logged. `x-request-id` is echoed or generated.                                                                                                                           |
-| Tracing  | A server span per request on the global OpenTelemetry tracer, continuing an incoming `traceparent`. Spans export only when the app started an SDK (see Go link's `telemetry.ts`); otherwise the API is a no-op.                                                                                                                                                        |
+| Tracing  | A server span per request on the global OpenTelemetry tracer, continuing an incoming `traceparent`. Spans export only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set or the app started its own SDK; otherwise the API is a no-op. See Tracing below.                                                                                                                       |
 | Errors   | An unhandled error logs `request_failed`, goes to `onError` and answers `500 {"error":"Internal server error"}`. tRPC `INTERNAL_SERVER_ERROR`s go to `onError` too. Sentry or the errors console stay the app's choice.                                                                                                                                                |
 | Static   | `staticDir` is served with `@hono/bun`'s `serveStatic`: `assets/*` cached `immutable` for a year (a missing one is `404`, never the shell), `index.html` `no-cache`, other root files an hour. `spaFallback` (default on) answers any other GET with `index.html`; turn it off when unknown paths mean something (Go link's redirects).                                |
 | Shutdown | `stop()` ends live tRPC subscriptions, lets in-flight requests drain, then runs `onShutdown`.                                                                                                                                                                                                                                                                          |
@@ -85,6 +85,26 @@ gate in front of everything (Artifacts, `packages/artifacts/src/server/runtime.t
   built-in route touches it. `server.fetch(request, peerAddress)` answers as
   the listener does, so tests reach every host through it.
 - `maxRequestBodySize` raises or lowers Bun's 128 MiB body ceiling.
+
+## Tracing
+
+A request span records the method, path, route pattern and status. A tRPC
+procedure adds a child span with its path and type. A failure (5xx) marks the
+span failed with the error's class and code; a refusal (4xx) does not, though a
+procedure's span names its tRPC code. The only resource attributes are the
+service name and the SDK's own. Query strings, headers, bodies, procedure input and error
+messages are never recorded: a message can quote a flag value or a recipient.
+
+Export runs in the background, so a collector that is down or slow costs
+startup and requests nothing. `stop()` waits at most two seconds for the last
+spans (`TRACE_EXPORT_TIMEOUT_MS`), then drops them. A process that stops on a
+signal should then call `process.exit`: Bun cannot cancel a connection attempt
+that the network silently drops, and it would keep the process alive.
+
+A Hono listener outside the kit gets the same span from `traceRequest` (Flags'
+evaluation listener). `startStalledCollector` from
+`@shepherdjerred/console-server/testing` receives spans and never answers, for
+a test of what a service exports and of how it stops.
 
 ## Identity
 

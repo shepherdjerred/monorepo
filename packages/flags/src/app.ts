@@ -2,6 +2,7 @@ import {
   createConsoleServer,
   IdentityRejectedError,
   reportConsoleError,
+  traceRequest,
   type ConsoleEnv,
   type ConsoleServer,
 } from "@shepherdjerred/console-server";
@@ -102,6 +103,10 @@ export function createFlagsEvaluationApp({
   const resolvedMetrics = metrics ?? createFlagsMetrics(store);
   const app = new Hono();
   attachErrorHandler(app);
+  // Exported by the process-wide SDK the management server starts.
+  app.use("*", async (c, next) => {
+    await traceRequest(c, { tracerName: "flags-evaluation" }, next);
+  });
   app.use("*", drainMiddleware(drain));
   attachRequestMetrics(app, "*", resolvedMetrics, "evaluation");
   app.get("/healthz", (c) => c.text("ok"));
