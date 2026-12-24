@@ -319,9 +319,10 @@ export const {
   runDiscordArchiveChannelBackfill,
   runDiscordArchiveChannelOverlap,
   runDiscordArchiveDaily,
-  runAnthropicBatchReconciliation,
-  runLlmPriceBackfill,
-} = { ...discordArchive, ...llmLedger };
+} = { ...discordArchive };
+export const runAnthropicBatchReconciliation =
+  llmLedger.runAnthropicBatchReconciliation;
+export const runLlmPriceBackfill = llmLedger.runLlmPriceBackfill;
 export const runDiscordArchivePublishStats =
   discordArchivePublishStats.runDiscordArchivePublishStats;
 
