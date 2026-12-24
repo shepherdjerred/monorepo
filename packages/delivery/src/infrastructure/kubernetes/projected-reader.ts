@@ -25,7 +25,8 @@ const TRANSPORT_CODES: ReadonlySet<string> = new Set([
 
 const CodedErrorSchema = z.object({ code: z.string() });
 
-function unavailable(error: unknown) {
+/** Whether the Kubernetes API did not answer, so the same read may succeed later. */
+export function isKubernetesUnavailable(error: unknown): boolean {
   if (error instanceof KubernetesUnavailableError) return true;
   const coded = CodedErrorSchema.safeParse(error);
   return coded.success && TRANSPORT_CODES.has(coded.data.code);
@@ -82,7 +83,7 @@ export function projectedReader(
       return await readOnce(path);
     } catch (error) {
       reportFailedRead(reader.name, path, error);
-      if (unavailable(error))
+      if (isKubernetesUnavailable(error))
         throw new DeliveryError(
           "UNAVAILABLE",
           `The Kubernetes API did not answer the projected ${reader.name} read; retry once it serves`,
