@@ -7,14 +7,19 @@ import {
   main,
   type ExtendedGitRangeReader,
 } from "../../verify-extended.ts";
-import { receiptInstructions, type ExtendedRuntime } from "./producer.ts";
+import {
+  receiptFor,
+  receiptInstructions,
+  type ExtendedRuntime,
+} from "./producer.ts";
 import { createGitFixture, type GitFixture } from "./git-fixture.ts";
 
 /** `verify:extended`'s receipt and the git reader both sides share. */
 
 const TREE = "1".repeat(40);
 const STEPS = ["@shepherdjerred/golink#test:extended"];
-const TRAILER = `Extended-Verified: tree=${TREE} steps=${STEPS.join(",")} result=passed`;
+const FINGERPRINT = "a".repeat(20);
+const TRAILER = `Extended-Verified: tasks=${STEPS.join(",")}@${FINGERPRINT} result=passed`;
 
 const NO_RANGE_READER: ExtendedGitRangeReader = {
   readChangedFiles: () => Promise.resolve([]),
@@ -33,6 +38,8 @@ function fakeRuntime(options: {
     commands,
     treeHash: () => Promise.resolve(trees.shift() ?? TREE),
     selectTasks: () => Promise.resolve(options.steps ?? STEPS),
+    fingerprints: () =>
+      Promise.resolve(new Map(STEPS.map((step) => [step, FINGERPRINT]))),
     runTurbo: (command) => {
       commands.push(command);
       return Promise.resolve(options.exitCode ?? 0);
@@ -69,7 +76,15 @@ describe("verify:extended receipt", () => {
     expect(code).toBe(0);
     expect(runtime.commands[0]).toContain("--filter=@shepherdjerred/golink");
     expect(printed).toContain(TRAILER);
-    expect(receiptInstructions(TREE, STEPS)).toContain(TRAILER);
+    expect(
+      receiptInstructions(new Map([[STEPS[0] ?? "", FINGERPRINT]])),
+    ).toContain(TRAILER);
+  });
+
+  test("refuses a receipt for a task without a fingerprint", () => {
+    expect(() => receiptFor(["@x/a#test:extended"], new Map())).toThrow(
+      "no fingerprint for @x/a#test:extended",
+    );
   });
 
   test("prints no trailer when the run fails", async () => {

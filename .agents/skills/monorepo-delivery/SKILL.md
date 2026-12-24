@@ -22,8 +22,8 @@ register submitted stacks with GitHub's native stack feature itself).
    25 s): `bunx turbo run jscpd quality-ratchet knip --filter=//`.
 3. Extended tier (never on PRs): commit, run
    `bun run verify:extended -- --filter='...[origin/main...HEAD]'`, amend its
-   `Extended-Verified:` line into that commit (`--amend --no-edit --trailer`;
-   re-run after editing an affected workspace) or add `Extended-Waived: <why>`.
+   `Extended-Verified:` line in (`--amend --no-edit --trailer`) or add
+   `Extended-Waived: <why>`. A restack keeps it unless a task's inputs changed.
    PRs skip the Playwright lane (unless `ci/ci-playwright/**` changes): run
    `bun run e2e:affected` for touched browser suites (commit first; `-- --base
    <ref>`/`-- --all`; needs `bunx playwright install`; add `-- --linux` for

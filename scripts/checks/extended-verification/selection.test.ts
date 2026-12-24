@@ -12,6 +12,10 @@ function task(
     task: name,
     package: pkg,
     command,
+    directory: "",
+    inputs: {},
+    hashOfExternalDependencies: "",
+    dependencies: [],
     resolvedTaskDefinition: {
       dependsOn: definition.dependsOn ?? ["^build"],
       inputs: definition.inputs ?? [],
@@ -33,7 +37,10 @@ const DRY_RUN: DryRun = {
       inputs: ["!**/node_modules/**", "bun.lock", "packages/**/package.json"],
     }),
   ],
-  globalCacheInputs: { files: { ".mise.toml": "abc", "patches/a.patch": "d" } },
+  globalCacheInputs: {
+    files: { ".mise.toml": "abc", "patches/a.patch": "d" },
+    hashOfExternalDependencies: "",
+  },
 };
 
 describe("extendedTasks", () => {

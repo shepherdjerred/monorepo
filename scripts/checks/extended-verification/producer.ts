@@ -4,7 +4,8 @@
  */
 
 import path from "node:path";
-import { formatReceipt, workingTreeHash } from "./receipt.ts";
+import { extendedFingerprints } from "./fingerprint.ts";
+import { formatReceipt, workingTreeHash, type Receipt } from "./receipt.ts";
 import { dryRunExtended, extendedTasks } from "./selection.ts";
 
 const REPOSITORY_ROOT = path.resolve(import.meta.dirname, "..", "..", "..");
@@ -15,6 +16,8 @@ export type ExtendedRuntime = {
   readonly treeHash: () => Promise<string>;
   /** The extended Turbo tasks these arguments select. */
   readonly selectTasks: (args: readonly string[]) => Promise<string[]>;
+  /** The fingerprint of every extended task in a tree. */
+  readonly fingerprints: (tree: string) => Promise<ReadonlyMap<string, string>>;
   readonly runTurbo: (
     command: string[],
     environment: Record<string, string | undefined>,
@@ -25,6 +28,7 @@ export const defaultExtendedRuntime: ExtendedRuntime = {
   treeHash: () => workingTreeHash(REPOSITORY_ROOT),
   selectTasks: async (args) =>
     extendedTasks(await dryRunExtended(REPOSITORY_ROOT, args)),
+  fingerprints: (tree) => extendedFingerprints(REPOSITORY_ROOT, tree),
   runTurbo: (command, environment) =>
     Bun.spawn(command, {
       stdin: "inherit",
@@ -35,18 +39,31 @@ export const defaultExtendedRuntime: ExtendedRuntime = {
     }).exited,
 };
 
-/** The receipt a passing run prints, with how to record it. */
-export function receiptInstructions(
-  tree: string,
+/** The receipt for the tasks a run selected, from its tree's fingerprints. */
+export function receiptFor(
   steps: readonly string[],
-): string[] {
-  const trailer = formatReceipt({ tree, steps });
+  fingerprints: ReadonlyMap<string, string>,
+): Receipt {
+  return new Map(
+    steps.map((step) => {
+      const fingerprint = fingerprints.get(step);
+      if (fingerprint === undefined) {
+        throw new Error(`verify:extended: no fingerprint for ${step}`);
+      }
+      return [step, fingerprint];
+    }),
+  );
+}
+
+/** The receipt a passing run prints, with how to record it. */
+export function receiptInstructions(receipt: Receipt): string[] {
   return [
     "",
-    "[verify:extended] Passed. Add this trailer to the commit with this tree",
-    "(for a committed tree: git commit --amend --no-edit --trailer '<line>'):",
+    "[verify:extended] Passed. Add this trailer to a commit in the branch",
+    "(git commit --amend --no-edit --trailer '<line>'). It stays valid until an",
+    "input of a listed task changes; a rebase onto unrelated changes keeps it.",
     "",
-    trailer,
+    formatReceipt(receipt),
     "",
   ];
 }

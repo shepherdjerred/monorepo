@@ -1,15 +1,16 @@
 /**
  * The extended-tier receipt: a commit-message trailer that records which
- * `test:extended` Turbo tasks passed on which tree.
+ * `test:extended` Turbo tasks passed, each with the fingerprint of the content
+ * it depends on (see fingerprint.ts).
  *
  * `bun run verify:extended` prints the receipt after a successful run;
  * `check-extended-verification` reads it back from the pull request's commits.
  * A commit message is used because CI reads it without GitHub API access and
- * only a push can change it. It records that the run happened for that tree;
+ * only a push can change it. It records that the run happened for that content;
  * it does not prove it (anyone can type the line), so it guards against
  * omission, not forgery.
  *
- *   Extended-Verified: tree=<tree hash> steps=<task id,...> result=passed
+ *   Extended-Verified: tasks=<task id>@<fingerprint>,... result=passed
  *   Extended-Waived: <reason>
  */
 
@@ -21,10 +22,8 @@ import { run } from "../../lib/run.ts";
 export const RECEIPT_KEY = "Extended-Verified";
 export const WAIVER_KEY = "Extended-Waived";
 
-export type Receipt = {
-  readonly tree: string;
-  readonly steps: readonly string[];
-};
+/** The fingerprint each passed task ran with, by task id. */
+export type Receipt = ReadonlyMap<string, string>;
 
 export type ParsedMessage = {
   readonly receipts: readonly Receipt[];
@@ -33,14 +32,21 @@ export type ParsedMessage = {
   readonly malformed: readonly string[];
 };
 
-const TREE_PATTERN = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/u;
+const FINGERPRINT_PATTERN = /^[0-9a-f]{20}$/u;
 
 /** The trailer line `verify:extended` prints after a successful run. */
 export function formatReceipt(receipt: Receipt): string {
-  const steps = [...receipt.steps].toSorted().join(",");
-  return `${RECEIPT_KEY}: tree=${receipt.tree} steps=${steps} result=passed`;
+  const tasks = [...receipt]
+    .map(([task, fingerprint]) => `${task}@${fingerprint}`)
+    .toSorted()
+    .join(",");
+  return `${RECEIPT_KEY}: tasks=${tasks} result=passed`;
 }
 
+/**
+ * A receipt is read whole or not at all: a truncated line, an entry without a
+ * fingerprint and the earlier `tree=... steps=...` format are all unreadable.
+ */
 function parseReceiptValue(value: string): Receipt | undefined {
   const fields = new Map<string, string>();
   for (const part of value.trim().split(/\s+/u)) {
@@ -48,19 +54,25 @@ function parseReceiptValue(value: string): Receipt | undefined {
     if (separator <= 0) return undefined;
     fields.set(part.slice(0, separator), part.slice(separator + 1));
   }
-  const tree = fields.get("tree");
-  const steps = fields.get("steps");
+  const tasks = fields.get("tasks");
   if (
-    tree === undefined ||
-    steps === undefined ||
-    steps === "" ||
-    fields.size !== 3 ||
-    fields.get("result") !== "passed" ||
-    !TREE_PATTERN.test(tree)
+    tasks === undefined ||
+    fields.size !== 2 ||
+    fields.get("result") !== "passed"
   ) {
     return undefined;
   }
-  return { tree, steps: steps.split(",").filter((step) => step !== "") };
+  const receipt = new Map<string, string>();
+  for (const entry of tasks.split(",")) {
+    // A task id may itself start with `@`.
+    const separator = entry.lastIndexOf("@");
+    const fingerprint = entry.slice(separator + 1);
+    if (separator <= 0 || !FINGERPRINT_PATTERN.test(fingerprint)) {
+      return undefined;
+    }
+    receipt.set(entry.slice(0, separator), fingerprint);
+  }
+  return receipt;
 }
 
 /**

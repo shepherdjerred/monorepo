@@ -22,7 +22,14 @@ const DryRunSchema = z.object({
       task: z.string(),
       package: z.string(),
       command: z.string(),
-      resolvedTaskDefinition: z.object({
+      directory: z.string(),
+      /** Resolved input files, relative to `directory`. */
+      inputs: z.record(z.string(), z.string()),
+      /** Hash of the workspace's resolved lockfile packages. */
+      hashOfExternalDependencies: z.string(),
+      dependencies: z.array(z.string()),
+      // Loose: a fingerprint covers every field of the definition.
+      resolvedTaskDefinition: z.looseObject({
         dependsOn: z.array(z.string()),
         inputs: z.array(z.string()),
       }),
@@ -30,10 +37,12 @@ const DryRunSchema = z.object({
   ),
   globalCacheInputs: z.object({
     files: z.record(z.string(), z.string()),
+    hashOfExternalDependencies: z.string(),
   }),
 });
 
 export type DryRun = z.infer<typeof DryRunSchema>;
+export type DryRunTask = DryRun["tasks"][number];
 
 export function parseDryRun(text: string): DryRun {
   return DryRunSchema.parse(JSON.parse(text));
@@ -73,7 +82,7 @@ function touchesDeclaredInputs(
  * such a task is kept only when the change touches one of its inputs.
  */
 function rootTaskIsUntouched(
-  task: DryRun["tasks"][number],
+  task: DryRunTask,
   globalFiles: ReadonlySet<string>,
   changedFiles: readonly string[],
 ): boolean {

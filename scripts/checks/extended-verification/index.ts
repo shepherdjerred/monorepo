@@ -9,24 +9,23 @@
  * prints an `Extended-Verified:` trailer on success. This check computes the
  * extended tasks the branch affects with the same selection `verify:extended`
  * uses for `--filter='...[<merge base>...HEAD]'` and requires commit trailers
- * that cover them for the tree at HEAD (see evaluate.ts for how a later
- * unrelated commit keeps a receipt valid). `Extended-Waived: <reason>` passes
+ * that cover them for the content at HEAD (see fingerprint.ts for how a rebase
+ * or an unrelated commit keeps a receipt valid). `Extended-Waived: <reason>` passes
  * and is printed so the reviewer sees it.
  *
  * It runs on pull-request pipelines and locally. A main push or other CI
  * event skips it (the nightly ci-extended-verify run covers main), and so do
  * pull requests opened by hosted automation, which cannot run suites locally.
  * A missing receipt is reported without failing unless `--enforce` is given.
- * CI does not pass it yet: a rebase invalidates every receipt, so enforcing
- * would force a full re-run after each restack. AI-1942 makes receipts survive
- * a rebase and turns enforcement on.
+ * CI does not pass it: enforcing affects every open pull request, so it is
+ * turned on as its own change.
  *
- * It records that a run was claimed for a tree, not that it happened: the
+ * It records that a run was claimed for this content, not that it happened: the
  * failure mode it guards against is omission, not forgery.
  */
 
 import path from "node:path";
-import { runAllowExit, run } from "../../lib/run.ts";
+import { run } from "../../lib/run.ts";
 import {
   resolveChangeBase,
   type Environment,
@@ -41,6 +40,7 @@ import {
   type BranchCommit,
   type Verdict,
 } from "./evaluate.ts";
+import { extendedFingerprints } from "./fingerprint.ts";
 import { RECEIPT_KEY, WAIVER_KEY } from "./receipt.ts";
 import { dryRunExtended, extendedTasks } from "./selection.ts";
 
@@ -65,6 +65,8 @@ export type CheckDependencies = {
   readonly env: Environment;
   /** Extended tasks a git range (`<from>...<to>`) affects. */
   readonly selectAffected: (range: string) => Promise<readonly string[]>;
+  /** The fingerprint of every extended task at HEAD. */
+  readonly fingerprintsAtHead: () => Promise<ReadonlyMap<string, string>>;
   readonly log: (line: string) => void;
 };
 
@@ -96,6 +98,7 @@ const defaultDependencies: CheckDependencies = {
   env: Bun.env,
   selectAffected: (range) =>
     selectAffectedExtendedTasks(REPOSITORY_ROOT, range),
+  fingerprintsAtHead: () => extendedFingerprints(REPOSITORY_ROOT, "HEAD"),
   log: (line) => {
     console.log(line);
   },
@@ -120,7 +123,7 @@ export async function branchCommits(
   base: string,
 ): Promise<BranchCommit[]> {
   const result = await run(
-    ["git", "log", "--format=%H%x1f%T%x1f%B%x1e", `${base}..HEAD`],
+    ["git", "log", "--format=%H%x1f%B%x1e", `${base}..HEAD`],
     { cwd: repoRoot, capture: true, echoCapturedStdout: false },
   );
   return result.stdout
@@ -128,21 +131,9 @@ export async function branchCommits(
     .map((record) => record.replace(/^\n/u, ""))
     .filter((record) => record !== "")
     .map((record) => {
-      const [sha = "", tree = "", message = ""] = record.split("\u{1F}");
-      return { sha, tree, message };
+      const [sha = "", message = ""] = record.split("\u{1F}");
+      return { sha, message };
     });
-}
-
-async function headTree(repoRoot: string): Promise<string> {
-  const result = await runAllowExit(["git", "rev-parse", "HEAD^{tree}"], {
-    cwd: repoRoot,
-    capture: true,
-    echoCapturedStdout: false,
-  });
-  if (result.exitCode !== 0) {
-    throw new Error(`${CHECK_NAME}: cannot read the tree at HEAD`);
-  }
-  return result.stdout.trim();
 }
 
 const short = (sha: string): string => sha.slice(0, 12);
@@ -150,21 +141,20 @@ const short = (sha: string): string => sha.slice(0, 12);
 function describeFindings(verdict: Verdict): string[] {
   const lines: string[] = [];
   for (const finding of verdict.findings) {
-    const where = `receipt in ${short(finding.commit)} (tree ${short(finding.receipt.tree)})`;
-    if (finding.testedCommit === undefined) {
-      lines.push(
-        `  ${where}: no commit in this branch has that tree (it tested uncommitted changes, or the branch was rebased since); it covers nothing`,
-      );
-    } else if (finding.invalidated.length > 0) {
-      lines.push(
-        `  ${where}: later commits changed ${finding.invalidated.join(", ")}`,
-      );
-    } else {
+    const where = `receipt in ${short(finding.commit)}`;
+    if (finding.covered.length > 0) {
       lines.push(`  ${where}: covers ${finding.covered.join(", ")}`);
+    }
+    if (finding.stale.length > 0) {
+      lines.push(
+        `  ${where}: inputs changed since the run (workspace, dependency, lockfile or global file): ${finding.stale.join(", ")}`,
+      );
     }
   }
   for (const { commit, line } of verdict.malformed) {
-    lines.push(`  unreadable line in ${short(commit)}: ${line}`);
+    lines.push(
+      `  unreadable line in ${short(commit)} (truncated, edited or an older format; it covers nothing): ${line}`,
+    );
   }
   return lines;
 }
@@ -201,8 +191,7 @@ export async function main(
   const verdict = await evaluate({
     required,
     commits: await branchCommits(deps.repoRoot, base),
-    headTree: await headTree(deps.repoRoot),
-    selectSince: (sha) => deps.selectAffected(`${sha}...HEAD`),
+    fingerprintsAtHead: deps.fingerprintsAtHead,
   });
   switch (outcomeOf(verdict)) {
     case "not-affected": {

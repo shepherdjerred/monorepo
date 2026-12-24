@@ -1,80 +1,29 @@
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-import { createGitFixture, type GitFixture } from "./git-fixture.ts";
+import { createBranchFixture, type BranchFixture } from "./branch-fixture.ts";
+import type { GitFixture } from "./git-fixture.ts";
 import {
   AUTOMATION_AUTHORS,
-  main,
   selectAffectedExtendedTasks,
   skipReason,
 } from "./index.ts";
 import { formatReceipt } from "./receipt.ts";
 
-/** Workspaces under `pkgs/` with an extended task; `docs/` has none. */
-const EXTENDED_WORKSPACES = new Set(["alpha", "beta"]);
-
 describe("check-extended-verification on a real branch", () => {
   let fixture: GitFixture;
+  let check: BranchFixture["check"];
+  let receiptFor: BranchFixture["receiptFor"];
+  let amend: BranchFixture["amend"];
 
   beforeEach(async () => {
-    fixture = await createGitFixture({
-      "pkgs/alpha/index.ts": "export const alpha = 1;\n",
-      "pkgs/beta/index.ts": "export const beta = 1;\n",
-      "docs/guide.md": "# Guide\n",
-    });
-    fixture.git("switch", "--quiet", "-c", "feature");
+    ({ fixture, check, receiptFor, amend } = await createBranchFixture());
   });
 
   afterEach(async () => {
     await fixture.remove();
   });
 
-  /** Stand-in for Turbo: a changed `pkgs/<name>/` file selects its task. */
-  function selectAffected(range: string): Promise<string[]> {
-    const tasks = new Set<string>();
-    for (const file of fixture.git("diff", "--name-only", range).split("\n")) {
-      const workspace = /^pkgs\/([^/]+)\//u.exec(file)?.[1];
-      if (workspace !== undefined && EXTENDED_WORKSPACES.has(workspace)) {
-        tasks.add(`${workspace}#test:extended`);
-      }
-    }
-    return Promise.resolve([...tasks].toSorted());
-  }
-
-  async function check(
-    options: {
-      argv?: string[];
-      env?: Record<string, string>;
-    } = {},
-  ): Promise<{ code: number; output: string }> {
-    const lines: string[] = [];
-    const code = await main(options.argv ?? ["--enforce"], {
-      repoRoot: fixture.root,
-      env: options.env ?? {},
-      selectAffected,
-      log: (line) => lines.push(line),
-    });
-    return { code, output: lines.join("\n") };
-  }
-
-  function receiptFor(steps: string[]): string {
-    return formatReceipt({
-      tree: fixture.git("rev-parse", "HEAD^{tree}"),
-      steps,
-    });
-  }
-
-  function amend(trailer: string): void {
-    fixture.git(
-      "commit",
-      "--quiet",
-      "--amend",
-      "--no-edit",
-      "--trailer",
-      trailer,
-    );
-  }
-
   test("passes when no extended task is affected", async () => {
-    await fixture.put("docs/guide.md", "# Guide, edited\n");
+    await fixture.put("pkgs/docs/guide.md", "# Guide, edited\n");
     fixture.commit("docs(guide): edit");
     const { code, output } = await check();
     expect(code).toBe(0);
@@ -90,10 +39,10 @@ describe("check-extended-verification on a real branch", () => {
     expect(output).toContain("bun run verify:extended");
   });
 
-  test("passes with a receipt for the tree at HEAD", async () => {
+  test("passes with a receipt for the content at HEAD", async () => {
     await fixture.put("pkgs/alpha/index.ts", "export const alpha = 2;\n");
     fixture.commit("feat(alpha): change");
-    amend(receiptFor(["alpha#test:extended"]));
+    amend(await receiptFor(["alpha#test:extended"]));
     const { code, output } = await check();
     expect(code).toBe(0);
     expect(output).toContain("extended tier verified for HEAD");
@@ -104,28 +53,30 @@ describe("check-extended-verification on a real branch", () => {
     await fixture.put("pkgs/alpha/index.ts", "export const alpha = 2;\n");
     await fixture.put("pkgs/beta/index.ts", "export const beta = 2;\n");
     fixture.commit("feat(alpha): change both");
-    amend(receiptFor(["alpha#test:extended"]));
+    amend(await receiptFor(["alpha#test:extended"]));
     const { code, output } = await check();
     expect(code).toBe(1);
     expect(output).toContain("not covered: beta#test:extended");
   });
 
-  test("fails when a later commit changes a covered workspace (stale tree)", async () => {
+  test("fails when a later commit changes a covered workspace", async () => {
     await fixture.put("pkgs/alpha/index.ts", "export const alpha = 2;\n");
     fixture.commit("feat(alpha): change");
-    amend(receiptFor(["alpha#test:extended"]));
+    amend(await receiptFor(["alpha#test:extended"]));
     await fixture.put("pkgs/alpha/index.ts", "export const alpha = 3;\n");
     fixture.commit("fix(alpha): follow-up");
     const { code, output } = await check();
     expect(code).toBe(1);
-    expect(output).toContain("later commits changed alpha#test:extended");
+    expect(output).toContain(
+      "inputs changed since the run (workspace, dependency, lockfile or global file): alpha#test:extended",
+    );
   });
 
   test("passes when a later commit touches none of the covered workspaces", async () => {
     await fixture.put("pkgs/alpha/index.ts", "export const alpha = 2;\n");
     fixture.commit("feat(alpha): change");
-    amend(receiptFor(["alpha#test:extended"]));
-    await fixture.put("docs/guide.md", "# Guide, edited\n");
+    amend(await receiptFor(["alpha#test:extended"]));
+    await fixture.put("pkgs/docs/guide.md", "# Guide, edited\n");
     fixture.commit("docs(guide): follow-up");
     const { code, output } = await check();
     expect(code).toBe(0);
@@ -135,23 +86,36 @@ describe("check-extended-verification on a real branch", () => {
   test("combines receipts that each cover part of the branch", async () => {
     await fixture.put("pkgs/alpha/index.ts", "export const alpha = 2;\n");
     fixture.commit("feat(alpha): change");
-    amend(receiptFor(["alpha#test:extended"]));
+    amend(await receiptFor(["alpha#test:extended"]));
     await fixture.put("pkgs/beta/index.ts", "export const beta = 2;\n");
     fixture.commit("feat(beta): change");
-    amend(receiptFor(["beta#test:extended"]));
+    amend(await receiptFor(["beta#test:extended"]));
     const { code } = await check();
     expect(code).toBe(0);
   });
 
-  test("a receipt whose tree is not in the branch covers nothing", async () => {
+  test("a receipt for a task that no longer exists covers nothing", async () => {
     await fixture.put("pkgs/alpha/index.ts", "export const alpha = 2;\n");
     fixture.commit("feat(alpha): change");
-    amend(
-      formatReceipt({ tree: "a".repeat(40), steps: ["alpha#test:extended"] }),
-    );
+    amend(formatReceipt(new Map([["gone#test:extended", "a".repeat(20)]])));
     const { code, output } = await check();
     expect(code).toBe(1);
-    expect(output).toContain("no commit in this branch has that tree");
+    expect(output).toContain("inputs changed since the run");
+  });
+
+  test.each([
+    `tree=${"a".repeat(40)} steps=alpha#test:extended result=passed`,
+    `tasks=alpha#test:extended result=passed`,
+    `tasks=alpha#test:extended@${"a".repeat(20)}`,
+    "ran it",
+  ])("reports %j as unreadable and not covering", async (value) => {
+    await fixture.put("pkgs/alpha/index.ts", "export const alpha = 2;\n");
+    fixture.commit("feat(alpha): change");
+    amend(`Extended-Verified: ${value}`);
+    const { code, output } = await check();
+    expect(code).toBe(1);
+    expect(output).toContain("unreadable line");
+    expect(output).toContain("not covered: alpha#test:extended");
   });
 
   test("a waiver passes and prints its reason", async () => {
@@ -163,15 +127,6 @@ describe("check-extended-verification on a real branch", () => {
     expect(output).toContain("WAIVED");
     expect(output).toContain("Extended-Waived (");
     expect(output).toContain("PostgreSQL binaries do not start on this host");
-  });
-
-  test("reports a malformed receipt line", async () => {
-    await fixture.put("pkgs/alpha/index.ts", "export const alpha = 2;\n");
-    fixture.commit("feat(alpha): change");
-    amend("Extended-Verified: ran it");
-    const { code, output } = await check();
-    expect(code).toBe(1);
-    expect(output).toContain("unreadable line");
   });
 
   test("without --enforce a missing receipt is reported, not failed", async () => {

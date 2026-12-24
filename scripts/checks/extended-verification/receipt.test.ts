@@ -9,20 +9,26 @@ import {
   workingTreeHash,
 } from "./receipt.ts";
 
-const TREE = "0123456789abcdef0123456789abcdef01234567";
+const HASH = "0123456789abcdef0123";
+const OTHER = "f".repeat(20);
 
 describe("receipt trailers", () => {
-  test("round-trips a receipt with sorted steps", () => {
-    const line = formatReceipt({
-      tree: TREE,
-      steps: ["b#test:extended", "//#test:extended"],
-    });
+  test("round-trips a receipt with sorted tasks", () => {
+    const line = formatReceipt(
+      new Map([
+        ["@x/b#test:extended", HASH],
+        ["//#test:extended", OTHER],
+      ]),
+    );
     expect(line).toBe(
-      `Extended-Verified: tree=${TREE} steps=//#test:extended,b#test:extended result=passed`,
+      `Extended-Verified: tasks=//#test:extended@${OTHER},@x/b#test:extended@${HASH} result=passed`,
     );
     expect(parseCommitMessage(`feat(x): y\n\nBody.\n\n${line}\n`)).toEqual({
       receipts: [
-        { tree: TREE, steps: ["//#test:extended", "b#test:extended"] },
+        new Map([
+          ["//#test:extended", OTHER],
+          ["@x/b#test:extended", HASH],
+        ]),
       ],
       waivers: [],
       malformed: [],
@@ -36,24 +42,21 @@ describe("receipt trailers", () => {
         "",
         "Extended-Waived: needs a GPU",
         "Extended-Waived:   ",
-        `Extended-Verified: tree=${TREE} steps=a result=failed`,
-        "Extended-Verified: tree=short steps=a result=passed",
-        `Extended-Verified: tree=${TREE} result=passed`,
-        `Extended-Verified: tree=${TREE} steps= result=passed`,
-        `Extended-Verified: tree=${TREE} steps=a result=passed extra`,
-        `Extended-Verified: tree=${TREE} steps=a result=passed x=y`,
+        `Extended-Verified: tree=${"a".repeat(40)} steps=a#t result=passed`,
+        `Extended-Verified: tasks=a#t@${HASH} result=failed`,
+        `Extended-Verified: tasks=a#t@${HASH}`,
+        "Extended-Verified: tasks=a#t@short result=passed",
+        `Extended-Verified: tasks=a#t@${HASH},b#t result=passed`,
+        `Extended-Verified: tasks=a#t@${HASH}, result=passed`,
+        "Extended-Verified: tasks= result=passed",
+        `Extended-Verified: tasks=a#t@${HASH} result=passed extra`,
+        `Extended-Verified: tasks=a#t@${HASH} result=passed x=y`,
+        "Extended-Verified:",
       ].join("\n"),
     );
     expect(parsed.receipts).toEqual([]);
     expect(parsed.waivers).toEqual(["needs a GPU"]);
-    expect(parsed.malformed).toHaveLength(7);
-  });
-
-  test("accepts SHA-256 tree ids", () => {
-    const tree = "f".repeat(64);
-    expect(
-      parseCommitMessage(formatReceipt({ tree, steps: ["a"] })).receipts,
-    ).toEqual([{ tree, steps: ["a"] }]);
+    expect(parsed.malformed).toHaveLength(11);
   });
 });
 
