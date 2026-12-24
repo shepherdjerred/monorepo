@@ -136,6 +136,7 @@ export function applyPersonAction(
 const COLUMN_GETTERS: Readonly<
   Record<string, (ev: StoredEvent) => string | null>
 > = {
+  distinct_id: (e) => e.distinctId,
   site_key: (e) => e.siteKey,
   siteKey: (e) => e.siteKey,
   host: (e) => e.host,

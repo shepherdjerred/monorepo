@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { makeFixtureEvent } from "./fixture-web-events.ts";
+import {
+  makeFixtureEvent,
+  stormOwnerAndHumanSessions,
+} from "./fixture-web-events.ts";
 import { createInMemoryStore, type StoredEvent } from "./in-memory-store.ts";
 import { inMemoryStormStats } from "./in-memory-storm.ts";
+import { createInMemoryAnalyticsRepository } from "./in-memory-repository.ts";
 import { STORM_OWNER_PLAYER_UUID } from "#infrastructure/storm-exclusions.ts";
 
 const NOW = new Date("2026-11-22T20:00:00Z");
@@ -122,5 +126,28 @@ describe("inMemoryStormStats shared owner exclusion (SJ-301)", () => {
     const stats = inMemoryStormStats(store, 30, "prod", NOW);
     expect(stats.activePlayers.dailyPlayers).toBe(0);
     expect(stats.completedSessions.sessions).toBe(0);
+  });
+
+  it("excludes the owner from the dashboard retention tile and the ops player funnel", async () => {
+    const repo = createInMemoryAnalyticsRepository();
+    await repo.ingestEvents(
+      stormOwnerAndHumanSessions(new Date("2026-11-03T20:00:00Z"), NOW),
+      [],
+    );
+
+    const dash = await repo.getDashboard(
+      { id: "storm-product", days: 30, stage: "prod" },
+      NOW,
+    );
+    const tile = dash.tiles.find((t) => t.id === "retention");
+    expect(tile?.kind === "retention" && tile.data.cohorts).toMatchObject([
+      { cohortStart: "2026-11-02", cohortSize: 1 },
+    ]);
+
+    const facet = await repo.getOpsFacet(undefined, NOW);
+    const funnel = facet.funnels.find((f) => f.id === "storm");
+    expect(
+      funnel?.steps.find((s) => s.label === "Session Started")?.count7d,
+    ).toBe(1);
   });
 });
