@@ -1,8 +1,7 @@
 import {
   GATEWAY_KEY_VARIABLE_PREFIX,
   GATEWAY_WORKLOADS_VARIABLE,
-  gatewayKeyVariable,
-  findGatewayWorkload,
+  gatewayKeyVariables,
   SHARED_GATEWAY_KEY_VARIABLE,
   type GatewayWorkload,
 } from "@shepherdjerred/llm-policy/workloads";
@@ -30,36 +29,14 @@ function workloadVariables(env: Readonly<Environment>): string[] {
   );
 }
 
-function listedWorkloads(list: string | undefined): Set<GatewayWorkload> {
-  const listed = new Set<GatewayWorkload>();
-  if (list === undefined) return listed;
-  for (const entry of list.split(",")) {
-    const name = entry.trim();
-    if (name === "") {
-      throw new Error(
-        `${GATEWAY_WORKLOADS_VARIABLE} has an empty entry in "${list}"`,
-      );
-    }
-    const workload = findGatewayWorkload(name);
-    if (workload === undefined) {
-      throw new Error(
-        `${GATEWAY_WORKLOADS_VARIABLE} lists "${name}", which llm-policy does not declare`,
-      );
-    }
-    if (listed.has(workload)) {
-      throw new Error(`${GATEWAY_WORKLOADS_VARIABLE} lists "${name}" twice`);
-    }
-    listed.add(workload);
-  }
-  return listed;
-}
-
 /** Read and check the whole contract; any mismatch throws and names its cause. */
 function readWorkloadKeys(env: Readonly<Environment>): WorkloadKeys {
-  const listed = listedWorkloads(env[GATEWAY_WORKLOADS_VARIABLE]);
+  const variables = gatewayKeyVariables(
+    env[GATEWAY_WORKLOADS_VARIABLE],
+    workloadVariables(env),
+  );
   const keys = new Map<GatewayWorkload, string>();
-  for (const workload of listed) {
-    const variable = gatewayKeyVariable(workload);
+  for (const [workload, variable] of variables) {
     const key = env[variable]?.trim();
     if (key === undefined || key === "") {
       throw new Error(
@@ -67,14 +44,6 @@ function readWorkloadKeys(env: Readonly<Environment>): WorkloadKeys {
       );
     }
     keys.set(workload, key);
-  }
-  const expected = new Set([...listed].map((name) => gatewayKeyVariable(name)));
-  for (const variable of workloadVariables(env)) {
-    if (variable !== GATEWAY_WORKLOADS_VARIABLE && !expected.has(variable)) {
-      throw new Error(
-        `${variable} is set, but ${GATEWAY_WORKLOADS_VARIABLE} does not list its workload`,
-      );
-    }
   }
   return keys;
 }

@@ -1640,7 +1640,6 @@
         "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/delivery": "workspace:*",
         "@shepherdjerred/incidents": "workspace:*",
-        "@shepherdjerred/llm-runtime": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
         "@types/bun": "1.4.5",
         "@types/lodash": "^4.17.24",

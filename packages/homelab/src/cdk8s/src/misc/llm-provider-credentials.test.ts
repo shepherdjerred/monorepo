@@ -2,8 +2,11 @@ import { App, Chart, Testing } from "cdk8s";
 import { describe, expect, test } from "vitest";
 import { z } from "zod";
 import { VIRTUAL_KEYS_DESIRED_STATE } from "@shepherdjerred/llm-policy";
-import { GATEWAY_WORKLOADS } from "@shepherdjerred/llm-policy/workloads";
-import { takeGatewayWorkloadKeys } from "@shepherdjerred/llm-runtime/gateway-workloads";
+import {
+  GATEWAY_WORKLOADS,
+  GATEWAY_WORKLOADS_VARIABLE,
+  gatewayKeyVariables,
+} from "@shepherdjerred/llm-policy/workloads";
 import { llmWorkloadKeyEnvVars } from "@shepherdjerred/homelab/cdk8s/src/misc/llm-provider-credentials.ts";
 import { setupCharts } from "@shepherdjerred/homelab/cdk8s/src/setup-charts.ts";
 
@@ -78,14 +81,17 @@ describe("llmWorkloadKeyEnvVars", () => {
         : [],
     );
     const variables = llmWorkloadKeyEnvVars(newChart(), workloads);
-    const env: Record<string, string | undefined> = Object.fromEntries(
-      Object.entries(variables).map(([name, value]) => [
-        name,
-        value.value ?? "key",
-      ]),
+    const names = Object.keys(variables);
+    // The check that llm-runtime makes when a process starts.
+    const accepted = gatewayKeyVariables(
+      variables[GATEWAY_WORKLOADS_VARIABLE]?.value,
+      names,
     );
-    takeGatewayWorkloadKeys(env);
-    expect(env).toEqual({});
+    expect(workloads).not.toEqual([]);
+    expect([...accepted.keys()]).toEqual(workloads);
+    expect(names.toSorted()).toEqual(
+      [GATEWAY_WORKLOADS_VARIABLE, ...accepted.values()].toSorted(),
+    );
   });
 
   test("refuses a workload that llm-policy still blocks", () => {
