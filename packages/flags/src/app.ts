@@ -39,6 +39,7 @@ import {
   type FlagsRepository,
   type FlagsStoreInput,
 } from "./repository.ts";
+import type { FlagsReadiness } from "./readiness/database.ts";
 import {
   ApplyBodySchema,
   CreateMissingBodySchema,
@@ -61,6 +62,8 @@ export type FlagsEvaluationAppDependencies = {
   readonly usage?: FlagsUsageTracker;
   /** The process's shutdown drain; a draining listener reports itself unready. */
   readonly drain?: FlagsDrain;
+  /** PostgreSQL's reachability; absent on a local SQLite store. */
+  readonly database?: FlagsReadiness;
 };
 
 export type FlagsAppDependencies = {
@@ -78,6 +81,8 @@ export type FlagsAppDependencies = {
   readonly onShutdown?: () => Promise<void>;
   /** The process's shutdown drain, shared with the evaluation listener. */
   readonly drain?: FlagsDrain;
+  /** PostgreSQL's reachability, shared with the evaluation listener. */
+  readonly database?: FlagsReadiness;
 };
 
 /**
@@ -91,6 +96,7 @@ export function createFlagsEvaluationApp({
   metrics,
   usage = createFlagsUsageTracker(),
   drain,
+  database,
 }: FlagsEvaluationAppDependencies) {
   const store = toFlagsRepository(storeInput);
   const resolvedMetrics = metrics ?? createFlagsMetrics(store);
@@ -100,10 +106,15 @@ export function createFlagsEvaluationApp({
   attachRequestMetrics(app, "*", resolvedMetrics, "evaluation");
   app.get("/healthz", (c) => c.text("ok"));
   // The kubelet's readiness probe: this listener is what consumers need, and
-  // a draining process leaves the Service before it stops.
-  app.get("/readyz", (c) =>
-    drain?.draining() === true ? c.text("draining", 503) : c.text("ready", 200),
-  );
+  // a draining process leaves the Service before it stops. Without the
+  // database every read here fails, so leaving the Service costs consumers
+  // nothing: they hold their last snapshot either way. `/healthz` never asks.
+  app.get("/readyz", async (c) => {
+    if (drain?.draining() === true) return c.text("draining", 503);
+    return (await database?.ready()) === false
+      ? c.text("database unavailable", 503)
+      : c.text("ready", 200);
+  });
   app.use("/v1/*", async (c, next) =>
     c.req.header("authorization") === undefined
       ? next()
@@ -288,6 +299,9 @@ export function createFlagsServer(
     health: {
       ready: {
         serving: () => Promise.resolve(dependencies.drain?.draining() !== true),
+        ...(dependencies.database === undefined
+          ? {}
+          : { database: dependencies.database.ready }),
       },
     },
     metrics: { registry: metrics.registry },

@@ -114,7 +114,7 @@ function Shell({ theme }: { theme: ThemeStore }) {
       <FlagsShell {...navigation} theme={theme}>
         <Outlet />
       </FlagsShell>
-      <FlagsPalette />
+      <FlagsPalette theme={theme} />
     </>
   );
 }

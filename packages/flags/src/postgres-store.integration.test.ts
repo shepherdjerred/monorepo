@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
 import type { FlagValue } from "@shepherdjerred/feature-flags/evaluate.ts";
-import { createFlagsPrismaClient } from "./postgres-audit.ts";
+import { createFlagsPrismaClient } from "./readiness/postgres-pool.ts";
 import { PostgresFlagsStore } from "./postgres-store.ts";
 import { createMigratedTestDatabase } from "./postgres-test-database.ts";
 import { FlagValueSchema } from "./schema.ts";

@@ -30,6 +30,7 @@
     "@shepherdjerred/feature-flags": "workspace:*",
     "@trpc/server": "catalog:",
     "hono": "catalog:",
+    "pg": "8.23.1",
     "prisma": "catalog:",
     "prom-client": "^15.1.3",
     "zod": "catalog:"
@@ -47,6 +48,7 @@
     "@trpc/client": "catalog:",
     "@trpc/tanstack-react-query": "catalog:",
     "@types/bun": "1.4.5",
+    "@types/pg": "8.23.1",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "@typescript/native": "npm:typescript@7.0.2",

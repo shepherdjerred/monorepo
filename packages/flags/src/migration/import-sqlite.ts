@@ -13,7 +13,7 @@
  * Output is one JSON report on stdout: counts, check names and keys only.
  */
 import { parseArgs } from "node:util";
-import { createFlagsPrismaClient } from "@shepherdjerred/flags/postgres-audit.ts";
+import { createFlagsPrismaClient } from "@shepherdjerred/flags/readiness/postgres-pool.ts";
 import { PostgresFlagsStore } from "@shepherdjerred/flags/postgres-store.ts";
 import { asyncFlagsRepository } from "@shepherdjerred/flags/repository.ts";
 import {

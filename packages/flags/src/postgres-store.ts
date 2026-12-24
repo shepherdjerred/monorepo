@@ -14,7 +14,6 @@ import type { FlagsActor } from "./audit.ts";
 import {
   buildAuditRow,
   bumpDeploymentRevision,
-  createFlagsPrismaClient,
   ensureAuditStartedAt,
   insertCreatedFlags,
   listDeploymentSummaries,
@@ -24,6 +23,10 @@ import {
   PostgresFlagAuditLog,
   type PendingAuditRow,
 } from "./postgres-audit.ts";
+import {
+  createFlagsPrismaClient,
+  FLAGS_SERVING_LIMITS,
+} from "./readiness/postgres-pool.ts";
 import type { FlagsAuditRepository, FlagsRepository } from "./repository.ts";
 import {
   batchFailure,
@@ -64,7 +67,7 @@ export class PostgresFlagsStore implements FlagsRepository {
     databaseUrl: string,
     { now = () => new Date() }: FlagStoreOptions = {},
   ): Promise<PostgresFlagsStore> {
-    const prisma = createFlagsPrismaClient(databaseUrl);
+    const prisma = createFlagsPrismaClient(databaseUrl, FLAGS_SERVING_LIMITS);
     try {
       await ensureAuditStartedAt(prisma, now);
       return new PostgresFlagsStore(prisma, now, true);

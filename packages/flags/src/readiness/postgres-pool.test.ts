@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { flagsPoolConfig } from "./postgres-audit.ts";
+import { FLAGS_SERVING_LIMITS, flagsPoolConfig } from "./postgres-pool.ts";
 
 describe("flagsPoolConfig", () => {
   test("sets explicit pg.Pool sizing, timeouts, and keepalive", () => {
@@ -13,5 +13,11 @@ describe("flagsPoolConfig", () => {
       keepAlive: true,
       keepAliveInitialDelayMillis: 10_000,
     });
+  });
+
+  test("lets PostgreSQL cancel a slow statement before the client gives up on the connection", () => {
+    expect(FLAGS_SERVING_LIMITS.query_timeout).toBeGreaterThan(
+      FLAGS_SERVING_LIMITS.statement_timeout,
+    );
   });
 });

@@ -144,13 +144,19 @@ afterEach(() => {
   scrolled.length = 0;
 });
 
-function stubApi(options: { readonly diffFails?: boolean } = {}) {
+function stubApi(
+  options: {
+    readonly diffFails?: boolean;
+    readonly stored?: typeof documents;
+  } = {},
+) {
+  const stored = options.stored ?? documents;
   const calls: string[] = [];
   stubFlagsApi((call) => {
     calls.push(describeCall(call));
     switch (call.path) {
       case "deployments.list": {
-        return deploymentList(documents);
+        return deploymentList(stored);
       }
       case "diff": {
         return options.diffFails === true
@@ -159,7 +165,7 @@ function stubApi(options: { readonly diffFails?: boolean } = {}) {
       }
       case "deployments.get": {
         return (
-          documents[deploymentOf(call)] ??
+          stored[deploymentOf(call)] ??
           refuse("NOT_FOUND", "unknown deployment")
         );
       }
@@ -520,6 +526,38 @@ test("the ⌘K palette finds a flag in any deployment and opens it", async () =>
   await settle();
   expect(page.location()).toBe("/scout/beta/beta_only");
   expect(paletteStore.isOpen()).toBe(false);
+});
+
+test("the ⌘K palette finds a flag after hundreds of others and offers the theme", async () => {
+  // As many flags as production lists, before the one being looked for.
+  const crowd = Array.from({ length: 330 }, (_, index) =>
+    bool(`crowd_${String(index)}`, false),
+  );
+  stubApi({
+    stored: {
+      "aaa/prod": { id: "aaa/prod", revision: 1, flags: crowd },
+      ...documents,
+    },
+  });
+  const page = await mount("/");
+  await act(async () => {
+    paletteStore.setOpen(true);
+    await Promise.resolve();
+  });
+  await settle();
+  const search = page.query('input[role="combobox"]');
+  const found = () =>
+    page.all('[role="option"]').map((option) => option.textContent);
+  await type(search, "prod_only");
+  expect(found()).toEqual(["prod_onlyscout/prod"]);
+  await type(search, "crowd_329");
+  expect(found()).toEqual(["crowd_329aaa/prod"]);
+  await type(search, "switch theme");
+  expect(found()).toEqual([expect.stringMatching(/^Switch theme to /u)]);
+  await act(async () => {
+    paletteStore.setOpen(false);
+    await Promise.resolve();
+  });
 });
 
 test("the narrow-width top bar's search button opens the palette", async () => {

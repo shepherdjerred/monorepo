@@ -27,6 +27,26 @@ evaluation listener (`7361`).
   on a revision another process replaced is a revision conflict, never a lost
   update, and reads check the stored revision so cached documents follow
   another pod's writes.
+- **Readiness.** `/readyz` on both listeners also asks PostgreSQL `SELECT 1`
+  (`src/readiness/database.ts`) and returns 503 when it does not answer in 750 ms, below
+  the kubelet's 1 s. Probes share one check at a time on one connection of
+  their own, so they never take one from evaluations. The pod leaves the
+  Service after three failures 10 s apart, and one success returns it.
+  Consumers lose nothing: every snapshot and evaluation starts with a revision
+  read, so without PostgreSQL each would answer 500, and the flag clients treat
+  a refused connection and a 5xx alike (the last snapshot, or call-site
+  defaults until there is one). Leaving the Service covers both ports, so the
+  operator UI is unreachable meanwhile. `/healthz` never asks the database: a
+  restart would not bring it back. `flags_database_unreachable` logs the
+  error class and codes (`timeout`, `AuthenticationFailed`, SQLSTATE), never
+  the message. A database that takes longer than 750 ms for three probes in a
+  row also takes the pod out, even if slow evaluations would still have
+  succeeded.
+- **Dead connections.** The server's own pool is bounded too
+  (`FLAGS_SERVING_LIMITS` in `src/readiness/postgres-pool.ts`): PostgreSQL cancels a statement after 5 s, and a
+  connection that has not answered in 6 s is closed. After connections go
+  silently dead, evaluations therefore recover within seconds of `/readyz`.
+  The SQLite importer runs without these limits.
 - **Drain.** `FLAGS_POD_NAME` (the downward API) turns on the shutdown drain
   (`src/drain.ts`). On `SIGTERM` both listeners keep serving, `/readyz` on each
   returns 503 `draining`, and every response carries `Connection: close` so
@@ -441,7 +461,8 @@ The views:
   `retired-flag-declarations.ts`; the inventory sync re-creates it, then
   restore an old value from its history in the editor.
 - **⌘K palette** (console-ui's `CommandPalette`): views, deployments, and flags
-  across every deployment. It loads each document under `useDocument`'s query
+  across every deployment, every one of them searchable, plus the shared console
+  switcher and theme command. It loads each document under `useDocument`'s query
   key, so documents are shared with the pages.
 
 The deployment list and the drift report refresh when a document arrives at a
