@@ -112,10 +112,13 @@ function liveCostByWorkload(window: string): string {
  */
 const BILLED_COST_TODAY = 'sum(llm_billed_cost_usd{window="today"})';
 const BILLED_COST_7D = 'sum(llm_billed_cost_usd{window="7d"})';
+// The billing worker refreshes these in-memory gauges hourly, so a rollout
+// drops them until the next run. Look back over two runs: a project over its
+// cap must not read as recovered because its worker was replaced.
 const BILLED_MTD_ACTIVE_BY_ACCOUNT =
-  'max by (provider, account_id, account) (llm_billed_cost_usd{account_status="active",window="mtd"})';
+  'max by (provider, account_id, account) (last_over_time(llm_billed_cost_usd{account_status="active",window="mtd"}[2h]))';
 const BILLED_PROJECT_CAP_BY_ACCOUNT =
-  'max by (provider, account_id, account) (llm_billed_project_cap_usd{cap_status="api-managed"}) > 0';
+  'max by (provider, account_id, account) (last_over_time(llm_billed_project_cap_usd{cap_status="api-managed"}[2h])) > 0';
 const BILLED_PROJECT_CAP_RATIO = `(${BILLED_MTD_ACTIVE_BY_ACCOUNT} / on(provider, account_id, account) group_left() (${BILLED_PROJECT_CAP_BY_ACCOUNT}))`;
 const LIVE_COST_7D = `sum(${liveCost({ aggregation: "increase", window: "7d" })})`;
 const GATEWAY_API_COST_7D =

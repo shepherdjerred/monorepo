@@ -249,7 +249,7 @@ describe("Temporal workflow outcome rules", () => {
       throw new Error("Missing TemporalReportHeartbeatStale alert");
     }
     expect(reportHeartbeat.expr.value).toContain(
-      "temporal_report_freshness_state < 1",
+      "max by (schedule_id, temporal_namespace) (temporal_report_freshness_state) < 1",
     );
     expect(reportHeartbeat.for).toBe("15m");
   });

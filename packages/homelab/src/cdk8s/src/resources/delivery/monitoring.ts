@@ -86,6 +86,7 @@ export function deliveryAlertRules(transition: boolean) {
         `max by (environment, service_id, self_hosted) (delivery_recovery_required_deployments{${DELIVERY_TARGET}}) > 0`,
       ),
       for: "5m",
+      keepFiringFor: "10m",
       labels: { severity: "warning" },
       annotations: {
         summary: escapePrometheusTemplate(
@@ -124,6 +125,7 @@ export function deliveryAlertRules(transition: boolean) {
         `max by (environment) (delivery_queued_oldest_seconds{${DELIVERY_TARGET}}) > ${String(DELIVERY_QUEUE_STALL_SECONDS)}`,
       ),
       for: "10m",
+      keepFiringFor: "10m",
       labels: { severity: "warning" },
       annotations: {
         summary: escapePrometheusTemplate(

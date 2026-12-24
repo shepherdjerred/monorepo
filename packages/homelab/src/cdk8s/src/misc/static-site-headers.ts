@@ -1,5 +1,7 @@
 /** Response headers of the static-site origin's Caddyfile. */
 
+export const HSTS_HEADER = "max-age=31536000";
+
 /**
  * Defense-in-depth response headers applied to every site. CSP is intentionally
  * NOT here — it's per-app because each app has different image hosts, inline
@@ -11,7 +13,7 @@
  * in via `responseHeaders`.
  */
 export const defaultResponseHeaders: Record<string, string> = {
-  "Strict-Transport-Security": "max-age=31536000",
+  "Strict-Transport-Security": HSTS_HEADER,
   "X-Content-Type-Options": "nosniff",
   "X-Frame-Options": "DENY",
   "Referrer-Policy": "strict-origin-when-cross-origin",

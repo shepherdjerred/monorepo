@@ -170,7 +170,7 @@ export function addSectorHealthPanels(
       datasource: ds,
       targets: [
         {
-          query: bySerial("smartmon_offline_uncorrectable_raw_value"),
+          query: `${bySerial("smartmon_offline_uncorrectable_raw_value")} or ${bySerial("smartmon_reported_uncorrect_raw_value")}`,
           legend: DRIVE_LEGEND,
         },
       ],

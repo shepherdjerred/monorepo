@@ -5,10 +5,12 @@ import { escapePrometheusTemplate } from "@shepherdjerred/homelab/cdk8s/src/reso
 /**
  * The `web-insights-monitor-daily` Temporal Schedule runs once per day at 06:45
  * America/Los_Angeles and publishes `web_insights_*` gauges from the infra
- * worker. Holding every rule for `25h` debounces across two consecutive daily
- * runs and suppresses pod-restart gaps.
+ * worker. The gauges live in memory, so every worker rollout drops them until
+ * the next run. Every rule looks back over two daily runs instead of using a
+ * long `for`, which each rollout would reset.
  */
-export const WEB_INSIGHTS_ALERT_FOR = "25h";
+export const WEB_INSIGHTS_LOOKBACK = "49h";
+export const WEB_INSIGHTS_ALERT_FOR = "1h";
 export const WEB_INSIGHTS_STALE_SECONDS = 36 * 3600;
 export const WEB_INSIGHTS_AI_BOT_5XX_THRESHOLD = 0.05;
 export const WEB_INSIGHTS_AI_BOT_MIN_REQUESTS = 10;
@@ -18,19 +20,33 @@ function newestPodForSource(source: string): string {
   return `web_insights_last_run_timestamp_seconds{source="${source}"} == on(source) group_left max by(source) (web_insights_last_run_timestamp_seconds{source="${source}"})`;
 }
 
+/** The gauge as reported by the newest pod, at every step of the lookback. */
+function newestOverLookback(selector: string, source: string): string {
+  return `(${selector} and on(namespace, pod) (${newestPodForSource(source)}))[${WEB_INSIGHTS_LOOKBACK}:5m]`;
+}
+
+function lastRunWindow(source?: string): string {
+  const matcher = source === undefined ? "" : `{source="${source}"}`;
+  return `web_insights_last_run_timestamp_seconds${matcher}[${WEB_INSIGHTS_LOOKBACK}]`;
+}
+
+/** True once the lookback holds two runs of the source a day apart. */
+function twoDailyRuns(source: string): string {
+  return `on() (max(max_over_time(${lastRunWindow(source)})) - min(min_over_time(${lastRunWindow(source)})) > 43200)`;
+}
+
 /** AI search/citation bots hitting >=5% HTTP 5xx on hosts with >=10 requests/24h. */
-export const WEB_INSIGHTS_AI_BOT_5XX_EXPR = `(web_insights_ai_bot_error_rate_24h{bot_category="ai_search"} >= ${String(WEB_INSIGHTS_AI_BOT_5XX_THRESHOLD)} and on(namespace, pod, host, bot_category) (web_insights_ai_bot_requests_24h{bot_category="ai_search"} >= ${String(WEB_INSIGHTS_AI_BOT_MIN_REQUESTS)})) and on(namespace, pod) (${newestPodForSource("cloudflare")})`;
+export const WEB_INSIGHTS_AI_BOT_5XX_EXPR = `min by(host, bot_category) (min_over_time(${newestOverLookback('web_insights_ai_bot_error_rate_24h{bot_category="ai_search"}', "cloudflare")})) >= ${String(WEB_INSIGHTS_AI_BOT_5XX_THRESHOLD)} and on(host, bot_category) (min by(host, bot_category) (min_over_time(${newestOverLookback('web_insights_ai_bot_requests_24h{bot_category="ai_search"}', "cloudflare")})) >= ${String(WEB_INSIGHTS_AI_BOT_MIN_REQUESTS)}) and ${twoDailyRuns("cloudflare")}`;
 
 /** Flagship site mobile PageSpeed Insights performance or SEO score below 70. */
-export const WEB_INSIGHTS_PSI_SCORE_LOW_EXPR = `web_insights_psi_score{category=~"performance|seo"} < ${String(WEB_INSIGHTS_PSI_MIN_SCORE)} and on(namespace, pod) (${newestPodForSource("psi")})`;
+export const WEB_INSIGHTS_PSI_SCORE_LOW_EXPR = `max by(site, category) (max_over_time(${newestOverLookback('web_insights_psi_score{category=~"performance|seo"}', "psi")})) < ${String(WEB_INSIGHTS_PSI_MIN_SCORE)} and ${twoDailyRuns("psi")}`;
 
 /** Any monitored web-insights source stale for >36h or completely absent. */
 export const WEB_INSIGHTS_MONITOR_STALE_EXPR = [
-  `(time() - max by(source) (web_insights_last_run_timestamp_seconds) > ${String(WEB_INSIGHTS_STALE_SECONDS)})`,
-  'absent(web_insights_last_run_timestamp_seconds{source="gsc"})',
-  'absent(web_insights_last_run_timestamp_seconds{source="bing"})',
-  'absent(web_insights_last_run_timestamp_seconds{source="cloudflare"})',
-  'absent(web_insights_last_run_timestamp_seconds{source="psi"})',
+  `(time() - max by(source) (max_over_time(${lastRunWindow()})) > ${String(WEB_INSIGHTS_STALE_SECONDS)})`,
+  ...["gsc", "bing", "cloudflare", "psi"].map(
+    (source) => `absent_over_time(${lastRunWindow(source)})`,
+  ),
 ].join(" or ");
 
 export function getWebInsightsRuleGroups(): PrometheusRuleSpecGroups[] {

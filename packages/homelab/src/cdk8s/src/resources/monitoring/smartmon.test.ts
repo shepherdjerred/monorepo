@@ -34,6 +34,28 @@ ID# ATTRIBUTE_NAME          FLAG     VALUE WORST THRESH TYPE      UPDATED  WHEN_
 194 Temperature_Celsius     0x0022   038   047   000    Old_age   Always       -       38
   `;
 
+  it("reports Samsung SATA error counters under the names the alerts read", async () => {
+    const command = `bash -c "source ${scriptPath}; parse_smartctl_attributes /dev/sda sat"`;
+    const proc = Bun.spawn(["bash", "-c", command], {
+      stdout: "pipe",
+      stdin: "pipe",
+      windowsHide: true,
+    });
+    await proc.stdin.write(`
+187 Uncorrectable_Error_Cnt 0x0032   100   100   000    Old_age   Always       -       2
+199 CRC_Error_Count         0x003e   099   099   000    Old_age   Always       -       1
+`);
+    await proc.stdin.end();
+    const result = await new Response(proc.stdout).text();
+
+    expect(result).toContain(
+      'reported_uncorrect_raw_value{disk="/dev/sda",type="sat",smart_id="187"} 2.0',
+    );
+    expect(result).toContain(
+      'udma_crc_error_count_raw_value{disk="/dev/sda",type="sat",smart_id="199"} 1.0',
+    );
+  });
+
   it("should correctly parse NVMe drive attributes", async () => {
     // We need to call the specific parsing function.
     // This requires refactoring the script to allow calling functions directly

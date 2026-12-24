@@ -19,6 +19,52 @@ function withSmartIdentity(expr: string): string {
   return `(${expr}) * on(disk, instance) group_left(serial_number, device_model) smartmon_device_info`;
 }
 
+/** Uncorrectable media errors, and new SATA link (UDMA CRC) errors. */
+function driveErrorRules(): NonNullable<PrometheusRuleSpecGroups["rules"]> {
+  return [
+    {
+      alert: "SmartUncorrectableErrors",
+      expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
+        withSmartIdentity(
+          "smartmon_offline_uncorrectable_raw_value > 0 or smartmon_reported_uncorrect_raw_value > 0",
+        ),
+      ),
+      for: "0m",
+      labels: {
+        severity: "critical",
+        category: "hardware",
+      },
+      annotations: {
+        summary: "Drive reported unrecoverable sector errors",
+        description: escapePrometheusTemplate(
+          "Drive {{ $labels.device_model }} (serial {{ $labels.serial_number }}, {{ $labels.disk }}) reported {{ $value }} uncorrectable error(s), risking data corruption or read failures. Check ZFS pool status for checksum or read errors and replace the drive.",
+        ),
+      },
+    },
+    {
+      alert: "SmartUdmaCrcErrorsHigh",
+      expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
+        // The count is a lifetime total that never resets, so only growth
+        // is a cable problem worth acting on.
+        withSmartIdentity(
+          "increase(smartmon_udma_crc_error_count_raw_value[24h]) > 0",
+        ),
+      ),
+      for: "5m",
+      labels: {
+        severity: "warning",
+        category: "hardware",
+      },
+      annotations: {
+        summary: "SATA drive cable reported data transfer errors",
+        description: escapePrometheusTemplate(
+          "Drive {{ $labels.device_model }} (serial {{ $labels.serial_number }}, {{ $labels.disk }}) logged new UDMA CRC communication errors in the last 24 hours, which can cause I/O retries or link resets. Replace or reseat the SATA data cable and check the controller port if the error count keeps climbing.",
+        ),
+      },
+    },
+  ];
+}
+
 export function getSmartctlRuleGroups(): PrometheusRuleSpecGroups[] {
   return [
     {
@@ -161,42 +207,7 @@ export function getSmartctlRuleGroups(): PrometheusRuleSpecGroups[] {
         },
 
         // Uncorrectable Errors
-        {
-          alert: "SmartUncorrectableErrors",
-          expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
-            withSmartIdentity("smartmon_offline_uncorrectable_raw_value > 0"),
-          ),
-          for: "0m",
-          labels: {
-            severity: "critical",
-            category: "hardware",
-          },
-          annotations: {
-            summary: "Drive reported unrecoverable sector errors",
-            description: escapePrometheusTemplate(
-              "Drive {{ $labels.device_model }} (serial {{ $labels.serial_number }}, {{ $labels.disk }}) reported {{ $value }} offline uncorrectable sector error(s), risking data corruption or read failures. Check ZFS pool status for checksum or read errors and replace the drive.",
-            ),
-          },
-        },
-
-        // UDMA CRC Error Count (SATA cable/interface issues)
-        {
-          alert: "SmartUdmaCrcErrorsHigh",
-          expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
-            withSmartIdentity("smartmon_udma_crc_error_count_raw_value > 0"),
-          ),
-          for: "5m",
-          labels: {
-            severity: "warning",
-            category: "hardware",
-          },
-          annotations: {
-            summary: "SATA drive cable reported data transfer errors",
-            description: escapePrometheusTemplate(
-              "Drive {{ $labels.device_model }} (serial {{ $labels.serial_number }}, {{ $labels.disk }}) has {{ $value }} UDMA CRC communication error(s), which can cause I/O retries or link resets. Replace or reseat the SATA data cable and check the controller port if the error count keeps climbing.",
-            ),
-          },
-        },
+        ...driveErrorRules(),
 
         // Power Cycle Count (wear monitoring)
         {

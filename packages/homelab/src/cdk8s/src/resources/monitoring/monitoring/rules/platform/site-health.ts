@@ -5,17 +5,13 @@ import { escapePrometheusTemplate } from "@shepherdjerred/homelab/cdk8s/src/reso
 /**
  * The `site-health-audit-daily` Temporal Schedule runs once per day at 06:15
  * America/Los_Angeles and publishes `site_health_*` gauges from the infra
- * worker. Gauges hold their last value between runs, so `for: 25h` fires only
- * when a failure persists across two consecutive daily runs.
+ * worker. The gauges live in memory, so every worker rollout drops them until
+ * the next run. Persistence therefore comes from looking back over two daily
+ * runs, never from a long `for`, which each rollout would reset.
  */
-export const SITE_HEALTH_REGRESSION_FOR = "25h";
+export const SITE_HEALTH_LOOKBACK = "49h";
+export const SITE_HEALTH_ALERT_FOR = "1h";
 export const SITE_HEALTH_STALE_SECONDS = 36 * 3600;
-/**
- * An infra-worker restart clears in-memory gauges until the next daily run at
- * 06:15 PT. Holding the stale alert for 25h prevents restart noise while still
- * alerting if the daily Schedule stops reporting.
- */
-export const SITE_HEALTH_STALE_FOR = "25h";
 
 // A worker rollout briefly exposes two pods' series for the same site. Keep
 // only the pod whose run is newest so an old pod's value cannot mask, or hold
@@ -23,10 +19,16 @@ export const SITE_HEALTH_STALE_FOR = "25h";
 const NEWEST_RUN =
   "site_health_last_run_timestamp_seconds == on(site) group_left max by(site) (site_health_last_run_timestamp_seconds)";
 
-/** Any live site-health check failed on the newest infra-worker probe run. */
-export const SITE_HEALTH_REGRESSION_EXPR = `site_health_check_ok == 0 and on(namespace, pod, site) (${NEWEST_RUN})`;
+const LAST_RUN_WINDOW = `site_health_last_run_timestamp_seconds[${SITE_HEALTH_LOOKBACK}]`;
 
-export const SITE_HEALTH_PROBE_STALE_EXPR = `(time() - max(site_health_last_run_timestamp_seconds) > ${String(SITE_HEALTH_STALE_SECONDS)}) or absent(site_health_last_run_timestamp_seconds)`;
+/**
+ * A check that failed on every run in the lookback, given at least two runs a
+ * day apart. Without the second condition a new site, or a missed run, would
+ * alert on a single failure.
+ */
+export const SITE_HEALTH_REGRESSION_EXPR = `max by(site, check) (max_over_time((site_health_check_ok and on(namespace, pod, site) (${NEWEST_RUN}))[${SITE_HEALTH_LOOKBACK}:5m])) == 0 and on(site) (max by(site) (max_over_time(${LAST_RUN_WINDOW})) - min by(site) (min_over_time(${LAST_RUN_WINDOW})) > 43200)`;
+
+export const SITE_HEALTH_PROBE_STALE_EXPR = `(time() - max(max_over_time(${LAST_RUN_WINDOW})) > ${String(SITE_HEALTH_STALE_SECONDS)}) or absent_over_time(${LAST_RUN_WINDOW})`;
 
 export function getSiteHealthRuleGroups(): PrometheusRuleSpecGroups[] {
   return [
@@ -46,7 +48,7 @@ export function getSiteHealthRuleGroups(): PrometheusRuleSpecGroups[] {
           expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
             SITE_HEALTH_REGRESSION_EXPR,
           ),
-          for: SITE_HEALTH_REGRESSION_FOR,
+          for: SITE_HEALTH_ALERT_FOR,
           labels: { severity: "warning" },
         },
         {
@@ -60,7 +62,7 @@ export function getSiteHealthRuleGroups(): PrometheusRuleSpecGroups[] {
           expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
             SITE_HEALTH_PROBE_STALE_EXPR,
           ),
-          for: SITE_HEALTH_STALE_FOR,
+          for: SITE_HEALTH_ALERT_FOR,
           labels: { severity: "warning" },
         },
       ],

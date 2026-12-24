@@ -12,6 +12,7 @@ export function getMediaRuleGroups(): PrometheusRuleSpecGroups[] {
             "max by (namespace) (media_runtime_active) == 0",
           ),
           for: "5m",
+          keepFiringFor: "10m",
           labels: { severity: "warning", category: "media" },
           annotations: {
             summary:

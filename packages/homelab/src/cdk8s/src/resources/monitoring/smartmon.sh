@@ -18,6 +18,9 @@ parse_smartctl_attributes_awk="$(
   cat <<'SMARTCTLAWK'
 $1 ~ /^ *[0-9]+$/ && $2 ~ /^[a-zA-Z0-9_-]+$/ {
   gsub(/-/, "_");
+  # Samsung SATA SSDs name these attributes differently from other vendors.
+  if ($1 == 187 && $2 == "Uncorrectable_Error_Cnt") $2 = "Reported_Uncorrect";
+  if ($1 == 199 && $2 == "CRC_Error_Count") $2 = "UDMA_CRC_Error_Count";
   printf "%s_value{%s,smart_id=\"%s\"} %d\n", $2, labels, $1, $4
   printf "%s_worst{%s,smart_id=\"%s\"} %d\n", $2, labels, $1, $5
   printf "%s_threshold{%s,smart_id=\"%s\"} %d\n", $2, labels, $1, $6

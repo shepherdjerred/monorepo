@@ -2,6 +2,8 @@ import { $ } from "bun";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { expect } from "vitest";
+import type { PrometheusRuleSpecGroups } from "@shepherdjerred/homelab/cdk8s/generated/imports/monitoring.coreos.com";
 
 export async function runPromtoolFixture(
   fixture: Readonly<Record<string, unknown>>,
@@ -36,6 +38,25 @@ export function alertExpression(
   return value;
 }
 
+/** The rules ship in order, wired to their expressions, annotated, at warning. */
+export function expectWarningRules(
+  groups: readonly PrometheusRuleSpecGroups[],
+  hold: string,
+  expressions: Readonly<Record<string, string>>,
+): void {
+  const rules = groups.flatMap((group) => group.rules ?? []);
+  expect(rules.map((rule) => rule.alert)).toEqual(Object.keys(expressions));
+  for (const [name, expression] of Object.entries(expressions)) {
+    expect(alertExpression(rules, name)).toBe(expression);
+  }
+  for (const rule of rules) {
+    expect(rule.annotations?.["summary"]).toMatch(/\S/u);
+    expect(rule.annotations?.["description"]).toMatch(/\S/u);
+    expect(rule.labels).toEqual({ severity: "warning" });
+    expect(rule.for).toBe(hold);
+  }
+}
+
 /** Run `promtool test rules` evaluating one or more expressions at 5m over 1m input series. */
 export async function evaluatePromqlAt5m(
   inputSeries: readonly {
@@ -62,6 +83,44 @@ export async function evaluatePromqlAt5m(
             exp_samples: samples,
           }),
         ),
+      },
+    ],
+  });
+}
+
+/**
+ * A gauge one worker pod publishes at `startHour` and holds until the pod is
+ * replaced `lifetimeHours` later, sampled every 5 minutes.
+ */
+export function podGauge(
+  series: string,
+  value: number,
+  startHour: number,
+  lifetimeHours: number,
+): { readonly series: string; readonly values: string } {
+  const gap = startHour === 0 ? "" : `_x${String(startHour * 12)} `;
+  return {
+    series,
+    values: `${gap}${String(value)}+0x${String(lifetimeHours * 12)} stale`,
+  };
+}
+
+/** Evaluate one expression at a given hour over series sampled every 5m. */
+export async function expectPromqlAtHour(
+  expr: string,
+  hour: number,
+  inputSeries: readonly { readonly series: string; readonly values: string }[],
+  samples: readonly { readonly labels: string; readonly value: number }[],
+): Promise<void> {
+  await runPromtoolFixture({
+    evaluation_interval: "5m",
+    tests: [
+      {
+        interval: "5m",
+        input_series: inputSeries,
+        promql_expr_test: [
+          { expr, eval_time: `${String(hour)}h`, exp_samples: samples },
+        ],
       },
     ],
   });
