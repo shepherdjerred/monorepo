@@ -13,13 +13,13 @@ import type {
 import {
   isRenovatePullRequest,
   parseDependencyDashboard,
-  type RenovateDeprecation as ParsedDeprecation,
   type RenovateUpdate,
 } from "@shepherdjerred/ops-clients/renovate.ts";
 import {
   extractPackageAndVersion,
   inferEcosystem,
   inferUpdateType,
+  type RenovateDeprecation as ParsedDeprecation,
 } from "@shepherdjerred/ops-clients/renovate-helpers.ts";
 import {
   RenovateVersionDeltaSchema,

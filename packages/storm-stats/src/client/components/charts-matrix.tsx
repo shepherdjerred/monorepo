@@ -10,6 +10,7 @@ import {
   formatInt,
   formatPercent,
 } from "@shepherdjerred/storm-stats/client/format.ts";
+import type { CalendarHeatmapPoint } from "./calendar-heatmap-point.ts";
 import {
   CalendarTable,
   ChartScroller,
@@ -165,13 +166,6 @@ export function PacificPunchcard({
     </figure>
   );
 }
-
-export type CalendarHeatmapPoint = {
-  readonly day: string;
-  readonly activeHours: number;
-  readonly connectedHours: number;
-  readonly sessions: number;
-};
 
 function heatFillForRatio(ratio: number): {
   readonly fill: string;

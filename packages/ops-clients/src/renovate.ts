@@ -12,6 +12,8 @@ import {
   parseDeprecationRows,
   parseLookupWarnings,
   stripOuterMarkdownLink,
+  type RenovateDeprecation,
+  type RenovateUpdateType,
 } from "@shepherdjerred/ops-clients/renovate-helpers.ts";
 
 export const DEPENDENCY_DASHBOARD_TITLE = "Dependency Dashboard";
@@ -28,14 +30,6 @@ export const RENOVATE_UPDATE_STATES = [
 
 export type RenovateUpdateState = (typeof RENOVATE_UPDATE_STATES)[number];
 
-export type RenovateUpdateType =
-  | "major"
-  | "minor"
-  | "patch"
-  | "digest"
-  | "pin"
-  | "unknown";
-
 export type RenovateUpdate = {
   state: RenovateUpdateState;
   branch: string;
@@ -45,14 +39,6 @@ export type RenovateUpdate = {
   targetVersion: string | undefined;
   ecosystem: string | undefined;
   updateType: RenovateUpdateType;
-};
-
-export type RenovateDeprecation = {
-  datasource: string;
-  packageName: string;
-  packageUrl: string | undefined;
-  replacement: string | undefined;
-  replacementAvailable: boolean;
 };
 
 export type DependencyDashboard = {

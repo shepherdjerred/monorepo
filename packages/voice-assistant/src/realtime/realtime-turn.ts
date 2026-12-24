@@ -39,6 +39,8 @@ import {
   resolveTurnWake,
   runVerifiedCommandRoute,
 } from "./realtime-turn-helpers.ts";
+import type { RealtimeCommandTurnResult } from "./realtime-turn-result.ts";
+import type { RealtimeVerifiedCommandRouter } from "./verified-command-route.ts";
 
 export type RealtimeTurnTools = NonNullable<
   RealtimeAgentConfiguration["tools"]
@@ -49,30 +51,6 @@ export type RealtimeTurnToolContext = {
   readonly signal: AbortSignal;
   readonly attempt: VoiceAttemptHandle;
 };
-
-export type RealtimeVerifiedCommandRouteInput = {
-  readonly command: string;
-  readonly transcript: string;
-  readonly signal: AbortSignal;
-  readonly mutationGate: VoiceMutationGate;
-  readonly attempt: VoiceAttemptHandle;
-  readonly assistantAudio: AssistantAudioSink;
-};
-
-export type RealtimeVerifiedCommandRouteResult =
-  | {
-      readonly handled: true;
-      readonly toolCalls?: readonly string[];
-      readonly assistantText?: string;
-      readonly mutated?: boolean;
-    }
-  | {
-      readonly handled: false;
-    };
-
-export type RealtimeVerifiedCommandRouter = (
-  input: RealtimeVerifiedCommandRouteInput,
-) => Promise<RealtimeVerifiedCommandRouteResult>;
 
 /**
  * Everything phrase-, product-, and account-specific about one Realtime command turn.
@@ -122,21 +100,6 @@ export type RealtimeCommandTurnInput = {
    * (e.g. a follow-up turn already scoped by the caller). Defaults to true.
    */
   readonly wakeRequired?: boolean;
-};
-
-export type RealtimeCommandTurnResult = {
-  readonly transcript: string | null;
-  readonly wakeVerified: boolean;
-  readonly mutated: boolean;
-  readonly normalizedCommand: string | null;
-  readonly toolCalls?: readonly string[];
-  readonly assistantText?: string;
-  /**
-   * Left unset by this package — it has no concept of "clarification". A consumer whose tools
-   * can ask a clarifying question computes this itself (see streambot's `realtime-voice.ts`)
-   * and augments the result before returning it to its own callers.
-   */
-  readonly clarificationRequested?: boolean;
 };
 
 function recordTranscriptionUsage(

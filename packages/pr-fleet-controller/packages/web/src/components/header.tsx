@@ -4,7 +4,7 @@ import type {
   RunSummary,
 } from "@shepherdjerred/pr-fleet-controller/src/domain/run-events.ts";
 import type { FleetSnapshot } from "@shepherdjerred/pr-fleet-controller/src/domain/schemas.ts";
-import type { FleetProgress, RunStatus } from "#lib/fold";
+import type { FleetProgress, RunStatus } from "#lib/run-view";
 
 function statusLabel(runStatus: RunStatus, summary: RunSummary | null): string {
   if (runStatus === "completed") {

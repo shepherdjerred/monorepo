@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { RunView, SpanRecord, TimelineItem } from "./fold.ts";
+import type { RunView, SpanRecord, TimelineItem } from "./run-view.ts";
 
 const SpanRecordSchema = z.object({
   id: z.string(),

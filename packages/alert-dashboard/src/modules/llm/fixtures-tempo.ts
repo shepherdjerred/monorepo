@@ -1,5 +1,5 @@
 import { Temporal } from "@js-temporal/polyfill";
-import type { OtlpTrace } from "@shepherdjerred/ops-clients/tempo.ts";
+import type { OtlpTrace } from "@shepherdjerred/ops-clients/tempo-trace.ts";
 
 import { systemClock, toContractDate } from "#shared/time";
 

@@ -11,12 +11,10 @@ import {
   type ProviderGateSnapshot,
   type ProviderId,
   type ReviewProvider,
+  type ReviewStateResult,
   type ReviewThread,
 } from "@shepherdjerred/code-review";
-import {
-  resolveReviewState as defaultResolveReviewState,
-  type ReviewStateResult,
-} from "@shepherdjerred/code-review/github";
+import { resolveReviewState as defaultResolveReviewState } from "@shepherdjerred/code-review/github";
 import { fetchSharedProviderThreads as defaultFetchSharedProviderThreads } from "@shepherdjerred/code-review/github-review-snapshot";
 import { fetchHeadPushedAt as defaultFetchHeadPushedAt } from "@shepherdjerred/code-review/head-pushed-at";
 import { requestReviewAtHead as defaultRequestReviewAtHead } from "@shepherdjerred/code-review/request-review";

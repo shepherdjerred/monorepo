@@ -13,12 +13,12 @@ import {
   isProviderAuthor,
   resolveRequiredReviewProvider,
   type ReviewProvider,
+  type ReviewStateResult,
   type ReviewThread,
 } from "@shepherdjerred/code-review";
 import {
   fetchReviewThreads,
   resolveReviewState,
-  type ReviewStateResult,
 } from "@shepherdjerred/code-review/github";
 import {
   githubGet,

@@ -2,15 +2,9 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
-import type { inferRouterOutputs } from "@trpc/server";
-import type { AccountRouter } from "#account/server/rpc.ts";
 import mark from "@shepherdjerred/storm-theme/brand.svg";
 import { SettingRow, statusText } from "./setting-row.tsx";
-import { useTRPC } from "./trpc.ts";
-
-type Outputs = inferRouterOutputs<AccountRouter>;
-type Session = NonNullable<Outputs["session"]>;
-export type Settings = Outputs["settings"];
+import { useTRPC, type Session } from "./trpc.ts";
 
 function RequestError({ retry }: { retry: () => void }) {
   return (

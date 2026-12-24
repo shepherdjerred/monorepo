@@ -4,7 +4,7 @@ import type {
   OtlpSpanStatus,
   OtlpTrace,
   TraceSummary,
-} from "@shepherdjerred/ops-clients/tempo.ts";
+} from "@shepherdjerred/ops-clients/tempo-trace.ts";
 
 type RawOtlpAnyValue = {
   stringValue?: string | undefined;

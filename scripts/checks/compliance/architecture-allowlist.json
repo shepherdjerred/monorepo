@@ -23,10 +23,6 @@
       "reason": "No TypeScript under src/: opting in needs a sourceRoot in architecture.config.ts."
     },
     {
-      "workspace": "packages/code-review",
-      "reason": "Fails today: 3 no-circular violation(s) to break before opting in."
-    },
-    {
       "workspace": "packages/cooklang-for-obsidian",
       "reason": "Fails today: 3 no-circular violation(s) to break before opting in."
     },
@@ -72,23 +68,11 @@
     },
     {
       "workspace": "packages/llm-models",
-      "reason": "Fails today: 1 no-circular violation(s) to break before opting in."
-    },
-    {
-      "workspace": "packages/llm-observability",
-      "reason": "Fails today: 2 no-circular violation(s) to break before opting in."
-    },
-    {
-      "workspace": "packages/ops-clients",
-      "reason": "Fails today: 2 no-circular violation(s) to break before opting in."
+      "reason": "Fails today: 1 no-circular violation, src/index.ts -> src/pricing.ts -> src/index.ts. The only code entry point is \".\", so breaking it means moving public catalog and usage types to a new package subpath. PR #6890 is moving the pricing types that way."
     },
     {
       "workspace": "packages/oxlint-config",
       "reason": "Passes today (63 modules clean), but a devDependency on @shepherdjerred/architecture creates a Turbo task cycle: @shepherdjerred/architecture#build <-> @shepherdjerred/oxlint-config#build."
-    },
-    {
-      "workspace": "packages/pr-fleet-controller/packages/web",
-      "reason": "Fails today: 1 no-circular violation(s) to break before opting in."
     },
     {
       "workspace": "packages/scout-for-lol/packages/design-system",
@@ -97,14 +81,6 @@
     {
       "workspace": "packages/statically-typed",
       "reason": "No TypeScript under src/: opting in needs a sourceRoot in architecture.config.ts."
-    },
-    {
-      "workspace": "packages/storm-account",
-      "reason": "Fails today: 1 no-circular violation(s) to break before opting in."
-    },
-    {
-      "workspace": "packages/storm-stats",
-      "reason": "Fails today: 1 no-circular violation(s) to break before opting in."
     },
     {
       "workspace": "packages/tasknotes-macos",
@@ -121,10 +97,6 @@
     {
       "workspace": "packages/the-storm",
       "reason": "No TypeScript under src/: opting in needs a sourceRoot in architecture.config.ts."
-    },
-    {
-      "workspace": "packages/voice-assistant",
-      "reason": "Fails today: 1 no-circular violation(s) to break before opting in."
     },
     {
       "workspace": "packages/woodpecker-config-extension",

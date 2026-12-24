@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { ApplicationFailure } from "@temporalio/common";
-import type { ReviewThread } from "@shepherdjerred/code-review";
-import type { ReviewStateResult } from "@shepherdjerred/code-review/github";
+import type {
+  ReviewStateResult,
+  ReviewThread,
+} from "@shepherdjerred/code-review";
 import { DEFAULT_CODE_REVIEW_SETTINGS } from "#shared/ci/code-review.ts";
 import { register } from "#observability/metrics.ts";
 import { createCodeReviewActivities } from "./code-review.ts";
