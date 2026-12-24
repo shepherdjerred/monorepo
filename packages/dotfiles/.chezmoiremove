@@ -40,3 +40,12 @@ Library/Application Support/Cursor/User/settings.json
 .config/herdr-app/mods/my-status/icons/kimi.svg
 Library/LaunchAgents/com.jerred.hermes-metrics-exporter.plist
 .hermes/scripts/export-metrics.py
+.agents/skills/bugsink-helper
+.agents/skills/figma-use
+.agents/skills/zellij-helper
+.agents/skills/lua-helper
+.agents/skills/react-native-guidelines
+.agents/skills/web-design-guidelines
+.agents/skills/pr-health
+.agents/skills/pr-monitor
+.agents/skills/chezmoi-update

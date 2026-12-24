@@ -266,6 +266,40 @@ describe("agent preference modify scripts", () => {
   });
 });
 
+test("the Claude policy pins Opus 5.6 effort and keeps other models' effort", async () => {
+  const policy = z
+    .object({
+      claude: z.object({
+        json: z.object({
+          set: z.object({ modelSettings: z.record(z.string(), z.unknown()) }),
+        }),
+      }),
+    })
+    .parse(
+      await Bun.file(
+        path.join(import.meta.dir, "../../agent-policy/agent-preferences.json"),
+      ).json(),
+    );
+  const { modelSettings } = policy.claude.json.set;
+  const input = JSON.stringify({
+    modelSettings: {
+      "claude-opus-5-5": { effortLevel: "high" },
+      "claude-opus-5-6": { effortLevel: "xhigh" },
+    },
+  });
+  const values = { set: { modelSettings }, remove: [] };
+  const first = await runModify("json", values, input);
+  expect(first.status, first.error).toBe(0);
+  expect(JSON.parse(first.output)).toEqual({
+    modelSettings: {
+      "claude-opus-5-5": { effortLevel: "high" },
+      "claude-opus-5-6": { effortLevel: "medium" },
+    },
+  });
+  const second = await runModify("json", values, first.output);
+  expect(second.output).toBe(first.output);
+});
+
 test("TOML manages nested sections and preserves their parent and siblings", async () => {
   const policy = {
     topLevel: {},

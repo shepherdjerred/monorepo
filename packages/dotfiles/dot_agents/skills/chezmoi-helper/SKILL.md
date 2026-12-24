@@ -2,7 +2,8 @@
 name: chezmoi-helper
 description: |
   Chezmoi dotfiles management - templates, scripts, multi-machine config, and CLI operations
-  When user works with chezmoi, dotfiles, mentions chezmoi commands, .tmpl files, or dotfile management
+  When user works with chezmoi, dotfiles, mentions chezmoi commands, .tmpl files, or dotfile management,
+  or asks to update chezmoi, sync dotfiles, match live or repo state, or fix a chezmoi diff
 ---
 
 # Chezmoi Helper Agent
@@ -187,6 +188,30 @@ This repository demonstrates several chezmoi patterns:
 - **After scripts:** `run_after_sync-theme.sh.tmpl` runs theme sync after every apply, guarded by OS check
 - **Berkeley Mono bootstrap:** `install_macos.sh` discovers the static TTF package under `~/Downloads` (or `BERKELEY_MONO_SOURCE_DIR`) and invokes `packages/fonts/patch-berkeley-mono.py`, which patches the fonts and installs them into `~/Library/Fonts`
 - **`run_after_` scripts always show as a pending "new file" in `chezmoi diff`.** A plain `run_after_` script (not `run_once_`/`run_onchange_`, e.g. `run_after_sync-theme.sh.tmpl`) runs on every apply and isn't state-tracked, so it renders as `new file mode 100755 ... sync-theme.sh` even right after a clean `chezmoi apply`. Treat a `chezmoi diff` whose only remaining hunk is that run script as fully reconciled. Also: `chezmoi apply` on `.claude/settings.json` needs `--force` in non-interactive shells because Claude Code rewrites that file out-of-band ("changed since chezmoi last wrote it").
+
+## Reconciling Source and Live State
+
+Live home state is the truth for ordinary reconciliation. A repository task may
+edit the source first. Decide the direction before you sync:
+
+1. Preview with `chezmoi --source <source> diff <path>`.
+2. Find the source file with `chezmoi source-path <path>` and sync by its type:
+
+   | Source file      | Live to repo                                | Repo to live           |
+   | ---------------- | ------------------------------------------- | ---------------------- |
+   | Plain file       | `chezmoi re-add <path>`                     | `chezmoi apply <path>` |
+   | `*.tmpl`         | Edit the template; `re-add` skips templates | `chezmoi apply <path>` |
+   | `modify_` script | Edit the data or script it merges from      | `chezmoi apply <path>` |
+
+3. Apply only the paths you previewed, then confirm the targeted diff is clean.
+   If it is not, compare `chezmoi cat <path>` with the live file.
+
+An `old mode`/`new mode` diff is a permissions difference: `100600` needs the
+`private_` prefix. Never force an apply over a live edit you have not inspected.
+
+In the personal dotfiles, pinned tool manifests generate the Brewfile, the
+configuration script applies `.chezmoidata/spotlight.yaml`, and
+`install_macos.sh` installs Berkeley Mono.
 
 ## Special Files and Directories
 

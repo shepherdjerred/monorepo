@@ -28,9 +28,8 @@ in [`public-sources.json`](public-sources.json).
 - Source: <https://github.com/vercel-labs/agent-skills/tree/b8caa260a420a73042e35521de4b5c8baf6446cc>
 - License: MIT (as stated by the upstream project; the project did not include a
   license file at this pinned commit).
-- Integrated content: adapted `web-design-guidelines` and the upstream
-  `react-native-skills` directory under the local name `react-native-guidelines`;
-  selected React performance guidance was adapted into `vite-react-helper`.
+- Integrated content: selected React performance guidance was adapted into
+  `vite-react-helper`.
   Vercel deployment and optimization workflows were excluded.
 
 ## Cloudflare security-audit-skill

@@ -13,12 +13,12 @@ skill and the guide disagree, follow the guide.
 
 ## Pick the command
 
-| Goal                                                         | Command                                     |
-| ------------------------------------------------------------ | ------------------------------------------- |
-| Jerred reviews and comments (plan, design, concept, demo)    | `toolkit artifacts publish <path...>`       |
-| Jerred only needs a file or a link (no feedback loop)        | `toolkit share private <path...>`           |
-| The file must be world-readable, and he asked for it         | `toolkit share public <path...>`            |
-| A PR's `Demo` section (GitHub cannot reach the tailnet)      | `toolkit pr asset [PR] <path...> --markdown` |
+| Goal                                                      | Command                                      |
+| --------------------------------------------------------- | -------------------------------------------- |
+| Jerred reviews and comments (plan, design, concept, demo) | `toolkit artifacts publish <path...>`        |
+| Jerred only needs a file or a link (no feedback loop)     | `toolkit share private <path...>`            |
+| The file must be world-readable, and he asked for it      | `toolkit share public <path...>`             |
+| A PR's `Demo` section (GitHub cannot reach the tailnet)   | `toolkit pr asset [PR] <path...> --markdown` |
 
 Do not use Taildrop, `tailscale serve`, or `toolkit expose` to show Jerred work.
 
@@ -28,7 +28,7 @@ Do not use Taildrop, `tailscale serve`, or `toolkit expose` to show Jerred work.
    site directory, an image, an MP4, a `.cast`, a `.mmd`. Render and inspect it
    yourself before publishing (PDFs, Typst, and UI must be seen, not assumed).
 2. `toolkit artifacts publish <path...> [--board <slug>] [--label A,B,C,D,E]
-   [--viewport 1440x900] [--note-file why.md]`. **Give Jerred the printed review
+[--viewport 1440x900] [--note-file why.md]`. **Give Jerred the printed review
    URL first**, in your message, before anything else.
 3. Hold exactly one `toolkit artifacts wait` using the harness wait rules in
    `~/AGENTS.md` (background execution with completion wakeup, or one blocking
@@ -71,7 +71,7 @@ To persist reviewer inputs across reloads and new versions:
   dialog that wakes `toolkit artifacts wait`.
 - **JS bridge API:** `window.artifacts.state` (`get`, `set`, `patch`,
   `onChange`, `submit`).
-- **Markdown decision blocks:** author a fenced ```` ```decision ```` block
+- **Markdown decision blocks:** author a fenced ` ```decision ` block
   (YAML or JSON `title`, `description`, `fields`) inside any Markdown artifact.
 - **Read state from CLI:** `toolkit artifacts state <artifactId> [--json]`.
 
@@ -82,8 +82,8 @@ scripts, fonts, routing, or `fetch`.
 
 - Markdown plan, RFC, postmortem, or report: publish the `.md` file — it typesets
   in formal editorial serif with GitHub/directive admonitions, Shiki code
-  highlighting, KaTeX math, zoomable inline ```` ```mermaid ```` blocks, and
-  interactive ```` ```decision ```` blocks. Never wrap text plans in dark-mode
+  highlighting, KaTeX math, zoomable inline ` ```mermaid ` blocks, and
+  interactive ` ```decision ` blocks. Never wrap text plans in dark-mode
   HTML card grids.
 - Typst plan: `typst compile plan.typ plan.pdf`, view it, then publish the PDF.
 - HTML concepts: 3–5 self-contained files or built directories on one board.
@@ -93,6 +93,16 @@ scripts, fonts, routing, or `fetch`.
 - Terminal demo: record with `asciinema rec`, publish the `.cast`.
 - Video or image: publish the file; videos seek, so no transcoding is needed.
 - Plain file or folder for Jerred: `toolkit share private <path>` and give the URL.
+
+## Charts and diagrams in chat
+
+Show results inline from tool output, never hand-drawn:
+
+- Tables: `duckdb -markdown`.
+- Charts: `uplot bar|hist|count|line -o -M` in a code block. Prefer `bar` or
+  `hist`, which print values, and zero-fill time-series gaps first.
+- Flowcharts and sequence diagrams: `mermaid-ascii`. Render other diagrams with
+  `mmdc -p ~/.config/mermaid/puppeteer.json -o <file>.png` and publish the image.
 
 ## Failure
 
