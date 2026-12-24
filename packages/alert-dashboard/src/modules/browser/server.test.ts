@@ -255,3 +255,23 @@ describe("Browsers Hub proxy", () => {
     });
   });
 });
+
+describe("Browsers Hub proxy deadlines", () => {
+  it("gives up on reads quickly but leaves Chromium launches time to finish", async () => {
+    const timeout = vi.spyOn(AbortSignal, "timeout");
+    try {
+      const { server } = buildBrowserProxyApp();
+      await server.request("/api/browsers/trpc/fleet.overview");
+      expect(timeout.mock.calls).toEqual([[5000]]);
+      timeout.mockClear();
+      await server.request("/api/browsers/trpc/doctor", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: "{}",
+      });
+      expect(timeout.mock.calls).toEqual([[30_000]]);
+    } finally {
+      timeout.mockRestore();
+    }
+  });
+});
