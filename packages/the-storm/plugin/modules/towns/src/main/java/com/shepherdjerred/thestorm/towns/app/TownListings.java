@@ -209,7 +209,7 @@ public final class TownListings implements TownRead {
               town.map(value -> value.members().size()).orElse(0),
               town.map(value -> state.claimCount(value.id())).orElse(0),
               site.kind(),
-              site.footprint().size(),
+              state.heritage().footprintSize(site),
               custody(site, town),
               site.provenance()));
     }

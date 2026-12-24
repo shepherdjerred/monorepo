@@ -3,26 +3,55 @@ package com.shepherdjerred.thestorm.towns.domain.heritage;
 import com.shepherdjerred.thestorm.towns.domain.land.ChunkPos;
 import com.shepherdjerred.thestorm.towns.domain.land.Land;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
 
 /** Chunk-indexed immutable floor; a proven editing footprint wins over overlapping buffers. */
 public final class HeritageIndex {
   private final List<HeritageSite> sites;
   private final Map<ChunkPos, List<HeritageSite>> chunks = new HashMap<>();
+  private final Map<String, List<ChunkPos>> chunksByWorld = new HashMap<>();
+  private final Map<String, Integer> footprintSizes = new HashMap<>();
 
   public HeritageIndex(List<HeritageSite> sites) {
     this.sites = List.copyOf(sites);
     for (var site : sites) {
-      for (var chunk : site.footprint()) {
-        chunks.computeIfAbsent(chunk, ignored -> new ArrayList<>()).add(site);
+      var footprint = site.footprint();
+      footprintSizes.put(site.id(), footprint.size());
+      for (var chunk : footprint) {
+        var here = chunks.computeIfAbsent(chunk, ignored -> new ArrayList<>());
+        if (here.isEmpty()) {
+          chunksByWorld.computeIfAbsent(chunk.world(), ignored -> new ArrayList<>()).add(chunk);
+        }
+        here.add(site);
       }
     }
   }
 
   public List<HeritageSite> sites() {
     return sites;
+  }
+
+  /**
+   * The first catalogued site whose footprint covers {@code chunk}. Rebuilding every footprint for
+   * each lookup froze the server, so callers on the main thread must ask here.
+   */
+  public Optional<HeritageSite> firstAt(ChunkPos chunk) {
+    return Optional.ofNullable(chunks.get(chunk)).map(List::getFirst);
+  }
+
+  /** Every chunk in {@code world} that some site covers, each once. */
+  public List<ChunkPos> chunksIn(String world) {
+    return Collections.unmodifiableList(chunksByWorld.getOrDefault(world, List.of()));
+  }
+
+  /** How many chunks {@code site}, one of this index's sites, covers. */
+  public int footprintSize(HeritageSite site) {
+    return Objects.requireNonNull(footprintSizes.get(site.id()), site.id());
   }
 
   public Land protect(

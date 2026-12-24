@@ -92,7 +92,7 @@ final class CombatListener implements Listener {
     if (effect == null) {
       return;
     }
-    var origin = origin(source, victim);
+    var origin = guard.land(Origins.of(source, victim));
     var land = guard.land(victim);
     var allowed =
         victim instanceof Player
@@ -182,19 +182,6 @@ final class CombatListener implements Listener {
           WorldEffect.PROJECTILE_IMPACT;
       case null, default -> null;
     };
-  }
-
-  /**
-   * Where untraced damage started: the entity carrying it back to its dispenser, TNT block or spawn
-   * point, else the explosion's centre, else the victim's own land.
-   */
-  private Land origin(DamageSource source, Entity victim) {
-    var direct = source.getDirectEntity();
-    if (direct != null) {
-      return guard.land(Origins.of(direct));
-    }
-    var from = source.getSourceLocation();
-    return from != null ? guard.land(from) : guard.land(victim);
   }
 
   @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)

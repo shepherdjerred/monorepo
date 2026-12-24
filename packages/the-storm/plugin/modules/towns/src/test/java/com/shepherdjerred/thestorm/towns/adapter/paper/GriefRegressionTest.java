@@ -65,8 +65,11 @@ final class GriefRegressionTest extends AegisServer {
   // P0-2: redstone wired into a claim from the wilderness.
 
   private boolean placeAllowed(PlayerMock player, int x, Material type) {
-    var placed = block(x, Y, Z);
-    var against = block(x, Y - 1, Z);
+    return placeAllowed(player, block(x, Y, Z), type);
+  }
+
+  private boolean placeAllowed(PlayerMock player, Block placed, Material type) {
+    var against = placed.getRelative(BlockFace.DOWN);
     var replaced = placed.getState();
     placed.setType(type);
     var item = type == Material.REDSTONE_WIRE ? Material.REDSTONE : type;
@@ -242,6 +245,18 @@ final class GriefRegressionTest extends AegisServer {
     assertThat(placeAllowed(bob, 250, Material.WITHER_SKELETON_SKULL)).isFalse();
     assertThat(placeAllowed(alice, 250, Material.WITHER_SKELETON_SKULL)).isTrue();
     assertThat(placeAllowed(bob, 1000, Material.WITHER_SKELETON_SKULL)).isTrue();
+  }
+
+  @Test
+  void nobodyCanBuildAWitherNearAHeritageSite() {
+    // The synthetic heritage Spawn footprint occupies chunk 62500,62500.
+    var near = block(62_508 * 16, Y, 62_492 * 16);
+    var far = block(62_509 * 16, Y, 62_500 * 16);
+    near.getRelative(BlockFace.DOWN).setType(Material.SOUL_SAND);
+    far.getRelative(BlockFace.DOWN).setType(Material.SOUL_SAND);
+
+    assertThat(placeAllowed(alice, near, Material.WITHER_SKELETON_SKULL)).isFalse();
+    assertThat(placeAllowed(alice, far, Material.WITHER_SKELETON_SKULL)).isTrue();
   }
 
   @Test
