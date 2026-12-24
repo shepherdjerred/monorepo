@@ -307,10 +307,24 @@ impl Finance {
             }
             _ => self.catalog.price_usage(&turn.model, &turn.usage, at),
         }
-        .ok_or("no catalog price for this model and usage")?;
+        .ok_or_else(|| self.why_unpriced(turn))?;
         let priced_as = cost.basis_model.unwrap_or(&turn.model);
         self.catalog.check_stored_usage(priced_as, at)?;
         Ok(Price::of(turn.position.id, cost))
+    }
+
+    fn why_unpriced(&self, turn: &UnpricedTurn) -> &'static str {
+        if !turn.usage.has_priceable_usage() {
+            "no usage is stored"
+        } else if self.catalog.pricing_entry(&turn.model).is_none() {
+            "the catalog does not list this model"
+        } else {
+            let at = turn.position.created_at;
+            let missing = self.catalog.check_stored_usage(&turn.model, at);
+            missing
+                .err()
+                .unwrap_or("the catalog has no price for this use of the model")
+        }
     }
 
     /// Save prices for turns that still have none, and copy them to the trace index.

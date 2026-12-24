@@ -45,7 +45,10 @@ CREATE TABLE provider_billed_daily (
   account_id TEXT NOT NULL,
   account_name TEXT NOT NULL,
   account_status TEXT NOT NULL CHECK (account_status IN ('active', 'archived')),
+  -- What the day's use cost after free daily tokens and before included credit.
   billed_usd DOUBLE PRECISION NOT NULL,
+  -- The provider has counted the whole day. Until then the gateway's own cost counts.
+  is_complete BOOLEAN NOT NULL DEFAULT FALSE,
   standard_input_tokens BIGINT NOT NULL DEFAULT 0,
   cached_input_tokens BIGINT NOT NULL DEFAULT 0,
   output_tokens BIGINT NOT NULL DEFAULT 0,

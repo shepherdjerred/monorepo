@@ -144,8 +144,8 @@ async fn postgres_batch_ledger_replays_results_and_preserves_the_submitting_owne
     ledger.complete(batch_id, at).await?;
     ledger.finish_reconciliation(&claimed, false).await?;
     ledger.settle_result(&batch, item(), &catalog, at).await?;
-    let charges = sqlx::query_as::<_, (String, String, String)>(
-        "SELECT caller, host, model FROM spend_events WHERE virtual_key_id = $1",
+    let charges = sqlx::query_as::<_, (String, String, String, String)>(
+        "SELECT caller, host, model, service_tier FROM spend_events WHERE virtual_key_id = $1",
     )
     .bind(owner.id)
     .fetch_all(store.pool())
@@ -155,7 +155,8 @@ async fn postgres_batch_ledger_replays_results_and_preserves_the_submitting_owne
         [(
             "original-caller".to_owned(),
             "original-host".to_owned(),
-            "claude-haiku-4-5-20251001".to_owned()
+            "claude-haiku-4-5-20251001".to_owned(),
+            "batch".to_owned()
         )]
     );
     assert!(
