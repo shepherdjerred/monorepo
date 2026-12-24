@@ -198,3 +198,146 @@ describe("cruiseArchitectureFixtures", () => {
     ).rejects.toThrow(/declares no layer boundaries/u);
   });
 });
+
+describe("owners", () => {
+  const owner = {
+    name: "store-at-the-root",
+    comment: "only the composition root may build the store",
+    module: "infrastructure/store",
+    allowedFrom: ["main"],
+  };
+  const importStore = 'import "../infrastructure/store.ts";\n';
+
+  async function check(override: Record<string, unknown> = {}) {
+    return checkArchitecture({
+      packageRoot,
+      definition: { owners: [{ ...owner, ...override }] },
+    });
+  }
+
+  beforeEach(async () => {
+    await write(
+      "src/infrastructure/store.ts",
+      "export const store = 1;\nexport type Store = typeof store;\n",
+    );
+    await write(
+      "src/infrastructure/store.test.ts",
+      'import { store } from "./store.ts";\n\nexport const own = store;\n',
+    );
+    await write("src/main.ts", 'import "./infrastructure/store.ts";\n');
+  });
+
+  it("passes the allowed importer and the module's own test", async () => {
+    const result = await check();
+
+    expect(result.report).toBe("");
+    expect(result.errorCount).toBe(0);
+  });
+
+  it("fails one importer outside the list and explains why", async () => {
+    await write("src/server/http.ts", importStore);
+
+    const result = await check();
+
+    expect(result.errorCount).toBe(1);
+    expect(result.report).toContain(
+      "store-at-the-root: src/server/http.ts -> src/infrastructure/store.ts",
+    );
+    expect(result.report).toContain(owner.comment);
+  });
+
+  it.each([
+    ["a type import", 'import type { Store } from "./store.ts";\n'],
+    ["a re-export", 'export { store } from "./store.ts";\n'],
+    ["a deferred import", 'export const load = () => import("./store.ts");\n'],
+  ])("fails %s from a sibling with a longer name", async (_case, contents) => {
+    await write("src/infrastructure/store-context.ts", contents);
+
+    const result = await check();
+
+    expect(result.errorCount).toBe(1);
+    expect(result.report).toContain("src/infrastructure/store-context.ts");
+  });
+
+  it("does not own a sibling with a longer name", async () => {
+    await write(
+      "src/infrastructure/store-context.ts",
+      "export const context = 1;\n",
+    );
+    await write(
+      "src/server/http.ts",
+      'import "../infrastructure/store-context.ts";\n',
+    );
+
+    const result = await check();
+
+    expect(result.errorCount).toBe(0);
+  });
+
+  it("covers every file of an owned directory", async () => {
+    await write("src/server/http.ts", importStore);
+
+    const result = await check({ module: "infrastructure" });
+
+    expect(result.errorCount).toBe(1);
+  });
+
+  it("holds tests elsewhere to the rule unless they are exempt", async () => {
+    await write("src/server/http.test.ts", importStore);
+
+    const enforced = await check();
+    const exempt = await check({ tests: "exempt" });
+
+    expect(enforced.errorCount).toBe(1);
+    expect(exempt.errorCount).toBe(0);
+  });
+
+  it("proves the rule with a negative fixture", async () => {
+    await write(
+      "architecture-fixtures/owned-store-at-the-root-from-elsewhere.ts",
+      'import "../src/infrastructure/store.ts";\n',
+    );
+
+    const definition = { owners: [owner] };
+    const result = await cruiseArchitectureFixtures({
+      packageRoot,
+      definition,
+    });
+
+    expect(result.violatedRuleNames).toEqual(["negative-store-at-the-root"]);
+    expect(result.errorCount).toBe(1);
+    await expect(
+      assertArchitectureFixtures({ packageRoot, definition }),
+    ).resolves.toBeUndefined();
+  });
+
+  it("rejects a fixture that no longer reaches the owned module", async () => {
+    await write(
+      "architecture-fixtures/owned-store-at-the-root-from-elsewhere.ts",
+      'import "../src/infrastructure/renamed.ts";\n',
+    );
+
+    await expect(
+      assertArchitectureFixtures({
+        packageRoot,
+        definition: { owners: [owner] },
+      }),
+    ).rejects.toThrow(/expected negative-store-at-the-root/u);
+  });
+
+  it("refuses an owner that has no negative fixture", async () => {
+    await write(
+      "architecture-fixtures/domain-imports-server.ts",
+      'import "../src/server/http.ts";\n',
+    );
+
+    await expect(
+      cruiseArchitectureFixtures({
+        packageRoot,
+        definition: { boundaries: [domainIsPure], owners: [owner] },
+      }),
+    ).rejects.toThrow(
+      'owner "store-at-the-root" has no negative fixture; add architecture-fixtures/owned-store-at-the-root-<what-it-does>.ts',
+    );
+  });
+});

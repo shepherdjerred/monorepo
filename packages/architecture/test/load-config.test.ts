@@ -22,6 +22,7 @@ describe("loadArchitectureDefinition", () => {
       sourceRoot: "src",
       tsConfigFileName: "tsconfig.json",
       boundaries: [],
+      owners: [],
     });
   });
 

@@ -87,3 +87,41 @@ describe("fixtureRules", () => {
     });
   });
 });
+
+describe("owner rules", () => {
+  const owned = resolveArchitecture({
+    owners: [
+      {
+        name: "store-at-the-root",
+        comment: "one place builds the store",
+        module: "infrastructure/store",
+        allowedFrom: ["main"],
+      },
+    ],
+  });
+
+  it("forbids every importer except the module's own files and the allowed ones", () => {
+    expect(sourceRules(owned)[1]).toEqual({
+      name: "store-at-the-root",
+      comment: "one place builds the store",
+      severity: "error",
+      from: {
+        pathNot: [
+          String.raw`^src/infrastructure/store(?:/|\.)`,
+          String.raw`^src/main(?:/|\.)`,
+        ],
+      },
+      to: { path: String.raw`^src/infrastructure/store(?:/|\.)` },
+    });
+  });
+
+  it("derives a fixture rule that differs only in name and importer", () => {
+    expect(fixtureRules(owned, "architecture-fixtures")).toEqual([
+      {
+        ...sourceRules(owned)[1],
+        name: "negative-store-at-the-root",
+        from: { path: "^architecture-fixtures/owned-store-at-the-root-" },
+      },
+    ]);
+  });
+});

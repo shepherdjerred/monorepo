@@ -14,6 +14,7 @@ describe("resolveArchitecture", () => {
       sourceRoot: "src",
       tsConfigFileName: "tsconfig.json",
       boundaries: [],
+      owners: [],
     });
   });
 
@@ -238,5 +239,101 @@ describe("resolveArchitecture overlapping layers", () => {
         ],
       }).boundaries,
     ).toHaveLength(2);
+  });
+});
+
+const owner = {
+  name: "store-at-the-root",
+  comment: "why",
+  module: "infrastructure/store",
+  allowedFrom: ["main", "server"],
+};
+
+describe("resolveArchitecture owners", () => {
+  it("defaults to no other importers and enforces tests", () => {
+    expect(
+      resolveArchitecture({
+        owners: [{ name: "o", comment: "why", module: "store" }],
+      }).owners,
+    ).toEqual([
+      {
+        name: "o",
+        comment: "why",
+        module: "store",
+        allowedFrom: [],
+        tests: "enforced",
+      },
+    ]);
+  });
+
+  it.each([
+    ["an empty comment", { comment: "" }, /comment/u],
+    ["a module with an extension", { module: "store.ts" }, /module/u],
+    ["a pattern as importer", { allowedFrom: ["a|b"] }, /allowedFrom/u],
+    ["an unknown test mode", { tests: "ignored" }, /tests/u],
+    ["the circular rule name", { name: "no-circular" }, /always enforced/u],
+    [
+      "a repeated importer",
+      { allowedFrom: ["main", "main"] },
+      /repeats an allowed importer/u,
+    ],
+    [
+      "the module itself as importer",
+      { allowedFrom: ["infrastructure/store"] },
+      /is the owned module or overlaps it/u,
+    ],
+    [
+      "an importer containing the module",
+      { allowedFrom: ["infrastructure"] },
+      /is the owned module or overlaps it/u,
+    ],
+    [
+      "an importer inside the module",
+      { allowedFrom: ["infrastructure/store/rows"] },
+      /is the owned module or overlaps it/u,
+    ],
+  ])("rejects %s", (_case, override, message) => {
+    expect(() =>
+      resolveArchitecture({ owners: [{ ...owner, ...override }] }),
+    ).toThrow(message);
+  });
+
+  it("rejects a name already used by a boundary, a group member or an owner", () => {
+    const duplicate = /duplicate rule name/u;
+    expect(() =>
+      resolveArchitecture({
+        boundaries: [boundary],
+        owners: [{ ...owner, name: boundary.name }],
+      }),
+    ).toThrow(duplicate);
+    expect(() =>
+      resolveArchitecture({
+        isolatedGroups: [isolatedGroup],
+        owners: [{ ...owner, name: "vendors-are-isolated-lib-amazon" }],
+      }),
+    ).toThrow(duplicate);
+    expect(() =>
+      resolveArchitecture({ owners: [owner, { ...owner, module: "queue" }] }),
+    ).toThrow(duplicate);
+  });
+
+  it.each(["owned", "owned/store", "owned-store-at-the-root"])(
+    "rejects a boundary from %s, whose fixtures the owner would also match",
+    (from) => {
+      expect(() =>
+        resolveArchitecture({
+          boundaries: [{ ...boundary, from }],
+          owners: [owner],
+        }),
+      ).toThrow(/and layer .+ have overlapping fixture prefixes/u);
+    },
+  );
+
+  it("rejects two owners whose fixture prefixes overlap", () => {
+    expect(() =>
+      resolveArchitecture({
+        owners: [owner, { ...owner, name: "store", module: "queue" }],
+      }),
+    ).toThrow(/owners .+ have overlapping fixture prefixes/u);
   });
 });

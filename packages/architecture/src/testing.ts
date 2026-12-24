@@ -68,8 +68,8 @@ export async function sourceLayerNames(
 
 /**
  * The standard architecture suite for a package: its negative fixtures prove
- * every declared boundary, and, when `layers` is given, the declared layer list
- * equals what is on disk so it can never go stale.
+ * every declared boundary and owner, and, when `layers` is given, the declared
+ * layer list equals what is on disk so it can never go stale.
  */
 export function describeArchitectureBoundaries(options: {
   packageRoot: string;

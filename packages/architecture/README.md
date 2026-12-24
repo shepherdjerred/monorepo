@@ -4,7 +4,7 @@ Shared [dependency-cruiser](https://github.com/sverweij/dependency-cruiser)
 harness for enforcing module boundaries inside a package.
 
 Every consuming package gets one universal rule — **no runtime import cycles** —
-and may declare additional **layer boundaries**. Rules are defined once, in
+and may declare additional **layer boundaries** and **module owners**. Rules are defined once, in
 TypeScript, and the negative-fixture rules used to prove they can fail are
 _derived_ from that same definition rather than restated.
 
@@ -134,6 +134,49 @@ about how a boundary was declared. A generated name colliding with a
 hand-written boundary is caught by the same duplicate-name check as any other
 collision.
 
+### Modules with a fixed set of importers
+
+A boundary names a layer and what it may not import. Sometimes the constraint
+belongs to the imported module instead: a class that wires a whole service
+together should be imported by the composition roots and by nothing else.
+Expressed as boundaries, that needs one rule per other layer, and a file outside
+every layer escapes all of them. `owners` states it from the module's side, so
+every file not named is refused, including files added later:
+
+```ts
+export default defineArchitecture({
+  owners: [
+    {
+      name: "store-at-composition-roots",
+      comment: "Take the narrow interface you need instead of the whole store.",
+      module: "infrastructure/store",
+      allowedFrom: ["main", "server"],
+    },
+  ],
+});
+```
+
+| Field         | Meaning                                                                                                      |
+| ------------- | ------------------------------------------------------------------------------------------------------------ |
+| `name`        | dependency-cruiser rule name; also names the fixture                                                         |
+| `comment`     | why the importers are restricted; printed next to every violation                                            |
+| `module`      | the owned file stem or directory under the source root, in the same `kebab-case` form as a layer             |
+| `allowedFrom` | layers or file stems that may import it (default none); the module's own files are always allowed            |
+| `tests`       | `"enforced"` (default), or `"exempt"` to let `*.test.*` and `*.spec.*` files import the module from anywhere |
+
+- **The rule passes or fails.** There is no list of tolerated violations. Move
+  the existing importers first, then declare the owner.
+- **`infrastructure/store` covers** `infrastructure/store.ts`,
+  `infrastructure/store.test.ts` and everything in `infrastructure/store/`. It
+  does not cover `infrastructure/store-context.ts`.
+- **Only direct imports count.** An allowed importer that re-exports the module
+  hands it to its own importers, and the rule does not see that.
+- **Only files under the source root are cruised**, so a test in a separate
+  `test/` directory is never held to the rule.
+
+An `allowedFrom` entry that contains the module, or sits inside it, is refused,
+and so is a rule name already used by a boundary or another owner.
+
 ### First: does the package have layers to name?
 
 `from` and `to` are directories directly under the source root, so a package
@@ -145,10 +188,10 @@ then add the boundaries on top.
 
 ## Proving the rules are not vacuous
 
-A boundary is only worth having if it can fail. Each package that declares
-boundaries commits one deliberate violation per boundary under
-`architecture-fixtures/`, named `<from-layer>-<what-it-does>.ts`, and runs a
-meta-test:
+A rule is only worth having if it can fail. Each package that declares
+boundaries or owners commits one deliberate violation per rule under
+`architecture-fixtures/`, named `<from-layer>-<what-it-does>.ts` for a boundary
+and `owned-<owner-name>-<what-it-does>.ts` for an owner, and runs a meta-test:
 
 ```ts
 import { describe, expect, it } from "vitest";
@@ -173,7 +216,7 @@ describe("architecture boundaries", () => {
 ```
 
 `cruiseArchitectureFixtures` throws — before it cruises anything — when a
-boundary has no fixture, or when a fixture proves no boundary. Adding a rule
+boundary or owner has no fixture, or when a fixture proves neither. Adding a rule
 without evidence that it bites fails the suite.
 
 ### Wiring checklist
@@ -208,7 +251,7 @@ parsing error rather than a missing-file error, so the cause is not obvious.
 ## Design notes
 
 - **Rules are derived, never duplicated.** `sourceRules()` and `fixtureRules()`
-  are built from the same boundary list, differing only in the `from` path. A
+  are built from the same boundaries and owners, differing only in `from`. A
   fixture cannot drift away from the rule it proves.
 - **Boundaries apply to every edge kind, including `import type`.** There is no
   per-boundary type-only exemption, and that is deliberate — see

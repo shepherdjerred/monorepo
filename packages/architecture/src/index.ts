@@ -32,7 +32,7 @@ export async function checkArchitecture(options: {
 
 /**
  * Run the derived fixture rules against a package's committed negative
- * fixtures — the proof that its boundary rules can actually fail.
+ * fixtures — the proof that its boundary and owner rules can actually fail.
  */
 export async function cruiseArchitectureFixtures(options: {
   packageRoot: string;
@@ -43,8 +43,8 @@ export async function cruiseArchitectureFixtures(options: {
 }
 
 /**
- * Assert that every declared boundary has a negative fixture and that each
- * fixture provokes exactly its derived rule.
+ * Assert that every declared boundary and owner has a negative fixture and
+ * that each fixture provokes exactly its derived rule.
  */
 export async function assertArchitectureFixtures(options: {
   packageRoot: string;
@@ -57,7 +57,7 @@ export async function assertArchitectureFixtures(options: {
 /**
  * Every fixture rule name a complete negative-fixture suite has to trigger.
  * Pair it with {@link cruiseArchitectureFixtures} in a package's meta-test so
- * that adding a boundary without a fixture fails the suite.
+ * that adding a boundary or owner without a fixture fails the suite.
  */
 export function expectedFixtureRuleNames(definition: unknown): string[] {
   return fixtureRuleNamesFor(resolveArchitecture(definition));
