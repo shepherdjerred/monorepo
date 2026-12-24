@@ -72,6 +72,16 @@ export function requestLeaves(
           request.coverageCompletedAt === null
             ? {}
             : { createdAt: { lte: request.coverageCompletedAt } }),
+          ...(request.newEpisodesFrom === null
+            ? {}
+            : {
+                AND: {
+                  OR: [
+                    { airDate: null },
+                    { airDate: { gte: request.newEpisodesFrom } },
+                  ],
+                },
+              }),
         }
       : { id: root.id },
     include: {

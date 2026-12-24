@@ -889,7 +889,10 @@ is always just for now), and the subtitle languages, chosen from a list instead
 of typed as codes. `form.ts` maps those answers to commands and `submit.ts`
 sends them through `writeApi`, so every request carries the session's CSRF token
 and a retry key. A request whose outcome is unknown locks the sheet's answers
-and is sent again unchanged. Choosing seasons sends one command per season. A
+and is sent again unchanged. Choosing seasons sends one command per season.
+"Only new episodes" sends `onlyNewEpisodes` for the series: the server records
+that day and requests episodes that air from then on, plus announced ones with
+no date, and leaves out everything older. A
 request for the Specials season, whether ticked among the seasons or made from
 that season's own page, carries `includeSpecials`: the server leaves season-zero
 episodes out of any request without it. If a request for several seasons stops

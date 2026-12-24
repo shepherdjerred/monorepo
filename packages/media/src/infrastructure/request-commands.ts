@@ -1,5 +1,6 @@
 import type { MediaActor } from "#application/auth.ts";
 import type { Prisma } from "#generated/prisma/client.ts";
+import { requestExpansionOptions } from "./request-expansion.ts";
 import type { ExpectedTarget } from "#shared/editions/commands.ts";
 import { assertDefaultCommandCas } from "./editions/command-cas.ts";
 import { lockCommandActor } from "./editions/command-actor.ts";
@@ -109,11 +110,16 @@ export class MediaRequestCommands extends MediaCommandBase {
       ...(plexSectionId === undefined ? {} : { sectionId: plexSectionId }),
     });
     if (operatorSubject !== undefined) requireOwner(currentActor);
-    const requestOptions = requestExpansionOptions(input, media.kind);
     const variantUpdate = requestVariantOptions(input, media.kind);
     const previousRequest = await db.mediaRequest.findUnique({
       where: { userId_mediaId_edition: { userId, ...defaultScope(media.id) } },
     });
+    const requestOptions = requestExpansionOptions(
+      input,
+      media.kind,
+      previousRequest,
+      new Date(),
+    );
     const keepingPolicy = requestKeepingPolicy(
       currentActor,
       input.keepingPolicy,
@@ -339,23 +345,6 @@ export class MediaRequestCommands extends MediaCommandBase {
     });
     return { requestId, operationId, status: "queued" };
   }
-}
-
-function requestExpansionOptions(
-  input: CreateRequest,
-  kind: "movie" | "series" | "season" | "episode",
-) {
-  if (kind !== "series" && input.includeFutureEpisodes === true)
-    throw new MediaError(
-      "invalid_request_scope",
-      "Future episodes require a series",
-      422,
-    );
-  return {
-    subtitleLanguages: input.subtitleLanguages,
-    includeSpecials: input.includeSpecials,
-    includeFutureEpisodes: input.includeFutureEpisodes ?? kind === "series",
-  };
 }
 
 function requestVariantOptions(

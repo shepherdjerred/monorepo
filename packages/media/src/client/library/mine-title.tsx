@@ -32,6 +32,7 @@ const cx = classNames(styles);
 function asked(request: Request): string {
   return ASKED_FOR_COPY[request.media.kind](request.media, {
     future: request.includeFutureEpisodes,
+    onlyNew: request.newEpisodesFrom !== null,
     specials: request.includeSpecials,
   });
 }

@@ -43,8 +43,8 @@ export type SheetValues = {
   requesterUserId: string;
   keeping: KeepingChoice;
   languages: readonly string[];
-  /** The whole series, or only the seasons ticked. */
-  scope: "series" | "seasons";
+  /** The whole series, only what has not aired yet, or only the seasons ticked. */
+  scope: "series" | "new" | "seasons";
   seasons: readonly number[];
   future: boolean;
   specials: boolean;
@@ -230,12 +230,14 @@ export function televisionCommand(
 ): RequestCommand {
   const variant = normalizeOptionalVariant(values.variant);
   const plexEditionLabel = sanitizePlexEditionLabel(values.plexEditionLabel);
+  const onlyNew = scope === "series" && values.scope === "new";
   return {
     action: "request",
     ...checked(values),
-    includeFutureEpisodes: scope === "series" && values.future,
+    includeFutureEpisodes: scope === "series" && (onlyNew || values.future),
     includeSpecials:
-      scope === "series" ? values.specials : scope === "specials",
+      scope === "series" ? !onlyNew && values.specials : scope === "specials",
+    ...(onlyNew ? { onlyNewEpisodes: true } : {}),
     // The server reads an absent requester as the person sending it.
     ...(values.requesterUserId === user.id
       ? {}
@@ -250,7 +252,7 @@ export function chosenSeasons(
   subject: SheetSubject,
   values: SheetValues,
 ): number[] {
-  if (subject.kind !== "series" || values.scope === "series") return [];
+  if (subject.kind !== "series" || values.scope !== "seasons") return [];
   const known = new Set(subject.seasons.map((season) => season.seasonNumber));
   return [...new Set(values.seasons)]
     .filter((season) => known.has(season))

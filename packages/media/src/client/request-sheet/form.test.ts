@@ -142,6 +142,25 @@ describe("a series, season or episode request", () => {
     ).toBe(true);
   });
 
+  it("asks only for new episodes when the reader has seen the rest", () => {
+    const values = {
+      ...initialValues(series, member),
+      scope: "new" as const,
+      future: false,
+      specials: true,
+    };
+    expect(validationMessage(series, values)).toBeNull();
+    expect(chosenSeasons(series, values)).toEqual([]);
+    expect(televisionCommand(values, member, "series")).toMatchObject({
+      includeFutureEpisodes: true,
+      includeSpecials: false,
+      onlyNewEpisodes: true,
+    });
+    expect(
+      televisionCommand(initialValues(series, member), member, "series"),
+    ).not.toHaveProperty("onlyNewEpisodes");
+  });
+
   it("names the person only when the owner asks for someone else", () => {
     const forKids = televisionCommand(
       {

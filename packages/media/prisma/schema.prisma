@@ -406,6 +406,8 @@ model MediaRequest {
   coverageCompletedAt      DateTime?
   subtitleLanguages        String[]             @default([])
   includeFutureEpisodes    Boolean              @default(false)
+  /// When set, episodes that aired before this day are not requested.
+  newEpisodesFrom          DateTime?
   includeSpecials          Boolean              @default(false)
   sponsorRequestId         String?
   version                  Int                  @default(0)
