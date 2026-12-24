@@ -54,6 +54,26 @@ async function fixture() {
   };
 }
 
+describe("shutdown drain", () => {
+  test("also waits for a cleanup registered while it is already draining", async () => {
+    const { rooms } = await fixture();
+    const first = Promise.withResolvers<undefined>();
+    const late = Promise.withResolvers<undefined>();
+    rooms.trackCleanup(first.promise);
+    let drained = false;
+    const draining = (async () => {
+      await rooms.drain();
+      drained = true;
+    })();
+    rooms.trackCleanup(late.promise);
+    first.resolve();
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    expect(drained).toBe(false);
+    late.resolve();
+    await draining;
+  });
+});
+
 describe("atomic numbered room state", () => {
   test("concurrent sibling checkpoints retain both slots and leave no temporary file", async () => {
     const h = await fixture();

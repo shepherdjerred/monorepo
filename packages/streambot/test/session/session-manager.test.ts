@@ -499,6 +499,59 @@ describe("SessionManager", () => {
   });
 });
 
+describe("SessionManager shutdown", () => {
+  test("destroyAll waits for a stopped session's resume-state deletion", async () => {
+    const { oldFile, manager, stopAndAwaitTeardown } = await stoppableSession();
+    await stopAndAwaitTeardown(CHANNEL_A);
+
+    // No polling: the process exits (and the tests remove the directory) right after this.
+    await manager.destroyAll();
+    expect(await Bun.file(oldFile).exists()).toBe(false);
+  });
+
+  test("destroyAll waits for a moved session's resume state to be moved and deleted", async () => {
+    const { oldFile, newFile, manager, stopAndAwaitTeardown } =
+      await stoppableSession();
+    expect(
+      manager.moveSession({
+        guildId: GUILD,
+        fromChannelId: CHANNEL_A,
+        toChannelId: CHANNEL_B,
+      }),
+    ).toBe(true);
+    await stopAndAwaitTeardown(CHANNEL_B);
+
+    await manager.destroyAll();
+    expect(await Bun.file(oldFile).exists()).toBe(false);
+    expect(await Bun.file(newFile).exists()).toBe(false);
+  });
+});
+
+/** A streaming session with resume state on disk, and a STOP that resolves inside its teardown. */
+async function stoppableSession() {
+  const { config, pool, manager } = await sessionHarness(1);
+  const { promise: released, resolve } = Promise.withResolvers<null>();
+  const { release } = pool.provider;
+  // Teardown releases the userbot synchronously, just before it starts deleting the state file.
+  pool.provider.release = (entry) => {
+    release(entry);
+    resolve(null);
+  };
+  const handle = addFile(manager);
+  await waitUntil(() => handle?.view().state === "streaming");
+  const oldFile = stateFilePath(config.state.dir, GUILD, CHANNEL_A);
+  await waitForAsync(() => Bun.file(oldFile).exists());
+  return {
+    manager,
+    oldFile,
+    newFile: stateFilePath(config.state.dir, GUILD, CHANNEL_B),
+    stopAndAwaitTeardown: async (channelId: ChannelId): Promise<void> => {
+      manager.getExisting(GUILD, channelId)?.dispatch({ type: "STOP" });
+      await released;
+    },
+  };
+}
+
 async function resumeWithUnavailablePool(canServe: boolean): Promise<boolean> {
   const config = await makeConfig();
   const file = stateFilePath(config.state.dir, GUILD, CHANNEL_A);
