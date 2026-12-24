@@ -221,9 +221,15 @@ function resolveReferenceShortcut(
     reference = `${short}-${cleanSubpath}`;
   }
   const ref = parseEntityRef(reference);
-  return ref === null
-    ? null
-    : makeShortcutRedirect(short, entityLocation(ref, tailnetDomain), search);
+  if (ref === null) return null;
+  // `go/` never leads to a repository someone else named in the address.
+  if (ref.kind === "pull-request" && ref.repo !== "shepherdjerred/monorepo")
+    return null;
+  return makeShortcutRedirect(
+    short,
+    entityLocation(ref, tailnetDomain),
+    search,
+  );
 }
 
 export function resolveShortcut(

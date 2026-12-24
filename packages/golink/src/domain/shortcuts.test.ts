@@ -27,12 +27,18 @@ describe("typed references", () => {
     });
   });
 
-  it.each(["sha-256", "exp-1", "err-1", "ai-0", "ai-1x", "xai-1"])(
-    "resolves nothing for go/%s",
-    (short) => {
-      expect(resolveRedirect({ ...baseOpts, short })).toBeNull();
-    },
-  );
+  it.each([
+    "sha-256",
+    "exp-1",
+    "err-1",
+    "ai-0",
+    "ai-1x",
+    "xai-1",
+    "oven-sh/bun#12",
+    "shepherdjerred/other#12",
+  ])("resolves nothing for go/%s", (short) => {
+    expect(resolveRedirect({ ...baseOpts, short })).toBeNull();
+  });
 
   it("resolves nothing below a reference", () => {
     expect(
