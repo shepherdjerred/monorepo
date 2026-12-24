@@ -5,6 +5,12 @@ import {
   resolveS3Config,
   type TestEngineFetch,
 } from "./test-engine-s3.ts";
+import {
+  discardBody,
+  ingestResponseFailure,
+  logTestEngineFailure,
+  receiveResponse,
+} from "./test-engine/failure.ts";
 
 const EVAL_INGEST_TIMEOUT_MS = 15_000;
 
@@ -161,8 +167,9 @@ async function uploadEvalArtifactToS3(input: {
       fetchImpl: input.fetchImpl,
     });
     return prefix;
-  } catch {
-    console.warn("Test Engine eval S3 upload failed; continuing");
+  } catch (error) {
+    const target = `s3://${s3Config.bucket}/${prefix}/`;
+    logTestEngineFailure(`eval S3 upload to ${target}`, error);
     return null;
   }
 }
@@ -184,20 +191,19 @@ async function postEvalIngest(input: {
       : { Authorization: `Bearer ${input.token}` }),
   };
   try {
-    const response = await input.fetchImpl(endpoint, {
-      method: "POST",
-      headers,
-      body: JSON.stringify(input.body),
-      signal: AbortSignal.timeout(EVAL_INGEST_TIMEOUT_MS),
-    });
+    const response = await receiveResponse(
+      input.fetchImpl(endpoint, {
+        method: "POST",
+        headers,
+        body: JSON.stringify(input.body),
+        signal: AbortSignal.timeout(EVAL_INGEST_TIMEOUT_MS),
+      }),
+    );
     if (!response.ok) {
-      await response.body?.cancel();
-      console.warn(
-        `Test Engine eval ingest POST failed (${response.status.toString()}); continuing`,
-      );
-      return { posted: false, evalRunId: undefined };
+      await discardBody(response);
+      throw ingestResponseFailure(response.status);
     }
-    const text = await response.text();
+    const text = await receiveResponse(response.text());
     try {
       const parsed = z
         .object({ evalRunId: z.string().min(1) })
@@ -209,8 +215,8 @@ async function postEvalIngest(input: {
     } catch {
       return { posted: true, evalRunId: undefined };
     }
-  } catch {
-    console.warn("Test Engine eval ingest POST failed; continuing");
+  } catch (error) {
+    logTestEngineFailure("eval ingest POST to /api/ingest/eval", error);
     return { posted: false, evalRunId: undefined };
   }
 }

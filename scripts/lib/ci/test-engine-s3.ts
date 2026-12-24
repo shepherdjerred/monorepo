@@ -1,6 +1,11 @@
 import { createSignedS3Request } from "@shepherdjerred/s3-signed-request";
 import { SEAWEEDFS_ENDPOINT } from "../seaweedfs.ts";
 import { CI_HANDOFF_REGION } from "./ci-handoff.ts";
+import {
+  discardBody,
+  receiveResponse,
+  s3ResponseFailure,
+} from "./test-engine/failure.ts";
 
 export const TEST_ENGINE_S3_BUCKET = "test-engine";
 const S3_PUT_TIMEOUT_MS = 10_000;
@@ -75,11 +80,7 @@ export async function putS3Object(input: {
       signal: AbortSignal.timeout(S3_PUT_TIMEOUT_MS),
     },
   );
-  const response = await input.fetchImpl(request);
-  await response.body?.cancel();
-  if (!response.ok) {
-    throw new Error(
-      `S3 PUT ${input.key} failed (${response.status.toString()})`,
-    );
-  }
+  const response = await receiveResponse(input.fetchImpl(request));
+  if (!response.ok) throw await s3ResponseFailure(response);
+  await discardBody(response);
 }
