@@ -5,7 +5,6 @@ import {
   LLM_DAILY_SPEND_CRITICAL_USD,
   LLM_DAILY_SPEND_WARNING_USD,
   LLM_GATEWAY_ERROR_RATE_WARNING_RATIO,
-  LLM_GATEWAY_LIMIT_REASONS,
   LLM_GATEWAY_MIN_REQUESTS_FOR_ERROR_RATE,
   LLM_GATEWAY_UPSTREAM_QUOTA_MIN_REJECTIONS,
   LLM_LONG_CONTEXT_DAILY_WARNING_USD,
@@ -16,6 +15,7 @@ import {
   LLM_WORKLOAD_SPIKE_RATIO,
 } from "./llm.ts";
 import { LLM_GATEWAY_BODY_CUT_REASONS } from "./llm-gateway/archive.ts";
+import { LLM_GATEWAY_LIMIT_REASONS } from "./llm-gateway/limits.ts";
 
 const GATEWAY_METRICS_RS = new URL(
   "../../../../../../../../llm-gateway/src/metrics.rs",
