@@ -182,7 +182,7 @@ describe("Hue Sync adaptive lighting coordination", () => {
       entityId: "event.living_room_dial_button_1",
       oldState: "2026-12-22T21:59:00.000+00:00",
       newState: "2026-12-22T22:00:00.000+00:00",
-      newAttributes: { event_type: "short_release" },
+      newAttributes: { event_type: "initial_press" },
     });
 
     expect(calls).toEqual([
@@ -218,7 +218,7 @@ describe("Hue controllers", () => {
       entityId: "event.hue_dimmer_switch_1_button_1",
       oldState: "unavailable",
       newState: "2026-12-22T22:00:00.000+00:00",
-      newAttributes: { event_type: "short_release" },
+      newAttributes: { event_type: "initial_press" },
     });
     expect(calls).toEqual([]);
   });
@@ -240,7 +240,7 @@ describe("Hue controllers", () => {
       entityId: "event.hue_dimmer_switch_1_button_1",
       oldState: "2026-12-22T21:00:00.000+00:00",
       newState: "2026-12-22T22:00:00.000+00:00",
-      newAttributes: { event_type: "short_release" },
+      newAttributes: { event_type: "initial_press" },
     });
     expect(calls).toEqual([
       {
@@ -305,7 +305,7 @@ describe("Hue controllers", () => {
       entityId: "event.hue_dimmer_switch_1_button_4",
       oldState: "2026-12-22T22:00:06.000+00:00",
       newState: "2026-12-22T22:00:10.000+00:00",
-      newAttributes: { event_type: "short_release" },
+      newAttributes: { event_type: "initial_press" },
     });
     expect(calls).toEqual([
       {
@@ -355,7 +355,7 @@ describe("Living room dial and smart buttons", () => {
       entityId: "event.living_room_dial_button_2",
       oldState: "2026-12-22T21:00:00.000+00:00",
       newState: "2026-12-22T22:00:00.000+00:00",
-      newAttributes: { event_type: "short_release" },
+      newAttributes: { event_type: "initial_press" },
     });
     expect(calls).toEqual([
       {
@@ -427,5 +427,73 @@ describe("Living room dial and smart buttons", () => {
         data: { entity_id: ADAPTIVE_LIGHTING_SLEEP_SWITCHES.bedroom },
       },
     ]);
+  });
+});
+
+function press(entityId: string, eventType: string) {
+  return {
+    entityId,
+    oldState: "2026-12-22T21:00:00.000+00:00",
+    newState: "2026-12-22T22:00:00.000+00:00",
+    newAttributes: { event_type: eventType },
+  };
+}
+
+describe("Hue press timing", () => {
+  test.each([
+    "event.hue_dimmer_switch_1_button_1",
+    "event.hue_dimmer_switch_1_button_4",
+    "event.hue_smart_button_3_button_1",
+  ])("%s acts once, on press rather than release", async (entityId) => {
+    const { rest, calls } = createMockRest({
+      "light.room_and_board_1": entity("light.room_and_board_1", "on"),
+    });
+    await handleHueLightingStateChanged(rest, press(entityId, "initial_press"));
+    expect(calls).toHaveLength(2);
+    await handleHueLightingStateChanged(rest, press(entityId, "short_release"));
+    expect(calls).toHaveLength(2);
+  });
+
+  test.each([
+    "event.bedroom_wall_switch_button_4",
+    "event.bedroom_switch_button_4",
+    "event.hue_smart_button_1_button_1",
+  ])("%s waits for release so a hold only toggles sleep", async (entityId) => {
+    const { rest, calls } = createMockRest({
+      "light.bludot_bender_lamp": entity("light.bludot_bender_lamp", "on"),
+    });
+    await handleHueLightingStateChanged(rest, press(entityId, "initial_press"));
+    expect(calls).toEqual([]);
+    await handleHueLightingStateChanged(rest, press(entityId, "long_press"));
+    expect(calls.map((call) => call.service)).toEqual(["toggle"]);
+  });
+
+  test("a hold arriving with its press still ends at full brightness", async () => {
+    const { rest, calls } = createMockRest({
+      "light.room_and_board_1": entity("light.room_and_board_1", "on"),
+    });
+    const button = "event.hue_dimmer_switch_1_button_1";
+    await Promise.all([
+      handleHueLightingStateChanged(rest, press(button, "initial_press")),
+      handleHueLightingStateChanged(rest, press(button, "long_press")),
+    ]);
+    expect(calls.map((call) => call.service)).toEqual([
+      "set_manual_control",
+      "apply",
+      "turn_on",
+    ]);
+  });
+
+  test("a failed press does not block the room's next press", async () => {
+    const { rest, calls } = createMockRest({
+      "light.room_and_board_1": entity("light.room_and_board_1", "on"),
+    });
+    rest.callService.mockRejectedValueOnce(new Error("HA unavailable"));
+    const off = press("event.hue_dimmer_switch_1_button_4", "initial_press");
+    await expect(handleHueLightingStateChanged(rest, off)).rejects.toThrow(
+      "HA unavailable",
+    );
+    await handleHueLightingStateChanged(rest, off);
+    expect(calls).toHaveLength(2);
   });
 });
