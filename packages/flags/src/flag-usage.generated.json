@@ -453,6 +453,14 @@
         "count": 1
       }
     ],
+    "charts-quota-enforcement-enabled": [
+      {
+        "package": "@shepherdjerred/charts",
+        "file": "packages/charts/src/quota.rs",
+        "kind": "rust",
+        "count": 1
+      }
+    ],
     "ci-extended-verify-dispatch-enabled": [
       {
         "package": "@shepherdjerred/temporal",

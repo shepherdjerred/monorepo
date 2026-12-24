@@ -14,6 +14,7 @@ use crate::auth::BasicAuthCredentials;
 use crate::config::DEFAULT_QUOTA_BYTES;
 use crate::index_yaml::ChartReleaseView;
 use crate::metrics::AppMetrics;
+use crate::quota::QuotaGate;
 use crate::routes::{AppState, build_router};
 use crate::storage::ChartStore;
 
@@ -49,7 +50,7 @@ pub async fn run_smoke(static_dir: &Path) -> Result<(), String> {
     };
 
     let data_dir = temp_dir.path().join("data");
-    let store = ChartStore::open(&data_dir, DEFAULT_QUOTA_BYTES)
+    let store = ChartStore::open(&data_dir, QuotaGate::enforcing(DEFAULT_QUOTA_BYTES))
         .map_err(|err| format!("smoke store open failed: {err}"))?;
     let metrics = AppMetrics::new(DEFAULT_QUOTA_BYTES);
     let basic_auth = Some(BasicAuthCredentials::new("smoke-user", "smoke-pass"));

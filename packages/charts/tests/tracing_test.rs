@@ -20,6 +20,36 @@ fn start(collector: &Collector, dir: &TempDir) -> std::io::Result<Service> {
     )
 }
 
+/// Uploads `demo-1.0.0` and returns the whole response.
+fn upload(service: &Service) -> Result<String, Box<dyn Error>> {
+    let archive = build_chart_tgz("demo", "1.0.0", "1", "demo", None, "")?;
+    let mut stream = service.connect()?;
+    write!(
+        stream,
+        "POST /api/charts HTTP/1.1\r\nhost: localhost\r\nconnection: close\r\n\
+         authorization: Basic {}\r\ncontent-length: {}\r\n\r\n",
+        STANDARD.encode("publisher:demo"),
+        archive.len()
+    )?;
+    stream.write_all(&archive)?;
+    let mut response = String::new();
+    stream.read_to_string(&mut response)?;
+    Ok(response)
+}
+
+/// Waits for a line of `/metrics`.
+fn wait_for_metric(service: &Service, line: &str) -> Result<(), Box<dyn Error>> {
+    let start = Instant::now();
+    while !service
+        .get("/metrics", "")?
+        .contains(&format!("\n{line}\n"))
+    {
+        assert!(start.elapsed() < Duration::from_secs(10), "{line}");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    Ok(())
+}
+
 #[test]
 fn a_request_reaches_the_collector_without_its_secrets() -> Result<(), Box<dyn Error>> {
     let (collector, dir) = (Collector::accepting()?, TempDir::new()?);
@@ -53,9 +83,10 @@ fn a_hanging_collector_delays_neither_requests_nor_exit() -> Result<(), Box<dyn 
     Ok(())
 }
 
-/// Without a trust store the export client cannot be built.
+/// Without a trust store no HTTP client can be built, for traces or for Flags.
 #[test]
-fn a_host_without_ca_certificates_serves_untraced() -> Result<(), Box<dyn Error>> {
+fn a_host_without_ca_certificates_serves_untraced_and_accepts_uploads() -> Result<(), Box<dyn Error>>
+{
     let (collector, dir) = (Collector::accepting()?, TempDir::new()?);
     let service = Service::start(
         Path::new(env!("CARGO_BIN_EXE_charts")),
@@ -64,11 +95,55 @@ fn a_host_without_ca_certificates_serves_untraced() -> Result<(), Box<dyn Error>
             ("CHARTS_DATA_DIR", dir.path()),
             ("SSL_CERT_FILE", Path::new("/nonexistent")),
             ("SSL_CERT_DIR", Path::new("/nonexistent")),
+            ("FEATURE_FLAGS_MODE", Path::new("flags")),
+            ("FLAGS_URL", Path::new("http://127.0.0.1:1")),
+            ("FLAGS_DEPLOYMENT", Path::new("charts/prod")),
+            ("CHARTS_QUOTA_BYTES", Path::new("1")),
+            ("CHARTS_BASIC_AUTH_USER", Path::new("publisher")),
+            ("CHARTS_BASIC_AUTH_PASS", Path::new("demo")),
         ],
     )?;
     assert!(service.get("/api/summary", "")?.starts_with("HTTP/1.1 200"));
+    let answer = upload(&service)?;
+    assert!(answer.starts_with("HTTP/1.1 201"), "{answer}");
+    wait_for_metric(
+        &service,
+        r#"charts_over_quota_uploads_total{decision="accepted_flag_unavailable"} 1"#,
+    )?;
+    wait_for_metric(&service, "charts_quota_flag_readable 0")?;
     assert!(service.terminate()?.0.success());
     assert!(collector.is_drained());
+    Ok(())
+}
+
+/// The binary reads the flag at startup, and again for the upload it refuses.
+#[test]
+fn the_flag_reaches_the_quota_gate() -> Result<(), Box<dyn Error>> {
+    let enabled = "200 OK\r\ncontent-length: 16\r\n\r\n{\"enabled\":true}".to_owned();
+    let flags = Collector::answering_first(vec![enabled.clone(), enabled])?;
+    let (collector, dir) = (Collector::accepting()?, TempDir::new()?);
+    let service = Service::start(
+        Path::new(env!("CARGO_BIN_EXE_charts")),
+        &collector.endpoint(),
+        &[
+            ("CHARTS_DATA_DIR", dir.path()),
+            ("FEATURE_FLAGS_MODE", Path::new("flags")),
+            ("FLAGS_URL", Path::new(&flags.endpoint())),
+            ("FLAGS_DEPLOYMENT", Path::new("charts/prod")),
+            ("CHARTS_QUOTA_BYTES", Path::new("1")),
+            ("CHARTS_BASIC_AUTH_USER", Path::new("publisher")),
+            ("CHARTS_BASIC_AUTH_PASS", Path::new("demo")),
+        ],
+    )?;
+    wait_for_metric(&service, "charts_quota_flag_readable 1")?;
+    wait_for_metric(&service, "charts_quota_enforcement_enabled 1")?;
+    let answer = upload(&service)?;
+    assert!(answer.starts_with("HTTP/1.1 507"), "{answer}");
+    wait_for_metric(
+        &service,
+        r#"charts_over_quota_uploads_total{decision="rejected"} 1"#,
+    )?;
+    assert!(service.terminate()?.0.success());
     Ok(())
 }
 
@@ -136,14 +211,7 @@ fn metrics_count_the_spans_a_failing_collector_loses() -> Result<(), Box<dyn Err
     let dir = TempDir::new()?;
     let service = start(&collector, &dir)?;
     service.get("/api/summary", "")?;
-    let start = Instant::now();
-    while !service
-        .get("/metrics", "")?
-        .contains("\ncharts_dropped_spans_total 1\n")
-    {
-        assert!(start.elapsed() < Duration::from_secs(10));
-        std::thread::sleep(Duration::from_millis(50));
-    }
+    wait_for_metric(&service, "charts_dropped_spans_total 1")?;
     assert!(service.terminate()?.0.success());
     Ok(())
 }

@@ -15,6 +15,7 @@ import { getQBitTorrentRuleGroups } from "./rules/qbittorrent.ts";
 import { getStaticSitesRuleGroups } from "./rules/static-sites.ts";
 import { getServiceProbeRuleGroups } from "./rules/service-probes.ts";
 import { getErrorsRuleGroups } from "./rules/errors.ts";
+import { getChartsRuleGroups } from "./rules/storage/charts.ts";
 import { getSeaweedfsRuleGroups } from "./rules/storage/seaweedfs.ts";
 import { getArtifactsRuleGroups } from "./rules/platform/artifacts.ts";
 import { getMailRuleGroups } from "./rules/mail.ts";
@@ -61,6 +62,21 @@ function addPrometheusRule(
     },
     spec: { groups },
   });
+}
+
+function addArtifactStoreRules(chart: Chart) {
+  addPrometheusRule(
+    chart,
+    "prometheus-artifacts-rules",
+    "prometheus",
+    getArtifactsRuleGroups(),
+  );
+  addPrometheusRule(
+    chart,
+    "prometheus-charts-rules",
+    "prometheus",
+    getChartsRuleGroups(),
+  );
 }
 
 export function createPrometheusMonitoring(chart: Chart) {
@@ -283,12 +299,7 @@ export function createPrometheusMonitoring(chart: Chart) {
     "prometheus",
     getMailRuleGroups(),
   );
-  addPrometheusRule(
-    chart,
-    "prometheus-artifacts-rules",
-    "prometheus",
-    getArtifactsRuleGroups(),
-  );
+  addArtifactStoreRules(chart);
   addPrometheusRule(
     chart,
     "prometheus-scout-rules",

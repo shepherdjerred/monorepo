@@ -55,8 +55,8 @@ credential.
 `packages/flags/src/flag-usage.generated.json` records which files read each
 managed key, for the operator UI. `scripts/generate/flag-usage.ts` builds it
 syntactically (call arguments, `names.flag`, derived config names, key arrays,
-named constants, and The Storm's Java literals), counting a key only under the
-package roots that `scripts/generate/flag-usage-scopes.json` allows for its
+named constants, The Storm's Java literals, and Rust literals), counting a key
+only under the package roots that `scripts/generate/flag-usage-scopes.json` allows for its
 namespace. CI's `check-flag-usage` fails when the file is stale; refresh it
 with `bun run generate-flag-usage`, and add a scope entry for every new
 inventory namespace.

@@ -184,6 +184,7 @@ const prometheusRules: readonly [namespace: string, name: string][] = [
   ["prometheus", "apple-asc"],
   ["prometheus", "web-insights"],
   ["prometheus", "artifacts"],
+  ["prometheus", "charts"],
   ["prometheus", "scout"],
   ["tasknotes", "tasknotes"],
   ["prometheus", "cluster-hygiene"],

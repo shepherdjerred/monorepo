@@ -7,6 +7,7 @@ import { describeFlagUsageDrift } from "../checks/check-flag-usage.ts";
 import { applyHermeticGitEnv, createTempGitRepo } from "../lib/test-git.ts";
 import {
   extractJavaHits,
+  extractRustHits,
   extractTypeScriptHits,
   isScannedPath,
 } from "./flag-usage-extract.ts";
@@ -159,11 +160,43 @@ describe("extractJavaHits", () => {
   });
 });
 
+describe("extractRustHits", () => {
+  test("counts string literals and skips comments, chars, lifetimes and tests", () => {
+    const source = String.raw`
+//! The "demo-enabled" flag.
+/* outer /* "demo-enabled" */ "demo-enabled" */
+pub const KEY: &str = "demo-enabled";
+const RAW: &str = r#"demo-limit"#;
+const QUOTES: [char; 4] = ['"', '\'', '\\', '\u{22}'];
+fn read<'a>(key: &'a str) -> String { format!("say \"demo-enabled\" {key}") }
+fn limit() -> bool { evaluate("demo-limit") }
+
+#[cfg(test)]
+mod tests {
+    const KEY: &str = "demo-enabled";
+}
+`;
+    expect(extractRustHits(source, KEYS)).toEqual([
+      { key: "demo-enabled", kind: "rust" },
+      { key: "demo-limit", kind: "rust" },
+      { key: "demo-limit", kind: "rust" },
+    ]);
+  });
+
+  test("reads past a test module kept in another file", () => {
+    const source = `#[cfg(test)]\nmod tests;\nconst KEY: &str = "demo-enabled";\n`;
+    expect(extractRustHits(source, KEYS)).toEqual([
+      { key: "demo-enabled", kind: "rust" },
+    ]);
+  });
+});
+
 describe("isScannedPath", () => {
   test.each([
     "packages/demo/src/config.ts",
     "packages/demo/src/view.tsx",
     "packages/the-storm/plugin/modules/rwf/src/main/java/Gate.java",
+    "packages/demo/src/gate.rs",
   ])("scans %s", (file) => {
     expect(isScannedPath(file)).toBe(true);
   });
@@ -184,6 +217,7 @@ describe("isScannedPath", () => {
     "packages/demo/src/config.js",
     "packages/the-storm/plugin/modules/rwf/src/test/java/GateTest.java",
     "packages/other/src/main/java/Gate.java",
+    "packages/demo/tests/gate_test.rs",
   ])("skips %s", (file) => {
     expect(isScannedPath(file)).toBe(false);
   });

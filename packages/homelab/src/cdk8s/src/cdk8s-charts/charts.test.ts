@@ -64,6 +64,55 @@ test("an activated charts service renders its persistent workload via charts-boo
       },
     },
   });
+  const server = z
+    .looseObject({
+      spec: z.looseObject({
+        template: z.looseObject({
+          spec: z.looseObject({
+            containers: z.array(
+              z.looseObject({
+                env: z.array(
+                  z.looseObject({
+                    name: z.string(),
+                    value: z.string().optional(),
+                  }),
+                ),
+              }),
+            ),
+          }),
+        }),
+      }),
+    })
+    .parse(parsed.find((manifest) => manifest.kind === "Deployment")).spec
+    .template.spec.containers[0];
+  const env = Object.fromEntries(
+    (server?.env ?? []).map(({ name, value }) => [name, value]),
+  );
+  // The usable bytes of the live 8 GiB claim (kubelet_volume_stats_capacity_bytes).
+  expect(Number(env["CHARTS_QUOTA_BYTES"])).toBeLessThan(8_547_074_048);
+  expect(env).toMatchObject({
+    CHARTS_QUOTA_BYTES: "8053063680",
+    FEATURE_FLAGS_MODE: "flags",
+    FLAGS_DEPLOYMENT: "charts/prod",
+  });
+  expect(
+    parsed.find((manifest) => manifest.kind === "NetworkPolicy"),
+  ).toMatchObject({
+    spec: {
+      egress: expect.arrayContaining([
+        {
+          to: [
+            {
+              namespaceSelector: {
+                matchLabels: { "kubernetes.io/metadata.name": "flags" },
+              },
+            },
+          ],
+          ports: [{ port: 7361, protocol: "TCP" }],
+        },
+      ]),
+    },
+  });
   expectErrorsEgress(
     bootstrapManifests.find(
       (manifest) => Manifest.parse(manifest).kind === "NetworkPolicy",

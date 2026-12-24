@@ -3,6 +3,7 @@ use std::process::ExitCode;
 
 use charts::config::{Config, DEFAULT_STATIC_DIR, resolve_static_dir};
 use charts::metrics::AppMetrics;
+use charts::quota::{FLAG_CHECK_PERIOD, QuotaGate};
 use charts::routes::{AppState, build_router};
 use charts::smoke::run_smoke;
 use charts::storage::ChartStore;
@@ -57,10 +58,15 @@ fn init_tracing() {
 
 async fn run_server() -> Result<(), String> {
     let config = Config::from_env().map_err(|err| err.to_string())?;
-    let store =
-        ChartStore::open(&config.data_dir, config.quota_bytes).map_err(|err| err.to_string())?;
     let tracer = HttpTracer::from_env("charts", Sampler::ALL);
     let metrics = AppMetrics::new(config.quota_bytes).with_tracer(tracer.clone());
+    let quota_gate = QuotaGate::new(
+        config.quota_bytes,
+        config.quota_enforcement,
+        metrics.clone(),
+    );
+    tokio::spawn(quota_gate.clone().watch_flag(FLAG_CHECK_PERIOD));
+    let store = ChartStore::open(&config.data_dir, quota_gate).map_err(|err| err.to_string())?;
 
     let bind_str = format!("{}:{}", config.host, config.port);
     let addr: SocketAddr = bind_str

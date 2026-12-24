@@ -113,10 +113,12 @@ async function mirrorChart(
       },
       body: bytes,
     });
-    if (!uploaded.ok && uploaded.status !== 409)
+    if (!uploaded.ok && uploaded.status !== 409) {
+      const reason = await uploaded.text();
       throw new Error(
-        `Chart mirror upload failed (${String(uploaded.status)})`,
+        `Chart mirror upload failed (${String(uploaded.status)}): ${reason.slice(0, 1024)}`,
       );
+    }
     const mirrored = await boundedBytes(
       await transport(archiveUrl, {
         signal: AbortSignal.timeout(60_000),

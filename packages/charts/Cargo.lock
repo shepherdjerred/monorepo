@@ -199,6 +199,7 @@ dependencies = [
  "errors-rust",
  "flate2",
  "hex",
+ "http-body-util",
  "otel-rust",
  "prometheus-client",
  "reqwest",

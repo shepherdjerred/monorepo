@@ -215,6 +215,7 @@ export const FlagUsageKindSchema = z.enum([
   "array-element",
   "constant",
   "java",
+  "rust",
 ]);
 
 export const FlagsStaticUsageSchema = z.strictObject({

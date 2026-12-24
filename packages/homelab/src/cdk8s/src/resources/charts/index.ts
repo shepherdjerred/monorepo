@@ -14,6 +14,7 @@ import { tailnetService } from "homelab/src/platform-model.ts";
 import { restrictedContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
 import {
   errorsEnv,
+  flagsEnv,
   otelEnv,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 import { FirstPartyWebService } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/web-service.ts";
@@ -21,6 +22,7 @@ import {
   blackboxProbeIngressRule,
   dnsEgressRule,
   errorsEgress,
+  flagsEgress,
   nsPeer,
   otlpEgress,
   prometheusIngressRule,
@@ -40,6 +42,12 @@ export const CHARTS_ACTIVE = true;
 const CHARTS_PORT = 7370;
 const CHARTS_UID = 1000;
 const CHARTS_DATA_PATH = "/var/lib/charts";
+/**
+ * Archive bytes Charts may store: 7.5 GiB of the 8 GiB claim. The volume
+ * has about 7.96 GiB usable and also holds SQLite and its WAL, so with a quota
+ * of 8 GiB it would run out of space before the quota is met.
+ */
+const CHARTS_QUOTA_BYTES = 7.5 * 1024 ** 3;
 const CHARTS_AUTH_MOUNT_PATH = "/run/secrets/charts-auth";
 
 const CHARTS_RESOURCES = {
@@ -57,7 +65,9 @@ function buildChartsEnv(authSecret: ISecret): Record<string, EnvValue> {
       publicKey: "fab44c6c7b5346f1af1ef2cd88f2a612",
     }),
     ...otelEnv("charts"),
+    ...flagsEnv({ deployment: "charts/prod" }),
     CHARTS_DATA_DIR: EnvValue.fromValue(CHARTS_DATA_PATH),
+    CHARTS_QUOTA_BYTES: EnvValue.fromValue(String(CHARTS_QUOTA_BYTES)),
     CHARTS_BASIC_AUTH_USER: EnvValue.fromSecretValue({
       secret: authSecret,
       key: "username",
@@ -161,7 +171,7 @@ export function createChartsDeployment(chart: Chart) {
             ports: [tcp(CHARTS_PORT)],
           },
         ],
-        egress: [dnsEgressRule(), errorsEgress(), otlpEgress()],
+        egress: [dnsEgressRule(), errorsEgress(), otlpEgress(), flagsEgress()],
       },
     ],
   });

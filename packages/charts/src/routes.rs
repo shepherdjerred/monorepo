@@ -8,6 +8,7 @@ use axum::http::{HeaderMap, HeaderValue, StatusCode, Uri, header};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
+use http_body_util::LengthLimitError;
 use serde::Serialize;
 use tokio::fs::File;
 use tokio_util::io::ReaderStream;
@@ -290,7 +291,7 @@ async fn handle_upload_chart(
 
     let raw_bytes = to_bytes(body, MAX_ARCHIVE_BYTES)
         .await
-        .map_err(|_| AppError::PayloadTooLarge("chart archive exceeds 16 MiB limit".to_owned()))?;
+        .map_err(upload_body_error)?;
 
     let parsed = parse_chart_archive(&raw_bytes)?;
     let outcome = state.store.store_chart(&parsed, &raw_bytes).await?;
@@ -312,6 +313,17 @@ async fn handle_upload_chart(
         ),
     };
     Ok(response)
+}
+
+/// A body that breaks off before its declared length is the client's error, not
+/// an oversized archive.
+fn upload_body_error(err: axum::Error) -> AppError {
+    let source = err.into_inner();
+    if source.is::<LengthLimitError>() {
+        AppError::PayloadTooLarge("chart archive exceeds 16 MiB limit".to_owned())
+    } else {
+        AppError::BadRequest(format!("chart archive upload was interrupted: {source}"))
+    }
 }
 
 async fn handle_static_fallback(

@@ -115,6 +115,11 @@
       "key": "orange",
       "name": "Orange",
       "description": "Orange feature flags."
+    },
+    {
+      "key": "charts",
+      "name": "Charts",
+      "description": "First-party Helm chart repository runtime controls."
     }
   ],
   "flags": [
@@ -4046,6 +4051,28 @@
       "rollouts": [],
       "rules": [],
       "thresholdRollouts": []
+    },
+    {
+      "key": "charts-quota-enforcement-enabled",
+      "owner": "charts",
+      "namespace": "charts",
+      "source": "code",
+      "purpose": "Refuse chart uploads that would exceed CHARTS_QUOTA_BYTES. Off accepts and counts them.",
+      "type": "boolean",
+      "default": false,
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": [],
+      "defaultOffExceptions": [
+        {
+          "environment": "prod",
+          "status": "rollout_gated",
+          "reason": "A refused upload fails helm-push and blocks every deployment, including one that raises the quota.",
+          "issue": "AI-2128",
+          "enableWhen": "The Charts image, the charts/prod flag document and the ChartsStorageQuota alerts are live, and usage is below the warning threshold.",
+          "reviewBy": "2027-01-15"
+        }
+      ]
     },
     {
       "key": "home-christmas-tree-enabled",

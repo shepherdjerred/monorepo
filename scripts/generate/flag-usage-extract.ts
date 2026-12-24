@@ -2,7 +2,7 @@
  * Syntactic flag-key extraction for the flag-usage index.
  *
  * Pure functions over one source text: which paths are candidate read sites,
- * and which string literals in a TypeScript or Java source name a managed key
+ * and which string literals in a TypeScript, Java or Rust source name a managed key
  * in a read position. `flag-usage.ts` applies namespace scoping and builds the
  * committed index from these hits.
  */
@@ -19,6 +19,7 @@ export const FlagUsageKindSchema = z.enum([
   "array-element",
   "constant",
   "java",
+  "rust",
 ]);
 export type FlagUsageKind = z.infer<typeof FlagUsageKindSchema>;
 
@@ -27,7 +28,7 @@ export type FlagUsageHit = {
   readonly kind: FlagUsageKind;
 };
 
-const SCANNED_EXTENSIONS = [".ts", ".tsx", ".java"] as const;
+const SCANNED_EXTENSIONS = [".ts", ".tsx", ".java", ".rs"] as const;
 
 const EXCLUDED_SEGMENTS = new Set([
   "node_modules",
@@ -274,6 +275,47 @@ export function extractJavaHits(
     } else {
       index += 1;
     }
+  }
+  return hits;
+}
+
+// `clippy::items_after_test_module` keeps an inline test module last in its
+// file. `mod tests;` names another file and can stand anywhere.
+const RUST_TEST_MODULE = /^#\[cfg\(test\)\]\s+mod\s+\w+\s*\{/mu;
+
+// The tokens that can hide or hold a quote, in the order Rust tries them. A
+// lone `'` starts a lifetime and matches nothing here.
+const RUST_TOKEN =
+  /\/\/[^\n]*|\/\*|r(?<hashes>#*)"(?<raw>[\s\S]*?)"\k<hashes>|'(?:\\.[^'\n]*|[^\\'\n])'|"(?<plain>(?:[^"\\]|\\[\s\S])*)"/gu;
+
+/** The index after a block comment, which Rust allows to nest. */
+function skipRustBlockComment(text: string, start: number): number {
+  let depth = 0;
+  for (const token of text.slice(start).matchAll(/\/\*|\*\//gu)) {
+    depth += token[0] === "/*" ? 1 : -1;
+    if (depth === 0) return start + token.index + 2;
+  }
+  return text.length;
+}
+
+/** Flag-key string literals in one Rust source, outside comments and tests. */
+export function extractRustHits(
+  text: string,
+  keys: ReadonlySet<string>,
+): FlagUsageHit[] {
+  const source = text.slice(0, RUST_TEST_MODULE.exec(text)?.index);
+  const tokens = new RegExp(RUST_TOKEN);
+  const hits: FlagUsageHit[] = [];
+  let token = tokens.exec(source);
+  while (token !== null) {
+    if (token[0] === "/*") {
+      tokens.lastIndex = skipRustBlockComment(source, token.index);
+    }
+    const value = token.groups?.["raw"] ?? token.groups?.["plain"];
+    if (value !== undefined && keys.has(value)) {
+      hits.push({ key: value, kind: "rust" });
+    }
+    token = tokens.exec(source);
   }
   return hits;
 }
