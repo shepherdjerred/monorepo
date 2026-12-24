@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.shepherdjerred.thestorm.core.metrics.DependencyHealth;
+import com.shepherdjerred.thestorm.core.metrics.GameMetrics;
 import com.shepherdjerred.thestorm.stats.adapter.network.LiveMapPresence;
 import com.sun.net.httpserver.HttpServer;
 import java.net.InetAddress;
@@ -138,9 +140,7 @@ final class LiveMapPresenceTest {
             URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/api/v1/ingest"),
             SHARED_VECTOR_SECRET);
 
-    try (var publisher =
-        new HttpLiveMapPresencePublisher(
-            endpoint, LoggerFactory.getLogger(LiveMapPresenceTest.class))) {
+    try (var publisher = new HttpLiveMapPresencePublisher(endpoint, health())) {
       assertThat(publisher.presenceUri().getPath()).isEqualTo("/api/v1/livemap-presence");
       var payload =
           new LiveMapPresence.Payload(
@@ -164,11 +164,18 @@ final class LiveMapPresenceTest {
     }
 
     // Stopped server -> publish completes normally without throwing!
-    try (var publisher =
-        new HttpLiveMapPresencePublisher(
-            endpoint, LoggerFactory.getLogger(LiveMapPresenceTest.class))) {
+    try (var publisher = new HttpLiveMapPresencePublisher(endpoint, health())) {
       publisher.publish(new LiveMapPresence.Payload(List.of())).get(5, TimeUnit.SECONDS);
     }
+  }
+
+  private static DependencyHealth health() {
+    return new DependencyHealth(
+        new GameMetrics(),
+        DependencyHealth.Dependency.LIVE_MAP_PRESENCE,
+        DependencyHealth.Tolerance.TRANSIENT,
+        new DependencyHealth.Reporter(
+            () -> java.time.Instant.EPOCH, LoggerFactory.getLogger(LiveMapPresenceTest.class)));
   }
 
   private static Player mockPlayer(UUID uuid, String name, String ipLiteral, boolean npc) {

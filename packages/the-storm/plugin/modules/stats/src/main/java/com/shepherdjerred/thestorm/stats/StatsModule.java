@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.stats;
 
 import com.shepherdjerred.thestorm.core.expansion.ManagedGameplay;
+import com.shepherdjerred.thestorm.core.metrics.DependencyHealth;
 import com.shepherdjerred.thestorm.core.metrics.GameMetrics;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.StormModule;
@@ -31,7 +32,7 @@ import com.shepherdjerred.thestorm.stats.adapter.paper.MiningSignals;
 import com.shepherdjerred.thestorm.stats.adapter.paper.PaperFirstPlayedRead;
 import com.shepherdjerred.thestorm.stats.adapter.paper.PlayerStateReader;
 import com.shepherdjerred.thestorm.stats.adapter.paper.ServerHealthSampler;
-import com.shepherdjerred.thestorm.stats.adapter.paper.SpawnDepartureTracker;
+import com.shepherdjerred.thestorm.stats.adapter.paper.SpawnDepartures;
 import com.shepherdjerred.thestorm.stats.adapter.paper.StatsCombatListener;
 import com.shepherdjerred.thestorm.stats.adapter.paper.StatsCommand;
 import com.shepherdjerred.thestorm.stats.adapter.paper.StatsPaperPorts;
@@ -40,6 +41,8 @@ import com.shepherdjerred.thestorm.stats.adapter.paper.StatsSessionListener;
 import com.shepherdjerred.thestorm.stats.adapter.paper.StatsSignalListener;
 import com.shepherdjerred.thestorm.stats.adapter.paper.WorldChangeListener;
 import com.shepherdjerred.thestorm.stats.app.DenialWindows;
+import com.shepherdjerred.thestorm.stats.app.MainThreadStalls;
+import com.shepherdjerred.thestorm.stats.app.MonitoredStatsTransport;
 import com.shepherdjerred.thestorm.stats.app.PingHistogram;
 import com.shepherdjerred.thestorm.stats.app.PlayerSnapshotAssembler;
 import com.shepherdjerred.thestorm.stats.app.PrometheusText;
@@ -83,7 +86,6 @@ public final class StatsModule implements StormModule {
   private static final Duration DOMAIN_INTERVAL = Duration.ofMinutes(5);
   private static final Duration BACKFILL_STARTUP_DELAY = Duration.ofSeconds(30);
   private static final Duration BACKFILL_INTERVAL = Duration.ofHours(6);
-  private static final Duration DEPARTURE_CHECK_INTERVAL = Duration.ofSeconds(5);
   private static final Duration METRICS_INTERVAL = Duration.ofSeconds(15);
   private static final Duration DENIAL_WINDOW = Duration.ofMinutes(5);
 
@@ -126,7 +128,16 @@ public final class StatsModule implements StormModule {
     var store = new JooqStatsStore(context.database());
     var privacy = new LiveMapPrivacy(context, store);
     activePrivacy = privacy;
-    StatsTransport transport = endpoint.map(HttpStatsTransport::new).orElse(null);
+    var exportHealth =
+        DependencyHealth.of(
+            context,
+            DependencyHealth.Dependency.STATS_EXPORT,
+            DependencyHealth.Tolerance.TRANSIENT);
+    StatsTransport transport =
+        endpoint
+            .map(
+                target -> new MonitoredStatsTransport(new HttpStatsTransport(target), exportHealth))
+            .orElse(null);
 
     var service =
         new StatsService(
@@ -193,7 +204,7 @@ public final class StatsModule implements StormModule {
     if (current != null) {
       current.backfill().stop();
       current.samplerTask().cancel();
-      current.departures().stop().run();
+      current.departures().cancel();
       current.telemetry().stop().run();
       current.healthTask().cancel();
       current.domainTask().cancel();
@@ -421,7 +432,7 @@ public final class StatsModule implements StormModule {
                         return 0;
                       });
             });
-    var departures = startSpawnDepartures(context, ports, stateReader, service);
+    var departures = SpawnDepartures.start(context, ports, stateReader, service);
     var telemetry = startTelemetry(bootstrap, healthSampler);
     return new Running(
         sessionListener,
@@ -475,6 +486,7 @@ public final class StatsModule implements StormModule {
     sampler.sample();
     var sampleTask =
         context.scheduler().repeatOnMainThread(METRICS_INTERVAL, METRICS_INTERVAL, sampler::sample);
+    var stallTask = MainThreadStalls.watch(context.scheduler(), metrics);
     var windows = new DenialWindows(context.time().instant());
     var denialTask =
         context
@@ -508,47 +520,10 @@ public final class StatsModule implements StormModule {
     return new TelemetryHandle(() -> {
       endpoint.ifPresent(MetricsServer::close);
       sampleTask.cancel();
+      stallTask.cancel();
       denialTask.cancel();
       HandlerList.unregisterAll(worldChanges);
       HandlerList.unregisterAll(kicks);
-    });
-  }
-
-  /**
-   * Tracks Spawn Town departures when the towns module publishes Spawn Town. Without it, no
-   * departure is observed and snapshots carry a null {@code journey}, which the ingest contract
-   * reads as "not tracked".
-   */
-  private static DeparturesHandle startSpawnDepartures(
-      ModuleContext context,
-      StatsPaperPorts ports,
-      PlayerStateReader stateReader,
-      StatsService service) {
-    if (ports.spawnTown().isEmpty()) {
-      context
-          .logger()
-          .warn("Spawn Town is not published (towns module disabled); not tracking departures");
-      return new DeparturesHandle(() -> {});
-    }
-    var server = context.plugin().getServer();
-    var tracker =
-        new SpawnDepartureTracker(
-            new SpawnDepartureTracker.Dependencies(
-                server,
-                ports.spawnTown().orElseThrow(),
-                stateReader,
-                service.store(),
-                context.scheduler().mainThread(),
-                context.logger()));
-    server.getPluginManager().registerEvents(tracker, context.plugin());
-    tracker.trackOnline();
-    var task =
-        context
-            .scheduler()
-            .repeatOnMainThread(DEPARTURE_CHECK_INTERVAL, DEPARTURE_CHECK_INTERVAL, tracker::check);
-    return new DeparturesHandle(() -> {
-      task.cancel();
-      HandlerList.unregisterAll(tracker);
     });
   }
 
@@ -559,7 +534,13 @@ public final class StatsModule implements StormModule {
     var context = bootstrap.context();
     var server = context.plugin().getServer();
     var endpoint = bootstrap.endpoint().orElseThrow();
-    var publisher = new HttpLiveMapPresencePublisher(endpoint, context.logger());
+    var publisher =
+        new HttpLiveMapPresencePublisher(
+            endpoint,
+            DependencyHealth.of(
+                context,
+                DependencyHealth.Dependency.LIVE_MAP_PRESENCE,
+                DependencyHealth.Tolerance.TRANSIENT));
     Consumer<@Nullable UUID> publish =
         excludeUuid -> {
           var payload =
@@ -671,8 +652,6 @@ public final class StatsModule implements StormModule {
       LiveMapPrivacy privacy,
       Optional<InetSocketAddress> metricsBind) {}
 
-  private record DeparturesHandle(Runnable stop) {}
-
   private record TelemetryHandle(Runnable stop) {}
 
   private record LiveMapPresenceHandle(
@@ -695,7 +674,7 @@ public final class StatsModule implements StormModule {
       Cancellable flushTask,
       Cancellable presenceTask,
       Runnable presenceClose,
-      DeparturesHandle departures,
+      Cancellable departures,
       TelemetryHandle telemetry,
       Runnable skinResolverClose) {}
 }

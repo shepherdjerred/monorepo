@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.settings.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.metrics.DependencyHealth;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.schedule.Cancellable;
 import com.shepherdjerred.thestorm.settings.adapter.http.AccountHttp;
@@ -26,6 +27,7 @@ final class AccountSnapshots {
   private final AccountPlayerSettings settings;
   private final AccountHttp http;
   private final BooleanSupplier enabled;
+  private final DependencyHealth health;
   private final Cancellable scan;
   private boolean closed;
 
@@ -54,6 +56,11 @@ final class AccountSnapshots {
     this.settings = settings;
     this.http = http;
     this.enabled = enabled;
+    this.health =
+        DependencyHealth.of(
+            context,
+            DependencyHealth.Dependency.STORM_ACCOUNT_SYNC,
+            DependencyHealth.Tolerance.TRANSIENT);
     this.scan = context.scheduler().repeatOnMainThread(SCAN, SCAN, this::scan);
   }
 
@@ -147,11 +154,9 @@ final class AccountSnapshots {
       entry.sent = snapshot;
     }
     if (failure != null) {
-      context
-          .logger()
-          .warn(
-              "Could not synchronize Storm Account settings ({})",
-              failure.getClass().getSimpleName());
+      health.failed("player settings on the website are out of date", failure);
+    } else if (snapshot != null) {
+      health.succeeded();
     }
   }
 

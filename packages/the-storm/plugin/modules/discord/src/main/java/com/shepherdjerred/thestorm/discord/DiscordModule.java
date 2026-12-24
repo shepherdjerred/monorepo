@@ -8,6 +8,7 @@ import com.shepherdjerred.thestorm.chat.app.MessagingPolicy;
 import com.shepherdjerred.thestorm.chat.app.Subscription;
 import com.shepherdjerred.thestorm.core.expansion.ExpansionSettings;
 import com.shepherdjerred.thestorm.core.expansion.ManagedGameplay;
+import com.shepherdjerred.thestorm.core.metrics.DependencyHealth;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.StormModule;
 import com.shepherdjerred.thestorm.core.players.HostPresence;
@@ -288,7 +289,12 @@ public final class DiscordModule implements StormModule {
                 context.services().require(com.shepherdjerred.thestorm.towns.app.TownRoles.class),
                 net.luckperms.api.LuckPermsProvider.get()),
             new com.shepherdjerred.thestorm.discord.adapter.db.JooqManagedRoles(context.database()),
-            context.logger());
+            new com.shepherdjerred.thestorm.discord.adapter.discord.DiscordRoleMirror.Reports(
+                context.logger(),
+                DependencyHealth.of(
+                    context,
+                    DependencyHealth.Dependency.DISCORD_ROLES,
+                    DependencyHealth.Tolerance.NONE)));
     bridge.start(credentials, relay, new JdaBridge.Handlers(commands, links, hostService, roles));
     running =
         new Running(

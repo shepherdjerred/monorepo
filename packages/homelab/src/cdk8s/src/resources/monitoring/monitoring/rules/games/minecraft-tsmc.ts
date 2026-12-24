@@ -8,11 +8,8 @@ const TSMC_MSPT_BUDGET_MILLISECONDS = 50;
 const TSMC_TPS_FLOOR = 18;
 /** Keepalive-timeout kicks in 15 minutes that indicate a network or lag event. */
 const TSMC_KEEPALIVE_TIMEOUT_SPIKE = 3;
-/**
- * The plugin samples the main thread every 15 s, so a sample older than a
- * minute means four missed samples: the main thread is stalled.
- */
-const TSMC_STALL_SAMPLE_AGE_SECONDS = 60;
+/** Failed calls to one dependency in 15 minutes, with no success, before it pages. */
+const TSMC_DEPENDENCY_FAILURES = 5;
 
 const SCOPE = 'namespace="minecraft-tsmc"';
 
@@ -39,7 +36,19 @@ const TSMC_METRICS_TARGET_DOWN_EXPR = `((${TSMC_METRICS_TARGET} == 0) or absent(
 const TSMC_MSPT_HIGH_EXPR = `avg_over_time(thestorm_mspt_milliseconds{${SCOPE},stat="avg"}[10m]) > ${TSMC_MSPT_BUDGET_MILLISECONDS.toString()} ${UNLESS_STOPPED}`;
 const TSMC_TPS_LOW_EXPR = `thestorm_tps{${SCOPE},window="5m"} < ${TSMC_TPS_FLOOR.toString()} ${UNLESS_STOPPED}`;
 const TSMC_KEEPALIVE_SPIKE_EXPR = `sum by (namespace) (increase(thestorm_keepalive_timeouts_total{${SCOPE}}[15m])) >= ${TSMC_KEEPALIVE_TIMEOUT_SPIKE.toString()} ${UNLESS_STOPPED}`;
-const TSMC_MAIN_THREAD_STALLED_EXPR = `thestorm_health_sample_age_seconds{${SCOPE}} > ${TSMC_STALL_SAMPLE_AGE_SECONDS.toString()} ${UNLESS_STOPPED}`;
+/**
+ * The plugin counts a freeze once the server thaws. Paper kills a server frozen
+ * for a minute, so waiting for a sustained signal would miss every freeze.
+ */
+const TSMC_MAIN_THREAD_FROZE_EXPR = `sum by (namespace) (increase(thestorm_main_thread_stalls_total{${SCOPE}}[10m])) > 0 ${UNLESS_STOPPED}`;
+const dependencyRequests = (outcome: "success" | "failure") =>
+  `sum by (namespace, dependency) (increase(thestorm_dependency_requests_total{${SCOPE},outcome="${outcome}"}[15m]))`;
+const TSMC_DEPENDENCY_FAILING_EXPR = `(${dependencyRequests("failure")} > ${TSMC_DEPENDENCY_FAILURES.toString()} unless ${dependencyRequests("success")} > 0) ${UNLESS_STOPPED}`;
+/**
+ * A rollout or a scheduled restart replaces the pod, so only a crash, an
+ * out-of-memory kill or a failed probe restarts the container inside it.
+ */
+const TSMC_RESTARTED_EXPR = `sum by (namespace) (increase(kube_pod_container_status_restarts_total{${SCOPE},container="minecraft-tsmc"}[30m])) > 0 ${UNLESS_STOPPED}`;
 
 export function getMinecraftTsmcRuleGroups(): PrometheusRuleSpecGroups[] {
   return [
@@ -86,17 +95,43 @@ export function getMinecraftTsmcRuleGroups(): PrometheusRuleSpecGroups[] {
           },
         },
         {
-          alert: "TsmcMainThreadStalled",
+          alert: "TsmcMainThreadFroze",
           expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
-            TSMC_MAIN_THREAD_STALLED_EXPR,
+            TSMC_MAIN_THREAD_FROZE_EXPR,
           ),
-          for: "2m",
           labels: { severity: "warning" },
           annotations: {
-            summary: "The Storm server main thread is stalled",
-            description: escapePrometheusTemplate(
-              "The Storm's last main-thread health sample is {{ $value | humanizeDuration }} old, so the server tick has stopped and players are frozen or disconnecting. Capture a thread dump of minecraft-tsmc-0 with spark or jstack before restarting it.",
+            summary: "The Storm server froze",
+            description:
+              "The Storm's main thread stopped for more than five seconds in the last 10 minutes, so every player froze and some may have been kicked. The MainThreadStall issue in Errors holds the stack it was stuck on, and the minecraft-tsmc-0 logs hold Paper's watchdog dump if it lasted 10 seconds.",
+          },
+        },
+        {
+          alert: "TsmcDependencyFailing",
+          expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
+            TSMC_DEPENDENCY_FAILING_EXPR,
+          ),
+          for: "5m",
+          labels: { severity: "warning" },
+          annotations: {
+            summary: escapePrometheusTemplate(
+              "The Storm cannot reach {{ $labels.dependency }}",
             ),
+            description: escapePrometheusTemplate(
+              "Every call The Storm made to {{ $labels.dependency }} in the last 15 minutes failed ({{ $value | humanize }} of them), so that feature is stale for players. Check the health of the service behind it, then the first warning naming it in the minecraft-tsmc-0 logs for the reason.",
+            ),
+          },
+        },
+        {
+          alert: "TsmcRestarted",
+          expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
+            TSMC_RESTARTED_EXPR,
+          ),
+          labels: { severity: "warning" },
+          annotations: {
+            summary: "The Storm server restarted unexpectedly",
+            description:
+              "The minecraft-tsmc container restarted inside its pod in the last 30 minutes, which rollouts and planned restarts do not do, so every player was disconnected. Check the last termination reason of minecraft-tsmc-0 and its previous logs for a crash, an out-of-memory kill or a watchdog stop.",
           },
         },
         {

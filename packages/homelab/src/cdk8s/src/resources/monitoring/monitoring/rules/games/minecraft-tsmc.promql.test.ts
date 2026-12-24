@@ -12,7 +12,9 @@ const ALERTS = [
   "TsmcTickTimeHigh",
   "TsmcTpsLow",
   "TsmcKeepaliveTimeoutSpike",
-  "TsmcMainThreadStalled",
+  "TsmcMainThreadFroze",
+  "TsmcDependencyFailing",
+  "TsmcRestarted",
 ] as const;
 
 const SCOPE = 'namespace="minecraft-tsmc"';
@@ -48,8 +50,22 @@ function gameSeries(input: { lagging: boolean; replicas: number }) {
       values: lagging ? "0+1x30" : "0+0x30",
     },
     {
-      series: `thestorm_health_sample_age_seconds{${SCOPE},pod="minecraft-tsmc-0"}`,
-      values: lagging ? "90+0x30" : "5+0x30",
+      // One freeze, at minute 15.
+      series: `thestorm_main_thread_stalls_total{${SCOPE},pod="minecraft-tsmc-0"}`,
+      values: lagging ? "0+0x14 1+0x15" : "0+0x30",
+    },
+    {
+      series: `thestorm_dependency_requests_total{${SCOPE},pod="minecraft-tsmc-0",dependency="stats_export",outcome="failure"}`,
+      values: "0+1x30",
+    },
+    {
+      // Failures among successes are retries, not an outage.
+      series: `thestorm_dependency_requests_total{${SCOPE},pod="minecraft-tsmc-0",dependency="stats_export",outcome="success"}`,
+      values: lagging ? "0+0x30" : "0+1x30",
+    },
+    {
+      series: `kube_pod_container_status_restarts_total{${SCOPE},pod="minecraft-tsmc-0",container="minecraft-tsmc",uid="a"}`,
+      values: lagging ? "0+0x14 1+0x15" : "0+0x30",
     },
   ];
 }
@@ -113,9 +129,12 @@ describe("minecraft-tsmc game health alerts", () => {
         'unless on(namespace) (kube_statefulset_replicas{namespace="minecraft-tsmc",statefulset="minecraft-tsmc"} == 0)',
       );
     }
-    expect(
-      rules.find((rule) => rule.alert === "TsmcMainThreadStalled")?.for,
-    ).toBe("2m");
+    // A freeze or a restart is over before any hold could elapse.
+    for (const alert of ["TsmcMainThreadFroze", "TsmcRestarted"]) {
+      const rule = rules.find((candidate) => candidate.alert === alert);
+      expect(rule, alert).toBeDefined();
+      expect(rule?.for, alert).toBeUndefined();
+    }
     expect(
       rules.find((rule) => rule.alert === "TsmcMetricsTargetDown")?.for,
     ).toBe("5m");
@@ -151,6 +170,53 @@ describe("minecraft-tsmc game health alerts", () => {
           interval: "1m",
           input_series: gameSeries({ lagging: true, replicas: 0 }),
           promql_expr_test: expectations(false),
+        },
+      ],
+    });
+  });
+
+  test("the first events after a restart count, and a rollout is not a restart", async () => {
+    await runPromtoolFixture({
+      evaluation_interval: "1m",
+      tests: [
+        {
+          interval: "1m",
+          input_series: [
+            {
+              // The plugin creates its counters at zero, so the first burst shows.
+              series: `thestorm_keepalive_timeouts_total{${SCOPE},pod="minecraft-tsmc-0"}`,
+              values: "_x10 0 6+0x18",
+            },
+            {
+              series: `thestorm_main_thread_stalls_total{${SCOPE},pod="minecraft-tsmc-0"}`,
+              values: "_x10 0 1+0x18",
+            },
+            {
+              series: `kube_pod_container_status_restarts_total{${SCOPE},pod="minecraft-tsmc-0",container="minecraft-tsmc",uid="old"}`,
+              values: "2+0x10 stale",
+            },
+            {
+              series: `kube_pod_container_status_restarts_total{${SCOPE},pod="minecraft-tsmc-0",container="minecraft-tsmc",uid="new"}`,
+              values: "_x10 0+0x19",
+            },
+          ],
+          promql_expr_test: [
+            {
+              expr: `count(${alertExpression(rules, "TsmcKeepaliveTimeoutSpike")})`,
+              eval_time: "18m",
+              exp_samples: [{ labels: "{}", value: 1 }],
+            },
+            {
+              expr: `count(${alertExpression(rules, "TsmcMainThreadFroze")})`,
+              eval_time: "18m",
+              exp_samples: [{ labels: "{}", value: 1 }],
+            },
+            {
+              expr: `count(${alertExpression(rules, "TsmcRestarted")})`,
+              eval_time: "18m",
+              exp_samples: [],
+            },
+          ],
         },
       ],
     });

@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.stats.adapter.http;
 
+import com.shepherdjerred.thestorm.core.metrics.DependencyHealth;
 import com.shepherdjerred.thestorm.stats.adapter.network.LiveMapPresence;
 import java.io.IOException;
 import java.net.URI;
@@ -10,12 +11,12 @@ import java.time.Duration;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import org.slf4j.Logger;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Asynchronously publishes ephemeral hashed LiveMap player presence snapshots to {@code
- * /api/v1/livemap-presence}. Failures are logged concisely and never thrown onto the main thread.
+ * /api/v1/livemap-presence}. Failures are reported as one outage and never thrown onto the main
+ * thread.
  */
 public final class HttpLiveMapPresencePublisher implements AutoCloseable {
 
@@ -24,17 +25,18 @@ public final class HttpLiveMapPresencePublisher implements AutoCloseable {
 
   private final URI presenceUri;
   private final String bearerToken;
-  private final Logger logger;
+  private final DependencyHealth health;
   private final JsonMapper json = JsonMapper.builder().build();
   private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
   private final HttpClient client =
       HttpClient.newBuilder().executor(executor).connectTimeout(CONNECT_TIMEOUT).build();
+  private volatile boolean closed;
   private CompletableFuture<Void> published = CompletableFuture.completedFuture(null);
 
-  public HttpLiveMapPresencePublisher(StatsEndpoint endpoint, Logger logger) {
+  public HttpLiveMapPresencePublisher(StatsEndpoint endpoint, DependencyHealth health) {
     this.presenceUri = endpoint.ingestUri().resolve("/api/v1/livemap-presence");
     this.bearerToken = endpoint.bearerToken();
-    this.logger = logger;
+    this.health = health;
   }
 
   public URI presenceUri() {
@@ -65,19 +67,24 @@ public final class HttpLiveMapPresencePublisher implements AutoCloseable {
               .PUT(HttpRequest.BodyPublishers.ofString(body))
               .build();
       var response = client.send(request, HttpResponse.BodyHandlers.discarding());
-      if (response.statusCode() != 200) {
-        logger.warn("storm-stats livemap presence push returned HTTP {}", response.statusCode());
+      if (response.statusCode() == 200) {
+        health.succeeded();
+      } else {
+        health.failed("storm-stats returned HTTP " + response.statusCode(), null);
       }
     } catch (InterruptedException interrupted) {
       Thread.currentThread().interrupt();
-      logger.warn("storm-stats livemap presence push interrupted");
     } catch (IOException | RuntimeException failure) {
-      logger.warn("storm-stats livemap presence push failed: {}", failure.getMessage());
+      // Closing cuts off a request in flight, which is not storm-stats failing.
+      if (!closed) {
+        health.failed("storm-stats did not answer", failure);
+      }
     }
   }
 
   @Override
   public void close() {
+    closed = true;
     client.shutdownNow();
     executor.close();
   }

@@ -1,0 +1,53 @@
+import type { PrometheusRuleSpecGroups } from "@shepherdjerred/homelab/cdk8s/generated/imports/monitoring.coreos.com";
+import { PrometheusRuleSpecGroupsRulesExpr } from "@shepherdjerred/homelab/cdk8s/generated/imports/monitoring.coreos.com";
+import { escapePrometheusTemplate } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/monitoring/rules/shared.ts";
+
+/** Two restarts in an hour are a loop; one is a crash the next request survives. */
+const RESTARTS_PER_HOUR = 2;
+/** Above this share of throttled CPU periods, single-threaded services miss their probes. */
+const THROTTLED_SHARE = 0.25;
+
+const SCOPE = 'namespace=~"storm-(stats|account|forum|brain)"';
+
+const RESTARTING_EXPR = `round(sum by (namespace, container) (increase(kube_pod_container_status_restarts_total{${SCOPE}}[1h]))) >= ${RESTARTS_PER_HOUR.toString()}`;
+const throttlingPeriods = (metric: "throttled_periods" | "periods") =>
+  `sum by (namespace, container) (increase(container_cpu_cfs_${metric}_total{${SCOPE},container!=""}[15m]))`;
+const THROTTLED_EXPR = `${throttlingPeriods("throttled_periods")} / (${throttlingPeriods("periods")} > 0) > ${THROTTLED_SHARE.toString()}`;
+
+/** The services beside the game server: stats, account, forum and brain. */
+export function getStormCompanionRuleGroups(): PrometheusRuleSpecGroups[] {
+  return [
+    {
+      name: "storm-companions.alerts",
+      rules: [
+        {
+          alert: "StormCompanionRestarting",
+          expr: PrometheusRuleSpecGroupsRulesExpr.fromString(RESTARTING_EXPR),
+          labels: { severity: "warning" },
+          annotations: {
+            summary: escapePrometheusTemplate(
+              "{{ $labels.namespace }} keeps restarting",
+            ),
+            description: escapePrometheusTemplate(
+              "The {{ $labels.container }} container in {{ $labels.namespace }} restarted {{ $value | humanize }} times in the last hour, so its pages and the game server's calls to it fail in between. Check the pod's last termination reason, its previous logs, and whether a slow request blocked its liveness probe.",
+            ),
+          },
+        },
+        {
+          alert: "StormCompanionCpuThrottled",
+          expr: PrometheusRuleSpecGroupsRulesExpr.fromString(THROTTLED_EXPR),
+          for: "15m",
+          labels: { severity: "warning" },
+          annotations: {
+            summary: escapePrometheusTemplate(
+              "{{ $labels.namespace }} is short of CPU",
+            ),
+            description: escapePrometheusTemplate(
+              "The {{ $labels.container }} container in {{ $labels.namespace }} was throttled in {{ $value | humanizePercentage }} of its CPU periods, so requests are slow and its liveness probe may fail next. Find the slow request or query before raising the CPU limit.",
+            ),
+          },
+        },
+      ],
+    },
+  ];
+}

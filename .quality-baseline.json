@@ -401,7 +401,7 @@
     "packages/the-storm/plugin/modules/spells/src/test/java/com/shepherdjerred/thestorm/spells/adapter/paper/SpellGuardTest.java": 759,
     "packages/the-storm/plugin/modules/spells/src/test/java/com/shepherdjerred/thestorm/spells/adapter/paper/SpellsModuleTest.java": 526,
     "packages/the-storm/plugin/modules/spells/src/test/java/com/shepherdjerred/thestorm/spells/adapter/paper/TemporaryBlocksWorldTest.java": 505,
-    "packages/the-storm/plugin/modules/stats/src/main/java/com/shepherdjerred/thestorm/stats/StatsModule.java": 701,
+    "packages/the-storm/plugin/modules/stats/src/main/java/com/shepherdjerred/thestorm/stats/StatsModule.java": 680,
     "packages/the-storm/plugin/modules/stats/src/main/java/com/shepherdjerred/thestorm/stats/adapter/db/JooqStatsStore.java": 654,
     "packages/the-storm/plugin/modules/stats/src/main/java/com/shepherdjerred/thestorm/stats/adapter/paper/StatsSampler.java": 551,
     "packages/the-storm/plugin/modules/stats/src/main/java/com/shepherdjerred/thestorm/stats/app/PlayerSnapshotAssembler.java": 849,

@@ -30,6 +30,18 @@ Any module can register a counter there; Flags evaluation failures and delivered
 
 The snapshot's age is itself a metric.
 When the main thread stalls, the endpoint keeps answering and the age climbs, which no tick-time gauge can show.
+Most freezes end, or Paper's watchdog kills the server, before a climbing age is worth paging on.
+So a one-second task also counts every gap over five seconds once the server thaws ([`MainThreadStalls`](packages/the-storm/plugin/modules/stats/src/main/java/com/shepherdjerred/thestorm/stats/app/MainThreadStalls.java)), and the alert fires on that count.
+Errors holds the stack the thread was stuck on, captured when the watchdog first warns.
+
+Counters that alerts depend on start at zero when the plugin enables, because Prometheus cannot see the first increase of a series that did not exist.
+
+## One outage is one report
+
+The plugin calls storm-stats, Storm Account and Discord, and retries when they fail.
+Logging every retry buried the outage and never reached Errors, which only takes errors.
+[`DependencyHealth`](packages/the-storm/plugin/core/src/main/java/com/shepherdjerred/thestorm/core/metrics/DependencyHealth.java) counts each request by outcome and logs a warning when an outage starts, one error if it lasts, and a line when it ends.
+A fault that no retry can fix, such as a missing Discord permission, is an error at once.
 
 The exporter has no dependency beyond the JDK.
 It writes the text format directly rather than shading a metrics client into the plugin jar.

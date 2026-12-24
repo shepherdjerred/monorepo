@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.settings.adapter.paper;
 import static java.util.UUID.randomUUID;
 
 import com.shepherdjerred.thestorm.core.expansion.ManagedGameplay;
+import com.shepherdjerred.thestorm.core.metrics.DependencyHealth;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.players.Humans;
 import com.shepherdjerred.thestorm.core.schedule.Cancellable;
@@ -57,7 +58,11 @@ public final class WebSettings implements Listener, AutoCloseable {
         new AccountPoller(
             http,
             new AccountPoller.Callbacks(
-                this::enabled, settings::apply, context.time(), context.logger()));
+                this::enabled, settings::apply, context.time(), context.logger()),
+            DependencyHealth.of(
+                context,
+                DependencyHealth.Dependency.STORM_ACCOUNT_POLL,
+                DependencyHealth.Tolerance.TRANSIENT));
     context.plugin().getServer().getPluginManager().registerEvents(this, context.plugin());
   }
 
