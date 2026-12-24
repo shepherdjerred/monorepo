@@ -857,6 +857,42 @@ test("accepts preflight / non-Job sync failure when no candidate Job exists and 
   }
 });
 
+test("accepts a sync refused before any request reached Argo when no candidate Job exists and prior runtime matches (INC-218)", async () => {
+  const kube = useAbsentJobKubeFixture();
+  try {
+    const { context, failed, prior, selection } = priorContextFixture(
+      kube.origin,
+    );
+    failed.stages = forumDeployment(forumRecipe, [
+      { key: "step-apply-safety", status: "running" },
+    ]).stages.map((stage) => ({
+      ...stage,
+      status: "succeeded" as const,
+      startedAt: "2026-12-22T04:47:48.715Z",
+    }));
+    context.deployment = failed;
+    const argo = currentArgo(failed, selection, []);
+    const { revision, source } = selection.rendered;
+    vi.mocked(argoApplicationRequest).mockResolvedValue({
+      ...argo,
+      status: {
+        ...argo.status,
+        operationState: {
+          phase: "Succeeded",
+          finishedAt: "2026-12-22T04:38:39Z",
+          operation: { initiatedBy: { automated: true } },
+          syncResult: { revision, source, resources: [] },
+        },
+      },
+    });
+    await expect(
+      inspectForumPrior(context, prior, kube.config, healthyForumExec()),
+    ).resolves.toEqual({ observedAt: expect.any(String) });
+  } finally {
+    await kube.stop();
+  }
+});
+
 test.each([
   { scenario: "without prior original receipt", withOriginalReceipt: false },
   { scenario: "with checkpointed original receipt", withOriginalReceipt: true },

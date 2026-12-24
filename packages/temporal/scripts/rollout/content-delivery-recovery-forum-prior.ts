@@ -266,11 +266,10 @@ export async function inspectForumPrior(
   command: RolloutCommandRunner,
 ): Promise<{ observedAt: string }> {
   const { failed, current, accepted } = requirePriorSelection(context, prior);
-  const argo = await verifyForumPriorArgo(
-    current,
-    accepted,
-    failed.deployment.id,
-  );
+  const argo = await verifyForumPriorArgo(current, accepted, {
+    failed,
+    prior,
+  });
   const [preMigration, web] = await Promise.all([
     inspectForumPreMigrationState(
       context,
@@ -322,7 +321,7 @@ export async function inspectForumPrior(
   }
   if (
     canonicalJson(
-      await verifyForumPriorArgo(current, accepted, failed.deployment.id),
+      await verifyForumPriorArgo(current, accepted, { failed, prior }),
     ) !== canonicalJson(argo)
   )
     throw new Error(
