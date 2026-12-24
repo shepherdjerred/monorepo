@@ -661,7 +661,10 @@ repair. When the original Forum release container never reached migration and
 the previously accepted deployment still serves, use `--action inspect-prior`
 with the same intent. It requires exact terminal Job evidence, the original
 accepted source in Argo CD history, and two matching read-only observations of
-the prior runtime and its storage. An archive connection refusal or DNS lookup
+the prior runtime and its storage. If the guarded sync was refused before Argo
+CD received any request, no release Job exists. The inspector then requires the
+last operation to be the prior release's own sync or automated self-heal,
+finished before this deployment's `step-apply-safety` started. An archive connection refusal or DNS lookup
 failure can prove the original init stopped before unpacking. If a subsequent
 repair assembled the image before refusing a missing journal, the inspector
 also checks the native image layers. A comparison of differing layers requires

@@ -2,6 +2,7 @@ import type { CoreV1Api, KubeConfig } from "@kubernetes/client-node";
 import type {
   ContentRecoveryContext,
   ContentRecoveryNativeReceipt,
+  DeploymentDetail,
 } from "@shepherdjerred/delivery/contract";
 import { canonicalJson } from "homelab/scripts/canonical-json.ts";
 import { z } from "zod";
@@ -22,6 +23,7 @@ import type { renderApplication } from "#lib/delivery/model/application.ts";
 import { requireRenderedSource } from "#lib/delivery/model/application-proof.ts";
 import { deliveryOperationId } from "#lib/delivery/selection.ts";
 import type { RolloutCommandRunner } from "#lib/worker-deployment-proofs.ts";
+import { proveForumSyncNeverRequested } from "./content-delivery-recovery-forum-prior-unrequested.ts";
 
 export type CandidateJobOutcome = "failed" | "absent";
 
@@ -87,15 +89,24 @@ function classifyCandidateJobOutcome(
 export async function verifyForumPriorArgo(
   current: ForumArgoTarget,
   prior: ForumArgoTarget,
-  deploymentId: string,
+  selection: { failed: DeploymentDetail; prior: DeploymentDetail },
 ): Promise<{
   uid: string;
   priorHistoryId: number;
+  /** The failed owned operation, or the prior one when no sync was requested. */
   operation: string;
   candidateJobOutcome: CandidateJobOutcome;
 }> {
   const raw = await argoApplicationRequest(current.namespace);
   requireRenderedSource(raw, current.application);
+  const unrequested = proveForumSyncNeverRequested(
+    raw,
+    current,
+    prior,
+    selection,
+  );
+  if (unrequested !== null)
+    return { ...unrequested, candidateJobOutcome: "absent" };
   const observed = ArgoHistory.parse(raw);
   const state = observed.status.operationState;
   const requests = state.operation.info.filter(
@@ -113,7 +124,8 @@ export async function verifyForumPriorArgo(
   if (
     candidateJobOutcome === null ||
     requests.length !== 1 ||
-    requests[0]?.value !== deliveryOperationId(deploymentId) ||
+    requests[0]?.value !==
+      deliveryOperationId(selection.failed.deployment.id) ||
     operations.length !== 1 ||
     state.syncResult.revision !== current.application.revision ||
     last?.revision !== prior.application.revision ||
