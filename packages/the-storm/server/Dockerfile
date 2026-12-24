@@ -140,7 +140,7 @@ RUN set -eu; \
   [ "$expected" = "$actual" ] || { echo "jar set mismatch"; diff <(echo "$expected") <(echo "$actual"); exit 1; }; \
   unzip -p /plugins/TheStorm.jar paper-plugin.yml > /tmp/paper-plugin.yml; \
   grep -qx 'name: TheStorm' /tmp/paper-plugin.yml; \
-  grep -Fxq "api-version: '$paper_version'" /tmp/paper-plugin.yml; \
+  grep -Fxq -e "api-version: '$paper_version'" -e "api-version: \"$paper_version\"" /tmp/paper-plugin.yml; \
   grep -qx 'main: com.shepherdjerred.thestorm.TheStormPlugin' /tmp/paper-plugin.yml; \
   unzip -l /plugins/TheStorm.jar contracts/content-moderation.json > /dev/null; \
   unzip -l /plugins/TheStorm.jar contracts/evidence-contract.json > /dev/null; \

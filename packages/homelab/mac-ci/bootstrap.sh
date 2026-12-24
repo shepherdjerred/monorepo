@@ -97,7 +97,7 @@ fi
 # --- 2. Packages -----------------------------------------------------------
 # mise            : installs the repository-pinned Bun and Rust versions
 # xcodes          : installs and selects the repository-pinned Xcode
-# xcodegen        : generates QuotaBar and TaskNotes Xcode projects
+# xcodegen        : generates the TaskNotes Xcode project
 # swiftlint       : strict Swift lint and analyzer checks
 # coreutils       : gtimeout, which bounds every generated step (macOS has no
 #                   timeout of its own)

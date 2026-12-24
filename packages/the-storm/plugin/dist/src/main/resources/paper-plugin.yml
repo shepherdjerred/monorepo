@@ -1,8 +1,8 @@
 name: TheStorm
-version: '${version}'
+version: "${version}"
 main: com.shepherdjerred.thestorm.TheStormPlugin
 bootstrapper: com.shepherdjerred.thestorm.TheStormBootstrap
-api-version: '26.3'
+api-version: "26.3"
 description: The Storm (ts-mc.net) gameplay
 authors: [ShepherdJerred]
 website: https://ts-mc.net

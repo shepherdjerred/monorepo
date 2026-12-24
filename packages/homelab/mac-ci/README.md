@@ -1,10 +1,10 @@
 # mac-ci — native macOS Woodpecker agent
 
-This directory provisions the Apple Silicon Woodpecker agent for QuotaBar,
-hkctl, and TaskNotes. The native lanes are temporarily paused in the generated
-Woodpecker pipeline while the agent is moved into the GUI audit session.
-Linux verification and every Kubernetes-backed lane run on the in-cluster
-agent.
+This directory provisions the Apple Silicon Woodpecker agent for hkctl,
+Machine Vitals, and TaskNotes. The native lanes are temporarily paused in the
+generated Woodpecker pipeline while the agent is moved into the GUI audit
+session. Linux verification and every Kubernetes-backed lane run on the
+in-cluster agent.
 
 To restore native CI, confirm that the agent process and GUI Terminal have the
 same `asid` as described under Reboot acceptance below, then
@@ -57,11 +57,11 @@ Native steps therefore have a deliberately narrow surface:
 
 ## What runs
 
-| Lane               | Timeout | Work                                                                                         |
-| ------------------ | ------- | -------------------------------------------------------------------------------------------- |
-| `quotabar-macos`   | 45 min  | Complete `verify:macos` suite                                                                |
-| `hkctl-native`     | 20 min  | Swift test suite                                                                             |
-| `tasknotes-native` | 90 min  | Swift binding verification, macOS verify/analyze, and all signed TaskNotes UI test scenarios |
+| Lane                    | Timeout | Work                                                                                         |
+| ----------------------- | ------- | -------------------------------------------------------------------------------------------- |
+| `hkctl-native`          | 20 min  | Swift test suite                                                                             |
+| `machine-vitals-native` | 20 min  | Complete `verify:macos` suite                                                                |
+| `tasknotes-native`      | 90 min  | Swift binding verification, macOS verify/analyze, and all signed TaskNotes UI test scenarios |
 
 The PR and main variants are one lane each: the selector decides whether a lane
 runs, so there is no second step carrying a different gate.
@@ -73,8 +73,8 @@ credentials to upload them anywhere. Bundles older than two weeks are pruned by
 the next failing run.
 
 Product paths select their own lane. Changes to the native pipeline,
-toolchain, preflight, or this host configuration select both. Unrelated paths
-select neither lane.
+toolchain, preflight, or this host configuration select every native lane.
+Unrelated paths select none.
 
 ## First-time setup
 
@@ -250,7 +250,7 @@ then manually unlock and log in. After login, confirm:
 ```bash
 launchctl print "gui/$(id -u)/red.sjer.woodpecker-agent" | head -20
 pmset -g custom
-bun --no-install ci/scripts/macos/macos-native-preflight.ts quotabar
+bun --no-install ci/scripts/macos/macos-native-preflight.ts tasknotes
 ```
 
 The service must be running, system/disk sleep must remain disabled, and the
