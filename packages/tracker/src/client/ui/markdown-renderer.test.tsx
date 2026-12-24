@@ -46,6 +46,19 @@ describe("references in rendered markdown", () => {
     expect(render(body)).toBe(`<p>${body}</p>`);
   });
 
+  it("leaves a reference as text until a page shows that one item", () => {
+    expect(render("MB-7 landed AI-1, then MT-3")).toBe(
+      '<p>MB-7 landed <a href="/issues/AI-1" rel="noreferrer">AI-1</a>, then MT-3</p>',
+    );
+  });
+
+  it("does not link another repository's pull request", () => {
+    expect(links("`oven-sh/bun` PR #12")).toEqual([]);
+    expect(links("[Bun](https://github.com/oven-sh/bun) PR #12")).toEqual([
+      "https://github.com/oven-sh/bun",
+    ]);
+  });
+
   it("adds no HTML and no unsafe address from the text around a reference", () => {
     const html = render(
       'AI-1"onmouseover="x <img src=x onerror=alert(1)> [AI-2](javascript:alert(1)) javascript:AI-3',

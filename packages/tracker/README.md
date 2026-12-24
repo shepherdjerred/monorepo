@@ -311,7 +311,8 @@ the thread structure intact.
 
 Rendered Markdown links the typed references in its text (`AI-1`, `FM-1`,
 `INC-1`, `PR #1` and the others `@shepherdjerred/ops-model/entity-refs.ts`
-lists), except inside code, links and URLs. A bare `#1` stays text.
+lists), except inside code, links and URLs. A bare `#1` stays text, and so does
+a kind with no page for one item yet (`MB-1`, `MT-1`).
 
 Notices require a plain-text exit condition (`exitCondition`), may carry an
 expiration timestamp (`expiresAt`) and an advisory coordination `owner`

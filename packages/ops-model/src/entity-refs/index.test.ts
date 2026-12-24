@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { normalizePullRequestRef } from "@shepherdjerred/agent-identity/pr-ownership-contract";
 import { describe, expect, it } from "vitest";
 import {
   MergeIdSchema,
@@ -6,13 +7,27 @@ import {
 } from "@shepherdjerred/ops-model/merge.ts";
 import { MergeTrainIdSchema } from "@shepherdjerred/ops-model/merge-train.ts";
 import {
+  ENTITY_PREFIXES,
   entityRefPage,
+  entityRefSpellings,
   findEntityRefs,
   parseEntityLink,
   parseEntityRef,
+  type EntityRef,
 } from "./index.ts";
 
-const PR_12 = { kind: "pull-request", id: "shepherdjerred/monorepo#12" };
+const PR_12 = {
+  kind: "pull-request",
+  id: "shepherdjerred/monorepo#12",
+  number: 12,
+  repo: "shepherdjerred/monorepo",
+};
+
+function parse(value: string): EntityRef {
+  const ref = parseEntityRef(value);
+  if (ref === null) throw new Error(`${value} did not parse`);
+  return ref;
+}
 
 /** The source spelling and canonical id of every reference found. */
 function found(text: string): [string, string][] {
@@ -35,8 +50,9 @@ describe("parseEntityRef", () => {
     ["MT-3", "merge-train"],
     ["SEC-5", "security-finding"],
   ])("reads %s in either case", (id, kind) => {
-    expect(parseEntityRef(id)).toEqual({ kind, id });
-    expect(parseEntityRef(` ${id.toLowerCase()} `)).toEqual({ kind, id });
+    const ref = { kind, id, number: Number(id.split("-")[1]) };
+    expect(parseEntityRef(id)).toEqual(ref);
+    expect(parseEntityRef(` ${id.toLowerCase()} `)).toEqual(ref);
   });
 
   it("gives every spelling of a pull request one canonical id", () => {
@@ -50,6 +66,15 @@ describe("parseEntityRef", () => {
     ]) {
       expect(parseEntityRef(spelling), spelling).toEqual(PR_12);
     }
+  });
+
+  it("keeps the repository of a pull request elsewhere", () => {
+    expect(parseEntityRef("Oven-sh/bun#12")).toEqual({
+      kind: "pull-request",
+      id: "oven-sh/bun#12",
+      number: 12,
+      repo: "oven-sh/bun",
+    });
   });
 
   it("agrees with the ids Merge already validates", () => {
@@ -73,7 +98,7 @@ describe("parseEntityRef", () => {
     "SHA-256",
     "EXP-1",
     "ERR-1",
-    "other/repo#12",
+    "a/b/c#12",
     `AI-${"1".repeat(16)}`,
     "https://github.com/shepherdjerred/monorepo/pull/12",
   ])("rejects %j", (value) => {
@@ -82,38 +107,88 @@ describe("parseEntityRef", () => {
 });
 
 describe("parseEntityLink", () => {
-  it("reads the kinds and spellings Agents stores", () => {
-    expect(parseEntityLink("tracker_issue", "AI-12")?.id).toBe("AI-12");
-    expect(parseEntityLink("forum_post", "FM-12")?.id).toBe("FM-12");
-    expect(parseEntityLink("incident", "INC-12")?.id).toBe("INC-12");
-    for (const ref of [
-      "shepherdjerred/monorepo#12",
-      "PR#12",
-      "#12",
-      "12",
-      "https://github.com/shepherdjerred/monorepo/pull/12",
-      "https://github.com/shepherdjerred/monorepo/pull/12#discussion_r1",
-    ]) {
-      expect(parseEntityLink("pr", ref), ref).toEqual(PR_12);
-    }
+  // Agents stores and looks up pull requests with the other function.
+  it.each([
+    ["12", PR_12.id],
+    ["#12", PR_12.id],
+    ["#012", PR_12.id],
+    ["PR12", PR_12.id],
+    ["pr#12", PR_12.id],
+    ["PR #12", PR_12.id],
+    ["PR-12", PR_12.id],
+    [" PR#12 ", PR_12.id],
+    ["Shepherdjerred/Monorepo#12", PR_12.id],
+    ["oven-sh/bun#12", "oven-sh/bun#12"],
+    ["https://github.com/shepherdjerred/monorepo/pull/12", PR_12.id],
+    ["http://github.com/shepherdjerred/monorepo/pull/12/files", PR_12.id],
+    ["https://github.com/oven-sh/bun/pull/12#issue-1", "oven-sh/bun#12"],
+    ["", null],
+    ["0", null],
+    ["#0", null],
+    ["9007199254740993", null],
+    ["12a", null],
+    ["PR 12", null],
+    ["AI-12", null],
+    ["12;alert(1)", null],
+    ["https://github.com/oven-sh/bun/issues/12", null],
+    ["https://github.com/oven-sh/bun/pull/12x", null],
+    ["https://github.com.evil.test/oven-sh/bun/pull/12", null],
+  ])("reads the pull request %j as normalizePullRequestRef does", (ref, id) => {
+    const link = parseEntityLink("pr", ref);
+    expect(link?.id ?? null).toBe(id);
+    const other = normalizePullRequestRef(ref);
+    expect(other?.refId ?? null).toBe(id);
+    expect(other?.number).toBe(link?.number);
   });
 
-  it("reads the kinds and spellings Incidents stores", () => {
-    expect(parseEntityLink("pr", "5145")?.id).toBe(
-      "shepherdjerred/monorepo#5145",
-    );
-    expect(parseEntityLink("tracker-issue", "AI-123")?.id).toBe("AI-123");
-    expect(parseEntityLink("forum-thread", "FM-12")?.id).toBe("FM-12");
+  it("reads the kind names Agents and Incidents store", () => {
+    for (const kind of ["tracker_issue", "tracker-issue"])
+      expect(parseEntityLink(kind, "AI-12")?.id).toBe("AI-12");
+    for (const kind of ["forum_post", "forum-thread"])
+      expect(parseEntityLink(kind, "FM-12")?.id).toBe("FM-12");
+    expect(parseEntityLink("incident", "INC-12")?.id).toBe("INC-12");
+    expect(parseEntityLink("incident", "12")?.id).toBe("INC-12");
   });
 
   it("rejects what the kind does not identify", () => {
     // Two teams share the kind, so a bare number names neither issue.
     expect(parseEntityLink("tracker-issue", "12")).toBeNull();
     expect(parseEntityLink("incident", "AI-12")).toBeNull();
-    expect(parseEntityLink("pr", "other/repo#12")).toBeNull();
-    expect(parseEntityLink("pr", "12;alert(1)")).toBeNull();
     expect(parseEntityLink("pipeline", "12")).toBeNull();
     expect(parseEntityLink("constructor", "12")).toBeNull();
+  });
+});
+
+describe("entityRefSpellings", () => {
+  it("lists spellings that read back as the same reference", () => {
+    const refs = [
+      ...[...ENTITY_PREFIXES.keys()].map((prefix) => parse(`${prefix}-12`)),
+      parse("oven-sh/bun#12"),
+    ];
+    for (const ref of refs) {
+      const { typed, linked } = entityRefSpellings(ref);
+      expect(typed[0]).toBe(ref.id);
+      for (const spelling of typed)
+        expect(parseEntityRef(spelling), spelling).toEqual(ref);
+      for (const spelling of [...typed, ...linked])
+        expect(parseEntityLink(ref.kind, spelling), spelling).toEqual(ref);
+    }
+  });
+
+  it("keeps the spellings that need a kind apart", () => {
+    expect(entityRefSpellings(parse("PR-12"))).toEqual({
+      typed: ["shepherdjerred/monorepo#12", "PR #12", "PR#12", "PR-12"],
+      linked: [
+        "https://github.com/shepherdjerred/monorepo/pull/12",
+        "PR12",
+        "#12",
+        "12",
+      ],
+    });
+    expect(entityRefSpellings(parse("AI-12"))).toEqual({
+      typed: ["AI-12"],
+      linked: [],
+    });
   });
 });
 
@@ -173,22 +248,67 @@ describe("findEntityRefs", () => {
       String.raw`docs/AI-2 AI-2/notes.md AI-2.md a\AI-2 AI-2\b ./AI-2`,
     ],
     ["paths that look like a run", "AI-2/3/notes AI-2/AI-3/notes.md"],
-    ["addresses", "AI-2@example.com me@AI-2 %20AI-2 AI-2%20"],
+    ["addresses", "AI-2@example.com me@AI-2 %AI-2 AI-2%20"],
     ["URLs", "https://x.test/?q=(AI-2),AI-3 ssh://h/AI-4 www.x.test/(AI-5)"],
     ["fragments and queries", "page#AI-2 ?issue=AI-2"],
     ["lower case", "ai-2 fm-2 Ai-2 pr #2"],
     ["invalid numbers", `AI-0 AI-02 AI-${"1".repeat(16)}`],
     ["bare numbers", "#2 2 (#2) issue #2 PRs #2"],
     ["pull requests elsewhere", "other/repo#2 oven-sh/bun PR #2"],
+    ["a run of pull requests elsewhere", "oven-sh/bun PR #2/PR #3"],
+    ["a separated repository", "oven-sh/bun / PR #2"],
+    ["a repository address", "https://github.com/oven-sh/bun PR #2"],
+    ["a repository too long to read whole", `x/${"a".repeat(300)} PR #2`],
     ["a typed pull request slug", "PR-2"],
   ])("does not match %s", (_name, text) => {
     expect(ids(text)).toEqual([]);
   });
 
-  it("takes a slash that ends the last sentence for no repository", () => {
-    expect(ids("restart build/prune. PR #2")).toEqual([
-      "shepherdjerred/monorepo#2",
+  it.each([
+    "restart build/prune. Then PR #2",
+    "shepherdjerred/monorepo PR #2",
+    "(https://github.com/shepherdjerred/monorepo PR #2",
+    "CI/CD PR #2",
+    "origin/main PR #2",
+    "the queue / PR #2",
+    "a/b, c PR #2",
+  ])("links a pull request here: %j", (text) => {
+    expect(ids(text)).toEqual(["shepherdjerred/monorepo#2"]);
+  });
+
+  it("reads the text held before for a repository", () => {
+    expect(findEntityRefs(" PR #2", { before: "oven-sh/bun" })).toEqual([]);
+    expect(findEntityRefs("PR #2", { before: "oven-sh/bun " })).toEqual([]);
+    expect(findEntityRefs(" PR #2", { before: "the" })).toHaveLength(1);
+  });
+
+  it("reads our own addresses only when asked", () => {
+    const text =
+      "https://github.com/shepherdjerred/monorepo/pull/12/files?x=AI-9 (https://tracker.tailnet-1a49.ts.net/issues/AI-3). https://tracker.tailnet-1a49.ts.net/forum/FM-4#r1 and SJ-5";
+    expect(ids(text)).toEqual(["SJ-5"]);
+    expect(
+      findEntityRefs(text, { urls: true }).map(({ ref, start, end }) => [
+        ref.id,
+        text.slice(start, end),
+      ]),
+    ).toEqual([
+      [PR_12.id, "https://github.com/shepherdjerred/monorepo/pull/12"],
+      ["AI-3", "https://tracker.tailnet-1a49.ts.net/issues/AI-3"],
+      ["FM-4", "https://tracker.tailnet-1a49.ts.net/forum/FM-4"],
+      ["SJ-5", "SJ-5"],
     ]);
+  });
+
+  it.each([
+    "https://github.com/oven-sh/bun/pull/12",
+    "https://github.com/shepherdjerred/monorepo/issues/12",
+    "https://github.com/shepherdjerred/monorepo/pull/12x",
+    "https://evil.test/?u=https://github.com/shepherdjerred/monorepo/pull/12",
+    "https://trackerxtailnet-1a49.ts.net/issues/AI-3",
+    "https://tracker.tailnet-1a49.ts.net/issues/UTF-8",
+    "https://tracker.tailnet-1a49.ts.net/issues/AI-3-draft",
+  ])("does not read %s as ours", (text) => {
+    expect(findEntityRefs(text, { urls: true })).toEqual([]);
   });
 
   it("resumes after a URL", () => {
@@ -210,9 +330,12 @@ describe("findEntityRefs", () => {
       "PR #1/".repeat(size),
       "shepherdjerred/monorepo".repeat(size / 10),
       " ".repeat(size),
+      // The word before every match is read, so this needs that read's cap.
+      "PR #1 ".repeat(size),
+      "https://github.com/shepherdjerred/monorepo/pull/".repeat(size / 10),
     ];
     const started = performance.now();
-    for (const input of inputs) findEntityRefs(input);
+    for (const input of inputs) findEntityRefs(input, { urls: true });
     // Linear work takes well under a second; quadratic would take minutes.
     expect(performance.now() - started).toBeLessThan(10_000);
   });
@@ -276,30 +399,32 @@ describe("entityRefPage", () => {
     },
     {
       id: "SEC-1",
-      page: { app: "hub", path: "/security/findings?q=SEC-1" },
+      page: { app: "hub", path: "/security/findings?q=SEC-1&focus=0" },
       route: [HUB_SECURITY, "/security/findings"],
     },
   ] as const)("opens $id on a page its app serves", async (example) => {
     const { app, path } = example.page;
+    const showsItem = !example.id.startsWith("M");
     const [file, route] = example.route;
-    const ref = parseEntityRef(example.id);
-    if (ref === null) throw new Error(`${example.id} did not parse`);
-    const page = entityRefPage(ref);
+    const page = entityRefPage(parse(example.id));
     expect(page).toEqual({
       app,
       path,
       url: `https://${app}.tailnet-1a49.ts.net${path}`,
+      showsItem,
     });
     expect(await declaredRoute(file, new URL(page.url).pathname)).toBe(route);
   });
 
-  it("opens a pull request on GitHub", () => {
-    const ref = parseEntityRef("PR #12");
-    if (ref === null) throw new Error("PR #12 did not parse");
-    expect(entityRefPage(ref)).toEqual({
+  it("opens a pull request in its own repository", () => {
+    expect(entityRefPage(parse("PR #12"))).toEqual({
       app: null,
       path: "",
       url: "https://github.com/shepherdjerred/monorepo/pull/12",
+      showsItem: true,
     });
+    expect(entityRefPage(parse("oven-sh/bun#12")).url).toBe(
+      "https://github.com/oven-sh/bun/pull/12",
+    );
   });
 });

@@ -2070,6 +2070,7 @@
         "zod": "catalog:",
       },
       "devDependencies": {
+        "@shepherdjerred/agent-identity": "workspace:*",
         "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/console-ui": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
