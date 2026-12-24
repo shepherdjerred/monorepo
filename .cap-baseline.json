@@ -992,7 +992,7 @@
   "max-lines": {
     "ci/scripts/images/bake-images.ts": 486,
     "ci/scripts/images/guards/workspace-import-graph.ts": 485,
-    "ci/scripts/images/smoke-app-in-image.ts": 489,
+    "ci/scripts/images/smoke-app-in-image.ts": 487,
     "ci/scripts/images/update-ci-image-pin-core.ts": 460,
     "ci/scripts/images/update-ci-image-pin.ts": 482,
     "ci/scripts/selectors/select-image-targets.ts": 494,

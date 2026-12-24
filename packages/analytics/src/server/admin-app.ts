@@ -1,6 +1,7 @@
 import { randomUUID, timingSafeEqual } from "node:crypto";
 import path from "node:path";
 import {
+  consoleErrorReportingFromEnv,
   createConsoleServer,
   LOOPBACK_PROXIES,
   tailscaleIdentity,
@@ -148,11 +149,7 @@ export function createAdminServer(deps: AdminServerDeps): ConsoleServer {
 
   return createConsoleServer({
     name: "analytics",
-    errorReporting: {
-      dsn: Bun.env["BUGSINK_DSN"],
-      environment: Bun.env["ENVIRONMENT"] ?? "production",
-      release: Bun.env["VERSION"],
-    },
+    errorReporting: consoleErrorReportingFromEnv(),
     port: deps.port ?? DEFAULT_ADMIN_PORT,
     ...(deps.hostname === undefined ? {} : { hostname: deps.hostname }),
     identity: [tailscaleIdentity({ trustedProxies: LOOPBACK_PROXIES })],

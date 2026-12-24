@@ -69,7 +69,7 @@ function mainRs({
 }: ResolvedServiceScaffoldSpec): string {
   const defaultPort = port ?? 7400;
   const sentryInit = errors
-    ? `    let _guard = std::env::var("BUGSINK_DSN").ok().map(|dsn| {
+    ? `    let _guard = ["ERRORS_DSN", "BUGSINK_DSN"].into_iter().find_map(|key| std::env::var(key).ok().map(|dsn| dsn.trim().to_owned()).filter(|dsn| !dsn.is_empty())).map(|dsn| {
         sentry::init((
             dsn,
             sentry::ClientOptions {

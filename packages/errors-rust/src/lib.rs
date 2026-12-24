@@ -303,6 +303,14 @@ mod tests {
             _ => None,
         });
         assert_eq!(fallback.as_deref(), Some("https://old@logging.sjer.red/1"));
+
+        let new_only = resolve_dsn_with(|key| {
+            (key == "ERRORS_DSN").then(|| "https://new@logging.sjer.red/1".to_owned())
+        });
+        assert_eq!(new_only.as_deref(), Some("https://new@logging.sjer.red/1"));
+
+        assert_eq!(resolve_dsn_with(|_| None), None);
+        assert_eq!(resolve_dsn_with(|_| Some(String::new())), None);
     }
 
     #[test]

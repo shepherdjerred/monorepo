@@ -295,7 +295,8 @@ workflow presents), and `PROMETHEUS_URL` (the in-cluster Prometheus,
 `postgres://` URL for the incidents module's own database; Hub refuses to start
 without it), and `SECURITY_DATABASE_URL` (a `postgres://` URL for the security
 attack-surface module's own database; Hub refuses to start without it). Temporal
-alert reporting uses the optional bootstrap DSN `TEMPORAL_BUGSINK_DSN`. Outbound
+alert reporting uses the optional bootstrap DSN `TEMPORAL_ERRORS_DSN`
+(legacy `TEMPORAL_BUGSINK_DSN` is the fallback). Outbound
 mail uses the credential `MAIL_API_TOKEN` and bootstrap connection setting
 `MAIL_API_URL`. The `llm` module uses optional
 `TEMPO_URL` (`http://tempo.tempo.svc.cluster.local:3200` in the cluster) and

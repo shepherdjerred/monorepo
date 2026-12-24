@@ -26,6 +26,11 @@ const OriginSchema = z.url().refine(
   { message: "Must be an http(s) origin without path or trailing slash" },
 );
 
+const OptionalUrlSchema = z.preprocess(
+  emptyStringToUndefined,
+  z.url().optional(),
+);
+
 export const BootstrapSchema = z.object({
   HOST: z.string().min(1).default("0.0.0.0"),
   PORT: PortSchema.default(7450),
@@ -38,7 +43,8 @@ export const BootstrapSchema = z.object({
   ENVIRONMENT: z
     .enum(["production", "beta", "development", "test"])
     .default("production"),
-  DATABASE_URL: z.preprocess(emptyStringToUndefined, z.url().optional()),
+  DATABASE_URL: OptionalUrlSchema,
+  ERRORS_DSN: OptionalUrlSchema,
   ORANGE_COOKIE_ENCRYPTION_KEY: z.preprocess(
     emptyStringToUndefined,
     z.string().min(1).optional(),
@@ -83,10 +89,7 @@ export const BootstrapSchema = z.object({
     z.string().min(1).default("orange"),
   ),
   VERSION: z.preprocess(emptyStringToUndefined, z.string().min(1).optional()),
-  OTEL_EXPORTER_OTLP_ENDPOINT: z.preprocess(
-    emptyStringToUndefined,
-    z.url().optional(),
-  ),
+  OTEL_EXPORTER_OTLP_ENDPOINT: OptionalUrlSchema,
 });
 
 export type Bootstrap = z.infer<typeof BootstrapSchema>;

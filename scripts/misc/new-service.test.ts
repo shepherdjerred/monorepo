@@ -15,6 +15,11 @@ import {
   inventoryFindings,
 } from "../checks/error-reporting.ts";
 import {
+  findOccurrences,
+  isScanned,
+} from "../checks/single-owners/evaluate.ts";
+import { RULES } from "../checks/single-owners/rules.ts";
+import {
   formatChecklist,
   registrationFindings,
 } from "../checks/service-registration.ts";
@@ -202,6 +207,25 @@ async function assertOxfmtClean(
   }
 }
 
+/** A new service must pass `check-single-owners` without an allowlist entry. */
+async function assertSingleOwners(
+  root: string,
+  files: readonly string[],
+  prefix: string,
+): Promise<void> {
+  const found = await Promise.all(
+    files
+      .filter((file) => file.startsWith(prefix) && isScanned(file))
+      .map(async (file) =>
+        findOccurrences(RULES, {
+          path: file,
+          text: await Bun.file(path.join(root, file)).text(),
+        }),
+      ),
+  );
+  expect(found.flat()).toEqual([]);
+}
+
 async function assertFlagScopeConsistency(
   root: string,
   serviceName: string,
@@ -310,6 +334,7 @@ describe("scaffoldService — hosted Bun & Rust round-trip", () => {
         expect(await Bun.file(path.join(root, file)).exists(), file).toBe(true);
       }
       await assertOxfmtClean(root, files, `packages/${options.name}/`);
+      await assertSingleOwners(root, files, `packages/${options.name}/`);
       await assertFlagScopeConsistency(root, options.name);
 
       const seedProjects = await Bun.file(
@@ -669,6 +694,11 @@ describe("scaffoldService — Rust runtime (--runtime rust)", () => {
     expect(mainRs).toContain('"/healthz"');
     expect(mainRs).toContain('"/readyz"');
     expect(mainRs).toContain('"/metrics"');
+
+    expect(mainRs).toContain('["ERRORS_DSN", "BUGSINK_DSN"]');
+    expect(mainRs).toContain(
+      ".map(|dsn| dsn.trim().to_owned()).filter(|dsn| !dsn.is_empty())",
+    );
 
     const dockerfile = await read("Dockerfile");
     expect(dockerfile).toContain("sccache");

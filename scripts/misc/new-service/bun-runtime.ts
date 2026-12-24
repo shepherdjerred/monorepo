@@ -65,7 +65,7 @@ export function configSource(options: ResolvedServiceScaffoldSpec): string {
   }
   if (errors) {
     fields.push(
-      "  BUGSINK_DSN: z.preprocess(emptyStringToUndefined, z.url().optional()),",
+      "  ERRORS_DSN: z.preprocess(emptyStringToUndefined, z.url().optional()),",
       "  VERSION: z.preprocess(emptyStringToUndefined, z.string().min(1).optional()),",
     );
   }
@@ -112,7 +112,7 @@ export function observabilitySource(
   const imports: string[] = ['import type { Bootstrap } from "./config.ts";'];
   if (errors) {
     imports.push(
-      'import {\n  flushServerErrors,\n  initServerErrorReporting,\n  reportServerError,\n} from "@shepherdjerred/bugsink-config/server";',
+      'import {\n  flushServerErrors,\n  initServerErrorReporting,\n  reportServerError,\n  resolveErrorsDsn,\n} from "@shepherdjerred/bugsink-config/server";',
     );
   }
   if (otel) {
@@ -129,7 +129,7 @@ export function observabilitySource(
   const initBody: string[] = [];
   if (errors) {
     initBody.push(`  initServerErrorReporting({
-    BUGSINK_DSN: config.BUGSINK_DSN,
+    ERRORS_DSN: resolveErrorsDsn(),
     ENVIRONMENT: config.ENVIRONMENT,
     VERSION: config.VERSION,
   });`);

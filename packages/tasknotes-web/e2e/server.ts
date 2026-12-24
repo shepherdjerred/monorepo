@@ -26,6 +26,7 @@ const server = Bun.spawn(
       NODE_ENV: "production",
       DATABASE_URL: "",
       AUTH_TOKEN: accessToken,
+      ERRORS_DSN: "",
       BUGSINK_DSN: "",
       HOST: "127.0.0.1",
       PORT: port,

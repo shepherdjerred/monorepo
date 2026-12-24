@@ -45,6 +45,7 @@ export {
 } from "./trpc.ts";
 export { cacheControlFor } from "./static.ts";
 export {
+  consoleErrorReportingFromEnv,
   reportConsoleError,
   runWithConsoleErrorReporting,
   sanitizeConsoleError,
