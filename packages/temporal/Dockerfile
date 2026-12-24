@@ -110,7 +110,7 @@ COPY --parents \
   packages/code-review \
   packages/config \
   packages/feature-flags \
-  packages/llm-models \
+  packages/llm-models packages/llm-policy \
   packages/ops-clients \
   packages/ops-model \
   packages/analytics/src/shared \
