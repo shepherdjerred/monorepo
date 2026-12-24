@@ -15,7 +15,8 @@ consumer proves the replacement works, then disable or revoke it.
 | Surface                   | Stack / Owner            | Applied by                     | Credential in 1Password                      |
 | ------------------------- | ------------------------ | ------------------------------ | -------------------------------------------- |
 | `llm-gateway` virtual key | Hub `/llm/policies`      | Operator (API / UI)            | Consumer's `LLM_GATEWAY_API_KEY` field       |
-| `llm-gateway` admin & CA  | `llm-gateway` Deployment | Operator (1Password Connect)   | `llm-gateway` (`7kw3hhk64c5dwsmzgb2yf6usbi`) |
+| `llm-gateway` admin token | `llm-gateway` Deployment | Operator (1Password Connect)   | `llm-gateway-admin-token`                    |
+| `llm-gateway` CA          | `llm-gateway` Deployment | Operator (1Password Connect)   | `llm-gateway` (`7kw3hhk64c5dwsmzgb2yf6usbi`) |
 | OpenAI                    | `openai`                 | Delivery, on an approved plan  | `OPENAI_API_KEY` field                       |
 | Google                    | `google`                 | Operator                       | Per-workload item, written by OpenTofu       |
 | Anthropic (API key)       | `anthropic`              | Delivery, on an approved plan  | `ANTHROPIC_API_KEY` field                    |
@@ -71,31 +72,45 @@ stdin on macOS).
 
 ## 2. Rotate `llm-gateway` `ADMIN_TOKEN` and upstream keys
 
-The `llm-gateway` Deployment mounts `ADMIN_TOKEN`, `ca.pem`, and `ca-key.pem`
-from 1Password item `llm-gateway` (`7kw3hhk64c5dwsmzgb2yf6usbi`), and mounts
-upstream provider keys from the dedicated OpenAI, Anthropic, and Groq 1Password
-items (`packages/homelab/src/cdk8s/src/resources/llm-gateway/index.ts`). Hub
-(`alert-dashboard`) reads `ADMIN_TOKEN` from the same `llm-gateway` item.
+Each gateway token has a 1Password item of its own, so a reader never receives
+more than its token. The CA's signing key stays in item `llm-gateway`, which only
+the `llm-gateway` Deployment mounts.
+
+| Token                               | 1Password item                     | Readers                                 |
+| ----------------------------------- | ---------------------------------- | --------------------------------------- |
+| `ADMIN_TOKEN`                       | `llm-gateway-admin-token`          | `llm-gateway`, Hub, `agents`, `toolkit` |
+| `LLM_GATEWAY_BATCH_RECONCILE_TOKEN` | `llm-gateway-batch-reconciliation` | `llm-gateway`, Temporal                 |
+| `LLM_GATEWAY_BILLING_INGEST_TOKEN`  | `llm-gateway-billing-ingest`       | `llm-gateway`                           |
+
+The gateway refuses to start if two of the tokens are equal. Upstream provider
+keys come from the dedicated OpenAI, Anthropic, and Groq items
+(`packages/homelab/src/cdk8s/src/resources/llm-gateway/index.ts`).
 
 ### Rotate `ADMIN_TOKEN`
 
+Admin calls fail with `401` from the gateway's restart until each reader has
+restarted. LLM traffic uses virtual keys and is not affected.
+
 1. Generate a high-entropy replacement bearer token and update `ADMIN_TOKEN` in
-   1Password item `llm-gateway` (`7kw3hhk64c5dwsmzgb2yf6usbi`).
-2. Wait for 1Password Connect to sync the Secret in both the `llm-gateway` and
-   `alert-dashboard` namespaces:
+   1Password item `llm-gateway-admin-token`.
+2. Wait for 1Password Connect to sync the Secret in all three namespaces:
 
    ```bash
-   kubectl get onepassworditem -n llm-gateway llm-gateway-1p
-   kubectl get onepassworditem -n alert-dashboard hub-llm-gateway-auth
+   kubectl get onepassworditem -n llm-gateway llm-gateway-llm-gateway-admin-1p
+   kubectl get onepassworditem -n alert-dashboard alert-dashboard-hub-llm-gateway-admin-1p
+   kubectl get onepassworditem -n agents agents-agents-llm-gateway-admin-1p
    ```
 
-3. Restart both Deployments so both sides pick up the new token:
+3. Restart the gateway first, then its readers. `toolkit` reads the token from
+   1Password on each run:
 
    ```bash
    kubectl rollout restart deployment/llm-gateway -n llm-gateway
-   kubectl rollout restart deployment/alert-dashboard -n alert-dashboard
    kubectl rollout status deployment/llm-gateway -n llm-gateway
+   kubectl rollout restart deployment/alert-dashboard -n alert-dashboard
+   kubectl rollout restart deployment/agents -n agents
    kubectl rollout status deployment/alert-dashboard -n alert-dashboard
+   kubectl rollout status deployment/agents -n agents
    ```
 
 4. Open `https://hub.tailnet-1a49.ts.net/llm` and confirm the status chip shows

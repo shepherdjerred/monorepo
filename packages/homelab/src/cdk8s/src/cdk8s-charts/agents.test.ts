@@ -211,3 +211,9 @@ test("admits only the Agents tailnet proxy, Prometheus, Hub, first-party service
     ]),
   );
 });
+
+test("the gateway CA's signing key never reaches the namespace", () => {
+  const manifests = JSON.stringify(createAgentsChart(new App(), true).toJson());
+  expect(manifests).toContain("/items/llm-gateway-admin-token");
+  expect(manifests).not.toContain("7kw3hhk64c5dwsmzgb2yf6usbi");
+});
