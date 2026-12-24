@@ -17,7 +17,7 @@
     "build": "astro check && bun --no-install run tsrs --noEmit && astro build && bun scripts/check-media.ts && bun ../../scripts/checks/check-built-internal-links.ts ts-mc-docs",
     "preview": "astro preview",
     "typecheck": "bun --no-install run tsrs --noEmit",
-    "lint": "astro check && oxlint-run . --max-warnings=0",
+    "lint": "astro check && oxlint-run . --max-warnings=0 && check-architecture",
     "deploy": "bun ../../scripts/release/deploy-site.ts ts-mc-docs",
     "archive": "uv run scripts/world_archive.py",
     "overviews": "uv run scripts/world_overviews.py",
@@ -36,6 +36,7 @@
     "sharp": "^0.35.0"
   },
   "devDependencies": {
+    "@shepherdjerred/architecture": "workspace:*",
     "@shepherdjerred/oxlint-config": "workspace:*",
     "@types/bun": "1.4.5",
     "tsrs": "catalog:",

@@ -11,12 +11,13 @@
     "test:e2e:ci": "bun scripts/run-ci.ts",
     "test:ci": "bun ../../../../scripts/ci/run-ci-test.ts",
     "typecheck": "bun --no-install run tsrs --noEmit",
-    "lint": "oxlint-run -c ../../oxlint.config.ts . --max-warnings=0",
+    "lint": "oxlint-run -c ../../oxlint.config.ts . --max-warnings=0 && check-architecture",
     "format": "bun x --no-install oxfmt --check ."
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "1.65.2",
+    "@shepherdjerred/architecture": "workspace:*",
     "@shepherdjerred/oxlint-config": "workspace:*",
     "@types/bun": "^1.4.5",
     "tsrs": "catalog:",

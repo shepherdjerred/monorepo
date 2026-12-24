@@ -47,10 +47,6 @@
       "reason": "Fails today: 9 no-circular violation(s) to break before opting in."
     },
     {
-      "workspace": "packages/docs/wiki",
-      "reason": "Passes today; opting in is a config add."
-    },
-    {
       "workspace": "packages/dotfiles",
       "reason": "No TypeScript under src/: opting in needs a sourceRoot in architecture.config.ts."
     },
@@ -83,92 +79,36 @@
       "reason": "Fails today: 2 no-circular violation(s) to break before opting in."
     },
     {
-      "workspace": "packages/loaded",
-      "reason": "Passes today; opting in is a config add."
-    },
-    {
-      "workspace": "packages/mail",
-      "reason": "Passes today; opting in is a config add."
-    },
-    {
       "workspace": "packages/ops-clients",
       "reason": "Fails today: 2 no-circular violation(s) to break before opting in."
     },
     {
-      "workspace": "packages/ops-model",
-      "reason": "Passes today; opting in is a config add."
-    },
-    {
       "workspace": "packages/oxlint-config",
-      "reason": "Passes today; opting in is a config add."
+      "reason": "Passes today (63 modules clean), but a devDependency on @shepherdjerred/architecture creates a Turbo task cycle: @shepherdjerred/architecture#build <-> @shepherdjerred/oxlint-config#build."
     },
     {
       "workspace": "packages/pr-fleet-controller/packages/web",
       "reason": "Fails today: 1 no-circular violation(s) to break before opting in."
     },
     {
-      "workspace": "packages/scout-for-lol",
-      "reason": "Passes today; opting in is a config add."
-    },
-    {
-      "workspace": "packages/scout-for-lol/packages/design-audit",
-      "reason": "Passes today; opting in is a config add."
-    },
-    {
       "workspace": "packages/scout-for-lol/packages/design-system",
-      "reason": "Passes today; opting in is a config add."
-    },
-    {
-      "workspace": "packages/scout-for-lol/packages/docs-site",
-      "reason": "Passes today; opting in is a config add."
-    },
-    {
-      "workspace": "packages/sjer.red",
-      "reason": "Passes today; opting in is a config add."
-    },
-    {
-      "workspace": "packages/starlight-karma-bot",
-      "reason": "Passes today; opting in is a config add."
+      "reason": "Fails today: 1 no-circular violation(s) to break before opting in."
     },
     {
       "workspace": "packages/statically-typed",
       "reason": "No TypeScript under src/: opting in needs a sourceRoot in architecture.config.ts."
     },
     {
-      "workspace": "packages/stocks-sjer-red",
-      "reason": "Passes today; opting in is a config add."
-    },
-    {
       "workspace": "packages/storm-account",
       "reason": "Fails today: 1 no-circular violation(s) to break before opting in."
-    },
-    {
-      "workspace": "packages/storm-brain",
-      "reason": "Passes today; opting in is a config add."
-    },
-    {
-      "workspace": "packages/storm-forum",
-      "reason": "Passes today; opting in is a config add."
-    },
-    {
-      "workspace": "packages/storm-livemap",
-      "reason": "Passes today; opting in is a config add."
     },
     {
       "workspace": "packages/storm-stats",
       "reason": "Fails today: 1 no-circular violation(s) to break before opting in."
     },
     {
-      "workspace": "packages/storm-theme",
-      "reason": "Passes today; opting in is a config add."
-    },
-    {
       "workspace": "packages/tasknotes-macos",
       "reason": "No TypeScript under src/: opting in needs a sourceRoot in architecture.config.ts."
-    },
-    {
-      "workspace": "packages/tasknotes-web",
-      "reason": "Passes today; opting in is a config add."
     },
     {
       "workspace": "packages/tasknotes-windows",
@@ -179,36 +119,16 @@
       "reason": "No TypeScript under src/: opting in needs a sourceRoot in architecture.config.ts."
     },
     {
-      "workspace": "packages/test-engine",
-      "reason": "Passes today; opting in is a config add."
-    },
-    {
       "workspace": "packages/the-storm",
       "reason": "No TypeScript under src/: opting in needs a sourceRoot in architecture.config.ts."
-    },
-    {
-      "workspace": "packages/ts-mc-docs",
-      "reason": "Passes today; opting in is a config add."
-    },
-    {
-      "workspace": "packages/version-catalog",
-      "reason": "Passes today; opting in is a config add."
     },
     {
       "workspace": "packages/voice-assistant",
       "reason": "Fails today: 1 no-circular violation(s) to break before opting in."
     },
     {
-      "workspace": "packages/webring",
-      "reason": "Passes today; opting in is a config add."
-    },
-    {
-      "workspace": "packages/windows-cross-compiler",
-      "reason": "Passes today; opting in is a config add."
-    },
-    {
       "workspace": "packages/woodpecker-config-extension",
-      "reason": "Passes today; opting in is a config add."
+      "reason": "Fails today: 3 no-circular violation(s) to break before opting in."
     },
     {
       "workspace": "scripts",

@@ -22,7 +22,7 @@
     "test:browser": "bun --no-install --bun vitest --config vitest.browser.config.ts run",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts",
     "typecheck": "bunx --no-install @typescript/native --noEmit",
-    "lint": "oxlint-run . --max-warnings=0"
+    "lint": "oxlint-run . --max-warnings=0 && check-architecture"
   },
   "dependencies": {
     "@prisma/adapter-pg": "catalog:",
@@ -48,6 +48,7 @@
   "devDependencies": {
     "@shepherdjerred/console-ui": "workspace:*",
     "@shepherdjerred/ops-model": "workspace:*",
+    "@shepherdjerred/architecture": "workspace:*",
     "@shepherdjerred/oxlint-config": "workspace:*",
     "@shepherdjerred/test-postgres": "workspace:*",
     "@types/bun": "1.4.5",
