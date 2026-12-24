@@ -59,6 +59,7 @@ function createHarness(hooks: {
         ]),
       startRun,
       deliverGuidance: () => Promise.resolve({ delivered: true, error: null }),
+      stopRun: () => Promise.resolve({ ok: true, error: null }),
     },
     quotas: {
       listQuotas: async () => {
@@ -115,6 +116,7 @@ describe("dispatch tick against concurrent cancellation", () => {
     expect(startRun).toHaveBeenCalledTimes(1);
     expect(result.dispatched).toEqual([]);
     expect(result.errors.join(" ")).toContain("karpathy/t1");
+    expect(result.errors.join(" ")).toContain("was stopped");
     expect(await store.getById(assignment.id)).toMatchObject({
       status: "cancelled",
       sessionRef: "karpathy/t1",

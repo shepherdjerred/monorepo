@@ -224,6 +224,7 @@ describe("HerdrExecutionRuntime startRun, guidance, and takeOver", () => {
     expect(result.error).toBe("branch already exists");
     expect(capturedArgv[7]).toBe("pwsh");
     expect(capturedArgv[11]).toContain(String.raw`bin\herdr-new-worktree.ts`);
+    expect(capturedArgv[11]).not.toMatch(/;\s*else\b/u);
     const decoded = decodeBase64Json(
       /FromBase64String\('([A-Za-z0-9+/=]+)'\)/u,
       capturedArgv[11] ?? "",
@@ -289,11 +290,72 @@ describe("HerdrExecutionRuntime startRun, guidance, and takeOver", () => {
       noop.deliverGuidance(),
       noop.takeOver(),
     ]);
+    const stop = await noop.stopRun();
+    expect(stop.ok).toBe(false);
     expect([probe[0]?.reachable, start.ok, guide.delivered, over.ok]).toEqual([
       false,
       false,
       false,
       false,
     ]);
+  });
+});
+
+const interruptReply = (outcome: string) => ({
+  exitCode: 0,
+  stdout: JSON.stringify({ key: "esc", outcome }),
+});
+
+describe("HerdrExecutionRuntime.stopRun", () => {
+  test("trusts the reported outcome, not the exit code", async () => {
+    const calls: (readonly string[])[] = [];
+    const replies: { exitCode: number; stdout: string }[] = [];
+    const runtime = new HerdrExecutionRuntime({
+      runner: (argv) => {
+        calls.push(argv);
+        const reply = replies.shift() ?? { exitCode: 0, stdout: "" };
+        return Promise.resolve({ ...reply, stderr: "not connected" });
+      },
+    });
+    const stopWith = async (...next: typeof replies) => {
+      calls.length = 0;
+      replies.splice(0, replies.length, ...next);
+      const result = await runtime.stopRun({
+        worker: MAC_WORKER,
+        sessionRef: "t12",
+      });
+      return { ...result, presses: calls.length };
+    };
+
+    expect(await stopWith(interruptReply("stopped"))).toEqual({
+      ok: true,
+      error: null,
+      presses: 1,
+    });
+    expect(calls[0]?.join(" ")).toBe(
+      "hc interrupt --json --timeout 2 karpathy/t12",
+    );
+    expect(
+      await stopWith(
+        interruptReply("still_working"),
+        interruptReply("stopped"),
+      ),
+    ).toEqual({ ok: true, error: null, presses: 2 });
+    expect(
+      await stopWith(
+        interruptReply("still_working"),
+        interruptReply("still_working"),
+      ),
+    ).toEqual({
+      ok: false,
+      error: "hc interrupt reported still_working",
+      presses: 2,
+    });
+    expect(await stopWith(interruptReply("unknown"))).toMatchObject({
+      ok: false,
+      presses: 1,
+    });
+    const offline = await stopWith({ exitCode: 5, stdout: "" });
+    expect(offline.error).toContain("not connected");
   });
 });

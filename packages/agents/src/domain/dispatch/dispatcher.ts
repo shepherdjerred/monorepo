@@ -167,7 +167,42 @@ export class DispatchController {
     if (cancelled === null) {
       return { cancelled: false, assignment: toPublicAssignment(target) };
     }
-    return { cancelled: true, assignment: toPublicAssignment(cancelled) };
+    // A pr_ready run has finished; its session may be in use for something else.
+    const stopError =
+      target.status === "pr_ready" ? null : await this.stopSession(cancelled);
+    if (stopError === null) {
+      return { cancelled: true, assignment: toPublicAssignment(cancelled) };
+    }
+    const noted = await this.assignments.update(
+      cancelled.id,
+      {
+        expectedStatus: "cancelled",
+        lastError: `${cancelled.lastError ?? "cancelled"} (session ${cancelled.sessionRef ?? "unknown"} may still be running: ${stopError})`,
+      },
+      this.now(),
+    );
+    return {
+      cancelled: true,
+      assignment: toPublicAssignment(noted ?? cancelled),
+    };
+  }
+
+  /** Returns why the session could not be stopped, or null when nothing is left running. */
+  private async stopSession(
+    assignment: StoredAssignment,
+  ): Promise<string | null> {
+    if (assignment.workerMachine === null || assignment.sessionRef === null) {
+      return null;
+    }
+    const worker = this.findWorker(assignment.workerMachine);
+    if (worker === undefined) {
+      return `worker not configured: ${assignment.workerMachine}`;
+    }
+    const stopped = await this.runtime.stopRun({
+      worker,
+      sessionRef: assignment.sessionRef,
+    });
+    return stopped.ok ? null : (stopped.error ?? "stop failed");
   }
 
   async deliverGuidance(

@@ -151,8 +151,15 @@ async function dispatchSingleQueued(params: {
 
   replaceActiveAssignment(params.activeAssignments, assignment.id, running);
   if (running === null) {
-    // Cancelled while the session was starting. The runtime cannot stop it, so
-    // keep its location on the row and report it instead of losing track of it.
+    // Cancelled while the session was starting. Stop it, and keep its location
+    // on the row because the session itself stays open.
+    const stopped =
+      started.sessionRef === null
+        ? { ok: false, error: "no session reference" }
+        : await runtime.stopRun({ worker, sessionRef: started.sessionRef });
+    const outcome = stopped.ok
+      ? "was stopped"
+      : `may still be running: ${stopped.error ?? "stop failed"}`;
     await assignments.update(
       assignment.id,
       {
@@ -164,7 +171,7 @@ async function dispatchSingleQueued(params: {
       now,
     );
     params.errors.push(
-      `${assignment.issueIdentifier}: assignment changed while starting; session ${started.sessionRef ?? "unknown"} on ${worker.id} is untracked`,
+      `${assignment.issueIdentifier}: assignment changed while starting; session ${started.sessionRef ?? "unknown"} on ${worker.id} ${outcome}`,
     );
     return false;
   }

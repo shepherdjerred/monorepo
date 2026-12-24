@@ -88,6 +88,9 @@ export type TakeOverResult = {
   readonly error: string | null;
 };
 
+export type StopRunInput = TakeOverInput;
+export type StopRunResult = TakeOverResult;
+
 export type ExecutionRuntime = {
   readonly kind: string;
   readonly probeWorkers: (
@@ -97,5 +100,7 @@ export type ExecutionRuntime = {
   readonly deliverGuidance: (
     input: DeliverGuidanceInput,
   ) => Promise<DeliverGuidanceResult>;
+  /** Stops the agent's current turn and leaves its session open. */
+  readonly stopRun: (input: StopRunInput) => Promise<StopRunResult>;
   readonly takeOver?: (input: TakeOverInput) => Promise<TakeOverResult>;
 };
