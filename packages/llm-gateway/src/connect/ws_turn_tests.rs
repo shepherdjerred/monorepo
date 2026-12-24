@@ -131,3 +131,31 @@ async fn each_turn_of_a_long_session_is_recorded_once() -> TestResult {
     assert!(turns.iter().all(|t| t.ttft_ms.is_some()));
     Ok(())
 }
+
+#[tokio::test]
+async fn a_turn_that_ends_early_is_recorded_when_it_used_tokens_and_never_leaks() -> TestResult {
+    let request = |model: &str| {
+        format!(r#"{{"type":"response.create","model":"{model}","input":"{model}"}}"#)
+    };
+    let mock = codex_session(
+        vec![
+            request("gpt-a"),
+            request("gpt-b"),
+            r#"{"type":"response.create"}"#.to_owned(),
+        ],
+        vec![
+            vec![completed(7).replace("response.completed", "response.incomplete")],
+            vec![r#"{"type":"response.failed","response":{"error":{},"usage":null}}"#.to_owned()],
+            vec![completed(9)],
+        ],
+    )
+    .await?;
+    let turns = mock.turns.lock().await;
+    let seen: Vec<_> = turns
+        .iter()
+        .map(|t| (t.model.as_str(), t.usage.output_tokens))
+        .collect();
+    // The third request names no model, so its model comes from its own response.
+    assert_eq!(seen, [("gpt-a", 7), ("gpt-5.3-codex", 9)]);
+    Ok(())
+}

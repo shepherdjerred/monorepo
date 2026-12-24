@@ -141,6 +141,7 @@ async fn archive_turn_redacts_and_gzips_when_s3_disabled() -> Result<(), Box<dyn
         complimentary_discount_usd: 0.0,
         cost_basis: None,
         cost_basis_model: None,
+        tier_rate_missing: false,
         request_headers: req_headers,
         response_headers: HashMap::new(),
         request_body: json!({

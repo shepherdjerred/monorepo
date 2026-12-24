@@ -212,6 +212,9 @@ pub struct CapturedTurn {
     pub cost_basis: Option<CostBasis>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cost_basis_model: Option<String>,
+    /// The price ignores a service tier the catalog has no multiplier for.
+    #[serde(skip)]
+    pub tier_rate_missing: bool,
     pub request_headers: HashMap<String, String>,
     pub response_headers: HashMap<String, String>,
     pub request_body: serde_json::Value,

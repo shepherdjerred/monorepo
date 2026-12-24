@@ -248,7 +248,7 @@ talking to `llm-gateway`'s admin API, Tempo, and `s3://llm-archive`:
 
 Prometheus metrics use strictly bounded labels (`provider`, `model`,
 `billing_mode`, `caller`, `status`, `token_type`, `host`, `window_id`,
-`reason`, `period`). `model` and `caller` each keep 256 distinct values per
+`reason`, `period`, `tier`). `model`, `caller` and `tier` each keep 256 distinct values per
 process and report the rest as `other`. Trace IDs, session IDs, user IDs, prompts, and responses never
 become labels.
 
@@ -268,6 +268,8 @@ become labels.
 - `gateway_llm_ttft_seconds` — streamed responses only
 - `gateway_llm_unpriced_requests_total` — requests that should have a cost and
   have none
+- `gateway_llm_tier_rate_missing_total` — requests priced at the standard rate
+  because the catalog has no multiplier for their service tier
 - `gateway_antigravity_quota_responses_total`
 
 Runtime and native SDK callers also expose `llm_requests_total`,

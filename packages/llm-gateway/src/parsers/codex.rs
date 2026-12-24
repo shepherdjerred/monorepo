@@ -53,7 +53,7 @@ pub fn parse_ws(exchange: &WsExchange<'_>) -> ParsedExchange {
                     parsed.quotas.push(snapshot);
                 }
             }
-            "response.completed" | "response.done" => {
+            "response.completed" | "response.done" | "response.incomplete" | "response.failed" => {
                 if let Some(resp) = json.get("response") {
                     if let Some(m) = resp.get("model").and_then(|v| v.as_str()) {
                         response_model = Some(m.to_owned());
@@ -134,7 +134,12 @@ pub fn parse_http(exchange: &HttpExchange<'_>) -> ParsedExchange {
                         parsed.quotas.push(q);
                     }
                 }
-                Some("response.completed" | "response.done") => {
+                Some(
+                    "response.completed"
+                    | "response.done"
+                    | "response.incomplete"
+                    | "response.failed",
+                ) => {
                     if let Some(resp) = payload.get("response") {
                         if let Some(m) = resp.get("model").and_then(|v| v.as_str()) {
                             response_model = Some(m.to_owned());

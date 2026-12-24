@@ -138,6 +138,7 @@ fn prepare_row(
             usd,
             basis: CostBasis::Recorded,
             basis_model: None,
+            tier_rate_missing: false,
         }),
         None if billing_mode == BillingMode::Subscription => match provider {
             RecordedProvider::Active(active) => {

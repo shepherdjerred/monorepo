@@ -423,6 +423,7 @@ pub(crate) fn build_subscription_turn(input: SubscriptionTurnInput<'_>) -> Captu
         complimentary_discount_usd: 0.0,
         cost_basis: None,
         cost_basis_model: None,
+        tier_rate_missing: false,
         request_headers: sanitize_headers(input.request_headers),
         response_headers: sanitize_headers(input.response_headers),
         request_body: input.request_body,

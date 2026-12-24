@@ -54,7 +54,10 @@ fn loads_monorepo_catalog_and_computes_cost() -> Result<(), GatewayError> {
             .compute_cost_usd("gpt-6-astra", &flex, now)
             .is_some_and(|c| (c - 0.5).abs() < 1e-12)
     );
-    assert_eq!(catalog.compute_cost_usd("gpt-6.3-astra", &flex, now), None);
+    let untiered = catalog
+        .price_usage("gpt-6.3-astra", &flex, now)
+        .ok_or_else(|| GatewayError::Internal("missing standard price".to_owned()))?;
+    assert!(untiered.tier_rate_missing && (untiered.usd - 0.8).abs() < 1e-12);
     assert!(matches!(
         catalog.get("whisper-large-v3").map(|e| &e.pricing),
         Some(ModelPricing::AudioDuration(AudioDurationPricing { per_hour_usd, min_billable_seconds: Some(10.0) }))

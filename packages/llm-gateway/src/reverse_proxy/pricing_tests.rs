@@ -80,6 +80,56 @@ async fn complimentary_tier_costs_nothing_and_keeps_its_catalog_price() -> TestR
     Ok(())
 }
 
+/// A gateway whose upstream answers in `tier`, for a model priced for flex but not for priority.
+async fn tiered_gateway(tier: &'static str) -> Result<Gateway, Box<dyn std::error::Error>> {
+    let app = Router::new().route(
+        "/v1/responses",
+        post(move || async move {
+            axum::Json(json!({"model": "m", "service_tier": tier,
+                "usage": {"input_tokens": 1000, "output_tokens": 100, "total_tokens": 1100}}))
+        }),
+    );
+    let catalog = ModelCatalog::from_json_str(
+        &json!({"m": {"id": "m", "provider": "openai", "displayName": "M", "status": "current",
+            "pricing": {"modality": "text", "input": 10.0, "output": 100.0,
+                "serviceTierMultipliers": {"flex": 0.5}}}})
+        .to_string(),
+    )?;
+    Gateway::start_with_catalog(app, catalog).await
+}
+
+#[tokio::test]
+async fn a_tier_without_a_multiplier_is_priced_at_the_standard_rate() -> TestResult {
+    for (tier, cost) in [("flex", 0.01), ("priority", 0.02), ("standard", 0.02)] {
+        let gw = tiered_gateway(tier).await?;
+        gw.post_json("/openai/v1/responses", &json!({"model": "m"}))
+            .await?;
+        let event = gw.spend().await?;
+        assert!((event.cost_usd - cost).abs() < 1e-12, "{tier}");
+        assert_eq!(event.cost_basis, Some(CostBasis::Catalog), "{tier}");
+        assert_eq!(event.usage.service_tier.as_deref(), Some(tier));
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_tier_without_a_multiplier_still_consumes_budget() -> TestResult {
+    let gw = tiered_gateway("priority").await?;
+    gw.set_daily_budget(0.015).await?;
+    let body = br#"{"model":"m"}"#;
+    let first = gw
+        .post("/openai/v1/responses", "application/json", body.to_vec())
+        .await?;
+    assert_eq!(first.status(), StatusCode::OK);
+    let _ = first.bytes().await?;
+    let _ = gw.spend().await?;
+    let second = gw
+        .post("/openai/v1/responses", "application/json", body.to_vec())
+        .await?;
+    assert_eq!(second.status(), StatusCode::TOO_MANY_REQUESTS);
+    Ok(())
+}
+
 /// A catalog with one model of each audio modality, priced as the published models are.
 fn audio_catalog() -> Result<ModelCatalog, GatewayError> {
     let entry = |id: &str, pricing: Value| {

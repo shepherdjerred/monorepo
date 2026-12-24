@@ -16,6 +16,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::any;
 use capture::{TeeCapture, TeeStream};
 use chrono::{DateTime, Utc};
+use google_path::{extract_google_path_model, rewrite_google_path_model};
 use inbound::InboundBody;
 use observer::ResponseObserver;
 use operation::Operation;
@@ -29,6 +30,7 @@ use uuid::Uuid;
 
 mod audio_length;
 mod capture;
+mod google_path;
 mod inbound;
 mod json_scan;
 mod multipart;
@@ -203,23 +205,27 @@ async fn handle_proxy(
         Ok(inbound) => inbound,
         Err(err) => return error_response(&err),
     };
-    let requested_model = inbound.model().map(str::to_owned).or_else(|| {
-        (route_provider == Provider::Google)
-            .then(|| extract_google_path_model(&rest))
-            .flatten()
-    });
+    let named = inbound.model().map(str::to_owned);
+    // `models/x:verb` runs x, whatever the body says.
+    let requested_model =
+        if route_provider == Provider::Google && (rest.contains(':') || named.is_none()) {
+            extract_google_path_model(&rest)
+        } else {
+            named
+        };
     let operation = Operation::infer(&parts.method, &rest);
+    let runs_model = operation.runs_model(&parts.method, &rest);
     let rejections = RejectionRecorder {
         telemetry: state.telemetry.as_ref(),
         caller: &caller.caller,
         provider: route_provider,
     };
-    if !key.allowed_models.is_empty() && inbound.hides_model(operation) {
+    if !key.allowed_models.is_empty() && runs_model && requested_model.is_none() {
         return rejections
             .refuse(PolicyRejection::new(
                 RejectionReason::ModelDenied,
                 GatewayError::Forbidden(format!(
-                    "virtual key '{}' is limited to certain models and this form names none",
+                    "virtual key '{}' is limited to certain models and this request names none",
                     key.name
                 )),
             ))
@@ -347,7 +353,7 @@ async fn handle_proxy(
         provider: target_provider,
         model: effective_model,
         operation,
-        runs_model: operation.runs_model(&parts.method),
+        runs_model,
         endpoint: format!("/{}/{}", route_provider.as_str(), rest),
         status_code: status.as_u16(),
         started_at,
@@ -402,7 +408,12 @@ async fn finalize_http_turn(ctx: FinalizeContext, capture: TeeCapture) {
 
     let response_body =
         capture.archived_body(ctx.content_type.as_deref(), ctx.content_encoding.as_deref());
-    let mut usage = capture.facts.usage;
+    // A stored response comes back with the usage its creation was already charged for.
+    let mut usage = if ctx.runs_model {
+        capture.facts.usage
+    } else {
+        NormalizedUsage::default()
+    };
     // A provider does not charge for what it refused.
     if ctx.status_code < 400 {
         let submitted = ctx.submitted_usage;
@@ -422,7 +433,8 @@ async fn finalize_http_turn(ctx: FinalizeContext, capture: TeeCapture) {
     let price = ctx
         .catalog
         .price_usage(model_for_cost, &billed, ended_at)
-        .or_else(|| ctx.catalog.price_usage(&ctx.model, &billed, ended_at));
+        .or_else(|| ctx.catalog.price_usage(&ctx.model, &billed, ended_at))
+        .filter(|_| ctx.runs_model);
     let failed = ctx.status_code >= 400 && !usage.has_priceable_usage();
     let unpriced_basis = if failed || !ctx.runs_model {
         CostBasis::NotApplicable
@@ -449,6 +461,7 @@ async fn finalize_http_turn(ctx: FinalizeContext, capture: TeeCapture) {
         complimentary_discount_usd: 0.0,
         cost_basis: Some(unpriced_basis),
         cost_basis_model: None,
+        tier_rate_missing: false,
         request_headers: ctx.request_headers,
         response_headers: ctx.response_headers,
         request_body: ctx.request_body,
@@ -497,29 +510,6 @@ async fn record_api_turn(
         tracing::error!(error = %err, operation = %turn.operation, "failed to record spend event");
     }
     telemetry.record_turn(turn).await;
-}
-
-fn extract_google_path_model(rest: &str) -> Option<String> {
-    let idx = rest.find("models/")?;
-    let after = &rest[idx + "models/".len()..];
-    let model = after.split(':').next()?.trim();
-    if model.is_empty() {
-        None
-    } else {
-        Some(model.to_owned())
-    }
-}
-
-fn rewrite_google_path_model(rest: &str, new_model: &str) -> String {
-    let Some(idx) = rest.find("models/") else {
-        return rest.to_owned();
-    };
-    let prefix = &rest[..idx + "models/".len()];
-    let after = &rest[idx + "models/".len()..];
-    match after.find(':') {
-        Some(colon) => format!("{prefix}{new_model}{}", &after[colon..]),
-        None => format!("{prefix}{new_model}"),
-    }
 }
 
 fn resolve_upstream_key(config: &GatewayConfig, provider: Provider) -> Result<&str, GatewayError> {
@@ -748,6 +738,8 @@ pub fn error_response(err: &GatewayError) -> Response {
     (status, axum::Json(body)).into_response()
 }
 
+#[cfg(test)]
+mod access_tests;
 #[cfg(all(test, feature = "postgres-tests"))]
 mod batch_tests;
 #[cfg(test)]

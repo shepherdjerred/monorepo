@@ -79,6 +79,15 @@ impl WsTurn {
         match probe.kind.as_str()? {
             "codex.rate_limits" | "rate_limits.updated" => Some(ServerSignal::RateLimits),
             "response.completed" | "response.done" => Some(ServerSignal::Completed),
+            // These end a turn too, but only some of them used tokens.
+            "response.incomplete" | "response.failed" => {
+                let used_tokens = serde_json::from_str::<Value>(text)
+                    .is_ok_and(|v| v.pointer("/response/usage").is_some_and(Value::is_object));
+                if !used_tokens {
+                    *self = Self::new(at);
+                }
+                used_tokens.then_some(ServerSignal::Completed)
+            }
             kind => {
                 if kind.ends_with(".delta") {
                     self.first_output_at.get_or_insert(at);

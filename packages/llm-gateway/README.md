@@ -26,8 +26,14 @@ provider is rejected with `400`.
 Audio and image uploads name their model inside a `multipart/form-data` body.
 The gateway reads that field so ACLs, aliases and kill switches apply, and
 forwards every other byte unchanged. A form with two `model` fields is rejected
-with `400`. A key limited to certain models is refused with `403` when an audio
-or image form has no readable model.
+with `400`.
+
+A key limited to certain models is refused with `403` when a request that would
+run a model has no readable `model`: a missing field, a body the gateway cannot
+parse, a Responses call that names only a stored `prompt`, or an OpenAI batch,
+whose models are inside a file. An endpoint the gateway does not know is treated
+as running a model. Listing, retrieving, cancelling, file uploads and token
+counting stay available.
 
 ### What is recorded from a response
 
@@ -35,6 +41,13 @@ Usage, model, service tier and time to first token are read from the whole
 response as it streams, with fixed memory per connection. Archiving is separate
 and keeps the first 2 MiB. A Codex WebSocket turn is recorded from its request
 and final event, however many frames are in between.
+
+Only a request that runs a model creates spend. Retrieving or cancelling a
+stored response returns the usage its creation was charged for, so those are
+recorded with no usage and basis `not_applicable`. This leaves a gap for OpenAI
+background responses (`background: true`) and OpenAI batches: the creating
+request returns no usage and is `unknown`, and the later retrieval is not
+charged. Nothing in this repository uses either through the gateway.
 
 ## Admin API
 
@@ -166,6 +179,12 @@ by token is `unknown` unless the client streams events. OpenAI marks traffic it
 did not charge for with the `incentivized-tier` service tier: `cost_usd` excludes
 its tokens, `gross_catalog_cost_usd` keeps the catalog price, and
 `complimentary_discount_usd` is the difference.
+
+A service tier with no multiplier in the catalog is priced at the standard rate,
+so it still counts against budgets. The gateway logs a warning and increments
+`gateway_llm_tier_rate_missing_total`, and `service_tier` keeps the tier it saw.
+Cost is understated for `priority` and overstated for `flex` until the catalog
+has the multiplier.
 
 Muse Code's `muse-wonder-1.0-contributor` gets an API-equivalent estimate from
 the Standard `muse-wonder-1.0` rates. Meta publishes $4 per million uncached

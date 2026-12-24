@@ -155,6 +155,7 @@ async fn bridge_realtime_websocket(
 
     let mut total_usage = NormalizedUsage::default();
     let mut response_model: Option<String> = None;
+    let mut unpriced_basis = CostBasis::NotApplicable;
 
     loop {
         tokio::select! {
@@ -180,6 +181,9 @@ async fn bridge_realtime_websocket(
                                 response_model = Some(m.to_owned());
                             }
                             if val.get("type").and_then(Value::as_str) == Some("response.done") {
+                                if val.pointer("/response/status").and_then(Value::as_str) == Some("completed") {
+                                    unpriced_basis = CostBasis::Unknown;
+                                }
                                 let mut turn_usage = NormalizedUsage::default();
                                 extract_usage_from_value(&mut turn_usage, &val);
                                 accumulate_usage(&mut total_usage, &turn_usage);
@@ -204,6 +208,9 @@ async fn bridge_realtime_websocket(
         .catalog
         .price_usage(model_for_cost, &total_usage, ended_at)
         .or_else(|| state.catalog.price_usage(&model, &total_usage, ended_at));
+    if total_usage.has_priceable_usage() {
+        unpriced_basis = CostBasis::Unknown;
+    }
     let mut turn = CapturedTurn {
         trace_id,
         span_id,
@@ -222,8 +229,9 @@ async fn bridge_realtime_websocket(
         catalog_cost_usd: None,
         gross_catalog_cost_usd: None,
         complimentary_discount_usd: 0.0,
-        cost_basis: Some(CostBasis::Unknown),
+        cost_basis: Some(unpriced_basis),
         cost_basis_model: None,
+        tier_rate_missing: false,
         request_headers,
         response_headers: HashMap::new(),
         request_body: Value::Null,
