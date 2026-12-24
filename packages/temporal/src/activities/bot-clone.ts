@@ -1,5 +1,6 @@
 import { mkdtemp, readdir, rm } from "node:fs/promises";
 import path from "node:path";
+import { isTransientCommandError } from "./command-failure.ts";
 import { runCommand } from "./data-dragon/data-dragon-shell.ts";
 
 export type BotCloneCommandRunner = typeof runCommand;
@@ -27,32 +28,12 @@ export const BOT_CLONE_TEMP_DIR_PREFIXES = [
   "git-backup-bundle-",
 ] as const;
 
-// Mirrors scripts/lib/transient.ts's TRANSIENT_ERROR_PATTERN, kept in sync by
-// hand: that package (@shepherdjerred/root-scripts) has no `exports` map and
-// isn't set up as a cross-package library (its own doc comment scopes it to
-// CI-script exit-code semantics), so this duplicates the minimal classifier
-// rather than reshaping that package's boundary. A `registry.npmjs.org`
-// tarball-extraction blip during
-// rootInstallWithoutHooks forced Temporal's full 5-minute-backoff activity
-// retry, redoing the whole clone+build+asset-download pipeline for one
-// flaky install.
-const TRANSIENT_INSTALL_ERROR_PATTERN =
-  /\bHTTP(?:\/\d(?:\.\d)?)?\s+5\d\d\b|ECONNRESET|ECONNREFUSED|EAI_AGAIN|ETIMEDOUT|connection reset|connection refused|temporary failure in name resolution|Fail extracting tarball|failed to download/i;
-
-export function isTransientInstallError(error: unknown): boolean {
-  const text =
-    error instanceof Error
-      ? `${error.message}\n${error.stack ?? ""}`
-      : String(error);
-  return TRANSIENT_INSTALL_ERROR_PATTERN.test(text);
-}
-
 /**
  * Retries `attempt` a few times on a transient-looking failure with a short
  * fixed delay, so a registry blip costs seconds instead of falling through to
  * Temporal's much coarser 5-minute activity-level retry (which redoes the
  * entire clone + build + asset-download pipeline). Non-transient errors
- * (a genuinely broken lockfile, a real config error) still fail immediately.
+ * (a genuinely broken lockfile, a full disk) still fail immediately.
  * Exported so tests can override `delaySeconds` to 0 and avoid real sleeps.
  */
 export async function withInstallRetry(
@@ -65,7 +46,7 @@ export async function withInstallRetry(
       await attempt();
       return;
     } catch (error) {
-      if (i === maxAttempts || !isTransientInstallError(error)) {
+      if (i === maxAttempts || !isTransientCommandError(error)) {
         throw error;
       }
       console.warn(

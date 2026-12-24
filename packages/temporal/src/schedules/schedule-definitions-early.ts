@@ -328,7 +328,8 @@ export const EARLY_SCHEDULES = schedulesInNamespace("prod", [
     taskQueue: TASK_QUEUES.WORKFLOWS,
     overlap: ScheduleOverlapPolicy.SKIP,
     // A bundle and its single-candidate retry can each use two one-hour
-    // Activities. Admission and publication each have six minutes.
+    // Activities, retries after a lost worker included. Admission and
+    // publication each have six minutes.
     workflowExecutionTimeout: "255 minutes",
     initialPauseNote:
       "Requires local bundle preview, one live exact-head Woodpecker receipt, and duplicate-run readback",

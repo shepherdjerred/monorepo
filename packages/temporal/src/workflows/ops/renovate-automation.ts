@@ -51,6 +51,13 @@ const { prepareIsolatedRenovateDispatch, finishIsolatedRenovateDispatch } =
     heartbeatTimeout: "1 minute",
     retry: { maximumAttempts: 1 },
   });
+// Both Activities mark their own failures non-retryable, so these policies
+// apply only to a worker shutdown or a missed heartbeat. scheduleToCloseTimeout
+// bounds all attempts together, which keeps the schedule's Workflow budget.
+//
+// A second proposal repeats the model turn, so it gets one retry. A second
+// verification observes the Job already running, so it can survive several
+// redeploys. The Job's own 45-minute deadline starts with the first attempt.
 const { proposeRenovateBundle } = proxyActivities<
   typeof renovateProposalActivities
 >({
@@ -58,7 +65,7 @@ const { proposeRenovateBundle } = proxyActivities<
   scheduleToCloseTimeout: "1 hour",
   startToCloseTimeout: "55 minutes",
   heartbeatTimeout: "1 minute",
-  retry: { maximumAttempts: 1 },
+  retry: { maximumAttempts: 2, initialInterval: "10 seconds" },
 });
 const { verifyRenovateProposal } = proxyActivities<
   typeof renovateVerificationActivities
@@ -67,7 +74,11 @@ const { verifyRenovateProposal } = proxyActivities<
   scheduleToCloseTimeout: "1 hour",
   startToCloseTimeout: "55 minutes",
   heartbeatTimeout: "1 minute",
-  retry: { maximumAttempts: 1 },
+  retry: {
+    maximumAttempts: 5,
+    initialInterval: "10 seconds",
+    maximumInterval: "1 minute",
+  },
 });
 
 export async function runDailyRenovateRanking() {

@@ -5,6 +5,7 @@ import {
   RENOVATE_VERIFICATION_CONTROLLER_ACCOUNT,
   RENOVATE_VERIFICATION_IMAGE_PATTERN,
 } from "homelab/src/renovate-verification-policy.ts";
+import { retryOnlyWhenInterrupted } from "#activities/renovate/retry/interruption.ts";
 import {
   RenovateVerificationJobIdentitySchema,
   type RenovateVerificationRequest,
@@ -62,23 +63,26 @@ export const renovateVerificationActivities = {
         "Native Renovate verification requires a Workflow execution.",
       );
     const heartbeatDetails: unknown = context.info.heartbeatDetails;
-    const runnerImage = await runningControllerImage();
     const priorJob =
       RenovateVerificationJobIdentitySchema.safeParse(heartbeatDetails);
-    return await runRenovateVerificationJob(
-      { ...input, version: 1, runnerImage },
-      {
-        operationId: `${workflowExecution.runId}:${activityId}`,
-        signal: context.cancellationSignal,
-        ...(priorJob.success ? { priorJob: priorJob.data } : {}),
-        heartbeat: (job) => {
-          context.heartbeat(job);
+    // Retries keep the Activity ID, so they resolve to the same Job name and
+    // observe the Job an interrupted attempt left running.
+    return await retryOnlyWhenInterrupted(async () =>
+      runRenovateVerificationJob(
+        { ...input, version: 1, runnerImage: await runningControllerImage() },
+        {
+          operationId: `${workflowExecution.runId}:${activityId}`,
+          signal: context.cancellationSignal,
+          ...(priorJob.success ? { priorJob: priorJob.data } : {}),
+          heartbeat: (job) => {
+            context.heartbeat(job);
+          },
+          onSubmitted: (job) => {
+            context.heartbeat(job);
+            return Promise.resolve();
+          },
         },
-        onSubmitted: (job) => {
-          context.heartbeat(job);
-          return Promise.resolve();
-        },
-      },
+      ),
     );
   },
 };

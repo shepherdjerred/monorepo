@@ -468,6 +468,63 @@ describe("Renovate native verification receipt", () => {
   });
 });
 
+describe("Renovate native verification after a worker redeploy", () => {
+  const redeployed = {
+    ...request,
+    runnerImage: runnerImage.replace("c".repeat(64), "9".repeat(64)),
+  };
+
+  test.each(["with", "without"])(
+    "observes the running Job %s its recorded identity",
+    async (recorded) => {
+      const { clients, runtime } = fixture();
+      const existing = savedJob(
+        renovateVerificationJobManifest(request, operationId),
+      );
+      await clients.jobs.createNamespacedJob({ body: existing });
+      const heartbeat = vi.fn();
+      await expect(
+        runRenovateVerificationJob(
+          redeployed,
+          {
+            ...runtime,
+            heartbeat,
+            ...(recorded === "with"
+              ? { priorJob: verificationJobIdentity(existing) }
+              : {}),
+          },
+          clients,
+        ),
+      ).resolves.toEqual(receipt);
+      expect(clients.jobs.createNamespacedJob).toHaveBeenCalledTimes(1);
+      expect(heartbeat).toHaveBeenCalledWith(verificationJobIdentity(existing));
+      expect(
+        clients.core.createNamespacedConfigMap.mock.calls[0]?.[0].body.data,
+      ).toEqual({ "request.json": JSON.stringify(request) });
+    },
+  );
+
+  test.each([
+    [
+      "an unpinned image",
+      { ...request, runnerImage: "docker.io/shepherdjerred/temporal-worker:x" },
+    ],
+    [
+      "another request",
+      { ...request, changedFiles: [packageFile, "packages/other.json"] },
+    ],
+  ])("refuses an existing Job for %s", async (_reason, other) => {
+    const { clients, runtime } = fixture();
+    await clients.jobs.createNamespacedJob({
+      body: renovateVerificationJobManifest(other, operationId),
+    });
+    await expect(
+      runRenovateVerificationJob(redeployed, runtime, clients),
+    ).rejects.toMatchObject({ code: "identity" });
+    expect(clients.core.createNamespacedConfigMap).not.toHaveBeenCalled();
+  });
+});
+
 describe("Renovate native verification Job identity", () => {
   test("refuses an existing Job whose security policy differs from the request", async () => {
     const { clients, runtime } = fixture();

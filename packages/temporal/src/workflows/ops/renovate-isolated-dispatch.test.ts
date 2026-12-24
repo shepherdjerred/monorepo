@@ -1,4 +1,5 @@
 import { TestWorkflowEnvironment } from "@temporalio/testing";
+import { ApplicationFailure } from "@temporalio/common";
 import { Worker } from "@temporalio/worker";
 import { expect, test, vi } from "vitest";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
@@ -61,7 +62,9 @@ test("retries a failing group with the highest-ranked candidate and publishes on
       activities: {
         verifyRenovateProposal(input: { candidateIds: string[] }) {
           if (input.candidateIds.length > 1)
-            throw new Error("Affected group checks failed.");
+            throw ApplicationFailure.nonRetryable(
+              "Affected group checks failed.",
+            );
           expect(input).toEqual({
             baseSha,
             patch: solo.patch,

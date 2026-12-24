@@ -27,6 +27,7 @@ import {
   jobMatches,
   renovateVerificationConfigMap,
   renovateVerificationJobManifest,
+  requestForExistingJob,
   verificationJobIdentity,
   verificationPodMatches,
 } from "./job-manifest.ts";
@@ -318,12 +319,12 @@ export async function runRenovateVerificationJob(
   runtime: RenovateVerificationJobRuntime,
   clients: RenovateVerificationJobClients = clientsFromCluster(),
 ): Promise<RenovateVerificationReceipt> {
-  const request = RenovateVerificationRequestSchema.parse(raw);
-  const expectedJob = renovateVerificationJobManifest(
-    request,
+  const submission = RenovateVerificationRequestSchema.parse(raw);
+  const newJob = renovateVerificationJobManifest(
+    submission,
     runtime.operationId,
   );
-  const name = z.string().parse(expectedJob.metadata?.name);
+  const name = z.string().parse(newJob.metadata?.name);
   const { signal } = runtime;
   const prior =
     runtime.priorJob === undefined
@@ -339,10 +340,15 @@ export async function runRenovateVerificationJob(
     const job = await getOrCreate({
       read: () => clients.jobs.readNamespacedJob({ name, namespace }),
       create: () =>
-        clients.jobs.createNamespacedJob({ namespace, body: expectedJob }),
+        clients.jobs.createNamespacedJob({ namespace, body: newJob }),
       createIfAbsent: prior === undefined,
       signal,
     });
+    const request = requestForExistingJob(submission, job);
+    const expectedJob = renovateVerificationJobManifest(
+      request,
+      runtime.operationId,
+    );
     const identity = assertJobIdentity(job, expectedJob, prior);
     runtime.heartbeat?.(identity);
     await runtime.onSubmitted?.(identity);
