@@ -5,7 +5,11 @@
     "build": {
       "inputs": ["$TURBO_DEFAULT$", "!target/**", "!**/README.md"],
       "outputs": [],
-      "passThroughEnv": ["MISE_DATA_DIR"]
+      "passThroughEnv": [
+        "MISE_DATA_DIR",
+        "CARGO_PROFILE_DEV_DEBUG",
+        "CARGO_PROFILE_TEST_DEBUG"
+      ]
     },
     "typecheck": {
       "inputs": ["$TURBO_DEFAULT$", "!target/**"],
