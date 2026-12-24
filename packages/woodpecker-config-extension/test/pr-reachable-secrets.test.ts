@@ -174,7 +174,11 @@ const defaultBranchPush = (steps: ReturnType<typeof allSteps>) =>
  * below supports verification or build handoff access:
  *
  * - `GITHUB_DOWNLOAD_TOKEN` downloads pinned release binaries for mise/checks.
- * - `SEAWEEDFS_HANDOFF_*` reaches only the `ci-handoff` bucket.
+ * - `SEAWEEDFS_HANDOFF_*` reaches the `ci-handoff` bucket and may put objects
+ *   under `test-engine/runs/`. A pull request can overwrite any object there,
+ *   including another pipeline's, but cannot read, list or delete one. Nothing
+ *   in this repository reads those objects; treat them as untrusted if that
+ *   changes.
  * - OpenTofu validation is offline and has no provider or state credentials.
  * - `GRADLE_BUILD_CACHE_READ_PASSWORD` is the Gradle cache's read-only user.
  * - `TEST_ENGINE_INGEST_TOKEN` only authorizes `POST /api/ingest/run` on Test Engine (no deploy or infra access).

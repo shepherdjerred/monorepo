@@ -130,6 +130,12 @@
       "webring": { "bucket": "webring" },
       "wiki_sjer_red": { "bucket": "wiki-sjer-red" }
     },
+    "aws_s3_bucket_policy": {
+      "test_engine": {
+        "bucket": "${aws_s3_bucket.test_engine.id}",
+        "policy": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Sid\":\"CiHandoffUploadsRuns\",\"Effect\":\"Allow\",\"Principal\":{\"AWS\":\"arn:aws:iam::000000000000:user/ci-handoff\"},\"Action\":\"s3:PutObject\",\"Resource\":\"arn:aws:s3:::test-engine/runs/*\"}]}"
+      }
+    },
     "terraform_data": {
       "ci_handoff_lifecycle": {
         "input": {

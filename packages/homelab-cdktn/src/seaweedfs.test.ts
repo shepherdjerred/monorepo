@@ -46,6 +46,10 @@ const ConfigurationSchema = z.looseObject({
           .optional(),
       }),
     ),
+    aws_s3_bucket_policy: z.record(
+      z.string(),
+      z.strictObject({ bucket: z.string(), policy: z.string() }),
+    ),
     terraform_data: z.record(z.string(), z.unknown()),
   }),
   import: z.array(z.object({ to: z.string(), id: z.string() })),
@@ -338,6 +342,27 @@ describe("seaweedfs", () => {
           use_lockfile: true,
         },
       },
+    });
+  });
+
+  test("CI's handoff identity may only put Test Engine run artifacts", () => {
+    const policies = seaweedfs().resource.aws_s3_bucket_policy;
+
+    expect(Object.keys(policies)).toEqual(["test_engine"]);
+    expect(policies["test_engine"]?.bucket).toBe(
+      "${aws_s3_bucket.test_engine.id}",
+    );
+    expect(JSON.parse(policies["test_engine"]?.policy ?? "")).toEqual({
+      Version: "2012-10-17",
+      Statement: [
+        {
+          Sid: "CiHandoffUploadsRuns",
+          Effect: "Allow",
+          Principal: { AWS: "arn:aws:iam::000000000000:user/ci-handoff" },
+          Action: "s3:PutObject",
+          Resource: "arn:aws:s3:::test-engine/runs/*",
+        },
+      ],
     });
   });
 

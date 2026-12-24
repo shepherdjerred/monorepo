@@ -20,6 +20,7 @@ import {
   immutablePrefixesByBucket,
   staticSite,
 } from "homelab/src/platform-model.ts";
+import { grantCiTestEngineUploads } from "#src/stacks/seaweedfs-grants.ts";
 import { forget, protect } from "#src/state-migrations.ts";
 
 /**
@@ -432,7 +433,8 @@ export class SeaweedfsStack extends HomelabStack {
     // Declared so the handoff S3 identity has a bucket named in IaC to be
     // scoped against. That identity is not repo-managed: SeaweedFS reads its
     // identities from the `seaweedfs-s3-credentials` 1Password item through
-    // `existingConfigSecret`, so nothing here can assert the scope. Scope it
+    // `existingConfigSecret`, so nothing here can assert the scope
+    // (its `test-engine` grant is in `seaweedfs-grants.ts`). Scope it
     // to the BUCKET rather than a prefix: one bucket carries both the JSON
     // keys and the `artifacts/` trees, and a prefix-scoped grant would break
     // the artifact half while the handoff half kept working.
@@ -462,10 +464,9 @@ export class SeaweedfsStack extends HomelabStack {
     // artifacts available for flake and coverage investigation without
     // unbounded growth.
     //
-    // Like `ci-handoff`, the CI handoff/verify S3 identity is read by
-    // SeaweedFS from the `seaweedfs-s3-credentials` 1Password item (not
-    // repo-managed); grant it `s3:PutObject` on `test-engine/runs/*`.
+    // CI may write here (`seaweedfs-grants.ts`). Not in the offsite backup.
     const testEngine = this.bucket("test-engine");
+    grantCiTestEngineUploads(this, testEngine);
     this.expiry("test_engine_lifecycle", {
       bucket: testEngine,
       rules: [{ days: 180, rule: "expire-test-engine-runs", prefix: "runs/" }],
