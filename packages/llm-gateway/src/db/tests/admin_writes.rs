@@ -6,6 +6,7 @@ use crate::types::admin::{
     ACTOR, AdminStore, AuditEntry, AuditQuery, BudgetOwner, VirtualKeyPatch,
 };
 use crate::types::limits::LimitStore;
+use crate::types::passthrough::PassthroughStore;
 use chrono::Duration;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
@@ -160,6 +161,37 @@ async fn postgres_deleted_keys_never_authenticate_again() -> TestResult {
         .await?;
     store.delete_shared_budget(shared.id).await?;
     assert!(store.delete_shared_budget(shared.id).await.is_err());
+    schema.drop().await?;
+    Ok(())
+}
+
+#[tokio::test]
+async fn postgres_passthrough_changes_are_shared_and_logged() -> TestResult {
+    let schema = IsolatedSchema::create().await?;
+    let (store, other) = (schema.replica().await?, schema.replica().await?);
+    let host = "api2.cursor.sh".to_owned();
+    for reason in ["pinning", "wire format"] {
+        store
+            .set_passthrough(host.clone(), reason.to_owned())
+            .await?;
+    }
+    let listed = other.list_passthroughs().await?;
+    assert_eq!(
+        listed.iter().map(|p| &*p.reason).collect::<Vec<_>>(),
+        ["wire format"]
+    );
+    other.delete_passthrough(&host).await?;
+    assert!(other.delete_passthrough(&host).await.is_err());
+    assert!(store.list_passthroughs().await?.is_empty());
+
+    let query = AuditQuery {
+        resource_type: Some("connect_passthrough".to_owned()),
+        resource_id: Some(host),
+        ..AuditQuery::default()
+    };
+    let log = store.audit_log(query).await?;
+    let actions: Vec<_> = log.iter().map(|entry| &*entry.action).collect();
+    assert_eq!(actions, ["delete", "update", "create"]);
     schema.drop().await?;
     Ok(())
 }

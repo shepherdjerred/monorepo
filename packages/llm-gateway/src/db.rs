@@ -6,6 +6,7 @@ use crate::db_usage::{
     summarize_session_usage_pg,
 };
 use crate::types::limits::{RateUsage, SharedBudget};
+use crate::types::passthrough::ConnectPassthrough;
 use crate::types::{
     BudgetPeriod, BudgetPolicy, CreateVirtualKeyInput, GatewayError, GatewayStore, KillSwitch,
     KillSwitchScope, ModelAlias, Provider, ProviderPriority, QuotaSnapshot, QuotaWindow,
@@ -364,8 +365,7 @@ impl GatewayStore for PostgresStore {
         }
         tx.commit()
             .await
-            .map_err(|err| map_sqlx_err("delete_alias", err))?;
-        Ok(())
+            .map_err(|err| map_sqlx_err("delete_alias", err))
     }
 
     async fn list_kill_switches(&self) -> Result<Vec<KillSwitch>, GatewayError> {
@@ -388,7 +388,6 @@ impl GatewayStore for PostgresStore {
         active: bool,
     ) -> Result<KillSwitch, GatewayError> {
         let mut tx = self.policy_change().await?;
-        let id = Uuid::new_v4();
         let now = Utc::now();
 
         let row = sqlx::query(
@@ -400,7 +399,7 @@ impl GatewayStore for PostgresStore {
                  updated_at = EXCLUDED.updated_at \
              RETURNING id, scope, target, reason, active, updated_at",
         )
-        .bind(id)
+        .bind(Uuid::new_v4())
         .bind(scope.as_str())
         .bind(target)
         .bind(reason)
@@ -589,6 +588,7 @@ pub(crate) struct MemoryState {
     kill_switches: HashMap<(String, String), KillSwitch>,
     quotas: HashMap<(String, String), QuotaSnapshot>,
     priorities: HashMap<String, ProviderPriority>,
+    passthroughs: HashMap<String, ConnectPassthrough>,
     pub(crate) traces: HashMap<(String, String), TraceArchiveRow>,
 }
 

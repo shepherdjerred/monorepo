@@ -39,7 +39,6 @@ mod capture;
 mod claude_chat;
 mod google_path;
 mod inbound;
-mod json_scan;
 mod multipart;
 mod observer;
 mod operation;

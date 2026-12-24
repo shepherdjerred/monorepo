@@ -14,6 +14,8 @@ use sqlx::{Postgres, Transaction};
 use std::collections::HashMap;
 use uuid::Uuid;
 
+mod passthrough;
+
 impl PostgresStore {
     /// A transaction whose changes the audit log attributes to the caller of the admin API.
     pub(crate) async fn policy_change(&self) -> Result<Transaction<'_, Postgres>, GatewayError> {

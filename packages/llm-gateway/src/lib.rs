@@ -5,6 +5,7 @@ mod anthropic_batch;
 pub mod archive;
 pub mod attribution;
 pub mod auth;
+mod body_scan;
 pub mod catalog;
 pub mod config;
 pub mod connect;

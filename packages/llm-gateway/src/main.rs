@@ -106,6 +106,7 @@ async fn run() -> Result<(), GatewayError> {
         Some(pool) => proxy_state.with_anthropic_batch_pool(pool)?,
         None => proxy_state,
     });
+    let passthroughs = ledger.clone();
     let mut admin_state = AdminState::new(config.clone(), store.clone(), ledger, catalog.clone())
         .with_ca_cert_pem(cert_authority.ca_cert_pem().to_owned())
         .with_anthropic_batch_proxy(&proxy_state);
@@ -136,7 +137,9 @@ async fn run() -> Result<(), GatewayError> {
         .merge(reverse_proxy_router(proxy_state));
 
     let connect_state = Arc::new(
-        ConnectProxyState::new(cert_authority, telemetry_sink, store)?.with_catalog(catalog),
+        ConnectProxyState::new(cert_authority, telemetry_sink, store)?
+            .with_catalog(catalog)
+            .with_passthroughs(passthroughs),
     );
 
     let http_addr = format!("{}:{}", config.host, config.port);
