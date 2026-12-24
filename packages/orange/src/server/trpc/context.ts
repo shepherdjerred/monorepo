@@ -4,6 +4,7 @@ import type {
   HnBehaviorConfig,
   ResolvedRuntimeSecrets,
 } from "@shepherdjerred/orange/config.ts";
+import type { Categorizer } from "@shepherdjerred/orange/server/categorizer/service.ts";
 import type { OrangeServerAnalytics } from "@shepherdjerred/orange/server/analytics.ts";
 import {
   HnProxyError,
@@ -30,6 +31,7 @@ export type HnTrpcDeps = {
   readonly behavior: HnBehaviorConfig;
   readonly secrets: ResolvedRuntimeSecrets;
   readonly analytics: OrangeServerAnalytics;
+  readonly categorizer: Categorizer;
 };
 
 export type HnViewer = {
@@ -146,9 +148,16 @@ export async function buildViewerState(
   account: AccountRecord | null,
   behavior: HnBehaviorConfig,
 ): Promise<ViewerState> {
-  const [loginEnabled, writesEnabled] = await Promise.all([
+  const [
+    loginEnabled,
+    writesEnabled,
+    categorizationEnabled,
+    customCategoriesEnabled,
+  ] = await Promise.all([
     behavior.loginEnabled(),
     behavior.writesEnabled(),
+    behavior.categorizationEnabled(),
+    behavior.customCategoriesEnabled(),
   ]);
   return {
     authenticated: account !== null,
@@ -166,6 +175,8 @@ export async function buildViewerState(
     flags: {
       loginEnabled,
       writesEnabled,
+      categorizationEnabled,
+      customCategoriesEnabled,
     },
   };
 }

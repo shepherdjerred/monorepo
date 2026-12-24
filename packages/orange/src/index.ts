@@ -16,6 +16,15 @@ import {
   shutdownObservability,
 } from "./observability.ts";
 import { createOrangeServerAnalytics } from "./server/analytics.ts";
+import { createCategorizer } from "./server/categorizer/service.ts";
+import {
+  createGatewayEvaluator,
+  fixtureEvaluator,
+} from "./server/categorizer/evaluator.ts";
+import {
+  createFixtureContentResolver,
+  createLiveContentResolver,
+} from "./server/content-resolver/index.ts";
 import { createHnApps } from "./server/app.ts";
 import { createLiveHnProxy } from "./server/hn-proxy/client.ts";
 import { createFixtureHnProxy } from "./server/hn-proxy/fixture.ts";
@@ -25,6 +34,27 @@ import { createHnMetrics } from "./server/metrics.ts";
 import { MemoryHnStore } from "./server/store-memory.ts";
 import { PrismaHnStore } from "./server/store-prisma.ts";
 import type { HnStore } from "./server/store-types.ts";
+import type { PredicateEvaluator } from "./server/categorizer/evaluator.ts";
+import type { HnMetrics } from "./server/metrics.ts";
+
+function createEvaluator(
+  config: Bootstrap,
+  metrics: HnMetrics,
+): PredicateEvaluator | null {
+  if (config.ORANGE_FIXTURE_MODE === "1") return fixtureEvaluator;
+  const url = config.LLM_GATEWAY_URL;
+  const apiKey = config.LLM_GATEWAY_API_KEY;
+  if (url !== undefined && apiKey !== undefined) {
+    return createGatewayEvaluator({
+      gateway: { url, apiKey, caller: config.LLM_GATEWAY_CALLER },
+      metricsRegister: metrics.register,
+    });
+  }
+  if (config.ENVIRONMENT === "production") {
+    throw new Error("LLM_GATEWAY_URL and LLM_GATEWAY_API_KEY are required");
+  }
+  return null;
+}
 
 function createStore(config: Bootstrap): HnStore {
   if (config.ORANGE_FIXTURE_MODE === "1") {
@@ -88,12 +118,28 @@ await runWithServerErrors(async () => {
         })
       : createFixtureHnProxy(fixtureUpstream);
 
+  const categorizer = createCategorizer({
+    store,
+    upstream,
+    behavior,
+    resolver: isFixture
+      ? createFixtureContentResolver()
+      : createLiveContentResolver(),
+    evaluate: createEvaluator(config, metrics),
+    metrics,
+    reportError,
+  });
+  // Signed-out filters need the preset rows before the first cycle has run.
+  await store.ensurePresetCategoryRules();
+  if (isFixture) await categorizer.runCycle();
+
   const clientDistDir = path.resolve(import.meta.dir, "../dist/client");
   const apps = createHnApps({
     store,
     upstream,
     proxy,
     behavior,
+    categorizer,
     secrets,
     publicOrigin: config.ORANGE_PUBLIC_ORIGIN,
     environment: config.ENVIRONMENT,
@@ -132,6 +178,7 @@ await runWithServerErrors(async () => {
       internalServer.stop(true),
       metricsServer.stop(true),
     ]);
+    await categorizer.stop();
     await store.close();
     await analytics.shutdown();
     if (useFlags) {

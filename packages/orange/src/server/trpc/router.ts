@@ -1,5 +1,6 @@
 import { runRankSnapshot } from "@shepherdjerred/orange/server/rank-snapshot.ts";
 import { createAuthRouter } from "./auth-router.ts";
+import { createCategoryRouter } from "./category-router.ts";
 import { createContentRouters } from "./content-router.ts";
 import { internalTrpc, trpc, type HnTrpcDeps } from "./context.ts";
 import { createPersonalRouters } from "./personal-router.ts";
@@ -18,6 +19,7 @@ export function createHnTrpcRouters(deps: HnTrpcDeps) {
     notes,
     library,
     hnActions,
+    categories: createCategoryRouter(deps),
   });
 
   const internalRouter = internalTrpc.router({
@@ -29,6 +31,16 @@ export function createHnTrpcRouters(deps: HnTrpcDeps) {
           behavior: deps.behavior,
         });
         deps.analytics.trackRankSnapshot(summary);
+        return summary;
+      }),
+    }),
+    categorization: internalTrpc.router({
+      run: internalTrpc.procedure.mutation(async () => {
+        const summary = await deps.categorizer.runCycle();
+        deps.analytics.trackCategorizationCycle(
+          summary,
+          await deps.categorizer.spendStatus(),
+        );
         return summary;
       }),
     }),

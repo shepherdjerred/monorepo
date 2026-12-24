@@ -4096,6 +4096,42 @@
       "thresholdRollouts": []
     },
     {
+      "key": "orange-categorization-enabled",
+      "owner": "orange",
+      "namespace": "orange",
+      "source": "code",
+      "purpose": "Enable Decisions API topic categorization on Orange.",
+      "type": "boolean",
+      "default": true,
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
+      "key": "orange-custom-categories-enabled",
+      "owner": "orange",
+      "namespace": "orange",
+      "source": "code",
+      "purpose": "Enable user-defined custom free-text categories and backfills on Orange.",
+      "type": "boolean",
+      "default": true,
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
+      "key": "orange-article-enrichment-enabled",
+      "owner": "orange",
+      "namespace": "orange",
+      "source": "code",
+      "purpose": "Enable SSRF-safe article and mirror enrichment for categorization on Orange.",
+      "type": "boolean",
+      "default": true,
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
       "key": "orange-login-allowlist",
       "owner": "orange",
       "namespace": "orange",

@@ -2088,6 +2088,8 @@
         "@shepherdjerred/bugsink-config": "workspace:*",
         "@shepherdjerred/config": "workspace:*",
         "@shepherdjerred/feature-flags": "workspace:*",
+        "@shepherdjerred/llm-models": "workspace:*",
+        "@shepherdjerred/llm-runtime": "workspace:*",
         "@shepherdjerred/loaded": "workspace:*",
         "@tanstack/react-query": "catalog:",
         "@tanstack/react-router": "catalog:",

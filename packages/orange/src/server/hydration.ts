@@ -1,4 +1,6 @@
+import { DEFAULT_ACCOUNT_PREFERENCES } from "@shepherdjerred/orange/shared/types.ts";
 import type {
+  AccountPreferences,
   CommentNode,
   MuteFilterDto,
   SearchHit,
@@ -27,6 +29,13 @@ export const EMPTY_VIEWER_OVERLAY: ViewerOverlay = {
   hiddenIds: new Set(),
   muteFilters: [],
 };
+
+export function shouldDimMuted(
+  account: { readonly preferences: AccountPreferences } | null,
+): boolean {
+  return (account?.preferences ?? DEFAULT_ACCOUNT_PREFERENCES)
+    .dimMutedSubmissions;
+}
 
 export type HydrateStoriesOptions = {
   readonly bestRanks?: ReadonlyMap<number, number> | undefined;

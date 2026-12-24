@@ -30,6 +30,9 @@ function stripUndefinedPreferences(input: {
   readonly chronoFilter?: AccountPreferences["chronoFilter"] | undefined;
   readonly theme?: AccountPreferences["theme"] | undefined;
   readonly archiveProvider?: AccountPreferences["archiveProvider"] | undefined;
+  readonly xMirrorPreference?:
+    | AccountPreferences["xMirrorPreference"]
+    | undefined;
   readonly dimMutedSubmissions?: boolean | undefined;
   readonly openExternalInNewTab?: boolean | undefined;
 }): Partial<AccountPreferences> {
@@ -44,6 +47,9 @@ function stripUndefinedPreferences(input: {
     ...(input.archiveProvider === undefined
       ? {}
       : { archiveProvider: input.archiveProvider }),
+    ...(input.xMirrorPreference === undefined
+      ? {}
+      : { xMirrorPreference: input.xMirrorPreference }),
     ...(input.dimMutedSubmissions === undefined
       ? {}
       : { dimMutedSubmissions: input.dimMutedSubmissions }),

@@ -1235,6 +1235,48 @@
         "count": 1
       }
     ],
+    "orange-article-enrichment-enabled": [
+      {
+        "package": "@shepherdjerred/orange",
+        "file": "packages/orange/src/config.ts",
+        "kind": "call-argument",
+        "count": 1
+      },
+      {
+        "package": "@shepherdjerred/orange",
+        "file": "packages/orange/src/config.ts",
+        "kind": "config-flag-name",
+        "count": 1
+      }
+    ],
+    "orange-categorization-enabled": [
+      {
+        "package": "@shepherdjerred/orange",
+        "file": "packages/orange/src/config.ts",
+        "kind": "call-argument",
+        "count": 1
+      },
+      {
+        "package": "@shepherdjerred/orange",
+        "file": "packages/orange/src/config.ts",
+        "kind": "config-flag-name",
+        "count": 1
+      }
+    ],
+    "orange-custom-categories-enabled": [
+      {
+        "package": "@shepherdjerred/orange",
+        "file": "packages/orange/src/config.ts",
+        "kind": "call-argument",
+        "count": 1
+      },
+      {
+        "package": "@shepherdjerred/orange",
+        "file": "packages/orange/src/config.ts",
+        "kind": "config-flag-name",
+        "count": 1
+      }
+    ],
     "orange-login-allowlist": [
       {
         "package": "@shepherdjerred/orange",

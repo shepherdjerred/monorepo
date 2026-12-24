@@ -31,6 +31,8 @@ export function createHnTrpcClient(baseUrl = "/trpc") {
   });
 }
 
+export type HnTrpcClient = ReturnType<typeof createHnTrpcClient>;
+
 export function createHnQueryClient(): QueryClient {
   return new QueryClient({
     defaultOptions: {

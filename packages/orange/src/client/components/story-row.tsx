@@ -1,9 +1,8 @@
 import { Link } from "@tanstack/react-router";
-import {
-  buildArchiveUrl,
-  type ArchiveProvider,
-  type StoryItem,
-} from "@shepherdjerred/orange/shared/types.ts";
+import type { StoryItem } from "@shepherdjerred/orange/shared/types.ts";
+import type { StoryFilterResult } from "@shepherdjerred/orange/client/lib/filters.ts";
+import { StoryTags } from "./filter-strip.tsx";
+import { storyHref, type StoryLinkPrefs } from "./story-links.tsx";
 import { StoryMetaLine } from "./story-meta.tsx";
 
 function StoryVoteButton(props: {
@@ -45,6 +44,8 @@ function StoryVoteButton(props: {
 function StoryTitleLine(props: {
   readonly story: StoryItem;
   readonly openExternalInNewTab: boolean;
+  readonly linkPrefs: StoryLinkPrefs;
+  readonly filterResult: StoryFilterResult | undefined;
 }) {
   const { story } = props;
 
@@ -60,7 +61,7 @@ function StoryTitleLine(props: {
         </Link>
       ) : (
         <a
-          href={story.url}
+          href={storyHref(story.url, props.linkPrefs)}
           className="hn-story-title-link"
           rel="noopener noreferrer"
           target={props.openExternalInNewTab ? "_blank" : undefined}
@@ -86,6 +87,7 @@ function StoryTitleLine(props: {
           )
         </span>
       )}
+      <StoryTags tags={props.filterResult?.tags ?? []} />
     </div>
   );
 }
@@ -95,7 +97,8 @@ export function StoryRow(props: {
   readonly focused: boolean;
   readonly authenticated: boolean;
   readonly writesEnabled: boolean;
-  readonly archiveProvider: ArchiveProvider;
+  readonly linkPrefs: StoryLinkPrefs;
+  readonly filterResult?: StoryFilterResult | undefined;
   readonly openExternalInNewTab: boolean;
   readonly onVote: (story: StoryItem) => void;
   readonly onToggleBookmark: (story: StoryItem) => void;
@@ -103,15 +106,11 @@ export function StoryRow(props: {
   readonly onShare?: (story: StoryItem) => void;
 }) {
   const { story } = props;
-  const archiveHref =
-    story.url === null
-      ? null
-      : buildArchiveUrl(story.url, props.archiveProvider);
-
   const rowClasses = [
     "hn-story-row",
     props.focused ? "is-focused" : "",
     story.visited ? "is-visited" : "",
+    props.filterResult?.dimmed === true ? "is-dimmed" : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -135,11 +134,13 @@ export function StoryRow(props: {
         <StoryTitleLine
           story={story}
           openExternalInNewTab={props.openExternalInNewTab}
+          linkPrefs={props.linkPrefs}
+          filterResult={props.filterResult}
         />
         <StoryMetaLine
           story={story}
           authenticated={props.authenticated}
-          archiveHref={archiveHref}
+          linkPrefs={props.linkPrefs}
           onToggleBookmark={props.onToggleBookmark}
           onToggleHide={props.onToggleHide}
           onShare={props.onShare}

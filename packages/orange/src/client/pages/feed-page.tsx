@@ -1,19 +1,27 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
-import type {
-  FeedKind,
-  ViewerState,
+import {
+  DEFAULT_ACCOUNT_PREFERENCES,
+  type FeedKind,
+  type StoryItem,
+  type ViewerState,
 } from "@shepherdjerred/orange/shared/types.ts";
-import { trackOrangeEvent } from "@shepherdjerred/orange/client/lib/analytics.ts";
 import {
   openStoryTarget,
   useKeyboardShortcuts,
 } from "@shepherdjerred/orange/client/lib/keyboard.ts";
+import {
+  useFilteredStories,
+  useFilters,
+} from "@shepherdjerred/orange/client/lib/use-filters.ts";
+import { FilterStrip } from "@shepherdjerred/orange/client/components/filter-strip.tsx";
 import { useTRPC } from "@shepherdjerred/orange/client/lib/trpc.ts";
 import { StoryListItems, useStoryActions } from "./feed-shared.tsx";
+
+const NO_STORIES: readonly StoryItem[] = [];
 
 const ROUTE_MAP: Record<
   FeedKind,
@@ -44,14 +52,6 @@ export function FeedPage(props: {
   const trpc = useTRPC();
   const navigate = useNavigate();
   const [focusIdx, setFocusIdx] = useState(-1);
-  const [showFiltered, setShowFiltered] = useState(false);
-
-  useEffect(() => {
-    trackOrangeEvent("orange:feed_viewed", {
-      feed: props.kind,
-      page: props.page,
-    });
-  }, [props.kind, props.page]);
 
   const feedQuery = useQuery(
     trpc.feeds.list.queryOptions({ kind: props.kind, page: props.page }),
@@ -59,18 +59,20 @@ export function FeedPage(props: {
   const loaded = Loaded.fromQuery(feedQuery);
   const actions = useStoryActions(props.viewer);
 
-  const visibleItems = useMemo(() => {
-    const items = feedQuery.data?.items ?? [];
-    return items.filter(
-      (item) => showFiltered || (!item.hidden && item.filteredReason === null),
-    );
-  }, [feedQuery.data, showFiltered]);
+  const filters = useFilters(props.viewer);
+  const stories = useFilteredStories(
+    feedQuery.data?.items ?? NO_STORIES,
+    filters.active,
+  );
+  const visibleItems = stories.visible;
+  const { xMirrorPreference } =
+    props.viewer?.account?.preferences ?? DEFAULT_ACCOUNT_PREFERENCES;
 
   const shortcuts = useMemo(() => {
     const openFocusedStory = () => {
       const story = visibleItems[focusIdx];
       if (story === undefined) return;
-      openStoryTarget(story, (id) => {
+      openStoryTarget(story, xMirrorPreference, (id) => {
         void navigate({ to: "/item/$id", params: { id } });
       });
     };
@@ -106,7 +108,7 @@ export function FeedPage(props: {
         if (story !== undefined) actions.onToggleHide(story);
       },
     };
-  }, [visibleItems, focusIdx, navigate, actions]);
+  }, [visibleItems, focusIdx, navigate, actions, xMirrorPreference]);
   useKeyboardShortcuts(shortcuts);
 
   const routePath = ROUTE_MAP[props.kind];
@@ -124,58 +126,37 @@ export function FeedPage(props: {
       )}
 
       <LoadingBlock values={{ feed: loaded }}>
-        {({ feed }, meta) => {
-          const hiddenCount = feed.items.filter(
-            (i) => i.hidden || i.filteredReason !== null,
-          ).length;
-          return (
-            <>
-              {meta.errors.length > 0 && (
-                <div className="hn-banner hn-banner-warn" role="status">
-                  Showing cached feed — latest refresh failed.
-                </div>
-              )}
-
-              <StoryListItems
-                items={visibleItems}
-                focusIdx={focusIdx}
-                viewer={props.viewer}
-                actions={actions}
-              />
-
-              {hiddenCount > 0 && (
-                <div className="hn-filtered-footer">
-                  <span>
-                    {hiddenCount} {hiddenCount === 1 ? "story" : "stories"}{" "}
-                    hidden by mute filters or hide list.
-                  </span>
-                  <button
-                    type="button"
-                    className="hn-meta-action"
-                    onClick={() => {
-                      setShowFiltered((prev) => !prev);
-                    }}
-                  >
-                    {showFiltered ? "Hide filtered" : "Show hidden"}
-                  </button>
-                </div>
-              )}
-
-              <div className="hn-pagination">
-                {feed.page > 1 && (
-                  <Link to={routePath} search={{ page: feed.page - 1 }}>
-                    ← Prev
-                  </Link>
-                )}
-                {feed.hasMore && (
-                  <Link to={routePath} search={{ page: feed.page + 1 }}>
-                    More →
-                  </Link>
-                )}
+        {({ feed }, meta) => (
+          <>
+            {meta.errors.length > 0 && (
+              <div className="hn-banner hn-banner-warn" role="status">
+                Showing cached feed — latest refresh failed.
               </div>
-            </>
-          );
-        }}
+            )}
+
+            <FilterStrip filters={filters.active} stories={stories} />
+            <StoryListItems
+              items={visibleItems}
+              filters={filters.active}
+              focusIdx={focusIdx}
+              viewer={props.viewer}
+              actions={actions}
+            />
+
+            <div className="hn-pagination">
+              {feed.page > 1 && (
+                <Link to={routePath} search={{ page: feed.page - 1 }}>
+                  ← Prev
+                </Link>
+              )}
+              {feed.hasMore && (
+                <Link to={routePath} search={{ page: feed.page + 1 }}>
+                  More →
+                </Link>
+              )}
+            </div>
+          </>
+        )}
       </LoadingBlock>
     </div>
   );

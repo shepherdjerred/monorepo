@@ -12,6 +12,7 @@
       "tier": "extended",
       "args": [
         "src/server/store.integration.test.ts",
+        "src/server/store-categories.integration.test.ts",
         "--testTimeout",
         "60000",
         "--hookTimeout",

@@ -1,22 +1,17 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, Outlet, useNavigate } from "@tanstack/react-router";
 import { LoadingBlockDefaults } from "@shepherdjerred/loaded/react.tsx";
 import type {
   SearchQueryInput,
-  ThemePreference,
   ViewerState,
 } from "@shepherdjerred/orange/shared/types.ts";
 import { Header } from "./components/header.tsx";
 import { KeyboardHelpDialog } from "./components/keyboard-help-dialog.tsx";
 import { trackOrangeEvent } from "./lib/analytics.ts";
 import { useKeyboardShortcuts } from "./lib/keyboard.ts";
-import {
-  applyThemePreference,
-  readStoredTheme,
-  subscribeThemeStorage,
-} from "./lib/theme.ts";
 import { useTRPC } from "./lib/trpc.ts";
+import { useFilters } from "./lib/use-filters.ts";
 
 export const DEFAULT_SEARCH_ROUTE: SearchQueryInput = {
   q: "",
@@ -36,23 +31,9 @@ export function useViewerState(): ViewerState | undefined {
 
 export function RootShell() {
   const viewer = useViewerState();
+  const { folders } = useFilters(viewer);
   const navigate = useNavigate();
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
-  const [, setTheme] = useState<ThemePreference>(() => readStoredTheme());
-
-  useEffect(() => {
-    const accountTheme = viewer?.account?.preferences.theme;
-    if (
-      accountTheme !== undefined &&
-      accountTheme !== "system" &&
-      readStoredTheme() === "system"
-    ) {
-      applyThemePreference(accountTheme);
-      setTheme(accountTheme);
-    }
-  }, [viewer?.account?.preferences.theme]);
-
-  useEffect(() => subscribeThemeStorage(setTheme), []);
 
   const globalShortcuts = useMemo(
     () => ({
@@ -92,6 +73,7 @@ export function RootShell() {
       <div className="hn-shell">
         <Header
           viewer={viewer}
+          pinnedFolders={folders.filter((folder) => folder.pinnedInNav)}
           onOpenShortcuts={() => {
             setShortcutsOpen(true);
           }}
@@ -129,7 +111,9 @@ export function RootShell() {
               Search
             </Link>
             <span aria-hidden="true">|</span>
-            <Link to="/notes">Notes &amp; Filters</Link>
+            <Link to="/filters">Filters</Link>
+            <span aria-hidden="true">|</span>
+            <Link to="/notes">Notes &amp; mutes</Link>
             <span aria-hidden="true">|</span>
             <Link to="/settings">Settings</Link>
             <span aria-hidden="true">|</span>

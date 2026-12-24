@@ -9,6 +9,7 @@ import type {
   UserNoteDto,
   ViewerSessionInfo,
 } from "@shepherdjerred/orange/shared/types.ts";
+import { MemoryCategoryStore } from "./store-memory-categories.ts";
 import {
   getMemoryBestRanksByIds,
   queryMemoryChronoStories,
@@ -16,7 +17,6 @@ import {
 } from "./store-memory-chrono.ts";
 import {
   createMemorySession,
-  createMemoryStoreState,
   deleteMemoryAccountSessions,
   deleteMemorySession,
   findMemorySessionByTokenHash,
@@ -27,7 +27,6 @@ import {
   updateMemoryAccount,
   updateMemoryPreferences,
   upsertMemoryAccountLogin,
-  type MemoryStoreState,
 } from "./store-memory-helpers.ts";
 import {
   addMemoryMuteFilter,
@@ -54,9 +53,7 @@ import type {
   ViewerOverlay,
 } from "./store-types.ts";
 
-export class MemoryHnStore implements HnStore {
-  private readonly state: MemoryStoreState = createMemoryStoreState();
-
+export class MemoryHnStore extends MemoryCategoryStore implements HnStore {
   ping(): Promise<boolean> {
     return Promise.resolve(true);
   }

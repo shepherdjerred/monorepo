@@ -12,6 +12,7 @@ import {
   contentTypeForPath,
   resolveSafeStaticPath,
 } from "./app-security.ts";
+import type { Categorizer } from "./categorizer/service.ts";
 import type { OrangeServerAnalytics } from "./analytics.ts";
 import { timingSafeTokenEquals } from "./crypto.ts";
 import type { HnProxy } from "./hn-proxy/types.ts";
@@ -29,6 +30,7 @@ export type CreateHnAppsDeps = {
   readonly upstream: HnUpstream;
   readonly proxy: HnProxy;
   readonly behavior: HnBehaviorConfig;
+  readonly categorizer: Categorizer;
   readonly secrets: ResolvedRuntimeSecrets;
   readonly publicOrigin: string;
   readonly environment: Bootstrap["ENVIRONMENT"];

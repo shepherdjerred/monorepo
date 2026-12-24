@@ -688,6 +688,9 @@ export const ORANGE_BOOLEAN_FLAG_KEYS = [
   "orange-login-enabled",
   "orange-writes-enabled",
   "orange-rank-snapshot-enabled",
+  "orange-categorization-enabled",
+  "orange-custom-categories-enabled",
+  "orange-article-enrichment-enabled",
 ] as const;
 
 export type OrangeBooleanFlagKey = (typeof ORANGE_BOOLEAN_FLAG_KEYS)[number];

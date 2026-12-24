@@ -1,4 +1,10 @@
 import { z } from "zod";
+import {
+  XMirrorPreferenceSchema,
+  type StoryCategoryScoreDto,
+  type StoryMirrorLink,
+  type TweetPreview,
+} from "./categories.ts";
 
 export const FeedKindSchema = z.enum([
   "top",
@@ -50,6 +56,7 @@ export const AccountPreferencesSchema = z.object({
   chronoFilter: ChronoFilterSchema.default("homepage"),
   theme: ThemePreferenceSchema.default("system"),
   archiveProvider: ArchiveProviderSchema.default("archive-today"),
+  xMirrorPreference: XMirrorPreferenceSchema.default("original"),
   dimMutedSubmissions: z.boolean().default(true),
   openExternalInNewTab: z.boolean().default(false),
 });
@@ -147,6 +154,8 @@ export const ViewerStateSchema = z.object({
   flags: z.object({
     loginEnabled: z.boolean(),
     writesEnabled: z.boolean(),
+    categorizationEnabled: z.boolean().default(true),
+    customCategoriesEnabled: z.boolean().default(true),
   }),
 });
 export type ViewerState = z.infer<typeof ViewerStateSchema>;
@@ -172,6 +181,9 @@ export type StoryItem = {
   readonly newCommentsCount: number;
   readonly filteredReason: string | null;
   readonly authorNote: UserNoteDto | null;
+  readonly categoryScores?: readonly StoryCategoryScoreDto[] | undefined;
+  readonly mirrors?: readonly StoryMirrorLink[] | undefined;
+  readonly tweetPreview?: TweetPreview | null | undefined;
 };
 
 export type CommentNode = {
@@ -216,6 +228,9 @@ export type StoryDetail = {
   readonly newCommentIds: readonly number[];
   readonly comments: readonly CommentNode[];
   readonly source: "algolia" | "firebase" | "fixture";
+  readonly categoryScores?: readonly StoryCategoryScoreDto[] | undefined;
+  readonly mirrors?: readonly StoryMirrorLink[] | undefined;
+  readonly tweetPreview?: TweetPreview | null | undefined;
 };
 
 export type SearchHit = {

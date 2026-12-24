@@ -7,8 +7,12 @@ import {
 import "./styles/tokens.css";
 import "./styles/layout.css";
 import "./styles/views.css";
+import "./styles/filters.css";
 import "./styles/comments.css";
 import { HnApp } from "./app.tsx";
+import { startAppEvents } from "./lib/app-events.ts";
+import { createHnQueryClient, createHnTrpcClient } from "./lib/trpc.ts";
+import { createHnRouter } from "./router.tsx";
 
 initStaticBrowserErrors({
   dsn: "https://6a2c436f2c506818562018770a51fb47@logging.sjer.red/49",
@@ -24,10 +28,17 @@ if (rootElement === null) {
   throw new Error("Missing #root mount element");
 }
 
+const services = {
+  queryClient: createHnQueryClient(),
+  trpcClient: createHnTrpcClient(),
+  router: createHnRouter(),
+};
+startAppEvents(services);
+
 createRoot(rootElement, {
   onCaughtError: reportCaughtBrowserError,
 }).render(
   <StrictMode>
-    <HnApp />
+    <HnApp services={services} />
   </StrictMode>,
 );

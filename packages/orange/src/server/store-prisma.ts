@@ -1,5 +1,3 @@
-import { PrismaClient } from "#generated/prisma/client.ts";
-import { createDatabaseAdapter } from "@shepherdjerred/orange/db.ts";
 import type {
   AccountPreferences,
   ChronoFilter,
@@ -11,6 +9,7 @@ import type {
   UserNoteDto,
   ViewerSessionInfo,
 } from "@shepherdjerred/orange/shared/types.ts";
+import { PrismaCategoryStore } from "./store-prisma-categories.ts";
 import {
   getPrismaBestRanksByIds,
   listPrismaChronoStories,
@@ -52,18 +51,7 @@ import type {
   ViewerOverlay,
 } from "./store-types.ts";
 
-export class PrismaHnStore implements HnStore {
-  private readonly prisma: PrismaClient;
-
-  constructor(connectionStringOrClient: string | PrismaClient) {
-    this.prisma =
-      typeof connectionStringOrClient === "string"
-        ? new PrismaClient({
-            adapter: createDatabaseAdapter(connectionStringOrClient),
-          })
-        : connectionStringOrClient;
-  }
-
+export class PrismaHnStore extends PrismaCategoryStore implements HnStore {
   async ping(): Promise<boolean> {
     try {
       await this.prisma.$queryRaw`SELECT 1`;

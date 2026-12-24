@@ -5,27 +5,38 @@ Minimal first-party unofficial Hacker News web frontend (`https://orange.sjer.re
 - **HN login as SSO + full write proxy:** Sign in with your HN username + password (forwarded once to `news.ycombinator.com/login`, never stored) or paste an HN `user` cookie. Encrypts the HN session cookie at rest (AES-256-GCM) to proxy upvotes, favorites, hides, replies, comment edits/deletes, and submissions under per-IP/per-user/global rate limits and a circuit breaker.
 - **Synced 1P personal layer (PostgreSQL):** Inline user notes with color tags and user muting/collapsing, synced read/visited dimming, `+N new` comment deltas and new-since-last-visit comment highlights, personal bookmarks, hidden stories, and domain/keyword mute filters.
 - **Native `hckrnews`-style chronological view (`/chrono`):** Powered by a 5-minute Temporal schedule (`orange-rank-snapshot`) recording peak front-page ranks in PostgreSQL for `top 10`, `top 20`, `top 50%`, `homepage`, and `all` filters.
+- **Topic filters and folders (`/filters`, `/folder/:slug`):** Stories are scored against 12 built-in topics and up to 10 free-text categories per account. Readers hide, dim, or tag topics; signed-out choices stay in the browser and move into the account at sign-in.
+- **Reader links:** Gift and archive links that people posted in the comments, `xcancel.com` for X posts, and archive.today or Wayback otherwise.
+
+## How stories are categorized
+
+The 5-minute Temporal workflow calls `categorization.run` after each rank snapshot. For each new story, Orange fetches a short excerpt, then asks `gpt-6-luna` (through `llm-gateway`) about every category in one request. Scores are stored once per category text, so readers who share a category share its cost. The client applies the filters.
+
+Spending is capped at $20 a month by the gateway key. Orange stops earlier on its own ledger: it warns at $16, pauses custom categories at $18, and pauses everything at $19.50 until the next UTC month.
+
+Article excerpts are only used for scoring and never leave the server. The fetcher refuses private addresses, and the pod's network policy allows only port 443 on public addresses. It does not solve CAPTCHAs or bypass paywalls.
 
 ## HTTP Surfaces
 
 - **Public listener (`PORT`, default `7450`):** SPA, `/trpc/*`, `/healthz`, `/readyz`. Never exposes `/metrics` or `/internal/*`.
-- **Internal listener (`ORANGE_INTERNAL_PORT`, default `7451`):** Cluster-only `/internal/trpc/snapshot.run` guarded by constant-time `Authorization: Bearer $ORANGE_MACHINE_TOKEN` for Temporal `orange-rank-snapshot`.
+- **Internal listener (`ORANGE_INTERNAL_PORT`, default `7451`):** Cluster-only `/internal/trpc/snapshot.run` and `/internal/trpc/categorization.run`, guarded by constant-time `Authorization: Bearer $ORANGE_MACHINE_TOKEN` for Temporal `orange-rank-snapshot`.
 - **Metrics listener (`ORANGE_METRICS_PORT`, default `9470`):** Cluster-only Prometheus `/metrics` and `/healthz`.
 
 ## Bootstrap Environment Variables
 
-| Variable                       | Purpose                                                                          |
-| ------------------------------ | -------------------------------------------------------------------------------- |
-| `HOST`, `PORT`                 | Bind address and public HTTP port (default `0.0.0.0:7450`)                       |
-| `ORANGE_INTERNAL_PORT`         | Cluster-only internal tRPC port (default `7451`)                                 |
-| `ORANGE_METRICS_PORT`          | Cluster-only Prometheus scrape port (default `9470`)                             |
-| `ORANGE_PUBLIC_ORIGIN`         | Exact browser origin for CSRF `Origin` checks (e.g. `https://orange.sjer.red`)   |
-| `DATABASE_URL`                 | PostgreSQL connection string (Prisma 7)                                          |
-| `ORANGE_COOKIE_ENCRYPTION_KEY` | 32-byte base64url AES-256-GCM key for encrypting stored HN session cookies       |
-| `ORANGE_SESSION_HMAC_KEY`      | 32-byte base64url HMAC-SHA256 key for hashing 1P browser session tokens          |
-| `ORANGE_MACHINE_TOKEN`         | Shared bearer token for Temporal internal rank-snapshot calls                    |
-| `ORANGE_FIXTURE_MODE`          | `1` for offline deterministic fixture upstream/proxy (forbidden in `production`) |
-| `FEATURE_FLAGS_MODE`           | `flags` or `disabled`; deployment `orange/prod`                                  |
+| Variable                                 | Purpose                                                                          |
+| ---------------------------------------- | -------------------------------------------------------------------------------- |
+| `HOST`, `PORT`                           | Bind address and public HTTP port (default `0.0.0.0:7450`)                       |
+| `ORANGE_INTERNAL_PORT`                   | Cluster-only internal tRPC port (default `7451`)                                 |
+| `ORANGE_METRICS_PORT`                    | Cluster-only Prometheus scrape port (default `9470`)                             |
+| `ORANGE_PUBLIC_ORIGIN`                   | Exact browser origin for CSRF `Origin` checks (e.g. `https://orange.sjer.red`)   |
+| `DATABASE_URL`                           | PostgreSQL connection string (Prisma 7)                                          |
+| `ORANGE_COOKIE_ENCRYPTION_KEY`           | 32-byte base64url AES-256-GCM key for encrypting stored HN session cookies       |
+| `ORANGE_SESSION_HMAC_KEY`                | 32-byte base64url HMAC-SHA256 key for hashing 1P browser session tokens          |
+| `ORANGE_MACHINE_TOKEN`                   | Shared bearer token for Temporal internal rank-snapshot calls                    |
+| `ORANGE_FIXTURE_MODE`                    | `1` for offline deterministic fixture upstream/proxy (forbidden in `production`) |
+| `LLM_GATEWAY_API_KEY`, `LLM_GATEWAY_URL` | Gateway credentials for categorization; required in production                   |
+| `FEATURE_FLAGS_MODE`                     | `flags` or `disabled`; deployment `orange/prod`                                  |
 
 ## Commands
 

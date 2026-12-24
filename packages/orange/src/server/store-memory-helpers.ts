@@ -10,6 +10,14 @@ import {
   type ViewerSessionInfo,
 } from "@shepherdjerred/orange/shared/types.ts";
 import type {
+  AccountCategoryPrefRecord,
+  CategoryFolderRecord,
+  CategoryRuleRecord,
+  LlmSpendLedgerInput,
+  StoryCategoryScoreRecord,
+  StoryEnrichmentRecord,
+} from "./store-category-types.ts";
+import type {
   AccountRecord,
   SessionRecord,
   StoryRankRecord,
@@ -54,6 +62,10 @@ export type StoredMuteFilter = {
   readonly createdAt: Date;
 };
 
+export type StoredLlmSpendEntry = LlmSpendLedgerInput & {
+  readonly createdAt: Date;
+};
+
 export type MemoryStoreState = {
   readonly accountsById: Map<string, AccountRecord>;
   readonly accountIdByLower: Map<string, string>;
@@ -66,6 +78,12 @@ export type MemoryStoreState = {
   readonly upvoted: Map<string, Set<number>>;
   readonly muteFilters: Map<string, StoredMuteFilter>;
   readonly rankSnapshots: Map<number, StoryRankRecord>;
+  readonly categoryRules: Map<string, CategoryRuleRecord>;
+  readonly categoryPrefs: Map<string, AccountCategoryPrefRecord>;
+  readonly categoryFolders: Map<string, CategoryFolderRecord>;
+  readonly storyEnrichments: Map<number, StoryEnrichmentRecord>;
+  readonly storyCategoryScores: Map<string, StoryCategoryScoreRecord>;
+  readonly llmSpendLedger: StoredLlmSpendEntry[];
 };
 
 export function createMemoryStoreState(): MemoryStoreState {
@@ -81,6 +99,12 @@ export function createMemoryStoreState(): MemoryStoreState {
     upvoted: new Map(),
     muteFilters: new Map(),
     rankSnapshots: new Map(),
+    categoryRules: new Map(),
+    categoryPrefs: new Map(),
+    categoryFolders: new Map(),
+    storyEnrichments: new Map(),
+    storyCategoryScores: new Map(),
+    llmSpendLedger: [],
   };
 }
 

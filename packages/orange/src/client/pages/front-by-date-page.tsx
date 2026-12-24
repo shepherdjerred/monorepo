@@ -2,13 +2,23 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
-import type { ViewerState } from "@shepherdjerred/orange/shared/types.ts";
+import type {
+  StoryItem,
+  ViewerState,
+} from "@shepherdjerred/orange/shared/types.ts";
 import {
   shiftIsoDay,
   todayIsoDay,
 } from "@shepherdjerred/orange/client/lib/time.ts";
+import {
+  useFilteredStories,
+  useFilters,
+} from "@shepherdjerred/orange/client/lib/use-filters.ts";
+import { FilterStrip } from "@shepherdjerred/orange/client/components/filter-strip.tsx";
 import { useTRPC } from "@shepherdjerred/orange/client/lib/trpc.ts";
 import { StoryListItems, useStoryActions } from "./feed-shared.tsx";
+
+const NO_STORIES: readonly StoryItem[] = [];
 
 export function FrontByDatePage(props: {
   readonly day: string | undefined;
@@ -23,6 +33,11 @@ export function FrontByDatePage(props: {
   );
   const loaded = Loaded.fromQuery(query);
   const actions = useStoryActions(props.viewer);
+  const filters = useFilters(props.viewer);
+  const stories = useFilteredStories(
+    query.data?.items ?? NO_STORIES,
+    filters.active,
+  );
 
   return (
     <div>
@@ -81,8 +96,10 @@ export function FrontByDatePage(props: {
       <LoadingBlock values={{ feed: loaded }}>
         {({ feed }) => (
           <>
+            <FilterStrip filters={filters.active} stories={stories} />
             <StoryListItems
-              items={feed.items}
+              items={stories.visible}
+              filters={filters.active}
               focusIdx={-1}
               viewer={props.viewer}
               actions={actions}

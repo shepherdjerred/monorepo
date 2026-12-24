@@ -1,8 +1,11 @@
+import { Fragment } from "react";
 import { Link } from "@tanstack/react-router";
+import type { CategoryFolderDto } from "@shepherdjerred/orange/shared/categories.ts";
 import type { ViewerState } from "@shepherdjerred/orange/shared/types.ts";
 
 export function Header(props: {
   readonly viewer: ViewerState | undefined;
+  readonly pinnedFolders: readonly CategoryFolderDto[];
   readonly onOpenShortcuts: () => void;
 }) {
   const account = props.viewer?.account ?? null;
@@ -72,6 +75,20 @@ export function Header(props: {
           >
             search
           </Link>
+          <span className="hn-nav-sep" aria-hidden="true">
+            |
+          </span>
+          <Link to="/filters">filters</Link>
+          {props.pinnedFolders.map((folder) => (
+            <Fragment key={folder.id}>
+              <span className="hn-nav-sep" aria-hidden="true">
+                |
+              </span>
+              <Link to="/folder/$slug" params={{ slug: folder.slug }}>
+                {folder.name}
+              </Link>
+            </Fragment>
+          ))}
           {account !== null && (
             <>
               <span className="hn-nav-sep" aria-hidden="true">

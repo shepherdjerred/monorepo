@@ -1,4 +1,3 @@
-import { useState } from "react";
 import {
   createRootRoute,
   createRoute,
@@ -9,11 +8,11 @@ import {
   ChronoFilterSchema,
   SearchQueryInputSchema,
   type SearchQueryInput,
-  type ThemePreference,
 } from "@shepherdjerred/orange/shared/types.ts";
-import { readStoredTheme } from "./lib/theme.ts";
 import { ChronoPage } from "./pages/chrono-page.tsx";
 import { FeedPage } from "./pages/feed-page.tsx";
+import { FiltersPage } from "./pages/filters-page.tsx";
+import { FolderPage } from "./pages/folder-page.tsx";
 import { FrontByDatePage } from "./pages/front-by-date-page.tsx";
 import { ItemPage } from "./pages/item-page.tsx";
 import { LoginPage } from "./pages/login-page.tsx";
@@ -81,10 +80,7 @@ function HomeIndexRoute() {
 
 function SettingsRouteView() {
   const viewer = useViewerState();
-  const [theme, setTheme] = useState<ThemePreference>(() => readStoredTheme());
-  return (
-    <SettingsPage viewer={viewer} theme={theme} onThemeChange={setTheme} />
-  );
+  return <SettingsPage viewer={viewer} />;
 }
 
 const rootRoute = createRootRoute({
@@ -229,6 +225,25 @@ const notesRoute = createRoute({
   },
 });
 
+const filtersRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/filters",
+  component: function FiltersRouteView() {
+    const viewer = useViewerState();
+    return <FiltersPage viewer={viewer} />;
+  },
+});
+
+const folderRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/folder/$slug",
+  component: function FolderRouteView() {
+    const { slug } = folderRoute.useParams();
+    const viewer = useViewerState();
+    return <FolderPage slug={slug} viewer={viewer} />;
+  },
+});
+
 const savedRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/saved",
@@ -276,6 +291,8 @@ const routeTree = rootRoute.addChildren([
   userRoute,
   searchRoute,
   notesRoute,
+  filtersRoute,
+  folderRoute,
   savedRoute,
   submitRoute,
   settingsRoute,
@@ -285,3 +302,5 @@ const routeTree = rootRoute.addChildren([
 export function createHnRouter() {
   return createRouter({ routeTree });
 }
+
+export type HnRouter = ReturnType<typeof createHnRouter>;

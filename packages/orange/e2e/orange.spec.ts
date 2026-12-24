@@ -1,5 +1,6 @@
 import { AxeBuilder } from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { captureAnalytics } from "./analytics.ts";
 
 test.describe("Orange frontend E2E", () => {
   test("anonymous browsing, chronological peak-rank filters, search, and WCAG AA accessibility", async ({
@@ -105,5 +106,62 @@ test.describe("Orange frontend E2E", () => {
 
     const settingsAxe = await new AxeBuilder({ page }).analyze();
     expect(settingsAxe.violations).toEqual([]);
+  });
+
+  test("page views, story visits, and theme changes follow navigation, the account, and other tabs", async ({
+    page,
+    context,
+  }, testInfo) => {
+    const events = await captureAnalytics(page);
+    const scheme = page.locator('meta[name="color-scheme"]');
+
+    await page.goto("/login");
+    await page.getByLabel("HN Username").fill(`views_${testInfo.project.name}`);
+    await page.getByLabel("HN Password").fill("password");
+    await page.getByRole("button", { name: "Sign in with HN" }).click();
+    await expect(page.locator("li.hn-story-row").first()).toBeVisible();
+    await page.getByRole("link", { name: "chrono", exact: true }).click();
+    await page.getByRole("button", { name: "top 10" }).click();
+    await expect.poll(events).toEqual([
+      ["orange:login_completed", { method: "password" }],
+      ["orange:feed_viewed", { feed: "top", page: 1 }],
+      ["orange:chrono_viewed", { filter: "homepage" }],
+      ["orange:chrono_viewed", { filter: "top10" }],
+    ]);
+
+    // Opening a story while signed in records one visit
+    const visits: string[] = [];
+    page.on("request", (request) => {
+      if (request.url().includes("items.markVisited")) {
+        visits.push(request.postData() ?? "");
+      }
+    });
+    await page.goto("/item/40001001");
+    await expect(page.locator("h1.hn-item-title")).toBeVisible();
+    await expect.poll(() => visits.length).toBe(1);
+    expect(visits[0]).toContain("40001001");
+
+    // The account's theme is used where this browser has not chosen one
+    await page.goto("/settings");
+    await Promise.all([
+      page.waitForResponse((response) =>
+        response.url().includes("updatePreferences"),
+      ),
+      page.getByRole("radio", { name: "Dark" }).click(),
+    ]);
+    await page.evaluate(() => {
+      localStorage.removeItem("orange-color-scheme");
+    });
+    await page.reload();
+    await expect(scheme).toHaveAttribute("content", "dark");
+    await expect(page.getByRole("radio", { name: "Dark" })).toBeChecked();
+
+    // A theme chosen in another tab applies here
+    const other = await context.newPage();
+    await other.goto("/settings");
+    await other.getByRole("radio", { name: /^Light/u }).click();
+    await expect(scheme).toHaveAttribute("content", "light");
+    await expect(page.getByRole("radio", { name: /^Light/u })).toBeChecked();
+    expect(visits).toHaveLength(1);
   });
 });

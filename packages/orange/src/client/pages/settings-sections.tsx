@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { XMirrorPreferenceSchema } from "@shepherdjerred/orange/shared/categories.ts";
 import {
   ArchiveProviderSchema,
   ChronoFilterSchema,
@@ -7,10 +8,7 @@ import {
   type ViewerSessionInfo,
   type ViewerState,
 } from "@shepherdjerred/orange/shared/types.ts";
-import {
-  readStoredTheme,
-  resolveEffectiveScheme,
-} from "@shepherdjerred/orange/client/lib/theme.ts";
+import { resolveEffectiveScheme } from "@shepherdjerred/orange/client/lib/theme.ts";
 
 type ViewerAccount = NonNullable<ViewerState["account"]>;
 
@@ -56,8 +54,8 @@ export function AppearanceSection(props: {
           ))}
         </div>
         <span className="hn-format-hint">
-          Active stored override: <code>{readStoredTheme()}</code>. Syncs across
-          tabs automatically.
+          Active stored override: <code>{props.theme}</code>. Syncs across tabs
+          automatically.
         </span>
       </div>
     </section>
@@ -127,6 +125,25 @@ export function ReadingPrefsSection(props: {
             <option value="archive-today">archive.today</option>
             <option value="wayback">Wayback Machine (web.archive.org)</option>
             <option value="none">Hide archive links</option>
+          </select>
+        </div>
+
+        <div className="hn-field">
+          <label htmlFor="pref-x-links">Open X / Twitter links on</label>
+          <select
+            id="pref-x-links"
+            value={prefs.xMirrorPreference}
+            onChange={(e) => {
+              onUpdatePrefs({
+                xMirrorPreference: XMirrorPreferenceSchema.parse(
+                  e.target.value,
+                ),
+              });
+            }}
+          >
+            <option value="original">x.com</option>
+            <option value="xcancel">xcancel.com (no account needed)</option>
+            <option value="fxtwitter">fxtwitter.com</option>
           </select>
         </div>
 

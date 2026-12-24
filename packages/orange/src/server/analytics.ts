@@ -3,6 +3,10 @@ import {
   createAnalyticsNodeClient,
   type AnalyticsNodeClient,
 } from "@shepherdjerred/analytics-client/node";
+import type {
+  CategorizationCycleSummary,
+  SpendStatusDto,
+} from "@shepherdjerred/orange/shared/categories.ts";
 import type { HnRankSnapshotSummary } from "@shepherdjerred/orange/shared/types.ts";
 
 export type OrangeProxyActionName =
@@ -25,6 +29,10 @@ export type OrangeServerAnalytics = {
     outcome: "ok" | "error" | "rate_limited" | "circuit_open",
   ) => void;
   readonly trackRankSnapshot: (summary: HnRankSnapshotSummary) => void;
+  readonly trackCategorizationCycle: (
+    summary: CategorizationCycleSummary,
+    spend: SpendStatusDto,
+  ) => void;
   readonly flush: () => Promise<void>;
   readonly shutdown: () => Promise<void>;
 };
@@ -37,6 +45,9 @@ export const NOOP_ORANGE_ANALYTICS: OrangeServerAnalytics = {
     /* noop when analytics ingest is unconfigured */
   },
   trackRankSnapshot: () => {
+    /* noop when analytics ingest is unconfigured */
+  },
+  trackCategorizationCycle: () => {
     /* noop when analytics ingest is unconfigured */
   },
   flush: () => Promise.resolve(),
@@ -118,6 +129,33 @@ export function createOrangeServerAnalytics(options: {
           backfilled: summary.backfilled,
         },
       });
+    },
+    trackCategorizationCycle(summary, spend) {
+      client.capture({
+        distinctId: "orange-system",
+        event: "orange:categorization_cycle_completed",
+        properties: {
+          skipped_by_flag: summary.skippedByFlag,
+          skipped_by_budget: summary.skippedByBudget,
+          scanned: summary.scannedStories,
+          enriched: summary.enrichedStories,
+          evaluated: summary.evaluatedStories,
+          scores_written: summary.scoresWritten,
+          cycle_usd: summary.estimatedUsd,
+        },
+      });
+      if (spend.warningActive) {
+        client.capture({
+          distinctId: "orange-system",
+          event: "orange:categorization_budget_warning",
+          properties: {
+            month: spend.monthKey,
+            estimated_usd: spend.estimatedUsd,
+            custom_paused: spend.customPaused,
+            all_paused: spend.allPaused,
+          },
+        });
+      }
     },
     flush: () => client.flush(),
     shutdown: () => client.shutdown(),
