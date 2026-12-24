@@ -313,6 +313,14 @@
                   "type": "number",
                   "exclusiveMinimum": 0
                 },
+                "fast": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "ultrafast": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
                 "batch": {
                   "type": "number",
                   "exclusiveMinimum": 0

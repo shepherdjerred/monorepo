@@ -234,6 +234,7 @@ describe("pricing accessors", () => {
       output: 1.2,
       serviceTierMultipliers: {
         priority: 2,
+        fast: 2,
         batch: 0.5,
         flex: 0.5,
         incentivized: 0,

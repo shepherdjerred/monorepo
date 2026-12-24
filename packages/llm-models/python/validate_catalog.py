@@ -46,6 +46,8 @@ class ServiceTierMultipliers(BaseModel):
 
     model_config = {"extra": "forbid"}
     priority: float | None = Field(default=None, gt=0)
+    fast: float | None = Field(default=None, gt=0)
+    ultrafast: float | None = Field(default=None, gt=0)
     batch: float | None = Field(default=None, gt=0)
     flex: float | None = Field(default=None, gt=0)
     incentivized: float | None = Field(default=None, ge=0)

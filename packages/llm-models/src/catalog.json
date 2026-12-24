@@ -16,6 +16,8 @@
       "output": 10,
       "serviceTierMultipliers": {
         "priority": 2,
+        "fast": 2,
+        "ultrafast": 6,
         "batch": 0.5,
         "flex": 0.5,
         "incentivized": 0
@@ -70,6 +72,7 @@
       "output": 0.5,
       "serviceTierMultipliers": {
         "priority": 2,
+        "fast": 2,
         "batch": 0.5,
         "flex": 0.5,
         "incentivized": 0
@@ -124,6 +127,7 @@
       "output": 5,
       "serviceTierMultipliers": {
         "priority": 2,
+        "fast": 2,
         "batch": 0.5,
         "flex": 0.5
       },
@@ -177,6 +181,7 @@
       "output": 10,
       "serviceTierMultipliers": {
         "priority": 2,
+        "fast": 2,
         "batch": 0.5,
         "flex": 0.5,
         "incentivized": 0
@@ -231,6 +236,8 @@
       "output": 50,
       "serviceTierMultipliers": {
         "priority": 2,
+        "fast": 2,
+        "ultrafast": 6,
         "batch": 0.5,
         "flex": 0.5,
         "incentivized": 0
@@ -285,6 +292,8 @@
       "output": 10,
       "serviceTierMultipliers": {
         "priority": 2,
+        "fast": 2,
+        "ultrafast": 6,
         "batch": 0.5
       },
       "serverToolPricing": {
@@ -296,6 +305,37 @@
         "outputMultiplier": 1.5
       }
     },
+    "pricingPeriods": [
+      {
+        "effectiveUntil": "2027-03-01T08:00:00Z",
+        "pricing": {
+          "modality": "text",
+          "input": 2,
+          "cachedInput": 0.1,
+          "cacheWrite": 2.5,
+          "cacheWriteByTtl": {
+            "30m": 2.5,
+            "12h": 5.0
+          },
+          "output": 10,
+          "serviceTierMultipliers": {
+            "priority": 2,
+            "fast": 2,
+            "ultrafast": 3,
+            "batch": 0.5
+          },
+          "serverToolPricing": {
+            "webSearchPerRequest": 0.01
+          },
+          "longContextSurcharge": {
+            "thresholdInputTokens": 272000,
+            "inputMultiplier": 2,
+            "outputMultiplier": 1.5
+          }
+        },
+        "reason": "OpenAI promotional Ultrafast pricing (3x Standard) through 2027-02-28 Pacific time"
+      }
+    ],
     "contextWindow": 1050000,
     "capabilities": {
       "inputModalities": ["text", "image"],
@@ -337,6 +377,8 @@
       "output": 40,
       "serviceTierMultipliers": {
         "priority": 2,
+        "fast": 2,
+        "ultrafast": 6,
         "batch": 0.5
       },
       "serverToolPricing": {
@@ -348,6 +390,37 @@
         "outputMultiplier": 1.5
       }
     },
+    "pricingPeriods": [
+      {
+        "effectiveUntil": "2027-03-01T08:00:00Z",
+        "pricing": {
+          "modality": "text",
+          "input": 8,
+          "cachedInput": 0.4,
+          "cacheWrite": 10,
+          "cacheWriteByTtl": {
+            "30m": 10,
+            "12h": 20
+          },
+          "output": 40,
+          "serviceTierMultipliers": {
+            "priority": 2,
+            "fast": 2,
+            "ultrafast": 3,
+            "batch": 0.5
+          },
+          "serverToolPricing": {
+            "webSearchPerRequest": 0.01
+          },
+          "longContextSurcharge": {
+            "thresholdInputTokens": 272000,
+            "inputMultiplier": 2,
+            "outputMultiplier": 1.5
+          }
+        },
+        "reason": "OpenAI promotional Ultrafast pricing (3x Standard) through 2027-02-28 Pacific time"
+      }
+    ],
     "contextWindow": 1050000,
     "capabilities": {
       "inputModalities": ["text", "image"],
@@ -389,6 +462,7 @@
       "output": 30,
       "serviceTierMultipliers": {
         "priority": 2,
+        "fast": 2,
         "batch": 0.5,
         "flex": 0.5,
         "incentivized": 0
@@ -462,6 +536,7 @@
       "output": 12,
       "serviceTierMultipliers": {
         "priority": 2,
+        "fast": 2,
         "batch": 0.5,
         "flex": 0.5,
         "incentivized": 0
@@ -516,6 +591,7 @@
       "output": 1.2,
       "serviceTierMultipliers": {
         "priority": 2,
+        "fast": 2,
         "batch": 0.5,
         "flex": 0.5,
         "incentivized": 0
@@ -565,6 +641,7 @@
       "output": 30,
       "serviceTierMultipliers": {
         "priority": 2.5,
+        "fast": 2.5,
         "batch": 0.5,
         "flex": 0.5,
         "incentivized": 0
@@ -609,6 +686,7 @@
       "output": 4.5,
       "serviceTierMultipliers": {
         "priority": 2,
+        "fast": 2,
         "batch": 0.5,
         "flex": 0.5,
         "incentivized": 0
@@ -1882,6 +1960,7 @@
       "output": 40,
       "serviceTierMultipliers": {
         "priority": 2,
+        "fast": 2,
         "batch": 0.5
       },
       "serverToolPricing": {

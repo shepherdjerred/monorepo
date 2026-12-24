@@ -311,7 +311,7 @@ export function reviewedEntry(
       cachedInput: 0.4,
       cacheWrite: 10,
       output: 40,
-      serviceTierMultipliers: { priority: 2, batch: 0.5 },
+      serviceTierMultipliers: { priority: 2, fast: 2, batch: 0.5 },
       longContextSurcharge: {
         thresholdInputTokens: 272_000,
         inputMultiplier: 2,

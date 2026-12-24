@@ -116,3 +116,34 @@ fn all_cached_audio_needs_only_the_cached_audio_rate() -> Result<(), GatewayErro
     assert!(AudioCost::compute(&pricing, &uncached).is_none());
     Ok(())
 }
+
+#[test]
+fn prices_openai_fast_and_ultrafast_tiers() -> Result<(), GatewayError> {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../llm-models/src/catalog.json");
+    let catalog = ModelCatalog::from_file(&path)?;
+    let at = |text: &str| {
+        text.parse::<DateTime<Utc>>()
+            .map_err(|e| GatewayError::Internal(e.to_string()))
+    };
+    let promo = at("2027-03-01T07:59:59Z")?;
+    let regular = at("2027-03-01T08:00:00Z")?;
+    for (model, tier, when, expected) in [
+        ("gpt-6.3-astra", "fast", promo, 1.6),
+        ("gpt-6.2-astra", "ultrafast", promo, 2.4),
+        ("gpt-6.2-astra", "ultrafast", regular, 4.8),
+        ("gpt-6-astra", "ultrafast", promo, 6.0),
+    ] {
+        let usage = NormalizedUsage {
+            input_tokens: 100_000,
+            service_tier: Some(tier.to_owned()),
+            ..Default::default()
+        };
+        assert!(
+            catalog
+                .compute_cost_usd(model, &usage, when)
+                .is_some_and(|cost| (cost - expected).abs() < 1e-9),
+            "{model} {tier}"
+        );
+    }
+    Ok(())
+}

@@ -18,11 +18,15 @@ export type CacheTtl = z.infer<typeof CacheTtlSchema>;
 
 /**
  * The billing tier a request ran under, as the provider reports it back.
- * `batch` and `flex` are discounts; `priority` is a premium; `incentivized` may be 0.
+ * `batch` and `flex` are discounts; `priority`, `fast` and `ultrafast` are premiums;
+ * `incentivized` may be 0. OpenAI renamed Priority to Fast: GPT-5.6 and earlier
+ * report `priority`, later models report `fast`, and both bill the same.
  */
 export const ServiceTierSchema = z.enum([
   "standard",
   "priority",
+  "fast",
+  "ultrafast",
   "batch",
   "flex",
   "incentivized",
@@ -69,6 +73,8 @@ export const TextPricingSchema = z.strictObject({
   serviceTierMultipliers: z
     .strictObject({
       priority: z.number().positive().optional(),
+      fast: z.number().positive().optional(),
+      ultrafast: z.number().positive().optional(),
       batch: z.number().positive().optional(),
       flex: z.number().positive().optional(),
       incentivized: z.number().nonnegative().optional(),
