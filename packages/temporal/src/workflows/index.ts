@@ -159,7 +159,7 @@ import * as opsSnapshot from "./ops-snapshot.ts";
 import * as agentDeliverySync from "./ops/agent-delivery-sync.ts";
 import * as opsCiDashboard from "./ops/ci-dashboard.ts";
 import * as ciBudgetAudit from "./ops/ci-budget-audit.ts";
-import { runAnthropicBatchReconciliation as _runAnthropicBatchReconciliation } from "./ops/reconcile-anthropic-batches.ts";
+import * as llmLedger from "./ops/llm-ledger.ts";
 import { runRenovateDeltaEnrichment as _runRenovateDeltaEnrichment } from "./ops/renovate-delta-enrichment.ts";
 import * as renovate from "./ops/renovate-automation.ts";
 import * as agentChat from "./agent-chat/entrypoints.ts";
@@ -343,7 +343,9 @@ export const {
   runDiscordArchiveChannelBackfill,
   runDiscordArchiveChannelOverlap,
   runDiscordArchiveDaily,
-} = { ...discordArchive };
+  runAnthropicBatchReconciliation,
+  runLlmPriceBackfill,
+} = { ...discordArchive, ...llmLedger };
 export const runDiscordArchivePublishStats =
   discordArchivePublishStats.runDiscordArchivePublishStats;
 
@@ -363,8 +365,6 @@ export const runLlmBilledCostReconciliation = () =>
   _runLlmBilledCostReconciliation();
 export const runExternalAccountMonitoring = () =>
   _runExternalAccountMonitoring();
-export const runAnthropicBatchReconciliation = () =>
-  _runAnthropicBatchReconciliation();
 export const runOpsSnapshot = opsSnapshot.runOpsSnapshot;
 export const runAgentDeliverySync = () =>
   agentDeliverySync.runAgentDeliverySync();

@@ -14,12 +14,24 @@ use sqlx::{Postgres, Row};
 use std::collections::BTreeMap;
 use std::collections::hash_map::Entry;
 
-macro_rules! unpriced_request_count_sql {
+/// A turn that used something but has no price. Rows older than cost bases have a NULL basis.
+macro_rules! unpriced_sql {
     () => {
-        "COUNT(*) FILTER (WHERE cost_basis = 'unknown' OR
+        "(cost_basis = 'unknown' OR
           (cost_basis IS NULL AND cost_usd = 0.0 AND (input_tokens > 0 OR cached_input_tokens > 0
            OR cache_read_tokens > 0 OR cache_write_tokens > 0 OR output_tokens > 0
-           OR reasoning_tokens > 0)))::BIGINT AS unpriced_request_count"
+           OR reasoning_tokens > 0)))"
+    };
+}
+pub(crate) use unpriced_sql;
+
+macro_rules! unpriced_request_count_sql {
+    () => {
+        concat!(
+            "COUNT(*) FILTER (WHERE ",
+            crate::db_ledger::unpriced_sql!(),
+            ")::BIGINT AS unpriced_request_count"
+        )
     };
 }
 pub(crate) use unpriced_request_count_sql;

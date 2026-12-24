@@ -344,4 +344,16 @@ export const EARLY_SCHEDULES = schedulesInNamespace("prod", [
     initialPauseNote:
       "Approve rollout after the scoped reconciliation credential and gateway endpoint are verified",
   },
+  {
+    id: "llm-price-backfill",
+    workflowType: "runLlmPriceBackfill",
+    args: [],
+    timing: { kind: "interval", every: "24 hours" },
+    taskQueue: TASK_QUEUES.WORKFLOWS,
+    overlap: ScheduleOverlapPolicy.SKIP,
+    workflowExecutionTimeout: "2 hours",
+    memo: "Price LLM turns whose model joined the catalog after they ran",
+    initialPauseNote:
+      "Approve after reviewing the dry run from POST /admin/v1/finance/backfill",
+  },
 ]);

@@ -73,6 +73,16 @@ pub struct PricingPeriod {
     pub pricing: ModelPricing,
 }
 
+impl PricingPeriod {
+    fn contains(&self, at: DateTime<Utc>) -> bool {
+        let parse = |raw: &String| DateTime::parse_from_rfc3339(raw).ok();
+        let started = |raw| parse(raw).is_some_and(|from| at >= from);
+        let running = |raw| parse(raw).is_some_and(|until| at < until);
+        self.effective_from.as_ref().is_none_or(started)
+            && self.effective_until.as_ref().is_none_or(running)
+    }
+}
+
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ModelEntry {
@@ -197,24 +207,30 @@ impl ModelCatalog {
     ) -> &'a ModelPricing {
         if let Some(periods) = &entry.pricing_periods {
             for period in periods {
-                let start_ok = match &period.effective_from {
-                    None => true,
-                    Some(raw) => DateTime::parse_from_rfc3339(raw)
-                        .map(|ts| at >= ts.with_timezone(&Utc))
-                        .unwrap_or(false),
-                };
-                let end_ok = match &period.effective_until {
-                    None => true,
-                    Some(raw) => DateTime::parse_from_rfc3339(raw)
-                        .map(|ts| at < ts.with_timezone(&Utc))
-                        .unwrap_or(false),
-                };
-                if start_ok && end_ok {
+                if period.contains(at) {
                     return &period.pricing;
                 }
             }
         }
         &entry.pricing
+    }
+
+    /// Why a stored turn lacks something that its price depends on, if it does.
+    pub(crate) fn check_stored_usage(
+        &self,
+        model_id: &str,
+        at: DateTime<Utc>,
+    ) -> Result<(), &'static str> {
+        let Some(entry) = self.pricing_entry(model_id) else {
+            return Ok(());
+        };
+        match self.resolve_pricing(entry, at) {
+            ModelPricing::Image(_) => Err("image counts are not stored"),
+            ModelPricing::AudioGeneration(audio) if audio.per_million_input_chars.is_some() => {
+                Err("input characters are not stored")
+            }
+            _ => Ok(()),
+        }
     }
 
     pub(crate) fn entries(&self) -> impl Iterator<Item = &ModelEntry> {

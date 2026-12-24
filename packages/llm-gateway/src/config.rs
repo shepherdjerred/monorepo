@@ -39,6 +39,8 @@ pub struct GatewayConfig {
     pub catalog_path: PathBuf,
     pub admin_token: Option<String>,
     pub batch_reconcile_token: Option<String>,
+    /// Lets the billing worker report what providers billed, and nothing else.
+    pub billing_ingest_token: Option<String>,
     pub otlp_endpoint: Option<String>,
     pub seaweedfs_endpoint: Option<String>,
     pub seaweedfs_bucket: String,
@@ -58,13 +60,8 @@ impl GatewayConfig {
         let proxy_port = parse_port("PROXY_PORT", 8080)?;
         let admin_token = non_empty_env("ADMIN_TOKEN");
         let batch_reconcile_token = non_empty_env("LLM_GATEWAY_BATCH_RECONCILE_TOKEN");
-        if let (Some(admin), Some(reconcile)) = (&admin_token, &batch_reconcile_token)
-            && admin.trim() == reconcile.trim()
-        {
-            return Err(GatewayError::Config(
-                "Anthropic batch reconciliation requires a distinct credential".to_owned(),
-            ));
-        }
+        let billing_ingest_token = non_empty_env("LLM_GATEWAY_BILLING_INGEST_TOKEN");
+        check_distinct([&admin_token, &batch_reconcile_token, &billing_ingest_token])?;
 
         let catalog_path = env::var("CATALOG_PATH")
             .map(PathBuf::from)
@@ -87,6 +84,7 @@ impl GatewayConfig {
             catalog_path,
             admin_token,
             batch_reconcile_token,
+            billing_ingest_token,
             otlp_endpoint: non_empty_env("OTEL_EXPORTER_OTLP_ENDPOINT"),
             seaweedfs_endpoint: non_empty_env("SEAWEEDFS_ENDPOINT"),
             seaweedfs_bucket: non_empty_env("SEAWEEDFS_BUCKET")
@@ -115,6 +113,7 @@ impl GatewayConfig {
         [
             self.admin_token.as_ref(),
             self.batch_reconcile_token.as_ref(),
+            self.billing_ingest_token.as_ref(),
             self.seaweedfs_access_key.as_ref(),
             self.seaweedfs_secret_key.as_ref(),
             self.upstream_keys.openai.as_ref(),
@@ -141,6 +140,7 @@ impl GatewayConfig {
             catalog_path: PathBuf::from("catalog.json"),
             admin_token: Some(admin_token.to_owned()),
             batch_reconcile_token: None,
+            billing_ingest_token: None,
             otlp_endpoint: None,
             seaweedfs_endpoint: None,
             seaweedfs_bucket: "llm-archive".to_owned(),
@@ -159,6 +159,24 @@ impl GatewayConfig {
             service_name: service_name.to_owned(),
         }
     }
+}
+
+/// A shared value would give the holder of a narrow token the powers of the other one.
+fn check_distinct(tokens: [&Option<String>; 3]) -> Result<(), GatewayError> {
+    let mut tokens: Vec<&str> = tokens
+        .into_iter()
+        .flatten()
+        .map(|token| token.trim())
+        .collect();
+    let configured = tokens.len();
+    tokens.sort_unstable();
+    tokens.dedup();
+    if tokens.len() < configured {
+        return Err(GatewayError::Config(
+            "the admin, batch reconciliation and billing ingest tokens must all differ".to_owned(),
+        ));
+    }
+    Ok(())
 }
 
 fn non_empty_env(name: &str) -> Option<String> {
@@ -184,4 +202,17 @@ fn default_catalog_path() -> PathBuf {
         return root_rel;
     }
     PathBuf::from("/etc/llm-gateway/catalog.json")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn service_tokens_must_differ() {
+        let token = |value: &str| Some(value.to_owned());
+        assert!(check_distinct([&token("a"), &token("b"), &token("c")]).is_ok());
+        assert!(check_distinct([&token("a"), &None, &None]).is_ok());
+        assert!(check_distinct([&token("a"), &token("b"), &token(" a ")]).is_err());
+    }
 }

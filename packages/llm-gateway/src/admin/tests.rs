@@ -8,6 +8,7 @@ use tower::ServiceExt;
 pub(crate) fn test_admin_config() -> GatewayConfig {
     let mut config = GatewayConfig::test_default("super-secret-admin", "llm-gateway-admin-test");
     config.batch_reconcile_token = Some("test-batch-reconcile".to_owned());
+    config.billing_ingest_token = Some("test-billing-ingest".to_owned());
     config
 }
 
@@ -286,8 +287,8 @@ async fn grok_usage_body_records_the_weekly_plan() -> Result<(), Box<dyn std::er
 }
 
 #[tokio::test]
-async fn batch_reconcile_credential_does_not_grant_admin_access()
--> Result<(), Box<dyn std::error::Error>> {
+async fn service_credentials_grant_only_their_own_route() -> Result<(), Box<dyn std::error::Error>>
+{
     let store = Arc::new(MemoryStore::new());
     let state = Arc::new(AdminState::new(
         Arc::new(test_admin_config()),
@@ -297,6 +298,10 @@ async fn batch_reconcile_credential_does_not_grant_admin_access()
     ));
     let app = router(state);
     let scoped = "/internal/v1/anthropic-batches/reconcile";
+    let bills = "/internal/v1/billing/reconcile";
+    let backfill = "/internal/v1/spend/backfill";
+    let refused = StatusCode::UNAUTHORIZED;
+    let past_token = StatusCode::UNSUPPORTED_MEDIA_TYPE;
     for (verb, url, token, expected) in [
         (
             "GET",
@@ -316,6 +321,13 @@ async fn batch_reconcile_credential_does_not_grant_admin_access()
             "test-batch-reconcile",
             StatusCode::INTERNAL_SERVER_ERROR,
         ),
+        ("POST", bills, "super-secret-admin", refused),
+        ("POST", bills, "test-batch-reconcile", refused),
+        ("POST", backfill, "test-billing-ingest", refused),
+        ("GET", "/admin/v1/keys", "test-billing-ingest", refused),
+        // Past the token, an empty body is the next thing wrong.
+        ("POST", bills, "test-billing-ingest", past_token),
+        ("POST", backfill, "test-batch-reconcile", past_token),
     ] {
         let request = axum::http::Request::builder()
             .method(verb)
@@ -323,7 +335,7 @@ async fn batch_reconcile_credential_does_not_grant_admin_access()
             .header("authorization", format!("Bearer {token}"))
             .body(axum::body::Body::empty())?;
         let response = app.clone().oneshot(request).await?;
-        assert_eq!(response.status(), expected);
+        assert_eq!(response.status(), expected, "{verb} {url} {token}");
     }
     Ok(())
 }

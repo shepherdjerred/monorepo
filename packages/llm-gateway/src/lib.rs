@@ -11,6 +11,7 @@ pub mod connect;
 pub mod db;
 pub mod db_ledger;
 pub mod db_usage;
+mod finance;
 pub mod metrics;
 pub mod otel;
 pub mod parsers;

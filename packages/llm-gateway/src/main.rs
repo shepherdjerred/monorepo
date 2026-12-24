@@ -110,7 +110,7 @@ async fn run() -> Result<(), GatewayError> {
         .with_ca_cert_pem(cert_authority.ca_cert_pem().to_owned())
         .with_anthropic_batch_proxy(&proxy_state);
     if let Some(pool) = pool {
-        admin_state = admin_state.with_reports(pool);
+        admin_state = admin_state.with_postgres(pool);
     }
     let admin_state = Arc::new(admin_state);
 
