@@ -127,7 +127,10 @@ impl Reports {
              response_model, service_tier, status_code, duration_ms, ttft_ms, fallback_count, \
              input_tokens, cached_input_tokens, cache_read_tokens, cache_write_tokens, \
              output_tokens, reasoning_tokens, cost_usd, cost_basis, cost_basis_model, \
-             gross_catalog_cost_usd, complimentary_discount_usd, created_at \
+             gross_catalog_cost_usd, complimentary_discount_usd, created_at, span_id, \
+             (SELECT archive_key FROM trace_archive_index trace \
+              WHERE trace.trace_id = spend_events.trace_id \
+                AND trace.span_id = spend_events.span_id) AS archive_key \
              FROM spend_events WHERE session_id = "
         ));
         builder.push_bind(session_key);

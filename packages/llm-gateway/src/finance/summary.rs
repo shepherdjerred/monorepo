@@ -1,6 +1,6 @@
 use super::credits::{Credit, allocate, day_start};
 use super::{DaySpan, Finance, Grant, Plan};
-use crate::db::report_pool::report_error;
+use crate::db::report_pool::report;
 use crate::types::GatewayError;
 use chrono::{DateTime, NaiveDate, Utc};
 use serde::Serialize;
@@ -266,7 +266,7 @@ impl Finance {
             .map(|grant| grant.granted_at.date_naive())
             .min();
         let from = oldest.map_or(span.first, |day| day.min(span.first));
-        let recorded: Vec<RecordedRow> = sqlx::query_as(
+        let recorded = sqlx::query_as(
             "SELECT CASE provider WHEN 'kimi' THEN 'moonshot' ELSE provider END, \
                     (created_at AT TIME ZONE 'UTC')::date, \
                     COALESCE(SUM(cost_usd) FILTER (WHERE billing_mode = 'api'), 0)::float8, \
@@ -278,21 +278,23 @@ impl Finance {
              FROM spend_events WHERE created_at >= $1 AND created_at < $2 GROUP BY 1, 2",
         )
         .bind(day_start(from))
-        .bind(span.end())
-        .fetch_all(&self.reports)
-        .await
-        .map_err(|err| report_error("finance recorded", err))?;
-        let billed: Vec<BilledRow> = sqlx::query_as(
+        .bind(span.end());
+        let recorded: Vec<RecordedRow> = report(&self.reports, "finance recorded", async |conn| {
+            recorded.fetch_all(conn).await
+        })
+        .await?;
+        let billed = sqlx::query_as(
             "SELECT provider, day, SUM(billed_usd)::float8, BOOL_AND(is_complete), \
                     SUM(incentivized_savings_usd)::float8, \
                     SUM(incentivized_flagship_tokens)::bigint, SUM(incentivized_mini_tokens)::bigint \
              FROM provider_billed_daily WHERE day >= $1 AND day <= $2 GROUP BY 1, 2",
         )
         .bind(from)
-        .bind(span.last)
-        .fetch_all(&self.reports)
-        .await
-        .map_err(|err| report_error("finance billed", err))?;
+        .bind(span.last);
+        let billed: Vec<BilledRow> = report(&self.reports, "finance billed", async |conn| {
+            billed.fetch_all(conn).await
+        })
+        .await?;
 
         let mut days = BTreeMap::<String, Days>::new();
         for (provider, day, api_usd, gross_usd, discount_usd, subscription_usd) in recorded {

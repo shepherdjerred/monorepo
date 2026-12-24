@@ -53,7 +53,6 @@ impl PostgresStore {
     pub async fn connect_and_migrate(database_url: &str) -> Result<Self, GatewayError> {
         let pool = pool::connect(database_url).await?;
         migrations::run(&pool).await?;
-
         Ok(Self { pool })
     }
 
@@ -243,7 +242,7 @@ impl GatewayStore for PostgresStore {
         &self,
         since: DateTime<Utc>,
     ) -> Result<Vec<SpendSummaryRow>, GatewayError> {
-        let rows = sqlx::query(concat!(
+        let query = sqlx::query(concat!(
             "SELECT caller, provider, billing_mode, \
              COALESCE(SUM(cost_usd), 0.0)::DOUBLE PRECISION AS total_cost_usd, \
              COALESCE(SUM(input_tokens), 0)::BIGINT AS total_input_tokens, \
@@ -255,10 +254,11 @@ impl GatewayStore for PostgresStore {
              GROUP BY caller, provider, billing_mode \
              ORDER BY total_cost_usd DESC",
         ))
-        .bind(since)
-        .fetch_all(&self.pool)
-        .await
-        .map_err(|err| report_pool::report_error("summarize_spend", err))?;
+        .bind(since);
+        let rows = report_pool::report(&self.pool, "summarize_spend", async |conn| {
+            query.fetch_all(conn).await
+        })
+        .await?;
 
         rows.iter()
             .map(|row| {

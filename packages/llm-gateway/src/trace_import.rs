@@ -203,6 +203,7 @@ fn prepare_row(
             gross_catalog_cost_usd: price.and_then(|p| p.gross_usd),
             complimentary_discount_usd: price.map_or(0.0, |p| p.discount_usd()),
             fallback_count: 0,
+            span_id: Some(span_id.to_owned()),
             ..SpendEventDetails::default()
         },
     };
