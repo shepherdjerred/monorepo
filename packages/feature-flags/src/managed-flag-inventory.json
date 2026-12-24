@@ -5210,6 +5210,14 @@
           "thresholdRollouts": []
         },
         {
+          "key": "delivery-artifact-retention-mode",
+          "type": "variant",
+          "default": "delete",
+          "rollouts": [],
+          "rules": [],
+          "thresholdRollouts": []
+        },
+        {
           "key": "seaweedfs-lifecycle-enforcer-mode",
           "type": "variant",
           "default": "delete",
