@@ -12,7 +12,7 @@
  * says it failed) and it never decides what to do with a spend limit: callers
  * read `costUsd` from each outcome and account for it themselves.
  */
-import { costForTextUsage, type CacheTtl } from "@shepherdjerred/llm-models";
+import { costForTextUsage } from "@shepherdjerred/llm-models";
 import type { z } from "zod";
 import { createFederatedAnthropicFetch } from "./anthropic-federation.ts";
 import {
@@ -41,7 +41,7 @@ const DEFAULT_POLL_MS = 15_000;
 const CUSTOM_ID_PATTERN = /^[\w-]{1,64}$/u;
 
 /** Where a cache breakpoint ends a reusable prefix. `1h` costs more to write and survives longer. */
-export type BatchCacheControl = { type: "ephemeral"; ttl?: CacheTtl };
+export type BatchCacheControl = { type: "ephemeral"; ttl?: "5m" | "1h" };
 
 export type BatchTextBlock = {
   type: "text";
@@ -118,7 +118,7 @@ export type BatchUsage = {
   cacheReadTokens: number;
   cacheWriteTokens: number;
   /** Cache writes by TTL bucket, when the API reports them. */
-  cacheWriteByTtl: Partial<Record<CacheTtl, number>>;
+  cacheWriteByTtl: Partial<Record<"5m" | "1h", number>>;
   /** Server-side web searches the request ran. */
   webSearchRequests?: number | undefined;
 };
@@ -193,7 +193,7 @@ export function toStructuredOutputSchema(
 export function toBatchUsage(
   raw: z.infer<typeof BatchUsageWireSchema>,
 ): BatchUsage {
-  const byTtl: Partial<Record<CacheTtl, number>> = {};
+  const byTtl: BatchUsage["cacheWriteByTtl"] = {};
   const split = raw.cache_creation;
   if (split?.ephemeral_5m_input_tokens !== undefined) {
     byTtl["5m"] = split.ephemeral_5m_input_tokens;

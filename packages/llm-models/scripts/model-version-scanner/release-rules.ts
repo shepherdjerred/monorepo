@@ -47,6 +47,11 @@ export const vendors = {
     liteLlm: "meta",
     docs: "https://dev.meta.ai/docs",
   },
+  groq: {
+    modelsDev: "groq",
+    liteLlm: "groq",
+    docs: "https://console.groq.com/docs/models",
+  },
 } as const;
 
 export type Provider = keyof typeof vendors;
@@ -58,6 +63,7 @@ export const ProviderSchema = z.enum([
   "moonshot",
   "xai",
   "meta",
+  "groq",
 ]);
 
 export type Lineage = {
@@ -88,6 +94,7 @@ const lineageRules: Readonly<Record<Provider, readonly RegExp[]>> = {
   meta: [
     /^muse-(?<tier>wonder|spark|ember)-(?<major>\d+)\.(?<minor>\d+)(?<pin>-contributor)?$/u,
   ],
+  groq: [],
 };
 
 export function lineage(provider: Provider, id: string): Lineage | undefined {

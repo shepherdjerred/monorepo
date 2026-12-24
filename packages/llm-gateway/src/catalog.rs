@@ -18,8 +18,12 @@ pub struct LongContextSurcharge {
 pub struct CacheWriteByTtl {
     #[serde(rename = "5m")]
     pub five_m: Option<f64>,
+    #[serde(rename = "30m")]
+    pub thirty_m: Option<f64>,
     #[serde(rename = "1h")]
     pub one_h: Option<f64>,
+    #[serde(rename = "12h")]
+    pub twelve_h: Option<f64>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -49,13 +53,31 @@ pub struct TextPricing {
 }
 
 #[derive(Debug, Clone, Deserialize)]
-#[serde(tag = "modality", rename_all = "lowercase")]
+#[serde(rename_all = "camelCase")]
+pub struct AudioDurationPricing {
+    pub per_hour_usd: f64,
+    pub min_billable_seconds: Option<f64>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AudioGenerationPricing {
+    pub per_million_input_chars: Option<f64>,
+    pub audio_output_per_million_tokens: Option<f64>,
+    pub text_input_per_million_tokens: Option<f64>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(tag = "modality", rename_all = "snake_case")]
 pub enum ModelPricing {
     Text(Box<TextPricing>),
     Image {
         #[serde(flatten)]
         _extra: serde_json::Value,
     },
+    AudioDuration(AudioDurationPricing),
+    AudioGeneration(AudioGenerationPricing),
+    Free,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -75,6 +97,8 @@ pub struct ModelEntry {
     pub status: String,
     #[serde(default)]
     pub pricing_only: Option<bool>,
+    #[serde(default)]
+    pub api_equivalent_model: Option<String>,
     pub pricing_aliases: Option<Vec<String>>,
     pub pricing: ModelPricing,
     #[serde(default)]
@@ -133,6 +157,13 @@ impl ModelCatalog {
             {
                 return Err(GatewayError::Config(format!(
                     "invalid or duplicate pricing aliases for {id}"
+                )));
+            }
+            if let Some(equiv) = &entry.api_equivalent_model
+                && (equiv.is_empty() || equiv == id || !entries.contains_key(equiv))
+            {
+                return Err(GatewayError::Config(format!(
+                    "invalid apiEquivalentModel {equiv:?} for {id}"
                 )));
             }
         }
@@ -199,16 +230,27 @@ impl ModelCatalog {
         usage: &NormalizedUsage,
         at: DateTime<Utc>,
     ) -> Option<PricedCost<'_>> {
-        let basis = if usage.provider_reported_cost_usd.is_some() {
-            CostBasis::ProviderReported
+        if let Some(usd) = usage.provider_reported_cost_usd {
+            return Some(PricedCost {
+                usd,
+                basis: CostBasis::ProviderReported,
+                basis_model: None,
+            });
+        }
+        let entry = self.pricing_entry(model_id)?;
+        if entry.api_equivalent_model.is_some() {
+            return None;
+        }
+        let usd = if matches!(self.resolve_pricing(entry, at), ModelPricing::Free) {
+            0.0
         } else if usage.has_priceable_usage() {
-            CostBasis::Catalog
+            self.compute_cost_usd(model_id, usage, at)?
         } else {
             return None;
         };
         Some(PricedCost {
-            usd: self.compute_cost_usd(model_id, usage, at)?,
-            basis,
+            usd,
+            basis: CostBasis::Catalog,
             basis_model: None,
         })
     }
@@ -226,11 +268,18 @@ impl ModelCatalog {
         let entry = self.pricing_entry(model_id)?;
         let pricing = match self.resolve_pricing(entry, at) {
             ModelPricing::Text(text) => text,
-            ModelPricing::Image { .. } => return None,
+            ModelPricing::Free => return Some(0.0),
+            ModelPricing::Image { .. }
+            | ModelPricing::AudioDuration(_)
+            | ModelPricing::AudioGeneration(_) => return None,
         };
 
         let tier_multiplier = match usage.service_tier.as_deref() {
             None | Some("standard") | Some("default") | Some("auto") => 1.0,
+            Some("incentivized-tier") | Some("incentivized") => *pricing
+                .service_tier_multipliers
+                .as_ref()?
+                .get("incentivized")?,
             Some(tier) => *pricing.service_tier_multipliers.as_ref()?.get(tier)?,
         };
 
@@ -309,7 +358,12 @@ impl ModelCatalog {
             * input_mult
             + ((text_output as f64) * pricing.output + audio.output) * output_mult;
 
-        Some((token_cost / 1_000_000.0 + tool_cost) * tier_multiplier)
+        // The complimentary tier covers tokens only; tool fees are still billed.
+        let tool_multiplier = match usage.service_tier.as_deref() {
+            Some("incentivized-tier" | "incentivized") => 1.0,
+            _ => tier_multiplier,
+        };
+        Some(token_cost / 1_000_000.0 * tier_multiplier + tool_cost * tool_multiplier)
     }
 }
 
@@ -349,55 +403,4 @@ impl AudioCost {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use std::path::PathBuf;
-
-    #[test]
-    fn loads_monorepo_catalog_and_computes_cost() -> Result<(), GatewayError> {
-        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../llm-models/src/catalog.json");
-        let catalog = ModelCatalog::from_file(&path)?;
-        assert!(catalog.len() > 10);
-
-        let usage = NormalizedUsage {
-            input_tokens: 1000,
-            cached_input_tokens: 200,
-            output_tokens: 500,
-            ..Default::default()
-        };
-        let cost = catalog.compute_cost_usd("gpt-6-luna", &usage, Utc::now());
-        assert!(cost.is_some());
-        let val = cost.unwrap_or_default();
-        // 800 * 0.1 + 200 * 0.01 + 500 * 0.5 = 80 + 2 + 250 = 332 / 1e6 = 0.000332
-        assert!((val - 0.000332).abs() < 1e-12);
-        Ok(())
-    }
-
-    #[test]
-    fn all_cached_audio_needs_only_the_cached_audio_rate() -> Result<(), GatewayError> {
-        let pricing: TextPricing = serde_json::from_value(serde_json::json!({
-            "input": 4.0,
-            "cachedInput": 0.4,
-            "output": 24.0,
-            "cachedAudioInput": 0.4,
-        }))
-        .map_err(|e| GatewayError::Internal(e.to_string()))?;
-        let usage = NormalizedUsage {
-            input_tokens: 100,
-            cached_input_tokens: 100,
-            audio_input_tokens: 100,
-            cached_audio_input_tokens: 100,
-            ..Default::default()
-        };
-        let audio = AudioCost::compute(&pricing, &usage);
-        assert!(
-            audio.is_some_and(|cost| (cost.input - 40.0).abs() < 1e-9 && cost.output.abs() < 1e-12)
-        );
-        let uncached = NormalizedUsage {
-            cached_audio_input_tokens: 0,
-            ..usage
-        };
-        assert!(AudioCost::compute(&pricing, &uncached).is_none());
-        Ok(())
-    }
-}
+mod tests;

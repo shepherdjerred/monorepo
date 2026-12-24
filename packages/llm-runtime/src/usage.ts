@@ -7,11 +7,13 @@
  */
 import {
   costForTextUsage,
-  type CacheTtl,
   type Provider,
-  type ServiceTier,
   type TextUsage,
 } from "@shepherdjerred/llm-models";
+import type {
+  CacheTtl,
+  ServiceTier,
+} from "@shepherdjerred/llm-models/pricing-schema";
 import { z } from "zod";
 import type { LlmCallMetadata, TokenBreakdown } from "./types.ts";
 

@@ -67,6 +67,14 @@ const MODELS_DEV_FIXTURE = {
       },
     },
   },
+  groq: {
+    models: {
+      "openai/gpt-oss-120b": {
+        cost: { input: 0.33, output: 0.71 },
+        limit: { context: 131_072 },
+      },
+    },
+  },
   // Third-party gateways/resellers — listed after first parties as models.dev
   // orders them, and all excluded from the index.
   cortecs: {
@@ -143,6 +151,11 @@ const SHARED_FIRST_PARTY_ROWS: readonly [string, string, Upstream][] = [
     { input: 0.75, output: 3.75, contextWindow: 1_048_576 },
   ],
   ["xai", "grok-4.7", { input: 2, output: 6, contextWindow: 500_000 }],
+  [
+    "groq",
+    "openai/gpt-oss-120b",
+    { input: 0.33, output: 0.71, contextWindow: 131_072 },
+  ],
 ];
 
 // Shapes taken from the live dataset: attribution lives in `litellm_provider`;
@@ -186,6 +199,12 @@ const LITELLM_FIXTURE = {
     input_cost_per_token: 0.000002,
     output_cost_per_token: 0.000006,
     max_input_tokens: 500_000,
+  },
+  "groq/openai/gpt-oss-120b": {
+    litellm_provider: "groq",
+    input_cost_per_token: 0.00000033,
+    output_cost_per_token: 0.00000071,
+    max_input_tokens: 131_072,
   },
   "bedrock/anthropic.claude-opus-5": {
     litellm_provider: "bedrock",
@@ -867,16 +886,17 @@ describe("pricingOnly entries", () => {
       new Set(["anthropic", "meta", "xai"]),
     );
     expect(crossCheckedProviders(MODELS)).toEqual(
-      new Set(["openai", "anthropic", "google", "xai", "meta"]),
+      new Set(["openai", "anthropic", "google", "xai", "meta", "groq"]),
     );
   });
 
-  test("require upstream coverage for xai", () => {
+  test("require upstream coverage for xai and groq", () => {
     const withoutXai = merge(
       healthy("openai"),
       healthy("anthropic"),
       healthy("google"),
       healthy("meta"),
+      healthy("groq"),
     );
     expect(() => {
       assertUpstreamCoverage(

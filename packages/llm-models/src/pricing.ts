@@ -1,12 +1,16 @@
 import type {
+  AudioDurationUsage,
+  AudioGenerationUsage,
   Catalog,
   DecisionUsage,
   ModelEntry,
+  TextUsage,
+} from "./index.ts";
+import type {
   ModelPricing,
   ServiceTier,
   TextPricing,
-  TextUsage,
-} from "./index.ts";
+} from "./pricing-schema.ts";
 
 export function hasNonOverlappingPricingPeriods(entry: {
   pricingPeriods?:
@@ -49,6 +53,17 @@ export function hasUniquePricingAliases(
     ...Object.values(cat).flatMap((entry) => entry.pricingAliases ?? []),
   );
   return new Set(ids).size === ids.length;
+}
+
+export function hasValidApiEquivalentModels(
+  cat: Record<string, { id: string; apiEquivalentModel?: string | undefined }>,
+): boolean {
+  return Object.values(cat).every(
+    (entry) =>
+      entry.apiEquivalentModel === undefined ||
+      (entry.apiEquivalentModel !== entry.id &&
+        Object.hasOwn(cat, entry.apiEquivalentModel)),
+  );
 }
 
 export function getPricingEntry(
@@ -114,6 +129,8 @@ function cacheReadPrice(pricing: TextPricing): number {
   return pricing.cacheRead ?? pricing.cachedInput ?? pricing.input;
 }
 
+const CACHE_TTLS = ["5m", "30m", "1h", "12h"] as const;
+
 /**
  * Cache-write tokens and their unscaled cost (still per 1M, like the other
  * token terms). The per-TTL breakdown wins where present, because it describes
@@ -129,14 +146,14 @@ function cacheWriteCost(
     const billedTokens = usage.cacheWriteTokens ?? 0;
     return { billedTokens, cost: billedTokens * flat };
   }
-  const fiveMinute = byTtl["5m"] ?? 0;
-  const hour = byTtl["1h"] ?? 0;
-  return {
-    billedTokens: fiveMinute + hour,
-    cost:
-      fiveMinute * (pricing.cacheWriteByTtl?.["5m"] ?? flat) +
-      hour * (pricing.cacheWriteByTtl?.["1h"] ?? flat),
-  };
+  let billedTokens = 0;
+  let cost = 0;
+  for (const ttl of CACHE_TTLS) {
+    const tokens = byTtl[ttl] ?? 0;
+    billedTokens += tokens;
+    cost += tokens * (pricing.cacheWriteByTtl?.[ttl] ?? flat);
+  }
+  return { billedTokens, cost };
 }
 
 /**
@@ -235,6 +252,9 @@ export function computeTextUsageCost(
     return undefined;
   }
   const pricing = resolvePricingForEntry(entry, usage.at);
+  if (pricing.modality === "free") {
+    return 0;
+  }
   if (pricing.modality !== "text") {
     return undefined;
   }
@@ -281,7 +301,10 @@ export function computeTextUsageCost(
       multipliers.input +
     (textOutput * pricing.output + audio.output) * multipliers.output;
 
-  return (tokenCost / 1_000_000 + toolCost) * tierMultiplier;
+  // The complimentary tier covers tokens only; tool fees are still billed.
+  const toolMultiplier =
+    usage.serviceTier === "incentivized" ? 1 : tierMultiplier;
+  return (tokenCost / 1_000_000) * tierMultiplier + toolCost * toolMultiplier;
 }
 
 /** Total USD for an OpenAI `/v1/decisions` request against an explicit `Catalog`. */
@@ -295,6 +318,9 @@ export function computeDecisionUsageCost(
     return undefined;
   }
   const pricing = resolvePricingForEntry(entry, usage.at);
+  if (pricing.modality === "free") {
+    return 0;
+  }
   if (pricing.modality !== "text") {
     return undefined;
   }
@@ -314,4 +340,60 @@ export function computeDecisionUsageCost(
     inputMultiplier;
 
   return tokenCost / 1_000_000;
+}
+
+/** Total USD for an audio-duration transcription turn against an explicit `Catalog`. */
+export function computeAudioDurationCost(
+  catalog: Catalog,
+  id: string,
+  usage: AudioDurationUsage,
+): number | undefined {
+  if (!Number.isFinite(usage.durationSeconds) || usage.durationSeconds < 0) {
+    return undefined;
+  }
+  const entry = getPricingEntry(catalog, id);
+  if (entry === undefined) return undefined;
+  const pricing = resolvePricingForEntry(entry, usage.at);
+  if (pricing.modality === "free") return 0;
+  if (pricing.modality !== "audio_duration") return undefined;
+  if (usage.durationSeconds === 0) return 0;
+  const billedSeconds = Math.max(
+    usage.durationSeconds,
+    pricing.minBillableSeconds ?? 0,
+  );
+  return (billedSeconds / 3600) * pricing.perHourUsd;
+}
+
+function billableTerm(
+  count: number | undefined,
+  rate: number | undefined,
+): number | undefined {
+  const value = count ?? 0;
+  if (!Number.isFinite(value) || value < 0) return undefined;
+  if (value === 0) return 0;
+  return rate === undefined ? undefined : value * rate;
+}
+
+/** Total USD for a text-to-speech audio-generation turn against an explicit `Catalog`. */
+export function computeAudioGenerationCost(
+  catalog: Catalog,
+  id: string,
+  usage: AudioGenerationUsage,
+): number | undefined {
+  const entry = getPricingEntry(catalog, id);
+  if (entry === undefined) return undefined;
+  const pricing = resolvePricingForEntry(entry, usage.at);
+  if (pricing.modality === "free") return 0;
+  if (pricing.modality !== "audio_generation") return undefined;
+  const terms = [
+    billableTerm(usage.inputChars, pricing.perMillionInputChars),
+    billableTerm(usage.textInputTokens, pricing.textInputPerMillionTokens),
+    billableTerm(usage.audioOutputTokens, pricing.audioOutputPerMillionTokens),
+  ];
+  let total = 0;
+  for (const term of terms) {
+    if (term === undefined) return undefined;
+    total += term;
+  }
+  return total / 1_000_000;
 }
