@@ -27,7 +27,13 @@
 
 .bm-marker-poi-icon {
   cursor: pointer;
-  filter: drop-shadow(0 2px 6px rgb(0 0 0 / 0.45));
+  /* Keep the shadow inside the icon box. BlueMap moves markers every camera
+     frame, and Safari leaves clipped copies behind when they use `filter`. */
+  background: radial-gradient(
+    ellipse 40% 46% at 50% 44%,
+    rgb(0 0 0 / 0.5) 55%,
+    transparent
+  );
   transition: transform 140ms ease;
 }
 
