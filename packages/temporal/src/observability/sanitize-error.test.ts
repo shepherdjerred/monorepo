@@ -1,9 +1,18 @@
 import { expect, test } from "vitest";
 import * as Sentry from "@sentry/bun";
+import { ApplicationFailure } from "@temporalio/activity";
 import { ServiceError } from "@temporalio/client";
 import { z } from "zod";
 import { reportWorkflowTaskFailureToErrors } from "#activities/maintenance/workflow-failure/workflow-task-failures.ts";
-import { reportActivityFailure } from "./activity-errors.ts";
+import { MockActivityEnvironment } from "@temporalio/testing";
+import {
+  activityErrorInterceptor,
+  reportActivityFailure,
+} from "./activity-errors.ts";
+import {
+  describeSafeCause,
+  recordSafeCause,
+} from "./activity-reports/safe-cause.ts";
 import { sanitizeWorkerError } from "./sanitize-error.ts";
 
 test("removes dynamic transaction names", () => {
@@ -31,6 +40,8 @@ async function withSanitizedSentryServer(
       dsn: `http://public@127.0.0.1:${String(server.port)}/${projectId}`,
       defaultIntegrations: false,
       enableOpenTelemetrySetup: false,
+      // Production sets this through `bugsinkServerOptions`.
+      attachStacktrace: false,
       beforeSend: sanitizeWorkerError,
     });
     Sentry.setUser({ email: "secret@example.invalid" });
@@ -78,6 +89,51 @@ test("SDK transport preserves the Activity title and redacts sensitive fields", 
     expect(envelopes.join(" ")).not.toMatch(
       /secret@example|private-tag|private-context|private-exception|private-timeout/,
     );
+  });
+});
+
+test("SDK transport carries a replaced error's locations and groups by Activity, type and cause", async () => {
+  await withSanitizedSentryServer("12", async (envelopes) => {
+    const failure = ApplicationFailure.create({
+      message: "private-wrapper-message",
+      type: "CatalogActivityFailure",
+    });
+    recordSafeCause(
+      failure,
+      describeSafeCause(new RangeError("private-message")),
+    );
+    const environment = new MockActivityEnvironment({
+      activityType: "refreshMediaCatalog",
+      attempt: 3,
+      retryPolicy: { maximumAttempts: 3 },
+    });
+    const execute = activityErrorInterceptor(environment.context).inbound
+      ?.execute;
+    if (execute === undefined) throw new Error("Activity interceptor missing");
+    await expect(
+      execute({ args: [], headers: {} }, () => Promise.reject(failure)),
+    ).rejects.toBe(failure);
+    await Sentry.flush(2000);
+
+    expect(envelopes).toHaveLength(1);
+    const event: unknown = JSON.parse(
+      envelopes[0]?.trim().split("\n").at(-1) ?? "",
+    );
+    expect(event).toMatchObject({
+      message: "Temporal activity failed: refreshMediaCatalog",
+      tags: { failureType: "CatalogActivityFailure", errorClass: "RangeError" },
+      fingerprint: ["{{ default }}", "CatalogActivityFailure", "RangeError"],
+      contexts: {
+        activityCause: {
+          stack: expect.arrayContaining([
+            expect.stringContaining("sanitize-error.test.ts"),
+          ]),
+        },
+      },
+    });
+    // Errors ignores the message while an event has frames.
+    expect(event).not.toHaveProperty("exception");
+    expect(envelopes[0]).not.toMatch(/private/u);
   });
 });
 

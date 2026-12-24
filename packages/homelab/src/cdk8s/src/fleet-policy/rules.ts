@@ -1,3 +1,4 @@
+import { ERRORS_INGEST_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 import {
   selectorMatches,
   type Fleet,
@@ -92,6 +93,40 @@ export function upstreamNamespacesWithoutPolicy(
           coversUpstreamPods(fleet, policy, type),
       ),
   );
+}
+
+/** The rendered DSN of the in-cluster Errors ingest. */
+const ERRORS_DSN = new RegExp(
+  String.raw`^http://\w+@${ERRORS_INGEST_ENDPOINT.host.replaceAll(".", String.raw`\.`)}:${String(ERRORS_INGEST_ENDPOINT.port)}/\d+$`,
+  "u",
+);
+
+/** Containers that run the `packages/temporal` worker entrypoint. */
+export function temporalWorkerContainers(fleet: Fleet): FleetContainer[] {
+  return fleet.workloads
+    .flatMap((workload) => workload.containers)
+    .filter((container) =>
+      (container.spec.env ?? []).some(
+        ({ name }) => name === "TEMPORAL_WORKER_ROLE",
+      ),
+    );
+}
+
+/**
+ * Temporal workers whose environment has no Errors DSN, as
+ * `<namespace>/<workload>/<container>`. Such a worker runs normally and drops
+ * every failure report. The rule for configured endpoints covers the egress.
+ */
+export function temporalWorkersWithoutErrorReporting(fleet: Fleet): string[] {
+  return temporalWorkerContainers(fleet)
+    .filter(
+      (container) =>
+        !(container.spec.env ?? []).some(
+          ({ name, value = "" }) =>
+            name === "BUGSINK_DSN" && ERRORS_DSN.test(value),
+        ),
+    )
+    .map((container) => container.key);
 }
 
 function hasReadinessGate(container: FleetContainer): boolean {

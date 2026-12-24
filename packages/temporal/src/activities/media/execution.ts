@@ -1,5 +1,6 @@
 import { ApplicationFailure, Context } from "@temporalio/activity";
 import { CancelledFailure } from "@temporalio/common";
+import { withSafeCause } from "./failure-cause.ts";
 
 const conflictCodes = new Map([
   ["Unproven import partial requires recovery", "staging_partial_unproven"],
@@ -116,10 +117,13 @@ export async function mediaExecutionCall<T>(
     if (error instanceof CancelledFailure)
       throw new CancelledFailure("Media Activity cancelled");
     const diagnostic = mediaExecutionDiagnostic(error);
-    throw ApplicationFailure.create({
-      message: "Media Activity failed; review protected operation status",
-      type: "CompensationActivityFailure",
-      ...(diagnostic === undefined ? {} : { details: [diagnostic] }),
-    });
+    throw withSafeCause(
+      ApplicationFailure.create({
+        message: "Media Activity failed; review protected operation status",
+        type: "CompensationActivityFailure",
+        ...(diagnostic === undefined ? {} : { details: [diagnostic] }),
+      }),
+      error,
+    );
   }
 }

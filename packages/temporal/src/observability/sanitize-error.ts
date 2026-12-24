@@ -2,6 +2,10 @@ import type { ErrorEvent, EventHint } from "@sentry/bun";
 import { isGrpcServiceError, ServiceError } from "@temporalio/client";
 import { DeliveryJobRequestSchema } from "#shared/delivery-job.ts";
 import { sanitizeActivityFailureTags } from "./activity-reports/failure-tags.ts";
+import {
+  ACTIVITY_CAUSE_CONTEXT,
+  sanitizeSafeStack,
+} from "./activity-reports/safe-cause.ts";
 
 const ACTIVITY_FAILURE_MESSAGE_PATTERN =
   /^Temporal activity failed: [A-Za-z]\w{0,79}$/;
@@ -149,6 +153,21 @@ function sanitizeWorkerMessageAndTags(
   }
 }
 
+/** Only an Activity report keeps a context: the code locations of its cause. */
+function sanitizeActivityCause(event: ErrorEvent): ErrorEvent["contexts"] {
+  if (
+    event.message === undefined ||
+    !ACTIVITY_FAILURE_MESSAGE_PATTERN.test(event.message)
+  )
+    return undefined;
+  const stack = sanitizeSafeStack(
+    event.contexts?.[ACTIVITY_CAUSE_CONTEXT]?.["stack"],
+  );
+  return stack.length === 0
+    ? undefined
+    : { [ACTIVITY_CAUSE_CONTEXT]: { stack } };
+}
+
 /** No request data, provider responses or exception messages leave the worker. */
 export function sanitizeWorkerError(
   event: ErrorEvent,
@@ -157,7 +176,9 @@ export function sanitizeWorkerError(
   delete event.request;
   delete event.user;
   delete event.extra;
+  const contexts = sanitizeActivityCause(event);
   delete event.contexts;
+  if (contexts !== undefined) event.contexts = contexts;
   delete event.breadcrumbs;
   delete event.logentry;
   delete event.server_name;

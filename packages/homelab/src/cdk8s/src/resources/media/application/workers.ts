@@ -11,6 +11,7 @@ import {
   Volume,
 } from "cdk8s-plus-31";
 import { createTemporalDomainWorker } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/workers/domain-worker.ts";
+import { temporalErrorReportingEnvironment } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/workers/error-reporting.ts";
 import { llmGatewayEnvVars } from "@shepherdjerred/homelab/cdk8s/src/misc/llm-provider-credentials.ts";
 import {
   MEDIA_APPLICATION_LABEL,
@@ -54,6 +55,7 @@ export function createMediaActivityWorkers(
     ...temporalMetricsAddressEnv(),
     ENVIRONMENT: EnvValue.fromValue("production"),
     ...telemetryEnv(),
+    ...temporalErrorReportingEnvironment(),
   };
   const network = createTemporalDomainWorker(chart, {
     name: "media-network",

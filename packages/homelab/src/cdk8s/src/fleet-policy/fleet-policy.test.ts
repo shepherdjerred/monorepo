@@ -11,6 +11,8 @@ import {
   containersWithoutSeccomp,
   portContainersWithoutProbe,
   servedWorkloadsWithoutProbe,
+  temporalWorkerContainers,
+  temporalWorkersWithoutErrorReporting,
   upstreamNamespacesWithoutPolicy,
   workloadsWithoutPolicy,
 } from "./rules.ts";
@@ -108,6 +110,11 @@ const RULES: readonly {
     allowlist: NO_DEBT,
   },
   {
+    name: "every Temporal worker reports to Errors",
+    violations: temporalWorkersWithoutErrorReporting,
+    allowlist: NO_DEBT,
+  },
+  {
     name: "every address rule for the API server names the endpoint it advertises",
     violations: apiServerRulesOffEndpoint,
     allowlist: NO_DEBT,
@@ -167,6 +174,7 @@ describe("fleet policy", () => {
     expect(fleet.serviceSelectors.length).toBeGreaterThan(50);
     expect(fleet.backendProbes.length).toBeGreaterThan(40);
     expect(configuredConnections(fleet).length).toBeGreaterThan(100);
+    expect(temporalWorkerContainers(fleet).length).toBeGreaterThan(15);
     expect(
       fleet.objects.filter(({ kind }) => kind === "Ingress").length,
     ).toBeGreaterThan(40);
@@ -258,6 +266,31 @@ describe("selectorMatches", () => {
         labels,
       ),
     ).toBe(true);
+  });
+});
+
+describe("temporalWorkersWithoutErrorReporting", () => {
+  const role = { TEMPORAL_WORKER_ROLE: "merge" };
+  const dsn = "http://key@errors-ingest.errors.svc.cluster.local:7371/12";
+
+  test.each([
+    ["no DSN", role, ["temporal/worker/main"]],
+    ["an empty DSN", { ...role, BUGSINK_DSN: "" }, ["temporal/worker/main"]],
+    [
+      "another host",
+      { ...role, BUGSINK_DSN: "http://key@example.com/12" },
+      ["temporal/worker/main"],
+    ],
+    ["the Errors DSN", { ...role, BUGSINK_DSN: dsn }, []],
+    ["no worker role", {}, []],
+  ])("a container with %s", (_name, env, expected) => {
+    expect(
+      temporalWorkersWithoutErrorReporting(
+        fixtureFleet({
+          workloads: [workload("temporal", "worker", 9464, env)],
+        }),
+      ),
+    ).toEqual(expected);
   });
 });
 

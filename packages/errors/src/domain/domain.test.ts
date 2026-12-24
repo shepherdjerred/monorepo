@@ -7,6 +7,7 @@ import {
   PayloadTooLargeError,
   parseSentryEnvelope,
 } from "#domain/envelope.ts";
+import { normalizeSentryEventPayload } from "#domain/envelope-normalize.ts";
 import {
   computeFingerprint,
   extractIssueSummary,
@@ -211,7 +212,30 @@ function makeFramedEvent(
   return parsed.event;
 }
 
+function messageFingerprint(fingerprint: string[], attempt = "3"): string {
+  return computeFingerprint(
+    normalizeSentryEventPayload({
+      level: "error",
+      message: "Temporal activity failed: sweepMediaWork",
+      tags: { attempt },
+      fingerprint,
+    }),
+  );
+}
+
 describe("fingerprinting and stacktrace markdown", () => {
+  it("splits one message event by the causes appended to {{ default }}", () => {
+    const typed = messageFingerprint(["{{ default }}", "MediaActivityFailure"]);
+    expect(typed).toBe(
+      messageFingerprint(["{{ default }}", "MediaActivityFailure"], "5"),
+    );
+    expect(typed).not.toBe(
+      messageFingerprint(["{{ default }}", "OtherFailure"]),
+    );
+    expect(typed).not.toBe(messageFingerprint([]));
+    expect(messageFingerprint(["{{ default }}"])).toBe(messageFingerprint([]));
+  });
+
   it("keeps fingerprint stable across line shifts and asset hashes while honoring {{ default }}", () => {
     const eventA = makeFramedEvent(
       "https://sjer.red/assets/match-AbCdEf12.js?cache=1",

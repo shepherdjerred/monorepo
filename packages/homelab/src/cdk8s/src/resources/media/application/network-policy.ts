@@ -2,6 +2,7 @@ import type { Chart } from "cdk8s";
 import { KubeNetworkPolicy } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
 import {
   dnsEgressRule,
+  errorsEgress,
   externalHttpsEgressRule,
   kubernetesApiEgressRule,
   blackboxExporterPeer,
@@ -81,6 +82,7 @@ export function createMediaApplicationNetworkPolicies(
           telemetry,
           // The Temporal worker image ships its logs to Loki by default.
           lokiOtlpEgress(),
+          errorsEgress(),
           {
             to: [
               {
