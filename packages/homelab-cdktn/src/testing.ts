@@ -61,7 +61,8 @@ export function useSynthesizedApp() {
   let configuration: ReadonlyMap<SynthesizedStack, string> | undefined;
   beforeAll(async () => {
     configuration = await synthesize();
-  });
+    // Every file synthesizes all stacks at once, so a busy CI node passes 10 s.
+  }, 60_000);
 
   return function readStack<Schema extends z.ZodType>(
     stack: SynthesizedStack,
