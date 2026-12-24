@@ -5,7 +5,7 @@ use super::*;
 use axum::extract::OriginalUri;
 use axum::routing::post;
 use std::sync::Mutex;
-use tokio::io::AsyncReadExt;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 type BoxError = Box<dyn std::error::Error>;
 type TestResult = Result<(), BoxError>;
@@ -114,8 +114,66 @@ async fn the_first_failure_is_returned_when_no_fallback_helps() -> TestResult {
     assert!(resp.headers().get(FALLBACK_HEADER).is_none());
     assert_eq!(resp.json::<Value>().await?["answered_by"], OPENAI);
     let turn = gw.turn().await?;
+    assert_eq!(turn.provider, LUNA.0);
     assert_eq!((turn.model.as_str(), turn.fallback_count), (LUNA.1, 0));
     assert_eq!(turn.request_body["model"], LUNA.1);
+
+    // The spend row is priced as the first provider's model too, whoever else was asked.
+    let spend = gw.spend().await?;
+    assert_eq!(spend.provider.as_str(), LUNA.0.as_str());
+    assert_eq!((spend.model.as_str(), spend.status_code), (LUNA.1, 503));
+    let alone = Gateway::start(providers(&[]).0).await?;
+    chat(&alone, "/openai/v1/chat/completions", LUNA.1).await?;
+    assert_eq!(spend.cost_usd, alone.spend().await?.cost_usd);
+    assert!(spend.cost_usd > 0.0);
+    assert_eq!(gw.spend_event_count().await, 1);
+    Ok(())
+}
+
+/// A `200` whose event stream stops part way, after reporting usage.
+async fn broken_stream() -> Result<std::net::SocketAddr, BoxError> {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+    let address = listener.local_addr()?;
+    tokio::spawn(async move {
+        while let Ok((mut socket, _)) = listener.accept().await {
+            let _ = socket.read(&mut [0; 4096]).await;
+            let event = concat!(
+                r#"data: {"id":"c1","model":"gpt-6-luna","choices":[],"#,
+                r#""usage":{"prompt_tokens":10,"completion_tokens":5,"total_tokens":15}}"#,
+                "\n\n"
+            );
+            let answer = format!(
+                "HTTP/1.1 200 OK\r\ncontent-type: text/event-stream\r\n\
+                 transfer-encoding: chunked\r\n\r\n{:x}\r\n{event}\r\n",
+                event.len()
+            );
+            let _ = socket.write_all(answer.as_bytes()).await;
+        }
+    });
+    Ok(address)
+}
+
+#[tokio::test]
+async fn an_answer_that_breaks_off_is_charged_once_and_not_asked_for_again() -> TestResult {
+    let (app, seen) = providers(&[]);
+    let gw = Gateway::start_with_openai_at(broken_stream().await?, app).await?;
+    gw.alias_with_fallbacks("fast", &[LUNA, OSS]).await?;
+    let resp = chat(&gw, "/openai/v1/chat/completions", "fast").await?;
+    assert_eq!(resp.status(), StatusCode::OK);
+    assert!(resp.headers().get(FALLBACK_HEADER).is_none());
+    assert!(resp.bytes().await.is_err(), "the caller must see it break");
+
+    let turn = gw.turn().await?;
+    assert_eq!((turn.provider, turn.fallback_count), (LUNA.0, 0));
+    let spend = gw.spend().await?;
+    assert_eq!(spend.model, LUNA.1);
+    assert_eq!(
+        (spend.usage.input_tokens, spend.usage.output_tokens),
+        (10, 5)
+    );
+    assert_eq!(gw.spend_event_count().await, 1);
+    assert!(asked(&seen)?.is_empty());
+    assert!(gw.fallback_attempts().await.is_empty());
     Ok(())
 }
 
