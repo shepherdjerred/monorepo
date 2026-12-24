@@ -128,6 +128,12 @@ export function Seasons({
             detail: "Every season there is.",
           },
           {
+            value: "new",
+            label: "Only new episodes",
+            detail:
+              "For a series you have already seen. Nothing that has aired is downloaded.",
+          },
+          {
             value: "seasons",
             label: "Only some seasons",
             detail: "Choose them below.",

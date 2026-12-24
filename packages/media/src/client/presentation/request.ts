@@ -39,13 +39,18 @@ export const ASKED_FOR_COPY = {
   movie: () => "The film",
   series: (_item, options) =>
     [
-      "The whole series",
-      ...(options.future ? ["new episodes as they air"] : []),
+      options.onlyNew ? "Only new episodes" : "The whole series",
+      ...(options.future && !options.onlyNew
+        ? ["new episodes as they air"]
+        : []),
       ...(options.specials ? ["specials"] : []),
     ].join(", "),
   season: (item) => partName(item),
   episode: (item) => partName(item),
 } as const satisfies Record<
   MediaItem["kind"],
-  (item: Asked, options: { future: boolean; specials: boolean }) => string
+  (
+    item: Asked,
+    options: { future: boolean; onlyNew: boolean; specials: boolean },
+  ) => string
 >;

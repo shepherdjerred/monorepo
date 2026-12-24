@@ -117,6 +117,7 @@ export function requestList(persona: Persona): RequestList {
       active: seed.active ?? true,
       subtitleLanguages: seed.languages ?? [],
       includeFutureEpisodes: seed.future ?? false,
+      newEpisodesFrom: null,
       includeSpecials: seed.specials ?? false,
       version: (seed.sequence % 4) + 1,
       media: seed.item,

@@ -224,12 +224,39 @@ test("a member's series request is the command the API takes", async ({
   await expect(opener(page)).toBeFocused();
 });
 
-test("choosing seasons asks for each season on its own", async ({ page }) => {
+/** A member opens the request sheet for a series in the library. */
+async function askForSuccession(page: Page) {
   const series = titleNamed("Succession");
   await open(page, "member", `/media/${series.id}`);
   const sent = await televisionCommands(page);
   await opener(page).click();
   const sheet = page.getByRole("dialog");
+  return { series, sent, sheet };
+}
+
+test("only new episodes skips what has aired", async ({ page }) => {
+  const { series, sent, sheet } = await askForSuccession(page);
+  await sheet.getByRole("radio", { name: /^Only new episodes/u }).check();
+  // The choice already answers both questions about episodes.
+  await expect(
+    sheet.getByRole("checkbox", { name: "Get new episodes as they air" }),
+  ).toHaveCount(0);
+  await sheet.getByRole("button", { name: "Request" }).click();
+  await expect(sheet.getByRole("status")).toContainText("Requested.");
+  expect(sent.commands()).toEqual([
+    expect.objectContaining({
+      scope: { mediaId: series.id, edition: "default" },
+      command: expect.objectContaining({
+        includeFutureEpisodes: true,
+        includeSpecials: false,
+        onlyNewEpisodes: true,
+      }),
+    }),
+  ]);
+});
+
+test("choosing seasons asks for each season on its own", async ({ page }) => {
+  const { series, sent, sheet } = await askForSuccession(page);
   await sheet.getByRole("radio", { name: /^Only some seasons/u }).check();
   await sheet.getByRole("checkbox", { name: "Season 3" }).check();
   await sheet.getByRole("checkbox", { name: "Season 1" }).check();

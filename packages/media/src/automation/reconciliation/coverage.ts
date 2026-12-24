@@ -205,8 +205,14 @@ function episodeIncluded(current: MediaRequest, episode: MediaItem) {
     !current.excluded &&
     current.direct &&
     inSnapshot &&
+    airsFrom(current.newEpisodesFrom, episode.airDate) &&
     includesSeason(current.includeSpecials, episode.seasonNumber)
   );
+}
+
+/** An announced episode without a date has not aired. */
+function airsFrom(from: Date | null, airDate: Date | null) {
+  return from === null || airDate === null || airDate >= from;
 }
 
 function includesSeason(includeSpecials: boolean, seasonNumber: number | null) {

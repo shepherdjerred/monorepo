@@ -5,6 +5,7 @@ import { createCoverageActivities } from "./coverage.ts";
 import { effectiveRequestWhere } from "#infrastructure/request-claims.ts";
 import { householdRetentionState } from "#infrastructure/request-interest/protection.ts";
 import { followingCoverageFixture } from "./coverage-following/test-fixture.ts";
+import { requestLeaves } from "#infrastructure/request-interest/fact-scope.ts";
 import { z } from "zod";
 
 const harness = automationTestHarness();
@@ -414,3 +415,72 @@ async function expectFinishedDeclaration(
     lastMeaningfulProgressAt: f.finished.lastMeaningfulProgressAt,
   });
 }
+
+test("only-new requests claim episodes from their first day on, and undated ones", async () => {
+  const base = await harness.fixture();
+  const db = harness.database();
+  const series = await db.mediaItem.create({
+    data: { kind: "series", title: "Already seen" },
+  });
+  await createTestDefaultTarget(db, series.id, { automationEpoch: 0 });
+  const root = await db.mediaRequest.create({
+    data: {
+      userId: base.user.id,
+      mediaId: series.id,
+      includeFutureEpisodes: true,
+      newEpisodesFrom: new Date("2026-12-24T00:00:00.000Z"),
+    },
+  });
+  const addEpisode = (episodeNumber: number, airDate: string | null) =>
+    db.mediaItem.create({
+      data: {
+        kind: "episode",
+        title: `Episode ${String(episodeNumber)}`,
+        parentId: series.id,
+        seasonNumber: 1,
+        episodeNumber,
+        airDate: airDate === null ? null : new Date(airDate),
+      },
+    });
+  const expand = () =>
+    createCoverageActivities({ db }).expandMediaRequest({
+      requestId: root.id,
+      requestVersion: root.version,
+      operationId: crypto.randomUUID(),
+      cursor: null,
+    });
+  const claimed = async () => {
+    const claims = await db.mediaRequest.findMany({
+      where: { userId: base.user.id, direct: false, active: true },
+      select: { media: { select: { episodeNumber: true } } },
+      orderBy: { media: { episodeNumber: "asc" } },
+    });
+    return claims.map((claim) => claim.media.episodeNumber);
+  };
+
+  await addEpisode(1, "2026-12-23");
+  await expand();
+  expect(await claimed()).toEqual([]);
+
+  // The season arrives in the catalog after the first pass has completed.
+  await addEpisode(2, "2026-12-24");
+  const undated = await addEpisode(3, null);
+  await expand();
+  expect(await claimed()).toEqual([2, 3]);
+  const current = await db.mediaRequest.findUniqueOrThrow({
+    where: { id: root.id },
+  });
+  const leaves = await db.$transaction((tx) =>
+    requestLeaves(tx, series, current),
+  );
+  expect(new Set(leaves.map((leaf) => leaf.episodeNumber))).toEqual(
+    new Set([2, 3]),
+  );
+
+  await db.mediaItem.update({
+    where: { id: undated.id },
+    data: { airDate: new Date("2020-01-01") },
+  });
+  await expand();
+  expect(await claimed()).toEqual([2]);
+});

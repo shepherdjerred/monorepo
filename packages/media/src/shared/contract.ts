@@ -52,6 +52,8 @@ export const CreateRequestSchema = z
     keepingPolicy: z.enum(["keep", "temporary"]).optional(),
     subtitleLanguages: z.array(LanguageSchema).max(20).default([]),
     includeFutureEpisodes: z.boolean().optional(),
+    /** Leaves out what has already aired. Needs a series and its future episodes. */
+    onlyNewEpisodes: z.boolean().optional(),
     includeSpecials: z.boolean().default(false),
     variant: VariantTextSchema.nullable().optional(),
     plexEditionLabel: PlexEditionLabelSchema.nullable().optional(),
@@ -121,6 +123,7 @@ export const RequestSchema = z.object({
   variant: z.string().nullable().default(null),
   subtitleLanguages: z.array(LanguageSchema),
   includeFutureEpisodes: z.boolean(),
+  newEpisodesFrom: z.iso.datetime().nullable().default(null),
   includeSpecials: z.boolean(),
   version: VersionSchema,
 });
