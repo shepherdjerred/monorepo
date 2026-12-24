@@ -1,0 +1,117 @@
+import { defineConfig } from "@shepherdjerred/config";
+import type { ConfigSource } from "@shepherdjerred/config/source.ts";
+import { createFlagConfigSource } from "@shepherdjerred/feature-flags/config-source.ts";
+import {
+  flagValueKind,
+  flagValueSchema,
+} from "@shepherdjerred/feature-flags/flag-value-schemas.ts";
+import { managedBooleanDefault } from "@shepherdjerred/feature-flags/managed-flag-inventory.ts";
+import { z } from "zod";
+import type { IdpiBlockMode } from "#contract/schemas.ts";
+
+export type ClusterRuntimeSettings = {
+  readonly idpiMode: IdpiBlockMode;
+  readonly useXvfbForStealth: boolean;
+  readonly maxEphemeralContexts: number;
+  readonly maxPersistentBrowsers: number;
+};
+
+export function createClusterBehaviorConfig(options?: {
+  readonly stage?: string;
+  readonly disabled?: boolean;
+  readonly flagSource?: ConfigSource;
+}) {
+  const stage = options?.stage ?? "production";
+  const flagEnvironment =
+    stage === "production" || stage === "prod" ? "prod" : "beta";
+  const disabled = options?.disabled ?? false;
+
+  const flagSource =
+    options?.flagSource ??
+    (disabled
+      ? undefined
+      : createFlagConfigSource({
+          targetingKey: "browser",
+          attributes: { stage },
+          kinds: {
+            idpiMode: flagValueKind("browser-idpi-block-mode"),
+            useXvfbForStealth: "boolean",
+            maxEphemeralContexts: flagValueKind(
+              "browser-pool-max-ephemeral-contexts",
+            ),
+            maxPersistentBrowsers: flagValueKind(
+              "browser-pool-max-persistent-browsers",
+            ),
+          },
+        }));
+
+  return defineConfig({
+    definition: {
+      idpiMode: {
+        schema: flagValueSchema("browser-idpi-block-mode"),
+        sources: ["flag", "default"],
+        default: "untrusted-external",
+        names: { flag: "browser-idpi-block-mode" },
+      },
+      useXvfbForStealth: {
+        schema: z.boolean(),
+        sources: ["flag", "default"],
+        default: managedBooleanDefault(
+          "browser-stealth-xvfb-enabled",
+          flagEnvironment,
+        ),
+        names: { flag: "browser-stealth-xvfb-enabled" },
+      },
+      maxEphemeralContexts: {
+        schema: flagValueSchema("browser-pool-max-ephemeral-contexts"),
+        sources: ["flag", "default"],
+        default: 16,
+        names: { flag: "browser-pool-max-ephemeral-contexts" },
+      },
+      maxPersistentBrowsers: {
+        schema: flagValueSchema("browser-pool-max-persistent-browsers"),
+        sources: ["flag", "default"],
+        default: 4,
+        names: { flag: "browser-pool-max-persistent-browsers" },
+      },
+    },
+    sources: flagSource === undefined ? {} : { flag: flagSource },
+    hooks: {
+      onSourceError: (key, source, message) => {
+        console.warn(
+          JSON.stringify({
+            message: "browser_config_source_error",
+            key,
+            source,
+            error: message,
+          }),
+        );
+      },
+    },
+  });
+}
+
+export async function readClusterRuntimeSettings(options?: {
+  readonly stage?: string;
+  readonly disabled?: boolean;
+  readonly flagSource?: ConfigSource;
+}): Promise<ClusterRuntimeSettings> {
+  const cfg = createClusterBehaviorConfig(options);
+  const [
+    idpiMode,
+    useXvfbForStealth,
+    maxEphemeralContexts,
+    maxPersistentBrowsers,
+  ] = await Promise.all([
+    cfg.get("idpiMode"),
+    cfg.get("useXvfbForStealth"),
+    cfg.get("maxEphemeralContexts"),
+    cfg.get("maxPersistentBrowsers"),
+  ]);
+  return {
+    idpiMode: idpiMode.value,
+    useXvfbForStealth: useXvfbForStealth.value,
+    maxEphemeralContexts: maxEphemeralContexts.value,
+    maxPersistentBrowsers: maxPersistentBrowsers.value,
+  };
+}

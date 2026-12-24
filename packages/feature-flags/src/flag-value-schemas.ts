@@ -301,6 +301,17 @@ export const flagValueSchemas = {
       "Expected comma-separated operator logins",
     ),
   ),
+
+  // browser (`browser/src/server/cluster-flags.ts`)
+  "browser-idpi-block-mode": variantString(
+    z.enum(["untrusted-external", "strict-all", "wrap-only"]),
+  ),
+  "browser-pool-max-ephemeral-contexts": variantNumber(
+    z.number().int().min(1).max(64),
+  ),
+  "browser-pool-max-persistent-browsers": variantNumber(
+    z.number().int().min(1).max(16),
+  ),
 } as const satisfies Record<ManagedVariantFlagKey, VariantValueSpec>;
 
 type FlagValueSchemas = typeof flagValueSchemas;

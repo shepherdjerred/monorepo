@@ -474,6 +474,12 @@
     "reason": "Replaceable browser automation state"
   },
   {
+    "namespace": "browser",
+    "name": "browser-data",
+    "backup": "disabled",
+    "reason": "Replaceable first-party browser automation profile state and caches"
+  },
+  {
     "namespace": "prometheus",
     "name": "alertmanager-prometheus-kube-prometheus-alertmanager-db-alertmanager-prometheus-kube-prometheus-alertmanager-0",
     "backup": "enabled",

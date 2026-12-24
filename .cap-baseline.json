@@ -997,7 +997,7 @@
   "max-lines": {
     "ci/scripts/images/bake-images.ts": 486,
     "ci/scripts/images/guards/workspace-import-graph.ts": 485,
-    "ci/scripts/images/smoke-app-in-image.ts": 493,
+    "ci/scripts/images/smoke-app-in-image.ts": 491,
     "ci/scripts/images/update-ci-image-pin-core.ts": 462,
     "ci/scripts/images/update-ci-image-pin.ts": 482,
     "ci/scripts/selectors/select-image-targets.ts": 494,
@@ -1651,7 +1651,7 @@
     "packages/temporal/src/lib/delivery/workers/worker-recovery.ts": 498,
     "packages/temporal/src/lib/delivery/workers/worker-rollout.ts": 452,
     "packages/temporal/src/observability/metrics.ts": 476,
-    "packages/temporal/src/schedules/schedule-definitions.ts": 469,
+    "packages/temporal/src/schedules/schedule-definitions.ts": 467,
     "packages/temporal/src/shared/agent/agent-chat.ts": 440,
     "packages/temporal/src/shared/agent/agent-task-evidence.ts": 441,
     "packages/temporal/src/shared/discord-archive/discord-archive-projection.ts": 475,

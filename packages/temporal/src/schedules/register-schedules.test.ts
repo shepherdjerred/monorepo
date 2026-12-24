@@ -735,6 +735,7 @@ const WORKFLOWS_WITHOUT_LONG_SLEEPS = new Set([
   "runCiWorkspaceReaperWorkflow",
   "runTrackerAttachmentCleanup",
   "runHubRetentionPurge",
+  "runBrowserFreshnessCheck",
   "runMergeTick",
   "runStarlightKarmaRecap",
   // Chunked sweep Activities on the infra queue; no Workflow-level sleeps.

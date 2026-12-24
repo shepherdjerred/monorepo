@@ -19,8 +19,7 @@ import { CI_SCHEDULES } from "./ci/definition.ts";
 import { OPS_CI_DASHBOARD_SCHEDULES } from "./ops-ci-dashboard.ts";
 import { ARTIFACTS_CLEANUP_SCHEDULE } from "./artifacts-cleanup.ts";
 import { ANALYTICS_SCHEDULES } from "./analytics.ts";
-import { HUB_RETENTION_PURGE_SCHEDULE } from "./maintenance/hub-retention.ts";
-import { STARLIGHT_KARMA_RECAP_SCHEDULE } from "./maintenance/starlight-karma-recap.ts";
+import { MAINTENANCE_SCHEDULES } from "./maintenance/index.ts";
 import { TRACKER_ATTACHMENT_SCHEDULE } from "./tracker-attachments.ts";
 import { SEAWEEDFS_LIFECYCLE_SCHEDULE } from "./seaweedfs-lifecycle-schedule.ts";
 import { PQ_KEY_EXCHANGE_PROBE_SCHEDULE } from "./pq-key-exchange-probe-schedule.ts";
@@ -90,8 +89,7 @@ export const SCHEDULES: ScheduleDefinition[] = schedulesInNamespace("prod", [
   MEDIA_PRESENTATION_SCHEDULE,
   ...MEDIA_SUBTITLE_MAINTENANCE_SCHEDULES_V1,
   TRACKER_ATTACHMENT_SCHEDULE,
-  HUB_RETENTION_PURGE_SCHEDULE,
-  STARLIGHT_KARMA_RECAP_SCHEDULE,
+  ...MAINTENANCE_SCHEDULES,
   SEAWEEDFS_LIFECYCLE_SCHEDULE,
   PQ_KEY_EXCHANGE_PROBE_SCHEDULE,
   SITE_HEALTH_AUDIT_SCHEDULE,

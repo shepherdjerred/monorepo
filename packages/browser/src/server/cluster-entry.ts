@@ -3,6 +3,7 @@ import type { ScopeName } from "#contract/schemas.ts";
 import { BrowserManager } from "#core/manager.ts";
 import { EXTENSIONS_MANIFEST_REL } from "#protocol/paths.ts";
 import { createBearerScopeResolver, createBrowserApp } from "./app.ts";
+import { readClusterRuntimeSettings } from "./cluster-flags.ts";
 
 const SCOPE_ENV_VARS: readonly (readonly [string, ScopeName])[] = [
   ["BROWSER_TOKEN_STREAMBOT", "streambot"],
@@ -14,10 +15,6 @@ const SCOPE_ENV_VARS: readonly (readonly [string, ScopeName])[] = [
   ["BROWSER_TOKEN_LOCAL", "local"],
 ];
 
-const DEFAULT_CLUSTER_IDPI_MODE = "untrusted-external" as const;
-const DEFAULT_CLUSTER_USE_XVFB = true;
-const DEFAULT_CLUSTER_MAX_EPHEMERAL_CONTEXTS = 16;
-const DEFAULT_CLUSTER_MAX_PERSISTENT_BROWSERS = 4;
 const REAP_MIN_INTERVAL_MS = 60_000;
 
 export function loadClusterTokens(
@@ -34,8 +31,8 @@ export function loadClusterTokens(
 }
 
 export async function startClusterServer(): Promise<void> {
-  const rawPort = Number(Bun.env["PORT"] ?? "7490");
-  if (!Number.isInteger(rawPort) || rawPort < 1 || rawPort > 65_535) {
+  const port = Number(Bun.env["PORT"] ?? "7490");
+  if (!Number.isInteger(port) || port < 1 || port > 65_535) {
     throw new Error(`Invalid PORT: ${String(Bun.env["PORT"])}`);
   }
   const bind = Bun.env["HOST"] ?? Bun.env["BROWSER_BIND"] ?? "0.0.0.0";
@@ -61,6 +58,11 @@ export async function startClusterServer(): Promise<void> {
     );
   }
 
+  const flagsDisabled = Bun.env["FEATURE_FLAGS_MODE"] === "disabled";
+  const settings = await readClusterRuntimeSettings({
+    stage: Bun.env["ENVIRONMENT"] ?? "production",
+    disabled: flagsDisabled,
+  });
   const manager = new BrowserManager({
     host: Bun.env["BROWSER_HOST_NAME"] ?? "cluster-browser",
     hostKind: "cluster",
@@ -69,10 +71,10 @@ export async function startClusterServer(): Promise<void> {
     browsersDir,
     recordingsDir: path.join(dataDir, "recordings"),
     extensionsManifestPath: manifestPath,
-    idpiMode: DEFAULT_CLUSTER_IDPI_MODE,
-    useXvfbForStealth: DEFAULT_CLUSTER_USE_XVFB,
-    maxEphemeralContexts: DEFAULT_CLUSTER_MAX_EPHEMERAL_CONTEXTS,
-    maxPersistentBrowsers: DEFAULT_CLUSTER_MAX_PERSISTENT_BROWSERS,
+    idpiMode: settings.idpiMode,
+    useXvfbForStealth: settings.useXvfbForStealth,
+    maxEphemeralContexts: settings.maxEphemeralContexts,
+    maxPersistentBrowsers: settings.maxPersistentBrowsers,
   });
   await manager.init();
 
@@ -84,7 +86,7 @@ export async function startClusterServer(): Promise<void> {
   let lastReapAt = Date.now();
   const server = Bun.serve({
     hostname: bind,
-    port: rawPort,
+    port,
     fetch: (request) => {
       const now = Date.now();
       if (now - lastReapAt >= REAP_MIN_INTERVAL_MS) {

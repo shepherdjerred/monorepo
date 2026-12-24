@@ -1,6 +1,7 @@
 import { IntOrString } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
 import {
   AGENTS_ENDPOINT,
+  BROWSER_ENDPOINT,
   DELIVERY_ENDPOINT,
   ERRORS_ADMIN_ENDPOINT,
   ERRORS_INGEST_ENDPOINT,
@@ -44,10 +45,14 @@ export type AlertDashboardDatabases = {
 /** Builds the app-tier NetworkPolicy spec for Hub's Deployment pods. */
 export function buildAlertDashboardNetworkPolicy(
   databases: AlertDashboardDatabases,
-  agentsEnabled: boolean,
+  features: {
+    readonly agentsEnabled: boolean;
+    readonly browserEnabled: boolean;
+  },
   merge: ReturnType<typeof hubMergeResources>,
   mergeRelease: MergeRelease,
 ) {
+  const { agentsEnabled, browserEnabled } = features;
   return {
     name: "alert-dashboard-app-netpol",
     selects: "app" as const,
@@ -140,6 +145,14 @@ export function buildAlertDashboardNetworkPolicy(
             {
               to: [AGENTS_ENDPOINT.peer()],
               ports: [AGENTS_ENDPOINT.tcp()],
+            },
+          ]
+        : []),
+      ...(browserEnabled
+        ? [
+            {
+              to: [BROWSER_ENDPOINT.peer()],
+              ports: [BROWSER_ENDPOINT.tcp()],
             },
           ]
         : []),

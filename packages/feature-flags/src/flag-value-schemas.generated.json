@@ -178,6 +178,32 @@
       "maximum": 720
     }
   },
+  "browser-idpi-block-mode": {
+    "encoding": "string",
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "string",
+      "enum": ["untrusted-external", "strict-all", "wrap-only"]
+    }
+  },
+  "browser-pool-max-ephemeral-contexts": {
+    "encoding": "number",
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 64
+    }
+  },
+  "browser-pool-max-persistent-browsers": {
+    "encoding": "number",
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 16
+    }
+  },
   "delivery-enrichment-sources": {
     "encoding": "json",
     "schema": {

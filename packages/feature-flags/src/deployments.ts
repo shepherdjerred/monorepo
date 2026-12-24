@@ -40,6 +40,11 @@ export const flagDeployments = [
     stage: "prod",
   },
   {
+    id: "browser/prod",
+    catalog: "browser",
+    stage: "prod",
+  },
+  {
     id: "delivery/prod",
     catalog: "delivery",
     stage: "prod",

@@ -28,7 +28,8 @@
     "analytics": "@shepherdjerred/analytics",
     "test-engine": "@shepherdjerred/test-engine",
     "agents": "@shepherdjerred/agents",
-    "llm-gateway": "@shepherdjerred/llm-gateway"
+    "llm-gateway": "@shepherdjerred/llm-gateway",
+    "browser": "@shepherdjerred/browser"
   },
   "infrastructure": [
     "buildkitd",

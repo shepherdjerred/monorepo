@@ -369,6 +369,7 @@ describe("ManagedFlagInventorySchema", () => {
       "mail",
       "errors",
       "artifacts",
+      "browser",
       "analytics",
       "experiments",
       "tasknotes",

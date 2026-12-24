@@ -20,6 +20,7 @@ export const MANAGED_NAMESPACES = [
   "mail",
   "errors",
   "artifacts",
+  "browser",
   "analytics",
   "experiments",
   "tasknotes",
@@ -582,6 +583,27 @@ export const ARTIFACTS_FLAG_KEYS = [
 
 export type ArtifactsFlagKey = (typeof ARTIFACTS_FLAG_KEYS)[number];
 
+export const BROWSER_BOOLEAN_FLAG_KEYS = [
+  "browser-stealth-xvfb-enabled",
+] as const;
+
+export type BrowserBooleanFlagKey = (typeof BROWSER_BOOLEAN_FLAG_KEYS)[number];
+
+export const BROWSER_VARIANT_FLAG_KEYS = [
+  "browser-idpi-block-mode",
+  "browser-pool-max-ephemeral-contexts",
+  "browser-pool-max-persistent-browsers",
+] as const;
+
+export type BrowserVariantFlagKey = (typeof BROWSER_VARIANT_FLAG_KEYS)[number];
+
+export const BROWSER_FLAG_KEYS = [
+  ...BROWSER_BOOLEAN_FLAG_KEYS,
+  ...BROWSER_VARIANT_FLAG_KEYS,
+] as const;
+
+export type BrowserFlagKey = (typeof BROWSER_FLAG_KEYS)[number];
+
 export const ANALYTICS_BOOLEAN_FLAG_KEYS = [
   "analytics-ingest-enabled",
   "analytics-sql-explorer-enabled",
@@ -679,6 +701,7 @@ export const MANAGED_FLAG_KEYS = [
   ...MAIL_FLAG_KEYS,
   ...ERRORS_FLAG_KEYS,
   ...ARTIFACTS_FLAG_KEYS,
+  ...BROWSER_FLAG_KEYS,
   ...ANALYTICS_FLAG_KEYS,
   ...EXPERIMENTS_FLAG_KEYS,
   ...TASKNOTES_FLAG_KEYS,
@@ -705,6 +728,7 @@ export const MANAGED_BOOLEAN_FLAG_KEYS = [
   ...MAIL_BOOLEAN_FLAG_KEYS,
   ...ERRORS_BOOLEAN_FLAG_KEYS,
   ...ARTIFACTS_BOOLEAN_FLAG_KEYS,
+  ...BROWSER_BOOLEAN_FLAG_KEYS,
   ...ANALYTICS_BOOLEAN_FLAG_KEYS,
   ...EXPERIMENTS_BOOLEAN_FLAG_KEYS,
   ...TASKNOTES_BOOLEAN_FLAG_KEYS,
@@ -731,6 +755,7 @@ export const MANAGED_VARIANT_FLAG_KEYS = [
   ...MAIL_VARIANT_FLAG_KEYS,
   ...ERRORS_VARIANT_FLAG_KEYS,
   ...ARTIFACTS_VARIANT_FLAG_KEYS,
+  ...BROWSER_VARIANT_FLAG_KEYS,
   ...ANALYTICS_VARIANT_FLAG_KEYS,
   ...EXPERIMENTS_VARIANT_FLAG_KEYS,
   ...TASKNOTES_VARIANT_FLAG_KEYS,
