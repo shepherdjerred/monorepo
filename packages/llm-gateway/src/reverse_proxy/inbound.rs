@@ -14,6 +14,9 @@ use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 
 /// Memory for the parsed requests of all clients, besides their text.
 const REQUEST_MEMORY_KIB: usize = 64 * 1024;
+/// A request that needs at most this never waits, so a few large ones cannot hold up all others.
+/// Two thousand at once would take as much memory as the deployment has.
+const SMALL_STRUCTURE_BYTES: usize = 256 * 1024;
 const REQUEST_MEMORY_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// Requests stay parsed until they are archived, so what they take together has a limit.
@@ -48,6 +51,9 @@ impl RequestMemory {
             return Err(GatewayError::BadRequest(
                 "the request has too many JSON values".to_owned(),
             ));
+        }
+        if structure <= SMALL_STRUCTURE_BYTES {
+            return Ok(None);
         }
         let kib = u32::try_from(structure.div_ceil(1024)).unwrap_or(u32::MAX);
         let room = Arc::clone(&self.0).acquire_many_owned(kib);
@@ -203,6 +209,10 @@ mod tests {
         tokio::pin!(third);
         let waited = tokio::time::timeout(Duration::from_millis(50), &mut third).await;
         assert!(waited.is_err());
+        // One held room and the other is queued for it, but a small request passes both.
+        let small = memory.read_batch(dense(300));
+        let small = tokio::time::timeout(Duration::from_millis(50), small).await;
+        assert!(matches!(small, Ok(Ok((_, None)))));
         drop(first);
         third.await?;
         drop(second);

@@ -197,7 +197,11 @@ impl Gateway {
         let mocks = Router::new()
             .route(
                 "/v1/responses",
-                routing::post(move |_: Bytes| async move {
+                routing::post(move |request: Bytes| async move {
+                    if request.len() < MIB / 16 {
+                        let headers = [(CONTENT_TYPE, "application/json")];
+                        return (headers, format!("{{{USAGE}}}")).into_response();
+                    }
                     let headers = [
                         (CONTENT_TYPE, "text/event-stream"),
                         (CONTENT_ENCODING, "gzip"),
@@ -280,8 +284,12 @@ impl Gateway {
     }
 
     async fn traces(&self, mode: BillingMode, count: usize) -> TestResult<Vec<TraceArchiveRow>> {
+        let query = TraceQuery {
+            limit: Some(1000),
+            ..TraceQuery::default()
+        };
         for _ in 0..9000 {
-            let rows = self.store.query_traces(TraceQuery::default()).await?;
+            let rows = self.store.query_traces(query.clone()).await?;
             let rows: Vec<_> = rows
                 .into_iter()
                 .filter(|row| row.billing_mode == mode)
@@ -365,15 +373,16 @@ async fn measure() -> TestResult {
 
     let peak = Peak::start();
     let client = reqwest::Client::new();
-    // One with more structure than is allowed, and the largest that is.
-    let bodies = [MIB, MIB / 28].map(|objects| {
+    // One with more structure than is allowed, the largest that is, and many that need not wait.
+    for (objects, expected, sends) in [
+        (MIB, 400, TURNS),
+        (MIB / 28, 200, TURNS),
+        (320, 200, 8 * TURNS),
+    ] {
         let objects = r#"{"":0},"#.repeat(objects);
-        Bytes::from(format!(
-            r#"{{"model":"gpt-6-luna","input":[{objects}{{}}]}}"#
-        ))
-    });
-    for (body, expected) in bodies.iter().zip([400, 200]) {
-        let sends = (0..TURNS).map(|_| async {
+        let body = format!(r#"{{"model":"gpt-6-luna","input":[{objects}{{}}]}}"#);
+        let body = Bytes::from(body);
+        let sent = (0..sends).map(|_| async {
             let url = format!("{}/openai/v1/responses", gateway.http);
             let request = client.post(url).bearer_auth(&gateway.key);
             let request = request.header("content-type", "application/json");
@@ -382,11 +391,20 @@ async fn measure() -> TestResult {
             answer.bytes().await?;
             Ok::<_, reqwest::Error>(status)
         });
-        assert_eq!(try_join_all(sends).await?, [expected; TURNS]);
+        let statuses = try_join_all(sent).await?;
+        assert!(
+            statuses.iter().all(|status| *status == expected),
+            "{statuses:?}"
+        );
+        println!(
+            "{} MiB after {sends} requests of {} KiB",
+            peak.mib(),
+            body.len() / 1024
+        );
     }
-    turns.extend(gateway.traces(BillingMode::Api, TURNS).await?);
-    let archived = gateway.is_unparsed(2 * TURNS).await?;
-    assert_eq!(archived[TURNS..], [[false, false]; TURNS]);
+    turns.extend(gateway.traces(BillingMode::Api, 9 * TURNS).await?);
+    let archived = gateway.is_unparsed(10 * TURNS).await?;
+    assert_eq!(archived[TURNS..], [[false, false]; 9 * TURNS]);
     let reverse_peak = peak.mib();
     println!("reverse proxy: {reverse_peak} MiB at most");
 
