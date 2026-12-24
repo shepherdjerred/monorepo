@@ -52,7 +52,7 @@ brain:
 # the brain never triaged and escalates open tickets past the SLA. The
 # sweep runs on boot too, catching what crashed or slept through triage.
 sweep:
-  # How often the sweep runs while the server is awake, in minutes (1-1440).
+  # How often the sweep runs while the server is running, in minutes (1-1440).
   intervalMinutes: 15
   # How old an untriaged ticket must be before the sweep works it again (0-10080).
   redriveAfterMinutes: 10

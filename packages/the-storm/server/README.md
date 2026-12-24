@@ -620,7 +620,7 @@ Fresh and legacy-config volumes each boot twice, including offline restarts.
 The checks cover jar cleanup, runtime database preservation, content delivery,
 patch application, all modules, and first-boot Geyser/Floodgate setup.
 
-Java connections through mc-router wake the server from zero replicas.
+Java connections reach the server through mc-router; the server runs at one replica around the clock and restarts briefly for updates only when no players are online.
 Bedrock players enter `mc.ts-mc.net` and leave the port at 19132. Servers
 saved on port 30004 still connect. In the pod, UDP 19132 is RakNet and TCP
 19132 is NetherNet signaling. Service `minecraft-tsmc-bedrock` publishes both
@@ -651,5 +651,5 @@ skin cannot be represented on Java and are dropped by the converter.
 
 Geyser advertises gameplay as `ipv4.ddns.sjer.red:19133` so clients are not
 offered the IPv6 addresses on `mc.ts-mc.net`. This direct route requires
-the server to be awake first. Java on `ts-mc.net` uses an SRV record for TCP
+the server to be online first. Java on `ts-mc.net` uses an SRV record for TCP
 25565 and needs no typed port. That public port reaches mc-router NodePort 30000. There is no public TCP 30000 forward.

@@ -1,7 +1,7 @@
 /**
  * The live minecraft-tsmc target. Reaches MCBridge on the server pod through
  * a supervised `kubectl port-forward` as the scoped mc-harness ServiceAccount,
- * refuses while the server is asleep, and runs every write through the guard:
+ * refuses while the server is offline, and runs every write through the guard:
  * reason, players, a snapshot first for block writes, and one journal line
  * per write.
  *
@@ -180,7 +180,7 @@ export class LiveService {
     this.options.log("live bridge connected", { port: this.port });
   }
 
-  /** The live target for one request (reads); refuses when asleep or locked. */
+  /** The live target for one request (reads); refuses when offline or locked. */
   async target(fresh = false): Promise<Target> {
     const token = this.requireToken();
     await this.ensureUsable(fresh);
@@ -224,7 +224,7 @@ export class LiveService {
     const status = await this.clusterStatus(true);
     if (!status.podReady) {
       throw new LiveError(
-        `live tsmc has no ready pod (phase ${status.podPhase ?? "none"}); it is probably asleep`,
+        `live tsmc has no ready pod (phase ${status.podPhase ?? "none"}); it is probably offline for maintenance or a brief update restart`,
       );
     }
     const { kubectl, execSpawn } = this.options;

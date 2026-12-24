@@ -111,8 +111,8 @@ In [config.yml](packages/the-storm/server/owned/plugins/TheStorm/config.yml),
 keep `rwf: true`, `rwfbots: true`, and their `economy` dependency enabled.
 These modules already ship enabled. Merge the change and let the
 release pipeline publish the image and ArgoCD roll `minecraft-tsmc`. The
-StatefulSet hibernates at zero replicas, so the new revision takes effect on
-the next wake.
+StatefulSet runs at one replica, so the new revision takes effect on the next
+restart — updates restart briefly only when no players are online.
 
 ## 5. Verify the gameplay flags
 

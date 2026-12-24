@@ -58,7 +58,7 @@ final class JdaBridgeTest {
 
   @Test
   void feedPayloadSuppressesNotificationsAndMentionsWithoutChangingContent() {
-    var content = "@everyone <@123456789012345678> The Storm has woken up";
+    var content = "@everyone <@123456789012345678> The Storm is online";
     var payload =
         JdaBridge.quietMessage(new MessageCreateBuilder().setContent(content)).build().toData();
 

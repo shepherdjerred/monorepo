@@ -29,11 +29,10 @@ cases, so a human caution never becomes an automatic punishment. It POSTs the ca
 back a verdict with the model and cost attached. The brain keeps no session,
 no queue, and no memory of the player.
 
-This split exists because the game server hibernates at zero replicas when
-empty. Anything the brain stored would be unreachable half the time, and
-anything that called into the game would fail whenever nobody is online.
-Server-initiated HTTPS is the only shape that survives hibernation, so the
-brain never calls back.
+This split keeps the brain stateless. Anything the brain stored would be
+one more copy of game state to keep consistent, and anything that called
+into the game would couple ticket work to the game's own lifecycle.
+Server-initiated HTTPS avoids both, so the brain never calls back.
 
 The plugin side lives in `packages/the-storm/plugin/modules/agent`; the service
 contract lives in `packages/storm-brain/src/schemas.ts`.
@@ -75,10 +74,10 @@ confidence resolves to escalation or silence depending on the flow.
 
 Stale tickets need re-driving and SLA breaches need escalation. That work is
 periodic, and recurring homelab work belongs in Temporal — except when its
-state and actuators hibernate with the game server. A Temporal workflow
-cannot query tickets or mute players at zero replicas, so the sweep runs on
+state and actuators live inside the game server. A Temporal workflow
+cannot query tickets or mute players without reaching into the game, so the sweep runs on
 the plugin's scheduler: a boot sweep for crash recovery plus a configured
-interval while awake.
+interval while the server runs.
 
 The sweep core is still a pure function over ticket snapshots, so the policy
 ports directly into a Temporal activity if ticket state ever moves

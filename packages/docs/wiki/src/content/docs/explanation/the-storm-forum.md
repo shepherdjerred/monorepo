@@ -51,10 +51,10 @@ Production remains running for both Java and Bedrock arrivals. Direct backend
 probes report availability without asking the player-facing router to recover
 or scale the server for a widget refresh.
 The [status activity](https://github.com/shepherdjerred/monorepo/blob/343728604bf9afcb35b6aa526b40ca1c6354f682/packages/storm-forum/src/minecraft.ts)
-distinguishes sleeping, starting, online, and unavailable states. Its public cache
+distinguishes offline, starting, online, and unavailable states. Its public cache
 contains only public player names and counts. The [Minecraft query listener](https://github.com/shepherdjerred/monorepo/blob/343728604bf9afcb35b6aa526b40ca1c6354f682/packages/the-storm/plugin/modules/messages/src/main/java/com/shepherdjerred/thestorm/messages/adapter/paper/PublicQueryListener.java)
 removes vanished staff and NPCs before answering. The [query parser](https://github.com/shepherdjerred/monorepo/blob/343728604bf9afcb35b6aa526b40ca1c6354f682/packages/storm-forum/src/minecraft-query.ts)
 requires a shared response identifier before accepting a roster from the server. Java and Bedrock
 checks remain independent, so a bridge outage cannot hide a working Java server.
 The [browser refresh](https://github.com/shepherdjerred/monorepo/blob/343728604bf9afcb35b6aa526b40ca1c6354f682/packages/storm-forum/browser/minecraft.ts)
-reads the cache and cannot wake the game server.
+reads the cache and never probes the game server directly.

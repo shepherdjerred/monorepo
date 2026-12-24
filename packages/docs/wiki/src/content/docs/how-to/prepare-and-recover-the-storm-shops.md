@@ -19,7 +19,7 @@ Use the [shop protection contract](https://github.com/shepherdjerred/monorepo/bl
 
 6. Ask the owner to read `/mail` and claim either `materials` or `packed` using the message's command. For packed recovery, have them right-click an empty location, inspect the preview, and use `/plot confirm`. If the token was lost, have the original owner use `/plot reissue <recoveryId>` and collect the replacement from mail.
 
-7. After production acceptance, unpause the shop reconciliation schedule in Temporal namespace `prod`. Confirm its first run completes through the isolated infra Activity worker. Confirm a sleeping server is skipped without being woken. Keep new admissions closed if recovery verification fails.
+7. After production acceptance, unpause the shop reconciliation schedule in Temporal namespace `prod`. Confirm its first run completes through the isolated infra Activity worker. Confirm an offline server is skipped. Keep new admissions closed if recovery verification fails.
 
 ## Related
 

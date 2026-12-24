@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import org.jspecify.annotations.Nullable;
 
-/** Reconciles Spawn Town on wake, a player joining, or an explicit Temporal console request. */
+/** Reconciles Spawn Town on startup, a player joining, or an explicit Temporal console request. */
 final class WinterVigilFountain {
 
   private final SeasonalRuntime runtime;

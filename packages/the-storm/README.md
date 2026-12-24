@@ -2250,7 +2250,7 @@ player joins, and when the console runs `/seasonal broadcast`.
 
 The Winter Vigil lantern replaces the Spawn Town fountain from three days
 before the event through three days after it. Paper reconciles the reviewed
-footprint on wake and when players join. The production
+footprint on startup and when players join. The production
 `the-storm-seasonal-fountain` Temporal schedule calls the console-only
 `/seasonal reconcile-fountain` every 15 minutes while the server is available.
 Paper defers changes while a player occupies the footprint. It restores the

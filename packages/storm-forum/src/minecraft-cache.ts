@@ -5,7 +5,7 @@ import {
   PublicGameStatusSchema,
 } from "./minecraft-query.ts";
 
-const StateSchema = z.enum(["sleeping", "starting", "online", "unavailable"]);
+const StateSchema = z.enum(["offline", "starting", "online", "unavailable"]);
 const CacheStateCombinations = z
   .array(z.tuple([StateSchema, StateSchema, StateSchema]))
   .min(1)

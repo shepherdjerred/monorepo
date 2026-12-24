@@ -203,7 +203,7 @@ final class JdaListener extends ListenerAdapter {
     inChannel(event, reply -> relay.answer(command, Map.copyOf(options), user, reply));
   }
 
-  /** Answers privately, in the linked channel only, with the sleep message once stopping. */
+  /** Answers privately, in the linked channel only, with the stop message once stopping. */
   private void inChannel(SlashCommandInteractionEvent event, Consumer<Consumer<String>> answer) {
     inChannelWithHook(
         event,

@@ -55,7 +55,7 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The Discord bridge (replaces DiscordSRV): Global chat both ways, join, leave, death and
- * advancement posts, wake and sleep posts, a live status line, the {@code /list}, {@code /status},
+ * advancement posts, online and restart posts, a live status line, the {@code /list}, {@code /status},
  * {@code /baltop}, {@code /towns} and {@code /mail} commands plus any a module adds, and town
  * foundings and claim milestones. Needs the chat, economy, mail and towns modules. Other modules
  * post through the {@link DiscordRelay} service: tickets, quest and skill milestones, and Search

@@ -55,8 +55,9 @@ Before you start, you need:
    toolkit mc live status
    ```
 
-   It refuses while tsmc is asleep (scaled to zero) or not ready. For ordinary sleep,
-   join `ts-mc.net` so mc-router wakes the server. The harness never changes replicas or router annotations.
+   It refuses while tsmc is offline (scaled to zero for maintenance or a brief
+   update restart) or not ready. The server otherwise runs at one replica around
+   the clock. The harness never changes replicas or router annotations.
 
 4. After the live guard accepts the target, run reads and writes with
    `--target live`. Writes need `--reason`:
@@ -117,7 +118,7 @@ write. `mcLiveWorlds`, `mcLiveMaxRegionVolume`, `mcLiveNearPlayerRadius` and
 
 - **412 with a start hint:** the daemon started without `MC_BRIDGE_TOKEN`.
   Restart it as in step 2.
-- **409 asleep:** ask the user to join so the router wakes the server.
+- **409 offline:** the server is stopped for maintenance or a brief update restart; wait for it to return.
 - **502 bridge health check:** the running image predates MCBridge or the token
   does not match `storm-brain`.
 - **403 `live write refused`:** the message names the missing flag or the player

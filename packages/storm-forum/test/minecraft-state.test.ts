@@ -2,9 +2,9 @@ import { expect, it } from "vitest";
 import fixture from "./fixtures/minecraft-status.json";
 import { MinecraftStatusSchema } from "#src/minecraft-cache.ts";
 
-const states = ["sleeping", "starting", "online", "unavailable"] as const;
+const states = ["offline", "starting", "online", "unavailable"] as const;
 const validStateTriples = new Set([
-  "sleeping/sleeping/sleeping",
+  "offline/offline/offline",
   "starting/starting/starting",
   "unavailable/unavailable/unavailable",
   "online/online/online",

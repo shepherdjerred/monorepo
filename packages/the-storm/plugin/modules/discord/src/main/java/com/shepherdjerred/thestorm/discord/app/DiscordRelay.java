@@ -313,7 +313,7 @@ public final class DiscordRelay {
                     DiscordText.forDiscord(title))));
   }
 
-  /** Posts that the server woke up, then each seasonal event running now. Called on connect. */
+  /** Posts that the server is online, then each seasonal event running now. Called on connect. */
   public void onServerStarted() {
     post(config.messages().start());
     for (var source : seasonalEvents) {
@@ -331,9 +331,9 @@ public final class DiscordRelay {
   }
 
   /**
-   * Adds the seasonal events running now to every wake post. {@code events} is called on a JDA
+   * Adds the seasonal events running now to every start post. {@code events} is called on a JDA
    * thread and must be thread-safe. A module that registers after the bot has connected misses the
-   * current wake post.
+   * current start post.
    */
   public void addSeasonalEvents(Supplier<List<SeasonalEvent>> events) {
     seasonalEvents.add(events);
@@ -929,7 +929,7 @@ public final class DiscordRelay {
         });
   }
 
-  /** The message to post as the server goes to sleep. */
+  /** The message to post as the server stops, briefly restarting for an update. */
   public String stopMessage() {
     return config.messages().stop();
   }

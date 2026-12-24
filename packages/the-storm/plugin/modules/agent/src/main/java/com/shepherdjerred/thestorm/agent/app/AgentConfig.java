@@ -207,7 +207,7 @@ public record AgentConfig(
    * and escalates open tickets older than the SLA. SLA wins ties: a ticket past both bars escalates
    * instead of redriving.
    *
-   * @param intervalMinutes how often the sweep runs while the server is awake
+   * @param intervalMinutes how often the sweep runs while the server is running
    * @param redriveAfterMinutes how old an untriaged ticket must be before the sweep works it again
    * @param redriveBackoffMinutes how long a ticket rests after a re-drive attempt; 0 disables
    * @param slaAfterMinutes how old an open ticket must be before the sweep escalates it

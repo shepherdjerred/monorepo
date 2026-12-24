@@ -13,10 +13,10 @@ channelEnv: DISCORD_CHANNEL_ID
 inviteUrl: "https://discord.gg/JWwcwpfHhq"
 
 # The bot's custom status while nobody is online and no game runs; otherwise
-# it shows the player count and running games. The bot is online only while
-# the server is awake, so Discord messages sent while it sleeps are not
-# relayed.
-status: "Relaying chat while The Storm is awake"
+# it shows the player count and running games. The bot runs with the server,
+# so Discord messages sent while it is offline (for example during a brief
+# update restart) are not relayed.
+status: "Relaying chat from The Storm"
 
 # The label Discord messages carry in game, as in [D][author]: message.
 source: D
@@ -62,8 +62,8 @@ messages:
   leave: "**{player}** left the server"
   death: "{message}"
   advancement: "**{player}** has made the advancement **{advancement}**"
-  start: "The Storm has woken up"
-  stop: "The Storm sleeps. Join ts-mc.net to wake it."
+  start: "The Storm is online"
+  stop: "The Storm is restarting for an update — back in a few minutes on ts-mc.net"
   list: "Online ({count}): {players}"
   listEmpty: "Nobody is online. Join ts-mc.net!"
   # Ticket messages never reach the channel. They go to the owner (below) as

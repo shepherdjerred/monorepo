@@ -133,14 +133,14 @@ try {
         try { MinecraftStatus::read($path, 1005); } catch (RuntimeException $error) { $failed = true; }
         $check($failed, 'Non-integer timestamp was accepted');
     }
-    $states = ['sleeping', 'starting', 'online', 'unavailable'];
+    $states = ['offline', 'starting', 'online', 'unavailable'];
     foreach ([2, 3] as $cacheVersion) { foreach ($states as $aggregate) { foreach ($states as $java) { foreach ($states as $bedrock) {
         $value = $source; $value['state'] = $aggregate; $value['java']['state'] = $java; $value['bedrock']['state'] = $bedrock;
         $value['schemaVersion'] = $cacheVersion;
         if ($cacheVersion === 2) { unset($value['games'], $value['players']['identities']); }
         if ($java !== 'online') { unset($value['players'], $value['games']); }
         $expected = match ($aggregate) {
-            'sleeping', 'starting' => $java === $aggregate && $bedrock === $aggregate,
+            'offline', 'starting' => $java === $aggregate && $bedrock === $aggregate,
             'unavailable' => $java === 'unavailable' && $bedrock === 'unavailable',
             'online' => in_array($java, ['online','unavailable'], true) && in_array($bedrock, ['online','unavailable'], true) && ($java === 'online' || $bedrock === 'online'),
         };

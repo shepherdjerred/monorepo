@@ -189,7 +189,7 @@ describe("Minecraft public status", () => {
     },
   );
   it.each([
-    { desired: 0, ready: 0, state: "sleeping" },
+    { desired: 0, ready: 0, state: "offline" },
     { desired: 1, ready: 0, state: "starting" },
   ])("never probes a $state server", async ({ state, ...workload }) => {
     const javaCheck = vi.fn(java),
@@ -250,14 +250,14 @@ describe("Minecraft public status refresh", () => {
     });
     expect(status.players).toBeUndefined();
   });
-  it("retains last verified versions but clears players on hibernation and outages", async () => {
+  it("retains last verified versions but clears players on shutdown and outages", async () => {
     const previous = await refreshMinecraftStatus({ replicas, java, bedrock });
     const status = await refreshMinecraftStatus(
       { replicas: async () => ({ desired: 0, ready: 0 }) },
       previous,
     );
     expect(status.java).toMatchObject({
-      state: "sleeping",
+      state: "offline",
       version: "26.2",
       verifiedAt: previous.checkedAt,
     });

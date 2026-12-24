@@ -22,7 +22,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Re-drives stale tickets and escalates SLA breaches. The sweep runs on boot and on the configured
- * interval while the server is awake; each ticket is planned in isolation, so one broken ticket
+ * interval while the server is running; each ticket is planned in isolation, so one broken ticket
  * never kills the sweep. Memories are in-process: a restart re-drives once more at worst, and
  * transitions make active-mode escalations durable.
  */

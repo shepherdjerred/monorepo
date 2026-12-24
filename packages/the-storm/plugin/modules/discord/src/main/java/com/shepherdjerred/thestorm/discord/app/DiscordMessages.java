@@ -15,8 +15,8 @@ import java.util.List;
  * @param leave a player left: {@code {player}}
  * @param death a death: {@code {message}}, the game's death message
  * @param advancement an advancement: {@code {player}}, {@code {advancement}}
- * @param start the server woke up
- * @param stop the server is going to sleep
+ * @param start the server came online
+ * @param stop the server is stopping, briefly restarting for an update
  * @param list the {@code /list} reply: {@code {count}}, {@code {players}}
  * @param listEmpty the {@code /list} reply when nobody is online
  * @param ticketOpened the owner DM for a newly filed ticket: {@code {id}}, {@code {server}}, {@code
@@ -52,7 +52,7 @@ import java.util.List;
  * @param questMilestone a story or questline quest was completed: {@code {player}}, {@code {quest}}
  * @param skillMilestone a skill reached a milestone level: {@code {player}}, {@code {skill}},
  *     {@code {level}}
- * @param seasonalActive a seasonal event is running as the server wakes: {@code {event}}, {@code
+ * @param seasonalActive a seasonal event is running as the server starts: {@code {event}}, {@code
  *     {until}}
  */
 public record DiscordMessages(

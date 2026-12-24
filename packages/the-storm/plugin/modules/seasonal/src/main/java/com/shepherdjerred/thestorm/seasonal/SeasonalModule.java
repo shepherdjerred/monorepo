@@ -23,7 +23,7 @@ import org.jspecify.annotations.Nullable;
  * Annual events in the main world: doors, collectible hunts, community goals, contests and themed
  * drops, with their progress and reward claims in SQLite. The {@code
  * the-storm-seasonal-events-enabled} flag is a kill switch; other modules read the running events
- * through {@link SeasonalCalendar}. When the discord module is on, the wake post names the events
+ * through {@link SeasonalCalendar}. When the discord module is on, the start post names the events
  * running.
  */
 public final class SeasonalModule implements StormModule {
