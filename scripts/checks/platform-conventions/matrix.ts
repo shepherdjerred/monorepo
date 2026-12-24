@@ -319,6 +319,7 @@ export const CAPABILITY_MATRIX: readonly CapabilityMatrixEntry[] = [
   { workspace: "packages/leetcode", workloadClass: "library" },
   { workspace: "packages/llm-models", workloadClass: "library" },
   { workspace: "packages/llm-observability", workloadClass: "library" },
+  { workspace: "packages/llm-policy", workloadClass: "library" },
   { workspace: "packages/llm-runtime", workloadClass: "library" },
   { workspace: "packages/loaded", workloadClass: "library" },
   { workspace: "packages/macos-cross-compiler", workloadClass: "library" },

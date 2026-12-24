@@ -2609,6 +2609,22 @@ Each proxy variable carries the device's short hostname, normalized to `[a-z0-9-
 
 When the proxy is disabled and `LLM_GATEWAY_PROXY_URL` is unset, `proxy env` emits nothing (`{}` for `--format json`) and exits 0. When enabled with a missing CA file, it exits 1 with remediation instructions. Setting `LLM_GATEWAY_PROXY_URL` enables proxy env generation for a single shell or command without editing `config.json`. The agent shell wrappers (`agent-exec`, PowerShell `Invoke-AgentCli`, and Windows MSYS2 fish `__agent_exec`) activate automatically when `config.json` is enabled or `LLM_GATEWAY_PROXY_URL` is set.
 
+## LLM gateway virtual keys (`toolkit llm keys`)
+
+`toolkit llm keys` compares the keys and budgets declared in [`packages/llm-policy`](../llm-policy/README.md) with the live gateway, and makes the live ones match.
+
+```bash
+toolkit llm keys [plan] [--only <name>]... [--json]
+toolkit llm keys reconcile [--only <name>]...
+toolkit llm keys reconcile --prune [--confirm <code>]
+```
+
+`plan` only reads. `reconcile` creates and updates. It lists keys and budgets that are not declared and leaves them alone. `reconcile --prune` prints the exact list of what is not declared, with a code, and `--confirm <code>` deletes that list. The code is refused if the list has changed.
+
+A new key's secret goes from the gateway's answer to a new 1Password item through a pipe, and is never printed. If that write fails, the key is disabled and the command says what to delete before the next attempt. Creating a key needs macOS or Linux, because `op` reads an item only from a real pipe.
+
+The admin token (`LLM_GATEWAY_ADMIN_TOKEN`) is sent only to `https://llm-gateway.tailnet-1a49.ts.net`.
+
 ## Configuration
 
 Toolkit behavior settings resolve `environment -> ~/.toolkit/config.toml ->

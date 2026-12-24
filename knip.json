@@ -281,6 +281,9 @@
       "entry": ["src/index.ts", "src/codegen/cli.ts", "test/**/*.ts"],
       "project": ["src/**/*.ts", "test/**/*.ts"]
     },
+    "packages/llm-policy": {
+      "entry": ["architecture.config.ts"]
+    },
     "packages/llm-models": {
       "entry": ["test/**/*.ts"],
       "project": ["src/**/*.ts", "test/**/*.ts"]

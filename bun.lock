@@ -1703,6 +1703,25 @@
         "vitest": "5.1.2",
       },
     },
+    "packages/llm-policy": {
+      "name": "@shepherdjerred/llm-policy",
+      "version": "1.0.0",
+      "dependencies": {
+        "zod": "^4.4.3",
+      },
+      "devDependencies": {
+        "@shepherdjerred/architecture": "workspace:*",
+        "@shepherdjerred/llm-models": "workspace:*",
+        "@shepherdjerred/oxlint-config": "workspace:*",
+        "@tsconfig/node-lts": "^24.0.0",
+        "@tsconfig/recommended": "^1.0.13",
+        "@tsconfig/strictest": "^2.0.8",
+        "@types/bun": "1.4.5",
+        "tsrs": "catalog:",
+        "typescript": "^6.0.3",
+        "vitest": "5.1.2",
+      },
+    },
     "packages/llm-runtime": {
       "name": "@shepherdjerred/llm-runtime",
       "version": "1.0.0",
@@ -3264,6 +3283,7 @@
         "@shepherdjerred/feature-flags": "workspace:*",
         "@shepherdjerred/incidents": "workspace:*",
         "@shepherdjerred/llm-models": "workspace:*",
+        "@shepherdjerred/llm-policy": "workspace:*",
         "@shepherdjerred/ops-clients": "workspace:*",
         "@shepherdjerred/ops-model": "workspace:*",
         "@shepherdjerred/security": "workspace:*",
@@ -5148,6 +5168,8 @@
     "@shepherdjerred/llm-models": ["@shepherdjerred/llm-models@workspace:packages/llm-models"],
 
     "@shepherdjerred/llm-observability": ["@shepherdjerred/llm-observability@workspace:packages/llm-observability"],
+
+    "@shepherdjerred/llm-policy": ["@shepherdjerred/llm-policy@workspace:packages/llm-policy"],
 
     "@shepherdjerred/llm-runtime": ["@shepherdjerred/llm-runtime@workspace:packages/llm-runtime"],
 

@@ -96,6 +96,7 @@ hold only scoped invariants that agents must keep in context.
 | [home-assistant](home-assistant/)                 | Type-safe Home Assistant client + schema codegen                                            |
 | [llm-models](llm-models/)                         | Language-neutral LLM model catalog (JSON + schema) with upstream pricing sync               |
 | [llm-observability](llm-observability/)           | LLM tracing/metrics: OTel wrappers + S3 span-body archive                                   |
+| [llm-policy](llm-policy/)                         | Declared `llm-gateway` virtual keys and budgets, and the plan that compares them to live    |
 | [llm-runtime](llm-runtime/)                       | Shared AI SDK LLM runtime: validated structured outputs, moderation, and usage              |
 | [s3-signed-request](s3-signed-request/)           | Minimal AWS Signature V4 S3 client for signed GET, HEAD, and PUT requests                   |
 | [loaded](loaded/)                                 | `Loaded<T>` renderability algebra + `LoadingBlock` for async UI state                       |

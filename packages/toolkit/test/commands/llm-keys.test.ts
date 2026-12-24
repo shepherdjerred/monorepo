@@ -1,0 +1,293 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterEach, expect, test, vi } from "vitest";
+import { VirtualKeysDesiredStateSchema } from "@shepherdjerred/llm-policy/schema";
+import { handleKeys, type KeysCommandDeps } from "#commands/llm-keys.ts";
+import type { SecretItem, SecretVault } from "#lib/llm/credential-writes.ts";
+import { DEFAULT_GATEWAY_ADMIN_URL } from "#lib/llm/proxy-env.ts";
+
+const PATHS = {
+  home: "/nonexistent",
+  root: "/nonexistent",
+  configFile: "/nonexistent/config.json",
+  caCert: "/nonexistent/ca.pem",
+  caBundle: "/nonexistent/ca-bundle.pem",
+};
+const SECRET = "gw_fixture-secret";
+const limits = {
+  daily: { softUsd: 1, hardUsd: 3 },
+  monthly: { softUsd: 5, hardUsd: 12 },
+};
+const desired = VirtualKeysDesiredStateSchema.parse({
+  sharedBudgets: [{ scope: "all", budgets: limits }],
+  keys: [
+    {
+      name: "worker",
+      workload: "worker",
+      owner: "jerred",
+      description: "A worker",
+      providers: ["openai"],
+      models: ["gpt-6-luna"],
+      rpmLimit: 30,
+      tpmLimit: 1000,
+      budgets: limits,
+      onePassword: { item: "worker-llm-gateway", field: "KEY" },
+    },
+  ],
+});
+const oldKey = {
+  id: "old",
+  name: "old",
+  workload: "old",
+  owner: "jerred",
+  allowed_providers: [],
+  allowed_models: [],
+  rpm_limit: null,
+  tpm_limit: null,
+  enabled: true,
+};
+
+type Reply = { readonly status?: number; readonly body: unknown };
+type Override = (call: string) => Reply | Error | undefined;
+
+/** A gateway that remembers its keys. `override` replaces single answers. */
+function setup(
+  options: {
+    readonly keys?: readonly object[];
+    readonly override?: Override;
+    readonly vault?: Partial<SecretVault>;
+  } = {},
+) {
+  const calls: { call: string; body: unknown }[] = [];
+  const keys: object[] = [...(options.keys ?? [])];
+  const stored: SecretItem[] = [];
+  const lines: string[] = [];
+  const answer = (call: string): unknown => {
+    if (call === "GET /keys") return keys;
+    if (call === "POST /keys") {
+      keys.push({ ...oldKey, id: "new", name: "worker" });
+      return { key: { id: "new" }, plaintext_key: SECRET };
+    }
+    return [];
+  };
+  const deps: KeysCommandDeps = {
+    desired,
+    env: {},
+    adminToken: "admin-fixture",
+    stdout: (line) => {
+      lines.push(line);
+    },
+    paths: PATHS,
+    fetchImpl: (url, init) => {
+      const base = `${DEFAULT_GATEWAY_ADMIN_URL}/admin/v1`;
+      expect(url.startsWith(base)).toBe(true);
+      expect(init.redirect).toBe("error");
+      const call = `${init.method ?? ""} ${url.slice(base.length)}`;
+      calls.push({
+        call,
+        body: typeof init.body === "string" ? JSON.parse(init.body) : null,
+      });
+      const fallback = answer(call);
+      const reply = options.override?.(call) ?? { body: fallback };
+      return reply instanceof Error
+        ? Promise.reject(reply)
+        : Promise.resolve(
+            Response.json(reply.body, { status: reply.status ?? 200 }),
+          );
+    },
+    openVault: () =>
+      Promise.resolve({
+        itemNames: () => Promise.resolve(new Set<string>()),
+        createItem: (item) => {
+          stored.push(item);
+          return Promise.resolve("item1");
+        },
+        ...options.vault,
+      }),
+  };
+  const writes = () =>
+    calls.map((entry) => entry.call).filter((call) => !call.startsWith("GET "));
+  return { calls, deps, lines, stored, writes };
+}
+
+/** Everything a person or a log could see from a failed run. */
+async function failure(
+  run: ReturnType<typeof setup>,
+  args: string[] = ["reconcile"],
+): Promise<string> {
+  const consoleSpies = (["log", "error", "warn"] as const).map((name) =>
+    vi.spyOn(console, name).mockImplementation(vi.fn()),
+  );
+  let error: unknown = null;
+  try {
+    await handleKeys(args, run.deps);
+  } catch (error_) {
+    error = error_;
+  }
+  expect(error).toBeInstanceOf(Error);
+  const seen = [
+    Bun.inspect(error),
+    ...run.lines,
+    ...consoleSpies.map((spy) => Bun.inspect(spy.mock.calls)),
+  ].join("\n");
+  expect(seen).not.toContain(SECRET);
+  expect(seen).not.toContain("admin-fixture");
+  return error instanceof Error ? error.message : "";
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+test("plan is the default, only reads, and lists undeclared keys", async () => {
+  const run = setup({ keys: [oldKey] });
+  await handleKeys([], run.deps);
+  expect(run.writes()).toEqual([]);
+  expect(run.lines.join("\n")).toContain("Keys to create (1)\n  worker:");
+  expect(run.lines.join("\n")).toContain(
+    "left as they are (1)\n  key old (old), ENABLED, last used never",
+  );
+});
+
+test("reconcile caps a new key before its secret is stored, and prints no secret", async () => {
+  const run = setup({ keys: [oldKey] });
+  await handleKeys(["reconcile"], run.deps);
+  expect(run.writes()).toEqual([
+    "PUT /shared-budgets",
+    "PUT /shared-budgets",
+    "POST /keys",
+    "PUT /budgets",
+    "PUT /budgets",
+  ]);
+  expect(run.stored).toMatchObject([
+    { title: "worker-llm-gateway", field: "KEY", secret: SECRET },
+  ]);
+  expect(run.lines.join("\n")).not.toContain(SECRET);
+});
+
+test("an updated key gets only its changed settings", async () => {
+  const run = setup({
+    keys: [
+      {
+        ...oldKey,
+        id: "k1",
+        name: "worker",
+        workload: "worker",
+        description: "A worker",
+        allowed_providers: ["openai"],
+        allowed_models: ["gpt-6-luna"],
+        tpm_limit: 1000,
+      },
+    ],
+  });
+  await handleKeys(["reconcile", "--only", "worker"], run.deps);
+  expect(run.writes()).toEqual([
+    "PATCH /keys/k1",
+    "PUT /budgets",
+    "PUT /budgets",
+  ]);
+  expect(
+    run.calls.find((entry) => entry.call === "PATCH /keys/k1")?.body,
+  ).toEqual({ rpm_limit: 30 });
+});
+
+test("a failed 1Password write disables the new key", async () => {
+  const run = setup({
+    vault: { createItem: () => Promise.reject(new Error("op refused")) },
+  });
+  const message = await failure(run);
+  expect(run.calls.at(-1)).toEqual({
+    call: "POST /keys/new/toggle",
+    body: { enabled: false },
+  });
+  expect(message).toContain("op refused");
+  expect(message).toContain("The key (new) is disabled");
+});
+
+test("a failed budget disables the new key and stores no secret", async () => {
+  const run = setup({
+    override: (call) =>
+      call === "PUT /budgets" ? { status: 500, body: "no" } : undefined,
+  });
+  expect(await failure(run)).toContain("The key (new) is disabled");
+  expect(run.stored).toEqual([]);
+});
+
+test.each<[string, Reply | Error]>([
+  ["is lost", new Error("connection reset")],
+  ["is unreadable", { body: { secret: SECRET } }],
+])("a key whose create answer %s is found and disabled", async (_, reply) => {
+  const run = setup({
+    override: (call) => (call === "POST /keys" ? reply : undefined),
+  });
+  expect(await failure(run)).toContain("The key (new) is disabled");
+  expect(run.writes().at(-1)).toBe("POST /keys/new/toggle");
+});
+
+test("a key that cannot be disabled is called live", async () => {
+  const run = setup({
+    vault: { createItem: () => Promise.reject(new Error("op refused")) },
+    override: (call) =>
+      call.endsWith("/toggle") ? { status: 503, body: "down" } : undefined,
+  });
+  expect(await failure(run)).toContain("IT MAY STILL BE LIVE: key new");
+});
+
+test("an existing 1Password item stops the run before any change", async () => {
+  const run = setup({
+    vault: {
+      itemNames: () => Promise.resolve(new Set(["worker-llm-gateway"])),
+    },
+  });
+  expect(await failure(run)).toContain("Nothing was changed");
+  expect(run.writes()).toEqual([]);
+});
+
+test("prune shows the exact list, then deletes only that list", async () => {
+  const shown = setup({ keys: [oldKey] });
+  await handleKeys(["reconcile", "--prune"], shown.deps);
+  expect(shown.writes()).toEqual([]);
+  expect(shown.lines[0]).toContain("key old (old), ENABLED");
+  const code = shown.lines[1]?.split(" ").at(-1) ?? "";
+
+  const changed = setup({ keys: [oldKey, { ...oldKey, id: "b", name: "b" }] });
+  expect(
+    await failure(changed, ["reconcile", "--prune", "--confirm", code]),
+  ).toContain("Nothing was deleted");
+  expect(changed.writes()).toEqual([]);
+
+  const same = setup({ keys: [oldKey] });
+  await handleKeys(["reconcile", "--prune", "--confirm", code], same.deps);
+  expect(same.writes()).toEqual(["DELETE /keys/old"]);
+});
+
+test("an untrusted admin URL gets no request", async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), "llm-keys-"));
+  const configFile = path.join(directory, "config.json");
+  await Bun.write(
+    configFile,
+    JSON.stringify({
+      enabled: true,
+      proxyUrl: "http://proxy.example:8080",
+      adminUrl: "https://gateway.example",
+    }),
+  );
+  const run = setup();
+  const deps = { ...run.deps, paths: { ...PATHS, configFile } };
+  expect(await failure({ ...run, deps })).toContain("Refusing to send");
+  await rm(directory, { recursive: true });
+  expect(run.calls).toEqual([]);
+});
+
+test.each([
+  ["plan", "--prune"],
+  ["reconcile", "--confirm", "x"],
+  ["reconcile", "--prune", "--only", "worker"],
+  ["reconcile", "--only", "missing"],
+  ["rotate"],
+])("refuses %s %s", async (...args) => {
+  const run = setup();
+  await failure(run, args);
+  expect(run.calls).toEqual([]);
+});

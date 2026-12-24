@@ -1,0 +1,145 @@
+import { expect, test } from "vitest";
+import type { LiveVirtualKeysState } from "@shepherdjerred/llm-policy/live";
+import {
+  declaredSettings,
+  hasPendingChanges,
+  planVirtualKeys,
+} from "@shepherdjerred/llm-policy/plan";
+import { VirtualKeysDesiredStateSchema } from "@shepherdjerred/llm-policy/schema";
+
+const limits = {
+  daily: { softUsd: 1, hardUsd: 3 },
+  monthly: { softUsd: 5, hardUsd: 12 },
+};
+const desired = VirtualKeysDesiredStateSchema.parse({
+  sharedBudgets: [{ scope: "openai", budgets: limits }],
+  keys: [
+    {
+      name: "worker",
+      workload: "worker",
+      owner: "jerred",
+      description: "A worker",
+      providers: ["openai", "anthropic"],
+      models: ["gpt-6-luna", "claude-*"],
+      rpmLimit: 30,
+      tpmLimit: 1000,
+      budgets: limits,
+      onePassword: { item: "worker-llm-gateway", field: "KEY" },
+    },
+  ],
+});
+const [declared] = desired.keys;
+if (declared === undefined) throw new Error("fixture has no key");
+
+function budget(id: string, period: "daily" | "weekly" | "monthly") {
+  const { softUsd, hardUsd } =
+    period === "daily" ? limits.daily : limits.monthly;
+  return { id, period, soft_limit_usd: softUsd, hard_limit_usd: hardUsd };
+}
+
+const liveKey = {
+  id: "k1",
+  name: "worker",
+  ...declaredSettings(declared),
+  allowed_providers: ["anthropic", "openai"],
+  allowed_models: ["claude-*", "gpt-6-luna"],
+  enabled: true,
+};
+const matching: LiveVirtualKeysState = {
+  keys: [liveKey],
+  budgets: [
+    { ...budget("b1", "daily"), virtual_key_id: "k1" },
+    { ...budget("b2", "monthly"), virtual_key_id: "k1" },
+  ],
+  sharedBudgets: [
+    { ...budget("s1", "daily"), provider: "openai" },
+    { ...budget("s2", "monthly"), provider: "openai" },
+  ],
+};
+const EMPTY: LiveVirtualKeysState = {
+  keys: [],
+  budgets: [],
+  sharedBudgets: [],
+};
+
+test("a matching gateway has nothing to change, whatever the list order", () => {
+  const plan = planVirtualKeys(desired, matching);
+  expect(Object.values(plan).flat()).toEqual([]);
+  expect(hasPendingChanges(plan)).toBe(false);
+});
+
+test("an empty gateway needs every key and shared budget", () => {
+  const plan = planVirtualKeys(desired, EMPTY);
+  expect(plan.create.map((key) => key.name)).toEqual(["worker"]);
+  expect(plan.keyBudgets).toEqual([]);
+  expect(plan.sharedBudgets).toMatchObject([
+    { target: "openai", period: "daily", live: null },
+    { target: "openai", period: "monthly", live: null },
+  ]);
+});
+
+test("changed settings and budgets name both values", () => {
+  const plan = planVirtualKeys(desired, {
+    ...matching,
+    keys: [{ ...liveKey, rpm_limit: null, allowed_models: [] }],
+    budgets: matching.budgets.slice(0, 1),
+  });
+  expect(plan.update).toEqual([
+    {
+      id: "k1",
+      name: "worker",
+      changes: [
+        {
+          field: "allowed_models",
+          live: [],
+          declared: ["gpt-6-luna", "claude-*"],
+        },
+        { field: "rpm_limit", live: null, declared: 30 },
+      ],
+    },
+  ]);
+  expect(plan.keyBudgets).toEqual([
+    {
+      keyId: "k1",
+      target: "worker",
+      period: "monthly",
+      live: null,
+      declared: limits.monthly,
+    },
+  ]);
+});
+
+test("undeclared and disabled items are reported, not counted as changes", () => {
+  const plan = planVirtualKeys(desired, {
+    keys: [
+      { ...liveKey, enabled: false },
+      { ...liveKey, id: "k2", name: "old" },
+    ],
+    budgets: [
+      ...matching.budgets,
+      { ...budget("b3", "weekly"), virtual_key_id: "k1" },
+      { ...budget("b4", "daily"), virtual_key_id: "k2" },
+    ],
+    sharedBudgets: [
+      ...matching.sharedBudgets,
+      { ...budget("s3", "daily"), provider: null },
+    ],
+  });
+  expect(plan.disabled).toEqual([{ id: "k1", name: "worker" }]);
+  expect(plan.undeclaredKeys).toMatchObject([{ id: "k2", name: "old" }]);
+  // Deleting a key deletes its budgets, so an undeclared key's are not listed.
+  expect(plan.undeclaredKeyBudgets.map((entry) => entry.id)).toEqual(["b3"]);
+  expect(plan.undeclaredSharedBudgets).toMatchObject([
+    { id: "s3", target: "all" },
+  ]);
+  expect(hasPendingChanges(plan)).toBe(false);
+});
+
+test("a revoked key does not hold its name", () => {
+  const plan = planVirtualKeys(desired, {
+    ...EMPTY,
+    keys: [{ ...liveKey, revoked_at: "2026-12-20T00:00:00Z" }],
+  });
+  expect(plan.create).toHaveLength(1);
+  expect(plan.undeclaredKeys).toEqual([]);
+});
