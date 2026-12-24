@@ -144,6 +144,13 @@ FLAGS_URL="https://flags.tailnet-1a49.ts.net" \
 `--apply-missing` calls `create-missing` on each selected deployment, leaves
 existing flags untouched, and re-runs the snapshot verification.
 
+The Temporal worker and the Flags server deploy separately. During a release,
+the worker can declare a flag that the running server does not know yet.
+Scheduled reconciliation creates the other flags and lists that one under
+`pendingFlags` in its result. It is created once the server catches up. If a flag
+stays pending for two hours, `FeatureFlagInventoryPending` fires: check that the
+Flags deployment is not stuck on an older release.
+
 Scheduled reconciliation also retires only the exact tuples listed in
 [`retired-flag-declarations.ts`](https://github.com/shepherdjerred/monorepo/blob/main/packages/feature-flags/src/retired-flag-declarations.ts).
 Audit deployed consumers before adding a retirement; any key still present in

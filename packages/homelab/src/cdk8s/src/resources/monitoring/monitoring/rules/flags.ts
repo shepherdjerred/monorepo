@@ -54,6 +54,24 @@ export function getFlagsRuleGroups(): PrometheusRuleSpecGroups[] {
           labels: { severity: "warning" },
         },
         {
+          alert: "FeatureFlagInventoryPending",
+          annotations: {
+            summary: escapePrometheusTemplate(
+              "Feature flag {{ $labels.flag }} is not known to the Flags server",
+            ),
+            description: escapePrometheusTemplate(
+              "The inventory sync has been unable to create {{ $labels.flag }} in {{ $labels.deployment }} for 2 hours because the Flags server's build does not declare it. This is normal for a short time while a release rolls out. Check that the Flags server and the Temporal repo worker run the same release, and that the Flags deployment is not stuck.",
+            ),
+          },
+          // The worker and the server deploy separately, so a short gap is
+          // expected. Retained workers run old builds and never catch up.
+          expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
+            'max by (deployment, flag) (feature_flag_inventory_pending{container="temporal-repo-worker",pod!~".*-wf-retained-.*"}) > 0',
+          ),
+          for: "2h",
+          labels: { severity: "warning" },
+        },
+        {
           alert: "FlagsDown",
           annotations: {
             summary: "Flags feature flag server is down",

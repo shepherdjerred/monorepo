@@ -20,6 +20,7 @@ describe("runFlagInventorySync", () => {
             extraFlags: [],
             contractMismatches: [],
             createdFlags: [],
+            pendingFlags: [],
             retiredFlags: [],
             observedAt: "2026-08-28T15:00:00.000Z",
           },

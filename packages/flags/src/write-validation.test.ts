@@ -23,6 +23,7 @@ const InvalidValues = z.strictObject({
       key: z.string(),
       path: z.string(),
       message: z.string().min(1),
+      code: z.literal("undeclared").optional(),
     }),
   ),
 });
@@ -114,6 +115,7 @@ describe("apply validation", () => {
         key: "not-in-inventory",
         path: "",
         message: "flag is not declared in managed-flag-inventory.json",
+        code: "undeclared",
       },
       {
         key: "dares_enabled",

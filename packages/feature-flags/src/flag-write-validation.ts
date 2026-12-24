@@ -8,6 +8,11 @@ export type FlagValueKeyIssue = {
   readonly key: string;
   readonly path: string;
   readonly message: string;
+  /**
+   * Set when this build's inventory does not declare the key, which a caller
+   * running a different build can tell apart from a wrong value.
+   */
+  readonly code?: "undeclared";
 };
 
 const declaredTypes: ReadonlyMap<string, "boolean" | "variant"> = new Map(
@@ -51,6 +56,7 @@ export function managedFlagWriteIssues(
           key: flag.key,
           path: "",
           message: "flag is not declared in managed-flag-inventory.json",
+          code: "undeclared",
         },
       ];
     }

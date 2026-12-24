@@ -38,6 +38,8 @@ export type FlagInventoryResult = FlagDriftAlertInput & {
   readonly revision: number;
   readonly observedAt: string;
   readonly createdFlags: readonly string[];
+  /** Declared by this worker's build, but not yet by the running server's. */
+  readonly pendingFlags: readonly string[];
   readonly retiredFlags: readonly string[];
 };
 
@@ -145,18 +147,44 @@ async function retireDeclaredKeys(
   );
 }
 
-/** Inserts declared keys the deployment lacks; live values are never touched. */
+type CreateMissingResult = {
+  readonly created: readonly string[];
+  readonly pending: readonly string[];
+};
+
+/**
+ * Inserts declared keys the deployment lacks; live values are never touched.
+ *
+ * This worker and the Flags server deploy separately, and the server refuses a
+ * whole batch that names a key its build does not declare. Those keys are left
+ * out and reported as pending so the rest are still created. Any other refusal
+ * fails.
+ */
 async function createMissingKeys(
   client: FlagsManagementClient,
   deployment: FlagDeployment,
-): Promise<readonly string[]> {
+): Promise<CreateMissingResult> {
   const projected = projectDeploymentFlags(deployment, managedFlagInventory);
-  if (projected.length === 0) return [];
-  const outcome = await client.deployments.createMissing.mutate({
-    deployment: deployment.id,
-    flags: projected,
-  });
-  if (outcome.kind === "saved") return outcome.created;
+  if (projected.length === 0) return { created: [], pending: [] };
+  const create = (flags: typeof projected) =>
+    client.deployments.createMissing.mutate({
+      deployment: deployment.id,
+      flags: [...flags],
+    });
+  let outcome = await create(projected);
+  let pending: readonly string[] = [];
+  if (
+    outcome.kind === "invalid" &&
+    outcome.issues.length > 0 &&
+    outcome.issues.every((issue) => issue.code === "undeclared")
+  ) {
+    const undeclared = new Set(outcome.issues.map((issue) => issue.key));
+    pending = [...undeclared];
+    const known = projected.filter((flag) => !undeclared.has(flag.key));
+    if (known.length === 0) return { created: [], pending };
+    outcome = await create(known);
+  }
+  if (outcome.kind === "saved") return { created: outcome.created, pending };
   const detail =
     outcome.kind === "invalid"
       ? outcome.issues
@@ -201,7 +229,7 @@ export async function reconcileFlagsInventory(
     );
   }
 
-  const createdByDeployment = new Map<string, readonly string[]>();
+  const createdByDeployment = new Map<string, CreateMissingResult>();
   for (const deployment of deployments) {
     createdByDeployment.set(
       deployment.id,
@@ -226,6 +254,9 @@ export async function reconcileFlagsInventory(
         deployment: deployment.id,
       });
       metrics.observeDeployment(deployment, document.flags, observedTime);
+      const creation = createdByDeployment.get(deployment.id);
+      const pendingFlags = creation?.pending ?? [];
+      metrics.observePending(deployment, pendingFlags);
       return {
         deployment: deployment.id,
         namespace: deployment.catalog,
@@ -241,7 +272,8 @@ export async function reconcileFlagsInventory(
             describeInvalidFlagValue(entry),
           ),
         ],
-        createdFlags: createdByDeployment.get(deployment.id) ?? [],
+        createdFlags: creation?.created ?? [],
+        pendingFlags,
         retiredFlags: retiredByDeployment.get(deployment.id) ?? [],
         observedAt,
       };

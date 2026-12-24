@@ -63,9 +63,9 @@ function driftedDocuments(): { id: string; flags: FlagValue[] }[] {
  * drifted documents; the activity's tRPC client talks to it through
  * `upstreamFetch`. Every request's credential and actor label is recorded.
  */
-function buildFlagsService() {
+function buildFlagsService(documents = driftedDocuments()) {
   const store = FlagStore.open(":memory:");
-  store.seedDocuments(driftedDocuments(), { kind: "system", id: "seed" });
+  store.seedDocuments(documents, { kind: "system", id: "seed" });
   const { app } = createFlagsServer({
     store,
     auth: {
@@ -88,6 +88,102 @@ function buildFlagsService() {
   };
   return { store, authHeaders, actorHeaders, upstreamFetch };
 }
+
+type RefusedIssue = {
+  key: string;
+  path: string;
+  message: string;
+  code?: "undeclared";
+};
+
+/** Runs one sync for scout/beta, whose document lacks its first two flags. */
+function reconcileRefusing(refuse: (body: string) => RefusedIssue[]) {
+  const deployment = flagDeployments.find((entry) => entry.id === "scout/beta");
+  if (deployment === undefined) throw new Error("scout/beta is not declared");
+  const flags = projectDeploymentFlags(deployment);
+  const fake = buildFlagsService(
+    driftedDocuments().map((document) =>
+      document.id === deployment.id
+        ? { id: document.id, flags: flags.slice(2) }
+        : document,
+    ),
+  );
+  const registry = new Registry();
+  const metrics = createFlagInventoryMetrics(registry);
+  const run = () =>
+    reconcileFlagsInventory({
+      url: "https://flags.example.test",
+      token: "machine-secret",
+      alertmanagerUrl: "https://alertmanager.example.test",
+      deployments: [deployment],
+      upstreamFetch: async (input, init) => {
+        const request = new Request(
+          input instanceof Request ? input.url : input.toString(),
+          init,
+        );
+        if (request.url.includes("deployments.createMissing")) {
+          const issues = refuse(await request.clone().text());
+          if (issues.length > 0) {
+            return Response.json({
+              result: { data: { kind: "invalid", issues } },
+            });
+          }
+        }
+        return fake.upstreamFetch(input, init);
+      },
+      metrics,
+      postAlerts: () => Promise.resolve(),
+    });
+  return { fake, registry, run };
+}
+
+/** The two flags `reconcileRefusing` leaves out of the live document. */
+function absentKeys(): [string, string] {
+  const deployment = flagDeployments.find((entry) => entry.id === "scout/beta");
+  if (deployment === undefined) throw new Error("scout/beta is not declared");
+  const [first, second] = projectDeploymentFlags(deployment);
+  if (first === undefined || second === undefined) {
+    throw new Error("scout/beta declares fewer than two flags");
+  }
+  return [first.key, second.key];
+}
+
+describe("Flags server running a different build", () => {
+  test("creates the flags the server knows and reports the rest as pending", async () => {
+    const [unknown, known] = absentKeys();
+    let refusing = true;
+    const { fake, registry, run } = reconcileRefusing((body) =>
+      refusing && body.includes(`"${unknown}"`)
+        ? [{ key: unknown, path: "", message: "x", code: "undeclared" }]
+        : [],
+    );
+
+    const [skewed] = await run();
+    expect(skewed?.createdFlags).toEqual([known]);
+    expect(skewed?.pendingFlags).toEqual([unknown]);
+    expect(fake.store.flag("scout/beta", known)).toBeDefined();
+    expect(fake.store.flag("scout/beta", unknown)).toBeUndefined();
+    const series = `feature_flag_inventory_pending{deployment="scout/beta",flag="${unknown}"} 1`;
+    expect(await registry.metrics()).toContain(series);
+
+    // The server catches up: the flag is created and the series disappears.
+    refusing = false;
+    const [caughtUp] = await run();
+    expect(caughtUp?.createdFlags).toEqual([unknown]);
+    expect(caughtUp?.pendingFlags).toEqual([]);
+    expect(await registry.metrics()).not.toContain(series);
+  });
+
+  test("still fails when any refused flag has another problem", async () => {
+    const [unknown, known] = absentKeys();
+    const { fake, run } = reconcileRefusing(() => [
+      { key: unknown, path: "", message: "x", code: "undeclared" },
+      { key: known, path: "", message: "wrong type" },
+    ]);
+    await expect(run()).rejects.toThrow(/wrong type/);
+    expect(fake.store.flag("scout/beta", known)).toBeUndefined();
+  });
+});
 
 describe("Flags inventory reconciler activity", () => {
   test("retires unused keys, creates missing keys, updates metrics for all active deployments, and posts drift alerts", async () => {
