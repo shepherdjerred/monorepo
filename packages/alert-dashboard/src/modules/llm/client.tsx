@@ -1,5 +1,9 @@
 import { queryComponent } from "@shepherdjerred/loaded/query-component.tsx";
-import { createRoute, type AnyRootRoute } from "@tanstack/react-router";
+import {
+  createRoute,
+  Navigate,
+  type AnyRootRoute,
+} from "@tanstack/react-router";
 import {
   ActivityIcon,
   CpuIcon,
@@ -51,6 +55,11 @@ function llmPage(page: ComponentType): () => React.JSX.Element {
   };
 }
 
+/** Sends a retired Brim URL to the page that replaced it, search and fragment intact. */
+function retiredBrim(to: string): () => React.JSX.Element {
+  return () => <Navigate to={to} search hash replace />;
+}
+
 export function createLlmRoutes<TRoot extends AnyRootRoute>(
   getParentRoute: () => TRoot,
 ) {
@@ -75,6 +84,22 @@ export function createLlmRoutes<TRoot extends AnyRootRoute>(
       getParentRoute,
       path: "/llm/spend",
       component: llmPage(LlmSpendPage),
+    }),
+    // Old ids name Brim's own archive, so a session or request opens the list.
+    createRoute({
+      getParentRoute,
+      path: "/brim/sessions/$",
+      component: retiredBrim("/llm/traces"),
+    }),
+    createRoute({
+      getParentRoute,
+      path: "/brim/usage",
+      component: retiredBrim("/llm/spend"),
+    }),
+    createRoute({
+      getParentRoute,
+      path: "/brim/$",
+      component: retiredBrim("/llm"),
     }),
   ] as const;
 }

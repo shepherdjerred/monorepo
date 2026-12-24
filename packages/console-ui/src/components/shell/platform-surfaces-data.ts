@@ -85,7 +85,7 @@ export const DEFAULT_PLATFORM_SURFACES: PlatformSurfaces = {
       icon: "alert-octagon",
     },
     { id: "agents", label: "Agents", path: "/agents", icon: "bot" },
-    { id: "brim", label: "Brim", path: "/brim", icon: "cpu" },
+    { id: "llm", label: "LLM Console", path: "/llm", icon: "cpu" },
     { id: "security", label: "Security", path: "/security", icon: "shield" },
     {
       id: "experiments",

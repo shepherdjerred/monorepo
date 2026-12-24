@@ -1,3 +1,4 @@
+import { PLATFORM_SURFACES } from "@shepherdjerred/ops-model/tool-links.ts";
 import { createMemoryHistory } from "@tanstack/react-router";
 import { act } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -85,6 +86,9 @@ describe("Hub's route tree", () => {
         "/llm/traces",
         "/llm/policies",
         "/llm/spend",
+        "/brim/$",
+        "/brim/sessions/$",
+        "/brim/usage",
         "/security",
         "/security/findings",
         "/security/$project",
@@ -104,6 +108,10 @@ describe("Hub's route tree", () => {
     const router = createHubRouter(createMemoryHistory());
     const paths = new Set(Object.keys(router.routesByPath));
     for (const item of registry.nav) expect(paths).toContain(item.to);
+    // Every console's switcher and palette link to these.
+    for (const { path } of PLATFORM_SURFACES.hubModules) {
+      expect(paths).toContain(path);
+    }
   });
 
   it("resolves detail pages with their path parameters", async () => {
@@ -221,6 +229,15 @@ describe("Hub's route tree", () => {
       ["/overview?show=waiting", "/?show=waiting"],
       ["/delivery?range=30d#signals-work", "/flow?range=30d#signals-work"],
       ["/services/cloudflare?range=24h", "/services/networking?range=24h"],
+      ["/brim", "/llm"],
+      [
+        "/brim?from=tracker&returnTo=%2Fissues%2FAI-1#quotas",
+        "/llm?from=tracker&returnTo=%2Fissues%2FAI-1#quotas",
+      ],
+      ["/brim/priorities", "/llm"],
+      ["/brim/sessions?from=tracker", "/llm/traces?from=tracker"],
+      ["/brim/sessions/4/requests/9", "/llm/traces"],
+      ["/brim/usage?from=tracker", "/llm/spend?from=tracker"],
     ] as const) {
       const { router } = await mount(from);
       await vi.waitFor(() => {

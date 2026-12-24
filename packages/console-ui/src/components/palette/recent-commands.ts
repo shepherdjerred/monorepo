@@ -18,6 +18,11 @@ export type RecentCommandsOptions = {
 
 const StoredIds = z.array(z.string());
 
+/** Commands that were renamed after viewers had already stored their old id. */
+const RENAMED_COMMANDS: ReadonlyMap<string, string> = new Map([
+  ["hub-module:brim", "hub-module:llm"],
+]);
+
 function readIds(
   storage: RecentCommandsOptions["storage"],
   key: string,
@@ -25,7 +30,8 @@ function readIds(
   try {
     const parsed: unknown = JSON.parse(storage?.getItem(key) ?? "[]");
     const ids = StoredIds.safeParse(parsed);
-    return ids.success ? ids.data : [];
+    if (!ids.success) return [];
+    return [...new Set(ids.data.map((id) => RENAMED_COMMANDS.get(id) ?? id))];
   } catch {
     // Private windows and blocked storage read as no history.
     return [];

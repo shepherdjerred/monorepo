@@ -71,11 +71,13 @@ export const KNOWN_SERVICE_PORTS: readonly PortRegistration[] = [
 /** Default Hub module IDs mirrored from `packages/alert-dashboard/architecture.config.ts`. */
 export const KNOWN_HUB_MODULES: readonly string[] = [
   "agents",
-  "brim",
+  "browser",
   "experiments",
   "incidents",
+  "llm",
   "merge",
   "security",
+  "tracker",
 ];
 
 function extractTailnetLabel(url: string): string | undefined {

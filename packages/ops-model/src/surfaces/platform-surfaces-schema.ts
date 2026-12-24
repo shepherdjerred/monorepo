@@ -38,7 +38,7 @@ export const HubModuleIdSchema = z.enum([
   "merge",
   "incidents",
   "agents",
-  "brim",
+  "llm",
   "security",
   "experiments",
 ]);

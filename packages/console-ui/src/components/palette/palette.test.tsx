@@ -173,6 +173,18 @@ describe("createRecentCommands", () => {
     expect(recent.ids()).toEqual([]);
   });
 
+  test("reads a renamed command's stored id as its new id, once", () => {
+    const storage = memoryStorage();
+    storage.setItem(
+      "k",
+      JSON.stringify(["hub-module:brim", "a", "hub-module:llm"]),
+    );
+    expect(createRecentCommands({ key: "k", storage }).ids()).toEqual([
+      "hub-module:llm",
+      "a",
+    ]);
+  });
+
   test("reads corrupt or blocked storage as no history", () => {
     const storage = memoryStorage();
     storage.setItem("k", "{not json");
