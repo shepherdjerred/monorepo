@@ -10,12 +10,14 @@ import {
   DeploymentSchema,
   RetireWorkerVersionSchema,
   WorkerPoolSnapshotSchema,
-  WorkerRetirementClaimSchema,
 } from "#shared/contract.ts";
 import type {
+  AnyWorkerRetirementClaim,
+  BatchWorkerRetirementClaim,
   Principal,
   RetireWorkerVersion,
-  WorkerRetirementClaim,
+  WorkerPoolSnapshot,
+  WorkerVersion,
 } from "#shared/contract.ts";
 import { DeliveryError } from "#domain/error.ts";
 import { requireScope } from "#infrastructure/auth.ts";
@@ -30,8 +32,9 @@ import {
 import { requireIdleWorkerEnvironment } from "./registration.ts";
 import { readWorkerVersions, requireSameWorkerIdentity } from "./pool.ts";
 import {
+  normalizeWorkerRetirementClaims,
   requireUnreferencedWorker,
-  retiringWorker,
+  retiringWorkers,
   validateRetirementProof,
 } from "./proof.ts";
 
@@ -56,6 +59,115 @@ export function acceptedWorkerDeployment(
     },
     orderBy: { finishedAt: "desc" },
   });
+}
+
+type RetirementEnvironment = {
+  id: string;
+  generation: number;
+  serviceId: string;
+  approvalPolicy: string;
+};
+
+/**
+ * Freeze one retirement deployment over a set of live hosts: every retiring
+ * host goes to zero desired replicas in the same pool, so one sync retires
+ * them together. Callers have already locked the idle environment, proved
+ * each host unreferenced, and resolved the accepted baseline deployment.
+ */
+export async function createRetirementDeployment(
+  tx: Transaction,
+  input: {
+    actor: Principal;
+    requestId: string;
+    requestInput: unknown;
+    env: RetirementEnvironment;
+    versions: WorkerVersion[];
+    retiring: WorkerVersion[];
+    accepted: {
+      id: string;
+      versionSetRevisionId: string;
+      pipelineRevisionId: string;
+      configurationId: string;
+      workerSnapshot: unknown;
+    };
+    previousAcceptedVersionSetRevisionId: string | null;
+    previousAcceptedDeploymentId: string | null;
+  },
+) {
+  const { env, accepted } = input;
+  if (accepted.workerSnapshot === null)
+    throw new DeliveryError(
+      "INVALID",
+      "Retirement requires an accepted frozen worker pool baseline",
+    );
+  const baseline = WorkerPoolSnapshotSchema.parse(accepted.workerSnapshot);
+  // A retirement that follows a batch retirement baselines on that batch's
+  // snapshot, plural field included. This freeze names its own retiring
+  // set, so the inherited one must not survive the spread below: a
+  // one-host retirement would otherwise carry a stale set whose first
+  // entry disagrees with its singular identity and fails validation.
+  const { retiringWorkerIds: _inheritedRetiringIds, ...baselinePool } =
+    baseline;
+  const retiringIds = new Set(input.retiring.map((worker) => worker.id));
+  const retiredAt = new Date().toISOString();
+  const frozen = WorkerPoolSnapshotSchema.parse({
+    ...baselinePool,
+    environmentGeneration: env.generation,
+    restoredFromDeploymentId: accepted.id,
+    workerOperation: "retire",
+    retiringWorkerId: input.retiring[0]?.id ?? null,
+    // Only a true batch emits the plural field; a one-host retirement stays
+    // byte-identical to the legacy singular snapshot for older readers.
+    ...(input.retiring.length > 1
+      ? { retiringWorkerIds: input.retiring.map((worker) => worker.id) }
+      : {}),
+    versions: input.versions.map((row) =>
+      retiringIds.has(row.id)
+        ? {
+            ...row,
+            replicas: 0,
+            generation: row.generation + 1,
+            retiredAt,
+          }
+        : row,
+    ),
+  });
+  retiringWorkers(frozen);
+  const row = await tx.deployment.create({
+    data: {
+      id: id(),
+      requestId: input.requestId,
+      environmentId: env.id,
+      serviceId: env.serviceId,
+      versionSetRevisionId: accepted.versionSetRevisionId,
+      pipelineRevisionId: accepted.pipelineRevisionId,
+      configurationId: accepted.configurationId,
+      catalogRevision: await serviceCatalogRevision(tx, env.serviceId),
+      previousAcceptedVersionSetRevisionId:
+        input.previousAcceptedVersionSetRevisionId,
+      previousAcceptedDeploymentId: input.previousAcceptedDeploymentId,
+      workerSnapshot: frozen,
+      expectedGeneration: env.generation,
+      kind: "retire-host",
+      status:
+        env.approvalPolicy === "required" ? "awaiting_approval" : "queued",
+      requestedBy: input.actor.id,
+    },
+  });
+  if (env.approvalPolicy === "required") await requestApproval(tx, row);
+  await persistDeploymentRequest(tx, input.actor, {
+    deployment: row,
+    requestId: input.requestId,
+    input: input.requestInput,
+  });
+  for (const worker of input.retiring)
+    await audit(tx, input.actor, {
+      action: "worker.retirement_requested",
+      entityId: worker.id,
+      requestId: input.requestId,
+      metadata: { deploymentId: row.id, snapshot: frozen },
+    });
+  return DeploymentSchema.parse(wire(row));
 }
 
 export async function retireWorker(
@@ -108,63 +220,17 @@ export async function retireWorker(
       await acceptedWorkerDeployment(tx, env),
       "Accepted worker deployment",
     );
-    if (accepted.workerSnapshot === null)
-      throw new DeliveryError(
-        "INVALID",
-        "Retirement requires an accepted frozen worker pool baseline",
-      );
-    const baseline = WorkerPoolSnapshotSchema.parse(accepted.workerSnapshot);
-    const frozen = WorkerPoolSnapshotSchema.parse({
-      ...baseline,
-      environmentGeneration: env.generation,
-      restoredFromDeploymentId: accepted.id,
-      workerOperation: "retire",
-      retiringWorkerId: worker.id,
-      versions: versions.map((row) =>
-        row.id === workerId
-          ? {
-              ...row,
-              replicas: 0,
-              generation: row.generation + 1,
-              retiredAt: new Date().toISOString(),
-            }
-          : row,
-      ),
-    });
-    retiringWorker(frozen);
-    const row = await tx.deployment.create({
-      data: {
-        id: id(),
-        requestId: input.requestId,
-        environmentId: env.id,
-        serviceId: env.serviceId,
-        versionSetRevisionId: accepted.versionSetRevisionId,
-        pipelineRevisionId: accepted.pipelineRevisionId,
-        configurationId: accepted.configurationId,
-        catalogRevision: await serviceCatalogRevision(tx, env.serviceId),
-        previousAcceptedVersionSetRevisionId: env.acceptedVersionSetRevisionId,
-        previousAcceptedDeploymentId: env.acceptedDeploymentId,
-        workerSnapshot: frozen,
-        expectedGeneration: env.generation,
-        kind: "retire-host",
-        status:
-          env.approvalPolicy === "required" ? "awaiting_approval" : "queued",
-        requestedBy: actor.id,
-      },
-    });
-    if (env.approvalPolicy === "required") await requestApproval(tx, row);
-    await persistDeploymentRequest(tx, actor, {
-      deployment: row,
+    return await createRetirementDeployment(tx, {
+      actor,
       requestId: input.requestId,
-      input: requestInput,
+      requestInput,
+      env,
+      versions,
+      retiring: [worker],
+      accepted,
+      previousAcceptedVersionSetRevisionId: env.acceptedVersionSetRevisionId,
+      previousAcceptedDeploymentId: env.acceptedDeploymentId,
     });
-    await audit(tx, actor, {
-      action: "worker.retirement_requested",
-      entityId: worker.id,
-      requestId: input.requestId,
-      metadata: { deploymentId: row.id, snapshot: frozen },
-    });
-    return DeploymentSchema.parse(wire(row));
   });
 }
 
@@ -177,13 +243,19 @@ export async function validateWorkerRetirementClaim(
       expectedGeneration: number;
       workerSnapshot: unknown;
     };
-    proof: WorkerRetirementClaim | undefined;
+    proof: AnyWorkerRetirementClaim | undefined;
     running: boolean;
   },
 ) {
   const { deployment: row } = input;
   const snapshot = WorkerPoolSnapshotSchema.parse(row.workerSnapshot);
-  const frozen = retiringWorker(snapshot);
+  const frozenWorkers = retiringWorkers(snapshot);
+  const frozen = frozenWorkers[0];
+  if (frozen === undefined)
+    throw new DeliveryError(
+      "INVALID",
+      "Retirement snapshot must retain the accepted candidate and scale exactly its retired hosts to zero",
+    );
   const env = await tx.environment.findUniqueOrThrow({
     where: { id: row.environmentId },
   });
@@ -206,26 +278,55 @@ export async function validateWorkerRetirementClaim(
         "Worker retirement no longer owns its Application lock",
       );
   }
-  const versions = await readWorkerVersions(tx, row.environmentId);
-  const worker = required(
-    versions.find((version) => version.id === frozen.id) ?? null,
-    "Retiring worker",
-  );
-  requireSameWorkerIdentity(worker, frozen);
-  if (worker.replicas !== 1 || worker.generation + 1 !== frozen.generation)
-    throw new DeliveryError(
-      "CONFLICT",
-      "Retiring worker changed since its frozen selection",
-    );
   if (input.proof === undefined)
     throw new DeliveryError(
       "INVALID",
       "Retirement claim requires fresh executor drainage and routing proofs",
     );
-  const proof = validateRetirementProof(
-    worker,
-    WorkerRetirementClaimSchema.parse(input.proof),
+  const claims = normalizeWorkerRetirementClaims(snapshot, input.proof);
+  const versions = await readWorkerVersions(tx, row.environmentId);
+  for (const frozenWorker of frozenWorkers)
+    await validateRetiringWorkerClaim(tx, {
+      snapshot,
+      deploymentId: row.id,
+      frozenWorker,
+      versions,
+      claims,
+    });
+  return claims;
+}
+
+/** One retiring host's claim fence: identity, generation, fresh proof, and no live reference. */
+async function validateRetiringWorkerClaim(
+  tx: Transaction,
+  input: {
+    snapshot: WorkerPoolSnapshot;
+    deploymentId: string;
+    frozenWorker: WorkerVersion;
+    versions: WorkerVersion[];
+    claims: BatchWorkerRetirementClaim;
+  },
+) {
+  const { snapshot, frozenWorker } = input;
+  const worker = required(
+    input.versions.find((version) => version.id === frozenWorker.id) ?? null,
+    "Retiring worker",
   );
+  requireSameWorkerIdentity(worker, frozenWorker);
+  if (
+    worker.replicas !== 1 ||
+    worker.generation + 1 !== frozenWorker.generation
+  )
+    throw new DeliveryError(
+      "CONFLICT",
+      "Retiring worker changed since its frozen selection",
+    );
+  const entry = input.claims.workers.find(
+    (candidate) => candidate.workerId === worker.id,
+  );
+  const proof = validateRetirementProof(worker, {
+    proofs: entry?.proofs ?? [],
+  });
   if (
     proof.proofs.some(
       (route) => route.currentBuildId !== snapshot.candidateBuildId,
@@ -237,13 +338,12 @@ export async function validateWorkerRetirementClaim(
     );
   await requireUnreferencedWorker(tx, {
     worker,
-    retirementDeploymentId: row.id,
+    retirementDeploymentId: input.deploymentId,
   });
   await tx.workerVersion.update({
     where: { id: worker.id },
-    data: { retirementProof: { deploymentId: row.id, ...proof } },
+    data: { retirementProof: { deploymentId: input.deploymentId, ...proof } },
   });
-  return proof;
 }
 
 export async function acceptWorkerRetirement(
@@ -252,18 +352,19 @@ export async function acceptWorkerRetirement(
 ) {
   if (deployment.kind !== "retire-host") return;
   const snapshot = WorkerPoolSnapshotSchema.parse(deployment.workerSnapshot);
-  const worker = retiringWorker(snapshot);
-  const changed = await tx.workerVersion.updateMany({
-    where: { id: worker.id, generation: worker.generation - 1, replicas: 1 },
-    data: {
-      replicas: 0,
-      generation: { increment: 1 },
-      retiredAt: new Date(worker.retiredAt ?? ""),
-    },
-  });
-  if (changed.count !== 1)
-    throw new DeliveryError(
-      "CONFLICT",
-      "Worker retirement generation changed before acceptance",
-    );
+  for (const worker of retiringWorkers(snapshot)) {
+    const changed = await tx.workerVersion.updateMany({
+      where: { id: worker.id, generation: worker.generation - 1, replicas: 1 },
+      data: {
+        replicas: 0,
+        generation: { increment: 1 },
+        retiredAt: new Date(worker.retiredAt ?? ""),
+      },
+    });
+    if (changed.count !== 1)
+      throw new DeliveryError(
+        "CONFLICT",
+        "Worker retirement generation changed before acceptance",
+      );
+  }
 }

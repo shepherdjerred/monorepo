@@ -129,6 +129,15 @@ export const WorkerPoolSnapshotSchema = z
       .enum(["rollout", "retire", "baseline"])
       .default("rollout"),
     retiringWorkerId: Key.nullable().default(null),
+    // The full retiring set for a batch `retire` snapshot. This stays
+    // optional with no default on purpose: snapshots frozen before batching
+    // carry only `retiringWorkerId`, and emitting a new field for them would
+    // change rendered Application bytes and break strict readers still
+    // running the old contract. Writers set it only for a batch of more
+    // than one host, with `retiringWorkerId` mirroring the first entry for
+    // legacy readers; everyone derives the set through
+    // `retiringWorkerIdsOf`.
+    retiringWorkerIds: z.array(Key).max(1000).optional(),
     versions: z.array(WorkerVersionSchema).min(1).max(1000),
   })
   .strict()
@@ -159,15 +168,58 @@ export const WorkerPoolSnapshotSchema = z
         code: "custom",
         message: "Worker candidate must have a live frozen host",
       });
-    if (
-      (snapshot.workerOperation !== "retire") !==
-      (snapshot.retiringWorkerId === null)
-    )
+    const retiringIds = retiringWorkerIdsOf(snapshot);
+    if (snapshot.workerOperation !== "retire") {
+      if (retiringIds.length > 0)
+        ctx.addIssue({
+          code: "custom",
+          message: "Retirement identity must match worker operation",
+        });
+    } else if (!validRetiringSet(snapshot, retiringIds))
       ctx.addIssue({
         code: "custom",
-        message: "Retirement identity must match worker operation",
+        message:
+          "Retirement must name a unique set of frozen hosts, mirrored by retiringWorkerId",
       });
   });
+
+/** A retire snapshot's set is unique, non-empty, frozen, and mirrored by the legacy singular field. */
+function validRetiringSet(
+  snapshot: {
+    retiringWorkerId: string | null;
+    retiringWorkerIds?: readonly string[] | undefined;
+    versions: readonly { id: string }[];
+  },
+  retiringIds: string[],
+): boolean {
+  return (
+    retiringIds.length > 0 &&
+    new Set(retiringIds).size === retiringIds.length &&
+    (snapshot.retiringWorkerIds === undefined ||
+      snapshot.retiringWorkerIds.length === 0 ||
+      snapshot.retiringWorkerId === retiringIds[0]) &&
+    retiringIds.every((workerId) =>
+      snapshot.versions.some((version) => version.id === workerId),
+    )
+  );
+}
+
+/**
+ * The hosts a snapshot retires: the plural set when present, otherwise the
+ * legacy singular identity (which is also the plural set's first entry on
+ * new writes, so both readers agree).
+ */
+export function retiringWorkerIdsOf(snapshot: {
+  retiringWorkerId: string | null;
+  retiringWorkerIds?: readonly string[] | undefined;
+}): string[] {
+  if (
+    snapshot.retiringWorkerIds !== undefined &&
+    snapshot.retiringWorkerIds.length > 0
+  )
+    return [...snapshot.retiringWorkerIds];
+  return snapshot.retiringWorkerId === null ? [] : [snapshot.retiringWorkerId];
+}
 export type WorkerPoolSnapshot = z.infer<typeof WorkerPoolSnapshotSchema>;
 export const RegisterWorkerVersionSchema = z
   .object({
@@ -227,3 +279,31 @@ export const WorkerRetirementClaimSchema = z
   })
   .strict();
 export type WorkerRetirementClaim = z.infer<typeof WorkerRetirementClaimSchema>;
+/** One worker's proofs inside a batch retirement claim. */
+export const WorkerRetirementClaimEntrySchema = z
+  .object({
+    workerId: Key,
+    proofs: z.array(RouteProofSchema).min(1).max(2),
+  })
+  .strict();
+export type WorkerRetirementClaimEntry = z.infer<
+  typeof WorkerRetirementClaimEntrySchema
+>;
+/**
+ * The claim a batch retirement submits: one proof set per retiring host.
+ * A legacy singular claim remains acceptable for a one-host retirement;
+ * see `normalizeWorkerRetirementClaims`.
+ */
+export const BatchWorkerRetirementClaimSchema = z
+  .object({
+    workers: z.array(WorkerRetirementClaimEntrySchema).min(1).max(1000),
+  })
+  .strict();
+export type BatchWorkerRetirementClaim = z.infer<
+  typeof BatchWorkerRetirementClaimSchema
+>;
+export type AnyWorkerRetirementClaim =
+  | WorkerRetirementClaim
+  | BatchWorkerRetirementClaim;
+/** Hosts one batch retirement deployment may retire; bounds proof and claim size per deployment. */
+export const BATCH_WORKER_RETIREMENT_LIMIT = 16;

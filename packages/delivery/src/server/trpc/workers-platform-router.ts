@@ -3,7 +3,10 @@ import type { Delivery } from "#infrastructure/delivery.ts";
 import type { TargetRemoved } from "#infrastructure/execution/removal.ts";
 import { environmentDetail } from "#infrastructure/hub/lists.ts";
 import { environmentSelection } from "#infrastructure/selection/views.ts";
-import type { AutoRetireWorkerSchema } from "#infrastructure/worker-pool/auto-retirement.ts";
+import type {
+  AutoRetireWorkerSchema,
+  AutoRetireWorkersBatchSchema,
+} from "#infrastructure/worker-pool/auto-retirement.ts";
 import type {
   CreatePlatformDeployment,
   RecordTofuPlan,
@@ -89,6 +92,15 @@ export function workersRouter(
     retirementCandidates: readProcedure.query(({ ctx }) =>
       handlers.retirementCandidates(ctx.principal),
     ),
+    /** `POST /workers/auto-retire-batch` */
+    autoRetireBatch: writeProcedure
+      .input(body<z.input<typeof AutoRetireWorkersBatchSchema>>())
+      .mutation(async ({ ctx, input }) => {
+        await ctx.writable("/api/v1/workers/auto-retire-batch");
+        return handlers.autoRetireBatch(ctx.principal, () =>
+          Promise.resolve(ofBody(input)),
+        );
+      }),
     /** `POST /workers/:id/auto-retire` */
     autoRetire: writeProcedure
       .input(

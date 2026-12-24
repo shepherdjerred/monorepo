@@ -4,7 +4,7 @@ import { WorkerPoolSnapshotSchema } from "#shared/contract.ts";
 import type {
   ExecutorIdentity,
   Principal,
-  WorkerRetirementClaim,
+  AnyWorkerRetirementClaim,
 } from "#shared/contract.ts";
 import { lock, required, audit } from "#infrastructure/delivery-records.ts";
 import type { DeliveryContext } from "#infrastructure/delivery-context.ts";
@@ -47,7 +47,7 @@ import {
 type ClaimInput = {
   deploymentId: string;
   actor: Principal;
-  claimProof: WorkerRetirementClaim | undefined;
+  claimProof: AnyWorkerRetirementClaim | undefined;
   executor: ExecutorIdentity | undefined;
   owned: { leaseExpiresAt: Date } & Partial<ExecutorIdentity>;
   concurrency: number;
@@ -255,7 +255,7 @@ export async function claim(
   ...args: [
     deploymentId: string,
     actor: Principal,
-    claimProof?: WorkerRetirementClaim,
+    claimProof?: AnyWorkerRetirementClaim,
     executor?: ExecutorIdentity,
   ]
 ) {

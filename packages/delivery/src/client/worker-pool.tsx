@@ -5,11 +5,12 @@ import { release } from "./release-api.ts";
 import { ConfirmButton } from "#client/components/confirm-dialog.tsx";
 import { Fact, Facts } from "#client/components/facts.tsx";
 import { Identifier } from "#client/components/identifier.tsx";
-import type {
-  Deployment,
-  Environment,
-  WorkerPoolSnapshot,
-  WorkerVersion,
+import {
+  retiringWorkerIdsOf,
+  type Deployment,
+  type Environment,
+  type WorkerPoolSnapshot,
+  type WorkerVersion,
 } from "#shared/contract.ts";
 import { ErrorNotice, Notice } from "#client/components/notices.tsx";
 import { DeploymentLink } from "#client/model/selection-facts.tsx";
@@ -87,8 +88,11 @@ export function FrozenWorkerPool({
       )}
       {snapshot.workerOperation === "retire" && (
         <Notice>
-          Retirement requested for {snapshot.retiringWorkerId}. Scale to zero
-          requires fresh routing and drain proof during execution.
+          Retirement requested for{" "}
+          {retiringWorkerIdsOf(snapshot).join(", ") ||
+            snapshot.retiringWorkerId}
+          . Scale to zero requires fresh routing and drain proof for every host
+          during execution.
         </Notice>
       )}
       <p className="ui-muted">

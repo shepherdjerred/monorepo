@@ -1,8 +1,11 @@
 import {
   WorkerPoolSnapshotSchema,
   WorkerRetirementClaimSchema,
+  retiringWorkerIdsOf,
 } from "#shared/contract.ts";
 import type {
+  AnyWorkerRetirementClaim,
+  BatchWorkerRetirementClaim,
   WorkerPoolSnapshot,
   WorkerRetirementClaim,
   WorkerVersion,
@@ -132,19 +135,80 @@ export async function requireUnreferencedWorker(
   }
 }
 
+/** Every host a retirement snapshot scales to zero, each proven against the frozen pool. */
+export function retiringWorkers(snapshot: WorkerPoolSnapshot) {
+  const workers: WorkerVersion[] = [];
+  for (const workerId of retiringWorkerIdsOf(snapshot)) {
+    const worker = snapshot.versions.find((version) => version.id === workerId);
+    if (worker === undefined)
+      throw new DeliveryError(
+        "INVALID",
+        "Retirement snapshot must retain the accepted candidate and scale exactly its retired hosts to zero",
+      );
+    if (
+      worker.replicas !== 0 ||
+      worker.retiredAt === null ||
+      worker.buildId === snapshot.candidateBuildId
+    )
+      throw new DeliveryError(
+        "INVALID",
+        "Retirement snapshot must retain the accepted candidate and scale exactly its retired hosts to zero",
+      );
+    workers.push(worker);
+  }
+  if (snapshot.workerOperation !== "retire" || workers.length === 0)
+    throw new DeliveryError(
+      "INVALID",
+      "Retirement snapshot must retain the accepted candidate and scale exactly its retired hosts to zero",
+    );
+  return workers;
+}
+
 export function retiringWorker(snapshot: WorkerPoolSnapshot) {
-  const worker = snapshot.versions.find(
-    (version) => version.id === snapshot.retiringWorkerId,
-  );
+  const [worker] = retiringWorkers(snapshot);
+  if (worker === undefined)
+    throw new DeliveryError(
+      "INVALID",
+      "Retirement snapshot must retain the accepted candidate and scale exactly its retired hosts to zero",
+    );
+  return worker;
+}
+
+/**
+ * Per-host proof sets for a retirement, from either claim shape. A legacy
+ * singular claim covers a one-host retirement only; a batch claim must name
+ * exactly the retiring set, no missing or extra host.
+ */
+export function normalizeWorkerRetirementClaims(
+  snapshot: WorkerPoolSnapshot,
+  claim: AnyWorkerRetirementClaim,
+): BatchWorkerRetirementClaim {
+  const retiringIds = retiringWorkerIdsOf(snapshot);
+  if (!("workers" in claim)) {
+    const [workerId] = retiringIds;
+    if (workerId === undefined || retiringIds.length !== 1)
+      throw new DeliveryError(
+        "INVALID",
+        "A singular retirement claim cannot prove a batch retirement",
+      );
+    return {
+      workers: [
+        {
+          workerId,
+          proofs: WorkerRetirementClaimSchema.parse(claim).proofs,
+        },
+      ],
+    };
+  }
+  const claimed = claim.workers.map((entry) => entry.workerId);
   if (
-    snapshot.workerOperation !== "retire" ||
-    worker?.replicas !== 0 ||
-    worker.retiredAt === null ||
-    worker.buildId === snapshot.candidateBuildId
+    claimed.length !== retiringIds.length ||
+    new Set(claimed).size !== claimed.length ||
+    claimed.some((workerId) => !retiringIds.includes(workerId))
   )
     throw new DeliveryError(
       "INVALID",
-      "Retirement snapshot must retain the accepted candidate and scale exactly its retired host to zero",
+      "Batch retirement claim must prove exactly the retiring hosts",
     );
-  return worker;
+  return claim;
 }

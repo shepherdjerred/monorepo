@@ -1,11 +1,12 @@
 import type { Hono } from "hono";
 import { z } from "zod";
 import {
+  BatchWorkerRetirementClaimSchema,
   ExecutorIdentitySchema,
   WorkerRetirementClaimSchema,
+  type AnyWorkerRetirementClaim,
   type ExecutorIdentity,
   type Principal,
-  type WorkerRetirementClaim,
 } from "#shared/contract.ts";
 import { requireScope } from "#infrastructure/auth.ts";
 import type { Delivery } from "#infrastructure/delivery.ts";
@@ -18,7 +19,7 @@ const ClaimBodySchema = z
 
 export type ClaimDeploymentRequest =
   | { executor?: ExecutorIdentity }
-  | (WorkerRetirementClaim & { executor?: ExecutorIdentity });
+  | (AnyWorkerRetirementClaim & { executor?: ExecutorIdentity });
 
 export function createClaimHandlers(
   delivery: Delivery,
@@ -35,9 +36,15 @@ export function createClaimHandlers(
       await enabled(detail.environment.id);
       const { executor, ...proof } = ClaimBodySchema.parse(await readBody());
       const parsed = z
-        .union([z.object({}).strict(), WorkerRetirementClaimSchema])
+        .union([
+          z.object({}).strict(),
+          WorkerRetirementClaimSchema,
+          BatchWorkerRetirementClaimSchema,
+        ])
         .parse(proof);
-      const retirement = WorkerRetirementClaimSchema.safeParse(parsed);
+      const retirement = z
+        .union([WorkerRetirementClaimSchema, BatchWorkerRetirementClaimSchema])
+        .safeParse(parsed);
       return await delivery.claim(
         detail.deployment.id,
         principal,

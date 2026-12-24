@@ -1,13 +1,30 @@
+import { createHash } from "node:crypto";
 import { z } from "zod";
 import { DeliveryError } from "#domain/error.ts";
 import { requireScope } from "#infrastructure/auth.ts";
 import type { DeliveryContext } from "#infrastructure/delivery-context.ts";
-import { acceptedWorkerDeployment, retireWorker } from "./retirement.ts";
 import {
+  acceptedWorkerDeployment,
+  createRetirementDeployment,
+  retireWorker,
+} from "./retirement.ts";
+import {
+  BATCH_WORKER_RETIREMENT_LIMIT,
+  DeploymentSchema,
   WorkerPoolSnapshotSchema,
+  retiringWorkerIdsOf,
   type Principal,
   type WorkerPoolSnapshot,
 } from "#shared/contract.ts";
+import {
+  lock,
+  request,
+  required,
+  wire,
+} from "#infrastructure/delivery-records.ts";
+import type { Transaction } from "#infrastructure/delivery-data.ts";
+import type { Database } from "#infrastructure/database.ts";
+import { requireIdleWorkerEnvironment } from "./registration.ts";
 import { readWorkerVersions } from "./pool.ts";
 import { requireUnreferencedWorker } from "./proof.ts";
 
@@ -40,6 +57,23 @@ export const AutoRetireWorkerSchema = z
   .object({
     expectedEnvironmentGeneration: z.number().int().nonnegative(),
     expectedWorkerGeneration: z.number().int().nonnegative(),
+  })
+  .strict();
+
+export const AutoRetireWorkersBatchSchema = z
+  .object({
+    expectedEnvironmentGeneration: z.number().int().nonnegative(),
+    workers: z
+      .array(
+        z
+          .object({
+            id: z.string().min(1).max(160),
+            generation: z.number().int().nonnegative(),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(BATCH_WORKER_RETIREMENT_LIMIT),
   })
   .strict();
 
@@ -91,7 +125,7 @@ type RetirementEnvironment = {
  * set revision, including a supersession whose replacement did not accept.
  */
 async function attemptedRetirements(
-  database: DeliveryContext["database"],
+  database: Transaction | Database,
   env: RetirementEnvironment,
 ): Promise<Set<string>> {
   if (env.acceptedVersionSetRevisionId === null) return new Set();
@@ -107,8 +141,7 @@ async function attemptedRetirements(
   return new Set(
     rows.flatMap((row) => {
       const snapshot = WorkerPoolSnapshotSchema.safeParse(row.workerSnapshot);
-      const id = snapshot.success ? snapshot.data.retiringWorkerId : null;
-      return id === null ? [] : [id];
+      return snapshot.success ? retiringWorkerIdsOf(snapshot.data) : [];
     }),
   );
 }
@@ -247,4 +280,108 @@ export async function autoRetireWorker(
     },
     AUTO_RETIRE_ACTOR,
   );
+}
+
+/**
+ * Requests one guarded retirement for a batch of hosts the executor proved
+ * drained in the same environment, as `delivery/auto-retire`. The request
+ * identity covers the exact host generations, so replaying the same batch
+ * returns the original deployment and any changed set is a new request.
+ * Every host is rechecked under the environment lock; the claim fence
+ * re-proves each host before the scale-to-zero.
+ */
+export async function autoRetireWorkers(
+  this: DeliveryContext,
+  rawInput: unknown,
+  actor: Principal,
+) {
+  requireScope(actor, "execute");
+  const input = AutoRetireWorkersBatchSchema.parse(rawInput);
+  const ids = input.workers.map((worker) => worker.id);
+  if (new Set(ids).size !== ids.length)
+    throw new DeliveryError(
+      "INVALID",
+      "Batch retirement names the same host twice",
+    );
+  const records = await this.database.workerVersion.findMany({
+    where: { id: { in: ids } },
+    select: { id: true, environmentId: true },
+  });
+  const [firstRecord] = records;
+  if (firstRecord === undefined || records.length !== ids.length)
+    throw new DeliveryError("NOT_FOUND", "Worker version not found");
+  const environmentId = firstRecord.environmentId;
+  if (records.some((record) => record.environmentId !== environmentId))
+    throw new DeliveryError(
+      "INVALID",
+      "Batch retirement hosts belong to different environments",
+    );
+  const digest = createHash("sha256")
+    .update(
+      [...input.workers]
+        .sort((a, b) => a.id.localeCompare(b.id))
+        .map((worker) => `${worker.id}:${worker.generation.toString()}`)
+        .join(","),
+    )
+    .digest("hex")
+    .slice(0, 32);
+  const requestId = `auto-retire-batch-${input.expectedEnvironmentGeneration.toString()}-${digest}`;
+  const requestInput = { requestId, ...input };
+  return this.database.$transaction(async (tx) => {
+    const prior = await request(tx, AUTO_RETIRE_ACTOR, {
+      requestId,
+      input: requestInput,
+      resultType: "deployment",
+    });
+    if (prior !== null)
+      return DeploymentSchema.parse(
+        wire(
+          required(
+            await tx.deployment.findUnique({ where: { id: prior.resultId } }),
+            "Retirement deployment",
+          ),
+        ),
+      );
+    await lock(tx, `environment:${environmentId}`);
+    const env = await requireIdleWorkerEnvironment(tx, {
+      environmentId,
+      expectedGeneration: input.expectedEnvironmentGeneration,
+    });
+    const versions = await readWorkerVersions(tx, env.id);
+    const retiring = input.workers.map((entry) => {
+      const worker = required(
+        versions.find((row) => row.id === entry.id) ?? null,
+        "Worker version",
+      );
+      if (worker.generation !== entry.generation || worker.replicas !== 1)
+        throw new DeliveryError(
+          "CONFLICT",
+          "Worker generation or desired replicas changed",
+        );
+      return worker;
+    });
+    const attempted = await attemptedRetirements(tx, env);
+    if (retiring.some((worker) => attempted.has(worker.id)))
+      throw new DeliveryError(
+        "CONFLICT",
+        "A host's retirement already failed or was canceled under the accepted set revision; it is offered again after a different one is accepted",
+      );
+    for (const worker of retiring)
+      await requireUnreferencedWorker(tx, { worker });
+    const accepted = required(
+      await acceptedWorkerDeployment(tx, env),
+      "Accepted worker deployment",
+    );
+    return await createRetirementDeployment(tx, {
+      actor: AUTO_RETIRE_ACTOR,
+      requestId,
+      requestInput,
+      env,
+      versions,
+      retiring,
+      accepted,
+      previousAcceptedVersionSetRevisionId: env.acceptedVersionSetRevisionId,
+      previousAcceptedDeploymentId: env.acceptedDeploymentId,
+    });
+  });
 }
