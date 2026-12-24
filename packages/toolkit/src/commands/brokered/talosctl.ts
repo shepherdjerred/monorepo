@@ -13,7 +13,8 @@ import { spawnForwardingSignals } from "#lib/spawn-forwarding.ts";
  */
 
 export const TALOS_ENDPOINT = "torvalds.tailnet-1a49.ts.net";
-const TALOS_ENDPOINT_IP = "100.102.88.88";
+/** Tailnet addresses of every Talos node: torvalds, then liskov. */
+const TALOS_NODE_IPS = ["100.102.88.88", "100.65.153.102"];
 
 /** Subcommands that write a talosconfig, kubeconfig, or secrets to disk. */
 const REFUSED_SUBCOMMANDS = new Map([
@@ -110,25 +111,26 @@ export function talosconfigDocument(material: {
   ].join("\n");
 }
 
-function excludeTalosEndpoint(value: string): string {
-  if (value === "") return TALOS_ENDPOINT_IP;
-  if (value.split(",").some((entry) => entry.trim() === TALOS_ENDPOINT_IP)) {
-    return value;
-  }
-  return `${value},${TALOS_ENDPOINT_IP}`;
+function excludeTalosNodes(value: string): string {
+  const entries = value === "" ? [] : value.split(",");
+  const present = new Set(entries.map((entry) => entry.trim()));
+  return [...entries, ...TALOS_NODE_IPS.filter((ip) => !present.has(ip))].join(
+    ",",
+  );
 }
 
 export function brokeredTalosEnvironment(
   env: Readonly<Record<string, string | undefined>>,
 ): Record<string, string | undefined> {
   // gRPC evaluates proxy exclusions against the resolved address. The
-  // tailnet DNS suffix alone does not exclude the Talos control plane.
+  // tailnet DNS suffix alone does not exclude the Talos nodes, and a proxied
+  // connection fails its TLS handshake.
   const upper = env["NO_PROXY"] ?? "";
   const lower = env["no_proxy"] ?? "";
   return {
     ...env,
-    NO_PROXY: excludeTalosEndpoint(upper === "" ? lower : upper),
-    no_proxy: excludeTalosEndpoint(lower === "" ? upper : lower),
+    NO_PROXY: excludeTalosNodes(upper === "" ? lower : upper),
+    no_proxy: excludeTalosNodes(lower === "" ? upper : lower),
   };
 }
 

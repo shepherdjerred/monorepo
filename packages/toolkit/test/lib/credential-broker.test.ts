@@ -449,7 +449,7 @@ describe("talosctl", () => {
     expect(hasExplicitTalosconfig(["health"], {})).toBe(false);
   });
 
-  test("the brokered Talos child preserves proxy settings and excludes the resolved endpoint", () => {
+  test("the brokered Talos child preserves proxy settings and excludes every node", () => {
     expect(
       brokeredTalosEnvironment({
         HTTPS_PROXY: "http://proxy.example:8080",
@@ -458,15 +458,15 @@ describe("talosctl", () => {
       }),
     ).toEqual({
       HTTPS_PROXY: "http://proxy.example:8080",
-      NO_PROXY: "localhost,.tailnet-1a49.ts.net,100.102.88.88",
-      no_proxy: "127.0.0.1,100.102.88.88",
+      NO_PROXY: "localhost,.tailnet-1a49.ts.net,100.102.88.88,100.65.153.102",
+      no_proxy: "127.0.0.1,100.102.88.88,100.65.153.102",
     });
   });
 
   test("adding an uppercase exclusion does not shadow the lowercase list", () => {
     expect(brokeredTalosEnvironment({ no_proxy: "localhost" })).toEqual({
-      NO_PROXY: "localhost,100.102.88.88",
-      no_proxy: "localhost,100.102.88.88",
+      NO_PROXY: "localhost,100.102.88.88,100.65.153.102",
+      no_proxy: "localhost,100.102.88.88,100.65.153.102",
     });
   });
 
