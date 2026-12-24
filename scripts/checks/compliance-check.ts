@@ -10,6 +10,7 @@ import {
 import { collectArchitectureOptInErrors } from "./compliance/architecture-opt-in.ts";
 import { collectKnipGenerateSyncErrors } from "./compliance/knip-sync.ts";
 import { collectTypeScriptToolchainErrors } from "./compliance/typescript-toolchain.ts";
+import { collectUncoveredListErrors } from "./script-coverage/repository.ts";
 
 const PackageJsonSchema = z
   .object({
@@ -184,7 +185,10 @@ if (import.meta.main) {
     /[/\\]$/,
     "",
   );
-  const errors = await findComplianceErrors(root);
+  const errors = [
+    ...(await findComplianceErrors(root)),
+    ...(await collectUncoveredListErrors(root)),
+  ];
   if (errors.length > 0) {
     for (const error of errors) console.error(`FAIL: ${error}`);
     throw new Error(

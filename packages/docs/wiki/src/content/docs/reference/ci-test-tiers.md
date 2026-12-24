@@ -34,6 +34,27 @@ A `*.test-d.ts` file holds compile-time assertions (`expectTypeOf`,
 `typecheck` task checks it. `check-test-standardization` fails on one that no
 tsconfig used by a workspace `typecheck` script includes.
 
+## Root-scripts coverage run
+
+`script-coverage` runs the `test:coverage` script of `scripts/` and of the other
+workspaces with migrated scripts, each at 90% or more. In `scripts/` it runs
+every test the Vitest config selects there (`scripts/`, `ci/scripts/` and the
+`ops-model` tests the config names), except those in
+`scripts/checks/script-coverage/uncovered-tests.txt`. A new test is covered with
+no list to edit.
+
+The file holds one `<path>: <reason>` per line in code-unit order. Most entries
+load sources that would take the run below 90%.
+
+| Change to the list                       | Result                                                                      |
+| ---------------------------------------- | --------------------------------------------------------------------------- |
+| Remove a line                            | Allowed; the test then runs under the gate                                  |
+| Move a listed test file                  | Allowed; the entry takes the new path                                       |
+| Add a line                               | `compliance-check` fails unless the reason names a Tracker issue (`AI-<n>`) |
+| Unsorted, repeated, unknown or no reason | `script-coverage` and `compliance-check` fail                               |
+
+The list does not change a test's tier.
+
 ## Workspaces with extended steps
 
 | Workspace                              | `ci` steps                                              | `extended` steps                  | Runtime the extended steps start                          |

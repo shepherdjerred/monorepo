@@ -1,0 +1,121 @@
+# Root-scripts tests that `bun run test:coverage` leaves out, as
+# `<path>: <reason>`, one per line in code-unit order. Every other test runs in
+# it by default, so a new test needs no line here.
+# Remove lines freely. A new line needs a Tracker issue (AI-<n>) in its reason.
+# Percentages are statement coverage from a run of every test on 2026-12-23.
+ci/scripts/images/application-image-inputs.test.ts: loads packages/feature-flags/src/index.ts, which is 2% covered
+ci/scripts/images/application-image-reproducibility.test.ts: loads ci/scripts/images/bake/config.ts, which is 84% covered
+ci/scripts/images/bake/config-cli.test.ts: loads ci/scripts/images/bake/config.ts, which is 84% covered
+ci/scripts/images/guards/dockerfile-workspace-closure.test.ts: loads packages/delivery/src/shared/artifact-contract.ts, which is 67% covered
+ci/scripts/images/harden-codex-launcher.test.ts: loads ci/scripts/images/harden-codex-launcher.ts, which is 69% covered
+ci/scripts/images/install-projection/check-install-projection.test.ts: loads ci/scripts/images/install-projection/check-install-projection.ts, which is 17% covered
+ci/scripts/images/install-projection/install-projection.test.ts: loads packages/ops-model/src/images/image-selection-lockfile.ts, which the covered tests leave at 69%
+ci/scripts/images/register-ci-service-build.test.ts: loads packages/delivery/src/shared/client.ts, which is 12% covered
+ci/scripts/images/smoke-app-in-image.test.ts: loads packages/feature-flags/src/index.ts, which is 2% covered
+ci/scripts/images/streambot-usage-analytics-smoke.test.ts: loads ci/scripts/images/smoke-app-in-image.ts, which is 45% covered
+ci/scripts/images/update-ci-image-pin-github.test.ts: loads ci/scripts/images/update-ci-image-pin-github.ts, which is 77% covered
+ci/scripts/images/workspace-manifests.test.ts: loads ci/scripts/images/workspace-manifests.ts, which is 82% covered
+ci/scripts/macos/cleanup-tasknotes-test-servers.test.ts: loads ci/scripts/macos/cleanup-tasknotes-test-servers.ts, which is 18% covered
+ci/scripts/macos/macos-native-preflight.test.ts: loads ci/scripts/macos/macos-native-preflight.ts, which is 36% covered
+ci/scripts/ram-workspace-enospc.test.ts: slow (waits out a 5 s timeout) and loads no measured source
+ci/scripts/selection/playwright-targets.test.ts: loads packages/ops-model/src/images/image-targets.ts, which is 84% covered
+ci/scripts/selection/run-playwright.test.ts: loads ci/scripts/selection/run-playwright.ts, which is 7% covered
+ci/scripts/selectors/select-image-targets-dockerfiles.test.ts: loads ci/scripts/selectors/select-image-targets.ts, which is 77% covered
+ci/scripts/selectors/select-image-targets.test.ts: loads ci/scripts/selectors/select-image-targets.ts, which is 77% covered
+scripts/checks/check-ai-architecture.test.ts: loads scripts/checks/check-ai-architecture.ts, which is 89% covered
+scripts/checks/check-console-stack.test.ts: loads scripts/checks/check-console-stack.ts, which is 81% covered
+scripts/checks/check-directory-file-counts.test.ts: loads scripts/checks/check-directory-file-counts.ts, which is 74% covered
+scripts/checks/check-flag-inventory.test.ts: loads packages/feature-flags/src/flags-reconcile.ts, which is 3% covered
+scripts/checks/check-immutable-delivery-revisions.test.ts: loads packages/delivery/src/shared/model/recipe-view.ts, which is 0% covered
+scripts/checks/check-script-migrations.test.ts: loads scripts/checks/check-script-migrations.ts, which is 31% covered
+scripts/checks/check-suppressions.test.ts: loads scripts/tools/quality-ratchet.ts, which is 68% covered
+scripts/checks/check-test-standardization.test.ts: loads scripts/checks/check-test-standardization.ts, which is 55% covered
+scripts/checks/ci/check-ci-admission-budget.test.ts: loads scripts/checks/ci/check-ci-admission-budget.ts, which is 88% covered
+scripts/checks/ci/check-ci-env.test.ts: loads scripts/checks/ci/check-ci-env.ts, which is 38% covered
+scripts/checks/ci/check-tunnel-dns-coverage.test.ts: loads packages/homelab/src/platform-model.ts, which is 45% covered
+scripts/checks/deps/check-floating-deps.test.ts: loads scripts/checks/deps/check-floating-deps.ts, which is 84% covered
+scripts/checks/deps/check-mise-lock-sync.test.ts: loads scripts/checks/deps/check-mise-lock-sync.ts, which is 83% covered
+scripts/checks/deps/check-patched-deps.test.ts: loads scripts/checks/deps/check-patched-deps.ts, which is 84% covered
+scripts/checks/deps/check-renovate-hints.test.ts: loads scripts/checks/deps/check-renovate-hints.ts, which is 63% covered
+scripts/checks/dockerfile-workspace-copies.test.ts: loads scripts/checks/dockerfile-workspace-copies.ts, which is 81% covered
+scripts/checks/error-reporting.test.ts: loads packages/errors/src/infrastructure/seed-projects.ts, which is 14% covered
+scripts/checks/language-coverage/language-coverage.test.ts: loads scripts/checks/language-coverage/index.ts, which is 13% covered
+scripts/checks/platform-conventions/index.test.ts: loads scripts/checks/platform-conventions/index.ts, which is 53% covered
+scripts/checks/prisma/check-prisma-schemas.test.ts: loads scripts/checks/prisma/check-prisma-schemas.ts, which is 72% covered
+scripts/checks/service-registration.test.ts: loads packages/delivery/src/shared/model/recipe-view.ts, which is 0% covered
+scripts/checks/site-health/check-built-site-health.test.ts: loads scripts/checks/site-health/check-built-site-health.ts, which is 71% covered
+scripts/checks/site-health/check-site-health.test.ts: loads scripts/checks/site-health/check-site-health-sources.ts, which is 89% covered
+scripts/checks/turbo/scan-cache.test.ts: loads scripts/checks/turbo/source-graph.ts, which is 87% covered
+scripts/checks/turbo/unhashed-reads.test.ts: loads scripts/checks/turbo/source-graph.ts, which is 87% covered
+scripts/checks/web/check-react-suspense.test.ts: loads scripts/checks/web/check-react-suspense.ts, which is 83% covered
+scripts/ci/benchmark-resources.test.ts: loads scripts/ci/run-with-diagnostics.ts, which is 40% covered
+scripts/ci/ci-reporting.test.ts: loads scripts/ci/run-ci-test.ts, which is 17% covered
+scripts/ci/delivery-image-handoff.test.ts: loads packages/delivery/src/shared/client.ts, which is 12% covered
+scripts/ci/draft/preflight.test.ts: loads scripts/checks/check-merge-conflicts.ts, which is 12% covered
+scripts/ci/gitleaks.test.ts: loads scripts/ci/gitleaks.ts, which is 59% covered
+scripts/ci/go-test-junit.test.ts: loads scripts/ci/go-test-junit.ts, which is 72% covered
+scripts/ci/gradle-junit.test.ts: loads scripts/ci/ci-reporting.ts, which the covered tests leave at 31%
+scripts/ci/image-refresh/image-refresh-cross-contract.test.ts: loads packages/delivery/src/infrastructure/artifact-stores/oci-registry.ts, which is 47% covered
+scripts/ci/image-refresh/image-refresh-scan.test.ts: loads scripts/ci/image-refresh/image-refresh-scan.ts, which is 69% covered
+scripts/ci/image-refresh/image-scan-inventory.test.ts: loads packages/s3-signed-request/src/index.ts, which is 88% covered
+scripts/ci/image-refresh/protected-image-refresh.test.ts: loads ci/scripts/images/bake-images.ts, which is 71% covered
+scripts/ci/merge-guard/measure-merge-guard-impact.test.ts: loads scripts/ci/merge-guard/measure-merge-guard-impact.ts, which is 67% covered
+scripts/ci/publish-delivery.test.ts: loads packages/delivery/src/shared/client.ts, which is 12% covered
+scripts/ci/reconcile-delivery-catalog.test.ts: loads packages/delivery/src/shared/model/recipe-view.ts, which is 0% covered
+scripts/ci/repo-shards.test.ts: loads scripts/ci/root-check-inputs.ts, which is 81% covered
+scripts/ci/root-check-inputs.test.ts: loads scripts/ci/root-check-inputs.ts, which is 81% covered
+scripts/ci/root-library-inputs.test.ts: starts turbo child processes and loads no measured source
+scripts/ci/run-shard-check.test.ts: loads scripts/ci/run-shard-check.ts, which is 66% covered
+scripts/ci/storm-theme-inputs.test.ts: starts turbo child processes and loads no measured source
+scripts/ci/test-engine/upload.test.ts: loads packages/test-engine/src/shared/coverage-parser.ts, which is 54% covered
+scripts/ci/verify.test.ts: loads scripts/verify.ts, which is 62% covered
+scripts/ci/write-site-archive-handoff.test.ts: loads packages/delivery/src/shared/client.ts, which is 12% covered
+scripts/e2e-affected.test.ts: loads scripts/e2e-affected.ts, which is 44% covered
+scripts/generate/flag-usage.test.ts: loads scripts/checks/check-flag-usage.ts, which is 38% covered
+scripts/image-refresh-bootstrap.test.ts: loads packages/delivery/src/shared/model/monitor-contract.ts, which is 42% covered
+scripts/lib/artifacts/immutable-archive.test.ts: loads scripts/lib/artifacts/immutable-archive.ts, which is 39% covered
+scripts/lib/artifacts/npm-package-archive.test.ts: loads packages/delivery/src/shared/model/recipe-view.ts, which is 0% covered
+scripts/lib/ci/ci-artifact.test.ts: loads scripts/lib/ci/ci-artifact-archive.ts, which is 84% covered
+scripts/lib/ci/ci-secret-grant-schema.test.ts: loads scripts/lib/ci/ci-secret-grant-schema.ts, which is 80% covered
+scripts/lib/ci/delivery-forum-publication.test.ts: loads packages/delivery/src/shared/client.ts, which is 12% covered
+scripts/lib/ci/delivery-publication-handoffs.test.ts: loads packages/delivery/src/shared/model/monitor-contract.ts, which is 42% covered
+scripts/lib/ci/delivery-tofu-publication.test.ts: loads packages/delivery/src/shared/model/monitor-contract.ts, which is 42% covered
+scripts/lib/ci/delivery-upstream-artifacts.test.ts: loads packages/delivery/src/shared/client.ts, which is 12% covered
+scripts/lib/ci/task-diagnostics.test.ts: loads scripts/ci/run-with-diagnostics.ts, which is 40% covered
+scripts/lib/ci/test-engine-eval-upload.test.ts: loads scripts/lib/ci/test-engine-eval-upload.ts, which is 89% covered
+scripts/lib/ci/test-engine-upload.test.ts: loads packages/test-engine/src/shared/coverage-parser.ts, which is 54% covered
+scripts/lib/ci/timings/test-cases.test.ts: loads scripts/lib/ci/timings/test-cases.ts, which is 87% covered
+scripts/lib/ci/upstream-delivery-chart.test.ts: loads scripts/lib/ci/upstream-delivery-chart.ts, which is 87% covered
+scripts/lib/ci/workspace-usage.test.ts: loads scripts/ci/run-with-diagnostics.ts, which is 40% covered
+scripts/lib/e2e/e2e-port.test.ts: loads scripts/lib/e2e/e2e-port.ts, which is 75% covered
+scripts/lib/merge/producer.test.ts: loads scripts/lib/merge/producer.ts, which is just under 90% covered
+scripts/lib/npm-release-eligibility.test.ts: loads scripts/release/release-history.ts, which is 50% covered
+scripts/lib/preflight/desktop-preflight.test.ts: loads scripts/lib/preflight/desktop-preflight.ts, which is 51% covered
+scripts/lib/preflight/docker-disk-preflight.test.ts: loads scripts/lib/preflight/docker-disk-preflight.ts, which is 76% covered
+scripts/lib/publish-release-refinement.test.ts: loads scripts/lib/publish-release-refinement.ts, which is 87% covered
+scripts/lib/release-refiner.test.ts: loads packages/llm-observability/src/codex-trace.ts, which is 3% covered
+scripts/lib/s3-static-site.test.ts: loads scripts/lib/s3-static-site.ts, which is 19% covered
+scripts/lib/scout/scout-archive.test.ts: loads packages/delivery/src/shared/model/monitor-contract.ts, which is 42% covered
+scripts/lib/static-site-archive.test.ts: loads packages/delivery/src/shared/model/monitor-contract.ts, which is 42% covered
+scripts/lib/static-site-publication.test.ts: loads packages/delivery/src/shared/model/monitor-contract.ts, which is 42% covered
+scripts/lib/tofu-archive.test.ts: loads packages/homelab/scripts/tofu/tofu-external-files.ts, which is 86% covered
+scripts/misc/new-service.test.ts: loads packages/delivery/src/shared/model/recipe-view.ts, which is 0% covered
+scripts/misc/stamp-agent-trailer.test.ts: loads packages/agent-identity/src/detect.ts, which is 15% covered
+scripts/release/deploy-site.test.ts: loads scripts/checks/site-health/check-built-site-health.ts, which is 71% covered
+scripts/release/docker-cli-plugins.test.ts: loads scripts/release/docker-cli-plugins.ts, which is 83% covered
+scripts/release/publish-npm.test.ts: loads scripts/release/publish-npm.ts, which is 56% covered
+scripts/release/release-agent-sdk-contract.test.ts: loads packages/llm-observability/src/codex-trace.ts, which is 3% covered
+scripts/release/scout-delivery.integration.test.ts: loads packages/delivery/src/infrastructure/hub/commits.ts, which is 1% covered
+scripts/release/scout-site-release.test.ts: loads scripts/release/scout-site-release.ts, which is 30% covered
+scripts/release/windows-cross-compiler.test.ts: loads scripts/release/docker-cli-plugins.ts, which is 83% covered
+scripts/renovate-base-images.test.ts: loads ci/scripts/images/bake/config.ts, which is 84% covered
+scripts/renovate-config.test.ts: loads packages/version-catalog/src/index.ts, which is 39% covered
+scripts/renovate-mirrored-pins.test.ts: loads packages/version-catalog/src/index.ts, which is 39% covered
+scripts/tools/coverage-ratchet.test.ts: loads scripts/tools/coverage-ratchet.ts, which is 87% covered
+scripts/tools/ensure-prisma-engines.test.ts: loads scripts/tools/ensure-prisma-engines.ts, which is 65% covered
+scripts/tools/hadolint.test.ts: loads scripts/tools/hadolint.ts, which is 42% covered
+scripts/tools/jscpd-check.test.ts: loads scripts/tools/jscpd-check.ts, which is 77% covered
+scripts/tools/knip.test.ts: loads scripts/tools/knip.ts, which is 57% covered
+scripts/tools/ruff-check.test.ts: loads scripts/tools/ruff-check.ts, which is 50% covered
+scripts/verify-coverage.test.ts: loads scripts/verify-coverage.ts, which is 43% covered
+scripts/verify-extended.test.ts: loads scripts/verify.ts, which is 62% covered

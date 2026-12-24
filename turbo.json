@@ -479,14 +479,17 @@
     "//#script-coverage": {
       "dependsOn": ["//#check-script-migrations"],
       "inputs": [
-        "scripts/checks/check-script-coverage.ts",
-        "scripts/misc/migration-core.ts",
         "renovate.json",
-        "scripts/package.json",
-        "scripts/**/*.test.ts",
         "vitest.config.ts",
-        "ci/scripts/**/*.ts",
-        "packages/version-catalog/src/catalog.json",
+        // Every root-scripts test runs unless uncovered-tests.txt names it, so
+        // hash all the source they can load: scripts/, ci/scripts/ and each
+        // workspace scripts/package.json depends on.
+        "scripts/**",
+        "ci/scripts/**",
+        "packages/{delivery,llm-runtime,release-tools,s3-signed-request,script-kit}/src/**",
+        "packages/ops-model/**",
+        "packages/version-catalog/**",
+        "packages/the-storm/vitest.e2e.config.ts",
         "packages/discord-plays-mario-kart/scripts/**/*.ts",
         "packages/discord-plays-mario-kart/Dockerfile",
         "packages/discord-plays-pokemon/scripts/**/*.ts",
@@ -498,7 +501,10 @@
         "packages/scout-for-lol/scripts/**/*.ts",
         "packages/tasks-for-obsidian/scripts/**/*.ts",
         "packages/toolkit/scripts/**/*.ts",
-        "packages/{discord-plays-mario-kart,discord-plays-pokemon,dotfiles,homelab,llm-observability,scout-for-lol,tasks-for-obsidian,toolkit}/package.json"
+        "packages/{discord-plays-mario-kart,discord-plays-pokemon,dotfiles,homelab,llm-observability,scout-for-lol,tasks-for-obsidian,toolkit}/package.json",
+        "!scripts/coverage/**",
+        "!**/node_modules/**",
+        "!**/dist/**"
       ]
     },
     "//#markdownlint": {
@@ -709,6 +715,13 @@
         "scripts/checks/compliance-check.ts",
         "scripts/checks/compliance-required-scripts.ts",
         "scripts/checks/compliance/**",
+        // The root-scripts uncovered list, every test it can name, and the
+        // Vitest config that selects those tests.
+        "scripts/checks/script-coverage/**",
+        "scripts/**/*.{test,spec}.*",
+        "ci/scripts/**/*.{test,spec}.*",
+        "packages/ops-model/src/**/*.test.ts",
+        "vitest.config.ts",
         "scripts/tools/change-scope.ts",
         "scripts/tools/value-ratchet.ts",
         "scripts/lib/run.ts",
