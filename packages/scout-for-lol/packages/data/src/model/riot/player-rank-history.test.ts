@@ -2,6 +2,7 @@ import { LeaguePuuidSchema } from "@scout-for-lol/domain/identity/league-account
 import { describe, expect, test } from "vitest";
 import { RankSchema, type Rank } from "#src/model/riot/rank.ts";
 import { buildPlayerRankHistory } from "#src/model/riot/player-rank-history.ts";
+import { SEASONS } from "#src/seasons.ts";
 
 const MAIN = LeaguePuuidSchema.parse("main-puuid".padEnd(78, "0"));
 const SMURF = LeaguePuuidSchema.parse("smurf-puuid".padEnd(78, "0"));
@@ -20,6 +21,7 @@ function rank(
   });
 }
 
+const HOUR_MS = 60 * 60 * 1000;
 const NOW = new Date("2026-09-20T12:00:00-07:00");
 const ACCOUNTS = [
   { puuid: MAIN, label: "Main#NA1" },
@@ -78,23 +80,25 @@ describe("buildPlayerRankHistory", () => {
   });
 
   test("extends the current split window past the last bundled act end", () => {
+    const lastAct = Object.values(SEASONS).reduce((last, act) =>
+      act.endDate > last.endDate ? act : last,
+    );
+    const now = new Date(lastAct.endDate.getTime() + 36 * HOUR_MS);
     const history = buildPlayerRankHistory({
-      now: new Date("2027-01-07T12:00:00-08:00"),
+      now,
       accounts: ACCOUNTS.slice(0, 1),
       observations: [
         {
           puuid: MAIN,
           kind: "game",
           queue: "flex",
-          at: new Date("2027-01-07T08:00:00-08:00"),
+          at: new Date(now.getTime() - 4 * HOUR_MS),
           rank: rank("gold", 2, 5),
         },
       ],
     });
-    expect(history.currentSplit.id).toBe("2026_SEASON_3");
-    expect(history.currentSplit.end.getTime()).toBe(
-      new Date("2027-01-07T12:00:00-08:00").getTime(),
-    );
+    expect(history.currentSplit.id).toBe(lastAct.id.replace(/_ACT_\d+$/u, ""));
+    expect(history.currentSplit.end.getTime()).toBe(now.getTime());
     expect(history.queues.flex.series[0]?.points).toHaveLength(1);
   });
 
