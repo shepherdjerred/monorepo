@@ -19,6 +19,19 @@
   color: var(--ui-muted);
 }
 
+.ledger-note-link {
+  color: var(--ui-ink);
+  text-decoration: underline;
+}
+
+.silence-command {
+  margin: 0 var(--ui-gutter) var(--ui-space-4);
+  padding: var(--ui-space-3);
+  border: 1px solid var(--ui-line);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 /* ---- Toolbar: search and filters in console-ui's inline field look ---- */
 .ledger-toolbar {
   border-bottom: 1px solid var(--ui-line);

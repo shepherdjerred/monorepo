@@ -14,7 +14,15 @@ const ConflictBodySchema = z.object({
 });
 const QueueBodySchema = z.object({
   result: z.object({
-    data: z.array(z.object({ identifier: z.string(), revision: z.number() })),
+    data: z.array(
+      z.object({
+        teamKey: z.string(),
+        total: z.number(),
+        items: z.array(
+          z.object({ identifier: z.string(), revision: z.number() }),
+        ),
+      }),
+    ),
   }),
 });
 
@@ -123,6 +131,55 @@ describe("Hub Tracker Triage BFF (/api/tracker/trpc + /readyz/tracker)", () => {
     expect(json.error?.data?.code).toBe("CONFLICT");
   });
 
+  test("reports each team's full triage total beside its page of issues", async () => {
+    const totals = new Map([
+      ["SJ", 27],
+      ["AI", 140],
+    ]);
+    const app = new Hono();
+    mountModules(app, [
+      createTrackerServerModule({
+        origin: "http://tracker.internal:7351",
+        verifyOperator: () =>
+          Promise.resolve({ login: "jerred", displayName: null }),
+        fetch: (input) => {
+          const { teamKey, limit } = z
+            .object({ teamKey: z.string(), limit: z.number() })
+            .parse(
+              JSON.parse(
+                new URL(String(input)).searchParams.get("input") ?? "",
+              ),
+            );
+          return Promise.resolve(
+            Response.json({
+              result: {
+                data: {
+                  items: Array.from({ length: limit }, (_, index) => ({
+                    identifier: `${teamKey}-${String(index + 1)}`,
+                    title: "Waiting",
+                  })),
+                  nextCursor: "more",
+                  total: totals.get(teamKey),
+                },
+              },
+            }),
+          );
+        },
+      }),
+    ]);
+
+    const response = await app.request(
+      `/api/tracker/trpc/issues.triageQueue?input=${encodeURIComponent(JSON.stringify({ teamKeys: ["SJ", "AI"], limit: 3 }))}`,
+    );
+    const { data } = QueueBodySchema.parse(await response.json()).result;
+    expect(
+      data.map(({ teamKey, total, items }) => [teamKey, total, items.length]),
+    ).toEqual([
+      ["SJ", 27, 3],
+      ["AI", 140, 3],
+    ]);
+  });
+
   test("denies unverified callers on both reads and writes", async () => {
     const app = new Hono();
     mountModules(app, [
@@ -157,7 +214,12 @@ describe("Hub Tracker Triage BFF (/api/tracker/trpc + /readyz/tracker)", () => {
     );
     expect(queueRes.status).toBe(200);
     const queueBody = QueueBodySchema.parse(await queueRes.json());
-    expect(queueBody.result.data.length).toBeGreaterThanOrEqual(2);
+    expect(
+      queueBody.result.data.map(({ teamKey, total }) => [teamKey, total]),
+    ).toEqual([
+      ["SJ", 1],
+      ["AI", 2],
+    ]);
 
     const conflictRes = await app.request("/api/tracker/trpc/issues.update", {
       method: "POST",

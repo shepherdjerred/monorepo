@@ -146,6 +146,16 @@ export const TriageQueueInputSchema = z
   })
   .default({ teamKeys: ["SJ", "AI"], limit: 25 });
 
+/** A page of issues; `total` counts every match, not only this page. */
+export const TrackerIssuePageSchema = z.object({
+  items: z.array(TrackerIssueSchema),
+  total: z.number().int().nonnegative(),
+});
+
+export type TriageTeamQueue = z.infer<typeof TrackerIssuePageSchema> & {
+  readonly teamKey: string;
+};
+
 export const TrackerIssuesListInputSchema = z
   .strictObject({
     teamKey: TrackerTeamKeySchema.optional(),

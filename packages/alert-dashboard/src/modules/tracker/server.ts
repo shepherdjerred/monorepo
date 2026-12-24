@@ -12,6 +12,7 @@ import {
   TrackerForumInboxItemSchema,
   TrackerForumMarkReadInputSchema,
   TrackerIssueByIdentifierInputSchema,
+  TrackerIssuePageSchema,
   TrackerIssueSchema,
   TrackerIssuesListInputSchema,
   TrackerUpdateIssueInputSchema,
@@ -285,7 +286,7 @@ export function createTrackerBffRouter(
       triageQueue: operatorProcedure
         .input(TriageQueueInputSchema)
         .query(async ({ ctx, input }) => {
-          const perTeam = await Promise.all(
+          return Promise.all(
             input.teamKeys.map(async (teamKey) => {
               const raw = await ctx.backend.query(
                 "issues.list",
@@ -297,10 +298,9 @@ export function createTrackerBffRouter(
                 },
                 ctx.request.signal,
               );
-              return IssueListEnvelopeSchema.parse(raw);
+              return { teamKey, ...TrackerIssuePageSchema.parse(raw) };
             }),
           );
-          return perTeam.flat().slice(0, input.limit);
         }),
       list: operatorProcedure
         .input(TrackerIssuesListInputSchema)

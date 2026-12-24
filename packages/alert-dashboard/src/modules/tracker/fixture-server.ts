@@ -202,7 +202,7 @@ function updateFixtureIssue(
 function filterFixtureIssues(
   issues: readonly TrackerIssue[],
   input: unknown,
-): TrackerIssue[] {
+): { items: TrackerIssue[]; nextCursor: null; total: number } {
   const filter = z
     .object({
       teamKey: z.string().optional(),
@@ -233,7 +233,11 @@ function filterFixtureIssues(
     }
     return true;
   });
-  return filtered.slice(0, filter.limit ?? 30);
+  return {
+    items: filtered.slice(0, filter.limit ?? 30),
+    nextCursor: null,
+    total: filtered.length,
+  };
 }
 
 /**

@@ -1,20 +1,20 @@
 import {
   Banner,
   Button,
-  ButtonLink,
   Dialog,
   buildCrossOriginHref,
 } from "@shepherdjerred/console-ui";
 import { APP_HOSTS } from "@shepherdjerred/ops-model/tool-links.ts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createTRPCClient, httpLink } from "@trpc/client";
-import { ExternalLinkIcon } from "lucide-react";
 import { useId, useRef, useState } from "react";
 
 import type { TrackerIssue } from "./contract.ts";
+import { CreatedIssue, useIssueLink } from "./created-issue.tsx";
 import type { HubTrackerRouter } from "./server.ts";
 import {
   closeQuickCreateIssue,
+  holdQuickCreateOpen,
   useQuickCreateIssueState,
   type QuickCreateDraft,
 } from "./store.ts";
@@ -35,12 +35,16 @@ export const trackerTrpcClient = createTRPCClient<HubTrackerRouter>({
   ],
 });
 
-export function trackerIssueHref(issue: TrackerIssue): string {
+/** Opens an issue in Tracker; `returnTo` is the Hub path its back link uses. */
+export function trackerIssueHref(
+  issue: Pick<TrackerIssue, "identifier">,
+  returnTo = "/",
+): string {
   return buildCrossOriginHref({
     targetHost: APP_HOSTS.tracker,
     path: `/issues/${encodeURIComponent(issue.identifier)}`,
     fromAppId: "hub",
-    returnTo: "/",
+    returnTo,
   });
 }
 
@@ -101,42 +105,40 @@ function QuickCreateIssueBody({
   const [effort, setEffort] = useState<string>(draft.effort ?? "s");
   const [titleTouched, setTitleTouched] = useState(false);
   const [createdIssue, setCreatedIssue] = useState<TrackerIssue | null>(null);
-  const [submitError, setSubmitError] = useState<string | null>(null);
+  const { link, linkIssue } = useIssueLink(draft.onCreated);
 
   const createMutation = useMutation({
     mutationFn: () =>
-      trackerTrpcClient.issues.create.mutate({
-        teamKey,
-        title: title.trim(),
-        description,
-        priority,
-        urgency:
-          urgency === "high" || urgency === "medium" || urgency === "low"
-            ? urgency
-            : undefined,
-        impact:
-          impact === "high" || impact === "medium" || impact === "low"
-            ? impact
-            : undefined,
-        effort:
-          effort === "xs" ||
-          effort === "s" ||
-          effort === "m" ||
-          effort === "l" ||
-          effort === "xl"
-            ? effort
-            : undefined,
-        labels: draft.labels === undefined ? [] : [...draft.labels],
-      }),
+      holdQuickCreateOpen(
+        trackerTrpcClient.issues.create.mutate({
+          teamKey,
+          title: title.trim(),
+          description,
+          priority,
+          urgency:
+            urgency === "high" || urgency === "medium" || urgency === "low"
+              ? urgency
+              : undefined,
+          impact:
+            impact === "high" || impact === "medium" || impact === "low"
+              ? impact
+              : undefined,
+          effort:
+            effort === "xs" ||
+            effort === "s" ||
+            effort === "m" ||
+            effort === "l" ||
+            effort === "xl"
+              ? effort
+              : undefined,
+          labels: draft.labels === undefined ? [] : [...draft.labels],
+        }),
+        "Hub did not answer in time. Look for the issue in Tracker before you try again.",
+      ),
     onSuccess: (issue) => {
       setCreatedIssue(issue);
-      setSubmitError(null);
+      linkIssue(issue);
       void queryClient.invalidateQueries({ queryKey: ["tracker-triage"] });
-    },
-    onError: (error) => {
-      setSubmitError(
-        error instanceof Error ? error.message : "Failed to create issue.",
-      );
     },
   });
 
@@ -156,9 +158,9 @@ function QuickCreateIssueBody({
     return (
       <form className="trk-form" onSubmit={handleSubmit} noValidate>
         <p className="trk-form-note">Fields marked * are required.</p>
-        {submitError === null ? null : (
+        {createMutation.error === null ? null : (
           <Banner severity="error" role="alert">
-            {submitError}
+            {createMutation.error.message}
           </Banner>
         )}
         <div>
@@ -275,6 +277,7 @@ function QuickCreateIssueBody({
         <div className="trk-form-actions">
           <Button
             type="button"
+            disabled={createMutation.isPending}
             onClick={() => {
               closeQuickCreateIssue();
             }}
@@ -294,25 +297,15 @@ function QuickCreateIssueBody({
   }
 
   return (
-    <div className="trk-form">
-      <Banner severity="ok" role="status">
-        Created {createdIssue.identifier}: {createdIssue.title}
-      </Banner>
-      <div className="trk-form-actions">
-        <ButtonLink href={trackerIssueHref(createdIssue)}>
-          Open in Tracker
-          <ExternalLinkIcon aria-hidden="true" />
-        </ButtonLink>
-        <Button
-          variant="primary"
-          onClick={() => {
-            closeQuickCreateIssue();
-          }}
-        >
-          Done
-        </Button>
-      </div>
-    </div>
+    <CreatedIssue
+      issue={createdIssue}
+      href={trackerIssueHref(createdIssue)}
+      contextLabel={draft.contextLabel}
+      link={link}
+      onRetryLink={() => {
+        linkIssue(createdIssue);
+      }}
+    />
   );
 }
 

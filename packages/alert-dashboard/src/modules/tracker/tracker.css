@@ -16,6 +16,12 @@
   gap: var(--ui-space-2);
 }
 
+.trk-more {
+  margin: 0;
+  padding: var(--ui-space-2) var(--ui-gutter);
+  color: var(--ui-muted);
+}
+
 .trk-banner-wrap {
   padding: 0 var(--ui-gutter) var(--ui-space-2);
 }

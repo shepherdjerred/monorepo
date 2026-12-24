@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
 import {
   DESKTOP,
@@ -130,6 +130,111 @@ test("Take on an unowned, eligible incident makes the viewer commander", async (
   await dialog.getByRole("button", { name: "Release command" }).click();
   await expect(dialog).toBeHidden();
   await expect(command).toContainText("Unowned — takeover eligible now");
+});
+
+/**
+ * Creates an issue from INC-1 and returns the dialog that reports on it.
+ * Creation is answered in the browser: the fixture server is shared, and a new
+ * triage issue there would lengthen Home while other specs measure it.
+ */
+async function createLinkedIssue(page: Page, identifier: string) {
+  await page.route("**/issues.create", (route) =>
+    route.fulfill({
+      json: {
+        result: {
+          data: {
+            id: `iss-${identifier}`,
+            identifier,
+            title: "[INC-1] Follow-up from incident INC-1",
+            revision: 1,
+            team: { key: "AI", name: "Agent Improvements" },
+            state: { id: "st-triage", name: "Triage", type: "triage" },
+          },
+        },
+      },
+    }),
+  );
+  await page.setViewportSize(DESKTOP);
+  await gotoLoadedPage(page, "/incidents/INC-1");
+  await page.getByRole("button", { name: "Create linked issue" }).click();
+  const dialog = page.getByRole("dialog", { name: "Create Tracker issue" });
+  await dialog.getByRole("button", { name: "Create issue" }).click();
+  return dialog;
+}
+
+test("an issue created from an incident is linked to it and opens in Tracker", async ({
+  page,
+}) => {
+  const dialog = await createLinkedIssue(page, "AI-970");
+  await expect(dialog.getByText("Created AI-970: ")).toBeVisible();
+  await dialog.getByRole("button", { name: "Done" }).click();
+  // It fades out, and half-faded text fails the contrast check below.
+  await expect(dialog).toHaveCount(0);
+
+  const link = page
+    .getByRole("region", { name: "Links", exact: true })
+    .getByRole("listitem")
+    .filter({ hasText: "AI-970" })
+    .getByRole("link", { name: /Follow-up from incident INC-1/u });
+  await expect(link).toHaveAttribute(
+    "href",
+    /^https:\/\/tracker\.tailnet-1a49\.ts\.net\/issues\/AI-970\?from=hub&returnTo=%2Fincidents%2FINC-1$/u,
+  );
+  expect(await violations(page)).toEqual([]);
+});
+
+test("a failed link stays on screen and is tried again without a second issue", async ({
+  page,
+}) => {
+  let created = 0;
+  page.on("request", (request) => {
+    if (request.url().endsWith("/issues.create")) created += 1;
+  });
+  const { promise: firstLinkMayFail, resolve: failFirstLink } =
+    Promise.withResolvers<undefined>();
+  await page.route(
+    "**/api/incidents/trpc/addLink",
+    async (route) => {
+      await firstLinkMayFail;
+      await route.fulfill({
+        status: 503,
+        json: {
+          error: {
+            message: "Incidents is down",
+            data: { code: "INTERNAL_SERVER_ERROR" },
+          },
+        },
+      });
+    },
+    { times: 1 },
+  );
+  const dialog = await createLinkedIssue(page, "AI-971");
+
+  await expect(
+    dialog.getByText("Linking AI-971 to Incident INC-1…"),
+  ).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Done" })).toBeDisabled();
+  await page.keyboard.press("Escape");
+  failFirstLink(undefined);
+  await expect(dialog.getByRole("alert")).toContainText(
+    "AI-971 was not linked to Incident INC-1: Incidents is down",
+  );
+  await expect(
+    dialog.getByRole("button", { name: "Create issue" }),
+  ).toHaveCount(0);
+  expect(await violations(page)).toEqual([]);
+
+  await dialog.getByRole("button", { name: "Try linking again" }).click();
+  await expect(
+    dialog.getByText("Linked AI-971 to Incident INC-1."),
+  ).toBeVisible();
+  await dialog.getByRole("button", { name: "Done" }).click();
+  await expect(
+    page
+      .getByRole("region", { name: "Links", exact: true })
+      .getByText("AI-971", { exact: true }),
+  ).toBeVisible();
+  expect(created).toBe(1);
 });
 
 test("maintenance shows its owner without takeover language", async ({

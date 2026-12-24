@@ -27,10 +27,12 @@ vi.mock("#client/charts/uplot-chart.tsx", () => ({
 }));
 
 import { deduplicatedAnnotations } from "./alert-detail-page.tsx";
+import { AlertOccurrenceIdSchema } from "#shared/schema";
 import {
   Preview,
   parsePrometheusMatrixSeries,
 } from "./alerts/alert-detail-previews.tsx";
+import { SilencePanel } from "./alerts/silence-panel.tsx";
 
 describe("parsePrometheusMatrixSeries", () => {
   it("parses unwrapped and Grafana-wrapped matrix responses with numeric samples", () => {
@@ -193,6 +195,32 @@ describe("Preview component", () => {
     );
     expect(html).toContain("PUT /volume");
     expect(html).toContain("Raw Tempo JSON</summary>");
+  });
+});
+
+describe("SilencePanel", () => {
+  const id = AlertOccurrenceIdSchema.parse(`alert_${"a".repeat(32)}`);
+
+  it("shows the command it copies", () => {
+    const html = renderToStaticMarkup(
+      createElement(SilencePanel, {
+        alert: { id, labels: { alertname: "DiskFull" } },
+      }),
+    );
+    expect(html).toContain("Copy silence command");
+    expect(html).toContain("silence add --duration=2h");
+    expect(html).toContain("alertname=&quot;DiskFull&quot;");
+  });
+
+  it("points to Alertmanager when a label cannot be pasted safely", () => {
+    const html = renderToStaticMarkup(
+      createElement(SilencePanel, {
+        alert: { id, labels: { alertname: "Disk\u{1B}Full" } },
+      }),
+    );
+    expect(html).not.toContain("Copy silence command");
+    expect(html).not.toContain("amtool");
+    expect(html).toContain('href="https://alertmanager.tailnet-1a49.ts.net"');
   });
 });
 

@@ -24,9 +24,8 @@ import {
   trackerTrpcClient,
 } from "./quick-create-dialog.tsx";
 import { openQuickCreateIssue } from "./store.ts";
+import { useTriage, type TeamFilter } from "./triage.ts";
 import "./tracker.css";
-
-type TeamFilter = "all" | "SJ" | "AI";
 
 const TrpcConflictDataSchema = z.object({
   code: z.string().optional(),
@@ -161,15 +160,7 @@ export function TrackerHomeCard(): React.JSX.Element {
     staleTime: 60_000,
   });
 
-  const triageQueue = useQuery({
-    queryKey: ["tracker-triage", teamFilter],
-    queryFn: () =>
-      trackerTrpcClient.issues.triageQueue.query({
-        teamKeys: teamFilter === "all" ? ["SJ", "AI"] : [teamFilter],
-        limit: 20,
-      }),
-    retry: false,
-  });
+  const { query: triageQueue, issues, total, tabs } = useTriage(teamFilter);
 
   const updateMutation = useMutation({
     mutationFn: (input: {
@@ -203,7 +194,6 @@ export function TrackerHomeCard(): React.JSX.Element {
 
   const states = bootstrap.data?.states ?? [];
   const actors = bootstrap.data?.actors ?? [];
-  const issues = triageQueue.data ?? [];
 
   return (
     <Section title="Tracker triage">
@@ -212,11 +202,7 @@ export function TrackerHomeCard(): React.JSX.Element {
           label="Filter triage team"
           value={teamFilter}
           onChange={setTeamFilter}
-          options={[
-            { value: "all", label: "All", count: issues.length },
-            { value: "SJ", label: "SJ" },
-            { value: "AI", label: "AI" },
-          ]}
+          options={tabs}
         />
         <div className="trk-toolbar-actions">
           <Button
@@ -402,6 +388,11 @@ export function TrackerHomeCard(): React.JSX.Element {
           ))}
         </ul>
       )}
+      {issues.length > 0 && issues.length < total ? (
+        <p className="trk-more">
+          {`Showing ${String(issues.length)} of ${String(total)} issues in triage.`}
+        </p>
+      ) : null}
     </Section>
   );
 }

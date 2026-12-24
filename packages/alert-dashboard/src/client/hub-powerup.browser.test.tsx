@@ -10,7 +10,7 @@ import {
 import { ServiceIndex } from "@shepherdjerred/ops-model/catalog.ts";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
-import { createRoot } from "react-dom/client";
+import { createRoot, type Root } from "react-dom/client";
 import { userEvent } from "vitest/browser";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
@@ -27,6 +27,19 @@ import {
 installHubJsdomGlobals();
 
 const { mount, cleanup } = createHubMountHarness();
+
+/** One team's triage queue, holding fewer issues than its total. */
+function triageQueue(teamKey: string, total: number, shown: number) {
+  return {
+    teamKey,
+    total,
+    items: Array.from({ length: shown }, (_, index) => ({
+      identifier: `${teamKey}-${String(index + 1)}`,
+      title: `${teamKey} issue`,
+      labels: [],
+    })),
+  };
+}
 
 function mockHubTrpcProcedure(
   procedure: string,
@@ -430,17 +443,23 @@ describe("Hub Power-Up interactive workflows", () => {
             result: {
               data: [
                 {
-                  identifier: "AI-1701",
-                  title: "Deduplicate assignee select options",
-                  revision: 2,
-                  priority: 2,
-                  state: { name: "Triage", type: "triage" },
-                  assignee: {
-                    key: "antigravity:sess-1",
-                    name: "antigravity",
-                    kind: "agent",
-                  },
-                  labels: [],
+                  teamKey: "AI",
+                  total: 1,
+                  items: [
+                    {
+                      identifier: "AI-1701",
+                      title: "Deduplicate assignee select options",
+                      revision: 2,
+                      priority: 2,
+                      state: { name: "Triage", type: "triage" },
+                      assignee: {
+                        key: "antigravity:sess-1",
+                        name: "antigravity",
+                        kind: "agent",
+                      },
+                      labels: [],
+                    },
+                  ],
                 },
               ],
             },
@@ -486,5 +505,101 @@ describe("Hub Power-Up interactive workflows", () => {
       });
       container.remove();
     }
+  }, 20_000);
+});
+
+describe("Tracker triage card", () => {
+  let root: Root | undefined;
+  const container = document.createElement("div");
+  const queryClient = createTestQueryClient();
+  let trackerIsUp = true;
+
+  async function renderCard(): Promise<void> {
+    await setViewport(VIEWPORTS.desktop);
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = input instanceof Request ? input.url : String(input);
+      return Promise.resolve(
+        trackerIsUp && url.includes("issues.triageQueue")
+          ? Response.json({
+              result: {
+                data: [triageQueue("SJ", 3, 3), triageQueue("AI", 41, 20)],
+              },
+            })
+          : Response.json({ error: { message: "down" } }, { status: 503 }),
+      );
+    });
+    document.body.append(container);
+    root = createRoot(container);
+    await act(async () => {
+      root?.render(
+        <QueryClientProvider client={queryClient}>
+          <TrackerHomeCard />
+        </QueryClientProvider>,
+      );
+    });
+  }
+
+  afterEach(() => {
+    act(() => {
+      root?.unmount();
+    });
+    container.remove();
+    queryClient.clear();
+    trackerIsUp = true;
+  });
+
+  const tabs = () => [
+    ...container.querySelectorAll<HTMLButtonElement>('[role="radio"]'),
+  ];
+  const tabTexts = () => tabs().map((tab) => tab.textContent);
+  const rows = () => container.querySelectorAll(".trk-row").length;
+
+  it("counts every issue in triage for each team, whichever tab is open", async () => {
+    await renderCard();
+    await vi.waitFor(() => {
+      expect(tabTexts()).toEqual(["All44", "SJ3", "AI41"]);
+    }, 10_000);
+    expect(rows()).toBe(20);
+    expect(container.textContent).toContain(
+      "Showing 20 of 44 issues in triage.",
+    );
+
+    await userEvent.click(tabs()[1] ?? container);
+    await vi.waitFor(() => {
+      expect(rows()).toBe(3);
+    }, 10_000);
+    expect(tabs()[0]?.textContent).toBe("All44");
+    expect(container.textContent).not.toContain("Showing");
+  }, 20_000);
+
+  it("drops the counts with the rows when a later refresh fails", async () => {
+    await renderCard();
+    await vi.waitFor(() => {
+      expect(tabTexts()).toEqual(["All44", "SJ3", "AI41"]);
+    }, 10_000);
+
+    trackerIsUp = false;
+    await act(async () => {
+      await queryClient.refetchQueries({ queryKey: ["tracker-triage"] });
+    });
+    await vi.waitFor(() => {
+      expect(container.textContent).toContain(
+        "Tracker live actions unavailable",
+      );
+    }, 10_000);
+    expect(tabTexts()).toEqual(["All", "SJ", "AI"]);
+    expect(container.textContent).not.toContain("Showing");
+  }, 20_000);
+
+  it("shows no counts when the first load fails", async () => {
+    trackerIsUp = false;
+    await renderCard();
+    await vi.waitFor(() => {
+      expect(container.textContent).toContain(
+        "Tracker live actions unavailable",
+      );
+    }, 10_000);
+    expect(tabTexts()).toEqual(["All", "SJ", "AI"]);
+    expect(container.textContent).not.toContain("Showing");
   }, 20_000);
 });

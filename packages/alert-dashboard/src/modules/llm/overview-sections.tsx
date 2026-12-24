@@ -128,9 +128,7 @@ export function QuotaStripSection(): React.JSX.Element {
   return (
     <Section
       title="Subscription Quotas & Herdr Priority"
-      actions={
-        <span className="llm-muted">Ordered by Herdr priority (#1–#5)</span>
-      }
+      actions={<span className="llm-muted">Ordered by Herdr priority</span>}
     >
       <LoadingBlock
         values={{ quotas: quotasLoaded, priorities: prioritiesLoaded }}

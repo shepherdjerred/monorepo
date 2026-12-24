@@ -15,6 +15,7 @@ import type { ReactNode } from "react";
 import type {
   IncidentDetail,
   IncidentEventType,
+  IncidentLink,
   IncidentSuspect,
 } from "#shared/contract.ts";
 import {
@@ -212,11 +213,33 @@ export function SignalsTable({
   );
 }
 
+/** Where the host app serves a Tracker issue, given its identifier. */
+export type TrackerIssueHref = (identifier: string) => string;
+
+const TRACKER_ISSUE = /^[a-z][a-z0-9]*-[1-9]\d*$/iu;
+
+/**
+ * A Tracker issue opens by its reference, which is stable. The stored URL is
+ * optional, and older ones used a path Tracker no longer serves.
+ */
+function linkHref(
+  link: IncidentLink,
+  trackerIssueHref: TrackerIssueHref | undefined,
+): string | undefined {
+  return trackerIssueHref !== undefined &&
+    link.kind === "tracker-issue" &&
+    TRACKER_ISSUE.test(link.ref)
+    ? trackerIssueHref(link.ref.toUpperCase())
+    : link.url;
+}
+
 export function LinksList({
   incident,
+  trackerIssueHref,
   children,
 }: {
   readonly incident: IncidentDetail;
+  readonly trackerIssueHref?: TrackerIssueHref | undefined;
   /** The add-link form. */
   readonly children?: ReactNode;
 }): React.JSX.Element {
@@ -226,30 +249,33 @@ export function LinksList({
         <State kind="empty">No links yet.</State>
       ) : (
         <ul className="inc-list">
-          {incident.links.map((link) => (
-            <li key={link.id} className="inc-list-item">
-              <Chip>{link.kind}</Chip>
-              {link.url === undefined ? (
-                <span>{link.title ?? link.ref}</span>
-              ) : (
-                <a
-                  className="inc-link"
-                  href={link.url}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  {link.title ?? link.ref}
-                  <ExternalLinkIcon
-                    className="inc-link-icon"
-                    aria-hidden="true"
-                  />
-                </a>
-              )}
-              {link.title === undefined ? null : (
-                <span className="ui-muted ui-mono">{link.ref}</span>
-              )}
-            </li>
-          ))}
+          {incident.links.map((link) => {
+            const href = linkHref(link, trackerIssueHref);
+            return (
+              <li key={link.id} className="inc-list-item">
+                <Chip>{link.kind}</Chip>
+                {href === undefined ? (
+                  <span>{link.title ?? link.ref}</span>
+                ) : (
+                  <a
+                    className="inc-link"
+                    href={href}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    {link.title ?? link.ref}
+                    <ExternalLinkIcon
+                      className="inc-link-icon"
+                      aria-hidden="true"
+                    />
+                  </a>
+                )}
+                {link.title === undefined ? null : (
+                  <span className="ui-muted ui-mono">{link.ref}</span>
+                )}
+              </li>
+            );
+          })}
         </ul>
       )}
       {children}

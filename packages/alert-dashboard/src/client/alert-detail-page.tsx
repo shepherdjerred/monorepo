@@ -1,6 +1,5 @@
 import { Temporal } from "@js-temporal/polyfill";
 import {
-  Banner,
   Button,
   ButtonLink,
   State,
@@ -10,10 +9,12 @@ import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { APP_HOSTS } from "@shepherdjerred/ops-model/tool-links.ts";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { CheckIcon, ExternalLinkIcon, PlusIcon } from "lucide-react";
-import { useMemo, useState } from "react";
+import { ExternalLinkIcon, PlusIcon } from "lucide-react";
+import { useMemo } from "react";
 
 import { Preview } from "./alerts/alert-detail-previews.tsx";
+import { DeclareIncidentLink } from "./alerts/declare-incident-link.tsx";
+import { SilencePanel } from "./alerts/silence-panel.tsx";
 import { occurrencePreviewRange } from "./preview-range.ts";
 import { HubBackLink } from "./back-link.tsx";
 import { StaleNotice } from "./stale-notice.tsx";
@@ -152,7 +153,6 @@ function AlertDetailContent({
 }: {
   id: AlertDetail["id"];
 }): React.JSX.Element {
-  const [acknowledged, setAcknowledged] = useState(false);
   const trpc = useTRPC();
   const alert = useInfiniteQuery(
     trpc.alerts.byId.infiniteQueryOptions(
@@ -244,14 +244,7 @@ function AlertDetailContent({
                 <PlusIcon aria-hidden="true" />
                 Create linked issue
               </Button>
-              <Button
-                onClick={() => {
-                  setAcknowledged(true);
-                }}
-              >
-                <CheckIcon aria-hidden="true" />
-                {acknowledged ? "Acknowledged" : "Acknowledge"}
-              </Button>
+              <DeclareIncidentLink alert={value} />
               {runbookUrl === undefined ? null : (
                 <ExternalButton href={runbookUrl}>Runbook</ExternalButton>
               )}
@@ -264,13 +257,6 @@ function AlertDetailContent({
                 </ExternalButton>
               )}
             </PageHeading>
-            {acknowledged ? (
-              <div className="trk-banner-wrap">
-                <Banner severity="ok" role="status">
-                  Alert {value.alertname} acknowledged in this session.
-                </Banner>
-              </div>
-            ) : null}
             <StaleNotice errors={meta.errors} />
             <div className="detail-columns">
               <AlertMetadataPanel value={value} />
@@ -306,6 +292,9 @@ function AlertDetailContent({
                 </div>
               </SectionBlock>
             </div>
+            {value.lifecycleState === "open" ? (
+              <SilencePanel alert={value} />
+            ) : null}
             <SectionBlock title="Webhook evidence">
               {deliveries.length === 0 ? (
                 <p className="ledger-note">
