@@ -8,8 +8,7 @@
     "windows-cross-compiler-winui": "public toolchain image, built by the CI-image pipeline"
   },
   "pendingPrivateImages": {
-    "orange": "pre-provision private Docker Hub repository before adding @shepherdjerred/orange build target",
-    "browser": "pre-provisioning private Docker Hub repository before adding browser bake target"
+    "orange": "pre-provision private Docker Hub repository before adding @shepherdjerred/orange build target"
   },
   "chartsWithoutRecipe": {
     "storm-forum-beta": "inactive chart: the catalog has no storm-forum/beta environment yet, so no recipe exists",
