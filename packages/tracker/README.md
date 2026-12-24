@@ -309,6 +309,10 @@ levels (`parentReplyId` on a root reply); editing a reply records `editedAt`,
 and deleting a root reply that has children tombstones its body while keeping
 the thread structure intact.
 
+Rendered Markdown links the typed references in its text (`AI-1`, `FM-1`,
+`INC-1`, `PR #1` and the others `@shepherdjerred/ops-model/entity-refs.ts`
+lists), except inside code, links and URLs. A bare `#1` stays text.
+
 Notices require a plain-text exit condition (`exitCondition`), may carry an
 expiration timestamp (`expiresAt`) and an advisory coordination `owner`
 (`claim` / `handoff`), and run no background cleanup when expired: expired

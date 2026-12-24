@@ -7,13 +7,21 @@
     "test": {
       "inputs": [
         "$TURBO_EXTENDS$",
-        "$TURBO_ROOT$/scripts/checks/service-registration-exemptions.json"
+        "$TURBO_ROOT$/scripts/checks/service-registration-exemptions.json",
+        // The entity-refs tests match page links to these routes.
+        "$TURBO_ROOT$/packages/tracker/src/client/router.tsx",
+        "$TURBO_ROOT$/packages/alert-dashboard/src/client/router.tsx",
+        "$TURBO_ROOT$/packages/alert-dashboard/src/client/security-routes.tsx"
       ]
     },
     "test:ci": {
       "inputs": [
         "$TURBO_EXTENDS$",
-        "$TURBO_ROOT$/scripts/checks/service-registration-exemptions.json"
+        "$TURBO_ROOT$/scripts/checks/service-registration-exemptions.json",
+        // The entity-refs tests match page links to these routes.
+        "$TURBO_ROOT$/packages/tracker/src/client/router.tsx",
+        "$TURBO_ROOT$/packages/alert-dashboard/src/client/router.tsx",
+        "$TURBO_ROOT$/packages/alert-dashboard/src/client/security-routes.tsx"
       ]
     }
   }

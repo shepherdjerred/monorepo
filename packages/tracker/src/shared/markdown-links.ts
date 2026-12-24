@@ -1,3 +1,7 @@
+import {
+  entityRefPage,
+  findEntityRefs,
+} from "@shepherdjerred/ops-model/entity-refs.ts";
 import { z } from "zod";
 
 type MarkdownNode = {
@@ -14,6 +18,28 @@ const NodeSchema: z.ZodType<MarkdownNode> = z.lazy(() =>
   }),
 );
 
+/** Text split around its references; Tracker's own open in place. */
+function linkText(value: string): MarkdownNode[] {
+  const nodes: MarkdownNode[] = [];
+  let end = 0;
+  const pushText = (until: number) => {
+    if (until > end)
+      nodes.push({ type: "text", value: value.slice(end, until) });
+  };
+  for (const match of findEntityRefs(value)) {
+    pushText(match.start);
+    const page = entityRefPage(match.ref);
+    nodes.push({
+      type: "link",
+      url: page.app === "tracker" ? page.path : page.url,
+      children: [{ type: "text", value: value.slice(match.start, match.end) }],
+    });
+    end = match.end;
+  }
+  pushText(value.length);
+  return nodes;
+}
+
 function linkIdentifiers(node: MarkdownNode): MarkdownNode {
   if (
     node.children === undefined ||
@@ -22,23 +48,11 @@ function linkIdentifiers(node: MarkdownNode): MarkdownNode {
     return node;
   return {
     ...node,
-    children: node.children.flatMap((child) => {
-      if (child.type !== "text" || child.value === undefined)
-        return [linkIdentifiers(child)];
-      return child.value
-        .split(/\b([A-Z][A-Z0-9]*-[1-9]\d*)\b/u)
-        .map((value, index) =>
-          index % 2 === 0
-            ? { type: "text", value }
-            : {
-                type: "link",
-                url: value.startsWith("FM-")
-                  ? `/forum/${value}`
-                  : `/issues/${value}`,
-                children: [{ type: "text", value }],
-              },
-        );
-    }),
+    children: node.children.flatMap((child) =>
+      child.type === "text" && child.value !== undefined
+        ? linkText(child.value)
+        : [linkIdentifiers(child)],
+    ),
   };
 }
 const transform = (tree: unknown) => linkIdentifiers(NodeSchema.parse(tree));

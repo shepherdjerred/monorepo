@@ -4,7 +4,7 @@ import { issueLinks } from "./markdown-links.ts";
 describe("issueLinks markdown transformer", () => {
   const transform = issueLinks();
 
-  it("links FM-<N> references to /forum/FM-<N> and team issues to /issues/<TEAM>-<N>", () => {
+  it("links forum threads and team issues to their Tracker pages", () => {
     const tree = transform({
       type: "root",
       children: [
@@ -13,7 +13,7 @@ describe("issueLinks markdown transformer", () => {
           children: [
             {
               type: "text",
-              value: "See FM-1 and FM-42 alongside AI-12 and FMT-9.",
+              value: "See FM-1 and FM-42 alongside AI-12 and SJ-9.",
             },
           ],
         },
@@ -46,8 +46,8 @@ describe("issueLinks markdown transformer", () => {
             { type: "text", value: " and " },
             {
               type: "link",
-              url: "/issues/FMT-9",
-              children: [{ type: "text", value: "FMT-9" }],
+              url: "/issues/SJ-9",
+              children: [{ type: "text", value: "SJ-9" }],
             },
             { type: "text", value: "." },
           ],
@@ -78,5 +78,28 @@ describe("issueLinks markdown transformer", () => {
       ],
     };
     expect(transform(original)).toEqual(original);
+  });
+
+  it("opens references to other consoles by their full address", () => {
+    const tree = transform({
+      type: "paragraph",
+      children: [{ type: "text", value: "INC-4 fixed by PR #12" }],
+    });
+    expect(tree).toEqual({
+      type: "paragraph",
+      children: [
+        {
+          type: "link",
+          url: "https://hub.tailnet-1a49.ts.net/incidents/INC-4",
+          children: [{ type: "text", value: "INC-4" }],
+        },
+        { type: "text", value: " fixed by " },
+        {
+          type: "link",
+          url: "https://github.com/shepherdjerred/monorepo/pull/12",
+          children: [{ type: "text", value: "PR #12" }],
+        },
+      ],
+    });
   });
 });
