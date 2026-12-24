@@ -2,6 +2,7 @@ import type { PrometheusRuleSpecGroups } from "@shepherdjerred/homelab/cdk8s/gen
 import { PrometheusRuleSpecGroupsRulesExpr } from "@shepherdjerred/homelab/cdk8s/generated/imports/monitoring.coreos.com";
 import { escapePrometheusTemplate } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/monitoring/rules/shared.ts";
 import { CI_RAM_POOL } from "@shepherdjerred/homelab/cdk8s/src/misc/storage/storage-classes.ts";
+import { zfsPoolForecastRule } from "./zfs-pool-forecast.ts";
 
 /**
  * Fraction of each durable pool in use. liskov's RAM workspace pool is left
@@ -222,6 +223,7 @@ export function getZfsAdvancedRuleGroups(): PrometheusRuleSpecGroups[] {
           for: "10m",
           labels: { severity: "critical", category: "storage" },
         },
+        zfsPoolForecastRule(),
         // Fragmentation alerts moved to zfs-maintenance.ts with raised
         // thresholds (80% / 90% on SSD pools).
       ],

@@ -134,6 +134,9 @@ export function initializeTracing(
   sdk = new NodeSDK({
     resource,
     spanProcessors: [spanProcessor],
+    // Metrics are scraped by Prometheus. Without this, the SDK defaults to an
+    // OTLP metrics exporter, and the gateway answers each export with a 404.
+    metricReaders: [],
   });
 
   sdk.start();
