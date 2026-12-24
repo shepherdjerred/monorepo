@@ -6,7 +6,7 @@ use crate::catalog::{ModelCatalog, PricedCost};
 use crate::parsers::price_subscription_usage;
 use crate::types::{
     BillingMode, CostBasis, GatewayError, NormalizedUsage, Provider, RecordedProvider,
-    SpendEventRecord, TraceArchiveRow,
+    SpendEventDetails, SpendEventRecord, TraceArchiveRow,
 };
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -196,6 +196,10 @@ fn prepare_row(
         agent_key: None,
         session_id: None,
         trace_id: Some(trace_id.to_owned()),
+        details: SpendEventDetails {
+            cost_basis_model: price.and_then(|p| p.basis_model.map(str::to_owned)),
+            ..SpendEventDetails::default()
+        },
     };
     Ok(PreparedImportRow {
         trace,

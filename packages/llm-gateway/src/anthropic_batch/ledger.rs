@@ -3,7 +3,8 @@ use crate::catalog::ModelCatalog;
 use crate::db::map_sqlx_err;
 use crate::db_ledger::insert_spend_event;
 use crate::types::{
-    BillingMode, CallerContext, CostBasis, GatewayError, Provider, SpendEventRecord,
+    BillingMode, CallerContext, CostBasis, GatewayError, Provider, SpendEventDetails,
+    SpendEventRecord,
 };
 use chrono::{DateTime, Utc};
 use sqlx::{Executor, PgPool, Postgres};
@@ -270,6 +271,7 @@ impl BatchLedger {
                 agent_key: None,
                 session_id: None,
                 trace_id: None,
+                details: SpendEventDetails::default(),
             };
             let event_id = event.id;
             insert_spend_event(&event, false)

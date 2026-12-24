@@ -4,38 +4,39 @@ use crate::catalog::ModelCatalog;
 use crate::config::GatewayConfig;
 use crate::policy::PolicyEngine;
 use crate::types::{
-    BillingMode, CallerContext, CapturedTurn, CostBasis, GatewayError, GatewayStore,
-    NormalizedUsage, Provider, TelemetrySink,
-};
-use crate::usage::{
-    accumulate_usage, extract_usage_from_value, finalize_total_tokens, merge_usage_json,
+    BillingMode, BudgetPeriod, CallerContext, CapturedTurn, CostBasis, GatewayError, GatewayStore,
+    NormalizedUsage, PolicyRejection, Provider, RejectionReason, TelemetrySink,
 };
 use axum::Router;
-use axum::body::{Body, Bytes};
-use axum::extract::ws::{Message as AxumWsMessage, WebSocket, WebSocketUpgrade};
-use axum::extract::{FromRequestParts, Path, State};
+use axum::body::Body;
+use axum::extract::{Path, State};
 use axum::http::header::{HeaderName, HeaderValue};
-use axum::http::{HeaderMap, Method, Request, StatusCode};
+use axum::http::{HeaderMap, Request, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::any;
+use capture::{TeeCapture, TeeStream};
 use chrono::{DateTime, Utc};
-use flate2::read::GzDecoder;
-use futures_util::{SinkExt, Stream, StreamExt};
+use inbound::InboundBody;
+use observer::ResponseObserver;
+use operation::Operation;
+use realtime::{RealtimeSessionMeta, handle_realtime_ws};
 use serde_json::{Value, json};
 use std::collections::HashMap;
-use std::io::Read;
-use std::pin::Pin;
 use std::sync::Arc;
-use std::task::{Context, Poll};
 use std::time::Instant;
 use tokio::sync::oneshot;
-use tokio_tungstenite::tungstenite::Message as TungsteniteMessage;
-use tokio_tungstenite::tungstenite::client::IntoClientRequest;
 use uuid::Uuid;
 
+mod audio_length;
+mod capture;
+mod inbound;
+mod json_scan;
+mod multipart;
+mod observer;
+mod operation;
+mod realtime;
+
 const MAX_REQUEST_BODY_BYTES: usize = 32 * 1024 * 1024;
-const MAX_TEE_BYTES: usize = 2 * 1024 * 1024;
-const MAX_DECOMPRESSED_BYTES: usize = 8 * 1024 * 1024;
 
 /// Shared state for the LLM reverse proxy router.
 #[derive(Clone)]
@@ -198,16 +199,32 @@ async fn handle_proxy(
         }
     };
 
-    let (mut parsed_json, mut requested_model) = parse_request_json(&parts.headers, &body_bytes);
-    if requested_model.is_none() && route_provider == Provider::Google {
-        requested_model = extract_google_path_model(&rest);
-    }
-
-    let estimated_tokens = if body_bytes.is_empty() {
-        0
-    } else {
-        u64::try_from((body_bytes.len() / 4).max(1)).unwrap_or(1)
+    let mut inbound = match InboundBody::parse(&parts.headers, body_bytes) {
+        Ok(inbound) => inbound,
+        Err(err) => return error_response(&err),
     };
+    let requested_model = inbound.model().map(str::to_owned).or_else(|| {
+        (route_provider == Provider::Google)
+            .then(|| extract_google_path_model(&rest))
+            .flatten()
+    });
+    let operation = Operation::infer(&parts.method, &rest);
+    let rejections = RejectionRecorder {
+        telemetry: state.telemetry.as_ref(),
+        caller: &caller.caller,
+        provider: route_provider,
+    };
+    if !key.allowed_models.is_empty() && inbound.hides_model(operation) {
+        return rejections
+            .refuse(PolicyRejection::new(
+                RejectionReason::ModelDenied,
+                GatewayError::Forbidden(format!(
+                    "virtual key '{}' is limited to certain models and this form names none",
+                    key.name
+                )),
+            ))
+            .await;
+    }
 
     let decision = match state
         .policy
@@ -215,24 +232,14 @@ async fn handle_proxy(
             &key,
             route_provider,
             requested_model.as_deref(),
-            estimated_tokens,
+            inbound.estimated_tokens(),
         )
         .await
     {
-        Ok(d) => d,
-        Err(err) => {
-            if matches!(
-                err,
-                GatewayError::BudgetExceeded(_) | GatewayError::RateLimited(_)
-            ) {
-                state
-                    .telemetry
-                    .record_budget_rejected(&caller.caller, route_provider, &err.to_string())
-                    .await;
-            }
-            return error_response(&err);
-        }
+        Ok(decision) => decision,
+        Err(rejection) => return rejections.refuse(rejection).await,
     };
+    rejections.note_soft_limits(&decision.soft_limits_exceeded);
 
     let target_provider = decision.provider;
     if target_provider == Provider::Anthropic && route_provider != Provider::Anthropic {
@@ -254,18 +261,13 @@ async fn handle_proxy(
 
     let mut effective_rest = rest.clone();
     if decision.alias_applied.is_some()
-        && target_provider == Provider::Google
         && let Some(new_model) = &decision.model
     {
-        effective_rest = rewrite_google_path_model(&effective_rest, new_model);
+        inbound.rename_model(new_model);
+        if target_provider == Provider::Google {
+            effective_rest = rewrite_google_path_model(&effective_rest, new_model);
+        }
     }
-
-    let outbound_bytes = rewrite_request_body_if_aliased(
-        &body_bytes,
-        parsed_json.as_mut(),
-        decision.alias_applied.is_some(),
-        decision.model.as_deref(),
-    );
 
     let upstream_key = match resolve_upstream_key(&state.config, target_provider) {
         Ok(k) => k,
@@ -284,7 +286,8 @@ async fn handle_proxy(
 
     let forward_headers = build_upstream_headers(&parts.headers, target_provider, upstream_key);
     let captured_req_headers = sanitize_headers_for_capture(&parts.headers);
-    let captured_req_body = parsed_json.unwrap_or(Value::Null);
+    let submitted_usage = inbound.submitted_usage(operation);
+    let (outbound_bytes, captured_req_body) = inbound.into_parts();
 
     let reqwest_method = match reqwest::Method::from_bytes(parts.method.as_str().as_bytes()) {
         Ok(m) => m,
@@ -327,6 +330,12 @@ async fn handle_proxy(
         client_resp_headers.append(name.clone(), value.clone());
     }
 
+    let observer = ResponseObserver::new(
+        content_type.as_deref(),
+        content_encoding.as_deref(),
+        operation,
+        timer,
+    );
     let (tx, rx) = oneshot::channel::<TeeCapture>();
     let finalize_ctx = FinalizeContext {
         store: state.store.clone(),
@@ -337,7 +346,8 @@ async fn handle_proxy(
         span_id,
         provider: target_provider,
         model: effective_model,
-        operation: infer_operation(&parts.method, &effective_rest),
+        operation,
+        runs_model: operation.runs_model(&parts.method),
         endpoint: format!("/{}/{}", route_provider.as_str(), rest),
         status_code: status.as_u16(),
         started_at,
@@ -345,6 +355,7 @@ async fn handle_proxy(
         request_headers: captured_req_headers,
         response_headers: captured_resp_headers,
         request_body: captured_req_body,
+        submitted_usage,
         content_type,
         content_encoding,
     };
@@ -355,311 +366,11 @@ async fn handle_proxy(
         }
     });
 
-    let byte_stream = TeeStream::new(upstream_resp.bytes_stream(), tx);
+    let byte_stream = TeeStream::new(upstream_resp.bytes_stream(), observer, tx);
     let mut response = Response::new(Body::from_stream(byte_stream));
     *response.status_mut() = status;
     *response.headers_mut() = client_resp_headers;
     response
-}
-
-struct RealtimeSessionMeta {
-    caller: CallerContext,
-    trace_id: String,
-    span_id: String,
-    started_at: DateTime<Utc>,
-    timer: Instant,
-}
-
-struct RealtimeBridgeContext {
-    state: Arc<ReverseProxyState>,
-    meta: RealtimeSessionMeta,
-    model: String,
-    request_headers: HashMap<String, String>,
-}
-
-async fn handle_realtime_ws(
-    state: Arc<ReverseProxyState>,
-    parts: &mut http::request::Parts,
-    key: &crate::types::VirtualKeyRecord,
-    meta: RealtimeSessionMeta,
-) -> Response {
-    let Some(requested_model) = query_param(parts.uri.query(), "model") else {
-        return error_response(&GatewayError::BadRequest(
-            "realtime sessions require a ?model= query parameter".to_owned(),
-        ));
-    };
-    if let Err(err) = state
-        .policy
-        .evaluate_request(key, Provider::Openai, Some(&requested_model), 0)
-        .await
-    {
-        if matches!(
-            err,
-            GatewayError::BudgetExceeded(_) | GatewayError::RateLimited(_)
-        ) {
-            state
-                .telemetry
-                .record_budget_rejected(&meta.caller.caller, Provider::Openai, &err.to_string())
-                .await;
-        }
-        return error_response(&err);
-    }
-
-    let upstream_key = match resolve_upstream_key(&state.config, Provider::Openai) {
-        Ok(k) => k.to_owned(),
-        Err(err) => return error_response(&err),
-    };
-
-    let ws_upgrade = match WebSocketUpgrade::from_request_parts(parts, &state).await {
-        Ok(ws) => ws,
-        Err(rejection) => return rejection.into_response(),
-    };
-
-    let ws_url = build_ws_upstream_url(&state.config.upstream_urls.openai, parts.uri.query());
-    let mut upstream_req = match ws_url.as_str().into_client_request() {
-        Ok(r) => r,
-        Err(err) => {
-            return error_response(&GatewayError::Upstream(format!(
-                "invalid realtime ws url: {err}"
-            )));
-        }
-    };
-
-    if let Ok(auth_val) = HeaderValue::from_str(&format!("Bearer {upstream_key}")) {
-        upstream_req.headers_mut().insert("authorization", auth_val);
-    }
-    if let Some(beta) = parts.headers.get("openai-beta") {
-        upstream_req
-            .headers_mut()
-            .insert("openai-beta", beta.clone());
-    }
-    if let Some(proto) = parts.headers.get("sec-websocket-protocol") {
-        upstream_req
-            .headers_mut()
-            .insert("sec-websocket-protocol", proto.clone());
-    }
-
-    let (upstream_ws, _) = match tokio_tungstenite::connect_async(upstream_req).await {
-        Ok(conn) => conn,
-        Err(err) => {
-            return error_response(&GatewayError::Upstream(format!(
-                "realtime ws upstream connect failed: {err}"
-            )));
-        }
-    };
-
-    let captured_req_headers = sanitize_headers_for_capture(&parts.headers);
-    let bridge_ctx = RealtimeBridgeContext {
-        state,
-        meta,
-        model: requested_model,
-        request_headers: captured_req_headers,
-    };
-
-    ws_upgrade.on_upgrade(move |client_ws| async move {
-        bridge_realtime_websocket(client_ws, upstream_ws, bridge_ctx).await;
-    })
-}
-
-async fn bridge_realtime_websocket(
-    client_ws: WebSocket,
-    upstream_ws: tokio_tungstenite::WebSocketStream<
-        tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>,
-    >,
-    ctx: RealtimeBridgeContext,
-) {
-    let RealtimeBridgeContext {
-        state,
-        meta,
-        model,
-        request_headers,
-    } = ctx;
-    let RealtimeSessionMeta {
-        caller,
-        trace_id,
-        span_id,
-        started_at,
-        timer,
-    } = meta;
-    let (mut client_tx, mut client_rx) = client_ws.split();
-    let (mut upstream_tx, mut upstream_rx) = upstream_ws.split();
-
-    let mut total_usage = NormalizedUsage::default();
-    let mut response_model: Option<String> = None;
-
-    loop {
-        tokio::select! {
-            client_msg = client_rx.next() => {
-                match client_msg {
-                    Some(Ok(msg)) => {
-                        if let Some(t_msg) = axum_to_tungstenite(msg)
-                            && upstream_tx.send(t_msg).await.is_err()
-                        {
-                            break;
-                        }
-                    }
-                    _ => break,
-                }
-            }
-            upstream_msg = upstream_rx.next() => {
-                match upstream_msg {
-                    Some(Ok(msg)) => {
-                        if let TungsteniteMessage::Text(ref text) = msg
-                            && let Ok(val) = serde_json::from_str::<Value>(text.as_str())
-                        {
-                            if let Some(m) = val.pointer("/response/model").and_then(Value::as_str) {
-                                response_model = Some(m.to_owned());
-                            }
-                            if val.get("type").and_then(Value::as_str) == Some("response.done")
-                                && let Some(usage_val) = val.pointer("/response/usage")
-                            {
-                                let mut turn_usage = NormalizedUsage::default();
-                                merge_usage_json(&mut turn_usage, usage_val);
-                                accumulate_usage(&mut total_usage, &turn_usage);
-                            }
-                        }
-                        if let Some(a_msg) = tungstenite_to_axum(msg)
-                            && client_tx.send(a_msg).await.is_err()
-                        {
-                            break;
-                        }
-                    }
-                    _ => break,
-                }
-            }
-        }
-    }
-
-    let ended_at = Utc::now();
-    let duration_ms = u64::try_from(timer.elapsed().as_millis()).unwrap_or(u64::MAX);
-    let model_for_cost = response_model.as_deref().unwrap_or(&model);
-    let price = state
-        .catalog
-        .price_usage(model_for_cost, &total_usage, ended_at)
-        .or_else(|| state.catalog.price_usage(&model, &total_usage, ended_at));
-    record_api_turn(
-        state.store.as_ref(),
-        state.telemetry.as_ref(),
-        CapturedTurn {
-            trace_id,
-            span_id,
-            parent_span_id: caller.parent_span_id.clone(),
-            billing_mode: BillingMode::Api,
-            provider: Provider::Openai,
-            model,
-            response_model,
-            operation: "realtime".to_owned(),
-            endpoint: "/openai/v1/realtime".to_owned(),
-            caller,
-            status_code: 101,
-            duration_ms,
-            usage: total_usage,
-            catalog_cost_usd: price.map(|p| p.usd),
-            cost_basis: Some(price.map_or(CostBasis::Unknown, |p| p.basis)),
-            cost_basis_model: None,
-            request_headers,
-            response_headers: HashMap::new(),
-            request_body: Value::Null,
-            response_body: Value::Null,
-            started_at,
-            ended_at,
-        },
-    )
-    .await;
-}
-
-fn axum_to_tungstenite(msg: AxumWsMessage) -> Option<TungsteniteMessage> {
-    match msg {
-        AxumWsMessage::Text(t) => Some(TungsteniteMessage::Text(t.as_str().into())),
-        AxumWsMessage::Binary(b) => Some(TungsteniteMessage::Binary(b)),
-        AxumWsMessage::Ping(p) => Some(TungsteniteMessage::Ping(p)),
-        AxumWsMessage::Pong(p) => Some(TungsteniteMessage::Pong(p)),
-        AxumWsMessage::Close(_) => Some(TungsteniteMessage::Close(None)),
-    }
-}
-
-fn tungstenite_to_axum(msg: TungsteniteMessage) -> Option<AxumWsMessage> {
-    match msg {
-        TungsteniteMessage::Text(t) => Some(AxumWsMessage::Text(t.as_str().into())),
-        TungsteniteMessage::Binary(b) => Some(AxumWsMessage::Binary(b)),
-        TungsteniteMessage::Ping(p) => Some(AxumWsMessage::Ping(p)),
-        TungsteniteMessage::Pong(p) => Some(AxumWsMessage::Pong(p)),
-        TungsteniteMessage::Close(_) => Some(AxumWsMessage::Close(None)),
-        TungsteniteMessage::Frame(_) => None,
-    }
-}
-
-struct TeeCapture {
-    bytes: Vec<u8>,
-    truncated: bool,
-}
-
-struct TeeStream<S> {
-    inner: Pin<Box<S>>,
-    buf: Vec<u8>,
-    truncated: bool,
-    tx: Option<oneshot::Sender<TeeCapture>>,
-}
-
-impl<S> TeeStream<S> {
-    fn new(inner: S, tx: oneshot::Sender<TeeCapture>) -> Self {
-        Self {
-            inner: Box::pin(inner),
-            buf: Vec::new(),
-            truncated: false,
-            tx: Some(tx),
-        }
-    }
-
-    fn flush_capture(&mut self) {
-        if let Some(tx) = self.tx.take() {
-            let capture = TeeCapture {
-                bytes: std::mem::take(&mut self.buf),
-                truncated: self.truncated,
-            };
-            let _ = tx.send(capture);
-        }
-    }
-}
-
-impl<S> Drop for TeeStream<S> {
-    fn drop(&mut self) {
-        self.flush_capture();
-    }
-}
-
-impl<S> Stream for TeeStream<S>
-where
-    S: Stream<Item = Result<Bytes, reqwest::Error>>,
-{
-    type Item = Result<Bytes, std::io::Error>;
-
-    fn poll_next(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
-        match self.inner.as_mut().poll_next(cx) {
-            Poll::Pending => Poll::Pending,
-            Poll::Ready(Some(Ok(chunk))) => {
-                if self.buf.len() < MAX_TEE_BYTES {
-                    let remaining = MAX_TEE_BYTES - self.buf.len();
-                    let take_len = chunk.len().min(remaining);
-                    self.buf.extend_from_slice(&chunk[..take_len]);
-                    if take_len < chunk.len() {
-                        self.truncated = true;
-                    }
-                } else {
-                    self.truncated = true;
-                }
-                Poll::Ready(Some(Ok(chunk)))
-            }
-            Poll::Ready(Some(Err(err))) => {
-                self.flush_capture();
-                Poll::Ready(Some(Err(std::io::Error::other(err))))
-            }
-            Poll::Ready(None) => {
-                self.flush_capture();
-                Poll::Ready(None)
-            }
-        }
-    }
 }
 
 struct FinalizeContext {
@@ -671,7 +382,8 @@ struct FinalizeContext {
     span_id: String,
     provider: Provider,
     model: String,
-    operation: String,
+    operation: Operation,
+    runs_model: bool,
     endpoint: String,
     status_code: u16,
     started_at: DateTime<Utc>,
@@ -679,6 +391,7 @@ struct FinalizeContext {
     request_headers: HashMap<String, String>,
     response_headers: HashMap<String, String>,
     request_body: Value,
+    submitted_usage: NormalizedUsage,
     content_type: Option<String>,
     content_encoding: Option<String>,
 }
@@ -687,18 +400,26 @@ async fn finalize_http_turn(ctx: FinalizeContext, capture: TeeCapture) {
     let ended_at = Utc::now();
     let duration_ms = u64::try_from(ctx.timer.elapsed().as_millis()).unwrap_or(u64::MAX);
 
-    let decoded_bytes = decode_body_bytes(&capture.bytes, ctx.content_encoding.as_deref());
-    let (usage, response_model, response_body) = extract_usage_and_body(
-        &decoded_bytes,
-        ctx.content_type.as_deref(),
-        capture.truncated,
-    );
+    let response_body =
+        capture.archived_body(ctx.content_type.as_deref(), ctx.content_encoding.as_deref());
+    let mut usage = capture.facts.usage;
+    if usage.audio_duration_seconds.is_none() {
+        usage.audio_duration_seconds = ctx.submitted_usage.audio_duration_seconds;
+    }
+    usage.input_chars = ctx.submitted_usage.input_chars;
+    let response_model = capture.facts.model;
 
     let model_for_cost = response_model.as_deref().unwrap_or(&ctx.model);
     let price = ctx
         .catalog
         .price_usage(model_for_cost, &usage, ended_at)
         .or_else(|| ctx.catalog.price_usage(&ctx.model, &usage, ended_at));
+    let failed = ctx.status_code >= 400 && !usage.has_priceable_usage();
+    let unpriced_basis = if failed || !ctx.runs_model {
+        CostBasis::NotApplicable
+    } else {
+        CostBasis::Unknown
+    };
     record_api_turn(
         ctx.store.as_ref(),
         ctx.telemetry.as_ref(),
@@ -710,14 +431,17 @@ async fn finalize_http_turn(ctx: FinalizeContext, capture: TeeCapture) {
             provider: ctx.provider,
             model: ctx.model,
             response_model,
-            operation: ctx.operation,
+            operation: ctx.operation.as_str().to_owned(),
             endpoint: ctx.endpoint,
             caller: ctx.caller,
             status_code: ctx.status_code,
             duration_ms,
             usage,
+            ttft_ms: capture.facts.ttft_ms,
             catalog_cost_usd: price.map(|p| p.usd),
-            cost_basis: Some(price.map_or(CostBasis::Unknown, |p| p.basis)),
+            gross_catalog_cost_usd: None,
+            complimentary_discount_usd: 0.0,
+            cost_basis: Some(price.map_or(unpriced_basis, |p| p.basis)),
             cost_basis_model: None,
             request_headers: ctx.request_headers,
             response_headers: ctx.response_headers,
@@ -730,6 +454,31 @@ async fn finalize_http_turn(ctx: FinalizeContext, capture: TeeCapture) {
     .await;
 }
 
+/// Counts policy outcomes for one request.
+struct RejectionRecorder<'a> {
+    telemetry: &'a dyn TelemetrySink,
+    caller: &'a str,
+    provider: Provider,
+}
+
+impl RejectionRecorder<'_> {
+    async fn refuse(&self, rejection: PolicyRejection) -> Response {
+        if let Some(reason) = rejection.reason {
+            self.telemetry
+                .record_budget_rejected(self.caller, self.provider, reason)
+                .await;
+        }
+        error_response(&rejection.error)
+    }
+
+    fn note_soft_limits(&self, exceeded: &[BudgetPeriod]) {
+        for period in exceeded {
+            self.telemetry
+                .record_soft_limit_exceeded(self.caller, self.provider, *period);
+        }
+    }
+}
+
 async fn record_api_turn(
     store: &dyn GatewayStore,
     telemetry: &dyn TelemetrySink,
@@ -740,162 +489,6 @@ async fn record_api_turn(
         tracing::error!(error = %err, operation = %turn.operation, "failed to record spend event");
     }
     telemetry.record_turn(turn).await;
-}
-
-fn decode_body_bytes(raw: &[u8], content_encoding: Option<&str>) -> Vec<u8> {
-    let is_gzip = content_encoding.is_some_and(|enc| enc.to_ascii_lowercase().contains("gzip"));
-    if !is_gzip {
-        return raw.to_vec();
-    }
-
-    let mut decoder = GzDecoder::new(raw);
-    let mut out = Vec::new();
-    let mut buf = [0_u8; 8192];
-    loop {
-        match decoder.read(&mut buf) {
-            Ok(0) => break,
-            Ok(n) => {
-                let remaining = MAX_DECOMPRESSED_BYTES.saturating_sub(out.len());
-                if remaining == 0 {
-                    break;
-                }
-                let take = n.min(remaining);
-                out.extend_from_slice(&buf[..take]);
-                if take < n {
-                    break;
-                }
-            }
-            Err(_) => return raw.to_vec(),
-        }
-    }
-    out
-}
-
-/// Extract normalized usage, optional response model, and parsed response body from JSON or SSE bytes.
-pub fn extract_usage_and_body(
-    bytes: &[u8],
-    content_type: Option<&str>,
-    truncated: bool,
-) -> (NormalizedUsage, Option<String>, Value) {
-    let text = String::from_utf8_lossy(bytes);
-    let looks_like_sse = content_type
-        .is_some_and(|ct| ct.to_ascii_lowercase().contains("text/event-stream"))
-        || text.lines().any(|line| line.starts_with("data:"));
-
-    if looks_like_sse {
-        let mut usage = NormalizedUsage::default();
-        let mut response_model: Option<String> = None;
-        let mut events: Vec<Value> = Vec::new();
-
-        for line in text.lines() {
-            let trimmed = line.trim();
-            let Some(data) = trimmed.strip_prefix("data:") else {
-                continue;
-            };
-            let payload = data.trim();
-            if payload.is_empty() || payload == "[DONE]" {
-                continue;
-            }
-            let Ok(val) = serde_json::from_str::<Value>(payload) else {
-                continue;
-            };
-
-            if response_model.is_none() {
-                response_model = extract_model_name(&val);
-            }
-            extract_usage_from_value(&mut usage, &val);
-            if events.len() < 256 {
-                events.push(val);
-            }
-        }
-
-        finalize_total_tokens(&mut usage);
-        let body = json!({
-            "sse": true,
-            "truncated": truncated,
-            "events": events,
-        });
-        return (usage, response_model, body);
-    }
-
-    if let Ok(val) = serde_json::from_slice::<Value>(bytes) {
-        let mut usage = NormalizedUsage::default();
-        let response_model = extract_model_name(&val);
-        extract_usage_from_value(&mut usage, &val);
-        finalize_total_tokens(&mut usage);
-        return (usage, response_model, val);
-    }
-
-    (
-        NormalizedUsage::default(),
-        None,
-        json!({ "truncated": truncated, "raw_bytes": bytes.len() }),
-    )
-}
-
-fn extract_model_name(val: &Value) -> Option<String> {
-    val.get("model")
-        .and_then(Value::as_str)
-        .or_else(|| val.get("modelVersion").and_then(Value::as_str))
-        .or_else(|| val.pointer("/response/model").and_then(Value::as_str))
-        .or_else(|| val.pointer("/message/model").and_then(Value::as_str))
-        .map(ToOwned::to_owned)
-}
-
-fn parse_request_json(headers: &HeaderMap, bytes: &[u8]) -> (Option<Value>, Option<String>) {
-    if bytes.is_empty() {
-        return (None, None);
-    }
-    let ct_json = headers
-        .get("content-type")
-        .and_then(|v| v.to_str().ok())
-        .is_some_and(|ct| ct.to_ascii_lowercase().contains("json"));
-    let trimmed = bytes
-        .iter()
-        .copied()
-        .find(|b| !b.is_ascii_whitespace())
-        .is_some_and(|b| b == b'{');
-
-    if !ct_json && !trimmed {
-        return (None, None);
-    }
-
-    match serde_json::from_slice::<Value>(bytes) {
-        Ok(val) => {
-            let model = val
-                .get("model")
-                .and_then(Value::as_str)
-                .map(ToOwned::to_owned);
-            (Some(val), model)
-        }
-        Err(_) => (None, None),
-    }
-}
-
-fn rewrite_request_body_if_aliased(
-    original: &Bytes,
-    parsed_json: Option<&mut Value>,
-    alias_applied: bool,
-    resolved_model: Option<&str>,
-) -> Vec<u8> {
-    if !alias_applied {
-        return original.to_vec();
-    }
-    let Some(new_model) = resolved_model else {
-        return original.to_vec();
-    };
-    let Some(val) = parsed_json else {
-        return original.to_vec();
-    };
-    if let Some(obj) = val.as_object_mut()
-        && obj.contains_key("model")
-    {
-        obj.insert("model".to_owned(), Value::String(new_model.to_owned()));
-        if let Ok(encoded) = serde_json::to_vec(val) {
-            return encoded;
-        }
-    }
-    original.to_vec()
 }
 
 fn extract_google_path_model(rest: &str) -> Option<String> {
@@ -984,22 +577,6 @@ fn build_upstream_url(
     }
 
     Ok(url)
-}
-
-fn build_ws_upstream_url(base: &str, query: Option<&str>) -> String {
-    let base_trimmed = base.trim_end_matches('/');
-    let ws_base = if let Some(rest) = base_trimmed.strip_prefix("https://") {
-        format!("wss://{rest}")
-    } else if let Some(rest) = base_trimmed.strip_prefix("http://") {
-        format!("ws://{rest}")
-    } else {
-        base_trimmed.to_owned()
-    };
-
-    match query {
-        Some(q) if !q.is_empty() => format!("{ws_base}/v1/realtime?{q}"),
-        _ => format!("{ws_base}/v1/realtime"),
-    }
 }
 
 fn build_upstream_headers(
@@ -1127,35 +704,6 @@ fn header_value_str(headers: &HeaderMap, name: &str) -> Option<String> {
         .map(ToOwned::to_owned)
 }
 
-fn query_param(query: Option<&str>, key: &str) -> Option<String> {
-    let q = query?;
-    for pair in q.split('&') {
-        if let Some((k, v)) = pair.split_once('=')
-            && k == key
-            && !v.is_empty()
-        {
-            return Some(v.to_owned());
-        }
-    }
-    None
-}
-
-fn infer_operation(method: &Method, rest: &str) -> String {
-    if rest.contains("chat/completions") {
-        "chat.completions".to_owned()
-    } else if rest.contains("responses") {
-        "responses".to_owned()
-    } else if rest.contains("messages") {
-        "messages".to_owned()
-    } else if rest.contains("generateContent") || rest.contains("streamGenerateContent") {
-        "generateContent".to_owned()
-    } else if rest.contains("embeddings") {
-        "embeddings".to_owned()
-    } else {
-        method.as_str().to_ascii_lowercase()
-    }
-}
-
 fn random_hex_16() -> String {
     let s = Uuid::new_v4().simple().to_string();
     s[..16].to_owned()
@@ -1194,5 +742,9 @@ pub fn error_response(err: &GatewayError) -> Response {
 
 #[cfg(all(test, feature = "postgres-tests"))]
 mod batch_tests;
+#[cfg(test)]
+mod recording_tests;
+#[cfg(test)]
+mod test_support;
 #[cfg(test)]
 mod tests;

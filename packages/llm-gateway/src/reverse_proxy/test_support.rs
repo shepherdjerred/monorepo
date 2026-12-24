@@ -1,0 +1,208 @@
+//! A gateway on loopback in front of a mock upstream, with recorded telemetry and spend.
+
+use super::tests::{RecordingTelemetry, load_test_catalog, test_config};
+use super::*;
+use crate::auth::generate_virtual_key;
+use crate::config::UpstreamUrls;
+use crate::db::MemoryStore;
+use crate::types::{
+    BudgetPeriod, CreateVirtualKeyInput, KillSwitchScope, ModelAlias, SpendEventRecord,
+};
+use futures_util::StreamExt;
+use std::time::Duration;
+use tokio::net::TcpListener;
+use tokio_tungstenite::tungstenite::client::IntoClientRequest;
+
+type BoxError = Box<dyn std::error::Error>;
+
+pub(super) struct Gateway {
+    addr: std::net::SocketAddr,
+    key: String,
+    key_id: Uuid,
+    store: Arc<MemoryStore>,
+    telemetry: Arc<RecordingTelemetry>,
+    client: reqwest::Client,
+}
+
+impl Gateway {
+    pub(super) async fn start(upstream: Router) -> Result<Self, BoxError> {
+        Self::start_for_models(upstream, &[]).await
+    }
+
+    pub(super) async fn start_for_models(
+        upstream: Router,
+        models: &[&str],
+    ) -> Result<Self, BoxError> {
+        let upstream_addr = serve(upstream).await?;
+        let store = Arc::new(MemoryStore::new());
+        let (key, prefix, digest) = generate_virtual_key();
+        let record = store
+            .create_virtual_key(
+                CreateVirtualKeyInput {
+                    name: "recorder".to_owned(),
+                    workload: "ci".to_owned(),
+                    owner: "tests".to_owned(),
+                    allowed_providers: Vec::new(),
+                    allowed_models: models.iter().map(|m| (*m).to_owned()).collect(),
+                    rpm_limit: None,
+                    tpm_limit: None,
+                },
+                prefix,
+                digest,
+            )
+            .await?;
+        let base = format!("http://{upstream_addr}");
+        let mut config = test_config(base.clone());
+        config.upstream_urls = UpstreamUrls {
+            openai: base.clone(),
+            anthropic: base.clone(),
+            google: base.clone(),
+            groq: base,
+        };
+        let telemetry = Arc::new(RecordingTelemetry::default());
+        let addr = serve(router(Arc::new(ReverseProxyState::new(
+            Arc::new(config),
+            store.clone(),
+            Arc::new(PolicyEngine::new(store.clone())),
+            Arc::new(load_test_catalog()?),
+            telemetry.clone(),
+        )?)))
+        .await?;
+        Ok(Self {
+            addr,
+            key,
+            key_id: record.id,
+            store,
+            telemetry,
+            client: reqwest::Client::new(),
+        })
+    }
+
+    pub(super) async fn post(
+        &self,
+        path: &str,
+        content_type: &str,
+        body: Vec<u8>,
+    ) -> Result<reqwest::Response, BoxError> {
+        Ok(self
+            .client
+            .post(format!("http://{}{path}", self.addr))
+            .header("authorization", format!("Bearer {}", self.key))
+            .header("content-type", content_type)
+            .body(body)
+            .send()
+            .await?)
+    }
+
+    pub(super) async fn post_json(&self, path: &str, body: &Value) -> Result<String, BoxError> {
+        let resp = self
+            .post(path, "application/json", serde_json::to_vec(body)?)
+            .await?;
+        Ok(resp.text().await?)
+    }
+
+    pub(super) async fn get(&self, path: &str) -> Result<String, BoxError> {
+        let resp = self
+            .client
+            .get(format!("http://{}{path}", self.addr))
+            .header("authorization", format!("Bearer {}", self.key))
+            .send()
+            .await?;
+        Ok(resp.text().await?)
+    }
+
+    pub(super) async fn realtime_first_text(&self, query: &str) -> Result<String, BoxError> {
+        let mut req =
+            format!("ws://{}/openai/v1/realtime{query}", self.addr).into_client_request()?;
+        req.headers_mut().insert(
+            "authorization",
+            HeaderValue::from_str(&format!("Bearer {}", self.key))?,
+        );
+        let (mut ws, _) = tokio_tungstenite::connect_async(req).await?;
+        let text = ws.next().await.ok_or("no realtime frame")??.into_text()?;
+        let _ = ws.close(None).await;
+        Ok(text.as_str().to_owned())
+    }
+
+    /// Wait for the next recorded turn and take it.
+    pub(super) async fn turn(&self) -> Result<CapturedTurn, BoxError> {
+        for _ in 0..200 {
+            if let Some(turn) = self.telemetry.turns.lock().await.pop() {
+                return Ok(turn);
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        Err("no turn was recorded".into())
+    }
+
+    /// Wait for the latest spend event.
+    pub(super) async fn spend(&self) -> Result<SpendEventRecord, BoxError> {
+        for _ in 0..200 {
+            if let Some(event) = self.store.state.read().await.spend_events.last().cloned() {
+                return Ok(event);
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        Err("no spend event was recorded".into())
+    }
+
+    pub(super) async fn alias(&self, alias: &str, model: &str) -> Result<(), GatewayError> {
+        self.alias_to(alias, Provider::Openai, model).await
+    }
+
+    pub(super) async fn alias_to(
+        &self,
+        alias: &str,
+        provider: Provider,
+        model: &str,
+    ) -> Result<(), GatewayError> {
+        self.store
+            .upsert_alias(ModelAlias {
+                alias: alias.to_owned(),
+                target_provider: provider.into(),
+                target_model: model.to_owned(),
+                fallback_provider: None,
+                fallback_model: None,
+                enabled: true,
+                updated_at: Utc::now(),
+            })
+            .await?;
+        Ok(())
+    }
+
+    pub(super) async fn kill_model(&self, model: &str) -> Result<(), GatewayError> {
+        self.store
+            .upsert_kill_switch(
+                KillSwitchScope::Model,
+                model.to_owned(),
+                "test".to_owned(),
+                true,
+            )
+            .await?;
+        Ok(())
+    }
+
+    pub(super) async fn set_daily_budget(&self, limit_usd: f64) -> Result<(), GatewayError> {
+        self.store
+            .upsert_budget(self.key_id, BudgetPeriod::Daily, None, limit_usd)
+            .await?;
+        Ok(())
+    }
+
+    pub(super) async fn rejection_reasons(&self) -> Vec<&'static str> {
+        let rejections = self.telemetry.rejections.lock().await;
+        rejections
+            .iter()
+            .map(|(_, _, reason)| reason.as_str())
+            .collect()
+    }
+}
+
+async fn serve(app: Router) -> Result<std::net::SocketAddr, BoxError> {
+    let listener = TcpListener::bind("127.0.0.1:0").await?;
+    let addr = listener.local_addr()?;
+    tokio::spawn(async move {
+        let _ = axum::serve(listener, app).await;
+    });
+    Ok(addr)
+}

@@ -37,6 +37,7 @@ impl PolicyEngine {
         }
         self.check_budgets(key).await?;
         self.check_and_record_rate_limit(key, estimated_tokens)
-            .await
+            .await?;
+        Ok(())
     }
 }

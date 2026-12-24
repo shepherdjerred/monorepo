@@ -1,5 +1,8 @@
 use super::*;
-use crate::types::{BillingMode, NormalizedUsage};
+use crate::types::{BillingMode, NormalizedUsage, SpendEventDetails};
+
+#[cfg(feature = "postgres-tests")]
+mod spend_details;
 
 #[tokio::test]
 async fn memory_store_virtual_keys_budgets_spend_and_aliases() -> Result<(), GatewayError> {
@@ -61,6 +64,7 @@ async fn memory_store_virtual_keys_budgets_spend_and_aliases() -> Result<(), Gat
             agent_key: None,
             session_id: None,
             trace_id: None,
+            details: SpendEventDetails::default(),
         })
         .await?;
 

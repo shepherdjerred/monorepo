@@ -8,8 +8,10 @@ use thiserror::Error;
 use uuid::Uuid;
 
 mod recorded_provider;
+mod rejection;
 mod store;
 pub use recorded_provider::{RecordedProvider, RetiredProvider};
+pub use rejection::{PolicyRejection, RejectionReason};
 pub use store::{GatewayStore, SpendLedger, TelemetrySink, TraceImportOutcome};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -112,6 +114,15 @@ pub struct NormalizedUsage {
     /// Audio output tokens (a subset of `output_tokens`), billed at the audio output rate.
     #[serde(default)]
     pub audio_output_tokens: u64,
+    /// Seconds of audio transcribed. `None` when neither the response nor the upload states it.
+    #[serde(default)]
+    pub audio_duration_seconds: Option<f64>,
+    /// Characters of text submitted for speech synthesis.
+    #[serde(default)]
+    pub input_chars: u64,
+    /// Images generated.
+    #[serde(default)]
+    pub image_count: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -188,7 +199,15 @@ pub struct CapturedTurn {
     pub status_code: u16,
     pub duration_ms: u64,
     pub usage: NormalizedUsage,
+    /// Time from the request to the first streamed output. `None` for a response sent whole.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ttft_ms: Option<u64>,
     pub catalog_cost_usd: Option<f64>,
+    /// Catalog cost before a complimentary service tier's discount.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gross_catalog_cost_usd: Option<f64>,
+    #[serde(default)]
+    pub complimentary_discount_usd: f64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cost_basis: Option<CostBasis>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -280,6 +299,21 @@ pub struct SpendEventRecord {
     pub agent_key: Option<String>,
     pub session_id: Option<String>,
     pub trace_id: Option<String>,
+    #[serde(flatten)]
+    pub details: SpendEventDetails,
+}
+
+/// Spend event fields that only a proxied turn knows.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SpendEventDetails {
+    pub response_model: Option<String>,
+    pub ttft_ms: Option<u64>,
+    /// The model whose rate priced the turn, when it is not the event's own model.
+    pub cost_basis_model: Option<String>,
+    /// Catalog cost before a complimentary service tier's discount.
+    pub gross_catalog_cost_usd: Option<f64>,
+    pub complimentary_discount_usd: f64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

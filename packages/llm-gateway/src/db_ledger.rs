@@ -30,9 +30,14 @@ macro_rules! insert_spend_event_sql {
          (id, virtual_key_id, caller, host, billing_mode, provider, model, \
           input_tokens, cached_input_tokens, cache_read_tokens, cache_write_tokens, \
           output_tokens, reasoning_tokens, cost_usd, status_code, duration_ms, created_at, \
-          launch_id, hc_terminal, agent_key, session_id, trace_id, cost_basis) \
+          launch_id, hc_terminal, agent_key, session_id, trace_id, cost_basis, \
+          response_model, service_tier, ttft_ms, cache_write_5m_tokens, cache_write_1h_tokens, \
+          audio_input_tokens, cached_audio_input_tokens, audio_output_tokens, \
+          audio_duration_seconds, web_search_requests, cost_basis_model, \
+          gross_catalog_cost_usd, complimentary_discount_usd) \
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, \
-                 $18, $19, $20, $21, $22, $23)"
+                 $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, \
+                 $33, $34, $35, $36)"
     };
 }
 
@@ -74,6 +79,19 @@ pub(crate) fn insert_spend_event<'q>(
         .bind(event.session_id.clone())
         .bind(event.trace_id.clone())
         .bind(event.cost_basis.map(CostBasis::as_str))
+        .bind(event.details.response_model.clone())
+        .bind(event.usage.service_tier.clone())
+        .bind(event.details.ttft_ms.map(u64_to_i64))
+        .bind(u64_to_i64(event.usage.cache_write_5m_tokens))
+        .bind(u64_to_i64(event.usage.cache_write_1h_tokens))
+        .bind(u64_to_i64(event.usage.audio_input_tokens))
+        .bind(u64_to_i64(event.usage.cached_audio_input_tokens))
+        .bind(u64_to_i64(event.usage.audio_output_tokens))
+        .bind(event.usage.audio_duration_seconds)
+        .bind(i32::try_from(event.usage.web_search_requests).unwrap_or(i32::MAX))
+        .bind(event.details.cost_basis_model.clone())
+        .bind(event.details.gross_catalog_cost_usd)
+        .bind(event.details.complimentary_discount_usd)
 }
 
 macro_rules! insert_trace_archive_sql {

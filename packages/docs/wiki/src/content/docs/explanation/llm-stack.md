@@ -248,10 +248,11 @@ talking to `llm-gateway`'s admin API, Tempo, and `s3://llm-archive`:
 
 Prometheus metrics use strictly bounded labels (`provider`, `model`,
 `billing_mode`, `caller`, `status`, `token_type`, `host`, `window_id`,
-`reason`). Trace IDs, session IDs, user IDs, prompts, and responses never
+`reason`, `period`). `model` and `caller` each keep 256 distinct values per
+process and report the rest as `other`. Trace IDs, session IDs, user IDs, prompts, and responses never
 become labels.
 
-`llm-gateway` exposes seven families on `/metrics`
+`llm-gateway` exposes these families on `/metrics`
 (`packages/llm-gateway/src/metrics.rs`):
 
 - `gateway_llm_requests_total`
@@ -260,7 +261,14 @@ become labels.
 - `gateway_llm_cost_usd_total`
 - `gateway_subscription_quota_used_ratio`
 - `gateway_subscription_quota_reset_timestamp_seconds`
-- `gateway_budget_rejected_total`
+- `gateway_budget_rejected_total` — `reason` is `budget_daily`,
+  `budget_weekly`, `budget_monthly`, `rpm_limit`, `tpm_limit`, `kill_switch`,
+  `provider_denied`, `model_denied`, or `key_disabled`
+- `gateway_budget_soft_limit_exceeded_total`
+- `gateway_llm_ttft_seconds` — streamed responses only
+- `gateway_llm_unpriced_requests_total` — requests that should have a cost and
+  have none
+- `gateway_antigravity_quota_responses_total`
 
 Runtime and native SDK callers also expose `llm_requests_total`,
 `llm_request_duration_seconds`, and `llm_tokens_total`. Cash spend is tracked
