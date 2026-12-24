@@ -27,6 +27,13 @@ Vitest workspaces split by file name: the `ci` step adds
 positional substring `.integration.test.ts`. The standardization check accepts
 a test file when any step in either tier selects it.
 
+## Type tests
+
+A `*.test-d.ts` file holds compile-time assertions (`expectTypeOf`,
+`// @ts-expect-error`) and belongs to neither tier: nothing runs it, and the
+`typecheck` task checks it. `check-test-standardization` fails on one that no
+tsconfig used by a workspace `typecheck` script includes.
+
 ## Workspaces with extended steps
 
 | Workspace                              | `ci` steps                                              | `extended` steps                  | Runtime the extended steps start                          |
