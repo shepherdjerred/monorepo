@@ -91,7 +91,14 @@ async fn keys_are_edited_rotated_and_deleted_without_exposing_hashes() -> TestRe
         .await?;
     assert!(admin.authenticates(&created["plaintext_key"]).await?);
     assert!(admin.authenticates(&second["plaintext_key"]).await?);
+    // Rotating with a grace period again ends the first secret and keeps the second.
+    let (_, newer) = admin
+        .send("POST", &rotate, json!({"grace_seconds": 60}))
+        .await?;
+    assert!(!admin.authenticates(&created["plaintext_key"]).await?);
+    assert!(admin.authenticates(&second["plaintext_key"]).await?);
     let (_, third) = admin.send("POST", &rotate, Value::Null).await?;
+    assert!(!admin.authenticates(&newer["plaintext_key"]).await?);
     assert!(!admin.authenticates(&second["plaintext_key"]).await?);
     assert!(admin.authenticates(&third["plaintext_key"]).await?);
     let (status, _) = admin
