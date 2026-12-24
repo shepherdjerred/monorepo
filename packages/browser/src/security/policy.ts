@@ -1,0 +1,193 @@
+import type { ScopeName } from "#contract/schemas.ts";
+
+export type BrowserCapability =
+  | "browse"
+  | "evaluate"
+  | "networkIntercept"
+  | "addInitScript"
+  | "cookies"
+  | "download"
+  | "upload"
+  | "clipboard"
+  | "fileScheme"
+  | "admin"
+  | "heartbeat";
+
+export type ScopePolicy = {
+  readonly capabilities: ReadonlySet<BrowserCapability>;
+  readonly allowedProfilePatterns: readonly RegExp[];
+};
+
+const ALL_PROFILES = [/.*/u] as const;
+
+export const SCOPE_POLICIES: Readonly<Record<ScopeName, ScopePolicy>> = {
+  local: {
+    capabilities: new Set<BrowserCapability>([
+      "browse",
+      "evaluate",
+      "networkIntercept",
+      "addInitScript",
+      "admin",
+      "heartbeat",
+    ]),
+    allowedProfilePatterns: ALL_PROFILES,
+  },
+  streambot: {
+    capabilities: new Set<BrowserCapability>(["browse", "networkIntercept"]),
+    allowedProfilePatterns: [/^streambot(?:-[a-z0-9-]+)?$/iu],
+  },
+  temporal: {
+    capabilities: new Set<BrowserCapability>([
+      "browse",
+      "evaluate",
+      "addInitScript",
+    ]),
+    allowedProfilePatterns: [
+      /^reddit-[\w.-]+$/iu,
+      /^builtbybit(?:-[\w.-]+)?$/iu,
+      /^promotion(?:-[\w.-]+)?$/iu,
+      /^default$/iu,
+    ],
+  },
+  media: {
+    capabilities: new Set<BrowserCapability>(["browse", "evaluate"]),
+    allowedProfilePatterns: [/^subhd(?:-[\w.-]+)?$/iu],
+  },
+  bazarr: {
+    capabilities: new Set<BrowserCapability>(["browse", "evaluate"]),
+    allowedProfilePatterns: [/^subhd(?:-[\w.-]+)?$/iu],
+  },
+  hub: {
+    capabilities: new Set<BrowserCapability>(["admin"]),
+    allowedProfilePatterns: ALL_PROFILES,
+  },
+  device: {
+    capabilities: new Set<BrowserCapability>(["heartbeat"]),
+    allowedProfilePatterns: [],
+  },
+};
+
+export class BrowserPolicyError extends Error {
+  constructor(
+    readonly code: "FORBIDDEN" | "BAD_REQUEST",
+    message: string,
+  ) {
+    super(message);
+    this.name = "BrowserPolicyError";
+  }
+}
+
+export function assertScopeCapability(
+  scope: ScopeName,
+  capability: BrowserCapability,
+  overrides?: Readonly<Partial<Record<BrowserCapability, boolean>>>,
+): void {
+  if (overrides?.[capability] === false) {
+    throw new BrowserPolicyError(
+      "FORBIDDEN",
+      `Capability "${capability}" is disabled by server policy`,
+    );
+  }
+  const policy = SCOPE_POLICIES[scope];
+  if (!policy.capabilities.has(capability)) {
+    throw new BrowserPolicyError(
+      "FORBIDDEN",
+      `Scope "${scope}" is not permitted to use capability "${capability}"`,
+    );
+  }
+}
+
+export function assertAllowedProfile(
+  scope: ScopeName,
+  profileName: string,
+): void {
+  const policy = SCOPE_POLICIES[scope];
+  const allowed = policy.allowedProfilePatterns.some((pattern) =>
+    pattern.test(profileName),
+  );
+  if (!allowed) {
+    throw new BrowserPolicyError(
+      "FORBIDDEN",
+      `Scope "${scope}" cannot access profile "${profileName}"`,
+    );
+  }
+}
+
+export type NavigationPolicy = {
+  readonly allowedDomains: readonly string[];
+  readonly allowFileScheme: boolean;
+};
+
+export const DEFAULT_NAVIGATION_POLICY: NavigationPolicy = {
+  allowedDomains: ["*"],
+  allowFileScheme: false,
+};
+
+function domainMatches(hostname: string, pattern: string): boolean {
+  const normalizedHost = hostname.toLowerCase();
+  const normalizedPattern = pattern.trim().toLowerCase();
+  if (normalizedPattern === "*") return true;
+  if (normalizedPattern.startsWith("*.")) {
+    const suffix = normalizedPattern.slice(2);
+    return normalizedHost === suffix || normalizedHost.endsWith(`.${suffix}`);
+  }
+  return normalizedHost === normalizedPattern;
+}
+
+export function assertAllowedNavigationUrl(
+  rawUrl: string,
+  policy: NavigationPolicy = DEFAULT_NAVIGATION_POLICY,
+): URL {
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    throw new BrowserPolicyError("BAD_REQUEST", `Invalid URL: "${rawUrl}"`);
+  }
+  const protocol = parsed.protocol.toLowerCase();
+  if (protocol === "file:") {
+    if (!policy.allowFileScheme) {
+      throw new BrowserPolicyError(
+        "FORBIDDEN",
+        "file:// navigation is disabled by browser security policy",
+      );
+    }
+    return parsed;
+  }
+  if (protocol !== "http:" && protocol !== "https:") {
+    throw new BrowserPolicyError(
+      "FORBIDDEN",
+      `Blocked navigation protocol "${parsed.protocol}"`,
+    );
+  }
+  const allowed = policy.allowedDomains.some((pattern) =>
+    domainMatches(parsed.hostname, pattern),
+  );
+  if (!allowed) {
+    throw new BrowserPolicyError(
+      "FORBIDDEN",
+      `Domain "${parsed.hostname}" is not in allowedDomains`,
+    );
+  }
+  return parsed;
+}
+
+const SENSITIVE_QUERY_KEYS =
+  /token|secret|key|auth|password|pass|sig|code|session|cookie|credential/iu;
+
+/** Removes embedded credentials and redacts sensitive query values before logs/Hub. */
+export function sanitizeUrl(rawUrl: string): string {
+  try {
+    const parsed = new URL(rawUrl);
+    parsed.username = "";
+    parsed.password = "";
+    for (const [key] of parsed.searchParams) {
+      if (SENSITIVE_QUERY_KEYS.test(key)) {
+        parsed.searchParams.set(key, "[redacted]");
+      }
+    }
+    return parsed.toString();
+  } catch {
+    return rawUrl.slice(0, 200);
+  }
+}

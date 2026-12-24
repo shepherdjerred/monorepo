@@ -1,12 +1,12 @@
 #!/usr/bin/env bun
 // Receive-side WebRTC ruler for the Discord viewer (2026-08-03 latency plan).
 //
-// Polls RTCInboundRtpStreamStats from a PinchTab-driven Discord web-client tab
-// that is watching the Go-Live stream, giving direct viewer-side numbers
-// (jitterBufferDelay, freezeCount, packetsLost, …) that no server-side metric
-// can see. Replaces the ~330ms screenshot-quantized glass sampling for the
-// Discord leg and attributes display freezes (client jitter buffer vs network
-// vs renderer).
+// Polls RTCInboundRtpStreamStats from a first-party browser-driven Discord
+// web-client tab (`toolkit browser`) that is watching the Go-Live stream,
+// giving direct viewer-side numbers (jitterBufferDelay, freezeCount,
+// packetsLost, …) that no server-side metric can see. Replaces the ~330ms
+// screenshot-quantized glass sampling for the Discord leg and attributes
+// display freezes (client jitter buffer vs network vs renderer).
 //
 // Discord does not expose its RTCPeerConnection, so the script first installs
 // a constructor hook that records every PC the page creates. The hook only
@@ -16,10 +16,10 @@
 //
 // Usage:
 //   bun run scripts/e2e-viewer-stats.ts --tab <tabId> [--duration 120]
-//     [--interval-ms 250] [--out /path/report.json] [--pinchtab http://localhost:9867]
+//     [--interval-ms 250] [--out /path/report.json] [--browser-url <http-url>]
 //     [--reload]
-// Token: PINCHTAB_TOKEN env, else .server.token from the standard PinchTab
-// config files.
+// Default transport: local AF_UNIX socket (~/.toolkit/browser/daemon.sock).
+import os from "node:os";
 import path from "node:path";
 import { z } from "zod";
 
@@ -58,42 +58,35 @@ const TAB = requiredArg("--tab");
 const DURATION_S = positiveFiniteArg("--duration", 120);
 const INTERVAL_MS = positiveFiniteArg("--interval-ms", 250);
 const OUT = argValue("--out") ?? `viewer-stats-${String(Date.now())}.json`;
-const BASE = argValue("--pinchtab") ?? "http://localhost:9867";
+const BROWSER_URL = argValue("--browser-url") ?? Bun.env["BROWSER_URL"]?.trim();
+const BROWSER_TOKEN = Bun.env["BROWSER_TOKEN"]?.trim();
+const SOCKET_PATH = path.join(
+  Bun.env["TOOLKIT_BROWSER_DIR"] ??
+    path.join(os.homedir(), ".toolkit", "browser"),
+  "daemon.sock",
+);
 const RELOAD = process.argv.includes("--reload");
 
-async function pinchtabToken(): Promise<string> {
-  const fromEnv = Bun.env["PINCHTAB_TOKEN"];
-  if (fromEnv !== undefined && fromEnv !== "") return fromEnv;
-  const home = Bun.env["HOME"];
-  if (home === undefined) throw new Error("HOME is not set");
-  const candidates = [
-    path.join(home, "Library/Application Support/pinchtab/config.json"),
-    path.join(home, ".pinchtab/config.json"),
-  ];
-  for (const file of candidates) {
-    const f = Bun.file(file);
-    if (!(await f.exists())) continue;
-    const parsed = z
-      .object({ server: z.object({ token: z.string().min(1) }) })
-      .safeParse(JSON.parse(await f.text()));
-    if (parsed.success) return parsed.data.server.token;
-  }
-  throw new Error(
-    "no PinchTab token: set PINCHTAB_TOKEN or provide a config file",
-  );
-}
-
-const TOKEN = await pinchtabToken();
-
 async function evaluate(expression: string): Promise<unknown> {
-  const res = await fetch(`${BASE}/tabs/${TAB}/evaluate`, {
+  const isRemote = BROWSER_URL !== undefined && BROWSER_URL.length > 0;
+  const endpoint = isRemote
+    ? `${BROWSER_URL.replace(/\/$/u, "")}/v1/tabs/${encodeURIComponent(TAB)}/evaluate`
+    : `http://daemon/v1/tabs/${encodeURIComponent(TAB)}/evaluate`;
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+  };
+  if (isRemote && BROWSER_TOKEN !== undefined && BROWSER_TOKEN.length > 0) {
+    headers["Authorization"] = `Bearer ${BROWSER_TOKEN}`;
+  }
+  const init: RequestInit & { unix?: string } = {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${TOKEN}`,
-    },
+    headers,
     body: JSON.stringify({ expression }),
-  });
+  };
+  if (!isRemote) {
+    init.unix = SOCKET_PATH;
+  }
+  const res = await fetch(endpoint, init);
   if (!res.ok) {
     throw new Error(`evaluate failed: ${String(res.status)}`);
   }

@@ -1,0 +1,14 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["@types/bun"],
+    "noEmit": true
+  },
+  "include": [
+    "src/**/*",
+    "test/**/*",
+    "architecture.config.ts",
+    "oxlint.config.ts"
+  ],
+  "exclude": ["node_modules", "dist"]
+}

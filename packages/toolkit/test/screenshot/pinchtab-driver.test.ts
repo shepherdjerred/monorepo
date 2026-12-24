@@ -17,8 +17,8 @@ import {
   windowsScheduledTaskStartArgv,
 } from "#lib/pinchtab-cli/daemon.ts";
 import { resolvePinchtabConnection } from "#lib/pinchtab-cli/http.ts";
+import { assertAuthRouteReachable } from "#lib/screenshot/auth-flow.ts";
 import {
-  assertAuthRouteReachable,
   captureScreenshot,
   type PinchtabDriverClient,
 } from "#lib/screenshot/pinchtab-driver.ts";

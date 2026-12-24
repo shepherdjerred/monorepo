@@ -9,6 +9,7 @@ export const TOOLKIT_BUILD_INPUT_PATHS = [
   "packages/llm-models",
   "packages/unix-socket-daemon",
   "packages/mc-harness",
+  "packages/browser",
 ] as const;
 
 export type ToolkitBuildStamp = {

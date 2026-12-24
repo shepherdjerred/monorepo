@@ -1,0 +1,150 @@
+import type {
+  ConsoleEntry,
+  EmulationInput,
+  EvaluateInput,
+  EvaluateResult,
+  IdpiBlockMode,
+  NetworkEntry,
+  NetworkFilter,
+  PageErrorEntry,
+  WaitInput,
+} from "#contract/schemas.ts";
+import { truncateSnapshotText } from "#engine/snapshot.ts";
+import { applyIdpiGuard } from "#security/idpi.ts";
+import { activeTarget } from "./tab-actions.ts";
+import { BrowserIdpiBlockedError, type ManagedTab } from "./types.ts";
+
+export async function waitOnTab(
+  tab: ManagedTab,
+  input: WaitInput,
+): Promise<{ ok: boolean }> {
+  if (input.loadState !== undefined) {
+    await tab.page.waitForLoadState(input.loadState, {
+      timeout: input.timeoutMs,
+    });
+  }
+  if (input.selector !== undefined) {
+    await activeTarget(tab)
+      .locator(input.selector)
+      .first()
+      .waitFor({ state: "visible", timeout: input.timeoutMs });
+  }
+  return { ok: true };
+}
+
+export async function readTabText(options: {
+  readonly tab: ManagedTab;
+  readonly maxChars: number;
+  readonly idpiMode: IdpiBlockMode;
+  readonly extraTrustedDomains: readonly string[];
+  readonly onBlocked: (url: string, reason: string) => void;
+}): Promise<{
+  text: string;
+  url: string;
+  untrustedContent: boolean;
+  boundaryNonce: string;
+  truncated: boolean;
+}> {
+  const target = activeTarget(options.tab);
+  const raw =
+    (await target.locator("body").textContent({ timeout: 15_000 })) ?? "";
+  const truncated = truncateSnapshotText(raw.trim(), options.maxChars);
+  const guarded = applyIdpiGuard({
+    content: truncated.text,
+    url: target.url(),
+    tabId: options.tab.id,
+    mode: options.idpiMode,
+    extraTrustedDomains: options.extraTrustedDomains,
+  });
+  if (guarded.blocked) {
+    const reason = guarded.blockReason ?? "snapshot blocked by IDPI scanner";
+    options.onBlocked(target.url(), reason);
+    throw new BrowserIdpiBlockedError(reason);
+  }
+  return {
+    text: guarded.wrappedContent,
+    url: target.url(),
+    untrustedContent: guarded.untrustedContent,
+    boundaryNonce: guarded.boundaryNonce,
+    truncated: truncated.truncated,
+  };
+}
+
+export async function evaluateOnTab(options: {
+  readonly tab: ManagedTab;
+  readonly input: EvaluateInput;
+  readonly idpiMode: IdpiBlockMode;
+  readonly extraTrustedDomains: readonly string[];
+}): Promise<EvaluateResult> {
+  const target = activeTarget(options.tab);
+  const result: unknown = await target.evaluate(
+    `(async () => (${options.input.expression}))()`,
+  );
+  const guarded = applyIdpiGuard({
+    content: "",
+    url: target.url(),
+    tabId: options.tab.id,
+    mode: options.idpiMode,
+    extraTrustedDomains: options.extraTrustedDomains,
+  });
+  return {
+    tabId: options.tab.id,
+    result,
+    untrustedContent: guarded.untrustedContent,
+  };
+}
+
+export function filterTabNetwork(
+  tab: ManagedTab,
+  input: NetworkFilter,
+): NetworkEntry[] {
+  const filtered = tab.networkLog.filter((entry) => {
+    if (
+      input.urlContains !== undefined &&
+      !entry.url.toLowerCase().includes(input.urlContains.toLowerCase())
+    ) {
+      return false;
+    }
+    if (
+      input.method !== undefined &&
+      entry.method.toUpperCase() !== input.method.toUpperCase()
+    ) {
+      return false;
+    }
+    return input.status === undefined || entry.status === input.status;
+  });
+  const sliced = filtered.slice(-input.limit);
+  if (input.clear) tab.networkLog.length = 0;
+  return sliced;
+}
+
+export function readTabConsole(
+  tab: ManagedTab,
+  clear: boolean,
+): ConsoleEntry[] {
+  const out = [...tab.consoleLog];
+  if (clear) tab.consoleLog.length = 0;
+  return out;
+}
+
+export function readTabErrors(
+  tab: ManagedTab,
+  clear: boolean,
+): PageErrorEntry[] {
+  const out = [...tab.pageErrors];
+  if (clear) tab.pageErrors.length = 0;
+  return out;
+}
+
+export async function applyTabEmulation(
+  tab: ManagedTab,
+  input: EmulationInput,
+): Promise<{ ok: boolean }> {
+  if (input.viewport !== undefined) {
+    await tab.page.setViewportSize(input.viewport);
+  }
+  if (input.colorScheme !== undefined) {
+    await tab.page.emulateMedia({ colorScheme: input.colorScheme });
+  }
+  return { ok: true };
+}

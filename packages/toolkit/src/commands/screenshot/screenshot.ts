@@ -9,10 +9,8 @@ import nodePath from "node:path";
 import { resolvePackage } from "#lib/screenshot/catalog.ts";
 import { ensureDevServer } from "#lib/screenshot/dev-server.ts";
 import { attachSignalCleanups } from "#lib/screenshot/lifecycle.ts";
-import {
-  assertAuthRouteReachable,
-  captureScreenshot,
-} from "#lib/screenshot/pinchtab-driver.ts";
+import { assertAuthRouteReachable } from "#lib/screenshot/auth-flow.ts";
+import { captureScreenshot } from "#lib/screenshot/browser-driver.ts";
 import type { AuthFlow } from "#lib/screenshot/types.ts";
 
 export type ScreenshotCommandOptions = {

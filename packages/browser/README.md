@@ -1,0 +1,30 @@
+# @shepherdjerred/browser
+
+First-party browser automation daemon, Kubernetes service, and typed client
+replacing PinchTab across macOS, Windows, Linux, and the homelab cluster.
+
+## Architecture
+
+- **2-tier Chromium pool (`patchright-core`):**
+  - **Ephemeral context pool:** one shared Chrome for Testing process hosting
+    isolated Playwright `BrowserContext`s (cookies, storage, viewport, theme) so
+    10+ concurrent local agents do not multiply Chrome processes or collide on
+    auth state.
+  - **Persistent / stealth profiles:** lazy `launchPersistentContext` instances
+    for named profiles (`streambot`, `subhd`, `reddit-*`, `discord-smoke`,
+    `public`), loading unpacked `uBlock Origin Lite` and `AntiCaptcha` from
+    `extensions.json`.
+- **Transport:** local workstations speak HTTP/tRPC over a mode-`0600` AF_UNIX
+  socket (`@shepherdjerred/unix-socket-daemon`); Kubernetes runs Hono + tRPC
+  plus a minimal REST shim (`/v1/*`) for Python callers (`bazarr/subhd.py`).
+- **Token efficiency:** native Playwright `ariaSnapshot({ mode: "ai" })` refs
+  (`e1..eN`), incremental `--diff` snapshots, scoping, and size caps.
+- **Security:** origin-aware IDPI wrapping/scanning, per-client capability
+  scopes, dedicated automation browser binary (never touches personal Chrome),
+  and in-cluster `iptables` public-HTTPS egress firewall.
+
+## Commands
+
+```bash
+bunx turbo run build typecheck test lint --filter=@shepherdjerred/browser
+```

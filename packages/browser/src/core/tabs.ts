@@ -1,0 +1,236 @@
+import { randomUUID } from "node:crypto";
+import type { Page } from "patchright-core";
+import type {
+  NavigateInput,
+  OpenTabInput,
+  ScopeName,
+  TabInfo,
+} from "#contract/schemas.ts";
+import {
+  assertAllowedNavigationUrl,
+  type NavigationPolicy,
+  sanitizeUrl,
+} from "#security/policy.ts";
+import {
+  bestEffort,
+  type ManagedSession,
+  type ManagedTab,
+  pushBounded,
+} from "./types.ts";
+
+const MAX_CONSOLE_PER_TAB = 200;
+const MAX_ERRORS_PER_TAB = 100;
+const MAX_NETWORK_PER_TAB = 500;
+
+export function createManagedTab(options: {
+  readonly session: ManagedSession;
+  readonly page: Page;
+  readonly tabs: Map<string, ManagedTab>;
+}): ManagedTab {
+  const id = `tab_${randomUUID().slice(0, 12)}`;
+  const now = Date.now();
+  const tab: ManagedTab = {
+    id,
+    sessionId: options.session.id,
+    profileName: options.session.profileName,
+    page: options.page,
+    activeFrame: null,
+    lastSnapshotText: undefined,
+    consoleLog: [],
+    pageErrors: [],
+    networkLog: [],
+    createdAt: new Date(now).toISOString(),
+    lastActiveAt: now,
+  };
+  options.tabs.set(id, tab);
+  options.session.tabIds.add(id);
+
+  options.page.on("console", (msg) => {
+    const loc = msg.location();
+    const locStr =
+      loc.url.length > 0
+        ? `${sanitizeUrl(loc.url)}:${String(loc.lineNumber)}`
+        : undefined;
+    pushBounded(
+      tab.consoleLog,
+      {
+        level: msg.type(),
+        text: msg.text().slice(0, 4000),
+        ...(locStr === undefined ? {} : { location: locStr }),
+        timestamp: new Date().toISOString(),
+      },
+      MAX_CONSOLE_PER_TAB,
+    );
+  });
+
+  options.page.on("pageerror", (error) => {
+    pushBounded(
+      tab.pageErrors,
+      {
+        message: error.message.slice(0, 2000),
+        ...(error.stack === undefined
+          ? {}
+          : { stack: error.stack.slice(0, 4000) }),
+        timestamp: new Date().toISOString(),
+      },
+      MAX_ERRORS_PER_TAB,
+    );
+  });
+
+  options.page.on("response", (response) => {
+    const req = response.request();
+    pushBounded(
+      tab.networkLog,
+      {
+        url: req.url(),
+        method: req.method(),
+        status: response.status(),
+        resourceType: req.resourceType(),
+        requestHeaders: req.headers(),
+        timestamp: new Date().toISOString(),
+      },
+      MAX_NETWORK_PER_TAB,
+    );
+  });
+
+  options.page.on("close", () => {
+    options.tabs.delete(tab.id);
+    options.session.tabIds.delete(tab.id);
+  });
+
+  return tab;
+}
+
+export async function formatTabInfo(tab: ManagedTab): Promise<TabInfo> {
+  let title: string;
+  try {
+    title = await tab.page.title();
+  } catch {
+    title = "";
+  }
+  return {
+    id: tab.id,
+    sessionId: tab.sessionId,
+    profileName: tab.profileName,
+    url: sanitizeUrl(tab.page.url()),
+    title,
+    activeFrameUrl:
+      tab.activeFrame === null ? null : sanitizeUrl(tab.activeFrame.url()),
+    createdAt: tab.createdAt,
+    lastActiveAt: new Date(tab.lastActiveAt).toISOString(),
+  };
+}
+
+export async function listManagedTabs(options: {
+  readonly scope: ScopeName;
+  readonly tabs: ReadonlyMap<string, ManagedTab>;
+  readonly sessions: ReadonlyMap<string, ManagedSession>;
+  readonly filter?:
+    | {
+        readonly sessionId?: string | undefined;
+        readonly profileName?: string | undefined;
+      }
+    | undefined;
+}): Promise<TabInfo[]> {
+  const out: TabInfo[] = [];
+  for (const tab of options.tabs.values()) {
+    const session = options.sessions.get(tab.sessionId);
+    if (session === undefined) continue;
+    if (
+      options.scope !== "local" &&
+      options.scope !== "hub" &&
+      session.scope !== options.scope
+    ) {
+      continue;
+    }
+    if (
+      options.filter?.sessionId !== undefined &&
+      tab.sessionId !== options.filter.sessionId
+    ) {
+      continue;
+    }
+    if (
+      options.filter?.profileName !== undefined &&
+      tab.profileName !== options.filter.profileName
+    ) {
+      continue;
+    }
+    out.push(await formatTabInfo(tab));
+  }
+  return out;
+}
+
+export async function openManagedTab(options: {
+  readonly session: ManagedSession;
+  readonly input: OpenTabInput;
+  readonly navigationPolicy: NavigationPolicy;
+  readonly tabs: Map<string, ManagedTab>;
+  readonly onNavigationError: (url: string, detail: string) => void;
+  readonly closeOnFailure: (tabId: string) => Promise<void>;
+}): Promise<TabInfo> {
+  if (options.input.url !== undefined) {
+    assertAllowedNavigationUrl(options.input.url, options.navigationPolicy);
+  }
+  const page = await options.session.context.newPage();
+  const tab = createManagedTab({
+    session: options.session,
+    page,
+    tabs: options.tabs,
+  });
+  if (options.input.url !== undefined) {
+    try {
+      await page.goto(options.input.url, {
+        waitUntil: options.input.waitUntil,
+        timeout: options.input.timeoutMs,
+      });
+    } catch (error) {
+      options.onNavigationError(
+        options.input.url,
+        error instanceof Error ? error.message : String(error),
+      );
+      await bestEffort(() => options.closeOnFailure(tab.id));
+      throw error;
+    }
+  }
+  return formatTabInfo(tab);
+}
+
+export async function navigateManagedTab(options: {
+  readonly tab: ManagedTab;
+  readonly input: NavigateInput;
+  readonly navigationPolicy: NavigationPolicy;
+  readonly onNavigationError: (url: string, detail: string) => void;
+}): Promise<TabInfo> {
+  assertAllowedNavigationUrl(options.input.url, options.navigationPolicy);
+  options.tab.activeFrame = null;
+  options.tab.lastSnapshotText = undefined;
+  try {
+    await options.tab.page.goto(options.input.url, {
+      waitUntil: options.input.waitUntil,
+      timeout: options.input.timeoutMs,
+    });
+  } catch (error) {
+    options.onNavigationError(
+      options.input.url,
+      error instanceof Error ? error.message : String(error),
+    );
+    throw error;
+  }
+  return formatTabInfo(options.tab);
+}
+
+export async function closeManagedTab(options: {
+  readonly scope: ScopeName;
+  readonly tabId: string;
+  readonly tabs: Map<string, ManagedTab>;
+  readonly sessions: ReadonlyMap<string, ManagedSession>;
+  readonly assertOwned: (scope: ScopeName, sessionId: string) => void;
+}): Promise<boolean> {
+  const tab = options.tabs.get(options.tabId);
+  if (tab === undefined) return false;
+  options.assertOwned(options.scope, tab.sessionId);
+  options.tabs.delete(options.tabId);
+  options.sessions.get(tab.sessionId)?.tabIds.delete(options.tabId);
+  await bestEffort(() => tab.page.close());
+  return true;
+}
