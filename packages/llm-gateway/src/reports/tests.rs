@@ -356,7 +356,7 @@ async fn postgres_traces_page_without_gaps_or_repeats() -> TestResult {
         seen.push(row.trace_id);
     }
     assert_eq!(seen, ["a", "c", "b", "d"]);
-    let spans = crate::db::traces::trace_spans(fixture.reports.pool(), "b").await?;
+    let (spans, _) = crate::db::traces::trace_spans(fixture.reports.pool(), "b").await?;
     assert_eq!(spans.len(), 1);
     fixture.schema.drop().await?;
     Ok(())
