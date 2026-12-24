@@ -1,0 +1,376 @@
+--- a/custom_components/audiconnect/__init__.py	2026-11-09 22:52:06
++++ b/custom_components/audiconnect/__init__.py	2026-12-23 16:59:43
+@@ -8,8 +8,13 @@
+ 
+ import homeassistant.helpers.config_validation as cv
+ from homeassistant.config_entries import ConfigEntry
+-from homeassistant.core import HomeAssistant, ServiceCall
+-from homeassistant.exceptions import ConfigEntryAuthFailed
++from homeassistant.core import (
++    HomeAssistant,
++    ServiceCall,
++    ServiceResponse,
++    SupportsResponse,
++)
++from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
+ from homeassistant.helpers import device_registry as dr
+ from homeassistant.helpers import entity_registry as er
+ from homeassistant.helpers.device_registry import DeviceEntry
+@@ -17,6 +22,7 @@
+ from .audi_account import (
+     SERVICE_EXECUTE_VEHICLE_ACTION,
+     SERVICE_EXECUTE_VEHICLE_ACTION_SCHEMA,
++    SERVICE_PAIR_REMOTE_START,
+     SERVICE_REFRESH_CLOUD_DATA,
+     SERVICE_REFRESH_VEHICLE_DATA,
+     SERVICE_REFRESH_VEHICLE_DATA_SCHEMA,
+@@ -265,6 +271,13 @@
+         vin, account = result
+         await account.set_target_soc(vin, service)
+ 
++    async def _handle_pair_remote_start(service: ServiceCall) -> ServiceResponse:
++        result = _resolve_service_call(hass, service)
++        if result is None:
++            raise HomeAssistantError("Vehicle not found")
++        vin, account = result
++        return await account.pair_remote_start(vin)
++
+     async def _handle_start_engine(service: ServiceCall) -> None:
+         result = _resolve_service_call(hass, service)
+         if result is None:
+@@ -331,6 +344,14 @@
+             SERVICE_SET_TARGET_SOC,
+             _handle_set_target_soc,
+             schema=SERVICE_SET_TARGET_SOC_SCHEMA,
++        )
++    if not hass.services.has_service(DOMAIN, SERVICE_PAIR_REMOTE_START):
++        hass.services.async_register(
++            DOMAIN,
++            SERVICE_PAIR_REMOTE_START,
++            _handle_pair_remote_start,
++            schema=SERVICE_START_ENGINE_SCHEMA,
++            supports_response=SupportsResponse.ONLY,
+         )
+     if not hass.services.has_service(DOMAIN, SERVICE_START_ENGINE):
+         hass.services.async_register(
+--- a/custom_components/audiconnect/audi_account.py	2026-11-09 22:52:06
++++ b/custom_components/audiconnect/audi_account.py	2026-12-23 16:59:43
+@@ -10,6 +10,7 @@
+ from homeassistant.core import HomeAssistant, ServiceCall
+ from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
+ from homeassistant.helpers.aiohttp_client import async_get_clientsession
++from homeassistant.helpers.storage import Store
+ 
+ from .audi_connect_account import (
+     AudiAuthError,
+@@ -135,6 +136,7 @@
+     }
+ )
+ 
++SERVICE_PAIR_REMOTE_START = "pair_remote_start"
+ SERVICE_START_ENGINE = "start_engine"
+ SERVICE_START_ENGINE_SCHEMA = vol.Schema(
+     {vol.Required(CONF_DEVICE_ID): _single_device_id}
+@@ -177,6 +179,9 @@
+             username=self.config_entry.data.get(CONF_USERNAME),
+             password=self.config_entry.data.get(CONF_PASSWORD),
+         )
++        self.connection._audi_service.pairing_store = Store(
++            hass, 1, f"{DOMAIN}.remote_start", private=True
++        )
+         self.connection.add_observer(self)
+         self.connection.set_refresh_token_listener(self._persist_refresh_token)
+ 
+@@ -326,13 +331,19 @@
+             service.data.get(CONF_TARGET_SOC),
+         )
+ 
++    async def pair_remote_start(self, vin: str) -> dict[str, Any]:
++        """Pair Home Assistant with a vehicle for remote start."""
++        return await self.connection.pair_remote_start(vin.lower())
++
+     async def start_engine(self, vin: str) -> None:
+         """Start engine for a vehicle by VIN."""
+-        await self.connection.start_engine(vin.lower())
++        if not await self.connection.start_engine(vin.lower()):
++            raise HomeAssistantError("Engine start failed; see the log")
+ 
+     async def stop_engine(self, vin: str) -> None:
+         """Stop engine for a vehicle by VIN."""
+-        await self.connection.stop_engine(vin.lower())
++        if not await self.connection.stop_engine(vin.lower()):
++            raise HomeAssistantError("Engine stop failed; see the log")
+ 
+     async def handle_notification(self, vin: str, action: str) -> None:
+         if self.config_entry.options.get(CONF_REFRESH_AFTER_ACTION, False):
+--- a/custom_components/audiconnect/audi_connect_account.py	2026-11-09 22:52:06
++++ b/custom_components/audiconnect/audi_connect_account.py	2026-12-23 16:59:19
+@@ -732,6 +732,11 @@
+                     "Cloud refresh failed after pre-heater for %s: %s", vin, ex
+                 )
+ 
++    async def pair_remote_start(self, vin: str) -> dict[str, Any]:
++        if not self._loggedin:
++            await self.login()
++        return await self._audi_service.pair_remote_start(vin)
++
+     async def start_engine(self, vin: str):
+         if not self._loggedin:
+             await self.login()
+--- a/custom_components/audiconnect/audi_services.py	2026-11-09 22:52:06
++++ b/custom_components/audiconnect/audi_services.py	2026-12-23 16:59:43
+@@ -7,6 +7,8 @@
+ import logging
+ import os
+ import re
++import secrets
++import time
+ import uuid
+ from datetime import datetime, timedelta, UTC
+ from hashlib import sha256, sha512
+@@ -19,11 +21,19 @@
+ from .audi_api import AudiAPI
+ from .audi_models import TripDataResponse, VehicleDataResponse, VehiclesResponse
+ from .const import AUTH0_REDIRECT_URI, AUTH0_REFRESH_TOKEN_PREFIX, DEFAULT_API_LEVEL
++from .remote_start import (
++    derive_remote_start_key,
++    pairing_proof,
++    secured_activation_data,
++)
+ from .util import get_attr, to_byte_array
+ 
+ MAX_RESPONSE_ATTEMPTS = 10
+ REQUEST_STATUS_SLEEP = 10
+ 
++# The car's engineControl capability reports this as timeStampOffsetInSeconds.
++TIMESTAMP_OFFSET_SECONDS = 15
++
+ # The home-region lookup can return a ha-5a.prd.<region>.vwg.vwautocloud.net base
+ # URI. That host does not present a usable certificate chain, so every call routed
+ # there dies with CERTIFICATE_VERIFY_FAILED. Anything containing this is discarded
+@@ -287,6 +297,7 @@
+         self._language: str | None = None
+         self._type = "Audi"
+         self._spin = spin
++        self.pairing_store: Any = None
+         self._homeRegion: dict[str, str] = {}
+         self._homeRegionSetter = {}
+         self.mbbOAuthBaseURL = None
+@@ -1415,10 +1426,7 @@
+ 
+         await self.check_bff_request_succeeded(vin, res["data"]["requestID"])
+ 
+-    async def start_engine(self, vin: str) -> None:
+-        if self._spin is None:
+-            raise Exception("S-PIN is required to start the engine")
+-
++    def _remote_start_headers(self, device_id: str) -> dict[str, str]:
+         headers = {
+             "Accept": "application/json",
+             "Accept-charset": "utf-8",
+@@ -1426,8 +1434,69 @@
+             "User-Agent": AudiAPI.HDR_USER_AGENT,
+             "Content-Type": "application/json; charset=utf-8",
+             "Accept-encoding": "gzip",
++            "X-App-Name": "myAudi",
++            "X-App-Version": AudiAPI.HDR_XAPP_VERSION,
++            "X-Device-ID": device_id,
+         }
++        if self.xclientId:
++            headers["X-Client-ID"] = self.xclientId
++        return headers
+ 
++    async def pair_remote_start(self, vin: str) -> dict[str, Any]:
++        """Request pairing; the owner then confirms the returned number in the car."""
++        vin = vin.upper()
++        pairings = await self.pairing_store.async_load() or {}
++        device_id = pairings.get(vin, {}).get("device_id") or str(uuid.uuid4())
++        headers = self._remote_start_headers(device_id)
++        pairing_number = str(100000 + secrets.randbelow(900000))
++
++        # rsp_wtxt keeps the start key out of the debug log.
++        response, body = await self._api.request(
++            "POST",
++            self.__get_cariad_url_for_vin(vin, "mobiledevice/start"),
++            headers=headers,
++            data=json.dumps({"pairingNumber": pairing_number}),
++            rsp_wtxt=True,
++        )
++        if response.status not in (200, 202, 207):
++            raise Exception(f"Pairing was refused with HTTP {response.status}")
++        started = json.loads(body)["data"]
++
++        key = derive_remote_start_key(started["startKey"])
++        primary = started["verification"]
++        await self._api.request(
++            "POST",
++            self.__get_cariad_url_for_vin(vin, "mobiledevice/pair"),
++            headers=headers,
++            data=json.dumps(
++                {
++                    "encryptedData": pairing_proof(
++                        key, vin, int(time.time()) - TIMESTAMP_OFFSET_SECONDS
++                    )
++                    if primary
++                    else "SUCCESS_WITHOUT_DATA"
++                }
++            ),
++        )
++
++        pairings[vin] = {"device_id": device_id, "key": key.hex()}
++        await self.pairing_store.async_save(pairings)
++        return {
++            "pairing_number": pairing_number,
++            "pairing_type": "primary" if primary else "secondary",
++        }
++
++    async def start_engine(self, vin: str) -> None:
++        if self._spin is None:
++            raise Exception("S-PIN is required to start the engine")
++
++        pairing = (await self.pairing_store.async_load() or {}).get(vin.upper())
++        if pairing is None:
++            raise Exception("Run audiconnect.pair_remote_start before starting")
++
++        headers = self._remote_start_headers(pairing["device_id"])
++        now = int(time.time()) - TIMESTAMP_OFFSET_SECONDS
++
+         # Step 1: Obtain userPromptProof
+         proof_res = await self._api.request(
+             "PUT",
+@@ -1446,7 +1515,17 @@
+             headers=headers,
+             data=json.dumps(
+                 {
+-                    "securedActivationData": user_prompt_proof,
++                    # The API expects when the S-PIN screen opened and when its
++                    # first and last digits were typed, at a human pace.
++                    "securedActivationData": secured_activation_data(
++                        bytes.fromhex(pairing["key"]),
++                        user_prompt_proof,
++                        now - 6,
++                        now - 4,
++                        now - 1,
++                    ),
++                    "validationData": None,
++                    "encryptionAttestationData": None,
+                     "spin": self._spin,
+                 }
+             ),
+--- a/custom_components/audiconnect/remote_start.py	1969-12-31 16:00:00
++++ b/custom_components/audiconnect/remote_start.py	2026-12-23 16:59:58
+@@ -0,0 +1,59 @@
++"""Crypto for myAudi remote start: key derivation, pairing proof, start signature."""
++
++from __future__ import annotations
++
++_MASK = 0xFFFFFFFF
++_DELTA = 0x9E3779B9
++
++
++def _xtea(block: bytes, key: bytes) -> bytes:
++    if len(block) != 8 or len(key) != 16:
++        raise ValueError("XTEA needs an 8-byte block and a 16-byte key")
++    v0, v1 = int.from_bytes(block[:4]), int.from_bytes(block[4:])
++    k = [int.from_bytes(key[i : i + 4]) for i in range(0, 16, 4)]
++    total = 0
++    for _ in range(32):
++        v0 = (v0 + ((((v1 << 4) ^ (v1 >> 5)) + v1) ^ (total + k[total & 3]))) & _MASK
++        total = (total + _DELTA) & _MASK
++        v1 = (
++            v1 + ((((v0 << 4) ^ (v0 >> 5)) + v0) ^ (total + k[(total >> 11) & 3]))
++        ) & _MASK
++    return v0.to_bytes(4) + v1.to_bytes(4)
++
++
++def _crc8(data: bytes) -> int:
++    crc = 0xFF
++    for byte in data:
++        crc ^= byte
++        for _ in range(8):
++            crc = ((crc << 1) ^ 0x2F if crc & 0x80 else crc << 1) & 0xFF
++    return crc ^ 0xFF
++
++
++def derive_remote_start_key(start_key_hex: str) -> bytes:
++    start_key = bytes.fromhex(start_key_hex)
++    return _xtea(start_key, start_key + bytes(b ^ 0xFF for b in start_key))
++
++
++def pairing_proof(remote_start_key: bytes, vin: str, timestamp: int) -> str:
++    """encryptedData for the primary device; timestamp already offset-adjusted."""
++    key = remote_start_key + bytes(8)
++    return (_xtea(vin[-8:].encode(), key) + _xtea(timestamp.to_bytes(8), key)).hex()
++
++
++def secured_activation_data(
++    remote_start_key: bytes,
++    proof_hex: str,
++    entered: int,
++    first_digit: int,
++    last_digit: int,
++) -> str:
++    """securedActivationData; timestamps already offset-adjusted epoch seconds."""
++    key = remote_start_key + bytes(8)
++    head = entered.to_bytes(4) + first_digit.to_bytes(4)
++    proof = bytes.fromhex(proof_hex)
++    tail = last_digit.to_bytes(4) + bytes(2)
++    crc = _crc8(head + proof + tail)
++    return (
++        _xtea(head, key) + _xtea(proof, key) + _xtea(tail + bytes([crc, 0]), key)
++    ).hex()
+--- a/custom_components/audiconnect/services.yaml	2026-11-09 22:52:06
++++ b/custom_components/audiconnect/services.yaml	2026-12-23 16:59:19
+@@ -150,6 +150,14 @@
+           step: 5
+           unit_of_measurement: "%"
+ 
++pair_remote_start:
++  fields:
++    device_id:
++      required: true
++      selector:
++        device:
++          integration: audiconnect
++
+ start_engine:
+   fields:
+     device_id:
+--- a/custom_components/audiconnect/strings.json	2026-11-09 22:52:06
++++ b/custom_components/audiconnect/strings.json	2026-12-23 16:59:43
+@@ -259,6 +259,16 @@
+         }
+       }
+     },
++    "pair_remote_start": {
++      "name": "Pair Remote Start",
++      "description": "Pair Home Assistant with the car for remote start. Returns a number to confirm on the car's screen.",
++      "fields": {
++        "device_id": {
++          "name": "Vehicle",
++          "description": "The Audi vehicle to pair with."
++        }
++      }
++    },
+     "start_engine": {
+       "name": "Start Engine",
+       "description": "Remotely start the vehicle engine. Requires the S-PIN to be set in the configuration.",
+--- a/custom_components/audiconnect/translations/en.json	2026-11-09 22:52:06
++++ b/custom_components/audiconnect/translations/en.json	2026-12-23 16:59:43
+@@ -259,6 +259,16 @@
+         }
+       }
+     },
++    "pair_remote_start": {
++      "name": "Pair Remote Start",
++      "description": "Pair Home Assistant with the car for remote start. Returns a number to confirm on the car's screen.",
++      "fields": {
++        "device_id": {
++          "name": "Vehicle",
++          "description": "The Audi vehicle to pair with."
++        }
++      }
++    },
+     "start_engine": {
+       "name": "Start Engine",
+       "description": "Remotely start the vehicle engine. Requires the S-PIN to be set in the configuration.",

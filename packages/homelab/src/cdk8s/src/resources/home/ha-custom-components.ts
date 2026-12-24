@@ -72,7 +72,11 @@ export const HA_CUSTOM_COMPONENTS: HaCustomComponentSpec[] = [
     version: versions["audiconnect/audi_connect_ha"],
     sha256: AUDI_CONNECT_TARBALL_SHA256,
     sha256ConstName: "AUDI_CONNECT_TARBALL_SHA256",
-    install: { kind: "custom_components", slug: "audiconnect" },
+    install: {
+      kind: "custom_components",
+      slug: "audiconnect",
+      patches: ["0001-pair-and-sign-remote-start.patch"],
+    },
   },
   {
     repo: "JeffSteinbok/hass-dreo",
