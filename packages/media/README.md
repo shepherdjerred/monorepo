@@ -1964,8 +1964,8 @@ Pausing stops Media automation while the existing stack continues operating.
 
 #### Operator access from Kubernetes
 
-Infrastructure operators can read or change the managed runtime and submit
-requests for the configured Media owner using a short-lived Kubernetes service
+Infrastructure operators can read or change the managed runtime, scan the
+library, and submit requests for the configured Media owner using a short-lived Kubernetes service
 account token. The operator listener binds to pod loopback. Use an existing
 Kubernetes identity allowed to forward Media pods and mint a token for the
 `media-operator` service account.
@@ -1998,6 +1998,7 @@ media_operator http://127.0.0.1:17353/api/v1/operator/runtime
 | `PUT /runtime`                                 | `Idempotency-Key` and the same versioned body as the owner API.                                                                                                          |
 | `GET /targets/movie/<tmdbId>`                  | Finds a movie already in Media's catalog.                                                                                                                                |
 | `GET /targets/series/<tmdbId>?season=<number>` | Finds a catalog season. Omit `season` to find the series.                                                                                                                |
+| `POST /library/scan`                           | No input. Runs the [library scan](#filesystem-library-scanner) and returns its summary when it finishes.                                                                 |
 | `GET /movies/<mediaId>/edition-context`        | Returns the v4 movie edition context (expected revisions and edition definitions) for the configured owner.                                                              |
 | `POST /requests`                               | `Idempotency-Key` and the request body with the catalog target's `id` as `mediaId` and an explicit `keepingPolicy` for new requests. Media selects the configured owner. |
 | `POST /movie-requests`                         | `Idempotency-Key` and the v4 movie request body without `subjectUserId`; creates an explicit edition choice and queues acquisition for the configured owner.             |
@@ -2726,7 +2727,9 @@ Media does not choose between several matches. It lists the file in
 `skippedFiles` as `missing_tmdb_id`; add a `{tmdb-<id>}` tag to the folder and
 scan again.
 
-Owners trigger a scan via `POST /api/v1/manage/library/scan`, which returns
+Owners trigger a scan via `POST /api/v1/manage/library/scan`, and operators via
+`POST /api/v1/operator/library/scan`
+([access](#operator-access-from-kubernetes)). Both return
 `{ scannedFiles, adoptedMovies, adoptedEpisodes, updatedAssets, skippedFiles, errors }`.
 
 ### Historical Plex views

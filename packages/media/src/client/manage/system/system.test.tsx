@@ -9,7 +9,7 @@ import {
 } from "#shared/system/contract.ts";
 import { ShellUserContext } from "#client/shell/user.ts";
 import { CollectorCard } from "./collector-card.tsx";
-import { LibraryScanCard } from "./library-scan-card.tsx";
+import { LibraryScanCard, ScanResult } from "./library-scan-card.tsx";
 import { RetentionRulesCard } from "./retention-card.tsx";
 import { RuntimeCard } from "./runtime-card.tsx";
 import { StorageCard, formatStorageBytes } from "./storage-card.tsx";
@@ -120,6 +120,26 @@ describe("/manage/system control panel cards", () => {
     const html = renderWithProviders(<LibraryScanCard />);
     expect(html).toContain("Library scan");
     expect(html).toContain("Scan library files");
+  });
+
+  it("lists the files a finished scan skipped or failed on", () => {
+    const html = renderWithProviders(
+      <ScanResult
+        summary={{
+          scannedFiles: 2262,
+          adoptedMovies: 1,
+          adoptedEpisodes: 0,
+          updatedAssets: 0,
+          skippedFiles: [
+            { relativePath: "Unknown/Unknown.mkv", reason: "missing_tmdb_id" },
+          ],
+          errors: [{ relativePath: "Broken/Broken.mkv", message: "Timed out" }],
+        }}
+      />,
+    );
+    expect(html).toContain("Library scan finished: 2262 files scanned.");
+    expect(html).toContain("Unknown/Unknown.mkv: No single TMDB match.");
+    expect(html).toContain("Broken/Broken.mkv: Timed out");
   });
 
   it("renders CollectorCard with playback collector status, activation trigger, and quick links", () => {

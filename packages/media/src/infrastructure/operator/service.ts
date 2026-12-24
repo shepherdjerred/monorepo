@@ -3,6 +3,7 @@ import type { MediaActor, PlexAuthentication } from "#application/auth.ts";
 import { refreshPlexAccountAccess } from "#application/plex-account-access.ts";
 import { type CredentialCipher, tokenHash } from "#application/security.ts";
 import type { CreateRequest } from "#shared/contract.ts";
+import type { LibraryScanSummary } from "#shared/system/contract.ts";
 import type { SetRuntimeSchema } from "#shared/runtime/contract.ts";
 import type { z } from "zod";
 import type { Database } from "#infrastructure/database.ts";
@@ -18,6 +19,7 @@ export function createMediaOperator(
     plex: Pick<PlexAuthentication, "resolveServerAccess" | "refresh">;
     admin: Pick<PrismaRuntimeAdministration, "runtime" | "setRuntime">;
     media: Pick<MediaRequestCommands, "createOperatorRequest">;
+    scanLibrary: () => Promise<LibraryScanSummary>;
   },
 ) {
   const store = new PrismaAuthStore(db);
@@ -81,6 +83,23 @@ export function createMediaOperator(
         input,
         subject,
       ),
+    scanLibrary: async (subject: string) => {
+      const actor = await owner();
+      const summary = await ports.scanLibrary();
+      await db.applicationEvent.create({
+        data: {
+          actorId: subject,
+          kind: "operator_library_scanned",
+          payload: {
+            delegatedOwnerId: actor.id,
+            ...summary,
+            skippedFiles: summary.skippedFiles.length,
+            errors: summary.errors.length,
+          },
+        },
+      });
+      return summary;
+    },
     target: async (
       kind: "movie" | "series",
       externalId: number,

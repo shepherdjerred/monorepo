@@ -1,8 +1,8 @@
+import type { LibraryScanSummary } from "#shared/system/contract.ts";
 import {
   adoptCollectedLibraryFiles,
   collectLibraryDiskFiles,
   type LibraryCollectOptions,
-  type LibraryScanSummary,
 } from "#automation/library-scan.ts";
 import type { CatalogResolver } from "#automation/library-scan/parse.ts";
 import type { LibraryScanDatabase } from "#automation/library-scan/store.ts";

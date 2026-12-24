@@ -6,6 +6,7 @@ import { PrismaAdminApplication } from "#infrastructure/admin-service.ts";
 import { PrismaMediaApplication } from "#infrastructure/media-service.ts";
 import { createMediaOperator } from "#infrastructure/operator/service.ts";
 import { startMediaTestPostgres } from "#testing/postgres.ts";
+import { LibraryScanSummarySchema } from "#shared/system/contract.ts";
 import { createOperatorApp } from "./app.ts";
 
 const subject = "system:serviceaccount:media:media-operator";
@@ -58,6 +59,17 @@ test("operator can activate with storage proof and queue an audited, idempotent 
   );
   let requestsEnabled = false;
   const afterWrite = vi.fn(() => Promise.resolve());
+  const scanSummary = {
+    scannedFiles: 2,
+    adoptedMovies: 1,
+    adoptedEpisodes: 0,
+    updatedAssets: 0,
+    skippedFiles: [
+      { relativePath: "Unknown/Unknown.mkv", reason: "missing_tmdb_id" },
+    ],
+    errors: [],
+  };
+  const scanLibrary = vi.fn(async () => scanSummary);
   const app = createOperatorApp({
     review: async (token) =>
       token === "fixture-service-token" ? subject : null,
@@ -74,6 +86,7 @@ test("operator can activate with storage proof and queue an audited, idempotent 
         serverMachineId: "test-server",
         visibilitySections: { movie: "movie", series: "series" },
       }),
+      scanLibrary,
     }),
   });
   const write = (path: "/runtime" | "/requests", key: string, body: object) =>
@@ -104,6 +117,28 @@ test("operator can activate with storage proof and queue an audited, idempotent 
     headers: bearer,
   });
   expect(await lookup.json()).toMatchObject({ id: mediaItem.id });
+
+  expect(
+    await app.request(base + "/library/scan", { method: "POST" }),
+  ).toHaveProperty("status", 401);
+  expect(scanLibrary).not.toHaveBeenCalled();
+  const scanned = await app.request(base + "/library/scan", {
+    method: "POST",
+    headers: bearer,
+  });
+  expect(LibraryScanSummarySchema.parse(await scanned.json())).toEqual(
+    scanSummary,
+  );
+  expect(
+    await db.applicationEvent.findMany({
+      where: { kind: "operator_library_scanned" },
+    }),
+  ).toMatchObject([
+    {
+      actorId: subject,
+      payload: { delegatedOwnerId: owner.id, scannedFiles: 2, skippedFiles: 1 },
+    },
+  ]);
 
   const activation = { mode: "active", expectedVersion: 0 };
   const setRuntime = () => write("/runtime", "activate-fixture", activation);
