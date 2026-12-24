@@ -13,6 +13,7 @@ export const VERIFY_TASKS = [
   "check-console-stack",
   "check-platform-conventions",
   "check-system-budgets",
+  "check-large-change",
   "check-react-suspense",
   "check-floating-deps",
   "check-patched-deps",

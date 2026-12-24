@@ -372,6 +372,86 @@ padding. So a commit made with `--no-verify` can pad a raise, by at most one
 headroom, because a baseline further from the measured value fails its floor.
 Every other rule, including the reason for a raise, holds in the train.
 
+## A very large change says why it is one change
+
+Budgets bound a package, not the change that grows it. Over the 90 days before
+this rule, the median commit on `main` added 70 source lines and one in twenty
+added more than 3,000. The largest added over 200,000. A change that size is
+hard to review, and pull requests skip the extended and browser tiers, so
+nothing on it shows that those suites ran.
+
+There is no hard cap, because some changes really are one piece. Instead,
+`bun run check-large-change` (`scripts/checks/large-change/`) fails a change
+that adds more than 3,000 source lines or creates more than one workspace,
+unless the change adds a file such as `config/large-changes/saved-views.json`:
+
+```json
+{
+  "version": 1,
+  "whyNotSplit": "What couples the parts, and which split was considered and rejected (at least 100 characters).",
+  "addedSourceLines": 4200,
+  "createdWorkspaces": [],
+  "checks": {
+    "bun run verify": { "result": "passed, 128 tasks" },
+    "bun run verify:extended": { "result": "passed, 3 suites" },
+    "bun run e2e:affected": {
+      "notRun": "The change is server-only, so it selects no browser suite."
+    }
+  }
+}
+```
+
+Each check has a `result`, or a `notRun` reason. `bun run verify` includes this
+check, so expect that one failure until the file is committed. The check cannot
+prove that a command ran. It makes the author state it, and the reviewer reads
+it.
+
+Lines are the added lines of `git diff --numstat -M` in hand-written TypeScript,
+JavaScript, Astro, Go, Python, Rust, Swift, C#, Java and Kotlin. Moved files
+count only their edits. Tests, fixtures, generated and vendored
+code, lockfiles, data and every other language do not count.
+`bun run check-large-change -- --json` prints the numbers and the files behind
+them. It reads commits, so commit first.
+
+A declaration covers one change. Only a file that the change itself adds counts,
+so one already on `main` covers nothing, edited or not. `addedSourceLines` must
+be within 10% of the measured number, or within 100 lines if that is more, and
+`createdWorkspaces` must be exact. The reason may not repeat that of a
+declaration already there. A change that adds a declaration deletes the ones it
+started from; Git keeps them.
+
+### Where the rule holds
+
+Every change is measured on its own.
+
+| Run                          | Compared with                                                    |
+| ---------------------------- | ---------------------------------------------------------------- |
+| Merge Train                  | Each member's merge, onto `main` and the members before it       |
+| Pull request with full CI    | Its target branch, which for a stacked one is the branch below   |
+| Local                        | `CI_CHANGED_BASE`, else the git-spice parent, else `origin/main` |
+| Push to `main`, manual, cron | Not judged: the commits have landed                              |
+
+The Merge Train is what enforces it, because a ready pull request normally gets
+its full checks only there. A train is one commit that combines its members, so
+its own diff would add up unrelated changes. Its message lists each member's
+head commit in a `Member-PR` line. The check fetches those heads, merges them
+again in the same order as Hub, and judges what each merge added. A failure
+names the pull request.
+
+Hub does not restack a member first. One whose stack parent has already landed
+still carries the parent's commits, and its merge adds nothing for them, so
+neither the parent's lines nor its declaration count against it. If a head
+cannot be fetched or merged, or the merges do not end in the tree the train
+tested, the check fails, because the sizes would be wrong.
+
+So a ready pull request shows nothing until it is in a train; `bun run verify`
+shows it earlier. An administrator who merges without a train skips the rule,
+and a push to `main` does not catch it afterwards, because failing `main` would
+block everyone for a change that has already landed.
+
+`config/AGENTS.md` tells the automated reviewer what to ask about a declaration,
+a raised budget or a new entry in the single-owner list.
+
 ## Rules with many findings are counted, not warned about
 
 A new lint rule usually arrives with more existing findings than one change can
