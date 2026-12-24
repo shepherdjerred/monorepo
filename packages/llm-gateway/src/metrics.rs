@@ -5,6 +5,7 @@ use crate::archive::ArchiveClient;
 use crate::config::GatewayConfig;
 use crate::otel::OtlpTraceExporter;
 use crate::types::limits::SoftLimit;
+use crate::types::passthrough::UnrecordedReason;
 use crate::types::routing::FallbackAttempt;
 use crate::types::{
     AgyQuotaResponse, CapturedTurn, CostBasis, GatewayError, GatewayStore, Provider, QuotaSnapshot,
@@ -14,7 +15,7 @@ use async_trait::async_trait;
 use dispatch::dispatch_event;
 pub use labels::{
     BudgetRejectedLabels, FallbackLabels, QuotaLabels, RequestLabels, SoftLimitLabels, TierLabels,
-    TokenLabels, TurnDimensionLabels,
+    TokenLabels, TurnDimensionLabels, UnrecordedTunnelLabels,
 };
 use labels::{LabelLimiter, non_empty_label};
 use prometheus_client::encoding::prometheus_text::encode;
@@ -51,6 +52,7 @@ pub struct GatewayMetrics {
     tier_rate_missing: Family<TierLabels, Counter>,
     soft_limit_exceeded: Family<SoftLimitLabels, Counter>,
     fallback_attempts: Family<FallbackLabels, Counter>,
+    unrecorded_tunnels: Family<UnrecordedTunnelLabels, Counter>,
     models: LabelLimiter,
     callers: LabelLimiter,
     tiers: LabelLimiter,
@@ -85,6 +87,7 @@ impl GatewayMetrics {
         let tier_rate_missing = Family::<TierLabels, Counter>::default();
         let soft_limit_exceeded = Family::<SoftLimitLabels, Counter>::default();
         let fallback_attempts = Family::<FallbackLabels, Counter>::default();
+        let unrecorded_tunnels = Family::<UnrecordedTunnelLabels, Counter>::default();
 
         registry.register(
             "gateway_llm_requests",
@@ -151,6 +154,11 @@ impl GatewayMetrics {
             "Total fallback targets considered after a provider failed",
             fallback_attempts.clone(),
         );
+        registry.register(
+            "gateway_connect_unrecorded",
+            "Total connections to subscription hosts passed on without being decrypted",
+            unrecorded_tunnels.clone(),
+        );
 
         Self {
             registry,
@@ -167,6 +175,7 @@ impl GatewayMetrics {
             tier_rate_missing,
             soft_limit_exceeded,
             fallback_attempts,
+            unrecorded_tunnels,
             models: LabelLimiter::default(),
             callers: LabelLimiter::default(),
             tiers: LabelLimiter::default(),
@@ -295,6 +304,15 @@ impl GatewayMetrics {
                 to_provider: attempt.to.as_str().to_owned(),
                 reason: attempt.reason.as_str().to_owned(),
                 outcome: attempt.outcome.as_str().to_owned(),
+            })
+            .inc();
+    }
+
+    pub fn record_unrecorded_tunnel(&self, host: &str, reason: UnrecordedReason) {
+        self.unrecorded_tunnels
+            .get_or_create(&UnrecordedTunnelLabels {
+                host: host.to_owned(),
+                reason: reason.as_str().to_owned(),
             })
             .inc();
     }
@@ -474,6 +492,10 @@ impl TelemetrySink for TelemetryPipeline {
 
     fn record_fallback_attempt(&self, attempt: FallbackAttempt) {
         self.metrics.record_fallback_attempt(attempt);
+    }
+
+    fn record_unrecorded_tunnel(&self, host: &str, reason: UnrecordedReason) {
+        self.metrics.record_unrecorded_tunnel(host, reason);
     }
 }
 

@@ -5,6 +5,7 @@ use super::{
     SpendEventRecord, SpendSummaryRow, TraceArchiveRow, TraceQuery, VirtualKeyRecord,
 };
 use crate::types::limits::{LimitStore, SoftLimit};
+use crate::types::passthrough::UnrecordedReason;
 use crate::types::routing::FallbackAttempt;
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
@@ -118,4 +119,6 @@ pub trait TelemetrySink: Send + Sync {
     );
     fn record_soft_limit_exceeded(&self, _caller: &str, _provider: Provider, _limit: SoftLimit) {}
     fn record_fallback_attempt(&self, _attempt: FallbackAttempt) {}
+    /// A subscription host was passed on without being decrypted.
+    fn record_unrecorded_tunnel(&self, _host: &str, _reason: UnrecordedReason) {}
 }

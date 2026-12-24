@@ -1,5 +1,6 @@
 //! Changes and live usage behind the admin API.
 
+use super::passthrough::PassthroughStore;
 use super::{BudgetPeriod, GatewayError, Provider, SpendLedger, VirtualKeyRecord};
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
@@ -116,7 +117,7 @@ pub struct AuditQuery {
 
 /// Policy changes and usage that only the admin API needs.
 #[async_trait]
-pub trait AdminStore: SpendLedger {
+pub trait AdminStore: SpendLedger + PassthroughStore {
     async fn update_virtual_key(
         &self,
         id: Uuid,
