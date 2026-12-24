@@ -1,16 +1,9 @@
-use super::super::FALLBACK_HEADER;
-use super::super::test_support::Gateway;
 use super::*;
-use crate::types::CostBasis;
-use axum::Router;
-use axum::http::HeaderMap;
-use axum::routing::post;
 use serde_json::json;
-use std::sync::{Arc, Mutex};
 
-type TestResult = Result<(), Box<dyn std::error::Error>>;
+pub(super) type TestResult = Result<(), Box<dyn std::error::Error>>;
 
-const HAIKU: &str = "claude-haiku-4-5";
+pub(super) const HAIKU: &str = "claude-haiku-4-5";
 
 fn translate(request: Value) -> Result<Value, GatewayError> {
     translate_request(request, None).map(|request| request.body)
@@ -107,7 +100,7 @@ fn a_tool_conversation_becomes_a_messages_request() -> TestResult {
     Ok(())
 }
 
-fn hello(extra: &Value) -> Value {
+pub(super) fn hello(extra: &Value) -> Value {
     let mut request = json!({"model": HAIKU, "messages": [{"role": "user", "content": "hi"}]});
     if let (Some(request), Some(extra)) = (request.as_object_mut(), extra.as_object()) {
         request.extend(extra.clone());
@@ -201,6 +194,17 @@ fn whatever_cannot_be_translated_is_refused_by_name() {
             message(json!({"role": "function", "content": "x"})),
             "'function'",
         ),
+        (message(json!({"role": "user", "content": ""})), "'user'"),
+        (
+            message(json!({"role": "assistant", "content": ""})),
+            "'assistant'",
+        ),
+        (
+            json!({"messages": [
+                {"role": "user", "content": "hi"}, {"role": "developer", "content": ""}
+            ]}),
+            "'system'",
+        ),
         (call("not json"), "'t1'"),
         (call("[1]"), "'t1'"),
     ] {
@@ -255,7 +259,7 @@ fn stop_reasons_and_usage_map_to_openai() -> TestResult {
     Ok(())
 }
 
-const EVENTS: &str = concat!(
+pub(super) const EVENTS: &str = concat!(
     "event: message_start\n",
     r#"data: {"type":"message_start","message":{"id":"msg_1","model":"claude-haiku-4-5-20251001","usage":{"input_tokens":1000,"cache_read_input_tokens":4000,"cache_creation_input_tokens":0,"output_tokens":1}}}"#,
     "\n\nevent: ping\ndata: {\"type\":\"ping\"}\n\n",
@@ -278,7 +282,7 @@ const EVENTS: &str = concat!(
     "data: {\"type\":\"message_stop\"}\n\n",
 );
 
-fn chunks(stream: &[u8]) -> Result<Vec<Value>, Box<dyn std::error::Error>> {
+pub(super) fn chunks(stream: &[u8]) -> Result<Vec<Value>, Box<dyn std::error::Error>> {
     std::str::from_utf8(stream)?
         .split_terminator("\n\n")
         .map(|event| event.strip_prefix("data: ").ok_or("not a data event"))
@@ -347,152 +351,26 @@ fn an_error_in_a_stream_reaches_the_client_and_ends_it() -> TestResult {
     Ok(())
 }
 
-type Seen = Arc<Mutex<Vec<(HeaderMap, Value)>>>;
-
-/// Claude, streaming when asked to, overloaded when asked for `overload`.
-fn claude() -> (Router, Seen) {
-    let seen = Seen::default();
-    let log = seen.clone();
-    let answer = move |headers: HeaderMap, axum::Json(body): axum::Json<Value>| {
-        if let Ok(mut log) = log.lock() {
-            log.push((headers, body.clone()));
+#[test]
+fn an_unreadable_stream_ends_with_an_error() -> TestResult {
+    let start = br#"data: {"type":"message_start","message":{"id":"msg_1","model":"m"}}"#;
+    let rest = b"\n\ndata: {\"type\":\"message_stop\"}\n\n";
+    let too_long = [b"data: ".as_slice(), &vec![b'x'; stream::MAX_LINE_BYTES]].concat();
+    for (broken, reason) in [
+        (b"data: {\"type\":\"content_block".as_slice(), "unreadable"),
+        (&too_long, "too long"),
+    ] {
+        let mut translator = ChunkTranslator::new(true, 7);
+        let mut out = translator.push(&[start.as_slice(), b"\n\n"].concat());
+        for part in broken.chunks(broken.len() / 2) {
+            out.extend(translator.push(part));
         }
-        async move {
-            if body["metadata"]["user_id"] == "overload" {
-                let error = json!({"type": "error", "error": {
-                    "type": "overloaded_error", "message": "Overloaded"
-                }});
-                return (529, "application/json", error.to_string());
-            }
-            if body["stream"] == true {
-                return (200, "text/event-stream", EVENTS.to_owned());
-            }
-            let message = json!({
-                "id": "msg_1", "type": "message", "role": "assistant",
-                "model": "claude-haiku-4-5-20251001", "stop_reason": "end_turn",
-                "content": [{"type": "text", "text": "Hello"}],
-                "usage": {"input_tokens": 1000, "cache_read_input_tokens": 4000, "output_tokens": 50}
-            });
-            (200, "application/json", message.to_string())
-        }
-    };
-    let handler = move |headers, body| {
-        let answer = answer(headers, body);
-        async move {
-            let (status, kind, body) = answer.await;
-            let status = StatusCode::from_u16(status).unwrap_or_default();
-            (status, [("content-type", kind)], body)
-        }
-    };
-    let app = Router::new()
-        .route("/v1/messages", post(handler))
-        .fallback(|| async { StatusCode::SERVICE_UNAVAILABLE });
-    (app, seen)
-}
-
-#[tokio::test]
-async fn claude_serves_chat_completions_and_is_priced_with_its_cache() -> TestResult {
-    let (app, seen) = claude();
-    let gw = Gateway::start(app).await?;
-    let mut costs = Vec::new();
-    for stream in [false, true] {
-        let request = hello(&json!({
-            "stream": stream, "stream_options": {"include_usage": true}
-        }));
-        let request = serde_json::to_vec(&request)?;
-        let resp = gw
-            .post("/v1/chat/completions", "application/json", request)
-            .await?;
-        assert_eq!(resp.status(), StatusCode::OK);
-        let kind = resp.headers()["content-type"].to_str()?.to_owned();
-        let body = resp.bytes().await?;
-        let usage = if stream {
-            assert_eq!(kind, "text/event-stream");
-            let last = chunks(&body)?.pop().ok_or("no chunks")?;
-            last["usage"].clone()
-        } else {
-            assert_eq!(kind, "application/json");
-            let answer: Value = serde_json::from_slice(&body)?;
-            assert_eq!(answer["choices"][0]["message"]["content"], "Hello");
-            answer["usage"].clone()
-        };
-        assert_eq!(usage["prompt_tokens_details"]["cached_tokens"], 4000);
-
-        let turn = gw.turn().await?;
-        assert_eq!(turn.usage.cache_read_tokens, 4000);
-        assert_eq!(turn.usage.output_tokens, 50);
-        assert_eq!(turn.cost_basis, Some(CostBasis::Catalog));
-        assert_eq!(turn.request_body["max_tokens"], 64_000);
-        costs.push(turn.catalog_cost_usd);
+        out.extend(translator.push(rest));
+        let chunks = chunks(&out)?;
+        assert_eq!(chunks.len(), 2, "{reason}");
+        let message = chunks[1]["error"]["message"].as_str().unwrap_or_default();
+        assert!(message.contains(reason), "{message}");
+        assert!(!out.ends_with(b"[DONE]\n\n"));
     }
-    assert!(costs[0].is_some_and(|cost| cost > 0.0));
-    assert_eq!(costs[0], costs[1]);
-    let log = seen.lock().map_err(|_| "poisoned")?;
-    let headers = &log[0].0;
-    assert_eq!(headers["x-api-key"], "sk-ant-real");
-    assert_eq!(headers["anthropic-version"], ANTHROPIC_VERSION);
-    assert!(headers.get("authorization").is_none());
-    Ok(())
-}
-
-#[tokio::test]
-async fn claude_errors_and_refused_requests_arrive_in_openai_format() -> TestResult {
-    let (app, seen) = claude();
-    let gw = Gateway::start(app).await?;
-    let send = async |extra: Value| -> Result<_, Box<dyn std::error::Error>> {
-        let request = serde_json::to_vec(&hello(&extra))?;
-        let resp = gw
-            .post("/v1/chat/completions", "application/json", request)
-            .await?;
-        Ok((resp.status().as_u16(), resp.json::<Value>().await?))
-    };
-    let (status, body) = send(json!({"user": "overload", "stream": true})).await?;
-    assert_eq!(status, 529);
-    assert_eq!(body["error"]["type"], "overloaded_error");
-    assert_eq!(body["error"]["message"], "Overloaded");
-    let (status, body) = send(json!({"seed": 1})).await?;
-    assert_eq!(status, 400);
-    assert!(body["error"]["message"].to_string().contains("'seed'"));
-    assert_eq!(seen.lock().map_err(|_| "poisoned")?.len(), 1);
-    Ok(())
-}
-
-#[tokio::test]
-async fn claude_can_stand_in_for_openai_unless_the_request_cannot_be_translated() -> TestResult {
-    let (app, seen) = claude();
-    let gw = Gateway::start(app).await?;
-    let targets = [
-        (crate::types::Provider::Openai, "gpt-6-luna"),
-        (crate::types::Provider::Anthropic, HAIKU),
-    ];
-    gw.alias_with_fallbacks("fast", &targets).await?;
-    let ask = async |extra: Value| {
-        let mut request = hello(&extra);
-        request["model"] = json!("fast");
-        gw.post(
-            "/openai/v1/chat/completions",
-            "application/json",
-            request.to_string().into_bytes(),
-        )
-        .await
-    };
-    let resp = ask(json!({})).await?;
-    assert_eq!(resp.status(), StatusCode::OK);
-    assert_eq!(
-        resp.headers()[FALLBACK_HEADER],
-        format!("anthropic/{HAIKU}")
-    );
-    let resp = ask(json!({"seed": 1})).await?;
-    assert_eq!(resp.status(), StatusCode::SERVICE_UNAVAILABLE);
-    assert_eq!(
-        gw.fallback_attempts().await,
-        [
-            "anthropic: served (http_503)",
-            "anthropic: unsupported (http_503)"
-        ]
-    );
-    let log = seen.lock().map_err(|_| "poisoned")?;
-    assert_eq!(log.len(), 1);
-    assert_eq!(log[0].1["model"], HAIKU);
     Ok(())
 }

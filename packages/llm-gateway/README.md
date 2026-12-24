@@ -88,10 +88,16 @@ cache prompts.
 - **Defaults:** `max_tokens` is 64,000 when the caller sets no limit, because
   Anthropic requires one.
 - **System messages** before the conversation become the system prompt. Later ones
-  keep their place, which only some models accept.
+  keep their place. Only some models accept them, and only
+  [straight after a user or tool message and before an assistant one](https://platform.claude.com/docs/en/build-with-claude/mid-conversation-system-messages#limitations).
+- **Empty messages** get a `400`, except an empty system message at the start,
+  which is left out.
 - **Thinking** is billed and counted in `reasoning_tokens`, but its text is not
-  returned because the format has no field for it. A later turn therefore runs
-  without it.
+  returned because the format has no field for it. Reasoning is therefore not kept
+  between requests, including the steps of a tool loop: Claude sees its earlier tool
+  calls but not why it made them. Use the `/anthropic` route where that matters.
+- **Streams** end with `[DONE]` only if Claude finished. After a failure or an
+  unreadable event the last chunk is an `error`.
 - **Usage** counts cached tokens in `prompt_tokens`, as OpenAI does. Spend is
   recorded from Anthropic's own usage.
 

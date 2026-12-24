@@ -27,18 +27,17 @@ pub(super) fn messages(from: Vec<Value>) -> Result<Messages> {
                     to.system.extend(blocks);
                 } else {
                     // Moving a later instruction to the start would change what it applies to.
-                    to.turns.push(json!({"role": "system", "content": blocks}));
+                    to.turns.push(turn("system", blocks)?);
                 }
             }
             "user" => {
                 let content = user_content(message.require("content")?)?;
-                to.turns.push(json!({"role": "user", "content": content}));
+                to.turns.push(turn("user", content)?);
             }
             "assistant" => {
                 to.has_history = true;
                 let content = assistant_content(&mut message)?;
-                to.turns
-                    .push(json!({"role": "assistant", "content": content}));
+                to.turns.push(turn("assistant", content)?);
             }
             _ => return Err(bad(format!("message role '{role}' is not supported"))),
         }
@@ -46,6 +45,14 @@ pub(super) fn messages(from: Vec<Value>) -> Result<Messages> {
     }
     flush_tool_results(&mut to.turns, &mut results);
     Ok(to)
+}
+
+/// Claude refuses a turn without content, and leaving one out would change the conversation.
+fn turn(role: &str, content: Vec<Value>) -> Result<Value> {
+    if content.is_empty() {
+        return Err(bad(format!("a message with role '{role}' is empty")));
+    }
+    Ok(json!({"role": role, "content": content}))
 }
 
 fn flush_tool_results(turns: &mut Vec<Value>, results: &mut Vec<Value>) {

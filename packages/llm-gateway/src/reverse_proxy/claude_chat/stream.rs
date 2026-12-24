@@ -3,7 +3,7 @@ use memchr::memchr;
 use serde_json::{Map, Value, json};
 
 /// A line longer than this is not an event the API sends.
-const MAX_LINE_BYTES: usize = 32 * 1024 * 1024;
+pub(super) const MAX_LINE_BYTES: usize = 32 * 1024 * 1024;
 
 /// Turns a Messages event stream into chat completion chunks as it arrives.
 pub(in crate::reverse_proxy) struct ChunkTranslator {
@@ -40,28 +40,45 @@ impl ChunkTranslator {
     /// Take the next bytes of the event stream and return the chunks they complete.
     pub(in crate::reverse_proxy) fn push(&mut self, mut bytes: &[u8]) -> Vec<u8> {
         let mut out = Vec::new();
-        while let Some(end) = memchr(b'\n', bytes) {
-            let (head, rest) = bytes.split_at(end);
+        while !self.finished {
+            let end = memchr(b'\n', bytes);
+            let head = bytes.get(..end.unwrap_or(bytes.len())).unwrap_or_default();
+            if self.line.len() + head.len() > MAX_LINE_BYTES {
+                self.fail(
+                    &Value::Null,
+                    "Claude sent an event that is too long",
+                    &mut out,
+                );
+                break;
+            }
             self.line.extend_from_slice(head);
-            bytes = rest.get(1..).unwrap_or_default();
+            let Some(end) = end else {
+                break;
+            };
+            bytes = bytes.get(end + 1..).unwrap_or_default();
             let line = std::mem::take(&mut self.line);
             // Every event names itself in its data, so the `event:` lines add nothing.
-            if let Some(data) = line.strip_prefix(b"data:")
-                && let Ok(event) = serde_json::from_slice::<Value>(data)
-            {
-                self.event(&event, &mut out);
+            if let Some(data) = line.strip_prefix(b"data:") {
+                match serde_json::from_slice::<Value>(data) {
+                    Ok(event) => self.event(&event, &mut out),
+                    Err(_) => {
+                        self.fail(&Value::Null, "Claude sent an unreadable event", &mut out);
+                    }
+                }
             }
-        }
-        if self.line.len() + bytes.len() <= MAX_LINE_BYTES {
-            self.line.extend_from_slice(bytes);
         }
         out
     }
 
+    /// Report an error and end. Ending without `[DONE]` marks the answer as incomplete.
+    fn fail(&mut self, error: &Value, otherwise: &str, out: &mut Vec<u8>) {
+        tracing::warn!(%error, reason = otherwise, "a Claude stream failed");
+        self.finished = true;
+        self.line = Vec::new();
+        write_data(&error_body(error, otherwise), out);
+    }
+
     fn event(&mut self, event: &Value, out: &mut Vec<u8>) {
-        if self.finished {
-            return;
-        }
         match event["type"].as_str() {
             Some("message_start") => {
                 let message = &event["message"];
@@ -86,11 +103,7 @@ impl ChunkTranslator {
                 }
             }
             Some("message_stop") => self.finish(out),
-            Some("error") => {
-                // Ending without `[DONE]` marks the answer as incomplete.
-                self.finished = true;
-                write_data(&error_body(&event["error"], "Claude's stream failed"), out);
-            }
+            Some("error") => self.fail(&event["error"], "Claude's stream failed", out),
             _ => {}
         }
     }
