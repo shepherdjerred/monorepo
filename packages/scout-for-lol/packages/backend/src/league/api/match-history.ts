@@ -1,7 +1,9 @@
 import { riotClient } from "#src/league/api/api.ts";
 import type { RiotPriority } from "#src/league/api/client/rate-budget.ts";
 import {
+  type LeaguePuuid,
   type PlayerConfigEntry,
+  type Region,
   type RiotMatchId,
   RiotMatchIdSchema,
   platformToRegionalRoute,
@@ -12,22 +14,28 @@ import { callRiotOrUndefined } from "#src/league/api/riot-call.ts";
 
 const logger = createLogger("api-match-history");
 
+export type MatchHistoryTarget =
+  | PlayerConfigEntry
+  | { readonly puuid: LeaguePuuid; readonly region: Region };
+
 /**
  * Fetch recent match IDs for a player
  * Returns up to `count` most recent match IDs
  */
 export async function getRecentMatchIds(
-  player: PlayerConfigEntry,
+  player: MatchHistoryTarget,
   count = 5,
   // Match-history polling for tracked players is the realtime path.
   priority: RiotPriority = "realtime",
 ): Promise<RiotMatchId[] | undefined> {
-  const playerAlias = player.alias;
-  const playerPuuid = player.league.leagueAccount.puuid;
-  const playerRegion = player.league.leagueAccount.region;
+  const playerPuuid =
+    "puuid" in player ? player.puuid : player.league.leagueAccount.puuid;
+  const playerRegion =
+    "region" in player ? player.region : player.league.leagueAccount.region;
+  const playerLabel = "alias" in player ? player.alias : playerPuuid;
 
   logger.info(
-    `📜 Fetching recent match IDs for player: ${playerAlias} (${playerPuuid}) in region ${playerRegion}`,
+    `📜 Fetching recent match IDs for player: ${playerLabel} (${playerPuuid}) in region ${playerRegion}`,
   );
 
   const regionalRoute = platformToRegionalRoute(playerRegion);
@@ -36,7 +44,7 @@ export async function getRecentMatchIds(
     {
       source: "match-history",
       schema: z.array(RiotMatchIdSchema),
-      context: { playerAlias, region: playerRegion },
+      context: { puuid: playerPuuid, region: playerRegion },
       bugsink: true,
     },
     () =>

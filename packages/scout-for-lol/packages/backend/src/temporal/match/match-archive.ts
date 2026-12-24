@@ -157,10 +157,13 @@ async function archiveMatchArtifact(
   if (archived !== null) return alreadyStored(archived);
   const context = await resolveScoutMatchContext(riotMatchId);
   return archivedArtifactFrom(
-    await archiveMatchReceipted(
-      context.matchData,
-      context.trackedPlayers.map((player) => player.alias),
-    ),
+    await archiveMatchReceipted(context.matchData, [
+      ...new Set(
+        context.trackedPlayers.map(
+          (player) => player.league.leagueAccount.puuid,
+        ),
+      ),
+    ]),
     riotMatchId,
   );
 }
@@ -447,11 +450,13 @@ export async function commitMatchObservation(
 
   await recordTrackedAccounts(
     prisma,
-    await trackedAccountRecords(
-      unscopedPrisma,
-      input.riotMatchId,
-      context.trackedPlayers.map((player) => player.league.leagueAccount.puuid),
-    ),
+    await trackedAccountRecords(unscopedPrisma, input.riotMatchId, [
+      ...new Set(
+        context.trackedPlayers.map(
+          (player) => player.league.leagueAccount.puuid,
+        ),
+      ),
+    ]),
   );
 
   const stored = await getObservation(prisma, { matchId: input.riotMatchId });

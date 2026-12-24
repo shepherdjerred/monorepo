@@ -129,10 +129,11 @@ async function archiveSnapshot(
   context: ScoutPrematchContext,
 ): Promise<CapturedSnapshot | null> {
   const kind = rawArchiveReceiptKind("prematch");
-  const result = await archivePrematchReceipted(
-    context.gameInfo,
-    context.trackedPlayers.map((player) => player.alias),
-  );
+  const result = await archivePrematchReceipted(context.gameInfo, [
+    ...new Set(
+      context.trackedPlayers.map((player) => player.league.leagueAccount.puuid),
+    ),
+  ]);
   if (result.status === "skipped_no_bucket") return null;
   if (result.status === "already_archived") {
     return {

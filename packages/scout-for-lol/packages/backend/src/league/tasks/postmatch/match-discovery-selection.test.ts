@@ -1,11 +1,11 @@
 import { describe, expect, test } from "vitest";
-import { LeaguePuuidSchema } from "@scout-for-lol/data";
+import { DiscordGuildIdSchema, LeaguePuuidSchema } from "@scout-for-lol/data";
+import type { PollableRiotAccount } from "#src/database/tenancy/scope.ts";
 import {
   activeDareTargetPuuids,
   matchHistoryReadCount,
   selectMatchPollAccounts,
   unavailableRequiredPuuids,
-  type MatchPollAccount,
 } from "#src/league/tasks/postmatch/match-discovery-selection.ts";
 
 const NOW = new Date("2026-09-01T12:00:00.000Z");
@@ -17,18 +17,11 @@ function puuid(label: string) {
 function account(
   rawPuuid: string,
   lastCheckedAt: Date | undefined,
-): MatchPollAccount {
+): PollableRiotAccount {
   return {
-    config: {
-      alias: rawPuuid,
-      league: {
-        leagueAccount: {
-          puuid: LeaguePuuidSchema.parse(rawPuuid),
-          region: "AMERICA_NORTH",
-        },
-      },
-      discordAccount: {},
-    },
+    puuid: LeaguePuuidSchema.parse(rawPuuid),
+    region: "AMERICA_NORTH",
+    serverIds: [DiscordGuildIdSchema.parse("123456789012345678")],
     lastMatchTime: new Date("2026-08-01T12:00:00.000Z"),
     lastCheckedAt,
   };
@@ -55,9 +48,10 @@ describe("post-match discovery selection", () => {
       ordinaryLimit: 1,
     });
 
-    expect(
-      selected.map((candidate) => candidate.config.league.leagueAccount.puuid),
-    ).toEqual([dareA, dareB]);
+    expect(selected.map((candidate) => candidate.puuid)).toEqual([
+      dareA,
+      dareB,
+    ]);
   });
 
   test("identifies a frozen Dare account that is no longer configured", () => {
@@ -68,6 +62,34 @@ describe("post-match discovery selection", () => {
         requiredPuuids: new Set([missing]),
       }),
     ).toEqual([missing]);
+  });
+
+  test("checks per-guild tracking when serverId is provided so another guild cannot mask an untracked Dare target", () => {
+    const guildA = DiscordGuildIdSchema.parse("111111111111111111");
+    const guildB = DiscordGuildIdSchema.parse("222222222222222222");
+    const target = puuid("guild-b-only");
+    const trackedInBOnly: PollableRiotAccount = {
+      puuid: target,
+      region: "AMERICA_NORTH",
+      serverIds: [guildB],
+      lastMatchTime: new Date("2026-08-01T12:00:00.000Z"),
+      lastCheckedAt: undefined,
+    };
+
+    expect(
+      unavailableRequiredPuuids({
+        accounts: [trackedInBOnly],
+        requiredPuuids: new Set([target]),
+        serverId: guildB,
+      }),
+    ).toEqual([]);
+    expect(
+      unavailableRequiredPuuids({
+        accounts: [trackedInBOnly],
+        requiredPuuids: new Set([target]),
+        serverId: guildA,
+      }),
+    ).toEqual([target]);
   });
 
   test("parses every frozen account for active-target prioritization", () => {

@@ -4,7 +4,8 @@ import {
 } from "#src/dares/settlement/dare-void.ts";
 import { prisma } from "#src/database/index.ts";
 import { unscopedPrisma } from "#src/database/tenancy/unscoped.ts";
-import { getAccountsWithState } from "#src/database/player-accounts.ts";
+import type { PollableRiotAccount } from "#src/database/tenancy/scope.ts";
+import { getPollableRiotAccounts } from "#src/database/player-accounts.ts";
 import { getActiveServerIds } from "#src/discord/utils/guild-membership.ts";
 import { getPuuidsBlockedFromLivePolling } from "#src/league/initial-history/live-polling.ts";
 import { fetchMatchData } from "#src/league/tasks/postmatch/match-data-fetcher.ts";
@@ -17,7 +18,6 @@ import {
   activeDareTargetPuuids,
   selectMatchPollAccounts,
   unavailableRequiredPuuids,
-  type MatchPollAccount,
 } from "#src/league/tasks/postmatch/match-discovery-selection.ts";
 import { collectNewMatches } from "#src/league/tasks/postmatch/match-history-collection.ts";
 import {
@@ -47,7 +47,7 @@ function isSignalAborted(signal: AbortSignal | undefined): boolean {
 
 async function recoverUnavailableActiveDares(input: {
   activeDares: readonly VoidableDareRow[];
-  accounts: readonly MatchPollAccount[];
+  accounts: readonly PollableRiotAccount[];
   currentTime: Date;
 }): Promise<Set<string>> {
   const requiredPuuids = new Set<string>();
@@ -56,6 +56,7 @@ async function recoverUnavailableActiveDares(input: {
     const unavailable = unavailableRequiredPuuids({
       accounts: input.accounts,
       requiredPuuids: darePuuids,
+      serverId: dare.serverId,
     });
     if (unavailable.length > 0) {
       logger.warn(
@@ -79,7 +80,7 @@ async function collectMatchDiscovery(
     await unscopedPrisma.$transaction(
       async (tx) =>
         await Promise.all([
-          getAccountsWithState(tx, getActiveServerIds()),
+          getPollableRiotAccounts(tx, getActiveServerIds()),
           getPuuidsBlockedFromLivePolling(tx),
           tx.dare.findMany({
             where: { dareState: "active" },
@@ -94,7 +95,7 @@ async function collectMatchDiscovery(
     currentTime,
   });
   const accountsWithState = allAccountsWithState.filter(
-    ({ config }) => !blockedPuuids.has(config.league.leagueAccount.puuid),
+    (account) => !blockedPuuids.has(account.puuid),
   );
   logger.info(
     `📊 Found ${accountsWithState.length.toString()} pollable player account(s); ${blockedPuuids.size.toString()} PUUID(s) are completing initial history import; ${requiredDarePuuids.size.toString()} active Dare account(s) are mandatory`,
@@ -110,7 +111,6 @@ async function collectMatchDiscovery(
     return {
       complete: false,
       intents: [],
-      allPlayerConfigs: accountsWithState.map((account) => account.config),
       evidenceWatermark: currentTime,
     };
   }
@@ -133,7 +133,6 @@ async function collectMatchDiscovery(
     return {
       complete: false,
       intents: [],
-      allPlayerConfigs: accountsWithState.map((account) => account.config),
       evidenceWatermark: currentTime,
     };
   }
@@ -162,7 +161,6 @@ async function collectMatchDiscovery(
     return {
       complete: false,
       intents: [],
-      allPlayerConfigs: accountsWithState.map((account) => account.config),
       evidenceWatermark: currentTime,
     };
   }
@@ -181,7 +179,6 @@ async function collectMatchDiscovery(
       settledAliases,
       currentTime,
     ),
-    allPlayerConfigs: accountsWithState.map((account) => account.config),
     evidenceWatermark: currentTime,
   };
 }

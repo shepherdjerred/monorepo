@@ -1,8 +1,8 @@
 import type { LeaguePuuid } from "@scout-for-lol/domain/identity/league-account.ts";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import * as RealSentry from "@sentry/bun";
-import { LeaguePuuidSchema, type PlayerConfigEntry } from "@scout-for-lol/data";
-import type { MatchPollAccount } from "#src/league/tasks/postmatch/match-discovery-selection.ts";
+import { DiscordGuildIdSchema, LeaguePuuidSchema } from "@scout-for-lol/data";
+import type { PollableRiotAccount } from "#src/database/tenancy/scope.ts";
 
 const database = vi.hoisted(() => ({
   getLastProcessedMatch: vi.fn(),
@@ -49,17 +49,14 @@ const PUUID_A = "11111111-1111-4111-8111-111111111111";
 const PUUID_B = "22222222-2222-4222-8222-222222222222";
 const currentTime = new Date("2026-09-23T00:00:00.000Z");
 
-function accountFor(puuid: LeaguePuuid): MatchPollAccount {
-  const player: PlayerConfigEntry = {
-    alias: `player-${puuid.slice(0, 8)}`,
-    league: {
-      leagueAccount: {
-        puuid: LeaguePuuidSchema.parse(puuid),
-        region: "AMERICA_NORTH",
-      },
-    },
+function accountFor(puuid: LeaguePuuid): PollableRiotAccount {
+  return {
+    puuid: LeaguePuuidSchema.parse(puuid),
+    region: "AMERICA_NORTH",
+    serverIds: [DiscordGuildIdSchema.parse("123456789012345678")],
+    lastMatchTime: undefined,
+    lastCheckedAt: undefined,
   };
-  return { config: player, lastMatchTime: undefined, lastCheckedAt: undefined };
 }
 
 async function unavailableCount(dareRequired: "true" | "false") {

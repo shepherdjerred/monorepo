@@ -116,7 +116,7 @@ export async function applyMatchProgression(input: {
       const context = await resolveScoutObservedMatchContext(input.riotMatchId);
       const evidence = {
         participantCount: context.matchData.metadata.participants.length,
-        trackedAccountCount: context.trackedPlayers.length,
+        trackedAccountCount: context.observedPuuids.length,
       };
       await fence.assertHeld();
       await withChallengeProgressionLock(
