@@ -17,6 +17,11 @@ use crate::index_yaml::{
     CatalogSummaryResponse, ChartReleaseView, ChartSummaryItem, RenderedIndexYaml,
     classify_chart_version, group_releases_newest_first, render_index_yaml,
 };
+use crate::queries::{
+    query_all_releases, query_catalog_revision, query_existing_release, query_release_by_filename,
+    query_releases_by_name, query_stored_bytes,
+};
+use crate::quota::QuotaGate;
 
 static STAGING_COUNTER: AtomicU64 = AtomicU64::new(1);
 
@@ -51,20 +56,20 @@ pub struct RegistryStats {
 #[derive(Clone)]
 pub struct ChartStore {
     inner: Arc<ChartStoreInner>,
+    quota_gate: QuotaGate,
 }
 
 struct ChartStoreInner {
     lock_path: PathBuf,
     blobs_dir: PathBuf,
     staging_dir: PathBuf,
-    quota_bytes: u64,
     db: Mutex<Connection>,
     write_gate: tokio::sync::Mutex<()>,
     index_cache: Mutex<Option<RenderedIndexYaml>>,
 }
 
 impl ChartStore {
-    pub fn open(data_dir: &Path, quota_bytes: u64) -> Result<Self, AppError> {
+    pub fn open(data_dir: &Path, quota_gate: QuotaGate) -> Result<Self, AppError> {
         let blobs_dir = data_dir.join("blobs");
         let staging_dir = data_dir.join("staging");
         fs::create_dir_all(&blobs_dir).map_err(|err| {
@@ -130,16 +135,16 @@ impl ChartStore {
                 lock_path,
                 blobs_dir,
                 staging_dir,
-                quota_bytes,
                 db: Mutex::new(conn),
                 write_gate: tokio::sync::Mutex::new(()),
                 index_cache: Mutex::new(None),
             }),
+            quota_gate,
         })
     }
 
     pub fn quota_bytes(&self) -> u64 {
-        self.inner.quota_bytes
+        self.quota_gate.quota_bytes()
     }
 
     pub fn check_ready(&self) -> Result<(), AppError> {
@@ -234,6 +239,18 @@ impl ChartStore {
                 )));
             }
         }
+
+        // Still under both locks, so concurrent uploads, from this server or
+        // another on the data directory, each count the ones before them. A
+        // refused upload has written no file.
+        let used_bytes = {
+            let conn = self.lock_db()?;
+            query_stored_bytes(&conn)?
+        };
+        let chart = format!("{}@{}", parsed.name, parsed.version);
+        self.quota_gate
+            .check(chart, used_bytes, parsed.size_bytes)
+            .await?;
 
         let staging_name = format!(
             "{}-{}.part",
@@ -421,7 +438,7 @@ impl ChartStore {
             chart_count,
             release_count,
             total_bytes,
-            quota_bytes: self.inner.quota_bytes,
+            quota_bytes: self.quota_gate.quota_bytes(),
             catalog_revision,
             charts,
         })
@@ -493,102 +510,4 @@ fn current_rfc3339_utc() -> Result<String, AppError> {
         .map_err(|err| AppError::Internal(format!("invalid nanosecond truncation: {err}")))?;
     now.format(&Rfc3339)
         .map_err(|err| AppError::Internal(format!("failed formatting RFC3339 timestamp: {err}")))
-}
-
-fn query_catalog_revision(conn: &Connection) -> Result<i64, AppError> {
-    conn.query_row(
-        "SELECT catalog_revision FROM registry_meta WHERE id = 1",
-        [],
-        |row| row.get(0),
-    )
-    .map_err(|err| AppError::Storage(format!("failed reading catalog_revision: {err}")))
-}
-
-fn map_release_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<StoredRelease> {
-    let size_i64: i64 = row.get(6)?;
-    let size_bytes = u64::try_from(size_i64).map_err(|err| {
-        rusqlite::Error::FromSqlConversionFailure(6, rusqlite::types::Type::Integer, Box::new(err))
-    })?;
-    Ok(StoredRelease {
-        name: row.get(0)?,
-        version: row.get(1)?,
-        app_version: row.get(2)?,
-        description: row.get(3)?,
-        api_version: row.get(4)?,
-        digest_hex: row.get(5)?,
-        size_bytes,
-        content_fingerprint: row.get(7)?,
-        created_at: row.get(8)?,
-        archive_filename: row.get(9)?,
-    })
-}
-
-fn query_all_releases(conn: &Connection) -> Result<Vec<StoredRelease>, AppError> {
-    let mut stmt = conn
-        .prepare(
-            "SELECT name, version, app_version, description, api_version,
-                    digest_hex, size_bytes, content_fingerprint, created_at, archive_filename
-             FROM chart_releases",
-        )
-        .map_err(|err| AppError::Storage(format!("sqlite prepare failed: {err}")))?;
-    let rows = stmt
-        .query_map([], map_release_row)
-        .map_err(|err| AppError::Storage(format!("sqlite query failed: {err}")))?;
-    let mut out = Vec::new();
-    for row in rows {
-        out.push(row.map_err(|err| AppError::Storage(format!("sqlite row decode failed: {err}")))?);
-    }
-    Ok(out)
-}
-
-fn query_releases_by_name(conn: &Connection, name: &str) -> Result<Vec<StoredRelease>, AppError> {
-    let mut stmt = conn
-        .prepare(
-            "SELECT name, version, app_version, description, api_version,
-                    digest_hex, size_bytes, content_fingerprint, created_at, archive_filename
-             FROM chart_releases
-             WHERE name = ?1",
-        )
-        .map_err(|err| AppError::Storage(format!("sqlite prepare failed: {err}")))?;
-    let rows = stmt
-        .query_map(params![name], map_release_row)
-        .map_err(|err| AppError::Storage(format!("sqlite query failed: {err}")))?;
-    let mut out = Vec::new();
-    for row in rows {
-        out.push(row.map_err(|err| AppError::Storage(format!("sqlite row decode failed: {err}")))?);
-    }
-    Ok(out)
-}
-
-fn query_existing_release(
-    conn: &Connection,
-    name: &str,
-    version: &str,
-) -> Result<Option<StoredRelease>, AppError> {
-    conn.query_row(
-        "SELECT name, version, app_version, description, api_version,
-                digest_hex, size_bytes, content_fingerprint, created_at, archive_filename
-         FROM chart_releases
-         WHERE name = ?1 AND version = ?2",
-        params![name, version],
-        map_release_row,
-    )
-    .optional()
-    .map_err(|err| AppError::Storage(format!("sqlite query failed: {err}")))
-}
-
-fn query_release_by_filename(
-    conn: &Connection,
-    filename: &str,
-) -> Result<Option<StoredRelease>, AppError> {
-    conn.query_row(
-        "SELECT name, version, app_version, description, api_version,
-                digest_hex, size_bytes, content_fingerprint, created_at, archive_filename
-         FROM chart_releases
-         WHERE archive_filename = ?1",
-        params![filename],
-        map_release_row,
-    )
-    .optional()
-    .map_err(|err| AppError::Storage(format!("sqlite query failed: {err}")))
 }

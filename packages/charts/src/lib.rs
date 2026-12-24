@@ -5,6 +5,8 @@ pub mod data_dir;
 pub mod error;
 pub mod index_yaml;
 pub mod metrics;
+mod queries;
+pub mod quota;
 pub mod routes;
 pub mod smoke;
 pub mod storage;

@@ -292,7 +292,7 @@ their deployments. Its schema is `FlagsUsageResponseSchema` in
   consumer fetched it since `since`. Snapshot reads on the primary port are
   tooling (`check-flag-inventory`, operators), so they are not counted.
 - `evaluations` has one entry per deployment and key answered by
-  `POST /v1/evaluate` (the Java Storm client) or `evaluation.evaluate` on the
+  `POST /v1/evaluate` (the Java Storm client and the Rust Charts server) or `evaluation.evaluate` on the
   evaluation listener. Only a
   stored deployment's live key is recorded, and the tracker is capped, so
   unauthenticated requests cannot grow it.
@@ -302,7 +302,7 @@ their deployments. Its schema is `FlagsUsageResponseSchema` in
 - `static` is `src/flag-usage.generated.json`, the committed syntactic index of
   read sites per key (`{ package, file, kind, count }`, with `kind` one of
   `config-flag-name`, `config-derived`, `call-argument`, `array-element`,
-  `constant` or `java`) and the keys with none. Refresh it with
+  `constant`, `java` or `rust`) and the keys with none. Refresh it with
   `bun run generate-flag-usage`; CI fails on a stale index through
   `bun run check-flag-usage`. The server parses it strictly at startup.
 

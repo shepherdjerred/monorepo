@@ -310,7 +310,7 @@
         "packages/config/src/source.ts",
         "packages/flags/src/flag-usage.generated.json",
         "packages/**/package.json",
-        "packages/**/*.{ts,tsx,java}",
+        "packages/**/*.{ts,tsx,java,rs}",
         "!**/node_modules/**",
         "!**/dist/**",
         "!**/sandbox/**",

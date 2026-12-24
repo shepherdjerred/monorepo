@@ -2,13 +2,15 @@ use std::path::{Path, PathBuf};
 
 use crate::auth::BasicAuthCredentials;
 use crate::error::AppError;
+use crate::quota::QuotaEnforcement;
 
 pub const DEFAULT_HOST: &str = "0.0.0.0";
 pub const DEFAULT_PORT: u16 = 7370;
 pub const DEFAULT_DATA_DIR: &str = "/var/lib/charts";
 pub const DEFAULT_STATIC_DIR: &str = "/usr/share/charts/client";
 pub const FALLBACK_STATIC_DIR: &str = "dist/client";
-pub const DEFAULT_QUOTA_BYTES: u64 = 8_589_934_592; // 8 GiB
+/// 7.5 GiB, the deployed limit: below the usable size of an 8 GiB volume.
+pub const DEFAULT_QUOTA_BYTES: u64 = 8_053_063_680;
 
 #[derive(Clone, Debug)]
 pub struct Config {
@@ -17,6 +19,7 @@ pub struct Config {
     pub data_dir: PathBuf,
     pub static_dir: PathBuf,
     pub quota_bytes: u64,
+    pub quota_enforcement: QuotaEnforcement,
     pub basic_auth: Option<BasicAuthCredentials>,
 }
 
@@ -43,6 +46,12 @@ impl Config {
             None => DEFAULT_QUOTA_BYTES,
         };
 
+        let quota_enforcement = QuotaEnforcement::from_bootstrap(
+            non_empty_env("FEATURE_FLAGS_MODE").as_deref(),
+            non_empty_env("FLAGS_URL").as_deref(),
+            non_empty_env("FLAGS_DEPLOYMENT").as_deref(),
+        )?;
+
         let basic_auth = resolve_basic_auth()?;
 
         Ok(Self {
@@ -51,6 +60,7 @@ impl Config {
             data_dir,
             static_dir,
             quota_bytes,
+            quota_enforcement,
             basic_auth,
         })
     }

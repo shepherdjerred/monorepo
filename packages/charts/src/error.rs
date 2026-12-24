@@ -4,6 +4,8 @@ use axum::response::{IntoResponse, Response};
 use serde::Serialize;
 use thiserror::Error;
 
+use crate::quota::QuotaUsage;
+
 #[derive(Debug, Error)]
 pub enum AppError {
     #[error("configuration error: {0}")]
@@ -24,6 +26,9 @@ pub enum AppError {
     #[error("{0}")]
     PayloadTooLarge(String),
 
+    #[error("{0}")]
+    QuotaExceeded(QuotaUsage),
+
     #[error("service unavailable: {0}")]
     Unavailable(String),
 
@@ -37,6 +42,18 @@ pub enum AppError {
 #[derive(Serialize)]
 struct ErrorBody {
     error: String,
+    #[serde(flatten, skip_serializing_if = "Option::is_none")]
+    quota: Option<QuotaErrorBody>,
+}
+
+/// The machine-readable half of a quota rejection.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct QuotaErrorBody {
+    code: &'static str,
+    upload_bytes: u64,
+    used_bytes: u64,
+    quota_bytes: u64,
 }
 
 impl IntoResponse for AppError {
@@ -50,6 +67,7 @@ impl IntoResponse for AppError {
             Self::NotFound(_) => StatusCode::NOT_FOUND,
             Self::Conflict(_) => StatusCode::CONFLICT,
             Self::PayloadTooLarge(_) => StatusCode::PAYLOAD_TOO_LARGE,
+            Self::QuotaExceeded(_) => StatusCode::INSUFFICIENT_STORAGE,
             Self::Unavailable(_) => StatusCode::SERVICE_UNAVAILABLE,
         };
 
@@ -64,7 +82,24 @@ impl IntoResponse for AppError {
             other => other.to_string(),
         };
 
-        let mut response = (status, Json(ErrorBody { error: message })).into_response();
+        let quota = match &self {
+            Self::QuotaExceeded(usage) => Some(QuotaErrorBody {
+                code: "quota_exceeded",
+                upload_bytes: usage.upload_bytes,
+                used_bytes: usage.used_bytes,
+                quota_bytes: usage.quota_bytes,
+            }),
+            _ => None,
+        };
+
+        let mut response = (
+            status,
+            Json(ErrorBody {
+                error: message,
+                quota,
+            }),
+        )
+            .into_response();
         if matches!(self, Self::Unauthorized) {
             response.headers_mut().insert(
                 header::WWW_AUTHENTICATE,

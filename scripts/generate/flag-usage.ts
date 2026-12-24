@@ -4,8 +4,9 @@
  * The Flags operator UI shows a "Read by" panel per flag. A typed pass over
  * the whole repository is too slow for a CI freshness check, so this index is
  * built syntactically: every in-scope TypeScript file is parsed with
- * `ts.createSourceFile` (no Program, no type checker) and every in-scope Java
- * file under The Storm's `src/main` is tokenized for string literals.
+ * `ts.createSourceFile` (no Program, no type checker). Every in-scope Java file
+ * under The Storm's `src/main` and every in-scope Rust file, up to its test
+ * module, is tokenized for string literals.
  *
  * A TypeScript hit is a string literal exactly equal to a managed key in one
  * of the positions consumers use to name a flag:
@@ -48,7 +49,9 @@ import {
 import { run } from "../lib/run.ts";
 import {
   extractJavaHits,
+  extractRustHits,
   extractTypeScriptHits,
+  type FlagUsageHit,
   FlagUsageKindSchema,
   isScannedPath,
 } from "./flag-usage-extract.ts";
@@ -126,6 +129,15 @@ function compareText(left: string, right: string): number {
   return left > right ? 1 : 0;
 }
 
+function extractHits(
+  { file, text }: ScannedFile,
+  keys: ReadonlySet<string>,
+): FlagUsageHit[] {
+  if (file.endsWith(".java")) return extractJavaHits(text, keys);
+  if (file.endsWith(".rs")) return extractRustHits(text, keys);
+  return extractTypeScriptHits(text, file, keys);
+}
+
 /** Build the index from already-read files. Pure and deterministic. */
 export function buildFlagUsageIndex(
   flags: readonly ManagedFlagRef[],
@@ -157,10 +169,7 @@ export function buildFlagUsageIndex(
         .map((flag) => flag.key),
     );
     if (keys.size === 0) continue;
-    const hits = scanned.file.endsWith(".java")
-      ? extractJavaHits(scanned.text, keys)
-      : extractTypeScriptHits(scanned.text, scanned.file, keys);
-    for (const hit of hits) {
+    for (const hit of extractHits(scanned, keys)) {
       const entries = counts.get(hit.key) ?? new Map<string, FlagUsageEntry>();
       counts.set(hit.key, entries);
       const id = `${scanned.file}\0${hit.kind}`;

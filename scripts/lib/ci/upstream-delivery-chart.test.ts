@@ -149,6 +149,25 @@ test.each([false, true])(
   },
 );
 
+test("a refused mirror upload reports the repository's reason", async () => {
+  const { transport } = await fixture();
+  const refusing = (url: string | URL, init?: RequestInit) =>
+    init?.method === "POST"
+      ? Promise.resolve(
+          Response.json(
+            { error: "chart storage quota exceeded", code: "quota_exceeded" },
+            { status: 507 },
+          ),
+        )
+      : transport(url, init);
+  await expect(
+    acquireUpstreamChart(
+      { name: "minecraft", version, repository },
+      { mirror: true, credentials, transport: refusing },
+    ),
+  ).rejects.toThrow(/\(507\).*chart storage quota exceeded/u);
+});
+
 test("an unmirrored chart is identified by its upstream archive URL and never touches ChartMuseum or credentials", async () => {
   const { calls, transport, bytes } = await fixture();
   const result = await acquireUpstreamChart(

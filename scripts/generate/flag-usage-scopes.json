@@ -8,6 +8,7 @@
   "arcade": ["packages/arcade"],
   "artifacts": ["packages/artifacts"],
   "browser": ["packages/browser"],
+  "charts": ["packages/charts"],
   "delivery": ["packages/delivery"],
   "errors": ["packages/errors"],
   "experiments": ["packages/experiments"],

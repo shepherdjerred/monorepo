@@ -8,6 +8,7 @@ import {
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 import { createAnalyticsChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/analytics.ts";
 import { createBrowserChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/browser/index.ts";
+import { createChartsBootstrapChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/charts.ts";
 import { createExperimentsChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/experiments.ts";
 import { createTasknotesChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/tasknotes.ts";
 import { createTestEngineChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/test-engine.ts";
@@ -251,6 +252,7 @@ describe("First-party Flags consumer deployments", () => {
       (app: App) => createExperimentsChart(app),
       // Render the prepared service as active: its gate would hide the consumer.
       (app: App) => createBrowserChart(app, true),
+      (app: App) => createChartsBootstrapChart(app),
       (app: App) => createTasknotesChart(app),
       (app: App) => createTestEngineChart(app),
       (app: App) => createStormForumCharts(app),

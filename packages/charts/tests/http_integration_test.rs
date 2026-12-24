@@ -12,6 +12,7 @@ use charts::archive::{MAX_ARCHIVE_BYTES, build_chart_tgz};
 use charts::auth::BasicAuthCredentials;
 use charts::index_yaml::{CatalogSummaryResponse, ChartKind, ChartReleaseView, HelmIndexDocument};
 use charts::metrics::AppMetrics;
+use charts::quota::QuotaGate;
 use charts::routes::{AppState, build_router};
 use charts::smoke::run_smoke;
 use charts::storage::ChartStore;
@@ -53,14 +54,13 @@ impl TestServer {
         )?;
 
         let quota = 8_589_934_592_u64;
-        let store = ChartStore::open(&data_dir, quota)?;
+        let store = ChartStore::open(&data_dir, QuotaGate::enforcing(quota))?;
         let metrics = AppMetrics::new(quota);
-        let basic_auth = Some(BasicAuthCredentials::new("ci-publisher", "ci-secret"));
 
         let app = build_router(AppState {
             store,
             metrics,
-            basic_auth,
+            basic_auth: Some(BasicAuthCredentials::new("ci-publisher", "ci-secret")),
             static_dir,
         });
         let router = app.clone();
@@ -503,7 +503,7 @@ fn startup_reconciliation_cleans_staging_and_fails_on_corrupt_blob() -> Result<(
     )?;
 
     {
-        let store = ChartStore::open(&data_dir, 1024 * 1024)?;
+        let store = ChartStore::open(&data_dir, QuotaGate::enforcing(1024 * 1024))?;
         let parsed = charts::archive::parse_chart_archive(&archive)?;
         rt.block_on(store.store_chart(&parsed, &archive))?;
     }
@@ -514,14 +514,14 @@ fn startup_reconciliation_cleans_staging_and_fails_on_corrupt_blob() -> Result<(
     assert!(orphan.exists());
 
     {
-        let _reopened = ChartStore::open(&data_dir, 1024 * 1024)?;
+        let _reopened = ChartStore::open(&data_dir, QuotaGate::enforcing(1024 * 1024))?;
         assert!(!orphan.exists());
     }
 
     // Truncate committed blob; reopen must fail fast!
     let blob_path = data_dir.join("blobs/golink-2.0.0-55.tgz");
     std::fs::write(&blob_path, b"truncated")?;
-    let corrupt_open = ChartStore::open(&data_dir, 1024 * 1024);
+    let corrupt_open = ChartStore::open(&data_dir, QuotaGate::enforcing(1024 * 1024));
     assert!(corrupt_open.is_err());
 
     Ok(())
