@@ -11,6 +11,7 @@ describe("classifyCommandFailure", () => {
     ["disk-full", "ENOSPC: no space left on device, write", 1],
     ["disk-full", 'NoSpaceLeft: Fail extracting tarball for "typescript"', 1],
     ["disk-full", "fatal: write error: No space left on device", 128],
+    ["disk-full", "fatal: write error. Out of diskspace", 128],
     ["killed", "", 137],
     ["killed", "FATAL ERROR: JavaScript heap out of memory", 134],
     [

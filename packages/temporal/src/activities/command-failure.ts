@@ -15,7 +15,7 @@ const FAILURE_SUMMARIES = {
 export type CommandFailureReason = keyof typeof FAILURE_SUMMARIES;
 
 const DISK_FULL_PATTERN =
-  /\bENOSPC\b|\bEDQUOT\b|\bNoSpaceLeft\b|no space left on device|disk quota exceeded/i;
+  /\bENOSPC\b|\bEDQUOT\b|\bNoSpaceLeft\b|no space left on device|out of disk ?space|disk quota exceeded/i;
 
 /**
  * Network and registry signatures, including Bun's own forms:
