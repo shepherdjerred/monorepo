@@ -200,7 +200,7 @@ impl Dispatch<'_> {
         let credential = resolve_upstream_key(&self.state.config, provider)?;
         Ok(Prepared {
             provider,
-            url: build_upstream_url(&self.state.config, provider, &path, self.query)?,
+            url: build_upstream_url(&self.state.config, self.route, provider, &path, self.query)?,
             headers: build_upstream_headers(self.headers, self.route, provider, &path, credential),
         })
     }

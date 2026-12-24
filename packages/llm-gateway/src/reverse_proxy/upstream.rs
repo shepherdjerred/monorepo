@@ -87,8 +87,11 @@ pub(super) fn resolve_upstream_key(
     })
 }
 
+/// `route` is the provider the client addressed. Its query parameters mean nothing to another
+/// provider, and no endpoint that crosses providers needs any.
 pub(super) fn build_upstream_url(
     config: &GatewayConfig,
+    route: Provider,
     provider: Provider,
     rest: &str,
     query: Option<&str>,
@@ -110,25 +113,27 @@ pub(super) fn build_upstream_url(
     let rest_trimmed = rest.trim_start_matches('/');
     let mut url = format!("{base_trimmed}/{rest_trimmed}");
 
-    if let Some(q) = query
-        && !q.is_empty()
-    {
-        if provider == Provider::Google {
-            let filtered: Vec<&str> = q
-                .split('&')
-                .filter(|pair| !pair.starts_with("key="))
-                .collect();
-            if !filtered.is_empty() {
-                url.push('?');
-                url.push_str(&filtered.join("&"));
-            }
-        } else {
-            url.push('?');
-            url.push_str(q);
-        }
+    let kept: Vec<&str> = query
+        .filter(|_| route == provider)
+        .into_iter()
+        .flat_map(|query| query.split('&'))
+        .filter(|pair| !pair.is_empty() && !(route == Provider::Google && is_google_key(pair)))
+        .collect();
+    if !kept.is_empty() {
+        url.push('?');
+        url.push_str(&kept.join("&"));
     }
 
     Ok(url)
+}
+
+/// Google also takes an API key from the query, where a client's virtual key must not travel on.
+/// <https://docs.cloud.google.com/apis/docs/system-parameters>
+fn is_google_key(pair: &str) -> bool {
+    reqwest::Url::parse(&format!("http://gateway/?{pair}")).map_or(true, |url| {
+        url.query_pairs()
+            .any(|(name, _)| matches!(name.as_ref(), "key" | "$key"))
+    })
 }
 
 pub(super) fn build_upstream_headers(
@@ -235,6 +240,37 @@ mod tests {
     fn build_openai_headers(incoming: &HeaderMap) -> HeaderMap {
         let openai = Provider::Openai;
         build_upstream_headers(incoming, openai, openai, "v1/responses", "sk-test")
+    }
+
+    #[test]
+    fn a_google_key_and_another_providers_parameters_stay_behind() -> Result<(), GatewayError> {
+        let up = || "http://up".to_owned();
+        let mut config = crate::reverse_proxy::tests::test_config(up());
+        config.upstream_urls.google = up();
+        let (google, openai) = (Provider::Google, Provider::Openai);
+        for (route, target, query, expected) in [
+            (google, google, "key=gw_a&alt=sse", "http://up/p?alt=sse"),
+            (google, google, "alt=sse&k%65y=gw_a", "http://up/p?alt=sse"),
+            (google, google, "%24key=gw_a&&$key=gw_a", "http://up/p"),
+            (
+                google,
+                google,
+                "keys=1&pageToken=a%26b",
+                "http://up/p?keys=1&pageToken=a%26b",
+            ),
+            (google, openai, "key=gw_a&alt=sse&$alt=sse", "http://up/p"),
+            (openai, google, "key=gw_a&include[]=x", "http://up/p"),
+            (
+                openai,
+                openai,
+                "after=a&limit=2",
+                "http://up/p?after=a&limit=2",
+            ),
+        ] {
+            let url = build_upstream_url(&config, route, target, "p", Some(query))?;
+            assert_eq!(url, expected, "{route:?} to {target:?} with {query}");
+        }
+        Ok(())
     }
 
     #[test]

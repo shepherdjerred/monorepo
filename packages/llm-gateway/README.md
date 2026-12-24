@@ -93,7 +93,10 @@ the saved value.
 - **What it skips:** a target that lacks the endpoint, and another provider when
   the request uses `previous_response_id`, `conversation` or a stored `prompt`.
 - **What the caller sees:** the answer, with `X-LLM-Fallback: provider/model`. If no
-  target answers, the caller gets the first failure. Only the answer is charged.
+  target answers, the caller gets the first failure. Only the answer is charged. An
+  answer that has started and then breaks off is not asked for again.
+- **What another provider receives:** the body, but none of the query parameters and
+  no provider-specific headers.
 
 Each replica stops sending such requests to a provider after five consecutive
 `5xx` answers or lost connections, and tries it again with one request every 30
