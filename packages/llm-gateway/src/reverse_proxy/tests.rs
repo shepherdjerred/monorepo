@@ -5,6 +5,7 @@ use crate::auth::generate_virtual_key;
 use crate::config::{UpstreamKeys, UpstreamUrls};
 use crate::db::MemoryStore;
 use crate::types::routing::FallbackAttempt;
+use crate::types::{BillingMode, CallerContext, CapturedTurn, NormalizedUsage};
 use crate::types::{
     BudgetPeriod, CreateVirtualKeyInput, KillSwitchScope, ModelAlias, QuotaSnapshot,
     RejectionReason,
@@ -13,6 +14,7 @@ use async_trait::async_trait;
 use axum::body::Bytes;
 use axum::routing::post;
 use futures_util::{SinkExt, StreamExt};
+use serde_json::Value;
 use std::path::PathBuf;
 use tokio::net::TcpListener;
 use tokio::sync::Mutex;

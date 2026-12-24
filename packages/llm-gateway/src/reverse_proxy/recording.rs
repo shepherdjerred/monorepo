@@ -1,0 +1,132 @@
+//! Turns a finished request into a priced trace and spend event.
+
+use super::capture::TeeCapture;
+use super::operation::Operation;
+use crate::catalog::ModelCatalog;
+use crate::types::limits::{RateAdmission, settle_admission};
+use crate::types::{
+    BillingMode, CallerContext, CapturedTurn, CostBasis, GatewayStore, NormalizedUsage, Provider,
+    TelemetrySink,
+};
+use chrono::{DateTime, Utc};
+use serde_json::Value;
+use std::collections::HashMap;
+use std::sync::Arc;
+use std::time::Instant;
+
+pub(super) struct FinalizeContext {
+    pub(super) store: Arc<dyn GatewayStore>,
+    pub(super) catalog: Arc<ModelCatalog>,
+    pub(super) telemetry: Arc<dyn TelemetrySink>,
+    pub(super) caller: CallerContext,
+    pub(super) trace_id: String,
+    pub(super) span_id: String,
+    pub(super) provider: Provider,
+    pub(super) model: String,
+    pub(super) operation: Operation,
+    pub(super) runs_model: bool,
+    pub(super) endpoint: String,
+    pub(super) fallback_count: u16,
+    pub(super) status_code: u16,
+    pub(super) started_at: DateTime<Utc>,
+    pub(super) timer: Instant,
+    pub(super) request_headers: HashMap<String, String>,
+    pub(super) response_headers: HashMap<String, String>,
+    pub(super) request_body: Value,
+    pub(super) submitted_usage: NormalizedUsage,
+    pub(super) admission: Option<RateAdmission>,
+    pub(super) content_type: Option<String>,
+    pub(super) content_encoding: Option<String>,
+}
+
+pub(super) async fn finalize_http_turn(ctx: FinalizeContext, capture: TeeCapture) {
+    let ended_at = Utc::now();
+    let duration_ms = u64::try_from(ctx.timer.elapsed().as_millis()).unwrap_or(u64::MAX);
+
+    let response_body =
+        capture.archived_body(ctx.content_type.as_deref(), ctx.content_encoding.as_deref());
+    // A stored response comes back with the usage its creation was already charged for.
+    let mut usage = if ctx.runs_model {
+        capture.facts.usage
+    } else {
+        NormalizedUsage::default()
+    };
+    // A provider does not charge for what it refused.
+    if ctx.status_code < 400 {
+        let submitted = ctx.submitted_usage;
+        usage.audio_duration_seconds = usage
+            .audio_duration_seconds
+            .or(submitted.audio_duration_seconds);
+        usage.input_chars = submitted.input_chars;
+    }
+    // Usage a provider never reported keeps its estimate.
+    if let Some(admission) = &ctx.admission
+        && (usage.total_tokens > 0 || ctx.status_code >= 400 || !ctx.runs_model)
+    {
+        settle_admission(ctx.store.as_ref(), admission, usage.total_tokens).await;
+    }
+    let response_model = capture.facts.model;
+
+    let model_for_cost = response_model.as_deref().unwrap_or(&ctx.model);
+    let billed = if ctx.operation == Operation::Decisions {
+        usage.without_output()
+    } else {
+        usage.clone()
+    };
+    let price = ctx
+        .catalog
+        .price_usage(model_for_cost, &billed, ended_at)
+        .or_else(|| ctx.catalog.price_usage(&ctx.model, &billed, ended_at))
+        .filter(|_| ctx.runs_model);
+    let failed = ctx.status_code >= 400 && !usage.has_priceable_usage();
+    let unpriced_basis = if failed || !ctx.runs_model {
+        CostBasis::NotApplicable
+    } else {
+        CostBasis::Unknown
+    };
+    let mut turn = CapturedTurn {
+        trace_id: ctx.trace_id,
+        span_id: ctx.span_id,
+        parent_span_id: ctx.caller.parent_span_id.clone(),
+        billing_mode: BillingMode::Api,
+        provider: ctx.provider,
+        model: ctx.model,
+        response_model,
+        operation: ctx.operation.as_str().to_owned(),
+        endpoint: ctx.endpoint,
+        caller: ctx.caller,
+        status_code: ctx.status_code,
+        duration_ms,
+        usage,
+        ttft_ms: capture.facts.ttft_ms,
+        catalog_cost_usd: None,
+        gross_catalog_cost_usd: None,
+        complimentary_discount_usd: 0.0,
+        cost_basis: Some(unpriced_basis),
+        cost_basis_model: None,
+        fallback_count: ctx.fallback_count,
+        tier_rate_missing: false,
+        request_headers: ctx.request_headers,
+        response_headers: ctx.response_headers,
+        request_body: ctx.request_body,
+        response_body,
+        started_at: ctx.started_at,
+        ended_at,
+    };
+    if let Some(price) = price {
+        turn.apply_price(price);
+    }
+    record_api_turn(ctx.store.as_ref(), ctx.telemetry.as_ref(), turn).await;
+}
+
+pub(super) async fn record_api_turn(
+    store: &dyn GatewayStore,
+    telemetry: &dyn TelemetrySink,
+    turn: CapturedTurn,
+) {
+    let model = turn.response_model.as_deref().unwrap_or(&turn.model);
+    if let Err(err) = store.record_spend(turn.spend_event(model)).await {
+        tracing::error!(error = %err, operation = %turn.operation, "failed to record spend event");
+    }
+    telemetry.record_turn(turn).await;
+}

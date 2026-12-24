@@ -5,10 +5,11 @@ use crate::config::GatewayConfig;
 use crate::types::{GatewayError, Provider};
 use axum::http::{HeaderMap, HeaderName, HeaderValue};
 
+const CLAUDE_MESSAGES_PATH: &str = "v1/messages";
 const GOOGLE_OPENAI_PREFIX: &str = "v1beta/openai/";
 
 /// The path at `target` for a request that arrived as `/{route}/{rest}`. Another provider can take
-/// it only if it offers the same OpenAI-compatible endpoint.
+/// it only if it offers the same OpenAI-compatible endpoint, or is Claude and can chat.
 pub(super) fn upstream_path(
     route: Provider,
     rest: &str,
@@ -49,6 +50,8 @@ pub(super) fn upstream_path(
             ),
             Provider::Groq,
         ) => Some(format!("openai/v1/{name}")),
+        // The gateway translates the body too: see `claude_chat`.
+        (Some("chat/completions"), Provider::Anthropic) => Some(CLAUDE_MESSAGES_PATH.to_owned()),
         (Some(name @ ("chat/completions" | "embeddings")), Provider::Google) => {
             Some(format!("{GOOGLE_OPENAI_PREFIX}{name}"))
         }

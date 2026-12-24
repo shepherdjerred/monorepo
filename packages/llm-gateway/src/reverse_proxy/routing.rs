@@ -1,6 +1,7 @@
 //! Sends a request to the provider its model resolves to, and to its fallbacks when that fails.
 
 use super::ReverseProxyState;
+use super::claude_chat::{ANTHROPIC_VERSION, ClaudeRequest, translate_request};
 use super::inbound::InboundBody;
 use super::upstream::{
     build_upstream_headers, build_upstream_url, resolve_upstream_key, upstream_path,
@@ -9,7 +10,8 @@ use crate::policy::PolicyDecision;
 use crate::types::limits::SoftLimit;
 use crate::types::routing::{FallbackAttempt, FallbackOutcome, FallbackReason};
 use crate::types::{GatewayError, Provider, RouteTarget, VirtualKeyRecord};
-use axum::http::HeaderMap;
+use axum::http::header::ACCEPT_ENCODING;
+use axum::http::{HeaderMap, HeaderName, HeaderValue};
 use std::time::Instant;
 
 /// One client request, ready to be sent to any provider that can serve it.
@@ -31,12 +33,15 @@ pub(super) struct Served {
     pub(super) soft_limits: Vec<SoftLimit>,
     /// Targets passed over before this one answered.
     pub(super) fallback_count: u16,
+    /// Set when Claude answered a request written for OpenAI.
+    pub(super) translated: Option<ClaudeRequest>,
 }
 
 struct Prepared {
     provider: Provider,
     url: String,
     headers: HeaderMap,
+    translated: Option<ClaudeRequest>,
 }
 
 enum Answer {
@@ -79,7 +84,7 @@ impl Dispatch<'_> {
             .model
             .as_deref()
             .filter(|_| decision.alias_applied.is_some());
-        let primary = self.prepare(decision.provider, renamed)?;
+        let primary = self.prepare(decision.provider, renamed, inbound)?;
         let breaker = &self.state.breaker;
         let failed =
             if decision.fallbacks.is_empty() || breaker.allows(decision.provider, Instant::now()) {
@@ -91,7 +96,7 @@ impl Dispatch<'_> {
                         .contains(&response.status().as_u16()),
                 };
                 if !retry || decision.fallbacks.is_empty() {
-                    return Ok(primary_answer(decision, answer.into_result()?));
+                    return Ok(primary_answer(decision, primary, answer.into_result()?));
                 }
                 Some(answer)
             } else {
@@ -138,7 +143,7 @@ impl Dispatch<'_> {
             }
             None => self.ask(&primary, renamed, inbound).await?,
         };
-        Ok(primary_answer(decision, answer.into_result()?))
+        Ok(primary_answer(decision, primary, answer.into_result()?))
     }
 
     async fn fall_back(
@@ -152,7 +157,7 @@ impl Dispatch<'_> {
         if provider != decision.provider && inbound.uses_stored_state() {
             return FallbackResult::Skipped(FallbackOutcome::Unsupported);
         }
-        let Ok(prepared) = self.prepare(provider, Some(&target.model)) else {
+        let Ok(prepared) = self.prepare(provider, Some(&target.model), inbound) else {
             return FallbackResult::Skipped(FallbackOutcome::Unsupported);
         };
         let soft_limits = match self.state.policy.evaluate_fallback(self.key, target).await {
@@ -192,16 +197,37 @@ impl Dispatch<'_> {
             response,
             soft_limits,
             fallback_count: passed_over,
+            translated: prepared.translated,
         }))
     }
 
-    fn prepare(&self, provider: Provider, model: Option<&str>) -> Result<Prepared, GatewayError> {
+    fn prepare(
+        &self,
+        provider: Provider,
+        model: Option<&str>,
+        inbound: &InboundBody,
+    ) -> Result<Prepared, GatewayError> {
         let path = upstream_path(self.route, self.rest, provider, model)?;
         let credential = resolve_upstream_key(&self.state.config, provider)?;
+        let mut headers =
+            build_upstream_headers(self.headers, self.route, provider, &path, credential);
+        let translated = if provider == Provider::Anthropic && self.route != provider {
+            // The answer is read here, so it must not be compressed for the client.
+            headers.remove(ACCEPT_ENCODING);
+            headers.insert(
+                HeaderName::from_static("anthropic-version"),
+                HeaderValue::from_static(ANTHROPIC_VERSION),
+            );
+            let body = inbound.json().cloned().unwrap_or_default();
+            Some(translate_request(body, model)?)
+        } else {
+            None
+        };
         Ok(Prepared {
             provider,
             url: build_upstream_url(&self.state.config, self.route, provider, &path, self.query)?,
-            headers: build_upstream_headers(self.headers, self.route, provider, &path, credential),
+            headers,
+            translated,
         })
     }
 
@@ -215,12 +241,16 @@ impl Dispatch<'_> {
         if let Some(model) = model {
             inbound.rename_model(model);
         }
+        let body = to.translated.as_ref().map_or_else(
+            || inbound.bytes(),
+            |request| request.body.to_string().into(),
+        );
         let sent = self
             .state
             .http_client
             .request(self.method.clone(), &to.url)
             .headers(to.headers.clone())
-            .body(inbound.bytes())
+            .body(body)
             .send()
             .await;
         let healthy = sent
@@ -247,12 +277,17 @@ impl Dispatch<'_> {
     }
 }
 
-fn primary_answer(decision: &PolicyDecision, response: reqwest::Response) -> Served {
+fn primary_answer(
+    decision: &PolicyDecision,
+    primary: Prepared,
+    response: reqwest::Response,
+) -> Served {
     Served {
         provider: decision.provider,
         model: decision.model.clone(),
         response,
         soft_limits: decision.soft_limits_exceeded.clone(),
         fallback_count: 0,
+        translated: primary.translated,
     }
 }

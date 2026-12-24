@@ -95,6 +95,10 @@ impl InboundBody {
         self.bytes.clone()
     }
 
+    pub(super) fn json(&self) -> Option<&Value> {
+        self.json.as_ref()
+    }
+
     /// The JSON to archive.
     pub(super) fn into_json(self) -> Value {
         self.json.unwrap_or(Value::Null)
