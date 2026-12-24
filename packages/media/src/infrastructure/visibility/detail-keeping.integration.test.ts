@@ -14,7 +14,6 @@ import {
 } from "#shared/household/library.ts";
 import { automationTestHarness } from "#testing/automation.ts";
 import {
-  runningHousehold as running,
   titleApplications as applications,
   titleHousehold as household,
 } from "./household.test-support.ts";
@@ -132,7 +131,6 @@ test("a film's and a series' detail report the keeping their library item report
 
 test("a season and an episode report their series' keeping, and its switch changes the series", async () => {
   const db = harness.database();
-  await running(db);
   const { owner, member } = await household(db);
   const { media, interests } = applications(db);
   const series = await libraryTitle(db, "Kept series", {
@@ -193,7 +191,6 @@ test("a season and an episode report their series' keeping, and its switch chang
 
 test("a title the library has stopped listing keeps its keeping, so the owner can turn its Keep back on", async () => {
   const db = harness.database();
-  await running(db);
   const { owner, member } = await household(db);
   const { media, library, interests } = applications(db);
   const tag = `unlisted-${crypto.randomUUID()}`;
@@ -304,7 +301,6 @@ test("a title with no default target, or one the reader may not open, reports no
 
 test("each request carries its interest, a member reads only their own, and Stop following accepts what the detail reported", async () => {
   const db = harness.database();
-  await running(db);
   const { owner, member, housemate } = await household(db);
   const { media, interests } = applications(db);
   const series = await libraryTitle(db, "Followed series", { kind: "series" });

@@ -67,7 +67,6 @@ const freshnessText: Record<Torrent["freshness"], string> = {
   stale: "Observation is stale; current progress is unknown.",
   missing: "No download observation has been recorded.",
   future: "Observation time is invalid; current progress is unknown.",
-  old_epoch: "Recorded before recovery; current progress is unverified.",
 };
 export function observationMessage(torrent: Torrent): string {
   return freshnessText[torrent.freshness];
@@ -135,7 +134,6 @@ export function cleanupReason(
 
 const protectionReasons: Record<Diagnostics["protections"][number], string> = {
   unowned_torrent: reasons.unowned_torrent,
-  old_epoch: "Download authority predates recovery and needs review.",
   missing_observation: "No downloader observation is available.",
   stale_observation: "The downloader observation is stale.",
   future_observation: "The downloader observation has an invalid future time.",

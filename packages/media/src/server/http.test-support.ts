@@ -323,24 +323,6 @@ export function fixture() {
     media,
     notifications,
     admin: {
-      runtime() {
-        return Promise.resolve({
-          mode: "paused",
-          reason: null,
-          recoveryEpoch: 0,
-          version: 0,
-          updatedAt: new Date(0).toISOString(),
-        });
-      },
-      setRuntime(_actor, _key, input) {
-        return Promise.resolve({
-          mode: input.mode,
-          reason: input.reason ?? null,
-          recoveryEpoch: 0,
-          version: input.expectedVersion + 1,
-          updatedAt: new Date(0).toISOString(),
-        });
-      },
       providers() {
         return Promise.resolve([]);
       },
@@ -386,6 +368,7 @@ export function fixture() {
     },
     publicOrigin: "https://media.example.test",
     requestsEnabled: () => Promise.resolve(true),
+    downloadsEnabled: () => Promise.resolve(true),
     onError: vi.fn<MediaAppDependencies["onError"]>(),
   };
   return { dependencies, act, createRequest };

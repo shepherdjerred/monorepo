@@ -41,10 +41,6 @@ const profileInput = {
 
 beforeAll(async () => {
   cluster = await startMediaTestPostgres();
-  await cluster.database.mediaRuntimeState.update({
-    where: { id: "singleton" },
-    data: { mode: "active" },
-  });
   external = systemExternalServices();
   const cipher = new CredentialCipher(randomBytes(32).toString("base64"));
   http = createSystemHttpServer({

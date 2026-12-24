@@ -16,7 +16,6 @@ import { lockDefaultScopes } from "#infrastructure/editions/locks.ts";
 import { targetWhere } from "#infrastructure/editions/targets.ts";
 import { defaultScope, assertDefaultEdition } from "#shared/editions/scope.ts";
 import type { MediaNetworkActivities } from "#shared/automation.ts";
-import { commandAutomationEpoch } from "#infrastructure/runtime/authority.ts";
 import { readTvQualityProfileFallbacks } from "#infrastructure/quality-profiles/inheritance.ts";
 import {
   personalRequestGenerationChange,
@@ -79,20 +78,6 @@ export function createCoverageActivities(
         assertDefaultEdition(root.edition);
         if (root.version !== input.requestVersion)
           return { processed: 0, nextCursor: null };
-        const priorRoot = await tx.mediaIntent.findUniqueOrThrow({
-          where: targetWhere(defaultScope(root.mediaId)),
-        });
-        const priorRuntime = await tx.mediaRuntimeState.findUniqueOrThrow({
-          where: { id: "singleton" },
-        });
-        if (
-          unapprovedRoot(
-            root,
-            priorRoot.automationEpoch,
-            priorRuntime.recoveryEpoch,
-          )
-        )
-          return { processed: 0, nextCursor: null };
         const episodes = await tx.mediaItem.findMany({
           where: {
             kind: "episode",
@@ -120,23 +105,6 @@ export function createCoverageActivities(
           where: { id: root.id },
         });
         if (current.version !== input.requestVersion)
-          return { processed: 0, nextCursor: null };
-        const rootIntent = await tx.mediaIntent.findUniqueOrThrow({
-          where: targetWhere(defaultScope(root.mediaId)),
-        });
-        const epoch = await commandAutomationEpoch(tx);
-        const runtime = await tx.mediaRuntimeState.findUniqueOrThrow({
-          where: { id: "singleton" },
-        });
-        // Catalog activity is not a fresh household declaration after restore.
-        // Negative projection remains safe, but a live old root cannot renew leaves.
-        if (
-          unapprovedRoot(
-            current,
-            rootIntent.automationEpoch,
-            runtime.recoveryEpoch,
-          )
-        )
           return { processed: 0, nextCursor: null };
         const existingTargets = new Set(
           targets
@@ -167,7 +135,6 @@ export function createCoverageActivities(
             mediaId: episode.id,
             active,
             fallbackProfileId: fallbackProfiles.get(episode.id) ?? null,
-            automationEpoch: projectionEpoch(rootIntent.automationEpoch, epoch),
             targetExisted: existingTargets.has(episode.id),
           });
         }
@@ -188,10 +155,6 @@ export function createCoverageActivities(
       });
     },
   };
-}
-
-function projectionEpoch(rootEpoch: number, authorizedEpoch: number) {
-  return rootEpoch === authorizedEpoch ? authorizedEpoch : -1;
 }
 
 function episodeIncluded(current: MediaRequest, episode: MediaItem) {
@@ -217,20 +180,6 @@ function airsFrom(from: Date | null, airDate: Date | null) {
 
 function includesSeason(includeSpecials: boolean, seasonNumber: number | null) {
   return includeSpecials || seasonNumber !== 0;
-}
-
-function unapprovedRoot(
-  root: { active: boolean; excluded: boolean; direct: boolean },
-  rootEpoch: number,
-  runtimeEpoch: number,
-) {
-  return (
-    root.active &&
-    !root.excluded &&
-    root.direct &&
-    rootEpoch >= 0 &&
-    rootEpoch !== runtimeEpoch
-  );
 }
 
 function catalogReady(media: {
@@ -259,7 +208,6 @@ async function projectEpisode(
     mediaId: string;
     active: boolean;
     fallbackProfileId: string | null;
-    automationEpoch: number;
     targetExisted: boolean;
   },
 ): Promise<void> {
@@ -339,17 +287,13 @@ async function projectEpisode(
       mediaId,
       profileId,
       generation: 1,
-      automationEpoch: wants ? input.automationEpoch : -1,
       desiredPresence: wants,
       monitoring,
       ...inheritedVariantData(root.variant),
     },
     update: {
-      ...(wants && input.automationEpoch >= 0
-        ? { automationEpoch: input.automationEpoch }
-        : {}),
       profileId,
-      ...personalRequestGenerationChange(prior, input.automationEpoch),
+      ...personalRequestGenerationChange(prior),
       version: input.targetExisted ? { increment: 1 } : 0,
       monitoring,
       ...inheritedVariantData(root.variant),

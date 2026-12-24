@@ -2,7 +2,6 @@ import type { MediaAutomationContext } from "#automation/context.ts";
 import { serializable } from "#automation/store.ts";
 import { ProviderIdSchema } from "#automation/providers.ts";
 import { IntegrationError } from "#integrations/http.ts";
-import { runtimeAuthority } from "#infrastructure/runtime/authority.ts";
 import {
   NativeFeedProviderSchema,
   readFeedCursorV1,
@@ -61,12 +60,7 @@ export async function sweepFeeds(
     return { processed: 0, nextCursor: provider.id };
   }
   try {
-    const runtime = await runtimeAuthority(context.db);
-    if (
-      !provider.enabled ||
-      !runtime.active ||
-      !(await context.gates.acquisition())
-    ) {
+    if (!provider.enabled || !(await context.gates.acquisition())) {
       await context.db.mediaProvider.update({
         where: { id: provider.id },
         data: { feedState: "paused" },

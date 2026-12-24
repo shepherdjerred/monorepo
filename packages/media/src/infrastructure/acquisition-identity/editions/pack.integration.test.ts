@@ -87,7 +87,6 @@ test.each([true, false])(
         editionRootId: f.series.id,
         generation: 1,
         version: 0,
-        automationEpoch: 0,
         desiredPresence: true,
         monitoring: true,
         profileId: f.files.profile.id,

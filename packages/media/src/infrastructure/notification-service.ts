@@ -53,6 +53,7 @@ import { NotificationDeliveryCommands } from "./notifications/commands.ts";
 import { VerificationAuthoritySchema } from "#shared/notification-authority.ts";
 import type { Database } from "./database.ts";
 import type { PlexAccess } from "#shared/plex-events/contract.ts";
+import { legacyRecoveryEpoch } from "#shared/legacy-markers.ts";
 
 export class PrismaNotificationApplication
   extends NotificationDeliveryCommands
@@ -159,7 +160,6 @@ export class PrismaNotificationApplication
       key,
       { kind: "verify_email", input: { email } },
       async (db) => {
-        await db.$queryRaw`SELECT id FROM "MediaRuntimeState" WHERE id = 'singleton' FOR SHARE`;
         await db.$queryRaw`SELECT id FROM "MediaUser" WHERE id = ${actor.id} FOR UPDATE`;
         const user = await db.mediaUser.findUniqueOrThrow({
           where: { id: actor.id },
@@ -170,9 +170,6 @@ export class PrismaNotificationApplication
             "Restricted accounts cannot verify a notification address",
             403,
           );
-        const runtime = await db.mediaRuntimeState.findUniqueOrThrow({
-          where: { id: "singleton" },
-        });
         const recent = await db.emailVerification.findFirst({
           where: {
             userId: actor.id,
@@ -206,7 +203,7 @@ export class PrismaNotificationApplication
               schemaVersion: 1,
               verificationId: id,
               requesterId: actor.id,
-              recoveryEpoch: runtime.recoveryEpoch,
+              ...legacyRecoveryEpoch,
             },
           },
         });
@@ -216,7 +213,6 @@ export class PrismaNotificationApplication
             eventId: event.id,
             channel: "email",
             state: "pending",
-            recoveryEpoch: runtime.recoveryEpoch,
           },
         });
         const operationId = crypto.randomUUID();
@@ -241,13 +237,9 @@ export class PrismaNotificationApplication
 
   async verifyEmail(actor: MediaActor, token: string): Promise<CommandResult> {
     return this.db.$transaction(async (db) => {
-      await db.$queryRaw`SELECT id FROM "MediaRuntimeState" WHERE id = 'singleton' FOR SHARE`;
       await db.$queryRaw`SELECT id FROM "MediaUser" WHERE id = ${actor.id} FOR UPDATE`;
       const user = await db.mediaUser.findUniqueOrThrow({
         where: { id: actor.id },
-      });
-      const runtime = await db.mediaRuntimeState.findUniqueOrThrow({
-        where: { id: "singleton" },
       });
       const pending = await db.emailVerification.findUnique({
         where: { tokenHash: tokenHash(token) },
@@ -269,8 +261,7 @@ export class PrismaNotificationApplication
       if (
         user.restricted ||
         !proof.success ||
-        proof.data.requesterId !== actor.id ||
-        proof.data.recoveryEpoch !== runtime.recoveryEpoch
+        proof.data.requesterId !== actor.id
       )
         throw new MediaError(
           "verification_invalid",

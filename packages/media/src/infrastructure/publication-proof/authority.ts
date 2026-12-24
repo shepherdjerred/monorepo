@@ -230,8 +230,7 @@ async function assertPublicationTimes(
   });
   if (
     cleanup?.successorAssetId !== successor.id ||
-    cleanup.expiresAt.toISOString() !== current.rollbackExpiresAt ||
-    cleanup.recoveryEpoch !== current.ownershipEpoch
+    cleanup.expiresAt.toISOString() !== current.rollbackExpiresAt
   )
     throw new Error(
       "Publication transition cleanup deadline authority changed",

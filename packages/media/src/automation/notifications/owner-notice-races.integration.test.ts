@@ -1,21 +1,14 @@
 import { expect, test } from "vitest";
-import { healthHarness } from "./health-fixture.ts";
+import { ownerNoticeHarness } from "./owner-notice-fixture.ts";
 import { createNotificationActivities } from "#automation/notifications.ts";
 
-const health = healthHarness();
+const notices = ownerNoticeHarness();
 
-test.each([
-  "epoch",
-  "version",
-  "activate",
-  "restrict",
-  "recipient",
-  "preference",
-] as const)(
+test.each(["recipient", "preference"] as const)(
   "committed %s change between claim and final send prevents transport",
   async (change) => {
-    const f = await health.setup();
-    const delivery = await health.delivery(f.user.id);
+    const f = await notices.setup();
+    const { delivery } = f;
     const entered = Promise.withResolvers<undefined>();
     const release = Promise.withResolvers<undefined>();
     const work = createNotificationActivities({
@@ -30,26 +23,6 @@ test.each([
     });
     await entered.promise;
     try {
-      if (change === "epoch")
-        await f.db.mediaRuntimeState.update({
-          where: { id: "singleton" },
-          data: { recoveryEpoch: 1 },
-        });
-      if (change === "version")
-        await f.db.mediaRuntimeState.update({
-          where: { id: "singleton" },
-          data: { version: { increment: 1 } },
-        });
-      if (change === "activate")
-        await f.db.mediaRuntimeState.update({
-          where: { id: "singleton" },
-          data: { mode: "active" },
-        });
-      if (change === "restrict")
-        await f.db.mediaUser.update({
-          where: { id: f.user.id },
-          data: { restricted: true },
-        });
       if (change === "recipient")
         await f.db.mediaUser.update({
           where: { id: f.user.id },
@@ -72,13 +45,13 @@ test.each([
       await f.db.notificationDeliveryAttempt.findFirstOrThrow({
         where: { deliveryId: delivery.id },
       }),
-    ).toMatchObject({ state: "rejected", recoveryEpoch: 0 });
+    ).toMatchObject({ state: "rejected" });
   },
 );
 
-test("runtime and recipient SHARE locks serialize restore, restriction and preference changes through transport acceptance", async () => {
-  const f = await health.setup();
-  const delivery = await health.delivery(f.user.id);
+test("recipient SHARE locks serialize restriction and preference changes through transport acceptance", async () => {
+  const f = await notices.setup();
+  const { delivery } = f;
   const entered = Promise.withResolvers<undefined>();
   const release = Promise.withResolvers<undefined>();
   const work = createNotificationActivities({
@@ -94,15 +67,10 @@ test("runtime and recipient SHARE locks serialize restore, restriction and prefe
   });
   await entered.promise;
   try {
-    for (const target of ["runtime", "user", "preference"] as const)
+    for (const target of ["user", "preference"] as const)
       await expect(
         f.db.$transaction(async (tx) => {
           await tx.$executeRaw`SET LOCAL lock_timeout = '100ms'`;
-          if (target === "runtime")
-            await tx.mediaRuntimeState.update({
-              where: { id: "singleton" },
-              data: { recoveryEpoch: 1 },
-            });
           if (target === "user")
             await tx.mediaUser.update({
               where: { id: f.user.id },

@@ -49,7 +49,6 @@ export async function sharedTvFileFixture(
         where: { mediaId_edition: defaultScope(second.id) },
         data: {
           profileId: f.profile.id,
-          automationEpoch: 0,
           desiredPresence: true,
           monitoring: true,
         },

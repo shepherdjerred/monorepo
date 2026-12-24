@@ -17,13 +17,11 @@ export async function claimableReservation(
   context: MediaAutomationContext,
   {
     input,
-    epoch,
     rankedPack,
     proposedIds,
     proposed,
   }: {
     input: { mediaId: string; operationId: string };
-    epoch: number;
     rankedPack: RankedPack;
     proposedIds: string[];
     proposed: { sourceEvidence: unknown };
@@ -43,7 +41,6 @@ export async function claimableReservation(
   if (
     !(await releaseStalledReservation(tx, existing.attempt, {
       operationId: input.operationId,
-      epoch,
       mediaIds: proposedIds,
       sourceEvidence: proposed.sourceEvidence,
       now: context.now?.().getTime() ?? Date.now(),
@@ -94,7 +91,6 @@ export async function releaseStalledReservation(
   input: {
     operationId: string;
     mediaIds: string[];
-    epoch: number;
     sourceEvidence: unknown;
     now: number;
   },
@@ -102,7 +98,6 @@ export async function releaseStalledReservation(
   if (
     attempt.state !== "downloading" ||
     attempt.torrentId === null ||
-    attempt.recoveryEpoch !== input.epoch ||
     attempt.filePlan !== null ||
     attempt.mediaIds.length !== input.mediaIds.length ||
     !attempt.mediaIds.every((id) => input.mediaIds.includes(id))
@@ -130,7 +125,6 @@ export async function releaseStalledReservation(
     {
       torrentId: attempt.torrentId,
       infoHash: recovery.infoHash,
-      epoch: input.epoch,
     },
     source.data.infoHash,
   );
@@ -139,7 +133,7 @@ export async function releaseStalledReservation(
 async function releaseIsolated(
   tx: DB,
   attempt: AcquisitionAttempt,
-  input: { torrentId: string; infoHash: string; epoch: number },
+  input: { torrentId: string; infoHash: string },
   nextHash: string,
 ) {
   const current = await tx.torrent.findUniqueOrThrow({
@@ -147,7 +141,6 @@ async function releaseIsolated(
   });
   if (
     !current.owned ||
-    current.ownershipEpoch !== input.epoch ||
     current.infoHash !== input.infoHash ||
     current.state !== "downloading" ||
     (await tx.torrent.count({ where: { infoHash: nextHash } })) !== 0 ||
@@ -172,7 +165,6 @@ async function releaseIsolated(
         !attempt.mediaIds.includes(mediaId) ||
         generation !== generations[mediaId] ||
         target.generation !== generation ||
-        target.automationEpoch !== input.epoch ||
         !target.desiredPresence ||
         !target.monitoring ||
         target.intentionallyRemovedAt !== null,

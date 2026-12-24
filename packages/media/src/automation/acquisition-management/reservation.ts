@@ -10,7 +10,6 @@ export async function reservationAuthority(
   input: {
     mediaId: string;
     mediaIds: string[];
-    epoch: number;
   },
 ) {
   const sponsor = await tx.mediaRequest.findFirst({
@@ -25,7 +24,7 @@ export async function reservationAuthority(
     );
   const management = await readLibrarySeriesManagement(
     tx,
-    { mediaIds: input.mediaIds, epoch: input.epoch, access: invocation.access },
+    { mediaIds: input.mediaIds, access: invocation.access },
     invocation,
   );
   return management === null

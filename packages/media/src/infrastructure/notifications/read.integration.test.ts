@@ -26,10 +26,6 @@ afterEach(async () => {
 });
 beforeAll(async () => {
   cluster = await startMediaTestPostgres();
-  await cluster.database.mediaRuntimeState.update({
-    where: { id: "singleton" },
-    data: { mode: "active" },
-  });
 });
 afterAll(async () => {
   if (cluster !== undefined) await cluster.close();
@@ -118,7 +114,6 @@ async function fixture() {
   const delivery = await db.notificationDelivery.findFirstOrThrow({
     where: { eventId: event.id, userId: member.id, channel: "in_app" },
   });
-  expect(intent.automationEpoch).toBe(delivery.recoveryEpoch);
   expect(delivery).toMatchObject({ state: "pending", acceptedAt: null });
   const commands = new NotificationDeliveryCommands(
     db,
@@ -234,25 +229,4 @@ test("a new permanent Keep invalidates an old in-app removal reminder", async ()
       },
     }),
   ).toBe(0);
-});
-
-test("paused runtime cannot accept a notice or invent a provider receipt", async () => {
-  const f = await fixture();
-  await f.db.mediaRuntimeState.update({
-    where: { id: "singleton" },
-    data: { mode: "paused", reason: "maintenance" },
-  });
-  await expect(
-    f.commands.acknowledgeRead(
-      f.member,
-      crypto.randomUUID(),
-      f.delivery.id,
-      f.delivery.version,
-    ),
-  ).rejects.toMatchObject({ code: "notice_obsolete" });
-  expect(
-    await f.db.notificationDelivery.findUniqueOrThrow({
-      where: { id: f.delivery.id },
-    }),
-  ).toMatchObject({ state: "pending", acceptedAt: null, providerStatus: null });
 });

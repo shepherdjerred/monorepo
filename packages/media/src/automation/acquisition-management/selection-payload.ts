@@ -59,7 +59,6 @@ export async function removeUnclaimedTargets(
       edition: "default",
       generation: 0,
       version: 0,
-      automationEpoch: -1,
       desiredPresence: false,
       monitoring: false,
       profileId: null,

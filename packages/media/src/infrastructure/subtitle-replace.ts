@@ -100,16 +100,6 @@ export async function replaceMediaSubtitle(
         enqueued: true,
       });
 
-    const runtime = await tx.mediaRuntimeState.findUniqueOrThrow({
-      where: { id: "singleton" },
-    });
-    if (runtime.mode !== "active")
-      throw new MediaError(
-        "runtime_protected",
-        "Subtitle replacement requires an active library runtime",
-        409,
-      );
-
     const superseded = await tx.subtitleAsset.updateMany({
       where: {
         assetId,
@@ -121,7 +111,7 @@ export async function replaceMediaSubtitle(
       data: { state: "replaced", version: { increment: 1 } },
     });
 
-    const work = await currentSubtitleWork(tx, assetId, runtime.recoveryEpoch);
+    const work = await currentSubtitleWork(tx, assetId);
     const payload = replacementPayload(assetId, work.authority, input);
     const operationId = await queueOperation(tx, {
       key:

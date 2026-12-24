@@ -10,7 +10,7 @@ import type {
 import { RETENTION_DEFAULTS } from "#domain/retention.ts";
 import type { MediaAutomationContext } from "./context.ts";
 import { serializable } from "./store.ts";
-import { lockRuntimeAuthority } from "#infrastructure/runtime/authority.ts";
+import { legacyRecoveryEpoch } from "#shared/legacy-markers.ts";
 
 const OwnerOverrideSchema = RemovalConfirmationSchema.extend({
   ownerId: z.string(),
@@ -26,13 +26,10 @@ const protectedResult = (reason: string): Result => ({
   decisionId: null,
   wakeAt: null,
 });
-async function runtimeGuard(
+async function generationGuard(
   tx: Prisma.TransactionClient,
-  epoch: number,
   input: MediaOperation,
 ) {
-  if (!(await lockRuntimeAuthority(tx, epoch)))
-    return protectedResult("runtime_protected");
   const current = await tx.mediaIntent.findUniqueOrThrow({
     where: { mediaId_edition: { mediaId: input.mediaId, edition: "default" } },
   });
@@ -193,12 +190,9 @@ export async function evaluateOwnerOverride(
     const owner = await tx.mediaUser.findUniqueOrThrow({
       where: { id: override.ownerId },
     });
-    const runtime = await tx.mediaRuntimeState.findUniqueOrThrow({
-      where: { id: "singleton" },
-    });
-    const blocked = await runtimeGuard(tx, runtime.recoveryEpoch, input);
+    const blocked = await generationGuard(tx, input);
     if (blocked !== null) return blocked;
-    if (owner.role !== "owner" || runtime.mode !== "active")
+    if (owner.role !== "owner")
       return protectedResult("owner_override_not_authorized");
     if (Date.now() - observedAt.getTime() > 30_000)
       return protectedResult("playback_observation_stale");
@@ -216,7 +210,7 @@ export async function evaluateOwnerOverride(
       ownerOverride: { ...override, operationId: input.operationId },
       authorizedAt: observedAt.toISOString(),
       activePlayback: false,
-      recoveryEpoch: runtime.recoveryEpoch,
+      ...legacyRecoveryEpoch,
     };
     let target: Awaited<ReturnType<typeof tx.retentionDecision.findFirst>> =
       null;

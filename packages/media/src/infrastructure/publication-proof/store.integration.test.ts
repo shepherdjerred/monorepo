@@ -65,7 +65,6 @@ test("actual committed publication has one immutable parent/outcome and exact lo
       outcome.entries.flatMap((entry) =>
         entry.successor === null ? [] : [entry.successor.id],
       ),
-      acquired.attempt.recoveryEpoch,
     ),
   );
   await expect(

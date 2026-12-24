@@ -53,14 +53,10 @@ async function fixture(target = true) {
         },
       },
     }));
-  await db.mediaRuntimeState.update({
-    where: { id: "singleton" },
-    data: { recoveryEpoch: 0 },
-  });
   if (target)
     await db.mediaIntent.update({
       where: { mediaId_edition: defaultScope(media.id) },
-      data: { automationEpoch: 0, generation: 7 },
+      data: { generation: 7 },
     });
   const service = new PrismaPlexEventIngress(db, {
     serverMachineId: "fixture-server",
@@ -145,7 +141,7 @@ test("server, section, unknown identities and catalog-only targets admit no work
   ).toBe(0);
 });
 
-test("new epochs cannot reinterpret an old target and matching numeric IDs in another section are isolated", async () => {
+test("a repeated hint queues once and matching numeric IDs in another section are isolated", async () => {
   const f = await fixture();
   await f.db.mediaItem.create({
     data: {
@@ -160,18 +156,11 @@ test("new epochs cannot reinterpret an old target and matching numeric IDs in an
       where: { targetId: f.media.id, kind: "observe_plex_hint" },
     }),
   ).toBe(1);
-  await f.db.mediaRuntimeState.update({
-    where: { id: "singleton" },
-    data: { recoveryEpoch: 1 },
-  });
   await f.service.accept(f.hint);
   const rows = await f.db.operation.findMany({
     where: { targetId: f.media.id, kind: "observe_plex_hint" },
   });
   expect(rows).toHaveLength(1);
-  expect(ObservePlexHintInputSchema.parse(rows[0]?.payload).recoveryEpoch).toBe(
-    0,
-  );
 });
 
 test("duplicate legacy display identity cannot replace or invalidate a current owned Plex claim", async () => {

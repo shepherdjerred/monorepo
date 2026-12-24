@@ -16,11 +16,6 @@ afterAll(async () => {
 
 async function seedPublishedMovie() {
   const db = cluster.database;
-  await db.mediaRuntimeState.upsert({
-    where: { id: "singleton" },
-    create: { id: "singleton", mode: "active", recoveryEpoch: 1 },
-    update: { mode: "active", recoveryEpoch: 1 },
-  });
   const owner = await db.mediaUser.create({
     data: {
       plexAccountId: `owner-${crypto.randomUUID()}`,
@@ -46,7 +41,6 @@ async function seedPublishedMovie() {
         create: {
           edition: "default",
           desiredPresence: true,
-          automationEpoch: 1,
           generation: 1,
         },
       },
@@ -59,7 +53,6 @@ async function seedPublishedMovie() {
       checksum: "a".repeat(64),
       properties: {},
       owned: true,
-      ownershipEpoch: 1,
       state: "published",
       coverage: {
         create: { mediaId: media.id, current: true },
@@ -75,7 +68,6 @@ async function seedPublishedMovie() {
       matchingEvidence: {},
       path: `${asset.path}.en.srt`,
       state: "installed",
-      ownershipEpoch: 1,
       qualityStatus: "accepted",
       storageKind: "sidecar",
       checksum: "b".repeat(64),

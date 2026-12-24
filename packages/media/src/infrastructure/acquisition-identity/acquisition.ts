@@ -69,7 +69,6 @@ type IdentityInput = {
   operationId: string;
   sponsorRequestId: string | null;
   management?: LibrarySeriesManagement;
-  epoch: number;
   mediaIds: string[];
   serverMachineId?: string;
   libraryManagement?: LibraryManagementInvocation | undefined;
@@ -140,14 +139,10 @@ export async function acquisitionIdentity(
     decision,
   });
   const digest = candidateDigest(release);
-  if (
-    decision !== null &&
-    (decision.candidateDigest !== digest ||
-      decision.recoveryEpoch !== input.epoch)
-  )
+  if (decision !== null && decision.candidateDigest !== digest)
     throw new MediaError(
       "identity_source_changed",
-      "Reviewed release or recovery epoch changed",
+      "Reviewed release changed",
       409,
     );
   const common = {
@@ -170,7 +165,7 @@ export async function acquisitionIdentity(
           },
     canonical,
     coverage: [...input.mediaIds].sort(),
-    birthEpoch: input.epoch,
+    birthEpoch: 0,
   };
   const personalParser =
     pack === undefined

@@ -16,6 +16,10 @@ import {
   type SubtitleNotificationItem,
   type SubtitleSeasonBatch,
 } from "./subtitle-batch-format.ts";
+import {
+  LegacyEpochSchema,
+  legacyRecoveryEpoch,
+} from "#shared/legacy-markers.ts";
 
 /** Window within which episode subtitles for the same season coalesce. */
 export const SUBTITLE_BATCH_WINDOW_MS = 60_000;
@@ -31,7 +35,7 @@ type SeasonGroup = {
 const ExistingPayloadSchema = z.object({
   items: z.array(ItemSchema),
   ownerOnly: z.boolean(),
-  recoveryEpoch: z.number().int(),
+  recoveryEpoch: LegacyEpochSchema,
   seasonBatch: SubtitleSeasonBatchSchema,
 });
 
@@ -98,7 +102,6 @@ async function enqueueBatchChannels(
   input: {
     eventId: string;
     userId: string;
-    epoch: number;
     preference: EffectiveNotificationPreference;
     rendered: InAppRender;
     availableAt: Date;
@@ -110,7 +113,6 @@ async function enqueueBatchChannels(
     await upsertInAppDelivery(tx, {
       eventId: input.eventId,
       userId: input.userId,
-      epoch: input.epoch,
       rendered: input.rendered,
       now: input.now,
       refreshOnUpdate: input.refreshInApp,
@@ -120,7 +122,6 @@ async function enqueueBatchChannels(
     eventId: input.eventId,
     kind: "subtitles_ready",
     userId: input.userId,
-    epoch: input.epoch,
     preference: input.preference,
     availableAt: input.availableAt,
   });
@@ -132,7 +133,6 @@ async function coalesceIntoExistingBatch(
     prefix: string;
     group: SeasonGroup;
     userId: string;
-    epoch: number;
     preference: EffectiveNotificationPreference;
     now: Date;
     windowStart: Date;
@@ -176,7 +176,6 @@ async function coalesceIntoExistingBatch(
   await enqueueBatchChannels(tx, {
     eventId: existing.id,
     userId: input.userId,
-    epoch: input.epoch,
     preference: input.preference,
     rendered: formatSubtitleBatchMessage(mergedBatch),
     availableAt: new Date(
@@ -198,7 +197,6 @@ export async function queueSeasonBatchedSubtitles(
   tx: Prisma.TransactionClient,
   input: {
     key: string;
-    epoch: number;
     userId: string;
     preference: EffectiveNotificationPreference;
     items: readonly SubtitleNotificationItem[];
@@ -209,12 +207,11 @@ export async function queueSeasonBatchedSubtitles(
   const { groups, standalone } = await partitionBySeason(tx, input.items);
   const windowStart = new Date(now.getTime() - SUBTITLE_BATCH_WINDOW_MS);
   for (const group of groups) {
-    const prefix = `subtitle-batch:${group.seriesId}:s${String(group.seasonNumber)}:recipient:${input.userId}:epoch:${String(input.epoch)}:`;
+    const prefix = `subtitle-batch:${group.seriesId}:s${String(group.seasonNumber)}:recipient:${input.userId}:epoch:0:`;
     const merged = await coalesceIntoExistingBatch(tx, {
       prefix,
       group,
       userId: input.userId,
-      epoch: input.epoch,
       preference: input.preference,
       now,
       windowStart,
@@ -237,7 +234,7 @@ export async function queueSeasonBatchedSubtitles(
         payload: {
           items: mergedItems,
           ownerOnly: false,
-          recoveryEpoch: input.epoch,
+          ...legacyRecoveryEpoch,
           seasonBatch: batch,
         },
       },
@@ -246,7 +243,6 @@ export async function queueSeasonBatchedSubtitles(
     await enqueueBatchChannels(tx, {
       eventId: event.id,
       userId: input.userId,
-      epoch: input.epoch,
       preference: input.preference,
       rendered: formatSubtitleBatchMessage(batch),
       availableAt: new Date(now.getTime() + SUBTITLE_BATCH_WINDOW_MS),

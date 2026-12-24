@@ -8,7 +8,7 @@ type SeriesManagement = z.infer<typeof LibrarySeriesManagementV2Schema>;
 /** Library handoff receipts have been removed; no handoff series policy exists. */
 export function readLibrarySeriesPolicy(
   _tx: Prisma.TransactionClient,
-  _input: { seriesId: string; epoch: number; expected?: SeriesManagement },
+  _input: { seriesId: string; expected?: SeriesManagement },
   _invocation: LibraryManagementInvocation,
 ): Promise<{
   approvedProfileId: string;

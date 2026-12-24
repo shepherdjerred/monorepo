@@ -15,6 +15,7 @@ import {
   type SeriesPackStagingPreparedV1,
 } from "#shared/acquisition/series-pack-staging-v1.ts";
 import { canonicalJson } from "#shared/encoding/hash.ts";
+import { legacyRecoveryEpoch } from "#shared/legacy-markers.ts";
 
 export const SeriesPackStagingObservationV1Schema = z.object({
   torrent: z.object({ progress: z.literal(1), save_path: z.string() }),
@@ -80,7 +81,7 @@ export function seriesPackStagingScopeV1(
       ? { verifyUpgradeBeforeReplaceV1 }
       : {}),
     attemptOperationId: attempt.operationId,
-    recoveryEpoch: attempt.recoveryEpoch,
+    ...legacyRecoveryEpoch,
     identityHash: identityHash(attempt.identityEvidence),
     identityRaw: canonicalJson(z.json().parse(attempt.identityEvidence)),
     observationHash: identityHash(observation),

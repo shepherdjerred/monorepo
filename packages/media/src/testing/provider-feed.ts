@@ -20,10 +20,6 @@ export async function createProviderFeedWorkerFixture() {
   try {
     const cipher = new CredentialCipher(randomBytes(32).toString("base64"));
     const context = createAutomationTestContext(db, cipher);
-    await db.mediaRuntimeState.update({
-      where: { id: "singleton" },
-      data: { mode: "active" },
-    });
     const user = await db.mediaUser.create({
       data: {
         plexAccountId: crypto.randomUUID(),

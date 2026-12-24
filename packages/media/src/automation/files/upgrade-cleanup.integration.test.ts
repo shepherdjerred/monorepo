@@ -34,7 +34,7 @@ test("repeated publication dispatches one upgrade cleanup exactly when rollback 
   const f = await fixture(false);
   const db = harness.database();
   await db.$transaction((tx) =>
-    recordVerifiedPublication(tx, [f.entry.assetId], f.cleanup.recoveryEpoch),
+    recordVerifiedPublication(tx, [f.entry.assetId]),
   );
   const pending = await db.operation.findMany({
     where: { kind: "cleanup_upgrade", targetId: f.cleanup.id },
@@ -210,16 +210,11 @@ test("Keep can commit during rollback-expiry hashing and prevents the stale purg
   );
 });
 
-test.each(["epoch", "recovery", "ownership", "coverage"] as const)(
+test.each(["recovery", "ownership", "coverage"] as const)(
   "cleanup protects %s changes",
   async (change) => {
     const f = await fixture();
     const db = harness.database();
-    if (change === "epoch")
-      await db.mediaRuntimeState.update({
-        where: { id: "singleton" },
-        data: { recoveryEpoch: 1 },
-      });
     if (change === "ownership")
       await db.libraryAsset.update({
         where: { id: f.old.id },
@@ -245,7 +240,6 @@ test.each(["epoch", "recovery", "ownership", "coverage"] as const)(
           generations: {
             [f.media.id]: intent.generation,
           },
-          recoveryEpoch: f.acquired.attempt.recoveryEpoch,
           state: "failed",
           filePlan: [{ previousAssetId: f.old.id }],
         },

@@ -54,7 +54,6 @@ async function selectManagedEpisodeFeedCandidate(
     context.db,
     {
       mediaIds: [target.mediaId],
-      epoch: target.automationEpoch,
       access: invocation.access,
     },
     invocation,

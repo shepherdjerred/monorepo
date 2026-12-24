@@ -18,12 +18,6 @@ export type GrabMediaRow = {
 };
 
 export type InteractiveGrabTx = {
-  mediaRuntimeState: {
-    findUniqueOrThrow: (args: {
-      where: { id: "singleton" };
-      select: { recoveryEpoch: true };
-    }) => PromiseLike<{ recoveryEpoch: number }>;
-  };
   qualityProfileDefault: {
     findUnique: (args: {
       where: { kind: "movie" | "series" };
@@ -163,16 +157,10 @@ export async function ensureGrabIntent(
   lockUpgrade: boolean,
 ): Promise<{ generation: number; upgradeLocked: boolean }> {
   const { rootMediaId, rootKind } = resolveRootTarget(target);
-  const [runtime, existingIntent] = await Promise.all([
-    tx.mediaRuntimeState.findUniqueOrThrow({
-      where: { id: "singleton" },
-      select: { recoveryEpoch: true },
-    }),
-    tx.mediaIntent.findUnique({
-      where: targetWhere(defaultScope(target.id)),
-      select: { upgradeLocked: true, profileId: true },
-    }),
-  ]);
+  const existingIntent = await tx.mediaIntent.findUnique({
+    where: targetWhere(defaultScope(target.id)),
+    select: { upgradeLocked: true, profileId: true },
+  });
   let profileId = existingIntent?.profileId ?? null;
   if (profileId === null) {
     const fallback = await tx.qualityProfileDefault.findUnique({
@@ -196,7 +184,6 @@ export async function ensureGrabIntent(
       mediaId: target.id,
       editionRootId: rootMediaId,
       profileId,
-      automationEpoch: runtime.recoveryEpoch,
       desiredPresence: true,
       monitoring: true,
       upgradeLocked: nextUpgradeLocked,
@@ -206,7 +193,6 @@ export async function ensureGrabIntent(
     update: {
       desiredPresence: true,
       monitoring: true,
-      automationEpoch: runtime.recoveryEpoch,
       ...(existingIntent?.profileId == null ? { profileId } : {}),
       ...(lockUpgrade ? { upgradeLocked: true } : {}),
       generation: { increment: 1 },

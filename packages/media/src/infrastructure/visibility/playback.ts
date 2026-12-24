@@ -107,11 +107,6 @@ export async function visiblePlayback(
     legacyUnverifiedItems: 0,
     reconciliationRequiredItems: 0,
   };
-  const runtime = await tx.mediaRuntimeState.findUnique({
-    where: { id: "singleton" },
-    select: { recoveryEpoch: true },
-  });
-  const recoveryEpoch = runtime?.recoveryEpoch ?? 0;
   for (const asset of groups.values()) {
     const shown = asset.coverage.filter((row) => visibleIds.has(row.mediaId));
     if (asset.coverage.length > 10_000) {
@@ -120,7 +115,7 @@ export async function visiblePlayback(
       ).length;
       continue;
     }
-    if (!asset.owned || asset.ownershipEpoch !== recoveryEpoch) {
+    if (!asset.owned) {
       association.reconciliationRequiredItems += shown.length;
       continue;
     }

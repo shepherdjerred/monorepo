@@ -9,19 +9,13 @@ import {
   SubtitleTargetListSchema,
 } from "#shared/admin.ts";
 import { IdempotencyKeySchema } from "#infrastructure/commands.ts";
-import { SetRuntimeSchema } from "#shared/runtime/contract.ts";
 import type { SystemAdministration } from "#infrastructure/system/service.ts";
 import { registerSystemRoutes } from "./system-routes.ts";
 import { parseInput, readJson } from "./validation.ts";
 
 export type AdminApplication = Pick<
   PrismaAdminApplication,
-  | "providers"
-  | "saveProvider"
-  | "subtitleTargets"
-  | "uploadSubtitle"
-  | "runtime"
-  | "setRuntime"
+  "providers" | "saveProvider" | "subtitleTargets" | "uploadSubtitle"
 >;
 
 /** Register after the application's authenticated, CSRF-protected /api middleware. */
@@ -31,23 +25,6 @@ export function registerAdminRoutes(
   system?: SystemAdministration,
 ): void {
   registerSystemRoutes(app, system);
-  app.get("/api/v1/admin/runtime", async (c) =>
-    c.json(await admin.runtime(c.get("actor"))),
-  );
-  const updateRuntime = async (c: {
-    get: (key: "actor") => MediaActor;
-    req: { header: (name: string) => string | undefined; raw: Request };
-    json: (data: unknown) => Response;
-  }) =>
-    c.json(
-      await admin.setRuntime(
-        c.get("actor"),
-        parseInput(IdempotencyKeySchema, c.req.header("Idempotency-Key")),
-        parseInput(SetRuntimeSchema, await readJson(c.req.raw)),
-      ),
-    );
-  app.put("/api/v1/admin/runtime", updateRuntime);
-  app.post("/api/v1/admin/runtime", updateRuntime);
   app.get("/api/v1/admin/providers", async (c) =>
     c.json(await admin.providers(c.get("actor"))),
   );

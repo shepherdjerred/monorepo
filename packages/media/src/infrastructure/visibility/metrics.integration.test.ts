@@ -15,7 +15,7 @@ function value(text: string, name: string): number {
   return Number(line.slice(name.length + 1));
 }
 
-test("empty database emits fixed zero cohorts; observed unknown/future epochs and delivery uncertainty are explicit", async () => {
+test("empty database emits fixed zero cohorts; observed unknown/future states and delivery uncertainty are explicit", async () => {
   const db = h.database();
   const empty = await renderMediaMetrics(db);
   expect(empty).toContain('media_download_observations{state="missing"} 0');
@@ -33,14 +33,12 @@ test("empty database emits fixed zero cohorts; observed unknown/future epochs an
         userId: f.owner.id,
         channel: "email",
         state: "unknown",
-        recoveryEpoch: f.runtime.recoveryEpoch,
       },
       {
         eventId: event.id,
         userId: f.member.id,
         channel: "email",
         state: "rejected",
-        recoveryEpoch: f.runtime.recoveryEpoch,
       },
     ],
   });
@@ -65,13 +63,6 @@ test("empty database emits fixed zero cohorts; observed unknown/future epochs an
   expect(
     await db.torrent.findUniqueOrThrow({ where: { id: f.torrent.id } }),
   ).toEqual(before);
-  await db.torrent.update({
-    where: { id: f.torrent.id },
-    data: { ownershipEpoch: -1 },
-  });
-  expect(await renderMediaMetrics(db)).toContain(
-    'media_download_observations{state="old_epoch"} 1',
-  );
 });
 
 test("aggregate cleanup bindings become stale on same-timestamp raw or policy drift", async () => {
@@ -81,7 +72,6 @@ test("aggregate cleanup bindings become stale on same-timestamp raw or policy dr
     status: "removable",
     reason: "obligations_satisfied",
     evaluatedAt: new Date(),
-    recoveryEpoch: f.runtime.recoveryEpoch,
   } as const;
   expect(await recordCleanupEvaluation(f.db, f.torrent, input)).toBe(true);
   const initial = await renderMediaMetrics(f.db);
@@ -131,10 +121,6 @@ test("aggregate cleanup bindings become stale on same-timestamp raw or policy dr
 test("watch cohort excludes cancelled roots and exclusions, includes direct+effective leaf only once and rejects future evidence", async () => {
   await withTvVisibility(h.database(), false, async (f) => {
     await f.publish(h.context());
-    await f.db.mediaRuntimeState.update({
-      where: { id: "singleton" },
-      data: { mode: "active" },
-    });
     const root = await f.cover(f.member);
     // Retain the existing TV claim while selecting its inherited source only.
     await f.db.mediaRequest.update({

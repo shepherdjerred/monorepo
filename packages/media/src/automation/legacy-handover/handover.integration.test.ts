@@ -81,10 +81,6 @@ beforeEach(async () => {
   const db = harness.database();
   await db.legacyTitle.deleteMany();
   await db.legacyExclusion.deleteMany();
-  await db.mediaRuntimeState.update({
-    where: { id: "singleton" },
-    data: { mode: "active", recoveryEpoch: 0 },
-  });
   sonarr = fakeApp("sonarr");
   excluded = [];
   included = [];
@@ -391,7 +387,6 @@ test("only what someone asked for themselves is listed and notified", async () =
       queueLifecycleNotifications(tx, {
         key: crypto.randomUUID(),
         kind: "media_available",
-        epoch: 0,
         items: [{ mediaId: series.id, generation: 0 }],
       }),
     );

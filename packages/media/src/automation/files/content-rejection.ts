@@ -199,8 +199,7 @@ async function commitMeasuredRejection(
       target === null ||
       !target.desiredPresence ||
       !target.monitoring ||
-      target.intentionallyRemovedAt !== null ||
-      target.automationEpoch !== attempt.recoveryEpoch
+      target.intentionallyRemovedAt !== null
     )
       continue;
     await queueOperation(tx, {

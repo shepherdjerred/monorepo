@@ -45,7 +45,6 @@ export async function seasonPublicationFixture(db: Database, count = 26) {
       where: { mediaId: { in: mediaIds }, edition: "default" },
       data: {
         profileId: f.profile.id,
-        automationEpoch: 0,
         desiredPresence: true,
         monitoring: true,
       },
@@ -134,7 +133,6 @@ export async function seasonPublicationFixture(db: Database, count = 26) {
         providerId: "fixture",
         infoHash: crypto.randomUUID(),
         owned: true,
-        ownershipEpoch: 0,
         state: "ready",
         seedingPolicy: { kind: "public" },
         observation: {
@@ -166,7 +164,6 @@ export async function seasonPublicationFixture(db: Database, count = 26) {
         state: "ready",
         operationId: operation.id,
         torrentId: torrent.id,
-        recoveryEpoch: 0,
         reservations: {
           create: intents.map((intent) => ({
             mediaId: intent.mediaId,

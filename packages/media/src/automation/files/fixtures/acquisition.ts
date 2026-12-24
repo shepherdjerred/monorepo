@@ -9,7 +9,6 @@ export async function fixtureAcquisitionScope(
     mediaId: string;
     mediaIds: readonly string[];
     userId: string;
-    epoch: number;
   },
 ) {
   const mediaIds = [...new Set(input.mediaIds)].sort();
@@ -46,10 +45,7 @@ export async function fixtureAcquisitionScope(
   if (
     targets.length !== mediaIds.length ||
     targets.some(
-      (target) =>
-        target.automationEpoch !== input.epoch ||
-        !target.desiredPresence ||
-        !roots.has(target.editionRootId),
+      (target) => !target.desiredPresence || !roots.has(target.editionRootId),
     ) ||
     mediaIds.some((id) => !claims.some((claim) => claim.mediaId === id))
   )

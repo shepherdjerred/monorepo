@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import type { SubtitleAsset } from "#generated/prisma/client.ts";
+import { legacyOwnershipEpoch } from "#shared/legacy-markers.ts";
 
 /** Scalar snapshot only; each protocol retains its own state schema and participant query. */
 export function subtitleSnapshotFields(row: SubtitleAsset) {
@@ -7,7 +8,7 @@ export function subtitleSnapshotFields(row: SubtitleAsset) {
     id: row.id,
     assetId: row.assetId,
     version: row.version,
-    ownershipEpoch: row.ownershipEpoch,
+    ...legacyOwnershipEpoch,
     state: row.state,
     qualityStatus: row.qualityStatus,
     storageKind: row.storageKind,

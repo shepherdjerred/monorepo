@@ -119,7 +119,6 @@ export class PrismaNumberingAdministration extends MediaCommandBase {
           tx,
           siblings.map((item) => item.id),
         );
-        await tx.$queryRaw`SELECT id FROM "MediaRuntimeState" WHERE id = 'singleton' FOR SHARE`;
         await assertNumberingOwner(tx, actor.id);
         if (
           input.absoluteNumber !== null &&

@@ -5,6 +5,7 @@ import { IdentityDecisionSchema } from "#shared/acquisition/identity.ts";
 import { MediaError } from "#application/errors.ts";
 import { buildIdentityPreview } from "./preview.ts";
 import { identityHash } from "./snapshot.ts";
+import { legacyRecoveryEpoch } from "#shared/legacy-markers.ts";
 
 export async function confirmIdentity(
   tx: Prisma.TransactionClient,
@@ -37,15 +38,12 @@ export async function confirmIdentity(
       "Identity or quality blockers remain",
       409,
     );
-  const runtime = await tx.mediaRuntimeState.findUniqueOrThrow({
-    where: { id: "singleton" },
-  });
   const unsigned = {
     schemaVersion: 1 as const,
     actorId: actor.id,
     releaseId: input.releaseId,
     candidateDigest: preview.candidateDigest,
-    recoveryEpoch: runtime.recoveryEpoch,
+    ...legacyRecoveryEpoch,
     serverMachineId: input.serverMachineId,
     canonical: preview.canonical,
     coverage: preview.media.map((item) => item.id),

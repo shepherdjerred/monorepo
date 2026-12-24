@@ -131,9 +131,6 @@ async function observeProgress(
     !mappingCurrent(mapping, request.media.kind, now)
   )
     return null;
-  const runtime = await tx.mediaRuntimeState.findUniqueOrThrow({
-    where: { id: "singleton" },
-  });
   const observations: LeafObservation[] = [];
   for (const leaf of leaves)
     observations.push(
@@ -141,7 +138,6 @@ async function observeProgress(
         leaf,
         request,
         mapping,
-        epoch: runtime.recoveryEpoch,
         now,
         originalLanguage: series?.originalLanguage ?? null,
       }),

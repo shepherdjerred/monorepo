@@ -90,7 +90,6 @@ export function MediaProgress({
             <p className={cx("latestRecord")}>
               <span className={cx("muted")}>Latest acquisition record</span>
               <strong>{attemptLabel(latest.state)}</strong>
-              {!latest.currentEpoch && <Badge>Recorded before recovery</Badge>}
             </p>
           )}
           {playback.upgradeInProgress && (
@@ -178,7 +177,6 @@ function AcquisitionHistory({
                   {download === -1
                     ? ""
                     : ` Made download ${String(download + 1)}.`}
-                  {attempt.currentEpoch ? "" : " Recorded before recovery."}
                 </span>
               </li>
             );

@@ -13,8 +13,6 @@ import { createRetentionActivities } from "#automation/retention.ts";
 import { createSubtitleActivities } from "#automation/subtitles.ts";
 import { createNotificationActivities } from "#automation/notifications.ts";
 import { createMediaPathMapping } from "#filesystem/media-paths.ts";
-import { runtimeAuthority } from "#infrastructure/runtime/authority.ts";
-import { FileGuardError } from "#automation/files/types.ts";
 import { KnabenProvider } from "#integrations/providers.ts";
 import { PlexClient } from "#integrations/plex.ts";
 import { createSystemHttpServer } from "#testing/system/http.ts";
@@ -125,10 +123,6 @@ export async function createMediaSystemSandbox(
       )
         throw new Error("Mounted system UI did not serve its built HTML");
     }
-    await db.mediaRuntimeState.update({
-      where: { id: "singleton" },
-      data: { mode: "active" },
-    });
     await db.mediaProvider.create({
       data: { id: "knaben", enabled: true, seedingPolicy: { kind: "public" } },
     });
@@ -224,18 +218,7 @@ export async function createMediaSystemSandbox(
       publicationExecution: () =>
         capturePublicationExecution(ports.compensationExecution, "publication"),
       enabled: context.gates,
-      verifyStorageAuthority: async () => {
-        const authority = await runtimeAuthority(db);
-        if (!authority.active) throw new FileGuardError("runtime_paused");
-      },
     };
-    const refreshAuthority = async () => {
-      await db.mediaRuntimeState.update({
-        where: { id: "singleton" },
-        data: { mode: "active" },
-      });
-    };
-    await refreshAuthority();
     const network = createMediaNetworkActivities(context, {
       ...createRetentionActivities(context),
       ...createSubtitleActivities(context),
@@ -248,7 +231,6 @@ export async function createMediaSystemSandbox(
       fixture,
       peers,
       mapping,
-      refreshAuthority,
       close,
       request: () =>
         requestSystemMovie(http.origin, (ownerId) =>

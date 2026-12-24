@@ -19,10 +19,6 @@ import { assertMediaUpgradeExposureActiveV1 } from "./cancellation.ts";
 import { lockAcquisitionMedia } from "#infrastructure/acquisition-identity/locks.ts";
 import { PlexBindingProtection } from "#infrastructure/plex-binding/errors.ts";
 import {
-  lockRuntimeAuthority,
-  runtimeAuthority,
-} from "#infrastructure/runtime/authority.ts";
-import {
   assertAssociationActive,
   plexRead,
 } from "#automation/publication/association/io.ts";
@@ -99,7 +95,7 @@ export async function verifyMediaUpgradeInPlexV1(
     const access = PlexAccessSchema.parse(
       await context.plexAccess(plan.sectionType),
     );
-    await assertNetworkAuthority(context, observer, plan.scope.recoveryEpoch);
+    await assertNetworkAuthority(context, observer);
     const invocation = { input, plan, access };
     await (phase === "canonical"
       ? verifyCanonical(context, observer, invocation)
@@ -131,13 +127,9 @@ function verificationFailure(error: unknown): MediaUpgradeVerificationV1 {
 async function assertNetworkAuthority(
   context: MediaAutomationContext,
   observer: AssociationContext,
-  epoch: number,
 ) {
   if (!(await context.gates.acquisition()))
     throw new UpgradeOverlapObsolete("acquisition_disabled");
-  const runtime = await runtimeAuthority(context.db);
-  if (!runtime.active || runtime.epoch !== epoch)
-    throw new UpgradeOverlapObsolete("ownership_changed");
   assertAssociationActive(observer);
 }
 
@@ -431,10 +423,7 @@ async function withLockedUpgradePlan(
       tx,
       prior.scopes.map(({ mediaId }) => mediaId),
     );
-    if (
-      !(await context.gates.acquisition()) ||
-      !(await lockRuntimeAuthority(tx, scope.recoveryEpoch))
-    )
+    if (!(await context.gates.acquisition()))
       throw new UpgradeOverlapObsolete("ownership_changed");
     const current = await readMediaUpgradePlanV1(tx, input);
     if (identityHash(current.scope) !== identityHash(scope))

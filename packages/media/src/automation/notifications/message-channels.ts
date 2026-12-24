@@ -5,6 +5,7 @@ import type { CredentialCipher } from "#application/security.ts";
 import type { MediaAutomationContext } from "#automation/context.ts";
 import { ItemSchema, publishedItemCurrent } from "./readiness.ts";
 import type { Delivery } from "./recipient.ts";
+import { LegacyEpochSchema } from "#shared/legacy-markers.ts";
 
 type ChannelMessage = {
   channel: "email" | "discord" | "discord_shared";
@@ -16,34 +17,29 @@ type ChannelMessage = {
 export const BatchSchema = z.object({
   items: z.array(ItemSchema).max(1000),
   ownerOnly: z.boolean(),
-  recoveryEpoch: z.number().int(),
+  recoveryEpoch: LegacyEpochSchema,
   operationId: z.string().optional(),
 });
 
 export async function loadCurrentDeliveryMedia(
   tx: Prisma.TransactionClient,
   item: { mediaId: string; generation: number },
-  recoveryEpoch: number,
 ) {
   const media = await tx.mediaItem.findUniqueOrThrow({
     where: { id: item.mediaId },
     include: { intents: { where: { edition: "default" } } },
   });
   const intent = defaultIntent(media.intents);
-  return intent?.generation === item.generation &&
-    intent.automationEpoch === recoveryEpoch
-    ? media
-    : null;
+  return intent?.generation === item.generation ? media : null;
 }
 
 export async function itemCurrent(
   tx: Prisma.TransactionClient,
   kind: string,
   item: z.infer<typeof ItemSchema> & { subtitleLanguages?: readonly string[] },
-  epoch: number,
 ): Promise<boolean> {
   if (["media_available", "media_upgraded", "subtitles_ready"].includes(kind)) {
-    return publishedItemCurrent(tx, kind, item, epoch);
+    return publishedItemCurrent(tx, kind, item);
   }
   if (kind === "files_quarantined" || kind === "files_purged") {
     const decision = await tx.retentionDecision.findUnique({
@@ -80,11 +76,7 @@ async function sharedTargetChannel(
   const batch = BatchSchema.extend({ channelId: z.string() }).parse(
     delivery.event.payload,
   );
-  if (
-    batch.channelId !== settings.channelId ||
-    batch.recoveryEpoch !== delivery.recoveryEpoch
-  )
-    return null;
+  if (batch.channelId !== settings.channelId) return null;
   return { channelId: settings.channelId, batch };
 }
 
@@ -97,15 +89,8 @@ export async function sharedMessage(
   if (target === null) return null;
   const titles: string[] = [];
   for (const item of target.batch.items) {
-    const media = await loadCurrentDeliveryMedia(
-      tx,
-      item,
-      delivery.recoveryEpoch,
-    );
-    if (
-      media !== null &&
-      (await itemCurrent(tx, delivery.event.kind, item, delivery.recoveryEpoch))
-    )
+    const media = await loadCurrentDeliveryMedia(tx, item);
+    if (media !== null && (await itemCurrent(tx, delivery.event.kind, item)))
       titles.push(media.title);
   }
   if (titles.length === 0) return null;

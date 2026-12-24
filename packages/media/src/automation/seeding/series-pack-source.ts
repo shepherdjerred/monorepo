@@ -1,8 +1,4 @@
 import {
-  assertActiveRuntime,
-  lockRuntimeAuthority,
-} from "#infrastructure/runtime/authority.ts";
-import {
   seedingObservation,
   removeVerifiedSeedingTorrent,
 } from "#automation/seeding/observation.ts";
@@ -31,7 +27,7 @@ type Outcome = {
   status: CleanupEvaluation["status"];
   reason: CleanupEvaluation["reason"];
 };
-type Selected = { id: string; mediaIds: string[]; recoveryEpoch: number };
+type Selected = { id: string; mediaIds: string[] };
 
 function exactIsolatedPath(observed: TorrentObservation, isolated: string) {
   const content = path.resolve(observed.content_path);
@@ -79,7 +75,7 @@ async function selectedOwner(context: Context, torrentId: string) {
         equals: 1,
       },
     },
-    select: { id: true, mediaIds: true, recoveryEpoch: true },
+    select: { id: true, mediaIds: true },
   });
   return owner;
 }
@@ -90,12 +86,7 @@ async function record(
   phase: Phase,
   outcome: Outcome,
 ) {
-  await recordOutcome(
-    tx,
-    torrent,
-    { phase, evaluatedAt: new Date(), recoveryEpoch: torrent.ownershipEpoch },
-    outcome,
-  );
+  await recordOutcome(tx, torrent, { phase, evaluatedAt: new Date() }, outcome);
   return outcome;
 }
 
@@ -165,7 +156,6 @@ async function underLocks(
   const execution = context.plexBindingExecution();
   execution.signal.throwIfAborted();
   await lockAcquisitionMedia(tx, selected.mediaIds);
-  const active = await lockRuntimeAuthority(tx, selected.recoveryEpoch);
   await tx.$queryRaw`SELECT id FROM "Torrent" WHERE id=${prior.id} FOR UPDATE`;
   const current = await tx.torrent.findUniqueOrThrow({
     where: { id: prior.id },
@@ -181,11 +171,7 @@ async function underLocks(
       });
     return record(tx, snapshot, phase, { status: "protected", reason });
   };
-  if (
-    !active ||
-    current.ownershipEpoch !== selected.recoveryEpoch ||
-    !(await context.gates.sourceCleanup())
-  )
+  if (!(await context.gates.sourceCleanup()))
     return protect("source_cleanup_disabled");
   if (current.state !== (phase === "removal" ? "removing" : prior.state))
     return protect("removal_outcome_unknown");
@@ -235,7 +221,6 @@ async function underLocks(
   }
   if (!(await sourceDirectoryExclusive(context, observed.hash, isolated)))
     return protect("source_directory_shared");
-  await assertActiveRuntime(tx);
   execution.signal.throwIfAborted();
   const removed = await removeVerifiedSeedingTorrent(tx, context, {
     torrentId: current.id,

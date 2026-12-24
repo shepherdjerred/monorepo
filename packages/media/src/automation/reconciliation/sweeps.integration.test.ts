@@ -61,7 +61,7 @@ test("terminated coordinator after reservation commit is recovered once and adop
   ).toBe(1);
 });
 
-test("completed intent_changed coordinator with an active downloading attempt recovers once after runtime resumes", async () => {
+test("completed intent_changed coordinator with an active downloading attempt recovers once", async () => {
   const f = await fixture();
   const db = database();
   const ctx = context();
@@ -86,7 +86,7 @@ test("completed intent_changed coordinator with an active downloading attempt re
   await expectSingleRecovery(ctx, activities, f.input, attemptId);
 });
 
-test("running child, unknown Temporal history, and old recovery epochs cannot authorize takeover", async () => {
+test("running child and unknown Temporal history cannot authorize takeover", async () => {
   const f = await fixture();
   const ctx = context(async (url) => {
     if (url.pathname.endsWith("/auth/login"))
@@ -125,24 +125,11 @@ test("running child, unknown Temporal history, and old recovery epochs cannot au
       where: { idempotencyKey: { startsWith: `recover:${attemptId}:` } },
     }),
   ).toBe(0);
-  await database().mediaRuntimeState.update({
-    where: { id: "singleton" },
-    data: {
-      mode: "paused",
-      reason: "recovery_epoch_advanced",
-      recoveryEpoch: { increment: 1 },
-      version: { increment: 1 },
-    },
-  });
-  ctx.describeWorkflow = async () => {
-    throw new Error("Observe mode must not query Temporal for takeover");
-  };
-  await sweepAllDownloads(ctx);
   expect(
     await database().acquisitionAttempt.findUniqueOrThrow({
       where: { id: attemptId },
     }),
-  ).toMatchObject({ state: "submission_unknown", recoveryEpoch: 0 });
+  ).toMatchObject({ state: "submission_unknown" });
 });
 
 /** Plex lists one file in each library. */

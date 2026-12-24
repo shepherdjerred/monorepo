@@ -4,6 +4,7 @@ import { authorizeInspection } from "#automation/files/inspection.ts";
 import { stageAuthorizedPlan } from "#automation/files/editions/staging.ts";
 import { libraryFileInvocation } from "#automation/acquisition-management/files.ts";
 import {
+  publicationActiveGuard,
   publicationInvocation,
   requirePublicationExecution,
   assertPublicationActive,
@@ -28,7 +29,6 @@ import { durablePublicationJournal } from "#filesystem/publication-proof/journal
 import { assertSeriesPackStagingScopeCurrentV1 } from "./current.ts";
 import { prepareEmbeddedContent } from "#automation/publication-proof/embedded.ts";
 import { prepareContentProof } from "#automation/files/content-proof.ts";
-import { publicationAuthorityGuard } from "#automation/publication-proof/authority.ts";
 import { retainedSeriesPackStagingScopeV1 } from "./scope.ts";
 import { prepareSeriesPackStagingBatchV1 } from "./prepare.ts";
 
@@ -177,10 +177,7 @@ export async function stageSeriesPackMembersV1(
               item.manifest,
             ),
           );
-        const assertActive = await publicationAuthorityGuard(tx, context, {
-          libraryKind: "tv",
-          recoveryEpoch: attempt.recoveryEpoch,
-        });
+        const assertActive = publicationActiveGuard(context);
         await completeSeriesPackStagingReceiptV1(tx, exact, {
           schemaVersion: 1,
           preparedHash: exact.preparedHash,

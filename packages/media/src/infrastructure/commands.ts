@@ -131,7 +131,7 @@ export class PrismaMediaCommands extends QualityProfileCommands {
       input.action === "remove"
         ? await confirmRemoval(db, mediaId, input)
         : null;
-    const { authority, currentActor, identityDecision, targetExisted } =
+    const { currentActor, identityDecision, targetExisted } =
       await prepareActionAuthority(db, actor, {
         mediaId,
         input,
@@ -164,11 +164,9 @@ export class PrismaMediaCommands extends QualityProfileCommands {
       create: {
         mediaId,
         generation: 1,
-        ...authority,
         ...initialActionIntent(input.action),
       },
       update: {
-        ...authority,
         generation: { increment: 1 },
         version: targetExisted ? { increment: 1 } : 0,
         ...(targetExisted ? {} : initialActionIntent(input.action)),

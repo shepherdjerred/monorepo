@@ -87,7 +87,6 @@ async function seed(db: Database, mediaId: string, state: State) {
         properties: {},
         state: file.current ? "published" : "superseded",
         owned: file.owned ?? true,
-        ownershipEpoch: file.owned === false ? -1 : 0,
         createdAt: file.recordedAt,
         coverage: { create: { mediaId, current: file.current } },
       },

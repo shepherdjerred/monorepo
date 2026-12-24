@@ -12,7 +12,6 @@ import { ShellUserContext } from "#client/shell/user.ts";
 import { CollectorCard } from "./collector-card.tsx";
 import { LibraryScanCard, ScanResult } from "./library-scan-card.tsx";
 import { RetentionRulesCard } from "./retention-card.tsx";
-import { RuntimeCard } from "./runtime-card.tsx";
 import { StorageCard, formatStorageBytes } from "./storage-card.tsx";
 
 const owner = UserSchema.parse({
@@ -36,13 +35,6 @@ function renderWithProviders(node: React.ReactNode) {
 
 describe("/manage/system control panel cards", () => {
   const overview = SystemOverviewSchema.parse({
-    runtime: {
-      mode: "active",
-      reason: null,
-      recoveryEpoch: 1,
-      version: 12,
-      updatedAt: "2026-10-17T15:00:00.000Z",
-    },
     capacity: {
       schemaVersion: 1,
       samplingEnabled: true,
@@ -82,29 +74,6 @@ describe("/manage/system control panel cards", () => {
       ...DEFAULT_STALE_LIBRARY_RULES,
       updatedAt: null,
     },
-  });
-
-  it("renders RuntimeCard with Active badge, reason field, and Pause toggle", () => {
-    const activeHtml = renderWithProviders(
-      <RuntimeCard runtime={overview.runtime} />,
-    );
-    expect(activeHtml).toContain("Automation runtime");
-    expect(activeHtml).toContain("Active");
-    expect(activeHtml).toContain("Pause automation");
-    expect(activeHtml).toContain("Reason (optional)");
-
-    const pausedHtml = renderWithProviders(
-      <RuntimeCard
-        runtime={{
-          ...overview.runtime,
-          mode: "paused",
-          reason: "Disk maintenance",
-        }}
-      />,
-    );
-    expect(pausedHtml).toContain("Paused");
-    expect(pausedHtml).toContain("Activate automation");
-    expect(pausedHtml).toContain("Disk maintenance");
   });
 
   it("renders StorageCard with /data/movies and /data/tv usage bars and human byte sizes", () => {

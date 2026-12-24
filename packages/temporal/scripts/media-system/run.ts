@@ -156,7 +156,6 @@ try {
     }
   })();
   const deadline = performance.now() + 180_000;
-  let lastAuthority = 0;
   let connected = false;
   while (!state.settled) {
     stop.signal.throwIfAborted();
@@ -164,10 +163,6 @@ try {
       throw new Error(
         `System workflow deadline expired; inspect ${scenario.root}`,
       );
-    if (performance.now() - lastAuthority > 15_000) {
-      await scenario.refreshAuthority();
-      lastAuthority = performance.now();
-    }
     if (!connected) {
       await scenario.peers.download.client.login();
       const observed = await scenario.peers.download.client.observe(

@@ -129,7 +129,7 @@ test("a member sees one entry per event, with its channels as badges", async ({
 
   // Nothing an owner would see, and no contract value.
   await expect(page.locator("#main")).not.toContainText(
-    /paused its automation|needs the owner|Recorded reason|Provider receipt/u,
+    /earlier Media system alert|needs the owner|Recorded reason|Provider receipt/u,
   );
   await expect(page.locator("#main")).not.toContainText(/[a-z]_[a-z]/u);
   expect(await horizontalOverflow(page)).toBe(0);
@@ -185,7 +185,7 @@ test("the owner also sees the system's own alerts, and what a member is spared",
   await settle(page);
   await expect(entries(page)).toHaveCount(24);
 
-  const alerts = entry(page, "Media paused its automation");
+  const alerts = entry(page, "An earlier Media system alert");
   await expect(alerts).toHaveCount(2);
   await expect(alerts.first()).toContainText(
     "A legacy media manager resumed or its writer authority could not be confirmed.",
@@ -199,7 +199,9 @@ test("the owner also sees the system's own alerts, and what a member is spared",
   const earlier = alerts.filter({
     hasText: "This alert describes an earlier state.",
   });
-  await earlier.getByText("Delivery details").click();
+  await expect(earlier).toHaveCount(2);
+  for (const details of await earlier.getByText("Delivery details").all())
+    await details.click();
   await expect(earlier.getByRole("button")).toHaveCount(0);
 
   // Unconfirmed delivery: the owner can give the provider's receipt.

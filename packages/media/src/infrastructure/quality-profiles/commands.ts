@@ -219,7 +219,6 @@ export class QualityProfileCommands extends MediaRequestCommands {
             kind: QUALITY_PROFILE_ASSIGNED,
             payload: {
               profileId: profile.id,
-              automationEpoch: intent.automationEpoch,
               generation: intent.generation,
             },
           },

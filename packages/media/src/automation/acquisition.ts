@@ -18,7 +18,6 @@ import {
   committedAcquisition,
   observationStatus,
 } from "./acquisition-management/observation-result.ts";
-import { requireActiveRuntime } from "./runtime.ts";
 import {
   loadProfile,
   currentRelease,
@@ -52,40 +51,6 @@ type AcquisitionActivities = Pick<
   "reconcileMediaIntent" | "submitMediaTorrent" | "observeMediaAcquisition"
 >;
 
-async function inactiveRuntimeHold(
-  context: MediaAutomationContext,
-  runtime: { active: boolean; epoch: number },
-  target: {
-    automationEpoch: number;
-  },
-): Promise<
-  | { status: "waiting"; attemptId: null; reason: "runtime_observe" }
-  | { status: "blocked"; attemptId: null; reason: "acquisition_disabled" }
-  | {
-      status: "blocked";
-      attemptId: null;
-      reason: "intent_ownership_unconfirmed";
-    }
-  | null
-> {
-  // Observe mode has not started an external write. Defer so the due sweep
-  // can try again after activation, instead of leaving a reconciling command.
-  if (!runtime.active)
-    return { status: "waiting", attemptId: null, reason: "runtime_observe" };
-  if (!(await context.gates.acquisition()))
-    return {
-      status: "blocked",
-      attemptId: null,
-      reason: "acquisition_disabled",
-    };
-  if (target.automationEpoch !== runtime.epoch)
-    return {
-      status: "blocked",
-      attemptId: null,
-      reason: "intent_ownership_unconfirmed",
-    };
-  return null;
-}
 async function reconcile(
   context: MediaAutomationContext,
   input: MediaReconcileOperation,
@@ -125,11 +90,14 @@ async function reconcile(
     intent.media.airDate.getTime() > Date.now()
   )
     return { status: "waiting", attemptId: null, reason: "not_yet_aired" };
-  const runtime = await requireActiveRuntime(context.db);
-  const hold = await inactiveRuntimeHold(context, runtime, {
-    automationEpoch: intent.automationEpoch,
-  });
-  if (hold !== null) return hold;
+  // Nothing has been sent yet. Wait, so the due sweep asks again once
+  // downloads are switched back on, instead of leaving a blocked command.
+  if (!(await context.gates.acquisition()))
+    return {
+      status: "waiting",
+      attemptId: null,
+      reason: "acquisition_disabled",
+    };
   const profile = await loadProfile(context.db, input.mediaId);
   if (profile === null) return withoutProfile(context, input, intent);
   const adopted = await adoptReservation(context, input, profile);
@@ -142,7 +110,6 @@ async function reconcile(
     };
   return reconcileSelection(context, input, {
     profile,
-    epoch: runtime.epoch,
     media: intent.media,
   });
 }
@@ -171,11 +138,9 @@ async function reconcileSelection(
   input: MediaReconcileOperation,
   {
     profile,
-    epoch,
     media,
   }: {
     profile: QualityProfile;
-    epoch: number;
     media: { kind: string; availability: string };
   },
 ): ReturnType<AcquisitionActivities["reconcileMediaIntent"]> {
@@ -210,7 +175,6 @@ async function reconcileSelection(
     return reserveRankedEpisode(context, input, {
       candidates,
       profile,
-      epoch,
       availability: media.availability,
     });
   const blocker = await selectionBlocker(context, {
@@ -229,7 +193,6 @@ async function reconcileSelection(
     await reserveCandidate(context, input, {
       releaseId,
       profile,
-      epoch,
       manualOverride: manualOverrideFor(operation.kind, selection),
     }),
   );
@@ -241,11 +204,10 @@ async function reserveRankedEpisode(
   options: {
     candidates: string[];
     profile: QualityProfile;
-    epoch: number;
     availability: string;
   },
 ) {
-  const { candidates, profile, epoch } = options;
+  const { candidates, profile } = options;
   for (const releaseId of candidates) {
     try {
       const rankedPack = await previewRankedPack(context, input, releaseId);
@@ -253,7 +215,6 @@ async function reserveRankedEpisode(
         await reserveCandidate(context, input, {
           releaseId,
           profile,
-          epoch,
           rankedPack,
         }),
       );

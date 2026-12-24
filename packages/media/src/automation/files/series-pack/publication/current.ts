@@ -1,4 +1,4 @@
-import type { AcquisitionAttempt, Prisma } from "#generated/prisma/client.ts";
+import type { Prisma } from "#generated/prisma/client.ts";
 import type { FilePlanEntry } from "#automation/files/types.ts";
 import { FileGuardError } from "#automation/files/types.ts";
 import { assertAcquisition } from "#automation/files/guards.ts";
@@ -9,6 +9,7 @@ import {
   storedMeasuredRelease,
 } from "#automation/files/quality-guide/guard.ts";
 import {
+  publicationActiveGuard,
   assertPublicationActive,
   type PublicationContext,
 } from "#automation/publication-proof/invocation.ts";
@@ -16,20 +17,18 @@ import { lockAcquisitionMedia } from "#infrastructure/acquisition-identity/locks
 import { lockPublicationRows } from "#infrastructure/publication-proof/locks.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
 import { assertSeriesPackStagingScopeCurrentV1 } from "#automation/files/series-pack/staging/current.ts";
-import { publicationAuthorityGuard } from "#automation/publication-proof/authority.ts";
 import type { seriesPackPublicationContextV1 } from "./context.ts";
 
 export async function assertSeriesPackPublicationEntryV1(
   tx: Prisma.TransactionClient,
   context: PublicationContext,
-  attempt: AcquisitionAttempt,
   entry: FilePlanEntry,
 ) {
   await context.checkpoint("series-pack-publication-authorization");
   if (!(await context.enabled.acquisition()))
     throw new FileGuardError("acquisition_disabled");
   await assertProfile(tx, entry);
-  await assertPrevious(tx, entry, attempt.recoveryEpoch);
+  await assertPrevious(tx, entry);
   await assertMeasuredUpgrade(
     tx,
     storedMeasuredRelease(entry.properties),
@@ -64,7 +63,6 @@ export async function authorizeSeriesPackPublicationV1(
   });
   if (
     attempt.coordinatorOperationId !== scope.operationId ||
-    attempt.recoveryEpoch !== scope.birthEpoch ||
     identityHash(attempt.filePlan) !== scope.filePlanHash ||
     ["imported", "completed"].includes(attempt.state)
   )
@@ -77,11 +75,8 @@ export async function authorizeSeriesPackPublicationV1(
     entries: invocation.plan.map((entry) => ({ entry })),
   });
   for (const entry of entries)
-    await assertSeriesPackPublicationEntryV1(tx, context, attempt, entry);
-  const assertActive = await publicationAuthorityGuard(tx, context, {
-    libraryKind: "tv",
-    recoveryEpoch: scope.birthEpoch,
-  });
+    await assertSeriesPackPublicationEntryV1(tx, context, entry);
+  const assertActive = publicationActiveGuard(context);
   assertActive();
   return { attempt, assertActive };
 }

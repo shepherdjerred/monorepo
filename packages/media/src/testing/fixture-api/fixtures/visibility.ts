@@ -28,14 +28,13 @@ function attempt(
   item: MediaItem,
   ordinal: number,
   state: string,
-  options: { age: number; torrent?: boolean; currentEpoch?: boolean },
+  options: { age: number; torrent?: boolean },
 ): Attempt {
   return {
     id: derivedId(8, item.id, ordinal),
     state,
     torrentId: options.torrent === false ? null : torrentId(item, ordinal),
     createdAt: ago(options.age),
-    currentEpoch: options.currentEpoch ?? true,
   };
 }
 
@@ -90,13 +89,13 @@ function seedingDiagnostics(satisfied: boolean): Diagnostics {
   };
 }
 
-/** An upgrade in flight over a seeded copy, with an attempt from an old epoch. */
+/** An upgrade in flight over a seeded copy, with an earlier attempt whose files are gone. */
 function upgradingMovieProgress(item: MediaItem): Progress {
   return {
     attempts: [
       attempt(item, 3, "downloading", { age: 50 * MINUTE }),
       attempt(item, 2, "completed", { age: 40 * DAY }),
-      attempt(item, 1, "obsolete", { age: 41 * DAY, currentEpoch: false }),
+      attempt(item, 1, "obsolete", { age: 41 * DAY }),
     ],
     torrents: [
       torrent(item, 3, {
@@ -124,14 +123,14 @@ function upgradingMovieProgress(item: MediaItem): Progress {
       torrent(item, 1, {
         state: "removed",
         observedAt: ago(41 * DAY),
-        freshness: "old_epoch",
+        freshness: "stale",
         progress: 1,
         ratio: { kind: "infinite" },
         seededSeconds: SECONDS_PER_DAY,
         diagnostics: {
           providerId: "knaben",
           policy: { kind: "public" },
-          protections: ["old_epoch"],
+          protections: ["stale_observation"],
           obligation: null,
           cleanup: {
             status: "removed",

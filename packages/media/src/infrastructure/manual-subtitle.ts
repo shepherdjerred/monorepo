@@ -8,6 +8,7 @@ import { validateSubtitle } from "#integrations/subtitle-validation.ts";
 import { MediaError } from "#application/errors.ts";
 import { lockDefaultScopes } from "./editions/locks.ts";
 import { defaultScope } from "#shared/editions/scope.ts";
+import { legacyRecoveryEpoch } from "#shared/legacy-markers.ts";
 
 export function parseManualSubtitle(input: ManualSubtitle, bytes: Uint8Array) {
   try {
@@ -29,7 +30,7 @@ export function parseManualSubtitle(input: ManualSubtitle, bytes: Uint8Array) {
   }
 }
 
-/** Pure stored metadata; callers retain their own locks, policy and epoch reads. */
+/** Pure stored metadata; callers retain their own locks and policy reads. */
 export function manualSubtitleMetadata(args: {
   input: ManualSubtitle;
   validated: ReturnType<typeof parseManualSubtitle>;
@@ -37,7 +38,6 @@ export function manualSubtitleMetadata(args: {
   actorId: string;
   asset: Pick<LibraryAsset, "checksum" | "version">;
   authority: string;
-  recoveryEpoch: number;
   intents: readonly Pick<MediaIntent, "mediaId" | "generation">[];
 }) {
   const { input, validated, asset } = args;
@@ -63,7 +63,7 @@ export function manualSubtitleMetadata(args: {
       videoVersionMatch: true,
       ownerConfirmed: true,
       targetAuthority: args.authority,
-      recoveryEpoch: args.recoveryEpoch,
+      ...legacyRecoveryEpoch,
       generations: Object.fromEntries(
         args.intents.map((intent) => [intent.mediaId, intent.generation]),
       ),

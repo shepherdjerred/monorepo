@@ -21,7 +21,7 @@ import { subtitleAccepted } from "#domain/subtitle-quality.ts";
 import { currentSubtitleWork } from "#automation/subtitles/authority.ts";
 import { lockSubtitlePolicies } from "#infrastructure/subtitle-policy.ts";
 import { createHash } from "node:crypto";
-import { PrismaRuntimeAdministration } from "./runtime/runtime-admin.ts";
+import { PrismaMediaCommands } from "./commands.ts";
 import type { Database } from "./database.ts";
 import {
   parseManualSubtitle,
@@ -114,12 +114,12 @@ function credentialFingerprint(
       );
 }
 
-export class PrismaAdminApplication extends PrismaRuntimeAdministration {
+export class PrismaAdminApplication extends PrismaMediaCommands {
   constructor(
     private readonly db: Database,
     private readonly cipher: CredentialCipher,
   ) {
-    super(db);
+    super(db, { keepDays: 30 });
   }
 
   async providers(actor: MediaActor) {
@@ -302,7 +302,6 @@ export class PrismaAdminApplication extends PrismaRuntimeAdministration {
           subtitleAccepted({
             subtitle,
             asset,
-            epoch: asset.ownershipEpoch,
             allowStaged: true,
           }),
         )
@@ -326,11 +325,7 @@ export class PrismaAdminApplication extends PrismaRuntimeAdministration {
       { kind: "upload_subtitle", input },
       async (tx) => {
         const asset = await lockSubtitleAsset(tx, input);
-        await tx.$queryRaw`SELECT id FROM "MediaRuntimeState" WHERE id='singleton' FOR SHARE`;
         await lockSubtitlePolicies(tx);
-        const runtime = await tx.mediaRuntimeState.findUniqueOrThrow({
-          where: { id: "singleton" },
-        });
         const intents = await tx.mediaIntent.findMany({
           where: {
             mediaId: { in: asset.coverage.map((coverage) => coverage.mediaId) },
@@ -346,11 +341,7 @@ export class PrismaAdminApplication extends PrismaRuntimeAdministration {
             "The video is no longer requested for the library",
             409,
           );
-        const work = await currentSubtitleWork(
-          tx,
-          asset.id,
-          runtime.recoveryEpoch,
-        );
+        const work = await currentSubtitleWork(tx, asset.id);
         const existing = await tx.subtitleAsset.findFirst({
           where: {
             assetId: asset.id,
@@ -374,7 +365,6 @@ export class PrismaAdminApplication extends PrismaRuntimeAdministration {
             state: "validated",
             qualityStatus: "accepted",
             storageKind: "sidecar",
-            ownershipEpoch: runtime.recoveryEpoch,
             ...manualSubtitleMetadata({
               input,
               validated,
@@ -385,7 +375,6 @@ export class PrismaAdminApplication extends PrismaRuntimeAdministration {
                 .update(validated.text)
                 .digest("hex"),
               authority: work.authority,
-              recoveryEpoch: runtime.recoveryEpoch,
             }),
           },
         });

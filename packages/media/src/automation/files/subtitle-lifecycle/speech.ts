@@ -14,10 +14,7 @@ import {
   needsSubtitleTimingV1,
 } from "#domain/subtitle-speech.ts";
 import { validateSubtitle } from "#integrations/subtitle-validation.ts";
-import {
-  lockRuntimeAuthority,
-  recordsAuthorized,
-} from "#infrastructure/runtime/authority.ts";
+import { recordsOwned } from "#infrastructure/runtime/record-ownership.ts";
 import { fileOperations } from "#automation/files/file-operations.ts";
 import { requirePublicationExecution } from "#automation/publication-proof/invocation.ts";
 
@@ -54,7 +51,6 @@ export async function prepareSubtitleSpeechV1(
     .object({
       assetId: z.string(),
       targetAuthority: z.string(),
-      recoveryEpoch: z.int(),
     })
     .parse(operation.payload);
   const content = requireSpeechCandidate(
@@ -74,18 +70,14 @@ export async function prepareSubtitleSpeechV1(
       asset.checksum === null ||
       asset.version !== subtitle.videoVersion ||
       asset.checksum !== subtitle.videoChecksum ||
-      asset.ownershipEpoch !== subtitle.ownershipEpoch ||
       mediaIds.length === 0 ||
-      !(await recordsAuthorized(context.db, {
-        epoch: subtitle.ownershipEpoch,
+      !(await recordsOwned(context.db, {
         mediaIds,
         assetIds: [asset.id],
       }))
     )
       throw new FileGuardError("subtitle_speech_asset_protected");
     await context.db.$transaction(async (tx) => {
-      if (!(await lockRuntimeAuthority(tx, subtitle.ownershipEpoch)))
-        throw new FileGuardError("runtime_protected");
       const current = await tx.libraryAsset.findUniqueOrThrow({
         where: { id: asset.id },
       });
@@ -102,7 +94,6 @@ export async function prepareSubtitleSpeechV1(
   await authorize();
   const location = libraryLocation(context, asset.path);
   const roots = context.roots[location.libraryKind];
-  await context.verifyStorageAuthority(roots);
   await fileOperations(context, roots, () =>
     Promise.reject(new Error("Caption analysis cannot publish")),
   ).readManifest(input.operationId);
@@ -209,22 +200,15 @@ export async function prepareSubtitleSpeechV1(
 function requireSpeechCandidate(
   subtitle: Pick<
     SubtitleAsset,
-    | "assetId"
-    | "ownershipEpoch"
-    | "state"
-    | "qualityStatus"
-    | "forced"
-    | "content"
-    | "version"
+    "assetId" | "state" | "qualityStatus" | "forced" | "content" | "version"
   >,
-  command: { assetId: string; targetAuthority: string; recoveryEpoch: number },
+  command: { assetId: string; targetAuthority: string },
   evidence: Record<string, unknown>,
   regularTarget: boolean,
 ) {
   if (
     command.assetId !== subtitle.assetId ||
     command.targetAuthority !== evidence["targetAuthority"] ||
-    command.recoveryEpoch !== subtitle.ownershipEpoch ||
     subtitle.state !== "validated" ||
     subtitle.version !== 0 ||
     subtitle.qualityStatus !== "accepted" ||

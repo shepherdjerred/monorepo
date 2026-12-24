@@ -65,7 +65,7 @@ export async function sampleTransfer(
   };
 }
 
-// Called under the same serializable scope, runtime and ownership guards as
+// Called under the same serializable scope and ownership guards as
 // the observation itself. Recovery can issue a search, never a direct add.
 export async function recordTransferHealth(
   tx: Prisma.TransactionClient,
@@ -77,8 +77,7 @@ export async function recordTransferHealth(
     attempt.state !== "downloading" ||
     attempt.filePlan !== null ||
     torrent.id !== attempt.torrentId ||
-    !torrent.owned ||
-    torrent.ownershipEpoch !== attempt.recoveryEpoch
+    !torrent.owned
   )
     return true;
   const where = { attemptId: attempt.id };
@@ -132,7 +131,6 @@ async function maybeSeekReplacement(
       mediaId: targetMediaId,
       reason: input.health.phase,
       attemptId: attempt.id,
-      epoch: attempt.recoveryEpoch,
     });
   }
 }
@@ -167,7 +165,6 @@ async function seekReplacement(
   });
   const generations = z.record(z.string(), z.int()).parse(attempt.generations);
   if (
-    target.automationEpoch !== attempt.recoveryEpoch ||
     target.generation !== generations[mediaId] ||
     !target.desiredPresence ||
     !target.monitoring ||

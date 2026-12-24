@@ -1,10 +1,6 @@
 import { z } from "zod";
 import type { Prisma } from "#generated/prisma/client.ts";
 import type { MediaAutomationContext } from "#automation/context.ts";
-import {
-  lockRuntimeAuthority,
-  runtimeAuthority,
-} from "#infrastructure/runtime/authority.ts";
 import { IntegrationError } from "#integrations/http.ts";
 import type { PlexCollectionTarget } from "#integrations/plex-collections/contract.ts";
 import type { PlexAccess } from "#shared/plex-events/contract.ts";
@@ -43,7 +39,6 @@ const Checkpoint = z.strictObject({
 type CollectionScope = {
   target: PlexCollectionTarget;
   access: PlexAccess;
-  epoch: number;
   signal: AbortSignal;
 };
 
@@ -51,7 +46,7 @@ async function sweepCollection(
   context: MediaAutomationContext,
   scope: CollectionScope,
 ) {
-  const { target, access, epoch, signal } = scope;
+  const { target, access, signal } = scope;
   if (
     access.sectionId !== target.sectionId ||
     access.sectionType !== target.sectionType
@@ -65,7 +60,6 @@ async function sweepCollection(
       SELECT pg_try_advisory_xact_lock(hashtextextended(${dedupeKey}, 0)) AS locked
     `;
       if (locked[0]?.locked !== true) return;
-      if (!(await lockRuntimeAuthority(tx, epoch))) return;
       if (!signal.aborted)
         await projectCollection(context, tx, { ...scope, signal }, dedupeKey);
     },
@@ -80,8 +74,8 @@ async function projectCollection(
   dedupeKey: string,
 ) {
   const { plex } = context;
-  const { target, access, epoch, signal } = scope;
-  const desired = await desiredCollectionMembers(tx, access, epoch);
+  const { target, access, signal } = scope;
+  const desired = await desiredCollectionMembers(tx, access);
   if (desired === null) return;
   const row = await tx.applicationEvent.findUnique({ where: { dedupeKey } });
   if (row !== null && row.kind !== CHECKPOINT_KIND)
@@ -150,8 +144,7 @@ async function applyMembership(
     String(live.sectionId) !== access.sectionId
   )
     throw new IntegrationError("plex", "conflict");
-  const runtime = await runtimeAuthority(tx);
-  if (!runtime.active || signal.aborted) return;
+  if (signal.aborted) return;
   await runCollectionAttempt({
     record: () =>
       recordCollectionAttempt(db, input.dedupeKey, {
@@ -194,8 +187,6 @@ async function applyMembership(
 
 /** The existing scheduled watch sweep owns one bounded turn for each collection. */
 export async function sweepPlexLeavingSoon(context: MediaAutomationContext) {
-  const runtime = await runtimeAuthority(context.db);
-  if (!runtime.active) return;
   const execution = context.plexBindingExecution();
   const signal = AbortSignal.any([execution.signal, AbortSignal.timeout(6000)]);
   for (const target of COLLECTIONS) {
@@ -204,7 +195,6 @@ export async function sweepPlexLeavingSoon(context: MediaAutomationContext) {
       await sweepCollection(context, {
         target,
         access,
-        epoch: runtime.epoch,
         signal,
       });
     } catch (error) {

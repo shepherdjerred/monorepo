@@ -39,11 +39,6 @@ export type LibraryScanDatabase = {
       }[]
     >;
   };
-  mediaRuntimeState: {
-    findUnique: (args: {
-      where: { id: string };
-    }) => Promise<{ recoveryEpoch: number } | null>;
-  };
   $transaction: <T>(fn: (tx: LibraryScanTx) => Promise<T>) => Promise<T>;
 };
 
@@ -73,7 +68,7 @@ function assetProperties(
 
 async function ensureDefaultEditionAndIntent(
   tx: LibraryScanTx,
-  input: { mediaId: string; rootMediaId: string; epoch: number },
+  input: { mediaId: string; rootMediaId: string },
 ): Promise<void> {
   await tx.mediaIntent.upsert({
     where: { mediaId_edition: { mediaId: input.mediaId, edition: "default" } },
@@ -86,7 +81,6 @@ async function ensureDefaultEditionAndIntent(
       monitoring: true,
       libraryKeep: true,
       libraryPolicyExplicit: true,
-      automationEpoch: input.epoch,
     },
     update: {},
   });
@@ -105,7 +99,6 @@ async function upsertPublishedAsset(
     absolutePath: string;
     relativePath: string;
     rootMediaId: string;
-    epoch: number;
     facts: ProbedFileFacts;
   },
 ): Promise<{ assetId: string; created: boolean; updated: boolean }> {
@@ -120,7 +113,6 @@ async function upsertPublishedAsset(
         sizeBytes: input.facts.sizeBytes,
         properties: scanProperties,
         owned: true,
-        ownershipEpoch: input.epoch,
         state: "published",
         edition: "default",
         editionRootId: input.rootMediaId,
@@ -148,7 +140,6 @@ async function upsertPublishedAsset(
       sizeBytes: input.facts.sizeBytes,
       properties,
       owned: true,
-      ownershipEpoch: input.epoch,
       state: "published",
       editionRootId: input.rootMediaId,
       // Installed subtitles are bound to this version. Learning more about the
@@ -165,10 +156,9 @@ export async function adoptMovie(
     parsed: ParsedMovieFile;
     target: ResolvedCatalogTarget;
     facts: ProbedFileFacts;
-    epoch: number;
   },
 ): Promise<{ adopted: boolean; updated: boolean }> {
-  const { parsed, target, facts, epoch } = input;
+  const { parsed, target, facts } = input;
   return db.$transaction(async (tx) => {
     const movie = await tx.mediaItem.upsert({
       where: { kind_tmdbId: { kind: "movie", tmdbId: target.tmdbId } },
@@ -184,13 +174,11 @@ export async function adoptMovie(
     await ensureDefaultEditionAndIntent(tx, {
       mediaId: movie.id,
       rootMediaId: movie.id,
-      epoch,
     });
     const asset = await upsertPublishedAsset(tx, {
       absolutePath: parsed.absolutePath,
       relativePath: parsed.relativePath,
       rootMediaId: movie.id,
-      epoch,
       facts,
     });
     const existingCurrent = await tx.assetCoverage.findFirst({
@@ -216,7 +204,7 @@ export async function adoptMovie(
 
 async function ensureSeasonItem(
   tx: LibraryScanTx,
-  input: { seriesId: string; seasonNumber: number; epoch: number },
+  input: { seriesId: string; seasonNumber: number },
 ) {
   let season = await tx.mediaItem.findFirst({
     where: {
@@ -238,7 +226,6 @@ async function ensureSeasonItem(
   await ensureDefaultEditionAndIntent(tx, {
     mediaId: season.id,
     rootMediaId: input.seriesId,
-    epoch: input.epoch,
   });
   return season;
 }
@@ -252,7 +239,6 @@ async function ensureEpisodeCoverage(
     seasonNumber: number;
     episodeNumber: number;
     assetId: string;
-    epoch: number;
   },
 ): Promise<boolean> {
   let episode = await tx.mediaItem.findFirst({
@@ -277,7 +263,6 @@ async function ensureEpisodeCoverage(
   await ensureDefaultEditionAndIntent(tx, {
     mediaId: episode.id,
     rootMediaId: input.seriesId,
-    epoch: input.epoch,
   });
   const existing = await tx.assetCoverage.findUnique({
     where: {
@@ -307,10 +292,9 @@ export async function adoptEpisodes(
     parsed: ParsedEpisodeFile;
     target: ResolvedCatalogTarget;
     facts: ProbedFileFacts;
-    epoch: number;
   },
 ): Promise<{ adoptedCount: number; updated: boolean }> {
-  const { parsed, target, facts, epoch } = input;
+  const { parsed, target, facts } = input;
   return db.$transaction(async (tx) => {
     const series = await tx.mediaItem.upsert({
       where: { kind_tmdbId: { kind: "series", tmdbId: target.tmdbId } },
@@ -326,18 +310,15 @@ export async function adoptEpisodes(
     await ensureDefaultEditionAndIntent(tx, {
       mediaId: series.id,
       rootMediaId: series.id,
-      epoch,
     });
     const season = await ensureSeasonItem(tx, {
       seriesId: series.id,
       seasonNumber: parsed.seasonNumber,
-      epoch,
     });
     const asset = await upsertPublishedAsset(tx, {
       absolutePath: parsed.absolutePath,
       relativePath: parsed.relativePath,
       rootMediaId: series.id,
-      epoch,
       facts,
     });
     if (!asset.created && (await restoreRecordedCoverage(tx, asset.assetId)))
@@ -351,7 +332,6 @@ export async function adoptEpisodes(
         seasonNumber: parsed.seasonNumber,
         episodeNumber,
         assetId: asset.assetId,
-        epoch,
       });
       if (created) adoptedCount++;
     }

@@ -8,10 +8,7 @@ import {
   type RemovalEntry,
 } from "./types.ts";
 
-export const RetentionEpochSchema = z.object({
-  recoveryEpoch: z.number().int(),
-});
-const RetentionEvidenceSchema = RetentionEpochSchema.extend({
+const RetentionEvidenceSchema = z.object({
   authorizedAt: z.iso.datetime(),
 });
 
@@ -30,7 +27,6 @@ export async function awaitRetentionFreshness(
   input: {
     decisionId: string;
     plan: RemovalEntry[];
-    epoch: number;
     purge: boolean;
     assertOriginal?: (() => void) | undefined;
   },
@@ -51,11 +47,9 @@ export async function awaitRetentionFreshness(
     if (decision.state === completeState) return;
     if (decision.state !== expectedState)
       throw new FileGuardError("decision_obsolete");
-    await assertCurrentIntents(context, generations, input.epoch);
+    await assertCurrentIntents(context, generations);
     input.assertOriginal?.();
     const evidence = RetentionEvidenceSchema.parse(decision.evidence);
-    if (evidence.recoveryEpoch !== input.epoch)
-      throw new FileGuardError("recovery_epoch_changed");
     const age = now(context).getTime() - Date.parse(evidence.authorizedAt);
     if (age < 0) throw new FileGuardError("evidence_stale");
     // Use the same authority bound as the final guard; a slower observation must
@@ -70,7 +64,6 @@ export async function awaitRetentionFreshness(
 async function assertCurrentIntents(
   context: FileContext,
   generations: Map<string, number>,
-  epoch: number,
 ): Promise<void> {
   const intents = await context.db.mediaIntent.findMany({
     where: {
@@ -81,9 +74,7 @@ async function assertCurrentIntents(
   if (
     intents.length !== generations.size ||
     intents.some(
-      (intent) =>
-        intent.generation !== generations.get(intent.mediaId) ||
-        intent.automationEpoch !== epoch,
+      (intent) => intent.generation !== generations.get(intent.mediaId),
     )
   )
     throw new FileGuardError("decision_obsolete");

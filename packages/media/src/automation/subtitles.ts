@@ -15,11 +15,7 @@ import {
 } from "./subtitles/authority.ts";
 import type { SubtitleTarget } from "#domain/subtitle-quality.ts";
 import { z } from "zod";
-import {
-  runtimeAuthority,
-  lockRuntimeAuthority,
-  recordsAuthorized,
-} from "#infrastructure/runtime/authority.ts";
+import { recordsOwned } from "#infrastructure/runtime/record-ownership.ts";
 import type { MediaNetworkActivities } from "#shared/automation.ts";
 import { isMachineLabelled } from "#integrations/subtitle-validation.ts";
 import { evaluateSubtitle } from "#domain/subtitles.ts";
@@ -54,6 +50,7 @@ import {
   subtitleSourceDecisionV1,
   recordSubtitleSourceRejectionV1,
 } from "./subtitle-maintenance/source-policy.ts";
+import { legacyRecoveryEpoch } from "#shared/legacy-markers.ts";
 
 type Result = Awaited<ReturnType<MediaNetworkActivities["findMediaSubtitles"]>>;
 type SubtitleAsset = Awaited<ReturnType<typeof loadAsset>>;
@@ -91,13 +88,12 @@ async function persist(
   source: SubtitleSource,
   selection: SubtitleTarget & {
     providerId: string;
-    recoveryEpoch: number;
     targetAuthority: string;
     operationId: string;
     upgradeV1?: SubtitleUpgradeV1;
   },
 ): Promise<Result> {
-  const { providerId, language, recoveryEpoch } = selection;
+  const { providerId, language } = selection;
   const query = searchInput(asset, selection);
   if (query === null) return blocked("source_identity_missing");
   if (!subtitleMetadataMatches(selection, source, true))
@@ -130,10 +126,8 @@ async function persist(
       },
     );
     await lockEffectiveRequests(tx, ids);
-    if (!(await lockRuntimeAuthority(tx, recoveryEpoch)))
-      return blocked("runtime_protected");
     await lockSubtitlePolicies(tx);
-    const work = await currentSubtitleWork(tx, asset.id, recoveryEpoch);
+    const work = await currentSubtitleWork(tx, asset.id);
     if (
       !subtitleCandidateWorkCurrentV1(
         work,
@@ -149,7 +143,6 @@ async function persist(
       };
     const existing = findReusableSubtitleV1(
       work,
-      recoveryEpoch,
       selection,
       selection.upgradeV1,
     );
@@ -159,7 +152,6 @@ async function persist(
       ...query,
       excludedChecksumsV1: rejectedSubtitleChecksumsV1(
         work,
-        recoveryEpoch,
         query.scoreReferenceV1,
       ),
     });
@@ -167,7 +159,6 @@ async function persist(
       await recordSubtitleSourceRejectionV1(tx, {
         operationId: selection.operationId,
         asset: work.asset,
-        epoch: recoveryEpoch,
         providerId,
         language,
         source,
@@ -179,12 +170,7 @@ async function persist(
       where: { id: asset.id },
       include: { coverage: { where: { current: true } } },
     });
-    const runtime = await tx.mediaRuntimeState.findUniqueOrThrow({
-      where: { id: "singleton" },
-    });
     if (
-      runtime.mode !== "active" ||
-      runtime.recoveryEpoch !== recoveryEpoch ||
       current.version !== asset.version ||
       current.checksum !== asset.checksum ||
       current.state !== "published" ||
@@ -210,7 +196,6 @@ async function persist(
       intents.some(
         (intent) =>
           !intent.desiredPresence ||
-          intent.automationEpoch !== recoveryEpoch ||
           intent.generation !== generations[intent.mediaId],
       )
     )
@@ -222,7 +207,6 @@ async function persist(
         providerId,
         state: "validated",
         qualityStatus: "accepted",
-        ownershipEpoch: runtime.recoveryEpoch,
         storageKind: "sidecar",
         ...validatedSubtitleContent(source, validated),
         videoChecksum: asset.checksum,
@@ -238,7 +222,7 @@ async function persist(
           assetChecksum: asset.checksum,
           exactMediaMatch: true,
           videoVersionMatch: true,
-          recoveryEpoch: runtime.recoveryEpoch,
+          ...legacyRecoveryEpoch,
           targetAuthority: selection.targetAuthority,
           target: {
             language,
@@ -293,7 +277,6 @@ async function search(
     operationId: string;
     assetId: string;
     language: string;
-    recoveryEpoch: number;
     targetAuthority: string;
     upgradeV1?: SubtitleUpgradeV1;
     assrtLookupInvocation: AssrtLookupInvocation;
@@ -303,12 +286,7 @@ async function search(
   const { assrtLookupInvocation, ...selection } = input;
   if (
     selection.upgradeV1 === undefined &&
-    (await scopedMovieJobPending(
-      context.db,
-      asset,
-      selection,
-      selection.recoveryEpoch,
-    ))
+    (await scopedMovieJobPending(context.db, asset, selection))
   )
     return {
       status: "obsolete",
@@ -343,16 +321,9 @@ export function createSubtitleActivities(
         .parse(input.language);
       if (!(await context.gates.acquisition()))
         return blocked("acquisition_disabled");
-      const runtime = await context.db.mediaRuntimeState.findUniqueOrThrow({
-        where: { id: "singleton" },
-      });
-      if (runtime.mode !== "active") return blocked("runtime_protected");
-      const authority = await runtimeAuthority(context.db);
-      if (!authority.active) return blocked("runtime_protected");
       const asset = await loadAsset(context, input.assetId);
       if (
-        !(await recordsAuthorized(context.db, {
-          epoch: runtime.recoveryEpoch,
+        !(await recordsOwned(context.db, {
           mediaIds: asset.coverage.map((item) => item.mediaId),
           assetIds: [asset.id],
         }))
@@ -375,11 +346,7 @@ export function createSubtitleActivities(
         ...(input.forced === undefined ? {} : { forced: input.forced }),
         hearingImpaired: input.hearingImpaired ?? "any",
       };
-      const work = await currentSubtitleWork(
-        context.db,
-        asset.id,
-        runtime.recoveryEpoch,
-      );
+      const work = await currentSubtitleWork(context.db, asset.id);
       if (work.protectedReasons.length > 0)
         return blocked(work.protectedReasons.join(","));
       if (
@@ -399,21 +366,7 @@ export function createSubtitleActivities(
         where: { id: input.operationId },
       });
       assertSubtitleUpgradeOperationV1(operation.payload, input);
-      const birth = z
-        .object({ recoveryEpoch: z.number().int().nonnegative() })
-        .safeParse(operation.payload);
-      if (!birth.success || birth.data.recoveryEpoch !== runtime.recoveryEpoch)
-        return {
-          status: "obsolete",
-          subtitleId: null,
-          reason: "subtitle_operation_epoch_changed",
-        };
-      const accepted = findReusableSubtitleV1(
-        work,
-        runtime.recoveryEpoch,
-        target,
-        input.upgradeV1,
-      );
+      const accepted = findReusableSubtitleV1(work, target, input.upgradeV1);
       if (accepted !== undefined)
         return { status: "found", subtitleId: accepted.id, reason: null };
       return z
@@ -427,7 +380,6 @@ export function createSubtitleActivities(
               ...input,
               ...target,
               targetAuthority: work.authority,
-              recoveryEpoch: runtime.recoveryEpoch,
               assrtLookupInvocation,
             },
             sources,

@@ -144,17 +144,6 @@ describe("scanMediaLibrary (read-only walk & unresolvable handling)", () => {
     const db: LibraryScanDatabase = {
       libraryAsset: { findMany: () => Promise.resolve([]) },
       mediaItem: { findMany: () => Promise.resolve([]) },
-      mediaRuntimeState: {
-        findUnique: () =>
-          Promise.resolve({
-            id: "singleton",
-            mode: "active",
-            reason: null,
-            recoveryEpoch: 2,
-            version: 1,
-            updatedAt: new Date(),
-          }),
-      },
       $transaction: () => {
         throw new Error("Unexpected DB write for skipped files");
       },

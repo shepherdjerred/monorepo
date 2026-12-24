@@ -12,7 +12,6 @@ export async function mediaVisibility(
     media: MediaItem & VisibleMedia;
     userId: string;
     owner: boolean;
-    epoch: number;
     serverMachineId?: string | undefined;
     movieSectionId?: string | undefined;
     plexAccess: PlexAccess;
@@ -106,7 +105,6 @@ export async function mediaVisibility(
         playable.length > 0 &&
         attempts.some(
           (attempt) =>
-            attempt.recoveryEpoch === input.epoch &&
             ![
               "completed",
               "cancelled",
@@ -121,11 +119,9 @@ export async function mediaVisibility(
       state: attempt.state,
       torrentId: attempt.torrentId,
       createdAt: attempt.createdAt.toISOString(),
-      currentEpoch: attempt.recoveryEpoch === input.epoch,
     })),
     torrents: torrents.slice(0, 20).map((torrent) =>
       torrentVisibility(torrent, {
-        epoch: input.epoch,
         owner: input.owner,
         now: new Date(),
       }),

@@ -102,10 +102,6 @@ export function automationTestHarness(
     options: { chooseMovieEdition?: boolean; kind?: "movie" | "episode" } = {},
   ) {
     const db = cluster.database;
-    await db.mediaRuntimeState.update({
-      where: { id: "singleton" },
-      data: { mode: "active", recoveryEpoch: 0 },
-    });
     const user = await db.mediaUser.create({
       data: { plexAccountId: crypto.randomUUID(), displayName: "Requester" },
     });
@@ -167,7 +163,6 @@ export function automationTestHarness(
         data: {
           generation: 1,
           profileId: profile.id,
-          automationEpoch: 0,
           desiredPresence: true,
           monitoring: true,
         },

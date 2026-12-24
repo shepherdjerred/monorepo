@@ -19,10 +19,7 @@ import type { AcquisitionAccess } from "#infrastructure/acquisition-identity/spo
 import { managedSeriesIdentity } from "#shared/acquisition/library-management.ts";
 import { MediaError } from "#application/errors.ts";
 import { lockDefaultMedia } from "#infrastructure/runtime/default-edition.ts";
-import {
-  lockRuntimeAuthority,
-  recordsAuthorized,
-} from "#infrastructure/runtime/authority.ts";
+import { recordsOwned } from "#infrastructure/runtime/record-ownership.ts";
 import {
   effectiveRequestWhere,
   retentionRequestWhere,
@@ -44,22 +41,12 @@ export async function lockMedia(
   }
 }
 
-export async function assertRuntime(
-  tx: Transaction,
-  recoveryEpoch: number,
-): Promise<void> {
-  if (!(await lockRuntimeAuthority(tx, recoveryEpoch)))
-    throw new FileGuardError("runtime_protected");
-}
-
 export async function assertPredecessorCoverageAuthorized(
   tx: Transaction,
   entry: Pick<FilePlanEntry, "mediaIds" | "previousAssetId">,
-  epoch: number,
 ): Promise<void> {
   if (
-    !(await recordsAuthorized(tx, {
-      epoch,
+    !(await recordsOwned(tx, {
       mediaIds: entry.mediaIds,
       assetIds: entry.previousAssetId === null ? [] : [entry.previousAssetId],
     }))
@@ -85,9 +72,6 @@ export async function assertAcquisition(
     where: { id: attemptId },
     include: { reservations: true },
   });
-  const epoch = z
-    .object({ recoveryEpoch: z.number().int() })
-    .parse(attempt).recoveryEpoch;
   await assertPublicationUnfenced(
     tx,
     attempt.mediaIds,
@@ -100,7 +84,6 @@ export async function assertAcquisition(
   )
     throw new FileGuardError("edition_not_available");
   await lockEffectiveRequests(tx, attempt.mediaIds);
-  await assertRuntime(tx, epoch);
   if (attempt.state !== "imported") {
     try {
       await assertLegacySubmissionSponsor(tx, attempt, authority);
@@ -118,7 +101,6 @@ export async function assertAcquisition(
     intents.some(
       (intent) =>
         !intent.desiredPresence ||
-        intent.automationEpoch !== epoch ||
         intent.generation !== generations[intent.mediaId],
     )
   )
@@ -168,7 +150,6 @@ export async function assertRetention(input: {
     .object({
       authorizedAt: z.iso.datetime(),
       activePlayback: z.literal(false),
-      recoveryEpoch: z.number().int(),
       warningEventId: z.string().optional(),
       ownerOverride: z.unknown().optional(),
     })
@@ -176,12 +157,8 @@ export async function assertRetention(input: {
   if (!evidence.success) throw new FileGuardError("evidence_missing");
   const timestamp = now(context).getTime();
   assertRetentionAge(timestamp, evidence.data.authorizedAt);
-  await assertRuntime(tx, evidence.data.recoveryEpoch);
-  await assertRetentionAuthority(
-    tx,
-    input.mediaIds,
-    evidence.data.recoveryEpoch,
-  );
+  if (!(await recordsOwned(tx, { mediaIds: input.mediaIds })))
+    throw new FileGuardError("record_ownership_unconfirmed");
   const due = input.purge ? decision.purgeAfter : decision.graceUntil;
   if (due === null || due.getTime() > timestamp)
     throw new FileGuardError("retention_not_due");
@@ -227,20 +204,6 @@ function assertWarningGrace(acceptedAt: Date | null, timestamp: number) {
 function assertRetentionAge(timestamp: number, authorizedAt: string) {
   const age = timestamp - Date.parse(authorizedAt);
   if (age < 0 || age > 60_000) throw new FileGuardError("evidence_stale");
-}
-
-async function assertRetentionAuthority(
-  tx: Transaction,
-  mediaIds: readonly string[],
-  epoch: number,
-): Promise<void> {
-  if (
-    !(await recordsAuthorized(tx, {
-      epoch,
-      mediaIds,
-    }))
-  )
-    throw new FileGuardError("record_ownership_unconfirmed");
 }
 
 function assertQuarantineElapsed(

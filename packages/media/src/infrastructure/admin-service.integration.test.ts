@@ -33,39 +33,6 @@ afterAll(async () => {
   if (cluster !== undefined) await cluster.close();
 });
 
-test("runtime controls enforce ownership and current version with immutable replay", async () => {
-  expect(() =>
-    admin.setRuntime(member, "member-start", {
-      mode: "active",
-      expectedVersion: 0,
-    }),
-  ).toThrow();
-  await expect(admin.runtime(member)).rejects.toMatchObject({ status: 403 });
-  const state = await admin.runtime(owner);
-  const active = await admin.setRuntime(owner, "owner-start", {
-    mode: "active",
-    expectedVersion: state.version,
-  });
-  expect(active).toMatchObject({ mode: "active", version: state.version + 1 });
-  const paused = await admin.setRuntime(owner, "owner-pause", {
-    mode: "paused",
-    expectedVersion: active.version,
-  });
-  expect(paused).toMatchObject({ mode: "paused", version: active.version + 1 });
-  expect(
-    await admin.setRuntime(owner, "owner-pause", {
-      mode: "paused",
-      expectedVersion: active.version,
-    }),
-  ).toEqual(paused);
-  await expect(
-    admin.setRuntime(owner, "stale-pause", {
-      mode: "paused",
-      expectedVersion: active.version,
-    }),
-  ).rejects.toMatchObject({ status: 409 });
-});
-
 test("encrypts provider credentials, keeps reads/events secret-free, and rejects stale updates", async () => {
   const settings: SaveProvider = {
     expectedUpdatedAt: null,

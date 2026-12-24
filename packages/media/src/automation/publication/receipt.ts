@@ -27,10 +27,10 @@ export function publicationMatchesReceipt(
   );
 }
 
-/** True when every leaf in the attempt is already verified available in Plex for its epoch. */
+/** True when every leaf in the attempt is already verified available in Plex. */
 export async function isAcquisitionAlreadyPublished(
   context: MediaAutomationContext,
-  attempt: { mediaIds: string[]; recoveryEpoch: number },
+  attempt: { mediaIds: string[] },
 ): Promise<boolean> {
   if (attempt.mediaIds.length === 0) return false;
   const coverages = await context.db.assetCoverage.findMany({
@@ -45,7 +45,6 @@ export async function isAcquisitionAlreadyPublished(
           id: true,
           owned: true,
           state: true,
-          ownershipEpoch: true,
           plexPublishedAt: true,
         },
       },
@@ -59,7 +58,6 @@ export async function isAcquisitionAlreadyPublished(
         coverage.media.availability !== "available" ||
         !coverage.asset.owned ||
         coverage.asset.state !== "published" ||
-        coverage.asset.ownershipEpoch !== attempt.recoveryEpoch ||
         coverage.asset.plexPublishedAt === null,
     )
   )

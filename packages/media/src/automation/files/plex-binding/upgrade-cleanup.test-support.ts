@@ -49,7 +49,6 @@ export async function upgradeCleanupFixture(
       assetId: original.entry.assetId,
       language: "en",
       state: "installed",
-      ownershipEpoch: 0,
       storageKind: "sidecar",
       qualityStatus: "unverified",
       checksum: createHash("sha256").update(subtitle).digest("hex"),

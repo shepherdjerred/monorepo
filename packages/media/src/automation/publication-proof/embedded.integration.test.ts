@@ -45,7 +45,6 @@ test("actual ffmpeg embedded extraction becomes validated candidate bytes throug
     state: "validated",
     qualityStatus: "accepted",
     storageKind: "sidecar",
-    ownershipEpoch: 0,
   });
   expect(new TextDecoder().decode(candidate.content ?? undefined)).toContain(
     "Actual extracted successor caption.",

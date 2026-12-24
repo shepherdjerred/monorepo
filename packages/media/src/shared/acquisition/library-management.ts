@@ -5,6 +5,7 @@ import {
 } from "./identity.ts";
 import { SeriesPackSourceV1Schema } from "./series-pack-v1.ts";
 import { LibraryMonitoringMaskSchema } from "#shared/acquisition/monitoring-mask.ts";
+import { LegacyEpochSchema } from "#shared/legacy-markers.ts";
 
 const Hash = z.string().regex(/^[a-f0-9]{64}$/u);
 const Targets = z
@@ -38,7 +39,7 @@ export const LibraryEpisodeManagementV1Schema = z.strictObject({
   profileId: z.uuid(),
   profileVersionAtCapture: z.int().nonnegative(),
   rootGenerationAtCapture: z.int().nonnegative().nullable(),
-  birthEpoch: z.int().nonnegative(),
+  birthEpoch: LegacyEpochSchema,
   targets: Targets,
 });
 
@@ -88,9 +89,7 @@ export const LibraryBatchManagementV3Schema =
             approval.serverMachineId === proof.serverMachineId &&
             approval.sectionId === proof.sectionId &&
             approval.profileId === proof.profileId &&
-            approval.profileVersionAtCapture ===
-              proof.profileVersionAtCapture &&
-            approval.birthEpoch === proof.birthEpoch,
+            approval.profileVersionAtCapture === proof.profileVersionAtCapture,
         )
       );
     }, "Library batch policy needs complete disjoint coverage and one current series/profile/access scope");
@@ -111,14 +110,13 @@ export const ManagedSeriesAcquisitionIdentitySchema = z
     proof: AcquisitionIdentitySnapshotSchema.shape.proof,
     canonical: CanonicalIdentitySchema.options[1],
     coverage: z.array(z.uuid()).min(1).max(100),
-    birthEpoch: z.int().nonnegative(),
+    birthEpoch: LegacyEpochSchema,
     management: LibrarySeriesManagementSchema,
   })
   .refine(
     (identity) =>
       identity.canonical.coordinates.seriesId ===
         identity.management.seriesId &&
-      identity.birthEpoch === identity.management.birthEpoch &&
       identity.coverage.length === identity.management.targets.length &&
       identity.coverage.every(
         (id, index) => id === identity.management.targets[index]?.mediaId,

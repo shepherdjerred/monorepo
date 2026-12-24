@@ -7,7 +7,6 @@ const asset = {
   checksum: "a".repeat(64),
   version: 3,
   owned: true,
-  ownershipEpoch: 2,
   state: "published",
   properties: { audioLanguages: ["ja"] },
   subtitles: new Array<SubtitleQuality>(),
@@ -34,7 +33,6 @@ const caption: SubtitleQuality = {
   state: "installed",
   qualityStatus: "accepted",
   storageKind: "sidecar",
-  ownershipEpoch: 2,
   videoChecksum: asset.checksum,
   videoVersion: 3,
   checksum: "b".repeat(64),
@@ -45,9 +43,7 @@ const caption: SubtitleQuality = {
 };
 
 test("the file detail displays household missing targets without inventing imported source IDs", () => {
-  expect(
-    policyStatus({ policy: undefined, asset, epoch: 2, household }),
-  ).toMatchObject({
+  expect(policyStatus({ policy: undefined, asset, household })).toMatchObject({
     satisfied: false,
     missing: [],
     householdMissing: household.targets,
@@ -56,7 +52,6 @@ test("the file detail displays household missing targets without inventing impor
     policyStatus({
       policy: undefined,
       asset: { ...asset, subtitles: [caption] },
-      epoch: 2,
       household,
     }),
   ).toMatchObject({ satisfied: true, householdMissing: [] });
@@ -64,7 +59,6 @@ test("the file detail displays household missing targets without inventing impor
     policyStatus({
       policy: undefined,
       asset: { ...asset, subtitles: [{ ...caption, forced: true }] },
-      epoch: 2,
       household,
     }),
   ).toMatchObject({ satisfied: false, householdMissing: household.targets });
@@ -72,9 +66,8 @@ test("the file detail displays household missing targets without inventing impor
     policyStatus({
       policy: undefined,
       asset: { ...asset, subtitles: [{ ...caption, videoVersion: 2 }] },
-      epoch: 2,
       household,
     })?.satisfied,
   ).toBe(false);
-  expect(policyStatus({ policy: undefined, asset, epoch: 2 })).toBeNull();
+  expect(policyStatus({ policy: undefined, asset })).toBeNull();
 });

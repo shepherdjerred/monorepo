@@ -17,7 +17,6 @@ export async function writeSeriesPackPublicationEntryV1(
     entry: FilePlanEntry;
     predecessor: PublicationAssetSnapshot | null;
     torrentId: string | null;
-    epoch: number;
   },
 ) {
   const { context, entry } = input;
@@ -44,7 +43,6 @@ export async function writeSeriesPackPublicationEntryV1(
       checksum: entry.checksum,
       properties: entry.properties ?? Prisma.JsonNull,
       owned: true,
-      ownershipEpoch: input.epoch,
       state: "published",
       coverage: {
         create: entry.mediaIds.map((mediaId) => ({ mediaId, current: true })),
@@ -52,12 +50,7 @@ export async function writeSeriesPackPublicationEntryV1(
     },
     include: { coverage: { orderBy: { mediaId: "asc" } } },
   });
-  const subtitleHistory = await writeSeriesPackEmbeddedV1(
-    tx,
-    context,
-    entry,
-    input.epoch,
-  );
+  const subtitleHistory = await writeSeriesPackEmbeddedV1(tx, context, entry);
   await tx.mediaItem.updateMany({
     where: { id: { in: entry.mediaIds } },
     data: { availability: "importing", version: { increment: 1 } },

@@ -52,7 +52,6 @@ it("requires checksum-bound independent audio evidence before an unknown-flag tr
     checksum: "a".repeat(64),
     version: 1,
     owned: true,
-    ownershipEpoch: 0,
     state: "published",
   };
   const subtitle = {
@@ -61,7 +60,6 @@ it("requires checksum-bound independent audio evidence before an unknown-flag tr
     state: "installed",
     qualityStatus: "accepted",
     storageKind: "sidecar",
-    ownershipEpoch: 0,
     videoChecksum: asset.checksum,
     videoVersion: 1,
     checksum: "b".repeat(64),
@@ -70,7 +68,7 @@ it("requires checksum-bound independent audio evidence before an unknown-flag tr
     streamIndex: null,
     codec: null,
   };
-  expect(subtitleAccepted({ subtitle, asset, epoch: 0, target })).toBe(false);
+  expect(subtitleAccepted({ subtitle, asset, target })).toBe(false);
   const regularDialogueV1 = {
     schemaVersion: 1,
     detector: "ffsubsync-0.5.1/webrtc",
@@ -85,15 +83,12 @@ it("requires checksum-bound independent audio evidence before an unknown-flag tr
     })),
   };
   const measured = { ...subtitle, matchingEvidence: { regularDialogueV1 } };
-  expect(
-    subtitleAccepted({ subtitle: measured, asset, epoch: 0, target }),
-  ).toBe(true);
+  expect(subtitleAccepted({ subtitle: measured, asset, target })).toBe(true);
   expect(measured.forced).toBeNull();
   expect(
     subtitleAccepted({
       subtitle: { ...measured, checksum: "c".repeat(64) },
       asset,
-      epoch: 0,
       target,
     }),
   ).toBe(false);

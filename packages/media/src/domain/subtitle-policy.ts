@@ -76,7 +76,6 @@ export function subtitlePolicySatisfaction(input: {
   rules: z.infer<typeof SubtitlePolicySchema>;
   subtitles: readonly SubtitleQuality[];
   asset: SubtitleVideo;
-  epoch: number;
   audioLanguages: readonly string[] | null;
 }) {
   const reasons = [...input.rules.protectedReasons];
@@ -96,7 +95,6 @@ export function subtitlePolicySatisfaction(input: {
       subtitleAccepted({
         subtitle,
         asset: input.asset,
-        epoch: input.epoch,
         target,
       }),
     );

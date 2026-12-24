@@ -9,7 +9,6 @@ import {
 import { parseEpisodeCoordinates } from "#domain/acquisition-identity/parser.ts";
 import { lockAcquisitionMedia } from "#infrastructure/acquisition-identity/locks.ts";
 import { candidateDigest } from "#infrastructure/acquisition-identity/snapshot.ts";
-import { lockRuntimeAuthority } from "#infrastructure/runtime/authority.ts";
 import { assertNoPendingSeriesPackPublicationV1 } from "#infrastructure/acquisition-identity/series-pack/publication/fence.ts";
 import { lockEffectiveRequests } from "#infrastructure/request-claims.ts";
 import { mirrorDefaultAvailability } from "#infrastructure/editions/availability.ts";
@@ -86,7 +85,6 @@ type SeasonSource = NonNullable<ReturnType<typeof ordinarySeasonSource>>;
 async function retainedCompensations(
   tx: Prisma.TransactionClient,
   source: SeasonSource,
-  epoch?: number,
 ) {
   const matches = await tx.acquisitionAttempt.findMany({
     where: {
@@ -104,12 +102,10 @@ async function retainedCompensations(
         { identityEvidence: { path: ["schemaVersion"], equals: 1 } },
         { identityEvidence: { path: ["schemaVersion"], equals: 4 } },
       ],
-      ...(epoch === undefined ? {} : { recoveryEpoch: epoch }),
       torrent: {
         owned: true,
         providerId: source.providerId,
         infoHash: source.infoHash,
-        ...(epoch === undefined ? {} : { ownershipEpoch: epoch }),
         state: { not: "removed" },
       },
     },
@@ -127,15 +123,13 @@ async function retainedCompensations(
 function ordinaryIdentity(
   attempt: { identityEvidence: unknown },
   source: SeasonSource,
-  epoch: number,
 ) {
   const parsed = OrdinarySeasonIdentitySchema.safeParse(
     attempt.identityEvidence,
   );
   if (!parsed.success) return null;
-  const { canonical, coverage, birthEpoch, source: retained } = parsed.data;
-  return birthEpoch === epoch &&
-    canonical.kind === "series" &&
+  const { canonical, coverage, source: retained } = parsed.data;
+  return canonical.kind === "series" &&
     retained.releaseId === source.releaseId &&
     retained.candidateDigest === source.digest &&
     sameCoverage(coverage, source.coverage)
@@ -147,7 +141,7 @@ export async function hasRetainedSeasonCompensation(
   context: MediaAutomationContext,
   tx: Prisma.TransactionClient,
   release: ReleaseCandidate,
-  input: { edition?: string; mediaIds?: readonly string[]; epoch?: number },
+  input: { edition?: string; mediaIds?: readonly string[] },
 ): Promise<boolean> {
   if (input.edition !== undefined && input.edition !== "default") return false;
   const source = ordinarySeasonSource(
@@ -156,19 +150,9 @@ export async function hasRetainedSeasonCompensation(
   );
   if (source === null) return false;
   context.plexBindingExecution().signal.throwIfAborted();
-  let epoch = input.epoch;
-  if (epoch === undefined) {
-    const plausible = await retainedCompensations(tx, source);
-    if (plausible.length === 0) return false;
-    const runtime = await tx.mediaRuntimeState.findUniqueOrThrow({
-      where: { id: "singleton" },
-      select: { recoveryEpoch: true },
-    });
-    epoch = runtime.recoveryEpoch;
-  }
-  const [prior, other] = await retainedCompensations(tx, source, epoch);
+  const [prior, other] = await retainedCompensations(tx, source);
   if (prior === undefined) return false;
-  const seriesId = ordinaryIdentity(prior, source, epoch);
+  const seriesId = ordinaryIdentity(prior, source);
   return (
     other !== undefined ||
     seriesId === null ||
@@ -234,14 +218,13 @@ export async function settleCompensatedSeasonDuplicate(
     (observed !== null && ownedTorrent(context, observed, attempt))
   )
     return null;
-  const epoch = attempt.recoveryEpoch;
   if (observed === null) {
-    const [prior] = await retainedCompensations(context.db, source, epoch);
+    const [prior] = await retainedCompensations(context.db, source);
     return prior === undefined ? null : ownershipConflict;
   }
   return serializable(context.db, async (tx) => {
     await lockAcquisitionMedia(tx, source.coverage);
-    const [prior, other] = await retainedCompensations(tx, source, epoch);
+    const [prior, other] = await retainedCompensations(tx, source);
     if (prior === undefined) return null;
     if (
       other !== undefined ||
@@ -254,7 +237,6 @@ export async function settleCompensatedSeasonDuplicate(
       mediaIds: source.coverage,
     });
     await lockEffectiveRequests(tx, source.coverage);
-    if (!(await lockRuntimeAuthority(tx, epoch))) return ownershipConflict;
     // The serializable snapshot rejects a changed torrent when this lock is acquired.
     await tx.$queryRaw`SELECT id FROM "Torrent" WHERE id = ${prior.torrent.id} FOR SHARE`;
     const current = await tx.acquisitionAttempt.findUniqueOrThrow({
@@ -265,15 +247,14 @@ export async function settleCompensatedSeasonDuplicate(
     if (
       current.state !== "reserved" ||
       current.releaseId !== source.releaseId ||
-      current.recoveryEpoch !== epoch ||
       !sameCoverage(current.mediaIds, source.coverage) ||
       !unsubmitted(current, operationId)
     )
       return ownershipConflict;
-    const seriesId = ordinaryIdentity(current, source, epoch);
+    const seriesId = ordinaryIdentity(current, source);
     if (
       seriesId === null ||
-      ordinaryIdentity(prior, source, epoch) !== seriesId ||
+      ordinaryIdentity(prior, source) !== seriesId ||
       !(await coversCurrentSeason(tx, source, seriesId))
     )
       return ownershipConflict;
@@ -314,7 +295,6 @@ async function releaseDuplicate(
   const generations = Object.entries(
     GenerationsSchema.parse(attempt.generations),
   );
-  const epoch = attempt.recoveryEpoch;
   if (
     !sameCoverage(
       generations.map(([mediaId]) => mediaId),
@@ -328,7 +308,7 @@ async function releaseDuplicate(
     OR: generations.map(([mediaId, generation]) => ({
       mediaId,
       generation,
-      target: { generation, automationEpoch: epoch },
+      target: { generation },
     })),
   };
   const total = await tx.acquisitionReservation.count({
@@ -352,7 +332,6 @@ async function releaseDuplicate(
     where: {
       id: attempt.id,
       state: "reserved",
-      recoveryEpoch: epoch,
       coordinatorOperationId: attempt.coordinatorOperationId,
       torrentId: null,
       filePlan: { equals: Prisma.DbNull },

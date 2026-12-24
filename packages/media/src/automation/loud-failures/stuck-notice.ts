@@ -1,8 +1,5 @@
 import type { MediaAutomationContext } from "#automation/context.ts";
-import {
-  currentRecoveryEpoch,
-  dispatchToRecipients,
-} from "#automation/notifications/dispatch/direct.ts";
+import { dispatchToRecipients } from "#automation/notifications/dispatch/direct.ts";
 import { serializable } from "#automation/store.ts";
 import {
   artworkAncestrySelect,
@@ -10,6 +7,7 @@ import {
 } from "#infrastructure/library/views/artwork.ts";
 import { readStuckRequests } from "#infrastructure/stuck-requests/read.ts";
 import { stuckSentence } from "#shared/loud-failures/stuck.ts";
+import { legacyRecoveryEpoch } from "#shared/legacy-markers.ts";
 
 /**
  * Tells the owner once about each title that has made no progress for a day.
@@ -47,7 +45,6 @@ export async function noticeStuckRequests(
       where: { role: "owner", restricted: false },
       include: { notificationPreference: true },
     });
-    const epoch = await currentRecoveryEpoch(tx);
     for (const [mediaId, titleMarks] of fresh) {
       const root = await tx.mediaItem.findUniqueOrThrow({
         where: { id: mediaId },
@@ -63,7 +60,7 @@ export async function noticeStuckRequests(
             reason: mark.reason,
             stuck: true,
             mediaTitle: root.title,
-            recoveryEpoch: epoch,
+            ...legacyRecoveryEpoch,
           },
         })),
         select: { id: true, payload: true },
@@ -74,7 +71,6 @@ export async function noticeStuckRequests(
       await dispatchToRecipients(tx, {
         eventId: event.id,
         kind: "request_stalled",
-        epoch,
         recipients: owners,
         now,
         rendered: {

@@ -4,7 +4,6 @@ import { targetWhere } from "#infrastructure/editions/targets.ts";
 import type { MediaAutomationContext } from "#automation/context.ts";
 import path from "node:path";
 import { queueOperation, serializable } from "#automation/store.ts";
-import { requireActiveRuntime } from "#automation/runtime.ts";
 import { lockAcquisitionMedia } from "#infrastructure/acquisition-identity/locks.ts";
 import { assertNoPendingSeriesPackPublicationV1 } from "#infrastructure/acquisition-identity/series-pack/publication/fence.ts";
 import { effectiveRequestWhere } from "#infrastructure/request-claims.ts";
@@ -28,19 +27,17 @@ export async function sweepDownloads(
   cursor: string | null,
 ) {
   if (cursor === null) {
-    const runtime = await requireActiveRuntime(context.db);
-    await (runtime.active
-      ? settleRedundantTransfer(context, runtime.epoch)
+    await ((await context.gates.acquisition())
+      ? settleRedundantTransfer(context)
       : settleUnstartedAcquisitionHolds(context.db));
   }
   return await sweepDownloadAttempts(context, cursor);
 }
 
 /**
- * The audited inactive-runtime inventory: reconciling reconcile_media commands
- * whose recorded reason is acquisition_disabled and which never reserved an
- * attempt. Other kinds stay untouched. Completing them records runtime_observe
- * and does not retry an external write.
+ * Reconciling reconcile_media commands whose recorded reason is
+ * acquisition_disabled and which never reserved an attempt. Other kinds stay
+ * untouched. Completing them keeps that reason and retries no external write.
  */
 export async function settleUnstartedAcquisitionHolds(
   db: MediaAutomationContext["db"],
@@ -48,7 +45,7 @@ export async function settleUnstartedAcquisitionHolds(
   return db.$executeRaw`
     UPDATE "Operation" AS operation
     SET status = 'completed'::"OperationStatus",
-        result = COALESCE(operation.result, '{}'::jsonb) || jsonb_build_object('reason', 'runtime_observe'),
+        result = COALESCE(operation.result, '{}'::jsonb) || jsonb_build_object('reason', 'acquisition_disabled'),
         "updatedAt" = NOW()
     WHERE operation.kind = 'reconcile_media'
       AND operation.status = 'reconciling'
@@ -77,22 +74,11 @@ async function sweepDownloadAttempts(
     take: 1,
     include: { torrent: true },
   });
-  const runtime = await requireActiveRuntime(context.db);
-  for (const attempt of attempts)
-    await sweepDownloadAttempt(context, attempt, runtime);
+  for (const attempt of attempts) await sweepDownloadAttempt(context, attempt);
   return {
     processed: attempts.length,
     nextCursor: attempts.length === 1 ? (attempts.at(-1)?.id ?? null) : null,
   };
-}
-
-async function sweepDownloadAttempt(
-  context: MediaAutomationContext,
-  attempt: Prisma.AcquisitionAttemptGetPayload<{ include: { torrent: true } }>,
-  runtime: Awaited<ReturnType<typeof requireActiveRuntime>>,
-) {
-  if (!runtime.active || attempt.recoveryEpoch !== runtime.epoch) return;
-  await sweepOrdinaryDownloadAttempt(context, attempt, runtime.epoch);
 }
 
 async function isRecoverableCompleted(
@@ -113,10 +99,9 @@ async function isRecoverableCompleted(
   );
 }
 
-async function sweepOrdinaryDownloadAttempt(
+async function sweepDownloadAttempt(
   context: MediaAutomationContext,
   attempt: Prisma.AcquisitionAttemptGetPayload<{ include: { torrent: true } }>,
-  epoch: number,
 ) {
   await reconcileUnconfirmedSubmission(context, attempt.id);
   const observedAttempt = await context.db.acquisitionAttempt.findUniqueOrThrow(
@@ -158,7 +143,6 @@ async function sweepOrdinaryDownloadAttempt(
     rootRunId: root.runId,
     rootStatus: root.status,
     childRunId: child?.runId ?? "unstarted",
-    epoch,
   });
 }
 
@@ -170,7 +154,6 @@ async function recoverTerminalCoordinator(
     rootRunId: string;
     rootStatus: string;
     childRunId: string;
-    epoch: number;
   },
 ) {
   const identity = recordedAcquisitionIdentity(attempt.identityEvidence);
@@ -183,18 +166,12 @@ async function recoverTerminalCoordinator(
     await assertNoPendingSeriesPackPublicationV1(tx, {
       mediaIds: attempt.mediaIds,
     });
-    await tx.$queryRaw`SELECT id FROM "MediaRuntimeState" WHERE id = 'singleton' FOR SHARE`;
-    const state = await tx.mediaRuntimeState.findUniqueOrThrow({
-      where: { id: "singleton" },
-    });
     const current = await tx.acquisitionAttempt.findUniqueOrThrow({
       where: { id: attempt.id },
     });
     if (
-      state.mode !== "active" ||
-      state.recoveryEpoch !== terminal.epoch ||
       (current.coordinatorOperationId ?? current.operationId) !==
-        terminal.coordinatorId
+      terminal.coordinatorId
     )
       return;
     const mediaId = current.mediaIds[0];
@@ -238,7 +215,7 @@ async function recoverTerminalCoordinator(
       if (claims === 0) return;
     }
     await queueOperation(tx, {
-      key: `recover:${current.id}:${terminal.rootRunId}:${terminal.childRunId}:${String(terminal.epoch)}`,
+      key: `recover:${current.id}:${terminal.rootRunId}:${terminal.childRunId}:0`,
       kind: "reconcile_media",
       targetId: mediaId,
       payload: { mediaId, generation: intent.generation },

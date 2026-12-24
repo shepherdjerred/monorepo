@@ -20,7 +20,7 @@ export function assertOwnerAction(
     requireOwner(actor);
 }
 
-/** Caller locks media/claims and runtime first; retain current identity through commit. */
+/** Caller locks media/claims first; retain current identity through commit. */
 export async function authorizeRenewal(
   db: Prisma.TransactionClient,
   actor: MediaActor,

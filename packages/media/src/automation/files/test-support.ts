@@ -13,7 +13,6 @@ import { effectiveRequestWhere } from "#infrastructure/request-claims.ts";
 import { recordVerifiedPublication } from "#automation/reconciliation/upgrade-cleanup.ts";
 import { fixtureAcquisitionScope } from "./fixtures/acquisition.ts";
 import { testPublicationExecution } from "#testing/publication-execution.ts";
-import { fixtureStorageAuthority } from "./fixtures/storage.ts";
 
 export async function stageAndPromoteFixtureAttempt(
   context: FileContext,
@@ -66,11 +65,6 @@ export async function fileFixture(
         : nodePath.join(directory, "control"),
   };
   for (const root of Object.values(roots)) await mkdir(root);
-  await fixtureStorageAuthority(
-    db,
-    roots.library,
-    options.initialHandoffStorage,
-  );
   let clock = new Date();
   const context: FileContext = {
     db,
@@ -92,7 +86,6 @@ export async function fileFixture(
     },
     checkpoint: () => Promise.resolve(),
     publicationExecution: testPublicationExecution,
-    verifyStorageAuthority: () => Promise.resolve(),
     inspect: async (path) => {
       const info = await stat(path);
       return {
@@ -161,7 +154,6 @@ export async function fileFixture(
       where: targetWhere(defaultScope(media.id)),
       data: {
         profileId: profile.id,
-        automationEpoch: 0,
         desiredPresence: true,
         monitoring: true,
       },
@@ -177,32 +169,19 @@ export async function fileFixture(
   const request = await db.mediaRequest.create({
     data: { mediaId: media.id, userId: user.id },
   });
-  await db.mediaRuntimeState.upsert({
-    where: { id: "singleton" },
-    create: { id: "singleton", mode: "active" },
-    update: { mode: "active", recoveryEpoch: 0 },
-  });
   await grantTestRequesterAccess(db, user.id, "fixture-server");
 
   async function acquisition(
     content = "Fixture media contents",
     mediaIds: readonly string[] = [media.id],
   ) {
-    const runtime = await db.mediaRuntimeState.findUniqueOrThrow({
-      where: { id: "singleton" },
-    });
     const intent = await db.mediaIntent.findUniqueOrThrow({
       where: targetWhere(defaultScope(media.id)),
     });
     const sponsor = await db.mediaRequest.findFirstOrThrow({
       where: { id: request.id, ...effectiveRequestWhere },
     });
-    if (
-      runtime.mode !== "active" ||
-      intent.automationEpoch !== runtime.recoveryEpoch ||
-      intent.editionRootId === null ||
-      !intent.desiredPresence
-    )
+    if (intent.editionRootId === null || !intent.desiredPresence)
       throw new Error(
         "Fixture acquisition requires current positive target authority",
       );
@@ -210,7 +189,6 @@ export async function fileFixture(
       mediaId: media.id,
       mediaIds,
       userId: user.id,
-      epoch: runtime.recoveryEpoch,
     });
     const filename =
       options.sourceFilename ??
@@ -240,7 +218,6 @@ export async function fileFixture(
         providerId: "fixture",
         infoHash: `${crypto.randomUUID().replaceAll("-", "")}00000000`,
         owned: true,
-        ownershipEpoch: runtime.recoveryEpoch,
         state: "ready",
         seedingPolicy: { kind: "public" },
         observation: {
@@ -287,7 +264,6 @@ export async function fileFixture(
         state: "ready",
         operationId: operation.id,
         torrentId: torrent.id,
-        recoveryEpoch: runtime.recoveryEpoch,
         reservations: {
           create: scope.reservations,
         },
@@ -324,7 +300,7 @@ export async function fileFixture(
       );
     const asset = coverage[0].asset;
     await db.$transaction(async (tx) => {
-      await recordVerifiedPublication(tx, [asset.id], asset.ownershipEpoch);
+      await recordVerifiedPublication(tx, [asset.id]);
       await tx.mediaItem.update({
         where: { id: media.id },
         data: {

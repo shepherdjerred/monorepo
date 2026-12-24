@@ -1,5 +1,6 @@
 import type { Prisma } from "#generated/prisma/client.ts";
 import { nativeJson } from "#shared/encoding/json.ts";
+import { legacyRecoveryEpoch } from "#shared/legacy-markers.ts";
 
 export function nativeAttempt(row: {
   id: string;
@@ -13,7 +14,6 @@ export function nativeAttempt(row: {
   coordinatorOperationId: string | null;
   failure: Prisma.JsonValue;
   filePlan: Prisma.JsonValue;
-  recoveryEpoch: number;
 }) {
   return nativeJson({
     id: row.id,
@@ -27,6 +27,6 @@ export function nativeAttempt(row: {
     coordinatorOperationId: row.coordinatorOperationId,
     failure: row.failure,
     filePlan: row.filePlan,
-    recoveryEpoch: row.recoveryEpoch,
+    ...legacyRecoveryEpoch,
   });
 }

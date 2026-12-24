@@ -11,7 +11,6 @@ import path from "node:path";
 import { PublicReleaseAttributesSchema } from "#shared/api.ts";
 import type { MediaNetworkActivities } from "#shared/automation.ts";
 import { evaluateRelease } from "#domain/quality.ts";
-import { requireActiveRuntime } from "./runtime.ts";
 import { serializable, queueOperation } from "./store.ts";
 import { IntegrationError } from "#integrations/http.ts";
 import { hasApplicationSeedingPolicy } from "#integrations/qbittorrent-policy.ts";
@@ -30,7 +29,6 @@ import {
   lockEffectiveRequests,
   effectiveRequestWhere,
 } from "#infrastructure/request-claims.ts";
-import { lockRuntimeAuthority } from "#infrastructure/runtime/authority.ts";
 import { mirrorDefaultAvailability } from "#infrastructure/editions/availability.ts";
 import { managedSeriesIdentity } from "#shared/acquisition/library-management.ts";
 import { acknowledgeManagedAcquisition } from "./acquisition-management/acknowledgement.ts";
@@ -55,9 +53,7 @@ export async function validAttempt(
     where: { id: attemptId },
     include: { release: true },
   });
-  const runtime = await requireActiveRuntime(context.db);
   if (attempt.edition !== "default") return false;
-  if (!runtime.active || runtime.epoch !== attempt.recoveryEpoch) return false;
   if (managedSeriesIdentity(attempt.identityEvidence) !== null)
     return validManagedAttempt(context, attempt);
   const access = { serverMachineId: context.serverMachineId };
@@ -79,7 +75,6 @@ export async function validAttempt(
     intents.some(
       (intent) =>
         !intent.desiredPresence ||
-        intent.automationEpoch !== attempt.recoveryEpoch ||
         !intent.monitoring ||
         intent.profile === null,
     )
@@ -102,7 +97,6 @@ export async function validAttempt(
       mediaIds: attempt.mediaIds,
     });
     await lockEffectiveRequests(tx, attempt.mediaIds);
-    if (!(await lockRuntimeAuthority(tx, attempt.recoveryEpoch))) return null;
     if (attempt.state !== "imported") {
       await assertLegacySubmissionSponsor(tx, attempt, access);
     }
@@ -130,8 +124,6 @@ export async function validAttempt(
         mediaIds: attempt.mediaIds,
       });
       await lockEffectiveRequests(tx, attempt.mediaIds);
-      if (!(await lockRuntimeAuthority(tx, attempt.recoveryEpoch)))
-        throw new IntegrationError("media", "conflict");
       await assertAttemptIdentity(tx, attempt, access);
       await tx.mediaItem.update({
         where: { id: intent.mediaId },
@@ -221,13 +213,6 @@ async function submissionPrerequisite(
 ): Promise<{ status: "blocked" | "obsolete"; reason: string } | null> {
   if (attempt.edition !== "default")
     return { status: "blocked", reason: "edition_not_available" };
-  const runtime = await requireActiveRuntime(context.db);
-  if (runtime.epoch !== attempt.recoveryEpoch)
-    return {
-      status: recovering ? "blocked" : "obsolete",
-      reason: "recovery_epoch_changed",
-    };
-  if (!runtime.active) return { status: "blocked", reason: "runtime_observe" };
   if (!recovering && !(await validAttempt(context, attempt.id)))
     return { status: "obsolete", reason: "intent_changed" };
   if (!recovering && !(await context.gates.acquisition()))
@@ -271,22 +256,12 @@ async function registerObservedSubmission(
   const provider = await context.db.mediaProvider.findUniqueOrThrow({
     where: { id: candidate.providerId },
   });
-  const registered = await serializable(context.db, async (tx) => {
+  await serializable(context.db, async (tx) => {
     await lockAcquisitionMedia(tx, attempt.mediaIds);
     await assertNoPendingSeriesPackPublicationV1(tx, {
       mediaIds: attempt.mediaIds,
     });
     await lockEffectiveRequests(tx, attempt.mediaIds);
-    if (!(await lockRuntimeAuthority(tx, attempt.recoveryEpoch))) return false;
-    await tx.$queryRaw`SELECT id FROM "MediaRuntimeState" WHERE id = 'singleton' FOR SHARE`;
-    const currentRuntime = await tx.mediaRuntimeState.findUniqueOrThrow({
-      where: { id: "singleton" },
-    });
-    if (
-      currentRuntime.mode !== "active" ||
-      currentRuntime.recoveryEpoch !== attempt.recoveryEpoch
-    )
-      return false;
     const activeClaims = await tx.mediaRequest.findMany({
       where: { mediaId: { in: attempt.mediaIds }, ...effectiveRequestWhere },
       distinct: ["mediaId"],
@@ -311,7 +286,6 @@ async function registerObservedSubmission(
         qbittorrentId: observed.hash,
         providerId: candidate.providerId,
         owned: true,
-        ownershipEpoch: attempt.recoveryEpoch,
         seedingPolicy: z
           .record(z.string(), z.json())
           .parse(provider.seedingPolicy),
@@ -319,8 +293,7 @@ async function registerObservedSubmission(
       },
       update: { qbittorrentId: observed.hash },
     });
-    if (!torrent.owned || torrent.ownershipEpoch !== attempt.recoveryEpoch)
-      throw new Error("Cannot adopt unowned torrent");
+    if (!torrent.owned) throw new Error("Cannot adopt unowned torrent");
     const { count } = await tx.acquisitionAttempt.updateMany({
       where: {
         id: attempt.id,
@@ -350,10 +323,7 @@ async function registerObservedSubmission(
       });
       await mirrorDefaultAvailability(tx, attempt.mediaIds, "downloading");
     }
-    return true;
   });
-  if (!registered)
-    return { status: "blocked", reason: "recovery_epoch_changed" };
   if (managed) await projectManagedSubmission(context, attempt);
   return policySafe
     ? { status: "submitted", reason: null }

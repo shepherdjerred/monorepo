@@ -1,10 +1,6 @@
 import nodePath from "node:path";
-import { z } from "zod";
 import { fileOperations } from "./file-operations.ts";
-import {
-  assertRuntime,
-  assertPredecessorCoverageAuthorized,
-} from "./guards.ts";
+import { assertPredecessorCoverageAuthorized } from "./guards.ts";
 import { assertPublicationUnfenced } from "#automation/publication-proof/fence.ts";
 import {
   FileGuardError,
@@ -21,13 +17,6 @@ export async function recoverObsoletePublication(input: {
   plan: readonly FilePlanEntry[];
 }): Promise<void> {
   const { context, tx, attemptId, plan } = input;
-  const attempt = await tx.acquisitionAttempt.findUniqueOrThrow({
-    where: { id: attemptId },
-  });
-  const epoch = z
-    .object({ recoveryEpoch: z.number().int() })
-    .parse(attempt).recoveryEpoch;
-  await assertRuntime(tx, epoch);
   for (const entry of plan) {
     if (
       (await tx.libraryAsset.findUnique({ where: { id: entry.assetId } })) !==
@@ -41,8 +30,7 @@ export async function recoverObsoletePublication(input: {
         entry.assetId,
         ...(entry.previousAssetId === null ? [] : [entry.previousAssetId]),
       ]);
-      await assertRuntime(tx, epoch);
-      await assertPredecessorCoverageAuthorized(tx, entry, epoch);
+      await assertPredecessorCoverageAuthorized(tx, entry);
     };
     await authorize();
     const operations = fileOperations(context, roots, authorize);

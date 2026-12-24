@@ -207,7 +207,6 @@ export class RequestInterestCommands extends MediaCommandBase {
       input.action === "continue"
         ? await continuedRequestRestore(tx, {
             request: changed,
-            target: { ...target, generation: target.generation + 1 },
             kind,
           })
         : null;
@@ -224,7 +223,6 @@ export class RequestInterestCommands extends MediaCommandBase {
               desiredPresence: true,
               monitoring: true,
               intentionallyRemovedAt: null,
-              automationEpoch: restore.epoch,
             }),
         ...(["keep", "temporary"].includes(input.action)
           ? {
