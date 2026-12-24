@@ -2486,12 +2486,15 @@ the open bundle pull requests towards main:
   still requires the review and conflict gates and combined CI. It holds
   while main is red.
 - Only two heads are submitted: the verified commit, and the merge App's own
-  signed merge of main into it. A pull request with any other commit is left to
-  a person and is never closed.
+  signed merge of a commit on main into it. A pull request with any other commit
+  is left to a person and is never closed.
 - If the queue rejects the pull request and GitHub reports a conflict with main,
   the run closes it and puts its updates back in the queue for a fresh bundle.
 - If CI or review rejects it, it stays open and Hub shows the reason. It no
-  longer reserves its files, so other updates continue.
+  longer reserves its files, so other updates continue. While three or more
+  bundle pull requests are failed, no new bundle starts and Hub names them.
+  Existing pull requests still land or close, and a verified bundle is still
+  published.
 
 Turning the flag off stops new submissions. Cancel a submitted pull request with
 `toolkit merge cancel MB-N`.

@@ -137,6 +137,7 @@ function dispatchServices(deps: DispatchDependencies) {
 async function admitDispatch(
   preview: boolean,
   services: ReturnType<typeof dispatchServices>,
+  finishing = false,
 ) {
   const { clock, store, connectGitHub, hasRoom, hasReceipt, isEnabled } =
     services;
@@ -193,6 +194,7 @@ async function admitDispatch(
     enabled,
     awaitingReceipt,
     candidates: candidates.length,
+    failedPullRequests: finishing ? new Set() : failedPullRequests(record),
     hasRoom,
   });
   if (hold !== undefined) {
@@ -342,7 +344,7 @@ export async function finishIsolatedRenovateDispatch(
   const preview = DispatchInputSchema.parse(request).preview === true;
   const { result, verified } = parseIsolatedAttempt(attempt);
   const services = dispatchServices({ ...deps, hasRoom: hasRoomToFinish });
-  const admission = await admitDispatch(preview, services);
+  const admission = await admitDispatch(preview, services, true);
   if (admission.outcome !== "ready") return admission;
 
   const eligible = new Map(

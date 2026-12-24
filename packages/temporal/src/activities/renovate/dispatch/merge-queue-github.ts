@@ -20,13 +20,24 @@ export function mergeQueueGitHub(
         ref: headSha,
         per_page: 1,
       });
-      return (
-        MERGE_RELEASE.stage !== "prepared" &&
-        data.author?.login === MERGE_RELEASE.appLogin &&
-        data.commit.verification?.verified === true &&
-        data.parents.length === 2 &&
-        data.parents[0]?.sha === previousSha
-      );
+      const [first, second, ...others] = data.parents;
+      if (
+        second === undefined ||
+        MERGE_RELEASE.stage === "prepared" ||
+        data.author?.login !== MERGE_RELEASE.appLogin ||
+        data.commit.verification?.verified !== true ||
+        first?.sha !== previousSha ||
+        others.length > 0
+      )
+        return false;
+      // Page 2 omits the changed files, which only page 1 carries.
+      const compared = await client.rest.repos.compareCommitsWithBasehead({
+        ...repo,
+        basehead: `${second.sha}...main`,
+        per_page: 1,
+        page: 2,
+      });
+      return ["ahead", "identical"].includes(compared.data.status);
     },
     /** Close a conflicted PR, unless its head or its conflict changed. */
     async closeConflictedPullRequest(

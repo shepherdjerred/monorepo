@@ -820,6 +820,70 @@ describe("Isolated Renovate dispatch", () => {
   });
 });
 
+function withFailedPullRequests(numbers: number[]) {
+  const update = candidate("alpha");
+  const setup = fixture([update]);
+  setup.setPublications(
+    numbers.map((prNumber) => ({
+      ...plannedPublication(candidate(`failed-${String(prNumber)}`)),
+      prNumber,
+      state: "open",
+      woodpeckerSeen: true,
+      observedHeadSha: HEAD,
+      failed: true,
+    })),
+  );
+  const findPublished = setup.github.findPullRequest;
+  const find = vi.fn<RenovateGitHub["findPullRequest"]>(async (publication) =>
+    publication.prNumber === undefined
+      ? findPublished(publication)
+      : { ...PR, number: publication.prNumber },
+  );
+  setup.github.findPullRequest = find;
+  return { ...setup, find, update };
+}
+
+describe("Renovate failed PR limit", () => {
+  test("starts no new bundle while three Renovate PRs are failed", async () => {
+    const { deps, state, find } = withFailedPullRequests([12, 7, 9]);
+    const execute = executor();
+    const reason = expect.stringContaining("#7, #9, #12");
+    await expect(
+      dispatchRenovateBundle({}, { ...deps, execute }),
+    ).resolves.toMatchObject({ outcome: "queued", reason });
+    await expect(
+      prepareIsolatedRenovateDispatch({}, deps),
+    ).resolves.toMatchObject({ outcome: "queued", reason });
+    expect(execute).not.toHaveBeenCalled();
+    expect(state().dispositions["alpha"]).toMatchObject({
+      status: "queued",
+      reason,
+    });
+    // The failed PRs are still read, so closing one resumes new work.
+    expect(find).toHaveBeenCalledTimes(6);
+    find.mockImplementation(async ({ prNumber = 0 }) => ({
+      ...PR,
+      number: prNumber,
+      state: prNumber === 7 ? "closed" : "open",
+    }));
+    await dispatchRenovateBundle({}, { ...deps, execute });
+    expect(execute).toHaveBeenCalledTimes(1);
+  });
+
+  test("publishes a verified bundle and previews while three Renovate PRs are failed", async () => {
+    const { deps, update } = withFailedPullRequests([7, 9, 12]);
+    await expect(
+      prepareIsolatedRenovateDispatch({ preview: true }, deps),
+    ).resolves.toMatchObject({ outcome: "ready" });
+    await expect(
+      finishIsolatedRenovateDispatch({}, isolatedAttempt([update]), deps),
+    ).resolves.toMatchObject({
+      outcome: "processed",
+      result: { publication: { status: "published" } },
+    });
+  });
+});
+
 describe("Renovate recovery conflicts", () => {
   test("holds fresh legacy rankings for both new bundles and pushed branch recovery", async () => {
     const bake: RankedRenovateUpdate["bake"] = {
@@ -1104,33 +1168,6 @@ describe("GitHub publication checks", () => {
     });
   });
 
-  const queueUpdate = {
-    author: { login: "shepherdjerred-merge[bot]" },
-    commit: { verification: { verified: true } },
-    parents: [{ sha: HEAD }, { sha: MAIN }],
-  };
-  test.each([
-    ["the merge App's signed merge of main", queueUpdate, true],
-    ["a person's merge", { ...queueUpdate, author: { login: "a" } }, false],
-    [
-      "an unsigned imitation",
-      { ...queueUpdate, commit: { verification: { verified: false } } },
-      false,
-    ],
-    [
-      "a merge into another head",
-      { ...queueUpdate, parents: [{ sha: SKEWED }, { sha: MAIN }] },
-      false,
-    ],
-    ["a plain commit", { ...queueUpdate, parents: [{ sha: HEAD }] }, false],
-  ])("recognizes %s as a queue update", async (_label, data, expected) => {
-    githubApi.getCommit.mockResolvedValueOnce({ data });
-    const github = await createRenovateGitHub();
-    await expect(github.isMergeQueueUpdate(HEAD, SKEWED)).resolves.toBe(
-      expected,
-    );
-  });
-
   test.each([
     ["the same conflicted head", { sha: HEAD, mergeable: false }, HEAD, true],
     ["a new head", { sha: SKEWED, mergeable: false }, HEAD, false],
@@ -1232,5 +1269,43 @@ describe("GitHub publication checks", () => {
       state: "open",
     });
     expect(observed.closedUnverified).toBeUndefined();
+  });
+});
+
+describe("Merge queue updates", () => {
+  const queueUpdate = {
+    author: { login: "shepherdjerred-merge[bot]" },
+    commit: { verification: { verified: true } },
+    parents: [{ sha: HEAD }, { sha: MAIN }],
+  };
+  test.each([
+    ["the merge App's signed merge of main", queueUpdate, true],
+    ["a person's merge", { ...queueUpdate, author: { login: "a" } }, false],
+    [
+      "an unsigned imitation",
+      { ...queueUpdate, commit: { verification: { verified: false } } },
+      false,
+    ],
+    [
+      "a merge into another head",
+      { ...queueUpdate, parents: [{ sha: SKEWED }, { sha: MAIN }] },
+      false,
+    ],
+    ["a plain commit", { ...queueUpdate, parents: [{ sha: HEAD }] }, false],
+    [
+      "an octopus merge",
+      { ...queueUpdate, parents: [...queueUpdate.parents, { sha: SKEWED }] },
+      false,
+    ],
+    ["a merge of a commit outside main", queueUpdate, false, "diverged"],
+    ["a merge of a commit ahead of main", queueUpdate, false, "behind"],
+  ])("recognizes %s as a queue update", async (...row) => {
+    const [, data, expected, status = "ahead"] = row;
+    githubApi.getCommit.mockResolvedValueOnce({ data });
+    githubApi.compare.mockReset().mockResolvedValue({ data: { status } });
+    const github = await createRenovateGitHub();
+    await expect(github.isMergeQueueUpdate(HEAD, SKEWED)).resolves.toBe(
+      expected,
+    );
   });
 });
