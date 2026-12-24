@@ -1,8 +1,11 @@
+import {
+  promotionFailureNotice,
+  promotionUnconfirmedNotice,
+} from "#shared/promotion/attention.ts";
 import { createHash } from "node:crypto";
 import { Context } from "@temporalio/activity";
 import { ReportEnvelopeV1Schema } from "#shared/reports/report.ts";
 import {
-  promotionFailureNotice,
   promotionModerationHold,
   promotionRunBlocked,
   type PromotionState,
@@ -38,16 +41,19 @@ function lastVerifiedAttempt(state: PromotionState) {
 function promotionAlertReason(state: PromotionState) {
   return (
     promotionModerationHold(state) ??
-    (promotionFailureNotice(state) === null ? null : "sustained-failure")
+    (promotionFailureNotice(state) === null ? null : "sustained-failure") ??
+    promotionUnconfirmedNotice(state)
   );
 }
 
 function promotionAttentionReason(state: PromotionState) {
   const hold = promotionModerationHold(state);
   if (hold !== null) return hold;
-  const reasons = [promotionFailureNotice(state), state.blockedReason].filter(
-    (reason) => reason !== null,
-  );
+  const reasons = [
+    promotionFailureNotice(state),
+    promotionUnconfirmedNotice(state),
+    state.blockedReason,
+  ].filter((reason) => reason !== null);
   return reasons.length === 0 ? null : reasons.join(". ");
 }
 

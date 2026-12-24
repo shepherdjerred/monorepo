@@ -96,7 +96,7 @@ function skipReason(target: PromotionTarget, state: PromotionState) {
     return {
       phase: "uncertain",
       summary:
-        "Previous action could not be confirmed; duplicate prevention is active",
+        "Previous action is not confirmed yet; waiting out its posting interval",
     };
   if (promotionDispatchAt(target, state) > Date.now())
     return {

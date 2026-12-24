@@ -26,7 +26,7 @@ export async function assertPreviousRedditPostVisible(input: {
   const { target, state, store, occurrenceId, signal } = input;
   if (target.account !== "reddit" || target.action !== "repost") return;
   const prior = state.attempts.findLast(
-    (attempt) => attempt.status !== "no-action",
+    (attempt) => !["no-action", "unconfirmed"].includes(attempt.status),
   );
   if (prior?.status !== "verified" || prior.receiptUrl === null) return;
   const expectedQuote = prior.contentExcerpt?.split("\n")[0]?.trim();

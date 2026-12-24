@@ -2134,7 +2134,12 @@ without dates cannot establish the daily streak.
 
 An uncertain publication blocks a new write immediately. The dispatcher permits
 two prompt read-only reconciliation checks and then at most one per day while the
-effect is unresolved. A filtered publication requires review of the removal.
+effect is unresolved. Once the target's normal posting interval and buffer have
+passed, the next sweep records the action as `unconfirmed`, releases a closed
+owner's lock and lets the target post again. The worst case is one extra bump or
+post, one full interval later. Two unconfirmed actions in a row raise an alert.
+Approved news is never sent twice: an unconfirmed attempt still counts as its
+submission. A filtered publication requires review of the removal.
 After that review, `resume <target>` acknowledges the affected occurrence.
 Resume clears the failure streak while retaining receipts, cooldowns and
 unresolved attempts. Explicit pauses remain independent of these checks.
@@ -2278,14 +2283,14 @@ map and injects only that code into the bootstrap. The daemon exchanges it once
 when Discord requests MFA, then removes the injected credentials. Enrollment
 and recovery codes remain in 1Password.
 
-| Operator command                           | Result                                                            |
-| ------------------------------------------ | ----------------------------------------------------------------- |
-| `toolkit promotion status [target] --json` | Saved history, ownership, pause state and schedule deadline       |
-| `toolkit promotion preview <target>`       | Prepare without publishing; permit budgeted access CAPTCHA solves |
-| `toolkit promotion run <target>`           | Execute the caller's selected action once and record the outcome  |
-| `toolkit promotion pause [target]`         | Block further promotion mutations                                 |
-| `toolkit promotion resume [target]`        | Resume inspection; uncertain effects still require reconciliation |
-| `toolkit promotion reconcile <target>`     | Inspect a prior uncertain effect without creating another         |
+| Operator command                           | Result                                                             |
+| ------------------------------------------ | ------------------------------------------------------------------ |
+| `toolkit promotion status [target] --json` | Saved history, ownership, pause state and schedule deadline        |
+| `toolkit promotion preview <target>`       | Prepare without publishing; permit budgeted access CAPTCHA solves  |
+| `toolkit promotion run <target>`           | Execute the caller's selected action once and record the outcome   |
+| `toolkit promotion pause [target]`         | Block further promotion mutations                                  |
+| `toolkit promotion resume [target]`        | Resume inspection; uncertain effects still wait out their interval |
+| `toolkit promotion reconcile <target>`     | Inspect a prior uncertain effect without creating another          |
 
 `toolkit promotion resolve-absence` records `no-action` for one uncertain
 occurrence after independent review. It accepts an authoritative last-bump
@@ -2334,7 +2339,8 @@ The runner retains ownership locks and checks publishing configuration, pauses,
 stored deadlines, the manifest's minimum interval and its persisted 15–30 minute
 buffer before starting an executor. It rechecks the saved schedule before
 forwarding a browser mutation and checkpoints possible effects.
-An interrupted or ambiguous effect remains uncertain and blocks another run.
+An interrupted or ambiguous effect remains uncertain and blocks another run
+until the target's posting interval passes.
 A completed inspection involving form interactions but no visibility action is
 recorded as `no-action`, which does not count as a post. The LLM chooses browser
 interactions to accomplish the assignment; the runner does not encode website

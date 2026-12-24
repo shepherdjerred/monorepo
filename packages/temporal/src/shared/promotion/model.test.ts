@@ -1,3 +1,4 @@
+import { expireUncertainAttempts } from "./attempt-expiry.ts";
 import { describe, expect, it } from "vitest";
 import {
   assertPromotionUrl,
@@ -6,6 +7,7 @@ import {
   promotionDispatchAt,
   PromotionManifestSchema,
   promotionRunBlocked,
+  promotionModerationHold,
 } from "./model.ts";
 import {
   PromotionControlSchema,
@@ -164,6 +166,25 @@ describe("resuming a standalone Reddit target after a manual publication", () =>
     expect(resumePausedRedditPromotionAt(target, resumed, notBefore, now)).toBe(
       resumed,
     );
+  });
+
+  it("keeps a filter hold when a later action expires unconfirmed", () => {
+    const state = {
+      ...paused,
+      attempts: [
+        ...paused.attempts,
+        {
+          ...previousFilter,
+          occurrenceId: "later",
+          attemptedAt: "2026-11-20T20:00:00Z",
+          status: "uncertain" as const,
+          settledAt: null,
+        },
+      ],
+    };
+    const expired = expireUncertainAttempts(target, state, now);
+    expect(expired.attempts[1]?.status).toBe("unconfirmed");
+    expect(promotionModerationHold(expired)).not.toBeNull();
   });
 
   it("keeps longer cooldowns and unresolved effects", () => {

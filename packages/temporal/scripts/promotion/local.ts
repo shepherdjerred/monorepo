@@ -1,3 +1,4 @@
+import { promotionFailureNotice } from "#shared/promotion/attention.ts";
 import { chmod, mkdir, rename } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
@@ -9,7 +10,6 @@ import {
   PromotionManifestSchema,
   PromotionAttemptSchema,
   promotionStateSummary,
-  promotionFailureNotice,
   resumePromotionState,
 } from "#shared/promotion/model.ts";
 import {

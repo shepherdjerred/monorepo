@@ -1,3 +1,4 @@
+import { promotionFailureNotice } from "#shared/promotion/attention.ts";
 import {
   type PromotionBatch,
   PromotionBatchSchema,
@@ -18,7 +19,6 @@ import { promotionManifest } from "#activities/promotion/manifest.ts";
 import {
   PromotionStateSchema,
   promotionDispatchAt,
-  promotionFailureNotice,
 } from "#shared/promotion/model.ts";
 import { SolverBudgetSchema } from "#activities/promotion/store.ts";
 import { promotionSpendDay } from "#activities/promotion/control/budget.ts";

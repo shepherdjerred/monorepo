@@ -4,9 +4,9 @@ import { PromotionOperatorResolutionSchema } from "@shepherdjerred/ops-model/pro
 import {
   initialPromotionExecutionHealth,
   PromotionExecutionHealthSchema,
-  promotionFailureSustained,
   promotionRetryAt,
 } from "./execution-health.ts";
+import { promotionAttemptAt } from "./attempt-time.ts";
 
 export const PromotionPolicySchema = z.discriminatedUnion("kind", [
   z.strictObject({
@@ -183,6 +183,8 @@ export const PromotionAttemptSchema = z.strictObject({
   settledAt: z.iso.datetime().nullable(),
   status: z.enum([
     "uncertain",
+    // An uncertain action whose posting interval passed without a receipt.
+    "unconfirmed",
     "verified",
     "filtered",
     "rejected",
@@ -221,17 +223,10 @@ export const PromotionStateSchema = z.strictObject({
 });
 export type PromotionState = z.infer<typeof PromotionStateSchema>;
 
-/** Reported while a failing target keeps retrying once a day. */
-export function promotionFailureNotice(state: PromotionState): string | null {
-  return promotionFailureSustained(state.executionHealth)
-    ? `Failing for at least 3 days (${String(state.executionHealth.consecutiveFailures)} attempts); retrying once a day`
-    : null;
-}
-
 function promotionFilteredAttempt(state: PromotionState) {
   const latest = state.attempts.findLast(
     (attempt) =>
-      attempt.status !== "no-action" && attempt.status !== "uncertain",
+      !["no-action", "uncertain", "unconfirmed"].includes(attempt.status),
   );
   return latest?.status === "filtered" ? latest : undefined;
 }
@@ -297,7 +292,7 @@ export function promotionDispatchAt(
           attempt.status !== "no-action" &&
           attempt.occurrenceId !== occurrenceId,
       )
-      .map((attempt) => Date.parse(attempt.settledAt ?? attempt.attemptedAt)),
+      .map((attempt) => promotionAttemptAt(attempt)),
   );
   return Math.max(
     promotionRetryAt(state.executionHealth),
@@ -464,7 +459,7 @@ export function nextPromotionEligibleAt(
     ...new Set(
       state.attempts
         .filter((attempt) => attempt.status !== "no-action")
-        .map((attempt) => Date.parse(attempt.settledAt ?? attempt.attemptedAt)),
+        .map((attempt) => promotionAttemptAt(attempt)),
     ),
   ];
   const latest = Math.max(0, ...times);
