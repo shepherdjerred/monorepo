@@ -134,6 +134,7 @@ fn prepare_row(
     let usage = legacy_usage(provider, &row);
     let price = match row.cost_usd {
         Some(usd) => Some(PricedCost {
+            gross_usd: None,
             usd,
             basis: CostBasis::Recorded,
             basis_model: None,
@@ -198,6 +199,8 @@ fn prepare_row(
         trace_id: Some(trace_id.to_owned()),
         details: SpendEventDetails {
             cost_basis_model: price.and_then(|p| p.basis_model.map(str::to_owned)),
+            gross_catalog_cost_usd: price.and_then(|p| p.gross_usd),
+            complimentary_discount_usd: price.map_or(0.0, |p| p.discount_usd()),
             ..SpendEventDetails::default()
         },
     };

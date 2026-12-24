@@ -403,55 +403,63 @@ async fn finalize_http_turn(ctx: FinalizeContext, capture: TeeCapture) {
     let response_body =
         capture.archived_body(ctx.content_type.as_deref(), ctx.content_encoding.as_deref());
     let mut usage = capture.facts.usage;
-    if usage.audio_duration_seconds.is_none() {
-        usage.audio_duration_seconds = ctx.submitted_usage.audio_duration_seconds;
+    // A provider does not charge for what it refused.
+    if ctx.status_code < 400 {
+        let submitted = ctx.submitted_usage;
+        usage.audio_duration_seconds = usage
+            .audio_duration_seconds
+            .or(submitted.audio_duration_seconds);
+        usage.input_chars = submitted.input_chars;
     }
-    usage.input_chars = ctx.submitted_usage.input_chars;
     let response_model = capture.facts.model;
 
     let model_for_cost = response_model.as_deref().unwrap_or(&ctx.model);
+    let billed = if ctx.operation == Operation::Decisions {
+        usage.without_output()
+    } else {
+        usage.clone()
+    };
     let price = ctx
         .catalog
-        .price_usage(model_for_cost, &usage, ended_at)
-        .or_else(|| ctx.catalog.price_usage(&ctx.model, &usage, ended_at));
+        .price_usage(model_for_cost, &billed, ended_at)
+        .or_else(|| ctx.catalog.price_usage(&ctx.model, &billed, ended_at));
     let failed = ctx.status_code >= 400 && !usage.has_priceable_usage();
     let unpriced_basis = if failed || !ctx.runs_model {
         CostBasis::NotApplicable
     } else {
         CostBasis::Unknown
     };
-    record_api_turn(
-        ctx.store.as_ref(),
-        ctx.telemetry.as_ref(),
-        CapturedTurn {
-            trace_id: ctx.trace_id,
-            span_id: ctx.span_id,
-            parent_span_id: ctx.caller.parent_span_id.clone(),
-            billing_mode: BillingMode::Api,
-            provider: ctx.provider,
-            model: ctx.model,
-            response_model,
-            operation: ctx.operation.as_str().to_owned(),
-            endpoint: ctx.endpoint,
-            caller: ctx.caller,
-            status_code: ctx.status_code,
-            duration_ms,
-            usage,
-            ttft_ms: capture.facts.ttft_ms,
-            catalog_cost_usd: price.map(|p| p.usd),
-            gross_catalog_cost_usd: None,
-            complimentary_discount_usd: 0.0,
-            cost_basis: Some(price.map_or(unpriced_basis, |p| p.basis)),
-            cost_basis_model: None,
-            request_headers: ctx.request_headers,
-            response_headers: ctx.response_headers,
-            request_body: ctx.request_body,
-            response_body,
-            started_at: ctx.started_at,
-            ended_at,
-        },
-    )
-    .await;
+    let mut turn = CapturedTurn {
+        trace_id: ctx.trace_id,
+        span_id: ctx.span_id,
+        parent_span_id: ctx.caller.parent_span_id.clone(),
+        billing_mode: BillingMode::Api,
+        provider: ctx.provider,
+        model: ctx.model,
+        response_model,
+        operation: ctx.operation.as_str().to_owned(),
+        endpoint: ctx.endpoint,
+        caller: ctx.caller,
+        status_code: ctx.status_code,
+        duration_ms,
+        usage,
+        ttft_ms: capture.facts.ttft_ms,
+        catalog_cost_usd: None,
+        gross_catalog_cost_usd: None,
+        complimentary_discount_usd: 0.0,
+        cost_basis: Some(unpriced_basis),
+        cost_basis_model: None,
+        request_headers: ctx.request_headers,
+        response_headers: ctx.response_headers,
+        request_body: ctx.request_body,
+        response_body,
+        started_at: ctx.started_at,
+        ended_at,
+    };
+    if let Some(price) = price {
+        turn.apply_price(price);
+    }
+    record_api_turn(ctx.store.as_ref(), ctx.telemetry.as_ref(), turn).await;
 }
 
 /// Counts policy outcomes for one request.
@@ -742,6 +750,8 @@ pub fn error_response(err: &GatewayError) -> Response {
 
 #[cfg(all(test, feature = "postgres-tests"))]
 mod batch_tests;
+#[cfg(test)]
+mod pricing_tests;
 #[cfg(test)]
 mod recording_tests;
 #[cfg(test)]
