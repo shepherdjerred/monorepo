@@ -112,6 +112,14 @@ allowed, but adding one fails the ratchet until
 records it, and removing one fails until `bun run lint-ratchet --update` lowers
 the count.
 
+Four native render-purity rules are on probation too. `react/refs` reports a ref
+read or written during render and is not in the preset at all.
+`react/immutability`, `react/purity` and `react/set-state-in-effect` are errors
+in `.tsx` files of workspaces with `react: true`; the ratchet also counts them
+in `.ts` files, where most hooks live, and in workspaces without the React
+rules. Because they ship with oxlint, a change to this package's `package.json`
+judges the whole tree.
+
 ## Architecture
 
 - **Oxlint + `oxlint-tsgolint` (`oxlint-run`)**: Runs native Rust core,

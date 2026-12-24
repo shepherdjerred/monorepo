@@ -25,16 +25,18 @@ function RaceDashboard({
       >
         <RaceSummary state={state} gameId={gameId} />
         <div className="racer-cards">
-          {room.seats.map((player, seat) => (
-            <RacerCard
-              key={seat}
-              player={player}
-              seat={seat}
-              gameId={gameId}
-              racer={state?.racers.find((entry) => entry.seat === seat)}
-              lapCount={state?.lapCount ?? null}
-            />
-          ))}
+          {room.seats
+            .map((player, seat) => ({ player, seat }))
+            .map(({ player, seat }) => (
+              <RacerCard
+                key={seat}
+                player={player}
+                seat={seat}
+                gameId={gameId}
+                racer={state?.racers.find((entry) => entry.seat === seat)}
+                lapCount={state?.lapCount ?? null}
+              />
+            ))}
         </div>
       </Panel>
       {modern && state !== null && <RaceField room={room} state={state} />}

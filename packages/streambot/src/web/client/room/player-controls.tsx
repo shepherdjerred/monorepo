@@ -50,9 +50,16 @@ function useSettledValue(input: {
   const settle = useRef(input.onSettle);
   settle.current = input.onSettle;
   const status = input.control.state.status;
-  const finished = useRef(false);
-  finished.current = status !== "pending";
   const shown = draft?.sent === true && input.shows(draft.value);
+  const [seen, setSeen] = useState({ shown, status, sample: input.sample });
+  const outcomeChanged = seen.shown !== shown || seen.status !== status;
+  const sampleChanged = seen.sample !== input.sample;
+  if (outcomeChanged || sampleChanged) {
+    setSeen({ shown, status, sample: input.sample });
+    const resolved = outcomeChanged && (shown || status === "failed");
+    const superseded = sampleChanged && status !== "pending";
+    if (draft?.sent === true && (resolved || superseded)) setDraft(null);
+  }
   useEffect(() => {
     if (draft === null || draft.sent) return;
     const timer = setTimeout(() => {
@@ -63,14 +70,6 @@ function useSettledValue(input: {
       clearTimeout(timer);
     };
   }, [draft]);
-  useEffect(() => {
-    if (shown || status === "failed")
-      setDraft((current) => (current?.sent === true ? null : current));
-  }, [shown, status]);
-  useEffect(() => {
-    if (finished.current)
-      setDraft((current) => (current?.sent === true ? null : current));
-  }, [input.sample]);
   return [
     draft?.value ?? null,
     (value: number) => {

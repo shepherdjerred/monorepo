@@ -31,16 +31,18 @@ export function TextFilter(props: {
   const { value, onApply } = props;
   const auto = props.auto === true;
   const [draft, setDraft] = useState(value);
+  const [appliedValue, setAppliedValue] = useState(value);
+  if (appliedValue !== value) {
+    // The address changed elsewhere (Back, a link); a draft that already means it is kept as typed.
+    setAppliedValue(value);
+    if (draft.trim() !== value) setDraft(value);
+  }
   const typing = useRef(false);
   // The latest callback, so a parent re-render (room updates arrive often) never restarts the wait.
   const apply = useRef(onApply);
   useEffect(() => {
     apply.current = onApply;
   }, [onApply]);
-  useEffect(() => {
-    // The address changed elsewhere (Back, a link); a draft that already means it is kept as typed.
-    setDraft((current) => (current.trim() === value ? current : value));
-  }, [value]);
   useEffect(() => {
     const wanted = draft.trim();
     if (!auto || wanted === value) return;

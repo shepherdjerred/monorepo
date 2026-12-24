@@ -45,7 +45,7 @@ export function Mk64Room({ model }: { readonly model: GameRoomModel }) {
           <div className="kart-records-title">
             <span aria-hidden="true">♛</span>
             <div>
-              <small>THE SERVER'S</small>
+              <small>THE SERVER&apos;S</small>
               <h2>Hall of fame</h2>
             </div>
           </div>

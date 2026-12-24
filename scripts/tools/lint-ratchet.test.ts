@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
@@ -38,18 +38,18 @@ describe("buildCountValues", () => {
       "a.tsx": 2,
       "b.ts": 1,
     });
-    expect(describeCounts(current)).toEqual([
+    expect(describeCounts(current)).toContain(
       `lint-ratchet: ${RULE} 3 finding(s) in 2 file(s)`,
-    ]);
+    );
   });
 
   test("a diagnostic for no configured rule throws", () => {
     expect(() =>
       buildCountValues(
-        [{ code: "react(refs)", filename: "a.tsx", message: "" }],
+        [{ code: "react(jsx-key)", filename: "a.tsx", message: "" }],
         new Set(["a.tsx"]),
       ),
-    ).toThrow(/unexpected diagnostic react\(refs\)/u);
+    ).toThrow(/unexpected diagnostic react\(jsx-key\)/u);
     expect(
       buildCountValues(
         [{ code: "eslint(complexity)", filename: "a.ts", message: "" }],
@@ -74,6 +74,9 @@ test("a change to the rules' source is judged against the whole tree", () => {
       new Set(["packages/oxlint-config/src/rules/no-use-effect.ts"]),
     ),
   ).toBe(true);
+  expect(
+    touchesRuleSources(new Set(["packages/oxlint-config/package.json"])),
+  ).toBe(true);
   expect(touchesRuleSources(new Set(["scripts/tools/lint-ratchet.ts"]))).toBe(
     true,
   );
@@ -88,6 +91,28 @@ function component(effects: number): string {
     "export function App(): null {",
     ...Array.from({ length: effects }, () => "  useEffect(() => {}, []);"),
     "  return null;",
+    "}",
+    "",
+  ].join("\n");
+}
+
+/** A hook body that violates each native rule on probation exactly once. */
+const REACT_VIOLATIONS: Record<string, string> = {
+  "react/immutability":
+    "  const [state] = useState({ count: 0 });\n  state.count = value.count;\n  return state.count;",
+  "react/purity":
+    "  const [count] = useState(value.count);\n  return count + Date.now();",
+  "react/refs":
+    "  const latest = useRef(0);\n  latest.current = value.count;\n  return value.count;",
+  "react/set-state-in-effect":
+    "  const [count, setCount] = useState(0);\n  useEffect(() => { setCount(value.count); }, [value.count]);\n  return count;",
+};
+
+function hook(body: string): string {
+  return [
+    'import { useEffect, useRef, useState } from "react";',
+    "export function useBad(value: { count: number }): number {",
+    body,
     "}",
     "",
   ].join("\n");
@@ -232,9 +257,11 @@ describe("count pass", { timeout: 60_000 }, () => {
     );
     expect(await exitCode(["--update"])).toBe(0);
     expect(await exitCode([])).toBe(0);
-    expect(await readFile(baselinePath, "utf8")).toBe(
-      `{\n  "${RULE}": {\n    "src/aliased.ts": 2,\n    "src/app.tsx": 1\n  }\n}\n`,
-    );
+    const recorded = await readBaseline(baselinePath);
+    expect(Object.fromEntries(recorded.values.get(RULE) ?? [])).toEqual({
+      "src/aliased.ts": 2,
+      "src/app.tsx": 1,
+    });
   });
 
   test("an unknown rule in --allow-increase is rejected", async () => {
@@ -243,10 +270,28 @@ describe("count pass", { timeout: 60_000 }, () => {
     ).rejects.toThrow(/unknown argument/u);
   });
 
-  test("a rule that silently fails to load fails the rule-count assertion", async () => {
-    const config = lintProbeConfig(PLUGIN);
-    // A rule whose plugin is not enabled loads as nothing and reports nothing.
-    config.rules["react/refs"] = ["error"];
+  test.each(Object.entries(REACT_VIOLATIONS))(
+    "%s fails on a seeded violation in a hook file and in a component",
+    async (rule, body) => {
+      await seed();
+      await fixture("src/use-bad.ts", hook(body));
+      await fixture("src/bad.tsx", hook(body));
+      const { code, output } = await invoke([]);
+      expect(code).toBe(1);
+      expect(output).toContain(`FAIL ${rule} new offender src/use-bad.ts: 1`);
+      expect(output).toContain(`FAIL ${rule} new offender src/bad.tsx: 1`);
+    },
+  );
+
+  test("every native rule on probation has a seeded violation", () => {
+    expect(Object.keys(REACT_VIOLATIONS)).toEqual(
+      PROBATION_RULES.filter((rule) => rule.startsWith("react/")),
+    );
+  });
+
+  test("rules that silently fail to load fail the rule-count assertion", async () => {
+    // Without their plugin the native rules load as nothing and report nothing.
+    const config = { ...lintProbeConfig(PLUGIN), plugins: [] };
     await expect(
       runProbe({
         name: LINT_RATCHET_SPEC.name,
@@ -255,7 +300,7 @@ describe("count pass", { timeout: 60_000 }, () => {
         config,
         lintTargets: ["src"],
       }),
-    ).rejects.toThrow(/lint-ratchet: oxlint loaded 1 rules, expected 2/u);
+    ).rejects.toThrow(/lint-ratchet: oxlint loaded 1 rules, expected 5/u);
   });
 
   test("a plugin that does not exist fails the probe", async () => {

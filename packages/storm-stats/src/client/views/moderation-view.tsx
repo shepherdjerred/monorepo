@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { z } from "zod";
 import { Loaded, type QueryOutcome } from "@shepherdjerred/loaded";
 import {
@@ -52,20 +52,20 @@ export function useForumViewer() {
   });
 }
 
+/** The viewer the last settled access check allowed; a check in flight keeps it. */
+function useConfirmedViewerId(viewer: ReturnType<typeof useForumViewer>) {
+  const [confirmed, setConfirmed] = useState<number | null>(null);
+  const allowed =
+    !viewer.isError && viewer.data?.canView === true
+      ? (viewer.data.viewer?.id ?? null)
+      : null;
+  if (allowed !== confirmed && !viewer.isFetching) setConfirmed(allowed);
+  return confirmed;
+}
+
 export function ModerationView() {
   const viewer = useForumViewer();
-  const [confirmedViewerId, setConfirmedViewerId] = useState<number | null>(
-    null,
-  );
-  useEffect(() => {
-    if (!viewer.isFetching) {
-      setConfirmedViewerId(
-        !viewer.isError && viewer.data?.canView === true
-          ? (viewer.data.viewer?.id ?? null)
-          : null,
-      );
-    }
-  }, [viewer.isFetching, viewer.isError, viewer.data]);
+  const confirmedViewerId = useConfirmedViewerId(viewer);
   return (
     <div className="stack-lg">
       <PageHeader>

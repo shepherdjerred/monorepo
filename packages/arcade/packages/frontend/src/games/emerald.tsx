@@ -68,27 +68,29 @@ function PartyPanel({ state }: { readonly state: PokemonState | null }) {
     >
       <div className="party">
         {state !== null && state.party.length > 0 ? (
-          state.party.map((pokemon, index) => (
-            <div className="party-member" key={index}>
-              <span className="party-symbol" aria-hidden="true">
-                {pokemon.isEgg ? "◉" : "✦"}
-              </span>
-              <div>
-                <h3>{pokemon.nickname || pokemon.species}</h3>
-                <p>
-                  {pokemon.species} · Lv. {pokemon.level}
-                </p>
-                <progress
-                  value={pokemon.hp}
-                  max={Math.max(1, pokemon.maxHp)}
-                  aria-label={`${pokemon.nickname} HP`}
-                />
-                <span className="mono">
-                  {pokemon.hp} / {pokemon.maxHp} HP
+          state.party
+            .map((pokemon, slot) => ({ pokemon, slot }))
+            .map(({ pokemon, slot }) => (
+              <div className="party-member" key={slot}>
+                <span className="party-symbol" aria-hidden="true">
+                  {pokemon.isEgg ? "◉" : "✦"}
                 </span>
+                <div>
+                  <h3>{pokemon.nickname || pokemon.species}</h3>
+                  <p>
+                    {pokemon.species} · Lv. {pokemon.level}
+                  </p>
+                  <progress
+                    value={pokemon.hp}
+                    max={Math.max(1, pokemon.maxHp)}
+                    aria-label={`${pokemon.nickname} HP`}
+                  />
+                  <span className="mono">
+                    {pokemon.hp} / {pokemon.maxHp} HP
+                  </span>
+                </div>
               </div>
-            </div>
-          ))
+            ))
         ) : (
           <p className="empty">Your companions will appear here.</p>
         )}

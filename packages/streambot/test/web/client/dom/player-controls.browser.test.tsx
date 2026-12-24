@@ -82,6 +82,17 @@ describe("volume", () => {
     expect(slider("Volume").value).toBe("120");
   });
 
+  test("a new volume after the command finished replaces the dragged one", async () => {
+    await drag("Volume", 50);
+    await perform(() => {
+      calls[0]?.answer(200, { message: "Volume 50%." });
+    });
+    expect(slider("Volume").value).toBe("50");
+    // Someone else changed it in between, so the sent value never shows.
+    await view.rerender(show(listenPlayer({ volume: 120, positionAt: 6000 })));
+    expect(slider("Volume").value).toBe("120");
+  });
+
   test("a failed command puts back the volume that is really playing", async () => {
     await drag("Volume", 50);
     await perform(() => {

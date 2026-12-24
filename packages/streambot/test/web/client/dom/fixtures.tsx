@@ -1,5 +1,5 @@
 /** Rooms, players and a signed-in viewer for the client's DOM tests. */
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import {
   RoomCapabilitiesSchema,
   type WebRoom,
@@ -84,12 +84,13 @@ export function ignore(): void {
 
 /** `children` inside a remote that shows `room`, as the app does once the stream delivered it. */
 export function InRoom(props: { room: WebRoom; children: ReactNode }) {
+  const [receivedAt] = useState(() => Date.now());
   return (
     <RemoteProvider
       me={ME}
       view={{
         room: props.room,
-        clock: { serverTime: props.room.serverTime, receivedAt: Date.now() },
+        clock: { serverTime: props.room.serverTime, receivedAt },
       }}
       connection={INITIAL_CONNECTION}
       chooseGuild={ignore}

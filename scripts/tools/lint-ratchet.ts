@@ -16,7 +16,7 @@
  *
  * The comparison and update rules are the cap ratchet's (`value-ratchet.ts`),
  * and the probe, ignore list and file universe are `cap-ratchet.ts`'s. A change
- * to the rules themselves (the custom-rules plugin or this file) is judged
+ * to the rules themselves (the custom-rules plugin, oxlint or this file) is judged
  * against the whole tree, because it can move counts in files it does not
  * touch.
  */
@@ -38,9 +38,20 @@ import type { RatchetSpec, RatchetValues } from "./value-ratchet.ts";
 
 export const LINT_RATCHET_BASELINE_FILE = ".lint-ratchet-baseline.json";
 
-/** Rules on probation, as oxlint config keys. */
+/**
+ * Rules on probation, as oxlint config keys.
+ *
+ * The preset enables `react/immutability`, `react/purity` and
+ * `react/set-state-in-effect` for `.tsx` files of workspaces with `react:
+ * true`. They are counted here on every TypeScript file, so hooks in `.ts`
+ * files and workspaces without the React rules are covered too.
+ */
 export const PROBATION_RULES: readonly string[] = [
   "custom-rules/no-use-effect",
+  "react/immutability",
+  "react/purity",
+  "react/refs",
+  "react/set-state-in-effect",
 ];
 
 export const LINT_RATCHET_SPEC: RatchetSpec = {
@@ -55,11 +66,12 @@ export const CUSTOM_RULES_PLUGIN =
   "packages/oxlint-config/dist/rules/plugin.js";
 
 /**
- * Changed paths that can move counts anywhere in the tree: the rules' source
- * and this check's own config.
+ * Changed paths that can move counts anywhere in the tree: the rules' source,
+ * the oxlint version that ships the native rules, and this check's own config.
  */
 const RULE_SOURCES = [
   "packages/oxlint-config/src/rules/",
+  "packages/oxlint-config/package.json",
   "scripts/tools/lint-ratchet.ts",
 ];
 
@@ -69,7 +81,8 @@ export function lintProbeConfig(
   rules: readonly string[] = PROBATION_RULES,
 ): ProbeConfig {
   return {
-    plugins: [],
+    // The native `react/*` rules load only with their plugin enabled.
+    plugins: ["react"],
     jsPlugins: [{ name: "custom-rules", specifier: pluginPath }],
     categories: categoriesOff(),
     rules: Object.fromEntries(rules.map((rule) => [rule, ["error"]])),

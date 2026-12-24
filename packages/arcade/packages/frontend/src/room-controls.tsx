@@ -54,6 +54,7 @@ export function PlayStage({
             </p>
             {!session && (
               <button
+                type="button"
                 className="primary"
                 disabled={busy || !signedIn || !connection.connected}
                 onClick={() => {
@@ -83,6 +84,7 @@ export function PlayStage({
         )}
         {session && access?.canStop === true && (
           <button
+            type="button"
             disabled={busy}
             onClick={() => {
               void action(() =>
@@ -108,50 +110,54 @@ export function RoomSeats({ connection, room, access }: ControlsProps) {
   const session = room.session;
   return (
     <div className="seat-strip">
-      {room.seats.map((player, seat) => (
-        <div
-          className={`seat player-${String(seat)} ${access?.seat === seat ? "yours" : ""}`}
-          key={seat}
-        >
-          <span className="seat-number">P{seat + 1}</span>
-          <div>
-            <strong>{player?.name ?? "Open seat"}</strong>
-            <span>
-              {access?.seat === seat
-                ? "YOUR CONTROLLER"
-                : player
-                  ? "PLAYING"
-                  : "READY FOR YOU"}
-            </span>
-          </div>
-          {access?.seat === seat ? (
-            <button
-              onClick={() => {
-                if (session)
-                  connection.send({ kind: "release", sessionId: session.id });
-              }}
-            >
-              Leave seat
-            </button>
-          ) : (
-            player === null && (
+      {room.seats
+        .map((player, seat) => ({ player, seat }))
+        .map(({ player, seat }) => (
+          <div
+            className={`seat player-${String(seat)} ${access?.seat === seat ? "yours" : ""}`}
+            key={seat}
+          >
+            <span className="seat-number">P{seat + 1}</span>
+            <div>
+              <strong>{player?.name ?? "Open seat"}</strong>
+              <span>
+                {access?.seat === seat
+                  ? "YOUR CONTROLLER"
+                  : player
+                    ? "PLAYING"
+                    : "READY FOR YOU"}
+              </span>
+            </div>
+            {access?.seat === seat ? (
               <button
-                disabled={access?.canPlay !== true || !session}
+                type="button"
                 onClick={() => {
                   if (session)
-                    connection.send({
-                      kind: "claim",
-                      sessionId: session.id,
-                      seat,
-                    });
+                    connection.send({ kind: "release", sessionId: session.id });
                 }}
               >
-                Join
+                Leave seat
               </button>
-            )
-          )}
-        </div>
-      ))}
+            ) : (
+              player === null && (
+                <button
+                  type="button"
+                  disabled={access?.canPlay !== true || !session}
+                  onClick={() => {
+                    if (session)
+                      connection.send({
+                        kind: "claim",
+                        sessionId: session.id,
+                        seat,
+                      });
+                  }}
+                >
+                  Join
+                </button>
+              )
+            )}
+          </div>
+        ))}
     </div>
   );
 }
@@ -241,7 +247,9 @@ export function GoalForm({
             maxLength={1000}
             placeholder="Catch a new companion"
           />
-          <button disabled={busy || !goal.trim()}>Set goal</button>
+          <button type="submit" disabled={busy || !goal.trim()}>
+            Set goal
+          </button>
         </div>
       </form>
     </section>
@@ -275,7 +283,11 @@ function LiveFeed({
           ? "LIVE"
           : feed.status.kind.toUpperCase()}
       </span>
-      <button className="sound-toggle" onClick={sound.toggleMuted}>
+      <button
+        type="button"
+        className="sound-toggle"
+        onClick={sound.toggleMuted}
+      >
         {sound.muted ? "Unmute" : "Mute"}
       </button>
     </div>

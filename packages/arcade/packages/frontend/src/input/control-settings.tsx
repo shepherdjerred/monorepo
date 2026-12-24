@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import type { GameId } from "@arcade/common/catalog.ts";
 import { normalizeControlCode } from "./keyboard.ts";
 import {
@@ -99,6 +99,9 @@ export function ControlSettings({
       setBindings({ ...bindings, [action]: [...existing.slice(-7), binding] });
     setCapture(undefined);
   };
+  // An effect event, so a new `bind` each render never restarts the poll or
+  // retakes the capture baseline.
+  const bindCaptured = useEffectEvent(bind);
 
   useEffect(() => {
     if (!open) return;
@@ -122,11 +125,8 @@ export function ControlSettings({
       }
       const current = selectPad(pads, profile, index);
       if (current !== undefined) {
-        const next = describePad(
-          game,
-          padProfile(game, profile, current),
-          current,
-        );
+        const settings = padProfile(game, profile, current);
+        const next = describePad(game, settings, current);
         if (next !== displayed) {
           displayed = next;
           setPreview(next);
@@ -134,7 +134,7 @@ export function ControlSettings({
         if (capture && source === "pad" && current.index === baseline?.index) {
           const binding = capturePad(current, baseline);
           if (binding) {
-            bind(capture, binding);
+            bindCaptured(capture, binding);
             return;
           }
         }
@@ -159,7 +159,7 @@ export function ControlSettings({
         return;
       event.preventDefault();
       event.stopPropagation();
-      bind(capture, { kind: "key", code });
+      bindCaptured(capture, { kind: "key", code });
     };
     frame = requestAnimationFrame(poll);
     globalThis.addEventListener("keydown", keydown, true);

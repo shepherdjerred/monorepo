@@ -23,6 +23,7 @@ export class GameErrorBoundary extends Component<
           continue on the server.
         </p>
         <button
+          type="button"
           onClick={() => {
             globalThis.location.reload();
           }}
