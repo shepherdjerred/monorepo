@@ -10,12 +10,121 @@ const createRule = ESLintUtils.RuleCreator(
 );
 
 type MessageIds =
-  | "useEffectFound"
   | "useEffectWithDeps"
   | "useEffectWithoutDeps"
+  | "useEffectOnMount"
   | "useEffectTransformData"
   | "useEffectEventHandler"
   | "useEffectStateSync";
+
+/** React's effect hooks; each runs after render and can be avoided the same way. */
+const EFFECT_HOOKS = new Set([
+  "useEffect",
+  "useLayoutEffect",
+  "useInsertionEffect",
+]);
+
+const ALTERNATIVES =
+  "Prefer, in order: (1) derive the value during render, (2) do the work in the event handler that causes it, (3) reset state with a `key`, (4) subscribe to an external store with useSyncExternalStore; only then use an effect. See https://react.dev/learn/you-might-not-need-an-effect";
+
+/** The local names an effect hook is reachable through in one file. */
+type EffectBindings = {
+  /** `import { useEffect } from "react"`, including aliased imports. */
+  hooks: Map<string, string>;
+  /** `import React from "react"` and `import * as React from "react"`. */
+  namespaces: Set<string>;
+};
+
+function importedName(specifier: TSESTree.ImportSpecifier): string {
+  return specifier.imported.type === AST_NODE_TYPES.Identifier
+    ? specifier.imported.name
+    : specifier.imported.value;
+}
+
+function addSpecifier(
+  bindings: EffectBindings,
+  specifier: TSESTree.ImportClause,
+): void {
+  if (specifier.type !== AST_NODE_TYPES.ImportSpecifier) {
+    bindings.namespaces.add(specifier.local.name);
+    return;
+  }
+  const name = importedName(specifier);
+  if (EFFECT_HOOKS.has(name) && specifier.importKind !== "type") {
+    bindings.hooks.set(specifier.local.name, name);
+  }
+}
+
+function collectEffectBindings(program: TSESTree.Program): EffectBindings {
+  const bindings: EffectBindings = { hooks: new Map(), namespaces: new Set() };
+  for (const statement of program.body) {
+    if (
+      statement.type === AST_NODE_TYPES.ImportDeclaration &&
+      statement.source.value === "react" &&
+      statement.importKind !== "type"
+    ) {
+      statement.specifiers.forEach((specifier) => {
+        addSpecifier(bindings, specifier);
+      });
+    }
+  }
+  return bindings;
+}
+
+/** The effect hook a call invokes, or undefined when it is not one. */
+function effectHookOf(
+  callee: TSESTree.Expression,
+  bindings: EffectBindings,
+): string | undefined {
+  if (callee.type === AST_NODE_TYPES.Identifier) {
+    return bindings.hooks.get(callee.name);
+  }
+  if (
+    callee.type === AST_NODE_TYPES.MemberExpression &&
+    !callee.computed &&
+    callee.object.type === AST_NODE_TYPES.Identifier &&
+    bindings.namespaces.has(callee.object.name) &&
+    callee.property.type === AST_NODE_TYPES.Identifier &&
+    EFFECT_HOOKS.has(callee.property.name)
+  ) {
+    return callee.property.name;
+  }
+  return undefined;
+}
+
+function includesAny(text: string, needles: readonly string[]): boolean {
+  return needles.some((needle) => text.includes(needle));
+}
+
+/** Which advice fits an effect with a non-empty dependency list. */
+function adviceForDeps(effectCode: string): MessageIds {
+  if (
+    includesAny(effectCode, [
+      "setstate",
+      "setvisible",
+      "setfilter",
+      "setdata",
+      "filter",
+      "map",
+    ])
+  ) {
+    return "useEffectTransformData";
+  }
+  if (
+    includesAny(effectCode, [
+      "post(",
+      "fetch(",
+      "addeventlistener",
+      "subscribe",
+    ])
+  ) {
+    return "useEffectEventHandler";
+  }
+  if (includesAny(effectCode, ["setcomment", "reset"])) {
+    return "useEffectStateSync";
+  }
+  return "useEffectWithDeps";
+}
 
 export const noUseEffect = createRule<[], MessageIds>({
   name: "no-use-effect",
@@ -23,90 +132,45 @@ export const noUseEffect = createRule<[], MessageIds>({
     type: "problem",
     docs: {
       description:
-        "Avoid useEffect in React components. Most useEffect calls can be removed or replaced with better alternatives like useMemo, event handlers, or component key remounting. See React docs: https://react.dev/learn/you-might-not-need-an-effect",
+        "Count React effects (useEffect, useLayoutEffect, useInsertionEffect imported from react). Most effects can be replaced by deriving values during render, event handlers, a `key` reset or useSyncExternalStore. See https://react.dev/learn/you-might-not-need-an-effect",
     },
     messages: {
-      useEffectFound:
-        "Avoid useEffect - transform data at component render time or use event handlers instead. See https://react.dev/learn/you-might-not-need-an-effect",
-      useEffectWithDeps:
-        "useEffect with dependencies is often unnecessary. Consider: (1) Calculate values during rendering if based on props/state, (2) Move logic to event handlers if triggered by user interaction, (3) Use useMemo if expensive computation, (4) Use key prop to reset state if based on prop changes.",
-      useEffectWithoutDeps:
-        "useEffect without dependencies runs every render - likely a bug. Consider: (1) Extract to top-level code if needed once per app load, (2) Move to event handler if response to user action, (3) Use useSyncExternalStore for external subscriptions.",
-      useEffectTransformData:
-        "useEffect is being used to transform data. Calculate values directly during rendering instead: const filtered = todos.filter(...) instead of useEffect(() => setFiltered(...)).",
-      useEffectEventHandler:
-        "useEffect is being used for event-specific logic. Move this to the appropriate event handler instead - it only needs to run when user takes action, not on every prop change.",
-      useEffectStateSync:
-        "useEffect is being used to synchronize state based on props. Use the key prop to reset state when prop changes, or calculate derived values during rendering instead.",
+      useEffectWithDeps: `{{hook}} re-runs whenever a dependency changes. ${ALTERNATIVES}`,
+      useEffectWithoutDeps: `{{hook}} without a dependency array runs after every render, which is likely a bug. ${ALTERNATIVES}`,
+      useEffectOnMount: `{{hook}} with an empty dependency array runs once after mount. If this is app initialization, run it at module level or in the code that creates the component. ${ALTERNATIVES}`,
+      useEffectTransformData: `{{hook}} appears to transform data into state; calculate it during render instead, e.g. \`const visible = items.filter(...)\`. ${ALTERNATIVES}`,
+      useEffectEventHandler: `{{hook}} appears to run event-specific logic; move it to the event handler that triggers it. ${ALTERNATIVES}`,
+      useEffectStateSync: `{{hook}} appears to reset state when a prop changes; pass the prop as a \`key\` or derive the value during render. ${ALTERNATIVES}`,
     },
     schema: [],
   },
   defaultOptions: [],
   create(context) {
+    const bindings = collectEffectBindings(context.sourceCode.ast);
     return {
       CallExpression(node: TSESTree.CallExpression) {
-        // Check if this is a useEffect call
-        if (
-          node.callee.type === AST_NODE_TYPES.Identifier &&
-          node.callee.name === "useEffect"
-        ) {
-          const sourceCode = context.sourceCode;
-          const effectArg = node.arguments[0];
-          const depsArg = node.arguments[1];
-
-          let suggestion:
-            | "useEffectWithDeps"
-            | "useEffectWithoutDeps"
-            | "useEffectTransformData"
-            | "useEffectEventHandler"
-            | "useEffectStateSync" = "useEffectWithDeps";
-
-          // Heuristic: check if there's no dependency array
-          if (!depsArg) {
-            suggestion = "useEffectWithoutDeps";
-          } else if (
-            depsArg.type === AST_NODE_TYPES.ArrayExpression &&
-            depsArg.elements.length === 0
-          ) {
-            // Empty dependency array - likely app initialization or subscription
-            suggestion = "useEffectWithoutDeps";
-          } else {
-            // With dependencies - check if it looks like data transformation
-            const effectCode =
-              effectArg && sourceCode.getText(effectArg).toLowerCase();
-
-            if (
-              effectCode &&
-              (effectCode.includes("setstate") ||
-                effectCode.includes("setvisible") ||
-                effectCode.includes("setfilter") ||
-                effectCode.includes("setdata") ||
-                effectCode.includes("filter") ||
-                effectCode.includes("map"))
-            ) {
-              suggestion = "useEffectTransformData";
-            } else if (
-              effectCode &&
-              (effectCode.includes("post(") ||
-                effectCode.includes("fetch(") ||
-                effectCode.includes("addeventlistener") ||
-                effectCode.includes("subscribe"))
-            ) {
-              suggestion = "useEffectEventHandler";
-            } else if (
-              effectCode &&
-              (effectCode.includes("setcomment") ||
-                effectCode.includes("reset"))
-            ) {
-              suggestion = "useEffectStateSync";
-            }
-          }
-
-          context.report({
-            node,
-            messageId: suggestion,
-          });
+        const hook = effectHookOf(node.callee, bindings);
+        if (hook === undefined) {
+          return;
         }
+        const [effectArg, depsArg] = node.arguments;
+        let messageId: MessageIds;
+        if (depsArg === undefined) {
+          messageId = "useEffectWithoutDeps";
+        } else if (
+          depsArg.type === AST_NODE_TYPES.ArrayExpression &&
+          depsArg.elements.length === 0
+        ) {
+          messageId = "useEffectOnMount";
+        } else {
+          messageId =
+            effectArg === undefined
+              ? "useEffectWithDeps"
+              : adviceForDeps(
+                  context.sourceCode.getText(effectArg).toLowerCase(),
+                );
+        }
+        context.report({ node, messageId, data: { hook } });
       },
     };
   },

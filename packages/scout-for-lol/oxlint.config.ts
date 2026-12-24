@@ -74,7 +74,6 @@ export default recommended({
   react: true,
   accessibility: true,
   customRules: {
-    reactRules: false,
     noDtoNaming: true,
     noShadcnThemeTokens: true,
   },

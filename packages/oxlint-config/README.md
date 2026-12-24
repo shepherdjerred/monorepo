@@ -93,6 +93,25 @@ export default recommended({
 });
 ```
 
+### Rules on probation
+
+A rule with too many existing findings to fix in one change is not added to the
+preset as `warn`: a warning fails in workspaces that lint with
+`--max-warnings=0` and is ignored in the rest. It goes on probation instead. The
+root lint ratchet (`bun run lint-ratchet`, `scripts/tools/lint-ratchet.ts`)
+enables only the probation rules, lints the whole tree from the repository root,
+and holds each rule's per-file count to `.lint-ratchet-baseline.json`. A
+probation rule is never set in `recommended()` or in a workspace config; when
+its count reaches zero, one change adds it to the preset as an error.
+
+`custom-rules/no-use-effect` is on probation: it counts every call of
+`useEffect`, `useLayoutEffect` and `useInsertionEffect` imported from `react`
+(named, aliased, or through the default or namespace import). An effect is
+allowed, but adding one fails the ratchet until
+`bun run lint-ratchet --update --allow-increase=custom-rules/no-use-effect`
+records it, and removing one fails until `bun run lint-ratchet --update` lowers
+the count.
+
 ## Architecture
 
 - **Oxlint + `oxlint-tsgolint` (`oxlint-run`)**: Runs native Rust core,

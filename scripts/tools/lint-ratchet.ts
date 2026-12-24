@@ -1,0 +1,224 @@
+#!/usr/bin/env bun
+
+/**
+ * Lint ratchet: per-file counts of the lint rules on probation.
+ *
+ * A rule on probation is never in the shared oxlint preset. Its findings are
+ * allowed but never silent: this check runs one oxlint pass from the
+ * repository root with a generated config that enables only those rules, and
+ * compares the number of findings per rule and file with the committed
+ * `.lint-ratchet-baseline.json` (`rule -> file -> count`). A new file or a
+ * higher count fails; a lower count fails until `bun run lint-ratchet
+ * --update` records it; `--update` refuses an increase unless
+ * `--allow-increase=<rule>` is given, so a deliberate increase is one
+ * reviewable line in the baseline diff. When a rule's map is empty, one change
+ * moves it into the preset as an error and off this list.
+ *
+ * The comparison and update rules are the cap ratchet's (`value-ratchet.ts`),
+ * and the probe, ignore list and file universe are `cap-ratchet.ts`'s. A change
+ * to the rules themselves (the custom-rules plugin or this file) is judged
+ * against the whole tree, because it can move counts in files it does not
+ * touch.
+ */
+
+import path from "node:path";
+import {
+  CAP_LINT_TARGETS,
+  oxlintBinary,
+  runProbe,
+  trackedFiles,
+  categoriesOff,
+  type Diagnostic,
+  type ProbeConfig,
+  type ProbeOptions,
+} from "./cap-ratchet.ts";
+import { resolveChangeScope, type Environment } from "./change-scope.ts";
+import { runRatchet } from "./ratchet-run.ts";
+import type { RatchetSpec, RatchetValues } from "./value-ratchet.ts";
+
+export const LINT_RATCHET_BASELINE_FILE = ".lint-ratchet-baseline.json";
+
+/** Rules on probation, as oxlint config keys. */
+export const PROBATION_RULES: readonly string[] = [
+  "custom-rules/no-use-effect",
+];
+
+export const LINT_RATCHET_SPEC: RatchetSpec = {
+  name: "lint-ratchet",
+  rules: PROBATION_RULES,
+  // A key is a file, and a file is the unit "worse" is judged on.
+  groupOf: (key) => key,
+};
+
+/** The built custom-rules plugin, relative to the repository root. */
+export const CUSTOM_RULES_PLUGIN =
+  "packages/oxlint-config/dist/rules/plugin.js";
+
+/**
+ * Changed paths that can move counts anywhere in the tree: the rules' source
+ * and this check's own config.
+ */
+const RULE_SOURCES = [
+  "packages/oxlint-config/src/rules/",
+  "scripts/tools/lint-ratchet.ts",
+];
+
+/** A standalone oxlint config with only the probation rules enabled. */
+export function lintProbeConfig(
+  pluginPath: string,
+  rules: readonly string[] = PROBATION_RULES,
+): ProbeConfig {
+  return {
+    plugins: [],
+    jsPlugins: [{ name: "custom-rules", specifier: pluginPath }],
+    categories: categoriesOff(),
+    rules: Object.fromEntries(rules.map((rule) => [rule, ["error"]])),
+  };
+}
+
+/** `custom-rules/no-use-effect` is reported as `custom-rules(no-use-effect)`. */
+function diagnosticCode(rule: string): string {
+  const separator = rule.indexOf("/");
+  if (separator === -1) {
+    return `eslint(${rule})`;
+  }
+  return `${rule.slice(0, separator)}(${rule.slice(separator + 1)})`;
+}
+
+/**
+ * Count findings per rule and tracked file. A diagnostic for no configured
+ * rule throws: it means the config and the output disagree.
+ */
+export function buildCountValues(
+  diagnostics: readonly Diagnostic[],
+  tracked: ReadonlySet<string>,
+  rules: readonly string[] = PROBATION_RULES,
+): RatchetValues {
+  const ruleOfCode = new Map(rules.map((rule) => [diagnosticCode(rule), rule]));
+  const counts = new Map<string, Map<string, number>>(
+    rules.map((rule) => [rule, new Map<string, number>()]),
+  );
+  for (const diagnostic of diagnostics) {
+    const rule = ruleOfCode.get(diagnostic.code);
+    if (rule === undefined) {
+      throw new Error(
+        `lint-ratchet: unexpected diagnostic ${diagnostic.code} in ${diagnostic.filename}`,
+      );
+    }
+    const file = diagnostic.filename.replaceAll("\\", "/");
+    if (tracked.has(file)) {
+      const byFile = counts.get(rule) ?? new Map<string, number>();
+      byFile.set(file, (byFile.get(file) ?? 0) + 1);
+      counts.set(rule, byFile);
+    }
+  }
+  return counts;
+}
+
+/** Measure every tracked file's count of each probation rule. */
+export async function measureCounts(
+  options: Omit<ProbeOptions, "name" | "config"> & {
+    pluginPath: string;
+    tracked: ReadonlySet<string>;
+    rules?: readonly string[];
+  },
+): Promise<RatchetValues> {
+  const rules = options.rules ?? PROBATION_RULES;
+  const report = await runProbe({
+    ...options,
+    name: LINT_RATCHET_SPEC.name,
+    config: lintProbeConfig(options.pluginPath, rules),
+  });
+  return buildCountValues(report.diagnostics, options.tracked, rules);
+}
+
+/** Whether a change touches what the rules report, not just where. */
+export function touchesRuleSources(changed: ReadonlySet<string>): boolean {
+  return [...changed].some((file) =>
+    RULE_SOURCES.some((source) => file.startsWith(source)),
+  );
+}
+
+/** Per-rule totals for the log: findings and files. */
+export function describeCounts(current: RatchetValues): string[] {
+  return [...current].map(([rule, byFile]) => {
+    const total = [...byFile.values()].reduce((sum, count) => sum + count, 0);
+    return `${LINT_RATCHET_SPEC.name}: ${rule} ${String(total)} finding(s) in ${String(byFile.size)} file(s)`;
+  });
+}
+
+export type LintRatchetOptions = {
+  repoRoot: string;
+  argv: readonly string[];
+  env: Environment;
+  log: (line: string) => void;
+  /** Defaults to the pinned oxlint from the lint preset's install. */
+  oxlint?: string;
+  /** Defaults to the built plugin under `repoRoot`. */
+  pluginPath?: string;
+  lintTargets?: readonly string[];
+};
+
+/** Check or update the lint ratchet; returns the process exit code. */
+export async function runLintRatchet(
+  options: LintRatchetOptions,
+): Promise<number> {
+  const { repoRoot, argv, log } = options;
+  const pluginPath =
+    options.pluginPath ?? path.join(repoRoot, CUSTOM_RULES_PLUGIN);
+  if (!(await Bun.file(pluginPath).exists())) {
+    throw new Error(
+      `lint-ratchet: ${pluginPath} is missing; run \`bunx turbo run build --filter=@shepherdjerred/oxlint-config\``,
+    );
+  }
+  const scope = argv.includes("--all")
+    ? undefined
+    : await resolveChangeScope({
+        name: LINT_RATCHET_SPEC.name,
+        repoRoot,
+        env: options.env,
+        baselineFile: LINT_RATCHET_BASELINE_FILE,
+      });
+  const wholeTree = scope !== undefined && touchesRuleSources(scope.groups);
+  if (wholeTree) {
+    log(
+      `${LINT_RATCHET_SPEC.name}: the change touches the rules; judging every file`,
+    );
+  }
+  return runRatchet({
+    spec: LINT_RATCHET_SPEC,
+    baselinePath: path.join(repoRoot, LINT_RATCHET_BASELINE_FILE),
+    argv: wholeTree ? [...argv, "--all"] : argv,
+    measure: async () => {
+      const current = await measureCounts({
+        oxlint: options.oxlint ?? oxlintBinary(repoRoot),
+        cwd: repoRoot,
+        pluginPath,
+        lintTargets: options.lintTargets ?? CAP_LINT_TARGETS,
+        tracked: await trackedFiles(repoRoot),
+      });
+      for (const line of describeCounts(current)) {
+        log(line);
+      }
+      return current;
+    },
+    // Without `--all`, the scope was resolved above.
+    changeScope: () => Promise.resolve(scope ?? unresolvedScope()),
+    log,
+  });
+}
+
+function unresolvedScope(): never {
+  throw new Error("lint-ratchet: the change scope is unresolved");
+}
+
+if (import.meta.main) {
+  process.exitCode = await runLintRatchet({
+    repoRoot: path.join(import.meta.dirname, "..", ".."),
+    argv: process.argv.slice(2),
+    env: Bun.env,
+    log: (line) => {
+      console.log(line);
+    },
+  });
+}

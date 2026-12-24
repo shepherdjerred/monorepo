@@ -86,13 +86,32 @@ export const CAP_LINT_TARGETS: readonly string[] = [
   "vitest.config.ts",
 ];
 
-export type OxlintRuleEntry = ["error" | "off", Record<string, unknown>];
+export type OxlintRuleEntry =
+  | ["error" | "off"]
+  | ["error" | "off", Record<string, unknown>];
 
 export type ProbeConfig = {
   plugins: string[];
+  /** JavaScript plugins, by absolute specifier. */
+  jsPlugins?: { name: string; specifier: string }[];
   categories: Record<string, "off">;
   rules: Record<string, OxlintRuleEntry>;
 };
+
+/** Every oxlint category, all switched off: a probe enables rules by name. */
+export function categoriesOff(): Record<string, "off"> {
+  return Object.fromEntries(
+    [
+      "correctness",
+      "suspicious",
+      "pedantic",
+      "perf",
+      "style",
+      "restriction",
+      "nursery",
+    ].map((category) => [category, "off" as const]),
+  );
+}
 
 function target(rule: string): number {
   const value = CAP_TARGETS.get(rule);
@@ -106,17 +125,7 @@ function target(rule: string): number {
 export function capProbeConfig(): ProbeConfig {
   return {
     plugins: [],
-    categories: Object.fromEntries(
-      [
-        "correctness",
-        "suspicious",
-        "pedantic",
-        "perf",
-        "style",
-        "restriction",
-        "nursery",
-      ].map((category) => [category, "off" as const]),
-    ),
+    categories: categoriesOff(),
     rules: {
       complexity: ["error", { max: target("complexity") }],
       "max-depth": ["error", { max: target("max-depth") }],
@@ -270,6 +279,8 @@ export function capKeyGroup(key: string): string {
 }
 
 export type ProbeOptions = {
+  /** The ratchet's name, for error messages (default `cap-ratchet`). */
+  name?: string;
   oxlint: string;
   cwd: string;
   config?: ProbeConfig;
@@ -320,13 +331,14 @@ export async function runProbe(options: ProbeOptions): Promise<ProbeReport> {
       new Response(subprocess.stderr).text(),
       subprocess.exited,
     ]);
-    const report = parseProbeOutput(stdout, stderr, exitCode);
+    const name = options.name ?? CAP_SPEC.name;
+    const report = parseProbeOutput(name, stdout, stderr, exitCode);
     const expectedRules = Object.values(config.rules).filter(
       ([severity]) => severity !== "off",
     ).length;
     if (report.number_of_rules !== expectedRules) {
       throw new Error(
-        `cap-ratchet: oxlint loaded ${String(report.number_of_rules)} rules, expected ${String(expectedRules)}`,
+        `${name}: oxlint loaded ${String(report.number_of_rules)} rules, expected ${String(expectedRules)}`,
       );
     }
     return report;
@@ -338,11 +350,12 @@ export async function runProbe(options: ProbeOptions): Promise<ProbeReport> {
 }
 
 function parseProbeOutput(
+  name: string,
   stdout: string,
   stderr: string,
   exitCode: number,
 ): ProbeReport {
-  const failure = `cap-ratchet: oxlint probe failed (exit ${String(exitCode)}):\n${stdout}${stderr}`;
+  const failure = `${name}: oxlint probe failed (exit ${String(exitCode)}):\n${stdout}${stderr}`;
   // oxlint exits 1 when it reports errors, which is the normal case here.
   if ((exitCode !== 0 && exitCode !== 1) || stderr.trim() !== "") {
     throw new Error(failure);
@@ -367,7 +380,8 @@ export async function measureCaps(
   return buildCapValues(offenders);
 }
 
-async function trackedFiles(repoRoot: string): Promise<Set<string>> {
+/** The file universe: every path `git ls-files` lists. */
+export async function trackedFiles(repoRoot: string): Promise<Set<string>> {
   const result = await run(["git", "ls-files", "-z"], {
     cwd: repoRoot,
     capture: true,
@@ -376,12 +390,14 @@ async function trackedFiles(repoRoot: string): Promise<Set<string>> {
   return new Set(result.stdout.split("\0").filter((file) => file !== ""));
 }
 
+/** The pinned oxlint binary, from the lint preset's install. */
+export function oxlintBinary(repoRoot: string): string {
+  return path.join(repoRoot, "packages/oxlint-config/node_modules/.bin/oxlint");
+}
+
 async function main(): Promise<void> {
   const repoRoot = path.join(import.meta.dirname, "..", "..");
-  const oxlint = path.join(
-    repoRoot,
-    "packages/oxlint-config/node_modules/.bin/oxlint",
-  );
+  const oxlint = oxlintBinary(repoRoot);
   process.exitCode = await runRatchet({
     spec: CAP_SPEC,
     baselinePath: path.join(repoRoot, CAP_BASELINE_FILE),
