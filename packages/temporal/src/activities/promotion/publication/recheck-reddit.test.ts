@@ -13,8 +13,12 @@ vi.mock("./public-receipt.ts", async (importOriginal) => ({
   ...(await importOriginal<typeof PublicReceipt>()),
   capturePublicRedditReceipt: capture,
 }));
-vi.mock("#activities/promotion/transport.ts", () => ({
-  promotionRequiredEnv: () => "fixture",
+vi.mock("#activities/promotion/access/browser-connection.ts", () => ({
+  resolvePromotionBrowserConnection: () => ({
+    baseUrl: "http://browser.fixture",
+    token: "fixture",
+    protocol: "first-party",
+  }),
 }));
 
 it("holds a later Reddit removal while preserving the original receipt", async () => {
@@ -53,6 +57,12 @@ it("holds a later Reddit removal while preserving the original receipt", async (
       signal: new AbortController().signal,
     }),
   ).rejects.toThrow("later filtered");
+  expect(capture).toHaveBeenCalledWith(
+    expect.objectContaining({
+      baseUrl: "http://browser.fixture",
+      protocol: "first-party",
+    }),
+  );
   expect(capture).toHaveBeenCalledWith(
     expect.objectContaining({
       url: receiptUrl,
