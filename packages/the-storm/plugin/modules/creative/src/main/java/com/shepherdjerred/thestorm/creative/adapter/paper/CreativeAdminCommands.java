@@ -1,11 +1,17 @@
 package com.shepherdjerred.thestorm.creative.adapter.paper;
 
 import static com.mojang.brigadier.arguments.StringArgumentType.getString;
+import static com.mojang.brigadier.arguments.StringArgumentType.greedyString;
+import static io.papermc.paper.command.brigadier.Commands.argument;
+import static io.papermc.paper.command.brigadier.Commands.literal;
 
 import com.mojang.brigadier.Command;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.suggestion.SuggestionProvider;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.creative.adapter.worldedit.PlotSchematics;
+import com.shepherdjerred.thestorm.creative.domain.ClaimRules;
 import com.shepherdjerred.thestorm.creative.domain.CreativeCopy;
 import com.shepherdjerred.thestorm.creative.domain.PlotGrid;
 import com.shepherdjerred.thestorm.creative.domain.PlotId;
@@ -28,7 +34,8 @@ import org.bukkit.command.CommandSender;
 /**
  * Console-safe staff commands. Unclaim releases a plot by id and redraws its marker. Clear writes
  * the empty spawn footprint first, then does that release. Move copies one unmerged footprint onto
- * an empty cell and leaves the spawn footprint behind.
+ * an empty cell and leaves the spawn footprint behind. Reserve marks an unclaimed plot as
+ * staff-held under a name, for a build staff bring in from another world.
  */
 final class CreativeAdminCommands {
 
@@ -69,27 +76,50 @@ final class CreativeAdminCommands {
     this.hooks = hooks;
   }
 
-  int unclaim(CommandContext<CommandSourceStack> context) {
+  /** Adds the subcommands the console may run. */
+  void addTo(
+      LiteralArgumentBuilder<CommandSourceStack> admin,
+      SuggestionProvider<CommandSourceStack> plots) {
+    admin
+        .then(
+            literal("unclaim")
+                .then(argument("plot", greedyString()).suggests(plots).executes(this::unclaim)))
+        .then(
+            literal("clear")
+                .then(
+                    literal("confirm")
+                        .then(
+                            argument("plot", greedyString())
+                                .suggests(plots)
+                                .executes(this::clearConfirmed)))
+                .then(argument("plot", greedyString()).suggests(plots).executes(this::clearHint)))
+        .then(literal("move").then(argument("plots", greedyString()).executes(this::move)))
+        .then(
+            literal("reserve")
+                .then(argument("plot and name", greedyString()).executes(this::reserve)));
+  }
+
+  private int unclaim(CommandContext<CommandSourceStack> context) {
     var sender = sender(context);
-    var id = claimed(sender, argument(context, "plot"));
+    var id = claimed(sender, text(context, "plot"));
     if (id.isPresent()) {
       release(sender, id.orElseThrow(), CreativeCopy.adminReleased(id.orElseThrow().text()));
     }
     return Command.SINGLE_SUCCESS;
   }
 
-  int clearHint(CommandContext<CommandSourceStack> context) {
+  private int clearHint(CommandContext<CommandSourceStack> context) {
     var sender = sender(context);
-    var id = plot(sender, argument(context, "plot"));
+    var id = plot(sender, text(context, "plot"));
     if (id.isPresent()) {
       error(sender, CreativeCopy.adminClearHint(id.orElseThrow().text()));
     }
     return Command.SINGLE_SUCCESS;
   }
 
-  int clearConfirmed(CommandContext<CommandSourceStack> context) {
+  private int clearConfirmed(CommandContext<CommandSourceStack> context) {
     var sender = sender(context);
-    var id = claimed(sender, argument(context, "plot"));
+    var id = claimed(sender, text(context, "plot"));
     if (id.isEmpty()) {
       return Command.SINGLE_SUCCESS;
     }
@@ -99,9 +129,9 @@ final class CreativeAdminCommands {
     return Command.SINGLE_SUCCESS;
   }
 
-  int move(CommandContext<CommandSourceStack> context) {
+  private int move(CommandContext<CommandSourceStack> context) {
     var sender = sender(context);
-    var parts = argument(context, "plots").split(" ", -1);
+    var parts = text(context, "plots").split(" ", -1);
     if (parts.length != 2) {
       error(sender, CreativeCopy.adminMoveUsage());
       return Command.SINGLE_SUCCESS;
@@ -143,6 +173,45 @@ final class CreativeAdminCommands {
             CreativeCopy.adminMoved(source.text(), destination.text()),
             () -> restore(destinationSpan, destinationBytes, sourceSpan, sourceBytes));
     return Command.SINGLE_SUCCESS;
+  }
+
+  private int reserve(CommandContext<CommandSourceStack> context) {
+    var sender = sender(context);
+    var parts = text(context, "plot and name").split(" ", 2);
+    if (parts.length != 2 || !ClaimRules.textFits(parts[1], CreativePlots.NAME_LIMIT)) {
+      error(sender, CreativeCopy.adminReserveUsage(CreativePlots.NAME_LIMIT));
+      return Command.SINGLE_SUCCESS;
+    }
+    var id = plot(sender, parts[0]);
+    if (id.isEmpty() || !open(sender, id.orElseThrow())) {
+      return Command.SINGLE_SUCCESS;
+    }
+    var plot = id.orElseThrow();
+    if (hooks.view().apply(plot).marked()) {
+      error(sender, CreativeCopy.adminAlreadyClaimed());
+      return Command.SINGLE_SUCCESS;
+    }
+    hooks
+        .save()
+        .persist(
+            sender, reserved(plot, parts[1]), CreativeCopy.adminReserved(plot.text(), parts[1]));
+    return Command.SINGLE_SUCCESS;
+  }
+
+  private static StoredClaim reserved(PlotId id, String name) {
+    return new StoredClaim(
+        id,
+        Optional.empty(),
+        false,
+        false,
+        name,
+        "",
+        Map.of(),
+        Set.of(),
+        PlotSurface.DEFAULT,
+        Optional.empty(),
+        true,
+        true);
   }
 
   private PlotSchematics.Span span(PlotId id) {
@@ -275,7 +344,7 @@ final class CreativeAdminCommands {
     return context.getSource().getSender();
   }
 
-  private static String argument(CommandContext<CommandSourceStack> context, String name) {
+  private static String text(CommandContext<CommandSourceStack> context, String name) {
     return getString(context, name);
   }
 

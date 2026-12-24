@@ -283,9 +283,11 @@ dialogues:
     start: greet
     nodes:
       greet:
-        text: Bring emeralds and village goods to Braxton's Exchange. Pick the option below to see what I'll buy today.
+        text: I trade diamonds for crystals, and I buy emeralds and village goods. What have you brought?
         next: none
         options:
+          - label: Open the Diamond Exchange
+            then: action:shops.diamond_exchange
           - label: Open Braxton's Exchange
             then: action:shops.braxtons_exchange
           - label: Goodbye

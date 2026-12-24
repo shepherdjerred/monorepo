@@ -191,6 +191,8 @@ admin:
   cleared_and_released: "Cleared and released {plot}."
   move_usage: "Use two plot ids, like 2;1 3;1."
   moved: "Moved {source} to {destination}."
+  reserve_usage: "Use a plot id and a name of up to {limit} characters, like 2;1 Old Shop."
+  reserved: "Reserved {plot} for staff as {name}."
   same_plot: "Name two different plots."
   already_claimed: "That plot is already claimed."
   unlink_before_change: "Unlink this plot before changing it."

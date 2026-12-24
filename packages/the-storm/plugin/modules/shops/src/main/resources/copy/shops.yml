@@ -118,7 +118,7 @@ creation:
   no_container: "Put the shop sign on a chest, barrel or copper chest."
   container_taken: "Another player's shop already uses that container."
   holds_items: "Admin shops cannot trade a shulker box, bundle or other container with items inside."
-  player_trade_only: "Diamonds, diamond blocks and diamond ore trade in player shops."
+  player_trade_only: "Diamonds, diamond blocks and diamond ore trade in player shops. Braxton's Diamond Exchange also trades plain diamonds."
   price_loop: "Those prices would let players trade in a loop with {other}: server shops never pay more per item than any server shop charges."
   another_admin_shop: "another admin shop"
 

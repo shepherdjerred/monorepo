@@ -65,7 +65,7 @@ final class PlotRentalsTest {
     assertThat(refused)
         .isEqualTo(
             com.shepherdjerred.thestorm.core.result.Result.err(
-                "Reach Shopkeeper II to rent a market plot."));
+                "Reach Shopkeeper I to rent a market plot."));
     assertThat(wallets.receipts()).isEmpty();
     assertThat(await(store.pending())).isEmpty();
     assertThat(await(rentals(store, true).pay(owner, "one", false)).isOk()).isTrue();

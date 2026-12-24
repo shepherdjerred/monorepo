@@ -62,7 +62,7 @@ import org.jspecify.annotations.Nullable;
  */
 public final class CreativePlots {
   private static final String LABEL = CreativeCopy.label();
-  private static final int NAME_LIMIT = 32;
+  static final int NAME_LIMIT = 32;
   private static final int DESCRIPTION_LIMIT = 140;
 
   private final ModuleContext context;
@@ -277,30 +277,15 @@ public final class CreativePlots {
             .then(literal("delete").executes(reviews::delete))
             .then(argument("text", greedyString()).executes(reviews::comment)));
     root.then(playing("download").executes(this::download));
-    root.then(
+    var admin =
         literal("admin")
             .requires(source -> source.getSender().hasPermission(CreativePermissions.ADMIN))
             .then(
                 playing("assign")
                     .then(argument("player", word()).suggests(online).executes(this::assign)))
-            .then(
-                literal("unclaim")
-                    .then(
-                        argument("plot", greedyString()).suggests(plots).executes(admins::unclaim)))
-            .then(
-                literal("clear")
-                    .then(
-                        literal("confirm")
-                            .then(
-                                argument("plot", greedyString())
-                                    .suggests(plots)
-                                    .executes(admins::clearConfirmed)))
-                    .then(
-                        argument("plot", greedyString())
-                            .suggests(plots)
-                            .executes(admins::clearHint)))
-            .then(literal("move").then(argument("plots", greedyString()).executes(admins::move)))
-            .then(playing("scan").executes(this::scan)));
+            .then(playing("scan").executes(this::scan));
+    admins.addTo(admin, plots);
+    root.then(admin);
   }
 
   private static LiteralArgumentBuilder<CommandSourceStack> playing(String name) {
