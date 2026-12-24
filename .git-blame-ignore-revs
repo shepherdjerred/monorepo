@@ -13,6 +13,10 @@
 # recorded pre-merge names a commit that never reaches main, and a rebase
 # invalidates it again on the way. Take the squashed SHA from main's history.
 #
-# Only pure moves and mechanical import-specifier rewrites belong here — never a
-# commit that also changes behaviour. Add the full 40-character SHA with a
-# comment naming the reorganization.
+# Only pure moves, mechanical import-specifier rewrites and formatter runs that
+# keep every syntax tree belong here — never a commit that also changes behaviour.
+# Add the full 40-character SHA with a comment naming the change.
+
+# PHP-CS-Fixer reformatted every PHP file in packages/storm-forum (#7018). Each
+# file parses to the same syntax tree before and after.
+78be1d49e9d3694fcac72c60ca44989651daf6ae

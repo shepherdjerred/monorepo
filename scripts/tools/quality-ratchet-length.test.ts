@@ -8,13 +8,14 @@ import {
   isLengthChecked,
   physicalLines,
 } from "./quality-ratchet-files.ts";
+import { PHPSTAN_KEY } from "./quality-ratchet-phpstan.ts";
 import { RULES } from "./quality-ratchet-rules.ts";
 import {
   BASELINE_FILE,
   FILE_LENGTH_KEY,
   countLongFiles,
   parseBaseline,
-  tightenLengths,
+  tightenCounts,
 } from "./quality-ratchet.ts";
 
 const SCRIPT = nodePath.join(import.meta.dirname, "quality-ratchet.ts");
@@ -104,9 +105,9 @@ describe("countLongFiles", () => {
   });
 });
 
-describe("tightenLengths", () => {
+describe("tightenCounts", () => {
   test("lowers, drops, and never adds or raises", () => {
-    const tightened = tightenLengths(
+    const tightened = tightenCounts(
       { "a.java": 700, "b.java": 600, "c.java": 600, "d.java": 600 },
       new Map([
         ["a.java", 650],
@@ -142,6 +143,7 @@ describe("the file-length gate", { timeout: 60_000 }, () => {
       JSON.stringify({
         ...Object.fromEntries(RULES.map((rule) => [rule.key, {}])),
         [FILE_LENGTH_KEY]: lengths,
+        [PHPSTAN_KEY]: {},
       }),
     );
   };

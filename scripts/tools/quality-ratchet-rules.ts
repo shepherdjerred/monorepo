@@ -200,7 +200,7 @@ export const RULES: readonly Rule[] = [
       {
         languages: ["php"],
         pattern:
-          /@phpstan-ignore|@psalm-suppress|phpcs:(?:ignore|disable)|@phpcsSuppress|@noinspection|@codingStandardsIgnore/u,
+          /@phpstan-ignore|@php-cs-fixer-ignore|@psalm-suppress|phpcs:(?:ignore|disable)|@phpcsSuppress|@noinspection|@codingStandardsIgnore/u,
       },
     ],
   },

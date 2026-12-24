@@ -408,8 +408,22 @@ pair.
 Run the root workspace setup, then `bun run build`, `typecheck`, `test`, and `lint`
 from this package. `lint` also fails on PHP that PHP-CS-Fixer would change; run
 `bun run format` to fix it. `mise install` provides PHP and Composer, and the
-script installs the fixer from `composer.lock` into `node_modules/.composer`.
-None of it enters the runtime image. Build the runtime with:
+scripts install the tools from `composer.lock` into `node_modules/.composer`.
+
+`lint` also type-checks the PHP with PHPStan at level 10 with its strict rules
+(`phpstan.neon`; `bun run phpstan` runs it alone). XenForo is proprietary, so
+PHPStan reads hand-written declarations of the classes we use; see
+[`stubs/README.md`](stubs/README.md) before you change one. Findings that existed
+when the check was added are in `phpstan-baseline.neon`:
+
+- A new finding fails. Fix it; `@phpstan-ignore` comments are banned.
+- A fixed finding also fails until it leaves the baseline. Run
+  `bun run phpstan:update-baseline`, then, from the repository root,
+  `bun scripts/tools/quality-ratchet.ts --tighten-phpstan-baseline`.
+- The root quality ratchet fails when a file's total in the baseline rises.
+
+None of these tools, nor the stubs, enters the runtime image. Build the runtime
+with:
 
 ```sh
 docker build --target image -t storm-forum:dev -f packages/storm-forum/Dockerfile .

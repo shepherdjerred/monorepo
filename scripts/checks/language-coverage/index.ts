@@ -18,6 +18,7 @@
  */
 
 import path from "node:path";
+import { parse } from "yaml";
 import { z } from "zod";
 import { run } from "../../lib/run.ts";
 import { VERIFY_TASKS } from "../../verify-tasks.ts";
@@ -104,6 +105,9 @@ const IgnoreListSchema = z.object({ ignorePatterns: z.array(z.string()) });
 const MarkdownlintSchema = z.object({ ignores: z.array(z.string()) });
 const RuffSchema = z.object({ exclude: z.array(z.string()) });
 const PyrightSchema = z.object({ exclude: z.array(z.string()) });
+const PhpstanSchema = z.object({
+  parameters: z.object({ paths: z.array(z.string()) }),
+});
 const TurboSchema = z.object({
   tasks: z.record(
     z.string(),
@@ -138,6 +142,17 @@ async function reachContext(
       .filter((file) => file.path.endsWith(".gradle.kts"))
       .map(async (file) => ({ path: file.path, text: await text(file.path) })),
   );
+  const phpstanPaths = await Promise.all(
+    files
+      .filter((file) => path.posix.basename(file.path) === "phpstan.neon")
+      .map(
+        async (file) =>
+          [
+            path.posix.dirname(file.path),
+            PhpstanSchema.parse(parse(await text(file.path))).parameters.paths,
+          ] as const,
+      ),
+  );
   return {
     oxfmtIgnored: gitignoreMatcher(
       IgnoreListSchema.parse(Bun.JSONC.parse(await text(".oxfmtrc.json")))
@@ -161,6 +176,7 @@ async function reachContext(
     ),
     workspace: (filePath) => ownerWorkspace(workspaces, filePath),
     spotlessKotlin: spotlessKotlinRoots(gradleScripts),
+    phpstanPaths: new Map(phpstanPaths),
   };
 }
 

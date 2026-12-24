@@ -1,6 +1,6 @@
 /**
  * Collectors for the YAML-configured linters: hadolint, kube-linter,
- * golangci-lint and SwiftLint (with its baseline file).
+ * golangci-lint, SwiftLint (with its baseline file) and PHPStan.
  */
 
 import { parse } from "yaml";
@@ -9,6 +9,7 @@ import {
   fields,
   list,
   plain,
+  shortHash,
   strings,
   type Collector,
 } from "./tool-collector.ts";
@@ -142,5 +143,46 @@ export const swiftlintBaseline: Collector = {
       counts.set(key, (counts.get(key) ?? 0) + 1);
     }
     return plain([...counts].map(([key, count]) => `${key} x${String(count)}`));
+  },
+};
+
+/** Every parameter set to `false`, by its dotted name. */
+function switchedOff(value: unknown, prefix = ""): string[] {
+  return fields(value).flatMap(([key, nested]) =>
+    nested === false
+      ? [`off ${prefix}${key}`]
+      : switchedOff(nested, `${prefix}${key}.`),
+  );
+}
+
+/**
+ * PHPStan: ignored errors, excluded paths, checks switched off and a level
+ * below the strictest. A NEON file must stay readable as YAML; the baseline
+ * PHPStan writes is not, and the quality ratchet counts it instead.
+ */
+export const phpstan: Collector = {
+  family: "phpstan",
+  pathspecs: ["*.neon", "*.neon.dist"],
+  file: /(?<!(?:^|\/)phpstan-baseline)\.neon(?:\.dist)?$/u,
+  entries: (_path, text) => {
+    const parameters = field(parse(text), "parameters");
+    const level = field(parameters, "level");
+    return plain([
+      ...list(field(parameters, "ignoreErrors")).map((rule) =>
+        typeof rule === "string"
+          ? `ignore ${rule}`
+          : `ignore ${shortHash(JSON.stringify(rule))}`,
+      ),
+      ...fields(field(parameters, "excludePaths")).flatMap(([key, paths]) =>
+        strings(paths).map((path) => `exclude ${key} ${path}`),
+      ),
+      ...(Array.isArray(field(parameters, "excludePaths"))
+        ? strings(field(parameters, "excludePaths")).map(
+            (path) => `exclude ${path}`,
+          )
+        : []),
+      ...switchedOff(parameters),
+      ...(level === 10 ? [] : [`level ${JSON.stringify(level ?? null)}`]),
+    ]);
   },
 };

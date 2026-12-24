@@ -7,7 +7,13 @@
     "php": "^8.5"
   },
   "require-dev": {
-    "php-cs-fixer/shim": "3.95.30"
+    "ergebnis/phpstan-rules": "2.17.1",
+    "ergebnis/version": "1.6.0",
+    "php-cs-fixer/shim": "3.95.30",
+    "phpstan/phpstan": "2.3.6",
+    "phpstan/phpstan-deprecation-rules": "2.0.5",
+    "phpstan/phpstan-strict-rules": "2.1.1",
+    "spaze/phpstan-disallowed-calls": "4.15.1"
   },
   "config": {
     "allow-plugins": false,

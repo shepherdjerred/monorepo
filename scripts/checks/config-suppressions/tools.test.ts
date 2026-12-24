@@ -37,6 +37,7 @@ import {
   golangci,
   hadolint,
   kubeLinter,
+  phpstan,
   swiftlint,
   swiftlintBaseline,
 } from "./yaml-tools.ts";
@@ -263,6 +264,22 @@ const CASES: Case[] = [
       workspaces: { "packages/x": { ignoreBinaries: ["go"] } },
     }),
     added: "ignoreBinaries go @ packages/x",
+  },
+  {
+    collector: phpstan,
+    path: "packages/forum/phpstan.neon",
+    base: "parameters:\n  level: 10\n  checkA: true\n  vendor:\n    allRules: false\n",
+    entries: ["off vendor.allRules"],
+    seeded: "parameters:\n  level: 10\n  excludePaths:\n    - addon/legacy\n",
+    added: "exclude addon/legacy",
+  },
+  {
+    collector: phpstan,
+    path: "packages/forum/phpstan.neon",
+    base: "parameters:\n  level: 9\n",
+    entries: ["level 9"],
+    seeded: "parameters:\n  level: 10\n  ignoreErrors:\n    - '#mixed#'\n",
+    added: "ignore #mixed#",
   },
   {
     collector: gitleaks,

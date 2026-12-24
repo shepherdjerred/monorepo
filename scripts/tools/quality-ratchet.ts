@@ -13,7 +13,8 @@
  *
  * The `file-length` entry works the same way for length: a tracked source file
  * over 500 physical lines, in any language but TypeScript, is pinned at its
- * line count.
+ * line count. So does the `phpstan-baseline` entry for the findings each PHP
+ * file has in PHPStan's own baseline (`quality-ratchet-phpstan.ts`).
  */
 
 import { z } from "zod";
@@ -29,6 +30,11 @@ import {
   physicalLines,
   type Language,
 } from "./quality-ratchet-files.ts";
+import {
+  PHPSTAN_KEY,
+  countPhpstanFindings,
+  isPhpstanBaseline,
+} from "./quality-ratchet-phpstan.ts";
 import { READ_LANGUAGES, RULES, type Rule } from "./quality-ratchet-rules.ts";
 
 export const BASELINE_FILE = ".quality-baseline.json";
@@ -55,7 +61,11 @@ export type Counts = Map<string, Map<string, number>>;
 
 export function parseBaseline(text: string, rules = RULES): Baseline {
   const baseline = BaselineSchema.parse(ownKeys(text));
-  const expected = [...rules.map((rule) => rule.key), FILE_LENGTH_KEY].sort();
+  const expected = [
+    ...rules.map((rule) => rule.key),
+    FILE_LENGTH_KEY,
+    PHPSTAN_KEY,
+  ].sort();
   const actual = Object.keys(baseline).sort();
   if (expected.join("\n") !== actual.join("\n")) {
     throw new Error(
@@ -207,6 +217,7 @@ export function suppressionFiles(paths: readonly string[]): string[] {
 /** What a count measures, where it is not matching lines (read by `judgeRule`). */
 const COUNT_UNITS: Readonly<Record<string, string>> = {
   [FILE_LENGTH_KEY]: "lines",
+  [PHPSTAN_KEY]: "findings",
 };
 
 function shrunkFailure(
@@ -217,8 +228,8 @@ function shrunkFailure(
 ): string | undefined {
   if (actual >= allowed) return undefined;
   const unit = COUNT_UNITS[key];
-  if (unit !== undefined && actual === 0) {
-    return `${file} no longer exceeds the limit but is allowed ${String(allowed)} ${unit} — remove the entry`;
+  if (key === FILE_LENGTH_KEY && actual === 0) {
+    return `${file} no longer exceeds the limit but is allowed ${String(allowed)} lines — remove the entry`;
   }
   return `${file} has ${String(actual)} ${unit ?? `${key} matches`} but ${String(allowed)} allowed — tighten to ${String(actual)}${actual === 0 ? " (remove the entry)" : ""}`;
 }
@@ -297,15 +308,25 @@ export async function judgeTree(only?: ReadonlySet<string>): Promise<Verdict> {
     `  ${FILE_LENGTH_KEY}: ${String(long.size)} / ${String(Object.keys(allowedLong).length)} files over ${String(FILE_LENGTH_LIMIT)} lines allowed`,
   );
   failures.push(...judgeRule(FILE_LENGTH_KEY, long, allowedLong, only));
+  // PHPStan's baseline is one file for a whole package, so a staged change to
+  // it is judged for every PHP file it names.
+  if (only === undefined || [...only].some((p) => isPhpstanBaseline(p))) {
+    const findings = await countPhpstanFindings(tracked, readTracked);
+    const allowed = baseline[PHPSTAN_KEY] ?? {};
+    summary.push(
+      `  ${PHPSTAN_KEY}: ${String(sum(findings.values()))} / ${String(sum(Object.values(allowed)))} allowed`,
+    );
+    failures.push(...judgeRule(PHPSTAN_KEY, findings, allowed));
+  }
   return { failures, summary };
 }
 
 /**
- * The file-length allowance lowered to today's counts: a file that shrank
- * gets its new count, a file at or under the limit loses its entry. A file
- * that grew keeps its old value (and still fails), and none is ever added.
+ * An allowance lowered to today's counts: a file that shrank gets its new
+ * count, a file with none left (or at the length limit) loses its entry. A
+ * file that grew keeps its old value (and still fails), and none is ever added.
  */
-export function tightenLengths(
+export function tightenCounts(
   allowed: Readonly<Record<string, number>>,
   current: ReadonlyMap<string, number>,
 ): Record<string, number> {
@@ -317,24 +338,35 @@ export function tightenLengths(
   return tightened;
 }
 
-async function tightenFileLength(): Promise<void> {
+async function tighten(
+  key: string,
+  current: ReadonlyMap<string, number>,
+): Promise<void> {
   const text = await Bun.file(BASELINE_FILE).text();
-  const baseline = parseBaseline(text);
-  const long = await countLongFiles(await trackedFiles(), readTrackedBytes);
-  const before = baseline[FILE_LENGTH_KEY] ?? {};
-  const after = tightenLengths(before, long);
+  const before = parseBaseline(text)[key] ?? {};
+  const after = tightenCounts(before, current);
   await Bun.write(
     BASELINE_FILE,
-    `${JSON.stringify({ ...parseRaw(text), [FILE_LENGTH_KEY]: after }, null, 2)}\n`,
+    `${JSON.stringify({ ...parseRaw(text), [key]: after }, null, 2)}\n`,
   );
   console.log(
-    `${FILE_LENGTH_KEY}: ${String(Object.keys(before).length)} entries tightened to ${String(Object.keys(after).length)}`,
+    `${key}: ${String(Object.keys(before).length)} entries tightened to ${String(Object.keys(after).length)}`,
   );
 }
 
 async function main() {
   if (process.argv.includes("--tighten-file-length")) {
-    await tightenFileLength();
+    await tighten(
+      FILE_LENGTH_KEY,
+      await countLongFiles(await trackedFiles(), readTrackedBytes),
+    );
+    return;
+  }
+  if (process.argv.includes("--tighten-phpstan-baseline")) {
+    await tighten(
+      PHPSTAN_KEY,
+      await countPhpstanFindings(await trackedFiles(), readTracked),
+    );
     return;
   }
   const { failures, summary } = await judgeTree();
@@ -343,7 +375,7 @@ async function main() {
   for (const failure of failures) console.error(`FAIL: ${failure}`);
   if (failures.length > 0) {
     console.error(
-      `\nQuality ratchet failed. Fix the cause; a deliberate exception is a reviewed\nper-file entry in ${BASELINE_FILE}.\nA file-length entry that is too high is lowered by --tighten-file-length.`,
+      `\nQuality ratchet failed. Fix the cause; a deliberate exception is a reviewed\nper-file entry in ${BASELINE_FILE}.\nA file-length entry that is too high is lowered by --tighten-file-length,\na ${PHPSTAN_KEY} entry by --tighten-phpstan-baseline.`,
     );
     process.exit(1);
   }

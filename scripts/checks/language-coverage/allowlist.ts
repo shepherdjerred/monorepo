@@ -11,8 +11,8 @@
  * (`isTooled` in `owners.ts`, read from `TOOLS`) but does not reach a file,
  * the entry counts files per workspace: a count that grew fails, and so does
  * one that fell until `--shrink` lowers it. When no tool exists anywhere for
- * the pair (SQL lint, YAML lint, PHP lint), every new migration or YAML file would
- * otherwise fail CI with nothing to fix, so the entry records no counts and
+ * the pair (SQL lint, YAML lint), every new migration or YAML file would otherwise
+ * fail CI with nothing to fix, so the entry records no counts and
  * the report prints the total. A hole that no entry covers fails, and so does
  * an entry with no hole left or an exemption that matches nothing any more.
  */

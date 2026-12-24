@@ -475,7 +475,7 @@ Every other linter and formatter is relaxed in its own config file, and the
 same snapshot reads those too. Each tracked config is parsed with its real
 parser (YAML, TOML, JSONC, XML, or the TypeScript AST for the two checks that
 keep their list in code), and its entries are keyed by the file's path: the
-hadolint, kube-linter, golangci-lint and SwiftLint configs and SwiftLint
+hadolint, kube-linter, golangci-lint, SwiftLint and PHPStan configs and SwiftLint
 baselines; `.editorconfig` analyzer severities lowered below `warning`, and
 MSBuild `NoWarn` or analyzers switched off; PMD excludes and suppress
 properties; Cargo lints set to `allow`; ruff and pyright excludes, ignored
@@ -546,6 +546,22 @@ tracked: build output never counts, while hand-written code under `dist/` does.
 The task's Turbo `inputs` list every one of those extensions, so a cached pass
 cannot hide a Java file that grew.
 
+## PHP findings may only fall
+
+PHPStan checks the forum's PHP at its strictest level. The findings that existed
+when it arrived are in its own baseline, `phpstan-baseline.neon`. PHPStan fails
+when an entry there no longer matches, but it lets anyone regenerate the file
+with more. So the ratchet also reads that file, and
+holds each PHP file's total under `phpstan-baseline` in `.quality-baseline.json`
+on the same terms as a file's length.
+`bun scripts/tools/quality-ratchet.ts --tighten-phpstan-baseline` lowers the
+totals after a fix.
+
+XenForo's source is proprietary, so PHPStan reads declarations of it that we
+wrote by hand from our own calls. They check that our code agrees with itself.
+They cannot check that XenForo agrees with us; only a run against a licensed copy
+does that.
+
 ## Coverage may not fall
 
 Test coverage is enforced on the same terms: as a gate that can fail, scoped
@@ -585,7 +601,7 @@ tools do: the root `format:check`, `markdownlint`, `shellcheck`, `hadolint`,
 `ruff`, `pyright`, `check-prisma-schemas` and `golangci-fmt` scripts with their
 ignore lists
 (`.oxfmtrc.json`, `.markdownlint-cli2.jsonc`, `ruff.toml`,
-`pyrightconfig.json`); each workspace's
+`pyrightconfig.json`); the `paths` in a `phpstan.neon`; each workspace's
 scripts that CI reaches from `VERIFY_TASKS`, its own `turbo.json` and the
 Woodpecker lanes; and, for oxlint, the paths each `oxlint-run` names minus the
 ignore list of the config that applies. Nothing is declared twice, so a
@@ -605,7 +621,7 @@ for the type and aspect but does not reach some files, as with TypeScript
 outside a workspace's oxlint path, the entry counts files per workspace and
 only shrinks: a new file in the hole fails, and so does a count that falls
 until `--shrink` lowers it. When no tool exists anywhere for the pair, as for
-SQL lint, YAML lint or PHP, the entry carries no counts and the report prints
+SQL lint or YAML lint, the entry carries no counts and the report prints
 its total: every new migration or YAML file would otherwise fail CI with
 nothing the author could fix. The check reads which pairs have a tool from its
 own tool table, not from a hand-written list. Once a slice adds the tool,
