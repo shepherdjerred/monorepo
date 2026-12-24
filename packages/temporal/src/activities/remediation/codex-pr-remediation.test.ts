@@ -3,10 +3,7 @@ import { tmpdir } from "node:os";
 import { pathToFileURL } from "node:url";
 import type { ApplicationFailure } from "@temporalio/common";
 import { describe, expect, test, vi } from "vitest";
-import type {
-  AgentTurnOutcome,
-  RunCodexAgentTurnInput,
-} from "#lib/agent-runner/contract.ts";
+import type { RunCodexAgentTurnInput } from "#lib/agent-runner/contract.ts";
 import { AgentTurnExecutionError } from "#lib/agent-runner/errors.ts";
 import { ProviderBudgetExceeded } from "#lib/agent-runner/provider-budget.ts";
 import { readAiProviderBudgetDeferredCount } from "#observability/metrics-ai-budget.ts";
@@ -19,31 +16,10 @@ import {
   createScratchWorkspace,
   remediationBranchName,
 } from "./codex-pr-remediation-git.ts";
-import { createRemediationTestGitRepo } from "./remediation-test-git.ts";
-
-function fakeAgentOutcome(
-  finalText = "Updated target files.",
-): AgentTurnOutcome {
-  return {
-    finalText,
-    evidenceEvents: [],
-    sessionId: "session-1",
-    usage: {
-      inputTokens: 100,
-      cachedInputTokens: 0,
-      cacheWriteInputTokens: 0,
-      outputTokens: 50,
-      reasoningTokens: 10,
-    },
-    numTurns: 2,
-    generationStarted: true,
-    possiblyAppliedEffects: true,
-    durationMs: 500,
-    eventCount: 4,
-    firstEventLatencyMs: 50,
-    maxIdleMs: 100,
-  };
-}
+import {
+  createRemediationTestGitRepo,
+  fakeAgentOutcome,
+} from "./remediation-test-git.ts";
 
 function createLocalGitRepo() {
   return createRemediationTestGitRepo({

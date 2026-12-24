@@ -21,7 +21,10 @@ import {
   type CodexPrRemediationDependencies,
   type RunCodexPrRemediationInput,
 } from "./codex-pr-remediation.ts";
-import { createRemediationTestGitRepo } from "./remediation-test-git.ts";
+import {
+  createRemediationTestGitRepo,
+  fakeAgentOutcome,
+} from "./remediation-test-git.ts";
 
 const ORIGINAL = "# Guide\n\nOld link\n";
 const REPAIRED = "# Guide\n\nNew link\n";
@@ -120,25 +123,7 @@ function dependencies(
     configureAutoMerge,
     runAgentTurn: async (turn) => {
       await edit(turn.cwd);
-      return {
-        finalText: "Updated links.",
-        evidenceEvents: [],
-        sessionId: "session-1",
-        usage: {
-          inputTokens: 1,
-          cachedInputTokens: 0,
-          cacheWriteInputTokens: 0,
-          outputTokens: 1,
-          reasoningTokens: 0,
-        },
-        numTurns: 1,
-        generationStarted: true,
-        possiblyAppliedEffects: true,
-        durationMs: 1,
-        eventCount: 1,
-        firstEventLatencyMs: 1,
-        maxIdleMs: 1,
-      };
+      return fakeAgentOutcome();
     },
   };
 }
@@ -172,13 +157,14 @@ async function expectRefused(
   edit: (repoDir: string) => Promise<void>,
   message: string | RegExp,
   overrides: Partial<RunCodexPrRemediationInput> = {},
+  commandRunner: GitCommandRunner = recordingRunner,
 ): Promise<void> {
   const configureAutoMerge = vi.fn(() => Promise.resolve(true));
   await expect(
-    runCodexPrRemediation(
-      spec(overrides),
-      dependencies(edit, configureAutoMerge),
-    ),
+    runCodexPrRemediation(spec(overrides), {
+      ...dependencies(edit, configureAutoMerge),
+      commandRunner,
+    }),
   ).rejects.toMatchObject({
     nonRetryable: true,
     type: "LinkRotRemediationRefused",
@@ -200,7 +186,7 @@ async function expectRefused(
 describe("remediation checkouts", () => {
   test("publishes an ordinary edit, a new file and a deletion", async () => {
     const result = await runCodexPrRemediation(
-      spec(),
+      spec({ autoMerge: false }),
       dependencies(async (repoDir) => {
         await editGuide(repoDir);
         await Bun.write(`${repoDir}/docs/new/page.md`, "# New\n");
@@ -404,6 +390,35 @@ describe("changes that stop a remediation", () => {
       }, message);
     },
   );
+
+  test("a directory replaced between the check and the read opens no PR", async () => {
+    let agentRepoDir = "";
+    await expectRefused(
+      async (repoDir) => {
+        agentRepoDir = repoDir;
+        await Bun.write(`${repoDir}/docs/nested/old.md`, "# Edited\n");
+        await mkdir(`${origin.tempDir}/elsewhere`);
+        await Bun.write(`${origin.tempDir}/elsewhere/old.md`, "outside\n");
+      },
+      /"docs\/nested\/old\.md": it moved while it was read/u,
+      {},
+      async (command, options) => {
+        const output = await recordingRunner(command, options);
+        // The path was checked before this command, and is opened after it.
+        if (command.includes("ls-tree")) {
+          await rename(
+            `${agentRepoDir}/docs/nested`,
+            `${agentRepoDir}/docs/before`,
+          );
+          await symlink(
+            `${origin.tempDir}/elsewhere`,
+            `${agentRepoDir}/docs/nested`,
+          );
+        }
+        return output;
+      },
+    );
+  });
 
   test("a file changed while it was verified opens no PR", async () => {
     await expectRefused(

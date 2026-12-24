@@ -2645,6 +2645,7 @@ reaches the Codex subprocess (`gpt-6-luna`); GitHub App, Mail, S3, Alertmanager,
 and Temporal credentials are stripped from its environment. Its temporary files
 go to `node_modules/.tmp` in its checkout.
 
+After the turn, every process that still uses the agent's checkout is ended.
 Post-turn steps run outside the model and never in the agent's checkout. A check
 checkout of the same commit installs the formatter first, then receives the
 changes to allowed files (deletions included); formatting-only diffs are
@@ -2652,7 +2653,8 @@ discarded and domain verifiers drop unverified files there. A publish checkout
 receives only the checked contents, compares paths and contents again before the
 commit, and pushes. Changes outside the allowed files are left out and logged. A
 change to an allowed file that cannot be carried over (a link, an unusual path, a
-file mode change, a file above 16 MiB) stops the run with a non-retryable
+file mode change, a file above 16 MiB, or a deletion in the link job, which can
+merge its own PR) stops the run with a non-retryable
 `<prefix>Refused` failure that names the path. Verified diffs publish to a
 content-addressed `chore/<slug>-<sha256_8>` branch so retries and subsequent
 weekly runs reuse an open PR instead of creating duplicates. Remediation failures

@@ -20,6 +20,7 @@ import {
 
 type CheckSpec<TVerification> = {
   callSite: string;
+  autoMerge: boolean;
   formatFiles?: boolean;
   isAllowedPath: (path: string) => boolean;
   verifyAndFilter: (
@@ -102,6 +103,15 @@ export async function checkAgentChanges<
         count: proposed.ignoredPaths.length,
         paths: proposed.ignoredPaths.slice(0, 20),
       }),
+    );
+  }
+  const deletion = proposed.changes.find(
+    ({ content }) => content === undefined,
+  );
+  if (deletion !== undefined && input.spec.autoMerge) {
+    throw new RemediationRefusedError(
+      deletion.path,
+      "it was deleted, and this job can merge its own PR",
     );
   }
   await applyFormatted(

@@ -1,4 +1,13 @@
-import { constants, lstat, mkdir, open, rm } from "node:fs/promises";
+import {
+  constants,
+  lstat,
+  mkdir,
+  open,
+  readlink,
+  realpath,
+  rm,
+  type FileHandle,
+} from "node:fs/promises";
 import nodePath from "node:path";
 import type { RemediationCheckout } from "./checkouts.ts";
 import { isSafeRelativeRepoPath } from "./codex-pr-remediation-git.ts";
@@ -100,16 +109,43 @@ async function readBaseMode(
   return entry === "" ? undefined : entry.split(" ", 1)[0];
 }
 
+/**
+ * The path was checked before the file was opened. This shows that the open
+ * file is the one at that path, whatever happened in between.
+ */
+async function isExpectedFile(
+  file: FileHandle,
+  expected: string,
+): Promise<boolean> {
+  if (process.platform === "linux") {
+    return (await readlink(`/proc/self/fd/${String(file.fd)}`)) === expected;
+  }
+  const [opened, current, real] = await Promise.all([
+    file.stat(),
+    lstat(expected),
+    realpath(expected),
+  ]);
+  return (
+    real === expected &&
+    opened.dev === current.dev &&
+    opened.ino === current.ino
+  );
+}
+
 async function readRegularFile(
   workTree: string,
   path: string,
   executable: boolean,
 ): Promise<Uint8Array> {
+  const expected = nodePath.join(await realpath(workTree), path);
   const file = await open(
-    nodePath.join(workTree, path),
+    expected,
     constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
   );
   try {
+    if (!(await isExpectedFile(file, expected))) {
+      throw new RemediationRefusedError(path, "it moved while it was read");
+    }
     const info = await file.stat();
     if (!info.isFile()) {
       throw new RemediationRefusedError(path, "it is not a regular file");
@@ -140,13 +176,6 @@ async function readChange(
   if (isOddPath(path)) {
     throw new RemediationRefusedError(path, "the path is not a plain one");
   }
-  const baseMode = await readBaseMode(trusted, path);
-  if (baseMode !== undefined && !REGULAR_FILE_MODES.has(baseMode)) {
-    throw new RemediationRefusedError(
-      path,
-      "it is not a regular file in the original commit",
-    );
-  }
   if (!(await hasRealParents(workTree, path))) {
     throw new RemediationRefusedError(
       path,
@@ -158,13 +187,22 @@ async function readChange(
     info = await lstat(nodePath.join(workTree, path));
   } catch (error) {
     if (!isMissing(error)) throw error;
+  }
+  if (info !== undefined && !info.isFile()) {
+    throw new RemediationRefusedError(path, "it is not a regular file");
+  }
+  const baseMode = await readBaseMode(trusted, path);
+  if (baseMode !== undefined && !REGULAR_FILE_MODES.has(baseMode)) {
+    throw new RemediationRefusedError(
+      path,
+      "it is not a regular file in the original commit",
+    );
+  }
+  if (info === undefined) {
     if (baseMode === undefined) {
       throw new RemediationRefusedError(path, "it cannot be read");
     }
     return { path, content: undefined };
-  }
-  if (!info.isFile()) {
-    throw new RemediationRefusedError(path, "it is not a regular file");
   }
   return {
     path,

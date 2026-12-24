@@ -1,4 +1,4 @@
-import { mkdir } from "node:fs/promises";
+import { mkdir, realpath } from "node:fs/promises";
 import nodePath from "node:path";
 import { Context } from "@temporalio/activity";
 import { ApplicationFailure } from "@temporalio/common";
@@ -29,6 +29,7 @@ import {
   ReportRemediationV1Schema,
   type ReportRemediationV1,
 } from "@shepherdjerred/ops-model/reports/report-envelope.ts";
+import { stopAgentProcesses } from "./agent-processes.ts";
 import { checkAgentChanges } from "./check-agent-changes.ts";
 import { RemediationRefusedError } from "./checkout-changes.ts";
 import {
@@ -167,7 +168,7 @@ export async function runRemediationCodexTurn(input: {
   });
 
   try {
-    return await input.runAgentTurn({
+    const outcome = await input.runAgentTurn({
       service: "temporal",
       callSite: input.callSite,
       prompt: input.prompt,
@@ -191,6 +192,8 @@ export async function runRemediationCodexTurn(input: {
       beforeEvent,
       onEvent,
     });
+    await stopAgentProcesses(await realpath(input.repoDir));
+    return outcome;
   } catch (error: unknown) {
     if (error instanceof AgentTurnExecutionError && error.generationStarted) {
       throw nonRetryableGenerationFailure(error, input.failureTypePrefix);

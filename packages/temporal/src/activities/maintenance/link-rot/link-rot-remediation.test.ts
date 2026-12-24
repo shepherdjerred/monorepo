@@ -1,8 +1,15 @@
-import { describe, expect, test } from "vitest";
+import { rm } from "node:fs/promises";
+import { pathToFileURL } from "node:url";
+import { describe, expect, test, vi } from "vitest";
+import { runCommand } from "#activities/scout/scout-season-refresh-git.ts";
 import { validateLycheeIgnoreChanges } from "#activities/remediation/lychee-ignore-validation.ts";
-import { createRemediationTestGitRepo } from "#activities/remediation/remediation-test-git.ts";
+import {
+  createRemediationTestGitRepo,
+  fakeAgentOutcome,
+} from "#activities/remediation/remediation-test-git.ts";
 import {
   isAllowedLinkRotPath,
+  remediateLinkRot,
   verifyLinkRotRemediation,
 } from "./link-rot-remediation.ts";
 import type { DeadLink } from "./link-rot-scan.ts";
@@ -446,6 +453,61 @@ describe("verifyLinkRotRemediation timeout and HTTP 200 guards", () => {
         "https://example.org/replacement-403",
       ]);
       await assertPartialDocsAOnly(fixture.repoDir, result);
+    } finally {
+      await fixture.cleanup();
+    }
+  });
+});
+
+describe("remediateLinkRot", () => {
+  test("a deleted document opens no PR and enables no auto-merge", async () => {
+    const fixture = await setupGitFixture();
+    const openPr = vi.fn();
+    const configureAutoMerge = vi.fn();
+    const mintGitHubToken = vi.fn();
+    try {
+      await expect(
+        remediateLinkRot(
+          {
+            observedAt: "2026-12-20T17:00:00.000Z",
+            repoSha: "0".repeat(40),
+            command: "lychee",
+            exitCode: 2,
+            totalLinks: 2,
+            successfulLinks: 0,
+            excludedLinks: 0,
+            ignoredRootRelativeLinks: 0,
+            excerpt: "",
+            deadLinks: DEAD_LINKS,
+            timedOutLinks: [],
+          },
+          {
+            isRemediationEnabled: () => Promise.resolve(true),
+            env: { OPENAI_API_KEY: "dummy-openai-value" },
+            repoUrl: pathToFileURL(fixture.repoDir).href,
+            // The formatter is not installed in this repository.
+            commandRunner: (command, options) =>
+              command[0]?.startsWith("bun") === true
+                ? Promise.resolve("")
+                : runCommand(command, options),
+            runAgentTurn: async (turn) => {
+              await rm(`${turn.cwd}/docs/a.md`);
+              return fakeAgentOutcome();
+            },
+            runLychee: () => Promise.resolve(lycheeJson({})),
+            openPr,
+            configureAutoMerge,
+            mintGitHubToken,
+          },
+        ),
+      ).rejects.toMatchObject({
+        nonRetryable: true,
+        type: "LinkRotRemediationRefused",
+        message: expect.stringContaining('"docs/a.md": it was deleted'),
+      });
+      expect(mintGitHubToken).not.toHaveBeenCalled();
+      expect(openPr).not.toHaveBeenCalled();
+      expect(configureAutoMerge).not.toHaveBeenCalled();
     } finally {
       await fixture.cleanup();
     }
