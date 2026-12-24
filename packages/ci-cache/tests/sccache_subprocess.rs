@@ -1,4 +1,5 @@
-use std::net::{IpAddr, Ipv4Addr, SocketAddr, TcpListener};
+use std::ffi::OsString;
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Arc;
@@ -40,16 +41,24 @@ fn locate_tool(env_override: &str, name: &str) -> Result<PathBuf, Box<dyn std::e
     Err(format!("required tool '{name}' not found on PATH or via `mise which {name}`").into())
 }
 
-fn reserve_ephemeral_port() -> Result<u16, std::io::Error> {
-    let listener = TcpListener::bind(SocketAddr::from(([127, 0, 0, 1], 0)))?;
+/// The address of a private sccache server. On Unix it is a socket in `dir`,
+/// because a free port could be taken before sccache binds it.
+#[cfg(unix)]
+fn server_address(dir: &TempDir) -> Result<(&'static str, OsString), std::io::Error> {
+    Ok(("SCCACHE_SERVER_UDS", dir.path().join("sccache.sock").into()))
+}
+
+#[cfg(not(unix))]
+fn server_address(_: &TempDir) -> Result<(&'static str, OsString), std::io::Error> {
+    let listener = std::net::TcpListener::bind(SocketAddr::from(([127, 0, 0, 1], 0)))?;
     let port = listener.local_addr()?.port();
-    drop(listener);
-    Ok(port)
+    Ok(("SCCACHE_SERVER_PORT", port.to_string().into()))
 }
 
 struct IsolatedSccacheDaemon {
     sccache_bin: PathBuf,
-    port: u16,
+    address: (&'static str, OsString),
+    _socket_dir: TempDir,
     endpoint: String,
     username: String,
     password: String,
@@ -62,9 +71,11 @@ impl IsolatedSccacheDaemon {
         username: &str,
         password: &str,
     ) -> Result<Self, std::io::Error> {
+        let socket_dir = TempDir::new()?;
         Ok(Self {
             sccache_bin,
-            port: reserve_ephemeral_port()?,
+            address: server_address(&socket_dir)?,
+            _socket_dir: socket_dir,
             endpoint,
             username: username.to_owned(),
             password: password.to_owned(),
@@ -72,7 +83,9 @@ impl IsolatedSccacheDaemon {
     }
 
     fn configure_cmd(&self, cmd: &mut Command) {
-        cmd.env("SCCACHE_SERVER_PORT", self.port.to_string())
+        cmd.env_remove("SCCACHE_SERVER_PORT")
+            .env_remove("SCCACHE_SERVER_UDS")
+            .env(self.address.0, &self.address.1)
             .env("SCCACHE_IDLE_TIMEOUT", "30")
             .env("SCCACHE_WEBDAV_ENDPOINT", &self.endpoint)
             .env("SCCACHE_WEBDAV_USERNAME", &self.username)

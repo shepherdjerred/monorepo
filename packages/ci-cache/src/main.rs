@@ -27,28 +27,33 @@ fn init_tracing() {
         .try_init();
 }
 
-async fn shutdown_signal() {
-    let ctrl_c = async {
-        let _ = tokio::signal::ctrl_c().await;
-    };
-
+/// Completes on `SIGTERM` or Ctrl-C. `SIGTERM` is handled from this call on, not
+/// from the first poll: until then it would kill the process without a drain.
+fn shutdown_signal() -> impl Future<Output = ()> {
     #[cfg(unix)]
-    let terminate = async {
-        if let Ok(mut sigterm) =
-            tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
-        {
-            let _ = sigterm.recv().await;
-        } else {
-            std::future::pending::<()>().await;
+    let sigterm = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate());
+
+    async move {
+        let ctrl_c = async {
+            let _ = tokio::signal::ctrl_c().await;
+        };
+
+        #[cfg(unix)]
+        let terminate = async {
+            if let Ok(mut sigterm) = sigterm {
+                let _ = sigterm.recv().await;
+            } else {
+                std::future::pending::<()>().await;
+            }
+        };
+
+        #[cfg(not(unix))]
+        let terminate = std::future::pending::<()>();
+
+        tokio::select! {
+            () = ctrl_c => {},
+            () = terminate => {},
         }
-    };
-
-    #[cfg(not(unix))]
-    let terminate = std::future::pending::<()>();
-
-    tokio::select! {
-        () = ctrl_c => {}
-        () = terminate => {}
     }
 }
 
@@ -111,6 +116,9 @@ async fn main() -> ExitCode {
         }
     };
 
+    let shutdown = shutdown_signal();
+    // With port 0 the system picks the port, so log the one it picked.
+    let bind_addr = listener.local_addr().unwrap_or(bind_addr);
     tracing::info!(
         %bind_addr,
         data_dir = %state.config.data_dir.display(),
@@ -122,7 +130,7 @@ async fn main() -> ExitCode {
     let serve_task = tokio::spawn(async move {
         axum::serve(listener, router)
             .with_graceful_shutdown(async move {
-                shutdown_signal().await;
+                shutdown.await;
                 tracing::info!("shutdown signal received; draining connections and flushing index");
                 let _ = shutdown_tx.send(true);
                 let _ = drain_tx.send(true);
