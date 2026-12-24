@@ -172,13 +172,39 @@ async function renderAppAt(
     </QueryClientProvider>,
   );
 
-  return { screen, runIds, repository };
+  return { screen, runIds, repository, queryClient };
 }
 
 afterEach(async () => {
   delete document.documentElement.dataset["theme"];
   await setViewport();
 });
+
+/** Pages whose filters are applied by the server, opened on a filter that matches nothing. */
+const FILTERED_PAGES = [
+  {
+    entry: "/runs?status=cancelled",
+    noun: "runs",
+    tabs: ["Class", "Trigger", "Status"],
+    empty: "No test runs match the current filters.",
+    restored: "#412 ci",
+  },
+  {
+    entry: "/flakes?window=14&runner=cargo",
+    noun: "flaky tests",
+    tabs: ["Runner"],
+    empty: "No flaky tests matched the current filters in the last 14 days.",
+    restored: "resolves tailscale alias with query string",
+  },
+  {
+    entry: "/slow?window=14&runner=cargo",
+    noun: "slowest tests",
+    tabs: ["Runner"],
+    empty:
+      "No test executions matched the current filters in the last 14 days.",
+    restored: "promotes canary release to production",
+  },
+];
 
 describe.each(THEMES)(
   "test-engine overview, workspaces, and evals in %s theme",
@@ -228,10 +254,127 @@ describe.each(THEMES)(
         .toBeVisible();
       await expectNoAxeViolations();
     });
+
+    test.each(FILTERED_PAGES)(
+      "keeps the filters on $entry with no rows and passes axe-core",
+      async ({ entry, tabs, empty, restored }) => {
+        setTheme(theme);
+        const { screen } = await renderAppAt(entry);
+
+        await expect
+          .element(screen.getByRole("cell", { name: empty }))
+          .toBeVisible();
+        for (const name of tabs) {
+          await expect
+            .element(screen.getByRole("radiogroup", { name, exact: true }))
+            .toBeVisible();
+        }
+        await expectNoAxeViolations();
+
+        await screen.getByRole("button", { name: "Clear filters" }).click();
+        await expect.element(screen.getByText(restored)).toBeVisible();
+      },
+    );
   },
 );
 
 describe("test-engine views", () => {
+  test.each(FILTERED_PAGES)(
+    "keeps the filters on $entry while loading and after a failure",
+    async ({ entry, tabs, noun }) => {
+      const seeded = await createRichSeededRepository(fixedNow);
+      const gate = Promise.withResolvers<never>();
+      const { repository } = seeded;
+      repository.listRuns = () => gate.promise;
+      repository.listFlakyTests = () => gate.promise;
+      repository.listSlowestTests = () => gate.promise;
+      const { screen } = await renderAppAt(entry, seeded);
+
+      const expectFilters = async () => {
+        for (const name of tabs) {
+          await expect
+            .element(screen.getByRole("radiogroup", { name, exact: true }))
+            .toBeVisible();
+        }
+      };
+      await expect
+        .element(screen.getByRole("cell", { name: `Loading ${noun}…` }))
+        .toBeVisible();
+      await expectFilters();
+
+      gate.reject(new Error("database unavailable"));
+      await expect
+        .element(
+          screen.getByText(`Failed to load ${noun}: database unavailable`),
+        )
+        .toBeVisible();
+      await expectFilters();
+    },
+  );
+
+  test.each(FILTERED_PAGES)(
+    "announces a filter change on $entry in one live region",
+    async ({ entry, noun, empty, restored }) => {
+      const seeded = await createRichSeededRepository(fixedNow);
+      const { repository } = seeded;
+      const { screen } = await renderAppAt(entry, seeded);
+      const announced = screen.getByRole("status").filter({ hasText: empty });
+      await expect.element(announced).toBeInTheDocument();
+      // Kept as an element: a replaced region would not be announced.
+      const region = announced.element();
+
+      const gate = Promise.withResolvers<undefined>();
+      const { repository: answers } =
+        await createRichSeededRepository(fixedNow);
+      repository.listRuns = async (input) => {
+        await gate.promise;
+        return answers.listRuns(input);
+      };
+      repository.listFlakyTests = async (input) => {
+        await gate.promise;
+        return answers.listFlakyTests(input);
+      };
+      repository.listSlowestTests = async (input) => {
+        await gate.promise;
+        return answers.listSlowestTests(input);
+      };
+
+      await screen.getByRole("button", { name: "Clear filters" }).click();
+      await expect.poll(() => region.textContent).toBe(`Loading ${noun}…`);
+      gate.resolve(undefined);
+      await expect.element(screen.getByText(restored)).toBeVisible();
+      expect(region.textContent).toBe("");
+      expect(region.isConnected).toBe(true);
+    },
+  );
+
+  test("clears every active filter on Runs in one click", async () => {
+    const { screen } = await renderAppAt(
+      "/runs?status=cancelled&testClass=e2e&trigger=nightly",
+    );
+    await screen.getByRole("button", { name: "Clear filters" }).click();
+    await expect.element(screen.getByText("#412 ci")).toBeVisible();
+    await expect
+      .element(screen.getByRole("button", { name: "Clear filters" }))
+      .not.toBeInTheDocument();
+  });
+
+  test("says rows kept after a failed refresh are the last loaded ones", async () => {
+    const { screen, repository, queryClient } = await renderAppAt("/runs");
+    await expect.element(screen.getByText("#412 ci")).toBeVisible();
+
+    repository.listRuns = () => Promise.reject(new Error("database gone"));
+    await queryClient.invalidateQueries();
+    await expect
+      .element(
+        screen.getByText(
+          "Failed to load runs: database gone. Showing the last loaded results.",
+        ),
+      )
+      .toBeVisible();
+    await expect.element(screen.getByText("#412 ci")).toBeVisible();
+  });
+
   test("renders 3-scope coverage, flaky tests, slowest tests, runs, and run detail", async () => {
     const covCompare = await renderAppAt("/coverage?window=14&scope=compare");
     await expect

@@ -6,9 +6,10 @@ import {
 } from "./fixtures-rich.ts";
 import { buildSampleRuns, createSeededRepository } from "./fixtures.ts";
 import { InMemoryTestEngineRepository } from "./repository-memory.ts";
-import { createApp } from "./server.ts";
+import { createApp, startServer } from "./server.ts";
 
 const alwaysReady = () => Promise.resolve(true);
+const openIngest = { ready: alwaysReady, ingestToken: undefined };
 const fixedNow = new Date("2026-12-06T20:00:00.000Z");
 
 const IngestResultSchema = z.object({
@@ -26,7 +27,7 @@ describe("test-engine HTTP server", () => {
   test("reports health, readiness, metrics, and security headers", async () => {
     const app = createApp({
       repository: new InMemoryTestEngineRepository(),
-      ready: alwaysReady,
+      ...openIngest,
     });
     const response = await app.request("/healthz");
     expect(response.status).toBe(200);
@@ -45,7 +46,7 @@ describe("test-engine HTTP server", () => {
   test("answers 404 for an unknown path", async () => {
     const response = await createApp({
       repository: new InMemoryTestEngineRepository(),
-      ready: alwaysReady,
+      ...openIngest,
     }).request("/nope");
     expect(response.status).toBe(404);
   });
@@ -105,7 +106,7 @@ describe("test-engine HTTP server", () => {
 
   test("serves overview, flakes, slowest, coverage, and runs over tRPC", async () => {
     const { repository, runIds } = await createSeededRepository(fixedNow);
-    const app = createApp({ repository, ready: alwaysReady });
+    const app = createApp({ repository, ...openIngest });
 
     async function trpcGet<T extends z.ZodType>(
       procedure: string,
@@ -217,10 +218,7 @@ describe("test-engine HTTP server", () => {
     expect(ingested.casesIngested).toBe(2);
 
     const rich = await createRichSeededRepository(fixedNow);
-    const richApp = createApp({
-      repository: rich.repository,
-      ready: alwaysReady,
-    });
+    const richApp = createApp({ repository: rich.repository, ...openIngest });
 
     const matrixRes = await richApp.request(
       `/trpc/overview.matrix?input=${encodeURIComponent(JSON.stringify({ windowDays: 14 }))}`,
@@ -245,5 +243,32 @@ describe("test-engine HTTP server", () => {
       `/trpc/evals.detail?input=${encodeURIComponent(JSON.stringify({ id: rich.evalRunIds[0] }))}`,
     );
     expect(evalDetailRes.status).toBe(200);
+  });
+});
+
+describe("startServer", () => {
+  test("passes its bootstrap token to ingest", async () => {
+    // The database is never reached: auth and validation both answer first.
+    const { server, close } = startServer(0, "127.0.0.1", {
+      DATABASE_URL: "postgresql://unused:unused@127.0.0.1:1/unused",
+      TEST_ENGINE_INGEST_TOKEN: "real-server-token",
+    });
+    const postStatus = async (headers: Record<string, string>) => {
+      const response = await fetch(new URL("/api/ingest/run", server.url), {
+        method: "POST",
+        headers,
+        body: "{}",
+      });
+      return response.status;
+    };
+    try {
+      expect(await postStatus({})).toBe(401);
+      expect(await postStatus({ Authorization: "Bearer wrong" })).toBe(401);
+      expect(
+        await postStatus({ Authorization: "Bearer real-server-token" }),
+      ).toBe(400);
+    } finally {
+      await close();
+    }
   });
 });

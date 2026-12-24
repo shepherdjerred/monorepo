@@ -57,6 +57,22 @@ test("an activated service renders its workload with a valid Postgres database n
   expect(JSON.stringify(deployment)).toContain(
     "test-engine-postgresql:5432/test_engine_db",
   );
+  // Readiness checks the database; liveness and startup never do.
+  expect(deployment).toMatchObject({
+    spec: {
+      template: {
+        spec: {
+          containers: [
+            {
+              readinessProbe: { httpGet: { path: "/readyz" } },
+              livenessProbe: { httpGet: { path: "/healthz" } },
+              startupProbe: { httpGet: { path: "/healthz" } },
+            },
+          ],
+        },
+      },
+    },
+  });
   const appNetpol = rendered.find(
     (manifest) =>
       manifest.kind === "NetworkPolicy" &&

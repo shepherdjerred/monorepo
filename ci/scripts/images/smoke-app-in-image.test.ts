@@ -33,11 +33,12 @@ test("alert-dashboard in-image smoke env satisfies the Hub config contract", () 
 
 test("test-engine in-image smoke env satisfies the production bootstrap contract", () => {
   const { env } = imageSmokeCommand("test-engine");
-  // Production test-engine exits without DATABASE_URL, so the smoke hands it an
-  // unreachable PostgreSQL URL and probes /healthz only.
-  expect(loadTestEngineBootstrap(env).DATABASE_URL).toMatch(
-    /^postgres(?:ql)?:\/\//u,
-  );
+  // Production test-engine exits without DATABASE_URL or an ingest token, so the
+  // smoke hands it an unreachable PostgreSQL URL and a dummy token, and probes
+  // /healthz only.
+  const bootstrap = loadTestEngineBootstrap(env);
+  expect(bootstrap.DATABASE_URL).toMatch(/^postgres(?:ql)?:\/\//u);
+  expect(bootstrap.TEST_ENGINE_INGEST_TOKEN).not.toBe("");
 });
 
 test("analytics in-image smoke env satisfies the production bootstrap contract", () => {

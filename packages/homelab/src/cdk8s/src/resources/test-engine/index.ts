@@ -50,7 +50,9 @@ export function createTestEngineDeployment(
     port: TEST_ENGINE_PORT,
     probes: {
       live: "/healthz",
-      ready: "/healthz",
+      // `/readyz` pings PostgreSQL. Liveness must not, or a database outage
+      // would restart the pod.
+      ready: "/readyz",
       startup: { failureThreshold: 18 },
     },
     deployment: {

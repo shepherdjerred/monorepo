@@ -4,7 +4,10 @@ import { Prisma } from "#generated/prisma/client.ts";
 import { createPrismaClient } from "./db.ts";
 import { buildSampleEvalRuns } from "./fixtures-rich.ts";
 import { buildSampleRuns } from "./fixtures.ts";
-import { DEFAULT_MAX_CONCURRENT_INGESTS } from "./ingest.ts";
+import {
+  DEFAULT_MAX_CONCURRENT_INGESTS,
+  MAX_INGEST_BODY_BYTES,
+} from "./ingest.ts";
 import { InMemoryTestEngineRepository } from "./repository-memory.ts";
 import { ingestRunInPrisma } from "./repository-prisma-ingest.ts";
 import { createApp } from "./server.ts";
@@ -59,6 +62,7 @@ describe("test-engine ingest concurrency guard and transient error mapping", () 
     const app = createApp({
       repository,
       ready: alwaysReady,
+      ingestToken: undefined,
       maxConcurrentIngests: 2,
     });
 
@@ -126,6 +130,7 @@ describe("test-engine ingest concurrency guard and transient error mapping", () 
     const app = createApp({
       repository,
       ready: alwaysReady,
+      ingestToken: undefined,
       maxConcurrentIngests: 1,
     });
 
@@ -167,7 +172,11 @@ describe("test-engine ingest concurrency guard and transient error mapping", () 
         vi.spyOn(repository, "ingestRun").mockRejectedValue(transientError);
         vi.spyOn(repository, "ingestEval").mockRejectedValue(transientError);
 
-        const app = createApp({ repository, ready: alwaysReady });
+        const app = createApp({
+          repository,
+          ready: alwaysReady,
+          ingestToken: undefined,
+        });
 
         const runRes = await app.request("/api/ingest/run", {
           method: "POST",
@@ -202,6 +211,114 @@ describe("test-engine ingest concurrency guard and transient error mapping", () 
     } finally {
       warnSpy.mockRestore();
     }
+  });
+});
+
+function guardedApp(ingestToken = "guard-token") {
+  return createApp({
+    repository: new InMemoryTestEngineRepository(() => fixedNow),
+    ready: alwaysReady,
+    ingestToken,
+  });
+}
+
+/** One mebibyte past the limit, sent without a Content-Length. */
+function oversizedStream(onPull?: () => void) {
+  const chunk = new Uint8Array(1024 * 1024);
+  let remaining = MAX_INGEST_BODY_BYTES / chunk.length + 1;
+  return new ReadableStream<Uint8Array>(
+    {
+      pull(controller) {
+        onPull?.();
+        controller.enqueue(chunk);
+        remaining -= 1;
+        if (remaining === 0) controller.close();
+      },
+    },
+    { highWaterMark: 0 },
+  );
+}
+
+describe("ingest guards", () => {
+  const INGEST_PATHS = ["/api/ingest/run", "/api/ingest/eval"] as const;
+  const authorized = {
+    "Content-Type": "application/json",
+    Authorization: "Bearer guard-token",
+  };
+
+  test.each(INGEST_PATHS)(
+    "%s answers 413 to a declared or streamed oversized body",
+    async (path) => {
+      const app = guardedApp();
+      const declared = await app.request(path, {
+        method: "POST",
+        headers: {
+          ...authorized,
+          "Content-Length": String(MAX_INGEST_BODY_BYTES + 1),
+        },
+        body: "{}",
+      });
+      const streamed = await app.request(path, {
+        method: "POST",
+        headers: authorized,
+        body: oversizedStream(),
+      });
+      for (const response of [declared, streamed]) {
+        expect(response.status).toBe(413);
+        expect(await response.json()).toEqual({
+          error: "Ingest payload exceeds the 67108864-byte limit",
+          maxBytes: MAX_INGEST_BODY_BYTES,
+        });
+      }
+    },
+  );
+
+  test.each(INGEST_PATHS)(
+    "%s rejects an unauthorized caller without reading the body",
+    async (path) => {
+      let pulls = 0;
+      const response = await guardedApp().request(path, {
+        method: "POST",
+        body: oversizedStream(() => {
+          pulls += 1;
+        }),
+      });
+      expect(response.status).toBe(401);
+      expect(pulls).toBe(0);
+    },
+  );
+
+  test("an empty configured token rejects every caller", async () => {
+    const response = await guardedApp("").request("/api/ingest/run", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " },
+      body: "{}",
+    });
+    expect(response.status).toBe(401);
+  });
+
+  test("accepts a payload the size of the largest real run", async () => {
+    const [sample] = buildSampleRuns(fixedNow);
+    const template = sample?.testCases[0];
+    if (sample === undefined || template === undefined) {
+      throw new Error("Expected a sample run payload with a test case");
+    }
+    // Pipeline 29936: 53,213 cases, 15,369,581 bytes.
+    const body = JSON.stringify({
+      ...sample,
+      testCases: Array.from({ length: 53_213 }, (_, index) => ({
+        ...template,
+        caseName: `case ${String(index)} `.padEnd(130, "x"),
+      })),
+    });
+    expect(body.length).toBeGreaterThan(15_369_581);
+    const response = await guardedApp().request("/api/ingest/run", {
+      method: "POST",
+      headers: authorized,
+      body,
+    });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ testCasesIngested: 53_213 });
   });
 });
 

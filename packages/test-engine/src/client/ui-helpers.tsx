@@ -1,4 +1,5 @@
 import {
+  State,
   Tabs,
   formatDuration,
   type Severity,
@@ -12,6 +13,57 @@ import type {
   TriggerKind,
   WindowDays,
 } from "@shepherdjerred/test-engine/shared/ingest-schema.ts";
+
+/**
+ * What a table without rows says for its query's state. The table stays
+ * mounted in every state, so its filters never disappear.
+ */
+export function emptyTableMessage(
+  query: { readonly isPending: boolean; readonly isError: boolean },
+  noun: string,
+  empty: string,
+): string {
+  if (query.isPending) return `Loading ${noun}…`;
+  return query.isError ? `Could not load ${noun}.` : empty;
+}
+
+/**
+ * Notices above a query-backed table: a failed request as an alert, and the
+ * loading and empty messages in a visually hidden live region, because a
+ * changed table cell is not announced. The region stays mounted so its text
+ * changes are read out; the table's toolbar announces the row count itself.
+ */
+export function TableQueryNotices({
+  query,
+  noun,
+  empty,
+  rowCount,
+}: {
+  readonly query: {
+    readonly isPending: boolean;
+    readonly isError: boolean;
+    readonly error: { readonly message: string } | null;
+  };
+  readonly noun: string;
+  readonly empty: string;
+  readonly rowCount: number;
+}): React.JSX.Element {
+  return (
+    <>
+      <span className="ui-sr-only" role="status">
+        {query.isError || rowCount > 0
+          ? ""
+          : emptyTableMessage(query, noun, empty)}
+      </span>
+      {query.error === null ? null : (
+        <State kind="error">
+          Failed to load {noun}: {query.error.message}
+          {rowCount > 0 ? ". Showing the last loaded results." : ""}
+        </State>
+      )}
+    </>
+  );
+}
 
 export const WINDOW_OPTIONS: readonly {
   readonly value: string;

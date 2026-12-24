@@ -9,7 +9,11 @@ import {
 import type { Hono } from "hono";
 import type { TestEngineBootstrap } from "./config.ts";
 import { createPrismaClient } from "./db.ts";
-import { createIngestEvalHandler, createIngestRunHandler } from "./ingest.ts";
+import {
+  createIngestEvalHandler,
+  createIngestGuards,
+  createIngestRunHandler,
+} from "./ingest.ts";
 import { PrismaTestEngineRepository } from "./repository-prisma.ts";
 import type { TestEngineRepository } from "./repository.ts";
 import { appRouter } from "./router.ts";
@@ -21,8 +25,13 @@ export type AppOptions = {
   readonly repository: TestEngineRepository;
   /** `/readyz` answers 200 only while this resolves true (the database ping). */
   readonly ready: () => Promise<boolean>;
-  /** Optional Bearer token required by `POST /api/ingest/run` and `POST /api/ingest/eval`. */
-  readonly ingestToken?: string | undefined;
+  /**
+   * Bearer token every `/api/ingest/*` request must carry. `startServer`
+   * always passes one. An explicit `undefined` accepts unauthenticated ingest
+   * and is only for the in-memory fixture server and tests; the property is
+   * required so dropping the wiring fails to compile.
+   */
+  readonly ingestToken: string | undefined;
   /** Optional runtime gate controlling ingest endpoints. */
   readonly ingestEnabled?: () => Promise<boolean>;
   /** Maximum concurrent `POST /api/ingest/run` operations; defaults to 4. */
@@ -76,18 +85,15 @@ export function createTestEngineServer({
         }
         return next();
       });
+      app.use("/api/ingest/*", ...createIngestGuards(ingestToken));
       app.post(
         "/api/ingest/run",
         createIngestRunHandler({
           repository,
-          ingestToken,
           maxConcurrentIngests,
         }),
       );
-      app.post(
-        "/api/ingest/eval",
-        createIngestEvalHandler({ repository, ingestToken }),
-      );
+      app.post("/api/ingest/eval", createIngestEvalHandler({ repository }));
     },
   });
 }

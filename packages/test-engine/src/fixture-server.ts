@@ -19,6 +19,8 @@ const app = createApp({
   clientRoot: "./dist/client",
   repository,
   ready: () => Promise.resolve(true),
+  // In memory, on loopback: ingest needs no token here.
+  ingestToken: undefined,
 });
 // Before listening, so the line is there once the port answers.
 process.stdout.write(`${JSON.stringify({ fixtureRunIds: runIds })}\n`);
