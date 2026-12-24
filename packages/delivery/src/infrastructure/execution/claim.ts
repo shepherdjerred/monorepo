@@ -34,7 +34,7 @@ import {
 import { requireDispatchBarrier } from "#infrastructure/execution/dispatch-barrier.ts";
 import { requireNoContentBarrier } from "#infrastructure/content-recovery/ownership.ts";
 import { releaseTerminalOwnership } from "#infrastructure/terminal-ownership.ts";
-import { staleSource } from "#infrastructure/selection/selection.ts";
+import { staleSource } from "#infrastructure/selection/promotion-source.ts";
 import {
   expireApproval,
   leaseExpiry,
@@ -51,11 +51,12 @@ type ClaimInput = {
   executor: ExecutorIdentity | undefined;
   owned: { leaseExpiresAt: Date } & Partial<ExecutorIdentity>;
   concurrency: number;
+  provesSourceAcceptance: boolean;
 };
 
 /**
  * A request whose binding generation moved, or whose promotion source no
- * longer holds its set, fails before any effect (E2, H2, M2).
+ * longer vouches for its set, fails before any effect (E2, H2, M2).
  */
 async function rejectStale(
   tx: Transaction,
@@ -116,8 +117,9 @@ async function admitQueued(
   const env = await environment(tx, row.environmentId);
   if (env.generation !== row.expectedGeneration) return rejectStale(tx, input);
   // A promote or an eligible deploy still takes its source's current,
-  // settled acceptance when it is admitted, not only when requested (M2).
-  const stale = await staleSource(tx, row, env);
+  // settled acceptance when it is admitted, not only when requested; an
+  // approved promote also outlives a source that only moved forward (M2).
+  const stale = await staleSource(tx, row, env, input);
   if (stale !== null) return rejectStale(tx, input, stale);
   if (env.activeDeploymentId !== null)
     throw new DeliveryError("BUSY", "Environment has an active deployment");
@@ -257,9 +259,10 @@ export async function claim(
     actor: Principal,
     claimProof?: AnyWorkerRetirementClaim,
     executor?: ExecutorIdentity,
+    capabilities?: { provesSourceAcceptance: boolean },
   ]
 ) {
-  const [deploymentId, actor, claimProof, executor] = args;
+  const [deploymentId, actor, claimProof, executor, capabilities] = args;
   const [leaseSeconds, concurrency] = await Promise.all([
     this.policy.leaseSeconds(),
     this.policy.executorConcurrency(),
@@ -271,6 +274,7 @@ export async function claim(
     executor,
     owned: { leaseExpiresAt: leaseExpiry(leaseSeconds), ...executor },
     concurrency,
+    provesSourceAcceptance: capabilities?.provesSourceAcceptance ?? false,
   };
   const admission = await this.database.$transaction((tx) =>
     admitClaim.call(this, tx, input),

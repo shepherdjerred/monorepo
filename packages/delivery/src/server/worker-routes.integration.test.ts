@@ -9,6 +9,10 @@ import {
   testOperator,
 } from "#testing/seed.ts";
 import { deliveryOperationId } from "#shared/operation-id.ts";
+import {
+  EXECUTOR_CAPABILITIES_HEADER,
+  PROVES_SOURCE_ACCEPTANCE,
+} from "#shared/model/record-contract.ts";
 
 const context = useDeliveryFixture();
 let workers: Awaited<ReturnType<typeof workerFixture>>;
@@ -515,6 +519,52 @@ test.each(["advanced", "refused", "recovery-required"] as const)(
     }
   },
 );
+
+test("an approved Scout promotion outlives beta's next worker wave only for an executor that proves the recorded acceptance (M2)", async () => {
+  const { beta, prodRollout, workerB } = await scoutWorkerPromotion();
+  const next = await beta.requestedFrozenRelease(3);
+  await context.delivery.claim(next.deployment.id, testExecutor);
+  await context.delivery.finish(
+    next.deployment.id,
+    {
+      status: "succeeded",
+      message: "Accepted the next beta worker wave",
+      observedRevisionId: next.versionSet.id,
+      recoveryRequired: false,
+      evidence: [
+        { kind: "reconciliation", summary: "Beta selection applied" },
+        { kind: "acceptance", summary: "Beta worker accepted" },
+      ],
+    },
+    testExecutor,
+  );
+  const response = await app.request(
+    `/api/v1/deployments/${prodRollout.id}/claim`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer fixture-executor",
+        "Content-Type": "application/json",
+        [EXECUTOR_CAPABILITIES_HEADER]: PROVES_SOURCE_ACCEPTANCE,
+      },
+      body: "{}",
+    },
+  );
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({
+    deployment: { status: "running" },
+    promotedAcceptanceId: workerB.introducedByDeploymentId,
+  });
+});
+
+test("a watched beta still retires a drained host (D3)", async () => {
+  const promotion = await scoutWorkerPromotion();
+  await context.cluster.database.deployment.update({
+    where: { id: promotion.workerB.introducedByDeploymentId },
+    data: { monitorState: "watching", monitorSettledAt: null },
+  });
+  await claimScoutBetaRetirement(promotion);
+});
 
 test("a claimed same-set beta host retirement leaves Scout prod eligible", async () => {
   const promotion = await scoutWorkerPromotion();

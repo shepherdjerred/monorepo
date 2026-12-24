@@ -81,6 +81,7 @@ export type DatabaseMetricsSnapshot = {
   readonly monitors: readonly {
     readonly environment: string;
     readonly state: z.infer<typeof MonitorStateSchema>;
+    readonly promotionSource: boolean;
   }[];
   readonly recoveries: z.infer<typeof RecoveryRequiredSchema>;
   readonly waits: z.infer<typeof EnvironmentValueSchema>;
@@ -208,6 +209,39 @@ function staleOwnershipReleased(database: MetricsDatabase) {
   `;
 }
 
+/**
+ * One state per environment with an accepted selection. Another active
+ * environment promoting from it is what holds its automatic releases while it
+ * is watched (D3).
+ */
+function monitorStates(
+  environments: readonly {
+    id: string;
+    lifecycle: string;
+    promotionSourceEnvironmentId: string | null;
+    acceptedDeployment: { monitorState: string | null } | null;
+  }[],
+) {
+  const sources = new Set(
+    environments
+      .filter((row) => row.lifecycle === "active")
+      .map((row) => row.promotionSourceEnvironmentId),
+  );
+  return environments.flatMap((row) =>
+    row.acceptedDeployment === null
+      ? []
+      : [
+          {
+            environment: row.id,
+            state: MonitorStateSchema.parse(
+              row.acceptedDeployment.monitorState,
+            ),
+            promotionSource: sources.has(row.id),
+          },
+        ],
+  );
+}
+
 export async function readDatabaseMetrics(
   database: MetricsDatabase,
 ): Promise<DatabaseMetricsSnapshot> {
@@ -244,11 +278,18 @@ export async function readDatabaseMetrics(
         (SELECT count(*)::float8 FROM "RecoveryIntent" WHERE status = 'pending' OR
            (barrier IS NOT NULL AND "barrierRestoredAt" IS NULL)) AS "recoveriesPending"
     `,
-    // One series per environment with an accepted selection (4.19).
+    // Accepted selections (4.19), and the edges that make one a promotion source.
     database.environment.findMany({
-      where: { acceptedDeploymentId: { not: null } },
+      where: {
+        OR: [
+          { acceptedDeploymentId: { not: null } },
+          { promotionSourceEnvironmentId: { not: null } },
+        ],
+      },
       select: {
         id: true,
+        lifecycle: true,
+        promotionSourceEnvironmentId: true,
         acceptedDeployment: { select: { monitorState: true } },
       },
       orderBy: { id: "asc" },
@@ -283,10 +324,7 @@ export async function readDatabaseMetrics(
       count: row._count._all,
     })),
     state,
-    monitors: monitors.map((row) => ({
-      environment: row.id,
-      state: MonitorStateSchema.parse(row.acceptedDeployment?.monitorState),
-    })),
+    monitors: monitorStates(monitors),
     recoveries: RecoveryRequiredSchema.parse(recoveries),
     waits: EnvironmentValueSchema.parse(waits),
     supersessions: EnvironmentValueSchema.parse(supersessions),

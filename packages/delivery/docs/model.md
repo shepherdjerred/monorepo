@@ -563,6 +563,21 @@ which releases them (D11).
   retirement never starves releases. Supersession and the replacement request commit together.
   The superseded retirement can be proposed again with fresh proof after a
   different set revision is accepted.
+  An environment that is another active environment's promotion source
+  requests no automatic `deploy` or `rebind` while its accepted selection is
+  `watching`, so the selection can settle and be offered downstream (W3)
+  before a newer one replaces it. When the watch ends it takes only the
+  newest eligible selection. No deployment exists meanwhile; the dispatch
+  tick reports the environment as skipped with this reason. An operator's
+  request, a rollback, a monitor's rollback (W2) and a host retirement are
+  never held, and an environment with no monitor, or that nothing promotes
+  from, is not affected. The hold has no time limit, because a watch has none
+  (W4): an operator's own request ends it, and the
+  `DeliveryPromotionSourceHeld` alert reports a source watched for six hours.
+  An undecided automatic promotion is superseded only once its source's newer
+  acceptance is itself settled, as long as M2 would still admit it. One
+  environment has at most one queued or undecided request, so a granted
+  promotion finishes before a newer one is offered.
 - D4. Cancellation is a request to stop at a safe boundary, never an
   assertion that effects were undone.
 - D5. An ambiguous external effect ends in `recovery-required`. Only an
@@ -725,7 +740,19 @@ edges, with automatic flags and approval policy.
 - M1. The tree is derived; it is not stored as its own object.
 - M2. A `promote` deployment requires its selected set revision to be
   accepted in the source environment, with that environment's monitor
-  `settled` (W3), at admission time, and rechecks on retry.
+  `settled` (W3), at admission time, and rechecks on retry. A promotion whose
+  approval was granted stays admissible after the source accepts another set
+  revision, if the source only moved forward from the approved one: the
+  source environment itself accepted it, that acceptance's monitor settled or
+  was unmonitored, no acceptance of it there ever alarmed, and every later
+  acceptance there is of a higher set revision. A rollback past it refuses it
+  for good, even after the source moves forward again. It is also refused when
+  its environment already accepts a higher set revision, and when the
+  promotion-source edge changed. The binding generation (E2) alone does not
+  exclude the former: a source that had rolled back offers a lower set
+  revision than its dependent runs. A worker rollout admitted this way proves
+  the source's recorded acceptance of the exact image instead of its live
+  routing, and only an executor that declares it can do so is given the claim.
 - M3. Related worker rollouts claim one at a time across each promotion-source
   edge. A queued worker rollout waits while a rollout on the other end of the
   edge is running or holds recovery ownership, even if the catalog has since
@@ -811,8 +838,11 @@ no counted alarm; `alarmed` when a counted alarm fired while watching.
   deployment that started the watch (W1); one already active before the
   claim is recorded as pre-existing evidence and neither rolls back nor
   blocks settlement.
-- W3. `promote` out of an environment requires its current selection to be
-  `settled`.
+- W3. A `promote` out of an environment is requested only for its current
+  selection, and only once that is `settled`. After approval, M2 decides
+  whether a selection the environment has since replaced is still admitted.
+  Automatic selection does not replace a selection that is still `watching`
+  in a promotion source (D3).
 - W4. Thresholds are evidence counts. Where a service has no traffic signal,
   the recipe declares an active probe or synthetic transaction and counts
   its successful cycles. There is no elapsed-time threshold.
@@ -927,7 +957,8 @@ rolls back to the last settled selection without an operator. Served Discord
 interactions are not evidence: beta can go a week without one, so a Discord
 threshold would never settle and would block every promotion. Scout beta
 declares the same monitor with policy `hold`, and prod promotes only from a
-settled beta.
+settled beta. While beta watches, newer automatic releases of beta wait, and
+the newest one follows when the watch ends (D3).
 
 **Rollback.** An operator asks for candidates; the API returns previously
 accepted selections of that environment minus those excluded by D9, each with

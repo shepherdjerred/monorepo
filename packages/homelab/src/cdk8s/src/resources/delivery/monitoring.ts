@@ -13,6 +13,8 @@ const expr = (expression: string) =>
 const DELIVERY_TARGET = 'namespace="delivery",service="delivery"';
 const STALLED_DISPATCH_RUNBOOK =
   "https://github.com/shepherdjerred/monorepo/blob/main/packages/docs/wiki/src/content/docs/how-to/cut-a-homelab-release.md#respond-to-a-stalled-delivery-dispatch";
+const PROMOTION_RUNBOOK =
+  "https://github.com/shepherdjerred/monorepo/blob/main/packages/docs/wiki/src/content/docs/how-to/cut-a-homelab-release.md#promote-from-beta-or-a-qualification-environment";
 
 /**
  * A queued deployment that has waited this long has outwaited any single
@@ -50,7 +52,36 @@ const DELIVERY_MONITOR_ALARMED = {
   },
 };
 
-/** The Delivery control plane's alerts; the monitor alarm loads with transition rendering. */
+/** Scout beta's watches settled within 37 minutes; hours mean missing evidence. */
+export const DELIVERY_SOURCE_WATCH_HOURS = 6;
+
+/**
+ * A promotion source takes no newer automatic release while its accepted one
+ * is watched (D3), and a watch has no time limit (W4). Only sources count:
+ * elsewhere a newer release replaces a watched one, so successive watches
+ * would look like a single long one. The ten-minute lookback keeps a Delivery
+ * restart from starting the wait again, and any other state seen in it ends
+ * the wait, so two watches separated by a settled one never add up.
+ */
+const DELIVERY_PROMOTION_SOURCE_HELD = {
+  alert: "DeliveryPromotionSourceHeld",
+  expr: expr(
+    `max by (environment) (last_over_time(delivery_monitor_state{${DELIVERY_TARGET},promotion_source="true",state="watching"}[10m])) > 0 unless on (environment) max by (environment) (last_over_time(delivery_monitor_state{${DELIVERY_TARGET},state!="watching"}[10m]))`,
+  ),
+  for: `${String(DELIVERY_SOURCE_WATCH_HOURS)}h`,
+  labels: { severity: "warning" },
+  annotations: {
+    summary: escapePrometheusTemplate(
+      `{{ $labels.environment }} has held its automatic releases for over ${String(DELIVERY_SOURCE_WATCH_HOURS)} hours`,
+    ),
+    message: escapePrometheusTemplate(
+      "Delivery's monitor for {{ $labels.environment }} has been watching without settling or alarming, so newer automatic releases there are waiting (D3) and nothing new is offered to the environments that promote from it. Run `toolkit deploy monitor {{ $labels.environment }} --json` to see which evidence is missing; too little traffic or a failing Prometheus query both keep it watching. An operator can start a newer release there now; operator requests are not held.",
+    ),
+    runbook_url: PROMOTION_RUNBOOK,
+  },
+};
+
+/** The Delivery control plane's alerts; the monitor alerts load with transition rendering. */
 export function deliveryAlertRules(transition: boolean) {
   return [
     {
@@ -195,7 +226,9 @@ export function deliveryAlertRules(transition: boolean) {
         runbook_url: STALLED_DISPATCH_RUNBOOK,
       },
     },
-    ...(transition ? [DELIVERY_MONITOR_ALARMED] : []),
+    ...(transition
+      ? [DELIVERY_MONITOR_ALARMED, DELIVERY_PROMOTION_SOURCE_HELD]
+      : []),
   ];
 }
 

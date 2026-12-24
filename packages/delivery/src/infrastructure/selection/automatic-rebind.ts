@@ -6,6 +6,7 @@ import { version } from "#infrastructure/delivery-data.ts";
 import { fingerprint } from "#infrastructure/delivery-records.ts";
 import type { DeliveryContext } from "#infrastructure/delivery-context.ts";
 import { rebindEligibility } from "./selection.ts";
+import { requireWatchFinished } from "./source-acceptance.ts";
 import {
   lastTerminalId,
   submitAutomatic,
@@ -185,6 +186,7 @@ export async function reconcileAutomaticRebind(
       "CONFLICT",
       `awaiting_complete_artifacts: ${reasons.join("; ")}`,
     );
+  await requireWatchFinished(this.database, row);
   return (await automaticRebindBlocked.call(
     this,
     { row, accepted, versionSetId, last },

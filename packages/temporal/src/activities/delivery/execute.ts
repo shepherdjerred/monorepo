@@ -6,7 +6,11 @@ import {
   type DeploymentDetail,
   type EvidenceInput,
 } from "@shepherdjerred/delivery/contract";
-import { stepApplicationOf } from "@shepherdjerred/delivery/model-contract";
+import {
+  EXECUTOR_CAPABILITIES_HEADER,
+  PROVES_SOURCE_ACCEPTANCE,
+  stepApplicationOf,
+} from "@shepherdjerred/delivery/model-contract";
 import { z } from "zod";
 import { deliveryRequest } from "#lib/delivery/client.ts";
 import { getArgoApplication } from "#lib/delivery/argo-client.ts";
@@ -136,10 +140,15 @@ export async function prepareDelivery(id: string) {
   try {
     // The executor names itself on claim so ownership is never transferred
     // silently (D7); specialized proofs ride in the same body.
-    await deliveryRequest(`${path(id)}/claim`, DeploymentDetailSchema, {
-      ...(await workerRetirementClaim(current)),
-      executor: executorIdentity(),
-    });
+    await deliveryRequest(
+      `${path(id)}/claim`,
+      DeploymentDetailSchema,
+      {
+        ...(await workerRetirementClaim(current)),
+        executor: executorIdentity(),
+      },
+      { [EXECUTOR_CAPABILITIES_HEADER]: PROVES_SOURCE_ACCEPTANCE },
+    );
   } catch (error) {
     if (
       error instanceof ApplicationFailure &&

@@ -5,7 +5,7 @@ import {
   type Transaction,
 } from "#infrastructure/delivery-data.ts";
 import { PLATFORM_LOCK } from "#infrastructure/delivery-records.ts";
-import { staleSource } from "#infrastructure/selection/selection.ts";
+import { staleSource } from "#infrastructure/selection/promotion-source.ts";
 import { AWAITING_EXTERNAL_CONDITION } from "#infrastructure/selection/external-condition.ts";
 import { AWAITING_HUMAN_GATE } from "#infrastructure/selection/views.ts";
 import {
@@ -66,7 +66,10 @@ async function candidateEnvironment(
   return env.lifecycle === "active" &&
     env.activeDeploymentId === null &&
     env.generation === candidate.expectedGeneration &&
-    (await staleSource(tx, candidate, env)) === null
+    // The candidate's own claim decides again for the executor that makes it.
+    (await staleSource(tx, candidate, env, {
+      provesSourceAcceptance: true,
+    })) === null
     ? env
     : null;
 }

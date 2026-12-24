@@ -164,16 +164,22 @@ const connection = {
   address: "temporal-temporal-server-service.temporal.svc.cluster.local:7233",
 };
 
+/** An earlier acceptance a rollout rests on, as Delivery records it. */
+async function accepted(id: string) {
+  return await deliveryRequest(
+    `deployments/${encodeURIComponent(id)}`,
+    DeploymentDetailSchema,
+  );
+}
+
 async function routingInput(detail: DeploymentDetail) {
   const restoredId = detail.deployment.restoredDeploymentId;
-  const restored =
-    restoredId === null
-      ? null
-      : await deliveryRequest(
-          `deployments/${encodeURIComponent(restoredId)}`,
-          DeploymentDetailSchema,
-        );
-  return workerRoutingInput(detail, restored);
+  const promotedId = detail.promotedAcceptanceId;
+  return workerRoutingInput(
+    detail,
+    restoredId === null ? null : await accepted(restoredId),
+    promotedId === null ? undefined : await accepted(promotedId),
+  );
 }
 
 async function readCentralControlPlaneResources(

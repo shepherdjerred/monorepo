@@ -10,6 +10,10 @@ import {
 } from "#shared/contract.ts";
 import { requireScope } from "#infrastructure/auth.ts";
 import type { Delivery } from "#infrastructure/delivery.ts";
+import {
+  EXECUTOR_CAPABILITIES_HEADER,
+  PROVES_SOURCE_ACCEPTANCE,
+} from "#shared/model/record-contract.ts";
 import { AttestationRequestSchema } from "#shared/model/route-contract.ts";
 
 /** The executor names itself on claim and lease renewal so ownership is never transferred silently (model D7). */
@@ -30,6 +34,7 @@ export function createClaimHandlers(
       principal: Principal,
       id: string,
       readBody: () => Promise<unknown>,
+      capabilities?: string,
     ) {
       requireScope(principal, "execute");
       const detail = await delivery.detail(id);
@@ -50,6 +55,11 @@ export function createClaimHandlers(
         principal,
         retirement.success ? retirement.data : undefined,
         executor,
+        {
+          provesSourceAcceptance: (capabilities ?? "")
+            .split(",")
+            .some((entry) => entry.trim() === PROVES_SOURCE_ACCEPTANCE),
+        },
       );
     },
     async handoff(
@@ -101,10 +111,15 @@ export function registerClaimRoute(
 ) {
   app.post("/api/v1/deployments/:id/claim", async (c) =>
     c.json(
-      await handlers.claim(c.get("principal"), c.req.param("id"), async () => {
-        const raw = await c.req.text();
-        return raw.trim() === "" ? {} : (JSON.parse(raw) as unknown);
-      }),
+      await handlers.claim(
+        c.get("principal"),
+        c.req.param("id"),
+        async () => {
+          const raw = await c.req.text();
+          return raw.trim() === "" ? {} : (JSON.parse(raw) as unknown);
+        },
+        c.req.header(EXECUTOR_CAPABILITIES_HEADER),
+      ),
     ),
   );
   app.post("/api/v1/deployments/:id/handoff", async (c) =>

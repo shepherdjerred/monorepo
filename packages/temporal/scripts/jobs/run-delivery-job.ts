@@ -235,7 +235,11 @@ async function main() {
             input.detail,
             input.connection,
             command,
-            { candidate, restored: input.restored },
+            {
+              candidate,
+              restored: input.restored,
+              promoted: input.promoted,
+            },
           ),
       );
       break;

@@ -14,7 +14,7 @@ import {
   required,
   wire,
 } from "#infrastructure/delivery-records.ts";
-import { ACCEPTING_KINDS } from "#infrastructure/selection/accepting-kinds.ts";
+import { ACCEPTING_KINDS } from "#infrastructure/selection/source-acceptance.ts";
 import { rollbackCandidates } from "#infrastructure/selection/candidates.ts";
 
 type Row = {

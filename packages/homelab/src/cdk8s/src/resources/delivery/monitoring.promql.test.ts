@@ -17,6 +17,7 @@ const ALERTS = new Set([
   "DeliveryPlatformLockStranded",
   "DeliveryContentBarrierStuck",
   "DeliveryStaleOwnershipReleased",
+  "DeliveryPromotionSourceHeld",
 ]);
 
 /** Undo the Helm escaping so Prometheus sees the templates the cluster renders. */
@@ -122,6 +123,64 @@ const stuckBarrier = (environment: string, intentStatus: string) => ({
     intent_status: intentStatus,
   },
 });
+
+const monitorState = (
+  environment: string,
+  state: string,
+  values: string,
+  { source = true, pod = "delivery-1" } = {},
+) => ({
+  series: `delivery_monitor_state{${target},pod="${pod}",environment="${environment}",state="${state}",promotion_source="${String(source)}"}`,
+  values,
+});
+
+const sourceHeldAt = (evalTime: string, environments: string[]) => ({
+  alertname: "DeliveryPromotionSourceHeld",
+  eval_time: evalTime,
+  exp_alerts: environments.map((environment) => stalled(environment)),
+});
+
+function promotionSourceHeldPromtoolCases() {
+  return [
+    {
+      name: "only a promotion source watched for six hours alerts, until it settles",
+      interval: "1m",
+      input_series: [
+        monitorState("held/beta", "watching", "1x380 stale"),
+        monitorState("held/beta", "settled", "_x381 1x30"),
+        monitorState("plain/prod", "watching", "1x500", { source: false }),
+      ],
+      alert_rule_test: [
+        sourceHeldAt("5h58m", []),
+        sourceHeldAt("6h1m", ["held/beta"]),
+        sourceHeldAt("6h25m", []),
+      ],
+    },
+    {
+      name: "a Delivery restart does not start the wait again",
+      interval: "1m",
+      input_series: [
+        monitorState("held/beta", "watching", "1x180 stale"),
+        monitorState("held/beta", "watching", "_x186 1x300", {
+          pod: "delivery-2",
+        }),
+      ],
+      alert_rule_test: [sourceHeldAt("6h1m", ["held/beta"])],
+    },
+    {
+      name: "two watches with a settled one between them do not add up",
+      interval: "1m",
+      input_series: [
+        monitorState("busy/beta", "watching", "1x180 stale _x3 1x400"),
+        monitorState("busy/beta", "settled", "_x181 1x2 stale"),
+      ],
+      alert_rule_test: [
+        sourceHeldAt("6h5m", []),
+        sourceHeldAt("9h30m", ["busy/beta"]),
+      ],
+    },
+  ];
+}
 
 function recoveryIntentsPromtoolCases() {
   return [
@@ -284,6 +343,7 @@ test("stalled-dispatch alerts fire on held targets, queue age and stranded platf
             ],
           },
           ...recoveryIntentsPromtoolCases(),
+          ...promotionSourceHeldPromtoolCases(),
           {
             name: "a settled holder that keeps the platform lock alerts; running, recovering and barrier holders do not",
             interval: "1m",
@@ -461,4 +521,17 @@ test("the stuck content barrier alert names BUSY claims, pending intent lookup a
   expect(rule?.annotations.message).toContain("BUSY");
   expect(rule?.annotations.message).toContain("producerBarrierHeld");
   expect(rule?.annotations.message).toContain("content-delivery-recovery.ts");
+});
+
+test("the held promotion source alert says releases wait and an operator can start one", () => {
+  const rule = deliveryAlertRules(true).find(
+    (candidate) => candidate.alert === "DeliveryPromotionSourceHeld",
+  );
+  expect(rule?.for).toBe("6h");
+  expect(rule?.annotations.message).toContain(
+    "newer automatic releases there are waiting",
+  );
+  expect(rule?.annotations.message).toContain(
+    "An operator can start a newer release there now",
+  );
 });

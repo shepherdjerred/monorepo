@@ -74,3 +74,14 @@ export const DeploymentSchema = z.object({
   startedAt: TimestampSchema.nullable(),
   finishedAt: TimestampSchema.nullable(),
 });
+
+/** What the executor needs beside the deployment's own record, computed on each read. */
+export const executionFacts = {
+  /** The service is self-hosted: its executor hands off after applying (D8). */
+  selfHosted: z.boolean().default(false),
+  /**
+   * The source acceptance a running approved promotion rests on once its
+   * source has moved forward (M2); null while the source still accepts it.
+   */
+  promotedAcceptanceId: IdentifierSchema.nullable().default(null),
+};

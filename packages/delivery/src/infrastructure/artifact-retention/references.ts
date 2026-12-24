@@ -4,7 +4,7 @@ import { DeliveryError } from "#domain/error.ts";
 import type { ArchiveReference } from "#domain/artifact-retention.ts";
 import type { Database } from "#infrastructure/database.ts";
 import type { Transaction } from "#infrastructure/delivery-data.ts";
-import { ACCEPTING_KINDS } from "#infrastructure/selection/accepting-kinds.ts";
+import { ACCEPTING_KINDS } from "#infrastructure/selection/source-acceptance.ts";
 import {
   RETENTION_BUCKET,
   RETENTION_MINIMUM_AGE_DAYS,

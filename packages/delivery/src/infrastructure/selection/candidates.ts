@@ -13,7 +13,7 @@ import {
 } from "#infrastructure/delivery-data.ts";
 import { required, wire } from "#infrastructure/delivery-records.ts";
 import { expiredArchives } from "#infrastructure/artifact-retention/references.ts";
-import { ACCEPTING_KINDS } from "./accepting-kinds.ts";
+import { ACCEPTING_KINDS } from "./source-acceptance.ts";
 import { selectionOf } from "./views.ts";
 
 function compareVersions(left: string, right: string): number {

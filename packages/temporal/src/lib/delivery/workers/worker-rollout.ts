@@ -38,6 +38,8 @@ import {
 } from "./worker-pool.ts";
 import {
   workerAcceptanceMode,
+  type EarlierAcceptance,
+  type WorkerAcceptanceMode,
   type WorkerRoutingSnapshot,
 } from "./worker-acceptance.ts";
 
@@ -171,13 +173,13 @@ async function prepareRoute(
   runners: {
     run: RolloutCommandRunner;
     candidate: RolloutCommandRunner;
-    restored: WorkerRoutingSnapshot | null;
+    acceptance: WorkerAcceptanceMode;
   },
 ): Promise<WorkerRolloutPlan> {
   const { run, candidate } = runners;
   const route = { namespace: options.namespace };
   await runWorkerDeploymentPinnedCanary(options, candidate);
-  if (workerAcceptanceMode(detail, runners.restored) === "prerequisite")
+  if (runners.acceptance === "prerequisite")
     await timedWorkerPhase("acceptance-prerequisite", route, () =>
       requireAcceptancePrerequisite(options, run),
     );
@@ -222,16 +224,13 @@ export async function prepareDeliveryWorkerRollout(
   detail: WorkerRoutingSnapshot,
   connection: DeliveryWorkerConnection,
   run: RolloutCommandRunner,
-  proof?: {
-    candidate: RolloutCommandRunner;
-    restored: WorkerRoutingSnapshot | null;
-  },
+  proof?: { candidate: RolloutCommandRunner } & EarlierAcceptance,
 ): Promise<WorkerRolloutPlan> {
   const options = rolloutOptions(detail, connection);
   const runners = {
     run,
     candidate: proof?.candidate ?? run,
-    restored: proof?.restored ?? null,
+    acceptance: workerAcceptanceMode(detail, proof),
   };
   const routes = workerHostSpecification(options.target).routes.map(
     (route) => ({ ...options, namespace: route.namespace }),
@@ -336,7 +335,7 @@ async function promote(
   options: Options,
   plan: WorkerRolloutPlan,
   runners: { run: RolloutCommandRunner; candidate: RolloutCommandRunner },
-  acceptance: "prerequisite" | "restoration",
+  acceptance: WorkerAcceptanceMode,
 ) {
   const { run, candidate } = runners;
   const before = await routing(options, run);
@@ -361,11 +360,10 @@ async function promote(
 async function stepRoute(
   input: {
     detail: WorkerRoutingSnapshot;
-    restored?: WorkerRoutingSnapshot | null;
     plan: WorkerRolloutPlan;
     action: WorkerRolloutAction;
     connection: DeliveryWorkerConnection;
-  },
+  } & EarlierAcceptance,
   run: RolloutCommandRunner,
   namespace: "prod" | "beta",
   candidate: RolloutCommandRunner,
@@ -376,7 +374,7 @@ async function stepRoute(
   };
   const plan = WorkerRolloutPlanSchema.parse(input.plan);
   requirePlan(input.detail, plan, options);
-  const acceptance = workerAcceptanceMode(input.detail, input.restored ?? null);
+  const acceptance = workerAcceptanceMode(input.detail, input);
   await requireCandidate(options, run);
   switch (input.action) {
     case "promote":

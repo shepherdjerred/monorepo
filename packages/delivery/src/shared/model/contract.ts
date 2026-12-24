@@ -1,3 +1,4 @@
+import * as records from "./record-contract.ts";
 import * as admission from "./admission-contract.ts";
 import * as render from "./application-render.ts";
 import * as stageKeys from "./stage-keys.ts";
@@ -267,3 +268,7 @@ export function helmValues(
 ): ReturnType<typeof render.helmValues> {
   return render.helmValues(...input);
 }
+/** How an executor declares what it can do beyond the identity it names. */
+export const EXECUTOR_CAPABILITIES_HEADER =
+  records.EXECUTOR_CAPABILITIES_HEADER;
+export const PROVES_SOURCE_ACCEPTANCE = records.PROVES_SOURCE_ACCEPTANCE;
