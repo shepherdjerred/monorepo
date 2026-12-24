@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 use Storm\Forum\Service\ErrorBoundary;
@@ -191,18 +192,18 @@ function stormForumDeduplicatedBoundaryIndices(object $db, array $records, int $
         foreach ($spoolIndices as $spoolIdx) {
             $occurredAt = $records[$spoolIdx]['occurred_at'];
             foreach ($xfRows as $xfRow) {
-                $delta = abs($occurredAt - (int)$xfRow['exception_date']);
+                $delta = abs($occurredAt - (int) $xfRow['exception_date']);
                 if ($delta <= 5) {
                     $pairs[] = [
                         'delta' => $delta,
                         'spoolIdx' => $spoolIdx,
-                        'errorId' => (int)$xfRow['error_id'],
+                        'errorId' => (int) $xfRow['error_id'],
                     ];
                 }
             }
         }
-        usort($pairs, static fn(array $a, array $b): int =>
-            [$a['delta'], $a['spoolIdx'], $a['errorId']] <=> [$b['delta'], $b['spoolIdx'], $b['errorId']]);
+        usort($pairs, static fn(array $a, array $b): int
+            => [$a['delta'], $a['spoolIdx'], $a['errorId']] <=> [$b['delta'], $b['spoolIdx'], $b['errorId']]);
         $usedSpool = [];
         $usedXf = [];
         foreach ($pairs as $pair) {
@@ -227,7 +228,7 @@ function stormForumLatestErrors(object $db, string $spoolPath = ErrorBoundary::D
     $records = stormForumReadSpool($spoolPath);
     $last = $records === [] ? null : $records[array_key_last($records)];
     return [
-        'latest' => (int)($latest['error_id'] ?? 0),
+        'latest' => (int) ($latest['error_id'] ?? 0),
         'anchor' => $latest['anchor'] ?? null,
         'boundary_latest' => $last === null ? null : $last['id'],
         'boundary_anchor' => $last === null ? null : stormForumBoundaryAnchor($last),
@@ -255,11 +256,11 @@ function stormForumReportableErrorsBatch(
     foreach ($rows as $row) {
         $xfErrors[] = [
             'source' => 'xf_error_log',
-            'error_id' => (int)$row['error_id'],
-            'exception_date' => (int)$row['exception_date'],
-            'filename' => (string)$row['filename'],
-            'line' => (int)$row['line'],
-            'anchor' => (string)$row['anchor'],
+            'error_id' => (int) $row['error_id'],
+            'exception_date' => (int) $row['exception_date'],
+            'filename' => (string) $row['filename'],
+            'line' => (int) $row['line'],
+            'anchor' => (string) $row['anchor'],
         ];
     }
 
@@ -328,7 +329,7 @@ function stormForumReportableErrorsBatch(
     }
 
     return [
-        'latest' => (int)$db->fetchOne('SELECT COALESCE(MAX(error_id), 0) FROM xf_error_log'),
+        'latest' => (int) $db->fetchOne('SELECT COALESCE(MAX(error_id), 0) FROM xf_error_log'),
         'anchor' => $db->fetchOne("SELECT $anchorSql FROM xf_error_log WHERE error_id = ?", [$afterId]) ?: null,
         'boundary_latest' => $boundaryLatest,
         'boundary_anchor' => $currentBoundaryAnchor,

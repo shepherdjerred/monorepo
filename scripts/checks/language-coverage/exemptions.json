@@ -356,9 +356,6 @@
         "packages/windows-cross-compiler": 4
       }
     },
-    "php|format": {
-      "closes": "D-X: PHP formatter"
-    },
     "php|lint": {
       "closes": "D-X: PHPStan"
     },

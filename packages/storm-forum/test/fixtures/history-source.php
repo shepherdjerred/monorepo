@@ -1,4 +1,5 @@
 <?php
+
 namespace Storm\Forum\Cli\Command;
 
 // Test-only filesystem boundary: run the real command against a revised corpus

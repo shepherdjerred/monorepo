@@ -279,7 +279,8 @@ describe("report mode", () => {
   test("a pair is untooled only when no tool in TOOLS covers it", () => {
     expect(isTooled("sql", "lint")).toBe(false);
     expect(isTooled("yaml", "lint")).toBe(false);
-    expect(isTooled("php", "format")).toBe(false);
+    expect(isTooled("php", "lint")).toBe(false);
+    expect(isTooled("php", "format")).toBe(true);
     expect(isTooled("typescript", "lint")).toBe(true);
     expect(isTooled("toml", "format")).toBe(true);
     expect(isTooled("kotlin", "format")).toBe(true);
@@ -677,6 +678,18 @@ describe("owners", () => {
       ],
     ]),
   };
+
+  test.each([
+    ["bun scripts/php-format.ts --check", ["PHP-CS-Fixer"]],
+    ["bun scripts/php-format.ts", []],
+  ])("%s formats PHP for CI: %j", (command, tools) => {
+    expect(
+      toolsReaching("packages/forum/a.php", "php", "format", {
+        ...context,
+        workspace: () => ({ dir: "packages/forum", commands: [command] }),
+      }),
+    ).toEqual(tools);
+  });
 
   test("maps a file to the tools that reach it", () => {
     expect(

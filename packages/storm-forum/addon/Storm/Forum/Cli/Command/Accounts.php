@@ -1,5 +1,7 @@
 <?php
+
 namespace Storm\Forum\Cli\Command;
+
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
@@ -15,8 +17,13 @@ final class Accounts extends \XF\Cli\Command\AbstractCommand
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         $stage = $input->getOption('stage');
-        if (!in_array($stage, ['beta','prod'], true)) { throw new \RuntimeException('An explicit forum stage is required.'); }
-        if ($stage !== 'prod') { $output->writeln('No production identity migration requested.'); return 0; }
+        if (!in_array($stage, ['beta','prod'], true)) {
+            throw new \RuntimeException('An explicit forum stage is required.');
+        }
+        if ($stage !== 'prod') {
+            $output->writeln('No production identity migration requested.');
+            return 0;
+        }
         $app = \XF::app();
         $users = $app->registry()->get('stormForumHistoricalUsers');
         $entry = $users[1] ?? null; // Original archived RiotShielder identity, not a username guess.
@@ -26,7 +33,8 @@ final class Accounts extends \XF\Cli\Command\AbstractCommand
             throw new \RuntimeException('Production account migration targets do not match the reviewed identities.');
         }
         if ($entry['userId'] === $target->user_id && !empty($entry['claimed'])) {
-            $output->writeln('Historical RiotShielder identity already belongs to jerred.'); return 0;
+            $output->writeln('Historical RiotShielder identity already belongs to jerred.');
+            return 0;
         }
         $source = $app->em()->find('XF:User', $entry['userId']);
         if (!$source || $source->username !== 'RiotShielder' || $source->email !== '' || $source->is_admin || $source->is_moderator
@@ -36,7 +44,9 @@ final class Accounts extends \XF\Cli\Command\AbstractCommand
         \XF::asVisitor($target, function () use ($app, $source, $target) {
             $merger = $app->service('XF:User\Merge');
             $merger->setSource($source)->setTarget($target);
-            if (!$merger->merge()->isCompleted()) { throw new \RuntimeException('Production account merge did not finish.'); }
+            if (!$merger->merge()->isCompleted()) {
+                throw new \RuntimeException('Production account merge did not finish.');
+            }
         });
         $output->writeln('RiotShielder merged into jerred; historical labels and current login retained.');
         return 0;

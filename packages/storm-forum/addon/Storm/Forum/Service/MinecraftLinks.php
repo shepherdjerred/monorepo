@@ -1,4 +1,5 @@
 <?php
+
 namespace Storm\Forum\Service;
 
 if (!class_exists(ErrorBoundary::class)) {
@@ -13,7 +14,8 @@ final class MinecraftLinks extends \XF\Service\AbstractService
     {
         return ErrorBoundary::run(__METHOD__, function () use ($userId): ?array {
             $row = $this->app->db()->fetchRow(
-                'SELECT player_uuid, player_name FROM xf_storm_minecraft_link WHERE user_id = ?', $userId
+                'SELECT player_uuid, player_name FROM xf_storm_minecraft_link WHERE user_id = ?',
+                $userId,
             );
             return $row ? [
                 'uuid' => $row['player_uuid'],
@@ -38,7 +40,7 @@ final class MinecraftLinks extends \XF\Service\AbstractService
                 $db->query(
                     'INSERT INTO xf_storm_minecraft_code (user_id, code_hash, expires_at) VALUES (?, ?, ?)
                      ON DUPLICATE KEY UPDATE code_hash = VALUES(code_hash), expires_at = VALUES(expires_at)',
-                    [$userId, hash('sha256', $code), time() + self::CODE_MINUTES * 60]
+                    [$userId, hash('sha256', $code), time() + self::CODE_MINUTES * 60],
                 );
                 $db->commit();
                 return $code;
@@ -65,7 +67,9 @@ final class MinecraftLinks extends \XF\Service\AbstractService
             $db = $this->app->db();
             $hash = hash('sha256', strtolower($code));
             $userId = $db->fetchOne('SELECT user_id FROM xf_storm_minecraft_code WHERE code_hash = ?', $hash);
-            if (!$userId) { return false; }
+            if (!$userId) {
+                return false;
+            }
 
             $db->beginTransaction();
             try {
@@ -73,7 +77,7 @@ final class MinecraftLinks extends \XF\Service\AbstractService
                 $active = $db->fetchOne(
                     'SELECT code_hash FROM xf_storm_minecraft_code
                      WHERE user_id = ? AND code_hash = ? AND expires_at > ? FOR UPDATE',
-                    [$userId, $hash, time()]
+                    [$userId, $hash, time()],
                 );
                 if (!$user || !$active) {
                     $db->commit();
@@ -81,7 +85,8 @@ final class MinecraftLinks extends \XF\Service\AbstractService
                 }
                 $insert = $db->query(
                     'INSERT IGNORE INTO xf_storm_minecraft_link (user_id, player_uuid, player_name, linked_at)
-                     VALUES (?, ?, ?, ?)', [$userId, strtolower($uuid), $name, time()]
+                     VALUES (?, ?, ?, ?)',
+                    [$userId, strtolower($uuid), $name, time()],
                 );
                 $linked = $insert->rowsAffected() === 1;
                 if ($linked) {

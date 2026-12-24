@@ -1,4 +1,5 @@
 <?php
+
 namespace Storm\Forum\Pub\View;
 
 use Storm\Forum\Service\ErrorBoundary;

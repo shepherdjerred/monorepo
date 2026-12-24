@@ -1,8 +1,9 @@
 <?php
+
 require '/app/forum/src/XF.php';
 XF::start('/app/forum');
 set_exception_handler(static function (Throwable $error): void {
-    fwrite(STDERR, (string)$error . "\n");
+    fwrite(STDERR, (string) $error . "\n");
     exit(1);
 });
 $app = XF::setupApp('XF\Cli\App');

@@ -1,8 +1,11 @@
 <?php
+
 namespace Storm\Forum\Cli\Command;
+
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
+
 final class Policy extends \XF\Cli\Command\AbstractCommand
 {
     protected function configure(): void
@@ -24,7 +27,9 @@ final class Policy extends \XF\Cli\Command\AbstractCommand
         \XF::app()->service('Storm\Forum:SeasonPolicy')->apply($season, $selection === 'follow');
         $settings = \XF::options()->registrationSetup;
         $settings['enabled'] = $registration === 'enabled';
-        if (\XF::options()->registrationSetup !== $settings) { \XF::repository('XF:Option')->updateOption('registrationSetup', $settings); }
+        if (\XF::options()->registrationSetup !== $settings) {
+            \XF::repository('XF:Option')->updateOption('registrationSetup', $settings);
+        }
         $output->writeln('Operational policy applied.');
         return 0;
     }

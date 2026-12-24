@@ -1,7 +1,10 @@
 <?php
+
 // Runs only in a disposable container with EmptyDir-style application storage.
 $check = static function (bool $condition): void {
-    if (!$condition) { throw new RuntimeException('Assembly retry fixture failed'); }
+    if (!$condition) {
+        throw new RuntimeException('Assembly retry fixture failed');
+    }
 };
 $zip = new ZipArchive();
 $check($zip->open('/tmp/assembly.zip', ZipArchive::CREATE | ZipArchive::OVERWRITE) === true);
@@ -12,10 +15,13 @@ $check($zip->close());
 $sha = hash_file('sha256', '/tmp/assembly.zip');
 $assemble = static function () use ($check, $sha): void {
     $process = proc_open(['php', '/opt/storm-forum/runtime/assemble.php', '/tmp/assembly.zip', $sha], [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
-    if (!is_resource($process)) { throw new RuntimeException('Cannot start assembly fixture'); }
+    if (!is_resource($process)) {
+        throw new RuntimeException('Cannot start assembly fixture');
+    }
     fclose($pipes[0]);
     $output = stream_get_contents($pipes[1]) . stream_get_contents($pipes[2]);
-    fclose($pipes[1]); fclose($pipes[2]);
+    fclose($pipes[1]);
+    fclose($pipes[2]);
     $check(proc_close($process) === 0);
 };
 $assemble();

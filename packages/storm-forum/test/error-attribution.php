@@ -1,95 +1,11 @@
 <?php
+
 declare(strict_types=1);
 
 namespace {
     require_once '/opt/storm-forum/addon/Storm/Forum/Service/ErrorBoundary.php';
     require_once '/opt/storm-forum/runtime/reportable-errors-lib.php';
-}
-
-namespace XF\Mvc\Reply {
-    if (!class_exists(Exception::class)) {
-        class Exception extends \RuntimeException {}
-    }
-}
-
-namespace XF {
-    if (!class_exists(PrintableException::class)) {
-        class PrintableException extends \RuntimeException {}
-    }
-}
-
-namespace XF\Pub\Controller {
-    if (!class_exists(AbstractController::class)) {
-        class AbstractController {}
-    }
-}
-
-namespace Storm\Forum\Pub\Controller {
-    if (!class_exists(XFCP_Thread::class)) {
-        class XFCP_Thread extends \XF\Pub\Controller\AbstractController
-        {
-            public object $appStub;
-            public object $request;
-            public function __construct()
-            {
-                $this->appStub = new class {
-                    public function registry(): object
-                    {
-                        return new class {
-                            public function get(string $key): mixed { return []; }
-                        };
-                    }
-                };
-                $this->request = new class {
-                    public function getRoutePath(): string { return 'threads/normal.999/'; }
-                };
-            }
-            public function app(): object { return $this->appStub; }
-            public function actionIndex(\XF\Mvc\ParameterBag $params)
-            {
-                throw new \RuntimeException('Unrelated XenForo core thread failure');
-            }
-        }
-    }
-}
-
-namespace XF\Mvc {
-    if (!class_exists(ParameterBag::class)) {
-        class ParameterBag
-        {
-            public int $thread_id = 999;
-            public int $page = 1;
-        }
-    }
-}
-
-namespace Storm\Forum\Cli\Command {
-    if (!class_exists(InvalidAnnouncement::class)) {
-        class InvalidAnnouncement extends \RuntimeException {}
-    }
-}
-
-namespace Symfony\Component\Mailer\Exception {
-    if (!class_exists(TransportException::class)) {
-        class TransportException extends \RuntimeException {}
-    }
-}
-
-namespace Symfony\Component\Mailer\Transport\Smtp {
-    if (!class_exists(EsmtpTransport::class)) {
-        class EsmtpTransport
-        {
-            public static bool $throwInHelo = false;
-            public function triggerHelo(): void { $this->doHeloCommand(); }
-            protected function doHeloCommand(): void
-            {
-                if (self::$throwInHelo) {
-                    throw new \Symfony\Component\Mailer\Exception\TransportException('External SMTP EHLO failure with secret=pw123');
-                }
-            }
-            public function executeCommand(string $command, array $codes): string { return '250 OK'; }
-        }
-    }
+    require_once __DIR__ . '/fixtures/error-attribution-stubs.php';
 }
 
 namespace {
@@ -221,7 +137,7 @@ namespace {
         $check(count($records) === 3, 'RequiredStartTlsTransport failure was not recorded');
         $check($records[2]['filename'] === 'src/addons/Storm/Forum/Mail/RequiredStartTlsTransport.php', 'Mail transport filename mismatch');
         $check($records[2]['origin'] === 'addon', 'Mail transport origin should be addon');
-        $check(!str_contains((string)file_get_contents($spoolPath), 'dGVzdA=='), 'Spool leaked SMTP command payload');
+        $check(!str_contains((string) file_get_contents($spoolPath), 'dGVzdA=='), 'Spool leaked SMTP command payload');
 
         // 5b. External exception thrown inside parent::doHeloCommand() attributes via trace to RequiredStartTlsTransport.php.
         \Symfony\Component\Mailer\Transport\Smtp\EsmtpTransport::$throwInHelo = true;
@@ -238,7 +154,7 @@ namespace {
         $check(count($records) === 4, 'External HELO failure inside RequiredStartTlsTransport was not recorded');
         $check($records[3]['filename'] === 'src/addons/Storm/Forum/Mail/RequiredStartTlsTransport.php', 'Trace filename mismatch');
         $check($records[3]['origin'] === 'trace', 'Expected trace origin when external parent method throws');
-        $check(!str_contains((string)file_get_contents($spoolPath), 'pw123'), 'Spool leaked external exception message');
+        $check(!str_contains((string) file_get_contents($spoolPath), 'pw123'), 'Spool leaked external exception message');
 
         // 6. Unrelated XF core failures in parent::actionIndex() must not trigger Storm attribution.
         $threadController = new Thread();
@@ -314,7 +230,7 @@ namespace {
             ],
         ];
 
-        $mockDb = new class($xfRows) {
+        $mockDb = new class ($xfRows) {
             /** @param list<array{error_id:int,exception_date:int,filename:string,line:int}> $rows */
             public function __construct(private array $rows) {}
             private function anchor(array $row): string
@@ -336,7 +252,7 @@ namespace {
                 if (str_contains($sql, 'COALESCE(MAX(error_id), 0)')) {
                     return $this->rows === [] ? 0 : max(array_column($this->rows, 'error_id'));
                 }
-                $id = (int)$params[0];
+                $id = (int) $params[0];
                 foreach ($this->rows as $row) {
                     if ($row['error_id'] === $id) {
                         return $this->anchor($row);
@@ -347,8 +263,8 @@ namespace {
             public function fetchAll(string $sql, array $params = []): array
             {
                 if (str_contains($sql, 'filename LIKE ?')) {
-                    $after = (int)$params[0];
-                    $prefix = rtrim((string)$params[1], '%');
+                    $after = (int) $params[0];
+                    $prefix = rtrim((string) $params[1], '%');
                     $out = [];
                     foreach ($this->rows as $row) {
                         if ($row['error_id'] > $after && str_starts_with($row['filename'], $prefix)) {
@@ -362,9 +278,9 @@ namespace {
                     $out = [];
                     foreach ($this->rows as $row) {
                         if ($row['filename'] === $filename
-                            && $row['line'] === (int)$line
-                            && $row['exception_date'] >= (int)$minAt
-                            && $row['exception_date'] <= (int)$maxAt) {
+                            && $row['line'] === (int) $line
+                            && $row['exception_date'] >= (int) $minAt
+                            && $row['exception_date'] <= (int) $maxAt) {
                             $out[] = ['error_id' => $row['error_id'], 'exception_date' => $row['exception_date']];
                         }
                     }
@@ -463,12 +379,16 @@ namespace {
         $backlogDb = new class {
             public function fetchOne(string $sql, array $params = []): mixed
             {
-                if (str_contains($sql, 'MAX(error_id)')) return 2;
+                if (str_contains($sql, 'MAX(error_id)')) {
+                    return 2;
+                }
                 return hash('sha256', '2:1204:src/addons/Storm/Forum/Pub/Controller/Portal.php:28');
             }
             public function fetchAll(string $sql, array $params = []): array
             {
-                if (str_contains($sql, 'filename LIKE ?')) return [];
+                if (str_contains($sql, 'filename LIKE ?')) {
+                    return [];
+                }
                 return $params[0] === 'src/addons/Storm/Forum/Pub/Controller/Portal.php'
                     ? [['error_id' => 2, 'exception_date' => 1204]]
                     : [];

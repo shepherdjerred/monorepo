@@ -406,7 +406,10 @@ pair.
 ## Development
 
 Run the root workspace setup, then `bun run build`, `typecheck`, `test`, and `lint`
-from this package. Build the runtime with:
+from this package. `lint` also fails on PHP that PHP-CS-Fixer would change; run
+`bun run format` to fix it. `mise install` provides PHP and Composer, and the
+script installs the fixer from `composer.lock` into `node_modules/.composer`.
+None of it enters the runtime image. Build the runtime with:
 
 ```sh
 docker build --target image -t storm-forum:dev -f packages/storm-forum/Dockerfile .

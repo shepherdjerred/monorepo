@@ -1,4 +1,5 @@
 <?php
+
 require '/app/forum/src/XF.php';
 XF::start('/app/forum');
 set_exception_handler(static function (Throwable $error): void {
@@ -32,7 +33,7 @@ for ($i = 1; $i < $argc; $i++) {
             throw new InvalidArgumentException('Invalid error cursor');
         }
         $mode = 'after';
-        $afterId = (int)$argv[++$i];
+        $afterId = (int) $argv[++$i];
     } elseif ($arg === '--boundary-after') {
         if (!isset($argv[$i + 1]) || preg_match('/^[a-f0-9]{32}$/D', $argv[$i + 1]) !== 1) {
             throw new InvalidArgumentException('Invalid boundary cursor');
@@ -57,12 +58,12 @@ for ($i = 1; $i < $argc; $i++) {
         if (!isset($argv[$i + 1]) || preg_match('/^(0|[1-9][0-9]*)$/D', $argv[$i + 1]) !== 1) {
             throw new InvalidArgumentException('Invalid timestamp');
         }
-        $now = (int)$argv[++$i];
+        $now = (int) $argv[++$i];
     } elseif ($arg === '--settle-seconds') {
         if (!isset($argv[$i + 1]) || preg_match('/^(0|[1-9][0-9]*)$/D', $argv[$i + 1]) !== 1) {
             throw new InvalidArgumentException('Invalid settle window');
         }
-        $settleSeconds = (int)$argv[++$i];
+        $settleSeconds = (int) $argv[++$i];
     } else {
         throw new InvalidArgumentException('Unknown error import option');
     }

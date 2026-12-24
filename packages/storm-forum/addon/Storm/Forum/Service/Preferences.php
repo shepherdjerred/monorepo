@@ -1,4 +1,5 @@
 <?php
+
 namespace Storm\Forum\Service;
 
 if (!class_exists(ErrorBoundary::class)) {
@@ -19,7 +20,9 @@ final class Preferences extends \XF\Service\AbstractService
                 $style = $this->app->style($id);
                 $appearance = $style['enable_variations'] && $visitor->style_variation === '' ? 'system'
                     : $style->getPropertyVariation('styleType', $visitor->style_variation ?: 'default');
-                if (!in_array($appearance, ['system','light','dark'], true)) { throw new \RuntimeException('Invalid native style appearance'); }
+                if (!in_array($appearance, ['system','light','dark'], true)) {
+                    throw new \RuntimeException('Invalid native style appearance');
+                }
                 $match = ['', $appearance, 'auto'];
             } elseif (!is_string($key) || !preg_match('/^(system|light|dark):([a-z]+)$/D', $key, $match)) {
                 throw new \RuntimeException('Invalid managed Storm presentation');
@@ -33,10 +36,13 @@ final class Preferences extends \XF\Service\AbstractService
             if (is_string($cookie)) {
                 try {
                     $decoded = json_decode($cookie, true, 512, JSON_THROW_ON_ERROR);
-                    if (($decoded['version'] ?? null) === 1 && is_bool($decoded['effects'] ?? null)) { $effects = $decoded['effects']; }
-                } catch (\JsonException $error) { /* Invalid visitor cookie; native appearance remains authoritative. */ }
+                    if (($decoded['version'] ?? null) === 1 && is_bool($decoded['effects'] ?? null)) {
+                        $effects = $decoded['effects'];
+                    }
+                } catch (\JsonException $error) { /* Invalid visitor cookie; native appearance remains authoritative. */
+                }
             }
-            return ['version'=>1, 'appearance'=>$appearance, 'theme'=>$match[2], 'effects'=>$effects];
+            return ['version' => 1, 'appearance' => $appearance, 'theme' => $match[2], 'effects' => $effects];
         }, __FILE__, __LINE__);
     }
 
@@ -46,7 +52,9 @@ final class Preferences extends \XF\Service\AbstractService
             if (!in_array($preferences['appearance'], ['system','light','dark'], true) || !is_bool($preferences['effects'])) {
                 throw new \RuntimeException('Invalid Storm preferences');
             }
-            if ($preferences['theme'] !== 'auto') { ThemeCatalog::theme($preferences['theme']); }
+            if ($preferences['theme'] !== 'auto') {
+                ThemeCatalog::theme($preferences['theme']);
+            }
             $host = parse_url($this->app->options()->boardUrl, PHP_URL_HOST);
             $domain = $host === 'ts-mc.net' ? 'ts-mc.net' : '';
             $secure = parse_url($this->app->options()->boardUrl, PHP_URL_SCHEME) === 'https';

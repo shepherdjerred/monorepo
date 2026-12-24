@@ -1,4 +1,5 @@
 <?php
+
 namespace Storm\Forum\Service;
 
 if (!class_exists(ErrorBoundary::class)) {
@@ -18,7 +19,9 @@ final class SeasonPolicy extends \XF\Service\AbstractService
                 foreach ([$season, 'auto'] as $id) {
                     $key = $mode . ':' . $id;
                     $style = isset($map[$key]) ? $this->app->em()->find('XF:Style', $map[$key]) : null;
-                    if (!$style || !$style->user_selectable) { throw new \RuntimeException('Configured seasonal style is missing: ' . $key); }
+                    if (!$style || !$style->user_selectable) {
+                        throw new \RuntimeException('Configured seasonal style is missing: ' . $key);
+                    }
                     $targets[$key] = $style;
                 }
             }
@@ -37,8 +40,10 @@ final class SeasonPolicy extends \XF\Service\AbstractService
                 $this->app->repository('XF:Option')->updateOption('defaultStyleId', $defaultId);
                 $this->app->options()->defaultStyleId = $defaultId;
             }
-            foreach (['stormForumSeason'=>$season,'stormForumFollowCalendar'=>$follow] as $key=>$value) {
-                if ($this->app->registry()->get($key) !== $value) { $this->app->registry()->set($key, $value); }
+            foreach (['stormForumSeason' => $season,'stormForumFollowCalendar' => $follow] as $key => $value) {
+                if ($this->app->registry()->get($key) !== $value) {
+                    $this->app->registry()->set($key, $value);
+                }
             }
             if ($changed) {
                 $this->app->service('XF:StyleProperty\Rebuild')->rebuildFullPropertyMap();

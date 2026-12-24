@@ -1,4 +1,5 @@
 <?php
+
 namespace Storm\Forum\Service;
 
 /**
@@ -105,7 +106,7 @@ final class ErrorBoundary
             $candidate = self::normalizeAddonFilename($throwable->getFile());
             if ($candidate !== null) {
                 $filename = $candidate;
-                $line = max(0, (int)$throwable->getLine());
+                $line = max(0, (int) $throwable->getLine());
                 $origin = 'addon';
                 break;
             }
@@ -120,7 +121,7 @@ final class ErrorBoundary
                     $candidate = self::normalizeAddonFilename($frame['file']);
                     if ($candidate !== null && $candidate !== 'src/addons/Storm/Forum/Service/ErrorBoundary.php') {
                         $filename = $candidate;
-                        $line = max(0, (int)($frame['line'] ?? 0));
+                        $line = max(0, (int) ($frame['line'] ?? 0));
                         $origin = 'trace';
                         break 2;
                     }

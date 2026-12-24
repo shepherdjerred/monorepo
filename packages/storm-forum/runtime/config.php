@@ -1,4 +1,5 @@
 <?php
+
 // This file contains credential references only. It is safe to include in the public image.
 $required = static function (string $name): string {
     $value = getenv($name);

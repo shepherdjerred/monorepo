@@ -1,4 +1,5 @@
 <?php
+
 namespace Storm\Forum\Entity;
 
 use Storm\Forum\Service\ErrorBoundary;
@@ -14,7 +15,9 @@ class User extends XFCP_User
     {
         return ErrorBoundary::run(__METHOD__, function (): bool {
             foreach ($this->app()->registry()->get('stormForumHistoricalUsers') ?: [] as $identity) {
-                if ($identity['userId'] === $this->user_id) { return true; }
+                if ($identity['userId'] === $this->user_id) {
+                    return true;
+                }
             }
             return false;
         }, __FILE__, __LINE__);
@@ -24,9 +27,9 @@ class User extends XFCP_User
     {
         $structure = parent::getStructure($structure);
         return ErrorBoundary::run(__METHOD__, static function () use ($structure): Structure {
-            $structure->getters['storm_historical'] = ['getter'=>'getStormHistorical', 'cache'=>true];
-            $structure->getters['storm_archived'] = ['getter'=>'getStormArchived', 'cache'=>true];
-            $structure->getters['storm_minecraft_player'] = ['getter'=>'getStormMinecraftPlayer', 'cache'=>true];
+            $structure->getters['storm_historical'] = ['getter' => 'getStormHistorical', 'cache' => true];
+            $structure->getters['storm_archived'] = ['getter' => 'getStormArchived', 'cache' => true];
+            $structure->getters['storm_minecraft_player'] = ['getter' => 'getStormMinecraftPlayer', 'cache' => true];
             return $structure;
         }, __FILE__, __LINE__);
     }
@@ -36,7 +39,7 @@ class User extends XFCP_User
         return ErrorBoundary::run(
             __METHOD__,
             fn(): ?array => $this->user_id
-                ? $this->app()->service('Storm\Forum:MinecraftLinks')->linkedPlayer((int)$this->user_id)
+                ? $this->app()->service('Storm\Forum:MinecraftLinks')->linkedPlayer((int) $this->user_id)
                 : null,
             __FILE__,
             __LINE__,
@@ -47,7 +50,7 @@ class User extends XFCP_User
     {
         parent::_postDelete();
         ErrorBoundary::run(__METHOD__, function (): void {
-            $this->app()->service('Storm\\Forum:MinecraftLinks')->forget((int)$this->user_id);
+            $this->app()->service('Storm\\Forum:MinecraftLinks')->forget((int) $this->user_id);
         }, __FILE__, __LINE__);
     }
 
@@ -55,7 +58,9 @@ class User extends XFCP_User
     {
         return ErrorBoundary::run(__METHOD__, function (): bool {
             foreach ($this->app()->registry()->get('stormForumHistoricalUsers') ?: [] as $identity) {
-                if ($identity['userId'] === $this->user_id && empty($identity['claimed'])) { return true; }
+                if ($identity['userId'] === $this->user_id && empty($identity['claimed'])) {
+                    return true;
+                }
             }
             return false;
         }, __FILE__, __LINE__);

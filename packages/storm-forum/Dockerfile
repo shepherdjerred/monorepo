@@ -56,7 +56,9 @@ COPY packages/config/src /app/packages/config/src
 COPY packages/feature-flags/src /app/packages/feature-flags/src
 COPY packages/bugsink-config/src /app/packages/bugsink-config/src
 COPY packages/ops-model/src /app/packages/ops-model/src
-COPY packages/storm-forum /opt/storm-forum
+# The PHP formatter is a development tool; its files stay out of the image.
+COPY --exclude=composer.json --exclude=composer.lock --exclude=.php-cs-fixer.dist.php \
+  packages/storm-forum /opt/storm-forum
 RUN ln -s /app/packages/storm-forum/node_modules /opt/storm-forum/node_modules \
     && ln -s /app/packages/storm-theme /opt/storm-theme
 RUN bun build /opt/storm-forum/browser/minecraft.ts --target browser --minify --outfile /opt/storm-forum/dist/minecraft.js \

@@ -1,4 +1,5 @@
 <?php
+
 // The installation password stays in process memory, never in argv or command output.
 require '/app/forum/src/XF.php';
 XF::start('/app/forum');
@@ -13,7 +14,9 @@ if ($app->db()->fetchOne('SHOW TABLES')) {
 }
 $get = static function (string $key): string {
     $value = getenv($key);
-    if ($value === false || $value === '') { throw new RuntimeException("Missing {$key}"); }
+    if ($value === false || $value === '') {
+        throw new RuntimeException("Missing {$key}");
+    }
     return $value;
 };
 $input = new Symfony\Component\Console\Input\ArrayInput([
@@ -25,5 +28,7 @@ $input->setInteractive(false);
 $console = require '/opt/storm-forum/runtime/console.php';
 $command = $console->find('xf:install');
 $status = $command->run($input, new Symfony\Component\Console\Output\ConsoleOutput());
-if ($status === 0) { stormConsoleCleanup(); }
+if ($status === 0) {
+    stormConsoleCleanup();
+}
 exit($status);

@@ -1,4 +1,5 @@
 <?php
+
 namespace Storm\Forum\Entity;
 
 use Storm\Forum\Service\ErrorBoundary;
@@ -24,7 +25,7 @@ class Thread extends XFCP_Thread
     {
         $structure = parent::getStructure($structure);
         return ErrorBoundary::run(__METHOD__, static function () use ($structure): Structure {
-            $structure->getters['storm_historical_poll'] = ['getter'=>'getStormHistoricalPoll', 'cache'=>true];
+            $structure->getters['storm_historical_poll'] = ['getter' => 'getStormHistoricalPoll', 'cache' => true];
             return $structure;
         }, __FILE__, __LINE__);
     }

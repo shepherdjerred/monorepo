@@ -1,4 +1,5 @@
 <?php
+
 namespace Storm\Forum\Service;
 
 /** Fixed upstream and fixed routes: never forward cookies, headers, or URLs from the browser. */
@@ -8,7 +9,9 @@ final class StaffStats
 
     public static function playerPath(string $player): ?string
     {
-        if (!preg_match('/\A(?:[A-Za-z0-9_]{1,16}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})\z/D', $player)) { return null; }
+        if (!preg_match('/\A(?:[A-Za-z0-9_]{1,16}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})\z/D', $player)) {
+            return null;
+        }
         return '/api/staff/players/' . rawurlencode($player) . '/moderation';
     }
 
@@ -16,7 +19,9 @@ final class StaffStats
     {
         if (!preg_match('/\A[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\z/D', $event)
             || !preg_match('/\A(?:0|[1-9][0-9]{0,15})\z/D', $chunk)
-            || (strlen($chunk) === 16 && strcmp($chunk, '9007199254740991') > 0)) { return null; }
+            || (strlen($chunk) === 16 && strcmp($chunk, '9007199254740991') > 0)) {
+            return null;
+        }
         return '/api/staff/evidence/' . $event . '/chunks/' . $chunk;
     }
 
@@ -36,12 +41,17 @@ final class StaffStats
         ]]);
         $body = @file_get_contents(self::BASE . $path, false, $context, 0, 2097153);
         $status = $http_response_header[0] ?? '';
-        if (preg_match('#\AHTTP/\S+ 404(?: |$)#', $status)) { return ['status' => 404]; }
+        if (preg_match('#\AHTTP/\S+ 404(?: |$)#', $status)) {
+            return ['status' => 404];
+        }
         if (!preg_match('#\AHTTP/\S+ 200(?: |$)#', $status) || $body === false || strlen($body) > 2097152) {
             return ['status' => 503];
         }
-        try { $data = json_decode($body, true, 512, JSON_THROW_ON_ERROR); }
-        catch (\JsonException $e) { return ['status' => 503]; }
+        try {
+            $data = json_decode($body, true, 512, JSON_THROW_ON_ERROR);
+        } catch (\JsonException $e) {
+            return ['status' => 503];
+        }
         return is_array($data) ? ['status' => 200, 'data' => $data] : ['status' => 503];
     }
 }

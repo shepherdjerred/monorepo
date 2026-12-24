@@ -1,4 +1,5 @@
 <?php
+
 namespace Storm\Forum\Pub\Controller;
 
 use Storm\Forum\Service\ErrorBoundary;
@@ -15,10 +16,10 @@ final class Thread extends XFCP_Thread
             $map = $this->app()->registry()->get('stormForumHistory') ?: [];
             $old = $map[$params->thread_id] ?? null;
             // Match the archived slug too: an unrelated native ID must retain its own route.
-            if ($old && $old['threadId'] !== (int)$params->thread_id && preg_match('#^threads/([^/]+)\.' . (int)$params->thread_id . '(?:/|$)#', $this->request->getRoutePath(), $match)
+            if ($old && $old['threadId'] !== (int) $params->thread_id && preg_match('#^threads/([^/]+)\.' . (int) $params->thread_id . '(?:/|$)#', $this->request->getRoutePath(), $match)
                 && $match[1] === $old['slug']) {
                 $thread = $this->assertViewableThread($old['threadId']);
-                return $this->redirectPermanently($this->buildLink('threads', $thread, ['page'=>$params->page]));
+                return $this->redirectPermanently($this->buildLink('threads', $thread, ['page' => $params->page]));
             }
             return null;
         }, __FILE__, __LINE__);

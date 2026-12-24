@@ -1,4 +1,5 @@
 <?php
+
 namespace Storm\Forum\Service;
 
 if (!class_exists(ErrorBoundary::class)) {
@@ -63,7 +64,9 @@ final class ThemeCatalog
                 throw new \RuntimeException('Invalid or duplicate Storm theme');
             }
             $ids[$theme['id']] = true;
-            if ($theme['decoration'] !== null) { $asset($theme['decoration']); }
+            if ($theme['decoration'] !== null) {
+                $asset($theme['decoration']);
+            }
             foreach (['light', 'dark'] as $mode) {
                 $palette = $theme['palettes'][$mode];
                 $keys = ['chromeBg','subNavBg','accent','linkColor','linkHoverColor','majorHeadingBg','majorHeadingTextColor','subNavTextColor',
@@ -76,13 +79,17 @@ final class ThemeCatalog
                     throw new \RuntimeException('Incomplete Storm theme palette');
                 }
                 foreach ($palette as $color) {
-                    if (!is_string($color) || !preg_match('/^#[a-f0-9]{6}$/iD', $color)) { throw new \RuntimeException('Invalid Storm theme color'); }
+                    if (!is_string($color) || !preg_match('/^#[a-f0-9]{6}$/iD', $color)) {
+                        throw new \RuntimeException('Invalid Storm theme color');
+                    }
                 }
                 $asset($theme['logos'][$mode]);
                 $asset($theme['contentLogos'][$mode]);
             }
             if (!in_array($theme['effect'], [null,'confetti','hearts','petals','sparks','leaves','ghosts','snow'], true)
-                || ($theme['effect'] !== null && $theme['window'] === null)) { throw new \RuntimeException('Invalid Storm holiday effect'); }
+                || ($theme['effect'] !== null && $theme['window'] === null)) {
+                throw new \RuntimeException('Invalid Storm holiday effect');
+            }
             if ($theme['window'] !== null) {
                 [$start, $end] = $theme['window'];
                 if (!is_int($start) || !is_int($end) || $start > $end
@@ -91,7 +98,9 @@ final class ThemeCatalog
                     throw new \RuntimeException('Invalid Storm festival window');
                 }
                 for ($day = $start; $day <= $end; $day++) {
-                    if (isset($windows[$day])) { throw new \RuntimeException('Overlapping Storm festival windows'); }
+                    if (isset($windows[$day])) {
+                        throw new \RuntimeException('Overlapping Storm festival windows');
+                    }
                     $windows[$day] = true;
                 }
             }
@@ -104,7 +113,11 @@ final class ThemeCatalog
 
     public static function theme(string $id): array
     {
-        foreach (self::load()['themes'] as $theme) { if ($theme['id'] === $id) { return $theme; } }
+        foreach (self::load()['themes'] as $theme) {
+            if ($theme['id'] === $id) {
+                return $theme;
+            }
+        }
         throw new \RuntimeException('Unknown Storm theme: ' . $id);
     }
 }

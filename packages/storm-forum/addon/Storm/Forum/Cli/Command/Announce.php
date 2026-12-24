@@ -1,4 +1,5 @@
 <?php
+
 namespace Storm\Forum\Cli\Command;
 
 use Symfony\Component\Console\Input\InputInterface;
@@ -47,7 +48,7 @@ final class Announce extends \XF\Cli\Command\AbstractCommand
         if (!$author || !$author->is_admin || $author->user_state !== 'valid' || !$forum) {
             throw new InvalidAnnouncement('The editorial author must be a valid administrator and the node a managed forum.');
         }
-        $json = (bool)$input->getOption('json');
+        $json = (bool) $input->getOption('json');
         $report = static function (string $status, ?\XF\Entity\Thread $thread, string $text) use ($app, $output, $json): int {
             $url = $thread ? $app->router('public')->buildLink('canonical:threads', $thread) : null;
             $output->writeln($json

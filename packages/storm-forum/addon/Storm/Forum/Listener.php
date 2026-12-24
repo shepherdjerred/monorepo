@@ -1,4 +1,5 @@
 <?php
+
 namespace Storm\Forum;
 
 use Storm\Forum\Service\ErrorBoundary;
@@ -18,7 +19,9 @@ final class Listener
             $params['stormBrandRevision'] = \Storm\Forum\Service\ThemeCatalog::brandRevision();
             $params['stormAssetsRevision'] = \Storm\Forum\Service\ThemeCatalog::assetsRevision();
             $map = $app->registry()->get('stormForumMap');
-            if (!isset($map['node:recovery'])) { throw new \RuntimeException('Configure account recovery before serving requests'); }
+            if (!isset($map['node:recovery'])) {
+                throw new \RuntimeException('Configure account recovery before serving requests');
+            }
             $params['stormRecoveryForum'] = $app->find('XF:Forum', $map['node:recovery']);
         }, __FILE__, __LINE__);
     }
