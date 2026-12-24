@@ -176,9 +176,7 @@ export function workerDeploymentCanaryWorkflow(
 }
 export const fetchSkillCappedManifest = (): Promise<void> =>
   _fetchSkillCappedManifest();
-export async function runKometaWorkflow(): Promise<void> {
-  return runKometaWorkflowImplementation();
-}
+export const runKometaWorkflow = () => runKometaWorkflowImplementation();
 export const runMainVulnScanWorkflow = () =>
   runMainVulnScanWorkflowImplementation();
 export const runCiWorkspaceReaperWorkflow = maintenanceWorkflows.reaper;
@@ -343,9 +341,10 @@ export const {
   runDiscordArchiveChannelBackfill,
   runDiscordArchiveChannelOverlap,
   runDiscordArchiveDaily,
-  runAnthropicBatchReconciliation,
-  runLlmPriceBackfill,
-} = { ...discordArchive, ...llmLedger };
+} = { ...discordArchive };
+export const runAnthropicBatchReconciliation =
+  llmLedger.runAnthropicBatchReconciliation;
+export const runLlmPriceBackfill = llmLedger.runLlmPriceBackfill;
 export const runDiscordArchivePublishStats =
   discordArchivePublishStats.runDiscordArchivePublishStats;
 
