@@ -31,6 +31,12 @@ with a dedicated `~/.ssh/herdr-desktop` key generated on that host; its public
 half sits in the desktop's `administrators_authorized_keys` behind a `from=`
 restriction to the host's tailnet address.
 
+Workstations and agent hosts also run `com.jerred.herdr-worker-sshd`, a rootless
+`sshd` on port 2222 of the tailnet address. It admits only the Tracker
+dispatcher's key and refuses forwarding. The first start creates its host key at
+`~/.ssh/herdr-worker/host_ed25519`; a new or reinstalled Mac needs that key
+pinned under `agentWorkers` in `packages/homelab/src/platform-model.json`.
+
 ## Agent hosts
 
 An agent host is a headless Mac for coding agents, driven from another machine

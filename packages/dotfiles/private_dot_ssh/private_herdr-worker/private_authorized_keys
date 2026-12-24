@@ -1,0 +1,1 @@
+restrict,from="100.64.0.0/10" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKvB04Qea2GdrVwRgnt0W2zlTq2QW/9/IqVDwQMHuyn5 agents-dispatcher

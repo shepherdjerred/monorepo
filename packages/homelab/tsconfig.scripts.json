@@ -23,6 +23,7 @@
     "src/application-release-contract.ts",
     "src/domain-registry.ts",
     "src/platform-model.ts",
+    "src/platform-model-fields.ts",
     "src/delivery-storage.ts",
     "src/delivery-ownership.ts",
     "src/static-site-delivery-ownership.ts",

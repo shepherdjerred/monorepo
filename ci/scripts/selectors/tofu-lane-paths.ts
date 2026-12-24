@@ -10,6 +10,7 @@ export const legacyTofuPaths = [
   "packages/homelab/src/domain-registry.json",
   "packages/homelab/src/domain-registry.ts",
   "packages/homelab/src/platform-model.json",
+  "packages/homelab/src/platform-model-fields.ts",
   "packages/homelab/src/platform-model.ts",
   "packages/homelab/scripts/tofu/tofu-stack-manifest.ts",
   "packages/homelab/src/tofu/apple",

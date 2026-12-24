@@ -119,6 +119,7 @@ export const TARGET_PATH_PREFIXES: Readonly<Record<string, readonly string[]>> =
       "packages/homelab/src/cdk8s/src/resources/s3-static-sites/sites.ts",
       // The site table's hostnames and buckets.
       "packages/homelab/src/platform-model.json",
+      "packages/homelab/src/platform-model-fields.ts",
       "packages/homelab/src/platform-model.ts",
       // the-storm-server's Dockerfile copies the plugin sources, server
       // bundle, and player settings contract from packages/the-storm.

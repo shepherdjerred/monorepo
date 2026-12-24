@@ -1,4 +1,5 @@
 import {
+  declaredTailnetHosts,
   seaweedfsTailnetS3Endpoint,
   staticSiteHostnames,
   tunnelCnameTarget,
@@ -255,12 +256,10 @@ export const RULES: readonly Rule[] = [
   },
   {
     id: "tailnetNamesWithoutDefinition",
-    name: "every tailnet name either side mentions is a declared tailnet service",
+    name: "every tailnet name either side mentions is a declared service or worker",
     violations: ({ definitions, kubernetes, openTofu }) => {
       const { domain } = definitions.model.tailnet;
-      const hosts = new Set(
-        definitions.model.tailnetServices.map((service) => service.host),
-      );
+      const hosts = declaredTailnetHosts(definitions.model);
       const undeclared = (name: { host: string; domain: string }): boolean =>
         name.domain !== domain || !hosts.has(name.host);
       return [

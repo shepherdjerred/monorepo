@@ -1631,6 +1631,7 @@
       "exempt both **/GNUmakefile": "stated in the config",
       "exempt both **/generated/**": "stated in the config",
       "exempt both **/go.mod": "stated in the config",
+      "exempt both **/private_authorized_keys": "stated in the config",
       "exempt both **/symlink_*": "stated in the config",
       "exempt both **/third-party-licenses/**": "stated in the config",
       "exempt both **/{*.env,.env,*.env.example,*.env.tpl,*.env.references}": "stated in the config",

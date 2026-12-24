@@ -1,4 +1,5 @@
-const TAILNET_NAME = /\b([a-z0-9-]+)\.([a-z0-9-]+\.ts\.net)\b/g;
+// A name after an escaped newline in JSON text must not absorb the `n`.
+const TAILNET_NAME = /(?:\\[nrt]|\b)([a-z0-9-]+)\.([a-z0-9-]+\.ts\.net)\b/g;
 
 /** Every `<host>.<tailnet domain>` name in a text. */
 export function tailnetNamesIn(

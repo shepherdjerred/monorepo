@@ -96,11 +96,20 @@ dispatcher in Kubernetes.
    The `agents` Deployment attaches a userspace Tailscale sidecar with
    `TS_HOSTNAME=agents-dispatcher` and `TAILSCALE_SOCKS5_PROXY=127.0.0.1:1055`
    ([`agents/index.ts`](https://github.com/shepherdjerred/monorepo/blob/main/packages/homelab/src/cdk8s/src/resources/agents/index.ts)).
-2. **Prepare worker SSH daemons:** Run `sshd` on port `2222` on macOS workers
-   and OpenSSH Server on port `22` on Windows workers. Confirm `hc` and
-   `herdr-new-worktree` are installed on each worker's `PATH`.
-3. **Configure `HERDR_RUNTIME_WORKERS`:** Set the JSON array on `packages/agents`
-   matching
+2. **Prepare worker SSH daemons:** Apply the dotfiles on macOS workers. The
+   `com.jerred.herdr-worker-sshd` LaunchAgent then serves a rootless `sshd` on
+   port `2222` of the Mac's tailnet address. Tailscale SSH owns port `22` there
+   and refuses the tagged dispatcher. On Windows workers, add the line from
+   `packages/dotfiles/private_dot_ssh/private_herdr-worker/private_authorized_keys`
+   to `administrators_authorized_keys`; OpenSSH Server stays on port `22`.
+   Confirm `hc` and `herdr-new-worktree` are installed on each worker.
+3. **Configure `HERDR_RUNTIME_WORKERS`:** Add the worker and its public host key
+   to
+   `agentWorkers` in
+   [`platform-model.json`](https://github.com/shepherdjerred/monorepo/blob/main/packages/homelab/src/platform-model.json).
+   A Mac prints its host key with `cat ~/.ssh/herdr-worker/host_ed25519.pub`.
+   The dispatcher's private key is the 1Password item
+   `Agents Dispatcher Worker SSH`. The JSON must match
    [`RuntimeWorkerConfigSchema`](https://github.com/shepherdjerred/monorepo/blob/main/packages/agents/src/domain/execution-runtime.ts),
    parsed by
    [`parseRuntimeWorkersEnv`](https://github.com/shepherdjerred/monorepo/blob/main/packages/agents/src/infrastructure/runtime/herdr-runtime.ts)

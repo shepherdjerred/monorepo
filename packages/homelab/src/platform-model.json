@@ -241,6 +241,32 @@
       "immutablePrefixes": []
     }
   ],
+  "agentWorkers": [
+    {
+      "host": "karpathy",
+      "user": "jerred",
+      "sshPort": 2222,
+      "platform": "darwin",
+      "repoRoot": "/Users/jerred/git/monorepo",
+      "hostKey": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOKAKSrAMyOjxw0WCkZwXSDRjzk+KsHWXqPgVRsHkXJ0"
+    },
+    {
+      "host": "macbook",
+      "user": "jerred",
+      "sshPort": 2222,
+      "platform": "darwin",
+      "repoRoot": "/Users/jerred/git/monorepo",
+      "hostKey": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMiBXJSlVxY4bEAsMSi4190uZqSl0i41OLV5lzSF5Dqq"
+    },
+    {
+      "host": "desktop",
+      "user": "Jerred",
+      "sshPort": 22,
+      "platform": "win32",
+      "repoRoot": "C:\\Users\\Jerred\\Git\\monorepo",
+      "hostKey": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAy+Z6OYSbYP2vltbFfNGDobEDLqw9zxHYd+4vx7CGDy"
+    }
+  ],
   "tailnetServices": [
     {
       "host": "agents",

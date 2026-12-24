@@ -155,6 +155,10 @@ bin/herdr-worker-cli-args.ts
 bin/herdr-worktree-pool
 bin/herdr_worktree_pool*.ts
 Library/LaunchAgents/com.jerred.herdr-worktree-pool.plist
+# The Tracker dispatcher starts coding agents only on the other Macs.
+.ssh/herdr-worker
+.local/bin/herdr-worker-sshd
+Library/LaunchAgents/com.jerred.herdr-worker-sshd.plist
 bin/update.ts
 bin/update_windows*.ts
 bin/write_brewfile.sh
