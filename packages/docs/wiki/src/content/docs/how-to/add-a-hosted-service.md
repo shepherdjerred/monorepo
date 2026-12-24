@@ -94,12 +94,17 @@ service's name throughout.
 2. Run the mechanical activator from the repository root to flip
    `<NAME>_ACTIVE = true`, register the Delivery environment and ordinary
    registration, add the `platform-model.json` tailnet service entry, clear
-   `chartsWithoutRecipe`, insert prerequisite catalog edges, and bump changed
-   `registrations/v2` revisions:
+   `chartsWithoutRecipe`, insert prerequisite catalog edges, bump changed
+   `registrations/v2` revisions, and name the file the image starts in
+   [`trace-entry-points.ts`](https://github.com/shepherdjerred/monorepo/blob/main/packages/homelab/src/cdk8s/src/fleet-policy/trace-entry-points.ts):
 
    ```bash
    toolkit service activate notes
    ```
+
+   If the service has more than one container that exports traces, or its
+   container names its own command, add those entries by hand. The
+   `@homelab/cdk8s` test fails with the exact line to add.
 
 3. Verify the generated activation diff:
 

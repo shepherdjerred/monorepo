@@ -4,7 +4,9 @@ import { CatalogCoreSchema } from "@shepherdjerred/ops-model/delivery-catalog/co
 import { renderServicesDocument } from "@shepherdjerred/ops-model/delivery-catalog/ops-view.ts";
 import {
   activationConstant,
+  detectReportingSource,
   serviceTailnetDomain,
+  traceEntryPointEdits,
 } from "./new-service-activate-helpers.ts";
 import { insertBefore } from "./new-service/registration-helpers.ts";
 
@@ -22,7 +24,9 @@ import { insertBefore } from "./new-service/registration-helpers.ts";
  *    entry and swaps prepared inline `host` to `tailnetService("<host>")`
  * 6. Removes `<name>` from `chartsWithoutRecipe` in `service-registration-exemptions.json`
  * 7. Registers `<name>` in `scripts/checks/error-reporting-inventory.json`
- * 8. Provides deterministic helpers for inserting missing prerequisite edges
+ * 8. For a service that exports traces: names the file its image starts in
+ *    `fleet-policy/trace-entry-points.ts`
+ * 9. Provides deterministic helpers for inserting missing prerequisite edges
  *    and bumping immutable revision IDs on changed `registrations/v2` files.
  */
 
@@ -366,23 +370,6 @@ export function bumpRevisionIdsForV2Paths(
   };
 }
 
-async function detectReportingSource(
-  root: string,
-  name: string,
-): Promise<string> {
-  const candidates = [
-    `packages/${name}/src/observability.ts`,
-    `packages/${name}/src/index.ts`,
-    `packages/${name}/src/main.rs`,
-  ];
-  for (const candidate of candidates) {
-    if (await Bun.file(path.join(root, candidate)).exists()) {
-      return candidate;
-    }
-  }
-  return `packages/${name}/src/index.ts`;
-}
-
 /**
  * Applies all mechanical file edits required to activate a prepared service in
  * `root`, returning the sorted list of created/updated paths and detected host.
@@ -447,6 +434,11 @@ export async function activateService(
       reportingSource,
     );
   }
+
+  Object.assign(
+    edits,
+    await traceEntryPointEdits(root, name, resourceResult.source),
+  );
 
   for (const [file, content] of Object.entries(edits)) {
     await Bun.write(path.join(root, file), await formatFile(file, content), {
