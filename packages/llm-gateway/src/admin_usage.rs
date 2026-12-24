@@ -1,7 +1,9 @@
 use crate::admin::AdminState;
 use crate::db_usage::{DEFAULT_SESSION_USAGE_LIMIT, MAX_SESSION_USAGE_LIMIT, SessionUsageQuery};
 use crate::reverse_proxy::error_response;
-use crate::types::{BillingMode, GatewayError, RecordedProvider, TraceQuery};
+use crate::types::{
+    BillingMode, CostBasis, GatewayError, RecordedProvider, TraceCursor, TraceQuery,
+};
 use axum::Json;
 use axum::extract::{Query, State};
 use axum::http::StatusCode;
@@ -9,6 +11,8 @@ use axum::response::{IntoResponse, Response};
 use chrono::{DateTime, Duration, Utc};
 use serde::Deserialize;
 use std::sync::Arc;
+
+const NEXT_CURSOR_HEADER: &str = "x-next-cursor";
 
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct SessionUsageQueryParams {
@@ -31,6 +35,41 @@ pub struct TraceQueryParams {
     pub agent_key: Option<String>,
     pub host: Option<String>,
     pub since: Option<DateTime<Utc>>,
+    /// Exclusive.
+    pub until: Option<DateTime<Utc>>,
+    pub model: Option<String>,
+    pub cost_basis: Option<CostBasis>,
+    pub unpriced_only: Option<bool>,
+    pub status_min: Option<i32>,
+    pub status_max: Option<i32>,
+    /// The `x-next-cursor` header of the previous page.
+    pub cursor: Option<String>,
+}
+
+impl TraceQueryParams {
+    pub(crate) fn into_query(self) -> Result<TraceQuery, GatewayError> {
+        let provider = self.provider.as_deref().map(RecordedProvider::parse);
+        let billing_mode = self.billing_mode.as_deref().map(parse_billing_mode_param);
+        let cursor = self.cursor.as_deref().map(TraceCursor::parse);
+        Ok(TraceQuery {
+            limit: self.limit,
+            provider: provider.transpose()?,
+            billing_mode: billing_mode.transpose()?,
+            caller: non_empty_param(self.caller),
+            model: non_empty_param(self.model),
+            session_id: non_empty_param(self.session_id),
+            launch_id: non_empty_param(self.launch_id),
+            agent_key: non_empty_param(self.agent_key),
+            host: non_empty_param(self.host),
+            cost_basis: self.cost_basis,
+            unpriced_only: self.unpriced_only.unwrap_or(false),
+            status_min: self.status_min,
+            status_max: self.status_max,
+            since: self.since,
+            until: self.until,
+            after: cursor.transpose()?,
+        })
+    }
 }
 
 pub(crate) async fn summarize_session_usage(
@@ -64,41 +103,25 @@ pub(crate) async fn query_traces(
     State(state): State<Arc<AdminState>>,
     Query(params): Query<TraceQueryParams>,
 ) -> Response {
-    let provider = match params
-        .provider
-        .as_deref()
-        .map(RecordedProvider::parse)
-        .transpose()
-    {
-        Ok(p) => p,
+    let query = match params.into_query() {
+        Ok(query) => query,
         Err(err) => return error_response(&err),
     };
-    let billing_mode = match params
-        .billing_mode
-        .as_deref()
-        .map(parse_billing_mode_param)
-        .transpose()
-    {
-        Ok(m) => m,
+    let limit = query.limit.unwrap_or(100).clamp(1, 1000);
+    let rows = match state.store.query_traces(query).await {
+        Ok(rows) => rows,
         Err(err) => return error_response(&err),
     };
-
-    let query = TraceQuery {
-        limit: params.limit,
-        provider,
-        billing_mode,
-        caller: non_empty_param(params.caller),
-        session_id: non_empty_param(params.session_id),
-        launch_id: non_empty_param(params.launch_id),
-        agent_key: non_empty_param(params.agent_key),
-        host: non_empty_param(params.host),
-        since: params.since,
-    };
-
-    match state.store.query_traces(query).await {
-        Ok(rows) => (StatusCode::OK, Json(rows)).into_response(),
-        Err(err) => error_response(&err),
+    // A full page may have more behind it. The body stays the array it always was.
+    let next = rows
+        .last()
+        .filter(|_| i64::try_from(rows.len()).is_ok_and(|len| len == limit))
+        .and_then(|row| TraceCursor::of(row).encode().parse().ok());
+    let mut response = (StatusCode::OK, Json(rows)).into_response();
+    if let Some(cursor) = next {
+        response.headers_mut().insert(NEXT_CURSOR_HEADER, cursor);
     }
+    response
 }
 
 fn parse_csv_param(raw: Option<&str>) -> Vec<String> {

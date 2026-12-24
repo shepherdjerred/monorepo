@@ -8,6 +8,7 @@ use crate::auth;
 use crate::catalog::ModelCatalog;
 use crate::config::GatewayConfig;
 use crate::parsers::grok::parse_grok_usage_body;
+use crate::reports::Reports;
 use crate::reverse_proxy::{ReverseProxyState, error_response};
 use crate::types::admin::{ACTOR, AdminStore};
 use crate::types::{
@@ -31,6 +32,7 @@ mod audit;
 mod batch;
 mod budgets;
 mod keys;
+pub(crate) mod reports;
 use batch::{
     list_unresolved_batches, reconcile_anthropic_batches, reconcile_anthropic_batches_scoped,
     recover_unresolved_batch,
@@ -50,6 +52,7 @@ pub struct AdminState {
     pub catalog: Arc<ModelCatalog>,
     pub ca_cert_pem: Option<String>,
     batches: Option<BatchProxy>,
+    reports: Option<Reports>,
 }
 
 impl AdminState {
@@ -68,6 +71,7 @@ impl AdminState {
             catalog,
             ca_cert_pem: None,
             batches: None,
+            reports: None,
         }
     }
 
@@ -75,6 +79,13 @@ impl AdminState {
     #[must_use]
     pub fn with_anthropic_batch_proxy(mut self, proxy: &ReverseProxyState) -> Self {
         self.batches.clone_from(&proxy.batches);
+        self
+    }
+
+    /// Serve reports, which only PostgreSQL can answer.
+    #[must_use]
+    pub fn with_reports(mut self, pool: sqlx::PgPool) -> Self {
+        self.reports = Some(Reports::new(pool, self.catalog.clone()));
         self
     }
 
@@ -171,6 +182,13 @@ pub fn router(state: Arc<AdminState>) -> Router {
             get(list_priorities).post(set_priority).put(set_priority),
         )
         .route("/traces", get(admin_usage::query_traces))
+        .route("/traces/{trace_id}", get(reports::trace))
+        .route("/sessions", get(reports::sessions))
+        .route("/sessions/{session_key}/turns", get(reports::session_turns))
+        .route("/facets", get(reports::facets))
+        .route("/catalog", get(reports::catalog))
+        .route("/fleet/heartbeat", post(reports::heartbeat))
+        .route("/fleet/parity", get(reports::fleet_parity))
         .route(
             "/traces/import",
             post(import_traces).layer(DefaultBodyLimit::max(TRACE_IMPORT_BODY_LIMIT_BYTES)),
@@ -393,6 +411,8 @@ async fn set_priority(
     }
 }
 
+#[cfg(test)]
+mod read_tests;
 #[cfg(test)]
 pub(crate) mod tests;
 #[cfg(test)]

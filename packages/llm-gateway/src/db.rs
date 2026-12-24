@@ -2,8 +2,8 @@ use crate::db_ledger::{
     UPSERT_TRACE_ARCHIVE_SQL, insert_spend_event, unpriced_request_count_sql, upsert_trace_archive,
 };
 use crate::db_usage::{
-    SessionUsageQuery, SessionUsageSummary, query_traces_mem, query_traces_pg,
-    summarize_session_usage_mem, summarize_session_usage_pg,
+    SessionUsageQuery, SessionUsageSummary, decode_col as column, summarize_session_usage_mem,
+    summarize_session_usage_pg,
 };
 use crate::types::limits::{RateUsage, SharedBudget};
 use crate::types::{
@@ -27,9 +27,11 @@ mod aliases;
 mod keys;
 mod limits;
 mod migrations;
+pub(crate) mod traces;
 use aliases::{ALIAS_COLUMNS, row_to_alias};
 use keys::new_key;
 use migrations::EmbeddedMigrations;
+use traces::{query_traces_mem, query_traces_pg};
 
 /// PostgreSQL-backed implementation of [`GatewayStore`] using runtime `sqlx` queries.
 #[derive(Debug, Clone)]
@@ -89,53 +91,27 @@ pub(crate) fn u64_to_i64(val: u64) -> i64 {
 }
 
 fn row_to_budget(row: &PgRow) -> Result<BudgetPolicy, GatewayError> {
-    let period_raw: String = row
-        .try_get("period")
-        .map_err(|err| GatewayError::Storage(format!("decode period: {err}")))?;
+    let period: String = column(row, "period")?;
     Ok(BudgetPolicy {
-        id: row
-            .try_get("id")
-            .map_err(|err| GatewayError::Storage(format!("decode id: {err}")))?,
-        virtual_key_id: row
-            .try_get("virtual_key_id")
-            .map_err(|err| GatewayError::Storage(format!("decode virtual_key_id: {err}")))?,
-        period: BudgetPeriod::parse(&period_raw)?,
-        soft_limit_usd: row
-            .try_get("soft_limit_usd")
-            .map_err(|err| GatewayError::Storage(format!("decode soft_limit_usd: {err}")))?,
-        hard_limit_usd: row
-            .try_get("hard_limit_usd")
-            .map_err(|err| GatewayError::Storage(format!("decode hard_limit_usd: {err}")))?,
-        created_at: row
-            .try_get("created_at")
-            .map_err(|err| GatewayError::Storage(format!("decode created_at: {err}")))?,
-        updated_at: row
-            .try_get("updated_at")
-            .map_err(|err| GatewayError::Storage(format!("decode updated_at: {err}")))?,
+        id: column(row, "id")?,
+        virtual_key_id: column(row, "virtual_key_id")?,
+        period: BudgetPeriod::parse(&period)?,
+        soft_limit_usd: column(row, "soft_limit_usd")?,
+        hard_limit_usd: column(row, "hard_limit_usd")?,
+        created_at: column(row, "created_at")?,
+        updated_at: column(row, "updated_at")?,
     })
 }
 
 fn row_to_kill_switch(row: &PgRow) -> Result<KillSwitch, GatewayError> {
-    let scope_raw: String = row
-        .try_get("scope")
-        .map_err(|err| GatewayError::Storage(format!("decode scope: {err}")))?;
+    let scope: String = column(row, "scope")?;
     Ok(KillSwitch {
-        id: row
-            .try_get("id")
-            .map_err(|err| GatewayError::Storage(format!("decode id: {err}")))?,
-        scope: KillSwitchScope::parse(&scope_raw)?,
-        target: row
-            .try_get("target")
-            .map_err(|err| GatewayError::Storage(format!("decode target: {err}")))?,
-        reason: row
-            .try_get("reason")
-            .map_err(|err| GatewayError::Storage(format!("decode reason: {err}")))?,
-        active: row
-            .try_get("active")
-            .map_err(|err| GatewayError::Storage(format!("decode active: {err}")))?,
-        updated_at: row
-            .try_get("updated_at")
-            .map_err(|err| GatewayError::Storage(format!("decode updated_at: {err}")))?,
+        id: column(row, "id")?,
+        scope: KillSwitchScope::parse(&scope)?,
+        target: column(row, "target")?,
+        reason: column(row, "reason")?,
+        active: column(row, "active")?,
+        updated_at: column(row, "updated_at")?,
     })
 }
 

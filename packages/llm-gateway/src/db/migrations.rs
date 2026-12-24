@@ -68,6 +68,16 @@ impl MigrationSource<'static> for EmbeddedMigrations {
                     "admin_writes",
                     include_str!("../../migrations/0011_admin_writes.sql"),
                 ),
+                (
+                    12,
+                    "fleet_hosts",
+                    include_str!("../../migrations/0012_fleet_hosts.sql"),
+                ),
+                (
+                    13,
+                    "spend_trace_index",
+                    include_str!("../../migrations/0013_spend_trace_index.sql"),
+                ),
             ]
             .into_iter()
             .map(|(version, description, sql)| {
