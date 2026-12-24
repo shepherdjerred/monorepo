@@ -411,7 +411,9 @@ ready. The exception exists for the `ci-playwright` image promotion, which
 auto-merges once CI is green and bumps the pinned `@playwright/test` versions:
 without it nothing would run the candidate image until the next main push. It
 is keyed on that directory, not on `bun.lock` or a root `package.json`, which
-would bring the lane back for most pull requests. The command wraps the same
+would bring the lane back for most pull requests. A merge train that carries
+such a change splits the suites across the same three parallel workflows as
+main, because a new image discards every cached result. The command wraps the same
 [selector](https://github.com/shepherdjerred/monorepo/blob/main/ci/scripts/selection/run-playwright.ts)
 the lane uses and compares against the merge base with `origin/main`; unlike the
 lane, it stops with an error when that base cannot be found rather than running

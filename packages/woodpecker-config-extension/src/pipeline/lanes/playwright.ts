@@ -39,6 +39,10 @@ export const MEDIA_BROWSER_WORKFLOW = "playwright-media-e2e";
  * primary browser workflow provides the tested site bundles. Vitest
  * browser-mode suites (`test:browser` targets) run in the primary one.
  *
+ * Merge trains use the same three workflows, selected only when a member
+ * changes `ci/ci-playwright/**`. A new image invalidates every cached result,
+ * and one pod cannot run every suite uncached within the limit (AI-2194).
+ *
  * Playwright image promotion PRs and owner benchmarks keep the full browser
  * workflow. Other PRs run affected projects locally (`bun run e2e:affected`).
  */
@@ -61,9 +65,11 @@ export function playwrightSteps(
         primary,
         browserStep(APPS_BROWSER_WORKFLOW, images, changedBase, {
           publishArtifacts: false,
+          mergeTrainBase: verification?.mergeTrainBase,
         }),
         browserStep(MEDIA_BROWSER_WORKFLOW, images, changedBase, {
           publishArtifacts: false,
+          mergeTrainBase: verification?.mergeTrainBase,
         }),
       ]
     : [primary];
@@ -77,7 +83,6 @@ type BrowserWorkflowKey =
 function browserPartitionConfig(
   key: BrowserWorkflowKey,
   publishArtifacts: boolean,
-  mergeTrainBase: string | undefined,
 ): {
   readonly label: string;
   readonly secondary: boolean;
@@ -100,10 +105,9 @@ function browserPartitionConfig(
       historicalSource: `if [ ! -f ${PARTITION_MODULE} ] || ! grep -q '"apps"' ${PARTITION_MODULE}; then echo 'This source predates the apps browser partition. The paired primary workflow runs those targets.'; exit 0; fi`,
     };
   }
-  const command =
-    publishArtifacts && mergeTrainBase === undefined
-      ? `if ${IS_IMAGE_PROMOTION_PR} || [ ! -f ${PARTITION_MODULE} ]; then ${BROWSER_RUNNER}; else ${BROWSER_RUNNER} --partition primary; fi`
-      : BROWSER_RUNNER;
+  const command = publishArtifacts
+    ? `if ${IS_IMAGE_PROMOTION_PR} || [ ! -f ${PARTITION_MODULE} ]; then ${BROWSER_RUNNER}; else ${BROWSER_RUNNER} --partition primary; fi`
+    : BROWSER_RUNNER;
   return {
     label: "playwright e2e",
     secondary: false,
@@ -127,7 +131,7 @@ function browserStep(
   },
 ): CiStep {
   const { label, secondary, command, historicalSource } =
-    browserPartitionConfig(key, publishArtifacts, mergeTrainBase);
+    browserPartitionConfig(key, publishArtifacts);
   return {
     key,
     label,
@@ -138,7 +142,11 @@ function browserStep(
     // and bumps the @playwright/test pins, and the candidate digest is the
     // image this lane runs. Not keyed on bun.lock or package.json, which
     // would bring the lane back for most pull requests.
-    ...(secondary ? {} : { pullRequestInclude: ["ci/ci-playwright/**"] }),
+    // The secondary partitions join it on merge trains, whose primary workflow
+    // runs only its own partition; a promotion PR's primary runs everything.
+    ...(secondary && mergeTrainBase === undefined
+      ? {}
+      : { pullRequestInclude: ["ci/ci-playwright/**"] }),
     image: images.playwright,
     environment: {
       CI_CHANGED_BASE: changedBase,

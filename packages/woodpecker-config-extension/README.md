@@ -42,13 +42,18 @@ guarantee a dependency-closed set, which the emitter then relies on.
 
 ## Browser verification
 
-On main, `playwright-e2e` runs the selected browser projects outside Media and
-produces the tested site bundles. `playwright-media-e2e` runs Media when the
-same changed-file selector includes it. Both workflows have independent
-30-minute limits and must succeed before Sites can publish and Delivery can
-register the release. Each has its own diagnostic artifact.
+On main, `playwright-e2e` runs the selected browser projects outside Media,
+Artifacts and Tracker, and produces the tested site bundles.
+`playwright-apps-e2e` runs Artifacts and Tracker, and `playwright-media-e2e`
+runs Media, when the same changed-file selector includes them. The workflows
+have independent 30-minute limits and must succeed before Sites can publish and
+Delivery can register the release. Each has its own diagnostic artifact.
 
-The Scout design audit is outside both: `src/pipeline/lanes/scout-design-audit.ts`
+A merge train runs the same three workflows, but only when a member changes
+`ci/ci-playwright/**`: a new browser image discards every cached result, and one
+workflow cannot run every suite uncached within its limit.
+
+The Scout design audit is outside all three: `src/pipeline/lanes/scout-design-audit.ts`
 runs its own servers and seeded backend from the same image. A pull request
 touching a Scout surface (or the design system, the audit, or the boot) emits
 `scout-design-audit-public`, `-docs`, and two parallel app shards (`-app-1`,
