@@ -32,3 +32,14 @@ export function mayRepeatPaused(error: unknown, retries: number): boolean {
     patched("image-refresh-paused-wait-v1")
   );
 }
+
+const MAX_RETRY_PASSES = 6;
+
+/**
+ * While main is busy, deployments supersede a large share of refreshes, so one
+ * retry pass is not enough. Each limit replays the runs recorded under it.
+ */
+export function mayRetryBlocked(pass: number): boolean {
+  if (pass === 1) return patched("image-refresh-blocked-retry-v1");
+  return pass <= MAX_RETRY_PASSES && patched("image-refresh-blocked-passes-v1");
+}

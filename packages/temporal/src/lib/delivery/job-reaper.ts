@@ -47,8 +47,7 @@ export type DeliveryJobReaperKubernetesClient = {
   deleteNamespacedJob: (param: {
     namespace: string;
     name: string;
-    propagationPolicy?: string;
-    body?: { preconditions?: { uid?: string } };
+    body: { propagationPolicy: string; preconditions?: { uid: string } };
   }) => Promise<unknown>;
 };
 
@@ -276,10 +275,15 @@ async function reapSettledJobsInNamespace(options: {
       await options.jobs.deleteNamespacedJob({
         namespace,
         name: candidate.name,
-        propagationPolicy: "Background",
-        ...(candidate.uid === undefined
-          ? {}
-          : { body: { preconditions: { uid: candidate.uid } } }),
+        // Kubernetes ignores query options once a delete has a body, and a Job
+        // delete without a policy orphans its Pods. An orphan keeps its recycled
+        // address, and the policy enforcer then drops the next Pod's traffic.
+        body: {
+          propagationPolicy: "Background",
+          ...(candidate.uid === undefined
+            ? {}
+            : { preconditions: { uid: candidate.uid } }),
+        },
       });
       deleted.push(candidate.name);
     } catch (error: unknown) {

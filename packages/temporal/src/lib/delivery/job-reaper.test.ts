@@ -387,7 +387,7 @@ describe("reapSettledDeliveryJobs", () => {
 });
 
 describe("reapSettledDeliveryJobs settled deletion and bounds", () => {
-  it("deletes settled succeeded, failed, and canceled Jobs with propagationPolicy Background and deduplicates lookups", async () => {
+  it("deletes settled succeeded, failed, and canceled Jobs with a Background policy in the request body and deduplicates lookups", async () => {
     const deleteCalls: unknown[] = [];
     const inspectCalls: string[] = [];
     const details = new Map<string, unknown>([
@@ -485,26 +485,34 @@ describe("reapSettledDeliveryJobs settled deletion and bounds", () => {
       {
         namespace: DELIVERY_WORKER_JOBS_NAMESPACE,
         name: "job-settled-failed",
-        propagationPolicy: "Background",
-        body: { preconditions: { uid: "uid-settled-failed" } },
+        body: {
+          propagationPolicy: "Background",
+          preconditions: { uid: "uid-settled-failed" },
+        },
       },
       {
         namespace: DELIVERY_WORKER_JOBS_NAMESPACE,
         name: "job-settled-succeeded-a",
-        propagationPolicy: "Background",
-        body: { preconditions: { uid: "uid-settled-a" } },
+        body: {
+          propagationPolicy: "Background",
+          preconditions: { uid: "uid-settled-a" },
+        },
       },
       {
         namespace: DELIVERY_WORKER_JOBS_NAMESPACE,
         name: "job-settled-succeeded-b",
-        propagationPolicy: "Background",
-        body: { preconditions: { uid: "uid-settled-b" } },
+        body: {
+          propagationPolicy: "Background",
+          preconditions: { uid: "uid-settled-b" },
+        },
       },
       {
         namespace: DELIVERY_WORKER_JOBS_NAMESPACE,
         name: "job-settled-canceled",
-        propagationPolicy: "Background",
-        body: { preconditions: { uid: "uid-settled-canceled" } },
+        body: {
+          propagationPolicy: "Background",
+          preconditions: { uid: "uid-settled-canceled" },
+        },
       },
     ]);
   });
@@ -961,26 +969,34 @@ describe("reapSettledDeliveryJobs platform-recovery settled reaping", () => {
       {
         namespace: DELIVERY_PLATFORM_JOBS_NAMESPACE,
         name: "delivery-stage-settled",
-        propagationPolicy: "Background",
-        body: { preconditions: { uid: "uid-stage-settled" } },
+        body: {
+          propagationPolicy: "Background",
+          preconditions: { uid: "uid-stage-settled" },
+        },
       },
       {
         namespace: DELIVERY_PLATFORM_JOBS_NAMESPACE,
         name: "delivery-recovery-settled-a",
-        propagationPolicy: "Background",
-        body: { preconditions: { uid: "uid-recovery-a" } },
+        body: {
+          propagationPolicy: "Background",
+          preconditions: { uid: "uid-recovery-a" },
+        },
       },
       {
         namespace: DELIVERY_PLATFORM_JOBS_NAMESPACE,
         name: "delivery-recovery-settled-a-retry",
-        propagationPolicy: "Background",
-        body: { preconditions: { uid: "uid-recovery-a-retry" } },
+        body: {
+          propagationPolicy: "Background",
+          preconditions: { uid: "uid-recovery-a-retry" },
+        },
       },
       {
         namespace: DELIVERY_PLATFORM_JOBS_NAMESPACE,
         name: "delivery-recovery-settled-b",
-        propagationPolicy: "Background",
-        body: { preconditions: { uid: "uid-recovery-b" } },
+        body: {
+          propagationPolicy: "Background",
+          preconditions: { uid: "uid-recovery-b" },
+        },
       },
     ]);
   });

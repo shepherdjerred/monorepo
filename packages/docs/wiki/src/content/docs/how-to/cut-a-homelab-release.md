@@ -333,8 +333,10 @@ Use this procedure when the weekly refresh fails or stops making progress.
    [image refresh routes](/reference/delivery-model/#routes). A later
    occurrence reattaches to an active bound Job. Services are processed one at
    a time; a superseded or failed service is blocked while later services
-   continue, then retried once from the current source. A service still blocked
-   after that is reported. When Delivery is not yet running the image policy of
+   continue, then retried from the current source in up to six passes: the first
+   at once, the others ten minutes apart. A normal deployment of the same service
+   supersedes its refresh, so several passes are common while `main` is busy. A
+   service still blocked after the last pass is reported. When Delivery is not yet running the image policy of
    the newest verified main push, the Workflow retries every ten minutes, up to
    24 times; its memo says so. Waiting for a verified source has its own
    24-attempt limit; waiting for Delivery readiness has none. If it fails with
