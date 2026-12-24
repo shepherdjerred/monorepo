@@ -4,19 +4,28 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.shepherdjerred.thestorm.core.expansion.FlagProviderUnavailableException;
 import io.sentry.SentryEvent;
+import io.sentry.SentryExceptionFactory;
 import io.sentry.SentryOptions;
+import io.sentry.SentryStackTraceFactory;
 import io.sentry.protocol.Request;
 import io.sentry.protocol.SentryException;
 import io.sentry.protocol.User;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 import org.apache.logging.log4j.Level;
+import org.apache.logging.log4j.core.LogEvent;
+import org.apache.logging.log4j.core.LoggerContext;
 import org.apache.logging.log4j.core.impl.Log4jLogEvent;
 import org.apache.logging.log4j.message.ParameterizedMessage;
 import org.apache.logging.log4j.message.SimpleMessage;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 class StormErrorsTest {
   @Test
@@ -35,6 +44,157 @@ class StormErrorsTest {
     assertThat(event.getUser()).isNull();
     assertThat(event.getRequest()).isNull();
     assertThat(event.getExtras()).isNull();
+  }
+
+  @Test
+  void reportsOurErrorsHoweverTheyWereLogged() {
+    var sent = new ArrayList<SentryEvent>();
+    var appender = appender(sent);
+    var ours = failure("com.shepherdjerred.thestorm.towns.Guard");
+    var external = failure("jdk.internal.net.http.HttpClientImpl");
+
+    appender.append(log("Minecraft", Level.ERROR, "Could not pass event", ours));
+    appender.append(log("Minecraft", Level.ERROR, "Could not pass event", ours));
+    assertThat(sent).singleElement().extracting(SentryEvent::getThrowable).isSameAs(ours);
+    sent.clear();
+
+    appender.append(log("TheStorm", Level.ERROR, "Player Alice failed", external));
+    assertThat(sent)
+        .singleElement()
+        .satisfies(event -> {
+          assertThat(event.getThrowable()).isSameAs(external);
+          assertThat(event.getFingerprints())
+              .containsExactly("IllegalStateException", "TheStorm", "message");
+        });
+    sent.clear();
+
+    appender.append(
+        log("com.shepherdjerred.thestorm.core.Something", Level.ERROR, "No exception", null));
+    assertThat(sent).hasSize(1);
+    sent.clear();
+
+    appender.append(log("Minecraft", Level.ERROR, "Another plugin's", failure("other.Plugin")));
+    appender.append(log("Minecraft", Level.ERROR, "No exception", null));
+    appender.append(log("TheStorm", Level.WARN, "Only a warning", failure("other.Plugin")));
+    assertThat(sent).isEmpty();
+  }
+
+  @Test
+  void reportsAFreezeOnceWithTheMainThreadsStack() {
+    var sent = new ArrayList<SentryEvent>();
+    var appender = appender(sent);
+
+    appender.append(watchdog("The server has not responded for 10 seconds! Creating", 0));
+    appender.append(watchdog("------------------------------", 1));
+    appender.append(watchdog("\tcom.shepherdjerred.thestorm.towns.Guard.world", 1));
+    appender.append(watchdog("The server has not responded for 15 seconds! Creating", 5_000));
+    appender.append(watchdog("The server has not responded for 20 seconds! Creating", 10_000));
+    assertThat(sent)
+        .singleElement()
+        .satisfies(event -> {
+          var stall = java.util.Objects.requireNonNull(event.getThrowable());
+          assertThat(stall).isInstanceOf(MainThreadStall.class);
+          assertThat(stall.getStackTrace())
+              .anyMatch(frame -> frame.getClassName().equals(StormErrorsTest.class.getName()));
+        });
+
+    appender.append(watchdog("The server has not responded for 10 seconds! Creating", 77_000));
+    assertThat(sent).hasSize(2);
+  }
+
+  @Test
+  void groupsAndTitlesByWhereOurCodeFailedWithoutTheMessage() {
+    var viaBed =
+        failure(
+            "com.shepherdjerred.thestorm.towns.Guard",
+            "com.shepherdjerred.thestorm.towns.Guard",
+            "com.shepherdjerred.thestorm.towns.CombatListener",
+            "net.minecraft.world.level.block.BedBlock");
+    var viaAnchor =
+        new java.util.concurrent.CompletionException(
+            failure(
+                "com.shepherdjerred.thestorm.towns.Guard",
+                "com.shepherdjerred.thestorm.towns.Guard",
+                "com.shepherdjerred.thestorm.towns.CombatListener",
+                "net.minecraft.world.level.block.RespawnAnchorBlock"));
+    var viaVehicle =
+        failure(
+            "com.shepherdjerred.thestorm.towns.Guard",
+            "com.shepherdjerred.thestorm.towns.EntityListener");
+
+    var bed = sanitized(viaBed);
+    assertThat(bed.getFingerprints())
+        .containsExactly("IllegalStateException", "Guard.run", "CombatListener.run");
+    assertThat(sanitized(viaAnchor).getFingerprints()).isEqualTo(bed.getFingerprints());
+    assertThat(sanitized(viaVehicle).getFingerprints()).isNotEqualTo(bed.getFingerprints());
+    for (var event : List.of(bed, sanitized(viaAnchor), sanitized(viaVehicle))) {
+      assertThat(java.util.Objects.requireNonNull(event.getExceptions()))
+          .isNotEmpty()
+          .allSatisfy(exception ->
+              assertThat(exception.getValue())
+                  .startsWith("at Guard.run, from ")
+                  .doesNotContain("Alice"));
+    }
+    assertThat(java.util.Objects.requireNonNull(sanitized(failure("other.Plugin")).getExceptions()))
+        .allSatisfy(exception -> assertThat(exception.getValue()).isEqualTo("[redacted]"));
+  }
+
+  @Test
+  void namesAReleaseByTheJarsContent(@TempDir Path directory) throws IOException {
+    var jar = Files.writeString(directory.resolve("a.jar"), "one");
+    var same = Files.writeString(directory.resolve("b.jar"), "one");
+    var other = Files.writeString(directory.resolve("c.jar"), "two");
+
+    var release = StormErrors.contentRelease("0.1.0", jar);
+
+    assertThat(release).matches("0\\.1\\.0\\+[0-9a-f]{12}");
+    assertThat(StormErrors.contentRelease("0.1.0", same)).isEqualTo(release);
+    assertThat(StormErrors.contentRelease("0.1.0", other)).isNotEqualTo(release);
+  }
+
+  private static StormErrors appender(List<SentryEvent> sent) {
+    return new StormErrors(new LoggerContext("test"), Thread.currentThread(), sent::add);
+  }
+
+  /** Builds the exceptions as the SDK does before it hands an event to {@code beforeSend}. */
+  private static SentryEvent sanitized(Throwable error) {
+    var options = new SentryOptions();
+    options.addInAppInclude("com.shepherdjerred.");
+    var event = new SentryEvent(error);
+    event.setExceptions(
+        new SentryExceptionFactory(new SentryStackTraceFactory(options))
+            .getSentryExceptions(error));
+    return StormErrors.sanitize(event);
+  }
+
+  /** Thrown by the first class, called by each next one through a lambda. */
+  private static IllegalStateException failure(String... classes) {
+    var error = new IllegalStateException("private to Alice");
+    error.setStackTrace(
+        java.util.Arrays.stream(classes)
+            .map(name -> new StackTraceElement(name, "lambda$run$3", "Source.java", 1))
+            .toArray(StackTraceElement[]::new));
+    return error;
+  }
+
+  private static LogEvent log(
+      String logger, Level level, String message, @Nullable Throwable error) {
+    return Log4jLogEvent.newBuilder()
+        .setLoggerName(logger)
+        .setLevel(level)
+        .setMessage(new SimpleMessage(message))
+        .setThrown(error)
+        .build();
+  }
+
+  private static LogEvent watchdog(String message, long atMillis) {
+    return Log4jLogEvent.newBuilder()
+        .setLoggerName("Minecraft")
+        .setThreadName("Paper Watchdog Thread")
+        .setLevel(Level.ERROR)
+        .setMessage(new SimpleMessage(message))
+        .setTimeMillis(atMillis)
+        .build();
   }
 
   @Test
