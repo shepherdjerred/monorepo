@@ -403,16 +403,19 @@ describe("worker-offloaded report rendering under burst load", () => {
       const warmupPng = await svgToPng(warmupSvg);
       expect(warmupPng.byteLength).toBeGreaterThan(100_000);
 
+      // The main thread's own CPU time between two ticks: how long it kept the
+      // event loop busy. Wall-clock gaps would also count the time a loaded CI
+      // host spent running other threads.
       const PROBE_INTERVAL_MS = 20;
-      let maxEventLoopStallMs = 0;
-      let previousTick = performance.now();
+      let longestMainThreadWorkMs = 0;
+      let previousUsage = process.threadCpuUsage();
       const probeTimer = setInterval(() => {
-        const now = performance.now();
-        const stall = Math.max(0, now - previousTick - PROBE_INTERVAL_MS);
-        if (stall > maxEventLoopStallMs) {
-          maxEventLoopStallMs = stall;
-        }
-        previousTick = now;
+        const spent = process.threadCpuUsage(previousUsage);
+        longestMainThreadWorkMs = Math.max(
+          longestMainThreadWorkMs,
+          (spent.user + spent.system) / 1000,
+        );
+        previousUsage = process.threadCpuUsage();
       }, PROBE_INTERVAL_MS);
 
       heartbeatTimeoutMs = 3000; // 1000ms heartbeat interval
@@ -455,9 +458,9 @@ describe("worker-offloaded report rendering under burst load", () => {
           expect(png.byteLength).toBeGreaterThan(100_000);
         }
 
-        // Main-thread event-loop stall stays well below 200ms across all 7
+        // The main thread never works for 200ms at a stretch across all 7
         // concurrent 4760x3500 Satori + resvg renders (~2.5s+ of CPU work).
-        expect(maxEventLoopStallMs).toBeLessThan(200);
+        expect(longestMainThreadWorkMs).toBeLessThan(200);
 
         // Entry beat (`preparing-notification-v2`), pre-Discord transition beat
         // (`sending-to-discord-v2`), plus at least one 1000ms interval beat
