@@ -131,6 +131,7 @@ fn renders_every_prometheus_metric_with_bounded_labels() -> Result<(), Box<dyn s
         r#"gateway_budget_soft_limit_exceeded_total{provider="openai",caller="scout-backend",scope="provider",period="weekly"} 1"#.to_owned(),
         r#"gateway_fallback_attempts_total{from_provider="openai",to_provider="groq",reason="http_503",outcome="served"} 1"#.to_owned(),
         r#"gateway_connect_unrecorded_total{host="api2.cursor.sh",reason="passthrough"} 1"#.to_owned(),
+        r#"gateway_archive_body_cuts_total{reason="capture_full"} 0"#.to_owned(),
         r#"gateway_llm_tier_rate_missing_total{provider="openai",model="gpt-4o",tier="priority"} 1"#.to_owned(),
         format!("gateway_llm_unpriced_requests_total{{{dims}}} 1"),
         format!("gateway_llm_ttft_seconds_count{{{dims}}} 1"),

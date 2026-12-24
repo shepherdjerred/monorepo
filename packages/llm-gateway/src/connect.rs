@@ -14,7 +14,7 @@ use hyper::service::service_fn;
 use hyper_util::rt::{TokioExecutor, TokioIo};
 use hyper_util::server::conn::auto::Builder as AutoServerBuilder;
 pub use interception::Passthroughs;
-use recording::{Recording, WsSession, record, record_ws_turn};
+use recording::{Recording, WsSession, finish_request, record, record_ws_turn};
 use rustls::RootCertStore;
 use rustls::pki_types::ServerName;
 use std::collections::HashMap;
@@ -822,7 +822,7 @@ async fn handle_http_request(req: Request<Incoming>, ctx: Arc<InterceptContext>)
 
     let on_complete = Box::new(move |response: Captured| {
         let ended_at = Utc::now();
-        let request = capture::finish(&req_capture);
+        let request = finish_request(&ctx_done.state, &req_capture, &response);
 
         tokio::spawn(async move {
             let ctx = Arc::clone(&ctx_done);

@@ -4,6 +4,7 @@ use super::{
     ProviderPriority, QuotaSnapshot, RejectionReason, SessionUsageQuery, SessionUsageSummary,
     SpendEventRecord, SpendSummaryRow, TraceArchiveRow, TraceQuery, VirtualKeyRecord,
 };
+use crate::types::body_cut::BodyCut;
 use crate::types::limits::{LimitStore, SoftLimit};
 use crate::types::passthrough::UnrecordedReason;
 use crate::types::routing::FallbackAttempt;
@@ -112,4 +113,6 @@ pub trait TelemetrySink: Send + Sync {
     fn record_fallback_attempt(&self, _attempt: FallbackAttempt) {}
     /// A subscription host was passed on without being decrypted.
     fn record_unrecorded_tunnel(&self, _host: &str, _reason: UnrecordedReason) {}
+    /// The archive will have less than the whole of a body.
+    fn record_body_cut(&self, _reason: BodyCut) {}
 }

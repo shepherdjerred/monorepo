@@ -5,6 +5,7 @@ mod labels;
 use crate::archive::ArchiveClient;
 use crate::config::GatewayConfig;
 use crate::otel::OtlpTraceExporter;
+use crate::types::body_cut::BodyCut;
 use crate::types::limits::SoftLimit;
 use crate::types::passthrough::UnrecordedReason;
 use crate::types::routing::FallbackAttempt;
@@ -13,7 +14,7 @@ use crate::types::{
     RejectionReason, TelemetrySink,
 };
 use async_trait::async_trait;
-use body_memory::BodyMemory;
+use body_memory::{BodyCuts, BodyMemory};
 use dispatch::dispatch_event;
 pub use labels::{
     BudgetRejectedLabels, FallbackLabels, QuotaLabels, RequestLabels, SoftLimitLabels, TierLabels,
@@ -55,6 +56,7 @@ pub struct GatewayMetrics {
     soft_limit_exceeded: Family<SoftLimitLabels, Counter>,
     fallback_attempts: Family<FallbackLabels, Counter>,
     unrecorded_tunnels: Family<UnrecordedTunnelLabels, Counter>,
+    body_cuts: BodyCuts,
     models: LabelLimiter,
     callers: LabelLimiter,
     tiers: LabelLimiter,
@@ -161,6 +163,7 @@ impl GatewayMetrics {
             "Total connections to subscription hosts passed on without being decrypted",
             unrecorded_tunnels.clone(),
         );
+        let body_cuts = BodyCuts::register(&mut registry);
 
         Self {
             registry,
@@ -178,6 +181,7 @@ impl GatewayMetrics {
             soft_limit_exceeded,
             fallback_attempts,
             unrecorded_tunnels,
+            body_cuts,
             models: LabelLimiter::default(),
             callers: LabelLimiter::default(),
             tiers: LabelLimiter::default(),
@@ -312,10 +316,7 @@ impl GatewayMetrics {
 
     pub fn record_unrecorded_tunnel(&self, host: &str, reason: UnrecordedReason) {
         self.unrecorded_tunnels
-            .get_or_create(&UnrecordedTunnelLabels {
-                host: host.to_owned(),
-                reason: reason.as_str().to_owned(),
-            })
+            .get_or_create(&UnrecordedTunnelLabels::new(host, reason))
             .inc();
     }
 
@@ -446,7 +447,7 @@ impl TelemetryPipeline {
 impl TelemetrySink for TelemetryPipeline {
     async fn record_turn(&self, mut turn: CapturedTurn) {
         self.metrics.record_turn(&turn);
-        let held = self.bodies.hold(&mut turn).await;
+        let held = self.bodies.hold(&mut turn, &self.metrics.body_cuts).await;
         let event = TelemetryEvent::Turn(Box::new(turn));
         if let Err(err) = self.sender.try_send((event, held)) {
             tracing::warn!(error = %err, "telemetry queue full or closed; dropping turn event");
@@ -488,6 +489,10 @@ impl TelemetrySink for TelemetryPipeline {
 
     fn record_unrecorded_tunnel(&self, host: &str, reason: UnrecordedReason) {
         self.metrics.record_unrecorded_tunnel(host, reason);
+    }
+
+    fn record_body_cut(&self, reason: BodyCut) {
+        self.metrics.body_cuts.count(reason);
     }
 }
 

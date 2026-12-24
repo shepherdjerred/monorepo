@@ -15,9 +15,20 @@ import {
   LLM_WORKLOAD_SPIKE_FLOOR_USD_PER_HOUR,
   LLM_WORKLOAD_SPIKE_RATIO,
 } from "./llm.ts";
+import { LLM_GATEWAY_BODY_CUT_REASONS } from "./llm-gateway/archive.ts";
 
 const GATEWAY_METRICS_RS = new URL(
   "../../../../../../../../llm-gateway/src/metrics.rs",
+  import.meta.url,
+);
+
+const GATEWAY_BODY_MEMORY_RS = new URL(
+  "../../../../../../../../llm-gateway/src/metrics/body_memory.rs",
+  import.meta.url,
+);
+
+const GATEWAY_BODY_CUT_RS = new URL(
+  "../../../../../../../../llm-gateway/src/types/body_cut.rs",
   import.meta.url,
 );
 
@@ -223,6 +234,7 @@ test("covers llm-gateway recording and alert rules using exact metrics from metr
     ["LlmGatewayBudgetRejected", "warning"],
     ["LlmGatewayUpstreamQuotaRejected", "warning"],
     ["LlmGatewayApiDailySpendHigh", "warning"],
+    ["LlmGatewayArchiveBodiesCut", "warning"],
   ] as const) {
     const rule = alertNamed(name);
     expect(rule?.labels).toEqual({ severity, category: "llm" });
@@ -269,14 +281,15 @@ test("covers llm-gateway recording and alert rules using exact metrics from metr
   expect(spendExpr).toContain(`> ${LLM_DAILY_SPEND_WARNING_USD.toString()}`);
 
   // Cross-check every queried `gateway_*` metric against `packages/llm-gateway/src/metrics.rs`.
-  const metricsRs = await Bun.file(GATEWAY_METRICS_RS).text();
+  const bodyMemoryRs = await Bun.file(GATEWAY_BODY_MEMORY_RS).text();
+  const metricsRs = `${await Bun.file(GATEWAY_METRICS_RS).text()}${bodyMemoryRs}`;
   const registeredBases = new Set(
     Array.from(
       metricsRs.matchAll(/registry\.register\(\s*"([^"]+)"/gu),
       (match) => match[1] ?? "",
     ),
   );
-  expect(registeredBases.size).toBe(14);
+  expect(registeredBases.size).toBe(15);
 
   const queriedMetrics = new Set(
     rules.flatMap((rule) => {
@@ -292,6 +305,11 @@ test("covers llm-gateway recording and alert rules using exact metrics from metr
   for (const metric of queriedMetrics) {
     const base = metric.replace(/(?:_total|_bucket|_sum|_count)$/u, "");
     expect(registeredBases).toContain(base);
+  }
+
+  const bodyCutRs = await Bun.file(GATEWAY_BODY_CUT_RS).text();
+  for (const reason of LLM_GATEWAY_BODY_CUT_REASONS) {
+    expect(bodyCutRs).toContain(`"${reason}"`);
   }
 
   // Never query unemitted draft metric prefixes.

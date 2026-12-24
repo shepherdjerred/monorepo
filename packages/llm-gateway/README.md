@@ -55,6 +55,11 @@ Memory for recording is bounded for the whole process, whatever clients send:
 - Bodies waiting for the archive share 64 MiB. A turn that finds no room within
   two seconds is recorded with its usage and without its bodies.
 
+`gateway_archive_body_cuts_total{reason}` counts every body that the archive has
+less than the whole of: `too_long`, `capture_full`, `unparsed` or
+`archive_full`. All but `too_long`, which is normal for a long session, raise
+the `LlmGatewayArchiveBodiesCut` warning.
+
 Grok Build's calls to `api2.cursor.sh` are Protocol Buffers without a published
 schema. Each streaming call (Connect streaming, or gRPC) is recorded as one xAI
 turn of model `unknown`, with no usage, price or body. Unary Connect calls are
@@ -76,7 +81,7 @@ counting stay available.
 
 Parsed requests share 64 MiB besides their strings. A request whose JSON would
 need over 32 MiB is refused with `400`, and one that finds no room within ten
-seconds with `429`.
+seconds with `429`. Requests that need at most 256 KiB never wait.
 
 ### What is recorded from a response
 

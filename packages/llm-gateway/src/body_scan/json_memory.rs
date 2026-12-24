@@ -78,6 +78,10 @@ pub(crate) fn unparsed(body: &[u8]) -> Value {
     json!({ "unparsed": true, "bytes": body.len(), "text": text })
 }
 
+pub(crate) fn is_unparsed(body: &Value) -> bool {
+    body["unparsed"] == true
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
