@@ -1,6 +1,6 @@
 use super::*;
 use crate::db::MemoryStore;
-use crate::types::{GatewayStore, NormalizedUsage, Provider};
+use crate::types::{GatewayStore, NormalizedUsage, Provider, SpendEventDetails};
 use chrono::Duration;
 use uuid::Uuid;
 
@@ -43,6 +43,7 @@ fn sample_spend(f: SpendFixture<'_>) -> SpendEventRecord {
         agent_key: f.agent_key.map(ToOwned::to_owned),
         session_id: f.session_id.map(ToOwned::to_owned),
         trace_id: f.trace_id.map(ToOwned::to_owned),
+        details: SpendEventDetails::default(),
     }
 }
 

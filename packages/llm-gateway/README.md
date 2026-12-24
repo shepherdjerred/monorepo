@@ -17,7 +17,24 @@ Realtime. `?model=` is required; a session without it is rejected with
 and `output_token_details.audio_tokens` — priced with the model's
 `audioInput` / `cachedAudioInput` / `audioOutput` catalog rates. Audio tokens
 are a subset of the input/output totals, so the text rates apply to the
-remainder. Image input tokens are priced at the text input rate.
+remainder. Image input tokens are priced at the text input rate. A model alias
+in `?model=` is resolved before the upstream session opens; an alias to another
+provider is rejected with `400`.
+
+### Multipart requests
+
+Audio and image uploads name their model inside a `multipart/form-data` body.
+The gateway reads that field so ACLs, aliases and kill switches apply, and
+forwards every other byte unchanged. A form with two `model` fields is rejected
+with `400`. A key limited to certain models is refused with `403` when an audio
+or image form has no readable model.
+
+### What is recorded from a response
+
+Usage, model, service tier and time to first token are read from the whole
+response as it streams, with fixed memory per connection. Archiving is separate
+and keeps the first 2 MiB. A Codex WebSocket turn is recorded from its request
+and final event, however many frames are in between.
 
 ## Admin API
 
@@ -129,7 +146,9 @@ amount. `provider_reported` comes from the provider, `catalog` uses the rate
 catalog, and `recorded` preserves a cost supplied by a trace import.
 `api_equivalent` is a comparison at a published standard API rate, and
 `cost_basis_model` identifies the rate used. `unknown` means cost was
-unavailable. Older records can omit the basis. Both spend endpoints expose
+unavailable. Spend events also use `not_applicable` when no cost was expected:
+the request failed without usage, or the endpoint does not run a model. The trace
+index stores no basis for those. Older records can omit the basis. Both spend endpoints expose
 `unpriced_request_count` so consumers can identify partial totals.
 
 Muse Code's `muse-wonder-1.0-contributor` gets an API-equivalent estimate from

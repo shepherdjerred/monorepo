@@ -22,6 +22,7 @@ http = "1"
 http-body-util = "0.1"
 hyper = { version = "1", features = ["full"] }
 hyper-util = { version = "0.1", features = ["full"] }
+memchr = "2.8"
 prometheus-client = "0.26"
 rcgen = { version = "0.13", features = ["pem", "x509-parser"] }
 regex = "1"

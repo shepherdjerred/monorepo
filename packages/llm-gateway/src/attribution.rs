@@ -1,6 +1,6 @@
 use crate::types::{
     BillingMode, CallerContext, CapturedTurn, CostBasis, NormalizedUsage, Provider,
-    SpendEventRecord,
+    SpendEventDetails, SpendEventRecord,
 };
 use base64::Engine as _;
 use chrono::{DateTime, Utc};
@@ -183,6 +183,7 @@ pub fn build_spend_event(input: NewSpendEvent<'_>) -> SpendEventRecord {
         agent_key: input.caller.agent_key.clone(),
         session_id: input.caller.session_id.clone(),
         trace_id: input.trace_id.or_else(|| input.caller.trace_id.clone()),
+        details: SpendEventDetails::default(),
     }
 }
 
@@ -195,7 +196,7 @@ pub fn spend_event_from_turn(turn: &CapturedTurn) -> SpendEventRecord {
         .or(turn.catalog_cost_usd)
         .unwrap_or(0.0);
     let trace_id = (!turn.trace_id.trim().is_empty()).then(|| turn.trace_id.clone());
-    build_spend_event(NewSpendEvent {
+    let mut event = build_spend_event(NewSpendEvent {
         caller: &turn.caller,
         trace_id,
         billing_mode: turn.billing_mode,
@@ -207,7 +208,9 @@ pub fn spend_event_from_turn(turn: &CapturedTurn) -> SpendEventRecord {
         status_code: turn.status_code,
         duration_ms: turn.duration_ms,
         created_at: turn.ended_at,
-    })
+    });
+    event.details = turn.spend_details();
+    event
 }
 
 #[cfg(test)]

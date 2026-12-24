@@ -141,7 +141,8 @@ mod tests {
     use crate::db::MemoryStore;
     use crate::db_usage::SessionUsageSummary;
     use crate::types::{
-        BillingMode, GatewayStore, NormalizedUsage, Provider, SpendEventRecord, TraceArchiveRow,
+        BillingMode, GatewayStore, NormalizedUsage, Provider, SpendEventDetails, SpendEventRecord,
+        TraceArchiveRow,
     };
     use axum::http::StatusCode;
     use chrono::{Duration, Utc};
@@ -185,6 +186,7 @@ mod tests {
                 agent_key: Some("antigravity:abc".to_owned()),
                 session_id: Some("sess-agy-1".to_owned()),
                 trace_id: Some("0123456789abcdef0123456789abcdef".to_owned()),
+                details: SpendEventDetails::default(),
             })
             .await?;
 

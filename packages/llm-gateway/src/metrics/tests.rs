@@ -1,0 +1,184 @@
+use super::*;
+use crate::archive::ArchiveConfig;
+use crate::db::MemoryStore;
+use crate::types::{BillingMode, CallerContext, NormalizedUsage, QuotaWindow, TraceQuery};
+use chrono::{TimeZone, Utc};
+use serde_json::json;
+use std::collections::HashMap;
+
+#[test]
+fn renders_every_prometheus_metric_with_bounded_labels() -> Result<(), Box<dyn std::error::Error>> {
+    let metrics = GatewayMetrics::new();
+    let ts = Utc
+        .with_ymd_and_hms(2026, 12, 16, 6, 3, 16)
+        .single()
+        .ok_or("invalid timestamp")?;
+
+    let turn = CapturedTurn {
+        trace_id: "0123456789abcdef0123456789abcdef".to_owned(),
+        span_id: "0123456789abcdef".to_owned(),
+        parent_span_id: None,
+        billing_mode: BillingMode::Api,
+        provider: Provider::Openai,
+        model: "gpt-4o".to_owned(),
+        response_model: None,
+        operation: "chat".to_owned(),
+        endpoint: "/v1/chat/completions".to_owned(),
+        caller: CallerContext {
+            caller: "scout-backend".to_owned(),
+            workload: "summary".to_owned(),
+            host: "karpathy".to_owned(),
+            session_id: Some("unbounded-session-999".to_owned()),
+            ..Default::default()
+        },
+        status_code: 200,
+        duration_ms: 450,
+        usage: NormalizedUsage {
+            input_tokens: 100,
+            cached_input_tokens: 20,
+            output_tokens: 50,
+            ..Default::default()
+        },
+        ttft_ms: None,
+        catalog_cost_usd: Some(0.0025),
+        gross_catalog_cost_usd: None,
+        complimentary_discount_usd: 0.0,
+        cost_basis: None,
+        cost_basis_model: None,
+        request_headers: HashMap::new(),
+        response_headers: HashMap::new(),
+        request_body: json!({}),
+        response_body: json!({}),
+        started_at: ts,
+        ended_at: ts,
+    };
+
+    metrics.record_turn(&turn);
+    metrics.record_quota(&QuotaSnapshot {
+        provider: Provider::Anthropic.into(),
+        account_key: "default".to_owned(),
+        source_cli: "claude".to_owned(),
+        host: "macbook".to_owned(),
+        plan_tier: Some("max".to_owned()),
+        credits_balance: None,
+        windows: vec![QuotaWindow {
+            window_id: "5h".to_owned(),
+            window_label: "5-hour".to_owned(),
+            window_kind: "rolling".to_owned(),
+            used_percent: 42.5,
+            resets_at: Some(ts),
+        }],
+        captured_at: ts,
+    });
+    metrics.record_budget_rejected(
+        "scout-backend",
+        Provider::Openai,
+        RejectionReason::BudgetDaily,
+    );
+    metrics.record_soft_limit_exceeded("scout-backend", Provider::Openai, BudgetPeriod::Weekly);
+    metrics.record_turn(&CapturedTurn {
+        catalog_cost_usd: None,
+        ttft_ms: Some(120),
+        ..turn.clone()
+    });
+    metrics.record_turn(&CapturedTurn {
+        catalog_cost_usd: None,
+        status_code: 404,
+        model: "invented-model".to_owned(),
+        usage: NormalizedUsage::default(),
+        ..turn.clone()
+    });
+
+    let output = metrics.render_metrics()?;
+    assert!(output.contains("gateway_llm_requests_total"));
+    assert!(output.contains("gateway_llm_request_duration_seconds"));
+    assert!(output.contains("gateway_llm_tokens_total"));
+    assert!(output.contains("gateway_llm_cost_usd_total"));
+    assert!(output.contains("gateway_subscription_quota_used_ratio"));
+    assert!(output.contains("gateway_subscription_quota_reset_timestamp_seconds"));
+    assert!(output.contains("gateway_budget_rejected_total"));
+    assert!(!output.contains("unbounded-session-999"));
+    assert!(!output.contains("0123456789abcdef0123456789abcdef"));
+    assert!(output.contains("0.425"));
+    let dims = r#"provider="openai",model="gpt-4o",billing_mode="api",caller="scout-backend""#;
+    for line in [
+        r#"gateway_budget_rejected_total{provider="openai",caller="scout-backend",reason="budget_daily"} 1"#.to_owned(),
+        r#"gateway_budget_soft_limit_exceeded_total{provider="openai",caller="scout-backend",period="weekly"} 1"#.to_owned(),
+        format!("gateway_llm_unpriced_requests_total{{{dims}}} 1"),
+        format!("gateway_llm_ttft_seconds_count{{{dims}}} 1"),
+    ] {
+        assert!(output.contains(&line), "missing {line} in {output}");
+    }
+    assert!(!output.contains("invented-model"));
+    Ok(())
+}
+
+#[tokio::test]
+async fn telemetry_pipeline_persists_archive_and_quota() -> Result<(), Box<dyn std::error::Error>> {
+    let store = Arc::new(MemoryStore::new());
+    let archive = ArchiveClient::new(ArchiveConfig {
+        endpoint: None,
+        bucket: "llm-archive".to_owned(),
+        access_key: None,
+        secret_key: None,
+        region: "us-east-1".to_owned(),
+        extra_secrets: Vec::new(),
+    })?;
+    let otlp = OtlpTraceExporter::new(None, "llm-gateway".to_owned(), Vec::new())?;
+    let pipeline = TelemetryPipeline::new(store.clone(), archive, otlp);
+
+    let ts = Utc
+        .with_ymd_and_hms(2026, 12, 16, 6, 3, 16)
+        .single()
+        .ok_or("invalid timestamp")?;
+    let turn = CapturedTurn {
+        trace_id: "0123456789abcdef0123456789abcdef".to_owned(),
+        span_id: "0123456789abcdef".to_owned(),
+        parent_span_id: None,
+        billing_mode: BillingMode::Subscription,
+        provider: Provider::Anthropic,
+        model: "claude-sonnet-4-6".to_owned(),
+        response_model: None,
+        operation: "chat".to_owned(),
+        endpoint: "/v1/messages".to_owned(),
+        caller: CallerContext {
+            caller: "codex".to_owned(),
+            workload: "coding".to_owned(),
+            host: "karpathy".to_owned(),
+            ..Default::default()
+        },
+        status_code: 200,
+        duration_ms: 1200,
+        usage: NormalizedUsage {
+            input_tokens: 200,
+            output_tokens: 100,
+            ..Default::default()
+        },
+        ttft_ms: None,
+        catalog_cost_usd: Some(0.01),
+        gross_catalog_cost_usd: None,
+        complimentary_discount_usd: 0.0,
+        cost_basis: None,
+        cost_basis_model: None,
+        request_headers: HashMap::new(),
+        response_headers: HashMap::new(),
+        request_body: json!({"messages": [{"role": "user", "content": "hi"}]}),
+        response_body: json!({"content": [{"type": "text", "text": "hello"}]}),
+        started_at: ts,
+        ended_at: ts,
+    };
+
+    pipeline.record_turn(turn.clone()).await;
+    pipeline
+        .process_event_now(TelemetryEvent::Turn(Box::new(turn)))
+        .await;
+
+    let traces = store.query_traces(TraceQuery::default()).await?;
+    assert_eq!(traces.len(), 1);
+    assert_eq!(traces[0].archive_bucket, "llm-archive");
+
+    let rendered = pipeline.render_metrics()?;
+    assert!(rendered.contains("gateway_llm_requests_total"));
+    pipeline.abort_worker().await;
+    Ok(())
+}

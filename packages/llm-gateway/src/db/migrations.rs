@@ -56,6 +56,16 @@ impl MigrationSource<'static> for EmbeddedMigrations {
                     "anthropic_batch_reconciliation",
                     include_str!("../../migrations/0005_anthropic_batch_reconciliation.sql"),
                 ),
+                (
+                    6,
+                    "spend_event_details",
+                    include_str!("../../migrations/0006_spend_event_details.sql"),
+                ),
+                (
+                    7,
+                    "validate_spend_event_cost_basis",
+                    include_str!("../../migrations/0007_validate_spend_event_cost_basis.sql"),
+                ),
             ]
             .into_iter()
             .map(|(version, description, sql)| {
