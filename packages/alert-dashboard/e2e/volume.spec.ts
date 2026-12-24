@@ -105,9 +105,11 @@ const PAGES: readonly PageBudget[] = [
     maxTrendsTop: { desktop: 975, phone: 1820 },
   },
   {
+    // The reported usage closes the LLM Console's Spend page, whose gateway
+    // reports do not grow with the snapshot. Measured 5709 and 10761.
     path: "/ai",
-    heading: "AI usage & spend",
-    maxHeight: { desktop: 3450, phone: 6700 },
+    heading: "Spend & Credits",
+    maxHeight: { desktop: 6300, phone: 11_900 },
   },
   {
     path: "/reports",
@@ -401,7 +403,7 @@ test("per-update: a reset quota window keeps the severity the collector reports"
   await expect(soon).toContainText("91%");
 });
 
-test("the AI page ranks tools by API-equivalent spend with a total", async ({
+test("Spend ranks tools by API-equivalent spend with a total", async ({
   page,
 }) => {
   await page.setViewportSize(VIEWPORTS.desktop);

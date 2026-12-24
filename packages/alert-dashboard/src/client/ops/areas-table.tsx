@@ -18,7 +18,7 @@ const SECTION_PAGES: Partial<Record<SectionId, string>> = {
   alerts: "/alerts",
   delivery: "/flow",
   work: "/flow",
-  ai: "/ai",
+  ai: "/llm/spend",
   maintenance: "/maintenance",
   errors: "/maintenance",
   platform: "/maintenance",

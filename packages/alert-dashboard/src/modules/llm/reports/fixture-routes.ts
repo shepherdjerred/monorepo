@@ -58,26 +58,32 @@ function notFound(c: Context, message: string): Response {
   return c.json({ error: { code: "not_found", message } }, 404);
 }
 
+/** The real gateway still answers this for older callers; Hub never asks. */
+function ungrouped(c: Context): Response {
+  const message = "the fixture gateway only answers grouped spend";
+  return c.json({ error: { code: "bad_request", message } }, 400);
+}
+
 /** Reports cover the last day unless asked; daily ones cover thirty. */
 function since(hours: number): string {
   return systemClock.now().subtract({ hours }).toString();
 }
 
 function registerSpendRoutes(app: Hono, state: ReportFixtureState): void {
-  app.get("/admin/v1/spend", (c, next) => {
+  app.get("/admin/v1/spend", (c) => {
     const query = SpendReportQuerySchema.parse(c.req.query());
-    if (query.group_by === undefined) return next();
+    if (query.group_by === undefined) return ungrouped(c);
     const events = filterEvents(state.events, { since: since(24), ...query });
-    return Promise.resolve(c.json(groupedSpend(events, query.group_by)));
+    return c.json(groupedSpend(events, query.group_by));
   });
-  app.get("/admin/v1/spend/daily", (c, next) => {
+  app.get("/admin/v1/spend/daily", (c) => {
     const query = SpendReportQuerySchema.parse(c.req.query());
-    if (query.group_by === undefined) return next();
+    if (query.group_by === undefined) return ungrouped(c);
     const events = filterEvents(state.events, {
       since: since(30 * 24),
       ...query,
     });
-    return Promise.resolve(c.json(groupedDailySpend(events, query.group_by)));
+    return c.json(groupedDailySpend(events, query.group_by));
   });
 }
 

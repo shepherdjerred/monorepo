@@ -154,8 +154,4 @@
     background: var(--ui-sev-ok-soft);
     color: var(--ui-ink);
   }
-
-  .llm-chart-wrap {
-    padding: var(--ui-space-3) var(--ui-gutter) var(--ui-space-4);
-  }
 }

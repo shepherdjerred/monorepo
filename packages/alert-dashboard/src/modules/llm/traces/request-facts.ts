@@ -113,21 +113,28 @@ export function factsFromTrace(
   };
 }
 
-/**
- * OpenAI counts cache writes within the input total. The others report writes,
- * and Anthropic its reads too, beside it.
- */
-export function promptSplit(facts: RequestFacts): {
+type PromptSplit = {
   readonly uncached: number;
   readonly cached: number;
   readonly written: number;
   readonly hitRate: number | null;
-} | null {
-  if (facts.cache === null) return null;
-  const { cachedInput, read, write } = facts.cache;
-  const within = facts.provider === "openai" ? write : 0;
+};
+
+/**
+ * OpenAI counts cache writes within the input total. The others report writes,
+ * and Anthropic its reads too, beside it.
+ */
+export function splitPrompt(prompt: {
+  readonly provider: string;
+  readonly input: number;
+  readonly cachedInput: number;
+  readonly read: number;
+  readonly write: number;
+}): PromptSplit {
+  const { provider, input, cachedInput, read, write } = prompt;
+  const within = provider === "openai" ? write : 0;
   const cached = cachedInput + read;
-  const uncached = Math.max(0, facts.inputTokens - cachedInput - within);
+  const uncached = Math.max(0, input - cachedInput - within);
   const total = uncached + cached + write;
   return {
     uncached,
@@ -135,4 +142,14 @@ export function promptSplit(facts: RequestFacts): {
     written: write,
     hitRate: total === 0 ? null : cached / total,
   };
+}
+
+export function promptSplit(facts: RequestFacts): PromptSplit | null {
+  return facts.cache === null
+    ? null
+    : splitPrompt({
+        provider: facts.provider,
+        input: facts.inputTokens,
+        ...facts.cache,
+      });
 }

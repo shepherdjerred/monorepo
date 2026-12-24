@@ -1,4 +1,3 @@
-import { Temporal } from "@js-temporal/polyfill";
 import type { ArchiveConfig } from "@shepherdjerred/llm-observability";
 import { Hono } from "hono";
 
@@ -10,10 +9,6 @@ import {
   buildFixtureQuotasAndPriorities,
   sha256Placeholder,
 } from "./fixtures-data.ts";
-import {
-  buildFixtureDailySpend,
-  buildFixtureSpend,
-} from "./fixtures-daily-spend.ts";
 import { buildTempoTraces } from "./fixtures-tempo.ts";
 import { buildFixtureTraces } from "./fixtures-traces.ts";
 import { archiveObjectFor, tempoTraceFor } from "./reports/fixture-archive.ts";
@@ -30,7 +25,6 @@ import {
 } from "./reports/fixture-routes.ts";
 import {
   CreateVirtualKeyInputSchema,
-  DailySpendQuerySchema,
   SetPriorityRequestSchema,
   ToggleKeyRequestSchema,
   UpsertAliasRequestSchema,
@@ -219,24 +213,6 @@ function buildFixtureUpstreamApp(state: FixtureState): Hono {
     return c.json({ provider: req.provider, priority: req.priority });
   });
   registerReportFixtures(app, state);
-  const traces = state.events.map((event) => traceFromEvent(event));
-  app.get("/admin/v1/spend", (c) =>
-    c.json(
-      buildFixtureSpend(traces, systemClock.now().subtract({ hours: 24 })),
-    ),
-  );
-  app.get("/admin/v1/spend/daily", (c) => {
-    const query = DailySpendQuerySchema.parse(c.req.query());
-    const until =
-      query.until === undefined
-        ? systemClock.now()
-        : Temporal.Instant.from(query.until);
-    const since =
-      query.since === undefined
-        ? until.subtract({ hours: 30 * 24 })
-        : Temporal.Instant.from(query.since);
-    return c.json(buildFixtureDailySpend(traces, since, until));
-  });
   return app;
 }
 

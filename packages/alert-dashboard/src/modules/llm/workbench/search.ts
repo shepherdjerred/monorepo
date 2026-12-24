@@ -9,6 +9,7 @@ import {
 } from "@shepherdjerred/console-client";
 import { z } from "zod";
 
+import { SpendGroupBySchema } from "#modules/llm/reports/schema.ts";
 import {
   BillingModeSchema,
   RecordedProviderSchema,
@@ -38,7 +39,12 @@ export const llmWorkbenchSearch = zodSearch({
   status: searchText.pipe(StatusFilterSchema),
   costBasis: searchText.pipe(TraceCostBasisSchema),
   view: searchText.pipe(TraceViewSchema),
-  /** What the inspector shows: `session:<key>` or `trace:<trace>:<span>`. */
+  /** How Spend rolls its rows up. */
+  groupBy: searchText.pipe(SpendGroupBySchema),
+  /**
+   * What the inspector shows: `session:<key>`, `trace:<trace>:<span>` or
+   * `credit:<provider>`.
+   */
   selected: searchText.pipe(z.string().min(1)),
   /** One-based turn of the selected session. */
   turn: searchText.transform(Number).pipe(z.number().int().positive()),
@@ -156,6 +162,7 @@ export function rangeDays(
 }
 
 export type Selection =
+  | { readonly kind: "credit"; readonly provider: string }
   | { readonly kind: "session"; readonly key: string }
   | {
       readonly kind: "trace";
@@ -165,6 +172,10 @@ export type Selection =
 
 export function sessionSelection(key: string): string {
   return `session:${key}`;
+}
+
+export function creditSelection(provider: string): string {
+  return `credit:${provider}`;
 }
 
 export function traceSelection(traceId: string, spanId: string): string {
@@ -179,6 +190,10 @@ export function parseSelection(search: {
   if (selected?.startsWith("session:") === true) {
     const key = selected.slice("session:".length);
     return key === "" ? null : { kind: "session", key };
+  }
+  if (selected?.startsWith("credit:") === true) {
+    const provider = selected.slice("credit:".length);
+    return provider === "" ? null : { kind: "credit", provider };
   }
   if (selected?.startsWith("trace:") === true) {
     const [, id = "", spanId] = selected.split(":");

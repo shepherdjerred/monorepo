@@ -140,7 +140,8 @@ export function LlmTracesPage(): React.JSX.Element {
         ? OLD_TRACE_FILTERS
         : TRACE_FILTERS;
   const filters = applicableFilters(search, supported);
-  const selection = parseSelection(search);
+  const selected = parseSelection(search);
+  const selection = selected?.kind === "credit" ? null : selected;
   const close = (): void => {
     update({ selected: undefined, turn: undefined, traceId: undefined });
   };

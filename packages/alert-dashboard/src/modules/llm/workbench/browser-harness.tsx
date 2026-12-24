@@ -29,6 +29,8 @@ import { vi } from "vitest";
 
 import { createLlmRoutes } from "#modules/llm/client.tsx";
 import { createFixtureLlmServerModule } from "#modules/llm/fixtures.ts";
+import { systemClock } from "#shared/time";
+import { fixtureOpsIngest } from "#test-fixtures/ops-snapshot";
 
 Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
 
@@ -46,6 +48,37 @@ export type ConsoleOptions = {
 
 const PREFIX = "/api/llm";
 
+/** Hub's ops procedures, in tRPC's batch form. Charts get no points. */
+function answerOps(url: URL): Response {
+  const now = systemClock.now().toString();
+  const results = url.pathname.split("/").at(-1)?.split(",") ?? [];
+  return Response.json(
+    results.map((procedure) => ({
+      result: {
+        data:
+          procedure === "ops.snapshot"
+            ? {
+                ...fixtureOpsIngest(now).snapshot,
+                stale: false,
+                ageMs: 0,
+                receivedAt: now,
+                newSignalIds: [],
+              }
+            : {
+                preset: "ai-quota",
+                range: "7d",
+                title: "Chart",
+                unit: "count",
+                stepSeconds: 3600,
+                start: 0,
+                end: 3600,
+                series: [],
+              },
+      },
+    })),
+  );
+}
+
 export async function mountLlmConsole(
   path: string,
   options: ConsoleOptions = {},
@@ -60,6 +93,7 @@ export async function mountLlmConsole(
     .mockImplementation(async (input, init) => {
       const request = new Request(input, init);
       const url = new URL(request.url);
+      if (url.pathname.startsWith("/trpc/")) return answerOps(url);
       const call: RecordedCall = {
         method: request.method,
         path: `${url.pathname.slice(PREFIX.length)}${url.search}`,

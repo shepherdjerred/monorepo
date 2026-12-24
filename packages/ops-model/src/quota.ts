@@ -4,7 +4,7 @@ import type { Severity } from "./severity.ts";
 /**
  * Severity of one subscription quota window.
  *
- * Subscription quota usage is strictly informational: Hub's `/ai` and `/llm`
+ * Subscription quota usage is strictly informational: Hub's `/llm` and `/llm/spend`
  * surfaces render live quota meters and reset countdowns, but subscription
  * usage never escalates to `warning` or `error` (so it cannot trigger Hub
  * Home's status banner, Needs attention, `toolkit ops summary` Top attention,

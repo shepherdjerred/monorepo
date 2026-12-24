@@ -1,14 +1,11 @@
-import { Chip, Meter, State } from "@shepherdjerred/console-ui";
+import { Chip, State } from "@shepherdjerred/console-ui";
 import { useQuery } from "@tanstack/react-query";
 
 import { formatUsd, providerTitle } from "#modules/llm/presentation.ts";
 import { financeSummaryQuery } from "#modules/llm/reports/api.ts";
 import type { ProviderPosition } from "#modules/llm/reports/schema.ts";
 import { ProviderDot } from "#modules/llm/workbench/micro-bars.tsx";
-import {
-  creditSeverity,
-  hasCredit,
-} from "#modules/llm/workbench/credit-watch.tsx";
+import { CreditMeter } from "#modules/llm/workbench/credit-watch.tsx";
 import { Panel } from "#modules/llm/workbench/panel.tsx";
 import { ReportBlock } from "#modules/llm/workbench/report-block.tsx";
 import type { Range } from "#modules/llm/workbench/search.ts";
@@ -32,19 +29,7 @@ function RunwayCard({
           </Chip>
         )}
       </header>
-      {hasCredit(position) ? (
-        <Meter
-          block
-          label="Credit used"
-          value={position.included_credit_applied_usd}
-          max={position.included_credit_available_usd}
-          format={formatUsd}
-          severity={creditSeverity(position)}
-          detail={`${formatUsd(position.included_credit_remaining_usd)} left`}
-        />
-      ) : (
-        <span className="llm-muted">No live credit</span>
-      )}
+      <CreditMeter position={position} />
       <span className="llm-card-foot">
         {position.subscription_fee_usd > 0
           ? `${formatUsd(position.subscription_api_equiv_usd)} of plan use for ${formatUsd(position.subscription_fee_usd)} in fees · `

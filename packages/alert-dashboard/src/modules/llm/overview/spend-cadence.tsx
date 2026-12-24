@@ -1,8 +1,6 @@
-import { Temporal } from "@js-temporal/polyfill";
-import { RouterLink } from "@shepherdjerred/console-client";
 import { State } from "@shepherdjerred/console-ui";
 import { useQuery } from "@tanstack/react-query";
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 
 import { UplotChart, type ChartSeries } from "#client/charts/uplot-chart.tsx";
 import { formatInt, providerTitle } from "#modules/llm/presentation.ts";
@@ -10,6 +8,12 @@ import { groupedDailySpendQuery } from "#modules/llm/reports/api.ts";
 import type { GroupedDailySpendRow } from "#modules/llm/reports/schema.ts";
 import type { BillingMode } from "#modules/llm/schema.ts";
 import { formatRecordedUsd } from "#modules/llm/trace-cost.ts";
+import {
+  DAILY_CHART_SYNC,
+  dailyRange,
+  daySeconds,
+  daysBetween,
+} from "#modules/llm/workbench/days.ts";
 import { Panel } from "#modules/llm/workbench/panel.tsx";
 import {
   providerColor,
@@ -22,22 +26,6 @@ import {
   type Filters,
   type Range,
 } from "#modules/llm/workbench/search.ts";
-
-/** Totals are per UTC day, so an hour or a day would be one or two points. */
-function chartRange(range: Range): Range {
-  return range === "1h" || range === "24h" ? "7d" : range;
-}
-
-function daysBetween(since: string, until: string): readonly string[] {
-  const days: string[] = [];
-  let day = Temporal.PlainDate.from(since);
-  const last = Temporal.PlainDate.from(until);
-  while (Temporal.PlainDate.compare(day, last) <= 0) {
-    days.push(day.toString());
-    day = day.add({ days: 1 });
-  }
-  return days;
-}
 
 /**
  * One series per provider in the fixed order. A day without requests is a true
@@ -72,9 +60,7 @@ export function dailyCostSeries(
         ) {
           return [];
         }
-        const seconds =
-          Temporal.PlainDate.from(day).toZonedDateTime("UTC")
-            .epochMilliseconds / 1000;
+        const seconds = daySeconds(day);
         const cost =
           mode === "api" ? row?.api_cost_usd : row?.subscription_equivalent_usd;
         return [[seconds, cost ?? 0] as const];
@@ -124,7 +110,7 @@ function Charts({
               mode="stacked-area"
               height={150}
               label={`${chart.title} per UTC day, by provider`}
-              syncKey="llm-overview"
+              syncKey={DAILY_CHART_SYNC}
               timeZone="UTC"
               daily
               formatLegendValue={formatRecordedUsd}
@@ -138,10 +124,12 @@ function Charts({
 
 export function SpendCadence({
   filters,
+  actions,
 }: {
   readonly filters: Filters;
+  readonly actions?: ReactNode;
 }): React.JSX.Element {
-  const range = chartRange(filters.range);
+  const range = dailyRange(filters.range);
   const daily = useQuery(
     groupedDailySpendQuery({ ...filters, range }, "provider"),
   );
@@ -149,7 +137,7 @@ export function SpendCadence({
     <Panel
       title="Spend per day"
       note={`${RANGE_TITLES[range]}, by provider, UTC days`}
-      actions={<RouterLink href="/llm/spend">Spend</RouterLink>}
+      {...(actions === undefined ? {} : { actions })}
     >
       <ReportBlock query={daily} label="Daily spend">
         {(rows) => <Charts rows={rows} range={range} />}

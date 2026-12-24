@@ -16,8 +16,6 @@ import {
   QuotaSnapshotSchema,
   QuotaWindowSchema,
   SetPriorityRequestSchema,
-  SpendQuerySchema,
-  SpendSummaryRowSchema,
   ToggleKeyRequestSchema,
   ToggleKeyResponseSchema,
   TraceArchiveRowSchema,
@@ -381,17 +379,6 @@ describe("LLM Gateway trace and spend schemas", () => {
         .success,
     ).toBe(false);
 
-    const spendRow = SpendSummaryRowSchema.parse({
-      caller: "scout-for-lol",
-      provider: "openai",
-      billing_mode: "api",
-      total_cost_usd: 12.34,
-      total_input_tokens: 100_000,
-      total_output_tokens: 25_000,
-      request_count: 42,
-    });
-    expect(spendRow.request_count).toBe(42);
-
     const hydrated = TracePayloadHydrationSchema.parse({
       trace_id: traceRow.trace_id,
       source: "both",
@@ -430,9 +417,6 @@ describe("LLM Gateway trace and spend schemas", () => {
       billing_mode: "api",
     });
     expect(() => TracesQuerySchema.parse({ limit: "0" })).toThrow();
-
-    expect(SpendQuerySchema.parse({ since: TS })).toEqual({ since: TS });
-    expect(() => SpendQuerySchema.parse({ since: "yesterday" })).toThrow();
 
     expect(
       ArchiveKeyQuerySchema.parse("llm-archive/v1/2026/12/16/t1/s1.json.gz"),
