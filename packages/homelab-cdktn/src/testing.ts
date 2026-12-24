@@ -56,13 +56,19 @@ export function importedStackSchema<
   });
 }
 
+/**
+ * Limit for a hook or test that synthesizes every stack: well under a second
+ * on an idle machine, but past Vitest's defaults on a busy CI node, where
+ * several files load and synthesize the whole app at once.
+ */
+export const SYNTHESIS_TIMEOUT_MS = 60_000;
+
 /** Synthesize the current app once per test file and parse a fresh copy on each read. */
 export function useSynthesizedApp() {
   let configuration: ReadonlyMap<SynthesizedStack, string> | undefined;
   beforeAll(async () => {
     configuration = await synthesize();
-    // Every file synthesizes all stacks at once, so a busy CI node passes 10 s.
-  }, 60_000);
+  }, SYNTHESIS_TIMEOUT_MS);
 
   return function readStack<Schema extends z.ZodType>(
     stack: SynthesizedStack,

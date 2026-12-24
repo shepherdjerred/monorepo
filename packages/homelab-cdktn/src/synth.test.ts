@@ -4,7 +4,7 @@ import { z } from "zod";
 import { imageRegistry } from "@shepherdjerred/version-catalog/image-registry";
 import { SYNTHESIZED_STACKS } from "#src/app.ts";
 import { TAILNET_POLICY } from "#src/stacks/tailscale-policy.ts";
-import { useSynthesizedApp } from "#src/testing.ts";
+import { SYNTHESIS_TIMEOUT_MS, useSynthesizedApp } from "#src/testing.ts";
 import {
   staleStacks,
   synthesize,
@@ -45,9 +45,13 @@ function addresses(resource: Record<string, Record<string, unknown>>) {
 }
 
 describe("synthesized OpenTofu configuration", () => {
-  test("every committed main.tf.json equals a fresh synthesis", async () => {
-    expect(await staleStacks()).toEqual([]);
-  });
+  test(
+    "every committed main.tf.json equals a fresh synthesis",
+    async () => {
+      expect(await staleStacks()).toEqual([]);
+    },
+    SYNTHESIS_TIMEOUT_MS,
+  );
 
   test("every directory holding a main.tf.json is a stack of this app", async () => {
     const committed = await Array.fromAsync(
@@ -397,17 +401,21 @@ describe("generator metadata", () => {
     });
   });
 
-  test("a cdktn release cannot change a committed stack through its metadata", async () => {
-    const { dependencies } = PackageSchema.parse(
-      await Bun.file(path.join(import.meta.dir, "../package.json")).json(),
-    );
-    for (const [stack, content] of await synthesize()) {
-      expect(content, stack).not.toContain('"//"');
-      expect(content, stack).not.toContain(`"${dependencies.cdktn}"`);
-      expect(
-        await Bun.file(synthesizedConfigurationPath(stack)).text(),
-        stack,
-      ).not.toContain('"//"');
-    }
-  });
+  test(
+    "a cdktn release cannot change a committed stack through its metadata",
+    async () => {
+      const { dependencies } = PackageSchema.parse(
+        await Bun.file(path.join(import.meta.dir, "../package.json")).json(),
+      );
+      for (const [stack, content] of await synthesize()) {
+        expect(content, stack).not.toContain('"//"');
+        expect(content, stack).not.toContain(`"${dependencies.cdktn}"`);
+        expect(
+          await Bun.file(synthesizedConfigurationPath(stack)).text(),
+          stack,
+        ).not.toContain('"//"');
+      }
+    },
+    SYNTHESIS_TIMEOUT_MS,
+  );
 });
