@@ -7,6 +7,7 @@ import {
   FLAGS_MANAGEMENT_URL,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 import { createAnalyticsChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/analytics.ts";
+import { createBrowserChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/browser/index.ts";
 import { createExperimentsChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/experiments.ts";
 import { createTasknotesChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/tasknotes.ts";
 import { createTestEngineChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/test-engine.ts";
@@ -106,6 +107,10 @@ async function flagsConsumers(
       }),
   );
 }
+
+// `storm/beta` is rendered only when a beta release is active in
+// `storm-forum/releases.json`.
+const nonChartDeployments = new Set(["storm/beta"]);
 
 describe("First-party Flags consumer deployments", () => {
   const cases = [
@@ -242,6 +247,8 @@ describe("First-party Flags consumer deployments", () => {
       (app: App) => createArtifactsChart(app),
       (app: App) => createAnalyticsChart(app),
       (app: App) => createExperimentsChart(app),
+      // Render the prepared service as active: its gate would hide the consumer.
+      (app: App) => createBrowserChart(app, true),
       (app: App) => createTasknotesChart(app),
       (app: App) => createTestEngineChart(app),
       (app: App) => createStormForumCharts(app),
@@ -305,9 +312,6 @@ describe("First-party Flags consumer deployments", () => {
     expect(minecraftEnv["FLAGS_URL"]).toBe(FLAGS_EVALUATION_URL);
     expect(minecraftEnv["FLAGS_DEPLOYMENT"]).toBe("minecraft/tsmc");
     selected.add(String(minecraftEnv["FLAGS_DEPLOYMENT"]));
-    // `storm/beta` is rendered only when a beta release is active in
-    // `storm-forum/releases.json`.
-    const nonChartDeployments = new Set(["storm/beta"]);
     expect([...selected].sort()).toEqual(
       flagDeployments
         .map((deployment) => deployment.id)
