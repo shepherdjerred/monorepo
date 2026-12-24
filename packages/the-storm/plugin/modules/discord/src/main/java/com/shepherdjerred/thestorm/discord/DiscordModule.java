@@ -55,11 +55,11 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The Discord bridge (replaces DiscordSRV): Global chat both ways, join, leave, death and
- * advancement posts, online and restart posts, a live status line, the {@code /list}, {@code /status},
- * {@code /baltop}, {@code /towns} and {@code /mail} commands plus any a module adds, and town
- * foundings and claim milestones. Needs the chat, economy, mail and towns modules. Other modules
- * post through the {@link DiscordRelay} service: tickets, quest and skill milestones, and Search
- * and Destroy and Mob Arena lobbies and results (lobby posts may ping the roles in {@code
+ * advancement posts, online and restart posts, a live status line, the {@code /list}, {@code
+ * /status}, {@code /baltop}, {@code /towns} and {@code /mail} commands plus any a module adds, and
+ * town foundings and claim milestones. Needs the chat, economy, mail and towns modules. Other
+ * modules post through the {@link DiscordRelay} service: tickets, quest and skill milestones, and
+ * Search and Destroy and Mob Arena lobbies and results (lobby posts may ping the roles in {@code
  * lobbyPing}).
  *
  * <p>Players link their Discord account with {@code /link} in Discord and {@code /discord link

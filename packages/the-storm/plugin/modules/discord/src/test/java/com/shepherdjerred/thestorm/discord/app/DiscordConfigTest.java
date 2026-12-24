@@ -42,7 +42,8 @@ final class DiscordConfigTest {
     assertThat(config.messages().firstJoin())
         .isEqualTo("**{player}** joined the server for the first time!");
     assertThat(config.messages().start()).isEqualTo("The Storm is online");
-    assertThat(config.messages().stop()).isEqualTo("The Storm is restarting for an update — back in a few minutes on ts-mc.net");
+    assertThat(config.messages().stop())
+        .isEqualTo("The Storm is restarting for an update — back in a few minutes on ts-mc.net");
     assertThat(config.hostPresence().enabled()).isTrue();
     assertThat(config.hostPresence().playerName()).isEqualTo("XiguaJerred");
     assertThat(config.owner().discordUserIdLong()).isEqualTo(160509172704739328L);

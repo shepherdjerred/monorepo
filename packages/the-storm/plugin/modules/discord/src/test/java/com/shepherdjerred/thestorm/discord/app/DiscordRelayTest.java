@@ -527,7 +527,7 @@ final class DiscordRelayTest {
     relay.listPlayers(replies::add);
 
     assertThat(mainThread).isEmpty();
-    assertThat(replies).containsExactly("The Storm is restarting for an update — back in a few minutes on ts-mc.net");
+    assertThat(replies).containsExactly(CONFIG.messages().stop());
   }
 
   @Test
@@ -565,7 +565,7 @@ final class DiscordRelayTest {
             "The Storm is online",
             "Storm\\*night\\* until Nov 2",
             "**Winter \\*Vigil\\*** · Light the Vigil reached 100 lanterns.");
-    assertThat(relay.stopMessage()).isEqualTo("The Storm is restarting for an update — back in a few minutes on ts-mc.net");
+    assertThat(relay.stopMessage()).isEqualTo(CONFIG.messages().stop());
     assertThat(relay.status()).isEqualTo("Online");
   }
 

@@ -4,15 +4,16 @@ Only for a change the user asked for. The operator procedure is the wiki
 how-to "Operate The Storm with the agent harness".
 
 ```bash
-toolkit mc live status        # refuses while asleep or restoration-leased
+toolkit mc live status        # refuses while offline or restoration-leased
 toolkit mc cmd --target live --reason "daylight for screenshots" time set noon
 toolkit mc build promote <dir> --target live --reason "<why>" [--confirm <hash>]
 toolkit mc live journal --since 1d
 toolkit mc live undo <journal-id> --reason "<why>"
 ```
 
-- Asleep: ask the user to join ts-mc.net. Never scale the StatefulSet, edit
-  mc-router annotations, or touch the world-restoration lease.
+- Offline: the server is stopped for maintenance or a brief update restart; wait
+  for it to return. Never scale the StatefulSet, edit mc-router annotations, or
+  touch the world-restoration lease.
 - No token (HTTP 412): restart the daemon from the repository root with the
   printed hint: `scripts/onepassword/with-service-account.sh` on macOS and
   Linux, `toolkit run --env MC_BRIDGE_TOKEN` on Windows. Never print the token.
