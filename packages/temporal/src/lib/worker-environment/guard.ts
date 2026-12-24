@@ -17,9 +17,9 @@ const MARKER = "TEMPORAL_WORKER_ROLE";
 const PROBE = `shows() { grep -aq ${MARKER}= "/proc/$1/environ"; }; shows self && echo ready; for pid in "$@"; do shows "$pid" && echo "$pid"; done; exit 0`;
 
 /**
- * These workers report a failed check and carry on. Delivery's own workers roll
- * back every other worker, so they must be able to start. Maintenance runs as
- * root, where the check does not apply, and has no credentials to keep private.
+ * These roles log a failed check and continue: Delivery's roles because they
+ * roll back the others, and maintenance because its environment holds only
+ * plain settings.
  */
 const REPORT_ONLY_ROLES = new Set<WorkerRole>([
   "delivery",
