@@ -4,11 +4,10 @@ import {
   type RenovateDisposition,
   type RenovateRankingSnapshot,
 } from "@shepherdjerred/ops-model/renovate-ranking.ts";
-import {
-  MAIN_BRANCH,
-  type BundlePullRequest,
-  type RenovateGitHub,
-  type hasWoodpeckerReceipt,
+import type {
+  BundlePullRequest,
+  RenovateGitHub,
+  hasWoodpeckerReceipt,
 } from "./publication.ts";
 import type {
   DispatchRecord,
@@ -16,6 +15,10 @@ import type {
   createRenovateStore,
 } from "./store.ts";
 import { hasManualOnlyTarget } from "./manual-only.ts";
+import {
+  currentMainReverificationReason,
+  reverificationReason,
+} from "./dispatch/main-overlap.ts";
 
 const PUBLISH_SETTLEMENT_MS = 5 * 60 * 1000;
 const RETAIN_MS = 30 * 24 * 60 * 60 * 1000;
@@ -140,13 +143,9 @@ async function recoverPublication(
     );
     return { state: "reserved" as const };
   }
-  if ((await github.branchHead(MAIN_BRANCH)) !== publication.baseSha) {
-    deferPublication(
-      record,
-      publication,
-      "Main changed before PR creation. Reverification is needed.",
-      now,
-    );
+  const stale = await currentMainReverificationReason(github, publication);
+  if (stale !== undefined) {
+    deferPublication(record, publication, stale, now);
     return { state: "dropped" as const };
   }
   const paths = await github.openWorkPaths();
@@ -169,9 +168,9 @@ async function recoverPublication(
   // Claim the recovery before creating the PR. Another worker must use readback.
   publication.plannedAt = new Date(now).toISOString();
   await ctx.save();
-  const [headSha, baseSha] = await Promise.all([
+  const [headSha, moved] = await Promise.all([
     github.branchHead(publication.branch),
-    github.branchHead(MAIN_BRANCH),
+    currentMainReverificationReason(github, publication),
   ]);
   if (headSha !== publication.headSha) {
     blockPublication(
@@ -184,16 +183,15 @@ async function recoverPublication(
     );
     return { state: "reserved" as const };
   }
-  if (baseSha !== publication.baseSha) {
-    deferPublication(
-      record,
-      publication,
-      "Main changed before PR recovery. Reverification is needed.",
-      now,
-    );
+  if (moved !== undefined) {
+    deferPublication(record, publication, moved, now);
     return { state: "dropped" as const };
   }
-  const pr = await github.createRecoveredPullRequest(publication);
+  const pr = await github.createRecoveredPullRequest(
+    publication,
+    async (mainSha) =>
+      (await reverificationReason(github, publication, mainSha)) === undefined,
+  );
   if (pr.closedUnverified === true && pr.headSha === publication.headSha) {
     deferPublication(
       record,
@@ -203,10 +201,7 @@ async function recoverPublication(
     );
     return { state: "dropped" as const };
   }
-  if (
-    pr.headSha !== publication.headSha ||
-    pr.baseSha !== publication.baseSha
-  ) {
+  if (pr.headSha !== publication.headSha || !pr.baseAccepted) {
     // A PR number without an accepted state preserves a known recovery conflict.
     publication.prNumber = pr.number;
     blockPublication(

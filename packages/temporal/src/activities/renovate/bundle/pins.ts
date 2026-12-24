@@ -48,6 +48,22 @@ function replaceManifestDependency(
   return replacements;
 }
 
+/** Rewrite declared dependency values, failing when a pin is not declared. */
+export function replaceManifestPins(
+  text: string,
+  targets: readonly RenovateTarget[],
+): string {
+  const manifest = ManifestSchema.parse(JSON.parse(text));
+  const dependencies = dependencyFields(manifest);
+  for (const target of targets) {
+    if (replaceManifestDependency(dependencies, target) === 0)
+      throw new Error(
+        `${target.filePath} does not declare ${target.packageName} at its ranked value.`,
+      );
+  }
+  return `${JSON.stringify({ ...manifest, ...dependencies }, null, 2)}\n`;
+}
+
 function expectedPackageManifest(
   before: string,
   targets: readonly RenovateTarget[],

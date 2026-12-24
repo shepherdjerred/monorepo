@@ -325,11 +325,11 @@ async function checkProposedChanges(
   return { allowedFiles, sourceRoots, targets, changedFiles, patch };
 }
 
-function proposalEvidence(
-  targets: RenovateTarget[],
-  changedFiles: string[],
-  patch: string,
-): ProposedBundleEvidence {
+function proposalEvidence({
+  targets,
+  changedFiles,
+  patch,
+}: ExpectedProposal & { targets: RenovateTarget[] }): ProposedBundleEvidence {
   return {
     changedFiles,
     demo: verifiedPinTable(targets),
@@ -341,11 +341,10 @@ function proposalEvidence(
 export async function inspectProposedRenovateBundle(
   input: BundleVerificationInput,
 ): Promise<ProposedBundleEvidence> {
-  const { targets, changedFiles, patch } = await checkProposedChanges(
-    input,
-    false,
-  );
-  return proposalEvidence(targets, changedFiles, patch);
+  const proposal = await checkProposedChanges(input, false);
+  // The verifier repeats this check after its install. Failing here saves that run.
+  await assertRankedBunIntegrity(input, proposal.targets);
+  return proposalEvidence(proposal);
 }
 
 async function verifyBundle(
@@ -406,7 +405,7 @@ async function verifyBundle(
   )
     throw new Error("Verification changed the prepared dependency diff.");
   return {
-    ...proposalEvidence(targets, verifiedFiles, patch),
+    ...proposalEvidence({ targets, changedFiles: verifiedFiles, patch }),
     verificationSummary: [
       "- Exact ranked pins and repository path scope verified.",
       offline

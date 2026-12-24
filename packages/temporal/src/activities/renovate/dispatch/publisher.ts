@@ -11,16 +11,18 @@ import type { withRenovatePublicationCheckout } from "#activities/renovate/bundl
 import { BUNDLE_DIFF_OPTIONS } from "#activities/renovate/bundle-verify.ts";
 import { observePullRequest } from "#activities/renovate/dispatch-state.ts";
 import {
+  currentMainReverificationReason,
+  type mainOverlapScope,
+} from "./main-overlap.ts";
+import {
   MAIN_BRANCH,
   type RenovateGitHub,
 } from "#activities/renovate/publication.ts";
 import type { DispatchRecord } from "#activities/renovate/store.ts";
 
-const mainChangedReason =
-  "Main changed during verification. The bundle will be reverified.";
-
+type OpenedPullRequest = Awaited<ReturnType<typeof openSeasonRefreshPr>>;
 export type WithPublicationCheckout = typeof withRenovatePublicationCheckout<
-  Awaited<ReturnType<typeof openSeasonRefreshPr>>
+  OpenedPullRequest | { stale: string }
 >;
 
 function cell(value: string): string {
@@ -62,6 +64,7 @@ function bundleMetadata(bundle: VerifiedRenovateBundle) {
     bundle.demo,
     "\n## Verification",
     bundle.verificationSummary,
+    `- Verified on \`${bundle.baseSha}\`, which stays the parent of this commit. Later main commits did not overlap the bundle at publication.`,
   ].join("\n");
   return { branch, title, body };
 }
@@ -92,6 +95,7 @@ type PublishContext = {
   openPr: typeof openSeasonRefreshPr;
   withPublicationCheckout: WithPublicationCheckout;
   verifyCommit: typeof verifyCommittedBundle;
+  overlapScope: typeof mainOverlapScope;
 };
 
 export async function publishVerifiedBundle(
@@ -105,8 +109,6 @@ export async function publishVerifiedBundle(
       reason:
         "Publishing is paused or Woodpecker reached capacity during verification.",
     };
-  if ((await github.branchHead(MAIN_BRANCH)) !== bundle.baseSha)
-    return { status: "queued", reason: mainChangedReason };
   const open = await github.openWorkPaths();
   if (bundle.changedFiles.some((path) => open.has(path)))
     return {
@@ -130,8 +132,18 @@ export async function publishVerifiedBundle(
       repoUrl: `https://github.com/${github.slug}.git`,
       signal,
     },
-    (checkout) =>
-      ctx.openPr({
+    async (checkout) => {
+      const mainOverlap = await ctx.overlapScope({
+        baseSha,
+        changedFiles,
+        candidates: bundle.candidates,
+        repoDir: checkout.repoDir,
+        git: (args, options) => runCommand(args, { ...options, signal }),
+      });
+      const verified = { baseSha, mainOverlap };
+      const stale = await currentMainReverificationReason(github, verified);
+      if (stale !== undefined) return { stale };
+      return await ctx.openPr({
         ...metadata,
         ...checkout,
         commitBody: metadata.body,
@@ -148,15 +160,20 @@ export async function publishVerifiedBundle(
           const currentOpen = await github.openWorkPaths();
           if (
             !(await ctx.canPublish()) ||
-            changedFiles.some((path) => currentOpen.has(path)) ||
-            (await github.branchHead(MAIN_BRANCH)) !== baseSha
+            changedFiles.some((path) => currentOpen.has(path))
           ) {
             throw new Error("Dependency bundle admission changed before push");
           }
+          const moved = await currentMainReverificationReason(github, verified);
+          if (moved !== undefined)
+            throw new Error(
+              `Dependency bundle admission changed before push. ${moved}`,
+            );
           record.value.publications[metadata.branch] = {
             ...metadata,
             headSha,
             baseSha,
+            mainOverlap,
             plannedAt: new Date(clock()).toISOString(),
             files: [...changedFiles],
             candidates: bundle.candidates,
@@ -164,10 +181,10 @@ export async function publishVerifiedBundle(
           };
           await save();
         },
-      }),
+      });
+    },
   );
-  if (opened === undefined)
-    return { status: "queued", reason: mainChangedReason };
+  if ("stale" in opened) return { status: "queued", reason: opened.stale };
   const publication = record.value.publications[metadata.branch];
   if (publication?.headSha !== opened.commitHash)
     throw new Error("GitHub published without a matching bundle intent");

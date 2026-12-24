@@ -14,6 +14,8 @@ export const RENOVATE_REPOSITORY = {
 export const MAIN_BRANCH = "main";
 const REPO_SLUG = `${RENOVATE_REPOSITORY.owner}/${RENOVATE_REPOSITORY.repo}`;
 const PULL_REQUEST_FILE_LIMIT = 3000;
+// GitHub silently caps a comparison's file list at this many entries.
+const COMPARISON_FILE_LIMIT = 300;
 
 const WoodpeckerQueueSchema = z.object({
   paused: z.boolean(),
@@ -72,6 +74,10 @@ export async function hasWoodpeckerReceipt(
   );
 }
 
+export type MainChanges =
+  | { paths: ReadonlySet<string> }
+  | { paths?: undefined; reason: string };
+
 export type BundlePullRequest = {
   number: number;
   url: string;
@@ -81,6 +87,7 @@ export type BundlePullRequest = {
 
 type RecoveredBundlePullRequest = BundlePullRequest & {
   baseSha: string;
+  baseAccepted: boolean;
   closedUnverified?: true;
 };
 
@@ -141,8 +148,36 @@ export async function createRenovateGitHub() {
         throw error;
       }
     },
+    /** Paths main changed after a commit, or why GitHub cannot prove them. */
+    async mainChangesSince(
+      baseSha: string,
+      mainSha: string,
+    ): Promise<MainChanges> {
+      try {
+        const { data } = await client.rest.repos.compareCommitsWithBasehead({
+          ...repo,
+          basehead: `${baseSha}...${mainSha}`,
+          per_page: 1,
+        });
+        if (data.status !== "ahead" || data.merge_base_commit.sha !== baseSha)
+          return { reason: "Main does not descend from the verified base." };
+        const files = data.files;
+        if (files === undefined || files.length >= COMPARISON_FILE_LIMIT)
+          return { reason: "GitHub returned an incomplete file list." };
+        return {
+          paths: new Set(
+            files.flatMap(({ filename, previous_filename: previous }) =>
+              previous === undefined ? [filename] : [filename, previous],
+            ),
+          ),
+        };
+      } catch {
+        return { reason: "The GitHub comparison failed." };
+      }
+    },
     async createRecoveredPullRequest(
       publication: Publication,
+      acceptsBase: (mainSha: string) => Promise<boolean>,
     ): Promise<RecoveredBundlePullRequest> {
       const { data } = await client.rest.pulls.create({
         ...repo,
@@ -156,12 +191,10 @@ export async function createRenovateGitHub() {
         url: data.html_url,
         headSha: data.head.sha,
         baseSha: data.base.sha,
+        baseAccepted: await acceptsBase(data.base.sha),
         state: "open",
       };
-      if (
-        data.head.sha === publication.headSha &&
-        data.base.sha === publication.baseSha
-      )
+      if (data.head.sha === publication.headSha && created.baseAccepted)
         return created;
       // Only this successful create proves the App owns a newly opened PR.
       // Reconciliation never closes a PR that it found by reading GitHub.

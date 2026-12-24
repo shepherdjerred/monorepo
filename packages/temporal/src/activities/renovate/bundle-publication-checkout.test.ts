@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { access } from "node:fs/promises";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { createScratchWorkspace } from "#activities/remediation/codex-pr-remediation-git.ts";
 import { runCommand } from "#activities/scout/scout-season-refresh-git.ts";
 import { expect, test, vi } from "vitest";
@@ -106,7 +106,43 @@ test("rebuilds an exact text and binary patch and cleans the checkout after use"
   await expect(access(checkoutDir)).rejects.toMatchObject({ code: "ENOENT" });
 });
 
-test("returns a stale result when cloned main differs without calling publication", async ({
+test("keeps the verified base and exact patch after main moves", async ({
+  onTestFinished,
+}) => {
+  const input = await publicationFixture(onTestFinished);
+  const repo = { cwd: fileURLToPath(input.repoUrl) };
+  await Bun.write(`${repo.cwd}/unrelated.txt`, "later main\n");
+  await runCommand(["git", "add", "--", "unrelated.txt"], repo);
+  await runCommand(
+    [
+      "git",
+      "-c",
+      "user.name=Fixture",
+      "-c",
+      "user.email=fixture@example.test",
+      "-c",
+      "core.hooksPath=/dev/null",
+      "commit",
+      "-m",
+      "Later main",
+    ],
+    repo,
+  );
+  expect(await runCommand(["git", "rev-parse", "HEAD"], repo)).not.toBe(
+    input.baseSha,
+  );
+  await withRenovatePublicationCheckout(input, async ({ repoDir }) => {
+    expect(
+      await runCommand(["git", "rev-parse", "HEAD"], { cwd: repoDir }),
+    ).toBe(input.baseSha);
+    expect(await Bun.file(`${repoDir}/unrelated.txt`).exists()).toBe(false);
+    expect(await readBundleDiff(repoDir, input.changedFiles, runCommand)).toBe(
+      input.patch,
+    );
+  });
+});
+
+test("does not publish when the verified base cannot be fetched", async ({
   onTestFinished,
 }) => {
   const input = await publicationFixture(onTestFinished);
@@ -116,7 +152,7 @@ test("returns a stale result when cloned main differs without calling publicatio
       { ...input, baseSha: "0".repeat(40) },
       callback,
     ),
-  ).resolves.toBeUndefined();
+  ).rejects.toThrow("renovate-publication-fetch");
   expect(callback).not.toHaveBeenCalled();
 });
 

@@ -28,13 +28,13 @@ import {
   requiredUpgradeProof,
 } from "./bundle-policy.ts";
 import {
-  inspectProposedRenovateBundle,
   unrecognizedPin,
   verifyPreparedRenovateBundle,
   type BundleRepository,
   type PreparedBundleEvidence,
   type ProposedBundleEvidence,
 } from "./bundle-verify.ts";
+import { prepareProposedRenovateBundle } from "./bundle/ranked-lock.ts";
 import { missingVerification } from "./bundle-verification-plan.ts";
 
 const CALL_SITE = "renovate-bundle";
@@ -493,7 +493,7 @@ export async function proposeRenovateBundle(
           deps.createWorkspace ??
           ((slug) => createScratchWorkspace(slug, providerSubprocessUid())),
       },
-      prepare: inspectProposedRenovateBundle,
+      prepare: prepareProposedRenovateBundle,
     });
     return { bundle, result };
   });

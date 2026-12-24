@@ -28,6 +28,7 @@ import {
   publishVerifiedBundle,
   verifyCommittedBundle,
 } from "./dispatch/publisher.ts";
+import { mainOverlapScope } from "./dispatch/main-overlap.ts";
 import {
   candidatesForDispatch,
   createDispatchSave,
@@ -95,6 +96,7 @@ type DispatchDependencies = {
   openPr?: typeof openSeasonRefreshPr;
   withPublicationCheckout?: WithPublicationCheckout;
   verifyCommit?: typeof verifyCommittedBundle;
+  overlapScope?: typeof mainOverlapScope;
   hasRoom?: typeof woodpeckerAdmissionAvailable;
   hasReceipt?: typeof hasWoodpeckerReceipt;
   enabled?: typeof renovatePublishingEnabled;
@@ -153,6 +155,7 @@ function dispatchServices(deps: DispatchDependencies) {
     withPublicationCheckout:
       deps.withPublicationCheckout ?? withRenovatePublicationCheckout,
     verifyCommit: deps.verifyCommit ?? verifyCommittedBundle,
+    overlapScope: deps.overlapScope ?? mainOverlapScope,
     hasRoom: deps.hasRoom ?? woodpeckerAdmissionAvailable,
     hasReceipt: deps.hasReceipt ?? hasWoodpeckerReceipt,
     isEnabled: deps.enabled ?? renovatePublishingEnabled,
@@ -265,28 +268,14 @@ async function bundleInput(
 
 function publicationCallback(
   { github, record, save, canPublish }: ReadyDispatch,
-  {
-    clock,
-    openPr,
-    withPublicationCheckout,
-    verifyCommit,
-  }: ReturnType<typeof dispatchServices>,
+  services: ReturnType<typeof dispatchServices>,
   previewReason: string,
 ) {
   return (bundle: VerifiedRenovateBundle): Promise<RenovateBundlePublication> =>
     github === undefined
       ? Promise.resolve({ status: "queued", reason: previewReason })
       : publishVerifiedBundle(
-          {
-            record,
-            save,
-            clock,
-            github,
-            canPublish,
-            openPr,
-            withPublicationCheckout,
-            verifyCommit,
-          },
+          { ...services, record, save, github, canPublish },
           bundle,
         );
 }

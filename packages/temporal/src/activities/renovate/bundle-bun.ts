@@ -11,7 +11,7 @@ import {
 
 const { posix } = nodePath;
 
-function isBunManifestTarget(target: RenovateTarget): boolean {
+export function isBunManifestTarget(target: RenovateTarget): boolean {
   return (
     (target.manager === "bun" || target.manager === "npm") &&
     target.datasource === "npm" &&
@@ -98,6 +98,14 @@ function targetOccurrences(
   return occurrences;
 }
 
+export class RankedBunIntegrityError extends Error {
+  override readonly name = "RankedBunIntegrityError";
+}
+
+function describeOccurrence(occurrence: LockOccurrence): string {
+  return occurrence === undefined ? "no resolution" : occurrence[0];
+}
+
 export async function assertRankedBunIntegrity(
   input: {
     readonly repoDir: string;
@@ -129,8 +137,11 @@ export async function assertRankedBunIntegrity(
           occurrence?.[0] !== expected || occurrence[3] !== digest,
       )
     ) {
-      throw new Error(
-        `Bun lockfile evidence for ${target.packageName} in ${target.filePath} did not match the exact ranked version and npm integrity.`,
+      const found = [
+        ...new Set(occurrences.map((entry) => describeOccurrence(entry))),
+      ].join(", ");
+      throw new RankedBunIntegrityError(
+        `Bun lockfile evidence for ${target.packageName} in ${target.filePath} did not match the exact ranked version and npm integrity. Expected ${expected}, found ${found === "" ? "no resolution" : found}.`,
       );
     }
   }

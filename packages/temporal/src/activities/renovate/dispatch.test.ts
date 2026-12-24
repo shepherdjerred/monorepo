@@ -24,6 +24,10 @@ const NOW = Date.parse("2026-11-26T19:00:00Z");
 const MAIN = "a".repeat(40);
 const HEAD = "b".repeat(40);
 const SKEWED = "c".repeat(40);
+const MAIN_OVERLAP = {
+  files: ["packages/alpha/package.json"],
+  directories: ["packages/alpha"],
+};
 const PR: BundlePullRequest = {
   number: 99,
   url: "https://github.com/example/repo/pull/99",
@@ -37,11 +41,15 @@ const githubApi = vi.hoisted(() => ({
   create: vi.fn(),
   get: vi.fn(),
   update: vi.fn(),
+  compare: vi.fn(),
 }));
 
 vi.mock("octokit", () => ({
   Octokit: class {
-    rest = { pulls: githubApi };
+    rest = {
+      pulls: githubApi,
+      repos: { compareCommitsWithBasehead: githubApi.compare },
+    };
     async paginate(method: () => Promise<unknown>) {
       return await method();
     }
@@ -116,16 +124,21 @@ function fixture(candidates: RankedRenovateUpdate[]) {
       return structuredClone(state);
     }),
   };
-  const recover = vi.fn(async () => {
-    pr = PR;
-    return { ...PR, baseSha: MAIN };
-  });
+  const recover = vi.fn<RenovateGitHub["createRecoveredPullRequest"]>(
+    async () => {
+      pr = PR;
+      return { ...PR, baseSha: MAIN, baseAccepted: true };
+    },
+  );
   const github: RenovateGitHub = {
     token: "mock-token",
     slug: "example/repo",
     findPullRequest: async () => pr,
     branchHead: async (branch) => (branch === "main" ? MAIN : remoteSha),
     createRecoveredPullRequest: recover,
+    mainChangesSince: vi.fn(() =>
+      Promise.resolve({ paths: new Set<string>() }),
+    ),
     openWorkPaths: async () => new Set(),
   };
   const published = vi.fn(async (input: Parameters<OpenPr>[0]) => {
@@ -150,6 +163,10 @@ function fixture(candidates: RankedRenovateUpdate[]) {
       withPublicationCheckout,
       verifyCommit: vi.fn(async () => {
         await Promise.resolve();
+      }),
+      overlapScope: vi.fn(async () => {
+        await Promise.resolve();
+        return MAIN_OVERLAP;
       }),
     },
     github,
@@ -184,6 +201,13 @@ function plannedPublication(update: RankedRenovateUpdate): Publication {
     candidates: [update],
     woodpeckerSeen: false,
   };
+}
+
+function moveMain(github: RenovateGitHub, paths: string[], head?: string) {
+  github.branchHead = async (branch) => (branch === "main" ? SKEWED : head);
+  return vi.spyOn(github, "mainChangesSince").mockResolvedValue({
+    paths: new Set(paths),
+  });
 }
 
 type DispatchDependencies = NonNullable<
@@ -410,16 +434,40 @@ describe("Renovate dispatch", () => {
     ]);
   });
 
-  test("queues a bundle when its clean publication checkout finds a newer main", async () => {
-    const { deps, state } = fixture([candidate("alpha")]);
-    deps.withPublicationCheckout.mockResolvedValueOnce(undefined);
+  test("publishes on the verified base after unrelated main commits", async () => {
+    const { deps, github, state } = fixture([candidate("alpha")]);
+    const compare = moveMain(github, ["packages/other/src/index.ts"]);
+    await dispatchRenovateBundle({}, { ...deps, execute: executor() });
+    expect(state().dispositions["alpha"]?.status).toBe("published");
+    expect(Object.values(state().publications)[0]).toMatchObject({
+      baseSha: MAIN,
+      mainOverlap: MAIN_OVERLAP,
+    });
+    expect(compare).toHaveBeenCalledWith(MAIN, SKEWED);
+    expect(deps.openPr.mock.calls[0]?.[0].body).toContain(MAIN);
+  });
+
+  test("queues a bundle when main changed something it affects", async () => {
+    const { deps, github, state } = fixture([candidate("alpha")]);
+    moveMain(github, ["packages/alpha/src/index.ts"]);
     await dispatchRenovateBundle({}, { ...deps, execute: executor() });
     expect(state().dispositions["alpha"]).toMatchObject({
       status: "queued",
-      reason: expect.stringContaining("Main changed"),
+      reason: expect.stringContaining("Main changed packages/alpha"),
     });
     expect(state().publications).toEqual({});
     expect(deps.openPr).not.toHaveBeenCalled();
+  });
+
+  test("does not journal or push when main overlaps after the first check", async () => {
+    const { deps, github, state } = fixture([candidate("alpha")]);
+    moveMain(github, [])
+      .mockResolvedValueOnce({ paths: new Set() })
+      .mockResolvedValueOnce({ paths: new Set(["renovate.json"]) });
+    await expect(
+      dispatchRenovateBundle({}, { ...deps, execute: executor() }),
+    ).rejects.toThrow("Main changed renovate.json");
+    expect(state().publications).toEqual({});
   });
 
   test("does not journal or push when new open work reserves a verified file", async () => {
@@ -446,6 +494,7 @@ describe("Renovate dispatch", () => {
     await dispatchRenovateBundle({}, { ...deps, execute });
     expect(recover).toHaveBeenCalledWith(
       expect.objectContaining<Partial<Publication>>({ headSha: HEAD }),
+      expect.any(Function),
     );
     expect(state().dispositions["alpha"]?.status).toBe("published");
     expect(deps.openPr).toHaveBeenCalledTimes(1);
@@ -752,6 +801,7 @@ describe("Renovate recovery conflicts", () => {
 
     expect(recover).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ branch: recoverable.branch }),
+      expect.any(Function),
     );
     expect(state().dispositions[alpha.id]?.status).toBe("blocked");
     expect(state().publications[conflicted.branch]).toEqual(conflicted);
@@ -801,6 +851,53 @@ describe("Renovate recovery conflicts", () => {
     expect(state().publications[planned.branch]?.headSha).toBe(HEAD);
   });
 
+  test("recovers a journaled bundle after unrelated main commits", async () => {
+    const update = candidate("alpha");
+    const { deps, github, recover, state, setPublications } = fixture([update]);
+    setPublications([
+      { ...plannedPublication(update), mainOverlap: MAIN_OVERLAP },
+    ]);
+    moveMain(github, ["packages/other/src/index.ts"], HEAD);
+    await dispatchRenovateBundle({}, { ...deps, execute: executor() });
+    expect(state().dispositions[update.id]?.status).toBe("published");
+    const acceptsBase = recover.mock.calls[0]?.[1];
+    await expect(acceptsBase?.(SKEWED)).resolves.toBe(true);
+  });
+
+  test.each([
+    {
+      label: "main overlaps it",
+      record: { mainOverlap: MAIN_OVERLAP },
+      reason: "Main changed bun.lock",
+    },
+    {
+      label: "its record predates overlap tracking",
+      record: {},
+      reason: "did not record what it affects",
+    },
+  ])(
+    "reverifies a journaled bundle when $label",
+    async ({ record, reason }) => {
+      const update = candidate("alpha");
+      const planned = { ...plannedPublication(update), ...record };
+      const { deps, github, recover, state, setPublications } = fixture([
+        update,
+      ]);
+      setPublications([planned]);
+      const compare = moveMain(github, ["bun.lock"], HEAD);
+      deps.hasRoom.mockResolvedValue(false);
+      await expect(
+        dispatchRenovateBundle({}, { ...deps, execute: executor() }),
+      ).resolves.toMatchObject({ outcome: "queued" });
+      expect(recover).not.toHaveBeenCalled();
+      expect(state().publications).toEqual({});
+      expect(compare).toHaveBeenCalledTimes(
+        record.mainOverlap === undefined ? 0 : 1,
+      );
+      expect(reason.length).toBeGreaterThan(0);
+    },
+  );
+
   test("reserves a mismatched PR only discovered by reconciliation", async () => {
     const update = candidate("alpha");
     const planned = plannedPublication(update);
@@ -828,7 +925,7 @@ describe("Renovate recovery conflicts", () => {
     setRemote(HEAD);
     recover.mockImplementationOnce(async () => {
       setPr(PR);
-      return { ...PR, baseSha: SKEWED };
+      return { ...PR, baseSha: SKEWED, baseAccepted: false };
     });
     const execute = executor();
 
@@ -881,13 +978,81 @@ describe("GitHub publication checks", () => {
     },
   );
 
+  test("keeps a recovered PR when newer main does not overlap", async () => {
+    mockMismatchedRecoveredPr();
+    githubApi.get.mockReset();
+    githubApi.update.mockClear();
+    const github = await createRenovateGitHub();
+    const acceptsBase = vi.fn(async () => true);
+    await expect(
+      github.createRecoveredPullRequest(
+        plannedPublication(candidate("alpha")),
+        acceptsBase,
+      ),
+    ).resolves.toMatchObject({ state: "open", baseAccepted: true });
+    expect(acceptsBase).toHaveBeenCalledWith(SKEWED);
+    expect(githubApi.update).not.toHaveBeenCalled();
+  });
+
+  const comparison = {
+    status: "ahead",
+    merge_base_commit: { sha: MAIN },
+    files: [{ filename: "new.ts", previous_filename: "old.ts" }],
+  };
+  test("lists both sides of a rename on main", async () => {
+    githubApi.compare.mockResolvedValueOnce({ data: comparison });
+    const github = await createRenovateGitHub();
+    await expect(github.mainChangesSince(MAIN, SKEWED)).resolves.toEqual({
+      paths: new Set(["new.ts", "old.ts"]),
+    });
+    expect(githubApi.compare).toHaveBeenCalledWith(
+      expect.objectContaining({ basehead: `${MAIN}...${SKEWED}` }),
+    );
+  });
+
+  test.each([
+    ["diverged main", { ...comparison, status: "diverged" }],
+    ["rewound main", { ...comparison, status: "behind" }],
+    [
+      "another merge base",
+      { ...comparison, merge_base_commit: { sha: SKEWED } },
+    ],
+    ["missing files", { ...comparison, files: undefined }],
+    [
+      "a capped file list",
+      {
+        ...comparison,
+        files: Array.from({ length: 300 }, (_, index) => ({
+          filename: String(index),
+        })),
+      },
+    ],
+  ])("does not accept a comparison with %s", async (_label, data) => {
+    githubApi.compare.mockResolvedValueOnce({ data });
+    const github = await createRenovateGitHub();
+    await expect(github.mainChangesSince(MAIN, SKEWED)).resolves.toEqual({
+      reason: expect.any(String),
+    });
+  });
+
+  test("does not accept a failed comparison", async () => {
+    githubApi.compare.mockRejectedValueOnce(new Error("HTTP 502"));
+    const github = await createRenovateGitHub();
+    await expect(github.mainChangesSince(MAIN, SKEWED)).resolves.toEqual({
+      reason: "The GitHub comparison failed.",
+    });
+  });
+
   test("closes only the PR it just created when that PR's refs fail readback", async () => {
     mockMismatchedRecoveredPr();
     githubApi.update.mockResolvedValueOnce({ data: { state: "closed" } });
     const github = await createRenovateGitHub();
 
     await expect(
-      github.createRecoveredPullRequest(plannedPublication(candidate("alpha"))),
+      github.createRecoveredPullRequest(
+        plannedPublication(candidate("alpha")),
+        async () => false,
+      ),
     ).resolves.toMatchObject({
       state: "closed",
       closedUnverified: true,
@@ -905,6 +1070,7 @@ describe("GitHub publication checks", () => {
 
     const observed = await github.createRecoveredPullRequest(
       plannedPublication(candidate("alpha")),
+      async () => false,
     );
 
     expect(observed.state).toBe("open");
@@ -919,6 +1085,7 @@ describe("GitHub publication checks", () => {
 
     const observed = await github.createRecoveredPullRequest(
       plannedPublication(candidate("alpha")),
+      async () => false,
     );
 
     expect(observed).toMatchObject({

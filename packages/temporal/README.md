@@ -2453,9 +2453,18 @@ manual review outside the automated queue. Repository-root
 monorepo-wide checks. The repo worker checks admission, and the isolated Codex
 worker groups compatible candidates and prepares the upgrade. A credentialless
 Job verifies the exact pins, changed paths, lockfiles, and affected checks.
+A ranked npm range can admit a newer release than the ranked one, so the
+proposal worker checks the exact locked version and integrity before
+verification. If the range drifted, it relocks once from the base lockfile: it
+locks the exact version, then restores the range.
 Before publishing, the repo worker checks admission again, applies the verified
-patch to a fresh checkout, and checks the resulting commit against the
-verification receipt.
+patch to a fresh checkout of the verified base, and checks the resulting commit
+against the verification receipt. Main can move during verification. The bundle
+still publishes unless a later main commit changed one of its files, `bun.lock`,
+an affected workspace or dependent, shared build or test configuration, or
+`renovate.json`. An unavailable or incomplete comparison also requires
+reverification. The branch keeps the verified base as its parent, and the Merge
+Train tests it with current main, including changes to upstream workspaces.
 Each GitHub write is journaled in `renovate-ranking/v1/dispatch.json`. The next
 bundle can proceed after the exact head has a Woodpecker receipt. Open work
 reserves its changed paths and lockfiles until it merges or closes. A native or

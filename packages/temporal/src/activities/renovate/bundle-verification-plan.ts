@@ -110,6 +110,28 @@ function targetsInLane(
   );
 }
 
+/** Directories whose native projects the verification commands cover. */
+export function nativeVerificationDirectories(
+  trackedPaths: ReadonlySet<string>,
+  candidates: readonly RankedRenovateUpdate[],
+): string[] {
+  const root = "/repository";
+  const targets = candidates.flatMap((candidate) => candidate.targets);
+  const lanes = new Set(candidates.flatMap((each) => [...bundleLanes(each)]));
+  return [...lanes].flatMap((lane) =>
+    nativeVerificationCommands(
+      { repoDir: root, trackedPaths },
+      lane,
+      targetsInLane(targets, lane),
+    ).flatMap(({ cwd, args }) => {
+      // Root commands name their project, or scan the repository's own hints.
+      if (cwd !== root) return [posix.relative(root, cwd)];
+      const solution = args.find((argument) => /\.slnx?$/u.test(argument));
+      return solution === undefined ? [] : [posix.dirname(solution)];
+    }),
+  );
+}
+
 export function missingVerification(
   repo: VerificationRepository,
   candidate: RankedRenovateUpdate,

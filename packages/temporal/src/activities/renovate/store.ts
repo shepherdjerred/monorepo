@@ -27,6 +27,11 @@ const DISPATCH_KEY = `${ROOT}/dispatch.json`;
 const RECENT_MS = 30 * 24 * 60 * 60 * 1000;
 
 const CommitShaSchema = z.string().regex(/^[a-f0-9]{40}$/u);
+const MainOverlapScopeSchema = z.object({
+  files: z.array(z.string()),
+  directories: z.array(z.string()),
+});
+export type MainOverlapScope = z.infer<typeof MainOverlapScopeSchema>;
 export const PublicationSchema = z.object({
   branch: z.string().regex(/^chore\/renovate-bundle-[a-f0-9]{16}$/u),
   title: z.string(),
@@ -35,6 +40,8 @@ export const PublicationSchema = z.object({
   observedHeadSha: CommitShaSchema.optional(),
   baseSha: CommitShaSchema,
   plannedAt: z.iso.datetime(),
+  // Records written before this field existed only recover on their exact base.
+  mainOverlap: MainOverlapScopeSchema.optional(),
   files: z.array(z.string()),
   candidates: z.array(RankedRenovateUpdateSchema),
   prNumber: z.number().int().positive().optional(),

@@ -25,11 +25,15 @@ function patchDigest(patch: string): string {
   return createHash("sha256").update(patch).digest("hex");
 }
 
-/** Publication gets only the clean main checkout plus the independently verified diff. */
+/**
+ * Publication gets only a clean checkout of the verified base plus the verified
+ * diff. The branch keeps that base even when main has moved on, so the commit
+ * is the exact tree the receipt covers.
+ */
 export async function withRenovatePublicationCheckout<T>(
   input: PublicationInput,
   callback: (checkout: { repoDir: string; tempDir: string }) => Promise<T>,
-): Promise<T | undefined> {
+): Promise<T> {
   input.signal.throwIfAborted();
   if (input.patch.length === 0 || patchDigest(input.patch) !== input.diffSha256)
     throw new Error("Verified Renovate patch digest does not match.");
@@ -56,29 +60,24 @@ export async function withRenovatePublicationCheckout<T>(
     const git: GitCommandRunner = (args, options) =>
       runCommand(args, { ...options, env, signal: input.signal });
     await git(
-      [
-        "git",
-        "clone",
-        "--depth",
-        "1",
-        "--branch",
-        "main",
-        "--no-tags",
-        "--template=",
-        "--config",
-        "core.hooksPath=/dev/null",
-        "--",
-        input.repoUrl,
-        repoDir,
-      ],
+      ["git", "init", "--initial-branch=main", "--template=", "--", repoDir],
+      { cwd: tempDir },
+    );
+    const inRepo = { cwd: repoDir };
+    await git(["git", "config", "core.hooksPath", "/dev/null"], inRepo);
+    await git(["git", "remote", "add", "origin", input.repoUrl], inRepo);
+    await git(
+      ["git", "fetch", "--depth", "1", "--no-tags", "origin", input.baseSha],
       {
-        cwd: tempDir,
+        ...inRepo,
         redactOutput: true,
-        operation: "renovate-publication-clone",
+        operation: "renovate-publication-fetch",
       },
     );
-    const base = await git(["git", "rev-parse", "HEAD"], { cwd: repoDir });
-    if (base !== input.baseSha) return undefined;
+    await git(["git", "checkout", "--detach", "FETCH_HEAD"], inRepo);
+    const base = await git(["git", "rev-parse", "HEAD"], inRepo);
+    if (base !== input.baseSha)
+      throw new Error("Publication checkout has an unexpected base.");
 
     const patchPath = `${tempDir}/verified.patch`;
     await writeFile(patchPath, input.patch, { flag: "wx", mode: 0o600 });
