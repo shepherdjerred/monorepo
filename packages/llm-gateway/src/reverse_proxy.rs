@@ -3,29 +3,30 @@ use crate::auth;
 use crate::catalog::ModelCatalog;
 use crate::config::GatewayConfig;
 use crate::policy::PolicyEngine;
-use crate::types::limits::{RateAdmission, release_admission, settle_admission};
+use crate::types::limits::release_admission;
 use crate::types::{
-    BillingMode, CallerContext, CapturedTurn, CostBasis, GatewayError, GatewayStore,
-    NormalizedUsage, PolicyRejection, Provider, RejectionReason, TelemetrySink,
+    GatewayError, GatewayStore, PolicyRejection, Provider, RejectionReason, TelemetrySink,
 };
 use axum::Router;
 use axum::body::Body;
 use axum::extract::{Path, State};
-use axum::http::header::{HeaderName, HeaderValue};
+use axum::http::header::{CONTENT_LENGTH, CONTENT_TYPE, HeaderName, HeaderValue};
 use axum::http::{HeaderMap, Method, Request, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::any;
 use breaker::CircuitBreaker;
 use capture::{TeeCapture, TeeStream};
-use chrono::{DateTime, Utc};
+use chrono::Utc;
+use claude_chat::translate_body;
 use google_path::extract_google_path_model;
 use inbound::InboundBody;
 use observer::ResponseObserver;
 use operation::Operation;
 use realtime::{RealtimeSessionMeta, handle_realtime_ws};
+use recording::{FinalizeContext, finalize_http_turn, record_api_turn};
 use rejections::{BUDGET_WARNING_HEADER, RejectionRecorder, budget_warning};
 use routing::Dispatch;
-use serde_json::{Value, json};
+use serde_json::json;
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -36,6 +37,7 @@ use uuid::Uuid;
 mod audio_length;
 mod breaker;
 mod capture;
+mod claude_chat;
 mod google_path;
 mod inbound;
 mod json_scan;
@@ -43,6 +45,7 @@ mod multipart;
 mod observer;
 mod operation;
 mod realtime;
+mod recording;
 mod rejections;
 mod routing;
 mod upstream;
@@ -395,6 +398,7 @@ async fn handle_proxy(
         operation,
         timer,
     );
+    let client_content_type = content_type.clone();
     let (tx, rx) = oneshot::channel::<TeeCapture>();
     let finalize_ctx = FinalizeContext {
         store: state.store.clone(),
@@ -414,7 +418,10 @@ async fn handle_proxy(
         timer,
         request_headers: captured_req_headers,
         response_headers: captured_resp_headers,
-        request_body: inbound.into_json(),
+        request_body: match &served.translated {
+            Some(request) => request.body.clone(),
+            None => inbound.into_json(),
+        },
         submitted_usage,
         admission: decision.admission,
         content_type,
@@ -428,127 +435,28 @@ async fn handle_proxy(
     });
 
     let byte_stream = TeeStream::new(upstream_resp.bytes_stream(), observer, tx);
-    let mut response = Response::new(Body::from_stream(byte_stream));
+    let body =
+        if let Some(request) = &served.translated {
+            let translated =
+                match translate_body(request, status, client_content_type.as_deref(), byte_stream)
+                    .await
+                {
+                    Ok(translated) => translated,
+                    Err(err) => return error_response(&err),
+                };
+            client_resp_headers.remove(CONTENT_LENGTH);
+            client_resp_headers.insert(
+                CONTENT_TYPE,
+                HeaderValue::from_static(translated.content_type),
+            );
+            translated.body
+        } else {
+            Body::from_stream(byte_stream)
+        };
+    let mut response = Response::new(body);
     *response.status_mut() = status;
     *response.headers_mut() = client_resp_headers;
     response
-}
-
-struct FinalizeContext {
-    store: Arc<dyn GatewayStore>,
-    catalog: Arc<ModelCatalog>,
-    telemetry: Arc<dyn TelemetrySink>,
-    caller: CallerContext,
-    trace_id: String,
-    span_id: String,
-    provider: Provider,
-    model: String,
-    operation: Operation,
-    runs_model: bool,
-    endpoint: String,
-    fallback_count: u16,
-    status_code: u16,
-    started_at: DateTime<Utc>,
-    timer: Instant,
-    request_headers: HashMap<String, String>,
-    response_headers: HashMap<String, String>,
-    request_body: Value,
-    submitted_usage: NormalizedUsage,
-    admission: Option<RateAdmission>,
-    content_type: Option<String>,
-    content_encoding: Option<String>,
-}
-
-async fn finalize_http_turn(ctx: FinalizeContext, capture: TeeCapture) {
-    let ended_at = Utc::now();
-    let duration_ms = u64::try_from(ctx.timer.elapsed().as_millis()).unwrap_or(u64::MAX);
-
-    let response_body =
-        capture.archived_body(ctx.content_type.as_deref(), ctx.content_encoding.as_deref());
-    // A stored response comes back with the usage its creation was already charged for.
-    let mut usage = if ctx.runs_model {
-        capture.facts.usage
-    } else {
-        NormalizedUsage::default()
-    };
-    // A provider does not charge for what it refused.
-    if ctx.status_code < 400 {
-        let submitted = ctx.submitted_usage;
-        usage.audio_duration_seconds = usage
-            .audio_duration_seconds
-            .or(submitted.audio_duration_seconds);
-        usage.input_chars = submitted.input_chars;
-    }
-    // Usage a provider never reported keeps its estimate.
-    if let Some(admission) = &ctx.admission
-        && (usage.total_tokens > 0 || ctx.status_code >= 400 || !ctx.runs_model)
-    {
-        settle_admission(ctx.store.as_ref(), admission, usage.total_tokens).await;
-    }
-    let response_model = capture.facts.model;
-
-    let model_for_cost = response_model.as_deref().unwrap_or(&ctx.model);
-    let billed = if ctx.operation == Operation::Decisions {
-        usage.without_output()
-    } else {
-        usage.clone()
-    };
-    let price = ctx
-        .catalog
-        .price_usage(model_for_cost, &billed, ended_at)
-        .or_else(|| ctx.catalog.price_usage(&ctx.model, &billed, ended_at))
-        .filter(|_| ctx.runs_model);
-    let failed = ctx.status_code >= 400 && !usage.has_priceable_usage();
-    let unpriced_basis = if failed || !ctx.runs_model {
-        CostBasis::NotApplicable
-    } else {
-        CostBasis::Unknown
-    };
-    let mut turn = CapturedTurn {
-        trace_id: ctx.trace_id,
-        span_id: ctx.span_id,
-        parent_span_id: ctx.caller.parent_span_id.clone(),
-        billing_mode: BillingMode::Api,
-        provider: ctx.provider,
-        model: ctx.model,
-        response_model,
-        operation: ctx.operation.as_str().to_owned(),
-        endpoint: ctx.endpoint,
-        caller: ctx.caller,
-        status_code: ctx.status_code,
-        duration_ms,
-        usage,
-        ttft_ms: capture.facts.ttft_ms,
-        catalog_cost_usd: None,
-        gross_catalog_cost_usd: None,
-        complimentary_discount_usd: 0.0,
-        cost_basis: Some(unpriced_basis),
-        cost_basis_model: None,
-        fallback_count: ctx.fallback_count,
-        tier_rate_missing: false,
-        request_headers: ctx.request_headers,
-        response_headers: ctx.response_headers,
-        request_body: ctx.request_body,
-        response_body,
-        started_at: ctx.started_at,
-        ended_at,
-    };
-    if let Some(price) = price {
-        turn.apply_price(price);
-    }
-    record_api_turn(ctx.store.as_ref(), ctx.telemetry.as_ref(), turn).await;
-}
-
-async fn record_api_turn(
-    store: &dyn GatewayStore,
-    telemetry: &dyn TelemetrySink,
-    turn: CapturedTurn,
-) {
-    let model = turn.response_model.as_deref().unwrap_or(&turn.model);
-    if let Err(err) = store.record_spend(turn.spend_event(model)).await {
-        tracing::error!(error = %err, operation = %turn.operation, "failed to record spend event");
-    }
-    telemetry.record_turn(turn).await;
 }
 
 fn sanitize_headers_for_capture(headers: &HeaderMap) -> HashMap<String, String> {

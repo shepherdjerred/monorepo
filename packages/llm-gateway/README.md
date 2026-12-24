@@ -57,14 +57,43 @@ charged. Nothing in this repository uses either through the gateway.
 find the provider from `model`, which is an alias or a catalog model ID. An
 unknown model gets `404`. A provider that cannot serve the endpoint gets `400`:
 
-| Endpoint           | Providers            |
-| ------------------ | -------------------- |
-| `chat/completions` | OpenAI, Groq, Google |
-| `responses`        | OpenAI, Groq         |
+| Endpoint           | Providers                       |
+| ------------------ | ------------------------------- |
+| `chat/completions` | OpenAI, Groq, Google, Anthropic |
+| `responses`        | OpenAI, Groq                    |
 
 The same limits apply to an alias on a `/{provider}` route that targets another
 provider. Those routes also carry embeddings (OpenAI, Google) and audio (OpenAI,
 Groq) across.
+
+### Chat completions with Claude
+
+The gateway translates chat completions to Anthropic's Messages API and back,
+including tools, images, structured outputs and streams. Anthropic's own
+[compatible endpoint](https://platform.claude.com/docs/en/api/openai-sdk) cannot
+cache prompts.
+
+- **Unsupported parameters** get a `400` that names them, never silence. Examples
+  are `seed`, `n` above 1, `logprobs`, non-zero penalties, `json_object`,
+  `verbosity`, `prompt_cache_key`, custom tools and audio. A value that changes
+  nothing, such as `n: 1`, is accepted. A fallback chain skips Claude for such a
+  request.
+- **Rules that differ between Claude models** are left to Anthropic, whose `400`
+  reaches the caller. For example, recent models refuse most `temperature` values,
+  a forced `tool_choice` and a final assistant message.
+- **Caching:** callers can put Anthropic's `cache_control` on the request, a
+  content part or a tool. Without one, a request that already contains an
+  assistant message is cached automatically. A first question is not, because
+  writing a cache costs more than plain input.
+- **Defaults:** `max_tokens` is 64,000 when the caller sets no limit, because
+  Anthropic requires one.
+- **System messages** before the conversation become the system prompt. Later ones
+  keep their place, which only some models accept.
+- **Thinking** is billed and counted in `reasoning_tokens`, but its text is not
+  returned because the format has no field for it. A later turn therefore runs
+  without it.
+- **Usage** counts cached tokens in `prompt_tokens`, as OpenAI does. Spend is
+  recorded from Anthropic's own usage.
 
 ### Fallback chains
 
