@@ -22,9 +22,11 @@ use std::collections::{BTreeMap, HashMap};
 use tokio::sync::RwLock;
 use uuid::Uuid;
 
+mod aliases;
 mod keys;
 mod limits;
 mod migrations;
+use aliases::{ALIAS_COLUMNS, row_to_alias};
 use keys::row_to_virtual_key;
 use migrations::EmbeddedMigrations;
 
@@ -106,38 +108,6 @@ fn row_to_budget(row: &PgRow) -> Result<BudgetPolicy, GatewayError> {
         created_at: row
             .try_get("created_at")
             .map_err(|err| GatewayError::Storage(format!("decode created_at: {err}")))?,
-        updated_at: row
-            .try_get("updated_at")
-            .map_err(|err| GatewayError::Storage(format!("decode updated_at: {err}")))?,
-    })
-}
-
-fn row_to_alias(row: &PgRow) -> Result<ModelAlias, GatewayError> {
-    let target_provider_raw: String = row
-        .try_get("target_provider")
-        .map_err(|err| GatewayError::Storage(format!("decode target_provider: {err}")))?;
-    let fallback_provider_raw: Option<String> = row
-        .try_get("fallback_provider")
-        .map_err(|err| GatewayError::Storage(format!("decode fallback_provider: {err}")))?;
-
-    Ok(ModelAlias {
-        alias: row
-            .try_get("alias")
-            .map_err(|err| GatewayError::Storage(format!("decode alias: {err}")))?,
-        target_provider: RecordedProvider::parse(&target_provider_raw)?,
-        target_model: row
-            .try_get("target_model")
-            .map_err(|err| GatewayError::Storage(format!("decode target_model: {err}")))?,
-        fallback_provider: fallback_provider_raw
-            .as_deref()
-            .map(RecordedProvider::parse)
-            .transpose()?,
-        fallback_model: row
-            .try_get("fallback_model")
-            .map_err(|err| GatewayError::Storage(format!("decode fallback_model: {err}")))?,
-        enabled: row
-            .try_get("enabled")
-            .map_err(|err| GatewayError::Storage(format!("decode enabled: {err}")))?,
         updated_at: row
             .try_get("updated_at")
             .map_err(|err| GatewayError::Storage(format!("decode updated_at: {err}")))?,
@@ -415,10 +385,9 @@ impl GatewayStore for PostgresStore {
     }
 
     async fn list_aliases(&self) -> Result<Vec<ModelAlias>, GatewayError> {
-        let rows = sqlx::query(
-            "SELECT alias, target_provider, target_model, fallback_provider, fallback_model, \
-             enabled, updated_at FROM model_aliases ORDER BY alias ASC",
-        )
+        let rows = sqlx::query(&format!(
+            "SELECT {ALIAS_COLUMNS} FROM model_aliases ORDER BY alias ASC"
+        ))
         .fetch_all(&self.pool)
         .await
         .map_err(|err| map_sqlx_err("list_aliases", err))?;
@@ -427,25 +396,26 @@ impl GatewayStore for PostgresStore {
     }
 
     async fn upsert_alias(&self, alias: ModelAlias) -> Result<ModelAlias, GatewayError> {
-        let row = sqlx::query(
-            "INSERT INTO model_aliases \
-             (alias, target_provider, target_model, fallback_provider, fallback_model, enabled, updated_at) \
-             VALUES ($1, $2, $3, $4, $5, $6, $7) \
+        let row = sqlx::query(&format!(
+            "INSERT INTO model_aliases ({ALIAS_COLUMNS}) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) \
              ON CONFLICT (alias) DO UPDATE \
              SET target_provider = EXCLUDED.target_provider, \
                  target_model = EXCLUDED.target_model, \
                  fallback_provider = EXCLUDED.fallback_provider, \
                  fallback_model = EXCLUDED.fallback_model, \
+                 fallback_chain = EXCLUDED.fallback_chain, \
+                 retry_on_statuses = EXCLUDED.retry_on_statuses, \
                  enabled = EXCLUDED.enabled, \
                  updated_at = EXCLUDED.updated_at \
-             RETURNING alias, target_provider, target_model, fallback_provider, fallback_model, \
-             enabled, updated_at",
-        )
+             RETURNING {ALIAS_COLUMNS}"
+        ))
         .bind(alias.alias)
         .bind(alias.target_provider.as_str())
         .bind(alias.target_model)
         .bind(alias.fallback_provider.map(|p| p.as_str().to_owned()))
         .bind(alias.fallback_model)
+        .bind(Json(alias.fallback_chain))
+        .bind(Json(alias.retry_on_statuses))
         .bind(alias.enabled)
         .bind(alias.updated_at)
         .fetch_one(&self.pool)

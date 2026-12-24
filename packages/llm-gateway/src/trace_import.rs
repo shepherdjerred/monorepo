@@ -202,6 +202,7 @@ fn prepare_row(
             cost_basis_model: price.and_then(|p| p.basis_model.map(str::to_owned)),
             gross_catalog_cost_usd: price.and_then(|p| p.gross_usd),
             complimentary_discount_usd: price.map_or(0.0, |p| p.discount_usd()),
+            fallback_count: 0,
             ..SpendEventDetails::default()
         },
     };

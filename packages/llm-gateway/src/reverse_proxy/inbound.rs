@@ -90,9 +90,23 @@ impl InboundBody {
         }
     }
 
-    /// The bytes to forward and the JSON to archive.
-    pub(super) fn into_parts(self) -> (Bytes, Value) {
-        (self.bytes, self.json.unwrap_or(Value::Null))
+    /// The bytes to forward.
+    pub(super) fn bytes(&self) -> Bytes {
+        self.bytes.clone()
+    }
+
+    /// The JSON to archive.
+    pub(super) fn into_json(self) -> Value {
+        self.json.unwrap_or(Value::Null)
+    }
+
+    /// Whether the request refers to something only the provider it was written for has stored.
+    pub(super) fn uses_stored_state(&self) -> bool {
+        let field = |name| self.json.as_ref().and_then(|json| json.get(name));
+        field("prompt").is_some_and(Value::is_object)
+            || ["previous_response_id", "conversation"]
+                .into_iter()
+                .any(|name| field(name).is_some_and(|value| !value.is_null()))
     }
 }
 

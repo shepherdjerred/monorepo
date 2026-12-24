@@ -34,10 +34,10 @@ macro_rules! insert_spend_event_sql {
           response_model, service_tier, ttft_ms, cache_write_5m_tokens, cache_write_1h_tokens, \
           audio_input_tokens, cached_audio_input_tokens, audio_output_tokens, \
           audio_duration_seconds, web_search_requests, cost_basis_model, \
-          gross_catalog_cost_usd, complimentary_discount_usd) \
+          gross_catalog_cost_usd, complimentary_discount_usd, fallback_count) \
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, \
                  $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, \
-                 $33, $34, $35, $36)"
+                 $33, $34, $35, $36, $37)"
     };
 }
 
@@ -92,6 +92,7 @@ pub(crate) fn insert_spend_event<'q>(
         .bind(event.details.cost_basis_model.clone())
         .bind(event.details.gross_catalog_cost_usd)
         .bind(event.details.complimentary_discount_usd)
+        .bind(i16::try_from(event.details.fallback_count).unwrap_or(i16::MAX))
 }
 
 macro_rules! insert_trace_archive_sql {

@@ -52,6 +52,8 @@ async fn retired_provider_history_remains_readable_while_writes_and_routes_fail(
             target_model: "gpt-6-luna".to_owned(),
             fallback_provider: Some(moonshot),
             fallback_model: Some("kimi-k3.1-pro".to_owned()),
+            fallback_chain: Vec::new(),
+            retry_on_statuses: Vec::new(),
             enabled: true,
             updated_at: chrono::Utc::now(),
         })
@@ -63,6 +65,8 @@ async fn retired_provider_history_remains_readable_while_writes_and_routes_fail(
             target_model: "kimi-k3.1-pro".to_owned(),
             fallback_provider: None,
             fallback_model: None,
+            fallback_chain: Vec::new(),
+            retry_on_statuses: Vec::new(),
             enabled: true,
             updated_at: chrono::Utc::now(),
         })

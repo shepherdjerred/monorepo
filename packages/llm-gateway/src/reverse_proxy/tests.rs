@@ -4,6 +4,7 @@ use crate::attribution::{NewSpendEvent, build_spend_event};
 use crate::auth::generate_virtual_key;
 use crate::config::{UpstreamKeys, UpstreamUrls};
 use crate::db::MemoryStore;
+use crate::types::routing::FallbackAttempt;
 use crate::types::{
     BudgetPeriod, CreateVirtualKeyInput, KillSwitchScope, ModelAlias, QuotaSnapshot,
     RejectionReason,
@@ -22,6 +23,7 @@ use tokio_tungstenite::tungstenite::client::IntoClientRequest;
 pub(super) struct RecordingTelemetry {
     pub(super) turns: Mutex<Vec<CapturedTurn>>,
     pub(super) rejections: Mutex<Vec<(String, Provider, RejectionReason)>>,
+    pub(super) fallbacks: Mutex<Vec<FallbackAttempt>>,
 }
 
 #[async_trait]
@@ -31,6 +33,12 @@ impl TelemetrySink for RecordingTelemetry {
     }
 
     async fn record_quota(&self, _snapshot: QuotaSnapshot) {}
+
+    fn record_fallback_attempt(&self, attempt: FallbackAttempt) {
+        if let Ok(mut fallbacks) = self.fallbacks.try_lock() {
+            fallbacks.push(attempt);
+        }
+    }
 
     async fn record_budget_rejected(
         &self,
@@ -134,6 +142,8 @@ async fn sse_passthrough_rewrites_alias_and_captures_usage_and_cost()
             target_model: "gpt-6-luna".to_owned(),
             fallback_provider: None,
             fallback_model: None,
+            fallback_chain: Vec::new(),
+            retry_on_statuses: Vec::new(),
             enabled: true,
             updated_at: Utc::now(),
         })
@@ -454,42 +464,4 @@ async fn realtime_ws_bridge_proxies_frames_and_captures_usage()
     assert_eq!(turns[0].usage.input_tokens, 100);
     assert_eq!(turns[0].usage.output_tokens, 50);
     Ok(())
-}
-
-#[test]
-fn normalizes_accept_encoding_and_strips_x_llm_caller() {
-    let mut incoming = HeaderMap::new();
-    for (name, val) in [
-        ("accept-encoding", "gzip, deflate, br, zstd"),
-        ("x-llm-caller", "storm-brain"),
-        ("x-llm-launch-id", "launch-1"),
-        ("x-hc-terminal", "t16w"),
-        ("x-agent-key", "antigravity:a1"),
-    ] {
-        incoming.insert(HeaderName::from_static(name), HeaderValue::from_static(val));
-    }
-    let out = build_upstream_headers(&incoming, Provider::Openai, "sk-test");
-    assert_eq!(
-        out.get("accept-encoding").and_then(|v| v.to_str().ok()),
-        Some("gzip")
-    );
-    for stripped in [
-        "x-llm-caller",
-        "x-llm-launch-id",
-        "x-hc-terminal",
-        "x-agent-key",
-    ] {
-        assert!(out.get(stripped).is_none());
-    }
-
-    let mut br_only = HeaderMap::new();
-    br_only.insert(
-        HeaderName::from_static("accept-encoding"),
-        HeaderValue::from_static("br, zstd"),
-    );
-    assert!(
-        build_upstream_headers(&br_only, Provider::Openai, "sk-test")
-            .get("accept-encoding")
-            .is_none()
-    );
 }

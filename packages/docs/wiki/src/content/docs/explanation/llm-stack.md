@@ -58,7 +58,7 @@ flowchart LR
 
 The HTTP listener serves provider-shaped reverse proxy routes (`/openai/*`,
 including `/openai/v1/realtime` WebSockets, `/anthropic/*`, `/google/*`, and
-`/groq/*`), the bearer-authenticated `/admin/v1/*` control API, `/ca.pem`,
+`/groq/*`), `/v1/*` routes that find the provider from the model, the bearer-authenticated `/admin/v1/*` control API, `/ca.pem`,
 `/metrics`, `/healthz`, and `/readyz`
 (`packages/llm-gateway/src/reverse_proxy.rs`,
 `packages/llm-gateway/src/admin.rs`).
@@ -67,7 +67,9 @@ Workloads authenticate with SHA-256-hashed virtual keys (`gw_*`) rather than
 raw provider credentials. Before forwarding a request, the policy engine checks
 kill switches, resolves logical model aliases, verifies provider and model
 allowlists, evaluates daily/weekly/monthly USD budgets, and applies sliding
-RPM/TPM limits (`packages/llm-gateway/src/policy.rs`). Responses stream back
+RPM/TPM limits (`packages/llm-gateway/src/policy.rs`). An alias can list fallback
+targets for a provider that fails; each is checked like a model named directly
+(`packages/llm-gateway/src/reverse_proxy/routing.rs`). Responses stream back
 to the caller while a bounded tee captures usage and payload metadata
 asynchronously.
 
@@ -248,7 +250,8 @@ talking to `llm-gateway`'s admin API, Tempo, and `s3://llm-archive`:
 
 Prometheus metrics use strictly bounded labels (`provider`, `model`,
 `billing_mode`, `caller`, `status`, `token_type`, `host`, `window_id`,
-`reason`, `scope`, `period`, `tier`). `model`, `caller` and `tier` each keep 256 distinct values per
+`reason`, `scope`, `period`, `tier`, `from_provider`,
+`to_provider`, `outcome`). `model`, `caller` and `tier` each keep 256 distinct values per
 process and report the rest as `other`. Trace IDs, session IDs, user IDs, prompts, and responses never
 become labels.
 
@@ -273,6 +276,10 @@ become labels.
   have none
 - `gateway_llm_tier_rate_missing_total` — requests priced at the standard rate
   because the catalog has no multiplier for their service tier
+- `gateway_fallback_attempts_total` — fallback targets considered, by
+  `from_provider`, `to_provider`, `reason` the request moved on (`http_503`,
+  `unreachable`, `circuit_open`, ...) and `outcome` (`served`, `failed`, `denied`,
+  `unsupported`, `circuit_open`)
 - `gateway_antigravity_quota_responses_total`
 
 Runtime and native SDK callers also expose `llm_requests_total`,

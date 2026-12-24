@@ -58,6 +58,11 @@ impl MigrationSource<'static> for EmbeddedMigrations {
                     "api_spend_index",
                     include_str!("../../migrations/0009_api_spend_index.sql"),
                 ),
+                (
+                    10,
+                    "fallback_chains",
+                    include_str!("../../migrations/0010_fallback_chains.sql"),
+                ),
             ]
             .into_iter()
             .map(|(version, description, sql)| {
