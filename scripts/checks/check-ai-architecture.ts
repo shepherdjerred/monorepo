@@ -13,6 +13,7 @@ import {
   isProviderAdminEndpointLine,
   PROVIDER_CREDENTIAL_WIRING_PATHS,
 } from "./ai/provider-credential-wiring.ts";
+import { REVIEWED_PROVIDER_ENDPOINT_PATHS } from "./ai/provider-endpoint-paths.ts";
 
 const RootPackageSchema = z.object({
   workspaces: z.array(z.string().min(1)),
@@ -201,13 +202,6 @@ const STREAMBOT_VOICE_TTS_PATHS = new Set([
   "packages/streambot/package.json",
   "packages/streambot/src/voice/corpus-generator.ts",
 ]);
-// The billed-cost reconciliation reads the OpenAI Costs/Usage and Anthropic
-// Cost/Usage Report admin APIs as the payment authority; this is not an
-// inference path.
-const LLM_BILLING_RECONCILIATION_PATHS = new Set([
-  "packages/temporal/src/shared/llm-billing/openai.ts",
-  "packages/temporal/src/shared/llm-billing/anthropic.ts",
-]);
 // The federation audience is Anthropic's API origin by definition; the pod
 // never calls it from here.
 const WORKLOAD_IDENTITY_MANIFEST_PATH =
@@ -325,7 +319,7 @@ const RULE_EXEMPTIONS: Readonly<Record<string, readonly Exemption[]>> = {
   "direct-provider-endpoint": [
     inLlmRuntimeOrGateway,
     isTestOrFixture,
-    inSet(LLM_BILLING_RECONCILIATION_PATHS),
+    inSet(REVIEWED_PROVIDER_ENDPOINT_PATHS),
     isPath(WORKLOAD_IDENTITY_MANIFEST_PATH),
     isProviderAdminEndpointLine,
     inSet(OPENAI_NATIVE_VOICE_AUDIO_PATHS),

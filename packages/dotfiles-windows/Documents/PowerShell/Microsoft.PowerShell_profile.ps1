@@ -98,6 +98,24 @@ function Start-AgentResumeReporter {
     }
 }
 
+function Resolve-RealAgentCommand {
+    param([Parameter(Mandatory)][string]$Name)
+    $shimDir = if ($env:USERPROFILE) {
+        [System.IO.Path]::GetFullPath((Join-Path $env:USERPROFILE '.local\share\agent-bin')).TrimEnd('\').ToLowerInvariant()
+    } else {
+        $null
+    }
+    foreach ($candidate in @(Get-Command $Name -All -CommandType Application -ErrorAction SilentlyContinue)) {
+        $parent = Split-Path -Parent $candidate.Source
+        if ($shimDir -and $parent) {
+            $normParent = [System.IO.Path]::GetFullPath($parent).TrimEnd('\').ToLowerInvariant()
+            if ($normParent -eq $shimDir) { continue }
+        }
+        return $candidate.Source
+    }
+    return $null
+}
+
 function Invoke-AgentCli {
     param(
         [Parameter(Mandatory)][string]$Name,
@@ -106,7 +124,8 @@ function Invoke-AgentCli {
         [object[]]$Arguments = @()
     )
     $safeFlags = @(if ($env:AGENT_SAFE -eq '1') { Get-AgentSafeFlags -Name $Name -Arguments (@($Extra) + @($Arguments)) })
-    $exe = (Get-Command $Name -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+    $exe = Resolve-RealAgentCommand -Name $Name
+    if (-not $exe) { throw "$Name is not installed or not on PATH (outside ~/.local/share/agent-bin)" }
     if ($Name -eq 'muse' -and (Split-Path -Leaf $exe) -eq 'muse.cmd') {
         # The batch shim starts Windows PowerShell, which strips quotes from JSON overrides.
         $launcher = Join-Path (Split-Path -Parent $exe) '.muse-launcher.ps1'
@@ -201,7 +220,7 @@ $agentBypass = [ordered]@{
     muse   = @('--yolo', '--disable-sandbox')
 }
 foreach ($agent in $agentBypass.Keys) {
-    if (-not (Get-Command $agent -CommandType Application -ErrorAction SilentlyContinue)) { continue }
+    if (-not (Resolve-RealAgentCommand -Name $agent)) { continue }
     $bypass = $agentBypass[$agent]
     if ($agent -eq 'codex') {
         # Keep Codex commands inside hc even under AGENT_SAFE=1.

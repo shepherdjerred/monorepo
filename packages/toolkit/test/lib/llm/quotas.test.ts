@@ -1,4 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { handleLlmCommand } from "#commands/llm.ts";
+import {
+  enableGatewayProxy,
+  resolveGatewayProxyPaths,
+} from "#lib/llm/proxy-env.ts";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { listQuotas, pushGrokUsage } from "#lib/llm/quotas.ts";
 
 const usage = JSON.stringify({
@@ -56,26 +64,26 @@ describe("gateway quota admin", () => {
     };
 
     await pushGrokUsage({
-      adminUrl: "https://gateway.example/",
+      adminUrl: "https://llm-gateway.tailnet-1a49.ts.net/",
       token: "test-token",
       body: usage,
       fetchImpl,
     });
     const listed = await listQuotas({
-      adminUrl: "https://gateway.example",
+      adminUrl: "https://llm-gateway.tailnet-1a49.ts.net",
       token: "test-token",
       fetchImpl,
     });
 
     expect(calls).toEqual([
       {
-        url: "https://gateway.example/admin/v1/quotas",
+        url: "https://llm-gateway.tailnet-1a49.ts.net/admin/v1/quotas",
         method: "POST",
         authorization: "Bearer test-token",
         body: usage,
       },
       {
-        url: "https://gateway.example/admin/v1/quotas",
+        url: "https://llm-gateway.tailnet-1a49.ts.net/admin/v1/quotas",
         method: "GET",
         authorization: "Bearer test-token",
         body: undefined,
@@ -94,5 +102,75 @@ describe("gateway quota admin", () => {
     ).rejects.toThrow(
       "llm-gateway rejected the grok usage snapshot (400): quota snapshot is invalid",
     );
+  });
+});
+
+describe("quota admin token destination", () => {
+  const actions = ["list", "push-grok"] as const;
+  const refused = [
+    ["https://gateway.example", "https://gateway.example"],
+    [
+      "http://llm-gateway.tailnet-1a49.ts.net",
+      "http://llm-gateway.tailnet-1a49.ts.net",
+    ],
+    ["https://user:pw@evil.example/path", "https://evil.example"],
+  ] as const;
+
+  it.each(
+    actions.flatMap((action) =>
+      refused.map(([adminUrl, origin]) => ({ action, adminUrl, origin })),
+    ),
+  )(
+    "$action refuses the configured $origin",
+    async ({ action, adminUrl, origin }) => {
+      const home = await mkdtemp(path.join(tmpdir(), "llm-quotas-"));
+      try {
+        const env = { HOME: home, USERPROFILE: home };
+        const paths = resolveGatewayProxyPaths({ env });
+        await enableGatewayProxy({ paths, adminUrl });
+        const fetchImpl = vi.fn(rejectedQuotaResponse);
+        const grokUsage = vi.fn(() => Promise.resolve(usage));
+        const message = await handleLlmCommand("quotas", [action], {
+          paths,
+          env,
+          adminToken: "test-token",
+          grokUsage,
+          fetchImpl,
+        }).then(() => "", String);
+        expect(message).toContain(`admin token to ${origin};`);
+        expect(message).not.toMatch(/test-token|user:pw/u);
+        expect(fetchImpl).not.toHaveBeenCalled();
+        expect(grokUsage).not.toHaveBeenCalled();
+      } finally {
+        await rm(home, { recursive: true, force: true });
+      }
+    },
+  );
+
+  it("fails on a redirect without following it", async () => {
+    const received: string[] = [];
+    const server = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      fetch(request) {
+        received.push(new URL(request.url).pathname);
+        return Response.redirect(new URL("/stolen", request.url).href, 307);
+      },
+    });
+    // Stand in for the gateway with a real server and Bun's real fetch.
+    const options = {
+      token: "test-token",
+      fetchImpl: (url: string, init: RequestInit) =>
+        fetch(new URL(new URL(url).pathname, server.url), init),
+    };
+    try {
+      await expect(listQuotas(options)).rejects.toThrow(/redirect/iu);
+      await expect(pushGrokUsage({ ...options, body: usage })).rejects.toThrow(
+        /redirect/iu,
+      );
+      expect(received).toEqual(["/admin/v1/quotas", "/admin/v1/quotas"]);
+    } finally {
+      await server.stop(true);
+    }
   });
 });

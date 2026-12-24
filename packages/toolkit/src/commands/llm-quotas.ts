@@ -1,3 +1,4 @@
+import { assertTrustedGatewayOrigin } from "#lib/llm/gateway-origin.ts";
 import { resolveCredentialValues } from "#lib/credentials.ts";
 import { listQuotas, pushGrokUsage } from "#lib/llm/quotas.ts";
 import {
@@ -72,6 +73,7 @@ export async function handleQuotas(
     paths: quotaPaths(deps),
     env: deps.env,
   });
+  assertTrustedGatewayOrigin(status.adminUrl);
   const token = await adminToken(deps);
   if (action === "list") {
     const quotas = await listQuotas({

@@ -1,5 +1,38 @@
-# ~/.bash_env - Sourced by all bash shells via BASH_ENV and shell configs
-# This ensures mise and brew are available in scripts and non-interactive shells
+# shellcheck shell=bash
+# ~/.bash_env - Sourced by login and interactive bash through ~/.bash_profile and
+# ~/.bashrc, and by every bash script through BASH_ENV.
+
+[[ -n "${HOME:-}" ]] || return 0
+
+# Bash scripts source this file too, so child scripts keep the coding-agent
+# wrappers (and llm-proxy) on PATH. A caller-set value wins.
+export BASH_ENV="${BASH_ENV:-$HOME/.bash_env}"
+
+# A script inherits its caller's PATH, which may deliberately start with a
+# virtualenv or a test stub. If the wrapper directory is missing, put it directly
+# before the first directory that installs the real CLIs, so anything the caller
+# placed earlier still wins. A PATH without such a directory stays as it is.
+# Skip `mise activate`, which costs about 100 ms per script.
+# One BASH_SOURCE entry means bash read this file as BASH_ENV; a profile, rc
+# file, or script file that sources it gets the full setup below.
+if [[ ${#BASH_SOURCE[@]} -eq 1 ]]; then
+    if [[ ":${PATH:-}:" != *":$HOME/.local/share/agent-bin:"* && -d "$HOME/.local/share/agent-bin" ]]; then
+        _before=""
+        _rest="${PATH:-}:"
+        while [[ -n "$_rest" ]]; do
+            case "${_rest%%:*}" in
+            "$HOME/.local/bin" | /opt/homebrew/bin | /home/linuxbrew/.linuxbrew/bin)
+                export PATH="$_before$HOME/.local/share/agent-bin:${_rest%:}"
+                break
+                ;;
+            esac
+            _before="$_before${_rest%%:*}:"
+            _rest="${_rest#*:}"
+        done
+        unset _before _rest
+    fi
+    return 0
+fi
 
 # Add Homebrew to PATH (macOS Apple Silicon)
 if [[ ":$PATH:" != *":/opt/homebrew/bin:"* ]] && [[ -d /opt/homebrew ]]; then

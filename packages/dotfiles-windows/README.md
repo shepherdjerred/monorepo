@@ -321,7 +321,21 @@ chezmoi apply ~/.aws/config
 ```
 
 `toolkit.exe` installs into `~/.local/bin` and provides `toolkit forum`,
-`toolkit tracker`, `toolkit llm proxy`, and credential brokering.
+`toolkit tracker`, `toolkit llm proxy`, and credential brokering. Update it
+before applying dotfiles that change the shims below, which call it.
+
+### LLM proxy shims
+
+`~/.local/share/agent-bin` comes first on the user `PATH` and starts `claude`,
+`codex`, `agy`, `grok`, `agent`, and `muse` through llm-proxy when
+`toolkit llm proxy` is enabled. The `.cmd` files serve cmd.exe and
+`pwsh -NoProfile`; the extensionless files serve Git Bash. The PowerShell
+profile and fish launchers apply the proxy themselves and skip the shims.
+
+A program that starts `claude.exe` directly, without a shell, does not search
+for `.cmd` files and still bypasses the proxy. As with any batch shim, cmd.exe
+treats an unquoted `&`, `|`, `<`, or `>` in an argument as an operator, so quote
+prompts.
 
 ## Hermes Light
 

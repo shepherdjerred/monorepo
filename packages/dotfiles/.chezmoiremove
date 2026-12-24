@@ -31,7 +31,6 @@ Library/LaunchAgents/com.jerred.chatgpt.plist
 .config/turbo-cache
 .local/share/agent-bin/kimi
 .local/share/agent-bin/cursor-agent
-.local/share/agent-bin/agent
 .local/bin/hc-agent-status
 .cursor/hooks.json
 .cursor/mcp.json

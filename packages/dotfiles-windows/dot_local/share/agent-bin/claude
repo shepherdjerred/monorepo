@@ -1,0 +1,4 @@
+#!/bin/sh
+# claude through llm-proxy for Git Bash and MSYS2, which do not resolve .cmd files
+# by bare name (see proxy-exec).
+exec "${0%/*}/proxy-exec" claude "$@"

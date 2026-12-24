@@ -26,11 +26,16 @@ mise activate fish --shims | source
 fish_add_path --path --move ~/.local/share/toolkit/shims
 {{- end }}
 
-# Coding-agent wrappers (claude, codex, agy, grok, muse)
-# strip provider API keys and service tokens, bypass approvals and sandboxes,
-# and set the agent git identity. They are real executables, so Herdr and
-# scripts get the same behavior as typing the command; see agent-exec there.
+# Coding-agent wrappers (claude, codex, agy, grok, agent, muse) strip provider
+# API keys and service tokens, bypass approvals and sandboxes, and set the agent
+# git identity; see agent-exec there. ant and browser-use only gain the LLM
+# proxy (proxy-exec). They are real executables, so Herdr and scripts get the
+# same behavior as typing the command.
 fish_add_path --path --move ~/.local/share/agent-bin
+
+# Bash scripts started from fish source ~/.bash_env, which keeps the coding-agent
+# wrappers on PATH.
+set -q BASH_ENV; or set -gx BASH_ENV "$HOME/.bash_env"
 
 # Use abbreviations so scripts use real commands, but your typing expands
 abbr vim nvim

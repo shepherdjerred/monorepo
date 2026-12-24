@@ -1,0 +1,43 @@
+{{- if eq .profile "assistant-host" -}}
+#!/bin/sh
+set -eu
+
+# Keeps Hermes pointed at the homelab LLM gateway in ~/.hermes/.env. Only these
+# three lines are managed; keys and tokens in the file are never read out,
+# printed, or moved. This is a script rather than a chezmoi `modify_` file
+# because `chezmoi diff` would print the secrets around a changed line.
+env_file="$HOME/.hermes/.env"
+# Hermes is not set up yet; the next apply after setup adds the routing.
+[ -f "$env_file" ] || exit 0
+
+umask 077
+temporary=$(mktemp "$HOME/.hermes/.env.chezmoi-XXXXXX")
+trap 'rm -f "$temporary"' EXIT
+awk '
+  BEGIN {
+    order[1] = "OPENAI_BASE_URL"
+    line[order[1]] = "OPENAI_BASE_URL=https://llm-gateway.tailnet-1a49.ts.net/openai/v1"
+    order[2] = "ANTHROPIC_BASE_URL"
+    line[order[2]] = "ANTHROPIC_BASE_URL=https://llm-gateway.tailnet-1a49.ts.net/anthropic"
+    order[3] = "ANTHROPIC_CUSTOM_HEADERS"
+    line[order[3]] = "ANTHROPIC_CUSTOM_HEADERS=\"X-LLM-Host: {{ .chezmoi.hostname }}\""
+  }
+  {
+    key = $0
+    sub(/^[[:space:]]*(export[[:space:]]+)?/, "", key)
+    sub(/[[:space:]]*=.*/, "", key)
+    if ($0 ~ /=/ && key in line) {
+      if (!(key in done)) print line[key]
+      done[key] = 1
+      next
+    }
+    print
+  }
+  END { for (i = 1; i <= 3; i++) if (!(order[i] in done)) print line[order[i]] }
+' "$env_file" >"$temporary"
+
+if ! cmp -s "$temporary" "$env_file"; then
+  mv -f "$temporary" "$env_file"
+  echo "hermes-gateway-routing: updated the gateway routing in $env_file; restart Hermes to load it" >&2
+fi
+{{- end }}

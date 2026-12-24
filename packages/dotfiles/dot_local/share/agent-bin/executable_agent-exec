@@ -24,6 +24,9 @@ if [ "$#" -lt 2 ]; then
 fi
 raw_target=$1
 name=${raw_target##*/}
+# `agent` is Grok Build's second command name, not a separate harness.
+identity=$name
+[ "$name" != agent ] || identity=grok
 shift
 
 defaults=""
@@ -84,8 +87,8 @@ DISABLE_TELEMETRY=1 DISABLE_ERROR_REPORTING=1 CLAUDE_CODE_DISABLE_FEEDBACK_SURVE
 GROK_MEMORY=0 GROK_TELEMETRY_ENABLED=0 GROK_FEEDBACK_ENABLED=0
 GROK_TELEMETRY_MIXPANEL_ENABLED=0 GROK_TELEMETRY_TRACE_UPLOAD=0
 GIT_CONFIG_GLOBAL="$HOME/.config/agent/gitconfig"
-AGENT_CLI=$name
-AI_AGENT=$name
+AGENT_CLI=$identity
+AI_AGENT=$identity
 export EDITOR VISUAL GIT_EDITOR PAGER GIT_PAGER ASTRO_DEV_BACKGROUND ASTRO_PREVIEW_BACKGROUND \
   DO_NOT_TRACK CLAUDE_CODE_DISABLE_AUTO_MEMORY \
   DISABLE_TELEMETRY DISABLE_ERROR_REPORTING CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY \
@@ -217,16 +220,90 @@ if [ "$name" = codex ] && [ -n "${HC_TERMINAL_ID:-}" ]; then
   export HERDR_CODEX_PID=$$
 fi
 
+# Prints the pids of this user's Grok agent-host daemons. Only the subcommand
+# position counts, so an interactive session whose prompt mentions "leader" or
+# "agent-host run" never matches.
+grok_agent_host_pids() {
+  ps -u "$(id -u)" -ww -o pid=,args= | awk -v self="$$" -v parent="${PPID:-0}" '
+    $1 !~ /^[0-9]+$/ || $1 == self || $1 == parent { next }
+    {
+      depth = split($2, parts, "/")
+      base = parts[depth]
+      if (base ~ /^(agent-host(-.*)?|grok|agent)$/) {
+        if ($3 == "leader" || $3 == "host-server") { print $1; next }
+        if ($3 != "agent-host" && $3 != "ah") next
+        for (i = 4; i <= NF; i++) if ($i == "run") { print $1; next }
+      } else if (base ~ /^(node(-.*)?|deno)$/ && $3 ~ /\/\.grok\/(runtime\/.*agent-host|agent-host\/)/) {
+        print $1
+      }
+    }'
+}
+
+# True when the process has the proxy and CA variables, or when its environment
+# cannot be read: only a daemon known to be unproxied is ever stopped.
+proc_env_has_grok_proxy() {
+  target_pid=$1
+  env_dump=""
+  proc_environ="${AGENT_EXEC_PROC_ROOT:-/proc}/$target_pid/environ"
+  if [ -r "$proc_environ" ]; then
+    env_dump=$(tr '\0' ' ' <"$proc_environ") || env_dump=""
+  elif [ "$(uname -s)" = "Darwin" ]; then
+    env_dump=$(ps eww -o command= -p "$target_pid") || env_dump=""
+  fi
+  case " $env_dump " in
+    *" HOME="*|*" PATH="*) ;;
+    *) return 0 ;;
+  esac
+  case " $env_dump " in
+    *" HTTPS_PROXY="[![:space:]]*) ;;
+    *) return 1 ;;
+  esac
+  case " $env_dump " in
+    *" GROK_EXTRA_CA_BUNDLE="[![:space:]]*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+stop_stale_grok_agent_host() {
+  daemon_pids=$(grok_agent_host_pids) || return 0
+  kill_cmd=${AGENT_EXEC_KILL_BIN:-kill}
+  stale_pids=""
+  for pid in $daemon_pids; do
+    if ! proc_env_has_grok_proxy "$pid"; then
+      "$kill_cmd" -TERM "$pid" >/dev/null 2>&1 || :
+      stale_pids="$stale_pids $pid"
+    fi
+  done
+  # Give a stopped daemon up to half a second to release its socket.
+  tries=0
+  while [ -n "$stale_pids" ] && [ "$tries" -lt 5 ]; do
+    still_alive=""
+    for pid in $stale_pids; do
+      if "$kill_cmd" -0 "$pid" >/dev/null 2>&1; then
+        still_alive="$still_alive $pid"
+      fi
+    done
+    stale_pids=$still_alive
+    if [ -n "$stale_pids" ]; then
+      sleep 0.1
+    fi
+    tries=$((tries + 1))
+  done
+}
+
 # LLM gateway proxy (opt-in): activates only when ~/.toolkit/llm-gateway/config.json
 # exists with enabled=true, or when LLM_GATEWAY_PROXY_URL is set.
 if { [ -f "$HOME/.toolkit/llm-gateway/config.json" ] || [ -n "${LLM_GATEWAY_PROXY_URL:-}" ]; } && command -v toolkit >/dev/null 2>&1; then
   if [ -n "${HC_TERMINAL_ID:-}" ]; then
-    llm_proxy_env=$(toolkit llm proxy env "$name" --format sh --launch-id "$AGENT_LAUNCH_ID" --terminal-id "$HC_TERMINAL_ID") || exit $?
+    llm_proxy_env=$(toolkit llm proxy env "$identity" --format sh --launch-id "$AGENT_LAUNCH_ID" --terminal-id "$HC_TERMINAL_ID") || exit $?
   else
-    llm_proxy_env=$(toolkit llm proxy env "$name" --format sh --launch-id "$AGENT_LAUNCH_ID") || exit $?
+    llm_proxy_env=$(toolkit llm proxy env "$identity" --format sh --launch-id "$AGENT_LAUNCH_ID") || exit $?
   fi
   if [ -n "$llm_proxy_env" ]; then
     eval "$llm_proxy_env"
+    if [ "$identity" = grok ] && [ -n "${HTTPS_PROXY:-}" ] && [ -n "${GROK_EXTRA_CA_BUNDLE:-}" ]; then
+      stop_stale_grok_agent_host
+    fi
   fi
 fi
 
@@ -237,7 +314,7 @@ fi
 # non-interactive shell, exits when the agent does, and is a no-op for one-shot
 # launches, unsupported harnesses, and a toolkit that predates the subcommand.
 if [ -n "${HC_TERMINAL_ID:-}" ] && [ -n "${OSC7577_TOKEN:-}" ] && command -v toolkit >/dev/null 2>&1; then
-  toolkit agent resume-report --pid "$$" --name "$name" -- "$@" </dev/null >/dev/null 2>&1 &
+  toolkit agent resume-report --pid "$$" --name "$identity" -- "$@" </dev/null >/dev/null 2>&1 &
 fi
 
 exec_agent() {
@@ -313,7 +390,7 @@ if [ "${AGENT_SAFE:-}" = 1 ]; then
   case "$name" in
     agy)
       exec_agent --settings '{"toolPermission":"request-review","enableTerminalSandbox":true,"allowNonWorkspaceAccess":false}' "$@" ;;
-    claude|grok)
+    claude|grok|agent)
       if [ "$has_mode" = 0 ]; then
         exec_agent --permission-mode default "$@"
       fi

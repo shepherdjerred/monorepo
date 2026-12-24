@@ -5,6 +5,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { handleLlmCommand } from "#commands/llm.ts";
 import {
+  detectInstalledClis,
+  resolveHeartbeatToolkitVersion,
+  sendFleetHeartbeat,
+  stripAgentBinFromPath,
+} from "#lib/llm/fleet-heartbeat.ts";
+import {
   syncGatewayCa,
   validateCertificatePem,
   type ProxyCommandRunner,
@@ -58,7 +64,7 @@ async function makeTempHome(): Promise<string> {
 }
 
 afterEach(async () => {
-  process.exitCode = undefined;
+  process.exitCode = 0;
   await Promise.all(
     tempDirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })),
   );
@@ -140,8 +146,8 @@ describe("buildGatewayProxyEnv", () => {
     expect(env["SSL_CERT_FILE"]).toBeUndefined();
   });
 
-  it("emits SSL_CERT_FILE and REQUESTS_CA_BUNDLE for grok, agy, and muse", () => {
-    for (const cli of ["grok", "agy", "muse"] as const) {
+  it("emits SSL_CERT_FILE and REQUESTS_CA_BUNDLE for agy and muse", () => {
+    for (const cli of ["agy", "muse"] as const) {
       const env = buildGatewayProxyEnv(cli, { paths: posixPaths });
       expect(env["SSL_CERT_FILE"]).toBe(
         "/home/dev/.toolkit/llm-gateway/ca-bundle.pem",
@@ -149,8 +155,61 @@ describe("buildGatewayProxyEnv", () => {
       expect(env["REQUESTS_CA_BUNDLE"]).toBe(
         "/home/dev/.toolkit/llm-gateway/ca-bundle.pem",
       );
+      expect(env["GROK_EXTRA_CA_BUNDLE"]).toBeUndefined();
+      expect(env["NODE_EXTRA_CA_CERTS"]).toBeUndefined();
       expect(env["NO_PROXY"]).toBe(GATEWAY_NO_PROXY);
       expect(env["no_proxy"]).toBe(GATEWAY_NO_PROXY);
+    }
+  });
+
+  it("emits GROK_EXTRA_CA_BUNDLE and NODE_EXTRA_CA_CERTS alongside bundle vars for grok and normalizes agent alias", () => {
+    for (const cli of ["grok", "agent"] as const) {
+      const env = buildGatewayProxyEnv(cli, {
+        paths: posixPaths,
+        callerHost: "macbook",
+        launchId: "launch-grok-1",
+      });
+      expect(env["GROK_EXTRA_CA_BUNDLE"]).toBe(
+        "/home/dev/.toolkit/llm-gateway/ca.pem",
+      );
+      expect(env["NODE_EXTRA_CA_CERTS"]).toBe(
+        "/home/dev/.toolkit/llm-gateway/ca.pem",
+      );
+      expect(env["SSL_CERT_FILE"]).toBe(
+        "/home/dev/.toolkit/llm-gateway/ca-bundle.pem",
+      );
+      expect(env["REQUESTS_CA_BUNDLE"]).toBe(
+        "/home/dev/.toolkit/llm-gateway/ca-bundle.pem",
+      );
+      expect(env["GROK_EXTRA_CA_BUNDLE"]).not.toBe(env["SSL_CERT_FILE"]);
+      expect(parseProxyUrlLikeGateway(env["HTTPS_PROXY"] ?? "")).toMatchObject({
+        host: "macbook",
+        launchId: "launch-grok-1",
+        v1Payload: "v1.lid=launch-grok-1.cli=grok",
+      });
+    }
+  });
+
+  it("emits proxy and CA env vars for ant and browser-use CLIs", () => {
+    for (const cli of ["ant", "browser-use"] as const) {
+      const env = buildGatewayProxyEnv(cli, {
+        paths: posixPaths,
+        callerHost: "karpathy",
+        launchId: "launch-tool-1",
+      });
+      expect(env["HTTPS_PROXY"]).toContain("karpathy:");
+      expect(env["HTTP_PROXY"]).toBe(env["HTTPS_PROXY"]);
+      expect(env["NO_PROXY"]).toBe(GATEWAY_NO_PROXY);
+      expect(env["no_proxy"]).toBe(GATEWAY_NO_PROXY);
+      expect(env["SSL_CERT_FILE"]).toBe(posixPaths.caBundle);
+      expect(env["REQUESTS_CA_BUNDLE"]).toBe(posixPaths.caBundle);
+      expect(env["CURL_CA_BUNDLE"]).toBe(posixPaths.caBundle);
+      expect(env["NODE_EXTRA_CA_CERTS"]).toBe(posixPaths.caCert);
+      expect(parseProxyUrlLikeGateway(env["HTTPS_PROXY"] ?? "")).toMatchObject({
+        host: "karpathy",
+        launchId: "launch-tool-1",
+        v1Payload: `v1.lid=launch-tool-1.cli=${cli}`,
+      });
     }
   });
 });
@@ -181,6 +240,15 @@ describe("formatGatewayProxyEnv", () => {
         String.raw`$env:NODE_EXTRA_CA_CERTS = 'C:\Users\a''b\.toolkit\ca.pem'`,
       ].join("\n"),
     );
+    expect(formatGatewayProxyEnv(sample, "cmd")).toBe(
+      [
+        `HTTPS_PROXY=${DEFAULT_GATEWAY_PROXY_URL}`,
+        String.raw`NODE_EXTRA_CA_CERTS=C:\Users\a'b\.toolkit\ca.pem`,
+      ].join("\n"),
+    );
+    expect(() =>
+      formatGatewayProxyEnv({ HTTPS_PROXY: 'bad"quote' }, "cmd"),
+    ).toThrow("Unsupported control or quote character");
     const parsed = z
       .record(z.string(), z.string())
       .parse(JSON.parse(formatGatewayProxyEnv(sample, "json")));
@@ -550,8 +618,31 @@ describe("config enable/disable/status and CLI handler", () => {
     const grokEnv = z
       .record(z.string(), z.string())
       .parse(JSON.parse(out.join("\n")));
+    expect(grokEnv["GROK_EXTRA_CA_BUNDLE"]).toBe(paths.caCert);
+    expect(grokEnv["NODE_EXTRA_CA_CERTS"]).toBe(paths.caCert);
     expect(grokEnv["SSL_CERT_FILE"]).toBe(paths.caBundle);
     expect(grokEnv["REQUESTS_CA_BUNDLE"]).toBe(paths.caBundle);
+
+    out.length = 0;
+    await handleLlmCommand(
+      "proxy",
+      ["env", "--cli", "agent", "--format", "json"],
+      deps,
+    );
+    const agentEnv = z
+      .record(z.string(), z.string())
+      .parse(JSON.parse(out.join("\n")));
+    expect(agentEnv).toEqual(grokEnv);
+
+    // Removing ca.pem must fail closed for grok even when ca-bundle.pem exists.
+    await rm(paths.caCert);
+    out.length = 0;
+    err.length = 0;
+    await handleLlmCommand("proxy", ["env", "grok", "--format", "sh"], deps);
+    expect(process.exitCode).toBe(1);
+    expect(err.join("\n")).toContain(paths.caCert);
+    process.exitCode = 0;
+    await handleLlmCommand("proxy", ["sync-ca"], deps);
 
     out.length = 0;
     await handleLlmCommand("proxy", ["status", "--json"], deps);
@@ -779,5 +870,245 @@ describe("Proxy-Authorization v1 attribution", () => {
       v1Payload:
         "v1.lid=flag-launch-2.tid=t9b.ak=claude-code:sess-9.cli=claude",
     });
+  });
+});
+
+function parseJsonRequestBody(body: RequestInit["body"] | undefined): unknown {
+  if (typeof body !== "string") {
+    throw new TypeError("Expected string JSON request body");
+  }
+  return JSON.parse(body);
+}
+
+describe("fleet parity heartbeat", () => {
+  it("strips agent-bin shims from PATH and normalizes agent alias to grok when detecting CLIs", () => {
+    const posixPaths = resolveGatewayProxyPaths({
+      homeDir: "/Users/alice",
+      platform: "darwin",
+    });
+    expect(
+      stripAgentBinFromPath(
+        "/Users/alice/.local/share/agent-bin:/Users/alice/.local/bin:/opt/homebrew/bin",
+        posixPaths,
+        "darwin",
+      ),
+    ).toBe("/Users/alice/.local/bin:/opt/homebrew/bin");
+
+    const winPaths = resolveGatewayProxyPaths({
+      homeDir: String.raw`C:\Users\Jerred`,
+      platform: "win32",
+    });
+    expect(
+      stripAgentBinFromPath(
+        String.raw`c:\users\jerred\.local\share\agent-bin\;C:\Users\Jerred\.local\bin;C:\Windows`,
+        winPaths,
+        "win32",
+      ),
+    ).toBe(String.raw`C:\Users\Jerred\.local\bin;C:\Windows`);
+
+    const seenPaths: string[] = [];
+    const detected = detectInstalledClis({
+      platform: "darwin",
+      paths: posixPaths,
+      env: {
+        HOME: "/Users/alice",
+        PATH: "/Users/alice/.local/share/agent-bin:/opt/homebrew/bin",
+      },
+      whichImpl: (cli, pathEnv) => {
+        seenPaths.push(pathEnv);
+        return cli === "claude" || cli === "agent" || cli === "ant"
+          ? `/opt/homebrew/bin/${cli}`
+          : null;
+      },
+    });
+    expect(detected).toEqual(["ant", "claude", "grok"]);
+    expect(seenPaths.every((p) => !p.includes("agent-bin"))).toBe(true);
+    expect(
+      resolveHeartbeatToolkitVersion("0.1.0", {
+        commit: "abcdef1234567890",
+        inputDigest: "digest",
+        builtAt: "2026-12-23T00:00:00Z",
+      }),
+    ).toBe("0.1.0+abcdef1");
+    expect(resolveHeartbeatToolkitVersion("0.1.0", null)).toBe("0.1.0");
+  });
+
+  it("posts payload with bearer auth and fails open on missing token, 404, 500, and network errors", async () => {
+    const payload = {
+      host: "macbook",
+      toolkit_version: "0.1.0+abcdef1",
+      proxy_enabled: true,
+      ca_not_after: "2027-12-23T00:00:00.000Z",
+      installed_clis: ["ant", "claude", "grok"],
+    };
+
+    const calls: { url: string; init: RequestInit | undefined }[] = [];
+    const ok = await sendFleetHeartbeat({
+      adminUrl: "https://llm-gateway.tailnet-1a49.ts.net/",
+      token: "admin-secret",
+      payload,
+      fetchImpl: async (url, init) => {
+        calls.push({ url, init });
+        return Response.json({ ok: true }, { status: 200 });
+      },
+    });
+    expect(ok).toEqual({ sent: true, status: 200 });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.url).toBe(
+      "https://llm-gateway.tailnet-1a49.ts.net/admin/v1/fleet/heartbeat",
+    );
+    expect(calls[0]?.init?.method).toBe("POST");
+    expect(calls[0]?.init?.headers).toMatchObject({
+      authorization: "Bearer admin-secret",
+      "content-type": "application/json",
+    });
+    expect(parseJsonRequestBody(calls[0]?.init?.body)).toEqual(payload);
+
+    // Missing token skips network entirely.
+    let called = false;
+    expect(
+      await sendFleetHeartbeat({
+        adminUrl: "https://llm-gateway.tailnet-1a49.ts.net",
+        token: "",
+        payload,
+        fetchImpl: async () => {
+          called = true;
+          return new Response("ok", { status: 200 });
+        },
+      }),
+    ).toEqual({ sent: false, reason: "no_token" });
+    expect(called).toBe(false);
+
+    // 404 before Wave 2 deploys must never throw.
+    expect(
+      await sendFleetHeartbeat({
+        adminUrl: "https://llm-gateway.tailnet-1a49.ts.net",
+        token: "admin-secret",
+        payload,
+        fetchImpl: async () => new Response("Not Found", { status: 404 }),
+      }),
+    ).toEqual({ sent: false, status: 404, reason: "http_error" });
+
+    // Network failure must never throw.
+    expect(
+      await sendFleetHeartbeat({
+        adminUrl: "https://llm-gateway.tailnet-1a49.ts.net",
+        token: "admin-secret",
+        payload,
+        fetchImpl: async () => {
+          throw new Error("ECONNREFUSED");
+        },
+      }),
+    ).toEqual({ sent: false, reason: "network_error" });
+  });
+});
+
+describe("sync-ca fleet heartbeat", () => {
+  it("emits heartbeat at the end of sync-ca and stays green on 404", async () => {
+    const home = await makeTempHome();
+    const env = {
+      HOME: home,
+      USERPROFILE: home,
+      PATH: `${home}/.local/share/agent-bin:/usr/local/bin`,
+    };
+    const paths = resolveGatewayProxyPaths({ env });
+    await enableGatewayProxy({ paths });
+
+    const seenHeartbeats: unknown[] = [];
+    const out: string[] = [];
+    await handleLlmCommand("proxy", ["sync-ca", "--json"], {
+      paths,
+      env,
+      callerHost: "macbook",
+      platform: "linux",
+      adminToken: "tok-123",
+      readFileText: async () => SAMPLE_ROOT_PEM,
+      whichImpl: (cli) =>
+        cli === "claude" || cli === "grok" ? `/usr/local/bin/${cli}` : null,
+      stdout: (line) => {
+        out.push(line);
+      },
+      fetchImpl: async (url, init) => {
+        if (url.endsWith("/ca.pem")) {
+          return new Response(SAMPLE_GATEWAY_CA_PEM, { status: 200 });
+        }
+        if (url.endsWith("/admin/v1/fleet/heartbeat")) {
+          seenHeartbeats.push(parseJsonRequestBody(init?.body));
+          return new Response("Not Found", { status: 404 });
+        }
+        return new Response("unexpected", { status: 500 });
+      },
+    });
+
+    expect(process.exitCode).toBe(0);
+    expect(seenHeartbeats).toEqual([
+      {
+        host: "macbook",
+        toolkit_version: expect.stringMatching(/^0\.1\.0/u),
+        proxy_enabled: true,
+        ca_not_after: null,
+        installed_clis: ["claude", "grok"],
+      },
+    ]);
+    const syncOut = z
+      .object({ certificateCount: z.number() })
+      .parse(JSON.parse(out.join("\n")));
+    expect(syncOut.certificateCount).toBe(2);
+  });
+
+  it("prints the sync result before a stalled heartbeat and then exits", async () => {
+    const home = await makeTempHome();
+    const env = { HOME: home, USERPROFILE: home, PATH: "/usr/local/bin" };
+    const events: string[] = [];
+    await handleLlmCommand("proxy", ["sync-ca"], {
+      paths: resolveGatewayProxyPaths({ env }),
+      env,
+      callerHost: "macbook",
+      platform: "linux",
+      adminToken: "tok-123",
+      heartbeatDeadlineMs: 20,
+      exit: (code) => {
+        events.push(`exit ${String(code)}`);
+      },
+      readFileText: async () => SAMPLE_ROOT_PEM,
+      whichImpl: () => null,
+      stdout: (line) => {
+        events.push(line.split(" from ")[0] ?? line);
+      },
+      fetchImpl: (url) =>
+        url.endsWith("/ca.pem")
+          ? Promise.resolve(
+              new Response(SAMPLE_GATEWAY_CA_PEM, { status: 200 }),
+            )
+          : Promise.withResolvers<Response>().promise,
+    });
+    expect(events).toEqual(["Synced gateway CA", "exit 0"]);
+  });
+
+  it("keeps sync-ca green when the heartbeat cannot connect", async () => {
+    const home = await makeTempHome();
+    const env = { HOME: home, USERPROFILE: home, PATH: "/usr/local/bin" };
+    const paths = resolveGatewayProxyPaths({ env });
+    const out: string[] = [];
+    await handleLlmCommand("proxy", ["sync-ca"], {
+      paths,
+      env,
+      callerHost: "macbook",
+      platform: "linux",
+      adminToken: "tok-123",
+      readFileText: async () => SAMPLE_ROOT_PEM,
+      whichImpl: () => null,
+      stdout: (line) => {
+        out.push(line);
+      },
+      fetchImpl: async (url) => {
+        if (url.endsWith("/ca.pem")) {
+          return new Response(SAMPLE_GATEWAY_CA_PEM, { status: 200 });
+        }
+        throw new Error("network down");
+      },
+    });
+    expect(process.exitCode).toBe(0);
+    expect(out.join("\n")).toContain("Synced gateway CA");
   });
 });

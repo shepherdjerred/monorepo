@@ -1,0 +1,41 @@
+#!/bin/sh
+# Runs a CLI through llm-proxy when it is enabled and changes nothing else: API
+# keys stay, and no agent flags are added. `proxy-exec <name> [args...]`.
+# Used by the ant and browser-use wrappers, and by the Git Bash shims in
+# packages/dotfiles-windows. The coding-agent wrappers use agent-exec instead.
+#
+# The real binary is the next one on PATH after this directory, so a wrapper
+# never runs itself.
+set -eu
+
+name=$1
+shift
+
+wrapper_dir=$(cd -P -- "$(dirname -- "$0")" && pwd)
+real=""
+old_ifs=$IFS
+IFS=:
+for dir in $PATH; do
+  [ -d "$dir" ] || continue
+  resolved=$(cd -P -- "$dir" && pwd) || continue
+  [ "$resolved" = "$wrapper_dir" ] && continue
+  if [ -f "$dir/$name" ] && [ -x "$dir/$name" ]; then
+    real="$dir/$name"
+    break
+  fi
+done
+IFS=$old_ifs
+
+if [ -z "$real" ]; then
+  echo "$name is not installed or not on PATH (outside $wrapper_dir)" >&2
+  exit 127
+fi
+
+if { [ -f "$HOME/.toolkit/llm-gateway/config.json" ] || [ -n "${LLM_GATEWAY_PROXY_URL:-}" ]; } && command -v toolkit >/dev/null 2>&1; then
+  llm_proxy_env=$(toolkit llm proxy env "$name" --format sh \
+    ${AGENT_LAUNCH_ID:+--launch-id "$AGENT_LAUNCH_ID"} \
+    ${HC_TERMINAL_ID:+--terminal-id "$HC_TERMINAL_ID"} </dev/null) || exit $?
+  eval "$llm_proxy_env"
+fi
+
+exec "$real" "$@"

@@ -2628,19 +2628,23 @@ toolkit pinterest api <GET|POST|PATCH|DELETE> <v5-path> [--file <json>|--input-j
 
 ## LLM gateway proxy (`toolkit llm proxy`)
 
-`toolkit llm proxy` manages opt-in routing of coding-agent CLIs (`claude`, `codex`, `grok`, `agy`, `muse`) through the homelab LLM gateway forward proxy and syncs its CA certificate cross-platform (macOS, Linux, Windows). It requires no credentials.
+`toolkit llm proxy` manages opt-in routing of coding-agent CLIs (`claude`, `codex`, `grok` or its alias `agent`, `agy`, `muse`) and API CLIs (`ant`, `browser-use`) through the homelab LLM gateway forward proxy and syncs its CA certificate cross-platform (macOS, Linux, Windows). It requires no credentials.
 
 ```bash
 toolkit llm proxy sync-ca [--url https://llm-gateway.tailnet-1a49.ts.net] [--json]
 toolkit llm proxy enable [--proxy-url http://llm-proxy.tailnet-1a49.ts.net:8080] [--admin-url https://llm-gateway.tailnet-1a49.ts.net] [--json]
 toolkit llm proxy disable [--json]
 toolkit llm proxy status [--json]
-toolkit llm proxy env <cli> [--format sh|fish|powershell|json] [--launch-id <id>] [--terminal-id <id>] [--agent-key <key>]
+toolkit llm proxy env <cli> [--format sh|fish|powershell|cmd|json] [--launch-id <id>] [--terminal-id <id>] [--agent-key <key>]
 ```
 
 State lives under `~/.toolkit/llm-gateway/`: `config.json` (`enabled`, `proxyUrl`, `adminUrl`), `ca.pem` (the gateway CA), and `ca-bundle.pem` (OS system root certificates plus `ca.pem`). `sync-ca` fetches `${adminUrl}/ca.pem`, validates PEM certificate boundaries, writes `ca.pem`, and builds `ca-bundle.pem` from macOS `SystemRootCertificates.keychain`, Linux `/etc/ssl/certs/ca-certificates.crt` (or `/etc/pki/tls/certs/ca-bundle.crt`), or Windows `Cert:\LocalMachine\Root`.
 
-`proxy env` emits `HTTPS_PROXY`, `https_proxy`, `HTTP_PROXY`, `http_proxy`, `NO_PROXY=localhost,127.0.0.1,::1,.tailnet-1a49.ts.net`, and `no_proxy`. It also sets the CLI's CA trust variables: Claude uses `NODE_EXTRA_CA_CERTS`, Codex uses `CODEX_CA_CERTIFICATE`, and Grok, Antigravity, and Muse use `SSL_CERT_FILE` and `REQUESTS_CA_BUNDLE` pointing to `ca-bundle.pem`.
+`proxy env` emits `HTTPS_PROXY`, `https_proxy`, `HTTP_PROXY`, `http_proxy`, `NO_PROXY=localhost,127.0.0.1,::1,.tailnet-1a49.ts.net`, and `no_proxy`. It also sets the CLI's CA trust variables: Claude uses `NODE_EXTRA_CA_CERTS`, Codex uses `CODEX_CA_CERTIFICATE`, and Grok, Antigravity, Muse, `ant`, and `browser-use` use `SSL_CERT_FILE` and `REQUESTS_CA_BUNDLE` pointing to `ca-bundle.pem`. `ant` is the exception on macOS and Windows; see below. Grok also gets `GROK_EXTRA_CA_BUNDLE` and `NODE_EXTRA_CA_CERTS`; `ant` and `browser-use` also get `CURL_CA_BUNDLE` and `NODE_EXTRA_CA_CERTS`.
+
+**Coverage gap: `ant` goes direct on macOS and Windows.** It is built with Go 1.26, and Go honors `SSL_CERT_FILE` on those platforms only [from 1.27](https://go.dev/doc/go1.27), so it rejects the gateway's certificate. Pointing its base URL at the gateway's `/anthropic` route does not work either: that route accepts only `gw_` virtual keys and replaces the caller's credential. `proxy env ant` therefore emits nothing there, or, inside a proxied agent session, only a `NO_PROXY` that exempts `api.anthropic.com`. `toolkit llm proxy status` lists the gap. Remove it from `directCliReason` once `go version "$(which ant)"` reports 1.27 or later and a proxied call succeeds.
+
+After a successful `sync-ca`, toolkit posts a fleet heartbeat (host, toolkit version, proxy state, CA expiry, installed CLIs) to `${adminUrl}/admin/v1/fleet/heartbeat`. The admin token goes only to `https://llm-gateway.tailnet-1a49.ts.net` and never follows a redirect; with any other `--url` or configured `adminUrl` the heartbeat is skipped, and `toolkit llm quotas` fails with an error that names the refused origin. It is best effort: a missing `LLM_GATEWAY_ADMIN_TOKEN`, an HTTP error, or more than five seconds never fails the sync.
 
 Each proxy variable carries the device's short hostname, normalized to `[a-z0-9-]`, as the URL's username (`http://desktop:x@llm-proxy.tailnet-1a49.ts.net:8080`). The gateway records that username as the trace's `caller_host`. Python's `urllib` and `requests` need the placeholder password to send `Proxy-Authorization`. A proxy URL with a username passes through unchanged, and `config.json` stores the untagged URL.
 

@@ -95,14 +95,17 @@ forge certificates for unrelated sites. Dedicated parsers extract token usage,
 turns, and rolling subscription quota windows from each protocol
 (`packages/llm-gateway/src/parsers/mod.rs`).
 
-### Opt-in workstation routing
+### Workstation routing
 
-Workstation interception is opt-in and never installs the gateway CA into the
+Workstation interception is scoped to the coding CLIs and never installs the gateway CA into the
 OS trust store. `toolkit llm proxy` (`packages/toolkit/README.md`) downloads
 `/ca.pem` into `~/.toolkit/llm-gateway/`, composes a scoped `ca-bundle.pem`
 with the host's root certificates, and injects proxy and CA environment
-variables only for supported CLI wrappers when explicitly enabled or overridden
-with `LLM_GATEWAY_PROXY_URL`.
+variables only for supported CLI wrappers. The dotfiles enable it on new
+workstations; `toolkit llm proxy disable` turns it off, and
+`LLM_GATEWAY_PROXY_URL` overrides it for one shell. One CLI is not covered on
+macOS and Windows: `ant` goes direct, because its Go runtime accepts extra roots
+there only from the OS trust store.
 
 ### In-cluster coding agents
 
