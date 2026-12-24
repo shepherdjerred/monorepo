@@ -484,6 +484,34 @@ test("rejects stale qBittorrent Ubuntu tags while retaining semantic app tags", 
   expect(allowed.test("6.0.0")).toBe(true);
 });
 
+test("rejects only the mistagged 2023 cloudflare-operator image", async () => {
+  const config = await loadRenovateConfig();
+  const rules = config.packageRules.filter((rule) =>
+    rule.matchPackageNames?.includes("adyanth/cloudflare-operator"),
+  );
+  // The image keeps moving in one PR with the source it is built from.
+  expect(rules.map(({ groupName }) => groupName)).toContain(
+    "cloudflare-operator",
+  );
+  const restricted = rules.filter((rule) => rule.allowedVersions !== undefined);
+  expect(restricted).toHaveLength(1);
+  expect(restricted[0]?.matchDatasources).toEqual(["docker"]);
+  const allowedVersions = restricted[0]?.allowedVersions ?? "";
+  expect(allowedVersions.startsWith("!/")).toBe(true);
+  const rejected = new RegExp(allowedVersions.slice(2, -1));
+  for (const tag of ["10", "10.0", "10.0.2"])
+    expect(rejected.test(tag), tag).toBe(true);
+  for (const tag of [
+    "0.14.0",
+    "0.14.1",
+    "1.0.0",
+    "10.0.0",
+    "10.0.20",
+    "10.1.0",
+  ])
+    expect(rejected.test(tag), tag).toBe(false);
+});
+
 test("keeps Storm tool versions managed at the authoritative Gradle catalog", async () => {
   const config = RenovateConfigSchema.parse(
     await Bun.file(`${root}/renovate.json`).json(),

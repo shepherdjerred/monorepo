@@ -612,6 +612,12 @@
       "groupName": "cloudflare-operator"
     },
     {
+      "description": "Docker Hub still carries 10, 10.0 and 10.0.2 for adyanth/cloudflare-operator, one August 2023 image published minutes after release v0.10.2 under a mistyped version. The project is still on 0.x (v0.14.0 is the newest release), so semver ranks that three-year-old image above every real one (Tracker AI-1688). Reject only those three tags.",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["adyanth/cloudflare-operator"],
+      "allowedVersions": "!/^10(\\.0(\\.2)?)?$/"
+    },
+    {
       "description": "filer.backup's image (chrislusf/seaweedfs) must run the same SeaweedFS version as the seaweedfs chart's servers, so bump both in one PR",
       "matchPackageNames": ["seaweedfs", "chrislusf/seaweedfs"],
       "groupName": "seaweedfs"

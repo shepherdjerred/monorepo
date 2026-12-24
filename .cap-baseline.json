@@ -1630,7 +1630,7 @@
     "packages/temporal/src/activities/renovate/bundle-verify.ts": 437,
     "packages/temporal/src/activities/renovate/bundle.ts": 495,
     "packages/temporal/src/activities/renovate/dispatch.ts": 433,
-    "packages/temporal/src/activities/renovate/ranking-report.ts": 476,
+    "packages/temporal/src/activities/renovate/ranking-report.ts": 470,
     "packages/temporal/src/activities/repo/git-backup-git.ts": 499,
     "packages/temporal/src/activities/repo/git-backup.ts": 417,
     "packages/temporal/src/activities/reports/report-delivery.ts": 497,

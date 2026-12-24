@@ -6,6 +6,7 @@ import { z } from "zod";
 
 import { sanitizeHttpsUrl } from "#activities/ops/renovate-delta/semver-utils.ts";
 import type { AgeConfig } from "./ranking-age.ts";
+import type { Dependency } from "./ranking-lookup/ranking-report-schema.ts";
 
 export function publicEvidenceUrl(raw: string | undefined): string | undefined {
   const safe = sanitizeHttpsUrl(raw);
@@ -28,6 +29,16 @@ export function releaseEvidenceUrls(
     const safe = publicEvidenceUrl(url ?? undefined);
     return safe === undefined ? [] : [safe];
   });
+}
+
+export function registryMetadata(dependency: Dependency) {
+  return {
+    registryUrl:
+      dependency.registryUrls?.length === 1
+        ? publicEvidenceUrl(dependency.registryUrls[0])
+        : undefined,
+    versioning: dependency.versioning,
+  };
 }
 
 export function safeRenovateRepoPath(path: string): boolean {

@@ -40,6 +40,7 @@ import {
   type LookupTarget,
 } from "./ranking-report.ts";
 import { readInstalledVersionEvidence } from "./ranking-evidence/ranking-lock-evidence.ts";
+import { dateDockerUpdates } from "./ranking-lookup/ranking-docker-dates.ts";
 import { readRenovateSourceLookups } from "./ranking-lookup/ranking-source-lookups.ts";
 import {
   readXenforoSecurity,
@@ -257,13 +258,17 @@ async function collectRenovateRanking(input: {
       readInstalledVersionEvidence(repoDir, run),
       readRenovateSourceLookups({ repoDir, githubToken: token, signal }),
     ]);
+  safeHeartbeat({ phase: "docker-release-dates" });
+  const dated = await dateDockerUpdates(JSON.parse(reportText), config, {
+    signal,
+  });
   const inventory = parseRenovateLookupInventory(
-    JSON.parse(reportText),
+    dated.report,
     config,
     scannedAt,
     { resolveInstalledVersion, sourceLookups },
   );
-  const warnings = [...inventory.warnings];
+  const warnings = [...inventory.warnings, ...dated.warnings];
   safeHeartbeat({
     phase: "collect-evidence",
     targets: inventory.targets.length,
