@@ -111,6 +111,22 @@ fn an_upload_in_flight_at_shutdown_finishes_and_is_traced() -> Result<(), Box<dy
     let export = collector.next_request()?;
     assert!(export.contains(r#""name":"POST /api/charts""#), "{export}");
     assert!(export.contains(r#""intValue":"201""#), "{export}");
+
+    let restarted = start(&collector, &dir)?;
+    let mut download = restarted.connect()?;
+    write!(
+        download,
+        "GET /charts/demo-1.0.0.tgz HTTP/1.1\r\nhost: localhost\r\nconnection: close\r\n\r\n"
+    )?;
+    let mut response = Vec::new();
+    download.read_to_end(&mut response)?;
+    let body = response
+        .windows(4)
+        .position(|window| window == b"\r\n\r\n")
+        .and_then(|end| response.get(end + 4..))
+        .ok_or("the download has no body")?;
+    assert!(response.starts_with(b"HTTP/1.1 200"));
+    assert_eq!(body, archive.as_slice());
     Ok(())
 }
 

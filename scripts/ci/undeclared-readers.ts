@@ -2,7 +2,7 @@
  * Workspaces whose tasks read another package's files without a workspace
  * dependency on it, so the affected package graph misses them.
  */
-const UNDECLARED_READERS: readonly {
+export const UNDECLARED_READERS: readonly {
   readonly input: string;
   readonly readers: readonly string[];
 }[] = [

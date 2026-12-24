@@ -10,6 +10,7 @@ import {
   ROOT_SCRIPTS_EXTERNAL_INPUTS,
   unhashedReadsCommand,
 } from "../verify.ts";
+import { UNDECLARED_READERS } from "./undeclared-readers.ts";
 import { verifyContinueFlag } from "../verify-tasks.ts";
 
 const REPO_ROOT = new URL("../../", import.meta.url);
@@ -41,6 +42,17 @@ describe("root scripts external inputs", () => {
       Bun.file(new URL(input, REPO_ROOT)).stat(),
     ).resolves.toBeDefined();
   });
+});
+
+describe("undeclared reader inputs", () => {
+  test.each(UNDECLARED_READERS.map(({ input }) => input))(
+    "%s exists",
+    async (input) => {
+      await expect(
+        Bun.file(new URL(input, REPO_ROOT)).stat(),
+      ).resolves.toBeDefined();
+    },
+  );
 });
 
 describe("affected verification filters", () => {
