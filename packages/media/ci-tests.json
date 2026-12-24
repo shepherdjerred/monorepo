@@ -16,6 +16,20 @@
       ]
     },
     {
+      "runner": "vitest",
+      "name": "property",
+      "tier": "extended",
+      "args": [
+        "--dir",
+        "src",
+        ".property.test.ts",
+        "--testTimeout",
+        "60000",
+        "--hookTimeout",
+        "60000"
+      ]
+    },
+    {
       "runner": "command",
       "name": "native-tools",
       "tier": "extended",

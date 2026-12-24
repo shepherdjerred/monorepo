@@ -2,11 +2,19 @@ import { mkdir, mkdtemp, rm, symlink, unlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { minimatch } from "minimatch";
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { z } from "zod";
 import defaultVitestConfig from "../../vitest.config.ts";
 
 const { createVitestConfig, replaceBunImportMetaDir } = defaultVitestConfig;
+
+function propertyRunsInTier(tier: string): string {
+  return createVitestConfig({
+    repositoryRoot: "/app",
+    workspaceRoot: "/app/packages/media",
+    tier,
+  }).test.env.FC_NUM_RUNS;
+}
 
 describe("vitest.config.ts", () => {
   let directory = "";
@@ -41,6 +49,18 @@ describe("vitest.config.ts", () => {
     expect(matchesExclude("packages/temporal/src/worker-config.test.ts")).toBe(
       false,
     );
+  });
+
+  test("runs 100 fast-check runs in the ci tier and 10,000 in the extended tier", () => {
+    // This worker already carries the config's own FC_NUM_RUNS.
+    vi.stubEnv("FC_NUM_RUNS", undefined);
+    expect([propertyRunsInTier("ci"), propertyRunsInTier("extended")]).toEqual([
+      "100",
+      "10000",
+    ]);
+    vi.stubEnv("FC_NUM_RUNS", "7");
+    expect(propertyRunsInTier("extended")).toBe("7");
+    vi.unstubAllEnvs();
   });
 
   test("isolates cacheDir and fsModuleCachePath per workspace, tier, and runtime inside node_modules/.vitest-cache", () => {

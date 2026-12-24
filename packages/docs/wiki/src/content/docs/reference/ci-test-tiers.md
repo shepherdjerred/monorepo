@@ -12,11 +12,11 @@ explains why the tiers exist.
 
 ## The rule
 
-| Tier       | Applies to                                                                                                                                                                                                                                                                                              | Runs                                                                                                                                                            |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ci`       | Every step without a `tier` field. The default.                                                                                                                                                                                                                                                         | Woodpecker `verify` on every merge train, main push, and standalone PR verification (`CI_FULL_PR_VERIFY=1` or when Merge-Train-First is off), through `test:ci` |
-| `extended` | A step that starts or requires a process other than the test runner — a database server (`initdb`, `pg_ctl`, the shared dev PostgreSQL), the Temporal time-skipping test server, a browser, a game server, a container service, ffmpeg/ffprobe/node-av — or whose uncached CI p50 exceeds three minutes | Locally before a PR is marked ready and nightly on main, through `test:extended`; never on a PR                                                                 |
-| `shared`   | A `command` prerequisite both tiers need (a generated-file stub, a codegen run). Only `runner: "command"` may use it.                                                                                                                                                                                   | In whichever tier is requested                                                                                                                                  |
+| Tier       | Applies to                                                                                                                                                                                                                                                                                                                                          | Runs                                                                                                                                                            |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ci`       | Every step without a `tier` field. The default.                                                                                                                                                                                                                                                                                                     | Woodpecker `verify` on every merge train, main push, and standalone PR verification (`CI_FULL_PR_VERIFY=1` or when Merge-Train-First is off), through `test:ci` |
+| `extended` | A step that starts or requires a process other than the test runner — a database server (`initdb`, `pg_ctl`, the shared dev PostgreSQL), the Temporal time-skipping test server, a browser, a game server, a container service, ffmpeg/ffprobe/node-av — or whose uncached CI p50 exceeds three minutes; also each [property step](#property-tests) | Locally before a PR is marked ready and nightly on main, through `test:extended`; never on a PR                                                                 |
+| `shared`   | A `command` prerequisite both tiers need (a generated-file stub, a codegen run). Only `runner: "command"` may use it.                                                                                                                                                                                                                               | In whichever tier is requested                                                                                                                                  |
 
 Spawning a CLI that reads files and exits (`helm template`, `tofu validate`) or
 an in-process `Bun.serve` does not make a step `extended`. `excludedSuites`
@@ -31,7 +31,7 @@ a test file when any step in either tier selects it.
 
 | Workspace                              | `ci` steps                                              | `extended` steps                  | Runtime the extended steps start                          |
 | -------------------------------------- | ------------------------------------------------------- | --------------------------------- | --------------------------------------------------------- |
-| `@shepherdjerred/media`                | Vitest `src`, no integration files                      | `integration`                     | Private PostgreSQL per file; ffmpeg                       |
+| `@shepherdjerred/media`                | Vitest `src`, no integration files                      | `property`; `integration`         | Private PostgreSQL per file; ffmpeg                       |
 | `@shepherdjerred/temporal`             | `ha-schema` (shared); Bun Vitest, no integration files  | `integration`; `workflows` (Node) | Delivery PostgreSQL; media fixtures; Temporal test server |
 | `@scout-for-lol/backend`               | Vitest groups `free-1`, `free-2`, `db`, no integration  | `integration` (group `db`)        | Shared dev PostgreSQL (`createTestDatabase`)              |
 | `@scout-for-lol/temporal`              | Vitest `src`, no `src/workflows`                        | `workflows` (Node)                | Temporal test server                                      |
@@ -43,6 +43,39 @@ selects exactly those under the workspace's Vitest root.
 `bunx turbo run test:extended --filter=<workspace>` runs one workspace's
 extended steps. Every other workspace has only `ci` steps. The Storm's Paper,
 load and native client suites are `excludedSuites`, outside both tiers.
+
+## Property tests
+
+A property test is a `*.property.test.ts` file that uses
+[fast-check](https://fast-check.dev/), declared as `"fast-check": "catalog:"`.
+The same file runs in both tiers with a different run count.
+
+| Tier       | Runs per property | Selected by                        |
+| ---------- | ----------------- | ---------------------------------- |
+| `ci`       | 100               | The workspace's normal Vitest step |
+| `extended` | 10,000            | A Vitest step of its own, below    |
+
+The root `vitest.config.ts` sets the count inside each property file, so call
+`fc.assert` without `numRuns`, and import the library as
+`import * as fc from "fast-check"`. `FC_NUM_RUNS=<n>` overrides both counts,
+for a `test` script or a root test task; a workspace task that replaces `env` in
+its `turbo.json` does not pass it through.
+
+A workspace's first property test also needs a `test:extended` script (see
+[Commands](#commands)) and this step in its `ci-tests.json`:
+
+```json
+{
+  "runner": "vitest",
+  "name": "property",
+  "tier": "extended",
+  "args": ["--dir", "src", ".property.test.ts", "--testTimeout", "60000"]
+}
+```
+
+Nothing checks that the step exists; without it the property runs 100 times
+only. `packages/media/src/domain/transfer-health.property.test.ts` is an
+example.
 
 ## Store contract runners
 
