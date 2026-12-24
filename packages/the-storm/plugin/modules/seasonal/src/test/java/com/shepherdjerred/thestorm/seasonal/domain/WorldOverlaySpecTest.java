@@ -80,9 +80,9 @@ final class WorldOverlaySpecTest {
           .extracting(WorldOverlaySpec.NamedBox::name)
           .contains(
               "winter-vigil-fountain",
-              "parcel:north-market-01",
-              "parcel:north-market-06",
-              "parcel:north-market-12");
+              "parcel:shop-avenue-01",
+              "parcel:shop-avenue-18",
+              "treasury");
     }
   }
 

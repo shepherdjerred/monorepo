@@ -79,6 +79,20 @@ final class WorldShopDiscovery implements Listener {
             .inChunk(chunk)) {
       if (state instanceof Sign) blocks.shopAtSign(state.getBlock());
     }
+    forgetMissing(chunk);
+  }
+
+  /** Deletes shops whose sign was removed without a break event, as a map edit does. */
+  private void forgetMissing(Chunk chunk) {
+    var world = chunk.getWorld();
+    var registry = blocks.registry();
+    for (var shop : registry.inChunk(world.getUID(), chunk.getX(), chunk.getZ())) {
+      var sign = shop.sign();
+      if (world.getBlockAt(sign.x(), sign.y(), sign.z()).getState(false) instanceof Sign) continue;
+      registry.remove(shop.id());
+      Background.logFailure(
+          store.deleteShop(shop.id()), context.logger(), "forget missing shop " + shop.id());
+    }
   }
 
   private void index(SignShop shop) {

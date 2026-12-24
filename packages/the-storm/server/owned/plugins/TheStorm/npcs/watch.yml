@@ -112,7 +112,7 @@ places:
     z: 85.5
     yaw: -90.0
     pitch: 0.0
-  # North market watch beat
+  # Shop avenue watch beat
   shop-ave-far-n:
     world: minecraft:overworld
     x: 94.5
@@ -542,7 +542,7 @@ npcs:
     trainer: none
     activeWhen: always
   shop-guard:
-    name: Town Guard · North Market Watch
+    name: Town Guard · Shop Avenue Watch
     description: Patrols the player shop avenues north of the bridge
     skin: vanilla:slim/alex
     home:
