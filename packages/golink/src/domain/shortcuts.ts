@@ -1,3 +1,8 @@
+import {
+  entityRefPage,
+  parseEntityRef,
+  type EntityRef,
+} from "@shepherdjerred/ops-model/entity-refs.ts";
 import type { ShortcutSpec } from "#shared/contract.ts";
 
 export type ShortcutMatch = {
@@ -8,7 +13,6 @@ export type ShortcutMatch = {
 
 const POSITIVE_DIGITS_REGEX = /^[1-9]\d*$/u;
 const COMMIT_SHA_REGEX = /^[0-9a-f]{7,40}$/iu;
-const PREFIXED_ISSUE_REGEX = /^(ai|sj|fm)-([1-9]\d*)$/iu;
 const TRACKER_TEAMS = new Set(["ai", "sj", "fm"]);
 
 export const FIXED_SHORTCUT_BASES: Readonly<
@@ -30,6 +34,7 @@ export const FIXED_SHORTCUT_BASES: Readonly<
 
 export function builtinShortcuts(tailnetDomain: string): ShortcutSpec[] {
   const trackerHost = `https://tracker.${tailnetDomain}`;
+  const hubHost = `https://hub.${tailnetDomain}`;
   return [
     {
       pattern: "gh[/<repo-or-path>]",
@@ -44,7 +49,7 @@ export function builtinShortcuts(tailnetDomain: string): ShortcutSpec[] {
       description: "Monorepo root or repository path.",
     },
     {
-      pattern: "pr[/<number>]",
+      pattern: "pr[/<number>] | pr-<number>",
       exampleShort: "pr/4782",
       exampleTargetUrl: "https://github.com/shepherdjerred/monorepo/pull/4782",
       description: "Monorepo pull requests list or specific PR by number.",
@@ -73,6 +78,24 @@ export function builtinShortcuts(tailnetDomain: string): ShortcutSpec[] {
       exampleShort: "fm/19",
       exampleTargetUrl: `${trackerHost}/forum/FM-19`,
       description: "Tracker forum thread.",
+    },
+    {
+      pattern: "inc-<num>",
+      exampleShort: "inc-12",
+      exampleTargetUrl: `${hubHost}/incidents/INC-12`,
+      description: "Hub incident.",
+    },
+    {
+      pattern: "sec-<num>",
+      exampleShort: "sec-7",
+      exampleTargetUrl: `${hubHost}/security/findings?q=SEC-7`,
+      description: "Hub security finding, by search.",
+    },
+    {
+      pattern: "mb-<num> | mt-<num>",
+      exampleShort: "mb-31",
+      exampleTargetUrl: `${hubHost}/merge`,
+      description: "Hub merge queue, for a merge batch or train.",
     },
   ];
 }
@@ -132,16 +155,10 @@ function makeShortcutRedirect(
     : { kind: "shortcut", matchedShort, location };
 }
 
-function trackerTargetForTeam(
-  teamPrefix: string,
-  issueNumber: string,
-  tailnetDomain: string,
-): string {
-  const upperTeam = teamPrefix.toUpperCase();
-  const base = `https://tracker.${tailnetDomain}`;
-  return upperTeam === "FM"
-    ? `${base}/forum/FM-${issueNumber}`
-    : `${base}/issues/${upperTeam}-${issueNumber}`;
+/** The page for a reference, on this tailnet when a first-party app serves it. */
+function entityLocation(ref: EntityRef, tailnetDomain: string): string {
+  const { app, path, url } = entityRefPage(ref);
+  return app === null ? url : `https://${app}.${tailnetDomain}${path}`;
 }
 
 function resolveGithubShortcut(
@@ -188,32 +205,22 @@ function resolveGithubShortcut(
     : null;
 }
 
-function resolveTrackerShortcut(
+/** `ai/123`, or any typed reference as one slug: `ai-123`, `inc-12`. */
+function resolveReferenceShortcut(
   short: string,
   cleanSubpath: string,
   search: string,
   tailnetDomain: string,
 ): ShortcutMatch | null {
-  if (TRACKER_TEAMS.has(short) && POSITIVE_DIGITS_REGEX.test(cleanSubpath)) {
-    return makeShortcutRedirect(
-      short,
-      trackerTargetForTeam(short, cleanSubpath, tailnetDomain),
-      search,
-    );
-  }
+  let reference = short;
   if (cleanSubpath.length > 0) {
-    return null;
+    if (!TRACKER_TEAMS.has(short)) return null;
+    reference = `${short}-${cleanSubpath}`;
   }
-  const hyphenMatch = PREFIXED_ISSUE_REGEX.exec(short);
-  const team = hyphenMatch?.[1];
-  const num = hyphenMatch?.[2];
-  return team === undefined || num === undefined
+  const ref = parseEntityRef(reference);
+  return ref === null
     ? null
-    : makeShortcutRedirect(
-        short,
-        trackerTargetForTeam(team, num, tailnetDomain),
-        search,
-      );
+    : makeShortcutRedirect(short, entityLocation(ref, tailnetDomain), search);
 }
 
 export function resolveShortcut(
@@ -224,6 +231,6 @@ export function resolveShortcut(
 ): ShortcutMatch | null {
   return (
     resolveGithubShortcut(short, cleanSubpath, search) ??
-    resolveTrackerShortcut(short, cleanSubpath, search, tailnetDomain)
+    resolveReferenceShortcut(short, cleanSubpath, search, tailnetDomain)
   );
 }
