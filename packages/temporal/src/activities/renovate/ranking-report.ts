@@ -16,6 +16,7 @@ import {
   configuredReleaseSource,
   publicEvidenceUrl,
   rankingDiagnostics,
+  registryMetadata,
   releaseEvidenceUrls,
   safeRenovateRepoPath,
 } from "./ranking-diagnostics.ts";
@@ -58,6 +59,8 @@ export type LookupTarget = {
   readonly evidenceUrls: string[];
   readonly bake: Bake;
   readonly blocker: string | null;
+  /** A groupName rule in renovate.json deliberately groups this package. */
+  readonly configuredGroup: boolean;
 };
 
 export type LookupInventory = {
@@ -125,16 +128,6 @@ function installedVersionForLookup(
       lookupName,
     }),
   });
-}
-
-function registryMetadata(dependency: Dependency) {
-  return {
-    registryUrl:
-      dependency.registryUrls?.length === 1
-        ? publicEvidenceUrl(dependency.registryUrls[0])
-        : undefined,
-    versioning: dependency.versioning,
-  };
 }
 
 function targetForLookup(
@@ -206,6 +199,8 @@ function targetForLookup(
       now,
     }),
     blocker: earlyBlocker(dependency, update, lookupName),
+    configuredGroup:
+      matchingGroups(config, lookupMember(manager, dependency)).length > 0,
   };
 }
 

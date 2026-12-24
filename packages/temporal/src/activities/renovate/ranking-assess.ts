@@ -14,6 +14,7 @@ import { filterReleasesForComponent } from "#activities/ops/renovate-delta/tag-m
 import { manualOnlyReason, platformVerificationReason } from "./manual-only.ts";
 import type { AdvisoryImpact } from "./ranking-advisories.ts";
 import { publicEvidenceUrl } from "./ranking-diagnostics.ts";
+import { independentParts } from "./ranking-lookup/ranking-partition.ts";
 import { candidateId, targetKey, type LookupTarget } from "./ranking-report.ts";
 
 export type ReleaseSourceStatus =
@@ -361,14 +362,16 @@ export function rankLookupTargets(
     groups.set(target.branch, group);
   }
   return [...groups]
-    .map(([branch, entries]) =>
-      classifyGroup({
-        branch,
-        entries: entries.sort((left, right) =>
-          targetKey(left.target).localeCompare(targetKey(right.target)),
-        ),
-        evidence,
-      }),
+    .flatMap(([branch, entries]) =>
+      independentParts(entries).map((part) =>
+        classifyGroup({
+          branch,
+          entries: part.sort((left, right) =>
+            targetKey(left.target).localeCompare(targetKey(right.target)),
+          ),
+          evidence,
+        }),
+      ),
     )
     .sort(compareRankedRenovateUpdates);
 }
