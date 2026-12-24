@@ -154,6 +154,9 @@ export async function listStagedGuidancePaths(
     .filter((entryPath) => isGuidancePath(entryPath, extraTrackedPaths));
 }
 
+// packages/dotfiles-windows/AGENTS.md.tmpl appends this section to the shared file.
+const WINDOWS_HOST_SECTION = /\n+## Windows host guidance\n[\s\S]*$/u;
+
 export function validateHomeAgentDrift(
   personalAgentContent: string | undefined,
   liveContent: string | undefined,
@@ -161,7 +164,8 @@ export function validateHomeAgentDrift(
 ): { rule: string; path: string; message: string } | undefined {
   if (personalAgentContent === undefined || liveContent === undefined)
     return undefined;
-  if (liveContent !== personalAgentContent) {
+  const sharedContent = liveContent.replace(WINDOWS_HOST_SECTION, "\n");
+  if (sharedContent !== personalAgentContent) {
     return {
       rule: "personal-agent-drift",
       path: "packages/dotfiles/AGENTS.md",

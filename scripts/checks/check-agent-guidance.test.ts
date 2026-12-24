@@ -13,6 +13,7 @@ import {
   claudeCompatibilityPath,
   checkAgentGuidance,
   validateAgentGuidance,
+  validateHomeAgentDrift,
 } from "./check-agent-guidance.ts";
 import {
   listGuidanceEntries,
@@ -418,6 +419,16 @@ describe("agent guidance compatibility", () => {
     } finally {
       await rm(tempDir, { recursive: true, force: true });
     }
+  });
+
+  test("ignores the Windows host section but not drift in the shared text", () => {
+    const windows = "\n\n## Windows host guidance\n\n- Use bun.\n";
+    expect(
+      validateHomeAgentDrift("# Personal\n", `# Personal\n${windows}`),
+    ).toBeUndefined();
+    expect(
+      validateHomeAgentDrift("# Personal\n", `# Older\n${windows}`)?.rule,
+    ).toBe("personal-agent-drift");
   });
 
   test("ignores drift check if liveContent is undefined", () => {

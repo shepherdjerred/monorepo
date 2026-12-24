@@ -50,6 +50,11 @@
         },
         "autoMemoryEnabled": false,
         "feedbackDrafts": "off",
+        "modelSettings": {
+          "claude-opus-5-6": {
+            "effortLevel": "medium"
+          }
+        },
         "skipDangerousModePermissionPrompt": true,
         "skipAutoPermissionPrompt": true,
         "permissions": {

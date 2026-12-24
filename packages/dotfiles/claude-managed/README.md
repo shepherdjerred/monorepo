@@ -54,13 +54,14 @@ check still prompts for that, and denies it in non-interactive runs.
 | `enabledPlugins`                                                                                               | **managed** (`managed-settings.json`) | this dir + install script                                                                                   | Declarative plugin set. Managed **replaces** (does not merge) the user list, so `/plugin` UI toggles are intentionally inert — edit `managed-settings.json` + reinstall to change plugins.                                                                                                                                                                          |
 | `permissions.defaultMode: bypassPermissions`                                                                   | user (`~/.claude/settings.json`)      | seeded from `settings.user-reference.json`                                                                  | Kept user-side, though managed scope now supports it too. The agent wrappers also pass the bypass flag. `deny` stays enforced regardless.                                                                                                                                                                                                                           |
 | Prefs: `editorMode`, `tui`, `theme`, `feedbackDrafts`, `skip*`, `autoMemoryEnabled`, `permissions.defaultMode` | user (`~/.claude/settings.json`)      | merged by `private_dot_claude/modify_private_settings.json.tmpl` from `agent-policy/agent-preferences.json` | Durable personal prefs stay synced across MacBook, Karpathy, and Windows while leaving runtime-churned keys untouched; `/config` keeps working normally.                                                                                                                                                                                                            |
-| `model`, `effortLevel`, `modelSettings`, fast mode                                                             | user (churned by the runtime)         | **untouched** by the `modify_` script                                                                       | These float freely and never produce chezmoi drift.                                                                                                                                                                                                                                                                                                                 |
+| Opus 5.6 effort (`modelSettings.claude-opus-5-6`)                                                              | user (`~/.claude/settings.json`)      | merged by the same `modify_` script                                                                         | Reset to `medium` on every apply; `/effort` changes it only until then.                                                                                                                                                                                                                                                                                             |
+| `model`, `effortLevel`, other `modelSettings`, fast mode                                                       | user (churned by the runtime)         | **untouched** by the `modify_` script                                                                       | These float freely and never produce chezmoi drift.                                                                                                                                                                                                                                                                                                                 |
 
 Durable user preferences in `~/.claude/settings.json` are merged via
 `private_dot_claude/modify_private_settings.json.tmpl` from the shared
 `../agent-policy/agent-preferences.json` source of truth (echoing the file
 unchanged when all managed keys already match, so runtime `model` /
-`effortLevel` churn never creates chezmoi drift). `settings.user-reference.json`
+`effortLevel` churn creates no chezmoi drift, except on Opus 5.6). `settings.user-reference.json`
 remains as a reference snapshot.
 
 **Boilerplate is intentionally omitted.** These files carry only settings that
@@ -106,7 +107,8 @@ the shared denylist source, then regenerate) and re-run the script.
 
 1. `chezmoi apply` merges user settings and installs the managed policy after
    prompting for sudo. Existing user settings are preserved.
-2. Start Claude Code; adjust `model` / `effortLevel` freely — they stay local.
+2. Start Claude Code; adjust `model` / `effortLevel` freely — they stay local,
+   except Opus 5.6 effort, which each apply resets to `medium`.
 3. Log in to GitHub CLI (`gh auth login --hostname github.com --git-protocol https --web`)
    and switch git-spice to CLI auth (`git-spice auth login --refresh`, then
    choose **CLI**) so git, `gh`, and `git-spice` share the same keyring login.

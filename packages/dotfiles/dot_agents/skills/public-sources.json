@@ -109,36 +109,10 @@
       "reviewDate": "2026-08-16",
       "imports": [
         {
-          "upstreamSkillPath": "skills/web-design-guidelines",
-          "localSkillPath": "web-design-guidelines",
-          "integration": "adapted",
-          "notes": "Kept the current guideline-fetching review workflow and added local testing/deployment boundaries."
-        },
-        {
-          "upstreamSkillPath": "skills/react-native-skills",
-          "localSkillPath": "react-native-guidelines",
-          "integration": "adapted",
-          "notes": "Renamed the local skill to avoid a vendor-prefixed public name and retained the rule references."
-        },
-        {
           "upstreamSkillPath": "skills/react-best-practices",
           "localSkillPath": "vite-react-helper",
           "integration": "adapted",
           "notes": "Selected waterfall, bundle, fetching, rerender, and measurement guidance; excluded Vercel deployment workflows."
-        }
-      ]
-    },
-    {
-      "repository": "https://github.com/vercel-labs/web-interface-guidelines",
-      "commit": "d0a657bfe87e86dd3a4753d7ec28c7e7dd7a88fe",
-      "license": "MIT",
-      "reviewDate": "2026-08-16",
-      "imports": [
-        {
-          "upstreamSkillPath": "command.md",
-          "localSkillPath": "web-design-guidelines",
-          "integration": "adapted",
-          "notes": "The runtime guideline fetch is bound to this reviewed command.md revision; updates require manual review."
         }
       ]
     },

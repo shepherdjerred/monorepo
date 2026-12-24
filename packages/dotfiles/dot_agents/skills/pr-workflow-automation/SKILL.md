@@ -1,43 +1,73 @@
 ---
 name: pr-workflow-automation
-description: Deliver authorized PR changes and repair review or CI blockers. Use when asked to create, update, or merge a PR; use pr-monitor for watching an existing PR.
+description: Deliver, check, and monitor PRs, and repair review or CI blockers. Use when asked to create, update, or merge a PR, to watch or monitor a PR, or for a one-shot PR health check of its merge conflicts, CI, and review status.
 ---
 
 # PR workflow automation
 
 In `shepherdjerred/monorepo`, load `monorepo-delivery` and follow it for
-branches, commits, submission, verification, and review fixes. Use
-`toolkit git-spice`; a single PR is a stack of one, and every stack is a
-git-spice stack. Do not drive GitHub stacked pull requests outside git-spice
-(`gh stack` or `github/gh-stack`). git-spice may register its stacks with
-GitHub. Toolkit resolves
-registered credentials automatically; setup and the separate CI credential path
-live in `packages/toolkit/README.md`.
+branches, commits, submission, verification, conflicts, and review fixes. Use
+`toolkit git-spice`; every PR, even a single one, is a git-spice stack. Command
+details, credentials, and exit codes live in `packages/toolkit/README.md`.
 
-Create or merge a PR only within the user's authorization. Preserve unrelated
-changes, stage explicit paths, and keep the PR's `Why`, `What`, `Demo`, and
-`Verification` based on the complete branch diff. Respect requested monitoring boundaries;
-when waiting is requested, use `toolkit ci wait [PR] --json`. Inspect blockers
-with `toolkit ci explain [PR]` and provider feedback with
-`toolkit pr review list [PR] --json`. Follow the delivery skill for repairs
-and audited thread resolution before publishing.
+Create or merge a PR only within the user's authorization; checking or
+monitoring one authorizes neither. Preserve unrelated changes, stage explicit
+paths, and base `Why`, `What`, `Demo`, and `Verification` on the complete
+branch diff.
 
-To get a PR green, or green and then merged, delegate the loop to the
-`ci-driver` subagent and relay its report. To merge an already-green PR when
-authorized, run `toolkit pr land [PR] --json` once and hold it as `~/AGENTS.md`
-describes for your harness. It waits for exact-head readiness, then squash-merges. On a
-nonzero exit, fix the reported blocker, push, and run it again. If the user
-asks for an immediate attempt without waiting, use
-`toolkit git-spice branch merge --method squash --ready-timeout 0`. Report the
-actual merge result and any unverified CI or deployment layers.
+| Request                         | Do                                                                 |
+| ------------------------------- | ------------------------------------------------------------------ |
+| One-shot health check           | `toolkit pr health [PR] --json`                                    |
+| Watch or monitor                | `toolkit ci wait [PR] --json`                                      |
+| Get green, or green then merged | Delegate to the `ci-driver` subagent and relay its report          |
+| Merge an already-green PR       | `toolkit pr land [PR] --json`                                      |
+| Merge now, without waiting      | `toolkit git-spice branch merge --method squash --ready-timeout 0` |
 
-When explicitly asked to operate the complete open PR fleet, use the
-foreground `bun run pr:fleet --model <provider>/<model-id>` controller. Its
-dashboard is read-only; the controller may repair and publish branches but
-may not merge, close, or approve PRs. See
-`packages/pr-fleet-controller/README.md` for dashboard and private run-bundle
-inspection/replay commands. Do not start fleet work for a single-PR request.
+Omit the PR number to infer the current branch. Use `toolkit ci explain [PR]`
+for failure evidence, `toolkit pr review list [PR] --json` for reviews, and
+`toolkit ci load` for capacity. Woodpecker's exact-head pipeline is
+authoritative when GitHub summaries lag.
 
-For other repositories, follow their branch, CI, and review procedures using
-the provider's native CLI. Repair observed failures within scope; repeated
-failure requires investigating the constraint rather than blind retries.
+## Waiting
+
+Run one wait and hold it as `~/AGENTS.md` describes for your harness. Respect
+the wait boundary the user asked for.
+
+- Long queues are normal, and a timeout is not a CI failure.
+- Start a new wait after the head changes. Being behind main alone does not
+  require a rebase.
+- Exit 5 means the PR is ready while main is red. Do not try to fix main unless
+  told to. Watch main itself with `toolkit ci wait --main [--head SHA] --json`.
+- Fix actual failures within scope, run focused checks, resolve provider
+  findings with an audited reason, then publish. Repeated failure means
+  investigating the constraint, not blind retries.
+- Report human intervention only when merge rules or requested changes need it;
+  do not invent an approval requirement.
+
+Report pending work separately from failures, the actual merge result, and any
+CI or deployment layer you did not verify.
+
+## Demo section
+
+Match the evidence to the change so a reader skimming sees what changed and
+that it works:
+
+- **UI, site, doc, report:** before and after side by side whenever a prior
+  state exists: screenshots, a short recording for flows, or an HTML preview.
+- **CLI or TUI:** an asciinema `.cast` or before/after output.
+- **Backend, data, infra:** a before/after payload or plan diff,
+  `duckdb -markdown` table, `uplot` chart, or `mermaid`/`mmdc` diagram.
+- Test counts stay in `Verification`. Only purely mechanical chores write
+  `None — <reason>`.
+
+## PR fleet
+
+Only when explicitly asked to operate every open PR, run the foreground
+`bun run pr:fleet --model <provider>/<model-id>` controller. It may repair and
+publish branches but may not merge, close, or approve PRs. See
+`packages/pr-fleet-controller/README.md`.
+
+## Other repositories
+
+Follow their delivery guidance. Inspect with `gh pr view` and `gh pr checks`,
+and wait in the foreground on their own CI provider.
