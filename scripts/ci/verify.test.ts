@@ -10,6 +10,7 @@ import {
   ROOT_SCRIPTS_EXTERNAL_INPUTS,
   unhashedReadsCommand,
 } from "../verify.ts";
+import { loadPackageGraph, selects } from "../checks/turbo/selection.ts";
 import { UNDECLARED_READERS } from "./undeclared-readers.ts";
 import { verifyContinueFlag } from "../verify-tasks.ts";
 
@@ -44,13 +45,24 @@ describe("root scripts external inputs", () => {
   });
 });
 
+/** Scan below an input's fixed directories, not through node_modules above. */
+function scanOf(input: string): { root: string; pattern: string } {
+  const [fixed = ""] = /^[^*{]*\//u.exec(input) ?? [];
+  const pattern = input.slice(fixed.length);
+  return {
+    root: nodePath.join(REPO_ROOT.pathname, fixed),
+    pattern: pattern === "" ? "**" : pattern,
+  };
+}
+
 describe("undeclared reader inputs", () => {
   test.each(UNDECLARED_READERS.map(({ input }) => input))(
     "%s exists",
     async (input) => {
-      await expect(
-        Bun.file(new URL(input, REPO_ROOT)).stat(),
-      ).resolves.toBeDefined();
+      const { root, pattern } = scanOf(input);
+      const files = new Bun.Glob(pattern).scan({ cwd: root, dot: true });
+      const first = await files.next();
+      expect(first.done).toBe(false);
     },
   );
 });
@@ -90,6 +102,27 @@ describe("affected verification filters", () => {
         () => Promise.resolve(["packages/homelab/src/cdk8s/src/app.ts"]),
       ),
     ).toContain("--filter=homelab");
+  });
+
+  test.each([
+    ["scripts/ci/run-ci-test.ts", "*"],
+    ["packages/script-kit/src/run-temporal-node.ts", "*"],
+    ["packages/hub/packages/web/package.json", "@shepherdjerred/console-ui"],
+    [
+      "packages/flags/src/client/conformance.test.ts",
+      "@shepherdjerred/console-ui",
+    ],
+    ["packages/scout-for-lol/oxlint.config.ts", "@scout-for-lol/app"],
+    ["packages/llm-gateway/src/metrics.rs", "@homelab/cdk8s"],
+    ["packages/llm-gateway/src/types/rejection.rs", "@homelab/cdk8s"],
+  ])("selects the readers of %s", async (file, reader) => {
+    expect(
+      await affectedVerifyFilters(
+        { CI_CHANGED_BASE: "abc123" },
+        () => Promise.resolve(0),
+        () => Promise.resolve([file]),
+      ),
+    ).toContain(`--filter=${reader}`);
   });
 
   test("unions the affected package graph with root invariants", async () => {
@@ -322,6 +355,51 @@ describe("Turbo SIGTERM and non-zero failure summary diagnostics", () => {
       "[verify] Turbo in-flight task(s) (1): @shepherdjerred/scout-for-lol#test:ci (running 32s)",
     ]);
   });
+});
+
+describe("what check-undeclared-readers takes from Turbo and verify", () => {
+  test.each([
+    ["@shepherdjerred/charts", "packages/otel-rust/src/export.rs", true],
+    ["@shepherdjerred/toolkit", "packages/otel-rust/src/export.rs", false],
+    ["@shepherdjerred/toolkit", "scripts/ci/run-ci-test.ts", true],
+    ["@shepherdjerred/root-scripts", "packages/temporal/Dockerfile", true],
+    ["@shepherdjerred/root-scripts", "packages/media/turbo.json", true],
+    ["@shepherdjerred/toolkit", "packages/media/turbo.json", false],
+  ])("selects %s for only %s: %s", (reader, file, expected) => {
+    expect(selects(reader, file)).toBe(expected);
+  });
+
+  test("the package graph is the one Turbo's `...` filter follows, devDependencies included", async () => {
+    const root = REPO_ROOT.pathname;
+    const { workspaces, dependencies } = loadPackageGraph();
+    const owner = "@shepherdjerred/console-ui";
+    const { stdout } = Bun.spawnSync(
+      [
+        "node_modules/.bin/turbo",
+        "ls",
+        `--filter=...${owner}`,
+        "--output=json",
+      ],
+      { cwd: root, windowsHide: true },
+    );
+    const selected = [...stdout.toString().matchAll(/"name": "([^"]+)"/gu)].map(
+      (match) => match[1] ?? "",
+    );
+    const dependents = workspaces
+      .map(({ name }) => name)
+      .filter(
+        (name) => name === owner || dependencies.get(name)?.has(owner) === true,
+      );
+    expect(dependents.toSorted()).toEqual(selected.toSorted());
+
+    const lint = "@shepherdjerred/oxlint-config";
+    const manifest = await Bun.file(
+      `${root}packages/console-ui/package.json`,
+    ).json();
+    expect(manifest.dependencies).not.toHaveProperty(lint);
+    expect(manifest.devDependencies).toHaveProperty(lint);
+    expect(dependencies.get(owner)?.has(lint)).toBe(true);
+  }, 30_000);
 });
 
 describe("check-unhashed-reads after the Turbo run", () => {

@@ -1,6 +1,14 @@
+/** Turbo's filter for every workspace. */
+const EVERY_WORKSPACE = "*";
+
 /**
  * Workspaces whose tasks read another package's files without a workspace
- * dependency on it, so the affected package graph misses them.
+ * dependency on it, so the affected package graph misses them. `input` is a
+ * glob, or a directory when it ends in "/".
+ *
+ * Turbo's cache bounds the cost of an entry: of a selected reader's tasks, only
+ * those that hash a changed file execute. `bun run check-undeclared-readers`
+ * fails when a new read needs an entry here.
  */
 export const UNDECLARED_READERS: readonly {
   readonly input: string;
@@ -25,13 +33,68 @@ export const UNDECLARED_READERS: readonly {
     input: "packages/homelab/src/cdk8s/",
     readers: ["homelab"],
   },
+  {
+    // The gateway's dashboard and alert tests compare every metric and label
+    // they query with the names this Rust source emits.
+    input: "packages/llm-gateway/src/metrics.rs",
+    readers: ["@homelab/cdk8s"],
+  },
+  {
+    // The rest of those names.
+    input: "packages/llm-gateway/src/types/rejection.rs",
+    readers: ["@homelab/cdk8s"],
+  },
+  {
+    // The runner of every workspace's test:ci (root turbo.json).
+    input:
+      "scripts/ci/{ci-reporting,gradle-junit,mstest-configuration,run-ci-test,test-manifest-coverage,test-manifest-schema}.ts",
+    readers: [EVERY_WORKSPACE],
+  },
+  {
+    // The rest of that runner.
+    input: "packages/script-kit/src/run-temporal-node.ts",
+    readers: [EVERY_WORKSPACE],
+  },
+  {
+    // consumers.test.ts finds the consoles by their manifests and checks that
+    // each has a conformance suite. The consoles depend on console-ui, so the
+    // reverse edges would create cycles.
+    input: "packages/**/package.json",
+    readers: ["@shepherdjerred/console-ui"],
+  },
+  {
+    input:
+      "packages/**/client/{conformance.test.ts,conformance-allowlist.json}",
+    readers: ["@shepherdjerred/console-ui"],
+  },
+  {
+    // The lint configuration that Scout's workspaces share. It sits in their
+    // parent workspace, which none of them depends on.
+    input: "packages/scout-for-lol/oxlint.config.ts",
+    readers: [
+      "@scout-for-lol/app",
+      "@scout-for-lol/backend",
+      "@scout-for-lol/data",
+      "@scout-for-lol/design-audit",
+      "@scout-for-lol/design-system",
+      "@scout-for-lol/docs-site",
+      "@scout-for-lol/domain",
+      "@scout-for-lol/frontend",
+      "@scout-for-lol/report",
+      "@scout-for-lol/temporal",
+    ],
+  },
 ];
+
+function matches(input: string, file: string): boolean {
+  return new Bun.Glob(input.endsWith("/") ? `${input}**` : input).match(file);
+}
 
 /** The Turbo filters that select the readers of the changed files. */
 export function undeclaredReaderFilters(
   changedFiles: readonly string[],
 ): string[] {
   return UNDECLARED_READERS.filter(({ input }) =>
-    changedFiles.some((file) => file.startsWith(input)),
+    changedFiles.some((file) => matches(input, file)),
   ).flatMap(({ readers }) => readers.map((name) => `--filter=${name}`));
 }
