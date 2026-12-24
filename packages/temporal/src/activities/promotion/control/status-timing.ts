@@ -4,10 +4,8 @@ import type {
   PromotionTarget,
 } from "#shared/promotion/model.ts";
 import {
-  promotionFailurePause,
   promotionModerationHold,
   promotionNeedsNews,
-  promotionRunBlocked,
 } from "#shared/promotion/model.ts";
 import { promotionWindow } from "#shared/promotion/cadence.ts";
 import { promotionFailureHistory } from "#shared/promotion/execution-health.ts";
@@ -32,11 +30,7 @@ function heldReason(target: PromotionTarget, state: PromotionState) {
   if (state.attempts.some((attempt) => attempt.status === "uncertain"))
     return "Awaiting reconciliation";
   if (state.paused) return "Paused";
-  return (
-    promotionModerationHold(state) ??
-    promotionFailurePause(state) ??
-    (promotionRunBlocked(state) ? "Awaiting cooldown deadline" : null)
-  );
+  return promotionModerationHold(state);
 }
 
 function activeReason(batches: PromotionBatch[], targetId: string) {

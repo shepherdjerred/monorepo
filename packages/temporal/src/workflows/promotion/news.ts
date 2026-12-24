@@ -53,7 +53,7 @@ export async function scanStormWeeklyNews() {
         at: new Date().toISOString(),
       });
       if (result.completed) return;
-      if (attempt === 3 || result.stopped) throw error;
+      if (attempt === 3) throw error;
       await sleep("24 hours");
     }
   }

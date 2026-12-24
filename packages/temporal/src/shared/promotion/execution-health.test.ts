@@ -2,12 +2,12 @@ import { expect, it } from "vitest";
 import {
   initialPromotionExecutionHealth,
   PromotionExecutionHealthSchema,
-  promotionExecutionStopped,
+  promotionFailureSustained,
   promotionRetryAt,
   recordPromotionExecutionOutcome,
 } from "./execution-health.ts";
 
-it("stops only after failures on three consecutive Pacific days", () => {
+it("retries daily after failures on three consecutive Pacific days and recovers on success", () => {
   let state = initialPromotionExecutionHealth;
   for (const [index, at] of [
     "2026-12-01T19:00:00Z",
@@ -20,7 +20,7 @@ it("stops only after failures on three consecutive Pacific days", () => {
       outcome: "failure",
       at,
     });
-    expect(promotionExecutionStopped(state)).toBe(false);
+    expect(promotionFailureSustained(state)).toBe(false);
   }
   state = recordPromotionExecutionOutcome(state, {
     occurrenceId: "next-day",
@@ -28,7 +28,21 @@ it("stops only after failures on three consecutive Pacific days", () => {
     at: "2026-12-03T19:00:00Z",
   });
   expect(state.failedDays).toEqual(["2026-12-01", "2026-12-02", "2026-12-03"]);
-  expect(promotionExecutionStopped(state)).toBe(true);
+  expect(promotionFailureSustained(state)).toBe(true);
+  // The next day's sweep at the same hour is due, and none before it.
+  expect(promotionRetryAt(state)).toBeGreaterThan(
+    Date.parse("2026-12-04T04:00:00Z"),
+  );
+  expect(promotionRetryAt(state)).toBeLessThan(
+    Date.parse("2026-12-04T19:00:00Z"),
+  );
+  const recovered = recordPromotionExecutionOutcome(state, {
+    occurrenceId: "recovered",
+    outcome: "success",
+    at: "2026-12-04T19:00:00Z",
+  });
+  expect(promotionFailureSustained(recovered)).toBe(false);
+  expect(promotionRetryAt(recovered)).toBe(0);
 });
 
 it("keeps legacy counts without inferring failure days and resets calendar gaps", () => {
@@ -36,7 +50,7 @@ it("keeps legacy counts without inferring failure days and resets calendar gaps"
     consecutiveFailures: 8,
     lastOccurrenceId: "legacy",
   });
-  expect(promotionExecutionStopped(state)).toBe(false);
+  expect(promotionFailureSustained(state)).toBe(false);
   expect(promotionRetryAt(state)).toBe(0);
   for (const [index, at] of [
     "2026-10-31T23:00:00Z",
@@ -51,7 +65,7 @@ it("keeps legacy counts without inferring failure days and resets calendar gaps"
   }
   expect(state.consecutiveFailures).toBe(11);
   expect(state.failedDays).toEqual(["2026-11-03"]);
-  expect(promotionExecutionStopped(state)).toBe(false);
+  expect(promotionFailureSustained(state)).toBe(false);
   expect(promotionRetryAt(state)).toBe(Date.parse("2026-11-04T03:00:00Z"));
   const reset = recordPromotionExecutionOutcome(state, {
     occurrenceId: "success",

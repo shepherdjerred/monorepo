@@ -16,7 +16,7 @@ import {
   PromotionStateSchema,
   initialPromotionState,
   promotionDispatchAt,
-  promotionFailurePause,
+  promotionFailureNotice,
   promotionModerationHold,
   type PromotionState,
 } from "#shared/promotion/model.ts";
@@ -263,8 +263,8 @@ export async function readProductionPromotionStatus(
           : state.paused
             ? "Paused"
             : (promotionModerationHold(state) ??
-              promotionFailurePause(state) ??
               state.blockedReason ??
+              promotionFailureNotice(state) ??
               ""),
         nextAllowedAt: due === 0 ? null : new Date(due).toISOString(),
         timing: {

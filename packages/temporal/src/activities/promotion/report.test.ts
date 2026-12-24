@@ -93,23 +93,33 @@ describe("promotion operator reports", () => {
       ).toBe(needsRestoration);
     },
   );
-  it("deduplicates the same blocker across occurrences until the required action changes", () => {
-    const state = {
+  it("alerts once for a sustained outage, however each failure is worded", () => {
+    const once = {
       ...initialPromotionState("pmc", 900),
       blockedReason: "Login required",
-      lastOccurrenceId: "first",
+      executionHealth: {
+        consecutiveFailures: 1,
+        lastOccurrenceId: "first",
+        failedDays: ["2026-12-01"],
+        lastFailureAt: "2026-12-01T19:00:00Z",
+      },
     };
-    expect(promotionAlertFingerprint(state)).toBe(
-      promotionAlertFingerprint({ ...state }),
-    );
-    expect(promotionAlertFingerprint(state)).toBe(
-      promotionAlertFingerprint({ ...state, lastOccurrenceId: "second" }),
-    );
-    expect(promotionAlertFingerprint(state)).not.toBe(
+    expect(promotionAlertFingerprint(once)).toBeNull();
+    const sustained = {
+      ...once,
+      executionHealth: {
+        ...once.executionHealth,
+        consecutiveFailures: 3,
+        failedDays: ["2026-12-01", "2026-12-02", "2026-12-03"],
+      },
+    };
+    expect(promotionAlertFingerprint(sustained)).not.toBeNull();
+    expect(
       promotionAlertFingerprint({
-        ...state,
-        blockedReason: "Owner approval required",
+        ...sustained,
+        lastOccurrenceId: "second",
+        blockedReason: "The login form rejected the request",
       }),
-    );
+    ).toBe(promotionAlertFingerprint(sustained));
   });
 });

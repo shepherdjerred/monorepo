@@ -9,11 +9,12 @@ import { promotionRunSummary } from "@shepherdjerred/ops-model/promotion/summary
 type Source = PromotionOverview["sources"][number];
 type Batch = PromotionOverview["batches"][number];
 
-it("shows the second failed execution as failed and automatically paused", () => {
+it("shows a failing target that is still retrying as an error, not disabled", () => {
   const summary = promotionRunSummary({
     sources: [
       source("login", {
-        constraint: "Automatically paused after 2 consecutive failures",
+        constraint:
+          "Failing for at least 3 days (5 attempts); retrying once a day",
       }),
     ],
     batches: [
@@ -24,9 +25,9 @@ it("shows the second failed execution as failed and automatically paused", () =>
     history: [],
   });
   expect(summary.rows[0]).toMatchObject({
-    health: "disabled",
+    health: "error",
     outcome: "error",
-    reason: "Automatically paused after 2 consecutive failures",
+    reason: "Login failed; retry is available",
   });
   expect(summary.status).toBe("attention");
 });

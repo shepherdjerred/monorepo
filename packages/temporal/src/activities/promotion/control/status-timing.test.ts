@@ -176,16 +176,6 @@ it("explains disabled, excluded, paused, unavailable and unknown-deadline source
       state: { ...input.state, paused: true },
     }).nextPlannedAt,
   ).toBeNull();
-  expect(
-    promotionNextPlanned({
-      ...input,
-      planning: plan,
-      state: {
-        ...input.state,
-        blockedReason: "Site cooldown was reported without a future deadline",
-      },
-    }).nextPlannedReason,
-  ).toBe("Awaiting cooldown deadline");
 });
 
 it("distinguishes queued/running work from unresolved ownership and gives uncertainty precedence", () => {

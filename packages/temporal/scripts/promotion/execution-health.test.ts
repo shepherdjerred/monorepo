@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import {
   initialPromotionState,
-  promotionFailurePause,
+  promotionFailureNotice,
   promotionRunBlocked,
   resumePromotionState,
 } from "#shared/promotion/model.ts";
@@ -14,7 +14,7 @@ import { recordPromotionExecutionHealth } from "#activities/promotion/control/ex
 import { executeLocalPromotion } from "./local-execution.ts";
 import { promotionTarget } from "#activities/promotion/manifest.ts";
 
-it("stops only for three consecutive failures spanning three consecutive Pacific days", async () => {
+it("keeps retrying a target that failed on three consecutive Pacific days", async () => {
   const store = memoryPromotionStore();
   const record = (
     occurrenceId: string,
@@ -50,24 +50,24 @@ it("stops only for three consecutive failures spanning three consecutive Pacific
     false,
   );
   await record("five", "failure", "run", "2026-11-28T08:10:00Z");
-  const paused = await readPromotionState(store, "pmc");
-  expect(promotionFailurePause(paused)).toContain("5 consecutive failures");
-  expect(paused.executionHealth.failedDays).toEqual([
+  const failing = await readPromotionState(store, "pmc");
+  expect(promotionFailureNotice(failing)).toContain("5 attempts");
+  expect(failing.executionHealth.failedDays).toEqual([
     "2026-11-26",
     "2026-11-27",
     "2026-11-28",
   ]);
-  expect(promotionRunBlocked(paused)).toBe(true);
-  await expect(
-    executeLocalPromotion({
-      store,
-      target: promotionTarget("pmc"),
-      mode: "run",
-      execute: async () => {
-        throw new Error("Should not execute");
-      },
-    }),
-  ).rejects.toThrow("3 consecutive Pacific days");
+  expect(promotionRunBlocked(failing)).toBe(false);
+  let executed = false;
+  await executeLocalPromotion({
+    store,
+    target: promotionTarget("pmc"),
+    mode: "run",
+    execute: async () => {
+      executed = true;
+    },
+  });
+  expect(executed).toBe(true);
 });
 
 it("resets the consecutive streak on success and retains explicit pauses", async () => {

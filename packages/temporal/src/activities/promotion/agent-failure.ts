@@ -1,3 +1,4 @@
+import { Context } from "@temporalio/activity";
 import { jsonLog } from "#activities/agent/agent-task-runtime.ts";
 import {
   AgentTurnExecutionError,
@@ -28,7 +29,10 @@ export async function failPromotionAgent(input: {
       : budget;
   await recordPromotionExecutionHealth({
     ...input.health,
-    outcome: deferred === undefined ? "failure" : "skip",
+    outcome:
+      deferred === undefined && !Context.current().cancellationSignal.aborted
+        ? "failure"
+        : "skip",
   });
   try {
     await recordPromotionDiagnostic(input.diagnostic);

@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { Context } from "@temporalio/activity";
 import { ReportEnvelopeV1Schema } from "#shared/reports/report.ts";
 import {
-  promotionFailurePause,
+  promotionFailureNotice,
   promotionModerationHold,
   promotionRunBlocked,
   type PromotionState,
@@ -17,7 +17,7 @@ import type { SweepSummary } from "./reddit-outreach/sweep-audit.ts";
 export function promotionAlertFingerprint(
   state: PromotionState,
 ): string | null {
-  const reason = promotionAttentionReason(state);
+  const reason = promotionAlertReason(state);
   return reason === null
     ? null
     : createHash("sha256")
@@ -31,12 +31,24 @@ function lastVerifiedAttempt(state: PromotionState) {
   return state.attempts.findLast((attempt) => attempt.status === "verified");
 }
 
-function promotionAttentionReason(state: PromotionState) {
+/**
+ * Alerts wait for a problem that retries did not clear. The agent words each
+ * failure differently, so a sustained outage has one stable identity.
+ */
+function promotionAlertReason(state: PromotionState) {
   return (
     promotionModerationHold(state) ??
-    promotionFailurePause(state) ??
-    state.blockedReason
+    (promotionFailureNotice(state) === null ? null : "sustained-failure")
   );
+}
+
+function promotionAttentionReason(state: PromotionState) {
+  const hold = promotionModerationHold(state);
+  if (hold !== null) return hold;
+  const reasons = [promotionFailureNotice(state), state.blockedReason].filter(
+    (reason) => reason !== null,
+  );
+  return reasons.length === 0 ? null : reasons.join(". ");
 }
 
 function promotionReportState(state: PromotionState) {

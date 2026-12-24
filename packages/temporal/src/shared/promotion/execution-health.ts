@@ -25,7 +25,8 @@ const pacificDate = new Intl.DateTimeFormat("en-CA", {
   day: "2-digit",
 });
 
-export function promotionExecutionStopped(health: PromotionExecutionHealth) {
+/** Failing on three straight Pacific days needs attention, but never stops retries. */
+export function promotionFailureSustained(health: PromotionExecutionHealth) {
   return health.consecutiveFailures >= 3 && health.failedDays?.length === 3;
 }
 
@@ -77,9 +78,14 @@ export function recordPromotionExecutionOutcome(
   };
 }
 
+/** Shorter than a day so a daily retry keeps its sweep instead of drifting later. */
+const SUSTAINED_RETRY_MS = 20 * 60 * 60_000;
+
 /** Bounded spacing for safe pre-submit failures; venue deadlines still apply. */
 export function promotionRetryAt(health: PromotionExecutionHealth) {
   if (health.lastFailureAt === undefined) return 0;
+  if (promotionFailureSustained(health))
+    return Date.parse(health.lastFailureAt) + SUSTAINED_RETRY_MS;
   const exponent = Math.max(0, Math.min(4, health.consecutiveFailures - 1));
   return Date.parse(health.lastFailureAt) + 15 * 60_000 * 2 ** exponent;
 }

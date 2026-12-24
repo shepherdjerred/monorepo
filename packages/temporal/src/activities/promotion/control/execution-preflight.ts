@@ -1,7 +1,6 @@
 import { promotionConfig } from "#config/promotion.ts";
 import {
   promotionDispatchAt,
-  promotionFailurePause,
   promotionModerationHold,
   promotionRunBlocked,
   type PromotionRunInput,
@@ -73,7 +72,6 @@ export async function promotionExecutionPreflight(
         status: "blocked",
         summary:
           promotionModerationHold(before) ??
-          promotionFailurePause(before) ??
           before.blockedReason ??
           "Target is paused or already owned",
       },

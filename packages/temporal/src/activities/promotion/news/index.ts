@@ -1,10 +1,7 @@
 import { Context } from "@temporalio/activity";
 import { deferredProviderBudgetReason } from "#lib/agent-runner/errors.ts";
 import { promotionConfig } from "#config/promotion.ts";
-import {
-  promotionExecutionStopped,
-  recordPromotionExecutionOutcome,
-} from "#shared/promotion/execution-health.ts";
+import { recordPromotionExecutionOutcome } from "#shared/promotion/execution-health.ts";
 import { promotionWindow } from "#shared/promotion/cadence.ts";
 import {
   promotionRunBlocked,
@@ -31,7 +28,7 @@ async function prepareStormNewsCycle(input: { id: string; through: string }) {
     promotionConfig(),
     readStormNewsLedger(),
   ]);
-  if (!config.enabled || promotionExecutionStopped(ledger.health)) return null;
+  if (!config.enabled) return null;
   const existing = ledger.cycles.find((cycle) => cycle.id === input.id);
   if (existing !== undefined) return existing;
   const head = await pinStormMain(Context.current().cancellationSignal);
@@ -58,12 +55,7 @@ async function scanStormNews(input: {
   const cycle = ledger.cycles.find((candidate) => candidate.id === input.id);
   if (cycle === undefined)
     throw new Error("Storm news cycle is missing its pinned revision");
-  if (
-    cycle.completed ||
-    !config.enabled ||
-    promotionExecutionStopped(ledger.health)
-  )
-    return { status: "skipped" };
+  if (cycle.completed || !config.enabled) return { status: "skipped" };
   const { cancellationSignal: signal } = Context.current();
   const commits = await readStormCommitHistory(
     cycle.head,
@@ -111,7 +103,6 @@ async function recordStormNewsFailure(input: {
     }
   });
   return {
-    stopped: promotionExecutionStopped(ledger.health),
     completed: ledger.cycles.some(
       (cycle) => cycle.id === input.id && cycle.completed,
     ),

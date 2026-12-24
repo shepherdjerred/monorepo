@@ -2027,7 +2027,8 @@ changes. The private draft records supporting commit IDs in its evidence
 fields. Draft validation rejects those IDs in player-facing copy. Draft language
 describes work in progress when Git is the only release evidence. A successful
 scan with no qualifying change creates no draft. Failed scans retry against
-the same pinned cycle on subsequent days and use the three-day failure policy.
+the same pinned cycle on up to two subsequent days, and the next weekly scan runs
+regardless.
 Schedule reconciliation clears the original rollout pause and preserves
 operator holds.
 
@@ -2046,8 +2047,8 @@ The Hub requires its trusted Tailscale operator identity. The worker stores
 the selected destinations, exact copy revision and reviewing operator. Each
 destination must also be on the promotion allowlist. The independently
 scheduled publisher uses the existing source owner, cooldown, and evidence
-guards and settles each receipt separately. Resume a repaired scan with
-`toolkit promotion news resume-scan`.
+guards and settles each receipt separately. `toolkit promotion news resume-scan`
+clears a recorded failure streak.
 
 `the-storm-promotion-enabled` defaults off and settings default to an empty
 source allowlist. `dailySpendUsd` defaults to 5 and cannot exceed 5. Recorded
@@ -2106,16 +2107,16 @@ Replace `preview pmc` with `run pmc` only when a real bump is requested. Multipl
 explicit IDs or `--all` select a sequential batch. The canonical `targets.json`
 includes Discord, Reddit, forums, directories and onboarding blockers; passing
 the old supplemental inventory is unnecessary. `pause`, `resume`, and
-`reconcile` accept exact IDs. Resume clears the automatic failure streak but retains posting
+`reconcile` accept exact IDs. Resume clears the failure streak but retains posting
 history. Reconciliation never sends a new promotion; a live prior process
 cannot be displaced. Discord reconciliation currently searches the latest
 30 channel messages and reports a blocker when the receipt is outside that window.
 
 A transient pre-submit failure leaves the source retryable in a later sweep
-after bounded backoff. Publishing auto-pauses only after at least three
-consecutive failed executions with a failure on each of three consecutive
-Pacific calendar days. A verified success resets both streaks. Previews,
-cooldown skips and unsuccessful read-only reconciliation do not count as failed
+after bounded backoff. After failures on each of three consecutive Pacific
+calendar days, the target retries once a day and raises one alert for the whole
+outage. It never stops by itself. A verified success resets both streaks. Previews,
+cooldown skips, provider budget stops, cancelled runs and unsuccessful read-only reconciliation do not count as failed
 executions. Repeated delivery of one outcome counts once. Older saved counts
 without dates cannot establish the daily streak.
 

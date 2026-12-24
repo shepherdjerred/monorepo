@@ -9,7 +9,7 @@ import {
   PromotionManifestSchema,
   PromotionAttemptSchema,
   promotionStateSummary,
-  promotionFailurePause,
+  promotionFailureNotice,
   resumePromotionState,
 } from "#shared/promotion/model.ts";
 import {
@@ -136,13 +136,13 @@ try {
         status:
           target.action === "pending"
             ? "blocked"
-            : state.paused || promotionFailurePause(state) !== null
+            : state.paused
               ? "paused"
               : "idle",
         summary:
           target.action === "pending"
             ? target.notes
-            : (promotionFailurePause(state) ?? state.blockedReason),
+            : (state.blockedReason ?? promotionFailureNotice(state)),
       });
     }
   } else {
