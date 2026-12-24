@@ -467,6 +467,23 @@
         "scripts/tools/value-ratchet.ts"
       ]
     },
+    // Reads every tracked TypeScript and JavaScript file, and compares its list
+    // with the merge base, so like check-config-suppressions it never caches
+    // and hashes only its own sources.
+    "//#check-single-owners": {
+      "cache": false,
+      "passThroughEnv": ["CI_CHANGED_BASE"],
+      "inputs": [
+        "config/single-owners.json",
+        "scripts/checks/single-owners/**",
+        "scripts/checks/check-directory-file-counts.ts",
+        "scripts/checks/console-stack-rules.ts",
+        "scripts/lib/tracked-files.ts",
+        "scripts/lib/run.ts",
+        "scripts/tools/change-scope.ts",
+        "scripts/tools/value-ratchet.ts"
+      ]
+    },
     "//#check-script-migrations": {
       "inputs": [
         "scripts/script-migrations.json",

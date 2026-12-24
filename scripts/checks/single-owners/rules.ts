@@ -1,0 +1,66 @@
+/**
+ * The concepts that have one owner across the repository. An import boundary
+ * cannot express these: each is a call, a function shape or a constructor.
+ */
+
+import { CONSOLES } from "../console-stack-rules.ts";
+import {
+  canonicalSerialisers,
+  constantTimeComparisons,
+  type Detector,
+  honoConstructions,
+} from "./detect.ts";
+
+export type SingleOwnerRule = Readonly<{
+  /** Kebab-case and unique; the `rule` of an entry in the list. */
+  id: string;
+  /** Why the concept has one owner. Printed with every violation. */
+  description: string;
+  /** What to do instead of adding a copy. */
+  fix: string;
+  /** Whether the rule applies to a repository-relative path. */
+  inScope: (path: string) => boolean;
+  /** Path prefixes where the concept lives and may be used freely. */
+  ownedBy: readonly string[];
+  /** A file whose text does not match cannot hold an occurrence. */
+  hint: RegExp;
+  detect: Detector;
+}>;
+
+const CONSOLE_SOURCES = CONSOLES.filter(
+  ({ kind }) => kind === "typescript",
+).map(({ directory }) => `${directory}/src/`);
+
+export const RULES: readonly SingleOwnerRule[] = [
+  {
+    id: "canonical-json",
+    description:
+      "JSON with ordered keys feeds hashes and signatures, so two copies that order keys differently disagree about the same value.",
+    fix: "Reuse a serialiser the package can already import",
+    inScope: () => true,
+    ownedBy: [],
+    hint: /\.(?:sort|toSorted)\s*\(/u,
+    detect: canonicalSerialisers,
+  },
+  {
+    id: "console-raw-hono",
+    description:
+      "Consoles get identity, CSRF, metrics and error handling from one server factory; an app built by hand has only what it remembered to add.",
+    fix: "Build the app with createConsoleServer from @shepherdjerred/console-server",
+    inScope: (path) =>
+      CONSOLE_SOURCES.some((directory) => path.startsWith(directory)),
+    ownedBy: [],
+    hint: /Hono/u,
+    detect: honoConstructions,
+  },
+  {
+    id: "constant-time-compare",
+    description:
+      "Secrets are compared in one place, so the comparison is reviewed once.",
+    fix: "Use machineToken from @shepherdjerred/console-server",
+    inScope: () => true,
+    ownedBy: ["packages/console-server/src/"],
+    hint: /timingSafeEqual|\s\^\s/u,
+    detect: constantTimeComparisons,
+  },
+];
