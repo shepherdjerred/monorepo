@@ -4,7 +4,7 @@ Standalone test analytics, 3-scope coverage, and evaluation ops console for the 
 
 ## Capabilities
 
-- **Test Run Ingestion (`POST /api/ingest/run`)**: Accepts normalized CI and local test run payloads (run metadata with `testClass`, `trigger`, and `coverageScope`, per-case executions across `vitest`, `vitest-browser`, `playwright`, `bun`, `cargo`, `go`, `dotnet`, `junit`, and `pytest`, plus per-workspace coverage summaries) with Bearer token authentication (`TEST_ENGINE_INGEST_TOKEN`) and idempotent upsert keyed by `(pipelineNumber, workflow)`.
+- **Test Run Ingestion (`POST /api/ingest/run`)**: Accepts normalized CI and local test run payloads (run metadata with `testClass`, `trigger`, and `coverageScope`, per-case executions across `vitest`, `vitest-browser`, `playwright`, `bun`, `cargo`, `go`, `dotnet`, `junit`, and `pytest`, plus per-workspace coverage summaries) with Bearer token authentication (`TEST_ENGINE_INGEST_TOKEN`), a 64 MiB body limit (larger uploads get HTTP 413), and idempotent upsert keyed by `(pipelineNumber, workflow)`.
 - **Eval Ingestion (`POST /api/ingest/eval`)**: Accepts scheduled and manual evaluation scorecards (`suite`, `workspace`, `cadence`, `target`, primary metric/threshold, multi-metric rubrics, per-case verdicts, and optional S3 raw artifact prefixes).
 - **Coverage parsers (`src/shared/coverage-parser.ts`)**: Pure parsers for `lcov.info`, Go `coverage.out`, and .NET Cobertura XML (`coverage.cobertura.xml`). Coverage snapshots are isolated per scope (`unit`, `browser`, `extended`) so nightly browser and extended snapshots never skew unit trends.
 - **Typed tRPC API (`src/router.ts`)**:
@@ -19,7 +19,8 @@ Standalone test analytics, 3-scope coverage, and evaluation ops console for the 
 
 ```bash
 bun run --cwd packages/test-engine generate
-DATABASE_URL=postgresql://... bun run --cwd packages/test-engine dev  # API on :7420 (needs PostgreSQL)
+DATABASE_URL=postgresql://... TEST_ENGINE_INGEST_TOKEN=dev-token \
+  bun run --cwd packages/test-engine dev  # API on :7420 (needs PostgreSQL)
 bun run --cwd packages/test-engine dev:fixture [port]  # console on seeded in-memory runs, no database
 bun run --cwd packages/test-engine dev:client # Vite on :7421
 
@@ -41,8 +42,8 @@ bun run --cwd packages/test-engine test:browser
 
 ## Bootstrap environment variables
 
-| Variable                   | Purpose                                                                       |
-| -------------------------- | ----------------------------------------------------------------------------- |
-| `DATABASE_URL`             | PostgreSQL connection string (required; startup exits without it)             |
-| `PORT` / `HOST`            | HTTP bind address (defaults to `0.0.0.0:7420`)                                |
-| `TEST_ENGINE_INGEST_TOKEN` | Bearer token required on `POST /api/ingest/run` and `/api/ingest/eval` if set |
+| Variable                   | Purpose                                                                                                     |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`             | PostgreSQL connection string (required; startup exits without it)                                           |
+| `PORT` / `HOST`            | HTTP bind address (defaults to `0.0.0.0:7420`)                                                              |
+| `TEST_ENGINE_INGEST_TOKEN` | Bearer token required on `POST /api/ingest/run` and `/api/ingest/eval` (required; startup exits without it) |

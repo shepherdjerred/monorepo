@@ -6,7 +6,6 @@ import {
   FigureStrip,
   HeaderBar,
   Section,
-  State,
   formatCount,
   type DataTableColumn,
 } from "@shepherdjerred/console-ui";
@@ -18,6 +17,8 @@ import {
 import { useTRPC } from "@shepherdjerred/test-engine/client/trpc.ts";
 import {
   WindowTabs,
+  TableQueryNotices,
+  emptyTableMessage,
   flakeSeverity,
   formatMs,
   formatPct,
@@ -70,6 +71,8 @@ export function FlakesPage(): React.JSX.Element {
     });
   });
 
+  const emptyMessage = `No flaky tests matched the current filters in the last ${String(windowDays)} days.`;
+
   return (
     <>
       <HeaderBar
@@ -109,54 +112,52 @@ export function FlakesPage(): React.JSX.Element {
         />
 
         <Section title="Flaky test leaderboard" count={rows.length}>
-          {flakes.isPending ? (
-            <State kind="loading">Loading flaky tests…</State>
-          ) : flakes.isError ? (
-            <State kind="error">
-              Failed to load flaky tests: {flakes.error.message}
-            </State>
-          ) : rows.length === 0 ? (
-            <State kind="empty">
-              No flaky tests matched the current filters in the last{" "}
-              {String(windowDays)} days.
-            </State>
-          ) : (
-            <DataTable
-              caption="Flaky tests"
-              hideCaption
-              rows={rows}
-              rowKey={(row) => row.testCaseId}
-              rowLabel={(row) => `${row.workspace} ${row.caseName}`}
-              columns={COLUMNS}
-              filters={[runnerFilter]}
-              searchText={(row) =>
-                `${row.workspace} ${row.suiteName} ${row.caseName} ${row.runner}`
-              }
-              searchPlaceholder="Filter by workspace, suite, or test…"
-              defaultSort={{ key: "flakeRate", direction: "descending" }}
-              renderExpanded={(row) => (
-                <div className="te-expanded-detail">
-                  <div className="te-subtle te-mono">
-                    {row.filePath ?? row.suiteName}
-                    {row.latestFailureKind === null
-                      ? ""
-                      : ` · ${row.latestFailureKind}`}
-                  </div>
-                  {row.latestFailureMessage === null ? (
-                    <span className="te-subtle">
-                      Passed on retry with no failure message captured.
-                    </span>
-                  ) : (
-                    <CodeBlock
-                      code={row.latestFailureMessage}
-                      label={`Latest failure for ${row.caseName}`}
-                      wrap
-                    />
-                  )}
+          <TableQueryNotices
+            query={flakes}
+            noun="flaky tests"
+            empty={emptyMessage}
+            rowCount={rows.length}
+          />
+          <DataTable
+            caption="Flaky tests"
+            hideCaption
+            emptyMessage={emptyTableMessage(
+              flakes,
+              "flaky tests",
+              emptyMessage,
+            )}
+            rows={rows}
+            rowKey={(row) => row.testCaseId}
+            rowLabel={(row) => `${row.workspace} ${row.caseName}`}
+            columns={COLUMNS}
+            filters={[runnerFilter]}
+            searchText={(row) =>
+              `${row.workspace} ${row.suiteName} ${row.caseName} ${row.runner}`
+            }
+            searchPlaceholder="Filter by workspace, suite, or test…"
+            defaultSort={{ key: "flakeRate", direction: "descending" }}
+            renderExpanded={(row) => (
+              <div className="te-expanded-detail">
+                <div className="te-subtle te-mono">
+                  {row.filePath ?? row.suiteName}
+                  {row.latestFailureKind === null
+                    ? ""
+                    : ` · ${row.latestFailureKind}`}
                 </div>
-              )}
-            />
-          )}
+                {row.latestFailureMessage === null ? (
+                  <span className="te-subtle">
+                    Passed on retry with no failure message captured.
+                  </span>
+                ) : (
+                  <CodeBlock
+                    code={row.latestFailureMessage}
+                    label={`Latest failure for ${row.caseName}`}
+                    wrap
+                  />
+                )}
+              </div>
+            )}
+          />
         </Section>
       </main>
     </>

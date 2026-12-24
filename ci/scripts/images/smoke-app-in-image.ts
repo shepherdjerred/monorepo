@@ -407,10 +407,7 @@ const commands: Record<string, SmokeCommand> = {
   },
   flags: {
     command: healthProbeSmoke("flags", 17_360),
-    env: {
-      HOST: "127.0.0.1",
-      PORT: "17360",
-    },
+    env: localEnv(17_360),
   },
   "storm-stats": {
     command: backgroundProbeSmoke(
@@ -487,7 +484,10 @@ const commands: Record<string, SmokeCommand> = {
   },
   "test-engine": {
     command: healthProbeSmoke("test-engine", 17_466),
-    env: localEnv(17_466, { DATABASE_URL: `${SMOKE_POSTGRES}test-engine` }),
+    env: localEnv(17_466, {
+      DATABASE_URL: `${SMOKE_POSTGRES}test-engine`,
+      TEST_ENGINE_INGEST_TOKEN: "smoke-test-engine-ingest-token",
+    }),
   },
   agents: {
     command: healthProbeSmoke("agents", 17_465),

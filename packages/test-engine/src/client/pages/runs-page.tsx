@@ -5,7 +5,6 @@ import {
   DataTable,
   HeaderBar,
   Section,
-  State,
   type DataTableColumn,
   type DataTableFilter,
 } from "@shepherdjerred/console-ui";
@@ -23,6 +22,8 @@ import {
 import { useTRPC } from "@shepherdjerred/test-engine/client/trpc.ts";
 import {
   coverageSeverity,
+  TableQueryNotices,
+  emptyTableMessage,
   formatPct,
 } from "@shepherdjerred/test-engine/client/ui-helpers.tsx";
 import {
@@ -78,7 +79,7 @@ const COLUMNS: readonly DataTableColumn<RunSummaryRow>[] = [
 
 export function RunsPage(): React.JSX.Element {
   const trpc = useTRPC();
-  const navigate = useNavigate();
+  const navigate = useNavigate({ from: "/runs" });
   const search = useSearch({ from: "/runs" });
 
   const runs = useQuery(
@@ -99,7 +100,7 @@ export function RunsPage(): React.JSX.Element {
       : undefined;
     void navigate({
       to: "/runs",
-      search: { ...search, status },
+      search: (previous) => ({ ...previous, status }),
     });
   };
 
@@ -108,13 +109,13 @@ export function RunsPage(): React.JSX.Element {
     buildTestClassFilter(search.testClass, (testClass) => {
       void navigate({
         to: "/runs",
-        search: { ...search, testClass },
+        search: (previous) => ({ ...previous, testClass }),
       });
     }),
     buildTriggerFilter(search.trigger, (trigger) => {
       void navigate({
         to: "/runs",
-        search: { ...search, trigger },
+        search: (previous) => ({ ...previous, trigger }),
       });
     }),
     {
@@ -127,34 +128,33 @@ export function RunsPage(): React.JSX.Element {
     },
   ];
 
+  const emptyMessage = "No test runs match the current filters.";
+
   return (
     <>
       <HeaderBar title="Runs" meta={`${String(rows.length)} runs`} />
       <main id="main">
         <Section title="Ingested test runs" count={rows.length}>
-          {runs.isPending ? (
-            <State kind="loading">Loading runs…</State>
-          ) : runs.isError ? (
-            <State kind="error">
-              Failed to load runs: {runs.error.message}
-            </State>
-          ) : rows.length === 0 ? (
-            <State kind="empty">No test runs match the current filters.</State>
-          ) : (
-            <DataTable
-              caption="Test runs"
-              hideCaption
-              rows={rows}
-              rowKey={(row) => row.id}
-              columns={COLUMNS}
-              filters={filters}
-              searchText={(row) =>
-                `${String(row.pipelineNumber)} ${row.workflow} ${row.testClass} ${row.trigger} ${row.branch} ${row.commitSha}`
-              }
-              searchPlaceholder="Filter by pipeline, workflow, class, trigger, branch, or SHA…"
-              defaultSort={{ key: "startedAt", direction: "descending" }}
-            />
-          )}
+          <TableQueryNotices
+            query={runs}
+            noun="runs"
+            empty={emptyMessage}
+            rowCount={rows.length}
+          />
+          <DataTable
+            caption="Test runs"
+            hideCaption
+            emptyMessage={emptyTableMessage(runs, "runs", emptyMessage)}
+            rows={rows}
+            rowKey={(row) => row.id}
+            columns={COLUMNS}
+            filters={filters}
+            searchText={(row) =>
+              `${String(row.pipelineNumber)} ${row.workflow} ${row.testClass} ${row.trigger} ${row.branch} ${row.commitSha}`
+            }
+            searchPlaceholder="Filter by pipeline, workflow, class, trigger, branch, or SHA…"
+            defaultSort={{ key: "startedAt", direction: "descending" }}
+          />
         </Section>
       </main>
     </>

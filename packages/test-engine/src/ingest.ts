@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
-import type { Context } from "hono";
+import type { Context, MiddlewareHandler } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import type { z } from "zod";
 import { Prisma } from "#generated/prisma/client.ts";
 import type { TestEngineRepository } from "./repository.ts";
@@ -9,6 +10,17 @@ import {
 } from "./shared/ingest-schema.ts";
 
 export const DEFAULT_MAX_CONCURRENT_INGESTS = 4;
+
+/**
+ * Largest ingest body accepted; anything bigger is answered 413.
+ *
+ * CI uploads are best effort, so a limit that is too low silently drops
+ * results. The largest payload among 3,504 stored runs (December 2026) was
+ * 14.7 MiB: a full-workspace run of 53,213 cases at about 288 bytes each. The
+ * uploader stops at 100,000 cases, about 27.5 MiB at that size. Measure again
+ * before lowering this.
+ */
+export const MAX_INGEST_BODY_BYTES = 64 * 1024 * 1024;
 
 const TRANSIENT_PRISMA_CODES = new Set(["P2024", "P2028"]);
 
@@ -76,21 +88,47 @@ function extractBearerToken(headerValue: string | undefined): string | null {
   return token.length > 0 ? token : null;
 }
 
+/**
+ * Guards for every ingest route: the bearer token first, so an unauthorized
+ * caller's body is never read, then the body limit. Only the in-memory fixture
+ * server and tests leave `ingestToken` undefined; the real server's bootstrap
+ * requires one.
+ */
+export function createIngestGuards(
+  ingestToken: string | undefined,
+): readonly [MiddlewareHandler, MiddlewareHandler] {
+  return [
+    async (context, next) => {
+      if (ingestToken !== undefined) {
+        const provided = extractBearerToken(
+          context.req.header("authorization"),
+        );
+        if (provided === null || !tokensMatch(ingestToken, provided)) {
+          return context.json({ error: "Unauthorized" }, 401);
+        }
+      }
+      return next();
+    },
+    bodyLimit({
+      maxSize: MAX_INGEST_BODY_BYTES,
+      onError: (context) =>
+        context.json(
+          {
+            error: `Ingest payload exceeds the ${String(MAX_INGEST_BODY_BYTES)}-byte limit`,
+            maxBytes: MAX_INGEST_BODY_BYTES,
+          },
+          413,
+        ),
+    }),
+  ];
+}
+
 function createValidatedIngestHandler<TSchema extends z.ZodType>(options: {
-  readonly ingestToken?: string | undefined;
   readonly schema: TSchema;
   readonly errorMessage: string;
   readonly handle: (payload: z.infer<TSchema>) => Promise<unknown>;
 }): (context: Context) => Promise<Response> {
   return async (context: Context): Promise<Response> => {
-    const expectedToken = options.ingestToken;
-    if (expectedToken !== undefined && expectedToken.length > 0) {
-      const provided = extractBearerToken(context.req.header("authorization"));
-      if (provided === null || !tokensMatch(expectedToken, provided)) {
-        return context.json({ error: "Unauthorized" }, 401);
-      }
-    }
-
     let rawBody: unknown;
     try {
       rawBody = await context.req.json();
@@ -140,14 +178,12 @@ function createValidatedIngestHandler<TSchema extends z.ZodType>(options: {
 
 export function createIngestRunHandler(options: {
   readonly repository: TestEngineRepository;
-  readonly ingestToken?: string | undefined;
   readonly maxConcurrentIngests?: number | undefined;
 }): (context: Context) => Promise<Response> {
   const limitIngest = createConcurrencyLimiter(
     options.maxConcurrentIngests ?? DEFAULT_MAX_CONCURRENT_INGESTS,
   );
   return createValidatedIngestHandler({
-    ingestToken: options.ingestToken,
     schema: IngestRunPayloadSchema,
     errorMessage: "Invalid ingest payload",
     handle: (payload) =>
@@ -157,10 +193,8 @@ export function createIngestRunHandler(options: {
 
 export function createIngestEvalHandler(options: {
   readonly repository: TestEngineRepository;
-  readonly ingestToken?: string | undefined;
 }): (context: Context) => Promise<Response> {
   return createValidatedIngestHandler({
-    ingestToken: options.ingestToken,
     schema: IngestEvalPayloadSchema,
     errorMessage: "Invalid eval ingest payload",
     handle: (payload) => options.repository.ingestEval(payload),

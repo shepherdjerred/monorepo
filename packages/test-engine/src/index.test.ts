@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
   DATABASE_URL_REQUIRED_MESSAGE,
+  INGEST_TOKEN_REQUIRED_MESSAGE,
   loadTestEngineBootstrap,
 } from "./config.ts";
 import { createApp } from "./server.ts";
@@ -21,12 +22,25 @@ describe("loadTestEngineBootstrap", () => {
     );
   });
 
-  test("accepts a configured database", () => {
+  test("requires TEST_ENGINE_INGEST_TOKEN", () => {
+    const env = { DATABASE_URL: "postgresql://u:p@127.0.0.1:1/db" };
+    for (const token of [undefined, "", "  "]) {
+      expect(() =>
+        loadTestEngineBootstrap({ ...env, TEST_ENGINE_INGEST_TOKEN: token }),
+      ).toThrow(INGEST_TOKEN_REQUIRED_MESSAGE);
+    }
+  });
+
+  test("accepts a configured database and ingest token", () => {
     expect(
       loadTestEngineBootstrap({
         DATABASE_URL: "postgresql://u:p@127.0.0.1:1/db",
-      }).DATABASE_URL,
-    ).toBe("postgresql://u:p@127.0.0.1:1/db");
+        TEST_ENGINE_INGEST_TOKEN: "token",
+      }),
+    ).toMatchObject({
+      DATABASE_URL: "postgresql://u:p@127.0.0.1:1/db",
+      TEST_ENGINE_INGEST_TOKEN: "token",
+    });
   });
 });
 
@@ -35,6 +49,7 @@ describe("readiness", () => {
     const app = createApp({
       repository: new InMemoryTestEngineRepository(),
       ready: () => Promise.reject(new Error("connection refused")),
+      ingestToken: undefined,
     });
     const health = await app.request("/healthz");
     const ready = await app.request("/readyz");
@@ -44,23 +59,40 @@ describe("readiness", () => {
 });
 
 describe("test-engine startup", () => {
-  test("exits non-zero naming DATABASE_URL when it is missing", async () => {
-    const inherited = Object.entries(Bun.env).filter(
-      ([key, value]) => typeof value === "string" && key !== "DATABASE_URL",
-    );
-    const result = await Bun.$`bun src/index.ts`
-      .cwd(packageRoot)
-      .env({
-        ...Object.fromEntries(inherited),
-        BUGSINK_DSN: "",
-        PORT: "0",
-      })
-      .quiet()
-      .nothrow();
-    const output = `${result.stdout.toString()}${result.stderr.toString()}`;
+  test.each([
+    {
+      missing: "DATABASE_URL",
+      env: { TEST_ENGINE_INGEST_TOKEN: "token" },
+    },
+    {
+      missing: "TEST_ENGINE_INGEST_TOKEN",
+      env: { DATABASE_URL: "postgresql://u:p@127.0.0.1:1/db" },
+    },
+  ])(
+    "exits non-zero naming $missing when it is missing",
+    async (scenario) => {
+      const inherited = Object.entries(Bun.env).filter(
+        ([key, value]) =>
+          typeof value === "string" &&
+          key !== "DATABASE_URL" &&
+          key !== "TEST_ENGINE_INGEST_TOKEN",
+      );
+      const result = await Bun.$`bun src/index.ts`
+        .cwd(packageRoot)
+        .env({
+          ...Object.fromEntries(inherited),
+          ...scenario.env,
+          BUGSINK_DSN: "",
+          PORT: "0",
+        })
+        .quiet()
+        .nothrow();
+      const output = `${result.stdout.toString()}${result.stderr.toString()}`;
 
-    expect(result.exitCode).not.toBe(0);
-    expect(output).toContain("DATABASE_URL is required");
-    expect(output).not.toContain("listening");
-  }, 30_000);
+      expect(result.exitCode).not.toBe(0);
+      expect(output).toContain(`${scenario.missing} is required`);
+      expect(output).not.toContain("listening");
+    },
+    30_000,
+  );
 });

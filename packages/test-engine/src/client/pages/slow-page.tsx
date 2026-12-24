@@ -5,7 +5,6 @@ import {
   FigureStrip,
   HeaderBar,
   Section,
-  State,
   formatCount,
   type DataTableColumn,
 } from "@shepherdjerred/console-ui";
@@ -18,6 +17,8 @@ import {
 import { useTRPC } from "@shepherdjerred/test-engine/client/trpc.ts";
 import {
   WindowTabs,
+  TableQueryNotices,
+  emptyTableMessage,
   formatMs,
 } from "@shepherdjerred/test-engine/client/ui-helpers.tsx";
 import type {
@@ -96,6 +97,8 @@ export function SlowPage(): React.JSX.Element {
     });
   });
 
+  const emptyMessage = `No test executions matched the current filters in the last ${String(windowDays)} days.`;
+
   return (
     <>
       <HeaderBar
@@ -134,31 +137,30 @@ export function SlowPage(): React.JSX.Element {
         />
 
         <Section title="Duration percentiles" count={rows.length}>
-          {slowest.isPending ? (
-            <State kind="loading">Loading slowest tests…</State>
-          ) : slowest.isError ? (
-            <State kind="error">
-              Failed to load slowest tests: {slowest.error.message}
-            </State>
-          ) : rows.length === 0 ? (
-            <State kind="empty">
-              No test executions recorded in the last {String(windowDays)} days.
-            </State>
-          ) : (
-            <DataTable
-              caption="Slowest tests"
-              hideCaption
-              rows={rows}
-              rowKey={(row) => row.testCaseId}
-              columns={COLUMNS}
-              filters={[runnerFilter]}
-              searchText={(row) =>
-                `${row.workspace} ${row.suiteName} ${row.caseName} ${row.runner}`
-              }
-              searchPlaceholder="Filter by workspace, suite, or test…"
-              defaultSort={{ key: "p95", direction: "descending" }}
-            />
-          )}
+          <TableQueryNotices
+            query={slowest}
+            noun="slowest tests"
+            empty={emptyMessage}
+            rowCount={rows.length}
+          />
+          <DataTable
+            caption="Slowest tests"
+            hideCaption
+            emptyMessage={emptyTableMessage(
+              slowest,
+              "slowest tests",
+              emptyMessage,
+            )}
+            rows={rows}
+            rowKey={(row) => row.testCaseId}
+            columns={COLUMNS}
+            filters={[runnerFilter]}
+            searchText={(row) =>
+              `${row.workspace} ${row.suiteName} ${row.caseName} ${row.runner}`
+            }
+            searchPlaceholder="Filter by workspace, suite, or test…"
+            defaultSort={{ key: "p95", direction: "descending" }}
+          />
         </Section>
       </main>
     </>

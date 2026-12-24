@@ -12,6 +12,9 @@ const emptyToUndefined = (value: unknown) =>
 export const DATABASE_URL_REQUIRED_MESSAGE =
   "DATABASE_URL is required: test-engine stores runs in PostgreSQL (use `bun run dev:fixture` for the in-memory console)";
 
+export const INGEST_TOKEN_REQUIRED_MESSAGE =
+  "TEST_ENGINE_INGEST_TOKEN is required: test-engine never accepts unauthenticated results (use `bun run dev:fixture` for the in-memory console)";
+
 const BootstrapSchema = z.object({
   HOST: z.string().min(1).default("0.0.0.0"),
   PORT: z.coerce.number().int().min(1).max(65_535).default(7420),
@@ -21,7 +24,7 @@ const BootstrapSchema = z.object({
   ),
   TEST_ENGINE_INGEST_TOKEN: z.preprocess(
     emptyToUndefined,
-    z.string().min(1).optional(),
+    z.string({ error: INGEST_TOKEN_REQUIRED_MESSAGE }).min(1),
   ),
   FEATURE_FLAGS_MODE: z
     .enum(["disabled", "flags", "static"])
