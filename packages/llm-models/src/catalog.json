@@ -633,7 +633,7 @@
     "id": "gpt-5.5",
     "provider": "openai",
     "displayName": "GPT-5.5",
-    "description": "Previous OpenAI flagship (superseded by gpt-5.6-sol). Pricing retained for historical cost attribution.",
+    "description": "Previous OpenAI flagship (superseded by gpt-5.6-sol). Pricing retained for historical cost attribution. OpenAI publishes no Fast rate above 272K input tokens; the catalog estimates it as 2.5x the Standard long-context rate.",
     "pricing": {
       "modality": "text",
       "input": 5,
@@ -645,6 +645,11 @@
         "batch": 0.5,
         "flex": 0.5,
         "incentivized": 0
+      },
+      "longContextSurcharge": {
+        "thresholdInputTokens": 272000,
+        "inputMultiplier": 2,
+        "outputMultiplier": 1.5
       },
       "serverToolPricing": {
         "webSearchPerRequest": 0.01

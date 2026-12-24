@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { costForTextUsage } from "#src/index.ts";
+import type { ServiceTier } from "#src/pricing-schema.ts";
 
 /**
  * USD per 1M tokens, copied from the Fast and Ultrafast tables at
@@ -21,8 +22,9 @@ const FAST: readonly PublishedRates[] = [
   ["gpt-5.6-sol", [10, 60, 1], [20, 90, 2]],
   ["gpt-5.6-terra", [4, 24, 0.4], [8, 36, 0.8]],
   ["gpt-5.6-luna", [0.4, 2.4, 0.04], [0.8, 3.6, 0.08]],
-  // OpenAI publishes no long-context Fast rate for GPT-5.5.
-  ["gpt-5.5", [12.5, 75, 1.25]],
+  // OpenAI publishes no long-context Fast rate for GPT-5.5, so that column is
+  // the catalog's estimate: 2.5x the Standard long-context rate.
+  ["gpt-5.5", [12.5, 75, 1.25], [25, 112.5, 2.5]],
   ["gpt-5.4-mini", [1.5, 9, 0.15]],
 ];
 
@@ -37,7 +39,7 @@ const DURING_PROMO = "2027-03-01T07:59:59Z";
 const AFTER_PROMO = "2027-03-01T08:00:00Z";
 
 function expectPublishedRates(
-  serviceTier: "priority" | "fast" | "ultrafast",
+  serviceTier: ServiceTier,
   [model, short, long]: PublishedRates,
 ): void {
   for (const [rates, tokens] of [
@@ -60,7 +62,7 @@ function expectPublishedRates(
   }
 }
 
-describe("OpenAI premium service tiers", () => {
+describe("OpenAI service tiers", () => {
   for (const published of FAST) {
     test(`${published[0]} bills Fast at the published rates`, () => {
       expectPublishedRates("fast", published);
@@ -74,6 +76,17 @@ describe("OpenAI premium service tiers", () => {
       expectPublishedRates("ultrafast", published);
     });
   }
+
+  test("GPT-5.5 bills Standard, Batch and Flex at the published rates", () => {
+    expectPublishedRates("standard", ["gpt-5.5", [5, 30, 0.5], [10, 45, 1]]);
+    for (const discounted of ["batch", "flex"] as const) {
+      expectPublishedRates(discounted, [
+        "gpt-5.5",
+        [2.5, 15, 0.25],
+        [5, 22.5, 0.5],
+      ]);
+    }
+  });
 
   test("GPT-6.2 Ultrafast doubles when the promotion ends", () => {
     const usage = {

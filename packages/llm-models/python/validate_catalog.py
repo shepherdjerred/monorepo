@@ -300,7 +300,8 @@ def load_catalog(path: Path = CATALOG_PATH) -> dict[str, ModelEntry]:
             entry.apiEquivalentModel == entry.id or entry.apiEquivalentModel not in catalog
         ):
             raise ValueError(
-                f"model {entry.id!r} apiEquivalentModel {entry.apiEquivalentModel!r} must refer to another catalog entry"
+                f"model {entry.id!r} apiEquivalentModel {entry.apiEquivalentModel!r} "
+                "must refer to another catalog entry"
             )
         for alias in entry.pricingAliases or []:
             if alias in ids:
