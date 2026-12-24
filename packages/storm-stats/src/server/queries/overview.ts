@@ -6,7 +6,8 @@ import type {
   ServerOverviewResponse,
 } from "@shepherdjerred/storm-stats/shared/contract.ts";
 import {
-  MONITOR_BOT_UUIDS_SQL_LIST,
+  ANALYTICS_EXCLUDED_UUIDS_SQL_LIST,
+  excludeAnalyticsUuids,
   filterHumanEntries,
 } from "@shepherdjerred/storm-stats/server/hygiene.ts";
 import {
@@ -64,7 +65,7 @@ export function buildDailyActivitySeries(
   const firstSeenRows = db
     .query<{ uuid: string; first_seen_at: string }, []>(
       `SELECT uuid, first_seen_at FROM players
-       WHERE uuid NOT IN (${MONITOR_BOT_UUIDS_SQL_LIST})`,
+       WHERE uuid NOT IN (${ANALYTICS_EXCLUDED_UUIDS_SQL_LIST})`,
     )
     .all();
   const firstSeenDayByUuid = new Map<string, string>();
@@ -95,7 +96,7 @@ export function buildDailyActivitySeries(
       `SELECT pacific_day, player_uuid, session_id, connected_ms, active_ms
        FROM session_intervals
        WHERE pacific_day >= ? AND pacific_day <= ?
-         AND player_uuid NOT IN (${MONITOR_BOT_UUIDS_SQL_LIST})`,
+         AND player_uuid NOT IN (${ANALYTICS_EXCLUDED_UUIDS_SQL_LIST})`,
     )
     .all(startDay, endPacificDay);
 
@@ -125,7 +126,7 @@ export function buildDailyActivitySeries(
               MAX(0, active_ms - interval_active_ms) AS rem_active
        FROM sessions
        WHERE (connected_ms > interval_connected_ms OR interval_connected_ms = 0)
-         AND player_uuid NOT IN (${MONITOR_BOT_UUIDS_SQL_LIST})`,
+         AND player_uuid NOT IN (${ANALYTICS_EXCLUDED_UUIDS_SQL_LIST})`,
     )
     .all();
 
@@ -180,11 +181,11 @@ function queryRollingWindowStats(
       `SELECT COUNT(*) AS c FROM (
          SELECT player_uuid FROM session_intervals
          WHERE started_at >= ? AND started_at <= ?
-           AND player_uuid NOT IN (${MONITOR_BOT_UUIDS_SQL_LIST})
+           AND player_uuid NOT IN (${ANALYTICS_EXCLUDED_UUIDS_SQL_LIST})
          UNION
          SELECT player_uuid FROM sessions
          WHERE COALESCE(ended_at, started_at) >= ? AND started_at <= ?
-           AND player_uuid NOT IN (${MONITOR_BOT_UUIDS_SQL_LIST})
+           AND player_uuid NOT IN (${ANALYTICS_EXCLUDED_UUIDS_SQL_LIST})
        )`,
     )
     .get(sinceIso, nowIso, sinceIso, nowIso);
@@ -193,7 +194,7 @@ function queryRollingWindowStats(
     .query<{ c: number }, [string, string]>(
       `SELECT COUNT(*) AS c FROM players
        WHERE first_seen_at >= ? AND first_seen_at <= ?
-         AND uuid NOT IN (${MONITOR_BOT_UUIDS_SQL_LIST})`,
+         AND uuid NOT IN (${ANALYTICS_EXCLUDED_UUIDS_SQL_LIST})`,
     )
     .get(sinceIso, nowIso);
 
@@ -202,7 +203,7 @@ function queryRollingWindowStats(
       `SELECT SUM(connected_ms) AS c_ms, SUM(active_ms) AS a_ms
        FROM session_intervals
        WHERE started_at >= ? AND started_at <= ?
-         AND player_uuid NOT IN (${MONITOR_BOT_UUIDS_SQL_LIST})`,
+         AND player_uuid NOT IN (${ANALYTICS_EXCLUDED_UUIDS_SQL_LIST})`,
     )
     .get(sinceIso, nowIso);
 
@@ -212,7 +213,7 @@ function queryRollingWindowStats(
               SUM(MAX(0, active_ms - interval_active_ms)) AS a_ms
        FROM sessions
        WHERE COALESCE(ended_at, started_at) >= ? AND COALESCE(ended_at, started_at) <= ?
-         AND player_uuid NOT IN (${MONITOR_BOT_UUIDS_SQL_LIST})`,
+         AND player_uuid NOT IN (${ANALYTICS_EXCLUDED_UUIDS_SQL_LIST})`,
     )
     .get(sinceIso, nowIso);
 
@@ -250,7 +251,7 @@ function buildOverviewKpis(
     >(
       `SELECT COUNT(*) AS players, SUM(connected_ms) AS connected_ms, SUM(active_ms) AS active_ms
        FROM players
-       WHERE uuid NOT IN (${MONITOR_BOT_UUIDS_SQL_LIST})`,
+       WHERE uuid NOT IN (${ANALYTICS_EXCLUDED_UUIDS_SQL_LIST})`,
     )
     .get();
 
@@ -262,7 +263,7 @@ function buildOverviewKpis(
       `SELECT COUNT(*) AS completed, AVG(connected_ms) AS avg_c, AVG(active_ms) AS avg_a
        FROM sessions
        WHERE ongoing = 0
-         AND player_uuid NOT IN (${MONITOR_BOT_UUIDS_SQL_LIST})
+         AND player_uuid NOT IN (${ANALYTICS_EXCLUDED_UUIDS_SQL_LIST})
          AND COALESCE(ended_at, started_at) >= ?
          AND COALESCE(ended_at, started_at) <= ?`,
     )
@@ -303,23 +304,23 @@ function buildOverviewKpis(
   };
 }
 
+function sumOrZero(db: Database, sql: string): number {
+  return db.query<{ s: number | null }, []>(sql).get()?.s ?? 0;
+}
+
 function buildOverviewHighlights(
   db: Database,
   economyJson: string | null,
 ): ServerOverviewHighlights {
   const econ = parseStoredEconomyJson(economyJson);
-  const playerCrystals =
-    db
-      .query<{ s: number | null }, []>(
-        "SELECT SUM(crystals) AS s FROM player_gameplay",
-      )
-      .get()?.s ?? 0;
-  const townTreasury =
-    db
-      .query<{ s: number | null }, []>(
-        "SELECT SUM(treasury) AS s FROM towns_directory",
-      )
-      .get()?.s ?? 0;
+  const playerCrystals = sumOrZero(
+    db,
+    "SELECT SUM(crystals) AS s FROM player_gameplay",
+  );
+  const townTreasury = sumOrZero(
+    db,
+    "SELECT SUM(treasury) AS s FROM towns_directory",
+  );
   const totalCrystalsInCirculation =
     econ === null
       ? playerCrystals + townTreasury
@@ -338,19 +339,14 @@ function buildOverviewHighlights(
   const matchCount =
     db.query<{ c: number }, []>("SELECT COUNT(*) AS c FROM rwf_matches").get()
       ?.c ?? 0;
-  const mapMatches =
-    db
-      .query<{ s: number | null }, []>(
-        "SELECT SUM(matches) AS s FROM rwf_map_stats",
-      )
-      .get()?.s ?? 0;
-
-  const shardsUpgraded =
-    db
-      .query<{ c: number }, []>(
-        "SELECT COUNT(*) AS c FROM shard_events WHERE outcome = 'upgraded'",
-      )
-      .get()?.c ?? 0;
+  const mapMatches = sumOrZero(
+    db,
+    "SELECT SUM(matches) AS s FROM rwf_map_stats",
+  );
+  const shardsUpgraded = sumOrZero(
+    db,
+    "SELECT COUNT(*) AS s FROM shard_events WHERE outcome = 'upgraded'",
+  );
 
   const advFromProg =
     db
@@ -376,7 +372,8 @@ export function queryServerOverview(
   db: Database,
   nowIso: string,
 ): ServerOverviewResponse {
-  const { row: state, onlinePlayers } = loadServerState(db, nowIso);
+  const { row: state, onlinePlayers: rawOnline } = loadServerState(db, nowIso);
+  const onlinePlayers = excludeAnalyticsUuids(rawOnline);
   const skinHashOf = loadSkinHashLookup(db);
   const todayPacific = toPacificDay(nowIso);
   const activityScores = loadAllPlayerActivityScores(db, nowIso);
@@ -387,6 +384,7 @@ export function queryServerOverview(
   const recentSessionRows = db
     .query<SessionRow, []>(
       `SELECT * FROM sessions
+       WHERE player_uuid NOT IN (${ANALYTICS_EXCLUDED_UUIDS_SQL_LIST})
        ORDER BY ongoing DESC, COALESCE(ended_at, started_at) DESC, started_at DESC
        LIMIT 20`,
     )

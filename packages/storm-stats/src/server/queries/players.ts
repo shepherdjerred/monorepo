@@ -26,6 +26,7 @@ import {
   parsePlayerHomeKind,
   toSessionSummaries,
 } from "@shepherdjerred/storm-stats/server/player-activity.ts";
+import { excludeAnalyticsUuids } from "@shepherdjerred/storm-stats/server/hygiene.ts";
 import { buildPlayerCalendar365d } from "./activity.ts";
 import { loadSkinHashLookup, type SkinHashLookup } from "./skin-hashes.ts";
 import {
@@ -65,9 +66,7 @@ export function findPlayerRowByIdOrName(
   idOrName: string,
 ): PlayerRow | null {
   const normalized = idOrName.trim().toLowerCase();
-  if (normalized.length === 0) {
-    return null;
-  }
+  if (normalized.length === 0) return null;
   return db
     .query<PlayerRow, [string, string]>(
       `SELECT * FROM players
@@ -192,8 +191,7 @@ export function loadAllDirectoryRows(
   const { primaryWorld, primaryMode } = loadPrimaryWorldAndModeByPlayer(db);
   const gameplayByUuid = loadGameplayMap(db);
   const domainStatsByUuid = loadDirectoryDomainStatsMap(db);
-  const playerRows = db.query<PlayerRow, []>("SELECT * FROM players").all();
-
+  const rows = db.query<PlayerRow, []>("SELECT * FROM players").all();
   const ctx = {
     onlineByUuid,
     activityByUuid,
@@ -203,7 +201,8 @@ export function loadAllDirectoryRows(
     domainStatsByUuid,
     viewer,
   };
-  return playerRows.map((row) => buildPlayerDirectoryRow(row, ctx));
+  const visible = viewer === "staff" ? rows : excludeAnalyticsUuids(rows);
+  return visible.map((row) => buildPlayerDirectoryRow(row, ctx));
 }
 
 export function queryPlayersDirectory(

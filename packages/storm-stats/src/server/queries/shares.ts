@@ -11,6 +11,7 @@ import {
   type WorldBucket,
   type WorldShare,
 } from "@shepherdjerred/storm-stats/shared/contract.ts";
+import { ANALYTICS_EXCLUDED_UUIDS_SQL_LIST } from "@shepherdjerred/storm-stats/server/hygiene.ts";
 import {
   msToHours,
   safePercent,
@@ -28,7 +29,9 @@ export function buildWorldShares(
             []
           >(
             `SELECT world, SUM(connected_ms) AS connected_ms, SUM(active_ms) AS active_ms
-             FROM session_intervals GROUP BY world`,
+             FROM session_intervals
+             WHERE player_uuid NOT IN (${ANALYTICS_EXCLUDED_UUIDS_SQL_LIST})
+             GROUP BY world`,
           )
           .all()
       : db
@@ -47,7 +50,8 @@ export function buildWorldShares(
           .query<{ rem_c: number | null; rem_a: number | null }, []>(
             `SELECT SUM(MAX(0, connected_ms - interval_connected_ms)) AS rem_c,
                     SUM(MAX(0, active_ms - interval_active_ms)) AS rem_a
-             FROM sessions`,
+             FROM sessions
+             WHERE player_uuid NOT IN (${ANALYTICS_EXCLUDED_UUIDS_SQL_LIST})`,
           )
           .get()
       : db
@@ -125,7 +129,9 @@ export function buildModeShares(
           >(
             `SELECT mode, SUM(connected_ms) AS connected_ms, SUM(active_ms) AS active_ms,
                     COUNT(DISTINCT player_uuid) AS players
-             FROM session_intervals GROUP BY mode`,
+             FROM session_intervals
+             WHERE player_uuid NOT IN (${ANALYTICS_EXCLUDED_UUIDS_SQL_LIST})
+             GROUP BY mode`,
           )
           .all()
       : db
@@ -154,7 +160,8 @@ export function buildModeShares(
             `SELECT SUM(MAX(0, connected_ms - interval_connected_ms)) AS rem_c,
                     SUM(MAX(0, active_ms - interval_active_ms)) AS rem_a,
                     COUNT(DISTINCT CASE WHEN connected_ms > interval_connected_ms THEN player_uuid END) AS players
-             FROM sessions`,
+             FROM sessions
+             WHERE player_uuid NOT IN (${ANALYTICS_EXCLUDED_UUIDS_SQL_LIST})`,
           )
           .get()
       : db

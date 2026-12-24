@@ -15,7 +15,28 @@ export const MONITOR_BOT_UUIDS: readonly string[] = [
   "807ed616-a77d-4a4a-9a0f-b3932ed1bbee",
 ];
 
+/**
+ * The server owner's account (`XiguaJerred`). The waking-hours virtual host
+ * presence uses this same UUID (see `hostPresence.playerUuid` in the game
+ * server's `discord.yml`), so excluding this one UUID removes both the real
+ * account and the virtual presence entry from audience numbers.
+ */
+export const OWNER_PLAYER_UUID = "455dad50-64e1-45ce-a45e-550b90c1d7b0";
+
+/**
+ * The one shared exclusion for every player-growth / playtime surface
+ * (SJ-301): monitor bots plus the owner. All audience counts in storm-stats
+ * filter through this list so the overview, trends, journey, directory, and
+ * presence numbers agree. Staff diagnostics do not use it — excluded players
+ * stay inspectable there, like the monitor bot precedent below.
+ */
+export const ANALYTICS_EXCLUDED_UUIDS: readonly string[] = [
+  ...MONITOR_BOT_UUIDS,
+  OWNER_PLAYER_UUID,
+];
+
 const MONITOR_BOT_UUID_SET = new Set(MONITOR_BOT_UUIDS);
+const ANALYTICS_EXCLUDED_UUID_SET = new Set(ANALYTICS_EXCLUDED_UUIDS);
 
 export function isCitizensNpcUuid(uuid: string | null | undefined): boolean {
   return (
@@ -30,11 +51,28 @@ export function isMonitorBotUuid(uuid: string): boolean {
   return MONITOR_BOT_UUID_SET.has(uuid.toLowerCase());
 }
 
-/** Excludes known monitor bots from player-keyed maps before computing human summaries. */
+export function isAnalyticsExcludedUuid(
+  uuid: string | null | undefined,
+): boolean {
+  return (
+    uuid !== null &&
+    uuid !== undefined &&
+    ANALYTICS_EXCLUDED_UUID_SET.has(uuid.toLowerCase())
+  );
+}
+
+/** Drops shared-exclusion entries from a UUID-bearing list (presence, directory rows). */
+export function excludeAnalyticsUuids<T extends { readonly uuid: string }>(
+  items: readonly T[],
+): T[] {
+  return items.filter((item) => !isAnalyticsExcludedUuid(item.uuid));
+}
+
+/** Excludes the shared analytics exclusion from player-keyed maps before computing audience summaries. */
 export function filterHumanEntries<T>(entries: ReadonlyMap<string, T>): T[] {
   const result: T[] = [];
   for (const [uuid, value] of entries) {
-    if (!isMonitorBotUuid(uuid)) {
+    if (!isAnalyticsExcludedUuid(uuid)) {
       result.push(value);
     }
   }
@@ -46,6 +84,14 @@ export function filterHumanEntries<T>(entries: ReadonlyMap<string, T>): T[] {
  * Every entry is a static lowercase UUID literal from `MONITOR_BOT_UUIDS`.
  */
 export const MONITOR_BOT_UUIDS_SQL_LIST = MONITOR_BOT_UUIDS.map(
+  (uuid) => `'${uuid}'`,
+).join(", ");
+
+/**
+ * SQLite predicate fragment (`IN (...)`) for the shared analytics exclusion.
+ * Every entry is a static lowercase UUID literal from `ANALYTICS_EXCLUDED_UUIDS`.
+ */
+export const ANALYTICS_EXCLUDED_UUIDS_SQL_LIST = ANALYTICS_EXCLUDED_UUIDS.map(
   (uuid) => `'${uuid}'`,
 ).join(", ");
 
