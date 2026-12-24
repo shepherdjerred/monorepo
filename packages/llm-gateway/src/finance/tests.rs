@@ -81,7 +81,7 @@ async fn postgres_summary_applies_credit_to_bills_and_keeps_estimates_out_of_cas
         json!({"provider": "openai", "rows": [{
             "day": "2026-12-02", "account_id": "p1", "account_name": "Gateway",
             "account_status": "active", "billed_usd": usd, "incentivized_savings_usd": 7.0,
-            "incentivized_flagship_tokens": 10
+            "is_complete": true, "incentivized_flagship_tokens": 10
         }]})
     };
     // Reporting a day again replaces it.
@@ -90,6 +90,31 @@ async fn postgres_summary_applies_credit_to_bills_and_keeps_estimates_out_of_cas
             .record_billing(&serde_json::from_value(bill(usd))?)
             .await?;
     }
+    // Days that OpenAI is still counting show its free tokens, but not yet its cost. One account
+    // is enough to keep a day open.
+    let partial = |day: &str, account: &str, is_complete: bool| {
+        json!({
+            "day": day, "account_id": account, "account_name": account,
+            "account_status": "active", "billed_usd": 0.01, "is_complete": is_complete,
+            "incentivized_savings_usd": 3.0, "incentivized_flagship_tokens": 250_000
+        })
+    };
+    let rows = [
+        partial("2026-12-20", "p1", true),
+        partial("2026-12-20", "p2", false),
+        partial("2026-12-23", "p1", false),
+    ];
+    let report = json!({"provider": "openai", "rows": rows});
+    finance
+        .record_billing(&serde_json::from_value(report)?)
+        .await?;
+    let today = Utc::now().date_naive().to_string();
+    let early = json!({"provider": "openai", "rows": [partial(&today, "p1", true)]});
+    let refused = finance
+        .record_billing(&serde_json::from_value(early)?)
+        .await;
+    assert!(matches!(refused, Err(GatewayError::BadRequest(_))));
+
     // Remove the grants for the current date, which the report made as well.
     sqlx::query("DELETE FROM provider_credit_grants")
         .execute(fixture.store().pool())
@@ -112,6 +137,11 @@ async fn postgres_summary_applies_credit_to_bills_and_keeps_estimates_out_of_cas
     close(position.included_credit_remaining_usd, 0.0);
     close(position.net_cash_api_usd, 35.0);
     close(position.subscription_api_equiv_usd, 400.0);
+    let free = openai.complimentary_today.as_ref().map(|free| json!(free));
+    assert_eq!(
+        free.map(|free| free["flagship_tokens"].clone()),
+        Some(json!(250_000))
+    );
     close(
         position.subscription_fee_usd,
         200.0 * 23.0 / (365.25 / 12.0),
@@ -237,8 +267,8 @@ async fn postgres_backfill_reports_first_and_never_changes_a_priced_turn() -> Te
     let dated = json!({"model": "gpt-5.6-sol", "output_tokens": 0});
     let before = fixture.turn("2026-11-30T23:59:59Z", dated.clone()).await?;
     let after = fixture.turn("2026-12-01T00:00:00Z", dated).await?;
-    let speech = json!({"model": "tts-1", "input_tokens": 0});
-    fixture.turn("2026-12-02T12:00:00Z", speech).await?;
+    let image = json!({"provider": "google", "model": "gemini-2.5-flash-image"});
+    fixture.turn("2026-12-02T12:00:00Z", image).await?;
     for (trace, span) in [("t1", "a"), ("t2", "a"), ("t2", "b")] {
         sqlx::query(
             "INSERT INTO trace_archive_index (trace_id, span_id, billing_mode, provider, model, \
@@ -261,6 +291,19 @@ async fn postgres_backfill_reports_first_and_never_changes_a_priced_turn() -> Te
     let dry = run(json!({})).await?;
     assert!(dry.dry_run);
     assert_eq!((dry.scanned, dry.priced), (6, 4));
+    let unpriced: Vec<_> = dry
+        .models
+        .iter()
+        .filter(|line| line.outcome != "priced")
+        .map(|line| (line.model.as_str(), line.outcome, line.rows))
+        .collect();
+    assert_eq!(
+        unpriced,
+        [
+            ("gemini-2.5-flash-image", "image counts are not stored", 1),
+            ("mystery-1", "the catalog does not list this model", 1)
+        ]
+    );
     close(dry.api_usd, 1.5);
     let effects: Vec<_> = dry
         .budgets
@@ -323,6 +366,36 @@ async fn postgres_backfill_reports_first_and_never_changes_a_priced_turn() -> Te
     close(traces[0].1, 0.3);
     let again = run(json!({"dry_run": false})).await?;
     assert_eq!((again.scanned, again.priced), (2, 0));
+    fixture.schema.drop().await?;
+    Ok(())
+}
+
+#[tokio::test]
+async fn postgres_backfill_uses_the_batch_rate_and_leaves_out_what_it_cannot_know() -> TestResult {
+    let fixture = Fixture::create().await?;
+    let at = "2026-12-02T08:00:00Z";
+    let claude = json!({"provider": "anthropic", "model": "claude-haiku-4-5"});
+    let standard = fixture.turn(at, claude.clone()).await?;
+    let mut batch = claude;
+    batch["service_tier"] = json!("batch");
+    let batch = fixture.turn(at, batch).await?;
+    // Creating an OpenAI batch names no model and reports no usage.
+    let created = json!({"model": "unknown", "input_tokens": 0, "output_tokens": 0});
+    fixture.turn(at, created).await?;
+    let request: BackfillRequest = serde_json::from_value(json!({"dry_run": false}))?;
+    let report = fixture
+        .finance
+        .backfill_prices(&request, "2026-12-23T12:00:00Z".parse()?)
+        .await?;
+    assert_eq!((report.scanned, report.priced), (3, 2));
+    let skipped = report.models.iter().find(|line| line.outcome != "priced");
+    assert_eq!(
+        skipped.map(|line| (line.model.as_str(), line.outcome)),
+        Some(("unknown", "no usage is stored"))
+    );
+    let full = fixture.price(standard).await?.0;
+    assert!(full > 0.0);
+    close(fixture.price(batch).await?.0, full / 2.0);
     fixture.schema.drop().await?;
     Ok(())
 }
