@@ -274,6 +274,8 @@ All `/admin/v1/*` routes require `Authorization: Bearer $ADMIN_TOKEN`.
 | `GET`, `PUT /connect-passthrough`, `DELETE /connect-passthrough/{host}` | Subscription hosts to tunnel without decrypting              |
 | `GET /audit-log`                                                        | Policy changes, newest first                                 |
 
+- Kill switches, budgets and rate limits apply to API traffic only. No kill switch, not
+  even the global one, stops subscription traffic through the CONNECT proxy.
 - In a `PATCH`, an absent field stays as it is. `null` clears `rpm_limit`,
   `tpm_limit` or `expires_at`. An empty list of providers or models allows all.
 - A secret is returned once, by create and rotate. No response contains a hash.
