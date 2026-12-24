@@ -28,7 +28,7 @@ export function FormFrame({
   return (
     <form
       noValidate
-      className="llm-form"
+      className="llm-form ui-inset"
       aria-label={label}
       onSubmit={(event) => {
         event.preventDefault();

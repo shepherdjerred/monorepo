@@ -3,8 +3,10 @@ import { describe, expect, it } from "vitest";
 
 import {
   TOTALS_FILTERS,
+  aliasSelection,
   applicableFilters,
   llmWorkbenchSearch,
+  keySelection,
   parseSelection,
   rangeDays,
   sessionSelection,
@@ -53,5 +55,21 @@ describe("the shared URL state", () => {
       spanId: null,
     });
     expect(parseSelection({ selected: "session:" })).toBeNull();
+    expect(parseSelection({ selected: "nothing:1" })).toBeNull();
+  });
+
+  it("reads an empty key or alias as a new one", () => {
+    expect(parseSelection({ selected: keySelection(null) })).toEqual({
+      kind: "key",
+      id: null,
+    });
+    expect(parseSelection({ selected: keySelection("k1") })).toEqual({
+      kind: "key",
+      id: "k1",
+    });
+    expect(parseSelection({ selected: aliasSelection("smart") })).toEqual({
+      kind: "alias",
+      name: "smart",
+    });
   });
 });

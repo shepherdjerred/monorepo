@@ -128,26 +128,10 @@
     gap: var(--ui-space-2);
   }
 
-  .llm-form-box {
-    display: grid;
-    gap: var(--ui-space-3);
-    padding: var(--ui-space-3) var(--ui-gutter) var(--ui-space-4);
-    border-block-end: 1px solid var(--ui-line-soft);
-  }
-
-  .llm-form-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
-    gap: var(--ui-space-3);
-    align-items: end;
-  }
-
   .llm-secret-box {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
+    display: grid;
     gap: var(--ui-space-2);
+    margin: var(--ui-space-2) var(--ui-gutter);
     padding: var(--ui-space-3);
     border: 1px solid var(--ui-sev-ok);
     border-radius: var(--ui-radius-md);

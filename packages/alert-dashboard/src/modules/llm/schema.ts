@@ -196,7 +196,6 @@ export const KillSwitchScopeSchema = z.enum([
   "model",
   "virtual_key",
 ]);
-export type KillSwitchScope = z.infer<typeof KillSwitchScopeSchema>;
 
 export const KillSwitchSchema = z.object({
   id: z.uuid(),

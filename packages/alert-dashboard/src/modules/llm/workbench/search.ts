@@ -42,8 +42,9 @@ export const llmWorkbenchSearch = zodSearch({
   /** How Spend rolls its rows up. */
   groupBy: searchText.pipe(SpendGroupBySchema),
   /**
-   * What the inspector shows: `session:<key>`, `trace:<trace>:<span>` or
-   * `credit:<provider>`.
+   * What the inspector shows: `session:<key>`, `trace:<trace>:<span>`,
+   * `credit:<provider>`, `key:<id>` or `alias:<name>`. An empty name after
+   * `key:` or `alias:` starts a new one.
    */
   selected: searchText.pipe(z.string().min(1)),
   /** One-based turn of the selected session. */
@@ -164,6 +165,9 @@ export function rangeDays(
 export type Selection =
   | { readonly kind: "credit"; readonly provider: string }
   | { readonly kind: "session"; readonly key: string }
+  /** Null starts a new one. */
+  | { readonly kind: "key"; readonly id: string | null }
+  | { readonly kind: "alias"; readonly name: string | null }
   | {
       readonly kind: "trace";
       readonly traceId: string;
@@ -178,8 +182,41 @@ export function creditSelection(provider: string): string {
   return `credit:${provider}`;
 }
 
+export function keySelection(id: string | null): string {
+  return `key:${id ?? ""}`;
+}
+
+export function aliasSelection(name: string | null): string {
+  return `alias:${name ?? ""}`;
+}
+
 export function traceSelection(traceId: string, spanId: string): string {
   return `trace:${traceId}:${spanId}`;
+}
+
+/** `kind:rest` as one selection, or null for an unknown or empty one. */
+function parseSelected(selected: string): Selection | null {
+  const separator = selected.indexOf(":");
+  if (separator === -1) return null;
+  const rest = selected.slice(separator + 1);
+  switch (selected.slice(0, separator)) {
+    case "key":
+      return { kind: "key", id: rest === "" ? null : rest };
+    case "alias":
+      return { kind: "alias", name: rest === "" ? null : rest };
+    case "session":
+      return rest === "" ? null : { kind: "session", key: rest };
+    case "credit":
+      return rest === "" ? null : { kind: "credit", provider: rest };
+    case "trace": {
+      const [id = "", spanId] = rest.split(":");
+      return id === ""
+        ? null
+        : { kind: "trace", traceId: id, spanId: spanId ?? null };
+    }
+    default:
+      return null;
+  }
 }
 
 export function parseSelection(search: {
@@ -187,20 +224,7 @@ export function parseSelection(search: {
   readonly traceId?: string | undefined;
 }): Selection | null {
   const { selected, traceId } = search;
-  if (selected?.startsWith("session:") === true) {
-    const key = selected.slice("session:".length);
-    return key === "" ? null : { kind: "session", key };
-  }
-  if (selected?.startsWith("credit:") === true) {
-    const provider = selected.slice("credit:".length);
-    return provider === "" ? null : { kind: "credit", provider };
-  }
-  if (selected?.startsWith("trace:") === true) {
-    const [, id = "", spanId] = selected.split(":");
-    return id === ""
-      ? null
-      : { kind: "trace", traceId: id, spanId: spanId ?? null };
-  }
+  if (selected !== undefined) return parseSelected(selected);
   return traceId === undefined || traceId === ""
     ? null
     : { kind: "trace", traceId, spanId: null };

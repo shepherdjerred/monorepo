@@ -14,15 +14,17 @@ import {
   formatPercent,
   harnessTitle,
   HIGH_UTILIZATION_THRESHOLD,
+  providerTitle,
   quotaWindowHasReset,
 } from "#modules/llm/presentation.ts";
+import { sharedBudgetsQuery } from "#modules/llm/policies/api.ts";
 import { groupedSpendQuery } from "#modules/llm/reports/api.ts";
 import type { GroupedSpendRow } from "#modules/llm/reports/schema.ts";
 import type {
   BudgetPolicy,
   KillSwitch,
   QuotaSnapshot,
-  VirtualKeyRecord,
+  SharedBudget,
 } from "#modules/llm/schema.ts";
 import { formatRatio } from "#modules/llm/workbench/format.ts";
 import { Panel } from "#modules/llm/workbench/panel.tsx";
@@ -43,7 +45,7 @@ function switchItems(switches: readonly KillSwitch[]): Item[] {
     .map((entry) => ({
       key: `switch-${entry.id}`,
       severity: "error",
-      text: `Kill switch on for ${entry.scope === "global" ? "all traffic" : `${entry.scope.replaceAll("_", " ")} ${entry.target}`}`,
+      text: `Kill switch on for ${entry.scope === "global" ? "all API traffic" : `${entry.scope.replaceAll("_", " ")} ${entry.target}`}`,
       href: "/llm/policies",
     }));
 }
@@ -65,11 +67,15 @@ function quotaItems(quotas: readonly QuotaSnapshot[], nowMs: number): Item[] {
   );
 }
 
-function budgetItems(
-  budgets: readonly BudgetPolicy[],
-  keys: readonly VirtualKeyRecord[],
+type Standing = Pick<
+  BudgetPolicy,
+  "id" | "period" | "utilization_ratio" | "soft_exceeded"
+>;
+
+function budgetItems<T extends Standing>(
+  budgets: readonly T[],
+  nameOf: (budget: T) => string,
 ): Item[] {
-  const names = new Map(keys.map((key) => [key.id, key.name]));
   return budgets.flatMap((budget): Item[] => {
     const used = budget.utilization_ratio;
     const over = used !== undefined && used >= 1;
@@ -78,11 +84,15 @@ function budgetItems(
       {
         key: `budget-${budget.id}`,
         severity: over ? "error" : "warning",
-        text: `${names.get(budget.virtual_key_id) ?? "A key"} is past its ${budget.period} ${over ? "hard" : "soft"} limit`,
+        text: `${nameOf(budget)} is past its ${budget.period} ${over ? "hard" : "soft"} limit`,
         href: "/llm/policies",
       },
     ];
   });
+}
+
+function sharedBudgetName({ provider }: SharedBudget): string {
+  return `The shared budget for ${provider === null ? "all providers" : providerTitle(provider)}`;
 }
 
 function trafficItems(rows: readonly GroupedSpendRow[]): Item[] {
@@ -121,17 +131,24 @@ export function Attention({
   const switches = useQuery(llmKillSwitchesQuery());
   const quotas = useQuery(llmQuotasQuery());
   const budgets = useQuery(llmBudgetsQuery());
+  const sharedBudgets = useQuery(sharedBudgetsQuery());
   const keys = useQuery(llmKeysQuery());
   const traffic = useQuery(groupedSpendQuery(filters, "billing_mode"));
   const items = [
     ...switchItems(switches.data ?? []),
-    ...budgetItems(budgets.data ?? [], keys.data ?? []),
+    ...budgetItems(sharedBudgets.data ?? [], sharedBudgetName),
+    ...budgetItems(
+      budgets.data ?? [],
+      ({ virtual_key_id: id }) =>
+        keys.data?.find((key) => key.id === id)?.name ?? "A key",
+    ),
     ...quotaItems(quotas.data ?? [], nowMs),
     ...trafficItems(traffic.data ?? []),
   ];
   const unread = [
     ["kill switches", switches],
-    ["budgets", budgets],
+    ["key budgets", budgets],
+    ["shared budgets", sharedBudgets],
     ["quotas", quotas],
     ["traffic", traffic],
   ] as const;

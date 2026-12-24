@@ -106,6 +106,33 @@ export function ShareBar({
   );
 }
 
+/** How much of a limit is used. Without a limit there is nothing to fill. */
+export function LimitBar({
+  value,
+  max,
+  figure,
+  aside,
+  severity = "ok",
+}: {
+  readonly value: number | null;
+  readonly max: number | null;
+  readonly figure: ReactNode;
+  readonly aside?: ReactNode;
+  readonly severity?: "ok" | "warning" | "error";
+}): React.JSX.Element {
+  return (
+    <MicroCell figure={figure} {...(aside === undefined ? {} : { aside })}>
+      {value === null || max === null ? null : (
+        <span
+          data-part="share"
+          data-sev={severity}
+          style={{ width: percent(value, max) }}
+        />
+      )}
+    </MicroCell>
+  );
+}
+
 /** Time to the first token within the whole request, against the slowest row. */
 export function LatencyBar({
   durationMs,

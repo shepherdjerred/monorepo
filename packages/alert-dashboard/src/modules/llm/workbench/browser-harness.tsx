@@ -13,6 +13,10 @@ import "#modules/llm/spend-page.tsx";
 import "#modules/llm/traces-page.tsx";
 
 import { State } from "@shepherdjerred/console-ui";
+import {
+  setViewport,
+  VIEWPORTS,
+} from "@shepherdjerred/console-ui/testing/browser.ts";
 import { LoadingBlockDefaults } from "@shepherdjerred/loaded/react.tsx";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
@@ -25,11 +29,11 @@ import {
 import { Hono } from "hono";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { vi } from "vitest";
+import { afterEach, beforeEach, vi } from "vitest";
 
 import { createLlmRoutes } from "#modules/llm/client.tsx";
 import { createFixtureLlmServerModule } from "#modules/llm/fixtures.ts";
-import { systemClock } from "#shared/time";
+import { fixedClock, systemClock } from "#shared/time";
 import { fixtureOpsIngest } from "#test-fixtures/ops-snapshot";
 
 Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
@@ -79,10 +83,7 @@ function answerOps(url: URL): Response {
   );
 }
 
-export async function mountLlmConsole(
-  path: string,
-  options: ConsoleOptions = {},
-) {
+async function mountLlmConsole(path: string, options: ConsoleOptions = {}) {
   const calls: RecordedCall[] = [];
   const routes = new Hono();
   createFixtureLlmServerModule().register(routes);
@@ -142,6 +143,18 @@ export async function mountLlmConsole(
     container,
     calls,
     location: () => router.state.location.href,
+    /** Everything that Query holds, to prove what it must not hold. */
+    cached: () =>
+      JSON.stringify([
+        queryClient
+          .getQueryCache()
+          .getAll()
+          .map(({ queryKey, state }) => [queryKey, state.data]),
+        queryClient
+          .getMutationCache()
+          .getAll()
+          .map(({ state }) => [state.variables, state.data]),
+      ]),
     unmount: () => {
       act(() => {
         root.unmount();
@@ -150,5 +163,26 @@ export async function mountLlmConsole(
       container.remove();
       fetchMock.mockRestore();
     },
+  };
+}
+
+export const TEST_NOW = "2026-12-16T18:00:00Z";
+
+/** Call once per test file: a fixed clock, a desktop, and unmounting after. */
+export function setupConsoleTests(): typeof mountLlmConsole {
+  const cleanups: (() => void)[] = [];
+  beforeEach(async () => {
+    vi.setSystemTime(fixedClock(TEST_NOW).now().epochMilliseconds);
+    localStorage.clear();
+    await setViewport(VIEWPORTS.desktop);
+  });
+  afterEach(() => {
+    for (const unmount of cleanups.splice(0)) unmount();
+    vi.useRealTimers();
+  });
+  return async (path, options) => {
+    const mounted = await mountLlmConsole(path, options);
+    cleanups.push(mounted.unmount);
+    return mounted;
   };
 }

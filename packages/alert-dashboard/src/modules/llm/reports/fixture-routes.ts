@@ -213,6 +213,7 @@ function registerPolicyRoutes(app: Hono, state: ReportFixtureState): void {
       period: request.period,
       soft_limit_usd: request.soft_limit_usd ?? null,
       hard_limit_usd: request.hard_limit_usd,
+      spent_usd: state.sharedBudgets[index]?.spent_usd ?? 0,
       created_at: state.sharedBudgets[index]?.created_at ?? now,
       updated_at: now,
     };
@@ -223,8 +224,12 @@ function registerPolicyRoutes(app: Hono, state: ReportFixtureState): void {
   app.get("/admin/v1/audit-log", (c) => {
     const type = c.req.query("resource_type");
     const id = c.req.query("resource_id");
+    const start =
+      state.auditLog.findIndex((entry) => entry.id === c.req.query("before")) +
+      1;
     return c.json(
       state.auditLog
+        .slice(start)
         .filter(
           (entry) =>
             (type === undefined || entry.resource_type === type) &&

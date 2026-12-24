@@ -1,0 +1,218 @@
+/* Keys & Routing: limits in table cells, the alias chain, secrets, the log. */
+@layer ui.app {
+  .llm-budgets {
+    display: grid;
+    gap: var(--ui-space-1);
+    min-inline-size: 9.5rem;
+    padding-block: var(--ui-space-1);
+  }
+  .llm-budgets .llm-micro {
+    padding-block: 0;
+  }
+  .llm-entity[data-name="key"] {
+    inline-size: clamp(6.5rem, 20cqi, 20rem);
+  }
+  .llm-two-lines {
+    display: grid;
+    gap: 1px;
+    padding-block: 5px;
+    justify-items: start;
+  }
+  .llm-two-lines[data-end] {
+    justify-items: end;
+  }
+  .llm-two-lines small {
+    color: var(--ui-muted);
+    font-size: var(--ui-text-xs);
+    font-weight: var(--ui-weight-regular);
+  }
+
+  /* A budget's bar takes the row and its button what it needs. */
+  .llm-ledger > ul > li > :first-child:not(:last-child) {
+    flex: 1 1 auto;
+  }
+  .llm-ledger > form:first-child {
+    padding-block-start: var(--ui-space-3);
+  }
+  .llm-ledger[data-panel] {
+    padding-block: var(--ui-space-2);
+  }
+  .llm-ledger[data-panel] > form {
+    max-inline-size: 28rem;
+  }
+
+  @container llm-center (inline-size <= 640px) {
+    .llm-budgets {
+      min-inline-size: 9rem;
+    }
+    .llm-entity[data-name="key"] {
+      inline-size: 6.5rem;
+    }
+  }
+  @media (width <= 600px) {
+    .llm-entity[data-name="key"] {
+      inline-size: 100%;
+    }
+    .llm-two-lines[data-end] {
+      justify-items: start;
+    }
+  }
+
+  .llm-reason {
+    display: block;
+    min-inline-size: 9rem;
+  }
+  .llm-inspector-actions {
+    padding: var(--ui-space-3) var(--ui-gutter) 0;
+  }
+  .llm-row-actions {
+    display: flex;
+    gap: var(--ui-space-2);
+  }
+  /* Stopping or allowing traffic never waits behind a sideways scroll. */
+  @media (width > 600px) {
+    /* A header reached with the keyboard scrolls clear of the pinned column. */
+    div:has(> table .llm-row-actions) {
+      scroll-padding-inline-end: 11rem;
+    }
+    table:has(.llm-row-actions) :is(th, td):last-child {
+      position: sticky;
+      inset-inline-end: 0;
+    }
+    table:has(.llm-row-actions)
+      tbody
+      tr:not(:hover, [data-current])
+      > :last-child {
+      background: var(--ui-panel);
+    }
+    @container llm-center (inline-size <= 640px) {
+      table:has(.llm-row-actions) :is(th, td):last-child {
+        box-shadow: inset 1px 0 var(--ui-line);
+      }
+    }
+  }
+
+  .llm-secret {
+    overflow-wrap: anywhere;
+    font-family: var(--ui-font-mono);
+    font-size: var(--ui-text-sm);
+    user-select: all;
+  }
+  .llm-snippet {
+    display: grid;
+    gap: var(--ui-space-2);
+    padding-inline: var(--ui-gutter);
+  }
+
+  .llm-group {
+    display: grid;
+    gap: var(--ui-space-2);
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .llm-group > legend {
+    padding: 0 0 var(--ui-space-1);
+    color: var(--ui-ink);
+    font-size: var(--ui-text-sm);
+    font-weight: var(--ui-weight-medium);
+  }
+  .llm-group > p {
+    margin: 0;
+    color: var(--ui-muted);
+    font-size: var(--ui-text-xs);
+  }
+  .llm-group > p[data-error] {
+    color: var(--ui-sev-error-text);
+  }
+  .llm-target {
+    display: grid;
+    grid-template-columns: minmax(6rem, 1fr) minmax(0, 2fr);
+    gap: var(--ui-space-2);
+    min-inline-size: 0;
+  }
+  .llm-chain {
+    display: grid;
+    gap: var(--ui-space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: step;
+  }
+  .llm-chain > li {
+    display: grid;
+    grid-template-columns: 1rem minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--ui-space-2);
+    counter-increment: step;
+  }
+  .llm-chain > li::before {
+    content: counter(step);
+    color: var(--ui-muted);
+    font-family: var(--ui-font-mono);
+    font-size: var(--ui-text-xs);
+  }
+  .llm-steps {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px var(--ui-space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-family: var(--ui-font-mono);
+    font-size: var(--ui-text-xs);
+  }
+  .llm-chain > li > span {
+    display: flex;
+  }
+  .llm-steps > li {
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--ui-space-1);
+  }
+  .llm-steps > li + li::before {
+    content: "then";
+    color: var(--ui-muted);
+    font-family: var(--ui-font-sans);
+  }
+
+  .llm-log {
+    padding: var(--ui-space-2) var(--ui-space-3);
+  }
+  .llm-changes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px var(--ui-space-3);
+    margin: 0;
+    font-size: var(--ui-text-xs);
+  }
+  .llm-changes > div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--ui-space-1);
+    min-inline-size: 0;
+  }
+  .llm-changes dt {
+    color: var(--ui-muted);
+  }
+  .llm-changes dd {
+    min-inline-size: 0;
+    margin: 0;
+    overflow-wrap: anywhere;
+    font-family: var(--ui-font-mono);
+  }
+  .llm-changes del {
+    color: var(--ui-muted);
+  }
+  .llm-changes ins {
+    color: var(--ui-ink);
+    text-decoration: none;
+  }
+  .llm-values > summary {
+    color: var(--ui-muted);
+    font-size: var(--ui-text-xs);
+    cursor: pointer;
+  }
+}

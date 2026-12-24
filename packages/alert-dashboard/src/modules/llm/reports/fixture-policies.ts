@@ -50,6 +50,18 @@ function standing(
   };
 }
 
+const BUDGET_ROW = {
+  virtual_key_id: "11111111-1111-4111-8111-111111111102",
+  period: "monthly",
+  soft_limit_usd: 25,
+};
+const SWITCH_ROW = {
+  scope: "model",
+  target: "o1-preview",
+  reason: "Deprecated high-cost reasoning model disabled",
+};
+
+/** Whole rows before and after, as the gateway's trigger records them. */
 function auditLog(iso: (minutesAgo: number) => string): AuditEntry[] {
   const seeds: readonly (readonly [
     action: string,
@@ -63,32 +75,39 @@ function auditLog(iso: (minutesAgo: number) => string): AuditEntry[] {
       "update",
       "budget",
       "22222222-2222-4222-8222-222222222202",
-      { hard_limit_usd: 40 },
-      { hard_limit_usd: 60 },
+      { ...BUDGET_ROW, hard_limit_usd: 40 },
+      { ...BUDGET_ROW, hard_limit_usd: 60 },
       120,
     ],
     [
-      "upsert",
+      "create",
       "alias",
       "smart",
       null,
-      { target_model: "claude-sonnet-4-5" },
+      {
+        alias: "smart",
+        target_provider: "anthropic",
+        target_model: "claude-sonnet-4-5",
+        fallback_chain: [{ provider: "openai", model: "gpt-5.4" }],
+        retry_on_statuses: [429, 503, 529],
+        enabled: true,
+      },
       360,
     ],
     [
-      "upsert",
+      "update",
       "kill_switch",
-      "model:o1-preview",
-      { active: false },
-      { active: true },
+      "33333333-3333-4333-8333-333333333302",
+      { ...SWITCH_ROW, active: false },
+      { ...SWITCH_ROW, active: true },
       600,
     ],
     [
       "rotate",
       "virtual_key",
       "11111111-1111-4111-8111-111111111103",
-      { key_prefix: "gw-tmprl-02" },
-      { key_prefix: "gw-tmprl-03" },
+      { name: "temporal", key_prefix: "gw-tmprl-02" },
+      { name: "temporal", key_prefix: "gw-tmprl-03" },
       3 * 1440,
     ],
   ];
