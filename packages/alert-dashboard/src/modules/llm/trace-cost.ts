@@ -49,13 +49,3 @@ export function formatTraceCost(
 export function formatRecordedUsd(cost: number): string {
   return cost > 0 && cost < 0.0001 ? "<$0.0001" : formatUsd(cost);
 }
-
-export function traceCostHint(
-  trace: Pick<TraceArchiveRow, "cost_basis_model" | "session_id">,
-): string {
-  if (trace.cost_basis_model != null)
-    return `Pricing model ${trace.cost_basis_model}`;
-  return trace.session_id === null
-    ? "No session"
-    : `Session ${trace.session_id}`;
-}

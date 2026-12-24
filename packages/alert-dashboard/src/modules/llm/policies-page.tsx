@@ -409,10 +409,7 @@ export function LlmPoliciesPage(): React.JSX.Element {
   const loadedKeys = Loaded.fromQuery(keysQuery, ["keys"]);
 
   return (
-    <LlmConsoleShell
-      title="Keys, Budgets & Aliases"
-      currentPath="/llm/policies"
-    >
+    <LlmConsoleShell title="Keys & Routing" lens="/llm/policies">
       <CreateVirtualKeySection />
 
       <LoadingBlock

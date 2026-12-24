@@ -1,4 +1,5 @@
 import { Temporal } from "@js-temporal/polyfill";
+import type { TraceSpan } from "@shepherdjerred/console-ui";
 import { TOOL_HOSTS } from "@shepherdjerred/ops-model/tool-links.ts";
 import { z } from "zod";
 
@@ -8,6 +9,7 @@ const JsonRecordSchema = z.record(z.string(), z.unknown());
 
 type WaterfallSpanView = {
   readonly spanId: string;
+  readonly parentSpanId: string | null;
   readonly name: string;
   readonly serviceName: string;
   readonly startOffsetMs: number;
@@ -55,6 +57,7 @@ function parseNanoMs(raw: unknown): number | null {
 
 type RawTempoSpan = {
   readonly spanId: string;
+  readonly parentSpanId: string | null;
   readonly name: string;
   readonly serviceName: string;
   readonly startMs: number;
@@ -76,6 +79,7 @@ function parseTempoSpanItem(
   const attrsParsed = JsonRecordSchema.safeParse(rec["attributes"]);
   return {
     spanId: readString(rec, "spanId") ?? fallbackSpanId,
+    parentSpanId: readString(rec, "parentSpanId"),
     name: readString(rec, "name") ?? "gen_ai.chat",
     serviceName: readString(rec, "serviceName") ?? "llm-gateway",
     startMs,
@@ -106,6 +110,7 @@ function buildFallbackSpan(
   return {
     spanId:
       readString(archive, "spanId") ?? summary?.span_id ?? payload.trace_id,
+    parentSpanId: null,
     name: `gen_ai.${operation}`,
     serviceName: "llm-gateway",
     startOffsetMs: 0,
@@ -140,6 +145,7 @@ export function extractWaterfallSpans(
         .toSorted((left, right) => left.startMs - right.startMs)
         .map((span) => ({
           spanId: span.spanId,
+          parentSpanId: span.parentSpanId,
           name: span.name,
           serviceName: span.serviceName,
           startOffsetMs: Math.max(0, span.startMs - traceStart),
@@ -153,6 +159,34 @@ export function extractWaterfallSpans(
     return [buildFallbackSpan(payload, summary)];
   }
   return [];
+}
+
+/** The spans in the shared waterfall's terms, indented under their parents. */
+export function toTraceSpans(
+  spans: readonly WaterfallSpanView[],
+): readonly TraceSpan[] {
+  const byId = new Map(spans.map((span) => [span.spanId, span]));
+  const depthOf = (span: WaterfallSpanView): number => {
+    const seen = new Set([span.spanId]);
+    let parent = byId.get(span.parentSpanId ?? "");
+    while (parent !== undefined && !seen.has(parent.spanId)) {
+      seen.add(parent.spanId);
+      parent = byId.get(parent.parentSpanId ?? "");
+    }
+    return seen.size - 1;
+  };
+  return spans.map((span) => ({
+    spanId: span.spanId,
+    parentSpanId: span.parentSpanId,
+    name: span.name,
+    service: span.serviceName,
+    depth: depthOf(span),
+    offsetMs: span.startOffsetMs,
+    durationMs: span.durationMs ?? 0,
+    status:
+      span.status === "error" ? "error" : span.status === "ok" ? "ok" : "unset",
+    attributes: span.attributes,
+  }));
 }
 
 export function extractPayloadSections(

@@ -1,4 +1,3 @@
-import { searchText, zodSearch } from "@shepherdjerred/console-client";
 import {
   queryOptions,
   useMutation,
@@ -17,7 +16,6 @@ import {
   QuotaSnapshotSchema,
   SpendSummaryRowSchema,
   ToggleKeyResponseSchema,
-  TraceArchiveRowSchema,
   TracePayloadHydrationSchema,
   VirtualKeyRecordSchema,
   type CreateVirtualKeyInput,
@@ -25,7 +23,6 @@ import {
   type SetPriorityRequest,
   type SpendQuery,
   type ToggleKeyRequest,
-  type TracesQuery,
   type UpsertAliasRequest,
   type UpsertBudgetRequest,
   type UpsertKillSwitchRequest,
@@ -52,11 +49,10 @@ function buildApiPath(path: string): string {
   return path.startsWith("/") ? `/api/llm${path}` : `/api/llm/${path}`;
 }
 
-export async function fetchLlmJson<T extends z.ZodType>(
+async function requestLlm(
   path: string,
-  schema: T,
-  signal?: AbortSignal,
-): Promise<z.infer<T>> {
+  signal: AbortSignal | undefined,
+): Promise<{ readonly body: unknown; readonly headers: Headers }> {
   const response = await globalThis.fetch(buildApiPath(path), {
     headers: { accept: "application/json" },
     ...(signal === undefined ? {} : { signal }),
@@ -71,7 +67,29 @@ export async function fetchLlmJson<T extends z.ZodType>(
         : `Request failed with HTTP ${String(response.status)}`,
     );
   }
+  return { body, headers: response.headers };
+}
+
+export async function fetchLlmJson<T extends z.ZodType>(
+  path: string,
+  schema: T,
+  signal?: AbortSignal,
+): Promise<z.infer<T>> {
+  const { body } = await requestLlm(path, signal);
   return schema.parse(body);
+}
+
+/** One page of a list whose next page is named by a response header. */
+export async function fetchLlmPage<T extends z.ZodType>(
+  path: string,
+  rowSchema: T,
+  signal?: AbortSignal,
+): Promise<{ rows: z.infer<T>[]; nextCursor: string | null }> {
+  const { body, headers } = await requestLlm(path, signal);
+  return {
+    rows: z.array(rowSchema).parse(body),
+    nextCursor: headers.get("x-next-cursor"),
+  };
 }
 
 async function sendWrite(path: string, init: RequestInit): Promise<Response> {
@@ -119,24 +137,6 @@ export async function mutateLlmJson<T extends z.ZodType>(
   return parsed.data;
 }
 
-function serializeTracesQuery(params?: TracesQuery): string {
-  if (params === undefined) return "";
-  const search = new URLSearchParams();
-  if (params.limit !== undefined) search.set("limit", String(params.limit));
-  if (params.provider !== undefined) search.set("provider", params.provider);
-  if (params.billing_mode !== undefined) {
-    search.set("billing_mode", params.billing_mode);
-  }
-  if (params.caller !== undefined && params.caller.trim() !== "") {
-    search.set("caller", params.caller.trim());
-  }
-  if (params.session_id !== undefined && params.session_id.trim() !== "") {
-    search.set("session_id", params.session_id.trim());
-  }
-  const encoded = search.toString();
-  return encoded === "" ? "" : `?${encoded}`;
-}
-
 export const llmQueryKeys = {
   all: ["llm"] as const,
   quotas: () => [...llmQueryKeys.all, "quotas"] as const,
@@ -148,8 +148,6 @@ export const llmQueryKeys = {
       : ([...llmQueryKeys.all, "budgets", keyId] as const),
   aliases: () => [...llmQueryKeys.all, "aliases"] as const,
   killSwitches: () => [...llmQueryKeys.all, "kill-switches"] as const,
-  traces: (params?: TracesQuery) =>
-    [...llmQueryKeys.all, "traces", serializeTracesQuery(params)] as const,
   tracePayload: (traceId: string, archiveKey?: string) =>
     [...llmQueryKeys.all, "trace-payload", traceId, archiveKey ?? ""] as const,
   spend: (params?: SpendQuery) =>
@@ -164,7 +162,6 @@ export const llmQueryKeys = {
 };
 
 const REFRESH_MS = 30_000;
-const TRACE_REFRESH_MS = 15_000;
 
 export function llmQuotasQuery() {
   return queryOptions({
@@ -225,21 +222,6 @@ export function llmKillSwitchesQuery() {
       fetchLlmJson("/kill-switches", z.array(KillSwitchSchema), signal),
     retry: false,
     refetchInterval: REFRESH_MS,
-  });
-}
-
-export const llmTracesSearch = zodSearch({
-  traceId: searchText,
-});
-
-export function llmTracesQuery(params?: TracesQuery) {
-  const suffix = serializeTracesQuery(params);
-  return queryOptions({
-    queryKey: llmQueryKeys.traces(params),
-    queryFn: ({ signal }) =>
-      fetchLlmJson(`/traces${suffix}`, z.array(TraceArchiveRowSchema), signal),
-    retry: false,
-    refetchInterval: TRACE_REFRESH_MS,
   });
 }
 

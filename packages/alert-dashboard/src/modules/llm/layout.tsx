@@ -1,7 +1,15 @@
-import { Chip, NavTabs, StatusGlyph, useNow } from "@shepherdjerred/console-ui";
+import {
+  Banner,
+  Button,
+  Chip,
+  NavTabs,
+  StatusGlyph,
+  useNow,
+} from "@shepherdjerred/console-ui";
+import { routerHrefLink, RouterLink } from "@shepherdjerred/console-client";
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import { PanelLeftIcon, XIcon } from "lucide-react";
+import { useId, type ReactNode } from "react";
 
 import { PageHeading } from "#client/ops/ops-ui.tsx";
 
@@ -17,23 +25,29 @@ import {
   hasGlobalKillSwitch,
   type RecommendedHarness,
 } from "./presentation.ts";
+import { FacetRail, filterValueLabel } from "./workbench/facet-rail.tsx";
+import { GlobalKillSwitch } from "./workbench/kill-switch.tsx";
+import { useRailOpen } from "./workbench/rail-state.ts";
+import {
+  FILTER_KEYS,
+  FILTER_LABELS,
+  NO_FILTERS,
+  useWorkbench,
+  type FilterKey,
+} from "./workbench/search.ts";
+import { RangePicker } from "./workbench/range-picker.tsx";
 import "./llm.css";
+import "./workbench/workbench.css";
+import "./workbench/panels.css";
+import "./traces/request.css";
 
-export type LlmRoutePath =
-  | "/llm"
-  | "/llm/traces"
-  | "/llm/policies"
-  | "/llm/spend";
-
-const LLM_TABS: readonly {
-  readonly href: LlmRoutePath;
-  readonly label: string;
-}[] = [
-  { href: "/llm", label: "Overview" },
-  { href: "/llm/traces", label: "Traces & Trajectories" },
-  { href: "/llm/policies", label: "Keys, Budgets & Aliases" },
-  { href: "/llm/spend", label: "Spend & Billing" },
-];
+const LENSES = [
+  { path: "/llm", label: "Overview" },
+  { path: "/llm/traces", label: "Traces" },
+  { path: "/llm/spend", label: "Spend" },
+  { path: "/llm/policies", label: "Keys & Routing" },
+] as const;
+type LlmLensPath = (typeof LENSES)[number]["path"];
 
 function renderGatewayChip(options: {
   readonly isLoading: boolean;
@@ -96,90 +110,169 @@ function renderAutoPickChip(options: {
   return <Chip severity="warning">Herdr Auto-Pick: None eligible</Chip>;
 }
 
-const CONSOLE_TITLE = "LLM Console";
-
-export function LlmConsoleShell({
-  title,
-  currentPath,
-  children,
-}: {
-  readonly title: string;
-  readonly currentPath: LlmRoutePath;
-  readonly children: ReactNode;
-}): React.JSX.Element {
+function StatusChips(): React.JSX.Element {
   const nowMs = useNow();
   const quotasQuery = useQuery(llmQuotasQuery());
   const prioritiesQuery = useQuery(llmPrioritiesQuery());
   const killSwitchesQuery = useQuery(llmKillSwitchesQuery());
-
-  const quotas = quotasQuery.data ?? [];
-  const priorities = prioritiesQuery.data ?? [];
-  const killSwitches = killSwitchesQuery.data ?? [];
-  const isShellError =
+  const isError =
     quotasQuery.isError || prioritiesQuery.isError || killSwitchesQuery.isError;
-  const isShellLoading =
-    quotasQuery.isPending ||
-    prioritiesQuery.isPending ||
-    killSwitchesQuery.isPending ||
-    quotasQuery.data === undefined ||
-    prioritiesQuery.data === undefined ||
-    killSwitchesQuery.data === undefined;
+  const { data: quotas } = quotasQuery;
+  const { data: priorities } = prioritiesQuery;
+  const { data: killSwitches } = killSwitchesQuery;
+  const ready =
+    quotas !== undefined &&
+    priorities !== undefined &&
+    killSwitches !== undefined;
+  const state = {
+    isLoading: !ready,
+    isError,
+    hasKillSwitchData: killSwitches !== undefined,
+    globalKilled: hasGlobalKillSwitch(killSwitches ?? []),
+  };
+  return (
+    <div className="llm-context-chips">
+      {renderGatewayChip(state)}
+      {renderAutoPickChip({
+        ...state,
+        recommended:
+          ready && !isError
+            ? computeRecommendedHarness(quotas, priorities, killSwitches, nowMs)
+            : null,
+      })}
+    </div>
+  );
+}
 
-  const hasKillSwitchData = killSwitchesQuery.data !== undefined;
-  const globalKilled = hasKillSwitchData && hasGlobalKillSwitch(killSwitches);
-  const recommended =
-    isShellLoading || isShellError
-      ? null
-      : computeRecommendedHarness(quotas, priorities, killSwitches, nowMs);
+/** The trail from every request to this slice; each step can be removed. */
+function FilterTrail({
+  supported,
+}: {
+  readonly supported: ReadonlySet<FilterKey>;
+}): React.JSX.Element {
+  const { search, update } = useWorkbench();
+  const active = FILTER_KEYS.flatMap((key) => {
+    const value = search[key];
+    return value === undefined ? [] : [{ key, value }];
+  });
+  return (
+    <ul className="llm-trail" aria-label="Active filters">
+      {active.length === 0 ? <li>All traffic</li> : null}
+      {active.map(({ key, value }) => {
+        const applied = supported.has(key);
+        const label = `${FILTER_LABELS[key]}: ${filterValueLabel(key, value)}`;
+        return (
+          <li key={key}>
+            <button
+              type="button"
+              className="llm-pill"
+              data-idle={applied ? undefined : ""}
+              aria-label={`Remove filter ${label}${applied ? "" : ", which this view does not use"}`}
+              onClick={() => {
+                update({ [key]: undefined });
+              }}
+            >
+              {label}
+              {applied ? "" : " (not used here)"}
+              <XIcon aria-hidden="true" />
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
 
+function useLensHref(): (path: string) => string {
+  const { search } = useWorkbench();
+  const kept = new URLSearchParams();
+  for (const key of ["range", ...FILTER_KEYS] as const) {
+    const value = search[key];
+    if (value !== undefined) kept.set(key, value);
+  }
+  const query = kept.toString();
+  return (path) => (query === "" ? path : `${path}?${query}`);
+}
+
+/**
+ * The frame of every LLM Console page: lens tabs that keep the slice, the
+ * active filters and range, the facet rail, the page, and an inspector beside
+ * it while something is selected.
+ */
+export function LlmConsoleShell({
+  title,
+  lens,
+  supported = NO_FILTERS,
+  inspector = null,
+  children,
+}: {
+  readonly title: string;
+  readonly lens: LlmLensPath;
+  /** The filters this lens applies; none by default. */
+  readonly supported?: ReadonlySet<FilterKey>;
+  readonly inspector?: ReactNode;
+  readonly children: ReactNode;
+}): React.JSX.Element {
+  const railId = useId();
+  const rail = useRailOpen();
+  const lensHref = useLensHref();
+  const killSwitches = useQuery(llmKillSwitchesQuery());
   return (
     <main className="llm-page">
-      <title>
-        {title === CONSOLE_TITLE
-          ? `${CONSOLE_TITLE} · Hub`
-          : `${title} · ${CONSOLE_TITLE} · Hub`}
-      </title>
-      <PageHeading title={title} meta="Gateway routing, quotas & telemetry">
-        <div className="llm-header-pills">
-          {renderGatewayChip({
-            isLoading: isShellLoading,
-            isError: isShellError,
-            hasKillSwitchData,
-            globalKilled,
-          })}
-          {renderAutoPickChip({
-            globalKilled,
-            hasKillSwitchData,
-            recommended,
-            isLoading: isShellLoading,
-            isError: isShellError,
-          })}
-        </div>
+      <title>{`${title} · LLM Console · Hub`}</title>
+      <PageHeading
+        title={title}
+        lead={
+          <nav className="llm-breadcrumb" aria-label="Breadcrumb">
+            <RouterLink href="/">Hub</RouterLink>
+            <span aria-hidden="true">/</span>
+            <RouterLink href="/llm">LLM</RouterLink>
+            <span aria-hidden="true">/</span>
+          </nav>
+        }
+        tabs={
+          <NavTabs
+            label="LLM Console views"
+            items={LENSES.map(({ path, label }) => ({
+              href: lensHref(path),
+              label,
+              current: path === lens,
+            }))}
+            renderLink={routerHrefLink}
+          />
+        }
+      >
+        <GlobalKillSwitch />
       </PageHeading>
-      <div className="llm-subnav">
-        <NavTabs
-          label="LLM Console views"
-          items={LLM_TABS.map((tab) => ({
-            href: tab.href,
-            label: tab.label,
-            current: tab.href === currentPath,
-          }))}
-          renderLink={(props) => (
-            <Link
-              to={props.href}
-              className={props.className}
-              activeOptions={{ exact: true, includeSearch: false }}
-              activeProps={{}}
-              {...(props["aria-current"] === undefined
-                ? {}
-                : { "aria-current": props["aria-current"] })}
-            >
-              {props.children}
-            </Link>
-          )}
-        />
+      {hasGlobalKillSwitch(killSwitches.data ?? []) ? (
+        <Banner severity="error" role="alert">
+          The global kill switch is on. The gateway refuses every request.
+        </Banner>
+      ) : null}
+      <div className="llm-context">
+        <Button
+          aria-expanded={rail.open}
+          aria-controls={rail.open ? railId : undefined}
+          onClick={rail.toggle}
+        >
+          <PanelLeftIcon aria-hidden="true" />
+          Filters
+        </Button>
+        <FilterTrail supported={supported} />
+        <StatusChips />
+        <RangePicker />
       </div>
-      {children}
+      <div className="llm-workbench">
+        <div
+          className="llm-columns"
+          data-rail={rail.open ? "" : undefined}
+          data-inspector={inspector === null ? undefined : ""}
+        >
+          {rail.open ? <FacetRail id={railId} supported={supported} /> : null}
+          <div className="llm-center">{children}</div>
+          {inspector}
+        </div>
+      </div>
     </main>
   );
 }

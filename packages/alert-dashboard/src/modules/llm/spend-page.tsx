@@ -118,7 +118,7 @@ export function LlmSpendPage(): React.JSX.Element {
   const loadedSpend = Loaded.fromQuery(spendQuery, ["spend"]);
 
   return (
-    <LlmConsoleShell title="Spend & Billing" currentPath="/llm/spend">
+    <LlmConsoleShell title="Spend" lens="/llm/spend">
       <LoadingBlock
         values={{ spend: loadedSpend }}
         fallback={<State kind="loading">Loading spend reconciliation…</State>}

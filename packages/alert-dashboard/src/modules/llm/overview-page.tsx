@@ -1,259 +1,94 @@
-import {
-  Button,
-  Chip,
-  SearchField,
-  Section,
-  Select,
-  Sheet,
-  State,
-  Tabs,
-} from "@shepherdjerred/console-ui";
-import { Loaded } from "@shepherdjerred/loaded";
-import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
+import { RouterLink } from "@shepherdjerred/console-client";
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
 
-import { StaleNotice } from "#client/stale-notice.tsx";
-import { age } from "#client/time.ts";
-
-import { llmTracesQuery } from "./api.ts";
-import { TracePayloadInspector } from "./direct-trace-inspector.tsx";
 import { LlmConsoleShell } from "./layout.tsx";
+import { Attention } from "./overview/attention.tsx";
+import { CreditRunway } from "./overview/credit-runway.tsx";
+import { QuotaPanel } from "./overview/quota-panel.tsx";
+import { SpendCadence } from "./overview/spend-cadence.tsx";
+import { formatInt } from "./presentation.ts";
+import { sessionsQuery, SESSIONS_LIMIT } from "./reports/api.ts";
+import type { SessionRow } from "./reports/schema.ts";
+import { SessionInspector } from "./traces/session-inspector.tsx";
+import { SessionsTable } from "./traces/sessions-table.tsx";
+import { Panel } from "./workbench/panel.tsx";
+import { ReportBlock } from "./workbench/report-block.tsx";
 import {
-  QuotaStripSection,
-  TelemetryAndPolicyRow,
-} from "./overview-sections.tsx";
-import {
-  TRACE_MODE_FILTER_OPTIONS,
-  TRACE_PROVIDER_FILTER_OPTIONS,
-  billingModeLabel,
-  formatInt,
-  type TraceModeFilter,
-} from "./presentation.ts";
-import {
-  ProviderSchema,
-  type Provider,
-  type TraceArchiveRow,
-} from "./schema.ts";
-import { formatTraceCost } from "./trace-cost.ts";
+  applicableFilters,
+  parseSelection,
+  TOTALS_FILTERS,
+  useWorkbench,
+  type Filters,
+} from "./workbench/search.ts";
+import { SliceStrip } from "./workbench/slice-strip.tsx";
 
-function UnifiedTraceStreamSection({
-  onSelectTrace,
+const TOP_SESSIONS = 8;
+
+function sessionTokens(row: SessionRow): number {
+  return row.input_tokens + row.cache_read_tokens + row.output_tokens;
+}
+
+function TopSessions({
+  filters,
 }: {
-  readonly onSelectTrace: (trace: TraceArchiveRow) => void;
-}) {
-  const [modeFilter, setModeFilter] = useState<TraceModeFilter>("all");
-  const [providerFilter, setProviderFilter] = useState<string>("all");
-  const [searchText, setSearchText] = useState<string>("");
-
-  const parsedProvider: Provider | null = useMemo(() => {
-    if (providerFilter === "all") return null;
-    const parsed = ProviderSchema.safeParse(providerFilter);
-    return parsed.success ? parsed.data : null;
-  }, [providerFilter]);
-
-  const tracesQuery = useQuery(
-    llmTracesQuery({
-      limit: 100,
-      ...(modeFilter === "all" ? {} : { billing_mode: modeFilter }),
-      ...(parsedProvider === null ? {} : { provider: parsedProvider }),
-    }),
-  );
-  const tracesLoaded = Loaded.fromQuery(tracesQuery, ["traces"]);
-
+  readonly filters: Filters;
+}): React.JSX.Element {
+  const sessions = useQuery(sessionsQuery(filters));
+  const count = sessions.data?.length;
   return (
-    <Section
-      title="Unified API + Subscription Trace Stream"
-      actions={
-        <Link className="ui-chip" data-kind="tag" to="/llm/traces">
-          Full Split-Pane Inspector
-        </Link>
+    <Panel
+      title="Largest sessions"
+      note={
+        count === undefined
+          ? undefined
+          : `${formatInt(Math.min(TOP_SESSIONS, count))} of ${count === SESSIONS_LIMIT ? `the newest ${formatInt(count)}` : formatInt(count)}, by tokens`
       }
+      actions={<RouterLink href="/llm/traces">All sessions</RouterLink>}
     >
-      <div className="llm-toolbar">
-        <Tabs
-          label="Billing mode filter"
-          options={TRACE_MODE_FILTER_OPTIONS}
-          value={modeFilter}
-          onChange={setModeFilter}
-        />
-        <Select
-          label="Filter by provider"
-          value={providerFilter}
-          onValueChange={setProviderFilter}
-          options={TRACE_PROVIDER_FILTER_OPTIONS}
-        />
-        <SearchField
-          label="Search caller, model, or host"
-          placeholder="Filter caller, model, host…"
-          value={searchText}
-          onChange={(event) => {
-            setSearchText(event.currentTarget.value);
-          }}
-        />
-      </div>
-
-      <LoadingBlock
-        values={{ traces: tracesLoaded }}
-        fallback={<State kind="loading">Loading trace stream…</State>}
-        renderError={(errors) => (
-          <State
-            kind="error"
-            action={
-              <Button
-                onClick={() => {
-                  void tracesQuery.refetch();
-                }}
-              >
-                Retry
-              </Button>
-            }
-          >
-            {`Unable to load trace stream: ${Loaded.messageOf(errors[0].error)}`}
-          </State>
+      <ReportBlock query={sessions} label="Sessions">
+        {(rows) => (
+          <SessionsTable
+            caption="Largest sessions by tokens"
+            sessions={rows
+              .toSorted(
+                (left, right) => sessionTokens(right) - sessionTokens(left),
+              )
+              .slice(0, TOP_SESSIONS)}
+            searchable={false}
+          />
         )}
-      >
-        {({ traces }, meta) => {
-          const queryLower = searchText.trim().toLowerCase();
-          const filtered = traces.filter((row) => {
-            if (queryLower !== "") {
-              const haystack =
-                `${row.caller} ${row.host} ${row.provider} ${row.model} ${row.trace_id}`.toLowerCase();
-              return haystack.includes(queryLower);
-            }
-            return true;
-          });
-
-          return (
-            <>
-              <StaleNotice errors={meta.errors} label="Trace stream" />
-              {filtered.length === 0 ? (
-                <State kind="empty">No traces match the current filters.</State>
-              ) : (
-                <div className="llm-table-scroll">
-                  <table className="ui-table" aria-label="Unified LLM traces">
-                    <thead>
-                      <tr>
-                        <th scope="col">Time</th>
-                        <th scope="col">Mode</th>
-                        <th scope="col">Caller</th>
-                        <th scope="col">Host</th>
-                        <th scope="col">Provider / Model</th>
-                        <th scope="col" className="ui-num">
-                          Tokens (In / Out)
-                        </th>
-                        <th scope="col" className="ui-num">
-                          Cost
-                        </th>
-                        <th scope="col" className="ui-num">
-                          Status
-                        </th>
-                        <th scope="col">Inspect</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {filtered.map((row) => (
-                        <tr
-                          key={`${row.trace_id}-${row.span_id}`}
-                          className="llm-trace-row"
-                        >
-                          <td className="llm-num">{age(row.started_at)}</td>
-                          <td>
-                            <Chip
-                              severity={
-                                row.billing_mode === "subscription"
-                                  ? "info"
-                                  : "ok"
-                              }
-                            >
-                              {billingModeLabel(row.billing_mode)}
-                            </Chip>
-                          </td>
-                          <th scope="row">
-                            <button
-                              type="button"
-                              className="llm-row-btn"
-                              onClick={() => {
-                                onSelectTrace(row);
-                              }}
-                            >
-                              {row.caller}
-                            </button>
-                          </th>
-                          <td>{row.host}</td>
-                          <td className="ui-mono">
-                            {`${row.provider}/${row.model}`}
-                          </td>
-                          <td className="ui-num">
-                            {`${formatInt(row.input_tokens)} / ${formatInt(row.output_tokens)}`}
-                          </td>
-                          <td className="ui-num">{formatTraceCost(row)}</td>
-                          <td className="ui-num">
-                            <Chip
-                              severity={row.status_code >= 400 ? "error" : "ok"}
-                            >
-                              {String(row.status_code)}
-                            </Chip>
-                          </td>
-                          <td>
-                            <Button
-                              onClick={() => {
-                                onSelectTrace(row);
-                              }}
-                            >
-                              Payload
-                            </Button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </>
-          );
-        }}
-      </LoadingBlock>
-    </Section>
+      </ReportBlock>
+    </Panel>
   );
 }
 
 export function LlmOverviewPage(): React.JSX.Element {
-  const [selectedTrace, setSelectedTrace] = useState<TraceArchiveRow | null>(
-    null,
-  );
-
+  const { search, update } = useWorkbench();
+  const filters = applicableFilters(search, TOTALS_FILTERS);
+  const selection = parseSelection(search);
   return (
-    <LlmConsoleShell title="LLM Console" currentPath="/llm">
-      <QuotaStripSection />
-      <TelemetryAndPolicyRow />
-      <UnifiedTraceStreamSection onSelectTrace={setSelectedTrace} />
-
-      <Sheet
-        open={selectedTrace !== null}
-        onOpenChange={(open) => {
-          if (!open) {
-            setSelectedTrace(null);
-          }
-        }}
-        side="right"
-        size="lg"
-        title={
-          selectedTrace === null
-            ? "Trace Inspector"
-            : `${selectedTrace.caller} · ${selectedTrace.provider}/${selectedTrace.model}`
-        }
-        {...(selectedTrace === null
-          ? {}
-          : {
-              description: `Trace ${selectedTrace.trace_id} on ${selectedTrace.host}`,
-            })}
-      >
-        {selectedTrace === null ? null : (
-          <TracePayloadInspector trace={selectedTrace} />
-        )}
-      </Sheet>
+    <LlmConsoleShell
+      title="Overview"
+      lens="/llm"
+      supported={TOTALS_FILTERS}
+      inspector={
+        selection?.kind === "session" ? (
+          <SessionInspector
+            key={selection.key}
+            sessionKey={selection.key}
+            onClose={() => {
+              update({ selected: undefined, turn: undefined });
+            }}
+          />
+        ) : null
+      }
+    >
+      <SliceStrip filters={filters} />
+      <SpendCadence filters={filters} />
+      <CreditRunway range={filters.range} />
+      <QuotaPanel />
+      <Attention filters={filters} />
+      <TopSessions filters={filters} />
     </LlmConsoleShell>
   );
 }

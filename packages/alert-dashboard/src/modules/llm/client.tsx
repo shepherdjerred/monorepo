@@ -20,13 +20,14 @@ import type {
   ModuleSearchResult,
 } from "#client/platform/module.ts";
 
-import { fetchLlmJson, llmTracesSearch } from "./api.ts";
+import { fetchLlmJson } from "./api.ts";
 import {
   ModelAliasSchema,
   TraceArchiveRowSchema,
   TraceIdParamSchema,
   VirtualKeyRecordSchema,
 } from "./schema.ts";
+import { llmWorkbenchSearch } from "./workbench/search.ts";
 
 const LlmOverviewPage = queryComponent("hub-llm:LlmOverviewPage", async () => {
   const mod = await import("./overview-page.tsx");
@@ -67,22 +68,25 @@ export function createLlmRoutes<TRoot extends AnyRootRoute>(
     createRoute({
       getParentRoute,
       path: "/llm",
+      validateSearch: llmWorkbenchSearch,
       component: llmPage(LlmOverviewPage),
     }),
     createRoute({
       getParentRoute,
       path: "/llm/traces",
-      validateSearch: llmTracesSearch,
+      validateSearch: llmWorkbenchSearch,
       component: llmPage(LlmTracesPage),
     }),
     createRoute({
       getParentRoute,
       path: "/llm/policies",
+      validateSearch: llmWorkbenchSearch,
       component: llmPage(LlmPoliciesPage),
     }),
     createRoute({
       getParentRoute,
       path: "/llm/spend",
+      validateSearch: llmWorkbenchSearch,
       component: llmPage(LlmSpendPage),
     }),
     // Old ids name Brim's own archive, so a session or request opens the list.
@@ -117,7 +121,7 @@ export const llmPaletteSearch: ModuleSearch = async (query, signal) => {
       id: `trace-jump-${trimmed}`,
       group: "LLM Console",
       label: `Inspect LLM trace ${trimmed.slice(0, 12)}…`,
-      detail: "Open in Traces & Trajectories",
+      detail: "Open in Traces & Sessions",
       to: `/llm/traces?traceId=${encodeURIComponent(trimmed)}`,
     });
   }
@@ -221,7 +225,7 @@ export const llmClientModule: ClientModule = {
     },
     {
       id: "traces",
-      label: "LLM Console: Traces & Trajectories",
+      label: "LLM Console: Traces & Sessions",
       icon: WaypointsIcon,
       keywords: ["llm", "traces", "trajectories", "tempo", "archive"],
       run: ({ navigate }) => {
@@ -230,7 +234,7 @@ export const llmClientModule: ClientModule = {
     },
     {
       id: "policies",
-      label: "LLM Console: Keys, Budgets & Aliases",
+      label: "LLM Console: Keys & Routing",
       icon: KeyRoundIcon,
       keywords: ["llm", "virtual keys", "budgets", "aliases", "kill-switch"],
       run: ({ navigate }) => {

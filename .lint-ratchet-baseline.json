@@ -31,6 +31,7 @@
     "packages/tracker/src/client/shell/app.tsx": 2
   },
   "custom-rules/no-use-effect": {
+    "packages/alert-dashboard/src/modules/llm/traces/session-stepper.tsx": 1,
     "packages/arcade/packages/frontend/src/input/analog-stick.tsx": 1,
     "packages/arcade/packages/frontend/src/input/control-settings.tsx": 1,
     "packages/arcade/packages/frontend/src/input/use-physical-controls.ts": 1,

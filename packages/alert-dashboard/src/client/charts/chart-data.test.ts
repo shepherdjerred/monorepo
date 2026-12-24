@@ -10,7 +10,8 @@ import {
 } from "./chart-data.ts";
 import {
   barFillColor,
-  seriesFillColor,
+  areaFillColor,
+  seriesColor,
   STACKED_AREA_ALPHA,
   thresholdColor,
 } from "./chart-palette.ts";
@@ -129,17 +130,27 @@ describe("stacked-area cumulative alignment & legend indexes", () => {
   it("builds adjacent uPlot bands and translucent fills (28% light, 32% dark)", () => {
     expect(STACKED_AREA_ALPHA.light).toBe(0.28);
     expect(STACKED_AREA_ALPHA.dark).toBe(0.32);
-    expect(seriesFillColor("light", 0)).toBe("rgba(42, 120, 214, 0.28)");
-    expect(seriesFillColor("dark", 0)).toBe("rgba(57, 135, 229, 0.32)");
-    expect(barFillColor("light", 1)).toBe("rgba(235, 104, 52, 0.24)");
+    expect(areaFillColor("light", seriesColor("light", 0))).toBe(
+      "rgba(42, 120, 214, 0.28)",
+    );
+    expect(areaFillColor("dark", seriesColor("dark", 0))).toBe(
+      "rgba(57, 135, 229, 0.32)",
+    );
+    expect(barFillColor("light", seriesColor("light", 1))).toBe(
+      "rgba(235, 104, 52, 0.24)",
+    );
 
-    const bands = stackedSeriesBands(3, (idx) => seriesFillColor("light", idx));
+    const bands = stackedSeriesBands(3, (idx) =>
+      areaFillColor("light", seriesColor("light", idx)),
+    );
     expect(bands).toEqual([
       { series: [2, 1], fill: "rgba(235, 104, 52, 0.28)" },
       { series: [3, 2], fill: "rgba(27, 175, 122, 0.28)" },
     ]);
     expect(
-      stackedSeriesBands(1, (idx) => seriesFillColor("light", idx)),
+      stackedSeriesBands(1, (idx) =>
+        areaFillColor("light", seriesColor("light", idx)),
+      ),
     ).toEqual([]);
   });
 

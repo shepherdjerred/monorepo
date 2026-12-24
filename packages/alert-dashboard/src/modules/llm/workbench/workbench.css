@@ -1,0 +1,353 @@
+/*
+ * The LLM Console workbench: a 200px filter rail, a fluid centre and a 420px
+ * inspector. The page itself scrolls; rail and inspector stick to it and
+ * scroll on their own. The columns answer to the workbench's own width, which
+ * changes with Hub's sidebar, not to the window's.
+ */
+@layer ui.app {
+  /* Let the page fill the panel, so the rail reaches its bottom edge. */
+  .app-content:has(> .llm-page) {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+  }
+  .llm-page {
+    --llm-rail: 200px;
+    --llm-inspector: 420px;
+
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+  }
+
+  .llm-dot {
+    display: inline-block;
+    flex: none;
+    inline-size: 7px;
+    block-size: 7px;
+    margin-inline-end: 5px;
+    border-radius: var(--ui-radius-xs);
+    background: var(--ui-faint);
+  }
+
+  .llm-breadcrumb {
+    display: flex;
+    align-items: center;
+    gap: var(--ui-space-1);
+  }
+
+  /* Filters, range and gateway state, under the page header. */
+  .llm-context {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ui-space-2) var(--ui-space-3);
+    padding: 6px var(--ui-space-3);
+    border-block-end: 1px solid var(--ui-line);
+    background: var(--ui-head);
+  }
+  .llm-context-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ui-space-2);
+    margin-inline-start: auto;
+  }
+  .llm-trail {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ui-space-1);
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0;
+    color: var(--ui-muted);
+    font-size: var(--ui-text-sm);
+    list-style: none;
+  }
+  .llm-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--ui-space-1);
+    min-block-size: 24px;
+    max-inline-size: 100%;
+    padding: 0 var(--ui-space-2);
+    border: 1px solid var(--ui-accent);
+    border-radius: var(--ui-radius-sm);
+    background: var(--ui-sev-ok-soft);
+    color: var(--ui-sev-ok-text);
+    font: inherit;
+    font-weight: var(--ui-weight-medium);
+    overflow-wrap: anywhere;
+    cursor: pointer;
+  }
+  .llm-pill[data-idle] {
+    border-color: var(--ui-line);
+    background: var(--ui-panel);
+    color: var(--ui-muted);
+  }
+  .llm-pill svg {
+    flex: none;
+    inline-size: 12px;
+    block-size: 12px;
+  }
+
+  .llm-range {
+    display: flex;
+    gap: 1px;
+    min-inline-size: 0;
+    margin: 0;
+    padding: 1px;
+    border: 1px solid var(--ui-line);
+    border-radius: var(--ui-radius-sm);
+    background: var(--ui-bg);
+  }
+  .llm-range-option {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-block-size: 24px;
+    padding: 0 var(--ui-space-2);
+    border-radius: var(--ui-radius-xs);
+    color: var(--ui-muted);
+    font-size: var(--ui-text-xs);
+    font-weight: var(--ui-weight-medium);
+    cursor: pointer;
+  }
+  .llm-range-option:hover {
+    color: var(--ui-ink);
+  }
+  .llm-range-option:has(:checked) {
+    background: var(--ui-panel);
+    color: var(--ui-ink);
+    font-weight: var(--ui-weight-strong);
+  }
+  .llm-range-option:has(:focus-visible) {
+    outline: 2px solid var(--ui-accent);
+    outline-offset: 1px;
+  }
+
+  .llm-workbench {
+    display: flex;
+    flex: 1;
+    container: llm-workbench / inline-size;
+  }
+  .llm-columns {
+    display: grid;
+    flex: 1;
+    grid-template-columns: minmax(0, 1fr);
+    min-inline-size: 0;
+  }
+  .llm-center {
+    container: llm-center / inline-size;
+    display: flex;
+    flex-direction: column;
+    grid-row: 2;
+    gap: var(--ui-space-3);
+    min-inline-size: 0;
+    padding-block-end: var(--ui-space-4);
+  }
+
+  .llm-rail {
+    grid-row: 1;
+    min-inline-size: 0;
+    border-block-end: 1px solid var(--ui-line);
+    background: var(--ui-head);
+  }
+  .llm-rail-scroll {
+    display: grid;
+    gap: var(--ui-space-3);
+    padding: var(--ui-space-3) 10px;
+  }
+  .llm-facet-group {
+    display: grid;
+    align-content: start;
+    gap: 1px;
+    min-inline-size: 0;
+  }
+  .llm-facet-group h2,
+  .llm-credit-watch h2 {
+    margin: 0;
+    padding: 0 var(--ui-space-1) 2px;
+    color: var(--ui-muted);
+    font-size: var(--ui-text-xs);
+    font-weight: var(--ui-weight-strong);
+  }
+  .llm-facet {
+    display: flex;
+    align-items: center;
+    inline-size: 100%;
+    min-block-size: 24px;
+    padding: 0 var(--ui-space-1);
+    border: 1px solid transparent;
+    border-radius: var(--ui-radius-sm);
+    background: transparent;
+    color: var(--ui-ink-2);
+    font: inherit;
+    font-size: var(--ui-text-sm);
+    text-align: start;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .llm-facet:hover {
+    background: var(--ui-side-hover);
+    color: var(--ui-ink);
+  }
+  .llm-facet:is([aria-pressed="true"], [data-active]) {
+    border-color: var(--ui-line);
+    background: var(--ui-panel);
+    color: var(--ui-accent);
+    font-weight: var(--ui-weight-strong);
+  }
+  .llm-facet:disabled {
+    color: var(--ui-muted);
+    cursor: default;
+  }
+  .llm-facet-label {
+    flex: 1;
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .llm-facet-count {
+    flex: none;
+    padding-inline-start: var(--ui-space-1);
+    color: var(--ui-muted);
+    font-family: var(--ui-font-mono);
+    font-size: 10.5px;
+    font-weight: var(--ui-weight-regular);
+    font-variant-numeric: tabular-nums;
+  }
+  .llm-facet-more {
+    color: var(--ui-accent);
+  }
+  .llm-facet-note {
+    margin: 0;
+    padding: 0 var(--ui-space-1);
+    color: var(--ui-muted);
+    font-size: var(--ui-text-xs);
+  }
+  .llm-credit-watch {
+    display: grid;
+    gap: var(--ui-space-2);
+    padding: 10px;
+    border-block-start: 1px solid var(--ui-line);
+    background: var(--ui-bg);
+  }
+
+  /* The inspector covers the centre until there is room beside it. */
+  .llm-inspector {
+    z-index: var(--ui-z-sticky);
+    grid-row: 1 / -1;
+    grid-column: 1 / -1;
+    justify-self: end;
+    inline-size: min(100%, var(--llm-inspector));
+    min-inline-size: 0;
+    border-inline-start: 1px solid var(--ui-line);
+    background: var(--ui-panel);
+    box-shadow: var(--ui-shadow-menu);
+  }
+  .llm-inspector-sticky {
+    position: sticky;
+    inset-block-start: 0;
+    display: flex;
+    flex-direction: column;
+    max-block-size: 100dvh;
+  }
+  .llm-inspector-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ui-space-1) var(--ui-space-2);
+    min-block-size: 40px;
+    padding: 6px var(--ui-space-3);
+    border-block-end: 1px solid var(--ui-line);
+    background: var(--ui-head);
+  }
+  .llm-inspector-kind {
+    color: var(--ui-muted);
+    font-size: var(--ui-text-xs);
+    font-weight: var(--ui-weight-medium);
+  }
+  .llm-inspector-head h2 {
+    flex: 1;
+    min-inline-size: 0;
+    margin: 0;
+    font-family: var(--ui-font-mono);
+    font-size: var(--ui-text-md);
+    font-weight: var(--ui-weight-strong);
+    overflow-wrap: anywhere;
+  }
+  .llm-inspector-body {
+    display: grid;
+    align-content: start;
+    min-block-size: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .llm-inspector-body > * {
+    min-inline-size: 0;
+  }
+  @media (pointer: coarse) {
+    .llm-facet,
+    .llm-pill,
+    .llm-turn-bar {
+      min-block-size: 44px;
+    }
+    .llm-turn-bars {
+      block-size: 52px;
+    }
+    .llm-range-option {
+      min-inline-size: 44px;
+      min-block-size: 44px;
+    }
+  }
+
+  @container llm-workbench (inline-size > 640px) {
+    .llm-columns[data-rail] {
+      grid-template-columns: var(--llm-rail) minmax(0, 1fr);
+    }
+    .llm-rail,
+    .llm-center {
+      grid-row: 1;
+    }
+    .llm-columns[data-rail] > .llm-center {
+      grid-column: 2;
+    }
+    .llm-rail {
+      border-block-end: 0;
+      border-inline-end: 1px solid var(--ui-line);
+    }
+    .llm-rail-sticky {
+      position: sticky;
+      inset-block-start: 0;
+      display: flex;
+      flex-direction: column;
+      max-block-size: 100dvh;
+    }
+    .llm-rail-scroll {
+      min-block-size: 0;
+      overflow-y: auto;
+    }
+  }
+
+  @container llm-workbench (inline-size > 1160px) {
+    .llm-columns[data-inspector] {
+      grid-template-columns: minmax(0, 1fr) var(--llm-inspector);
+    }
+    .llm-columns[data-rail][data-inspector] {
+      grid-template-columns: var(--llm-rail) minmax(0, 1fr) var(--llm-inspector);
+    }
+    .llm-inspector {
+      grid-row: 1;
+      grid-column: -2 / -1;
+      box-shadow: none;
+    }
+  }
+}
+
+/* The columns run to the panel's edge; the centre has its own end space. */
+.llm-page {
+  padding-block-end: 0;
+}
