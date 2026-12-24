@@ -11,7 +11,6 @@ export const TrackerIssueSearchResultSchema = itemsOf(
   z.object({
     identifier: z.string().min(1),
     title: z.string().min(1),
-    team: z.object({ key: z.string().min(1) }).optional(),
     state: z.object({ name: z.string().min(1) }).optional(),
   }),
 );

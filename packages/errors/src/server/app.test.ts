@@ -49,13 +49,13 @@ async function setupHarness(options?: {
     trackerCreationEnabled: () => Promise.resolve(true),
     trackerClient: {
       issueUrlForIdentifier: (id) =>
-        `https://tracker.tailnet-1a49.ts.net/AI/issues/${id}`,
+        `https://tracker.tailnet-1a49.ts.net/issues/${id}`,
       createIssue: () => {
         ticketSeq += 1;
         const identifier = `AI-${String(ticketSeq)}`;
         return Promise.resolve({
           identifier,
-          url: `https://tracker.tailnet-1a49.ts.net/AI/issues/${identifier}`,
+          url: `https://tracker.tailnet-1a49.ts.net/issues/${identifier}`,
         });
       },
     },

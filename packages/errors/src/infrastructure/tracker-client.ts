@@ -60,7 +60,7 @@ export function createTrackerIssueClient(options: {
   });
 
   const issueUrlForIdentifier = (identifier: string): string =>
-    `${publicBase}/AI/issues/${encodeURIComponent(identifier)}`;
+    `${publicBase}/issues/${encodeURIComponent(identifier)}`;
 
   return {
     issueUrlForIdentifier,

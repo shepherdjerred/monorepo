@@ -63,7 +63,7 @@ export function issueGlyphLabel(
 }
 
 export function trackerIssueUrl(identifier: string): string {
-  return `${DEFAULT_TRACKER_BASE_URL}/AI/issues/${encodeURIComponent(identifier)}`;
+  return `${DEFAULT_TRACKER_BASE_URL}/issues/${encodeURIComponent(identifier)}`;
 }
 
 export type GroupedStackFrame =

@@ -18,6 +18,7 @@ import {
 } from "#infrastructure/seed-projects.ts";
 import { normalizeIgnoredItemType } from "#infrastructure/telemetry.ts";
 import { createTrackerIssueClient } from "#infrastructure/tracker-client.ts";
+import { trackerIssueRoute } from "#test-support/tracker-issue-route.ts";
 
 describe("BootstrapSchema and behaviorConfig", () => {
   it("parses defaults and empty optional strings cleanly", async () => {
@@ -38,6 +39,16 @@ describe("BootstrapSchema and behaviorConfig", () => {
     expect(await cfg.value("trackerCreationEnabled")).toBe(true);
     expect(await cfg.value("telemetryEnabled")).toBe(true);
   });
+});
+
+it("links issues at the route Tracker declares", async () => {
+  const { issueUrlForIdentifier } = createTrackerIssueClient({
+    apiUrl: "http://tracker.tracker.svc.cluster.local:7351",
+    publicUrl: "https://tracker.tailnet-1a49.ts.net",
+  });
+  expect(new URL(issueUrlForIdentifier("AI-599")).pathname).toBe(
+    await trackerIssueRoute("AI-599"),
+  );
 });
 
 describe("Outbound mail outbox and Tracker tRPC client", () => {
@@ -214,7 +225,7 @@ describe("Outbound mail outbox and Tracker tRPC client", () => {
     });
     expect(created).toEqual({
       identifier: "AI-599",
-      url: "https://tracker.tailnet-1a49.ts.net/AI/issues/AI-599",
+      url: "https://tracker.tailnet-1a49.ts.net/issues/AI-599",
     });
     expect(capturedUrl).toBe(
       "http://tracker.tracker.svc.cluster.local:7351/trpc/issues.create",

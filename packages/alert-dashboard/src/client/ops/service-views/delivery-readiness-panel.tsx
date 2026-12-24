@@ -415,7 +415,7 @@ export function DeliveryReadinessPanel({
     [cluster, detail],
   );
 
-  const deliveryServiceUrl = `${APP_HOSTS.delivery}/services/${encodeURIComponent(detail.service.id)}`;
+  const deliveryServiceUrl = `${APP_HOSTS.delivery}/pipelines/${encodeURIComponent(detail.service.id)}`;
 
   return (
     <Section
