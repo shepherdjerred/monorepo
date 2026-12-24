@@ -1,12 +1,13 @@
-use super::sessions::SpendFilter;
 use super::spend::GroupBy;
 use super::*;
 use crate::admin::tests::test_catalog;
 use crate::anthropic_batch::test_store::IsolatedSchema;
-use crate::types::{GatewayStore, Provider, TraceCursor, TraceQuery};
+use crate::types::{GatewayStore, Provider, TraceCursor, TraceQuery, TurnFilter};
 use chrono::{Duration, TimeZone};
 use serde_json::json;
 use uuid::Uuid;
+
+mod hub;
 
 type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 
@@ -105,7 +106,7 @@ async fn postgres_grouped_spend_keeps_estimates_apart_and_prices_cache_savings()
     // Outside the window: its end is exclusive.
     fixture.spend(0, json!({"cost_usd": 100.0})).await?;
 
-    let all = SpendFilter::default();
+    let all = TurnFilter::default();
     let report = |daily| {
         let window = fixture.last_day();
         fixture
@@ -191,7 +192,7 @@ async fn postgres_grouped_spend_is_complete_or_refused() -> TestResult {
         .execute(fixture.reports.pool())
         .await
     };
-    let (window, all) = (fixture.last_day(), SpendFilter::default());
+    let (window, all) = (fixture.last_day(), TurnFilter::default());
     let report = || {
         fixture
             .reports
@@ -231,13 +232,14 @@ async fn postgres_sessions_group_turns_by_their_best_key() -> TestResult {
     for (minutes_ago, columns) in turns {
         fixture.spend(minutes_ago, columns).await?;
     }
-    let sessions = async |filter: SpendFilter| {
+    let sessions = async |filter: TurnFilter| {
         fixture
             .reports
-            .sessions(fixture.last_day(), &filter, 10)
+            .sessions(fixture.last_day(), &filter, 10, None)
             .await
+            .map(|(rows, _)| rows)
     };
-    let rows = sessions(SpendFilter::default()).await?;
+    let rows = sessions(TurnFilter::default()).await?;
     let keys: Vec<_> = rows.iter().map(|row| row["session_key"].clone()).collect();
     assert_eq!(keys, [json!("t4"), json!("l1"), json!("s1")]);
     let session = &rows[2];
@@ -245,10 +247,10 @@ async fn postgres_sessions_group_turns_by_their_best_key() -> TestResult {
     assert_eq!(session["fallback_count"], 2);
     assert_eq!(session["models"], json!(["gpt-6-luna", "gpt-6.1-sol"]));
     assert_eq!(session["launch_id"], "l1");
-    let beta = SpendFilter {
-        host: Some("beta".to_owned()),
-        provider: Some(Provider::Openai.into()),
-        ..SpendFilter::default()
+    let beta = TurnFilter {
+        host: vec!["beta".to_owned()],
+        provider: vec![Provider::Openai.into()],
+        ..TurnFilter::default()
     };
     assert_eq!(sessions(beta).await?.len(), 1);
 
@@ -277,18 +279,24 @@ async fn postgres_facets_ignore_only_their_own_filter() -> TestResult {
         .await?;
     let old = json!({"host": "beta", "provider": "kimi", "cost_basis": null, "cost_usd": 0});
     fixture.trace("c", old).await?;
-    let facets = async |query: TraceQuery| fixture.reports.facets(&query).await;
-    let alpha = TraceQuery {
-        host: Some("alpha".to_owned()),
-        ..TraceQuery::default()
+    let facets = async |filter: TurnFilter| {
+        let query = TraceQuery {
+            filter,
+            ..TraceQuery::default()
+        };
+        fixture.reports.facets(&query).await
+    };
+    let alpha = TurnFilter {
+        host: vec!["alpha".to_owned()],
+        ..TurnFilter::default()
     };
     let found = facets(alpha).await?;
     let hosts = json!([{"value": "beta", "count": 2}, {"value": "alpha", "count": 1}]);
     assert_eq!(found["host"], hosts);
     assert_eq!(found["provider"], json!([{"value": "openai", "count": 1}]));
-    let unpriced = TraceQuery {
+    let unpriced = TurnFilter {
         unpriced_only: true,
-        ..TraceQuery::default()
+        ..TurnFilter::default()
     };
     let found = facets(unpriced).await?;
     assert_eq!(
@@ -296,10 +304,10 @@ async fn postgres_facets_ignore_only_their_own_filter() -> TestResult {
         json!([{"value": "moonshot", "count": 1}])
     );
     assert_eq!(found["cost_basis"].as_array().map(Vec::len), Some(2));
-    let refused = TraceQuery {
+    let refused = TurnFilter {
         status_min: Some(400),
         status_max: Some(499),
-        ..TraceQuery::default()
+        ..TurnFilter::default()
     };
     let found = facets(refused).await?;
     assert_eq!(found["host"], json!([{"value": "beta", "count": 1}]));
@@ -307,6 +315,14 @@ async fn postgres_facets_ignore_only_their_own_filter() -> TestResult {
         found["status_class"][0],
         json!({"value": "2xx", "count": 2})
     );
+    let classes = TurnFilter {
+        host: vec!["alpha".to_owned(), "beta".to_owned()],
+        status_class: vec![4, 5],
+        ..TurnFilter::default()
+    };
+    let found = facets(classes).await?;
+    assert_eq!(found["host"], json!([{"value": "beta", "count": 1}]));
+    assert_eq!(found["status_class"].as_array().map(Vec::len), Some(2));
     fixture.schema.drop().await?;
     Ok(())
 }
@@ -325,7 +341,10 @@ async fn postgres_traces_page_without_gaps_or_repeats() -> TestResult {
     loop {
         let page = TraceQuery {
             limit: Some(1),
-            model: Some("gpt-6.1-sol".to_owned()),
+            filter: TurnFilter {
+                model: vec!["gpt-6.1-sol".to_owned()],
+                ..TurnFilter::default()
+            },
             until: Some(fixture.now),
             after,
             ..TraceQuery::default()

@@ -199,6 +199,7 @@ pub fn router(state: Arc<AdminState>) -> Router {
         .route("/facets", get(reports::facets))
         .route("/catalog", get(reports::catalog))
         .route("/finance/summary", get(finance::summary))
+        .route("/finance/daily", get(finance::daily))
         .route("/finance/plans", get(finance::plans))
         .route("/finance/plans/{provider}", patch(finance::update_plan))
         .route(
