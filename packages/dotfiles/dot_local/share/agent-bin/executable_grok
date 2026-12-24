@@ -1,3 +1,5 @@
 #!/bin/sh
-# grok, through the agent environment (see agent-exec).
+# grok, through the agent environment (see agent-exec; exports
+# GROK_EXTRA_CA_BUNDLE / NODE_EXTRA_CA_CERTS and recycles stale unproxied
+# agent-host daemons when llm-proxy is enabled).
 exec "${0%/*}/agent-exec" grok --permission-mode auto --no-memory -- "$@"

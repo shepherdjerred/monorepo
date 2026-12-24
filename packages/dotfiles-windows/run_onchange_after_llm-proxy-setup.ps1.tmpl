@@ -1,0 +1,37 @@
+# Fetches the llm-gateway CA into ~/.toolkit/llm-gateway (never the Windows
+# certificate store) and turns the workstation proxy on. chezmoi re-runs this
+# when a line below changes: when the shim runner changes, when toolkit gets
+# installed, and on every apply until a CA has been synced, so an offline first
+# apply catches up.
+# agent-exec-cmd-sha256: {{ include "dot_local/share/agent-bin/agent-exec.cmd" | sha256sum }}
+{{- if not (or (lookPath "toolkit") (stat (joinPath .chezmoi.homeDir ".local/bin/toolkit.exe"))) }}
+# state: toolkit-missing
+{{- else if stat (joinPath .chezmoi.homeDir ".toolkit/llm-gateway/ca.pem") }}
+# state: ca-synced
+{{- else }}
+# state: ca-missing {{ now | date "2006-01-02T15:04:05Z07:00" }}
+{{- end }}
+$ErrorActionPreference = 'Stop'
+# Failures are reported below; they must not stop `chezmoi apply`.
+$PSNativeCommandUseErrorActionPreference = $false
+
+$homeDir = '{{ .chezmoi.homeDir | replace "'" "''" }}'
+$toolkit = Join-Path $homeDir '.local\bin\toolkit.exe'
+if (-not (Test-Path -LiteralPath $toolkit -PathType Leaf)) {
+    $command = Get-Command toolkit -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    if (-not $command) { exit 0 }
+    $toolkit = $command.Source
+}
+
+try {
+    & $toolkit llm proxy sync-ca
+    if ($LASTEXITCODE -ne 0) { throw "sync-ca exited $LASTEXITCODE" }
+    # An existing config is a choice: `toolkit llm proxy disable` stays disabled.
+    if (-not (Test-Path -LiteralPath (Join-Path $homeDir '.toolkit\llm-gateway\config.json') -PathType Leaf)) {
+        & $toolkit llm proxy enable
+        if ($LASTEXITCODE -ne 0) { throw "enable exited $LASTEXITCODE" }
+    }
+} catch {
+    Write-Warning "llm-proxy-setup: $_; run ``toolkit llm proxy sync-ca`` and ``toolkit llm proxy enable`` once the gateway is reachable"
+}
+exit 0

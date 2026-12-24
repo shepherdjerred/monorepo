@@ -348,6 +348,20 @@ else
     log_warn "GCM unavailable; skipping configuration"
 fi
 
+# Route coding agents through llm-proxy. chezmoi's llm-proxy-setup hook does this
+# once toolkit is built; repeat it here in case the CA was unreachable then.
+export PATH="${HOME}/.local/bin:${PATH}"
+if command -v toolkit >/dev/null 2>&1; then
+    log_info "Syncing LLM gateway CA and enabling workstation proxy"
+    if toolkit llm proxy sync-ca && { [ -f "${HOME}/.toolkit/llm-gateway/config.json" ] || toolkit llm proxy enable; }; then
+        log_success "LLM gateway proxy configured"
+    else
+        log_warn "LLM gateway proxy setup failed (verify Tailscale connectivity and re-run: toolkit llm proxy sync-ca && toolkit llm proxy enable)"
+    fi
+else
+    log_warn "toolkit is not installed; run 'bun run install:local' in packages/toolkit, then 'chezmoi apply' to route agents through llm-proxy"
+fi
+
 # remove bash/zsh files, history, etc
 rm -rf ~/.bash_history ~/.bash_logout ~/.zsh_history ~/.zshrc
 

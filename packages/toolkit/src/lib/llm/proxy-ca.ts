@@ -30,6 +30,9 @@ const WINDOWS_SYSTEM_ROOTS_SCRIPT = [
   "}",
 ].join(" ");
 
+/** `chezmoi apply` runs sync-ca, so an unreachable gateway must fail quickly. */
+const CA_FETCH_TIMEOUT_MS = 15_000;
+
 export type ProxyCommandRunner = (
   argv: readonly string[],
 ) => Promise<{ exitCode: number; stdout: string; stderr: string }>;
@@ -155,7 +158,10 @@ export async function syncGatewayCa(
     options.adminUrl ?? config?.adminUrl ?? DEFAULT_GATEWAY_ADMIN_URL,
   );
   const sourceUrl = `${adminUrl.replace(/\/+$/u, "")}/ca.pem`;
-  const fetchFn = options.fetchImpl ?? ((url: string) => fetch(url));
+  const fetchFn =
+    options.fetchImpl ??
+    ((url: string) =>
+      fetch(url, { signal: AbortSignal.timeout(CA_FETCH_TIMEOUT_MS) }));
   const response = await fetchFn(sourceUrl);
   if (!response.ok) {
     throw new Error(

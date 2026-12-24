@@ -135,37 +135,19 @@ At the console (or KVM) once:
    (`op://v64ocnykdqju4ui6j6pua56xw4/hermes-llm-gateway/LLM_GATEWAY_API_KEY`):
 
    ```dotenv
-   OPENAI_BASE_URL=https://llm-gateway.tailnet-1a49.ts.net/openai/v1
-   ANTHROPIC_BASE_URL=https://llm-gateway.tailnet-1a49.ts.net/anthropic
-   ANTHROPIC_CUSTOM_HEADERS="X-LLM-Host: jobs"
    OPENAI_API_KEY=<hermes-llm-gateway LLM_GATEWAY_API_KEY>
    VOICE_TOOLS_OPENAI_KEY=<hermes-llm-gateway LLM_GATEWAY_API_KEY>
    ANTHROPIC_API_KEY=<hermes-llm-gateway LLM_GATEWAY_API_KEY>
    ```
 
-   The `openai-api` model provider reads `OPENAI_BASE_URL`, the `anthropic`
-   provider reads `ANTHROPIC_BASE_URL`, and voice tools use
-   `VOICE_TOOLS_OPENAI_KEY`. Use the Hermes machine's hostname in
-   `ANTHROPIC_CUSTOM_HEADERS` and `model.default_headers.X-LLM-Host` so gateway
-   traces identify the host. The Anthropic gateway attributes the caller from
-   the Hermes virtual key.
-
-   Set the OpenAI headers and speech endpoints in `~/.hermes/config.yaml`.
-   Specify the voice because Hermes defaults to `alloy` for a custom endpoint.
-
-   ```yaml
-   model:
-     default_headers:
-       X-LLM-Caller: hermes
-       X-LLM-Host: jobs
-   tts:
-     openai:
-       base_url: https://llm-gateway.tailnet-1a49.ts.net/openai/v1
-       voice: marin
-   stt:
-     openai:
-       base_url: https://llm-gateway.tailnet-1a49.ts.net/openai/v1
-   ```
+   Then run `chezmoi apply` and restart Hermes. Chezmoi keeps the gateway
+   routing in both files and leaves everything else in them alone:
+   `run_after_hermes-gateway-routing.sh.tmpl` sets `OPENAI_BASE_URL`,
+   `ANTHROPIC_BASE_URL`, and `ANTHROPIC_CUSTOM_HEADERS` in `~/.hermes/.env`, and
+   `private_dot_hermes/modify_private_config.yaml.tmpl` sets the OpenAI headers and
+   speech endpoints in `~/.hermes/config.yaml`. The voice is explicit because
+   Hermes defaults to `alloy` for a custom endpoint. Both tag traces with this
+   Mac's hostname, and neither creates a file Hermes has not written yet.
 
    Also add `MCP_FACET_API_KEY`, the scoped read-only
    `MONARCH_EXPORT_S3_ACCESS_KEY_ID` / `MONARCH_EXPORT_S3_SECRET_ACCESS_KEY`

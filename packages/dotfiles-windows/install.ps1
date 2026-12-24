@@ -70,6 +70,21 @@ Invoke-Native { chezmoi init --apply --source $source }
 $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
 Invoke-Native { mise install }
 
+# Route coding agents through llm-proxy. chezmoi's llm-proxy-setup hook does this
+# once toolkit is built; repeat it here in case the CA was unreachable then.
+$toolkitCmd = Get-Command toolkit -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+if ($toolkitCmd) {
+    & $toolkitCmd.Source llm proxy sync-ca
+    if ($LASTEXITCODE -ne 0) {
+        Write-Warning 'LLM gateway CA sync failed; run `toolkit llm proxy sync-ca` and `toolkit llm proxy enable` once Tailscale is up'
+    } elseif (-not (Test-Path -LiteralPath (Join-Path $HOME '.toolkit\llm-gateway\config.json') -PathType Leaf)) {
+        & $toolkitCmd.Source llm proxy enable
+        if ($LASTEXITCODE -ne 0) { Write-Warning "toolkit llm proxy enable failed with exit code $LASTEXITCODE" }
+    }
+} else {
+    Write-Warning 'toolkit is not installed; run `bun run install:local` in packages/toolkit, then `chezmoi apply` to route agents through llm-proxy'
+}
+
 Invoke-Native { & "$msys\usr\bin\fish.exe" -lc 'type -q fisher; or begin; curl -sL https://raw.githubusercontent.com/jorgebucaran/fisher/main/functions/fisher.fish | source; end; fisher update' }
 
 # Inside WSL, packages/dotfiles/install.sh sets up the Linux side.

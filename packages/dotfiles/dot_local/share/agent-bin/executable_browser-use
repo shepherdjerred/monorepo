@@ -1,0 +1,3 @@
+#!/bin/sh
+# browser-use, through llm-proxy (see proxy-exec).
+exec "${0%/*}/proxy-exec" browser-use "$@"

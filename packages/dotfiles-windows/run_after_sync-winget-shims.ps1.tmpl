@@ -5,30 +5,31 @@
 # Runs on every apply (idempotent) so WinGet upgrades refresh ~/.local/bin.
 $ErrorActionPreference = 'Stop'
 
+$agentBin = [System.IO.Path]::GetFullPath((Join-Path '{{ .chezmoi.homeDir | replace "'" "''" }}' '.local\share\agent-bin'))
 $localBin = [System.IO.Path]::GetFullPath((Join-Path '{{ .chezmoi.homeDir | replace "'" "''" }}' '.local\bin'))
 $localAppData = if ($env:LOCALAPPDATA) { [System.IO.Path]::GetFullPath($env:LOCALAPPDATA) } else { [System.IO.Path]::GetFullPath((Join-Path '{{ .chezmoi.homeDir | replace "'" "''" }}' 'AppData\Local')) }
 $wingetLinks = Join-Path $localAppData 'Microsoft\WinGet\Links'
 
+New-Item -ItemType Directory -Path $agentBin -Force | Out-Null
 New-Item -ItemType Directory -Path $localBin -Force | Out-Null
 
-# 1. Ensure ~/.local/bin is first in User PATH (ahead of WinGet\Links and any
-#    legacy per-user CLI installs such as codex-cli\bin).
+# 1. Ensure ~/.local/share/agent-bin precedes ~/.local/bin at the front of User
+#    PATH (ahead of WinGet\Links and any legacy per-user CLI installs such as
+#    codex-cli\bin) so cmd.exe, Git Bash, and `pwsh -NoProfile` start coding
+#    agents through the llm-proxy shims.
 $currentUserPath = [Environment]::GetEnvironmentVariable('Path', 'User')
 $entries = @()
 if ($currentUserPath) {
     $entries = @($currentUserPath -split ';' | Where-Object { $_ -and $_.Trim().Length -gt 0 })
 }
 $norm = { param([string]$p) $p.Trim().Replace('/', '\').TrimEnd('\').ToLowerInvariant() }
+$agentNorm = & $norm $agentBin
 $localNorm = & $norm $localBin
 
-$localIndex = -1
-for ($i = 0; $i -lt $entries.Count; $i++) {
-    if ((& $norm $entries[$i]) -eq $localNorm) { $localIndex = $i; break }
-}
-
-if ($localIndex -ne 0) {
-    $filtered = @($entries | Where-Object { (& $norm $_) -ne $localNorm })
-    $updated = @($localBin) + @($filtered)
+$agentFirst = $entries.Count -ge 2 -and (& $norm $entries[0]) -eq $agentNorm -and (& $norm $entries[1]) -eq $localNorm
+if (-not $agentFirst) {
+    $filtered = @($entries | Where-Object { $n = & $norm $_; $n -ne $agentNorm -and $n -ne $localNorm })
+    $updated = @($agentBin, $localBin) + @($filtered)
     $newPath = $updated -join ';'
     [Environment]::SetEnvironmentVariable('Path', $newPath, 'User')
     $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + $newPath

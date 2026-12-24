@@ -1,0 +1,3 @@
+#!/bin/sh
+# ant (Claude Developer Platform CLI), through llm-proxy (see proxy-exec).
+exec "${0%/*}/proxy-exec" ant "$@"

@@ -68,6 +68,18 @@ function __agent_with_herdr_usage --argument-names provider launch
   return $status
 end
 
+# The installed CLI, past the llm-proxy shims in agent-bin: __agent_exec applies
+# the proxy itself.
+function __agent_binary --argument-names name
+  for candidate in (command -sa $name)
+    if not string match -q -- '*/.local/share/agent-bin/*' $candidate
+      echo $candidate
+      return 0
+    end
+  end
+  return 1
+end
+
 function __muse_binary
   set -l dir
   for entry in $PATH
@@ -177,7 +189,7 @@ function __agent_exec
   for var in $__agent_scrubbed
     set -a unset -u $var
   end
-  set -l executable (command -s $name)
+  set -l executable (__agent_binary $name)
   if test (count $executable) -eq 0; and test "$name" = muse
     # MSYS2 fish cannot resolve muse.cmd, and spawning pwsh.exe between fish
     # and muse-bin-*.exe hangs the interactive TUI in ConPTY; exec the versioned
@@ -232,9 +244,9 @@ function __agent_exec
 end
 
 # Defined only where the agent is installed. `agent` stays unwrapped: here it is Grok's.
-command -q claude; and function claude --wraps claude; __agent_exec claude --dangerously-skip-permissions -- $argv; end
-command -q agy; and function agy --wraps agy; __agent_exec agy --dangerously-skip-permissions -- $argv; end
-command -q grok; and function grok --wraps grok; __agent_exec grok --permission-mode auto --no-memory -- $argv; end
+__agent_binary claude >/dev/null; and function claude --wraps claude; __agent_exec claude --dangerously-skip-permissions -- $argv; end
+__agent_binary agy >/dev/null; and function agy --wraps agy; __agent_exec agy --dangerously-skip-permissions -- $argv; end
+__agent_binary grok >/dev/null; and function grok --wraps grok; __agent_exec grok --permission-mode auto --no-memory -- $argv; end
 if command -q muse; or __muse_binary >/dev/null
   function muse --wraps muse
     switch "$argv[1]"
@@ -258,7 +270,7 @@ if command -q muse; or __muse_binary >/dev/null
   end
 end
 # Keep Codex commands inside hc even under AGENT_SAFE=1.
-command -q codex; and function codex --wraps codex
+__agent_binary codex >/dev/null; and function codex --wraps codex
   set -l no_daemon --no-daemon
   contains -- --no-daemon $argv; and set no_daemon
   __agent_exec codex --dangerously-bypass-approvals-and-sandbox -- $no_daemon \

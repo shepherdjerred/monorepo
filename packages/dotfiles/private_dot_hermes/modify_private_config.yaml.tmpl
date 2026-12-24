@@ -1,0 +1,22 @@
+[[- /* chezmoi:template:left-delimiter=[[ right-delimiter=]] */ -]]
+{{- /* chezmoi:modify-template */ -}}
+{{- /* Hermes owns ~/.hermes/config.yaml and rewrites it at runtime. Only the LLM
+       gateway routing below is managed. The file is passed through untouched when
+       it already matches, and is not created before Hermes writes it. The first line gives the
+       .tmpl pass other delimiters, so this text reaches the modify pass. */ -}}
+{{- $current := .chezmoi.stdin -}}
+{{- if trim $current -}}
+{{-   $gateway := "https://llm-gateway.tailnet-1a49.ts.net/openai/v1" -}}
+{{-   $config := fromYaml $current -}}
+{{-   $before := toJson $config -}}
+{{-   $config = setValueAtPath (list "model" "default_headers" "X-LLM-Caller") "hermes" $config -}}
+{{-   $config = setValueAtPath (list "model" "default_headers" "X-LLM-Host") .chezmoi.hostname $config -}}
+{{-   $config = setValueAtPath (list "tts" "openai" "base_url") $gateway $config -}}
+{{-   $config = setValueAtPath (list "tts" "openai" "voice") "marin" $config -}}
+{{-   $config = setValueAtPath (list "stt" "openai" "base_url") $gateway $config -}}
+{{-   if eq $before (toJson $config) -}}
+{{-     $current -}}
+{{-   else -}}
+{{-     toYaml $config -}}
+{{-   end -}}
+{{- end -}}

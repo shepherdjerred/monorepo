@@ -17,6 +17,10 @@ for _front in "$HOME/.local/share/toolkit/shims" "$HOME/.local/share/agent-bin";
 done
 unset _front
 
+# Bash scripts started from zsh source ~/.bash_env, which keeps the coding-agent
+# wrappers on PATH.
+export BASH_ENV="${BASH_ENV:-$HOME/.bash_env}"
+
 # PinchTab: point the CLI at the same config the macOS launchd daemon uses
 # (pinned in its plist) unless already set, avoiding ~/.pinchtab token drift.
 if [[ "${OSTYPE:-}" == darwin* && -z "${PINCHTAB_CONFIG:-}" ]]; then

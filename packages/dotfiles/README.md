@@ -40,10 +40,12 @@ logins.
 ## Agent wrappers
 
 `~/.local/share/agent-bin` holds one POSIX `sh` wrapper per coding-agent CLI:
-`claude`, `codex`, `agy`, `grok`, and `muse`. fish, zsh (`.zshenv` and
-`.zlogin`), and bash (`.bash_env`) move
+`claude`, `codex`, `agy`, `grok` (also as `agent`), and `muse`. fish, zsh
+(`.zshenv` and `.zlogin`), and login bash (`.bash_env`) move
 the directory to the front of `PATH`, so typed commands, scripts, and Herdr
-panes all run the same wrapper.
+panes all run the same wrapper. Bash scripts read `.bash_env` through
+`BASH_ENV`; there it only adds the directory when `PATH` lacks it, so a
+virtualenv or stub at the front of `PATH` keeps priority.
 
 Each wrapper execs `agent-exec`, which:
 
@@ -55,7 +57,15 @@ Each wrapper execs `agent-exec`, which:
 - adds the agent's approval and sandbox bypass flags, unless `AGENT_SAFE=1`;
 - runs the next binary of that name on `PATH` after the wrapper directory,
   passing every argument through, so `codex resume` and `claude --resume`
-  work unchanged.
+  work unchanged;
+- routes the agent through llm-proxy when `toolkit llm proxy` is enabled. A Grok
+  launch then stops any `agent-host` daemon that was started without the proxy,
+  because it would keep serving requests directly.
+
+The `ant` and `browser-use` wrappers use `proxy-exec`, which adds only the
+llm-proxy variables. The `llm-proxy-setup` chezmoi hook syncs the gateway CA and
+enables the proxy on a new machine. It leaves an existing choice alone, so
+`toolkit llm proxy disable` survives later applies.
 
 `AGENT_SAFE=1` also overrides persisted bypass settings: Antigravity uses
 request-review and the terminal sandbox, Claude and Grok use their explicitly
@@ -66,7 +76,7 @@ approvals with a read-only sandbox. Conflicting bypass arguments are rejected.
 | --------------- | ------------------------------------------------- |
 | `claude`, `agy` | `--dangerously-skip-permissions`                  |
 | `codex`         | none; `~/.codex/config.toml`                      |
-| `grok`          | `--permission-mode auto` plus `[permission] deny` |
+| `grok`, `agent` | `--permission-mode auto` plus `[permission] deny` |
 | `muse`          | `--yolo --disable-sandbox`                        |
 
 Muse selects Catppuccin Latte or Mocha for the current macOS appearance.

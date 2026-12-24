@@ -1,0 +1,5 @@
+#!/bin/sh
+# agent (Grok Build unified CLI alias), through the agent environment
+# (see agent-exec; normalizes to grok for llm-proxy CA env and recycles stale
+# unproxied agent-host daemons when llm-proxy is enabled).
+exec "${0%/*}/agent-exec" agent --permission-mode auto --no-memory -- "$@"

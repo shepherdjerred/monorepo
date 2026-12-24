@@ -3,6 +3,13 @@ import { chmod, mkdir, rename, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { z } from "zod";
+import {
+  gatewayTrustEnv,
+  normalizeGatewayProxyCli,
+  type GatewayProxyCliInput,
+  type GatewayProxyCliName,
+  GATEWAY_PROXY_CLIS,
+} from "./proxy-clis.ts";
 import { gatewayCallerHost, withGatewayProxyAuth } from "./proxy-auth.ts";
 
 export const DEFAULT_GATEWAY_PROXY_URL =
@@ -11,15 +18,11 @@ export const DEFAULT_GATEWAY_ADMIN_URL =
   "https://llm-gateway.tailnet-1a49.ts.net";
 export const GATEWAY_NO_PROXY = "localhost,127.0.0.1,::1,.tailnet-1a49.ts.net";
 
-const GATEWAY_PROXY_CLIS = ["claude", "codex", "grok", "agy", "muse"] as const;
-
-export const GatewayProxyCliSchema = z.enum(GATEWAY_PROXY_CLIS);
-type GatewayProxyCliName = z.infer<typeof GatewayProxyCliSchema>;
-
 export const GatewayProxyEnvFormatSchema = z.enum([
   "sh",
   "fish",
   "powershell",
+  "cmd",
   "json",
 ]);
 type GatewayProxyEnvFormat = z.infer<typeof GatewayProxyEnvFormatSchema>;
@@ -248,23 +251,8 @@ export async function gatewayProxyStatus(
   };
 }
 
-export function requiredTrustFileForCli(
-  cli: GatewayProxyCliName,
-  paths: GatewayProxyPaths,
-): string {
-  switch (cli) {
-    case "grok":
-    case "agy":
-    case "muse":
-      return paths.caBundle;
-    case "claude":
-    case "codex":
-      return paths.caCert;
-  }
-}
-
 export function buildGatewayProxyEnv(
-  cli: GatewayProxyCliName,
+  cli: GatewayProxyCliInput,
   options: {
     readonly proxyUrl?: string | undefined;
     readonly callerHost?: string | undefined;
@@ -278,6 +266,7 @@ export function buildGatewayProxyEnv(
     readonly env?: Readonly<Record<string, string | undefined>> | undefined;
   } = {},
 ): Record<string, string> {
+  const canonicalCli = normalizeGatewayProxyCli(cli);
   const paths =
     options.paths ??
     resolveGatewayProxyPaths({
@@ -289,7 +278,7 @@ export function buildGatewayProxyEnv(
     options.proxyUrl ?? DEFAULT_GATEWAY_PROXY_URL,
   );
   const proxyUrl = withGatewayProxyAuth(baseProxyUrl, {
-    cli,
+    cli: canonicalCli,
     callerHost: options.callerHost,
     launchId:
       nonEmpty(options.launchId) ?? nonEmpty(options.env?.["AGENT_LAUNCH_ID"]),
@@ -298,7 +287,7 @@ export function buildGatewayProxyEnv(
     agentKey: nonEmpty(options.agentKey),
   });
   const noProxy = options.noProxy ?? GATEWAY_NO_PROXY;
-  const result: Record<string, string> = {
+  const result = {
     HTTPS_PROXY: proxyUrl,
     https_proxy: proxyUrl,
     HTTP_PROXY: proxyUrl,
@@ -306,21 +295,7 @@ export function buildGatewayProxyEnv(
     NO_PROXY: noProxy,
     no_proxy: noProxy,
   };
-  switch (cli) {
-    case "claude":
-      result["NODE_EXTRA_CA_CERTS"] = paths.caCert;
-      break;
-    case "codex":
-      result["CODEX_CA_CERTIFICATE"] = paths.caCert;
-      break;
-    case "grok":
-    case "agy":
-    case "muse":
-      result["SSL_CERT_FILE"] = paths.caBundle;
-      result["REQUESTS_CA_BUNDLE"] = paths.caBundle;
-      break;
-  }
-  return result;
+  return { ...result, ...gatewayTrustEnv(canonicalCli, paths) };
 }
 
 function quoteSh(value: string): string {
@@ -333,6 +308,15 @@ function quoteFish(value: string): string {
 
 function quotePowershell(value: string): string {
   return `'${value.replaceAll("'", "''")}'`;
+}
+
+function formatCmdLine(key: string, value: string): string {
+  if (/[\r\n"=]/u.test(key) || /[\r\n"]/u.test(value)) {
+    throw new Error(
+      `Unsupported control or quote character in cmd env entry for ${key}`,
+    );
+  }
+  return `${key}=${value}`;
 }
 
 export function formatGatewayProxyEnv(
@@ -356,6 +340,10 @@ export function formatGatewayProxyEnv(
     case "powershell":
       return entries
         .map(([key, value]) => `$env:${key} = ${quotePowershell(value)}`)
+        .join("\n");
+    case "cmd":
+      return entries
+        .map(([key, value]) => formatCmdLine(key, value))
         .join("\n");
   }
 }

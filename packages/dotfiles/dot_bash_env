@@ -1,5 +1,24 @@
-# ~/.bash_env - Sourced by all bash shells via BASH_ENV and shell configs
-# This ensures mise and brew are available in scripts and non-interactive shells
+# shellcheck shell=bash
+# ~/.bash_env - Sourced by login and interactive bash through ~/.bash_profile and
+# ~/.bashrc, and by every bash script through BASH_ENV.
+
+[[ -n "${HOME:-}" ]] || return 0
+
+# Bash scripts source this file too, so child scripts keep the coding-agent
+# wrappers (and llm-proxy) on PATH. A caller-set value wins.
+export BASH_ENV="${BASH_ENV:-$HOME/.bash_env}"
+
+# A script inherits its caller's PATH, which may deliberately start with a
+# virtualenv or a test stub. Leave it alone apart from adding a missing wrapper
+# directory, and skip `mise activate`, which costs about 100 ms per script.
+# One BASH_SOURCE entry means bash read this file as BASH_ENV; a profile, rc
+# file, or script file that sources it gets the full setup below.
+if [[ ${#BASH_SOURCE[@]} -eq 1 ]]; then
+    if [[ ":${PATH:-}:" != *":$HOME/.local/share/agent-bin:"* && -d "$HOME/.local/share/agent-bin" ]]; then
+        export PATH="$HOME/.local/share/agent-bin${PATH:+:$PATH}"
+    fi
+    return 0
+fi
 
 # Add Homebrew to PATH (macOS Apple Silicon)
 if [[ ":$PATH:" != *":/opt/homebrew/bin:"* ]] && [[ -d /opt/homebrew ]]; then

@@ -49,11 +49,8 @@ test("Windows Codex wrappers leave syntax colors to Codex and keep Herdr launche
       powershell.indexOf("} elseif ($agent -eq 'muse')"),
     ),
     fish.slice(
-      fish.indexOf("command -q codex; and function codex"),
-      fish.indexOf(
-        "\nend",
-        fish.indexOf("command -q codex; and function codex"),
-      ),
+      fish.indexOf("; and function codex"),
+      fish.indexOf("\nend", fish.indexOf("; and function codex")),
     ),
   ];
   for (const wrapper of wrappers) {
@@ -219,6 +216,45 @@ test("Windows PowerShell and fish launchers generate AGENT_LAUNCH_ID before call
   const fishProxyBlock = fishExec.slice(fishLaunchIdx, fishProxyIdx + 60);
   expect(fishProxyBlock).toContain('--launch-id "$launch"');
   expect(fishProxyBlock).toContain('--terminal-id "$HC_TERMINAL_ID"');
+});
+
+test("Windows agent-bin shims reach the real CLI through llm-proxy", async () => {
+  const winRoot = path.resolve(
+    import.meta.dirname,
+    "../../../dotfiles-windows",
+  );
+  const read = (file: string) => Bun.file(path.join(winRoot, file)).text();
+  const agentBin = "dot_local/share/agent-bin";
+  const runner = await read(`${agentBin}/agent-exec.cmd`);
+
+  expect(runner).toContain('if /i not "%%~dpP"=="%~dp0"');
+  expect(runner).toContain("llm proxy env %_AGENT_SHIM_CLI% --format cmd");
+  expect(runner).toContain("if not defined _AGENT_SHIM_OK exit /b 1");
+  // `call` would re-parse the user's arguments.
+  expect(runner).not.toMatch(/^\s*call .*%\*/mu);
+
+  for (const cli of ["claude", "codex", "agy", "grok", "agent", "muse"]) {
+    const shim = await read(`${agentBin}/${cli}.cmd`);
+    expect(shim).toContain(`set "_AGENT_SHIM_CLI=${cli}"`);
+    expect(shim).toContain('"%_AGENT_SHIM_DIR%agent-exec.cmd" %*');
+  }
+  for (const cli of ["claude", "codex", "agy", "grok", "agent"]) {
+    expect(await read(`${agentBin}/${cli}`)).toContain(
+      `exec "\${0%/*}/proxy-exec" ${cli} "$@"`,
+    );
+  }
+
+  expect(await read("run_after_sync-winget-shims.ps1.tmpl")).toContain(
+    "@($agentBin, $localBin)",
+  );
+  // The fish and PowerShell launchers apply the proxy themselves, so they must
+  // look past the shims.
+  expect(
+    await read("private_dot_config/private_fish/config.fish.tmpl"),
+  ).toContain("set -l executable (__agent_binary $name)");
+  expect(await Bun.file(profile).text()).toContain(
+    "$exe = Resolve-RealAgentCommand -Name $Name",
+  );
 });
 
 const windowsFishExe = String.raw`C:\msys64\usr\bin\fish.exe`;

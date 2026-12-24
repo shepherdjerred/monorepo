@@ -400,7 +400,7 @@ describe.skipIf(process.platform === "win32")(
       expect(muse.run({ AGENT_SAFE: "1" }, ["--", "--yolo"]).args).toEqual([
         "--yolo",
       ]);
-      for (const retired of ["cursor-agent", "agent", "kimi"]) {
+      for (const retired of ["cursor-agent", "kimi"]) {
         const unsupported = await createHarness(retired);
         expect(() => unsupported.run({ AGENT_SAFE: "1" })).toThrow(
           `AGENT_SAFE does not support '${retired}'; refusing launch`,
@@ -663,5 +663,101 @@ test.skipIf(process.platform === "win32")(
     expect(argsWithoutTerm.trim()).toBe(
       `llm proxy env claude --format sh --launch-id ${launchWithoutTerm}`,
     );
+  },
+);
+
+test.skipIf(process.platform === "win32")(
+  "agent-exec recycles only stale unproxied grok agent-host daemons when llm-proxy is active",
+  async () => {
+    const harness = await createHarness("grok");
+    const binDir = path.dirname(harness.dummyBinary);
+    const procRoot = path.join(path.dirname(binDir), "fake-proc");
+    const killLog = path.join(path.dirname(binDir), "kill.log");
+
+    // 41001: stale unproxied agent-host daemon (missing HTTPS_PROXY & GROK_EXTRA_CA_BUNDLE)
+    // 41002: healthy proxied agent-host daemon (has both env vars)
+    // 41003: unrelated editor mentioning agent-host in args
+    // 41004: agent-host daemon with unreadable/empty environment (must NOT be killed)
+    // 41006: interactive session whose prompt mentions the daemon commands
+    // 41005: stale node daemon inside ~/.grok/runtime/agent-host missing GROK_EXTRA_CA_BUNDLE
+    for (const [pid, envPairs] of [
+      ["41001", ["HOME=/Users/dev", "PATH=/usr/bin"]],
+      [
+        "41002",
+        [
+          "HOME=/Users/dev",
+          "HTTPS_PROXY=http://macbook:x@proxy:8080",
+          "GROK_EXTRA_CA_BUNDLE=/Users/dev/.toolkit/llm-gateway/ca.pem",
+        ],
+      ],
+      ["41003", ["HOME=/Users/dev", "PATH=/usr/bin"]],
+      ["41006", ["HOME=/Users/dev", "PATH=/usr/bin"]],
+      ["41004", []],
+      ["41005", ["HOME=/Users/dev", "HTTPS_PROXY=http://macbook:x@proxy:8080"]],
+    ] as const) {
+      const pidDir = path.join(procRoot, pid);
+      await mkdir(pidDir, { recursive: true });
+      await Bun.write(
+        path.join(pidDir, "environ"),
+        envPairs.length > 0 ? `${envPairs.join("\0")}\0` : "",
+      );
+    }
+
+    const fakePs = path.join(binDir, "ps");
+    await Bun.write(
+      fakePs,
+      [
+        "#!/bin/sh",
+        'if [ "$1" = "-u" ]; then',
+        String.raw`  printf "41001 /opt/homebrew/Caskroom/grok-build/2.0.25/agent-host-2.0.25-macos-aarch64 agent-host run --leader-socket /tmp/l.sock\n"`,
+        String.raw`  printf "41002 /opt/homebrew/bin/grok agent-host run\n"`,
+        String.raw`  printf "41003 /usr/bin/vim /tmp/agent-host-notes.md\n"`,
+        String.raw`  printf "41004 /opt/homebrew/bin/agent ah run\n"`,
+        String.raw`  printf "41005 /Users/dev/.grok/runtime/node /Users/dev/.grok/runtime/agent-host/index.js\n"`,
+        String.raw`  printf "41006 /opt/homebrew/bin/grok --no-memory who is the leader of agent-host run ?\n"`,
+        "  exit 0",
+        "fi",
+        "exit 0",
+        "",
+      ].join("\n"),
+    );
+    await chmod(fakePs, 0o755);
+
+    const fakeKill = path.join(binDir, "kill");
+    await Bun.write(
+      fakeKill,
+      [
+        "#!/bin/sh",
+        'if [ "$1" = "-0" ]; then exit 1; fi',
+        `printf '%s\\n' "$*" >> "${killLog}"`,
+        "exit 0",
+        "",
+      ].join("\n"),
+    );
+    await chmod(fakeKill, 0o755);
+
+    const fakeToolkit = path.join(binDir, "toolkit");
+    await Bun.write(
+      fakeToolkit,
+      [
+        "#!/bin/sh",
+        'if [ "$1 $2 $3 $4" = "llm proxy env grok" ]; then',
+        String.raw`  printf "export HTTPS_PROXY=%s\n" "http://macbook:v1@proxy:8080"`,
+        String.raw`  printf "export GROK_EXTRA_CA_BUNDLE=%s\n" "/Users/dev/.toolkit/llm-gateway/ca.pem"`,
+        "fi",
+        "",
+      ].join("\n"),
+    );
+    await chmod(fakeToolkit, 0o755);
+
+    harness.run({
+      LLM_GATEWAY_PROXY_URL: "http://proxy:8080",
+      AGENT_EXEC_PROC_ROOT: procRoot,
+      AGENT_EXEC_KILL_BIN: fakeKill,
+      OSC7577_TOKEN: "",
+    });
+    const killLogText = await readFile(killLog, "utf8");
+    const killed = killLogText.trim().split("\n");
+    expect(killed).toEqual(["-TERM 41001", "-TERM 41005"]);
   },
 );

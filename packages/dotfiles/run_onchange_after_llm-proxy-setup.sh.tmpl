@@ -1,0 +1,31 @@
+{{- if ne .profile "assistant-host" -}}
+#!/bin/sh
+set -eu
+
+# Fetches the llm-gateway CA into ~/.toolkit/llm-gateway (never the OS trust
+# store) and turns the workstation proxy on. chezmoi re-runs this when a line
+# below changes: when the wrappers change, when toolkit gets installed, and on
+# every apply until a CA has been synced, so an offline first apply catches up.
+# agent-exec-sha256: {{ include "dot_local/share/agent-bin/executable_agent-exec" | sha256sum }}
+# proxy-exec-sha256: {{ include "dot_local/share/agent-bin/executable_proxy-exec" | sha256sum }}
+{{- if not (or (lookPath "toolkit") (stat (joinPath .chezmoi.homeDir ".local/bin/toolkit"))) }}
+# state: toolkit-missing
+{{- else if stat (joinPath .chezmoi.homeDir ".toolkit/llm-gateway/ca.pem") }}
+# state: ca-synced
+{{- else }}
+# state: ca-missing {{ now | date "2006-01-02T15:04:05Z07:00" }}
+{{- end }}
+
+PATH="$HOME/.local/bin:$PATH"
+if ! command -v toolkit >/dev/null 2>&1; then
+  exit 0
+fi
+if ! toolkit llm proxy sync-ca; then
+  echo "llm-proxy-setup: CA sync failed; run 'toolkit llm proxy sync-ca' once the gateway is reachable" >&2
+  exit 0
+fi
+# An existing config is a choice: `toolkit llm proxy disable` stays disabled.
+if [ ! -f "$HOME/.toolkit/llm-gateway/config.json" ] && ! toolkit llm proxy enable; then
+  echo "llm-proxy-setup: run 'toolkit llm proxy enable' to route agents through llm-proxy" >&2
+fi
+{{- end }}

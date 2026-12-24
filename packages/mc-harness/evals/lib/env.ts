@@ -12,8 +12,10 @@ export type TaskEnvironment = {
  * daemon, sandboxes, journals or playtest runs:
  * - `bin/toolkit` execs this checkout's toolkit with the absolute bun binary
  *   (never the mise shim, which an isolated HOME does not trust);
- * - the Paper/plugin download cache and the renderer's Mojang asset cache are
- *   cloned (copy-on-write on APFS) from the real HOME when present;
+ * - the Paper/plugin download cache, renderer Mojang asset cache, and
+ *   `.toolkit/llm-gateway` (proxy config and synced CA bundle/cert) are cloned
+ *   (copy-on-write on APFS) from the real HOME when present so eval runs keep
+ *   routing through `llm-proxy`;
  * - Docker keeps the real client config so the same daemon/context is used.
  */
 export async function prepareTaskEnvironment(options: {
@@ -34,6 +36,7 @@ export async function prepareTaskEnvironment(options: {
 
   for (const relative of [
     path.join(".toolkit", "mc", "cache"),
+    path.join(".toolkit", "llm-gateway"),
     path.join(".cache", "toolkit"),
   ]) {
     const source = path.join(options.realHome, relative);

@@ -1,15 +1,21 @@
 import { parseArgs } from "node:util";
 import { handleQuotas } from "#commands/llm-quotas.ts";
+import {
+  reportFleetHeartbeat,
+  type FleetHeartbeatDeps,
+} from "#lib/llm/fleet-heartbeat.ts";
+import {
+  GatewayProxyCliSchema,
+  requiredTrustFilesForCli,
+} from "#lib/llm/proxy-clis.ts";
 import { syncGatewayCa, type ProxyCommandRunner } from "#lib/llm/proxy-ca.ts";
 import {
   buildGatewayProxyEnv,
   disableGatewayProxy,
   enableGatewayProxy,
   formatGatewayProxyEnv,
-  GatewayProxyCliSchema,
   GatewayProxyEnvFormatSchema,
   gatewayProxyStatus,
-  requiredTrustFileForCli,
   resolveEffectiveGatewayProxy,
   resolveGatewayProxyPaths,
   type GatewayProxyPaths,
@@ -20,7 +26,7 @@ const LLM_HELP = `
 toolkit llm — manage workstation LLM gateway proxy and CA trust
 
 Usage:
-  toolkit llm proxy env <cli> [--format sh|fish|powershell|json] [--launch-id <id>] [--terminal-id <id>] [--agent-key <key>]
+  toolkit llm proxy env [--cli] <cli> [--format sh|fish|powershell|cmd|json] [--launch-id <id>] [--terminal-id <id>] [--agent-key <key>]
   toolkit llm proxy sync-ca [--url <admin-url>] [--json]
   toolkit llm proxy enable [--proxy-url <url>] [--admin-url <url>] [--json]
   toolkit llm proxy disable [--json]
@@ -29,7 +35,7 @@ Usage:
   toolkit llm quotas push-grok
 
 Supported CLIs:
-  claude, codex, grok, agy, muse
+  claude, codex, grok (alias: agent), agy, muse, ant, browser-use
 
 Notes:
   - Config lives at ~/.toolkit/llm-gateway/config.json; CA files live at
@@ -43,21 +49,14 @@ Notes:
     and exits 1 when enabled if the required CA file has not been synced.
 `.trim();
 
-type LlmCommandDeps = {
+type LlmCommandDeps = FleetHeartbeatDeps & {
   readonly paths?: GatewayProxyPaths | undefined;
-  readonly env?: Readonly<Record<string, string | undefined>> | undefined;
-  readonly callerHost?: string | undefined;
-  readonly platform?: NodeJS.Platform | undefined;
-  readonly fetchImpl?:
-    | ((input: string, init?: RequestInit) => Promise<Response>)
-    | undefined;
   readonly runner?: ProxyCommandRunner | undefined;
   readonly readFileText?:
     | ((filePath: string) => Promise<string | null>)
     | undefined;
   readonly stdout?: ((line: string) => void) | undefined;
   readonly stderr?: ((line: string) => void) | undefined;
-  readonly adminToken?: string | undefined;
   readonly grokUsage?: (() => Promise<string>) | undefined;
 };
 
@@ -95,6 +94,26 @@ function formatStatusText(status: GatewayProxyStatus): string {
   ].join("\n");
 }
 
+function resolveProxyEnvCliArg(
+  cliFlag: string | undefined,
+  positionals: readonly string[],
+): string {
+  const cliName =
+    cliFlag === undefined
+      ? positionals.length === 1
+        ? positionals[0]
+        : undefined
+      : positionals.length === 0
+        ? cliFlag
+        : undefined;
+  if (cliName === undefined || cliName.trim().length === 0) {
+    throw new Error(
+      "Usage: toolkit llm proxy env [--cli] <cli> [--format sh|fish|powershell|cmd|json] [--launch-id <id>] [--terminal-id <id>] [--agent-key <key>]",
+    );
+  }
+  return cliName;
+}
+
 async function handleProxyEnv(
   args: readonly string[],
   deps: LlmCommandDeps,
@@ -103,6 +122,7 @@ async function handleProxyEnv(
     args: [...args],
     allowPositionals: true,
     options: {
+      cli: { type: "string" },
       format: { type: "string", default: "sh" },
       "launch-id": { type: "string" },
       "terminal-id": { type: "string" },
@@ -117,12 +137,7 @@ async function handleProxyEnv(
     return;
   }
   const format = GatewayProxyEnvFormatSchema.parse(values.format);
-  const cliName = positionals[0];
-  if (cliName === undefined || positionals.length > 1) {
-    throw new Error(
-      "Usage: toolkit llm proxy env <cli> [--format sh|fish|powershell|json] [--launch-id <id>] [--terminal-id <id>] [--agent-key <key>]",
-    );
-  }
+  const cliName = resolveProxyEnvCliArg(values.cli, positionals);
   const env = deps.env ?? Bun.env;
   const paths =
     deps.paths ?? resolveGatewayProxyPaths({ platform: deps.platform, env });
@@ -139,13 +154,14 @@ async function handleProxyEnv(
     if (format === "json") writeOut("{}");
     return;
   }
-  const trustFile = requiredTrustFileForCli(parsedCli.data, paths);
-  if (!(await Bun.file(trustFile).exists())) {
-    writeErr(
-      `llm proxy: gateway proxy is enabled for ${parsedCli.data}, but ${trustFile} is missing. Run \`toolkit llm proxy sync-ca\`, or disable it with \`toolkit llm proxy disable\`.`,
-    );
-    process.exitCode = 1;
-    return;
+  for (const trustFile of requiredTrustFilesForCli(parsedCli.data, paths)) {
+    if (!(await Bun.file(trustFile).exists())) {
+      writeErr(
+        `llm proxy: gateway proxy is enabled for ${parsedCli.data}, but ${trustFile} is missing. Run \`toolkit llm proxy sync-ca\`, or disable it with \`toolkit llm proxy disable\`.`,
+      );
+      process.exitCode = 1;
+      return;
+    }
   }
   const vars = buildGatewayProxyEnv(parsedCli.data, {
     proxyUrl: effective.proxyUrl,
@@ -192,25 +208,25 @@ async function handleProxySyncCa(
     writeOut(LLM_HELP);
     return;
   }
+  const paths = getPaths(deps);
   const result = await syncGatewayCa({
     adminUrl: values.url,
-    paths: getPaths(deps),
+    paths,
     platform: deps.platform,
     fetchImpl: deps.fetchImpl,
     runner: deps.runner,
     readFileText: deps.readFileText,
   });
-  if (values.json) {
-    writeOut(JSON.stringify(result, null, 2));
-    return;
-  }
   writeOut(
-    [
-      `Synced gateway CA from ${result.sourceUrl}`,
-      `  CA cert:   ${result.caCertPath}`,
-      `  CA bundle: ${result.caBundlePath} (${String(result.certificateCount)} certificates)`,
-    ].join("\n"),
+    values.json
+      ? JSON.stringify(result, null, 2)
+      : [
+          `Synced gateway CA from ${result.sourceUrl}`,
+          `  CA cert:   ${result.caCertPath}`,
+          `  CA bundle: ${result.caBundlePath} (${String(result.certificateCount)} certificates)`,
+        ].join("\n"),
   );
+  await reportFleetHeartbeat(paths, values.url, deps);
 }
 
 async function handleProxyEnable(
