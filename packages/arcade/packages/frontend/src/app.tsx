@@ -125,7 +125,11 @@ function Catalog({ selected }: { readonly selected?: GameId }) {
           <span className="brand-dot" />
         </a>
         <span className="header-note">GOOD GAMES. GOOD COMPANY.</span>
-        {!me.signedIn && <button onClick={signIn}>Sign in with Discord</button>}
+        {!me.signedIn && (
+          <button type="button" onClick={signIn}>
+            Sign in with Discord
+          </button>
+        )}
       </header>
       <main className="catalog">
         <div className="catalog-intro">
@@ -177,8 +181,10 @@ function Catalog({ selected }: { readonly selected?: GameId }) {
               <ServerPicker gameId={selected} viewerId={me.user.discordId} />
             ) : (
               <p>
-                <button onClick={signIn}>Sign in with Discord</button> to choose
-                a server. Public room links work without signing in.
+                <button type="button" onClick={signIn}>
+                  Sign in with Discord
+                </button>{" "}
+                to choose a server. Public room links work without signing in.
               </p>
             )}
           </section>

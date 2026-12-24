@@ -229,6 +229,7 @@ export function SharedController({
   const [command, setCommand] = useState("");
   const tap = (code: string, label: string, className: string) => (
     <button
+      type="button"
       className={className}
       disabled={!active}
       onClick={() => {
@@ -285,7 +286,10 @@ export function SharedController({
             maxLength={1000}
             disabled={!enabled}
           />
-          <button disabled={!enabled || command.trim().length === 0}>
+          <button
+            type="submit"
+            disabled={!enabled || command.trim().length === 0}
+          >
             Send
           </button>
         </div>

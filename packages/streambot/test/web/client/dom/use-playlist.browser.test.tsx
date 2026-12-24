@@ -15,7 +15,9 @@ function Probe(props: { guildId: string }) {
           : ""}
       </span>
       <span data-target>{JSON.stringify(playlist.target())}</span>
-      <button onClick={playlist.refresh}>Refresh</button>
+      <button type="button" onClick={playlist.refresh}>
+        Refresh
+      </button>
     </>
   );
 }

@@ -8,7 +8,7 @@ import {
   createRootRoute,
   createRouter,
 } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import { createContext, use, type ReactNode } from "react";
 import type {
   CommentNode,
   StoryItem,
@@ -28,16 +28,20 @@ import "@shepherdjerred/orange/client/styles/views.css";
 import "@shepherdjerred/orange/client/styles/filters.css";
 import "@shepherdjerred/orange/client/styles/comments.css";
 
+const HarnessContent = createContext<ReactNode>(null);
+
+function HarnessShell() {
+  return (
+    <div className="hn-shell">
+      <main className="hn-main">{use(HarnessContent)}</main>
+    </div>
+  );
+}
+
 function TestHarness(props: { readonly children: ReactNode }) {
   const queryClient = createHnQueryClient();
   const trpcClient = createHnTrpcClient("http://127.0.0.1:0/trpc");
-  const rootRoute = createRootRoute({
-    component: () => (
-      <div className="hn-shell">
-        <main className="hn-main">{props.children}</main>
-      </div>
-    ),
-  });
+  const rootRoute = createRootRoute({ component: HarnessShell });
   const router = createRouter({
     routeTree: rootRoute,
     history: createMemoryHistory({ initialEntries: ["/"] }),
@@ -46,7 +50,9 @@ function TestHarness(props: { readonly children: ReactNode }) {
   return (
     <QueryClientProvider client={queryClient}>
       <TRPCProvider trpcClient={trpcClient} queryClient={queryClient}>
-        <RouterProvider router={router} />
+        <HarnessContent value={props.children}>
+          <RouterProvider router={router} />
+        </HarnessContent>
       </TRPCProvider>
     </QueryClientProvider>
   );

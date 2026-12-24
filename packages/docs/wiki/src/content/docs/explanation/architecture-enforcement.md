@@ -263,14 +263,22 @@ cap ratchet's comparison and update rules: a new file or a higher count fails, a
 lower count fails until `bun run lint-ratchet --update` records it, and an
 increase is written only with `--allow-increase=<rule>`, so it is one reviewed
 line in the baseline diff. The finding is allowed, but never silent, and its
-count can only fall. A change to the rules' source is judged against the whole
-tree, since it can move counts in files it does not touch.
+count can only fall. A change to the rules' source, or to the oxlint version, is
+judged against the whole tree, since it can move counts in files it does not
+touch.
 
 The pass asserts that oxlint loaded as many rules as it configured. A rule whose
 plugin is not enabled loads as nothing and reports no findings, which would
 otherwise read as success. When a rule's count reaches zero, one change moves it
-into the preset as an error and off the probation list. Effects are the first
-rule on probation.
+into the preset as an error and off the probation list.
+
+Effects were the first rule on probation. The render-purity rules joined them,
+because taking effects away is what pushed state and refs into render.
+`react/refs`, a ref read or written during render, is in no preset yet.
+`react/immutability`, `react/purity` and `react/set-state-in-effect` are preset
+errors, but the preset's React rules apply only to `.tsx` files in workspaces
+that set `react: true`, and most hooks live in `.ts` files. The ratchet counts
+all four in both.
 
 ## Suppressions may not grow, in any language
 

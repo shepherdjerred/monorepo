@@ -30,7 +30,7 @@ export function EmeraldRoom({ model }: { readonly model: GameRoomModel }) {
           <div className="hoenn-intro">
             <div>
               <a href="/">← Back to Arcade</a>
-              <p className="eyebrow">ONE SAVE. EVERYONE'S ADVENTURE.</p>
+              <p className="eyebrow">ONE SAVE. EVERYONE&apos;S ADVENTURE.</p>
               <h1>
                 A little chaos.
                 <br />

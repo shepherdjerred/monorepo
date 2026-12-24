@@ -74,12 +74,18 @@ export function RoomAccount({ model }: { readonly model: GameRoomModel }) {
       {model.me.signedIn ? (
         <>
           <span>{model.me.user.name}</span>
-          <button disabled={model.busy} onClick={() => void model.signOut()}>
+          <button
+            type="button"
+            disabled={model.busy}
+            onClick={() => void model.signOut()}
+          >
             Sign out
           </button>
         </>
       ) : (
-        <button onClick={signIn}>Sign in with Discord</button>
+        <button type="button" onClick={signIn}>
+          Sign in with Discord
+        </button>
       )}
     </div>
   );

@@ -49,16 +49,18 @@ export function SearchBox() {
   const remote = useRemote();
   const [query, setQuery] = useQuery();
   const [text, setText] = useState(query);
+  const [shownQuery, setShownQuery] = useState(query);
+  if (shownQuery !== query) {
+    // The address changed (a search, Back, Home), so the input follows it.
+    setShownQuery(query);
+    setText(query);
+  }
   const [settledText, setSettledText] = useState("");
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
   const input = useRef<HTMLInputElement>(null);
   const listId = useId();
   const catalog = remote.room?.capabilities.musicCatalog === true;
-
-  useEffect(() => {
-    setText(query);
-  }, [query]);
 
   useEffect(() => {
     const onKey = (event: globalThis.KeyboardEvent) => {

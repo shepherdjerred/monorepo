@@ -23,18 +23,20 @@ function Arena({
       >
         <FightSummary state={state} gameId={gameId} />
         <div className="fighter-cards">
-          {room.seats.map((player, seat) => (
-            <FighterCard
-              key={seat}
-              player={player}
-              seat={seat}
-              gameId={gameId}
-              fighter={state?.fighters.find((entry) => entry.seat === seat)}
-              showStocks={
-                state?.mode === "stock" || state?.phase === "sudden-death"
-              }
-            />
-          ))}
+          {room.seats
+            .map((player, seat) => ({ player, seat }))
+            .map(({ player, seat }) => (
+              <FighterCard
+                key={seat}
+                player={player}
+                seat={seat}
+                gameId={gameId}
+                fighter={state?.fighters.find((entry) => entry.seat === seat)}
+                showStocks={
+                  state?.mode === "stock" || state?.phase === "sudden-death"
+                }
+              />
+            ))}
         </div>
         {state?.teams === true || state?.mode === "other" ? (
           <p className="notice">

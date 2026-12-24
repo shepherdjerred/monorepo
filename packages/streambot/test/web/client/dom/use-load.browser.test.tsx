@@ -19,7 +19,9 @@ function Section(props: { url: string | null }) {
           : load.state.status}
       </span>
       <span data-status>{load.state.status}</span>
-      <button onClick={load.retry}>Retry</button>
+      <button type="button" onClick={load.retry}>
+        Retry
+      </button>
       <MemoryRouter>
         <InRoom room={roomWith([])}>
           <ItemSection

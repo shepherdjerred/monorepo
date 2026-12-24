@@ -52,6 +52,7 @@ export function Statistics({
       <div className="tabs" role="tablist" aria-label="Statistics">
         {tabs.map((entry) => (
           <button
+            type="button"
             key={entry.id}
             role="tab"
             aria-selected={tab === entry.id}
@@ -223,21 +224,25 @@ function PersonalStats({
       </div>
       <h4>Finishing places</h4>
       <div className="placement-chart">
-        {standing.placements.map((count, index) => (
-          <div key={index} className="placement-column">
-            <strong>{count}</strong>
-            <div
-              className="placement-bar"
-              style={{
-                height:
-                  String(
-                    standing.played === 0 ? 0 : (count / standing.played) * 100,
-                  ) + "px",
-              }}
-            />
-            <span>#{index + 1}</span>
-          </div>
-        ))}
+        {standing.placements
+          .map((count, index) => ({ count, place: index + 1 }))
+          .map(({ count, place }) => (
+            <div key={place} className="placement-column">
+              <strong>{count}</strong>
+              <div
+                className="placement-bar"
+                style={{
+                  height:
+                    String(
+                      standing.played === 0
+                        ? 0
+                        : (count / standing.played) * 100,
+                    ) + "px",
+                }}
+              />
+              <span>#{place}</span>
+            </div>
+          ))}
       </div>
       <h4>Characters played</h4>
       <ul className="character-records">
@@ -265,6 +270,17 @@ function PersonalStats({
   );
 }
 
+/** What the server keeps one best time for. */
+function courseRecordKey(record: CourseRecord): string {
+  return JSON.stringify([
+    record.player.discordId,
+    record.courseId,
+    record.mode,
+    record.engineClass,
+    record.mirror,
+  ]);
+}
+
 function CourseRecords({
   records,
   gameId,
@@ -289,8 +305,8 @@ function CourseRecords({
         <tbody>
           {records
             .toSorted((a, b) => a.courseId - b.courseId || a.timeMs - b.timeMs)
-            .map((record, index) => (
-              <tr key={index}>
+            .map((record) => (
+              <tr key={courseRecordKey(record)}>
                 <td>{courseName(gameId, record.courseId)}</td>
                 <td>
                   {modeName(record.mode)} {record.engineClass}{" "}

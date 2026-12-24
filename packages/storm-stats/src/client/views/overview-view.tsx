@@ -92,8 +92,7 @@ function OverviewContent({ data }: { readonly data: ServerOverviewResponse }) {
     kpis.activeHours30d * 3_600_000,
     kpis.connectedHours30d * 3_600_000,
   );
-  const generatedMs = Date.parse(data.generatedAt);
-  const refNowMs = Number.isNaN(generatedMs) ? Date.now() : generatedMs;
+  const refNowMs = Date.parse(data.generatedAt);
 
   return (
     <div className="stack-lg">
