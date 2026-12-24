@@ -1,5 +1,4 @@
 import {
-  ActivityFailure,
   ApplicationFailure,
   CancellationScope,
   CancelledFailure,
@@ -15,6 +14,7 @@ import type { ImageRefreshCiActivities } from "#activities/maintenance/image-ref
 import type { ImageRefreshDeliveryActivities } from "#activities/delivery/image-refresh/client.ts";
 import type { ImageRefreshJobActivities } from "#activities/delivery/image-refresh/job.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
+import { MAX_DELIVERY_WAITS, refusedAs } from "./image-refresh-refusal.ts";
 
 const sourceReads = proxyActivities<ImageRefreshCiActivities>({
   taskQueue: TASK_QUEUES.REPO_AUTOMATION,
@@ -36,18 +36,6 @@ const create = proxyActivities<ImageRefreshJobActivities>({
   startToCloseTimeout: "2 minutes",
   retry: { maximumAttempts: 1 },
 });
-
-function refusedAs(error: unknown, code: string): boolean {
-  return (
-    error instanceof ActivityFailure &&
-    error.cause instanceof ApplicationFailure &&
-    error.cause.type === `DeliveryApi:${code}`
-  );
-}
-
-function sourceSuperseded(error: unknown): boolean {
-  return refusedAs(error, "SOURCE_SUPERSEDED");
-}
 
 type Receipt = Awaited<
   ReturnType<ImageRefreshJobActivities["createImageRefreshJob"]>
@@ -164,7 +152,7 @@ async function bindJob(
     if (observed.state !== "requested" || observed.jobUid !== null) throw error;
     await jobs.assertUnqueuedImageRefreshJob({ id, uid: receipt.uid });
     await delivery.cancelImageRefreshIntent(id);
-    if (sourceSuperseded(error))
+    if (refusedAs(error, "SOURCE_SUPERSEDED"))
       return await restartAfterSupersession(
         { record, canceled, serviceId },
         "Source advanced before Job binding; waiting for verified main",
@@ -174,15 +162,10 @@ async function bindJob(
   }
 }
 
-/** Four hours at ten-minute intervals, matching the wait for a source. */
-const PAUSED_INTENT_RETRIES = 24;
-
 /**
- * Delivery refuses an intent with `PAUSED` while its running image policy
- * differs from the selected source, which any merge that changes the policy
- * causes until Delivery itself redeploys. A full refresh takes over an hour, so
- * that is routine. The refusal happens before anything is stored and the
- * request ID makes the call idempotent, so wait and repeat it unchanged.
+ * Delivery refuses an intent with `PAUSED` while evidence it needs, such as a
+ * GitHub or CI response, is unavailable. The refusal happens before anything is
+ * stored and the request ID makes the call idempotent, so repeat it unchanged.
  */
 async function createIntent(
   request: Parameters<
@@ -194,7 +177,7 @@ async function createIntent(
     try {
       return await delivery.createImageRefreshIntent(request);
     } catch (error) {
-      if (!refusedAs(error, "PAUSED") || retries >= PAUSED_INTENT_RETRIES)
+      if (!refusedAs(error, "PAUSED") || retries >= MAX_DELIVERY_WAITS)
         throw error;
     }
     record("Waiting for Delivery to accept the selected image refresh source");
@@ -209,18 +192,33 @@ async function newJob(
   source: NonNullable<
     Awaited<ReturnType<ImageRefreshCiActivities["selectImageRefreshSource"]>>
   >,
-  { record, canceled, serviceId }: RunControl,
+  control: RunControl,
+  policyWaits: number,
 ): Promise<Receipt> {
+  const { record, canceled, serviceId } = control;
   let intent: Intent;
   try {
     intent = await createIntent(
       { requestId: id, serviceId, ...source },
-      { record, canceled, serviceId },
+      control,
     );
   } catch (error) {
-    if (!sourceSuperseded(error)) throw error;
+    // Delivery may roll out a policy newer than this source, so reselect it.
+    if (
+      refusedAs(error, "POLICY_MISMATCH") &&
+      policyWaits < MAX_DELIVERY_WAITS
+    ) {
+      if (canceled())
+        throw new CancelledFailure("Image refresh canceled before its intent");
+      return await continueAsNew<typeof runImageRefreshServiceWorkflow>(
+        serviceId,
+        undefined,
+        policyWaits + 1,
+      );
+    }
+    if (!refusedAs(error, "SOURCE_SUPERSEDED")) throw error;
     return await restartAfterSupersession(
-      { record, canceled, serviceId },
+      control,
       "Source advanced before intent creation; waiting for verified main",
       source.sourceRevision,
     );
@@ -231,10 +229,8 @@ async function newJob(
     );
   const receipt = await createJobOnce(id, record);
   await bindJob(id, receipt, {
-    record,
-    canceled,
+    ...control,
     sourceRevision: source.sourceRevision,
-    serviceId,
   });
   return receipt;
 }
@@ -301,7 +297,13 @@ async function waitForSource(
 export async function runImageRefreshServiceWorkflow(
   serviceId: string,
   rejectedSource?: string,
+  policyWaits = 0,
 ): Promise<"succeeded" | "blocked"> {
+  // Before the non-cancellable scope: nothing is owned while waiting.
+  if (policyWaits > 0) {
+    recordFleet("Waiting for Delivery to roll out the reviewed image policy");
+    await sleep("10 minutes");
+  }
   const active = await delivery.getActiveImageRefreshIntent();
   if (active !== null && active.serviceId !== serviceId)
     throw ApplicationFailure.nonRetryable(
@@ -332,11 +334,9 @@ export async function runImageRefreshServiceWorkflow(
         throw ApplicationFailure.nonRetryable(
           "Image refresh source was not selected",
         );
-      receipt = await newJob(id, source, {
-        record,
-        canceled: () => cancellationRequested,
-        serviceId,
-      });
+      const canceled = () => cancellationRequested;
+      const control = { record, canceled, serviceId };
+      receipt = await newJob(id, source, control, policyWaits);
     } else {
       if (active.state === "requested" && active.jobUid === null) {
         const found = await jobs.readImageRefreshJob(id);
@@ -368,29 +368,28 @@ export async function recoverTerminalImageRefreshWorkflow(
   await delivery.recoverTerminalImageRefreshIntent(intentId);
 }
 
+async function listServices(): Promise<string[]> {
+  for (let waits = 0; ; waits++) {
+    const source = await waitForSource(recordFleet);
+    try {
+      return await delivery.listImageRefreshServices(source.sourceRevision);
+    } catch (error) {
+      if (!refusedAs(error, "POLICY_MISMATCH") || waits >= MAX_DELIVERY_WAITS)
+        throw error;
+      recordFleet("Waiting for Delivery to roll out the reviewed image policy");
+      await sleep("10 minutes");
+    }
+  }
+}
+
 /** Process each service independently while Delivery enforces global single-flight. */
 export async function runImageRefreshWorkflow(): Promise<void> {
   const active = await delivery.getActiveImageRefreshIntent();
-  const blocked: string[] = [];
+  const blocked = new Set<string>();
   let index = 0;
-  if (active !== null) {
-    recordFleet(`Reconciling active service ${active.serviceId}`);
-    const result = await executeChild(runImageRefreshServiceWorkflow, {
-      taskQueue: TASK_QUEUES.WORKFLOWS,
-      workflowId: `${workflowInfo().workflowId}/service/${index.toString()}`,
-      args: [active.serviceId],
-    });
-    index++;
-    if (result === "blocked") blocked.push(active.serviceId);
-  }
-  const source = await waitForSource(recordFleet);
-  const services = await delivery.listImageRefreshServices(
-    source.sourceRevision,
-  );
-  for (const serviceId of services) {
-    if (serviceId === active?.serviceId) continue;
+  const refresh = async (serviceId: string, action: string) => {
     recordFleet(
-      `Refreshing ${serviceId}; blocked: ${blocked.join(", ") || "none"}`,
+      `${action} ${serviceId}; blocked: ${[...blocked].join(", ") || "none"}`,
     );
     const result = await executeChild(runImageRefreshServiceWorkflow, {
       taskQueue: TASK_QUEUES.WORKFLOWS,
@@ -398,10 +397,21 @@ export async function runImageRefreshWorkflow(): Promise<void> {
       args: [serviceId],
     });
     index++;
-    if (result === "blocked") blocked.push(serviceId);
+    if (result === "blocked") blocked.add(serviceId);
+    else blocked.delete(serviceId);
+  };
+  if (active !== null)
+    await refresh(active.serviceId, "Reconciling active service");
+  const services = await listServices();
+  for (const serviceId of services) {
+    if (serviceId !== active?.serviceId) await refresh(serviceId, "Refreshing");
   }
-  if (blocked.length > 0)
+  // A fleet runs for hours, so a Delivery rollout or a brief outage can block
+  // one service. Each gets one more intent, frozen from the current source.
+  for (const serviceId of services.filter((id) => blocked.has(id)))
+    await refresh(serviceId, "Retrying");
+  if (blocked.size > 0)
     throw ApplicationFailure.nonRetryable(
-      `Image refresh blocked for services: ${blocked.join(", ")}`,
+      `Image refresh blocked for services: ${[...blocked].join(", ")}`,
     );
 }

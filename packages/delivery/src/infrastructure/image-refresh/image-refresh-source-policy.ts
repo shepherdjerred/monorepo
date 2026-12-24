@@ -27,7 +27,7 @@ import {
 export class ImageRefreshPolicyMismatch extends DeliveryError {
   constructor(path: string) {
     super(
-      "PAUSED",
+      "POLICY_MISMATCH",
       `Running image policy differs from reviewed source: ${path}`,
     );
   }

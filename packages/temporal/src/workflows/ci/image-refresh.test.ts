@@ -43,6 +43,12 @@ const fixtureSource = {
   sourceRevision: "a".repeat(40),
   sourceCiUrl: "https://ci.example/repos/1/pipeline/9",
 };
+function policyMismatch() {
+  return ApplicationFailure.nonRetryable(
+    "Running image policy differs",
+    "DeliveryApi:POLICY_MISMATCH",
+  );
+}
 const defaultDelivery = {
   getActiveImageRefreshIntent: () => null,
   imageRefreshReadiness: () => ({ ready: true, sourcePolicy: "head" }),
@@ -101,7 +107,7 @@ test("explicit terminal recovery dispatches the exact intent to the Delivery wor
 }, 60_000);
 
 test.each(["superseded", "canceled"] as const)(
-  "fleet continues when a service settles as %s and reports that service",
+  "fleet retries a service that settles as %s once, then reports it",
   async (blockedState) => {
     const env = await TestWorkflowEnvironment.createTimeSkipping();
     const seen: string[] = [];
@@ -140,7 +146,7 @@ test.each(["superseded", "canceled"] as const)(
       ).rejects.toMatchObject({
         cause: { message: expect.stringContaining("svc-a") },
       });
-      expect(seen).toEqual(["svc-a", "svc-b"]);
+      expect(seen).toEqual(["svc-a", "svc-b", "svc-a"]);
     } finally {
       repoWorker.shutdown();
       deliveryWorker.shutdown();
@@ -150,6 +156,102 @@ test.each(["superseded", "canceled"] as const)(
   },
   60_000,
 );
+
+test("fleet waits out a policy rollout and recovers a transiently blocked service", async () => {
+  const env = await TestWorkflowEnvironment.createTimeSkipping();
+  const seen: string[] = [];
+  const services = new Map<string, string>();
+  let lists = 0;
+  const workflowWorker = await workflowWorkerFor(env);
+  const repoWorker = await sourceWorkerFor(
+    env,
+    fixtureSource.sourceRevision,
+    fixtureSource.sourceCiUrl,
+  );
+  const deliveryWorker = await activityWorkerFor(env, TASK_QUEUES.DELIVERY, {
+    ...defaultDelivery,
+    listImageRefreshServices: () => {
+      if (++lists === 1) throw policyMismatch();
+      return ["svc-a", "svc-b"];
+    },
+    createImageRefreshIntent: (input: {
+      requestId: string;
+      serviceId: string;
+    }) => {
+      seen.push(input.serviceId);
+      // The rollout lands between svc-b's first and second attempts.
+      if (seen.length === 2) throw policyMismatch();
+      services.set(input.requestId, input.serviceId);
+      return { id: input.requestId, state: "requested", jobUid: null };
+    },
+    settleImageRefreshIntent: (id: string) => ({
+      state:
+        services.get(id) === "svc-a" && seen.length === 1
+          ? "failed"
+          : "succeeded",
+    }),
+  });
+  const repoRun = repoWorker.run();
+  const deliveryRun = deliveryWorker.run();
+  const workflowId = `image-refresh-rollout-${crypto.randomUUID()}`;
+  try {
+    await workflowWorker.runUntil(
+      env.client.workflow.execute("runImageRefreshWorkflow", {
+        workflowId,
+        taskQueue: TASK_QUEUES.WORKFLOWS,
+      }),
+    );
+    expect(lists).toBe(2);
+    expect(seen).toEqual(["svc-a", "svc-b", "svc-b", "svc-a"]);
+    await Worker.runReplayHistory(
+      { workflowBundle: await workflowBundleFor(IMAGE_REFRESH_WORKFLOWS) },
+      await env.client.workflow.getHandle(workflowId).fetchHistory(),
+      workflowId,
+    );
+  } finally {
+    repoWorker.shutdown();
+    deliveryWorker.shutdown();
+    await Promise.all([repoRun, deliveryRun]);
+    await env.teardown();
+  }
+}, 60_000);
+
+test("a policy rollout that never arrives fails after a bounded wait", async () => {
+  const env = await TestWorkflowEnvironment.createTimeSkipping();
+  let creates = 0;
+  const workflowWorker = await workflowWorkerFor(env);
+  const repoWorker = await sourceWorkerFor(
+    env,
+    fixtureSource.sourceRevision,
+    fixtureSource.sourceCiUrl,
+  );
+  const deliveryWorker = await activityWorkerFor(env, TASK_QUEUES.DELIVERY, {
+    ...defaultDelivery,
+    createImageRefreshIntent: () => {
+      creates++;
+      throw policyMismatch();
+    },
+  });
+  const repoRun = repoWorker.run();
+  const deliveryRun = deliveryWorker.run();
+  try {
+    await expect(
+      workflowWorker.runUntil(
+        env.client.workflow.execute("runImageRefreshServiceWorkflow", {
+          args: ["svc"],
+          workflowId: `image-refresh-stuck-${crypto.randomUUID()}`,
+          taskQueue: TASK_QUEUES.WORKFLOWS,
+        }),
+      ),
+    ).rejects.toThrow();
+    expect(creates).toBe(25);
+  } finally {
+    repoWorker.shutdown();
+    deliveryWorker.shutdown();
+    await Promise.all([repoRun, deliveryRun]);
+    await env.teardown();
+  }
+}, 60_000);
 
 test("lost Job create response is read back, bound before admission, and replays", async () => {
   const env = await TestWorkflowEnvironment.createTimeSkipping();
@@ -515,7 +617,7 @@ test.each([
         ids.push(input.requestId);
         if (ids.length <= refusals)
           throw ApplicationFailure.nonRetryable(
-            "Running image policy differs from reviewed source",
+            "GitHub source verification unavailable",
             "DeliveryApi:PAUSED",
           );
         return { id: input.requestId, state: "requested", jobUid: null };
