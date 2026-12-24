@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { DeploymentDetail } from "@shepherdjerred/delivery/contract";
 import { deliveryOperationId } from "#lib/delivery/selection.ts";
 import {
-  kubectl,
+  boundedKubectl,
   type Command,
 } from "#activities/homelab/mining-reset-kubectl.ts";
 import { recordStage, settleGate, stageOf } from "./stages.ts";
@@ -10,6 +10,12 @@ import { recordStage, settleGate, stageOf } from "./stages.ts";
 /** The TSMC server the gate holds; the reviewed target is fixed. */
 const POD = "minecraft-tsmc-0";
 const CONTAINER = "minecraft-tsmc";
+
+/**
+ * Longest one read may take. It must stay well under the step's heartbeat
+ * limit: a hung `exec` otherwise fails the release instead of being asked again.
+ */
+const READ_TIMEOUT_MS = 30_000;
 
 const PodSchema = z.object({
   status: z
@@ -124,10 +130,12 @@ export async function readServerPod(command: Command): Promise<unknown[]> {
   );
 }
 
+const boundedRead = boundedKubectl(READ_TIMEOUT_MS);
+
 const external: PlayersOfflineEffects = {
   record: recordStage,
-  pods: async () => await readServerPod(kubectl),
-  console: kubectl,
+  pods: async () => await readServerPod(boundedRead),
+  console: boundedRead,
 };
 
 /** Readiness can fail while a server still has connected players. */
