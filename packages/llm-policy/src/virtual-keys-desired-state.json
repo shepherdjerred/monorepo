@@ -305,9 +305,9 @@
       "name": "temporal-scout-data-dragon",
       "workload": "temporal-scout-data-dragon",
       "owner": "jerred",
-      "description": "Temporal Scout worker: patch note analysis for Data Dragon updates",
+      "description": "Temporal Scout worker: Data Dragon updates, for patch note analysis and splash art classification",
       "providers": ["anthropic"],
-      "models": ["claude-opus-5-5"],
+      "models": ["claude-opus-5-5", "claude-sonnet-5-5"],
       "rpmLimit": 160,
       "tpmLimit": 500000,
       "measuredPeak": {
