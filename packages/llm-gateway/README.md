@@ -175,16 +175,22 @@ Catalog prices depend on the model's modality:
 | `free`             | $0 with basis `catalog`                                                                          |
 
 A speech response sent as plain audio carries no token counts, so a model priced
-by token is `unknown` unless the client streams events. OpenAI marks traffic it
-did not charge for with the `incentivized-tier` service tier: `cost_usd` excludes
-its tokens, `gross_catalog_cost_usd` keeps the catalog price, and
-`complimentary_discount_usd` is the difference.
+by token is `unknown` unless the client streams events.
+
+OpenAI gives eligible organizations free daily tokens on traffic they share with
+it, and [those tokens do not appear as a cost](https://help.openai.com/en/articles/10306912-sharing-feedback-evaluation-and-fine-tuning-data-and-api-inputs-and-outputs-with-openai);
+tool use is not included. A response whose service tier is `incentivized-tier`
+(or `incentivized`) is recorded that way: `cost_usd` excludes its tokens,
+`gross_catalog_cost_usd` keeps the catalog price, and
+`complimentary_discount_usd` is the difference. That tier name comes from
+OpenAI's Usage API. OpenAI does not document it as a value in responses, so free
+traffic may arrive as `default` and be recorded at full price.
 
 A service tier with no multiplier in the catalog is priced at the standard rate,
 so it still counts against budgets. The gateway logs a warning and increments
 `gateway_llm_tier_rate_missing_total`, and `service_tier` keeps the tier it saw.
-Cost is understated for `priority` and overstated for `flex` until the catalog
-has the multiplier.
+The fallback understates dearer tiers such as `priority` and `fast`, and
+overstates cheaper ones such as `flex`, until the catalog has the multiplier.
 
 Muse Code's `muse-wonder-1.0-contributor` gets an API-equivalent estimate from
 the Standard `muse-wonder-1.0` rates. Meta publishes $4 per million uncached

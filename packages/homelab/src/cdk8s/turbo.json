@@ -93,6 +93,8 @@
     // against both renderings, so a stack edit must re-run the suite.
     // resources/buildkitd.test.ts compares the deployment with the buildkitd
     // image it builds.
+    // The LLM rule and dashboard tests compare their queries with the metrics
+    // llm-gateway emits.
     "test": {
       "dependsOn": ["build", "^build", "generate"],
       "env": ["NODE_ENV"],
@@ -101,7 +103,9 @@
         "$TURBO_ROOT$/packages/homelab/src/tofu/**/*.tf",
         "$TURBO_ROOT$/packages/homelab/src/tofu/*/main.tf.json",
         "$TURBO_ROOT$/packages/homelab/src/tofu/*/desired-state.json",
-        "$TURBO_ROOT$/packages/homelab/images/buildkitd/Dockerfile"
+        "$TURBO_ROOT$/packages/homelab/images/buildkitd/Dockerfile",
+        "$TURBO_ROOT$/packages/llm-gateway/src/metrics.rs",
+        "$TURBO_ROOT$/packages/llm-gateway/src/types/rejection.rs"
       ]
     },
     // Transit task: Turbo reaches the three balanced parallel group tasks
@@ -132,7 +136,9 @@
         "$TURBO_ROOT$/packages/homelab/src/tofu/**/*.tf",
         "$TURBO_ROOT$/packages/homelab/src/tofu/*/main.tf.json",
         "$TURBO_ROOT$/packages/homelab/src/tofu/*/desired-state.json",
-        "$TURBO_ROOT$/packages/homelab/images/buildkitd/Dockerfile"
+        "$TURBO_ROOT$/packages/homelab/images/buildkitd/Dockerfile",
+        "$TURBO_ROOT$/packages/llm-gateway/src/metrics.rs",
+        "$TURBO_ROOT$/packages/llm-gateway/src/types/rejection.rs"
       ]
     },
     "test:ci:resources": {
@@ -152,7 +158,9 @@
         "$TURBO_ROOT$/packages/homelab/src/tofu/**/*.tf",
         "$TURBO_ROOT$/packages/homelab/src/tofu/*/main.tf.json",
         "$TURBO_ROOT$/packages/homelab/src/tofu/*/desired-state.json",
-        "$TURBO_ROOT$/packages/homelab/images/buildkitd/Dockerfile"
+        "$TURBO_ROOT$/packages/homelab/images/buildkitd/Dockerfile",
+        "$TURBO_ROOT$/packages/llm-gateway/src/metrics.rs",
+        "$TURBO_ROOT$/packages/llm-gateway/src/types/rejection.rs"
       ]
     },
     "test:ci:core": {
@@ -172,7 +180,9 @@
         "$TURBO_ROOT$/packages/homelab/src/tofu/**/*.tf",
         "$TURBO_ROOT$/packages/homelab/src/tofu/*/main.tf.json",
         "$TURBO_ROOT$/packages/homelab/src/tofu/*/desired-state.json",
-        "$TURBO_ROOT$/packages/homelab/images/buildkitd/Dockerfile"
+        "$TURBO_ROOT$/packages/homelab/images/buildkitd/Dockerfile",
+        "$TURBO_ROOT$/packages/llm-gateway/src/metrics.rs",
+        "$TURBO_ROOT$/packages/llm-gateway/src/types/rejection.rs"
       ]
     }
   }

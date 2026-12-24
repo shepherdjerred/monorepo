@@ -401,13 +401,16 @@ impl TextPricing {
     fn tier_multiplier(&self, tier: Option<&str>) -> Option<f64> {
         match tier {
             None | Some("standard" | "default" | "auto" | "on_demand") => Some(1.0),
-            // OpenAI names this tier only on traffic it did not charge for.
             Some(tier) if COMPLIMENTARY_TIERS.contains(&tier) => Some(0.0),
             Some(tier) => self.service_tier_multipliers.as_ref()?.get(tier).copied(),
         }
     }
 }
 
+/// OpenAI's free daily tokens for shared traffic. Its help centre says they do not appear as a cost
+/// and that tool use is not included. `incentivized-tier` is how its Usage API labelled them; its
+/// API reference does not list either name as a response tier, so a response may never carry one.
+/// <https://help.openai.com/en/articles/10306912>
 const COMPLIMENTARY_TIERS: [&str; 2] = ["incentivized-tier", "incentivized"];
 
 fn is_complimentary(usage: &NormalizedUsage) -> bool {
