@@ -17,7 +17,7 @@ const { reconcileAnthropicBatches } =
     },
   });
 
-export async function runAnthropicBatchReconciliation() {
+async function runAnthropicBatchReconciliation() {
   const result = await reconcileAnthropicBatches();
   if (result.failed.length > 0 || result.unresolved_submissions > 0) {
     log.warn("Anthropic batch reconciliation needs attention", result);
@@ -42,7 +42,7 @@ export type LlmPriceBackfillResult = {
   readonly complete: boolean;
 };
 
-export async function runLlmPriceBackfill(): Promise<LlmPriceBackfillResult> {
+async function runLlmPriceBackfill(): Promise<LlmPriceBackfillResult> {
   let scanned = 0;
   let priced = 0;
   let apiUsd = 0;
@@ -68,3 +68,8 @@ export async function runLlmPriceBackfill(): Promise<LlmPriceBackfillResult> {
   if (!complete) log.warn("LLM price backfill reached its page limit", result);
   return result;
 }
+
+export const llmLedgerWorkflows = {
+  runAnthropicBatchReconciliation,
+  runLlmPriceBackfill,
+};
