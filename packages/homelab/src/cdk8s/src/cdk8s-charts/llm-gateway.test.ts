@@ -266,3 +266,51 @@ test("the gateway server receives its dedicated Gemini key", () => {
     },
   });
 });
+
+test("each gateway token comes from an item of its own", () => {
+  const manifests = z
+    .array(Manifest)
+    .parse(createLlmGatewayChart(new App()).toJson());
+  const itemPaths = new Map(
+    manifests
+      .filter((m) => m.kind === "OnePasswordItem")
+      .map((m) => [m.metadata?.name, m.spec?.["itemPath"]]),
+  );
+  const { env } = z
+    .object({
+      env: z.array(
+        z.looseObject({
+          name: z.string(),
+          valueFrom: z
+            .looseObject({
+              secretKeyRef: z.looseObject({ name: z.string() }).optional(),
+            })
+            .optional(),
+        }),
+      ),
+    })
+    .parse(
+      z
+        .looseObject({
+          template: z.looseObject({
+            spec: z.looseObject({ containers: z.array(z.unknown()) }),
+          }),
+        })
+        .parse(manifests.find((m) => m.kind === "Deployment")?.spec).template
+        .spec.containers[0],
+    );
+  const itemOf = (name: string) =>
+    itemPaths.get(
+      env.find((entry) => entry.name === name)?.valueFrom?.secretKeyRef?.name,
+    );
+  const items = [
+    itemOf("ADMIN_TOKEN"),
+    itemOf("LLM_GATEWAY_BATCH_RECONCILE_TOKEN"),
+    itemOf("LLM_GATEWAY_BILLING_INGEST_TOKEN"),
+  ];
+  expect(items).toEqual([
+    expect.stringMatching(/\/llm-gateway-admin-token$/u),
+    expect.stringMatching(/\/llm-gateway-batch-reconciliation$/u),
+    expect.stringMatching(/\/llm-gateway-billing-ingest$/u),
+  ]);
+});
