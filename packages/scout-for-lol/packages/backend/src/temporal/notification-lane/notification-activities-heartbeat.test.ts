@@ -18,6 +18,8 @@ import { prisma } from "#src/database/index.ts";
 vi.mock("#src/temporal/notification-lane/notification-preparation.ts", () => ({
   readPostmatchPreparation: () => Promise.resolve(null),
   readPrematchPreparation: () => Promise.resolve(null),
+  readLegacyGlobalPostmatchPreparation: () => Promise.resolve(null),
+  readLegacyGlobalPrematchPreparation: () => Promise.resolve(null),
 }));
 import type * as NotificationArtifactModule from "#src/temporal/notification/notification-artifact.ts";
 import {

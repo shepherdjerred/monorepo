@@ -74,6 +74,109 @@ export async function saveMatchRankHistory(params: {
 }
 
 /**
+ * Read the rank history already captured for a specific match and player, if any.
+ *
+ * Per-guild post-match report preparation reuses a match's already-recorded
+ * rank transition instead of refetching current LP and overwriting historical
+ * rank data when a second guild prepares its report later.
+ */
+async function getMatchRankHistory(
+  matchId: RiotMatchId,
+  puuid: LeaguePuuid,
+  queueType: RankedQueueType,
+  prismaClient: ExtendedPrismaClient = prisma,
+): Promise<{ before: Rank | undefined; after: Rank | undefined } | null> {
+  const record = await prismaClient.matchRankHistory.findUnique({
+    where: {
+      matchId_puuid_queueType: { matchId, puuid, queueType },
+    },
+  });
+  if (record === null) {
+    return null;
+  }
+  return {
+    before: parseStoredRank(record.rankBefore),
+    after: parseStoredRank(record.rankAfter),
+  };
+}
+
+/**
+ * Return the already-captured rank transition for a match if one exists;
+ * otherwise insert the player's current post-match rank against their latest
+ * rank before the match without overwriting a concurrent writer.
+ */
+export async function captureOrReuseMatchRankHistory(params: {
+  matchId: RiotMatchId;
+  puuid: LeaguePuuid;
+  queueType: RankedQueueType;
+  currentRank: Rank | undefined;
+  matchGameCreationTimestamp: number | undefined;
+  matchGameEndTimestamp: number;
+  prismaClient?: ExtendedPrismaClient | undefined;
+}): Promise<{ before: Rank | undefined; after: Rank | undefined }> {
+  const {
+    matchId,
+    puuid,
+    queueType,
+    currentRank,
+    matchGameCreationTimestamp,
+    matchGameEndTimestamp,
+    prismaClient = prisma,
+  } = params;
+  const existing = await getMatchRankHistory(
+    matchId,
+    puuid,
+    queueType,
+    prismaClient,
+  );
+  if (existing !== null) {
+    return existing;
+  }
+  const previousRank = await getLatestRankBefore(
+    puuid,
+    queueType,
+    matchGameEndTimestamp,
+    prismaClient,
+  );
+  const matchGameCreationAt =
+    matchGameCreationTimestamp === undefined
+      ? null
+      : new Date(matchGameCreationTimestamp);
+  const matchGameEndAt = new Date(matchGameEndTimestamp);
+  const created = await prismaClient.matchRankHistory.createMany({
+    data: [
+      {
+        matchId,
+        puuid,
+        queueType,
+        rankBefore: previousRank ? JSON.stringify(previousRank) : null,
+        rankAfter: currentRank ? JSON.stringify(currentRank) : null,
+        matchGameCreationAt,
+        matchGameEndAt,
+        capturedAt: new Date(),
+      },
+    ],
+    skipDuplicates: true,
+  });
+  if (created.count === 0) {
+    const winner = await getMatchRankHistory(
+      matchId,
+      puuid,
+      queueType,
+      prismaClient,
+    );
+    if (winner !== null) {
+      return winner;
+    }
+  } else {
+    logger.info(
+      `[saveMatchRankHistory] Saved rank history for ${puuid} in match ${matchId} (${queueType})`,
+    );
+  }
+  return { before: previousRank, after: currentRank };
+}
+
+/**
  * Get the most recent rank before a specific timestamp
  */
 export async function getLatestRankBefore(

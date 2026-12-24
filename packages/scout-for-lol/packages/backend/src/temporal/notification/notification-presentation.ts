@@ -160,23 +160,25 @@ export const NotificationMessageSnapshotSchema = z.strictObject({
 });
 
 /**
- * Guild for a prematch image. A channel Discord will not show us still has
- * its guild on the subscription, and render must not die before delivery
- * can tell that server's owner.
+ * Guild for a match notification presentation. A channel Discord will not show
+ * us still has its guild on the subscription, and render must not die before
+ * delivery can tell that server's owner.
  */
-async function guildForPrematchPresentation(
+async function guildForNotificationPresentation(
   channelId: DiscordChannelId,
   database: ExtendedPrismaClient,
 ) {
   try {
     const channel = await fetchChannelForDelivery(channelId);
-    if (channel === null) return;
+    if (channel === null) {
+      return await subscribedGuildId(channelId, database);
+    }
     return DiscordGuildIdSchema.parse(
       "guildId" in channel ? channel.guildId : undefined,
     );
   } catch (error) {
-    // Use the shared artifact. The send boundary verifies the audience and
-    // retires a deleted channel before minting a delivery attempt.
+    // Deleted channels have no guild presentation; render skips writing any
+    // global receipt so the send boundary retires the channel cleanly.
     if (isUnknownChannelError(error)) return;
     if (!isPermissionError(error)) throw error;
     return await subscribedGuildId(channelId, database);
@@ -187,25 +189,29 @@ export async function prepareNotificationPresentation(
   record: MatchNotificationIntentRecord,
   database: ExtendedPrismaClient = prisma,
 ) {
-  if (record.intent.kind !== "prematch") return null;
+  if (record.intent.kind !== "prematch" && record.intent.kind !== "postmatch")
+    return null;
   const existing = await database.notificationPresentation.findUnique({
     where: { intentKey: record.intent.key },
   });
   if (existing !== null) return existing;
   if (record.intent.target.kind !== "channel") return null;
-  const serverId = await guildForPrematchPresentation(
+  const serverId = await guildForNotificationPresentation(
     record.intent.target.channelId,
     database,
   );
   if (serverId === undefined) return null;
+  const isPrematch = record.intent.kind === "prematch";
   return await database.notificationPresentation.upsert({
     where: { intentKey: record.intent.key },
     update: {},
     create: {
       intentKey: record.intent.key,
       serverId,
-      clashEnabled: await clashSurfaceEnabledForGuild(serverId),
-      guildPrematchArtifact: true,
+      clashEnabled: isPrematch
+        ? await clashSurfaceEnabledForGuild(serverId)
+        : false,
+      guildPrematchArtifact: isPrematch,
     },
   });
 }

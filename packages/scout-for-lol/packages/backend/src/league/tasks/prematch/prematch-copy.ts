@@ -1,7 +1,5 @@
-import type {
-  PlayerConfigEntry,
-  QueueType,
-} from "@scout-for-lol/data/index.ts";
+import type { GuildTrackedRoster } from "#src/database/tenancy/scope.ts";
+import type { QueueType } from "@scout-for-lol/data/index.ts";
 import { queueTypeToDisplayString } from "@scout-for-lol/data/index.ts";
 
 export function formatPlayerList(names: string[]): string {
@@ -16,10 +14,10 @@ export function formatPlayerList(names: string[]): string {
 /**
  * Plain-text message paired with the loading-screen image.
  * Mirrors post-match's `formatGameCompletionMessage`: short, unformatted content
- * that renders above the image embed.
+ * that renders above the image embed. Requires a branded `GuildTrackedRoster`.
  */
 export function formatPrematchMessage(
-  trackedPlayers: PlayerConfigEntry[],
+  roster: GuildTrackedRoster,
   queueType: QueueType | undefined,
   gameMode: string,
   clashSurfaceEnabled = false,
@@ -31,7 +29,7 @@ export function formatPrematchMessage(
   const noun = clash ? "match" : "game";
   const article =
     queueName === "arena" || queueName === "ARAM Clash" ? "an" : "a";
-  const aliases = trackedPlayers
+  const aliases = roster.players
     .map((p) => p.alias)
     .filter((alias) => alias.trim().length > 0);
   if (aliases.length === 0) {

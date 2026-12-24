@@ -44,6 +44,7 @@ const stubs = vi.hoisted(() => ({
   subscriptionGuildOfChannel: vi.fn(),
   recordCoreOutputsDelivered: vi.fn(),
   readNotificationArtifact: vi.fn(),
+  readPostmatchPreparation: vi.fn(),
 }));
 vi.mock("#src/temporal/notification-lane/notification-receipts.ts", () => ({
   readNotificationArtifact: stubs.readNotificationArtifact,
@@ -51,7 +52,8 @@ vi.mock("#src/temporal/notification-lane/notification-receipts.ts", () => ({
 vi.mock("#src/database/index.ts", () => ({ prisma: {} }));
 
 vi.mock("#src/temporal/notification-lane/notification-preparation.ts", () => ({
-  readPostmatchPreparation: () => Promise.resolve(null),
+  readPostmatchPreparation: stubs.readPostmatchPreparation,
+  readLegacyGlobalPostmatchPreparation: () => Promise.resolve(null),
 }));
 vi.mock("#src/database/durable/receipt-repository.ts", () => ({
   recordReceipt: async (db: unknown, record: MatchProcessingReceiptRecord) => {
@@ -121,6 +123,7 @@ beforeEach(() => {
     artifact: "report",
     riotMatchId: MATCH_ID,
   });
+  stubs.readPostmatchPreparation.mockResolvedValue(null);
 });
 
 describe("the post-match follow-up", () => {
@@ -179,6 +182,26 @@ describe("the post-match follow-up", () => {
 
     await afterPostmatchDelivered(postmatchRecord(DELIVERED));
 
+    expect(receipts.record).not.toHaveBeenCalled();
+    expect(stubs.recordCoreOutputsDelivered).not.toHaveBeenCalled();
+  });
+
+  test("counts nothing for a guild-scoped unsupported-queue preparation", async () => {
+    stubs.readPostmatchPreparation.mockImplementation(
+      (_matchId: unknown, guildId?: unknown) =>
+        Promise.resolve(
+          guildId === GUILD_ID
+            ? { artifact: "unsupported-queue", riotMatchId: MATCH_ID }
+            : null,
+        ),
+    );
+
+    await afterPostmatchDelivered(postmatchRecord(DELIVERED));
+
+    expect(stubs.readPostmatchPreparation).toHaveBeenCalledWith(
+      MATCH_ID,
+      GUILD_ID,
+    );
     expect(receipts.record).not.toHaveBeenCalled();
     expect(stubs.recordCoreOutputsDelivered).not.toHaveBeenCalled();
   });

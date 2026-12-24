@@ -1,8 +1,13 @@
 import { ApplicationFailure } from "@temporalio/common";
-import type { RawCurrentGameInfo } from "@scout-for-lol/data";
+import type { DiscordGuildId, RawCurrentGameInfo } from "@scout-for-lol/data";
 import type { ArtifactDescriptor } from "@scout-for-lol/domain/artifacts/descriptors.ts";
 import type { RiotMatchId } from "@scout-for-lol/domain/identity/brands.ts";
 import { prisma, type ExtendedPrismaClient } from "#src/database/index.ts";
+import { getGuildAccountConfigs } from "#src/database/player-accounts.ts";
+import {
+  filterGuildTrackedRoster,
+  type GuildTrackedRoster,
+} from "#src/database/tenancy/scope.ts";
 import { storedRawArchiveDescriptor } from "#src/report-lake/durable-receipts.ts";
 import { readArchivedPrematchSnapshot } from "#src/report-lake/receipted-archive.ts";
 import { ArchivedObjectUnusableError } from "#src/report-store/s3-raw-source.ts";
@@ -56,10 +61,52 @@ import {
  * `null` means nothing was archived, which is the only state in which a live
  * read may be consulted and its answer believed.
  */
+export type ScoutGuildPrematchContext = {
+  readonly riotMatchId: RiotMatchId;
+  readonly gameInfo: RawCurrentGameInfo;
+  readonly roster: GuildTrackedRoster;
+};
+
+/**
+ * Resume an archived prematch snapshot scoped strictly to ONE Discord guild's
+ * branded roster (`GuildTrackedRoster`).
+ */
+export async function resumeGuildArchivedPrematchContext(
+  riotMatchId: RiotMatchId,
+  guildId: DiscordGuildId,
+  database: ExtendedPrismaClient = prisma,
+  abortSignal?: AbortSignal,
+): Promise<ScoutGuildPrematchContext | null> {
+  const descriptor = await storedRawArchiveDescriptor(
+    database,
+    riotMatchId,
+    "prematch",
+  );
+  if (descriptor === null) return null;
+
+  const gameInfo = await readArchivedPrematchPayload(
+    descriptor,
+    riotMatchId,
+    abortSignal,
+  );
+  const participants = new Set(
+    gameInfo.participants.map((participant) => participant.puuid),
+  );
+  const allGuildAccounts = await getGuildAccountConfigs(guildId, database);
+  return {
+    riotMatchId,
+    gameInfo,
+    roster: filterGuildTrackedRoster(allGuildAccounts, (config) =>
+      participants.has(config.league.leagueAccount.puuid),
+    ),
+  };
+}
+
 export async function resumeArchivedPrematchContext(
   riotMatchId: RiotMatchId,
   database: ExtendedPrismaClient = prisma,
   abortSignal?: AbortSignal,
+  serverId?: DiscordGuildId,
 ): Promise<ScoutPrematchContext | null> {
   const descriptor = await storedRawArchiveDescriptor(
     database,
@@ -75,7 +122,7 @@ export async function resumeArchivedPrematchContext(
   );
   return prematchContextFrom(
     gameInfo,
-    await trackedAccountConfigs(database),
+    await trackedAccountConfigs(database, serverId),
     riotMatchId,
   );
 }

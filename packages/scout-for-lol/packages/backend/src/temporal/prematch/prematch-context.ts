@@ -1,5 +1,6 @@
 import { ApplicationFailure } from "@temporalio/common";
 import type {
+  DiscordGuildId,
   PlayerConfigEntry,
   RawCurrentGameInfo,
 } from "@scout-for-lol/data";
@@ -154,8 +155,12 @@ export async function resolveScoutPrematchContext(
  */
 export async function trackedAccountConfigs(
   database: ExtendedPrismaClient = prisma,
+  serverId?: DiscordGuildId,
 ): Promise<PlayerConfigEntry[]> {
-  const accounts = await getAccountsWithState(database);
+  const accounts = await getAccountsWithState(
+    database,
+    serverId === undefined ? undefined : new Set([serverId]),
+  );
   return accounts.map((account) => account.config);
 }
 

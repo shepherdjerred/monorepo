@@ -1,6 +1,7 @@
 import type { LeaguePuuid, QueueType } from "@scout-for-lol/data";
 import {
   canonicalMatchTournamentCode,
+  LeaguePuuidSchema,
   resolveQueueTypeFromGame,
 } from "@scout-for-lol/data";
 import type {
@@ -26,8 +27,10 @@ async function readSubjects(
   if (record.intent.kind === "prematch") {
     const context = await requireArchivedPrematchContext(record.matchId);
     return {
-      puuids: context.trackedPlayers.map(
-        (player) => player.league.leagueAccount.puuid,
+      puuids: context.gameInfo.participants.flatMap((participant) =>
+        participant.puuid === null
+          ? []
+          : [LeaguePuuidSchema.parse(participant.puuid)],
       ),
       queueType: resolveQueueTypeFromGame(
         context.gameInfo.gameQueueConfigId,
@@ -81,13 +84,45 @@ export async function matchNotificationPreferenceSuppression(
   )
     return undefined;
   const { puuids, queueType } = await subjects(record);
-  const optedOut = await notificationOptOuts(puuids, db);
-  if (optedOut.size === 0) return undefined;
   const channelId = record.intent.target.channelId;
+  // Scope opt-out checks strictly to PUUIDs subscribed in this channel so an
+  // unrelated guild's opted-out player in the same match cannot suppress or
+  // misclassify this channel's intent.
+  const channelSubs = await db.subscription.findMany({
+    where: {
+      channelId,
+      player: { accounts: { some: { puuid: { in: puuids } } } },
+    },
+    select: {
+      player: {
+        select: {
+          accounts: {
+            where: { puuid: { in: puuids } },
+            select: { puuid: true },
+          },
+        },
+      },
+    },
+  });
+  const channelPuuids = [
+    ...new Set(
+      channelSubs.flatMap((sub) =>
+        sub.player.accounts.map((account) => account.puuid),
+      ),
+    ),
+  ];
+  // When this channel still follows at least one player in the match, scope
+  // opt-out checks strictly to those channel-subscribed PUUIDs so an unrelated
+  // guild's opted-out player cannot affect this channel. When all matching
+  // subscriptions were deleted after queueing, fall back to match subjects so
+  // deleting a subscription cannot clear a standing opt-out suppression.
+  const checkPuuids = channelPuuids.length > 0 ? channelPuuids : puuids;
+  const optedOut = await notificationOptOuts(checkPuuids, db);
+  if (optedOut.size === 0) return undefined;
   // A queued notice still needs an eligible account in this channel. Muting,
   // filtering, or deleting a subscription cannot restore an opted-out trigger.
   const eligible = channelsPassingQueueFilter(
-    await getChannelsSubscribedToPlayers(puuids, db),
+    await getChannelsSubscribedToPlayers(checkPuuids, db),
     queueType,
   );
   return eligible.some((channel) => channel.channel === channelId)

@@ -14,7 +14,10 @@ import { buildMatchReceipt } from "#src/durable/match/receipt-evidence.ts";
 import { createLogger } from "#src/logger.ts";
 import { recordGameEndToDelivered } from "#src/scout-client/telemetry/capture-metrics.ts";
 import { readNotificationArtifact } from "#src/temporal/notification-lane/notification-receipts.ts";
-import { readPostmatchPreparation } from "#src/temporal/notification-lane/notification-preparation.ts";
+import {
+  readLegacyGlobalPostmatchPreparation,
+  readPostmatchPreparation,
+} from "#src/temporal/notification-lane/notification-preparation.ts";
 import { subscriptionGuildOfChannel } from "#src/temporal/notification/subscription-guild.ts";
 
 const logger = createLogger("scout-v2-postmatch-follow-up");
@@ -75,7 +78,8 @@ export async function afterPostmatchDelivered(
   }
   // An unsupported-queue notice is not a report, so it is not core output.
   const attested =
-    (await readPostmatchPreparation(record.matchId)) ??
+    (await readPostmatchPreparation(record.matchId, guildId)) ??
+    (await readLegacyGlobalPostmatchPreparation(record.matchId)) ??
     (await readNotificationArtifact(record.matchId, "postmatch"));
   if (attested?.artifact === "unsupported-queue") return;
   const counted = await recordPostmatchCoreOutputReceipt(record, guildId);

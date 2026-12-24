@@ -1,13 +1,19 @@
 import type { MatchDataSource } from "@scout-for-lol/domain/match-processing/states.ts";
 import { ApplicationFailure } from "@temporalio/common";
-import type { CanonicalMatch, PlayerConfigEntry } from "@scout-for-lol/data";
+import type {
+  CanonicalMatch,
+  DiscordGuildId,
+  PlayerConfigEntry,
+} from "@scout-for-lol/data";
 import type { RiotMatchId } from "@scout-for-lol/domain/identity/brands.ts";
 import type { LeaguePuuid } from "@scout-for-lol/domain/identity/league-account.ts";
 import { prisma } from "#src/database/index.ts";
 import {
   getAccountConfigsByPuuids,
   getAccountsWithState,
+  getGuildTrackedRoster,
 } from "#src/database/player-accounts.ts";
+import type { GuildTrackedRoster } from "#src/database/tenancy/scope.ts";
 import { getObservation } from "#src/database/durable/observation-repository.ts";
 import { listTrackedAccounts } from "#src/database/durable/tracked-account-repository.ts";
 import { getActiveServerIds } from "#src/discord/utils/guild-membership.ts";
@@ -73,6 +79,15 @@ export type ScoutObservedMatchContext = {
   readonly observedPuuids: LeaguePuuid[];
   /** Those PUUIDs' configs, for the ones still registered. */
   readonly trackedPlayers: PlayerConfigEntry[];
+};
+
+/** Observed match context narrowed to ONE Discord guild's branded roster. */
+export type ScoutGuildObservedMatchContext = {
+  readonly riotMatchId: RiotMatchId;
+  readonly matchData: CanonicalMatch;
+  readonly matchDataSource: MatchDataSource;
+  readonly observedPuuids: LeaguePuuid[];
+  readonly roster: GuildTrackedRoster;
 };
 
 /**
@@ -178,8 +193,24 @@ export async function observedTrackedPuuids(
  * were quieter about it — progression writes the count it saw into its receipt,
  * so a shrunken roster becomes durable evidence attesting the wrong number.
  */
+export async function resolveGuildObservedMatchContext(
+  riotMatchId: RiotMatchId,
+  guildId: DiscordGuildId,
+): Promise<ScoutGuildObservedMatchContext> {
+  const { matchData, matchDataSource } = await canonicalMatchData(riotMatchId);
+  const observedPuuids = await observedTrackedPuuids(riotMatchId);
+  return {
+    riotMatchId,
+    matchData,
+    matchDataSource,
+    observedPuuids,
+    roster: await getGuildTrackedRoster(guildId, observedPuuids, prisma),
+  };
+}
+
 export async function resolveScoutObservedMatchContext(
   riotMatchId: RiotMatchId,
+  serverId?: DiscordGuildId,
 ): Promise<ScoutObservedMatchContext> {
   const { matchData, matchDataSource } = await canonicalMatchData(riotMatchId);
   const observedPuuids = await observedTrackedPuuids(riotMatchId);
@@ -191,6 +222,10 @@ export async function resolveScoutObservedMatchContext(
     // The client is passed rather than defaulted, as every other read here
     // does: a default parameter closes over the database module's own `prisma`
     // binding, which an integration test's module mock cannot redirect.
-    trackedPlayers: await getAccountConfigsByPuuids(observedPuuids, prisma),
+    trackedPlayers: await getAccountConfigsByPuuids(
+      observedPuuids,
+      prisma,
+      serverId,
+    ),
   };
 }

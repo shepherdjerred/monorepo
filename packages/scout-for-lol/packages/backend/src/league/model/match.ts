@@ -156,13 +156,14 @@ export function toMatch(
     const currentRank = queueRank.success
       ? rankForQueue(player.ranks, queueRank.data)
       : undefined;
+    const rankRecord = ranks.after ?? currentRank;
 
     const playerObject = {
       playerConfig: validatedConfig,
       rankBeforeMatch: ranks.before,
       rankAfterMatch: ranks.after,
-      wins: currentRank?.wins,
-      losses: currentRank?.losses,
+      wins: rankRecord?.wins,
+      losses: rankRecord?.losses,
       champion,
       outcome: getOutcome(participant),
       team: team,

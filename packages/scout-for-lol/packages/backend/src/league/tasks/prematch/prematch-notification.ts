@@ -1,9 +1,7 @@
+import type { GuildTrackedRoster } from "#src/database/tenancy/scope.ts";
 import { formatPlayerList } from "#src/league/tasks/prematch/prematch-copy.ts";
 import { getChampionDisplayName } from "#src/utils/champion.ts";
-import type {
-  PlayerConfigEntry,
-  RawCurrentGameInfo,
-} from "@scout-for-lol/data/index.ts";
+import type { RawCurrentGameInfo } from "@scout-for-lol/data/index.ts";
 import {
   queueTypeToDisplayString,
   resolveQueueTypeFromGame,
@@ -22,7 +20,7 @@ const PREMATCH_EMBED_COLOR = 0x00_bc_d4; // Teal - distinct from post-match
  */
 export function buildFallbackPrematchEmbed(
   gameInfo: RawCurrentGameInfo,
-  trackedPlayers: PlayerConfigEntry[],
+  roster: GuildTrackedRoster,
 ): EmbedBuilder {
   const queueType = resolveQueueTypeFromGame(
     gameInfo.gameQueueConfigId,
@@ -33,7 +31,7 @@ export function buildFallbackPrematchEmbed(
     ? queueTypeToDisplayString(queueType)
     : gameInfo.gameMode;
 
-  const playerDetails = trackedPlayers.map((player) => {
+  const playerDetails = roster.players.map((player) => {
     const participant = gameInfo.participants.find(
       (p) => p.puuid === player.league.leagueAccount.puuid,
     );
