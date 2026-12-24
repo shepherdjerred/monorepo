@@ -197,6 +197,7 @@ export function createApp(options: AppOptions) {
         BUSY: 409,
         INVALID: 400,
         SOURCE_SUPERSEDED: 409,
+        POLICY_MISMATCH: 409,
       } as const;
       return c.json(
         {

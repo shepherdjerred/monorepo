@@ -350,9 +350,11 @@ test("refuses a reviewed image registry that differs from the running policy", a
       );
     },
   });
-  await expect(reader("a".repeat(40))).rejects.toThrow(
-    "Running image policy differs from reviewed source: packages/version-catalog/src/image-registry.json",
-  );
+  await expect(reader("a".repeat(40))).rejects.toMatchObject({
+    code: "POLICY_MISMATCH",
+    message:
+      "Running image policy differs from reviewed source: packages/version-catalog/src/image-registry.json",
+  });
 });
 
 test("refuses a reviewed implementation that differs from running ownership code", async () => {

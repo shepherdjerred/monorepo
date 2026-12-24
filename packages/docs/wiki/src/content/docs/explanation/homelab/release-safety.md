@@ -107,8 +107,8 @@ build ([Delivery server](packages/delivery/src/server/app.ts)).
 Services are processed sequentially. Settlement checks the service's live,
 accepted, desired and observed images as well as pending CI and in-flight or
 manual selections. A conflicting selection supersedes that service instead of
-being overwritten; the Workflow reports it blocked and continues to the next
-service. A main advance alone does not require restarting the rebuild.
+being overwritten; the Workflow continues to the next
+service and retries the superseded one once at the end. A main advance alone does not require restarting the rebuild.
 An ambiguous Job stays owned until it can be observed; absence is not proof
 that creation or publication did not happen.
 

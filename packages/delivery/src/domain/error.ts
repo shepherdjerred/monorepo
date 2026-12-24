@@ -8,6 +8,11 @@ export class DeliveryError extends Error {
       | "UNAUTHORIZED"
       | "INVALID"
       | "SOURCE_SUPERSEDED"
+      /**
+       * The running image policy differs from the reviewed source. Delivery's
+       * own rollout to that source resolves it, so the caller may wait for it.
+       */
+      | "POLICY_MISMATCH"
       | "PAUSED"
       /**
        * A dependency Delivery reads through is briefly unreachable, such as

@@ -332,8 +332,13 @@ Use this procedure when the weekly refresh fails or stops making progress.
 4. Compare the Job UID, source revision and intent state with Delivery's
    [image refresh routes](/reference/delivery-model/#routes). A later
    occurrence reattaches to an active bound Job. Services are processed one at
-   a time; a superseded or failed service is reported blocked while later
-   services continue. Inspect the blocked service's source and settlement
+   a time; a superseded or failed service is blocked while later services
+   continue, then retried once from the current source. A service still blocked
+   after that is reported. When Delivery is not yet running the image policy of
+   the newest verified main push, the Workflow retries every ten minutes, up to
+   24 times; its memo says so. Waiting for a verified source has its own
+   24-attempt limit; waiting for Delivery readiness has none. If it fails with
+   `POLICY_MISMATCH`, repair the Delivery rollout first. Inspect the blocked service's source and settlement
    state, including pending CI and changed image selections, before retrying.
    An ambiguous unbound intent remains fenced; do not recreate or delete its
    Job to force a retry. Reconcile the original request and its native Job
