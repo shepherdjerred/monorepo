@@ -14,7 +14,7 @@ use serde_json::Value;
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Instant;
-use tokio::sync::oneshot;
+use tokio::sync::{OwnedSemaphorePermit, oneshot};
 
 pub(super) struct FinalizeContext {
     pub(super) store: Arc<dyn GatewayStore>,
@@ -37,7 +37,8 @@ pub(super) struct FinalizeContext {
     pub(super) timer: Instant,
     pub(super) request_headers: HashMap<String, String>,
     pub(super) response_headers: HashMap<String, String>,
-    pub(super) request_body: Value,
+    /// With its share of the memory for parsed requests.
+    pub(super) request: (Value, Option<OwnedSemaphorePermit>),
     pub(super) submitted_usage: NormalizedUsage,
     pub(super) admission: Option<RateAdmission>,
     pub(super) content_type: Option<String>,
@@ -110,6 +111,7 @@ pub(super) async fn finalize_http_turn(ctx: FinalizeContext, capture: TeeCapture
     } else {
         CostBasis::Unknown
     };
+    let (request_body, request_memory) = ctx.request;
     let mut turn = CapturedTurn {
         trace_id: ctx.trace_id,
         span_id: ctx.span_id,
@@ -134,7 +136,7 @@ pub(super) async fn finalize_http_turn(ctx: FinalizeContext, capture: TeeCapture
         tier_rate_missing: false,
         request_headers: ctx.request_headers,
         response_headers: ctx.response_headers,
-        request_body: ctx.request_body,
+        request_body,
         response_body,
         started_at: ctx.started_at,
         ended_at,
@@ -143,6 +145,7 @@ pub(super) async fn finalize_http_turn(ctx: FinalizeContext, capture: TeeCapture
         turn.apply_price(price);
     }
     record_api_turn(ctx.store.as_ref(), ctx.telemetry.as_ref(), turn).await;
+    drop(request_memory);
 }
 
 pub(super) async fn record_api_turn(

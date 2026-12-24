@@ -76,6 +76,10 @@ whose models are inside a file. An endpoint the gateway does not know is treated
 as running a model. Listing, retrieving, cancelling, file uploads and token
 counting stay available.
 
+Parsed requests share 64 MiB besides their strings. A request whose JSON would
+need over 32 MiB is refused with `400`, and one that finds no room within ten
+seconds with `429`.
+
 ### What is recorded from a response
 
 Usage, model, service tier and time to first token are read from the whole
