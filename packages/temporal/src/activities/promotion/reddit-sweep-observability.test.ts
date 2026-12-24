@@ -657,6 +657,23 @@ describe("Reddit listing refusals", () => {
     expect(JSON.stringify(summary)).not.toContain("private redirect target");
   });
 
+  it("skips a community whose listing failed and reads the next one", async () => {
+    const browser = browserFixture([listing("declined")]);
+    browser.readListing.mockRejectedValueOnce(
+      new RedditBrowserReadError("page", "Reddit answered a server error"),
+    );
+    expect(await runSweep()).toMatchObject({
+      assessed: 1,
+      failures: [
+        { subreddit: blocked, reason: "Reddit answered a server error" },
+      ],
+      coverage: [
+        { subreddit: blocked, complete: false },
+        { subreddit, complete: true },
+      ],
+    });
+  });
+
   it.each<{ error: unknown; reason: string }>([
     {
       error: new RedditBrowserReadError("identity", "session"),
