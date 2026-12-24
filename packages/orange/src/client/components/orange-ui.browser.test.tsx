@@ -25,6 +25,7 @@ import {
 import "@shepherdjerred/orange/client/styles/tokens.css";
 import "@shepherdjerred/orange/client/styles/layout.css";
 import "@shepherdjerred/orange/client/styles/views.css";
+import "@shepherdjerred/orange/client/styles/filters.css";
 import "@shepherdjerred/orange/client/styles/comments.css";
 
 function TestHarness(props: { readonly children: ReactNode }) {
@@ -124,7 +125,10 @@ describe("Minimal HN UI components", () => {
             focused={false}
             authenticated
             writesEnabled
-            archiveProvider="archive-today"
+            linkPrefs={{
+              archiveProvider: "archive-today",
+              xMirrorPreference: "original",
+            }}
             openExternalInNewTab={false}
             onVote={onVote}
             onToggleBookmark={vi.fn()}

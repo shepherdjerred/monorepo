@@ -314,17 +314,6 @@
   font-size: 13px;
 }
 
-.hn-filtered-footer {
-  margin-top: 12px;
-  padding: 6px 8px;
-  border-top: 1px dashed var(--hn-border);
-  font-size: 12px;
-  color: var(--hn-ink-meta);
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
 .hn-footer {
   border-top: 2px solid var(--hn-bg-header);
   padding: 12px 10px 18px;

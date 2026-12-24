@@ -1,13 +1,3 @@
-import path from "node:path";
-import {
-  currentDatabaseOwner,
-  databaseUrlFromAdmin,
-  ensureSharedPostgres,
-  envWithPostgresBin,
-  ownerCommentSql,
-  psqlMaintenanceCommandsAsync,
-  runCommandAsync,
-} from "@shepherdjerred/test-postgres";
 import {
   afterAll,
   beforeAll,
@@ -16,53 +6,11 @@ import {
   expect,
   test,
 } from "vitest";
-import { PrismaClient } from "#generated/prisma/client.ts";
-import { createDatabaseAdapter } from "@shepherdjerred/orange/db.ts";
-import { PrismaHnStore } from "./store-prisma.ts";
+import type { PrismaClient } from "#generated/prisma/client.ts";
+import type { PrismaHnStore } from "./store-prisma.ts";
+import { createStoreTestDatabase } from "./store-test-database.ts";
 
-const packageRoot = path.resolve(import.meta.dir, "../..");
-
-async function applyMigrationsOrDrop(
-  databaseUrl: string,
-  drop: () => Promise<void>,
-): Promise<void> {
-  const result = await runCommandAsync(["bun", "run", "migrate:deploy"], {
-    cwd: packageRoot,
-    env: envWithPostgresBin({ DATABASE_URL: databaseUrl }),
-  });
-  if (result.exitCode === 0) return;
-  await drop();
-  throw new Error(
-    `hn prisma migrate deploy failed: ${result.stderr || result.stdout}`,
-  );
-}
-
-async function createMigratedTestDatabase(): Promise<{
-  readonly databaseUrl: string;
-  readonly drop: () => Promise<void>;
-}> {
-  const { superUrl } = ensureSharedPostgres();
-  const suffix = crypto.randomUUID().replaceAll("-", "");
-  const dbName = `hn_integration_${suffix}`;
-  const databaseUrl = databaseUrlFromAdmin(superUrl, dbName);
-  const drop = async (): Promise<void> => {
-    await psqlMaintenanceCommandsAsync(
-      [`DROP DATABASE IF EXISTS "${dbName}" WITH (FORCE)`],
-      { adminUrl: superUrl },
-    );
-  };
-  await psqlMaintenanceCommandsAsync(
-    [
-      `CREATE DATABASE "${dbName}"`,
-      ownerCommentSql(dbName, currentDatabaseOwner()),
-    ],
-    { adminUrl: superUrl },
-  );
-  await applyMigrationsOrDrop(databaseUrl, drop);
-  return { databaseUrl, drop };
-}
-
-let dropDatabase: (() => Promise<void>) | undefined;
+let closeDatabase: (() => Promise<void>) | undefined;
 let admin: PrismaClient | undefined;
 let store: PrismaHnStore | undefined;
 
@@ -81,12 +29,10 @@ function requireAdmin(): PrismaClient {
 }
 
 beforeAll(async () => {
-  const database = await createMigratedTestDatabase();
-  dropDatabase = database.drop;
-  admin = new PrismaClient({
-    adapter: createDatabaseAdapter(database.databaseUrl),
-  });
-  store = new PrismaHnStore(database.databaseUrl);
+  const database = await createStoreTestDatabase();
+  closeDatabase = database.close;
+  admin = database.admin;
+  store = database.store;
 });
 
 beforeEach(async () => {
@@ -97,9 +43,7 @@ beforeEach(async () => {
 });
 
 afterAll(async () => {
-  await store?.close();
-  await admin?.$disconnect();
-  await dropDatabase?.();
+  await closeDatabase?.();
 });
 
 describe("PrismaHnStore accounts, sessions, and viewer data", () => {

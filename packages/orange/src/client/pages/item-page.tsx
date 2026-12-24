@@ -13,7 +13,6 @@ import { ItemHeader, ThreadToolbar } from "./item-header.tsx";
 import {
   createCommentActions,
   useItemMutations,
-  useMarkStoryVisited,
   useThreadNavigation,
   type ItemMutations,
   type ThreadNavigation,
@@ -57,7 +56,7 @@ function ItemDetailView(props: {
         authenticated={authenticated}
         writesEnabled={writesEnabled}
         viewerUsername={viewerUsername}
-        archiveProvider={prefs.archiveProvider}
+        linkPrefs={prefs}
         openExternalInNewTab={prefs.openExternalInNewTab}
         replyPending={mutations.replyMutation.isPending}
         onVoteStory={() => {
@@ -126,9 +125,7 @@ export function ItemPage(props: {
     trpc.items.detail.queryOptions({ id: props.itemId }),
   );
   const loaded = Loaded.fromQuery(detailQuery);
-  const authenticated = props.viewer?.authenticated === true;
 
-  useMarkStoryVisited(authenticated, detailQuery.data);
   const mutations = useItemMutations(props.itemId);
   const nav = useThreadNavigation(detailQuery.data);
 

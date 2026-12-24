@@ -10,6 +10,9 @@ export type HnMetrics = {
   readonly upstreamDurationSeconds: Histogram<"source" | "outcome">;
   readonly proxyActionsTotal: Counter<"action" | "outcome">;
   readonly proxyCircuitOpen: Gauge;
+  readonly categorizationEvaluationsTotal: Counter<"outcome">;
+  readonly categorizationSpendUsd: Gauge;
+  readonly contentResolutionTotal: Counter<"source">;
 };
 
 export function createHnMetrics(): HnMetrics {
@@ -60,6 +63,26 @@ export function createHnMetrics(): HnMetrics {
   });
   proxyCircuitOpen.set(0);
 
+  const categorizationEvaluationsTotal = new Counter({
+    name: "orange_categorization_evaluations_total",
+    help: "Total story topic evaluations by outcome",
+    labelNames: ["outcome"] as const,
+    registers: [register],
+  });
+
+  const categorizationSpendUsd = new Gauge({
+    name: "orange_categorization_spend_usd",
+    help: "Estimated categorization spend this UTC month in US dollars",
+    registers: [register],
+  });
+
+  const contentResolutionTotal = new Counter({
+    name: "orange_content_resolution_total",
+    help: "Total stories read for categorization by content source",
+    labelNames: ["source"] as const,
+    registers: [register],
+  });
+
   return {
     register,
     httpRequestsTotal,
@@ -68,5 +91,8 @@ export function createHnMetrics(): HnMetrics {
     upstreamDurationSeconds,
     proxyActionsTotal,
     proxyCircuitOpen,
+    categorizationEvaluationsTotal,
+    categorizationSpendUsd,
+    contentResolutionTotal,
   };
 }

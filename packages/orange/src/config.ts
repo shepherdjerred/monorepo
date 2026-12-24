@@ -73,6 +73,15 @@ export const BootstrapSchema = z.object({
     emptyStringToUndefined,
     z.string().min(1).optional(),
   ),
+  LLM_GATEWAY_URL: z.preprocess(emptyStringToUndefined, z.url().optional()),
+  LLM_GATEWAY_API_KEY: z.preprocess(
+    emptyStringToUndefined,
+    z.string().min(1).optional(),
+  ),
+  LLM_GATEWAY_CALLER: z.preprocess(
+    emptyStringToUndefined,
+    z.string().min(1).default("orange"),
+  ),
   VERSION: z.preprocess(emptyStringToUndefined, z.string().min(1).optional()),
   OTEL_EXPORTER_OTLP_ENDPOINT: z.preprocess(
     emptyStringToUndefined,
@@ -163,6 +172,9 @@ export type HnBehaviorConfig = {
   readonly writesEnabled: () => Promise<boolean>;
   readonly rankSnapshotEnabled: () => Promise<boolean>;
   readonly loginAllowlist: () => Promise<readonly string[]>;
+  readonly categorizationEnabled: () => Promise<boolean>;
+  readonly customCategoriesEnabled: () => Promise<boolean>;
+  readonly articleEnrichmentEnabled: () => Promise<boolean>;
 };
 
 export function createBehaviorConfig(useFlags: boolean): HnBehaviorConfig {
@@ -192,6 +204,30 @@ export function createBehaviorConfig(useFlags: boolean): HnBehaviorConfig {
         default: [],
         names: { flag: "orange-login-allowlist" },
       },
+      categorizationEnabled: {
+        schema: z.boolean(),
+        sources: ["flag", "default"],
+        default: managedBooleanDefault("orange-categorization-enabled", "prod"),
+        names: { flag: "orange-categorization-enabled" },
+      },
+      customCategoriesEnabled: {
+        schema: z.boolean(),
+        sources: ["flag", "default"],
+        default: managedBooleanDefault(
+          "orange-custom-categories-enabled",
+          "prod",
+        ),
+        names: { flag: "orange-custom-categories-enabled" },
+      },
+      articleEnrichmentEnabled: {
+        schema: z.boolean(),
+        sources: ["flag", "default"],
+        default: managedBooleanDefault(
+          "orange-article-enrichment-enabled",
+          "prod",
+        ),
+        names: { flag: "orange-article-enrichment-enabled" },
+      },
     },
     sources: useFlags
       ? {
@@ -202,6 +238,9 @@ export function createBehaviorConfig(useFlags: boolean): HnBehaviorConfig {
               writesEnabled: "boolean",
               rankSnapshotEnabled: "boolean",
               loginAllowlist: flagValueKind("orange-login-allowlist"),
+              categorizationEnabled: "boolean",
+              customCategoriesEnabled: "boolean",
+              articleEnrichmentEnabled: "boolean",
             },
           }),
         }
@@ -218,5 +257,8 @@ export function createBehaviorConfig(useFlags: boolean): HnBehaviorConfig {
     writesEnabled: () => cfg.value("writesEnabled"),
     rankSnapshotEnabled: () => cfg.value("rankSnapshotEnabled"),
     loginAllowlist: () => cfg.value("loginAllowlist"),
+    categorizationEnabled: () => cfg.value("categorizationEnabled"),
+    customCategoriesEnabled: () => cfg.value("customCategoriesEnabled"),
+    articleEnrichmentEnabled: () => cfg.value("articleEnrichmentEnabled"),
   };
 }

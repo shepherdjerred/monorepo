@@ -12,6 +12,29 @@ type OrangeAnalyticsEventMap = {
   readonly "orange:keyboard_shortcut": {
     readonly key: string;
   };
+  readonly "orange:filter_changed": {
+    readonly category: string;
+    readonly action: string;
+    readonly threshold: string;
+  };
+  readonly "orange:filter_hidden_toggled": {
+    readonly shown: boolean;
+  };
+  readonly "orange:custom_category_saved": {
+    readonly created: boolean;
+  };
+  readonly "orange:custom_category_deleted": Record<string, never>;
+  readonly "orange:folder_saved": {
+    readonly created: boolean;
+    readonly pinned: boolean;
+  };
+  readonly "orange:folder_deleted": Record<string, never>;
+  readonly "orange:folder_viewed": {
+    readonly sort: string;
+  };
+  readonly "orange:mirror_opened": {
+    readonly kind: string;
+  };
 };
 
 export function trackOrangeEvent<K extends keyof OrangeAnalyticsEventMap>(

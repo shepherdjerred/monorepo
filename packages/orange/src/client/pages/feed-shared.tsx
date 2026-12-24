@@ -7,6 +7,10 @@ import {
   type StoryItem,
   type ViewerState,
 } from "@shepherdjerred/orange/shared/types.ts";
+import {
+  evaluateStoryFilters,
+  type ActiveFilter,
+} from "@shepherdjerred/orange/client/lib/filters.ts";
 import { StoryRow } from "@shepherdjerred/orange/client/components/story-row.tsx";
 import { useTRPC } from "@shepherdjerred/orange/client/lib/trpc.ts";
 
@@ -114,6 +118,7 @@ export function StoryListItems(props: {
   readonly items: readonly StoryItem[];
   readonly focusIdx: number;
   readonly viewer: ViewerState | undefined;
+  readonly filters: readonly ActiveFilter[];
   readonly actions: ReturnType<typeof useStoryActions>;
 }) {
   const prefs =
@@ -127,7 +132,11 @@ export function StoryListItems(props: {
           focused={idx === props.focusIdx}
           authenticated={props.viewer?.authenticated === true}
           writesEnabled={props.viewer?.flags.writesEnabled === true}
-          archiveProvider={prefs.archiveProvider}
+          linkPrefs={prefs}
+          filterResult={evaluateStoryFilters(
+            story.categoryScores,
+            props.filters,
+          )}
           openExternalInNewTab={prefs.openExternalInNewTab}
           onVote={props.actions.onVote}
           onToggleBookmark={props.actions.onToggleBookmark}

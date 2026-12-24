@@ -214,6 +214,7 @@ export function createHnApps(deps: CreateHnAppsDeps): HnApps {
     upstream: deps.upstream,
     proxy: deps.proxy,
     behavior: deps.behavior,
+    categorizer: deps.categorizer,
     secrets: deps.secrets,
     analytics: deps.analytics ?? NOOP_ORANGE_ANALYTICS,
   });

@@ -1125,3 +1125,33 @@ describe("Autonomous Merge Train flags", () => {
     });
   });
 });
+
+describe("Orange categorization rollout", () => {
+  test.each([
+    "orange-categorization-enabled",
+    "orange-custom-categories-enabled",
+    "orange-article-enrichment-enabled",
+  ] as const)("enables %s globally in orange/prod", (key) => {
+    const flag = materializeManagedNamespaceEnvironment(
+      managedFlagInventory,
+      "prod",
+      "orange",
+    ).find((candidate) => candidate.key === key);
+    if (flag?.type !== "boolean") {
+      throw new Error(`${key} missing in orange/prod`);
+    }
+    expect(flag).toMatchObject({
+      owner: "orange",
+      namespace: "orange",
+      source: "code",
+      type: "boolean",
+      default: true,
+      rollouts: [],
+      rules: [],
+      thresholdRollouts: [],
+    });
+    expect(classifyManagedBoolean(flag)).toBe("on");
+    expect(managedBooleanDefault(key, "prod")).toBe(true);
+    expect(flag.defaultOffExceptions ?? []).toEqual([]);
+  });
+});

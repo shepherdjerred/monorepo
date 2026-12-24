@@ -35,8 +35,19 @@ const DeploymentManifest = z.looseObject({
               }),
             ),
             env: z.array(
-              z.looseObject({ name: z.string(), value: z.string().optional() }),
+              z.looseObject({
+                name: z.string(),
+                value: z.string().optional(),
+                valueFrom: z.looseObject({}).optional(),
+              }),
             ),
+            resources: z
+              .looseObject({
+                limits: z
+                  .looseObject({ memory: z.string().optional() })
+                  .optional(),
+              })
+              .optional(),
           }),
         ),
       }),
@@ -99,12 +110,27 @@ test("an activated service renders its workload, internal service, and metrics m
       { name: "internal", containerPort: 7451 },
     ]),
   );
+  expect(server?.resources?.limits?.memory).toBe("384Mi");
   expect(server?.env).toEqual(
     expect.arrayContaining([
       { name: "ORANGE_INTERNAL_PORT", value: "7451" },
       { name: "ORANGE_METRICS_PORT", value: "9470" },
       { name: "ORANGE_PUBLIC_ORIGIN", value: "https://orange.sjer.red" },
       { name: "ANALYTICS_SITE_KEY", value: "orange" },
+      {
+        name: "LLM_GATEWAY_URL",
+        value: "http://llm-gateway.llm-gateway.svc.cluster.local:7480",
+      },
+      {
+        name: "LLM_GATEWAY_API_KEY",
+        valueFrom: {
+          secretKeyRef: {
+            name: "orange-secrets",
+            key: "LLM_GATEWAY_API_KEY",
+          },
+        },
+      },
+      { name: "LLM_GATEWAY_CALLER", value: "orange" },
       expect.objectContaining({ name: "ORANGE_COOKIE_ENCRYPTION_KEY" }),
       expect.objectContaining({ name: "ORANGE_SESSION_HMAC_KEY" }),
       expect.objectContaining({ name: "ORANGE_MACHINE_TOKEN" }),
@@ -112,4 +138,27 @@ test("an activated service renders its workload, internal service, and metrics m
       expect.objectContaining({ name: "ANALYTICS_WRITE_TOKEN" }),
     ]),
   );
+
+  const appNetpol = manifests.find(
+    (manifest) =>
+      manifest.kind === "NetworkPolicy" &&
+      manifest.metadata?.name === "orange-app-netpol",
+  );
+  expect(appNetpol).toMatchObject({
+    spec: {
+      egress: expect.arrayContaining([
+        {
+          to: [
+            {
+              namespaceSelector: {
+                matchLabels: { "kubernetes.io/metadata.name": "llm-gateway" },
+              },
+              podSelector: { matchLabels: { app: "llm-gateway" } },
+            },
+          ],
+          ports: [{ port: 7480, protocol: "TCP" }],
+        },
+      ]),
+    },
+  });
 });

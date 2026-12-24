@@ -9,6 +9,7 @@ import type {
   UserNoteDto,
   ViewerSessionInfo,
 } from "@shepherdjerred/orange/shared/types.ts";
+import type { HnCategoryStore } from "./store-category-types.ts";
 
 export type AccountRecord = {
   readonly id: string;
@@ -80,7 +81,7 @@ export type ViewerOverlay = {
   readonly muteFilters: readonly MuteFilterDto[];
 };
 
-export type HnStore = {
+export type HnStore = HnCategoryStore & {
   readonly ping: () => Promise<boolean>;
   readonly close: () => Promise<void>;
 

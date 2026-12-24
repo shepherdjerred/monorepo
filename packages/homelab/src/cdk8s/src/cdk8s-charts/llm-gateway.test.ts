@@ -11,6 +11,14 @@ const Manifest = z.looseObject({
   spec: z.looseObject({}).optional(),
 });
 
+function nsSelector(name: string) {
+  return {
+    namespaceSelector: {
+      matchLabels: { "kubernetes.io/metadata.name": name },
+    },
+  };
+}
+
 beforeEach(resetProbeRegistry);
 
 test("a dormant chart renders only its activation marker", () => {
@@ -149,75 +157,30 @@ test("an activated service renders HA workload, Postgres, 1Password secrets, CA 
       policyTypes: ["Ingress", "Egress"],
       ingress: [
         {
-          from: expect.arrayContaining([
-            {
-              namespaceSelector: {
-                matchLabels: { "kubernetes.io/metadata.name": "tailscale" },
-              },
-            },
-            {
-              namespaceSelector: {
-                matchLabels: { "kubernetes.io/metadata.name": "agents" },
-              },
-            },
-            {
-              namespaceSelector: {
-                matchLabels: {
-                  "kubernetes.io/metadata.name": "alert-dashboard",
-                },
-              },
-            },
-            {
-              namespaceSelector: {
-                matchLabels: { "kubernetes.io/metadata.name": "storm-brain" },
-              },
-            },
-            {
-              namespaceSelector: {
-                matchLabels: { "kubernetes.io/metadata.name": "tasknotes" },
-              },
-            },
-            {
-              namespaceSelector: {
-                matchLabels: { "kubernetes.io/metadata.name": "media" },
-              },
-            },
-            {
-              namespaceSelector: {
-                matchLabels: { "kubernetes.io/metadata.name": "scout-prod" },
-              },
-            },
-            {
-              namespaceSelector: {
-                matchLabels: { "kubernetes.io/metadata.name": "scout-beta" },
-              },
-            },
-            {
-              namespaceSelector: {
-                matchLabels: { "kubernetes.io/metadata.name": "temporal" },
-              },
-            },
-          ]),
+          from: expect.arrayContaining(
+            [
+              "tailscale",
+              "agents",
+              "alert-dashboard",
+              "storm-brain",
+              "tasknotes",
+              "media",
+              "orange",
+              "scout-prod",
+              "scout-beta",
+              "temporal",
+            ].map((namespace) => nsSelector(namespace)),
+          ),
           ports: [{ port: 7480, protocol: "TCP" }],
         },
         {
           from: [
+            nsSelector("tailscale"),
             {
-              namespaceSelector: {
-                matchLabels: { "kubernetes.io/metadata.name": "tailscale" },
-              },
-            },
-            {
-              namespaceSelector: {
-                matchLabels: { "kubernetes.io/metadata.name": "temporal" },
-              },
+              ...nsSelector("temporal"),
               podSelector: { matchLabels: { component: "agent-worker" } },
             },
-            {
-              namespaceSelector: {
-                matchLabels: { "kubernetes.io/metadata.name": "arcade" },
-              },
-            },
+            nsSelector("arcade"),
           ],
           ports: [{ port: 8080, protocol: "TCP" }],
         },

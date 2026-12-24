@@ -28,6 +28,25 @@ enum MuteFilterKind {
   KEYWORD
 }
 
+enum CategoryAction {
+  OFF
+  HIDE
+  DIM
+  TAG
+}
+
+enum CategoryThreshold {
+  STRICT
+  BALANCED
+  BROAD
+}
+
+enum FolderSortMode {
+  TOP
+  CHRONO
+  NEW
+}
+
 model Account {
   id                String    @id @default(uuid())
   hnUsername        String    @unique @map("hn_username")
@@ -40,13 +59,16 @@ model Account {
   createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  sessions     Session[]
-  notes        UserNote[]
-  visits       StoryVisit[]
-  savedItems   SavedItem[]
-  hiddenItems  HiddenItem[]
-  upvotedItems UpvotedItem[]
-  muteFilters  MuteFilter[]
+  sessions        Session[]
+  notes           UserNote[]
+  visits          StoryVisit[]
+  savedItems      SavedItem[]
+  hiddenItems     HiddenItem[]
+  upvotedItems    UpvotedItem[]
+  muteFilters     MuteFilter[]
+  categoryRules   CategoryRule[]
+  categoryPrefs   AccountCategoryPref[]
+  categoryFolders CategoryFolder[]
 
   @@map("hn_accounts")
 }
@@ -163,4 +185,108 @@ model StoryRankSnapshot {
   @@index([storyTime(sort: Desc)])
   @@index([bestRank, storyTime(sort: Desc)])
   @@map("hn_story_rank_snapshots")
+}
+
+model StoryEnrichment {
+  hnItemId         Int       @id @map("hn_item_id")
+  url              String?
+  canonicalUrl     String?   @map("canonical_url")
+  domain           String?
+  contentSource    String    @map("content_source")
+  extractedTitle   String?   @map("extracted_title")
+  excerpt          String    @default("")
+  contentHash      String    @map("content_hash")
+  mirrorsJson      Json      @default("[]") @map("mirrors_json")
+  tweetPreviewJson Json?     @map("tweet_preview_json")
+  enrichedAt       DateTime  @default(now()) @map("enriched_at") @db.Timestamptz(6)
+  categorizedAt    DateTime? @map("categorized_at") @db.Timestamptz(6)
+  commentScanCount Int       @default(0) @map("comment_scan_count")
+
+  @@index([enrichedAt(sort: Desc)])
+  @@index([categorizedAt(sort: Desc)])
+  @@map("orange_story_enrichments")
+}
+
+model CategoryRule {
+  id             String   @id @default(uuid())
+  accountId      String?  @map("account_id")
+  account        Account? @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  isPreset       Boolean  @default(false) @map("is_preset")
+  slug           String
+  name           String
+  promptText     String   @map("prompt_text")
+  normalizedHash String   @map("normalized_hash")
+  position       Int      @default(0)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  prefs AccountCategoryPref[]
+
+  @@unique([accountId, slug])
+  @@index([isPreset, position])
+  @@index([normalizedHash])
+  @@map("orange_category_rules")
+}
+
+model AccountCategoryPref {
+  accountId String            @map("account_id")
+  account   Account           @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  ruleId    String            @map("rule_id")
+  rule      CategoryRule      @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+  action    CategoryAction    @default(OFF)
+  threshold CategoryThreshold @default(BALANCED)
+  tagColor  NoteColor         @default(GRAY) @map("tag_color")
+  updatedAt DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@id([accountId, ruleId])
+  @@index([accountId])
+  @@map("orange_account_category_prefs")
+}
+
+model CategoryFolder {
+  id             String         @id @default(uuid())
+  accountId      String         @map("account_id")
+  account        Account        @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  name           String
+  slug           String
+  includeRuleIds String[]       @default([]) @map("include_rule_ids")
+  excludeRuleIds String[]       @default([]) @map("exclude_rule_ids")
+  sortMode       FolderSortMode @default(TOP) @map("sort_mode")
+  pinnedInNav    Boolean        @default(false) @map("pinned_in_nav")
+  position       Int            @default(0)
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([accountId, slug])
+  @@index([accountId, position])
+  @@map("orange_category_folders")
+}
+
+model StoryCategoryScore {
+  hnItemId      Int      @map("hn_item_id")
+  predicateHash String   @map("predicate_hash")
+  probability   Float
+  model         String
+  evaluatedAt   DateTime @default(now()) @map("evaluated_at") @db.Timestamptz(6)
+
+  @@id([hnItemId, predicateHash])
+  @@index([predicateHash, probability(sort: Desc)])
+  @@index([evaluatedAt(sort: Desc)])
+  @@map("orange_story_category_scores")
+}
+
+model LlmSpendLedger {
+  id                String   @id @default(uuid())
+  monthKey          String   @map("month_key")
+  workload          String
+  storyCount        Int      @map("story_count")
+  predicateCount    Int      @map("predicate_count")
+  inputTokens       Int      @map("input_tokens")
+  cachedInputTokens Int      @default(0) @map("cached_input_tokens")
+  cacheWriteTokens  Int      @default(0) @map("cache_write_tokens")
+  estimatedUsd      Float    @map("estimated_usd")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([monthKey, createdAt(sort: Desc)])
+  @@map("orange_llm_spend_ledger")
 }

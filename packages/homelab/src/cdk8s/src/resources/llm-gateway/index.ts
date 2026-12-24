@@ -211,6 +211,7 @@ export function createLlmGatewayDeployment(
                 nsPeer("storm-brain"),
                 nsPeer("tasknotes"),
                 nsPeer("media"),
+                nsPeer("orange"),
                 nsPeer("scout-prod"),
                 nsPeer("scout-beta"),
                 nsPeer("temporal"),

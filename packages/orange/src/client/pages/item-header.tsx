@@ -1,14 +1,17 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
-  buildArchiveUrl,
   hnItemUrl,
-  type ArchiveProvider,
   type StoryDetail,
 } from "@shepherdjerred/orange/shared/types.ts";
 import { RichText } from "@shepherdjerred/orange/client/components/rich-text.tsx";
 import { UserBadge } from "@shepherdjerred/orange/client/components/user-badge.tsx";
-import { ExternalStoryLinks } from "@shepherdjerred/orange/client/components/story-meta.tsx";
+import {
+  ExternalStoryLinks,
+  storyHref,
+  type StoryLinkPrefs,
+} from "@shepherdjerred/orange/client/components/story-links.tsx";
+import { StoryTopics, TweetCard } from "./item-topics.tsx";
 import {
   formatExactUnix,
   formatRelativeUnix,
@@ -18,11 +21,11 @@ function ItemMetaRow(props: {
   readonly detail: StoryDetail;
   readonly authenticated: boolean;
   readonly writesEnabled: boolean;
-  readonly archiveHref: string | null;
+  readonly linkPrefs: StoryLinkPrefs;
   readonly onToggleBookmark: () => void;
   readonly onToggleFavorite: () => void;
 }) {
-  const { detail, archiveHref } = props;
+  const { detail } = props;
 
   return (
     <div className="hn-story-meta">
@@ -76,8 +79,8 @@ function ItemMetaRow(props: {
       )}
 
       <ExternalStoryLinks
-        itemId={detail.id}
-        archiveHref={archiveHref}
+        story={detail}
+        prefs={props.linkPrefs}
         hnLabel="open on hn"
       />
     </div>
@@ -163,7 +166,7 @@ export function ItemHeader(props: {
   readonly authenticated: boolean;
   readonly writesEnabled: boolean;
   readonly viewerUsername: string | null;
-  readonly archiveProvider: ArchiveProvider;
+  readonly linkPrefs: StoryLinkPrefs;
   readonly openExternalInNewTab: boolean;
   readonly replyPending: boolean;
   readonly onVoteStory: () => void;
@@ -172,11 +175,6 @@ export function ItemHeader(props: {
   readonly onSubmitReply: (text: string, onPosted: () => void) => void;
 }) {
   const { detail } = props;
-  const archiveHref =
-    detail.url === null
-      ? null
-      : buildArchiveUrl(detail.url, props.archiveProvider);
-
   return (
     <header className="hn-item-header">
       <div className="hn-item-title-row">
@@ -196,7 +194,7 @@ export function ItemHeader(props: {
               detail.title
             ) : (
               <a
-                href={detail.url}
+                href={storyHref(detail.url, props.linkPrefs)}
                 rel="noopener noreferrer"
                 target={props.openExternalInNewTab ? "_blank" : undefined}
               >
@@ -212,12 +210,17 @@ export function ItemHeader(props: {
             detail={detail}
             authenticated={props.authenticated}
             writesEnabled={props.writesEnabled}
-            archiveHref={archiveHref}
+            linkPrefs={props.linkPrefs}
             onToggleBookmark={props.onToggleBookmark}
             onToggleFavorite={props.onToggleFavorite}
           />
+          <StoryTopics scores={detail.categoryScores ?? []} />
         </div>
       </div>
+
+      {detail.tweetPreview !== null && detail.tweetPreview !== undefined && (
+        <TweetCard tweet={detail.tweetPreview} />
+      )}
 
       {detail.textBlocks.length > 0 && (
         <div className="hn-item-selftext">

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Loaded } from "@shepherdjerred/loaded";
@@ -9,7 +9,11 @@ import {
   type ThemePreference,
   type ViewerState,
 } from "@shepherdjerred/orange/shared/types.ts";
-import { applyThemePreference } from "@shepherdjerred/orange/client/lib/theme.ts";
+import {
+  applyThemePreference,
+  getTheme,
+  subscribeTheme,
+} from "@shepherdjerred/orange/client/lib/theme.ts";
 import { useTRPC } from "@shepherdjerred/orange/client/lib/trpc.ts";
 import {
   AccountSection,
@@ -20,8 +24,6 @@ import {
 
 export function SettingsPage(props: {
   readonly viewer: ViewerState | undefined;
-  readonly theme: ThemePreference;
-  readonly onThemeChange: (next: ThemePreference) => void;
 }) {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
@@ -38,6 +40,7 @@ export function SettingsPage(props: {
     trpc.auth.listSessions.queryOptions(undefined, { enabled: authenticated }),
   );
 
+  const theme = useSyncExternalStore(subscribeTheme, getTheme);
   const updatePrefs = useMutation(
     trpc.library.updatePreferences.mutationOptions({
       onSuccess: () => {
@@ -90,7 +93,6 @@ export function SettingsPage(props: {
 
   const handleThemeSelect = (next: ThemePreference) => {
     applyThemePreference(next);
-    props.onThemeChange(next);
     if (authenticated) {
       updatePrefs.mutate({ theme: next });
     }
@@ -114,10 +116,7 @@ export function SettingsPage(props: {
         </div>
       )}
 
-      <AppearanceSection
-        theme={props.theme}
-        onSelectTheme={handleThemeSelect}
-      />
+      <AppearanceSection theme={theme} onSelectTheme={handleThemeSelect} />
 
       {account === null ? (
         <section className="hn-section-card">

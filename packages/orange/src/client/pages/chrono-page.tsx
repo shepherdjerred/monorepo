@@ -1,20 +1,33 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import {
   DEFAULT_ACCOUNT_PREFERENCES,
+  type AccountPreferences,
   type ChronoFilter,
   type StoryItem,
   type ViewerState,
 } from "@shepherdjerred/orange/shared/types.ts";
+import {
+  FilterStrip,
+  StoryTags,
+} from "@shepherdjerred/orange/client/components/filter-strip.tsx";
+import { storyHref } from "@shepherdjerred/orange/client/components/story-links.tsx";
 import { UserBadge } from "@shepherdjerred/orange/client/components/user-badge.tsx";
-import { trackOrangeEvent } from "@shepherdjerred/orange/client/lib/analytics.ts";
 import {
   openStoryTarget,
   useKeyboardShortcuts,
 } from "@shepherdjerred/orange/client/lib/keyboard.ts";
+import {
+  evaluateStoryFilters,
+  type ActiveFilter,
+} from "@shepherdjerred/orange/client/lib/filters.ts";
+import {
+  useFilteredStories,
+  useFilters,
+} from "@shepherdjerred/orange/client/lib/use-filters.ts";
 import {
   formatCalendarDayLabel,
   localCalendarDayKey,
@@ -76,15 +89,21 @@ function ChronoFilterBar(props: {
 function ChronoRow(props: {
   readonly story: StoryItem;
   readonly isFocused: boolean;
-  readonly openExternalInNewTab: boolean;
+  readonly prefs: AccountPreferences;
+  readonly filters: readonly ActiveFilter[];
   readonly authenticated: boolean;
 }) {
-  const { story } = props;
+  const { story, prefs } = props;
+  const { dimmed, tags } = evaluateStoryFilters(
+    story.categoryScores,
+    props.filters,
+  );
   const isTop10 = story.bestRank !== null && story.bestRank <= 10;
   const rowClasses = [
     "hn-chrono-row",
     props.isFocused ? "is-focused" : "",
     story.visited ? "is-visited" : "",
+    dimmed ? "is-dimmed" : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -126,10 +145,10 @@ function ChronoRow(props: {
             </Link>
           ) : (
             <a
-              href={story.url}
+              href={storyHref(story.url, prefs)}
               className="hn-story-title-link"
               rel="noopener noreferrer"
-              target={props.openExternalInNewTab ? "_blank" : undefined}
+              target={prefs.openExternalInNewTab ? "_blank" : undefined}
             >
               {story.title}
             </a>
@@ -137,6 +156,7 @@ function ChronoRow(props: {
           {story.domain !== null && (
             <span className="hn-story-domain">({story.domain})</span>
           )}
+          <StoryTags tags={tags} />
           {story.authorNote !== null && (
             <span style={{ marginLeft: "6px" }}>
               <UserBadge
@@ -156,7 +176,8 @@ function ChronoDayGroup(props: {
   readonly dayKey: string;
   readonly entries: readonly IndexedStory[];
   readonly focusIdx: number;
-  readonly openExternalInNewTab: boolean;
+  readonly prefs: AccountPreferences;
+  readonly filters: readonly ActiveFilter[];
   readonly authenticated: boolean;
 }) {
   return (
@@ -170,7 +191,8 @@ function ChronoDayGroup(props: {
             key={story.id}
             story={story}
             isFocused={index === props.focusIdx}
-            openExternalInNewTab={props.openExternalInNewTab}
+            prefs={props.prefs}
+            filters={props.filters}
             authenticated={props.authenticated}
           />
         ))}
@@ -190,10 +212,6 @@ export function ChronoPage(props: {
   const activeFilter: ChronoFilter = props.filter ?? prefs.chronoFilter;
   const [focusIdx, setFocusIdx] = useState(-1);
 
-  useEffect(() => {
-    trackOrangeEvent("orange:chrono_viewed", { filter: activeFilter });
-  }, [activeFilter]);
-
   const query = useInfiniteQuery(
     trpc.feeds.chrono.infiniteQueryOptions(
       { filter: activeFilter, limit: CHRONO_PAGE_SIZE },
@@ -202,10 +220,13 @@ export function ChronoPage(props: {
   );
   const loaded = Loaded.fromQuery(query);
 
-  const visibleItems = useMemo(() => {
-    const items = query.data?.pages.flatMap((page) => page.items) ?? [];
-    return items.filter((item) => !item.hidden && item.filteredReason === null);
-  }, [query.data]);
+  const items = useMemo(
+    () => query.data?.pages.flatMap((page) => page.items) ?? [],
+    [query.data],
+  );
+  const filters = useFilters(props.viewer);
+  const stories = useFilteredStories(items, filters.active);
+  const visibleItems = stories.visible;
 
   const groupedByDay = useMemo(() => {
     const groups = new Map<string, IndexedStory[]>();
@@ -236,7 +257,7 @@ export function ChronoPage(props: {
       o: () => {
         const story = visibleItems[focusIdx];
         if (story === undefined) return;
-        openStoryTarget(story, (id) => {
+        openStoryTarget(story, prefs.xMirrorPreference, (id) => {
           void navigate({ to: "/item/$id", params: { id } });
         });
       },
@@ -246,7 +267,7 @@ export function ChronoPage(props: {
         void navigate({ to: "/item/$id", params: { id: String(story.id) } });
       },
     }),
-    [visibleItems, focusIdx, navigate],
+    [visibleItems, focusIdx, navigate, prefs.xMirrorPreference],
   );
   useKeyboardShortcuts(shortcuts);
 
@@ -269,7 +290,9 @@ export function ChronoPage(props: {
               </div>
             )}
 
-            {groupedByDay.length === 0 ? (
+            <FilterStrip filters={filters.active} stories={stories} />
+
+            {items.length === 0 ? (
               <p className="hn-loading-box">
                 No stories match the <strong>{activeFilter}</strong> peak-rank
                 filter yet. Try <strong>homepage</strong> or{" "}
@@ -282,7 +305,8 @@ export function ChronoPage(props: {
                   dayKey={dayKey}
                   entries={entries}
                   focusIdx={focusIdx}
-                  openExternalInNewTab={prefs.openExternalInNewTab}
+                  prefs={prefs}
+                  filters={filters.active}
                   authenticated={props.viewer?.authenticated === true}
                 />
               ))

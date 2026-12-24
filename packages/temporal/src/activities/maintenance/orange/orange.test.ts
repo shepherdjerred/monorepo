@@ -4,49 +4,127 @@ import { EARLY_SCHEDULES } from "#schedules/schedule-definitions-early.ts";
 import { buildScheduleState } from "#schedules/schedule-state.ts";
 import { triggerOrangeRankSnapshotWithDeps } from "./orange.ts";
 
+const BASE_ENV = {
+  ORANGE_INTERNAL_URL: "http://orange-internal.orange.svc.cluster.local:7451/",
+  ORANGE_MACHINE_TOKEN: "synthetic-orange-token",
+};
+
+const SNAPSHOT_SUMMARY = {
+  skippedByFlag: false,
+  fetched: 60,
+  upserted: 58,
+  frontPageCount: 30,
+  backfilled: 4,
+};
+
+const CATEGORIZATION_SUMMARY = {
+  skippedByFlag: false,
+  skippedByBudget: false,
+  customPausedByBudget: false,
+  scannedStories: 30,
+  enrichedStories: 6,
+  evaluatedStories: 12,
+  scoresWritten: 84,
+  estimatedUsd: 0.014,
+};
+
+function requestUrl(input: string | URL | Request): string {
+  if (input instanceof Request) return input.url;
+  if (input instanceof URL) return input.href;
+  return input;
+}
+
 describe("triggerOrangeRankSnapshotWithDeps", () => {
-  test("calls ORANGE_INTERNAL_URL/internal/trpc/snapshot.run with bearer token and parses summary", async () => {
+  test("calls snapshot.run then categorization.run with bearer token and parses both summaries", async () => {
     const seen: {
       readonly url: string;
       readonly method: string | undefined;
       readonly authorization: string | null;
     }[] = [];
-    const expected = {
-      skippedByFlag: false,
-      fetched: 60,
-      upserted: 58,
-      frontPageCount: 30,
-      backfilled: 4,
-    };
+    const warnings: string[] = [];
+
     const result = await triggerOrangeRankSnapshotWithDeps({
-      env: {
-        ORANGE_INTERNAL_URL:
-          "http://orange-internal.orange.svc.cluster.local:7451/",
-        ORANGE_MACHINE_TOKEN: "synthetic-orange-token",
+      env: BASE_ENV,
+      warn: (message) => {
+        warnings.push(message);
       },
       fetchImpl: (input, init) => {
+        const url = requestUrl(input);
         seen.push({
-          url:
-            input instanceof Request
-              ? input.url
-              : input instanceof URL
-                ? input.href
-                : input,
+          url,
           method: init?.method,
           authorization: new Headers(init?.headers).get("authorization"),
         });
-        return Promise.resolve(Response.json({ result: { data: expected } }));
+        if (url.endsWith("/internal/trpc/snapshot.run")) {
+          return Promise.resolve(
+            Response.json({ result: { data: SNAPSHOT_SUMMARY } }),
+          );
+        }
+        return Promise.resolve(
+          Response.json({ result: { data: CATEGORIZATION_SUMMARY } }),
+        );
       },
     });
 
-    expect(seen).toHaveLength(1);
-    expect(seen[0]?.url).toBe(
-      "http://orange-internal.orange.svc.cluster.local:7451/internal/trpc/snapshot.run",
-    );
-    expect(seen[0]?.method).toBe("POST");
-    expect(seen[0]?.authorization).toBe("Bearer synthetic-orange-token");
-    expect(result).toEqual(expected);
+    expect(seen).toEqual([
+      {
+        url: "http://orange-internal.orange.svc.cluster.local:7451/internal/trpc/snapshot.run",
+        method: "POST",
+        authorization: "Bearer synthetic-orange-token",
+      },
+      {
+        url: "http://orange-internal.orange.svc.cluster.local:7451/internal/trpc/categorization.run",
+        method: "POST",
+        authorization: "Bearer synthetic-orange-token",
+      },
+    ]);
+    expect(warnings).toEqual([]);
+    expect(result).toEqual({
+      ...SNAPSHOT_SUMMARY,
+      categorization: CATEGORIZATION_SUMMARY,
+    });
   });
+
+  test.each([
+    {
+      failure: "an HTTP error",
+      respond: () =>
+        Promise.resolve(
+          new Response("LLM Gateway unavailable", { status: 503 }),
+        ),
+      message:
+        "orange categorization.run returned HTTP 503: LLM Gateway unavailable",
+    },
+    {
+      failure: "a timeout",
+      respond: () => Promise.reject(new Error("The operation timed out")),
+      message: "The operation timed out",
+    },
+  ])(
+    "keeps the rank snapshot when categorization hits $failure",
+    async ({ respond, message }) => {
+      const warnings: string[] = [];
+      const result = await triggerOrangeRankSnapshotWithDeps({
+        env: BASE_ENV,
+        warn: (warning) => {
+          warnings.push(warning);
+        },
+        fetchImpl: (input) =>
+          requestUrl(input).endsWith("/internal/trpc/snapshot.run")
+            ? Promise.resolve(
+                Response.json({ result: { data: SNAPSHOT_SUMMARY } }),
+              )
+            : respond(),
+      });
+
+      expect(result).toEqual({
+        ...SNAPSHOT_SUMMARY,
+        categorizationError: message,
+      });
+      expect(warnings).toHaveLength(1);
+      expect(warnings[0]).toContain(message);
+    },
+  );
 
   test("fails when ORANGE_INTERNAL_URL is missing", async () => {
     await expect(
@@ -71,18 +149,20 @@ describe("triggerOrangeRankSnapshotWithDeps", () => {
     );
   });
 
-  test("fails when snapshot endpoint returns non-2xx HTTP status", async () => {
+  test("fails when snapshot endpoint returns non-2xx HTTP status without calling categorization", async () => {
+    const seenUrls: string[] = [];
     await expect(
       triggerOrangeRankSnapshotWithDeps({
-        env: {
-          ORANGE_INTERNAL_URL:
-            "http://orange-internal.orange.svc.cluster.local:7451",
-          ORANGE_MACHINE_TOKEN: "synthetic-orange-token",
+        env: BASE_ENV,
+        fetchImpl: (input) => {
+          seenUrls.push(requestUrl(input));
+          return Promise.resolve(new Response("Unauthorized", { status: 401 }));
         },
-        fetchImpl: () =>
-          Promise.resolve(new Response("Unauthorized", { status: 401 })),
       }),
     ).rejects.toThrow("orange snapshot.run returned HTTP 401: Unauthorized");
+    expect(seenUrls).toEqual([
+      "http://orange-internal.orange.svc.cluster.local:7451/internal/trpc/snapshot.run",
+    ]);
   });
 
   test("declares orange-rank-snapshot schedule on 5-minute cadence unpaused after activation", () => {

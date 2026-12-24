@@ -1,4 +1,8 @@
 import { useEffect } from "react";
+import {
+  rewriteXUrl,
+  type XMirrorPreference,
+} from "@shepherdjerred/orange/shared/categories.ts";
 
 function isEditableTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
@@ -11,12 +15,17 @@ export type ShortcutHandlers = Readonly<Record<string, () => void>>;
 
 export function openStoryTarget(
   story: { readonly id: number; readonly url: string | null },
+  xMirrorPreference: XMirrorPreference,
   openItem: (id: string) => void,
 ): void {
   if (story.url === null) {
     openItem(String(story.id));
   } else {
-    globalThis.open(story.url, "_blank", "noopener,noreferrer");
+    globalThis.open(
+      rewriteXUrl(story.url, xMirrorPreference),
+      "_blank",
+      "noopener,noreferrer",
+    );
   }
 }
 

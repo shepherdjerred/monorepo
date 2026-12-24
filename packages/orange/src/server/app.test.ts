@@ -7,6 +7,8 @@ import type {
   HnBehaviorConfig,
   ResolvedRuntimeSecrets,
 } from "@shepherdjerred/orange/config.ts";
+import { createFixtureCategorizer } from "./categorizer/fixture.ts";
+import { createHnMetrics } from "./metrics.ts";
 import { createHnApps } from "./app.ts";
 import { createFixtureHnProxy } from "./hn-proxy/fixture.ts";
 import { HnProxyError, type HnProxy } from "./hn-proxy/types.ts";
@@ -72,6 +74,9 @@ function makeBehavior(
     rankSnapshotEnabled: () =>
       Promise.resolve(overrides.rankSnapshotEnabled ?? true),
     loginAllowlist: () => Promise.resolve(overrides.loginAllowlist ?? []),
+    categorizationEnabled: () => Promise.resolve(true),
+    customCategoriesEnabled: () => Promise.resolve(true),
+    articleEnrichmentEnabled: () => Promise.resolve(true),
   };
 }
 
@@ -147,11 +152,20 @@ function createTestHarness(options?: {
   const store = new MemoryHnStore();
   const upstream = createFixtureHnUpstream();
   const proxy = options?.proxy ?? createFixtureHnProxy(upstream);
+  const behavior = options?.behavior ?? makeBehavior();
+  const metrics = createHnMetrics();
   const apps = createHnApps({
     store,
     upstream,
     proxy,
-    behavior: options?.behavior ?? makeBehavior(),
+    behavior,
+    metrics,
+    categorizer: createFixtureCategorizer({
+      store,
+      upstream,
+      behavior,
+      metrics,
+    }),
     secrets: makeSecrets(),
     publicOrigin: TEST_ORIGIN,
     environment: options?.environment ?? "production",

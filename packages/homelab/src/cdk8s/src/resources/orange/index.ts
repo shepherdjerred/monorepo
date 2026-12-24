@@ -19,12 +19,14 @@ import {
   telemetryEnv,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 import { FirstPartyWebService } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/web-service.ts";
+import { llmGatewayEnvVars } from "@shepherdjerred/homelab/cdk8s/src/misc/llm-provider-credentials.ts";
 import {
   blackboxProbeIngressRule,
   cloudflareTunnelIngressRule,
   dnsEgressRule,
   errorsEgress,
   flagsEgress,
+  llmGatewayEgress,
   nsPeer,
   otlpEgress,
   prometheusIngressRule,
@@ -103,7 +105,7 @@ export function createOrangeDeployment(chart: Chart) {
           securityContext: restrictedContainer(1000),
           resources: {
             cpu: { request: Cpu.millis(25), limit: Cpu.millis(250) },
-            memory: { request: Size.mebibytes(64), limit: Size.mebibytes(256) },
+            memory: { request: Size.mebibytes(64), limit: Size.mebibytes(384) },
           },
           envVariables: {
             ...database.env,
@@ -136,6 +138,7 @@ export function createOrangeDeployment(chart: Chart) {
             ),
             ENVIRONMENT: EnvValue.fromValue("production"),
             ...flagsEnv({ deployment: "orange/prod" }),
+            ...llmGatewayEnvVars(orangeSecret, "orange"),
             ...telemetryEnv({ serviceName: "orange" }),
             BUGSINK_DSN: EnvValue.fromValue(
               `http://6a2c436f2c506818562018770a51fb47@${ERRORS_INGEST_ENDPOINT.host}:${String(ERRORS_INGEST_ENDPOINT.port)}/49`,
@@ -185,6 +188,7 @@ export function createOrangeDeployment(chart: Chart) {
           dnsEgressRule(),
           database.egress,
           flagsEgress(),
+          llmGatewayEgress(),
           otlpEgress(),
           errorsEgress(),
           {

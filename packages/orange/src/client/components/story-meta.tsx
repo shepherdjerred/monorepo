@@ -1,12 +1,10 @@
 import { Link } from "@tanstack/react-router";
-import {
-  hnItemUrl,
-  type StoryItem,
-} from "@shepherdjerred/orange/shared/types.ts";
+import type { StoryItem } from "@shepherdjerred/orange/shared/types.ts";
 import {
   formatExactUnix,
   formatRelativeUnix,
 } from "@shepherdjerred/orange/client/lib/time.ts";
+import { ExternalStoryLinks, type StoryLinkPrefs } from "./story-links.tsx";
 import { UserBadge } from "./user-badge.tsx";
 
 function formatCommentsLabel(descendants: number): string {
@@ -15,43 +13,15 @@ function formatCommentsLabel(descendants: number): string {
   return `${String(descendants)} ${noun}`;
 }
 
-export function ExternalStoryLinks(props: {
-  readonly itemId: number;
-  readonly archiveHref: string | null;
-  readonly hnLabel: string;
-}) {
-  return (
-    <>
-      {props.archiveHref !== null && (
-        <>
-          <span aria-hidden="true">|</span>
-          <a href={props.archiveHref} rel="noopener noreferrer" target="_blank">
-            archive
-          </a>
-        </>
-      )}
-
-      <span aria-hidden="true">|</span>
-      <a
-        href={hnItemUrl(props.itemId)}
-        rel="noopener noreferrer"
-        target="_blank"
-      >
-        {props.hnLabel}
-      </a>
-    </>
-  );
-}
-
 export function StoryMetaLine(props: {
   readonly story: StoryItem;
   readonly authenticated: boolean;
-  readonly archiveHref: string | null;
+  readonly linkPrefs: StoryLinkPrefs;
   readonly onToggleBookmark: (story: StoryItem) => void;
   readonly onToggleHide: (story: StoryItem) => void;
   readonly onShare: ((story: StoryItem) => void) | undefined;
 }) {
-  const { story, archiveHref, onShare } = props;
+  const { story, onShare } = props;
   const isJob = story.itemType === "job";
 
   return (
@@ -130,11 +100,7 @@ export function StoryMetaLine(props: {
         </>
       )}
 
-      <ExternalStoryLinks
-        itemId={story.id}
-        archiveHref={archiveHref}
-        hnLabel="hn"
-      />
+      <ExternalStoryLinks story={story} prefs={props.linkPrefs} hnLabel="hn" />
 
       {onShare !== undefined && (
         <>

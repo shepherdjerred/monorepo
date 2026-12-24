@@ -4,6 +4,7 @@ import {
   loadBootstrap,
   resolveRuntimeSecrets,
 } from "./config.ts";
+import { createFixtureCategorizer } from "./server/categorizer/fixture.ts";
 import { createHnApps } from "./server/app.ts";
 import { createFixtureHnProxy } from "./server/hn-proxy/fixture.ts";
 import {
@@ -73,17 +74,28 @@ if (import.meta.main) {
   const proxy = createFixtureHnProxy(upstream);
   const seededCount = await seedFixtureRankSnapshots(store, upstream);
 
+  const behavior = createBehaviorConfig(false);
+  const metrics = createHnMetrics();
+  const categorizer = createFixtureCategorizer({
+    store,
+    upstream,
+    behavior,
+    metrics,
+  });
+  await categorizer.runCycle();
+
   const clientDistDir = path.resolve(import.meta.dir, "../dist/client");
   const apps = createHnApps({
     store,
     upstream,
     proxy,
-    behavior: createBehaviorConfig(false),
+    behavior,
+    categorizer,
     secrets: resolveRuntimeSecrets(bootstrap),
     publicOrigin: bootstrap.ORANGE_PUBLIC_ORIGIN,
     environment: bootstrap.ENVIRONMENT,
     clientDistDir,
-    metrics: createHnMetrics(),
+    metrics,
   });
 
   const server = Bun.serve({

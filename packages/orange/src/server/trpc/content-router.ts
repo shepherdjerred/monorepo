@@ -1,5 +1,9 @@
 import { z } from "zod";
 import {
+  loadStoryTopics,
+  withStoryTopics,
+} from "@shepherdjerred/orange/server/categorizer/story-topics.ts";
+import {
   collectItemIds,
   collectItemUsernames,
   EMPTY_VIEWER_OVERLAY,
@@ -7,11 +11,11 @@ import {
   hydrateItemDetail,
   hydrateSearchHits,
   hydrateStories,
+  shouldDimMuted,
 } from "@shepherdjerred/orange/server/hydration.ts";
 import type { ViewerOverlay } from "@shepherdjerred/orange/server/store-types.ts";
 import {
   ChronoFilterSchema,
-  DEFAULT_ACCOUNT_PREFERENCES,
   FeedKindSchema,
   SearchQueryInputSchema,
   type StoryDetail,
@@ -36,11 +40,17 @@ async function loadOverlay(
   return deps.store.getViewerOverlay(ctx.viewer.account.id, itemIds, usernames);
 }
 
-function shouldDimMuted(ctx: HnTrpcContext): boolean {
-  return (
-    ctx.viewer?.account.preferences.dimMutedSubmissions ??
-    DEFAULT_ACCOUNT_PREFERENCES.dimMutedSubmissions
-  );
+async function addTopics<T extends { readonly id: number }>(
+  deps: HnTrpcDeps,
+  ctx: HnTrpcContext,
+  items: readonly T[],
+) {
+  const topics = await loadStoryTopics(deps.store, {
+    accountId: ctx.viewer?.account.id ?? null,
+    itemIds: items.map((item) => item.id),
+    includeScores: await deps.behavior.categorizationEnabled(),
+  });
+  return withStoryTopics(items, topics);
 }
 
 async function hydrateFeedPageStories(
@@ -55,10 +65,14 @@ async function hydrateFeedPageStories(
     loadOverlay(deps, ctx, itemIds, usernames),
     deps.store.getBestRanksByIds(itemIds),
   ]);
-  return hydrateStories(stories, overlay, (page - 1) * FEED_PAGE_SIZE, {
-    bestRanks,
-    dimMutedSubmissions: shouldDimMuted(ctx),
-  });
+  return addTopics(
+    deps,
+    ctx,
+    hydrateStories(stories, overlay, (page - 1) * FEED_PAGE_SIZE, {
+      bestRanks,
+      dimMutedSubmissions: shouldDimMuted(ctx.viewer?.account ?? null),
+    }),
+  );
 }
 
 export function createContentRouters(deps: HnTrpcDeps) {
@@ -116,10 +130,14 @@ export function createContentRouters(deps: HnTrpcDeps) {
           pageRows.map((row) => row.itemId),
           pageRows.map((row) => row.by),
         );
-        const items = hydrateChronoStories(
-          pageRows,
-          overlay,
-          shouldDimMuted(ctx),
+        const items = await addTopics(
+          deps,
+          ctx,
+          hydrateChronoStories(
+            pageRows,
+            overlay,
+            shouldDimMuted(ctx.viewer?.account ?? null),
+          ),
         );
         const lastRow = pageRows.at(-1);
         const nextBeforeTimeIso =
@@ -169,7 +187,16 @@ export function createContentRouters(deps: HnTrpcDeps) {
           collectItemUsernames(detail),
         );
         const previousVisit = overlay.visitsByItemId.get(detail.id) ?? null;
-        return hydrateItemDetail(detail, overlay, previousVisit);
+        const topics = await loadStoryTopics(deps.store, {
+          accountId: ctx.viewer?.account.id ?? null,
+          itemIds: [detail.id],
+          includeScores: await deps.behavior.categorizationEnabled(),
+          minProbability: 0,
+        });
+        return {
+          ...hydrateItemDetail(detail, overlay, previousVisit),
+          ...topics.get(detail.id),
+        };
       }),
 
     markVisited: publicProcedure

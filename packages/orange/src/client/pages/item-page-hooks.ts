@@ -1,59 +1,18 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   hnItemUrl,
-  type CommentNode,
   type StoryDetail,
 } from "@shepherdjerred/orange/shared/types.ts";
 import type { CommentActions } from "@shepherdjerred/orange/client/components/comment-item.tsx";
 import { useKeyboardShortcuts } from "@shepherdjerred/orange/client/lib/keyboard.ts";
 import { useTRPC } from "@shepherdjerred/orange/client/lib/trpc.ts";
 
-function maxCommentId(comments: readonly CommentNode[]): number {
-  let max = 0;
-  for (const node of comments) {
-    if (node.id > max) max = node.id;
-    const childMax = maxCommentId(node.children);
-    if (childMax > max) max = childMax;
-  }
-  return max;
-}
-
 function jumpToComment(commentId: number): void {
   const el = document.querySelector(`#c-${String(commentId)}`);
   if (el !== null) {
     el.scrollIntoView({ behavior: "smooth", block: "start" });
   }
-}
-
-export function useMarkStoryVisited(
-  authenticated: boolean,
-  detail: StoryDetail | null | undefined,
-): void {
-  const trpc = useTRPC();
-  const markedVisitForId = useRef<number | null>(null);
-  const markVisitedMutation = useMutation(
-    trpc.items.markVisited.mutationOptions(),
-  );
-
-  // Record visit watermark once per story load (after initial detail renders so
-  // new-since-last-visit highlights remain visible for this reading session).
-  useEffect(() => {
-    if (
-      !authenticated ||
-      detail === undefined ||
-      detail === null ||
-      markedVisitForId.current === detail.id
-    ) {
-      return;
-    }
-    markedVisitForId.current = detail.id;
-    markVisitedMutation.mutate({
-      id: detail.id,
-      commentCount: detail.descendants,
-      maxSeenCommentId: maxCommentId(detail.comments),
-    });
-  }, [authenticated, detail, markVisitedMutation]);
 }
 
 export function useItemMutations(itemId: number) {

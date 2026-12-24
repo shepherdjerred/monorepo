@@ -2,7 +2,7 @@ import type { ThemePreference } from "@shepherdjerred/orange/shared/types.ts";
 
 const STORAGE_KEY = "orange-color-scheme";
 
-export function readStoredTheme(): ThemePreference {
+function readStoredTheme(): ThemePreference {
   try {
     const raw = globalThis.localStorage.getItem(STORAGE_KEY);
     if (raw === "light" || raw === "dark") {
@@ -12,6 +12,22 @@ export function readStoredTheme(): ThemePreference {
     // Storage unavailable (e.g. restricted browsing mode)
   }
   return "system";
+}
+
+// The theme in use. Kept outside storage so a choice still shows when storage is
+// blocked.
+let currentTheme = readStoredTheme();
+const themeListeners = new Set<() => void>();
+
+export function getTheme(): ThemePreference {
+  return currentTheme;
+}
+
+export function subscribeTheme(onChange: () => void): () => void {
+  themeListeners.add(onChange);
+  return () => {
+    themeListeners.delete(onChange);
+  };
 }
 
 export function resolveEffectiveScheme(
@@ -46,6 +62,9 @@ export function applyThemePreference(
     meta.content = metaContent;
   }
 
+  currentTheme = preference;
+  for (const listener of themeListeners) listener();
+
   if (persist) {
     try {
       if (preference === "system") {
@@ -59,17 +78,22 @@ export function applyThemePreference(
   }
 }
 
-export function subscribeThemeStorage(
-  onChange: (next: ThemePreference) => void,
-): () => void {
-  const listener = (event: StorageEvent) => {
-    if (event.key !== STORAGE_KEY && event.key !== null) return;
-    const next = readStoredTheme();
-    applyThemePreference(next, false);
-    onChange(next);
-  };
-  globalThis.addEventListener("storage", listener);
+/** Uses the account's theme on a device that has not chosen its own. */
+export function adoptAccountTheme(accountTheme: ThemePreference): void {
+  if (accountTheme !== "system" && currentTheme === "system") {
+    applyThemePreference(accountTheme);
+  }
+}
+
+function handleThemeStorage(event: StorageEvent): void {
+  if (event.key !== STORAGE_KEY && event.key !== null) return;
+  applyThemePreference(readStoredTheme(), false);
+}
+
+/** Applies a theme chosen in another tab. */
+export function startThemeStorageSync(): () => void {
+  globalThis.addEventListener("storage", handleThemeStorage);
   return () => {
-    globalThis.removeEventListener("storage", listener);
+    globalThis.removeEventListener("storage", handleThemeStorage);
   };
 }

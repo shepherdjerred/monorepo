@@ -1,14 +1,14 @@
 import { proxyActivities } from "@temporalio/workflow";
 import type {
   OrangeMaintenanceActivities,
-  OrangeRankSnapshotSummary,
+  OrangeRankSnapshotRunSummary,
 } from "#activities/maintenance/orange/orange.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 
 const { triggerOrangeRankSnapshot } =
   proxyActivities<OrangeMaintenanceActivities>({
     taskQueue: TASK_QUEUES.REPO_AUTOMATION,
-    startToCloseTimeout: "2 minutes",
+    startToCloseTimeout: "4 minutes",
     retry: {
       maximumAttempts: 2,
       initialInterval: "15 seconds",
@@ -17,6 +17,6 @@ const { triggerOrangeRankSnapshot } =
     },
   });
 
-export async function runOrangeRankSnapshotWorkflow(): Promise<OrangeRankSnapshotSummary> {
+export async function runOrangeRankSnapshotWorkflow(): Promise<OrangeRankSnapshotRunSummary> {
   return await triggerOrangeRankSnapshot();
 }
