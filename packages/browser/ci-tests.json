@@ -5,15 +5,16 @@
     {
       "runner": "vitest",
       "args": ["test", "--exclude", "**/*.integration.test.ts"]
+    }
+  ],
+  "excludedSuites": [
+    {
+      "path": "test/chromium.integration.test.ts",
+      "reason": "Needs Chromium: runs as test:browser in the Playwright lane (ci/scripts/selection/playwright-targets.ts)."
     },
     {
-      "runner": "vitest",
-      "name": "chromium-integration",
-      "tier": "extended",
-      "args": [
-        "test/chromium.integration.test.ts",
-        "test/rest-consumers.integration.test.ts"
-      ]
+      "path": "test/rest-consumers.integration.test.ts",
+      "reason": "Needs Chromium: runs as test:browser in the Playwright lane (ci/scripts/selection/playwright-targets.ts)."
     }
   ]
 }

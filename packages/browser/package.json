@@ -28,12 +28,11 @@
     "build": "bun build src/server/daemon-entry.ts src/server/cluster-entry.ts --target=bun --outdir=dist --external=patchright-core --external=sharp",
     "typecheck": "bun --no-install run tsrs --noEmit",
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run test --exclude '**/*.integration.test.ts'",
-    "test:integration": "bun --no-install --bun vitest --config ../../vitest.config.ts run test/chromium.integration.test.ts test/rest-consumers.integration.test.ts",
+    "test:browser": "bun --no-install --bun vitest --config vitest.browser.config.ts run",
     "lint": "oxlint-run . && check-architecture",
     "daemon": "bun run src/server/daemon-entry.ts",
     "smoke": "bun src/smoke.ts",
-    "test:ci": "bun ../../scripts/ci/run-ci-test.ts",
-    "test:extended": "bun ../../scripts/ci/run-ci-test.ts --tier extended"
+    "test:ci": "bun ../../scripts/ci/run-ci-test.ts"
   },
   "dependencies": {
     "@shepherdjerred/config": "workspace:*",
