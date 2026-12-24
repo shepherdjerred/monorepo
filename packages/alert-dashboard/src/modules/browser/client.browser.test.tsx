@@ -23,6 +23,7 @@ import {
   browsersClientModule,
   createBrowsersPaletteSearch,
 } from "./client.tsx";
+import { filterFleet } from "./fleet-hosts-section.tsx";
 
 installHubJsdomGlobals();
 
@@ -159,6 +160,22 @@ describe("Hub Browsers client module", () => {
     ]);
   });
 
+  it("keeps an agent's tabs when filtering by its agent key", () => {
+    const filtered = filterFleet(
+      SAMPLE_OVERVIEW,
+      undefined,
+      "claude-code:sess-hub-01",
+    );
+    expect(filtered.sessions.map((s) => s.id)).toEqual(["sess-cluster-1"]);
+    expect(filtered.tabs.map((t) => t.id)).toEqual(["tab-cluster-1"]);
+    expect(
+      filterFleet(SAMPLE_OVERVIEW, undefined, "Example ").tabs,
+    ).toHaveLength(1);
+    expect(filterFleet(SAMPLE_OVERVIEW, undefined, "codex:other").tabs).toEqual(
+      [],
+    );
+  });
+
   it.each(THEMES)(
     "renders /browsers cleanly on desktop in %s theme with 0 axe violations and 0 overflow",
     async (theme) => {
@@ -257,5 +274,55 @@ describe("Hub Browsers client module", () => {
       expect.stringContaining("/api/browsers/trpc/sessions.revoke"),
       expect.objectContaining({ method: "POST" }),
     );
+  }, 20_000);
+
+  it("keeps typed spaces and reports an already-gone tab while doctor is pending", async () => {
+    setTheme("light");
+    await setViewport(VIEWPORTS.desktop);
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url =
+        typeof input === "string"
+          ? input
+          : input instanceof URL
+            ? input.href
+            : input.url;
+      if (url.includes("/trpc/doctor")) {
+        return Promise.withResolvers<Response>().promise;
+      }
+      const data = url.includes("tabs.close") ? false : SAMPLE_OVERVIEW;
+      return Promise.resolve(Response.json([{ result: { data } }]));
+    });
+    const { container } = await mountHub("/browsers", (queryClient) => {
+      queryClient.setQueryData(
+        browserFleetOverviewQuery().queryKey,
+        SAMPLE_OVERVIEW,
+      );
+    });
+    const button = (label: string): HTMLButtonElement => {
+      const found = [...container.querySelectorAll("button")].find(
+        (btn) => btn.textContent?.trim() === label,
+      );
+      if (found === undefined) throw new Error(`No "${label}" button`);
+      return found;
+    };
+    await vi.waitFor(() => button("Close tab"), 10_000);
+
+    await userEvent.click(button("Run doctor"));
+    await userEvent.click(button("Close tab"));
+    await vi.waitFor(() => {
+      expect(container.textContent).toContain(
+        "Tab tab-cluster-1 was already gone.",
+      );
+    }, 10_000);
+    expect(button("Running doctor…").disabled).toBe(true);
+
+    const field = container.querySelector<HTMLInputElement>(
+      ".hub-browsers-filters input",
+    );
+    if (field === null) throw new Error("No filter field");
+    await userEvent.type(field, "Example Live");
+    await vi.waitFor(() => {
+      expect(field.value).toBe("Example Live");
+    }, 10_000);
   }, 20_000);
 });

@@ -40,8 +40,8 @@ function matchesQuery(
   query: string | undefined,
   fields: readonly (string | null | undefined)[],
 ): boolean {
-  if (query === undefined || query === "") return true;
-  const needle = query.toLowerCase();
+  const needle = query?.trim().toLowerCase() ?? "";
+  if (needle === "") return true;
   return fields.some((field) => field?.toLowerCase().includes(needle) === true);
 }
 
@@ -77,8 +77,11 @@ export function filterFleet(
       )
       .map((s) => ({ ...s, host: h.host, hostKind: h.kind })),
   );
-  const tabs: HostTabRow[] = scopedHosts.flatMap((h) =>
-    h.tabs
+  // Tabs carry only a session id, so join the owning session's agent: the agent
+  // page links here with its agent key as the query.
+  const tabs: HostTabRow[] = scopedHosts.flatMap((h) => {
+    const agentBySession = new Map(h.sessions.map((s) => [s.id, s.agentId]));
+    return h.tabs
       .filter((t) =>
         matchesQuery(query, [
           h.host,
@@ -87,10 +90,11 @@ export function filterFleet(
           t.url,
           t.sessionId,
           t.profileName,
+          agentBySession.get(t.sessionId),
         ]),
       )
-      .map((t) => ({ ...t, host: h.host, hostKind: h.kind })),
-  );
+      .map((t) => ({ ...t, host: h.host, hostKind: h.kind }));
+  });
   const profiles: HostProfileRow[] = scopedHosts.flatMap((h) =>
     h.profiles
       .filter((p) =>

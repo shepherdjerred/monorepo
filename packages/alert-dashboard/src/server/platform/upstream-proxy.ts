@@ -111,7 +111,8 @@ export function createHubOperatorCheck(options: {
 }
 
 const ALLOWED_UPSTREAM_STATUSES: ReadonlySet<number> = new Set([
-  200, 400, 403, 404, 503,
+  // 207 is a tRPC batch whose procedures ended with different statuses.
+  200, 207, 400, 403, 404, 503,
 ]);
 
 function isAcceptableUpstreamJson(upstream: Response): boolean {
@@ -154,12 +155,10 @@ export function createAuthenticatedProxyModule(options: {
   const requestUpstream = config?.fetch ?? globalThis.fetch;
   const origin = config === null ? null : new URL(config.origin).origin;
 
-  async function proxyRequest(
+  async function refuse(
     context: Context,
-    method: "GET" | "POST",
     allow: (path: string) => boolean,
-    body?: string,
-  ): Promise<Response> {
+  ): Promise<Response | null> {
     const path = context.req.path.slice(apiPrefix.length);
     if (!allow(path)) {
       return context.json({ error: "Not found" }, 404, PRIVATE_HEADERS);
@@ -188,6 +187,18 @@ export function createAuthenticatedProxyModule(options: {
         PRIVATE_HEADERS,
       );
     }
+    return null;
+  }
+
+  async function forward(
+    context: Context,
+    method: "GET" | "POST",
+    body?: string,
+  ): Promise<Response> {
+    if (config === null || origin === null) {
+      throw new Error(`${displayName} forwarded without a configuration`);
+    }
+    const path = context.req.path.slice(apiPrefix.length);
     const target = new URL(path, origin);
     target.search = new URL(context.req.url).search;
     const headers: Record<string, string> = {
@@ -239,8 +250,10 @@ export function createAuthenticatedProxyModule(options: {
       }
     },
     register(app) {
-      app.get(routePattern, (context: Context) =>
-        proxyRequest(context, "GET", isAllowedPath),
+      app.get(
+        routePattern,
+        async (context: Context) =>
+          (await refuse(context, isAllowedPath)) ?? forward(context, "GET"),
       );
       if (isAllowedPostPath !== undefined) {
         const writeLimit = bodyLimit({
@@ -248,13 +261,20 @@ export function createAuthenticatedProxyModule(options: {
           onError: (context) =>
             context.json({ error: "Payload too large" }, 413, PRIVATE_HEADERS),
         });
-        app.post(routePattern, writeLimit, async (context: Context) =>
-          proxyRequest(
-            context,
-            "POST",
-            isAllowedPostPath,
-            await context.req.text(),
-          ),
+        app.post(
+          routePattern,
+          // Authorize first: bodyLimit replaces the raw request when the body
+          // has no declared length, and the peer address is keyed to the
+          // original.
+          async (context, next) => {
+            const refusal = await refuse(context, isAllowedPostPath);
+            if (refusal !== null) return refusal;
+            await next();
+            return;
+          },
+          writeLimit,
+          async (context: Context) =>
+            forward(context, "POST", await context.req.text()),
         );
       }
     },

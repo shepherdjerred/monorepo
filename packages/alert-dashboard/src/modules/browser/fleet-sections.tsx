@@ -33,11 +33,11 @@ function eventSeverity(
 
 export function BrowserSessionsSection({
   sessions,
-  busyId,
+  pendingIds,
   onRevoke,
 }: {
   readonly sessions: readonly HostSessionRow[];
-  readonly busyId: string | null;
+  readonly pendingIds: ReadonlySet<string>;
   readonly onRevoke: (sessionId: string) => void;
 }): React.JSX.Element {
   return (
@@ -68,12 +68,14 @@ export function BrowserSessionsSection({
                 </div>
                 {session.hostKind === "cluster" ? (
                   <Button
-                    disabled={busyId === session.id}
+                    disabled={pendingIds.has(`session:${session.id}`)}
                     onClick={() => {
                       onRevoke(session.id);
                     }}
                   >
-                    {busyId === session.id ? "Revoking…" : "Revoke"}
+                    {pendingIds.has(`session:${session.id}`)
+                      ? "Revoking…"
+                      : "Revoke"}
                   </Button>
                 ) : (
                   <span className="hub-browsers-muted">Workstation local</span>
@@ -107,11 +109,11 @@ export function BrowserSessionsSection({
 
 export function BrowserTabsSection({
   tabs,
-  busyId,
+  pendingIds,
   onCloseTab,
 }: {
   readonly tabs: readonly HostTabRow[];
-  readonly busyId: string | null;
+  readonly pendingIds: ReadonlySet<string>;
   readonly onCloseTab: (tabId: string) => void;
 }): React.JSX.Element {
   return (
@@ -136,12 +138,12 @@ export function BrowserTabsSection({
                 </div>
                 {tab.hostKind === "cluster" ? (
                   <Button
-                    disabled={busyId === tab.id}
+                    disabled={pendingIds.has(`tab:${tab.id}`)}
                     onClick={() => {
                       onCloseTab(tab.id);
                     }}
                   >
-                    {busyId === tab.id ? "Closing…" : "Close tab"}
+                    {pendingIds.has(`tab:${tab.id}`) ? "Closing…" : "Close tab"}
                   </Button>
                 ) : (
                   <span className="hub-browsers-muted">Workstation local</span>
@@ -158,12 +160,12 @@ export function BrowserTabsSection({
 
 export function BrowserProfilesSection({
   profiles,
-  busyId,
+  pendingIds,
   onStart,
   onStop,
 }: {
   readonly profiles: readonly HostProfileRow[];
-  readonly busyId: string | null;
+  readonly pendingIds: ReadonlySet<string>;
   readonly onStart: (name: string) => void;
   readonly onStop: (name: string) => void;
 }): React.JSX.Element {
@@ -192,21 +194,25 @@ export function BrowserProfilesSection({
                 {profile.hostKind === "cluster" ? (
                   profile.running ? (
                     <Button
-                      disabled={busyId === profile.name}
+                      disabled={pendingIds.has(`profile:${profile.name}`)}
                       onClick={() => {
                         onStop(profile.name);
                       }}
                     >
-                      {busyId === profile.name ? "Stopping…" : "Stop"}
+                      {pendingIds.has(`profile:${profile.name}`)
+                        ? "Stopping…"
+                        : "Stop"}
                     </Button>
                   ) : (
                     <Button
-                      disabled={busyId === profile.name}
+                      disabled={pendingIds.has(`profile:${profile.name}`)}
                       onClick={() => {
                         onStart(profile.name);
                       }}
                     >
-                      {busyId === profile.name ? "Starting…" : "Start"}
+                      {pendingIds.has(`profile:${profile.name}`)
+                        ? "Starting…"
+                        : "Start"}
                     </Button>
                   )
                 ) : (

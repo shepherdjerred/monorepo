@@ -13,7 +13,7 @@ import {
   DEFAULT_PROFILE_IDLE_TTL_SECONDS,
   DEFAULT_SESSION_TTL_SECONDS,
 } from "#protocol/paths.ts";
-import { BrowserPolicyError } from "#security/policy.ts";
+import { assertAllowedProfile, BrowserPolicyError } from "#security/policy.ts";
 import { bestEffort, type ManagedSession, type ManagedTab } from "./types.ts";
 
 export function assertScopeOwnsSession(
@@ -21,6 +21,11 @@ export function assertScopeOwnsSession(
   session: ManagedSession,
   action: "access" | "revoke",
 ): void {
+  if (session.scope === "hub" && session.profileName !== null) {
+    // An operator started this profile from Hub for the scopes that may use it.
+    assertAllowedProfile(scope, session.profileName);
+    return;
+  }
   if (scope !== "local" && scope !== "hub" && session.scope !== scope) {
     throw new BrowserPolicyError(
       "FORBIDDEN",
