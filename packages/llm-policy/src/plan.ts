@@ -188,8 +188,7 @@ export function planVirtualKeys(
   desired: VirtualKeysDesiredState,
   live: LiveVirtualKeysState,
 ): VirtualKeysPlan {
-  const liveKeys = live.keys.filter((key) => key.revoked_at == null);
-  const liveByName = new Map(liveKeys.map((key) => [key.name, key]));
+  const liveByName = new Map(live.keys.map((key) => [key.name, key]));
   const declaredNames = new Set(desired.keys.map((key) => key.name));
   const pairs = desired.keys.flatMap((key) => {
     const found = liveByName.get(key.name);
@@ -236,7 +235,7 @@ export function planVirtualKeys(
     disabled: pairs
       .filter((pair) => !pair.live.enabled)
       .map((pair) => ({ id: pair.live.id, name: pair.key.name })),
-    undeclaredKeys: liveKeys
+    undeclaredKeys: live.keys
       .filter((key) => !declaredNames.has(key.name))
       .map((key) => ({
         id: key.id,

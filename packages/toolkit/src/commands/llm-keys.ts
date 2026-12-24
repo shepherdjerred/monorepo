@@ -6,10 +6,7 @@ import {
   type VirtualKeysPlan,
 } from "@shepherdjerred/llm-policy/plan";
 import type { VirtualKeysDesiredState } from "@shepherdjerred/llm-policy/schema";
-import {
-  openSecretVault,
-  type SecretVault,
-} from "#lib/llm/credential-writes.ts";
+import { openSecretVault } from "#lib/llm/credential-writes.ts";
 import { resolveCredentialValues } from "#lib/credentials.ts";
 import {
   openGatewayAdmin,
@@ -28,6 +25,7 @@ import {
   pruneCode,
   pruneTargets,
   readLiveVirtualKeys,
+  type OpenVault,
 } from "#lib/llm/virtual-keys.ts";
 
 const KEYS_HELP = `
@@ -49,7 +47,8 @@ declared keys that are blocked until a decision is made.
   --confirm <code>  Delete that list. The code is refused if the list changed.
 
 The declaration is packages/llm-policy/src/virtual-keys-desired-state.json. A new
-key's secret goes straight to its 1Password item and is never printed.
+key's secret goes straight to its 1Password item and is never printed. reconcile
+also names each live declared key that has no 1Password item.
 `.trim();
 
 export type KeysCommandDeps = {
@@ -60,7 +59,7 @@ export type KeysCommandDeps = {
   readonly stdout?: ((line: string) => void) | undefined;
   readonly adminToken?: string | undefined;
   readonly desired?: VirtualKeysDesiredState | undefined;
-  readonly openVault?: (() => Promise<SecretVault>) | undefined;
+  readonly openVault?: OpenVault | undefined;
 };
 
 async function adminToken(): Promise<string> {
@@ -222,12 +221,11 @@ export async function handleKeys(
         ? "Everything that is not blocked matches the gateway."
         : "The declared keys and budgets match the gateway.",
     );
-    return;
   }
   if (options.action === "plan") return;
-  await applyVirtualKeysPlan(plan, {
+  await applyVirtualKeysPlan(desired, plan, {
     admin,
-    openVault: deps.openVault ?? (() => openSecretVault()),
+    openVault: deps.openVault ?? openSecretVault,
     report,
   });
 }

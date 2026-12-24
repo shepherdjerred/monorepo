@@ -9,7 +9,7 @@ const BudgetFieldsSchema = z.object({
 });
 export type BudgetPeriod = z.infer<typeof BudgetFieldsSchema>["period"];
 
-/** `GET /admin/v1/keys` */
+/** `GET /admin/v1/keys`. It lists disabled keys, which keep their name, but not deleted ones. */
 export const LiveVirtualKeySchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -21,7 +21,6 @@ export const LiveVirtualKeySchema = z.object({
   rpm_limit: z.number().nullable(),
   tpm_limit: z.number().nullable(),
   enabled: z.boolean(),
-  revoked_at: z.string().nullish(),
   last_used_at: z.string().nullish(),
 });
 export type LiveVirtualKey = z.infer<typeof LiveVirtualKeySchema>;
