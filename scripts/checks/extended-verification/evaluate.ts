@@ -1,35 +1,28 @@
 /**
- * Whether a branch's commits carry an extended-tier receipt that covers the
- * extended tasks it affects, judged for the tree at HEAD.
+ * Whether a branch's commits carry extended-tier receipts that cover the
+ * extended tasks it affects, judged for the content at HEAD.
  *
- * A receipt records the tree it tested. It still covers HEAD when the commits
- * after that tree leave its tasks alone: for each receipt the change from the
- * branch commit with the tested tree to HEAD is put through the same task
- * selection as the pull request itself, and a task that change selects is no
- * longer covered by that receipt. That selection includes a task's workspace,
- * its dependencies and Turbo's global inputs, so a later docs-only or
- * unrelated-workspace commit keeps the receipt valid, and any edit that could
- * change the outcome of a covered task voids it for that task. Several
- * receipts may each cover part of the set.
+ * A receipt records a fingerprint per task: a hash of everything the task
+ * depends on (see fingerprint.ts). It covers a task when that fingerprint
+ * equals the task's fingerprint at HEAD, so where in the branch the receipt
+ * sits and how often the branch was rebased do not matter, and any edit to the
+ * task's inputs voids it for that task only. Several receipts may each cover
+ * part of the set.
  */
 
 import { parseCommitMessage, type Receipt } from "./receipt.ts";
 
 export type BranchCommit = {
   readonly sha: string;
-  readonly tree: string;
   readonly message: string;
 };
 
 export type ReceiptFinding = {
   /** The commit whose message carries the receipt. */
   readonly commit: string;
-  readonly receipt: Receipt;
-  /** The branch commit whose tree the receipt tested, when there is one. */
-  readonly testedCommit: string | undefined;
-  /** Receipt tasks the later commits changed. */
-  readonly invalidated: readonly string[];
   readonly covered: readonly string[];
+  /** Receipt tasks whose inputs at HEAD differ from what was tested. */
+  readonly stale: readonly string[];
 };
 
 export type Waiver = { readonly commit: string; readonly reason: string };
@@ -47,67 +40,40 @@ export type EvaluateInput = {
   readonly required: readonly string[];
   /** Commits in `base..HEAD`, newest first. */
   readonly commits: readonly BranchCommit[];
-  readonly headTree: string;
-  /** Extended tasks the change from `sha` to HEAD selects. */
-  readonly selectSince: (sha: string) => Promise<readonly string[]>;
+  /** The fingerprint of every extended task at HEAD; read only for a receipt. */
+  readonly fingerprintsAtHead: () => Promise<ReadonlyMap<string, string>>;
 };
 
-function testedCommitFor(
-  carrier: BranchCommit,
-  tree: string,
-  commits: readonly BranchCommit[],
-): BranchCommit | undefined {
-  return carrier.tree === tree
-    ? carrier
-    : commits.find((commit) => commit.tree === tree);
-}
-
-async function judgeReceipt(
-  carrier: BranchCommit,
-  receipt: Receipt,
-  input: EvaluateInput,
-): Promise<ReceiptFinding> {
-  const tested = testedCommitFor(carrier, receipt.tree, input.commits);
-  if (tested === undefined) {
-    return {
-      commit: carrier.sha,
-      receipt,
-      testedCommit: undefined,
-      invalidated: [],
-      covered: [],
-    };
-  }
-  const later =
-    tested.tree === input.headTree
-      ? new Set<string>()
-      : new Set(await input.selectSince(tested.sha));
-  return {
-    commit: carrier.sha,
-    receipt,
-    testedCommit: tested.sha,
-    invalidated: receipt.steps.filter((step) => later.has(step)),
-    covered: receipt.steps.filter((step) => !later.has(step)),
-  };
-}
-
 export async function evaluate(input: EvaluateInput): Promise<Verdict> {
-  const findings: ReceiptFinding[] = [];
+  const receipts: { commit: string; receipt: Receipt }[] = [];
   const waivers: Waiver[] = [];
   const malformed: { commit: string; line: string }[] = [];
   if (input.required.length > 0) {
-    for (const commit of input.commits) {
-      const parsed = parseCommitMessage(commit.message);
-      for (const reason of parsed.waivers) {
-        waivers.push({ commit: commit.sha, reason });
-      }
-      for (const line of parsed.malformed) {
-        malformed.push({ commit: commit.sha, line });
-      }
-      for (const receipt of parsed.receipts) {
-        findings.push(await judgeReceipt(commit, receipt, input));
-      }
+    for (const { sha, message } of input.commits) {
+      const parsed = parseCommitMessage(message);
+      waivers.push(
+        ...parsed.waivers.map((reason) => ({ commit: sha, reason })),
+      );
+      malformed.push(
+        ...parsed.malformed.map((line) => ({ commit: sha, line })),
+      );
+      receipts.push(
+        ...parsed.receipts.map((receipt) => ({ commit: sha, receipt })),
+      );
     }
   }
+  const atHead =
+    receipts.length === 0
+      ? new Map<string, string>()
+      : await input.fingerprintsAtHead();
+  const findings = receipts.map(({ commit, receipt }) => {
+    const covered: string[] = [];
+    const stale: string[] = [];
+    for (const [task, fingerprint] of receipt) {
+      (atHead.get(task) === fingerprint ? covered : stale).push(task);
+    }
+    return { commit, covered, stale };
+  });
   const covered = new Set(findings.flatMap((finding) => finding.covered));
   return {
     required: input.required,

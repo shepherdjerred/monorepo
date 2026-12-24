@@ -2,6 +2,7 @@ import path from "node:path";
 import { z } from "zod";
 import {
   defaultExtendedRuntime,
+  receiptFor,
   receiptInstructions,
   type ExtendedRuntime,
 } from "./checks/extended-verification/producer.ts";
@@ -21,7 +22,7 @@ import {
  * to the non-`.mise.toml` changed workspaces (or exit 0 when none changed).
  *
  * After a passing run it prints an `Extended-Verified:` trailer naming the
- * tree that was tested and the extended tasks that ran; the committer copies
+ * extended tasks that ran and a hash of what each depends on; the committer copies
  * it into the commit message, where `check-extended-verification` reads it on
  * the pull request (scripts/checks/extended-verification/).
  */
@@ -366,18 +367,22 @@ export async function main(
   }
   const treeBefore = await runtime.treeHash();
   const steps = await runtime.selectTasks(resolved.args);
+  const receipt =
+    steps.length === 0
+      ? undefined
+      : receiptFor(steps, await runtime.fingerprints(treeBefore));
   const exitCode = await runtime.runTurbo(
     extendedTurboCommand(resolved.args),
     extendedEnvironment(environment),
   );
-  if (exitCode !== 0 || steps.length === 0) return exitCode;
+  if (exitCode !== 0 || receipt === undefined) return exitCode;
   if ((await runtime.treeHash()) !== treeBefore) {
     console.error(
       "[verify:extended] Passed, but the working tree changed during the run, so no Extended-Verified trailer is printed. Re-run on a stable tree.",
     );
     return 0;
   }
-  for (const line of receiptInstructions(treeBefore, steps)) console.log(line);
+  for (const line of receiptInstructions(receipt)) console.log(line);
   return 0;
 }
 
