@@ -32,6 +32,16 @@
   "claude": {
     "json": {
       "set": {
+        "model": "opus",
+        "modelSettings": {
+          "claude-opus-5-6": {
+            "effortLevel": "medium"
+          }
+        },
+        "disableClaudeAiConnectors": true,
+        "enableArtifact": false,
+        "switchModelsOnFlag": false,
+        "teammateMode": "in-process",
         "editorMode": "vim",
         "tui": "fullscreen",
         "theme": "auto",

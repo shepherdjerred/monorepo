@@ -434,3 +434,60 @@ test("Windows Claude settings generate both the local identity and Herdr state h
   );
   expect(modifier).toContain("herdr-agent-state.ps1");
 });
+
+test("Claude settings pin the default model and effort without touching other models", async () => {
+  const template = await Bun.file(
+    path.join(
+      source,
+      "private_dot_claude",
+      windows
+        ? "modify_settings.json.ps1.tmpl"
+        : "modify_private_settings.json.tmpl",
+    ),
+  ).text();
+  const script = renderChezmoiTemplate(
+    ["--source", source, "execute-template"],
+    template,
+  );
+  const merged = await runScript(
+    "json",
+    script,
+    JSON.stringify({
+      model: "sonnet",
+      modelSettings: {
+        "claude-opus-5-6": { effortLevel: "high", autoCompactWindow: 500_000 },
+        "claude-sonnet-5-5": { effortLevel: "high" },
+      },
+      localOnly: true,
+    }),
+  );
+  expect(merged.status, merged.error).toBe(0);
+  expect(JSON.parse(merged.output)).toMatchObject({
+    model: "opus",
+    modelSettings: {
+      "claude-opus-5-6": { effortLevel: "medium", autoCompactWindow: 500_000 },
+      "claude-sonnet-5-5": { effortLevel: "high" },
+    },
+    disableClaudeAiConnectors: true,
+    enableArtifact: false,
+    localOnly: true,
+  });
+});
+
+test("Windows installs the shared ci-driver subagent unchanged", async () => {
+  const windowsSource = path.resolve(
+    import.meta.dir,
+    "../../../dotfiles-windows",
+  );
+  const agent = "private_dot_claude/agents/ci-driver.md";
+  const [template, shared] = await Promise.all([
+    Bun.file(path.join(windowsSource, `${agent}.tmpl`)).text(),
+    Bun.file(path.resolve(import.meta.dir, "../..", agent)).text(),
+  ]);
+  expect(
+    renderChezmoiTemplate(
+      ["--source", windowsSource, "execute-template"],
+      template,
+    ),
+  ).toBe(shared);
+});
