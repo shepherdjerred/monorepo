@@ -9,7 +9,6 @@ import type {
   PromotionState,
 } from "#shared/promotion/model.ts";
 import {
-  promotionFailurePause,
   promotionModerationHold,
   promotionNeedsNews,
   promotionDispatchAt,
@@ -93,8 +92,6 @@ function skipReason(target: PromotionTarget, state: PromotionState) {
   if (state.paused) return { phase: "paused", summary: "Source is paused" };
   const moderation = promotionModerationHold(state);
   if (moderation !== null) return { phase: "paused", summary: moderation };
-  const paused = promotionFailurePause(state);
-  if (paused !== null) return { phase: "paused", summary: paused };
   if (state.attempts.some((a) => a.status === "uncertain"))
     return {
       phase: "uncertain",

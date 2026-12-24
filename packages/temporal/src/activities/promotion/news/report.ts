@@ -1,4 +1,4 @@
-import { promotionExecutionStopped } from "#shared/promotion/execution-health.ts";
+import { promotionFailureSustained } from "#shared/promotion/execution-health.ts";
 import type { ReportEnvelopeV1 } from "#shared/reports/report.ts";
 import { readStormNewsLedger } from "./store.ts";
 
@@ -7,7 +7,7 @@ export async function includeStormNewsReport(
 ): Promise<ReportEnvelopeV1> {
   const { drafts, health } = await readStormNewsLedger();
   if (drafts.length === 0 && health.consecutiveFailures === 0) return report;
-  const stopped = promotionExecutionStopped(health);
+  const failing = promotionFailureSustained(health);
   const pending = drafts.filter(({ decision }) => decision === "pending");
   const approved = drafts.findLast(({ decision }) => decision === "approved");
   const id = "storm-weekly-news";
@@ -32,8 +32,8 @@ export async function includeStormNewsReport(
     health.failedDays !== undefined && health.failedDays.length > 0
       ? `Pacific failure dates: ${health.failedDays.join(", ")}.`
       : "",
-    stopped
-      ? "Weekly scans stopped after three failed Pacific days. Resume after addressing the failure."
+    failing
+      ? "Weekly scans failed on three straight Pacific days. The next scheduled scan retries."
       : "",
     destinationsLeft.length > 0
       ? `Approved update awaits ${destinationsLeft.join(", ")}.`
@@ -43,7 +43,7 @@ export async function includeStormNewsReport(
     .join(" ");
   return {
     ...report,
-    verdict: stopped ? "attention" : report.verdict,
+    verdict: failing ? "attention" : report.verdict,
     checks: [
       ...report.checks,
       {
@@ -79,11 +79,7 @@ export async function includeStormNewsReport(
         ({ id: draftId }) =>
           `Review Storm draft ${draftId} with toolkit promotion news show ${draftId}.`,
       ),
-      ...(stopped
-        ? [
-            "Inspect the last weekly execution in Temporal, then use toolkit promotion news resume-scan.",
-          ]
-        : []),
+      ...(failing ? ["Inspect the last weekly execution in Temporal."] : []),
     ],
   };
 }

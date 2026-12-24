@@ -1,6 +1,7 @@
 import { MockActivityEnvironment } from "@temporalio/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { promotionConfig } from "#config/promotion.ts";
+import { promotionRunBlocked } from "#shared/promotion/model.ts";
 import type * as StoreModule from "#activities/promotion/store.ts";
 import { promotionPrompt } from "#activities/promotion/prompt.ts";
 import { promotionTaskFiles } from "#activities/promotion/publication/task-files.ts";
@@ -266,7 +267,7 @@ describe("promotion execution boundaries", () => {
   });
 
   it.each([null, "2026-01-01T00:00:00.000Z"])(
-    "blocks a site cooldown report without a future deadline (%s)",
+    "waits one interval after a site cooldown report without a future deadline (%s)",
     async (nextEligibleAt) => {
       await updatePromotionState(promotionStore(), "pmc", (state) => ({
         ...state,
@@ -274,10 +275,15 @@ describe("promotion execution boundaries", () => {
       }));
       const result = await execute("run");
       expect(result.status).toBe("blocked");
-      expect(result.summary).toContain("future deadline");
+      expect(result.summary).toContain("without an end date");
       const tick = await inspect();
       expect(tick.dueTargetIds).not.toContain("pmc");
-      expect(tick.alerts.some((alert) => alert.targetId === "pmc")).toBe(true);
+      const state = await readPromotionState(promotionStore(), "pmc");
+      expect(state.lock).toBeNull();
+      expect(promotionRunBlocked(state)).toBe(false);
+      const wait = Date.parse(state.nextEligibleAt ?? "") - Date.now();
+      expect(wait).toBeGreaterThan(86_400_000);
+      expect(wait).toBeLessThan(90_000_000);
     },
   );
 

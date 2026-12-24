@@ -4,7 +4,7 @@ import { PromotionOperatorResolutionSchema } from "@shepherdjerred/ops-model/pro
 import {
   initialPromotionExecutionHealth,
   PromotionExecutionHealthSchema,
-  promotionExecutionStopped,
+  promotionFailureSustained,
   promotionRetryAt,
 } from "./execution-health.ts";
 
@@ -221,9 +221,10 @@ export const PromotionStateSchema = z.strictObject({
 });
 export type PromotionState = z.infer<typeof PromotionStateSchema>;
 
-export function promotionFailurePause(state: PromotionState): string | null {
-  return promotionExecutionStopped(state.executionHealth)
-    ? `Automatically paused after ${String(state.executionHealth.consecutiveFailures)} consecutive failures across 3 consecutive Pacific days`
+/** Reported while a failing target keeps retrying once a day. */
+export function promotionFailureNotice(state: PromotionState): string | null {
+  return promotionFailureSustained(state.executionHealth)
+    ? `Failing for at least 3 days (${String(state.executionHealth.consecutiveFailures)} attempts); retrying once a day`
     : null;
 }
 
@@ -277,10 +278,7 @@ export function resumePromotionState(
 export function promotionRunBlocked(state: PromotionState): boolean {
   return (
     state.paused ||
-    state.blockedReason ===
-      "Site cooldown was reported without a future deadline" ||
     promotionModerationHold(state) !== null ||
-    promotionFailurePause(state) !== null ||
     state.attempts.some((attempt) => attempt.status === "uncertain")
   );
 }

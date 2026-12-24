@@ -3,7 +3,6 @@ import { LocalPromotionStop } from "./local-stop.ts";
 import { localOwnerAlive } from "./process-owner.ts";
 import {
   promotionDispatchAt,
-  promotionFailurePause,
   promotionModerationHold,
   promotionRunBlocked,
   type PromotionRunInput,
@@ -66,11 +65,8 @@ export async function executeLocalPromotion<T>(input: {
     if (mode === "run") {
       if (promotionRunBlocked(current))
         throw new LocalPromotionStop(
-          current.paused || promotionFailurePause(current) !== null
-            ? "paused"
-            : "uncertain",
-          promotionFailurePause(current) ??
-            promotionModerationHold(current) ??
+          current.paused ? "paused" : "uncertain",
+          promotionModerationHold(current) ??
             current.blockedReason ??
             "Target is paused",
         );

@@ -43,8 +43,6 @@ function setupReason({ source, history }: Context) {
   if (source.action === "pending") return pendingReason(source.notes);
   if (source.action === "inspect")
     return "Inspection only; no publishing action is set up";
-  if (source.constraint.startsWith("Automatically paused after"))
-    return source.constraint;
   if (source.constraint !== "Paused") return null;
   return history.some(
     (item) => item.targetId === source.id && item.status === "filtered",
@@ -193,11 +191,7 @@ export function classifyRunSource(context: Context): RunState {
     ? (accessState(context) ?? executionState(context))
     : {
         health: "disabled",
-        outcome:
-          setup.startsWith("Automatically paused after") &&
-          !["skipped", "not_run", "queued", "running"].includes(context.status)
-            ? "error"
-            : "disabled",
+        outcome: "disabled",
         reason: setup,
       };
 }

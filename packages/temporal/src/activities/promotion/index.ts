@@ -1,4 +1,3 @@
-import { randomInt } from "node:crypto";
 import { Context } from "@temporalio/activity";
 import { deferredProviderBudgetReason } from "#lib/agent-runner/errors.ts";
 import {
@@ -17,7 +16,6 @@ import {
   promotionDispatchAt,
   resumePromotionState,
   promotionRunBlocked,
-  nextPromotionEligibleAt,
   promotionStateSummary,
   type PromotionState,
   type PromotionTarget,
@@ -36,7 +34,6 @@ import { restoreRedditPromotionAccountActivity } from "./reddit-outreach/restore
 import { sweepRedditOutreach } from "./reddit-sweep.ts";
 import { readRedditSweepDay } from "./reddit-outreach/sweep-audit.ts";
 import { reconcileRedditOutreachReply } from "./reddit-outreach/reconcile.ts";
-import type { PromotionTaskResult } from "./publication/task-contract.ts";
 import { promotionManifest, promotionTarget } from "./manifest.ts";
 import {
   includeRedditOutreachReport,
@@ -44,6 +41,12 @@ import {
   promotionReport,
 } from "./report.ts";
 import { recordPromotionExecutionHealth } from "./control/execution-health.ts";
+import {
+  eligibleAfterBlocker,
+  executionBlocker,
+  scheduleAfterReceipt,
+  verifiedOccurrence,
+} from "./control/settlement.ts";
 import { PromotionBudgetStop, promotionSpendDay } from "./control/budget.ts";
 import { promotionExecutionPreflight } from "./control/execution-preflight.ts";
 import { trackPromotionExecution } from "./control/tracked-execution.ts";
@@ -61,74 +64,6 @@ import {
   readPromotionState,
   updatePromotionState,
 } from "./store.ts";
-
-function verifiedOccurrence(
-  current: PromotionState,
-  started: PromotionState,
-  occurrenceId: string,
-  reconcile: boolean,
-): boolean {
-  return current.attempts.some(
-    (attempt) =>
-      attempt.status === "verified" &&
-      (attempt.occurrenceId === occurrenceId ||
-        (reconcile &&
-          started.attempts.some(
-            (old) =>
-              old.occurrenceId === attempt.occurrenceId &&
-              old.status === "uncertain",
-          ))),
-  );
-}
-
-function scheduleAfterReceipt(
-  target: PromotionTarget,
-  state: PromotionState,
-  verified: boolean,
-): PromotionState {
-  if (!verified) return state;
-  const next = { ...state, bufferSeconds: randomInt(900, 1801) };
-  return {
-    ...next,
-    nextEligibleAt:
-      next.preflight === null
-        ? new Date(
-            Math.max(
-              next.nextEligibleAt === null
-                ? 0
-                : Date.parse(next.nextEligibleAt),
-              ...next.attempts
-                .filter((item) => item.status !== "no-action")
-                .map(
-                  (item) =>
-                    Date.parse(item.settledAt ?? item.attemptedAt) +
-                    (target.minimumIntervalSeconds + next.bufferSeconds) * 1000,
-                ),
-            ),
-          ).toISOString()
-        : nextPromotionEligibleAt(target, next, Date.now()),
-  };
-}
-
-function executionBlocker(
-  state: PromotionState,
-  result: PromotionTaskResult,
-  verified: boolean,
-  uncertain: boolean,
-): string | null {
-  if (uncertain)
-    return "Submission outcome uncertain; reconcile the remote result";
-  if (!verified && result.status === "verified")
-    return "Agent claimed publication without a verified browser receipt";
-  if (result.status === "blocked") return result.summary;
-  return !verified &&
-    result.status === "deferred" &&
-    result.nativeCooldownObserved !== true &&
-    (state.nextEligibleAt === null ||
-      Date.parse(state.nextEligibleAt) <= Date.now())
-    ? "Site cooldown was reported without a future deadline"
-    : null;
-}
 
 function assertPublishingNamespace(mode: PromotionRunInput["mode"]): void {
   if (
@@ -259,6 +194,7 @@ async function executePromotionTask(raw: PromotionRunInput): Promise<{
       const next = {
         ...current,
         blockedReason,
+        nextEligibleAt: eligibleAfterBlocker(target, current, blockedReason),
         lock: uncertain ? current.lock : null,
       };
       return scheduleAfterReceipt(target, next, verified);
@@ -323,7 +259,8 @@ async function failedExecution(input: {
     targetId: target.id,
     occurrenceId,
     mode: input.mode,
-    outcome: "failure",
+    // A cancelled or drained worker says nothing about the destination.
+    outcome: Context.current().cancellationSignal.aborted ? "skip" : "failure",
   });
   const reason = redactSecrets(
     error instanceof Error ? error.message : String(error),

@@ -18,7 +18,7 @@ import { promotionManifest } from "#activities/promotion/manifest.ts";
 import {
   PromotionStateSchema,
   promotionDispatchAt,
-  promotionFailurePause,
+  promotionFailureNotice,
 } from "#shared/promotion/model.ts";
 import { SolverBudgetSchema } from "#activities/promotion/store.ts";
 import { promotionSpendDay } from "#activities/promotion/control/budget.ts";
@@ -320,11 +320,9 @@ function constraint(
     return "Needs reconciliation";
   if (state?.lock != null) return "Outstanding owner";
   if (state?.paused === true) return "Paused";
-  const failurePause =
-    state === undefined ? null : promotionFailurePause(state);
-  if (failurePause !== null) return failurePause;
   return (
     state?.blockedReason ??
+    (state === undefined ? null : promotionFailureNotice(state)) ??
     (target.action === "pending" ? "Setup / assignment pending" : "")
   );
 }
