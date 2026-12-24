@@ -47,6 +47,7 @@ import {
   RenovateVerificationJobIdentitySchema,
   type RenovateVerificationJobIdentity,
   type RenovateVerificationRequest,
+  RenovateVerificationRequestSchema,
   verificationHash,
 } from "./contract.ts";
 
@@ -167,6 +168,22 @@ export function renovateVerificationJobManifest(
     }),
     spec,
   });
+}
+
+/**
+ * A retry can run on a newer image than the Job its interrupted attempt left
+ * running. Bind the request to the Job's own image when that is a pinned
+ * Temporal image; `jobMatches` still requires everything else to be exact.
+ */
+export function requestForExistingJob(
+  request: RenovateVerificationRequest,
+  job: V1Job,
+): RenovateVerificationRequest {
+  const adopted = RenovateVerificationRequestSchema.safeParse({
+    ...request,
+    runnerImage: job.spec?.template.spec?.containers[0]?.image,
+  });
+  return adopted.success ? adopted.data : request;
 }
 
 export function verificationJobIdentity(

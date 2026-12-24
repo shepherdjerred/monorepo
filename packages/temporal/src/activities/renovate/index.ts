@@ -1,6 +1,7 @@
 import { ApplicationFailure, Context } from "@temporalio/activity";
 import { RENOVATE_MAX_SCAN_AGE_MS } from "@shepherdjerred/ops-model/renovate-ranking.ts";
 import { safeHeartbeat } from "#activities/agent/agent-task-runtime.ts";
+import { ClassifiedCommandError } from "#activities/command-failure.ts";
 import { createStructuredLogger } from "#observability/logging.ts";
 import {
   boundedProposalInput,
@@ -132,12 +133,15 @@ async function collectAndSaveRanking(
     return ranking;
   } catch (error: unknown) {
     // Runner diagnostics may contain registry authentication details. The
-    // persisted status is intentionally limited to this operational summary.
+    // persisted status is limited to this summary and a fixed failure reason.
     await store.writeScanAttempt({
       startedAt: startedAt.toISOString(),
       finishedAt: new Date().toISOString(),
       status: "failed",
-      reason: "The Renovate scan or snapshot write failed. See Temporal.",
+      reason:
+        error instanceof ClassifiedCommandError
+          ? `The Renovate scan failed: ${error.summary}. See Temporal.`
+          : "The Renovate scan or snapshot write failed. See Temporal.",
     });
     throw error;
   }

@@ -2417,6 +2417,11 @@ Pacific. The repo worker runs a read-only Renovate CLI lookup on an exact
 and advisories and records the ranked snapshot in `renovate-ranking/v1/latest.json`.
 Hub shows the scan revision, lookup coverage, the last attempt, and the last
 usable snapshot when a scan fails.
+A failed command is reported by a fixed reason: no space left on device, killed
+or out of memory, frozen lockfile mismatch, authentication failure, network or
+registry failure, or an unrecognized cause. The reason appears in the Temporal
+failure and in the last attempt. Command output is never forwarded because it
+may contain credentials. Dependency installation retries only network failures.
 
 The same scan hashes the unversioned Plutonium updater against the checked-out
 catalog. A changed digest or size appears as a manual reminder; an unavailable
@@ -2453,6 +2458,10 @@ manual review outside the automated queue. Repository-root
 monorepo-wide checks. The repo worker checks admission, and the isolated Codex
 worker groups compatible candidates and prepares the upgrade. A credentialless
 Job verifies the exact pins, changed paths, lockfiles, and affected checks.
+A worker redeploy or missed heartbeat retries the interrupted step; a rejected
+proposal or failed check does not. A proposal is retried once, and only with at
+least 20 minutes left, because it repeats the model turn. A verification retry
+observes the Job that is already running on its original image.
 Before publishing, the repo worker checks admission again, applies the verified
 patch to a fresh checkout, and checks the resulting commit against the
 verification receipt.

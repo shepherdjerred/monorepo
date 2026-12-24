@@ -2,12 +2,15 @@ import { mkdir, mkdtemp, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
+import {
+  ClassifiedCommandError,
+  type CommandFailureReason,
+} from "./command-failure.ts";
 import { runCommand } from "./data-dragon/data-dragon-shell.ts";
 import {
   cleanupOrphanedBotCloneTempDirs,
   cloneMonorepoForAutomation,
   installScoutWorkspace,
-  isTransientInstallError,
   withInstallRetry,
   withTemporaryMonorepoClone,
   type BotCloneCommandRunner,
@@ -54,30 +57,6 @@ describe("installScoutWorkspace", () => {
         },
       },
     ]);
-  });
-});
-
-describe("isTransientInstallError", () => {
-  test("matches a tarball extraction failure", () => {
-    expect(
-      isTransientInstallError(
-        new Error(
-          'Fail extracting tarball for "@react-native-async-storage/async-storage"',
-        ),
-      ),
-    ).toBe(true);
-  });
-
-  test("matches ECONNRESET", () => {
-    expect(isTransientInstallError(new Error("read ECONNRESET"))).toBe(true);
-  });
-
-  test("does not match a lockfile mismatch", () => {
-    expect(
-      isTransientInstallError(
-        new Error("Frozen lockfile requires all dependencies be in lockfile"),
-      ),
-    ).toBe(false);
   });
 });
 
@@ -131,6 +110,31 @@ describe("withInstallRetry", () => {
     ).rejects.toThrow("ETIMEDOUT");
 
     expect(calls).toBe(3);
+  });
+});
+
+describe("withInstallRetry with classified failures", () => {
+  test.each<[CommandFailureReason, number]>([
+    ["network", 3],
+    ["disk-full", 1],
+    ["frozen-lockfile", 1],
+    ["authentication", 1],
+    ["killed", 1],
+    ["unknown", 1],
+  ])("%s runs the install %i time(s)", async (reason, expected) => {
+    const failure = new ClassifiedCommandError("bun install", 1, reason);
+    let calls = 0;
+    await expect(
+      withInstallRetry(
+        () => {
+          calls += 1;
+          return Promise.reject(failure);
+        },
+        3,
+        0,
+      ),
+    ).rejects.toBe(failure);
+    expect(calls).toBe(expected);
   });
 });
 

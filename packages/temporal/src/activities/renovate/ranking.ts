@@ -20,6 +20,10 @@ import {
   withTemporaryMonorepoClone,
   type BotCloneCommandRunner,
 } from "#activities/bot-clone.ts";
+import {
+  ClassifiedCommandError,
+  classifyCommandFailure,
+} from "#activities/command-failure.ts";
 import { captureCommand } from "#activities/command-runner.ts";
 import { mapWithBoundedConcurrency } from "#activities/ops/renovate-delta/changelog-fetcher.ts";
 import { compareSemver } from "#activities/ops/renovate-delta/semver-utils.ts";
@@ -166,7 +170,7 @@ async function readReleaseEvidence(
   return { evidence, failed: failed.sort() };
 }
 
-function createLookupCommandRunner(
+export function createLookupCommandRunner(
   dir: string,
   signal: AbortSignal | undefined,
 ) {
@@ -193,10 +197,12 @@ function createLookupCommandRunner(
     });
     if (result.exitCode !== 0) {
       // Even subprocesses limited to read credentials may include them or a
-      // private registry URL in diagnostics. Keep report details in the
-      // validated inventory instead of forwarding raw stdout/stderr.
-      throw new Error(
-        `Renovate inventory command (${command.slice(0, 2).join(" ")}) failed with exit ${String(result.exitCode)}.`,
+      // private registry URL in diagnostics. Report a fixed reason instead of
+      // forwarding raw stdout/stderr.
+      throw new ClassifiedCommandError(
+        `Renovate inventory command (${command.slice(0, 2).join(" ")})`,
+        result.exitCode,
+        classifyCommandFailure(result),
       );
     }
     return result.stdout.trim();

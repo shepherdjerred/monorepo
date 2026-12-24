@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
+import { ClassifiedCommandError } from "#activities/command-failure.ts";
 import { renovateAutomationActivities } from "./index.ts";
 
 const dependencies = vi.hoisted(() => ({
@@ -32,6 +33,22 @@ describe("refreshRenovateRanking", () => {
       expect.objectContaining({
         status: "failed",
         reason: "The Renovate scan or snapshot write failed. See Temporal.",
+      }),
+    );
+  });
+
+  test("records the fixed reason of a classified command failure", async () => {
+    const failure = new ClassifiedCommandError("bun install", 1, "disk-full");
+    dependencies.collect.mockRejectedValueOnce(failure);
+
+    await expect(
+      renovateAutomationActivities.refreshRenovateRanking(),
+    ).rejects.toBe(failure);
+    expect(dependencies.writeScanAttempt).toHaveBeenCalledWith(
+      expect.objectContaining({
+        status: "failed",
+        reason:
+          "The Renovate scan failed: no space left on device. See Temporal.",
       }),
     );
   });
