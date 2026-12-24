@@ -55,6 +55,13 @@ export type UndeclaredKey = {
   readonly lastUsedAt: string | null;
 };
 
+export type BlockedKey = {
+  readonly name: string;
+  readonly reason: string;
+  /** Null when the key does not exist. */
+  readonly id: string | null;
+};
+
 export type VirtualKeysPlan = {
   readonly create: readonly VirtualKeyDeclaration[];
   readonly update: readonly {
@@ -65,6 +72,8 @@ export type VirtualKeysPlan = {
   /** Budgets of declared keys that exist. A key to create brings its own. */
   readonly keyBudgets: readonly (BudgetChange & { readonly keyId: string })[];
   readonly sharedBudgets: readonly BudgetChange[];
+  /** Declared keys that wait for a decision. Never created or changed. */
+  readonly blocked: readonly BlockedKey[];
   /** Declared keys that someone disabled. Reported only, never enabled. */
   readonly disabled: readonly { readonly id: string; readonly name: string }[];
   readonly undeclaredKeys: readonly UndeclaredKey[];
@@ -196,19 +205,33 @@ export function planVirtualKeys(
           },
         ];
   });
+  const open = pairs.filter((pair) => pair.key.cutoverBlocker === undefined);
   return {
-    create: desired.keys.filter((key) => !liveByName.has(key.name)),
-    update: pairs
+    create: desired.keys.filter(
+      (key) => key.cutoverBlocker === undefined && !liveByName.has(key.name),
+    ),
+    update: open
       .map((pair) => ({
         id: pair.live.id,
         name: pair.key.name,
         changes: settingChanges(pair.key, pair.live),
       }))
       .filter((entry) => entry.changes.length > 0),
-    keyBudgets: pairs.flatMap((pair) =>
+    keyBudgets: open.flatMap((pair) =>
       budgetChanges(pair.key.name, pair.key.budgets, pair.budgets).map(
         (change) => ({ ...change, keyId: pair.live.id }),
       ),
+    ),
+    blocked: desired.keys.flatMap((key) =>
+      key.cutoverBlocker === undefined
+        ? []
+        : [
+            {
+              name: key.name,
+              reason: key.cutoverBlocker,
+              id: liveByName.get(key.name)?.id ?? null,
+            },
+          ],
     ),
     disabled: pairs
       .filter((pair) => !pair.live.enabled)
@@ -229,7 +252,7 @@ export function planVirtualKeys(
   };
 }
 
-/** Whether `reconcile` has anything to write. Undeclared and disabled items do not count. */
+/** Whether `reconcile` has anything to write. Undeclared, disabled and blocked items do not count. */
 export function hasPendingChanges(plan: VirtualKeysPlan): boolean {
   return (
     plan.create.length +

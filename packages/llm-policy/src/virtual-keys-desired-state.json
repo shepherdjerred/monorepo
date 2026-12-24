@@ -75,7 +75,12 @@
       "providers": ["openai"],
       "models": ["gpt-6.1-sol", "gpt-5.6-sol"],
       "rpmLimit": 30,
-      "tpmLimit": 150000,
+      "tpmLimit": 600000,
+      "measuredPeak": {
+        "caller": "temporal-infra-worker",
+        "rpm": 14,
+        "tpm": 251057
+      },
       "budgets": {
         "daily": {
           "softUsd": 5,
@@ -90,7 +95,7 @@
         "item": "temporal-renovate-enrichment-llm-gateway",
         "field": "LLM_GATEWAY_API_KEY"
       },
-      "cutoverBlocker": "About $110 a month and 251k tokens in a minute were measured in December 2026, above these limits"
+      "cutoverBlocker": "Its budget needs Jerred's decision. About $110 a month was measured in December 2026. Proposal: $8/$15 daily and $75/$110 monthly"
     },
     {
       "name": "temporal-renovate-proposal",
@@ -98,9 +103,14 @@
       "owner": "jerred",
       "description": "Temporal Renovate proposal worker: Codex upgrade bundles",
       "providers": ["openai"],
-      "models": ["gpt-6-luna", "gpt-6.1-sol", "gpt-6.2-sol"],
-      "rpmLimit": 30,
-      "tpmLimit": 150000,
+      "models": ["gpt-6-luna"],
+      "rpmLimit": 60,
+      "tpmLimit": 1900000,
+      "measuredPeak": {
+        "caller": "temporal-agent-runner",
+        "rpm": 26,
+        "tpm": 903888
+      },
       "budgets": {
         "daily": {
           "softUsd": 3,
@@ -114,8 +124,7 @@
       "onePassword": {
         "item": "temporal-renovate-proposal-llm-gateway",
         "field": "LLM_GATEWAY_API_KEY"
-      },
-      "cutoverBlocker": "Codex jobs reached 904k tokens in a minute, above this TPM limit"
+      }
     },
     {
       "name": "temporal-reddit-outreach",
@@ -123,9 +132,14 @@
       "owner": "jerred",
       "description": "Temporal promotion worker: Reddit discovery and replies",
       "providers": ["openai"],
-      "models": ["gpt-6-luna", "gpt-6.1-sol"],
+      "models": ["gpt-*"],
       "rpmLimit": 60,
-      "tpmLimit": 200000,
+      "tpmLimit": 1900000,
+      "measuredPeak": {
+        "caller": "temporal-agent-runner",
+        "rpm": 26,
+        "tpm": 903888
+      },
       "budgets": {
         "daily": {
           "softUsd": 2,
@@ -147,9 +161,14 @@
       "owner": "jerred",
       "description": "Temporal promotion worker: The Storm listings and weekly news",
       "providers": ["openai"],
-      "models": ["gpt-6-luna", "gpt-6.1-sol", "gpt-6.2-sol"],
-      "rpmLimit": 30,
-      "tpmLimit": 150000,
+      "models": ["gpt-*"],
+      "rpmLimit": 60,
+      "tpmLimit": 1900000,
+      "measuredPeak": {
+        "caller": "temporal-agent-runner",
+        "rpm": 26,
+        "tpm": 903888
+      },
       "budgets": {
         "daily": {
           "softUsd": 4,
@@ -163,8 +182,7 @@
       "onePassword": {
         "item": "temporal-storm-promotion-llm-gateway",
         "field": "LLM_GATEWAY_API_KEY"
-      },
-      "cutoverBlocker": "Codex jobs reached 904k tokens in a minute, above this TPM limit"
+      }
     },
     {
       "name": "temporal-glitter-context",
@@ -174,7 +192,12 @@
       "providers": ["openai"],
       "models": ["gpt-6-luna"],
       "rpmLimit": 20,
-      "tpmLimit": 100000,
+      "tpmLimit": 600000,
+      "measuredPeak": {
+        "caller": "temporal-glitter-context-worker",
+        "rpm": 4,
+        "tpm": 252713
+      },
       "budgets": {
         "daily": {
           "softUsd": 1,
@@ -188,8 +211,7 @@
       "onePassword": {
         "item": "temporal-glitter-context-llm-gateway",
         "field": "LLM_GATEWAY_API_KEY"
-      },
-      "cutoverBlocker": "253k tokens in a minute were measured, above this TPM limit"
+      }
     },
     {
       "name": "temporal-scout-queue-windows",
@@ -197,9 +219,14 @@
       "owner": "jerred",
       "description": "Temporal Scout worker: checks which queues are live, with web search",
       "providers": ["openai"],
-      "models": ["gpt-5.6-sol", "gpt-6.1-sol"],
-      "rpmLimit": 20,
-      "tpmLimit": 100000,
+      "models": ["gpt-5.6-sol"],
+      "rpmLimit": 160,
+      "tpmLimit": 500000,
+      "measuredPeak": {
+        "caller": "temporal-scout-worker",
+        "rpm": 79,
+        "tpm": 232564
+      },
       "budgets": {
         "daily": {
           "softUsd": 1,
@@ -214,17 +241,22 @@
         "item": "temporal-scout-queue-windows-llm-gateway",
         "field": "LLM_GATEWAY_API_KEY"
       },
-      "cutoverBlocker": "About $11 a month was measured, above the soft limit and just below the hard one"
+      "cutoverBlocker": "Its budget needs Jerred's decision. About $11 a month was measured in December 2026. Proposal: $15/$25 monthly"
     },
     {
       "name": "temporal-scout-season-refresh",
       "workload": "temporal-scout-season-refresh",
       "owner": "jerred",
       "description": "Temporal Scout worker: season date refresh through Codex",
-      "providers": ["openai", "anthropic"],
-      "models": ["gpt-6*", "claude-sonnet-5*"],
-      "rpmLimit": 20,
-      "tpmLimit": 150000,
+      "providers": ["openai"],
+      "models": ["gpt-6-luna"],
+      "rpmLimit": 60,
+      "tpmLimit": 1900000,
+      "measuredPeak": {
+        "caller": "temporal-agent-runner",
+        "rpm": 26,
+        "tpm": 903888
+      },
       "budgets": {
         "daily": {
           "softUsd": 2,
@@ -238,8 +270,7 @@
       "onePassword": {
         "item": "temporal-scout-season-refresh-llm-gateway",
         "field": "LLM_GATEWAY_API_KEY"
-      },
-      "cutoverBlocker": "Codex jobs reached 904k tokens in a minute, above this TPM limit"
+      }
     },
     {
       "name": "temporal-scout-tips-batch",
@@ -247,14 +278,14 @@
       "owner": "jerred",
       "description": "Temporal Scout worker: champion tips per patch, and their Decisions checks",
       "providers": ["anthropic", "openai"],
-      "models": [
-        "claude-sonnet-5*",
-        "claude-opus-5*",
-        "claude-haiku-5*",
-        "gpt-6-luna"
-      ],
-      "rpmLimit": 30,
-      "tpmLimit": 200000,
+      "models": ["claude-sonnet-5-5", "gpt-6-luna"],
+      "rpmLimit": 160,
+      "tpmLimit": 500000,
+      "measuredPeak": {
+        "caller": "temporal-scout-worker",
+        "rpm": 79,
+        "tpm": 232564
+      },
       "budgets": {
         "daily": {
           "softUsd": 5,
@@ -268,8 +299,7 @@
       "onePassword": {
         "item": "temporal-scout-tips-batch-llm-gateway",
         "field": "LLM_GATEWAY_API_KEY"
-      },
-      "cutoverBlocker": "79 requests in a minute were measured, above this RPM limit"
+      }
     },
     {
       "name": "temporal-scout-data-dragon",
@@ -278,8 +308,13 @@
       "description": "Temporal Scout worker: patch note analysis for Data Dragon updates",
       "providers": ["anthropic"],
       "models": ["claude-opus-5-5"],
-      "rpmLimit": 30,
-      "tpmLimit": 200000,
+      "rpmLimit": 160,
+      "tpmLimit": 500000,
+      "measuredPeak": {
+        "caller": "temporal-scout-worker",
+        "rpm": 79,
+        "tpm": 232564
+      },
       "budgets": {
         "daily": {
           "softUsd": 5,
@@ -294,7 +329,7 @@
         "item": "temporal-scout-data-dragon-llm-gateway",
         "field": "LLM_GATEWAY_API_KEY"
       },
-      "cutoverBlocker": "The limits are copied from temporal-scout-tips-batch and still need a decision"
+      "cutoverBlocker": "Its budget is a guess, copied from temporal-scout-tips-batch, and needs Jerred's approval"
     },
     {
       "name": "temporal-homelab-audit",
@@ -302,9 +337,14 @@
       "owner": "jerred",
       "description": "Temporal infra worker: daily homelab audit summary",
       "providers": ["openai"],
-      "models": ["gpt-6.1-sol", "gpt-6-luna"],
-      "rpmLimit": 15,
-      "tpmLimit": 100000,
+      "models": ["gpt-6.1-sol"],
+      "rpmLimit": 30,
+      "tpmLimit": 600000,
+      "measuredPeak": {
+        "caller": "temporal-infra-worker",
+        "rpm": 14,
+        "tpm": 251057
+      },
       "budgets": {
         "daily": {
           "softUsd": 1,
@@ -327,8 +367,13 @@
       "description": "Temporal repo worker: weekly dependency summary and its Codex remediation",
       "providers": ["openai"],
       "models": ["gpt-6.1-sol", "gpt-6-luna"],
-      "rpmLimit": 15,
-      "tpmLimit": 100000,
+      "rpmLimit": 60,
+      "tpmLimit": 1900000,
+      "measuredPeak": {
+        "caller": "temporal-agent-runner",
+        "rpm": 26,
+        "tpm": 903888
+      },
       "budgets": {
         "daily": {
           "softUsd": 1,
@@ -342,8 +387,7 @@
       "onePassword": {
         "item": "temporal-deps-summary-llm-gateway",
         "field": "LLM_GATEWAY_API_KEY"
-      },
-      "cutoverBlocker": "Codex jobs reached 904k tokens in a minute, above this TPM limit"
+      }
     },
     {
       "name": "temporal-vuln-link-remediation",
@@ -351,9 +395,14 @@
       "owner": "jerred",
       "description": "Temporal repo worker: Codex fixes for vulnerabilities and dead links",
       "providers": ["openai"],
-      "models": ["gpt-6-luna", "gpt-6.1-sol", "gpt-6.2-sol"],
-      "rpmLimit": 30,
-      "tpmLimit": 150000,
+      "models": ["gpt-6-luna"],
+      "rpmLimit": 60,
+      "tpmLimit": 1900000,
+      "measuredPeak": {
+        "caller": "temporal-agent-runner",
+        "rpm": 26,
+        "tpm": 903888
+      },
       "budgets": {
         "daily": {
           "softUsd": 3,
@@ -367,18 +416,22 @@
       "onePassword": {
         "item": "temporal-vuln-link-remediation-llm-gateway",
         "field": "LLM_GATEWAY_API_KEY"
-      },
-      "cutoverBlocker": "Codex jobs reached 904k tokens in a minute, above this TPM limit"
+      }
     },
     {
       "name": "temporal-agent-task",
       "workload": "temporal-agent-task",
       "owner": "jerred",
       "description": "Temporal agent worker: scheduled and requested agent tasks",
-      "providers": ["openai", "anthropic"],
-      "models": ["gpt-6*", "claude-*"],
-      "rpmLimit": 30,
-      "tpmLimit": 200000,
+      "providers": ["openai"],
+      "models": ["gpt-*"],
+      "rpmLimit": 60,
+      "tpmLimit": 1900000,
+      "measuredPeak": {
+        "caller": "temporal-agent-runner",
+        "rpm": 26,
+        "tpm": 903888
+      },
       "budgets": {
         "daily": {
           "softUsd": 4,
@@ -392,18 +445,22 @@
       "onePassword": {
         "item": "temporal-agent-task-llm-gateway",
         "field": "LLM_GATEWAY_API_KEY"
-      },
-      "cutoverBlocker": "Codex jobs reached 904k tokens in a minute, above this TPM limit"
+      }
     },
     {
       "name": "scout-prod-text",
       "workload": "scout-prod-text",
       "owner": "jerred",
       "description": "Scout production: Explore, reports and coaching",
-      "providers": ["openai", "anthropic"],
-      "models": ["gpt-6*", "text-embedding-3-small", "claude-sonnet-5*"],
+      "providers": ["openai"],
+      "models": ["gpt-*"],
       "rpmLimit": 60,
-      "tpmLimit": 250000,
+      "tpmLimit": 600000,
+      "measuredPeak": {
+        "caller": "scout-prod",
+        "rpm": 9,
+        "tpm": 256801
+      },
       "budgets": {
         "daily": {
           "softUsd": 3,
@@ -417,8 +474,7 @@
       "onePassword": {
         "item": "scout-prod-text-llm-gateway",
         "field": "LLM_GATEWAY_API_KEY"
-      },
-      "cutoverBlocker": "257k tokens in a minute were measured once, above this TPM limit"
+      }
     },
     {
       "name": "scout-prod-voice",
@@ -426,9 +482,10 @@
       "owner": "jerred",
       "description": "Scout production: voice transcription and speech",
       "providers": ["openai"],
-      "models": ["gpt-4o-transcribe", "gpt-4o-mini-tts", "gpt-realtime-*"],
+      "models": ["gpt-4o-transcribe", "gpt-4o-mini-tts"],
       "rpmLimit": 30,
       "tpmLimit": 100000,
+      "measuredPeak": null,
       "budgets": {
         "daily": {
           "softUsd": 2,
@@ -449,10 +506,15 @@
       "workload": "scout-beta-text",
       "owner": "jerred",
       "description": "Scout beta: Explore, reports and coaching",
-      "providers": ["openai", "anthropic"],
-      "models": ["gpt-6*", "text-embedding-3-small", "claude-sonnet-5*"],
+      "providers": ["openai"],
+      "models": ["gpt-*"],
       "rpmLimit": 60,
-      "tpmLimit": 250000,
+      "tpmLimit": 500000,
+      "measuredPeak": {
+        "caller": "scout-beta",
+        "rpm": 7,
+        "tpm": 240342
+      },
       "budgets": {
         "daily": {
           "softUsd": 2,
@@ -474,9 +536,10 @@
       "owner": "jerred",
       "description": "Scout beta: voice transcription and speech",
       "providers": ["openai"],
-      "models": ["gpt-4o-transcribe", "gpt-4o-mini-tts", "gpt-realtime-*"],
+      "models": ["gpt-4o-transcribe", "gpt-4o-mini-tts"],
       "rpmLimit": 30,
       "tpmLimit": 100000,
+      "measuredPeak": null,
       "budgets": {
         "daily": {
           "softUsd": 1,
@@ -501,6 +564,11 @@
       "models": ["gpt-6-luna"],
       "rpmLimit": 60,
       "tpmLimit": 150000,
+      "measuredPeak": {
+        "caller": "media-api",
+        "rpm": 2,
+        "tpm": 1015
+      },
       "budgets": {
         "daily": {
           "softUsd": 1,
@@ -525,6 +593,7 @@
       "models": ["gpt-6-luna"],
       "rpmLimit": 60,
       "tpmLimit": 150000,
+      "measuredPeak": null,
       "budgets": {
         "daily": {
           "softUsd": 1,
@@ -546,9 +615,14 @@
       "owner": "jerred",
       "description": "The Storm: chat moderation, triage and replies",
       "providers": ["openai"],
-      "models": ["omni-moderation-latest", "gpt-6-luna", "gpt-6.1-sol"],
+      "models": ["omni-moderation-latest", "gpt-*"],
       "rpmLimit": 120,
       "tpmLimit": 150000,
+      "measuredPeak": {
+        "caller": "storm-brain",
+        "rpm": 19,
+        "tpm": 2153
+      },
       "budgets": {
         "daily": {
           "softUsd": 1,
@@ -571,13 +645,18 @@
       "description": "Streambot: voice assistant",
       "providers": ["openai"],
       "models": [
-        "gpt-realtime-*",
+        "gpt-realtime-2.1",
         "gpt-4o-transcribe",
         "gpt-4o-mini-tts",
         "gpt-6-luna"
       ],
       "rpmLimit": 30,
       "tpmLimit": 150000,
+      "measuredPeak": {
+        "caller": "streambot",
+        "rpm": 2,
+        "tpm": 539
+      },
       "budgets": {
         "daily": {
           "softUsd": 2,
@@ -599,9 +678,14 @@
       "owner": "jerred",
       "description": "Streambot: radio and TV curation",
       "providers": ["openai"],
-      "models": ["gpt-6-luna", "gpt-6.1-sol"],
+      "models": ["gpt-6-luna"],
       "rpmLimit": 20,
       "tpmLimit": 80000,
+      "measuredPeak": {
+        "caller": "streambot",
+        "rpm": 2,
+        "tpm": 539
+      },
       "budgets": {
         "daily": {
           "softUsd": 0.5,
@@ -623,14 +707,10 @@
       "owner": "jerred",
       "description": "TaskNotes server: voice note transcription and analysis",
       "providers": ["openai"],
-      "models": [
-        "gpt-4o-mini-transcribe",
-        "gpt-5.4-mini",
-        "gpt-6-luna",
-        "gpt-6.1-sol"
-      ],
+      "models": ["gpt-4o-mini-transcribe", "gpt-5.4-mini"],
       "rpmLimit": 30,
       "tpmLimit": 100000,
+      "measuredPeak": null,
       "budgets": {
         "daily": {
           "softUsd": 0.5,
@@ -652,9 +732,14 @@
       "owner": "jerred",
       "description": "Woodpecker release step: Codex release notes",
       "providers": ["openai"],
-      "models": ["gpt-5.6-luna", "gpt-6-luna", "gpt-6.1-sol"],
+      "models": ["gpt-5.6-luna"],
       "rpmLimit": 30,
-      "tpmLimit": 200000,
+      "tpmLimit": 1700000,
+      "measuredPeak": {
+        "caller": "ci-release-refiner",
+        "rpm": 14,
+        "tpm": 805703
+      },
       "budgets": {
         "daily": {
           "softUsd": 2,
@@ -668,8 +753,7 @@
       "onePassword": {
         "item": "ok5jtcwiepufovl727idznvbyq",
         "field": "LLM_GATEWAY_API_KEY"
-      },
-      "cutoverBlocker": "806k tokens in a minute were measured, above this TPM limit"
+      }
     },
     {
       "name": "hermes",
@@ -686,7 +770,12 @@
         "gemini-*"
       ],
       "rpmLimit": 60,
-      "tpmLimit": 250000,
+      "tpmLimit": 1600000,
+      "measuredPeak": {
+        "caller": "hermes",
+        "rpm": 22,
+        "tpm": 787651
+      },
       "budgets": {
         "daily": {
           "softUsd": 5,
@@ -700,8 +789,7 @@
       "onePassword": {
         "item": "hermes-llm-gateway",
         "field": "LLM_GATEWAY_API_KEY"
-      },
-      "cutoverBlocker": "788k tokens in a minute were measured, above this TPM limit"
+      }
     },
     {
       "name": "herdr-naming",
@@ -709,9 +797,14 @@
       "owner": "jerred",
       "description": "Herdr on every workstation: worktree names",
       "providers": ["openai"],
-      "models": ["gpt-6-luna", "gpt-5.6-luna"],
+      "models": ["gpt-6-luna"],
       "rpmLimit": 30,
       "tpmLimit": 50000,
+      "measuredPeak": {
+        "caller": "herdr-naming",
+        "rpm": 2,
+        "tpm": 2705
+      },
       "budgets": {
         "daily": {
           "softUsd": 0.25,
@@ -733,9 +826,14 @@
       "owner": "jerred",
       "description": "Monarch transaction categorizer, run locally",
       "providers": ["openai"],
-      "models": ["gpt-6-luna", "gpt-6.1-sol", "gpt-6.1-terra"],
+      "models": ["gpt-*"],
       "rpmLimit": 30,
       "tpmLimit": 100000,
+      "measuredPeak": {
+        "caller": "monarch",
+        "rpm": 1,
+        "tpm": 18
+      },
       "budgets": {
         "daily": {
           "softUsd": 0.5,
@@ -760,6 +858,7 @@
       "models": ["gpt-6*", "claude-sonnet-5*", "gemini-*"],
       "rpmLimit": 30,
       "tpmLimit": 150000,
+      "measuredPeak": null,
       "budgets": {
         "daily": {
           "softUsd": 2,
@@ -781,9 +880,10 @@
       "owner": "jerred",
       "description": "PR fleet controller, run locally",
       "providers": ["openai"],
-      "models": ["gpt-6-luna", "gpt-6.1-sol"],
+      "models": ["gpt-*"],
       "rpmLimit": 30,
       "tpmLimit": 100000,
+      "measuredPeak": null,
       "budgets": {
         "daily": {
           "softUsd": 1,
@@ -808,6 +908,11 @@
       "models": "all",
       "rpmLimit": 60,
       "tpmLimit": 300000,
+      "measuredPeak": {
+        "caller": "developer",
+        "rpm": 1,
+        "tpm": 30
+      },
       "budgets": {
         "daily": {
           "softUsd": 5,

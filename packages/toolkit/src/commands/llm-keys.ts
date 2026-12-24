@@ -39,7 +39,8 @@ Usage:
   toolkit llm keys reconcile --prune [--confirm <code>]
 
 plan only reads. reconcile creates and updates the declared keys and budgets.
-Keys and budgets that are not declared are listed and left alone.
+Keys and budgets that are not declared are listed and left alone, and so are
+declared keys that are blocked until a decision is made.
 
   --only <name>     Limit the command to one declared key. Shared budgets and
                     undeclared keys are then ignored.
@@ -100,6 +101,18 @@ function limitTo(
     sharedBudgets: [],
     keys: desired.keys.filter((key) => names.includes(key.name)),
   };
+}
+
+/** A full run skips blocked keys. Naming one is a request that must be refused. */
+function refuseBlocked(desired: VirtualKeysDesiredState): void {
+  const blocked = desired.keys.flatMap((key) =>
+    key.cutoverBlocker === undefined
+      ? []
+      : [`${key.name} is blocked. ${key.cutoverBlocker}`],
+  );
+  if (blocked.length > 0) {
+    throw new Error(`Nothing was changed. ${blocked.join("\n")}`);
+  }
 }
 
 function parseKeysArgs(args: readonly string[]) {
@@ -188,6 +201,7 @@ export async function handleKeys(
   const declared = deps.desired ?? VIRTUAL_KEYS_DESIRED_STATE;
   const limited = options.only.length > 0;
   const desired = limited ? limitTo(declared, options.only) : declared;
+  if (limited && options.action === "reconcile") refuseBlocked(desired);
   const admin = await connect(deps);
   const full = planVirtualKeys(desired, await readLiveVirtualKeys(admin));
   const plan = limited ? { ...full, ...NOTHING_UNDECLARED } : full;
@@ -200,10 +214,14 @@ export async function handleKeys(
     report(JSON.stringify(plan, null, 2));
     return;
   }
-  const text = formatVirtualKeysPlan(desired, plan, pruneTargets(plan));
+  const text = formatVirtualKeysPlan(plan, pruneTargets(plan));
   if (text !== "") report(text);
   if (!hasPendingChanges(plan)) {
-    report("The declared keys and budgets match the gateway.");
+    report(
+      plan.blocked.length > 0
+        ? "Everything that is not blocked matches the gateway."
+        : "The declared keys and budgets match the gateway.",
+    );
     return;
   }
   if (options.action === "plan") return;

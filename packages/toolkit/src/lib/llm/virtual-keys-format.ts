@@ -3,7 +3,6 @@ import type {
   SettingChange,
   VirtualKeysPlan,
 } from "@shepherdjerred/llm-policy/plan";
-import type { VirtualKeysDesiredState } from "@shepherdjerred/llm-policy/schema";
 import type { PruneTarget } from "./virtual-keys.ts";
 
 function setting(value: SettingChange["live"]): string {
@@ -29,7 +28,6 @@ function section(title: string, lines: readonly string[]): string[] {
 }
 
 export function formatVirtualKeysPlan(
-  desired: VirtualKeysDesiredState,
   plan: VirtualKeysPlan,
   undeclared: readonly PruneTarget[],
 ): string {
@@ -70,12 +68,8 @@ export function formatVirtualKeysPlan(
       undeclared.map((target) => `  ${target.label}`),
     ),
     ...section(
-      "Not ready for their workload",
-      desired.keys.flatMap((key) =>
-        key.cutoverBlocker === undefined
-          ? []
-          : [`  ${key.name}: ${key.cutoverBlocker}`],
-      ),
+      "Blocked, neither created nor changed",
+      plan.blocked.map((key) => `  ${key.name}: ${key.reason}`),
     ),
   ];
   return lines.join("\n").trimEnd();

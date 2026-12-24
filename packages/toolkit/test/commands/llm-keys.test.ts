@@ -31,6 +31,7 @@ const desired = VirtualKeysDesiredStateSchema.parse({
       models: ["gpt-6-luna"],
       rpmLimit: 30,
       tpmLimit: 1000,
+      measuredPeak: null,
       budgets: limits,
       onePassword: { item: "worker-llm-gateway", field: "KEY" },
     },
@@ -290,4 +291,25 @@ test.each([
   const run = setup();
   await failure(run, args);
   expect(run.calls).toEqual([]);
+});
+
+test("a blocked key is skipped, and refused when it is named", async () => {
+  const blocked = {
+    ...desired,
+    keys: desired.keys.map((key) => ({
+      ...key,
+      cutoverBlocker: "It needs a budget",
+    })),
+  };
+  const all = setup();
+  await handleKeys(["reconcile"], { ...all.deps, desired: blocked });
+  expect(all.writes()).toEqual(["PUT /shared-budgets", "PUT /shared-budgets"]);
+  expect(all.lines.join("\n")).toContain("worker: It needs a budget");
+
+  const named = setup();
+  const deps = { ...named.deps, desired: blocked };
+  expect(
+    await failure({ ...named, deps }, ["reconcile", "--only", "worker"]),
+  ).toContain("Nothing was changed. worker is blocked");
+  expect(named.calls).toEqual([]);
 });

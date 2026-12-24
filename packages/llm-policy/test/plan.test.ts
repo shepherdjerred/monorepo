@@ -23,6 +23,7 @@ const desired = VirtualKeysDesiredStateSchema.parse({
       models: ["gpt-6-luna", "claude-*"],
       rpmLimit: 30,
       tpmLimit: 1000,
+      measuredPeak: null,
       budgets: limits,
       onePassword: { item: "worker-llm-gateway", field: "KEY" },
     },
@@ -142,4 +143,20 @@ test("a revoked key does not hold its name", () => {
   });
   expect(plan.create).toHaveLength(1);
   expect(plan.undeclaredKeys).toEqual([]);
+});
+
+test.each([
+  ["missing", EMPTY, null],
+  ["changed", { ...matching, keys: [{ ...liveKey, rpm_limit: 1 }] }, "k1"],
+])("a blocked key that is %s is only reported", (_, live, id) => {
+  const blocked = {
+    ...desired,
+    sharedBudgets: [],
+    keys: [{ ...declared, cutoverBlocker: "needs a budget" }],
+  };
+  const plan = planVirtualKeys(blocked, { ...live, budgets: [] });
+  expect(plan.blocked).toEqual([
+    { name: "worker", reason: "needs a budget", id },
+  ]);
+  expect(hasPendingChanges(plan)).toBe(false);
 });
