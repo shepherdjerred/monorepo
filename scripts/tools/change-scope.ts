@@ -78,24 +78,35 @@ export async function changedFiles(
   return new Set(output.split("\0").filter((file) => file !== ""));
 }
 
+/**
+ * A file's text at `commit`, or undefined when it did not exist there. Any
+ * other failure to read it throws.
+ */
+export async function textAt(
+  repoRoot: string,
+  commit: string,
+  file: string,
+): Promise<string | undefined> {
+  const listed = await gitOutput(repoRoot, [
+    "ls-tree",
+    "--name-only",
+    commit,
+    "--",
+    file,
+  ]);
+  return listed.trim() === ""
+    ? undefined
+    : gitOutput(repoRoot, ["show", `${commit}:${file}`]);
+}
+
 /** The baseline committed at `base`, or undefined when `base` predates it. */
 export async function baselineAt(
   repoRoot: string,
   base: string,
   baselineFile: string,
 ): Promise<Baseline | undefined> {
-  const listed = await gitOutput(repoRoot, [
-    "ls-tree",
-    "--name-only",
-    base,
-    "--",
-    baselineFile,
-  ]);
-  if (listed.trim() === "") {
-    return undefined;
-  }
-  const text = await gitOutput(repoRoot, ["show", `${base}:${baselineFile}`]);
-  return parseBaseline(JSON.parse(text));
+  const text = await textAt(repoRoot, base, baselineFile);
+  return text === undefined ? undefined : parseBaseline(JSON.parse(text));
 }
 
 export type ChangeScopeOptions = {

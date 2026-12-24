@@ -12,7 +12,7 @@ import {
   LEGACY_REASON,
   judgeSnapshot,
   legacyFailures,
-  type Section,
+  type Recorded,
   type Snapshot,
 } from "./judge.ts";
 import {
@@ -328,17 +328,13 @@ function snapshotOf(path: string, entries: Iterable<string>): Snapshot {
   return new Map(sorted.length === 0 ? [] : [[path, sorted]]);
 }
 
-function legacySection(snapshot: Snapshot): Section {
-  const recorded = Object.fromEntries(
+function legacySection(snapshot: Snapshot): Recorded {
+  return Object.fromEntries(
     [...snapshot].map(([path, entries]) => [
       path,
       Object.fromEntries(entries.map((entry) => [entry, LEGACY_REASON])),
     ]),
   );
-  return {
-    recorded,
-    pinned: [...snapshot.values()].flat().length,
-  };
 }
 
 describe.each(CASES)("$collector.family ($path)", (fixture) => {
@@ -370,7 +366,7 @@ describe.each(CASES)("$collector.family ($path)", (fixture) => {
   });
 
   test("the seeded relaxation cannot be filed as legacy", () => {
-    const filed = legacySection(snapshotOf(path, seededEntries)).recorded;
+    const filed = legacySection(snapshotOf(path, seededEntries));
     expect(
       legacyFailures(filed, {}, (config, entry) =>
         config === path ? baseEntries.has(entry) : false,

@@ -38,11 +38,8 @@ export const FILE_LENGTH_KEY = "file-length";
 const countMap = z.record(z.string(), z.number().int().positive());
 const BaselineSchema = z.record(z.string(), countMap);
 export type Baseline = z.infer<typeof BaselineSchema>;
-/** Baseline keys `scripts/checks/config-suppressions` owns and checks. */
-const FOREIGN_KEYS = new Set([
-  "config-suppressions",
-  "config-suppressions-unreviewed",
-]);
+/** The baseline key `scripts/checks/config-suppressions` owns and checks. */
+const FOREIGN_KEY = "config-suppressions";
 
 function parseRaw(text: string): Record<string, unknown> {
   return z.record(z.string(), z.unknown()).parse(JSON.parse(text));
@@ -50,7 +47,7 @@ function parseRaw(text: string): Record<string, unknown> {
 
 function ownKeys(text: string): Record<string, unknown> {
   return Object.fromEntries(
-    Object.entries(parseRaw(text)).filter(([key]) => !FOREIGN_KEYS.has(key)),
+    Object.entries(parseRaw(text)).filter(([key]) => key !== FOREIGN_KEY),
   );
 }
 /** rule key -> file -> matching lines */
