@@ -4,6 +4,10 @@ import path from "node:path";
 import { z } from "zod";
 import { loadTestManifest, type TestStep } from "../ci/test-manifest-schema.ts";
 import { unrunTestFiles } from "../ci/test-manifest-coverage.ts";
+import {
+  typeTestViolations,
+  type TypecheckWorkspace,
+} from "./test-standards/type-test-inclusion.ts";
 
 const repositoryRoot = path.resolve(import.meta.dir, "..", "..");
 const sourceExtensions = /\.[cm]?[jt]sx?$/u;
@@ -190,11 +194,19 @@ async function main(): Promise<void> {
 
   const violations = await collectSourceViolations(existingFiles, activeRoots);
 
+  const typecheckWorkspaces: TypecheckWorkspace[] = [];
   for (const workspace of activeRoots) {
     const file = path.join(workspace, "package.json");
     const manifest = PackageManifestSchema.parse(await Bun.file(file).json());
     violations.push(...packageScriptViolations(file, manifest));
+    typecheckWorkspaces.push({
+      directory: workspace,
+      typecheck: manifest.scripts?.["typecheck"],
+    });
   }
+  violations.push(
+    ...typeTestViolations(repositoryRoot, existingFiles, typecheckWorkspaces),
+  );
 
   const manifest = await loadTestManifest(repositoryRoot);
   for (const workspace of manifest.workspaces) {
@@ -212,7 +224,7 @@ async function main(): Promise<void> {
     );
   }
   console.log(
-    "Vitest and Playwright Bun runtime standards passed; the CI manifest runs every test file.",
+    "Vitest and Playwright Bun runtime standards passed; the CI manifest runs every test file; every type test is type-checked.",
   );
 }
 
