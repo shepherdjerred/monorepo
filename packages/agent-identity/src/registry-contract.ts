@@ -1,10 +1,12 @@
 import { z } from "zod";
+import { PARSED_AGENT_TARGET_VARIANTS } from "./registry-fields.ts";
 import {
   AGENT_HERDR_RECORD_FIELDS,
   AGENT_PLAN_RECORD_FIELDS,
   AGENT_RUNTIME_RECORD_FIELDS,
   AgentEnvelopeSchema,
   AgentHarnessSchema,
+  AgentInitiatorSchema,
   AgentKeySchema,
   AgentKindSchema,
   AgentLinkInputSchema,
@@ -13,6 +15,7 @@ import {
   AgentStatusSchema,
   AgentUsageSummarySchema,
   HerdrPriorityLevelSchema,
+  HostVitalsSchema,
   MAX_PLAN_CONTENT_BYTES,
   RegisterAgentInputSchema,
   UpsertAgentLinksInputSchema,
@@ -197,6 +200,7 @@ export type VanishedTerminal = z.infer<typeof VanishedTerminalSchema>;
 export const HeartbeatBatchInputSchema = z.strictObject({
   entries: z.array(HeartbeatEntrySchema).max(500),
   vanishedTerminals: z.array(VanishedTerminalSchema).max(500).optional(),
+  hostVitals: HostVitalsSchema.optional(),
   source: z.string().trim().min(1).max(100).optional(),
   observedAt: z.iso.datetime({ offset: true }).optional(),
 });
@@ -218,6 +222,7 @@ export type EndAgentInput = z.infer<typeof EndAgentInputSchema>;
 
 export const ListAgentsInputSchema = z.strictObject({
   status: AgentStatusSchema.optional(),
+  initiator: AgentInitiatorSchema.optional(),
   machine: z.string().trim().min(1).max(200).optional(),
   harness: AgentHarnessSchema.optional(),
   activeOnly: z.boolean().optional(),
@@ -294,30 +299,10 @@ export type DiscoverAgentsOutput = z.infer<typeof DiscoverAgentsOutputSchema>;
 export const AgentByKeyInputSchema = z.strictObject({ key: AgentKeySchema });
 export type AgentByKeyInput = z.infer<typeof AgentByKeyInputSchema>;
 
-export const ParsedAgentTargetSchema = z.discriminatedUnion("kind", [
-  z.strictObject({ kind: z.literal("tracker_issue"), refId: z.string() }),
-  z.strictObject({ kind: z.literal("forum_post"), refId: z.string() }),
-  z.strictObject({ kind: z.literal("incident"), refId: z.string() }),
-  z.strictObject({
-    kind: z.literal("pr"),
-    refId: z.string(),
-    repo: z.string().nullable(),
-    prNumber: z.number().int().positive(),
-  }),
-  z.strictObject({
-    kind: z.literal("hc_address"),
-    hcAddress: z.string(),
-    coreId: z.string().nullable(),
-    terminalId: z.string().nullable(),
-  }),
-  z.strictObject({
-    kind: z.literal("worktree"),
-    hostname: z.string(),
-    path: z.string(),
-  }),
-  z.strictObject({ kind: z.literal("agent_key"), agentKey: AgentKeySchema }),
-  z.strictObject({ kind: z.literal("query"), query: z.string() }),
-]);
+export const ParsedAgentTargetSchema = z.discriminatedUnion(
+  "kind",
+  PARSED_AGENT_TARGET_VARIANTS,
+);
 export type ParsedAgentTarget = z.infer<typeof ParsedAgentTargetSchema>;
 
 export const ResolveTargetInputSchema = z.strictObject({

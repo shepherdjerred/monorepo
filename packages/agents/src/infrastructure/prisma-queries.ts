@@ -25,6 +25,7 @@ export async function listPrismaAgents(
   const limit = input.limit ?? 50;
   const where: Prisma.AgentWhereInput = {
     ...(input.status === undefined ? {} : { status: input.status }),
+    ...(input.initiator === undefined ? {} : { initiator: input.initiator }),
     ...(input.activeOnly === true
       ? { status: { in: [...LIVE_AGENT_STATUSES] } }
       : {}),
@@ -92,6 +93,10 @@ export async function listPrismaAgents(
   };
 }
 
+function eqInsensitiveRef(value: string) {
+  return { refId: { equals: value, mode: "insensitive" as const } };
+}
+
 async function fetchTargetRows(
   prisma: PrismaClient,
   parsed: ParsedAgentTarget,
@@ -120,33 +125,16 @@ async function fetchTargetRows(
     }
     case "pr": {
       const suffix = `#${String(parsed.prNumber)}`;
-      const candidates =
-        parsed.repo === null
-          ? [
-              { refId: { equals: suffix, mode: "insensitive" as const } },
-              {
-                refId: {
-                  equals: String(parsed.prNumber),
-                  mode: "insensitive" as const,
-                },
-              },
-              { refId: { endsWith: suffix, mode: "insensitive" as const } },
-            ]
-          : [
-              {
-                refId: {
-                  equals: `${parsed.repo}${suffix}`,
-                  mode: "insensitive" as const,
-                },
-              },
-              { refId: { equals: suffix, mode: "insensitive" as const } },
-              {
-                refId: {
-                  equals: String(parsed.prNumber),
-                  mode: "insensitive" as const,
-                },
-              },
-            ];
+      const candidates = [
+        ...(parsed.repo === null
+          ? []
+          : [eqInsensitiveRef(`${parsed.repo}${suffix}`)]),
+        eqInsensitiveRef(suffix),
+        eqInsensitiveRef(String(parsed.prNumber)),
+        ...(parsed.repo === null
+          ? [{ refId: { endsWith: suffix, mode: "insensitive" as const } }]
+          : []),
+      ];
       const links = await prisma.agentLink.findMany({
         where: { kind: "pr", OR: candidates },
         include: { agent: true },

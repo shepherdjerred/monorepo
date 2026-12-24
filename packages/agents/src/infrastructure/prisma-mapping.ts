@@ -21,7 +21,11 @@ import {
 import type { StoredPriorityRecord } from "#domain/priorities.ts";
 import { extractMaterialState, mergeAgentMetadata } from "#domain/snapshot.ts";
 import { isLiveAgentStatus } from "#domain/staleness.ts";
-import { buildInitialAgentFields } from "#infrastructure/agent-fields.ts";
+import {
+  buildInitialAgentFields,
+  updateHerdrScalars,
+  updateIdentityScalars,
+} from "#infrastructure/agent-fields.ts";
 import {
   Prisma,
   type Agent as PrismaAgentRow,
@@ -92,6 +96,7 @@ export function toAgentRecord(row: PrismaAgentRow): AgentRecord {
     key: row.key,
     kind: row.kind,
     name: row.name,
+    initiator: row.initiator,
     parentKey: row.parentKey,
     launchId: row.launchId,
     hostname: row.hostname,
@@ -248,45 +253,6 @@ export function buildCreateAgentData(options: {
     ...buildInitialAgentFields(options),
     firstMetadata: metadataJson,
     metadata: metadataJson,
-  };
-}
-
-function updateIdentityScalars(
-  existing: PrismaAgentRow,
-  meta: AgentEnvelope["metadata"],
-) {
-  return {
-    parentKey: meta.parentKey ?? existing.parentKey,
-    launchId: meta.launchId ?? existing.launchId,
-    hostname: meta.hostname ?? existing.hostname,
-    machineId: meta.machineId ?? existing.machineId,
-    platform: meta.platform ?? existing.platform,
-    harness: meta.harness ?? existing.harness,
-    harnessVersion: meta.harnessVersion ?? existing.harnessVersion,
-    executable: meta.executable ?? existing.executable,
-    model: meta.model ?? existing.model,
-    effort: meta.effort ?? existing.effort,
-    sessionId: meta.sessionId ?? existing.sessionId,
-    sessionFile: meta.sessionFile ?? existing.sessionFile,
-    sessionLink: meta.sessionLink ?? existing.sessionLink,
-    brimSessionId: meta.brimSessionId ?? existing.brimSessionId,
-    costProvenance: meta.costProvenance ?? existing.costProvenance,
-  };
-}
-
-function updateHerdrScalars(
-  existing: PrismaAgentRow,
-  meta: AgentEnvelope["metadata"],
-) {
-  return {
-    herdrCoreId: meta.herdrCoreId ?? existing.herdrCoreId,
-    hcTerminal: meta.hcTerminal ?? existing.hcTerminal,
-    hcAddress: meta.hcAddress ?? existing.hcAddress,
-    herdrSpace: meta.herdrSpace ?? existing.herdrSpace,
-    herdrSpaceName: meta.herdrSpaceName ?? existing.herdrSpaceName,
-    herdrTab: meta.herdrTab ?? existing.herdrTab,
-    herdrTabName: meta.herdrTabName ?? existing.herdrTabName,
-    herdrPane: meta.herdrPane ?? existing.herdrPane,
   };
 }
 

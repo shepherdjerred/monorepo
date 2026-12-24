@@ -16,6 +16,23 @@ export const AGENT_KINDS = ["human", "agent", "runner", "system"] as const;
 export const AgentKindSchema = z.enum(AGENT_KINDS);
 export type AgentKind = z.infer<typeof AgentKindSchema>;
 
+export const AGENT_INITIATORS = ["human", "machine"] as const;
+export const AgentInitiatorSchema = z.enum(AGENT_INITIATORS);
+export type AgentInitiator = z.infer<typeof AgentInitiatorSchema>;
+
+export const HostVitalsSchema = z.strictObject({
+  machineId: z.string().trim().min(1).max(200),
+  hostname: z.string().trim().min(1).max(200).optional(),
+  platform: z.string().trim().min(1).max(100).optional(),
+  cpuUtilPct: z.number().min(0).max(100),
+  cpuCores: z.number().int().positive().max(1024),
+  memoryUsedPct: z.number().min(0).max(100),
+  freeMemoryMb: z.number().int().nonnegative(),
+  onBattery: z.boolean().nullable().optional(),
+  observedAt: z.iso.datetime({ offset: true }),
+});
+export type HostVitals = z.infer<typeof HostVitalsSchema>;
+
 export const AGENT_STATUSES = [
   "active",
   "idle",
@@ -114,6 +131,7 @@ export type AgentUsageSummary = z.infer<typeof AgentUsageSummarySchema>;
 
 /** Shared runtime, host, and session columns on persisted `AgentRecord` payloads. */
 export const AGENT_RUNTIME_RECORD_FIELDS = {
+  initiator: AgentInitiatorSchema.default("human"),
   parentKey: z.string().nullable(),
   launchId: z.string().nullable(),
   hostname: z.string().nullable(),
@@ -191,6 +209,9 @@ export const AgentMetadataSchema = z.strictObject({
   herdrTask: z.string().min(1).optional(),
   herdrPinned: z.boolean().optional(),
   herdrStatusOverride: z.string().min(1).optional(),
+  herdrInitiator: AgentInitiatorSchema.optional(),
+  herdrOriginInitiator: AgentInitiatorSchema.optional(),
+  herdrIssue: metadataText(64),
   parentKey: metadataText(500),
   plan: metadataText(2000),
   brimSessionId: metadataText(500),

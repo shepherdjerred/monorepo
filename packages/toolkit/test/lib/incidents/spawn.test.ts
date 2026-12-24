@@ -210,6 +210,8 @@ test("spawnRequest sets explicit branch, capped title, sendMessage, and optional
       machine: null,
       tab: "INC-7 commander",
       sendMessage: true,
+      initiator: "machine",
+      labels: { "agent.source": "incident" },
     });
 
     expect(

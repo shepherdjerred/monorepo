@@ -1,8 +1,12 @@
 // Shared CLI entrypoint and JSONL event helpers for detached Herdr workers
 // (`herdr-new-worktree` and `herdr-takeover`).
 import { appendFile, mkdir, readFile } from "node:fs/promises";
-import { homedir, userInfo } from "node:os";
 import path from "node:path";
+import {
+  buildHeadlessSpaceArgs,
+  parseWorkerCliArgs,
+  readWindowsDpapiSecret,
+} from "./herdr-worker-cli-args.ts";
 
 export type WorkerOutcomeRecord = {
   ok: boolean;
@@ -50,46 +54,45 @@ export async function recordWorkerEvent(
   }
 }
 
+export type WorkerRunOptions = {
+  readonly json: boolean;
+};
+
 export type WorkerCliConfig = {
   readonly argv: readonly string[];
   readonly binaryName: string;
   readonly dialogLabel: string;
   readonly requestVariable: string;
   readonly eventsPath: string;
+  readonly env?: Readonly<Record<string, string | undefined>>;
   readonly onStatus: () => Promise<number>;
-  readonly onRun: (requestJson: string) => Promise<number>;
+  readonly onRun: (
+    requestJson: string,
+    options: WorkerRunOptions,
+  ) => Promise<number>;
 };
 
 export async function dispatchWorkerCli(
   config: WorkerCliConfig,
 ): Promise<number> {
-  const [first] = config.argv;
-  if (first === "--status" && config.argv.length === 1) {
-    return config.onStatus();
-  }
-  const envPayload =
-    first === "--request-env" && config.argv.length === 1
-      ? Bun.env[config.requestVariable]
-      : undefined;
-  if (envPayload !== undefined) {
-    return config.onRun(envPayload);
-  }
-  if (
-    first === undefined ||
-    first === "--help" ||
-    first === "--request-env" ||
-    config.argv.length !== 1
-  ) {
-    console.error(
-      `Usage: ${config.binaryName} '<request json>' | --request-env | --status\nStarted by the Herdr ${config.dialogLabel} dialog (--request-env reads ${config.requestVariable}); results go to ${config.eventsPath}`,
+  const action = parseWorkerCliArgs({
+    argv: config.argv,
+    requestVariable: config.requestVariable,
+    env: config.env ?? Bun.env,
+  });
+  if (action.kind === "status") return config.onStatus();
+  if (action.kind === "run")
+    return config.onRun(action.payload, { json: action.json });
+  if (action.kind === "missing_env_json") {
+    process.stdout.write(
+      `${JSON.stringify({ ok: false, error: action.error })}\n`,
     );
     return 2;
   }
-  return config.onRun(first);
-}
-
-function sanitizeSegment(segment: string): string {
-  return segment.trim().replaceAll(/[^\w.-]/g, "_");
+  console.error(
+    `Usage: ${config.binaryName} '<request json>' | --request-env [--json] | --status\nStarted by the Herdr ${config.dialogLabel} dialog (--request-env reads ${config.requestVariable}); results go to ${config.eventsPath}`,
+  );
+  return 2;
 }
 
 export function firstErrorLine(text: string, fallback: string): string {
@@ -102,69 +105,6 @@ export function errnoCode(error: unknown): string | null {
     return null;
   }
   return typeof error.code === "string" ? error.code : null;
-}
-
-async function readWindowsDpapiSecret(service: string): Promise<string | null> {
-  const localAppData = Bun.env["LOCALAPPDATA"];
-  const base =
-    localAppData === undefined || localAppData === ""
-      ? path.join(homedir(), "AppData", "Local")
-      : localAppData;
-  const envUser = Bun.env["USERNAME"];
-  const account =
-    envUser === undefined || envUser === "" ? userInfo().username : envUser;
-  const filePath = path.join(
-    base,
-    "toolkit",
-    "secrets",
-    sanitizeSegment(service),
-    `${sanitizeSegment(account)}.dpapi`,
-  );
-  let rawEncoded: string;
-  try {
-    rawEncoded = await readFile(filePath, "utf8");
-  } catch (error) {
-    if (errnoCode(error) === "ENOENT") return null;
-    throw error;
-  }
-  const encoded = rawEncoded.trim();
-  if (encoded === "") return null;
-  const script =
-    "Add-Type -AssemblyName System.Security; " +
-    "$utf8 = [System.Text.UTF8Encoding]::new($false); " +
-    "[Console]::InputEncoding = $utf8; [Console]::OutputEncoding = $utf8; " +
-    "$raw = [Convert]::FromBase64String([Console]::In.ReadToEnd().Trim()); " +
-    "$dec = [System.Security.Cryptography.ProtectedData]::Unprotect($raw, $null, [System.Security.Cryptography.DataProtectionScope]::CurrentUser); " +
-    "[Console]::Out.Write($utf8.GetString($dec))";
-  const child = Bun.spawn(
-    [
-      "powershell.exe",
-      "-NoProfile",
-      "-NonInteractive",
-      "-ExecutionPolicy",
-      "Bypass",
-      "-Command",
-      script,
-    ],
-    {
-      stdin: new TextEncoder().encode(encoded),
-      stdout: "pipe",
-      stderr: "pipe",
-      windowsHide: true,
-    },
-  );
-  const [stdout, stderr, code] = await Promise.all([
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-    child.exited,
-  ]);
-  if (code !== 0) {
-    throw new Error(
-      `Windows DPAPI: ${firstErrorLine(stderr, "failed to decrypt workstation secret")}`,
-    );
-  }
-  const value = stdout.trim();
-  return value === "" ? null : value;
 }
 
 /**
@@ -344,43 +284,15 @@ export async function reportWorkerOutcome(
 export const HEADLESS_SPACE_ERROR =
   /no Herdr window|Connection refused|ENOENT|connect.*herdr-app\.sock/i;
 
-function nonEmptyStrings(value: unknown): string[] | null {
-  if (!Array.isArray(value) || value.length === 0) return null;
-  const out: string[] = [];
-  for (const item of value) {
-    if (typeof item !== "string") return null;
-    out.push(item);
-  }
-  return out;
-}
-
 /**
  * Build `hc run` arguments for headless agent launches when `herdr-app` has no
  * GUI window or socket. Returns null for non-agent spaces (`argv` absent).
  */
 export function headlessSpaceArgs(
   args: Record<string, unknown>,
+  labels?: Readonly<Record<string, string>>,
 ): string[] | null {
-  const { folder, machine, name, argv, task } = args;
-  if (typeof folder !== "string" || folder === "") return null;
-  const command = nonEmptyStrings(argv);
-  if (command === null) return null;
-  return [
-    "run",
-    "--bg",
-    "--json",
-    "--no-parent",
-    "--outlive-parent",
-    "--cwd",
-    folder,
-    ...(typeof machine === "string" && machine !== "" ? ["--on", machine] : []),
-    ...(typeof name === "string" && name !== ""
-      ? ["--label", `agent.task=${name}`]
-      : []),
-    "--",
-    ...command,
-    ...(typeof task === "string" ? [task] : []),
-  ];
+  return buildHeadlessSpaceArgs(args, labels);
 }
 
 export function fields(value: unknown, what: string): Map<string, unknown> {
@@ -423,44 +335,4 @@ export async function resolveNamingKey(
   const fallback = rawFallback.trim();
   if (fallback === "") throw new Error("1Password: empty naming key");
   return fallback;
-}
-
-export type WorktreeChoice = {
-  readonly mode: string | null;
-  readonly model: string | null;
-  readonly effort: string | null;
-};
-
-const RETRY_ID_PATTERN = /^[\w-]{1,80}$/;
-
-function optionalFieldText(value: unknown, field: string): string | null {
-  if (value === undefined || value === null) return null;
-  if (typeof value !== "string" || value.length === 0)
-    throw new TypeError(`Request ${field} must be a non-empty string.`);
-  return value;
-}
-
-export function optionalWorktreeChoice(
-  value: unknown,
-): WorktreeChoice | undefined {
-  if (value === undefined || value === null) return undefined;
-  if (typeof value !== "object" || Array.isArray(value))
-    throw new TypeError("Request choice must be a JSON object.");
-  const c = new Map<string, unknown>(Object.entries(value));
-  return {
-    mode: optionalFieldText(c.get("mode"), "choice.mode"),
-    model: optionalFieldText(c.get("model"), "choice.model"),
-    effort: optionalFieldText(c.get("effort"), "choice.effort"),
-  };
-}
-
-export function optionalWorktreeRetryId(value: unknown): string | undefined {
-  if (value === undefined || value === null) return undefined;
-  if (
-    typeof value !== "string" ||
-    value.length === 0 ||
-    !RETRY_ID_PATTERN.test(value)
-  )
-    throw new TypeError("Request retryId must be a safe identifier.");
-  return value;
 }

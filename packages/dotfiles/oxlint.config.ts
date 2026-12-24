@@ -5,11 +5,14 @@ export default recommended({
   extraIgnores: [
     "!private_dot_config/herdr-app/mods/my-agents/quota.js",
     "!private_dot_config/herdr-app/mods/my-agents/fleet-graph.js",
+    "!private_dot_config/herdr-app/mods/my-agents/initiator.js",
     "!private_dot_config/herdr-app/mods/my-agents/machines.js",
     "!private_dot_config/herdr-app/mods/my-graph/cards.js",
     "!private_dot_config/herdr-app/mods/my-graph/graph.js",
     "!private_dot_config/herdr-app/mods/my-graph/main.js",
     "!private_dot_config/herdr-app/mods/my-menu/graph-actions.js",
+    "!private_dot_config/herdr-app/mods/my-menu/initiator.js",
+    "!private_dot_config/herdr-app/mods/my-spaces/initiator.js",
     "!private_dot_config/herdr-app/mods/my-status/quota-card.js",
   ],
   overrides: [
@@ -52,11 +55,14 @@ export default recommended({
       files: [
         "private_dot_config/herdr-app/mods/my-agents/quota.js",
         "private_dot_config/herdr-app/mods/my-agents/fleet-graph.js",
+        "private_dot_config/herdr-app/mods/my-agents/initiator.js",
         "private_dot_config/herdr-app/mods/my-agents/machines.js",
         "private_dot_config/herdr-app/mods/my-graph/cards.js",
         "private_dot_config/herdr-app/mods/my-graph/graph.js",
         "private_dot_config/herdr-app/mods/my-graph/main.js",
         "private_dot_config/herdr-app/mods/my-menu/graph-actions.js",
+        "private_dot_config/herdr-app/mods/my-menu/initiator.js",
+        "private_dot_config/herdr-app/mods/my-spaces/initiator.js",
         "private_dot_config/herdr-app/mods/my-status/quota-card.js",
       ],
       rules: {

@@ -3,12 +3,17 @@
 // the worktree on the space's machine, and open a space whose agent starts
 // with that message. The dialog only gathers choices; this owns the slow parts.
 
+import { fields } from "./herdr_worker_cli.ts";
+import type { WorktreeChoice } from "./herdr-worker-cli-args.ts";
 import {
-  fields,
-  optionalWorktreeChoice,
-  optionalWorktreeRetryId,
-  type WorktreeChoice,
-} from "./herdr_worker_cli.ts";
+  nullableStrings,
+  nullableText,
+  parseWorktreeRequestOptions,
+  requireStrings,
+  requireText,
+  terminalLabels,
+  type Initiator,
+} from "./herdr_new_worktree_labels.ts";
 import { codexPlan, prepareFirstMessage } from "./herdr_new_worktree_prompt.ts";
 import {
   startMacBackground,
@@ -57,6 +62,10 @@ export type Request = {
   readonly sendMessage: boolean;
   /** Existing failed run id to replace in place when retrying. */
   readonly retryId?: string;
+  /** Who initiated this launch: a human or an automated machine/agent. Defaults to "human". */
+  readonly initiator?: Initiator;
+  /** Additional `hc` terminal labels applied when the space/agent starts. */
+  readonly labels?: Readonly<Record<string, string>>;
 };
 
 export type Launcher = "wrapper" | "profile";
@@ -87,7 +96,10 @@ export type Runtime = {
     branch: string,
   ) => Promise<{ branch: string; path: string; dedupe: Dedupe }>;
   /** `herdr-app do space.new <json>`; resolves to the new terminal's address. */
-  readonly newSpace: (args: Record<string, unknown>) => Promise<string>;
+  readonly newSpace: (
+    args: Record<string, unknown>,
+    labels?: Readonly<Record<string, string>>,
+  ) => Promise<string>;
   /** An `hc` call, for agents whose first message is typed in. */
   readonly hc: (args: string[]) => Promise<ExecResult>;
   readonly sleep: (ms: number) => Promise<void>;
@@ -206,56 +218,6 @@ export type Outcome = {
 
 export type Dedupe = "started" | "skipped";
 
-function text(value: unknown, field: string): string {
-  if (typeof value !== "string" || value.length === 0)
-    throw new TypeError(`Request ${field} must be a non-empty string.`);
-  return value;
-}
-
-function nullableText(value: unknown, field: string): string | null {
-  return value === null ? null : text(value, field);
-}
-
-function nullableStrings(value: unknown, field: string): string[] | null {
-  return value === null || value === undefined ? null : strings(value, field);
-}
-
-function strings(value: unknown, field: string): string[] {
-  if (!Array.isArray(value))
-    throw new TypeError(`Request ${field} must be a string array.`);
-  return value.map((item: unknown) => {
-    if (typeof item !== "string")
-      throw new TypeError(`Request ${field} must be a string array.`);
-    return item;
-  });
-}
-
-function optionalEnvMap(
-  value: unknown,
-  field: string,
-): Record<string, string> | undefined {
-  if (value === undefined || value === null) return undefined;
-  const out: Record<string, string> = {};
-  for (const [k, v] of fields(value, `Request ${field}`)) {
-    if (typeof v !== "string" || v.length === 0 || k.trim() === "")
-      throw new TypeError(`Request ${field} must map non-empty strings.`);
-    out[k] = v;
-  }
-  return Object.keys(out).length > 0 ? out : undefined;
-}
-
-function parseMessage(
-  r: Map<string, unknown>,
-  branch: string | undefined,
-  sendMessage: boolean,
-): string {
-  if (branch !== undefined && !sendMessage) return "";
-  const message = text(r.get("message"), "message").trim();
-  if (message === "")
-    throw new TypeError("Request message must be a non-empty string.");
-  return message;
-}
-
 /** The dialog's request, checked: a malformed one is a broken contract. */
 export function parseRequest(json: string): Request {
   const r = fields(JSON.parse(json), "Request");
@@ -265,40 +227,17 @@ export function parseRequest(json: string): Request {
   const launcher = r.get("launcher");
   if (launcher !== "wrapper" && launcher !== "profile")
     throw new TypeError('Request launcher must be "wrapper" or "profile".');
-  const rawSend = r.get("sendMessage");
-  if (rawSend !== undefined && typeof rawSend !== "boolean")
-    throw new TypeError("Request sendMessage must be a boolean.");
-  const rawBranch = r.get("branch");
-  const branch =
-    rawBranch === undefined ? undefined : text(rawBranch, "branch");
-  const rawTitle = r.get("title");
-  const title =
-    rawTitle === undefined || rawTitle === null
-      ? undefined
-      : text(rawTitle, "title");
-  const agentEnv = optionalEnvMap(r.get("agentEnv"), "agentEnv");
-  const choice = optionalWorktreeChoice(r.get("choice"));
-  const retryId = optionalWorktreeRetryId(r.get("retryId"));
-  const sendMessage = rawSend ?? branch === undefined;
-  const message = parseMessage(r, branch, sendMessage);
   return {
-    message,
-    ...(branch === undefined ? {} : { branch }),
-    ...(title === undefined ? {} : { title }),
+    ...parseWorktreeRequestOptions(r),
     provider: nullableText(r.get("provider"), "provider"),
     machine: nullableText(r.get("machine"), "machine"),
-    repoMain: text(r.get("repoMain"), "repoMain"),
-    repoTop: text(r.get("repoTop"), "repoTop"),
-    root: text(r.get("root"), "root"),
-    agentArgs: strings(r.get("agentArgs"), "agentArgs"),
-    ...(agentEnv === undefined ? {} : { agentEnv }),
-    ...(choice === undefined ? {} : { choice }),
+    repoMain: requireText(r.get("repoMain"), "repoMain"),
+    repoTop: requireText(r.get("repoTop"), "repoTop"),
+    root: requireText(r.get("root"), "root"),
+    agentArgs: requireStrings(r.get("agentArgs"), "agentArgs"),
     safe,
     launcher,
     argv: nullableStrings(r.get("argv"), "argv"),
-    tab: r.get("tab") === undefined ? null : nullableText(r.get("tab"), "tab"),
-    sendMessage,
-    ...(retryId === undefined ? {} : { retryId }),
   };
 }
 
@@ -387,12 +326,14 @@ function firstLine(result: ExecResult, fallback: string): string {
   return line === "" ? fallback : line;
 }
 
-async function labelTask(
+async function applyLabels(
   runtime: Runtime,
   address: string,
-  title: string,
+  labels: Readonly<Record<string, string>>,
 ): Promise<string | null> {
-  const result = await runtime.hc(["label", address, `agent.task=${title}`]);
+  const pairs = Object.entries(labels).map(([k, v]) => `${k}=${v}`);
+  if (pairs.length === 0) return null;
+  const result = await runtime.hc(["label", address, ...pairs]);
   return result.code === 0 ? null : firstLine(result, "hc label failed");
 }
 
@@ -478,8 +419,9 @@ export async function createWorktree(
   );
   await report("space", named.title, branch, path);
   const { argv, task, typed } = launch(request, { branch, title: named.title });
+  const labels = terminalLabels(request, named.title, argv !== null);
   // Nesting follows the checkout folder. Omitting tab uses Herdr's default.
-  const terminal = await runtime.newSpace({
+  const spaceArgs: Record<string, unknown> = {
     folder: path,
     machine: machine ?? "",
     focus: false,
@@ -487,7 +429,11 @@ export async function createWorktree(
     ...(request.tab === null ? {} : { tab: request.tab }),
     ...(argv === null ? {} : { argv }),
     ...(task === null ? {} : { task }),
-  });
+  };
+  const terminal =
+    Object.keys(labels).length > 0
+      ? await runtime.newSpace(spaceArgs, labels)
+      : await runtime.newSpace(spaceArgs);
   await persistWorktreeRecord({
     recordWorktree: runtime.recordWorktree,
     hostname: runtime.hostname,
@@ -502,17 +448,14 @@ export async function createWorktree(
     machine === null || terminal.includes("/")
       ? terminal
       : `${machine}/${terminal}`;
-  const labelError =
-    argv === null || named.title === null
-      ? null
-      : await labelTask(runtime, address, named.title);
+  const labelError = await applyLabels(runtime, address, labels);
   if (typed || codexPlan(request)) {
     await report("message", named.title, branch, path);
     await prepareFirstMessage(runtime, address, request);
   }
   if (labelError !== null)
     throw new Error(
-      `The space is ready, but its task label was not set: ${labelError}`,
+      `The space is ready, but its labels were not set: ${labelError}`,
     );
   return {
     branch,

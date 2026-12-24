@@ -14,6 +14,7 @@ export function makeMockAgentRecord(
     key: "claude-code:sess-1",
     kind: "agent",
     name: "claude-code",
+    initiator: "human",
     parentKey: null,
     launchId: null,
     hostname: null,

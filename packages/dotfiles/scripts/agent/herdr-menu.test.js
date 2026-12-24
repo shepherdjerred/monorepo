@@ -1,32 +1,52 @@
 import { expect, test, vi } from "vitest";
 import Menu from "../../private_dot_config/herdr-app/mods/my-menu/main.js";
 
-const { labels, overlay, props, sharedStore, runFn, execFn, element } =
-  vi.hoisted(() => {
-    const labels = [];
-    const sharedStore = new Map();
-    // Capture the labels emitted by the menu's native element builder.
-    const element = () =>
-      new Proxy(
-        {},
-        {
-          get: (_target, method, view) => (value) => {
-            if (method === "child" && typeof value === "string")
-              labels.push(value);
-            return view;
-          },
+const {
+  labels,
+  overlay,
+  closeOverlayFn,
+  props,
+  sharedStore,
+  runFn,
+  execFn,
+  hcFn,
+  notifyFn,
+  terminalList,
+  element,
+} = vi.hoisted(() => {
+  const labels = [];
+  const sharedStore = new Map();
+  const terminalList = {
+    value: [
+      { address: "mac/t1", state: "live", status: "working", argv: ["codex"] },
+    ],
+  };
+  // Capture the labels emitted by the menu's native element builder.
+  const element = () =>
+    new Proxy(
+      {},
+      {
+        get: (_target, method, view) => (value) => {
+          if (method === "child" && typeof value === "string")
+            labels.push(value);
+          return view;
         },
-      );
-    return {
-      labels,
-      overlay: vi.fn(),
-      props: vi.fn(),
-      sharedStore,
-      runFn: vi.fn(),
-      execFn: vi.fn(() => Promise.resolve({ code: 0, stdout: "", stderr: "" })),
-      element,
-    };
-  });
+      },
+    );
+  return {
+    labels,
+    overlay: vi.fn(),
+    closeOverlayFn: vi.fn(),
+    props: vi.fn(),
+    sharedStore,
+    runFn: vi.fn(),
+    execFn: vi.fn(() => Promise.resolve({ code: 0, stdout: "", stderr: "" })),
+    hcFn: vi.fn(() => Promise.resolve({ code: 0, stdout: "", stderr: "" })),
+    notifyFn: vi.fn(),
+    terminalList,
+    element,
+  };
+});
 
 vi.mock("gpui-kit", () => ({ View: class {}, div: element, svg: element }));
 vi.mock("gpui-base", () => ({ v_flex: element, h_flex: element }));
@@ -35,9 +55,7 @@ vi.mock("herdr", () => ({
   theme: () => ({}),
   keys: () => [],
   spaces: () => [],
-  terminals: () => [
-    { address: "mac/t1", state: "live", status: "working", argv: ["codex"] },
-  ],
+  terminals: () => terminalList.value,
   panes: () => [{ pane: "p1", terminal: "mac/t1", status: "working" }],
   machines: () => [{ name: null }, { name: "mac" }],
   agents: () => [],
@@ -45,8 +63,10 @@ vi.mock("herdr", () => ({
   setShared: (k, v) => sharedStore.set(k, v),
   run: runFn,
   exec: execFn,
+  hc: hcFn,
+  notify: notifyFn,
   window: () => ({ platform: "macos" }),
-  closeOverlay: vi.fn(),
+  closeOverlay: closeOverlayFn,
   openOverlay: overlay,
 }));
 
@@ -135,4 +155,51 @@ test("agent menu offers Open in Hub, Open Graph panel, and top linked ref from f
     "https://hub.tailnet-1a49.ts.net/agents/codex%3Aabc",
   ]);
   sharedStore.clear();
+});
+
+test("machine-initiated terminal menu offers Take over (mark human) and labels it human", () => {
+  const original = terminalList.value;
+  try {
+    // Human/unlabeled terminal does not show the item.
+    props.mockReturnValue({
+      tab: "agent",
+      target: { address },
+      overlay: "ov1",
+    });
+    labels.length = 0;
+    new Menu().render();
+    expect(labels).not.toContain("Take over (mark human)");
+
+    // Machine-initiated terminal shows the item and runs hc label + closeOverlay.
+    terminalList.value = [
+      {
+        address: "mac/t1",
+        state: "live",
+        status: "working",
+        argv: ["codex"],
+        labels: { "agent.initiator": "machine" },
+      },
+    ];
+    props.mockReturnValue({
+      tab: "agent",
+      target: { address },
+      overlay: "ov2",
+    });
+    labels.length = 0;
+    const menu = new Menu();
+    menu.render();
+    expect(labels).toContain("Take over (mark human)");
+
+    hcFn.mockClear();
+    closeOverlayFn.mockClear();
+    menu.choose(["Take over (mark human)", "agent.mark_human", { address }]);
+    expect(closeOverlayFn).toHaveBeenCalledWith("ov2");
+    expect(hcFn).toHaveBeenCalledWith([
+      "label",
+      address,
+      "agent.initiator=human",
+    ]);
+  } finally {
+    terminalList.value = original;
+  }
 });

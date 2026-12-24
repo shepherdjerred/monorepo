@@ -25,6 +25,8 @@ export type SpawnRequest = {
   readonly argv: readonly string[] | null;
   readonly tab: string | null;
   readonly sendMessage: boolean;
+  readonly initiator?: "human" | "machine" | undefined;
+  readonly labels?: Readonly<Record<string, string>> | undefined;
 };
 
 export type RepoLocation = {
@@ -252,6 +254,8 @@ export function spawnRequest(
     argv: null,
     tab: `${incident.identifier} commander`,
     sendMessage: true,
+    initiator: "machine",
+    labels: { "agent.source": "incident" },
   };
 }
 

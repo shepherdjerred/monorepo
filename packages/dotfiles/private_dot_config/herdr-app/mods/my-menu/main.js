@@ -179,6 +179,8 @@ const takeoverItems = (targetProps) => [
     : []),
 ];
 
+import { markAgentHuman, markHumanItems, menuIcon } from "./initiator.js";
+
 function agentName(term) {
   return (
     term?.labels?.["herdr.agent-name"] ||
@@ -231,6 +233,7 @@ function items(p, git) {
         ...(isAgent
           ? takeoverItems({ terminal: term.address, pane: tg.pane })
           : []),
+        ...markHumanItems(term?.address, all),
         ...(term
           ? [
               toProgram
@@ -341,6 +344,7 @@ function items(p, git) {
           tab: tg.tab,
           space: tg.space,
         }),
+        ...markHumanItems(tg.address, terminals()),
         ...(tg.tab
           ? [["Rename tab", "tab.rename", { id: tg.tab }]]
           : [["Rename agent", "agent.rename", { address: tg.address }]]),
@@ -410,6 +414,7 @@ function items(p, git) {
               ["Peek", "terminal.peek", { terminal: tg.address }],
               ["Keep as tab", "terminal.keep", { terminal: tg.address }],
             ]),
+        ...markHumanItems(tg.address, terminals()),
         ...(pane?.tab
           ? [["Rename tab", "tab.rename", { id: pane.tab }]]
           : [["Rename agent", "agent.rename", { address: tg.address }]]),
@@ -427,36 +432,6 @@ function items(p, git) {
         ["Theme: atom one dark", "app.theme", { name: "atom-one-dark" }],
       ];
   }
-}
-
-function menuIcon(command, args) {
-  if (command === "open.graph") return "mods/my-graph/graph.svg";
-  if (command === "open.url") return "mods/workspace-chrome/file-text.svg";
-  if (command === "takeover") return "mods/my-takeover/takeover.svg";
-  if (command === "migrate") return "mods/workspace-chrome/server.svg";
-  if (command === "priority") return "mods/my-agents/flag.svg";
-  if (command === "status") return "mods/workspace-chrome/circle-check.svg";
-  if (command === "terminal.pin")
-    return `mods/workspace-chrome/${args?.pinned === false ? "pin-off" : "pin"}.svg`;
-  const name =
-    command.endsWith(".close") || command === "terminal.kill"
-      ? "x"
-      : command.endsWith(".rename")
-        ? "square-pen"
-        : command.endsWith(".new") || command === "terminal.keep"
-          ? "plus"
-          : command === "worktree"
-            ? "git-branch"
-            : command === "app.help"
-              ? "terminal"
-              : command === "app.theme"
-                ? "settings"
-                : command === "pane.split"
-                  ? "panel-right"
-                  : command === "pane.zoom"
-                    ? "square"
-                    : "terminal";
-  return `mods/workspace-chrome/${name}.svg`;
 }
 
 const isCloseCmd = (cmd) => cmd.endsWith(".close") || cmd === "terminal.kill";
@@ -610,7 +585,9 @@ export default class Menu extends View {
       return;
     }
     closeOverlay(p?.overlay);
-    if (it[1] === "open.url") {
+    if (it[1] === "agent.mark_human") {
+      markAgentHuman(it[2]?.address, hc, notify);
+    } else if (it[1] === "open.url") {
       openMenuUrl(it[2]?.url, exec, window?.()?.platform);
     } else if (it[1] === "open.graph") {
       if (it[2]?.pane) run("pane.focus", { pane: it[2].pane });

@@ -12,6 +12,7 @@ import {
   agentDaemonLaunchAgent,
   runAgentDaemonOnce,
 } from "#lib/agent/daemon.ts";
+import { buildHeartbeatEntry } from "#lib/agent/daemon-entry.ts";
 import {
   HerdrClient,
   type HerdrLocation,
@@ -289,6 +290,7 @@ test("retires a registered local agent only when its terminal is confirmed as a 
     hostname: "karpathy.local",
     machineId: "karpathy",
     gitProbe: null,
+    sampleVitals: null,
     herdr,
     client: {
       heartbeatBatch: async (input: HeartbeatBatchInput) => {
@@ -825,5 +827,205 @@ describe("Antigravity usage/*.json identity unification", () => {
       (e) => e.agent.metadata?.hcTerminal === "t18v",
     );
     expect(mismatched?.agent.key).toBe("antigravity:macbook-t18v");
+  });
+});
+
+describe("daemon hostVitals and agent label propagation", () => {
+  test("propagates herdrInitiator, herdrOriginInitiator, herdrIssue, auto-links tracker_issue, and sends hostVitals", async () => {
+    const home = await mkdtemp(path.join(os.tmpdir(), "agent-daemon-vitals-"));
+    tempDirs.push(home);
+    const paths = defaultAgentReporterPaths(home);
+    const { batches, heartbeatBatch } = makeBatchRecorder();
+    const vitals = {
+      machineId: "karpathy",
+      hostname: "karpathy.local",
+      platform: "linux",
+      cpuUtilPct: 32.5,
+      cpuCores: 16,
+      memoryUsedPct: 48.2,
+      freeMemoryMb: 16_384,
+      onBattery: null,
+      observedAt: "2026-12-22T12:00:00.000Z",
+    };
+
+    const report = await runAgentDaemonOnce({
+      paths,
+      hostname: "karpathy.local",
+      machineId: "karpathy",
+      platform: "linux",
+      now: () => new Date("2026-12-22T12:00:00.000Z"),
+      gitProbe: null,
+      sampleVitals: () => vitals,
+      herdr: {
+        list: async () => ({
+          machines: ["karpathy"],
+          terminals: [
+            {
+              address: "t7",
+              bare: "t7",
+              machine: null,
+              app: "claude",
+              state: "working",
+              cwd: "/repo",
+              where: null,
+              labels: {
+                "agent.initiator": "machine",
+                "agent.origin": "human",
+                "agent.issue": "AI-123",
+              },
+            },
+          ],
+        }),
+        bareShells: async () => new Set<string>(),
+        locations: async () => new Map(),
+      },
+      client: { heartbeatBatch },
+    });
+
+    expect(report.entriesSent).toBe(1);
+    expect(batches).toHaveLength(1);
+    expect(batches[0]?.hostVitals).toEqual(vitals);
+    expect(batches[0]?.entries[0]).toMatchObject({
+      agent: {
+        metadata: {
+          herdrInitiator: "machine",
+          herdrOriginInitiator: "human",
+          herdrIssue: "AI-123",
+        },
+      },
+      links: [
+        {
+          kind: "tracker_issue",
+          ref: "AI-123",
+          role: "assigned",
+          source: "herdr-label",
+        },
+      ],
+    });
+  });
+
+  test("sends hostVitals even on idle ticks with no live or vanished terminals", async () => {
+    const home = await mkdtemp(path.join(os.tmpdir(), "agent-daemon-idle-"));
+    tempDirs.push(home);
+    const { batches, heartbeatBatch } = makeBatchRecorder();
+    const vitals = {
+      machineId: "desktop",
+      hostname: "desktop",
+      platform: "win32",
+      cpuUtilPct: 5,
+      cpuCores: 12,
+      memoryUsedPct: 30,
+      freeMemoryMb: 24_576,
+      onBattery: null,
+      observedAt: "2026-12-22T12:05:00.000Z",
+    };
+
+    const report = await runAgentDaemonOnce({
+      paths: defaultAgentReporterPaths(home),
+      hostname: "desktop",
+      machineId: "desktop",
+      platform: "win32",
+      now: () => new Date("2026-12-22T12:05:00.000Z"),
+      gitProbe: null,
+      sampleVitals: () => vitals,
+      herdr: {
+        list: async () => ({ machines: ["desktop"], terminals: [] }),
+        bareShells: async () => new Set<string>(),
+        locations: async () => new Map(),
+      },
+      client: { heartbeatBatch },
+    });
+
+    expect(report.entriesSent).toBe(0);
+    expect(report.batchResult).not.toBeNull();
+    expect(batches).toHaveLength(1);
+    expect(batches[0]?.entries).toEqual([]);
+    expect(batches[0]?.hostVitals).toEqual(vitals);
+  });
+
+  test("dedupes tracker_issue auto-link when buildHeartbeatEntry already includes it", () => {
+    const terminal: HerdrTerminal = {
+      address: "t5",
+      bare: "t5",
+      machine: null,
+      app: "codex",
+      state: "working",
+      cwd: "/repo",
+      where: null,
+      labels: { "agent.issue": "SJ-99" },
+    };
+
+    const deduped = buildHeartbeatEntry({
+      terminal,
+      location: undefined,
+      session: undefined,
+      worktree: undefined,
+      host: "macbook.local",
+      machineId: "macbook",
+      platform: "darwin",
+      observedAt: "2026-12-22T12:00:00.000Z",
+      links: [
+        { kind: "tracker_issue", ref: "SJ-99", role: "owner", source: "hook" },
+        { kind: "pr", ref: "shepherdjerred/monorepo#12" },
+      ],
+    });
+    expect(deduped?.links).toEqual([
+      { kind: "tracker_issue", ref: "SJ-99", role: "owner", source: "hook" },
+      { kind: "pr", ref: "shepherdjerred/monorepo#12" },
+    ]);
+
+    const appended = buildHeartbeatEntry({
+      terminal,
+      location: undefined,
+      session: undefined,
+      worktree: undefined,
+      host: "macbook.local",
+      machineId: "macbook",
+      platform: "darwin",
+      observedAt: "2026-12-22T12:00:00.000Z",
+      links: [{ kind: "pr", ref: "shepherdjerred/monorepo#12" }],
+    });
+    expect(appended?.links).toEqual([
+      { kind: "pr", ref: "shepherdjerred/monorepo#12" },
+      {
+        kind: "tracker_issue",
+        ref: "SJ-99",
+        role: "assigned",
+        source: "herdr-label",
+      },
+    ]);
+  });
+
+  test("warns and continues heartbeat when sampleVitals throws", async () => {
+    const home = await mkdtemp(path.join(os.tmpdir(), "agent-daemon-err-"));
+    tempDirs.push(home);
+    const { batches, heartbeatBatch } = makeBatchRecorder();
+
+    const report = await runAgentDaemonOnce({
+      paths: defaultAgentReporterPaths(home),
+      hostname: "karpathy.local",
+      machineId: "karpathy",
+      platform: "linux",
+      now: () => new Date("2026-12-22T12:00:00.000Z"),
+      gitProbe: null,
+      sampleVitals: () => {
+        throw new Error("vitals boom");
+      },
+      herdr: {
+        list: async () => ({
+          machines: ["karpathy"],
+          terminals: [listedTerminal("t1", "claude")],
+        }),
+        bareShells: async () => new Set<string>(),
+        locations: async () => new Map(),
+      },
+      client: { heartbeatBatch },
+    });
+
+    expect(report.entriesSent).toBe(1);
+    expect(report.warnings).toContain(
+      "Could not sample host vitals: vitals boom",
+    );
+    expect(batches[0]?.hostVitals).toBeUndefined();
   });
 });

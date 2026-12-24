@@ -1,5 +1,6 @@
 import {
   AgentHarnessSchema,
+  AgentInitiatorSchema,
   AgentStatusSchema,
   type AgentLinkKind,
   type AgentPlanContentInput,
@@ -54,6 +55,7 @@ export const agentsFleetSearch = zodSearch({
   machine: searchText,
   harness: searchText.pipe(AgentHarnessSchema),
   status: searchText.pipe(AgentStatusSchema),
+  initiator: searchText.pipe(AgentInitiatorSchema),
   q: searchText,
   scope: searchText.pipe(ScopeSchema),
   groupBy: searchText.pipe(GroupBySchema),

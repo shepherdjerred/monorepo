@@ -25,6 +25,7 @@ export function makeTestAgent(
 ): AgentRecord {
   return {
     kind: "agent",
+    initiator: "human",
     parentKey: null,
     launchId: null,
     hostname: "macbook",

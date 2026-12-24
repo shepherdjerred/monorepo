@@ -420,6 +420,7 @@ describe("agentReach / agentSend", () => {
           key: assignee.key,
           kind: "agent",
           name: "codex",
+          initiator: "human",
           parentKey: null,
           launchId: null,
           hostname: "karpathy",

@@ -41,6 +41,7 @@ function agentRecord(
     key,
     kind: "agent",
     name: key,
+    initiator: "human",
     parentKey,
     launchId: null,
     hostname: "host",

@@ -37,6 +37,7 @@ const COORDINATOR_AGENT: AgentRecord = {
   key: "claude-code:sess-macbook-registry-01",
   kind: "agent",
   name: "Central Agent Registry Coordinator",
+  initiator: "human",
   parentKey: null,
   launchId: null,
   hostname: "macbook",

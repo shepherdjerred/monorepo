@@ -12,7 +12,6 @@ import {
   type AgentWorktreeReport,
   type EndAgentInput,
   type HeartbeatBatchInput,
-  type HeartbeatBatchOutput,
   type ListWorktreesInput,
   type MarkWorktreeRemovedOutput,
   type RegisterAgentExpandedInput,
@@ -61,8 +60,13 @@ import {
   searchPrismaEntities,
 } from "#infrastructure/prisma-queries.ts";
 import {
+  createPrismaVitalsOperations,
+  recordWorkerVitalsIfPresentInTx,
+} from "#infrastructure/vitals/prisma.ts";
+import {
   AgentNotFoundError,
   buildPlanFallbackEnvelope,
+  buildWorktreeFallbackEnvelope,
   groupLinksByKind,
   sortAgentsByLiveness,
   type AgentsRepository,
@@ -77,6 +81,7 @@ export function createPrismaAgentsRepository(
     ...createPrismaPlanQueries(prisma),
     ...createPrismaLinkQueries(prisma),
     ...createPrismaWakeupOperations(prisma),
+    ...createPrismaVitalsOperations(prisma),
 
     async registerAgent(
       input: RegisterAgentExpandedInput,
@@ -109,14 +114,13 @@ export function createPrismaAgentsRepository(
       });
     },
 
-    async heartbeatBatch(
-      input: HeartbeatBatchInput,
-      now: Date,
-    ): Promise<HeartbeatBatchOutput> {
+    async heartbeatBatch(input: HeartbeatBatchInput, now: Date) {
       const batchTime = parseTimestamp(input.observedAt, now);
-      return retryAgentWriteConflict(prisma, (tx) =>
-        runHeartbeatBatchInTx(tx, input, batchTime),
-      );
+      return retryAgentWriteConflict(prisma, async (tx) => {
+        const result = await runHeartbeatBatchInTx(tx, input, batchTime);
+        await recordWorkerVitalsIfPresentInTx(tx, input.hostVitals, batchTime);
+        return result;
+      });
     },
 
     async endAgent(input: EndAgentInput, now: Date): Promise<AgentRecord> {
@@ -279,12 +283,7 @@ export function createPrismaAgentsRepository(
         let agent = await tx.agent.findUnique({ where: { key: agentKey } });
         if (agent === null) {
           const created = await upsertAgentInTx(tx, {
-            envelope: {
-              key: agentKey,
-              kind: input.agentKey === undefined ? "system" : "agent",
-              name: input.agentKey === undefined ? hostname : agentKey,
-              metadata: { hostname, machineId: input.machineId },
-            },
+            envelope: buildWorktreeFallbackEnvelope(input, agentKey, hostname),
             status: "active",
             observedAt,
           });

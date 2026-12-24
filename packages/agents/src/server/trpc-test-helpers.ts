@@ -1,6 +1,13 @@
 import type { createAgentsServer } from "#server/app.ts";
 import { TrpcResultSchema } from "#server/trpc-result.ts";
 
+export const TEST_TOKENS = {
+  hub: "hub-secret-token",
+  device: "device-secret-token",
+  service: "service-secret-token",
+  scheduler: "scheduler-secret-token",
+} as const;
+
 type AgentsTestApp = ReturnType<typeof createAgentsServer>["app"];
 
 export async function trpcQuery(

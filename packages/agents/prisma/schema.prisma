@@ -17,6 +17,7 @@ model Agent {
   key             String    @unique
   kind            String
   name            String
+  initiator       String    @default("human")
   parentKey       String?   @map("parent_key")
   launchId        String?   @map("launch_id")
   hostname        String?
@@ -61,6 +62,7 @@ model Agent {
   wakeups    AgentWakeup[]
 
   @@index([status, lastHeartbeatAt])
+  @@index([initiator, status])
   @@index([hostname, status])
   @@index([harness, sessionId])
   @@index([herdrCoreId, hcTerminal])
@@ -203,4 +205,20 @@ model AgentWakeup {
   @@index([status, machineId, createdAt])
   @@index([agentId, status])
   @@map("agent_wakeups")
+}
+
+model WorkerVitals {
+  machineId        String    @id @map("machine_id")
+  hostname         String?
+  platform         String?
+  cpuUtilPct       Float     @map("cpu_util_pct")
+  cpuCores         Int       @map("cpu_cores")
+  memoryUsedPct    Float     @map("memory_used_pct")
+  freeMemoryMb     Int       @map("free_memory_mb")
+  onBattery        Boolean?  @map("on_battery")
+  observedAt       DateTime  @map("observed_at") @db.Timestamptz(6)
+  lastDispatchedAt DateTime? @map("last_dispatched_at") @db.Timestamptz(6)
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("worker_vitals")
 }

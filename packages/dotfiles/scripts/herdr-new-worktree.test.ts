@@ -15,16 +15,22 @@ import {
   type Request,
   type Runtime,
 } from "../bin/herdr_new_worktree_core.ts";
+import {
+  formatWorktreeJsonOutcome,
+  terminalLabels,
+} from "../bin/herdr_new_worktree_labels.ts";
 import { parseRequest as parseTakeover } from "../bin/herdr_takeover_core.ts";
 import { prepareFirstMessage } from "../bin/herdr_new_worktree_prompt.ts";
 import {
   type CapturedProcess,
+  dispatchWorkerCli,
   hcExecBusy,
   HEADLESS_SPACE_ERROR,
   headlessSpaceArgs,
   parseHcRunAddress,
   resolveNamingKey,
   retryWhileHcExecBusy,
+  type WorkerRunOptions,
 } from "../bin/herdr_worker_cli.ts";
 import {
   agentWorktreeRecordPath,
@@ -56,6 +62,7 @@ function fakeRuntime(
 ) {
   const allocations: (readonly [Request, string])[] = [];
   const spaces: Record<string, unknown>[] = [];
+  const spaceLabels: (Readonly<Record<string, string>> | undefined)[] = [];
   const hc: string[][] = [];
   const runtime: Runtime = {
     name: () => Promise.resolve(named),
@@ -71,8 +78,9 @@ function fakeRuntime(
           });
       }
     },
-    newSpace(args) {
+    newSpace(args, labels) {
       spaces.push(args);
+      spaceLabels.push(labels);
       return Promise.resolve("t9");
     },
     hc(args) {
@@ -87,7 +95,7 @@ function fakeRuntime(
     sleep: () => Promise.resolve(),
     ...overrides,
   };
-  return { runtime, allocations, spaces, hc };
+  return { runtime, allocations, spaces, spaceLabels, hc };
 }
 
 test("requests are checked strictly", () => {
@@ -1098,4 +1106,238 @@ test("Herdr dialogs only emit launchers both workers accept", async () => {
       ).toBe(launcher);
     }
   }
+});
+
+test("parseRequest validates initiator and labels strictly", () => {
+  expect(
+    parseRequest(JSON.stringify({ ...base, initiator: "machine" })),
+  ).toMatchObject({ initiator: "machine" });
+  expect(
+    parseRequest(JSON.stringify({ ...base, initiator: "human" })),
+  ).toMatchObject({ initiator: "human" });
+  expect(
+    parseRequest(JSON.stringify({ ...base, initiator: null })),
+  ).not.toHaveProperty("initiator");
+  expect(() =>
+    parseRequest(JSON.stringify({ ...base, initiator: "bot" })),
+  ).toThrow("initiator");
+  expect(() =>
+    parseRequest(JSON.stringify({ ...base, initiator: 42 })),
+  ).toThrow("initiator");
+
+  expect(
+    parseRequest(
+      JSON.stringify({
+        ...base,
+        labels: { "tracker.issue": "AI-99", "agent.origin": "temporal" },
+      }),
+    ),
+  ).toMatchObject({
+    labels: { "tracker.issue": "AI-99", "agent.origin": "temporal" },
+  });
+  expect(
+    parseRequest(JSON.stringify({ ...base, labels: {} })),
+  ).not.toHaveProperty("labels");
+  expect(() => parseRequest(JSON.stringify({ ...base, labels: [] }))).toThrow(
+    "labels",
+  );
+  expect(() =>
+    parseRequest(JSON.stringify({ ...base, labels: { "": "x" } })),
+  ).toThrow("labels");
+  expect(() =>
+    parseRequest(JSON.stringify({ ...base, labels: { "bad=key": "x" } })),
+  ).toThrow("labels");
+  expect(() =>
+    parseRequest(JSON.stringify({ ...base, labels: { key: "" } })),
+  ).toThrow("labels");
+  expect(() =>
+    parseRequest(JSON.stringify({ ...base, labels: { key: "   " } })),
+  ).toThrow("labels");
+  expect(() =>
+    parseRequest(JSON.stringify({ ...base, labels: { key: 123 } })),
+  ).toThrow("labels");
+});
+
+test("createWorktree applies initiator and custom labels to newSpace and hc label", async () => {
+  const fake = fakeRuntime();
+  const request = parseRequest(
+    JSON.stringify({
+      ...base,
+      machine: "karpathy",
+      initiator: "machine",
+      labels: { "tracker.issue": "AI-42", "agent.role": "reviewer" },
+    }),
+  );
+  await createWorktree(request, fake.runtime, (update) => {
+    steps.push(update.step);
+  });
+  const expectedLabels = {
+    "agent.task": "Fix the cache",
+    "agent.initiator": "machine",
+    "agent.origin": "machine",
+    "tracker.issue": "AI-42",
+    "agent.role": "reviewer",
+  };
+  expect(fake.spaceLabels[0]).toEqual(expectedLabels);
+  expect(fake.hc).toEqual([
+    [
+      "label",
+      "karpathy/t9",
+      "agent.task=Fix the cache",
+      "agent.initiator=machine",
+      "agent.origin=machine",
+      "tracker.issue=AI-42",
+      "agent.role=reviewer",
+    ],
+  ]);
+
+  // Custom agent.origin in request.labels overrides the default initiator origin.
+  expect(
+    terminalLabels(
+      {
+        ...base,
+        initiator: "machine",
+        labels: { "agent.origin": "temporal" },
+      },
+      null,
+      false,
+    ),
+  ).toEqual({
+    "agent.initiator": "machine",
+    "agent.origin": "temporal",
+  });
+});
+
+test("headlessSpaceArgs passes --label k=v atomically and deduplicates agent.task", () => {
+  expect(
+    headlessSpaceArgs(
+      {
+        folder: "/home/u/.herdr/worktrees/monorepo/fix-cache",
+        machine: "karpathy",
+        name: "Fix the cache",
+        argv: ["claude", "--"],
+        task: "Fix it",
+      },
+      {
+        "agent.task": "Fix the cache",
+        "agent.initiator": "machine",
+        "agent.origin": "machine",
+        "tracker.issue": "AI-7",
+      },
+    ),
+  ).toEqual([
+    "run",
+    "--bg",
+    "--json",
+    "--no-parent",
+    "--outlive-parent",
+    "--cwd",
+    "/home/u/.herdr/worktrees/monorepo/fix-cache",
+    "--on",
+    "karpathy",
+    "--label",
+    "agent.task=Fix the cache",
+    "--label",
+    "agent.initiator=machine",
+    "--label",
+    "agent.origin=machine",
+    "--label",
+    "tracker.issue=AI-7",
+    "--",
+    "claude",
+    "--",
+    "Fix it",
+  ]);
+});
+
+test("dispatchWorkerCli supports --json with --request-env and preserves backwards compatibility", async () => {
+  const runs: (readonly [string, WorkerRunOptions])[] = [];
+  let statusCalls = 0;
+  const dispatch = (
+    argv: readonly string[],
+    env: Record<string, string | undefined> = {},
+  ) =>
+    dispatchWorkerCli({
+      argv,
+      binaryName: "herdr-new-worktree",
+      dialogLabel: "new-worktree",
+      requestVariable: "HERDR_WORKTREE_REQUEST",
+      eventsPath: "/tmp/events.jsonl",
+      env,
+      onStatus: () => {
+        statusCalls++;
+        return Promise.resolve(0);
+      },
+      onRun: (json, options) => {
+        runs.push([json, options]);
+        return Promise.resolve(0);
+      },
+    });
+
+  expect(await dispatch(["--status"])).toBe(0);
+  expect(statusCalls).toBe(1);
+
+  expect(await dispatch(['{"a":1}'])).toBe(0);
+  expect(
+    await dispatch(["--request-env"], { HERDR_WORKTREE_REQUEST: '{"b":2}' }),
+  ).toBe(0);
+  expect(
+    await dispatch(["--request-env", "--json"], {
+      HERDR_WORKTREE_REQUEST: '{"c":3}',
+    }),
+  ).toBe(0);
+  expect(
+    await dispatch(["--json", "--request-env"], {
+      HERDR_WORKTREE_REQUEST: '{"d":4}',
+    }),
+  ).toBe(0);
+  expect(await dispatch(["--json", '{"e":5}'])).toBe(0);
+  expect(runs).toEqual([
+    ['{"a":1}', { json: false }],
+    ['{"b":2}', { json: false }],
+    ['{"c":3}', { json: true }],
+    ['{"d":4}', { json: true }],
+    ['{"e":5}', { json: true }],
+  ]);
+
+  expect(await dispatch(["--status", "--json"])).toBe(2);
+  expect(await dispatch(["--json", "--json", "--request-env"])).toBe(2);
+  expect(await dispatch(["--request-env", "--json"], {})).toBe(2);
+});
+
+test("formatWorktreeJsonOutcome formats single-line success and failure payloads", () => {
+  expect(
+    JSON.parse(
+      formatWorktreeJsonOutcome({
+        ok: true,
+        terminal: "t12",
+        branch: "fix-cache",
+        path: "/home/.herdr/worktrees/repo/fix-cache",
+        title: "Fix the cache",
+        error: null,
+      }),
+    ),
+  ).toEqual({
+    ok: true,
+    terminal: "t12",
+    branch: "fix-cache",
+    path: "/home/.herdr/worktrees/repo/fix-cache",
+    title: "Fix the cache",
+  });
+
+  expect(
+    JSON.parse(
+      formatWorktreeJsonOutcome({
+        ok: false,
+        terminal: null,
+        branch: null,
+        path: null,
+        title: null,
+        error: "Worktree allocation failed.",
+      }),
+    ),
+  ).toEqual({
+    ok: false,
+    error: "Worktree allocation failed.",
+  });
 });

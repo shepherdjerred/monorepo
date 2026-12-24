@@ -153,6 +153,10 @@ export {
   ListWakeupsOutputSchema,
   type ListWakeupsOutput,
 } from "@shepherdjerred/agent-identity/wakeup-contract";
+export {
+  WorkerVitalsRecordSchema,
+  type WorkerVitalsRecord,
+} from "@shepherdjerred/agent-identity/vitals-contract";
 export * from "#shared/priority-contract.ts";
 
 export const AgentProfileSchema = BaseAgentProfileSchema.extend({
