@@ -1,5 +1,6 @@
 import { ScheduleOverlapPolicy } from "@temporalio/client";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
+import { RERUN_DAILY_JOB } from "./reruns/policy.ts";
 import { schedulesInNamespace } from "./schedule-types.ts";
 import { APPLE_ASC_AUDIT_SCHEDULE } from "./apple/apple-asc-audit-schedule.ts";
 import { MONARCH_EXPORT_SCHEDULE } from "./monarch-export-schedule.ts";
@@ -95,6 +96,7 @@ export const EARLY_SCHEDULES = schedulesInNamespace("prod", [
     taskQueue: TASK_QUEUES.WORKFLOWS,
     overlap: ScheduleOverlapPolicy.SKIP,
     workflowExecutionTimeout: "5 minutes",
+    rerunAfterFailure: RERUN_DAILY_JOB,
     memo: "Fetch Better Skill Capped manifest from Firestore and upload to S3 (daily at 05:00 PT)",
   },
   {
@@ -170,6 +172,7 @@ export const EARLY_SCHEDULES = schedulesInNamespace("prod", [
     taskQueue: TASK_QUEUES.WORKFLOWS,
     overlap: ScheduleOverlapPolicy.SKIP,
     workflowExecutionTimeout: "30 minutes",
+    rerunAfterFailure: RERUN_DAILY_JOB,
     memo: "Daily deletion of monorepo Turbo cache artifacts unused for 14 days",
   },
   {

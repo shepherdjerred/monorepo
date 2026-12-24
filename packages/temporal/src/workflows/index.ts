@@ -179,6 +179,7 @@ export const runSiteHealthAudit = maintenanceWorkflows.siteHealthAudit;
 export const runAppleAscAudit = maintenanceWorkflows.appleAscAudit;
 export const runWebInsightsMonitor = maintenanceWorkflows.webInsightsMonitor;
 export const runArtifactsCleanup = maintenanceWorkflows.artifactsCleanup;
+export const runScheduleReruns = maintenanceWorkflows.scheduleReruns;
 export const runLinkRotScanWorkflow = linkRotScan.runLinkRotScanWorkflow;
 export const runScheduleRehearsalWorkflow =
   (): Promise<ScheduleRehearsalResult> =>
@@ -233,9 +234,8 @@ export async function runScoutImageGcWorkflow(
 ): Promise<ScoutImageGcResult> {
   return _runScoutImageGcWorkflow(input);
 }
-export async function runVeleroOrphanAuditWorkflow(): Promise<void> {
-  return _runVeleroOrphanAuditWorkflow();
-}
+export const runVeleroOrphanAuditWorkflow = () =>
+  _runVeleroOrphanAuditWorkflow();
 export async function runScoutDataDragonVersionCheck(
   reportTaskQueue?: string,
 ): Promise<DataDragonUpdateResult | undefined> {

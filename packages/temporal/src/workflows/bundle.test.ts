@@ -30,6 +30,7 @@ describe("workflow bundle", () => {
       "runStarlightKarmaRecap",
       "runSeaweedfsLifecycleEnforcer",
       "runDeliveryArtifactRetention",
+      "runScheduleReruns",
       "runArtifactsCleanup",
       "runAnalyticsMaintenanceWorkflow",
       "runAnalyticsPinterestSyncWorkflow",

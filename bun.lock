@@ -3249,6 +3249,7 @@
         "@types/sanitize-html": "^2.16.1",
         "age-encryption": "0.3.1",
         "ai": "7.0.183",
+        "cron-parser": "^5.5.0",
         "csv-parse": "^7.0.1",
         "discord.js": "^14.27.0",
         "fast-xml-parser": "5.12.1",

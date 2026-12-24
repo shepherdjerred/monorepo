@@ -97,7 +97,23 @@ fire at noon.
 
 A missed run outside the window is gone and will not replay.
 
-## 7. Check for overlap
+## 7. Check whether it will be run again
+
+A few schedules that are safe to repeat opt in to a bounded rerun after a
+transient failure. For those, look at the `temporal_schedule_rerun_*` metrics
+before you trigger one by hand:
+
+- `pending`: a rerun is due. Leave it.
+- `exhausted`: every rerun of this slot failed too. Find the cause.
+- `refused`: it will not be run again before its next slot. The `reason` label
+  says why.
+
+A run you trigger by hand uses up one rerun. To stop reruns, pause the
+schedule. Terminating or cancelling the failing run also stops them.
+[Reruns after a failure](/reference/temporal-schedules/#reruns-after-a-failure)
+lists the reasons.
+
+## 8. Check for overlap
 
 Overlap policy is normally `SKIP`. A slow run does not stack a second one; the
 next tick is skipped instead. A job that appears to have "missed" a run may have

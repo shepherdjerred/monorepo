@@ -745,6 +745,9 @@ const WORKFLOWS_WITHOUT_LONG_SLEEPS = new Set([
   // One listing Activity, then bounded delete batches on the infra queue; no
   // Workflow-level sleeps.
   "runDeliveryArtifactRetention",
+  // On the ops queue: one bounded read Activity, then one single-attempt trigger Activity per
+  // schedule due a rerun. No Workflow-level sleeps.
+  "runScheduleReruns",
   // One bounded cleanup Activity per pass on the infra queue, at most ten
   // passes. No workflow-level sleeps.
   "runArtifactsCleanup",

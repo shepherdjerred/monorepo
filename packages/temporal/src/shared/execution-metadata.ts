@@ -133,6 +133,7 @@ const WORKFLOW_TYPE_DOMAINS: Readonly<Record<string, ExecutionDomain>> = {
   runStarlightKarmaRecap: "infra",
   runSeaweedfsLifecycleEnforcer: "infra",
   runDeliveryArtifactRetention: "infra",
+  runScheduleReruns: "infra",
   runPqKeyExchangeProbe: "infra",
   runSiteHealthAudit: "infra",
   runAppleAscAudit: "infra",
