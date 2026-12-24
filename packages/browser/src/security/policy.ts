@@ -11,6 +11,7 @@ export type BrowserCapability =
   | "clipboard"
   | "fileScheme"
   | "admin"
+  | "manageProfiles"
   | "heartbeat";
 
 export type ScopePolicy = {
@@ -58,7 +59,9 @@ export const SCOPE_POLICIES: Readonly<Record<ScopeName, ScopePolicy>> = {
     allowedProfilePatterns: [/^subhd(?:-[\w.-]+)?$/iu],
   },
   hub: {
-    capabilities: new Set<BrowserCapability>(["admin"]),
+    // Operators start and stop profiles from Hub but never drive a page, so
+    // this scope has no "browse".
+    capabilities: new Set<BrowserCapability>(["admin", "manageProfiles"]),
     allowedProfilePatterns: ALL_PROFILES,
   },
   device: {

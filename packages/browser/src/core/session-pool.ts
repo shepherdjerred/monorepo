@@ -292,7 +292,8 @@ export class SessionPool {
     scope: ScopeName,
     input: StartProfileInput,
   ): Promise<SessionInfo> {
-    assertScopeCapability(scope, "browse", this.cfg.capabilityOverrides);
+    const capability = scope === "hub" ? "manageProfiles" : "browse";
+    assertScopeCapability(scope, capability, this.cfg.capabilityOverrides);
     const name = ProfileNameSchema.parse(input.name);
     assertAllowedProfile(scope, name);
     this.cfg.touch();

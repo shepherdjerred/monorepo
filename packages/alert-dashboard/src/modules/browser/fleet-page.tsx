@@ -54,14 +54,14 @@ const VIEW_TAB_OPTIONS: readonly TabOption<BrowsersViewTab>[] = [
 function BrowserFleetToolbar({
   search,
   hostNames,
-  busyId,
+  pendingIds,
   onUpdateSearch,
   onDoctor,
   onReap,
 }: {
   readonly search: BrowsersFleetSearch;
   readonly hostNames: readonly string[];
-  readonly busyId: string | null;
+  readonly pendingIds: ReadonlySet<string>;
   readonly onUpdateSearch: (patch: Partial<BrowsersFleetSearch>) => void;
   readonly onDoctor: () => void;
   readonly onReap: () => void;
@@ -79,7 +79,8 @@ function BrowserFleetToolbar({
           placeholder="Filter host, session, agent, tab URL…"
           value={search.q ?? ""}
           onChange={(event) => {
-            const value = event.currentTarget.value.trim();
+            // Keep the raw text so a space can be typed; matching trims it.
+            const value = event.currentTarget.value;
             onUpdateSearch({ q: value.length === 0 ? undefined : value });
           }}
         />
@@ -113,11 +114,11 @@ function BrowserFleetToolbar({
         ) : null}
       </div>
       <div className="hub-browsers-actions">
-        <Button disabled={busyId === "doctor"} onClick={onDoctor}>
-          {busyId === "doctor" ? "Running doctor…" : "Run doctor"}
+        <Button disabled={pendingIds.has("doctor")} onClick={onDoctor}>
+          {pendingIds.has("doctor") ? "Running doctor…" : "Run doctor"}
         </Button>
-        <Button disabled={busyId === "reap"} onClick={onReap}>
-          {busyId === "reap" ? "Reaping…" : "Reap idle"}
+        <Button disabled={pendingIds.has("reap")} onClick={onReap}>
+          {pendingIds.has("reap") ? "Reaping…" : "Reap idle"}
         </Button>
       </div>
     </div>
@@ -130,7 +131,9 @@ export function BrowsersFleetPageView(): React.JSX.Element {
   const queryClient = useQueryClient();
   const activeTab: BrowsersViewTab = search.tab ?? "all";
 
-  const [busyId, setBusyId] = useState<string | null>(null);
+  const [pendingIds, setPendingIds] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
   const [actionNotice, setActionNotice] = useState<string | null>(null);
   const [doctorReport, setDoctorReport] = useState<DoctorReport | null>(null);
 
@@ -149,7 +152,7 @@ export function BrowsersFleetPageView(): React.JSX.Element {
     id: string,
     action: () => Promise<string>,
   ): Promise<void> {
-    setBusyId(id);
+    setPendingIds((current) => new Set([...current, id]));
     setActionNotice(null);
     try {
       const message = await action();
@@ -160,7 +163,9 @@ export function BrowsersFleetPageView(): React.JSX.Element {
         error instanceof Error ? error.message : "Browser action failed",
       );
     } finally {
-      setBusyId(null);
+      setPendingIds(
+        (current) => new Set([...current].filter((pending) => pending !== id)),
+      );
     }
   }
 
@@ -184,7 +189,7 @@ export function BrowsersFleetPageView(): React.JSX.Element {
       <BrowserFleetToolbar
         search={search}
         hostNames={(overviewQuery.data?.hosts ?? []).map((h) => h.host)}
-        busyId={busyId}
+        pendingIds={pendingIds}
         onUpdateSearch={updateSearch}
         onDoctor={() => {
           void runOperatorAction("doctor", async () => {
@@ -266,11 +271,13 @@ export function BrowsersFleetPageView(): React.JSX.Element {
               {showAll || activeTab === "sessions" ? (
                 <BrowserSessionsSection
                   sessions={filtered.sessions}
-                  busyId={busyId}
+                  pendingIds={pendingIds}
                   onRevoke={(sessionId) => {
-                    void runOperatorAction(sessionId, async () => {
-                      await revokeBrowserSession(sessionId);
-                      return `Revoked session ${sessionId}.`;
+                    void runOperatorAction(`session:${sessionId}`, async () => {
+                      const changed = await revokeBrowserSession(sessionId);
+                      return changed
+                        ? `Revoked session ${sessionId}.`
+                        : `Session ${sessionId} was already gone.`;
                     });
                   }}
                 />
@@ -278,11 +285,13 @@ export function BrowsersFleetPageView(): React.JSX.Element {
               {showAll || activeTab === "tabs" ? (
                 <BrowserTabsSection
                   tabs={filtered.tabs}
-                  busyId={busyId}
+                  pendingIds={pendingIds}
                   onCloseTab={(tabId) => {
-                    void runOperatorAction(tabId, async () => {
-                      await closeBrowserTab(tabId);
-                      return `Closed tab ${tabId}.`;
+                    void runOperatorAction(`tab:${tabId}`, async () => {
+                      const changed = await closeBrowserTab(tabId);
+                      return changed
+                        ? `Closed tab ${tabId}.`
+                        : `Tab ${tabId} was already gone.`;
                     });
                   }}
                 />
@@ -290,17 +299,19 @@ export function BrowsersFleetPageView(): React.JSX.Element {
               {showAll || activeTab === "profiles" ? (
                 <BrowserProfilesSection
                   profiles={filtered.profiles}
-                  busyId={busyId}
+                  pendingIds={pendingIds}
                   onStart={(name) => {
-                    void runOperatorAction(name, async () => {
+                    void runOperatorAction(`profile:${name}`, async () => {
                       await startBrowserProfile(name);
                       return `Started profile ${name}.`;
                     });
                   }}
                   onStop={(name) => {
-                    void runOperatorAction(name, async () => {
-                      await stopBrowserProfile(name);
-                      return `Stopped profile ${name}.`;
+                    void runOperatorAction(`profile:${name}`, async () => {
+                      const changed = await stopBrowserProfile(name);
+                      return changed
+                        ? `Stopped profile ${name}.`
+                        : `Profile ${name} was not running.`;
                     });
                   }}
                 />

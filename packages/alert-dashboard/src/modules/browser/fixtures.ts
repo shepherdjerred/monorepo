@@ -1,5 +1,4 @@
 import type {
-  BrowserEvent,
   DoctorReport,
   FleetHostSummary,
   FleetOverview,
@@ -8,6 +7,13 @@ import { z } from "zod";
 
 import type { ServerModule } from "#server/platform/module";
 
+import {
+  closeTabInState,
+  revokeSessionInState,
+  startProfileInState,
+  stopProfileInState,
+  type MutableFixtureState,
+} from "./fixture-state.ts";
 import { createBrowserServerModule } from "./server.ts";
 
 const NOW_ISO = "2026-12-22T20:00:00.000Z";
@@ -25,11 +31,6 @@ const EXTENSIONS = [
     path: "/opt/browser-extensions/anticaptcha",
   },
 ];
-
-type MutableFixtureState = {
-  hosts: FleetHostSummary[];
-  recentEvents: BrowserEvent[];
-};
 
 function fixtureSession(options: {
   readonly id: string;
@@ -267,39 +268,6 @@ function createInitialState(): MutableFixtureState {
 
 const InputRecordSchema = z.record(z.string(), z.unknown());
 
-function revokeSessionInState(
-  state: MutableFixtureState,
-  sessionId: string,
-): boolean {
-  for (const host of state.hosts) {
-    host.sessions = host.sessions.filter((s) => s.id !== sessionId);
-    host.tabs = host.tabs.filter((t) => t.sessionId !== sessionId);
-  }
-  return true;
-}
-
-function closeTabInState(state: MutableFixtureState, tabId: string): boolean {
-  for (const host of state.hosts) {
-    host.tabs = host.tabs.filter((t) => t.id !== tabId);
-  }
-  return true;
-}
-
-function toggleProfileInState(
-  state: MutableFixtureState,
-  name: string,
-  running: boolean,
-): boolean {
-  for (const host of state.hosts) {
-    for (const profile of host.profiles) {
-      if (profile.name === name) {
-        profile.running = running;
-      }
-    }
-  }
-  return true;
-}
-
 function fixtureDoctorReport(): DoctorReport {
   return {
     ok: true,
@@ -350,12 +318,15 @@ function applyFixtureProcedure(
   }
   if (procedure === "profiles.start") {
     const { name } = z.object({ name: z.string() }).parse(input);
-    toggleProfileInState(state, name, true);
+    startProfileInState(state, name, {
+      extensionsLoaded: EXTENSIONS.map((e) => e.id),
+      startedAt: NOW_ISO,
+    });
     return { name, running: true };
   }
   if (procedure === "profiles.stop") {
     const { name } = z.object({ name: z.string() }).parse(input);
-    return toggleProfileInState(state, name, false);
+    return stopProfileInState(state, name);
   }
   if (procedure === "doctor") return fixtureDoctorReport();
   if (procedure === "reap") return [];

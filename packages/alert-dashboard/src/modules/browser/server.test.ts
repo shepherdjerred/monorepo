@@ -1,9 +1,12 @@
+import { FleetOverviewSchema } from "@shepherdjerred/browser/fleet-contract";
 import { Hono } from "hono";
 import { describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 
 import { mountModules } from "#server/platform/module";
 import type { HubProxyUpstreamConfig } from "#server/platform/upstream-proxy";
 
+import { createFixtureBrowserServerModule } from "./fixtures.ts";
 import {
   createBrowserServerModule,
   resolveBrowserUpstreamConfig,
@@ -95,6 +98,101 @@ describe("Browsers Hub proxy", () => {
     const res = await server.request("/api/browsers/trpc/fleet.overview");
     expect(res.status).toBe(403);
     expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("authorizes the original request when the body has no declared length", async () => {
+    const authorized: Request[] = [];
+    const fetchSpy = vi.fn<NonNullable<HubProxyUpstreamConfig["fetch"]>>(() =>
+      Promise.resolve(Response.json([{ result: { data: true } }])),
+    );
+    const server = new Hono();
+    mountModules(server, [
+      createBrowserServerModule({
+        origin: BROWSER_ORIGIN,
+        token: "browser-hub-token",
+        authorize: (request) => {
+          authorized.push(request);
+          return Promise.resolve(null);
+        },
+        fetch: fetchSpy,
+      }),
+    ]);
+    const body = JSON.stringify({ 0: { sessionId: "sess-1" } });
+    const request = new Request(
+      "http://hub/api/browsers/trpc/sessions.revoke?batch=1",
+      {
+        method: "POST",
+        headers: { "transfer-encoding": "chunked" },
+        body: new Blob([body]).stream(),
+      },
+    );
+    const res = await server.request(request);
+    expect(res.status).toBe(200);
+    expect(authorized).toHaveLength(1);
+    expect(authorized[0]).toBe(request);
+    expect(fetchSpy.mock.calls[0]?.[1]).toMatchObject({ body });
+  });
+
+  it("rejects an oversized write without forwarding it", async () => {
+    const { server, fetchSpy } = buildBrowserProxyApp();
+    const res = await server.request("/api/browsers/trpc/sessions.revoke", {
+      method: "POST",
+      body: "x".repeat(64 * 1024 + 1),
+    });
+    expect(res.status).toBe(413);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("passes a mixed-result tRPC batch through", async () => {
+    const { server } = buildBrowserProxyApp({
+      response: Response.json([{ result: { data: true } }, { error: {} }], {
+        status: 207,
+      }),
+    });
+    const res = await server.request(
+      "/api/browsers/trpc/sessions.revoke,tabs.close?batch=1",
+      { method: "POST", body: "{}" },
+    );
+    expect(res.status).toBe(207);
+  });
+
+  it("keeps fixture ownership consistent across tab close and profile stop", async () => {
+    const server = new Hono();
+    mountModules(server, [createFixtureBrowserServerModule()]);
+    const mutate = async (procedure: string, input: unknown) => {
+      const res = await server.request(`/api/browsers/trpc/${procedure}`, {
+        method: "POST",
+        body: JSON.stringify(input),
+      });
+      return res.json();
+    };
+    const cluster = async () => {
+      const res = await server.request("/api/browsers/trpc/fleet.overview");
+      const { result } = z
+        .object({ result: z.object({ data: FleetOverviewSchema }) })
+        .parse(await res.json());
+      return result.data.hosts.find((h) => h.host === "browser-cluster");
+    };
+
+    expect(await mutate("tabs.close", { tabId: "tab-cluster-1" })).toEqual({
+      result: { data: true },
+    });
+    expect(await mutate("tabs.close", { tabId: "tab-cluster-1" })).toEqual({
+      result: { data: false },
+    });
+    const closed = await cluster();
+    expect(
+      closed?.sessions.find((s) => s.id === "sess-streambot-01")?.tabIds,
+    ).toEqual([]);
+
+    await mutate("profiles.stop", { name: "default" });
+    const stopped = await cluster();
+    expect(stopped?.tabs.map((t) => t.id)).toEqual(["tab-cluster-2"]);
+    expect(stopped?.profiles[0]).toMatchObject({
+      running: false,
+      sessionId: null,
+      tabCount: 0,
+    });
   });
 
   it("rejects arbitrary browser execution procedures at the Hub boundary", async () => {
