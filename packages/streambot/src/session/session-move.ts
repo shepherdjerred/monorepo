@@ -210,20 +210,22 @@ export function moveNumberedSessions(input: {
       target: { guildId: params.guildId, channelId: params.toChannelId },
     });
     session.card.reown(params.toChannelId);
-    void (async () => {
-      await input.checkpoint(session);
-      if (
-        session.playbackChannel !== undefined &&
-        session.instanceId !== undefined
-      ) {
-        await input.persistence.remove(
-          params.guildId,
-          params.fromChannelId,
-          session.playbackChannel,
-          session.instanceId,
-        );
-      }
-    })();
+    input.persistence.trackCleanup(
+      (async () => {
+        await input.checkpoint(session);
+        if (
+          session.playbackChannel !== undefined &&
+          session.instanceId !== undefined
+        ) {
+          await input.persistence.remove(
+            params.guildId,
+            params.fromChannelId,
+            session.playbackChannel,
+            session.instanceId,
+          );
+        }
+      })(),
+    );
   }
   void (async () => {
     await input.refreshAssistant(params.guildId, params.fromChannelId);

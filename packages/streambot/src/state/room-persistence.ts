@@ -17,6 +17,10 @@ import {
   PlaybackChannelNumberSchema,
   type PlaybackChannelNumber,
 } from "@shepherdjerred/streambot/types/playback-channel.ts";
+import { getErrorMessage } from "@shepherdjerred/streambot/util/errors.ts";
+import { logger } from "@shepherdjerred/streambot/util/logger.ts";
+
+const log = logger.child("room-persistence");
 
 export const PersistedRoomSchema = z
   .strictObject({
@@ -67,6 +71,7 @@ export class RoomPersistence {
   private readonly rooms = new Map<string, PersistedRoom>();
   private readonly tails = new Map<string, Promise<void>>();
   private readonly discarded = new Map<string, Set<PlaybackChannelNumber>>();
+  private readonly cleanups = new Set<Promise<void>>();
   constructor(private readonly dir: string) {}
 
   restore(room: PersistedRoom): Promise<void> {
@@ -162,9 +167,35 @@ export class RoomPersistence {
       : this.remove(guildId, channelId, number, slot.instanceId);
   }
 
-  /** Await queued checkpoints and removals after their playback actors stop. */
+  /**
+   * Make {@link drain} wait for resume-state work that runs after its caller has moved on: deleting
+   * a stopped legacy session's file, or retiring a moved slot's old room. A shutdown that does not
+   * wait can exit with that state still on disk, and the next boot would resume it. A failure is
+   * logged here once, because no caller is left to observe it.
+   */
+  trackCleanup(cleanup: Promise<void>): void {
+    const tracked = (async () => {
+      try {
+        await cleanup;
+      } catch (error) {
+        log.error("failed to clean up resume state", {
+          error: getErrorMessage(error),
+        });
+      }
+    })();
+    this.cleanups.add(tracked);
+    void (async () => {
+      await tracked;
+      this.cleanups.delete(tracked);
+    })();
+  }
+
+  /** Await queued checkpoints, removals and cleanups after their playback actors stop. */
   async drain(): Promise<void> {
-    await Promise.all(this.tails.values());
+    // A session can still tear itself down while this waits, so look again afterwards.
+    do {
+      await Promise.all([...this.tails.values(), ...this.cleanups]);
+    } while (this.cleanups.size > 0);
   }
 
   private flush(file: string): Promise<void> {

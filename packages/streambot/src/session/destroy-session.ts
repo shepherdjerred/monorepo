@@ -135,7 +135,9 @@ export function teardownActiveSession(input: {
       lastError,
     });
   } else if (session.playbackChannel === undefined) {
-    void deleteSessionStateAfterFlush(input.stateDir, session);
+    input.numbered.persistence.trackCleanup(
+      deleteSessionStateAfterFlush(input.stateDir, session),
+    );
   } else if (session.instanceId !== undefined) {
     void input.numbered.persistence.remove(
       session.guildId,

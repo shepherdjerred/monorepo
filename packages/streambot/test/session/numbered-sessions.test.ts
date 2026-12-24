@@ -236,6 +236,31 @@ describe("numbered replacement and expiry persistence", () => {
   });
 });
 
+/** Slot 2, moved while its checkpoint is still pending and then stopped in the new room. */
+async function movedAndStoppedSlot() {
+  const h = await harness(1);
+  const video = h.play(2);
+  await vi.waitFor(() => expect(video.view().state).toBe("streaming"));
+  const oldFile = stateFilePath(h.dir, guildId, voiceChannelId);
+  await vi.waitFor(async () =>
+    expect(await Bun.file(oldFile).exists()).toBe(true),
+  );
+  const checkpoint = Promise.withResolvers<undefined>();
+  expect(
+    h.manager.numbered.move(
+      { guildId, fromChannelId: voiceChannelId, toChannelId: otherChannel },
+      () => checkpoint.promise,
+    ),
+  ).toBe(true);
+  h.manager.getExisting(guildId, otherChannel, number(2))?.dispatch({
+    type: "STOP",
+  });
+  await vi.waitFor(() =>
+    expect(h.manager.getExisting(guildId, otherChannel, number(2))).toBeNull(),
+  );
+  return { h, oldFile, checkpoint };
+}
+
 function disconnectNotStarted(): void {
   throw new Error("Disconnect has not started");
 }
@@ -277,6 +302,35 @@ describe("numbered capacity, moves, and connection loss", () => {
         playbackChannel: number(1),
       }),
     ).toThrow("shutting down");
+  });
+
+  test("shutdown waits for a moved, stopped slot to leave its old room's resume state", async () => {
+    const { h, oldFile, checkpoint } = await movedAndStoppedSlot();
+    const leftBehind = (async () => {
+      await h.manager.destroyAll();
+      return Bun.file(oldFile).exists();
+    })();
+    // Long enough for a shutdown that does not wait for the move to finish first.
+    await new Promise<void>((resolve) => setTimeout(resolve, 50));
+    checkpoint.resolve();
+    expect(await leftBehind).toBe(false);
+  });
+
+  test("shutdown completes and logs once when retiring a moved slot's old room fails", async () => {
+    const { h, checkpoint } = await movedAndStoppedSlot();
+    const write = vi.spyOn(process.stdout, "write");
+    try {
+      const shutdown = h.manager.destroyAll();
+      checkpoint.reject(new Error("checkpoint exploded"));
+      await shutdown;
+      const failures = write.mock.calls.filter(([line]) =>
+        String(line).includes("failed to clean up resume state"),
+      );
+      expect(failures).toHaveLength(1);
+      expect(String(failures[0]?.[0])).toContain("checkpoint exploded");
+    } finally {
+      write.mockRestore();
+    }
   });
 
   test("pool exhaustion preserves existing slots and still permits the primary sibling", async () => {
