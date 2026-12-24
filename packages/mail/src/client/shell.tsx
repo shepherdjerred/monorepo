@@ -2,7 +2,6 @@ import {
   ConsoleCommandPalette,
   ConsoleShell,
   createCommandPaletteStore,
-  ICONS,
   SidebarGroup,
   SidebarItem,
   type AppSwitcherEntry,
@@ -28,6 +27,7 @@ import {
   InboxIcon,
   MessageSquareIcon,
   SendIcon,
+  TextSearchIcon,
   TvIcon,
   WorkflowIcon,
   type LucideIcon,
@@ -72,8 +72,6 @@ const PRIMARY_NAV_LABEL = "Primary";
 const SEARCH_LABEL = "Search outbox";
 const PALETTE_LABEL = "Search Mail and platform";
 const paletteStore = createCommandPaletteStore();
-
-const SearchIcon = ICONS.search;
 
 type OutboxNavSpec = {
   readonly label: string;
@@ -399,15 +397,17 @@ export function MailShell({
         navLabel={PRIMARY_NAV_LABEL}
         palette={{ store: paletteStore, label: PALETTE_LABEL }}
         topBarActions={
+          // The palette's button beside it is the plain magnifier; this one
+          // goes to the outbox's own search field.
           <button
             type="button"
             className="ui-topbar-btn"
             aria-label={SEARCH_LABEL}
-            title="Search (/)"
+            title={`${SEARCH_LABEL} (/)`}
             aria-keyshortcuts="/"
             onClick={triggerSearch}
           >
-            <SearchIcon aria-hidden="true" />
+            <TextSearchIcon aria-hidden="true" />
           </button>
         }
         nav={makeMailNav(location.pathname, filter, overview)}

@@ -10,9 +10,13 @@ import {
 import { loadMailConfig } from "./config.ts";
 import { parseInboundMime, synthesizeMimeMessage } from "./mime.ts";
 import { MailStore } from "./store.ts";
-import { registerMailRepositoryContractSuite } from "./store-contract.ts";
+import {
+  registerMailRepositoryContractSuite,
+  type HarnessCreator,
+} from "./store-contract.ts";
+import { registerMailPagingContractSuite } from "./store-paging-contract.ts";
 
-registerMailRepositoryContractSuite("MailStore (SQLite)", async () => {
+const createHarness: HarnessCreator = async () => {
   const dir = await mkdtemp(path.join(os.tmpdir(), "mail-sqlite-contract-"));
   const dbPath = path.join(dir, "mail.sqlite");
   return {
@@ -24,7 +28,10 @@ registerMailRepositoryContractSuite("MailStore (SQLite)", async () => {
       await rm(dir, { recursive: true, force: true });
     },
   };
-});
+};
+
+registerMailRepositoryContractSuite("MailStore (SQLite)", createHarness);
+registerMailPagingContractSuite("MailStore (SQLite)", createHarness);
 
 describe("MIME synthesis and auth/domain helpers", () => {
   test("synthesizes canonical MIME and verifies auth/domain helpers", async () => {

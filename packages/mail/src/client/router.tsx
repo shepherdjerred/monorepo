@@ -16,6 +16,7 @@ import { z } from "zod";
 import { NotFoundPage } from "./app.tsx";
 import { MessageDetailPage } from "./message-detail-page.tsx";
 import { OutboxPage } from "./outbox-page.tsx";
+import { outboxPageChanged } from "./outbox-paging.ts";
 import { outboxSearch, useOutboxSearch } from "./outbox-search.ts";
 import { MailShell } from "./shell.tsx";
 
@@ -28,10 +29,15 @@ function OutboxRoute(): React.JSX.Element {
     <OutboxPage
       search={search}
       onQueryChange={(value) => {
-        // Typing replaces the history entry instead of adding one per key.
+        // Typing replaces the history entry instead of adding one per key,
+        // and a changed filter starts again at the first page.
         void navigate({
           to: "/",
-          search: { ...search, q: value.length > 0 ? value : undefined },
+          search: {
+            ...search,
+            q: value.length > 0 ? value : undefined,
+            offset: undefined,
+          },
           replace: true,
         });
       }}
@@ -84,6 +90,16 @@ export function createMailRouter(theme: ThemeStore, history?: RouterHistory) {
     stringifySearch: stringifySearchWith(JSON.stringify),
     ...(history === undefined ? {} : { history }),
   });
-  focusOnNavigate(router);
+  // A new page of the outbox starts at its title, like a new route; a filter
+  // change keeps the reader where they are.
+  focusOnNavigate(router, ({ fromLocation, toLocation, pathChanged }) =>
+    pathChanged ||
+    outboxPageChanged(
+      outboxSearch(fromLocation?.search ?? {}),
+      outboxSearch(toLocation.search),
+    )
+      ? ["#main-heading"]
+      : [],
+  );
   return router;
 }

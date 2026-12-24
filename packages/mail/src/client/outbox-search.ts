@@ -4,11 +4,21 @@ import { z } from "zod";
 
 import { StatusFilterSchema, type OutboxSearch } from "./format.ts";
 
-/** `/`: the outbox, narrowed by `?status=`, `?client=` and `?q=`. */
+/** A page's start: a whole number above zero, or it is the first page. */
+const pageOffset = searchText
+  .pipe(z.string().regex(/^\d+$/u))
+  .transform(Number)
+  .pipe(z.number().int().positive());
+
+/**
+ * `/`: the outbox, narrowed by `?status=`, `?client=` and `?q=`, from
+ * `?offset=`.
+ */
 export const outboxSearch = zodSearch({
   status: StatusFilterSchema,
   client: searchText,
   q: searchText,
+  offset: pageOffset,
 });
 
 const SearchRecordSchema = z.record(z.string(), z.unknown());

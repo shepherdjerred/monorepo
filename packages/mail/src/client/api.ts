@@ -14,6 +14,7 @@ import { z } from "zod";
 import type { AppRouter } from "@shepherdjerred/mail/shared/trpc-contract.ts";
 
 import type { OutboxFilter } from "./format.ts";
+import { OUTBOX_PAGE_SIZE } from "./outbox-paging.ts";
 import { useTRPC } from "./trpc.ts";
 
 const REFRESH_MS = 15_000;
@@ -32,12 +33,17 @@ function retryUnlessNotFound(failureCount: number, error: unknown): boolean {
   return !isNotFoundError(error) && failureCount < 1;
 }
 
-/** The outbox filter as `messages.list` takes it. */
-export function outboxListInput(filter: OutboxFilter): AdminMessagesInput {
+/** One page of the filtered outbox as `messages.list` takes it. */
+export function outboxListInput(
+  filter: OutboxFilter,
+  offset = 0,
+): AdminMessagesInput {
   return {
     ...(filter.status === undefined ? {} : { status: filter.status }),
     ...(filter.client === undefined ? {} : { clientId: filter.client }),
     ...(filter.q === undefined ? {} : { q: filter.q }),
+    limit: OUTBOX_PAGE_SIZE,
+    offset,
   };
 }
 
@@ -71,10 +77,10 @@ export function useAdminOverview() {
   });
 }
 
-export function useAdminMessages(filter: OutboxFilter) {
+export function useAdminMessages(filter: OutboxFilter, offset: number) {
   const trpc = useTRPC();
   return useQuery({
-    ...trpc.messages.list.queryOptions(outboxListInput(filter)),
+    ...trpc.messages.list.queryOptions(outboxListInput(filter, offset)),
     refetchInterval: REFRESH_MS,
   });
 }

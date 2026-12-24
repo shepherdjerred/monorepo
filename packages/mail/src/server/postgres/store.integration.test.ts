@@ -5,11 +5,13 @@ import { startMailServer } from "@shepherdjerred/mail/server/server.ts";
 import {
   buildSampleEnqueueInput,
   registerMailRepositoryContractSuite,
+  type HarnessCreator,
 } from "@shepherdjerred/mail/server/store-contract.ts";
+import { registerMailPagingContractSuite } from "@shepherdjerred/mail/server/store-paging-contract.ts";
 import { PostgresMailStore } from "./store.ts";
 import { createMigratedMailTestDatabase } from "./test-database.ts";
 
-registerMailRepositoryContractSuite("PostgresMailStore", async () => {
+const createHarness: HarnessCreator = async () => {
   const db = await createMigratedMailTestDatabase();
   return {
     factory: {
@@ -20,7 +22,10 @@ registerMailRepositoryContractSuite("PostgresMailStore", async () => {
     },
     cleanup: db.drop,
   };
-});
+};
+
+registerMailRepositoryContractSuite("PostgresMailStore", createHarness);
+registerMailPagingContractSuite("PostgresMailStore", createHarness);
 
 describe("PostgresMailStore PostgreSQL concurrency and server wiring", () => {
   test("FOR UPDATE SKIP LOCKED claims each due message at most once across concurrent workers", async () => {
