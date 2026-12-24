@@ -9,17 +9,18 @@ import {
 import type { VirtualKeysDesiredState } from "@shepherdjerred/llm-policy/schema";
 import { openSecretVault } from "#lib/llm/credential-writes.ts";
 import { resolveCredentialValues } from "#lib/credentials.ts";
+import { trustedGatewayOrigin } from "#lib/llm/gateway-origin.ts";
 import {
   openGatewayAdmin,
   type GatewayAdmin,
   type GatewayFetch,
-} from "#lib/llm/gateway-admin.ts";
+} from "@shepherdjerred/llm-policy/gateway-admin";
 import {
   gatewayProxyStatus,
   resolveGatewayProxyPaths,
   type GatewayProxyPaths,
 } from "#lib/llm/proxy-env.ts";
-import { formatVirtualKeysPlan } from "#lib/llm/virtual-keys-format.ts";
+import { formatVirtualKeysPlan } from "@shepherdjerred/llm-policy/virtual-keys-format";
 import {
   applyVirtualKeysPlan,
   prune,
@@ -27,7 +28,7 @@ import {
   pruneTargets,
   readLiveVirtualKeys,
   type OpenVault,
-} from "#lib/llm/virtual-keys.ts";
+} from "@shepherdjerred/llm-policy/virtual-keys";
 
 const KEYS_HELP = `
 toolkit llm keys — compare the declared gateway virtual keys with the live ones
@@ -83,6 +84,7 @@ async function connect(deps: KeysCommandDeps): Promise<GatewayAdmin> {
   const given = deps.adminToken;
   return openGatewayAdmin({
     adminUrl: status.adminUrl,
+    trustedOrigin: trustedGatewayOrigin,
     token: given === undefined ? adminToken : () => Promise.resolve(given),
     fetchImpl: deps.fetchImpl,
     sleep: deps.sleep,

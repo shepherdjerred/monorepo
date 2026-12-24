@@ -1,8 +1,4 @@
-import type {
-  BudgetChange,
-  SettingChange,
-  VirtualKeysPlan,
-} from "@shepherdjerred/llm-policy/plan";
+import type { BudgetChange, SettingChange, VirtualKeysPlan } from "./plan.ts";
 import type { PruneTarget } from "./virtual-keys.ts";
 
 function setting(value: SettingChange["live"]): string {

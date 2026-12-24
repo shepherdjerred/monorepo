@@ -22,3 +22,9 @@ export function assertTrustedGatewayOrigin(adminUrl: string): void {
     `Refusing to send the LLM gateway admin token to ${origin}; only ${DEFAULT_GATEWAY_ADMIN_URL} may receive it. Fix adminUrl with \`toolkit llm proxy enable --admin-url ${DEFAULT_GATEWAY_ADMIN_URL}\`.`,
   );
 }
+
+/** The only origin the admin token may go to. Throws for any other URL. */
+export function trustedGatewayOrigin(adminUrl: string): string {
+  assertTrustedGatewayOrigin(adminUrl);
+  return DEFAULT_GATEWAY_ADMIN_URL;
+}

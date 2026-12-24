@@ -3,8 +3,11 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { VirtualKeysDesiredStateSchema } from "@shepherdjerred/llm-policy/schema";
+import type {
+  SecretItem,
+  SecretVault,
+} from "@shepherdjerred/llm-policy/virtual-keys";
 import { handleKeys, type KeysCommandDeps } from "#commands/llm-keys.ts";
-import type { SecretItem, SecretVault } from "#lib/llm/credential-writes.ts";
 import { DEFAULT_GATEWAY_ADMIN_URL } from "#lib/llm/proxy-env.ts";
 
 const PATHS = {

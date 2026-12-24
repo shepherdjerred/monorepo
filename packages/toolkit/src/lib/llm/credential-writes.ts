@@ -1,3 +1,4 @@
+import type { SecretVault } from "@shepherdjerred/llm-policy/virtual-keys";
 import { z } from "zod";
 import {
   resolutionContext,
@@ -62,20 +63,6 @@ function parseOutput<Schema extends z.ZodType>(
     return null;
   }
 }
-
-export type SecretItem = {
-  readonly title: string;
-  readonly field: string;
-  readonly secret: string;
-  readonly note: string;
-};
-
-export type SecretVault = {
-  /** Titles and IDs of every item in the vault. */
-  readonly itemNames: () => Promise<ReadonlySet<string>>;
-  /** Creates the item, then reads the field back. Returns the item's ID. */
-  readonly createItem: (item: SecretItem) => Promise<string>;
-};
 
 /** Takes the account's token first, so that a missing one fails before any other work. */
 export async function openSecretVault(

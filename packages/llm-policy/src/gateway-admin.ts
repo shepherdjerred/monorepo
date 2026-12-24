@@ -1,6 +1,4 @@
 import { z } from "zod";
-import { assertTrustedGatewayOrigin } from "./gateway-origin.ts";
-import { DEFAULT_GATEWAY_ADMIN_URL } from "./proxy-env.ts";
 
 export type GatewayFetch = (
   input: string,
@@ -61,21 +59,29 @@ function busyWaitMs(response: Response, text: string): number | null {
   return Math.min(wait, MAX_BUSY_WAIT_SECONDS) * 1000;
 }
 
+/**
+ * Decides where the admin token may go: returns the origin to send requests to,
+ * or throws. Requests never go to `adminUrl` itself, so the check cannot be
+ * skipped.
+ */
+export type TrustedOrigin = (adminUrl: string) => string;
+
 /** Refuses an untrusted origin before it asks for the token, and on every request. */
 export async function openGatewayAdmin(options: {
   readonly adminUrl: string;
+  readonly trustedOrigin: TrustedOrigin;
   readonly token: () => Promise<string>;
   readonly fetchImpl?: GatewayFetch | undefined;
   readonly sleep?: ((ms: number) => Promise<void>) | undefined;
 }): Promise<GatewayAdmin> {
-  assertTrustedGatewayOrigin(options.adminUrl);
+  options.trustedOrigin(options.adminUrl);
   const token = await options.token();
   const fetchImpl = options.fetchImpl ?? fetch;
   const actor = `toolkit-llm-keys/${crypto.randomUUID()}`;
   const sleep = options.sleep ?? Bun.sleep;
   const request = ({ method, path, body }: AdminRequest): Promise<Response> => {
-    assertTrustedGatewayOrigin(options.adminUrl);
-    return fetchImpl(`${DEFAULT_GATEWAY_ADMIN_URL}/admin/v1${path}`, {
+    const origin = options.trustedOrigin(options.adminUrl);
+    return fetchImpl(`${origin}/admin/v1${path}`, {
       method,
       redirect: "error",
       signal: AbortSignal.timeout(TIMEOUT_MS),

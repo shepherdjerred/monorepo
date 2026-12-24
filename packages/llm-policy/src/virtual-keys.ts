@@ -1,21 +1,32 @@
+import { z } from "zod";
 import {
   LiveKeyBudgetSchema,
   LiveSharedBudgetSchema,
   LiveVirtualKeySchema,
   type LiveVirtualKeysState,
-} from "@shepherdjerred/llm-policy/live";
-import {
-  declaredSettings,
-  type VirtualKeysPlan,
-} from "@shepherdjerred/llm-policy/plan";
+} from "./live.ts";
+import { declaredSettings, type VirtualKeysPlan } from "./plan.ts";
 import type {
   BudgetLimits,
   VirtualKeyDeclaration,
   VirtualKeysDesiredState,
-} from "@shepherdjerred/llm-policy/schema";
-import { z } from "zod";
-import type { SecretVault } from "./credential-writes.ts";
+} from "./schema.ts";
 import { GatewayRejection, type GatewayAdmin } from "./gateway-admin.ts";
+
+export type SecretItem = {
+  readonly title: string;
+  readonly field: string;
+  readonly secret: string;
+  readonly note: string;
+};
+
+/** Where a new key's secret goes. The caller owns it: this package reads no secret store. */
+export type SecretVault = {
+  /** Titles and IDs of every item in the vault. */
+  readonly itemNames: () => Promise<ReadonlySet<string>>;
+  /** Creates the item, then reads the field back. Returns the item's ID. */
+  readonly createItem: (item: SecretItem) => Promise<string>;
+};
 
 export type OpenVault = (use: {
   readonly creates: boolean;

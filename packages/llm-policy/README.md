@@ -2,7 +2,13 @@
 
 The `llm-gateway` virtual keys and budgets that should exist, and the plan that
 compares them with the live ones. Hub and toolkit import the same plan, so both
-show the same drift. Nothing here makes a request.
+show the same drift.
+
+Planning makes no request. `./gateway-admin` and `./virtual-keys` make the
+changes, for `toolkit llm keys`, and need Bun. This package reads no secret
+store: the caller passes in the admin token, the 1Password vault, and
+`trustedOrigin`, the check that decides where the token may go. All three are
+required, and requests go only to the origin that the check returns.
 
 | Import                                                       | Contents                                                      |
 | ------------------------------------------------------------ | ------------------------------------------------------------- |
@@ -10,6 +16,9 @@ show the same drift. Nothing here makes a request.
 | `@shepherdjerred/llm-policy/schema`                          | `VirtualKeysDesiredStateSchema` and its types                 |
 | `@shepherdjerred/llm-policy/live`                            | Schemas for the gateway's key, budget and shared budget lists |
 | `@shepherdjerred/llm-policy/plan`                            | `planVirtualKeys(desired, live)`                              |
+| `@shepherdjerred/llm-policy/gateway-admin`                   | `openGatewayAdmin`, a client for the gateway's admin API      |
+| `@shepherdjerred/llm-policy/virtual-keys`                    | Reads the live keys, applies a plan, and prunes               |
+| `@shepherdjerred/llm-policy/virtual-keys-format`             | `formatVirtualKeysPlan`, the plan as text                     |
 | `@shepherdjerred/llm-policy/virtual-keys-desired-state.json` | The raw file                                                  |
 
 ## Changing a key

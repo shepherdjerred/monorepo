@@ -8,6 +8,9 @@
     "./schema": "./src/schema.ts",
     "./live": "./src/live.ts",
     "./plan": "./src/plan.ts",
+    "./gateway-admin": "./src/gateway-admin.ts",
+    "./virtual-keys": "./src/virtual-keys.ts",
+    "./virtual-keys-format": "./src/virtual-keys-format.ts",
     "./virtual-keys-desired-state.json": "./src/virtual-keys-desired-state.json"
   },
   "scripts": {
