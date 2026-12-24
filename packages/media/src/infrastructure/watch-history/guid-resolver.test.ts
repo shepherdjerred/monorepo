@@ -215,6 +215,38 @@ describe("createPlexGuidResolver", () => {
     expect(fetcher).toHaveBeenCalledTimes(3);
     expect(await resolve("plex://movie/missing")).toBeNull();
   });
+
+  it("supports a lazy async plexToken provider for Plex Cloud metadata lookups", async () => {
+    const { db } = createInMemoryIdentityStore();
+    let seenToken: string | undefined;
+    const fetcher = vi.fn(
+      (_input: string | URL | Request, init?: RequestInit) => {
+        const headers = new Headers(init?.headers);
+        seenToken = headers.get("X-Plex-Token") ?? undefined;
+        return Promise.resolve(
+          Response.json({
+            MediaContainer: {
+              Metadata: [
+                {
+                  type: "movie",
+                  title: "Shrek 2",
+                  year: 2004,
+                  Guid: [{ id: "tmdb://809" }],
+                },
+              ],
+            },
+          }),
+        );
+      },
+    );
+    const resolve = createPlexGuidResolver(db, {
+      plexToken: () => Promise.resolve("lazy-owner-token"),
+      fetcher,
+    });
+    const resolved = await resolve("plex://movie/shrek2");
+    expect(resolved?.tmdbId).toBe(809);
+    expect(seenToken).toBe("lazy-owner-token");
+  });
 });
 
 describe("pure history row parsers", () => {

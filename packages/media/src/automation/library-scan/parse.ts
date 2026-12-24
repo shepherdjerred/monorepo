@@ -1,5 +1,6 @@
 import path from "node:path";
 import { parseReleaseName } from "#domain/release-parser.ts";
+import type { ProbedFileFacts } from "#shared/library-scan/contract.ts";
 
 export const VIDEO_EXTENSIONS = new Set([
   ".mkv",
@@ -14,6 +15,8 @@ export const VIDEO_EXTENSIONS = new Set([
 const SKIPPED_NAMES = new Set(["Thumbs.db", ".DS_Store"]);
 const TMDB_TAG = /[[{]tmdb[-=](\d+)[\]}]/iu;
 const YEAR_IN_PARENS = /\((\d{4})\)/u;
+/** Sonarr's suffix for a regional remake, such as "The Office (US)". */
+export const REGION_QUALIFIER = /\s*\((US|UK|AU|CA|NZ)\)\s*$/iu;
 const SEASON_DIR = /^season[ ._-]*\d+$/iu;
 
 export type ParsedMovieFile = {
@@ -47,17 +50,6 @@ export type ResolvedCatalogTarget = {
 export type CatalogResolver = (
   parsed: ParsedLibraryFile,
 ) => Promise<ResolvedCatalogTarget | null>;
-
-export type ProbedFileFacts = {
-  sizeBytes: bigint;
-  mtimeMs: number;
-  durationSeconds?: number;
-  formatName?: string;
-  videoCodec?: string;
-  videoHeight?: number;
-  audioLanguages?: string[];
-  subtitleLanguages?: string[];
-};
 
 export type FileProber = (absolutePath: string) => Promise<ProbedFileFacts>;
 
@@ -104,6 +96,8 @@ function parseFolderTitleYear(folder: string): {
       return { title: before, year: parsedYear };
     }
   }
+  // Release parsing strips the parentheses that tell a region from a title word.
+  if (REGION_QUALIFIER.test(cleaned)) return { title: cleaned, year: null };
   const release = parseReleaseName(cleaned);
   const title = release.title.length > 0 ? release.title : cleaned;
   return { title, year: release.year };

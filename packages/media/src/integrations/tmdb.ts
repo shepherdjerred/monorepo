@@ -35,6 +35,7 @@ const SeriesSchema = z.object({
   poster_path: z.string().nullable(),
   backdrop_path: z.string().nullable(),
   original_language: z.string(),
+  origin_country: z.array(z.string()).optional(),
 });
 const paging = {
   page: z.number().int().positive(),

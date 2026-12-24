@@ -2703,15 +2703,28 @@ TypeScript and C# validate the shared
 
 ## Filesystem library scanner
 
-[`src/automation/library-scan.ts`](src/automation/library-scan.ts) walks the
-configured `/data/movies` and `/data/tv` roots read-only (never moving,
-renaming, or deleting files on disk), skips hidden/control directories
-(`.media-control`, `@Recycle`, `.plexignore`, etc.), recognizes standard video
-extensions, parses `{tmdb-<id>}` tags or title/year/`SxxExx` coordinates
-(resolving missing TMDB IDs via an optional catalog resolver), optionally probes
-files with `ffprobe`, and idempotently upserts `MediaItem`, `MediaIntent`
-(`libraryKeep: true`, `automationEpoch`), `LibraryAsset` (`state: "published"`,
-`owned: true`), and `AssetCoverage`.
+[`src/automation/library-scan.ts`](src/automation/library-scan.ts) has two
+halves, because only `media-files` mounts `/data`:
+
+1. `collectMediaLibraryDiskFilesWorkflow` runs on `media-files`. It walks
+   `/data/movies` and `/data/tv` read-only, skips hidden and control directories
+   (`.media-control`, `@Recycle`, `.plexignore`, etc.), and returns the path,
+   size, and modification time of each video file.
+2. `media-api` parses those paths and idempotently upserts `MediaItem`,
+   `MediaIntent` (`libraryKeep: true`, `automationEpoch`), `LibraryAsset`
+   (`state: "published"`, `owned: true`), and `AssetCoverage`. When a title
+   already has a current file, another file for it is recorded as not current.
+
+A file's TMDB identity comes from the first of these that applies:
+
+1. A `{tmdb-<id>}` tag in the path.
+2. The identity Media already holds for the movie or show folder.
+3. A TMDB search with exactly one match on title, year, and region. A suffix
+   such as `(US)` is compared with the series' origin country.
+
+Media does not choose between several matches. It lists the file in
+`skippedFiles` as `missing_tmdb_id`; add a `{tmdb-<id>}` tag to the folder and
+scan again.
 
 Owners trigger a scan via `POST /api/v1/manage/library/scan`, which returns
 `{ scannedFiles, adoptedMovies, adoptedEpisodes, updatedAssets, skippedFiles, errors }`.

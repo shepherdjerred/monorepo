@@ -33,11 +33,8 @@ import { createMediaIssuesService } from "#infrastructure/issues/service.ts";
 import { createCatalogVariantSuggestionsService } from "#infrastructure/variants/catalog-variants.ts";
 import { DiscordOAuth } from "#infrastructure/discord-auth.ts";
 import { createMediaWorkflowStarter } from "#automation/temporal-client.ts";
-import { scanMediaLibrary } from "#automation/library-scan.ts";
-import {
-  createFfprobeFileProber,
-  createTmdbCatalogResolver,
-} from "#automation/library-scan/adapters.ts";
+import { adoptCollectedLibraryFiles } from "#automation/library-scan.ts";
+import { createTmdbCatalogResolver } from "#automation/library-scan/adapters.ts";
 import { createGates } from "#automation/network/bootstrap.ts";
 import { createOutboxActivities } from "#automation/store.ts";
 import { renderMediaMetrics } from "#infrastructure/metrics.ts";
@@ -50,6 +47,7 @@ import {
   listPlexHistoricalViews,
 } from "#infrastructure/playback/plex-history.ts";
 import { createWatchHistoryService } from "#infrastructure/watch-history/service.ts";
+import { createOwnerPlexTokenProvider } from "#infrastructure/watch-history/owner-token.ts";
 import { PrismaCalendarApplication } from "#infrastructure/library/views/calendar.ts";
 import { PrismaRemovalHistoryApplication } from "#infrastructure/library/views/removals.ts";
 import { PrismaLibraryApplication } from "#infrastructure/library/views/library.ts";
@@ -235,6 +233,7 @@ const app = createMediaApp({
     serverMachineId: bootstrap.PLEX_SERVER_MACHINE_ID,
     playback: playbackHistory,
     tmdb: tmdbClient,
+    plexToken: createOwnerPlexTokenProvider(database, cipher),
   }),
   plexHistory: {
     list: (actor, query) =>
@@ -324,11 +323,12 @@ const app = createMediaApp({
   },
   plexAdmin: plexAdministration,
   libraryScan: {
-    scan: () =>
-      scanMediaLibrary(database, {
+    scan: async () => {
+      const files = await temporal.collectLibraryDiskFiles();
+      return await adoptCollectedLibraryFiles(database, files, {
         resolveCatalog: createTmdbCatalogResolver(tmdbClient),
-        probeFile: createFfprobeFileProber(),
-      }),
+      });
+    },
   },
   catalog: catalogApplication,
   variantSuggestions: createCatalogVariantSuggestionsService({

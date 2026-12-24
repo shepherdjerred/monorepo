@@ -41,49 +41,60 @@ function statusWhereSql(
     : Prisma.sql`${col} <> 'available'`;
 }
 
+function propagatedSeriesCteSql(): Prisma.Sql {
+  return Prisma.sql`
+    propagated_series AS MATERIALIZED (
+      WITH series_descendants AS (
+        SELECT s.id AS series_id, s.id AS desc_id, s.kind AS desc_kind
+        FROM "MediaItem" s
+        WHERE s.kind = 'series'
+        UNION ALL
+        SELECT s.id AS series_id, sn.id AS desc_id, sn.kind AS desc_kind
+        FROM "MediaItem" s
+        JOIN "MediaItem" sn ON sn."parentId" = s.id
+        WHERE s.kind = 'series'
+        UNION ALL
+        SELECT s.id AS series_id, ep.id AS desc_id, ep.kind AS desc_kind
+        FROM "MediaItem" s
+        JOIN "MediaItem" sn ON sn."parentId" = s.id
+        JOIN "MediaItem" ep ON ep."parentId" = sn.id
+        WHERE s.kind = 'series'
+      ),
+      series_intent_flags AS (
+        SELECT
+          d.series_id,
+          BOOL_OR(d.desc_kind = 'series' AND mi.monitoring = false AND mi."libraryMonitoring" = false AND mi."libraryKeep" = false) AS root_suppressed,
+          BOOL_OR(d.desc_kind <> 'series' AND (mi."libraryKeep" = true OR mi."libraryMonitoring" = true)) AS has_kept_or_monitored_child,
+          BOOL_OR(mi.monitoring = true OR mi."libraryMonitoring" = true OR mi."libraryKeep" = true) AS has_any_interest
+        FROM series_descendants d
+        JOIN "MediaIntent" mi ON mi."mediaId" = d.desc_id AND mi.edition = 'default'
+        GROUP BY d.series_id
+      ),
+      series_owned_episodes AS (
+        SELECT DISTINCT d.series_id
+        FROM series_descendants d
+        JOIN "AssetCoverage" ac ON ac."mediaId" = d.desc_id AND ac.edition = 'default' AND ac."current" = true
+        JOIN "LibraryAsset" la ON la.id = ac."assetId" AND la.owned = true AND la.state = 'published'
+        WHERE d.desc_kind = 'episode'
+      )
+      SELECT f.series_id
+      FROM series_intent_flags f
+      LEFT JOIN series_owned_episodes o ON o.series_id = f.series_id
+      WHERE NOT COALESCE(f.root_suppressed, false)
+        AND (
+          COALESCE(f.has_kept_or_monitored_child, false)
+          OR (o.series_id IS NOT NULL AND COALESCE(f.has_any_interest, false))
+        )
+    )
+  `;
+}
+
 function seriesPropagationWhereSql(): Prisma.Sql {
   const seriesRoot = Prisma.sql`CASE WHEN p1.kind = 'series' THEN p1.id ELSE p2.id END`;
-  const sameSeries = Prisma.sql`(sib."parentId" = (${seriesRoot}) OR sib_p."parentId" = (${seriesRoot}))`;
   return Prisma.sql`
     (
       m.kind = 'episode'
-      AND (${seriesRoot}) IS NOT NULL
-      AND NOT EXISTS (
-        SELECT 1 FROM "MediaIntent" ri
-        WHERE ri."mediaId" = (${seriesRoot})
-          AND ri.edition = 'default'
-          AND ri.monitoring = false AND ri."libraryMonitoring" = false AND ri."libraryKeep" = false
-      )
-      AND (
-        EXISTS (
-          SELECT 1 FROM "MediaItem" sib
-          LEFT JOIN "MediaItem" sib_p ON sib_p.id = sib."parentId"
-          JOIN "MediaIntent" smi ON smi."mediaId" = sib.id AND smi.edition = 'default'
-          WHERE ${sameSeries} AND (smi."libraryKeep" = true OR smi."libraryMonitoring" = true)
-        )
-        OR (
-          EXISTS (
-            SELECT 1 FROM "MediaItem" sib
-            LEFT JOIN "MediaItem" sib_p ON sib_p.id = sib."parentId"
-            JOIN "AssetCoverage" sac ON sac."mediaId" = sib.id AND sac.edition = 'default' AND sac."current" = true
-            JOIN "LibraryAsset" sla ON sla.id = sac."assetId" AND sla.owned = true AND sla.state = 'published'
-            WHERE sib.kind = 'episode' AND ${sameSeries}
-          )
-          AND (
-            EXISTS (
-              SELECT 1 FROM "MediaIntent" ri
-              WHERE ri."mediaId" = (${seriesRoot}) AND ri.edition = 'default'
-                AND (ri.monitoring = true OR ri."libraryMonitoring" = true OR ri."libraryKeep" = true)
-            )
-            OR EXISTS (
-              SELECT 1 FROM "MediaItem" sib
-              LEFT JOIN "MediaItem" sib_p ON sib_p.id = sib."parentId"
-              JOIN "MediaIntent" smi ON smi."mediaId" = sib.id AND smi.edition = 'default'
-              WHERE ${sameSeries} AND (smi.monitoring = true OR smi."libraryKeep" = true)
-            )
-          )
-        )
-      )
+      AND (${seriesRoot}) IN (SELECT series_id FROM propagated_series)
     )
   `;
 }
@@ -135,7 +146,8 @@ export function buildCalendarCtesSql(context: CalendarSqlContext): Prisma.Sql {
       : Prisma.sql`TRUE`;
 
   return Prisma.sql`
-    WITH base_rows AS (
+    WITH ${propagatedSeriesCteSql()},
+    base_rows AS (
       SELECT
         r.id, r."mediaId" AS media_id, r.kind, r.date,
         m.kind::text AS media_kind, m.year, m.availability::text AS availability,

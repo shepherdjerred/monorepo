@@ -10,6 +10,7 @@ import {
   assertPresentationOwnership,
   type PresentationExecution,
 } from "./plex-presentation/ownership.ts";
+import type { CollectedLibraryDiskFile } from "#shared/library-scan/contract.ts";
 
 /** A failed connection is not cached; committed outbox entries remain retryable. */
 export function createMediaWorkflowStarter(config: {
@@ -19,6 +20,7 @@ export function createMediaWorkflowStarter(config: {
   start: WorkflowStarter;
   describe: MediaAutomationContext["describeWorkflow"];
   authorizePresentation: (execution: PresentationExecution) => Promise<void>;
+  collectLibraryDiskFiles: () => Promise<CollectedLibraryDiskFile[]>;
   close: () => Promise<void>;
 } {
   let connection: Connection | null = null;
@@ -95,6 +97,20 @@ export function createMediaWorkflowStarter(config: {
         if (!(error instanceof WorkflowExecutionAlreadyStartedError))
           throw error;
       }
+    },
+    async collectLibraryDiskFiles() {
+      const connected = await getConnection();
+      const client = new Client({
+        connection: connected,
+        namespace: config.namespace,
+      });
+      return await client.workflow.execute<
+        () => Promise<CollectedLibraryDiskFile[]>
+      >("collectMediaLibraryDiskFilesWorkflow", {
+        workflowId: `media-library-scan-${crypto.randomUUID()}`,
+        taskQueue: "monorepo-workflows",
+        args: [],
+      });
     },
     async close() {
       if (connecting !== null) {

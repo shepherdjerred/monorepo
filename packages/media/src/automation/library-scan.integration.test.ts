@@ -8,7 +8,7 @@ import { CredentialCipher } from "#application/security.ts";
 import { createCatalogActivities } from "#automation/reconciliation/catalog.ts";
 import { createAutomationTestContext } from "#testing/automation.ts";
 import { startMediaTestPostgres } from "#testing/postgres.ts";
-import { scanMediaLibrary } from "./library-scan.ts";
+import { scanMediaLibrary } from "#testing/library-scan.ts";
 
 let cluster: Awaited<ReturnType<typeof startMediaTestPostgres>>;
 let tempRoot: string;
@@ -359,4 +359,53 @@ test("re-scanning preserves managed asset properties and catalog refresh reuses 
     where: { mediaId: scannedEpisode.id, current: true },
   });
   expect(coverage).toHaveLength(1);
+});
+
+test("a rescan keeps a folder's recorded show, gives new episodes the same one, and tolerates two files per episode", async () => {
+  const db = cluster.database;
+  const tvRoot = path.join(tempRoot, "recorded", "tv");
+  const season = path.join(tvRoot, "The Diplomat", "Season 01");
+  await mkdir(season, { recursive: true });
+  const episode = (name: string) =>
+    path.join(season, `The Diplomat - ${name}.mkv`);
+  await Bun.write(episode("S01E01 - The Cinderella Thing"), "one");
+  const options = {
+    moviesRoot: path.join(tempRoot, "recorded", "movies"),
+    tvRoot,
+  };
+  const first = await scanMediaLibrary(db, {
+    ...options,
+    resolveCatalog: () =>
+      Promise.resolve({ tmdbId: 203_857, title: "The Diplomat", year: 2023 }),
+  });
+  expect(first).toMatchObject({ adoptedEpisodes: 1, errors: [] });
+
+  await Bun.write(episode("S01E01 - The Cinderella Thing 2160p"), "copy");
+  await Bun.write(episode("S01E02 - 5 to 9"), "two");
+  const second = await scanMediaLibrary(db, {
+    ...options,
+    resolveCatalog: () =>
+      Promise.resolve({ tmdbId: 93_020, title: "The Diplomat", year: 2019 }),
+  });
+  expect(second).toMatchObject({
+    scannedFiles: 3,
+    adoptedEpisodes: 2,
+    updatedAssets: 0,
+    skippedFiles: [],
+    errors: [],
+  });
+  expect(
+    await db.mediaItem.count({ where: { kind: "series", tmdbId: 93_020 } }),
+  ).toBe(0);
+  const show = await db.mediaItem.findUniqueOrThrow({
+    where: { kind_tmdbId: { kind: "series", tmdbId: 203_857 } },
+  });
+  expect(
+    await db.libraryAsset.count({ where: { editionRootId: show.id } }),
+  ).toBe(3);
+  const original = await db.libraryAsset.findUniqueOrThrow({
+    where: { path: episode("S01E01 - The Cinderella Thing") },
+    include: { coverage: true },
+  });
+  expect(original.coverage.map((row) => row.current)).toEqual([true]);
 });
