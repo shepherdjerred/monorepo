@@ -436,7 +436,6 @@ adaptive_lighting:
       - light.room_and_board_1
       - light.room_and_board_2
       - light.hue_color_lamp_1
-      - light.bludot_stilt_lamp
     min_brightness: 35
     max_brightness: 100
     min_color_temp: 2500

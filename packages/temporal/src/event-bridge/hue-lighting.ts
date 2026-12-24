@@ -13,6 +13,7 @@ import {
   TV_ENTERTAINMENT_SENSOR,
   type AdaptiveLightGroup,
   type HueButtonAction,
+  type HueRoom,
 } from "#shared/infra/hue-lighting.ts";
 
 const UNAVAILABLE_STATES = new Set(["unavailable", "unknown"]);
@@ -270,11 +271,29 @@ async function executeButtonAction(
     return;
   }
 
-  if (eventType !== "short_release") return;
-  await handleShortRelease(rest, action.kind, groups);
+  if (eventType !== pressTrigger(action)) return;
+  await handlePress(rest, action.kind, groups);
 }
 
-async function handleShortRelease(
+/** Bedroom Off/Toggle holds toggle sleep mode and must not also switch lights. */
+function holdTogglesSleepMode(action: HueButtonAction): boolean {
+  return (
+    action.room === "bedroom" &&
+    (action.kind === "off" || action.kind === "toggle")
+  );
+}
+
+/**
+ * Hue delivers `short_release` about a second after `initial_press`, so act on
+ * the press unless a hold on the same button means something incompatible.
+ */
+function pressTrigger(
+  action: HueButtonAction,
+): "initial_press" | "short_release" {
+  return holdTogglesSleepMode(action) ? "short_release" : "initial_press";
+}
+
+async function handlePress(
   rest: HueRestLike,
   kind: Exclude<HueButtonAction["kind"], "rotary" | "dim_up" | "dim_down">,
   groups: readonly AdaptiveLightGroup[],
@@ -306,11 +325,30 @@ async function handleLongPress(
     await applyPreset(rest, groups, FULL_BRIGHT_PRESET);
     return;
   }
-  if (
-    action.room === "bedroom" &&
-    (action.kind === "off" || action.kind === "toggle")
-  ) {
+  if (holdTogglesSleepMode(action)) {
     await toggleBedroomSleepMode(rest);
+  }
+}
+
+const roomQueues = new Map<HueRoom, Promise<true>>();
+
+/**
+ * Runs a room's actions in arrival order. State changes are dispatched
+ * concurrently, so a hold's preset could otherwise finish before the press.
+ */
+async function runInRoomOrder(
+  room: HueRoom,
+  run: () => Promise<void>,
+): Promise<void> {
+  const previous = roomQueues.get(room);
+  const finished = Promise.withResolvers<true>();
+  roomQueues.set(room, finished.promise);
+  try {
+    await previous;
+    await run();
+  } finally {
+    // Release on failure too, so one bad press cannot block the room.
+    finished.resolve(true);
   }
 }
 
@@ -354,6 +392,8 @@ export async function handleHueLightingStateChanged(
   const rawSteps = newAttributes?.["steps"];
   const steps = typeof rawSteps === "number" ? rawSteps : undefined;
 
-  await executeButtonAction(rest, action, eventType, steps);
+  await runInRoomOrder(action.room, () =>
+    executeButtonAction(rest, action, eventType, steps),
+  );
   return true;
 }

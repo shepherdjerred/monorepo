@@ -34,9 +34,7 @@ export const BEDROOM_LIGHTS = [
   "light.room_and_board_table_lamp",
 ] as const;
 
-export const GUEST_BEDROOM_LIGHTS = ["light.bludot_stilt_lamp"] as const;
-
-export type HueRoom = "living_room" | "office" | "bedroom" | "guest_bedroom";
+export type HueRoom = "living_room" | "office" | "bedroom";
 
 export type HueButtonAction =
   | { readonly kind: "adaptive_on"; readonly room: HueRoom }
@@ -69,21 +67,6 @@ export const HUE_EVENT_ACTIONS: Readonly<Record<string, HueButtonAction>> = {
   "event.bedroom_switch_button_2": { kind: "dim_up", room: "bedroom" },
   "event.bedroom_switch_button_3": { kind: "dim_down", room: "bedroom" },
   "event.bedroom_switch_button_4": { kind: "off", room: "bedroom" },
-
-  // Guest bedroom dimmer switch
-  "event.hue_dimmer_switch_2_button_1": {
-    kind: "adaptive_on",
-    room: "guest_bedroom",
-  },
-  "event.hue_dimmer_switch_2_button_2": {
-    kind: "dim_up",
-    room: "guest_bedroom",
-  },
-  "event.hue_dimmer_switch_2_button_3": {
-    kind: "dim_down",
-    room: "guest_bedroom",
-  },
-  "event.hue_dimmer_switch_2_button_4": { kind: "off", room: "guest_bedroom" },
 
   // Living room Tap Dial (4 buttons + rotary ring)
   "event.living_room_dial_button_1": {
@@ -163,13 +146,6 @@ export function roomAdaptiveGroups(
         {
           adaptiveSwitch: ADAPTIVE_LIGHTING_SWITCHES.bedroom,
           lights: BEDROOM_LIGHTS,
-        },
-      ];
-    case "guest_bedroom":
-      return [
-        {
-          adaptiveSwitch: ADAPTIVE_LIGHTING_SWITCHES.indoors,
-          lights: GUEST_BEDROOM_LIGHTS,
         },
       ];
   }
