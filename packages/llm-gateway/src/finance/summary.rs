@@ -4,7 +4,7 @@ use crate::db::map_sqlx_err;
 use crate::types::GatewayError;
 use chrono::{DateTime, NaiveDate, Utc};
 use serde::Serialize;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 const DAYS_PER_MONTH: f64 = 365.25 / 12.0;
 
@@ -71,6 +71,19 @@ pub(crate) struct Summary {
     pub(crate) providers: Vec<ProviderPosition>,
 }
 
+/// One provider's API cost on one UTC day, and who paid it.
+#[derive(Debug, Clone, Serialize)]
+pub(crate) struct DailyPosition {
+    pub(crate) day: NaiveDate,
+    pub(crate) provider: String,
+    pub(crate) gateway_api_usd: f64,
+    /// `null` until the day's bill is complete.
+    pub(crate) provider_billed_usd: Option<f64>,
+    pub(crate) is_complete: bool,
+    pub(crate) included_credit_applied_usd: f64,
+    pub(crate) net_cash_api_usd: f64,
+}
+
 /// One provider's day in the gateway's own ledger.
 #[derive(Debug, Clone, Copy, Default)]
 struct RecordedDay {
@@ -110,6 +123,35 @@ impl Days {
             .map(|(day, bill)| (day, bill.billed_usd));
         recorded.chain(billed).collect()
     }
+
+    /// Each day of `span` that has turns or a bill.
+    fn positions(
+        &self,
+        span: DaySpan,
+        provider: &str,
+        covered: &BTreeMap<NaiveDate, f64>,
+    ) -> Vec<DailyPosition> {
+        let costs = self.costs();
+        let days: BTreeSet<_> = self.recorded.keys().chain(self.billed.keys()).collect();
+        days.into_iter()
+            .filter(|day| span.contains(**day))
+            .map(|day| {
+                let own = self.recorded.get(day).copied().unwrap_or_default();
+                let bill = self.billed.get(day).filter(|bill| bill.is_complete);
+                let cost = costs.get(day).copied().unwrap_or_default();
+                let applied = covered.get(day).copied().unwrap_or_default();
+                DailyPosition {
+                    day: *day,
+                    provider: provider.to_owned(),
+                    gateway_api_usd: own.api_usd,
+                    provider_billed_usd: bill.map(|bill| bill.billed_usd),
+                    is_complete: bill.is_some(),
+                    included_credit_applied_usd: applied,
+                    net_cash_api_usd: cost - applied,
+                }
+            })
+            .collect()
+    }
 }
 
 impl Position {
@@ -145,6 +187,25 @@ type RecordedRow = (String, NaiveDate, f64, f64, f64, f64);
 type BilledRow = (String, NaiveDate, f64, bool, f64, i64, i64);
 
 impl Finance {
+    /// The days of `span` per provider. Their sums are the figures in [`Finance::summary`].
+    pub(crate) async fn daily(
+        &self,
+        span: DaySpan,
+        now: DateTime<Utc>,
+    ) -> Result<Vec<DailyPosition>, GatewayError> {
+        self.grant_monthly_credit(&self.plans().await?, now).await?;
+        let grants = self.grants().await?;
+        let mut rows = Vec::new();
+        for (provider, days) in self.days(span, &grants).await? {
+            let credits: Vec<Credit> = own_grants(&grants, &provider).map(credit).collect();
+            let allocation = allocate(&credits, &days.costs());
+            rows.extend(days.positions(span, &provider, &allocation.covered));
+        }
+        // Stable, so that providers stay in order within a day.
+        rows.sort_by_key(|row| row.day);
+        Ok(rows)
+    }
+
     pub(crate) async fn summary(
         &self,
         span: DaySpan,
@@ -163,11 +224,8 @@ impl Finance {
         let mut providers = Vec::new();
         for (provider, days) in by_provider {
             let plan = plans.iter().find(|plan| plan.provider.as_str() == provider);
-            let own: Vec<&Grant> = grants
-                .iter()
-                .filter(|grant| grant.provider.as_str() == provider)
-                .collect();
-            let (position, credits) = position(span, now, &days, &own, plan);
+            let own: Vec<&Grant> = own_grants(&grants, &provider).collect();
+            let (position, credits) = position(span, now, &provider, &days, &own, plan);
             total.add(&position);
             let complimentary_today = plan
                 .filter(|plan| plan.complimentary_flagship_daily_tokens > 0)
@@ -262,9 +320,23 @@ impl Finance {
     }
 }
 
+fn own_grants<'a>(grants: &'a [Grant], provider: &'a str) -> impl Iterator<Item = &'a Grant> {
+    let is_own = move |grant: &&Grant| grant.provider.as_str() == provider;
+    grants.iter().filter(is_own)
+}
+
+fn credit(grant: &Grant) -> Credit {
+    Credit {
+        amount_usd: grant.amount_usd,
+        granted_at: grant.granted_at,
+        expires_at: grant.expires_at,
+    }
+}
+
 fn position(
     span: DaySpan,
     now: DateTime<Utc>,
+    provider: &str,
     days: &Days,
     grants: &[&Grant],
     plan: Option<&Plan>,
@@ -272,7 +344,6 @@ fn position(
     let mut position = Position::default();
     for (day, own) in days.recorded.iter().filter(|(day, _)| span.contains(**day)) {
         position.gross_catalog_usd += own.gross_usd;
-        position.gateway_api_usd += own.api_usd;
         position.subscription_api_equiv_usd += own.subscription_usd;
         if !days.billed.get(day).is_some_and(|bill| bill.is_complete) {
             position.complimentary_savings_usd += own.discount_usd;
@@ -281,24 +352,18 @@ fn position(
     for (day, bill) in days.complete_bills().filter(|(day, _)| span.contains(*day)) {
         let own = days.recorded.get(&day).copied().unwrap_or_default();
         position.complimentary_savings_usd += bill.savings_usd;
-        *position.provider_billed_usd.get_or_insert(0.0) += bill.billed_usd;
         *position.reconciliation_delta_usd.get_or_insert(0.0) += bill.billed_usd - own.api_usd;
     }
 
-    let credits: Vec<Credit> = grants
-        .iter()
-        .map(|grant| Credit {
-            amount_usd: grant.amount_usd,
-            granted_at: grant.granted_at,
-            expires_at: grant.expires_at,
-        })
-        .collect();
-    let costs = days.costs();
-    let allocation = allocate(&credits, &costs);
-    for (day, cost) in costs.iter().filter(|(day, _)| span.contains(**day)) {
-        let covered = allocation.covered.get(day).copied().unwrap_or_default();
-        position.included_credit_applied_usd += covered;
-        position.net_cash_api_usd += cost - covered;
+    let credits: Vec<Credit> = grants.iter().copied().map(credit).collect();
+    let allocation = allocate(&credits, &days.costs());
+    for day in days.positions(span, provider, &allocation.covered) {
+        position.gateway_api_usd += day.gateway_api_usd;
+        if let Some(billed) = day.provider_billed_usd {
+            *position.provider_billed_usd.get_or_insert(0.0) += billed;
+        }
+        position.included_credit_applied_usd += day.included_credit_applied_usd;
+        position.net_cash_api_usd += day.net_cash_api_usd;
     }
     let at = now.min(span.end() - chrono::Duration::microseconds(1));
     let mut left: Vec<CreditLeft> = grants

@@ -20,7 +20,7 @@ pub(crate) struct Reports {
 }
 
 /// From `since` up to but not including `until`.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Window {
     pub(crate) since: DateTime<Utc>,
     pub(crate) until: DateTime<Utc>,

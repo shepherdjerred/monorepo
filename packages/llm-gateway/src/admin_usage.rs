@@ -1,9 +1,7 @@
 use crate::admin::AdminState;
 use crate::db_usage::{DEFAULT_SESSION_USAGE_LIMIT, MAX_SESSION_USAGE_LIMIT, SessionUsageQuery};
 use crate::reverse_proxy::error_response;
-use crate::types::{
-    BillingMode, CostBasis, GatewayError, RecordedProvider, TraceCursor, TraceQuery,
-};
+use crate::types::{GatewayError, TraceCursor, TraceQuery, TurnFilter};
 use axum::Json;
 use axum::extract::{Query, State};
 use axum::http::StatusCode;
@@ -12,7 +10,7 @@ use chrono::{DateTime, Duration, Utc};
 use serde::Deserialize;
 use std::sync::Arc;
 
-const NEXT_CURSOR_HEADER: &str = "x-next-cursor";
+pub(crate) const NEXT_CURSOR_HEADER: &str = "x-next-cursor";
 
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct SessionUsageQueryParams {
@@ -27,44 +25,26 @@ pub struct SessionUsageQueryParams {
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct TraceQueryParams {
     pub limit: Option<i64>,
-    pub provider: Option<String>,
-    pub billing_mode: Option<String>,
-    pub caller: Option<String>,
     pub session_id: Option<String>,
     pub launch_id: Option<String>,
     pub agent_key: Option<String>,
-    pub host: Option<String>,
     pub since: Option<DateTime<Utc>>,
     /// Exclusive.
     pub until: Option<DateTime<Utc>>,
-    pub model: Option<String>,
-    pub cost_basis: Option<CostBasis>,
-    pub unpriced_only: Option<bool>,
-    pub status_min: Option<i32>,
-    pub status_max: Option<i32>,
     /// The `x-next-cursor` header of the previous page.
     pub cursor: Option<String>,
 }
 
 impl TraceQueryParams {
-    pub(crate) fn into_query(self) -> Result<TraceQuery, GatewayError> {
-        let provider = self.provider.as_deref().map(RecordedProvider::parse);
-        let billing_mode = self.billing_mode.as_deref().map(parse_billing_mode_param);
+    /// `pairs` is the same query string, whose filters may repeat.
+    pub(crate) fn into_query(self, pairs: &[(String, String)]) -> Result<TraceQuery, GatewayError> {
         let cursor = self.cursor.as_deref().map(TraceCursor::parse);
         Ok(TraceQuery {
             limit: self.limit,
-            provider: provider.transpose()?,
-            billing_mode: billing_mode.transpose()?,
-            caller: non_empty_param(self.caller),
-            model: non_empty_param(self.model),
+            filter: TurnFilter::from_pairs(pairs)?,
             session_id: non_empty_param(self.session_id),
             launch_id: non_empty_param(self.launch_id),
             agent_key: non_empty_param(self.agent_key),
-            host: non_empty_param(self.host),
-            cost_basis: self.cost_basis,
-            unpriced_only: self.unpriced_only.unwrap_or(false),
-            status_min: self.status_min,
-            status_max: self.status_max,
             since: self.since,
             until: self.until,
             after: cursor.transpose()?,
@@ -102,8 +82,9 @@ pub(crate) async fn summarize_session_usage(
 pub(crate) async fn query_traces(
     State(state): State<Arc<AdminState>>,
     Query(params): Query<TraceQueryParams>,
+    Query(pairs): Query<Vec<(String, String)>>,
 ) -> Response {
-    let query = match params.into_query() {
+    let query = match params.into_query(&pairs) {
         Ok(query) => query,
         Err(err) => return error_response(&err),
     };
@@ -144,16 +125,6 @@ fn non_empty_param(raw: Option<String>) -> Option<String> {
             Some(trimmed.to_owned())
         }
     })
-}
-
-fn parse_billing_mode_param(raw: &str) -> Result<BillingMode, GatewayError> {
-    match raw.trim().to_ascii_lowercase().as_str() {
-        "api" => Ok(BillingMode::Api),
-        "subscription" => Ok(BillingMode::Subscription),
-        other => Err(GatewayError::BadRequest(format!(
-            "invalid billing_mode '{other}'"
-        ))),
-    }
 }
 
 #[cfg(test)]

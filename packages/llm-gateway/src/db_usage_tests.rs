@@ -1,6 +1,6 @@
 use super::*;
 use crate::db::MemoryStore;
-use crate::types::{BillingMode, TraceArchiveRow, TraceQuery};
+use crate::types::{BillingMode, TraceArchiveRow, TraceQuery, TurnFilter};
 use crate::types::{GatewayStore, NormalizedUsage, Provider, SpendEventDetails};
 use chrono::Duration;
 use uuid::Uuid;
@@ -215,7 +215,10 @@ async fn memory_store_query_traces_filters_by_attribution_and_since() -> Result<
     let by_agent_and_host = store
         .query_traces(TraceQuery {
             agent_key: Some("ak-2".to_owned()),
-            host: Some("karpathy".to_owned()),
+            filter: TurnFilter {
+                host: vec!["karpathy".to_owned()],
+                ..TurnFilter::default()
+            },
             since: Some(now - Duration::minutes(30)),
             ..Default::default()
         })

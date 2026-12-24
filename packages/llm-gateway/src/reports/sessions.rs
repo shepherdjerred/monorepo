@@ -1,18 +1,43 @@
 use super::{PROVIDER, Reports, TOTALS, Window};
-use crate::types::{BillingMode, GatewayError, RecordedProvider};
+use crate::db_ledger::unpriced_sql;
+use crate::types::{GatewayError, TurnFilter};
+use chrono::{DateTime, Utc};
 use serde_json::Value;
 use sqlx::{Postgres, QueryBuilder};
 
 /// What identifies the session of a turn.
 const SESSION_KEY: &str = "COALESCE(session_id, launch_id, trace_id)";
 
-#[derive(Debug, Clone, Default)]
-pub(crate) struct SpendFilter {
-    pub(crate) provider: Option<RecordedProvider>,
-    pub(crate) billing_mode: Option<BillingMode>,
-    pub(crate) host: Option<String>,
-    pub(crate) caller: Option<String>,
-    pub(crate) model: Option<String>,
+/// The last row of a page of sessions, and the window that all its pages share.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct SessionCursor {
+    pub(crate) window: Window,
+    last_turn_at: DateTime<Utc>,
+    /// Orders sessions whose last turns share a timestamp.
+    tie: String,
+}
+
+impl SessionCursor {
+    pub(crate) fn encode(&self) -> String {
+        let [since, until, last] = [self.window.since, self.window.until, self.last_turn_at]
+            .map(|at| at.timestamp_micros());
+        format!("{since}:{until}:{last}:{}", self.tie)
+    }
+
+    pub(crate) fn parse(raw: &str) -> Result<Self, GatewayError> {
+        let parse = || {
+            let mut parts = raw.split(':');
+            let mut time = || DateTime::from_timestamp_micros(parts.next()?.parse().ok()?);
+            let (since, until, last_turn_at) = (time()?, time()?, time()?);
+            let tie = parts.next()?.to_owned();
+            parts.next().is_none().then_some(Self {
+                window: Window { since, until },
+                last_turn_at,
+                tie,
+            })
+        };
+        parse().ok_or_else(|| GatewayError::BadRequest(format!("invalid cursor '{raw}'")))
+    }
 }
 
 pub(super) fn push_window(builder: &mut QueryBuilder<'_, Postgres>, window: Window) {
@@ -22,38 +47,20 @@ pub(super) fn push_window(builder: &mut QueryBuilder<'_, Postgres>, window: Wind
     builder.push(" AND created_at < ").push_bind(window.until);
 }
 
-impl SpendFilter {
-    pub(super) fn push(&self, builder: &mut QueryBuilder<'_, Postgres>) {
-        if let Some(provider) = self.provider {
-            builder.push(" AND provider = ANY(");
-            builder.push_bind(provider.storage_labels()).push(")");
-        }
-        if let Some(mode) = self.billing_mode {
-            builder
-                .push(" AND billing_mode = ")
-                .push_bind(mode.as_str());
-        }
-        for (column, value) in [
-            ("host", &self.host),
-            ("caller", &self.caller),
-            ("model", &self.model),
-        ] {
-            if let Some(value) = value {
-                builder.push(format!(" AND {column} = "));
-                builder.push_bind(value.clone());
-            }
-        }
-    }
+pub(super) fn push_filter(builder: &mut QueryBuilder<'_, Postgres>, filter: &TurnFilter) {
+    filter.push(builder, unpriced_sql!());
 }
 
 impl Reports {
-    /// Sessions with turns in the window, latest first. Totals cover those turns only.
+    /// Sessions with matching turns in the window, latest first, and where the next page starts.
+    /// Totals cover those turns only.
     pub(crate) async fn sessions(
         &self,
         window: Window,
-        filter: &SpendFilter,
+        filter: &TurnFilter,
         limit: i64,
-    ) -> Result<Vec<Value>, GatewayError> {
+        after: Option<SessionCursor>,
+    ) -> Result<(Vec<Value>, Option<SessionCursor>), GatewayError> {
         let latest = |column: &str| {
             format!(
                 "(array_agg({column} ORDER BY created_at DESC) \
@@ -61,7 +68,8 @@ impl Reports {
             )
         };
         let mut builder = QueryBuilder::new(format!(
-            "SELECT to_jsonb(report) FROM (SELECT {SESSION_KEY} AS session_key, {}, \
+            "SELECT to_jsonb(report) FROM (SELECT {SESSION_KEY} AS session_key, \
+             md5({SESSION_KEY}) AS tie, {}, \
              array_agg(DISTINCT model) AS models, array_agg(DISTINCT {PROVIDER}) AS providers, \
              MIN(created_at) AS first_turn_at, MAX(created_at) AS last_turn_at, {TOTALS} \
              FROM spend_events",
@@ -77,13 +85,33 @@ impl Reports {
             .join(", "),
         ));
         push_window(&mut builder, window);
-        filter.push(&mut builder);
+        push_filter(&mut builder, filter);
         builder.push(format!(
-            " AND {SESSION_KEY} IS NOT NULL GROUP BY {SESSION_KEY} \
-             ORDER BY last_turn_at DESC LIMIT "
+            " AND {SESSION_KEY} IS NOT NULL GROUP BY {SESSION_KEY}"
         ));
+        if let Some(after) = after {
+            builder.push(format!(" HAVING (MAX(created_at), md5({SESSION_KEY})) < ("));
+            builder.push_bind(after.last_turn_at).push(", ");
+            builder.push_bind(after.tie).push(")");
+        }
+        builder.push(" ORDER BY last_turn_at DESC, tie DESC LIMIT ");
         builder.push_bind(limit).push(") AS report");
-        self.json_rows("sessions", builder).await
+        let mut rows = self.json_rows("sessions", builder).await?;
+        let is_full = i64::try_from(rows.len()).is_ok_and(|len| len == limit);
+        let mut last_tie = None;
+        for row in &mut rows {
+            last_tie = row.as_object_mut().and_then(|row| row.remove("tie"));
+        }
+        let next = match (rows.last(), last_tie) {
+            (Some(row), Some(Value::String(tie))) if is_full => Some(SessionCursor {
+                window,
+                last_turn_at: serde_json::from_value(row["last_turn_at"].clone())
+                    .map_err(|err| GatewayError::Storage(format!("sessions: {err}")))?,
+                tie,
+            }),
+            _ => None,
+        };
+        Ok((rows, next))
     }
 
     /// Every turn of a session, oldest first.
