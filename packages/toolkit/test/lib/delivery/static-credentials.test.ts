@@ -2,7 +2,7 @@ import { CREDENTIAL_REGISTRY } from "#lib/credential-registry.ts";
 import { expect, test, vi } from "vitest";
 import os from "node:os";
 import path from "node:path";
-import type { CredentialRun } from "#lib/credentials/run.ts";
+import type { CredentialRun } from "#lib/credential-gui-bridge.ts";
 import { resolveCredentials } from "#lib/credentials.ts";
 
 test("manual static recovery brokers the exact activator and six-zone purge items, refusing an empty purge field despite a broad ambient token", async () => {

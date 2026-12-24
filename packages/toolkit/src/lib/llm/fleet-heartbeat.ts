@@ -4,18 +4,19 @@ import {
   DEFAULT_CACHE_TTL_SECONDS,
   liveCredentialCache,
 } from "#lib/credential-cache.ts";
+import type { FleetHeartbeatResult } from "#lib/agent/daemon/fleet-heartbeat-schedule.ts";
 import { flushCredentialCache } from "#lib/credential-overrides.ts";
 import {
   resolveCredentialValues,
   type CredentialDeps,
 } from "#lib/credentials.ts";
-import { isTrustedGatewayOrigin } from "./gateway-origin.ts";
 import { GATEWAY_PROXY_CLIS, type GatewayProxyCliName } from "./proxy-clis.ts";
 import {
   DEFAULT_GATEWAY_ADMIN_URL,
-  gatewayProxyStatus,
-  resolveGatewayProxyPaths,
   type GatewayProxyPaths,
+  gatewayProxyStatus,
+  isTrustedGatewayOrigin,
+  resolveGatewayProxyPaths,
 } from "./proxy-env.ts";
 
 const DEFAULT_TOOLKIT_VERSION = "0.1.0";
@@ -29,14 +30,6 @@ export type FleetHeartbeatPayload = {
   readonly proxy_enabled: boolean;
   readonly ca_not_after: string | null;
   readonly installed_clis: readonly string[];
-};
-
-export type FleetHeartbeatResult = {
-  readonly sent: boolean;
-  readonly status?: number | undefined;
-  readonly reason?: string | undefined;
-  /** What went wrong, for a log. It varies between equal failures. */
-  readonly detail?: string | undefined;
 };
 
 export type CliWhichLookup = (cli: string, pathEnv: string) => string | null;

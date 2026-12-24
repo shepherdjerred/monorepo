@@ -4,10 +4,10 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { handleLlmCommand } from "#commands/llm.ts";
 import { sendFleetHeartbeat } from "#lib/llm/fleet-heartbeat.ts";
-import { isTrustedGatewayOrigin } from "#lib/llm/gateway-origin.ts";
 import {
   DEFAULT_GATEWAY_ADMIN_URL,
   enableGatewayProxy,
+  isTrustedGatewayOrigin,
   resolveGatewayProxyPaths,
 } from "#lib/llm/proxy-env.ts";
 

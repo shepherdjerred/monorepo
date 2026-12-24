@@ -6,12 +6,12 @@ import { runAgentDaemonLoop } from "#lib/agent/daemon.ts";
 import {
   createFleetHeartbeatSchedule,
   FLEET_HEARTBEAT_INTERVAL_MS,
+  type FleetHeartbeatResult,
 } from "#lib/agent/daemon/fleet-heartbeat-schedule.ts";
 import { defaultAgentReporterPaths } from "#lib/agent/state.ts";
 import {
   emitFleetHeartbeat,
   type FleetHeartbeatDeps,
-  type FleetHeartbeatResult,
 } from "#lib/llm/fleet-heartbeat.ts";
 import { resolveGatewayProxyPaths } from "#lib/llm/proxy-env.ts";
 

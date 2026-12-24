@@ -17,12 +17,13 @@ import {
 } from "#lib/windows-secret-store.ts";
 import {
   createGuiReader,
+  credentialRunner,
   isUnreachableLoginKeychainError,
   missingKeychainItemError,
   resolveGuiBridge,
   withGuiFallback,
 } from "#lib/credential-gui-bridge.ts";
-import type { GuiReader } from "#lib/credential-gui-bridge.ts";
+import type { CredentialRun, GuiReader } from "#lib/credential-gui-bridge.ts";
 import {
   liveDelegate,
   liveReadLog,
@@ -31,7 +32,6 @@ import {
   readDelegated,
 } from "#lib/credential-reads.ts";
 import type { ReadLog, ReferenceLock } from "#lib/credential-reads.ts";
-import { credentialRunner, type CredentialRun } from "#lib/credentials/run.ts";
 import {
   defaultToolkitConfigPath,
   loadToolkitConfig,

@@ -1,4 +1,10 @@
-import type { FleetHeartbeatResult } from "#lib/llm/fleet-heartbeat.ts";
+export type FleetHeartbeatResult = {
+  readonly sent: boolean;
+  readonly status?: number | undefined;
+  readonly reason?: string | undefined;
+  /** What went wrong, for a log. It varies between equal failures. */
+  readonly detail?: string | undefined;
+};
 
 export const FLEET_HEARTBEAT_INTERVAL_MS = 60 * 60 * 1000;
 /** Generous, because the first credential read of a day goes to 1Password. */

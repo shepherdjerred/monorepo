@@ -12,7 +12,7 @@ import {
   resolveCredentialValues,
   resolveCredentials,
 } from "#lib/credentials.ts";
-import type { CredentialRun } from "#lib/credentials/run.ts";
+import type { CredentialRun } from "#lib/credential-gui-bridge.ts";
 import { CREDENTIAL_REGISTRY } from "#lib/credential-registry.ts";
 import { defaultToolkitConfigPath } from "#lib/toolkit-config.ts";
 
