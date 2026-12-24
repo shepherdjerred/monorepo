@@ -2496,7 +2496,8 @@ verify the resulting snapshot in Hub. Trigger `renovate-delta-enrichment` and
 verify a release-note summary against its linked evidence. Unpause ranking and
 enrichment after those Hub checks. To verify the isolated Codex worker can
 prepare a proposal, start `runRenovateProposalCanary` on `monorepo-workflows`.
-It reads the current ranked queue and returns the proposed pins, base, paths,
+Proposals use `gpt-6.2-sol`, and `src/activities/renovate/bundle.ts` selects it.
+The canary reads the current ranked queue and returns the proposed pins, base, paths,
 and patch digest. Pass `{"verify":true}` to run the proposal through the
 native verifier and get a receipt tied to that patch and its checks. To check one
 eligible update, include its `candidateId` from the latest Hub ranking. The

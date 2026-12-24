@@ -274,7 +274,7 @@ async function tryBundle<E extends ProposedBundleEvidence>(
         ...turn,
         callSite: CALL_SITE,
         failureTypePrefix: "RenovateBundle",
-        model: "gpt-6-luna",
+        model: "gpt-6.2-sol",
         maxTurns: 30,
         runAgentTurn: runCodexAgentTurn,
         sourceEnv,
