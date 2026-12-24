@@ -13,6 +13,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.shepherdjerred.thestorm.towns.domain.Fixtures;
 import com.shepherdjerred.thestorm.towns.domain.heritage.HeritageIndex;
 import com.shepherdjerred.thestorm.towns.domain.heritage.HeritageSite;
+import com.shepherdjerred.thestorm.towns.domain.land.ChunkPos;
 import com.shepherdjerred.thestorm.towns.domain.land.Claim;
 import com.shepherdjerred.thestorm.towns.domain.land.ClaimFlag;
 import com.shepherdjerred.thestorm.towns.domain.land.ClaimFlags;
@@ -203,6 +204,30 @@ final class TownsStateTest {
         .isInstanceOf(IllegalStateException.class);
     assertThatThrownBy(() -> state.load(new TownsSnapshot(List.of(), List.of())))
         .isInstanceOf(IllegalStateException.class);
+  }
+
+  @Test
+  void aHeritageFootprintIsAnOverlappingRegionAndSettledLand() {
+    var site =
+        new HeritageSite(
+            "haven-keep",
+            "Haven",
+            HeritageSite.Kind.HERITAGE,
+            "",
+            "world",
+            RegionProfile.PRESERVE,
+            Set.of(new HeritageSite.Chunk(60, 60)),
+            List.of(),
+            Set.of(),
+            List.of(),
+            "Imported player town");
+    state.attachHeritage(new HeritageIndex(List.of(site)));
+
+    assertThat(state.regionOverlapping(new ChunkPos("world", 60, 60))).contains(site.asRegion());
+    assertThat(state.regionOverlapping(new ChunkPos("world", 61, 60))).isEmpty();
+    assertThat(state.regionOverlapping(new ChunkPos("frontier", 60, 60))).isEmpty();
+    assertThat(state.settledChunks("world")).contains(new ChunkPos("world", 60, 60));
+    assertThat(state.settledChunks("frontier")).doesNotContain(new ChunkPos("world", 60, 60));
   }
 
   @Test

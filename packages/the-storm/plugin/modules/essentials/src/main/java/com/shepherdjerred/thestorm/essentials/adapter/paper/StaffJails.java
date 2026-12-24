@@ -186,17 +186,27 @@ final class StaffJails implements Listener {
   }
 
   private boolean inside(StaffState.Jail jail, Location destination) {
-    var cell = location(jail.destination());
-    return cell.getWorld().equals(destination.getWorld())
-        && cell.distanceSquared(destination)
-            <= (double) tools.settings.jailRadius() * tools.settings.jailRadius();
+    // With the jail's world unloaded nowhere counts as inside, so the prisoner stays put.
+    return cell(jail)
+        .filter(cell -> cell.getWorld().equals(destination.getWorld()))
+        .filter(cell ->
+            cell.distanceSquared(destination)
+                <= (double) tools.settings.jailRadius() * tools.settings.jailRadius())
+        .isPresent();
+  }
+
+  private Optional<Location> cell(StaffState.Jail jail) {
+    return Positions.toLocation(tools.context.plugin().getServer(), jail.destination());
   }
 
   private void enforce(Player player) {
     active(player.getUniqueId())
         .ifPresent(jail -> {
           if (!inside(jail, Positions.current(player))) {
-            var _ = player.teleportAsync(location(jail.destination()));
+            cell(jail)
+                .ifPresent(cell -> {
+                  var _ = player.teleportAsync(cell);
+                });
           }
         });
   }

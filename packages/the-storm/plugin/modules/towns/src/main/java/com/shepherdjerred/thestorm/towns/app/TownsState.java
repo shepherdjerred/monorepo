@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.towns.app;
 
 import com.shepherdjerred.thestorm.towns.domain.claiming.ClaimMap;
+import com.shepherdjerred.thestorm.towns.domain.heritage.HeritageSite;
 import com.shepherdjerred.thestorm.towns.domain.land.ChunkPos;
 import com.shepherdjerred.thestorm.towns.domain.land.Claim;
 import com.shepherdjerred.thestorm.towns.domain.land.Land;
@@ -207,9 +208,8 @@ public final class TownsState
 
   @Override
   public Optional<AdminRegion> regionOverlapping(ChunkPos chunk) {
-    for (var site : heritage.sites()) {
-      if (site.footprint().contains(chunk)) return Optional.of(site.asRegion());
-    }
+    var site = heritage.firstAt(chunk);
+    if (site.isPresent()) return site.map(HeritageSite::asRegion);
     for (var region : workAreas.values()) {
       if (region.areas().all().stream().anyMatch(area -> area.footprintContains(chunk))) {
         return Optional.of(region);
@@ -249,9 +249,7 @@ public final class TownsState
     var settled = new ArrayList<ChunkPos>();
     addClaims(world, settled);
     addRegions(world, settled);
-    heritage.sites().stream()
-        .filter(site -> site.world().equals(world))
-        .forEach(site -> settled.addAll(site.footprint()));
+    settled.addAll(heritage.chunksIn(world));
     return List.copyOf(settled);
   }
 
@@ -370,7 +368,7 @@ public final class TownsState
     int heritageChunks =
         heritage.sites().stream()
             .filter(site -> site.activeTownId().equals(Optional.of(town.id())))
-            .mapToInt(site -> site.footprint().size())
+            .mapToInt(heritage::footprintSize)
             .sum();
     int totalClaims = Math.max(0, claimCount(town.id()) + heritageChunks);
     return Optional.of(new MemberResidency(town.name(), kind, role, totalClaims));

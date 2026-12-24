@@ -7,7 +7,6 @@ import com.shepherdjerred.thestorm.towns.domain.protection.Subject;
 import com.shepherdjerred.thestorm.towns.domain.world.WorldEffect;
 import io.papermc.paper.event.player.PlayerItemFrameChangeEvent;
 import java.util.List;
-import org.bukkit.Location;
 import org.bukkit.damage.DamageSource;
 import org.bukkit.entity.AbstractHorse;
 import org.bukkit.entity.ChestBoat;
@@ -299,14 +298,9 @@ final class EntityListener implements Listener {
     }
     if (Culprits.isExplosion(source)
         && !Guard.flows(
-            WorldEffect.EXPLOSION, guard.land(origin(source, vehicle)), guard.land(vehicle))) {
+            WorldEffect.EXPLOSION, guard.land(Origins.of(source, vehicle)), guard.land(vehicle))) {
       event.setCancelled(true);
     }
     if (guard.land(vehicle) instanceof Land.HeritageLand) event.setCancelled(true);
-  }
-
-  private static Location origin(DamageSource source, Entity victim) {
-    var from = source.getSourceLocation();
-    return from != null ? from : victim.getLocation();
   }
 }
