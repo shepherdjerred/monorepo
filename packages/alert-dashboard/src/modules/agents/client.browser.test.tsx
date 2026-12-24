@@ -822,6 +822,23 @@ describe("Hub Agents initiator badge and filter", () => {
   });
 });
 
+describe("Hub Agents machine filter", () => {
+  it("says how much of the fleet it checked when more agents exist", async () => {
+    const { container } = await mountHub("/agents?machine=jobs", (client) => {
+      seedInitiatorFleet(client);
+      seedEmptyOrphans(client);
+    });
+    await vi.waitFor(() => {
+      expect(container.textContent).toContain(
+        "Only the 2 most recent of 150 agents were checked for Jobs, and none match.",
+      );
+    }, 10_000);
+    expect(container.textContent).not.toContain(
+      "No agents match the current filters.",
+    );
+  });
+});
+
 describe("Hub agent ownership neighborhood", () => {
   it("renders the ownership graph with a parent, a stopped child, a worktree, and a PR link", async () => {
     const { container } = await mountHub(

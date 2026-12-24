@@ -360,6 +360,101 @@ describe("PostgreSQL AgentsRepository — agents, snapshots, and pagination", ()
   });
 });
 
+describe("PostgreSQL AgentsRepository — fleet search", () => {
+  it("searches every advertised field and keeps the machine filter", async () => {
+    await clean();
+    const repo = createRepository();
+    await repo.heartbeatBatch(
+      {
+        entries: [
+          {
+            agent: {
+              key: "codex:search-1",
+              kind: "agent",
+              name: "Fleet One",
+              metadata: {
+                hostname: "macbook",
+                machineId: "mac-m4",
+                harness: "codex",
+                branch: "fix/Fleet-Search",
+                worktree: "/repo/pool-seven",
+              },
+            },
+          },
+          {
+            agent: {
+              key: "claude-code:search-2",
+              kind: "agent",
+              name: "Fleet Two",
+              metadata: { hostname: "karpathy", harness: "claude-code" },
+            },
+          },
+        ],
+      },
+      T0,
+    );
+    const keysFor = async (input: Parameters<typeof repo.listAgents>[0]) => {
+      const { items } = await repo.listAgents(input);
+      return items
+        .map((item) => item.key)
+        .toSorted((left, right) => left.localeCompare(right));
+    };
+
+    for (const query of ["fix/fleet-search", "POOL-SEVEN", "mac-m4"]) {
+      expect(await keysFor({ query }), query).toEqual(["codex:search-1"]);
+    }
+    // One field has to hold all of it, as in the in-memory repository.
+    expect(await keysFor({ query: "one macbook" })).toEqual([]);
+    expect(await keysFor({ query: "fleet" })).toHaveLength(2);
+    expect(await keysFor({ query: "fleet", machine: "karpathy" })).toEqual([
+      "claude-code:search-2",
+    ]);
+  });
+});
+
+function agentJoinedBy(joint: string, key: string) {
+  return {
+    agent: {
+      key,
+      kind: "agent" as const,
+      name: `name${joint}end`,
+      metadata: {
+        harness: "codex",
+        branch: `branch${joint}end`,
+        worktree: `C:${joint}Users${joint}J`,
+      },
+    },
+  };
+}
+
+describe("PostgreSQL AgentsRepository — literal search text", () => {
+  it.each(["%", "_", "\\"])("searches for %s as itself", async (character) => {
+    await clean();
+    const repo = createRepository();
+    await repo.heartbeatBatch(
+      {
+        entries: [
+          agentJoinedBy(character, "codex:special"),
+          agentJoinedBy("-", "codex:plain"),
+        ],
+      },
+      T0,
+    );
+    for (const query of [
+      character,
+      `name${character}end`,
+      `branch${character}end`,
+      `c:${character}users${character}j`,
+    ]) {
+      const { items } = await repo.listAgents({ query });
+      expect(
+        items.map((item) => item.key),
+        query,
+      ).toEqual(["codex:special"]);
+    }
+  });
+});
+
 describe("PostgreSQL AgentsRepository — links, worktrees, plans, and sweeps", () => {
   it("supports transitive delivery links via viaLinkId, worktrees, plans, target resolution, and stale sweeps", async () => {
     await clean();

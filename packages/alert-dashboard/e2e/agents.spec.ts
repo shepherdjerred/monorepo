@@ -45,3 +45,30 @@ test("Hub Agents renders Herdr metadata, priorities, LLM usage, subtree totals, 
     page.getByRole("link", { name: "Registry bootstrap trace" }),
   ).toHaveAttribute("href", "/llm/traces?traceId=trace-9f8e7d6c5b4a");
 });
+
+test("fleet search takes several words and a branch, and lists every machine", async ({
+  page,
+}) => {
+  await page.goto("/agents");
+  const field = page.getByRole("searchbox", { name: "Filter agents" });
+  const coordinator = page.getByRole("link", {
+    name: "Central Agent Registry Coordinator",
+  });
+  const implementer = page.getByRole("link", {
+    name: "Agents Backend Implementer",
+  });
+  await expect(implementer).toBeVisible();
+
+  await field.pressSequentially("agent registry coord");
+  await expect(field).toHaveValue("agent registry coord");
+  await expect(page).toHaveURL(/[?&]q=agent(?:\+|%20)registry(?:\+|%20)coord/u);
+  await expect(implementer).toBeHidden();
+  await expect(coordinator).toBeVisible();
+
+  await field.fill("central-agent-registry");
+  await expect(implementer).toBeVisible();
+
+  await expect(
+    page.getByRole("combobox", { name: "Filter by machine" }),
+  ).toContainText("Jobs");
+});

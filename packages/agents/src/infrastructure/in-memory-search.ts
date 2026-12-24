@@ -140,22 +140,18 @@ function matchesAgentFilter(
   }
   if (queryLower === undefined) return true;
   const { branch, worktree } = readAgentBranchAndWorktree(agent);
-  const haystack = joinParts(
-    [
-      agent.key,
-      agent.name,
-      agent.hostname,
-      agent.machineId,
-      agent.harness,
-      agent.model,
-      agent.sessionId,
-      agent.hcAddress,
-      branch,
-      worktree,
-    ],
-    " ",
-  ).toLowerCase();
-  return haystack.includes(queryLower);
+  return [
+    agent.key,
+    agent.name,
+    agent.hostname,
+    agent.machineId,
+    agent.harness,
+    agent.model,
+    agent.sessionId,
+    agent.hcAddress,
+    branch,
+    worktree,
+  ].some((field) => field?.toLowerCase().includes(queryLower) === true);
 }
 
 function collectInMemoryLinksForPage(
