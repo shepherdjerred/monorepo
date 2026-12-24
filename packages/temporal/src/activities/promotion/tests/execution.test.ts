@@ -133,6 +133,8 @@ function standalonePromptTests() {
       "emoji:grass_block: Java & emoji:bedrock: Bedrock",
     ],
     ["reddit-minecraftsmps", "MinecraftSMPs", "Flair is optional here"],
+    ["reddit-minecraft-realms", "Minecraft_Realms", "Flair is optional here"],
+    ["reddit-smp", "smp", "Flair is optional here"],
   ])(
     "routes %s to its native composer and assigned flair",
     async (targetId, community, flair) => {

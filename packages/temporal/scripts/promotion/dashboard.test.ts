@@ -62,7 +62,7 @@ it("reads legacy previews separately from confirmed actions without changing sto
     try {
       const before = db.query("SELECT * FROM objects ORDER BY key").all();
       const data = await readDashboard(dir);
-      expect(data.overview.sources).toHaveLength(38);
+      expect(data.overview.sources).toHaveLength(40);
       const source = data.overview.sources.find((s) => s.id === "pmc");
       expect(source?.preview?.status).toBe("preview");
       expect(source?.latest?.timeBasis).toBe("report-saved");

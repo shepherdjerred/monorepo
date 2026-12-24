@@ -127,6 +127,12 @@ describe("standalone Reddit copy", () => {
       "Build a home on The Storm SMP",
       "help shape a quiet survival community",
     ],
+    [
+      "reddit-minecraft-realms",
+      "Join The Storm, a free survival server",
+      "It isn't a Realm",
+    ],
+    ["reddit-smp", "The Storm [SMP]", "you'd be joining early"],
   ])("assigns %s its own title and body", async (id, titleStart, bodyText) => {
     const content = await promotionContent(promotionTarget(id));
     expect(content.startsWith(`Assigned title: ${titleStart}`)).toBe(true);

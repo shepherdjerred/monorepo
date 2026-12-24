@@ -98,7 +98,7 @@ export const REDDIT_DECISION_QUESTIONS = [
     type: "choice",
     name: "community_reply_restriction",
     instructions:
-      "Check the supplied rules for a concrete restriction that applies to this transparent automated invite from a server owner. Choose restricted when the rules forbid automated comments, promotional replies, or owner advertising in this thread. Apply those rules even when the server is an excellent fit. Silence or ambiguous permission alone does not establish a restriction. A rule against advertising on other members' posts or unsolicited advertising targets posts that did not ask for servers; it does not restrict a reply to an author who explicitly asks for a server to join.",
+      "Check the supplied rules for a concrete restriction that applies to this invite from a server owner. Choose restricted when the rules forbid server advertising, promotional replies, or owner advertising in this thread. Owner ruling: a rule against bots, automation, or automated comments is not a restriction here; judge only whether a server owner may advertise or reply. Apply those rules even when the server is an excellent fit. Silence or ambiguous permission alone does not establish a restriction. A rule against advertising on other members' posts or unsolicited advertising targets posts that did not ask for servers; it does not restrict a reply to an author who explicitly asks for a server to join.",
     choices: [
       {
         value: "restricted",
