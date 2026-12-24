@@ -85,7 +85,27 @@ export async function kubectl(
   args: readonly string[],
   input?: string,
 ): Promise<CommandResult> {
-  const process = Bun.spawn(["kubectl", ...args], {
+  return await spawnKubectl(args, input, {});
+}
+
+/**
+ * `kubectl` killed after `timeoutMs`, reported as a nonzero exit.
+ * `--request-timeout` does not bound an `exec` whose stream never opens.
+ */
+export function boundedKubectl(timeoutMs: number, binary?: string): Command {
+  return async (args, input) =>
+    await spawnKubectl(args, input, { timeoutMs, binary });
+}
+
+async function spawnKubectl(
+  args: readonly string[],
+  input: string | undefined,
+  options: { timeoutMs?: number; binary?: string | undefined },
+): Promise<CommandResult> {
+  const process = Bun.spawn([options.binary ?? "kubectl", ...args], {
+    ...(options.timeoutMs === undefined
+      ? {}
+      : { timeout: options.timeoutMs, killSignal: "SIGKILL" }),
     stdin: input === undefined ? "ignore" : "pipe",
     stdout: "pipe",
     stderr: "pipe",
