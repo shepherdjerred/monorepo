@@ -352,6 +352,8 @@ pub struct SpendEventDetails {
     pub complimentary_discount_usd: f64,
     /// Targets passed over before the one that answered.
     pub fallback_count: u16,
+    /// With the trace ID, names the turn's archive.
+    pub span_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

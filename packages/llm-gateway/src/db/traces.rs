@@ -1,6 +1,6 @@
 //! The trace index: what was archived, for whom, and what it cost.
 
-use crate::db::report_pool::report_error;
+use crate::db::report_pool::report;
 use crate::db_usage::decode_col;
 use crate::types::turn_filter::Turn;
 use crate::types::{
@@ -72,17 +72,15 @@ pub(crate) async fn trace_spans(
     pool: &PgPool,
     trace_id: &str,
 ) -> Result<Vec<TraceArchiveRow>, GatewayError> {
-    sqlx::query(&format!(
+    let sql = format!(
         "SELECT {TRACE_COLUMNS} FROM trace_archive_index WHERE trace_id = $1 \
          ORDER BY started_at, span_id"
-    ))
-    .bind(trace_id)
-    .fetch_all(pool)
-    .await
-    .map_err(|err| report_error("trace_spans", err))?
-    .iter()
-    .map(row_to_trace)
-    .collect()
+    );
+    let rows = report(pool, "trace_spans", async |conn| {
+        sqlx::query(&sql).bind(trace_id).fetch_all(conn).await
+    })
+    .await?;
+    rows.iter().map(row_to_trace).collect()
 }
 
 pub(crate) async fn query_traces_pg(
@@ -99,11 +97,10 @@ pub(crate) async fn query_traces_pg(
     builder.push(" ORDER BY started_at DESC, trace_id DESC, span_id DESC LIMIT ");
     builder.push_bind(limit);
 
-    let rows = builder
-        .build()
-        .fetch_all(pool)
-        .await
-        .map_err(|err| report_error("query_traces", err))?;
+    let rows = report(pool, "query_traces", async |conn| {
+        builder.build().fetch_all(conn).await
+    })
+    .await?;
 
     rows.iter().map(row_to_trace).collect()
 }

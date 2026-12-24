@@ -1,6 +1,6 @@
 use super::sessions::{push_filter, push_window};
 use super::{LATENCIES, PROVIDER, Reports, TOTALS, Window};
-use crate::db::report_pool::report_error;
+use crate::db::report_pool;
 use crate::types::{BillingMode, GatewayError, TurnFilter};
 use chrono::{DateTime, Duration, Utc};
 use serde::Deserialize;
@@ -134,11 +134,10 @@ impl Reports {
              AND cached_input_tokens + cache_read_tokens > 0 \
              GROUP BY 1, 2, 3, 4, {DAY}"
         ));
-        let uses: Vec<CacheUse> = builder
-            .build_query_as()
-            .fetch_all(&self.pool)
-            .await
-            .map_err(|err| report_error("cache_savings", err))?;
+        let uses: Vec<CacheUse> = report_pool::report(&self.pool, "cache_savings", async |conn| {
+            builder.build_query_as().fetch_all(conn).await
+        })
+        .await?;
         let mut savings = HashMap::new();
         for (day, group, mode, model, at, cached_input, cache_read) in uses {
             let Some((input_discount, read_discount)) = self.catalog.cache_discounts(&model, at)

@@ -125,6 +125,11 @@ impl MigrationSource<'static> for EmbeddedMigrations {
                     "connect_passthrough",
                     include_str!("../../migrations/0016_connect_passthrough.sql"),
                 ),
+                (
+                    17,
+                    "spend_span",
+                    include_str!("../../migrations/0017_spend_span.sql"),
+                ),
             ]
             .into_iter()
             .map(|(version, description, sql)| {

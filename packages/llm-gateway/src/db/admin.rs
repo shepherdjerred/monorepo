@@ -3,6 +3,7 @@
 use super::keys::key_not_found;
 use super::{MemoryStore, PostgresStore, map_sqlx_err};
 use crate::anthropic_batch::ledger::reserved_usd;
+use crate::db::report_pool::report;
 use crate::types::admin::{
     ACTOR, AdminStore, AuditEntry, AuditQuery, BudgetOwner, KeyUsage, VirtualKeyPatch,
 };
@@ -128,7 +129,7 @@ impl AdminStore for PostgresStore {
     async fn key_usage(&self, now: DateTime<Utc>) -> Result<HashMap<Uuid, KeyUsage>, GatewayError> {
         let day = now - Duration::hours(24);
         let month = month_start(now);
-        let rows = sqlx::query_as::<_, (Uuid, f64, f64, i64, i64)>(
+        let query = sqlx::query_as::<_, (Uuid, f64, f64, i64, i64)>(
             "WITH spend AS ( \
                SELECT virtual_key_id, \
                       COALESCE(SUM(cost_usd) FILTER (WHERE created_at >= $1), 0) AS day_usd, \
@@ -151,10 +152,12 @@ impl AdminStore for PostgresStore {
         )
         .bind(day)
         .bind(month)
-        .bind(RATE_LIMIT_WINDOW_SECONDS as f64)
-        .fetch_all(&self.pool)
-        .await
-        .map_err(|err| map_sqlx_err("key_usage", err))?;
+        .bind(RATE_LIMIT_WINDOW_SECONDS as f64);
+        // It adds up a month of turns.
+        let rows = report(&self.pool, "key_usage", async |conn| {
+            query.fetch_all(conn).await
+        })
+        .await?;
         Ok(rows
             .into_iter()
             .map(

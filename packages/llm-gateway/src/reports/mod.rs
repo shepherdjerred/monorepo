@@ -1,7 +1,7 @@
 //! Reports over PostgreSQL for the admin API. PostgreSQL builds each row as JSON.
 
 use crate::catalog::ModelCatalog;
-use crate::db::report_pool::report_error;
+use crate::db::report_pool;
 use crate::db_ledger::unpriced_request_count_sql;
 use crate::types::GatewayError;
 use chrono::{DateTime, Utc};
@@ -77,14 +77,13 @@ impl Reports {
     /// Run a query whose only column is `to_jsonb` of a row.
     async fn json_rows(
         &self,
-        report: &str,
+        name: &str,
         mut query: QueryBuilder<'_, Postgres>,
     ) -> Result<Vec<Value>, GatewayError> {
-        query
-            .build_query_scalar()
-            .fetch_all(&self.pool)
-            .await
-            .map_err(|err| report_error(report, err))
+        report_pool::report(&self.pool, name, async |conn| {
+            query.build_query_scalar().fetch_all(conn).await
+        })
+        .await
     }
 }
 

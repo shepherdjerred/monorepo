@@ -138,3 +138,38 @@ async fn postgres_total_spend_takes_percentiles_from_turns() -> TestResult {
     fixture.schema.drop().await?;
     Ok(())
 }
+
+#[tokio::test]
+async fn postgres_turns_that_look_alike_name_their_own_archives() -> TestResult {
+    let fixture = Fixture::create().await?;
+    for (minutes_ago, span) in [
+        (4, json!("a")),
+        (3, json!("b")),
+        (2, json!("c")),
+        (1, json!(null)),
+    ] {
+        let turn = json!({"session_id": "s", "trace_id": "t", "span_id": span});
+        fixture.spend(minutes_ago, turn).await?;
+    }
+    for (span, key) in [("a", "k/a"), ("b", "k/b")] {
+        let archive = json!({"span_id": span, "archive_key": key});
+        fixture.trace("t", archive).await?;
+    }
+    // Another trace may use the same span ID.
+    let other = json!({"span_id": "c", "archive_key": "k/other"});
+    fixture.trace("t2", other).await?;
+    let turns = fixture.reports.session_turns("s", 10, 0).await?;
+    let archives: Vec<_> = turns
+        .iter()
+        .map(|turn| json!([turn["span_id"], turn["archive_key"]]))
+        .collect();
+    let expected = [
+        json!(["a", "k/a"]),
+        json!(["b", "k/b"]),
+        json!(["c", null]),
+        json!([null, null]),
+    ];
+    assert_eq!(archives, expected);
+    fixture.schema.drop().await?;
+    Ok(())
+}

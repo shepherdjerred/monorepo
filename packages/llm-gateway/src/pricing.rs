@@ -159,6 +159,7 @@ impl CapturedTurn {
             gross_catalog_cost_usd: self.gross_catalog_cost_usd,
             complimentary_discount_usd: self.complimentary_discount_usd,
             fallback_count: self.fallback_count,
+            span_id: Some(self.span_id.clone()).filter(|id| !id.is_empty()),
         }
     }
 
