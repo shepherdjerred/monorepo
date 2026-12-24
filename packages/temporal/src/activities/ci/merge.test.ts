@@ -5,6 +5,7 @@ import type {
   MergeResult,
 } from "@shepherdjerred/ops-model/merge.ts";
 import { claimAndRunMergeImpl, recordMergeResultImpl } from "./merge.ts";
+import { mergeAppUpdateResponse } from "./merge-bot-rebase-fixtures.ts";
 
 const signal = new AbortController().signal;
 const env = {
@@ -338,6 +339,12 @@ test("single-PR bot batch blocked for stale base auto-rebases and retries once, 
         updatedAt: now,
       });
     }
+    const updated = mergeAppUpdateResponse(
+      url,
+      newSha,
+      batch.members[0].headSha,
+    );
+    if (updated !== null) return updated;
     throw new Error(`Unexpected request: ${url}`);
   });
 
@@ -526,6 +533,12 @@ test("defers bot-retry when update-branch head lags and resumes durably on next 
           reason: null,
         });
       }
+      const updated = mergeAppUpdateResponse(
+        url,
+        newSha,
+        batch.members[0].headSha,
+      );
+      if (updated !== null) return updated;
       throw new Error(`Unexpected reconcile request: ${url}`);
     });
     expect(

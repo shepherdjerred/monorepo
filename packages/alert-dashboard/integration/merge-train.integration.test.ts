@@ -871,6 +871,48 @@ test("internal bot-retry endpoint retries an evicted single-PR batch once and en
   expect(secondRetryRes.status).toBe(409);
 });
 
+test("an unexpected PR head settles the bot rebase with a reason and refuses any later bot-retry", async () => {
+  const fx = await setup();
+  const submitted = await fx.submitPr(402);
+  const work = await fx.claimBatch();
+  if (!work) throw new Error("Expected batch work");
+  const previousHeadSha = submitted.members[0]?.headSha ?? "";
+  await fx.reportBatch(work, {
+    kind: "needs-action",
+    reason: `PR #402 at ${previousHeadSha} needs parent ${baseSha}.`,
+    affectedPr: 402,
+  });
+  const target = { id: submitted.id, pr: 402, previousHeadSha };
+  for (const action of ["start", "unexpected-head"]) {
+    const response = await fx.post(
+      `${internal}/bot-rebase-checkpoint`,
+      {
+        requestId: uuid(),
+        ...target,
+        expectedUpdateFromSha: previousHeadSha,
+        action,
+      },
+      auth,
+    );
+    expect(response.status).toBe(200);
+  }
+
+  const batchRes = await fx.app.request(`${internal}/batches/${submitted.id}`, {
+    headers: auth,
+  });
+  const settled = MergeStatusSchema.parse(await batchRes.json());
+  expect(settled).toMatchObject({ state: "needs-action", attempt: 1 });
+  expect(settled.botRebasePending).toBeUndefined();
+  expect(settled.reason).toContain("Review the new commits");
+
+  const retryRes = await fx.post(
+    `${internal}/bot-retry`,
+    { requestId: uuid(), ...target, headSha: "9".repeat(40) },
+    auth,
+  );
+  expect(retryRes.status).toBe(409);
+});
+
 test("merged with superseded mainPipeline yields needsAction: false, exposes internal trains list, and migration 003 clears legacy rows (AI-2042)", async () => {
   await using fx = await setup({ trainFirst: true, coalesceWindowSeconds: 0 });
   const b1 = await fx.submitPr(951);

@@ -16,6 +16,7 @@ import {
   type MergeWorkerCredentials,
 } from "./merge-shared.ts";
 
+export const REPOSITORY = "shepherdjerred/monorepo";
 export const BOT_REBASE_RECONCILE_TTL_MS = 5 * 60_000;
 
 const AUTO_REBASE_BOT_LOGINS: ReadonlySet<string> = new Set([
@@ -55,6 +56,13 @@ export const BotPullSchema = z.object({
 export type BotPull = z.infer<typeof BotPullSchema>;
 
 export type HttpRequest = (url: string, init: RequestInit) => Promise<Response>;
+
+export type GitHubIo = {
+  token: string;
+  signal: AbortSignal;
+  request: HttpRequest;
+  sleep: (ms: number) => Promise<void>;
+};
 
 export type BatchCandidate = Pick<
   MergeStatus,
@@ -225,7 +233,7 @@ export async function mintRebaseToken(
     ...mergeAppTokenRequest(env, request, signal),
     permissions: write
       ? { contents: "write", pull_requests: "write" }
-      : { pull_requests: "read" },
+      : { contents: "read", pull_requests: "read" },
   });
   return token;
 }

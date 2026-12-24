@@ -97,7 +97,7 @@ async function requireBotRebaseEligible(
   const prior = await sql<unknown[]>`
     SELECT 1 FROM merge_events
     WHERE batch_id = ${status.id}
-      AND event IN ('bot-auto-rebase', 'bot-rebase-conflict', 'bot-rebase-expired')
+      AND event IN ('bot-auto-rebase', 'bot-rebase-conflict', 'bot-rebase-expired', 'bot-rebase-unexpected-head')
     LIMIT 1`;
   if (prior.length > 0) {
     throw new MergeError("Bot auto-rebase already settled for batch");
@@ -229,14 +229,16 @@ export class MergeStore {
         }
         return persistBatch(
           sql,
-          { ...status, botRebasePending: undefined },
           {
-            actor: "merge-worker",
-            event:
-              input.action === "conflict"
-                ? "bot-rebase-conflict"
-                : "bot-rebase-expired",
+            ...status,
+            botRebasePending: undefined,
+            ...(input.action === "unexpected-head"
+              ? {
+                  reason: `PR #${String(input.pr)} changed after it was queued at ${input.previousHeadSha}, and not through the merge queue's own branch update, so it was not retried automatically. Review the new commits, then resubmit with the current head.`,
+                }
+              : {}),
           },
+          { actor: "merge-worker", event: `bot-rebase-${input.action}` },
         );
       },
     );

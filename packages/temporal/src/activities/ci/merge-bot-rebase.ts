@@ -3,6 +3,7 @@ import {
   MergeShaSchema,
   MergeStatusSchema,
   type MergeBotRebaseCheckpoint,
+  type MergeBotRebaseCheckpointRequest,
   type MergeStatus,
 } from "@shepherdjerred/ops-model/merge.ts";
 import type {
@@ -15,6 +16,7 @@ import { MergeWorkerCredentialsSchema } from "./merge-shared.ts";
 import {
   BOT_REBASE_RECONCILE_TTL_MS,
   BotPullSchema,
+  REPOSITORY,
   batchSkipReason,
   collectEligibleTrainEvictions,
   githubHeaders,
@@ -25,19 +27,14 @@ import {
   pullSkipReason,
   type BatchCandidate,
   type BotPull,
+  type GitHubIo,
   type HttpRequest,
 } from "./merge-bot-rebase-policy.ts";
+import { classifyChangedHead } from "./merge-bot-rebase-head.ts";
 
-const REPOSITORY = "shepherdjerred/monorepo";
+const UNREADABLE_HEAD = "unreadable-head";
 const REFRESH_POLL_DELAYS_MS = [0, 500, 1000] as const;
 const UpdateBranchBodySchema = z.object({ sha: MergeShaSchema.optional() });
-
-type GitHubIo = {
-  token: string;
-  signal: AbortSignal;
-  request: HttpRequest;
-  sleep: (ms: number) => Promise<void>;
-};
 
 export type BotRebaseDeps = {
   env: Readonly<Record<string, string | undefined>>;
@@ -118,66 +115,6 @@ async function updatePullBranch(
   };
 }
 
-async function reconcileSingleCheckpoint(
-  batchId: string,
-  checkpoint: MergeBotRebaseCheckpoint,
-  pull: BotPull | null,
-  hub: {
-    env: Readonly<Record<string, string | undefined>>;
-    token: string;
-    signal: AbortSignal;
-    request: HttpRequest;
-    now: () => number;
-  },
-): Promise<BotRebaseOutcome> {
-  const skip = pullSkipReason(pull);
-  if (skip !== null || pull === null) {
-    await postHubBotCheckpoint(
-      {
-        id: batchId,
-        pr: checkpoint.pr,
-        previousHeadSha: checkpoint.previousHeadSha,
-        expectedUpdateFromSha: checkpoint.expectedUpdateFromSha,
-        action: "conflict",
-      },
-      hub,
-    );
-    return { retried: false, reason: skip ?? "pull-not-open-on-main" };
-  }
-  if (
-    pull.head.sha !== checkpoint.expectedUpdateFromSha &&
-    pull.head.sha !== checkpoint.previousHeadSha
-  ) {
-    const status = await postHubBotRetry(
-      {
-        id: batchId,
-        pr: checkpoint.pr,
-        previousHeadSha: checkpoint.previousHeadSha,
-        headSha: pull.head.sha,
-      },
-      hub,
-    );
-    return status === null
-      ? { retried: false, reason: "hub-retry-rejected" }
-      : { retried: true, headSha: pull.head.sha, status };
-  }
-  const elapsedMs = hub.now() - Date.parse(checkpoint.requestedAt);
-  if (Number.isFinite(elapsedMs) && elapsedMs > BOT_REBASE_RECONCILE_TTL_MS) {
-    await postHubBotCheckpoint(
-      {
-        id: batchId,
-        pr: checkpoint.pr,
-        previousHeadSha: checkpoint.previousHeadSha,
-        expectedUpdateFromSha: checkpoint.expectedUpdateFromSha,
-        action: "expired",
-      },
-      hub,
-    );
-    return { retried: false, reason: "update-branch-expired" };
-  }
-  return { retried: false, reason: "awaiting-updated-head" };
-}
-
 type HubContext = {
   env: Readonly<Record<string, string | undefined>>;
   token: string;
@@ -186,14 +123,77 @@ type HubContext = {
   now: () => number;
 };
 
-async function submitBotRetryOutcome(
-  input: { id: string; pr: number; previousHeadSha: string; headSha: string },
+type RebaseTarget = Omit<
+  MergeBotRebaseCheckpointRequest,
+  "requestId" | "action"
+>;
+
+/** Requeue a changed head only when it is the merge App's own update. */
+async function settleChangedHead(
+  target: RebaseTarget,
+  headSha: string,
+  io: GitHubIo,
   hub: HubContext,
 ): Promise<BotRebaseOutcome> {
-  const status = await postHubBotRetry(input, hub);
+  const { id, pr, previousHeadSha } = target;
+  const head = await classifyChangedHead(headSha, previousHeadSha, io);
+  if (head === "unreadable") return { retried: false, reason: UNREADABLE_HEAD };
+  if (head === "unexpected") {
+    const settled = await postHubBotCheckpoint(
+      { ...target, action: "unexpected-head" },
+      hub,
+    );
+    return {
+      retried: false,
+      reason: settled === null ? "checkpoint-rejected" : "unexpected-head",
+    };
+  }
+  const status = await postHubBotRetry(
+    { id, pr, previousHeadSha, headSha },
+    hub,
+  );
   return status === null
     ? { retried: false, reason: "hub-retry-rejected" }
-    : { retried: true, headSha: input.headSha, status };
+    : { retried: true, headSha, status };
+}
+
+async function reconcileSingleCheckpoint(input: {
+  batchId: string;
+  checkpoint: MergeBotRebaseCheckpoint;
+  pull: BotPull | null;
+  io: GitHubIo;
+  hub: HubContext;
+}): Promise<BotRebaseOutcome> {
+  const { batchId, checkpoint, pull, io, hub } = input;
+  const target: RebaseTarget = {
+    id: batchId,
+    pr: checkpoint.pr,
+    previousHeadSha: checkpoint.previousHeadSha,
+    expectedUpdateFromSha: checkpoint.expectedUpdateFromSha,
+  };
+  const skip = pullSkipReason(pull);
+  if (skip !== null || pull === null) {
+    await postHubBotCheckpoint({ ...target, action: "conflict" }, hub);
+    return { retried: false, reason: skip ?? "pull-not-open-on-main" };
+  }
+  let waiting = "awaiting-updated-head";
+  if (pull.head.sha !== checkpoint.previousHeadSha) {
+    const outcome = await settleChangedHead(target, pull.head.sha, io, hub);
+    if (
+      outcome.retried ||
+      (outcome.reason !== UNREADABLE_HEAD &&
+        outcome.reason !== "checkpoint-rejected")
+    ) {
+      return outcome;
+    }
+    waiting = outcome.reason;
+  }
+  const elapsedMs = hub.now() - Date.parse(checkpoint.requestedAt);
+  if (Number.isFinite(elapsedMs) && elapsedMs > BOT_REBASE_RECONCILE_TTL_MS) {
+    await postHubBotCheckpoint({ ...target, action: "expired" }, hub);
+    return { retried: false, reason: "update-branch-expired" };
+  }
+  return { retried: false, reason: waiting };
 }
 
 async function executeFreshBotRebase(input: {
@@ -205,38 +205,38 @@ async function executeFreshBotRebase(input: {
   hub: HubContext;
 }): Promise<BotRebaseOutcome> {
   const { batchId, pr, previousHeadSha, pull, io, hub } = input;
-  if (pull.head.sha !== previousHeadSha && pull.mergeable_state !== "behind") {
-    return submitBotRetryOutcome(
-      { id: batchId, pr, previousHeadSha, headSha: pull.head.sha },
-      hub,
-    );
-  }
-  const checkpoint = {
+  const target: RebaseTarget = {
     id: batchId,
     pr,
     previousHeadSha,
-    expectedUpdateFromSha: pull.head.sha,
+    expectedUpdateFromSha: previousHeadSha,
   };
+  // Never update a changed head, even when it is behind: that would merge
+  // `main` on top of commits nobody queued.
+  if (pull.head.sha !== previousHeadSha) {
+    const outcome = await settleChangedHead(target, pull.head.sha, io, hub);
+    if (!outcome.retried && outcome.reason === UNREADABLE_HEAD) {
+      // The checkpoint makes the next claim re-read the head until it expires.
+      await postHubBotCheckpoint({ ...target, action: "start" }, hub);
+    }
+    return outcome;
+  }
   if (
-    (await postHubBotCheckpoint({ ...checkpoint, action: "start" }, hub)) ===
-    null
+    (await postHubBotCheckpoint({ ...target, action: "start" }, hub)) === null
   ) {
     return { retried: false, reason: "checkpoint-rejected" };
   }
-  const updated = await updatePullBranch(pr, pull.head.sha, io);
+  const updated = await updatePullBranch(pr, previousHeadSha, io);
   if (!updated.ok) {
     if (updated.reason === "merge-conflict") {
-      await postHubBotCheckpoint({ ...checkpoint, action: "conflict" }, hub);
+      await postHubBotCheckpoint({ ...target, action: "conflict" }, hub);
     }
     return { retried: false, reason: updated.reason };
   }
-  if (updated.headSha === null || updated.headSha === previousHeadSha) {
+  if (updated.headSha === null) {
     return { retried: false, reason: "awaiting-updated-head" };
   }
-  return submitBotRetryOutcome(
-    { id: batchId, pr, previousHeadSha, headSha: updated.headSha },
-    hub,
-  );
+  return settleChangedHead(target, updated.headSha, io, hub);
 }
 
 export async function tryAutoRebaseEvictedBotBatch(
@@ -272,12 +272,13 @@ export async function tryAutoRebaseEvictedBotBatch(
   };
   const pull = await readPull(member.pr, io);
   if (batch.botRebasePending !== undefined) {
-    return reconcileSingleCheckpoint(
-      batch.id,
-      batch.botRebasePending,
+    return reconcileSingleCheckpoint({
+      batchId: batch.id,
+      checkpoint: batch.botRebasePending,
       pull,
+      io,
       hub,
-    );
+    });
   }
   const pullSkip = pullSkipReason(pull);
   if (pullSkip !== null || pull === null) {
@@ -327,12 +328,13 @@ export async function reconcilePendingBotRebases(
     }
     const pull = await readPull(batch.botRebasePending.pr, io);
     results.push(
-      await reconcileSingleCheckpoint(
-        batch.id,
-        batch.botRebasePending,
+      await reconcileSingleCheckpoint({
+        batchId: batch.id,
+        checkpoint: batch.botRebasePending,
         pull,
+        io,
         hub,
-      ),
+      }),
     );
   }
   return results;

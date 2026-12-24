@@ -82,7 +82,7 @@ export const MergeBotRebaseCheckpointRequestSchema = z.strictObject({
   pr: positive,
   previousHeadSha: sha,
   expectedUpdateFromSha: sha,
-  action: z.enum(["start", "conflict", "expired"]),
+  action: z.enum(["start", "conflict", "expired", "unexpected-head"]),
 });
 export type MergeBotRebaseCheckpointRequest = z.infer<
   typeof MergeBotRebaseCheckpointRequestSchema
