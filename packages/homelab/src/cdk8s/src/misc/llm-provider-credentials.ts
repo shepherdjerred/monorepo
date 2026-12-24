@@ -100,6 +100,21 @@ function syncedItem(chart: Chart, title: string): ISecret {
 }
 
 /**
+ * Workloads whose worker runs untrusted code as the worker's own user. A
+ * process that one job leaves behind can read the key that a later child gets,
+ * so these workers cannot hold a key per workload until that code runs as
+ * another user or in a sandbox.
+ */
+const UNISOLATED_WORKLOADS = new Map<GatewayWorkload, string>([
+  ["temporal-scout-data-dragon", "scout-worker"],
+  ["temporal-scout-queue-windows", "scout-worker"],
+  ["temporal-scout-season-refresh", "scout-worker"],
+  ["temporal-scout-tips-batch", "scout-worker"],
+  ["temporal-deps-summary", "repo-worker"],
+  ["temporal-vuln-link-remediation", "repo-worker"],
+]);
+
+/**
  * Give a process its own gateway key for each named workload, from the item
  * that `toolkit llm keys reconcile` writes. Workloads that are not named keep
  * using the shared key from {@link llmGatewayEnvVars}. A process that uses this
@@ -117,6 +132,12 @@ export function llmWorkloadKeyEnvVars(
     const variable = gatewayKeyVariable(workload);
     if (variable in variables) {
       throw new Error(`LLM workload ${workload} is named twice`);
+    }
+    const unisolated = UNISOLATED_WORKLOADS.get(workload);
+    if (unisolated !== undefined) {
+      throw new Error(
+        `LLM workload ${workload} runs on ${unisolated}, which runs untrusted code as its own user and must keep a single key`,
+      );
     }
     const key = VIRTUAL_KEYS_DESIRED_STATE.keys.find(
       (candidate) => candidate.name === workload,
