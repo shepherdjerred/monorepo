@@ -7,25 +7,24 @@ import {
 
 // The image smoke test runs the real check on Linux, under tini.
 
-test("checks every process between the worker and the first one", async () => {
+test("checks every process between the worker and the first one", () => {
   const parents = new Map([
     [42, 7],
     [7, 1],
     [1, 0],
   ]);
-  await expect(
-    processAncestry(42, (pid) =>
-      Promise.resolve(
-        `Name:\tx\nPPid:\t${String(parents.get(pid))}\nUid:\t1000\n`,
-      ),
+  expect(
+    processAncestry(
+      42,
+      (pid) => `Name:\tx\nPPid:\t${String(parents.get(pid))}\nUid:\t1000\n`,
     ),
-  ).resolves.toEqual([42, 7, 1]);
+  ).toEqual([42, 7, 1]);
 });
 
-test("stops when a parent cannot be found", async () => {
-  await expect(
-    processAncestry(42, () => Promise.resolve("Name:\tx\n")),
-  ).rejects.toThrow("Cannot find the parent of process 42");
+test("stops when a parent cannot be found", () => {
+  expect(() => processAncestry(42, () => "Name:\tx\n")).toThrow(
+    "Cannot find the parent of process 42",
+  );
 });
 
 test("accepts processes that a child cannot read", () => {

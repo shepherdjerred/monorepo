@@ -1,4 +1,5 @@
 import { dlopen } from "bun:ffi";
+import { readFileSync } from "node:fs";
 import { providerSubprocessCommand } from "#shared/agent/agent-subprocess-identity.ts";
 import type { WorkerRole } from "#shared/infra/worker-role.ts";
 
@@ -47,14 +48,14 @@ function makeUndumpable(): void {
 }
 
 /** This process and everything above it, which can carry the same environment. */
-export async function processAncestry(
+export function processAncestry(
   pid: number,
-  readStatus: (pid: number) => Promise<string>,
-): Promise<number[]> {
+  readStatus: (pid: number) => string,
+): number[] {
   const ancestry: number[] = [];
   for (let current = pid; current > 0;) {
     ancestry.push(current);
-    const parent = /^PPid:\s+(\d+)$/mu.exec(await readStatus(current))?.[1];
+    const parent = /^PPid:\s+(\d+)$/mu.exec(readStatus(current))?.[1];
     if (parent === undefined) {
       throw new Error(`Cannot find the parent of process ${String(current)}`);
     }
@@ -99,17 +100,20 @@ export function assertEnvironmentPrivate(
  * Keep the worker's environment private to the worker process, and prove it
  * from a child before any other module runs. The image does the same for tini,
  * which starts with the same environment.
+ *
+ * It is synchronous on purpose: while a module awaits at its top level, Bun
+ * already runs the imports that come after it.
  */
-export async function keepEnvironmentPrivate(
+export function keepEnvironmentPrivate(
   role: WorkerRole,
   namespace: string,
-): Promise<void> {
+): void {
   if (process.platform !== "linux") return;
   try {
     makeUndumpable();
     assertEnvironmentPrivate(
-      await processAncestry(process.pid, (pid) =>
-        Bun.file(`/proc/${String(pid)}/status`).text(),
+      processAncestry(process.pid, (pid) =>
+        readFileSync(`/proc/${String(pid)}/status`, "utf8"),
       ),
     );
   } catch (error) {
