@@ -488,6 +488,7 @@ test.each([
   "artifacts-cleanup",
   "hub-retention-purge",
   "starlight-karma-recap",
+  "delivery-artifact-retention",
 ])("%s starts paused until its new Workflow is deployed", (scheduleId) => {
   const schedule = findScheduleById(scheduleId);
   expect(schedule.initialPauseNote).toContain("100% candidate traffic");
@@ -741,6 +742,9 @@ const WORKFLOWS_WITHOUT_LONG_SLEEPS = new Set([
   "runStarlightKarmaRecap",
   // Chunked sweep Activities on the infra queue; no Workflow-level sleeps.
   "runSeaweedfsLifecycleEnforcer",
+  // One listing Activity, then bounded delete batches on the infra queue; no
+  // Workflow-level sleeps.
+  "runDeliveryArtifactRetention",
   // One bounded cleanup Activity per pass on the infra queue, at most ten
   // passes. No workflow-level sleeps.
   "runArtifactsCleanup",

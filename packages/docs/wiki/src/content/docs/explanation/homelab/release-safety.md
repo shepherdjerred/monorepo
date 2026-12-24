@@ -235,6 +235,10 @@ candidates that would cross either are excluded, each with its reason
 ([D9](packages/delivery/docs/model.md#412-deployment)). The operator rolls
 forward instead of reading recipe JSON during an incident.
 
+Age restricts a rollback too. Delivery keeps a replaced selection's site and
+OpenTofu archives for 14 days, and always the last one before the current. An
+older candidate is excluded up front, so a rollback cannot fail at download.
+
 ## Why qualification lives in an environment
 
 Minecraft's extended suites are too heavy for every CI run, so the repository

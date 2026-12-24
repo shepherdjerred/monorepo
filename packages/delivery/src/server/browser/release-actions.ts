@@ -137,7 +137,11 @@ export function releaseActions({ delivery, enabled }: ReleaseActionDeps) {
       requireScope(principal, "read");
       const env = await environment(delivery.database, environmentId);
       return RollbackCandidatesSchema.parse({
-        candidates: await rollbackCandidates(delivery.database, env.id),
+        candidates: await rollbackCandidates(
+          delivery.database,
+          env.id,
+          await delivery.policy.rollbackWindowDays(),
+        ),
       });
     },
   };

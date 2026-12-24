@@ -71,6 +71,9 @@ export const flagValueSchemas = {
     z.number().int().min(1).max(64),
   ),
   "delivery-lease-seconds": variantNumber(z.number().int().min(60).max(7200)),
+  "delivery-rollback-window-days": variantNumber(
+    z.number().int().min(14).max(365),
+  ),
 
   // media (`media/src/infrastructure/config.ts`)
   "media-shared-discord-channel-id": variantString(
@@ -281,6 +284,16 @@ export const flagValueSchemas = {
         "Expected comma-separated bucket names, or * for every bucket",
       ),
     ]),
+  ),
+  "delivery-artifact-retention-mode": variantString(
+    z.enum(["report", "delete"]),
+  ),
+  // The ceiling keeps one run's candidate list inside a Temporal payload.
+  "delivery-artifact-retention-max-deletes": variantNumber(
+    z.number().int().min(1).max(2000),
+  ),
+  "delivery-artifact-retention-max-delete-bytes": variantNumber(
+    z.number().int().min(1).max(1_000_000_000_000),
   ),
   "the-storm-promotion-settings": variantJson(PromotionSettingsSchema),
   "the-storm-reddit-outreach-settings": variantJson(

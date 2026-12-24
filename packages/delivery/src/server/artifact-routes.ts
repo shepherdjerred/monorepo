@@ -5,6 +5,8 @@ import {
   LatestQualifiedArtifactQuerySchema,
   LatestRetainableArtifactQuerySchema,
 } from "#shared/contract.ts";
+import { EvaluateArtifactRetentionSchema } from "#shared/artifact-retention-contract.ts";
+import { requireScope } from "#infrastructure/auth.ts";
 import type { Principal } from "#shared/contract.ts";
 import { DeliveryError } from "#domain/error.ts";
 import type { Delivery } from "#infrastructure/delivery.ts";
@@ -85,6 +87,16 @@ export function createArtifactHandlers(
           : { catalogAt: options.catalogAt }),
       });
     },
+    /** A read carried in a body: the listing is too large for a query string. */
+    async evaluateRetention(
+      principal: Principal,
+      readBody: () => Promise<unknown>,
+    ) {
+      requireScope(principal, "read");
+      return await delivery.evaluateArtifactRetention(
+        EvaluateArtifactRetentionSchema.parse(await readBody()),
+      );
+    },
   };
 }
 export type ArtifactHandlers = ReturnType<typeof createArtifactHandlers>;
@@ -107,6 +119,11 @@ export function registerArtifactRoutes(
   );
   app.get("/api/v1/artifacts/qualified-exact", async (c) =>
     c.json(await handlers.findQualified(c.req.query())),
+  );
+  app.post("/api/v1/artifacts/retention", async (c) =>
+    c.json(
+      await handlers.evaluateRetention(c.get("principal"), () => c.req.json()),
+    ),
   );
   app.post("/api/v1/artifacts/upstream", async (c) =>
     c.json(

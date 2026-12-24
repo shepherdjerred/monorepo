@@ -4,6 +4,7 @@ import * as siteHealthAuditWorkflow from "#workflows/homelab/site-health-audit.t
 import * as appleAscAuditWorkflow from "#workflows/apple/apple-asc-audit.ts";
 import * as webInsightsMonitorWorkflow from "#workflows/homelab/web-insights-monitor.ts";
 import * as seaweedfsLifecycle from "#workflows/maintenance/seaweedfs-lifecycle.ts";
+import * as deliveryArtifactRetentionWorkflow from "#workflows/maintenance/delivery-artifact-retention.ts";
 import * as artifactsCleanupWorkflow from "#workflows/maintenance/artifacts-cleanup.ts";
 import * as hubRetentionWorkflow from "#workflows/maintenance/hub-retention.ts";
 import * as browserFreshnessWorkflow from "#workflows/maintenance/browser-freshness.ts";
@@ -24,3 +25,5 @@ export const starlightKarmaRecap =
   starlightKarmaRecapWorkflow.runStarlightKarmaRecap;
 export const trackerCleanup = trackerAttachments.runTrackerAttachmentCleanup;
 export const seaweedfs = seaweedfsLifecycle.runSeaweedfsLifecycleEnforcer;
+export const deliveryArtifactRetention =
+  deliveryArtifactRetentionWorkflow.runDeliveryArtifactRetention;

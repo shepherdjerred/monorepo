@@ -203,6 +203,18 @@
       "thresholdRollouts": []
     },
     {
+      "key": "delivery-rollback-window-days",
+      "owner": "delivery",
+      "namespace": "delivery",
+      "source": "code",
+      "purpose": "Days after a replacement is accepted that a selection stays a rollback source and its delivery-artifacts archives are kept (model A6, D9). Raising it does not bring back deleted archives.",
+      "type": "variant",
+      "default": "14",
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
       "key": "media-personal-discord-enabled",
       "owner": "media",
       "namespace": "media",
@@ -3139,6 +3151,42 @@
       "purpose": "Comma-separated bucket allowlist for SeaweedFS lifecycle deletes in delete mode; * means every bucket with a lifecycle configuration. Buckets outside the list are still reported.",
       "type": "variant",
       "default": "*",
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
+      "key": "delivery-artifact-retention-mode",
+      "owner": "platform",
+      "namespace": "temporal",
+      "source": "delivery-artifact-retention",
+      "purpose": "Whether the daily delivery-artifacts retention pass only reports the archives Delivery no longer references (report) or deletes them (delete). An unavailable Flags source always reports.",
+      "type": "variant",
+      "default": "report",
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
+      "key": "delivery-artifact-retention-max-deletes",
+      "owner": "platform",
+      "namespace": "temporal",
+      "source": "delivery-artifact-retention",
+      "purpose": "Per-run cap on archives the delivery-artifacts retention pass deletes in delete mode, oldest first.",
+      "type": "variant",
+      "default": "500",
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
+      "key": "delivery-artifact-retention-max-delete-bytes",
+      "owner": "platform",
+      "namespace": "temporal",
+      "source": "delivery-artifact-retention",
+      "purpose": "Per-run cap on bytes the delivery-artifacts retention pass deletes in delete mode, oldest first.",
+      "type": "variant",
+      "default": "50000000000",
       "rollouts": [],
       "rules": [],
       "thresholdRollouts": []

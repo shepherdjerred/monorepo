@@ -23,6 +23,7 @@ import {
   remember,
   validateStaticTarget,
 } from "./delivery-records.ts";
+import { requireRetainedArchives } from "./artifact-retention/references.ts";
 import type { DeliveryContext } from "./delivery-context.ts";
 import {
   index,
@@ -133,6 +134,7 @@ export async function compose(
   input: ComposeVersionSet,
   actor: Principal,
 ) {
+  const rollbackWindowDays = await this.policy.rollbackWindowDays();
   return this.database.$transaction(async (tx) => {
     const service = await ensureService(tx, input.serviceId);
     const previous = await request(tx, actor, {
@@ -184,6 +186,10 @@ export async function compose(
       selectedComponents[key] = selected;
     }
     validateRequirements(selectedComponents);
+    await requireRetainedArchives(tx, {
+      rollbackWindowDays,
+      artifactIds: Object.values(components),
+    });
     const latest = await tx.versionSet.findFirst({
       where: { serviceId: input.serviceId },
       orderBy: { revision: "desc" },

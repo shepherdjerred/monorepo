@@ -27,13 +27,10 @@ import {
   type Transaction,
 } from "./delivery-data.ts";
 import { releaseTerminalOwnership } from "./terminal-ownership.ts";
+import { requireKindForRecipe } from "./selection/selection.ts";
 import {
-  requireKindForRecipe,
-  selectDeployment,
-} from "./selection/selection.ts";
-import {
-  adoptionSelection,
   candidateSetRevision,
+  freezeSelection,
   type DeploymentRequest,
   type ParsedRequest,
   parseDeploymentRequest,
@@ -141,6 +138,7 @@ export async function createDeployment(
       },
       this.forumPolicyReader,
     );
+  const rollbackWindowDays = await this.policy.rollbackWindowDays();
   return this.database.$transaction(async (tx) => {
     const begun = await beginSelectionRequest(tx, actor, {
       requestId: input.requestId,
@@ -156,10 +154,12 @@ export async function createDeployment(
         "INVALID",
         `Environment ${env.id} is ${env.lifecycle} and admits no deployment`,
       );
-    const selection =
-      parsed.adoption === null
-        ? await selectDeployment(tx, parsed.model, env)
-        : await adoptionSelection(tx, parsed.adoption, env);
+    const selection = await freezeSelection(
+      tx,
+      parsed,
+      env,
+      rollbackWindowDays,
+    );
     if (parsed.model !== null)
       requireKindForRecipe(parsed.model.kind, selection.pipeline);
     requireRunnableRecipe(selection);

@@ -438,7 +438,7 @@ test("the view, admission and rollback name the carried selection", async () => 
     }),
   ]);
   // The carry is the accepted rollback source; the v1 acceptance stays one.
-  const candidates = await rollbackCandidates(db, "arcade/prod");
+  const candidates = await rollbackCandidates(db, "arcade/prod", 14);
   expect(candidates.map((row) => [row.deploymentId, row.eligible])).toEqual([
     [carry.id, true],
     ["gitops-legacy/arcade/accepted", true],

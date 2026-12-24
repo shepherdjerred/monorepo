@@ -6,6 +6,7 @@ import {
 } from "@shepherdjerred/feature-flags/flag-value-schemas.ts";
 import { z } from "zod";
 import { DeliveryError } from "#domain/error.ts";
+import { ROLLBACK_WINDOW_DEFAULT_DAYS } from "#shared/artifact-retention-contract.ts";
 import { PrincipalSchema } from "#shared/contract.ts";
 
 /** The only scopes an attestation credential holds besides `attest` (X13). */
@@ -148,6 +149,13 @@ export function behaviorConfig(stage: string) {
         default: 900,
         names: { flag: "delivery-lease-seconds" },
       },
+      /** Days a replaced selection stays a rollback source (model A6, D9). */
+      rollbackWindowDays: {
+        schema: flagValueSchema("delivery-rollback-window-days"),
+        sources: ["flag", "default"],
+        default: ROLLBACK_WINDOW_DEFAULT_DAYS,
+        names: { flag: "delivery-rollback-window-days" },
+      },
     },
     sources: {
       flag: createFlagConfigSource({
@@ -163,6 +171,7 @@ export function behaviorConfig(stage: string) {
           enrichmentSources: flagValueKind("delivery-enrichment-sources"),
           executorConcurrency: flagValueKind("delivery-executor-concurrency"),
           leaseSeconds: flagValueKind("delivery-lease-seconds"),
+          rollbackWindowDays: flagValueKind("delivery-rollback-window-days"),
         },
       }),
     },
@@ -219,6 +228,12 @@ export function behaviorConfig(stage: string) {
 export type DeliveryPolicy = {
   executorConcurrency: () => Promise<number>;
   leaseSeconds: () => Promise<number>;
+  rollbackWindowDays: () => Promise<number>;
+  /**
+   * The window archives may be reclaimed by: undefined unless Flags answered.
+   * The default could be shorter than an operator's configured window.
+   */
+  reclaimWindowDays: () => Promise<number | undefined>;
 };
 export type RuntimeConfig = {
   publicOrigin: string;

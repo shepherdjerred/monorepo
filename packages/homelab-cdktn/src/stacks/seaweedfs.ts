@@ -482,8 +482,9 @@ export class SeaweedfsStack extends HomelabStack {
     this.bucket("tempo-traces");
 
     // Immutable deployment artifacts outlive the producing CI pipeline. No
-    // age-based lifecycle: active environment pins and retained rollback
-    // revisions own retention. Provision this bucket before enabling archive
+    // age-based lifecycle: Delivery decides which archives are still
+    // referenced, and Temporal's `runDeliveryArtifactRetention` deletes the
+    // rest. Provision this bucket before enabling archive
     // publication; never rely on S3's implicit bucket creation from the first
     // PutObject.
     this.bucket("delivery-artifacts", { protected: true });

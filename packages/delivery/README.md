@@ -527,6 +527,7 @@ gives each model route's scope and toolkit command.
 | Immutable set revisions                                         | `GET /versions`, `GET /versions/:id`                                  |
 | Latest qualified component artifact                             | `GET /artifacts/latest-qualified?serviceId=…&component=…&kind=…`      |
 | Producer comparison base, pending or qualified                  | `GET /artifacts/latest-retainable?…&kind=…&beforePipeline=…`          |
+| Which listed `delivery-artifacts` objects are unreferenced      | `POST /artifacts/retention` (read scope; changes nothing)             |
 | Register pending CI publication                                 | `POST /builds`                                                        |
 | Compose a manual set revision                                   | `POST /versions`                                                      |
 | Reconcile or read the catalog                                   | `POST /catalog/reconcile`, `GET /catalog`                             |
@@ -837,7 +838,8 @@ Rollback restores the named accepted deployment's set revision, recipe and
 configuration. `GET /environments/:id/rollback-candidates` lists every
 previously accepted selection, newest first and the accepted one included,
 with the reason any is excluded: a lowered `forwardOnly` key, a crossed
-`pointOfNoReturn` step, or a `forwardOnly` channel
+`pointOfNoReturn` step, a `forwardOnly` channel, or a `delivery-artifacts`
+archive past the rollback window
 ([D9](docs/model.md#412-deployment)). Admission refuses an excluded candidate
 with that reason. Promotion requires the source's accepted deployment to be
 `settled` or `unmonitored`, and retries recheck it
@@ -1214,6 +1216,41 @@ Bytes in self-hosted stores (`s3://delivery-artifacts/`,
 `s3://storm-forum-releases/`) are not copied elsewhere. Scheduled Velero
 backups are the only backup; images and charts in external registries rely on
 registry retention, an accepted risk.
+
+Delivery decides which `delivery-artifacts` objects can be reclaimed (A6);
+Temporal's `runDeliveryArtifactRetention` acts on the decision. An object stays
+while any artifact row naming its URI is in:
+
+- an environment's desired, observed or accepted set, or the last different set
+  accepted before the current one;
+- a set whose replacement was accepted within the rollback window;
+- the target or restore set of a deployment that is unfinished or still holds
+  something;
+- the newest automatic set, or a build that can still compose one;
+- a platform, worker or forum baseline reference.
+
+It also stays for 14 days after it was written, registered, composed or
+deployed. An unknown key, a contradictory registration, a referenced archive
+missing from the listing, or an unreadable window makes nothing deletable.
+
+The window is the `delivery-rollback-window-days` flag: 14 by default, 14 to 365.
+Raising it does not restore archives already deleted: they become referenced but
+missing, which blocks the pass until they age out or are rebuilt.
+
+`requireRetainedArchives` refuses a rollback, deploy or composition whose
+archive has no reason left to stay, whether or not it was deleted yet. Such a
+version has to be built again from source. The Workflow waits a minute between
+its inventory and its first recheck, longer than a request's transaction, so a
+request that was still allowed is visible before anything is deleted.
+
+`publishImmutableArchive` uploads a reused archive again once it is seven days
+old, in a form that changes its ETag. The pass deletes with an ETag condition,
+which SeaweedFS checks under its lock on the key, so a refresh and a delete
+cannot lose the archive between them. The condition holds for `DeleteObject`
+only; a `DeleteObjects` batch does not hold the lock.
+
+A new kind of artifact reference must be added to
+`src/infrastructure/artifact-retention/references.ts` in the same change.
 
 Forum adoption preserves the original runtime's genuine CI/source identity and
 the original licensed archive's digest and producer revision. When that immutable

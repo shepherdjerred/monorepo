@@ -8,6 +8,11 @@ import {
   CreateDeploymentSchema,
   CreateDeploymentV2Schema,
 } from "#shared/deployment-request-contract.ts";
+import {
+  ArtifactRetentionDecisionSchema,
+  EvaluateArtifactRetentionSchema,
+  type EvaluateArtifactRetention,
+} from "#shared/artifact-retention-contract.ts";
 import { RecoveryIntentV2Schema } from "#shared/recovery-intent.ts";
 import { EnvironmentDetailSchema } from "#shared/hub/hub-contract.ts";
 import type { createRequester } from "#shared/http-request.ts";
@@ -185,6 +190,13 @@ export function modelRoutes(request: ReturnType<typeof createRequester>) {
         checked(CatalogDocumentSchema, document),
       ),
     catalog: () => request("/catalog", CatalogStateSchema),
+    /** Which of the listed `delivery-artifacts` objects nothing references (A6). */
+    evaluateArtifactRetention: (input: EvaluateArtifactRetention) =>
+      request(
+        "/artifacts/retention",
+        ArtifactRetentionDecisionSchema,
+        checked(EvaluateArtifactRetentionSchema, input),
+      ),
     /** Admin: retire a service (4.2); its environments stop admitting deployments. */
     retireService: (serviceId: string, input: RetireServiceRequest) =>
       request(

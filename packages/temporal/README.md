@@ -1374,6 +1374,16 @@ keys. `delete` mode deletes in batches of 1000 up to `…-max-deletes` per run, 
 in buckets matching `…-buckets`. See the
 [operator procedure](../docs/wiki/src/content/docs/how-to/enforce-seaweedfs-lifecycle-expiry.md).
 
+The `delivery-artifact-retention` schedule (daily 05:15 Pacific, SKIP overlap,
+initially paused) reclaims the `delivery-artifacts` bucket. The Workflow lists the
+bucket and asks Delivery, which owns the decision, for the archives nothing can
+still select or roll back to. `delivery-artifact-retention-mode` defaults to
+`report`; `delete` mode works oldest first up to `…-max-deletes` and
+`…-max-delete-bytes`. Before each batch of 25 it asks Delivery again and re-reads
+every object; a new reference, a changed object or a read error deletes nothing in
+that batch and ends the run. A delete Activity is never retried. See the
+[operator procedure](../docs/wiki/src/content/docs/how-to/reclaim-delivery-artifacts.md).
+
 The `pq-key-exchange-probe` schedule (every 15 minutes, SKIP overlap) keeps
 post-quantum key exchange from regressing silently. One Activity on the infra
 queue completes a TLS handshake with every endpoint in

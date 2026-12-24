@@ -242,7 +242,10 @@ recipe or configuration revision.
 
    Each candidate is a previously accepted deployment, newest first. The
    accepted one is listed too, so it can be re-asserted. Excluded candidates
-   state why ([D9](packages/delivery/docs/model.md#412-deployment)). A
+   state why ([D9](packages/delivery/docs/model.md#412-deployment)). A site
+   version replaced more than 14 days ago is excluded, because its archive may
+   be [deleted](/how-to/reclaim-delivery-artifacts/); build it again from source
+   instead. The version before the accepted one is always kept. A
    Minecraft rollback restarts the retained volume and does not restore an
    older world. Scheduled Velero backups are the only Minecraft backup.
 

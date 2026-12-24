@@ -40,6 +40,7 @@ export const DELIVERY_VARIANT_FLAG_KEYS = [
   "delivery-operator-logins",
   "delivery-executor-concurrency",
   "delivery-lease-seconds",
+  "delivery-rollback-window-days",
 ] as const;
 
 export type DeliveryVariantFlagKey =
@@ -332,6 +333,9 @@ export const TEMPORAL_VARIANT_FLAG_KEYS = [
   "seaweedfs-lifecycle-enforcer-mode",
   "seaweedfs-lifecycle-enforcer-max-deletes",
   "seaweedfs-lifecycle-enforcer-buckets",
+  "delivery-artifact-retention-mode",
+  "delivery-artifact-retention-max-deletes",
+  "delivery-artifact-retention-max-delete-bytes",
   "the-storm-promotion-settings",
   "the-storm-reddit-outreach-settings",
   "temporal-code-review-settings",

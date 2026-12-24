@@ -355,6 +355,7 @@ describe("selections (4.9, 4.12)", () => {
     const candidates = await rollbackCandidates(
       context.cluster.database,
       context.fixture.environment.id,
+      14,
     );
     expect(
       candidates.map((entry) => [

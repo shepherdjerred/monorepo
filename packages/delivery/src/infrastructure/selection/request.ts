@@ -17,7 +17,13 @@ import {
   type Transaction,
 } from "#infrastructure/delivery-data.ts";
 import { required, wire } from "#infrastructure/delivery-records.ts";
-import { legacyPlatformRecipe, type FrozenSelection } from "./selection.ts";
+import { requireRetainedArchives } from "#infrastructure/artifact-retention/references.ts";
+import { requireRollbackCandidate } from "./candidates.ts";
+import {
+  legacyPlatformRecipe,
+  selectDeployment,
+  type FrozenSelection,
+} from "./selection.ts";
 
 export type DeploymentRequest =
   | z.input<typeof CreateDeploymentV2Schema>
@@ -56,7 +62,7 @@ export async function candidateSetRevision(
 }
 
 /** Selection for host-only adoption: the named set under the declared binding. */
-export async function adoptionSelection(
+async function adoptionSelection(
   tx: Transaction,
   input: AdoptionRequest,
   env: Environment,
@@ -78,6 +84,33 @@ export async function adoptionSelection(
     sourceEnvironmentId: null,
     ineligible: [],
   };
+}
+
+/**
+ * What a request freezes. A rollback must name an eligible candidate (D9), and
+ * nothing may select an archive the retention pass can delete (A6).
+ */
+export async function freezeSelection(
+  tx: Transaction,
+  { adoption, model }: ReturnType<typeof parseDeploymentRequest>,
+  env: Environment,
+  rollbackWindowDays: number,
+): Promise<FrozenSelection> {
+  if (model?.kind === "rollback" && model.selectionDeploymentId !== undefined)
+    await requireRollbackCandidate(tx, {
+      environmentId: env.id,
+      deploymentId: model.selectionDeploymentId,
+      rollbackWindowDays,
+    });
+  const selection =
+    adoption === null
+      ? await selectDeployment(tx, model, env)
+      : await adoptionSelection(tx, adoption, env);
+  await requireRetainedArchives(tx, {
+    rollbackWindowDays,
+    setIds: [selection.versionSet.id],
+  });
+  return selection;
 }
 
 /** Retired recipes are history. Pre-cutover platform pipelines require a typed request. */

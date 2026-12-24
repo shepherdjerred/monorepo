@@ -61,6 +61,14 @@ const policy = {
     behaviorConfig(bootstrap.ENVIRONMENT).value("executorConcurrency"),
   leaseSeconds: () =>
     behaviorConfig(bootstrap.ENVIRONMENT).value("leaseSeconds"),
+  rollbackWindowDays: () =>
+    behaviorConfig(bootstrap.ENVIRONMENT).value("rollbackWindowDays"),
+  reclaimWindowDays: async () => {
+    const { value, source } = await behaviorConfig(bootstrap.ENVIRONMENT).get(
+      "rollbackWindowDays",
+    );
+    return source === "flag" ? value : undefined;
+  },
 };
 const delivery = new Delivery(database, bootstrap.WOODPECKER_REPO_ID);
 delivery.policy = policy;

@@ -14,10 +14,8 @@ import {
   required,
   wire,
 } from "#infrastructure/delivery-records.ts";
-import {
-  ACCEPTING_KINDS,
-  rollbackCandidates,
-} from "#infrastructure/selection/candidates.ts";
+import { ACCEPTING_KINDS } from "#infrastructure/selection/accepting-kinds.ts";
+import { rollbackCandidates } from "#infrastructure/selection/candidates.ts";
 
 type Row = {
   id: string;
@@ -41,6 +39,7 @@ async function restorationTarget(this: DeliveryContext, alarmed: Row) {
   const candidates = await rollbackCandidates(
     this.database,
     alarmed.environmentId,
+    await this.policy.rollbackWindowDays(),
   );
   const eligible = new Set(
     candidates

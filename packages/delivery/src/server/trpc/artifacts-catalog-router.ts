@@ -7,6 +7,7 @@ import type {
   PipelineDefinition,
   RegisterEnvironmentInput,
 } from "#shared/contract.ts";
+import type { EvaluateArtifactRetention } from "#shared/artifact-retention-contract.ts";
 import type { ReconcileMainCatalogRequest } from "#shared/model/route-contract.ts";
 import type { CatalogDocumentRequest } from "#shared/model/routes-client.ts";
 import type { ArtifactHandlers } from "#server/artifact-routes.ts";
@@ -38,6 +39,13 @@ export function artifactsRouter(handlers: ArtifactHandlers) {
       .mutation(async ({ ctx, input }) => {
         await ctx.writable("/api/v1/artifacts/upstream");
         return handlers.acquireUpstream(ctx.principal, ofBody(input));
+      }),
+    /** `POST /artifacts/retention` */
+    evaluateRetention: writeProcedure
+      .input(body<EvaluateArtifactRetention>())
+      .mutation(async ({ ctx, input }) => {
+        await ctx.writable("/api/v1/artifacts/retention");
+        return handlers.evaluateRetention(ctx.principal, ofBody(input));
       }),
   });
 }

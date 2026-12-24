@@ -183,6 +183,8 @@ export const runHubRetentionPurge = maintenanceWorkflows.hubRetentionPurge;
 export const runBrowserFreshnessCheck = maintenanceWorkflows.browserFreshness;
 export const runStarlightKarmaRecap = maintenanceWorkflows.starlightKarmaRecap;
 export const runSeaweedfsLifecycleEnforcer = maintenanceWorkflows.seaweedfs;
+export const runDeliveryArtifactRetention =
+  maintenanceWorkflows.deliveryArtifactRetention;
 export const runPqKeyExchangeProbe = maintenanceWorkflows.pqKeyExchange;
 export const runSiteHealthAudit = maintenanceWorkflows.siteHealthAudit;
 export const runAppleAscAudit = maintenanceWorkflows.appleAscAudit;

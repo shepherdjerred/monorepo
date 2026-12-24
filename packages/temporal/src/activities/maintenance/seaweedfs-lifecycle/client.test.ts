@@ -1,68 +1,9 @@
-import { Readable } from "node:stream";
-import { S3Client, type S3ClientConfig } from "@aws-sdk/client-s3";
 import { describe, expect, test } from "vitest";
 import { createLifecycleS3, lifecycleS3FromSender } from "./client.ts";
+import { s3Over as clientOver } from "./s3-over.ts";
 
-type Handler = Extract<
-  NonNullable<S3ClientConfig["requestHandler"]>,
-  { handle: unknown }
->;
-type Reply = { status: number; xml: string };
-type Seen = { method: string; path: string; query: string; body: string };
-
-/**
- * A real S3 client over a canned HTTP handler, so the adapter is exercised
- * through the SDK's own request building and XML parsing.
- */
-function s3Over(respond: (seen: Seen) => Reply) {
-  const requests: Seen[] = [];
-  const client = new S3Client({
-    endpoint: "http://seaweedfs.test:8333",
-    region: "us-east-1",
-    forcePathStyle: true,
-    credentials: { accessKeyId: "id", secretAccessKey: "secret" },
-    maxAttempts: 1,
-    requestHandler: {
-      async handle(request: Parameters<Handler["handle"]>[0]) {
-        const chunks: Buffer[] = [];
-        if (
-          request.body instanceof Uint8Array ||
-          typeof request.body === "string"
-        ) {
-          chunks.push(Buffer.from(request.body));
-        }
-        const seen: Seen = {
-          method: request.method,
-          path: request.path,
-          query: new URLSearchParams(
-            Object.entries(request.query ?? {}).flatMap(
-              ([key, value]): [string, string][] =>
-                typeof value === "string" ? [[key, value]] : [],
-            ),
-          ).toString(),
-          body: Buffer.concat(chunks).toString(),
-        };
-        requests.push(seen);
-        const reply = respond(seen);
-        return {
-          response: {
-            statusCode: reply.status,
-            headers: { "content-type": "application/xml" },
-            body: Readable.from([reply.xml]),
-          },
-        };
-      },
-      destroy() {
-        // Nothing to release: the handler holds no connections.
-      },
-      updateHttpClientConfig() {
-        // The canned handler has no client configuration to update.
-      },
-      httpHandlerConfigs() {
-        return {};
-      },
-    },
-  });
+function s3Over(respond: Parameters<typeof clientOver>[0]) {
+  const { requests, client } = clientOver(respond);
   return { requests, s3: lifecycleS3FromSender(client) };
 }
 
