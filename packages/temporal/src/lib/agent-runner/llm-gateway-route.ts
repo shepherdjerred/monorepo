@@ -9,16 +9,18 @@ import type { CodexApiAuth } from "./contract.ts";
 type SourceEnvironment = Readonly<Record<string, string | undefined>>;
 
 /**
- * Route the Claude Code CLI through the LLM gateway's CONNECT proxy, which
- * intercepts `api.anthropic.com` to record and attribute subscription traffic
- * and blindly tunnels every other host.
+ * Route subscription coding CLIs (Claude Code and Codex) through the LLM
+ * gateway's CONNECT proxy, which intercepts subscription hosts (`api.anthropic.com`,
+ * `chatgpt.com`) to record and attribute traffic and blindly tunnels every other host.
  */
-export type ClaudeLlmProxyRoute = {
+export type AgentLlmProxyRoute = {
   /** `http://<caller-host>@<proxy>:<port>`; the username is the trace's host. */
   readonly url: string;
   /** PEM file holding only the gateway's public CA certificate. */
   readonly caCertificateFile: string;
 };
+
+export type ProxyRoutedProvider = "claude" | "codex";
 
 /**
  * The gateway caller for every provider subprocess the agent runner launches.
@@ -27,16 +29,16 @@ export type ClaudeLlmProxyRoute = {
  */
 export const AGENT_RUNNER_GATEWAY_CALLER = "temporal-agent-runner";
 
-/** Proxy URL (`http://<caller-host>@host:port`) for the Claude Code CLI. */
+/** Proxy URL (`http://<caller-host>@host:port`) for subscription coding CLIs. */
 export const AGENT_LLM_PROXY_URL_ENV = "AGENT_LLM_PROXY_URL";
-/** Public gateway CA the Claude Code CLI trusts for intercepted hosts. */
+/** Public gateway CA that subscription coding CLIs trust for intercepted hosts. */
 export const AGENT_LLM_PROXY_CA_FILE_ENV = "AGENT_LLM_PROXY_CA_FILE";
 
 /**
- * Hosts the Claude CLI reaches directly: loopback and in-cluster Services.
+ * Hosts coding CLIs reach directly: loopback and in-cluster Services.
  * The proxy only ever sees public HTTPS.
  */
-const CLAUDE_PROXY_BYPASS = [
+const AGENT_PROXY_BYPASS = [
   "localhost",
   "127.0.0.1",
   "::1",
@@ -99,10 +101,10 @@ function configured(value: string | undefined): string | undefined {
   return trimmed === undefined || trimmed === "" ? undefined : trimmed;
 }
 
-/** Read the Claude CLI's gateway proxy route; both variables or neither. */
-export async function claudeLlmProxyRoute(
+/** Read the agent worker's gateway proxy route; both variables or neither. */
+export async function agentLlmProxyRoute(
   env: SourceEnvironment = Bun.env,
-): Promise<ClaudeLlmProxyRoute | undefined> {
+): Promise<AgentLlmProxyRoute | undefined> {
   const url = configured(env[AGENT_LLM_PROXY_URL_ENV]);
   const caCertificateFile = configured(env[AGENT_LLM_PROXY_CA_FILE_ENV]);
   if (url === undefined && caCertificateFile === undefined) return undefined;
@@ -110,7 +112,7 @@ export async function claudeLlmProxyRoute(
     const missing =
       url === undefined ? AGENT_LLM_PROXY_URL_ENV : AGENT_LLM_PROXY_CA_FILE_ENV;
     throw new Error(
-      `The Claude LLM proxy route is partially configured; missing ${missing}`,
+      `The agent LLM proxy route is partially configured; missing ${missing}`,
     );
   }
   const parsed = new URL(url);
@@ -143,16 +145,22 @@ export async function claudeLlmProxyRoute(
 }
 
 /**
- * The variables that send the Claude CLI through the proxy. `NODE_EXTRA_CA_CERTS`
- * is replaced, not appended: the CLI needs only the public roots plus the
- * gateway CA, and the worker's own value names a file the provider uid cannot
- * read.
+ * The variables that send a subscription CLI through the proxy.
+ *
+ * `NODE_EXTRA_CA_CERTS` is replaced, not appended: the worker's own value names
+ * a file the provider uid cannot read, and `NODE_EXTRA_CA_CERTS` /
+ * `CODEX_CA_CERTIFICATE` are additive on top of public roots. `SSL_CERT_FILE`
+ * is deliberately not set because `caCertificateFile` holds only the single
+ * name-constrained gateway CA, not the OS root bundle, so replacing the
+ * OpenSSL/rustls root store would reject blind-tunneled HTTPS hosts such as
+ * `auth.openai.com` and `api.github.com`.
  */
-export function claudeLlmProxyEnvironment(
-  route: ClaudeLlmProxyRoute,
+export function agentLlmProxyEnvironment(
+  provider: ProxyRoutedProvider,
+  route: AgentLlmProxyRoute,
   inheritedNoProxy: string | undefined,
 ): Record<string, string> {
-  const bypass = new Set<string>(CLAUDE_PROXY_BYPASS);
+  const bypass = new Set<string>(AGENT_PROXY_BYPASS);
   for (const entry of inheritedNoProxy?.split(",") ?? []) {
     const host = entry.trim();
     if (host !== "") bypass.add(host);
@@ -161,25 +169,28 @@ export function claudeLlmProxyEnvironment(
     HTTPS_PROXY: route.url,
     NO_PROXY: [...bypass].join(","),
     NODE_EXTRA_CA_CERTS: route.caCertificateFile,
+    ...(provider === "codex"
+      ? { CODEX_CA_CERTIFICATE: route.caCertificateFile }
+      : {}),
   };
 }
 
 /**
- * A durable chat's provider environment, with a Claude CLI sent through the
- * proxy when the worker defines a route. Read before provider admission, so a
- * misconfigured worker fails before it claims the turn. Codex chats sign in
- * with ChatGPT and are unchanged.
+ * A durable chat's provider environment, sending both Claude Code and Codex
+ * subscription chats through the proxy when the worker defines a route. Read
+ * before provider admission, so a misconfigured worker fails before claiming
+ * the turn.
  */
-export async function withClaudeLlmProxy(
+export async function withAgentLlmProxy(
   provider: string,
   environment: Record<string, string>,
   sourceEnv: SourceEnvironment,
 ): Promise<Record<string, string>> {
-  const route =
-    provider === "claude" ? await claudeLlmProxyRoute(sourceEnv) : undefined;
+  if (provider !== "claude" && provider !== "codex") return environment;
+  const route = await agentLlmProxyRoute(sourceEnv);
   if (route === undefined) return environment;
   return {
     ...environment,
-    ...claudeLlmProxyEnvironment(route, environment["NO_PROXY"]),
+    ...agentLlmProxyEnvironment(provider, route, environment["NO_PROXY"]),
   };
 }

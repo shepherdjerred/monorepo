@@ -11,6 +11,7 @@ import {
 const Resource = z.object({
   kind: z.string(),
   metadata: z.object({ name: z.string() }),
+  data: z.record(z.string(), z.string()).optional(),
   spec: z.record(z.string(), z.unknown()).optional(),
   subjects: z
     .array(z.object({ name: z.string(), spec: z.object({ fqdn: z.string() }) }))
@@ -123,6 +124,89 @@ describe("Arcade direct ingress", () => {
           ]),
         },
       },
+    });
+  });
+
+  test("routes Codex goal traffic through llm-proxy with the public gateway CA and egress policy", () => {
+    const synthesized = resources();
+    const caConfigMap = synthesized.find(
+      (resource) =>
+        resource.kind === "ConfigMap" &&
+        resource.metadata.name === "llm-gateway-public-ca",
+    );
+    expect(caConfigMap?.data?.["ca.pem"]).toContain("BEGIN CERTIFICATE");
+    expect(caConfigMap?.data?.["ca.pem"]).not.toContain("PRIVATE KEY");
+
+    const controller = synthesized.find(
+      (resource) =>
+        resource.kind === "Deployment" && resource.metadata.name === "arcade",
+    );
+    expect(controller?.spec).toMatchObject({
+      template: {
+        spec: {
+          volumes: expect.arrayContaining([
+            expect.objectContaining({
+              name: "llm-gateway-ca",
+              configMap: expect.objectContaining({
+                name: "llm-gateway-public-ca",
+                defaultMode: 0o444,
+              }),
+            }),
+          ]),
+          containers: [
+            expect.objectContaining({
+              env: expect.arrayContaining([
+                {
+                  name: "AGENT_LLM_PROXY_URL",
+                  value:
+                    "http://arcade@llm-proxy.llm-gateway.svc.cluster.local:8080",
+                },
+                {
+                  name: "AGENT_LLM_PROXY_CA_FILE",
+                  value: "/etc/llm-gateway-ca/ca.pem",
+                },
+              ]),
+              volumeMounts: expect.arrayContaining([
+                {
+                  mountPath: "/etc/llm-gateway-ca",
+                  name: "llm-gateway-ca",
+                  readOnly: true,
+                },
+              ]),
+            }),
+          ],
+        },
+      },
+    });
+    // Pod-wide proxy or CA variables would tie Discord HTTPS to llm-proxy.
+    const spec = JSON.stringify(controller?.spec);
+    for (const name of [
+      "HTTPS_PROXY",
+      "HTTP_PROXY",
+      "ALL_PROXY",
+      "NO_PROXY",
+      "CODEX_CA_CERTIFICATE",
+      "NODE_EXTRA_CA_CERTS",
+      "SSL_CERT_FILE",
+    ]) {
+      expect(spec).not.toContain(`"name":"${name}"`);
+    }
+
+    const netpol = synthesized.find(
+      (resource) =>
+        resource.kind === "NetworkPolicy" &&
+        resource.metadata.name === "arcade-netpol",
+    );
+    expect(netpol?.spec?.["egress"]).toContainEqual({
+      to: [
+        {
+          namespaceSelector: {
+            matchLabels: { "kubernetes.io/metadata.name": "llm-gateway" },
+          },
+          podSelector: { matchLabels: { app: "llm-gateway" } },
+        },
+      ],
+      ports: [{ port: 8080, protocol: "TCP" }],
     });
   });
 });

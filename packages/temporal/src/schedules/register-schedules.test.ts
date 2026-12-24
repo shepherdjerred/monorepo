@@ -1108,6 +1108,8 @@ describe("Glitter context refresh schedule", () => {
     });
     expect(schedule.args).toEqual([{ maxEstimatedCostUsd: 10 }]);
     expect(schedule.workflowExecutionTimeout).toBe("15 hours");
+    expect(schedule.requiredEnvironment).toContain("LLM_GATEWAY_API_KEY");
+    expect(schedule.requiredEnvironment).not.toContain("OPENAI_API_KEY");
     expect(buildScheduleState(schedule, {}).paused).toBe(true);
     expect(
       buildScheduleState(schedule, configuredEnvironment(schedule)),

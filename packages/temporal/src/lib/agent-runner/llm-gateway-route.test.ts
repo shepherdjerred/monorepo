@@ -3,11 +3,11 @@ import { hostname, tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import {
-  claudeLlmProxyEnvironment,
-  claudeLlmProxyRoute,
+  agentLlmProxyEnvironment,
+  agentLlmProxyRoute,
   codexApiAuth,
   codexCredentialInput,
-  withClaudeLlmProxy,
+  withAgentLlmProxy,
 } from "./llm-gateway-route.ts";
 
 const GATEWAY = {
@@ -92,14 +92,14 @@ function getRoute() {
   };
 }
 
-describe("claudeLlmProxyRoute", () => {
-  test("is absent when the worker routes Claude directly", async () => {
-    expect(await claudeLlmProxyRoute({ PATH: "/bin" })).toBeUndefined();
+describe("agentLlmProxyRoute", () => {
+  test("is absent when the worker routes subscription CLIs directly", async () => {
+    expect(await agentLlmProxyRoute({ PATH: "/bin" })).toBeUndefined();
   });
 
   test("reads the proxy URL and the public CA file together", async () => {
     const route = getRoute();
-    expect(await claudeLlmProxyRoute(route)).toEqual({
+    expect(await agentLlmProxyRoute(route)).toEqual({
       url: route.AGENT_LLM_PROXY_URL,
       caCertificateFile: route.AGENT_LLM_PROXY_CA_FILE,
     });
@@ -108,13 +108,13 @@ describe("claudeLlmProxyRoute", () => {
   test("refuses a missing, unreadable, or non-PEM CA file before admission", async () => {
     const route = getRoute();
     await expect(
-      claudeLlmProxyRoute({
+      agentLlmProxyRoute({
         ...route,
         AGENT_LLM_PROXY_CA_FILE: missingCaFile,
       }),
     ).rejects.toThrow("is not readable");
     await expect(
-      claudeLlmProxyRoute({
+      agentLlmProxyRoute({
         ...route,
         AGENT_LLM_PROXY_CA_FILE: invalidCaFile,
       }),
@@ -124,10 +124,10 @@ describe("claudeLlmProxyRoute", () => {
   test("refuses a partial route", async () => {
     const route = getRoute();
     await expect(
-      claudeLlmProxyRoute({ AGENT_LLM_PROXY_URL: route.AGENT_LLM_PROXY_URL }),
+      agentLlmProxyRoute({ AGENT_LLM_PROXY_URL: route.AGENT_LLM_PROXY_URL }),
     ).rejects.toThrow("missing AGENT_LLM_PROXY_CA_FILE");
     await expect(
-      claudeLlmProxyRoute({
+      agentLlmProxyRoute({
         AGENT_LLM_PROXY_CA_FILE: route.AGENT_LLM_PROXY_CA_FILE,
       }),
     ).rejects.toThrow("missing AGENT_LLM_PROXY_URL");
@@ -136,20 +136,20 @@ describe("claudeLlmProxyRoute", () => {
   test("requires a caller host and never a password", async () => {
     const route = getRoute();
     await expect(
-      claudeLlmProxyRoute({
+      agentLlmProxyRoute({
         ...route,
         AGENT_LLM_PROXY_URL: "http://llm-proxy.llm-gateway.svc:8080",
       }),
     ).rejects.toThrow("naming the caller host");
     await expect(
-      claudeLlmProxyRoute({
+      agentLlmProxyRoute({
         ...route,
         AGENT_LLM_PROXY_URL:
           "http://agent:secret@llm-proxy.llm-gateway.svc:8080",
       }),
     ).rejects.toThrow("never a password");
     await expect(
-      claudeLlmProxyRoute({
+      agentLlmProxyRoute({
         ...route,
         AGENT_LLM_PROXY_URL: "https://agent@llm-proxy.llm-gateway.svc:8080",
       }),
@@ -157,7 +157,7 @@ describe("claudeLlmProxyRoute", () => {
   });
 });
 
-describe("withClaudeLlmProxy", () => {
+describe("withAgentLlmProxy", () => {
   const environment = {
     PATH: "/bin",
     NO_PROXY: "metadata.internal",
@@ -166,7 +166,7 @@ describe("withClaudeLlmProxy", () => {
 
   test("sends a Claude chat's HTTPS through the LLM gateway proxy", async () => {
     const route = getRoute();
-    expect(await withClaudeLlmProxy("claude", environment, route)).toEqual({
+    expect(await withAgentLlmProxy("claude", environment, route)).toEqual({
       PATH: "/bin",
       HTTPS_PROXY: route.AGENT_LLM_PROXY_URL,
       NO_PROXY: "localhost,127.0.0.1,::1,.svc,.cluster.local,metadata.internal",
@@ -175,20 +175,39 @@ describe("withClaudeLlmProxy", () => {
     });
   });
 
-  test("leaves Codex chats and workers without a route unchanged", async () => {
+  test("sends a Codex chat's HTTPS through the LLM gateway proxy with additive CA trust", async () => {
     const route = getRoute();
-    expect(await withClaudeLlmProxy("codex", environment, route)).toBe(
-      environment,
-    );
-    expect(await withClaudeLlmProxy("claude", environment, {})).toBe(
-      environment,
-    );
+    const routed = await withAgentLlmProxy("codex", environment, route);
+    expect(routed).toEqual({
+      PATH: "/bin",
+      HTTPS_PROXY: route.AGENT_LLM_PROXY_URL,
+      NO_PROXY: "localhost,127.0.0.1,::1,.svc,.cluster.local,metadata.internal",
+      CODEX_CA_CERTIFICATE: validCaFile,
+      NODE_EXTRA_CA_CERTS: validCaFile,
+    });
+    expect(routed["SSL_CERT_FILE"]).toBeUndefined();
   });
 
-  test("refuses a partial route before the turn is admitted", async () => {
+  test("leaves unknown providers and workers without a route unchanged", async () => {
+    const route = getRoute();
+    expect(await withAgentLlmProxy("other", environment, route)).toBe(
+      environment,
+    );
+    expect(await withAgentLlmProxy("claude", environment, {})).toBe(
+      environment,
+    );
+    expect(await withAgentLlmProxy("codex", environment, {})).toBe(environment);
+  });
+
+  test("refuses a partial route before Claude or Codex turn admission", async () => {
     const route = getRoute();
     await expect(
-      withClaudeLlmProxy("claude", environment, {
+      withAgentLlmProxy("claude", environment, {
+        AGENT_LLM_PROXY_URL: route.AGENT_LLM_PROXY_URL,
+      }),
+    ).rejects.toThrow("missing AGENT_LLM_PROXY_CA_FILE");
+    await expect(
+      withAgentLlmProxy("codex", environment, {
         AGENT_LLM_PROXY_URL: route.AGENT_LLM_PROXY_URL,
       }),
     ).rejects.toThrow("missing AGENT_LLM_PROXY_CA_FILE");
@@ -221,10 +240,11 @@ describe("codexCredentialInput", () => {
   });
 });
 
-describe("claudeLlmProxyEnvironment", () => {
-  test("keeps in-cluster traffic off the proxy and trusts only the gateway CA", () => {
+describe("agentLlmProxyEnvironment", () => {
+  test("keeps in-cluster traffic off the proxy and configures additive CA vars per provider", () => {
     expect(
-      claudeLlmProxyEnvironment(
+      agentLlmProxyEnvironment(
+        "claude",
         {
           url: "http://temporal-agent-runner@llm-proxy:8080",
           caCertificateFile: "/etc/llm-gateway-ca/ca.pem",
@@ -234,6 +254,21 @@ describe("claudeLlmProxyEnvironment", () => {
     ).toEqual({
       HTTPS_PROXY: "http://temporal-agent-runner@llm-proxy:8080",
       NO_PROXY: "localhost,127.0.0.1,::1,.svc,.cluster.local,metadata.internal",
+      NODE_EXTRA_CA_CERTS: "/etc/llm-gateway-ca/ca.pem",
+    });
+    expect(
+      agentLlmProxyEnvironment(
+        "codex",
+        {
+          url: "http://temporal-agent-runner@llm-proxy:8080",
+          caCertificateFile: "/etc/llm-gateway-ca/ca.pem",
+        },
+        " .svc ,metadata.internal,",
+      ),
+    ).toEqual({
+      HTTPS_PROXY: "http://temporal-agent-runner@llm-proxy:8080",
+      NO_PROXY: "localhost,127.0.0.1,::1,.svc,.cluster.local,metadata.internal",
+      CODEX_CA_CERTIFICATE: "/etc/llm-gateway-ca/ca.pem",
       NODE_EXTRA_CA_CERTS: "/etc/llm-gateway-ca/ca.pem",
     });
   });

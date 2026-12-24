@@ -5,7 +5,7 @@
 #     ./scripts/dev/dev-web.ts
 #
 # Secrets come from the BETA 1Password item (vault v64ocnykdqju4ui6j6pua56xw4,
-# item rtu44pohnp5ixdp2njuv5f6t2e), except OPENAI_API_KEY below. Non-secret
+# item rtu44pohnp5ixdp2njuv5f6t2e), except LLM_GATEWAY_API_KEY below. Non-secret
 # config is inline.
 #
 # ⚠️  The default boot leaves the BETA Discord gateway alone. Passing
@@ -55,13 +55,13 @@ SCOUT_DEV_CONSUMER_PREVIEW=true
 SCOUT_DEV_CONSUMER_GUILD_ID=1337623164146155593
 
 # ── AI (report editor + explore) ──────────────────────────────────────
-# Scout calls OpenAI and Google directly. Without these the backend still
-# starts (unresolvedSecrets() does not validate the AI keys) but every
-# report-editor and Explore turn fails at the model call. OpenAI uses the
-# dedicated "Scout local development" service-account key
-# (openai-local-scout-development, scout-local in tofu/openai), so local spend
-# is capped and attributed apart from beta and prod.
-OPENAI_API_KEY=op://v64ocnykdqju4ui6j6pua56xw4/gjigikzw2nr2wsf35ctmvkrvhe/wzgtiuedmaipje54z6wcbqoxvq
+# Scout routes every model and voice call through llm-gateway using the
+# developer virtual key (developer-llm-gateway in Homelab 1Password). Without
+# these the backend still starts (unresolvedSecrets() does not validate the AI
+# keys) but every report-editor and Explore turn fails at the model call.
+LLM_GATEWAY_URL=https://llm-gateway.tailnet-1a49.ts.net
+LLM_GATEWAY_API_KEY=op://v64ocnykdqju4ui6j6pua56xw4/developer-llm-gateway/LLM_GATEWAY_API_KEY
+LLM_GATEWAY_CALLER=scout-dev
 
 # dev:web derives DEV_USER_GUILDS and EXPLORE_GUILD_ALLOWLIST from the local
 # consumer guild above. Set SCOUT_DEV_CONSUMER_PREVIEW=false and provide those

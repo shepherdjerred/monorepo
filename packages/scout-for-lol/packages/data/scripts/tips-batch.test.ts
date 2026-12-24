@@ -10,6 +10,7 @@ import { GenerationBudget, TipBudgetExceededError } from "#src/tips/model.ts";
 import {
   type BatchJob,
   SearchLimit,
+  createTipBatchClient,
   listPriceUsd,
   runBatchJobs,
 } from "./tips-batch.ts";
@@ -326,5 +327,54 @@ describe("web search", () => {
       object: { answer: "ok" },
     });
     expect(client.rounds[1]?.[0]?.messages.at(-1)?.role).toBe("assistant");
+  });
+});
+
+describe("createTipBatchClient", () => {
+  test("routes Anthropic batches through llm-gateway without direct Anthropic keys", async () => {
+    const calls: { url: string; headers: Headers }[] = [];
+    const client = createTipBatchClient(
+      {
+        LLM_GATEWAY_URL: "https://llm-gateway.tailnet-1a49.ts.net/",
+        LLM_GATEWAY_API_KEY: "gw_fixture_virtualkey",
+      },
+      async (input, init) => {
+        const url =
+          typeof input === "string"
+            ? input
+            : input instanceof URL
+              ? input.href
+              : input.url;
+        calls.push({ url, headers: new Headers(init?.headers) });
+        return Response.json({
+          id: "msgbatch_123",
+          processing_status: "ended",
+          request_counts: {
+            processing: 0,
+            succeeded: 1,
+            errored: 0,
+            canceled: 0,
+            expired: 0,
+          },
+          results_url:
+            "https://llm-gateway.tailnet-1a49.ts.net/anthropic/v1/messages/batches/msgbatch_123/results",
+        });
+      },
+    );
+
+    const status = await client.status("msgbatch_123");
+    expect(status.id).toBe("msgbatch_123");
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.url).toBe(
+      "https://llm-gateway.tailnet-1a49.ts.net/anthropic/v1/messages/batches/msgbatch_123",
+    );
+    expect(calls[0]?.headers.get("x-api-key")).toBe("gw_fixture_virtualkey");
+    expect(calls[0]?.headers.get("x-llm-caller")).toBe("scout-data");
+  });
+
+  test("fails loudly when neither gateway nor Anthropic credentials are configured", () => {
+    expect(() => createTipBatchClient({})).toThrow(
+      "no LLM gateway or Anthropic credentials are configured",
+    );
   });
 });

@@ -244,7 +244,8 @@ USER 1000:1000
 ENV HOME=/tmp
 RUN bun scripts/web-image-smoke.ts
 RUN VOICE_ASSISTANT_ENABLED=true \
-    OPENAI_API_KEY=image-smoke-not-used \
+    LLM_GATEWAY_URL=http://llm-gateway.llm-gateway.svc.cluster.local:7480 \
+    LLM_GATEWAY_API_KEY=image-smoke-not-used \
     VOICE_ASSETS_DIR=/opt/streambot/voice \
     bun scripts/voice-model-smoke.ts \
     && touch /tmp/voice-model-smoke-passed

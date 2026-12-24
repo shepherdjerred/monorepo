@@ -3,7 +3,7 @@ import { mkdir, rm } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod/v4";
 import { runAgentTurn } from "#lib/agent-runner/run.ts";
-import { withClaudeLlmProxy } from "#lib/agent-runner/llm-gateway-route.ts";
+import { withAgentLlmProxy } from "#lib/agent-runner/llm-gateway-route.ts";
 import {
   AgentChatTurnResultSchema,
   AGENT_CHAT_PROVIDER_EXECUTION_TIMEOUT_MS,
@@ -88,7 +88,7 @@ async function providerEnvironment(input: {
   if (input.provider === "codex") {
     environment["CODEX_HOME"] = path.join(input.sessionHome, "codex-home");
   }
-  return await withClaudeLlmProxy(input.provider, environment, input.sourceEnv);
+  return await withAgentLlmProxy(input.provider, environment, input.sourceEnv);
 }
 async function prepareProviderRuntime(input: {
   provider: "claude" | "codex";

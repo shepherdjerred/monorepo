@@ -87,7 +87,7 @@ export async function spawnGoalCodex(
     screenshotDirectory,
     `${input.goalId}-final.txt`,
   );
-  const environment = buildEnvironment({
+  const environment = await buildEnvironment({
     runtimeDirectory,
     helperDirectory,
     controlHost: input.config.control_host,

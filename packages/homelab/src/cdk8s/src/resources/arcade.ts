@@ -5,6 +5,7 @@ import {
   Cpu,
   EmptyDirMedium,
   EnvValue,
+  type ISecret,
   Job,
   Probe,
   SeccompProfileType,
@@ -18,6 +19,10 @@ import {
 import { BURST_SERVICE_PRIORITY } from "@shepherdjerred/homelab/cdk8s/src/misc/priority-classes.ts";
 import { FirstPartyWorker } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/worker.ts";
 import type { FirstPartyContainerSpec } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/workload-parts.ts";
+import {
+  agentLlmProxyEnv,
+  llmGatewayCaMount,
+} from "@shepherdjerred/homelab/cdk8s/src/resources/llm-gateway/agent-proxy-client.ts";
 import { ZfsNvmeVolume } from "@shepherdjerred/homelab/cdk8s/src/misc/storage/zfs-nvme-volume.ts";
 import versions, {
   firstPartyImageRecipe,
@@ -31,6 +36,20 @@ import {
 
 export const APP_ROOT = "/app/packages/arcade";
 const ARCADE_NODE_SELECTOR = { "kubernetes.io/hostname": "torvalds" };
+
+/** What the Codex goal worker needs: its ChatGPT login and LLM proxy route. */
+function codexGoalEnv(credentials: ISecret) {
+  return {
+    CODEX_AUTH_JSON_B64: EnvValue.fromSecretValue({
+      secret: credentials,
+      key: "CODEX_AUTH_JSON_B64",
+    }),
+    CODEX_HOME: EnvValue.fromValue("/data/goal-auth/codex"),
+    // Read only for the Codex goal child (`goal-runtime-env.ts`); Discord and
+    // every other request from this pod keep going out directly.
+    ...agentLlmProxyEnv("arcade"),
+  };
+}
 
 export function createArcadeDeployment(
   chart: Chart,
@@ -235,11 +254,7 @@ model = "gpt-6.1-sol"
         secret: credentialSecret,
         key: "DISCORD_CLIENT_SECRET",
       }),
-      CODEX_AUTH_JSON_B64: EnvValue.fromSecretValue({
-        secret: credentialSecret,
-        key: "CODEX_AUTH_JSON_B64",
-      }),
-      CODEX_HOME: EnvValue.fromValue("/data/goal-auth/codex"),
+      ...codexGoalEnv(credentialSecret),
       LIBVA_DRIVER_NAME: EnvValue.fromValue("iHD"),
       ...telemetryEnv({ serviceName: "arcade", serviceNameFirst: true }),
     },
@@ -315,6 +330,7 @@ model = "gpt-6.1-sol"
         subPath: "arcade.toml",
         volume: Volume.fromConfigMap(chart, "arcade-config-volume", config),
       },
+      llmGatewayCaMount(chart, "arcade"),
     ],
   };
 }

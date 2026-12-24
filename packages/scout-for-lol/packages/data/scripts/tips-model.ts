@@ -2,14 +2,10 @@
 // repository's LLM runtime (`createLlmRuntime`) with the AI SDK's tool loop on
 // top, because `generateValidatedObject` takes no tools. Credentials come from
 // the environment (`providerCredentialsFromEnv`); prices come from the model
-// catalog. Run under the 1Password-backed wrapper:
+// catalog. Locally, `toolkit run` supplies the developer gateway key:
 //
-//   scripts/onepassword/with-service-account.sh \
-//     op run --env-file=<env file of op:// references> -- \
-//     env -u OP_SERVICE_ACCOUNT_TOKEN bun packages/scout-for-lol/packages/data/scripts/pipeline/full-run.ts ...
-//
-// The Anthropic reference is packages/dotfiles/private_dot_config/private_fish/anthropic.env.example;
-// the OpenAI reference is the OpenAI line of packages/scout-for-lol/dev-web.env.tpl.
+//   toolkit run --env LLM_GATEWAY_URL,LLM_GATEWAY_API_KEY,LLM_GATEWAY_HOST -- \
+//     bun packages/scout-for-lol/packages/data/scripts/pipeline/full-run.ts ...
 
 import { getPricing, requireNativeRoute } from "@shepherdjerred/llm-models";
 import {

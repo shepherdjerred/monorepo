@@ -2394,8 +2394,10 @@ allowlist, `join`/`leave` follow the voice flag
 (`discord/commands/definitions.ts`). `VoiceManager` manages undeafened
 voice-assistant connections directly per guild.
 
-Manual end-to-end probe (macOS, trained assets + `OPENAI_API_KEY` required, no
-Discord): `bun scripts/smoke/voice-probe.ts --list-devices`, then
+Manual end-to-end probe (macOS, trained assets and gateway credentials required,
+no Discord; prefix with
+`toolkit run --env LLM_GATEWAY_URL,LLM_GATEWAY_API_KEY,LLM_GATEWAY_HOST --`):
+`bun scripts/smoke/voice-probe.ts --list-devices`, then
 `bun scripts/smoke/voice-probe.ts --device <index> --assets-dir <path>`.
 
 ## How web requests read Discord

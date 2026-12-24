@@ -42,14 +42,11 @@ import type {
   ExploreMessage,
   ExploreScenarioCorpus,
 } from "@scout-for-lol/data";
-import {
-  createLlmRuntime,
-  providerCredentialsFromEnv,
-  requireCredentialsFor,
-} from "@shepherdjerred/llm-runtime";
+import { createLlmRuntime } from "@shepherdjerred/llm-runtime";
 import { chmod, mkdir } from "node:fs/promises";
 import path from "node:path";
 import type { ScenarioCliOptions } from "./scenario-args.ts";
+import { requireScenarioCredentials } from "./scenario-credentials.ts";
 import {
   gradeTurn,
   historyFrom,
@@ -257,8 +254,7 @@ export async function runScenarios(
   input: RunInput,
 ): Promise<{ readonly passed: boolean }> {
   assertEnvironment();
-  if (input.options.judge) requireCredentialsFor(EXPLORE_JUDGE_MODEL);
-  requireCredentialsFor(input.options.model);
+  const credentials = requireScenarioCredentials(input.options);
 
   await initializeDynamicConfig({
     environment: { ...Bun.env, FEATURE_FLAGS_MODE: "disabled" },
@@ -358,7 +354,7 @@ export async function runScenarios(
 
     const runtime = input.options.judge
       ? createLlmRuntime({
-          credentials: providerCredentialsFromEnv(),
+          credentials,
           service: "scout-explore-scenario-evals",
           appName: "Scout Explore Scenario Evals",
         })

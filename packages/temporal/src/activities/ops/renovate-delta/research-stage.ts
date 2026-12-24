@@ -1,3 +1,5 @@
+import { providerCredentialsFromEnv } from "@shepherdjerred/llm-runtime";
+import { openAiWorkloadKey } from "#shared/agent/openai-workload-credentials.ts";
 import type { Fetch } from "@shepherdjerred/ops-clients/http.ts";
 import type {
   RenovateAttempt,
@@ -293,4 +295,20 @@ export async function runWebResearchJob(input: {
       },
     },
   };
+}
+
+/** Web research runs wherever a model call can: gateway, or the legacy key. */
+export function isWebResearchEnabled(
+  deps: {
+    readonly enableWebResearch?: boolean;
+    readonly researchLlm?: unknown;
+  },
+  env: Readonly<Record<string, string | undefined>> = Bun.env,
+): boolean {
+  if (deps.enableWebResearch !== undefined) return deps.enableWebResearch;
+  if (deps.researchLlm !== undefined) return true;
+  return (
+    providerCredentialsFromEnv(env).gateway !== undefined ||
+    openAiWorkloadKey("renovate-enrichment", env) !== undefined
+  );
 }

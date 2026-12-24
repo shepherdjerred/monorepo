@@ -391,7 +391,7 @@ export const SCHEDULES: ScheduleDefinition[] = schedulesInNamespace("prod", [
     requiredEnvironment: [
       glitterGuildProfile().bucketEnv,
       ...DISCORD_ARCHIVE_SHARED_STORAGE_ENV,
-      "OPENAI_API_KEY",
+      "LLM_GATEWAY_API_KEY",
       "GITHUB_APP_ID",
       "GITHUB_APP_INSTALLATION_ID",
       "GITHUB_APP_PRIVATE_KEY",
