@@ -132,8 +132,8 @@ function requireRestoredImage(
 
 /**
  * Both values come from authenticated Delivery reads, then freeze into the
- * Job with only their live hosts: routing and restored acceptance read no
- * retired one (see stageWorkerPool).
+ * Job with only their stage pools: routing and restored acceptance read no
+ * retired host (see stageWorkerPool).
  */
 export function workerRoutingInput(
   detail: DeploymentDetail,

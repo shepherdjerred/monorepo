@@ -231,6 +231,56 @@ describe("stage worker pool", () => {
   });
 });
 
+/** A retirement of `count` hosts beside older, already retired ones. */
+function retirement(count: number): DeploymentDetail {
+  const current = retiringStable(withHistory(20));
+  const pool = current.deployment.workerSnapshot;
+  if (pool === null) throw new Error("The fixture has no worker pool");
+  const ids = [
+    pool.retiringWorkerId ?? "",
+    ...pool.versions
+      .filter(
+        (worker) =>
+          worker.replicas === 0 && worker.id !== pool.retiringWorkerId,
+      )
+      .map((worker) => worker.id),
+  ].slice(0, count);
+  return DeploymentDetailSchema.parse({
+    ...current,
+    deployment: {
+      ...current.deployment,
+      workerSnapshot: {
+        ...pool,
+        ...(count > 1 ? { retiringWorkerIds: ids } : {}),
+      },
+    },
+  });
+}
+
+describe("stage worker pool of a retirement", () => {
+  test.each([1, 16])(
+    "a retirement of %i host(s) stays a valid snapshot in every stage request",
+    async (count) => {
+      const detail = retirement(count);
+      const staged = workerImageProofInput(detail).detail;
+      const versions = staged.deployment.workerSnapshot?.versions ?? [];
+      expect(versions.filter((worker) => worker.replicas === 0)).toHaveLength(
+        count,
+      );
+      expect(await inspected(staged)).toEqual(await inspected(detail));
+      expect(await inspected(staged)).toHaveLength(1);
+      const provenance = request(
+        "worker-image-provenance",
+        "worker-images",
+        workerImageProofInput(detail),
+      );
+      expect(deliveryJobRequestBytes(provenance)).toBeLessThan(
+        STAGE_REQUEST_BOUND,
+      );
+    },
+  );
+});
+
 describe("rendered worker pool", () => {
   test("stays bounded by the live hosts however many retired ones the pool keeps", () => {
     const detail = withHistory(998);
