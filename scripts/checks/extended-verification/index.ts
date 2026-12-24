@@ -16,9 +16,10 @@
  * It runs on pull-request pipelines and locally. A main push or other CI
  * event skips it (the nightly ci-extended-verify run covers main), and so do
  * pull requests opened by hosted automation, which cannot run suites locally.
- * Until ENFORCEMENT_DATE a missing receipt is reported without failing, so
- * pull requests already in flight are not failed by a rule they predate;
- * `--enforce` applies the failing behaviour early.
+ * A missing receipt is reported without failing unless `--enforce` is given.
+ * CI does not pass it yet: a rebase invalidates every receipt, so enforcing
+ * would force a full re-run after each restack. AI-1942 makes receipts survive
+ * a rebase and turns enforcement on.
  *
  * It records that a run was claimed for a tree, not that it happened: the
  * failure mode it guards against is omission, not forgery.
@@ -45,9 +46,6 @@ import { dryRunExtended, extendedTasks } from "./selection.ts";
 
 export const CHECK_NAME = "check-extended-verification";
 
-/** First UTC day on which a missing receipt fails the pull request. */
-export const ENFORCEMENT_DATE = "2026-12-23";
-
 const PULL_REQUEST_EVENTS = new Set(["pull_request", "pull_request_metadata"]);
 
 /**
@@ -65,7 +63,6 @@ export const AUTOMATION_AUTHORS: ReadonlySet<string> = new Set([
 export type CheckDependencies = {
   readonly repoRoot: string;
   readonly env: Environment;
-  readonly now: () => Date;
   /** Extended tasks a git range (`<from>...<to>`) affects. */
   readonly selectAffected: (range: string) => Promise<readonly string[]>;
   readonly log: (line: string) => void;
@@ -97,7 +94,6 @@ export async function selectAffectedExtendedTasks(
 const defaultDependencies: CheckDependencies = {
   repoRoot: REPOSITORY_ROOT,
   env: Bun.env,
-  now: () => new Date(),
   selectAffected: (range) =>
     selectAffectedExtendedTasks(REPOSITORY_ROOT, range),
   log: (line) => {
@@ -116,10 +112,6 @@ export function skipReason(env: Environment): string | undefined {
     return `pull request opened by hosted automation (${author}); the nightly ci-extended-verify run covers it`;
   }
   return undefined;
-}
-
-export function isEnforced(now: Date, forced: boolean): boolean {
-  return forced || now.getTime() >= Date.parse(`${ENFORCEMENT_DATE}T00:00:00Z`);
 }
 
 /** Commits in `base..HEAD`, newest first. */
@@ -241,9 +233,9 @@ export async function main(
     }
     case "missing": {
       for (const line of missingLines(verdict)) deps.log(line);
-      if (isEnforced(deps.now(), argv.includes("--enforce"))) return 1;
+      if (argv.includes("--enforce")) return 1;
       deps.log(
-        `${CHECK_NAME}: REPORT ONLY until ${ENFORCEMENT_DATE}; from then this fails the pull request.`,
+        `${CHECK_NAME}: REPORT ONLY; with --enforce this fails the pull request.`,
       );
       return 0;
     }

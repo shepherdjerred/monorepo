@@ -2,8 +2,6 @@ import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { createGitFixture, type GitFixture } from "./git-fixture.ts";
 import {
   AUTOMATION_AUTHORS,
-  ENFORCEMENT_DATE,
-  isEnforced,
   main,
   selectAffectedExtendedTasks,
   skipReason,
@@ -12,9 +10,6 @@ import { formatReceipt } from "./receipt.ts";
 
 /** Workspaces under `pkgs/` with an extended task; `docs/` has none. */
 const EXTENDED_WORKSPACES = new Set(["alpha", "beta"]);
-
-const AFTER_ENFORCEMENT = new Date(`${ENFORCEMENT_DATE}T00:00:00Z`);
-const BEFORE_ENFORCEMENT = new Date(AFTER_ENFORCEMENT.getTime() - 1);
 
 describe("check-extended-verification on a real branch", () => {
   let fixture: GitFixture;
@@ -48,14 +43,12 @@ describe("check-extended-verification on a real branch", () => {
     options: {
       argv?: string[];
       env?: Record<string, string>;
-      now?: Date;
     } = {},
   ): Promise<{ code: number; output: string }> {
     const lines: string[] = [];
-    const code = await main(options.argv ?? [], {
+    const code = await main(options.argv ?? ["--enforce"], {
       repoRoot: fixture.root,
       env: options.env ?? {},
-      now: () => options.now ?? AFTER_ENFORCEMENT,
       selectAffected,
       log: (line) => lines.push(line),
     });
@@ -181,18 +174,15 @@ describe("check-extended-verification on a real branch", () => {
     expect(output).toContain("unreadable line");
   });
 
-  test("before the enforcement date a missing receipt is reported, not failed", async () => {
+  test("without --enforce a missing receipt is reported, not failed", async () => {
     await fixture.put("pkgs/alpha/index.ts", "export const alpha = 2;\n");
     fixture.commit("feat(alpha): change");
-    const reported = await check({ now: BEFORE_ENFORCEMENT });
+    const reported = await check({ argv: [] });
     expect(reported.code).toBe(0);
-    expect(reported.output).toContain(`REPORT ONLY until ${ENFORCEMENT_DATE}`);
+    expect(reported.output).toContain("REPORT ONLY");
     expect(reported.output).toContain("not covered: alpha#test:extended");
-    const forced = await check({
-      now: BEFORE_ENFORCEMENT,
-      argv: ["--enforce"],
-    });
-    expect(forced.code).toBe(1);
+    const enforced = await check({ argv: ["--enforce"] });
+    expect(enforced.code).toBe(1);
   });
 
   test("reads the merge base from CI_CHANGED_BASE", async () => {
@@ -239,12 +229,6 @@ describe("pipeline gating", () => {
     for (const author of AUTOMATION_AUTHORS) {
       expect(skipReason({ CI_COMMIT_AUTHOR: author })).toContain(author);
     }
-  });
-
-  test("enforces from the enforcement date, or when forced", () => {
-    expect(isEnforced(BEFORE_ENFORCEMENT, false)).toBe(false);
-    expect(isEnforced(BEFORE_ENFORCEMENT, true)).toBe(true);
-    expect(isEnforced(AFTER_ENFORCEMENT, false)).toBe(true);
   });
 });
 
