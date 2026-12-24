@@ -181,6 +181,9 @@ signs engine-start requests.
 | `audiconnect.start_engine`      | starts the engine; needs the pairing and the S-PIN set in the integration |
 | `audiconnect.stop_engine`       | stops an engine that was started remotely                                 |
 
+The car must be locked with its parking brake set. On the S4, a start with the
+brake off fails with `shifterNotinPositionP`, even in Park.
+
 The pairing key and device ID live in Home Assistant's private storage. Nothing
 starts the engine on a schedule.
 
