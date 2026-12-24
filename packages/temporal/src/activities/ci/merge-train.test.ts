@@ -5,6 +5,7 @@ import {
   claimAndRunMergeTrainImpl,
   recordMergeTrainResultImpl,
 } from "./merge-train.ts";
+import { mergeAppUpdateResponse } from "./merge-bot-rebase-fixtures.ts";
 
 const signal = new AbortController().signal;
 const env = {
@@ -398,6 +399,8 @@ test("evicted allowlisted bot PR for stale base checkpoints, updates branch, and
         }),
       );
     }
+    const updated = mergeAppUpdateResponse(url, updatedHeadSha, headSha);
+    if (updated !== null) return updated;
     throw new Error(`Unexpected request: ${method} ${url}`);
   });
 
