@@ -1088,3 +1088,118 @@ test("merged with superseded mainPipeline yields needsAction: false, exposes int
     MergeTrainStatusSchema.parse(await failedTrainRes.json()).needsAction,
   ).toBe(true);
 });
+
+async function landWithOneRejected(fx: Awaited<ReturnType<typeof setup>>) {
+  const landedBatch = await fx.submitPr(601);
+  const rejectedBatch = await fx.submitPr(602);
+  for (const _ of [landedBatch, rejectedBatch]) {
+    const work = await fx.claimBatch();
+    if (!work) throw new Error("Expected prepare work");
+    await fx.reportBatch(work, {
+      kind: "needs-train",
+      baseSha,
+      reason: "Behind main; eligible for Merge Train",
+    });
+  }
+  const assemble = await fx.claimTrain();
+  if (!assemble) throw new Error("Expected assemble work");
+  await fx.reportTrain(assemble, {
+    kind: "assembled",
+    baseSha,
+    branchName: "merge-train/MT-1-a1",
+    trainSha,
+    included: [
+      { batchId: landedBatch.id, expectedTreeSha: tree1 },
+      { batchId: rejectedBatch.id, expectedTreeSha: tree2 },
+    ],
+    evicted: [],
+  });
+  await fx.sql`UPDATE merge_trains SET available_at = now() WHERE id = ${assemble.id}`;
+  const verify = await fx.claimTrain();
+  if (!verify) throw new Error("Expected verify work");
+  await fx.reportTrain(verify, {
+    kind: "verified",
+    pipelineUrl: woodpeckerPipelineLink(95).url,
+  });
+  const land = await fx.claimTrain();
+  if (!land) throw new Error("Expected land work");
+  const memberResults: Extract<
+    MergeTrainOutcome,
+    { kind: "landed" }
+  >["memberResults"] = [
+    { batchId: landedBatch.id, status: "landed", commits: [commit1] },
+    {
+      batchId: rejectedBatch.id,
+      status: "needs_action",
+      commits: [],
+      reason: "GitHub refused the merge",
+    },
+  ];
+  await fx.reportTrain(land, {
+    kind: "landed",
+    reason: "Landed 1/2 batches",
+    memberResults,
+  });
+
+  async function readBatch(id: string) {
+    const res = await fx.app.request(`${base}/${id}`, { headers: operator });
+    return MergeStatusSchema.parse(await res.json());
+  }
+
+  return {
+    rejected: await readBatch(rejectedBatch.id),
+    readBatch,
+    confirmMain: async () => {
+      await fx.sql`UPDATE merge_trains SET available_at = now() WHERE id = ${assemble.id}`;
+      const reconcile = await fx.claimTrain();
+      expect(reconcile).toMatchObject({ id: assemble.id, kind: "reconcile" });
+      if (!reconcile) throw new Error("Expected reconcile work");
+      await fx.reportTrain(reconcile, {
+        kind: "merged",
+        memberResults,
+        mainPipeline,
+      });
+      expect(await readBatch(landedBatch.id)).toMatchObject({
+        state: "merged",
+      });
+    },
+  };
+}
+
+test("main proof does not reopen a rejected batch that was cancelled and resubmitted", async () => {
+  await using fx = await setup({ trainFirst: true });
+  const { rejected, readBatch, confirmMain } = await landWithOneRejected(fx);
+  expect(rejected.state).toBe("needs-action");
+  const cancel = await fx.post(`${base}/${rejected.id}/cancel`, {
+    requestId: uuid(),
+    expectedAttempt: rejected.attempt,
+  });
+  expect(cancel.status).toBe(200);
+  const stack = await fx.submitStack([602, 603]);
+
+  await confirmMain();
+
+  expect(await readBatch(rejected.id)).toMatchObject({
+    state: "cancelled",
+    terminal: true,
+  });
+  expect(await readBatch(stack.id)).toMatchObject({ state: "queued" });
+});
+
+test("main proof does not block a rejected batch that was already retried", async () => {
+  await using fx = await setup({ trainFirst: true });
+  const { rejected, readBatch, confirmMain } = await landWithOneRejected(fx);
+  const retry = await fx.post(`${base}/${rejected.id}/retry`, {
+    requestId: uuid(),
+    expectedAttempt: rejected.attempt,
+  });
+  expect(retry.status).toBe(200);
+
+  await confirmMain();
+
+  expect(await readBatch(rejected.id)).toMatchObject({
+    state: "queued",
+    attempt: rejected.attempt + 1,
+    reason: null,
+  });
+});

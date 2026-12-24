@@ -83,9 +83,13 @@ export async function applyLandedBatchUpdate(
     MergeTrainOutcome,
     { kind: "landed" | "merged" }
   >["memberResults"][number],
-  outcome: Extract<MergeTrainOutcome, { kind: "landed" | "merged" }>,
+  train: {
+    id: string;
+    outcome: Extract<MergeTrainOutcome, { kind: "landed" | "merged" }>;
+  },
   persistBatch: PersistBatchFn,
 ) {
+  const { outcome } = train;
   const { status: batch } = await load(sql, item.batchId);
   if (batch.terminal && outcome.kind === "landed") return;
   if (item.status === "landed") {
@@ -107,6 +111,9 @@ export async function applyLandedBatchUpdate(
     );
     return;
   }
+  // The main proof repeats the landing's member results. A batch this train
+  // already released may since have been cancelled, retried or joined another train.
+  if (batch.trainId !== train.id) return;
   const blocked = item.status === "needs_action";
   await persistBatch(
     sql,
@@ -256,7 +263,12 @@ export async function propagateTrainOutcome(
     case "landed":
     case "merged":
       for (const item of outcome.memberResults) {
-        await applyLandedBatchUpdate(sql, item, outcome, persistBatch);
+        await applyLandedBatchUpdate(
+          sql,
+          item,
+          { id: saved.id, outcome },
+          persistBatch,
+        );
       }
       return;
     case "stale-base":
