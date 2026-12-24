@@ -13,7 +13,18 @@ export type CapabilityMatrixEntry = {
   readonly cdk8sSource?: string | readonly string[];
   /** Optional Flags deployment prefix (`<catalog>/prod`, `<catalog>/beta`, etc.). */
   readonly flagCatalog?: string;
+  /** The workspace whose process runs this one's code, if not its own. */
+  readonly runsIn?: string;
 };
+
+/** Whether the workspace runs as a service or worker, so it can send traces. */
+export function isHosted({ workloadClass }: CapabilityMatrixEntry): boolean {
+  return (
+    workloadClass === "console" ||
+    workloadClass === "hosted-web" ||
+    workloadClass === "hosted-worker"
+  );
+}
 
 /**
  * Authoritative classification of every workspace in root `package.json`.
@@ -202,10 +213,12 @@ export const CAPABILITY_MATRIX: readonly CapabilityMatrixEntry[] = [
   {
     workspace: "packages/discord-plays-mario-kart/packages/backend",
     workloadClass: "hosted-worker",
+    runsIn: "packages/arcade/packages/backend",
   },
   {
     workspace: "packages/discord-plays-pokemon/packages/backend",
     workloadClass: "hosted-worker",
+    runsIn: "packages/arcade/packages/backend",
   },
   {
     workspace: "packages/starlight-karma-bot",

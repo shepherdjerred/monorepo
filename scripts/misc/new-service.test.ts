@@ -14,6 +14,7 @@ import {
   hostedFirstPartyServices,
   inventoryFindings,
 } from "../checks/error-reporting.ts";
+import { checkTraceEntryPoints } from "../checks/platform-conventions/trace-entry-points.ts";
 import {
   findOccurrences,
   isScanned,
@@ -53,6 +54,8 @@ import {
  */
 
 const REPOSITORY_ROOT = path.resolve(import.meta.dirname, "..", "..");
+const TRACE_ENTRY_POINTS_PATH =
+  "packages/homelab/src/cdk8s/src/fleet-policy/trace-entry-points.ts";
 const HELM_ROOT = "packages/homelab/src/cdk8s/helm";
 const RECIPE_ROOT = "packages/delivery/registrations/v2";
 
@@ -143,6 +146,7 @@ async function fixtureTree(): Promise<string> {
     "packages/ops-model/services.json",
     "packages/homelab/src/platform-model.json",
     "scripts/checks/error-reporting-inventory.json",
+    TRACE_ENTRY_POINTS_PATH,
     "packages/charts/Dockerfile",
     "packages/alert-dashboard/architecture.config.ts",
     "packages/alert-dashboard/src/client/modules.ts",
@@ -882,6 +886,50 @@ describe("activateService — mechanical activation round-trip", () => {
     expect(bumped.bumped).toEqual([
       "fixture-console/prod/1 -> fixture-console/prod/2",
     ]);
+  });
+});
+
+describe("activateService — trace entry point", () => {
+  test.each([
+    [CONSOLE, "src/index.ts"],
+    [WORKER, "src/index.ts"],
+    [RUST_WEB, "src/main.rs"],
+  ])("names the file $name starts", async (options, source) => {
+    const root = await fixtureTree();
+    const file = path.join(root, TRACE_ENTRY_POINTS_PATH);
+    const before = await Bun.file(file).text();
+    await scaffoldService(root, options);
+    expect(await Bun.file(file).text()).toBe(before);
+
+    const { files } = await activateService(
+      root,
+      options.name,
+      formatGeneratedFile,
+    );
+    expect(files).toContain(TRACE_ENTRY_POINTS_PATH);
+    const entry = `packages/${options.name}/${source}`;
+    const after = await Bun.file(file).text();
+    const added = after
+      .split("\n")
+      .filter((line) => !before.split("\n").includes(line));
+    expect(added).toEqual([`  ["${options.name}", "${entry}"],`]);
+    const { misnamed } = await checkTraceEntryPoints(
+      root,
+      new Map([[options.name, entry]]),
+    );
+    expect(misnamed).toEqual([]);
+  });
+
+  test("leaves the list alone when the service exports no traces", async () => {
+    const root = await fixtureTree();
+    const untraced = { ...WORKER, otel: false };
+    await scaffoldService(root, untraced);
+    const { files } = await activateService(
+      root,
+      untraced.name,
+      formatGeneratedFile,
+    );
+    expect(files).not.toContain(TRACE_ENTRY_POINTS_PATH);
   });
 });
 
