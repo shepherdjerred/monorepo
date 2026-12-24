@@ -1,6 +1,6 @@
 plugins { id("storm.jooq-conventions") }
 
-// Running events are named in the wake post through the discord module's relay port. Rewards pay
+// Running events are named in the start post through the discord module's relay port. Rewards pay
 // crystals through economy, scrolls through spells and shards through shards; drops read mob
 // levels from mobs when it is enabled.
 dependencies {

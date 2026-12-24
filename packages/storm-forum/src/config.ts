@@ -155,7 +155,7 @@ export const ManifestSchema = z
       }
       keys.add(node.key);
     }
-    // Polling mc-router would wake a hibernated server. Reject any host outside the backend namespace.
+    // Status reads use the direct backend. Reject any host outside the backend namespace.
     if (
       !value.minecraft.host.endsWith(
         `.${value.minecraft.namespace}.svc.cluster.local`,

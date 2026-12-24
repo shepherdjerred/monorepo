@@ -542,14 +542,14 @@ describe("live status", () => {
     expect(liveRefusal(status)).toBeNull();
   });
 
-  it("refuses asleep and starting servers", async () => {
+  it("refuses offline and starting servers", async () => {
     const sts = StatefulSetSchema.parse(await fixture("statefulset.json"));
-    const asleep = {
+    const offline = {
       ...sts,
       spec: { ...sts.spec, replicas: 0 },
       status: { readyReplicas: 0 },
     };
-    expect(liveRefusal(parseLiveStatus(asleep, null))).toMatch(/asleep/u);
+    expect(liveRefusal(parseLiveStatus(offline, null))).toMatch(/offline/u);
     expect(liveRefusal(parseLiveStatus(sts, null))).toMatch(/not ready/u);
   });
 

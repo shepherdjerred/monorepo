@@ -434,7 +434,7 @@ public final class JdaBridge implements DiscordGateway {
             .submit()
             .get(GOODBYE_WAIT.toMillis(), TimeUnit.MILLISECONDS);
       } catch (ExecutionException | TimeoutException e) {
-        logger.warn("Posting the sleep message to Discord failed", e);
+        logger.warn("Posting the stop message to Discord failed", e);
       } catch (InterruptedException e) {
         Thread.currentThread().interrupt();
       }

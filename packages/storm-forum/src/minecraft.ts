@@ -176,7 +176,7 @@ export async function refreshMinecraftStatus(
   try {
     const workload = await run.replicas();
     if (workload.desired === 0 || workload.ready === 0) {
-      result.state = workload.desired === 0 ? "sleeping" : "starting";
+      result.state = workload.desired === 0 ? "offline" : "starting";
       result.java.state = result.state;
       result.bedrock.state = result.state;
       return result;

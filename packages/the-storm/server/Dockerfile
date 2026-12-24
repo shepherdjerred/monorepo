@@ -51,7 +51,7 @@ RUN bash /build/build-livemap.sh \
   /out/livemap \
   /build/livemap-ui
 # Pre-extract Paperclip (Mojang server jar download, patch, libraries) at build
-# time so a wake needs no network. Paper reads it back via -DbundlerRepoDir.
+# time so a boot needs no network. Paper reads it back via -DbundlerRepoDir.
 WORKDIR /out/paper
 RUN java -Dpaperclip.patchonly=true -jar "$(jq -r .paper.file /build/plugins.json)" \
   && chmod -R a+rX /out

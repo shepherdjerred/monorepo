@@ -1,7 +1,7 @@
 /**
  * Read-only view of live minecraft-tsmc from the cluster: the StatefulSet,
  * its pod. The harness never scales, patches, or annotates anything; an
- * asleep server is a refusal, not a wake.
+ * offline server is a refusal, not a wake.
  */
 import { z } from "zod";
 import {
@@ -77,12 +77,13 @@ export function parseLiveStatus(
 }
 
 /**
- * Why live calls are refused right now, or null. Waking a sleeping server is
- * deliberately out of scope: ask the user to join it (mc-router wakes it).
+ * Why live calls are refused right now, or null. The server runs at one
+ * replica; zero replicas means a deliberate stop (maintenance or a brief
+ * update restart). Starting it is out of scope: wait for it to return.
  */
 export function liveRefusal(status: LiveClusterStatus): string | null {
   if (status.replicas === 0) {
-    return "minecraft-tsmc is asleep (scaled to 0). Ask the user to join ts-mc.net so mc-router wakes it; the harness never scales the server";
+    return "minecraft-tsmc is offline (scaled to 0 for maintenance or a brief update restart); the harness never scales the server, so wait for it to return";
   }
   return !status.podReady || status.readyReplicas === 0
     ? `minecraft-tsmc is not ready (pod ${status.podPhase ?? "missing"}); wait for it to finish starting`
@@ -93,7 +94,7 @@ function isNotFound(error: unknown): boolean {
   return error instanceof Error && /NotFound|not found/u.test(error.message);
 }
 
-/** Reads the StatefulSet and pod; a missing pod (asleep) is not an error. */
+/** Reads the StatefulSet and pod; a missing pod (offline) is not an error. */
 export async function readLiveStatus(
   kubectl: Kubectl,
 ): Promise<LiveClusterStatus> {

@@ -328,7 +328,7 @@ values are preserved until deliberately changed. The
 manifest owns native XenForo settings and the direct Minecraft service address.
 The status activity reads only the exact Minecraft StatefulSet, then uses private
 UDP Query and Geyser probes while the server is ready. It never contacts the
-wake-on-join router. The Minecraft plugin filters vanished staff and NPCs before
+public Java router. The Minecraft plugin filters vanished staff and NPCs before
 returning public player identities and occupied arena/RWF games. The forum uses
 those identities to render skin heads and count only visible humans in each game.
 A shared response identifier prevents the forum from accepting an unfiltered

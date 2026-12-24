@@ -374,21 +374,21 @@ describe("live target reads", () => {
     ]);
   });
 
-  it("refuses everything while asleep", async () => {
-    const asleep = {
+  it("refuses everything while offline", async () => {
+    const offline = {
       ...sts,
       spec: { ...sts.spec, replicas: 0 },
       status: { readyReplicas: 0 },
     };
-    const sleeping = await setup({ cluster: { sts: asleep, pod: null } });
-    const read = await get(sleeping.ctx, "/targets/live/players");
+    const stopped = await setup({ cluster: { sts: offline, pod: null } });
+    const read = await get(stopped.ctx, "/targets/live/players");
     expect(read.status).toBe(409);
-    expect(String(read.json["error"])).toMatch(/asleep/u);
-    const write = await post(sleeping.ctx, "/targets/live/we", setStone, {
+    expect(String(read.json["error"])).toMatch(/offline/u);
+    const write = await post(stopped.ctx, "/targets/live/we", setStone, {
       reason: "x",
     });
     expect(write.status).toBe(409);
-    expect(String(write.json["error"])).toMatch(/asleep/u);
+    expect(String(write.json["error"])).toMatch(/offline/u);
   });
 
   it("explains how to supply the token when the daemon has none", async () => {

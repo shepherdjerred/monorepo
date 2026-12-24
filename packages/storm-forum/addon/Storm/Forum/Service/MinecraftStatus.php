@@ -4,7 +4,7 @@ namespace Storm\Forum\Service;
 /** Public-only cache reader shared by the initial page and refresh endpoint. */
 final class MinecraftStatus
 {
-    private const STATES = ['sleeping', 'starting', 'online', 'unavailable'];
+    private const STATES = ['offline', 'starting', 'online', 'unavailable'];
 
     private static function checkKeys(array $value, array $allowed): void
     {

@@ -35,7 +35,7 @@ final class DiscordRelayTest {
           "DISCORD_BOT_TOKEN",
           "DISCORD_CHANNEL_ID",
           "https://discord.gg/JWwcwpfHhq",
-          "Awake",
+          "Online",
           "D",
           20,
           new DiscordMessages(
@@ -46,8 +46,8 @@ final class DiscordRelayTest {
               "**{player}** left",
               "{message}",
               "**{player}** got **{advancement}**",
-              "The Storm has woken up",
-              "The Storm sleeps. Join ts-mc.net to wake it.",
+              "The Storm is online",
+              "The Storm is restarting for an update — back in a few minutes on ts-mc.net",
               "Online ({count}): {players}",
               "Nobody is online.",
               "New #{id} {server} {category} {priority} {reporter} at {location}: {text}",
@@ -527,7 +527,7 @@ final class DiscordRelayTest {
     relay.listPlayers(replies::add);
 
     assertThat(mainThread).isEmpty();
-    assertThat(replies).containsExactly("The Storm sleeps. Join ts-mc.net to wake it.");
+    assertThat(replies).containsExactly(CONFIG.messages().stop());
   }
 
   @Test
@@ -562,11 +562,11 @@ final class DiscordRelayTest {
                 + alice
                 + ")",
             "**Alice** got **Stone Age**",
-            "The Storm has woken up",
+            "The Storm is online",
             "Storm\\*night\\* until Nov 2",
             "**Winter \\*Vigil\\*** · Light the Vigil reached 100 lanterns.");
-    assertThat(relay.stopMessage()).isEqualTo("The Storm sleeps. Join ts-mc.net to wake it.");
-    assertThat(relay.status()).isEqualTo("Awake");
+    assertThat(relay.stopMessage()).isEqualTo(CONFIG.messages().stop());
+    assertThat(relay.status()).isEqualTo("Online");
   }
 
   @Test
@@ -713,7 +713,7 @@ final class DiscordRelayTest {
     relay.onActivity("rwf", Optional.empty());
     relay.onActivity("arena:rustworks", Optional.empty());
     runMainThread();
-    assertThat(presences).last().isEqualTo("Awake");
+    assertThat(presences).last().isEqualTo("Online");
   }
 
   @Test

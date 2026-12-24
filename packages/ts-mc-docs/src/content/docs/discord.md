@@ -3,10 +3,11 @@ title: Discord
 description: What The Storm's Discord shows, its commands, and linking your account.
 ---
 
-The Storm's Discord has a channel linked to the server while it is awake. Chat
+The Storm's Discord has a channel linked to the server. Chat
 there reaches Global chat in game, and in-game Global, War, Team, and Dead chat
 post back to it from every world. Private messages, Town chat, and Staff chat
-stay separate from this relay.
+stay separate from this relay. The server stays online around the clock; it
+restarts briefly for updates only when nobody is online.
 
 **[Join The Storm on Discord →](https://discord.gg/q9z6m5Pfj7)**
 
@@ -25,7 +26,7 @@ players can weigh in. For a private report to staff, use `/ticket` or
   run got, and new arena records.
 - New towns, and towns reaching 25, 50, 100 and 200 claimed chunks.
 - Story and questline completions, and skills reaching each hundredth level.
-- Seasonal events that are running when the server wakes up.
+- Seasonal events that are running when the server starts.
 
 Players who are vanished are never named. The bot's status shows how many
 people are online and which games are running.

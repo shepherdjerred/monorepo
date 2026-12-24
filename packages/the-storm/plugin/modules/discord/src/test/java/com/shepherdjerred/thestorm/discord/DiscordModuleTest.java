@@ -22,7 +22,7 @@ final class DiscordModuleTest {
           "DISCORD_BOT_TOKEN",
           "DISCORD_CHANNEL_ID",
           "https://discord.gg/JWwcwpfHhq",
-          "Awake",
+          "Online",
           "D",
           200,
           new DiscordMessages(
