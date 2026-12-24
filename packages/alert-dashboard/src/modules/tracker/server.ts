@@ -12,12 +12,14 @@ import {
   TrackerForumInboxItemSchema,
   TrackerForumMarkReadInputSchema,
   TrackerIssueByIdentifierInputSchema,
+  TrackerIssuePageSchema,
   TrackerIssueSchema,
   TrackerIssuesListInputSchema,
   TrackerUpdateIssueInputSchema,
   TriageQueueInputSchema,
   type TrackerActorEnvelope,
 } from "./contract.ts";
+import { upstreamFailure } from "./upstream-failure.ts";
 
 export type TrackerOperatorVerification =
   | { readonly login: string; readonly displayName?: string | null }
@@ -176,6 +178,8 @@ function createHttpTrackerBackend(
       url.searchParams.set("input", JSON.stringify(input));
     }
     let response: Response;
+    let text: string;
+    const deadline = AbortSignal.timeout(timeoutMs);
     try {
       response = await fetchImpl(url, {
         method,
@@ -185,15 +189,12 @@ function createHttpTrackerBackend(
           ...(method === "POST" ? { "content-type": "application/json" } : {}),
         },
         ...(method === "POST" ? { body: JSON.stringify(input) } : {}),
-        signal: AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]),
+        signal: AbortSignal.any([signal, deadline]),
       });
+      text = await response.text();
     } catch {
-      throw new TRPCError({
-        code: "SERVICE_UNAVAILABLE",
-        message: "Tracker is unreachable.",
-      });
+      throw upstreamFailure(procedure, deadline.aborted);
     }
-    const text = await response.text();
     if (!response.ok) {
       throw parseUpstreamTrpcError(response.status, text);
     }
@@ -285,7 +286,7 @@ export function createTrackerBffRouter(
       triageQueue: operatorProcedure
         .input(TriageQueueInputSchema)
         .query(async ({ ctx, input }) => {
-          const perTeam = await Promise.all(
+          return Promise.all(
             input.teamKeys.map(async (teamKey) => {
               const raw = await ctx.backend.query(
                 "issues.list",
@@ -297,10 +298,9 @@ export function createTrackerBffRouter(
                 },
                 ctx.request.signal,
               );
-              return IssueListEnvelopeSchema.parse(raw);
+              return { teamKey, ...TrackerIssuePageSchema.parse(raw) };
             }),
           );
-          return perTeam.flat().slice(0, input.limit);
         }),
       list: operatorProcedure
         .input(TrackerIssuesListInputSchema)

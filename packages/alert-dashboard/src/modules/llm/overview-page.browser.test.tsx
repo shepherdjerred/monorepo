@@ -537,6 +537,38 @@ describe("LLM Console Overview page", () => {
     },
   );
 
+  it("names the page and each header status once", async () => {
+    const { container } = await mountOverview();
+    const status = () =>
+      container.querySelector(".llm-header-pills .ui-chip")?.textContent;
+    await vi.waitFor(() => {
+      expect(status()).toBe("Gateway live");
+    }, 10_000);
+    expect(document.title).toBe("LLM Console · Hub");
+  });
+
+  it("names an active global kill-switch once", async () => {
+    const dataset = createFixtureDataset();
+    const { container } = await mountOverview({
+      ...dataset,
+      killSwitches: [
+        {
+          id: "123e4567-e89b-42d3-a456-426614174099",
+          scope: "global",
+          target: "*",
+          active: true,
+          reason: "Test halt",
+          updated_at: NOW,
+        },
+      ],
+    });
+    await vi.waitFor(() => {
+      expect(
+        container.querySelector(".llm-header-pills .ui-chip")?.textContent,
+      ).toBe("Global kill-switch active");
+    }, 10_000);
+  });
+
   it("shows unavailable pricing and stale or missing quota readings in context", async () => {
     const dataset = createFixtureDataset();
     dataset.traces = dataset.traces.map((trace) =>

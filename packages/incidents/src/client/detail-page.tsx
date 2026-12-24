@@ -2,7 +2,7 @@ import { Section, State } from "@shepherdjerred/console-ui";
 import { Loaded, type LoadedMeta } from "@shepherdjerred/loaded/index.ts";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useState } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import type { ActorInput, IncidentDetail } from "#shared/contract.ts";
 import {
   actingActor,
@@ -34,6 +34,7 @@ import {
   LinksList,
   SignalsTable,
   Timeline,
+  type TrackerIssueHref,
 } from "#client/detail-sections.tsx";
 import { useIncidentStream, useNow } from "#client/live.ts";
 import {
@@ -71,9 +72,11 @@ export function IncidentDetailView({
   incident,
   props,
   notice,
+  trackerIssueHref,
 }: {
   readonly incident: IncidentDetail;
   readonly props: ActionProps;
+  readonly trackerIssueHref?: TrackerIssueHref | undefined;
   readonly notice: PageNotice | null;
 }): React.JSX.Element {
   return (
@@ -90,7 +93,7 @@ export function IncidentDetailView({
       <SignalsTable incident={incident} nowMs={props.nowMs} />
       <div className="ui-columns">
         <AffectedList incident={incident} nowMs={props.nowMs} />
-        <LinksList incident={incident}>
+        <LinksList incident={incident} trackerIssueHref={trackerIssueHref}>
           <AddLinkForm {...props} />
         </LinksList>
       </div>
@@ -99,11 +102,28 @@ export function IncidentDetailView({
   );
 }
 
+/** What the host app adds to an incident's page; this package cannot import it. */
+export type IncidentDetailHost = {
+  readonly trackerIssueHref?: TrackerIssueHref;
+  /** Buttons for the heading, able to link a Tracker issue they create. */
+  readonly renderActions?: (tools: {
+    readonly linkTrackerIssue: (issue: {
+      readonly identifier: string;
+      readonly title: string;
+    }) => Promise<void>;
+  }) => ReactNode;
+};
+
+/** `IncidentLinkInputSchema`'s limit; Tracker allows longer titles. */
+const LINK_TITLE_MAX = 300;
+
 function IncidentDetailContent({
   incident,
   viewer,
   errors,
-}: {
+  trackerIssueHref,
+  renderActions,
+}: IncidentDetailHost & {
   readonly incident: IncidentDetail;
   readonly viewer: ActorInput | null;
   readonly errors: LoadedMeta["errors"];
@@ -122,6 +142,19 @@ function IncidentDetailContent({
         lead={<IncidentsBackLink />}
       >
         <LiveStatus snapshot={stream} />
+        {renderActions?.({
+          linkTrackerIssue: async ({ identifier, title }) => {
+            await run("addLink", {
+              actor,
+              ref: incident.identifier,
+              link: {
+                kind: "tracker-issue",
+                ref: identifier,
+                title: title.slice(0, LINK_TITLE_MAX),
+              },
+            });
+          },
+        })}
         <ResolutionControls
           incident={incident}
           actor={actor}
@@ -135,6 +168,7 @@ function IncidentDetailContent({
         incident={incident}
         notice={notice}
         props={{ incident, actor, nowMs, run, report: setNotice }}
+        trackerIssueHref={trackerIssueHref}
       />
     </>
   );
@@ -142,7 +176,8 @@ function IncidentDetailContent({
 
 export function IncidentDetailPage({
   incidentRef: ref,
-}: {
+  ...host
+}: IncidentDetailHost & {
   /** The `INC-N` path segment. */
   readonly incidentRef: string;
 }): React.JSX.Element {
@@ -189,6 +224,7 @@ export function IncidentDetailPage({
             incident={incident}
             viewer={actor}
             errors={meta.errors}
+            {...host}
           />
         )}
       </LoadingBlock>

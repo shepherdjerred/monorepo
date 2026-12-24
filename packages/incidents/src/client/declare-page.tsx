@@ -4,13 +4,11 @@ import {
   ButtonLink,
   Checkbox,
   DescriptionList,
-  Field,
   Fieldset,
   FormActions,
   RadioGroup,
   Section,
   State,
-  Textarea,
 } from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded/index.ts";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
@@ -48,6 +46,7 @@ import {
 } from "#client/format.ts";
 import { useNow } from "#client/live.ts";
 import { incidentPath } from "#client/paths.ts";
+import { TextField } from "#client/text-field.tsx";
 import {
   ActingAs,
   CommandState,
@@ -184,49 +183,20 @@ export function DuplicateNotice({
   );
 }
 
-function TextField({
-  name,
-  label,
-  hint,
-  multiline = false,
-  required = false,
-  ...rest
-}: {
-  readonly name: string;
-  readonly label: string;
-  readonly hint?: string;
-  readonly multiline?: boolean;
-  readonly required?: boolean;
-  readonly type?: string;
-  readonly minLength?: number;
-  readonly maxLength?: number;
-}): React.JSX.Element {
-  return (
-    <Field
-      label={required ? `${label} (required)` : label}
-      {...(hint === undefined ? {} : { hint })}
-    >
-      {(control) =>
-        multiline ? (
-          <Textarea
-            {...control}
-            {...rest}
-            name={name}
-            required={required}
-            rows={3}
-          />
-        ) : (
-          <input {...control} {...rest} name={name} required={required} />
-        )
-      }
-    </Field>
-  );
-}
+const TITLE_MAX = 200;
+
+/** Text to start the form with; the person declaring still edits and submits. */
+type DeclareDraft = {
+  readonly title?: string | undefined;
+  readonly summary?: string | undefined;
+};
 
 function DeclareIncidentForm({
   viewer,
+  draft,
 }: {
   readonly viewer: ActorInput | null;
+  readonly draft: DeclareDraft;
 }): React.JSX.Element {
   const actor = actingActor(viewer);
   const queryClient = useQueryClient();
@@ -326,7 +296,8 @@ function DeclareIncidentForm({
             label="Title"
             required
             minLength={3}
-            maxLength={200}
+            maxLength={TITLE_MAX}
+            defaultValue={draft.title?.slice(0, TITLE_MAX)}
           />
           <Fieldset legend="Severity">
             <RadioGroup
@@ -369,6 +340,7 @@ function DeclareIncidentForm({
             label="What is happening"
             multiline
             maxLength={20_000}
+            defaultValue={draft.summary}
           />
           <TextField name="impact" label="Impact" multiline maxLength={5000} />
           <TextField
@@ -412,7 +384,11 @@ function DeclareIncidentForm({
   );
 }
 
-export function DeclareIncidentPage(): React.JSX.Element {
+export function DeclareIncidentPage({
+  draft = {},
+}: {
+  readonly draft?: DeclareDraft;
+}): React.JSX.Element {
   const query = useQuery(viewerQuery());
   const viewer = Loaded.fromQueryOutcome(query);
   return (
@@ -461,6 +437,7 @@ export function DeclareIncidentPage(): React.JSX.Element {
             <DeclareIncidentForm
               key={currentViewer?.key ?? "anonymous"}
               viewer={currentViewer}
+              draft={draft}
             />
           </>
         )}

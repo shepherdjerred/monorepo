@@ -1,5 +1,11 @@
 import { expect, test } from "@playwright/test";
-import { figure } from "./helpers.ts";
+import {
+  figure,
+  gotoLoadedPage,
+  horizontalOverflow,
+  PHONE,
+  violations,
+} from "./helpers.ts";
 
 test("serves the bundled Berkeley Mono as a font instead of the SPA fallback", async ({
   request,
@@ -93,6 +99,47 @@ test("bookmarked history leads to delivery evidence and independent preview stat
   await expect(page.getByRole("heading", { name: "Prometheus" })).toBeVisible();
   await expect(page.getByText("Loki fixture unavailable")).toBeVisible();
   await expect(page.getByText("No valid trace ID metadata")).toBeVisible();
+});
+
+test("an open alert offers real follow-ups and a silence command, not an acknowledgement", async ({
+  context,
+  page,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await gotoLoadedPage(page, `/alerts/alert_${"a".repeat(32)}`);
+
+  await expect(page.getByRole("button", { name: /acknowledge/iu })).toHaveCount(
+    0,
+  );
+  await expect(
+    page.getByRole("button", { name: "Create linked issue" }),
+  ).toBeVisible();
+
+  const shown = await page
+    .getByRole("region", { name: "Silence command" })
+    .textContent();
+  expect(shown).toContain(
+    `'alertname="DiskFull"' 'severity="warning"' 'namespace="storage"' 'pod="storage-0"'`,
+  );
+  await page.getByRole("button", { name: "Copy silence command" }).click();
+  await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
+  expect(
+    await page.evaluate(() => globalThis.navigator.clipboard.readText()),
+  ).toBe(shown);
+  expect(await violations(page)).toEqual([]);
+
+  await page.setViewportSize(PHONE);
+  const overflow = await horizontalOverflow(page);
+  expect(overflow.document).toBeLessThanOrEqual(0);
+
+  await page.getByRole("link", { name: "Declare incident" }).click();
+  await expect(page).toHaveURL(/\/incidents\/new\?/u);
+  await expect(page.getByLabel("Title (required)")).toHaveValue(
+    "DiskFull: Storage volume is nearly full",
+  );
+  await expect(page.getByLabel("What is happening")).toHaveValue(
+    `Alert: DiskFull\nHub link: https://hub.tailnet-1a49.ts.net/alerts/alert_${"a".repeat(32)}`,
+  );
 });
 
 test("malformed alert bookmarks render a not-found state", async ({ page }) => {

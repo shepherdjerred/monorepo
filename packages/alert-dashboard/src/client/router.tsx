@@ -1,11 +1,12 @@
-import { focusOnNavigate } from "@shepherdjerred/console-client";
-import { Button, State } from "@shepherdjerred/console-ui";
+import {
+  focusOnNavigate,
+  useRouteSearch,
+} from "@shepherdjerred/console-client";
+import { State } from "@shepherdjerred/console-ui";
 import { IncidentsPages } from "@shepherdjerred/incidents/hub-client";
 import { incidentListSearch } from "@shepherdjerred/incidents/hub-search";
 import { experimentsListSearch } from "@shepherdjerred/experiments/browser/search";
 import { MergePage } from "#modules/merge/client.tsx";
-import { APP_HOSTS } from "@shepherdjerred/ops-model/tool-links.ts";
-import { PlusIcon } from "lucide-react";
 import {
   createRootRoute,
   createRoute,
@@ -22,10 +23,12 @@ import { z } from "zod";
 import { experimentsEnabled, registry } from "./modules.ts";
 import { SERVICE_ALIASES } from "./ops/service-aliases.ts";
 import { checkNavTargets } from "./platform/module.ts";
+import { IncidentPage } from "./routes/incident-page.tsx";
 import * as Page from "./routes/pages.ts";
 import {
   alertsSearch,
   clusterSearch,
+  declareIncidentSearch,
   historySearch,
   homeSearch,
   promotionSearch,
@@ -55,7 +58,6 @@ import {
   NewPage as NewExperimentPage,
 } from "#modules/experiments/client.tsx";
 import { createLlmRoutes } from "#modules/llm/client.tsx";
-import { openQuickCreateIssue } from "#modules/tracker/store.ts";
 
 function NotFoundPage(): React.JSX.Element {
   return (
@@ -277,36 +279,20 @@ const incidentHistoryRoute = createRoute({
 });
 const declareIncidentRoute = createRoute({
   ...route("/incidents/new"),
-  component: routePage(IncidentsPages.DeclareIncidentPage),
+  validateSearch: declareIncidentSearch,
+  component: function DeclareIncidentRoute() {
+    return (
+      <IncidentsPages.DeclareIncidentPage
+        draft={useRouteSearch(declareIncidentSearch)}
+      />
+    );
+  },
 });
 const incidentRoute = createRoute({
   ...route("/incidents/$ref"),
   component: function IncidentRoute() {
     const { ref } = useRouteParams(IncidentParams);
-    return (
-      <>
-        <div className="trk-toolbar">
-          <Button
-            variant="primary"
-            onClick={() => {
-              openQuickCreateIssue({
-                teamKey: "AI",
-                title: `[${ref}] Follow-up from incident ${ref}`,
-                description: `Incident: **${ref}**\nHub link: ${APP_HOSTS.hub}/incidents/${ref}\n`,
-                urgency: "high",
-                impact: "high",
-                labels: ["Bug"],
-                contextLabel: `Incident ${ref}`,
-              });
-            }}
-          >
-            <PlusIcon aria-hidden="true" />
-            Create linked issue
-          </Button>
-        </div>
-        <IncidentsPages.IncidentDetailPage incidentRef={ref} />
-      </>
-    );
+    return <IncidentPage incidentRef={ref} />;
   },
 });
 

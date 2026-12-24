@@ -3,7 +3,7 @@ import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { renderWithRouter } from "@shepherdjerred/console-client/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
-import type { Command } from "#shared/contract.ts";
+import type { Command, IncidentLink } from "#shared/contract.ts";
 import {
   BROWSER_ACTOR,
   incidentDetailQuery,
@@ -15,6 +15,7 @@ import {
 } from "#client/api.ts";
 import { CommandPanel, type RunCommand } from "#client/detail-command.tsx";
 import { declareInput, DuplicateNotice } from "#client/declare-page.tsx";
+import { LinksList } from "#client/detail-sections.tsx";
 import { HomeCardView } from "#client/home-card.tsx";
 import { incidentsPaletteSearch } from "#client/hub-client.tsx";
 import { IncidentTable, listFigures, listFilter } from "#client/list-page.tsx";
@@ -140,6 +141,58 @@ describe("incident query outcomes", () => {
       }),
     ).rejects.toMatchObject({ code: "FORBIDDEN" });
     expect(client.getQueryData(list.queryKey)).toMatchObject({ kind: "data" });
+  });
+});
+
+function linksHtml(link: Partial<IncidentLink>): string {
+  return render(
+    <LinksList
+      incident={detail({
+        links: [
+          {
+            id: "link-1",
+            kind: "tracker-issue",
+            ref: "AI-1698",
+            createdAt: "2026-12-01T00:00:00.000Z",
+            ...link,
+          },
+        ],
+      })}
+      trackerIssueHref={(identifier) =>
+        `https://tracker.example/issues/${identifier}`
+      }
+    />,
+  );
+}
+
+describe("incident links", () => {
+  it("opens a Tracker issue recorded without a URL", () => {
+    expect(linksHtml({})).toContain(
+      'href="https://tracker.example/issues/AI-1698"',
+    );
+    expect(linksHtml({ ref: "ai-1698" })).toContain(
+      'href="https://tracker.example/issues/AI-1698"',
+    );
+  });
+
+  it("ignores a stored Tracker URL, which may use a retired path", () => {
+    const markup = linksHtml({ url: "https://tracker.example/AI/issues/1698" });
+    expect(markup).toContain('href="https://tracker.example/issues/AI-1698"');
+    expect(markup).not.toContain("/AI/issues/");
+  });
+
+  it("leaves other links and unusable references alone", () => {
+    expect(linksHtml({ ref: "the tracker one" })).not.toContain("href=");
+    expect(linksHtml({ kind: "forum-thread", ref: "FM-12" })).not.toContain(
+      "href=",
+    );
+    expect(
+      linksHtml({
+        kind: "pr",
+        ref: "5145",
+        url: "https://example.com/pull/5145",
+      }),
+    ).toContain('href="https://example.com/pull/5145"');
   });
 });
 

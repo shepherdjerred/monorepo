@@ -208,7 +208,7 @@ export function hubModuleRegistrationEdits(
       apply: (text) => {
         const withImport = insertBefore(
           text,
-          'import { openQuickCreateIssue } from "#modules/tracker/store.ts";',
+          'import { createLlmRoutes } from "#modules/llm/client.tsx";',
           `import { ${pascal}Page } from "#modules/${name}/client.tsx";\n`,
           `${HUB_ROOT}/src/client/router.tsx`,
         );

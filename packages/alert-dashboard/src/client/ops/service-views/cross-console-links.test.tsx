@@ -50,6 +50,15 @@ describe("links from Hub into other consoles", () => {
     expect(await declaredRouteFor("tracker", href)).toBe("/issues/$");
   });
 
+  test("a Tracker issue link from an incident returns to that incident", async () => {
+    const href = trackerIssueHref(
+      { identifier: "AI-1698" },
+      "/incidents/INC-4",
+    );
+    expect(await declaredRouteFor("tracker", href)).toBe("/issues/$");
+    expect(new URL(href).searchParams.get("returnTo")).toBe("/incidents/INC-4");
+  });
+
   test("the readiness panel opens Delivery's service route", async () => {
     const link = deliveryLink(
       <DeliveryReadinessPanel detail={trackerDetail()} />,

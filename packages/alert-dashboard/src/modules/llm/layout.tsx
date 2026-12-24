@@ -44,31 +44,27 @@ function renderGatewayChip(options: {
   if (options.hasKillSwitchData && options.globalKilled) {
     return (
       <Chip severity="error">
-        <StatusGlyph severity="error" />
-        Global kill-switch active
+        <StatusGlyph severity="error" label="Global kill-switch active" />
       </Chip>
     );
   }
   if (options.isError) {
     return (
       <Chip severity="error">
-        <StatusGlyph severity="error" />
-        Gateway unavailable
+        <StatusGlyph severity="error" label="Gateway unavailable" />
       </Chip>
     );
   }
   if (options.isLoading) {
     return (
       <Chip severity="unknown">
-        <StatusGlyph severity="unknown" />
-        Connecting…
+        <StatusGlyph severity="unknown" label="Connecting…" />
       </Chip>
     );
   }
   return (
     <Chip severity="ok">
-      <StatusGlyph severity="ok" />
-      Gateway live
+      <StatusGlyph severity="ok" label="Gateway live" />
     </Chip>
   );
 }
@@ -99,6 +95,8 @@ function renderAutoPickChip(options: {
   }
   return <Chip severity="warning">Herdr Auto-Pick: None eligible</Chip>;
 }
+
+const CONSOLE_TITLE = "LLM Console";
 
 export function LlmConsoleShell({
   title,
@@ -136,7 +134,11 @@ export function LlmConsoleShell({
 
   return (
     <main className="llm-page">
-      <title>{`${title} · LLM Console · Hub`}</title>
+      <title>
+        {title === CONSOLE_TITLE
+          ? `${CONSOLE_TITLE} · Hub`
+          : `${title} · ${CONSOLE_TITLE} · Hub`}
+      </title>
       <PageHeading title={title} meta="Gateway routing, quotas & telemetry">
         <div className="llm-header-pills">
           {renderGatewayChip({

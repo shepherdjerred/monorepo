@@ -190,7 +190,58 @@ describe("Dialog", () => {
     expect(dialog?.querySelector("form")).not.toBeNull();
     expect(dialog?.querySelector(".ui-dialog-actions")).toBeNull();
   });
+
+  test("closes from the X, Escape and an outside click", () => {
+    const changed = vi.fn();
+    mount(<Dialog title="New issue" open onOpenChange={changed} />);
+    for (const dismiss of [clickClose, pressEscape, clickOutside]) {
+      changed.mockClear();
+      act(dismiss);
+      expect(changed).toHaveBeenCalledWith(false);
+    }
+  });
+
+  test("blocks the X, Escape and an outside click together", () => {
+    const changed = vi.fn();
+    mount(
+      <Dialog title="New issue" open closeDisabled onOpenChange={changed} />,
+    );
+    expect(closeButton().disabled).toBe(true);
+    for (const dismiss of [clickClose, pressEscape, clickOutside]) {
+      act(dismiss);
+    }
+    expect(changed).not.toHaveBeenCalled();
+    expect(document.querySelector(".ui-dialog")).not.toBeNull();
+  });
 });
+
+function closeButton(): HTMLButtonElement {
+  const button = document.querySelector<HTMLButtonElement>(
+    '.ui-dialog [aria-label="Close"]',
+  );
+  if (button === null) throw new Error("no close button");
+  return button;
+}
+
+function clickClose(): void {
+  closeButton().click();
+}
+
+function pressEscape(): void {
+  document
+    .querySelector(".ui-dialog")
+    ?.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+    );
+}
+
+function clickOutside(): void {
+  const backdrop = document.querySelector<HTMLElement>(".ui-backdrop");
+  for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup"]) {
+    backdrop?.dispatchEvent(new MouseEvent(type, { bubbles: true }));
+  }
+  backdrop?.click();
+}
 
 describe("Popover", () => {
   test("names why it closes, so Escape can step back inside it", () => {

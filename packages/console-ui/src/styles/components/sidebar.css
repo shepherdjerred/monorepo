@@ -166,6 +166,10 @@
     width: 15px;
     height: 15px;
   }
+  .ui-icon-btn:disabled {
+    cursor: default;
+    opacity: 0.45;
+  }
   .ui-nav-item {
     display: flex;
     align-items: center;

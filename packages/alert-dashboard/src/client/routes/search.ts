@@ -118,5 +118,11 @@ export const historySearch = zodSearch({
 });
 export type HistorySearch = ReturnType<typeof historySearch>;
 
+/** Declare incident: what the page that links to the form already knows. */
+export const declareIncidentSearch = zodSearch({
+  title: searchText,
+  summary: searchText,
+});
+
 /** Promotion: `?source=` opens that source's history. */
 export const promotionSearch = zodSearch({ source: searchText });
