@@ -49,6 +49,32 @@ export function failedWorkflows(pipeline: WoodpeckerPipeline): boolean {
   return pipeline.workflows.some((workflow) => isFailure(workflow.state));
 }
 
+/**
+ * Whether a newer run has already passed every workflow that failed in an older
+ * one. Runs finish long after their tests do, so an old failure can be recorded
+ * when the code that caused it is already fixed and tested. A failure that names
+ * no workflow, such as a configuration error, is never recovered this way.
+ */
+export function recoversFailure(
+  newer: WoodpeckerPipeline,
+  failed: WoodpeckerPipeline,
+): boolean {
+  if (newer.number <= failed.number) return false;
+  const names = failed.workflows
+    .filter((workflow) => isFailure(workflow.state))
+    .map((workflow) => workflow.name);
+  return (
+    names.length > 0 &&
+    names.every((name) => {
+      const reruns = newer.workflows.filter((item) => item.name === name);
+      return (
+        reruns.length > 0 &&
+        reruns.every((item) => workflowStatus(item.state) === "HEALTHY")
+      );
+    })
+  );
+}
+
 // Manual main runs can recover a missing push webhook, but a targeted manual
 // job must not clear a failed main verdict. Require the verification and
 // release graph, including Delivery artifact publication, without skips.

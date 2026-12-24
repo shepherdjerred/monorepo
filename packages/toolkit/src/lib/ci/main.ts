@@ -16,6 +16,7 @@ import {
   isSupersededCanceled,
   readMainTip as fetchMainTip,
   readMainWindowThroughCommit,
+  recoversFailure,
   verifiesMain,
   type MainPipelineList,
   type PipelineLoader,
@@ -72,10 +73,14 @@ export function mainVerdict(
     if (status === "UNHEALTHY" || failedWorkflows(latest)) return "red";
     if (status === "HEALTHY") return "green";
   }
-  return lastVerdict !== null &&
-    workflowStatus(lastVerdict.status) === "UNHEALTHY"
-    ? "red"
-    : "pending";
+  if (
+    lastVerdict === null ||
+    workflowStatus(lastVerdict.status) !== "UNHEALTHY"
+  )
+    return "pending";
+  return latest !== null && recoversFailure(latest, lastVerdict)
+    ? "pending"
+    : "red";
 }
 
 async function selectMainRuns(

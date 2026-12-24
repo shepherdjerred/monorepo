@@ -58,6 +58,55 @@ test("an unfinished manual recovery preserves the failed completed verdict", asy
   expect(result.lastVerdict?.number).toBe(7);
 });
 
+/** A run of main's current commit with the given states; the rest are pending. */
+function currentRun(states: Record<string, string>): WoodpeckerPipeline {
+  return {
+    ...pipeline(8, "push", "running"),
+    workflows: ["verify", "playwright-e2e", "images"].map((name) => ({
+      name,
+      state: states[name] ?? "pending",
+    })),
+  };
+}
+function failedWith(workflows: { name: string; state: string }[]) {
+  return { ...failedPush(), workflows };
+}
+
+test("an older failure stops counting once the current run passes what failed", async () => {
+  const failed = failedWith([
+    { name: "verify", state: "success" },
+    { name: "playwright-e2e", state: "failure" },
+  ]);
+  for (const [states, expected] of [
+    [{ verify: "success" }, "red"],
+    [{ verify: "success", "playwright-e2e": "running" }, "red"],
+    [{ verify: "success", "playwright-e2e": "skipped" }, "red"],
+    [{ verify: "success", "playwright-e2e": "success" }, "pending"],
+    [{ "playwright-e2e": "success", images: "failure" }, "red"],
+  ] as const) {
+    mockApi([[currentRun(states), failed]]);
+    const result = await status();
+    expect(result.state).toBe(expected);
+    expect(result.lastVerdict?.number).toBe(7);
+  }
+});
+
+test("every failed workflow must pass, and one the current run lacks stays failed", async () => {
+  const passed = currentRun({ verify: "success", "playwright-e2e": "success" });
+  for (const workflows of [
+    [
+      { name: "playwright-e2e", state: "failure" },
+      { name: "images", state: "failure" },
+    ],
+    [{ name: "docker-e2e", state: "failure" }],
+    [],
+  ]) {
+    mockApi([[passed, failedWith(workflows)]]);
+    const result = await status();
+    expect(result.state).toBe("red");
+  }
+});
+
 test("partial, skipped and inconsistent manual successes cannot clear a failure", async () => {
   const full = pipeline(8, "manual");
   for (const workflows of [
