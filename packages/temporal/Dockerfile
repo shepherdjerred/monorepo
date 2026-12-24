@@ -548,7 +548,7 @@ COPY --parents \
   packages/llm-observability \
   packages/agent-identity \
   packages/s3-signed-request \
-  packages/llm-policy packages/llm-runtime \
+  packages/llm-runtime \
   packages/scout-for-lol/packages/domain \
   packages/scout-for-lol/packages/temporal \
   packages/ops-model \
