@@ -166,6 +166,20 @@ Headers: `Authorization: Bearer <SleepWebhookToken>` and
 The webhook converts hours to minutes and rounds, then restarts the fixed
 workflow ID when a new invocation arrives.
 
+## Audi remote start
+
+Home Assistant runs `audiconnect` with a checked-in patch that adds pairing and
+signs engine-start requests.
+
+| Action                          | Effect                                                                    |
+| ------------------------------- | ------------------------------------------------------------------------- |
+| `audiconnect.pair_remote_start` | returns a six-digit number to confirm on the car's screen, once per car   |
+| `audiconnect.start_engine`      | starts the engine; needs the pairing and the S-PIN set in the integration |
+| `audiconnect.stop_engine`       | stops an engine that was started remotely                                 |
+
+The pairing key and device ID live in Home Assistant's private storage. Nothing
+starts the engine on a schedule.
+
 ## Related
 
 - [How to build the sleep Shortcut](/how-to/build-the-sleep-shortcut/)
