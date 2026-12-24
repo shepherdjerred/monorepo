@@ -1441,14 +1441,16 @@
       "exclude-files src/streamer/voice-audio-mixer.ts @ src/**/*.ts": "the mixer is the single writer the single-writer rule protects",
       "off no-console @ *": "legacy: unreviewed"
     },
+    "packages/swift-config/.swiftlint.base.yml": {
+      "disabled closure_parameter_position": "swift-format moves closure parameters to the next line when the signature does not fit",
+      "disabled opening_brace": "swift-format's fixed point puts the brace on its own line after multiline return types and if-await calls",
+      "disabled trailing_comma": "swift-format adds the trailing comma this rule removes; swift-format owns layout"
+    },
     "packages/tasknotes-macos/.swiftlint-appkit-baseline.json": {
       "violation discouraged_optional_collection @ Sources/TaskNotesFacetUI/Presentation/FacetWindowCloseGuard.swift x4": "NSWindowDelegate requires these optional-array signatures; returning [] changes native full-screen and sharing behavior"
     },
     "packages/tasknotes-macos/.swiftlint.yml": {
       "baseline .swiftlint-appkit-baseline.json": "four AppKit NSWindowDelegate optional-array signatures are imposed by the external protocol; a source checker pins them",
-      "disabled closure_parameter_position": "swift-format moves closure parameters to the next line when the signature does not fit",
-      "disabled opening_brace": "swift-format's fixed point puts the brace on its own line after multiline return types and if-await calls",
-      "disabled trailing_comma": "swift-format adds the trailing comma this rule removes; swift-format owns layout",
       "excluded **/*.generated.swift": "generated code",
       "excluded .build": "SwiftPM and Xcode scratch",
       "excluded .swiftpm": "SwiftPM and Xcode scratch",
@@ -1602,6 +1604,10 @@
       "exempt packages/scout-for-lol:build": "legacy: unreviewed",
       "exempt packages/starlight-karma-bot:build": "legacy: unreviewed",
       "exempt packages/stocks-sjer-red:test": "legacy: unreviewed",
+      "exempt packages/swift-config:build": "config-only workspace: one SwiftLint YAML file with no code of its own; the trees that read it lint it",
+      "exempt packages/swift-config:lint": "config-only workspace: one SwiftLint YAML file with no code of its own; the trees that read it lint it",
+      "exempt packages/swift-config:test": "config-only workspace: one SwiftLint YAML file with no code of its own; the trees that read it lint it",
+      "exempt packages/swift-config:typecheck": "config-only workspace: one SwiftLint YAML file with no code of its own; the trees that read it lint it",
       "exempt packages/tasknotes-macos:build": "legacy: unreviewed",
       "exempt packages/tasks-for-obsidian:build": "legacy: unreviewed",
       "exempt packages/temporal-observability:build": "legacy: unreviewed",

@@ -54,6 +54,8 @@ export async function satisfiedByTransitTask(
   );
 }
 
+// packages/swift-config is one SwiftLint YAML file: nothing to build, test, lint
+// or typecheck. The trees that read it lint it.
 export const complianceExemptions = new Set(
   `
 packages/resume:test
@@ -66,6 +68,10 @@ packages/tasks-for-obsidian:build
 packages/starlight-karma-bot:build
 packages/facet-protocol:build
 packages/tasknotes-macos:build
+packages/swift-config:build
+packages/swift-config:test
+packages/swift-config:lint
+packages/swift-config:typecheck
 packages/windows-cross-compiler:build
 packages/code-review:build
 packages/architecture:build

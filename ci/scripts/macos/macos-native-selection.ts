@@ -24,6 +24,7 @@ export const nativeLanePaths: Readonly<Record<string, readonly string[]>> = {
     "package.json",
     "patches",
     "packages/facet-protocol",
+    "packages/swift-config",
     "packages/tasknotes-macos",
     "packages/tasknotes-server",
   ],

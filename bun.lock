@@ -3049,6 +3049,10 @@
         "vitest": "5.1.2",
       },
     },
+    "packages/swift-config": {
+      "name": "@shepherdjerred/swift-config",
+      "version": "0.1.0",
+    },
     "packages/tasknotes-macos": {
       "name": "tasknotes-macos",
       "dependencies": {
@@ -3056,6 +3060,7 @@
       },
       "devDependencies": {
         "@shepherdjerred/oxlint-config": "workspace:*",
+        "@shepherdjerred/swift-config": "workspace:*",
         "@tsconfig/node-lts": "^24.0.0",
         "@tsconfig/recommended": "^1.0.13",
         "@tsconfig/strictest": "^2.0.8",
@@ -5348,6 +5353,8 @@
     "@shepherdjerred/storm-theme": ["@shepherdjerred/storm-theme@workspace:packages/storm-theme"],
 
     "@shepherdjerred/streambot": ["@shepherdjerred/streambot@workspace:packages/streambot"],
+
+    "@shepherdjerred/swift-config": ["@shepherdjerred/swift-config@workspace:packages/swift-config"],
 
     "@shepherdjerred/tasknotes-web": ["@shepherdjerred/tasknotes-web@workspace:packages/tasknotes-web"],
 

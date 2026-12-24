@@ -2,6 +2,7 @@ import path from "node:path";
 import { describe, expect, test } from "vitest";
 import {
   checkAppKitBaseline,
+  sharedConfigurationPath,
   validateAppKitBaseline,
   validateAppKitConfiguration,
 } from "./check-appkit-baseline.ts";
@@ -22,19 +23,34 @@ describe("external AppKit protocol baseline", () => {
     const configuration = await Bun.file(
       path.resolve(root, ".swiftlint.yml"),
     ).text();
+    const shared = await Bun.file(sharedConfigurationPath).text();
     expect(() =>
       validateAppKitConfiguration(
-        configuration.replace(
-          "disabled_rules:",
-          "disabled_rules:\n  - discouraged_optional_collection",
+        `${configuration}\ndisabled_rules:\n  - discouraged_optional_collection\n`,
+        shared,
+      ),
+    ).toThrow("strict SwiftLint");
+    expect(() =>
+      validateAppKitConfiguration(
+        configuration,
+        shared.replace(
+          "\ndisabled_rules:",
+          "\ndisabled_rules:\n  - discouraged_optional_collection",
         ),
       ),
     ).toThrow("strict SwiftLint");
     expect(() =>
       validateAppKitConfiguration(
-        configuration.replace("  - discouraged_optional_collection", ""),
+        configuration,
+        shared.replace("  - discouraged_optional_collection", ""),
       ),
     ).toThrow("strict SwiftLint");
+    expect(() =>
+      validateAppKitConfiguration(
+        configuration.replace(/^parent_config:.*$/m, ""),
+        shared,
+      ),
+    ).toThrow("shared configuration");
   });
   test("admits only the current four externally imposed signatures", async () => {
     await expect(checkAppKitBaseline(root)).resolves.toBeUndefined();
