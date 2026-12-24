@@ -40,7 +40,7 @@ import { getExternalAccountRuleGroups } from "./rules/external-accounts/index.ts
 import { createWoodpeckerMonitoring } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/woodpecker.ts";
 import { getOpsSnapshotRuleGroups } from "./rules/ops-snapshot.ts";
 import { getStormBrainRuleGroups } from "./rules/storm-brain.ts";
-import { getMinecraftTsmcRuleGroups } from "./rules/games/minecraft-tsmc.ts";
+import { getTheStormRuleGroups } from "./rules/games/the-storm.ts";
 import { createBuildkitdMonitoring } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/buildkitd.ts";
 import { createNetworkPolicyEnforcementMonitoring } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/network-policy-enforcement.ts";
 import { createObservabilityScrapers } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/observability-scrapers.ts";
@@ -390,7 +390,7 @@ export function createPrometheusMonitoring(chart: Chart) {
     chart,
     "prometheus-minecraft-tsmc-rules",
     "prometheus",
-    getMinecraftTsmcRuleGroups(),
+    getTheStormRuleGroups(),
   );
   addPrometheusRule(
     chart,

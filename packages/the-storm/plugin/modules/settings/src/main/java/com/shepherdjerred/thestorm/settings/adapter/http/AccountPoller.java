@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.settings.adapter.http;
 
+import com.shepherdjerred.thestorm.core.metrics.DependencyHealth;
 import java.io.IOException;
 import java.time.Duration;
 import java.time.Instant;
@@ -34,11 +35,13 @@ public final class AccountPoller {
   private final Map<UUID, AccountWire.Ack> awaitingAck = new HashMap<>();
   private final AccountHttp http;
   private final Callbacks callbacks;
+  private final DependencyHealth health;
   private final Thread worker;
 
-  public AccountPoller(AccountHttp http, Callbacks callbacks) {
+  public AccountPoller(AccountHttp http, Callbacks callbacks, DependencyHealth health) {
     this.http = http;
     this.callbacks = callbacks;
+    this.health = health;
     this.worker = Thread.ofVirtual().name("storm-account-poll").start(this::run);
   }
 
@@ -58,9 +61,7 @@ public final class AccountPoller {
       } catch (InterruptedException interrupted) {
         Thread.currentThread().interrupt();
       } catch (IOException | ExecutionException | RuntimeException failure) {
-        callbacks
-            .logger()
-            .warn("Storm Account polling failed ({})", failure.getClass().getSimpleName());
+        health.failed("changes made on the website wait", failure);
         after = Optional.empty();
         if (!pauseOnFailure()) return;
       }
@@ -74,6 +75,7 @@ public final class AccountPoller {
       return Optional.empty();
     }
     var page = http.poll(after);
+    health.succeeded();
     if (!page.isEmpty() && callbacks.enabled().get().get()) process(page);
     var next = nextPage(page);
     if (next.isEmpty() && (after.isPresent() || !page.isEmpty())) Thread.sleep(IDLE_DELAY);

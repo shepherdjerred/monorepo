@@ -430,7 +430,7 @@ public final class StatsService implements AutoCloseable {
     }
     restoreSnapshots(snapshots);
     if (!stopped) {
-      logger.warn(
+      logger.debug(
           "Could not export stats batch ({} events); queued events will retry: {}",
           eventCount,
           failure.getMessage());

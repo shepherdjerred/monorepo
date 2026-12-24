@@ -25,6 +25,8 @@ public final class KickCounter implements Listener {
     this.kicks = metrics.counter(KICKS, "Kicks of human players by kick cause.", List.of("cause"));
     this.timeouts =
         metrics.counter(TIMEOUTS, "Human players kicked for a keepalive timeout.", List.of());
+    // Prometheus cannot see an increase from a series that did not exist yet.
+    timeouts.add(0L);
   }
 
   @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)

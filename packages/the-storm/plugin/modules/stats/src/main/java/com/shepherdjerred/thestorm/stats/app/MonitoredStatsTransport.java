@@ -1,0 +1,47 @@
+package com.shepherdjerred.thestorm.stats.app;
+
+import com.shepherdjerred.thestorm.core.metrics.DependencyHealth;
+import java.util.concurrent.CompletableFuture;
+
+/** Reports whether each batch reached storm-stats; undelivered events stay queued. */
+public final class MonitoredStatsTransport implements StatsTransport {
+
+  private final StatsTransport delegate;
+  private final DependencyHealth health;
+  private volatile boolean closed;
+
+  public MonitoredStatsTransport(StatsTransport delegate, DependencyHealth health) {
+    this.delegate = delegate;
+    this.health = health;
+  }
+
+  @Override
+  public CompletableFuture<Void> send(StatsWire.IngestBatch batch) {
+    return delegate
+        .send(batch)
+        .whenComplete((done, failure) -> {
+          if (failure == null) {
+            health.succeeded();
+          } else if (!closed) {
+            // Closing cuts off a request in flight, which is not storm-stats failing.
+            health.failed("queued events will retry", failure);
+          }
+        });
+  }
+
+  @Override
+  public CompletableFuture<Boolean> supportsStaffEvidence() {
+    return delegate.supportsStaffEvidence();
+  }
+
+  @Override
+  public CompletableFuture<Boolean> supportsStaffStanding() {
+    return delegate.supportsStaffStanding();
+  }
+
+  @Override
+  public void close() {
+    closed = true;
+    delegate.close();
+  }
+}

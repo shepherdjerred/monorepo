@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.discord.adapter.discord;
 
+import com.shepherdjerred.thestorm.core.metrics.DependencyHealth;
 import com.shepherdjerred.thestorm.core.schedule.Cancellable;
 import com.shepherdjerred.thestorm.discord.adapter.db.JooqManagedRoles;
 import com.shepherdjerred.thestorm.discord.adapter.db.JooqManagedRoles.StoredRole;
@@ -39,12 +40,16 @@ public final class DiscordRoleMirror implements AutoCloseable {
   public record Sources(
       Links links, CompletableFuture<Void> linksLoaded, TownRoles towns, LuckPerms ranks) {}
 
+  /** The module log, and the health of mirroring as a whole. */
+  public record Reports(Logger logger, DependencyHealth health) {}
+
   private record ManagedRoles(Map<String, Role> assignable, Set<String> ownedIds) {}
 
   private final DiscordRoleConfig configuration;
   private final Sources sources;
   private final JooqManagedRoles store;
   private final Logger logger;
+  private final DependencyHealth health;
   private final Cancellable townChanges;
   private final Cancellable linkChanges;
   private final EventSubscription<NodeMutateEvent> rankChanges;
@@ -56,11 +61,12 @@ public final class DiscordRoleMirror implements AutoCloseable {
   private boolean closed;
 
   public DiscordRoleMirror(
-      DiscordRoleConfig configuration, Sources sources, JooqManagedRoles store, Logger logger) {
+      DiscordRoleConfig configuration, Sources sources, JooqManagedRoles store, Reports reports) {
     this.configuration = configuration;
     this.sources = sources;
     this.store = store;
-    this.logger = logger;
+    this.logger = reports.logger();
+    this.health = reports.health();
     townChanges = sources.towns().onChange(this::changed);
     linkChanges = sources.links().onLinkChange(this::changed);
     rankChanges =
@@ -89,12 +95,12 @@ public final class DiscordRoleMirror implements AutoCloseable {
   private void run() {
     try {
       for (var target = next(); target != null; target = next()) {
-        reconcile(target);
+        if (reconcile(target)) health.succeeded();
       }
     } catch (InterruptedException interrupted) {
       Thread.currentThread().interrupt();
     } catch (ExecutionException | TimeoutException | RuntimeException failure) {
-      logger.warn("Discord role reconciliation did not complete", failure);
+      health.failed("reconciliation did not complete", failure);
     } finally {
       synchronized (this) {
         running = false;
@@ -109,12 +115,12 @@ public final class DiscordRoleMirror implements AutoCloseable {
     return guild;
   }
 
-  private void reconcile(Guild target)
+  /** False when the guild has not given the bridge the permission it needs. */
+  private boolean reconcile(Guild target)
       throws InterruptedException, ExecutionException, TimeoutException {
     if (!target.getSelfMember().hasPermission(Permission.MANAGE_ROLES)) {
-      logger.warn(
-          "The Storm Discord bridge needs Manage Roles in its linked guild to mirror game roles");
-      return;
+      health.failed("the bridge needs Manage Roles in its linked guild", null);
+      return false;
     }
     await(sources.linksLoaded());
     var links = sources.links().snapshot();
@@ -127,6 +133,7 @@ public final class DiscordRoleMirror implements AutoCloseable {
     for (var user : users) {
       reconcileMember(target, user, plan.assigned().getOrDefault(user, Set.of()), roles);
     }
+    return true;
   }
 
   private Map<UUID, Set<String>> ranks(Set<UUID> players)
