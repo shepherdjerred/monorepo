@@ -11,7 +11,8 @@
  *
  * The check computes the entries and requires them to equal the recorded
  * ones exactly (`judge.ts`); an entry filed as `legacy: unreviewed` must
- * predate the change (`merge-base.ts`). `--update` rewrites the section: it
+ * predate the change (`merge-base.ts`). How many are unreviewed is printed,
+ * counted from the entries, and never stored. `--update` rewrites the section: it
  * keeps reasons, drops vanished entries and gives new ones a `TODO` reason
  * that still fails (or `stated in the config` where the config states one).
  */
@@ -126,12 +127,12 @@ function countByFamily(tools: ToolSnapshot): string {
 async function main(): Promise<void> {
   const root = process.cwd();
   const text = await Bun.file(BASELINE_FILE).text();
-  const section = parseSection(text);
+  const recorded = parseSection(text);
   const oxlint = await collectSnapshot(root);
   const tools = await collectToolSnapshot();
   const snapshot: Snapshot = new Map([...oxlint, ...tools.snapshot]);
   if (process.argv.includes("--update")) {
-    const updated = updateSection(snapshot, section, tools.stated);
+    const updated = updateSection(snapshot, recorded, tools.stated);
     await Bun.write(BASELINE_FILE, writeSection(text, updated));
     console.log(
       `config-suppressions: rewrote ${BASELINE_FILE}; new entries carry a TODO reason that still fails until replaced`,
@@ -146,11 +147,11 @@ async function main(): Promise<void> {
     `config-suppressions: oxlint ${String(packageEntries.length)} entries in ${String(oxlint.size - 1)} configs (${countByKind(oxlint)}), ${String(oxlint.get(PRESET_KEY)?.length ?? 0)} in the preset`,
   );
   console.log(
-    `config-suppressions: tools ${String(toolEntries.length)} entries in ${String(tools.snapshot.size)} configs (${countByFamily(tools)}); ${String(unreviewedCount(section.recorded))} unreviewed overall`,
+    `config-suppressions: tools ${String(toolEntries.length)} entries in ${String(tools.snapshot.size)} configs (${countByFamily(tools)}); ${String(unreviewedCount(recorded))} unreviewed overall`,
   );
   const failures = [
-    ...judgeSnapshot(snapshot, section, tools.stated),
-    ...(await legacyFailuresSinceBase(root, section.recorded)),
+    ...judgeSnapshot(snapshot, recorded, tools.stated),
+    ...(await legacyFailuresSinceBase(root, recorded)),
   ];
   for (const failure of failures) console.error(`FAIL: ${failure}`);
   if (failures.length > 0) {

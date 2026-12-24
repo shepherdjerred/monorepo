@@ -16,9 +16,10 @@ import {
   legacyFailures,
   parseBaseRecorded,
   parseSection,
+  unreviewedCount,
   updateSection,
   writeSection,
-  type Section,
+  type Recorded,
   type Snapshot,
 } from "./judge.ts";
 import {
@@ -169,17 +170,14 @@ const SNAPSHOT: Snapshot = new Map([
   [CONFIG, ["ignore scripts/**", "off no-console @ *"]],
 ]);
 
-function section(reasons: Record<string, string>, pinned: number): Section {
-  return { recorded: { [CONFIG]: reasons }, pinned };
+function section(reasons: Record<string, string>): Recorded {
+  return { [CONFIG]: reasons };
 }
 
-const LEGACY = section(
-  {
-    "ignore scripts/**": LEGACY_REASON,
-    "off no-console @ *": "CLI: stdout is the interface",
-  },
-  1,
-);
+const LEGACY = section({
+  "ignore scripts/**": LEGACY_REASON,
+  "off no-console @ *": "CLI: stdout is the interface",
+});
 
 describe("judgeSnapshot", () => {
   test("passes when the snapshot equals the recorded section", () => {
@@ -203,49 +201,33 @@ describe("judgeSnapshot", () => {
     ]);
   });
 
-  test("a new entry filed as legacy fails", () => {
-    const seeded = new Map([
-      [CONFIG, ["ignore scripts/**", "ignore tmp/**", "off no-console @ *"]],
-    ]);
-    const filedAsLegacy = section(
-      { ...LEGACY.recorded[CONFIG], "ignore tmp/**": LEGACY_REASON },
-      1,
-    );
-    expect(judgeSnapshot(seeded, filedAsLegacy)).toStrictEqual([
-      `2 entries have the reason "${LEGACY_REASON}" but "config-suppressions-unreviewed" pins 1; a new entry needs a real reason.`,
-    ]);
-  });
-
   test("an entry without a reason fails", () => {
-    const todo = section(
-      { "ignore scripts/**": LEGACY_REASON, "off no-console @ *": TODO_REASON },
-      1,
-    );
+    const todo = section({
+      "ignore scripts/**": LEGACY_REASON,
+      "off no-console @ *": TODO_REASON,
+    });
     expect(judgeSnapshot(SNAPSHOT, todo)).toStrictEqual([
       `${CONFIG}: "off no-console @ *" needs a one-line reason in .quality-baseline.json (found "${TODO_REASON}").`,
     ]);
-    const blank = section(
-      { "ignore scripts/**": LEGACY_REASON, "off no-console @ *": " " },
-      1,
-    );
+    const blank = section({
+      "ignore scripts/**": LEGACY_REASON,
+      "off no-console @ *": " ",
+    });
     expect(judgeSnapshot(SNAPSHOT, blank)).toHaveLength(1);
   });
 
-  test("the unreviewed pin must fall with the count", () => {
-    const reviewed = section(
-      { "ignore scripts/**": "build output", "off no-console @ *": "CLI" },
-      1,
-    );
-    expect(judgeSnapshot(SNAPSHOT, reviewed)).toStrictEqual([
-      `only 0 entries are "${LEGACY_REASON}"; lower "config-suppressions-unreviewed" from 1 to 0 (--update does this).`,
-    ]);
+  test("reviewing a legacy entry needs no other edit", () => {
+    const reviewed = section({
+      "ignore scripts/**": "build output",
+      "off no-console @ *": "CLI",
+    });
+    expect(judgeSnapshot(SNAPSHOT, reviewed)).toStrictEqual([]);
+    expect(unreviewedCount(LEGACY)).toBe(1);
+    expect(unreviewedCount(reviewed)).toBe(0);
   });
 
   test("an empty config key fails", () => {
-    const empty: Section = {
-      recorded: { ...LEGACY.recorded, "packages/c/oxlint.config.ts": {} },
-      pinned: 1,
-    };
+    const empty = { ...LEGACY, "packages/c/oxlint.config.ts": {} };
     expect(judgeSnapshot(SNAPSHOT, empty)).toStrictEqual([
       'packages/c/oxlint.config.ts has an empty "config-suppressions" entry; remove it from .quality-baseline.json.',
     ]);
@@ -254,13 +236,10 @@ describe("judgeSnapshot", () => {
 
 describe("stated reasons", () => {
   const STATED = new Map([[CONFIG, new Map([["ignore scripts/**", "build"]])]]);
-  const referenced = section(
-    {
-      "ignore scripts/**": STATED_REASON,
-      "off no-console @ *": "CLI: stdout is the interface",
-    },
-    0,
-  );
+  const referenced = section({
+    "ignore scripts/**": STATED_REASON,
+    "off no-console @ *": "CLI: stdout is the interface",
+  });
 
   test("a reference passes only while the config states the reason", () => {
     expect(judgeSnapshot(SNAPSHOT, referenced, STATED)).toStrictEqual([]);
@@ -270,9 +249,7 @@ describe("stated reasons", () => {
   });
 
   test("--update references a stated reason instead of writing TODO", () => {
-    expect(
-      updateSection(SNAPSHOT, { recorded: {}, pinned: 0 }, STATED).recorded,
-    ).toStrictEqual({
+    expect(updateSection(SNAPSHOT, {}, STATED)).toStrictEqual({
       [CONFIG]: {
         "ignore scripts/**": STATED_REASON,
         "off no-console @ *": TODO_REASON,
@@ -285,43 +262,59 @@ const never = (): boolean => false;
 
 describe("legacyFailures", () => {
   test("an entry legacy at the merge base stays legacy", () => {
-    expect(
-      legacyFailures(LEGACY.recorded, LEGACY.recorded, never),
-    ).toStrictEqual([]);
+    expect(legacyFailures(LEGACY, LEGACY, never)).toStrictEqual([]);
   });
 
   test("swapping a removed legacy entry for a new one fails", () => {
     const swapped = { [CONFIG]: { "ignore tmp/**": LEGACY_REASON } };
-    expect(legacyFailures(swapped, LEGACY.recorded, never)).toStrictEqual([
+    expect(legacyFailures(swapped, LEGACY, never)).toStrictEqual([
       `${CONFIG}: "ignore tmp/**" is new since the merge base; it needs a real reason, not "${LEGACY_REASON}".`,
     ]);
+  });
+
+  test("a config the base recorded gains no legacy entry, even one its text had", () => {
+    const rekeyed = { [CONFIG]: { "disable no-console @ *": LEGACY_REASON } };
+    expect(legacyFailures(rekeyed, LEGACY, () => true)).toStrictEqual([
+      `${CONFIG}: "disable no-console @ *" is new since the merge base; it needs a real reason, not "${LEGACY_REASON}".`,
+    ]);
+  });
+
+  test("a config new to the snapshot may be legacy where it existed at the base", () => {
+    const other = "packages/b/ruff.toml";
+    const recorded = {
+      ...LEGACY,
+      [other]: { "ignore E501": LEGACY_REASON, "ignore F401": LEGACY_REASON },
+    };
     expect(
       legacyFailures(
-        swapped,
-        LEGACY.recorded,
-        (_config, entry) => entry === "ignore tmp/**",
+        recorded,
+        LEGACY,
+        (_config, entry) => entry === "ignore E501",
       ),
-    ).toStrictEqual([]);
+    ).toStrictEqual([
+      `${other}: "ignore F401" is new since the merge base; it needs a real reason, not "${LEGACY_REASON}".`,
+    ]);
   });
 
   test("a reviewed entry cannot fall back to legacy", () => {
     const demoted = {
       [CONFIG]: { "off no-console @ *": LEGACY_REASON },
     };
-    expect(legacyFailures(demoted, LEGACY.recorded, () => true)).toStrictEqual([
+    expect(legacyFailures(demoted, LEGACY, () => true)).toStrictEqual([
       `${CONFIG}: "off no-console @ *" had the reason "CLI: stdout is the interface" at the merge base; restore it instead of "${LEGACY_REASON}".`,
     ]);
   });
 
-  test("only entries the base did not record are looked up", () => {
+  test("only configs the base did not record are looked up", () => {
     const recorded = {
-      [CONFIG]: {
-        "ignore scripts/**": LEGACY_REASON,
-        "ignore x": LEGACY_REASON,
+      [CONFIG]: { "ignore x": LEGACY_REASON },
+      "packages/b/ruff.toml": {
+        "ignore E501": LEGACY_REASON,
+        "ignore F401": "unused re-export",
       },
     };
-    expect(legacyCandidates(recorded, LEGACY.recorded)).toStrictEqual(
-      new Map([[CONFIG, ["ignore x"]]]),
+    expect(legacyCandidates(recorded, LEGACY)).toStrictEqual(
+      new Map([["packages/b/ruff.toml", ["ignore E501"]]]),
     );
   });
 
@@ -330,31 +323,21 @@ describe("legacyFailures", () => {
     expect(parseBaseRecorded('{"file-length": {}}')).toStrictEqual({});
     expect(
       parseBaseRecorded(writeSection('{"file-length": {}}', LEGACY)),
-    ).toStrictEqual(LEGACY.recorded);
+    ).toStrictEqual(LEGACY);
   });
 });
 
 describe("updateSection", () => {
-  test("keeps reasons, drops vanished entries, marks new ones TODO and lowers the pin", () => {
+  test("keeps reasons, drops vanished entries and marks new ones TODO", () => {
     const next = new Map([[CONFIG, ["off no-console @ *", "ignore tmp/**"]]]);
     const updated = updateSection(next, LEGACY);
     expect(updated).toStrictEqual({
-      recorded: {
-        [CONFIG]: {
-          "ignore tmp/**": TODO_REASON,
-          "off no-console @ *": "CLI: stdout is the interface",
-        },
+      [CONFIG]: {
+        "ignore tmp/**": TODO_REASON,
+        "off no-console @ *": "CLI: stdout is the interface",
       },
-      pinned: 0,
     });
     expect(judgeSnapshot(next, updated)).toHaveLength(1);
-  });
-
-  test("never raises the pin", () => {
-    const legacy = section({ "ignore scripts/**": LEGACY_REASON }, 0);
-    expect(
-      updateSection(new Map([[CONFIG, ["ignore scripts/**"]]]), legacy).pinned,
-    ).toBe(0);
   });
 });
 
@@ -365,16 +348,26 @@ describe(".quality-baseline.json", () => {
   ]);
   const text = writeSection(JSON.stringify(counts), LEGACY);
 
-  test("writeSection replaces only its own keys", () => {
+  test("writeSection replaces only its own key", () => {
     expect(parseSection(text)).toStrictEqual(LEGACY);
     expect(Object.keys(JSON.parse(text))).toStrictEqual([
       ...Object.keys(counts),
       "config-suppressions",
-      "config-suppressions-unreviewed",
     ]);
   });
 
-  test("the quality ratchet ignores the config-suppressions keys", () => {
+  test("the quality ratchet ignores the config-suppressions key", () => {
     expect(parseBaseline(text)).toStrictEqual(counts);
+  });
+
+  test("a stored total is rejected", () => {
+    const stored = {
+      ...counts,
+      "config-suppressions": LEGACY,
+      "config-suppressions-unreviewed": 1,
+    };
+    expect(() => parseBaseline(JSON.stringify(stored))).toThrow(
+      /config-suppressions-unreviewed/u,
+    );
   });
 });

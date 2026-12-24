@@ -317,15 +317,23 @@ import, is not an entry, but any change to a rule's options is, because its
 direction cannot be read from the options alone.
 
 The entries that existed when the check arrived carry the reason
-`legacy: unreviewed`, and `config-suppressions-unreviewed` pins how many do.
-The pin must equal the count, so it falls as entries are reviewed or removed.
-The count alone would let one change delete a legacy entry and file a new
-relaxation as legacy in its place, so the check also compares with the merge
-base (`CI_CHANGED_BASE` in CI, else `origin/main`, as the cap ratchet does): a
-legacy entry must have been legacy there, or, when a tool is first
-snapshotted, must already exist in the base's copy of its config. `--update` rewrites the
-section to match the configs: it keeps reasons, drops vanished entries, lowers
-the pin, and gives a new entry the reason `TODO: reason`, which still fails.
+`legacy: unreviewed`. The check prints how many do, counted from the entries.
+The total is not stored: two changes that each remove an entry would each store
+a total that is wrong once a Merge Train combines them.
+
+That number can only fall, because the check compares each legacy entry with
+the merge base (`CI_CHANGED_BASE` in CI, which in a Merge Train is the main
+commit the train is built on, else `origin/main`, as the cap ratchet does). A
+legacy entry must have been legacy there. The one exception is a config that a
+change to the check starts to snapshot: its entries may be legacy if the base's
+copy of the config already had them. A moved config, a reviewed entry and a new
+entry in a config that is already recorded all need a real reason, and a base
+that cannot be resolved fails the check. When the merge base is `HEAD` itself,
+as on `main`, `HEAD` is also compared with its parent.
+
+`--update` rewrites the section to match the configs: it keeps reasons, drops
+vanished entries, and gives a new entry the reason `TODO: reason`, which still
+fails.
 
 oxlint replaces a rule's options wholesale, so a config that adds its own
 `no-restricted-imports` paths spreads the preset's `restrictedNodeImportPaths`
