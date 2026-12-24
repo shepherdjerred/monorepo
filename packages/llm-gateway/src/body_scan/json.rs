@@ -8,8 +8,9 @@
 use memchr::memchr2;
 use serde_json::{Map, Value};
 
-/// Largest single field kept. Usage objects are well under 1 KiB.
-const MAX_FIELD_BYTES: usize = 64 * 1024;
+/// Largest single field kept. Usage objects are well under 1 KiB. Parsed JSON can take over 30
+/// times the memory of its text, so this also decides how much a hostile body can hold.
+pub(crate) const MAX_FIELD_BYTES: usize = 8 * 1024;
 const MAX_KEY_BYTES: usize = 32;
 const MAX_DEPTH: usize = 128;
 
@@ -126,6 +127,24 @@ pub(crate) struct JsonScanner {
 }
 
 impl JsonScanner {
+    /// Heap in use between two calls, including unused capacity.
+    #[cfg(test)]
+    pub(crate) fn heap_bytes(&self) -> usize {
+        let document = &self.document;
+        self.stack.capacity() * size_of::<Container>()
+            + self.key.capacity()
+            + self.capture.as_ref().map_or(0, |c| c.bytes.capacity())
+            + [
+                &document.root,
+                &document.response,
+                &document.message,
+                &document.request,
+            ]
+            .into_iter()
+            .map(map_heap_bytes)
+            .sum::<usize>()
+    }
+
     /// Consume `input`, calling `emit` for each document it completes.
     pub(crate) fn feed(&mut self, mut input: &[u8], emit: &mut dyn FnMut(Document)) {
         while !self.abandoned
@@ -403,6 +422,25 @@ fn known_key(raw: &[u8]) -> Option<&'static str> {
     ]
     .into_iter()
     .find(|known| known.as_bytes() == raw)
+}
+
+/// An estimate: map entries are counted without the map's own overhead.
+#[cfg(test)]
+pub(crate) fn map_heap_bytes(map: &Map<String, Value>) -> usize {
+    fn value_heap_bytes(value: &Value) -> usize {
+        match value {
+            Value::String(text) => text.capacity(),
+            Value::Array(items) => {
+                items.capacity() * size_of::<Value>()
+                    + items.iter().map(value_heap_bytes).sum::<usize>()
+            }
+            Value::Object(fields) => map_heap_bytes(fields),
+            Value::Null | Value::Bool(_) | Value::Number(_) => 0,
+        }
+    }
+    map.iter()
+        .map(|(key, value)| size_of::<(String, Value)>() + key.capacity() + value_heap_bytes(value))
+        .sum()
 }
 
 #[cfg(test)]
