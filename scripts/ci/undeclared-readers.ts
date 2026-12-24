@@ -18,6 +18,13 @@ export const UNDECLARED_READERS: readonly {
     input: "packages/otel-rust/",
     readers: ["@shepherdjerred/charts", "@shepherdjerred/ci-cache"],
   },
+  {
+    // homelab's scripts import cdk8s modules, and its import-cycle check covers
+    // both. cdk8s already depends on homelab, so the reverse edge would create
+    // a cycle.
+    input: "packages/homelab/src/cdk8s/",
+    readers: ["homelab"],
+  },
 ];
 
 /** The Turbo filters that select the readers of the changed files. */

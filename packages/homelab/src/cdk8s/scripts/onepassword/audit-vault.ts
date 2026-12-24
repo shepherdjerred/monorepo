@@ -8,9 +8,9 @@ import {
   manifestAuditReferences,
   sourceAuditReferences,
   pipelineGrantManifests,
-  type AuditReference,
   type AuditCoverage,
 } from "./audit-core.ts";
+import type { AuditReference } from "./audit-reference.ts";
 import { resolveAuditItem } from "./field-map.ts";
 import {
   VAULT_ID,

@@ -11,21 +11,9 @@ import {
   parseSynthesizedConfiguration,
   synthesizedResources,
 } from "homelab/scripts/tofu/synthesized-configuration.ts";
+import type { AuditReference } from "./audit-reference.ts";
 import { buildFieldMapping, resolveAuditItem } from "./field-map.ts";
 
-export type AuditReference = {
-  vault?: string;
-  item: string;
-  field?: string;
-  jsonPath?: string;
-  sectionId?: string;
-  fieldId?: string;
-  access?: "operator" | "onepassword" | "target";
-  source: string;
-  wholeItem?: boolean;
-  managed?: boolean;
-  optional?: boolean;
-};
 export type AuditCoverage = { inspected: string[]; gaps: string[] };
 const RecordSchema = z.record(z.string(), z.unknown());
 type Manifest = z.infer<typeof ManifestSchema>;

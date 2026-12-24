@@ -371,6 +371,8 @@
     },
     "packages/homelab/src/cdk8s": {
       "entry": [
+        // check-architecture loads this config by filename from the package root.
+        "architecture.config.ts",
         "src/**/*.test.ts",
         "src/resources/woodpecker/source-cache-gc.ts",
         "src/resources/woodpecker/tool-cache-gc.ts",
@@ -656,7 +658,8 @@
       ]
     },
     "packages/homelab": {
-      "entry": ["scripts/**/*.ts"],
+      // check-architecture loads this config by filename from the package root.
+      "entry": ["architecture.config.ts", "scripts/**/*.ts"],
       "project": ["scripts/**/*.ts"]
     },
     "packages/discord-stream-lifecycle": {

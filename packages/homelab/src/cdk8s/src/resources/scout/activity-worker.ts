@@ -11,7 +11,7 @@ import {
   type VolumeMount,
 } from "cdk8s-plus-31";
 import { ARGOCD_SYNC_WAVE_ANNOTATION } from "@shepherdjerred/homelab/cdk8s/src/application-release-policy.ts";
-import type { Stage } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/scout.ts";
+import type { Stage } from "@shepherdjerred/homelab/cdk8s/src/resources/scout/topology.ts";
 import {
   withCommonProps,
   setRevisionHistoryLimit,

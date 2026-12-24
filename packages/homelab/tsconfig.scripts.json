@@ -10,6 +10,7 @@
     }
   },
   "include": [
+    "architecture.config.ts",
     "src/talos/catalog-pins.test.ts",
     "src/talos/machine-config.ts",
     "src/talos/machine-config.test.ts",
