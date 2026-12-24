@@ -11,7 +11,7 @@ use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use sqlx::postgres::{PgArguments, PgRow};
 use sqlx::query::Query;
-use sqlx::{Postgres, Row};
+use sqlx::{PgConnection, Postgres, Row};
 use std::collections::BTreeMap;
 use std::collections::hash_map::Entry;
 
@@ -107,6 +107,16 @@ pub(crate) fn insert_spend_event<'q>(
         .bind(event.details.complimentary_discount_usd)
         .bind(i16::try_from(event.details.fallback_count).unwrap_or(i16::MAX))
         .bind(event.details.span_id.clone())
+}
+
+/// Wait for other transactions that change totals of several days or keys. Each could hold a total
+/// that the other needs. A transaction with a single turn has only one and needs no turn.
+pub(crate) async fn change_many_totals(tx: &mut PgConnection) -> Result<(), GatewayError> {
+    sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended('spend_daily_totals', 0))")
+        .execute(tx)
+        .await
+        .map_err(|err| map_sqlx_err("wait for spend totals", err))?;
+    Ok(())
 }
 
 macro_rules! insert_trace_archive_sql {
@@ -248,6 +258,7 @@ impl SpendLedger for PostgresStore {
             .begin()
             .await
             .map_err(|err| map_sqlx_err("import_legacy_traces begin", err))?;
+        change_many_totals(&mut tx).await?;
         let mut outcome = TraceImportOutcome::default();
 
         for (trace, spend) in &rows {

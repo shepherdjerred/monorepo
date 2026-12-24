@@ -723,6 +723,7 @@ const WORKFLOWS_WITHOUT_LONG_SLEEPS = new Set([
   "runRenovateBundleDispatch",
   "runAnthropicBatchReconciliation",
   // At most 100 sequential page Activities; no Workflow-level sleeps.
+  "runLlmBudgetTotalsCheck",
   "runLlmPriceBackfill",
   // These workflows await one direct maintenance activity; the activity
   // timeout and retry policy are the relevant execution budget.

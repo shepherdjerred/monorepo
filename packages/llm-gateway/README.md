@@ -211,6 +211,41 @@ so requests already in flight can finish above the cap. An Anthropic batch inste
 reserves its estimate before it is sent. Batch and Realtime responses carry no warning
 header.
 
+### Daily totals
+
+Budgets read `spend_daily_totals`, which holds one sum per UTC day, billing mode,
+provider and key, instead of adding up every turn of the period. Triggers on
+`spend_events` keep it, so it covers every writer: replicas on an older release, the
+price backfill, and SQL by hand, including `DELETE` and `TRUNCATE`.
+
+- The sums are decimal numbers, so a budget that is reached exactly is reached. The
+  floating-point sum used before put ten turns of $0.10 just under $1 and let an
+  eleventh through.
+- The admin API keeps the row of a deleted key, so its totals stay as they are. If the
+  row is deleted in SQL, its spend moves to the total without a key. It counts in shared
+  budgets either way.
+- `GET /budgets/totals-check` compares every total with its turns. It returns the number
+  `checked`, the number `different` and up to 50 `examples`, and never changes a total.
+  Temporal's `llm-budget-totals-check` Schedule asks daily through
+  `POST /internal/v1/budgets/totals-check`, and `LlmGatewayBudgetTotalsWrong` alerts on
+  any difference.
+
+If totals are wrong, let budgets add up every turn again while you look for the cause.
+Run this in the gateway's database. It applies to the next request on every replica and
+is in the audit log. `'totals'` undoes it.
+
+```sql
+UPDATE budget_sums SET source = 'turns';
+```
+
+To count all turns again, run the following. Spend that is being recorded waits for it
+and is not lost. With production's half CPU, 1.3 million turns took a second on an idle
+database and under 4 seconds next to ten requests a second.
+
+```sql
+SELECT rebuild_spend_daily_totals();
+```
+
 ## Admin API
 
 All `/admin/v1/*` routes require `Authorization: Bearer $ADMIN_TOKEN`.
@@ -226,6 +261,7 @@ All `/admin/v1/*` routes require `Authorization: Bearer $ADMIN_TOKEN`.
 | `DELETE /keys/{id}`                                                     | Revoke a key for good                                        |
 | `GET`, `PUT /budgets`, `DELETE /budgets/{id}`                           | Budgets of one key, with what is spent, reserved and left    |
 | `GET`, `PUT /shared-budgets`, `DELETE /shared-budgets/{id}`             | Budgets across keys, reported the same way                   |
+| `GET /budgets/totals-check`                                             | Whether the totals that budgets read equal the turns         |
 | `GET`, `PUT /kill-switches`, `DELETE /kill-switches/{id}`               | Kill switches                                                |
 | `GET`, `PUT /connect-passthrough`, `DELETE /connect-passthrough/{host}` | Subscription hosts to tunnel without decrypting              |
 | `GET /audit-log`                                                        | Policy changes, newest first                                 |
@@ -277,7 +313,8 @@ noted. Except for `/traces`, these routes need PostgreSQL.
   for turns recorded before the ledger kept the span, even if they have an archive.
 - Reports have one connection of their own per replica, so that they cannot hold up
   requests or the recording of spend. `/keys`, `/usage/sessions`, `/finance/summary`,
-  `/finance/daily` and the search of the price backfill use them too.
+  `/finance/daily`, `/budgets/totals-check` and the search of the price backfill use them
+  too.
   - A report that waits 15 seconds for others answers `503` with the code `busy` and
     `Retry-After: 5`.
   - A query is stopped after 30 seconds and answers `504` with the code `timed_out`.

@@ -37,6 +37,11 @@ const GATEWAY_REJECTIONS_RS = new URL(
   import.meta.url,
 );
 
+const TEMPORAL_BUDGET_TOTALS_CHECK = new URL(
+  "../../../../../../../../temporal/src/activities/ops/llm/check-budget-totals.ts",
+  import.meta.url,
+);
+
 function allRules() {
   return getLlmRuleGroups().flatMap(({ rules: groupRules }) => groupRules);
 }
@@ -205,6 +210,16 @@ test("detects a billed reconciliation that stopped succeeding", () => {
   expect(stale).toContain("and on()");
 });
 
+test("alerts on the metric that the daily check of budget totals counts", async () => {
+  const metric = "llm_budget_totals_mismatches_total";
+  expect(alertNamed("LlmGatewayBudgetTotalsWrong")?.expr?.value).toContain(
+    metric,
+  );
+  expect(await Bun.file(TEMPORAL_BUDGET_TOTALS_CHECK).text()).toContain(
+    `"${metric}"`,
+  );
+});
+
 test("alerts on budget and rate-limit rejections but not on kill switches or ACLs", async () => {
   const budgetExpr = alertNamed("LlmGatewayBudgetRejected")?.expr?.value;
   expect(budgetExpr).toContain("sum by (provider, caller)");
@@ -235,6 +250,7 @@ test("covers llm-gateway recording and alert rules using exact metrics from metr
     ["LlmGatewayUpstreamQuotaRejected", "warning"],
     ["LlmGatewayApiDailySpendHigh", "warning"],
     ["LlmGatewayArchiveBodiesCut", "warning"],
+    ["LlmGatewayBudgetTotalsWrong", "warning"],
   ] as const) {
     const rule = alertNamed(name);
     expect(rule?.labels).toEqual({ severity, category: "llm" });

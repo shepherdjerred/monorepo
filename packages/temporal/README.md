@@ -1308,6 +1308,12 @@ pages of 1000 and at most 100 pages per run. It is initially paused. Review the
 dry run from the gateway's `POST /admin/v1/finance/backfill` before unpausing it,
 because the added cost counts against current budgets.
 
+The daily `llm-budget-totals-check` schedule (`runLlmBudgetTotalsCheck`, `infra`
+queue, SKIP overlap) asks the gateway whether the daily totals that its budgets
+read equal the recorded turns. It corrects nothing. Differences increase
+`llm_budget_totals_mismatches_total`, which raises `LlmGatewayBudgetTotalsWrong`;
+the gateway's README says how to respond.
+
 The work collector reads Tracker through the credentialless `TRACKER_URL`
 bootstrap endpoint and builds issue links from `TRACKER_PUBLIC_URL`, which the
 browser can reach. New Workflow histories use the `ops-tracker-source` patch

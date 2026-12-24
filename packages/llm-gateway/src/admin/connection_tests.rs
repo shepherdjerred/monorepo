@@ -28,6 +28,7 @@ async fn postgres_reports_use_their_own_connections_and_nothing_else_does() -> T
         "/sessions",
         "/sessions/s/turns",
         "/facets",
+        "/budgets/totals-check",
         "/catalog",
         "/fleet/parity",
         "/finance/summary",

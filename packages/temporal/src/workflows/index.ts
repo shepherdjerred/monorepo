@@ -159,7 +159,7 @@ import * as opsSnapshot from "./ops-snapshot.ts";
 import * as agentDeliverySync from "./ops/agent-delivery-sync.ts";
 import * as opsCiDashboard from "./ops/ci-dashboard.ts";
 import * as ciBudgetAudit from "./ops/ci-budget-audit.ts";
-import * as llmLedger from "./ops/llm-ledger.ts";
+import { llmLedgerWorkflows } from "./ops/llm-ledger.ts";
 import { runRenovateDeltaEnrichment as _runRenovateDeltaEnrichment } from "./ops/renovate-delta-enrichment.ts";
 import * as renovate from "./ops/renovate-automation.ts";
 import * as agentChat from "./agent-chat/entrypoints.ts";
@@ -341,10 +341,10 @@ export const {
   runDiscordArchiveChannelBackfill,
   runDiscordArchiveChannelOverlap,
   runDiscordArchiveDaily,
-} = { ...discordArchive };
-export const runAnthropicBatchReconciliation =
-  llmLedger.runAnthropicBatchReconciliation;
-export const runLlmPriceBackfill = llmLedger.runLlmPriceBackfill;
+  runAnthropicBatchReconciliation,
+  runLlmBudgetTotalsCheck,
+  runLlmPriceBackfill,
+} = { ...discordArchive, ...llmLedgerWorkflows };
 export const runDiscordArchivePublishStats =
   discordArchivePublishStats.runDiscordArchivePublishStats;
 
