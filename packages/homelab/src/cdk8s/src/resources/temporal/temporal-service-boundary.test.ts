@@ -33,6 +33,7 @@ test("only the Temporal infra and repo workers get Agents access when enabled, a
       secret,
       flagsAuthSecret: secret,
       feedsAuthSecret: secret,
+      orangeAuthSecret: secret,
       analyticsAuthSecret: secret,
       googleWebInsightsSecret: secret,
       bingWebmasterSecret: secret,

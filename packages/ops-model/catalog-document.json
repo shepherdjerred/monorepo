@@ -312,7 +312,8 @@
       "id": "orange",
       "title": "Orange",
       "kind": "product",
-      "package": "orange"
+      "package": "orange",
+      "aliases": []
     }
   ],
   "services": [
@@ -3480,14 +3481,21 @@
       ],
       "ops": {
         "kind": "product",
+        "aliases": [],
         "namespaces": ["orange"],
-        "bugsinkProjects": ["orange"]
+        "argoApps": ["orange"],
+        "bugsinkProjects": ["orange"],
+        "analyticsSites": ["orange"],
+        "grafanaDashboards": []
       },
       "legacy": {
-        "rootReleaseExclusions": {
-          "orange": "inactive"
-        },
-        "charts": ["orange"]
+        "deploy": [
+          {
+            "name": "prod",
+            "versionKey": "shepherdjerred/orange",
+            "argoApp": "orange"
+          }
+        ]
       }
     }
   ],
@@ -4033,7 +4041,7 @@
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "argocd/prod/2",
-      "configurationRevisionId": "argocd/prod/41"
+      "configurationRevisionId": "argocd/prod/42"
     },
     {
       "id": "tofu-anthropic/prod",
@@ -4056,6 +4064,7 @@
     {
       "id": "tofu-apple/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": false,
       "recipeRevisionId": "tofu-apple/prod/2",
@@ -4064,6 +4073,7 @@
     {
       "id": "tofu-apple-portal/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": false,
       "recipeRevisionId": "tofu-apple-portal/prod/2",
@@ -4473,6 +4483,15 @@
       "automatic": true,
       "recipeRevisionId": "llm-gateway/prod/2",
       "configurationRevisionId": "llm-gateway/prod/1"
+    },
+    {
+      "id": "orange/prod",
+      "role": "durable",
+      "lifecycle": "active",
+      "approvalPolicy": "none",
+      "automatic": true,
+      "recipeRevisionId": "orange/prod/2",
+      "configurationRevisionId": "orange/prod/1"
     }
   ],
   "edges": [
@@ -5537,6 +5556,46 @@
       "rule": "any-accepted"
     },
     {
+      "dependent": "orange/prod",
+      "prerequisite": "1password/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "orange/prod",
+      "prerequisite": "argocd/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "orange/prod",
+      "prerequisite": "cloudflare-operator/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "orange/prod",
+      "prerequisite": "cluster-admission/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "orange/prod",
+      "prerequisite": "cluster-platform/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "orange/prod",
+      "prerequisite": "openebs/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "orange/prod",
+      "prerequisite": "postgres-operator/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "orange/prod",
+      "prerequisite": "prometheus/prod",
+      "rule": "any-accepted"
+    },
+    {
       "dependent": "outbound-mail/prod",
       "prerequisite": "1password/prod",
       "rule": "any-accepted"
@@ -6453,6 +6512,11 @@
     },
     {
       "dependent": "tofu-cloudflare/prod",
+      "prerequisite": "orange/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "tofu-cloudflare/prod",
       "prerequisite": "static-site-proxy/prod",
       "rule": "any-accepted"
     },
@@ -6629,6 +6693,7 @@
       "media": "streambot/prod",
       "media-app": "media/prod",
       "minecraft-tsmc": "minecraft/tsmc",
+      "orange": "orange/prod",
       "redlib": "self-hosted-apps/redlib",
       "s3-static-sites": "static-sites/proxy",
       "scout-beta": "scout-for-lol/beta",

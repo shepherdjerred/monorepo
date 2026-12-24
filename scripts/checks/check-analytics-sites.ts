@@ -6,8 +6,6 @@ import {
 import { parseAnalyticsRegistry } from "../lib/scout/scout-analytics-config.ts";
 
 const root = new URL("../..", import.meta.url).pathname.replace(/\/$/, "");
-const registryPath = `${root}/config/analytics-sites.json`;
-
 const RETIRED_POSTHOG_MARKERS = [
   "us.i.posthog.com",
   "us-assets.i.posthog.com",
@@ -21,16 +19,17 @@ const RETIRED_POSTHOG_MARKERS = [
 
 function assertNoRetiredPostHogMarkers(path: string, source: string): void {
   for (const marker of RETIRED_POSTHOG_MARKERS) {
-    if (source.includes(marker)) {
+    if (source.includes(marker))
       throw new Error(
         `${path} must not reference retired PostHog marker ${marker}`,
       );
-    }
   }
 }
 
 const registry = parseAnalyticsRegistry(
-  JSON.parse(await Bun.file(registryPath).text()) as unknown,
+  JSON.parse(
+    await Bun.file(`${root}/config/analytics-sites.json`).text(),
+  ) as unknown,
 );
 
 const scoutMarketing = registry.sites.find(
@@ -96,6 +95,7 @@ const expectedHostnames = new Set([
   "livemap.ts-mc.net",
   "feeds.sjer.red",
   "launcher.glitter-boys.com",
+  "orange.sjer.red",
 ]);
 
 const expectedExcludedHostnames = new Set([

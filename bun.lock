@@ -2084,6 +2084,7 @@
         "@prisma/adapter-pg": "catalog:",
         "@prisma/client": "catalog:",
         "@sentry/bun": "^11.18.0",
+        "@shepherdjerred/analytics-client": "workspace:*",
         "@shepherdjerred/bugsink-config": "workspace:*",
         "@shepherdjerred/config": "workspace:*",
         "@shepherdjerred/feature-flags": "workspace:*",

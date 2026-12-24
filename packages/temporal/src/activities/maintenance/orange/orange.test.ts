@@ -85,7 +85,9 @@ describe("triggerOrangeRankSnapshotWithDeps", () => {
     ).rejects.toThrow("orange snapshot.run returned HTTP 401: Unauthorized");
   });
 
-  test("declares orange-rank-snapshot schedule on 5-minute cadence initially paused", () => {
+  test("declares orange-rank-snapshot schedule on 5-minute cadence unpaused after activation", () => {
+    const retiredNote =
+      "Awaiting orange/prod activation, ORANGE_MACHINE_TOKEN, and compatible worker";
     const schedule = EARLY_SCHEDULES.find(
       (item) => item.id === "orange-rank-snapshot",
     );
@@ -100,14 +102,14 @@ describe("triggerOrangeRankSnapshotWithDeps", () => {
       overlap: ScheduleOverlapPolicy.SKIP,
       catchupWindow: "5 minutes",
       workflowExecutionTimeout: "5 minutes",
-      initialPauseNote:
-        "Awaiting orange/prod activation, ORANGE_MACHINE_TOKEN, and compatible worker",
+      retiredPauseNotes: [retiredNote],
     });
     expect(
-      schedule === undefined ? undefined : buildScheduleState(schedule, {}),
+      schedule === undefined
+        ? undefined
+        : buildScheduleState(schedule, {}, { paused: true, note: retiredNote }),
     ).toEqual({
-      paused: true,
-      note: "Awaiting orange/prod activation, ORANGE_MACHINE_TOKEN, and compatible worker",
+      paused: false,
     });
   });
 });

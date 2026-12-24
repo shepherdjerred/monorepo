@@ -1,5 +1,9 @@
 import type { Chart } from "cdk8s";
 import { EnvValue, Secret, Volume, type ISecret } from "cdk8s-plus-31";
+import {
+  FEEDS_ENDPOINT,
+  ORANGE_INTERNAL_ENDPOINT,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 
 export function createOperationsSecretVolumes(chart: Chart) {
@@ -151,6 +155,50 @@ export function webInsightsWorkerEnv(props: {
     CLOUDFLARE_WEB_INSIGHTS_API_TOKEN: EnvValue.fromSecretValue({
       secret: props.cloudflareWebInsightsSecret,
       key: "credential",
+    }),
+  };
+}
+
+export function createRepoWorkerServiceSecrets(chart: Chart) {
+  const feedsAuthItem = onePasswordSecret(
+    chart,
+    "temporal-feeds-auth-1p",
+    "hs2u3hto2k2e77sdjceh6pkuru",
+    { name: "feeds-auth" },
+  );
+  const feedsAuthSecret = Secret.fromSecretName(
+    chart,
+    "temporal-feeds-auth-secret",
+    feedsAuthItem.name,
+  );
+  const orangeAuthItem = onePasswordSecret(
+    chart,
+    "temporal-orange-auth-1p",
+    "orange",
+    { name: "orange-auth" },
+  );
+  const orangeAuthSecret = Secret.fromSecretName(
+    chart,
+    "temporal-orange-auth-secret",
+    orangeAuthItem.name,
+  );
+  return { feedsAuthSecret, orangeAuthSecret };
+}
+
+export function repoWorkerServiceEnv(props: {
+  feedsAuthSecret: ISecret;
+  orangeAuthSecret: ISecret;
+}): Record<string, EnvValue> {
+  return {
+    FEEDS_URL: EnvValue.fromValue(FEEDS_ENDPOINT.url),
+    FEEDS_MACHINE_TOKEN: EnvValue.fromSecretValue({
+      secret: props.feedsAuthSecret,
+      key: "FEEDS_MACHINE_TOKEN",
+    }),
+    ORANGE_INTERNAL_URL: EnvValue.fromValue(ORANGE_INTERNAL_ENDPOINT.url),
+    ORANGE_MACHINE_TOKEN: EnvValue.fromSecretValue({
+      secret: props.orangeAuthSecret,
+      key: "ORANGE_MACHINE_TOKEN",
     }),
   };
 }

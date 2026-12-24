@@ -12,6 +12,7 @@ import {
   contentTypeForPath,
   resolveSafeStaticPath,
 } from "./app-security.ts";
+import type { OrangeServerAnalytics } from "./analytics.ts";
 import { timingSafeTokenEquals } from "./crypto.ts";
 import type { HnProxy } from "./hn-proxy/types.ts";
 import type { HnUpstream } from "./hn-upstream/types.ts";
@@ -33,6 +34,7 @@ export type CreateHnAppsDeps = {
   readonly environment: Bootstrap["ENVIRONMENT"];
   readonly clientDistDir: string;
   readonly metrics?: HnMetrics | undefined;
+  readonly analytics?: OrangeServerAnalytics | undefined;
   readonly reportError?: ((error: unknown) => void) | undefined;
 };
 

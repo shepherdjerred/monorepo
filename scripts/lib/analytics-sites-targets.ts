@@ -109,6 +109,11 @@ export const STATIC_TRACKERS: readonly StaticTrackerSpec[] = [
     hostname: "feeds.sjer.red",
     requireSpa: true,
   },
+  {
+    path: "packages/orange/index.html",
+    hostname: "orange.sjer.red",
+    requireSpa: true,
+  },
 ];
 
 /**

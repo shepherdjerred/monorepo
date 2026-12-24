@@ -22,13 +22,15 @@ export function createHnTrpcRouters(deps: HnTrpcDeps) {
 
   const internalRouter = internalTrpc.router({
     snapshot: internalTrpc.router({
-      run: internalTrpc.procedure.mutation(() =>
-        runRankSnapshot({
+      run: internalTrpc.procedure.mutation(async () => {
+        const summary = await runRankSnapshot({
           store: deps.store,
           upstream: deps.upstream,
           behavior: deps.behavior,
-        }),
-      ),
+        });
+        deps.analytics.trackRankSnapshot(summary);
+        return summary;
+      }),
     }),
   });
 

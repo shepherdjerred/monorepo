@@ -1,8 +1,10 @@
 import type { Chart } from "cdk8s";
 import { Size } from "cdk8s";
-import { Cpu, EnvValue, Pods, Service } from "cdk8s-plus-31";
+import { Cpu, EnvValue, Pods, Secret, Service } from "cdk8s-plus-31";
+import { analyticsCaptureDestination } from "@shepherdjerred/homelab/cdk8s/src/misc/analytics.ts";
 import { restrictedContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
 import {
+  ANALYTICS_INGEST_ENDPOINT,
   defineEndpoint,
   ERRORS_INGEST_ENDPOINT,
   ORANGE_INTERNAL_ENDPOINT,
@@ -19,6 +21,7 @@ import {
 import { FirstPartyWebService } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/web-service.ts";
 import {
   blackboxProbeIngressRule,
+  cloudflareTunnelIngressRule,
   dnsEgressRule,
   errorsEgress,
   flagsEgress,
@@ -27,6 +30,8 @@ import {
   prometheusIngressRule,
   tcp,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
+import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
+import { publicHostname, tailnetService } from "homelab/src/platform-model.ts";
 import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 
 /**
@@ -34,7 +39,7 @@ import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/version
  * and the root renders no Argo Application, so nothing deploys. Activating the
  * service is a reviewed change of its own: run `toolkit service activate orange`.
  */
-export const ORANGE_ACTIVE = false;
+export const ORANGE_ACTIVE = true;
 
 export const ORANGE_ENDPOINT = defineEndpoint({
   namespace: "orange",
@@ -73,51 +78,84 @@ export function createOrangeDeployment(chart: Chart) {
       automountServiceAccountToken: false,
       dns: { options: [{ name: "ndots", value: "2" }] },
     },
-    containers: () => ({
-      init: [
-        prismaMigrateInitContainer({
+    containers: () => {
+      const secretsItem = onePasswordSecret(
+        chart,
+        "orange-secrets-1p",
+        "orange",
+        { name: "orange-secrets" },
+      );
+      const orangeSecret = Secret.fromSecretName(
+        chart,
+        "orange-secret-ref",
+        secretsItem.name,
+      );
+      return {
+        init: [
+          prismaMigrateInitContainer({
+            image: firstPartyImageRecipe("orange"),
+            securityContext: restrictedContainer(1000),
+            dbEnv: database.env,
+          }),
+        ],
+        server: {
           image: firstPartyImageRecipe("orange"),
           securityContext: restrictedContainer(1000),
-          dbEnv: database.env,
-        }),
-      ],
-      server: {
-        image: firstPartyImageRecipe("orange"),
-        securityContext: restrictedContainer(1000),
-        resources: {
-          cpu: { request: Cpu.millis(25), limit: Cpu.millis(250) },
-          memory: { request: Size.mebibytes(64), limit: Size.mebibytes(256) },
+          resources: {
+            cpu: { request: Cpu.millis(25), limit: Cpu.millis(250) },
+            memory: { request: Size.mebibytes(64), limit: Size.mebibytes(256) },
+          },
+          envVariables: {
+            ...database.env,
+            ...bunServerEnv(ORANGE_ENDPOINT.port),
+            ORANGE_INTERNAL_PORT: EnvValue.fromValue(
+              String(ORANGE_INTERNAL_ENDPOINT.port),
+            ),
+            ORANGE_METRICS_PORT: EnvValue.fromValue(
+              String(ORANGE_METRICS_PORT),
+            ),
+            ORANGE_PUBLIC_ORIGIN: EnvValue.fromValue("https://orange.sjer.red"),
+            ORANGE_COOKIE_ENCRYPTION_KEY: EnvValue.fromSecretValue({
+              secret: orangeSecret,
+              key: "ORANGE_COOKIE_ENCRYPTION_KEY",
+            }),
+            ORANGE_SESSION_HMAC_KEY: EnvValue.fromSecretValue({
+              secret: orangeSecret,
+              key: "ORANGE_SESSION_HMAC_KEY",
+            }),
+            ORANGE_MACHINE_TOKEN: EnvValue.fromSecretValue({
+              secret: orangeSecret,
+              key: "ORANGE_MACHINE_TOKEN",
+            }),
+            ANALYTICS_INGEST_URL: EnvValue.fromValue(
+              ANALYTICS_INGEST_ENDPOINT.url,
+            ),
+            ANALYTICS_SITE_KEY: EnvValue.fromValue("orange"),
+            ANALYTICS_WRITE_TOKEN: EnvValue.fromValue(
+              analyticsCaptureDestination().projectToken,
+            ),
+            ENVIRONMENT: EnvValue.fromValue("production"),
+            ...flagsEnv({ deployment: "orange/prod" }),
+            ...telemetryEnv({ serviceName: "orange" }),
+            BUGSINK_DSN: EnvValue.fromValue(
+              `http://6a2c436f2c506818562018770a51fb47@${ERRORS_INGEST_ENDPOINT.host}:${String(ERRORS_INGEST_ENDPOINT.port)}/49`,
+            ),
+          },
         },
-        envVariables: {
-          ...database.env,
-          ...bunServerEnv(ORANGE_ENDPOINT.port),
-          ORANGE_INTERNAL_PORT: EnvValue.fromValue(
-            String(ORANGE_INTERNAL_ENDPOINT.port),
-          ),
-          ORANGE_METRICS_PORT: EnvValue.fromValue(String(ORANGE_METRICS_PORT)),
-          ORANGE_PUBLIC_ORIGIN: EnvValue.fromValue("https://orange.sjer.red"),
-          ENVIRONMENT: EnvValue.fromValue("production"),
-          ...flagsEnv({ deployment: "orange/prod" }),
-          ...telemetryEnv({ serviceName: "orange" }),
-          BUGSINK_DSN: EnvValue.fromValue(
-            `http://6a2c436f2c506818562018770a51fb47@${ERRORS_INGEST_ENDPOINT.host}:${String(ERRORS_INGEST_ENDPOINT.port)}/49`,
-          ),
-        },
-      },
-    }),
+      };
+    },
     serviceName: "orange",
+    cloudflare: {
+      id: "orange-cf-tunnel",
+      hostname: publicHostname("orange.sjer.red"),
+      probePath: "/readyz",
+    },
     tailscale: {
       probePath: "/readyz",
       hosts: [
         {
           id: "orange-ingress",
-          // Prepared service: activation declares "orange" in
-          // platform-model.json and replaces this with tailnetService("orange").
-          host: {
-            host: "orange",
-            namespace: "orange",
-            exposure: "ingress",
-          },
+          host: tailnetService("orange"),
         },
       ],
     },
@@ -126,6 +164,7 @@ export function createOrangeDeployment(chart: Chart) {
         name: "orange-app-netpol",
         selects: "app",
         ingress: [
+          cloudflareTunnelIngressRule([ORANGE_ENDPOINT.port]),
           {
             from: [nsPeer("tailscale")],
             ports: [tcp(ORANGE_ENDPOINT.port)],
@@ -148,6 +187,10 @@ export function createOrangeDeployment(chart: Chart) {
           flagsEgress(),
           otlpEgress(),
           errorsEgress(),
+          {
+            to: [ANALYTICS_INGEST_ENDPOINT.peer()],
+            ports: [ANALYTICS_INGEST_ENDPOINT.tcp()],
+          },
           {
             to: [
               {

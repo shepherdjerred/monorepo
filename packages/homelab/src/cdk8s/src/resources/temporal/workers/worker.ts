@@ -45,6 +45,7 @@ import { createTemporalMonarchWorker } from "./monarch-worker.ts";
 import {
   createBillingWorkerSecrets,
   createOperationsSecretVolumes,
+  createRepoWorkerServiceSecrets,
   createWebInsightsWorkerSecrets,
 } from "./worker-secrets.ts";
 import {
@@ -95,17 +96,8 @@ export function createTemporalWorkerDeployment(
     "temporal-flags-auth-secret",
     flagsAuthItem.name,
   );
-  const feedsAuthItem = onePasswordSecret(
-    chart,
-    "temporal-feeds-auth-1p",
-    "hs2u3hto2k2e77sdjceh6pkuru",
-    { name: "feeds-auth" },
-  );
-  const feedsAuthSecret = Secret.fromSecretName(
-    chart,
-    "temporal-feeds-auth-secret",
-    feedsAuthItem.name,
-  );
+  const { feedsAuthSecret, orangeAuthSecret } =
+    createRepoWorkerServiceSecrets(chart);
   const analyticsAuthItem = onePasswordSecret(
     chart,
     "temporal-analytics-internal-auth-1p",
@@ -394,6 +386,7 @@ export function createTemporalWorkerDeployment(
     secret,
     flagsAuthSecret,
     feedsAuthSecret,
+    orangeAuthSecret,
     analyticsAuthSecret,
     googleWebInsightsSecret,
     bingWebmasterSecret,

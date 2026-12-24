@@ -124,8 +124,9 @@ export const EARLY_SCHEDULES = schedulesInNamespace("prod", [
     catchupWindow: "5 minutes",
     workflowExecutionTimeout: "5 minutes",
     memo: "Every-5-minute @shepherdjerred/orange Hacker News front-page rank snapshot",
-    initialPauseNote:
+    retiredPauseNotes: [
       "Awaiting orange/prod activation, ORANGE_MACHINE_TOKEN, and compatible worker",
+    ],
   },
   {
     id: "flag-inventory-sync",

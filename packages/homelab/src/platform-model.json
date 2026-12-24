@@ -78,6 +78,11 @@
       "service": "errors-ingest"
     },
     {
+      "hostname": "orange.sjer.red",
+      "namespace": "orange",
+      "service": "orange"
+    },
+    {
       "hostname": "plex.sjer.red",
       "namespace": "media",
       "service": "media-plex-service"
@@ -399,6 +404,11 @@
     {
       "host": "minecraft-tsmc-livemap",
       "namespace": "minecraft-tsmc",
+      "exposure": "ingress"
+    },
+    {
+      "host": "orange",
+      "namespace": "orange",
       "exposure": "ingress"
     },
     {

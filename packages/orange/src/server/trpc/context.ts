@@ -4,6 +4,7 @@ import type {
   HnBehaviorConfig,
   ResolvedRuntimeSecrets,
 } from "@shepherdjerred/orange/config.ts";
+import type { OrangeServerAnalytics } from "@shepherdjerred/orange/server/analytics.ts";
 import {
   HnProxyError,
   type HnProxy,
@@ -28,6 +29,7 @@ export type HnTrpcDeps = {
   readonly proxy: HnProxy;
   readonly behavior: HnBehaviorConfig;
   readonly secrets: ResolvedRuntimeSecrets;
+  readonly analytics: OrangeServerAnalytics;
 };
 
 export type HnViewer = {

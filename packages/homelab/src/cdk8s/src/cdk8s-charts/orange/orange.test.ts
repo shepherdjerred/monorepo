@@ -63,11 +63,13 @@ test("an activated service renders its workload, internal service, and metrics m
   expect(kinds).toEqual(
     expect.arrayContaining([
       "Namespace",
+      "OnePasswordItem",
       "Deployment",
       "NetworkPolicy",
       "Service",
       "ServiceMonitor",
       "Ingress",
+      "TunnelBinding",
     ]),
   );
 
@@ -102,6 +104,12 @@ test("an activated service renders its workload, internal service, and metrics m
       { name: "ORANGE_INTERNAL_PORT", value: "7451" },
       { name: "ORANGE_METRICS_PORT", value: "9470" },
       { name: "ORANGE_PUBLIC_ORIGIN", value: "https://orange.sjer.red" },
+      { name: "ANALYTICS_SITE_KEY", value: "orange" },
+      expect.objectContaining({ name: "ORANGE_COOKIE_ENCRYPTION_KEY" }),
+      expect.objectContaining({ name: "ORANGE_SESSION_HMAC_KEY" }),
+      expect.objectContaining({ name: "ORANGE_MACHINE_TOKEN" }),
+      expect.objectContaining({ name: "ANALYTICS_INGEST_URL" }),
+      expect.objectContaining({ name: "ANALYTICS_WRITE_TOKEN" }),
     ]),
   );
 });
