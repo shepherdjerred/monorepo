@@ -11,6 +11,20 @@ import {
   runBazarrProviders,
 } from "./test-bazarr-providers.ts";
 
+const LIVE_ARGS = [
+  "--live",
+  "--browser-url",
+  "https://browser.example.test",
+  "--release",
+  "Show.S01E01",
+  "--series",
+  "Show",
+  "--season",
+  "1",
+  "--episode",
+  "1",
+];
+
 const createdScratchRoots = new Set<string>();
 
 afterEach(async () => {
@@ -36,36 +50,42 @@ function isPidAlive(pid: number): boolean {
 }
 
 describe("test-bazarr-providers", () => {
-  it("selects 120s offline, 300s --live, and honors --timeout-ms overrides", async () => {
+  it("selects 120s offline, 300s --live, and honors --timeout-ms overrides", () => {
     expect(DOCKER_PREFLIGHT_TIMEOUT_MS).toBe(5000);
-    const offline = await parseBazarrProviderArgs([]);
+    const offline = parseBazarrProviderArgs([]);
     expect(offline.timeoutMs).toBe(DEFAULT_OFFLINE_TIMEOUT_MS);
     expect(offline.timeoutMs).toBe(120_000);
 
-    const live = await parseBazarrProviderArgs(
-      [
-        "--live",
-        "--browser-url",
-        "http://127.0.0.1:9867",
-        "--browser-config",
-        "/tmp/unused-when-token-present.json",
-        "--release",
-        "Show.S01E01",
-        "--series",
-        "Show",
-        "--season",
-        "1",
-        "--episode",
-        "1",
-      ],
-      { PINCHTAB_TOKEN: "fixture-token" },
-    );
+    const live = parseBazarrProviderArgs(LIVE_ARGS, {
+      BROWSER_TOKEN_BAZARR: "fixture-token",
+    });
     expect(live.timeoutMs).toBe(DEFAULT_LIVE_TIMEOUT_MS);
     expect(live.timeoutMs).toBe(300_000);
 
-    const overridden = await parseBazarrProviderArgs(["--timeout-ms", "15000"]);
+    const overridden = parseBazarrProviderArgs(["--timeout-ms", "15000"]);
     expect(overridden.timeoutMs).toBe(15_000);
   });
+
+  it("passes the token to the container by environment only", () => {
+    const live = parseBazarrProviderArgs(LIVE_ARGS, {
+      BROWSER_TOKEN_BAZARR: "fixture-token",
+    });
+    expect(live.liveEnvironment).toEqual({
+      SUBHD_BROWSER_TOKEN: "fixture-token",
+      SUBHD_BROWSER_URL: "https://browser.example.test",
+      SUBHD_BROWSER_PROFILE: "subhd-smoke",
+    });
+    expect(live.liveArguments).not.toContain("fixture-token");
+  });
+
+  it.each([{}, { BROWSER_TOKEN_BAZARR: "" }])(
+    "refuses a live run without a token (%o)",
+    (env) => {
+      expect(() => parseBazarrProviderArgs(LIVE_ARGS, env)).toThrow(
+        /BROWSER_TOKEN_BAZARR/u,
+      );
+    },
+  );
 
   it("kills a wedged `docker info` preflight child and reports an actionable OrbStack/Docker socket message", async () => {
     const dir = await makeTempDir("bazarr-preflight-hang-");

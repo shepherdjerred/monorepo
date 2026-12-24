@@ -104,18 +104,24 @@ describe("Chinese subtitle integration", () => {
       container.volumeMounts.some((mount) => mount.mountPath === directory),
     ).toBe(false);
     expect(
-      container.env.find((env) => env.name === "SUBHD_PINCHTAB_TOKEN"),
+      container.env.find((env) => env.name === "SUBHD_BROWSER_TOKEN"),
     ).toEqual({
-      name: "SUBHD_PINCHTAB_TOKEN",
+      name: "SUBHD_BROWSER_TOKEN",
       valueFrom: {
-        secretKeyRef: { name: "bazarr-pinchtab-token", key: "PINCHTAB_TOKEN" },
+        secretKeyRef: {
+          name: "bazarr-browser-token",
+          key: "BROWSER_TOKEN_BAZARR",
+        },
       },
     });
     expect(
       bazarr.spec.template.metadata.annotations["checksum/subtitle-providers"],
     ).toMatch(/^[a-f0-9]{64}$/);
   });
+});
 
+// The Storm promotion still uses the PinchTab chart, so it stays covered.
+describe("PinchTab chart", () => {
   test("keeps the browser API ready while liveness recovers a stopped browser", () => {
     const synthesized = resources();
     const config = synthesized.flatMap((resource) => {

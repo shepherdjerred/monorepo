@@ -29,9 +29,13 @@ names in the enabled list.
 | Zimuku         | Simplified episode archives require both an exact episode and an explicit filename script marker. Other language/movie behavior retains upstream selection.                                                                                                |
 | Startup policy | Enables SubHD and ASSRT when its configured token is present. It creates Sonarr's `chinese` tag and maps it to Bazarr profile 2. All downloaded Chinese text passes the same strict script check. Existing scores and embedded-track policy are preserved. |
 
-`SUBHD_PINCHTAB_URL` and `SUBHD_PINCHTAB_PROFILE` supply browser bootstrap.
-`SUBHD_PINCHTAB_TOKEN` comes from the shared 1Password item mirrored into media.
+`SUBHD_BROWSER_URL` and `SUBHD_BROWSER_PROFILE` supply browser bootstrap.
+`SUBHD_BROWSER_TOKEN` is Bazarr's own token from the browser 1Password item.
 The token is never sent to SubHD or included in errors.
+
+When SubHD refuses a download, the provider error names the HTTP status and
+whether the site asked for its Turnstile check (`turnstileRequired`). The
+provider does not attempt the check.
 
 The provider participates in Bazarr's existing wanted-subtitle searches and
 upgrades. It creates or resumes its dedicated profile on demand; no session-time
@@ -76,21 +80,20 @@ checks; fixture success does not establish either.
 The repeatable live smoke command uses the same provider in that pinned image.
 It accepts an actual video's release basename and episode identity, runs at
 least twice with fresh provider objects, and prints only identity, matches,
-content size, and hash. It never writes subtitle files. Supply a local browser
-endpoint reachable from Docker and an existing PinchTab bootstrap config:
+content size, and hash. It never writes subtitle files. Supply a
+[browser service](../../../../../browser/README.md) address reachable from Docker,
+and its Bazarr token in the `BROWSER_TOKEN_BAZARR` environment credential:
 
 ```sh
 bun run --cwd packages/homelab/src/cdk8s test:bazarr:live \
   --browser-url "$SUBTITLE_SMOKE_BROWSER_URL" \
-  --browser-config "$PINCHTAB_CONFIG" \
   --series "$SUBTITLE_SMOKE_SERIES" --season "$SUBTITLE_SMOKE_SEASON" \
   --episode "$SUBTITLE_SMOKE_EPISODE" --release "$SUBTITLE_SMOKE_RELEASE"
 ```
 
-An existing `PINCHTAB_TOKEN` environment credential takes precedence over the
-config token, matching PinchTab's CLI. Neither is printed or saved by the runner.
+The runner neither prints nor saves the token.
 
-Use the dedicated `subtitle-provider-smoke` profile for this validation. Add
+It uses the dedicated `subhd-smoke` profile. Add
 `--restart-browser` to stop that test profile between runs and verify recovery.
 Interactive challenges and source failures make the command fail; a passing
 search alone does not count as a successful smoke test.

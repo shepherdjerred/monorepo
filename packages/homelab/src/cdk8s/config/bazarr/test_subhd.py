@@ -250,24 +250,11 @@ class ArchiveTests(unittest.TestCase):
 
 
 class BrowserTests(unittest.TestCase):
-    def test_cold_start_and_restart_use_returned_instance_identity(self) -> None:
-        for start_response in ({"instanceId": "new-instance"}, {"id": "new-instance"}):
-            with self.subTest(start_response=start_response):
-                provider = subhd.SubhdProvider()
-                replies = [
-                    [{"name": "subhd", "id": "profile"}],
-                    [],
-                    start_response,
-                    [{"id": "new-instance", "profileId": "profile", "status": "starting"}],
-                    [{"id": "new-instance", "profileId": "profile", "status": "running"}],
-                ]
-                with (
-                    patch.object(provider, "browser_request", side_effect=replies) as api,
-                    patch.object(subhd.time, "sleep"),
-                ):
-                    self.assertEqual(provider.browser_instance(), "new-instance")
-                starts = [call for call in api.call_args_list if call.args[:2] == ("POST", "/profiles/profile/start")]
-                self.assertEqual(len(starts), 1)
+    def test_session_uses_returned_identity_and_starts_once(self) -> None:
+        provider = subhd.SubhdProvider()
+        with patch.object(provider, "browser_request", return_value={"id": "sess_new"}) as api:
+            self.assertEqual(provider.browser_session(), "sess_new")
+        api.assert_called_once_with("POST", "/v1/profiles/subhd/start", {"headed": False, "extensions": True})
 
     def test_cdn_host_validation(self) -> None:
         self.assertEqual(subhd.validate_cdn_url("https://dl.subhd.me/a.srt"), "https://dl.subhd.me/a.srt")
@@ -291,20 +278,20 @@ class BrowserTests(unittest.TestCase):
         def api(method: str, path: str, body: dict[str, object] | None = None) -> object:
             nonlocal prepared
             calls.append((method, path, body))
-            if path == "/profiles":
-                return [{"name": "subhd", "id": "profile"}]
-            if path == "/instances":
-                return [{"profileId": "profile", "id": "instance", "status": "running"}]
-            if path.endswith("/tabs/open"):
+            if path == "/v1/profiles/subhd/start":
+                return {"id": "session"}
+            if path == "/v1/tabs/open":
+                assert body is not None
+                self.assertEqual(body["sessionId"], "session")
                 return {"tabId": "tab"}
-            if path.endswith("/evaluate"):
+            if path == "/v1/tabs/tab/evaluate":
                 assert body is not None
                 expression = body["expression"]
                 assert isinstance(expression, str)
-                if body.get("awaitPromise"):
-                    if "prepare-download" in expression:
-                        prepared = True
-                        return {"result": {"prepared": True}}
+                if "/api/sub/prepare-download" in expression:
+                    prepared = True
+                    return {"result": {"prepared": True}}
+                if "/api/sub/down" in expression:
                     return {"result": {"success": True, "url": "https://dl.subhd.me/a.srt"}}
                 return {
                     "result": {
@@ -320,32 +307,30 @@ class BrowserTests(unittest.TestCase):
 
         provider.browser_request = api
         self.assertEqual(provider.authorize_download(fixture_subtitle()), "https://dl.subhd.me/a.srt")
-        self.assertEqual(calls[-1][1], "/tabs/tab/close")
+        self.assertEqual(calls[-1][1], "/v1/tabs/tab/close")
         expression = next(
-            body["expression"]
-            for _, _, body in calls
-            if body and body.get("awaitPromise") and "prepare-download" not in body["expression"]
+            body["expression"] for _, _, body in calls if body and "/api/sub/down'" in str(body.get("expression"))
         )
         self.assertIn("fetch('/api/sub/down'", expression)
         self.assertFalse(any("cookie" in path for _, path, _ in calls))
 
     def test_challenge_never_calls_authorization_and_closes_tab(self) -> None:
         provider = subhd.SubhdProvider()
-        provider.browser_instance = lambda: "instance"
+        provider.browser_session = lambda: "session"
         calls = []
 
         def api(method: str, path: str, body: dict[str, object] | None = None) -> object:
             calls.append(path)
             if path.endswith("/tabs/open"):
                 return {"tabId": "tab"}
-            if body and body.get("awaitPromise"):
+            if body and "/api/sub/" in str(body.get("expression")):
                 self.fail("must not submit while challenge is present")
             return {"result": {"ready": "complete", "path": "/down/sid", "challenge": True}}
 
         provider.browser_request = api
         with patch.object(subhd.time, "sleep"), self.assertRaises(subhd.APIThrottled):
             provider.authorize_download(fixture_subtitle())
-        self.assertEqual(calls[-1], "/tabs/tab/close")
+        self.assertEqual(calls[-1], "/v1/tabs/tab/close")
 
     def test_browser_errors_do_not_leak_secret_or_response(self) -> None:
         provider = subhd.SubhdProvider()
@@ -354,7 +339,7 @@ class BrowserTests(unittest.TestCase):
             request=lambda *args, **kwargs: (_ for _ in ()).throw(HTTPError("credential=secret download-url=private"))
         )
         with patch.object(provider, "browser", browser), self.assertRaises(subhd.APIThrottled) as error:
-            provider.browser_request("GET", "/instances")
+            provider.browser_request("GET", "/v1/profiles")
         self.assertNotIn("secret", str(error.exception))
         self.assertNotIn("private", str(error.exception))
 

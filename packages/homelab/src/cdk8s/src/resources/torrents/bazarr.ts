@@ -26,10 +26,7 @@ import {
   BROWSER_ENDPOINT,
   PINCHTAB_ENDPOINT,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
-import {
-  BROWSER_VAULT_ITEM,
-  isBrowserActive,
-} from "@shepherdjerred/homelab/cdk8s/src/resources/browser/index.ts";
+import { BROWSER_VAULT_ITEM } from "@shepherdjerred/homelab/cdk8s/src/resources/browser/index.ts";
 
 const providerSource = await Bun.file(
   new URL("../../../config/bazarr/subhd.py", import.meta.url),
@@ -107,17 +104,12 @@ export function createBazarrDeployment(
         "bazarr-providers-volume",
         providerConfig,
       );
-      const tokenItem = onePasswordSecret(
+      const browserTokenItem = onePasswordSecret(
         chart,
-        "bazarr-pinchtab-1p",
-        "t2dgtdx47yd2gegad6zeelzylu",
-        { name: "bazarr-pinchtab-token" },
+        "bazarr-browser-1p",
+        BROWSER_VAULT_ITEM,
+        { name: "bazarr-browser-token" },
       );
-      const browserTokenItem = isBrowserActive()
-        ? onePasswordSecret(chart, "bazarr-browser-1p", BROWSER_VAULT_ITEM, {
-            name: "bazarr-browser-token",
-          })
-        : undefined;
       return {
         init: [
           {
@@ -150,30 +142,16 @@ export function createBazarrDeployment(
         ],
         envVariables: {
           TZ: EnvValue.fromValue(""),
-          SUBHD_PINCHTAB_URL: EnvValue.fromValue(PINCHTAB_ENDPOINT.url),
-          SUBHD_PINCHTAB_PROFILE: EnvValue.fromValue("subhd"),
-          SUBHD_PINCHTAB_TOKEN: EnvValue.fromSecretValue({
+          SUBHD_BROWSER_URL: EnvValue.fromValue(BROWSER_ENDPOINT.url),
+          SUBHD_BROWSER_PROFILE: EnvValue.fromValue("subhd"),
+          SUBHD_BROWSER_TOKEN: EnvValue.fromSecretValue({
             secret: Secret.fromSecretName(
               chart,
-              "bazarr-pinchtab-secret",
-              tokenItem.name,
+              "bazarr-browser-secret",
+              browserTokenItem.name,
             ),
-            key: "PINCHTAB_TOKEN",
+            key: "BROWSER_TOKEN_BAZARR",
           }),
-          ...(browserTokenItem === undefined
-            ? {}
-            : {
-                SUBHD_BROWSER_URL: EnvValue.fromValue(BROWSER_ENDPOINT.url),
-                SUBHD_BROWSER_PROFILE: EnvValue.fromValue("subhd"),
-                SUBHD_BROWSER_TOKEN: EnvValue.fromSecretValue({
-                  secret: Secret.fromSecretName(
-                    chart,
-                    "bazarr-browser-secret",
-                    browserTokenItem.name,
-                  ),
-                  key: "BROWSER_TOKEN_BAZARR",
-                }),
-              }),
         },
         volumeMounts: MOUNTED_PROVIDERS.map((provider) => ({
           path: `${PROVIDER_DIRECTORY}/${provider}`,
@@ -210,19 +188,17 @@ export function createBazarrDeployment(
         name: "bazarr-egress-netpol",
         selects: "app",
         egress: mediaAppEgress([
-          // SubHD's provider drives a PinchTab or first-party browser.
+          // SubHD's provider authorizes downloads in the browser service.
+          {
+            to: [BROWSER_ENDPOINT.namespacePeer()],
+            ports: [BROWSER_ENDPOINT.tcp()],
+          },
+          // Unused. It goes when the PinchTab chart stops admitting this pod:
+          // the fleet policy requires both sides of a rule.
           {
             to: [PINCHTAB_ENDPOINT.namespacePeer()],
             ports: [PINCHTAB_ENDPOINT.tcp()],
           },
-          ...(isBrowserActive()
-            ? [
-                {
-                  to: [BROWSER_ENDPOINT.namespacePeer()],
-                  ports: [BROWSER_ENDPOINT.tcp()],
-                },
-              ]
-            : []),
           // Bazarr signs in to Plex with OAuth and uses the server URL
           // plex.tv returns: the home WAN address's `plex.direct` name, which
           // hairpins back to Plex. The WAN address is dynamic, so the rule

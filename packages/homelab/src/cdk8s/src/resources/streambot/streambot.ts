@@ -33,10 +33,7 @@ import {
   ERRORS_INGEST_ENDPOINT,
   PINCHTAB_ENDPOINT,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
-import {
-  BROWSER_VAULT_ITEM,
-  isBrowserActive,
-} from "@shepherdjerred/homelab/cdk8s/src/resources/browser/index.ts";
+import { BROWSER_VAULT_ITEM } from "@shepherdjerred/homelab/cdk8s/src/resources/browser/index.ts";
 import {
   STREAMBOT_BUSY_INGRESS_POLICY,
   STREAMBOT_METRICS_SERVICE,
@@ -56,68 +53,47 @@ import {
 const STREAMBOT_UID = 1000;
 const STREAMBOT_GID = 1000;
 
+/** The sports resolver renders provider pages in the browser service. */
+function streambotBrowserBindings(chart: Chart) {
+  const item = onePasswordSecret(
+    chart,
+    "streambot-browser-1p",
+    BROWSER_VAULT_ITEM,
+    { name: "streambot-browser-token" },
+  );
+  return {
+    env: {
+      BROWSER_URL: EnvValue.fromValue(BROWSER_ENDPOINT.url),
+      BROWSER_TOKEN_STREAMBOT: EnvValue.fromSecretValue({
+        secret: Secret.fromSecretName(
+          chart,
+          "streambot-browser-token-secret",
+          item.name,
+        ),
+        key: "BROWSER_TOKEN_STREAMBOT",
+      }),
+    },
+    egress: [
+      {
+        to: [BROWSER_ENDPOINT.namespacePeer()],
+        ports: [BROWSER_ENDPOINT.tcp()],
+      },
+      // Unused. It goes when the PinchTab chart stops admitting this pod:
+      // the fleet policy requires both sides of a rule.
+      {
+        to: [PINCHTAB_ENDPOINT.namespacePeer()],
+        ports: [PINCHTAB_ENDPOINT.tcp()],
+      },
+    ],
+  };
+}
+
 /**
  * First-party streambot with optional authenticated web bootstrap. Media stays in Discord.
  *
  * Runs in the `media` namespace so it can read-only mount the existing movies/tv libraries
  * (RWO PVCs, same single node as Plex). yt-dlp + ffmpeg are baked into the image.
  */
-function streambotBrowserBindings(chart: Chart): {
-  readonly env: Record<string, EnvValue>;
-  readonly egress: readonly {
-    to: ReturnType<typeof PINCHTAB_ENDPOINT.namespacePeer>[];
-    ports: ReturnType<typeof PINCHTAB_ENDPOINT.tcp>[];
-  }[];
-} {
-  const pinchtabItem = onePasswordSecret(
-    chart,
-    "streambot-pinchtab-1p",
-    "t2dgtdx47yd2gegad6zeelzylu",
-    { name: "streambot-pinchtab-token" },
-  );
-  const pinchtabSecret = Secret.fromSecretName(
-    chart,
-    "streambot-pinchtab-token-secret",
-    pinchtabItem.name,
-  );
-  const env: Record<string, EnvValue> = {
-    PINCHTAB_BASE_URL: EnvValue.fromValue(PINCHTAB_ENDPOINT.url),
-    PINCHTAB_TOKEN: EnvValue.fromSecretValue({
-      secret: pinchtabSecret,
-      key: "PINCHTAB_TOKEN",
-    }),
-  };
-  const egress = [
-    {
-      to: [PINCHTAB_ENDPOINT.namespacePeer()],
-      ports: [PINCHTAB_ENDPOINT.tcp()],
-    },
-  ];
-  if (isBrowserActive()) {
-    const browserItem = onePasswordSecret(
-      chart,
-      "streambot-browser-1p",
-      BROWSER_VAULT_ITEM,
-      { name: "streambot-browser-token" },
-    );
-    const browserSecret = Secret.fromSecretName(
-      chart,
-      "streambot-browser-token-secret",
-      browserItem.name,
-    );
-    env["BROWSER_URL"] = EnvValue.fromValue(BROWSER_ENDPOINT.url);
-    env["BROWSER_TOKEN_STREAMBOT"] = EnvValue.fromSecretValue({
-      secret: browserSecret,
-      key: "BROWSER_TOKEN_STREAMBOT",
-    });
-    egress.push({
-      to: [BROWSER_ENDPOINT.namespacePeer()],
-      ports: [BROWSER_ENDPOINT.tcp()],
-    });
-  }
-  return { env, egress };
-}
-
 export function createStreambotDeployment(
   chart: Chart,
   claims: { movies: PersistentVolumeClaim; tv: PersistentVolumeClaim },
