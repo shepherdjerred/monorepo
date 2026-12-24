@@ -127,20 +127,27 @@ pub(super) async fn session_turns(
     respond(report.await)
 }
 
+/// On a trace that has more spans than the answer.
+const TRUNCATED_HEADER: &str = "x-truncated";
+
 pub(super) async fn trace(
     State(state): State<Arc<AdminState>>,
     Path(trace_id): Path<String>,
 ) -> Response {
     let report = async {
-        let spans = crate::db::traces::trace_spans(state.reports()?.pool(), &trace_id).await?;
+        let (spans, is_cut) =
+            crate::db::traces::trace_spans(state.reports()?.requests(), &trace_id).await?;
         if spans.is_empty() {
             return Err(GatewayError::NotFound(format!(
                 "trace '{trace_id}' is not archived"
             )));
         }
-        Ok(spans)
+        Ok((is_cut.then_some([(TRUNCATED_HEADER, "true")]), Json(spans)))
     };
-    respond(report.await)
+    match report.await {
+        Ok(spans) => spans.into_response(),
+        Err(err) => error_response(&err),
+    }
 }
 
 pub(super) async fn facets(

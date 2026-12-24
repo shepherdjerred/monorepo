@@ -298,7 +298,7 @@ noted. Except for `/traces`, these routes need PostgreSQL.
 | Route                               | Returns                                                                                                                |
 | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
 | `GET /traces`                       | Archived turns, newest first                                                                                           |
-| `GET /traces/{trace_id}`            | Every archived span of one trace, or 404                                                                               |
+| `GET /traces/{trace_id}`            | The first 1,000 archived spans of one trace, or 404                                                                    |
 | `GET /facets`                       | Counts per provider, host, billing mode, caller, model, status class and cost basis, for the same filters as `/traces` |
 | `GET /sessions`                     | Sessions with turns in the window. Totals cover those turns only                                                       |
 | `GET /sessions/{session_key}/turns` | A session's turns, oldest first, paged with `limit` and `offset`                                                       |
@@ -320,6 +320,10 @@ noted. Except for `/traces`, these routes need PostgreSQL.
   - A query is stopped after 30 seconds and answers `504` with the code `timed_out`.
     Ask for a shorter window or filter it; the same request would take as long again.
   - A query is also stopped, within a second, when its client leaves.
+  - `/traces/{trace_id}` and `/sessions/{session_key}/turns` read a single trace or
+    session through an index, so they use the connections of requests and do not wait for
+    reports. One runs at a time per replica. A lookup that waits 5 seconds for others
+    answers `503` like a report, and one that takes 2 seconds is stopped with `504`.
   - Two replicas, and twice that during a rollout, use at most 4 * (16 + 1) = 68 of
     PostgreSQL's 100 connections.
 - `/traces`, `/facets`, `/sessions` and grouped spend share these filters:
@@ -334,6 +338,8 @@ noted. Except for `/traces`, these routes need PostgreSQL.
   values stay selectable. `/traces` has no default window.
 - A full page of `/traces` or `/sessions` has an `x-next-cursor` header. Send its
   value back as `cursor`, with the same filters, for the next page.
+- `/traces/{trace_id}` has the header `x-truncated: true` when the trace has more than the
+  1,000 spans it returns.
 - A turn belongs to its session ID, else its launch ID, else its trace ID.
 - On `/sessions` the filters select turns, not whole sessions. A session is listed
   when at least one of its turns matches, and its totals cover only the turns that

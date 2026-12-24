@@ -1,6 +1,6 @@
 //! The trace index: what was archived, for whom, and what it cost.
 
-use crate::db::report_pool::report;
+use crate::db::report_pool::{lookup, report};
 use crate::db_usage::decode_col;
 use crate::types::turn_filter::Turn;
 use crate::types::{
@@ -67,20 +67,24 @@ const TRACE_COLUMNS: &str = "trace_id, span_id, parent_span_id, billing_mode, pr
 pub(crate) const UNPRICED_TRACE: &str = "(cost_basis = 'unknown' OR (cost_basis IS NULL \
     AND cost_usd = 0 AND (input_tokens > 0 OR output_tokens > 0)))";
 
-/// Every indexed span of one trace, oldest first.
+const MAX_SPANS: usize = 1000;
+
+/// The first 1,000 indexed spans of one trace, oldest first, and whether it has more.
 pub(crate) async fn trace_spans(
     pool: &PgPool,
     trace_id: &str,
-) -> Result<Vec<TraceArchiveRow>, GatewayError> {
+) -> Result<(Vec<TraceArchiveRow>, bool), GatewayError> {
     let sql = format!(
         "SELECT {TRACE_COLUMNS} FROM trace_archive_index WHERE trace_id = $1 \
-         ORDER BY started_at, span_id"
+         ORDER BY started_at, span_id LIMIT {}",
+        MAX_SPANS + 1
     );
-    let rows = report(pool, "trace_spans", async |conn| {
+    let rows = lookup(pool, "trace_spans", async |conn| {
         sqlx::query(&sql).bind(trace_id).fetch_all(conn).await
     })
     .await?;
-    rows.iter().map(row_to_trace).collect()
+    let spans: Result<_, _> = rows.iter().take(MAX_SPANS).map(row_to_trace).collect();
+    Ok((spans?, rows.len() > MAX_SPANS))
 }
 
 pub(crate) async fn query_traces_pg(

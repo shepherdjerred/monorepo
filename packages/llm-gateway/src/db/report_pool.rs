@@ -7,8 +7,9 @@ use super::map_sqlx_err;
 use crate::types::GatewayError;
 use sqlx::pool::PoolConnection;
 use sqlx::postgres::PgPoolOptions;
-use sqlx::{PgConnection, PgPool, Postgres};
+use sqlx::{Connection, PgConnection, PgPool, Postgres};
 use std::time::Duration;
+use tokio::sync::Semaphore;
 
 /// Reports of one replica that run at once. PostgreSQL has half a core, which one report fills.
 /// With two per replica, reports did not finish sooner, and requests waited up to two seconds.
@@ -19,6 +20,12 @@ const STATEMENT_TIMEOUT: &str = "30s";
 /// How often PostgreSQL looks for a closed connection while it works on a query.
 const DISCONNECT_CHECK: &str = "500ms";
 const QUERY_CANCELED: &str = "57014";
+
+/// Lookups of one replica that run at once. With two, 60 large ones sent together did not finish
+/// sooner, and requests waited up to a second.
+static LOOKUPS: Semaphore = Semaphore::const_new(1);
+const LOOKUP_WAIT: Duration = Duration::from_secs(5);
+const LOOKUP_STATEMENT_TIMEOUT: &str = "2s";
 
 /// A small pool to the database that `requests` serves.
 pub(crate) fn report_pool(requests: &PgPool) -> PgPool {
@@ -52,6 +59,45 @@ pub(crate) async fn report<T>(
         answered: false,
     };
     let outcome = run(&mut running.conn).await;
+    running.answered = true;
+    outcome.map_err(|err| report_error(name, err))
+}
+
+/// Read one session or trace on a connection of `requests`. Only for queries that an index bounds to
+/// it, so that they end long before their time limit.
+pub(crate) async fn lookup<T>(
+    requests: &PgPool,
+    name: &str,
+    run: impl AsyncFnOnce(&mut PgConnection) -> Result<T, sqlx::Error>,
+) -> Result<T, GatewayError> {
+    let _place = tokio::time::timeout(LOOKUP_WAIT, LOOKUPS.acquire())
+        .await
+        .map_err(|_| GatewayError::Busy(format!("{name}: other lookups are still running")))?
+        .map_err(|err| GatewayError::Storage(format!("{name}: {err}")))?;
+    let conn = requests
+        .acquire()
+        .await
+        .map_err(|err| map_sqlx_err(name, err))?;
+    let mut running = Running {
+        conn,
+        answered: false,
+    };
+    let outcome = async {
+        // The settings end with the transaction, because requests use this connection next.
+        let mut tx = running.conn.begin().await?;
+        sqlx::query(
+            "SELECT set_config('statement_timeout', $1, TRUE), \
+             set_config('client_connection_check_interval', $2, TRUE)",
+        )
+        .bind(LOOKUP_STATEMENT_TIMEOUT)
+        .bind(DISCONNECT_CHECK)
+        .execute(&mut *tx)
+        .await?;
+        let found = run(&mut tx).await?;
+        tx.commit().await?;
+        Ok(found)
+    }
+    .await;
     running.answered = true;
     outcome.map_err(|err| report_error(name, err))
 }
@@ -183,6 +229,40 @@ mod tests {
         };
         tokio::time::timeout(Duration::from_secs(5), all_stopped).await??;
         reports.close().await;
+        requests.pool().close().await;
+        Ok(schema.drop().await?)
+    }
+
+    #[tokio::test]
+    async fn postgres_lookups_have_a_short_limit_and_leave_requests_theirs() -> TestResult {
+        let schema = IsolatedSchema::create().await?;
+        let requests = schema.replica().await?;
+        let nap = async |seconds: f64| {
+            let query = sqlx::query("SELECT pg_sleep($1)").bind(seconds);
+            lookup(requests.pool(), "nap", async |conn| {
+                query.execute(conn).await
+            })
+            .await
+        };
+        // One runs at a time. The second waits until the first is stopped.
+        let started = std::time::Instant::now();
+        let stopped = tokio::join!(nap(20.0), nap(0.0));
+        let refused = stopped.0.err().ok_or("not stopped")?;
+        let status = error_response(&refused).status();
+        assert_eq!(status, StatusCode::GATEWAY_TIMEOUT);
+        stopped.1?;
+        assert!(started.elapsed() > Duration::from_millis(1900));
+
+        // A client that leaves gives its place back.
+        let left = tokio::time::timeout(Duration::from_millis(100), nap(20.0)).await;
+        assert!(left.is_err());
+        nap(0.0).await?;
+        for _ in 0..requests.pool().size() {
+            let limit: String = sqlx::query_scalar("SHOW statement_timeout")
+                .fetch_one(requests.pool())
+                .await?;
+            assert_eq!(limit, "0");
+        }
         requests.pool().close().await;
         Ok(schema.drop().await?)
     }
