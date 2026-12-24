@@ -23,9 +23,10 @@ traces resolve to a single caller automatically.
 | Subject identity     | Active OTel span or `x-llm-subject-kind` / `x-llm-subject-id` | Tempo spans (`llm.subject.*`) and `trace_archive_index`      |
 | Billing mode         | Automatic: `:7480` -> `api`, `:8080` -> `subscription`        | `spend_events`, `trace_archive_index`, Prometheus metrics    |
 
-1. Issue a dedicated virtual key in `https://hub.tailnet-1a49.ts.net/llm/policies`
-   with explicit `name`, `workload`, and `owner` fields (see
-   [Rotate LLM provider credentials](/how-to/rotate-provider-credentials/)).
+1. Declare the workload's key in
+   `packages/llm-policy/src/virtual-keys-desired-state.json`, with its limits and
+   the 1Password item that receives the secret. Run `toolkit llm keys plan` to
+   see the change, then `toolkit llm keys reconcile --only <name>` to create it.
 2. In `@shepherdjerred/llm-runtime` workloads using gateway mode, set all three
    environment variables (`packages/llm-runtime/src/credentials.ts`,
    `packages/llm-runtime/src/gateway.ts`):

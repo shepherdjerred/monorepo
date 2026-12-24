@@ -131,7 +131,7 @@ function readKeychainValue(
   });
 }
 
-async function serviceAccountToken(ctx: ResolutionContext): Promise<string> {
+export async function opServiceToken(ctx: ResolutionContext): Promise<string> {
   const ambient = Bun.env["OP_SERVICE_ACCOUNT_TOKEN"];
   if (ambient !== undefined && ambient.length > 0) {
     return ambient;
@@ -181,7 +181,7 @@ async function readFromOnePassword(
   ref: string,
   ctx: ResolutionContext,
 ): Promise<{ value: string; source: ReadSource }> {
-  const token = await serviceAccountToken(ctx);
+  const token = await opServiceToken(ctx);
   const result = await ctx.run(["op", "read", ref], {
     OP_SERVICE_ACCOUNT_TOKEN: token,
   });
@@ -451,7 +451,7 @@ function resolveReadLog(
   return live ? liveReadLog() : null;
 }
 
-async function resolutionContext(
+export async function resolutionContext(
   deps: CredentialDeps | undefined,
 ): Promise<ResolutionContext> {
   const configPath = deps?.configPath ?? defaultToolkitConfigPath();
