@@ -15,6 +15,7 @@ import {
   type PromotionEmailCodeReader,
 } from "./access/credential-input.ts";
 import { PromotionAuthentication } from "./access/authentication.ts";
+import { RedditComposerControls } from "./access/reddit-composer.ts";
 import { PromotionCaptchaSession } from "./access/captcha-session.ts";
 import { PromotionNewsControls } from "./publication/news-controls.ts";
 import type { BuiltByBitNativeBump } from "./publication/builtbybit-native-bump.ts";
@@ -22,7 +23,6 @@ import type { PromotionTarget } from "#shared/promotion/model.ts";
 import {
   isPromotionDisclosure,
   isPromotionSearchAction,
-  createMcserversFlairOpener,
   followPromotionLink,
   isPromotionEffectUrl,
 } from "./access/browser-controls.ts";
@@ -37,6 +37,7 @@ const ActionSchema = z
       "press",
       "scroll",
       "hover",
+      "focus",
     ]),
     ref: z
       .string()
@@ -196,7 +197,7 @@ export function createPromotionToolHandler(input: {
   let toolCalls = 0;
   const authentication = new PromotionAuthentication(input.browser);
   const captcha = new PromotionCaptchaSession();
-  const openMcserversFlair = createMcserversFlairOpener(input);
+  const composer = new RedditComposerControls(input);
   const news =
     input.news === undefined
       ? undefined
@@ -278,20 +279,16 @@ export function createPromotionToolHandler(input: {
       }
       throw new PromotionControlError(ref);
     }
-    await input.browser.preparePointer(ref).catch(() => {
-      throw new PromotionControlError(ref, "pointer_preflight_failed");
+    await input.browser.preparePointer(ref).catch((error: unknown) => {
+      throw new PromotionControlError(ref, "pointer_preflight_failed", error);
     });
   }
 
   async function action(body: z.infer<typeof ActionSchema>) {
     if (reply !== undefined)
-      return await redditReplyAction({
-        browser: input.browser,
-        journal: input.journal,
-        body,
-        reply,
-      });
-    if (await openMcserversFlair(body)) return { flairPickerActivated: true };
+      return await redditReplyAction({ ...input, body, reply });
+    const composed = await composer.action(body);
+    if (composed.handled) return composed.result;
     if (body.credential !== undefined) return await credentialAction(body);
     if (await isInspectionAction(body)) return await input.browser.action(body);
     if (news !== undefined && body.submit === true)
@@ -318,7 +315,7 @@ export function createPromotionToolHandler(input: {
     if (body.kind === "click" && body.ref !== undefined)
       await assertEnabledControl(body.ref);
     return (
-      ["scroll", "hover"].includes(body.kind) ||
+      ["scroll", "hover", "focus"].includes(body.kind) ||
       (await isPromotionSearchAction(input.browser, body)) ||
       (await isFlairDisclosure(body))
     );

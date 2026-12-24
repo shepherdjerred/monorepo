@@ -2,7 +2,6 @@ import { z } from "zod/v4";
 import {
   assertRedditReplyPlacement,
   isRedditFlairDisclosure,
-  hasFocusedRedditFlair,
   followCreatedRedditPost,
   listingDescriptionScript,
 } from "./access/browser-controls.ts";
@@ -21,6 +20,7 @@ import {
   captchaApplicationScript,
   captchaResponsePresent,
   captchaChallengePresent,
+  focusedControlScript,
 } from "./browser-scripts.ts";
 import {
   installChallengeCapture,
@@ -305,8 +305,7 @@ export class PromotionBrowser {
       ref,
     );
   }
-  readonly hasFocusedMcserversFlair = () =>
-    hasFocusedRedditFlair(this.target.id, (script) => this.evaluate(script));
+  readonly focusedControl = () => this.evaluate(focusedControlScript);
   /** Native hover may scroll/expose menus; it validates pointer access without forcing a click. */
   async preparePointer(ref: string): Promise<void> {
     await this.accessibleControl(ref);
