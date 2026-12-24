@@ -496,7 +496,13 @@
       ]
     },
     "//#script-coverage": {
-      "dependsOn": ["//#check-script-migrations"],
+      // The covered tests load these two packages through their built entry
+      // points, so an uncached build that finishes later fails them.
+      "dependsOn": [
+        "//#check-script-migrations",
+        "@shepherdjerred/llm-models#build",
+        "@shepherdjerred/oxlint-config#build"
+      ],
       "inputs": [
         "renovate.json",
         "vitest.config.ts",
