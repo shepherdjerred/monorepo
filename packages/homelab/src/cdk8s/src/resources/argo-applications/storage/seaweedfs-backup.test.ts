@@ -200,6 +200,12 @@ describe("SeaweedFS backup to Backblaze", () => {
     );
   });
 
+  test("buckets pull requests can write never reach Backblaze", () => {
+    expect(Object.keys(SEAWEEDFS_BACKUP_EXCLUDED_BUCKETS)).toEqual(
+      expect.arrayContaining(["ci-handoff", "test-engine"]),
+    );
+  });
+
   test("filer.backup copies /buckets except the excluded ones, with the Backblaze key", () => {
     const resources = synthesize();
     const deployment = resources.find(

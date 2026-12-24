@@ -610,10 +610,14 @@ The [Helm chart publication step](https://github.com/shepherdjerred/monorepo/blo
 installs that package's production closure with its own packages before writing
 release handoffs. This keeps the step's install filtered to its own work.
 
-The store has its own SeaweedFS identity, scoped to the `ci-handoff` bucket and
-nothing else. That is what lets `verify`, `playwright-e2e` and `resume-build`
-run on every pull request: they move build values between steps, so they need
-this credential, and it cannot touch a published site or the OpenTofu state.
+The store has its own SeaweedFS identity, scoped to the `ci-handoff` bucket plus
+write-only access to Test Engine's `test-engine/runs/` prefix. That is what lets
+`verify`, `playwright-e2e` and `resume-build` run on every pull request: they
+move build values between steps and upload test results, so they need this
+credential, and it cannot touch a published site or the OpenTofu state.
+A pull request can overwrite any object under `test-engine/runs/`, including
+another pipeline's. Nothing in the repository reads those objects, and the
+bucket is left out of the offsite backup.
 The scope is on the bucket rather than a prefix because the same bucket also
 holds `ci-artifact`'s `artifacts/` trees, and a prefix grant would break those
 while the handoff half kept working.
@@ -660,16 +664,16 @@ boundary for a long time while holding one value — the gateway's only identity
 carrying unscoped `Admin` over every bucket. Every step granted either pair
 could rewrite the OpenTofu state and every published site.
 
-SeaweedFS now has five identities that are genuinely distinct, each scoped in
-the gateway to the buckets its job touches:
+SeaweedFS now has five identities that are genuinely distinct, each scoped to
+the buckets its job touches:
 
-| Field                    | Reaches                                    |
-| ------------------------ | ------------------------------------------ |
-| `SEAWEEDFS_HANDOFF_*`    | `ci-handoff` only                          |
-| `SEAWEEDFS_SITES_*`      | published-site and release-archive buckets |
-| `SEAWEEDFS_TOFU_STATE_*` | `homelab-tofu-state` only                  |
-| `SEAWEEDFS_APPLE_SDKS_*` | `apple-sdks`, read-only                    |
-| `SEAWEEDFS_TOFU_ADMIN_*` | everything — see below                     |
+| Field                    | Reaches                                                   |
+| ------------------------ | --------------------------------------------------------- |
+| `SEAWEEDFS_HANDOFF_*`    | `ci-handoff`, and object writes under `test-engine/runs/` |
+| `SEAWEEDFS_SITES_*`      | published-site and release-archive buckets                |
+| `SEAWEEDFS_TOFU_STATE_*` | `homelab-tofu-state` only                                 |
+| `SEAWEEDFS_APPLE_SDKS_*` | `apple-sdks`, read-only                                   |
+| `SEAWEEDFS_TOFU_ADMIN_*` | everything — see below                                    |
 
 `SEAWEEDFS_TOFU_ADMIN_*` is deliberately unscoped: the `seaweedfs` OpenTofu
 stack manages the buckets themselves, and SeaweedFS requires unscoped `Admin`
@@ -682,7 +686,13 @@ The
 [Delivery boundary test](https://github.com/shepherdjerred/monorepo/blob/main/packages/woodpecker-config-extension/test/delivery-boundary.test.ts)
 fails if any step of the CI graph is given it.
 
-The scoping lives in the identities config the S3 gateway loads through
+The `test-engine` grant is a bucket policy in the
+[`seaweedfs` OpenTofu stack](https://github.com/shepherdjerred/monorepo/blob/main/packages/homelab-cdktn/src/stacks/seaweedfs.ts),
+so it is reviewed and tested like other infrastructure. SeaweedFS still applies
+each identity's own actions to anything the policy does not mention, so the
+bucket's other users keep their access.
+
+The rest of the scoping lives in the identities config the S3 gateway loads through
 `existingConfigSecret`, which exists only in a 1Password item. No repository
 check can see it, so the boundary is proved by probe — each identity must be
 **denied** a bucket belonging to another — and that denial is the acceptance
