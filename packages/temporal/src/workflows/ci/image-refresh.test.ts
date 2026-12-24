@@ -7,6 +7,7 @@ import { TASK_QUEUES } from "#shared/task-queues.ts";
 import { IMAGE_REFRESH_SCHEDULE } from "#schedules/ci/image-refresh-schedule.ts";
 import { CI_SCHEDULES } from "#schedules/ci/definition.ts";
 import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
+import beforePausedWaitHistory from "./fixtures/image-refresh-before-paused-wait.history.json" with { type: "json" };
 
 const IMAGE_REFRESH_WORKFLOWS = new URL("image-refresh.ts", import.meta.url)
   .pathname;
@@ -156,6 +157,16 @@ test.each(["superseded", "canceled"] as const)(
   },
   60_000,
 );
+
+// Delivery replays recent production runs before every worker release, so an
+// unguarded change here stops every Temporal worker deployment.
+test("replays a production run that failed on PAUSED before the wait existed", async () => {
+  await Worker.runReplayHistory(
+    { workflowBundle: await workflowBundleFor(IMAGE_REFRESH_WORKFLOWS) },
+    beforePausedWaitHistory,
+    "image-os-package-refresh-weekly-workflow-2026-12-24T01:42:30Z/service/9",
+  );
+}, 60_000);
 
 test("fleet waits out a policy rollout and recovers a transiently blocked service", async () => {
   const env = await TestWorkflowEnvironment.createTimeSkipping();

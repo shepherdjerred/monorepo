@@ -4,6 +4,7 @@ import {
   CancelledFailure,
   continueAsNew,
   executeChild,
+  patched,
   proxyActivities,
   sleep,
   upsertMemo,
@@ -14,7 +15,11 @@ import type { ImageRefreshCiActivities } from "#activities/maintenance/image-ref
 import type { ImageRefreshDeliveryActivities } from "#activities/delivery/image-refresh/client.ts";
 import type { ImageRefreshJobActivities } from "#activities/delivery/image-refresh/job.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
-import { MAX_DELIVERY_WAITS, refusedAs } from "./image-refresh-refusal.ts";
+import {
+  mayAwaitPolicy,
+  mayRepeatPaused,
+  refusedAs,
+} from "./image-refresh-refusal.ts";
 
 const sourceReads = proxyActivities<ImageRefreshCiActivities>({
   taskQueue: TASK_QUEUES.REPO_AUTOMATION,
@@ -177,8 +182,7 @@ async function createIntent(
     try {
       return await delivery.createImageRefreshIntent(request);
     } catch (error) {
-      if (!refusedAs(error, "PAUSED") || retries >= MAX_DELIVERY_WAITS)
-        throw error;
+      if (!mayRepeatPaused(error, retries)) throw error;
     }
     record("Waiting for Delivery to accept the selected image refresh source");
     await sleep("10 minutes");
@@ -204,10 +208,7 @@ async function newJob(
     );
   } catch (error) {
     // Delivery may roll out a policy newer than this source, so reselect it.
-    if (
-      refusedAs(error, "POLICY_MISMATCH") &&
-      policyWaits < MAX_DELIVERY_WAITS
-    ) {
+    if (mayAwaitPolicy(error, policyWaits)) {
       if (canceled())
         throw new CancelledFailure("Image refresh canceled before its intent");
       return await continueAsNew<typeof runImageRefreshServiceWorkflow>(
@@ -374,8 +375,7 @@ async function listServices(): Promise<string[]> {
     try {
       return await delivery.listImageRefreshServices(source.sourceRevision);
     } catch (error) {
-      if (!refusedAs(error, "POLICY_MISMATCH") || waits >= MAX_DELIVERY_WAITS)
-        throw error;
+      if (!mayAwaitPolicy(error, waits)) throw error;
       recordFleet("Waiting for Delivery to roll out the reviewed image policy");
       await sleep("10 minutes");
     }
@@ -403,13 +403,12 @@ export async function runImageRefreshWorkflow(): Promise<void> {
   if (active !== null)
     await refresh(active.serviceId, "Reconciling active service");
   const services = await listServices();
-  for (const serviceId of services) {
-    if (serviceId !== active?.serviceId) await refresh(serviceId, "Refreshing");
-  }
-  // A fleet runs for hours, so a Delivery rollout or a brief outage can block
-  // one service. Each gets one more intent, frozen from the current source.
-  for (const serviceId of services.filter((id) => blocked.has(id)))
-    await refresh(serviceId, "Retrying");
+  for (const serviceId of services.filter((id) => id !== active?.serviceId))
+    await refresh(serviceId, "Refreshing");
+  // A normal deployment or brief outage can block a service, so retry it once.
+  if (blocked.size > 0 && patched("image-refresh-blocked-retry-v1"))
+    for (const serviceId of services.filter((id) => blocked.has(id)))
+      await refresh(serviceId, "Retrying");
   if (blocked.size > 0)
     throw ApplicationFailure.nonRetryable(
       `Image refresh blocked for services: ${[...blocked].join(", ")}`,

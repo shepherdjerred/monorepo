@@ -1,0 +1,688 @@
+{
+  "events": [
+    {
+      "eventId": "1",
+      "eventTime": "2026-12-24T03:12:57.491704892Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_EXECUTION_STARTED",
+      "taskId": "189838398",
+      "workflowExecutionStartedEventAttributes": {
+        "workflowType": {
+          "name": "runImageRefreshServiceWorkflow"
+        },
+        "parentWorkflowNamespace": "prod",
+        "parentWorkflowNamespaceId": "279c9daa-cefb-4b5d-ad79-3edf9a51a120",
+        "parentWorkflowExecution": {
+          "workflowId": "image-os-package-refresh-weekly-workflow-2026-12-24T01:42:30Z",
+          "runId": "01a2a5b6-cc20-7323-92a1-8b81a769e087"
+        },
+        "parentInitiatedEventId": "120",
+        "taskQueue": {
+          "name": "monorepo-workflows",
+          "kind": "TASK_QUEUE_KIND_NORMAL"
+        },
+        "input": {
+          "payloads": [
+            {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg=="
+              },
+              "data": "ImV4cGVyaW1lbnRzIg=="
+            }
+          ]
+        },
+        "workflowRunTimeout": "0s",
+        "workflowTaskTimeout": "10s",
+        "originalExecutionRunId": "01a2a609-9c93-7abf-bfdc-4adfda2d78ae",
+        "firstExecutionRunId": "01a2a609-9c93-7abf-bfdc-4adfda2d78ae",
+        "attempt": 1,
+        "firstWorkflowTaskBackoff": "0s",
+        "header": {
+          "fields": {
+            "_tracer-data": {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg=="
+              },
+              "data": "eyJ0cmFjZXBhcmVudCI6IjAwLWVlODliOWUwZjg1Nzc3NjliMWU1ODNjMTdiMDk3NTk2LWZjOTM1YzVjZmQwOTFkOTctMDEifQ=="
+            }
+          }
+        },
+        "workflowId": "image-os-package-refresh-weekly-workflow-2026-12-24T01:42:30Z/service/9",
+        "rootWorkflowExecution": {
+          "workflowId": "image-os-package-refresh-weekly-workflow-2026-12-24T01:42:30Z",
+          "runId": "01a2a5b6-cc20-7323-92a1-8b81a769e087"
+        },
+        "inheritedAutoUpgradeInfo": {
+          "sourceDeploymentVersion": {
+            "buildId": "07c0ad2e659f0f1a5c0a0c42d18fb3e660ac675f",
+            "deploymentName": "monorepo-central-workflows"
+          },
+          "sourceDeploymentRevisionNumber": "487"
+        }
+      }
+    },
+    {
+      "eventId": "2",
+      "eventTime": "2026-12-24T03:12:57.541955063Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_SCHEDULED",
+      "taskId": "189838402",
+      "workflowTaskScheduledEventAttributes": {
+        "taskQueue": {
+          "name": "monorepo-workflows",
+          "kind": "TASK_QUEUE_KIND_NORMAL"
+        },
+        "startToCloseTimeout": "10s",
+        "attempt": 1
+      }
+    },
+    {
+      "eventId": "3",
+      "eventTime": "2026-12-24T03:12:57.555724840Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_STARTED",
+      "taskId": "189838405",
+      "workflowTaskStartedEventAttributes": {
+        "scheduledEventId": "2",
+        "identity": "7@temporal-delivery-wf-retained-07c0ad2e659f-96cf8cd84-vsrct",
+        "requestId": "e7d0561b-186a-4556-9dbe-623ebf37bb63",
+        "historySizeBytes": "802"
+      }
+    },
+    {
+      "eventId": "4",
+      "eventTime": "2026-12-24T03:12:57.608176064Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_COMPLETED",
+      "taskId": "189838409",
+      "workflowTaskCompletedEventAttributes": {
+        "scheduledEventId": "2",
+        "startedEventId": "3",
+        "identity": "7@temporal-delivery-wf-retained-07c0ad2e659f-96cf8cd84-vsrct",
+        "workerVersion": {
+          "buildId": "07c0ad2e659f0f1a5c0a0c42d18fb3e660ac675f"
+        },
+        "sdkMetadata": {
+          "coreUsedFlags": [3, 1, 2, 4],
+          "sdkName": "temporal-typescript",
+          "sdkVersion": "1.27.0"
+        },
+        "meteringMetadata": {},
+        "versioningBehavior": "VERSIONING_BEHAVIOR_AUTO_UPGRADE",
+        "workerDeploymentName": "monorepo-central-workflows",
+        "deploymentVersion": {
+          "buildId": "07c0ad2e659f0f1a5c0a0c42d18fb3e660ac675f",
+          "deploymentName": "monorepo-central-workflows"
+        }
+      }
+    },
+    {
+      "eventId": "5",
+      "eventTime": "2026-12-24T03:12:57.608244478Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_SCHEDULED",
+      "taskId": "189838410",
+      "userMetadata": {
+        "summary": {
+          "metadata": {
+            "encoding": "anNvbi9wbGFpbg=="
+          },
+          "data": "IlJ1biBnZXQgYWN0aXZlIGltYWdlIHJlZnJlc2ggaW50ZW50IGFjdGl2aXR5Ig=="
+        }
+      },
+      "activityTaskScheduledEventAttributes": {
+        "activityId": "1",
+        "activityType": {
+          "name": "getActiveImageRefreshIntent"
+        },
+        "taskQueue": {
+          "name": "delivery",
+          "kind": "TASK_QUEUE_KIND_NORMAL"
+        },
+        "header": {
+          "fields": {
+            "_tracer-data": {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg=="
+              },
+              "data": "eyJ0cmFjZXBhcmVudCI6IjAwLWVlODliOWUwZjg1Nzc3NjliMWU1ODNjMTdiMDk3NTk2LWUwYmQzOGRkYTVlOWU1YTktMDEifQ=="
+            }
+          }
+        },
+        "scheduleToCloseTimeout": "0s",
+        "scheduleToStartTimeout": "0s",
+        "startToCloseTimeout": "120s",
+        "heartbeatTimeout": "0s",
+        "workflowTaskCompletedEventId": "4",
+        "retryPolicy": {
+          "initialInterval": "10s",
+          "backoffCoefficient": 2,
+          "maximumInterval": "1000s",
+          "maximumAttempts": 3
+        }
+      }
+    },
+    {
+      "eventId": "6",
+      "eventTime": "2026-12-24T03:12:57.624324090Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_STARTED",
+      "taskId": "189838417",
+      "activityTaskStartedEventAttributes": {
+        "scheduledEventId": "5",
+        "identity": "7@temporal-delivery-worker-658fb9655f-grhv2",
+        "requestId": "949cc62d-ff37-425d-a2ec-7dd26527703b",
+        "attempt": 1,
+        "workerVersion": {
+          "buildId": "@temporalio/worker@1.27.0"
+        }
+      }
+    },
+    {
+      "eventId": "7",
+      "eventTime": "2026-12-24T03:12:57.639667410Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_COMPLETED",
+      "taskId": "189838418",
+      "activityTaskCompletedEventAttributes": {
+        "result": {
+          "payloads": [
+            {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg=="
+              },
+              "data": "bnVsbA=="
+            }
+          ]
+        },
+        "scheduledEventId": "5",
+        "startedEventId": "6",
+        "identity": "7@temporal-delivery-worker-658fb9655f-grhv2"
+      }
+    },
+    {
+      "eventId": "8",
+      "eventTime": "2026-12-24T03:12:57.639680545Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_SCHEDULED",
+      "taskId": "189838419",
+      "workflowTaskScheduledEventAttributes": {
+        "taskQueue": {
+          "name": "7@temporal-delivery-wf-retained-07c0ad2e659f-96cf8cd84-vsrct-a1bcc3c1a58c44739e2de9be29396372",
+          "kind": "TASK_QUEUE_KIND_STICKY",
+          "normalName": "monorepo-workflows"
+        },
+        "startToCloseTimeout": "10s",
+        "attempt": 1
+      }
+    },
+    {
+      "eventId": "9",
+      "eventTime": "2026-12-24T03:12:57.667965232Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_STARTED",
+      "taskId": "189838423",
+      "workflowTaskStartedEventAttributes": {
+        "scheduledEventId": "8",
+        "identity": "7@temporal-delivery-wf-retained-07c0ad2e659f-96cf8cd84-vsrct",
+        "requestId": "f1b58e53-b5ff-4d4d-afc6-8a7621bd4fcc",
+        "historySizeBytes": "1931"
+      }
+    },
+    {
+      "eventId": "10",
+      "eventTime": "2026-12-24T03:12:57.701161141Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_COMPLETED",
+      "taskId": "189838427",
+      "workflowTaskCompletedEventAttributes": {
+        "scheduledEventId": "8",
+        "startedEventId": "9",
+        "identity": "7@temporal-delivery-wf-retained-07c0ad2e659f-96cf8cd84-vsrct",
+        "workerVersion": {
+          "buildId": "07c0ad2e659f0f1a5c0a0c42d18fb3e660ac675f"
+        },
+        "sdkMetadata": {},
+        "meteringMetadata": {},
+        "versioningBehavior": "VERSIONING_BEHAVIOR_AUTO_UPGRADE",
+        "workerDeploymentName": "monorepo-central-workflows",
+        "deploymentVersion": {
+          "buildId": "07c0ad2e659f0f1a5c0a0c42d18fb3e660ac675f",
+          "deploymentName": "monorepo-central-workflows"
+        }
+      }
+    },
+    {
+      "eventId": "11",
+      "eventTime": "2026-12-24T03:12:57.701219299Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_SCHEDULED",
+      "taskId": "189838428",
+      "userMetadata": {
+        "summary": {
+          "metadata": {
+            "encoding": "anNvbi9wbGFpbg=="
+          },
+          "data": "IlJ1biBpbWFnZSByZWZyZXNoIHJlYWRpbmVzcyBhY3Rpdml0eSI="
+        }
+      },
+      "activityTaskScheduledEventAttributes": {
+        "activityId": "2",
+        "activityType": {
+          "name": "imageRefreshReadiness"
+        },
+        "taskQueue": {
+          "name": "delivery",
+          "kind": "TASK_QUEUE_KIND_NORMAL"
+        },
+        "header": {
+          "fields": {
+            "_tracer-data": {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg=="
+              },
+              "data": "eyJ0cmFjZXBhcmVudCI6IjAwLWVlODliOWUwZjg1Nzc3NjliMWU1ODNjMTdiMDk3NTk2LTFiZmQ1YzkyNzgzMzBiMGYtMDEifQ=="
+            }
+          }
+        },
+        "scheduleToCloseTimeout": "0s",
+        "scheduleToStartTimeout": "0s",
+        "startToCloseTimeout": "120s",
+        "heartbeatTimeout": "0s",
+        "workflowTaskCompletedEventId": "10",
+        "retryPolicy": {
+          "initialInterval": "10s",
+          "backoffCoefficient": 2,
+          "maximumInterval": "1000s",
+          "maximumAttempts": 3
+        }
+      }
+    },
+    {
+      "eventId": "12",
+      "eventTime": "2026-12-24T03:12:57.716109156Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_STARTED",
+      "taskId": "189838434",
+      "activityTaskStartedEventAttributes": {
+        "scheduledEventId": "11",
+        "identity": "7@temporal-delivery-worker-658fb9655f-grhv2",
+        "requestId": "879b9522-5fed-467e-9549-80cc509c5784",
+        "attempt": 1,
+        "workerVersion": {
+          "buildId": "@temporalio/worker@1.27.0"
+        }
+      }
+    },
+    {
+      "eventId": "13",
+      "eventTime": "2026-12-24T03:12:57.726131151Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_COMPLETED",
+      "taskId": "189838435",
+      "activityTaskCompletedEventAttributes": {
+        "result": {
+          "payloads": [
+            {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg=="
+              },
+              "data": "eyJyZWFkeSI6dHJ1ZSwic291cmNlUG9saWN5IjoidmVyaWZpZWQtYW5jZXN0b3IifQ=="
+            }
+          ]
+        },
+        "scheduledEventId": "11",
+        "startedEventId": "12",
+        "identity": "7@temporal-delivery-worker-658fb9655f-grhv2"
+      }
+    },
+    {
+      "eventId": "14",
+      "eventTime": "2026-12-24T03:12:57.726143683Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_SCHEDULED",
+      "taskId": "189838436",
+      "workflowTaskScheduledEventAttributes": {
+        "taskQueue": {
+          "name": "7@temporal-delivery-wf-retained-07c0ad2e659f-96cf8cd84-vsrct-a1bcc3c1a58c44739e2de9be29396372",
+          "kind": "TASK_QUEUE_KIND_STICKY",
+          "normalName": "monorepo-workflows"
+        },
+        "startToCloseTimeout": "10s",
+        "attempt": 1
+      }
+    },
+    {
+      "eventId": "15",
+      "eventTime": "2026-12-24T03:12:57.737982871Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_STARTED",
+      "taskId": "189838440",
+      "workflowTaskStartedEventAttributes": {
+        "scheduledEventId": "14",
+        "identity": "7@temporal-delivery-wf-retained-07c0ad2e659f-96cf8cd84-vsrct",
+        "requestId": "b3574d22-6fb0-4e18-b0bf-2eb6e4f0a8d6",
+        "historySizeBytes": "3058"
+      }
+    },
+    {
+      "eventId": "16",
+      "eventTime": "2026-12-24T03:12:57.752537188Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_COMPLETED",
+      "taskId": "189838444",
+      "workflowTaskCompletedEventAttributes": {
+        "scheduledEventId": "14",
+        "startedEventId": "15",
+        "identity": "7@temporal-delivery-wf-retained-07c0ad2e659f-96cf8cd84-vsrct",
+        "workerVersion": {
+          "buildId": "07c0ad2e659f0f1a5c0a0c42d18fb3e660ac675f"
+        },
+        "sdkMetadata": {},
+        "meteringMetadata": {},
+        "versioningBehavior": "VERSIONING_BEHAVIOR_AUTO_UPGRADE",
+        "workerDeploymentName": "monorepo-central-workflows",
+        "deploymentVersion": {
+          "buildId": "07c0ad2e659f0f1a5c0a0c42d18fb3e660ac675f",
+          "deploymentName": "monorepo-central-workflows"
+        }
+      }
+    },
+    {
+      "eventId": "17",
+      "eventTime": "2026-12-24T03:12:57.752645628Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_SCHEDULED",
+      "taskId": "189838445",
+      "userMetadata": {
+        "summary": {
+          "metadata": {
+            "encoding": "anNvbi9wbGFpbg=="
+          },
+          "data": "IlJ1biBzZWxlY3QgaW1hZ2UgcmVmcmVzaCBzb3VyY2UgYWN0aXZpdHki"
+        }
+      },
+      "activityTaskScheduledEventAttributes": {
+        "activityId": "3",
+        "activityType": {
+          "name": "selectImageRefreshSource"
+        },
+        "taskQueue": {
+          "name": "repo-automation",
+          "kind": "TASK_QUEUE_KIND_NORMAL"
+        },
+        "header": {
+          "fields": {
+            "_tracer-data": {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg=="
+              },
+              "data": "eyJ0cmFjZXBhcmVudCI6IjAwLWVlODliOWUwZjg1Nzc3NjliMWU1ODNjMTdiMDk3NTk2LWM2ZGNmMGE2NDM3OTJjM2YtMDEifQ=="
+            }
+          }
+        },
+        "input": {
+          "payloads": [
+            {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg=="
+              },
+              "data": "InZlcmlmaWVkLWFuY2VzdG9yIg=="
+            }
+          ]
+        },
+        "scheduleToCloseTimeout": "0s",
+        "scheduleToStartTimeout": "0s",
+        "startToCloseTimeout": "120s",
+        "heartbeatTimeout": "0s",
+        "workflowTaskCompletedEventId": "16",
+        "retryPolicy": {
+          "initialInterval": "10s",
+          "backoffCoefficient": 2,
+          "maximumInterval": "1000s",
+          "maximumAttempts": 3
+        }
+      }
+    },
+    {
+      "eventId": "18",
+      "eventTime": "2026-12-24T03:12:57.768845683Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_STARTED",
+      "taskId": "189838451",
+      "activityTaskStartedEventAttributes": {
+        "scheduledEventId": "17",
+        "identity": "7@temporal-temporal-repo-worker-78f5b4966c-7k2fb",
+        "requestId": "efe8c777-d879-4af5-b9ba-b4b31fb82870",
+        "attempt": 1,
+        "workerVersion": {
+          "buildId": "@temporalio/worker@1.27.0"
+        }
+      }
+    },
+    {
+      "eventId": "19",
+      "eventTime": "2026-12-24T03:12:58.409246148Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_COMPLETED",
+      "taskId": "189838452",
+      "activityTaskCompletedEventAttributes": {
+        "result": {
+          "payloads": [
+            {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg=="
+              },
+              "data": "eyJzb3VyY2VSZXZpc2lvbiI6IjUwZWY4NTY0MTVkYTMzN2IyYjU0OTI0MWE0ZDIzOGNlZDM2ZmNiN2QiLCJzb3VyY2VDaVVybCI6Imh0dHBzOi8vd29vZHBlY2tlci5zamVyLnJlZC9yZXBvcy8xL3BpcGVsaW5lLzMwMzE3In0="
+            }
+          ]
+        },
+        "scheduledEventId": "17",
+        "startedEventId": "18",
+        "identity": "7@temporal-temporal-repo-worker-78f5b4966c-7k2fb"
+      }
+    },
+    {
+      "eventId": "20",
+      "eventTime": "2026-12-24T03:12:58.409259728Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_SCHEDULED",
+      "taskId": "189838453",
+      "workflowTaskScheduledEventAttributes": {
+        "taskQueue": {
+          "name": "7@temporal-delivery-wf-retained-07c0ad2e659f-96cf8cd84-vsrct-a1bcc3c1a58c44739e2de9be29396372",
+          "kind": "TASK_QUEUE_KIND_STICKY",
+          "normalName": "monorepo-workflows"
+        },
+        "startToCloseTimeout": "10s",
+        "attempt": 1
+      }
+    },
+    {
+      "eventId": "21",
+      "eventTime": "2026-12-24T03:12:58.421875170Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_STARTED",
+      "taskId": "189838457",
+      "workflowTaskStartedEventAttributes": {
+        "scheduledEventId": "20",
+        "identity": "7@temporal-delivery-wf-retained-07c0ad2e659f-96cf8cd84-vsrct",
+        "requestId": "f6182c74-d1a9-48a2-8b95-62b298d89a2b",
+        "historySizeBytes": "4340"
+      }
+    },
+    {
+      "eventId": "22",
+      "eventTime": "2026-12-24T03:12:58.437020164Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_COMPLETED",
+      "taskId": "189838461",
+      "workflowTaskCompletedEventAttributes": {
+        "scheduledEventId": "20",
+        "startedEventId": "21",
+        "identity": "7@temporal-delivery-wf-retained-07c0ad2e659f-96cf8cd84-vsrct",
+        "workerVersion": {
+          "buildId": "07c0ad2e659f0f1a5c0a0c42d18fb3e660ac675f"
+        },
+        "sdkMetadata": {},
+        "meteringMetadata": {},
+        "versioningBehavior": "VERSIONING_BEHAVIOR_AUTO_UPGRADE",
+        "workerDeploymentName": "monorepo-central-workflows",
+        "deploymentVersion": {
+          "buildId": "07c0ad2e659f0f1a5c0a0c42d18fb3e660ac675f",
+          "deploymentName": "monorepo-central-workflows"
+        }
+      }
+    },
+    {
+      "eventId": "23",
+      "eventTime": "2026-12-24T03:12:58.437079701Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_SCHEDULED",
+      "taskId": "189838462",
+      "userMetadata": {
+        "summary": {
+          "metadata": {
+            "encoding": "anNvbi9wbGFpbg=="
+          },
+          "data": "IlJ1biBjcmVhdGUgaW1hZ2UgcmVmcmVzaCBpbnRlbnQgYWN0aXZpdHki"
+        }
+      },
+      "activityTaskScheduledEventAttributes": {
+        "activityId": "4",
+        "activityType": {
+          "name": "createImageRefreshIntent"
+        },
+        "taskQueue": {
+          "name": "delivery",
+          "kind": "TASK_QUEUE_KIND_NORMAL"
+        },
+        "header": {
+          "fields": {
+            "_tracer-data": {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg=="
+              },
+              "data": "eyJ0cmFjZXBhcmVudCI6IjAwLWVlODliOWUwZjg1Nzc3NjliMWU1ODNjMTdiMDk3NTk2LWFhYTk4NWU2OWI3M2Q4YzgtMDEifQ=="
+            }
+          }
+        },
+        "input": {
+          "payloads": [
+            {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg=="
+              },
+              "data": "eyJyZXF1ZXN0SWQiOiJmNjVhYjFlYS1lY2U5LTQ4YzQtYjMwZi0zOTQ2ZjYzMGYxZWUiLCJzZXJ2aWNlSWQiOiJleHBlcmltZW50cyIsInNvdXJjZVJldmlzaW9uIjoiNTBlZjg1NjQxNWRhMzM3YjJiNTQ5MjQxYTRkMjM4Y2VkMzZmY2I3ZCIsInNvdXJjZUNpVXJsIjoiaHR0cHM6Ly93b29kcGVja2VyLnNqZXIucmVkL3JlcG9zLzEvcGlwZWxpbmUvMzAzMTcifQ=="
+            }
+          ]
+        },
+        "scheduleToCloseTimeout": "0s",
+        "scheduleToStartTimeout": "0s",
+        "startToCloseTimeout": "120s",
+        "heartbeatTimeout": "0s",
+        "workflowTaskCompletedEventId": "22",
+        "retryPolicy": {
+          "initialInterval": "10s",
+          "backoffCoefficient": 2,
+          "maximumInterval": "1000s",
+          "maximumAttempts": 3
+        }
+      }
+    },
+    {
+      "eventId": "24",
+      "eventTime": "2026-12-24T03:12:58.447745204Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_STARTED",
+      "taskId": "189838468",
+      "activityTaskStartedEventAttributes": {
+        "scheduledEventId": "23",
+        "identity": "7@temporal-delivery-worker-658fb9655f-grhv2",
+        "requestId": "62367ce9-3b05-4d99-a7c4-bd5c06a024b8",
+        "attempt": 1,
+        "workerVersion": {
+          "buildId": "@temporalio/worker@1.27.0"
+        }
+      }
+    },
+    {
+      "eventId": "25",
+      "eventTime": "2026-12-24T03:12:59.313123007Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_FAILED",
+      "taskId": "189838469",
+      "activityTaskFailedEventAttributes": {
+        "failure": {
+          "message": "Delivery API image-refresh/intents returned HTTP 503 PAUSED: Running image policy differs from reviewed source: packages/ops-model/catalog-document.json (request 91bbea24-912f-4b23-affd-a447ebf54e3d)",
+          "source": "TypeScriptSDK",
+          "stackTrace": "ApplicationFailure: Delivery API image-refresh/intents returned HTTP 503 PAUSED: Running image policy differs from reviewed source: packages/ops-model/catalog-document.json (request 91bbea24-912f-4b23-affd-a447ebf54e3d)\n    at nonRetryable (/app/node_modules/.bun/@temporalio+common@1.27.0+2753bd1384ff1c95/node_modules/@temporalio/common/lib/failure.js:208:20)\n    at failedResponse (/app/packages/temporal/src/lib/delivery/client.ts:84:26)\n    at async deliveryRequest (/app/packages/temporal/src/lib/delivery/client.ts:122:33)\n    at async createImageRefreshIntent (/app/packages/temporal/src/activities/delivery/image-refresh/client.ts:81:26)\n    at async wrapWithSpan (/app/node_modules/.bun/@temporalio+interceptors-opentelemetry-v2@1.27.0+d0f1849877287fb4/node_modules/@temporalio/interceptors-opentelemetry-v2/lib/instrumentation.js:121:27)\n    at async <anonymous> (/app/node_modules/.bun/@temporalio+interceptors-opentelemetry-v2@1.27.0+d0f1849877287fb4/node_modules/@temporalio/interceptors-opentelemetry-v2/lib/instrumentation.js:164:90)\n    at async instrument (/app/node_modules/.bun/@temporalio+interceptors-opentelemetry-v2@1.27.0+d0f1849877287fb4/node_modules/@temporalio/interceptors-opentelemetry-v2/lib/instrumentation.js:164:29)\n    at async execute (/app/node_modules/.bun/@temporalio+interceptors-opentelemetry-v2@1.27.0+d0f1849877287fb4/node_modules/@temporalio/interceptors-opentelemetry-v2/lib/worker/index.js:61:44)\n    at async <anonymous> (/app/packages/temporal/src/observability/activity-errors.ts:104:20)\n    at async reportActivityFailure (/app/packages/temporal/src/observability/activity-errors.ts:102:32)\n    at async execute (/app/packages/temporal/src/observability/activity-errors.ts:77:22)\n    at async execute (/app/packages/temporal/src/observability/watchdog/slot-watchdog.ts:164:28)",
+          "applicationFailureInfo": {
+            "type": "DeliveryApi:PAUSED",
+            "nonRetryable": true
+          }
+        },
+        "scheduledEventId": "23",
+        "startedEventId": "24",
+        "identity": "7@temporal-delivery-worker-658fb9655f-grhv2",
+        "retryState": "RETRY_STATE_NON_RETRYABLE_FAILURE"
+      }
+    },
+    {
+      "eventId": "26",
+      "eventTime": "2026-12-24T03:12:59.313135308Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_SCHEDULED",
+      "taskId": "189838470",
+      "workflowTaskScheduledEventAttributes": {
+        "taskQueue": {
+          "name": "7@temporal-delivery-wf-retained-07c0ad2e659f-96cf8cd84-vsrct-a1bcc3c1a58c44739e2de9be29396372",
+          "kind": "TASK_QUEUE_KIND_STICKY",
+          "normalName": "monorepo-workflows"
+        },
+        "startToCloseTimeout": "10s",
+        "attempt": 1
+      }
+    },
+    {
+      "eventId": "27",
+      "eventTime": "2026-12-24T03:12:59.338531096Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_STARTED",
+      "taskId": "189838474",
+      "workflowTaskStartedEventAttributes": {
+        "scheduledEventId": "26",
+        "identity": "7@temporal-delivery-wf-retained-07c0ad2e659f-96cf8cd84-vsrct",
+        "requestId": "acc41714-1fa0-475b-bf56-4213cc333602",
+        "historySizeBytes": "7708"
+      }
+    },
+    {
+      "eventId": "28",
+      "eventTime": "2026-12-24T03:12:59.385138237Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_COMPLETED",
+      "taskId": "189838478",
+      "workflowTaskCompletedEventAttributes": {
+        "scheduledEventId": "26",
+        "startedEventId": "27",
+        "identity": "7@temporal-delivery-wf-retained-07c0ad2e659f-96cf8cd84-vsrct",
+        "workerVersion": {
+          "buildId": "07c0ad2e659f0f1a5c0a0c42d18fb3e660ac675f"
+        },
+        "sdkMetadata": {},
+        "meteringMetadata": {},
+        "versioningBehavior": "VERSIONING_BEHAVIOR_AUTO_UPGRADE",
+        "workerDeploymentName": "monorepo-central-workflows",
+        "deploymentVersion": {
+          "buildId": "07c0ad2e659f0f1a5c0a0c42d18fb3e660ac675f",
+          "deploymentName": "monorepo-central-workflows"
+        }
+      }
+    },
+    {
+      "eventId": "29",
+      "eventTime": "2026-12-24T03:12:59.385177613Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_EXECUTION_FAILED",
+      "taskId": "189838479",
+      "workflowExecutionFailedEventAttributes": {
+        "failure": {
+          "message": "Activity task failed",
+          "cause": {
+            "message": "Delivery API image-refresh/intents returned HTTP 503 PAUSED: Running image policy differs from reviewed source: packages/ops-model/catalog-document.json (request 91bbea24-912f-4b23-affd-a447ebf54e3d)",
+            "source": "TypeScriptSDK",
+            "stackTrace": "ApplicationFailure: Delivery API image-refresh/intents returned HTTP 503 PAUSED: Running image policy differs from reviewed source: packages/ops-model/catalog-document.json (request 91bbea24-912f-4b23-affd-a447ebf54e3d)\n    at nonRetryable (/app/node_modules/.bun/@temporalio+common@1.27.0+2753bd1384ff1c95/node_modules/@temporalio/common/lib/failure.js:208:20)\n    at failedResponse (/app/packages/temporal/src/lib/delivery/client.ts:84:26)\n    at async deliveryRequest (/app/packages/temporal/src/lib/delivery/client.ts:122:33)\n    at async createImageRefreshIntent (/app/packages/temporal/src/activities/delivery/image-refresh/client.ts:81:26)\n    at async wrapWithSpan (/app/node_modules/.bun/@temporalio+interceptors-opentelemetry-v2@1.27.0+d0f1849877287fb4/node_modules/@temporalio/interceptors-opentelemetry-v2/lib/instrumentation.js:121:27)\n    at async <anonymous> (/app/node_modules/.bun/@temporalio+interceptors-opentelemetry-v2@1.27.0+d0f1849877287fb4/node_modules/@temporalio/interceptors-opentelemetry-v2/lib/instrumentation.js:164:90)\n    at async instrument (/app/node_modules/.bun/@temporalio+interceptors-opentelemetry-v2@1.27.0+d0f1849877287fb4/node_modules/@temporalio/interceptors-opentelemetry-v2/lib/instrumentation.js:164:29)\n    at async execute (/app/node_modules/.bun/@temporalio+interceptors-opentelemetry-v2@1.27.0+d0f1849877287fb4/node_modules/@temporalio/interceptors-opentelemetry-v2/lib/worker/index.js:61:44)\n    at async <anonymous> (/app/packages/temporal/src/observability/activity-errors.ts:104:20)\n    at async reportActivityFailure (/app/packages/temporal/src/observability/activity-errors.ts:102:32)\n    at async execute (/app/packages/temporal/src/observability/activity-errors.ts:77:22)\n    at async execute (/app/packages/temporal/src/observability/watchdog/slot-watchdog.ts:164:28)",
+            "applicationFailureInfo": {
+              "type": "DeliveryApi:PAUSED",
+              "nonRetryable": true
+            }
+          },
+          "activityFailureInfo": {
+            "scheduledEventId": "23",
+            "startedEventId": "24",
+            "identity": "7@temporal-delivery-worker-658fb9655f-grhv2",
+            "activityType": {
+              "name": "createImageRefreshIntent"
+            },
+            "activityId": "4",
+            "retryState": "RETRY_STATE_NON_RETRYABLE_FAILURE"
+          }
+        },
+        "retryState": "RETRY_STATE_RETRY_POLICY_NOT_SET",
+        "workflowTaskCompletedEventId": "28"
+      }
+    }
+  ]
+}
