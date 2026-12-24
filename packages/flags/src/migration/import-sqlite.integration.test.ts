@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
 import type { FlagValue } from "@shepherdjerred/feature-flags/evaluate.ts";
-import { createFlagsPrismaClient } from "@shepherdjerred/flags/postgres-audit.ts";
+import { createFlagsPrismaClient } from "@shepherdjerred/flags/readiness/postgres-pool.ts";
 import { PostgresFlagsStore } from "@shepherdjerred/flags/postgres-store.ts";
 import { createMigratedTestDatabase } from "@shepherdjerred/flags/postgres-test-database.ts";
 import { asyncFlagsRepository } from "@shepherdjerred/flags/repository.ts";

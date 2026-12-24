@@ -4,6 +4,10 @@ import { drainFromEnv, type FlagsDrain } from "./drain.ts";
 import { createFlagsMetrics } from "./metrics.ts";
 import { PostgresFlagsStore } from "./postgres-store.ts";
 import { asyncFlagsRepository, type FlagsRepository } from "./repository.ts";
+import {
+  createPostgresReadiness,
+  type FlagsReadiness,
+} from "./readiness/database.ts";
 import { FlagStore } from "./store.ts";
 import { createFlagsUsageTracker } from "./usage.ts";
 
@@ -39,14 +43,20 @@ export type FlagsServer = {
  * `FLAGS_EVALUATION_PORT` is set, the credentialless evaluation listener.
  * `SIGTERM`/`SIGINT` run `shutdown` when `handleSignals` is on (the process).
  */
-async function openConfiguredStore(): Promise<FlagsRepository> {
+async function openConfiguredStore(): Promise<{
+  readonly store: FlagsRepository;
+  readonly database?: FlagsReadiness;
+}> {
   const databaseUrl =
     Bun.env["FLAGS_DATABASE_URL"] ?? Bun.env["DATABASE_URL"] ?? "";
   if (databaseUrl.length > 0) {
-    return PostgresFlagsStore.open(databaseUrl);
+    return {
+      store: await PostgresFlagsStore.open(databaseUrl),
+      database: createPostgresReadiness(databaseUrl),
+    };
   }
   const databasePath = Bun.env["FLAGS_DATABASE_PATH"] ?? ":memory:";
-  return asyncFlagsRepository(FlagStore.open(databasePath));
+  return { store: asyncFlagsRepository(FlagStore.open(databasePath)) };
 }
 
 export async function startServer(
@@ -61,7 +71,16 @@ export async function startServer(
   const evaluationPort = parseEvaluationPort(Bun.env["FLAGS_EVALUATION_PORT"]);
   const auth = authFromEnv();
   const drain = options.drain ?? drainFromEnv();
-  const store = await openConfiguredStore();
+  const { store, database } = await openConfiguredStore();
+  const closeStore = async () => {
+    await database?.close();
+    await store.close();
+  };
+  // What `/readyz` reports on both listeners.
+  const readiness = {
+    ...(drain === undefined ? {} : { drain }),
+    ...(database === undefined ? {} : { database }),
+  };
   let evaluationServer: ReturnType<typeof Bun.serve> | undefined;
   // Once the management server exists, its `stop` closes the store.
   let stopManagement: (() => Promise<void>) | undefined;
@@ -89,11 +108,11 @@ export async function startServer(
       usage,
       port,
       hostname,
-      ...(drain === undefined ? {} : { drain }),
+      ...readiness,
       ...(clientReady ? { clientRoot } : {}),
       onShutdown: async () => {
         await evaluationServer?.stop();
-        await store.close();
+        await closeStore();
       },
     });
     stopManagement = management.stop;
@@ -106,7 +125,7 @@ export async function startServer(
         store,
         metrics,
         usage,
-        ...(drain === undefined ? {} : { drain }),
+        ...readiness,
       });
       evaluationServer = Bun.serve({
         port: evaluationPort,
@@ -139,7 +158,7 @@ export async function startServer(
       shutdown,
     };
   } catch (error) {
-    await (stopManagement === undefined ? store.close() : stopManagement());
+    await (stopManagement === undefined ? closeStore() : stopManagement());
     throw error;
   }
 }
