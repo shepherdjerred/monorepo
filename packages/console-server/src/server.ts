@@ -1,16 +1,6 @@
-import {
-  context as otelContext,
-  isSpanContextValid,
-  propagation,
-  SpanKind,
-  SpanStatusCode,
-  trace,
-  type Span,
-} from "@opentelemetry/api";
 import type { AnyTRPCRouter } from "@trpc/server";
 import { Hono, type Context } from "hono";
 import { HTTPException } from "hono/http-exception";
-import { matchedRoutes } from "hono/route";
 import { secureHeaders } from "hono/secure-headers";
 import type { Registry } from "prom-client";
 import { z } from "zod";
@@ -32,6 +22,7 @@ import {
 } from "./identity.ts";
 import { createConsoleRegistry, httpMetrics } from "./metrics.ts";
 import { initConsoleTracing, type ConsoleTracingOptions } from "./otel.ts";
+import { matchedRoute, traceRequest } from "./request-span.ts";
 import { mountSpaFallback, mountStaticFiles } from "./static.ts";
 import { mountTRPC, type ConsoleTRPCOptions } from "./trpc.ts";
 
@@ -153,47 +144,12 @@ function defaultLog(line: RequestLogLine): void {
 }
 
 function routeLabel(c: Context<ConsoleEnv>): string {
-  const label = c.var.routeLabel;
-  if (label !== undefined) return label;
-  const matched = matchedRoutes(c)[c.req.routeIndex]?.path;
-  // A catch-all middleware (`*`, stored as `/*`) answered: no route matched.
-  return matched === undefined || matched === "*" || matched === "/*"
-    ? "unmatched"
-    : matched;
+  return c.var.routeLabel ?? matchedRoute(c);
 }
 
 function levelFor(status: number): RequestLogLine["level"] {
   if (status >= 500) return "error";
   return status >= 400 ? "warn" : "info";
-}
-
-async function inServerSpan(
-  c: Context<ConsoleEnv>,
-  tracerName: string,
-  operation: (span: Span) => Promise<void>,
-): Promise<void> {
-  const carrier = Object.fromEntries(c.req.raw.headers);
-  const parent = propagation.extract(otelContext.active(), carrier);
-  const tracer = trace.getTracer(tracerName);
-  await otelContext.with(parent, async () =>
-    tracer.startActiveSpan(
-      c.req.method,
-      {
-        kind: SpanKind.SERVER,
-        attributes: {
-          "http.request.method": c.req.method,
-          "url.path": c.req.path,
-        },
-      },
-      async (span) => {
-        try {
-          await operation(span);
-        } finally {
-          span.end();
-        }
-      },
-    ),
-  );
 }
 
 /**
@@ -236,24 +192,11 @@ export function createConsoleServer<TRouter extends AnyTRPCRouter>(
     const requestId = c.req.header("x-request-id") ?? crypto.randomUUID();
     c.set("requestId", requestId);
     c.header("x-request-id", requestId);
-    let traceId: string | undefined;
-    await inServerSpan(c, options.name, async (span) => {
-      const spanContext = span.spanContext();
-      traceId = isSpanContextValid(spanContext)
-        ? spanContext.traceId
-        : undefined;
-      await next();
-      const route = routeLabel(c);
-      span.updateName(`${c.req.method} ${route}`);
-      span.setAttributes({
-        "http.route": route,
-        "http.response.status_code": c.res.status,
-      });
-      if (c.error !== undefined) {
-        span.recordException(c.error);
-        span.setStatus({ code: SpanStatusCode.ERROR });
-      }
-    });
+    const traceId = await traceRequest(
+      c,
+      { tracerName: options.name, route: () => routeLabel(c) },
+      next,
+    );
     const route = routeLabel(c);
     const durationMs = performance.now() - started;
     http.duration.observe(

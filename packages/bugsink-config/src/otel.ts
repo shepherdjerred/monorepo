@@ -1,6 +1,6 @@
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
 import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-http";
-import { resourceFromAttributes } from "@opentelemetry/resources";
+import { envDetector, resourceFromAttributes } from "@opentelemetry/resources";
 import { NodeSDK } from "@opentelemetry/sdk-node";
 import { BatchSpanProcessor } from "@opentelemetry/sdk-trace-base";
 import { ATTR_SERVICE_NAME } from "@opentelemetry/semantic-conventions";
@@ -21,15 +21,59 @@ export function resolveOtlpEndpoint(
   return legacy !== undefined && legacy !== "" ? legacy : undefined;
 }
 
+/**
+ * The longest a trace export may take, retries included, and the longest
+ * `shutdown` waits for the last one. An in-cluster collector acknowledges in
+ * milliseconds; one that is down or hung costs a stopping process this much and
+ * no more, and a running one drops the batch.
+ */
+export const TRACE_EXPORT_TIMEOUT_MS = 2000;
+
 export type ServerTracingHandle = {
   readonly enabled: boolean;
   readonly serviceName: string;
+  /** Flushes pending spans. Resolves within `TRACE_EXPORT_TIMEOUT_MS`; never rejects. */
   readonly shutdown: () => Promise<void>;
 };
 
 /**
+ * Settles with `flush`, or after `TRACE_EXPORT_TIMEOUT_MS` if it is still
+ * pending. The exporter's own timeout counts only silence, and Bun cannot
+ * cancel a connection attempt: without this, a collector that trickles its
+ * answer holds a stop for 30 s and one that drops packets for 21 s.
+ */
+async function flushWithinTimeout(
+  serviceName: string,
+  flush: Promise<void>,
+): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error("trace export timed out"));
+    }, TRACE_EXPORT_TIMEOUT_MS);
+  });
+  try {
+    await Promise.race([flush, timeout]);
+  } catch (error) {
+    // Losing the last spans must not fail or hold up the service's own stop.
+    console.warn(
+      JSON.stringify({
+        level: "warn",
+        message: "trace_flush_failed",
+        service: serviceName,
+        error: error instanceof Error ? error.message : "unknown error",
+      }),
+    );
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
  * Initialize OpenTelemetry trace export when `OTEL_EXPORTER_OTLP_ENDPOINT` is
- * set (and `TELEMETRY_ENABLED` is not explicitly `"false"`).
+ * set (and `TELEMETRY_ENABLED` is not explicitly `"false"`). Spans leave in the
+ * background, so an unreachable collector never fails or delays startup or a
+ * request.
  */
 export function initServerTracing(options: {
   readonly serviceName: string;
@@ -58,9 +102,13 @@ export function initServerTracing(options: {
       new BatchSpanProcessor(
         new OTLPTraceExporter({
           url: `${endpoint.replace(/\/$/u, "")}/v1/traces`,
+          timeoutMillis: TRACE_EXPORT_TIMEOUT_MS,
         }),
       ),
     ],
+    // The default detectors also record the command line, process owner,
+    // executable path and host identity on every export.
+    resourceDetectors: [envDetector],
     contextManager: new AsyncLocalStorageContextManager(),
   });
   sdk.start();
@@ -68,8 +116,6 @@ export function initServerTracing(options: {
   return {
     enabled: true,
     serviceName,
-    shutdown: async () => {
-      await sdk.shutdown();
-    },
+    shutdown: () => flushWithinTimeout(serviceName, sdk.shutdown()),
   };
 }

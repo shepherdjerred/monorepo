@@ -270,6 +270,24 @@ describe("RelayWorker against local ESMTP mock Fastmail", () => {
     ).toBe(Buffer.from(synthesized.rawMime).toString("utf8"));
   });
 
+  test("claims nothing when it is stopped while it reads the relay flag", async () => {
+    const asked = Promise.withResolvers<null>();
+    const enabled = Promise.withResolvers<boolean>();
+    const { upstream, store, relay } = startTestRelayHarness(() => "250 Ok", {
+      isRelayEnabled: () => {
+        asked.resolve(null);
+        return enabled.promise;
+      },
+    });
+    const { enqueued } = await enqueueTestMessage(store, "Stopped relay");
+    await asked.promise;
+    const stopped = relay.stop();
+    enabled.resolve(true);
+    await stopped;
+    expect(store.getMessageDetail(enqueued.message.id)?.status).toBe("queued");
+    expect(upstream.attemptsCount()).toBe(0);
+  });
+
   test("backs off on 451 transient SMTP failure and succeeds on subsequent retry", async () => {
     const { upstream, store, relay } = startTestRelayHarness((attemptIdx) =>
       attemptIdx === 0

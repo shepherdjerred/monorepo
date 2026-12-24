@@ -89,14 +89,12 @@ describe("console-server OTel tracing", () => {
     expect(shutdownSdk).toHaveBeenCalledTimes(1);
   });
 
-  it("auto-initializes OTel NodeSDK inside createConsoleServer and emits HTTP + tRPC spans", async () => {
-    const receivedPaths: string[] = [];
+  it("auto-initializes OTel NodeSDK inside createConsoleServer and emits HTTP + tRPC spans without request input", async () => {
     const receivedBodies: string[] = [];
     const collector = Bun.serve({
       hostname: "127.0.0.1",
       port: 0,
       fetch: async (request) => {
-        receivedPaths.push(new URL(request.url).pathname);
         receivedBodies.push(await request.text());
         return new Response("{}", {
           status: 200,
@@ -108,7 +106,10 @@ describe("console-server OTel tracing", () => {
     const testRouter = router({
       ping: publicProcedure
         .input(z.object({ msg: z.string() }))
-        .query(({ input }) => input.msg),
+        .query(({ input }) => {
+          if (input.msg === "ok") return input.msg;
+          throw new RangeError(`cannot send to ${input.msg}`);
+        }),
     });
     const lines: RequestLogLine[] = [];
 
@@ -124,6 +125,11 @@ describe("console-server OTel tracing", () => {
         router: testRouter,
         createContext: (input) => input,
       },
+      routes: (app) => {
+        app.get("/fail", (c) => {
+          throw new RangeError(`cannot send to ${c.req.query("to") ?? ""}`);
+        });
+      },
       logging: { log: (line) => lines.push(line) },
     });
 
@@ -134,14 +140,33 @@ describe("console-server OTel tracing", () => {
       expect(response.status).toBe(200);
       expect(lines).toHaveLength(1);
       expect(lines[0]?.traceId).toMatch(/^[0-9a-f]{32}$/u);
+
+      const failing = encodeURIComponent(
+        JSON.stringify({ msg: "private@example.test" }),
+      );
+      const failures = await Promise.all([
+        server.app.request(`/trpc/ping?input=${failing}`),
+        server.app.request("/fail?to=private@example.test", {
+          headers: { authorization: "Bearer private-token" },
+        }),
+      ]);
+      expect(failures.map(({ status }) => status)).toEqual([500, 500]);
     } finally {
       await server.stop();
       await collector.stop(true);
     }
 
-    expect(receivedPaths).toContain("/v1/traces");
     const payload = receivedBodies.join("\n");
     expect(payload).toContain("trpc.ping");
     expect(payload).toContain("analytics-test");
+    // A failure is named by class and code; its message quotes the input.
+    expect(payload).toContain("RangeError");
+    expect(payload).toContain("INTERNAL_SERVER_ERROR");
+    expect(payload).not.toContain("private");
+    expect(payload).not.toContain("cannot send to");
+    // Nothing else identifies the process, its owner or its host.
+    expect(
+      new Set(payload.match(/"(?:process|host|os|service)\.[a-z._]+"/gu)),
+    ).toEqual(new Set(['"service.name"']));
   });
 });

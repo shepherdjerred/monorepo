@@ -59,3 +59,4 @@ export {
   type ConsoleTracingHandle,
   type ConsoleTracingOptions,
 } from "./otel.ts";
+export { traceRequest } from "./request-span.ts";

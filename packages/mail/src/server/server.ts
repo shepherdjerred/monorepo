@@ -288,10 +288,16 @@ export async function startMailServer(
       relay,
       metrics,
       async stop(closeActiveConnections = true) {
+        // First, so the relay claims nothing more while the listeners drain and
+        // the last spans wait for a collector: a message claimed then could be
+        // killed mid-send, requeued at the next start and sent twice.
+        const relayStopped = relay.stop();
         smtpServer?.stop(closeActiveConnections);
         // The kit drains in-flight requests and ends tRPC subscriptions.
-        await Promise.all(httpServers.map(async (srv) => srv.stop()));
-        await relay.stop();
+        await Promise.all([
+          relayStopped,
+          ...httpServers.map(async (srv) => srv.stop()),
+        ]);
         await flags.shutdown();
         if (ownsStore) {
           await store.close();

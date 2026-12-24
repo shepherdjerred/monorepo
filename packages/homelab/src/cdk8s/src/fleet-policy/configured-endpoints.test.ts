@@ -44,6 +44,13 @@ function fleetWith(
 const API_URL = { API_URL: "http://api.backend.svc.cluster.local" };
 const BLOCKED = "frontend/web -> backend/api:80";
 
+const collectorEgress = (port: number) =>
+  policy("frontend", "web", {
+    egress: [
+      { peers: [namespacePeer("alloy-gateway")], ports: [tcpPort(port)] },
+    ],
+  });
+
 describe("configuredConnections", () => {
   test.each([
     ["http://api.backend.svc.cluster.local/v1", "backend/api:80"],
@@ -87,6 +94,19 @@ describe("configuredConnections", () => {
     expect(configuredConnections(fleet).map(({ target }) => target)).toEqual([
       "seaweedfs/seaweedfs-s3:8333",
     ]);
+  });
+
+  test("a trace exporter needs egress to the collector's port", () => {
+    const env = {
+      OTEL_EXPORTER_OTLP_ENDPOINT:
+        "http://alloy-gateway.alloy-gateway.svc.cluster.local:4318",
+    };
+    expect(
+      blockedConfiguredConnections(fleetWith(env, [collectorEgress(4318)])),
+    ).toEqual([]);
+    expect(
+      blockedConfiguredConnections(fleetWith(env, [collectorEgress(4319)])),
+    ).toEqual(["frontend/web -> alloy-gateway/alloy-gateway:4318 (egress)"]);
   });
 
   test("reads the upstream Tempo Service from its recorded backend", () => {

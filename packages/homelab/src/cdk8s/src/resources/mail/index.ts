@@ -1,5 +1,5 @@
 import type { Chart } from "cdk8s";
-import { Size } from "cdk8s";
+import { Duration, Size } from "cdk8s";
 import {
   Cpu,
   DeploymentStrategy,
@@ -19,7 +19,10 @@ import {
   prismaMigrateInitContainer,
   type SingleAppDatabase,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/postgres-database.ts";
-import { flagsEnv } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
+import {
+  flagsEnv,
+  otelEnv,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 import {
   FirstPartyWebService,
   type FirstPartyInitContainer,
@@ -31,6 +34,7 @@ import {
   dnsEgressRule,
   flagsEgress,
   nsPeer,
+  otlpEgress,
   prometheusIngressRule,
   tailscaleIngressRule,
   tcp,
@@ -47,6 +51,14 @@ export const MAIL_ACTIVE = true;
 
 const MAIL_DATA_PATH = "/var/lib/mail";
 const MAIL_SQLITE_PATH = `${MAIL_DATA_PATH}/mail.sqlite`;
+
+/**
+ * A stopping pod finishes the message it is sending: one killed mid-send is
+ * requeued and sent twice. An upstream that stalls costs up to 15 s to connect,
+ * 15 s to greet and 30 s of silence (`relay.ts`); the rest covers recording the
+ * attempt and closing the store.
+ */
+const STOP_GRACE_PERIOD = Duration.seconds(90);
 
 /**
  * Copies Mail's SQLite outbox and raw MIME payloads into PostgreSQL and
@@ -101,6 +113,7 @@ export function createMailDeployment(
       strategy: DeploymentStrategy.recreate(),
       automountServiceAccountToken: false,
       securityContext: { fsGroup: 1000 },
+      terminationGracePeriod: STOP_GRACE_PERIOD,
     },
     containers: () => {
       const secretsItem = onePasswordSecret(
@@ -137,6 +150,7 @@ export function createMailDeployment(
             ...database.env,
             ...MAIL_SMTP_TLS_ENV,
             ...flagsEnv({ deployment: "mail/prod" }),
+            ...otelEnv("mail"),
             ENVIRONMENT: EnvValue.fromValue("production"),
             BUGSINK_DSN: EnvValue.fromValue(
               `http://d6331ba09fdc4cbaaa14f88f1ce7c8f9@${ERRORS_INGEST_ENDPOINT.host}:${String(ERRORS_INGEST_ENDPOINT.port)}/29`,
@@ -228,6 +242,7 @@ export function createMailDeployment(
             to: [ERRORS_INGEST_ENDPOINT.peer()],
             ports: [ERRORS_INGEST_ENDPOINT.tcp()],
           },
+          otlpEgress(),
           {
             // Authenticated STARTTLS submission relay to [smtp.fastmail.com]:587.
             to: [{ ipBlock: { cidr: "0.0.0.0/0" } }],

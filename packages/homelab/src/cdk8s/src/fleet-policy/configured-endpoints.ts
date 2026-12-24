@@ -61,6 +61,15 @@ const UPSTREAM_BACKENDS: readonly UpstreamBackend[] = [
     },
   },
   {
+    namespace: "alloy-gateway",
+    service: "alloy-gateway",
+    ports: new Map([[4318, 4318]]),
+    labels: {
+      "app.kubernetes.io/name": "alloy",
+      "app.kubernetes.io/instance": "alloy-gateway",
+    },
+  },
+  {
     namespace: "tempo",
     service: "tempo",
     ports: new Map([[3200, 3200]]),

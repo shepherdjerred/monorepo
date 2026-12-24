@@ -1,4 +1,4 @@
-import { SpanKind, SpanStatusCode, trace } from "@opentelemetry/api";
+import { SpanKind, trace } from "@opentelemetry/api";
 import {
   initTRPC,
   TRPCError,
@@ -6,6 +6,7 @@ import {
   type inferRouterContext,
 } from "@trpc/server";
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
+import { getHTTPStatusCodeFromError } from "@trpc/server/http";
 import type { Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
@@ -16,6 +17,7 @@ import {
   type ConsoleMachine,
   type ConsoleViewer,
 } from "./identity.ts";
+import { recordSpanFailure } from "./request-span.ts";
 
 /** What every console's tRPC context starts with. */
 export type ConsoleTRPCContext = {
@@ -90,18 +92,14 @@ export function createConsoleTRPC<
         try {
           const result = await next();
           if (!result.ok) {
-            span.recordException(result.error);
-            span.setStatus({
-              code: SpanStatusCode.ERROR,
-              message: result.error.message,
-            });
+            // A refusal (4xx) is an answer, not a failure of this service.
+            if (getHTTPStatusCodeFromError(result.error) >= 500)
+              recordSpanFailure(span, result.error);
+            else span.setAttribute("trpc.error_code", result.error.code);
           }
           return result;
         } catch (error) {
-          if (error instanceof Error) {
-            span.recordException(error);
-          }
-          span.setStatus({ code: SpanStatusCode.ERROR });
+          recordSpanFailure(span, error);
           throw error;
         } finally {
           span.end();

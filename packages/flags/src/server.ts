@@ -144,9 +144,15 @@ export async function startServer(
       await management.stop();
     };
     if (options.handleSignals ?? true) {
+      const exitCleanly = async () => {
+        await shutdown();
+        // A trace export still connecting to an unreachable collector would
+        // otherwise hold the stopped process open for tens of seconds.
+        process.exit(0);
+      };
       for (const signal of ["SIGTERM", "SIGINT"] as const) {
         process.once(signal, () => {
-          void shutdown();
+          void exitCleanly();
         });
       }
     }
