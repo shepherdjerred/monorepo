@@ -747,7 +747,7 @@ spec:
               valueFrom:
                 secretKeyRef:
                   key: ADMIN_TOKEN
-                  name: alert-dashboard-hub-llm-gateway-auth
+                  name: alert-dashboard-hub-llm-gateway-admin-1p
             - name: LLM_GATEWAY_INGRESS_IDENTITY_DIR
               value: /var/run/hub-experiments-ingress
             - name: LLM_GATEWAY_OPERATOR_LOGINS
@@ -1149,10 +1149,10 @@ spec:
 apiVersion: onepassword.com/v1
 kind: OnePasswordItem
 metadata:
-  name: alert-dashboard-hub-llm-gateway-auth
+  name: alert-dashboard-hub-llm-gateway-admin-1p
   namespace: alert-dashboard
 spec:
-  itemPath: vaults/v64ocnykdqju4ui6j6pua56xw4/items/7kw3hhk64c5dwsmzgb2yf6usbi
+  itemPath: vaults/v64ocnykdqju4ui6j6pua56xw4/items/llm-gateway-admin-token
 ---
 apiVersion: onepassword.com/v1
 kind: OnePasswordItem
