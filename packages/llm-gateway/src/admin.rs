@@ -7,6 +7,7 @@ use crate::anthropic_batch::proxy::BatchProxy;
 use crate::auth;
 use crate::catalog::ModelCatalog;
 use crate::config::GatewayConfig;
+use crate::finance::Finance;
 use crate::parsers::grok::parse_grok_usage_body;
 use crate::reports::Reports;
 use crate::reverse_proxy::{ReverseProxyState, error_response};
@@ -31,6 +32,7 @@ use uuid::Uuid;
 mod audit;
 mod batch;
 mod budgets;
+mod finance;
 mod keys;
 pub(crate) mod reports;
 use batch::{
@@ -53,6 +55,7 @@ pub struct AdminState {
     pub ca_cert_pem: Option<String>,
     batches: Option<BatchProxy>,
     reports: Option<Reports>,
+    finance: Option<Finance>,
 }
 
 impl AdminState {
@@ -72,6 +75,7 @@ impl AdminState {
             ca_cert_pem: None,
             batches: None,
             reports: None,
+            finance: None,
         }
     }
 
@@ -82,9 +86,10 @@ impl AdminState {
         self
     }
 
-    /// Serve reports, which only PostgreSQL can answer.
+    /// Serve reports and finances, which only PostgreSQL can answer.
     #[must_use]
-    pub fn with_reports(mut self, pool: sqlx::PgPool) -> Self {
+    pub fn with_postgres(mut self, pool: sqlx::PgPool) -> Self {
+        self.finance = Some(Finance::new(pool.clone(), self.catalog.clone()));
         self.reports = Some(Reports::new(pool, self.catalog.clone()));
         self
     }
@@ -187,6 +192,15 @@ pub fn router(state: Arc<AdminState>) -> Router {
         .route("/sessions/{session_key}/turns", get(reports::session_turns))
         .route("/facets", get(reports::facets))
         .route("/catalog", get(reports::catalog))
+        .route("/finance/summary", get(finance::summary))
+        .route("/finance/plans", get(finance::plans))
+        .route("/finance/plans/{provider}", patch(finance::update_plan))
+        .route(
+            "/finance/grants",
+            get(finance::grants).post(finance::add_grant),
+        )
+        .route("/finance/grants/{id}", delete(finance::delete_grant))
+        .route("/finance/backfill", post(finance::backfill))
         .route("/fleet/heartbeat", post(reports::heartbeat))
         .route("/fleet/parity", get(reports::fleet_parity))
         .route(
@@ -220,6 +234,20 @@ pub fn router(state: Arc<AdminState>) -> Router {
         .route(
             "/internal/v1/anthropic-batches/reconcile",
             post(reconcile_anthropic_batches_scoped),
+        )
+        .route(
+            "/internal/v1/billing/reconcile",
+            post(finance::ingest_bills).layer(middleware::from_fn_with_state(
+                state.clone(),
+                finance::require_billing_token,
+            )),
+        )
+        .route(
+            "/internal/v1/spend/backfill",
+            post(finance::backfill).layer(middleware::from_fn_with_state(
+                state.clone(),
+                finance::require_batch_token,
+            )),
         )
         .nest("/admin/v1", admin_routes)
         .with_state(state)

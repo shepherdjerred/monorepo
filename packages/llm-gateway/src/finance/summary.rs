@@ -1,0 +1,314 @@
+use super::credits::{Credit, allocate, day_start};
+use super::{DaySpan, Finance, Grant, Plan};
+use crate::db::map_sqlx_err;
+use crate::types::GatewayError;
+use chrono::{DateTime, NaiveDate, Utc};
+use serde::Serialize;
+use std::collections::BTreeMap;
+
+const DAYS_PER_MONTH: f64 = 365.25 / 12.0;
+
+/// A provider's finances over whole UTC days, or those of all providers together.
+#[derive(Debug, Clone, Default, Serialize)]
+pub(crate) struct Position {
+    /// API use at catalog prices, before complimentary discounts.
+    pub(crate) gross_catalog_usd: f64,
+    /// What the gateway recorded for API use, after complimentary discounts.
+    pub(crate) gateway_api_usd: f64,
+    /// As the provider reports it for days with a bill, otherwise as the gateway recorded it.
+    pub(crate) complimentary_savings_usd: f64,
+    /// `null` when the provider reported no day in the window.
+    pub(crate) provider_billed_usd: Option<f64>,
+    /// Billed minus recorded, over the days with a bill. Positive is use that bypassed the gateway.
+    pub(crate) reconciliation_delta_usd: Option<f64>,
+    /// Applied plus remaining.
+    pub(crate) included_credit_available_usd: f64,
+    pub(crate) included_credit_applied_usd: f64,
+    pub(crate) included_credit_remaining_usd: f64,
+    /// API cost that no credit covered.
+    pub(crate) net_cash_api_usd: f64,
+    /// The monthly fee, prorated to the window.
+    pub(crate) subscription_fee_usd: f64,
+    /// What the API would have charged for subscription use.
+    pub(crate) subscription_api_equiv_usd: f64,
+    /// Equivalent value for each dollar of fee. `null` without a fee.
+    pub(crate) subscription_roi_multiplier: Option<f64>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub(crate) struct ProviderPosition {
+    pub(crate) provider: String,
+    #[serde(flatten)]
+    pub(crate) position: Position,
+    pub(crate) plan: Option<Plan>,
+    /// Grants with credit left, soonest to expire first.
+    pub(crate) credits: Vec<CreditLeft>,
+    pub(crate) complimentary_today: Option<Complimentary>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub(crate) struct CreditLeft {
+    #[serde(flatten)]
+    pub(crate) grant: Grant,
+    pub(crate) remaining_usd: f64,
+}
+
+/// Free tokens used today, as the provider last reported them.
+#[derive(Debug, Clone, Serialize)]
+pub(crate) struct Complimentary {
+    flagship_tokens: i64,
+    flagship_limit: i64,
+    mini_tokens: i64,
+    mini_limit: i64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub(crate) struct Summary {
+    pub(crate) since: NaiveDate,
+    /// Included.
+    pub(crate) until: NaiveDate,
+    pub(crate) total: Position,
+    pub(crate) providers: Vec<ProviderPosition>,
+}
+
+/// One provider's day in the gateway's own ledger.
+#[derive(Debug, Clone, Copy, Default)]
+struct RecordedDay {
+    api_usd: f64,
+    gross_usd: f64,
+    discount_usd: f64,
+    subscription_usd: f64,
+}
+
+#[derive(Debug, Clone, Copy, Default)]
+struct Bill {
+    billed_usd: f64,
+    savings_usd: f64,
+    flagship_tokens: i64,
+    mini_tokens: i64,
+}
+
+#[derive(Debug, Default)]
+struct Days {
+    recorded: BTreeMap<NaiveDate, RecordedDay>,
+    billed: BTreeMap<NaiveDate, Bill>,
+}
+
+impl Days {
+    /// The provider's bill where there is one, otherwise what the gateway recorded.
+    fn costs(&self) -> BTreeMap<NaiveDate, f64> {
+        let recorded = self.recorded.iter().map(|(day, own)| (*day, own.api_usd));
+        let billed = self
+            .billed
+            .iter()
+            .map(|(day, bill)| (*day, bill.billed_usd));
+        recorded.chain(billed).collect()
+    }
+}
+
+impl Position {
+    fn add(&mut self, other: &Self) {
+        let sum = |a: Option<f64>, b: Option<f64>| match (a, b) {
+            (Some(a), Some(b)) => Some(a + b),
+            (a, b) => a.or(b),
+        };
+        self.gross_catalog_usd += other.gross_catalog_usd;
+        self.gateway_api_usd += other.gateway_api_usd;
+        self.complimentary_savings_usd += other.complimentary_savings_usd;
+        self.provider_billed_usd = sum(self.provider_billed_usd, other.provider_billed_usd);
+        self.reconciliation_delta_usd = sum(
+            self.reconciliation_delta_usd,
+            other.reconciliation_delta_usd,
+        );
+        self.included_credit_available_usd += other.included_credit_available_usd;
+        self.included_credit_applied_usd += other.included_credit_applied_usd;
+        self.included_credit_remaining_usd += other.included_credit_remaining_usd;
+        self.net_cash_api_usd += other.net_cash_api_usd;
+        self.subscription_fee_usd += other.subscription_fee_usd;
+        self.subscription_api_equiv_usd += other.subscription_api_equiv_usd;
+        self.set_roi();
+    }
+
+    fn set_roi(&mut self) {
+        self.subscription_roi_multiplier = (self.subscription_fee_usd > 0.0)
+            .then(|| self.subscription_api_equiv_usd / self.subscription_fee_usd);
+    }
+}
+
+type RecordedRow = (String, NaiveDate, f64, f64, f64, f64);
+type BilledRow = (String, NaiveDate, f64, f64, i64, i64);
+
+impl Finance {
+    pub(crate) async fn summary(
+        &self,
+        span: DaySpan,
+        now: DateTime<Utc>,
+    ) -> Result<Summary, GatewayError> {
+        let plans = self.plans().await?;
+        self.grant_monthly_credit(&plans, now).await?;
+        let grants = self.grants().await?;
+        let mut by_provider = self.days(span, &grants).await?;
+        for plan in &plans {
+            by_provider
+                .entry(plan.provider.as_str().to_owned())
+                .or_default();
+        }
+        let mut total = Position::default();
+        let mut providers = Vec::new();
+        for (provider, days) in by_provider {
+            let plan = plans.iter().find(|plan| plan.provider.as_str() == provider);
+            let own: Vec<&Grant> = grants
+                .iter()
+                .filter(|grant| grant.provider.as_str() == provider)
+                .collect();
+            let (position, credits) = position(span, now, &days, &own, plan);
+            total.add(&position);
+            let complimentary_today = plan
+                .filter(|plan| plan.complimentary_flagship_daily_tokens > 0)
+                .map(|plan| {
+                    let today = now.date_naive();
+                    let bill = days.billed.get(&today).copied().unwrap_or_default();
+                    Complimentary {
+                        flagship_tokens: bill.flagship_tokens,
+                        flagship_limit: plan.complimentary_flagship_daily_tokens,
+                        mini_tokens: bill.mini_tokens,
+                        mini_limit: plan.complimentary_mini_daily_tokens,
+                    }
+                });
+            providers.push(ProviderPosition {
+                provider,
+                position,
+                plan: plan.cloned(),
+                credits,
+                complimentary_today,
+            });
+        }
+        Ok(Summary {
+            since: span.first,
+            until: span.last,
+            total,
+            providers,
+        })
+    }
+
+    /// Every day from the oldest grant on, because earlier days decide what credit is left.
+    async fn days(
+        &self,
+        span: DaySpan,
+        grants: &[Grant],
+    ) -> Result<BTreeMap<String, Days>, GatewayError> {
+        let oldest = grants
+            .iter()
+            .map(|grant| grant.granted_at.date_naive())
+            .min();
+        let from = oldest.map_or(span.first, |day| day.min(span.first));
+        let recorded: Vec<RecordedRow> = sqlx::query_as(
+            "SELECT CASE provider WHEN 'kimi' THEN 'moonshot' ELSE provider END, \
+                    (created_at AT TIME ZONE 'UTC')::date, \
+                    COALESCE(SUM(cost_usd) FILTER (WHERE billing_mode = 'api'), 0)::float8, \
+                    COALESCE(SUM(COALESCE(gross_catalog_cost_usd, cost_usd)) \
+                      FILTER (WHERE billing_mode = 'api'), 0)::float8, \
+                    COALESCE(SUM(complimentary_discount_usd) \
+                      FILTER (WHERE billing_mode = 'api'), 0)::float8, \
+                    COALESCE(SUM(cost_usd) FILTER (WHERE billing_mode = 'subscription'), 0)::float8 \
+             FROM spend_events WHERE created_at >= $1 AND created_at < $2 GROUP BY 1, 2",
+        )
+        .bind(day_start(from))
+        .bind(span.end())
+        .fetch_all(self.store.pool())
+        .await
+        .map_err(|err| map_sqlx_err("finance recorded", err))?;
+        let billed: Vec<BilledRow> = sqlx::query_as(
+            "SELECT provider, day, SUM(billed_usd)::float8, SUM(incentivized_savings_usd)::float8, \
+                    SUM(incentivized_flagship_tokens)::bigint, SUM(incentivized_mini_tokens)::bigint \
+             FROM provider_billed_daily WHERE day >= $1 AND day <= $2 GROUP BY 1, 2",
+        )
+        .bind(from)
+        .bind(span.last)
+        .fetch_all(self.store.pool())
+        .await
+        .map_err(|err| map_sqlx_err("finance billed", err))?;
+
+        let mut days = BTreeMap::<String, Days>::new();
+        for (provider, day, api_usd, gross_usd, discount_usd, subscription_usd) in recorded {
+            let own = RecordedDay {
+                api_usd,
+                gross_usd,
+                discount_usd,
+                subscription_usd,
+            };
+            days.entry(provider).or_default().recorded.insert(day, own);
+        }
+        for (provider, day, billed_usd, savings_usd, flagship_tokens, mini_tokens) in billed {
+            let bill = Bill {
+                billed_usd,
+                savings_usd,
+                flagship_tokens,
+                mini_tokens,
+            };
+            days.entry(provider).or_default().billed.insert(day, bill);
+        }
+        Ok(days)
+    }
+}
+
+fn position(
+    span: DaySpan,
+    now: DateTime<Utc>,
+    days: &Days,
+    grants: &[&Grant],
+    plan: Option<&Plan>,
+) -> (Position, Vec<CreditLeft>) {
+    let mut position = Position::default();
+    for (day, own) in days.recorded.iter().filter(|(day, _)| span.contains(**day)) {
+        position.gross_catalog_usd += own.gross_usd;
+        position.gateway_api_usd += own.api_usd;
+        position.subscription_api_equiv_usd += own.subscription_usd;
+        if !days.billed.contains_key(day) {
+            position.complimentary_savings_usd += own.discount_usd;
+        }
+    }
+    for (day, bill) in days.billed.iter().filter(|(day, _)| span.contains(**day)) {
+        let own = days.recorded.get(day).copied().unwrap_or_default();
+        position.complimentary_savings_usd += bill.savings_usd;
+        *position.provider_billed_usd.get_or_insert(0.0) += bill.billed_usd;
+        *position.reconciliation_delta_usd.get_or_insert(0.0) += bill.billed_usd - own.api_usd;
+    }
+
+    let credits: Vec<Credit> = grants
+        .iter()
+        .map(|grant| Credit {
+            amount_usd: grant.amount_usd,
+            granted_at: grant.granted_at,
+            expires_at: grant.expires_at,
+        })
+        .collect();
+    let costs = days.costs();
+    let allocation = allocate(&credits, &costs);
+    for (day, cost) in costs.iter().filter(|(day, _)| span.contains(**day)) {
+        let covered = allocation.covered.get(day).copied().unwrap_or_default();
+        position.included_credit_applied_usd += covered;
+        position.net_cash_api_usd += cost - covered;
+    }
+    let at = now.min(span.end() - chrono::Duration::microseconds(1));
+    let mut left: Vec<CreditLeft> = grants
+        .iter()
+        .zip(&credits)
+        .zip(&allocation.remaining)
+        .filter(|((_, credit), remaining)| credit.is_live(at) && **remaining > 0.0)
+        .map(|((grant, _), remaining)| CreditLeft {
+            grant: (*grant).clone(),
+            remaining_usd: *remaining,
+        })
+        .collect();
+    left.sort_by_key(|credit| credit.grant.expires_at.unwrap_or(DateTime::<Utc>::MAX_UTC));
+    position.included_credit_remaining_usd = left.iter().map(|credit| credit.remaining_usd).sum();
+    position.included_credit_available_usd =
+        position.included_credit_applied_usd + position.included_credit_remaining_usd;
+
+    if let Some(plan) = plan {
+        position.subscription_fee_usd = plan.monthly_fee_usd * span.days() / DAYS_PER_MONTH;
+    }
+    position.set_roi();
+    (position, left)
+}
