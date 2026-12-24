@@ -15,6 +15,7 @@ import {
   createRecentCommands,
   type RecentCommands,
 } from "@shepherdjerred/console-ui/components/palette/recent-commands.ts";
+import { useSwitcherConsoles } from "@shepherdjerred/console-ui/components/shell/hidden-consoles.ts";
 import {
   DEFAULT_PLATFORM_SURFACES,
   type PlatformIconKey,
@@ -233,6 +234,7 @@ export function ConsoleCommandPalette<Context = undefined>({
   minQueryLength = 1,
 }: ConsoleCommandPaletteProps<Context>): React.JSX.Element {
   const preference = theme?.useThemePreference();
+  const consoles = useSwitcherConsoles(surfaces);
   const recentStore = useMemo(
     () =>
       recent ??
@@ -248,8 +250,8 @@ export function ConsoleCommandPalette<Context = undefined>({
       "https://hub.tailnet-1a49.ts.net";
     const returnTo = currentReturnPath();
 
-    const consoleItems: PaletteCommand<Context | undefined>[] =
-      surfaces.operatorConsoles.map((entry) => {
+    const consoleItems: PaletteCommand<Context | undefined>[] = consoles.map(
+      (entry) => {
         const href =
           entry.id === currentAppId
             ? entry.host
@@ -270,7 +272,8 @@ export function ConsoleCommandPalette<Context = undefined>({
             onNavigate(href);
           },
         };
-      });
+      },
+    );
 
     const hubModuleItems: PaletteCommand<Context | undefined>[] =
       surfaces.hubModules
@@ -335,6 +338,7 @@ export function ConsoleCommandPalette<Context = undefined>({
         : [{ heading: "Preferences", items: utilityItems }]),
     ];
   }, [
+    consoles,
     currentAppId,
     localSections,
     onNavigate,

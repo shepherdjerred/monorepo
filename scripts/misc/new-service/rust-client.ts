@@ -6,6 +6,14 @@ import {
 } from "./console-client.ts";
 import { escapeReactSsrText } from "./registration-helpers.ts";
 
+const OXLINT_CONFIG = `import { recommended } from "@shepherdjerred/oxlint-config";
+
+export default recommended({
+  react: true,
+  extraIgnores: ["dist/**", "target/**"],
+});
+`;
+
 /** Vite + React + TanStack Router + `console-ui` client for `--kind console --runtime rust`. */
 export function rustConsoleClientFiles(
   options: ResolvedServiceScaffoldSpec,
@@ -15,13 +23,7 @@ export function rustConsoleClientFiles(
   const mark = title.slice(0, 1).toUpperCase();
   const serverPort = port ?? 7400;
   return {
-    [`${base}/oxlint.config.ts`]: `import { recommended } from "@shepherdjerred/oxlint-config";
-
-export default recommended({
-  react: true,
-  extraIgnores: ["dist/**", "target/**"],
-});
-`,
+    [`${base}/oxlint.config.ts`]: OXLINT_CONFIG,
     [`${base}/tsconfig.json`]: `${JSON.stringify(
       {
         extends: "../../tsconfig.base.json",
@@ -97,7 +99,11 @@ createRoot(root).render(
   type RouterHistory,
 } from "@tanstack/react-router";
 import { HouseIcon } from "lucide-react";
-import { focusOnNavigate, routerHrefLink } from "@shepherdjerred/console-client";
+import {
+  focusOnNavigate,
+  routerHrefLink,
+  useHubHiddenConsoles,
+} from "@shepherdjerred/console-client";
 import {
   CommandPalette,
   CommandPaletteCommands,
@@ -119,6 +125,7 @@ const recentCommands = createRecentCommands("${name}:recent-commands");
 
 function Shell(): React.JSX.Element {
   const navigate = useNavigate();
+  useHubHiddenConsoles();
   const apps = CONSOLE_LINKS.map((link) => ({
     ...link,
     current: link.id === "${name}",

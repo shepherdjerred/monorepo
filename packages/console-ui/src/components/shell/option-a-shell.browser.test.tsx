@@ -1,5 +1,6 @@
 import { ActivityIcon, HouseIcon, ServerIcon } from "lucide-react";
 import { afterEach, describe, expect, test, vi } from "vitest";
+import { userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import "@shepherdjerred/console-ui/styles/index.css";
 import { Button } from "@shepherdjerred/console-ui/components/button.tsx";
@@ -16,6 +17,8 @@ import {
   ConsoleShell,
   SIDEBAR_COLLAPSED_STORAGE_KEY,
 } from "@shepherdjerred/console-ui/components/shell/console-shell.tsx";
+import { hiddenConsoles } from "@shepherdjerred/console-ui/components/shell/hidden-consoles.ts";
+import { parseReturnContext } from "@shepherdjerred/console-ui/components/shell/return-context.tsx";
 import { SidebarGroup } from "@shepherdjerred/console-ui/components/shell/sidebar.tsx";
 import { SidebarItem } from "@shepherdjerred/console-ui/components/shell/sidebar-item.tsx";
 import { createThemeStore } from "@shepherdjerred/console-ui/theme.ts";
@@ -182,6 +185,7 @@ function ShellDemo({
 }
 
 afterEach(async () => {
+  hiddenConsoles.set([]);
   delete document.documentElement.dataset["theme"];
   globalThis.localStorage.removeItem(SIDEBAR_COLLAPSED_STORAGE_KEY);
   globalThis.localStorage.removeItem("ops-theme");
@@ -250,6 +254,56 @@ describe("Option A shell interactions", () => {
       .element(screen.getByRole("link", { name: "All 42 Services" }))
       .toBeVisible();
     await expectNoAxeViolations();
+  });
+
+  test("leaves a hidden console out of the rail popover, drawer and palette only", async () => {
+    await setViewport(VIEWPORTS.desktop);
+    const screen = await render(<ShellDemo />);
+    await screen.getByRole("button", { name: "All 15 consoles" }).click();
+    await expect
+      .element(screen.getByRole("link", { name: "Agents" }))
+      .toBeVisible();
+
+    // The answer arrives while the popover is open.
+    hiddenConsoles.set(["agents"]);
+    await expect.element(screen.getByText("Consoles (14)")).toBeVisible();
+    expect(screen.getByRole("link", { name: "Agents" }).elements()).toEqual([]);
+    await userEvent.keyboard("{Escape}");
+
+    await screen
+      .getByRole("button", { name: "Search platform" })
+      .first()
+      .click();
+    await screen
+      .getByRole("combobox", { name: "Search platform and commands" })
+      .fill("agents");
+    // Hub's own Agents page stays; the standalone console does not.
+    await expect
+      .element(screen.getByRole("option", { name: /Hub · Agents/u }))
+      .toBeVisible();
+    expect(
+      document.querySelector('a[href^="https://agents.tailnet-1a49.ts.net"]'),
+    ).toBeNull();
+
+    // Return links from the hidden console still resolve.
+    expect(
+      parseReturnContext("?from=agents&returnTo=%2Fa%2Fone"),
+    ).toMatchObject({
+      label: "Agents",
+      href: "https://agents.tailnet-1a49.ts.net/a/one",
+    });
+  });
+
+  test("counts only the listed consoles in the mobile drawer", async () => {
+    hiddenConsoles.set(["agents"]);
+    await setViewport(VIEWPORTS.mobile);
+    const screen = await render(<ShellDemo />);
+    await screen.getByRole("button", { name: "Open navigation" }).click();
+    await screen.getByRole("button", { name: "All consoles (14)" }).click();
+    await expect
+      .element(screen.getByText("Consoles (14)", { exact: true }))
+      .toBeVisible();
+    expect(screen.getByRole("link", { name: "Agents" }).elements()).toEqual([]);
   });
 
   test("opens the mobile unified drawer with pinned console strip and All switcher", async () => {

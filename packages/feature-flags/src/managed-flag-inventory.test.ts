@@ -947,6 +947,18 @@ describe("Scheduled reports auto-remediation and quiet-clear digest rollout", ()
     );
   });
 
+  test("hides the standalone Agents console globally in beta and prod", () => {
+    assertGloballyEnabledBooleanFlag(
+      "alert-dashboard",
+      "alert-dashboard-agents-console-hidden",
+      {
+        owner: "alert-dashboard",
+        namespace: "alert-dashboard",
+        source: "alert-dashboard",
+      },
+    );
+  });
+
   test("preserves temporal-daily-report-notifications-enabled prod override and beta exception", () => {
     expect(
       managedBooleanDefault(

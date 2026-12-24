@@ -20,6 +20,7 @@
   "dependencies": {
     "@sentry/browser": "^11.18.0",
     "@shepherdjerred/bugsink-config": "workspace:*",
+    "@shepherdjerred/console-ui": "workspace:*",
     "@shepherdjerred/ops-model": "workspace:*",
     "@tanstack/react-query": "^5.101.2",
     "@tanstack/react-router": "1.170.46",
@@ -34,7 +35,6 @@
   },
   "devDependencies": {
     "@shepherdjerred/architecture": "workspace:*",
-    "@shepherdjerred/console-ui": "workspace:*",
     "@shepherdjerred/oxlint-config": "workspace:*",
     "@tsconfig/node-lts": "^24.0.1",
     "@tsconfig/recommended": "^1.0.13",

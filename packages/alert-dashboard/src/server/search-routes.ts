@@ -14,6 +14,7 @@ import type { Hono } from "hono";
 import { z } from "zod";
 
 import type { AlertService } from "#application/alert-service";
+import { readHiddenConsoles } from "./hidden-consoles.ts";
 import {
   deriveRailStatusFromOps,
   type RailStatusSnapshot,
@@ -90,6 +91,8 @@ export type SearchRoutesOptions = {
   readonly internalRequest?: InternalRequestFn | undefined;
   readonly verifyOperator?: SearchOperatorVerifier | undefined;
   readonly now?: (() => string) | undefined;
+  /** Operator consoles the switchers leave out; none without it. */
+  readonly hiddenConsoles?: (() => Promise<readonly string[]>) | undefined;
 };
 
 export type SearchHandlers = {
@@ -346,13 +349,15 @@ export function createSearchHandlers(
     },
 
     async railStatus() {
-      const [summary, snapshot] = await Promise.all([
+      const [summary, snapshot, hidden] = await Promise.all([
         options.service.openCounts(),
         options.ops.freshSnapshot(true),
+        readHiddenConsoles(options.hiddenConsoles),
       ]);
       return HubRailStatusResponseSchema.parse({
         generatedAt: now(),
         consoles: deriveRailStatusFromOps(summary, snapshot),
+        ...(hidden === undefined ? {} : { hiddenConsoles: hidden }),
       });
     },
   };

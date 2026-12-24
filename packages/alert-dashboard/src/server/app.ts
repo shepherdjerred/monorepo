@@ -57,6 +57,7 @@ type AppOptions = {
   promotionFetch?: PromotionFetch;
   verifyHubOperator?: VerifyPromotionOperator;
   searchUpstreams?: FederatedSearchUpstreams;
+  hiddenConsoles?: () => Promise<readonly string[]>;
   investigate?: {
     readonly series?: SeriesPort | undefined;
     readonly loki?: LokiProxyPort | undefined;
@@ -110,6 +111,7 @@ export function createApp(options: AppOptions): Hono {
     service: options.service,
     ops: options.ops,
     upstreams: options.searchUpstreams,
+    hiddenConsoles: options.hiddenConsoles,
     verifyOperator: options.verifyHubOperator,
   };
   const searchHandlers = createSearchHandlers(app, searchOptions);

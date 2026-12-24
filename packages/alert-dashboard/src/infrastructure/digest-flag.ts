@@ -24,6 +24,12 @@ import { z } from "zod";
 const TARGETING_KEY = "alert-dashboard";
 
 const DEFINITION = {
+  agentsConsoleHidden: {
+    schema: z.boolean(),
+    sources: ["flag", "default"],
+    default: managedBooleanDefault("alert-dashboard-agents-console-hidden"),
+    names: { flag: "alert-dashboard-agents-console-hidden" },
+  },
   ciJobsEnabled: {
     schema: z.boolean(),
     sources: ["flag", "default"],
@@ -105,6 +111,7 @@ function createResolver() {
       flag: createFlagConfigSource({
         targetingKey: TARGETING_KEY,
         kinds: {
+          agentsConsoleHidden: "boolean",
           ciJobsEnabled: "boolean",
           alertEmailEnabled: "boolean",
           dailyDigestQuietClear: "boolean",
@@ -135,6 +142,16 @@ function createResolver() {
       },
     },
   });
+}
+
+/**
+ * The operator consoles every switcher leaves out. Agents lives in Hub at
+ * `/agents`, so its standalone entry only repeats it. Resolved per request.
+ */
+export async function hiddenConsoleIds(): Promise<readonly string[]> {
+  return (await createResolver().value("agentsConsoleHidden"))
+    ? ["agents"]
+    : [];
 }
 
 /** Resolve per request so the dashboard can be disabled without a restart. */

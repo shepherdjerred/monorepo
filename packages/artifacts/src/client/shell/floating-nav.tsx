@@ -4,7 +4,7 @@ import { KeyboardIcon, MoreHorizontalIcon } from "lucide-react";
 import { useLayoutEffect, useRef } from "react";
 import { RouterLink } from "@shepherdjerred/console-client";
 import { useNavigate } from "@tanstack/react-router";
-import { CURRENT_APP, SWITCHER_APPS } from "./app-nav.ts";
+import { CURRENT_APP, useSwitcherApps } from "./app-nav.ts";
 import { useShell } from "./shell-context.tsx";
 
 export type NavMenuItem = {
@@ -68,13 +68,14 @@ export function FloatingNav({
   readonly menu: readonly NavMenuItem[];
 }): React.JSX.Element {
   const { openShortcuts } = useShell();
+  const apps = useSwitcherApps();
   const navigate = useNavigate();
   const pill = useRef<HTMLDivElement>(null);
   useNavInset(pill);
   return (
     <div className="ar-fnav" data-testid="floating-nav" ref={pill}>
       <span className="ar-fnav-switcher">
-        <AppSwitcher current={CURRENT_APP} apps={SWITCHER_APPS} />
+        <AppSwitcher current={CURRENT_APP} apps={apps} />
       </span>
       <nav aria-label="Workspace" className="ar-fnav-links">
         <RouterLink href="/">Inbox</RouterLink>

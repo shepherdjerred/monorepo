@@ -384,6 +384,8 @@ const app = createApp({
   digests: opsFixture.digests,
   reports: opsFixture.reports,
   opsIngestToken,
+  // What the flag's default sends in production.
+  hiddenConsoles: () => Promise.resolve(["agents"]),
   promotionStatusUrl: "http://promotion.fixture.internal",
   promotionFetch: createPromotionFixtureFetch(),
   investigate: createFixtureInvestigateOptions(),

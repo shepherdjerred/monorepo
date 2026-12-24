@@ -14,7 +14,7 @@ import {
   createRoute,
   createRouter,
 } from "@tanstack/react-router";
-import { describe, test, vi } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import type { ChangeFeed } from "#client/change-feed.ts";
 import { queries } from "#client/queries.ts";
 import { DeliveryShell } from "#client/shell/shell-nav.tsx";
@@ -32,7 +32,13 @@ const staticFeed: ChangeFeed = {
 describe("Delivery Option A shell and accessibility", () => {
   test("renders Option A rail, sidebar, and ⌘K palette with 0 axe violations and 0 overflow", async () => {
     vi.spyOn(globalThis, "fetch").mockImplementation(() =>
-      Promise.resolve(Response.json({ results: [], consoles: {} })),
+      Promise.resolve(
+        Response.json({
+          results: [],
+          consoles: {},
+          hiddenConsoles: ["agents"],
+        }),
+      ),
     );
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false, staleTime: Infinity } },
@@ -74,6 +80,12 @@ describe("Delivery Option A shell and accessibility", () => {
       await assertOptionAShellResponsiveAndAccessible({
         pinnedRailLabel: "Delivery",
         paletteQuery: "Deployments",
+      });
+      // The shell asks Hub which consoles to hide.
+      await vi.waitFor(() => {
+        expect(
+          document.querySelector('button[aria-label="All 14 consoles"]'),
+        ).not.toBeNull();
       });
     } finally {
       await unmount();

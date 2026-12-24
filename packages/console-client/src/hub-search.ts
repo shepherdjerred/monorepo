@@ -2,7 +2,6 @@ import {
   APP_HOSTS,
   type PlatformIconKey,
 } from "@shepherdjerred/ops-model/tool-links.ts";
-import { useSyncExternalStore } from "react";
 import { z } from "zod";
 
 const PLATFORM_ICON_KEYS = [
@@ -109,6 +108,8 @@ export const HubRailStatusEntrySchema = z.object({
 export const HubRailStatusResponseSchema = z.object({
   generatedAt: z.string().optional(),
   consoles: z.record(z.string(), HubRailStatusEntrySchema),
+  /** Console ids the switchers leave out; an older Hub does not send it. */
+  hiddenConsoles: z.array(z.string()).optional(),
 });
 
 export type HubRailStatusEntry = z.infer<typeof HubRailStatusEntrySchema>;
@@ -116,11 +117,19 @@ export type HubRailStatusMap = Readonly<Record<string, HubRailStatusEntry>>;
 
 export const RAIL_STATUS_CACHE_KEY = "ops-rail-status-v1";
 export const RAIL_STATUS_CACHE_TTL_MS = 60_000;
+/** The longest a console waits for Hub's rail status. */
+export const RAIL_STATUS_TIMEOUT_MS = 5000;
 
 const CachedRailStatusSchema = z.object({
   cachedAt: z.number(),
   consoles: z.record(z.string(), HubRailStatusEntrySchema),
+  hiddenConsoles: z.array(z.string()).optional(),
 });
+
+type HubRailSnapshot = {
+  readonly consoles: HubRailStatusMap;
+  readonly hiddenConsoles?: readonly string[] | undefined;
+};
 
 type RailStatusStorage = Pick<Storage, "getItem" | "setItem">;
 
@@ -131,6 +140,7 @@ export type HubRailStatusOptions = {
   readonly storage?: RailStatusStorage | null;
   readonly now?: () => number;
   readonly cacheTtlMs?: number;
+  readonly timeoutMs?: number;
 };
 
 function defaultSessionStorage(): RailStatusStorage | null {
@@ -145,15 +155,16 @@ function readCachedRailStatus(
   storage: RailStatusStorage | null,
   now: number,
   ttlMs: number,
-): HubRailStatusMap | null {
+): HubRailSnapshot | null {
   if (storage === null) return null;
   try {
     const raw = storage.getItem(RAIL_STATUS_CACHE_KEY);
     if (raw === null) return null;
     const parsed = CachedRailStatusSchema.safeParse(JSON.parse(raw));
-    if (parsed.success && now - parsed.data.cachedAt < ttlMs) {
-      return parsed.data.consoles;
-    }
+    if (!parsed.success) return null;
+    // A negative age means the clock changed since; ask again.
+    const age = now - parsed.data.cachedAt;
+    if (age >= 0 && age < ttlMs) return parsed.data;
   } catch {
     // Corrupt or blocked sessionStorage falls through to network fetch.
   }
@@ -163,13 +174,13 @@ function readCachedRailStatus(
 function writeCachedRailStatus(
   storage: RailStatusStorage | null,
   cachedAt: number,
-  consoles: HubRailStatusMap,
+  { consoles, hiddenConsoles: hidden }: HubRailSnapshot,
 ): void {
   if (storage === null) return;
   try {
     storage.setItem(
       RAIL_STATUS_CACHE_KEY,
-      JSON.stringify({ cachedAt, consoles }),
+      JSON.stringify({ cachedAt, consoles, hiddenConsoles: hidden }),
     );
   } catch {
     // Ignore quota/private-mode storage errors.
@@ -177,14 +188,14 @@ function writeCachedRailStatus(
 }
 
 /**
- * Fetches optional live status dots for the Option A platform rail from Hub's
+ * Fetches the platform rail's live status dots and hidden consoles from Hub's
  * read-only CORS endpoint (`GET /api/v1/rail-status`), cached for 60s in
- * `sessionStorage`. Uses `credentials: "omit"` and degrades silently to `{}`
- * when Hub is unreachable.
+ * `sessionStorage`. Uses `credentials: "omit"`. `null` means Hub did not give
+ * a usable answer in time, unlike an answer without `hiddenConsoles`.
  */
-export async function fetchHubRailStatus(
+export async function fetchHubRailSnapshot(
   options: HubRailStatusOptions = {},
-): Promise<HubRailStatusMap> {
+): Promise<HubRailSnapshot | null> {
   const now = options.now ?? Date.now;
   const ttlMs = options.cacheTtlMs ?? RAIL_STATUS_CACHE_TTL_MS;
   const storage =
@@ -196,22 +207,36 @@ export async function fetchHubRailStatus(
   const hubOrigin = (options.hubOrigin ?? APP_HOSTS.hub).replace(/\/+$/u, "");
   const url = new URL("/api/v1/rail-status", `${hubOrigin}/`);
   const fetchImpl: HubFetch = options.fetch ?? globalThis.fetch;
+  const timeout = AbortSignal.timeout(
+    options.timeoutMs ?? RAIL_STATUS_TIMEOUT_MS,
+  );
 
   try {
     const response = await fetchImpl(url.toString(), {
       method: "GET",
       credentials: "omit",
       headers: { accept: "application/json" },
-      ...(options.signal === undefined ? {} : { signal: options.signal }),
+      signal:
+        options.signal === undefined
+          ? timeout
+          : AbortSignal.any([options.signal, timeout]),
     });
-    if (!response.ok) return {};
+    if (!response.ok) return null;
     const parsed = HubRailStatusResponseSchema.safeParse(await response.json());
-    if (!parsed.success) return {};
-    writeCachedRailStatus(storage, now(), parsed.data.consoles);
-    return parsed.data.consoles;
+    if (!parsed.success) return null;
+    writeCachedRailStatus(storage, now(), parsed.data);
+    return parsed.data;
   } catch {
-    return {};
+    return null;
   }
+}
+
+/** The status dots of {@link fetchHubRailSnapshot}; none without an answer. */
+export async function fetchHubRailStatus(
+  options: HubRailStatusOptions = {},
+): Promise<HubRailStatusMap> {
+  const snapshot = await fetchHubRailSnapshot(options);
+  return snapshot?.consoles ?? {};
 }
 
 export type NormalizedRailStatusEntry = {
@@ -285,82 +310,3 @@ export function createHubSearchFetcher(
 
 /** Default cross-origin federated search loader targeting `APP_HOSTS.hub`. */
 export const hubFederatedSearch = createHubSearchFetcher();
-
-type RailStatusStoreEntry = {
-  value: NormalizedRailStatusMap | undefined;
-  fetchedAt: number;
-  inFlight: boolean;
-  readonly listeners: Set<() => void>;
-};
-
-const railStatusStores = new Map<string, RailStatusStoreEntry>();
-
-function getRailStatusStore(hubOrigin: string): RailStatusStoreEntry {
-  const existing = railStatusStores.get(hubOrigin);
-  if (existing !== undefined) return existing;
-  const created: RailStatusStoreEntry = {
-    value: undefined,
-    fetchedAt: 0,
-    inFlight: false,
-    listeners: new Set(),
-  };
-  railStatusStores.set(hubOrigin, created);
-  return created;
-}
-
-async function loadRailStatus(
-  hubOrigin: string,
-  entry: RailStatusStoreEntry,
-): Promise<void> {
-  try {
-    const raw = await fetchHubRailStatus(
-      hubOrigin === "default" ? {} : { hubOrigin },
-    );
-    entry.fetchedAt = Date.now();
-    entry.value = toRailStatusMap(raw);
-  } finally {
-    entry.inFlight = false;
-    for (const listener of entry.listeners) listener();
-  }
-}
-
-function triggerRailStatusFetch(
-  hubOrigin: string,
-  entry: RailStatusStoreEntry,
-): void {
-  if (!("document" in globalThis)) return;
-  if (entry.inFlight) return;
-  if (entry.value !== undefined && Date.now() - entry.fetchedAt < 30_000) {
-    return;
-  }
-  entry.inFlight = true;
-  void loadRailStatus(hubOrigin, entry);
-}
-
-function serverRailStatusSnapshot(): NormalizedRailStatusMap | undefined {
-  return;
-}
-
-/**
- * Non-blocking browser hook fetching Hub rail status dots for
- * `ConsoleShell["railStatus"]`. Safe in SSR/unit tests without
- * `QueryClientProvider` and silent no-op when Hub is unreachable.
- */
-export function useHubRailStatus(
-  options: { readonly hubOrigin?: string; readonly enabled?: boolean } = {},
-): NormalizedRailStatusMap | undefined {
-  const { hubOrigin, enabled = true } = options;
-  const key = hubOrigin ?? "default";
-  const entry = getRailStatusStore(key);
-  return useSyncExternalStore(
-    (listener) => {
-      entry.listeners.add(listener);
-      if (enabled) triggerRailStatusFetch(key, entry);
-      return () => {
-        entry.listeners.delete(listener);
-      };
-    },
-    () => (enabled ? entry.value : undefined),
-    serverRailStatusSnapshot,
-  );
-}

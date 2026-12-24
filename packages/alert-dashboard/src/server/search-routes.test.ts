@@ -4,7 +4,7 @@ import {
 } from "@shepherdjerred/console-client";
 import { APP_HOSTS } from "@shepherdjerred/ops-model/tool-links.ts";
 import { Hono } from "hono";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 
 import {
   registerSearchRoutes,
@@ -349,6 +349,45 @@ describe("Hub federated search & rail-status routes", () => {
       count: 1,
     });
     expect(body.consoles["errors"]).toMatchObject({ tone: "error", count: 1 });
+    expect(body.hiddenConsoles).toEqual([]);
+  });
+});
+
+async function brokenHiddenConsoles(): Promise<string[]> {
+  throw new Error("flags are down");
+}
+
+describe("Hub rail-status hidden consoles", () => {
+  test("sends the hidden consoles, and keeps the status dots when they are broken", async () => {
+    const warn = vi.spyOn(console, "warn").mockReturnValue();
+    let answer = Promise.resolve(["agents"]);
+    const app = new Hono();
+    registerSearchRoutes(app, {
+      service: stubAlertService(),
+      ops: stubOpsService(),
+      hiddenConsoles: () => answer,
+    });
+    const response = await app.request("/api/v1/rail-status");
+    const body = HubRailStatusResponseSchema.parse(await response.json());
+    expect(body.hiddenConsoles).toEqual(["agents"]);
+
+    for (const broken of [
+      () => Promise.resolve(["not-a-console"]),
+      brokenHiddenConsoles,
+    ]) {
+      warn.mockClear();
+      answer = broken();
+      const degraded = await app.request("/api/v1/rail-status");
+      expect(degraded.status).toBe(200);
+      const status = HubRailStatusResponseSchema.parse(await degraded.json());
+      expect(status).not.toHaveProperty("hiddenConsoles");
+      expect(status.consoles["hub"]).toMatchObject({ tone: "error" });
+      expect(warn).toHaveBeenCalledOnce();
+      expect(warn.mock.calls[0]?.[0]).toContain(
+        "rail_status_hidden_consoles_failed",
+      );
+    }
+    warn.mockRestore();
   });
 });
 

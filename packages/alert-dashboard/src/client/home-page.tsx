@@ -1,4 +1,5 @@
 import { Section as SectionBlock } from "@shepherdjerred/console-ui";
+import { useHiddenConsoles } from "@shepherdjerred/console-ui/components/shell/hidden-consoles.ts";
 import { ExternalLinkIcon } from "lucide-react";
 
 import { APPS, TOOLS, type ExternalEntry } from "./external-links.ts";
@@ -43,10 +44,14 @@ function ExternalGroup({
 }
 
 function Launcher(): React.JSX.Element {
+  const hidden = useHiddenConsoles();
   return (
     <SectionBlock title="Launcher">
       <div className="launcher-groups">
-        <ExternalGroup title="Apps" entries={APPS} />
+        <ExternalGroup
+          title="Apps"
+          entries={APPS.filter(({ id }) => !hidden.includes(id))}
+        />
         <ExternalGroup title="Tools" entries={TOOLS} />
       </div>
     </SectionBlock>

@@ -5,7 +5,6 @@ import {
   useContext,
   useId,
   useRef,
-  useState,
   useSyncExternalStore,
   type KeyboardEvent,
   type ReactNode,
@@ -17,6 +16,7 @@ import {
 } from "@shepherdjerred/console-ui/components/icon-slot.tsx";
 import { isComposing } from "@shepherdjerred/console-ui/components/keyboard/composition.ts";
 import { KeyHint } from "@shepherdjerred/console-ui/components/keyboard/key-hint.tsx";
+import { usePaletteHighlight } from "@shepherdjerred/console-ui/components/palette/use-palette-highlight.ts";
 import { ICONS } from "@shepherdjerred/console-ui/icons.ts";
 
 const SearchIcon = ICONS.search;
@@ -325,7 +325,8 @@ function PaletteCrumbs({
 /**
  * The palette's search box and grouped results, inside a `CommandPalette`.
  * Arrow keys move the highlighted option, Enter chooses it, and the
- * highlight returns to the first option whenever the query changes.
+ * highlight returns to the first option whenever the query changes. When the
+ * list changes, the highlight stays on its option, wherever that moves.
  */
 export function CommandPaletteSearch<Item extends CommandPaletteItem>({
   store,
@@ -345,14 +346,9 @@ export function CommandPaletteSearch<Item extends CommandPaletteItem>({
   const listboxId = `${baseId}-listbox`;
   const optionId = (index: number): string =>
     `${baseId}-option-${String(index)}`;
-  const [highlight, setHighlight] = useState({ key: listKey, index: 0 });
-  const selected = highlight.key === listKey ? highlight.index : 0;
-  const setSelected = (index: number): void => {
-    setHighlight({ key: listKey, index });
-  };
   const backRef = useContext(PaletteBackContext);
   const items = sections.flatMap((section) => section.items);
-  const active = Math.min(selected, items.length - 1);
+  const { active, setHighlighted } = usePaletteHighlight(listKey, items);
 
   function choose(item: Item | undefined): void {
     if (item === undefined) return;
@@ -368,8 +364,9 @@ export function CommandPaletteSearch<Item extends CommandPaletteItem>({
 
   function move(step: 1 | -1): void {
     if (items.length === 0) return;
-    const next = (active + step + items.length) % items.length;
-    setSelected(next);
+    const from = active === -1 && step === -1 ? 0 : active;
+    const next = (from + step + items.length) % items.length;
+    setHighlighted(items[next]?.id ?? null);
     document
       .querySelector(`#${CSS.escape(optionId(next))}`)
       ?.scrollIntoView({ block: "nearest" });
@@ -440,7 +437,7 @@ export function CommandPaletteSearch<Item extends CommandPaletteItem>({
           aria-expanded="true"
           aria-controls={listboxId}
           aria-autocomplete="list"
-          {...(items.length === 0
+          {...(active === -1
             ? {}
             : { "aria-activedescendant": optionId(active) })}
           placeholder={placeholder}
@@ -449,7 +446,7 @@ export function CommandPaletteSearch<Item extends CommandPaletteItem>({
           value={query}
           onChange={(event) => {
             onQueryChange(event.target.value);
-            setSelected(0);
+            setHighlighted(null);
           }}
           onKeyDown={onKeyDown}
         />
@@ -475,7 +472,7 @@ export function CommandPaletteSearch<Item extends CommandPaletteItem>({
                   id={optionId(itemIndex)}
                   selected={itemIndex === active}
                   highlight={() => {
-                    setSelected(itemIndex);
+                    setHighlighted(item.id);
                   }}
                   choose={() => {
                     choose(item);

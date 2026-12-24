@@ -77,6 +77,7 @@ import { z } from "zod";
 import {
   focusOnNavigate,
   routerHrefLink,
+  useHubHiddenConsoles,
   useRouteSearch,
   zodSearch,
 } from "@shepherdjerred/console-client";
@@ -105,6 +106,7 @@ const homeSearch = zodSearch(
 
 function Shell(): React.JSX.Element {
   const navigate = useNavigate();
+  useHubHiddenConsoles();
   const apps = CONSOLE_LINKS.map((link) => ({
     ...link,
     current: link.id === "${name}",

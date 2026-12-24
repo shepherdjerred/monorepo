@@ -39,7 +39,6 @@ export {
   fetchHubRailStatus,
   hubFederatedSearch,
   toRailStatusMap,
-  useHubRailStatus,
   type HubFederatedSearchItem,
   type HubFederatedSearchResponse,
   type HubFetch,
@@ -50,3 +49,4 @@ export {
   type NormalizedRailStatusEntry,
   type NormalizedRailStatusMap,
 } from "./hub-search.ts";
+export { useHubHiddenConsoles, useHubRailStatus } from "./rail-status-store.ts";

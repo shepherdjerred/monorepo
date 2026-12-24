@@ -1,6 +1,7 @@
 import { ExternalLinkIcon, LayoutGridIcon, PanelLeftIcon } from "lucide-react";
 import { useState } from "react";
 import { Popover } from "@shepherdjerred/console-ui/components/overlays/popover.tsx";
+import { useSwitcherConsoles } from "@shepherdjerred/console-ui/components/shell/hidden-consoles.ts";
 import {
   DEFAULT_PLATFORM_SURFACES,
   type OperatorConsoleSurface,
@@ -65,15 +66,14 @@ export function PlatformRail({
   const nextTheme = nextThemePreference(preference);
   const ThemeIcon = THEME_ICON[preference];
 
-  const primaryConsoles = surfaces.operatorConsoles.filter(
-    (entry) => entry.primaryRail,
-  );
+  const consoles = useSwitcherConsoles(surfaces);
+  const primaryConsoles = consoles.filter((entry) => entry.primaryRail);
   const hubConsole = primaryConsoles[0];
   const pinnedConsoles = primaryConsoles.slice(1);
   const hubHost = (
     hubConsole?.host ?? "https://hub.tailnet-1a49.ts.net"
   ).replace(/\/+$/u, "");
-  const consoleCount = surfaces.operatorConsoles.length;
+  const consoleCount = consoles.length;
   const personalCount = surfaces.personalApps.length;
   const toolCount = surfaces.externalTools.length;
 
@@ -149,7 +149,7 @@ export function PlatformRail({
               Consoles ({String(consoleCount)})
             </p>
             <div className="ui-rail-pop-grid">
-              {surfaces.operatorConsoles.map((entry) => {
+              {consoles.map((entry) => {
                 const active = entry.id === currentAppId;
                 const status = railStatus?.[entry.id];
                 const showDot =

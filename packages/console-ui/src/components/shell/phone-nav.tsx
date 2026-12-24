@@ -1,6 +1,7 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { ChevronDownIcon, ExternalLinkIcon } from "lucide-react";
 import { useState, useSyncExternalStore, type ReactNode } from "react";
+import { useSwitcherConsoles } from "@shepherdjerred/console-ui/components/shell/hidden-consoles.ts";
 import {
   DEFAULT_PLATFORM_SURFACES,
   type PlatformSurfaces,
@@ -112,9 +113,8 @@ export function PhoneNav({
     setOpen(false);
   };
 
-  const primaryConsoles = surfaces.operatorConsoles.filter(
-    (entry) => entry.primaryRail,
-  );
+  const consoles = useSwitcherConsoles(surfaces);
+  const primaryConsoles = consoles.filter((entry) => entry.primaryRail);
   const hubHost = (
     primaryConsoles[0]?.host ?? "https://hub.tailnet-1a49.ts.net"
   ).replace(/\/+$/u, "");
@@ -185,9 +185,7 @@ export function PhoneNav({
                 setAllExpanded((current) => !current);
               }}
             >
-              <span>
-                All consoles ({String(surfaces.operatorConsoles.length)})
-              </span>
+              <span>All consoles ({String(consoles.length)})</span>
               <ChevronDownIcon
                 className="ui-drawer-switcher-chevron"
                 data-open={allExpanded ? "true" : undefined}
@@ -197,10 +195,10 @@ export function PhoneNav({
             {allExpanded ? (
               <div className="ui-drawer-switcher-body">
                 <p className="ui-rail-pop-heading">
-                  Consoles ({String(surfaces.operatorConsoles.length)})
+                  Consoles ({String(consoles.length)})
                 </p>
                 <div className="ui-rail-pop-grid">
-                  {surfaces.operatorConsoles.map((entry) => (
+                  {consoles.map((entry) => (
                     <a
                       key={entry.id}
                       href={entry.host}
