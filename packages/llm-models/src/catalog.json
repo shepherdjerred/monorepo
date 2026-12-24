@@ -578,6 +578,54 @@
       }
     }
   },
+  "claude-opus-5-6": {
+    "id": "claude-opus-5-6",
+    "provider": "anthropic",
+    "displayName": "Claude Opus 5.6",
+    "description": "Current Opus-tier model for complex agentic coding and enterprise work; thinking always on.",
+    "pricing": {
+      "modality": "text",
+      "input": 4,
+      "output": 20,
+      "cacheRead": 0.2,
+      "cacheWrite": 5,
+      "cacheWriteByTtl": {
+        "5m": 5,
+        "1h": 8
+      },
+      "serviceTierMultipliers": {
+        "batch": 0.5
+      },
+      "serverToolPricing": {
+        "webSearchPerRequest": 0.01
+      }
+    },
+    "contextWindow": 1000000,
+    "pinnedContextWindow": true,
+    "capabilities": {
+      "inputModalities": ["text", "image"],
+      "outputModalities": ["text"],
+      "tools": true,
+      "structuredOutputs": true,
+      "webSearch": true,
+      "reasoning": true,
+      "supportsTemperature": false,
+      "supportsTopP": false,
+      "adaptiveThinking": true,
+      "effortTiers": ["low", "medium", "high", "xhigh", "max"]
+    },
+    "status": "current",
+    "routes": {
+      "native": {
+        "provider": "anthropic",
+        "modelId": "claude-opus-5-6",
+        "endpoint": "language"
+      },
+      "claudeAgentSdk": {
+        "modelId": "claude-opus-5-6"
+      }
+    }
+  },
   "claude-opus-5-5": {
     "id": "claude-opus-5-5",
     "provider": "anthropic",
@@ -671,6 +719,54 @@
       },
       "claudeAgentSdk": {
         "modelId": "claude-opus-5"
+      }
+    }
+  },
+  "claude-sonnet-5-6": {
+    "id": "claude-sonnet-5-6",
+    "provider": "anthropic",
+    "displayName": "Claude Sonnet 5.6",
+    "description": "Current Sonnet-tier model for everyday coding, agent, and enterprise work.",
+    "pricing": {
+      "modality": "text",
+      "input": 2,
+      "output": 10,
+      "cacheRead": 0.1,
+      "cacheWrite": 2.5,
+      "cacheWriteByTtl": {
+        "5m": 2.5,
+        "1h": 4
+      },
+      "serviceTierMultipliers": {
+        "batch": 0.5
+      },
+      "serverToolPricing": {
+        "webSearchPerRequest": 0.01
+      }
+    },
+    "contextWindow": 1000000,
+    "pinnedContextWindow": true,
+    "capabilities": {
+      "inputModalities": ["text", "image"],
+      "outputModalities": ["text"],
+      "tools": true,
+      "structuredOutputs": true,
+      "webSearch": true,
+      "reasoning": true,
+      "supportsTemperature": false,
+      "supportsTopP": false,
+      "adaptiveThinking": true,
+      "effortTiers": ["low", "medium", "high", "xhigh", "max"]
+    },
+    "status": "current",
+    "routes": {
+      "native": {
+        "provider": "anthropic",
+        "modelId": "claude-sonnet-5-6",
+        "endpoint": "language"
+      },
+      "claudeAgentSdk": {
+        "modelId": "claude-sonnet-5-6"
       }
     }
   },
