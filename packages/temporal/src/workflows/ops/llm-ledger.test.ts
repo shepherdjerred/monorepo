@@ -4,7 +4,10 @@ import type {
   LlmPriceBackfillPosition,
 } from "#activities/ops/llm/backfill-llm-prices.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
-import { runLlmPriceBackfill } from "#workflows/index.ts";
+import {
+  runLlmBudgetTotalsCheck,
+  runLlmPriceBackfill,
+} from "#workflows/index.ts";
 import {
   runWorkflowWithActivityWorker,
   setupWorkflowTestEnvironment,
@@ -51,4 +54,19 @@ test("follows the cursor to the end and adds up the pages", async () => {
     subscriptionEquivalentUsd: 4,
     complete: true,
   });
+});
+
+test("returns what the check of budget totals found", async () => {
+  const found = { checked: 9, different: 2 };
+  const result = await runWorkflowWithActivityWorker(environment(), {
+    activityTaskQueue: TASK_QUEUES.INFRA,
+    workflowPath,
+    activities: { checkLlmBudgetTotals: () => Promise.resolve(found) },
+    execute: async () =>
+      await environment().client.workflow.execute(runLlmBudgetTotalsCheck, {
+        taskQueue: TASK_QUEUES.WORKFLOWS,
+        workflowId: `test-llm-budget-totals-check-${crypto.randomUUID()}`,
+      }),
+  });
+  expect(result).toEqual(found);
 });

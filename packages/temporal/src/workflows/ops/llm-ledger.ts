@@ -1,4 +1,5 @@
 import { log, proxyActivities } from "@temporalio/workflow";
+import type { LlmBudgetTotalsActivities } from "#activities/ops/llm/check-budget-totals.ts";
 import type { AnthropicBatchReconciliationActivities } from "#activities/ops/llm/reconcile-anthropic-batches.ts";
 import type {
   LlmPriceBackfillActivities,
@@ -17,10 +18,25 @@ const { reconcileAnthropicBatches } =
     },
   });
 
-export async function runAnthropicBatchReconciliation() {
+async function runAnthropicBatchReconciliation() {
   const result = await reconcileAnthropicBatches();
   if (result.failed.length > 0 || result.unresolved_submissions > 0) {
     log.warn("Anthropic batch reconciliation needs attention", result);
+  }
+  return result;
+}
+
+const { checkLlmBudgetTotals } = proxyActivities<LlmBudgetTotalsActivities>({
+  taskQueue: TASK_QUEUES.INFRA,
+  startToCloseTimeout: "1 minute",
+  // The gateway answers 503 while its one report connection is taken.
+  retry: { initialInterval: "10 seconds", maximumAttempts: 5 },
+});
+
+async function runLlmBudgetTotalsCheck() {
+  const result = await checkLlmBudgetTotals();
+  if (result.different > 0) {
+    log.warn("LLM budget totals do not match the recorded turns", result);
   }
   return result;
 }
@@ -42,7 +58,7 @@ export type LlmPriceBackfillResult = {
   readonly complete: boolean;
 };
 
-export async function runLlmPriceBackfill(): Promise<LlmPriceBackfillResult> {
+async function runLlmPriceBackfill(): Promise<LlmPriceBackfillResult> {
   let scanned = 0;
   let priced = 0;
   let apiUsd = 0;
@@ -68,3 +84,9 @@ export async function runLlmPriceBackfill(): Promise<LlmPriceBackfillResult> {
   if (!complete) log.warn("LLM price backfill reached its page limit", result);
   return result;
 }
+
+export const llmLedgerWorkflows = {
+  runAnthropicBatchReconciliation,
+  runLlmBudgetTotalsCheck,
+  runLlmPriceBackfill,
+};

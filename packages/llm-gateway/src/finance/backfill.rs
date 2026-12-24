@@ -7,7 +7,7 @@ use super::Finance;
 use crate::catalog::PricedCost;
 use crate::db::map_sqlx_err;
 use crate::db::report_pool::report;
-use crate::db_ledger::unpriced_sql;
+use crate::db_ledger::{change_many_totals, unpriced_sql};
 use crate::db_usage::decode_col as column;
 use crate::parsers::price_subscription_usage;
 use crate::policy::period_start_utc;
@@ -334,6 +334,7 @@ impl Finance {
         }
         let db_error = |err| map_sqlx_err("save prices", err);
         let mut tx = self.store.pool().begin().await.map_err(db_error)?;
+        change_many_totals(&mut tx).await?;
         let saved: Vec<Uuid> = sqlx::query_scalar(concat!(
             "UPDATE spend_events SET cost_usd = new_usd, cost_basis = new_basis, \
                cost_basis_model = new_basis_model, gross_catalog_cost_usd = new_gross_usd, \

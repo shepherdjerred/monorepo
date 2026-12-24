@@ -346,18 +346,31 @@ impl BatchLedger {
     }
 }
 
+/// An operator can make budgets add up every turn again.
+macro_rules! sums_every_turn {
+    () => {
+        "CASE WHEN EXISTS (SELECT FROM budget_sums WHERE source = 'turns') THEN "
+    };
+}
+
+/// All spend of one key since the UTC day that `since` starts, plus its unsettled batches.
 pub(crate) async fn budget_debit_since<'a>(
     executor: impl Executor<'a, Database = Postgres>,
     key: Uuid,
     since: DateTime<Utc>,
 ) -> Result<f64, GatewayError> {
     sqlx::query_scalar(
-        "SELECT (
-           COALESCE((SELECT SUM(cost_usd) FROM spend_events WHERE virtual_key_id = $1 AND created_at >= $2), 0) +
+        concat!("SELECT (COALESCE(", sums_every_turn!(), "
+             (SELECT SUM(cost_usd::numeric) FROM spend_events
+              WHERE virtual_key_id = $1 AND created_at >= $2)
+           ELSE
+             (SELECT SUM(cost_usd) FROM spend_daily_totals
+              WHERE virtual_key_id = $1 AND day >= ($2 AT TIME ZONE 'UTC')::date)
+           END, 0) +
            COALESCE((SELECT SUM(item.reserved_cost_usd) FROM anthropic_batch_items item
                      JOIN anthropic_batches batch ON batch.id = item.batch_id
                       WHERE batch.virtual_key_id = $1 AND batch.released_at IS NULL AND item.outcome IS NULL), 0)
-       )::DOUBLE PRECISION",
+       )::DOUBLE PRECISION"),
     )
     .bind(key)
     .bind(since)
@@ -366,23 +379,31 @@ pub(crate) async fn budget_debit_since<'a>(
     .map_err(db_error)
 }
 
-/// API spend across keys, plus batches admitted but not settled, for one provider or all of them.
+/// API spend across keys since the UTC day that `since` starts, plus batches admitted but not
+/// settled, for one provider or all of them.
 pub(crate) async fn shared_debit_since<'a>(
     executor: impl Executor<'a, Database = Postgres>,
     provider: Option<Provider>,
     since: DateTime<Utc>,
 ) -> Result<f64, GatewayError> {
-    sqlx::query_scalar(
-        "SELECT (
-           COALESCE((SELECT SUM(cost_usd) FROM spend_events
-                     WHERE billing_mode = 'api' AND created_at >= $2
-                       AND ($1::text IS NULL OR provider = $1)), 0) +
+    sqlx::query_scalar(concat!(
+        "SELECT (COALESCE(",
+        sums_every_turn!(),
+        "
+             (SELECT SUM(cost_usd::numeric) FROM spend_events
+              WHERE billing_mode = 'api' AND created_at >= $2
+                AND ($1::text IS NULL OR provider = $1))
+           ELSE
+             (SELECT SUM(cost_usd) FROM spend_daily_totals
+              WHERE billing_mode = 'api' AND day >= ($2 AT TIME ZONE 'UTC')::date
+                AND ($1::text IS NULL OR provider = $1))
+           END, 0) +
            COALESCE((SELECT SUM(item.reserved_cost_usd) FROM anthropic_batch_items item
                      JOIN anthropic_batches batch ON batch.id = item.batch_id
                      WHERE COALESCE($1, 'anthropic') = 'anthropic'
                        AND batch.released_at IS NULL AND item.outcome IS NULL), 0)
-       )::DOUBLE PRECISION",
-    )
+       )::DOUBLE PRECISION"
+    ))
     .bind(provider.map(Provider::as_str))
     .bind(since)
     .fetch_one(executor)

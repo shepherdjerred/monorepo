@@ -98,6 +98,11 @@ impl MigrationSource<'static> for EmbeddedMigrations {
                     "spend_span",
                     include_str!("../../migrations/0017_spend_span.sql"),
                 ),
+                (
+                    18,
+                    "spend_daily_totals",
+                    include_str!("../../migrations/0018_spend_daily_totals.sql"),
+                ),
             ]
             .into_iter()
             .map(|(version, description, sql)| {

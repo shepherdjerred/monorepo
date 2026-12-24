@@ -162,6 +162,11 @@ pub(super) async fn catalog(State(state): State<Arc<AdminState>>) -> Response {
     respond(report.await)
 }
 
+pub(super) async fn check_budget_totals(State(state): State<Arc<AdminState>>) -> Response {
+    let check = async { state.reports()?.check_budget_totals().await };
+    respond(check.await)
+}
+
 pub(super) async fn heartbeat(
     State(state): State<Arc<AdminState>>,
     Json(beat): Json<Heartbeat>,

@@ -55,6 +55,7 @@ import { opsActivities } from "./ops/ops-activities.ts";
 import { agentDeliverySyncActivities } from "./ops/agents/delivery-sync.ts";
 import { opsCiDashboardActivities } from "./ops/ci-dashboard/activities.ts";
 import { ciBudgetAuditActivities } from "./ops/ci-budget-audit/activities.ts";
+import { llmBudgetTotalsActivities } from "./ops/llm/check-budget-totals.ts";
 import { llmPriceBackfillActivities } from "./ops/llm/backfill-llm-prices.ts";
 import { anthropicBatchReconciliationActivities } from "./ops/llm/reconcile-anthropic-batches.ts";
 import { renovateDeltaActivities } from "./ops/renovate-delta/renovate-delta.ts";
@@ -136,6 +137,7 @@ export const infraActivities = {
   ...ciRamPoolTrimActivities,
   ...agentDeliverySyncActivities,
   ...anthropicBatchReconciliationActivities,
+  ...llmBudgetTotalsActivities,
   ...llmPriceBackfillActivities,
   ...renovateDeltaActivities,
 };
