@@ -47,6 +47,11 @@ describe("merge Prometheus metrics", () => {
       Promise.resolve(false),
     );
     expect(queries).toHaveLength(2);
+    // Time blocked on its author before a retry is not queue wait.
+    expect(queries[1]).toContain(
+      "event.attempt = (batch.snapshot->>'attempt')::int",
+    );
+    expect(queries[1]).not.toContain("createdAt");
     expect(snapshot.batchesByState.queued).toBe(3);
     expect(snapshot.batchesByState["needs-action"]).toBe(1);
     expect(snapshot.batchesByState.merged).toBe(42);
