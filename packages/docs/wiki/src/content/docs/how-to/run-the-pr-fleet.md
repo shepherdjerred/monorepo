@@ -22,11 +22,11 @@ bun run pr:fleet \
 `--author` adds your own drafts to the fleet and keeps bot-authored PRs out.
 Drop it to take every open PR.
 
-Pick one stable model ID from the repository catalog, and set the key for the
-provider it routes to (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, or
-`GEMINI_API_KEY`) before starting the controller. That exact model powers both
-the conversational master and every worker, and the controller fails at startup
-when its provider has no key.
+Pick one stable model ID from the repository catalog, and run the controller
+under `toolkit run --env LLM_GATEWAY_URL,LLM_GATEWAY_API_KEY,LLM_GATEWAY_HOST --`
+so it can reach the LLM gateway. That exact model powers both the conversational
+master and every worker, and the controller fails at startup when either gateway
+setting is missing. It does not use direct provider keys.
 
 ## 2. Watch it
 

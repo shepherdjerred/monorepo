@@ -91,9 +91,11 @@ render and getting a go-ahead when the target is a server people play on.
    (chimney, porch, garden, path, flower boxes). When the winner is a DSL
    build, `toolkit mc build run <dir>` on the canvas freezes it for replay
    and promote. `critique`, `judge` and `knockout` default to `gpt-6.1-sol`
-   and need `OPENAI_API_KEY`; without it, score by eye from the sheet and
-   record it with `critique <dir> --scores "axis=n,…,aesthetic=n" --note
-   "…"`, which journals the critique the same way.
+   and need the LLM gateway (`toolkit run --env
+   LLM_GATEWAY_URL,LLM_GATEWAY_API_KEY,LLM_GATEWAY_HOST -- toolkit mc build
+   …`); without it, score by eye from the sheet and record it with
+   `critique <dir> --scores "axis=n,…,aesthetic=n" --note "…"`, which
+   journals the critique the same way.
 
 6. **Replay:** `toolkit mc build replay <dir>` replays the log on a fresh
    seeded sandbox. A mismatch means non-deterministic ops (random `%`

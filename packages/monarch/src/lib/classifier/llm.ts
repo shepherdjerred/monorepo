@@ -1,7 +1,7 @@
 import { generateText } from "ai";
+import { gatewayCredentialsFromEnv } from "@shepherdjerred/llm-runtime/credentials";
 import {
   createLlmRuntime,
-  providerCredentialsFromEnv,
   generateValidatedObject,
   StructuredOutputUsageError,
   webSearchTool,
@@ -19,7 +19,7 @@ let webSearchEnabled = false;
 
 export function initLlm(model?: string): void {
   runtime = createLlmRuntime({
-    credentials: providerCredentialsFromEnv(Bun.env, { caller: "monarch" }),
+    credentials: gatewayCredentialsFromEnv(Bun.env, { caller: "monarch" }),
     service: "monarch",
     appName: "Monarch Transaction Classifier",
   });

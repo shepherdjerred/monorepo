@@ -12,7 +12,7 @@
 // up front, a `lookup` tool for anything else). The budget covers the generator
 // and both judges together. A second run of the same model passes --run 2, which
 // is mixed into every request key so the models are asked again. Credentials:
-// see tips-model.ts (an Anthropic key and an OpenAI key).
+// see tips-model.ts (the LLM gateway only).
 
 import { parseArgs } from "node:util";
 import { writeFormatted } from "./write-formatted.ts";

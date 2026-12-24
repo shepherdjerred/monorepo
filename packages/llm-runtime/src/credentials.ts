@@ -142,6 +142,26 @@ export function providerCredentialsFromEnv(
 }
 
 /**
+ * Credentials for operator scripts, which call models only through the gateway.
+ *
+ * Direct provider keys in the environment are ignored rather than used as a
+ * fallback, and a missing gateway setting is an error that names it. Deployed
+ * services still read `providerCredentialsFromEnv`.
+ */
+export function gatewayCredentialsFromEnv(
+  env: CredentialEnv = Bun.env,
+  defaults: GatewayAttributionDefaults = {},
+): { readonly gateway: GatewayCredentials } {
+  const gateway = gatewayFromEnv(env, defaults);
+  if (gateway === undefined) {
+    throw new Error(
+      "LLM gateway is not configured; set LLM_GATEWAY_URL and LLM_GATEWAY_API_KEY",
+    );
+  }
+  return { gateway };
+}
+
+/**
  * Fail fast when the provider a model routes to has no credentials.
  *
  * The runtime already refuses at the first call, which is right for services.

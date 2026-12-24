@@ -1,18 +1,18 @@
 // The LLM-backed TipModel for the tip eval and pipeline scripts: the
 // repository's LLM runtime (`createLlmRuntime`) with the AI SDK's tool loop on
 // top, because `generateValidatedObject` takes no tools. Credentials come from
-// the environment (`providerCredentialsFromEnv`); prices come from the model
+// the environment (`gatewayCredentialsFromEnv`); prices come from the model
 // catalog. Locally, `toolkit run` supplies the developer gateway key:
 //
 //   toolkit run --env LLM_GATEWAY_URL,LLM_GATEWAY_API_KEY,LLM_GATEWAY_HOST -- \
 //     bun packages/scout-for-lol/packages/data/scripts/pipeline/full-run.ts ...
 
 import { getPricing, requireNativeRoute } from "@shepherdjerred/llm-models";
+import { gatewayCredentialsFromEnv } from "@shepherdjerred/llm-runtime/credentials";
 import {
   createLlmRuntime,
   mergeProviderOptions,
   parseNativeUsage,
-  providerCredentialsFromEnv,
   reasoningProviderOptions,
   requireCredentialsFor,
 } from "@shepherdjerred/llm-runtime";
@@ -86,7 +86,7 @@ export function createLlmTipModel(
   modelId: string,
   options: { reasoningEffort?: "low" | "medium" | "high" } = {},
 ): TipModel {
-  const credentials = providerCredentialsFromEnv(Bun.env, {
+  const credentials = gatewayCredentialsFromEnv(Bun.env, {
     caller: "scout-data",
   });
   requireCredentialsFor(modelId, credentials);

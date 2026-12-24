@@ -11,13 +11,6 @@ export const PROVIDER_CREDENTIAL_WIRING_PATHS = new Set([
   "packages/homelab/src/cdk8s/src/misc/llm-provider-credentials.ts",
   "packages/homelab/src/cdk8s/src/resources/temporal/workers/operations-workers.ts",
   "packages/homelab/src/cdk8s/src/resources/temporal/workers/worker.ts",
-  "packages/scout-for-lol/dev-web.env.tpl",
-  // Operator CLIs document the key they read through providerCredentialsFromEnv.
-  "packages/monarch/scripts/match-emails.ts",
-  "packages/temporal/scripts/glitter/run-glitter-context-refresh-local.ts",
-  // Centralized 1Password credential broker (`toolkit run --env OPENAI_API_KEY`),
-  // not an inference callsite.
-  "packages/toolkit/src/lib/credential-registry.ts",
 ]);
 
 // Deployment binds scoped names to the old Secret field through key handoff.

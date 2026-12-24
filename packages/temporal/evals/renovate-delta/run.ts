@@ -1,6 +1,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { parseArgs } from "node:util";
+import { gatewayCredentialsFromEnv } from "@shepherdjerred/llm-runtime/credentials";
 import { GitHubClient } from "@shepherdjerred/ops-clients/github.ts";
 import type { RenovateCandidateEnrichment } from "@shepherdjerred/ops-model/facets.ts";
 import {
@@ -276,6 +277,14 @@ async function runQualityPass(
   };
 }
 
+/**
+ * The shared runtime still accepts a direct key; an eval must not. Golden mode
+ * runs the enrichment pipeline, so it calls models without --judge too.
+ */
+function requireGatewayForModelCalls(mode: string, judge: boolean): void {
+  if (mode === "golden" || judge) gatewayCredentialsFromEnv();
+}
+
 async function main(): Promise<void> {
   const { values } = parseArgs({
     args: Bun.argv.slice(2),
@@ -307,6 +316,8 @@ async function main(): Promise<void> {
   const judgeLimit = parseJudgeLimit(
     values["judge-limit"] ?? values["judge-sample"],
   );
+
+  requireGatewayForModelCalls(mode, values.judge);
 
   const { targets, source } =
     mode === "golden"

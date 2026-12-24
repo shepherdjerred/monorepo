@@ -205,7 +205,7 @@ ${input.program}
 \`\`\``;
 }
 
-/** A real model behind `AskCode`; fails fast without the provider's credentials. */
+/** A real model behind `AskCode`; fails fast without the LLM gateway. */
 export function llmCodeReviewer(model: string): AskCode {
   const runtime = judgeRuntime(model);
   return async (input) => {

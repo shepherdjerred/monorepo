@@ -12,6 +12,7 @@
  * LLM_GATEWAY_URL with LLM_GATEWAY_API_KEY. A non-dry run additionally opens a pull request and needs
  * the GITHUB_APP_* credentials.
  */
+import { gatewayCredentialsFromEnv } from "@shepherdjerred/llm-runtime/credentials";
 import { MockActivityEnvironment } from "@temporalio/testing";
 import { glitterContextRefreshActivities } from "#activities/glitter/context/refresh/glitter-context-refresh.ts";
 import type { GlitterContextRefreshInput } from "#activities/glitter/context/refresh/glitter-context-refresh.ts";
@@ -73,6 +74,8 @@ function splitFlag(argument: string): [string, string | undefined] {
 }
 
 const input = parseArguments(process.argv.slice(2));
+// The activity's runtime still accepts a direct key; a local run must not.
+gatewayCredentialsFromEnv();
 const environment = new MockActivityEnvironment({
   workflowExecution: {
     workflowId: "glitter-context-refresh-local",

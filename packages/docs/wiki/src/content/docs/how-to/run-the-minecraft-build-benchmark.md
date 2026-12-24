@@ -16,7 +16,9 @@ history in the repository under
 
 - Docker, an authenticated agent CLI (`codex` or `claude`) and model spend:
   the eval runner is manual and never runs in CI.
-- `OPENAI_API_KEY` (or the key for the `--model` you pass) for the judge.
+- `LLM_GATEWAY_URL` and `LLM_GATEWAY_API_KEY` for the judge. Wrap a judging
+  command in `toolkit run --env LLM_GATEWAY_URL,LLM_GATEWAY_API_KEY,LLM_GATEWAY_HOST --`
+  to supply them.
 - One checkout per harness version you want to rate: the runner evaluates
   `HEAD`, so commit first.
 

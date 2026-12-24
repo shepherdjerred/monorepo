@@ -102,13 +102,12 @@ describe("streambot OpenAI access", () => {
     expect(openAiSdkOptions(access)).toEqual({ apiKey: "sk-legacy" });
   });
 
-  test("scripts resolve the same access from the environment", () => {
+  test("scripts resolve the gateway and never a direct key", () => {
     expect(requireVoiceOpenAiAccessFromEnv(GATEWAY_ENV).kind).toBe("gateway");
-    expect(
-      requireVoiceOpenAiAccessFromEnv({ OPENAI_API_KEY: "sk-legacy" }),
-    ).toEqual({ kind: "direct", apiKey: "sk-legacy" });
-    expect(() => requireVoiceOpenAiAccessFromEnv({})).toThrow(
-      "LLM_GATEWAY_URL",
-    );
+    for (const env of [{}, { OPENAI_API_KEY: "sk-legacy" }]) {
+      expect(() => requireVoiceOpenAiAccessFromEnv(env)).toThrow(
+        "set LLM_GATEWAY_URL and LLM_GATEWAY_API_KEY",
+      );
+    }
   });
 });

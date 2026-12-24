@@ -19,9 +19,9 @@ import {
   type ExploreCapabilityCase,
   type ExploreCapabilityCorpus,
 } from "@scout-for-lol/data";
+import { gatewayCredentialsFromEnv } from "@shepherdjerred/llm-runtime/credentials";
 import {
   createLlmRuntime,
-  providerCredentialsFromEnv,
   requireCredentialsFor,
 } from "@shepherdjerred/llm-runtime";
 import { generateText, Output, stepCountIs } from "ai";
@@ -173,13 +173,14 @@ async function evaluateCase(
 }
 
 async function main(): Promise<void> {
-  requireCredentialsFor(EXPLORE_CAPABILITY_EVAL_MODEL);
+  const credentials = gatewayCredentialsFromEnv(Bun.env, {
+    caller: "scout-explore-capability-evals",
+  });
+  requireCredentialsFor(EXPLORE_CAPABILITY_EVAL_MODEL, credentials);
   const startedAt = Date.now();
   const { corpus, raw } = await loadCorpus();
   const runtime = createLlmRuntime({
-    credentials: providerCredentialsFromEnv(Bun.env, {
-      caller: "scout-explore-capability-evals",
-    }),
+    credentials,
     service: "scout-explore-capability-evals",
     appName: "Scout Explore Capability Evals",
   });

@@ -28,9 +28,8 @@ Usage:
   bun run voice:corpus:generate [--phrase hey-streambot|hey-scout] [--refresh]
 
 The default phrase is hey-streambot, writing streambot's canonical fixtures. Each phrase writes
-into its own committed corpus directory. Requires LLM_GATEWAY_URL and LLM_GATEWAY_API_KEY (or the
-legacy OPENAI_API_KEY) and, on macOS, the built-in
-say voice plus ffmpeg.
+into its own committed corpus directory. Requires LLM_GATEWAY_URL and LLM_GATEWAY_API_KEY
+and, on macOS, the built-in say voice plus ffmpeg.
 `);
   process.exit(0);
 }

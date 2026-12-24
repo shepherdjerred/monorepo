@@ -263,16 +263,6 @@ traffic may be shared.
 3. Start a managed worktree and check that its naming request appears under
    `herdr-naming` in the gateway traces.
 
-### Move Scout local development to its own OpenAI project
-
-1. Apply the `scout-local` service account and verify the $10 monthly project
-   limit and its vault handoff.
-2. Copy the secret reference for the
-   `credential` field in `openai-local-scout-development`. Use it as
-   `OPENAI_API_KEY` in Scout's `dev-web.env.tpl`.
-3. Make an inference request from Scout and verify usage in the project before
-   retiring the previous credential.
-
 ## 5. Mint or rotate a Gemini API key
 
 The `google` stack creates each workload's project, a role-less service

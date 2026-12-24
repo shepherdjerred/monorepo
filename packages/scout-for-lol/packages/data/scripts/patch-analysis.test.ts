@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { requireCredentialsFor } from "@shepherdjerred/llm-runtime";
 import {
   analyzePatch,
@@ -110,18 +110,17 @@ describe("parsePatchAnalysis", () => {
 });
 
 describe("analyzePatch credentials", () => {
-  test("fails before any model call when Anthropic has no credentials", async () => {
-    await expect(
-      analyzePatch(PATCH, "official notes", DATE, {}),
-    ).rejects.toThrow(/routes to anthropic, but no anthropic credentials/);
-  });
-
-  test("an OpenAI-only environment is not enough for the Opus model", async () => {
-    await expect(
-      analyzePatch(PATCH, "official notes", DATE, {
-        openai: { apiKey: "sk-test" },
-      }),
-    ).rejects.toThrow(/ANTHROPIC_API_KEY or the ANTHROPIC_FEDERATION_/);
+  test("fails before any model call without a gateway, even with a direct key", async () => {
+    vi.stubEnv("LLM_GATEWAY_URL", undefined);
+    vi.stubEnv("LLM_GATEWAY_API_KEY", undefined);
+    vi.stubEnv("ANTHROPIC_API_KEY", "sk-ant");
+    try {
+      await expect(analyzePatch(PATCH, "official notes", DATE)).rejects.toThrow(
+        "set LLM_GATEWAY_URL and LLM_GATEWAY_API_KEY",
+      );
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   test("llm-gateway credentials satisfy the Opus credential preflight", () => {

@@ -25,7 +25,8 @@ phrase-parameterized; Scout work selects it with `--phrase hey-scout` / `--phras
 - **Linux GPU worker** (single 24 GB-class GPU, 50–100 GB free disk): dataset setup and the
   100,000-step training run. Expect roughly **1–2 days wall-clock** end to end; no paid
   credentials are involved.
-- **macOS operator machine**: corpus generation (`say` + ffmpeg + `OPENAI_API_KEY`), feedback
+- **macOS operator machine**: corpus generation (`say` + ffmpeg + `LLM_GATEWAY_URL` and
+  `LLM_GATEWAY_API_KEY`), feedback
   clips, keyword/harness tooling, evaluation, and packaging from the monorepo.
 
 ## GPU run (Linux worker)

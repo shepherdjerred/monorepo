@@ -30,7 +30,7 @@ const snapshot: FleetSnapshot = {
 };
 
 const fleetModel = resolveFleetModel("gpt-5.6-sol", {
-  openai: { apiKey: "test-key" },
+  gateway: { url: "https://llm-gateway.example.test", apiKey: "test-key" },
 });
 
 const noop = (): void => {

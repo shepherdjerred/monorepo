@@ -2,9 +2,9 @@ import path from "node:path";
 import { readdir } from "node:fs/promises";
 import { z } from "zod";
 import { Output, generateText } from "ai";
+import { gatewayCredentialsFromEnv } from "@shepherdjerred/llm-runtime/credentials";
 import {
   createLlmRuntime,
-  providerCredentialsFromEnv,
   requireCredentialsFor,
 } from "@shepherdjerred/llm-runtime";
 import {
@@ -282,7 +282,10 @@ async function main(): Promise<void> {
     process.stdout.write(`${USAGE}\n`);
     return;
   }
-  requireCredentialsFor(EXPLORE_JUDGE_MODEL);
+  const credentials = gatewayCredentialsFromEnv(Bun.env, {
+    caller: "scout-explore-replay-judge",
+  });
+  requireCredentialsFor(EXPLORE_JUDGE_MODEL, credentials);
   const { bundleDir, concurrency } = parseArgs(args);
 
   const manifest = ReplayManifestSchema.parse(
@@ -303,9 +306,7 @@ async function main(): Promise<void> {
     `judging ${records.length.toString()} cases from ${manifest.runId} with ${EXPLORE_JUDGE_MODEL}\n`,
   );
   const runtime = createLlmRuntime({
-    credentials: providerCredentialsFromEnv(Bun.env, {
-      caller: "scout-explore-replay-judge",
-    }),
+    credentials,
     service: "scout-explore-replay-judge",
     appName: "Scout Explore Replay Judge",
   });

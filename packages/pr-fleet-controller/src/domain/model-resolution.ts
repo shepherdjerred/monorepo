@@ -1,8 +1,5 @@
-import {
-  createLlmRuntime,
-  providerCredentialsFromEnv,
-  type LlmRuntime,
-} from "@shepherdjerred/llm-runtime";
+import { gatewayCredentialsFromEnv } from "@shepherdjerred/llm-runtime/credentials";
+import { createLlmRuntime, type LlmRuntime } from "@shepherdjerred/llm-runtime";
 
 export type FleetModel = {
   id: string;
@@ -12,7 +9,7 @@ export type FleetModel = {
 
 export function resolveFleetModel(
   modelId: string,
-  credentials = providerCredentialsFromEnv(Bun.env, {
+  credentials = gatewayCredentialsFromEnv(Bun.env, {
     caller: "pr-fleet-controller",
   }),
 ): FleetModel {
