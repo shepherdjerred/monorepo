@@ -369,7 +369,7 @@ fn model_matches(pattern: &str, model: &str) -> bool {
     false
 }
 
-fn period_start_utc(period: BudgetPeriod, now: DateTime<Utc>) -> DateTime<Utc> {
+pub(crate) fn period_start_utc(period: BudgetPeriod, now: DateTime<Utc>) -> DateTime<Utc> {
     let today_midnight = now
         .date_naive()
         .and_hms_opt(0, 0, 0)

@@ -22,6 +22,7 @@ async fn seed_key(
                 rpm_limit: rpm,
                 tpm_limit: tpm,
                 expires_at: None,
+                ..Default::default()
             },
             "gw_11112222".to_owned(),
             "hash_test".to_owned(),

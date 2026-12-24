@@ -103,6 +103,7 @@ async fn postgres_batch_proxy_reconciles_a_long_result_stream_after_http_acknowl
                     rpm_limit: None,
                     tpm_limit: None,
                     expires_at: None,
+                    ..Default::default()
                 },
                 prefix,
                 hash,

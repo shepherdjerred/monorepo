@@ -38,6 +38,7 @@ async fn retired_provider_history_remains_readable_while_writes_and_routes_fail(
                 rpm_limit: Some(100),
                 tpm_limit: None,
                 expires_at: None,
+                ..Default::default()
             },
             key_prefix,
             key_hash,

@@ -7,6 +7,7 @@ use std::collections::HashMap;
 use thiserror::Error;
 use uuid::Uuid;
 
+pub mod admin;
 mod alias;
 pub mod limits;
 mod recorded_provider;
@@ -237,6 +238,7 @@ pub struct VirtualKeyRecord {
     pub id: Uuid,
     pub name: String,
     pub key_prefix: String,
+    #[serde(default, skip_serializing)]
     pub key_hash: String,
     pub workload: String,
     pub owner: String,
@@ -249,6 +251,20 @@ pub struct VirtualKeyRecord {
     pub revoked_at: Option<DateTime<Utc>>,
     #[serde(default)]
     pub expires_at: Option<DateTime<Utc>>,
+    #[serde(default)]
+    pub description: String,
+    #[serde(default)]
+    pub tags: Vec<String>,
+    /// To the minute.
+    #[serde(default)]
+    pub last_used_at: Option<DateTime<Utc>>,
+    #[serde(default)]
+    pub rotated_at: Option<DateTime<Utc>>,
+    #[serde(default, skip_serializing)]
+    pub previous_key_hash: Option<String>,
+    /// Until when the secret replaced by the last rotation still works.
+    #[serde(default)]
+    pub previous_key_expires_at: Option<DateTime<Utc>>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -466,4 +482,8 @@ pub struct CreateVirtualKeyInput {
     pub tpm_limit: Option<i32>,
     #[serde(default)]
     pub expires_at: Option<DateTime<Utc>>,
+    #[serde(default)]
+    pub description: String,
+    #[serde(default)]
+    pub tags: Vec<String>,
 }
