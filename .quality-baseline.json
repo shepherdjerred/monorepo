@@ -167,7 +167,7 @@
     "packages/homelab/src/cdk8s/config/bazarr/test_subhd.py": 811,
     "packages/homelab/src/cdk8s/config/bazarr/zimuku.py": 522,
     "packages/landing-pages/src/items/the-storm/landing.css": 557,
-    "packages/llm-gateway/src/connect.rs": 951,
+    "packages/llm-gateway/src/connect.rs": 920,
     "packages/llm-gateway/src/db.rs": 918,
     "packages/macos-cross-compiler/applebuild/Sources/applebuild/Build.swift": 677,
     "packages/macos-machine-vitals/Sources/VitalsCore/MacCollector.swift": 557,

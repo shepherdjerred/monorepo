@@ -1,7 +1,7 @@
 use crate::parsers::{
     HttpExchange, ParsedExchange, SubscriptionTurnInput, build_subscription_turn, header_ci,
-    is_sse_response, maybe_decompress_body, parse_json_or_null, parse_sse_json_events,
-    parse_timestamp_str, sse_events_to_json_array, strip_query,
+    is_sse_response, parse_json_or_null, parse_sse_json_events, parse_timestamp_str,
+    sse_events_to_json_array, strip_query,
 };
 use crate::types::{NormalizedUsage, Provider, QuotaSnapshot, QuotaWindow};
 use chrono::Utc;
@@ -23,24 +23,23 @@ pub fn parse_http(exchange: &HttpExchange<'_>) -> ParsedExchange {
     }
 
     if exchange.method.eq_ignore_ascii_case("POST") && path == "/v1/messages" {
-        let req_body_bytes = maybe_decompress_body(exchange.request_headers, exchange.request_body);
-        let req_json = parse_json_or_null(&req_body_bytes);
+        let req_body_bytes = exchange.request_body;
+        let req_json = parse_json_or_null(req_body_bytes);
         let req_model = req_json
             .get("model")
             .and_then(|v| v.as_str())
             .unwrap_or("unknown")
             .to_owned();
 
-        let resp_body_bytes =
-            maybe_decompress_body(exchange.response_headers, exchange.response_body);
+        let resp_body_bytes = exchange.response_body;
 
         let (response_model, usage, resp_json) =
-            if is_sse_response(exchange.response_headers, &resp_body_bytes) {
-                let events = parse_sse_json_events(&resp_body_bytes);
+            if is_sse_response(exchange.response_headers, resp_body_bytes) {
+                let events = parse_sse_json_events(resp_body_bytes);
                 let (model, usage) = extract_sse_usage(&events);
-                (model, usage, sse_events_to_json_array(&events))
+                (model, usage, sse_events_to_json_array(events))
             } else {
-                let json = parse_json_or_null(&resp_body_bytes);
+                let json = parse_json_or_null(resp_body_bytes);
                 let model = json
                     .get("model")
                     .and_then(|v| v.as_str())

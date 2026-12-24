@@ -3,9 +3,9 @@
 //! A turn streams thousands of delta frames. Only the client's request and the frame that ends the
 //! turn (or reports rate limits) carry anything recorded, so only those are kept.
 
+use crate::body_scan::BodyScanner;
 use crate::parsers::{WsDirection, WsFrame};
 use chrono::{DateTime, Utc};
-use serde::Deserialize;
 use serde_json::{Value, json};
 
 /// Largest client request frame kept for the archive; a longer one keeps only its type and model.
@@ -18,12 +18,13 @@ pub(super) enum ServerSignal {
     Completed,
 }
 
-#[derive(Default, Deserialize)]
-struct FrameProbe {
-    #[serde(default, rename = "type")]
-    kind: Value,
-    #[serde(default)]
-    model: Value,
+/// The accounting fields of a frame, which has to be a whole JSON object.
+fn probe(text: &str) -> Option<Value> {
+    let mut found = None;
+    BodyScanner::new("application/json").feed(text.as_bytes(), &mut |document, _| {
+        found.get_or_insert(document.into_value());
+    });
+    found
 }
 
 struct RequestFrame {
@@ -57,23 +58,23 @@ impl WsTurn {
     }
 
     pub(super) fn observe_client(&mut self, text: &str, at: DateTime<Utc>) {
-        let Ok(probe) = serde_json::from_str::<FrameProbe>(text) else {
+        let Some(probe) = probe(text) else {
             return;
         };
         self.started_at.get_or_insert(at);
         if matches!(
-            probe.kind.as_str(),
+            probe["type"].as_str(),
             Some("response.create" | "response.append")
         ) {
             self.in_progress = true;
         }
-        let names_model = probe.model.is_string();
+        let names_model = probe["model"].is_string();
         if !names_model && self.request_names_model {
             self.model_request = self.request.take();
         }
         self.request_names_model = names_model;
         let text = if text.len() > MAX_REQUEST_FRAME_BYTES {
-            json!({"type": probe.kind, "model": probe.model, "truncated": true}).to_string()
+            json!({"type": probe["type"], "model": probe["model"], "truncated": true}).to_string()
         } else {
             text.to_owned()
         };
@@ -83,14 +84,13 @@ impl WsTurn {
 
     pub(super) fn observe_server(&mut self, text: &str, at: DateTime<Utc>) -> Option<ServerSignal> {
         self.started_at.get_or_insert(at);
-        let probe = serde_json::from_str::<FrameProbe>(text).ok()?;
-        match probe.kind.as_str()? {
+        let probe = probe(text)?;
+        match probe["type"].as_str()? {
             "codex.rate_limits" | "rate_limits.updated" => Some(ServerSignal::RateLimits),
             "response.completed" | "response.done" => Some(ServerSignal::Completed),
             // These end a turn too, but only some of them used tokens.
             "response.incomplete" | "response.failed" => {
-                let used_tokens = serde_json::from_str::<Value>(text)
-                    .is_ok_and(|v| v.pointer("/response/usage").is_some_and(Value::is_object));
+                let used_tokens = probe["response"]["usage"].is_object();
                 if !used_tokens {
                     *self = Self::new(at);
                 }

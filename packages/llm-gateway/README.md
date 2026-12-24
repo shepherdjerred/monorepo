@@ -41,8 +41,21 @@ unread. Each such connection is logged and counted in
 
 The proxy keeps the first 8 MiB of a decoded body. From the rest it keeps only
 the fields that accounting needs, such as usage and model, marked
-`"truncated": true`. It reads plain and gzip bodies. A field over 8 KiB is
-dropped, so memory stays bounded however far a body expands.
+`"truncated": true`. It reads plain and gzip bodies.
+
+Memory for recording is bounded for the whole process, whatever clients send:
+
+- One of these fields is dropped if it is over 8 KiB, or if parsing it would
+  take over 64 KiB.
+- All captured bodies share 64 MiB. A body that finds no room is cut short, as
+  if it were over 8 MiB.
+- Turns are parsed one at a time, after the client has its answer.
+- Parsed JSON can take 100 times the memory of its text. A body whose JSON would
+  need over 32 MiB besides its strings is archived as
+  `{"unparsed": true, "bytes": ..., "text": ...}`. Its usage and model are still
+  recorded. A real session of 8 MiB needs about 3 MiB.
+- Bodies waiting for the archive share 64 MiB. A turn that finds no room within
+  two seconds is recorded with its usage and without its bodies.
 
 Grok Build's calls to `api2.cursor.sh` are Protocol Buffers without a published
 schema. Each streaming call (Connect streaming, or gRPC) is recorded as one xAI
