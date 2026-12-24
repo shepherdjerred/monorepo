@@ -486,6 +486,14 @@ describe("remediation command environment", () => {
     });
     await runCodexPrRemediation(spec({ formatFiles: true }), {
       ...deps,
+      commandRunner: async (command, options) => {
+        // An earlier run left the branch of this proposal on the remote.
+        if (command[1] === "ls-remote") {
+          const branch = String(command.at(-1)).replace("refs/heads/", "");
+          await git(origin.repoDir, "branch", branch);
+        }
+        return recordingRunner(command, options);
+      },
       env: {
         ...needed,
         OPENAI_API_KEY: "dummy-openai-value",
@@ -507,15 +515,19 @@ describe("remediation command environment", () => {
     const withAskpass = [...withToken, "GIT_ASKPASS"].toSorted();
     const expectedNames = (command: string[]): string[] => {
       if (command[0] === "gh") return withToken;
-      const remote = new Set(["ls-remote", "push"]);
-      return command.some((part) => remote.has(part))
-        ? withAskpass
-        : base.toSorted();
+      const publishes =
+        command[1] === "ls-remote" ||
+        command[1] === "push" ||
+        (command[1] === "fetch" && !command.includes("--quiet"));
+      return publishes ? withAskpass : base.toSorted();
     };
     const checked = calls.filter(
       ({ command }) => !command[0]?.startsWith("bun"),
     );
-    expect(checked.length).toBeGreaterThan(15);
+    // Main's history and the branch are both fetched with the token.
+    expect(
+      checked.filter(({ names }) => names.includes("GIT_ASKPASS")).length,
+    ).toBe(4);
     for (const { command, names } of checked) {
       expect({ command, names }).toEqual({
         command,
