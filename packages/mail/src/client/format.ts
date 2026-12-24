@@ -70,6 +70,8 @@ export type OutboxSearch = {
   readonly status?: StatusFilter | undefined;
   readonly client?: string | undefined;
   readonly q?: string | undefined;
+  /** Messages to skip; absent on the first page. */
+  readonly offset?: number | undefined;
 };
 
 /** The filter the outbox reads: blank client and query mean no filter. */

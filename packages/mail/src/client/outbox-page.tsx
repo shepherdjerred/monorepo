@@ -5,6 +5,7 @@ import {
   ExactTime,
   FigureStrip,
   HeaderBar,
+  Pager,
   SearchField,
   State,
   StatusGlyph,
@@ -32,7 +33,12 @@ import {
   type OutboxSearch,
 } from "./format.ts";
 import { registerSearchInput } from "./nav-state.ts";
-import { MailLink } from "./router-link.tsx";
+import {
+  outboxCountLabel,
+  outboxPageHref,
+  outboxPageInfo,
+} from "./outbox-paging.ts";
+import { MailLink, routerLink } from "./router-link.tsx";
 
 function OutboxTable({
   items,
@@ -102,12 +108,70 @@ function OutboxTable({
   );
 }
 
+/** One page of messages, or why it has none, and the links to the others. */
+function OutboxPageView({
+  data,
+  search,
+  filtered,
+}: {
+  readonly data: AdminMessagesResponse;
+  readonly search: OutboxSearch;
+  readonly filtered: boolean;
+}): React.JSX.Element {
+  const offset = search.offset ?? 0;
+  const { older, lastPage } = outboxPageInfo(
+    offset,
+    data.items.length,
+    data.total,
+  );
+  if (lastPage !== undefined) {
+    return (
+      <State
+        kind="empty"
+        action={
+          <MailLink className="ui-btn" href={outboxPageHref(search, lastPage)}>
+            Go to the last page
+          </MailLink>
+        }
+      >
+        This page is past the end of the list.
+      </State>
+    );
+  }
+  if (data.items.length === 0) {
+    return (
+      <State kind="empty">
+        {filtered
+          ? "No outbound messages match the current filter."
+          : "No outbound messages stored yet."}
+      </State>
+    );
+  }
+  return (
+    <>
+      <OutboxTable items={data.items} />
+      {older !== undefined || offset > 0 ? (
+        <Pager
+          label="Outbox pages"
+          {...(offset > 0 ? { newerHref: outboxPageHref(search, 0) } : {})}
+          {...(older === undefined
+            ? {}
+            : { olderHref: outboxPageHref(search, older) })}
+          renderLink={routerLink}
+        />
+      ) : null}
+    </>
+  );
+}
+
 function OutboxResults({
   messages,
+  search,
   filtered,
   onRetry,
 }: {
   readonly messages: Loaded<AdminMessagesResponse>;
+  readonly search: OutboxSearch;
   readonly filtered: boolean;
   readonly onRetry: () => void;
 }): React.JSX.Element {
@@ -132,15 +196,7 @@ function OutboxResults({
               Showing the last known outbound messages. Refresh failed.
             </Banner>
           )}
-          {data.items.length === 0 ? (
-            <State kind="empty">
-              {filtered
-                ? "No outbound messages match the current filter."
-                : "No outbound messages stored yet."}
-            </State>
-          ) : (
-            <OutboxTable items={data.items} />
-          )}
+          <OutboxPageView data={data} search={search} filtered={filtered} />
         </>
       )}
     </LoadingBlock>
@@ -164,7 +220,8 @@ export function OutboxPage({
   syncDocumentTitle(pageTitle);
 
   const overviewQuery = useAdminOverview();
-  const messagesQuery = useAdminMessages(filter);
+  const offset = search.offset ?? 0;
+  const messagesQuery = useAdminMessages(filter, offset);
   const overview = Loaded.fromQuery(overviewQuery);
   const messages = Loaded.fromQuery(messagesQuery);
   const { map: mapLoaded } = Loaded;
@@ -187,16 +244,15 @@ export function OutboxPage({
     loading: () => "Loading relay status…",
   });
 
-  const totalCount = Loaded.getOrElse(
-    mapLoaded(messages, (data) => data.total),
+  const loadedCount = Loaded.getOrElse(
+    mapLoaded(messages, (data) =>
+      outboxCountLabel(offset, data.items.length, data.total),
+    ),
     undefined,
   );
   const countLabel =
-    totalCount === undefined
-      ? messages.status === "error"
-        ? "Messages unavailable"
-        : "Loading…"
-      : `${String(totalCount)} message${totalCount === 1 ? "" : "s"}`;
+    loadedCount ??
+    (messages.status === "error" ? "Messages unavailable" : "Loading…");
 
   return (
     <main id="main">
@@ -233,6 +289,7 @@ export function OutboxPage({
 
       <OutboxResults
         messages={messages}
+        search={search}
         filtered={isFiltered}
         onRetry={retry}
       />

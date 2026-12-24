@@ -119,14 +119,14 @@ Bootstrap and credentials are provided via environment variables (`src/server/co
 
 The `:7370` SPA (`src/client/`) shares the `@shepherdjerred/console-ui` design system and `ops-theme` preference (`system` / `light` / `dark`) with Hub, Flags, and Go links:
 
-- **Outbox (`/`)**: Headline `FigureStrip` (`Queued / retrying`, `Sent (24h)`, `Failed (24h)`, `Stored`), Fastmail relay & SMTP TLS certificate expiry status in `HeaderBar`, sidebar filters by delivery state and caller (`Hub`, `Media`, `Temporal`, `Alertmanager`, `Storm Forum`, `Bugsink`, `Seerr`), `/` keyboard search shortcut, and accessible `America/Los_Angeles` message table.
+- **Outbox (`/`)**: Headline `FigureStrip` (`Queued / retrying`, `Sent (24h)`, `Failed (24h)`, `Stored`), Fastmail relay & SMTP TLS certificate expiry status in `HeaderBar`, sidebar filters by delivery state and caller (`Hub`, `Media`, `Temporal`, `Alertmanager`, `Storm Forum`, `Bugsink`, `Seerr`), `/` keyboard search shortcut, and accessible `America/Los_Angeles` message table, 50 messages a page, newest first (`?offset=`; changing a filter returns to the first page).
 - **Message Detail (`/messages/:id`)**: Structured envelope/header metadata, one-click `Retry delivery` for `failed` and `retrying` messages, plain-text body view, strictly sandboxed HTML preview (`<iframe sandbox="" referrerPolicy="no-referrer" srcDoc={...} />`), and SMTP delivery attempt + header tables.
 
 The console is routed by TanStack Router (`src/client/router.tsx`, code-based
-routes; `?status=`, `?client=` and `?q=` validated with Zod, an invalid value
-dropped) and reads through the admin tRPC router with TanStack Query
+routes; `?status=`, `?client=`, `?q=` and `?offset=` validated with Zod, an
+invalid value dropped) and reads through the admin tRPC router with TanStack Query
 (`@shepherdjerred/console-client`). After a navigation, focus moves to the new
-page's title. The admin procedures (`overview`, `messages.list`,
+page's title, also when only the outbox page changes. The admin procedures (`overview`, `messages.list`,
 `messages.get`, `messages.retry`) keep the REST admin API's trust rule: the
 console port is reached only through the Tailscale ingress.
 

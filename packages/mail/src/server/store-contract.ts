@@ -38,7 +38,7 @@ export type StoreFactory = {
   ) => Promise<MailRepository>;
 };
 
-type HarnessCreator = () => Promise<{
+export type HarnessCreator = () => Promise<{
   readonly factory: StoreFactory;
   readonly cleanup: () => Promise<void>;
 }>;

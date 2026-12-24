@@ -299,6 +299,16 @@ describe("StatusGlyph severity mapping and formatting helpers", () => {
       ),
     ).toEqual({ status: "active", q: "a" });
 
+    // A page starts at a whole number above zero; anything else is page one.
+    expect(outboxSearch({ offset: 50 }).offset).toBe(50);
+    expect(outboxSearch({ offset: "50" }).offset).toBe(50);
+    for (const offset of [0, -50, 1.5, "abc", "", true, "9".repeat(30)]) {
+      expect(outboxSearch({ q: "a", offset })).toMatchObject({
+        q: "a",
+        offset: undefined,
+      });
+    }
+
     expect(detailDocumentTitle("Verify your Storm Forum account")).toBe(
       "Verify your Storm Forum account | Mail",
     );
@@ -597,10 +607,16 @@ describe("Message Detail view, sandboxed HTML preview, and retry mutation", () =
   });
 
   test("maps the outbox filter to messages.list, invalidates overview/list/detail after a retry, and reads NOT_FOUND", async () => {
-    expect(outboxListInput({})).toEqual({});
+    expect(outboxListInput({})).toEqual({ limit: 50, offset: 0 });
     expect(
-      outboxListInput({ status: "failed", client: "media", q: "digest" }),
-    ).toEqual({ status: "failed", clientId: "media", q: "digest" });
+      outboxListInput({ status: "failed", client: "media", q: "digest" }, 100),
+    ).toEqual({
+      status: "failed",
+      clientId: "media",
+      q: "digest",
+      limit: 50,
+      offset: 100,
+    });
 
     const queryClient = createTestQueryClient();
     const trpc = createTRPCOptionsProxy<AppRouter>({

@@ -1205,7 +1205,7 @@
     "packages/llm-runtime/src/metrics.ts": 428,
     "packages/llm-runtime/src/validated-object.ts": 466,
     "packages/macos-machine-vitals/scripts/release.ts": 539,
-    "packages/mail/src/client/shell.tsx": 412,
+    "packages/mail/src/client/shell.tsx": 410,
     "packages/mail/src/server/relay.ts": 415,
     "packages/mail/src/server/store.ts": 417,
     "packages/mc-build/components/terrain/index.ts": 438,
