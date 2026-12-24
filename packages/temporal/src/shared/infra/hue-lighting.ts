@@ -87,10 +87,9 @@ export const HUE_EVENT_ACTIONS: Readonly<Record<string, HueButtonAction>> = {
     room: "living_room",
   },
 
-  // Hue smart buttons (verified via HA logbook: 1 = Bedroom, 2 = Living Room, 3 = Office)
+  // Hue smart buttons (1 = Bedroom, 2 = Living Room; 3 controls the Audi)
   "event.hue_smart_button_1_button_1": { kind: "toggle", room: "bedroom" },
   "event.hue_smart_button_2_button_1": { kind: "toggle", room: "living_room" },
-  "event.hue_smart_button_3_button_1": { kind: "toggle", room: "office" },
 };
 
 export const DIM_STEP_PCT = 15;

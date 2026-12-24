@@ -84,11 +84,12 @@ handles Hue Sync pause/resume and all Hue switches directly over HA REST:
 
 - **3 Hue Dimmer Switches** (`Office`, `Bedroom wall`, `Bedroom bedside`): Btn 1 short = Adaptive On (clears manual control), Btn 1 long = Full Bright (`100% / 4000 K`), Btn 2/3 = ±15% brightness (with hold repeat), Btn 4 = Off.
 - **Living Room Tap Dial**: Btn 1 = Adaptive On, Btn 2 = Cozy Dim (`25% / 2400 K`), Btn 3 = Full Bright (`100% / 4000 K`), Btn 4 = Off (leaves Christmas Tree alone), Rotary = proportional brightness step; skips TV strips while Hue Sync is active.
-- **Hue Smart Buttons 1–3**: Toggle Bedroom (`1`), Living Room (`2`, Hue-Sync-aware, excludes Christmas Tree), and Office (`3`) with Adaptive On / Off (long press on `1` toggles Bedroom sleep mode).
+- **Hue Smart Buttons 1–2**: Toggle Bedroom (`1`) and Living Room (`2`, Hue-Sync-aware, excludes Christmas Tree) with Adaptive On / Off (long press on `1` toggles Bedroom sleep mode).
+- **Hue Smart Button 3**: Short press starts the Audi, hold stops it, and the result is sent as a notification.
 
 Buttons act on press, because Hue delivers the release about a second later.
-The exception is Smart Button 1: it waits for release so that a hold toggles
-sleep mode without also switching the lights.
+Smart Buttons 1 and 3 wait for release, so that a hold toggles sleep mode or
+stops the car without also triggering the short press.
 
 ## Good morning
 
