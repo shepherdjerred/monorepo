@@ -1660,5 +1660,5 @@
       "off no-console @ *": "legacy: unreviewed"
     }
   },
-  "config-suppressions-unreviewed": 675
+  "config-suppressions-unreviewed": 674
 }
