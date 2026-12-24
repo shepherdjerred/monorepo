@@ -680,23 +680,47 @@ describe("Hub Agents client module", () => {
   });
 });
 
+function initiatorList(items: ListAgentsOutput["items"], total: number) {
+  return {
+    items,
+    nextCursor: null,
+    total,
+    countsByKey: {},
+    prioritiesByKey: {},
+    topLinksByKey: {},
+    usageByKey: {},
+  } satisfies ListAgentsOutput;
+}
+
+/**
+ * Totals exceed the returned page, and the filtered page carries a name that
+ * the unfiltered page lacks, so only the server-side filter can satisfy it.
+ */
+function seedInitiatorFleet(queryClient: QueryClient): void {
+  const base = { activeOnly: true } as const;
+  const seed = (
+    input: Parameters<typeof agentsListQuery>[0],
+    data: ListAgentsOutput,
+  ) => {
+    queryClient.setQueryData(agentsListQuery(input).queryKey, data);
+  };
+  seed(
+    { ...base, limit: 100 },
+    initiatorList([SAMPLE_AGENT, MACHINE_AGENT], 150),
+  );
+  for (const [initiator, agent, total] of [
+    ["human", SAMPLE_AGENT, 120],
+    ["machine", { ...MACHINE_AGENT, name: "Machine Page Agent" }, 30],
+  ] as const) {
+    seed({ ...base, initiator, limit: 100 }, initiatorList([agent], total));
+    seed({ ...base, initiator, limit: 1 }, initiatorList([agent], total));
+  }
+}
+
 describe("Hub Agents initiator badge and filter", () => {
   it("renders a Machine badge only for machine-initiated agents and filters the fleet via All / Human / Machine tabs", async () => {
-    const listData: ListAgentsOutput = {
-      items: [SAMPLE_AGENT, MACHINE_AGENT],
-      nextCursor: null,
-      total: 2,
-      countsByKey: {},
-      prioritiesByKey: {},
-      topLinksByKey: {},
-      usageByKey: {},
-    };
-
     const { container } = await mountHub("/agents", (queryClient) => {
-      queryClient.setQueryData(
-        agentsListQuery({ activeOnly: true, limit: 100 }).queryKey,
-        listData,
-      );
+      seedInitiatorFleet(queryClient);
       seedEmptyOrphans(queryClient);
     });
 
@@ -737,9 +761,9 @@ describe("Hub Agents initiator badge and filter", () => {
       ) ?? []),
     ];
     expect(initiatorTabs.map((tab) => tab.textContent)).toEqual([
-      "All2",
-      "Human1",
-      "Machine1",
+      "All150",
+      "Human120",
+      "Machine30",
     ]);
     expect(initiatorTabs[0]?.getAttribute("aria-checked")).toBe("true");
 
@@ -748,13 +772,13 @@ describe("Hub Agents initiator badge and filter", () => {
       expect(initiatorTabs[2]?.getAttribute("aria-checked")).toBe("true");
       expect(container.querySelectorAll("li.hub-agents-row")).toHaveLength(1);
     }, 10_000);
-    expect(container.textContent).toContain("Incident Commander Workflow");
+    expect(container.textContent).toContain("Machine Page Agent");
     expect(container.textContent).not.toContain("Hub Consolidation Lead");
     // Live counts stay accurate across all tabs while filtered.
     expect(initiatorTabs.map((tab) => tab.textContent)).toEqual([
-      "All2",
-      "Human1",
-      "Machine1",
+      "All150",
+      "Human120",
+      "Machine30",
     ]);
 
     initiatorTabs[1]?.click();
@@ -763,7 +787,7 @@ describe("Hub Agents initiator badge and filter", () => {
       expect(container.querySelectorAll("li.hub-agents-row")).toHaveLength(1);
     }, 10_000);
     expect(container.textContent).toContain("Hub Consolidation Lead");
-    expect(container.textContent).not.toContain("Incident Commander Workflow");
+    expect(container.textContent).not.toContain("Machine Page Agent");
 
     initiatorTabs[0]?.click();
     await vi.waitFor(() => {
@@ -773,29 +797,16 @@ describe("Hub Agents initiator badge and filter", () => {
   });
 
   it("initializes the fleet initiator filter from the URL query parameter", async () => {
-    const listData: ListAgentsOutput = {
-      items: [SAMPLE_AGENT, MACHINE_AGENT],
-      nextCursor: null,
-      total: 2,
-      countsByKey: {},
-      prioritiesByKey: {},
-      topLinksByKey: {},
-      usageByKey: {},
-    };
-
     const { container } = await mountHub(
       "/agents?initiator=machine",
       (queryClient) => {
-        queryClient.setQueryData(
-          agentsListQuery({ activeOnly: true, limit: 100 }).queryKey,
-          listData,
-        );
+        seedInitiatorFleet(queryClient);
         seedEmptyOrphans(queryClient);
       },
     );
 
     await vi.waitFor(() => {
-      expect(container.textContent).toContain("Incident Commander Workflow");
+      expect(container.textContent).toContain("Machine Page Agent");
     }, 10_000);
     expect(container.textContent).not.toContain("Hub Consolidation Lead");
 

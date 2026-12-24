@@ -26,11 +26,7 @@ import {
   type AgentsFleetSearch,
 } from "./api.ts";
 import { HubAgentRow } from "./fleet-row.tsx";
-import {
-  FleetFilterToolbar,
-  type InitiatorCounts,
-  type InitiatorFilter,
-} from "./fleet-toolbar.tsx";
+import { FleetFilterToolbar, type InitiatorCounts } from "./fleet-toolbar.tsx";
 import { HubOrphansSection } from "./orphans-section.tsx";
 import "./agents.css";
 
@@ -86,17 +82,28 @@ function filterByMachine(
   );
 }
 
-function countByInitiator(items: readonly AgentRecord[]): InitiatorCounts {
-  let human = 0;
-  let machine = 0;
-  for (const agent of items) {
-    if (agent.initiator === "machine") {
-      machine += 1;
-    } else {
-      human += 1;
-    }
+/**
+ * Tab counts come from server totals, so they stay right past the first page.
+ * Machine groups are derived client-side, so the server cannot count them and
+ * the tabs omit counts while a machine filter is set.
+ */
+function useInitiatorCounts(
+  search: AgentsFleetSearch,
+): InitiatorCounts | undefined {
+  const enabled = search.machine === undefined;
+  const input = buildFleetListQueryInput(search);
+  const human = useQuery({
+    ...agentsListQuery({ ...input, initiator: "human", limit: 1 }),
+    enabled,
+  }).data?.total;
+  const machine = useQuery({
+    ...agentsListQuery({ ...input, initiator: "machine", limit: 1 }),
+    enabled,
+  }).data?.total;
+  if (!enabled || human === undefined || machine === undefined) {
+    return undefined;
   }
-  return { all: items.length, human, machine };
+  return { all: human + machine, human, machine };
 }
 
 export function AgentsFleetPageView(): React.JSX.Element {
@@ -105,9 +112,14 @@ export function AgentsFleetPageView(): React.JSX.Element {
 
   const scope = search.scope ?? "live";
   const groupBy = search.groupBy ?? "machine";
-  const initiatorFilter: InitiatorFilter = search.initiator ?? "all";
-
-  const listQuery = useQuery(agentsListQuery(buildFleetListQueryInput(search)));
+  const listQuery = useQuery(
+    agentsListQuery({
+      ...buildFleetListQueryInput(search),
+      ...(search.initiator === undefined
+        ? {}
+        : { initiator: search.initiator }),
+    }),
+  );
 
   function updateSearch(patch: Partial<AgentsFleetSearch>): void {
     const next: Record<string, string> = {};
@@ -120,10 +132,7 @@ export function AgentsFleetPageView(): React.JSX.Element {
     void navigate({ to: "/agents", search: next, replace: true });
   }
 
-  const initiatorCounts =
-    listQuery.data === undefined
-      ? undefined
-      : countByInitiator(filterByMachine(listQuery.data.items, search.machine));
+  const initiatorCounts = useInitiatorCounts(search);
 
   return (
     <HubAgentsShell
@@ -159,13 +168,7 @@ export function AgentsFleetPageView(): React.JSX.Element {
         )}
       >
         {({ list }, meta) => {
-          const machineFiltered = filterByMachine(list.items, search.machine);
-          const items =
-            initiatorFilter === "all"
-              ? machineFiltered
-              : machineFiltered.filter(
-                  (agent) => agent.initiator === initiatorFilter,
-                );
+          const items = filterByMachine(list.items, search.machine);
           const groups = groupAgentsByMachine(items);
           const liveCount = items.filter(
             (agent) =>
