@@ -516,7 +516,7 @@ async function main(): Promise<void> {
       missingNativeRoutes.push(missingRoute);
     }
     if (entry.pricing.modality !== "text") {
-      notChecked.push(`${id} (image — per-image pricing not in upstreams)`);
+      notChecked.push(`${id} (${entry.pricing.modality} — non-text pricing)`);
       continue;
     }
     // Look the model up under ITS OWN provider. A `claude-opus-5` price from

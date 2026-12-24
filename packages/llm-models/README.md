@@ -6,14 +6,18 @@ by [catalog.schema.json](catalog.schema.json) (JSON Schema 2020-12) and
 validated at runtime by Zod in TypeScript and Pydantic in Python.
 
 Units: text and image-input token prices are **USD per 1,000,000 tokens**;
-image-output prices are **USD per image**. A text model that bills audio
+image-output prices are **USD per image**; audio-duration prices are **USD per
+hour of audio** (with optional minimum billable seconds); audio-generation
+prices are **USD per 1,000,000 input characters and/or tokens**; `free`
+endpoints price explicitly at **$0.00**. A text model that bills audio
 separately (OpenAI Realtime, e.g. `gpt-realtime-2.1`) also carries
 `audioInput`, `cachedAudioInput` and `audioOutput` per 1M audio tokens; audio
 tokens are a subset of the turn's input/output totals and the text prices apply
 to the remainder, and a turn reporting audio tokens against a model with no
 audio price is not priced. Each entry carries provider
-(`openai` | `anthropic` | `google` | `xai` | `meta`),
-display name, pricing (text or image modality, including cache pricing),
+(`openai` | `anthropic` | `google` | `xai` | `meta` | `groq`),
+display name, pricing (`text`, `image`, `audio_duration`, `audio_generation`, or
+`free`, including cache pricing),
 capabilities (temperature/top-p support, effort tiers, adaptive thinking),
 context window, and status (`current` | `preview` | `deprecated`).
 
@@ -67,8 +71,8 @@ price, output price, context window). It rewrites drifted values by default,
 never adds or removes models, and deliberately skips cache prices and image
 models (upstreams normalize those inconsistently); models absent from both
 upstreams are reported as overlay-only and stay manually maintained.
-Both upstream indexes are scoped to all five first-party text-model creators
-(`openai`, `anthropic`, `google`, `xai`, and `meta`), excluding regional
+Both upstream indexes are scoped to all six first-party text-model creators
+(`openai`, `anthropic`, `google`, `xai`, `meta`, and `groq`), excluding regional
 currency-converted mirrors, subscription-plan zero-cost rows, and third-party
 gateways/resellers. `pricingOnly` text entries therefore get the
 same two-source cross-check and upstream-coverage check as routable ones while

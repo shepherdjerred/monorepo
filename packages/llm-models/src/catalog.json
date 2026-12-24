@@ -9,7 +9,25 @@
       "input": 2,
       "cachedInput": 0.1,
       "cacheWrite": 2.5,
-      "output": 10
+      "cacheWriteByTtl": {
+        "30m": 2.5,
+        "12h": 5.0
+      },
+      "output": 10,
+      "serviceTierMultipliers": {
+        "priority": 2,
+        "batch": 0.5,
+        "flex": 0.5,
+        "incentivized": 0
+      },
+      "longContextSurcharge": {
+        "thresholdInputTokens": 272000,
+        "inputMultiplier": 2,
+        "outputMultiplier": 1.5
+      },
+      "serverToolPricing": {
+        "webSearchPerRequest": 0.01
+      }
     },
     "contextWindow": 1050000,
     "capabilities": {
@@ -17,7 +35,7 @@
       "outputModalities": ["text"],
       "tools": true,
       "structuredOutputs": true,
-      "webSearch": false,
+      "webSearch": true,
       "reasoning": true,
       "supportsTemperature": false,
       "supportsTopP": false,
@@ -45,7 +63,25 @@
       "input": 0.1,
       "cachedInput": 0.01,
       "cacheWrite": 0.125,
-      "output": 0.5
+      "cacheWriteByTtl": {
+        "30m": 0.125,
+        "12h": 0.25
+      },
+      "output": 0.5,
+      "serviceTierMultipliers": {
+        "priority": 2,
+        "batch": 0.5,
+        "flex": 0.5,
+        "incentivized": 0
+      },
+      "longContextSurcharge": {
+        "thresholdInputTokens": 272000,
+        "inputMultiplier": 2,
+        "outputMultiplier": 1.5
+      },
+      "serverToolPricing": {
+        "webSearchPerRequest": 0.01
+      }
     },
     "contextWindow": 1050000,
     "capabilities": {
@@ -53,7 +89,7 @@
       "outputModalities": ["text"],
       "tools": true,
       "structuredOutputs": true,
-      "webSearch": false,
+      "webSearch": true,
       "reasoning": true,
       "supportsTemperature": false,
       "supportsTopP": false,
@@ -81,7 +117,19 @@
       "input": 1,
       "cachedInput": 0.05,
       "cacheWrite": 1.25,
+      "cacheWriteByTtl": {
+        "30m": 1.25,
+        "12h": 2.5
+      },
       "output": 5,
+      "serviceTierMultipliers": {
+        "priority": 2,
+        "batch": 0.5,
+        "flex": 0.5
+      },
+      "serverToolPricing": {
+        "webSearchPerRequest": 0.01
+      },
       "longContextSurcharge": {
         "thresholdInputTokens": 272000,
         "inputMultiplier": 2,
@@ -122,7 +170,20 @@
       "input": 2,
       "cachedInput": 0.2,
       "cacheWrite": 2.5,
+      "cacheWriteByTtl": {
+        "30m": 2.5,
+        "12h": 5.0
+      },
       "output": 10,
+      "serviceTierMultipliers": {
+        "priority": 2,
+        "batch": 0.5,
+        "flex": 0.5,
+        "incentivized": 0
+      },
+      "serverToolPricing": {
+        "webSearchPerRequest": 0.01
+      },
       "longContextSurcharge": {
         "thresholdInputTokens": 272000,
         "inputMultiplier": 2,
@@ -163,7 +224,20 @@
       "input": 10,
       "cachedInput": 1,
       "cacheWrite": 12.5,
+      "cacheWriteByTtl": {
+        "30m": 12.5,
+        "12h": 25.0
+      },
       "output": 50,
+      "serviceTierMultipliers": {
+        "priority": 2,
+        "batch": 0.5,
+        "flex": 0.5,
+        "incentivized": 0
+      },
+      "serverToolPricing": {
+        "webSearchPerRequest": 0.01
+      },
       "longContextSurcharge": {
         "thresholdInputTokens": 272000,
         "inputMultiplier": 2,
@@ -204,7 +278,18 @@
       "input": 2,
       "cachedInput": 0.1,
       "cacheWrite": 2.5,
+      "cacheWriteByTtl": {
+        "30m": 2.5,
+        "12h": 5.0
+      },
       "output": 10,
+      "serviceTierMultipliers": {
+        "priority": 2,
+        "batch": 0.5
+      },
+      "serverToolPricing": {
+        "webSearchPerRequest": 0.01
+      },
       "longContextSurcharge": {
         "thresholdInputTokens": 272000,
         "inputMultiplier": 2,
@@ -245,7 +330,18 @@
       "input": 8,
       "cachedInput": 0.4,
       "cacheWrite": 10,
+      "cacheWriteByTtl": {
+        "30m": 10,
+        "12h": 20
+      },
       "output": 40,
+      "serviceTierMultipliers": {
+        "priority": 2,
+        "batch": 0.5
+      },
+      "serverToolPricing": {
+        "webSearchPerRequest": 0.01
+      },
       "longContextSurcharge": {
         "thresholdInputTokens": 272000,
         "inputMultiplier": 2,
@@ -286,7 +382,20 @@
       "input": 5,
       "cachedInput": 0.5,
       "cacheWrite": 6.25,
+      "cacheWriteByTtl": {
+        "30m": 6.25,
+        "12h": 12.5
+      },
       "output": 30,
+      "serviceTierMultipliers": {
+        "priority": 2,
+        "batch": 0.5,
+        "flex": 0.5,
+        "incentivized": 0
+      },
+      "serverToolPricing": {
+        "webSearchPerRequest": 0.01
+      },
       "longContextSurcharge": {
         "thresholdInputTokens": 272000,
         "inputMultiplier": 2,
@@ -345,7 +454,26 @@
       "modality": "text",
       "input": 2,
       "cachedInput": 0.2,
-      "output": 12
+      "cacheWrite": 2.5,
+      "cacheWriteByTtl": {
+        "30m": 2.5,
+        "12h": 5.0
+      },
+      "output": 12,
+      "serviceTierMultipliers": {
+        "priority": 2,
+        "batch": 0.5,
+        "flex": 0.5,
+        "incentivized": 0
+      },
+      "serverToolPricing": {
+        "webSearchPerRequest": 0.01
+      },
+      "longContextSurcharge": {
+        "thresholdInputTokens": 272000,
+        "inputMultiplier": 2,
+        "outputMultiplier": 1.5
+      }
     },
     "contextWindow": 1050000,
     "capabilities": {
@@ -381,7 +509,20 @@
       "input": 0.2,
       "cachedInput": 0.02,
       "cacheWrite": 0.25,
+      "cacheWriteByTtl": {
+        "30m": 0.25,
+        "12h": 0.5
+      },
       "output": 1.2,
+      "serviceTierMultipliers": {
+        "priority": 2,
+        "batch": 0.5,
+        "flex": 0.5,
+        "incentivized": 0
+      },
+      "serverToolPricing": {
+        "webSearchPerRequest": 0.01
+      },
       "longContextSurcharge": {
         "thresholdInputTokens": 272000,
         "inputMultiplier": 2,
@@ -421,7 +562,16 @@
       "modality": "text",
       "input": 5,
       "cachedInput": 0.5,
-      "output": 30
+      "output": 30,
+      "serviceTierMultipliers": {
+        "priority": 2.5,
+        "batch": 0.5,
+        "flex": 0.5,
+        "incentivized": 0
+      },
+      "serverToolPricing": {
+        "webSearchPerRequest": 0.01
+      }
     },
     "contextWindow": 1050000,
     "capabilities": {
@@ -456,7 +606,16 @@
       "modality": "text",
       "input": 0.75,
       "cachedInput": 0.075,
-      "output": 4.5
+      "output": 4.5,
+      "serviceTierMultipliers": {
+        "priority": 2,
+        "batch": 0.5,
+        "flex": 0.5,
+        "incentivized": 0
+      },
+      "serverToolPricing": {
+        "webSearchPerRequest": 0.01
+      }
     },
     "contextWindow": 400000,
     "capabilities": {
@@ -491,7 +650,15 @@
       "modality": "text",
       "input": 0.2,
       "cachedInput": 0.02,
-      "output": 1.25
+      "output": 1.25,
+      "serviceTierMultipliers": {
+        "batch": 0.5,
+        "flex": 0.5,
+        "incentivized": 0
+      },
+      "serverToolPricing": {
+        "webSearchPerRequest": 0.01
+      }
     },
     "contextWindow": 400000,
     "capabilities": {
@@ -555,7 +722,10 @@
     "pricing": {
       "modality": "text",
       "input": 0.02,
-      "output": 0
+      "output": 0,
+      "serviceTierMultipliers": {
+        "batch": 0.5
+      }
     },
     "contextWindow": 8191,
     "capabilities": {
@@ -1483,6 +1653,7 @@
     "id": "grok-4.7",
     "provider": "xai",
     "pricingOnly": true,
+    "pricingAliases": ["grok-4.7-build"],
     "displayName": "Grok 4.7",
     "description": "xAI's Grok 4.7, priced for Grok Build usage logs (which name it grok-4.7-build); never called from this repo. Prices from https://docs.x.ai/developers/models/grok-4.7. Requests whose prompt reaches 200k tokens are billed at 2x for every token, modeled as a surcharge above 199,999 input tokens. Batch is a 20% discount.",
     "pricing": {
@@ -1608,10 +1779,17 @@
       "input": 8,
       "cachedInput": 0.4,
       "cacheWrite": 10,
+      "cacheWriteByTtl": {
+        "30m": 10,
+        "12h": 20
+      },
       "output": 40,
       "serviceTierMultipliers": {
         "priority": 2,
         "batch": 0.5
+      },
+      "serverToolPricing": {
+        "webSearchPerRequest": 0.01
       },
       "longContextSurcharge": {
         "thresholdInputTokens": 272000,
@@ -1669,6 +1847,578 @@
       "maxTokens": 65536
     },
     "status": "current",
+    "routes": {}
+  },
+  "omni-moderation-latest": {
+    "id": "omni-moderation-latest",
+    "provider": "openai",
+    "pricingOnly": true,
+    "pricingAliases": ["omni-moderation-2024-09-26"],
+    "displayName": "Omni Moderation Latest",
+    "description": "OpenAI multimodal moderation endpoint, priced explicitly as complimentary ($0.00 catalog rate) rather than unknown. Prices from https://developers.openai.com/api/docs/pricing.",
+    "pricing": {
+      "modality": "free"
+    },
+    "capabilities": {
+      "inputModalities": ["text", "image"],
+      "outputModalities": ["text"],
+      "tools": false,
+      "structuredOutputs": false,
+      "webSearch": false,
+      "reasoning": false,
+      "supportsTemperature": false,
+      "supportsTopP": false
+    },
+    "status": "current",
+    "category": "moderation",
+    "routes": {}
+  },
+  "gpt-4o-transcribe": {
+    "id": "gpt-4o-transcribe",
+    "provider": "openai",
+    "pricingOnly": true,
+    "displayName": "GPT-4o Transcribe",
+    "description": "OpenAI speech-to-text model, priced at OpenAI's published per-minute estimate ($0.006/min = $0.36/hour). OpenAI invoices it per token ($6 audio input / $2.50 text input / $10 text output per 1M), so this is an estimate rather than the billed amount. Prices from https://developers.openai.com/api/docs/pricing.",
+    "pricing": {
+      "modality": "audio_duration",
+      "perHourUsd": 0.36
+    },
+    "capabilities": {
+      "inputModalities": ["audio", "text"],
+      "outputModalities": ["text"],
+      "tools": false,
+      "structuredOutputs": false,
+      "webSearch": false,
+      "reasoning": false,
+      "supportsTemperature": false,
+      "supportsTopP": false
+    },
+    "status": "deprecated",
+    "category": "audio_transcription",
+    "routes": {}
+  },
+  "gpt-4o-mini-transcribe": {
+    "id": "gpt-4o-mini-transcribe",
+    "provider": "openai",
+    "pricingOnly": true,
+    "pricingAliases": [
+      "gpt-4o-mini-transcribe-2025-03-20",
+      "gpt-4o-mini-transcribe-2025-12-15"
+    ],
+    "displayName": "GPT-4o Mini Transcribe",
+    "description": "OpenAI speech-to-text model, priced at OpenAI's published per-minute estimate ($0.003/min = $0.18/hour). OpenAI invoices it per token ($3 audio input / $1.25 text input / $5 text output per 1M), so this is an estimate rather than the billed amount. Prices from https://developers.openai.com/api/docs/pricing.",
+    "pricing": {
+      "modality": "audio_duration",
+      "perHourUsd": 0.18
+    },
+    "capabilities": {
+      "inputModalities": ["audio", "text"],
+      "outputModalities": ["text"],
+      "tools": false,
+      "structuredOutputs": false,
+      "webSearch": false,
+      "reasoning": false,
+      "supportsTemperature": false,
+      "supportsTopP": false
+    },
+    "status": "deprecated",
+    "category": "audio_transcription",
+    "routes": {}
+  },
+  "gpt-4o-mini-tts": {
+    "id": "gpt-4o-mini-tts",
+    "provider": "openai",
+    "pricingOnly": true,
+    "pricingAliases": [
+      "gpt-4o-mini-tts-2025-03-20",
+      "gpt-4o-mini-tts-2025-12-15"
+    ],
+    "displayName": "GPT-4o Mini TTS",
+    "description": "OpenAI text-to-speech model billed per 1M text input tokens ($0.60) and 1M audio output tokens ($12.00). Prices from https://developers.openai.com/api/docs/pricing.",
+    "pricing": {
+      "modality": "audio_generation",
+      "textInputPerMillionTokens": 0.6,
+      "audioOutputPerMillionTokens": 12
+    },
+    "capabilities": {
+      "inputModalities": ["text"],
+      "outputModalities": ["audio"],
+      "tools": false,
+      "structuredOutputs": false,
+      "webSearch": false,
+      "reasoning": false,
+      "supportsTemperature": false,
+      "supportsTopP": false
+    },
+    "status": "deprecated",
+    "category": "audio_generation",
+    "routes": {}
+  },
+  "text-embedding-3-large": {
+    "id": "text-embedding-3-large",
+    "provider": "openai",
+    "pricingOnly": true,
+    "displayName": "Text Embedding 3 Large",
+    "description": "High-dimensional OpenAI embedding model (input-only pricing; pricingOnly until a consumer routes to it). Prices from https://developers.openai.com/api/docs/pricing.",
+    "pricing": {
+      "modality": "text",
+      "input": 0.13,
+      "output": 0,
+      "serviceTierMultipliers": {
+        "batch": 0.5
+      }
+    },
+    "contextWindow": 8191,
+    "capabilities": {
+      "inputModalities": ["text"],
+      "outputModalities": ["embedding"],
+      "tools": false,
+      "structuredOutputs": false,
+      "webSearch": false,
+      "reasoning": false,
+      "supportsTemperature": false,
+      "supportsTopP": false
+    },
+    "status": "current",
+    "category": "embedding",
+    "routes": {}
+  },
+  "gpt-realtime-mini": {
+    "id": "gpt-realtime-mini",
+    "provider": "openai",
+    "pricingOnly": true,
+    "pricingAliases": ["gpt-realtime-mini-2025-12-15"],
+    "displayName": "GPT-Realtime Mini",
+    "description": "Cost-efficient OpenAI speech-to-speech Realtime model ($0.60/$0.06/$2.40 text; $10/$0.30/$20 audio per 1M). Prices from https://developers.openai.com/api/docs/pricing.",
+    "pricing": {
+      "modality": "text",
+      "input": 0.6,
+      "cachedInput": 0.06,
+      "output": 2.4,
+      "audioInput": 10,
+      "cachedAudioInput": 0.3,
+      "audioOutput": 20
+    },
+    "contextWindow": 32000,
+    "capabilities": {
+      "inputModalities": ["text", "image", "audio"],
+      "outputModalities": ["text", "audio"],
+      "tools": true,
+      "structuredOutputs": false,
+      "webSearch": false,
+      "reasoning": false,
+      "supportsTemperature": true,
+      "supportsTopP": false,
+      "maxTokens": 4096
+    },
+    "status": "deprecated",
+    "routes": {}
+  },
+  "claude-sonnet-4-5": {
+    "id": "claude-sonnet-4-5",
+    "provider": "anthropic",
+    "pricingOnly": true,
+    "pricingAliases": ["claude-sonnet-4-5-20250929"],
+    "displayName": "Claude Sonnet 4.5",
+    "description": "Legacy Sonnet 4.5 model retained for historical cost attribution ($3/$15 per 1M). Prices from https://platform.claude.com/docs/en/about-claude/pricing.",
+    "pricing": {
+      "modality": "text",
+      "input": 3,
+      "output": 15,
+      "cacheRead": 0.3,
+      "cacheWrite": 3.75,
+      "cacheWriteByTtl": {
+        "5m": 3.75,
+        "1h": 6
+      },
+      "serviceTierMultipliers": {
+        "batch": 0.5
+      },
+      "serverToolPricing": {
+        "webSearchPerRequest": 0.01
+      }
+    },
+    "contextWindow": 200000,
+    "capabilities": {
+      "inputModalities": ["text", "image"],
+      "outputModalities": ["text"],
+      "tools": true,
+      "structuredOutputs": true,
+      "webSearch": true,
+      "reasoning": true,
+      "supportsTemperature": true,
+      "supportsTopP": true,
+      "maxTokens": 64000
+    },
+    "status": "deprecated",
+    "routes": {}
+  },
+  "claude-opus-4-5": {
+    "id": "claude-opus-4-5",
+    "provider": "anthropic",
+    "pricingOnly": true,
+    "pricingAliases": ["claude-opus-4-5-20251101"],
+    "displayName": "Claude Opus 4.5",
+    "description": "Legacy Opus 4.5 model retained for historical cost attribution ($5/$25 per 1M). Prices from https://platform.claude.com/docs/en/about-claude/pricing.",
+    "pricing": {
+      "modality": "text",
+      "input": 5,
+      "output": 25,
+      "cacheRead": 0.5,
+      "cacheWrite": 6.25,
+      "cacheWriteByTtl": {
+        "5m": 6.25,
+        "1h": 10
+      },
+      "serviceTierMultipliers": {
+        "batch": 0.5
+      },
+      "serverToolPricing": {
+        "webSearchPerRequest": 0.01
+      }
+    },
+    "contextWindow": 200000,
+    "capabilities": {
+      "inputModalities": ["text", "image"],
+      "outputModalities": ["text"],
+      "tools": true,
+      "structuredOutputs": true,
+      "webSearch": true,
+      "reasoning": true,
+      "supportsTemperature": true,
+      "supportsTopP": true,
+      "maxTokens": 64000
+    },
+    "status": "deprecated",
+    "routes": {}
+  },
+  "claude-opus-4-6": {
+    "id": "claude-opus-4-6",
+    "provider": "anthropic",
+    "pricingOnly": true,
+    "displayName": "Claude Opus 4.6",
+    "description": "Legacy Opus 4.6 model retained for historical cost attribution ($5/$25 per 1M). Prices from https://platform.claude.com/docs/en/about-claude/pricing.",
+    "pricing": {
+      "modality": "text",
+      "input": 5,
+      "output": 25,
+      "cacheRead": 0.5,
+      "cacheWrite": 6.25,
+      "cacheWriteByTtl": {
+        "5m": 6.25,
+        "1h": 10
+      },
+      "serviceTierMultipliers": {
+        "batch": 0.5
+      },
+      "serverToolPricing": {
+        "webSearchPerRequest": 0.01
+      }
+    },
+    "contextWindow": 1000000,
+    "pinnedContextWindow": true,
+    "capabilities": {
+      "inputModalities": ["text", "image"],
+      "outputModalities": ["text"],
+      "tools": true,
+      "structuredOutputs": true,
+      "webSearch": true,
+      "reasoning": true,
+      "supportsTemperature": true,
+      "supportsTopP": true,
+      "maxTokens": 128000
+    },
+    "status": "deprecated",
+    "routes": {}
+  },
+  "grok-4.6": {
+    "id": "grok-4.6",
+    "provider": "xai",
+    "pricingOnly": true,
+    "displayName": "Grok 4.6",
+    "description": "Previous xAI Grok 4.6 model retained for historical Grok Build usage attribution ($2/$0.50 cached/$6 per 1M; 2x at 200k+). Batch is a 20% discount. Prices from https://docs.x.ai/developers/pricing.",
+    "pricing": {
+      "modality": "text",
+      "input": 2,
+      "output": 6,
+      "cachedInput": 0.5,
+      "longContextSurcharge": {
+        "thresholdInputTokens": 199999,
+        "inputMultiplier": 2,
+        "outputMultiplier": 2
+      },
+      "serviceTierMultipliers": {
+        "batch": 0.8
+      }
+    },
+    "contextWindow": 500000,
+    "capabilities": {
+      "inputModalities": ["text", "image"],
+      "outputModalities": ["text"],
+      "tools": true,
+      "structuredOutputs": true,
+      "webSearch": false,
+      "reasoning": true,
+      "supportsTemperature": false,
+      "supportsTopP": false,
+      "effortTiers": ["low", "medium", "high", "xhigh"]
+    },
+    "status": "deprecated",
+    "routes": {}
+  },
+  "grok-4.5": {
+    "id": "grok-4.5",
+    "provider": "xai",
+    "pricingOnly": true,
+    "displayName": "Grok 4.5",
+    "description": "Previous xAI Grok 4.5 model retained for historical Grok Build usage attribution ($2/$0.30 cached/$6 per 1M; 2x at 200k+). Batch is a 20% discount. Prices from https://docs.x.ai/developers/pricing.",
+    "pricing": {
+      "modality": "text",
+      "input": 2,
+      "output": 6,
+      "cachedInput": 0.3,
+      "longContextSurcharge": {
+        "thresholdInputTokens": 199999,
+        "inputMultiplier": 2,
+        "outputMultiplier": 2
+      },
+      "serviceTierMultipliers": {
+        "batch": 0.8
+      }
+    },
+    "contextWindow": 500000,
+    "capabilities": {
+      "inputModalities": ["text", "image"],
+      "outputModalities": ["text"],
+      "tools": true,
+      "structuredOutputs": true,
+      "webSearch": false,
+      "reasoning": true,
+      "supportsTemperature": false,
+      "supportsTopP": false,
+      "effortTiers": ["low", "medium", "high", "xhigh"]
+    },
+    "status": "deprecated",
+    "routes": {}
+  },
+  "muse-wonder-1.0-contributor": {
+    "id": "muse-wonder-1.0-contributor",
+    "provider": "meta",
+    "pricingOnly": true,
+    "apiEquivalentModel": "muse-wonder-1.0",
+    "displayName": "Muse Wonder 1.0 Contributor",
+    "description": "Contributor tier of Muse Wonder 1.0, available only with a Muse Code subscription. Meta publishes no Contributor rate for it (https://dev.meta.ai/docs/pricing-rate-limits), so it carries the Standard muse-wonder-1.0 rates ($4 input / $0.20 cached input / $20 output per 1M) as an API-equivalent estimate, never a billed amount.",
+    "pricing": {
+      "modality": "text",
+      "input": 4,
+      "output": 20,
+      "cachedInput": 0.2
+    },
+    "contextWindow": 1048576,
+    "capabilities": {
+      "inputModalities": ["text", "image", "video"],
+      "outputModalities": ["text"],
+      "tools": true,
+      "structuredOutputs": true,
+      "webSearch": false,
+      "reasoning": true,
+      "supportsTemperature": false,
+      "supportsTopP": false,
+      "maxTokens": 128000,
+      "effortTiers": ["minimal", "low", "medium", "high", "xhigh", "max"]
+    },
+    "status": "current",
+    "routes": {}
+  },
+  "muse-ember-1.0": {
+    "id": "muse-ember-1.0",
+    "provider": "meta",
+    "pricingOnly": true,
+    "displayName": "Muse Ember 1.0",
+    "description": "Meta's fast Muse Ember 1.0 model, priced for Muse usage logs ($0.10 input / $0.004 cached input / $0.50 output per 1M; 3x above 200k). Prices from https://dev.meta.ai/docs/pricing-rate-limits.",
+    "pricing": {
+      "modality": "text",
+      "input": 0.1,
+      "output": 0.5,
+      "cachedInput": 0.004,
+      "longContextSurcharge": {
+        "thresholdInputTokens": 200000,
+        "inputMultiplier": 3,
+        "outputMultiplier": 3
+      }
+    },
+    "contextWindow": 1048576,
+    "capabilities": {
+      "inputModalities": ["text", "image", "video"],
+      "outputModalities": ["text"],
+      "tools": true,
+      "structuredOutputs": true,
+      "webSearch": false,
+      "reasoning": true,
+      "supportsTemperature": false,
+      "supportsTopP": false,
+      "maxTokens": 524288,
+      "effortTiers": ["minimal", "low", "medium", "high", "xhigh", "max"]
+    },
+    "status": "current",
+    "routes": {}
+  },
+  "muse-ember-1.1": {
+    "id": "muse-ember-1.1",
+    "provider": "meta",
+    "pricingOnly": true,
+    "displayName": "Muse Ember 1.1",
+    "description": "Meta's fast Muse Ember 1.1 model, priced for Muse usage logs ($0.07 input / $0.002 cached input / $0.35 output per 1M). Prices from https://dev.meta.ai/docs/pricing-rate-limits.",
+    "pricing": {
+      "modality": "text",
+      "input": 0.07,
+      "output": 0.35,
+      "cachedInput": 0.002
+    },
+    "contextWindow": 1048576,
+    "capabilities": {
+      "inputModalities": ["text", "image", "video"],
+      "outputModalities": ["text"],
+      "tools": true,
+      "structuredOutputs": true,
+      "webSearch": false,
+      "reasoning": true,
+      "supportsTemperature": false,
+      "supportsTopP": false,
+      "maxTokens": 524288,
+      "effortTiers": ["minimal", "low", "medium", "high", "xhigh", "max"]
+    },
+    "status": "current",
+    "routes": {}
+  },
+  "whisper-large-v3": {
+    "id": "whisper-large-v3",
+    "provider": "groq",
+    "pricingOnly": true,
+    "displayName": "Whisper Large V3 (Groq)",
+    "description": "Groq-hosted Whisper Large V3 speech-to-text model billed by audio duration ($0.111/hour, 10s minimum). Prices from https://console.groq.com/docs/models; minimum from https://console.groq.com/docs/speech-to-text.",
+    "pricing": {
+      "modality": "audio_duration",
+      "perHourUsd": 0.111,
+      "minBillableSeconds": 10
+    },
+    "capabilities": {
+      "inputModalities": ["audio"],
+      "outputModalities": ["text"],
+      "tools": false,
+      "structuredOutputs": false,
+      "webSearch": false,
+      "reasoning": false,
+      "supportsTemperature": false,
+      "supportsTopP": false
+    },
+    "status": "current",
+    "category": "audio_transcription",
+    "routes": {}
+  },
+  "whisper-large-v3-turbo": {
+    "id": "whisper-large-v3-turbo",
+    "provider": "groq",
+    "pricingOnly": true,
+    "displayName": "Whisper Large V3 Turbo (Groq)",
+    "description": "Groq-hosted Whisper Large V3 Turbo speech-to-text model billed by audio duration ($0.04/hour, 10s minimum). Prices from https://console.groq.com/docs/models; minimum from https://console.groq.com/docs/speech-to-text.",
+    "pricing": {
+      "modality": "audio_duration",
+      "perHourUsd": 0.04,
+      "minBillableSeconds": 10
+    },
+    "capabilities": {
+      "inputModalities": ["audio"],
+      "outputModalities": ["text"],
+      "tools": false,
+      "structuredOutputs": false,
+      "webSearch": false,
+      "reasoning": false,
+      "supportsTemperature": false,
+      "supportsTopP": false
+    },
+    "status": "current",
+    "category": "audio_transcription",
+    "routes": {}
+  },
+  "openai/gpt-oss-120b": {
+    "id": "openai/gpt-oss-120b",
+    "provider": "groq",
+    "pricingOnly": true,
+    "displayName": "GPT-OSS 120B (Groq)",
+    "description": "Groq-hosted OpenAI GPT-OSS 120B ($0.33 input / $0.17 cached input / $0.71 output per 1M). Prices from https://console.groq.com/docs/model/openai/gpt-oss-120b. Batch stays unpriced: Groq bills every batch token at half the uncached rate, and a tier multiplier here would also halve the cached rate.",
+    "pricing": {
+      "modality": "text",
+      "input": 0.33,
+      "cachedInput": 0.17,
+      "output": 0.71
+    },
+    "contextWindow": 131072,
+    "capabilities": {
+      "inputModalities": ["text"],
+      "outputModalities": ["text"],
+      "tools": true,
+      "structuredOutputs": true,
+      "webSearch": false,
+      "reasoning": true,
+      "supportsTemperature": true,
+      "supportsTopP": true,
+      "maxTokens": 65536
+    },
+    "status": "current",
+    "routes": {}
+  },
+  "openai/gpt-oss-20b": {
+    "id": "openai/gpt-oss-20b",
+    "provider": "groq",
+    "pricingOnly": true,
+    "displayName": "GPT-OSS 20B (Groq)",
+    "description": "Groq-hosted OpenAI GPT-OSS 20B ($0.17 input / $0.09 cached input / $0.36 output per 1M). Prices from https://console.groq.com/docs/model/openai/gpt-oss-20b. Batch stays unpriced: Groq bills every batch token at half the uncached rate, and a tier multiplier here would also halve the cached rate.",
+    "pricing": {
+      "modality": "text",
+      "input": 0.17,
+      "cachedInput": 0.09,
+      "output": 0.36
+    },
+    "contextWindow": 131072,
+    "capabilities": {
+      "inputModalities": ["text"],
+      "outputModalities": ["text"],
+      "tools": true,
+      "structuredOutputs": true,
+      "webSearch": false,
+      "reasoning": true,
+      "supportsTemperature": true,
+      "supportsTopP": true,
+      "maxTokens": 65536
+    },
+    "status": "current",
+    "routes": {}
+  },
+  "qwen/qwen3.8-27b": {
+    "id": "qwen/qwen3.8-27b",
+    "provider": "groq",
+    "pricingOnly": true,
+    "displayName": "Qwen 3.8 27B (Groq)",
+    "description": "Groq-hosted Qwen 3.8 27B preview ($0.80 input / $4.00 output per 1M). Prices from https://console.groq.com/docs/models.",
+    "pricing": {
+      "modality": "text",
+      "input": 0.8,
+      "output": 4
+    },
+    "contextWindow": 131072,
+    "capabilities": {
+      "inputModalities": ["text", "image"],
+      "outputModalities": ["text"],
+      "tools": true,
+      "structuredOutputs": true,
+      "webSearch": false,
+      "reasoning": true,
+      "supportsTemperature": true,
+      "supportsTopP": true,
+      "maxTokens": 16384
+    },
+    "status": "preview",
     "routes": {}
   }
 }

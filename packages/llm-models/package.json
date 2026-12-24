@@ -15,6 +15,11 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./pricing-schema": {
+      "bun": "./src/pricing-schema.ts",
+      "types": "./dist/pricing-schema.d.ts",
+      "default": "./dist/pricing-schema.js"
+    },
     "./catalog.json": "./src/catalog.json"
   },
   "scripts": {
