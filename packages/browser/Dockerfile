@@ -30,6 +30,15 @@ RUN bun /tools/complete-bin-links.ts node_modules/.bun
 # renovate: datasource=docker depName=mcr.microsoft.com/playwright
 FROM mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5 AS runtime
 WORKDIR /app
+# The pod's root init container installs the egress firewall from this image: a
+# Delivery chart may only run images its own service releases. The server itself
+# runs as uid 1000 without NET_ADMIN, so it cannot change the rules.
+# This version is from noble's release pocket, which never drops packages.
+RUN set -e; \
+    apt-get update -qq; \
+    apt-get install -y -qq --no-install-recommends iptables=1.8.10-3ubuntu2; \
+    rm -rf /var/lib/apt/lists/* /var/log/apt/* /var/log/dpkg.log /var/log/alternatives.log /var/cache/ldconfig/aux-cache; \
+    iptables --version; ip6tables --version
 COPY --from=base /usr/local/bin/bun /usr/local/bin/bun
 COPY --from=prod-deps --exclude=package.json --exclude=bun.lock --exclude=bunfig.toml --exclude=patches /app/ /app/
 COPY --parents \
