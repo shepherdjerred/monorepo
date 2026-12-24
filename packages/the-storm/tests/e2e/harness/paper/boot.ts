@@ -3,7 +3,7 @@ import {
   startAndAwaitDone,
 } from "@shepherdjerred/mc-harness/providers/docker/paper-container.ts";
 import { verifyRconReady } from "#e2e/harness/boot/rcon-ready.ts";
-import type { ServerInfo } from "#e2e/harness/server.ts";
+import type { ServerInfo } from "#e2e/harness/paper/server-info.ts";
 
 /** Prove native commands execute within the caller's existing Paper boot deadline. */
 export async function bootContainer(

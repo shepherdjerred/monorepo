@@ -30,6 +30,15 @@ const LAYER_PATH = new RegExp(`^${SEGMENT}(?:/${SEGMENT})*$`, "u");
 
 const RULE_NAME = new RegExp(`^${SEGMENT}$`, "u");
 
+/**
+ * A directory relative to the package root. Wider than a layer path because
+ * real roots are not all kebab-case (`private_dot_config`), but still literal:
+ * no character here means anything to a regular expression.
+ */
+const SOURCE_ROOT = /^[\w-]+(?:\/[\w-]+)*$/u;
+
+const DEFAULT_SOURCE_ROOT = "src";
+
 const LayerBoundarySchema = z.object({
   /** dependency-cruiser rule name. Appears verbatim in violation output. */
   name: z.string().regex(RULE_NAME),
@@ -315,10 +324,69 @@ function checkOwnerFixturePrefix(
   }
 }
 
+function checkSourceRoots(roots: readonly string[], sink: IssueSink): void {
+  for (const [index, root] of roots.entries()) {
+    for (const other of roots.slice(index + 1)) {
+      if (contains(root, other) || contains(other, root)) {
+        sink.addIssue({
+          code: "custom",
+          message: `sourceRoots "${root}" and "${other}" are the same directory or one contains the other`,
+        });
+      }
+    }
+  }
+}
+
+/**
+ * With one source root a layer path is relative to it. With several, that
+ * would leave `harness` meaning any of `tests/harness` and `tools/harness`, so
+ * a layer path starts at the package root and has to name the source root it
+ * is in. One that does not is refused rather than searched for.
+ */
+function checkLayerRoot(
+  layer: string,
+  owner: string,
+  context: { roots: readonly string[]; sink: IssueSink },
+): void {
+  if (!context.roots.some((root) => contains(root, layer))) {
+    context.sink.addIssue({
+      code: "custom",
+      message: `${owner} names "${layer}", which is in none of the source roots ${context.roots.join(", ")}; with several sourceRoots a path starts at the package root`,
+    });
+  }
+}
+
+function checkLayerRoots(
+  roots: readonly string[],
+  rules: { boundaries: readonly LayerBoundary[]; owners: readonly Owner[] },
+  sink: IssueSink,
+): void {
+  const context = { roots, sink };
+  for (const boundary of rules.boundaries) {
+    for (const layer of [boundary.from, ...boundary.to]) {
+      checkLayerRoot(layer, `boundary "${boundary.name}"`, context);
+    }
+  }
+  for (const owner of rules.owners) {
+    for (const layer of [owner.module, ...owner.allowedFrom]) {
+      checkLayerRoot(layer, `owner "${owner.name}"`, context);
+    }
+  }
+}
+
 const ArchitectureDefinitionSchema = z
   .object({
-    /** Directory the cruise starts from, relative to the package root. */
-    sourceRoot: z.string().min(1).default("src"),
+    /**
+     * The one directory the cruise starts from, relative to the package root
+     * (default `src`). Layer paths are relative to it.
+     */
+    sourceRoot: z.string().regex(SOURCE_ROOT).optional(),
+    /**
+     * Several directories, cruised as one graph, for a package whose modules
+     * do not share one. Layer paths are relative to the package root. Declare
+     * this or `sourceRoot`, not both.
+     */
+    sourceRoots: z.array(z.string().regex(SOURCE_ROOT)).min(2).optional(),
     /** tsconfig used to resolve and transpile, relative to the package root. */
     tsConfigFileName: z.string().min(1).default("tsconfig.json"),
     /**
@@ -332,12 +400,27 @@ const ArchitectureDefinitionSchema = z
     owners: z.array(OwnerSchema).default([]),
   })
   .superRefine((definition, context) => {
+    const boundaries = expandBoundaries(definition);
+    if (definition.sourceRoots !== undefined) {
+      if (definition.sourceRoot !== undefined) {
+        context.addIssue({
+          code: "custom",
+          message: "declare sourceRoot or sourceRoots, not both",
+        });
+      }
+      checkSourceRoots(definition.sourceRoots, context);
+      checkLayerRoots(
+        definition.sourceRoots,
+        { boundaries, owners: definition.owners },
+        context,
+      );
+    }
     const seenNames = new Set<string>();
     const seenFixturePrefixes = new Map<string, string>();
     for (const group of definition.isolatedGroups) {
       checkIsolatedGroup(group, context);
     }
-    for (const boundary of expandBoundaries(definition)) {
+    for (const boundary of boundaries) {
       const prefix = flattenLayerPath(boundary.from);
       checkFixturePrefixOverlaps(boundary, seenFixturePrefixes, context);
       seenFixturePrefixes.set(prefix, boundary.from);
@@ -373,12 +456,28 @@ export type LayerBoundary = z.output<typeof LayerBoundarySchema>;
  * guard — sees one flat boundary list and needs to know nothing about how a
  * boundary was declared.
  */
-export type ResolvedArchitecture = {
-  sourceRoot: string;
+export type ResolvedArchitecture = (
+  | { sourceRoot: string }
+  | { sourceRoots: string[] }
+) & {
   tsConfigFileName: string;
   boundaries: LayerBoundary[];
   owners: Owner[];
 };
+
+/** Every directory the cruise covers, relative to the package root. */
+export function sourceRootsOf(
+  architecture: ResolvedArchitecture,
+): readonly string[] {
+  return "sourceRoots" in architecture
+    ? architecture.sourceRoots
+    : [architecture.sourceRoot];
+}
+
+/** What a layer path is relative to, as a path prefix from the package root. */
+export function layerBase(architecture: ResolvedArchitecture): string {
+  return "sourceRoots" in architecture ? "" : `${architecture.sourceRoot}/`;
+}
 
 function expandBoundaries(definition: {
   boundaries: LayerBoundary[];
@@ -393,7 +492,9 @@ function expandBoundaries(definition: {
 export function resolveArchitecture(definition: unknown): ResolvedArchitecture {
   const parsed = ArchitectureDefinitionSchema.parse(definition);
   return {
-    sourceRoot: parsed.sourceRoot,
+    ...(parsed.sourceRoots === undefined
+      ? { sourceRoot: parsed.sourceRoot ?? DEFAULT_SOURCE_ROOT }
+      : { sourceRoots: parsed.sourceRoots }),
     tsConfigFileName: parsed.tsConfigFileName,
     boundaries: expandBoundaries(parsed),
     owners: parsed.owners,

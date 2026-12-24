@@ -2,7 +2,8 @@ import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { z } from "zod";
-import type { DuelClient, DuelState } from "#learning/duels.ts";
+import type { DuelState } from "#learning/native/duel-state.ts";
+import type { DuelClient } from "#learning/duels.ts";
 import { frozenManifest, openPaperDuels, root } from "#learning/sandbox.ts";
 
 const args = parseArgs({

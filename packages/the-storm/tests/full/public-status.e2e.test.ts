@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import { describe, expect } from "vitest";
 import { z } from "zod";
 import { test } from "#e2e/fixtures.ts";
-import type { ServerInfo } from "#e2e/harness/server.ts";
+import type { ServerInfo } from "#e2e/harness/paper/server-info.ts";
 import { docker } from "@shepherdjerred/mc-harness/providers/docker/docker-cli.ts";
 import { parsePortBinding } from "@shepherdjerred/mc-harness/providers/docker/paper-container.ts";
 import {

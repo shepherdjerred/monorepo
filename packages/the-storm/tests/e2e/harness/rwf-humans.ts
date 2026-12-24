@@ -7,7 +7,7 @@ import { connectBot, disconnectBot, waitUntil } from "./bot.ts";
 import { rwfTestSettings } from "./rwf-settings.ts";
 import { lookAround } from "./rwfbots.ts";
 import { eventually, transcript, type Transcript } from "./rwf-match.ts";
-import type { ServerInfo } from "./server.ts";
+import type { ServerInfo } from "./paper/server-info.ts";
 
 /**
  * The Red Warfare suites' players and places: the human players and their

@@ -6,11 +6,12 @@ import { z } from "zod";
 import { faceSeen, waitForMessage } from "./bot.ts";
 import { ownedConfigDir } from "./paths.ts";
 import { matchDatabase } from "./rwf-match.ts";
-import type { ServerInfo } from "./server.ts";
+import type { ServerInfo } from "./paper/server-info.ts";
 import { querySqlite, stormDataFile } from "./storm-data.ts";
 import { fullRwfTestSettings, rwfTestSettings } from "./rwf-settings.ts";
 import type { ChatState } from "./rwfbots-chat-probe.ts";
 import type { RconClient } from "#e2e/harness/rcon.ts";
+import { plain } from "#e2e/harness/rcon-output.ts";
 import {
   readOccurrence,
   occurrenceTags,
@@ -193,11 +194,6 @@ export async function saveWatcherChatReceipt(
       2,
     ),
   );
-}
-
-/** Strips the section-sign formatting the plugin's messages carry over RCON. */
-export function plain(text: string): string {
-  return text.replaceAll(/§./gu, "");
 }
 
 /** Escapes `text` for a regular expression. */

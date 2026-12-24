@@ -5,6 +5,7 @@ import {
   DEFAULT_FIXTURE_ROOT,
   type ResolvedArchitecture,
   resolveArchitecture,
+  sourceRootsOf,
 } from "#src/definition.ts";
 import { parseCruiseReport, renderViolations } from "#src/cruise-result.ts";
 import {
@@ -53,6 +54,9 @@ function baseOptions(
     baseDir: packageRoot,
     outputType: "json",
     doNotFollow: { path: "node_modules" },
+    // A Python virtualenv is gitignored third-party code, like node_modules,
+    // and a concurrent `uv run` may rewrite it during the walk.
+    exclude: { path: String.raw`(?:^|/)\.venv(?:/|$)` },
     // Scope every rule to the package's own tree. With the isolated linker a
     // `workspace:*` dependency resolves through a symlink to a sibling source
     // directory, so without this a package inherits — and is failed by — its
@@ -70,7 +74,7 @@ function baseOptions(
 
 /**
  * Existence check with a message that names what was missing. `stat` failing is
- * the fail-fast signal; the wrapper only adds which of the two roots it was.
+ * the fail-fast signal; the wrapper only adds which kind of root it was.
  */
 async function requireDirectory(
   directory: string,
@@ -93,36 +97,44 @@ export type ArchitectureCheckResult = {
   report: string;
 };
 
+/** A file whose imports are analysed, unlike JSON reached through an import. */
+const SCRIPT_FILE = /\.[cm]?[jt]sx?$/u;
+
 /**
  * Enforce a package's architecture against its real source tree.
  *
- * Throws — rather than passing — when the cruise found no modules. A rule set
- * that silently inspects nothing is worse than no rule set at all, because it
- * reads as a green check.
+ * Throws — rather than passing — when a source root is missing or the cruise
+ * found no modules in it. A rule set that silently inspects nothing is worse
+ * than no rule set at all, because it reads as a green check, and with several
+ * roots the others would hide the empty one.
  */
 export async function checkArchitecture(options: {
   packageRoot: string;
   definition: unknown;
 }): Promise<ArchitectureCheckResult> {
   const architecture = resolveArchitecture(options.definition);
-  const sourceDirectory = path.join(
-    options.packageRoot,
-    architecture.sourceRoot,
-  );
-  await requireDirectory(sourceDirectory, "source root");
+  const roots = sourceRootsOf(architecture);
+  for (const root of roots) {
+    await requireDirectory(path.join(options.packageRoot, root), "source root");
+  }
 
   const rules = sourceRules(architecture);
-  const cruised = await cruise([architecture.sourceRoot], {
-    ...baseOptions(options.packageRoot, architecture, [
-      architecture.sourceRoot,
-    ]),
+  const cruised = await cruise([...roots], {
+    ...baseOptions(options.packageRoot, architecture, roots),
     ruleSet: { forbidden: rules },
   });
   const report = parseCruiseReport(cruised.output);
-  if (report.summary.totalCruised === 0) {
-    throw new Error(
-      `dependency-cruiser found no modules under ${sourceDirectory}; the architecture check would pass vacuously`,
-    );
+  for (const root of roots) {
+    if (
+      !report.modules.some(
+        ({ source }) =>
+          source.startsWith(`${root}/`) && SCRIPT_FILE.test(source),
+      )
+    ) {
+      throw new Error(
+        `dependency-cruiser found no modules under ${path.join(options.packageRoot, root)}; the architecture check would pass vacuously`,
+      );
+    }
   }
 
   return {
@@ -201,7 +213,7 @@ export async function cruiseArchitectureFixtures(options: {
     fixtureFiles.map((file) => `${fixtureRoot}/${file}`),
     {
       ...baseOptions(options.packageRoot, architecture, [
-        architecture.sourceRoot,
+        ...sourceRootsOf(architecture),
         fixtureRoot,
       ]),
       ruleSet: { forbidden: fixtureRules(architecture, fixtureRoot) },

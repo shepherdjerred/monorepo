@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { RconClient } from "./rcon.ts";
-import { plain } from "./rwfbots.ts";
+import { plain } from "./rcon-output.ts";
 
 const ChatStateSchema = z.object({
   gate: z.object({

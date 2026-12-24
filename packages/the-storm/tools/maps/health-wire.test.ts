@@ -5,6 +5,8 @@ import {
   HealthRegain,
   HealthPrediction,
   HealthStatus,
+} from "./health/records.ts";
+import {
   healthContract,
   inspectNativeRegains,
   summarizeHealth,

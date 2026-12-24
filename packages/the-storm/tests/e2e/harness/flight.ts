@@ -2,7 +2,7 @@ import path from "node:path";
 import { chmod, mkdir } from "node:fs/promises";
 import { z } from "zod";
 import { docker } from "@shepherdjerred/mc-harness/providers/docker/docker-cli.ts";
-import type { ServerInfo } from "#e2e/harness/server.ts";
+import type { ServerInfo } from "#e2e/harness/paper/server-info.ts";
 import { packageRoot } from "#e2e/harness/paths.ts";
 
 /** Private native diagnostic recording; never capacity acceptance evidence. */

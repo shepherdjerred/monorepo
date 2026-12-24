@@ -16,7 +16,8 @@ import { serverLogs } from "#e2e/harness/external/files.ts";
 import { RconClient } from "#e2e/harness/rcon.ts";
 import { waitUntil } from "./harness/bot.ts";
 import { BOOT_TIMEOUT_MS } from "@shepherdjerred/mc-harness/sandbox/boot.ts";
-import { startServer, type ServerInfo } from "./harness/server.ts";
+import { startServer } from "./harness/server.ts";
+import type { ServerInfo } from "./harness/paper/server-info.ts";
 import {
   configureCapacityFeatures,
   type CapacityFeatureReceipt,

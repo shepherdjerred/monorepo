@@ -1,5 +1,10 @@
 import { z } from "zod";
 
+/** Strips the section-sign formatting the plugin's messages carry over RCON. */
+export function plain(text: string): string {
+  return text.replaceAll(/§./gu, "");
+}
+
 // Console output is an untyped boundary: every assertion on it goes through a
 // schema so a changed server message fails with the exact text it received.
 function line<T extends z.ZodType>(pattern: RegExp, shape: T) {

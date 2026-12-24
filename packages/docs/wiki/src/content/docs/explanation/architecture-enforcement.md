@@ -163,9 +163,10 @@ nothing.
 
 Boundaries are path-prefix rules, so a package needs directories before it can
 declare one. `sourceRules()` in `packages/architecture/src/rules.ts` builds each
-pattern from the layer's directory name. `LAYER_SEGMENT` in
-`packages/architecture/src/definition.ts` restricts that name to one kebab-case
-segment, which keeps the generated regular expression literal.
+pattern from the layer's directory path. `LAYER_PATH` in
+`packages/architecture/src/definition.ts` restricts that path to one or more
+kebab-case segments, so a nested layer such as `lib/amazon` is allowed and the
+generated regular expression stays literal.
 
 The consequence decides what adopting the harness costs. A package whose source
 root is flat cannot express a single boundary, because no rule has a directory
@@ -194,6 +195,15 @@ imported it — so a small frontend would fail on a large backend's tangle, whic
 it neither caused nor can fix. Each cruise is therefore scoped to its own source
 root. A package's dependencies are checked by their own packages' gates.
 
+Some packages have no single source root: The Storm keeps its tools, scripts and
+test harness side by side, and they import one another. Checking each directory
+alone would miss a cycle that leaves one and returns through another, so
+`sourceRoots` cruises them as one graph. Layer paths then start at the package
+root. A path relative to "the" source root would have several possible meanings,
+and a rule that guessed wrong would match nothing and pass. For the same reason
+every listed root has to contain modules, so a renamed directory fails the check
+instead of leaving it.
+
 ## Opting in is not optional
 
 A gate that each package chooses to join protects only the packages that
@@ -211,14 +221,13 @@ holds the rule.
 
 The workspaces that were not opted in when the requirement landed are listed in
 `scripts/checks/compliance/architecture-allowlist.json`, each with a reason:
-some fail today with cycles to break first, some keep their TypeScript outside
-`src/` and need a `sourceRoot`, and most pass already and only need the
-configuration added. The list only shrinks, by the same two rules as the
-console-stack allowlist plus one more. A workspace that now runs the check must
-leave the list, and so must one that was removed or is no longer TypeScript. An
-entry that the change base's copy of the list did not have fails too, so a new
-workspace cannot join the list, and neither can one that drops the check from
-its `lint`. That last comparison reads git history, which is why
+most have import cycles to break first, and the other two are the harness itself
+and the lint preset it depends on. The list only shrinks, by the same two rules
+as the console-stack allowlist plus one more. A workspace that now runs the
+check must leave the list, and so must one that was removed or is no longer
+TypeScript. An entry that the change base's copy of the list did not have fails
+too, so a new workspace cannot join the list, and neither can one that drops the
+check from its `lint`. That last comparison reads git history, which is why
 `compliance-check` is not cached.
 
 ## Size limits ratchet below the hard caps

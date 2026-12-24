@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fullResources, profileResources } from "./e2e/gameplay-fixtures.ts";
 import { arenaAdmission } from "./e2e/global-setup.ts";
-import type { ServerInfo } from "./e2e/harness/server.ts";
+import type { ServerInfo } from "./e2e/harness/paper/server-info.ts";
 
 const fakeServer: ServerInfo = {
   kind: "container",

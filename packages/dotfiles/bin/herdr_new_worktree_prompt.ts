@@ -1,11 +1,28 @@
-import type { Request, Runtime } from "./herdr_new_worktree_core.ts";
+import type { WorktreeChoice } from "./herdr-worker-cli-args.ts";
 import {
   fields,
   firstErrorLine,
   type CapturedProcess,
 } from "./herdr_worker_cli.ts";
 
-export function codexPlan(request: Request): boolean {
+/** The part of a new-worktree request that decides how its first message is sent. */
+export type FirstMessage = {
+  readonly provider: string | null;
+  readonly choice?: WorktreeChoice;
+  readonly message: string;
+  /** False when the message only names the branch and space. */
+  readonly sendMessage: boolean;
+};
+
+/** What reaching the new terminal needs from the caller. */
+export type TerminalAccess = {
+  readonly hc: (args: string[]) => Promise<CapturedProcess>;
+  readonly sleep: (ms: number) => Promise<void>;
+};
+
+export function codexPlan(
+  request: Pick<FirstMessage, "provider" | "choice">,
+): boolean {
   return request.provider === "codex" && request.choice?.mode === "plan";
 }
 
@@ -82,7 +99,7 @@ async function switchToPlan(
 /** A startup prompt bypasses Codex's slash commands. Switch only a fresh,
  * idle session and confirm the mode in the footer before revealing the task. */
 async function waitForAgent(
-  runtime: Runtime,
+  runtime: TerminalAccess,
   terminal: string,
   plan: boolean,
 ): Promise<void> {
@@ -110,7 +127,7 @@ async function waitForAgent(
 // On Windows, hc can paste a multiline message without submitting it.
 // Never paste twice. Only press Enter on the original Plan draft at turn 0.
 async function confirmPlanPrompt(
-  runtime: Runtime,
+  runtime: TerminalAccess,
   terminal: string,
   message: string,
 ): Promise<void> {
@@ -135,9 +152,9 @@ async function confirmPlanPrompt(
 }
 
 export async function prepareFirstMessage(
-  runtime: Runtime,
+  runtime: TerminalAccess,
   terminal: string,
-  request: Request,
+  request: FirstMessage,
 ): Promise<void> {
   const plan = codexPlan(request);
   await waitForAgent(runtime, terminal, plan);

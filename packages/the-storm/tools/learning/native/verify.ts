@@ -12,7 +12,7 @@ import {
 import type { CaptureSet } from "#learning/preference/gate.ts";
 import type { reviewEligibility } from "#learning/preference/eligibility.ts";
 import { digestFile, readJson } from "#learning/preference/ledger.ts";
-import { DuelStateSchema } from "#learning/duels.ts";
+import { DuelStateSchema } from "#learning/native/duel-state.ts";
 import { InferenceMetrics } from "#learning/inference.ts";
 import { Camera } from "#client/video-frames.ts";
 import { validateDuelFrames } from "#client/duel-video.ts";

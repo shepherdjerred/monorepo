@@ -1,7 +1,7 @@
 import { loadavg } from "node:os";
 import { z } from "zod";
 import { docker } from "@shepherdjerred/mc-harness/providers/docker/docker-cli.ts";
-import type { ServerInfo } from "#e2e/harness/server.ts";
+import type { ServerInfo } from "#e2e/harness/paper/server-info.ts";
 import { WindowSchema, type Window } from "./load-bars.ts";
 
 function containerId(server: ServerInfo): string {

@@ -2,7 +2,7 @@ import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 import { docker } from "@shepherdjerred/mc-harness/providers/docker/docker-cli.ts";
-import type { ServerInfo } from "./server.ts";
+import type { ServerInfo } from "./paper/server-info.ts";
 import {
   readServerFile,
   STORM_DATA_ROOT,

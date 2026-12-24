@@ -3,7 +3,7 @@ import { writeFile } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 import { DuelClient } from "#learning/duels.ts";
-import type { DuelState } from "#learning/duels.ts";
+import type { DuelState } from "#learning/native/duel-state.ts";
 import type { RconClient } from "#e2e/harness/rcon.ts";
 import { DuelClockStatus, validateDuelClock } from "./duel-clock.ts";
 import { request, StatusSchema, waitFor } from "./protocol.ts";

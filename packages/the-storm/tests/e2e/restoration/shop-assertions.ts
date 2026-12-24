@@ -3,7 +3,7 @@ import type { Vec3 } from "vec3";
 import { waitForMessage, waitUntil } from "#e2e/harness/bot.ts";
 import { serverLogs } from "#e2e/harness/external/files.ts";
 import type { RconClient } from "#e2e/harness/rcon.ts";
-import type { ServerInfo } from "#e2e/harness/server.ts";
+import type { ServerInfo } from "#e2e/harness/paper/server-info.ts";
 
 export async function shopMessages(bot: Bot, server: ServerInfo) {
   const messages: string[] = [];

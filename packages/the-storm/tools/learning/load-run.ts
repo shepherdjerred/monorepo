@@ -33,6 +33,7 @@ async function inputs() {
     path.join(root, "tests/e2e/harness/fake-brain.ts"),
     path.join(root, "tests/e2e/gameplay-fixtures.ts"),
     path.join(root, "tests/e2e/harness/server.ts"),
+    path.join(root, "tests/e2e/harness/paper/server-info.ts"),
     path.join(root, "tests/e2e/harness/config-overlays.ts"),
     path.join(root, "tests/e2e/harness/rwf-settings.ts"),
   );

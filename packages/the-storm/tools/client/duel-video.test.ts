@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { validateDuelClock, validateDuelPrefix } from "./duel-clock.ts";
 import { validateDuelFrames } from "./duel-video.ts";
 import { verifyDuelOutcome } from "./duel-recording.ts";
-import { DuelStateSchema } from "#learning/duels.ts";
+import { DuelStateSchema } from "#learning/native/duel-state.ts";
 import { InferenceMetrics } from "#learning/inference.ts";
 import { verifyLiveWindow } from "#learning/native/window-gate.ts";
 

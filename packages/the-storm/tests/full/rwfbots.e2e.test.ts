@@ -6,7 +6,7 @@ import { z } from "zod";
 import { test } from "#e2e/fixtures.ts";
 import { connectBot, disconnectBot } from "#e2e/harness/bot.ts";
 import { setRwfFeatures } from "#e2e/harness/fake-brain.ts";
-import { ListOutputSchema } from "#e2e/harness/rcon-output.ts";
+import { ListOutputSchema, plain } from "#e2e/harness/rcon-output.ts";
 import {
   box,
   lobby as authoredLobby,
@@ -39,7 +39,6 @@ import {
   type Personality,
   personalities,
   personalityStats,
-  plain,
   readRecording,
   saveWatcherChatReceipt,
   type Recording,
@@ -54,7 +53,7 @@ import {
   type Trails,
 } from "#e2e/harness/rwf-trails.ts";
 import { serverLogs } from "#e2e/harness/external/files.ts";
-import type { ServerInfo } from "#e2e/harness/server.ts";
+import type { ServerInfo } from "#e2e/harness/paper/server-info.ts";
 import { querySqlite } from "#e2e/harness/storm-data.ts";
 import type { RconClient } from "#e2e/harness/rcon.ts";
 import { packageRoot } from "#e2e/harness/paths.ts";

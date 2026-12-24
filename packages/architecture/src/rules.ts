@@ -3,6 +3,7 @@ import {
   CIRCULAR_RULE_NAME,
   FIXTURE_RULE_PREFIX,
   flattenLayerPath,
+  layerBase,
   type LayerBoundary,
   type Owner,
   ownerFixtureStem,
@@ -54,19 +55,19 @@ function circularRule(): IRegularForbiddenRuleType {
  */
 const LAYER_BOUNDARY_SUFFIX = String.raw`(?:/|\.)`;
 
-function layerAlternation(sourceRoot: string, layers: string[]): string {
-  return `^${sourceRoot}/(${layers.join("|")})${LAYER_BOUNDARY_SUFFIX}`;
+function layerAlternation(base: string, layers: string[]): string {
+  return `^${base}(${layers.join("|")})${LAYER_BOUNDARY_SUFFIX}`;
 }
 
-function layerPattern(sourceRoot: string, layer: string): string {
-  return `^${sourceRoot}/${layer}${LAYER_BOUNDARY_SUFFIX}`;
+function layerPattern(base: string, layer: string): string {
+  return `^${base}${layer}${LAYER_BOUNDARY_SUFFIX}`;
 }
 
 function targetPattern(
   architecture: ResolvedArchitecture,
   boundary: LayerBoundary,
 ): string {
-  return layerAlternation(architecture.sourceRoot, boundary.to);
+  return layerAlternation(layerBase(architecture), boundary.to);
 }
 
 function boundaryRule(
@@ -97,7 +98,7 @@ function ownerRule(
     comment: owner.comment,
     severity: "error",
     from,
-    to: { path: layerPattern(architecture.sourceRoot, owner.module) },
+    to: { path: layerPattern(layerBase(architecture), owner.module) },
   };
 }
 
@@ -109,7 +110,7 @@ function disallowedImporters(
   return {
     pathNot: [
       ...[owner.module, ...owner.allowedFrom].map((layer) =>
-        layerPattern(architecture.sourceRoot, layer),
+        layerPattern(layerBase(architecture), layer),
       ),
       ...(owner.tests === "exempt" ? [TEST_FILE] : []),
     ],
@@ -127,7 +128,7 @@ export function sourceRules(
         architecture,
         boundary,
         boundary.name,
-        layerPattern(architecture.sourceRoot, boundary.from),
+        layerPattern(layerBase(architecture), boundary.from),
       ),
     ),
     ...architecture.owners.map((owner) =>

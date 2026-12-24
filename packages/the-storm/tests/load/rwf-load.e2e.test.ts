@@ -17,7 +17,7 @@ import {
   waitForLobby,
   settledMatch,
 } from "#e2e/harness/rwf-match.ts";
-import type { ServerInfo } from "#e2e/harness/server.ts";
+import type { ServerInfo } from "#e2e/harness/paper/server-info.ts";
 import type { RconClient } from "#e2e/harness/rcon.ts";
 
 /**

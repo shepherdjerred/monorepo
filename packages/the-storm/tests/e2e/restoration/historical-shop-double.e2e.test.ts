@@ -5,7 +5,7 @@ import { test } from "#e2e/fixtures.ts";
 import { waitForHistoricalShop } from "./shop-assertions.ts";
 import { waitUntil } from "#e2e/harness/bot.ts";
 import { RconClient } from "#e2e/harness/rcon.ts";
-import type { ServerInfo } from "#e2e/harness/server.ts";
+import type { ServerInfo } from "#e2e/harness/paper/server-info.ts";
 import { serverLogs } from "#e2e/harness/external/files.ts";
 
 async function restart(server: ServerInfo): Promise<RconClient> {

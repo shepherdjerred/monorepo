@@ -341,3 +341,134 @@ describe("owners", () => {
     );
   });
 });
+
+describe("several source roots", () => {
+  const sourceRoots = ["tests", "tools"];
+
+  async function check(rules: Record<string, unknown> = {}) {
+    return checkArchitecture({
+      packageRoot,
+      definition: { sourceRoots, ...rules },
+    });
+  }
+
+  beforeEach(async () => {
+    await write(
+      "tools/run.ts",
+      'import { boot } from "../tests/e2e/server.ts";\n\nexport const run = boot;\n',
+    );
+    await write("tests/e2e/server.ts", "export const boot = 1;\n");
+  });
+
+  it("counts the modules of every root and nothing outside them", async () => {
+    const result = await check();
+
+    expect(result.errorCount).toBe(0);
+    expect(result.modulesCruised).toBe(2);
+  });
+
+  it("fails a cycle that crosses two roots, which neither root shows alone", async () => {
+    await write(
+      "tests/e2e/server.ts",
+      'import { run } from "../../tools/run.ts";\n\nexport const boot = () => run;\n',
+    );
+
+    const result = await check();
+    const alone = await Promise.all(
+      sourceRoots.map((sourceRoot) =>
+        checkArchitecture({ packageRoot, definition: { sourceRoot } }),
+      ),
+    );
+
+    expect(result.errorCount).toBe(1);
+    expect(result.report).toContain("no-circular");
+    expect(result.report).toContain("tools/run.ts");
+    expect(result.report).toContain("tests/e2e/server.ts");
+    expect(alone.map(({ errorCount }) => errorCount)).toEqual([0, 0]);
+  });
+
+  it("fails a boundary between two roots", async () => {
+    const result = await check({
+      boundaries: [
+        {
+          name: "tools-without-tests",
+          comment: "why",
+          from: "tools",
+          to: ["tests/e2e"],
+        },
+      ],
+    });
+
+    expect(result.errorCount).toBe(1);
+    expect(result.report).toContain(
+      "tools-without-tests: tools/run.ts -> tests/e2e/server.ts",
+    );
+  });
+
+  it("holds every root to an owner, except where it allows the importer", async () => {
+    const owner = {
+      name: "server-at-the-harness",
+      comment: "why",
+      module: "tests/e2e/server",
+    };
+
+    const refused = await check({ owners: [owner] });
+    const allowed = await check({
+      owners: [{ ...owner, allowedFrom: ["tools/run"] }],
+    });
+
+    expect(refused.errorCount).toBe(1);
+    expect(allowed.errorCount).toBe(0);
+  });
+
+  it("proves a boundary between two roots with a negative fixture", async () => {
+    await write(
+      "architecture-fixtures/tools-imports-tests.ts",
+      'import "../tests/e2e/server.ts";\n',
+    );
+
+    await expect(
+      assertArchitectureFixtures({
+        packageRoot,
+        definition: {
+          sourceRoots,
+          boundaries: [
+            {
+              name: "tools-without-tests",
+              comment: "why",
+              from: "tools",
+              to: ["tests"],
+            },
+          ],
+        },
+      }),
+    ).resolves.toBeUndefined();
+  });
+
+  it("refuses a listed root that is missing", async () => {
+    await expect(
+      check({ sourceRoots: [...sourceRoots, "renamed"] }),
+    ).rejects.toThrow(/source root does not exist: .*renamed/u);
+  });
+
+  it("refuses a listed root that holds no module, even when others do", async () => {
+    // A JSON file reached through an import is in the graph but has no imports
+    // of its own, so it does not count as coverage.
+    await write("data/pins.json", "{}\n");
+    await write("tools/pins.ts", 'import "../data/pins.json";\n');
+
+    await expect(
+      check({ sourceRoots: [...sourceRoots, "data"] }),
+    ).rejects.toThrow(/no modules under .*data; .*pass vacuously/u);
+  });
+
+  it("skips a Python virtualenv", async () => {
+    await write("tools/.venv/lib/a.js", 'import "./b.js";\n');
+    await write("tools/.venv/lib/b.js", 'import "./a.js";\n');
+
+    const result = await check();
+
+    expect(result.errorCount).toBe(0);
+    expect(result.modulesCruised).toBe(2);
+  });
+});

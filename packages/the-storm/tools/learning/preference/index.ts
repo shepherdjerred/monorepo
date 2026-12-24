@@ -7,7 +7,7 @@ import contract from "./contract.json";
 import { PreferenceLedger, digestFile } from "./ledger.ts";
 import { blindVideo, run } from "./media.ts";
 import { root } from "#learning/sandbox.ts";
-import type { DuelState } from "#learning/duels.ts";
+import type { DuelState } from "#learning/native/duel-state.ts";
 import { verifyNativeCaptures } from "#learning/native/verify.ts";
 
 const args = parseArgs({

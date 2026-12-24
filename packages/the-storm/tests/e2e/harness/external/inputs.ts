@@ -14,16 +14,8 @@ import type { E2eProfile } from "#e2e/gameplay-fixtures.ts";
 import {
   ServerFilesSchema,
   type ServerFiles,
-} from "#e2e/harness/external/files.ts";
-import type { ServerInfo } from "#e2e/harness/server.ts";
-
-/** What an external server adds to the connection in `ServerInfo` (server.ts). */
-export const ExternalServerShape = {
-  kind: z.literal("external"),
-  files: ServerFilesSchema,
-  /** Paper's UDP Query port; declared only where a suite reads Query. */
-  queryPort: z.number().int().positive().nullable(),
-};
+  type ServerInfo,
+} from "#e2e/harness/paper/server-info.ts";
 
 const Port = z.coerce.number().int().min(1).max(65_535);
 const Text = z.string().min(1);
