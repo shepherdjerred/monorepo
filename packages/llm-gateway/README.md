@@ -189,8 +189,8 @@ traffic may arrive as `default` and be recorded at full price.
 A service tier with no multiplier in the catalog is priced at the standard rate,
 so it still counts against budgets. The gateway logs a warning and increments
 `gateway_llm_tier_rate_missing_total`, and `service_tier` keeps the tier it saw.
-The fallback understates dearer tiers such as `priority` and `fast`, and
-overstates cheaper ones such as `flex`, until the catalog has the multiplier.
+Until the catalog has a multiplier for that model and tier, the fallback
+understates a tier dearer than standard and overstates a cheaper one.
 
 Muse Code's `muse-wonder-1.0-contributor` gets an API-equivalent estimate from
 the Standard `muse-wonder-1.0` rates. Meta publishes $4 per million uncached
