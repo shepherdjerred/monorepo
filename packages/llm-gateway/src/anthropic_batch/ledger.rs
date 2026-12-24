@@ -2,9 +2,10 @@ use crate::anthropic_batch::results::{BatchItemOutcome, BatchItemResult};
 use crate::catalog::ModelCatalog;
 use crate::db::map_sqlx_err;
 use crate::db_ledger::insert_spend_event;
+use crate::types::limits::BudgetScope;
 use crate::types::{
-    BillingMode, CallerContext, CostBasis, GatewayError, Provider, SpendEventDetails,
-    SpendEventRecord,
+    BillingMode, BudgetPeriod, CallerContext, CostBasis, GatewayError, PolicyRejection, Provider,
+    SpendEventDetails, SpendEventRecord,
 };
 use chrono::{DateTime, Utc};
 use sqlx::{Executor, PgPool, Postgres};
@@ -84,14 +85,15 @@ impl BatchLedger {
     pub(crate) async fn reserve(
         &self,
         reservation: BatchReservation<'_>,
-    ) -> Result<Uuid, GatewayError> {
+    ) -> Result<Uuid, PolicyRejection> {
         let key_id = reservation.caller.virtual_key_id.ok_or_else(|| {
             GatewayError::Internal("Anthropic batch reservation has no owner".to_owned())
         })?;
         let mut tx = self.pool.begin().await.map_err(db_error)?;
         // Serialize new reservations for this exact virtual key across replicas.
         let key_enabled = sqlx::query_scalar::<_, Uuid>(
-            "SELECT id FROM virtual_keys WHERE id = $1 AND enabled AND revoked_at IS NULL FOR UPDATE",
+            "SELECT id FROM virtual_keys WHERE id = $1 AND enabled AND revoked_at IS NULL
+               AND (expires_at IS NULL OR expires_at > now()) FOR UPDATE",
         )
         .bind(key_id)
         .fetch_optional(&mut *tx)
@@ -99,8 +101,9 @@ impl BatchLedger {
         .map_err(db_error)?;
         if key_enabled.is_none() {
             return Err(GatewayError::Forbidden(
-                "virtual key is disabled or revoked".to_owned(),
-            ));
+                "virtual key is disabled, revoked or expired".to_owned(),
+            )
+            .into());
         }
 
         let estimate = reservation
@@ -108,22 +111,40 @@ impl BatchLedger {
             .iter()
             .map(|item| item.cost_usd)
             .sum::<f64>();
-        let limits = sqlx::query_as::<_, (f64, DateTime<Utc>)>(
-            "SELECT hard_limit_usd, date_trunc(
+        // Locking the shared rows serializes reservations made with different keys.
+        let limits = sqlx::query_as::<_, (bool, Option<String>, String, f64, DateTime<Utc>)>(
+            "WITH shared AS (
+               SELECT TRUE AS is_shared, provider, period, hard_limit_usd FROM shared_budgets
+               WHERE provider IS NULL OR provider = 'anthropic' ORDER BY id FOR UPDATE)
+             SELECT is_shared, provider, period, hard_limit_usd, date_trunc(
                CASE period WHEN 'daily' THEN 'day' WHEN 'weekly' THEN 'week' ELSE 'month' END,
-               now(), 'UTC') FROM budgets WHERE virtual_key_id = $1",
+               now(), 'UTC') FROM (
+                 SELECT FALSE AS is_shared, NULL AS provider, period, hard_limit_usd
+                 FROM budgets WHERE virtual_key_id = $1
+                 UNION ALL SELECT * FROM shared) AS applicable",
         )
         .bind(key_id)
         .fetch_all(&mut *tx)
         .await
         .map_err(db_error)?;
-        for (limit, since) in limits {
-            let committed = budget_debit_since(&mut *tx, key_id, since).await?;
+        for (is_shared, provider, period, limit, since) in limits {
+            let provider = provider.as_deref().map(Provider::parse).transpose()?;
+            let (scope, committed) = if is_shared {
+                let scope = provider.map_or(BudgetScope::Global, |_| BudgetScope::Provider);
+                (scope, shared_debit_since(&mut *tx, provider, since).await?)
+            } else {
+                let committed = budget_debit_since(&mut *tx, key_id, since).await?;
+                (BudgetScope::VirtualKey, committed)
+            };
             if committed + estimate > limit {
-                return Err(GatewayError::BudgetExceeded(format!(
-                    "Anthropic batch estimate ${estimate:.4} exceeds remaining budget ${:.4}",
-                    (limit - committed).max(0.0),
-                )));
+                return Err(PolicyRejection::new(
+                    scope.rejection(BudgetPeriod::parse(&period)?),
+                    GatewayError::BudgetExceeded(format!(
+                        "Anthropic batch estimate ${estimate:.4} exceeds remaining {} budget ${:.4}",
+                        scope.as_str(),
+                        (limit - committed).max(0.0),
+                    )),
+                ));
             }
         }
 
@@ -336,6 +357,30 @@ pub(crate) async fn budget_debit_since<'a>(
        )::DOUBLE PRECISION",
     )
     .bind(key)
+    .bind(since)
+    .fetch_one(executor)
+    .await
+    .map_err(db_error)
+}
+
+/// API spend across keys, plus batches admitted but not settled, for one provider or all of them.
+pub(crate) async fn shared_debit_since<'a>(
+    executor: impl Executor<'a, Database = Postgres>,
+    provider: Option<Provider>,
+    since: DateTime<Utc>,
+) -> Result<f64, GatewayError> {
+    sqlx::query_scalar(
+        "SELECT (
+           COALESCE((SELECT SUM(cost_usd) FROM spend_events
+                     WHERE billing_mode = 'api' AND created_at >= $2
+                       AND ($1::text IS NULL OR provider = $1)), 0) +
+           COALESCE((SELECT SUM(item.reserved_cost_usd) FROM anthropic_batch_items item
+                     JOIN anthropic_batches batch ON batch.id = item.batch_id
+                     WHERE COALESCE($1, 'anthropic') = 'anthropic'
+                       AND batch.released_at IS NULL AND item.outcome IS NULL), 0)
+       )::DOUBLE PRECISION",
+    )
+    .bind(provider.map(Provider::as_str))
     .bind(since)
     .fetch_one(executor)
     .await

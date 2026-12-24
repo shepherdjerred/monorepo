@@ -49,6 +49,31 @@ background responses (`background: true`) and OpenAI batches: the creating
 request returns no usage and is `unknown`, and the later retrieval is not
 charged. Nothing in this repository uses either through the gateway.
 
+## Budgets and rate limits
+
+Gateway replicas share every limit through PostgreSQL.
+
+- **Key budgets** (`/admin/v1/budgets`) cap one virtual key per UTC day, week or
+  month.
+- **Shared budgets** (`/admin/v1/shared-budgets`) cap API spend by all keys, for
+  one `provider` or, with `provider` omitted, for all providers. Subscription
+  turns do not count because their cost is an estimate, not a charge. Unsettled
+  Anthropic batch reservations do count.
+- **Rate limits** (`rpm_limit`, `tpm_limit` on a key) apply to the last 60
+  seconds. A request is admitted on an estimate of its tokens, then corrected to
+  the usage the provider reported. Realtime sessions count each response's
+  tokens when it finishes. Clocks come from the database, and an old second
+  counts until it is entirely outside the window, so a limit can be reached up
+  to a second early.
+- **Expiry** (`expires_at` on a key, RFC 3339) refuses the key from that time on.
+
+A request over a hard limit gets `429`. A request over a soft limit proceeds, and
+its response carries `X-LLM-Budget-Warning`, for example
+`virtual_key:daily, global:monthly`. Budgets are checked before a request runs,
+so requests already in flight can finish above the cap. An Anthropic batch instead
+reserves its estimate before it is sent. Batch and Realtime responses carry no warning
+header.
+
 ## Admin API
 
 All `/admin/v1/*` routes require `Authorization: Bearer $ADMIN_TOKEN`.

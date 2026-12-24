@@ -67,13 +67,14 @@ async fn postgres_batch_proxy_reconciles_a_long_result_stream_after_http_acknowl
     });
     let config = Arc::new(config);
     let catalog = Arc::new(load_test_catalog()?);
+    let telemetry = Arc::new(RecordingTelemetry::default());
     let proxy = Arc::new(
         ReverseProxyState::new(
             config.clone(),
             store.clone(),
             Arc::new(PolicyEngine::new(store.clone())),
             catalog.clone(),
-            Arc::new(RecordingTelemetry::default()),
+            telemetry.clone(),
         )?
         .with_anthropic_batch_pool(store.pool().clone())?,
     );
@@ -100,6 +101,7 @@ async fn postgres_batch_proxy_reconciles_a_long_result_stream_after_http_acknowl
                     allowed_models: vec!["claude-haiku-4-5".to_owned()],
                     rpm_limit: None,
                     tpm_limit: None,
+                    expires_at: None,
                 },
                 prefix,
                 hash,
@@ -122,6 +124,25 @@ async fn postgres_batch_proxy_reconciles_a_long_result_stream_after_http_acknowl
         .send()
         .await?
         .error_for_status()?;
+    let refused = client
+        .post(&path)
+        .bearer_auth(&keys[0].0)
+        .header("anthropic-version", "2023-06-01")
+        .json(&json!({"requests":[{
+            "custom_id":"other-model",
+            "params":{"model":"claude-sonnet-4-6","max_tokens":1,"messages":[]},
+        }]}))
+        .send()
+        .await?;
+    assert_eq!(refused.status(), StatusCode::FORBIDDEN);
+    let reasons: Vec<_> = telemetry
+        .rejections
+        .lock()
+        .await
+        .iter()
+        .map(|(_, _, reason)| reason.as_str())
+        .collect();
+    assert_eq!(reasons, ["model_denied"]);
     let results = format!("{path}/{provider_id}/results");
     let denied = client
         .get(&results)

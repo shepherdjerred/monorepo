@@ -86,6 +86,7 @@ async fn e2e_reverse_proxy_alias_budget_metrics_and_admin() -> Result<(), Box<dy
                 allowed_models: vec!["fast".to_owned(), "gpt-6-luna".to_owned()],
                 rpm_limit: Some(100),
                 tpm_limit: None,
+                expires_at: None,
             },
             key_prefix,
             key_hash,

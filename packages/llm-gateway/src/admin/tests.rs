@@ -88,6 +88,41 @@ async fn health_ready_and_admin_crud_endpoints() -> Result<(), Box<dyn std::erro
         .send()
         .await?;
     assert_eq!(budget_resp.status(), StatusCode::OK);
+
+    let shared = format!("{base}/admin/v1/shared-budgets");
+    for (body, expected) in [
+        (
+            json!({"period": "daily", "hard_limit_usd": 50.0}),
+            StatusCode::OK,
+        ),
+        (
+            json!({"period": "daily", "hard_limit_usd": -1.0}),
+            StatusCode::BAD_REQUEST,
+        ),
+        // A misspelt field must not turn a provider's budget into one for all providers.
+        (
+            json!({"providr": "openai", "period": "daily", "hard_limit_usd": 5.0}),
+            StatusCode::UNPROCESSABLE_ENTITY,
+        ),
+    ] {
+        let resp = client
+            .put(&shared)
+            .bearer_auth("super-secret-admin")
+            .json(&body)
+            .send()
+            .await?;
+        assert_eq!(resp.status(), expected, "{body}");
+    }
+    let budgets: serde_json::Value = client
+        .get(&shared)
+        .bearer_auth("super-secret-admin")
+        .send()
+        .await?
+        .json()
+        .await?;
+    assert_eq!(budgets.as_array().map(Vec::len), Some(1));
+    assert_eq!(budgets[0]["provider"], serde_json::Value::Null);
+    assert_eq!(budgets[0]["hard_limit_usd"], 50.0);
     let budget: BudgetPolicy = budget_resp.json().await?;
     assert_eq!(budget.period, BudgetPeriod::Daily);
 

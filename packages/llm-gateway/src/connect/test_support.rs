@@ -1,5 +1,6 @@
 use super::*;
 use crate::db_usage::{SessionUsageQuery, SessionUsageSummary};
+use crate::types::limits::{LimitStore, RateOutcome, SharedBudget};
 use crate::types::{
     BudgetPeriod, BudgetPolicy, CapturedTurn, CreateVirtualKeyInput, KillSwitch, KillSwitchScope,
     ModelAlias, Provider, ProviderPriority, QuotaSnapshot, RejectionReason, SpendEventRecord,
@@ -32,6 +33,44 @@ impl TelemetrySink for MockSinkAndStore {
         _provider: Provider,
         _reason: RejectionReason,
     ) {
+    }
+}
+
+#[async_trait]
+impl LimitStore for MockSinkAndStore {
+    async fn list_shared_budgets(&self) -> Result<Vec<SharedBudget>, GatewayError> {
+        Ok(Vec::new())
+    }
+    async fn upsert_shared_budget(
+        &self,
+        _provider: Option<Provider>,
+        _period: BudgetPeriod,
+        _soft_limit_usd: Option<f64>,
+        _hard_limit_usd: f64,
+    ) -> Result<SharedBudget, GatewayError> {
+        Err(GatewayError::Internal("unused".to_owned()))
+    }
+    async fn shared_debit_since(
+        &self,
+        _provider: Option<Provider>,
+        _since: DateTime<Utc>,
+    ) -> Result<f64, GatewayError> {
+        Ok(0.0)
+    }
+    async fn admit_request(
+        &self,
+        _key: &VirtualKeyRecord,
+        _estimated_tokens: u64,
+    ) -> Result<RateOutcome, GatewayError> {
+        Err(GatewayError::Internal("unused".to_owned()))
+    }
+    async fn adjust_rate_tokens(
+        &self,
+        _key_id: Uuid,
+        _bucket: Option<DateTime<Utc>>,
+        _delta: i64,
+    ) -> Result<(), GatewayError> {
+        Ok(())
     }
 }
 

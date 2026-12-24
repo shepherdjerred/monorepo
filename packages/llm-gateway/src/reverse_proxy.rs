@@ -3,8 +3,9 @@ use crate::auth;
 use crate::catalog::ModelCatalog;
 use crate::config::GatewayConfig;
 use crate::policy::PolicyEngine;
+use crate::types::limits::{RateAdmission, settle_admission};
 use crate::types::{
-    BillingMode, BudgetPeriod, CallerContext, CapturedTurn, CostBasis, GatewayError, GatewayStore,
+    BillingMode, CallerContext, CapturedTurn, CostBasis, GatewayError, GatewayStore,
     NormalizedUsage, PolicyRejection, Provider, RejectionReason, TelemetrySink,
 };
 use axum::Router;
@@ -21,6 +22,7 @@ use inbound::InboundBody;
 use observer::ResponseObserver;
 use operation::Operation;
 use realtime::{RealtimeSessionMeta, handle_realtime_ws};
+use rejections::{BUDGET_WARNING_HEADER, RejectionRecorder, budget_warning};
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -37,6 +39,7 @@ mod multipart;
 mod observer;
 mod operation;
 mod realtime;
+mod rejections;
 
 const MAX_REQUEST_BODY_BYTES: usize = 32 * 1024 * 1024;
 
@@ -145,6 +148,11 @@ async fn handle_proxy(
         };
 
     let caller = extracted.into_caller_context(&key);
+    let rejections = RejectionRecorder {
+        telemetry: state.telemetry.as_ref(),
+        caller: &caller.caller,
+        provider: route_provider,
+    };
     if route_provider == Provider::Anthropic {
         match BatchRoute::from_path(&parts.method, &rest) {
             Ok(Some(route)) => {
@@ -161,10 +169,13 @@ async fn handle_proxy(
                         ));
                     }
                 };
-                return proxy
+                let result = proxy
                     .handle(route, &caller, &key, &state.policy, &parts.headers, body)
-                    .await
-                    .unwrap_or_else(|error| error_response(&error));
+                    .await;
+                return match result {
+                    Ok(response) => response,
+                    Err(rejection) => rejections.refuse(rejection).await,
+                };
             }
             Ok(None) => {}
             Err(error) => return error_response(&error),
@@ -215,11 +226,6 @@ async fn handle_proxy(
         };
     let operation = Operation::infer(&parts.method, &rest);
     let runs_model = operation.runs_model(&parts.method, &rest);
-    let rejections = RejectionRecorder {
-        telemetry: state.telemetry.as_ref(),
-        caller: &caller.caller,
-        provider: route_provider,
-    };
     if !key.allowed_models.is_empty() && runs_model && requested_model.is_none() {
         return rejections
             .refuse(PolicyRejection::new(
@@ -335,6 +341,9 @@ async fn handle_proxy(
         }
         client_resp_headers.append(name.clone(), value.clone());
     }
+    if let Some(warning) = budget_warning(&decision.soft_limits_exceeded) {
+        client_resp_headers.insert(BUDGET_WARNING_HEADER, warning);
+    }
 
     let observer = ResponseObserver::new(
         content_type.as_deref(),
@@ -362,6 +371,7 @@ async fn handle_proxy(
         response_headers: captured_resp_headers,
         request_body: captured_req_body,
         submitted_usage,
+        admission: decision.admission,
         content_type,
         content_encoding,
     };
@@ -398,6 +408,7 @@ struct FinalizeContext {
     response_headers: HashMap<String, String>,
     request_body: Value,
     submitted_usage: NormalizedUsage,
+    admission: Option<RateAdmission>,
     content_type: Option<String>,
     content_encoding: Option<String>,
 }
@@ -421,6 +432,12 @@ async fn finalize_http_turn(ctx: FinalizeContext, capture: TeeCapture) {
             .audio_duration_seconds
             .or(submitted.audio_duration_seconds);
         usage.input_chars = submitted.input_chars;
+    }
+    // Usage a provider never reported keeps its estimate.
+    if let Some(admission) = &ctx.admission
+        && (usage.total_tokens > 0 || ctx.status_code >= 400 || !ctx.runs_model)
+    {
+        settle_admission(ctx.store.as_ref(), admission, usage.total_tokens).await;
     }
     let response_model = capture.facts.model;
 
@@ -473,31 +490,6 @@ async fn finalize_http_turn(ctx: FinalizeContext, capture: TeeCapture) {
         turn.apply_price(price);
     }
     record_api_turn(ctx.store.as_ref(), ctx.telemetry.as_ref(), turn).await;
-}
-
-/// Counts policy outcomes for one request.
-struct RejectionRecorder<'a> {
-    telemetry: &'a dyn TelemetrySink,
-    caller: &'a str,
-    provider: Provider,
-}
-
-impl RejectionRecorder<'_> {
-    async fn refuse(&self, rejection: PolicyRejection) -> Response {
-        if let Some(reason) = rejection.reason {
-            self.telemetry
-                .record_budget_rejected(self.caller, self.provider, reason)
-                .await;
-        }
-        error_response(&rejection.error)
-    }
-
-    fn note_soft_limits(&self, exceeded: &[BudgetPeriod]) {
-        for period in exceeded {
-            self.telemetry
-                .record_soft_limit_exceeded(self.caller, self.provider, *period);
-        }
-    }
 }
 
 async fn record_api_turn(
@@ -742,6 +734,8 @@ pub fn error_response(err: &GatewayError) -> Response {
 mod access_tests;
 #[cfg(all(test, feature = "postgres-tests"))]
 mod batch_tests;
+#[cfg(test)]
+mod limit_tests;
 #[cfg(test)]
 mod pricing_tests;
 #[cfg(test)]

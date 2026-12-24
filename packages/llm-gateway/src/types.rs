@@ -7,6 +7,7 @@ use std::collections::HashMap;
 use thiserror::Error;
 use uuid::Uuid;
 
+pub mod limits;
 mod recorded_provider;
 mod rejection;
 mod store;
@@ -238,9 +239,11 @@ pub struct VirtualKeyRecord {
     pub enabled: bool,
     pub created_at: DateTime<Utc>,
     pub revoked_at: Option<DateTime<Utc>>,
+    #[serde(default)]
+    pub expires_at: Option<DateTime<Utc>>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum BudgetPeriod {
     Daily,
@@ -466,7 +469,7 @@ pub struct TraceQuery {
     pub since: Option<DateTime<Utc>>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct CreateVirtualKeyInput {
     pub name: String,
     pub workload: String,
@@ -475,4 +478,6 @@ pub struct CreateVirtualKeyInput {
     pub allowed_models: Vec<String>,
     pub rpm_limit: Option<i32>,
     pub tpm_limit: Option<i32>,
+    #[serde(default)]
+    pub expires_at: Option<DateTime<Utc>>,
 }

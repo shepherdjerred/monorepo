@@ -37,6 +37,7 @@ async fn retired_provider_history_remains_readable_while_writes_and_routes_fail(
                 allowed_models: vec!["fast".to_owned(), "retired".to_owned()],
                 rpm_limit: Some(100),
                 tpm_limit: None,
+                expires_at: None,
             },
             key_prefix,
             key_hash,

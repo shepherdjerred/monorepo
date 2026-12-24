@@ -120,8 +120,7 @@ async fn sse_passthrough_rewrites_alias_and_captures_usage_and_cost()
                 owner: "jerred".to_owned(),
                 allowed_providers: vec!["openai".to_owned()],
                 allowed_models: vec!["gpt-6-luna".to_owned()],
-                rpm_limit: None,
-                tpm_limit: None,
+                ..CreateVirtualKeyInput::default()
             },
             prefix,
             digest,
@@ -218,8 +217,7 @@ async fn rejects_unauth_kill_switch_403_and_budget_429() -> Result<(), Box<dyn s
                 owner: "jerred".to_owned(),
                 allowed_providers: vec!["openai".to_owned()],
                 allowed_models: vec!["gpt-5".to_owned()],
-                rpm_limit: None,
-                tpm_limit: None,
+                ..CreateVirtualKeyInput::default()
             },
             prefix,
             digest,
@@ -400,8 +398,7 @@ async fn realtime_ws_bridge_proxies_frames_and_captures_usage()
                 owner: "jerred".to_owned(),
                 allowed_providers: vec!["openai".to_owned()],
                 allowed_models: vec![],
-                rpm_limit: None,
-                tpm_limit: None,
+                ..CreateVirtualKeyInput::default()
             },
             prefix,
             digest,
