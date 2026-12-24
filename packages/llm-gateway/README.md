@@ -166,6 +166,38 @@ header.
 
 All `/admin/v1/*` routes require `Authorization: Bearer $ADMIN_TOKEN`.
 
+### Policy
+
+| Route                                                       | Purpose                                                      |
+| ----------------------------------------------------------- | ------------------------------------------------------------ |
+| `GET`, `POST /keys`                                         | List keys with spend and current rate, or create one         |
+| `PATCH /keys/{id}`                                          | Change limits, allowed providers and models, or metadata     |
+| `POST /keys/{id}/toggle`                                    | Enable or disable a key                                      |
+| `POST /keys/{id}/rotate`                                    | Replace the secret; `{"grace_seconds": n}` keeps the old one |
+| `DELETE /keys/{id}`                                         | Revoke a key for good                                        |
+| `GET`, `PUT /budgets`, `DELETE /budgets/{id}`               | Budgets of one key, with what is spent, reserved and left    |
+| `GET`, `PUT /shared-budgets`, `DELETE /shared-budgets/{id}` | Budgets across keys, reported the same way                   |
+| `GET`, `PUT /kill-switches`, `DELETE /kill-switches/{id}`   | Kill switches                                                |
+| `GET /audit-log`                                            | Policy changes, newest first                                 |
+
+- In a `PATCH`, an absent field stays as it is. `null` clears `rpm_limit`,
+  `tpm_limit` or `expires_at`. An empty list of providers or models allows all.
+- A secret is returned once, by create and rotate. No response contains a hash.
+- Without `grace_seconds`, a rotation ends the old secret at once. The limit is
+  seven days, and only the latest old secret can still work. Replicas on a
+  release older than migration 11 refuse the old secret immediately.
+- A deleted key keeps its row, so its spend and batches stay attributed. Its
+  budgets go, and its name becomes free.
+- `last_used_at` is exact to the minute.
+
+Migration 11 adds triggers that write each change to a key, budget, alias, kill
+switch or provider priority to `policy_audit_log`, in the same transaction. That
+covers direct SQL too, whose actor is `unattributed`. All admin callers share one
+token, so the actor is only what the `X-LLM-Admin-Actor` header claims, or
+`admin` without it. `GET /audit-log` accepts `resource_type`, `resource_id`,
+`limit` (100 by default, at most 1000) and `before`, the ID of the last entry on
+the previous page. It needs PostgreSQL.
+
 ### `GET /admin/v1/spend/daily?since=&until=`
 
 Rolls `spend_events` up by UTC day, provider and billing mode over

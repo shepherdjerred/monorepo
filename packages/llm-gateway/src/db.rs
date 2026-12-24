@@ -22,12 +22,13 @@ use std::collections::{BTreeMap, HashMap};
 use tokio::sync::RwLock;
 use uuid::Uuid;
 
+mod admin;
 mod aliases;
 mod keys;
 mod limits;
 mod migrations;
 use aliases::{ALIAS_COLUMNS, row_to_alias};
-use keys::row_to_virtual_key;
+use keys::new_key;
 use migrations::EmbeddedMigrations;
 
 /// PostgreSQL-backed implementation of [`GatewayStore`] using runtime `sqlx` queries.
@@ -152,30 +153,11 @@ impl GatewayStore for PostgresStore {
         &self,
         key_hash: &str,
     ) -> Result<Option<VirtualKeyRecord>, GatewayError> {
-        let row = sqlx::query(
-            "SELECT id, name, key_prefix, key_hash, workload, owner, allowed_providers, \
-             allowed_models, rpm_limit, tpm_limit, enabled, created_at, revoked_at, expires_at \
-             FROM virtual_keys WHERE key_hash = $1",
-        )
-        .bind(key_hash)
-        .fetch_optional(&self.pool)
-        .await
-        .map_err(|err| map_sqlx_err("find_virtual_key_by_hash", err))?;
-
-        row.as_ref().map(row_to_virtual_key).transpose()
+        self.find_key(key_hash).await
     }
 
     async fn list_virtual_keys(&self) -> Result<Vec<VirtualKeyRecord>, GatewayError> {
-        let rows = sqlx::query(
-            "SELECT id, name, key_prefix, key_hash, workload, owner, allowed_providers, \
-             allowed_models, rpm_limit, tpm_limit, enabled, created_at, revoked_at, expires_at \
-             FROM virtual_keys ORDER BY created_at DESC",
-        )
-        .fetch_all(&self.pool)
-        .await
-        .map_err(|err| map_sqlx_err("list_virtual_keys", err))?;
-
-        rows.iter().map(row_to_virtual_key).collect()
+        self.list_keys().await
     }
 
     async fn create_virtual_key(
@@ -184,55 +166,15 @@ impl GatewayStore for PostgresStore {
         key_prefix: String,
         key_hash: String,
     ) -> Result<VirtualKeyRecord, GatewayError> {
-        let id = Uuid::new_v4();
-        let now = Utc::now();
-
-        let row = sqlx::query(
-            "INSERT INTO virtual_keys \
-             (id, name, key_prefix, key_hash, workload, owner, allowed_providers, allowed_models, \
-              rpm_limit, tpm_limit, enabled, created_at, revoked_at, expires_at) \
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, TRUE, $11, NULL, $12) \
-             RETURNING id, name, key_prefix, key_hash, workload, owner, allowed_providers, \
-             allowed_models, rpm_limit, tpm_limit, enabled, created_at, revoked_at, expires_at",
-        )
-        .bind(id)
-        .bind(input.name)
-        .bind(key_prefix)
-        .bind(key_hash)
-        .bind(input.workload)
-        .bind(input.owner)
-        .bind(Json(input.allowed_providers))
-        .bind(Json(input.allowed_models))
-        .bind(input.rpm_limit)
-        .bind(input.tpm_limit)
-        .bind(now)
-        .bind(input.expires_at)
-        .fetch_one(&self.pool)
-        .await
-        .map_err(|err| map_sqlx_err("create_virtual_key", err))?;
-
-        row_to_virtual_key(&row)
+        self.insert_key(new_key(input, key_prefix, key_hash)).await
     }
 
     async fn set_virtual_key_enabled(&self, id: Uuid, enabled: bool) -> Result<(), GatewayError> {
-        let result = sqlx::query(
-            "UPDATE virtual_keys \
-             SET enabled = $2, \
-                 revoked_at = CASE WHEN $2 THEN NULL ELSE COALESCE(revoked_at, NOW()) END \
-             WHERE id = $1",
-        )
-        .bind(id)
-        .bind(enabled)
-        .execute(&self.pool)
-        .await
-        .map_err(|err| map_sqlx_err("set_virtual_key_enabled", err))?;
+        self.set_key_enabled(id, enabled).await
+    }
 
-        if result.rows_affected() == 0 {
-            return Err(GatewayError::NotFound(format!(
-                "virtual key {id} not found"
-            )));
-        }
-        Ok(())
+    async fn touch_virtual_key(&self, id: Uuid) -> Result<(), GatewayError> {
+        self.touch_key(id).await
     }
 
     async fn list_budgets(&self, key_id: Option<Uuid>) -> Result<Vec<BudgetPolicy>, GatewayError> {
@@ -266,6 +208,7 @@ impl GatewayStore for PostgresStore {
         soft_limit_usd: Option<f64>,
         hard_limit_usd: f64,
     ) -> Result<BudgetPolicy, GatewayError> {
+        let mut tx = self.policy_change().await?;
         let id = Uuid::new_v4();
         let now = Utc::now();
 
@@ -286,9 +229,12 @@ impl GatewayStore for PostgresStore {
         .bind(soft_limit_usd)
         .bind(hard_limit_usd)
         .bind(now)
-        .fetch_one(&self.pool)
+        .fetch_one(&mut *tx)
         .await
         .map_err(|err| map_sqlx_err("upsert_budget", err))?;
+        tx.commit()
+            .await
+            .map_err(|err| map_sqlx_err("upsert_budget", err))?;
 
         row_to_budget(&row)
     }
@@ -396,6 +342,7 @@ impl GatewayStore for PostgresStore {
     }
 
     async fn upsert_alias(&self, alias: ModelAlias) -> Result<ModelAlias, GatewayError> {
+        let mut tx = self.policy_change().await?;
         let row = sqlx::query(&format!(
             "INSERT INTO model_aliases ({ALIAS_COLUMNS}) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) \
              ON CONFLICT (alias) DO UPDATE \
@@ -418,23 +365,30 @@ impl GatewayStore for PostgresStore {
         .bind(Json(alias.retry_on_statuses))
         .bind(alias.enabled)
         .bind(alias.updated_at)
-        .fetch_one(&self.pool)
+        .fetch_one(&mut *tx)
         .await
         .map_err(|err| map_sqlx_err("upsert_alias", err))?;
+        tx.commit()
+            .await
+            .map_err(|err| map_sqlx_err("upsert_alias", err))?;
 
         row_to_alias(&row)
     }
 
     async fn delete_alias(&self, alias: &str) -> Result<(), GatewayError> {
+        let mut tx = self.policy_change().await?;
         let result = sqlx::query("DELETE FROM model_aliases WHERE alias = $1")
             .bind(alias)
-            .execute(&self.pool)
+            .execute(&mut *tx)
             .await
             .map_err(|err| map_sqlx_err("delete_alias", err))?;
 
         if result.rows_affected() == 0 {
             return Err(GatewayError::NotFound(format!("alias '{alias}' not found")));
         }
+        tx.commit()
+            .await
+            .map_err(|err| map_sqlx_err("delete_alias", err))?;
         Ok(())
     }
 
@@ -457,6 +411,7 @@ impl GatewayStore for PostgresStore {
         reason: String,
         active: bool,
     ) -> Result<KillSwitch, GatewayError> {
+        let mut tx = self.policy_change().await?;
         let id = Uuid::new_v4();
         let now = Utc::now();
 
@@ -475,9 +430,12 @@ impl GatewayStore for PostgresStore {
         .bind(reason)
         .bind(active)
         .bind(now)
-        .fetch_one(&self.pool)
+        .fetch_one(&mut *tx)
         .await
         .map_err(|err| map_sqlx_err("upsert_kill_switch", err))?;
+        tx.commit()
+            .await
+            .map_err(|err| map_sqlx_err("upsert_kill_switch", err))?;
 
         row_to_kill_switch(&row)
     }
@@ -610,6 +568,7 @@ impl GatewayStore for PostgresStore {
     }
 
     async fn set_priority(&self, provider: Provider, priority: i32) -> Result<(), GatewayError> {
+        let mut tx = self.policy_change().await?;
         let now = Utc::now();
         sqlx::query(
             "INSERT INTO provider_priorities (provider, priority, updated_at) \
@@ -620,9 +579,12 @@ impl GatewayStore for PostgresStore {
         .bind(provider.as_str())
         .bind(priority)
         .bind(now)
-        .execute(&self.pool)
+        .execute(&mut *tx)
         .await
         .map_err(|err| map_sqlx_err("set_priority", err))?;
+        tx.commit()
+            .await
+            .map_err(|err| map_sqlx_err("set_priority", err))?;
         Ok(())
     }
 
@@ -682,7 +644,7 @@ impl GatewayStore for MemoryStore {
         Ok(guard
             .virtual_keys
             .values()
-            .find(|k| k.key_hash == key_hash)
+            .find(|k| k.accepts_hash(key_hash))
             .cloned())
     }
 
@@ -711,22 +673,7 @@ impl GatewayStore for MemoryStore {
             )));
         }
 
-        let record = VirtualKeyRecord {
-            id: Uuid::new_v4(),
-            name: input.name,
-            key_prefix,
-            key_hash,
-            workload: input.workload,
-            owner: input.owner,
-            allowed_providers: input.allowed_providers,
-            allowed_models: input.allowed_models,
-            rpm_limit: input.rpm_limit,
-            tpm_limit: input.tpm_limit,
-            enabled: true,
-            created_at: Utc::now(),
-            revoked_at: None,
-            expires_at: input.expires_at,
-        };
+        let record = new_key(input, key_prefix, key_hash);
         guard.virtual_keys.insert(record.id, record.clone());
         Ok(record)
     }
@@ -743,6 +690,13 @@ impl GatewayStore for MemoryStore {
         } else {
             Some(record.revoked_at.unwrap_or_else(Utc::now))
         };
+        Ok(())
+    }
+
+    async fn touch_virtual_key(&self, id: Uuid) -> Result<(), GatewayError> {
+        if let Some(key) = self.state.write().await.virtual_keys.get_mut(&id) {
+            key.last_used_at = Some(Utc::now());
+        }
         Ok(())
     }
 

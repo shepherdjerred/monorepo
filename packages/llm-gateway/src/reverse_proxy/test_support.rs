@@ -75,6 +75,7 @@ impl Gateway {
                     rpm_limit: None,
                     tpm_limit: None,
                     expires_at: None,
+                    ..Default::default()
                 },
                 prefix,
                 digest,

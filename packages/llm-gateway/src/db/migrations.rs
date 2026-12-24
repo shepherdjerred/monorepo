@@ -63,6 +63,11 @@ impl MigrationSource<'static> for EmbeddedMigrations {
                     "fallback_chains",
                     include_str!("../../migrations/0010_fallback_chains.sql"),
                 ),
+                (
+                    11,
+                    "admin_writes",
+                    include_str!("../../migrations/0011_admin_writes.sql"),
+                ),
             ]
             .into_iter()
             .map(|(version, description, sql)| {

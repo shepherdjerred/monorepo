@@ -41,6 +41,7 @@ async fn serve_realtime_gateway(
                 rpm_limit: None,
                 tpm_limit: None,
                 expires_at: None,
+                ..Default::default()
             },
             key_prefix,
             key_hash,

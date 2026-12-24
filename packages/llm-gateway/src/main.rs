@@ -13,7 +13,8 @@ use llm_gateway::reverse_proxy::{
     ReverseProxyState, error_response, router as reverse_proxy_router,
 };
 use llm_gateway::tls::{CertAuthority, INTERCEPTED_HOSTS};
-use llm_gateway::types::{GatewayError, GatewayStore, SpendLedger, TelemetrySink};
+use llm_gateway::types::admin::AdminStore;
+use llm_gateway::types::{GatewayError, GatewayStore, TelemetrySink};
 use std::env;
 use std::process::ExitCode;
 use std::sync::Arc;
@@ -64,7 +65,7 @@ async fn run() -> Result<(), GatewayError> {
         "loaded model catalog"
     );
 
-    let (store, ledger, batch_pool): (Arc<dyn GatewayStore>, Arc<dyn SpendLedger>, _) =
+    let (store, ledger, batch_pool): (Arc<dyn GatewayStore>, Arc<dyn AdminStore>, _) =
         match &config.database_url {
             Some(url) => {
                 let postgres = Arc::new(PostgresStore::connect_and_migrate(url).await?);

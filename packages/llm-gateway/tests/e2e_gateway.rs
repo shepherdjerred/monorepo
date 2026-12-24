@@ -87,6 +87,7 @@ async fn e2e_reverse_proxy_alias_budget_metrics_and_admin() -> Result<(), Box<dy
                 rpm_limit: Some(100),
                 tpm_limit: None,
                 expires_at: None,
+                ..Default::default()
             },
             key_prefix,
             key_hash,
