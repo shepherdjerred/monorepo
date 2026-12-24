@@ -59,6 +59,9 @@ let runtime: TestRuntime | undefined;
 const activeServers = new Set<ChildProcess>();
 const activeDirectories = new Set<string>();
 const activeLeases = new Set<TemporalTendLeaseHandle>();
+const serverOutput = new WeakMap<ChildProcess, string>();
+const serverClosed = new WeakMap<ChildProcess, Promise<void>>();
+const REPORTED_OUTPUT_LENGTH = 4000;
 
 function signalServerGroup(server: ChildProcess, signal: NodeJS.Signals): void {
   if (server.pid !== undefined) {
@@ -140,10 +143,38 @@ function startServer(port: number, databasePath: string) {
     },
   );
   activeServers.add(child);
+  serverOutput.set(child, "");
+  // "exit" can fire before the last output arrives; "close" cannot.
+  serverClosed.set(
+    child,
+    new Promise((resolve) => {
+      child.once("close", () => {
+        resolve();
+      });
+    }),
+  );
+  for (const stream of [child.stdout, child.stderr]) {
+    stream.setEncoding("utf8");
+    stream.on("data", (chunk: string) => {
+      serverOutput.set(child, (serverOutput.get(child) ?? "") + chunk);
+    });
+  }
   child.once("exit", () => {
     activeServers.delete(child);
   });
   return child;
+}
+
+/**
+ * A Go crash names its cause on the first line and then prints long stack
+ * traces, so report from that line. Without a crash, the last lines matter.
+ */
+function reportedOutput(server: ChildProcess): string {
+  const output = serverOutput.get(server) ?? "";
+  const crash = output.search(/^(?:panic|fatal error|SIG[A-Z]+|Error): /mu);
+  return crash === -1
+    ? output.slice(-REPORTED_OUTPUT_LENGTH)
+    : output.slice(crash, crash + REPORTED_OUTPUT_LENGTH);
 }
 
 function hasServerStopped(server: ChildProcess): boolean {
@@ -162,7 +193,10 @@ async function connectEventually(
         server.exitCode === null
           ? `signal ${String(server.signalCode)}`
           : server.exitCode.toString();
-      throw new Error(`Temporal dev server exited with ${reason}`);
+      await serverClosed.get(server);
+      throw new Error(
+        `Temporal dev server exited with ${reason}. Server output:\n${reportedOutput(server)}`,
+      );
     }
     try {
       return await Connection.connect({ address, connectTimeout: 500 });
@@ -171,9 +205,10 @@ async function connectEventually(
       await new Promise((resolve) => setTimeout(resolve, 100));
     }
   }
-  throw new Error("Temporal dev server did not become ready", {
-    cause: lastError,
-  });
+  throw new Error(
+    `Temporal dev server did not become ready. Server output:\n${reportedOutput(server)}`,
+    { cause: lastError },
+  );
 }
 
 async function stopServer(server: ChildProcess): Promise<void> {
