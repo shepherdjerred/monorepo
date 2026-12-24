@@ -47,6 +47,22 @@ function issue(id: string, overrides: Partial<ErrorsIssue>): ErrorsIssue {
   };
 }
 
+/** The service and log links of one issue in an Errors project. */
+function projectLogs(slug: string) {
+  return mapBugsink(
+    [{ project: { id: 1, name: slug, slug }, issues: [issue(slug, {})] }],
+    context,
+  ).signals.map(({ service, links }) => ({
+    service,
+    logs: links
+      ?.filter(({ kind }) => kind === "logs")
+      .map(({ label, url }) => ({
+        label,
+        selector: /namespace=~\\"([^"\\]+)/u.exec(decodeURIComponent(url))?.[1],
+      })),
+  }));
+}
+
 describe("bugsink", () => {
   test("new issues warn, old ones inform, muted and long-quiet ones are skipped", () => {
     const projects = [
@@ -70,6 +86,29 @@ describe("bugsink", () => {
     );
     expect(result.metrics[0]?.value).toBe(3);
     expect(unresolvedByProject(projects).get("streambot")).toBe(3);
+  });
+
+  test("links logs of all the declaring service's namespaces, and none for client-only projects", () => {
+    expect(projectLogs("velero-plugin")).toEqual([
+      {
+        service: "storage",
+        logs: [{ label: "Error logs: velero", selector: "velero" }],
+      },
+    ]);
+    expect(projectLogs("scout-for-lol")).toEqual([
+      {
+        service: "scout-for-lol",
+        logs: [
+          {
+            label: "Error logs: scout-beta, scout-prod",
+            selector: "scout-beta|scout-prod",
+          },
+        ],
+      },
+    ]);
+    expect(projectLogs("scout-desktop-client")).toEqual([
+      { service: "scout-for-lol", logs: [] },
+    ]);
   });
 });
 

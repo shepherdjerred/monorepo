@@ -1,3 +1,4 @@
+import { namespaceMatcher } from "@shepherdjerred/ops-model/kubernetes/namespace-matcher.ts";
 import type { Link } from "@shepherdjerred/ops-model/snapshot.ts";
 import {
   analyticsSiteUrl,
@@ -82,14 +83,14 @@ export function logsLink(namespace: string, pod?: string): Link {
   };
 }
 
-/** Error-level log lines of one namespace. */
-export function errorLogsLink(namespace: string): Link {
+/** Error-level log lines of the given namespaces together. */
+export function errorLogsLink(namespaces: readonly string[]): Link {
   return {
     kind: "logs",
-    label: `Error logs: ${namespace}`,
+    label: `Error logs: ${namespaces.join(", ")}`,
     url: grafanaExploreUrl({
       datasource: "loki",
-      expr: errorLogQuery(`namespace=${JSON.stringify(namespace)}`),
+      expr: errorLogQuery(namespaceMatcher(namespaces)),
     }),
   };
 }

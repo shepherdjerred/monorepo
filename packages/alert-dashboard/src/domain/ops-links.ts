@@ -1,4 +1,8 @@
 import type { Service } from "@shepherdjerred/ops-model/catalog.ts";
+import {
+  alternation,
+  namespaceMatcher,
+} from "@shepherdjerred/ops-model/kubernetes/namespace-matcher.ts";
 import type { Link } from "@shepherdjerred/ops-model/snapshot.ts";
 import {
   TOOL_HOSTS,
@@ -31,14 +35,6 @@ function resolveExploreRange(range?: GrafanaExploreRange): {
     };
   }
   return { from: range.from, to: range.to };
-}
-
-function escapeRegex(value: string): string {
-  return value.replaceAll(/[.*+?^${}()|[\]\\]/gu, String.raw`\$&`);
-}
-
-function alternation(values: readonly string[]): string {
-  return values.map((value) => escapeRegex(value)).join("|");
 }
 
 function exploreUrl(
@@ -103,7 +99,7 @@ export function grafanaExploreTracesUrl(input: {
 
 /** LogQL selector for every namespace the service owns. */
 export function serviceLogQuery(service: Service): string {
-  return `{namespace=~"${alternation(service.namespaces)}"}`;
+  return `{${namespaceMatcher(service.namespaces)}}`;
 }
 
 /**
@@ -117,7 +113,7 @@ export function serviceTraceQuery(service: Service): string {
 }
 
 export function serviceMetricsQuery(service: Service): string {
-  return `sum by (pod) (rate(container_cpu_usage_seconds_total{namespace=~"${alternation(service.namespaces)}", container!=""}[5m]))`;
+  return `sum by (pod) (rate(container_cpu_usage_seconds_total{${namespaceMatcher(service.namespaces)}, container!=""}[5m]))`;
 }
 
 /** Drill-down links for one catalog service. */
