@@ -365,6 +365,62 @@
         "count": 1
       }
     ],
+    "browser-idpi-block-mode": [
+      {
+        "package": "@shepherdjerred/browser",
+        "file": "packages/browser/src/server/cluster-flags.ts",
+        "kind": "call-argument",
+        "count": 2
+      },
+      {
+        "package": "@shepherdjerred/browser",
+        "file": "packages/browser/src/server/cluster-flags.ts",
+        "kind": "config-flag-name",
+        "count": 1
+      }
+    ],
+    "browser-pool-max-ephemeral-contexts": [
+      {
+        "package": "@shepherdjerred/browser",
+        "file": "packages/browser/src/server/cluster-flags.ts",
+        "kind": "call-argument",
+        "count": 2
+      },
+      {
+        "package": "@shepherdjerred/browser",
+        "file": "packages/browser/src/server/cluster-flags.ts",
+        "kind": "config-flag-name",
+        "count": 1
+      }
+    ],
+    "browser-pool-max-persistent-browsers": [
+      {
+        "package": "@shepherdjerred/browser",
+        "file": "packages/browser/src/server/cluster-flags.ts",
+        "kind": "call-argument",
+        "count": 2
+      },
+      {
+        "package": "@shepherdjerred/browser",
+        "file": "packages/browser/src/server/cluster-flags.ts",
+        "kind": "config-flag-name",
+        "count": 1
+      }
+    ],
+    "browser-stealth-xvfb-enabled": [
+      {
+        "package": "@shepherdjerred/browser",
+        "file": "packages/browser/src/server/cluster-flags.ts",
+        "kind": "call-argument",
+        "count": 1
+      },
+      {
+        "package": "@shepherdjerred/browser",
+        "file": "packages/browser/src/server/cluster-flags.ts",
+        "kind": "config-flag-name",
+        "count": 1
+      }
+    ],
     "challenge_runs_enabled": [
       {
         "package": "@scout-for-lol/backend",
