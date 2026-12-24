@@ -34,7 +34,8 @@ export const TAILNET_POLICY = {
   // Who may assign each tag: one entry per tag of the platform model
   // (`tailnet.tags`). The K8s operator's OAuth client must be able to own
   // tag:k8s (it tags the ingress/proxy devices it creates) and shares every
-  // tag an ingress declares for itself, such as Delivery's tag:delivery;
+  // tag a cluster tailnet service declares for itself, such as Delivery's
+  // tag:delivery and the agents dispatcher sidecar's tag:agents-dispatcher;
   // admins assign the rest.
   tagOwners: tailnetTagOwners({ admins: ADMINS, operator: OPERATOR }),
 
@@ -114,6 +115,17 @@ export const TAILNET_POLICY = {
     // A dedicated CI runner tagged tag:ci (none today — CI currently runs on the
     // tag:k8s node above) would also need the tofu-state backend on 443.
     { action: "accept", src: ["tag:ci"], dst: ["tag:k8s:443"] },
+
+    // Agents dispatcher sidecar (`agents-dispatcher`, tag:agents-dispatcher):
+    // personal workstations (`karpathy`, `macbook`, `desktop`) remain untagged
+    // user-owned devices to preserve Tailscale user identity on ingresses;
+    // `karpathy`/`macbook` accept SSH on port 2222 (alongside Tailscale SSH on
+    // port 22) and Windows `desktop` accepts OpenSSH on port 22.
+    {
+      action: "accept",
+      src: ["tag:agents-dispatcher"],
+      dst: ["autogroup:admin:22,2222"],
+    },
 
     // tag:iot intentionally gets NO inbound or outbound access, and tag:ci gets
     // no *inbound* access (deny-by-default): appliances are sources only,
@@ -202,6 +214,18 @@ export const TAILNET_POLICY = {
       src: "tag:ci",
       accept: ["tag:k8s:443"],
       deny: ["tag:server:22", "tag:k8s:22"],
+    },
+    // The agents dispatcher sidecar may reach only admin workstations on SSH
+    // ports (22, 2222), never cluster nodes, ingresses, or servers.
+    {
+      src: "tag:agents-dispatcher",
+      deny: [
+        "tag:k8s:443",
+        "tag:k8s:6443",
+        "tag:k8s:22",
+        "tag:server:22",
+        "tag:delivery:443",
+      ],
     },
   ],
 } as const;

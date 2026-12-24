@@ -68,6 +68,7 @@
     "ci/application-image-smoke.Dockerfile": 1,
     "ci/ci-image/Dockerfile": 2,
     "ci/ci-playwright/Dockerfile": 1,
+    "packages/agents/Dockerfile": 1,
     "packages/arcade/Dockerfile": 1,
     "packages/arcade/runtimes/brawl/Dockerfile": 1,
     "packages/discord-plays-mario-kart/Dockerfile": 1,

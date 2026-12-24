@@ -8,6 +8,7 @@
     "domain": "tailnet-1a49.ts.net",
     "defaultProxyTags": ["tag:k8s"],
     "tags": [
+      "tag:agents-dispatcher",
       "tag:ci",
       "tag:delivery",
       "tag:iot",
@@ -245,6 +246,12 @@
       "host": "agents",
       "namespace": "agents",
       "exposure": "ingress"
+    },
+    {
+      "host": "agents-dispatcher",
+      "namespace": "agents",
+      "exposure": "tsnet",
+      "tags": ["tag:agents-dispatcher"]
     },
     {
       "host": "alertmanager",

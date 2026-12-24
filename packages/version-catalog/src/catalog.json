@@ -1274,6 +1274,30 @@
         "versioning": "semver"
       },
       "value": "1.32.2@sha256:4a95866efba29d7e17ab012df5232795e8b0ad0f7d5f9d1ec4df321f7792a754"
+    },
+    {
+      "name": "herdr/herdr-core-linux-x86_64",
+      "category": "upstream",
+      "artifactType": "package",
+      "management": {
+        "managed": false
+      },
+      "value": "0.1.22@sha256:3054ec3992ce80c5715d721caa9dcefa6056721d15dc113f4750afce763ba5df",
+      "notes": [
+        "Linux x86_64 herdr-core (hc) CLI archive for packages/agents; releases.herdr.dev has no Renovate datasource. Update the release version and both Linux architecture SHA-256 checksums together."
+      ]
+    },
+    {
+      "name": "herdr/herdr-core-linux-aarch64",
+      "category": "upstream",
+      "artifactType": "package",
+      "management": {
+        "managed": false
+      },
+      "value": "0.1.22@sha256:98757985245d45f8d73dd85e68b139b7f167c28488bb89edd9834c3f5a5cf4cf",
+      "notes": [
+        "Linux aarch64 herdr-core (hc) CLI archive for packages/agents; releases.herdr.dev has no Renovate datasource. Update the release version and both Linux architecture SHA-256 checksums together."
+      ]
     }
   ]
 }

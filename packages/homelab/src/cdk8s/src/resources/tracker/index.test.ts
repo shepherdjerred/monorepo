@@ -205,6 +205,12 @@ test("admits only tailnet, monitoring and the infra worker to the unauthenticate
           },
           podSelector: { matchLabels: { component: "infra-worker" } },
         },
+        {
+          namespaceSelector: {
+            matchLabels: { "kubernetes.io/metadata.name": "agents" },
+          },
+          podSelector: { matchLabels: { app: "agents" } },
+        },
       ],
       ports: [{ port: 7351 }],
     },

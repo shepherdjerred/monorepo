@@ -4,6 +4,8 @@ import { z } from "zod";
 import { createAgentsChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/agents.ts";
 import { resetProbeRegistry } from "@shepherdjerred/homelab/cdk8s/src/misc/probes/probe-registry.ts";
 
+import { KUBERNETES_API_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
+
 const Manifest = z.looseObject({ kind: z.string() });
 
 beforeEach(resetProbeRegistry);
@@ -27,6 +29,9 @@ test("an activated service renders its PostgreSQL cluster, migration init, and w
     expect.arrayContaining([
       "Namespace",
       "postgresql",
+      "ServiceAccount",
+      "Role",
+      "RoleBinding",
       "OnePasswordItem",
       "Deployment",
       "NetworkPolicy",
@@ -35,8 +40,16 @@ test("an activated service renders its PostgreSQL cluster, migration init, and w
     ]),
   );
   expect(kinds).not.toContain("PersistentVolumeClaim");
+  expect(kinds).not.toContain("ClusterRole");
   expect(resources).toEqual(
     expect.arrayContaining([
+      expect.objectContaining({
+        kind: "Role",
+        metadata: expect.objectContaining({
+          name: "agents-tailscale-state",
+          namespace: "agents",
+        }),
+      }),
       expect.objectContaining({
         kind: "Deployment",
         spec: expect.objectContaining({
@@ -44,7 +57,8 @@ test("an activated service renders its PostgreSQL cluster, migration init, and w
           strategy: { type: "Recreate" },
           template: expect.objectContaining({
             spec: expect.objectContaining({
-              automountServiceAccountToken: false,
+              serviceAccountName: "agents",
+              automountServiceAccountToken: true,
               initContainers: [
                 expect.objectContaining({
                   name: "prisma-migrate",
@@ -67,6 +81,14 @@ test("an activated service renders its PostgreSQL cluster, migration init, and w
                     readOnlyRootFilesystem: true,
                   }),
                   env: expect.arrayContaining([
+                    {
+                      name: "TRACKER_API_URL",
+                      value: "http://tracker.tracker.svc.cluster.local:7351",
+                    },
+                    {
+                      name: "TAILSCALE_SOCKS5_PROXY",
+                      value: "127.0.0.1:1055",
+                    },
                     {
                       name: "LLM_GATEWAY_ADMIN_URL",
                       value:
@@ -102,6 +124,52 @@ test("an activated service renders its PostgreSQL cluster, migration init, and w
                         }),
                       }),
                     }),
+                  ]),
+                }),
+                expect.objectContaining({
+                  name: "tailscale",
+                  securityContext: expect.objectContaining({
+                    readOnlyRootFilesystem: true,
+                  }),
+                  env: expect.arrayContaining([
+                    { name: "TS_USERSPACE", value: "true" },
+                    { name: "TS_AUTH_ONCE", value: "true" },
+                    { name: "TS_HOSTNAME", value: "agents-dispatcher" },
+                    {
+                      name: "TS_KUBE_SECRET",
+                      value: "agents-dispatcher-ts-state",
+                    },
+                    { name: "TS_SOCKET", value: "/tmp/tailscaled.sock" },
+                    { name: "TS_STATE_DIR", value: "/tmp/ts-state" },
+                    { name: "TS_SOCKS5_SERVER", value: "127.0.0.1:1055" },
+                    {
+                      name: "TS_ADVERTISE_TAGS",
+                      value: "tag:agents-dispatcher",
+                    },
+                    {
+                      name: "TS_EXTRA_ARGS",
+                      value:
+                        "--advertise-tags=tag:agents-dispatcher --accept-routes=false",
+                    },
+                    { name: "TS_ENABLE_HEALTH_CHECK", value: "true" },
+                    { name: "TS_LOCAL_ADDR_PORT", value: "0.0.0.0:9002" },
+                    expect.objectContaining({
+                      name: "TS_OAUTH_CLIENT_SECRET",
+                      valueFrom: expect.objectContaining({
+                        secretKeyRef: expect.objectContaining({
+                          name: "tailscale-auth-key",
+                          key: "client_secret",
+                        }),
+                      }),
+                    }),
+                    {
+                      name: "TS_AUTHKEY",
+                      value: [
+                        "$(TS_OAUTH_CLIENT_",
+                        "SECRET)",
+                        "?ephemeral=false&preauthorized=true",
+                      ].join(""),
+                    },
                   ]),
                 }),
               ],
@@ -210,6 +278,33 @@ test("admits only the Agents tailnet proxy, Prometheus, Hub, first-party service
                 },
               ],
               ports: [{ port: 7480, protocol: "TCP" }],
+            },
+            {
+              to: [
+                {
+                  namespaceSelector: {
+                    matchLabels: {
+                      "kubernetes.io/metadata.name": "tracker",
+                    },
+                  },
+                  podSelector: { matchLabels: { app: "tracker" } },
+                },
+              ],
+              ports: [{ port: 7351, protocol: "TCP" }],
+            },
+            {
+              to: KUBERNETES_API_ENDPOINT.cidrs.map((cidr) => ({
+                ipBlock: { cidr },
+              })),
+              ports: [{ port: KUBERNETES_API_ENDPOINT.port, protocol: "TCP" }],
+            },
+            {
+              to: [{ ipBlock: { cidr: "0.0.0.0/0" } }],
+              ports: [{ port: 80, protocol: "TCP" }],
+            },
+            {
+              to: [{ ipBlock: { cidr: "0.0.0.0/0" } }],
+              ports: [{ protocol: "UDP" }],
             },
           ]),
         }),

@@ -36,7 +36,12 @@
           ],
           "src": ["tag:k8s"]
         },
-        { "action": "accept", "dst": ["tag:k8s:443"], "src": ["tag:ci"] }
+        { "action": "accept", "dst": ["tag:k8s:443"], "src": ["tag:ci"] },
+        {
+          "action": "accept",
+          "dst": ["autogroup:admin:22,2222"],
+          "src": ["tag:agents-dispatcher"]
+        }
       ],
       "autoApprovers": { "exitNode": [], "routes": {} },
       "groups": {},
@@ -55,6 +60,7 @@
         }
       ],
       "tagOwners": {
+        "tag:agents-dispatcher": ["autogroup:admin", "tag:k8s-operator"],
         "tag:ci": ["autogroup:admin"],
         "tag:delivery": ["autogroup:admin", "tag:k8s-operator"],
         "tag:iot": ["autogroup:admin"],
@@ -88,6 +94,16 @@
           "accept": ["tag:k8s:443"],
           "deny": ["tag:server:22", "tag:k8s:22"],
           "src": "tag:ci"
+        },
+        {
+          "deny": [
+            "tag:k8s:443",
+            "tag:k8s:6443",
+            "tag:k8s:22",
+            "tag:server:22",
+            "tag:delivery:443"
+          ],
+          "src": "tag:agents-dispatcher"
         }
       ]
     }

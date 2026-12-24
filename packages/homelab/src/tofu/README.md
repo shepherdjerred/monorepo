@@ -632,9 +632,10 @@ sorted, so key order in the object does not change the applied policy.
 `tagOwners` is not written there. It has one entry per tag in
 [`platform-model.json`](../platform-model.json) (`tailnet.tags`), owned by what
 carries the tag: the operator alone for the default proxy tags, the operator
-and admins for a tag an `ingress` or `loadBalancer` tailnet service declares,
-and admins for every other. To add a tag, declare it in the model; a rule that
-names an undeclared tag fails synthesis.
+and admins for a tag a declared `tailnetServices` entry carries (proxies and
+in-cluster `tsnet` sidecars sharing the operator OAuth client), and admins for
+every other. To add a tag, declare it in the model; a rule that names an
+undeclared tag fails synthesis.
 
 Delivery uses the existing Kubernetes operator's Ingress proxy with
 `tailscale.com/tags: tag:delivery`. The tag owners include `tag:k8s-operator`

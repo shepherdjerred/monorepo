@@ -394,23 +394,22 @@ export function declaredBuckets(
 
 /**
  * Who may assign each tag of the tailnet, by what carries it. The operator
- * tags the proxies it creates, so it alone owns the default proxy tags and
- * shares with `admins` every tag an `ingress` or `loadBalancer` service
- * declares. Every other tag, a `tsnet` workload's included, is assigned by
+ * OAuth client (`tag:k8s-operator`) tags both the proxies it creates and the
+ * cluster's `tsnet` sidecars (which share its OAuth client secret), so it
+ * alone owns the default proxy tags and shares with `admins` every tag a
+ * declared `tailnetServices` entry carries. Every other tag is assigned by
  * `admins` alone.
  */
 export function tailnetTagOwners(
   owners: { admins: string; operator: string },
   model: PlatformModel = platformModel,
 ): Record<string, string[]> {
-  const proxied = new Set(
-    model.tailnetServices
-      .filter((service) => service.exposure !== "tsnet")
-      .flatMap((service) => service.tags ?? []),
+  const clusterServiceTags = new Set(
+    model.tailnetServices.flatMap((service) => service.tags ?? []),
   );
   const ownersOf = (tag: string): string[] => {
     if (model.tailnet.defaultProxyTags.includes(tag)) return [owners.operator];
-    return proxied.has(tag)
+    return clusterServiceTags.has(tag)
       ? [owners.admins, owners.operator]
       : [owners.admins];
   };
