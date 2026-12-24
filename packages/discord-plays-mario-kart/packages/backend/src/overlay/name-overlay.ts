@@ -1,10 +1,10 @@
 import { logger } from "#src/logger.ts";
 import { MAX_SEATS, WIDTH } from "#src/emulator/constants.ts";
 import type { ScreenMode } from "#src/emulator/mk64-state.ts";
-import type { FrameSize } from "./composite.ts";
 import { blitBgra } from "./blit.ts";
 import type { Label } from "./blit.ts";
 import { labelPosition, viewportRects } from "./layout.ts";
+import type { FrameSize } from "./layout.ts";
 import type { LabelRenderer } from "./label-renderer.ts";
 
 type Slot = {

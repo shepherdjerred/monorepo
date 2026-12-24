@@ -13,7 +13,7 @@
   "scripts": {
     "typecheck": "bun --no-install run tsrs --noEmit",
     "watch": "bunx --no-install @typescript/native --watch",
-    "lint": "oxlint-run .",
+    "lint": "oxlint-run . && check-architecture",
     "lint:fix": "oxlint-run . --fix",
     "test": "bun --no-install --bun vitest --config ../../../../vitest.config.ts run",
     "test:watch": "bun --no-install --bun vitest --config ../../../../vitest.config.ts",
@@ -46,6 +46,7 @@
     "@shepherdjerred/discord-plays-core": "workspace:*"
   },
   "devDependencies": {
+    "@shepherdjerred/architecture": "workspace:*",
     "@shepherdjerred/oxlint-config": "workspace:*",
     "@types/bun": "1.4.5",
     "@types/node": "^26.1.1",

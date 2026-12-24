@@ -1,4 +1,4 @@
-import type { CommentWithMetadata } from "./yaml-comments.js";
+import type { CommentWithMetadata } from "./types.js";
 
 type RegexCommentState = {
   pendingComment: string[];

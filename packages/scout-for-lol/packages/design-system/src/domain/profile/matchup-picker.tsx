@@ -19,16 +19,9 @@ import { ChampionFace } from "#src/domain/profile/champion-face.tsx";
 import {
   filterMatchupOptions,
   resolveMatchupSubmission,
+  type MatchupPickerOption,
 } from "#src/domain/profile/matchup-picker-model.ts";
 import { cn } from "#src/lib/cn.ts";
-
-export type MatchupPickerOption = {
-  id: number;
-  name: string;
-  href: string;
-  /** Optional secondary line in the dropdown, e.g. "58.4% · 89 games". */
-  detail?: string | undefined;
-};
 
 export type MatchupPickerProps = {
   /** Champion whose page this picker sits on, e.g. "Ahri". */

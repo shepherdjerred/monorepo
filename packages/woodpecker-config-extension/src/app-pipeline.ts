@@ -1,5 +1,5 @@
 import type { Context } from "hono";
-import type { AppOptions } from "#src/app.ts";
+import type { AppOptions } from "#src/app-options.ts";
 import { resolveCiImages } from "#src/images.ts";
 import type { StackSelection } from "#src/github-stack.ts";
 import type { MergeTrainSelection } from "#src/merge-train.ts";

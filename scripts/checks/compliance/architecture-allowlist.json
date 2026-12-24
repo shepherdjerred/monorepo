@@ -24,15 +24,11 @@
     },
     {
       "workspace": "packages/cooklang-for-obsidian",
-      "reason": "Fails today: 3 no-circular violation(s) to break before opting in."
+      "reason": "Fails today: 3 no-circular violations, src/main.ts -> src/cook-view.ts -> src/main.ts, src/main.ts -> src/settings.ts -> src/main.ts, and src/main.ts -> src/cook-view.ts -> src/cook-renderer.ts -> src/settings.ts -> src/main.ts. The view and the settings tab take the CooklangPlugin class that constructs them, so breaking them means giving both a new plugin interface, not only moving types."
     },
     {
       "workspace": "packages/discord-plays-mario-kart",
       "reason": "No TypeScript under src/: opting in needs a sourceRoot in architecture.config.ts."
-    },
-    {
-      "workspace": "packages/discord-plays-mario-kart/packages/backend",
-      "reason": "Fails today: 1 no-circular violation(s) to break before opting in."
     },
     {
       "workspace": "packages/discord-plays-pokemon",
@@ -40,7 +36,7 @@
     },
     {
       "workspace": "packages/discord-video-stream",
-      "reason": "Fails today: 9 no-circular violation(s) to break before opting in."
+      "reason": "Fails today: 9 no-circular violations in a vendored fork. 4 are src/media/encoders/index.ts <-> merge.ts, nvenc.ts, software.ts and vaapi.ts, and only need types moved. 5 are between the classes in src/client/Streamer.ts and src/client/voice/{BaseMediaConnection,StreamConnection,VoiceConnection,WebRtcWrapper}.ts, which hold references to each other, so breaking them means changing the class design."
     },
     {
       "workspace": "packages/dotfiles",
@@ -48,7 +44,7 @@
     },
     {
       "workspace": "packages/feature-flags",
-      "reason": "Fails today: 1 no-circular violation(s) to break before opting in."
+      "reason": "Fails today: 3 no-circular violations, src/managed-flag-inventory.ts -> src/inventory-validators.ts -> src/managed-flag-inventory.ts, src/managed-flag-inventory.ts -> src/rollout-state.ts -> src/managed-flag-inventory.ts, and the three together. The shared types are inferred from the Zod schemas that managed-flag-inventory.ts builds, so breaking them means moving those runtime schemas to their own module, not only types."
     },
     {
       "workspace": "packages/glitter-boys-launcher",
@@ -63,20 +59,12 @@
       "reason": "Fails today: 12 no-circular violation(s) to break before opting in."
     },
     {
-      "workspace": "packages/homelab/src/helm-types",
-      "reason": "Fails today: 1 no-circular violation(s) to break before opting in."
-    },
-    {
       "workspace": "packages/llm-models",
       "reason": "Fails today: 1 no-circular violation, src/index.ts -> src/pricing.ts -> src/index.ts. The only code entry point is \".\", so breaking it means moving public catalog and usage types to a new package subpath. PR #6890 is moving the pricing types that way."
     },
     {
       "workspace": "packages/oxlint-config",
       "reason": "Passes today (63 modules clean), but a devDependency on @shepherdjerred/architecture creates a Turbo task cycle: @shepherdjerred/architecture#build <-> @shepherdjerred/oxlint-config#build."
-    },
-    {
-      "workspace": "packages/scout-for-lol/packages/design-system",
-      "reason": "Fails today: 1 no-circular violation(s) to break before opting in."
     },
     {
       "workspace": "packages/statically-typed",
@@ -97,10 +85,6 @@
     {
       "workspace": "packages/the-storm",
       "reason": "No TypeScript under src/: opting in needs a sourceRoot in architecture.config.ts."
-    },
-    {
-      "workspace": "packages/woodpecker-config-extension",
-      "reason": "Fails today: 3 no-circular violation(s) to break before opting in."
     },
     {
       "workspace": "scripts",

@@ -39,3 +39,21 @@ export type TypeProperty = {
   default?: unknown;
   nested?: TypeScriptInterface;
 };
+
+/**
+ * Metadata about how a comment was extracted
+ */
+type CommentMetadata = {
+  source: "AST" | "REGEX";
+  rawComment?: string;
+  indent?: number;
+  debugInfo?: string;
+};
+
+/**
+ * Comment with metadata for debugging
+ */
+export type CommentWithMetadata = {
+  text: string;
+  metadata: CommentMetadata;
+};

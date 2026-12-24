@@ -1,10 +1,8 @@
 import { userEvent } from "vitest/browser";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { cleanup, render } from "vitest-browser-react";
-import {
-  MatchupPicker,
-  type MatchupPickerOption,
-} from "#src/domain/profile/matchup-picker.tsx";
+import type { MatchupPickerOption } from "#src/domain/profile/matchup-picker-model.ts";
+import { MatchupPicker } from "#src/domain/profile/matchup-picker.tsx";
 
 const OPPONENTS: MatchupPickerOption[] = [
   {

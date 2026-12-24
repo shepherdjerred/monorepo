@@ -1,5 +1,3 @@
-import type { MatchupPickerOption } from "#src/domain/profile/matchup-picker.tsx";
-
 /**
  * Pure filtering and selection helpers for the hero matchup picker.
  *
@@ -7,6 +5,14 @@ import type { MatchupPickerOption } from "#src/domain/profile/matchup-picker.tsx
  * narrows the list while keeping prefix matches ahead of substring matches so
  * typing "Sy" surfaces Syndra before Sylas-less substring hits.
  */
+
+export type MatchupPickerOption = {
+  id: number;
+  name: string;
+  href: string;
+  /** Optional secondary line in the dropdown, e.g. "58.4% · 89 games". */
+  detail?: string | undefined;
+};
 
 function normalized(text: string): string {
   return text.trim().toLocaleLowerCase("en-US");

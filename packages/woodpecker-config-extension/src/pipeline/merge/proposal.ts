@@ -1,5 +1,5 @@
 import type { Context } from "hono";
-import type { AppOptions } from "#src/app.ts";
+import type { AppOptions } from "#src/app-options.ts";
 import type { Pipeline } from "#src/schemas.ts";
 import {
   requiresPrHeadApproval,
