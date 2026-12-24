@@ -1,6 +1,7 @@
 //! Reports over PostgreSQL for the admin API. PostgreSQL builds each row as JSON.
 
 use crate::catalog::ModelCatalog;
+use crate::db::report_pool::report_error;
 use crate::db_ledger::unpriced_request_count_sql;
 use crate::types::GatewayError;
 use chrono::{DateTime, Utc};
@@ -16,6 +17,8 @@ pub(crate) mod spend;
 #[derive(Clone)]
 pub(crate) struct Reports {
     pool: PgPool,
+    /// For what is no report.
+    requests: PgPool,
     catalog: Arc<ModelCatalog>,
 }
 
@@ -59,8 +62,12 @@ const LATENCIES: &str = "percentile_cont(0.5) WITHIN GROUP (ORDER BY duration_ms
 const PROVIDER: &str = "CASE provider WHEN 'kimi' THEN 'moonshot' ELSE provider END";
 
 impl Reports {
-    pub(crate) const fn new(pool: PgPool, catalog: Arc<ModelCatalog>) -> Self {
-        Self { pool, catalog }
+    pub(crate) const fn new(pool: PgPool, requests: PgPool, catalog: Arc<ModelCatalog>) -> Self {
+        Self {
+            pool,
+            requests,
+            catalog,
+        }
     }
 
     pub(crate) const fn pool(&self) -> &PgPool {
@@ -77,7 +84,7 @@ impl Reports {
             .build_query_scalar()
             .fetch_all(&self.pool)
             .await
-            .map_err(|err| GatewayError::Storage(format!("{report}: {err}")))
+            .map_err(|err| report_error(report, err))
     }
 }
 

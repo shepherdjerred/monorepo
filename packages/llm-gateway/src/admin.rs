@@ -7,6 +7,8 @@ use crate::anthropic_batch::proxy::BatchProxy;
 use crate::auth;
 use crate::catalog::ModelCatalog;
 use crate::config::GatewayConfig;
+use crate::db::PostgresStore;
+use crate::db::report_pool::report_pool;
 use crate::finance::Finance;
 use crate::parsers::grok::parse_grok_usage_body;
 use crate::reports::Reports;
@@ -54,6 +56,9 @@ pub struct AdminState {
     pub ledger: Arc<dyn AdminStore>,
     pub catalog: Arc<ModelCatalog>,
     pub ca_cert_pem: Option<String>,
+    /// The same data as `store` and `ledger`, over the connections for reports.
+    pub(crate) report_store: Arc<dyn GatewayStore>,
+    pub(crate) report_ledger: Arc<dyn AdminStore>,
     batches: Option<BatchProxy>,
     reports: Option<Reports>,
     finance: Option<Finance>,
@@ -70,6 +75,8 @@ impl AdminState {
     ) -> Self {
         Self {
             config,
+            report_store: store.clone(),
+            report_ledger: ledger.clone(),
             store,
             ledger,
             catalog,
@@ -90,8 +97,13 @@ impl AdminState {
     /// Serve reports and finances, which only PostgreSQL can answer.
     #[must_use]
     pub fn with_postgres(mut self, pool: sqlx::PgPool) -> Self {
-        self.finance = Some(Finance::new(pool.clone(), self.catalog.clone()));
-        self.reports = Some(Reports::new(pool, self.catalog.clone()));
+        let reports = report_pool(&pool);
+        let report_store = Arc::new(PostgresStore::new(reports.clone()));
+        self.report_store = report_store.clone();
+        self.report_ledger = report_store;
+        let catalog = &self.catalog;
+        self.finance = Some(Finance::new(pool.clone(), reports.clone(), catalog.clone()));
+        self.reports = Some(Reports::new(reports, pool, catalog.clone()));
         self
     }
 
@@ -439,6 +451,8 @@ async fn set_priority(
     }
 }
 
+#[cfg(all(test, feature = "postgres-tests"))]
+mod connection_tests;
 #[cfg(test)]
 mod read_tests;
 #[cfg(test)]

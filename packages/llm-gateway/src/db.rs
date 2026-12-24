@@ -27,6 +27,7 @@ mod keys;
 mod limits;
 mod migrations;
 mod pool;
+pub(crate) mod report_pool;
 pub(crate) mod traces;
 use aliases::{ALIAS_COLUMNS, row_to_alias};
 use keys::new_key;
@@ -257,7 +258,7 @@ impl GatewayStore for PostgresStore {
         .bind(since)
         .fetch_all(&self.pool)
         .await
-        .map_err(|err| map_sqlx_err("summarize_spend", err))?;
+        .map_err(|err| report_pool::report_error("summarize_spend", err))?;
 
         rows.iter()
             .map(|row| {
