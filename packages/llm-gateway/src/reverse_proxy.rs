@@ -18,7 +18,7 @@ use capture::{TeeCapture, TeeStream};
 use chrono::Utc;
 use claude_chat::translate_body;
 use google_path::extract_google_path_model;
-use inbound::InboundBody;
+use inbound::{InboundBody, RequestMemory};
 use observer::ResponseObserver;
 use operation::Operation;
 use realtime::{RealtimeSessionMeta, handle_realtime_ws};
@@ -64,6 +64,7 @@ pub struct ReverseProxyState {
     pub http_client: reqwest::Client,
     pub(crate) batches: Option<BatchProxy>,
     breaker: Arc<CircuitBreaker>,
+    memory: RequestMemory,
 }
 
 impl ReverseProxyState {
@@ -88,6 +89,7 @@ impl ReverseProxyState {
             http_client,
             batches: None,
             breaker: Arc::default(),
+            memory: RequestMemory::default(),
         })
     }
 
@@ -240,13 +242,9 @@ async fn handle_proxy(
                         "Anthropic batches require persistent PostgreSQL accounting".to_owned(),
                     ));
                 };
-                let body = match axum::body::to_bytes(body, MAX_REQUEST_BODY_BYTES).await {
-                    Ok(bytes) => bytes,
-                    Err(_) => {
-                        return error_response(&GatewayError::BadRequest(
-                            "failed to read Anthropic batch request body".to_owned(),
-                        ));
-                    }
+                let (body, _memory) = match state.memory.read_batch(body).await {
+                    Ok(read) => read,
+                    Err(err) => return error_response(&err),
                 };
                 let result = proxy
                     .handle(route, &caller, &key, &state.policy, &parts.headers, body)
@@ -291,7 +289,7 @@ async fn handle_proxy(
         }
     };
 
-    let mut inbound = match InboundBody::parse(&parts.headers, body_bytes) {
+    let mut inbound = match InboundBody::parse(&parts.headers, body_bytes, &state.memory).await {
         Ok(inbound) => inbound,
         Err(err) => return error_response(&err),
     };
@@ -419,10 +417,7 @@ async fn handle_proxy(
         timer,
         request_headers: captured_req_headers,
         response_headers: captured_resp_headers,
-        request_body: match &served.translated {
-            Some(request) => request.body.clone(),
-            None => inbound.into_json(),
-        },
+        request: inbound.into_archive(served.translated.as_ref().map(|sent| sent.body.clone())),
         submitted_usage,
         admission: decision.admission,
         content_type,

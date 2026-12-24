@@ -1,6 +1,7 @@
 //! Copies a proxied body for the archive while it streams to the client.
 
 use super::observer::{ResponseFacts, ResponseObserver};
+use crate::body_scan::json_memory::{structure_bytes, unparsed};
 use axum::body::Bytes;
 use flate2::read::GzDecoder;
 use futures_util::Stream;
@@ -13,6 +14,8 @@ use tokio::sync::oneshot;
 /// Largest response body archived. Accounting reads the whole stream regardless.
 const MAX_TEE_BYTES: usize = 2 * 1024 * 1024;
 const MAX_ARCHIVED_EVENTS: usize = 256;
+/// Most structure archived. A real response has a tenth of it.
+const MAX_ARCHIVED_STRUCTURE_BYTES: usize = 8 * 1024 * 1024;
 const MAX_DECOMPRESSED_BYTES: usize = 8 * 1024 * 1024;
 
 pub(super) struct TeeCapture {
@@ -144,12 +147,21 @@ fn body_to_json(bytes: &[u8], content_type: Option<&str>, truncated: bool) -> Va
         .is_some_and(|ct| ct.to_ascii_lowercase().contains("text/event-stream"))
         || text.lines().any(|line| line.starts_with("data:"));
     if looks_like_sse {
+        let mut structure = 0;
         let events: Vec<Value> = text
             .lines()
-            .filter_map(|line| serde_json::from_str(line.trim().strip_prefix("data:")?).ok())
+            .filter_map(|line| line.trim().strip_prefix("data:"))
+            .take_while(|event| {
+                structure += structure_bytes(event.as_bytes());
+                structure <= MAX_ARCHIVED_STRUCTURE_BYTES
+            })
+            .filter_map(|event| serde_json::from_str(event).ok())
             .take(MAX_ARCHIVED_EVENTS)
             .collect();
         return json!({ "sse": true, "truncated": truncated, "events": events });
+    }
+    if structure_bytes(bytes) > MAX_ARCHIVED_STRUCTURE_BYTES {
+        return unparsed(bytes);
     }
     serde_json::from_slice(bytes)
         .unwrap_or_else(|_| json!({ "truncated": truncated, "raw_bytes": bytes.len() }))

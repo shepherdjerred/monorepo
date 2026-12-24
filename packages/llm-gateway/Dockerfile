@@ -45,10 +45,12 @@ COPY --from=rust-build /src/target/release/llm-gateway /usr/local/bin/llm-gatewa
 COPY --from=rust-build /etc/ssl/certs/ /etc/ssl/certs/
 COPY packages/llm-models/src/catalog.json /etc/llm-gateway/catalog.json
 ARG VERSION=dev
+# glibc keeps freed memory for each arena, and has up to eight for each core of the node.
 ENV VERSION=${VERSION} \
     PORT=7480 \
     PROXY_PORT=8080 \
     CATALOG_PATH=/etc/llm-gateway/catalog.json \
+    MALLOC_ARENA_MAX=2 \
     HOME=/tmp
 LABEL org.opencontainers.image.source="https://github.com/shepherdjerred/monorepo"
 EXPOSE 7480 8080
