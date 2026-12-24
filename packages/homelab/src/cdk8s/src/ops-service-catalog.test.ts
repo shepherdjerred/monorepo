@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { App } from "cdk8s";
 import { z } from "zod";
 import { SERVICE_CATALOG } from "@shepherdjerred/ops-model/catalog.ts";
@@ -31,8 +31,15 @@ const claimedApplications = SERVICE_CATALOG.services.flatMap(
 );
 
 describe("ops service catalog drift", () => {
-  it("claims every rendered ArgoCD Application exactly once", async () => {
-    const rendered = await renderedApplicationNames();
+  // Synthesizing every chart passes the 5 s test limit on a busy CI node, so
+  // it belongs in a hook, which has a 60 s limit.
+  let renderedNames: string[];
+  beforeAll(async () => {
+    renderedNames = await renderedApplicationNames();
+  });
+
+  it("claims every rendered ArgoCD Application exactly once", () => {
+    const rendered = renderedNames;
 
     expect(rendered.length).toBeGreaterThan(0);
     expect(
@@ -47,8 +54,8 @@ describe("ops service catalog drift", () => {
     ).toEqual([]);
   });
 
-  it("names only ArgoCD Applications that are rendered", async () => {
-    const rendered = new Set(await renderedApplicationNames());
+  it("names only ArgoCD Applications that are rendered", () => {
+    const rendered = new Set(renderedNames);
     const dormant = SERVICE_CATALOG.services.flatMap((service) =>
       service.argoApps.filter(
         (name) => service.rootReleaseExclusions?.[name] === "inactive",

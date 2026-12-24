@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { App } from "cdk8s";
 import { parse as parseYaml } from "yaml";
 import { z } from "zod";
@@ -58,15 +58,20 @@ async function synthesizeDeployments() {
 }
 
 describe("ZFS SELinux relabeling", () => {
+  // Synthesizing every chart passes the 5 s test limit on a busy CI node, so
+  // it belongs in a hook, which has a 60 s limit.
+  let deployments: Map<string, Deployment>;
+  beforeAll(async () => {
+    deployments = await synthesizeDeployments();
+  });
+
   it("keeps MCS category pairs unique", () => {
     const levels = Object.values(zfsVolumeSelinuxLevels);
 
     expect(new Set(levels).size).toBe(levels.length);
   });
 
-  it("sets explicit SELinux labels on high-churn ZFS writers", async () => {
-    const deployments = await synthesizeDeployments();
-
+  it("sets explicit SELinux labels on high-churn ZFS writers", () => {
     for (const [name, level] of expectedSelinuxLevels) {
       const deployment = deployments.get(name);
 

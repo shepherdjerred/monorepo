@@ -1,13 +1,18 @@
-import { expect, test } from "vitest";
+import { beforeAll, expect, test } from "vitest";
 import { App } from "cdk8s";
 import { z } from "zod";
 import { ServiceIndex } from "@shepherdjerred/ops-model/catalog.ts";
 import { setupCharts } from "@shepherdjerred/homelab/cdk8s/src/setup-charts.ts";
 import { deliveryEnvironment } from "homelab/src/delivery-ownership.ts";
 
-test("neutral root inventory equals actual active repository-chart Applications", async () => {
-  const app = new App();
+// Synthesizing every chart passes the 5 s test limit on a busy CI node, so it
+// belongs in a hook, which has a 60 s limit.
+const app = new App();
+beforeAll(async () => {
   await setupCharts(app);
+});
+
+test("neutral root inventory equals actual active repository-chart Applications", () => {
   const schema = z.object({
     kind: z.literal("Application"),
     spec: z.object({
