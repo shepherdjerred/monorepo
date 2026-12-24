@@ -99,6 +99,7 @@ export async function runSubprocess(
     stderr: "pipe",
     stdin: "ignore",
     signal,
+    env: Bun.env,
     windowsHide: true,
   });
   const output = await Promise.all([

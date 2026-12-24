@@ -1,7 +1,12 @@
-import { describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test } from "vitest";
+import {
+  resetGatewayWorkloadKeysForTests,
+  takeGatewayWorkloadKeys,
+} from "@shepherdjerred/llm-runtime/gateway-workloads";
 import { loadConfig } from "@shepherdjerred/streambot/config/index.ts";
 import { VOICE_REALTIME_MODEL } from "@shepherdjerred/streambot/voice/constants.ts";
 import {
+  curatorOpenAiAccess,
   openAiSdkOptions,
   requireVoiceOpenAiAccessFromEnv,
   resolveVoiceOpenAiAccess,
@@ -33,7 +38,25 @@ function gatewayAccess() {
   return access;
 }
 
+afterEach(resetGatewayWorkloadKeysForTests);
+
 describe("streambot OpenAI access", () => {
+  test("voice and curators share a key until each has its own", () => {
+    const env: Record<string, string | undefined> = {
+      ...BASE_ENV,
+      ...GATEWAY_ENV,
+    };
+    expect(curatorOpenAiAccess(env)).toEqual(gatewayAccess());
+
+    env["LLM_GATEWAY_WORKLOADS"] = "streambot-curators";
+    env["LLM_GATEWAY_API_KEY_STREAMBOT_CURATORS"] = "curators-key";
+    takeGatewayWorkloadKeys(env);
+    expect(curatorOpenAiAccess(env)).toMatchObject({ apiKey: "curators-key" });
+    expect(loadConfig(env).voice.gateway).toMatchObject({
+      apiKey: GATEWAY_ENV.LLM_GATEWAY_API_KEY,
+    });
+  });
+
   test("the gateway wins over the legacy key when both are configured", () => {
     expect(gatewayAccess()).toEqual({
       kind: "gateway",

@@ -157,6 +157,7 @@ COPY --parents \
   packages/llm-observability \
   packages/agent-identity \
   packages/s3-signed-request \
+  packages/llm-policy \
   packages/llm-runtime \
   packages/temporal-observability \
   packages/voice-assistant \

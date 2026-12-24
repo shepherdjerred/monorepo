@@ -43,6 +43,20 @@ function voiceAudioUrl(
   return `${base}/v1/${path}`;
 }
 
+/**
+ * The marker alone, except when the LLM gateway refuses a model that the key
+ * does not allow: only its message names the key and the model.
+ */
+function failureDetail(
+  marker: string | undefined,
+  message: string | undefined,
+): string {
+  if (marker === undefined) return "";
+  return marker === "forbidden" && message !== undefined
+    ? ` (${marker}): ${message}`
+    : ` (${marker})`;
+}
+
 async function requireOk(
   response: Response,
   operation: string,
@@ -61,7 +75,7 @@ async function requireOk(
         ? undefined
         : new Error(providerError.message);
     const error = new Error(
-      `${operation} failed with HTTP ${response.status.toString()}${marker === undefined ? "" : ` (${marker})`}`,
+      `${operation} failed with HTTP ${response.status.toString()}${failureDetail(marker, providerError?.message)}`,
       cause === undefined ? undefined : { cause },
     );
     if (providerError?.code !== undefined) {

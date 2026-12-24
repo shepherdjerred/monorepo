@@ -1,3 +1,4 @@
+import "@shepherdjerred/llm-runtime/take-workload-keys";
 import { temporalCallGraphTracing } from "#src/config/dynamic.ts";
 import { prepareScoutServerError } from "#src/bugsink-filters.ts";
 import configuration from "#src/configuration.ts";

@@ -1,4 +1,6 @@
 import { requireNativeRoute } from "@shepherdjerred/llm-models";
+import type { GatewayWorkload } from "@shepherdjerred/llm-policy/workloads";
+import { gatewayWorkloadKey } from "./gateway-workloads.ts";
 import { normalizeGatewayUrl } from "./gateway.ts";
 import type {
   AnthropicCredentials,
@@ -120,6 +122,15 @@ export type GatewayAttributionDefaults = {
   readonly caller?: string | undefined;
 };
 
+export type ProviderCredentialOptions = GatewayAttributionDefaults & {
+  /**
+   * The workload this call belongs to, in a process that runs several. Once it
+   * has its own gateway key, that key is the only credential it gets: neither
+   * the shared key nor a direct provider key stands in for it.
+   */
+  readonly workload?: GatewayWorkload | undefined;
+};
+
 /**
  * Read whichever providers this workload is configured for. A provider with no
  * configuration is simply absent; the runtime fails only if a model actually
@@ -127,9 +138,14 @@ export type GatewayAttributionDefaults = {
  */
 export function providerCredentialsFromEnv(
   env: CredentialEnv = Bun.env,
-  defaults: GatewayAttributionDefaults = {},
+  options: ProviderCredentialOptions = {},
 ): ProviderCredentials {
-  const gateway = gatewayFromEnv(env, defaults);
+  const workloadKey = gatewayWorkloadKey(options.workload, env);
+  if (workloadKey !== undefined) {
+    const own = { ...env, LLM_GATEWAY_API_KEY: workloadKey };
+    return { gateway: gatewayFromEnv(own, options) };
+  }
+  const gateway = gatewayFromEnv(env, options);
   const openaiKey = trimmed(env["OPENAI_API_KEY"]);
   const anthropic = anthropicFromEnv(env);
   const google = googleFromEnv(env);

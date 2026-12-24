@@ -1,4 +1,7 @@
-import { gatewayCredentialsFromEnv } from "@shepherdjerred/llm-runtime/credentials";
+import {
+  gatewayCredentialsFromEnv,
+  providerCredentialsFromEnv,
+} from "@shepherdjerred/llm-runtime/credentials";
 import type { ProviderCredentials } from "@shepherdjerred/llm-runtime";
 import {
   openAiRealtimeUrl,
@@ -49,6 +52,19 @@ export function voiceCredentialsFromEnv(
   env: Readonly<Record<string, string | undefined>> = Bun.env,
 ): Pick<Config["voice"], "gateway"> {
   return gatewayCredentialsFromEnv(env);
+}
+
+/**
+ * The station curators' access, billed to their own key. They run in the service, so they use
+ * the same routes as the voice config that `loadConfig` reads.
+ */
+export function curatorOpenAiAccess(
+  env: Readonly<Record<string, string | undefined>> = Bun.env,
+): VoiceOpenAiAccess | undefined {
+  const { gateway, openai } = providerCredentialsFromEnv(env, {
+    workload: "streambot-curators",
+  });
+  return resolveVoiceOpenAiAccess({ gateway, openAiApiKey: openai?.apiKey });
 }
 
 /** The same script credentials, resolved for the audio and SDK clients. */

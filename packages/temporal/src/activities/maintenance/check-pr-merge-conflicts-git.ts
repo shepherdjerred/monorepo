@@ -172,9 +172,7 @@ export async function defaultRunMergeTree(
     ],
     {
       cwd: workDir,
-      ...(env === undefined
-        ? {}
-        : { env: mergeCommandEnvironment(Bun.env, env) }),
+      env: mergeCommandEnvironment(Bun.env, env),
       stdout: "pipe",
       stderr: "pipe",
       windowsHide: true,

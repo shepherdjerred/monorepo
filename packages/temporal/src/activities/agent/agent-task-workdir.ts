@@ -20,6 +20,7 @@ async function grantProviderGroupWrite(workdir: string): Promise<void> {
   const chmod = Bun.spawn(["chmod", "-R", "g+rwX", workdir], {
     stdout: "pipe",
     stderr: "pipe",
+    env: Bun.env,
     windowsHide: true,
   });
   const [stdout, stderr, exitCode] = await Promise.all([

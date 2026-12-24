@@ -64,9 +64,9 @@ it.
 Deployment `storm/prod` (catalog `storm`). Classification and triage are always
 on.
 
-| Flag                | Effect                                                     |
-| ------------------- | ---------------------------------------------------------- |
-| `storm-brain-model` | Selects the model on brain startup; restart brain to apply |
+| Flag                | Effect                                                                                          |
+| ------------------- | ----------------------------------------------------------------------------------------------- |
+| `storm-brain-model` | Selects the model on brain startup; restart brain to apply. The gateway key allows only `gpt-*` |
 
 A 503 completes the plugin flow silently and records nothing.
 

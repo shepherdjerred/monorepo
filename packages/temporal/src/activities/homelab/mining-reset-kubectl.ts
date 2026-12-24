@@ -109,6 +109,7 @@ async function spawnKubectl(
     stdin: input === undefined ? "ignore" : "pipe",
     stdout: "pipe",
     stderr: "pipe",
+    env: Bun.env,
     windowsHide: true,
   });
   if (input !== undefined) {

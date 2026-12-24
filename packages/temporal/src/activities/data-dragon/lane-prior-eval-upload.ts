@@ -156,6 +156,7 @@ export async function reportLanePriorEvalToTestEngine(input: {
       cwd: input.repoDir,
       stdout: "pipe",
       stderr: "ignore",
+      env: Bun.env,
       windowsHide: true,
     });
     const stdoutText = await new Response(headProc.stdout).text();

@@ -38,6 +38,7 @@ COPY --from=prod-deps --exclude=package.json --exclude=bun.lock --exclude=bunfig
 COPY --parents \
   tsconfig.base.json \
   packages/llm-models \
+  packages/llm-policy \
   packages/llm-runtime \
   packages/llm-observability \
   packages/agent-identity \

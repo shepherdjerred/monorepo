@@ -215,6 +215,7 @@ COPY --exclude=packages/streambot/test/fixtures/voice-corpus \
   packages/llm-observability \
   packages/agent-identity \
   packages/s3-signed-request \
+  packages/llm-policy \
   packages/llm-runtime \
   ./
 COPY --from=build /app/packages/discord-user-gateway/dist packages/discord-user-gateway/dist

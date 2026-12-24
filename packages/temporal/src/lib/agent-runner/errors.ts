@@ -1,4 +1,5 @@
 import { ApplicationFailure } from "@temporalio/common";
+import { gatewayDenialFrom } from "@shepherdjerred/llm-runtime/gateway-denial";
 import {
   providerBudgetFailure,
   type ProviderBudgetExceeded,
@@ -12,6 +13,7 @@ import {
  */
 export function isAuthOrQuotaFailure(error: unknown): boolean {
   if (providerBudgetFailure(error) !== undefined) return true;
+  if (gatewayDenialFrom(error) !== undefined) return true;
   const message = error instanceof Error ? error.message : String(error);
   const normalized = message.toLowerCase();
   return [
@@ -91,14 +93,14 @@ export function agentTurnExecutionError(input: {
   possiblyAppliedEffects: boolean;
   messagePrefix: string;
 }): AgentTurnExecutionError {
-  const detail =
-    input.cause instanceof Error ? input.cause.message : String(input.cause);
+  const cause = gatewayDenialFrom(input.cause) ?? input.cause;
+  const detail = cause instanceof Error ? cause.message : String(cause);
   return new AgentTurnExecutionError(`${input.messagePrefix}: ${detail}`, {
     provider: input.provider,
     generationStarted: input.generationStarted,
     possiblyAppliedEffects: input.possiblyAppliedEffects,
     authOrQuotaFailure: isAuthOrQuotaFailure(input.cause),
-    cause: input.cause,
+    cause,
   });
 }
 

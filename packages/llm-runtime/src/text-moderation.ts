@@ -1,6 +1,9 @@
 import { z } from "zod";
+import { gatewayDenialIn } from "./gateway-denial.ts";
 import { gatewayAttributionHeaders, resolveGatewayOrThrow } from "./gateway.ts";
 import type { ProviderCredentials } from "./types.ts";
+
+const MODERATION_MODEL = "omni-moderation-latest";
 
 const ScoresSchema = z.record(z.string(), z.number().min(0).max(1));
 const ResponseSchema = z.object({
@@ -51,16 +54,22 @@ export function createTextModeration(options: {
           "content-type": "application/json",
           ...attribution,
         },
-        body: JSON.stringify({ model: "omni-moderation-latest", input: text }),
+        body: JSON.stringify({ model: MODERATION_MODEL, input: text }),
         signal: AbortSignal.timeout(2500),
       });
     } catch {
       throw new TextModerationError("Moderation transport failed");
     }
-    if (!response.ok)
+    if (!response.ok) {
+      const denial =
+        response.status === 403
+          ? gatewayDenialIn(await response.text(), MODERATION_MODEL)
+          : undefined;
       throw new TextModerationError(
-        `Moderation returned HTTP ${String(response.status)}`,
+        denial?.message ??
+          `Moderation returned HTTP ${String(response.status)}`,
       );
+    }
     let raw: unknown;
     try {
       raw = await response.json();
