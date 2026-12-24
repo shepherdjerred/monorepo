@@ -1,5 +1,6 @@
 //! Bounds on label values taken from requests.
 
+use crate::types::passthrough::UnrecordedReason;
 use prometheus_client::encoding::EncodeLabelSet;
 use std::collections::HashSet;
 use std::sync::{Mutex, PoisonError};
@@ -63,6 +64,15 @@ pub struct TierLabels {
 pub struct UnrecordedTunnelLabels {
     pub host: String,
     pub reason: String,
+}
+
+impl UnrecordedTunnelLabels {
+    pub fn new(host: &str, reason: UnrecordedReason) -> Self {
+        Self {
+            host: host.to_owned(),
+            reason: reason.as_str().to_owned(),
+        }
+    }
 }
 
 #[derive(Clone, Debug, Hash, PartialEq, Eq, EncodeLabelSet)]

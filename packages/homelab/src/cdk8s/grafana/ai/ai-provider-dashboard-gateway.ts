@@ -14,6 +14,7 @@ import { createTimeseriesPanel } from "./ai-provider-dashboard-panels.ts";
  * - `gateway_budget_soft_limit_exceeded_total{provider, caller, scope, period}`
  * - `gateway_fallback_attempts_total{from_provider, to_provider, reason, outcome}`
  * - `gateway_connect_unrecorded_total{host, reason}`
+ * - `gateway_archive_body_cuts_total{reason}`
  * - `gateway_llm_ttft_seconds_bucket{provider, model, billing_mode, caller, le}`
  * - `gateway_llm_unpriced_requests_total{provider, model, billing_mode, caller}`
  * - `gateway_llm_tier_rate_missing_total{provider, model, tier}`

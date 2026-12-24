@@ -4,11 +4,12 @@
 //! budget of its own, so the memory for recording does not grow with the number of clients.
 
 use super::ConnectProxyState;
-use super::capture::CaptureBudget;
+use super::capture::{self, CaptureBudget, Captured};
 use super::ws_turn::WsTurn;
 use crate::attribution::{ProxyCallerIdentity, apply_proxy_caller_identity};
 use crate::body_scan::accounting_body;
 use crate::parsers::{ParsedExchange, WsDirection, WsExchange, WsFrame, parse_ws_exchange};
+use crate::types::body_cut::BodyCut;
 use chrono::{DateTime, Utc};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -26,6 +27,19 @@ impl Default for Recording {
             parses: Semaphore::new(1),
         }
     }
+}
+
+/// The request that `response` answered, after counting what was left out of either.
+pub(super) fn finish_request(
+    state: &ConnectProxyState,
+    request: &capture::Shared,
+    response: &Captured,
+) -> Captured {
+    let request = capture::finish(request);
+    for reason in [request.cut, response.cut].into_iter().flatten() {
+        state.telemetry.record_body_cut(reason);
+    }
+    request
 }
 
 /// Parse an exchange when its turn comes, and record what it held.
@@ -91,6 +105,10 @@ pub(super) fn record_ws_turn(
         .recording
         .captured
         .hold(frames.iter().map(|frame| frame.text.len()).sum());
+    if held.is_none() {
+        let telemetry = &session.state.telemetry;
+        telemetry.record_body_cut(BodyCut::CaptureFull);
+    }
     let frames: Vec<(WsDirection, String, DateTime<Utc>)> = frames
         .into_iter()
         .map(|frame| {

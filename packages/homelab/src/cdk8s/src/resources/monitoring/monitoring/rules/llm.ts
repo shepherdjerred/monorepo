@@ -1,5 +1,6 @@
 import type { PrometheusRuleSpecGroups } from "@shepherdjerred/homelab/cdk8s/generated/imports/monitoring.coreos.com";
 import { PrometheusRuleSpecGroupsRulesExpr } from "@shepherdjerred/homelab/cdk8s/generated/imports/monitoring.coreos.com";
+import { llmGatewayArchiveBodiesCutRule } from "./llm-gateway/archive.ts";
 import { escapePrometheusTemplate } from "./shared.ts";
 
 /**
@@ -492,7 +493,11 @@ export function getLlmRuleGroups(): PrometheusRuleSpecGroups[] {
     {
       name: "llm.alerts",
       interval: "30s",
-      rules: [...getLlmSpendAlertRules(), ...getLlmCapAndGatewayAlertRules()],
+      rules: [
+        ...getLlmSpendAlertRules(),
+        ...getLlmCapAndGatewayAlertRules(),
+        llmGatewayArchiveBodiesCutRule,
+      ],
     },
   ];
 }
