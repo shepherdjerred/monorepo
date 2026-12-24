@@ -19,10 +19,6 @@
       "reason": "Fails today: 9 no-circular violations in a vendored fork. 4 are src/media/encoders/index.ts <-> merge.ts, nvenc.ts, software.ts and vaapi.ts, and only need types moved. 5 are between the classes in src/client/Streamer.ts and src/client/voice/{BaseMediaConnection,StreamConnection,VoiceConnection,WebRtcWrapper}.ts, which hold references to each other, so breaking them means changing the class design."
     },
     {
-      "workspace": "packages/dotfiles",
-      "reason": "Its TypeScript is in several directories (bin/, scripts/, private_dot_config/), and check-architecture takes one sourceRoot. 1 no-circular violation across them, bin/herdr_new_worktree_core.ts -> bin/herdr_new_worktree_prompt.ts -> bin/herdr_new_worktree_core.ts."
-    },
-    {
       "workspace": "packages/feature-flags",
       "reason": "Fails today: 3 no-circular violations, src/managed-flag-inventory.ts -> src/inventory-validators.ts -> src/managed-flag-inventory.ts, src/managed-flag-inventory.ts -> src/rollout-state.ts -> src/managed-flag-inventory.ts, and the three together. The shared types are inferred from the Zod schemas that managed-flag-inventory.ts builds, so breaking them means moving those runtime schemas to their own module, not only types."
     },
@@ -41,14 +37,6 @@
     {
       "workspace": "packages/oxlint-config",
       "reason": "Passes today (63 modules clean), but a devDependency on @shepherdjerred/architecture creates a Turbo task cycle: @shepherdjerred/architecture#build <-> @shepherdjerred/oxlint-config#build."
-    },
-    {
-      "workspace": "packages/the-storm",
-      "reason": "Its TypeScript is in several directories (tools/, tests/, scripts/, playtests/, promotion/, server/), and check-architecture takes one sourceRoot. 7 no-circular violations across them: 4 through tests/e2e/harness/server.ts (server.ts -> external/inputs.ts -> server.ts, server.ts -> external/inputs.ts -> external/files.ts -> server.ts, server.ts -> external/inputs.ts -> tests/e2e/gameplay-fixtures.ts -> server.ts, and server.ts -> paper/boot.ts -> server.ts), tests/e2e/harness/rwfbots-chat-probe.ts -> tests/e2e/harness/rwfbots.ts -> tests/e2e/harness/rwfbots-chat-probe.ts, tools/learning/duels.ts -> tools/learning/native/setup.ts -> tools/learning/duels.ts, and tools/maps/health-environment.ts -> tools/maps/health-wire.ts -> tools/maps/health-environment.ts."
-    },
-    {
-      "workspace": "scripts",
-      "reason": "Its TypeScript is in several directories (checks/, lib/, ci/, tools/, misc/, release/ and more), and check-architecture takes one sourceRoot. 1 no-circular violation across them, lib/ci/delivery-upstream-artifacts.ts -> lib/ci/delivery-upstream-source.ts -> lib/ci/delivery-upstream-artifacts.ts."
     }
   ]
 }

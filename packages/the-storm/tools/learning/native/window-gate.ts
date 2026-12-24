@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import type { DuelState } from "#learning/duels.ts";
+import type { DuelState } from "#learning/native/duel-state.ts";
 import type { InferenceMetrics } from "#learning/inference.ts";
 import type { DuelFrameReceipt } from "#client/duel-video.ts";
 import type { DuelClockReceipt } from "#client/duel-clock.ts";

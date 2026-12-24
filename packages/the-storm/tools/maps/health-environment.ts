@@ -1,11 +1,11 @@
 import { z } from "zod";
-import type { HealthSample, HealthSetup, HealthStatus } from "./health-wire.ts";
+import {
+  healthNutrition,
+  type HealthSample,
+  type HealthSetup,
+  type HealthStatus,
+} from "./health/records.ts";
 
-export const healthNutrition = {
-  foodLevel: z.number().int().min(0).max(20),
-  saturation: z.number().min(0).max(20),
-  difficulty: z.enum(["PEACEFUL", "EASY", "NORMAL", "HARD"]),
-};
 export const HealthEnvironment = z.strictObject({
   difficulty: z.literal("HARD"),
   foodLevel: z.literal(7),

@@ -583,6 +583,8 @@
     // invoked by CLI path. Knip cannot infer these command-line entries from imports.
     "packages/the-storm": {
       "entry": [
+        // check-architecture loads this config by filename from the package root.
+        "architecture.config.ts",
         "tests/e2e/prepare-sidecar.ts",
         // The seasonal acceptance suite is selected by its dedicated Vitest config.
         "tests/e2e/seasonal-rewards.acceptance.ts",

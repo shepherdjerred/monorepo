@@ -17,6 +17,7 @@ const ViolationSchema = z.object({
 });
 
 const CruiseReportSchema = z.object({
+  modules: z.array(z.object({ source: z.string() })),
   summary: z.object({
     totalCruised: z.number().int().nonnegative(),
     error: z.number().int().nonnegative(),

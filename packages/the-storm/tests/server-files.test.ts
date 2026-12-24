@@ -7,14 +7,16 @@ import {
   readServerFile,
   serverFileUrl,
   serverLogs,
-  type ServerFiles,
 } from "#e2e/harness/external/files.ts";
 import {
   startServerFilesService,
   type ServerFilesService,
 } from "#e2e/harness/external/files-service.ts";
 import { stormDataFile } from "./e2e/harness/storm-data.ts";
-import type { ServerInfo } from "./e2e/harness/server.ts";
+import type {
+  ServerFiles,
+  ServerInfo,
+} from "./e2e/harness/paper/server-info.ts";
 
 const token = "server-files-test-token";
 let scratch: string;

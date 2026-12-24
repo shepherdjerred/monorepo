@@ -2,7 +2,7 @@ import path from "node:path";
 import type { Bot } from "mineflayer";
 import { z } from "zod";
 import { packageRoot } from "./paths.ts";
-import type { ServerInfo } from "./server.ts";
+import type { ServerInfo } from "./paper/server-info.ts";
 import { copyStormDatabase, querySqlite } from "./storm-data.ts";
 import type { RconClient } from "#e2e/harness/rcon.ts";
 

@@ -6,7 +6,7 @@ import {
   serverLogs,
 } from "@shepherdjerred/mc-harness/providers/docker/docker-cli.ts";
 import { mkdir } from "node:fs/promises";
-import type { ServerInfo } from "#e2e/harness/server.ts";
+import type { ServerInfo } from "#e2e/harness/paper/server-info.ts";
 import type { RconClient } from "#e2e/harness/rcon.ts";
 import { packageRoot } from "#e2e/harness/paths.ts";
 import {

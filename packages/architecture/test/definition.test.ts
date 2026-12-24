@@ -337,3 +337,84 @@ describe("resolveArchitecture owners", () => {
     ).toThrow(/owners .+ have overlapping fixture prefixes/u);
   });
 });
+
+describe("sourceRoots", () => {
+  const sourceRoots = ["tests", "tools", "private_dot_config/mods"];
+
+  it("keeps the declared roots and resolves the same way twice", () => {
+    const resolved = resolveArchitecture({ sourceRoots });
+
+    expect(resolved).toEqual({
+      sourceRoots,
+      tsConfigFileName: "tsconfig.json",
+      boundaries: [],
+      owners: [],
+    });
+    expect(resolveArchitecture(resolved)).toEqual(resolved);
+  });
+
+  it("accepts rule paths that name their source root", () => {
+    expect(
+      resolveArchitecture({
+        sourceRoots,
+        boundaries: [{ ...boundary, from: "tools", to: ["tests/e2e"] }],
+      }).boundaries,
+    ).toHaveLength(1);
+  });
+
+  it.each([
+    [
+      "a boundary source",
+      { boundaries: [{ ...boundary, from: "e2e", to: ["tools"] }] },
+    ],
+    [
+      "a boundary target",
+      { boundaries: [{ ...boundary, from: "tools", to: ["e2e"] }] },
+    ],
+    [
+      "a group member",
+      {
+        isolatedGroups: [
+          { name: "apart", comment: "why", layers: ["tools/maps", "e2e"] },
+        ],
+      },
+    ],
+    ["an owned module", { owners: [{ ...boundary, module: "e2e" }] }],
+    [
+      "an allowed importer",
+      {
+        owners: [{ ...boundary, module: "tools/store", allowedFrom: ["e2e"] }],
+      },
+    ],
+  ])("refuses %s that is in no source root", (_case, rules) => {
+    expect(() => resolveArchitecture({ sourceRoots, ...rules })).toThrow(
+      /names \\"e2e\\", which is in none of the source roots/u,
+    );
+  });
+
+  it("refuses sourceRoot and sourceRoots together", () => {
+    expect(() =>
+      resolveArchitecture({ sourceRoot: "src", sourceRoots }),
+    ).toThrow(/not both/u);
+  });
+
+  it.each([
+    ["a repeated root", ["tools", "tools"]],
+    ["a root inside another", ["tools", "tools/maps"]],
+  ])("refuses %s", (_case, roots) => {
+    expect(() => resolveArchitecture({ sourceRoots: roots })).toThrow(
+      /same directory or one contains the other/u,
+    );
+  });
+
+  it.each([
+    ["one root", ["tools"]],
+    ["the package root", [".", "tools"]],
+    ["a parent directory", ["../other", "tools"]],
+    ["regular-expression syntax", ["a|b", "tools"]],
+  ])("refuses %s", (_case, roots) => {
+    expect(() => resolveArchitecture({ sourceRoots: roots })).toThrow(
+      /sourceRoots/u,
+    );
+  });
+});

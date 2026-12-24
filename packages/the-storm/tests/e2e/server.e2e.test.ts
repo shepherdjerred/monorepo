@@ -22,7 +22,7 @@ import {
   ListOutputSchema,
 } from "./harness/rcon-output.ts";
 import { serverLogs } from "#e2e/harness/external/files.ts";
-import type { ServerInfo } from "#e2e/harness/server.ts";
+import type { ServerInfo } from "#e2e/harness/paper/server-info.ts";
 
 const TimelineArgsSchema = z.tuple([z.literal("minecraft:day"), z.bigint()]);
 const ServerLinksSchema = z.object({

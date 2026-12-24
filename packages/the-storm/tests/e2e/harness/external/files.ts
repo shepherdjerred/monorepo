@@ -12,9 +12,11 @@
  *   bearer token (the in-cluster qualification sandbox).
  */
 import path from "node:path";
-import { z } from "zod";
 import { serverLogs as dockerServerLogs } from "@shepherdjerred/mc-harness/providers/docker/docker-cli.ts";
-import type { ServerInfo } from "#e2e/harness/server.ts";
+import type {
+  ServerFiles,
+  ServerInfo,
+} from "#e2e/harness/paper/server-info.ts";
 
 /** Paper's log, relative to the server's `/data`. */
 export const SERVER_LOG = "logs/latest.log";
@@ -22,21 +24,6 @@ export const SERVER_LOG = "logs/latest.log";
 export const STORM_DATA_ROOT = "plugins/TheStorm";
 /** The HTTP route prefix; the rest of the path is relative to `/data`. */
 export const SERVER_FILES_ROUTE = "/v1/server-files/";
-
-export const ServerFilesSchema = z.discriminatedUnion("kind", [
-  z.strictObject({
-    kind: z.literal("shared"),
-    logFile: z.string().min(1),
-    stormDataDir: z.string().min(1),
-  }),
-  z.strictObject({
-    kind: z.literal("http"),
-    /** Origin of the files service, for example `http://10.42.0.7:18082`. */
-    url: z.url({ protocol: /^https?$/u }),
-    token: z.string().min(16),
-  }),
-]);
-export type ServerFiles = z.infer<typeof ServerFilesSchema>;
 
 /**
  * True when `relative` (POSIX, relative to `/data`) is Paper's log or a file

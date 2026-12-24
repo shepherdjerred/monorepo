@@ -15,7 +15,7 @@ import type {
   SourceTransport,
   UpstreamClient,
   UpstreamIntent,
-} from "./delivery-upstream-artifacts.ts";
+} from "../delivery/upstream-types.ts";
 
 /** Delivery verifies a source tarball up to this size; a larger one never qualifies. */
 const MAX_SOURCE_BYTES = 16 * 1024 * 1024;

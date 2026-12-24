@@ -67,17 +67,49 @@ export default defineArchitecture({
 });
 ```
 
-| Field              | Meaning                                                                     |
-| ------------------ | --------------------------------------------------------------------------- |
-| `name`             | dependency-cruiser rule name; appears verbatim in violation output          |
-| `comment`          | why the boundary exists; printed next to every violation                    |
-| `from`             | directory under the source root the rule applies from                       |
-| `to`               | directories under the source root that `from` may not depend on             |
-| `sourceRoot`       | top-level: directory to cruise (default `src`)                              |
-| `tsConfigFileName` | top-level: tsconfig used to resolve and transpile (default `tsconfig.json`) |
+| Field              | Meaning                                                                            |
+| ------------------ | ---------------------------------------------------------------------------------- |
+| `name`             | dependency-cruiser rule name; appears verbatim in violation output                 |
+| `comment`          | why the boundary exists; printed next to every violation                           |
+| `from`             | directory under the source root the rule applies from                              |
+| `to`               | directories under the source root that `from` may not depend on                    |
+| `sourceRoot`       | top-level: directory to cruise (default `src`)                                     |
+| `sourceRoots`      | top-level: two or more directories to cruise as one graph, instead of `sourceRoot` |
+| `tsConfigFileName` | top-level: tsconfig used to resolve and transpile (default `tsconfig.json`)        |
 
 Layer paths are restricted to `kebab-case` segments, so a layer path can never
 inject regular-expression syntax into a generated rule.
+
+### Several source roots
+
+A package whose modules sit in more than one directory lists them in
+`sourceRoots` instead of setting `sourceRoot`:
+
+```ts
+export default defineArchitecture({
+  sourceRoots: ["scripts", "tests", "tools"],
+  boundaries: [
+    {
+      name: "tools-do-not-import-tests",
+      comment: "A tool must run without the test harness.",
+      from: "tools",
+      to: ["tests/e2e"],
+    },
+  ],
+});
+```
+
+- **The roots are one graph.** A cycle from `tools/` through `tests/` and back
+  is reported, which separate cruises of each directory would miss.
+- **Layer, group and owner paths start at the package root**, so each one names
+  its source root: `tests/e2e`, not `e2e`. A root is itself a valid layer. A
+  path in none of the roots is refused, because `e2e` could mean a directory in
+  any of them. With a single `sourceRoot`, paths stay relative to that root.
+- **Every root has to exist and hold a module.** Renaming or emptying one fails
+  the check instead of dropping it from the graph.
+- **Roots may not repeat or contain one another**, and a definition with both
+  `sourceRoot` and `sourceRoots` is refused.
+- **Files at the package root are not covered.** A source root is a directory.
 
 ### Nested layers
 
@@ -179,7 +211,7 @@ and so is a rule name already used by a boundary or another owner.
 
 ### First: does the package have layers to name?
 
-`from` and `to` are directories directly under the source root, so a package
+`from` and `to` are directories under the source root, so a package
 whose `src/` is flat has nothing to declare. Grouping it is the real work, and
 filename prefixes are not a reliable guide to how — in the PR fleet controller
 the two most-depended-on modules were both filed under a prefix that belonged
@@ -264,6 +296,8 @@ parsing error rather than a missing-file error, so the cause is not obvious.
   so deferring that edge is the fix, not the defect. It was measured against
   the repository before adoption — it clears only cycles their authors had
   already deferred on purpose, and rescues none of the genuinely tangled ones.
+- **`.venv` directories are skipped**, like `node_modules`: they hold
+  third-party code, and a concurrent `uv run` may rewrite one during the walk.
 - **Each cruise is scoped to its own package.** Under Bun's isolated linker a
   `workspace:*` dependency resolves through a symlink into a sibling source
   tree, so without scoping a package would be failed by its dependencies'
@@ -296,5 +330,6 @@ rather than a limitation to work around:
 > both may import — not in the higher layer with an exemption pointing at it.
 
 In practice that means a contract type moves out of the module that produces it
-and into the shared layer. `tsPreCompilationDeps` is absent for the same
-reason: with the extractor skipped it changes nothing in any of its settings.
+and into the shared layer. `tsPreCompilationDeps` is set to `true` for the same
+reason: when the extractor does load, it keeps `import type` edges in the graph,
+so a local run and CI report the same cycles.

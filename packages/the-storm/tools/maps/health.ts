@@ -13,11 +13,8 @@ import { stageMap } from "#learning/maps/stage.ts";
 import { ensureNavMeshes } from "#maps/nav/meshes.ts";
 import { root, startRuntimeMapServer } from "./paper.ts";
 import { freezeInputs, type ConversionInputs } from "./inputs.ts";
-import {
-  HealthStatus,
-  healthContract,
-  summarizeHealth,
-} from "./health-wire.ts";
+import { HealthStatus } from "./health/records.ts";
+import { healthContract, summarizeHealth } from "./health-wire.ts";
 
 const args = parseArgs({
   strict: true,

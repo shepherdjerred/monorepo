@@ -35,6 +35,7 @@ package.json
 ci-tests.json
 tsconfig.json
 oxlint.config.ts
+architecture.config.ts
 README.md
 oxlint-suppressions.json
 

@@ -1132,6 +1132,7 @@
     "packages/dotfiles": {
       "name": "@shepherdjerred/dotfiles-scripts",
       "devDependencies": {
+        "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
         "@types/bun": "1.4.5",
         "@vitest/coverage-istanbul": "5.1.2",
@@ -3385,6 +3386,7 @@
         "@fontsource/lora": "5.3.0",
         "@fontsource/outfit": "5.3.0",
         "@resvg/resvg-js": "^2.6.2",
+        "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/mc-build": "workspace:*",
         "@shepherdjerred/mc-harness": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
@@ -3686,6 +3688,7 @@
         "zod": "^4.4.3",
       },
       "devDependencies": {
+        "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
         "@types/bun": "1.4.5",
         "@vitest/coverage-istanbul": "5.1.2",

@@ -31,30 +31,11 @@ import { stageRwf } from "./rwf-staging.ts";
 import { bootContainer } from "#e2e/harness/paper/boot.ts";
 import { stageWorld } from "./world-copy.ts";
 import { serverIcon } from "./paths.ts";
-import { ExternalServerShape } from "#e2e/harness/external/inputs.ts";
+import { ServerInfoSchema, type ServerInfo } from "./paper/server-info.ts";
 import { ensureNavMeshes } from "#maps/nav/meshes.ts";
 
 const ownerLabel = "the-storm.e2e";
 const pidLabel = "the-storm.e2e.pid";
-
-const ConnectionShape = {
-  host: z.string().min(1),
-  gamePort: z.number().int().positive(),
-  rconPort: z.number().int().positive(),
-  rconPassword: z.string().min(16),
-};
-
-// A run started by us in Docker, or an already-running server (external/inputs.ts).
-export const ServerInfoSchema = z.discriminatedUnion("kind", [
-  z.object({
-    kind: z.literal("container"),
-    containerId: z.string().min(12),
-    bootMs: z.number(),
-    ...ConnectionShape,
-  }),
-  z.object({ ...ExternalServerShape, ...ConnectionShape }),
-]);
-export type ServerInfo = z.infer<typeof ServerInfoSchema>;
 
 export type StartedServer = {
   info: ServerInfo;

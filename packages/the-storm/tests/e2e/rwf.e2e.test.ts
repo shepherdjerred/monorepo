@@ -13,7 +13,7 @@ import {
   readRecording,
 } from "./harness/rwfbots.ts";
 import { serverLogs } from "#e2e/harness/external/files.ts";
-import type { ServerInfo } from "./harness/server.ts";
+import type { ServerInfo } from "./harness/paper/server-info.ts";
 import {
   arrives,
   box,

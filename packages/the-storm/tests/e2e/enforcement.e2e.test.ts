@@ -11,11 +11,8 @@ import {
 } from "./harness/fake-brain.ts";
 import { RconClient } from "#e2e/harness/rcon.ts";
 import { stormModuleConfig } from "@shepherdjerred/mc-harness/sandbox/storm.ts";
-import {
-  startServer,
-  type ServerInfo,
-  type StartedServer,
-} from "./harness/server.ts";
+import { startServer, type StartedServer } from "./harness/server.ts";
+import type { ServerInfo } from "./harness/paper/server-info.ts";
 import {
   ownedConfig,
   ownedConfigDir,

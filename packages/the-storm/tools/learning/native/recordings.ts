@@ -1,7 +1,7 @@
 import { readdir } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
-import type { DuelState } from "#learning/duels.ts";
+import type { DuelState } from "#learning/native/duel-state.ts";
 import { digestFile } from "#learning/preference/ledger.ts";
 import { run } from "#learning/preference/media.ts";
 import { root } from "#learning/sandbox.ts";

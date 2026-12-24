@@ -1,7 +1,7 @@
 import { z } from "zod";
 import wire from "#learning-setup-wire";
 import duel from "#learning-wire";
-import type { DuelState } from "#learning/duels.ts";
+import type { DuelState } from "#learning/native/duel-state.ts";
 import { MapScenario, scenarioFor } from "#learning/maps/scenario.ts";
 import { trainingScenarioFor } from "#learning/maps/training-scenarios.ts";
 

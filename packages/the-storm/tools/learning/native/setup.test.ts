@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { validateSetup, pairedSetup } from "./setup.ts";
-import { DuelStateSchema } from "#learning/duels.ts";
+import { DuelStateSchema } from "#learning/native/duel-state.ts";
 import wire from "#learning-wire";
 import { scenarioFor } from "#learning/maps/scenario.ts";
 import { trainingScenarioFor } from "#learning/maps/training-scenarios.ts";

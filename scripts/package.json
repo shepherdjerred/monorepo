@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "lint": "oxlint-run . && bun tools/lint-ci-scripts.ts",
+    "lint": "oxlint-run . && check-architecture && bun tools/lint-ci-scripts.ts",
     "test": "bun --no-install --bun vitest --config ../vitest.config.ts run . ../ci/scripts && bash ../ci/scripts/toolchain.test.sh",
     "test:coverage": "bun checks/script-coverage/run.ts --coverage.reporter=text --coverage.reporter=lcovonly --coverage.reportsDirectory=coverage --coverage.thresholds.lines=90 --coverage.thresholds.functions=90 --coverage.thresholds.statements=90",
     "typecheck": "bun --no-install run tsrs --noEmit",
@@ -29,6 +29,7 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@shepherdjerred/architecture": "workspace:*",
     "@shepherdjerred/oxlint-config": "workspace:*",
     "@types/bun": "1.4.5",
     "tsrs": "catalog:",

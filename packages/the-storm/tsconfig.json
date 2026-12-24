@@ -21,6 +21,7 @@
     "vitest.capacity.config.ts",
     "vitest.capacity-native.config.ts",
     "vitest.capacity-frame-pacing.config.ts",
-    "oxlint.config.ts"
+    "oxlint.config.ts",
+    "architecture.config.ts"
   ]
 }

@@ -31,6 +31,7 @@
     "bin/hermes_light_core.ts",
     "bin/executable_sign_hermes_apple_data.ts",
     "lint.ts",
+    "architecture.config.ts",
     "scripts/**/*.ts"
   ]
 }

@@ -5,7 +5,7 @@ import { z } from "zod";
 import { test } from "./fixtures.ts";
 import { offlineUuid, resetOwner } from "./gameplay-fixtures.ts";
 import { serverLogs } from "#e2e/harness/external/files.ts";
-import type { ServerInfo } from "#e2e/harness/server.ts";
+import type { ServerInfo } from "#e2e/harness/paper/server-info.ts";
 import {
   collectMessages,
   connectBot,

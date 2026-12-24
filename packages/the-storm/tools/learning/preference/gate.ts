@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { DuelStateSchema } from "#learning/duels.ts";
+import { DuelStateSchema } from "#learning/native/duel-state.ts";
 import { InferenceMetrics } from "#learning/inference.ts";
 import contract from "./contract.json";
 

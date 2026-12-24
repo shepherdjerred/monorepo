@@ -710,7 +710,6 @@ test("a typed first message waits until the agent is idle, at its machine addres
   await prepareFirstMessage(fake.runtime, "mac-mini/t9", {
     ...base,
     provider: "grok",
-    machine: "mac-mini",
   });
   expect(gets).toBe(3);
   expect(fake.hc).toEqual([["send", "mac-mini/t9", "- fix the cache"]]);

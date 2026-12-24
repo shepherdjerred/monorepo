@@ -10,7 +10,7 @@ import { packageRoot } from "#e2e/harness/paths.ts";
 import { connectBot, disconnectBot } from "#e2e/harness/bot.ts";
 import { status, transcript } from "#e2e/harness/rwf-match.ts";
 import type { RconClient } from "#e2e/harness/rcon.ts";
-import type { ServerInfo } from "#e2e/harness/server.ts";
+import type { ServerInfo } from "#e2e/harness/paper/server-info.ts";
 import { sampleWindow, MsptSchema } from "#load/samples.ts";
 import { prepareEmptyCapacityMap } from "./map-readiness.ts";
 import { captureCapacityBehavior, capacityHostDifficulty } from "./behavior.ts";

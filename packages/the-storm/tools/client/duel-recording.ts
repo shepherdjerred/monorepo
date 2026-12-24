@@ -1,4 +1,5 @@
-import type { DuelClient, DuelState } from "#learning/duels.ts";
+import type { DuelState } from "#learning/native/duel-state.ts";
+import type { DuelClient } from "#learning/duels.ts";
 import { validateDuelClock } from "./duel-clock.ts";
 import { verifyDuelClockBinding } from "./duel-clock-binding.ts";
 import { validateDuelFrames } from "./duel-video.ts";
