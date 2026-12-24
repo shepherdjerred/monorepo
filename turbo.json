@@ -758,6 +758,12 @@
         "scripts/tsconfig.json",
         "packages/**/package.json",
         "packages/**/turbo.json",
+        // The Cargo debuginfo rule also reads which packages have a crate, their
+        // CI test steps, and the variable names CI sets.
+        "packages/**/Cargo.toml",
+        "packages/**/ci-tests.json",
+        "packages/woodpecker-config-extension/src/pipeline/sccache-webdav.ts",
+        "packages/woodpecker-config-extension/src/pipeline/gradle-build-cache.ts",
         "packages/**/prisma/schema.prisma",
         "packages/**/tsconfig.json",
         "packages/**/architecture.config.ts",

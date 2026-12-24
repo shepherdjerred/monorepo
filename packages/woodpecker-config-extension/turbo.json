@@ -3,10 +3,9 @@
   "extends": ["//"],
   // src/pipeline/source-cache.ts imports the version catalog and src/images.ts
   // reads it by path, so every task here, including the bundled build, hashes
-  // it (the version-catalog build hash leaves it out). The tests also read every
-  // Cargo package's manifests and turbo.json (test/pipeline/sccache-webdav.test.ts),
-  // so those are hashed too; otherwise a cached pass hides a crate that lost its
-  // CARGO_PROFILE passthrough.
+  // it (the version-catalog build hash leaves it out).
+  // test/lanes/tofu-install.test.ts reads every workspace's package.json, so the
+  // tests hash those too.
   "tasks": {
     "build": {
       "inputs": [
@@ -34,8 +33,7 @@
         "$TURBO_EXTENDS$",
         "$TURBO_ROOT$/packages/version-catalog/src/catalog.json",
         "$TURBO_ROOT$/packages/homelab/src/delivery-storage-policy.json",
-        "$TURBO_ROOT$/packages/*/{Cargo.toml,package.json,turbo.json,ci-tests.json}",
-        "$TURBO_ROOT$/packages/scout-for-lol/packages/*/{Cargo.toml,package.json,turbo.json,ci-tests.json}"
+        "$TURBO_ROOT$/packages/**/package.json"
       ]
     },
     "test:ci": {
@@ -43,8 +41,7 @@
         "$TURBO_EXTENDS$",
         "$TURBO_ROOT$/packages/version-catalog/src/catalog.json",
         "$TURBO_ROOT$/packages/homelab/src/delivery-storage-policy.json",
-        "$TURBO_ROOT$/packages/*/{Cargo.toml,package.json,turbo.json,ci-tests.json}",
-        "$TURBO_ROOT$/packages/scout-for-lol/packages/*/{Cargo.toml,package.json,turbo.json,ci-tests.json}"
+        "$TURBO_ROOT$/packages/**/package.json"
       ]
     }
   }
