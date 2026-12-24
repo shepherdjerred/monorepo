@@ -46,6 +46,8 @@ import {
 } from "./reddit-discovery/browser-reader.ts";
 import {
   PromotionBrowserProfile,
+  ProfilesSchema,
+  InstancesSchema,
   BrowserIdentifierSchema as IdentifierSchema,
   type PromotionBrowserOptions,
 } from "./access/browser-profile.ts";
@@ -53,14 +55,6 @@ import {
   readPairedPromotionReceipt,
   readPromotionScreenshot,
 } from "./access/paired-receipt.ts";
-import {
-  closeFirstPartyPromotionSession,
-  closeOwnedPromotionTab,
-  openFirstPartyPromotionTab,
-  openPinchtabPromotionTab,
-  resolvePinchtabPromotionInstance,
-  type PromotionBrowserProtocol,
-} from "./access/browser-connection.ts";
 
 const EvaluationSchema = z.object({ result: z.unknown() });
 
@@ -69,7 +63,6 @@ export class PromotionBrowser {
   private readonly target: PromotionTarget;
   private readonly baseUrl: string;
   private readonly token: string;
-  private readonly protocol: PromotionBrowserProtocol;
   private readonly signal: AbortSignal;
   private readonly captureChallenges: boolean;
   private readonly options: PromotionBrowserOptions;
@@ -94,7 +87,6 @@ export class PromotionBrowser {
     this.target = target;
     this.baseUrl = baseUrl.replace(/\/$/, "");
     this.token = token;
-    this.protocol = options.protocol ?? "pinchtab";
     this.signal = options.signal;
     this.reddit = new RedditBrowserAccount(options);
     this.options = this.reddit.options;
@@ -144,8 +136,7 @@ export class PromotionBrowser {
   private tab(): string {
     if (this.tabId === undefined)
       throw new Error("Open a promotion page first");
-    const prefix = this.protocol === "first-party" ? "/v1/tabs/" : "/tabs/";
-    return `${prefix}${encodeURIComponent(this.tabId)}`;
+    return `/tabs/${encodeURIComponent(this.tabId)}`;
   }
 
   private async evaluate(expression: string): Promise<unknown> {
@@ -155,13 +146,38 @@ export class PromotionBrowser {
   }
 
   private async instance(profile: string): Promise<string> {
-    const resolved = await resolvePinchtabPromotionInstance({
-      profile,
-      json: (suffix, body) => this.json(suffix, body),
-    });
-    this.preserveLastTab = resolved.preserveLastTab;
-    this.instanceId = resolved.instanceId;
-    return resolved.instanceId;
+    const response = InstancesSchema.parse(await this.json("/instances"));
+    const instances = Array.isArray(response) ? response : response.instances;
+    const existing = instances.find((item) => item.profileName === profile);
+    this.preserveLastTab =
+      existing?.mode === "headed" || existing?.headless === false;
+    let instanceId = existing?.id;
+    if (instanceId === undefined) {
+      const started = IdentifierSchema.parse(
+        await this.json(`/profiles/${encodeURIComponent(profile)}/start`, {
+          headless: true,
+        }),
+      );
+      instanceId = started.instanceId ?? started.id;
+    }
+    if (instanceId === undefined)
+      throw new Error("Browser profile start omitted instance ID");
+    this.instanceId = instanceId;
+    const deadline = Date.now() + 15_000;
+    for (;;) {
+      try {
+        await this.json(`/instances/${encodeURIComponent(instanceId)}/tabs`);
+        return instanceId;
+      } catch (error: unknown) {
+        if (
+          !(error instanceof PromotionBrowserHttpError) ||
+          error.status !== 503 ||
+          Date.now() >= deadline
+        )
+          throw error;
+        await Bun.sleep(250);
+      }
+    }
   }
 
   async currentUrl(): Promise<string> {
@@ -179,31 +195,23 @@ export class PromotionBrowser {
     if (this.tabId === undefined) {
       const profile =
         this.profile.name ?? `storm-promotion-${this.target.account}`;
-      if (this.protocol === "first-party") {
-        const opened = await openFirstPartyPromotionTab({
-          profile,
-          temporaryProfile: this.options.temporaryProfile === true,
-          url: url.href,
-          ...(this.captureChallenges
-            ? { initScript: installChallengeCapture }
-            : {}),
-          json: (suffix, body) => this.json(suffix, body),
-        });
-        this.instanceId = opened.sessionId;
-        this.tabId = opened.tabId;
-      } else {
-        this.tabId = await openPinchtabPromotionTab({
-          profileName: profile,
-          url: url.href,
-          prepare: (name, profiles, create) =>
-            this.profile.prepare(name, profiles, create),
-          resolveInstance: (name) => this.instance(name),
-          json: (suffix, body) => this.json(suffix, body),
-        });
-      }
+      const response = ProfilesSchema.parse(await this.json("/profiles"));
+      const profiles = Array.isArray(response) ? response : response.profiles;
+      await this.profile.prepare(profile, profiles, () =>
+        this.json("/profiles", { name: profile }),
+      );
+      const instanceId = await this.instance(profile);
+      const opened = IdentifierSchema.parse(
+        await this.json(
+          `/instances/${encodeURIComponent(instanceId)}/tabs/open`,
+          { url: url.href },
+        ),
+      );
+      this.tabId = opened.tabId ?? opened.id;
+      if (this.tabId === undefined)
+        throw new Error("Browser tab creation omitted tab ID");
     } else await this.json(`${this.tab()}/navigate`, { url: url.href });
-    if (this.captureChallenges && this.protocol !== "first-party")
-      await this.evaluate(installChallengeCapture);
+    if (this.captureChallenges) await this.evaluate(installChallengeCapture);
     return { url: promotionPublicUrl(await this.currentUrl()) };
   }
 
@@ -445,11 +453,11 @@ export class PromotionBrowser {
   private async instanceTabs(signal: AbortSignal) {
     if (this.instanceId === undefined)
       throw new Error("Owned browser instance is missing");
-    const suffix =
-      this.protocol === "first-party"
-        ? `/v1/sessions/${encodeURIComponent(this.instanceId)}/tabs`
-        : `/instances/${encodeURIComponent(this.instanceId)}/tabs`;
-    const response = await this.request(suffix, undefined, signal);
+    const response = await this.request(
+      `/instances/${encodeURIComponent(this.instanceId)}/tabs`,
+      undefined,
+      signal,
+    );
     return z.array(IdentifierSchema).parse(await response.json());
   }
 
@@ -461,35 +469,36 @@ export class PromotionBrowser {
   }
 
   async close(): Promise<void> {
-    if (
-      this.protocol === "first-party" &&
-      this.options.temporaryProfile === true &&
-      this.instanceId !== undefined
-    ) {
-      await closeFirstPartyPromotionSession({
-        baseUrl: this.baseUrl,
-        token: this.token,
-        sessionId: this.instanceId,
-      });
-      this.tabId = undefined;
-      this.instanceId = undefined;
-      return;
-    }
     if (await this.profile.close(this.baseUrl, this.token)) {
       this.tabId = undefined;
       this.instanceId = undefined;
       return;
     }
     if (this.tabId === undefined) return;
-    await closeOwnedPromotionTab({
-      tabId: this.tabId,
-      tabPath: this.tab(),
-      targetUrl: this.target.url,
-      preserveLastTab: this.preserveLastTab,
-      keepRedditTab: this.keepRedditTab(),
-      instanceId: this.instanceId,
-      listTabs: (signal) => this.instanceTabs(signal),
-      request: (suffix, body, signal) => this.request(suffix, body, signal),
-    });
+    const cleanupSignal = AbortSignal.timeout(10_000);
+    if (this.preserveLastTab && this.instanceId !== undefined) {
+      const tabs = await this.instanceTabs(cleanupSignal);
+      if (tabs.length === 1 && (tabs[0]?.id ?? tabs[0]?.tabId) === this.tabId) {
+        if (this.keepRedditTab()) return;
+        // Closing the last headed window leaves Chrome unable to create a
+        // later tab. Keep one clean landing page, not a verification form.
+        await this.request(
+          `${this.tab()}/navigate`,
+          { url: this.target.url },
+          cleanupSignal,
+        );
+        return;
+      }
+    }
+    await this.request(`${this.tab()}/close`, {}, cleanupSignal);
+    const deadline = Date.now() + 5000;
+    for (;;) {
+      const remainingTabs = await this.instanceTabs(cleanupSignal);
+      if (!remainingTabs.some((tab) => (tab.id ?? tab.tabId) === this.tabId))
+        return;
+      if (Date.now() >= deadline)
+        throw new Error("Owned task tab did not finish closing");
+      await Bun.sleep(50);
+    }
   }
 }

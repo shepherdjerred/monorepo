@@ -4,7 +4,7 @@ import {
   readPromotionState,
   updatePromotionState,
 } from "#activities/promotion/store.ts";
-import { resolvePromotionBrowserConnection } from "#activities/promotion/access/browser-connection.ts";
+import { promotionRequiredEnv } from "#activities/promotion/transport.ts";
 import { savePromotionEvidence } from "#activities/promotion/publication/evidence.ts";
 import {
   capturePublicRedditReceipt,
@@ -69,14 +69,12 @@ async function verifyOriginalReply(input: {
   const quote = attempt.contentExcerpt?.split("https://")[0]?.trim();
   if (quote === undefined || quote === "")
     throw new Error("Reddit checkpoint lacks verifiable reply text");
-  const conn = resolvePromotionBrowserConnection();
   const page = await capturePublicRedditReceipt({
     target,
     url,
     expectedQuote: quote,
-    baseUrl: conn.baseUrl,
-    token: conn.token,
-    protocol: conn.protocol,
+    baseUrl: promotionRequiredEnv("PINCHTAB_BASE_URL"),
+    token: promotionRequiredEnv("PINCHTAB_TOKEN"),
     signal: Context.current().cancellationSignal,
     saveEvidence: (bytes) =>
       savePromotionEvidence(target.id, attempt.occurrenceId, bytes, false),

@@ -275,6 +275,7 @@ export class BrowserManager {
   snapshot(s: Wire.ScopeName, i: Wire.SnapshotInput) {
     const { tab, session } = this.getOwnedTab(s, i.tabId);
     return TA.buildTabSnapshot({
+      adapter: this.adapter,
       tab,
       input: i,
       idpiMode: this.idpiMode,

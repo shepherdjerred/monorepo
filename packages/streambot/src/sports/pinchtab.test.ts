@@ -533,4 +533,56 @@ describe("PinchtabSportsBrowser concurrent startup", () => {
       "http://browser.browser.svc.cluster.local:7490/v1/tabs/tab-fp-1/close",
     ]);
   });
+
+  it("finds a first-party player frame from the unfiltered snapshot", async () => {
+    const player = "https://streame.center/embed/ch1.php";
+    const frameUrl = "https://streame.center/stream-east/hls.php?id=1";
+    const stream = "https://edgestream1.pro/live/index.m3u8";
+    const calls: { path: string; body: unknown }[] = [];
+    vi.stubGlobal("fetch", async (input: string, init?: RequestInit) => {
+      const path = input.replace("http://browser:7490", "");
+      calls.push({
+        path,
+        body:
+          typeof init?.body === "string" ? JSON.parse(init.body) : undefined,
+      });
+      if (path.endsWith("/start")) return Response.json({ id: "sess-1" });
+      if (path.endsWith("/open")) return Response.json({ id: "tab-1" });
+      if (path.includes("/network")) return Response.json({ entries: [] });
+      if (path.endsWith("/snapshot")) {
+        return Response.json({
+          nodes: [{ ref: "e2", tag: "iframe", childFrameUrl: frameUrl }],
+        });
+      }
+      if (path.endsWith("/frame")) {
+        return Response.json({ frame: { frameUrl } });
+      }
+      if (path.endsWith("/html")) {
+        return Response.json({ html: `var streamUrl = "${stream}"` });
+      }
+      return Response.json({ ok: true });
+    });
+
+    const browser = new PinchtabSportsBrowser({
+      baseUrl: "http://browser:7490",
+      token: "tok-streambot",
+      protocol: "first-party",
+    });
+    const result = await browser.runtimeStreams(
+      player,
+      new AbortController().signal,
+    );
+    expect(result).toEqual({
+      resources: [stream],
+      headers: { Referer: player },
+    });
+    expect(calls).toContainEqual({
+      path: "/v1/tabs/tab-1/wait",
+      body: { loadState: "domcontentloaded", timeoutMs: 10_000 },
+    });
+    expect(calls).toContainEqual({
+      path: "/v1/tabs/tab-1/snapshot",
+      body: undefined,
+    });
+  });
 });

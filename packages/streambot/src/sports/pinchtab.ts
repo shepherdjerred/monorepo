@@ -21,6 +21,11 @@ import {
 
 const log = logger.child("sports-browser");
 const PROFILE_NAME = "streambot";
+/** The first-party filter drops images, and one play control is a bare SVG. */
+const SNAPSHOT_SUFFIX: Readonly<Record<SportsBrowserProtocol, string>> = {
+  "first-party": "/snapshot",
+  pinchtab: "/snapshot?interactive=true",
+};
 
 const PageSchema = z.looseObject({
   html: z.string(),
@@ -157,7 +162,7 @@ export class PinchtabSportsBrowser implements SportsPageRenderer {
     try {
       const waitBody =
         this.protocol === "first-party"
-          ? { load: "domcontentloaded", timeoutMs: 10_000 }
+          ? { loadState: "domcontentloaded", timeoutMs: 10_000 }
           : { load: "content-loaded", timeout: 10_000 };
       await this.json(this.tabPath(tabId, "/wait"), signal, {
         method: "POST",
@@ -179,7 +184,7 @@ export class PinchtabSportsBrowser implements SportsPageRenderer {
         }
         const snapshot = SnapshotSchema.parse(
           await this.json(
-            this.tabPath(tabId, "/snapshot?interactive=true"),
+            this.tabPath(tabId, SNAPSHOT_SUFFIX[this.protocol]),
             signal,
           ),
         );

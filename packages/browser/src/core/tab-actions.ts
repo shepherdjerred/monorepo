@@ -21,12 +21,16 @@ import {
 } from "#engine/snapshot.ts";
 import { applyIdpiGuard } from "#security/idpi.ts";
 import { sanitizeUrl } from "#security/policy.ts";
+import { addNodeMetadata } from "./node-metadata.ts";
 import {
   BrowserIdpiBlockedError,
   BrowserNotFoundError,
   type ManagedSession,
   type ManagedTab,
 } from "./types.ts";
+
+/** A snapshot ref; elements inside an iframe carry the frame prefix (`f1e2`). */
+export const ELEMENT_REF_RE = /^@?(?:f\d+)?e\d+$/iu;
 
 export function activeTarget(tab: ManagedTab): Page | Frame {
   if (tab.activeFrame !== null && !tab.activeFrame.isDetached()) {
@@ -57,6 +61,7 @@ async function readRawAria(
 }
 
 export async function buildTabSnapshot(options: {
+  readonly adapter: BrowserEngineAdapter;
   readonly tab: ManagedTab;
   readonly input: SnapshotInput;
   readonly idpiMode: IdpiBlockMode;
@@ -102,13 +107,17 @@ export async function buildTabSnapshot(options: {
     throw new BrowserIdpiBlockedError(reason);
   }
 
+  const nodes =
+    input.nodeMetadata === true
+      ? await addNodeMetadata(options.adapter, activeTarget(tab), parsed.nodes)
+      : [...parsed.nodes];
   return {
     tabId: tab.id,
     url,
     title,
     text: guarded.wrappedContent,
     rawText: bounded.text,
-    nodes: [...parsed.nodes],
+    nodes,
     isDiff: diffed.isDiff,
     truncated: bounded.truncated,
     untrustedContent: guarded.untrustedContent,
@@ -266,7 +275,7 @@ export async function resolveTargetFrame(
   }
 
   let matched: Frame | undefined;
-  if (/^@?e\d+$/iu.test(input.target)) {
+  if (ELEMENT_REF_RE.test(input.target)) {
     const el = await adapter
       .resolveLocator(tab.page, { ref: input.target })
       .elementHandle({ timeout: 5000 });

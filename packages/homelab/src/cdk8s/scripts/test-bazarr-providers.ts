@@ -316,7 +316,7 @@ export async function runBazarrProviders(
       "-e",
       "PYTHONDONTWRITEBYTECODE=1",
       "-e",
-      "PYTHONPATH=/app/bazarr/bin/custom_libs:/app/bazarr/bin/libs:/app/bazarr/bin",
+      "PYTHONPATH=/app/bazarr/bin/custom_libs:/app/bazarr/bin/libs:/app/bazarr/bin:/fixtures",
       "-v",
       `${directory}:/fixtures:ro`,
       "-v",
@@ -328,7 +328,9 @@ export async function runBazarrProviders(
       "-v",
       `${directory}assrt.py:${providerDirectory}/assrt.py:ro`,
       `ghcr.io/linuxserver/bazarr:${versions["linuxserver/bazarr"]}`,
-      parsed.live ? "/fixtures/smoke.py" : "/fixtures/test_subhd.py",
+      ...(parsed.live
+        ? ["/fixtures/smoke.py"]
+        : ["-m", "unittest", "test_subhd", "test_subhd_first_party"]),
       ...parsed.liveArguments,
     ],
     env: { ...env, ...parsed.liveEnvironment },

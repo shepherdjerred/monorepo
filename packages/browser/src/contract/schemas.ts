@@ -132,6 +132,9 @@ export const SnapshotNodeSchema = z.object({
   disabled: z.boolean().optional(),
   checked: z.boolean().optional(),
   url: z.string().optional(),
+  tag: z.string().optional(),
+  frameUrl: z.string().optional(),
+  childFrameUrl: z.string().optional(),
 });
 export type SnapshotNode = z.infer<typeof SnapshotNodeSchema>;
 
@@ -139,6 +142,8 @@ export const SnapshotInputSchema = z.object({
   tabId: z.string().min(1),
   interactive: z.boolean().default(false),
   diff: z.boolean().default(false),
+  /** Adds tag and frame URLs to each node; costs one lookup per node. */
+  nodeMetadata: z.boolean().optional(),
   selector: z.string().min(1).max(500).optional(),
   depth: z.number().int().min(1).max(30).optional(),
   maxChars: z.number().int().min(500).max(200_000).default(32_000),

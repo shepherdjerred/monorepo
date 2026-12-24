@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import type { Hono } from "hono";
 import { z } from "zod";
 import {
@@ -14,6 +13,7 @@ import {
   WaitInputSchema,
 } from "#contract/schemas.ts";
 import type { BrowserManager } from "#core/manager.ts";
+import { ELEMENT_REF_RE } from "#core/tab-actions.ts";
 import {
   readOptionalJson,
   type ScopeResolver,
@@ -39,7 +39,7 @@ function elementTarget(selectorOrRef: string): {
   readonly ref?: string;
   readonly selector?: string;
 } {
-  return /^e\d+$/u.test(selectorOrRef)
+  return ELEMENT_REF_RE.test(selectorOrRef)
     ? { ref: selectorOrRef }
     : { selector: selectorOrRef };
 }
@@ -84,6 +84,7 @@ function mountTabReadRoutes(
           c.req.query("interactive") === "true" ||
           c.req.query("filter") === "interactive",
         diff: c.req.query("diff") === "true",
+        nodeMetadata: true,
         ...(selector !== undefined && selector.length > 0 ? { selector } : {}),
         ...(depth === undefined ? {} : { depth }),
         ...(maxChars === undefined ? {} : { maxChars }),
@@ -136,54 +137,6 @@ function mountTabReadRoutes(
         });
       }
       return c.json(shot);
-    }),
-  );
-
-  app.get("/v1/tabs/:tabId/capture", (c) =>
-    withScope(c, resolveScope, async (scope) => {
-      const started = Date.now();
-      const tabId = c.req.param("tabId");
-      const snap = await manager.snapshot(scope, {
-        tabId,
-        interactive: false,
-        diff: false,
-        maxChars: 100_000,
-      });
-      const shot = await manager.screenshot(scope, {
-        tabId,
-        fullPage: false,
-        format: "png",
-        timeoutMs: 20_000,
-      });
-      const bytes = Buffer.from(shot.dataBase64, "base64").byteLength;
-      return c.json({
-        url: snap.url,
-        tabId,
-        status: "ok" as const,
-        capturedAt: new Date().toISOString(),
-        epoch: {
-          frameId: "main",
-          loaderId: randomUUID(),
-          domEpoch: randomUUID(),
-        },
-        pairing: {
-          navigated: false as const,
-          captureDurationMs: Math.max(0, Date.now() - started),
-        },
-        untrustedContent: true as const,
-        idpiNotice: snap.idpiNotice,
-        image: {
-          format: "png" as const,
-          coordinateSpace: "viewport" as const,
-          bytes,
-          base64: shot.dataBase64,
-        },
-        snapshot: {
-          filter: "all" as const,
-          nodeCount: snap.nodes.length,
-          nodes: snap.nodes,
-        },
-      });
     }),
   );
 }

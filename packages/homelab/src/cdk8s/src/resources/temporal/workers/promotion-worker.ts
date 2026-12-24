@@ -33,14 +33,9 @@ import {
   seaweedfsS3,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 import {
-  BROWSER_ENDPOINT,
   OTLP_GATEWAY_ENDPOINT,
   PINCHTAB_ENDPOINT,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
-import {
-  BROWSER_VAULT_ITEM,
-  isBrowserActive,
-} from "@shepherdjerred/homelab/cdk8s/src/resources/browser/index.ts";
 
 export function createTemporalPromotionWorker(
   chart: Chart,
@@ -79,18 +74,6 @@ export function createTemporalPromotionWorker(
     "temporal-promotion-browser-secret",
     browser.name,
   );
-  const firstPartyBrowserSecret = isBrowserActive()
-    ? Secret.fromSecretName(
-        chart,
-        "temporal-promotion-first-party-browser-secret",
-        onePasswordSecret(
-          chart,
-          "temporal-promotion-browser-1p",
-          BROWSER_VAULT_ITEM,
-          { name: "temporal-promotion-first-party-browser" },
-        ).name,
-      )
-    : undefined;
   const serviceAccount = new ServiceAccount(
     chart,
     "temporal-promotion-worker-sa",
@@ -139,15 +122,6 @@ export function createTemporalPromotionWorker(
         secret: browserSecret,
         key: "PINCHTAB_TOKEN",
       }),
-      ...(firstPartyBrowserSecret === undefined
-        ? {}
-        : {
-            BROWSER_INTERNAL_URL: EnvValue.fromValue(BROWSER_ENDPOINT.url),
-            BROWSER_TOKEN_TEMPORAL: EnvValue.fromSecretValue({
-              secret: firstPartyBrowserSecret,
-              key: "BROWSER_TOKEN_TEMPORAL",
-            }),
-          }),
       ANTI_CAPTCHA_API_KEY: EnvValue.fromSecretValue({
         secret: antiCaptchaSecret,
         key: "credential",
@@ -180,14 +154,12 @@ export function createTemporalPromotionWorker(
           to: [{ podSelector: { matchLabels: { app: "temporal-server" } } }],
           ports: [tcp(7233)],
         },
-        ...[
-          PINCHTAB_ENDPOINT,
-          ...(isBrowserActive() ? [BROWSER_ENDPOINT] : []),
-          OTLP_GATEWAY_ENDPOINT,
-        ].map(({ namespace, port }) => ({
-          to: [nsPeer(namespace)],
-          ports: [tcp(port)],
-        })),
+        ...[PINCHTAB_ENDPOINT, OTLP_GATEWAY_ENDPOINT].map(
+          ({ namespace, port }) => ({
+            to: [nsPeer(namespace)],
+            ports: [tcp(port)],
+          }),
+        ),
         seaweedfsEgress(),
         lokiOtlpEgress(),
         { ports: [tcp(443)] },
