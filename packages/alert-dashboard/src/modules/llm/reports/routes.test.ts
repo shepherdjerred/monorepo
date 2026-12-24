@@ -157,37 +157,6 @@ describe("LLM Gateway reporting proxy", () => {
     expect(response.headers.get("retry-after")).toBe("5");
   });
 
-  it("passes a stopped report on without asking for a retry", async () => {
-    const { app } = proxyTo(() =>
-      Response.json(
-        { error: { code: "timed_out", message: "statement timeout" } },
-        { status: 504 },
-      ),
-    );
-    for (const path of ["/spend", "/traces"]) {
-      const response = await app.request(`/api/llm${path}`);
-      expect(response.status).toBe(504);
-      expect(response.headers.get("retry-after")).toBeNull();
-      expect(await response.text()).toContain("Choose a shorter time range");
-    }
-  });
-
-  it("asks for a shorter range when a report takes too long", async () => {
-    const { app } = proxyTo(() => {
-      throw new Error("aborted");
-    });
-    const clock = vi
-      .spyOn(AbortSignal, "timeout")
-      .mockReturnValue(AbortSignal.abort());
-    const response = await app.request("/api/llm/sessions");
-    clock.mockRestore();
-    expect(response.status).toBe(504);
-    expect(response.headers.get("retry-after")).toBeNull();
-    expect(await response.json()).toEqual({
-      error: "The LLM Gateway took too long. Choose a shorter time range.",
-    });
-  });
-
   it("names the verified operator on writes and never on reads", async () => {
     const { app, forward } = proxyTo(() => Response.json({}));
     const headers = {
@@ -279,6 +248,53 @@ describe("LLM Gateway reporting proxy", () => {
     expect(forward.mock.calls.at(-1)?.[1].body).toBe(
       JSON.stringify({ owner: "jerred", rpm_limit: null }),
     );
+  });
+});
+
+describe("a read that the gateway stops", () => {
+  it("passes a stopped report on without asking for a retry", async () => {
+    const { app } = proxyTo(() =>
+      Response.json(
+        { error: { code: "timed_out", message: "statement timeout" } },
+        { status: 504 },
+      ),
+    );
+    for (const path of ["/spend", "/traces"]) {
+      const response = await app.request(`/api/llm${path}`);
+      expect(response.status).toBe(504);
+      expect(response.headers.get("retry-after")).toBeNull();
+      expect(await response.text()).toContain("Choose a shorter time range");
+    }
+  });
+
+  it.each([`/traces/${"a".repeat(32)}/payload`, "/sessions/s1/turns"])(
+    "does not blame a time range when the lookup %s is stopped",
+    async (path) => {
+      const { app } = proxyTo(() =>
+        Response.json({ error: { code: "timed_out" } }, { status: 504 }),
+      );
+      const response = await app.request(`/api/llm${path}`);
+      expect(response.status).toBe(504);
+      expect(await response.json()).toEqual({
+        error: "The LLM Gateway took too long to find this. Try again later.",
+      });
+    },
+  );
+
+  it("asks for a shorter range when a report takes too long", async () => {
+    const { app } = proxyTo(() => {
+      throw new Error("aborted");
+    });
+    const clock = vi
+      .spyOn(AbortSignal, "timeout")
+      .mockReturnValue(AbortSignal.abort());
+    const response = await app.request("/api/llm/sessions");
+    clock.mockRestore();
+    expect(response.status).toBe(504);
+    expect(response.headers.get("retry-after")).toBeNull();
+    expect(await response.json()).toEqual({
+      error: "The LLM Gateway took too long. Choose a shorter time range.",
+    });
   });
 });
 

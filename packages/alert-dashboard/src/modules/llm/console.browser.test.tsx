@@ -476,6 +476,37 @@ describe("the session inspector", () => {
     );
   });
 
+  it.each([
+    { search_cut: true, shows: "too long to search fully" },
+    { shows: "No archived messages for this request." },
+  ])("explains a missing archive: $shows", async ({ shows, ...cut }) => {
+    const { container } = await mount(
+      `/llm/traces?selected=session:${SESSION}`,
+      {
+        intercept: ({ path }) =>
+          path.startsWith("/sessions/")
+            ? Response.json([
+                { ...TURN, span_id: "e1", archive_key: ARCHIVED.archive_key },
+              ])
+            : path.includes("/payload")
+              ? Response.json({
+                  trace_id: TRACE_ID,
+                  source: "none",
+                  archive_object: null,
+                  tempo_trace: null,
+                  summary: null,
+                  ...cut,
+                })
+              : null,
+      },
+    );
+    await vi.waitFor(() => {
+      expect(container.querySelector(".llm-inspector")?.textContent).toContain(
+        shows,
+      );
+    });
+  });
+
   it("opens a trace named by an inbound link", async () => {
     const { container } = await mount(
       "/llm/traces?traceId=aaaa1111bbbb2222cccc3333dddd4444",

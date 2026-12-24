@@ -226,7 +226,13 @@ export function RequestDetail({
             {(data) => (
               <div className="llm-detail-stack">
                 <PayloadActions payload={data} facts={facts} />
-                {view === "conversation" ? (
+                {data.search_cut === true &&
+                (view !== "spans" || data.tempo_trace === null) ? (
+                  <State kind="empty">
+                    This trace is too long to search fully, so this request was
+                    not found. Its archive may still exist.
+                  </State>
+                ) : view === "conversation" ? (
                   <ConversationViewer
                     requestBody={data.archive_object?.["requestBody"] ?? null}
                     responseBody={data.archive_object?.["responseBody"] ?? null}

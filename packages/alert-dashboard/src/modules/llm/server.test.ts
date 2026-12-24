@@ -609,6 +609,27 @@ describe("LLM Gateway Hub trace payload hydration", () => {
     ]);
   });
 
+  it.each([
+    { headers: { "x-truncated": "true" }, cut: true },
+    { headers: {}, cut: false },
+  ])("knows whether the search was cut: $headers", async ({ headers, cut }) => {
+    const { app } = makeFixture({
+      handler: () => Response.json([makeSampleTraceRow()], { headers }),
+      archive: TEST_ARCHIVE,
+      archiveReader: () => Promise.resolve(undefined),
+    });
+    const path = `/api/llm/traces/${TRACE_ID}/payload`;
+    const wanted = await reqJson(app, `${path}?archive_key=past%2Fcut.json.gz`);
+    expect(wanted.status).toBe(200);
+    const parsed = TracePayloadHydrationSchema.parse(wanted.body);
+    expect(parsed.search_cut).toBe(cut);
+    // Another request of the same trace must not stand in for the wanted one.
+    expect(parsed.summary === null).toBe(cut);
+
+    const listed = await reqJson(app, path);
+    expect(listed.body).toMatchObject({ search_cut: false });
+  });
+
   it("scans the newest traces when the gateway has no lookup by ID", async () => {
     const { app, forward } = makeFixture({
       handler: (url) =>

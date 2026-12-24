@@ -119,6 +119,7 @@ async function forwardTurns(
     upstreamPath: `/admin/v1/sessions/${encodeURIComponent(key.data)}/turns`,
     query: toSearchParams(query.data),
     timeoutMs: REPORT_TIMEOUT_MS,
+    lookup: true,
   });
 }
 

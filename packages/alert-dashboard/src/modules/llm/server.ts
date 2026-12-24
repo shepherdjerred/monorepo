@@ -34,12 +34,12 @@ import {
   PRIVATE_HEADERS,
   REPORT_TIMEOUT_MS,
   authorizeRequest,
-  handleTracePayload,
   sendUpstream,
   validationErrorResponse,
   type GatewayRuntime,
   type LlmGatewayServerConfig,
 } from "./server-payload.ts";
+import { handleTracePayload } from "./traces/payload-route.ts";
 
 const WRITE_BODY_LIMIT_BYTES = 64 * 1024;
 const READY_TIMEOUT_MS = 3000;

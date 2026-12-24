@@ -314,6 +314,8 @@ export const TracePayloadHydrationSchema = z.object({
   archive_object: JsonRecordSchema.nullable(),
   tempo_trace: JsonRecordSchema.nullable(),
   summary: TraceArchiveRowSchema.nullable(),
+  /** Nothing was found, but the trace was too long to search to its end. */
+  search_cut: z.boolean().optional(),
 });
 export type TracePayloadHydration = z.infer<typeof TracePayloadHydrationSchema>;
 
