@@ -315,6 +315,11 @@
       "exposure": "ingress"
     },
     {
+      "host": "browser",
+      "namespace": "browser",
+      "exposure": "ingress"
+    },
+    {
       "host": "charts",
       "namespace": "charts",
       "exposure": "ingress"

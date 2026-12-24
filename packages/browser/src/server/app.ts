@@ -35,12 +35,30 @@ export function createBearerScopeResolver(
   };
 }
 
+/** A page that never reaches the awaited state is the site's doing, not a fault here. */
+function isPageTimeout(error: Error): boolean {
+  return error.name === "TimeoutError";
+}
+
 export function createBrowserApp(options: {
   readonly manager: BrowserManager;
   readonly resolveScope: ScopeResolver;
+  /** Receives the original error behind every unexpected 5xx response. */
+  readonly reportError?: (error: Error) => void;
 }): Hono {
-  const { manager, resolveScope } = options;
+  const { manager, resolveScope, reportError } = options;
   const app = new Hono();
+
+  const reportUnexpected = (error: Error): void => {
+    if (!isPageTimeout(error)) reportError?.(error);
+  };
+
+  app.use("*", async (c, next) => {
+    await next();
+    if (c.error !== undefined && c.res.status >= 500) {
+      reportUnexpected(c.error);
+    }
+  });
 
   app.get("/healthz", (c) => c.json({ ok: true, host: manager.host }));
 
@@ -87,6 +105,11 @@ export function createBrowserApp(options: {
       req: c.req.raw,
       router: browserRouter,
       createContext: () => ({ manager, scope }),
+      onError: ({ error }) => {
+        if (error.code === "INTERNAL_SERVER_ERROR") {
+          reportUnexpected(error.cause ?? error);
+        }
+      },
     });
   });
 

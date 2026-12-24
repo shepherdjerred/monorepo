@@ -1,11 +1,13 @@
 import type { FirstPartyWebServiceProps } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/web-service.ts";
 import {
   BROWSER_ENDPOINT,
+  ERRORS_INGEST_ENDPOINT,
   FLAGS_EVALUATION_ENDPOINT,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 import {
   blackboxProbeIngressRule,
   dnsEgressRule,
+  errorsEgress,
   externalHttpsEgressRule,
   flagsEgress,
   nsPeer,
@@ -37,6 +39,10 @@ done
 for flags_ip in $(getent ahostsv4 "${FLAGS_EVALUATION_ENDPOINT.host}" | awk '{ print $1 }' | sort -u); do
   iptables -A OUTPUT -d "$flags_ip" -p tcp --dport ${String(FLAGS_EVALUATION_ENDPOINT.port)} -j ACCEPT
 done
+# Allow the Errors ingest port so the server can report its own failures.
+for errors_ip in $(getent ahostsv4 "${ERRORS_INGEST_ENDPOINT.host}" | awk '{ print $1 }' | sort -u); do
+  iptables -A OUTPUT -d "$errors_ip" -p tcp --dport ${String(ERRORS_INGEST_ENDPOINT.port)} -j ACCEPT
+done
 for cidr in 0.0.0.0/8 10.0.0.0/8 100.64.0.0/10 127.0.0.0/8 169.254.0.0/16 172.16.0.0/12 192.168.0.0/16 224.0.0.0/4; do
   iptables -A OUTPUT -d "$cidr" -j REJECT
 done
@@ -67,10 +73,6 @@ export function createBrowserNetworkPolicies(): NonNullable<
             },
             {
               ...nsPeer("temporal"),
-              podSelector: { matchLabels: { component: "promotion-worker" } },
-            },
-            {
-              ...nsPeer("temporal"),
               podSelector: { matchLabels: { component: "infra-worker" } },
             },
             {
@@ -89,7 +91,12 @@ export function createBrowserNetworkPolicies(): NonNullable<
           ports: [BROWSER_ENDPOINT.tcp()],
         },
       ],
-      egress: [dnsEgressRule(), flagsEgress(), externalHttpsEgressRule()],
+      egress: [
+        dnsEgressRule(),
+        flagsEgress(),
+        errorsEgress(),
+        externalHttpsEgressRule(),
+      ],
     },
   ];
 }

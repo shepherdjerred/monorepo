@@ -46,6 +46,8 @@ COPY --parents \
   packages/browser \
   packages/unix-socket-daemon \
   packages/config \
+  packages/console-server \
+  packages/bugsink-config \
   packages/feature-flags \
   ./
 WORKDIR /app/packages/browser

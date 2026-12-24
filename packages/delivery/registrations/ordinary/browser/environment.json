@@ -1,0 +1,10 @@
+{
+  "id": "browser/prod",
+  "serviceId": "browser",
+  "name": "prod",
+  "application": "browser",
+  "pipelineRevisionId": "browser/prod/1",
+  "configurationRevision": "browser/prod/1",
+  "configuration": {},
+  "automatic": true
+}

@@ -13,10 +13,12 @@ import {
   Volume,
 } from "cdk8s-plus-31";
 import { llmGatewayEnvVars } from "@shepherdjerred/homelab/cdk8s/src/misc/llm-provider-credentials.ts";
+import { createBrowserFreshnessAccess } from "./browser-freshness.ts";
 import { cloneScratch } from "./clone-scratch.ts";
 import { createTemporalDomainWorker } from "./domain-worker.ts";
 import { temporalWorkloadOpenAiEnv } from "./openai-workload-env.ts";
 import {
+  deliveryReadEnv,
   repoWorkerServiceEnv,
   webInsightsWorkerEnv,
 } from "./worker-secrets.ts";
@@ -30,7 +32,6 @@ import {
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 import {
   AGENTS_ENDPOINT,
-  DELIVERY_ENDPOINT,
   TEST_ENGINE_ENDPOINT,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 import { AGENTS_ACTIVE } from "@shepherdjerred/homelab/cdk8s/src/resources/agents/index.ts";
@@ -216,15 +217,8 @@ export function createTemporalOperationsWorkers(
         key: "DISCORD_BOT_TOKEN",
       }),
       ...agentsClientEnv(props.secret, agentsEnabled),
-      ...(agentsEnabled
-        ? {
-            DELIVERY_API_URL: EnvValue.fromValue(DELIVERY_ENDPOINT.url),
-            DELIVERY_READ_TOKEN: EnvValue.fromSecretValue({
-              secret: props.secret,
-              key: "DELIVERY_READ_TOKEN",
-            }),
-          }
-        : {}),
+      ...(agentsEnabled ? deliveryReadEnv(props.secret) : {}),
+      ...createBrowserFreshnessAccess(chart),
       // The mining-reset queue's Red Warfare recording archive.
       ...rwfArchiveEnv(props.secret),
       CLOUDFLARE_DDNS_API_TOKEN_FILE: EnvValue.fromValue(

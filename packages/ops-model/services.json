@@ -6,6 +6,7 @@
     "analytics": "analytics/prod",
     "arcade": "arcade/prod",
     "artifacts": "artifacts/prod",
+    "browser": "browser/prod",
     "charts": "charts/prod",
     "ci-cache": "ci-cache/prod",
     "delivery": "delivery/prod",
@@ -1071,15 +1072,20 @@
       "package": "browser",
       "aliases": [],
       "namespaces": ["browser"],
-      "argoApps": [],
-      "charts": ["browser"],
-      "rootReleaseExclusions": { "browser": "inactive" },
+      "argoApps": ["browser"],
+      "charts": [],
       "images": ["browser"],
       "bootstrapImages": [],
-      "bugsinkProjects": [],
+      "bugsinkProjects": ["browser"],
       "analyticsSites": [],
       "grafanaDashboards": [],
-      "deploy": []
+      "deploy": [
+        {
+          "name": "prod",
+          "versionKey": "shepherdjerred/browser",
+          "argoApp": "browser"
+        }
+      ]
     },
     {
       "id": "orange",

@@ -825,6 +825,18 @@ describe("activateService — mechanical activation round-trip", () => {
         rule: "any-accepted",
       },
     ]);
+    expect(
+      parseMissingEdgesFromCatalogOutput(
+        [
+          "    {",
+          '-     "dependent": "fixture-console/prod",',
+          '-     "prerequisite": "argocd/prod",',
+          '-     "rule": "any-accepted",',
+          "-   },",
+          "-   {",
+        ].join("\n"),
+      ),
+    ).toEqual(parsedEdges);
     const withEdge = addCatalogEdges(catalogText, parsedEdges);
     expect(withEdge.added).toBe(1);
     expect(addCatalogEdges(withEdge.text, parsedEdges).added).toBe(0);

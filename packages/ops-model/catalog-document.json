@@ -3453,13 +3453,21 @@
       ],
       "ops": {
         "kind": "product",
-        "namespaces": ["browser"]
+        "aliases": [],
+        "namespaces": ["browser"],
+        "argoApps": ["browser"],
+        "bugsinkProjects": ["browser"],
+        "analyticsSites": [],
+        "grafanaDashboards": []
       },
       "legacy": {
-        "rootReleaseExclusions": {
-          "browser": "inactive"
-        },
-        "charts": ["browser"]
+        "deploy": [
+          {
+            "name": "prod",
+            "versionKey": "shepherdjerred/browser",
+            "argoApp": "browser"
+          }
+        ]
       }
     },
     {
@@ -4041,7 +4049,7 @@
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "argocd/prod/2",
-      "configurationRevisionId": "argocd/prod/42"
+      "configurationRevisionId": "argocd/prod/43"
     },
     {
       "id": "tofu-anthropic/prod",
@@ -4492,6 +4500,15 @@
       "automatic": true,
       "recipeRevisionId": "orange/prod/2",
       "configurationRevisionId": "orange/prod/1"
+    },
+    {
+      "id": "browser/prod",
+      "role": "durable",
+      "lifecycle": "active",
+      "approvalPolicy": "none",
+      "automatic": true,
+      "recipeRevisionId": "browser/prod/2",
+      "configurationRevisionId": "browser/prod/1"
     }
   ],
   "edges": [
@@ -4703,6 +4720,36 @@
     {
       "dependent": "blackbox-exporter/prod",
       "prerequisite": "cluster-admission/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "browser/prod",
+      "prerequisite": "1password/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "browser/prod",
+      "prerequisite": "argocd/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "browser/prod",
+      "prerequisite": "cluster-admission/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "browser/prod",
+      "prerequisite": "cluster-platform/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "browser/prod",
+      "prerequisite": "openebs/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "browser/prod",
+      "prerequisite": "prometheus/prod",
       "rule": "any-accepted"
     },
     {
@@ -6678,6 +6725,7 @@
       "analytics": "analytics/prod",
       "arcade": "arcade/prod",
       "artifacts": "artifacts/prod",
+      "browser": "browser/prod",
       "charts": "charts/prod",
       "ci-cache": "ci-cache/prod",
       "delivery": "delivery/prod",

@@ -50,6 +50,7 @@ const withDomainErrors = t.middleware(async ({ next }) => {
     throw new TRPCError({
       code: "INTERNAL_SERVER_ERROR",
       message: error instanceof Error ? error.message : String(error),
+      cause: error,
     });
   }
 });
