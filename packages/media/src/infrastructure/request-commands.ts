@@ -39,6 +39,11 @@ import {
 } from "#shared/variants/contract.ts";
 import { dispatchNewRequestNotification } from "#automation/notifications/dispatch/events.ts";
 
+/** Asking again in person makes a handed-over request someone's own. */
+function requestOrigin({ origin }: { origin?: "handover" }) {
+  return origin ?? "person";
+}
+
 export class MediaRequestCommands extends MediaCommandBase {
   createRequest(actor: MediaActor, key: string, input: CreateRequest) {
     return this.command(actor, key, { kind: "request", input }, (db) =>
@@ -50,7 +55,11 @@ export class MediaRequestCommands extends MediaCommandBase {
     actor: MediaActor,
     key: string,
     input: Omit<CreateRequest, "requesterUserId">,
-    operator: { subject: string; refreshAccess: () => Promise<void> },
+    operator: {
+      subject: string;
+      refreshAccess: () => Promise<void>;
+      origin?: "handover";
+    },
   ) {
     return this.commandWithProtocol(
       actor,
@@ -67,6 +76,7 @@ export class MediaRequestCommands extends MediaCommandBase {
       (db) =>
         this.requestWork(db, actor, input, {
           operatorSubject: operator.subject,
+          ...(operator.origin === undefined ? {} : { origin: operator.origin }),
         }),
     );
   }
@@ -75,7 +85,11 @@ export class MediaRequestCommands extends MediaCommandBase {
     db: Prisma.TransactionClient,
     actor: MediaActor,
     input: CreateRequest,
-    options: { expected?: ExpectedTarget; operatorSubject?: string } = {},
+    options: {
+      expected?: ExpectedTarget;
+      operatorSubject?: string;
+      origin?: "handover";
+    } = {},
   ) {
     const { expected, operatorSubject } = options;
     await lockCanonicalMedia(db, [input.mediaId]);
@@ -136,6 +150,7 @@ export class MediaRequestCommands extends MediaCommandBase {
         ...requestOptions,
         ...variantUpdate.requestCreate,
         ...interest,
+        origin: requestOrigin(options),
         keepingPolicy,
       },
       update: {
@@ -143,6 +158,7 @@ export class MediaRequestCommands extends MediaCommandBase {
         ...variantUpdate.requestUpdate,
         ...interest,
         ...renewedCompletionFence(previousRequest, interest.interestRenewedAt),
+        origin: requestOrigin(options),
         keepingPolicy,
         interestRevision: { increment: 1 },
         direct: true,

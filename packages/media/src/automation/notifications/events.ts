@@ -1,7 +1,7 @@
 import type { Prisma } from "#generated/prisma/client.ts";
 import { z } from "zod";
 import { defaultIntent, assertDefaultEdition } from "#shared/editions/scope.ts";
-import { effectiveRequestWhere } from "#infrastructure/request-claims.ts";
+import { personalClaimWhere } from "#infrastructure/request-claims.ts";
 import {
   effectivePreference,
   isKindEnabledForPreference,
@@ -77,7 +77,7 @@ export async function queueLifecycleNotifications(
             requests: {
               some: {
                 mediaId: { in: input.items.map((item) => item.mediaId) },
-                ...effectiveRequestWhere,
+                ...personalClaimWhere,
                 edition: "default",
               },
             },
@@ -97,7 +97,7 @@ async function resolveUserItems(
     where: {
       userId,
       mediaId: { in: input.items.map((item) => item.mediaId) },
-      ...effectiveRequestWhere,
+      ...personalClaimWhere,
       edition: "default",
     },
   });

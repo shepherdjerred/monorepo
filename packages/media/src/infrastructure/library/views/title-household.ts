@@ -1,4 +1,5 @@
 import type { Prisma } from "#generated/prisma/client.ts";
+import { arrivingTitles } from "#infrastructure/legacy-handover/arriving.ts";
 import type { VisibleMedia } from "#infrastructure/visibility/access.ts";
 import {
   libraryKeepingView,
@@ -19,7 +20,8 @@ const householdInclude = {
 
 /**
  * What the household makes of one root title: how long it is kept, by the
- * derivation `GET /library` uses for the titles it lists, and who follows it.
+ * derivation `GET /library` uses for the titles it lists, who follows it, and
+ * the old app it is still coming in through.
  * One lookup, whatever the title holds.
  *
  * Keeping follows the title's default target, not the list's membership: a
@@ -32,7 +34,7 @@ const householdInclude = {
  */
 export async function readTitleHousehold(
   tx: Prisma.TransactionClient,
-  root: VisibleMedia & { id: string },
+  root: VisibleMedia & { id: string; tmdbId: number | null },
   reader: {
     actorId: string;
     owner: boolean;
@@ -50,10 +52,13 @@ export async function readTitleHousehold(
     where: { id: root.id },
     include: householdInclude,
   });
+  const arrivingFrom = await arrivingTitles(tx, [root]);
+  const app = arrivingFrom(root);
   const { policy, libraryKeeping } = libraryKeepingView(title, reader);
   return {
     policy,
     libraryKeeping,
+    ...(app === undefined ? {} : { arrivingFrom: app }),
     followers: reader.restricted ? null : titleFollowers(title, reader.actorId),
   };
 }

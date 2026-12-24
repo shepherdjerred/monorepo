@@ -38,6 +38,7 @@ type Asked = {
   name?: string;
   download?: Request["download"];
   importProgress?: Request["importProgress"];
+  arrivingFrom?: Request["arrivingFrom"];
 };
 
 /** One row of `GET /requests`, for the film or series itself or a part. */
@@ -70,6 +71,7 @@ function request(asked: Asked): Request {
       artwork: { posterPath: "/abcdefgh.jpg", backdropPath: null },
       download: asked.download,
       importProgress: asked.importProgress,
+      arrivingFrom: asked.arrivingFrom,
     },
   ]);
   if (row === undefined) throw new Error("No request was built");
@@ -523,6 +525,28 @@ test("a request with no interest of its own is still on the way", () => {
   expect(onTheWay([film], me, []).map((entry) => entry.name)).toEqual([
     "Anora",
   ]);
+});
+
+test("a title an old app is still fetching says so until it is there", () => {
+  const [wanted, here] = (["wanted", "available"] as const).map(
+    (availability) =>
+      onTheWay(
+        [
+          request({
+            root: title("Dune: Part Three"),
+            kind: "movie",
+            availability,
+            arrivingFrom: "Radarr",
+          }),
+        ],
+        me,
+        [],
+      ),
+  );
+  expect(wanted).toMatchObject([
+    { stage: { label: "On its way through Radarr" } },
+  ]);
+  expect(here).toEqual([]);
 });
 
 test("post-download work replaces transfer progress and a blocked upgrade stays visible", () => {

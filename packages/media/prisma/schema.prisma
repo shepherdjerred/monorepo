@@ -412,6 +412,8 @@ model MediaRequest {
   newEpisodesFrom          DateTime?
   includeSpecials          Boolean              @default(false)
   sponsorRequestId         String?
+  /// "person", or "handover" when Media follows a title Sonarr used to follow.
+  origin                   String               @default("person")
   version                  Int                  @default(0)
   createdAt                DateTime             @default(now())
   updatedAt                DateTime             @updatedAt
@@ -422,6 +424,30 @@ model MediaRequest {
   @@unique([id, edition])
   @@unique([id, mediaId, edition])
   @@index([mediaId, active])
+}
+
+/// A title Sonarr or Radarr monitors, or did until it was handed over to Media.
+model LegacyTitle {
+  /// The app and its own number for the title, such as "sonarr:75".
+  id              String    @id
+  kind            MediaKind
+  tmdbId          Int
+  title           String
+  /// arriving, ready, releasing or handed_over
+  state           String
+  reason          String
+  arrivingSince   DateTime  @default(now())
+  handedOverAt    DateTime?
+  followRequestId String?
+  updatedAt       DateTime  @updatedAt
+
+  @@index([kind, tmdbId])
+}
+
+/// A Maintainerr exclusion Media added, so that it can take back only its own.
+model LegacyExclusion {
+  plexRatingKey String   @id
+  createdAt     DateTime @default(now())
 }
 
 model RequestCoverage {

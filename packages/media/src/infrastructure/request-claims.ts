@@ -30,28 +30,46 @@ export function hasFollowingRequestInterest(
   );
 }
 
-/** Root cancellation removes authority immediately, before paginated cleanup. */
-export const effectiveRequestWhere = {
-  edition: "default",
-  active: true,
-  excluded: false,
-  OR: [
-    { direct: true, interestState: "following" },
-    {
-      coverageSources: {
-        some: {
-          edition: "default",
-          active: true,
-          rootRequest: {
+function effectiveWhere(direct: { origin?: "person" }) {
+  return {
+    edition: "default",
+    active: true,
+    excluded: false,
+    OR: [
+      { direct: true, interestState: "following", ...direct },
+      {
+        coverageSources: {
+          some: {
             edition: "default",
             active: true,
-            excluded: false,
-            direct: true,
-            interestState: "following",
+            rootRequest: {
+              edition: "default",
+              active: true,
+              excluded: false,
+              direct: true,
+              interestState: "following",
+              ...direct,
+            },
           },
         },
       },
-    },
+    ],
+  } satisfies Prisma.MediaRequestWhereInput;
+}
+
+/** Root cancellation removes authority immediately, before paginated cleanup. */
+export const effectiveRequestWhere = effectiveWhere({});
+
+/** What someone asked for themselves, so is told about. Not what Media only
+ * follows because Sonarr used to. */
+export const personalClaimWhere = effectiveWhere({ origin: "person" });
+
+/** Every request but those that exist only because a title was handed over. */
+export const personalRequestWhere = {
+  OR: [
+    { direct: true, origin: "person" },
+    { coverageSources: { some: { rootRequest: { origin: "person" } } } },
+    { direct: false, coverageSources: { none: {} } },
   ],
 } satisfies Prisma.MediaRequestWhereInput;
 

@@ -56,6 +56,18 @@ export const MEDIA_SCHEDULES: ScheduleDefinition[] = [
     workflowExecutionTimeout: "30 minutes",
     memo: "Adopt new library files and record deleted ones",
   },
+  {
+    namespace: "prod",
+    id: "media-legacy-handover",
+    workflowType: "handOverLegacyTitlesWorkflow",
+    args: [{}],
+    timing: { kind: "interval", every: "15 minutes" },
+    taskQueue: TASK_QUEUES.WORKFLOWS,
+    overlap: ScheduleOverlapPolicy.SKIP,
+    catchupWindow: "5 minutes",
+    workflowExecutionTimeout: "14 minutes",
+    memo: "Move titles from Sonarr and Radarr to Media once they have arrived",
+  },
   ...cadences.map((entry): ScheduleDefinition => ({
     namespace: "prod",
     id: `media-${entry.kind}`,

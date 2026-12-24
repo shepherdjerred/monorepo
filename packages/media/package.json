@@ -8,6 +8,7 @@
     "./testing/provider-feed": "./src/testing/provider-feed.ts",
     "./contract": "./src/shared/contract.ts",
     "./capacity": "./src/shared/capacity/contract.ts",
+    "./legacy-handover": "./src/shared/legacy-handover/contract.ts",
     "./library-scan": "./src/shared/library-scan/contract.ts",
     "./plex-events": "./src/shared/plex-events/contract.ts",
     "./playback": "./src/shared/household/playback.ts",
@@ -22,6 +23,7 @@
     "./domain/*": "./src/domain/*.ts"
   },
   "imports": {
+    "#architecture": "./architecture.config.ts",
     "#generated/*": "./generated/*",
     "#e2e/*": "./e2e/*",
     "#*": "./src/*"

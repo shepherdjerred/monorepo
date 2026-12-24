@@ -44,6 +44,8 @@ export function createMediaActivityWorkers(
     mail: ISecret;
     plex: { serviceName: string; tokenSecret: ISecret };
     qbittorrent: ISecret;
+    /** Until Sonarr and Radarr are retired. */
+    legacyApps: { sonarr: ISecret; radarr: ISecret };
     claims: MediaApplicationClaims;
   },
 ) {
@@ -108,6 +110,23 @@ export function createMediaActivityWorkers(
         secret: props.qbittorrent,
         key: "password",
       }),
+      SONARR_URL: EnvValue.fromValue(
+        "http://media-sonarr-service.media.svc.cluster.local:8989",
+      ),
+      SONARR_API_KEY: EnvValue.fromSecretValue({
+        secret: props.legacyApps.sonarr,
+        key: "SONARR_API_KEY",
+      }),
+      RADARR_URL: EnvValue.fromValue(
+        "http://media-radarr-service.media.svc.cluster.local:7878",
+      ),
+      RADARR_API_KEY: EnvValue.fromSecretValue({
+        secret: props.legacyApps.radarr,
+        key: "RADARR_API_KEY",
+      }),
+      MAINTAINERR_URL: EnvValue.fromValue(
+        "http://media-maintainerr-service.media.svc.cluster.local:6246",
+      ),
       PUBLIC_ORIGIN: EnvValue.fromValue(MEDIA_PUBLIC_ORIGIN),
       QBITTORRENT_DOWNLOAD_ROOT: EnvValue.fromValue("/downloads"),
       ...llmGatewayEnvVars(props.bootstrap, "media-network"),

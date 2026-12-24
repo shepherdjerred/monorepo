@@ -1131,6 +1131,14 @@
         "count": 1
       }
     ],
+    "media-legacy-handover-enabled": [
+      {
+        "package": "@shepherdjerred/media",
+        "file": "packages/media/src/infrastructure/config.ts",
+        "kind": "config-flag-name",
+        "count": 1
+      }
+    ],
     "media-permitted-movie-section-id": [
       {
         "package": "@shepherdjerred/media",
@@ -3149,7 +3157,6 @@
     ]
   },
   "unreferenced": [
-    "media-legacy-handover-enabled",
     "the-storm-rwf-bomb-effects-enabled",
     "the-storm-rwf-candidate-visits-enabled",
     "the-storm-rwf-carry-over-enabled",

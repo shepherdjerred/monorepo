@@ -120,16 +120,8 @@ import type { PollWorkflowFailuresResult } from "#activities/maintenance/workflo
 import type { AgentTaskInput } from "#shared/agent/agent-task.ts";
 import * as discordArchive from "./discord-archive/discord-archive.ts";
 import * as discordArchivePublishStats from "./discord-archive/discord-archive-publish-stats.ts";
-import { runGlitterContextRefresh as _runGlitterContextRefresh } from "./glitter/glitter-context-refresh.ts";
-import type {
-  GlitterContextRefreshInput,
-  GlitterContextRefreshResult,
-} from "#activities/glitter/context/refresh/glitter-context-refresh.ts";
-import { runGlitterContextAudit as _runGlitterContextAudit } from "./glitter/glitter-context-audit.ts";
-import type {
-  GlitterContextAuditInput,
-  GlitterContextAuditResult,
-} from "#activities/glitter/context/audit/glitter-context-audit-schema.ts";
+import * as glitterRefresh from "./glitter/glitter-context-refresh.ts";
+import * as glitterAudit from "./glitter/glitter-context-audit.ts";
 import { runMainVulnScanWorkflow as runMainVulnScanWorkflowImplementation } from "./ci/main-vuln-scan.ts";
 import * as linkRotScan from "./link-rot-scan.ts";
 import { runScheduleRehearsalWorkflow as runScheduleRehearsalWorkflowImplementation } from "./schedule-rehearsal.ts";
@@ -339,17 +331,8 @@ export const {
 export const runDiscordArchivePublishStats =
   discordArchivePublishStats.runDiscordArchivePublishStats;
 
-export async function runGlitterContextRefresh(
-  input: GlitterContextRefreshInput = {},
-): Promise<GlitterContextRefreshResult> {
-  return _runGlitterContextRefresh(input);
-}
-
-export async function runGlitterContextAudit(
-  input: GlitterContextAuditInput = {},
-): Promise<GlitterContextAuditResult> {
-  return _runGlitterContextAudit(input);
-}
+export const runGlitterContextRefresh = glitterRefresh.runGlitterContextRefresh;
+export const runGlitterContextAudit = glitterAudit.runGlitterContextAudit;
 
 export const {
   runLlmBilledCostReconciliation,
@@ -427,5 +410,6 @@ export const {
   observeMediaCapacityWorkflow,
   collectMediaLibraryDiskFilesWorkflow,
   scanMediaLibraryWorkflow,
+  handOverLegacyTitlesWorkflow,
   observePlexEventHintWorkflow,
 } = { ...infraWorkflows, ...streambot, ...mediaWorkflows };
