@@ -38,8 +38,6 @@ COPY --parents \
   packages/unix-socket-daemon \
   packages/config \
   packages/feature-flags \
-  packages/flags \
-  packages/llm-models \
   ./
 WORKDIR /app/packages/browser
 ARG VERSION=dev
