@@ -7,9 +7,15 @@ import {
 } from "@temporalio/activity";
 import type { ActivityInterceptorsFactory } from "@temporalio/worker";
 import {
+  activityFailureFingerprint,
   classifyActivityFailure,
   sanitizeActivityFailureTags,
 } from "./activity-reports/failure-tags.ts";
+import {
+  ACTIVITY_CAUSE_CONTEXT,
+  recordedSafeCause,
+  type SafeCause,
+} from "./activity-reports/safe-cause.ts";
 import { HA_ENTITY_NOT_FOUND_ERROR_TYPE } from "#shared/infra/ha-errors.ts";
 
 const UNBOUNDED_RETRY_REPORT_ATTEMPT = 3;
@@ -21,6 +27,8 @@ const activityCapture = new AsyncLocalStorage<Set<unknown>>();
 type ReportActivityError = (
   message: string,
   tags: Record<string, string>,
+  /** Code locations of an error a sanitizing wrapper replaced. */
+  stack?: readonly string[],
 ) => void;
 
 function isExpectedHandledFailure(error: unknown): boolean {
@@ -89,6 +97,23 @@ export function createActivityErrorInterceptor(
   });
 }
 
+function failureTags(
+  info: { attempt: number; runId?: string | undefined },
+  error: unknown,
+  cause: SafeCause | undefined,
+): Record<string, string> {
+  const reason = cause?.reason ?? "unknown";
+  return sanitizeActivityFailureTags({
+    runId: info.runId,
+    attempt: String(info.attempt),
+    // A wrapper's failure can still add that it is non-retryable.
+    reason: reason === "unknown" ? classifyActivityFailure(error) : reason,
+    failureType: error instanceof ApplicationFailure ? error.type : undefined,
+    errorClass: cause?.errorClass,
+    errorCode: cause?.errorCode,
+  });
+}
+
 export async function reportActivityFailure(
   info: {
     attempt: number;
@@ -111,13 +136,11 @@ export async function reportActivityFailure(
         !(error instanceof CompleteAsyncError)
       ) {
         try {
+          const cause = recordedSafeCause(error);
           report(
             `Temporal activity failed: ${info.activityType}`,
-            sanitizeActivityFailureTags({
-              runId: info.runId,
-              attempt: String(info.attempt),
-              reason: classifyActivityFailure(error),
-            }),
+            failureTags(info, error, cause),
+            ...(cause === undefined ? [] : [cause.stack]),
           );
         } catch {
           /* Preserve the Activity failure. */
@@ -129,7 +152,17 @@ export async function reportActivityFailure(
 }
 
 export const activityErrorInterceptor = createActivityErrorInterceptor(
-  (message, tags) => {
-    Sentry.captureMessage(message, { level: "error", tags });
+  (message, tags, stack = []) => {
+    // The stack is a context, not an exception: Errors would group by its
+    // frames, and any refactor would then open new issues.
+    const fingerprint = activityFailureFingerprint(tags);
+    Sentry.captureMessage(message, {
+      level: "error",
+      tags,
+      ...(fingerprint === undefined ? {} : { fingerprint }),
+      ...(stack.length === 0
+        ? {}
+        : { contexts: { [ACTIVITY_CAUSE_CONTEXT]: { stack: [...stack] } } }),
+    });
   },
 );

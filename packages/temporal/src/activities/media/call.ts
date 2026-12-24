@@ -2,6 +2,7 @@ import { ApplicationFailure, Context } from "@temporalio/activity";
 import { CancelledFailure } from "@temporalio/common";
 import { IntegrationError } from "@shepherdjerred/media/integrations/http";
 import { z } from "zod";
+import { withSafeCause } from "./failure-cause.ts";
 
 /** Keep generic Media failures free of provider URLs, queries and credentials. */
 export async function mediaCall<T>(
@@ -15,11 +16,15 @@ export async function mediaCall<T>(
     return result;
   } catch (error) {
     if (error instanceof CancelledFailure) throw error;
-    if (operation === "refresh_catalog") throw catalogFailure(error);
-    throw ApplicationFailure.create({
-      message: "Media Activity failed; inspect sanitized operation status",
-      type: "MediaActivityFailure",
-    });
+    const failure =
+      operation === "refresh_catalog"
+        ? catalogFailure(error)
+        : ApplicationFailure.create({
+            message:
+              "Media Activity failed; inspect sanitized operation status",
+            type: "MediaActivityFailure",
+          });
+    throw withSafeCause(failure, error);
   }
 }
 

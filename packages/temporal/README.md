@@ -1,5 +1,20 @@
 # @shepherdjerred/temporal
 
+### Activity failure reports
+
+Every production worker Deployment sets `BUGSINK_DSN` and opens egress to
+Errors ingest; the homelab fleet policy test fails when a rendered worker does
+not. A production worker without a DSN still starts and logs an error.
+
+The Activity interceptor reports once per exhausted Activity: on the last
+attempt, on attempt 3 when attempts are unlimited, or at once for a
+non-retryable failure. Cancellations, including those from a worker shutdown,
+and time-outs the server records are not reported. Errors groups a report by
+Activity, `ApplicationFailure.type` and, for a media wrapper, the class or code
+of the error it replaced. Media wrappers log that class, code and the stack's
+code locations on every attempt (`Media Activity attempt failed`). Messages are
+never logged or reported there, because they can hold URLs, tokens and titles.
+
 ### Workflow task failures
 
 Workflow code runs in Temporal's deterministic sandbox. Worker activity

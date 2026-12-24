@@ -17,6 +17,7 @@ export const REPORTING_WORKER_COMPONENTS: readonly string[] = [
   "agent-worker",
   "promotion-worker",
   "renovate-proposal-worker",
+  "merge-worker",
 ];
 
 /**

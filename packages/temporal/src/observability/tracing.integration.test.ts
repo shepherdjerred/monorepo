@@ -42,7 +42,7 @@ describe("OTLP tracing integration", () => {
     Bun.env["LOKI_OTLP_ENDPOINT"] =
       `http://localhost:${server.url.port}/v1/logs`;
     Bun.env["TELEMETRY_SERVICE_NAME"] = "temporal-worker-test";
-    // Mirror worker.ts initializeBugsink — the unreachable DSN means nothing actually
+    // Mirror initializeErrorReporting — the unreachable DSN means nothing actually
     // ships to Bugsink. The point is that enableOpenTelemetrySetup: false keeps
     // The Sentry SDK from claiming the OTel globals before initializeTracing() runs.
     Sentry.init({

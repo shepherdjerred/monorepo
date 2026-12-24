@@ -1,9 +1,6 @@
 import { Client, Connection } from "@temporalio/client";
 import { z } from "zod/v4";
 import * as Sentry from "@sentry/bun";
-import { sanitizeWorkerError } from "#observability/sanitize-error.ts";
-import { bugsinkServerOptions } from "@shepherdjerred/bugsink-config/server";
-import { sanitizeHttpCredentialBreadcrumb } from "./observability/http-credentials.ts";
 import { DefaultLogger, NativeConnection, Runtime } from "@temporalio/worker";
 import type { Worker } from "@temporalio/worker";
 import { registerSchedules } from "./schedules/register-schedules.ts";
@@ -13,6 +10,7 @@ import {
   type EventBridgeHandle,
 } from "./event-bridge/index.ts";
 import { startEventBridgeSupervisor } from "./event-bridge/supervisor.ts";
+import { initializeErrorReporting } from "./observability/error-reporting/initialize.ts";
 import { initializeTracing, shutdownTracing } from "./observability/tracing.ts";
 import {
   startMetricsServer,
@@ -126,32 +124,6 @@ function installRuntime(role: WorkerRole, bootstrap: TemporalBootstrap): void {
   });
 
   jsonLog("info", "Temporal runtime metrics enabled", { metricsAddress });
-}
-
-function initializeBugsink(): void {
-  const dsn = Bun.env["BUGSINK_DSN"];
-  if (dsn === undefined || dsn === "") {
-    return;
-  }
-
-  Sentry.init({
-    ...bugsinkServerOptions({
-      dsn,
-      environment: Bun.env["ENVIRONMENT"] ?? "production",
-      release: Bun.env["VERSION"],
-    }),
-    beforeBreadcrumb: sanitizeHttpCredentialBreadcrumb,
-    // Worker code reports explicit failures; avoid automatic duplicate capture.
-    defaultIntegrations: false,
-    beforeSend: sanitizeWorkerError,
-    // The Sentry SDK would otherwise call setGlobalTracerProvider/Propagator/ContextManager
-    // before initializeTracing() runs, which makes our NodeSDK.start() collide
-    // with the duplicate-registration check and silently fall back to a no-op
-    // tracer — no spans reach Tempo. The Sentry SDK stays for errors via captureException;
-    // performance traces go to Tempo only.
-    enableOpenTelemetrySetup: false,
-  });
-  jsonLog("info", "Bugsink initialized");
 }
 
 async function initializeTemporalTracing(
@@ -300,7 +272,7 @@ async function startRoleServices(options: StartRoleServicesOptions): Promise<{
 // can leave ENVIRONMENT/GIT_SHA unset or "unknown"; fall back to local defaults
 // because Kubernetes deployments always set both explicitly.
 async function main(): Promise<void> {
-  initializeBugsink();
+  initializeErrorReporting();
   const role = parseWorkerRole(Bun.env["TEMPORAL_WORKER_ROLE"]);
   const removed = await cleanupOrphanedBotCloneTempDirs();
   if (removed.length > 0) {

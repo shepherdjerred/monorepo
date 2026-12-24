@@ -21,6 +21,7 @@ import {
 } from "@shepherdjerred/homelab/cdk8s/src/misc/nodes.ts";
 import { FirstPartyWorker } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/worker.ts";
 import { temporalFeatureFlagEnvironment } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/feature-flags.ts";
+import { temporalErrorReportingEnvironment } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/workers/error-reporting.ts";
 import { WOODPECKER_CI_NAMESPACE } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/ci/woodpecker-credentials.ts";
 import { CI_MAINTENANCE_LOCAL_QUEUE } from "@shepherdjerred/homelab/cdk8s/src/resources/kueue-config.ts";
 import { createMaintenanceWorkerMetricsAndNetworkPolicy } from "@shepherdjerred/homelab/cdk8s/src/resources/woodpecker/maintenance-worker-network.ts";
@@ -146,6 +147,18 @@ function createKometaSecrets(chart: Chart): {
       chart,
       "temporal-maintenance-kometa-credentials-secret",
       credentialsItem.name,
+    ),
+  };
+}
+
+/** Where Kometa reads the mounted credentials. */
+function kometaSecretFileEnvironment() {
+  return {
+    KOMETA_PLEXTOKEN_FILE: EnvValue.fromValue(
+      "/run/secrets/kometa-plex/plex-token",
+    ),
+    KOMETA_TMDBAPIKEY_FILE: EnvValue.fromValue(
+      "/run/secrets/kometa-tmdb/tmdb-api-key",
     ),
   };
 }
@@ -363,13 +376,9 @@ export function createWoodpeckerMaintenanceWorker(chart: Chart): void {
           TEMPORAL_WORKER_ROLE: EnvValue.fromValue("maintenance"),
           ENVIRONMENT: EnvValue.fromValue("production"),
           ...telemetryEnv({ serviceName: WORKER_NAME }),
+          ...temporalErrorReportingEnvironment(),
           HOME: EnvValue.fromValue("/tmp"),
-          KOMETA_PLEXTOKEN_FILE: EnvValue.fromValue(
-            "/run/secrets/kometa-plex/plex-token",
-          ),
-          KOMETA_TMDBAPIKEY_FILE: EnvValue.fromValue(
-            "/run/secrets/kometa-tmdb/tmdb-api-key",
-          ),
+          ...kometaSecretFileEnvironment(),
           TURBO_CACHE_TOKEN_FILE: EnvValue.fromValue(
             "/run/secrets/turbo-cache/token",
           ),

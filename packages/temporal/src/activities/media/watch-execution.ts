@@ -1,6 +1,7 @@
 import { ApplicationFailure, Context } from "@temporalio/activity";
 import { CancelledFailure } from "@temporalio/common";
 import type { PlexExecution } from "@shepherdjerred/media/plex-events";
+import { withSafeCause } from "./failure-cause.ts";
 
 /** Invoked inside each observation, never captured by the cached runtime. */
 export function watchExecution(context = Context.current()): PlexExecution {
@@ -25,10 +26,13 @@ export async function watchCall<T>(work: () => Promise<T>): Promise<T> {
   } catch (error) {
     if (error instanceof CancelledFailure)
       throw new CancelledFailure("Watch observation cancelled");
-    throw ApplicationFailure.create({
-      message: "Watch observation failed",
-      type: "WatchObservationFailure",
-    });
+    throw withSafeCause(
+      ApplicationFailure.create({
+        message: "Watch observation failed",
+        type: "WatchObservationFailure",
+      }),
+      error,
+    );
   }
 }
 
@@ -44,9 +48,12 @@ export async function mediaNetworkCall<T>(
   } catch (error) {
     if (error instanceof CancelledFailure)
       throw new CancelledFailure("Media Activity cancelled");
-    throw ApplicationFailure.create({
-      message: "Media Activity failed; inspect protected operation status",
-      type: "MediaNetworkActivityFailure",
-    });
+    throw withSafeCause(
+      ApplicationFailure.create({
+        message: "Media Activity failed; inspect protected operation status",
+        type: "MediaNetworkActivityFailure",
+      }),
+      error,
+    );
   }
 }

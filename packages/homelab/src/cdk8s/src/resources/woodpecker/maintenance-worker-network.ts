@@ -3,6 +3,7 @@ import { Pods, Service } from "cdk8s-plus-31";
 import { KubeNetworkPolicy } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
 import {
   dnsEgressRule,
+  errorsEgress,
   flagsEgress,
   nsPeer,
   prometheusIngressRule,
@@ -82,6 +83,7 @@ export function createMaintenanceWorkerMetricsAndNetworkPolicy(
         },
         flagsEgress(),
         ...temporalTelemetryEgressRules(),
+        errorsEgress(),
         // `/v8/clean` on `ci-cache` (TURBO_CACHE_CLEAN_URL).
         { to: [nsPeer("ci-cache")], ports: [tcp(7380)] },
         // Kometa's Plex API (KOMETA_CONFIG).
