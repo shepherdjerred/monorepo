@@ -1,6 +1,10 @@
 import { chmod, mkdtemp, realpath, rm, stat } from "node:fs/promises";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import {
+  GATEWAY_WORKLOADS,
+  gatewayKeyVariable,
+} from "@shepherdjerred/llm-policy/workloads";
 import { OPENAI_WORKLOAD_CREDENTIALS } from "#shared/agent/openai-workload-credentials.ts";
 
 const queryMock = vi.hoisted(() => vi.fn());
@@ -94,6 +98,7 @@ function input(resumeWorkspacePath: string | null = "/work/session") {
       GOOGLE_GENERATIVE_AI_API_KEY: "must-not-forward",
       GROQ_API_KEY: "must-not-forward",
       LLM_GATEWAY_API_KEY: "must-not-forward",
+      LLM_GATEWAY_API_KEY_TEMPORAL_DEPS_SUMMARY: "must-not-forward-workload",
       OPENAI_API_KEY: "must-not-forward",
       OPENAI_API_KEY_SCOUT_SEASON_REFRESH: "must-not-forward-scoped",
       XAI_API_KEY: "must-not-forward",
@@ -287,6 +292,10 @@ describe("runClaudeAgentTurn resume and workspace handling", () => {
                 { name: "GOOGLE_GENERATIVE_AI_API_KEY", mode: "deny" },
                 { name: "GROQ_API_KEY", mode: "deny" },
                 { name: "LLM_GATEWAY_API_KEY", mode: "deny" },
+                ...GATEWAY_WORKLOADS.map((workload) => ({
+                  name: gatewayKeyVariable(workload),
+                  mode: "deny",
+                })),
                 { name: "OPENAI_API_KEY", mode: "deny" },
                 ...Object.values(OPENAI_WORKLOAD_CREDENTIALS).map((name) => ({
                   name,

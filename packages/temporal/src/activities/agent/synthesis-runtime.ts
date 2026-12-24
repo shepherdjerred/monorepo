@@ -10,6 +10,7 @@ import {
 import { register } from "#observability/metrics.ts";
 import { recordAiProviderBudgetDeferred } from "#observability/metrics-ai-budget.ts";
 import {
+  GATEWAY_WORKLOAD_OF,
   openAiWorkloadKey,
   type OpenAiWorkload,
 } from "#shared/agent/openai-workload-credentials.ts";
@@ -23,10 +24,19 @@ type RequestGuard = <T>(request: () => Promise<T>) => Promise<T>;
 const runtimes = new Map<OpenAiWorkload, Runtime>();
 
 export function temporalLlmCredentials(workload: OpenAiWorkload) {
-  return providerCredentialsFromEnv({
-    ...Bun.env,
-    OPENAI_API_KEY: openAiWorkloadKey(workload),
-  });
+  return providerCredentialsFromEnv(
+    {
+      ...Bun.env,
+      OPENAI_API_KEY: openAiWorkloadKey(workload),
+    },
+    { workload: GATEWAY_WORKLOAD_OF[workload] },
+  );
+}
+
+/** Whether the workload can reach OpenAI, through the gateway or directly. */
+export function canCallOpenAi(workload: OpenAiWorkload): boolean {
+  const { gateway, openai } = temporalLlmCredentials(workload);
+  return gateway !== undefined || openai !== undefined;
 }
 
 export function temporalLlmRuntime(

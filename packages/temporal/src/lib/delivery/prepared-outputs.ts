@@ -220,6 +220,7 @@ async function git(cwd: string, args: readonly string[]) {
     cwd,
     stdout: "pipe",
     stderr: "inherit",
+    env: Bun.env,
     windowsHide: true,
   });
   const [stdout, exitCode] = await Promise.all([

@@ -1,3 +1,4 @@
+import { llmChildEnvironment } from "#activities/agent/llm-child-environment.ts";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { Context } from "@temporalio/activity";
@@ -118,6 +119,7 @@ export const scoutTipRefreshActivities = {
         ],
         {
           cwd: `${repoDir}/${DATA_ROOT}`,
+          env: llmChildEnvironment("temporal-scout-tips-batch"),
           signal: cancellationSignal,
         },
       );

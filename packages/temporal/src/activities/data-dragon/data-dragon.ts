@@ -18,7 +18,6 @@ import {
   logAutoMergeFailure,
 } from "./data-dragon-results.ts";
 import {
-  botCloneCacheDir,
   disarmGitHooks,
   installScoutWorkspace,
 } from "#activities/bot-clone.ts";
@@ -43,6 +42,7 @@ import {
   pushOwnedGeneratedCommit,
 } from "#activities/scout/scout-season-refresh-git.ts";
 import { runCommand } from "./data-dragon-shell.ts";
+import { runDataDragonUpdater } from "./data-dragon-updater.ts";
 import { cloneMainForGeneratedRefresh } from "#activities/scout/generated-refresh.ts";
 import {
   branchName,
@@ -57,8 +57,6 @@ const DATA_DRAGON_VERSION_URL =
   "https://raw.githubusercontent.com/shepherdjerred/monorepo/main/packages/scout-for-lol/packages/data/src/data-dragon/assets/version.json";
 const DATA_DRAGON_VERSIONS_URL =
   "https://ddragon.leagueoflegends.com/api/versions.json";
-const SCOUT_ROOT = "packages/scout-for-lol";
-const DATA_PACKAGE_ROOT = `${SCOUT_ROOT}/packages/data`;
 
 const VersionFile = z.object({
   version: z.string().min(1),
@@ -309,28 +307,7 @@ export const dataDragonActivities = {
       // snapshot-refresh `bun run test` dies with `Cannot find module
       // '@shepherdjerred/llm-models'`.
       await installScoutWorkspace(repoDir);
-      await runCommand(
-        ["bun", "run", "update-data-dragon", input.latestVersion],
-        {
-          cwd: `${repoDir}/${DATA_PACKAGE_ROOT}`,
-          // The updater's snapshot-regeneration step runs `bun run test`, which
-          // loads scout's `configuration.ts` whose `env-var` validator only
-          // accepts ENVIRONMENT ∈ {dev, beta, prod}. The Temporal worker pod
-          // runs with ENVIRONMENT=production and the subprocess inherits it,
-          // failing validation. Clear it at the subprocess boundary so Scout
-          // falls back to its own default instead of inheriting pod config.
-          //
-          // BUN_INSTALL_CACHE_DIR pins ANY bun subprocess this updater spawns
-          // to the per-clone cache rather than the pod-wide shared one. Its
-          // original target (a second root `bun install --force` inside
-          // update-data-dragon.ts) is gone, but the isolation should not depend
-          // on the updater never installing again.
-          env: {
-            ENVIRONMENT: undefined,
-            BUN_INSTALL_CACHE_DIR: botCloneCacheDir(repoDir),
-          },
-        },
-      );
+      await runDataDragonUpdater(repoDir, input.latestVersion);
       let changes = await changedFiles(repoDir);
       const files = changes.map((change) => change.path);
       const durationSeconds = (Date.now() - start) / 1000;

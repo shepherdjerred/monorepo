@@ -77,6 +77,7 @@ export const defaultWorkdirDeps: WorkdirDeps = {
       stdin: "ignore",
       stdout: "pipe",
       stderr: "pipe",
+      env: Bun.env,
       windowsHide: true,
     });
     const exitCode = await proc.exited;
@@ -95,6 +96,7 @@ export const defaultWorkdirDeps: WorkdirDeps = {
       stdin: "ignore",
       stdout: "pipe",
       stderr: "pipe",
+      env: Bun.env,
       windowsHide: true,
     });
     const exitCode = await proc.exited;
@@ -141,6 +143,7 @@ async function writeGitAskpass(scriptPath: string): Promise<void> {
     stdin: "ignore",
     stdout: "pipe",
     stderr: "pipe",
+    env: Bun.env,
     windowsHide: true,
   });
   const exitCode = await chmod.exited;
@@ -249,6 +252,7 @@ async function cloneViaGitAskpass(params: CloneParams): Promise<void> {
     stdout: "pipe",
     stderr: "pipe",
     cwd: params.dest,
+    env: Bun.env,
     windowsHide: true,
   });
   const checkoutExit = await checkout.exited;

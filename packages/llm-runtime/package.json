@@ -9,10 +9,13 @@
   "exports": {
     ".": "./src/index.ts",
     "./usage": "./src/usage.ts",
-    "./batch": "./src/batch.ts"
+    "./batch": "./src/batch.ts",
+    "./gateway-denial": "./src/gateway-denial.ts",
+    "./gateway-workloads": "./src/gateway-workloads.ts",
+    "./take-workload-keys": "./src/take-workload-keys.ts"
   },
   "scripts": {
-    "build": "bun --no-install build src/index.ts --outdir dist --target bun --external ai --external zod --external prom-client --external '@ai-sdk/*' --external '@opentelemetry/api' --external '@shepherdjerred/llm-models' --external '@shepherdjerred/llm-observability' --external '@shepherdjerred/llm-observability/*'",
+    "build": "bun --no-install build src/index.ts --outdir dist --target bun --external ai --external zod --external prom-client --external '@ai-sdk/*' --external '@opentelemetry/api' --external '@shepherdjerred/llm-models' --external '@shepherdjerred/llm-observability' --external '@shepherdjerred/llm-policy/*' --external '@shepherdjerred/llm-observability/*'",
     "typecheck": "bun --no-install run tsrs --noEmit",
     "lint": "oxlint-run .",
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run test",
@@ -25,6 +28,7 @@
     "@opentelemetry/api": "^1.9.1",
     "@shepherdjerred/llm-models": "workspace:*",
     "@shepherdjerred/llm-observability": "workspace:*",
+    "@shepherdjerred/llm-policy": "workspace:*",
     "ai": "7.0.183",
     "prom-client": "^15.1.3",
     "zod": "^4.4.3"

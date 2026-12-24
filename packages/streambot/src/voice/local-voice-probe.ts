@@ -46,9 +46,9 @@ export function startMacMicrophoneCapture(options: {
   const subprocess =
     options.spawn?.(command) ??
     Bun.spawn(command, {
-      stdin: "ignore",
       stdout: "pipe",
       stderr: "pipe",
+      env: Bun.env,
       windowsHide: true,
     });
   const stopState = { requested: false };

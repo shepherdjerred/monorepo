@@ -6,7 +6,6 @@ import { createTemporalLlmRuntime } from "#activities/agent/synthesis-runtime.ts
 import { createRenovateStore } from "#activities/renovate/store.ts";
 import { createGitHubAppInstallationToken } from "#lib/github-app-token.ts";
 import { createStructuredLogger } from "#observability/logging.ts";
-import { openAiWorkloadKey } from "#shared/agent/openai-workload-credentials.ts";
 import type { ChangelogEvidence } from "./evidence/changelog-result.ts";
 import {
   CHANGELOG_CONCURRENCY,
@@ -41,6 +40,7 @@ import { fetchMainRepoManifests, type MainRepoManifests } from "./repo-pins.ts";
 import {
   buildEnrichedCacheItem,
   effectiveReason,
+  isWebResearchEnabled,
   pendingSummary,
   runWebResearchJob,
   selectResearchJobs,
@@ -155,12 +155,6 @@ function reusableItem(
 
 function wasAttempted(item: CachedEnrichment | undefined): number {
   return Number(item !== undefined && item.summary.state !== "pending");
-}
-
-function isWebResearchEnabled(deps: RenovateDeltaDependencies): boolean {
-  if (deps.enableWebResearch !== undefined) return deps.enableWebResearch;
-  if (deps.researchLlm !== undefined) return true;
-  return openAiWorkloadKey("renovate-enrichment") !== undefined;
 }
 
 type FetchEvidence = (

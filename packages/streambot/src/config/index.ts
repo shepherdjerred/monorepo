@@ -118,7 +118,8 @@ export function loadConfig(env: EnvLookup = Bun.env): Config {
         "VOICE_ASSISTANT_ENABLED",
         env["VOICE_ASSISTANT_ENABLED"],
       ),
-      gateway: providerCredentialsFromEnv(env).gateway,
+      gateway: providerCredentialsFromEnv(env, { workload: "streambot-voice" })
+        .gateway,
       openAiApiKey: str(env["OPENAI_API_KEY"]),
       assetsDir: str(env["VOICE_ASSETS_DIR"]),
       runtime: env["VOICE_KWS_RUNTIME"],

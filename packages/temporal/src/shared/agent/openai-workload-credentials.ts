@@ -1,3 +1,5 @@
+import type { GatewayWorkload } from "@shepherdjerred/llm-policy/workloads";
+
 export const OPENAI_WORKLOAD_CREDENTIALS = {
   "agent-task": "OPENAI_API_KEY_AGENT_TASK",
   "deps-summary": "OPENAI_API_KEY_DEPS_SUMMARY",
@@ -14,6 +16,22 @@ export const OPENAI_WORKLOAD_CREDENTIALS = {
 } as const;
 
 export type OpenAiWorkload = keyof typeof OPENAI_WORKLOAD_CREDENTIALS;
+
+/** The llm-policy key that each job uses once it has moved off the shared one. */
+export const GATEWAY_WORKLOAD_OF = {
+  "agent-task": "temporal-agent-task",
+  "deps-summary": "temporal-deps-summary",
+  "glitter-context": "temporal-glitter-context",
+  "homelab-audit": "temporal-homelab-audit",
+  "link-rot-remediation": "temporal-vuln-link-remediation",
+  "main-vuln-remediation": "temporal-vuln-link-remediation",
+  "reddit-outreach": "temporal-reddit-outreach",
+  "renovate-enrichment": "temporal-renovate-enrichment",
+  "renovate-proposal": "temporal-renovate-proposal",
+  "scout-queue-windows": "temporal-scout-queue-windows",
+  "scout-season-refresh": "temporal-scout-season-refresh",
+  "storm-promotion": "temporal-storm-promotion",
+} as const satisfies Record<OpenAiWorkload, GatewayWorkload>;
 
 type CredentialEnvironment = Readonly<Record<string, string | undefined>>;
 

@@ -124,10 +124,6 @@
       "clones": 7,
       "tokens": 1190
     },
-    "packages/temporal/src/shared/infra/kubectl-exec.ts|packages/toolkit/src/lib/screenshot/dev-server.ts": {
-      "clones": 1,
-      "tokens": 72
-    },
     "packages/temporal/src/workflows/ci/fixtures/ci-maintenance-before-bounded-stalls.ts|packages/temporal/src/workflows/ci/fixtures/ci-maintenance-before-inspection-tracking.ts": {
       "clones": 3,
       "tokens": 453

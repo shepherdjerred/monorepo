@@ -725,7 +725,7 @@ describe("git-backup LFS enforcement and offline restoration", () => {
         "-C",
         path.join(offlineCloneDir, ".git"),
       ],
-      { windowsHide: true },
+      { env: Bun.env, windowsHide: true },
     );
     expect(tarProc.exitCode).toBe(0);
 

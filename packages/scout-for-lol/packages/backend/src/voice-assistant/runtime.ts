@@ -4,10 +4,8 @@ import {
   type LocalVoiceModels,
   type SpokenFeedbackClips,
 } from "@shepherdjerred/voice-assistant";
-import {
-  type GatewayCredentials,
-  providerCredentialsFromEnv,
-} from "@shepherdjerred/llm-runtime";
+import type { GatewayCredentials } from "@shepherdjerred/llm-runtime";
+import { scoutCredentials } from "#src/configuration/inference.ts";
 import configuration, {
   type VoiceAssistantConfig,
 } from "#src/configuration.ts";
@@ -48,8 +46,10 @@ let inFlight: Promise<VoiceRuntimeStatus> | null = null;
  */
 export async function resolveVoiceCredential(
   config: VoiceAssistantConfig,
-  gateway: GatewayCredentials | undefined = providerCredentialsFromEnv()
-    .gateway,
+  gateway: GatewayCredentials | undefined = scoutCredentials(
+    configuration.environment,
+    "voice",
+  ).gateway,
 ): Promise<VoiceCredential | undefined> {
   if (gateway !== undefined) {
     const caller = gateway.caller?.trim();

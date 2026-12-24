@@ -52,26 +52,26 @@ bun run src/index.ts --apply --interactive
 
 General:
 
-| Flag                       | Description                                          |
-| -------------------------- | ---------------------------------------------------- |
-| `--apply`                  | Apply changes to Monarch Money (default: dry run)    |
-| `--interactive`            | Approve each change individually                     |
-| `--since <YYYY-MM-DD>`     | Start of the window (default: 365 days ago)          |
-| `--until <YYYY-MM-DD>`     | End of the window (default: today)                   |
-| `--notes-only`             | Write enrichment notes only; no model, no categories |
-| `--derived-only`           | Apply only what vendors derived from documents       |
-| `--limit <n>`              | Limit transactions to process                        |
-| `--batch-size <n>`         | Batch size for LLM calls (default: 25)               |
-| `--model <id>`             | Stable catalog model ID (default: `gpt-6-luna`)      |
-| `--sample <n>`             | Sample N merchant groups for testing                 |
-| `--verbose`                | Enable debug logging                                 |
-| `--output <path>`          | Save proposed changes to JSON                        |
-| `--checkpoint-file <path>` | Override Tier 2 recovery checkpoint path             |
-| `--force-fetch`            | Re-fetch transactions even if cached                 |
-| `--skip-research`          | Disable provider web search for merchants            |
-| `--rebuild-kb`             | Rebuild the merchant knowledge base from scratch     |
-| `--skip-enrich`            | Skip the enrichment pipeline                         |
-| `--suggest`                | Print verification suggestions (default: true)       |
+| Flag                       | Description                                                                                                             |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `--apply`                  | Apply changes to Monarch Money (default: dry run)                                                                       |
+| `--interactive`            | Approve each change individually                                                                                        |
+| `--since <YYYY-MM-DD>`     | Start of the window (default: 365 days ago)                                                                             |
+| `--until <YYYY-MM-DD>`     | End of the window (default: today)                                                                                      |
+| `--notes-only`             | Write enrichment notes only; no model, no categories                                                                    |
+| `--derived-only`           | Apply only what vendors derived from documents                                                                          |
+| `--limit <n>`              | Limit transactions to process                                                                                           |
+| `--batch-size <n>`         | Batch size for LLM calls (default: 25)                                                                                  |
+| `--model <id>`             | Stable catalog model ID (default: `gpt-6-luna`); the `monarch` gateway key in `packages/llm-policy` allows only `gpt-*` |
+| `--sample <n>`             | Sample N merchant groups for testing                                                                                    |
+| `--verbose`                | Enable debug logging                                                                                                    |
+| `--output <path>`          | Save proposed changes to JSON                                                                                           |
+| `--checkpoint-file <path>` | Override Tier 2 recovery checkpoint path                                                                                |
+| `--force-fetch`            | Re-fetch transactions even if cached                                                                                    |
+| `--skip-research`          | Disable provider web search for merchants                                                                               |
+| `--rebuild-kb`             | Rebuild the merchant knowledge base from scratch                                                                        |
+| `--skip-enrich`            | Skip the enrichment pipeline                                                                                            |
+| `--suggest`                | Print verification suggestions (default: true)                                                                          |
 
 Per data source:
 

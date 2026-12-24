@@ -32,7 +32,7 @@ async function readTalos(resource: string): Promise<unknown[]> {
       "-o",
       "json",
     ],
-    { stdout: "pipe", stderr: "pipe", windowsHide: true },
+    { stdout: "pipe", stderr: "pipe", env: Bun.env, windowsHide: true },
   );
   const timeout = setTimeout(() => {
     child.kill();

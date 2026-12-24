@@ -1,5 +1,11 @@
 import type { Chart } from "cdk8s";
 import { EnvValue, Secret, type ISecret, ServiceAccount } from "cdk8s-plus-31";
+import { VIRTUAL_KEYS_DESIRED_STATE } from "@shepherdjerred/llm-policy";
+import {
+  GATEWAY_WORKLOADS_VARIABLE,
+  gatewayKeyVariable,
+  type GatewayWorkload,
+} from "@shepherdjerred/llm-policy/workloads";
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import { llmBatchReconciliationEnv } from "@shepherdjerred/homelab/cdk8s/src/misc/llm/gateway-tokens.ts";
 import { LLM_GATEWAY_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
@@ -91,6 +97,60 @@ function syncedItem(chart: Chart, title: string): ISecret {
   );
   synced.set(title, secret);
   return secret;
+}
+
+/** Workloads whose worker holds one key for all of them. */
+const SINGLE_KEY_WORKLOADS = new Map<GatewayWorkload, string>([
+  ["temporal-scout-data-dragon", "scout-worker"],
+  ["temporal-scout-queue-windows", "scout-worker"],
+  ["temporal-scout-season-refresh", "scout-worker"],
+  ["temporal-scout-tips-batch", "scout-worker"],
+  ["temporal-deps-summary", "repo-worker"],
+  ["temporal-vuln-link-remediation", "repo-worker"],
+]);
+
+/**
+ * Give a process its own gateway key for each named workload, from the item
+ * that `toolkit llm keys reconcile` writes. Workloads that are not named keep
+ * using the shared key from {@link llmGatewayEnvVars}. A process that uses this
+ * must import `@shepherdjerred/llm-runtime/take-workload-keys` first.
+ */
+export function llmWorkloadKeyEnvVars(
+  chart: Chart,
+  workloads: readonly GatewayWorkload[],
+): Record<string, EnvValue> {
+  if (workloads.length === 0) return {};
+  const variables: Record<string, EnvValue> = {
+    [GATEWAY_WORKLOADS_VARIABLE]: EnvValue.fromValue(workloads.join(",")),
+  };
+  for (const workload of workloads) {
+    const variable = gatewayKeyVariable(workload);
+    if (variable in variables) {
+      throw new Error(`LLM workload ${workload} is named twice`);
+    }
+    const singleKeyWorker = SINGLE_KEY_WORKLOADS.get(workload);
+    if (singleKeyWorker !== undefined) {
+      throw new Error(
+        `LLM workload ${workload} runs on ${singleKeyWorker}, which keeps a single key`,
+      );
+    }
+    const key = VIRTUAL_KEYS_DESIRED_STATE.keys.find(
+      (candidate) => candidate.name === workload,
+    );
+    if (key === undefined) {
+      throw new Error(`LLM workload ${workload} is not declared in llm-policy`);
+    }
+    if (key.cutoverBlocker !== undefined) {
+      throw new Error(
+        `LLM workload ${workload} cannot move to its own key yet: ${key.cutoverBlocker}`,
+      );
+    }
+    variables[variable] = EnvValue.fromSecretValue({
+      secret: syncedItem(chart, key.onePassword.item),
+      key: key.onePassword.field,
+    });
+  }
+  return variables;
 }
 
 /** The workload's Gemini API key, minted by the Google stack. */

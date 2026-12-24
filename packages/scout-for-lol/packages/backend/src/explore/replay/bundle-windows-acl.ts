@@ -14,6 +14,7 @@ export function currentWindowsUserSid(): string {
   const result = Bun.spawnSync(["whoami", "/user", "/fo", "csv", "/nh"], {
     stdout: "pipe",
     stderr: "pipe",
+    env: Bun.env,
     windowsHide: true,
   });
   if (result.exitCode !== 0) {
@@ -54,6 +55,7 @@ export function restrictWindowsPathToCurrentUser(
     {
       stdout: "pipe",
       stderr: "pipe",
+      env: Bun.env,
       windowsHide: true,
     },
   );
