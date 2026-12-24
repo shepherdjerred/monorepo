@@ -243,3 +243,65 @@ test("AirVPN expiry, premium, and Gluetun health expressions fire accurately", a
     ],
   });
 });
+
+test.each([
+  {
+    name: "Anti-Captcha",
+    metric: "anticaptcha_balance_last_success_timestamp_seconds",
+    labels: ANTI_CAPTCHA_LABELS,
+    provider: "anticaptcha",
+    expr: ANTI_CAPTCHA_BALANCE_STALE_EXPR,
+  },
+  {
+    name: "AirVPN",
+    metric: "airvpn_account_last_success_timestamp_seconds",
+    labels: AIRVPN_LABELS,
+    provider: "airvpn",
+    expr: AIRVPN_ACCOUNT_STALE_EXPR,
+  },
+])(
+  "$name staleness survives a worker rollout but not 12 hours without a poll",
+  async ({ metric, labels, provider, expr }) => {
+    const absent = [
+      {
+        labels: `{container="temporal-billing-worker", namespace="temporal", provider="${provider}"}`,
+        value: 1,
+      },
+    ];
+    await runPromtoolFixture({
+      evaluation_interval: "1m",
+      tests: [
+        {
+          // The pod that polled at 0m is replaced after 5m and never returns.
+          interval: "1m",
+          input_series: [
+            { series: `${metric}{${labels}}`, values: "0x5 stale" },
+          ],
+          promql_expr_test: [
+            { expr, eval_time: "1h", exp_samples: [] },
+            { expr, eval_time: "6h", exp_samples: [] },
+            { expr, eval_time: "13h", exp_samples: absent },
+          ],
+        },
+        {
+          // The pod stays up while every later poll fails.
+          interval: "1m",
+          input_series: [{ series: `${metric}{${labels}}`, values: "0x800" }],
+          promql_expr_test: [
+            { expr, eval_time: "12h", exp_samples: [] },
+            {
+              expr,
+              eval_time: "13h",
+              exp_samples: [{ labels: "{}", value: 13 * 3600 }],
+            },
+          ],
+        },
+        {
+          interval: "1m",
+          input_series: [],
+          promql_expr_test: [{ expr, eval_time: "1m", exp_samples: absent }],
+        },
+      ],
+    });
+  },
+);

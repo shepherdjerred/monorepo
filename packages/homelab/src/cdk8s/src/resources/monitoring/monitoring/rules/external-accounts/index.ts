@@ -8,6 +8,16 @@ const ANTI_CAPTCHA_LABELS = `${BILLING_WORKER},provider="anticaptcha"`;
 const AIRVPN_LABELS = `${BILLING_WORKER},provider="airvpn"`;
 const EXTERNAL_ACCOUNT_STALE_SECONDS = 12 * 3600;
 
+/**
+ * The worker holds each freshness gauge in memory and polls every 6 hours, so
+ * a rollout drops the series until the next poll. Look back over the whole
+ * staleness window: only a missing successful poll is stale, not a new pod.
+ */
+function staleExpression(metric: string, labels: string): string {
+  const window = `${metric}{${labels}}[${String(EXTERNAL_ACCOUNT_STALE_SECONDS)}s]`;
+  return `(time() - max(max_over_time(${window})) > ${String(EXTERNAL_ACCOUNT_STALE_SECONDS)}) or absent_over_time(${window})`;
+}
+
 export const ANTI_CAPTCHA_BALANCE_WARNING_USD = 5;
 export const ANTI_CAPTCHA_BALANCE_CRITICAL_USD = 1;
 export const AIRVPN_EXPIRY_WARNING_DAYS = 30;
@@ -15,7 +25,10 @@ export const AIRVPN_EXPIRY_CRITICAL_DAYS = 7;
 
 export const ANTI_CAPTCHA_BALANCE_LOW_EXPR = `anticaptcha_balance_usd{${ANTI_CAPTCHA_LABELS}} < ${String(ANTI_CAPTCHA_BALANCE_WARNING_USD)} and anticaptcha_balance_usd{${ANTI_CAPTCHA_LABELS}} >= ${String(ANTI_CAPTCHA_BALANCE_CRITICAL_USD)}`;
 export const ANTI_CAPTCHA_BALANCE_CRITICAL_EXPR = `anticaptcha_balance_usd{${ANTI_CAPTCHA_LABELS}} < ${String(ANTI_CAPTCHA_BALANCE_CRITICAL_USD)}`;
-export const ANTI_CAPTCHA_BALANCE_STALE_EXPR = `(time() - max(anticaptcha_balance_last_success_timestamp_seconds{${ANTI_CAPTCHA_LABELS}}) > ${String(EXTERNAL_ACCOUNT_STALE_SECONDS)}) or absent(anticaptcha_balance_last_success_timestamp_seconds{${ANTI_CAPTCHA_LABELS}})`;
+export const ANTI_CAPTCHA_BALANCE_STALE_EXPR = staleExpression(
+  "anticaptcha_balance_last_success_timestamp_seconds",
+  ANTI_CAPTCHA_LABELS,
+);
 export const ANTI_CAPTCHA_ALLOWANCE_EXHAUSTED_EXPR =
   'sum(increase(anticaptcha_solve_attempts_total{namespace="temporal",outcome="allowance_exhausted"}[1h])) > 0';
 export const ANTI_CAPTCHA_SOLVE_FAILURES_EXPR =
@@ -24,7 +37,10 @@ export const ANTI_CAPTCHA_SOLVE_FAILURES_EXPR =
 export const AIRVPN_EXPIRY_WARNING_EXPR = `(airvpn_subscription_expiry_timestamp_seconds{${AIRVPN_LABELS}} - time()) < ${String(AIRVPN_EXPIRY_WARNING_DAYS)} * 86400 and (airvpn_subscription_expiry_timestamp_seconds{${AIRVPN_LABELS}} - time()) >= ${String(AIRVPN_EXPIRY_CRITICAL_DAYS)} * 86400`;
 export const AIRVPN_EXPIRY_CRITICAL_EXPR = `(airvpn_subscription_expiry_timestamp_seconds{${AIRVPN_LABELS}} - time()) < ${String(AIRVPN_EXPIRY_CRITICAL_DAYS)} * 86400`;
 export const AIRVPN_NOT_PREMIUM_EXPR = `airvpn_subscription_premium{${AIRVPN_LABELS}} == 0`;
-export const AIRVPN_ACCOUNT_STALE_EXPR = `(time() - max(airvpn_account_last_success_timestamp_seconds{${AIRVPN_LABELS}}) > ${String(EXTERNAL_ACCOUNT_STALE_SECONDS)}) or absent(airvpn_account_last_success_timestamp_seconds{${AIRVPN_LABELS}})`;
+export const AIRVPN_ACCOUNT_STALE_EXPR = staleExpression(
+  "airvpn_account_last_success_timestamp_seconds",
+  AIRVPN_LABELS,
+);
 export const AIRVPN_TUNNEL_UNHEALTHY_EXPR =
   'kube_pod_container_status_ready{namespace="media",container="gluetun"} == 0';
 export const AIRVPN_TUNNEL_RESTARTING_EXPR =
