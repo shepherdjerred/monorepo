@@ -107,56 +107,87 @@ test("explicit terminal recovery dispatches the exact intent to the Delivery wor
   }
 }, 60_000);
 
-test.each(["superseded", "canceled"] as const)(
-  "fleet retries a service that settles as %s once, then reports it",
-  async (blockedState) => {
-    const env = await TestWorkflowEnvironment.createTimeSkipping();
-    const seen: string[] = [];
-    const services = new Map<string, string>();
-    const workflowWorker = await workflowWorkerFor(env);
-    const repoWorker = await sourceWorkerFor(
-      env,
-      fixtureSource.sourceRevision,
-      fixtureSource.sourceCiUrl,
+/** Run a two-service fleet; `settle` picks each state from the attempts so far. */
+async function runTwoServiceFleet(
+  settle: (serviceId: string | undefined, attempts: number) => string,
+) {
+  const env = await TestWorkflowEnvironment.createTimeSkipping();
+  const seen: string[] = [];
+  const services = new Map<string, string>();
+  const workflowId = `image-refresh-fleet-${crypto.randomUUID()}`;
+  const workflowWorker = await workflowWorkerFor(env);
+  const repoWorker = await sourceWorkerFor(
+    env,
+    fixtureSource.sourceRevision,
+    fixtureSource.sourceCiUrl,
+  );
+  const deliveryWorker = await activityWorkerFor(env, TASK_QUEUES.DELIVERY, {
+    ...defaultDelivery,
+    listImageRefreshServices: () => ["svc-a", "svc-b"],
+    createImageRefreshIntent: (input: {
+      requestId: string;
+      serviceId: string;
+    }) => {
+      seen.push(input.serviceId);
+      services.set(input.requestId, input.serviceId);
+      return { id: input.requestId, state: "requested", jobUid: null };
+    },
+    settleImageRefreshIntent: (id: string) => ({
+      state: settle(services.get(id), seen.length),
+    }),
+  });
+  const repoRun = repoWorker.run();
+  const deliveryRun = deliveryWorker.run();
+  try {
+    const [outcome] = await Promise.allSettled([
+      workflowWorker.runUntil(
+        env.client.workflow.execute("runImageRefreshWorkflow", {
+          workflowId,
+          taskQueue: TASK_QUEUES.WORKFLOWS,
+        }),
+      ),
+    ]);
+    await Worker.runReplayHistory(
+      { workflowBundle: await workflowBundleFor(IMAGE_REFRESH_WORKFLOWS) },
+      await env.client.workflow.getHandle(workflowId).fetchHistory(),
+      workflowId,
     );
-    const deliveryWorker = await activityWorkerFor(env, TASK_QUEUES.DELIVERY, {
-      ...defaultDelivery,
-      listImageRefreshServices: () => ["svc-a", "svc-b"],
-      createImageRefreshIntent: (input: {
-        requestId: string;
-        serviceId: string;
-      }) => {
-        seen.push(input.serviceId);
-        services.set(input.requestId, input.serviceId);
-        return { id: input.requestId, state: "requested", jobUid: null };
-      },
-      settleImageRefreshIntent: (id: string) => ({
-        state: services.get(id) === "svc-a" ? blockedState : "succeeded",
-      }),
+    return { seen, outcome };
+  } finally {
+    repoWorker.shutdown();
+    deliveryWorker.shutdown();
+    await Promise.all([repoRun, deliveryRun]);
+    await env.teardown();
+  }
+}
+
+test.each(["superseded", "canceled"] as const)(
+  "fleet stops retrying a service that always settles as %s, then reports it",
+  async (blockedState) => {
+    const { seen, outcome } = await runTwoServiceFleet((serviceId) =>
+      serviceId === "svc-a" ? blockedState : "succeeded",
+    );
+    expect(outcome).toMatchObject({
+      status: "rejected",
+      reason: { cause: { message: expect.stringContaining("svc-a") } },
     });
-    const repoRun = repoWorker.run();
-    const deliveryRun = deliveryWorker.run();
-    try {
-      await expect(
-        workflowWorker.runUntil(
-          env.client.workflow.execute("runImageRefreshWorkflow", {
-            workflowId: `image-refresh-fleet-${crypto.randomUUID()}`,
-            taskQueue: TASK_QUEUES.WORKFLOWS,
-          }),
-        ),
-      ).rejects.toMatchObject({
-        cause: { message: expect.stringContaining("svc-a") },
-      });
-      expect(seen).toEqual(["svc-a", "svc-b", "svc-a"]);
-    } finally {
-      repoWorker.shutdown();
-      deliveryWorker.shutdown();
-      await Promise.all([repoRun, deliveryRun]);
-      await env.teardown();
-    }
+    expect(seen).toEqual([
+      "svc-a",
+      "svc-b",
+      ...Array.from({ length: 6 }, () => "svc-a"),
+    ]);
   },
   60_000,
 );
+
+test("fleet recovers a service that repeated deployments superseded", async () => {
+  const { seen, outcome } = await runTwoServiceFleet((serviceId, attempts) =>
+    serviceId === "svc-a" && attempts < 5 ? "superseded" : "succeeded",
+  );
+  expect(outcome.status).toBe("fulfilled");
+  // svc-b already succeeded, so only the blocked service is rebuilt.
+  expect(seen).toEqual(["svc-a", "svc-b", "svc-a", "svc-a", "svc-a"]);
+}, 60_000);
 
 // Delivery replays recent production runs before every worker release, so an
 // unguarded change here stops every Temporal worker deployment.

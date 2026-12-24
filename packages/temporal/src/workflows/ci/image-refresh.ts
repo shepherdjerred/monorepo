@@ -4,7 +4,6 @@ import {
   CancelledFailure,
   continueAsNew,
   executeChild,
-  patched,
   proxyActivities,
   sleep,
   upsertMemo,
@@ -16,8 +15,14 @@ import type { ImageRefreshDeliveryActivities } from "#activities/delivery/image-
 import type { ImageRefreshJobActivities } from "#activities/delivery/image-refresh/job.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 import {
+  boundReceipt,
+  type Intent,
+  type Receipt,
+} from "./image-refresh-receipt.ts";
+import {
   mayAwaitPolicy,
   mayRepeatPaused,
+  mayRetryBlocked,
   refusedAs,
 } from "./image-refresh-refusal.ts";
 
@@ -42,14 +47,6 @@ const create = proxyActivities<ImageRefreshJobActivities>({
   retry: { maximumAttempts: 1 },
 });
 
-type Receipt = Awaited<
-  ReturnType<ImageRefreshJobActivities["createImageRefreshJob"]>
->;
-type Intent = NonNullable<
-  Awaited<
-    ReturnType<ImageRefreshDeliveryActivities["getActiveImageRefreshIntent"]>
-  >
->;
 type RecordObservation = (observation: string) => void;
 type RunControl = {
   record: RecordObservation;
@@ -72,27 +69,6 @@ async function fenceUnbound(
   // Delivery atomically fences bind and attestation. A delayed create can only
   // produce an unqueued, suspended Job for this permanently canceled intent.
   await delivery.cancelImageRefreshIntent(id);
-}
-
-function boundReceipt(active: Intent, id: string): Receipt {
-  const { state, jobNamespace, jobName, jobUid, specFingerprint } = active;
-  if (
-    state !== "bound" ||
-    jobNamespace === null ||
-    jobName === null ||
-    jobUid === null ||
-    specFingerprint === null
-  )
-    throw ApplicationFailure.nonRetryable(
-      `Active image refresh ${id} is not a bound Job; retain ownership for reconciliation`,
-    );
-  return {
-    namespace: jobNamespace,
-    name: jobName,
-    uid: jobUid,
-    specFingerprint,
-    requestId: id,
-  };
 }
 
 async function restartAfterSupersession(
@@ -257,7 +233,6 @@ async function observeJob(
   const settled = await delivery.settleImageRefreshIntent(id);
   if (canceled())
     throw new CancelledFailure("Image refresh reconciled after cancellation");
-  if (settled.state === "superseded") return "blocked";
   if (status !== "complete" || settled.state !== "succeeded") return "blocked";
   record(`Image refresh Job ${receipt.namespace}/${receipt.name} qualified`);
   return "succeeded";
@@ -405,10 +380,12 @@ export async function runImageRefreshWorkflow(): Promise<void> {
   const services = await listServices();
   for (const serviceId of services.filter((id) => id !== active?.serviceId))
     await refresh(serviceId, "Refreshing");
-  // A normal deployment or brief outage can block a service, so retry it once.
-  if (blocked.size > 0 && patched("image-refresh-blocked-retry-v1"))
+  for (let pass = 1; blocked.size > 0 && mayRetryBlocked(pass); pass++) {
+    // Let running deployments settle; they supersede a refresh of their service.
+    if (pass > 1) await sleep("10 minutes");
     for (const serviceId of services.filter((id) => blocked.has(id)))
       await refresh(serviceId, "Retrying");
+  }
   if (blocked.size > 0)
     throw ApplicationFailure.nonRetryable(
       `Image refresh blocked for services: ${[...blocked].join(", ")}`,
