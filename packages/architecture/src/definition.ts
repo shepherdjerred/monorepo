@@ -66,6 +66,26 @@ const IsolatedGroupSchema = z.object({
 type IsolatedGroup = z.output<typeof IsolatedGroupSchema>;
 
 /**
+ * A module only the named places may import. A boundary says what one layer
+ * may not reach; an owner says who may reach one module, so a file added
+ * anywhere else in the package is covered without being listed.
+ */
+const OwnerSchema = z.object({
+  /** dependency-cruiser rule name. Appears verbatim in violation output. */
+  name: z.string().regex(RULE_NAME),
+  /** Why the module's importers are restricted. Printed next to every violation. */
+  comment: z.string().min(1),
+  /** The owned module: a file stem or a directory under the source root, without extension. */
+  module: z.string().regex(LAYER_PATH),
+  /** Layers or file stems that may import it, besides the module's own files. */
+  allowedFrom: z.array(z.string().regex(LAYER_PATH)).default([]),
+  /** "exempt" lets `*.test.*` and `*.spec.*` files import the module from anywhere. */
+  tests: z.enum(["enforced", "exempt"]).default("enforced"),
+});
+
+export type Owner = z.output<typeof OwnerSchema>;
+
+/**
  * Whether `ancestor` contains `descendant` in the directory tree, counting a
  * layer as containing itself.
  *
@@ -79,8 +99,17 @@ function contains(ancestor: string, descendant: string): boolean {
 }
 
 /** Rule and fixture names are flat, so a nested layer path is flattened. */
-function flattenLayerPath(layer: string): string {
+export function flattenLayerPath(layer: string): string {
   return layer.replaceAll("/", "-");
+}
+
+/**
+ * What an owner's fixtures are named after, before the trailing dash. It uses
+ * the rule name rather than the module path so that two owners of one module
+ * would still need separate fixtures.
+ */
+export function ownerFixtureStem(owner: Owner): string {
+  return `owned-${owner.name}`;
 }
 
 /**
@@ -220,6 +249,72 @@ function checkRepeatedTargets(boundary: LayerBoundary, sink: IssueSink): void {
   }
 }
 
+function checkOwnerName(
+  owner: Owner,
+  names: ReadonlySet<string>,
+  sink: IssueSink,
+): void {
+  if (owner.name === CIRCULAR_RULE_NAME) {
+    sink.addIssue({
+      code: "custom",
+      message: `"${CIRCULAR_RULE_NAME}" is always enforced and cannot be redefined as an owner`,
+    });
+  }
+  if (names.has(owner.name)) {
+    sink.addIssue({
+      code: "custom",
+      message: `duplicate rule name "${owner.name}"`,
+    });
+  }
+}
+
+/**
+ * An allowed importer has to be a region distinct from the owned module. One
+ * inside the module is already allowed, and one containing it would read as
+ * though the module's neighbours were a separate place.
+ */
+function checkAllowedImporters(owner: Owner, sink: IssueSink): void {
+  if (new Set(owner.allowedFrom).size !== owner.allowedFrom.length) {
+    sink.addIssue({
+      code: "custom",
+      message: `owner "${owner.name}" repeats an allowed importer`,
+    });
+  }
+  for (const entry of owner.allowedFrom) {
+    if (contains(entry, owner.module) || contains(owner.module, entry)) {
+      sink.addIssue({
+        code: "custom",
+        message: `owner "${owner.name}" allows "${entry}", which is the owned module or overlaps it; the module's own files are always allowed`,
+      });
+    }
+  }
+}
+
+function checkOwnerFixturePrefix(
+  owner: Owner,
+  boundaryPrefixes: ReadonlyMap<string, string>,
+  otherOwners: readonly Owner[],
+  sink: IssueSink,
+): void {
+  const stem = ownerFixtureStem(owner);
+  for (const [prefix, layer] of boundaryPrefixes) {
+    if (fixturePrefixesOverlap(prefix, stem)) {
+      sink.addIssue({
+        code: "custom",
+        message: `owner "${owner.name}" and layer "${layer}" have overlapping fixture prefixes`,
+      });
+    }
+  }
+  for (const other of otherOwners) {
+    if (fixturePrefixesOverlap(ownerFixtureStem(other), stem)) {
+      sink.addIssue({
+        code: "custom",
+        message: `owners "${other.name}" and "${owner.name}" have overlapping fixture prefixes`,
+      });
+    }
+  }
+}
+
 const ArchitectureDefinitionSchema = z
   .object({
     /** Directory the cruise starts from, relative to the package root. */
@@ -233,6 +328,8 @@ const ArchitectureDefinitionSchema = z
     boundaries: z.array(LayerBoundarySchema).default([]),
     /** Mutual-independence groups, expanded into ordinary boundaries. */
     isolatedGroups: z.array(IsolatedGroupSchema).default([]),
+    /** Modules that only the named places may import. */
+    owners: z.array(OwnerSchema).default([]),
   })
   .superRefine((definition, context) => {
     const seenNames = new Set<string>();
@@ -248,6 +345,17 @@ const ArchitectureDefinitionSchema = z
       seenNames.add(boundary.name);
       checkTargets(boundary, context);
       checkRepeatedTargets(boundary, context);
+    }
+    for (const [index, owner] of definition.owners.entries()) {
+      checkOwnerName(owner, seenNames, context);
+      seenNames.add(owner.name);
+      checkAllowedImporters(owner, context);
+      checkOwnerFixturePrefix(
+        owner,
+        seenFixturePrefixes,
+        definition.owners.slice(0, index),
+        context,
+      );
     }
   });
 
@@ -269,6 +377,7 @@ export type ResolvedArchitecture = {
   sourceRoot: string;
   tsConfigFileName: string;
   boundaries: LayerBoundary[];
+  owners: Owner[];
 };
 
 function expandBoundaries(definition: {
@@ -287,5 +396,6 @@ export function resolveArchitecture(definition: unknown): ResolvedArchitecture {
     sourceRoot: parsed.sourceRoot,
     tsConfigFileName: parsed.tsConfigFileName,
     boundaries: expandBoundaries(parsed),
+    owners: parsed.owners,
   };
 }

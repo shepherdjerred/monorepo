@@ -11,6 +11,7 @@ import {
   expectedFixtureRuleNames,
   fixtureFilePrefix,
   fixtureRules,
+  ownerFixturePrefix,
   sourceRules,
 } from "#src/rules.ts";
 
@@ -143,8 +144,8 @@ export type FixtureCruiseResult = {
 /**
  * Run the *derived* fixture rules against the committed negative fixtures.
  *
- * This is the non-vacuity proof: it demonstrates that each boundary rule can
- * actually fail. Because the rules are derived from the same boundary list the
+ * This is the non-vacuity proof: it demonstrates that each boundary and owner
+ * rule can actually fail. Because the rules are derived from the same lists the
  * real check uses, a fixture cannot drift out of sync with the rule it proves.
  */
 export async function cruiseArchitectureFixtures(options: {
@@ -156,9 +157,19 @@ export async function cruiseArchitectureFixtures(options: {
   const fixtureRoot = options.fixtureRoot ?? DEFAULT_FIXTURE_ROOT;
   const fixtureDirectory = path.join(options.packageRoot, fixtureRoot);
   await requireDirectory(fixtureDirectory, "fixture root");
-  if (architecture.boundaries.length === 0) {
+  const requiredFixtures = [
+    ...architecture.boundaries.map((boundary) => ({
+      label: `boundary "${boundary.name}"`,
+      prefix: fixtureFilePrefix(boundary),
+    })),
+    ...architecture.owners.map((owner) => ({
+      label: `owner "${owner.name}"`,
+      prefix: ownerFixturePrefix(owner),
+    })),
+  ];
+  if (requiredFixtures.length === 0) {
     throw new Error(
-      "cruiseArchitectureFixtures was called for a package that declares no layer boundaries",
+      "cruiseArchitectureFixtures was called for a package that declares no layer boundaries or owners",
     );
   }
 
@@ -170,21 +181,18 @@ export async function cruiseArchitectureFixtures(options: {
     throw new Error(`no negative fixtures found in ${fixtureDirectory}`);
   }
 
-  for (const boundary of architecture.boundaries) {
-    const prefix = fixtureFilePrefix(boundary);
+  for (const { label, prefix } of requiredFixtures) {
     if (!fixtureFiles.some((file) => file.startsWith(prefix))) {
       throw new Error(
-        `boundary "${boundary.name}" has no negative fixture; add ${fixtureRoot}/${prefix}<what-it-does>.ts`,
+        `${label} has no negative fixture; add ${fixtureRoot}/${prefix}<what-it-does>.ts`,
       );
     }
   }
-  const prefixes = architecture.boundaries.map((boundary) =>
-    fixtureFilePrefix(boundary),
-  );
+  const prefixes = requiredFixtures.map(({ prefix }) => prefix);
   for (const file of fixtureFiles) {
     if (!prefixes.some((prefix) => file.startsWith(prefix))) {
       throw new Error(
-        `fixture ${fixtureRoot}/${file} does not match any boundary; expected a name starting with one of ${prefixes.join(", ")}`,
+        `fixture ${fixtureRoot}/${file} does not match any boundary or owner; expected a name starting with one of ${prefixes.join(", ")}`,
       );
     }
   }
@@ -214,8 +222,8 @@ export async function cruiseArchitectureFixtures(options: {
 
 /**
  * Assert the complete negative-fixture contract for a package's declared
- * layer boundaries. Package tests call this shared assertion so the contract
- * is maintained in one place rather than copied into every adopter.
+ * layer boundaries and owners. Package tests call this shared assertion so the
+ * contract is maintained in one place rather than copied into every adopter.
  */
 export async function assertArchitectureFixtures(options: {
   packageRoot: string;

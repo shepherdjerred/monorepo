@@ -2,7 +2,10 @@ import type { IRegularForbiddenRuleType } from "dependency-cruiser";
 import {
   CIRCULAR_RULE_NAME,
   FIXTURE_RULE_PREFIX,
+  flattenLayerPath,
   type LayerBoundary,
+  type Owner,
+  ownerFixtureStem,
   type ResolvedArchitecture,
 } from "#src/definition.ts";
 
@@ -81,6 +84,38 @@ function boundaryRule(
   };
 }
 
+const TEST_FILE = String.raw`\.(?:test|spec)\.[cm]?[jt]sx?$`;
+
+function ownerRule(
+  architecture: ResolvedArchitecture,
+  owner: Owner,
+  name: string,
+  from: IRegularForbiddenRuleType["from"],
+): IRegularForbiddenRuleType {
+  return {
+    name,
+    comment: owner.comment,
+    severity: "error",
+    from,
+    to: { path: layerPattern(architecture.sourceRoot, owner.module) },
+  };
+}
+
+/** Every file except the owned module's own, its allowed importers and exempt tests. */
+function disallowedImporters(
+  architecture: ResolvedArchitecture,
+  owner: Owner,
+): IRegularForbiddenRuleType["from"] {
+  return {
+    pathNot: [
+      ...[owner.module, ...owner.allowedFrom].map((layer) =>
+        layerPattern(architecture.sourceRoot, layer),
+      ),
+      ...(owner.tests === "exempt" ? [TEST_FILE] : []),
+    ],
+  };
+}
+
 /** The rules enforced against a package's real source tree. */
 export function sourceRules(
   architecture: ResolvedArchitecture,
@@ -95,6 +130,14 @@ export function sourceRules(
         layerPattern(architecture.sourceRoot, boundary.from),
       ),
     ),
+    ...architecture.owners.map((owner) =>
+      ownerRule(
+        architecture,
+        owner,
+        owner.name,
+        disallowedImporters(architecture, owner),
+      ),
+    ),
   ];
 }
 
@@ -104,32 +147,40 @@ export function sourceRules(
  * proven by a fixture that has drifted away from the rule it is proving.
  *
  * A fixture for boundary `X` is any file whose name starts with
- * {@link fixtureFilePrefix} directly under the fixture root.
+ * {@link fixtureFilePrefix} directly under the fixture root, and one for an
+ * owner starts with {@link ownerFixturePrefix}.
  */
 export function fixtureRules(
   architecture: ResolvedArchitecture,
   fixtureRoot: string,
 ): IRegularForbiddenRuleType[] {
-  return architecture.boundaries.map((boundary) =>
-    boundaryRule(
-      architecture,
-      boundary,
-      fixtureRuleName(boundary),
-      `^${fixtureRoot}/${fixtureFilePrefix(boundary)}`,
+  return [
+    ...architecture.boundaries.map((boundary) =>
+      boundaryRule(
+        architecture,
+        boundary,
+        fixtureRuleName(boundary),
+        `^${fixtureRoot}/${fixtureFilePrefix(boundary)}`,
+      ),
     ),
-  );
+    ...architecture.owners.map((owner) =>
+      ownerRule(architecture, owner, fixtureRuleName(owner), {
+        path: `^${fixtureRoot}/${ownerFixturePrefix(owner)}`,
+      }),
+    ),
+  ];
 }
 
-function fixtureRuleName(boundary: LayerBoundary): string {
-  return `${FIXTURE_RULE_PREFIX}${boundary.name}`;
+function fixtureRuleName(rule: LayerBoundary | Owner): string {
+  return `${FIXTURE_RULE_PREFIX}${rule.name}`;
 }
 
 /** Every fixture rule name a complete negative-fixture suite must trigger. */
 export function expectedFixtureRuleNames(
   architecture: ResolvedArchitecture,
 ): string[] {
-  return architecture.boundaries
-    .map((boundary) => fixtureRuleName(boundary))
+  return [...architecture.boundaries, ...architecture.owners]
+    .map((rule) => fixtureRuleName(rule))
     .sort();
 }
 
@@ -142,5 +193,10 @@ export function expectedFixtureRuleNames(
  * would create overlapping prefixes.
  */
 export function fixtureFilePrefix(boundary: LayerBoundary): string {
-  return `${boundary.from.replaceAll("/", "-")}-`;
+  return `${flattenLayerPath(boundary.from)}-`;
+}
+
+/** The file-name prefix a fixture proving `owner` has to use. */
+export function ownerFixturePrefix(owner: Owner): string {
+  return `${ownerFixtureStem(owner)}-`;
 }

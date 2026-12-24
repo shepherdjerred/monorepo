@@ -132,6 +132,33 @@ all three checks. A package's meta-test then asserts
 `errorCount === fixtureFiles.length`, which is what stops one fixture from
 standing in for several boundaries.
 
+## Some modules restrict who may import them
+
+A boundary is written from the importer's side: this layer may not reach that
+one. That is the wrong side for a module whose problem is popularity. A class
+that wires a whole service together is meant for the composition roots, but it is
+also the easiest thing for any other file to import, because it already has
+everything. Each such import is reasonable alone, and together they make the
+class impossible to split.
+
+Boundaries can only approximate this. They need one rule for every other layer,
+and a new layer, or a file outside every layer, is permitted until someone
+remembers to add it. The `owners` rule in `defineArchitecture` is written from the
+module's side. It names the module and the few places that may import it, and
+everything else is refused, including files that do not exist yet.
+
+It has no list of tolerated violations. A count that shrinks over time suits a
+rule with hundreds of findings across the repository; one module in one package
+has few enough importers to move first. An owner is therefore declared after the
+last stray import is gone, and it keeps that state.
+
+The rule sees direct imports only. An allowed importer can re-export the module
+and defeat it, so an entry in `allowedFrom` is a decision to trust that file. Each
+owner needs its own negative fixture, checked in the same way as a boundary's.
+Because the fixture has to reach the real module, renaming the module without
+updating the rule fails the meta-test instead of leaving a rule that matches
+nothing.
+
 ## A rule needs a shape to point at
 
 Boundaries are path-prefix rules, so a package needs directories before it can
