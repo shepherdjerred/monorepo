@@ -230,16 +230,12 @@ export async function writeFileIfChanged(
   return true;
 }
 
-export async function generateCSharp(protocolDir: string): Promise<{
-  readonly outputPath: string;
+export async function renderCSharpProtocol(protocolDir: string): Promise<{
+  readonly content: string;
   readonly spec: ProtocolSpec;
-  readonly updated: boolean;
 }> {
   const rustPath = path.join(protocolDir, "src/lib.rs");
   const rustSource = await Bun.file(rustPath).text();
   const spec = parseFacetProtocol(rustSource);
-  const csharpContent = renderFacetProtocolCSharp(spec);
-  const outputPath = path.join(protocolDir, "generated/FacetProtocol.cs");
-  const updated = await writeFileIfChanged(outputPath, csharpContent);
-  return { outputPath, spec, updated };
+  return { content: renderFacetProtocolCSharp(spec), spec };
 }

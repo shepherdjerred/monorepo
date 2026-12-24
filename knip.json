@@ -603,8 +603,7 @@
     },
     "packages/facet-protocol": {
       // check-architecture loads this config by filename from the package root.
-      "entry": ["architecture.config.ts"],
-      "ignoreBinaries": ["typeshare"]
+      "entry": ["architecture.config.ts"]
     },
     // The sync server is consumed by path, not by import: the integration tests
     // spawn the server from its directory, and the workspace dep orders turbo's
