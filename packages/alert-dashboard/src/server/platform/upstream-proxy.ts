@@ -5,6 +5,7 @@ import {
   type TailscaleIngressIdentity,
 } from "@shepherdjerred/flags/ingress-proxy.ts";
 import type { Context } from "hono";
+import { bodyLimit } from "hono/body-limit";
 
 import type { ServerModule } from "#server/platform/module";
 
@@ -109,6 +110,19 @@ export function createHubOperatorCheck(options: {
   };
 }
 
+const ALLOWED_UPSTREAM_STATUSES: ReadonlySet<number> = new Set([
+  // 207 is a tRPC batch whose procedures ended with different statuses.
+  200, 207, 400, 403, 404, 503,
+]);
+
+function isAcceptableUpstreamJson(upstream: Response): boolean {
+  return (
+    ALLOWED_UPSTREAM_STATUSES.has(upstream.status) &&
+    upstream.headers.get("content-type")?.startsWith("application/json") ===
+      true
+  );
+}
+
 export function createAuthenticatedProxyModule(options: {
   readonly id: string;
   readonly displayName: string;
@@ -121,6 +135,9 @@ export function createAuthenticatedProxyModule(options: {
         readonly error: string;
       } | null>)
     | undefined;
+  readonly isAllowedPostPath?: (path: string) => boolean;
+  readonly postMaxBodyBytes?: number;
+  readonly timeoutMs?: number;
   readonly config: HubProxyUpstreamConfig | null;
 }): ServerModule {
   const {
@@ -130,10 +147,92 @@ export function createAuthenticatedProxyModule(options: {
     routePattern,
     isAllowedPath,
     beforeForward,
+    isAllowedPostPath,
+    postMaxBodyBytes = 64 * 1024,
+    timeoutMs = 15_000,
     config,
   } = options;
   const requestUpstream = config?.fetch ?? globalThis.fetch;
   const origin = config === null ? null : new URL(config.origin).origin;
+
+  async function refuse(
+    context: Context,
+    allow: (path: string) => boolean,
+  ): Promise<Response | null> {
+    const path = context.req.path.slice(apiPrefix.length);
+    if (!allow(path)) {
+      return context.json({ error: "Not found" }, 404, PRIVATE_HEADERS);
+    }
+    if (config === null || origin === null) {
+      return context.json(
+        { error: `${displayName} has not been configured in Hub` },
+        503,
+        PRIVATE_HEADERS,
+      );
+    }
+    const failure = await config.authorize(context.req.raw);
+    if (failure !== null) {
+      return context.json(
+        { error: failure.error },
+        failure.status,
+        PRIVATE_HEADERS,
+      );
+    }
+    const blocked =
+      beforeForward === undefined ? null : await beforeForward(path);
+    if (blocked !== null) {
+      return context.json(
+        { error: blocked.error },
+        blocked.status,
+        PRIVATE_HEADERS,
+      );
+    }
+    return null;
+  }
+
+  async function forward(
+    context: Context,
+    method: "GET" | "POST",
+    body?: string,
+  ): Promise<Response> {
+    if (config === null || origin === null) {
+      throw new Error(`${displayName} forwarded without a configuration`);
+    }
+    const path = context.req.path.slice(apiPrefix.length);
+    const target = new URL(path, origin);
+    target.search = new URL(context.req.url).search;
+    const headers: Record<string, string> = {
+      accept: "application/json",
+      authorization: `Bearer ${config.token}`,
+      ...(method === "POST" ? { "content-type": "application/json" } : {}),
+    };
+    try {
+      const upstream = await requestUpstream(target, {
+        method,
+        redirect: "error",
+        signal: AbortSignal.any([
+          context.req.raw.signal,
+          AbortSignal.timeout(timeoutMs),
+        ]),
+        headers,
+        ...(body === undefined ? {} : { body }),
+      });
+      if (!isAcceptableUpstreamJson(upstream)) {
+        await upstream.body?.cancel();
+        throw new Error(`Unexpected ${displayName} response`);
+      }
+      return new Response(upstream.body, {
+        status: upstream.status,
+        headers: { ...PRIVATE_HEADERS, "content-type": "application/json" },
+      });
+    } catch {
+      return context.json(
+        { error: `${displayName} is currently unavailable` },
+        502,
+        PRIVATE_HEADERS,
+      );
+    }
+  }
 
   return {
     id,
@@ -151,74 +250,33 @@ export function createAuthenticatedProxyModule(options: {
       }
     },
     register(app) {
-      app.get(routePattern, async (context: Context) => {
-        const path = context.req.path.slice(apiPrefix.length);
-        if (!isAllowedPath(path)) {
-          return context.json({ error: "Not found" }, 404, PRIVATE_HEADERS);
-        }
-        if (config === null || origin === null) {
-          return context.json(
-            { error: `${displayName} has not been configured in Hub` },
-            503,
-            PRIVATE_HEADERS,
-          );
-        }
-        const failure = await config.authorize(context.req.raw);
-        if (failure !== null) {
-          return context.json(
-            { error: failure.error },
-            failure.status,
-            PRIVATE_HEADERS,
-          );
-        }
-        const blocked =
-          beforeForward === undefined ? null : await beforeForward(path);
-        if (blocked !== null) {
-          return context.json(
-            { error: blocked.error },
-            blocked.status,
-            PRIVATE_HEADERS,
-          );
-        }
-        const target = new URL(path, origin);
-        target.search = new URL(context.req.url).search;
-        try {
-          const upstream = await requestUpstream(target, {
-            method: "GET",
-            redirect: "error",
-            signal: AbortSignal.any([
-              context.req.raw.signal,
-              AbortSignal.timeout(15_000),
-            ]),
-            headers: {
-              accept: "application/json",
-              authorization: `Bearer ${config.token}`,
-            },
-          });
-          if (
-            (upstream.status !== 200 &&
-              upstream.status !== 400 &&
-              upstream.status !== 404 &&
-              upstream.status !== 503) ||
-            upstream.headers
-              .get("content-type")
-              ?.startsWith("application/json") !== true
-          ) {
-            await upstream.body?.cancel();
-            throw new Error(`Unexpected ${displayName} response`);
-          }
-          return new Response(upstream.body, {
-            status: upstream.status,
-            headers: { ...PRIVATE_HEADERS, "content-type": "application/json" },
-          });
-        } catch {
-          return context.json(
-            { error: `${displayName} is currently unavailable` },
-            502,
-            PRIVATE_HEADERS,
-          );
-        }
-      });
+      app.get(
+        routePattern,
+        async (context: Context) =>
+          (await refuse(context, isAllowedPath)) ?? forward(context, "GET"),
+      );
+      if (isAllowedPostPath !== undefined) {
+        const writeLimit = bodyLimit({
+          maxSize: postMaxBodyBytes,
+          onError: (context) =>
+            context.json({ error: "Payload too large" }, 413, PRIVATE_HEADERS),
+        });
+        app.post(
+          routePattern,
+          // Authorize first: bodyLimit replaces the raw request when the body
+          // has no declared length, and the peer address is keyed to the
+          // original.
+          async (context, next) => {
+            const refusal = await refuse(context, isAllowedPostPath);
+            if (refusal !== null) return refusal;
+            await next();
+            return;
+          },
+          writeLimit,
+          async (context: Context) =>
+            forward(context, "POST", await context.req.text()),
+        );
+      }
     },
   };
 }

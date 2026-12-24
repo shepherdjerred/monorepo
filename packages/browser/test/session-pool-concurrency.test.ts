@@ -4,6 +4,7 @@ import path from "node:path";
 import type { Browser, BrowserContext, Locator } from "patchright-core";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
+import { CreateSessionInputSchema } from "#contract/schemas.ts";
 import { BrowserEnvironment } from "#core/doctor.ts";
 import { SessionPool } from "#core/session-pool.ts";
 import type { BrowserEngineAdapter } from "#engine/adapter.ts";
@@ -207,6 +208,39 @@ describe("SessionPool concurrency guards", () => {
       const [s1, s2] = await Promise.all([p1, p2]);
       expect(launchCount).toBe(1);
       expect(s1.id).toBe(s2.id);
+    } finally {
+      await rm(tmp, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("Hub operator profile start", () => {
+  it("starts a profile its allowed consumer can use, without browsing", async () => {
+    const tmp = await mkdtemp(path.join(os.tmpdir(), "browser-hub-start-"));
+    try {
+      const pool = createTestPool(tmp, createStubAdapter(), {
+        ephemeral: 1,
+        persistent: 1,
+      });
+      const started = await pool.startProfile("hub", {
+        name: "default",
+        headed: false,
+        humanize: true,
+        extensions: false,
+      });
+      expect(started.profileName).toBe("default");
+      await expect(
+        pool.createSession(
+          "hub",
+          CreateSessionInputSchema.parse({ profileName: "default" }),
+        ),
+      ).rejects.toThrow('not permitted to use capability "browse"');
+      await expect(pool.revokeSession("streambot", started.id)).rejects.toThrow(
+        'cannot access profile "default"',
+      );
+      await expect(pool.revokeSession("temporal", started.id)).resolves.toBe(
+        true,
+      );
     } finally {
       await rm(tmp, { recursive: true, force: true });
     }
