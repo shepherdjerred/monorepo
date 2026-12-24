@@ -36,10 +36,14 @@ export const LibraryScanSummarySchema = z.strictObject({
   adoptedMovies: z.int().nonnegative(),
   adoptedEpisodes: z.int().nonnegative(),
   updatedAssets: z.int().nonnegative(),
-  skippedFiles: z.int().nonnegative(),
-  errors: z.array(z.string()),
+  skippedFiles: z.array(
+    z.strictObject({ relativePath: z.string(), reason: z.string() }),
+  ),
+  errors: z.array(
+    z.strictObject({ relativePath: z.string(), message: z.string() }),
+  ),
 });
-export type LibraryScanSummaryView = z.infer<typeof LibraryScanSummarySchema>;
+export type LibraryScanSummary = z.infer<typeof LibraryScanSummarySchema>;
 
 export const CollectorActivationResultSchema = z.strictObject({
   collectionStartedAt: z.iso.datetime(),

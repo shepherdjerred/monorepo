@@ -1,7 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 import {
   LibraryScanSummarySchema,
-  type LibraryScanSummaryView,
+  type LibraryScanSummary,
 } from "#shared/system/contract.ts";
 import { queryClient, writeApi } from "#client/api.ts";
 import { useUser } from "#client/shell/user.ts";
@@ -13,7 +13,32 @@ import styles from "./system.module.css";
 
 const cx = classNames(styles);
 
-function ScanResult({ summary }: { summary: LibraryScanSummaryView }) {
+const SKIP_REASONS: Record<string, string> = {
+  missing_tmdb_id:
+    "No single TMDB match. Add a {tmdb-<id>} tag to the folder and scan again.",
+  unparseable_path: "The file name does not match a movie or episode.",
+};
+
+function FileList({
+  label,
+  files,
+}: {
+  label: string;
+  files: { relativePath: string; detail: string }[];
+}) {
+  if (files.length === 0) return null;
+  return (
+    <ul className={cx("errorList")} aria-label={label}>
+      {files.map(({ relativePath, detail }) => (
+        <li key={relativePath}>
+          {relativePath}: {detail}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function ScanResult({ summary }: { summary: LibraryScanSummary }) {
   return (
     <>
       <Callout tone={summary.errors.length === 0 ? "ok" : "warn"}>
@@ -39,20 +64,27 @@ function ScanResult({ summary }: { summary: LibraryScanSummaryView }) {
         </div>
         <div>
           <dt>Skipped files</dt>
-          <dd>{String(summary.skippedFiles)}</dd>
+          <dd>{String(summary.skippedFiles.length)}</dd>
         </div>
         <div>
           <dt>Errors</dt>
           <dd>{String(summary.errors.length)}</dd>
         </div>
       </dl>
-      {summary.errors.length > 0 && (
-        <ul className={cx("errorList")}>
-          {summary.errors.map((entry) => (
-            <li key={entry}>{entry}</li>
-          ))}
-        </ul>
-      )}
+      <FileList
+        label="Files with errors"
+        files={summary.errors.map(({ relativePath, message }) => ({
+          relativePath,
+          detail: message,
+        }))}
+      />
+      <FileList
+        label="Skipped files"
+        files={summary.skippedFiles.map(({ relativePath, reason }) => ({
+          relativePath,
+          detail: SKIP_REASONS[reason] ?? reason,
+        }))}
+      />
     </>
   );
 }

@@ -221,7 +221,12 @@ const administration: readonly FixtureEndpoint[] = [
       adoptedMovies: 2,
       adoptedEpisodes: 6,
       updatedAssets: 1,
-      skippedFiles: 133,
+      skippedFiles: [
+        {
+          relativePath: "Paper Harbor (2021)/Paper Harbor (2021).mkv",
+          reason: "missing_tmdb_id",
+        },
+      ],
       errors: [],
     }),
     samples: ["/manage/library/scan"],

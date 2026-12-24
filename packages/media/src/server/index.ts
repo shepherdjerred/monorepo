@@ -33,8 +33,7 @@ import { createMediaIssuesService } from "#infrastructure/issues/service.ts";
 import { createCatalogVariantSuggestionsService } from "#infrastructure/variants/catalog-variants.ts";
 import { DiscordOAuth } from "#infrastructure/discord-auth.ts";
 import { createMediaWorkflowStarter } from "#automation/temporal-client.ts";
-import { adoptCollectedLibraryFiles } from "#automation/library-scan.ts";
-import { createTmdbCatalogResolver } from "#automation/library-scan/adapters.ts";
+import { createLibraryScanner } from "#automation/library-scan/run.ts";
 import { createGates } from "#automation/network/bootstrap.ts";
 import { createOutboxActivities } from "#automation/store.ts";
 import { renderMediaMetrics } from "#infrastructure/metrics.ts";
@@ -59,6 +58,7 @@ import { TrashGuideClient } from "#integrations/trash-guide/client.ts";
 import { createOperatorTokenReviewer } from "#integrations/operator/token-review.ts";
 import { createMediaOperator } from "#infrastructure/operator/service.ts";
 import { createOperatorApp } from "./operator/app.ts";
+import { IDLE_TIMEOUT_SECONDS } from "./idle-timeout.ts";
 
 const bootstrap = BootstrapSchema.parse(Bun.env);
 await initFeatureFlags();
@@ -149,6 +149,7 @@ const catalogApplication = new TmdbCatalogApplication(database, tmdbClient, {
     series: permittedTvSectionId.value,
   },
 });
+const scanLibrary = createLibraryScanner(database, temporal, tmdbClient);
 const plexAdministration = new PrismaPlexAdministration(
   database,
   cipher,
@@ -323,12 +324,7 @@ const app = createMediaApp({
   },
   plexAdmin: plexAdministration,
   libraryScan: {
-    scan: async () => {
-      const files = await temporal.collectLibraryDiskFiles();
-      return await adoptCollectedLibraryFiles(database, files, {
-        resolveCatalog: createTmdbCatalogResolver(tmdbClient),
-      });
-    },
+    scan: scanLibrary,
   },
   catalog: catalogApplication,
   variantSuggestions: createCatalogVariantSuggestionsService({
@@ -370,6 +366,7 @@ mountMediaClient(app, "./dist");
 const server = Bun.serve({
   hostname: bootstrap.HOST,
   port: bootstrap.PORT,
+  idleTimeout: IDLE_TIMEOUT_SECONDS,
   fetch: app.fetch,
 });
 const operatorServer =
@@ -378,6 +375,7 @@ const operatorServer =
     : Bun.serve({
         hostname: "127.0.0.1",
         port: 7353,
+        idleTimeout: IDLE_TIMEOUT_SECONDS,
         fetch: createOperatorApp({
           ...requestGates,
           review: createOperatorTokenReviewer(),
@@ -387,6 +385,7 @@ const operatorServer =
             plex: plexAuthentication,
             admin,
             media,
+            scanLibrary,
           }),
         }).fetch,
       });

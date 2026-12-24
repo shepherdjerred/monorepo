@@ -1,7 +1,7 @@
 import type { Hono } from "hono";
 import type { MediaActor } from "#application/auth.ts";
 import { requireOwner } from "#application/errors.ts";
-import type { LibraryScanSummary } from "#automation/library-scan.ts";
+import type { LibraryScanSummary } from "#shared/system/contract.ts";
 
 export type LibraryScanAdministration = {
   scan: (actor: MediaActor) => Promise<LibraryScanSummary>;

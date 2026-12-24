@@ -3,6 +3,7 @@ import path from "node:path";
 import { z } from "zod";
 import { CAPACITY_ROOTS } from "#shared/capacity/contract.ts";
 import type { CollectedLibraryDiskFile } from "#shared/library-scan/contract.ts";
+import type { LibraryScanSummary } from "#shared/system/contract.ts";
 import { defaultProbeFile } from "./library-scan/adapters.ts";
 import {
   isVideoFile,
@@ -20,15 +21,6 @@ import {
   adoptMovie,
   type LibraryScanDatabase,
 } from "./library-scan/store.ts";
-
-export type LibraryScanSummary = {
-  scannedFiles: number;
-  adoptedMovies: number;
-  adoptedEpisodes: number;
-  updatedAssets: number;
-  skippedFiles: { relativePath: string; reason: string }[];
-  errors: { relativePath: string; message: string }[];
-};
 
 export type LibraryCollectOptions = {
   moviesRoot?: string;

@@ -83,6 +83,10 @@ export function createOperatorApp(dependencies: OperatorRouteDependencies) {
     const input = parseInput(SetRuntimeSchema, await readJson(c.req.raw));
     return c.json(await service.setRuntime(subject, key, input));
   });
+  app.post(`${path}/library/scan`, async (c) => {
+    const subject = await authenticate(c.req.header("Authorization"));
+    return c.json(await service.scanLibrary(subject));
+  });
   app.get(`${path}/targets/:kind/:tmdbId`, async (c) => {
     await authenticate(c.req.header("Authorization"));
     const target = parseInput(TargetSchema, {
