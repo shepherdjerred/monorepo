@@ -7,7 +7,6 @@ import { normalizeMachineId } from "@shepherdjerred/agent-identity/detect";
  */
 
 const HOMELAB_VAULT_REF = "op://v64ocnykdqju4ui6j6pua56xw4";
-const LLM_GATEWAY_ITEM_ID = "7kw3hhk64c5dwsmzgb2yf6usbi";
 
 /** The `llm-gateway` reverse proxy as tailnet devices reach it. */
 const LLM_GATEWAY_TAILNET_URL = "https://llm-gateway.tailnet-1a49.ts.net";
@@ -17,7 +16,7 @@ export const LLM_GATEWAY_CREDENTIALS = {
     description: "llm-gateway admin bearer token",
     source: {
       kind: "op",
-      ref: `${HOMELAB_VAULT_REF}/${LLM_GATEWAY_ITEM_ID}/ADMIN_TOKEN`,
+      ref: `${HOMELAB_VAULT_REF}/llm-gateway-admin-token/ADMIN_TOKEN`,
     },
   },
   LLM_GATEWAY_API_KEY: {
