@@ -232,7 +232,7 @@ describe("Hub's route tree", () => {
   it("sends retired URLs on with the query string and fragment intact", async () => {
     for (const [from, to] of [
       ["/overview?show=waiting", "/?show=waiting"],
-      ["/ai?range=30d", "/llm/spend?range=30d"],
+      ["/ai?range=30d", "/llm/spend?range=30d&reported=open"],
       ["/delivery?range=30d#signals-work", "/flow?range=30d#signals-work"],
       ["/services/cloudflare?range=24h", "/services/networking?range=24h"],
       ["/brim", "/llm"],

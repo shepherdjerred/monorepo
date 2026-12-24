@@ -15,6 +15,7 @@ import type {
   SessionRow,
   SpendGroupBy,
   Totals,
+  TotalSpendRow,
 } from "#modules/llm/reports/schema.ts";
 import type { TracesQuerySchema } from "#modules/llm/schema.ts";
 
@@ -110,26 +111,37 @@ function within(value: string, since?: string, until?: string): boolean {
   );
 }
 
+function anyOf(
+  values: readonly string[] | undefined,
+  own: string | null,
+): boolean {
+  return values === undefined || (own !== null && values.includes(own));
+}
+
+function statusClass(event: FixtureEvent): string {
+  return `${String(Math.trunc(event.status_code / 100))}xx`;
+}
+
 export function filterEvents(
   events: readonly FixtureEvent[],
   filter: EventFilter,
 ): FixtureEvent[] {
-  const exact = [
+  const lists = [
     "provider",
     "billing_mode",
     "caller",
     "model",
     "host",
-    "session_id",
-    "launch_id",
-    "agent_key",
     "cost_basis",
   ] as const;
+  const exact = ["session_id", "launch_id", "agent_key"] as const;
   return events.filter(
     (event) =>
       exact.every(
         (name) => filter[name] === undefined || event[name] === filter[name],
       ) &&
+      lists.every((name) => anyOf(filter[name], event[name])) &&
+      anyOf(filter.status_class, statusClass(event)) &&
       (filter.unpriced_only !== "true" || event.cost_basis === "unknown") &&
       event.status_code >= (filter.status_min ?? 0) &&
       event.status_code <= (filter.status_max ?? 999) &&
@@ -199,6 +211,24 @@ export function groupedSpend(
     );
 }
 
+/** One row, also without any turns. */
+export function totalSpend(events: readonly FixtureEvent[]): TotalSpendRow {
+  const saved = (mode: string) =>
+    sum(events, (e) =>
+      e.billing_mode === mode
+        ? (e.cached_input_tokens + e.cache_read_tokens) / 500_000
+        : 0,
+    );
+  return {
+    group_value: null,
+    billing_mode: null,
+    ...totals(events),
+    ...latencies(events),
+    api_cache_savings_usd: saved("api"),
+    subscription_cache_savings_usd: saved("subscription"),
+  };
+}
+
 export function groupedDailySpend(
   events: readonly FixtureEvent[],
   by: SpendGroupBy,
@@ -231,8 +261,8 @@ export function facetCounts(
     caller: count({ caller: undefined }, (e) => e.caller),
     model: count({ model: undefined }, (e) => e.model),
     status_class: count(
-      { status_min: undefined, status_max: undefined },
-      (e) => `${String(Math.trunc(e.status_code / 100))}xx`,
+      { status_class: undefined, status_min: undefined, status_max: undefined },
+      statusClass,
     ),
     cost_basis: count(
       { cost_basis: undefined, unpriced_only: undefined },

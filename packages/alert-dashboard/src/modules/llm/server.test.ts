@@ -482,7 +482,7 @@ describe("LLM Gateway Hub server module route forwarding", () => {
       ),
     ).toBe(200);
     expect(forward.mock.calls.at(-1)?.[0].toString()).toBe(
-      "http://llm-gateway.llm.svc:7490/admin/v1/traces?limit=25&provider=openai&billing_mode=api&caller=hermes&session_id=s1",
+      "http://llm-gateway.llm.svc:7490/admin/v1/traces?provider=openai&billing_mode=api&caller=hermes&limit=25&session_id=s1",
     );
 
     expect(

@@ -32,6 +32,9 @@
   .ui-matrix tbody td {
     color: var(--ui-ink-2);
   }
+  .ui-matrix-cell[data-stale] * {
+    color: var(--ui-muted);
+  }
   .ui-matrix-meta {
     display: block;
     color: var(--ui-muted);

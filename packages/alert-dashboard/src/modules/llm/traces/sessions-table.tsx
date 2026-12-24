@@ -157,8 +157,43 @@ function ExpandedTurns({
   );
 }
 
+/** Up to this many characters fit the narrowest column. */
+const SHORT_NAME = 15;
+const NAME_END = 12;
+
+function SessionName({
+  sessionKey,
+  onOpen,
+}: {
+  readonly sessionKey: string;
+  readonly onOpen: () => void;
+}): React.JSX.Element {
+  return (
+    <span className="llm-session-name">
+      <button
+        type="button"
+        className="llm-row-btn ui-row-link"
+        title={sessionKey}
+        onClick={onOpen}
+      >
+        {sessionKey.length <= SHORT_NAME ? (
+          sessionKey
+        ) : (
+          <>
+            <span data-part="all">{sessionKey}</span>
+            <span data-part="end" aria-hidden="true">
+              {sessionKey.slice(-NAME_END)}
+            </span>
+          </>
+        )}
+      </button>
+    </span>
+  );
+}
+
 function sessionColumns(options: {
   readonly maxCost: number;
+  readonly matching: boolean;
   readonly open: (key: string) => void;
 }): readonly DataTableColumn<SessionRow>[] {
   return [
@@ -169,16 +204,12 @@ function sessionColumns(options: {
       exportValue: (row) => row.session_key,
       render: (row) => (
         <span className="llm-entity" data-name="">
-          <button
-            type="button"
-            className="llm-row-btn ui-row-link"
-            title={row.session_key}
-            onClick={() => {
+          <SessionName
+            sessionKey={row.session_key}
+            onOpen={() => {
               options.open(row.session_key);
             }}
-          >
-            {row.session_key}
-          </button>
+          />
           <small>
             {`${row.caller ?? "unknown workload"} · ${row.host ?? "unknown host"} · ${age(row.last_turn_at)}`}
           </small>
@@ -187,7 +218,7 @@ function sessionColumns(options: {
     },
     {
       key: "turns",
-      header: "Turns",
+      header: options.matching ? "Matching turns" : "Turns",
       sortValue: (row) => row.request_count,
       exportValue: (row) => row.request_count,
       render: (row) => (
@@ -243,11 +274,14 @@ function sessionColumns(options: {
 export function SessionsTable({
   sessions,
   caption,
-  initialCap = 25,
+  matching,
+  initialCap = sessions.length,
   searchable = true,
 }: {
   readonly sessions: readonly SessionRow[];
   readonly caption: string;
+  /** The totals leave out turns that the filters do not match. */
+  readonly matching: boolean;
   readonly initialCap?: number;
   readonly searchable?: boolean;
 }): React.JSX.Element {
@@ -277,7 +311,7 @@ export function SessionsTable({
       stack
       rows={sessions}
       rowKey={(row) => row.session_key}
-      columns={sessionColumns({ maxCost, open })}
+      columns={sessionColumns({ maxCost, matching, open })}
       initialCap={initialCap}
       currentRowKey={selected}
       onCurrentRowChange={open}

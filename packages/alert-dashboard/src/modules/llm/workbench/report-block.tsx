@@ -4,6 +4,7 @@ import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import type { ReactNode } from "react";
 
 import { StaleNotice } from "#client/stale-notice.tsx";
+import { isBusy } from "#modules/llm/api.ts";
 import { LlmApiError } from "#modules/llm/reports/api-error.ts";
 
 /** Hub may run ahead of the gateway, which then lacks the endpoint. */
@@ -64,7 +65,9 @@ export function ReportBlock<T>({
             </Button>
           }
         >
-          {`${label} could not be loaded: ${Loaded.messageOf(errors[0].error)}`}
+          {isBusy(errors[0].error)
+            ? `${label}: the gateway is busy with other reports. Try again in a moment.`
+            : `${label} could not be loaded: ${Loaded.messageOf(errors[0].error)}`}
         </State>
       )}
     >

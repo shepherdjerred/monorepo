@@ -120,6 +120,7 @@ export function LlmPoliciesPage(): React.JSX.Element {
             <KeysTable
               keys={rows}
               budgets={budgets.data}
+              readAt={keys.dataUpdatedAt}
               selectedId={selection?.kind === "key" ? selection.id : null}
               onOpen={openKey}
             />

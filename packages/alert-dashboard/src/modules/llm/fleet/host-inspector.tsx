@@ -18,6 +18,7 @@ import { fleetQuery } from "#modules/llm/reports/api.ts";
 import type { FleetHost } from "#modules/llm/reports/schema.ts";
 import { ContextInspector } from "#modules/llm/workbench/context-inspector.tsx";
 import { ReportBlock } from "#modules/llm/workbench/report-block.tsx";
+import { lensHref } from "#modules/llm/workbench/search.ts";
 
 import { withExpectedHosts } from "./parity.ts";
 import { QuotaCards } from "./quota-cards.tsx";
@@ -52,7 +53,10 @@ const COLUMNS: readonly DataTableColumn<FleetHost["harnesses"][number]>[] = [
 
 function reportFacts(beat: NonNullable<FleetHost["heartbeat"]>) {
   return [
-    { label: "Last report", value: formatInstant(beat.last_seen_at) },
+    {
+      label: "Last report",
+      value: `${formatInstant(beat.last_seen_at)}, ${age(beat.last_seen_at)}`,
+    },
     { label: "Toolkit", value: beat.toolkit_version, mono: true },
     { label: "Gateway proxy", value: beat.proxy_enabled ? "On" : "Off" },
     {
@@ -88,7 +92,11 @@ function HostDetail({ host }: { readonly host: FleetHost }): React.JSX.Element {
         <header>
           <h3>Subscription use, 30 days</h3>
           <RouterLink
-            href={`/llm/traces?view=flat&range=30d&host=${encodeURIComponent(host.host)}`}
+            href={lensHref("/llm/traces", {
+              view: "flat",
+              range: "30d",
+              host: [host.host],
+            })}
           >
             See requests
           </RouterLink>
@@ -110,7 +118,7 @@ function HostDetail({ host }: { readonly host: FleetHost }): React.JSX.Element {
         <header>
           <h3>Quota windows read here</h3>
         </header>
-        <QuotaCards host={host.host} heading="h4" />
+        <QuotaCards hosts={[host.host]} heading="h4" />
       </section>
     </div>
   );

@@ -17,27 +17,31 @@ import {
 } from "#modules/llm/schema.ts";
 import { systemClock } from "#shared/time";
 
+import { joinValues, valueListOf } from "./value-list.ts";
+
 export const RANGES = ["1h", "24h", "7d", "30d", "mtd", "90d"] as const;
 const RangeSchema = z.enum(RANGES);
 export type Range = z.infer<typeof RangeSchema>;
-export const DEFAULT_RANGE: Range = "7d";
+/** A day answers at once; thirty days of all traffic takes seconds. */
+export const DEFAULT_RANGE: Range = "24h";
 
-/** `error` is every status of 400 and above. */
-const StatusFilterSchema = z.enum(["2xx", "3xx", "4xx", "5xx", "error"]);
-export type StatusFilter = z.infer<typeof StatusFilterSchema>;
+const StatusClassSchema = z.enum(["1xx", "2xx", "3xx", "4xx", "5xx"]);
+const NamedSchema = z.string().trim().min(1);
 
 const TraceViewSchema = z.enum(["sessions", "flat"]);
 export type TraceView = z.infer<typeof TraceViewSchema>;
 
-export const llmWorkbenchSearch = zodSearch({
+const parseWorkbench = zodSearch({
   range: searchText.pipe(RangeSchema),
-  provider: searchText.pipe(RecordedProviderSchema),
-  host: searchText.pipe(z.string().min(1)),
-  billingMode: searchText.pipe(BillingModeSchema),
-  caller: searchText.pipe(z.string().min(1)),
-  model: searchText.pipe(z.string().min(1)),
-  status: searchText.pipe(StatusFilterSchema),
-  costBasis: searchText.pipe(TraceCostBasisSchema),
+  provider: valueListOf(RecordedProviderSchema),
+  host: valueListOf(NamedSchema),
+  billingMode: valueListOf(BillingModeSchema),
+  caller: valueListOf(NamedSchema),
+  model: valueListOf(NamedSchema),
+  status: valueListOf(StatusClassSchema),
+  costBasis: valueListOf(TraceCostBasisSchema),
+  /** Requests that used something but have no price, whatever the reason. */
+  unpriced: valueListOf(z.literal("yes")),
   view: searchText.pipe(TraceViewSchema),
   /** How Spend rolls its rows up. */
   groupBy: searchText.pipe(SpendGroupBySchema),
@@ -50,10 +54,12 @@ export const llmWorkbenchSearch = zodSearch({
   selected: searchText.pipe(z.string().min(1)),
   /** One-based turn of the selected session. */
   turn: searchText.transform(Number).pipe(z.number().int().positive()),
+  /** Spend keeps what providers and tools report folded away. */
+  reported: searchText.pipe(z.literal("open")),
   /** Inbound links from Agents and Tempo name only a trace. */
   traceId: searchText,
 });
-type WorkbenchSearch = ReturnType<typeof llmWorkbenchSearch>;
+export type WorkbenchSearch = ReturnType<typeof parseWorkbench>;
 
 export const FILTER_KEYS = [
   "billingMode",
@@ -63,6 +69,7 @@ export const FILTER_KEYS = [
   "model",
   "status",
   "costBasis",
+  "unpriced",
 ] as const;
 export type FilterKey = (typeof FILTER_KEYS)[number];
 
@@ -74,23 +81,65 @@ export const FILTER_LABELS: Readonly<Record<FilterKey, string>> = {
   model: "Model",
   status: "Status",
   costBasis: "Cost basis",
+  unpriced: "Without a price",
 };
 
-/** Filters that totals and sessions accept. The rest describe one request. */
-export const TOTALS_FILTERS: ReadonlySet<FilterKey> = new Set([
-  "billingMode",
-  "provider",
-  "host",
-  "caller",
-  "model",
-]);
-export const TRACE_FILTERS: ReadonlySet<FilterKey> = new Set(FILTER_KEYS);
+/** What counts as an error everywhere. */
+export const FAILED: NonNullable<WorkbenchSearch["status"]> = ["4xx", "5xx"];
+
+/** Every report of traffic takes every filter. */
+export const TRAFFIC_FILTERS: ReadonlySet<FilterKey> = new Set(FILTER_KEYS);
 /** For a lens that lists every record, whatever the slice. */
 export const NO_FILTERS: ReadonlySet<FilterKey> = new Set();
 
 export type Filters = Readonly<
   { range: Range } & Partial<Pick<WorkbenchSearch, FilterKey>>
 >;
+
+/** What a route keeps of its URL. Lists stay text, or the router writes JSON. */
+export function llmWorkbenchSearch(search: Record<string, unknown>) {
+  const parsed = parseWorkbench(search);
+  const text = (key: FilterKey): string | undefined =>
+    parsed[key] === undefined ? undefined : joinValues(parsed[key]);
+  return {
+    ...parsed,
+    billingMode: text("billingMode"),
+    provider: text("provider"),
+    host: text("host"),
+    caller: text("caller"),
+    model: text("model"),
+    status: text("status"),
+    costBasis: text("costBasis"),
+    unpriced: text("unpriced"),
+  };
+}
+
+/** Whether anything but the range narrows the traffic. */
+export function isNarrowed(filters: Filters): boolean {
+  return FILTER_KEYS.some((key) => filters[key] !== undefined);
+}
+
+/** A link to a lens. Text such as a selection is kept as it is. */
+export function lensHref(
+  path: string,
+  search: Partial<Filters> & {
+    readonly view?: TraceView;
+    readonly selected?: string;
+  } = {},
+): string {
+  const { range, view, selected } = search;
+  const params = new URLSearchParams();
+  if (range !== undefined && range !== DEFAULT_RANGE)
+    params.set("range", range);
+  if (view !== undefined) params.set("view", view);
+  if (selected !== undefined) params.set("selected", selected);
+  for (const key of FILTER_KEYS) {
+    const values = search[key];
+    if (values !== undefined) params.set(key, joinValues(values));
+  }
+  const query = params.toString();
+  return query === "" ? path : `${path}?${query}`;
+}
 
 export function clearedFilters(): SearchPatch {
   return Object.fromEntries(FILTER_KEYS.map((key) => [key, undefined]));
@@ -112,7 +161,7 @@ export function applicableFilters(
 }
 
 export function useWorkbench() {
-  const search = useRouteSearch(llmWorkbenchSearch);
+  const search = useRouteSearch(parseWorkbench);
   return { search, update: useSearchUpdate() };
 }
 

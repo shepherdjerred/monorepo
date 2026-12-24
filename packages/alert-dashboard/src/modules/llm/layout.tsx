@@ -25,16 +25,20 @@ import {
   hasGlobalKillSwitch,
   type RecommendedHarness,
 } from "./presentation.ts";
-import { FacetRail, filterValueLabel } from "./workbench/facet-rail.tsx";
+import { FacetRail, filterLabel } from "./workbench/facet-rail.tsx";
 import { GlobalKillSwitch } from "./workbench/kill-switch.tsx";
 import { useRailOpen } from "./workbench/rail-state.ts";
 import {
   FILTER_KEYS,
-  FILTER_LABELS,
+  applicableFilters,
+  lensHref,
   NO_FILTERS,
+  TRAFFIC_FILTERS,
   useWorkbench,
   type FilterKey,
 } from "./workbench/search.ts";
+import { RefreshButton } from "./workbench/refresh-button.tsx";
+import { toggleValue } from "./workbench/value-list.ts";
 import { RangePicker } from "./workbench/range-picker.tsx";
 import "./llm.css";
 import "./workbench/workbench.css";
@@ -153,25 +157,24 @@ function FilterTrail({
   readonly supported: ReadonlySet<FilterKey>;
 }): React.JSX.Element {
   const { search, update } = useWorkbench();
-  const active = FILTER_KEYS.flatMap((key) => {
-    const value = search[key];
-    return value === undefined ? [] : [{ key, value }];
-  });
+  const active = FILTER_KEYS.flatMap((key) =>
+    (search[key] ?? []).map((value) => ({ key, value })),
+  );
   return (
     <ul className="llm-trail" aria-label="Active filters">
       {active.length === 0 ? <li>All traffic</li> : null}
       {active.map(({ key, value }) => {
         const applied = supported.has(key);
-        const label = `${FILTER_LABELS[key]}: ${filterValueLabel(key, value)}`;
+        const label = filterLabel(key, value);
         return (
-          <li key={key}>
+          <li key={`${key}:${value}`}>
             <button
               type="button"
               className="llm-pill"
               data-idle={applied ? undefined : ""}
               aria-label={`Remove filter ${label}${applied ? "" : ", which this view does not use"}`}
               onClick={() => {
-                update({ [key]: undefined });
+                update({ [key]: toggleValue(search[key] ?? [], value) });
               }}
             >
               {label}
@@ -183,17 +186,6 @@ function FilterTrail({
       })}
     </ul>
   );
-}
-
-function useLensHref(): (path: string) => string {
-  const { search } = useWorkbench();
-  const kept = new URLSearchParams();
-  for (const key of ["range", ...FILTER_KEYS] as const) {
-    const value = search[key];
-    if (value !== undefined) kept.set(key, value);
-  }
-  const query = kept.toString();
-  return (path) => (query === "" ? path : `${path}?${query}`);
 }
 
 /**
@@ -217,7 +209,8 @@ export function LlmConsoleShell({
 }): React.JSX.Element {
   const railId = useId();
   const rail = useRailOpen();
-  const lensHref = useLensHref();
+  const { search } = useWorkbench();
+  const slice = applicableFilters(search, TRAFFIC_FILTERS);
   const killSwitches = useQuery(llmKillSwitchesQuery());
   return (
     <main className="llm-page">
@@ -236,7 +229,7 @@ export function LlmConsoleShell({
           <NavTabs
             label="LLM Console views"
             items={LENSES.map(({ path, label }) => ({
-              href: lensHref(path),
+              href: lensHref(path, slice),
               label,
               current: path === lens,
             }))}
@@ -263,6 +256,7 @@ export function LlmConsoleShell({
         </Button>
         <FilterTrail supported={supported} />
         <StatusChips />
+        <RefreshButton />
         <RangePicker />
       </div>
       <div className="llm-workbench">

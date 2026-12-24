@@ -32,6 +32,7 @@ import {
 } from "./server-forward.ts";
 import {
   PRIVATE_HEADERS,
+  REPORT_TIMEOUT_MS,
   authorizeRequest,
   handleTracePayload,
   sendUpstream,
@@ -136,7 +137,6 @@ export function createLlmGatewayServerModule(
       }
     },
     register(routes) {
-      routes.get("/keys", (c) => forwardGet(c, runtime, "/admin/v1/keys"));
       routes.post("/keys", writeLimit, (c) =>
         forwardValidatedPost(
           c,
@@ -213,6 +213,7 @@ export function createLlmGatewayServerModule(
         upstreamPath: "/admin/v1/traces",
         schema: TracesQuerySchema,
         runtime,
+        timeoutMs: REPORT_TIMEOUT_MS,
       });
       routes.get("/traces/:traceId/payload", (c) =>
         handleTracePayload(c, runtime),

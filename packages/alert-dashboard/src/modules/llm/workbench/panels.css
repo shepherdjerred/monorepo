@@ -137,7 +137,7 @@
     padding-block: 5px;
   }
   .llm-entity[data-name] {
-    inline-size: clamp(6.5rem, 34cqi, 28rem);
+    inline-size: clamp(7.5rem, 34cqi, 28rem);
   }
   .llm-entity-chips {
     display: flex;
@@ -150,6 +150,33 @@
     font-weight: var(--ui-weight-strong);
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  /*
+   * Generated names differ at their end, so a narrow column shows that part.
+   * Clipping the start with CSS would leave a ragged left edge.
+   */
+  .llm-session-name {
+    container: llm-session-name / inline-size;
+    inline-size: 100%;
+  }
+  .llm-session-name [data-part="end"] {
+    display: none;
+  }
+  @container llm-session-name (inline-size < 18rem) {
+    /* Still the button's name for assistive technology. */
+    .llm-session-name [data-part="all"] {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    .llm-session-name [data-part="end"] {
+      display: inline;
+    }
+    .llm-session-name [data-part="end"]::before {
+      content: "…";
+    }
   }
   .llm-entity small {
     max-inline-size: 100%;
@@ -384,7 +411,7 @@
       inline-size: 7rem;
     }
     .llm-entity[data-name] {
-      inline-size: 6.5rem;
+      inline-size: 7.25rem;
     }
   }
 

@@ -19,6 +19,8 @@ export class LlmApiError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    /** Whole seconds, when the answer named a time to wait. */
+    readonly retryAfter: number | null = null,
   ) {
     super(message);
     this.name = "LlmApiError";

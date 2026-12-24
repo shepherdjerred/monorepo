@@ -9,11 +9,11 @@ import { QuotaWindows } from "#modules/llm/quota-window.tsx";
 import { ReportBlock } from "#modules/llm/workbench/report-block.tsx";
 
 export function QuotaCards({
-  host,
+  hosts,
   heading,
 }: {
   /** Undefined shows every host. */
-  readonly host: string | undefined;
+  readonly hosts: readonly string[] | undefined;
   readonly heading: "h3" | "h4";
 }): React.JSX.Element {
   const quotas = useQuery(llmQuotasQuery());
@@ -23,7 +23,7 @@ export function QuotaCards({
     <ReportBlock query={quotas} label="Quota windows">
       {(snapshots) => {
         const shown = snapshots.filter(
-          (snapshot) => host === undefined || snapshot.host === host,
+          (snapshot) => hosts?.includes(snapshot.host) ?? true,
         );
         return shown.length === 0 ? (
           <State kind="empty">No quota was read here.</State>

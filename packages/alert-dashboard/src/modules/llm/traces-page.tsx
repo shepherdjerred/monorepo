@@ -3,24 +3,24 @@ import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { LlmConsoleShell } from "./layout.tsx";
-import { formatInt } from "./presentation.ts";
 import {
   facetsQuery,
-  sessionsQuery,
-  SESSIONS_LIMIT,
+  sessionPagesQuery,
   tracePagesQuery,
 } from "./reports/api.ts";
 import { FlatTraces } from "./traces/flat-traces.tsx";
 import { SessionInspector } from "./traces/session-inspector.tsx";
 import { SessionsTable } from "./traces/sessions-table.tsx";
 import { TraceInspector } from "./traces/trace-inspector.tsx";
+import { LoadOlder } from "./workbench/load-older.tsx";
 import { Panel } from "./workbench/panel.tsx";
 import { isNotAvailable, ReportBlock } from "./workbench/report-block.tsx";
 import {
   applicableFilters,
   parseSelection,
-  TOTALS_FILTERS,
-  TRACE_FILTERS,
+  DEFAULT_RANGE,
+  isNarrowed,
+  TRAFFIC_FILTERS,
   useWorkbench,
   type FilterKey,
   type Filters,
@@ -59,19 +59,29 @@ function Sessions({
   readonly filters: Filters;
   readonly live: boolean;
 }): React.JSX.Element {
-  const sessions = useQuery(sessionsQuery(filters, live));
+  const sessions = useInfiniteQuery(sessionPagesQuery(filters, live));
+  const matching = isNarrowed(filters);
   return (
     <ReportBlock query={sessions} label="Sessions">
-      {(rows) => (
-        <>
-          <SessionsTable sessions={rows} caption="Sessions, newest first" />
-          {rows.length === SESSIONS_LIMIT ? (
-            <p className="llm-more llm-muted">
-              {`Only the newest ${formatInt(SESSIONS_LIMIT)} sessions are loaded. Narrow the range or filters to see others.`}
-            </p>
-          ) : null}
-        </>
-      )}
+      {({ pages }) => {
+        const rows = pages.flatMap((page) => page.rows);
+        return (
+          <>
+            {matching ? (
+              <p className="llm-slice-note">
+                Turns, tokens and cost count only the turns that match the
+                filters. Open a session to see all of it.
+              </p>
+            ) : null}
+            <SessionsTable
+              sessions={rows}
+              caption="Sessions, newest first"
+              matching={matching}
+            />
+            <LoadOlder query={sessions} loaded={rows.length} />
+          </>
+        );
+      }}
     </ReportBlock>
   );
 }
@@ -113,14 +123,13 @@ function Requests({
   return (
     <ReportBlock query={traces} label="Requests">
       {({ pages }) => (
-        <FlatTraces
-          traces={pages.flatMap((page) => page.rows)}
-          hasMore={traces.hasNextPage}
-          isLoadingMore={traces.isFetchingNextPage}
-          onLoadMore={() => {
-            void traces.fetchNextPage();
-          }}
-        />
+        <>
+          <FlatTraces traces={pages.flatMap((page) => page.rows)} />
+          <LoadOlder
+            query={traces}
+            loaded={pages.reduce((sum, page) => sum + page.rows.length, 0)}
+          />
+        </>
       )}
     </ReportBlock>
   );
@@ -139,14 +148,11 @@ export function LlmTracesPage(): React.JSX.Element {
   const { search, update } = useWorkbench();
   const view = search.view ?? "sessions";
   const facets = useQuery(
-    facetsQuery({ range: applicableFilters(search, TOTALS_FILTERS).range }),
+    facetsQuery({ range: search.range ?? DEFAULT_RANGE }),
   );
-  const supported =
-    view === "sessions"
-      ? TOTALS_FILTERS
-      : isNotAvailable(facets.error)
-        ? OLD_TRACE_FILTERS
-        : TRACE_FILTERS;
+  const supported = isNotAvailable(facets.error)
+    ? OLD_TRACE_FILTERS
+    : TRAFFIC_FILTERS;
   const filters = applicableFilters(search, supported);
   const selection = trafficSelection(search);
   const close = (): void => {
@@ -174,14 +180,7 @@ export function LlmTracesPage(): React.JSX.Element {
         )
       }
     >
-      <SliceStrip
-        filters={applicableFilters(search, TOTALS_FILTERS)}
-        note={
-          filters.status === undefined && filters.costBasis === undefined
-            ? undefined
-            : "These totals cover every status and cost basis. Only the list below is narrowed."
-        }
-      />
+      <SliceStrip filters={filters} />
       <Panel
         title={view === "sessions" ? "Sessions" : "Requests"}
         note={live ? "refreshes every 5 seconds" : "newest first"}

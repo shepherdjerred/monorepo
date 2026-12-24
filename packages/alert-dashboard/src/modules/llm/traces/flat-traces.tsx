@@ -1,5 +1,4 @@
 import {
-  Button,
   Chip,
   DataTable,
   type DataTableColumn,
@@ -7,7 +6,7 @@ import {
 import { useMemo } from "react";
 
 import { age } from "#client/time.ts";
-import { billingModeLabel, formatInt } from "#modules/llm/presentation.ts";
+import { billingModeLabel } from "#modules/llm/presentation.ts";
 import type { TraceArchiveRow } from "#modules/llm/schema.ts";
 import {
   formatTraceCost,
@@ -102,14 +101,8 @@ function traceColumns(options: {
 
 export function FlatTraces({
   traces,
-  hasMore,
-  isLoadingMore,
-  onLoadMore,
 }: {
   readonly traces: readonly TraceArchiveRow[];
-  readonly hasMore: boolean;
-  readonly isLoadingMore: boolean;
-  readonly onLoadMore: () => void;
 }): React.JSX.Element {
   const { search, update } = useWorkbench();
   const open = (key: string): void => {
@@ -129,34 +122,22 @@ export function FlatTraces({
     [traces],
   );
   return (
-    <>
-      <DataTable
-        caption="Archived requests"
-        hideCaption
-        stack
-        rows={traces}
-        rowKey={traceRowKey}
-        columns={traceColumns({ ...limits, open })}
-        initialCap={traces.length}
-        currentRowKey={search.selected}
-        onCurrentRowChange={open}
-        keyboardNavigation
-        searchText={(row) =>
-          `${row.caller} ${row.host} ${row.model} ${row.trace_id} ${row.session_id ?? ""}`
-        }
-        searchPlaceholder="Search loaded requests"
-        emptyMessage="No archived requests match this slice."
-      />
-      <div className="llm-more">
-        <span className="llm-muted">
-          {`${formatInt(traces.length)} loaded${hasMore ? "" : ", none older in this range"}`}
-        </span>
-        {hasMore ? (
-          <Button disabled={isLoadingMore} onClick={onLoadMore}>
-            {isLoadingMore ? "Loading…" : "Load older"}
-          </Button>
-        ) : null}
-      </div>
-    </>
+    <DataTable
+      caption="Archived requests"
+      hideCaption
+      stack
+      rows={traces}
+      rowKey={traceRowKey}
+      columns={traceColumns({ ...limits, open })}
+      initialCap={traces.length}
+      currentRowKey={search.selected}
+      onCurrentRowChange={open}
+      keyboardNavigation
+      searchText={(row) =>
+        `${row.caller} ${row.host} ${row.model} ${row.trace_id} ${row.session_id ?? ""}`
+      }
+      searchPlaceholder="Search loaded requests"
+      emptyMessage="No archived requests match this slice."
+    />
   );
 }

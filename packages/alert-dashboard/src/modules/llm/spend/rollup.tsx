@@ -33,6 +33,7 @@ import {
 } from "#modules/llm/workbench/micro-bars.tsx";
 import { Panel } from "#modules/llm/workbench/panel.tsx";
 import { ReportBlock } from "#modules/llm/workbench/report-block.tsx";
+import { joinValues } from "#modules/llm/workbench/value-list.ts";
 import { useWorkbench, type Filters } from "#modules/llm/workbench/search.ts";
 
 const GROUPS: readonly {
@@ -53,6 +54,7 @@ const FILTER_OF: Readonly<Partial<Record<SpendGroupBy, string>>> = {
   model: "model",
   provider: "provider",
   host: "host",
+  billing_mode: "billingMode",
 };
 
 function spendOf(row: GroupedSpendRow): number {
@@ -120,9 +122,10 @@ function columns(options: {
       sortValue: (row) => rowName(row, groupBy, keyNames),
       render: (row) => {
         const name = rowName(row, groupBy, keyNames);
+        const value = row.group_value;
         return (
           <span className="llm-entity" data-name="">
-            {filter === undefined || row.group_value === null ? (
+            {filter === undefined || value === null ? (
               <strong>{name}</strong>
             ) : (
               <button
@@ -130,11 +133,11 @@ function columns(options: {
                 className="llm-row-btn"
                 title={`Show only ${name}`}
                 onClick={() => {
-                  narrow({ [filter]: row.group_value ?? undefined });
+                  narrow({ [filter]: joinValues([value]) });
                 }}
               >
                 {groupBy === "provider" ? (
-                  <ProviderDot provider={row.group_value} />
+                  <ProviderDot provider={value} />
                 ) : null}
                 {name}
               </button>

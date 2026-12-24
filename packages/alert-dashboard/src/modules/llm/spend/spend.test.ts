@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
 
+import { positionOf } from "#modules/llm/workbench/finance.ts";
 import type {
+  FinanceDay,
   FinanceSummary,
   GroupedDailySpendRow,
   Plan,
   ProviderPosition,
 } from "#modules/llm/reports/schema.ts";
 
+import { billedSeries, dailyCashSeries } from "./cash-cadence.tsx";
 import { billedFigure } from "./finance-strip.tsx";
 import {
   GrantFormSchema,
@@ -66,7 +69,9 @@ describe("billedFigure", () => {
   });
 
   it("is unknown, not zero, without any bill", () => {
-    expect(billedFigure(summary([openai, groq]), "groq").value).toBe("Unknown");
+    expect(billedFigure(summary([openai, groq]), ["groq"]).value).toBe(
+      "Unknown",
+    );
   });
 
   it("ignores providers that had nothing to bill", () => {
@@ -74,6 +79,68 @@ describe("billedFigure", () => {
     expect(billedFigure(summary([openai, idle]), undefined).value).toBe(
       "$5.00",
     );
+  });
+});
+
+describe("positionOf", () => {
+  const all = summary([
+    { ...position("openai", 4, 5), net_cash_api_usd: 3 },
+    { ...position("groq", 1, null), net_cash_api_usd: 1 },
+    position("meta", 0, null),
+  ]);
+
+  it("adds the chosen providers and keeps an unknown bill unknown", () => {
+    expect(positionOf(all, ["openai", "groq"])).toMatchObject({
+      net_cash_api_usd: 4,
+      provider_billed_usd: 5,
+    });
+    expect(positionOf(all, ["groq", "meta"])?.provider_billed_usd).toBeNull();
+    expect(positionOf(all, ["xai"])).toBeUndefined();
+    expect(positionOf(all, undefined)).toBe(all.total);
+  });
+});
+
+const financeDay = (patch: Partial<FinanceDay>): FinanceDay => ({
+  day: "2026-12-14",
+  provider: "openai",
+  gateway_api_usd: 2,
+  provider_billed_usd: 3,
+  is_complete: true,
+  included_credit_applied_usd: 1,
+  net_cash_api_usd: 2,
+  ...patch,
+});
+
+describe("cash per day", () => {
+  const days = ["2026-12-14", "2026-12-15", "2026-12-16"];
+  const rows = [
+    financeDay({}),
+    financeDay({ day: "2026-12-16" }),
+    financeDay({
+      day: "2026-12-16",
+      provider: "groq",
+      provider_billed_usd: null,
+      is_complete: false,
+      net_cash_api_usd: -1,
+    }),
+  ];
+
+  it("fills quiet days with zero and keeps a refund below it", () => {
+    expect(
+      dailyCashSeries(rows, days).map(({ name, points }) => [
+        name,
+        ...points.map(([, value]) => value),
+      ]),
+    ).toEqual([
+      ["OpenAI", 2, 0, 2],
+      ["Groq", 0, 0, -1],
+    ]);
+  });
+
+  it("draws no bill for a day that some provider has not closed", () => {
+    const [recorded, billed] = billedSeries(rows, days);
+    expect(recorded?.points.map(([, value]) => value)).toEqual([2, 0, 4]);
+    expect(billed?.points.map(([, value]) => value)).toEqual([3, 0]);
   });
 });
 

@@ -2,6 +2,7 @@ import { Temporal } from "@js-temporal/polyfill";
 
 import type { FixtureEvent } from "#modules/llm/reports/fixture-events.ts";
 import type {
+  FinanceDay,
   FinancePosition,
   FinanceSummary,
   Grant,
@@ -9,6 +10,9 @@ import type {
   ProviderPosition,
 } from "#modules/llm/reports/schema.ts";
 import type { Provider } from "#modules/llm/schema.ts";
+
+/** Some use bypasses the gateway, so a bill is a little higher. */
+const BILL_RATIO = 1.03;
 
 type PlanSeed = readonly [
   provider: Provider,
@@ -111,7 +115,7 @@ function providerPosition(
     e.billing_mode === "subscription" ? e.cost_usd : 0,
   );
   // Groq never reports a bill, so its cash position rests on the gateway alone.
-  const billed = provider === "groq" ? null : gateway * 1.03;
+  const billed = provider === "groq" ? null : gateway * BILL_RATIO;
   const cost = billed ?? gateway;
   const grants = [
     ...monthlyGrant(plan, span.until),
@@ -219,4 +223,48 @@ export function financeSummary(
       ),
     );
   return { ...span, total: totalPosition(providers), providers };
+}
+
+/** The summary's cost and credit, drawn down day by day. */
+export function financeDaily(
+  events: readonly FixtureEvent[],
+  ledger: Parameters<typeof financeSummary>[1],
+  span: Parameters<typeof financeSummary>[2],
+): FinanceDay[] {
+  return financeSummary(events, ledger, span)
+    .providers.flatMap((position) => {
+      let credit = position.included_credit_applied_usd;
+      const complete = position.provider_billed_usd !== null;
+      const days = Map.groupBy(
+        events.filter(
+          (event) =>
+            event.provider === position.provider &&
+            event.billing_mode === "api",
+        ),
+        (event) => event.created_at.slice(0, 10),
+      );
+      return [...days]
+        .filter(([day]) => day >= span.since && day <= span.until)
+        .toSorted(([left], [right]) => left.localeCompare(right))
+        .map(([day, own]) => {
+          const gateway = add(own, (event) => event.cost_usd);
+          const cost = complete ? gateway * BILL_RATIO : gateway;
+          const applied = Math.min(credit, cost);
+          credit -= applied;
+          return {
+            day,
+            provider: position.provider,
+            gateway_api_usd: gateway,
+            provider_billed_usd: complete ? cost : null,
+            is_complete: complete,
+            included_credit_applied_usd: applied,
+            net_cash_api_usd: cost - applied,
+          };
+        });
+    })
+    .toSorted(
+      (left, right) =>
+        left.day.localeCompare(right.day) ||
+        left.provider.localeCompare(right.provider),
+    );
 }

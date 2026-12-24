@@ -3,6 +3,10 @@ import type {
   CatalogReport,
   ObservedModel,
 } from "#modules/llm/reports/schema.ts";
+import {
+  includesProvider,
+  type Providers,
+} from "#modules/llm/workbench/finance.ts";
 
 export type ModelRow = {
   readonly model: CatalogModel;
@@ -29,11 +33,11 @@ export function sumOf(
 
 export function modelRows(
   report: CatalogReport,
-  provider: string | undefined,
+  providers: Providers,
 ): ModelRow[] {
   const byEntry = Map.groupBy(report.observed_30d, (row) => row.catalog_id);
   return report.models
-    .filter((model) => provider === undefined || model.provider === provider)
+    .filter((model) => includesProvider(providers, model.provider))
     .map((model) => {
       const observed = (byEntry.get(model.id) ?? []).toSorted(busiest);
       return { model, observed, requests: sumOf(observed, "request_count") };
@@ -43,13 +47,12 @@ export function modelRows(
 /** Names that callers sent and the catalog lacks, so nothing prices them. */
 export function unmappedModels(
   report: CatalogReport,
-  provider: string | undefined,
+  providers: Providers,
 ): ObservedModel[] {
   return report.observed_30d
     .filter(
       (row) =>
-        row.catalog_id === null &&
-        (provider === undefined || row.provider === provider),
+        row.catalog_id === null && includesProvider(providers, row.provider),
     )
     .toSorted(busiest);
 }

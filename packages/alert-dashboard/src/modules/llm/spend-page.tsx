@@ -1,8 +1,11 @@
+import { Button } from "@shepherdjerred/console-ui";
+
 import type { SeriesRange } from "#shared/ops-schema";
 import { AiUsage } from "#client/ops/ai-usage.tsx";
 
 import { LlmConsoleShell } from "./layout.tsx";
 import { SpendCadence } from "./overview/spend-cadence.tsx";
+import { CashCadence } from "./spend/cash-cadence.tsx";
 import { CreditInspector } from "./spend/credit-inspector.tsx";
 import { FinanceStrip } from "./spend/finance-strip.tsx";
 import { PlansAndCredits } from "./spend/plans-and-credits.tsx";
@@ -13,7 +16,7 @@ import { Panel } from "./workbench/panel.tsx";
 import {
   applicableFilters,
   parseSelection,
-  TOTALS_FILTERS,
+  TRAFFIC_FILTERS,
   useWorkbench,
   type Range,
 } from "./workbench/search.ts";
@@ -30,14 +33,15 @@ const REPORTED_RANGE: Readonly<Record<Range, SeriesRange>> = {
 
 export function LlmSpendPage(): React.JSX.Element {
   const { search, update } = useWorkbench();
-  const filters = applicableFilters(search, TOTALS_FILTERS);
+  const filters = applicableFilters(search, TRAFFIC_FILTERS);
   const selection = parseSelection(search);
+  const open = search.reported === "open";
   const reported = REPORTED_RANGE[filters.range];
   return (
     <LlmConsoleShell
       title="Spend & Credits"
       lens="/llm/spend"
-      supported={TOTALS_FILTERS}
+      supported={TRAFFIC_FILTERS}
       inspector={
         selection?.kind === "credit" ? (
           <CreditInspector
@@ -54,15 +58,26 @@ export function LlmSpendPage(): React.JSX.Element {
       <FinanceStrip filters={filters} />
       <PlansAndCredits range={filters.range} />
       <SpendCadence filters={filters} />
+      <CashCadence range={filters.range} providers={filters.provider} />
       <UsageCadence filters={filters} />
       <SpendRollup filters={filters} />
       <Reconciliation filters={filters} />
       <Panel
         title="Reported outside the gateway"
-        note={`by providers and tools themselves; charts cover ${reported}, and filters do not apply`}
+        note={`provider usage, plan quotas and each tool's own figures; charts cover ${reported}, and filters do not apply`}
+        actions={
+          <Button
+            aria-expanded={open}
+            onClick={() => {
+              update({ reported: open ? undefined : "open" });
+            }}
+          >
+            {open ? "Hide" : "Show"}
+          </Button>
+        }
       >
         <div className="llm-reported">
-          <AiUsage range={reported} />
+          <AiUsage range={reported} open={open} />
         </div>
       </Panel>
     </LlmConsoleShell>

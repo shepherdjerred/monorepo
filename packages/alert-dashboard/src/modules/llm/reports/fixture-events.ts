@@ -10,7 +10,7 @@ import {
 } from "#modules/llm/schema.ts";
 
 /** One recorded gateway request, with the virtual key that made it. */
-export type FixtureEvent = SessionTurn & {
+export type FixtureEvent = Omit<SessionTurn, "archive_key"> & {
   readonly trace_id: string;
   readonly host: string;
   readonly span_id: string;
@@ -340,6 +340,19 @@ export function buildFixtureEvents(
     ...seeds.map((row, index) => eventFromTrace(row, index)),
     ...generated,
   ].toSorted((a, b) => b.created_at.localeCompare(a.created_at));
+}
+
+/** The ledger's row of a request. Those before `linkedSince` name no span. */
+export function turnFromEvent(
+  event: FixtureEvent,
+  linkedSince: string,
+): SessionTurn {
+  const linked = event.created_at >= linkedSince;
+  return {
+    ...event,
+    span_id: linked ? event.span_id : null,
+    archive_key: linked ? traceFromEvent(event).archive_key : null,
+  };
 }
 
 export function traceFromEvent(event: FixtureEvent): TraceArchiveRow {

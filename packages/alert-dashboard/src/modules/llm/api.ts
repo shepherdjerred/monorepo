@@ -37,6 +37,41 @@ const SetPriorityResponseSchema = z.object({
   priority: z.number().int(),
 });
 
+/** Reports run one after another, so the last panel may wait for minutes. */
+const BUSY_RETRIES = 30;
+const BUSY_WAIT_SECONDS = 2;
+const BUSY_WAIT_LIMIT_SECONDS = 15;
+
+/** Hub or the gateway is working on other reports and asks to come back. */
+export function isBusy(error: unknown): boolean {
+  return (
+    error instanceof LlmApiError &&
+    (error.status === 429 ||
+      (error.status === 503 && error.retryAfter !== null))
+  );
+}
+
+/** A panel keeps loading while the gateway is busy; other failures show. */
+function retryBusy(failures: number, error: Error): boolean {
+  return isBusy(error) && failures < BUSY_RETRIES;
+}
+
+function busyDelay(failures: number, error: Error): number {
+  const asked = error instanceof LlmApiError ? error.retryAfter : null;
+  return (
+    1000 *
+    Math.min(
+      BUSY_WAIT_LIMIT_SECONDS,
+      asked ?? BUSY_WAIT_SECONDS * (failures + 1),
+    )
+  );
+}
+
+function retryAfterOf(headers: Headers): number | null {
+  const seconds = Number(headers.get("retry-after") ?? "");
+  return Number.isSafeInteger(seconds) && seconds > 0 ? seconds : null;
+}
+
 function buildApiPath(path: string): string {
   if (path.startsWith("/api/llm")) {
     return path;
@@ -60,6 +95,7 @@ async function requestLlm(
       parsed.success
         ? parsed.data.error
         : `Request failed with HTTP ${String(response.status)}`,
+      retryAfterOf(response.headers),
     );
   }
   return { body, headers: response.headers };
@@ -149,6 +185,16 @@ export const llmQueryKeys = {
 
 const REFRESH_MS = 30_000;
 
+/**
+ * Reports read many rows, so nothing repeats them on a timer: they are fetched
+ * when a panel needs them, on Refresh, and when an old tab is looked at again.
+ */
+export const REPORT = {
+  retry: retryBusy,
+  retryDelay: busyDelay,
+  staleTime: 60_000,
+} as const;
+
 export function llmQuotasQuery() {
   return queryOptions({
     queryKey: llmQueryKeys.quotas(),
@@ -169,13 +215,13 @@ export function llmPrioritiesQuery() {
   });
 }
 
+/** Each key comes with what it spent this month, so this is a report too. */
 export function llmKeysQuery() {
   return queryOptions({
     queryKey: llmQueryKeys.keys(),
     queryFn: ({ signal }) =>
       fetchLlmJson("/keys", z.array(VirtualKeyRecordSchema), signal),
-    retry: false,
-    refetchInterval: REFRESH_MS,
+    ...REPORT,
   });
 }
 
@@ -225,7 +271,7 @@ export function llmTracePayloadQuery(traceId: string, archiveKey?: string) {
         signal,
       ),
     enabled: traceId.trim().length > 0,
-    retry: false,
+    ...REPORT,
   });
 }
 

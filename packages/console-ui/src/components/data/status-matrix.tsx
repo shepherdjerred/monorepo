@@ -15,6 +15,8 @@ export type StatusMatrixCell = {
   readonly label?: string | undefined;
   /** Shown on hover and read after the label ("SLA 24h"). */
   readonly detail?: string | undefined;
+  /** An old value: it is drawn dimmed, whatever its status. */
+  readonly stale?: boolean | undefined;
 };
 
 export type StatusMatrixColumn = {
@@ -58,7 +60,11 @@ function MatrixCell({
     cell?.label !== undefined &&
     !cell.label.toLowerCase().includes(word.toLowerCase());
   return (
-    <span className="ui-matrix-cell" title={cell?.detail}>
+    <span
+      className="ui-matrix-cell"
+      data-stale={cell?.stale === true ? "" : undefined}
+      title={cell?.detail}
+    >
       <StatusGlyph
         severity={status === "missing" ? "unknown" : status}
         {...(status === "missing" ? { icon: MinusIcon } : {})}

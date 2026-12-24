@@ -100,6 +100,29 @@ export function harnessCell(
     : { status: "missing", label: "Not installed" };
 }
 
+function isSilent(host: FleetHost, now: Temporal.Instant): boolean {
+  const seen = host.heartbeat?.last_seen_at;
+  return (
+    seen === undefined ||
+    now.since(Temporal.Instant.from(seen)).total("hours") > SILENT_HOURS
+  );
+}
+
+/** What a silent host said last is dated, and vouches for nothing today. */
+function asOfReport(
+  host: FleetHost,
+  now: Temporal.Instant,
+  cell: StatusMatrixCell,
+): StatusMatrixCell {
+  if (host.heartbeat === null || !isSilent(host, now)) return cell;
+  return {
+    status: "unknown",
+    label: `${cell.label ?? ""}, ${age(host.heartbeat.last_seen_at)}`,
+    detail: "Last known value; the host has been silent for over 24 hours",
+    stale: true,
+  };
+}
+
 export function reportCell(
   host: FleetHost,
   now: Temporal.Instant,
@@ -112,22 +135,28 @@ export function reportCell(
       detail: "toolkit has not reported from this host",
     };
   }
-  const hours = now.since(Temporal.Instant.from(seen)).total("hours");
   return {
-    status: hours > SILENT_HOURS ? "warning" : "ok",
+    status: isSilent(host, now) ? "warning" : "ok",
     label: age(seen),
   };
 }
 
-export function proxyCell(host: FleetHost): StatusMatrixCell {
+export function proxyCell(
+  host: FleetHost,
+  now: Temporal.Instant,
+): StatusMatrixCell {
   if (host.heartbeat === null) return { status: "missing", label: "Unknown" };
-  return host.heartbeat.proxy_enabled
-    ? { status: "ok", label: "On" }
-    : {
-        status: "error",
-        label: "Off",
-        detail: "Harnesses call their providers directly",
-      };
+  return asOfReport(
+    host,
+    now,
+    host.heartbeat.proxy_enabled
+      ? { status: "ok", label: "On" }
+      : {
+          status: "error",
+          label: "Off",
+          detail: "Harnesses call their providers directly",
+        },
+  );
 }
 
 function caDaysLeft(host: FleetHost, now: Temporal.Instant): number | null {
@@ -154,24 +183,28 @@ export function caCell(
   if (host.heartbeat === null) return { status: "missing", label: "Unknown" };
   const days = caDaysLeft(host, now);
   if (days === null) {
-    return {
+    return asOfReport(host, now, {
       status: "missing",
       label: "None",
       detail: "The host reports no gateway certificate",
-    };
+    });
   }
-  return {
+  return asOfReport(host, now, {
     status: caStatus(days),
     label: days < 0 ? "Expired" : `${formatInt(days)} days left`,
-  };
+  });
 }
 
 /**
- * The version that most hosts run, or the one reported last when they tie.
+ * The version that most reporting hosts run, or the newest report's on a tie.
  * Versions are not compared by size: a build may be named by its commit.
  */
-export function commonVersion(hosts: readonly FleetHost[]): string | null {
+export function commonVersion(
+  hosts: readonly FleetHost[],
+  now: Temporal.Instant,
+): string | null {
   const beats = hosts
+    .filter((host) => !isSilent(host, now))
     .flatMap(({ heartbeat }) => (heartbeat === null ? [] : [heartbeat]))
     .toSorted((left, right) =>
       Temporal.Instant.compare(
@@ -191,38 +224,41 @@ export function commonVersion(hosts: readonly FleetHost[]): string | null {
 export function versionCell(
   host: FleetHost,
   common: string | null,
+  now: Temporal.Instant,
 ): StatusMatrixCell {
   const version = host.heartbeat?.toolkit_version;
   if (version === undefined) return { status: "missing", label: "Unknown" };
-  return version === common
-    ? { status: "ok", label: version }
-    : {
-        status: "warning",
-        label: version,
-        detail: `Other hosts run ${common ?? "another version"}`,
-      };
+  return asOfReport(
+    host,
+    now,
+    version === common
+      ? { status: "ok", label: version }
+      : {
+          status: "warning",
+          label: version,
+          detail: `Other hosts run ${common ?? "another version"}`,
+        },
+  );
 }
 
+/** Setup is counted for the hosts that still report; the rest are unknown. */
 export function fleetCounts(
   hosts: readonly FleetHost[],
   now: Temporal.Instant,
 ) {
-  const reporting = hosts.filter(
-    (host) => reportCell(host, now).status === "ok",
-  );
-  const heard = hosts.filter((host) => host.heartbeat !== null);
-  const common = commonVersion(hosts);
+  const reporting = hosts.filter((host) => !isSilent(host, now));
+  const common = commonVersion(hosts, now);
   return {
     hosts: hosts.length,
     reporting: reporting.length,
-    heard: heard.length,
-    proxied: heard.filter((host) => host.heartbeat?.proxy_enabled === true)
+    unknown: hosts.length - reporting.length,
+    proxied: reporting.filter((host) => host.heartbeat?.proxy_enabled === true)
       .length,
-    expiring: heard.filter((host) => {
+    expiring: reporting.filter((host) => {
       const days = caDaysLeft(host, now);
       return days !== null && caStatus(days) !== "ok";
     }).length,
-    outOfStep: heard.filter(
+    outOfStep: reporting.filter(
       (host) => host.heartbeat?.toolkit_version !== common,
     ).length,
   };

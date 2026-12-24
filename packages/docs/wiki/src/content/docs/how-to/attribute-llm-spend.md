@@ -56,12 +56,19 @@ traces resolve to a single caller automatically.
    API providers charge after free tokens and credits. Plan use is a catalog
    estimate for subscription turns captured over `:8080`, which nobody is billed
    for, so the console never adds the two.
+   Pages open on the last 24 hours; choose a longer **Time range** for a trend.
 3. The **Spend per day** charts plot the chosen range in whole UTC days from the
    gateway's daily rollup (`GET /admin/v1/spend/daily`), so they cover every
    recorded request rather than a sample of recent traces.
 4. In **Spend by**, choose workload, key, model, provider, host or billing mode
    to break down requests, tokens, cost, errors and latency. Compare the result
    with the providers' bills in **Gateway against bills**.
+   Open **Reported outside the gateway** at the end for provider usage, plan
+   quotas and each tool's own figures.
+
+   Hub runs one ledger report at a time, so over a long range the panels fill in
+   one after another.
+
 5. For scripted queries against the gateway or Prometheus:
 
    ```bash
@@ -86,8 +93,10 @@ both lifetimes.
 ## 3. Inspect traces and payloads in Hub `/llm/traces`
 
 1. Open `https://hub.tailnet-1a49.ts.net/llm/traces`.
-2. Open **Filters** to narrow by billing mode, provider, host and more. Choose
-   **Grouped sessions** or **Flat traces**.
+2. Open **Filters** to narrow by billing mode, provider, host and more. Tick
+   several values of one filter to see any of them; different filters must all
+   match. Choose **Grouped sessions** or **Flat traces**. With a filter on, a
+   session's totals cover only its matching turns.
 3. Select a session or a request. The inspector shows the conversation, the cost
    receipt, the span waterfall, and the redacted payloads hydrated from Tempo
    and `s3://llm-archive`. Use **Open in Tempo** or **Archive JSON** for deep

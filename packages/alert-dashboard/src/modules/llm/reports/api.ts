@@ -9,17 +9,24 @@ import {
 } from "@tanstack/react-query";
 import { z } from "zod";
 
-import { fetchLlmJson, fetchLlmPage, llmQueryKeys } from "#modules/llm/api.ts";
+import {
+  fetchLlmJson,
+  fetchLlmPage,
+  llmQueryKeys,
+  REPORT,
+} from "#modules/llm/api.ts";
 import { LlmApiError } from "./api-error.ts";
 import {
   CatalogReportSchema,
   FacetsSchema,
+  FinanceDaySchema,
   FinanceSummarySchema,
   FleetHostSchema,
   GroupedDailySpendRowSchema,
   GroupedSpendRowSchema,
   SessionRowSchema,
   SessionTurnSchema,
+  TotalSpendRowSchema,
   type SpendGroupBy,
 } from "#modules/llm/reports/schema.ts";
 import {
@@ -31,38 +38,29 @@ import {
   rangeSince,
   type Filters,
   type Range,
-  type StatusFilter,
 } from "#modules/llm/workbench/search.ts";
 
-const REFRESH_MS = 30_000;
 const LIVE_TAIL_MS = 5000;
 export const SESSIONS_LIMIT = 500;
 export const TURNS_LIMIT = 2000;
-const TRACE_PAGE = 100;
+const PAGE_ROWS = 100;
 
-type Params = Readonly<Record<string, string | number | undefined>>;
+type Value = string | number;
+type Params = Readonly<Record<string, Value | readonly Value[] | undefined>>;
 
-const STATUS_BOUNDS: Readonly<
-  Record<StatusFilter, readonly [min: number, max: number]>
-> = {
-  "2xx": [200, 299],
-  "3xx": [300, 399],
-  "4xx": [400, 499],
-  "5xx": [500, 599],
-  error: [400, 599],
-};
-
+/** The gateway reads a repeated name as several values. */
 function toQuery(params: Params): string {
   const search = new URLSearchParams();
   for (const [key, value] of Object.entries(params)) {
-    if (value !== undefined) search.set(key, String(value));
+    for (const entry of value === undefined ? [] : [value].flat()) {
+      search.append(key, String(entry));
+    }
   }
   return search.toString();
 }
 
+/** The one place that knows how the gateway names Hub's filters. */
 function filterParams(filters: Filters): Params {
-  const bounds =
-    filters.status === undefined ? undefined : STATUS_BOUNDS[filters.status];
   return {
     provider: filters.provider,
     billing_mode: filters.billingMode,
@@ -70,8 +68,8 @@ function filterParams(filters: Filters): Params {
     caller: filters.caller,
     model: filters.model,
     cost_basis: filters.costBasis,
-    status_min: bounds?.[0],
-    status_max: bounds?.[1],
+    status_class: filters.status,
+    unpriced_only: filters.unpriced === undefined ? undefined : "true",
   };
 }
 
@@ -96,7 +94,10 @@ function assertGrouped(rows: unknown): void {
 function groupedQuery<T extends z.ZodType>(
   path: "/spend" | "/spend/daily",
   schema: T,
-  request: { readonly filters: Filters; readonly groupBy: SpendGroupBy },
+  request: {
+    readonly filters: Filters;
+    readonly groupBy: SpendGroupBy | "total";
+  },
 ) {
   const { filters, groupBy } = request;
   return queryOptions({
@@ -111,8 +112,7 @@ function groupedQuery<T extends z.ZodType>(
       assertGrouped(rows);
       return z.array(schema).parse(rows);
     },
-    retry: false,
-    refetchInterval: REFRESH_MS,
+    ...REPORT,
   });
 }
 
@@ -130,6 +130,14 @@ export function groupedDailySpendQuery(
   });
 }
 
+/** One row for the whole slice: only it has percentiles across both modes. */
+export function totalSpendQuery(filters: Filters) {
+  return groupedQuery("/spend", TotalSpendRowSchema, {
+    filters,
+    groupBy: "total",
+  });
+}
+
 export function facetsQuery(filters: Filters) {
   return queryOptions({
     queryKey: reportKey("facets", filters),
@@ -142,8 +150,7 @@ export function facetsQuery(filters: Filters) {
         FacetsSchema,
         signal,
       ),
-    retry: false,
-    refetchInterval: REFRESH_MS,
+    ...REPORT,
   });
 }
 
@@ -156,8 +163,20 @@ export function financeSummaryQuery(range: Range) {
         FinanceSummarySchema,
         signal,
       ),
-    retry: false,
-    refetchInterval: REFRESH_MS,
+    ...REPORT,
+  });
+}
+
+export function financeDailyQuery(range: Range) {
+  return queryOptions({
+    queryKey: reportKey("finance-daily", range),
+    queryFn: ({ signal }) =>
+      fetchLlmJson(
+        `/finance/daily?${toQuery(rangeDays(range))}`,
+        z.array(FinanceDaySchema),
+        signal,
+      ),
+    ...REPORT,
   });
 }
 
@@ -166,8 +185,7 @@ export function catalogQuery() {
     queryKey: reportKey("catalog"),
     queryFn: ({ signal }) =>
       fetchLlmJson("/catalog", CatalogReportSchema, signal),
-    retry: false,
-    refetchInterval: 10 * REFRESH_MS,
+    ...REPORT,
   });
 }
 
@@ -176,26 +194,50 @@ export function fleetQuery() {
     queryKey: reportKey("fleet"),
     queryFn: ({ signal }) =>
       fetchLlmJson("/fleet/parity", z.array(FleetHostSchema), signal),
-    retry: false,
-    refetchInterval: 2 * REFRESH_MS,
+    ...REPORT,
   });
 }
 
-export function sessionsQuery(filters: Filters, live = false) {
+function sessionsPath(filters: Filters, limit: number, cursor?: string) {
+  return `/sessions?${toQuery({
+    ...filterParams(filters),
+    since: rangeSince(filters.range).toString(),
+    limit,
+    cursor,
+  })}`;
+}
+
+/** The newest sessions in one request, to rank them by size. */
+export function sessionsQuery(filters: Filters) {
   return queryOptions({
     queryKey: reportKey("sessions", filters),
     queryFn: ({ signal }) =>
       fetchLlmJson(
-        `/sessions?${toQuery({
-          ...filterParams(filters),
-          since: rangeSince(filters.range).toString(),
-          limit: SESSIONS_LIMIT,
-        })}`,
+        sessionsPath(filters, SESSIONS_LIMIT),
         z.array(SessionRowSchema),
         signal,
       ),
-    retry: false,
-    refetchInterval: live ? LIVE_TAIL_MS : REFRESH_MS,
+    ...REPORT,
+  });
+}
+
+export function sessionPagesQuery(filters: Filters, live: boolean) {
+  return infiniteQueryOptions({
+    queryKey: reportKey("session-pages", filters),
+    queryFn: ({ signal, pageParam }) =>
+      fetchLlmPage(
+        sessionsPath(
+          filters,
+          PAGE_ROWS,
+          pageParam === "" ? undefined : pageParam,
+        ),
+        SessionRowSchema,
+        signal,
+      ),
+    initialPageParam: "",
+    getNextPageParam: (page) => page.nextCursor,
+    ...REPORT,
+    refetchInterval: live && LIVE_TAIL_MS,
   });
 }
 
@@ -208,8 +250,7 @@ export function sessionTurnsQuery(sessionKey: string) {
         z.array(SessionTurnSchema),
         signal,
       ),
-    retry: false,
-    refetchInterval: REFRESH_MS,
+    ...REPORT,
   });
 }
 
@@ -241,8 +282,7 @@ export function turnArchiveQuery(
               z.array(TraceArchiveRowSchema),
               signal,
             ),
-    retry: false,
-    refetchInterval: REFRESH_MS,
+    ...REPORT,
   });
 }
 
@@ -260,7 +300,7 @@ export function tracePagesQuery(filters: Filters, live: boolean) {
         `/traces?${toQuery({
           ...filterParams(filters),
           since: rangeSince(filters.range).toString(),
-          limit: TRACE_PAGE,
+          limit: PAGE_ROWS,
           cursor: pageParam === "" ? undefined : pageParam,
         })}`,
         TraceArchiveRowSchema,
@@ -268,7 +308,7 @@ export function tracePagesQuery(filters: Filters, live: boolean) {
       ),
     initialPageParam: "",
     getNextPageParam: (page) => page.nextCursor,
-    retry: false,
-    refetchInterval: live ? LIVE_TAIL_MS : REFRESH_MS,
+    ...REPORT,
+    refetchInterval: live && LIVE_TAIL_MS,
   });
 }

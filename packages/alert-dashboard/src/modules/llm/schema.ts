@@ -323,23 +323,37 @@ export const BudgetsQuerySchema = z.object({
   key_id: z.uuid().optional(),
 });
 
-export const TracesQuerySchema = z.object({
-  limit: z.coerce.number().int().min(1).max(1000).optional(),
-  provider: RecordedProviderSchema.optional(),
-  billing_mode: BillingModeSchema.optional(),
-  caller: NonEmptyTextSchema.optional(),
-  session_id: NonEmptyTextSchema.optional(),
-  model: NonEmptyTextSchema.optional(),
-  host: NonEmptyTextSchema.optional(),
-  launch_id: NonEmptyTextSchema.optional(),
-  agent_key: NonEmptyTextSchema.optional(),
-  cost_basis: TraceCostBasisSchema.optional(),
-  unpriced_only: z.enum(["true", "false"]).optional(),
+/** A query name given once or repeated; any of the values may match. */
+function oneOrMore<T extends z.ZodType>(value: T) {
+  return z
+    .union([value.transform((single) => [single]), z.array(value)])
+    .optional();
+}
+
+/** What traces, facets, sessions and grouped spend all accept. */
+export const TrafficFilterShape = {
+  provider: oneOrMore(RecordedProviderSchema),
+  billing_mode: oneOrMore(BillingModeSchema),
+  caller: oneOrMore(NonEmptyTextSchema),
+  model: oneOrMore(NonEmptyTextSchema),
+  host: oneOrMore(NonEmptyTextSchema),
+  cost_basis: oneOrMore(TraceCostBasisSchema),
+  status_class: oneOrMore(z.enum(["1xx", "2xx", "3xx", "4xx", "5xx"])),
   status_min: z.coerce.number().int().min(100).max(599).optional(),
   status_max: z.coerce.number().int().min(100).max(599).optional(),
+  unpriced_only: z.enum(["true", "false"]).optional(),
   since: IsoDateTimeSchema.optional(),
   until: IsoDateTimeSchema.optional(),
-  cursor: z.string().trim().min(1).max(512).optional(),
+};
+export const CursorSchema = z.string().trim().min(1).max(512).optional();
+
+export const TracesQuerySchema = z.object({
+  ...TrafficFilterShape,
+  limit: z.coerce.number().int().min(1).max(1000).optional(),
+  session_id: NonEmptyTextSchema.optional(),
+  launch_id: NonEmptyTextSchema.optional(),
+  agent_key: NonEmptyTextSchema.optional(),
+  cursor: CursorSchema,
 });
 
 export const ArchiveKeyQuerySchema = z

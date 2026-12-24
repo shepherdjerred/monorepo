@@ -10,6 +10,7 @@ import { providerTitle } from "#modules/llm/presentation.ts";
 import { financeSummaryQuery } from "#modules/llm/reports/api.ts";
 import type { ProviderPosition } from "#modules/llm/reports/schema.ts";
 import { formatRecordedUsd } from "#modules/llm/trace-cost.ts";
+import { includesProvider } from "#modules/llm/workbench/finance.ts";
 import { ProviderDot } from "#modules/llm/workbench/micro-bars.tsx";
 import { Panel } from "#modules/llm/workbench/panel.tsx";
 import { ReportBlock } from "#modules/llm/workbench/report-block.tsx";
@@ -98,10 +99,8 @@ export function Reconciliation({
             caption="Gateway records against provider bills"
             hideCaption
             stack
-            rows={providers.filter(
-              (row) =>
-                filters.provider === undefined ||
-                row.provider === filters.provider,
+            rows={providers.filter((row) =>
+              includesProvider(filters.provider, row.provider),
             )}
             rowKey={(row) => row.provider}
             columns={COLUMNS}

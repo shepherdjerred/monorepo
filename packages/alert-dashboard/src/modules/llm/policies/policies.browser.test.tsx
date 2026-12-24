@@ -1,3 +1,4 @@
+import { Temporal } from "@js-temporal/polyfill";
 import {
   expectNoAxeViolations,
   setTheme,
@@ -7,8 +8,10 @@ import {
 import { describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
+import { clockTime } from "#client/time.ts";
 import {
   setupConsoleTests,
+  TEST_NOW,
   type RecordedCall,
 } from "#modules/llm/workbench/browser-harness.tsx";
 
@@ -39,6 +42,23 @@ function elementAtCentre(element: Element): Element | null {
     box.top + box.height / 2,
   );
 }
+
+const rateHeader = (at: Temporal.Instant) =>
+  page.getByRole("columnheader", {
+    name: `Rate, minute to ${clockTime(at.epochMilliseconds)}`,
+  });
+
+describe("the keys table", () => {
+  it("says which minute the rates cover, until Refresh reads them again", async () => {
+    await mount("/llm/policies");
+    const read = Temporal.Instant.from(TEST_NOW);
+    await expect.element(rateHeader(read)).toBeVisible();
+    const later = read.add({ minutes: 12 });
+    vi.setSystemTime(later.epochMilliseconds);
+    await userEvent.click(page.getByRole("button", { name: "Refresh" }));
+    await expect.element(rateHeader(later)).toBeVisible();
+  });
+});
 
 describe("a new secret", () => {
   it("is shown once when a key is created, and kept nowhere", async () => {

@@ -31,34 +31,70 @@ function epoch(iso: string): number {
 
 /**
  * A harness can put many requests in one trace, and a turn does not say which
- * archived object is its own, so match on what both records state.
+ * archived object is its own, so match on what both records state. Several
+ * matches prove nothing about which one is right.
  */
-export function archiveRowForTurn(
+export function archiveRowsForTurn(
   rows: readonly TraceArchiveRow[],
   turn: SessionTurn,
-): TraceArchiveRow | undefined {
-  return rows
-    .filter(
-      (row) =>
-        row.trace_id === turn.trace_id &&
-        row.input_tokens === turn.input_tokens &&
-        row.output_tokens === turn.output_tokens &&
-        row.status_code === turn.status_code,
-    )
-    .toSorted(
-      (left, right) =>
-        Math.abs(epoch(left.started_at) - epoch(turn.created_at)) -
-        Math.abs(epoch(right.started_at) - epoch(turn.created_at)),
-    )[0];
+): readonly TraceArchiveRow[] {
+  return rows.filter(
+    (row) =>
+      row.trace_id === turn.trace_id &&
+      row.input_tokens === turn.input_tokens &&
+      row.output_tokens === turn.output_tokens &&
+      row.status_code === turn.status_code,
+  );
 }
 
-function TurnDetail({
-  turn,
-  sessionStart,
+/** Only for turns that name no archived object, which older ones do not. */
+function MatchNotice({
+  count,
 }: {
+  readonly count: number;
+}): React.JSX.Element | null {
+  if (count === 0) return null;
+  return count === 1 ? (
+    <Banner severity="info">
+      Match not certain. These messages come from the archived request with the
+      same trace, tokens and status. The gateway did not yet record the exact
+      one when this turn ran.
+    </Banner>
+  ) : (
+    <Banner severity="warning">
+      {`${formatInt(count)} archived requests fit this turn, so the match is not certain and no messages are shown.`}
+    </Banner>
+  );
+}
+
+type TurnDetailProps = {
   readonly turn: SessionTurn;
   readonly sessionStart: string;
-}): React.JSX.Element {
+};
+
+/** A turn with a span names its archived object, if the archive index has one. */
+function LinkedTurn({
+  turn,
+}: Pick<TurnDetailProps, "turn">): React.JSX.Element {
+  const key = turn.trace_id === null ? null : turn.archive_key;
+  const payload = useQuery({
+    ...llmTracePayloadQuery(turn.trace_id ?? "", key ?? undefined),
+    enabled: key !== null,
+  });
+  return (
+    <RequestDetail
+      facts={factsFromTurn(turn)}
+      payload={key === null ? null : payload}
+      missing="No archive found for this turn. The gateway archives a request shortly after it ends, so a new one may still appear."
+    />
+  );
+}
+
+/** A turn from before the gateway kept spans: look for what fits it. */
+function UnlinkedTurn({
+  turn,
+  sessionStart,
+}: TurnDetailProps): React.JSX.Element {
   const since = Temporal.Instant.from(sessionStart)
     .subtract({ hours: 1 })
     .toString();
@@ -70,27 +106,45 @@ function TurnDetail({
       since,
     }),
   );
-  const row = archiveRowForTurn(archive.data ?? [], turn);
+  const matches = archiveRowsForTurn(archive.data ?? [], turn);
   // A session known only by its trace has one request, so the id is enough.
   const alone = turn.session_id === null && turn.launch_id === null;
   const located =
     turn.trace_id !== null &&
-    (alone || row !== undefined || !archive.isSuccess);
+    (alone || archive.isPending || matches.length === 1);
   const payload = useQuery({
-    ...llmTracePayloadQuery(turn.trace_id ?? "", row?.archive_key),
-    enabled: located && !(row === undefined && !alone && archive.isPending),
+    ...llmTracePayloadQuery(turn.trace_id ?? "", matches[0]?.archive_key),
+    enabled: turn.trace_id !== null && (alone || matches.length === 1),
   });
-  const facts = factsFromTurn(turn);
   return (
     <>
-      <RequestFactsRow facts={facts} />
       {!alone && archive.isError ? (
         <Banner severity="warning">
-          The archive index could not be read. The messages below may belong to
-          another request of the same trace.
+          The archive index could not be read, so the messages of this turn are
+          not shown.
         </Banner>
       ) : null}
-      <RequestDetail facts={facts} payload={located ? payload : null} />
+      <MatchNotice count={alone ? 0 : matches.length} />
+      <RequestDetail
+        facts={factsFromTurn(turn)}
+        payload={located ? payload : null}
+      />
+    </>
+  );
+}
+
+function TurnDetail({
+  turn,
+  sessionStart,
+}: TurnDetailProps): React.JSX.Element {
+  return (
+    <>
+      <RequestFactsRow facts={factsFromTurn(turn)} />
+      {turn.span_id === null ? (
+        <UnlinkedTurn turn={turn} sessionStart={sessionStart} />
+      ) : (
+        <LinkedTurn turn={turn} />
+      )}
     </>
   );
 }

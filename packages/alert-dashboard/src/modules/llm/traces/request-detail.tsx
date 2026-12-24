@@ -190,11 +190,14 @@ function Spans({
 export function RequestDetail({
   facts,
   payload,
+  missing = "No archived request can be tied to this turn.",
 }: {
   /** Null when only Tempo knows the trace. */
   readonly facts: RequestFacts | null;
   /** Null when the archive has no object that matches the request. */
   readonly payload: UseQueryResult<TracePayloadHydration> | null;
+  /** Why there is no object. */
+  readonly missing?: string;
 }): React.JSX.Element {
   const [view, setView] = useState<View>("conversation");
   return (
@@ -216,8 +219,7 @@ export function RequestDetail({
           )
         ) : payload === null ? (
           <State kind="empty">
-            No archived request matches this turn. Its receipt comes from the
-            ledger.
+            {`${missing} Its receipt comes from the ledger.`}
           </State>
         ) : (
           <ReportBlock query={payload} label="Archived request">

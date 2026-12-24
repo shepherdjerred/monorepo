@@ -273,6 +273,8 @@ const app = createApp({
   },
   modules: serverModules,
 });
+/** Longer than the wait and the report limit in the llm module together. */
+const LLM_IDLE_TIMEOUT_SECONDS = 130;
 const server = Bun.serve({
   hostname: config.HOST,
   port: config.PORT,
@@ -280,6 +282,10 @@ const server = Bun.serve({
   fetch(request, bunServer) {
     const peer = bunServer.requestIP(request);
     if (peer !== null) requestPeers.set(request, peer.address);
+    // An LLM report may wait its turn and then read a wide range in silence.
+    if (new URL(request.url).pathname.startsWith("/api/llm/")) {
+      bunServer.timeout(request, LLM_IDLE_TIMEOUT_SECONDS);
+    }
     return app.fetch(request);
   },
 });

@@ -19,12 +19,20 @@ export const PRIVATE_HEADERS = {
   "x-content-type-options": "nosniff",
 } as const;
 const UPSTREAM_TIMEOUT_MS = 15_000;
-const ALLOWED_UPSTREAM_STATUSES = new Set([200, 201, 400, 404, 503]);
+/**
+ * For everything that reads the gateway's ledger or archive index. Each query
+ * waits up to 15 seconds for its turn and runs for up to 30, and a report has
+ * at most two. Hub leaves the gateway time to say so itself.
+ */
+export const REPORT_TIMEOUT_MS = 95_000;
+const ALLOWED_UPSTREAM_STATUSES = new Set([200, 201, 400, 404, 429, 503]);
 const JsonRecordSchema = z.record(z.string(), z.unknown());
 const OPERATOR_LOGIN_HEADER = "tailscale-user-login";
 const ACTOR_HEADER = "x-llm-admin-actor";
 const ActorSchema = z.string().regex(/^[\u{20}-\u{7E}]{1,200}$/u);
 export const NEXT_CURSOR_HEADER = "x-next-cursor";
+/** The next page of a list, and how long a busy gateway asks to wait. */
+const RELAYED_HEADERS = [NEXT_CURSOR_HEADER, "retry-after"] as const;
 export const NOT_AVAILABLE_STATUS = 501;
 
 export type LlmArchiveReaderFn = (
@@ -135,32 +143,53 @@ function relayUpstream(
   if ([404, 405].includes(upstream.status) && !isJson(upstream)) {
     return notAvailableResponse(context);
   }
+  if (!write && upstream.status === 504) return timedOutResponse(context);
   if (!ALLOWED_UPSTREAM_STATUSES.has(upstream.status) || !isJson(upstream)) {
     const refused = upstream.status >= 400 && upstream.status < 500;
     return write && !refused
       ? unconfirmedResponse(context)
       : unavailableResponse(context);
   }
-  const cursor = upstream.headers.get(NEXT_CURSOR_HEADER);
+  const relayed = RELAYED_HEADERS.flatMap((name) => {
+    const value = upstream.headers.get(name);
+    return value === null ? [] : [[name, value] as const];
+  });
   return new Response(upstream.body, {
     status: upstream.status,
     headers: {
       ...PRIVATE_HEADERS,
       "content-type": "application/json",
-      ...(cursor === null ? {} : { [NEXT_CURSOR_HEADER]: cursor }),
+      ...Object.fromEntries(relayed),
     },
   });
 }
 
+function timedOutResponse(context: Context): Response {
+  return context.json(
+    { error: "The LLM Gateway took too long. Choose a shorter time range." },
+    504,
+    PRIVATE_HEADERS,
+  );
+}
+
+type UpstreamRequest = {
+  readonly method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
+  readonly upstreamPath: string;
+  readonly query?: URLSearchParams | undefined;
+  readonly body?: string | undefined;
+  readonly timeoutMs?: number | undefined;
+};
+
+export type SendUpstream = (
+  context: Context,
+  runtime: GatewayRuntime,
+  options: UpstreamRequest,
+) => Promise<Response>;
+
 export async function sendUpstream(
   context: Context,
   runtime: GatewayRuntime,
-  options: {
-    readonly method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
-    readonly upstreamPath: string;
-    readonly query?: URLSearchParams | undefined;
-    readonly body?: string | undefined;
-  },
+  options: UpstreamRequest,
 ): Promise<Response> {
   if (runtime.config === null || runtime.origin === null) {
     return unconfiguredResponse(context);
@@ -168,6 +197,7 @@ export async function sendUpstream(
   const target = new URL(options.upstreamPath, runtime.origin);
   const write = options.method !== "GET";
   if (options.query !== undefined) target.search = options.query.toString();
+  const timeout = AbortSignal.timeout(options.timeoutMs ?? UPSTREAM_TIMEOUT_MS);
   try {
     const headers: Record<string, string> = {
       accept: "application/json",
@@ -180,10 +210,7 @@ export async function sendUpstream(
     const upstream = await runtime.requestUpstream(target, {
       method: options.method,
       redirect: "error",
-      signal: AbortSignal.any([
-        context.req.raw.signal,
-        AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
-      ]),
+      signal: AbortSignal.any([context.req.raw.signal, timeout]),
       headers,
       ...(options.body === undefined ? {} : { body: options.body }),
     });
@@ -191,7 +218,10 @@ export async function sendUpstream(
     if (response.body !== upstream.body) await upstream.body?.cancel();
     return response;
   } catch {
-    return write ? unconfirmedResponse(context) : unavailableResponse(context);
+    if (write) return unconfirmedResponse(context);
+    return timeout.aborted
+      ? timedOutResponse(context)
+      : unavailableResponse(context);
   }
 }
 
@@ -219,6 +249,7 @@ async function fetchGatewayTraceRows(
   let response = await sendUpstream(context, runtime, {
     method: "GET",
     upstreamPath: `/admin/v1/traces/${encodeURIComponent(traceId)}`,
+    timeoutMs: REPORT_TIMEOUT_MS,
   });
   if (response.status === 404) {
     await response.body?.cancel();
@@ -230,8 +261,11 @@ async function fetchGatewayTraceRows(
       method: "GET",
       upstreamPath: "/admin/v1/traces",
       query: new URLSearchParams({ limit: "1000" }),
+      timeoutMs: REPORT_TIMEOUT_MS,
     });
   }
+  // Busy or stopped: the page has to know which, to wait or to give up.
+  if ([503, 504].includes(response.status)) return { ok: false, response };
   if (response.status !== 200) {
     await response.body?.cancel();
     return { ok: false, response: unavailableResponse(context) };
