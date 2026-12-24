@@ -534,8 +534,8 @@ COPY --from=media-regex-build /out/media-regex /opt/media-regex
 COPY --from=renovate-test-server /out/temporal-test-server /opt/renovate-test-server
 COPY --from=media-generate /out/renovate-cache/prisma /opt/renovate-prisma-cache/prisma
 COPY .mise.toml /app/.mise.toml
-RUN ln -s /opt/media-regex/RegexOracle /usr/local/bin/RegexOracle \
-    && bun -e 'const request = {protocolVersion: 1, requests: [{pattern: "(?<=Movie[ .])2160p", value: "Movie.2160P.WEB"}, {pattern: "(?<!HD)TV", value: "HDTV"}, {pattern: "(", value: "invalid"}]}; const result = Bun.spawnSync(["RegexOracle"], {stdin: Buffer.from(JSON.stringify(request)), stdout: "pipe", stderr: "pipe"}); if (result.exitCode !== 0) throw new Error("Media regex runtime failed"); const output = JSON.parse(result.stdout.toString()); if (output.protocolVersion !== 1 || output.engine !== "dotnet-ignorecase" || output.culture !== "en-US" || JSON.stringify(output.observations.map(item => item.result)) !== JSON.stringify(["match", "no_match", "unknown"])) throw new Error("Media regex protocol mismatch");'
+RUN --mount=type=bind,source=packages/media/scripts/regex-oracle/self-check.ts,target=/tmp/regex-self-check.ts \
+    ln -s /opt/media-regex/RegexOracle /usr/local/bin/RegexOracle && bun /tmp/regex-self-check.ts
 
 # Every guarded Argo module, so a new import of argocd.ts ships with it.
 COPY --parents --exclude=**/*.test.ts packages/homelab/scripts/argocd/*.ts ./

@@ -2604,6 +2604,12 @@ locks; final guards use only exact pattern/input observations. New predicates
 without observations protect until evidence is refreshed. Acquisition-referenced
 candidate evidence stays immutable.
 
+The image build and the native-tools setup both run
+[`self-check.ts`](scripts/regex-oracle/self-check.ts). It passes `--self-check`,
+which uses the same matching code with a 30 second match deadline and exits with
+an error on a timeout, so a busy host cannot look like a protocol mismatch.
+Production never passes the flag; there a timeout stays an `unknown` observation.
+
 Native verification requires that same self-contained matcher on `PATH`; a
 missing executable fails the check. From the repository root, publish with the
 pinned SDK and runtime, retaining the entire output directory beside its binary:

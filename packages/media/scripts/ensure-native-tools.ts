@@ -10,6 +10,7 @@ import {
   resolveRegexOracleBinary,
   resolveVenvPaths,
 } from "./native-tools-support.ts";
+import { verifyRegexOracle } from "./regex-oracle/self-check.ts";
 
 const mediaRoot = path.resolve(import.meta.dir, "..");
 const repositoryRoot = path.resolve(mediaRoot, "..", "..");
@@ -170,13 +171,6 @@ async function atomicFile(
   await rename(temporary, destination);
 }
 
-const RegexSmokeResponseSchema = z.object({
-  protocolVersion: z.literal(1),
-  engine: z.literal("dotnet-ignorecase"),
-  culture: z.literal("en-US"),
-  observations: z.array(z.object({ result: z.string() })),
-});
-
 function windowsSystemEnv(): Record<string, string | undefined> {
   if (process.platform !== "win32") return {};
   return {
@@ -187,48 +181,6 @@ function windowsSystemEnv(): Record<string, string | undefined> {
       ? {}
       : { ComSpec: Bun.env["ComSpec"] }),
   };
-}
-
-function verifyRegexOracle(executable: string): void {
-  const request = JSON.stringify({
-    protocolVersion: 1,
-    requests: [
-      { pattern: "(?<=Movie[ .])2160p", value: "Movie.2160P.WEB" },
-      { pattern: "(?<!HD)TV", value: "HDTV" },
-      { pattern: "(", value: "invalid" },
-    ],
-  });
-  const result = Bun.spawnSync([executable], {
-    stdin: new TextEncoder().encode(request),
-    stdout: "pipe",
-    stderr: "pipe",
-    env: {
-      PATH: Bun.env["PATH"],
-      ...windowsSystemEnv(),
-      DOTNET_NOLOGO: "1",
-      LANG: "en_US.UTF-8",
-    },
-    windowsHide: true,
-  });
-  if (result.exitCode !== 0) {
-    throw new Error(
-      `RegexOracle smoke test failed (${String(result.exitCode)}): ${result.stderr.toString().trim()}`,
-    );
-  }
-  const parsed = RegexSmokeResponseSchema.parse(
-    JSON.parse(result.stdout.toString()),
-  );
-  const outcomes = parsed.observations.map((item) => item.result);
-  if (
-    outcomes.length !== 3 ||
-    outcomes[0] !== "match" ||
-    outcomes[1] !== "no_match" ||
-    outcomes[2] !== "unknown"
-  ) {
-    throw new Error(
-      `RegexOracle protocol mismatch: ${JSON.stringify(outcomes)}`,
-    );
-  }
 }
 
 async function ensureRegexOracle(cacheRoot: string): Promise<string> {
@@ -286,7 +238,7 @@ async function ensureRegexOracle(cacheRoot: string): Promise<string> {
       const stagedBinary = resolveRegexOracleBinary(
         path.join(stagingDir, "publish"),
       );
-      verifyRegexOracle(stagedBinary);
+      verifyRegexOracle(stagedBinary, windowsSystemEnv());
       await Bun.write(path.join(stagingDir, "ready"), `${digest}\n`);
       await rename(stagingDir, entryDir);
     } catch (error) {
@@ -436,7 +388,7 @@ async function linkVerifiedNativeTools(
   if (!(await Bun.file(analysisScript).exists())) {
     throw new Error(`Missing subtitle analysis script at ${analysisScript}`);
   }
-  verifyRegexOracle(regexBinary);
+  verifyRegexOracle(regexBinary, windowsSystemEnv());
   verifySubtitleTools(subtitles.venvPython, subtitles.ffsubsyncBin);
 
   await mkdir(generatedBinDir, { recursive: true });
