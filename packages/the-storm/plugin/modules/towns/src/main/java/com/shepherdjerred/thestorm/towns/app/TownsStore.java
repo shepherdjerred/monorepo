@@ -2,7 +2,9 @@ package com.shepherdjerred.thestorm.towns.app;
 
 import com.shepherdjerred.thestorm.towns.domain.land.ChunkPos;
 import com.shepherdjerred.thestorm.towns.domain.land.Claim;
+import com.shepherdjerred.thestorm.towns.domain.town.GuestPass;
 import com.shepherdjerred.thestorm.towns.domain.town.Town;
+import com.shepherdjerred.thestorm.towns.domain.town.TownAlliance;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -61,4 +63,16 @@ public interface TownsStore {
 
   /** Replaces all claims in one transaction. */
   CompletableFuture<Void> saveClaims(List<Claim> claims);
+
+  /** Stores a guest pass, replacing any pass the same guest held in that town. */
+  CompletableFuture<Void> saveGuestPass(GuestPass pass);
+
+  /** Deletes a guest's pass in a town. */
+  CompletableFuture<Void> deleteGuestPass(UUID townId, UUID guest);
+
+  /** Stores an alliance record, replacing any record of the same pair. */
+  CompletableFuture<Void> saveAlliance(TownAlliance alliance);
+
+  /** Deletes the alliance between two towns. */
+  CompletableFuture<Void> deleteAlliance(UUID firstTown, UUID secondTown);
 }

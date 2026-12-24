@@ -6,6 +6,11 @@ public enum TrustLevel {
   OWNER,
   /** A member: may do anything on the town's land except what flags forbid everyone. */
   TRUSTED,
+  /**
+   * A guest builder (a guest pass, or a member of an allied town): may place blocks and break
+   * blocks they placed, but not touch the town's own blocks, containers, or animals.
+   */
+  GUEST,
   /** Anyone else: limited to what the claim's public flags allow. */
   OUTSIDER,
 }

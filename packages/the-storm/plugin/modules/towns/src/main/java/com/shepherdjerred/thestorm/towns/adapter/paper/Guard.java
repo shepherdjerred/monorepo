@@ -4,9 +4,12 @@ import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.towns.app.TownsState;
 import com.shepherdjerred.thestorm.towns.domain.land.Land;
 import com.shepherdjerred.thestorm.towns.domain.protection.Act;
+import com.shepherdjerred.thestorm.towns.domain.protection.Action;
 import com.shepherdjerred.thestorm.towns.domain.protection.Actor;
 import com.shepherdjerred.thestorm.towns.domain.protection.Denial;
 import com.shepherdjerred.thestorm.towns.domain.protection.ProtectionEngine;
+import com.shepherdjerred.thestorm.towns.domain.protection.Subject;
+import com.shepherdjerred.thestorm.towns.domain.protection.TrustLevel;
 import com.shepherdjerred.thestorm.towns.domain.protection.Verdict;
 import com.shepherdjerred.thestorm.towns.domain.protection.Victim;
 import com.shepherdjerred.thestorm.towns.domain.world.WorldEffect;
@@ -169,6 +172,13 @@ final class Guard {
 
   ProtectionEngine engine() {
     return engine;
+  }
+
+  /** Whether {@code player} holds guest building rights on {@code land} (a pass or an ally). */
+  boolean isGuest(Player player, Land land) {
+    return land instanceof Land.TownLand(var claim)
+        && state.trustOf(player.getUniqueId(), claim, new Act(Action.BUILD, Subject.BLOCK))
+            == TrustLevel.GUEST;
   }
 
   Verdict verdict(Player player, Act act, Land land) {

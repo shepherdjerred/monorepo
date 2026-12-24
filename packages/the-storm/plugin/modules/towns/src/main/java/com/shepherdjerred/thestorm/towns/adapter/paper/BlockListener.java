@@ -37,20 +37,45 @@ final class BlockListener implements Listener {
 
   private final Guard guard;
   private final BlockKinds kinds;
+  private final GuestBuilds guestBuilds;
 
-  BlockListener(Guard guard, BlockKinds kinds) {
+  BlockListener(Guard guard, BlockKinds kinds, GuestBuilds guestBuilds) {
     this.guard = guard;
     this.kinds = kinds;
+    this.guestBuilds = guestBuilds;
   }
 
   @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
   void onBreak(BlockBreakEvent event) {
     var block = event.getBlock();
     var player = event.getPlayer();
-    check(event, player, new Act(Action.BREAK, kinds.subject(block.getType())), block);
+    // A guest builder may take back a block they placed themselves, nothing else of the town's.
+    if (!guestOwnBlock(player, block)) {
+      check(event, player, new Act(Action.BREAK, kinds.subject(block.getType())), block);
+    }
     if (!event.isCancelled() && !mayDropSupported(player, block)) {
       event.setCancelled(true);
     }
+  }
+
+  private boolean guestOwnBlock(Player player, Block block) {
+    return guard.isGuest(player, guard.land(block))
+        && player.getUniqueId().equals(guestBuilds.placedBy(block));
+  }
+
+  /** Remembers a guest's placements, so only those blocks may be broken by the guest later. */
+  @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+  void onGuestPlaced(BlockPlaceEvent event) {
+    var block = event.getBlock();
+    if (guard.isGuest(event.getPlayer(), guard.land(block))) {
+      guestBuilds.record(block, event.getPlayer().getUniqueId());
+    }
+  }
+
+  /** Whoever broke it, the block is gone and so is any guest's mark on it. */
+  @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+  void onBroken(BlockBreakEvent event) {
+    guestBuilds.forget(event.getBlock());
   }
 
   /**

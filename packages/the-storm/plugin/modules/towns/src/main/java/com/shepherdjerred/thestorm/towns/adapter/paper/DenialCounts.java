@@ -127,6 +127,8 @@ final class DenialCounts {
     return switch (denial) {
       case Denial.ByTown(var townId, var action) ->
           new ProtectionDenials.Key(act(action), Reason.CLAIM, townLand(state, townId));
+      case Denial.AsGuest(var townId, var action) ->
+          new ProtectionDenials.Key(act(action), Reason.CLAIM, townLand(state, townId));
       case Denial.ByRegion(_, var action) ->
           new ProtectionDenials.Key(act(action), Reason.REGION, Land.REGION);
       case Denial.NoPvp() ->

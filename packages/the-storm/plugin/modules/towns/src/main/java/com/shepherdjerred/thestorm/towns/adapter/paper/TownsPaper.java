@@ -246,6 +246,7 @@ public final class TownsPaper {
         });
     var kinds = new BlockKinds();
     var placers = new Placers(new NamespacedKey(plugin, "placed_by"));
+    var guestBuilds = new GuestBuilds(new NamespacedKey(plugin, "guest_placed"));
     var locks =
         new LockGuard(
             new LockGuard.Parts(
@@ -292,7 +293,8 @@ public final class TownsPaper {
         List.of(
             new SpawnRegions(server, state, config),
             spawnChunks,
-            new BlockListener(guard, kinds),
+            new BlockListener(guard, kinds, guestBuilds),
+            new GuestBuildCleanup(guestBuilds),
             new InteractListener(guard, kinds, locks),
             new EntityListener(guard, drops),
             new CombatListener(guard, loaded.pvp()),
@@ -352,7 +354,8 @@ public final class TownsPaper {
                 runtime,
                 config.claims().autoClaim(),
                 borders,
-                new TownAdminCommands(members, loaded.settling(), names, runtime)));
+                new TownAdminCommands(members, loaded.settling(), names, runtime),
+                new GuestCommands(towns, names, runtime)));
     TownsPermissions.register(plugin.getServer().getPluginManager());
     var lockCommands =
         new LockCommands(
@@ -395,7 +398,11 @@ public final class TownsPaper {
               plotCommands.register(context.commands(event.registrar()));
             });
     return new Installed(
-        new PaperProtection(server, guard, locks, new PaperProtection.Rendering(kinds, notices)),
+        new PaperProtection(
+            server,
+            guard,
+            new PaperProtection.Ports(locks, new GuestBreaks(server, guard, guestBuilds)),
+            new PaperProtection.Rendering(kinds, notices)),
         new PaperSettledLand(state),
         towns.milestones(),
         spawnChunks::close);

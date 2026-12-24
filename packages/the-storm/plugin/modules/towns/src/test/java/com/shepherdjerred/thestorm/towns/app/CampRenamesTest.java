@@ -157,6 +157,28 @@ final class CampRenamesTest {
       public CompletableFuture<Void> saveClaims(List<Claim> claims) {
         throw new UnsupportedOperationException();
       }
+
+      @Override
+      public CompletableFuture<Void> saveGuestPass(
+          com.shepherdjerred.thestorm.towns.domain.town.GuestPass pass) {
+        throw new UnsupportedOperationException();
+      }
+
+      @Override
+      public CompletableFuture<Void> deleteGuestPass(UUID townId, UUID guest) {
+        throw new UnsupportedOperationException();
+      }
+
+      @Override
+      public CompletableFuture<Void> saveAlliance(
+          com.shepherdjerred.thestorm.towns.domain.town.TownAlliance alliance) {
+        throw new UnsupportedOperationException();
+      }
+
+      @Override
+      public CompletableFuture<Void> deleteAlliance(UUID firstTown, UUID secondTown) {
+        throw new UnsupportedOperationException();
+      }
     };
   }
 }

@@ -24,7 +24,28 @@ final class TownLandRule {
     }
     return switch (trust.trustOf(actor.player(), claim, act)) {
       case OWNER, TRUSTED -> Verdict.allow();
+      case GUEST -> guest(act, claim);
       case OUTSIDER -> outsider(act, claim);
+    };
+  }
+
+  /**
+   * A guest builder may place and use doors and switches. Breaking is only allowed for blocks the
+   * guest placed themselves, which the Paper layer checks separately (it knows the blocks); here it
+   * is denied, and the adapter lets the guest's own placements through.
+   */
+  private static Verdict guest(Act act, Claim claim) {
+    return switch (act.action()) {
+      case BUILD, INTERACT, USE_REDSTONE -> Verdict.allow();
+      case BREAK,
+          OPEN_CONTAINER,
+          PLACE_ENTITY,
+          DAMAGE_ENTITY,
+          INTERACT_ENTITY,
+          ATTACK_PLAYER,
+          TELEPORT_INTO,
+          SET_HOME ->
+          new Verdict.Deny(new Denial.AsGuest(claim.townId(), act.action()));
     };
   }
 
@@ -39,7 +60,8 @@ final class TownLandRule {
     }
     return switch (trust.trustOf(actor.player(), claim, ProtectionEngine.PICK_UP)) {
       case OWNER, TRUSTED -> Verdict.allow();
-      case OUTSIDER -> new Verdict.Deny(new Denial.PrivatePickup(claim.townId(), claim.resident()));
+      case GUEST, OUTSIDER ->
+          new Verdict.Deny(new Denial.PrivatePickup(claim.townId(), claim.resident()));
     };
   }
 

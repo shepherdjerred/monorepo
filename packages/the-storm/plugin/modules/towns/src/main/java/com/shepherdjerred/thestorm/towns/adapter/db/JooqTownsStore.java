@@ -19,7 +19,6 @@ import com.shepherdjerred.thestorm.towns.app.HeritageTownImport;
 import com.shepherdjerred.thestorm.towns.app.TownPayout;
 import com.shepherdjerred.thestorm.towns.app.TownRoles;
 import com.shepherdjerred.thestorm.towns.app.TownsSnapshot;
-import com.shepherdjerred.thestorm.towns.app.TownsStore;
 import com.shepherdjerred.thestorm.towns.domain.heritage.HeritageSite;
 import com.shepherdjerred.thestorm.towns.domain.land.ChunkPos;
 import com.shepherdjerred.thestorm.towns.domain.land.Claim;
@@ -48,7 +47,7 @@ import org.jooq.impl.DSL;
  * the load reads everything in one transaction so it sees one consistent state. Stored values that
  * do not parse (an unknown role or flag, a malformed id) fail the load rather than being skipped.
  */
-public final class JooqTownsStore implements TownsStore, TownRoles {
+public final class JooqTownsStore extends JooqGuestRecords implements TownRoles {
 
   private final StormDatabase database;
   private final CopyOnWriteArrayList<Runnable> roleListeners = new CopyOnWriteArrayList<>();
@@ -189,7 +188,7 @@ public final class JooqTownsStore implements TownsStore, TownRoles {
                   trusted.getOrDefault(chunk, Set.of()),
                   Optional.ofNullable(row.getResidentId()).map(UUID::fromString));
             });
-    return new TownsSnapshot(towns, claims);
+    return new TownsSnapshot(towns, claims, passes(dsl), alliances(dsl));
   }
 
   @Override
@@ -537,7 +536,8 @@ public final class JooqTownsStore implements TownsStore, TownRoles {
   }
 
   /** Runs {@code work} in a write transaction. */
-  private CompletableFuture<Void> write(Consumer<DSLContext> work) {
+  @Override
+  CompletableFuture<Void> write(Consumer<DSLContext> work) {
     return database
         .write(dsl -> {
           work.accept(dsl);

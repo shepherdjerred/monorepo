@@ -34,6 +34,7 @@ final class PaperProtection implements Protection, HostileMobProtection {
   private final Server server;
   private final Guard guard;
   private final LockGuard locks;
+  private final GuestBreaks guests;
   private final Rendering rendering;
 
   /**
@@ -44,11 +45,24 @@ final class PaperProtection implements Protection, HostileMobProtection {
    */
   record Rendering(BlockKinds kinds, Notices notices) {}
 
-  PaperProtection(Server server, Guard guard, LockGuard locks, Rendering rendering) {
+  /**
+   * What the port checks beyond the land itself.
+   *
+   * @param locks container locks
+   * @param guests guest builders taking back their own blocks
+   */
+  record Ports(LockGuard locks, GuestBreaks guests) {}
+
+  PaperProtection(Server server, Guard guard, Ports ports, Rendering rendering) {
     this.server = server;
     this.guard = guard;
-    this.locks = locks;
+    this.locks = ports.locks();
+    this.guests = ports.guests();
     this.rendering = rendering;
+  }
+
+  private static boolean isBreak(ProtectedAction action) {
+    return action == ProtectedAction.BREAK || action == ProtectedAction.AUTOMATIC_BREAK;
   }
 
   /**
@@ -75,6 +89,10 @@ final class PaperProtection implements Protection, HostileMobProtection {
                     .anyMatch(block -> locks.lockOf(block) != null)
             ? Verdict.allow()
             : engine().decide(actor, act, land);
+    // A guest builder may break a block they placed themselves, as at the block listener.
+    if (!verdict.isAllowed() && isBreak(action) && guests.owns(player, location, land)) {
+      verdict = Verdict.allow();
+    }
     if (verdict.isAllowed()
         && (opensContainer(action)
             || action == ProtectedAction.BREAK

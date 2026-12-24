@@ -92,4 +92,22 @@ public sealed interface TownProblem {
 
   /** The town already has a mayor; only a town in historical staff custody can be assigned one. */
   record NotHistorical(String townName) implements TownProblem {}
+
+  /** Members may not hand out guest passes; owners and assistants do. */
+  record CannotManageGuests(TownRole role) implements TownProblem {}
+
+  /** The named player already holds a guest pass in the actor's town. */
+  record AlreadyGuest(String player) implements TownProblem {}
+
+  /** The named player holds no guest pass in the actor's town. */
+  record NotGuest(String player) implements TownProblem {}
+
+  /** The two towns are already allied. */
+  record AlreadyAllied(String town) implements TownProblem {}
+
+  /** The two towns have no alliance or alliance request between them. */
+  record NoAlliance(String town) implements TownProblem {}
+
+  /** An alliance request is already waiting for the other town's answer. */
+  record AlliancePending(String town) implements TownProblem {}
 }
