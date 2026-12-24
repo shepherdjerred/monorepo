@@ -355,8 +355,6 @@ export async function rankRenovateUpdates(
         repoDirName: "repo",
         repoUrl: REPO_URL,
         branch: "main",
-        // Renovate and the lockfile evidence cover every tracked manifest.
-        includeSandbox: true,
         createCommandRunner: (temp) => createLookupCommandRunner(temp, signal),
         onBeforeClone: () => {
           safeHeartbeat({ phase: "clone-main" });
