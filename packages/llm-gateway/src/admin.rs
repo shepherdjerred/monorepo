@@ -13,7 +13,7 @@ use crate::types::{
     BudgetPeriod, CreateVirtualKeyInput, GatewayError, GatewayStore, KillSwitchScope, ModelAlias,
     Provider, QuotaSnapshot, SpendLedger, VirtualKeyRecord,
 };
-use axum::extract::{DefaultBodyLimit, Path, Query, Request, State};
+use axum::extract::{DefaultBodyLimit, Path, Request, State};
 use axum::http::StatusCode;
 use axum::http::header::CONTENT_TYPE;
 use axum::middleware::{self, Next};
@@ -27,10 +27,12 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 mod batch;
+mod budgets;
 use batch::{
     list_unresolved_batches, reconcile_anthropic_batches, reconcile_anthropic_batches_scoped,
     recover_unresolved_batch,
 };
+use budgets::{list_budgets, list_shared_budgets, upsert_budget, upsert_shared_budget};
 
 /// Shared state for the gateway health and admin HTTP API.
 #[derive(Clone)]
@@ -134,6 +136,12 @@ pub fn router(state: Arc<AdminState>) -> Router {
         .route(
             "/budgets",
             get(list_budgets).post(upsert_budget).put(upsert_budget),
+        )
+        .route(
+            "/shared-budgets",
+            get(list_shared_budgets)
+                .post(upsert_shared_budget)
+                .put(upsert_shared_budget),
         )
         .route(
             "/aliases",
@@ -305,48 +313,6 @@ async fn toggle_key(
             Json(json!({ "id": id, "enabled": target_enabled })),
         )
             .into_response(),
-        Err(err) => error_response(&err),
-    }
-}
-
-async fn list_budgets(
-    State(state): State<Arc<AdminState>>,
-    Query(query): Query<BudgetQueryParams>,
-) -> Response {
-    match state.store.list_budgets(query.key_id).await {
-        Ok(budgets) => (StatusCode::OK, Json(budgets)).into_response(),
-        Err(err) => error_response(&err),
-    }
-}
-
-async fn upsert_budget(
-    State(state): State<Arc<AdminState>>,
-    Json(req): Json<UpsertBudgetRequest>,
-) -> Response {
-    if !req.hard_limit_usd.is_finite() || req.hard_limit_usd < 0.0 {
-        return error_response(&GatewayError::BadRequest(
-            "hard_limit_usd must be finite and >= 0".to_owned(),
-        ));
-    }
-    if let Some(soft) = req.soft_limit_usd
-        && (!soft.is_finite() || soft < 0.0)
-    {
-        return error_response(&GatewayError::BadRequest(
-            "soft_limit_usd must be finite and >= 0".to_owned(),
-        ));
-    }
-
-    match state
-        .store
-        .upsert_budget(
-            req.virtual_key_id,
-            req.period,
-            req.soft_limit_usd,
-            req.hard_limit_usd,
-        )
-        .await
-    {
-        Ok(budget) => (StatusCode::OK, Json(budget)).into_response(),
         Err(err) => error_response(&err),
     }
 }

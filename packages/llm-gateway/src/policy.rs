@@ -1,15 +1,11 @@
+use crate::types::limits::{BudgetScope, RateAdmission, RateOutcome, SoftLimit};
 use crate::types::{
     BudgetPeriod, GatewayError, GatewayStore, KillSwitch, KillSwitchScope, PolicyRejection,
     Provider, RejectionReason, VirtualKeyRecord,
 };
 use chrono::{DateTime, Datelike, Duration as ChronoDuration, Utc};
-use std::collections::{HashMap, VecDeque};
 use std::sync::Arc;
-use std::time::{Duration, Instant};
-use tokio::sync::Mutex;
-use uuid::Uuid;
 mod anthropic_batch;
-const RATE_LIMIT_WINDOW: Duration = Duration::from_secs(60);
 
 /// Result of evaluating gateway policy for an incoming request.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -17,24 +13,21 @@ pub struct PolicyDecision {
     pub provider: Provider,
     pub model: Option<String>,
     pub alias_applied: Option<String>,
-    /// Budget periods whose soft limit is reached. The request still proceeds.
-    pub soft_limits_exceeded: Vec<BudgetPeriod>,
+    pub soft_limits_exceeded: Vec<SoftLimit>,
+    /// Where the request was counted, for a key with rate limits.
+    pub admission: Option<RateAdmission>,
 }
 
-/// Evaluates kill-switches, logical model aliases, key ACLs, budgets, and sliding-window rate limits.
+/// Evaluates kill-switches, logical model aliases, key ACLs, budgets, and rate limits.
 pub struct PolicyEngine {
     store: Arc<dyn GatewayStore>,
-    rate_windows: Mutex<HashMap<Uuid, VecDeque<(Instant, u64)>>>,
 }
 
 impl PolicyEngine {
     /// Create a new [`PolicyEngine`] backed by the provided [`GatewayStore`].
     #[must_use]
-    pub fn new(store: Arc<dyn GatewayStore>) -> Self {
-        Self {
-            store,
-            rate_windows: Mutex::new(HashMap::new()),
-        }
+    pub const fn new(store: Arc<dyn GatewayStore>) -> Self {
+        Self { store }
     }
 
     /// Evaluate all policies for an authenticated virtual key and incoming request.
@@ -45,15 +38,7 @@ impl PolicyEngine {
         requested_model: Option<&str>,
         estimated_tokens: u64,
     ) -> Result<PolicyDecision, PolicyRejection> {
-        if !key.enabled || key.revoked_at.is_some() {
-            return Err(PolicyRejection::new(
-                RejectionReason::KeyDisabled,
-                GatewayError::Forbidden(format!(
-                    "virtual key '{}' is disabled or revoked",
-                    key.name
-                )),
-            ));
-        }
+        check_key_active(key)?;
 
         let kill_switches = self.store.list_kill_switches().await?;
         check_global_and_key_kill_switches(&kill_switches, key)?;
@@ -76,15 +61,15 @@ impl PolicyEngine {
             resolved_model.as_deref(),
         )?;
 
-        let soft_limits_exceeded = self.check_budgets(key).await?;
-        self.check_and_record_rate_limit(key, estimated_tokens)
-            .await?;
+        let soft_limits_exceeded = self.check_budgets(key, resolved_provider).await?;
+        let admission = self.admit(key, estimated_tokens).await?;
 
         Ok(PolicyDecision {
             provider: resolved_provider,
             model: resolved_model,
             alias_applied,
             soft_limits_exceeded,
+            admission,
         })
     }
 
@@ -112,118 +97,135 @@ impl PolicyEngine {
         Ok((route_provider, Some(model_name.to_owned()), None))
     }
 
+    /// Check the key's budgets, then those shared by all keys using `provider`.
     async fn check_budgets(
         &self,
         key: &VirtualKeyRecord,
-    ) -> Result<Vec<BudgetPeriod>, PolicyRejection> {
-        let budgets = self.store.list_budgets(Some(key.id)).await?;
-        if budgets.is_empty() {
-            return Ok(Vec::new());
-        }
-
+        provider: Provider,
+    ) -> Result<Vec<SoftLimit>, PolicyRejection> {
         let now = Utc::now();
         let mut soft_limits_exceeded = Vec::new();
 
-        for budget in budgets {
+        for budget in self.store.list_budgets(Some(key.id)).await? {
             let since = period_start_utc(budget.period, now);
-            let spent = self.store.budget_debit_since(key.id, since).await?;
-            if spent >= budget.hard_limit_usd {
-                return Err(PolicyRejection::new(
-                    budget.period.into(),
-                    GatewayError::BudgetExceeded(format!(
-                        "{} budget hard limit (${:.4}) reached for key '{}' (spent ${:.4})",
-                        budget.period.as_str(),
-                        budget.hard_limit_usd,
-                        key.name,
-                        spent
-                    )),
-                ));
+            let check = BudgetCheck {
+                scope: BudgetScope::VirtualKey,
+                period: budget.period,
+                soft_limit_usd: budget.soft_limit_usd,
+                hard_limit_usd: budget.hard_limit_usd,
+                spent_usd: self.store.budget_debit_since(key.id, since).await?,
+            };
+            soft_limits_exceeded.extend(check.evaluate(&format!("key '{}'", key.name))?);
+        }
+        for budget in self.store.list_shared_budgets().await? {
+            if !budget.applies_to(provider) {
+                continue;
             }
-            if let Some(soft) = budget.soft_limit_usd
-                && spent >= soft
-            {
-                tracing::warn!(virtual_key = %key.name, period = budget.period.as_str(), spent_usd = spent, soft_limit_usd = soft, "soft budget threshold reached");
-                soft_limits_exceeded.push(budget.period);
-            }
+            let since = period_start_utc(budget.period, now);
+            let check = BudgetCheck {
+                scope: budget.scope(),
+                period: budget.period,
+                soft_limit_usd: budget.soft_limit_usd,
+                hard_limit_usd: budget.hard_limit_usd,
+                spent_usd: self
+                    .store
+                    .shared_debit_since(budget.provider, since)
+                    .await?,
+            };
+            let owner = budget.provider.map_or_else(
+                || "all providers".to_owned(),
+                |capped| format!("provider '{}'", capped.as_str()),
+            );
+            soft_limits_exceeded.extend(check.evaluate(&owner)?);
         }
 
         Ok(soft_limits_exceeded)
     }
 
-    async fn check_and_record_rate_limit(
+    /// Count the request against the key's limits. `None` when the key has none.
+    async fn admit(
         &self,
         key: &VirtualKeyRecord,
         estimated_tokens: u64,
-    ) -> Result<(), PolicyRejection> {
+    ) -> Result<Option<RateAdmission>, PolicyRejection> {
         if key.rpm_limit.is_none() && key.tpm_limit.is_none() {
-            return Ok(());
+            return Ok(None);
         }
-
-        let now = Instant::now();
-        let mut guard = self.rate_windows.lock().await;
-        let window = guard.entry(key.id).or_default();
-
-        while let Some(&(ts, _)) = window.front() {
-            if now.saturating_duration_since(ts) >= RATE_LIMIT_WINDOW {
-                window.pop_front();
-            } else {
-                break;
-            }
-        }
-
-        if let Some(rpm_limit) = key.rpm_limit {
-            if rpm_limit <= 0 {
-                return Err(PolicyRejection::new(
-                    RejectionReason::RpmLimit,
-                    GatewayError::RateLimited(format!(
-                        "RPM limit ({rpm_limit}) exceeded for key '{}'",
-                        key.name
-                    )),
-                ));
-            }
-            let max_rpm = usize::try_from(rpm_limit).unwrap_or(usize::MAX);
-            if window.len() >= max_rpm {
-                return Err(PolicyRejection::new(
-                    RejectionReason::RpmLimit,
-                    GatewayError::RateLimited(format!(
-                        "RPM limit ({rpm_limit}/min) exceeded for key '{}'",
-                        key.name
-                    )),
-                ));
-            }
-        }
-
-        if let Some(tpm_limit) = key.tpm_limit {
-            if tpm_limit <= 0 {
-                return Err(PolicyRejection::new(
-                    RejectionReason::TpmLimit,
-                    GatewayError::RateLimited(format!(
-                        "TPM limit ({tpm_limit}) exceeded for key '{}'",
-                        key.name
-                    )),
-                ));
-            }
-            let max_tpm = u64::try_from(tpm_limit).unwrap_or(u64::MAX);
-            let current_tokens: u64 = window
-                .iter()
-                .map(|&(_, t)| t)
-                .fold(0_u64, u64::saturating_add);
-            if current_tokens >= max_tpm
-                || current_tokens.saturating_add(estimated_tokens) > max_tpm
-            {
-                return Err(PolicyRejection::new(
-                    RejectionReason::TpmLimit,
-                    GatewayError::RateLimited(format!(
-                        "TPM limit ({tpm_limit}/min) exceeded for key '{}'",
-                        key.name
-                    )),
-                ));
-            }
-        }
-
-        window.push_back((now, estimated_tokens));
-        Ok(())
+        let reason = match self.store.admit_request(key, estimated_tokens).await? {
+            RateOutcome::Admitted(admission) => return Ok(Some(admission)),
+            RateOutcome::Limited(reason) => reason,
+        };
+        let (name, limit) = if reason == RejectionReason::RpmLimit {
+            ("RPM", key.rpm_limit)
+        } else {
+            ("TPM", key.tpm_limit)
+        };
+        Err(PolicyRejection::new(
+            reason,
+            GatewayError::RateLimited(format!(
+                "{name} limit ({}/min) exceeded for key '{}'",
+                limit.unwrap_or_default(),
+                key.name
+            )),
+        ))
     }
+}
+
+struct BudgetCheck {
+    scope: BudgetScope,
+    period: BudgetPeriod,
+    soft_limit_usd: Option<f64>,
+    hard_limit_usd: f64,
+    spent_usd: f64,
+}
+
+impl BudgetCheck {
+    fn evaluate(&self, owner: &str) -> Result<Option<SoftLimit>, PolicyRejection> {
+        let Self {
+            scope,
+            period,
+            spent_usd,
+            ..
+        } = *self;
+        if spent_usd >= self.hard_limit_usd {
+            return Err(PolicyRejection::new(
+                scope.rejection(period),
+                GatewayError::BudgetExceeded(format!(
+                    "{} budget hard limit (${:.4}) reached for {owner} (spent ${spent_usd:.4})",
+                    period.as_str(),
+                    self.hard_limit_usd,
+                )),
+            ));
+        }
+        let Some(soft) = self.soft_limit_usd.filter(|soft| spent_usd >= *soft) else {
+            return Ok(None);
+        };
+        tracing::warn!(
+            owner,
+            period = period.as_str(),
+            spent_usd,
+            soft_limit_usd = soft,
+            "soft budget threshold reached"
+        );
+        Ok(Some(SoftLimit { scope, period }))
+    }
+}
+
+/// Refuse a key that was turned off or has run out.
+pub(crate) fn check_key_active(key: &VirtualKeyRecord) -> Result<(), PolicyRejection> {
+    if !key.enabled || key.revoked_at.is_some() {
+        return Err(PolicyRejection::new(
+            RejectionReason::KeyDisabled,
+            GatewayError::Forbidden(format!("virtual key '{}' is disabled or revoked", key.name)),
+        ));
+    }
+    if key.expires_at.is_some_and(|at| at <= Utc::now()) {
+        return Err(PolicyRejection::new(
+            RejectionReason::KeyExpired,
+            GatewayError::Forbidden(format!("virtual key '{}' has expired", key.name)),
+        ));
+    }
+    Ok(())
 }
 
 fn check_global_and_key_kill_switches(

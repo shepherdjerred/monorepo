@@ -11,7 +11,7 @@ import { createTimeseriesPanel } from "./ai-provider-dashboard-panels.ts";
  * - `gateway_llm_tokens_total{provider, model, billing_mode, caller, token_type}`
  * - `gateway_llm_cost_usd_total{provider, model, billing_mode, caller}`
  * - `gateway_budget_rejected_total{provider, caller, reason}`
- * - `gateway_budget_soft_limit_exceeded_total{provider, caller, period}`
+ * - `gateway_budget_soft_limit_exceeded_total{provider, caller, scope, period}`
  * - `gateway_llm_ttft_seconds_bucket{provider, model, billing_mode, caller, le}`
  * - `gateway_llm_unpriced_requests_total{provider, model, billing_mode, caller}`
  * - `gateway_llm_tier_rate_missing_total{provider, model, tier}`
@@ -249,12 +249,12 @@ function addLlmGatewayAccountingPanels(
     createTimeseriesPanel({
       title: "Gateway Soft Budget Limit Exceeded (15m)",
       description:
-        "Requests admitted while a virtual key was over a budget soft limit, by provider, caller and budget period.",
+        "Requests admitted while over a soft limit, by provider, caller, budget scope (one key, one provider or all of them) and period.",
       targets: [
         {
           query:
-            'sum by (provider, caller, period) (increase(gateway_budget_soft_limit_exceeded_total{provider=~"$gateway_provider",caller=~"$gateway_caller"}[15m])) or on() vector(0)',
-          legend: "{{provider}} {{caller}} [{{period}}]",
+            'sum by (provider, caller, scope, period) (increase(gateway_budget_soft_limit_exceeded_total{provider=~"$gateway_provider",caller=~"$gateway_caller"}[15m])) or on() vector(0)',
+          legend: "{{provider}} {{caller}} [{{scope}} {{period}}]",
         },
       ],
       gridPos: { x: 12, y: 156, w: 12, h: 8 },

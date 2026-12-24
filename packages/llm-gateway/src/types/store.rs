@@ -4,6 +4,7 @@ use super::{
     ProviderPriority, QuotaSnapshot, RejectionReason, SessionUsageQuery, SessionUsageSummary,
     SpendEventRecord, SpendSummaryRow, TraceArchiveRow, TraceQuery, VirtualKeyRecord,
 };
+use crate::types::limits::{LimitStore, SoftLimit};
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -21,7 +22,7 @@ pub struct TraceImportOutcome {
 }
 
 #[async_trait]
-pub trait GatewayStore: Send + Sync {
+pub trait GatewayStore: LimitStore {
     async fn health_check(&self) -> Result<(), GatewayError>;
     async fn find_virtual_key_by_hash(
         &self,
@@ -101,11 +102,5 @@ pub trait TelemetrySink: Send + Sync {
         provider: Provider,
         reason: RejectionReason,
     );
-    fn record_soft_limit_exceeded(
-        &self,
-        _caller: &str,
-        _provider: Provider,
-        _period: BudgetPeriod,
-    ) {
-    }
+    fn record_soft_limit_exceeded(&self, _caller: &str, _provider: Provider, _limit: SoftLimit) {}
 }

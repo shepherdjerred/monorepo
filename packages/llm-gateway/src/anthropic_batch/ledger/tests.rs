@@ -1,7 +1,9 @@
 use super::*;
 use crate::anthropic_batch::results::BatchItemUsage;
 use crate::anthropic_batch::test_store::postgres_batch_test_store;
-use crate::types::{BudgetPeriod, CreateVirtualKeyInput, GatewayStore, NormalizedUsage};
+use crate::types::{
+    BudgetPeriod, CreateVirtualKeyInput, GatewayStore, NormalizedUsage, RejectionReason,
+};
 use std::path::Path;
 
 #[tokio::test]
@@ -18,6 +20,7 @@ async fn postgres_batch_ledger_replays_results_and_preserves_the_submitting_owne
                 allowed_models: vec![],
                 rpm_limit: None,
                 tpm_limit: None,
+                expires_at: None,
             },
             "gw_test".to_owned(),
             Uuid::new_v4().to_string(),
@@ -51,8 +54,11 @@ async fn postgres_batch_ledger_replays_results_and_preserves_the_submitting_owne
     };
     let (left, right) = tokio::join!(ledger.reserve(reserve()), ledger.reserve(reserve()));
     let batch_id = match (left, right) {
-        (Ok(id), Err(GatewayError::BudgetExceeded(_)))
-        | (Err(GatewayError::BudgetExceeded(_)), Ok(id)) => id,
+        (Ok(id), Err(refused)) | (Err(refused), Ok(id))
+            if refused.reason == Some(RejectionReason::BudgetDaily) =>
+        {
+            id
+        }
         other => {
             return Err(std::io::Error::other(format!(
                 "expected one reservation and one budget rejection: {other:?}"
@@ -163,7 +169,10 @@ async fn postgres_batch_ledger_replays_results_and_preserves_the_submitting_owne
             .is_some()
     );
 
-    let unknown = ledger.reserve(reserve()).await?;
+    let unknown = ledger
+        .reserve(reserve())
+        .await
+        .map_err(|refused| refused.error)?;
     sqlx::query(
         "UPDATE anthropic_batches SET reserved_at = NOW() - INTERVAL '10 minutes' WHERE id = $1",
     )
@@ -194,7 +203,10 @@ async fn postgres_batch_ledger_replays_results_and_preserves_the_submitting_owne
         .await?;
     let mut due = Vec::new();
     for _ in 0..3 {
-        let id = ledger.reserve(reserve()).await?;
+        let id = ledger
+            .reserve(reserve())
+            .await
+            .map_err(|refused| refused.error)?;
         let provider_id = format!("msgbatch_{}", Uuid::new_v4().simple());
         ledger.accept(id, &provider_id).await?;
         due.push(id);

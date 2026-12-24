@@ -1,6 +1,7 @@
 use super::*;
 use crate::attribution::{NewSpendEvent, build_spend_event};
 use crate::db::MemoryStore;
+use crate::types::limits::LimitStore;
 use crate::types::{
     BillingMode, CallerContext, CreateVirtualKeyInput, ModelAlias, NormalizedUsage,
 };
@@ -20,6 +21,7 @@ async fn seed_key(
                 allowed_models: vec!["gpt-5".to_owned(), "llama-*".to_owned()],
                 rpm_limit: rpm,
                 tpm_limit: tpm,
+                expires_at: None,
             },
             "gw_11112222".to_owned(),
             "hash_test".to_owned(),
@@ -172,8 +174,14 @@ async fn soft_limits_and_model_denials_are_reported_by_kind() -> Result<(), Gate
         .evaluate_request(&key, Provider::Openai, Some("gpt-5"), 1)
         .await?
         .soft_limits_exceeded;
-    soft.sort_by_key(|period| period.as_str());
-    assert_eq!(soft, [BudgetPeriod::Daily, BudgetPeriod::Monthly]);
+    soft.sort_by_key(|limit| limit.period.as_str());
+    assert_eq!(
+        soft,
+        [BudgetPeriod::Daily, BudgetPeriod::Monthly].map(|period| SoftLimit {
+            scope: BudgetScope::VirtualKey,
+            period
+        })
+    );
 
     let denied = engine
         .evaluate_request(&key, Provider::Openai, Some("gpt-4"), 1)
@@ -187,5 +195,83 @@ async fn soft_limits_and_model_denials_are_reported_by_kind() -> Result<(), Gate
         .evaluate_request(&disabled, Provider::Openai, Some("gpt-5"), 1)
         .await;
     assert!(matches!(refused, Err(ref r) if r.reason == Some(RejectionReason::KeyDisabled)));
+    for (expires_in, expected) in [(-1, Some(RejectionReason::KeyExpired)), (60, None)] {
+        let key = VirtualKeyRecord {
+            enabled: true,
+            expires_at: Some(Utc::now() + ChronoDuration::seconds(expires_in)),
+            ..disabled.clone()
+        };
+        let reason = engine
+            .evaluate_request(&key, Provider::Openai, Some("gpt-5"), 1)
+            .await
+            .err()
+            .and_then(|refused| refused.reason);
+        assert_eq!(reason, expected);
+    }
+    Ok(())
+}
+
+async fn spend(
+    store: &MemoryStore,
+    provider: Provider,
+    billing_mode: BillingMode,
+    cost_usd: f64,
+) -> Result<(), GatewayError> {
+    let caller = CallerContext::default();
+    store
+        .record_spend(build_spend_event(NewSpendEvent {
+            caller: &caller,
+            trace_id: None,
+            billing_mode,
+            provider,
+            model: "m".to_owned(),
+            usage: NormalizedUsage::default(),
+            cost_usd,
+            cost_basis: None,
+            status_code: 200,
+            duration_ms: 1,
+            created_at: Utc::now(),
+        }))
+        .await
+}
+
+#[tokio::test]
+async fn shared_budgets_cap_api_spend_from_every_key() -> Result<(), GatewayError> {
+    let store = Arc::new(MemoryStore::new());
+    let key = seed_key(&store, None, None).await?;
+    let daily = BudgetPeriod::Daily;
+    store
+        .upsert_shared_budget(Some(Provider::Openai), daily, Some(1.0), 5.0)
+        .await?;
+    store.upsert_shared_budget(None, daily, None, 20.0).await?;
+    let engine = PolicyEngine::new(store.clone());
+    let ask = async |provider, model| {
+        engine
+            .evaluate_request(&key, provider, Some(model), 1)
+            .await
+            .map(|decision| decision.soft_limits_exceeded)
+            .map_err(|refused| refused.reason)
+    };
+
+    // Subscription turns carry an estimate, not money.
+    spend(&store, Provider::Openai, BillingMode::Subscription, 1_000.0).await?;
+    assert_eq!(ask(Provider::Openai, "gpt-5").await, Ok(Vec::new()));
+    spend(&store, Provider::Openai, BillingMode::Api, 2.0).await?;
+    let warned = SoftLimit {
+        scope: BudgetScope::Provider,
+        period: daily,
+    };
+    assert_eq!(ask(Provider::Openai, "gpt-5").await, Ok(vec![warned]));
+    spend(&store, Provider::Openai, BillingMode::Api, 3.0).await?;
+    assert_eq!(
+        ask(Provider::Openai, "gpt-5").await,
+        Err(Some(RejectionReason::BudgetProvider))
+    );
+    assert_eq!(ask(Provider::Groq, "llama-3").await, Ok(Vec::new()));
+    spend(&store, Provider::Anthropic, BillingMode::Api, 15.0).await?;
+    assert_eq!(
+        ask(Provider::Groq, "llama-3").await,
+        Err(Some(RejectionReason::BudgetGlobal))
+    );
     Ok(())
 }

@@ -4,9 +4,10 @@ mod labels;
 use crate::archive::ArchiveClient;
 use crate::config::GatewayConfig;
 use crate::otel::OtlpTraceExporter;
+use crate::types::limits::SoftLimit;
 use crate::types::{
-    AgyQuotaResponse, BudgetPeriod, CapturedTurn, CostBasis, GatewayError, GatewayStore, Provider,
-    QuotaSnapshot, RejectionReason, TelemetrySink,
+    AgyQuotaResponse, CapturedTurn, CostBasis, GatewayError, GatewayStore, Provider, QuotaSnapshot,
+    RejectionReason, TelemetrySink,
 };
 use async_trait::async_trait;
 use dispatch::dispatch_event;
@@ -72,6 +73,7 @@ pub struct BudgetRejectedLabels {
 pub struct SoftLimitLabels {
     pub provider: String,
     pub caller: String,
+    pub scope: String,
     pub period: String,
 }
 
@@ -316,17 +318,13 @@ impl GatewayMetrics {
             .inc();
     }
 
-    pub fn record_soft_limit_exceeded(
-        &self,
-        caller: &str,
-        provider: Provider,
-        period: BudgetPeriod,
-    ) {
+    pub fn record_soft_limit_exceeded(&self, caller: &str, provider: Provider, limit: SoftLimit) {
         self.soft_limit_exceeded
             .get_or_create(&SoftLimitLabels {
                 provider: provider.as_str().to_owned(),
                 caller: self.callers.bound(caller, true),
-                period: period.as_str().to_owned(),
+                scope: limit.scope.as_str().to_owned(),
+                period: limit.period.as_str().to_owned(),
             })
             .inc();
     }
@@ -482,9 +480,9 @@ impl TelemetrySink for TelemetryPipeline {
             .record_budget_rejected(caller, provider, reason);
     }
 
-    fn record_soft_limit_exceeded(&self, caller: &str, provider: Provider, period: BudgetPeriod) {
+    fn record_soft_limit_exceeded(&self, caller: &str, provider: Provider, limit: SoftLimit) {
         self.metrics
-            .record_soft_limit_exceeded(caller, provider, period);
+            .record_soft_limit_exceeded(caller, provider, limit);
     }
 }
 

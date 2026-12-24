@@ -1,6 +1,8 @@
 use super::*;
 use crate::archive::ArchiveConfig;
 use crate::db::MemoryStore;
+use crate::types::BudgetPeriod;
+use crate::types::limits::BudgetScope;
 use crate::types::{BillingMode, CallerContext, NormalizedUsage, QuotaWindow, TraceQuery};
 use chrono::{TimeZone, Utc};
 use serde_json::json;
@@ -76,7 +78,14 @@ fn renders_every_prometheus_metric_with_bounded_labels() -> Result<(), Box<dyn s
         Provider::Openai,
         RejectionReason::BudgetDaily,
     );
-    metrics.record_soft_limit_exceeded("scout-backend", Provider::Openai, BudgetPeriod::Weekly);
+    metrics.record_soft_limit_exceeded(
+        "scout-backend",
+        Provider::Openai,
+        SoftLimit {
+            scope: BudgetScope::Provider,
+            period: BudgetPeriod::Weekly,
+        },
+    );
     metrics.record_turn(&CapturedTurn {
         catalog_cost_usd: None,
         ttft_ms: Some(120),
@@ -109,7 +118,7 @@ fn renders_every_prometheus_metric_with_bounded_labels() -> Result<(), Box<dyn s
     let dims = r#"provider="openai",model="gpt-4o",billing_mode="api",caller="scout-backend""#;
     for line in [
         r#"gateway_budget_rejected_total{provider="openai",caller="scout-backend",reason="budget_daily"} 1"#.to_owned(),
-        r#"gateway_budget_soft_limit_exceeded_total{provider="openai",caller="scout-backend",period="weekly"} 1"#.to_owned(),
+        r#"gateway_budget_soft_limit_exceeded_total{provider="openai",caller="scout-backend",scope="provider",period="weekly"} 1"#.to_owned(),
         r#"gateway_llm_tier_rate_missing_total{provider="openai",model="gpt-4o",tier="priority"} 1"#.to_owned(),
         format!("gateway_llm_unpriced_requests_total{{{dims}}} 1"),
         format!("gateway_llm_ttft_seconds_count{{{dims}}} 1"),

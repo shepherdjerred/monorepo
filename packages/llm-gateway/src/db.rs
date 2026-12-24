@@ -5,6 +5,7 @@ use crate::db_usage::{
     SessionUsageQuery, SessionUsageSummary, query_traces_mem, query_traces_pg,
     summarize_session_usage_mem, summarize_session_usage_pg,
 };
+use crate::types::limits::{RateUsage, SharedBudget};
 use crate::types::{
     BudgetPeriod, BudgetPolicy, CreateVirtualKeyInput, GatewayError, GatewayStore, KillSwitch,
     KillSwitchScope, ModelAlias, Provider, ProviderPriority, QuotaSnapshot, QuotaWindow,
@@ -21,7 +22,10 @@ use std::collections::{BTreeMap, HashMap};
 use tokio::sync::RwLock;
 use uuid::Uuid;
 
+mod keys;
+mod limits;
 mod migrations;
+use keys::row_to_virtual_key;
 use migrations::EmbeddedMigrations;
 
 /// PostgreSQL-backed implementation of [`GatewayStore`] using runtime `sqlx` queries.
@@ -79,53 +83,6 @@ pub(crate) fn map_sqlx_err(context: &str, err: sqlx::Error) -> GatewayError {
 
 pub(crate) fn u64_to_i64(val: u64) -> i64 {
     i64::try_from(val).unwrap_or(i64::MAX)
-}
-
-fn row_to_virtual_key(row: &PgRow) -> Result<VirtualKeyRecord, GatewayError> {
-    let allowed_providers: Json<Vec<String>> = row
-        .try_get("allowed_providers")
-        .map_err(|err| GatewayError::Storage(format!("decode allowed_providers: {err}")))?;
-    let allowed_models: Json<Vec<String>> = row
-        .try_get("allowed_models")
-        .map_err(|err| GatewayError::Storage(format!("decode allowed_models: {err}")))?;
-
-    Ok(VirtualKeyRecord {
-        id: row
-            .try_get("id")
-            .map_err(|err| GatewayError::Storage(format!("decode id: {err}")))?,
-        name: row
-            .try_get("name")
-            .map_err(|err| GatewayError::Storage(format!("decode name: {err}")))?,
-        key_prefix: row
-            .try_get("key_prefix")
-            .map_err(|err| GatewayError::Storage(format!("decode key_prefix: {err}")))?,
-        key_hash: row
-            .try_get("key_hash")
-            .map_err(|err| GatewayError::Storage(format!("decode key_hash: {err}")))?,
-        workload: row
-            .try_get("workload")
-            .map_err(|err| GatewayError::Storage(format!("decode workload: {err}")))?,
-        owner: row
-            .try_get("owner")
-            .map_err(|err| GatewayError::Storage(format!("decode owner: {err}")))?,
-        allowed_providers: allowed_providers.0,
-        allowed_models: allowed_models.0,
-        rpm_limit: row
-            .try_get("rpm_limit")
-            .map_err(|err| GatewayError::Storage(format!("decode rpm_limit: {err}")))?,
-        tpm_limit: row
-            .try_get("tpm_limit")
-            .map_err(|err| GatewayError::Storage(format!("decode tpm_limit: {err}")))?,
-        enabled: row
-            .try_get("enabled")
-            .map_err(|err| GatewayError::Storage(format!("decode enabled: {err}")))?,
-        created_at: row
-            .try_get("created_at")
-            .map_err(|err| GatewayError::Storage(format!("decode created_at: {err}")))?,
-        revoked_at: row
-            .try_get("revoked_at")
-            .map_err(|err| GatewayError::Storage(format!("decode revoked_at: {err}")))?,
-    })
 }
 
 fn row_to_budget(row: &PgRow) -> Result<BudgetPolicy, GatewayError> {
@@ -227,7 +184,7 @@ impl GatewayStore for PostgresStore {
     ) -> Result<Option<VirtualKeyRecord>, GatewayError> {
         let row = sqlx::query(
             "SELECT id, name, key_prefix, key_hash, workload, owner, allowed_providers, \
-             allowed_models, rpm_limit, tpm_limit, enabled, created_at, revoked_at \
+             allowed_models, rpm_limit, tpm_limit, enabled, created_at, revoked_at, expires_at \
              FROM virtual_keys WHERE key_hash = $1",
         )
         .bind(key_hash)
@@ -241,7 +198,7 @@ impl GatewayStore for PostgresStore {
     async fn list_virtual_keys(&self) -> Result<Vec<VirtualKeyRecord>, GatewayError> {
         let rows = sqlx::query(
             "SELECT id, name, key_prefix, key_hash, workload, owner, allowed_providers, \
-             allowed_models, rpm_limit, tpm_limit, enabled, created_at, revoked_at \
+             allowed_models, rpm_limit, tpm_limit, enabled, created_at, revoked_at, expires_at \
              FROM virtual_keys ORDER BY created_at DESC",
         )
         .fetch_all(&self.pool)
@@ -263,10 +220,10 @@ impl GatewayStore for PostgresStore {
         let row = sqlx::query(
             "INSERT INTO virtual_keys \
              (id, name, key_prefix, key_hash, workload, owner, allowed_providers, allowed_models, \
-              rpm_limit, tpm_limit, enabled, created_at, revoked_at) \
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, TRUE, $11, NULL) \
+              rpm_limit, tpm_limit, enabled, created_at, revoked_at, expires_at) \
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, TRUE, $11, NULL, $12) \
              RETURNING id, name, key_prefix, key_hash, workload, owner, allowed_providers, \
-             allowed_models, rpm_limit, tpm_limit, enabled, created_at, revoked_at",
+             allowed_models, rpm_limit, tpm_limit, enabled, created_at, revoked_at, expires_at",
         )
         .bind(id)
         .bind(input.name)
@@ -279,6 +236,7 @@ impl GatewayStore for PostgresStore {
         .bind(input.rpm_limit)
         .bind(input.tpm_limit)
         .bind(now)
+        .bind(input.expires_at)
         .fetch_one(&self.pool)
         .await
         .map_err(|err| map_sqlx_err("create_virtual_key", err))?;
@@ -714,8 +672,10 @@ impl GatewayStore for PostgresStore {
 
 #[derive(Debug, Default)]
 pub(crate) struct MemoryState {
-    virtual_keys: HashMap<Uuid, VirtualKeyRecord>,
+    pub(crate) virtual_keys: HashMap<Uuid, VirtualKeyRecord>,
     budgets: HashMap<(Uuid, String), BudgetPolicy>,
+    shared_budgets: Vec<SharedBudget>,
+    rate_buckets: HashMap<(Uuid, DateTime<Utc>), RateUsage>,
     pub(crate) spend_events: Vec<SpendEventRecord>,
     aliases: HashMap<String, ModelAlias>,
     kill_switches: HashMap<(String, String), KillSwitch>,
@@ -795,6 +755,7 @@ impl GatewayStore for MemoryStore {
             enabled: true,
             created_at: Utc::now(),
             revoked_at: None,
+            expires_at: input.expires_at,
         };
         guard.virtual_keys.insert(record.id, record.clone());
         Ok(record)

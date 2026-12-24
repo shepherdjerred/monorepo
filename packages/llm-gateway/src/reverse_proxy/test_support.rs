@@ -5,6 +5,7 @@ use super::*;
 use crate::auth::generate_virtual_key;
 use crate::config::UpstreamUrls;
 use crate::db::MemoryStore;
+use crate::types::limits::LimitStore;
 use crate::types::{
     BudgetPeriod, CreateVirtualKeyInput, KillSwitchScope, ModelAlias, SpendEventRecord,
 };
@@ -61,6 +62,7 @@ impl Gateway {
                     allowed_models: models.iter().map(|m| (*m).to_owned()).collect(),
                     rpm_limit: None,
                     tpm_limit: None,
+                    expires_at: None,
                 },
                 prefix,
                 digest,
@@ -202,6 +204,36 @@ impl Gateway {
             .upsert_budget(self.key_id, BudgetPeriod::Daily, None, limit_usd)
             .await?;
         Ok(())
+    }
+
+    pub(super) async fn set_shared_budget(
+        &self,
+        provider: Option<Provider>,
+        soft_limit_usd: f64,
+        hard_limit_usd: f64,
+    ) -> Result<(), GatewayError> {
+        self.store
+            .upsert_shared_budget(
+                provider,
+                BudgetPeriod::Daily,
+                Some(soft_limit_usd),
+                hard_limit_usd,
+            )
+            .await?;
+        Ok(())
+    }
+
+    pub(super) async fn set_tokens_per_minute(&self, limit: i32) {
+        if let Some(key) = self
+            .store
+            .state
+            .write()
+            .await
+            .virtual_keys
+            .get_mut(&self.key_id)
+        {
+            key.tpm_limit = Some(limit);
+        }
     }
 
     pub(super) async fn rejection_reasons(&self) -> Vec<&'static str> {

@@ -2,7 +2,7 @@ use super::{
     PolicyEngine, check_global_and_key_kill_switches, check_key_permissions,
     check_provider_and_model_kill_switches,
 };
-use crate::types::{GatewayError, Provider, VirtualKeyRecord};
+use crate::types::{GatewayError, PolicyRejection, Provider, VirtualKeyRecord};
 use std::collections::HashSet;
 
 impl PolicyEngine {
@@ -11,7 +11,7 @@ impl PolicyEngine {
         key: &VirtualKeyRecord,
         models: &HashSet<String>,
         estimated_tokens: u64,
-    ) -> Result<(), GatewayError> {
+    ) -> Result<(), PolicyRejection> {
         let provider = Provider::Anthropic;
         let switches = self.store.list_kill_switches().await?;
         check_global_and_key_kill_switches(&switches, key)?;
@@ -24,7 +24,8 @@ impl PolicyEngine {
                 return Err(GatewayError::BadRequest(
                     "Anthropic batch items require concrete models without gateway aliases"
                         .to_owned(),
-                ));
+                )
+                .into());
             }
             check_provider_and_model_kill_switches(
                 &switches,
@@ -35,9 +36,8 @@ impl PolicyEngine {
             )?;
             check_key_permissions(key, provider, Some(model), Some(model))?;
         }
-        self.check_budgets(key).await?;
-        self.check_and_record_rate_limit(key, estimated_tokens)
-            .await?;
+        self.check_budgets(key, provider).await?;
+        self.admit(key, estimated_tokens).await?;
         Ok(())
     }
 }
