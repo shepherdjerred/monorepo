@@ -200,6 +200,7 @@ describe("Temporal worker role contracts", () => {
     >[] = [
       "agent",
       "billing",
+      "etcd-backup",
       "glitter-context",
       "discord-archive",
       "infra",

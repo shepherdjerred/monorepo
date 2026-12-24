@@ -161,10 +161,10 @@ deliberately never configured.
 Persistent volumes are ZFS on OpenEBS, across an NVMe pool and an HDD pool. They
 are scrubbed weekly and covered by an explicit Velero backup inventory.
 
-The backup strategy has two parts, both written to Backblaze. Velero's
+The backup strategy has three parts, all written to Backblaze. Velero's
 scheduled backups (6-hourly, daily, weekly and monthly) cover volumes. A
-continuous object copy covers SeaweedFS. There are no database WAL archives
-or application-level dumps.
+continuous object copy covers SeaweedFS. A six-hourly snapshot covers etcd.
+There are no database WAL archives or application-level dumps.
 
 Backups are encrypted before they leave the cluster. Backblaze negotiates only
 classical TLS key exchange, so traffic recorded today could be decrypted by a
@@ -187,6 +187,15 @@ only the objects it touched, never a 600 GB ZFS stream. It also lets
 rebuildable buckets, such as static sites and release artifacts, stay out.
 The [PVC backup policy](https://github.com/shepherdjerred/monorepo/blob/main/packages/homelab/src/cdk8s/src/backup-policy/pvc-backup-policy.json)
 excludes the SeaweedFS volumes from Velero.
+
+etcd has a single member, on torvalds, so its snapshot is the only copy of
+cluster state that survives that disk. A
+[Temporal worker of its own](https://github.com/shepherdjerred/monorepo/blob/main/packages/homelab/src/cdk8s/src/resources/temporal/workers/etcd-backup-worker.ts)
+takes it, because a snapshot holds every Kubernetes Secret and no other work
+should share a pod with the credential that can take one. It encrypts to a post-quantum age public key. The
+private key is outside the homelab vault, so a compromised cluster can write
+snapshots but cannot read old ones.
+[Restoring one](/how-to/restore-etcd-from-a-snapshot/) needs that key.
 
 Secrets come from 1Password. Backup coverage is an explicit list, not an
 inference — a volume nobody added is a volume nobody is backing up, and the

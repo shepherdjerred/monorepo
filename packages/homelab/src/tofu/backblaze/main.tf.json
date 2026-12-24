@@ -1,6 +1,7 @@
 {
   "locals": {
     "bucket_ids": {
+      "etcd_snapshots": "${b2_bucket.etcd_snapshots.bucket_id}",
       "postgres_wal": "${b2_bucket.postgres_wal.bucket_id}",
       "seaweedfs_backups": "${b2_bucket.seaweedfs_backups.bucket_id}",
       "velero": "${b2_bucket.velero.bucket_id}"
@@ -10,6 +11,7 @@
     "bucket_names": {
       "description": "Private backup buckets. seaweedfs-backups keeps the name Delivery receipts store.",
       "value": {
+        "etcd_snapshots": "${b2_bucket.etcd_snapshots.bucket_name}",
         "postgres_wal": "${b2_bucket.postgres_wal.bucket_name}",
         "seaweedfs_backups": "${b2_bucket.seaweedfs_backups.bucket_name}",
         "velero": "${b2_bucket.velero.bucket_name}"
@@ -31,6 +33,16 @@
         "bucket_ids": ["${local.bucket_ids[each.key]}"],
         "capabilities": "${each.value.capabilities}",
         "for_each": {
+          "etcd_snapshots": {
+            "aws_credentials_file": false,
+            "capabilities": [
+              "listBuckets",
+              "listFiles",
+              "writeFiles",
+              "deleteFiles"
+            ],
+            "title": "backblaze-etcd-snapshots"
+          },
           "postgres_wal": {
             "aws_credentials_file": false,
             "capabilities": [
@@ -71,6 +83,27 @@
       }
     },
     "b2_bucket": {
+      "etcd_snapshots": {
+        "bucket_name": "sjerred-etcd-snapshots",
+        "bucket_type": "allPrivate",
+        "file_lock_configuration": [
+          {
+            "default_retention": {
+              "mode": "governance",
+              "period": { "duration": 7, "unit": "days" }
+            },
+            "is_file_lock_enabled": true
+          }
+        ],
+        "lifecycle": { "prevent_destroy": true },
+        "lifecycle_rules": [
+          {
+            "days_from_hiding_to_deleting": 1,
+            "days_from_starting_to_canceling_unfinished_large_files": 7,
+            "file_name_prefix": ""
+          }
+        ]
+      },
       "postgres_wal": {
         "bucket_name": "sjerred-postgres-wal",
         "bucket_type": "allPrivate",
@@ -113,6 +146,16 @@
       "backup": {
         "category": "secure_note",
         "for_each": {
+          "etcd_snapshots": {
+            "aws_credentials_file": false,
+            "capabilities": [
+              "listBuckets",
+              "listFiles",
+              "writeFiles",
+              "deleteFiles"
+            ],
+            "title": "backblaze-etcd-snapshots"
+          },
           "postgres_wal": {
             "aws_credentials_file": false,
             "capabilities": [

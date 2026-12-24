@@ -60,8 +60,9 @@ application checks. [Probe implementation](https://github.com/shepherdjerred/mon
 
 Velero encrypts both ZFS streams and backup metadata with age before upload.
 SeaweedFS sends its backups through a local rclone crypt sidecar for the same
-reason. Backblaze receives ciphertext, and restore uses keys retained by the
-homelab. Backblaze's customer-managed server-side encryption sends the key
+reason. etcd snapshots are encrypted to a hybrid X25519 and ML-KEM-768 age key,
+because the worker that writes them holds only the public half.
+Backblaze receives ciphertext, and restore uses keys it never sees. Backblaze's customer-managed server-side encryption sends the key
 over the same connection as the backup, exposing both to the same transport
 risk.
 [Velero storage configuration](https://github.com/shepherdjerred/monorepo/blob/main/packages/homelab/src/cdk8s/src/resources/argo-applications/storage/velero.ts),

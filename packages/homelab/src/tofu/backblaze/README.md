@@ -26,6 +26,12 @@ through an rclone `crypt` sidecar keyed by `seaweedfs-backup-encryption`.
 Encrypted copies are `crypt/<bucket>/<key>.bin`; the zero-byte `crypt/`
 directory marker lets the sidecar serve that prefix as a bucket, so keep it.
 Nothing current is stored outside `crypt/`.
+The `etcd-snapshot` Temporal Schedule writes age-encrypted etcd snapshots to
+`sjerred-etcd-snapshots` with the `backblaze-etcd-snapshots` item. That key
+cannot read files, and it cannot destroy a stored version for seven days because
+File Lock holds it. See the wiki's
+[restore guide](../../../../docs/wiki/src/content/docs/how-to/restore-etcd-from-a-snapshot.md).
+
 `sjerred-postgres-wal` has no writer: WAL-G, which would have used it, was
 retired.
 

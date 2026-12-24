@@ -44,6 +44,7 @@ import {
 } from "./activities/promotion/news/index.ts";
 import { renovateProposalActivities } from "#activities/renovate/proposal.ts";
 import { mergeActivities } from "#activities/ci/merge.ts";
+import { etcdSnapshotActivities } from "#activities/infra/etcd-snapshot/activity.ts";
 import { renovateVerificationActivities } from "#activities/renovate/native-verification/activity.ts";
 
 export type QueueWorkerRole =
@@ -54,6 +55,7 @@ export type QueueWorkerRole =
   | "delivery-platform"
   | "delivery-workflows"
   | "billing"
+  | "etcd-backup"
   | "glitter-context"
   | "discord-archive"
   | "home"
@@ -182,6 +184,13 @@ const ACTIVITY_WORKER_DEFINITIONS: readonly ActivityWorkerDefinition[] = [
     role: "monarch",
     taskQueue: TASK_QUEUES.MONARCH,
     activities: monarchWorkerActivities,
+    maxConcurrentActivityTaskExecutions: 1,
+  },
+  {
+    kind: "activity",
+    role: "etcd-backup",
+    taskQueue: TASK_QUEUES.ETCD_BACKUP,
+    activities: etcdSnapshotActivities,
     maxConcurrentActivityTaskExecutions: 1,
   },
   {

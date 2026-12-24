@@ -60,7 +60,8 @@ namespace open.
    [Replace a profile before upgrading its dependencies](/how-to/install-promotion-sandbox-prerequisites/#5-replace-a-profile-before-upgrading-its-dependencies)
    first.
 
-4. Take an etcd snapshot and keep the file until the window is closed:
+4. Take an etcd snapshot and keep the file until the window is closed. The
+   scheduled offsite snapshot can be six hours old:
 
    ```bash
    talosctl --nodes torvalds.tailnet-1a49.ts.net etcd snapshot \

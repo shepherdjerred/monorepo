@@ -23,6 +23,7 @@ const ROLE_TO_TASK_QUEUE: Readonly<Record<string, string>> = {
   scout: "scout",
   home: "home",
   billing: "billing",
+  "etcd-backup": "etcd-backup",
   streambot: "streambot",
   promotion: "storm-promotion",
   agent: "agent-task",

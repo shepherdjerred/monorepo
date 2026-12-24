@@ -3,6 +3,7 @@ import { Chart } from "cdk8s";
 import { createMergeWorker } from "@shepherdjerred/homelab/cdk8s/src/resources/merge/worker.ts";
 import { adoptChartAddresses } from "@shepherdjerred/homelab/cdk8s/src/resources/cluster-baseline/root-addresses.ts";
 import { createRenovateVerification } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/renovate-verification/index.ts";
+import { createTemporalEtcdBackupWorker } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/workers/etcd-backup-worker.ts";
 import { createTemporalWorkerDeployment } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/workers/worker.ts";
 import { createStreambotWorker } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/workers/streambot-worker.ts";
 import { createTemporalAgentWorkerNetworkPolicy } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/workers/agent-worker-network-policy.ts";
@@ -17,6 +18,9 @@ export function createTemporalWorkersChart(app: App): Chart {
   });
 
   createTemporalWorkerDeployment(chart, {
+    serverServiceName: TEMPORAL_SERVER_SERVICE_NAME,
+  });
+  createTemporalEtcdBackupWorker(chart, {
     serverServiceName: TEMPORAL_SERVER_SERVICE_NAME,
   });
   createRenovateVerification(chart);

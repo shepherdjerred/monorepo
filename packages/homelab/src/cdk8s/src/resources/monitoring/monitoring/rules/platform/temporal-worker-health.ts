@@ -160,6 +160,14 @@ export const TEMPORAL_DOMAIN_QUEUES: readonly TemporalDomainQueueDefinition[] =
       servedNamespaces: ["prod"],
     },
     {
+      queue: "etcd-backup",
+      metricsNamespace: "temporal",
+      deploymentPattern: "temporal-temporal-etcd-backup-worker",
+      servicePattern: ".*temporal-etcd-backup-worker.*metrics.*",
+      activityPoller: true,
+      servedNamespaces: ["prod"],
+    },
+    {
       queue: "streambot",
       metricsNamespace: "temporal",
       deploymentPattern: "temporal-temporal-streambot-worker",
