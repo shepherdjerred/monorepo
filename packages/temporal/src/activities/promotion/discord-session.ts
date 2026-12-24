@@ -1,6 +1,63 @@
 import path from "node:path";
 import { z } from "zod/v4";
+import {
+  PromotionSignInReasonSchema,
+  promotionSignInNotice,
+  type PromotionSignInReason,
+} from "#shared/promotion/sign-in.ts";
 import { promotionTotp } from "./access/otp.ts";
+
+type DiscordLogin = {
+  username: string;
+  email?: string | undefined;
+  password: string;
+  otp?: string | undefined;
+  session?: string | undefined;
+};
+
+export class PromotionSignInError extends Error {
+  constructor(readonly reason: PromotionSignInReason) {
+    super(promotionSignInNotice(reason));
+    this.name = "PromotionSignInError";
+  }
+}
+
+/** Toolkit names the reason in brackets. Its other output stays private. */
+export function promotionDiscordFailure(stderr: string): Error {
+  const name = /Discord login failed \[([a-z-]+)\]/.exec(stderr)?.[1];
+  const signIn = PromotionSignInReasonSchema.safeParse(name);
+  if (signIn.success) return new PromotionSignInError(signIn.data);
+  return new Error(
+    name === "network"
+      ? "Outreach Discord could not be reached; retrying later"
+      : "Outreach Discord bootstrap failed; private credential output withheld",
+  );
+}
+
+/**
+ * A saved session is the only credential used when one is enrolled: repeating a
+ * password login from a new place is what makes Discord challenge the account.
+ */
+export function promotionDiscordStart(login: DiscordLogin): {
+  mode: "--user-only" | "--password-login";
+  env: Record<string, string>;
+} {
+  if (login.session !== undefined)
+    return {
+      mode: "--user-only",
+      env: { DISCORD_USER_TOKEN: login.session },
+    };
+  return {
+    mode: "--password-login",
+    env: {
+      DISCORD_USER_EMAIL: z.email().parse(login.email ?? login.username),
+      DISCORD_USER_PASSWORD: login.password,
+      ...(login.otp === undefined
+        ? {}
+        : { DISCORD_USER_OTP_CODE: promotionTotp(login.otp) }),
+    },
+  };
+}
 
 const Identity = z.object({
   identities: z.object({
@@ -13,7 +70,7 @@ const Identity = z.object({
 let failedBatch: { id: string; error: Error } | undefined;
 
 export async function ensurePromotionDiscord(
-  login: Parameters<typeof bootstrapPromotionDiscord>[0],
+  login: DiscordLogin,
   socket: string,
   batchId: string,
 ) {
@@ -28,15 +85,7 @@ export async function ensurePromotionDiscord(
   }
 }
 
-async function bootstrapPromotionDiscord(
-  login: {
-    username: string;
-    email?: string | undefined;
-    password: string;
-    otp?: string | undefined;
-  },
-  socket: string,
-) {
+async function bootstrapPromotionDiscord(login: DiscordLogin, socket: string) {
   const status = async () => {
     const response = await fetch("http://discord/status", {
       unix: socket,
@@ -63,7 +112,7 @@ async function bootstrapPromotionDiscord(
         throw error;
     }
   }
-  const email = z.email().parse(login.email ?? login.username);
+  const start = promotionDiscordStart(login);
   const env: Record<string, string | undefined> = Object.fromEntries(
     [
       "PATH",
@@ -87,23 +136,9 @@ async function bootstrapPromotionDiscord(
     if ((await stopped.exited) !== 0)
       throw new Error("Cannot reclaim stale outreach daemon");
   }
-  Object.assign(env, {
-    TOOLKIT_DISCORD_DIR: path.dirname(socket),
-    DISCORD_USER_EMAIL: email,
-    DISCORD_USER_PASSWORD: login.password,
-  });
-  if (login.otp !== undefined)
-    env["DISCORD_USER_OTP_CODE"] = promotionTotp(login.otp);
+  Object.assign(env, start.env);
   const child = Bun.spawn(
-    [
-      "toolkit",
-      "discord",
-      "daemon",
-      "start",
-      "--password-login",
-      "--ttl",
-      "30m",
-    ],
+    ["toolkit", "discord", "daemon", "start", start.mode, "--ttl", "30m"],
     { env, stdout: "pipe", stderr: "pipe", stdin: "ignore", windowsHide: true },
   );
   const results = await Promise.all([
@@ -111,9 +146,6 @@ async function bootstrapPromotionDiscord(
     new Response(child.stderr).text(),
     child.exited,
   ]);
-  if (results[2] !== 0)
-    throw new Error(
-      "Outreach Discord bootstrap failed; private credential output withheld",
-    );
+  if (results[2] !== 0) throw promotionDiscordFailure(results[1]);
   await status();
 }

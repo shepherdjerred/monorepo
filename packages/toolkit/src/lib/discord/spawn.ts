@@ -3,6 +3,7 @@ import { mkdir, rm } from "node:fs/promises";
 import path from "node:path";
 import { withDaemonStartLock } from "@shepherdjerred/unix-socket-daemon";
 import { discordDaemonEnvironment } from "#lib/discord/auth.ts";
+import { discordLoginErrorForExit } from "#lib/discord/login-failure.ts";
 import { workstationSecretEnrollment } from "#lib/windows-secret-store.ts";
 import {
   attachRunningDaemon,
@@ -166,8 +167,10 @@ export async function awaitDiscordDaemonReady(
     await Bun.sleep(300);
     const code = exitCode();
     if (code !== null) {
-      throw new Error(
-        `Daemon exited early with code ${String(code)}. Logs: ${discordDaemonLogPath()}`,
+      const logs = `. Logs: ${discordDaemonLogPath()}`;
+      throw (
+        discordLoginErrorForExit(code, logs) ??
+        new Error(`Daemon exited early with code ${String(code)}${logs}`)
       );
     }
     try {

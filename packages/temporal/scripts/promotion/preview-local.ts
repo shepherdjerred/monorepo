@@ -13,7 +13,7 @@ import {
   updatePromotionState,
   SolverBudgetSchema,
 } from "#activities/promotion/store.ts";
-import { PromotionLoginsSchema } from "#activities/promotion/tools.ts";
+import { PromotionLoginsSchema } from "#activities/promotion/logins.ts";
 import {
   promotionStateSummary,
   PromotionManifestSchema,

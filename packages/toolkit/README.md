@@ -1789,6 +1789,10 @@ PinchTab credentials or config.
   Login and MFA share the Discord SDK's authentication transport and client context.
   `discord daemon start --user-only` resolves only the registered user token
   and leaves the bot token unloaded. These login modes are mutually exclusive.
+  A failed user login names one reason (`captcha`, `mfa`, `verification-required`,
+  `bad-credentials`, `account-restricted`, `session-expired`, `network`, or
+  `unknown`) as `Discord login failed [<reason>]` and exits 71-78 in that order.
+  Discord's response is never printed or logged.
   Channel metadata includes effective `canManageMessages`, `moderationMfaLevel`,
   and `accountMfaEnabled` when the server requires moderator 2FA.
   `/edit-own-message` corrects one existing user-authored message with explicit

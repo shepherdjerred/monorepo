@@ -1,4 +1,8 @@
 import { z } from "zod/v4";
+import {
+  PromotionSignInReasonSchema,
+  type PromotionSignInReason,
+} from "./sign-in.ts";
 
 export const PROMOTION_TIMEZONE = "America/Los_Angeles";
 
@@ -8,6 +12,8 @@ export const PromotionExecutionHealthSchema = z.object({
   // Older state contains the failure count without dates. It cannot prove a stop.
   failedDays: z.array(z.iso.date()).max(3).optional(),
   lastFailureAt: z.iso.datetime().optional(),
+  // Set while the latest failure needs a person to sign in.
+  signInReason: PromotionSignInReasonSchema.optional(),
 });
 export type PromotionExecutionHealth = z.infer<
   typeof PromotionExecutionHealthSchema
@@ -43,6 +49,7 @@ export function recordPromotionExecutionOutcome(
     occurrenceId: string;
     outcome: "success" | "failure" | "skip";
     at: string;
+    signInReason?: PromotionSignInReason;
   },
 ): PromotionExecutionHealth {
   const { occurrenceId, outcome, at } = result;
@@ -75,6 +82,9 @@ export function recordPromotionExecutionOutcome(
           ? [...failedDays, day].slice(-3)
           : [day],
     lastFailureAt: at,
+    ...(result.signInReason === undefined
+      ? {}
+      : { signInReason: result.signInReason }),
   };
 }
 

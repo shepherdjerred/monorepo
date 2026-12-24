@@ -1,5 +1,10 @@
 import { z } from "zod";
 import { discordAuthenticationTransport } from "#lib/discord/auth-transport.ts";
+import {
+  DiscordLoginError,
+  discordLoginResponseFailure,
+  type DiscordLoginFailure,
+} from "#lib/discord/login-failure.ts";
 
 export function discordDaemonEnvironment(
   source: Readonly<Record<string, string | undefined>>,
@@ -65,6 +70,7 @@ export async function discordPasswordToken(
   const send = request ?? transport?.request;
   if (send === undefined)
     throw new Error("Discord authentication transport missing");
+  let reason: DiscordLoginFailure = "network";
   try {
     const response = await send("https://discord.com/api/v9/auth/login", {
       method: "POST",
@@ -81,6 +87,7 @@ export async function discordPasswordToken(
     const body: unknown = await response.json();
     const parsed = z.object({ token: z.string().min(1) }).safeParse(body);
     if (response.ok && parsed.success) return parsed.data.token;
+    reason = discordLoginResponseFailure(response.status, body);
     const challenge = z
       .object({
         mfa: z.literal(true),
@@ -111,17 +118,17 @@ export async function discordPasswordToken(
           signal: AbortSignal.timeout(30_000),
         },
       );
+      const verified: unknown = await verification.json();
       const session = z
         .object({ token: z.string().min(1) })
-        .safeParse(await verification.json());
+        .safeParse(verified);
       if (verification.ok && session.success) return session.data.token;
+      reason = discordLoginResponseFailure(verification.status, verified);
     }
   } catch {
     // Native HTTP errors can carry the credential-bearing request. Do not forward them.
   } finally {
     transport?.close();
   }
-  throw new Error(
-    "Discord credential login was rejected or requires interactive verification; no session was created",
-  );
+  throw new DiscordLoginError(reason);
 }

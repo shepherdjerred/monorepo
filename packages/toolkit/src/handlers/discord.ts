@@ -1,3 +1,4 @@
+import { DiscordLoginError } from "#lib/discord/login-failure.ts";
 import { parseArgs } from "node:util";
 import {
   daemonStartCommand,
@@ -257,6 +258,11 @@ async function handleVoice(args: string[]): Promise<void> {
   }
 }
 
+function exitWithDiscordError(error: unknown): never {
+  console.error(error instanceof Error ? error.message : String(error));
+  process.exit(error instanceof DiscordLoginError ? error.exitCode : 1);
+}
+
 export async function handleDiscordCommand(
   subcommand: string | undefined,
   args: string[],
@@ -318,7 +324,6 @@ export async function handleDiscordCommand(
         process.exit(1);
     }
   } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error));
-    process.exit(1);
+    exitWithDiscordError(error);
   }
 }

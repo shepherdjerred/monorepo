@@ -135,20 +135,55 @@ describe("isolated Discord credential login", () => {
       }),
     );
   });
+});
+
+describe("refused Discord credential login", () => {
   it.each([
-    { mfa: true, ticket: "private-ticket" },
-    { captcha_key: ["challenge"] },
+    [200, { mfa: true, ticket: "private-ticket" }, "mfa"],
+    [400, { captcha_key: ["private-challenge"] }, "captcha"],
+    [
+      400,
+      {
+        code: 50_035,
+        errors: {
+          login: { _errors: [{ code: "INVALID_LOGIN", message: "private" }] },
+        },
+      },
+      "bad-credentials",
+    ],
+    [
+      400,
+      {
+        code: 50_035,
+        errors: {
+          login: { _errors: [{ code: "ACCOUNT_LOGIN_VERIFICATION_EMAIL" }] },
+        },
+      },
+      "verification-required",
+    ],
+    [403, { code: 20_013, message: "private" }, "account-restricted"],
+    [403, { suspended_user_token: "private-token" }, "account-restricted"],
+    [503, { message: "private" }, "network"],
+    [400, { code: 1, message: "private" }, "unknown"],
+    [400, "private", "unknown"],
   ])(
-    "reports an interactive challenge without replaying it or exposing its data",
-    async (body) => {
-      const request = vi.fn().mockResolvedValue(Response.json(body));
+    "reports HTTP %s %j as %s without replaying it or exposing its data",
+    async (status, body, reason) => {
+      const request = vi
+        .fn()
+        .mockResolvedValue(Response.json(body, { status }));
       await expect(
         discordPasswordToken(
           "fixture@example.invalid",
           "fixture-password",
           request,
         ),
-      ).rejects.toThrow("requires interactive verification");
+      ).rejects.toThrow(
+        expect.objectContaining({
+          reason,
+          message: expect.not.stringMatching(/private|fixture/),
+        }),
+      );
       expect(request).toHaveBeenCalledTimes(1);
     },
   );
@@ -162,7 +197,12 @@ describe("isolated Discord credential login", () => {
         "fixture-password",
         request,
       ),
-    ).rejects.not.toThrow("fixture-password");
+    ).rejects.toThrow(
+      expect.objectContaining({
+        reason: "network",
+        message: expect.not.stringContaining("fixture-password"),
+      }),
+    );
   });
   it("does not load unrelated account tokens for password login", () => {
     expect(

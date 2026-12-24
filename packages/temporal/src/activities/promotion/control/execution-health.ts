@@ -1,5 +1,6 @@
 import type { PromotionRunInput } from "#shared/promotion/model.ts";
 import { recordPromotionExecutionOutcome } from "#shared/promotion/execution-health.ts";
+import type { PromotionSignInReason } from "#shared/promotion/sign-in.ts";
 import {
   updatePromotionState,
   type PromotionStore,
@@ -13,6 +14,7 @@ export async function recordPromotionExecutionHealth(input: {
   mode: PromotionRunInput["mode"];
   outcome: "success" | "failure" | "skip";
   at?: string;
+  signInReason?: PromotionSignInReason;
 }) {
   if (input.outcome === "skip" || input.mode === "preview") return;
   if (input.mode === "reconcile" && input.outcome !== "success") return;
@@ -32,6 +34,9 @@ export async function recordPromotionExecutionHealth(input: {
         occurrenceId: input.occurrenceId,
         outcome: input.outcome,
         at,
+        ...(input.signInReason === undefined
+          ? {}
+          : { signInReason: input.signInReason }),
       }),
     };
   });

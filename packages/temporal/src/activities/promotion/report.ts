@@ -2,6 +2,8 @@ import {
   promotionFailureNotice,
   promotionUnconfirmedNotice,
 } from "#shared/promotion/attention.ts";
+import { promotionSignInNotice } from "#shared/promotion/sign-in.ts";
+import { promotionManifest } from "./manifest.ts";
 import { createHash } from "node:crypto";
 import { Context } from "@temporalio/activity";
 import { ReportEnvelopeV1Schema } from "#shared/reports/report.ts";
@@ -17,9 +19,54 @@ import {
 import type { promotionAiAccounting } from "@shepherdjerred/ops-model/promotion/ai-allocation.ts";
 import type { SweepSummary } from "./reddit-outreach/sweep-audit.ts";
 
+const discordTargets = new Set(
+  promotionManifest.targets
+    .filter((target) => target.hosts.includes("discord.com"))
+    .map((target) => target.id),
+);
+
+/**
+ * Every Discord target uses one account, so a sign-in problem is one alert. The
+ * account's last receipt tells one outage from the next.
+ */
+function promotionSignInFingerprint(
+  state: PromotionState,
+  states: readonly PromotionState[],
+): string | null {
+  const reason = state.executionHealth.signInReason;
+  if (reason === undefined || promotionModerationHold(state) !== null)
+    return null;
+  const lastReceipt = states
+    .filter((entry) => discordTargets.has(entry.targetId))
+    .flatMap((entry) => lastVerifiedAttempt(entry) ?? [])
+    .toSorted((a, b) => a.attemptedAt.localeCompare(b.attemptedAt))
+    .at(-1);
+  return createHash("sha256")
+    .update(
+      `discord-sign-in:${lastReceipt?.occurrenceId ?? "unverified"}:${reason}`,
+    )
+    .digest("hex");
+}
+
+/** The targets one alert speaks for: usually one, or all that share a sign-in. */
+export function promotionAlertStates(
+  state: PromotionState,
+  states: readonly PromotionState[],
+): readonly PromotionState[] {
+  const shared = promotionSignInFingerprint(state, states);
+  return shared === null
+    ? [state]
+    : states.filter(
+        (entry) => promotionSignInFingerprint(entry, states) === shared,
+      );
+}
+
 export function promotionAlertFingerprint(
   state: PromotionState,
+  states: readonly PromotionState[] = [state],
 ): string | null {
+  const shared = promotionSignInFingerprint(state, states);
+  if (shared !== null) return shared;
   const reason = promotionAlertReason(state);
   return reason === null
     ? null
@@ -49,7 +96,9 @@ function promotionAlertReason(state: PromotionState) {
 function promotionAttentionReason(state: PromotionState) {
   const hold = promotionModerationHold(state);
   if (hold !== null) return hold;
+  const signIn = state.executionHealth.signInReason;
   const reasons = [
+    signIn === undefined ? null : promotionSignInNotice(signIn),
     promotionFailureNotice(state),
     promotionUnconfirmedNotice(state),
     state.blockedReason,
@@ -151,10 +200,15 @@ export function promotionReport(
     limitations: [
       "A stored receipt proves only the recorded action. The caller selects actions and timing; a dry run does not prove publication.",
     ],
-    actions: blocked.map(
-      ({ state }) =>
-        `Inspect ${state.targetId}: toolkit promotion status ${state.targetId}; reconcile uncertain submissions before resuming.`,
-    ),
+    actions: [
+      ...new Set(
+        blocked.map(({ state }) =>
+          state.executionHealth.signInReason === undefined
+            ? `Inspect ${state.targetId}: toolkit promotion status ${state.targetId}; reconcile uncertain submissions before resuming.`
+            : promotionSignInNotice(state.executionHealth.signInReason),
+        ),
+      ),
+    ],
     provenance: {
       workflowId: info.workflowExecution.workflowId,
       runId: info.workflowExecution.runId,

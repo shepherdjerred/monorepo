@@ -1,3 +1,4 @@
+import type { PromotionLogins } from "./logins.ts";
 import { z } from "zod/v4";
 import { PromotionControlError } from "./control-error.ts";
 import type { PromotionBrowser } from "./browser.ts";
@@ -105,16 +106,6 @@ export const PromotionToolSchema = z.discriminatedUnion("endpoint", [
   z.strictObject({ endpoint: z.literal("solve-captcha") }),
   z.strictObject({ endpoint: z.literal("solve-cloudflare") }),
 ]);
-export const PromotionLoginsSchema = z.record(
-  z.string(),
-  z.strictObject({
-    username: z.string().min(1),
-    email: z.email().optional(),
-    password: z.string().min(1),
-    hosts: z.array(z.string().min(1)).min(1).optional(),
-    otp: z.string().min(1).optional(),
-  }),
-);
 
 function assertLoginHost(hosts: string[] | undefined, page: string): void {
   if (hosts !== undefined && !hosts.includes(new URL(page).hostname))
@@ -181,7 +172,7 @@ export function createPromotionToolHandler(input: {
   reconciliation: boolean;
   preview: boolean;
   maxToolCalls: number;
-  logins: z.infer<typeof PromotionLoginsSchema>;
+  logins: PromotionLogins;
   solverKey: string;
   solverAllowanceMicrousd: number;
   signal: AbortSignal;
@@ -250,7 +241,7 @@ export function createPromotionToolHandler(input: {
   }
 
   async function emailCode(
-    login: z.infer<typeof PromotionLoginsSchema>[string],
+    login: PromotionLogins[string],
     page: string,
   ): Promise<string> {
     assertPromotionEmailCodePage(input.account, page);

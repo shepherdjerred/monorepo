@@ -2,9 +2,9 @@ import { homedir } from "node:os";
 import path from "node:path";
 import { z } from "zod/v4";
 import { stat } from "node:fs/promises";
-import { PromotionLoginsSchema } from "#activities/promotion/tools.ts";
+import { PromotionLoginsSchema } from "#activities/promotion/logins.ts";
 import { redactSecrets } from "#shared/redact.ts";
-import { promotionTotp } from "#activities/promotion/access/otp.ts";
+import { promotionDiscordStart } from "#activities/promotion/discord-session.ts";
 
 if (Bun.env["OP_SERVICE_ACCOUNT_TOKEN"] !== undefined)
   throw new Error(
@@ -36,7 +36,10 @@ async function status() {
     );
   return current.identities.user;
 }
-async function toolkit(operation: string, passwordLogin = false) {
+async function toolkit(
+  operation: string,
+  start?: ReturnType<typeof promotionDiscordStart>,
+) {
   const inherited = [
     "PATH",
     "HOME",
@@ -54,11 +57,7 @@ async function toolkit(operation: string, passwordLogin = false) {
     inherited.map((name) => [name, Bun.env[name]]),
   );
   env["TOOLKIT_DISCORD_DIR"] = directory;
-  if (passwordLogin) {
-    env["DISCORD_USER_EMAIL"] = Bun.env["DISCORD_USER_EMAIL"];
-    env["DISCORD_USER_PASSWORD"] = Bun.env["DISCORD_USER_PASSWORD"];
-    env["DISCORD_USER_OTP_CODE"] = Bun.env["DISCORD_USER_OTP_CODE"];
-  }
+  Object.assign(env, start?.env);
   const child = Bun.spawn(
     [
       "bun",
@@ -66,7 +65,7 @@ async function toolkit(operation: string, passwordLogin = false) {
       "discord",
       "daemon",
       operation,
-      ...(passwordLogin ? ["--password-login", "--ttl", "2h"] : []),
+      ...(start === undefined ? [] : [start.mode, "--ttl", "2h"]),
     ],
     { env, stdin: "ignore", stdout: "pipe", stderr: "pipe", windowsHide: true },
   );
@@ -77,7 +76,7 @@ async function toolkit(operation: string, passwordLogin = false) {
   ]);
   if (results[2] !== 0)
     throw new Error(
-      `Outreach Discord ${operation} failed: ${redactSecrets(results[1].slice(-4000), [Bun.env["DISCORD_USER_EMAIL"], Bun.env["DISCORD_USER_PASSWORD"], Bun.env["DISCORD_USER_OTP_CODE"]])}`,
+      `Outreach Discord ${operation} failed: ${redactSecrets(results[1].slice(-4000), Object.values(start?.env ?? {}))}`,
     );
 }
 const existing = await stat(socket).catch((error: unknown) => {
@@ -98,25 +97,13 @@ if (existing?.isSocket() === true) {
     throw new Error(
       "Outreach Discord login is absent from the service-account login map; desktop 1Password is disabled",
     );
-  const email = login.email ?? login.username;
-  z.email().parse(email);
-  Bun.env["DISCORD_USER_EMAIL"] = email;
-  Bun.env["DISCORD_USER_PASSWORD"] = login.password;
-  if (login.otp !== undefined)
-    Bun.env["DISCORD_USER_OTP_CODE"] = promotionTotp(login.otp);
+  await toolkit("start", promotionDiscordStart(login));
   try {
-    await toolkit("start", true);
-    try {
-      process.stdout.write(
-        `${JSON.stringify({ started: true, user: await status(), socket })}\n`,
-      );
-    } catch (error) {
-      await toolkit("stop");
-      throw error;
-    }
-  } finally {
-    delete Bun.env["DISCORD_USER_EMAIL"];
-    delete Bun.env["DISCORD_USER_PASSWORD"];
-    delete Bun.env["DISCORD_USER_OTP_CODE"];
+    process.stdout.write(
+      `${JSON.stringify({ started: true, user: await status(), socket })}\n`,
+    );
+  } catch (error) {
+    await toolkit("stop");
+    throw error;
   }
 }

@@ -1,4 +1,4 @@
-import type { z } from "zod/v4";
+import type { PromotionLogins } from "./logins.ts";
 import { BUILTBYBIT_TARGET_ID } from "@shepherdjerred/ops-model/promotion/bump-receipt-evidence.ts";
 import type {
   PromotionRunInput,
@@ -24,10 +24,7 @@ import {
 import { PromotionTaskJournal } from "./publication/task.ts";
 import { isPublicNewsPlacement } from "./publication/news-controls.ts";
 import { PromotionDiscordPreview } from "./discord-preview.ts";
-import {
-  createPromotionToolHandler,
-  type PromotionLoginsSchema,
-} from "./tools.ts";
+import { createPromotionToolHandler } from "./tools.ts";
 import type { PromotionTaskResult } from "./publication/task-contract.ts";
 import type { PromotionEmailCodeReader } from "./access/credential-input.ts";
 import {
@@ -50,7 +47,7 @@ export function promotionTransport(input: {
   occurrenceId: string;
   signal: AbortSignal;
   browserProfile?: string;
-  logins: z.infer<typeof PromotionLoginsSchema>;
+  logins: PromotionLogins;
   maxSteps: number;
   monthlySolverUsd: number;
   enabled: () => Promise<boolean>;

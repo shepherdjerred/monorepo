@@ -2233,7 +2233,15 @@ Credential enrollment also uses the service account exclusively. Run
 the repository's service-account wrapper. Each non-secret binding contains
 `account`, an `op://<vault-id>/<item-id>` reference, `backend: "service-account"`,
 `hosts`, and optionally `expectedUsername`. Custom credential fields use an
-explicit `fields` mapping with `username`, `password` and optional `email`/`otp` labels.
+explicit `fields` mapping with `username`, `password` and optional `email`/`otp`/`session` labels.
+The `discord` login uses `session`, the outreach account's saved session token.
+Once enrolled it is the only credential the worker uses: it never falls back to a
+password login, which Discord challenges when it comes from a new place. Enrolling
+again without a `session` label keeps the saved one. When Discord refuses the login
+for a reason only a person can clear (expired session, captcha, restricted account),
+all Discord targets share one "Jerred: sign in" alert and keep retrying daily.
+To clear it, sign in to `the.storm.mc`, store the new token in the source item's
+session field, and enroll again.
 An enrolled OTP field contains its `otpauth://totp` URI; the parent generates and
 privately injects one code into an observed verification input, then permits one
 verification submission. Seeds, codes and solver tokens stay outside agent output.

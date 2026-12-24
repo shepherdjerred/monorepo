@@ -28,7 +28,8 @@ import {
 import { promotionMaintenanceContext } from "./manifest.ts";
 import { promotionPrompt } from "./prompt.ts";
 import { promotionTaskFiles } from "./publication/task-files.ts";
-import { PromotionLoginsSchema, PromotionToolSchema } from "./tools.ts";
+import { parsePromotionLogins } from "./logins.ts";
+import { PromotionToolSchema } from "./tools.ts";
 import type { PromotionEmailCodeReader } from "./access/credential-input.ts";
 import { promotionConfig } from "#config/promotion.ts";
 import type { PromotionStore } from "./store.ts";
@@ -200,9 +201,7 @@ export async function runPromotionAgent(input: PromotionAgentInput) {
     tmpdir(),
     `storm-promotion-${crypto.randomUUID()}.sock`,
   );
-  const logins = PromotionLoginsSchema.parse(
-    JSON.parse(required("STORM_PROMOTION_LOGINS")),
-  );
+  const logins = parsePromotionLogins(required("STORM_PROMOTION_LOGINS"));
   const redact = [...promotionSecretTokens(logins)];
   const transport = promotionTransport({
     ...input,
