@@ -48,7 +48,7 @@ import {
   EXPERIMENTS_OPERATOR_LOGIN,
 } from "@shepherdjerred/homelab/cdk8s/src/resources/experiments/index.ts";
 import { AGENTS_ACTIVE } from "@shepherdjerred/homelab/cdk8s/src/resources/agents/index.ts";
-import { LLM_GATEWAY_VAULT_ITEM_ID } from "@shepherdjerred/homelab/cdk8s/src/resources/llm-gateway/index.ts";
+import { llmGatewayToken } from "@shepherdjerred/homelab/cdk8s/src/misc/llm/gateway-tokens.ts";
 
 const IMAGE = firstPartyImageRecipe("alert-dashboard");
 const HUB_INGRESS_IDENTITY_DIR = "/var/run/hub-experiments-ingress";
@@ -83,18 +83,13 @@ function experimentsEnv(chart: Chart): Record<string, EnvValue> {
 }
 
 function llmGatewayEnv(chart: Chart): Record<string, EnvValue> {
-  const secret = Secret.fromSecretName(
-    chart,
-    "hub-llm-gateway-auth-secret",
-    onePasswordSecret(chart, "hub-llm-gateway-auth", LLM_GATEWAY_VAULT_ITEM_ID)
-      .name,
-  );
   return {
     LLM_GATEWAY_URL: EnvValue.fromValue(LLM_GATEWAY_ENDPOINT.url),
-    LLM_GATEWAY_ADMIN_TOKEN: EnvValue.fromSecretValue({
-      secret,
-      key: "ADMIN_TOKEN",
-    }),
+    LLM_GATEWAY_ADMIN_TOKEN: llmGatewayToken(
+      chart,
+      "hub-llm-gateway-admin",
+      "ADMIN_TOKEN",
+    ),
     LLM_GATEWAY_INGRESS_IDENTITY_DIR: EnvValue.fromValue(
       HUB_INGRESS_IDENTITY_DIR,
     ),
