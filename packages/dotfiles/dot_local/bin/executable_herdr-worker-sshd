@@ -1,0 +1,18 @@
+#!/bin/bash
+# Serves SSH to the Tracker dispatcher on this Mac's tailnet address only.
+# launchd restarts it, so a missing tailnet address fails and is retried.
+set -euo pipefail
+dir="$HOME/.ssh/herdr-worker"
+host_key="$dir/host_ed25519"
+
+if [ ! -f "$host_key" ]; then
+    /usr/bin/ssh-keygen -q -t ed25519 -N '' -C "herdr-worker-host" -f "$host_key"
+fi
+
+address="$(/opt/homebrew/bin/tailscale ip -4 | head -n 1)"
+if [ -z "$address" ]; then
+    echo "herdr-worker-sshd: no tailnet IPv4 address yet" >&2
+    exit 1
+fi
+
+exec /usr/sbin/sshd -D -e -f "$dir/sshd_config" -o "ListenAddress=$address"

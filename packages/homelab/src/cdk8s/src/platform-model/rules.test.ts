@@ -7,6 +7,7 @@ import {
 import type { KubernetesSide } from "./kubernetes-side.ts";
 import type { OpenTofuSide } from "./opentofu-side.ts";
 import { RULES, type RuleId, type Sides } from "./rules.ts";
+import { tailnetNamesIn } from "./tailnet-names.ts";
 import { caddySitesIn } from "./kubernetes-side.ts";
 
 /**
@@ -46,6 +47,7 @@ const model = PlatformModelSchema.parse({
       immutablePrefixes: ["_astro/"],
     },
   ],
+  agentWorkers: [],
   tailnetServices: [
     { host: "seaweedfs-s3", namespace: "seaweedfs", exposure: "ingress" },
     {
@@ -469,4 +471,12 @@ describe("caddySitesIn", () => {
       { hostname: "mta-sts.example.com", bucket: undefined },
     ]);
   });
+});
+
+test("a name after an escaped newline keeps its own host", () => {
+  const text = JSON.stringify("a.tail.ts.net\ndesktop.tail.ts.net");
+  expect(tailnetNamesIn(text).map(({ host }) => host)).toEqual([
+    "a",
+    "desktop",
+  ]);
 });

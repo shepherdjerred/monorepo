@@ -42,6 +42,11 @@
       "reason": "public key or signature, compared byte for byte"
     },
     {
+      "pattern": "**/private_authorized_keys",
+      "aspect": "both",
+      "reason": "OpenSSH public keys and their options; no formatter or linter reads the format"
+    },
+    {
       "pattern": "**/*.{schem,sav,dat,mcmeta}",
       "aspect": "both",
       "reason": "Minecraft or emulator game data and fixtures"

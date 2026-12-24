@@ -1,0 +1,13 @@
+# Rootless sshd for the Tracker dispatcher (tag:agents-dispatcher). Tailscale SSH
+# owns port 22 and cannot admit a tagged node to a user-owned Mac, so this one
+# listens on 2222. ~/.local/bin/herdr-worker-sshd adds the tailnet ListenAddress.
+Port 2222
+HostKey {{ .chezmoi.homeDir }}/.ssh/herdr-worker/host_ed25519
+AuthorizedKeysFile {{ .chezmoi.homeDir }}/.ssh/herdr-worker/authorized_keys
+PidFile none
+AllowUsers {{ .chezmoi.username }}
+AuthenticationMethods publickey
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+UsePAM no
+DisableForwarding yes

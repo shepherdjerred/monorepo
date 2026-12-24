@@ -312,3 +312,59 @@ test("admits only the Agents tailnet proxy, Prometheus, Hub, first-party service
     ]),
   );
 });
+
+test("only the dispatcher container receives the worker SSH key", () => {
+  const Mounts = z.array(z.looseObject({ mountPath: z.string() }));
+  const Container = z.looseObject({
+    name: z.string(),
+    env: z
+      .array(z.looseObject({ name: z.string(), value: z.string().optional() }))
+      .optional(),
+    volumeMounts: Mounts.optional(),
+  });
+  const deployment = z
+    .looseObject({
+      spec: z.looseObject({
+        template: z.looseObject({
+          spec: z.looseObject({
+            initContainers: z.array(Container),
+            containers: z.array(Container),
+          }),
+        }),
+      }),
+    })
+    .parse(
+      createAgentsChart(new App(), true)
+        .toJson()
+        .find(
+          (resource: unknown) => Manifest.parse(resource).kind === "Deployment",
+        ),
+    );
+  const pod = deployment.spec.template.spec;
+  const withKey = [...pod.initContainers, ...pod.containers].filter(
+    ({ volumeMounts = [] }) =>
+      volumeMounts.some(({ mountPath }) => mountPath.includes("worker-ssh")),
+  );
+  expect(withKey.map(({ name }) => name)).toEqual(["agents"]);
+
+  const workers = z
+    .array(
+      z.looseObject({
+        id: z.string(),
+        port: z.number(),
+        knownHostsFile: z.string(),
+      }),
+    )
+    .parse(
+      JSON.parse(
+        withKey[0]?.env?.find(({ name }) => name === "HERDR_RUNTIME_WORKERS")
+          ?.value ?? "null",
+      ),
+    );
+  // Tailscale SSH owns port 22 on the Macs and refuses the tagged dispatcher.
+  expect(workers.map(({ id, port }) => [id, port])).toEqual([
+    ["karpathy", 2222],
+    ["macbook", 2222],
+    ["desktop", 22],
+  ]);
+});

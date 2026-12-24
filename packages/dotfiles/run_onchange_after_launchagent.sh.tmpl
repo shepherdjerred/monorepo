@@ -9,6 +9,14 @@ reload_agent com.jerred.dark-notify dark-notify
 # Keeps the herdr-core daemon owned by launchd, not by an SSH login.
 # {{ include "Library/LaunchAgents/com.jerred.herdr-core.plist" | sha256sum }}
 reload_agent com.jerred.herdr-core "$HOME/.local/bin/herdr-core"
+{{- if ne .profile "assistant-host" }}
+
+# Rootless sshd on 2222 that admits only the Tracker dispatcher's key.
+# {{ include "Library/LaunchAgents/com.jerred.herdr-worker-sshd.plist" | sha256sum }}
+# {{ include "dot_local/bin/executable_herdr-worker-sshd" | sha256sum }}
+# {{ include "private_dot_ssh/private_herdr-worker/private_sshd_config.tmpl" | sha256sum }}
+reload_agent com.jerred.herdr-worker-sshd "$HOME/.local/bin/herdr-worker-sshd"
+{{- end }}
 {{- if eq .profile "workstation" }}
 
 # The Taildrop receiver runs only on the workstation.

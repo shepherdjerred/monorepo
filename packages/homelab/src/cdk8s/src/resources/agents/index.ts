@@ -43,6 +43,7 @@ import { tailnetTags } from "@shepherdjerred/homelab/cdk8s/src/misc/tailscale.ts
 import { LLM_GATEWAY_VAULT_ITEM_ID } from "@shepherdjerred/homelab/cdk8s/src/resources/llm-gateway/index.ts";
 import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import { AGENTS_TAILSCALE_STATE_SECRET, createAgentsRbac } from "./rbac.ts";
+import { HERDR_RUNTIME_WORKERS, mountWorkerSsh } from "./workers.ts";
 
 /**
  * Activation gate. While it is false the chart publishes an inactive marker
@@ -187,8 +188,6 @@ export function createAgentsDeployment(
             cpu: { request: Cpu.millis(250), limit: Cpu.millis(1500) },
             memory: { request: Size.mebibytes(256), limit: Size.gibibytes(1) },
           },
-          // Operator-enrolled SSH worker key secret mount can be wired once
-          // the corresponding 1Password item is created and snapshotted.
           envVariables: {
             ...dbEnv,
             ...bunServerEnv(AGENTS_ENDPOINT.port),
@@ -205,6 +204,7 @@ export function createAgentsDeployment(
             AGENTS_SERVICE_TOKEN: credential("AGENTS_SERVICE_TOKEN"),
             AGENTS_SCHEDULER_TOKEN: credential("AGENTS_SCHEDULER_TOKEN"),
             TRACKER_API_URL: EnvValue.fromValue(TRACKER_ENDPOINT.url),
+            HERDR_RUNTIME_WORKERS: EnvValue.fromValue(HERDR_RUNTIME_WORKERS),
             TAILSCALE_SOCKS5_PROXY: EnvValue.fromValue(TAILSCALE_SOCKS5_ADDR),
             LLM_GATEWAY_ADMIN_URL: EnvValue.fromValue(LLM_GATEWAY_ENDPOINT.url),
             LLM_GATEWAY_ADMIN_TOKEN: EnvValue.fromSecretValue({
@@ -284,5 +284,10 @@ export function createAgentsDeployment(
       },
     ],
   });
+  const [server] = service.deployment.containers;
+  if (server === undefined) {
+    throw new Error("Expected the agents server container");
+  }
+  mountWorkerSsh(chart, server);
   return service;
 }

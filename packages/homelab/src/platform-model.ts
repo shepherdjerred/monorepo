@@ -23,15 +23,19 @@
  */
 import { z } from "zod";
 import { domainRegistry, mailPolicyHosts } from "./domain-registry.ts";
+import {
+  AgentWorkersSchema,
+  bucketName,
+  dnsLabel,
+  dnsName,
+  duplicates,
+  onePasswordItemTitle,
+  tailscaleTag,
+  unique,
+} from "./platform-model-fields.ts";
 import modelJson from "./platform-model.json" with { type: "json" };
 import anthropicFederationDesiredState from "./tofu/anthropic-federation/desired-state.json" with { type: "json" };
 import googleDesiredState from "./tofu/google/desired-state.json" with { type: "json" };
-
-const dnsName = z.string().regex(/^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/);
-const dnsLabel = z.string().regex(/^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/);
-const tailscaleTag = z.string().regex(/^tag:[a-z0-9-]+$/);
-const bucketName = z.string().regex(/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/);
-const onePasswordItemTitle = z.string().regex(/^[a-z0-9][a-z0-9-]{2,62}$/);
 
 /** A hostname served through the Cloudflare Tunnel by an in-cluster Service. */
 export const PublicHostnameSchema = z.strictObject({
@@ -130,29 +134,6 @@ export const ExternalBucketSchema = z.strictObject({
 });
 export type ExternalBucket = z.infer<typeof ExternalBucketSchema>;
 
-function duplicates<ITEM>(
-  items: ITEM[],
-  key: (item: ITEM) => string,
-): string[] {
-  const keys = items.map((item) => key(item));
-  return [...new Set(keys.filter((item, index) => keys.indexOf(item) < index))];
-}
-
-/** A Zod refinement: no two items share a key. */
-function unique<ITEM>(
-  key: (item: ITEM) => string,
-  label: string,
-): (items: ITEM[], context: z.RefinementCtx) => void {
-  return (items, context) => {
-    const repeated = duplicates(items, key);
-    if (repeated.length > 0)
-      context.addIssue({
-        code: "custom",
-        message: `Duplicate ${label}: ${repeated.join(", ")}`,
-      });
-  };
-}
-
 function assertUnique<ITEM>(
   items: ITEM[],
   key: (item: ITEM) => string,
@@ -212,6 +193,7 @@ export const PlatformModelSchema = z
         );
       })
       .superRefine(unique((site) => site.bucket, "static site bucket")),
+    agentWorkers: AgentWorkersSchema,
     tailnetServices: z
       .array(TailnetServiceSchema)
       .superRefine(unique((service) => service.host, "tailnet host")),
@@ -590,5 +572,12 @@ export function consumedBucket(
     [...buckets],
     () => true,
     `the bucket ${consumer.namespace ?? "every namespace"} names in ${consumer.env}`,
+  );
+}
+
+/** Every host the model puts on the tailnet: services, then agent workers. */
+export function declaredTailnetHosts(model: PlatformModel): Set<string> {
+  return new Set(
+    [...model.tailnetServices, ...model.agentWorkers].map(({ host }) => host),
   );
 }
