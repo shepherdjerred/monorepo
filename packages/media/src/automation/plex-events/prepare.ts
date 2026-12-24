@@ -5,8 +5,6 @@ import type {
   ObserveWatchHint,
   PlexExecution,
 } from "#shared/plex-events/contract.ts";
-import { runtimeAuthority } from "#infrastructure/runtime/authority.ts";
-import { PlexBindingProtection } from "#infrastructure/plex-binding/errors.ts";
 import {
   lockWatchAuthority,
   watchScope,
@@ -114,9 +112,6 @@ export async function prepareWatchBatch(
   return await serializable(context.db, async (tx) => {
     const authority = await lockWatchAuthority(tx, scope, execution);
     if (authority?.binding == null || !authority.hintCurrent) return null;
-    const runtime = await runtimeAuthority(tx);
-    if (!runtime.active || runtime.epoch !== authority.runtime.recoveryEpoch)
-      throw new PlexBindingProtection("ownership_changed");
     const fence = await watchAwait(
       execution,
       tx.watchObservationFence.upsert({

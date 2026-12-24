@@ -246,36 +246,6 @@ test("a catalog that does not answer is a typed 502, not an internal error", asy
   expect(dependencies.onError).not.toHaveBeenCalled();
 });
 
-test("runtime changes require a session, CSRF, idempotency, and a reviewed version", async () => {
-  const { dependencies } = fixture();
-  const setRuntime = vi.fn(dependencies.admin.setRuntime);
-  dependencies.admin = { ...dependencies.admin, setRuntime };
-  const app = createMediaApp(dependencies);
-  const url = "/api/v1/admin/runtime";
-  const unauthenticated = await app.request(url);
-  expect(unauthenticated.status).toBe(401);
-  const body = JSON.stringify({ mode: "active", expectedVersion: 0 });
-  const csrfRejected = await app.request(url, {
-    method: "PUT",
-    headers: { ...headers, "X-CSRF-Token": "wrong" },
-    body,
-  });
-  expect(csrfRejected.status).toBe(403);
-  const invalid = await app.request(url, {
-    method: "PUT",
-    headers,
-    body: JSON.stringify({ mode: "active" }),
-  });
-  expect(invalid.status).toBe(400);
-  expect(setRuntime).not.toHaveBeenCalled();
-  const response = await app.request(url, { method: "PUT", headers, body });
-  expect(response.status).toBe(200);
-  expect(setRuntime).toHaveBeenCalledExactlyOnceWith(actor, "request-key", {
-    mode: "active",
-    expectedVersion: 0,
-  });
-});
-
 test("Plex hints authenticate before body reads and sanitize all event errors", async () => {
   await verifyPlexEventHttp(fixture().dependencies);
 });
@@ -353,6 +323,20 @@ describe("media HTTP security and errors", () => {
     expect(accepted.status).toBe(202);
     expect(createRequest.mock.calls[0]?.[0]).toEqual(actor);
   });
+
+  test.each([true, false])(
+    "a signed-in reader is told whether downloads are on (%s)",
+    async (enabled) => {
+      const { dependencies } = fixture();
+      dependencies.downloadsEnabled = async () => enabled;
+      const app = createMediaApp(dependencies);
+      const response = await app.request("/api/v1/downloads/status", {
+        headers,
+      });
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ enabled });
+    },
+  );
 
   test("Keep remains available while new requests are gated off", async () => {
     const { dependencies, act } = fixture();

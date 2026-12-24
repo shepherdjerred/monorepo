@@ -17,7 +17,7 @@ export type LockedRequester = {
   mapping: PlexIdentityMapping | null;
 };
 
-/** Caller locks media, effective claims and runtime first; identities stay stable through commit. */
+/** Caller locks media, effective claims first; identities stay stable through commit. */
 export async function authorizeRequester(
   db: Prisma.TransactionClient,
   actor: MediaActor,

@@ -6,7 +6,6 @@ import { defaultScope } from "#shared/editions/scope.ts";
 type Coverage = {
   mediaIds: string[];
   profileId: string;
-  epoch: number;
   newTargetIds: ReadonlySet<string>;
 };
 
@@ -20,12 +19,12 @@ export async function canClaimCoverage(
   const intents = await tx.mediaIntent.findMany({
     where: { edition: "default", mediaId: { in: input.mediaIds } },
   });
+  // Existing rows that nobody asked for stay out of a pack's coverage.
   return (
     reservations === 0 &&
     intents.every(
       (intent) =>
-        (input.newTargetIds.has(intent.mediaId) ||
-          intent.automationEpoch === input.epoch) &&
+        (input.newTargetIds.has(intent.mediaId) || intent.desiredPresence) &&
         intent.intentionallyRemovedAt === null &&
         (intent.profileId === null || intent.profileId === input.profileId),
     )
@@ -52,7 +51,6 @@ export async function claimCoverage(
           ? {
               generation: 1,
               version: 0,
-              automationEpoch: input.epoch,
               monitoring: true,
             }
           : {}),

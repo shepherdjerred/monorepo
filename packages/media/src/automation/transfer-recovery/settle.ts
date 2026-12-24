@@ -3,7 +3,6 @@ import { z } from "zod";
 import type { AcquisitionAttempt, Prisma } from "#generated/prisma/client.ts";
 import { ownedTorrent } from "#automation/acquisition-management/ownership.ts";
 import type { MediaAutomationContext } from "#automation/context.ts";
-import { lockRuntimeAuthority } from "#infrastructure/runtime/authority.ts";
 import { hasApplicationSeedingPolicy } from "#integrations/qbittorrent-policy.ts";
 import {
   activelyDownloading,
@@ -14,15 +13,11 @@ const publicPolicy = z.strictObject({ kind: z.literal("public") });
 
 // Round-robin one overlap per scheduled sweep, including private transfers
 // whose seeding obligations remain with the existing seeding workflow.
-export async function settleRedundantTransfer(
-  context: MediaAutomationContext,
-  epoch: number,
-) {
+export async function settleRedundantTransfer(context: MediaAutomationContext) {
   const next = await context.db.transferRecovery.findFirst({
     where: {
       successorId: { not: null },
       retiredAt: null,
-      attempt: { recoveryEpoch: epoch },
     },
     orderBy: [{ updatedAt: "asc" }, { attemptId: "asc" }],
     select: { attemptId: true, successorId: true },
@@ -34,7 +29,6 @@ export async function settleRedundantTransfer(
   // No transaction retry around an external mutation.
   await context.db.$transaction(
     async (tx) => {
-      if (!(await lockRuntimeAuthority(tx, epoch))) return;
       await tx.$queryRaw`SELECT "attemptId" FROM "TransferRecovery" WHERE "attemptId" = ${attemptId} FOR UPDATE`;
       const record = await tx.transferRecovery.findUniqueOrThrow({
         where: { attemptId },
@@ -45,7 +39,6 @@ export async function settleRedundantTransfer(
         record.retiredAt !== null ||
         record.successorId !== successorId ||
         old.state !== "obsolete" ||
-        old.recoveryEpoch !== epoch ||
         old.filePlan !== null ||
         old.torrentId === null
       )
@@ -54,12 +47,7 @@ export async function settleRedundantTransfer(
         where: { attemptId },
         data: { updatedAt: new Date() },
       });
-      const source = await isolatedSource(
-        tx,
-        old.torrentId,
-        record.infoHash,
-        epoch,
-      );
+      const source = await isolatedSource(tx, old.torrentId, record.infoHash);
       if (source === null) return;
       const observed = await context.qbittorrent.observe(
         source.infoHash,
@@ -116,7 +104,6 @@ async function isolatedSource(
   tx: Prisma.TransactionClient,
   id: string,
   hash: string,
-  epoch: number,
 ) {
   await tx.$queryRaw`SELECT id FROM "Torrent" WHERE id = ${id} FOR UPDATE`;
   const source = await tx.torrent.findUniqueOrThrow({
@@ -125,7 +112,6 @@ async function isolatedSource(
   });
   if (
     !source.owned ||
-    source.ownershipEpoch !== epoch ||
     source.infoHash !== hash ||
     source._count.attempts !== 1 ||
     source._count.assets !== 0 ||
@@ -149,7 +135,6 @@ async function replacementStarted(
   old: AcquisitionAttempt,
   { successorId, signal }: { successorId: string; signal: AbortSignal },
 ) {
-  const epoch = old.recoveryEpoch;
   const successor = await tx.acquisitionAttempt.findUniqueOrThrow({
     where: { id: successorId },
     include: { torrent: true, transferRecovery: true },
@@ -159,8 +144,6 @@ async function replacementStarted(
     transfer === null ||
     transfer.id === old.torrentId ||
     !transfer.owned ||
-    transfer.ownershipEpoch !== epoch ||
-    successor.recoveryEpoch !== epoch ||
     successor.edition !== old.edition ||
     successor.mediaIds.length !== old.mediaIds.length ||
     !successor.mediaIds.every((id) => old.mediaIds.includes(id)) ||

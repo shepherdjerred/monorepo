@@ -16,8 +16,8 @@ import {
   type FilePlanEntry,
   type Transaction,
 } from "#automation/files/types.ts";
-import { publicationAuthorityGuard } from "#automation/publication-proof/authority.ts";
 import {
+  publicationActiveGuard,
   assertPublicationActive,
   type PublicationContext,
 } from "#automation/publication-proof/invocation.ts";
@@ -78,23 +78,7 @@ export async function stageAuthorizedPlan(
     }
     await assertPlanEdition(tx, current, input.plan);
     await input.seriesPackBatch?.assertCurrent(tx, current);
-    const guards = new Map<"movies" | "tv", () => void>();
-    for (const libraryKind of new Set(
-      input.plan.map((entry) => entry.libraryKind),
-    ))
-      guards.set(
-        libraryKind,
-        await publicationAuthorityGuard(tx, context, {
-          libraryKind,
-          recoveryEpoch: current.recoveryEpoch,
-        }),
-      );
-    return (libraryKind: "movies" | "tv") => {
-      const guard = guards.get(libraryKind);
-      if (guard === undefined)
-        throw new Error("Missing prepared-import authority");
-      guard();
-    };
+    return publicationActiveGuard(context);
   };
   let assertAuthority = await context.db.$transaction(authorize);
   const preparations: {
@@ -116,7 +100,7 @@ export async function stageAuthorizedPlan(
       checkpoint: context.checkpoint,
       beforeEffect: () => {
         assertPublicationActive(context);
-        assertAuthority(entry.libraryKind);
+        assertAuthority();
       },
       ...(context.minimumFreeBytes === undefined
         ? {}
@@ -136,15 +120,15 @@ export async function stageAuthorizedPlan(
       for (const { entry, operations, prepared } of preparations) {
         const manifest = await operations.commitPreparedImport(prepared, {
           authorize: () => {
-            assertAuthority(entry.libraryKind);
+            assertAuthority();
             return Promise.resolve();
           },
           beforeEffect: () => {
             assertPublicationActive(context);
-            assertAuthority(entry.libraryKind);
+            assertAuthority();
           },
         });
-        assertAuthority(entry.libraryKind);
+        assertAuthority();
         if (input.seriesPackBatch !== undefined)
           staged.push({ entry, manifest });
       }

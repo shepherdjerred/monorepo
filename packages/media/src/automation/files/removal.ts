@@ -16,15 +16,14 @@ import { prepareRemovalProof } from "./content-proof.ts";
 import { queueLifecycleNotifications } from "#automation/notifications/events.ts";
 import {
   awaitRetentionFreshness,
-  RetentionEpochSchema,
   requireFreshRetentionStart,
 } from "./retention-freshness.ts";
 import {
+  publicationActiveGuard,
   assertPublicationActive,
   publicationInvocation,
   requirePublicationExecution,
 } from "#automation/publication-proof/invocation.ts";
-import { publicationAuthorityGuard } from "#automation/publication-proof/authority.ts";
 import { lockRemovalAuthority } from "./plex-binding/locks.ts";
 import { clearPlexBindingsForAsset } from "#infrastructure/plex-binding/store.ts";
 
@@ -63,20 +62,10 @@ export async function removeFiles(
     const completed = decision.state === (purge ? "purged" : "quarantined");
     if (!completed) {
       await lockEffectiveRequests(tx, [decision.mediaId]);
-      await tx.$queryRaw`SELECT id FROM "MediaRuntimeState" WHERE id='singleton' FOR SHARE`;
-    }
-    const epoch = RetentionEpochSchema.parse(decision.evidence).recoveryEpoch;
-    if (!completed) {
-      const runtime = await tx.mediaRuntimeState.findUniqueOrThrow({
-        where: { id: "singleton" },
-      });
-      if (runtime.recoveryEpoch !== epoch)
-        throw new FileGuardError("runtime_protected");
       requireFreshRetentionStart(initialContext, decision.evidence);
     }
     return {
       plan: await removalPlan(tx, initialContext, decisionId),
-      epoch,
       ownerOverride:
         z
           .object({ ownerOverride: z.unknown().optional() })
@@ -104,7 +93,6 @@ export async function removeFiles(
   await awaitRetentionFreshness(context, {
     decisionId,
     plan,
-    epoch: snapshot.epoch,
     purge,
     assertOriginal,
   });
@@ -113,26 +101,18 @@ export async function removeFiles(
   const previousSubtitleState = purge ? "quarantined" : "installed";
   await context.db.$transaction(
     async (tx) => {
-      await lockRemovalAuthority(tx, {
-        plan,
-        epoch: snapshot.epoch,
-      });
+      await lockRemovalAuthority(tx, plan);
       const decision = await tx.retentionDecision.findUniqueOrThrow({
         where: { id: decisionId },
       });
       if (decision.state === completeState) return;
-      const authorityGuards: (() => void)[] = [];
-      for (const libraryKind of new Set(plan.map((entry) => entry.libraryKind)))
-        authorityGuards.push(
-          await publicationAuthorityGuard(
-            tx,
-            { ...context, execution: invocation.execution },
-            { libraryKind, recoveryEpoch: snapshot.epoch },
-          ),
-        );
+      const assertInvocationActive = publicationActiveGuard({
+        ...context,
+        execution: invocation.execution,
+      });
       const assertEffectActive = () => {
         assertOriginal?.();
-        for (const guard of authorityGuards) guard();
+        assertInvocationActive();
       };
       for (const entry of plan) {
         await removeAuthorizedEntry(context, entry, {
@@ -151,7 +131,6 @@ export async function removeFiles(
       }
       await commitRemovalEntries(tx, {
         plan,
-        epoch: snapshot.epoch,
         purge,
         completeState,
         previousSubtitleState,
@@ -192,16 +171,12 @@ export async function removeFiles(
         mediaIds,
         purge ? "removed" : "quarantined",
       );
-      const evidence = z
-        .object({ recoveryEpoch: z.number().int() })
-        .parse(decision.evidence);
       const intents = await tx.mediaIntent.findMany({
         where: { mediaId: { in: mediaIds }, edition: "default" },
       });
       await queueLifecycleNotifications(tx, {
         key: `retention:${decisionId}:${completeState}`,
         kind: purge ? "files_purged" : "files_quarantined",
-        epoch: evidence.recoveryEpoch,
         items: intents.map((intent) => ({
           mediaId: intent.mediaId,
           generation: intent.generation,
@@ -218,7 +193,6 @@ export async function commitRemovalEntries(
   tx: Transaction,
   input: {
     plan: readonly RemovalEntry[];
-    epoch: number;
     purge: boolean;
     completeState: "purged" | "quarantined";
     previousSubtitleState: "quarantined" | "installed";
@@ -232,7 +206,6 @@ export async function commitRemovalEntries(
     await advanceSubtitleBindings(tx, {
       assetId: entry.assetId,
       checksum: entry.checksum,
-      epoch: input.epoch,
       fromVersion: entry.assetVersion + (input.purge ? 1 : 0),
       toVersion: entry.assetVersion + (input.purge ? 2 : 1),
       fromState: input.previousSubtitleState,

@@ -26,7 +26,6 @@ export async function seriesPackSourceLibraryOriginsV1(
   tx: Prisma.TransactionClient,
   input: {
     identity: unknown;
-    epoch: number;
     mode: "rolled_back" | "compensated";
   },
 ) {
@@ -54,7 +53,6 @@ function sameSnapshotGroup(
     group.checksum === snapshot.checksum &&
     group.canonicalPath === snapshot.path &&
     group.sizeBytes === snapshot.sizeBytes &&
-    group.ownershipEpoch === snapshot.ownershipEpoch &&
     group.canonicalRootId === snapshot.editionRootId &&
     identityHash(group.coverage) ===
       identityHash(

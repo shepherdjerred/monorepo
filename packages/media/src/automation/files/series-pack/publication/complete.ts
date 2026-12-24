@@ -140,7 +140,6 @@ export async function sealSeriesPackPublicationOutcomeV1(
               entry: item.entry,
               predecessor: item.predecessor,
               torrentId: authority.attempt.torrentId,
-              epoch: invocation.scope.birthEpoch,
             });
             entries.push({
               entryOperationId: item.entry.operationId,

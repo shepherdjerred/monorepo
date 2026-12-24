@@ -1,5 +1,4 @@
 import type { MediaAutomationContext } from "#automation/context.ts";
-import { runtimeAuthority } from "#infrastructure/runtime/authority.ts";
 import {
   MatchFeedSourceV1Schema,
   type MatchFeedSourceV1,
@@ -45,19 +44,13 @@ export async function matchSeriesPackFeedSourceV1(
     throw new Error(
       "Series pack feed command does not reference one explicit valid source range",
     );
-  const runtime = await runtimeAuthority(context.db);
   const provider = await context.db.mediaProvider.findUniqueOrThrow({
     where: { id: source.providerId },
   });
   context.plexBindingExecution().signal.throwIfAborted();
-  if (
-    !runtime.active ||
-    !provider.enabled ||
-    !(await context.gates.acquisition())
-  )
+  if (!provider.enabled || !(await context.gates.acquisition()))
     return { status: "paused" as const, processed: 0, nextCursor: cursor };
   const targets = await findMonitoredFeedTargets(context.db, {
-    runtimeEpoch: runtime.epoch,
     cursor,
     edition: "default",
     mediaWhere: {

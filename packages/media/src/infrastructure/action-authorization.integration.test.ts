@@ -26,10 +26,6 @@ function authorizationHarness() {
   });
   async function fixture() {
     const db = cluster.database;
-    await db.mediaRuntimeState.update({
-      where: { id: "singleton" },
-      data: { mode: "active", recoveryEpoch: 3, version: 7 },
-    });
     for (const user of [owner, member]) {
       await db.mediaUser.update({
         where: { id: user.id },
@@ -68,7 +64,6 @@ function authorizationHarness() {
       await tx.mediaIntent.update({
         where: targetWhere(defaultScope(media.id)),
         data: {
-          automationEpoch: 3,
           generation: 4,
           desiredPresence: true,
           monitoring: true,
@@ -86,7 +81,6 @@ function authorizationHarness() {
         sizeBytes: 100,
         checksum: "a".repeat(64),
         owned: true,
-        ownershipEpoch: 3,
         state: "published",
         properties: {},
         coverage: { create: { mediaId: media.id, current: true } },
@@ -192,10 +186,6 @@ test.each(["demoted", "restricted"] as const)(
     const f = await fixture();
     await markMemberManagedRestricted(f);
     const commands = makeCommands(f.db);
-    await f.db.mediaIntent.update({
-      where: { mediaId_edition: { mediaId: f.media.id, edition: "default" } },
-      data: { automationEpoch: 2 },
-    });
     const before = await findDefaultIntent(f);
     await f.db.mediaUser.update({
       where: { id: f.owner.id },
@@ -230,7 +220,6 @@ test("current unrestricted owner may request for an exactly scoped Plex-restrict
   });
   expect(result).toMatchObject({ status: "queued", requestId: f.claim.id });
   expect(await findDefaultIntent(f)).toMatchObject({
-    automationEpoch: 3,
     generation: 5,
   });
   expect(
@@ -300,10 +289,6 @@ test.each([
   async (change) => {
     const f = await fixture();
     const commands = makeCommands(f.db);
-    await f.db.mediaIntent.update({
-      where: { mediaId_edition: { mediaId: f.media.id, edition: "default" } },
-      data: { automationEpoch: 2 },
-    });
     await (change === "restricted"
       ? f.db.mediaUser.update({
           where: { id: f.member.id },
@@ -336,7 +321,7 @@ test.each([
       action: "keep",
       expectedVersion: 0,
     });
-    expect(await findDefaultIntent(f)).toMatchObject({ automationEpoch: 2 });
+    expect(await findDefaultIntent(f)).toMatchObject({ generation: 5 });
     await commands.cancelRequest(
       f.member,
       crypto.randomUUID(),
@@ -417,10 +402,6 @@ test("manual release selection uses current owner role and scoped access; protec
 
 test("currently scoped Retry grants current intent authority and a new operation", async () => {
   const f = await fixture();
-  await f.db.mediaIntent.update({
-    where: { mediaId_edition: { mediaId: f.media.id, edition: "default" } },
-    data: { automationEpoch: 2 },
-  });
   const commands = new PrismaMediaCommands(f.db, {
     keepDays: 30,
     serverMachineId: "fixture",
@@ -434,5 +415,5 @@ test("currently scoped Retry grants current intent authority and a new operation
     await f.db.mediaIntent.findUniqueOrThrow({
       where: { mediaId_edition: { mediaId: f.media.id, edition: "default" } },
     }),
-  ).toMatchObject({ automationEpoch: 3, generation: 5 });
+  ).toMatchObject({ generation: 5 });
 });

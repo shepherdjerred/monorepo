@@ -44,7 +44,6 @@ export async function queueCurrentRetention(
       where: targetWhere(defaultScope(authority.media.id)),
     }),
   );
-  if (intent.automationEpoch !== authority.runtime.recoveryEpoch) return;
   await watchAwait(
     execution,
     queueOperation(tx, {
@@ -97,12 +96,7 @@ export async function finalizeWatchBatch(
     identityHash(access) === identityHash(bindingScope.access);
   return await serializable(context.db, async (tx) => {
     const authority = await lockWatchAuthority(tx, scope, execution);
-    if (
-      authority === null ||
-      authority.runtime.recoveryEpoch !==
-        prepared.authority.runtime.recoveryEpoch
-    )
-      return "superseded";
+    if (authority === null) return "superseded";
     const same =
       configCurrent &&
       authority.hintCurrent &&

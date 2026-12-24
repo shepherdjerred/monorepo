@@ -28,6 +28,7 @@ import {
   sameUpgradeOverlapScopeV1,
 } from "./store.ts";
 import { upgradeExposureRoot } from "./paths.ts";
+import { legacyRecoveryEpoch } from "#shared/legacy-markers.ts";
 
 export class UpgradeOverlapObsolete extends Error {}
 export class UpgradeExposureIncomplete extends Error {}
@@ -61,7 +62,7 @@ export async function readMediaUpgradePlanV1(
     operationId: attempt.operationId,
     attemptId: attempt.id,
     filePlanHash: identityHash(attempt.filePlan),
-    recoveryEpoch: attempt.recoveryEpoch,
+    ...legacyRecoveryEpoch,
   });
   const edition = "default" as const;
   const generations = GenerationsSchema.parse(attempt.generations);
@@ -76,7 +77,6 @@ export async function readMediaUpgradePlanV1(
       sectionType !== "show" ||
       seal?.seal.scope.attemptOperationId !== attempt.operationId ||
       seal.seal.filePlanHash !== scope.filePlanHash ||
-      seal.seal.scope.recoveryEpoch !== scope.recoveryEpoch ||
       seal.seal.scope.identityHash !== identityHash(attempt.identityEvidence) ||
       seal.seal.scope.generationsHash !== identityHash(attempt.generations)
     )
@@ -183,7 +183,6 @@ async function assertCurrentTargets(
     select: {
       mediaId: true,
       generation: true,
-      automationEpoch: true,
       desiredPresence: true,
       monitoring: true,
     },
@@ -197,7 +196,6 @@ async function assertCurrentTargets(
     targets.some(
       (target) =>
         target.generation !== plan.generations[target.mediaId] ||
-        target.automationEpoch !== plan.scope.recoveryEpoch ||
         !target.desiredPresence ||
         !target.monitoring,
     ) ||
@@ -270,7 +268,6 @@ export async function readMediaUpgradeObservationStateV1(
       entry,
       path: planned.predecessorPath,
       scopes: targets.map((target) => target.scope),
-      epoch: plan.scope.recoveryEpoch,
       access,
       bindings,
       onInvalidScope: () => new UpgradeOverlapObsolete("scope_changed"),
@@ -354,7 +351,7 @@ export async function readMediaUpgradeCanonicalStateV1(
     if (
       asset.state !== "published" ||
       asset.checksum !== entry.checksum ||
-      asset.ownershipEpoch !== plan.scope.recoveryEpoch ||
+      !asset.owned ||
       asset.path !== canonicalPath ||
       sizeBytes !== entry.sizeBytes ||
       targets.length !== entry.mediaIds.length ||

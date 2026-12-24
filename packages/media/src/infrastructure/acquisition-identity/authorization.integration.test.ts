@@ -124,7 +124,7 @@ test("season pack cannot authorize one leaf of twelve through owner or automatic
           mediaId: f.files.media.id,
           generation: intent.generation,
         },
-        { releaseId: f.release.id, profile, epoch: 0 },
+        { releaseId: f.release.id, profile },
       ),
     ).rejects.toMatchObject({ code: "season_pack_incomplete" });
     expect(
@@ -150,7 +150,6 @@ test("identity source and operation evidence persist cleanly, including NULL ide
         sponsorRequestId: acquired.attempt.sponsorRequestId,
         mediaIds: [f.files.media.id],
         generations: { [f.files.media.id]: target.generation },
-        recoveryEpoch: acquired.attempt.recoveryEpoch,
         state: "cancelled",
         operationId: crypto.randomUUID(),
       },

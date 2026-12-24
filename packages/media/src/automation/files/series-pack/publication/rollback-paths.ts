@@ -178,8 +178,7 @@ function assertSidecarAfterImage(input: {
     current.checksum !== captured.checksum ||
     current.assetId !== captured.assetId ||
     current.videoChecksum !== predecessor.checksum ||
-    current.videoVersion !== predecessor.version + 1 ||
-    current.ownershipEpoch !== captured.ownershipEpoch
+    current.videoVersion !== predecessor.version + 1
   )
     throw new FileGuardError("subtitle_manifest_changed");
 }

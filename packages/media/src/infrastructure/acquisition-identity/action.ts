@@ -10,7 +10,6 @@ import {
 } from "#infrastructure/editions/locks.ts";
 import { defaultScope } from "#shared/editions/scope.ts";
 import { lockEffectiveRequests } from "#infrastructure/request-claims.ts";
-import { commandAutomationEpoch } from "#infrastructure/runtime/authority.ts";
 import { authorizeRenewal } from "#infrastructure/action-guards.ts";
 import { confirmIdentity } from "./decision.ts";
 import { assertAutomaticIdentity } from "./automatic.ts";
@@ -56,9 +55,6 @@ export async function prepareActionAuthority(
   if (primary === undefined)
     throw new Error("Action primary target is missing");
   await lockEffectiveRequests(tx, affected);
-  const authority = renewal
-    ? { automationEpoch: await commandAutomationEpoch(tx) }
-    : {};
   const currentActor = renewal
     ? await authorizeRenewal(tx, actor, {
         mediaId,
@@ -101,7 +97,6 @@ export async function prepareActionAuthority(
     await assertAutomaticIdentity(tx, current);
   }
   return {
-    authority,
     currentActor,
     identityDecision,
     targetExisted: primary.existed,

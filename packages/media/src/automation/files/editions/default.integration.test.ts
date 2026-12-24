@@ -100,7 +100,6 @@ test("new nondefault acquisition cannot be admitted or borrow the default reserv
       state: "ready",
       operationId,
       torrentId: acquired.attempt.torrentId,
-      recoveryEpoch: 0,
     },
   });
   expect(
@@ -135,7 +134,6 @@ test("default publication and quarantine mirror availability without changing ta
     availability: "importing",
     version: before.version,
     generation: before.generation,
-    automationEpoch: before.automationEpoch,
   });
   expect(
     await harness.database().libraryAsset.findUniqueOrThrow({
@@ -160,6 +158,5 @@ test("default publication and quarantine mirror availability without changing ta
     availability: "quarantined",
     version: completed.version,
     generation: completed.generation,
-    automationEpoch: completed.automationEpoch,
   });
 });

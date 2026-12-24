@@ -104,7 +104,6 @@ export function recordSubtitleSourceRejectionV1(
   tx: Prisma.TransactionClient,
   input: {
     asset: { id: string; version: number; checksum: string | null };
-    epoch: number;
     providerId: string;
     language: string;
     operationId: string;
@@ -122,7 +121,6 @@ export function recordSubtitleSourceRejectionV1(
       state: input.decision.definitive ? "rejected" : "protected",
       qualityStatus: input.decision.definitive ? "rejected" : "unverified",
       storageKind: "sidecar",
-      ownershipEpoch: input.epoch,
       checksum: input.decision.checksum,
       videoChecksum: input.asset.checksum,
       videoVersion: input.asset.version,

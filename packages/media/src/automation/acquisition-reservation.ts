@@ -45,10 +45,7 @@ import {
   RankedCandidateUnavailable,
   type RankedPack,
 } from "./acquisition-management/series-pack/ranked-selection.ts";
-import {
-  lockRuntimeAuthority,
-  recordsAuthorized,
-} from "#infrastructure/runtime/authority.ts";
+import { recordsOwned } from "#infrastructure/runtime/record-ownership.ts";
 import {
   removeUnclaimedTargets,
   type ManualReservationOverride,
@@ -61,12 +58,11 @@ export async function reserveCandidate(
   options: {
     releaseId: string;
     profile: QualityProfile;
-    epoch: number;
     rankedPack?: RankedPack;
     manualOverride?: ManualReservationOverride;
   },
 ): Promise<string | null> {
-  const { releaseId, profile, epoch, rankedPack, manualOverride } = options;
+  const { releaseId, profile, rankedPack, manualOverride } = options;
   const proposed = await context.db.releaseCandidate.findUniqueOrThrow({
     where: { id: releaseId },
   });
@@ -101,7 +97,6 @@ export async function reserveCandidate(
       input,
       releaseId,
       profile,
-      epoch,
       proposed,
       proposedIds,
       newTargetIds,
@@ -120,7 +115,6 @@ async function reserveLockedCandidate(
     input: MediaOperation;
     releaseId: string;
     profile: QualityProfile;
-    epoch: number;
     proposed: ReleaseCandidate;
     proposedIds: string[];
     newTargetIds: ReadonlySet<string>;
@@ -132,7 +126,6 @@ async function reserveLockedCandidate(
     input,
     releaseId,
     profile,
-    epoch,
     proposed,
     proposedIds,
     newTargetIds,
@@ -141,7 +134,6 @@ async function reserveLockedCandidate(
   } = options;
   await lockEffectiveRequests(tx, proposedIds);
   await assertNoPendingSeriesPackPublicationV1(tx, { mediaIds: proposedIds });
-  if (!(await lockRuntimeAuthority(tx, epoch))) return null;
   await tx.mediaItem.update({
     where: { id: input.mediaId },
     data: { version: { increment: 1 } },
@@ -152,7 +144,6 @@ async function reserveLockedCandidate(
   if (
     !reservationTargetCurrent(intent, {
       generation: input.generation,
-      epoch,
       profileId: profile.id,
     })
   )
@@ -162,13 +153,11 @@ async function reserveLockedCandidate(
   await assertRankedPackCoverage(tx, rankedPack, {
     mediaIds: proposedIds,
     profileId: profile.id,
-    epoch,
     newTargetIds,
   });
   const authority = await reservationAuthority(tx, context, {
     mediaId: input.mediaId,
     mediaIds: proposedIds,
-    epoch,
   });
   if (authority === null)
     return declineRankedCandidate(rankedPack, "Authority changed");
@@ -178,7 +167,6 @@ async function reserveLockedCandidate(
     operationId: input.operationId,
     sponsorRequestId: sponsor?.id ?? null,
     ...(authority.kind === "library" ? { management: authority.proof } : {}),
-    epoch,
     mediaIds: proposedIds,
   });
   await tx.$queryRaw`SELECT id FROM "ReleaseCandidate" WHERE id = ${releaseId} FOR SHARE`;
@@ -200,7 +188,6 @@ async function reserveLockedCandidate(
         profile,
         mediaIds,
         mediaId: input.mediaId,
-        epoch,
         ...manualOverride,
       },
       tx,
@@ -217,7 +204,6 @@ async function reserveLockedCandidate(
     primaryId: input.mediaId,
     sponsor,
     profileId: profile.id,
-    epoch,
     newTargetIds,
   });
   if (generations === null)
@@ -235,7 +221,6 @@ async function reserveLockedCandidate(
       state: "reserved",
       operationId: input.operationId,
       coordinatorOperationId: input.operationId,
-      recoveryEpoch: epoch,
       ...(identity === null
         ? {}
         : { identityEvidence: z.record(z.string(), z.json()).parse(identity) }),
@@ -271,16 +256,14 @@ function declineRankedCandidate(rankedPack: RankedPack, reason: string) {
 function reservationTargetCurrent(
   intent: {
     generation: number;
-    automationEpoch: number;
     desiredPresence: boolean;
     monitoring: boolean;
     profileId: string | null;
   },
-  expected: { generation: number; epoch: number; profileId: string },
+  expected: { generation: number; profileId: string },
 ) {
   return (
     intent.generation === expected.generation &&
-    intent.automationEpoch === expected.epoch &&
     intent.desiredPresence &&
     intent.monitoring &&
     intent.profileId === expected.profileId
@@ -337,8 +320,7 @@ export async function adoptReservation(
     if (reservation === null) return null;
     if (
       reservation.attemptId !== snapshot.attemptId ||
-      !(await recordsAuthorized(tx, {
-        epoch: reservation.attempt.recoveryEpoch,
+      !(await recordsOwned(tx, {
         mediaIds: reservation.attempt.mediaIds,
       }))
     )
@@ -346,12 +328,6 @@ export async function adoptReservation(
         status: "blocked",
         attemptId: null,
         reason: "record_ownership_unconfirmed",
-      };
-    if (!(await lockRuntimeAuthority(tx, reservation.attempt.recoveryEpoch)))
-      return {
-        status: "blocked",
-        attemptId: null,
-        reason: "recovery_epoch_changed",
       };
     const waiting = {
       status: "waiting" as const,

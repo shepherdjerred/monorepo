@@ -205,14 +205,12 @@ test.each(["request", "select_release"])(
       ).toMatchObject({
         availability: "available",
         generation: mode === "request" ? 1 : 2,
-        automationEpoch: 0,
       });
       const final = await db.acquisitionAttempt.findUniqueOrThrow({
         where: { id: attempt.id },
       });
       expect(final.filePlan).toEqual(imported.filePlan);
       expect(final.identityEvidence).toEqual(attempt.identityEvidence);
-      expect(final.recoveryEpoch).toBe(attempt.recoveryEpoch);
       expect(final.generations).toEqual(attempt.generations);
     } finally {
       await rm(f.files.directory, { recursive: true, force: true });

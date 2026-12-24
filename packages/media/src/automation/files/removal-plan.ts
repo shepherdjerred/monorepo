@@ -163,12 +163,8 @@ export async function assertOwnedAsset(
   });
   const version = entry.assetVersion + (state === "quarantined" ? 1 : 0);
   await assertDefaultPhysicalAsset(tx, asset.id);
-  const runtime = await tx.mediaRuntimeState.findUniqueOrThrow({
-    where: { id: "singleton" },
-  });
   if (
     !asset.owned ||
-    asset.ownershipEpoch !== runtime.recoveryEpoch ||
     asset.checksum !== entry.checksum ||
     asset.version !== version ||
     asset.state !== state ||

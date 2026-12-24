@@ -75,6 +75,7 @@ export default defineArchitecture({
         "automation/files/test-support",
         "automation/native-subtitles/test-fixture",
         "automation/notifications/health-fixture",
+        "automation/notifications/owner-notice-fixture",
         "automation/plex-events/test-support",
         "automation/publication-proof/test-fixture",
         "automation/publication-proof/verified",

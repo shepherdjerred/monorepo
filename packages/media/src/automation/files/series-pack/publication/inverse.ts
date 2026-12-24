@@ -1,3 +1,4 @@
+import { publicationActiveGuard } from "#automation/publication-proof/invocation.ts";
 import type { FileContext } from "#automation/files/types.ts";
 import { FileGuardError } from "#automation/files/types.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
@@ -13,7 +14,6 @@ import {
   type SeriesPackPublicationInputV1,
 } from "#shared/acquisition/series-pack-publication-v1.ts";
 import { withPublicationPaths } from "#automation/publication-proof/recording.ts";
-import { publicationAuthorityGuard } from "#automation/publication-proof/authority.ts";
 import { executePublicationInverse } from "#automation/publication-proof/local-compensation.ts";
 import { observePublicationParticipants } from "#automation/publication-proof/participants.ts";
 import {
@@ -102,10 +102,7 @@ export async function compensateSeriesPackMembersV1(
         parent.reference,
       );
       for (const store of stores) {
-        const guard = await publicationAuthorityGuard(tx, context, {
-          libraryKind: store.kind,
-          recoveryEpoch: invocation.scope.birthEpoch,
-        });
+        const guard = publicationActiveGuard(context);
         store.bindAuthority(() => {
           assertActive();
           guard();

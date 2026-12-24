@@ -137,7 +137,6 @@ test.each([
           where: targetWhere(defaultScope(second.id)),
           data: {
             profileId: f.files.profile.id,
-            automationEpoch: 0,
             desiredPresence: true,
             monitoring: true,
           },

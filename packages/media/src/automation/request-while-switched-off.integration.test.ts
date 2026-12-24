@@ -16,20 +16,17 @@ function application() {
   });
 }
 
-async function setMode(mode: "active" | "paused") {
-  await database().mediaRuntimeState.update({
-    where: { id: "singleton" },
-    data: { mode },
-  });
-}
-
 function intentOf(mediaId: string) {
   return database().mediaIntent.findUniqueOrThrow({
     where: { mediaId_edition: defaultScope(mediaId) },
   });
 }
 
-async function reconcile(mediaId: string, releaseId: string) {
+async function reconcile(
+  mediaId: string,
+  releaseId: string,
+  downloadsEnabled: boolean,
+) {
   const { generation } = await intentOf(mediaId);
   const operationId = await serializable(database(), (tx) =>
     queueOperation(tx, {
@@ -39,45 +36,39 @@ async function reconcile(mediaId: string, releaseId: string) {
       payload: { mediaId, generation, releaseId },
     }),
   );
-  return createAcquisitionActivities(context()).reconcileMediaIntent({
+  const network = context();
+  network.gates.acquisition = () => Promise.resolve(downloadsEnabled);
+  return createAcquisitionActivities(network).reconcileMediaIntent({
     operationId,
     mediaId,
     generation,
   });
 }
 
-test("a movie requested while Media is paused is acquired once it is active", async () => {
+test("a movie requested while downloads are switched off is acquired once they are on", async () => {
   const f = await fixture();
-  await setMode("paused");
-  // The state an earlier paused request left behind; asking again must clear it.
-  await database().mediaIntent.update({
-    where: { mediaId_edition: defaultScope(f.media.id) },
-    data: { automationEpoch: -1 },
-  });
   await application().createRequest(f.user, crypto.randomUUID(), {
     mediaId: f.media.id,
     subtitleLanguages: [],
     includeSpecials: false,
   });
 
-  expect(await reconcile(f.media.id, f.release.id)).toEqual({
+  expect(await reconcile(f.media.id, f.release.id, false)).toEqual({
     status: "waiting",
     attemptId: null,
-    reason: "runtime_observe",
+    reason: "acquisition_disabled",
   });
   expect(await database().acquisitionAttempt.count()).toBe(0);
 
-  await setMode("active");
-  expect(await reconcile(f.media.id, f.release.id)).toMatchObject({
+  expect(await reconcile(f.media.id, f.release.id, true)).toMatchObject({
     status: "acquire",
     attemptId: expect.any(String),
   });
 });
 
-test("episodes of a series requested while Media is paused can be acquired later", async () => {
+test("a series request also follows the episodes that arrive after it", async () => {
   const f = await fixture("456", { kind: "episode" });
   if (f.series === null) throw new Error("Episode fixture omitted its series");
-  await setMode("paused");
   await application().createRequest(f.user, crypto.randomUUID(), {
     mediaId: f.series.id,
     subtitleLanguages: [],
@@ -108,7 +99,6 @@ test("episodes of a series requested while Media is paused can be acquired later
   });
 
   expect(await intentOf(next.id)).toMatchObject({
-    automationEpoch: 0,
     desiredPresence: true,
     monitoring: true,
   });

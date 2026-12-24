@@ -13,10 +13,6 @@ export async function verifyRevokedRetryHttp(
   const cluster = await startMediaTestPostgres();
   const db = cluster.database;
   try {
-    await db.mediaRuntimeState.update({
-      where: { id: "singleton" },
-      data: { mode: "active", recoveryEpoch: 2 },
-    });
     const actor = await db.mediaUser.create({
       data: {
         plexAccountId: "900",
@@ -36,7 +32,6 @@ export async function verifyRevokedRetryHttp(
         mediaId: media.id,
         edition: "default",
         editionRootId: media.id,
-        automationEpoch: 1,
         generation: 4,
       },
     });
@@ -108,7 +103,7 @@ export async function verifyRevokedRetryHttp(
       await db.mediaIntent.findUniqueOrThrow({
         where: { mediaId_edition: { mediaId: media.id, edition: "default" } },
       }),
-    ).toMatchObject({ automationEpoch: 1 });
+    ).toMatchObject({ generation: 5 });
   } finally {
     await cluster.close();
   }

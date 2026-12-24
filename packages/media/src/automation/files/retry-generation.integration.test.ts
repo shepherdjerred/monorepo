@@ -101,7 +101,7 @@ test("normal v2 owner Retry publishes the same ten-file TV birth and immutable p
   }
 }, 60_000);
 
-test.each(["intent", "profile", "reservation", "request", "runtime"] as const)(
+test.each(["intent", "profile", "reservation", "request"] as const)(
   "renewed TV publication still rejects changed %s authority before forward effects",
   async (change) => {
     const f = await retainedSeason();
@@ -124,12 +124,11 @@ test.each(["intent", "profile", "reservation", "request", "runtime"] as const)(
         case "profile":
         case "reservation":
         case "request":
-        case "runtime":
           await changePersonalSeasonAuthority(f, change);
           break;
       }
       expect(await f.physical.promoteMediaFiles(f.input)).toMatchObject({
-        status: change === "runtime" ? "blocked" : "obsolete",
+        status: "obsolete",
         reason:
           change === "intent"
             ? "intent_obsolete"
@@ -137,9 +136,7 @@ test.each(["intent", "profile", "reservation", "request", "runtime"] as const)(
               ? "profile_obsolete"
               : change === "reservation"
                 ? "reservation_obsolete"
-                : change === "request"
-                  ? "request_obsolete"
-                  : "runtime_protected",
+                : "request_obsolete",
       });
       expect(
         await f.db.libraryAsset.count({

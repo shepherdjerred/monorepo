@@ -2,7 +2,6 @@ import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import { randomBytes } from "node:crypto";
 import { CredentialCipher } from "#application/security.ts";
 import type { PlexServerAccess } from "#application/plex-access.ts";
-import { PrismaAdminApplication } from "#infrastructure/admin-service.ts";
 import { PrismaMediaApplication } from "#infrastructure/media-service.ts";
 import { createMediaOperator } from "#infrastructure/operator/service.ts";
 import { startMediaTestPostgres } from "#testing/postgres.ts";
@@ -20,7 +19,7 @@ afterAll(async () => {
   await cluster?.close();
 });
 
-test("operator can activate with storage proof and queue an audited, idempotent request without a browser session", async () => {
+test("operator can scan the library and queue an audited, idempotent request without a browser session", async () => {
   const db = cluster.database;
   const owner = await db.mediaUser.create({
     data: {
@@ -81,7 +80,6 @@ test("operator can activate with storage proof and queue an audited, idempotent 
       ownerAccountId: owner.plexAccountId,
       cipher,
       plex: { resolveServerAccess, refresh: async () => "refreshed" },
-      admin: new PrismaAdminApplication(db, cipher),
       media: new PrismaMediaApplication(db, {
         keepDays: 30,
         serverMachineId: "test-server",
@@ -90,9 +88,9 @@ test("operator can activate with storage proof and queue an audited, idempotent 
       scanLibrary,
     }),
   });
-  const write = (path: "/runtime" | "/requests", key: string, body: object) =>
+  const write = (path: "/requests", key: string, body: object) =>
     app.request(base + path, {
-      method: path === "/runtime" ? "PUT" : "POST",
+      method: "POST",
       headers: {
         ...bearer,
         "Idempotency-Key": key,
@@ -102,17 +100,17 @@ test("operator can activate with storage proof and queue an audited, idempotent 
     });
 
   expect(
-    await app.request(base + "/runtime", {
+    await app.request(base + "/targets/movie/42", {
       headers: { Cookie: "__Host-media-session=fixture" },
     }),
   ).toHaveProperty("status", 401);
   expect(
-    await app.request(base + "/runtime", {
+    await app.request(base + "/targets/movie/42", {
       headers: { Authorization: "Bearer rejected-token" },
     }),
   ).toHaveProperty("status", 401);
   expect(
-    await app.request("/api/v1/admin/runtime", { headers: bearer }),
+    await app.request("/api/v1/admin/providers", { headers: bearer }),
   ).toHaveProperty("status", 404);
   const lookup = await app.request(base + "/targets/movie/42", {
     headers: bearer,
@@ -139,26 +137,6 @@ test("operator can activate with storage proof and queue an audited, idempotent 
       actorId: subject,
       payload: { delegatedOwnerId: owner.id, scannedFiles: 2, skippedFiles: 1 },
     },
-  ]);
-
-  const activation = { mode: "active", expectedVersion: 0 };
-  const setRuntime = () => write("/runtime", "activate-fixture", activation);
-  const activated = await setRuntime();
-  expect(await activated.json()).toMatchObject({
-    mode: "active",
-    version: 1,
-  });
-  const activationReplay = await setRuntime();
-  expect(await activationReplay.json()).toMatchObject({
-    mode: "active",
-    version: 1,
-  });
-  expect(
-    await db.applicationEvent.findMany({
-      where: { kind: "operator_runtime_changed" },
-    }),
-  ).toMatchObject([
-    { actorId: subject, payload: { delegatedOwnerId: owner.id, version: 1 } },
   ]);
 
   const request = {

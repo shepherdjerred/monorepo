@@ -23,7 +23,6 @@ export async function subtitleSearchExclusionsV1(
       assetId: asset.id,
       videoVersion: asset.version,
       videoChecksum: asset.checksum,
-      ownershipEpoch: asset.ownershipEpoch,
       language: input.language,
       qualityStatus: "rejected",
       matchingEvidence: {

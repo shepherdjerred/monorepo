@@ -1,10 +1,7 @@
 import type { MediaAutomationContext } from "#automation/context.ts";
 import { queueOperation, serializable } from "#automation/store.ts";
 import { assertDefaultEdition } from "#shared/editions/scope.ts";
-import {
-  lockRuntimeAuthority,
-  recordsAuthorized,
-} from "#infrastructure/runtime/authority.ts";
+import { recordsOwned } from "#infrastructure/runtime/record-ownership.ts";
 import { queueCurrentSubtitleTargets } from "#automation/subtitles/queue.ts";
 import { findPlexBindingsForMediaIds } from "#infrastructure/plex-binding/store.ts";
 import { PlexBindingProtection } from "#infrastructure/plex-binding/errors.ts";
@@ -20,23 +17,8 @@ export async function finalize(
   });
   assertDefaultEdition(attempt.edition);
   await serializable(context.db, async (tx) => {
-    if (
-      !(await lockRuntimeAuthority(tx, attempt.recoveryEpoch)) ||
-      !(await recordsAuthorized(tx, {
-        epoch: attempt.recoveryEpoch,
-        mediaIds: attempt.mediaIds,
-      }))
-    )
+    if (!(await recordsOwned(tx, { mediaIds: attempt.mediaIds })))
       throw new Error("Finalization ownership authority changed");
-    await tx.$queryRaw`SELECT id FROM "MediaRuntimeState" WHERE id = 'singleton' FOR SHARE`;
-    const runtime = await tx.mediaRuntimeState.findUniqueOrThrow({
-      where: { id: "singleton" },
-    });
-    if (
-      runtime.mode !== "active" ||
-      runtime.recoveryEpoch !== attempt.recoveryEpoch
-    )
-      throw new Error("Finalization recovery epoch changed");
     const media = await tx.mediaItem.findMany({
       where: { id: { in: attempt.mediaIds } },
     });
@@ -79,7 +61,6 @@ export async function finalize(
     for (const assetId of new Set(coverages.map((item) => item.assetId)))
       await queueCurrentSubtitleTargets(tx, {
         assetId,
-        epoch: attempt.recoveryEpoch,
       });
     execution.signal.throwIfAborted();
   });

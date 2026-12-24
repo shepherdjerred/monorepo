@@ -319,15 +319,12 @@ describe("interactive search and grab services", () => {
 });
 
 describe("interactive grab services", () => {
-  test("grab omits downloadUrl from queued payload, enforces force on rejected releases, and initializes epoch + profile", async () => {
+  test("grab omits downloadUrl from queued payload, enforces force on rejected releases, and initializes the profile", async () => {
     const upsertIntent = vi.fn(() =>
       Promise.resolve({ generation: 2, upgradeLocked: true }),
     );
     const updateAssets = vi.fn(() => Promise.resolve({ count: 1 }));
     const tx: InteractiveGrabTx = {
-      mediaRuntimeState: {
-        findUniqueOrThrow: vi.fn(() => Promise.resolve({ recoveryEpoch: 7 })),
-      },
       qualityProfileDefault: {
         findUnique: vi.fn(() => Promise.resolve({ profileId: "prof-movie-1" })),
       },
@@ -413,12 +410,10 @@ describe("interactive grab services", () => {
     expect(upsertIntent).toHaveBeenCalledWith(
       expect.objectContaining({
         create: expect.objectContaining({
-          automationEpoch: 7,
           profileId: "prof-movie-1",
           upgradeLocked: true,
         }),
         update: expect.objectContaining({
-          automationEpoch: 7,
           profileId: "prof-movie-1",
           upgradeLocked: true,
         }),
@@ -455,9 +450,6 @@ describe("interactive season/series grab targeting", () => {
       profileId: "prof-series-1",
     };
     const tx: InteractiveGrabTx = {
-      mediaRuntimeState: {
-        findUniqueOrThrow: vi.fn(() => Promise.resolve({ recoveryEpoch: 3 })),
-      },
       qualityProfileDefault: {
         findUnique: vi.fn(() => Promise.resolve(defaultProfile)),
       },
@@ -528,7 +520,6 @@ describe("interactive season/series grab targeting", () => {
           mediaId: "episode-1",
           editionRootId: "series-1",
           profileId: "prof-series-1",
-          automationEpoch: 3,
         }),
       }),
     );

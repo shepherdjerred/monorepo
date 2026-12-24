@@ -1,6 +1,7 @@
 import type { Prisma } from "#generated/prisma/client.ts";
 import { queueOperation } from "#automation/store.ts";
 import { defaultIntent } from "#shared/editions/scope.ts";
+import { legacyRecoveryEpoch } from "#shared/legacy-markers.ts";
 
 type WarningDecision = Prisma.RetentionDecisionGetPayload<{
   include: { media: { include: { intents: true; holds: true } } };
@@ -12,7 +13,6 @@ export function retentionWarningCurrent(
   expected: {
     mediaId: string | null;
     generation: number;
-    epoch: number;
   },
 ): boolean {
   if (decision.mediaId !== expected.mediaId || decision.edition !== "default")
@@ -21,7 +21,6 @@ export function retentionWarningCurrent(
   return (
     decision.generation === expected.generation &&
     intent?.generation === expected.generation &&
-    intent.automationEpoch === expected.epoch &&
     ["warning_pending", "grace_period"].includes(decision.state) &&
     !decision.media.holds.some(
       (hold) => hold.isPin || hold.until === null || hold.until > new Date(),
@@ -43,12 +42,8 @@ export async function createWarning(
       }>;
     }[];
   },
-  authority: {
-    generation: number;
-    epoch: number;
-  },
+  generation: number,
 ) {
-  const { generation, epoch } = authority;
   const decisionId = crypto.randomUUID();
   await tx.retentionDecision.create({
     data: {
@@ -57,7 +52,7 @@ export async function createWarning(
       generation,
       edition: "default",
       state: "eligible",
-      evidence: { recoveryEpoch: epoch },
+      evidence: legacyRecoveryEpoch,
     },
   });
   const event = await tx.applicationEvent.create({
@@ -72,7 +67,7 @@ export async function createWarning(
     data: {
       state: "warning_pending",
       version: { increment: 1 },
-      evidence: { warningEventId: event.id, recoveryEpoch: epoch },
+      evidence: { warningEventId: event.id, ...legacyRecoveryEpoch },
     },
   });
   await queueWarningDeliveries(tx, {
@@ -80,7 +75,6 @@ export async function createWarning(
       item.recipients ??
       item.requests.filter((request) => request.user.role !== "owner"),
     eventId: event.id,
-    epoch,
   });
   return decision;
 }
@@ -95,7 +89,6 @@ async function queueWarningDeliveries(
       }>;
     }[];
     eventId: string;
-    epoch: number;
   },
 ) {
   for (const claim of input.recipients) {
@@ -118,7 +111,6 @@ async function queueWarningDeliveries(
           userId: claim.userId,
           channel,
           state: "pending",
-          recoveryEpoch: input.epoch,
           ...(channel === "in_app" ? { href: "/library/leaving" } : {}),
         },
       });

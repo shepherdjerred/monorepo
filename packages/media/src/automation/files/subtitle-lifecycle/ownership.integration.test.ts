@@ -43,7 +43,6 @@ for (const qualityStatus of ["accepted", "unverified"] as const) {
             path: storedWorkerPath(f.context, "movies", target),
             state: "installed",
             qualityStatus,
-            ownershipEpoch: 0,
             storageKind: "sidecar",
             videoChecksum: video.entry.checksum,
             videoVersion: 0,
@@ -61,7 +60,6 @@ for (const qualityStatus of ["accepted", "unverified"] as const) {
                 providerId: "pending-fixture",
                 state,
                 qualityStatus: "accepted",
-                ownershipEpoch: 0,
                 storageKind: "sidecar",
                 checksum,
                 videoChecksum: video.entry.checksum,
@@ -126,7 +124,7 @@ for (const qualityStatus of ["accepted", "unverified"] as const) {
         expect(
           ownedSubtitleSidecars({ ...asset, subtitles: [current] }),
         ).toEqual([current]);
-        expect(subtitleAccepted({ subtitle: current, asset, epoch: 0 })).toBe(
+        expect(subtitleAccepted({ subtitle: current, asset })).toBe(
           qualityStatus === "accepted",
         );
         for (const original of nonparticipants) {
@@ -139,9 +137,7 @@ for (const qualityStatus of ["accepted", "unverified"] as const) {
             version: 0,
             path: null,
           });
-          expect(
-            subtitleAccepted({ subtitle: untouched, asset, epoch: 0 }),
-          ).toBe(false);
+          expect(subtitleAccepted({ subtitle: untouched, asset })).toBe(false);
         }
       },
       interrupted || qualityStatus === "unverified" ? 30_000 : undefined,

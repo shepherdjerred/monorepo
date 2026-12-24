@@ -28,7 +28,6 @@ function recordPolicyTargets(
       mediaId: f.media.id,
       actorId: f.user.id,
       version: 1,
-      recoveryEpoch: 0,
       source: { fixture: true },
       rules: { schemaVersion: 1, protectedReasons: [], targets },
     },
@@ -86,7 +85,7 @@ test("an ordinary language-only request queues ASSRT and installs proven Simplif
   );
   const installedBytes = await readFile(installedPath);
   expect(
-    subtitleTargetsReady(await currentSubtitleWork(f.db, f.asset.id, 0), 0),
+    subtitleTargetsReady(await currentSubtitleWork(f.db, f.asset.id)),
   ).toBe(true);
   expect(calls).toEqual([
     "/v1/user/quota",
@@ -101,7 +100,6 @@ test("an ordinary language-only request queues ASSRT and installs proven Simplif
       mediaId: f.media.id,
       actorId: f.user.id,
       version: 2,
-      recoveryEpoch: 0,
       source: { fixture: true },
       rules: {
         schemaVersion: 1,
@@ -120,8 +118,8 @@ test("an ordinary language-only request queues ASSRT and installs proven Simplif
     },
   });
   expect(await f.queue()).toBe(1);
-  const work = await currentSubtitleWork(f.db, f.asset.id, 0);
-  expect(subtitleTargetsReady(work, 0)).toBe(false);
+  const work = await currentSubtitleWork(f.db, f.asset.id);
+  expect(subtitleTargetsReady(work)).toBe(false);
   const exact = await f.db.operation.findFirstOrThrow({
     where: {
       kind: "acquire_subtitles",
@@ -163,7 +161,7 @@ test("an ordinary language-only request queues ASSRT and installs proven Simplif
     },
   });
   expect(
-    subtitleTargetsReady(await currentSubtitleWork(f.db, f.asset.id, 0), 0),
+    subtitleTargetsReady(await currentSubtitleWork(f.db, f.asset.id)),
   ).toBe(false);
   expect(
     await f.db.subtitleAsset.findUniqueOrThrow({ where: { id: installed.id } }),
@@ -194,7 +192,7 @@ test("regular Simplified Chinese becomes ready only after real speech proof and 
   expect(await f.queue()).toBe(1);
   const [input] = await f.inputs();
   if (input === undefined) throw new Error("No regular Chinese target");
-  const work = await currentSubtitleWork(f.db, f.asset.id, 0);
+  const work = await currentSubtitleWork(f.db, f.asset.id);
   const found = await createSubtitleActivities(f.network, {
     assrt: (context, search) => fromAssrt(context, search, provider.transport),
   }).findMediaSubtitles(input);
@@ -213,7 +211,7 @@ test("regular Simplified Chinese becomes ready only after real speech proof and 
     },
   });
   expect(
-    subtitleTargetsReady(await currentSubtitleWork(f.db, f.asset.id, 0), 0),
+    subtitleTargetsReady(await currentSubtitleWork(f.db, f.asset.id)),
   ).toBe(false);
   const files = createMediaFileActivities(f.context);
   await files.prepareSubtitleSpeechV1({
@@ -247,7 +245,7 @@ test("regular Simplified Chinese becomes ready only after real speech proof and 
     hearingImpaired: null,
   });
   expect(
-    subtitleTargetsReady(await currentSubtitleWork(f.db, f.asset.id, 0), 0),
+    subtitleTargetsReady(await currentSubtitleWork(f.db, f.asset.id)),
   ).toBe(false);
   expect(
     await files.installMediaSubtitles({
@@ -269,7 +267,7 @@ test("regular Simplified Chinese becomes ready only after real speech proof and 
     await readFile(workerFilePath(f.context, z.string().parse(installed.path))),
   ).toEqual(Buffer.from(z.instanceof(Uint8Array).parse(measured.content)));
   expect(
-    subtitleTargetsReady(await currentSubtitleWork(f.db, f.asset.id, 0), 0),
+    subtitleTargetsReady(await currentSubtitleWork(f.db, f.asset.id)),
   ).toBe(true);
   expect(provider.calls).toContain("/fixture");
 });
@@ -302,7 +300,7 @@ test.each([
     ).toMatchObject({ status: "waiting", reason: "unsupported-target" });
     expect(provider.calls).toEqual([]);
     expect(
-      subtitleTargetsReady(await currentSubtitleWork(f.db, f.asset.id, 0), 0),
+      subtitleTargetsReady(await currentSubtitleWork(f.db, f.asset.id)),
     ).toBe(false);
   },
 );
@@ -328,7 +326,6 @@ test("audio exemptions omit targets while unknown required audio remains visible
       mediaId: f.media.id,
       actorId: f.user.id,
       version: 1,
-      recoveryEpoch: 0,
       source: { fixture: true },
       rules,
     },
@@ -338,7 +335,7 @@ test("audio exemptions omit targets while unknown required audio remains visible
     data: { properties: { audioLanguages: ["en"] } },
   });
   expect(await f.queue()).toBe(0);
-  expect(await currentSubtitleWork(f.db, f.asset.id, 0)).toMatchObject({
+  expect(await currentSubtitleWork(f.db, f.asset.id)).toMatchObject({
     targets: [],
     protectedReasons: [],
   });
@@ -347,7 +344,7 @@ test("audio exemptions omit targets while unknown required audio remains visible
     data: { properties: {} },
   });
   expect(await f.queue()).toBe(0);
-  expect(await currentSubtitleWork(f.db, f.asset.id, 0)).toMatchObject({
+  expect(await currentSubtitleWork(f.db, f.asset.id)).toMatchObject({
     protectedReasons: ["subtitle_audio_evidence_unknown"],
   });
   expect(
@@ -466,7 +463,7 @@ test("a real new request skips stale staged evidence, acquires a current candida
   ).toHaveLength(2);
 });
 
-test.each(["policy", "epoch", "asset"] as const)(
+test.each(["policy", "asset"] as const)(
   "%s changes fence a previously validated candidate before any installation",
   async (change) => {
     const f = await harness.setup();
@@ -485,15 +482,9 @@ test.each(["policy", "epoch", "asset"] as const)(
           mediaId: f.media.id,
           actorId: f.user.id,
           version: 1,
-          recoveryEpoch: 0,
           source: { fixture: true },
           rules: { schemaVersion: 1, protectedReasons: [], targets: [] },
         },
-      });
-    if (change === "epoch")
-      await f.db.mediaRuntimeState.update({
-        where: { id: "singleton" },
-        data: { recoveryEpoch: 1 },
       });
     if (change === "asset")
       await f.db.libraryAsset.update({

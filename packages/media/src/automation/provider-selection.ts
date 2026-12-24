@@ -26,7 +26,6 @@ type CandidateAdmission = {
   mediaId: string;
   edition?: string;
   mediaIds?: readonly string[];
-  epoch?: number;
   rank: number;
   profile: QualityProfile;
 };

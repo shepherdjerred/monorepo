@@ -13,15 +13,15 @@ import {
   UpgradeCleanupPlanSchema,
   type UpgradeCleanupPlan,
 } from "./upgrade-cleanup-plan.ts";
-import { assertRuntime, lockMedia } from "./guards.ts";
+import { lockMedia } from "./guards.ts";
 import {
+  publicationActiveGuard,
   assertPublicationActive,
   publicationInvocation,
   requirePublicationExecution,
 } from "#automation/publication-proof/invocation.ts";
-import { publicationAuthorityGuard } from "#automation/publication-proof/authority.ts";
 import { assertPublicationUnfenced } from "#automation/publication-proof/fence.ts";
-import { recordsAuthorized } from "#infrastructure/runtime/authority.ts";
+import { recordsOwned } from "#infrastructure/runtime/record-ownership.ts";
 import { fileOperations } from "./file-operations.ts";
 import {
   FileGuardError,
@@ -50,11 +50,6 @@ export async function cleanupUpgrade(
     throw new FileGuardError("cleanup_cancelled");
   if (snapshot.state !== "pending")
     throw new FileGuardError("cleanup_state_protected");
-  const runtime = await initialContext.db.mediaRuntimeState.findUniqueOrThrow({
-    where: { id: "singleton" },
-  });
-  if (runtime.recoveryEpoch !== snapshot.recoveryEpoch)
-    throw new FileGuardError("runtime_protected");
   if (!(await initialContext.enabled.purge()))
     throw new FileGuardError("purge_disabled");
   if (snapshot.expiresAt > now(initialContext))
@@ -91,14 +86,10 @@ export async function cleanupUpgrade(
         where: { id: cleanupId },
       });
       if (current.state === "purged") return;
-      const assertActive = await publicationAuthorityGuard(
-        tx,
-        { ...context, execution: invocation.execution },
-        {
-          libraryKind: plan.libraryKind,
-          recoveryEpoch: snapshot.recoveryEpoch,
-        },
-      );
+      const assertActive = publicationActiveGuard({
+        ...context,
+        execution: invocation.execution,
+      });
       const authorize = async () => {
         await assertPublicationUnfenced(tx, mediaIds, [
           current.assetId,
@@ -109,10 +100,8 @@ export async function cleanupUpgrade(
         await assertDefaultPhysicalAsset(tx, current.successorAssetId);
         if (!(await context.enabled.purge()))
           throw new FileGuardError("purge_disabled");
-        await assertRuntime(tx, snapshot.recoveryEpoch);
         if (
-          !(await recordsAuthorized(tx, {
-            epoch: snapshot.recoveryEpoch,
+          !(await recordsOwned(tx, {
             mediaIds,
             assetIds: [
               current.assetId,
@@ -124,7 +113,6 @@ export async function cleanupUpgrade(
           throw new FileGuardError("record_ownership_unconfirmed");
         if (
           current.state !== "pending" ||
-          current.recoveryEpoch !== snapshot.recoveryEpoch ||
           current.expiresAt.getTime() !== snapshot.expiresAt.getTime() ||
           JSON.stringify(UpgradeCleanupPlanSchema.parse(current.manifest)) !==
             JSON.stringify(plan)
@@ -200,7 +188,6 @@ export async function cleanupUpgrade(
       await advanceSubtitleBindings(tx, {
         assetId: purgedAsset.id,
         checksum: purgedAsset.checksum,
-        epoch: snapshot.recoveryEpoch,
         fromVersion: plan.assetVersion,
         toVersion: purgedAsset.version,
         fromState: "superseded",

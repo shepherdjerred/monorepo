@@ -7,8 +7,8 @@ import {
   type RemovalEntry,
   type Transaction,
 } from "./types.ts";
-import { assertRuntime } from "./guards.ts";
-import { recordsAuthorized } from "#infrastructure/runtime/authority.ts";
+import { recordsOwned } from "#infrastructure/runtime/record-ownership.ts";
+import { legacyRecoveryEpoch } from "#shared/legacy-markers.ts";
 
 export async function recordRestoreReceipt(input: {
   tx: Transaction;
@@ -16,22 +16,11 @@ export async function recordRestoreReceipt(input: {
   decisionId: string;
   operationId: string;
   mediaIds: string[];
-  recoveryEpoch: number;
   plan: RemovalEntry[];
 }): Promise<void> {
-  const {
-    tx,
-    context,
-    decisionId,
-    operationId,
-    mediaIds,
-    recoveryEpoch,
-    plan,
-  } = input;
-  await assertRuntime(tx, recoveryEpoch);
+  const { tx, context, decisionId, operationId, mediaIds, plan } = input;
   if (
-    !(await recordsAuthorized(tx, {
-      epoch: recoveryEpoch,
+    !(await recordsOwned(tx, {
       mediaIds,
       assetIds: plan.map((entry) => entry.assetId),
     }))
@@ -68,7 +57,7 @@ export async function recordRestoreReceipt(input: {
     });
   }
   const receipt = {
-    restoreReceipt: { decisionId, mediaIds, recoveryEpoch, assets },
+    restoreReceipt: { decisionId, mediaIds, ...legacyRecoveryEpoch, assets },
   };
   await tx.$executeRaw`UPDATE "Operation" SET "result" = COALESCE("result", '{}'::jsonb) || ${JSON.stringify(receipt)}::jsonb WHERE "id" = ${operationId}`;
 }

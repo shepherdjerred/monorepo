@@ -7,7 +7,7 @@ import {
   type FileContext,
   type Transaction,
 } from "./types.ts";
-import { assertRuntime, lockMedia } from "./guards.ts";
+import { lockMedia } from "./guards.ts";
 import { assertPublicationUnfenced } from "#automation/publication-proof/fence.ts";
 import { fileOperations } from "./file-operations.ts";
 import { queueLifecycleNotifications } from "#automation/notifications/events.ts";
@@ -21,10 +21,10 @@ import {
 import { subtitleTargetsReady } from "#automation/subtitles/authority.ts";
 import { stageSubtitleContent } from "./subtitle-lifecycle/content.ts";
 import {
+  publicationActiveGuard,
   publicationInvocation,
   requirePublicationExecution,
 } from "#automation/publication-proof/invocation.ts";
-import { publicationAuthorityGuard } from "#automation/publication-proof/authority.ts";
 
 async function priorSidecarChecksum(
   tx: Transaction,
@@ -74,7 +74,6 @@ async function notifySubtitleReady(
     language: string;
     mediaIds: readonly string[];
     evidence: {
-      recoveryEpoch: number;
       assetVersion: number;
       assetChecksum: string;
       generations: Readonly<Record<string, number>>;
@@ -84,17 +83,11 @@ async function notifySubtitleReady(
   const work = await assertSubtitleTarget(tx, {
     operationId: input.operationId,
     subtitleId: input.subtitleId,
-    epoch: input.evidence.recoveryEpoch,
   });
-  if (
-    work.targets.length === 0 ||
-    !subtitleTargetsReady(work, input.evidence.recoveryEpoch)
-  )
-    return;
+  if (work.targets.length === 0 || !subtitleTargetsReady(work)) return;
   await queueLifecycleNotifications(tx, {
     key: `subtitle-installed:${input.subtitleId}:${String(input.evidence.assetVersion)}`,
     kind: "subtitles_ready",
-    epoch: input.evidence.recoveryEpoch,
     items: input.mediaIds.map((mediaId) => ({
       mediaId,
       generation: z.number().int().parse(input.evidence.generations[mediaId]),
@@ -128,12 +121,10 @@ export async function installSubtitle(
       await lockMedia(tx, ids);
       await assertPublicationUnfenced(tx, ids, [subtitle.assetId]);
       await lockEffectiveRequests(tx, ids);
-      await assertRuntime(tx, subtitle.ownershipEpoch);
       await lockSubtitlePolicies(tx);
       await assertSubtitleTarget(tx, {
         operationId,
         subtitleId,
-        epoch: subtitle.ownershipEpoch,
       });
     });
     return;
@@ -150,7 +141,6 @@ export async function installSubtitle(
       assetChecksum: z.string(),
       exactMediaMatch: z.literal(true),
       videoVersionMatch: z.literal(true),
-      recoveryEpoch: z.number().int(),
       generations: GenerationsSchema,
     })
     .parse(subtitle.matchingEvidence);
@@ -158,7 +148,6 @@ export async function installSubtitle(
     !subtitleAccepted({
       subtitle,
       asset: subtitle.asset,
-      epoch: evidence.recoveryEpoch,
       allowStaged: true,
     })
   )
@@ -172,18 +161,15 @@ export async function installSubtitle(
       );
       await lockMedia(tx, mediaIds);
       await lockEffectiveRequests(tx, mediaIds);
-      await assertRuntime(tx, evidence.recoveryEpoch);
       await lockSubtitlePolicies(tx);
       const authorize = async () => {
         await assertPublicationUnfenced(tx, mediaIds, [subtitle.assetId]);
         await context.checkpoint("subtitle-authorization");
         if (!(await context.enabled.acquisition()))
           throw new FileGuardError("acquisition_disabled");
-        await assertRuntime(tx, evidence.recoveryEpoch);
         await assertSubtitleTarget(tx, {
           operationId,
           subtitleId,
-          epoch: evidence.recoveryEpoch,
         });
         const asset = await tx.libraryAsset.findUniqueOrThrow({
           where: { id: subtitle.assetId },
@@ -198,14 +184,12 @@ export async function installSubtitle(
           !subtitleAccepted({
             subtitle: currentSubtitle,
             asset,
-            epoch: evidence.recoveryEpoch,
             allowStaged: true,
           })
         )
           throw new FileGuardError("subtitle_quality_changed");
         if (
           !asset.owned ||
-          asset.ownershipEpoch !== evidence.recoveryEpoch ||
           asset.version !== evidence.assetVersion ||
           asset.checksum !== evidence.assetChecksum ||
           asset.state !== "published" ||
@@ -220,17 +204,13 @@ export async function installSubtitle(
           intents.some(
             (intent) =>
               !intent.desiredPresence ||
-              intent.automationEpoch !== evidence.recoveryEpoch ||
               intent.generation !== evidence.generations[intent.mediaId],
           )
         )
           throw new FileGuardError("subtitle_obsolete");
       };
       await authorize();
-      const assertActive = await publicationAuthorityGuard(tx, invocation, {
-        libraryKind: location.libraryKind,
-        recoveryEpoch: evidence.recoveryEpoch,
-      });
+      const assertActive = publicationActiveGuard(invocation);
       const storedPath = storedFilePath(
         context,
         location.libraryKind,
@@ -256,7 +236,6 @@ export async function installSubtitle(
       const installation = {
         operationId,
         subtitleId,
-        epoch: evidence.recoveryEpoch,
       };
       const currentWork = await assertSubtitleTarget(tx, installation);
       const matchingEvidence = await installedEmbeddedEvidence(

@@ -28,7 +28,6 @@ const english: SubtitleQuality = {
   state: "installed",
   qualityStatus: "accepted",
   storageKind: "sidecar",
-  ownershipEpoch: 3,
   videoChecksum: "video",
   videoVersion: 1,
   checksum: "captions",
@@ -42,7 +41,6 @@ const asset = {
   checksum: "video",
   version: 1,
   owned: true,
-  ownershipEpoch: 3,
   state: "published",
   plexPublishedAt: new Date(),
   properties: measured,
@@ -51,7 +49,6 @@ const asset = {
 const request = {
   originalLanguage: "ja",
   asset,
-  epoch: 3,
   subtitleLanguages: [],
   profile,
 };
@@ -125,7 +122,6 @@ test.each([
   { state: "validated" },
   { videoVersion: 2 },
   { videoChecksum: "other" },
-  { ownershipEpoch: 4 },
   { assetId: "other-cut" },
 ])("rejects inapplicable English captions %j", (change) => {
   expect(

@@ -108,7 +108,6 @@ export async function sealSeriesPackPublicationIntentV1(
             data: {
               id: intent.transitionId,
               attemptId: input.attemptId,
-              birthEpoch: intent.birthEpoch,
               filePlanHash: intent.filePlanHash,
               intentHash: parent.intentHash,
               intent: z.record(z.string(), z.json()).parse(intent),

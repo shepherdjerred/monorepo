@@ -8,6 +8,7 @@ import {
   PublicationAssetSnapshotSchema,
   PublicationParticipantSchema,
 } from "./intent.ts";
+import { LegacyEpochSchema } from "#shared/legacy-markers.ts";
 
 export const PublicationOutcomeSchema = z.strictObject({
   schemaVersion: z.literal(1),
@@ -15,7 +16,7 @@ export const PublicationOutcomeSchema = z.strictObject({
   transitionId: z.uuid(),
   intentHash: Hash,
   filePlanHash: Hash,
-  birthEpoch: z.int().nonnegative(),
+  birthEpoch: LegacyEpochSchema,
   effects: z.array(PublicationEffectRefSchema),
   entries: z
     .array(

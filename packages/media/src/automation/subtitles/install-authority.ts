@@ -8,11 +8,12 @@ import {
 import { FileGuardError } from "#automation/files/types.ts";
 import { subtitleAccepted } from "#domain/subtitle-quality.ts";
 import { reusableEmbeddedSubtitle } from "./embedded.ts";
+import { LegacyEpochSchema } from "#shared/legacy-markers.ts";
 
-/** Caller holds media → effective requests → runtime → policy locks. */
+/** Caller holds media → effective requests → policy locks. */
 export async function assertSubtitleTarget(
   tx: Prisma.TransactionClient,
-  input: { operationId: string; subtitleId: string; epoch: number },
+  input: { operationId: string; subtitleId: string },
 ) {
   const subtitle = await tx.subtitleAsset.findUniqueOrThrow({
     where: { id: input.subtitleId },
@@ -20,12 +21,11 @@ export async function assertSubtitleTarget(
   const operation = await tx.operation.findUniqueOrThrow({
     where: { id: input.operationId },
   });
-  const work = await currentSubtitleWork(tx, subtitle.assetId, input.epoch);
+  const work = await currentSubtitleWork(tx, subtitle.assetId);
   if (
     !subtitleAccepted({
       subtitle,
       asset: work.asset,
-      epoch: input.epoch,
       allowStaged: true,
     })
   )
@@ -40,10 +40,9 @@ export async function assertSubtitleTarget(
   )
     throw new FileGuardError("subtitle_target_changed");
   if (operation.kind === "acquire_subtitles") {
-    const target = SubtitleWorkSchema.extend({
-      assetId: z.string(),
-      recoveryEpoch: z.number().int(),
-    }).parse(operation.payload);
+    const target = SubtitleWorkSchema.extend({ assetId: z.string() }).parse(
+      operation.payload,
+    );
     const required = {
       language: target.language,
       ...(target.forced === undefined ? {} : { forced: target.forced }),
@@ -51,7 +50,6 @@ export async function assertSubtitleTarget(
     };
     if (
       target.assetId !== subtitle.assetId ||
-      target.recoveryEpoch !== input.epoch ||
       work.protectedReasons.length > 0 ||
       !targetRequired(work, required) ||
       (target.targetAuthority !== undefined &&
@@ -59,7 +57,6 @@ export async function assertSubtitleTarget(
       !subtitleAccepted({
         subtitle,
         asset: work.asset,
-        epoch: input.epoch,
         target: required,
         allowStaged: true,
       })
@@ -72,7 +69,7 @@ export async function assertSubtitleTarget(
 /** Bind new extractions to the actual queued target only when installation commits. */
 export async function installedEmbeddedEvidence(
   tx: Prisma.TransactionClient,
-  input: { operationId: string; subtitleId: string; epoch: number },
+  input: { operationId: string; subtitleId: string },
   work: Awaited<ReturnType<typeof currentSubtitleWork>>,
 ) {
   const subtitle = work.asset.subtitles.find(
@@ -86,17 +83,20 @@ export async function installedEmbeddedEvidence(
   const operation = await tx.operation.findUniqueOrThrow({
     where: { id: input.operationId },
   });
-  const { assetId, recoveryEpoch, targetAuthority, ...target } =
-    SubtitleWorkSchema.extend({
-      assetId: z.uuid(),
-      recoveryEpoch: z.int(),
-      targetAuthority: z.literal(work.authority),
-    }).parse(operation.payload);
+  const {
+    assetId,
+    recoveryEpoch: _,
+    targetAuthority,
+    ...target
+  } = SubtitleWorkSchema.extend({
+    assetId: z.uuid(),
+    recoveryEpoch: LegacyEpochSchema,
+    targetAuthority: z.literal(work.authority),
+  }).parse(operation.payload);
   if (
     operation.kind !== "acquire_subtitles" ||
     operation.targetId !== subtitle.assetId ||
-    assetId !== subtitle.assetId ||
-    recoveryEpoch !== input.epoch
+    assetId !== subtitle.assetId
   )
     throw new FileGuardError("subtitle_target_changed");
   return {

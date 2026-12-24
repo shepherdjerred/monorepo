@@ -9,16 +9,8 @@ import { requestLeaves } from "#infrastructure/request-interest/fact-scope.ts";
 import { z } from "zod";
 
 const harness = automationTestHarness();
-test("observe-mode bootstrap projects metadata without granting or downgrading leaf authority", async () => {
+test("a renewed root projects its new episodes and records when coverage finished", async () => {
   const f = await setup();
-  await f.db.mediaRuntimeState.update({
-    where: { id: "singleton" },
-    data: { mode: "paused" },
-  });
-  await f.db.mediaIntent.update({
-    where: { mediaId_edition: { mediaId: f.series.id, edition: "default" } },
-    data: { automationEpoch: -1 },
-  });
   const root = await f.db.mediaRequest.update({
     where: { id: f.root.id },
     data: { version: { increment: 1 }, coverageCompletedAt: null },
@@ -53,30 +45,10 @@ test("observe-mode bootstrap projects metadata without granting or downgrading l
     await f.db.mediaIntent.findUniqueOrThrow({
       where: { mediaId_edition: { mediaId: future.id, edition: "default" } },
     }),
-  ).toMatchObject({ automationEpoch: -1, monitoring: true });
-  expect(
-    await f.db.mediaIntent.findUniqueOrThrow({
-      where: { mediaId_edition: { mediaId: f.episode.id, edition: "default" } },
-    }),
-  ).toMatchObject({ automationEpoch: 0 });
+  ).toMatchObject({ desiredPresence: true, monitoring: true });
   expect(
     await f.db.mediaRequest.findUniqueOrThrow({ where: { id: root.id } }),
   ).toMatchObject({ coverageCompletedAt: expect.any(Date) });
-  await f.db.mediaIntent.update({
-    where: { mediaId_edition: { mediaId: f.series.id, edition: "default" } },
-    data: { automationEpoch: 0 },
-  });
-  await advanceRecoveryEpochForEpisode(f.db, f.episode.id);
-  expect(
-    await f.activity.expandMediaRequest({
-      ...f.input,
-      requestVersion: root.version,
-    }),
-  ).toEqual({ processed: 0, nextCursor: null });
-  await f.db.mediaIntent.update({
-    where: { mediaId_edition: { mediaId: f.series.id, edition: "default" } },
-    data: { automationEpoch: -1 },
-  });
   const renewed = await f.db.mediaRequest.update({
     where: { id: root.id },
     data: { version: { increment: 1 } },
@@ -87,16 +59,6 @@ test("observe-mode bootstrap projects metadata without granting or downgrading l
       requestVersion: renewed.version,
     }),
   ).toMatchObject({ processed: 2 });
-  expect(
-    await f.db.mediaIntent.findUniqueOrThrow({
-      where: { mediaId_edition: { mediaId: f.episode.id, edition: "default" } },
-    }),
-  ).toMatchObject({ automationEpoch: 1 });
-  expect(
-    await f.db.mediaIntent.findUniqueOrThrow({
-      where: { mediaId_edition: { mediaId: future.id, edition: "default" } },
-    }),
-  ).toMatchObject({ automationEpoch: -1 });
 });
 
 async function setup() {
@@ -108,7 +70,7 @@ async function setup() {
       title: "Restored series",
     },
   });
-  await createTestDefaultTarget(db, series.id, { automationEpoch: 0 });
+  await createTestDefaultTarget(db, series.id);
   const root = await db.mediaRequest.create({
     data: {
       userId: base.user.id,
@@ -136,44 +98,7 @@ async function setup() {
   return { db, series, root, episode, activity, input, user: base.user };
 }
 
-test("catalog expansion cannot renew an old root or its leaves after runtime recovery", async () => {
-  const f = await setup();
-  const before = await f.db.mediaIntent.findUniqueOrThrow({
-    where: { mediaId_edition: { mediaId: f.episode.id, edition: "default" } },
-  });
-  await f.db.mediaRuntimeState.update({
-    where: { id: "singleton" },
-    data: { recoveryEpoch: 1 },
-  });
-  const future = await f.db.mediaItem.create({
-    data: {
-      kind: "episode",
-      title: "Future episode",
-      parentId: f.series.id,
-      seasonNumber: 1,
-      episodeNumber: 2,
-    },
-  });
-  expect(await f.activity.expandMediaRequest(f.input)).toEqual({
-    processed: 0,
-    nextCursor: null,
-  });
-  expect(
-    await f.db.mediaIntent.findUniqueOrThrow({
-      where: { mediaId_edition: { mediaId: f.episode.id, edition: "default" } },
-    }),
-  ).toEqual(before);
-  expect(
-    await f.db.mediaIntent.findUnique({
-      where: { mediaId_edition: { mediaId: future.id, edition: "default" } },
-    }),
-  ).toBeNull();
-  expect(await f.db.mediaRequest.count({ where: { mediaId: future.id } })).toBe(
-    0,
-  );
-});
-
-test("negative leaf declarations survive fresh root versions and future episodes without epoch renewal", async () => {
+test("negative leaf declarations survive fresh root versions and future episodes", async () => {
   const f = await setup();
   await f.db.mediaRequest.update({
     where: {
@@ -192,7 +117,7 @@ test("negative leaf declarations survive fresh root versions and future episodes
   });
   await f.db.mediaIntent.update({
     where: { mediaId_edition: { mediaId: f.episode.id, edition: "default" } },
-    data: { automationEpoch: -1, monitoring: false },
+    data: { monitoring: false },
   });
   const root = await f.db.mediaRequest.update({
     where: { id: f.root.id },
@@ -226,13 +151,12 @@ test("negative leaf declarations survive fresh root versions and future episodes
     await f.db.mediaIntent.findUniqueOrThrow({
       where: { mediaId_edition: { mediaId: f.episode.id, edition: "default" } },
     }),
-  ).toMatchObject({ automationEpoch: -1, monitoring: false });
+  ).toMatchObject({ monitoring: false });
   expect(
     await f.db.mediaIntent.findUniqueOrThrow({
       where: { mediaId_edition: { mediaId: future.id, edition: "default" } },
     }),
   ).toMatchObject({
-    automationEpoch: 0,
     desiredPresence: true,
     monitoring: true,
   });
@@ -245,23 +169,8 @@ test("negative leaf declarations survive fresh root versions and future episodes
   });
 });
 
-async function advanceRecoveryEpochForEpisode(
-  db: ReturnType<typeof harness.database>,
-  episodeId: string,
-) {
-  await db.mediaRuntimeState.update({
-    where: { id: "singleton" },
-    data: { recoveryEpoch: 1 },
-  });
-  await db.mediaIntent.update({
-    where: { mediaId_edition: { mediaId: episodeId, edition: "default" } },
-    data: { automationEpoch: 1 },
-  });
-}
-
 test("old-root cancellation can remove inherited authority without downgrading a current direct leaf", async () => {
   const f = await setup();
-  await advanceRecoveryEpochForEpisode(f.db, f.episode.id);
   await f.db.mediaRequest.update({
     where: {
       userId_mediaId_edition: {
@@ -289,7 +198,7 @@ test("old-root cancellation can remove inherited authority without downgrading a
     await f.db.mediaIntent.findUniqueOrThrow({
       where: { mediaId_edition: { mediaId: f.episode.id, edition: "default" } },
     }),
-  ).toMatchObject({ automationEpoch: 1, monitoring: true });
+  ).toMatchObject({ monitoring: true });
   expect(
     await f.db.requestCoverage.findUniqueOrThrow({
       where: {
@@ -422,7 +331,7 @@ test("only-new requests claim episodes from their first day on, and undated ones
   const series = await db.mediaItem.create({
     data: { kind: "series", title: "Already seen" },
   });
-  await createTestDefaultTarget(db, series.id, { automationEpoch: 0 });
+  await createTestDefaultTarget(db, series.id);
   const root = await db.mediaRequest.create({
     data: {
       userId: base.user.id,

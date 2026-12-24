@@ -20,6 +20,7 @@ import {
   type SubtitleMaintenanceJobV1,
 } from "#shared/subtitle-maintenance/activities.ts";
 import type { maintenanceWorkV1, maintenanceScopeV1 } from "./work.ts";
+import { legacyRecoveryEpoch } from "#shared/legacy-markers.ts";
 
 export function nativeSubtitleMaintenanceInputV1(
   job: SubtitleMaintenanceJobV1,
@@ -32,7 +33,6 @@ type PlanInput = {
   resolved: Awaited<ReturnType<typeof maintenanceScopeV1>>;
   target: SubtitleTarget;
   mode: SubtitleMaintenanceModeV1;
-  epoch: number;
   now: Date;
 };
 function currentCaptions(input: PlanInput) {
@@ -40,7 +40,6 @@ function currentCaptions(input: PlanInput) {
     subtitleAccepted({
       subtitle,
       asset: input.work.asset,
-      epoch: input.epoch,
       target: input.target,
     }),
   );
@@ -93,7 +92,7 @@ async function wantedTargetCovered(
     select: { id: true, status: true, result: true },
   });
   if (native?.status === "queued" || native?.status === "running") return true;
-  // A runtime fence may have stopped the native job before it made any claim.
+  // The native job may have stopped before it made any claim.
   if (
     native !== null &&
     DownloadClaim.safeParse(native.result).success &&
@@ -102,7 +101,6 @@ async function wantedTargetCovered(
     return true;
   return hasUnresolvedSubtitleClaim(tx, work.asset.id, {
     target,
-    epoch: input.epoch,
   });
 }
 
@@ -115,7 +113,8 @@ function maintenanceKey(
     assetId: work.asset.id,
     version: work.asset.version,
     checksum: work.asset.checksum,
-    epoch: input.epoch,
+    // Keeps the keys of jobs planned before the markers were removed.
+    epoch: 0,
     authority: work.authority,
     target: targetKey(target),
     mode,
@@ -132,7 +131,7 @@ function maintenanceJob(
     operationId: crypto.randomUUID(),
     assetId: input.work.asset.id,
     ...input.target,
-    recoveryEpoch: input.epoch,
+    ...legacyRecoveryEpoch,
     targetAuthority: input.work.authority,
     ...(old === undefined || score === null
       ? {}

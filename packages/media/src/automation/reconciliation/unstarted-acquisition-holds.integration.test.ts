@@ -32,7 +32,7 @@ test("unstarted acquisition settlement updates only reconcile_media holds", asyn
   const otherReason = await operation(
     db,
     "reconcile_media",
-    "runtime_protected",
+    "capacity_unavailable",
   );
   const attemptOwner = await operation(
     db,
@@ -60,7 +60,7 @@ test("unstarted acquisition settlement updates only reconcile_media holds", asyn
 
   await expect(stored(db, held.id)).resolves.toMatchObject({
     status: "completed",
-    result: { reason: "runtime_observe" },
+    result: { reason: "acquisition_disabled" },
   });
   for (const unchanged of [
     otherKind,

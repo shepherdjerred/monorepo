@@ -16,7 +16,7 @@ test("a native caption job owns only its exact target until it finishes", async 
   const f = await harness.setup();
   expect(await f.queue()).toBe(2);
   const inputs = await f.inputs();
-  const work = await currentSubtitleWork(f.db, f.asset.id, 0);
+  const work = await currentSubtitleWork(f.db, f.asset.id);
   const regular = inputs.find((row) => !row.forced);
   if (regular === undefined) throw new Error("Missing regular caption job");
   const plan = () =>
@@ -27,7 +27,6 @@ test("a native caption job owns only its exact target until it finishes", async 
           work,
           target,
           mode: "wanted",
-          epoch: 0,
           now: new Date(),
           resolved: { mediaId: f.media.id },
         });
@@ -47,7 +46,7 @@ test("a native caption job owns only its exact target until it finishes", async 
   if (forced === undefined) throw new Error("Missing forced caption job");
   await f.db.operation.update({
     where: { id: forced.operationId },
-    data: { status: "reconciling", result: { reason: "runtime_protected" } },
+    data: { status: "reconciling", result: { reason: "evidence_missing" } },
   });
   expect(await plan()).toEqual(
     expect.arrayContaining([
@@ -108,7 +107,7 @@ test("actual target queue dispatches distinct regular and forced inputs, validat
     paths.push(row.path ?? "missing");
     expect(await readFile(row.path ?? "missing", "utf8")).toContain("Caption");
     expect(
-      subtitleTargetsReady(await currentSubtitleWork(f.db, f.asset.id, 0), 0),
+      subtitleTargetsReady(await currentSubtitleWork(f.db, f.asset.id)),
     ).toBe(index === 1);
     expect(
       await f.db.notificationDelivery.count({
@@ -209,7 +208,6 @@ test("an owned unverified normal sidecar requires visible replacement review and
       state: "installed",
       qualityStatus: "unverified",
       storageKind: "sidecar",
-      ownershipEpoch: 0,
       checksum: createHash("sha256").update(bytes).digest("hex"),
       videoChecksum: f.asset.checksum,
       videoVersion: f.asset.version,
@@ -237,7 +235,7 @@ test("an owned unverified normal sidecar requires visible replacement review and
   });
   expect(await readFile(path, "utf8")).toBe(bytes);
   expect(
-    subtitleTargetsReady(await currentSubtitleWork(f.db, f.asset.id, 0), 0),
+    subtitleTargetsReady(await currentSubtitleWork(f.db, f.asset.id)),
   ).toBe(false);
 });
 
@@ -268,7 +266,6 @@ test("an identical unverified sidecar keeps its ownership and quality until expl
       state: "installed",
       qualityStatus: "unverified",
       storageKind: "sidecar",
-      ownershipEpoch: 0,
       checksum: candidate.checksum,
       videoChecksum: f.asset.checksum,
       videoVersion: f.asset.version,

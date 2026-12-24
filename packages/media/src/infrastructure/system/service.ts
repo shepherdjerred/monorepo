@@ -2,7 +2,6 @@ import type { MediaActor } from "#application/auth.ts";
 import { requireOwner } from "#application/errors.ts";
 import type { PlaybackCollector } from "#generated/prisma/client.ts";
 import type { Database } from "#infrastructure/database.ts";
-import type { PrismaAdminApplication } from "#infrastructure/admin-service.ts";
 import type { CapacityAdministration } from "#infrastructure/capacity/service.ts";
 import {
   playbackCollectionGap,
@@ -110,7 +109,6 @@ export type SystemAdministration = {
 
 export function createSystemAdministration(deps: {
   db: Database;
-  admin: Pick<PrismaAdminApplication, "runtime">;
   capacityAdmin: CapacityAdministration;
   serverMachineId: string;
 }): SystemAdministration {
@@ -118,14 +116,12 @@ export function createSystemAdministration(deps: {
     overview: async (actor) => {
       requireOwner(actor);
       const [
-        runtime,
         capacity,
         activeDownloadCount,
         openIssueCount,
         collector,
         retentionPolicy,
       ] = await Promise.all([
-        deps.admin.runtime(actor),
         deps.capacityAdmin.capacity(actor),
         deps.db.acquisitionAttempt.count({
           where: { state: { in: ACTIVE_DOWNLOAD_STATES } },
@@ -139,7 +135,6 @@ export function createSystemAdministration(deps: {
         readStaleLibraryRules(deps.db),
       ]);
       return SystemOverviewSchema.parse({
-        runtime,
         capacity,
         activeDownloadCount,
         openIssueCount,

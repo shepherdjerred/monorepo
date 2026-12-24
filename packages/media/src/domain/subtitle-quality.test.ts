@@ -11,7 +11,6 @@ const asset = {
   checksum: "a".repeat(64),
   version: 2,
   owned: true,
-  ownershipEpoch: 3,
   state: "published",
 };
 const subtitle = {
@@ -20,7 +19,6 @@ const subtitle = {
   state: "installed",
   qualityStatus: "accepted",
   storageKind: "sidecar",
-  ownershipEpoch: 3,
   videoChecksum: asset.checksum,
   videoVersion: 2,
   checksum: "b".repeat(64),
@@ -29,28 +27,24 @@ const subtitle = {
   streamIndex: null,
   codec: null,
 };
-test("owned installed legacy files cannot satisfy quality and stale video/epoch bindings fail", () => {
-  expect(subtitleAccepted({ subtitle, asset, epoch: 3 })).toBe(true);
+test("owned installed legacy files cannot satisfy quality and stale video bindings fail", () => {
+  expect(subtitleAccepted({ subtitle, asset })).toBe(true);
   for (const change of [
     { qualityStatus: "unverified" },
     { videoVersion: 1 },
     { videoChecksum: "c".repeat(64) },
-    { ownershipEpoch: 2 },
     { storageKind: "unknown" },
   ])
     expect(
       subtitleAccepted({
         subtitle: { ...subtitle, ...change },
         asset,
-        epoch: 3,
       }),
     ).toBe(false);
-  expect(subtitleAccepted({ subtitle, asset, epoch: 4 })).toBe(false);
   expect(
     subtitleAccepted({
       subtitle: { ...subtitle, storageKind: "embedded", checksum: null },
       asset,
-      epoch: 3,
     }),
   ).toBe(false);
 });
@@ -74,7 +68,6 @@ test("Bazarr 1.6.2 normal HI=False accepts HI while forced target is independent
   const input = {
     rules,
     asset,
-    epoch: 3,
     audioLanguages: ["en"],
     subtitles: [subtitle],
   };
@@ -108,7 +101,6 @@ test("generic Chinese policy requires explicit choice, not content validation by
     subtitlePolicySatisfaction({
       rules,
       asset,
-      epoch: 3,
       subtitles: [{ ...subtitle, language: "zh", qualityStatus: "unverified" }],
       audioLanguages: [],
     }).satisfied,
@@ -135,7 +127,6 @@ test("cutoff/text/original-format semantics stay protected and unknown audio can
     subtitlePolicySatisfaction({
       rules,
       asset,
-      epoch: 3,
       subtitles: [],
       audioLanguages: null,
     }).protectedReasons,
@@ -144,7 +135,6 @@ test("cutoff/text/original-format semantics stay protected and unknown audio can
     subtitlePolicySatisfaction({
       rules,
       asset,
-      epoch: 3,
       subtitles: [],
       audioLanguages: ["en"],
     }).satisfied,
@@ -180,7 +170,6 @@ test.each([
     const result = subtitlePolicySatisfaction({
       rules,
       asset,
-      epoch: 3,
       subtitles: [{ ...subtitle, hearingImpaired: installedHi }],
       audioLanguages: ["en"],
     });
@@ -223,7 +212,6 @@ test.each([
     const result = subtitlePolicySatisfaction({
       rules,
       asset,
-      epoch: 3,
       subtitles: [],
       audioLanguages: audio,
     });
@@ -262,7 +250,6 @@ test.each([
       const result = subtitlePolicySatisfaction({
         rules,
         asset,
-        epoch: 3,
         subtitles: [subtitle],
         audioLanguages,
       });

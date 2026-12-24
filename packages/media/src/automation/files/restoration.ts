@@ -4,7 +4,7 @@ import { assertPublicationUnfenced } from "#automation/publication-proof/fence.t
 import { defaultScope } from "#shared/editions/scope.ts";
 import { targetWhere } from "#infrastructure/editions/targets.ts";
 import { mirrorDefaultAvailability } from "#infrastructure/editions/availability.ts";
-import { recordsAuthorized } from "#infrastructure/runtime/authority.ts";
+import { recordsOwned } from "#infrastructure/runtime/record-ownership.ts";
 import {
   FileGuardError,
   RemovalPlanSchema,
@@ -12,7 +12,7 @@ import {
   type RemovalEntry,
 } from "./types.ts";
 import { prepareRemovalProof } from "./content-proof.ts";
-import { assertRuntime, lockMedia } from "./guards.ts";
+import { lockMedia } from "./guards.ts";
 import { assertOwnedAsset } from "./removal-plan.ts";
 import { advanceSubtitleBindings } from "./subtitle-lifecycle/ownership.ts";
 import { fileOperations } from "./file-operations.ts";
@@ -21,10 +21,10 @@ import {
   recordRestoreReceipt,
 } from "./restore-receipt.ts";
 import {
+  publicationActiveGuard,
   publicationInvocation,
   requirePublicationExecution,
 } from "#automation/publication-proof/invocation.ts";
-import { publicationAuthorityGuard } from "#automation/publication-proof/authority.ts";
 import { lockRemovalAuthority } from "./plex-binding/locks.ts";
 
 export async function restoreFiles(
@@ -81,9 +81,6 @@ export async function restoreFiles(
       });
       if (!intent.desiredPresence || intent.generation !== payload.generation)
         throw new FileGuardError("intent_obsolete");
-      const epoch = z
-        .object({ recoveryEpoch: z.number().int() })
-        .parse(currentDecision.evidence).recoveryEpoch;
       if (currentDecision.state === "restored") {
         await assertRestoredGenerations(tx, mediaIds, currentDecision.evidence);
         await recordRestoreReceipt({
@@ -92,7 +89,6 @@ export async function restoreFiles(
           decisionId: currentDecision.id,
           operationId,
           mediaIds,
-          recoveryEpoch: epoch,
           plan,
         });
         return;
@@ -105,10 +101,7 @@ export async function restoreFiles(
         throw new FileGuardError("decision_obsolete");
       if (invocation === null)
         throw new FileGuardError("restore_state_changed");
-      await lockRemovalAuthority(tx, {
-        plan,
-        epoch,
-      });
+      await lockRemovalAuthority(tx, plan);
       const deadlines: (() => void)[] = [];
       for (const entry of plan) {
         const authorize = async () => {
@@ -116,10 +109,8 @@ export async function restoreFiles(
           await assertPublicationUnfenced(tx, entry.mediaIds, [entry.assetId]);
           if (!(await context.enabled.acquisition()))
             throw new FileGuardError("acquisition_disabled");
-          await assertRuntime(tx, epoch);
           if (
-            !(await recordsAuthorized(tx, {
-              epoch,
+            !(await recordsOwned(tx, {
               mediaIds: entry.mediaIds,
               assetIds: [entry.assetId],
             }))
@@ -134,14 +125,10 @@ export async function restoreFiles(
           );
         };
         await authorize();
-        const assertActive = await publicationAuthorityGuard(
-          tx,
-          { ...context, execution: invocation.execution },
-          {
-            libraryKind: entry.libraryKind,
-            recoveryEpoch: epoch,
-          },
-        );
+        const assertActive = publicationActiveGuard({
+          ...context,
+          execution: invocation.execution,
+        });
         deadlines.push(assertActive);
         const previousAsset = await tx.libraryAsset.findUniqueOrThrow({
           where: { id: entry.assetId },
@@ -157,7 +144,6 @@ export async function restoreFiles(
         await advanceSubtitleBindings(tx, {
           assetId: entry.assetId,
           checksum: entry.checksum,
-          epoch,
           fromVersion: previousAsset.version,
           toVersion: restoredAsset.version,
           fromState:
@@ -205,7 +191,6 @@ export async function restoreFiles(
         decisionId: currentDecision.id,
         operationId,
         mediaIds,
-        recoveryEpoch: epoch,
         plan,
       });
       for (const assertActive of deadlines) assertActive();

@@ -129,15 +129,10 @@ test("rollback keeps all shared-file episodes importing until fresh Plex identit
   expect(asset.plexPublishedAt).not.toBeNull();
 });
 
-test.each(["epoch", "generation", "asset"] as const)(
+test.each(["generation", "asset"] as const)(
   "rollback protects changed %s evidence before any Plex call",
   async (change) => {
     const data = await rolledBackFixture();
-    if (change === "epoch")
-      await database().mediaRuntimeState.update({
-        where: { id: "singleton" },
-        data: { recoveryEpoch: 1 },
-      });
     if (change === "generation")
       await database().mediaIntent.update({
         where: {

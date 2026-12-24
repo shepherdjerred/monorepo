@@ -215,10 +215,6 @@ test("an active reservation defers the current pointer until it drains without c
   const f = fixture();
   const created = await createProfile(f, "series");
   const db = cluster.database;
-  await db.mediaRuntimeState.update({
-    where: { id: "singleton" },
-    data: { mode: "active", recoveryEpoch: 0 },
-  });
   await grantTestRequesterAccess(db, member.id, "fixture-server");
   const series = await db.mediaItem.create({
     data: {
@@ -301,7 +297,6 @@ test("an active reservation defers the current pointer until it drains without c
   const attemptId = await reserveCandidate(context, input, {
     releaseId: z.uuid().parse(candidates[0]),
     profile: reservedProfile,
-    epoch: 0,
   });
   const attempt = await db.acquisitionAttempt.findUniqueOrThrow({
     where: { id: z.uuid().parse(attemptId) },
@@ -398,7 +393,7 @@ test("English regular captions bind the actual assigned guide and canonical lang
       parentId: series.id,
       seasonNumber: 1,
       episodeNumber: 1,
-      intents: { create: { profileId: profile.id, automationEpoch: 0 } },
+      intents: { create: { profileId: profile.id } },
     },
   });
   const video = await cluster.database.libraryAsset.create({
@@ -406,14 +401,14 @@ test("English regular captions bind the actual assigned guide and canonical lang
       path: `/library/${episode.id}.mkv`,
       state: "published",
       owned: true,
-      ownershipEpoch: 0,
       checksum: "c".repeat(64),
       sizeBytes: 1000,
       properties: { audioLanguages: ["ja"] },
       coverage: { create: { mediaId: episode.id, current: true } },
     },
   });
-  expect(
-    await currentSubtitleWork(cluster.database, video.id, 0),
-  ).toMatchObject({ targets: foreign.targets, protectedReasons: [] });
+  expect(await currentSubtitleWork(cluster.database, video.id)).toMatchObject({
+    targets: foreign.targets,
+    protectedReasons: [],
+  });
 });

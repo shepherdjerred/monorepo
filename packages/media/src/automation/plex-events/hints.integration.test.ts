@@ -50,16 +50,11 @@ describe("Plex hints invoke authoritative current watch observation", () => {
       ).observePlexEventHint(f.input),
     ).toEqual({ status: "superseded", complete: false });
   });
-  test.each(["epoch", "generation", "ownership", "operation"])(
+  test.each(["generation", "ownership", "operation"])(
     "queued hint becomes inert after %s changes",
     async (change) => {
       const f = await queued();
       const db = h.database();
-      if (change === "epoch")
-        await db.mediaRuntimeState.update({
-          where: { id: "singleton" },
-          data: { recoveryEpoch: 1 },
-        });
       if (change === "generation")
         await db.mediaIntent.update({
           where: { mediaId_edition: defaultScope(f.media.id) },

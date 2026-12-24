@@ -20,7 +20,7 @@ import { assertAutomaticIdentity } from "./automatic.ts";
 import { assertSponsorAuthority, type AcquisitionAccess } from "./sponsor.ts";
 import { assertSeriesPackAuthorityV1 } from "./series-pack/authority.ts";
 
-/** Caller retains canonical root/leaf, claims and runtime authority locks first. */
+/** Caller retains canonical root/leaf and claim locks first. */
 export async function assertIdentityDecision(
   tx: Prisma.TransactionClient,
   operationId: string,
@@ -99,7 +99,6 @@ export async function assertAttemptIdentity(
       409,
     );
   if (
-    identity.birthEpoch !== attempt.recoveryEpoch ||
     identity.source.releaseId !== attempt.releaseId ||
     (identity.schemaVersion === 1 ? identity.sponsorRequestId : null) !==
       attempt.sponsorRequestId ||
@@ -108,7 +107,7 @@ export async function assertAttemptIdentity(
   )
     throw new Error("Acquisition identity evidence binding is corrupt");
   await assertIdentityPermission(tx, attempt, identity, authority);
-  await assertAttemptOwnerDecision(tx, attempt.recoveryEpoch, identity);
+  await assertAttemptOwnerDecision(tx, identity);
   const current = await buildCanonicalIdentity(tx, attempt.mediaIds);
   if (
     identityHash(canonicalSemantics(current)) !==
@@ -167,7 +166,6 @@ async function assertIdentityPermission(
       tx,
       {
         mediaIds: identity.coverage,
-        epoch: identity.birthEpoch,
         access: authority.libraryManagement.access,
         expected: identity.management,
       },
@@ -186,7 +184,6 @@ async function assertIdentityPermission(
 
 async function assertAttemptOwnerDecision(
   tx: Prisma.TransactionClient,
-  epoch: number,
   identity: DefaultAcquisitionIdentity,
 ) {
   if (identity.proof.kind !== "owner") return;
@@ -196,7 +193,6 @@ async function assertAttemptOwnerDecision(
   );
   if (
     decision?.evidenceHash !== identity.proof.decisionHash ||
-    decision.recoveryEpoch !== epoch ||
     decision.candidateDigest !== identity.source.candidateDigest ||
     decision.serverMachineId !==
       (identity.schemaVersion === 1

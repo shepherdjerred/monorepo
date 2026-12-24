@@ -1,4 +1,5 @@
 import type { LibraryAsset } from "#generated/prisma/client.ts";
+import { legacyOwnershipEpoch } from "#shared/legacy-markers.ts";
 
 type AssetIdentityFields<Properties> = Pick<
   LibraryAsset,
@@ -7,7 +8,6 @@ type AssetIdentityFields<Properties> = Pick<
   | "edition"
   | "editionRootId"
   | "owned"
-  | "ownershipEpoch"
   | "state"
   | "path"
   | "sourcePath"
@@ -25,7 +25,7 @@ export function publicationAssetIdentityFields<Properties>(
     edition: asset.edition,
     editionRootId: asset.editionRootId,
     owned: asset.owned,
-    ownershipEpoch: asset.ownershipEpoch,
+    ...legacyOwnershipEpoch,
     state: asset.state,
     path: asset.path,
     sourcePath: asset.sourcePath,

@@ -6,13 +6,16 @@ import { registerNotificationActions } from "#server/notification-actions.ts";
 import { createNotificationActivities } from "#automation/notifications.ts";
 import { IntegrationError } from "#integrations/http.ts";
 import { PrismaMediaApplication } from "#infrastructure/media-service.ts";
-import { healthHarness } from "./health-fixture.ts";
+import {
+  ownerNoticeHarness,
+  storedOwnerHealth,
+} from "./owner-notice-fixture.ts";
 
-const health = healthHarness();
+const notices = ownerNoticeHarness();
 
-test("HTTP retries enforce recipient, version and exact health authority; DTO exposes only sanitized context", async () => {
-  const f = await health.setup();
-  const delivery = await health.delivery(f.user.id);
+test("HTTP retries enforce recipient and version; a stored health alert stays superseded and sanitized", async () => {
+  const f = await notices.setup();
+  const { delivery } = f;
   f.ctx.notify = async () => {
     throw new IntegrationError("mail", "authentication");
   };
@@ -73,12 +76,12 @@ test("HTTP retries enforce recipient, version and exact health authority; DTO ex
   const latest = await f.db.notificationDelivery.findUniqueOrThrow({
     where: { id: delivery.id },
   });
-  await f.db.mediaRuntimeState.update({
-    where: { id: "singleton" },
-    data: { recoveryEpoch: { increment: 1 } },
+  await f.db.applicationEvent.update({
+    where: { id: delivery.eventId },
+    data: storedOwnerHealth,
   });
-  const restored = await retry(latest.version);
-  expect(await restored.json()).toEqual({
+  const stored = await retry(latest.version);
+  expect(await stored.json()).toEqual({
     code: "delivery_protected",
   });
   const items = await new PrismaMediaApplication(f.db, {

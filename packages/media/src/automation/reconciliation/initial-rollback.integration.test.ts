@@ -140,7 +140,7 @@ test("two actual Retries after initial rollback search and reserve new attempts 
   }
 });
 
-test("empty rollback receipt cannot release an old-epoch reservation", async () => {
+test("empty rollback receipt releases its reservation", async () => {
   const db = database();
   const f = await fileFixture(db);
   try {
@@ -155,24 +155,6 @@ test("empty rollback receipt cannot release an old-epoch reservation", async () 
         attemptId: initial.attempt.id,
         generation: 0,
       },
-    });
-    await db.mediaRuntimeState.update({
-      where: { id: "singleton" },
-      data: { recoveryEpoch: 1 },
-    });
-    expect(
-      await createPublicationActivities(context()).publishRolledBackMedia(
-        initial.input,
-      ),
-    ).toEqual({ status: "blocked", reason: "recovery_epoch_changed" });
-    expect(
-      await db.acquisitionReservation.count({
-        where: { attemptId: initial.attempt.id },
-      }),
-    ).toBe(1);
-    await db.mediaRuntimeState.update({
-      where: { id: "singleton" },
-      data: { recoveryEpoch: 0 },
     });
     expect(
       await createPublicationActivities(context()).publishRolledBackMedia(

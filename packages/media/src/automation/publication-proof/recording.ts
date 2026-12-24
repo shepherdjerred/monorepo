@@ -239,7 +239,6 @@ export function publicationRecording(
               "Publication operation is outside its exact plan",
             );
           await authorize(entry);
-          await context.verifyStorageAuthority(context.roots[item.kind]);
         },
         effectRecorder: {
           assertActive: item.assertActive,
@@ -303,7 +302,6 @@ export async function withPublicationPaths<T>(
         .filter((operation) => operation.kind === item.kind)
         .map((operation) => operation.id),
     );
-    await context.verifyStorageAuthority(context.roots[item.kind]);
     return await item.files.withContentPaths(
       [
         ...new Map(

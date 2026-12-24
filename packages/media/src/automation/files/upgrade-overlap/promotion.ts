@@ -15,7 +15,6 @@ import {
 } from "#automation/publication/upgrade-overlap/store.ts";
 import { assertMediaUpgradeProofCurrentV1 } from "#automation/publication/upgrade-overlap/plan.ts";
 import { lockAcquisitionMedia } from "#infrastructure/acquisition-identity/locks.ts";
-import { lockRuntimeAuthority } from "#infrastructure/runtime/authority.ts";
 import { hasMediaUpgradeExposureAbortV1 } from "#automation/publication/upgrade-overlap/cancellation.ts";
 import {
   FileGuardError,
@@ -27,6 +26,7 @@ import {
   hasUpgradeOverlap,
   plannedUpgradeAlias,
 } from "#automation/files/paths/upgrade-overlap.ts";
+import { legacyRecoveryEpoch } from "#shared/legacy-markers.ts";
 
 export async function requireUpgradeOverlapProof(
   tx: Transaction,
@@ -65,7 +65,7 @@ export async function requireUpgradeOverlapProof(
   const scope = {
     attemptId: attempt.id,
     operationId: attempt.operationId,
-    recoveryEpoch: attempt.recoveryEpoch,
+    ...legacyRecoveryEpoch,
     filePlanHash: identityHash(attempt.filePlan),
   };
   if (await hasMediaUpgradeExposureAbortV1(tx, scope, input.operationId))
@@ -100,7 +100,7 @@ export async function requireUpgradeOverlapProof(
 }
 
 /** Consume short-lived Plex evidence before hashing full files. The native
- * effect still rechecks runtime, path, profile and the retained proof. */
+ * effect still rechecks path, profile and the retained proof. */
 export async function admitUpgradePublication(
   context: FileContext,
   plan: readonly FilePlanEntry[],
@@ -110,10 +110,7 @@ export async function admitUpgradePublication(
   if (!hasUpgradeOverlap(plan)) return;
   await context.db.$transaction(async (tx) => {
     await lockAcquisitionMedia(tx, attempt.mediaIds);
-    if (
-      !(await context.enabled.acquisition()) ||
-      !(await lockRuntimeAuthority(tx, attempt.recoveryEpoch))
-    )
+    if (!(await context.enabled.acquisition()))
       throw new FileGuardError("acquisition_obsolete");
     const current = await tx.acquisitionAttempt.findUniqueOrThrow({
       where: { id: attempt.id },

@@ -72,7 +72,7 @@ test.each(["revoked", "stale"])(
       await db.mediaIntent.findUniqueOrThrow({
         where: { mediaId_edition: context.scope },
       }),
-    ).toMatchObject({ automationEpoch: before.automationEpoch });
+    ).toMatchObject({ generation: before.generation + 1 });
     await f.service.executeDefaultCommand(
       f.actor,
       crypto.randomUUID(),
@@ -107,7 +107,7 @@ test("unrelated revoked users get no context; orphan claims remain protective wi
     where: { id: f.media.id },
     data: { kind: "episode", title: "Private orphan" },
   });
-  await createTestDefaultTarget(db, f.media.id, { automationEpoch: -1 });
+  await createTestDefaultTarget(db, f.media.id);
   const request = await db.mediaRequest.create({
     data: { mediaId: f.media.id, userId: f.actor.id },
   });
@@ -141,7 +141,7 @@ test("unrelated revoked users get no context; orphan claims remain protective wi
     await db.mediaIntent.findUniqueOrThrow({
       where: { mediaId_edition: { mediaId: f.media.id, edition: "default" } },
     }),
-  ).toMatchObject({ editionRootId: null, automationEpoch: -1 });
+  ).toMatchObject({ editionRootId: null });
   expect(
     await db.retentionHold.count({
       where: { mediaId: f.media.id, userId: f.actor.id },

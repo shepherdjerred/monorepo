@@ -129,7 +129,7 @@ export async function promote(
           entry,
           GenerationsSchema.parse(current.generations),
         );
-        await assertPrevious(tx, entry, current.recoveryEpoch);
+        await assertPrevious(tx, entry);
         await assertMeasuredUpgrade(
           tx,
           storedMeasuredRelease(entry.properties),
@@ -143,13 +143,11 @@ export async function promote(
           entry,
           context,
           torrentId: attempt.torrentId,
-          recoveryEpoch: attempt.recoveryEpoch,
         });
         await commitEmbedded({
           context,
           tx,
           entry,
-          recoveryEpoch: attempt.recoveryEpoch,
         });
       },
     });
@@ -179,7 +177,6 @@ export async function promote(
 export async function assertPrevious(
   tx: Transaction,
   entry: FilePlanEntry,
-  recoveryEpoch: number,
 ): Promise<void> {
   const published = await tx.libraryAsset.findUnique({
     where: { id: entry.assetId },
@@ -191,7 +188,6 @@ export async function assertPrevious(
     if (
       published.checksum !== entry.checksum ||
       !published.owned ||
-      published.ownershipEpoch !== recoveryEpoch ||
       published.state !== "published"
     )
       throw new FileGuardError("publication_conflict");
@@ -220,10 +216,6 @@ export async function assertPrevious(
     )
   )
     throw new FileGuardError("asset_version_changed");
-  if (
-    current.some((coverage) => coverage.asset.ownershipEpoch !== recoveryEpoch)
-  )
-    throw new FileGuardError("asset_ownership_unconfirmed");
   if (
     current.some(
       (coverage) =>
@@ -257,7 +249,6 @@ export async function commitPublication(input: {
   entry: FilePlanEntry;
   context: FileContext;
   torrentId: string | null;
-  recoveryEpoch: number;
 }): Promise<void> {
   const { tx, entry, torrentId } = input;
   if (
@@ -301,7 +292,6 @@ export async function commitPublication(input: {
     await advanceSubtitleBindings(tx, {
       assetId: entry.previousAssetId,
       checksum: entry.previousChecksum,
-      epoch: input.recoveryEpoch,
       fromVersion: entry.previousVersion,
       toVersion: entry.previousVersion + 1,
       fromState: "installed",
@@ -333,7 +323,6 @@ export async function commitPublication(input: {
       checksum: entry.checksum,
       properties: entry.properties ?? Prisma.JsonNull,
       owned: true,
-      ownershipEpoch: input.recoveryEpoch,
       state: "published",
       coverage: {
         create: entry.mediaIds.map((mediaId) => ({ mediaId, current: true })),

@@ -132,7 +132,7 @@ export const NotificationListSchema = z.array(
       // reader no longer is one.
       media: MediaReferenceSchema.nullable(),
       healthReason: OwnerHealthReasonSchema.optional(),
-      healthState: z.enum(["current", "superseded", "invalid"]).optional(),
+      healthState: z.enum(["superseded", "invalid"]).optional(),
       interestRequestId: z.uuid().optional(),
       interestRevision: z.int().nonnegative().optional(),
     }),
@@ -183,7 +183,6 @@ export const MediaDetailSchema = MediaItemSchema.extend({
       z.object({
         id: z.string(),
         version: z.int(),
-        recoveryEpoch: z.int(),
         rules: SubtitlePolicySchema,
       }),
     )

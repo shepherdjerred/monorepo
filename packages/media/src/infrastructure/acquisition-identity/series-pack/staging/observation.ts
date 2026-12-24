@@ -53,7 +53,6 @@ export function assertSeriesPackStagingAttemptCurrentV1(
   if (
     attempt.id !== scope.attemptId ||
     attempt.operationId !== scope.attemptOperationId ||
-    attempt.recoveryEpoch !== scope.recoveryEpoch ||
     identityHash(attempt.identityEvidence) !== scope.identityHash ||
     canonicalJson(z.json().parse(attempt.identityEvidence)) !==
       scope.identityRaw ||

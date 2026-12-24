@@ -24,7 +24,6 @@ function assertAttemptBinding(input: {
       intent.seriesPackPublication.stagingSeal.operationId ||
     attempt.edition !== "default" ||
     attempt.operationId !== intent.operationId ||
-    attempt.recoveryEpoch !== row.birthEpoch ||
     identityHash(attempt.filePlan) !== row.filePlanHash ||
     staging.sealHash !== intent.seriesPackPublication.stagingSeal.sealHash ||
     staging.seal.operationId !==
@@ -48,8 +47,7 @@ export async function validateSeriesPackPublicationRowV1(
     identityHash(row.intent) !== row.intentHash ||
     row.id !== intent.transitionId ||
     row.attemptId !== intent.attemptId ||
-    row.filePlanHash !== intent.filePlanHash ||
-    row.birthEpoch !== intent.birthEpoch
+    row.filePlanHash !== intent.filePlanHash
   )
     throw new Error("Series pack publication raw intent changed");
   const attempt = await tx.acquisitionAttempt.findUniqueOrThrow({
@@ -68,7 +66,6 @@ export async function validateSeriesPackPublicationRowV1(
     (identityHash(row.outcome) !== row.outcomeHash ||
       outcome.transitionId !== row.id ||
       outcome.intentHash !== row.intentHash ||
-      outcome.birthEpoch !== row.birthEpoch ||
       outcome.filePlanHash !== row.filePlanHash)
   )
     throw new Error("Series pack publication raw outcome changed");

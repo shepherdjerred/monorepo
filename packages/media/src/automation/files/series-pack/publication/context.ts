@@ -53,7 +53,7 @@ export async function seriesPackPublicationContextV1(
     attemptId: attempt.id,
     operationId: input.operationId,
     attemptOperationId: attempt.operationId,
-    birthEpoch: attempt.recoveryEpoch,
+    birthEpoch: 0,
     stagingSeal: {
       operationId: staging.operationId,
       sealHash: staging.sealHash,

@@ -26,11 +26,6 @@ afterAll(async () => {
 
 async function seedActorsAndProfile() {
   const db = cluster.database;
-  await db.mediaRuntimeState.upsert({
-    where: { id: "singleton" },
-    create: { id: "singleton", mode: "active", recoveryEpoch: 1 },
-    update: { mode: "active", recoveryEpoch: 1 },
-  });
   const ownerRow = await db.mediaUser.create({
     data: {
       plexAccountId: `owner-${crypto.randomUUID()}`,
@@ -263,7 +258,6 @@ describe("Wave 3B PostgreSQL integration", () => {
         checksum: "c".repeat(64),
         properties: { releaseId: "fixture" },
         owned: true,
-        ownershipEpoch: 1,
         state: "published",
         variant: "Final Cut",
         plexEditionLabel: "Final Cut",

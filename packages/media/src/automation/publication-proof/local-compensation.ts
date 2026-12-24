@@ -1,9 +1,6 @@
 import type { FilePlanEntry, Transaction } from "#automation/files/types.ts";
 import { FileGuardError } from "#automation/files/types.ts";
-import {
-  assertRuntime,
-  assertPredecessorCoverageAuthorized,
-} from "#automation/files/guards.ts";
+import { assertPredecessorCoverageAuthorized } from "#automation/files/guards.ts";
 import { lockAcquisitionMedia } from "#infrastructure/acquisition-identity/locks.ts";
 import { lockPublicationRows } from "#infrastructure/publication-proof/locks.ts";
 import {
@@ -15,6 +12,7 @@ import { snapshotHash } from "#shared/encoding/hash.ts";
 import { nativeJson } from "#shared/encoding/json.ts";
 import { assertPublicationUnfenced } from "./fence.ts";
 import {
+  publicationActiveGuard,
   assertPublicationActive,
   type PublicationContext,
 } from "./invocation.ts";
@@ -23,7 +21,6 @@ import {
   publicationRecording,
   withPublicationPaths,
 } from "./recording.ts";
-import { publicationAuthorityGuard } from "./authority.ts";
 import type { FileOperations } from "#filesystem/operations.ts";
 import type { InverseAction } from "./inverse.ts";
 
@@ -65,7 +62,7 @@ import { observePublicationParticipants } from "./participants.ts";
 import { PublicationOutcomeSchema } from "#shared/publication-proof/outcome.ts";
 import { retireCompensatedUpgradeAliases } from "./compensated-alias.ts";
 
-/** Same birth epoch only. Cross-restore authority is exclusively the owner-reviewed native continuation. */
+/** Undo a recorded but uncommitted publication, then retire its upgrade aliases. */
 export async function compensateRecordedPublication(
   context: PublicationContext,
   attemptId: string,
@@ -83,7 +80,6 @@ export async function compensateRecordedPublication(
     await retireCompensatedUpgradeAliases(context, intent, outcome.entries, {
       authorize: async (tx, measured) => {
         await lockAcquisitionMedia(tx, intent.intent.mediaIds);
-        await assertRuntime(tx, intent.intent.birthEpoch);
         await lockPublicationRows(tx, intent.intent);
         const current = await tx.mediaPublicationTransition.findUniqueOrThrow({
           where: { id: intent.transitionId },
@@ -93,13 +89,7 @@ export async function compensateRecordedPublication(
           snapshotHash(nativeJson(outcome))
         )
           throw new FileGuardError("publication_compensation_obsolete");
-        const first = intent.intent.entries[0];
-        if (first === undefined)
-          throw new Error("Compensation has no plan entries");
-        return publicationAuthorityGuard(tx, measured, {
-          libraryKind: first.entry.libraryKind,
-          recoveryEpoch: intent.intent.birthEpoch,
-        });
+        return publicationActiveGuard(measured);
       },
     });
     return true;
@@ -118,13 +108,11 @@ export async function compensateRecordedPublication(
   const committedOutcome = await context.db.$transaction(
     async (tx) => {
       await lockAcquisitionMedia(tx, intent.intent.mediaIds);
-      await assertRuntime(tx, intent.intent.birthEpoch);
       await lockPublicationRows(tx, intent.intent);
       const attempt = await tx.acquisitionAttempt.findUniqueOrThrow({
         where: { id: attemptId },
       });
       if (
-        attempt.recoveryEpoch !== intent.intent.birthEpoch ||
         snapshotHash(nativeJson(attempt.filePlan)) !==
           intent.intent.filePlanHash ||
         ["imported", "completed"].includes(attempt.state)
@@ -132,21 +120,15 @@ export async function compensateRecordedPublication(
         throw new FileGuardError("publication_compensation_obsolete");
       const authorize = async (entry: FilePlanEntry) => {
         await context.checkpoint("recorded-compensation-authorization");
-        await assertRuntime(tx, intent.intent.birthEpoch);
         await assertPublicationUnfenced(tx, entry.mediaIds, [
           entry.assetId,
           ...(entry.previousAssetId === null ? [] : [entry.previousAssetId]),
         ]);
-        await assertUncommitted(tx, entry, intent.intent.birthEpoch);
+        await assertUncommitted(tx, entry);
         assertPublicationActive(context);
       };
       for (const store of stores)
-        store.bindAuthority(
-          await publicationAuthorityGuard(tx, context, {
-            libraryKind: store.kind,
-            recoveryEpoch: intent.intent.birthEpoch,
-          }),
-        );
+        store.bindAuthority(publicationActiveGuard(context));
       const operations = recording.operations(authorize);
       return withPublicationPaths(context, plan, operations, async () => {
         await recording.assertCurrent();
@@ -222,14 +204,10 @@ export async function compensateRecordedPublication(
   return retireAliases(committedOutcome);
 }
 
-async function assertUncommitted(
-  tx: Transaction,
-  entry: FilePlanEntry,
-  epoch: number,
-) {
+async function assertUncommitted(tx: Transaction, entry: FilePlanEntry) {
   if (await tx.libraryAsset.count({ where: { id: entry.assetId } }))
     throw new FileGuardError("publication_compensation_committed");
-  await assertPredecessorCoverageAuthorized(tx, entry, epoch);
+  await assertPredecessorCoverageAuthorized(tx, entry);
   if (entry.previousAssetId !== null) {
     const asset = await tx.libraryAsset.findUniqueOrThrow({
       where: { id: entry.previousAssetId },

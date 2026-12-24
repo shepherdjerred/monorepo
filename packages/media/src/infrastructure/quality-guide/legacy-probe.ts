@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Prisma } from "#generated/prisma/client.ts";
+import { LegacyEpochSchema } from "#shared/legacy-markers.ts";
 
 export const LEGACY_PROBE_KIND = "media_playback_evidence_v1";
 
@@ -7,7 +8,7 @@ export const LegacyProbeSchema = z.strictObject({
   schemaVersion: z.literal(1),
   assetId: z.string(),
   version: z.int().nonnegative(),
-  epoch: z.int().nonnegative(),
+  epoch: LegacyEpochSchema,
   checksum: z.string().regex(/^[a-f0-9]{64}$/u),
   measured: z.strictObject({
     quality: z.string(),
@@ -21,7 +22,6 @@ export const LegacyProbeSchema = z.strictObject({
 type PhysicalIdentity = {
   id: string;
   version: number;
-  ownershipEpoch: number;
   checksum: string | null;
 };
 
@@ -30,7 +30,8 @@ export function legacyProbeKey(asset: PhysicalIdentity) {
     LEGACY_PROBE_KIND,
     asset.id,
     asset.version,
-    asset.ownershipEpoch,
+    // The key keeps the marker its stored rows were written with.
+    0,
     asset.checksum,
   ].join(":");
 }
@@ -54,8 +55,7 @@ export async function playbackProperties(
     observation.kind !== LEGACY_PROBE_KIND ||
     proof.assetId !== asset.id ||
     proof.version !== asset.version ||
-    proof.checksum !== asset.checksum ||
-    proof.epoch !== asset.ownershipEpoch
+    proof.checksum !== asset.checksum
   )
     throw new Error("Playback probe belongs to another physical version");
   return { ...properties, ...proof.measured };

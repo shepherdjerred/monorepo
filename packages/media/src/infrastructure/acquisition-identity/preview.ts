@@ -98,9 +98,6 @@ export async function buildIdentityPreview(
   );
   if (referenceConflict(root, source.references ?? []))
     identityReasons.push("external_identity_conflict");
-  const runtime = await tx.mediaRuntimeState.findUniqueOrThrow({
-    where: { id: "singleton" },
-  });
   const sponsor = await tx.mediaRequest.findFirst({
     where: { mediaId: input.mediaId, ...effectiveRequestWhere },
     orderBy: { createdAt: "asc" },
@@ -132,7 +129,7 @@ export async function buildIdentityPreview(
       actorId: actor.id,
       serverMachineId: z.string().min(1).parse(input.serverMachineId),
     },
-    birthEpoch: runtime.recoveryEpoch,
+    birthEpoch: 0,
   };
   const blockers = previewQuality(rows, input.mediaId, release, proposed);
   const edition = await previewDefaultEdition(tx, {
@@ -179,7 +176,7 @@ export async function buildIdentityPreview(
     ...unsigned,
     previewDigest: identityHash({
       ...unsigned,
-      epoch: runtime.recoveryEpoch,
+      epoch: 0,
       actorVersion: currentActor.version,
       mappingVersion: mapping.version,
     }),

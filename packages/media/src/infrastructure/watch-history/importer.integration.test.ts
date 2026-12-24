@@ -167,11 +167,6 @@ let fetcher: ReturnType<typeof createCloudFetcher>;
 beforeAll(async () => {
   cluster = await startMediaTestPostgres();
   const db = cluster.database;
-  await db.mediaRuntimeState.upsert({
-    where: { id: "singleton" },
-    create: { id: "singleton" },
-    update: {},
-  });
   const ownerRow = await db.mediaUser.create({
     data: {
       plexAccountId: "plex-owner-1",

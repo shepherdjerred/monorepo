@@ -16,8 +16,7 @@ import { finalize } from "./publication/finalization.ts";
 import { targetWhere } from "#infrastructure/editions/targets.ts";
 import { mirrorDefaultAvailability } from "#infrastructure/editions/availability.ts";
 import { defaultScope, assertDefaultEdition } from "#shared/editions/scope.ts";
-import { requireActiveRuntime } from "./runtime.ts";
-import { recordsAuthorized } from "#infrastructure/runtime/authority.ts";
+import { recordsOwned } from "#infrastructure/runtime/record-ownership.ts";
 import { recordVerifiedPublication } from "./reconciliation/upgrade-cleanup.ts";
 import { publishRollback } from "./reconciliation/rollback-publication.ts";
 import { queuePublicationNotifications } from "./notifications/events.ts";
@@ -75,12 +74,8 @@ export function createPublicationActivities(
         where: { id: receipt.decisionId },
       });
       assertDefaultEdition(decision.edition);
-      const runtime = await requireActiveRuntime(context.db);
-      return decision.state === "restored" &&
-        runtime.active &&
-        runtime.epoch === receipt.recoveryEpoch
+      return decision.state === "restored"
         ? publishCoverage(context, receipt.mediaIds, input.operationId, {
-            epoch: receipt.recoveryEpoch,
             receipt,
             execution: invocation,
           })
@@ -96,7 +91,6 @@ export function createPublicationActivities(
       if (await isAcquisitionAlreadyPublished(context, attempt))
         return { status: "available", reason: null };
       return publishCoverage(context, attempt.mediaIds, input.operationId, {
-        epoch: attempt.recoveryEpoch,
         notificationAttemptId: attempt.id,
         execution: invocation,
         ...(attempt.filePlan !== null &&
@@ -118,7 +112,6 @@ const RestoreReceiptSchema = z.object({
   restoreReceipt: z.object({
     decisionId: z.string(),
     mediaIds: z.array(z.string()).min(1),
-    recoveryEpoch: z.number().int(),
     assets: z
       .array(
         z.object({
@@ -132,7 +125,6 @@ const RestoreReceiptSchema = z.object({
 });
 
 type PublicationProof = {
-  epoch: number;
   execution: PlexExecution;
   notificationAttemptId?: string;
   receipt?: Pick<
@@ -169,18 +161,9 @@ export async function publishCoverage(
   }
 }
 
-function publicationRuntimeReason(
-  runtime: Awaited<ReturnType<typeof requireActiveRuntime>>,
-  epoch: number,
-): string | null {
-  if (!runtime.active) return "runtime_observe";
-  return runtime.epoch === epoch ? null : "recovery_epoch_changed";
-}
-
 async function loadValidatedCoverages(
   context: MediaAutomationContext,
   mediaIds: string[],
-  epoch: number,
   proof: PublicationProof,
 ) {
   const coverages = await context.db.assetCoverage.findMany({
@@ -193,8 +176,7 @@ async function loadValidatedCoverages(
   if (coverages.some((coverage) => !publicationLineageResolved(coverage)))
     return { status: "blocked" as const, reason: "lineage_unresolved" };
   if (
-    !(await recordsAuthorized(context.db, {
-      epoch,
+    !(await recordsOwned(context.db, {
       mediaIds,
       assetIds: coverages.map((item) => item.assetId),
     }))
@@ -224,16 +206,7 @@ async function publishCoverageChecked(
 ): ReturnType<PublicationActivities["publishMediaToPlex"]> {
   const invocation = proof.execution;
   invocation.signal.throwIfAborted();
-  const runtime = await requireActiveRuntime(context.db);
-  const runtimeReason = publicationRuntimeReason(runtime, proof.epoch);
-  if (runtimeReason !== null)
-    return { status: "blocked", reason: runtimeReason };
-  const loaded = await loadValidatedCoverages(
-    context,
-    mediaIds,
-    runtime.epoch,
-    proof,
-  );
+  const loaded = await loadValidatedCoverages(context, mediaIds, proof);
   if (loaded.status === "blocked") return loaded;
   const { coverages } = loaded;
   const kind = coverages[0]?.media.kind === "movie" ? "movie" : "episode";
@@ -291,7 +264,6 @@ async function publishCoverageChecked(
   invocation.signal.throwIfAborted();
   await serializable(context.db, async (tx) => {
     await assertPublicationCommitAuthority(tx, {
-      epoch: runtime.epoch,
       mediaIds,
       assetIds: coverages.map((item) => item.assetId),
     });
@@ -336,7 +308,6 @@ async function publishCoverageChecked(
     await recordVerifiedPublication(
       tx,
       verified.map((entry) => entry.assetId),
-      runtime.epoch,
     );
     if (proof.notificationAttemptId !== undefined) {
       await queuePublicationNotifications(tx, proof.notificationAttemptId);

@@ -7,11 +7,10 @@ type ObservedStream = StreamFacts["streams"][number];
 export function embeddedSubtitleFields(input: {
   entry: FilePlanEntry;
   subtitle: FilePlanEntry["embeddedSubtitles"][number];
-  epoch: number;
   bytes: Uint8Array;
   observed: ObservedStream | undefined;
 }) {
-  const { entry, subtitle, epoch, bytes, observed } = input;
+  const { entry, subtitle, bytes, observed } = input;
   return {
     id: subtitle.id,
     assetId: entry.assetId,
@@ -20,7 +19,6 @@ export function embeddedSubtitleFields(input: {
     state: "validated",
     qualityStatus: "accepted",
     storageKind: "sidecar",
-    ownershipEpoch: epoch,
     checksum: subtitle.checksum,
     videoChecksum: entry.checksum,
     videoVersion: 0,

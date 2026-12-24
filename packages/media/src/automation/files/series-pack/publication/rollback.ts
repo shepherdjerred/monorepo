@@ -5,10 +5,10 @@ import type { MediaAttemptOperation } from "#shared/automation.ts";
 import { loadSeriesPackPublicationRecordV1 } from "#infrastructure/acquisition-identity/series-pack/publication/store.ts";
 import { libraryFileInvocation } from "#automation/acquisition-management/files.ts";
 import {
+  publicationActiveGuard,
   publicationInvocation,
   requirePublicationExecution,
 } from "#automation/publication-proof/invocation.ts";
-import { publicationAuthorityGuard } from "#automation/publication-proof/authority.ts";
 import { lockPublicationRows } from "#infrastructure/publication-proof/locks.ts";
 import { assertAcquisition } from "#automation/files/guards.ts";
 import { rollbackPromotion } from "#automation/files/rollback.ts";
@@ -94,7 +94,6 @@ export async function rollbackPublishedSeriesPackV1(
       await assertSeriesPackRollbackVersionsV1(tx, current.outcome);
       const origins = await loadSeriesPackLibraryRollbackOriginsV1(tx, {
         identity: attempt.identityEvidence,
-        epoch: attempt.recoveryEpoch,
       });
       restoredPaths = await captureSeriesPackRollbackPathsV1(tx, context, {
         entries: current.reference.intent.entries,
@@ -113,10 +112,7 @@ export async function rollbackPublishedSeriesPackV1(
         }))
       )
         throw new FileGuardError("series_pack_already_served");
-      const assertActive = await publicationAuthorityGuard(tx, context, {
-        libraryKind: "tv",
-        recoveryEpoch: parent.reference.intent.birthEpoch,
-      });
+      const assertActive = publicationActiveGuard(context);
       assertActive();
       assertPhysicalActive = assertActive;
       return assertActive;

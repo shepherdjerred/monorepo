@@ -19,9 +19,6 @@ export async function renderMediaMetrics(
   const uncertain = await database.operation.count({
     where: { status: "reconciling" },
   });
-  const runtime = await database.mediaRuntimeState.findUniqueOrThrow({
-    where: { id: "singleton" },
-  });
   const rows = z
     .array(
       z.object({
@@ -53,13 +50,11 @@ export async function renderMediaMetrics(
         ? 0
         : Math.max(0, (Date.now() - oldest.createdAt.getTime()) / 1000),
     media_operations_reconciling: uncertain,
-    media_watch_evidence_required:
-      watch.required > 0n && runtime.mode === "active" ? 1 : 0,
+    media_watch_evidence_required: watch.required > 0n ? 1 : 0,
     media_watch_evidence_oldest_timestamp_seconds:
       watch.required !== watch.observed || watch.oldest === null
         ? 0
         : watch.oldest.getTime() / 1000,
-    media_runtime_active: runtime.mode === "active" ? 1 : 0,
   };
   return (
     Object.entries(values)

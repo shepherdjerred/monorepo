@@ -103,6 +103,7 @@ export function createSystemHttpServer(input: {
     issues: createMediaIssuesService(db),
     publicOrigin: origin,
     requestsEnabled: () => Promise.resolve(true),
+    downloadsEnabled: () => Promise.resolve(true),
     afterWrite: async () => {
       await outbox.dispatchMediaOutbox();
     },

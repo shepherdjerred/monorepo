@@ -7,6 +7,7 @@ import { deliveryAuthority } from "#automation/notifications/authority.ts";
 import { retentionWarningCurrent } from "#automation/notifications/retention-warning.ts";
 import { lockCommandActor } from "#infrastructure/editions/command-actor.ts";
 import { householdRetentionState } from "#infrastructure/request-interest/protection.ts";
+import { legacyRecoveryEpoch } from "#shared/legacy-markers.ts";
 
 const WarningSchema = z.object({
   decisionId: z.uuid(),
@@ -92,7 +93,6 @@ async function acknowledgeRetentionWarningRead(
     !retentionWarningCurrent(decision, {
       mediaId: delivery.event.mediaId,
       generation: warning.generation,
-      epoch: delivery.recoveryEpoch,
     })
   )
     throw new MediaError(
@@ -129,7 +129,7 @@ async function acknowledgeRetentionWarningRead(
         eventId: delivery.eventId,
         decisionId: decision.id,
         generation: warning.generation,
-        recoveryEpoch: delivery.recoveryEpoch,
+        ...legacyRecoveryEpoch,
       },
     },
   });

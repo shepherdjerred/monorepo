@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { LegacyEpochSchema } from "#shared/legacy-markers.ts";
 
 export const PlexDecimalIdSchema = z.string().regex(/^[1-9]\d{0,19}$/u);
 export const PlexServerIdSchema = z.string().min(1).max(256);
@@ -41,7 +42,7 @@ export const ObservePlexHintInputSchema = z
     schemaVersion: z.literal(1),
     kind: z.literal("observe_plex_hint"),
     operationId: z.uuid(),
-    recoveryEpoch: z.number().int().nonnegative(),
+    recoveryEpoch: LegacyEpochSchema,
     mediaId: z.uuid(),
     edition: z.literal("default"),
     generation: z.number().int().nonnegative(),

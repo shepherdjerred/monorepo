@@ -14,10 +14,6 @@ import { reconcileRequestInterests } from "./reconcile.ts";
 let cluster: Awaited<ReturnType<typeof startMediaTestPostgres>>;
 beforeAll(async () => {
   cluster = await startMediaTestPostgres();
-  await cluster.database.mediaRuntimeState.update({
-    where: { id: "singleton" },
-    data: { mode: "active" },
-  });
 }, 60_000);
 afterAll(async () => {
   if (cluster !== undefined) await cluster.close();
