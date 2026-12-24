@@ -33,7 +33,7 @@ public final class WorldChanges {
    * @param to the world reached
    * @param cause how the server moved the player
    * @param routed whether a plugin travel feature declared the move
-   * @param netherOrigin the overworld saved when the player entered the Nether, if any
+   * @param netherOrigin the overworld saved for the way out of the Nether, if any
    */
   public record Change(
       WorldBucket from,
@@ -49,7 +49,8 @@ public final class WorldChanges {
       return Optional.empty();
     }
     if (change.from() == WorldBucket.WORLD_NETHER
-        && change.cause() == WorldChangeCause.NETHER_PORTAL) {
+        && (change.cause() == WorldChangeCause.NETHER_PORTAL
+            || change.cause() == WorldChangeCause.ENDER_PEARL)) {
       var origin = change.netherOrigin();
       if (origin == null) {
         return Optional.of(WorldChangeAnomaly.NETHER_ORIGIN_MISSING);
@@ -62,7 +63,9 @@ public final class WorldChanges {
         change.routed()
             || change.cause() == WorldChangeCause.RESPAWN
             || (change.from() == WorldBucket.WORLD_THE_END
-                && change.cause() == WorldChangeCause.END_PORTAL);
+                && (change.cause() == WorldChangeCause.END_PORTAL
+                    // Paper reports the End's exit portal this way after the credits.
+                    || change.cause() == WorldChangeCause.UNKNOWN));
     return sanctioned ? Optional.empty() : Optional.of(WorldChangeAnomaly.UNSANCTIONED_ENTRY);
   }
 }

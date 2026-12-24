@@ -1328,12 +1328,19 @@ marker on each LiveMap view of that world and redraws it whenever BlueMap starts
 The first listed world, `frontier`, is the default random-teleport landing.
 `/worlds` and the main-spawn hub (`travel.yml`) reach every survival world.
 
-The survival overworlds share one Nether. When a player enters it from a
-configured survival overworld, their player data records that world. A Nether
-portal exit searches for or creates a portal in the recorded world using
-Paper's normal coordinate scaling. Travelling across the Nether still moves
-the exit, and the return world survives disconnects and restarts. Players
-already in the Nether with no recorded origin use Paper's main overworld.
+The survival overworlds share one Nether. A player who enters it from a
+configured survival overworld by a portal or ender pearl leaves for that world.
+After any other arrival (a command, Stargate or arena return) they leave for the
+overworld they spent the most time in recently, or the first listed world if
+they have no history. The world module samples that time each minute outside
+arena fights; older time counts half after ten more hours of play. All of it is
+player data, so it survives disconnects and restarts.
+
+A Nether portal exit searches for or creates a portal in the return world using
+Paper's normal coordinate scaling, so travelling across the Nether still moves
+the exit. An ender pearl thrown through a portal follows its thrower's route.
+The End is shared too, but keeps its vanilla exit: a player without a bed
+arrives at the main world's spawn point, where `/home` and `/rtp` are free.
 
 Towns separates land rights from container rights. Claims control building,
 while a lock controls opening a lockable container on claimed land. New

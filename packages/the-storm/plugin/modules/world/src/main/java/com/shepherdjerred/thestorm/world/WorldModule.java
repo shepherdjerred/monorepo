@@ -9,6 +9,7 @@ import com.shepherdjerred.thestorm.world.adapter.paper.NetherReturns;
 import com.shepherdjerred.thestorm.world.adapter.paper.SimulationLoad;
 import com.shepherdjerred.thestorm.world.adapter.paper.WindmillMerchant;
 import com.shepherdjerred.thestorm.world.adapter.paper.WorldPaper;
+import com.shepherdjerred.thestorm.world.adapter.paper.WorldTime;
 import com.shepherdjerred.thestorm.world.adapter.remote.FlagsMerchantGate;
 import com.shepherdjerred.thestorm.world.adapter.remote.FlagsSimulationGate;
 import com.shepherdjerred.thestorm.world.app.MerchantGate;
@@ -38,11 +39,13 @@ public final class WorldModule implements StormModule {
   public void enable(ModuleContext context) {
     var config = context.loadConfig("world.yml", WorldConfig.class);
     var worlds = WorldPaper.install(context.plugin().getServer(), config);
+    var worldTime = new WorldTime(context.plugin().getServer(), worlds, context.services());
+    context.scheduler().repeatOnMainThread(WorldTime.PERIOD, WorldTime.PERIOD, worldTime::sample);
     context
         .plugin()
         .getServer()
         .getPluginManager()
-        .registerEvents(new NetherReturns(worlds), context.plugin());
+        .registerEvents(new NetherReturns(worlds, worldTime), context.plugin());
     context
         .plugin()
         .getServer()
@@ -79,7 +82,8 @@ public final class WorldModule implements StormModule {
             context.plugin().getServer(), context.scheduler(), simulationGate, context.time());
     simulation.start();
     context.services().provide(SimulationState.class, simulation);
-    // The Nether return world lives in vanilla player data, which the account reset erases.
+    // Portal return worlds and recent world time live in vanilla player data, which the account
+    // reset erases.
     context.database().migrate(id(), WorldModule.class.getClassLoader());
     context
         .services()

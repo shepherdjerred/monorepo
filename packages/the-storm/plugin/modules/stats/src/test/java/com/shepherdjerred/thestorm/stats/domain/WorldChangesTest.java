@@ -35,6 +35,28 @@ final class WorldChangesTest {
   }
 
   @Test
+  void aPearlOutOfTheNetherIsJudgedLikeItsPortalAndTheEndExitIsSanctioned() {
+    assertThat(
+            WorldChanges.anomaly(
+                new Change(
+                    WorldBucket.WORLD_NETHER,
+                    WorldBucket.FRONTIER,
+                    WorldChangeCause.ENDER_PEARL,
+                    false,
+                    WorldBucket.FRONTIER)))
+        .isEmpty();
+    assertThat(
+            WorldChanges.anomaly(
+                new Change(
+                    WorldBucket.WORLD_THE_END,
+                    WorldBucket.FRONTIER,
+                    WorldChangeCause.UNKNOWN,
+                    false,
+                    WorldBucket.FRONTIER)))
+        .isEmpty();
+  }
+
+  @Test
   void aNetherPortalWithoutASavedOriginIsFlagged() {
     assertThat(
             WorldChanges.anomaly(
