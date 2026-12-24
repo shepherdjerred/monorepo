@@ -4,6 +4,9 @@ import { zfsPoolForecastRule } from "./zfs-pool-forecast.ts";
 
 const GIB = 1024 ** 3;
 
+/** The rule's trend has hourly points, so evaluating more often adds nothing. */
+const EVALUATION_INTERVAL = "1h";
+
 /** Free space reported by one node-exporter pod. */
 const free = (pod: string, zpool: string, values: string) => ({
   series: `zfs_zpool_free_bytes{node="torvalds",pod="${pod}",zpool_name="${zpool}"}`,
@@ -42,6 +45,7 @@ async function expectAlertsAt(
         ],
       },
     ],
+    EVALUATION_INTERVAL,
   );
 }
 

@@ -22,11 +22,14 @@ export async function expectPromtoolRulesPass(testFile: string): Promise<void> {
 /**
  * Runs promtool unit `tests` (each at a 1m interval) against rule `groups`.
  * Annotations are dropped: labels and timing are under test, the prose is
- * not. Groups left with no rules are omitted.
+ * not. Groups left with no rules are omitted. Rules are evaluated every
+ * `evaluationInterval`; a test spanning days should widen it to the rule's own
+ * resolution, since evaluating every minute of a week takes several seconds.
  */
 export async function expectPromtoolRuleTestsPass(
   groups: readonly PrometheusRuleSpecGroups[],
   tests: readonly Record<string, unknown>[],
+  evaluationInterval = "1m",
 ): Promise<void> {
   const directory = await mkdtemp(path.join(tmpdir(), "promtool-rules-"));
   try {
@@ -48,7 +51,7 @@ export async function expectPromtoolRuleTestsPass(
       testFile,
       JSON.stringify({
         rule_files: ["rules.json"],
-        evaluation_interval: "1m",
+        evaluation_interval: evaluationInterval,
         tests: tests.map((entry) => ({ interval: "1m", ...entry })),
       }),
     );
