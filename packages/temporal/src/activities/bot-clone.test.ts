@@ -274,6 +274,22 @@ describe("cloneMonorepoForAutomation and withTemporaryMonorepoClone", () => {
       expect(capturedTempDir).not.toBe("");
       expect(await exists(capturedTempDir)).toBe(false);
 
+      await withTemporaryMonorepoClone(
+        {
+          prefix: "renovate-ranking-",
+          rootDir: cloneRoot,
+          repoUrl: `file://${bareDir}`,
+          branch: "main",
+          includeSandbox: true,
+        },
+        async ({ repoDir }) => {
+          const tracked = await runGit(["ls-files"], repoDir);
+          for (const file of tracked.trim().split("\n"))
+            expect(await exists(path.join(repoDir, file)), file).toBe(true);
+          expect(tracked).toContain("sandbox/notebook.ipynb");
+        },
+      );
+
       let failedTempDir = "";
       await expect(
         withTemporaryMonorepoClone(

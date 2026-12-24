@@ -267,6 +267,11 @@ export type CloneMonorepoForAutomationOptions = {
   readonly branch?: string;
   readonly cwd?: string;
   readonly commandRunner?: BotCloneCommandRunner;
+  /**
+   * Check out `sandbox/` too. Required by callers that read every tracked file,
+   * because `git ls-files` still lists paths the sparse checkout leaves out.
+   */
+  readonly includeSandbox?: boolean;
 };
 
 /**
@@ -299,16 +304,18 @@ export async function cloneMonorepoForAutomation(
     ],
     { cwd: parentDir },
   );
-  await runner(
-    [
-      "git",
-      "sparse-checkout",
-      "set",
-      "--no-cone",
-      ...MONOREPO_SPARSE_CHECKOUT_PATTERNS,
-    ],
-    { cwd: options.repoDir },
-  );
+  if (options.includeSandbox !== true) {
+    await runner(
+      [
+        "git",
+        "sparse-checkout",
+        "set",
+        "--no-cone",
+        ...MONOREPO_SPARSE_CHECKOUT_PATTERNS,
+      ],
+      { cwd: options.repoDir },
+    );
+  }
   await runner(["git", "checkout"], { cwd: options.repoDir });
 }
 
@@ -320,6 +327,7 @@ export type TemporaryMonorepoCloneOptions = {
   readonly branch?: string;
   readonly commandRunner?: BotCloneCommandRunner;
   readonly createCommandRunner?: (tempDir: string) => BotCloneCommandRunner;
+  readonly includeSandbox?: boolean;
   readonly onBeforeClone?: (context: {
     readonly tempDir: string;
     readonly repoDir: string;
@@ -334,7 +342,7 @@ export type TemporaryMonorepoCloneContext = {
 
 /**
  * Allocate an isolated temporary directory under `rootDir` (default `/tmp`),
- * perform a shallow blobless sparse-clone excluding `sandbox/`, run `callback`,
+ * perform a shallow blobless clone (without `sandbox/` by default), run `callback`,
  * and guarantee recursive removal of `tempDir` in `finally`.
  */
 export async function withTemporaryMonorepoClone<T>(
@@ -357,6 +365,9 @@ export async function withTemporaryMonorepoClone<T>(
     await cloneMonorepoForAutomation({
       ...(options.repoUrl === undefined ? {} : { repoUrl: options.repoUrl }),
       ...(options.branch === undefined ? {} : { branch: options.branch }),
+      ...(options.includeSandbox === undefined
+        ? {}
+        : { includeSandbox: options.includeSandbox }),
       repoDir,
       cwd: tempDir,
       commandRunner,
