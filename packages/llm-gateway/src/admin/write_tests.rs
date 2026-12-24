@@ -5,15 +5,15 @@ use axum::body::Body;
 use serde_json::Value;
 use tower::ServiceExt;
 
-type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
+pub(super) type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 
-struct Admin {
+pub(super) struct Admin {
     app: Router,
-    store: Arc<MemoryStore>,
+    pub(super) store: Arc<MemoryStore>,
 }
 
 impl Admin {
-    fn new() -> TestResult<Self> {
+    pub(super) fn new() -> TestResult<Self> {
         let store = Arc::new(MemoryStore::new());
         let state = AdminState::new(
             Arc::new(test_admin_config()),
@@ -27,7 +27,22 @@ impl Admin {
         })
     }
 
-    async fn send(&self, method: &str, path: &str, body: Value) -> TestResult<(u16, Value)> {
+    pub(super) async fn send(
+        &self,
+        method: &str,
+        path: &str,
+        body: Value,
+    ) -> TestResult<(u16, Value)> {
+        let (status, _, body) = self.exchange(method, path, body).await?;
+        Ok((status, body))
+    }
+
+    pub(super) async fn exchange(
+        &self,
+        method: &str,
+        path: &str,
+        body: Value,
+    ) -> TestResult<(u16, http::HeaderMap, Value)> {
         let request = axum::http::Request::builder()
             .method(method)
             .uri(format!("/admin/v1{path}"))
@@ -40,9 +55,11 @@ impl Admin {
             })?;
         let response = self.app.clone().oneshot(request).await?;
         let status = response.status().as_u16();
+        let headers = response.headers().clone();
         let bytes = axum::body::to_bytes(response.into_body(), 1 << 20).await?;
         Ok((
             status,
+            headers,
             serde_json::from_slice(&bytes).unwrap_or(Value::Null),
         ))
     }

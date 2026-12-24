@@ -1,7 +1,7 @@
 //! Migration 0011: key rotation and deletion, and the audit log.
 
-use super::shared_limits::IsolatedSchema;
 use super::*;
+use crate::anthropic_batch::test_store::IsolatedSchema;
 use crate::types::admin::{
     ACTOR, AdminStore, AuditEntry, AuditQuery, BudgetOwner, VirtualKeyPatch,
 };

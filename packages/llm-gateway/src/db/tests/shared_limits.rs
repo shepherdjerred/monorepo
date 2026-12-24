@@ -2,52 +2,12 @@
 
 use super::*;
 use crate::anthropic_batch::ledger::{BatchLedger, BatchReservation, BatchReservationItem};
+use crate::anthropic_batch::test_store::IsolatedSchema;
 use crate::types::limits::{LimitStore, RateOutcome};
 use crate::types::{CallerContext, RejectionReason};
 use chrono::Duration;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
-
-/// Shared budgets apply to every key, so each test migrates a schema of its own.
-pub(super) struct IsolatedSchema {
-    name: String,
-    url: String,
-    admin: PostgresStore,
-}
-
-impl IsolatedSchema {
-    pub(super) async fn create() -> Result<Self, Box<dyn std::error::Error>> {
-        let admin = crate::anthropic_batch::test_store::postgres_batch_test_store().await?;
-        let name = format!("limits_{}", Uuid::new_v4().simple());
-        sqlx::raw_sql(&format!("CREATE SCHEMA {name}"))
-            .execute(admin.pool())
-            .await?;
-        let mut url = reqwest::Url::parse(&std::env::var("LLM_GATEWAY_BATCH_TEST_DATABASE_URL")?)?;
-        url.query_pairs_mut()
-            .append_pair("options[search_path]", &name);
-        Ok(Self {
-            name,
-            url: url.into(),
-            admin,
-        })
-    }
-
-    pub(super) async fn replica(&self) -> Result<PostgresStore, GatewayError> {
-        PostgresStore::connect_and_migrate(&self.url).await
-    }
-
-    /// Connections to the schema without this release's migrations.
-    pub(super) async fn pool(&self) -> Result<PgPool, sqlx::Error> {
-        PgPool::connect(&self.url).await
-    }
-
-    pub(super) async fn drop(self) -> Result<(), sqlx::Error> {
-        sqlx::raw_sql(&format!("DROP SCHEMA {} CASCADE", self.name))
-            .execute(self.admin.pool())
-            .await?;
-        Ok(())
-    }
-}
 
 async fn create_key(
     store: &PostgresStore,
@@ -216,13 +176,10 @@ async fn postgres_requests_do_not_wait_for_an_open_reservation() -> TestResult {
     let other = create_key(&store, Some(1_000), None, None).await?;
 
     // Whoever holds the budget keeps the reservation open, as a very large batch would.
-    let mut budget = schema.admin.pool().begin().await?;
-    sqlx::raw_sql(&format!(
-        "SELECT id FROM {}.shared_budgets FOR UPDATE",
-        schema.name
-    ))
-    .execute(&mut *budget)
-    .await?;
+    let mut budget = schema.pool().await?.begin().await?;
+    sqlx::raw_sql("SELECT id FROM shared_budgets FOR UPDATE")
+        .execute(&mut *budget)
+        .await?;
     let ledger = BatchLedger::new(store.pool().clone());
     let caller = CallerContext {
         virtual_key_id: Some(key.id),

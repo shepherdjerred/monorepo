@@ -2,6 +2,7 @@
 //! `/spend`, and `/spend/daily`.
 
 use crate::admin::AdminState;
+use crate::admin::reports::{ReportParams, grouped_spend};
 use crate::reverse_proxy::error_response;
 use crate::trace_import::{TraceImportRequest, TraceImportResponse, prepare_import};
 use crate::types::GatewayError;
@@ -9,22 +10,8 @@ use axum::Json;
 use axum::extract::{Query, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
-use chrono::{DateTime, Duration, Utc};
-use serde::Deserialize;
+use chrono::{Duration, Utc};
 use std::sync::Arc;
-
-#[derive(Debug, Clone, Deserialize)]
-pub struct SpendQueryParams {
-    pub since: Option<DateTime<Utc>>,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-pub struct DailySpendQueryParams {
-    /// Inclusive RFC 3339 start; defaults to 30 days before `until`.
-    pub since: Option<DateTime<Utc>>,
-    /// Exclusive RFC 3339 end; defaults to now.
-    pub until: Option<DateTime<Utc>>,
-}
 
 /// Default lookback for `GET /admin/v1/spend/daily`.
 const DAILY_SPEND_DEFAULT_DAYS: i64 = 30;
@@ -33,8 +20,11 @@ pub(crate) const TRACE_IMPORT_BODY_LIMIT_BYTES: usize = 8 * 1024 * 1024;
 
 pub(crate) async fn summarize_spend(
     State(state): State<Arc<AdminState>>,
-    Query(params): Query<SpendQueryParams>,
+    Query(params): Query<ReportParams>,
 ) -> Response {
+    if let Some(group_by) = params.group_by {
+        return grouped_spend(&state, params, group_by, false).await;
+    }
     let since = params
         .since
         .unwrap_or_else(|| Utc::now() - Duration::hours(24));
@@ -46,8 +36,11 @@ pub(crate) async fn summarize_spend(
 
 pub(crate) async fn daily_spend(
     State(state): State<Arc<AdminState>>,
-    Query(params): Query<DailySpendQueryParams>,
+    Query(params): Query<ReportParams>,
 ) -> Response {
+    if let Some(group_by) = params.group_by {
+        return grouped_spend(&state, params, group_by, true).await;
+    }
     let until = params.until.unwrap_or_else(Utc::now);
     let since = params
         .since
@@ -103,6 +96,7 @@ mod tests {
         BillingMode, DailySpendRow, GatewayStore, NormalizedUsage, Provider, SpendEventDetails,
         SpendEventRecord, TraceQuery,
     };
+    use chrono::DateTime;
     use serde_json::json;
     use tokio::net::TcpListener;
     use uuid::Uuid;
