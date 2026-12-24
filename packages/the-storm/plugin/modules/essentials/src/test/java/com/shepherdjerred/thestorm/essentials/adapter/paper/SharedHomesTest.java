@@ -92,6 +92,8 @@ final class SharedHomesTest {
   @Test
   void aHomeCalledShareStillWorksAsAnOwnHome() {
     homes.set(alice.getUniqueId(), new Home(new PlaceName("share"), FARM), 5).join();
+    // Away from spawn, so the trip home is paid (leaving spawn itself is free).
+    alice.teleport(new org.bukkit.Location(alice.getWorld(), 500, 64, 500));
 
     alice.performCommand("home share");
 
@@ -172,6 +174,8 @@ final class SharedHomesTest {
     friends.befriend(alice.getUniqueId(), bob.getUniqueId());
     homes.share(alice.getUniqueId(), new PlaceName("farm"), true).join();
     alice.disconnect();
+    // Away from spawn, so the visit is paid (leaving spawn itself is free).
+    bob.teleport(new org.bukkit.Location(bob.getWorld(), 500, 64, 500));
     messages(bob);
 
     bob.performCommand("home Alice farm");

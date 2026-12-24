@@ -325,6 +325,55 @@ final class SharedTravelTest {
     assertThat(seen).anyMatch(line -> line.contains("Teleported"));
   }
 
+  @Test
+  void leavingSpawnIsFreeButGoingToSpawnStillCosts() {
+    var spawn =
+        new com.shepherdjerred.thestorm.essentials.domain.place.Position(
+            alice.getWorld().getName(), 0, 64, 0, 0, 0);
+    var spawnFlow =
+        new TeleportFlow(
+            runtime,
+            new TeleportFlow.Services(
+                payments,
+                new GuardRegistry(),
+                new AllowAllProtection(),
+                new BackRecorder(runtime, new JooqBackStore(harness.database), 5, harness.sealed),
+                harness.sealed,
+                harness.exits,
+                nowhere(),
+                spawn,
+                new com.shepherdjerred.thestorm.essentials.domain.place.Position(
+                    "unused", 0, 64, 0, 0, 0),
+                new com.shepherdjerred.thestorm.core.players.VisitPasses(),
+                new com.shepherdjerred.thestorm.core.world.TravelIntents(
+                    java.time.InstantSource.system())),
+            Duration.ofSeconds(3),
+            (player, target) -> CompletableFuture.completedFuture(player.teleport(target)));
+    spawnFlow.configureRtp(
+        player -> CompletableFuture.completedFuture(firstSeen),
+        CompletableFuture.completedFuture(null));
+    alice.teleport(new Location(alice.getWorld(), 0, 64, 0));
+
+    var status = spawnFlow.status(alice).join();
+    assertThat(status.quote(TeleportKind.HOME).cost()).isZero();
+    assertThat(status.quote(TeleportKind.TPA).cost()).isZero();
+    assertThat(status.quote(TeleportKind.BACK).cost()).isZero();
+    assertThat(status.quote(TeleportKind.WARP).cost()).isZero();
+    assertThat(status.quote(TeleportKind.SPAWN).cost()).isEqualTo(10);
+
+    spawnFlow.start(Ticket.self(alice, TeleportKind.HOME, Destination.fixed(landing(), "home")));
+    harness.until(() -> !spawnFlow.isBusy(alice.getUniqueId()));
+
+    assertThat(wallets.balanceOf(new AccountId.Player(alice.getUniqueId()))).isEqualTo(2000);
+    assertThat(alice.getLocation().getX()).isEqualTo(10.5);
+    var history = payments.history(alice.getUniqueId()).join();
+    assertThat(history.paidArrivals()).isEmpty();
+    assertThat(history.until(TeleportKind.HOME)).isAfter(harness.clock.instant());
+    // Once Alice is away from spawn, the next trip out is paid again.
+    alice.teleport(new Location(alice.getWorld(), 100.5, 64, 100.5));
+    assertThat(spawnFlow.status(alice).join().quote(TeleportKind.HOME).cost()).isEqualTo(25);
+  }
+
   private static com.shepherdjerred.thestorm.core.world.SpawnArrivals nowhere() {
     return new com.shepherdjerred.thestorm.core.world.SpawnArrivals() {
       @Override
