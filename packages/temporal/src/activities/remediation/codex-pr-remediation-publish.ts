@@ -5,7 +5,6 @@ import {
 import {
   findOpenSeasonRefreshPr,
   openSeasonRefreshPr,
-  type GitCommandRunner,
   type OpenPrInput,
   type OpenPrResult,
   type SeasonRefreshPrLocator,
@@ -15,6 +14,15 @@ import {
   ReportRemediationV1Schema,
   type ReportRemediationV1,
 } from "@shepherdjerred/ops-model/reports/report-envelope.ts";
+import {
+  applyRemediationChanges,
+  assertStagedRemediation,
+  type RemediationChange,
+} from "./checkout-changes.ts";
+import {
+  createRemediationCheckout,
+  type RemediationCommands,
+} from "./checkouts.ts";
 import {
   buildRemediationPrBody,
   remediationBranchName,
@@ -74,48 +82,56 @@ export function createRemediationActivitySignal(
   };
 }
 
-export async function publishVerifiedRemediationPr(input: {
-  slug: string;
-  prTitle: string;
-  prWhy: string;
-  prWhat: string;
-  repoDir: string;
-  tempDir: string;
-  verifiedFiles: readonly string[];
-  resolvedCount: number;
-  unresolvedCount: number;
-  verificationSummary: string;
-  extraNotes: string | undefined;
-  agentNotes: string | undefined;
-  autoMerge: boolean;
-  signal: AbortSignal;
-  commandRunner: GitCommandRunner;
-  deps: RemediationPublishDependencies;
-}): Promise<ReportRemediationV1> {
+/**
+ * Publish from a checkout in which nothing was installed or run. It receives
+ * the checked file contents and nothing else.
+ */
+export async function publishVerifiedRemediationPr(
+  input: RemediationCommands & {
+    repoUrl: string;
+    baseSha: string;
+    changes: readonly RemediationChange[];
+    slug: string;
+    prTitle: string;
+    prWhy: string;
+    prWhat: string;
+    resolvedCount: number;
+    unresolvedCount: number;
+    verificationSummary: string;
+    extraNotes: string | undefined;
+    agentNotes: string | undefined;
+    autoMerge: boolean;
+    signal: AbortSignal;
+    deps: RemediationPublishDependencies;
+  },
+): Promise<ReportRemediationV1> {
   input.signal.throwIfAborted();
-  const unifiedDiff = await unifiedDiffForFiles(
-    input.repoDir,
-    input.verifiedFiles,
-    input.commandRunner,
-  );
+  const checkout = await createRemediationCheckout({
+    ...input,
+    label: "publish",
+  });
+  const { repoDir, run } = checkout;
+  await applyRemediationChanges(repoDir, input.changes);
+  const files = input.changes.map((change) => change.path);
+  const unifiedDiff = await unifiedDiffForFiles(repoDir, files, run);
   const branch = remediationBranchName(input.slug, unifiedDiff);
   input.signal.throwIfAborted();
   const ghToken = await (input.deps.mintGitHubToken?.() ??
     createGitHubAppInstallationToken().then((res) => res.token));
   const findOpenPr =
     input.deps.findOpenPr ??
-    ((locator) => findOpenSeasonRefreshPr(locator, input.commandRunner));
+    ((locator) => findOpenSeasonRefreshPr(locator, run));
   const openPr = input.deps.openPr ?? openSeasonRefreshPr;
   const configureAutoMerge =
     input.deps.configureAutoMerge ??
     ((autoMergeInput) =>
       configureRemediationPrAutoMerge({
         ...autoMergeInput,
-        commandRunner: input.commandRunner,
+        commandRunner: run,
       }));
   input.signal.throwIfAborted();
   const existingPrUrl = await findOpenPr({
-    repoDir: input.repoDir,
+    repoDir,
     branch,
     ghToken,
     repoSlug: REPO_SLUG,
@@ -131,7 +147,7 @@ export async function publishVerifiedRemediationPr(input: {
   const body = buildRemediationPrBody({
     why: input.prWhy,
     what: input.prWhat,
-    changedFiles: input.verifiedFiles,
+    changedFiles: files,
     resolvedCount: input.resolvedCount,
     unresolvedCount: input.unresolvedCount,
     verificationSummary: input.verificationSummary,
@@ -140,21 +156,23 @@ export async function publishVerifiedRemediationPr(input: {
   });
   input.signal.throwIfAborted();
   const { commitHash, prUrl } = await openPr({
-    repoDir: input.repoDir,
-    tempDir: input.tempDir,
+    repoDir,
+    tempDir: checkout.dir,
     branch,
     title: input.prTitle,
     body,
-    files: input.verifiedFiles,
+    files,
     ghToken,
     repoSlug: REPO_SLUG,
     mainBranch: MAIN_BRANCH,
     signal: input.signal,
+    commandRunner: run,
+    beforeCommit: () => assertStagedRemediation(checkout, input.changes),
   });
   input.signal.throwIfAborted();
   const autoMergeEnabled = await configureAutoMerge({
     headSha: commitHash,
-    repoDir: input.repoDir,
+    repoDir,
     repoSlug: REPO_SLUG,
     prUrl,
     ghToken,
@@ -167,7 +185,7 @@ export async function publishVerifiedRemediationPr(input: {
     branchName: branch,
     commitSha: commitHash,
     autoMergeEnabled,
-    changedFiles: [...input.verifiedFiles],
+    changedFiles: files,
     resolvedCount: input.resolvedCount,
     unresolvedCount: input.unresolvedCount,
     summary: input.verificationSummary,

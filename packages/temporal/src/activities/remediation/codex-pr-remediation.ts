@@ -1,4 +1,7 @@
+import { mkdir } from "node:fs/promises";
+import nodePath from "node:path";
 import { Context } from "@temporalio/activity";
+import { ApplicationFailure } from "@temporalio/common";
 import { createAgentTaskSecretTokenState } from "#activities/agent/agent-task-env.ts";
 import {
   runCommand as defaultRunCommand,
@@ -26,16 +29,16 @@ import {
   ReportRemediationV1Schema,
   type ReportRemediationV1,
 } from "@shepherdjerred/ops-model/reports/report-envelope.ts";
+import { checkAgentChanges } from "./check-agent-changes.ts";
+import { RemediationRefusedError } from "./checkout-changes.ts";
+import {
+  createRemediationGitRunner,
+  type RemediationCommands,
+} from "./checkouts.ts";
 import {
   createScratchWorkspace,
-  enforceAllowedPaths,
-  formatAndFilterAllowedFiles,
-  isolatedRemediationCommandEnv,
-  listDirtyRepoPaths,
   remediationAgentEnv,
   remediationDenyReadPaths,
-  resolveRepoBaseSha,
-  revertUnverifiedFiles,
 } from "./codex-pr-remediation-git.ts";
 import {
   createRemediationActivitySignal,
@@ -116,13 +119,8 @@ export type CodexPrRemediationDependencies = RemediationPublishDependencies & {
     repoDir: string;
     cleanup: () => Promise<void>;
   }>;
-  cloneRepo?: (repoDir: string, cloneArgs: readonly string[]) => Promise<void>;
+  repoUrl?: string;
   runAgentTurn?: (input: RunCodexAgentTurnInput) => Promise<AgentTurnOutcome>;
-  formatFiles?: (input: {
-    repoDir: string;
-    changedFiles: readonly string[];
-    formatFiles: boolean;
-  }) => Promise<string[]>;
   commandRunner?: GitCommandRunner;
   env?: Readonly<Record<string, string | undefined>>;
   signal?: AbortSignal;
@@ -154,6 +152,10 @@ export async function runRemediationCodexTurn(input: {
     undefined,
     input.sourceEnv,
   );
+  // The rest of the scratch space is closed to the agent, so its temporary
+  // files go to an ignored directory of its own checkout.
+  const agentTmp = nodePath.join(input.repoDir, "node_modules/.tmp");
+  await mkdir(agentTmp, { recursive: true });
   let seenEvents = 0;
   const beforeEvent = createAgentSecretRefreshHandler(secretState.refresh);
   const onEvent = createTemporalAgentEventHandler({
@@ -174,7 +176,7 @@ export async function runRemediationCodexTurn(input: {
       turnBudgetKind: "tool-steps",
       cwd: input.repoDir,
       auth,
-      env: remediationAgentEnv(input.sourceEnv),
+      env: { ...remediationAgentEnv(input.sourceEnv), TMPDIR: agentTmp },
       signal: input.signal,
       sandboxPolicy: {
         sandboxMode: "workspace-write",
@@ -199,64 +201,33 @@ export async function runRemediationCodexTurn(input: {
   }
 }
 
-async function verifyAndIsolateRepoChanges<TExtra>(input: {
-  repoDir: string;
-  baseSha: string | undefined;
-  spec: RunCodexPrRemediationInput<TExtra>;
-  deps: CodexPrRemediationDependencies;
-  sourceEnv: Readonly<Record<string, string | undefined>>;
-  signal: AbortSignal;
-  commandRunner: GitCommandRunner;
-}): Promise<{
-  verification: CodexPrVerificationResult<TExtra>;
-  finalVerifiedFiles: string[];
-}> {
-  input.signal.throwIfAborted();
-  const { allowedFiles } = await enforceAllowedPaths({
-    repoDir: input.repoDir,
-    ...(input.baseSha === undefined ? {} : { baseSha: input.baseSha }),
-    isAllowedPath: input.spec.isAllowedPath,
-    commandRunner: input.commandRunner,
-  });
-  const formatStep =
-    input.deps.formatFiles ??
-    ((fmtInput) =>
-      formatAndFilterAllowedFiles({
-        ...fmtInput,
-        commandRunner: input.commandRunner,
-        sourceEnv: input.sourceEnv,
-      }));
-  const formattedFiles = await formatStep({
-    repoDir: input.repoDir,
-    changedFiles: allowedFiles,
-    formatFiles: input.spec.formatFiles ?? true,
-  });
-  input.signal.throwIfAborted();
-  const verification = await input.spec.verifyAndFilter(
-    input.repoDir,
-    formattedFiles,
-    { signal: input.signal, commandRunner: input.commandRunner },
+async function cloneAgentCheckout(
+  commands: RemediationCommands,
+  input: {
+    repoUrl: string;
+    repoDir: string;
+    cloneArgs: readonly string[] | undefined;
+  },
+): Promise<GitCommandRunner> {
+  const run = await createRemediationGitRunner(commands.tempDir, commands);
+  const cloneArgs = input.cloneArgs ?? DEFAULT_CLONE_ARGS;
+  await run(
+    ["git", "clone", ...cloneArgs, "--", input.repoUrl, input.repoDir],
+    { cwd: commands.tempDir, redactOutput: true, operation: "repo-clone" },
   );
-  input.signal.throwIfAborted();
-  const verifiedAllowed = verification.verifiedFiles.filter((path) =>
-    input.spec.isAllowedPath(path),
-  );
-  await revertUnverifiedFiles({
-    repoDir: input.repoDir,
-    candidateFiles: formattedFiles,
-    verifiedFiles: verifiedAllowed,
-    ...(input.baseSha === undefined ? {} : { baseSha: input.baseSha }),
-    commandRunner: input.commandRunner,
-  });
-  const survivingDirty = new Set(
-    await listDirtyRepoPaths(input.repoDir, input.commandRunner),
-  );
-  return {
-    verification,
-    finalVerifiedFiles: verifiedAllowed
-      .filter((path) => survivingDirty.has(path))
-      .sort((left, right) => left.localeCompare(right)),
-  };
+  return run;
+}
+
+/** A refused proposal is final: the same agent turn is not paid for again. */
+function activityFailure(error: unknown, failureTypePrefix: string): unknown {
+  return error instanceof RemediationRefusedError
+    ? ApplicationFailure.create({
+        message: error.message,
+        cause: error,
+        nonRetryable: true,
+        type: `${failureTypePrefix}Refused`,
+      })
+    : error;
 }
 
 export async function runCodexPrRemediationWithExtra<TExtra = undefined>(
@@ -291,39 +262,31 @@ export async function runCodexPrRemediationWithExtra<TExtra = undefined>(
   const workspace = await createWorkspace(input.slug);
   const sourceEnv = deps.env ?? Bun.env;
   const baseCommandRunner = deps.commandRunner ?? defaultRunCommand;
-  const commandRunner: GitCommandRunner = (command, options) => {
-    signal.throwIfAborted();
-    return baseCommandRunner(command, { ...options, signal });
+  const repoUrl = deps.repoUrl ?? REPO_URL;
+  const commands = {
+    tempDir: workspace.tempDir,
+    sourceEnv,
+    commandRunner: ((command, options) => {
+      signal.throwIfAborted();
+      return baseCommandRunner(command, { ...options, signal });
+    }) satisfies GitCommandRunner,
   };
 
   try {
     signal.throwIfAborted();
-    const cloneRepo =
-      deps.cloneRepo ??
-      (async (repoDir, cloneArgs) => {
-        await commandRunner(
-          ["git", "clone", ...cloneArgs, "--", REPO_URL, repoDir],
-          {
-            cwd: workspace.tempDir,
-            env: isolatedRemediationCommandEnv(
-              { GIT_TERMINAL_PROMPT: "0" },
-              sourceEnv,
-            ),
-            redactOutput: true,
-            operation: "repo-clone",
-          },
-        );
-      });
-    await cloneRepo(
-      workspace.repoDir,
-      input.cloneArgs ?? [...DEFAULT_CLONE_ARGS],
-    );
+    const commandRunner = await cloneAgentCheckout(commands, {
+      repoUrl,
+      repoDir: workspace.repoDir,
+      cloneArgs: input.cloneArgs,
+    });
 
     if (input.prepareRepo !== undefined) {
       signal.throwIfAborted();
       await input.prepareRepo(workspace.repoDir, { signal, commandRunner });
     }
-    const baseSha = await resolveRepoBaseSha(workspace.repoDir, commandRunner);
+    const baseSha = await commandRunner(["git", "rev-parse", "HEAD"], {
+      cwd: workspace.repoDir,
+    });
     const prompt =
       typeof input.prompt === "function"
         ? await input.prompt(workspace.repoDir)
@@ -340,18 +303,17 @@ export async function runCodexPrRemediationWithExtra<TExtra = undefined>(
       sourceEnv,
     });
 
-    const { verification, finalVerifiedFiles } =
-      await verifyAndIsolateRepoChanges({
-        repoDir: workspace.repoDir,
-        baseSha,
-        spec: input,
-        deps,
-        sourceEnv,
-        signal,
-        commandRunner,
-      });
+    // From here on nothing runs in the agent's checkout.
+    const { verification, changes } = await checkAgentChanges({
+      ...commands,
+      agentRepoDir: workspace.repoDir,
+      repoUrl,
+      baseSha,
+      spec: input,
+      signal,
+    });
 
-    if (finalVerifiedFiles.length === 0) {
+    if (changes.length === 0) {
       return {
         remediation: ReportRemediationV1Schema.parse({
           outcome: "no-changes",
@@ -365,13 +327,14 @@ export async function runCodexPrRemediationWithExtra<TExtra = undefined>(
     }
 
     const remediation = await publishVerifiedRemediationPr({
+      ...commands,
+      repoUrl,
+      baseSha,
+      changes,
       slug: input.slug,
       prTitle: input.prTitle,
       prWhy: input.prWhy,
       prWhat: input.prWhat,
-      repoDir: workspace.repoDir,
-      tempDir: workspace.tempDir,
-      verifiedFiles: finalVerifiedFiles,
       resolvedCount: verification.resolvedCount,
       unresolvedCount: verification.unresolvedCount,
       verificationSummary: verification.verificationSummary,
@@ -379,10 +342,11 @@ export async function runCodexPrRemediationWithExtra<TExtra = undefined>(
       agentNotes: agentOutcome.finalText,
       autoMerge: verification.autoMerge ?? input.autoMerge,
       signal,
-      commandRunner,
       deps,
     });
     return { remediation, extra: verification.extra };
+  } catch (error: unknown) {
+    throw activityFailure(error, input.failureTypePrefix);
   } finally {
     dispose();
     clearInterval(heartbeat);

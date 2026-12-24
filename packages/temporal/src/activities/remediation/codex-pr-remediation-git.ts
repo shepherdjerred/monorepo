@@ -1,7 +1,6 @@
 import { chmod, chown, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import nodePath from "node:path";
-import { rootInstallWithoutHooks } from "#activities/bot-clone.ts";
 import {
   discardFormattingOnlyChanges,
   generatedTextPaths,
@@ -42,6 +41,24 @@ const ALLOWED_REMEDIATION_RUNTIME_ENV_KEYS = new Set([
   "XDG_CACHE_HOME",
 ]);
 
+/** What Git and the GitHub CLI need to reach the remote and name the author. */
+const GIT_ENV_KEYS = new Set([
+  "GIT_AUTHOR_EMAIL",
+  "GIT_AUTHOR_NAME",
+  "GIT_COMMITTER_EMAIL",
+  "GIT_COMMITTER_NAME",
+  "HTTPS_PROXY",
+  "HTTP_PROXY",
+  "LANG",
+  "LC_ALL",
+  "LC_CTYPE",
+  "NO_PROXY",
+  "PATH",
+  "SSL_CERT_DIR",
+  "SSL_CERT_FILE",
+  "TMPDIR",
+]);
+
 export function remediationAgentEnv(
   sourceEnv: Readonly<Record<string, string | undefined>> = Bun.env,
 ): Record<string, string> {
@@ -62,6 +79,9 @@ export function remediationDenyReadPaths(
 ): string[] {
   return [
     ...new Set([
+      // Other runs keep their checkouts in the scratch space.
+      "/tmp",
+      tmpdir(),
       "/run/secrets",
       "/var/run/secrets",
       "/var/lib/git-backups",
@@ -73,9 +93,11 @@ export function remediationDenyReadPaths(
   ];
 }
 
-export function isolatedRemediationCommandEnv(
-  overrides: Readonly<Record<string, string | undefined>> = {},
-  sourceEnv: Readonly<Record<string, string | undefined>> = Bun.env,
+/** Every inherited variable that is not in `allowed` is removed explicitly. */
+function isolatedEnv(
+  allowed: ReadonlySet<string>,
+  overrides: Readonly<Record<string, string | undefined>>,
+  sourceEnv: Readonly<Record<string, string | undefined>>,
 ): Record<string, string | undefined> {
   const isolated: Record<string, string | undefined> = {};
   for (const key of new Set([
@@ -84,14 +106,42 @@ export function isolatedRemediationCommandEnv(
   ])) {
     const value = key in sourceEnv ? sourceEnv[key] : Bun.env[key];
     isolated[key] =
-      typeof value === "string" && ALLOWED_REMEDIATION_RUNTIME_ENV_KEYS.has(key)
-        ? value
-        : undefined;
+      typeof value === "string" && allowed.has(key) ? value : undefined;
   }
-  for (const [key, value] of Object.entries(overrides)) {
-    isolated[key] = value;
-  }
-  return isolated;
+  return { ...isolated, ...overrides };
+}
+
+export function isolatedRemediationCommandEnv(
+  overrides: Readonly<Record<string, string | undefined>> = {},
+  sourceEnv: Readonly<Record<string, string | undefined>> = Bun.env,
+): Record<string, string | undefined> {
+  return isolatedEnv(
+    ALLOWED_REMEDIATION_RUNTIME_ENV_KEYS,
+    overrides,
+    sourceEnv,
+  );
+}
+
+/**
+ * Environment for Git and the GitHub CLI. The home directory belongs to the
+ * run, and Git reads no user or system configuration.
+ */
+export function remediationGitEnv(
+  home: string,
+  overrides: Readonly<Record<string, string | undefined>> = {},
+  sourceEnv: Readonly<Record<string, string | undefined>> = Bun.env,
+): Record<string, string | undefined> {
+  return isolatedEnv(
+    GIT_ENV_KEYS,
+    {
+      HOME: home,
+      GIT_CONFIG_GLOBAL: "/dev/null",
+      GIT_CONFIG_NOSYSTEM: "1",
+      GIT_TERMINAL_PROMPT: "0",
+      ...overrides,
+    },
+    sourceEnv,
+  );
 }
 
 export function isSafeRelativeRepoPath(path: string): boolean {
@@ -127,15 +177,6 @@ export async function createScratchWorkspace(
   };
 }
 
-export async function resolveRepoBaseSha(
-  repoDir: string,
-  commandRunner: GitCommandRunner = defaultRunCommand,
-): Promise<string | undefined> {
-  return (await Bun.file(`${repoDir}/.git/HEAD`).exists())
-    ? commandRunner(["git", "rev-parse", "HEAD"], { cwd: repoDir })
-    : undefined;
-}
-
 export async function listDirtyRepoPaths(
   repoDir: string,
   commandRunner: GitCommandRunner = defaultRunCommand,
@@ -156,136 +197,53 @@ export async function revertSingleRepoPath(
   repoDir: string,
   path: string,
   commandRunner: GitCommandRunner = defaultRunCommand,
-  baseRef?: string,
 ): Promise<void> {
   if (!isSafeRelativeRepoPath(path)) {
     return;
   }
-  const tracked =
-    baseRef === undefined
-      ? await commandRunner(["git", "ls-files", "--", path], { cwd: repoDir })
-      : await commandRunner(
-          ["git", "ls-tree", "--name-only", baseRef, "--", path],
-          {
-            cwd: repoDir,
-          },
-        );
+  const tracked = await commandRunner(["git", "ls-files", "--", path], {
+    cwd: repoDir,
+  });
   if (tracked.length > 0) {
-    const checkoutArgs =
-      baseRef === undefined
-        ? ["git", "checkout", "--", path]
-        : ["git", "checkout", baseRef, "--", path];
-    await commandRunner(checkoutArgs, { cwd: repoDir });
+    await commandRunner(["git", "checkout", "--", path], { cwd: repoDir });
     return;
   }
   await rm(nodePath.join(repoDir, path), { recursive: true, force: true });
 }
 
-export async function enforceAllowedPaths(input: {
-  repoDir: string;
-  baseSha?: string;
-  isAllowedPath: (path: string) => boolean;
-  commandRunner?: GitCommandRunner;
-}): Promise<{ allowedFiles: string[]; revertedFiles: string[] }> {
-  const commandRunner = input.commandRunner ?? defaultRunCommand;
-  const resetArgs =
-    input.baseSha === undefined
-      ? ["git", "reset"]
-      : ["git", "reset", "--mixed", input.baseSha];
-  await commandRunner(resetArgs, { cwd: input.repoDir });
-
-  const dirtyPaths = await listDirtyRepoPaths(input.repoDir, commandRunner);
-  const revertedFiles: string[] = [];
-
-  for (const path of dirtyPaths) {
-    if (!isSafeRelativeRepoPath(path) || !input.isAllowedPath(path)) {
-      await revertSingleRepoPath(
-        input.repoDir,
-        path,
-        commandRunner,
-        input.baseSha,
-      );
-      revertedFiles.push(path);
-    }
-  }
-
-  const allowedFiles = await listDirtyRepoPaths(input.repoDir, commandRunner);
-  return { allowedFiles, revertedFiles };
-}
-
-export async function revertUnverifiedFiles(input: {
-  repoDir: string;
-  candidateFiles: readonly string[];
-  verifiedFiles: readonly string[];
-  baseSha?: string;
-  commandRunner?: GitCommandRunner;
-}): Promise<string[]> {
-  const commandRunner = input.commandRunner ?? defaultRunCommand;
-  const verifiedSet = new Set(input.verifiedFiles);
-  const reverted: string[] = [];
-
-  for (const file of input.candidateFiles) {
-    if (!verifiedSet.has(file)) {
-      await revertSingleRepoPath(
-        input.repoDir,
-        file,
-        commandRunner,
-        input.baseSha,
-      );
-      reverted.push(file);
-    }
-  }
-  return reverted;
-}
-
-export async function formatAndFilterAllowedFiles(input: {
+/**
+ * Format the changed files with the formatter of a checkout that was installed
+ * before those files were written to it.
+ */
+export async function formatRemediationFiles(input: {
   repoDir: string;
   changedFiles: readonly string[];
-  formatFiles: boolean;
-  commandRunner?: GitCommandRunner;
-  sourceEnv?: Readonly<Record<string, string | undefined>>;
-  installRootForFormatter?: (repoDir: string) => Promise<void>;
-}): Promise<string[]> {
-  const commandRunner = input.commandRunner ?? defaultRunCommand;
-  const runSanitizedSubprocess = (
+  commandRunner: GitCommandRunner;
+}): Promise<void> {
+  const run = (
     command: string[],
-    options?: {
-      cwd?: string;
+    options: {
+      cwd: string;
       env?: Record<string, string | undefined>;
       trimStdout?: boolean;
     },
   ): Promise<string> =>
-    commandRunner(command, {
-      cwd: options?.cwd ?? input.repoDir,
-      env: isolatedRemediationCommandEnv(options?.env, input.sourceEnv),
-      ...(options?.trimStdout === undefined
+    input.commandRunner(command, {
+      cwd: options.cwd,
+      ...(options.env === undefined ? {} : { env: options.env }),
+      ...(options.trimStdout === undefined
         ? {}
         : { trimStdout: options.trimStdout }),
     });
-
-  if (!input.formatFiles || input.changedFiles.length === 0) {
-    return [...input.changedFiles];
-  }
-  const textPaths = generatedTextPaths(input.changedFiles);
-  if (textPaths.length === 0) {
-    return [...input.changedFiles];
-  }
-  const oxfmtBin = `${input.repoDir}/node_modules/.bin/oxfmt`;
-  if (!(await Bun.file(oxfmtBin).exists())) {
-    const installer =
-      input.installRootForFormatter ??
-      ((repoDir: string) =>
-        rootInstallWithoutHooks(repoDir, runSanitizedSubprocess));
-    await installer(input.repoDir);
-  }
   const existingTextPaths: string[] = [];
-  for (const path of textPaths) {
+  for (const path of generatedTextPaths(input.changedFiles)) {
     if (await Bun.file(`${input.repoDir}/${path}`).exists()) {
       existingTextPaths.push(path);
     }
   }
-  if (existingTextPaths.length > 0) {
-    await runSanitizedSubprocess([
+  if (existingTextPaths.length === 0) return;
+  await run(
+    [
       "bunx",
       "--no-install",
       "oxfmt",
@@ -293,15 +251,15 @@ export async function formatAndFilterAllowedFiles(input: {
       "--no-error-on-unmatched-pattern",
       "--",
       ...existingTextPaths,
-    ]);
-  }
+    ],
+    { cwd: input.repoDir },
+  );
   await discardFormattingOnlyChanges({
     repoDir: input.repoDir,
-    changedFiles: input.changedFiles,
+    changedFiles: existingTextPaths,
     component: "codex-pr-remediation",
-    runCommand: runSanitizedSubprocess,
+    runCommand: run,
   });
-  return listDirtyRepoPaths(input.repoDir, commandRunner);
 }
 
 export function remediationBranchName(
@@ -320,15 +278,28 @@ export async function unifiedDiffForFiles(
   commandRunner: GitCommandRunner = defaultRunCommand,
 ): Promise<string> {
   for (const file of files) {
-    const tracked = await commandRunner(["git", "ls-files", "--", file], {
-      cwd: repoDir,
-    });
+    const tracked = await commandRunner(
+      ["git", "--literal-pathspecs", "ls-files", "--", file],
+      { cwd: repoDir },
+    );
     if (tracked.length === 0) {
-      await commandRunner(["git", "add", "-N", "--", file], { cwd: repoDir });
+      await commandRunner(
+        ["git", "--literal-pathspecs", "add", "-N", "--", file],
+        { cwd: repoDir },
+      );
     }
   }
   return commandRunner(
-    ["git", "-c", "core.pager=cat", "diff", "--no-color", "--", ...files],
+    [
+      "git",
+      "--literal-pathspecs",
+      "-c",
+      "core.pager=cat",
+      "diff",
+      "--no-color",
+      "--",
+      ...files,
+    ],
     { cwd: repoDir },
   );
 }

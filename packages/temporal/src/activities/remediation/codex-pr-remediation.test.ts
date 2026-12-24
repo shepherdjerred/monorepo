@@ -1,3 +1,6 @@
+import { stat } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { pathToFileURL } from "node:url";
 import type { ApplicationFailure } from "@temporalio/common";
 import { describe, expect, test, vi } from "vitest";
 import type {
@@ -12,7 +15,10 @@ import {
   runCodexPrRemediation,
   type CodexPrRemediationDependencies,
 } from "./codex-pr-remediation.ts";
-import { remediationBranchName } from "./codex-pr-remediation-git.ts";
+import {
+  createScratchWorkspace,
+  remediationBranchName,
+} from "./codex-pr-remediation-git.ts";
 import { createRemediationTestGitRepo } from "./remediation-test-git.ts";
 
 function fakeAgentOutcome(
@@ -58,13 +64,7 @@ function baseLocalRepoDeps(repo: {
   return {
     isRemediationEnabled: () => Promise.resolve(true),
     env: { OPENAI_API_KEY: "dummy-openai-value" },
-    createWorkspace: () =>
-      Promise.resolve({
-        tempDir: repo.tempDir,
-        repoDir: repo.repoDir,
-        cleanup: () => Promise.resolve(),
-      }),
-    cloneRepo: () => Promise.resolve(),
+    repoUrl: pathToFileURL(repo.repoDir).href,
   };
 }
 
@@ -89,27 +89,9 @@ function linkRotSpec() {
   };
 }
 
-function stubRemediationDeps(
-  runAgentTurn: NonNullable<CodexPrRemediationDependencies["runAgentTurn"]>,
-  cleanup: () => Promise<void> = () => Promise.resolve(),
-): CodexPrRemediationDependencies {
-  return {
-    isRemediationEnabled: () => Promise.resolve(true),
-    env: { OPENAI_API_KEY: "dummy-openai-value" },
-    createWorkspace: () =>
-      Promise.resolve({
-        tempDir: "/tmp/fake-remediation",
-        repoDir: "/tmp/fake-remediation/monorepo",
-        cleanup,
-      }),
-    cloneRepo: () => Promise.resolve(),
-    runAgentTurn,
-  };
-}
-
 describe("runCodexPrRemediation", () => {
   test("skips immediately without cloning or invoking Codex when feature flag is false", async () => {
-    const cloneRepo = vi.fn();
+    const createWorkspace = vi.fn();
     const runAgentTurn = vi.fn();
 
     const result = await runCodexPrRemediation(
@@ -133,7 +115,7 @@ describe("runCodexPrRemediation", () => {
       },
       {
         isRemediationEnabled: () => Promise.resolve(false),
-        cloneRepo,
+        createWorkspace,
         runAgentTurn,
       },
     );
@@ -143,7 +125,7 @@ describe("runCodexPrRemediation", () => {
       changedFiles: [],
       summary: REMEDIATION_DISABLED_SUMMARY,
     });
-    expect(cloneRepo).not.toHaveBeenCalled();
+    expect(createWorkspace).not.toHaveBeenCalled();
     expect(runAgentTurn).not.toHaveBeenCalled();
   });
 
@@ -182,18 +164,17 @@ describe("runCodexPrRemediation", () => {
           },
         },
         {
-          isRemediationEnabled: () => Promise.resolve(true),
-          env: { OPENAI_API_KEY: "dummy-openai-value" },
-          createWorkspace: () =>
-            Promise.resolve({
-              tempDir: repo.tempDir,
-              repoDir: repo.repoDir,
+          ...baseLocalRepoDeps(repo),
+          createWorkspace: async (slug) => {
+            const workspace = await createScratchWorkspace(slug);
+            return {
+              ...workspace,
               cleanup: () => {
                 cleanedUp = true;
-                return Promise.resolve();
+                return workspace.cleanup();
               },
-            }),
-          cloneRepo: () => Promise.resolve(),
+            };
+          },
           runAgentTurn: async (turn) => {
             capturedTurn = turn;
             await Bun.write(
@@ -208,7 +189,7 @@ describe("runCodexPrRemediation", () => {
           mintGitHubToken: () => Promise.resolve("dummy-github"),
           findOpenPr: () => Promise.resolve(undefined),
           openPr: async (prInput) => {
-            expect(await Bun.file(`${repo.repoDir}/OTHER.md`).text()).toBe(
+            expect(await Bun.file(`${prInput.repoDir}/OTHER.md`).text()).toBe(
               "# Other\nOriginal\n",
             );
             capturedOpenPrBody = prInput.body;
@@ -231,6 +212,8 @@ describe("runCodexPrRemediation", () => {
       });
       expect(capturedTurn?.scopedPermissions).toEqual({
         denyReadPaths: expect.arrayContaining([
+          "/tmp",
+          tmpdir(),
           "/run/secrets",
           "/var/run/secrets",
           "/var/lib/git-backups",
@@ -239,6 +222,9 @@ describe("runCodexPrRemediation", () => {
         ]),
         unixSockets: [],
       });
+      expect(capturedTurn?.env?.["TMPDIR"]).toBe(
+        `${String(capturedTurn?.cwd)}/node_modules/.tmp`,
+      );
       expect(cleanedUp).toBe(true);
       expect(capturedFiles).toEqual(["README.md"]);
       expect(capturedOpenPrBody).toContain("## Why");
@@ -422,12 +408,18 @@ describe("runCodexPrRemediation cancellation and failure cases", () => {
   });
 
   test("converts generationStarted AgentTurnExecutionError into non-retryable ApplicationFailure and cleans up", async () => {
-    let cleanedUp = false;
-    await expect(
-      runCodexPrRemediation(
-        linkRotSpec(),
-        stubRemediationDeps(
-          () =>
+    const repo = await createLocalGitRepo();
+    let workspaceDir = "";
+    try {
+      await expect(
+        runCodexPrRemediation(linkRotSpec(), {
+          ...baseLocalRepoDeps(repo),
+          createWorkspace: async (slug) => {
+            const workspace = await createScratchWorkspace(slug);
+            workspaceDir = workspace.tempDir;
+            return workspace;
+          },
+          runAgentTurn: () =>
             Promise.reject(
               new AgentTurnExecutionError("quota exceeded", {
                 provider: "codex",
@@ -436,17 +428,18 @@ describe("runCodexPrRemediation cancellation and failure cases", () => {
                 authOrQuotaFailure: true,
               }),
             ),
-          () => {
-            cleanedUp = true;
-            return Promise.resolve();
-          },
-        ),
-      ),
-    ).rejects.toMatchObject({
-      nonRetryable: true,
-      type: "LinkRotRemediationPossiblyAppliedFailure",
-    } satisfies Partial<ApplicationFailure>);
-    expect(cleanedUp).toBe(true);
+        }),
+      ).rejects.toMatchObject({
+        nonRetryable: true,
+        type: "LinkRotRemediationPossiblyAppliedFailure",
+      } satisfies Partial<ApplicationFailure>);
+      expect(workspaceDir).not.toBe("");
+      await expect(stat(workspaceDir)).rejects.toMatchObject({
+        code: "ENOENT",
+      });
+    } finally {
+      await repo.cleanup();
+    }
   });
 
   test("records provider budget deferral metric before throwing ProviderBudgetDeferred", async () => {
@@ -455,19 +448,23 @@ describe("runCodexPrRemediation cancellation and failure cases", () => {
       "project_spend_limit_exceeded",
     );
 
-    await expect(
-      runCodexPrRemediation(
-        linkRotSpec(),
-        stubRemediationDeps(() =>
-          Promise.reject(
-            new ProviderBudgetExceeded("project_spend_limit_exceeded"),
-          ),
-        ),
-      ),
-    ).rejects.toMatchObject({
-      nonRetryable: true,
-      type: "ProviderBudgetDeferred",
-    } satisfies Partial<ApplicationFailure>);
+    const repo = await createLocalGitRepo();
+    try {
+      await expect(
+        runCodexPrRemediation(linkRotSpec(), {
+          ...baseLocalRepoDeps(repo),
+          runAgentTurn: () =>
+            Promise.reject(
+              new ProviderBudgetExceeded("project_spend_limit_exceeded"),
+            ),
+        }),
+      ).rejects.toMatchObject({
+        nonRetryable: true,
+        type: "ProviderBudgetDeferred",
+      } satisfies Partial<ApplicationFailure>);
+    } finally {
+      await repo.cleanup();
+    }
 
     const after = await readAiProviderBudgetDeferredCount(
       "link-rot-remediation",

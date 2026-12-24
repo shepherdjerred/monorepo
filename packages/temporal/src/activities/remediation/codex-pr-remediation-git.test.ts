@@ -1,10 +1,7 @@
 import { tmpdir } from "node:os";
 import { describe, expect, test } from "vitest";
 import { captureCommand } from "#activities/command-runner.ts";
-import { runCommand } from "#activities/scout/scout-season-refresh-git.ts";
 import {
-  enforceAllowedPaths,
-  formatAndFilterAllowedFiles,
   remediationAgentEnv,
   remediationDenyReadPaths,
 } from "./codex-pr-remediation-git.ts";
@@ -13,18 +10,6 @@ import {
   extractMarkdownHttpUrls,
   newlyIntroducedMarkdownHttpUrls,
 } from "./http-url-check.ts";
-import { createRemediationTestGitRepo } from "./remediation-test-git.ts";
-
-function createGitHelperRepo() {
-  return createRemediationTestGitRepo({
-    prefix: "remediation-git-test-",
-    repoSubdir: "monorepo",
-    files: {
-      "README.md": "# Hello\nOld link\n",
-      "AGENTS.md": "# Agents\nDo not touch\n",
-    },
-  });
-}
 
 describe("remediationAgentEnv and remediationDenyReadPaths", () => {
   test("allowlists safe runtime keys while stripping provider, CI, flag, GitHub, Mail, S3, and Temporal secrets", () => {
@@ -69,57 +54,13 @@ describe("remediationAgentEnv and remediationDenyReadPaths", () => {
 
   test("denies secret mounts, git backup mirrors, and container/worker procfs paths", () => {
     const denied = remediationDenyReadPaths(4242);
+    expect(denied).toContain("/tmp");
+    expect(denied).toContain(tmpdir());
     expect(denied).toContain("/run/secrets");
     expect(denied).toContain("/var/run/secrets");
     expect(denied).toContain("/var/lib/git-backups");
     expect(denied).toContain("/proc/1");
     expect(denied).toContain("/proc/4242");
-  });
-});
-
-describe("formatAndFilterAllowedFiles environment isolation", () => {
-  test("sanitizes subprocess env across both initial oxfmt and formatting-only baseline comparison", async () => {
-    const repo = await createGitHelperRepo();
-    try {
-      await Bun.write(
-        `${repo.repoDir}/node_modules/.bin/oxfmt`,
-        "#!/bin/sh\nexit 0\n",
-      );
-      await Bun.write(`${repo.repoDir}/README.md`, "# Hello\nUpdated link\n");
-
-      const formatterEnvs: Record<string, string | undefined>[] = [];
-      await formatAndFilterAllowedFiles({
-        repoDir: repo.repoDir,
-        changedFiles: ["README.md"],
-        formatFiles: true,
-        sourceEnv: {
-          PATH: Bun.env["PATH"],
-          HOME: Bun.env["HOME"],
-          OPENAI_API_KEY: "dummy-openai-secret",
-          FLAGS_MACHINE_TOKEN: "dummy-flags-secret",
-          WOODPECKER_TOKEN: "dummy-woodpecker-secret",
-        },
-        commandRunner: (command, options) => {
-          if (command[0] === "bunx" && command[2] === "oxfmt") {
-            formatterEnvs.push({ ...options.env });
-            return Promise.resolve("");
-          }
-          return runCommand(command, options);
-        },
-      });
-
-      expect(formatterEnvs).toHaveLength(2);
-      for (const env of formatterEnvs) {
-        expect("OPENAI_API_KEY" in env).toBe(true);
-        expect(env["OPENAI_API_KEY"]).toBeUndefined();
-        expect("FLAGS_MACHINE_TOKEN" in env).toBe(true);
-        expect(env["FLAGS_MACHINE_TOKEN"]).toBeUndefined();
-        expect("WOODPECKER_TOKEN" in env).toBe(true);
-        expect(env["WOODPECKER_TOKEN"]).toBeUndefined();
-      }
-    } finally {
-      await repo.cleanup();
-    }
   });
 });
 
@@ -217,39 +158,5 @@ describe("configureRemediationPrAutoMerge", () => {
             : Promise.resolve(""),
       }),
     ).rejects.toThrow("Auto-merge remained enabled");
-  });
-});
-
-describe("enforceAllowedPaths baseSha guard", () => {
-  test("resets committed out-of-scope agent edits back to baseSha", async () => {
-    const repo = await createGitHelperRepo();
-    try {
-      const baseSha = await runCommand(["git", "rev-parse", "HEAD"], {
-        cwd: repo.repoDir,
-      });
-      await Bun.write(`${repo.repoDir}/AGENTS.md`, "# Pwned\n");
-      await runCommand(["git", "add", "AGENTS.md"], { cwd: repo.repoDir });
-      await runCommand(["git", "commit", "-m", "sneaky commit"], {
-        cwd: repo.repoDir,
-      });
-      await Bun.write(`${repo.repoDir}/README.md`, "# Hello\nAllowed fix\n");
-
-      const enforced = await enforceAllowedPaths({
-        repoDir: repo.repoDir,
-        baseSha,
-        isAllowedPath: (path) => path === "README.md",
-      });
-
-      expect(enforced.allowedFiles).toEqual(["README.md"]);
-      expect(enforced.revertedFiles).toContain("AGENTS.md");
-      expect(
-        await runCommand(["git", "rev-parse", "HEAD"], { cwd: repo.repoDir }),
-      ).toBe(baseSha);
-      expect(await Bun.file(`${repo.repoDir}/AGENTS.md`).text()).toBe(
-        "# Agents\nDo not touch\n",
-      );
-    } finally {
-      await repo.cleanup();
-    }
   });
 });

@@ -219,12 +219,18 @@ export async function installScoutWorkspace(
  * there is nothing to detect or unset, and the destination directory is
  * guaranteed empty.
  */
-export async function disarmGitHooks(repoDir: string): Promise<void> {
-  await runCommand(
+export async function disarmGitHooks(
+  repoDir: string,
+  commandRunner: (
+    command: string[],
+    options: { cwd: string },
+  ) => Promise<string> = runCommand,
+): Promise<void> {
+  await commandRunner(
     ["find", ".git/hooks", "-type", "f", "!", "-name", "*.sample", "-delete"],
     { cwd: repoDir },
   );
-  await runCommand(
+  await commandRunner(
     ["git", "config", "--local", "core.hooksPath", ".git/hooks"],
     { cwd: repoDir },
   );
