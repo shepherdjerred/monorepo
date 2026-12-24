@@ -37,12 +37,16 @@ const create = proxyActivities<ImageRefreshJobActivities>({
   retry: { maximumAttempts: 1 },
 });
 
-function sourceSuperseded(error: unknown): boolean {
+function refusedAs(error: unknown, code: string): boolean {
   return (
     error instanceof ActivityFailure &&
     error.cause instanceof ApplicationFailure &&
-    error.cause.type === "DeliveryApi:SOURCE_SUPERSEDED"
+    error.cause.type === `DeliveryApi:${code}`
   );
+}
+
+function sourceSuperseded(error: unknown): boolean {
+  return refusedAs(error, "SOURCE_SUPERSEDED");
 }
 
 type Receipt = Awaited<
@@ -170,6 +174,36 @@ async function bindJob(
   }
 }
 
+/** Four hours at ten-minute intervals, matching the wait for a source. */
+const PAUSED_INTENT_RETRIES = 24;
+
+/**
+ * Delivery refuses an intent with `PAUSED` while its running image policy
+ * differs from the selected source, which any merge that changes the policy
+ * causes until Delivery itself redeploys. A full refresh takes over an hour, so
+ * that is routine. The refusal happens before anything is stored and the
+ * request ID makes the call idempotent, so wait and repeat it unchanged.
+ */
+async function createIntent(
+  request: Parameters<
+    ImageRefreshDeliveryActivities["createImageRefreshIntent"]
+  >[0],
+  { record, canceled }: RunControl,
+): Promise<Intent> {
+  for (let retries = 0; ; retries++) {
+    try {
+      return await delivery.createImageRefreshIntent(request);
+    } catch (error) {
+      if (!refusedAs(error, "PAUSED") || retries >= PAUSED_INTENT_RETRIES)
+        throw error;
+    }
+    record("Waiting for Delivery to accept the selected image refresh source");
+    await sleep("10 minutes");
+    if (canceled())
+      throw new CancelledFailure("Image refresh canceled before its intent");
+  }
+}
+
 async function newJob(
   id: string,
   source: NonNullable<
@@ -179,11 +213,10 @@ async function newJob(
 ): Promise<Receipt> {
   let intent: Intent;
   try {
-    intent = await delivery.createImageRefreshIntent({
-      requestId: id,
-      serviceId,
-      ...source,
-    });
+    intent = await createIntent(
+      { requestId: id, serviceId, ...source },
+      { record, canceled, serviceId },
+    );
   } catch (error) {
     if (!sourceSuperseded(error)) throw error;
     return await restartAfterSupersession(

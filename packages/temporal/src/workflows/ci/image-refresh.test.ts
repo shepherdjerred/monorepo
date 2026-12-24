@@ -494,6 +494,64 @@ test.each(["create", "bind"] as const)(
   60_000,
 );
 
+test.each([
+  { refusals: 2, outcome: "succeeded" },
+  { refusals: Number.POSITIVE_INFINITY, outcome: "failed" },
+])(
+  "a paused intent is retried unchanged and $outcome after $refusals refusals",
+  async ({ refusals, outcome }) => {
+    const env = await TestWorkflowEnvironment.createTimeSkipping();
+    const ids: string[] = [];
+    let jobs = 0;
+    const workflowWorker = await workflowWorkerFor(env);
+    const repoWorker = await sourceWorkerFor(
+      env,
+      fixtureSource.sourceRevision,
+      fixtureSource.sourceCiUrl,
+    );
+    const deliveryWorker = await activityWorkerFor(env, TASK_QUEUES.DELIVERY, {
+      ...defaultDelivery,
+      createImageRefreshIntent: (input: { requestId: string }) => {
+        ids.push(input.requestId);
+        if (ids.length <= refusals)
+          throw ApplicationFailure.nonRetryable(
+            "Running image policy differs from reviewed source",
+            "DeliveryApi:PAUSED",
+          );
+        return { id: input.requestId, state: "requested", jobUid: null };
+      },
+      createImageRefreshJob: (id: string) => {
+        jobs++;
+        return defaultDelivery.createImageRefreshJob(id);
+      },
+      settleImageRefreshIntent: () => ({ state: "succeeded" }),
+    });
+    const repoRun = repoWorker.run();
+    const deliveryRun = deliveryWorker.run();
+    try {
+      const run = workflowWorker.runUntil(
+        env.client.workflow.execute("runImageRefreshServiceWorkflow", {
+          args: ["svc"],
+          workflowId: `image-refresh-paused-${crypto.randomUUID()}`,
+          taskQueue: TASK_QUEUES.WORKFLOWS,
+        }),
+      );
+      await (outcome === "succeeded"
+        ? expect(run).resolves.toBe("succeeded")
+        : expect(run).rejects.toThrow());
+      expect(new Set(ids).size).toBe(1);
+      expect(ids).toHaveLength(outcome === "succeeded" ? 3 : 25);
+      expect(jobs).toBe(outcome === "succeeded" ? 1 : 0);
+    } finally {
+      repoWorker.shutdown();
+      deliveryWorker.shutdown();
+      await Promise.all([repoRun, deliveryRun]);
+      await env.teardown();
+    }
+  },
+  60_000,
+);
+
 test("a failed Job is settled before the workflow reports failure", async () => {
   const env = await TestWorkflowEnvironment.createTimeSkipping();
   let settlements = 0;
