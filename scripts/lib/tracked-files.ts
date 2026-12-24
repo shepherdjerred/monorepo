@@ -17,3 +17,9 @@ export async function trackedExistingFiles(
   );
   return checks.filter(({ exists }) => exists).map(({ path }) => path);
 }
+
+/** The first line of a file, read from its first 256 bytes. */
+export async function readFirstLine(path: string): Promise<string> {
+  const head = await Bun.file(path).slice(0, 256).text();
+  return head.split("\n")[0] ?? "";
+}

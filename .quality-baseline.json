@@ -49,11 +49,6 @@
   "swift-suppressions": {},
   "csharp-suppressions": {},
   "python-suppressions": {
-    "packages/dotfiles/private_dot_hermes/bin/executable_cal": 1,
-    "packages/dotfiles/private_dot_hermes/bin/executable_contacts": 1,
-    "packages/dotfiles/private_dot_hermes/bin/executable_facet": 1,
-    "packages/dotfiles/private_dot_hermes/bin/executable_mail": 1,
-    "packages/dotfiles/private_dot_hermes/bin/executable_msgs": 1,
     "packages/the-storm/server/maintenance/files.py": 1
   },
   "go-suppressions": {

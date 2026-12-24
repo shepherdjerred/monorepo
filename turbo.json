@@ -439,6 +439,8 @@
       "inputs": [
         "scripts/checks/language-coverage/**",
         "scripts/tools/quality-ratchet-files.ts",
+        "scripts/tools/python-scripts.ts",
+        "scripts/lib/tracked-files.ts",
         "scripts/tools/hadolint.ts",
         "scripts/misc/migration-core.ts",
         "scripts/lib/run.ts",
@@ -1016,14 +1018,21 @@
         "turbo.json"
       ]
     },
+    // The Python scripts with no extension are named here because no glob can
+    // select them; check-language-coverage fails when one is missing.
     "//#ruff": {
       "inputs": [
         "ruff.toml",
         "**/ruff.toml",
         "**/pyproject.toml",
         "scripts/tools/ruff-check.ts",
+        "scripts/tools/python-scripts.ts",
+        "scripts/tools/quality-ratchet-files.ts",
+        "scripts/lib/run.ts",
+        "scripts/lib/tracked-files.ts",
         "**/*.py",
         "**/*.pyi",
+        "packages/dotfiles/private_dot_hermes/bin/executable_*",
         "!**/node_modules/**",
         "!**/.venv/**"
       ]
@@ -1038,12 +1047,19 @@
         "scripts/lib/run.ts"
       ]
     },
+    // Names the Python scripts with no extension, as //#ruff does.
     "//#pyright": {
       "inputs": [
         "pyrightconfig.json",
         "scripts/tools/pyright-check.ts",
+        "scripts/misc/migration-core.ts",
+        "scripts/tools/python-scripts.ts",
+        "scripts/tools/quality-ratchet-files.ts",
+        "scripts/lib/run.ts",
+        "scripts/lib/tracked-files.ts",
         "scripts/python-dev-requirements.txt",
         "**/*.py",
+        "packages/dotfiles/private_dot_hermes/bin/executable_*",
         "!**/node_modules/**",
         "!**/.venv/**"
       ]

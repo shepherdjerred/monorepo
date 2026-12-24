@@ -30,6 +30,10 @@ import {
   ExemptionsFileSchema,
   shrink,
 } from "./allowlist.ts";
+import {
+  trackedPythonScripts,
+  unhashedPythonScripts,
+} from "../../tools/python-scripts.ts";
 import { fileTypeOf, needsShebang } from "../../tools/quality-ratchet-files.ts";
 import {
   configIgnores,
@@ -100,6 +104,12 @@ const IgnoreListSchema = z.object({ ignorePatterns: z.array(z.string()) });
 const MarkdownlintSchema = z.object({ ignores: z.array(z.string()) });
 const RuffSchema = z.object({ exclude: z.array(z.string()) });
 const PyrightSchema = z.object({ exclude: z.array(z.string()) });
+const TurboSchema = z.object({
+  tasks: z.record(
+    z.string(),
+    z.object({ inputs: z.array(z.string()).optional() }),
+  ),
+});
 const RootPackageSchema = z.object({
   scripts: z.record(z.string(), z.string()),
 });
@@ -166,6 +176,13 @@ export async function measure(): Promise<Coverage> {
     await Bun.file(`${ROOT}/package.json`).json(),
   );
   errors.push(...unwiredRootTools(rootPackage.scripts, VERIFY_TASKS));
+  const turbo = TurboSchema.parse(Bun.JSONC.parse(await text("turbo.json")));
+  errors.push(
+    ...unhashedPythonScripts(
+      await trackedPythonScripts(),
+      (task) => turbo.tasks[task]?.inputs ?? [],
+    ),
+  );
   const tracked = await trackedFiles();
   const workspaces = await loadWorkspaces(ROOT, VERIFY_TASKS);
   const context = await reachContext(tracked, workspaces, errors);

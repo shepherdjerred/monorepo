@@ -1,6 +1,6 @@
 import { run } from "../lib/run.ts";
 import { isShellcheckCandidate } from "../misc/migration-core.ts";
-import { trackedExistingFiles } from "../lib/tracked-files.ts";
+import { readFirstLine, trackedExistingFiles } from "../lib/tracked-files.ts";
 import { needsShebang } from "./quality-ratchet-files.ts";
 
 /**
@@ -34,11 +34,6 @@ export function isShellcheckShebangCandidate(path: string): boolean {
     isShellcheckCandidate(path) &&
     needsShebang(path)
   );
-}
-
-async function readFirstLine(path: string): Promise<string> {
-  const head = await Bun.file(path).slice(0, 256).text();
-  return head.split("\n")[0] ?? "";
 }
 
 /**

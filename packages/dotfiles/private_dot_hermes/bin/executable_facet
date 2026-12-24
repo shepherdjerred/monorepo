@@ -14,7 +14,11 @@ All date logic uses tz=America/Los_Angeles (server runs UTC).
   facet comment ID TEXT              WRITE
 Writes need Jerred's OK first. Add --json for machine output.
 """
+
+from __future__ import annotations
+
 import argparse
+import contextlib
 import datetime as dt
 import json
 import os
@@ -22,15 +26,16 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
+from typing import Any
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
-import _mac as m  # noqa: E402
+import _mac as m
 
 BASE = os.environ.get("FACET_URL", "https://tasknotes.tailnet-1a49.ts.net/api/v1")
 TZ = "America/Los_Angeles"
 
 
-def token():
+def token() -> str:
     t = os.environ.get("MCP_FACET_API_KEY")
     if t:
         return t
@@ -44,94 +49,105 @@ def token():
     m.die("MCP_FACET_API_KEY not found in env or ~/.hermes/.env")
 
 
-def api(method, path, params=None, body=None):
+def api(method: str, path: str, params: dict[str, Any] | None = None, body: dict[str, Any] | None = None) -> Any:
     url = BASE + path
     if params:
-        url += "?" + urllib.parse.urlencode({k: (str(v).lower() if isinstance(v, bool) else v) for k, v in params.items() if v is not None})
+        url += "?" + urllib.parse.urlencode(
+            {k: (str(v).lower() if isinstance(v, bool) else v) for k, v in params.items() if v is not None}
+        )
     data = json.dumps(body).encode() if body is not None else None
-    req = urllib.request.Request(url, data=data, method=method,
-                                 headers={"Authorization": "Bearer " + token(), "Content-Type": "application/json"})
+    req = urllib.request.Request(
+        url,
+        data=data,
+        method=method,
+        headers={"Authorization": "Bearer " + token(), "Content-Type": "application/json"},
+    )
     try:
         with urllib.request.urlopen(req, timeout=30) as r:
             raw = r.read()
             return json.loads(raw) if raw else None
     except urllib.error.HTTPError as e:
-        m.die("%s %s -> HTTP %s: %s" % (method, path, e.code, e.read().decode()[:500]))
+        m.die(f"{method} {path} -> HTTP {e.code}: {e.read().decode()[:500]}")
     except urllib.error.URLError as e:
-        m.die("can't reach Facet at %s (%s) - is Tailscale up?" % (BASE, e.reason))
+        m.die(f"can't reach Facet at {BASE} ({e.reason}) - is Tailscale up?")
 
 
-_WS = None
+_ws: Any = None
 
 
-def ws():
-    global _WS
-    if _WS is None:
-        _WS = api("GET", "/workspace", {"tz": TZ})
-    return _WS
+def ws() -> Any:
+    global _ws
+    if _ws is None:
+        _ws = api("GET", "/workspace", {"tz": TZ})
+    return _ws
 
 
-def proj_name(pid):
+def proj_name(pid: str | None) -> str:
     for p in ws()["projects"]:
         if p["id"] == pid:
             return p["name"]
     return "?"
 
 
-def proj_id(name):
+def proj_id(name: str) -> str:
     ps = [p for p in ws()["projects"] if not p.get("is_deleted")]
     exact = [p for p in ps if p["name"].lower() == name.lower()]
     live = [p for p in exact if not p["is_archived"]]
     hit = live or exact or [p for p in ps if name.lower() in p["name"].lower() and not p["is_archived"]]
     if len(hit) != 1:
-        m.die("project %r %s: %s" % (name, "ambiguous" if hit else "not found",
-                                      ", ".join(p["name"] for p in (hit or ps if not hit else hit))[:500]))
+        options = ", ".join(p["name"] for p in (hit or ps))[:500]
+        m.die(f"project {name!r} {'ambiguous' if hit else 'not found'}: {options}")
     return hit[0]["id"]
 
 
-def label_id(name):
-    for l in ws()["labels"]:
-        if l["name"].lower() == name.lower():
-            return l["id"]
-    m.die("label %r not found (have: %s)" % (name, ", ".join(l["name"] for l in ws()["labels"])))
+def label_id(name: str) -> str:
+    for label in ws()["labels"]:
+        if label["name"].lower() == name.lower():
+            return label["id"]
+    m.die(f"label {name!r} not found (have: {', '.join(label['name'] for label in ws()['labels'])})")
 
 
-def items(res):
+def items(res: Any) -> list[Any]:
     if isinstance(res, dict):
         return res.get("items") or res.get("tasks") or res.get("data") or []
     return res or []
 
 
-def fmt_task(t):
+def fmt_task(t: dict[str, Any]) -> str:
     due = t.get("due_datetime") or t.get("due_date") or ""
     if t.get("due_datetime"):
-        try:
-            due = dt.datetime.fromisoformat(t["due_datetime"].replace("Z", "+00:00")).astimezone().strftime("%Y-%m-%d %-I:%M%p").lower()
-        except ValueError:
-            pass
+        with contextlib.suppress(ValueError):
+            due = (
+                dt.datetime.fromisoformat(t["due_datetime"].replace("Z", "+00:00"))
+                .astimezone()
+                .strftime("%Y-%m-%d %-I:%M%p")
+                .lower()
+            )
     rec = " ↻" if t.get("is_recurring") else ""
     pr = "" if t.get("priority") in (None, "P4") else t["priority"] + " "
     done = "✓ " if t.get("completed") else ""
-    return "%s%-16s %s%s%s  [%s]  %s" % (done, due or "-", pr, t["title"], rec, proj_name(t.get("project_id")), t["id"][:8])
+    return f"{done}{due or '-':<16} {pr}{t['title']}{rec}  [{proj_name(t.get('project_id'))}]  {t['id'][:8]}"
 
 
-def full_id(prefix):
+def full_id(prefix: str) -> str:
     if len(prefix) >= 32:
         return prefix
-    for t in items(api("GET", "/tasks", {"tz": TZ, "limit": 500, "completed": False})) + \
-            items(api("GET", "/tasks", {"tz": TZ, "limit": 500, "completed": True})):
+    for t in items(api("GET", "/tasks", {"tz": TZ, "limit": 500, "completed": False})) + items(
+        api("GET", "/tasks", {"tz": TZ, "limit": 500, "completed": True})
+    ):
         if t["id"].startswith(prefix):
             return t["id"]
-    m.die("no task id starting with %s" % prefix)
+    m.die(f"no task id starting with {prefix}")
 
 
 _DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
 
 
-def parse_due(s):
+def parse_due(s: str) -> tuple[dt.date, dt.time | None]:
     """'2026-12-01', '2026-12-01 17:00', 'today', 'tomorrow 5pm', 'fri', 'next monday 9:30am', 'in 3 days'
     -> (date, time|None). The server does NOT parse due_string, so we must send concrete fields."""
     import re
+
     t = s.strip().lower()
     tm = None
     mt = re.search(r"(?:\bat\s+)?\b(\d{1,2})(?::(\d\d))?\s*(am|pm)\b|\b(\d{1,2}):(\d\d)\b", t)
@@ -141,7 +157,7 @@ def parse_due(s):
             tm = dt.time(h, int(mt.group(2) or 0))
         else:
             tm = dt.time(int(mt.group(4)), int(mt.group(5)))
-        t = (t[:mt.start()] + t[mt.end():]).strip()
+        t = (t[: mt.start()] + t[mt.end() :]).strip()
     t = re.sub(r"\s+", " ", t).strip()
     today = dt.date.today()
     if t in ("", "today"):
@@ -163,17 +179,17 @@ def parse_due(s):
                 ahead += 0  # "next fri" = the coming Friday (Todoist semantics)
             d = today + dt.timedelta(days=ahead)
         else:
-            m.die("can't parse due %r (use YYYY-MM-DD [HH:MM], today/tomorrow [5pm], weekday, 'in N days')" % s)
+            m.die(f"can't parse due {s!r} (use YYYY-MM-DD [HH:MM], today/tomorrow [5pm], weekday, 'in N days')")
     return d, tm
 
 
-def due_fields(s):
+def due_fields(s: str | None) -> dict[str, str | None]:
     if s is None:
         return {}
     if s.lower() in ("none", "clear", ""):
         return {"due_date": None, "due_datetime": None, "due_string": None}
     d, tm = parse_due(s)
-    out = {"due_date": d.isoformat()}
+    out: dict[str, str | None] = {"due_date": d.isoformat()}
     if tm:
         local = dt.datetime.combine(d, tm).astimezone()
         out["due_datetime"] = local.astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")
@@ -181,28 +197,51 @@ def due_fields(s):
     return out
 
 
-def main():
-    ap = argparse.ArgumentParser(prog="facet", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+def main() -> None:
+    ap = argparse.ArgumentParser(
+        prog="facet", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     ap.add_argument("--json", action="store_true")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("summary"); sub.add_parser("projects")
-    l = sub.add_parser("list")
-    l.add_argument("--project"); l.add_argument("--q"); l.add_argument("--overdue", action="store_true")
-    l.add_argument("--due-before"); l.add_argument("--due-after"); l.add_argument("--days", type=int)
-    l.add_argument("--priority"); l.add_argument("--done", action="store_true"); l.add_argument("-n", type=int, default=100)
-    s = sub.add_parser("show"); s.add_argument("id")
-    ad = sub.add_parser("add"); ad.add_argument("title"); ad.add_argument("--due"); ad.add_argument("--project")
-    ad.add_argument("--priority", choices=["P1", "P2", "P3", "P4"]); ad.add_argument("--desc"); ad.add_argument("--label", action="append", default=[])
+    sub.add_parser("summary")
+    sub.add_parser("projects")
+    ls = sub.add_parser("list")
+    ls.add_argument("--project")
+    ls.add_argument("--q")
+    ls.add_argument("--overdue", action="store_true")
+    ls.add_argument("--due-before")
+    ls.add_argument("--due-after")
+    ls.add_argument("--days", type=int)
+    ls.add_argument("--priority")
+    ls.add_argument("--done", action="store_true")
+    ls.add_argument("-n", type=int, default=100)
+    s = sub.add_parser("show")
+    s.add_argument("id")
+    ad = sub.add_parser("add")
+    ad.add_argument("title")
+    ad.add_argument("--due")
+    ad.add_argument("--project")
+    ad.add_argument("--priority", choices=["P1", "P2", "P3", "P4"])
+    ad.add_argument("--desc")
+    ad.add_argument("--label", action="append", default=[])
     for c in ("done", "reopen", "delete"):
-        x = sub.add_parser(c); x.add_argument("id")
-    e = sub.add_parser("edit"); e.add_argument("id"); e.add_argument("--title"); e.add_argument("--due")
-    e.add_argument("--priority", choices=["P1", "P2", "P3", "P4"]); e.add_argument("--desc"); e.add_argument("--project")
-    cm = sub.add_parser("comment"); cm.add_argument("id"); cm.add_argument("text")
+        x = sub.add_parser(c)
+        x.add_argument("id")
+    e = sub.add_parser("edit")
+    e.add_argument("id")
+    e.add_argument("--title")
+    e.add_argument("--due")
+    e.add_argument("--priority", choices=["P1", "P2", "P3", "P4"])
+    e.add_argument("--desc")
+    e.add_argument("--project")
+    cm = sub.add_parser("comment")
+    cm.add_argument("id")
+    cm.add_argument("text")
     a = ap.parse_args()
 
     if a.cmd == "projects":
         ps = [p for p in ws()["projects"] if not p["is_archived"] and not p.get("is_deleted")]
-        m.emit(ps, a.json, lambda p: "%-24s %s%s" % (p["name"], p["id"], " (inbox)" if p.get("is_inbox") else ""))
+        m.emit(ps, a.json, lambda p: f"{p['name']!s:<24} {p['id']}{' (inbox)' if p.get('is_inbox') else ''}")
     elif a.cmd == "summary":
         w = ws()
         today = w.get("today") or dt.date.today().isoformat()
@@ -210,23 +249,45 @@ def main():
         inbox = next((p["id"] for p in w["projects"] if p.get("is_inbox")), None)
         live_proj = {p["id"] for p in w["projects"] if not p["is_archived"]}
         overdue = items(api("GET", "/tasks", {"tz": TZ, "completed": False, "overdue": True, "limit": 500}))
-        res = {
-            "counts": w["task_counts"], "today": today,
+        res: dict[str, Any] = {
+            "counts": w["task_counts"],
+            "today": today,
             "inbox": items(api("GET", "/tasks", {"tz": TZ, "completed": False, "project_id": inbox, "limit": 100})),
             "overdue_live": [t for t in overdue if t.get("project_id") in live_proj],
             "overdue_archived_projects": len([t for t in overdue if t.get("project_id") not in live_proj]),
-            "next_7_days": items(api("GET", "/tasks", {"tz": TZ, "completed": False, "due_on_or_after": today, "due_on_or_before": week, "limit": 200})),
+            "next_7_days": items(
+                api(
+                    "GET",
+                    "/tasks",
+                    {"tz": TZ, "completed": False, "due_on_or_after": today, "due_on_or_before": week, "limit": 200},
+                )
+            ),
         }
         if a.json:
-            print(json.dumps(res, indent=2)); return
+            print(json.dumps(res, indent=2))
+            return
         c = res["counts"]
-        print("open %s | overdue %s (%s in archived projects) | due today %s" % (c["open"], c["overdue"], res["overdue_archived_projects"], c["due_today"]))
-        for k, title in (("overdue_live", "Overdue (active projects)"), ("inbox", "Inbox"), ("next_7_days", "Next 7 days")):
-            print("\n%s:" % title)
+        print(
+            f"open {c['open']} | overdue {c['overdue']} ({res['overdue_archived_projects']} in archived projects)"
+            f" | due today {c['due_today']}"
+        )
+        for k, title in (
+            ("overdue_live", "Overdue (active projects)"),
+            ("inbox", "Inbox"),
+            ("next_7_days", "Next 7 days"),
+        ):
+            print(f"\n{title}:")
             print("\n".join("  " + fmt_task(t) for t in res[k]) or "  (none)")
     elif a.cmd == "list":
-        p = {"tz": TZ, "completed": a.done, "limit": a.n, "q": a.q, "priority": a.priority,
-             "due_before": a.due_before, "due_after": a.due_after}
+        p = {
+            "tz": TZ,
+            "completed": a.done,
+            "limit": a.n,
+            "q": a.q,
+            "priority": a.priority,
+            "due_before": a.due_before,
+            "due_after": a.due_after,
+        }
         if a.overdue:
             p["overdue"] = True
         if a.project:
@@ -242,17 +303,18 @@ def main():
         tid = full_id(a.id)
         t = api("GET", "/tasks/" + tid)
         t = t.get("task", t) if isinstance(t, dict) else t
-        t["comments"] = items(api("GET", "/tasks/%s/comments" % tid))
+        t["comments"] = items(api("GET", f"/tasks/{tid}/comments"))
         if a.json:
-            print(json.dumps(t, indent=2)); return
+            print(json.dumps(t, indent=2))
+            return
         print(fmt_task(t))
         for k in ("description", "due_string", "recurrence_rule", "created_at", "updated_at"):
             if t.get(k):
-                print("  %s: %s" % (k, t[k]))
+                print(f"  {k}: {t[k]}")
         for c in t["comments"]:
-            print("  💬 %s  %s" % (c.get("created_at", "")[:16], c.get("body", "")))
+            print(f"  💬 {c.get('created_at', '')[:16]}  {c.get('body', '')}")
     elif a.cmd == "add":
-        body = {"title": a.title}
+        body: dict[str, Any] = {"title": a.title}
         body.update(due_fields(a.due))
         if a.project:
             body["project_id"] = proj_id(a.project)
@@ -267,7 +329,7 @@ def main():
         print("added: " + fmt_task(t)) if not a.json else print(json.dumps(t, indent=2))
     elif a.cmd in ("done", "reopen"):
         tid = full_id(a.id)
-        api("POST", "/tasks/%s/%s" % (tid, "close" if a.cmd == "done" else "reopen"), None, {})
+        api("POST", f"/tasks/{tid}/{'close' if a.cmd == 'done' else 'reopen'}", None, {})
         t = api("GET", "/tasks/" + tid)
         print(("completed: " if a.cmd == "done" else "reopened: ") + fmt_task(t.get("task", t)))
     elif a.cmd == "delete":
@@ -277,10 +339,14 @@ def main():
     elif a.cmd == "edit":
         tid = full_id(a.id)
         body = {}
-        if a.title: body["title"] = a.title
-        if a.priority: body["priority"] = a.priority
-        if a.desc is not None: body["description"] = a.desc
-        if a.project: body["project_id"] = proj_id(a.project)
+        if a.title:
+            body["title"] = a.title
+        if a.priority:
+            body["priority"] = a.priority
+        if a.desc is not None:
+            body["description"] = a.desc
+        if a.project:
+            body["project_id"] = proj_id(a.project)
         body.update(due_fields(a.due))
         if a.due and "due_datetime" not in body:  # date-only: drop any previous time
             body["due_datetime"] = None
@@ -290,7 +356,7 @@ def main():
         print("updated: " + fmt_task(t.get("task", t)))
     elif a.cmd == "comment":
         tid = full_id(a.id)
-        api("POST", "/tasks/%s/comments" % tid, None, {"body": a.text})
+        api("POST", f"/tasks/{tid}/comments", None, {"body": a.text})
         print("commented on " + tid[:8])
 
 

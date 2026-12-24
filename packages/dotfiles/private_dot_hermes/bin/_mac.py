@@ -18,7 +18,7 @@ import subprocess
 import sys
 import time
 from collections.abc import Callable
-from typing import Any, NoReturn
+from typing import Any, NoReturn, overload
 
 HOME = os.path.expanduser("~")
 APPLE_EPOCH = 978307200  # 2001-01-01 UTC, used by Calendar/Messages/Contacts
@@ -30,6 +30,10 @@ def now() -> _dt.datetime:
     return _dt.datetime.now().astimezone()
 
 
+@overload
+def from_apple(sec: None) -> None: ...
+@overload
+def from_apple(sec: float | int) -> _dt.datetime: ...
 def from_apple(sec: float | int | None) -> _dt.datetime | None:
     """Apple-epoch seconds (or nanoseconds) -> aware local datetime."""
     if sec is None:
@@ -44,6 +48,10 @@ def to_apple(dt_val: _dt.datetime) -> float:
     return dt_val.timestamp() - APPLE_EPOCH
 
 
+@overload
+def from_unix(sec: None) -> None: ...
+@overload
+def from_unix(sec: float | int) -> _dt.datetime: ...
 def from_unix(sec: float | int | None) -> _dt.datetime | None:
     return None if sec is None else _dt.datetime.fromtimestamp(float(sec)).astimezone()
 
@@ -178,7 +186,7 @@ def read_bytes(path: str) -> bytes:
     return proc.stdout
 
 
-class _ReadOnly:
+class ReadOnly:
     """sqlite connection whose snapshot file is removed on close. 3.9 forbids assigning Connection.close."""
 
     def __init__(self, con: sqlite3.Connection, snap: str) -> None:
@@ -195,7 +203,7 @@ class _ReadOnly:
         _unlink_snapshot(self._snap)
 
 
-def ro(path: str) -> _ReadOnly:
+def ro(path: str) -> ReadOnly:
     """Open a private snapshot of a protected database. Does not stat that database.
 
     The snapshot is a WAL database. macOS sqlite 3.54 raises "unable to open
@@ -214,7 +222,7 @@ def ro(path: str) -> _ReadOnly:
     except sqlite3.OperationalError as e:
         die(f"can't open snapshot of {path} ({e})")
     con.row_factory = sqlite3.Row
-    return _ReadOnly(con, snap)
+    return ReadOnly(con, snap)
 
 
 def osa_js(script: str, args: Any = None, timeout: int = 90) -> str:
