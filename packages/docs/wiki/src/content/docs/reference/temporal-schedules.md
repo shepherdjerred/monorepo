@@ -83,7 +83,7 @@ does nothing until the `temporal-schedule-reruns-enabled` flag is on.
 | Budget              | `maxReruns` per slot, each `delay` after the last failure                |
 | Limit               | every rerun must fit before the next slot                                |
 | Count               | read from the schedule's own recent actions; a manual trigger counts too |
-| Transient           | a Workflow or Activity timeout, a request timeout, a failed connection   |
+| Transient           | a timeout, a failed connection, or a worker redeploy                     |
 | Alerts              | unchanged; a rerun that succeeds clears the failure                      |
 | When to declare one | only when a second run is safe after any partial first run               |
 

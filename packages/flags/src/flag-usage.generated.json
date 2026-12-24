@@ -2500,7 +2500,7 @@
     "temporal-schedule-reruns-enabled": [
       {
         "package": "@shepherdjerred/temporal",
-        "file": "packages/temporal/src/config/schedule-reruns.ts",
+        "file": "packages/temporal/src/activities/maintenance/schedule-reruns/enabled.ts",
         "kind": "config-flag-name",
         "count": 1
       }

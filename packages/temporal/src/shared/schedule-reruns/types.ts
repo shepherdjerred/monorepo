@@ -37,3 +37,16 @@ export type TriggerRerunInput = { scheduleId: string; failedRunId: string };
 
 /** `started` is false when a fresh read no longer calls for this rerun. */
 export type TriggerRerunResult = { started: boolean };
+
+/**
+ * Declared here and not inferred from the implementation, so the Workflow does
+ * not depend on the schedule catalog the Activities read.
+ */
+export type ScheduleRerunActivities = {
+  /** Reads the opted-in schedules and publishes their state; starts nothing. */
+  planScheduleReruns: () => Promise<ScheduleRerunPlan>;
+  /** Never retried by the Workflow: a lost reply may still be a started run. */
+  triggerScheduleRerun: (
+    input: TriggerRerunInput,
+  ) => Promise<TriggerRerunResult>;
+};

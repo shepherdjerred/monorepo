@@ -1,8 +1,5 @@
 import { beforeEach, expect, test } from "vitest";
-import {
-  clearRerunState,
-  publishRerunState,
-} from "./metrics-schedule-reruns.ts";
+import { clearRerunState, publishRerunState } from "./metrics-schedules.ts";
 import { register } from "#observability/metrics.ts";
 
 async function series(name: string) {

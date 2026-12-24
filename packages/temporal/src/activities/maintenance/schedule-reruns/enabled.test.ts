@@ -1,10 +1,10 @@
 import { expect, test, vi } from "vitest";
-import { useMockedFlagSource } from "./flag-source.test-support.ts";
+import { useMockedFlagSource } from "#config/flag-source.test-support.ts";
 
 vi.mock("@shepherdjerred/feature-flags/config-source.ts", () => ({
   createFlagConfigSource: vi.fn(),
 }));
-import { scheduleRerunsEnabled } from "./schedule-reruns.ts";
+import { scheduleRerunsEnabled } from "./enabled.ts";
 
 const source = useMockedFlagSource();
 

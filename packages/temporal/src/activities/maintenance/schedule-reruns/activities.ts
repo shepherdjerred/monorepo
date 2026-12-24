@@ -1,11 +1,17 @@
+import {
+  ScheduleNotFoundError,
+  ScheduleOverlapPolicy,
+  WorkflowFailedError,
+  type Client,
+} from "@temporalio/client";
 import { withBoundedTemporalClient } from "#client";
 import { createActivityObservability } from "#activities/activity-observability.ts";
-import { scheduleRerunsEnabled } from "#config/schedule-reruns.ts";
+import { scheduleHealthReader } from "#activities/ops/temporal-schedules-client.ts";
 import {
   clearRerunState,
   publishRerunState,
   temporalScheduleRerunsStartedTotal,
-} from "#observability/schedule-reruns/metrics-schedule-reruns.ts";
+} from "#observability/metrics-schedules.ts";
 import {
   rerunnableSchedules,
   type RerunnableSchedule,
@@ -16,6 +22,7 @@ import {
   type TemporalNamespace,
 } from "#shared/infra/temporal-namespace.ts";
 import type {
+  ScheduleRerunActivities,
   ScheduleRerunPlan,
   TriggerRerunInput,
   TriggerRerunResult,
@@ -25,7 +32,7 @@ import {
   triggerRerun,
   type ScheduleRerunServer,
 } from "./core.ts";
-import { scheduleRerunServer } from "./server.ts";
+import { scheduleRerunsEnabled } from "./enabled.ts";
 
 /** Below both Activities' one-minute start-to-close timeout. */
 const CLIENT_DEADLINE_MS = 45_000;
@@ -34,6 +41,46 @@ const { jsonLog } = createActivityObservability(
   "schedule-reruns",
   "scheduleReruns",
 );
+
+export function scheduleRerunServer(client: Client): ScheduleRerunServer {
+  const reader = scheduleHealthReader(client);
+  return {
+    describeSchedule: async (id) => {
+      try {
+        const { state, info } = await reader.describeSchedule(id);
+        return {
+          paused: state.paused,
+          recentActions: info.recentActions.map((entry) => ({
+            scheduledAt: entry.scheduledAt,
+            takenAt: entry.takenAt,
+            workflowId: entry.action.workflow.workflowId,
+            runId: entry.action.workflow.firstExecutionRunId,
+          })),
+          runningRunIds: info.runningActions.map(
+            ({ workflow }) => workflow.firstExecutionRunId,
+          ),
+          nextSlot: info.nextActionTimes[0],
+        };
+      } catch (error: unknown) {
+        if (error instanceof ScheduleNotFoundError) return;
+        throw error;
+      }
+    },
+    describeRun: reader.describeExecution,
+    readFailure: async (workflowId, runId) => {
+      try {
+        await client.workflow.getHandle(workflowId, runId).result();
+        return;
+      } catch (error: unknown) {
+        if (error instanceof WorkflowFailedError) return error.cause;
+        throw error;
+      }
+    },
+    trigger: async (id) => {
+      await client.schedule.getHandle(id).trigger(ScheduleOverlapPolicy.SKIP);
+    },
+  };
+}
 
 function withServer<Result>(
   operation: (
@@ -53,10 +100,7 @@ function withServer<Result>(
   );
 }
 
-export type ScheduleRerunActivities = typeof scheduleRerunActivities;
-
-export const scheduleRerunActivities = {
-  /** Reads the opted-in schedules and publishes their state; starts nothing. */
+export const scheduleRerunActivities: ScheduleRerunActivities = {
   async planScheduleReruns(): Promise<ScheduleRerunPlan> {
     if (!(await scheduleRerunsEnabled())) {
       clearRerunState();
@@ -69,7 +113,6 @@ export const scheduleRerunActivities = {
     });
   },
 
-  /** Never retried by the Workflow: a lost reply may still be a started run. */
   async triggerScheduleRerun(
     input: TriggerRerunInput,
   ): Promise<TriggerRerunResult> {

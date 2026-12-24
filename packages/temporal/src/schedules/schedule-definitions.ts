@@ -9,8 +9,7 @@ import {
   SCOUT_LANE_PRIOR_UPDATE_CONFIG,
 } from "./schedule-payloads.ts";
 import { SECURITY_SCHEDULES } from "./security-schedule-definitions.ts";
-import { RERUN_DAILY_JOB } from "./reruns/policy.ts";
-import { schedulesInNamespace } from "./schedule-types.ts";
+import { RERUN_DAILY_JOB, schedulesInNamespace } from "./schedule-types.ts";
 import type { ScheduleDefinition } from "./schedule-types.ts";
 import { SCOUT_SCHEDULES } from "./scout-schedule-definitions.ts";
 import { MINECRAFT_SCHEDULES } from "./minecraft-schedule-definitions.ts";

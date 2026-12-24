@@ -9,7 +9,7 @@ import {
   assessReruns,
   triggerRerun,
 } from "#activities/maintenance/schedule-reruns/core.ts";
-import { scheduleRerunServer } from "#activities/maintenance/schedule-reruns/server.ts";
+import { scheduleRerunServer } from "#activities/maintenance/schedule-reruns/activities.ts";
 import { createLeasedLocalTemporalEnvironment } from "#lib/fixtures/temporal-lease.ts";
 import type { RerunnableSchedule } from "#schedules/reruns/policy.ts";
 import type {

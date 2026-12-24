@@ -2,13 +2,15 @@ import { ScheduleOverlapPolicy } from "@temporalio/client";
 import { expect, test } from "vitest";
 import { SCHEDULE_RERUNS_SCHEDULE } from "#schedules/maintenance/schedule-reruns.ts";
 import { SCHEDULES } from "#schedules/schedule-definitions.ts";
-import type { ScheduleDefinition } from "#schedules/schedule-types.ts";
+import {
+  RERUN_DAILY_JOB,
+  type ScheduleDefinition,
+} from "#schedules/schedule-types.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 import { CronExpressionParser } from "cron-parser";
 import {
   currentSlot,
   RERUN_CHECK_INTERVAL_MS,
-  RERUN_DAILY_JOB,
   rerunnableSchedules,
 } from "./policy.ts";
 

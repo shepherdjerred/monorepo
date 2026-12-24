@@ -19,6 +19,12 @@ export type RerunAfterFailure = {
   delay: "15 minutes" | "30 minutes" | "1 hour";
 };
 
+/** The usual budget for a daily job: two reruns, half an hour apart. */
+export const RERUN_DAILY_JOB: RerunAfterFailure = {
+  maxReruns: 2,
+  delay: "30 minutes",
+};
+
 export type ScheduleTiming =
   | {
       kind: "cron";

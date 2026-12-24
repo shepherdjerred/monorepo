@@ -8,7 +8,7 @@ import {
   TimeoutType,
 } from "@temporalio/common";
 import { expect, test } from "vitest";
-import { classifyRunFailure } from "./failure.ts";
+import { classifyRunFailure } from "./core.ts";
 
 function activityFailure(
   cause: Error,
@@ -49,6 +49,15 @@ test.each([
     "a refused connection",
     activityFailure(
       recorded("TypeError", "ECONNREFUSED: Unable to connect. Is the computer"),
+    ),
+  ],
+  [
+    "an Activity lost to a worker redeploy",
+    activityFailure(
+      recorded(
+        "WorkerShutdown",
+        "Worker is shutting down and this activity did not complete in time",
+      ),
     ),
   ],
   [

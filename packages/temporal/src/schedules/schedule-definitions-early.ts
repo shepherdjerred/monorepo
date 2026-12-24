@@ -1,7 +1,6 @@
 import { ScheduleOverlapPolicy } from "@temporalio/client";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
-import { RERUN_DAILY_JOB } from "./reruns/policy.ts";
-import { schedulesInNamespace } from "./schedule-types.ts";
+import { RERUN_DAILY_JOB, schedulesInNamespace } from "./schedule-types.ts";
 import { APPLE_ASC_AUDIT_SCHEDULE } from "./apple/apple-asc-audit-schedule.ts";
 import { MONARCH_EXPORT_SCHEDULE } from "./monarch-export-schedule.ts";
 

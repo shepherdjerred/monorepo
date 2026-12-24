@@ -1,7 +1,6 @@
 import { ScheduleOverlapPolicy } from "@temporalio/client";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
-import type { ScheduleDefinition } from "./schedule-types.ts";
-import { RERUN_DAILY_JOB } from "#schedules/reruns/policy.ts";
+import { RERUN_DAILY_JOB, type ScheduleDefinition } from "./schedule-types.ts";
 
 export const SITE_HEALTH_AUDIT_SCHEDULE: ScheduleDefinition = {
   namespace: "prod",

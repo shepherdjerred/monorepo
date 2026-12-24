@@ -15,12 +15,6 @@ export const RERUN_CHECK_INTERVAL_MS = 10 * 60_000;
 const GAP_SAMPLE_SLOTS = 400;
 const GAP_SAMPLE_START = new Date("2026-01-01T00:00:00.000Z");
 
-/** The usual budget for a daily job: two reruns, half an hour apart. */
-export const RERUN_DAILY_JOB: RerunAfterFailure = {
-  maxReruns: 2,
-  delay: "30 minutes",
-};
-
 /** An opted-in schedule with its budget resolved to milliseconds. */
 export type RerunnableSchedule = {
   id: string;

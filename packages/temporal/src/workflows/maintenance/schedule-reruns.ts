@@ -4,8 +4,10 @@ import {
   log,
   proxyActivities,
 } from "@temporalio/workflow";
-import type { ScheduleRerunActivities } from "#activities/maintenance/schedule-reruns/activities.ts";
-import type { ScheduleRerunPlan } from "#shared/schedule-reruns/types.ts";
+import type {
+  ScheduleRerunActivities,
+  ScheduleRerunPlan,
+} from "#shared/schedule-reruns/types.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 
 // The ops queue, because the infra queue runs one Activity at a time and a long
