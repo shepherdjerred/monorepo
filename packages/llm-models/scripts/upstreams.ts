@@ -69,8 +69,8 @@ export function providerKey(provider: string, id: string): string {
 /**
  * models.dev provider ids we accept, mapped onto our `ModelCreator` ids.
  *
- * Scoped to the five first-party creators whose models we price (`openai`,
- * `anthropic`, `google`, `xai`, `meta`). Regional mirrors with
+ * Scoped to the six first-party creators whose models we price (`openai`,
+ * `anthropic`, `google`, `xai`, `meta`, `groq`). Regional mirrors with
  * currency-converted rates, subscription-plan zero-cost rows, and third-party
  * gateways/resellers (`cortecs`, `jiekou`, `requesty`, etc.) are excluded so lookup only ever sees the
  * creator's own published USD list prices and limits.
@@ -81,6 +81,7 @@ const MODELS_DEV_VENDOR_TO_PROVIDER = new Map<string, ModelCreator>([
   ["google", "google"],
   ["xai", "xai"],
   ["meta", "meta"],
+  ["groq", "groq"],
 ]);
 
 /** models.dev: { provider: { models: { id: { cost:{input,output}, limit:{context} } } } } — already per-1M. */
@@ -128,6 +129,7 @@ const LITELLM_VENDOR_TO_PROVIDER = new Map<string, ModelCreator>([
   ["gemini", "google"],
   ["xai", "xai"],
   ["meta", "meta"],
+  ["groq", "groq"],
 ]);
 
 /**

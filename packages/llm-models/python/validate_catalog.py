@@ -36,7 +36,9 @@ class CacheWriteByTtl(BaseModel):
 
     model_config = {"extra": "forbid", "populate_by_name": True}
     ttl_5m: float | None = Field(default=None, ge=0, alias="5m")
+    ttl_30m: float | None = Field(default=None, ge=0, alias="30m")
     ttl_1h: float | None = Field(default=None, ge=0, alias="1h")
+    ttl_12h: float | None = Field(default=None, ge=0, alias="12h")
 
 
 class ServiceTierMultipliers(BaseModel):
@@ -44,7 +46,11 @@ class ServiceTierMultipliers(BaseModel):
 
     model_config = {"extra": "forbid"}
     priority: float | None = Field(default=None, gt=0)
+    fast: float | None = Field(default=None, gt=0)
+    ultrafast: float | None = Field(default=None, gt=0)
     batch: float | None = Field(default=None, gt=0)
+    flex: float | None = Field(default=None, gt=0)
+    incentivized: float | None = Field(default=None, ge=0)
 
 
 class ServerToolPricing(BaseModel):
@@ -79,7 +85,41 @@ class ImagePricing(BaseModel):
     inputPerMillionTokens: float = Field(ge=0)
 
 
-Pricing = Annotated[TextPricing | ImagePricing, Field(discriminator="modality")]
+class AudioDurationPricing(BaseModel):
+    model_config = {"extra": "forbid"}
+    modality: Literal["audio_duration"]
+    perHourUsd: float = Field(ge=0)
+    minBillableSeconds: float | None = Field(default=None, ge=0)
+
+
+class AudioGenerationPricing(BaseModel):
+    model_config = {"extra": "forbid"}
+    modality: Literal["audio_generation"]
+    perMillionInputChars: float | None = Field(default=None, ge=0)
+    audioOutputPerMillionTokens: float | None = Field(default=None, ge=0)
+    textInputPerMillionTokens: float | None = Field(default=None, ge=0)
+
+    @model_validator(mode="after")
+    def _requires_a_rate(self) -> AudioGenerationPricing:
+        if (
+            self.perMillionInputChars is None
+            and self.audioOutputPerMillionTokens is None
+            and self.textInputPerMillionTokens is None
+        ):
+            msg = "audio_generation pricing requires at least one rate"
+            raise ValueError(msg)
+        return self
+
+
+class FreePricing(BaseModel):
+    model_config = {"extra": "forbid"}
+    modality: Literal["free"]
+
+
+Pricing = Annotated[
+    TextPricing | ImagePricing | AudioDurationPricing | AudioGenerationPricing | FreePricing,
+    Field(discriminator="modality"),
+]
 
 
 class PricingPeriod(BaseModel):
@@ -202,9 +242,10 @@ class ModelEntry(BaseModel):
     model_config = {"extra": "forbid"}
     id: str = Field(min_length=1)
     # Who made and bills the model; a superset of the NativeRoute transports.
-    provider: Literal["openai", "anthropic", "google", "xai", "meta"]
+    provider: Literal["openai", "anthropic", "google", "xai", "meta", "groq"]
     # Priced but never called: no routes, and the runtime refuses it.
     pricingOnly: Literal[True] | None = None
+    apiEquivalentModel: str | None = Field(default=None, min_length=1)
     pricingAliases: list[Annotated[str, Field(min_length=1)]] | None = Field(default=None, min_length=1)
     displayName: str = Field(min_length=1)
     description: str | None = None
@@ -255,6 +296,13 @@ def load_catalog(path: Path = CATALOG_PATH) -> dict[str, ModelEntry]:
     for key, entry in catalog.items():
         if key != entry.id:
             raise ValueError(f"catalog key {key!r} != entry.id {entry.id!r}")
+        if entry.apiEquivalentModel is not None and (
+            entry.apiEquivalentModel == entry.id or entry.apiEquivalentModel not in catalog
+        ):
+            raise ValueError(
+                f"model {entry.id!r} apiEquivalentModel {entry.apiEquivalentModel!r} "
+                "must refer to another catalog entry"
+            )
         for alias in entry.pricingAliases or []:
             if alias in ids:
                 raise ValueError(f"pricing alias {alias!r} duplicates a model ID or alias")

@@ -584,7 +584,8 @@ describe("runtime.decide answers and wire contract", () => {
       reasoningTokens: 40_000,
       totalTokens: 1_050_000,
     });
-    expect(result.catalogCostUsd).toBeCloseTo(0.0845, 10);
+    // 1M input tokens is past the 272k threshold, so the 2x input rate applies.
+    expect(result.catalogCostUsd).toBeCloseTo(0.0845 * 2, 10);
   });
 });
 

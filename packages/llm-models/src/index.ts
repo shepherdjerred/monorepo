@@ -12,11 +12,20 @@
 import { z } from "zod";
 import catalogJson from "./catalog.json" with { type: "json" };
 import {
+  ModelPricingSchema,
+  type CacheTtl,
+  type ModelPricing,
+  type ServiceTier,
+} from "./pricing-schema.ts";
+import {
+  computeAudioDurationCost,
+  computeAudioGenerationCost,
   computeDecisionUsageCost,
   computeTextUsageCost,
   getPricingEntry,
   hasNonOverlappingPricingPeriods,
   hasUniquePricingAliases,
+  hasValidApiEquivalentModels,
   resolvePricingForEntry,
 } from "./pricing.ts";
 
@@ -38,98 +47,9 @@ export const ModelCreatorSchema = z.enum([
   "google",
   "xai",
   "meta",
+  "groq",
 ]);
 export type ModelCreator = z.infer<typeof ModelCreatorSchema>;
-
-export const LongContextSurchargeSchema = z.strictObject({
-  /** The surcharge applies only when the complete request exceeds this input-token count. */
-  thresholdInputTokens: z.number().int().nonnegative(),
-  inputMultiplier: z.number().positive(),
-  outputMultiplier: z.number().positive(),
-});
-export type LongContextSurcharge = z.infer<typeof LongContextSurchargeSchema>;
-
-/**
- * How long a cache entry lives. Providers charge a different write price per
- * TTL, so the bucket is a pricing dimension, not a detail.
- */
-export const CacheTtlSchema = z.enum(["5m", "1h"]);
-export type CacheTtl = z.infer<typeof CacheTtlSchema>;
-
-/**
- * The billing tier a request ran under, as the provider reports it back.
- * `batch` is roughly half price; `priority` is a premium.
- */
-export const ServiceTierSchema = z.enum(["standard", "priority", "batch"]);
-export type ServiceTier = z.infer<typeof ServiceTierSchema>;
-
-/** USD per 1M tokens. Cache fields describe provider-specific discounted reads and billed writes. */
-export const TextPricingSchema = z.strictObject({
-  modality: z.literal("text"),
-  input: z.number().nonnegative(),
-  output: z.number().nonnegative(),
-  cachedInput: z.number().nonnegative().optional(),
-  cacheRead: z.number().nonnegative().optional(),
-  cacheWrite: z.number().nonnegative().optional(),
-  /**
-   * Audio token prices, for models that bill audio separately from text
-   * (OpenAI Realtime). Audio tokens are a subset of the turn's input/output
-   * totals; the text prices apply to the remainder. A turn that reports audio
-   * tokens against a model with no audio price is not priced.
-   */
-  audioInput: z.number().nonnegative().optional(),
-  cachedAudioInput: z.number().nonnegative().optional(),
-  audioOutput: z.number().nonnegative().optional(),
-  /**
-   * Per-TTL cache-write prices, where the provider charges by bucket. Takes
-   * precedence over the flat `cacheWrite` for tokens whose TTL is known;
-   * `cacheWrite` remains the fallback for a provider that reports an
-   * undifferentiated total.
-   */
-  cacheWriteByTtl: z
-    .strictObject({
-      "5m": z.number().nonnegative().optional(),
-      "1h": z.number().nonnegative().optional(),
-    })
-    .optional(),
-  /**
-   * Multipliers applied to the whole turn when the response reports a
-   * non-standard `service_tier`. Absent means the model is not offered on that
-   * tier, and a request claiming it is a contract violation worth failing on
-   * rather than silently pricing at 1.0.
-   */
-  serviceTierMultipliers: z
-    .strictObject({
-      priority: z.number().positive().optional(),
-      batch: z.number().positive().optional(),
-    })
-    .optional(),
-  /**
-   * Server-side tools the provider bills per request rather than per token.
-   * USD per request, NOT per 1M — these are counted, not measured.
-   */
-  serverToolPricing: z
-    .strictObject({
-      webSearchPerRequest: z.number().nonnegative().optional(),
-    })
-    .optional(),
-  longContextSurcharge: LongContextSurchargeSchema.optional(),
-});
-export type TextPricing = z.infer<typeof TextPricingSchema>;
-
-/** Image output is USD per image; image input is USD per 1M tokens. */
-export const ImagePricingSchema = z.strictObject({
-  modality: z.literal("image"),
-  perImage: z.number().nonnegative(),
-  inputPerMillionTokens: z.number().nonnegative(),
-});
-export type ImagePricing = z.infer<typeof ImagePricingSchema>;
-
-export const ModelPricingSchema = z.discriminatedUnion("modality", [
-  TextPricingSchema,
-  ImagePricingSchema,
-]);
-export type ModelPricing = z.infer<typeof ModelPricingSchema>;
 
 /**
  * One time-bounded pricing override in effect for the half-open interval
@@ -263,6 +183,8 @@ export const ModelEntrySchema = z
      * `true` or absent; there is no meaningful `false`.
      */
     pricingOnly: z.literal(true).optional(),
+    /** Canonical catalog model ID providing standard API-equivalent pricing for a subscription-only model. */
+    apiEquivalentModel: z.string().min(1).optional(),
     /** Additional model IDs that share this entry's prices and have no routes. */
     pricingAliases: z.array(z.string().min(1)).nonempty().optional(),
     displayName: z.string().min(1),
@@ -354,6 +276,9 @@ export const CatalogSchema = z
   )
   .refine(hasUniquePricingAliases, {
     error: "pricing aliases must be unique and cannot shadow model IDs",
+  })
+  .refine(hasValidApiEquivalentModels, {
+    error: "apiEquivalentModel must refer to another existing catalog entry",
   });
 export type Catalog = z.infer<typeof CatalogSchema>;
 
@@ -528,6 +453,16 @@ export type DecisionUsage = {
   /** When the request happened, for date-effective `pricingPeriods`. Defaults to now. */
   at?: Date | string | undefined;
 };
+export type AudioDurationUsage = {
+  durationSeconds: number;
+  at?: Date | string | undefined;
+};
+export type AudioGenerationUsage = {
+  inputChars?: number | undefined;
+  textInputTokens?: number | undefined;
+  audioOutputTokens?: number | undefined;
+  at?: Date | string | undefined;
+};
 
 /** Total USD for a text-model turn against an explicit `Catalog`. */
 export function costForTextUsageInCatalog(
@@ -540,7 +475,7 @@ export function costForTextUsageInCatalog(
 
 /**
  * Total USD for a text-model turn. Returns `undefined` for unknown or
- * image-only models, and for a turn this catalog cannot price honestly — a
+ * non-text/non-free models, and for a turn this catalog cannot price honestly — a
  * non-standard service tier with no multiplier on file, or a billed server
  * tool with no per-request price.
  */
@@ -576,6 +511,22 @@ export function costForDecisionUsage(
   usage: DecisionUsage,
 ): number | undefined {
   return computeDecisionUsageCost(MODELS, modelId, usage);
+}
+
+/** Total USD for an audio-duration turn (e.g. Whisper, GPT-4o Transcribe). */
+export function costForAudioDuration(
+  id: string,
+  usage: AudioDurationUsage,
+): number | undefined {
+  return computeAudioDurationCost(MODELS, id, usage);
+}
+
+/** Total USD for an audio-generation (TTS) turn (e.g. GPT-4o Mini TTS). */
+export function costForAudioGeneration(
+  id: string,
+  usage: AudioGenerationUsage,
+): number | undefined {
+  return computeAudioGenerationCost(MODELS, id, usage);
 }
 
 export function allModelIds(): string[] {

@@ -36,12 +36,17 @@
           "minLength": 1
         },
         "provider": {
-          "description": "Who made and bills the model. A superset of the native-route transports: a creator with no transport (xai, meta) only appears on pricingOnly entries.",
-          "enum": ["openai", "anthropic", "google", "xai", "meta"]
+          "description": "Who made and bills the model. A superset of the native-route transports: a creator with no transport (xai, meta, groq) only appears on pricingOnly entries.",
+          "enum": ["openai", "anthropic", "google", "xai", "meta", "groq"]
         },
         "pricingOnly": {
           "description": "A model this repository prices but never calls. It declares no routes and the runtime refuses to resolve it.",
           "const": true
+        },
+        "apiEquivalentModel": {
+          "description": "Canonical catalog model ID whose standard API rates provide an API-equivalent cost estimate for a subscription-only model.",
+          "type": "string",
+          "minLength": 1
         },
         "pricingAliases": {
           "description": "Additional model identifiers for pricing only. They do not define routes.",
@@ -286,7 +291,15 @@
                   "type": "number",
                   "minimum": 0
                 },
+                "30m": {
+                  "type": "number",
+                  "minimum": 0
+                },
                 "1h": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "12h": {
                   "type": "number",
                   "minimum": 0
                 }
@@ -300,9 +313,25 @@
                   "type": "number",
                   "exclusiveMinimum": 0
                 },
+                "fast": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "ultrafast": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
                 "batch": {
                   "type": "number",
                   "exclusiveMinimum": 0
+                },
+                "flex": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "incentivized": {
+                  "type": "number",
+                  "minimum": 0
                 }
               }
             },
@@ -336,6 +365,66 @@
             "inputPerMillionTokens": {
               "type": "number",
               "minimum": 0
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["modality", "perHourUsd"],
+          "additionalProperties": false,
+          "properties": {
+            "modality": {
+              "const": "audio_duration"
+            },
+            "perHourUsd": {
+              "description": "USD per hour of audio billed (e.g., Whisper / GPT-4o Transcribe).",
+              "type": "number",
+              "minimum": 0
+            },
+            "minBillableSeconds": {
+              "description": "Minimum billed audio duration per non-empty request in seconds (e.g., 10s on Groq Whisper).",
+              "type": "number",
+              "minimum": 0
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["modality"],
+          "anyOf": [
+            { "required": ["perMillionInputChars"] },
+            { "required": ["audioOutputPerMillionTokens"] },
+            { "required": ["textInputPerMillionTokens"] }
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "modality": {
+              "const": "audio_generation"
+            },
+            "perMillionInputChars": {
+              "description": "USD per 1,000,000 input characters (e.g., OpenAI tts-1 / tts-1-hd).",
+              "type": "number",
+              "minimum": 0
+            },
+            "audioOutputPerMillionTokens": {
+              "description": "USD per 1,000,000 generated audio output tokens (e.g., gpt-4o-mini-tts).",
+              "type": "number",
+              "minimum": 0
+            },
+            "textInputPerMillionTokens": {
+              "description": "USD per 1,000,000 text input tokens (e.g., gpt-4o-mini-tts).",
+              "type": "number",
+              "minimum": 0
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["modality"],
+          "additionalProperties": false,
+          "properties": {
+            "modality": {
+              "const": "free"
             }
           }
         }

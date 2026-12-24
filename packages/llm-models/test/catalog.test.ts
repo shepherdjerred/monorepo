@@ -6,6 +6,8 @@ import {
   PricingOnlyModelError,
   allModelIds,
   assertModelId,
+  costForAudioDuration,
+  costForAudioGeneration,
   costForDecisionUsage,
   costForTextUsage,
   costForTextUsageByTurn,
@@ -21,6 +23,10 @@ import {
   requireNativeRoute,
   resolvePricing,
 } from "#src/index.ts";
+import {
+  computeAudioDurationCost,
+  computeAudioGenerationCost,
+} from "#src/pricing.ts";
 
 describe("catalog integrity", () => {
   test("loads and validates (import would throw otherwise)", () => {
@@ -226,6 +232,17 @@ describe("pricing accessors", () => {
       cachedInput: 0.02,
       cacheWrite: 0.25,
       output: 1.2,
+      serviceTierMultipliers: {
+        priority: 2,
+        fast: 2,
+        batch: 0.5,
+        flex: 0.5,
+        incentivized: 0,
+      },
+      cacheWriteByTtl: { "30m": 0.25, "12h": 0.5 },
+      serverToolPricing: {
+        webSearchPerRequest: 0.01,
+      },
       longContextSurcharge: {
         thresholdInputTokens: 272_000,
         inputMultiplier: 2,
@@ -448,15 +465,23 @@ describe("native pricing dimensions", () => {
   });
 
   test("a billed server tool with no price on file prices nothing", () => {
-    // OpenAI models carry no webSearchPerRequest, so a search there is a gap we
-    // surface rather than a cost we invent.
+    // Gemini entries carry no webSearchPerRequest, so a search there is a gap
+    // we surface rather than a cost we invent.
     expect(
-      costForTextUsage("gpt-5.4-nano", {
+      costForTextUsage("gemini-4-carbon", {
         inputTokens: 1000,
         outputTokens: 0,
         serverToolRequests: { webSearch: 1 },
       }),
     ).toBeUndefined();
+    // OpenAI models with webSearch: true bill $0.01 per web search.
+    expect(
+      costForTextUsage("gpt-5.4-nano", {
+        inputTokens: 1_000_000,
+        outputTokens: 0,
+        serverToolRequests: { webSearch: 2 },
+      }),
+    ).toBeCloseTo(0.2 + 0.02, 9);
   });
 });
 
@@ -885,28 +910,32 @@ describe("OpenAI Decisions endpoint and pricing", () => {
   test("prices gpt-6-luna decision usage with $0 output tokens unconditionally", () => {
     // $0.10/1M uncached input, $0.01/1M cached input, $0.125/1M cache write.
     expect(
-      costForDecisionUsage("gpt-6-luna", { inputTokens: 1_000_000 }),
-    ).toBeCloseTo(0.1, 9);
-    expect(
-      costForDecisionUsage("gpt-6-luna", {
-        inputTokens: 1_000_000,
-        cachedInputTokens: 1_000_000,
-      }),
+      costForDecisionUsage("gpt-6-luna", { inputTokens: 100_000 }),
     ).toBeCloseTo(0.01, 9);
     expect(
       costForDecisionUsage("gpt-6-luna", {
-        inputTokens: 1_000_000,
-        cacheWriteTokens: 1_000_000,
+        inputTokens: 100_000,
+        cachedInputTokens: 100_000,
       }),
-    ).toBeCloseTo(0.125, 9);
-    // Mixed: 300k uncached + 600k cached + 100k cache write out of 1M input.
+    ).toBeCloseTo(0.001, 9);
     expect(
       costForDecisionUsage("gpt-6-luna", {
-        inputTokens: 1_000_000,
-        cachedInputTokens: 600_000,
+        inputTokens: 100_000,
         cacheWriteTokens: 100_000,
       }),
-    ).toBeCloseTo((300_000 * 0.1 + 600_000 * 0.01 + 100_000 * 0.125) / 1e6, 9);
+    ).toBeCloseTo(0.0125, 9);
+    // Mixed: 30k uncached + 60k cached + 10k cache write out of 100k input.
+    expect(
+      costForDecisionUsage("gpt-6-luna", {
+        inputTokens: 100_000,
+        cachedInputTokens: 60_000,
+        cacheWriteTokens: 10_000,
+      }),
+    ).toBeCloseTo((30_000 * 0.1 + 60_000 * 0.01 + 10_000 * 0.125) / 1e6, 9);
+    // Above 272k input tokens the long-context input multiplier applies.
+    expect(
+      costForDecisionUsage("gpt-6-luna", { inputTokens: 1_000_000 }),
+    ).toBeCloseTo(0.2, 9);
     // Clamps uncached to 0 if cached + cacheWrite exceeds reported inputTokens.
     expect(
       costForDecisionUsage("gpt-6-luna", {
@@ -1004,5 +1033,206 @@ describe("Realtime audio pricing", () => {
         outputTokens: 200,
       }),
     ).toBeCloseTo((1000 * 0.3 + 400 * 0.03 + 200 * 2.5) * 1e-6, 12);
+  });
+});
+
+describe("Wave 1 modalities, Groq, service tiers, TTLs, and apiEquivalentModel", () => {
+  test("free modality prices explicitly at $0.00 across helpers and aliases", () => {
+    expect(getModel("omni-moderation-latest")).toMatchObject({
+      provider: "openai",
+      pricingOnly: true,
+      pricing: { modality: "free" },
+    });
+    for (const id of ["omni-moderation-latest", "omni-moderation-2024-09-26"]) {
+      expect(
+        costForTextUsage(id, { inputTokens: 10_000, outputTokens: 0 }),
+      ).toBe(0);
+      expect(costForAudioDuration(id, { durationSeconds: 60 })).toBe(0);
+      expect(costForAudioGeneration(id, { inputChars: 1000 })).toBe(0);
+    }
+    expect(
+      costForDecisionUsage("omni-moderation-latest", { inputTokens: 500 }),
+    ).toBe(0);
+  });
+
+  test("audio_duration prices Groq Whisper with 10s minimum and OpenAI Transcribe", () => {
+    // Below 10s minimum bills at 10s: (10 / 3600) * 0.111
+    expect(
+      costForAudioDuration("whisper-large-v3", { durationSeconds: 3 }),
+    ).toBeCloseTo((10 / 3600) * 0.111, 12);
+    expect(
+      costForAudioDuration("whisper-large-v3-turbo", { durationSeconds: 1800 }),
+    ).toBeCloseTo(0.02, 12);
+    // 0 seconds bills $0 even with a minimum billable duration
+    expect(
+      costForAudioDuration("whisper-large-v3", { durationSeconds: 0 }),
+    ).toBe(0);
+    // OpenAI gpt-4o-transcribe: $0.36/hr = $0.006/min; mini: $0.18/hr = $0.003/min
+    expect(
+      costForAudioDuration("gpt-4o-transcribe", { durationSeconds: 60 }),
+    ).toBeCloseTo(0.006, 12);
+    expect(
+      costForAudioDuration("gpt-4o-mini-transcribe-2025-12-15", {
+        durationSeconds: 120,
+      }),
+    ).toBeCloseTo(0.006, 12);
+    // Negative or non-audio models return undefined
+    expect(
+      costForAudioDuration("whisper-large-v3", { durationSeconds: -1 }),
+    ).toBeUndefined();
+    expect(
+      costForAudioDuration("gpt-6-luna", { durationSeconds: 60 }),
+    ).toBeUndefined();
+    expect(
+      computeAudioDurationCost(MODELS, "gpt-4o-transcribe", {
+        durationSeconds: 30,
+      }),
+    ).toBeCloseTo(0.003, 12);
+  });
+
+  test("audio_generation prices token and char TTS models and rejects missing rates", () => {
+    expect(
+      costForAudioGeneration("gpt-4o-mini-tts", {
+        textInputTokens: 1_000_000,
+        audioOutputTokens: 500_000,
+      }),
+    ).toBeCloseTo(0.6 + 6, 9);
+    // Input chars on a token-only TTS model fails closed (undefined)
+    expect(
+      costForAudioGeneration("gpt-4o-mini-tts", { inputChars: 1000 }),
+    ).toBeUndefined();
+    // Custom char-priced catalog entry works
+    const tts = getModel("gpt-4o-mini-tts");
+    if (tts === undefined) throw new Error("gpt-4o-mini-tts missing");
+    const charTts = ModelEntrySchema.parse({
+      ...tts,
+      id: "tts-char-test",
+      pricing: { modality: "audio_generation", perMillionInputChars: 15 },
+    });
+    expect(
+      computeAudioGenerationCost({ [charTts.id]: charTts }, charTts.id, {
+        inputChars: 200_000,
+      }),
+    ).toBeCloseTo(3, 9);
+    // Empty audio_generation pricing object is rejected by schema
+    expect(
+      ModelEntrySchema.safeParse({
+        ...tts,
+        pricing: { modality: "audio_generation" },
+      }).success,
+    ).toBe(false);
+  });
+
+  test("flex, incentivized (0x), and 30m/12h cache-write TTLs bill accurately", () => {
+    const shortUsage = { inputTokens: 100_000, outputTokens: 100_000 };
+    expect(
+      costForTextUsage("gpt-6-astra", { ...shortUsage, serviceTier: "flex" }),
+    ).toBeCloseTo(((100_000 * 10 + 100_000 * 50) / 1_000_000) * 0.5, 9);
+    // OpenAI does not offer Flex or complimentary tokens on GPT-6.3 Astra.
+    for (const serviceTier of ["flex", "incentivized"] as const) {
+      expect(
+        costForTextUsage("gpt-6.3-astra", { ...shortUsage, serviceTier }),
+      ).toBeUndefined();
+    }
+    // Above 272K threshold, flex stacks with longContextSurcharge (2x in, 1.5x out).
+    expect(
+      costForTextUsage("gpt-6-astra", {
+        inputTokens: 1_000_000,
+        outputTokens: 1_000_000,
+        serviceTier: "flex",
+      }),
+    ).toBeCloseTo((20 + 75) * 0.5, 9);
+    expect(
+      costForTextUsage("gpt-6-astra", {
+        ...shortUsage,
+        serviceTier: "incentivized",
+      }),
+    ).toBe(0);
+    // Tool use is excluded from the complimentary offer.
+    expect(
+      costForTextUsage("gpt-6-astra", {
+        ...shortUsage,
+        serviceTier: "incentivized",
+        serverToolRequests: { webSearch: 2 },
+      }),
+    ).toBeCloseTo(0.02, 9);
+    expect(
+      costForTextUsage("gpt-6.3-astra", {
+        inputTokens: 0,
+        outputTokens: 0,
+        cacheWriteTokensByTtl: { "30m": 100_000, "12h": 100_000 },
+      }),
+    ).toBeCloseTo(1 + 2, 9);
+  });
+
+  test("Groq, xAI, Meta, Anthropic, and Google pricing parity entries resolve cleanly", () => {
+    expect(modelsByProvider("groq").length).toBe(5);
+    expect(
+      costForTextUsage("openai/gpt-oss-120b", {
+        inputTokens: 1_000_000,
+        cachedInputTokens: 500_000,
+        outputTokens: 1_000_000,
+      }),
+    ).toBeCloseTo(0.5 * 0.33 + 0.5 * 0.17 + 0.71, 9);
+    // Groq's batch discount does not stack with its cache discount.
+    expect(
+      costForTextUsage("openai/gpt-oss-120b", {
+        inputTokens: 1000,
+        outputTokens: 0,
+        serviceTier: "batch",
+      }),
+    ).toBeUndefined();
+    expect(
+      costForTextUsage("grok-4.7-build", {
+        inputTokens: 1_000_000,
+        outputTokens: 0,
+      }),
+    ).toBeCloseTo(4, 9);
+    expect(
+      costForTextUsage("claude-sonnet-4-5-20250929", {
+        inputTokens: 1_000_000,
+        outputTokens: 1_000_000,
+      }),
+    ).toBeCloseTo(18, 9);
+    expect(
+      costForTextUsage("gpt-realtime-mini", {
+        inputTokens: 1000,
+        audioInputTokens: 800,
+        cachedInputTokens: 200,
+        cachedAudioInputTokens: 200,
+        outputTokens: 500,
+        audioOutputTokens: 400,
+      }),
+    ).toBeCloseTo(
+      (200 * 0.6 + 600 * 10 + 200 * 0.3 + 100 * 2.4 + 400 * 20) * 1e-6,
+      12,
+    );
+    expect(getModel("muse-wonder-1.0-contributor")?.apiEquivalentModel).toBe(
+      "muse-wonder-1.0",
+    );
+  });
+
+  test("apiEquivalentModel must reference another existing catalog entry", () => {
+    const wonder = getModel("muse-wonder-1.0");
+    const contrib = getModel("muse-wonder-1.0-contributor");
+    if (wonder === undefined || contrib === undefined) {
+      throw new Error("Muse Wonder models missing");
+    }
+    expect(
+      CatalogSchema.safeParse({
+        [wonder.id]: wonder,
+        [contrib.id]: contrib,
+      }).success,
+    ).toBe(true);
+    expect(
+      CatalogSchema.safeParse({
+        [contrib.id]: contrib,
+      }).success,
+    ).toBe(false);
+    expect(
+      CatalogSchema.safeParse({
+        [wonder.id]: { ...wonder, apiEquivalentModel: wonder.id },
+      }).success,
+    ).toBe(false);
   });
 });

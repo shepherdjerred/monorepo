@@ -151,7 +151,7 @@ describe("native usage metadata", () => {
 
   test("an unpriceable call reports no cost rather than an understated one", () => {
     const metadata = parseNativeUsage({
-      requestedModel: "gpt-5.4-nano",
+      requestedModel: "gemini-4-carbon",
       provider: "anthropic",
       usage: sdkUsage({
         noCache: 1000,
@@ -163,14 +163,26 @@ describe("native usage metadata", () => {
     expect(metadata.catalogCostUsd).toBeUndefined();
   });
 
-  test("OpenAI web searches make the call unpriced when the catalog has no search rate", () => {
-    const metadata = parseNativeUsage({
+  test("web searches price at $0.01 when on file and stay unpriced otherwise", () => {
+    const priced = parseNativeUsage({
       requestedModel: "gpt-5.4-nano",
       provider: "openai",
       providerExecutedWebSearchRequests: 2,
       usage: sdkUsage({ noCache: 1000, output: 100 }),
     });
-    expect(metadata.serverToolRequests).toEqual({ webSearch: 2 });
-    expect(metadata.catalogCostUsd).toBeUndefined();
+    expect(priced.serverToolRequests).toEqual({ webSearch: 2 });
+    expect(priced.catalogCostUsd).toBeCloseTo(
+      (1000 * 0.2 + 100 * 1.25) / 1_000_000 + 0.02,
+      9,
+    );
+
+    const unpriced = parseNativeUsage({
+      requestedModel: "gpt-realtime-2.1",
+      provider: "openai",
+      providerExecutedWebSearchRequests: 2,
+      usage: sdkUsage({ noCache: 1000, output: 100 }),
+    });
+    expect(unpriced.serverToolRequests).toEqual({ webSearch: 2 });
+    expect(unpriced.catalogCostUsd).toBeUndefined();
   });
 });

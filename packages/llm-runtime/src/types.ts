@@ -1,9 +1,8 @@
+import type { ModelEndpoint, Provider } from "@shepherdjerred/llm-models";
 import type {
   CacheTtl,
-  ModelEndpoint,
-  Provider,
   ServiceTier,
-} from "@shepherdjerred/llm-models";
+} from "@shepherdjerred/llm-models/pricing-schema";
 import type { Registry } from "prom-client";
 import type { z } from "zod";
 

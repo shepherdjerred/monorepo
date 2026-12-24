@@ -1,4 +1,5 @@
-import { getPricing, type TextPricing } from "@shepherdjerred/llm-models";
+import { getPricing } from "@shepherdjerred/llm-models";
+import type { TextPricing } from "@shepherdjerred/llm-models/pricing-schema";
 import { z } from "zod";
 import {
   accountInfo,
@@ -123,15 +124,13 @@ function longContextMultipliersFor(
   pricing: TextPricing,
   contextWindow: string,
 ): { readonly input: number; readonly output: number } {
-  if (
-    contextWindow !== "200k-1M" ||
-    pricing.longContextSurcharge === undefined
-  ) {
+  const surcharge = pricing.longContextSurcharge;
+  if (contextWindow !== "200k-1M" || surcharge === undefined) {
     return { input: 1, output: 1 };
   }
   return {
-    input: pricing.longContextSurcharge.inputMultiplier,
-    output: pricing.longContextSurcharge.outputMultiplier,
+    input: surcharge.inputMultiplier,
+    output: surcharge.outputMultiplier,
   };
 }
 
