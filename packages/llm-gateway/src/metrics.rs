@@ -5,14 +5,18 @@ use crate::archive::ArchiveClient;
 use crate::config::GatewayConfig;
 use crate::otel::OtlpTraceExporter;
 use crate::types::limits::SoftLimit;
+use crate::types::routing::FallbackAttempt;
 use crate::types::{
     AgyQuotaResponse, CapturedTurn, CostBasis, GatewayError, GatewayStore, Provider, QuotaSnapshot,
     RejectionReason, TelemetrySink,
 };
 use async_trait::async_trait;
 use dispatch::dispatch_event;
+pub use labels::{
+    BudgetRejectedLabels, FallbackLabels, QuotaLabels, RequestLabels, SoftLimitLabels, TierLabels,
+    TokenLabels, TurnDimensionLabels,
+};
 use labels::{LabelLimiter, non_empty_label};
-use prometheus_client::encoding::EncodeLabelSet;
 use prometheus_client::encoding::prometheus_text::encode;
 use prometheus_client::metrics::counter::Counter;
 use prometheus_client::metrics::family::Family;
@@ -29,61 +33,6 @@ const DURATION_BUCKETS: [f64; 14] = [
     0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0, 60.0, 120.0,
 ];
 
-#[derive(Clone, Debug, Hash, PartialEq, Eq, EncodeLabelSet)]
-pub struct RequestLabels {
-    pub provider: String,
-    pub model: String,
-    pub billing_mode: String,
-    pub caller: String,
-    pub status: String,
-}
-
-#[derive(Clone, Debug, Hash, PartialEq, Eq, EncodeLabelSet)]
-pub struct TurnDimensionLabels {
-    pub provider: String,
-    pub model: String,
-    pub billing_mode: String,
-    pub caller: String,
-}
-
-#[derive(Clone, Debug, Hash, PartialEq, Eq, EncodeLabelSet)]
-pub struct TokenLabels {
-    pub provider: String,
-    pub model: String,
-    pub billing_mode: String,
-    pub caller: String,
-    pub token_type: String,
-}
-
-#[derive(Clone, Debug, Hash, PartialEq, Eq, EncodeLabelSet)]
-pub struct QuotaLabels {
-    pub provider: String,
-    pub host: String,
-    pub window_id: String,
-}
-
-#[derive(Clone, Debug, Hash, PartialEq, Eq, EncodeLabelSet)]
-pub struct BudgetRejectedLabels {
-    pub provider: String,
-    pub caller: String,
-    pub reason: String,
-}
-
-#[derive(Clone, Debug, Hash, PartialEq, Eq, EncodeLabelSet)]
-pub struct SoftLimitLabels {
-    pub provider: String,
-    pub caller: String,
-    pub scope: String,
-    pub period: String,
-}
-
-#[derive(Clone, Debug, Hash, PartialEq, Eq, EncodeLabelSet)]
-pub struct TierLabels {
-    pub provider: String,
-    pub model: String,
-    pub tier: String,
-}
-
 #[derive(Debug)]
 pub struct GatewayMetrics {
     registry: Registry,
@@ -99,6 +48,7 @@ pub struct GatewayMetrics {
     unpriced_requests: Family<TurnDimensionLabels, Counter>,
     tier_rate_missing: Family<TierLabels, Counter>,
     soft_limit_exceeded: Family<SoftLimitLabels, Counter>,
+    fallback_attempts: Family<FallbackLabels, Counter>,
     models: LabelLimiter,
     callers: LabelLimiter,
     tiers: LabelLimiter,
@@ -132,6 +82,7 @@ impl GatewayMetrics {
         let unpriced_requests = Family::<TurnDimensionLabels, Counter>::default();
         let tier_rate_missing = Family::<TierLabels, Counter>::default();
         let soft_limit_exceeded = Family::<SoftLimitLabels, Counter>::default();
+        let fallback_attempts = Family::<FallbackLabels, Counter>::default();
 
         registry.register(
             "gateway_llm_requests",
@@ -193,6 +144,11 @@ impl GatewayMetrics {
             "Total requests admitted while a budget soft limit was exceeded",
             soft_limit_exceeded.clone(),
         );
+        registry.register(
+            "gateway_fallback_attempts",
+            "Total fallback targets considered after a provider failed",
+            fallback_attempts.clone(),
+        );
 
         Self {
             registry,
@@ -208,6 +164,7 @@ impl GatewayMetrics {
             unpriced_requests,
             tier_rate_missing,
             soft_limit_exceeded,
+            fallback_attempts,
             models: LabelLimiter::default(),
             callers: LabelLimiter::default(),
             tiers: LabelLimiter::default(),
@@ -325,6 +282,17 @@ impl GatewayMetrics {
                 caller: self.callers.bound(caller, true),
                 scope: limit.scope.as_str().to_owned(),
                 period: limit.period.as_str().to_owned(),
+            })
+            .inc();
+    }
+
+    pub fn record_fallback_attempt(&self, attempt: FallbackAttempt) {
+        self.fallback_attempts
+            .get_or_create(&FallbackLabels {
+                from_provider: attempt.from.as_str().to_owned(),
+                to_provider: attempt.to.as_str().to_owned(),
+                reason: attempt.reason.as_str().to_owned(),
+                outcome: attempt.outcome.as_str().to_owned(),
             })
             .inc();
     }
@@ -483,6 +451,10 @@ impl TelemetrySink for TelemetryPipeline {
     fn record_soft_limit_exceeded(&self, caller: &str, provider: Provider, limit: SoftLimit) {
         self.metrics
             .record_soft_limit_exceeded(caller, provider, limit);
+    }
+
+    fn record_fallback_attempt(&self, attempt: FallbackAttempt) {
+        self.metrics.record_fallback_attempt(attempt);
     }
 }
 

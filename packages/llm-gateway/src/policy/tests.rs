@@ -40,6 +40,8 @@ async fn resolves_model_alias_and_checks_acl() -> Result<(), GatewayError> {
             target_model: "llama-3.3-70b".to_owned(),
             fallback_provider: None,
             fallback_model: None,
+            fallback_chain: Vec::new(),
+            retry_on_statuses: Vec::new(),
             enabled: true,
             updated_at: Utc::now(),
         })

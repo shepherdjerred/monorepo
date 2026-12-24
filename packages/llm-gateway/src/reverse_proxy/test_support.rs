@@ -7,7 +7,8 @@ use crate::config::UpstreamUrls;
 use crate::db::MemoryStore;
 use crate::types::limits::LimitStore;
 use crate::types::{
-    BudgetPeriod, CreateVirtualKeyInput, KillSwitchScope, ModelAlias, SpendEventRecord,
+    BudgetPeriod, CreateVirtualKeyInput, FallbackTarget, KillSwitchScope, ModelAlias,
+    SpendEventRecord, default_retry_statuses,
 };
 use futures_util::StreamExt;
 use std::time::Duration;
@@ -50,6 +51,17 @@ impl Gateway {
         adjust: impl FnOnce(&mut GatewayConfig),
     ) -> Result<Self, BoxError> {
         Self::build(upstream, &[], load_test_catalog()?, adjust).await
+    }
+
+    /// Reach OpenAI at `address` and everyone else at `upstream`.
+    pub(super) async fn start_with_openai_at(
+        address: std::net::SocketAddr,
+        upstream: Router,
+    ) -> Result<Self, BoxError> {
+        Self::start_with(upstream, |config| {
+            config.upstream_urls.openai = format!("http://{address}");
+        })
+        .await
     }
 
     async fn build(
@@ -190,11 +202,61 @@ impl Gateway {
                 target_model: model.to_owned(),
                 fallback_provider: None,
                 fallback_model: None,
+                fallback_chain: Vec::new(),
+                retry_on_statuses: Vec::new(),
                 enabled: true,
                 updated_at: Utc::now(),
             })
             .await?;
         Ok(())
+    }
+
+    pub(super) async fn alias_with_fallbacks(
+        &self,
+        alias: &str,
+        targets: &[(Provider, &str)],
+    ) -> Result<(), BoxError> {
+        let ((provider, model), fallbacks) = targets.split_first().ok_or("no target")?;
+        self.store
+            .upsert_alias(ModelAlias {
+                alias: alias.to_owned(),
+                target_provider: (*provider).into(),
+                target_model: (*model).to_owned(),
+                fallback_provider: None,
+                fallback_model: None,
+                fallback_chain: fallbacks
+                    .iter()
+                    .map(|(provider, model)| FallbackTarget {
+                        provider: (*provider).into(),
+                        model: (*model).to_owned(),
+                    })
+                    .collect(),
+                retry_on_statuses: default_retry_statuses(),
+                enabled: true,
+                updated_at: Utc::now(),
+            })
+            .await?;
+        Ok(())
+    }
+
+    /// `provider: outcome (reason)` for each fallback considered.
+    pub(super) async fn fallback_attempts(&self) -> Vec<String> {
+        let attempts = self.telemetry.fallbacks.lock().await;
+        attempts
+            .iter()
+            .map(|attempt| {
+                format!(
+                    "{}: {} ({})",
+                    attempt.to.as_str(),
+                    attempt.outcome.as_str(),
+                    attempt.reason.as_str()
+                )
+            })
+            .collect()
+    }
+
+    pub(super) async fn spend_event_count(&self) -> usize {
+        self.store.state.read().await.spend_events.len()
     }
 
     pub(super) async fn kill_model(&self, model: &str) -> Result<(), GatewayError> {

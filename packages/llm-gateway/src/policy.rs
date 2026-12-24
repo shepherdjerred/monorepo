@@ -1,7 +1,7 @@
 use crate::types::limits::{BudgetScope, RateAdmission, RateOutcome, SoftLimit};
 use crate::types::{
-    BudgetPeriod, GatewayError, GatewayStore, KillSwitch, KillSwitchScope, PolicyRejection,
-    Provider, RejectionReason, VirtualKeyRecord,
+    BudgetPeriod, GatewayError, GatewayStore, KillSwitch, KillSwitchScope, ModelAlias,
+    PolicyRejection, Provider, RejectionReason, RouteTarget, VirtualKeyRecord,
 };
 use chrono::{DateTime, Datelike, Duration as ChronoDuration, Utc};
 use std::sync::Arc;
@@ -16,6 +16,9 @@ pub struct PolicyDecision {
     pub soft_limits_exceeded: Vec<SoftLimit>,
     /// Where the request was counted, for a key with rate limits.
     pub admission: Option<RateAdmission>,
+    /// Where to go, in order, if `provider` fails with one of `retry_on_statuses`.
+    pub fallbacks: Vec<RouteTarget>,
+    pub retry_on_statuses: Vec<u16>,
 }
 
 /// Evaluates kill-switches, logical model aliases, key ACLs, budgets, and rate limits.
@@ -43,8 +46,11 @@ impl PolicyEngine {
         let kill_switches = self.store.list_kill_switches().await?;
         check_global_and_key_kill_switches(&kill_switches, key)?;
 
-        let (resolved_provider, resolved_model, alias_applied) =
-            self.resolve_alias(provider, requested_model).await?;
+        let alias = self.find_alias(requested_model).await?;
+        let (resolved_provider, resolved_model) = match &alias {
+            Some(alias) => (alias.active_target()?, Some(alias.target_model.clone())),
+            None => (provider, requested_model.map(str::to_owned)),
+        };
 
         check_provider_and_model_kill_switches(
             &kill_switches,
@@ -67,34 +73,46 @@ impl PolicyEngine {
         Ok(PolicyDecision {
             provider: resolved_provider,
             model: resolved_model,
-            alias_applied,
             soft_limits_exceeded,
             admission,
+            fallbacks: alias
+                .as_ref()
+                .map(ModelAlias::fallbacks)
+                .unwrap_or_default(),
+            retry_on_statuses: alias
+                .as_ref()
+                .map(|alias| alias.retry_on_statuses.clone())
+                .unwrap_or_default(),
+            alias_applied: alias.map(|alias| alias.alias),
         })
     }
 
-    async fn resolve_alias(
+    /// Check a request already admitted against a fallback target, as if it had been named
+    /// directly. The key must allow the fallback model itself; allowing the alias is not enough.
+    pub(crate) async fn evaluate_fallback(
         &self,
-        route_provider: Provider,
+        key: &VirtualKeyRecord,
+        target: &RouteTarget,
+    ) -> Result<Vec<SoftLimit>, PolicyRejection> {
+        let (provider, model) = (target.provider, Some(target.model.as_str()));
+        let kill_switches = self.store.list_kill_switches().await?;
+        check_global_and_key_kill_switches(&kill_switches, key)?;
+        check_provider_and_model_kill_switches(&kill_switches, provider, model, provider, model)?;
+        check_key_permissions(key, provider, model, model)?;
+        self.check_budgets(key, provider).await
+    }
+
+    pub(crate) async fn find_alias(
+        &self,
         requested_model: Option<&str>,
-    ) -> Result<(Provider, Option<String>, Option<String>), GatewayError> {
-        let Some(model_name) = requested_model else {
-            return Ok((route_provider, None, None));
+    ) -> Result<Option<ModelAlias>, GatewayError> {
+        let Some(name) = requested_model else {
+            return Ok(None);
         };
-
         let aliases = self.store.list_aliases().await?;
-        if let Some(found) = aliases
+        Ok(aliases
             .into_iter()
-            .find(|a| a.enabled && a.alias == model_name)
-        {
-            return Ok((
-                found.active_target()?,
-                Some(found.target_model),
-                Some(found.alias),
-            ));
-        }
-
-        Ok((route_provider, Some(model_name.to_owned()), None))
+            .find(|alias| alias.enabled && alias.alias == name))
     }
 
     /// Check the key's budgets, then those shared by all keys using `provider`.

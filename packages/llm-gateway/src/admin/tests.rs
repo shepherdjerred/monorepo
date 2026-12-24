@@ -138,6 +138,7 @@ async fn health_ready_and_admin_crud_endpoints() -> Result<(), Box<dyn std::erro
         .send()
         .await?;
     assert_eq!(alias_resp.status(), StatusCode::OK);
+    check_fallback_chain_editing(&client, &format!("{base}/admin/v1/aliases")).await?;
 
     let del_resp = client
         .delete(format!("{base}/admin/v1/aliases/smart"))
@@ -323,6 +324,41 @@ async fn batch_reconcile_credential_does_not_grant_admin_access()
             .body(axum::body::Body::empty())?;
         let response = app.clone().oneshot(request).await?;
         assert_eq!(response.status(), expected);
+    }
+    Ok(())
+}
+
+async fn check_fallback_chain_editing(
+    client: &reqwest::Client,
+    url: &str,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let put = async |extra: serde_json::Value| -> Result<_, Box<dyn std::error::Error>> {
+        let mut body = json!({
+            "alias": "smart", "target_provider": "anthropic", "target_model": "claude-sonnet-5-6"
+        });
+        if let (Some(body), Some(extra)) = (body.as_object_mut(), extra.as_object()) {
+            body.extend(extra.clone());
+        }
+        let request = client.put(url).bearer_auth("super-secret-admin");
+        let resp = request.json(&body).send().await?;
+        Ok((resp.status(), resp.json::<serde_json::Value>().await?))
+    };
+    let chain = json!([{"provider": "openai", "model": "gpt-6-luna"}]);
+    let (status, saved) = put(json!({"fallback_chain": chain, "retry_on_statuses": [503]})).await?;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(saved["fallback_chain"], chain);
+    // A client that does not know these fields leaves them as they are.
+    let (_, saved) = put(json!({})).await?;
+    assert_eq!(saved["fallback_chain"], chain);
+    assert_eq!(saved["retry_on_statuses"], json!([503]));
+    for refused in [
+        json!({"retry_on_statuses": [504]}),
+        json!({"fallback_chain": [{"provider": "openai", "model": " "}]}),
+        json!({"fallback_chain": [{"provider": "moonshot", "model": "kimi"}]}),
+        json!({"fallback_chain": vec![chain[0].clone(); 6]}),
+    ] {
+        let (status, _) = put(refused.clone()).await?;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{refused}");
     }
     Ok(())
 }

@@ -1,0 +1,258 @@
+//! Sends a request to the provider its model resolves to, and to its fallbacks when that fails.
+
+use super::ReverseProxyState;
+use super::inbound::InboundBody;
+use super::upstream::{
+    build_upstream_headers, build_upstream_url, resolve_upstream_key, upstream_path,
+};
+use crate::policy::PolicyDecision;
+use crate::types::limits::SoftLimit;
+use crate::types::routing::{FallbackAttempt, FallbackOutcome, FallbackReason};
+use crate::types::{GatewayError, Provider, RouteTarget, VirtualKeyRecord};
+use axum::http::HeaderMap;
+use std::time::Instant;
+
+/// One client request, ready to be sent to any provider that can serve it.
+pub(super) struct Dispatch<'a> {
+    pub(super) state: &'a ReverseProxyState,
+    pub(super) key: &'a VirtualKeyRecord,
+    pub(super) method: reqwest::Method,
+    pub(super) headers: &'a HeaderMap,
+    pub(super) query: Option<&'a str>,
+    pub(super) route: Provider,
+    pub(super) rest: &'a str,
+}
+
+/// The answer to give the client, and who gave it.
+pub(super) struct Served {
+    pub(super) provider: Provider,
+    pub(super) model: Option<String>,
+    pub(super) response: reqwest::Response,
+    pub(super) soft_limits: Vec<SoftLimit>,
+    /// Targets passed over before this one answered.
+    pub(super) fallback_count: u16,
+}
+
+struct Prepared {
+    provider: Provider,
+    url: String,
+    headers: HeaderMap,
+}
+
+enum Answer {
+    Response(reqwest::Response),
+    /// The connection was never made, so nothing ran.
+    Unreachable(GatewayError),
+}
+
+impl Answer {
+    fn reason(&self) -> FallbackReason {
+        match self {
+            Self::Response(response) => FallbackReason::Status(response.status().as_u16()),
+            Self::Unreachable(_) => FallbackReason::Unreachable,
+        }
+    }
+
+    fn into_result(self) -> Result<reqwest::Response, GatewayError> {
+        match self {
+            Self::Response(response) => Ok(response),
+            Self::Unreachable(error) => Err(error),
+        }
+    }
+}
+
+enum FallbackResult {
+    Served(Box<Served>),
+    /// Try the next target.
+    Skipped(FallbackOutcome),
+    /// The provider may have run the request, so nobody else may.
+    Stopped(GatewayError),
+}
+
+impl Dispatch<'_> {
+    pub(super) async fn send(
+        &self,
+        decision: &PolicyDecision,
+        inbound: &mut InboundBody,
+    ) -> Result<Served, GatewayError> {
+        let renamed = decision
+            .model
+            .as_deref()
+            .filter(|_| decision.alias_applied.is_some());
+        let primary = self.prepare(decision.provider, renamed)?;
+        let breaker = &self.state.breaker;
+        let failed =
+            if decision.fallbacks.is_empty() || breaker.allows(decision.provider, Instant::now()) {
+                let answer = self.ask(&primary, renamed, inbound).await?;
+                let retry = match &answer {
+                    Answer::Unreachable(_) => true,
+                    Answer::Response(response) => decision
+                        .retry_on_statuses
+                        .contains(&response.status().as_u16()),
+                };
+                if !retry || decision.fallbacks.is_empty() {
+                    return Ok(primary_answer(decision, answer.into_result()?));
+                }
+                Some(answer)
+            } else {
+                None
+            };
+
+        let mut reason = failed
+            .as_ref()
+            .map_or(FallbackReason::CircuitOpen, Answer::reason);
+        let mut from = decision.provider;
+        for (passed_over, target) in (1..).zip(&decision.fallbacks) {
+            let result = self.fall_back(target, passed_over, decision, inbound).await;
+            let outcome = match &result {
+                FallbackResult::Served(_) => FallbackOutcome::Served,
+                FallbackResult::Skipped(outcome) => *outcome,
+                FallbackResult::Stopped(_) => FallbackOutcome::Failed(FallbackReason::Interrupted),
+            };
+            self.state
+                .telemetry
+                .record_fallback_attempt(FallbackAttempt {
+                    from,
+                    to: target.provider,
+                    reason,
+                    outcome,
+                });
+            match result {
+                FallbackResult::Served(served) => return Ok(*served),
+                FallbackResult::Stopped(error) => return Err(error),
+                FallbackResult::Skipped(FallbackOutcome::Failed(next)) => {
+                    from = target.provider;
+                    reason = next;
+                }
+                FallbackResult::Skipped(_) => {}
+            }
+        }
+
+        // Nobody else could answer. The first failure is the one that explains the request.
+        let answer = match failed {
+            Some(answer) => {
+                if let Some(model) = renamed {
+                    inbound.rename_model(model);
+                }
+                answer
+            }
+            None => self.ask(&primary, renamed, inbound).await?,
+        };
+        Ok(primary_answer(decision, answer.into_result()?))
+    }
+
+    async fn fall_back(
+        &self,
+        target: &RouteTarget,
+        passed_over: u16,
+        decision: &PolicyDecision,
+        inbound: &mut InboundBody,
+    ) -> FallbackResult {
+        let provider = target.provider;
+        if provider != decision.provider && inbound.uses_stored_state() {
+            return FallbackResult::Skipped(FallbackOutcome::Unsupported);
+        }
+        let Ok(prepared) = self.prepare(provider, Some(&target.model)) else {
+            return FallbackResult::Skipped(FallbackOutcome::Unsupported);
+        };
+        let soft_limits = match self.state.policy.evaluate_fallback(self.key, target).await {
+            Ok(soft_limits) => soft_limits,
+            Err(refused) => {
+                tracing::warn!(
+                    key = %self.key.name,
+                    model = %target.model,
+                    error = %refused.error,
+                    "policy refused a fallback"
+                );
+                return FallbackResult::Skipped(FallbackOutcome::Denied);
+            }
+        };
+        if !self.state.breaker.allows(provider, Instant::now()) {
+            return FallbackResult::Skipped(FallbackOutcome::CircuitOpen);
+        }
+        let response = match self.ask(&prepared, Some(&target.model), inbound).await {
+            Ok(Answer::Response(response)) => response,
+            Ok(Answer::Unreachable(_)) => {
+                return FallbackResult::Skipped(FallbackOutcome::Failed(
+                    FallbackReason::Unreachable,
+                ));
+            }
+            Err(error) => return FallbackResult::Stopped(error),
+        };
+        let status = response.status();
+        let code = status.as_u16();
+        // A refusal means this provider cannot take the request, for example a parameter it lacks.
+        let refused = status.is_client_error() && code != 408;
+        if refused || decision.retry_on_statuses.contains(&code) {
+            return FallbackResult::Skipped(FallbackOutcome::Failed(FallbackReason::Status(code)));
+        }
+        FallbackResult::Served(Box::new(Served {
+            provider,
+            model: Some(target.model.clone()),
+            response,
+            soft_limits,
+            fallback_count: passed_over,
+        }))
+    }
+
+    fn prepare(&self, provider: Provider, model: Option<&str>) -> Result<Prepared, GatewayError> {
+        let path = upstream_path(self.route, self.rest, provider, model)?;
+        let credential = resolve_upstream_key(&self.state.config, provider)?;
+        Ok(Prepared {
+            provider,
+            url: build_upstream_url(&self.state.config, provider, &path, self.query)?,
+            headers: build_upstream_headers(self.headers, self.route, provider, &path, credential),
+        })
+    }
+
+    /// Send the request once. An error means the provider may have run it.
+    async fn ask(
+        &self,
+        to: &Prepared,
+        model: Option<&str>,
+        inbound: &mut InboundBody,
+    ) -> Result<Answer, GatewayError> {
+        if let Some(model) = model {
+            inbound.rename_model(model);
+        }
+        let sent = self
+            .state
+            .http_client
+            .request(self.method.clone(), &to.url)
+            .headers(to.headers.clone())
+            .body(inbound.bytes())
+            .send()
+            .await;
+        let healthy = sent
+            .as_ref()
+            .is_ok_and(|response| !response.status().is_server_error());
+        self.state
+            .breaker
+            .record(to.provider, healthy, Instant::now());
+        match sent {
+            Ok(response) => Ok(Answer::Response(response)),
+            Err(err) => {
+                let unreachable = err.is_connect();
+                let error = GatewayError::Upstream(format!(
+                    "upstream {} request failed: {err}",
+                    to.provider.as_str()
+                ));
+                if unreachable {
+                    Ok(Answer::Unreachable(error))
+                } else {
+                    Err(error)
+                }
+            }
+        }
+    }
+}
+
+fn primary_answer(decision: &PolicyDecision, response: reqwest::Response) -> Served {
+    Served {
+        provider: decision.provider,
+        model: decision.model.clone(),
+        response,
+        soft_limits: decision.soft_limits_exceeded.clone(),
+        fallback_count: 0,
+    }
+}

@@ -2,6 +2,8 @@ use super::*;
 use crate::types::{BillingMode, NormalizedUsage, SpendEventDetails};
 
 #[cfg(feature = "postgres-tests")]
+mod fallback_chains;
+#[cfg(feature = "postgres-tests")]
 mod shared_limits;
 #[cfg(feature = "postgres-tests")]
 mod spend_details;
@@ -89,6 +91,8 @@ async fn memory_store_virtual_keys_budgets_spend_and_aliases() -> Result<(), Gat
             target_model: "llama-3.3-70b".to_owned(),
             fallback_provider: None,
             fallback_model: None,
+            fallback_chain: Vec::new(),
+            retry_on_statuses: Vec::new(),
             enabled: true,
             updated_at: now,
         })

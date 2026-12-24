@@ -158,6 +158,7 @@ impl CapturedTurn {
             cost_basis_model: self.cost_basis_model.clone(),
             gross_catalog_cost_usd: self.gross_catalog_cost_usd,
             complimentary_discount_usd: self.complimentary_discount_usd,
+            fallback_count: self.fallback_count,
         }
     }
 

@@ -139,6 +139,7 @@ async fn postgres_spend_details_round_trip_through_the_insert() -> TestResult {
                 cost_basis_model: Some("b".to_owned()),
                 gross_catalog_cost_usd: Some(9.0),
                 complimentary_discount_usd: 10.0,
+                fallback_count: 11,
             },
         })
         .await?;
@@ -162,6 +163,7 @@ async fn postgres_spend_details_round_trip_through_the_insert() -> TestResult {
         ("cost_basis_model", serde_json::json!("b")),
         ("gross_catalog_cost_usd", serde_json::json!(9)),
         ("complimentary_discount_usd", serde_json::json!(10)),
+        ("fallback_count", serde_json::json!(11)),
     ] {
         assert_eq!(row.get(column), Some(&expected), "{column}");
     }

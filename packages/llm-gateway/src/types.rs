@@ -7,10 +7,15 @@ use std::collections::HashMap;
 use thiserror::Error;
 use uuid::Uuid;
 
+mod alias;
 pub mod limits;
 mod recorded_provider;
 mod rejection;
+pub mod routing;
 mod store;
+pub use alias::{
+    FallbackTarget, ModelAlias, RETRYABLE_STATUSES, RouteTarget, default_retry_statuses,
+};
 pub use recorded_provider::{RecordedProvider, RetiredProvider};
 pub use rejection::{PolicyRejection, RejectionReason};
 pub use store::{GatewayStore, SpendLedger, TelemetrySink, TraceImportOutcome};
@@ -213,6 +218,9 @@ pub struct CapturedTurn {
     pub cost_basis: Option<CostBasis>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cost_basis_model: Option<String>,
+    /// Targets passed over before the one that answered.
+    #[serde(default)]
+    pub fallback_count: u16,
     /// The price ignores a service tier the catalog has no multiplier for.
     #[serde(skip)]
     pub tier_rate_missing: bool,
@@ -320,30 +328,8 @@ pub struct SpendEventDetails {
     /// Catalog cost before a complimentary service tier's discount.
     pub gross_catalog_cost_usd: Option<f64>,
     pub complimentary_discount_usd: f64,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct ModelAlias {
-    pub alias: String,
-    pub target_provider: RecordedProvider,
-    pub target_model: String,
-    pub fallback_provider: Option<RecordedProvider>,
-    pub fallback_model: Option<String>,
-    pub enabled: bool,
-    pub updated_at: DateTime<Utc>,
-}
-
-impl ModelAlias {
-    pub(crate) fn active_target(&self) -> Result<Provider, GatewayError> {
-        match self.target_provider {
-            RecordedProvider::Active(provider) => Ok(provider),
-            retired => Err(GatewayError::BadRequest(format!(
-                "model alias '{}' targets retired provider '{}'",
-                self.alias,
-                retired.as_str()
-            ))),
-        }
-    }
+    /// Targets passed over before the one that answered.
+    pub fallback_count: u16,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

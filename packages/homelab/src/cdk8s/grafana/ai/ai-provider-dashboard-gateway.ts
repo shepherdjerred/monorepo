@@ -12,6 +12,7 @@ import { createTimeseriesPanel } from "./ai-provider-dashboard-panels.ts";
  * - `gateway_llm_cost_usd_total{provider, model, billing_mode, caller}`
  * - `gateway_budget_rejected_total{provider, caller, reason}`
  * - `gateway_budget_soft_limit_exceeded_total{provider, caller, scope, period}`
+ * - `gateway_fallback_attempts_total{from_provider, to_provider, reason, outcome}`
  * - `gateway_llm_ttft_seconds_bucket{provider, model, billing_mode, caller, le}`
  * - `gateway_llm_unpriced_requests_total{provider, model, billing_mode, caller}`
  * - `gateway_llm_tier_rate_missing_total{provider, model, tier}`
@@ -258,6 +259,24 @@ function addLlmGatewayAccountingPanels(
         },
       ],
       gridPos: { x: 12, y: 156, w: 12, h: 8 },
+      unit: "short",
+    }),
+  );
+
+  builder.withPanel(
+    createTimeseriesPanel({
+      title: "Gateway Fallbacks (15m)",
+      description:
+        "Fallback targets considered after a provider failed, by the reason the request moved on and what the target did.",
+      targets: [
+        {
+          query:
+            'sum by (from_provider, to_provider, reason, outcome) (increase(gateway_fallback_attempts_total{from_provider=~"$gateway_provider"}[15m])) or on() vector(0)',
+          legend:
+            "{{from_provider}} to {{to_provider}} {{reason}}: {{outcome}}",
+        },
+      ],
+      gridPos: { x: 0, y: 164, w: 12, h: 8 },
       unit: "short",
     }),
   );

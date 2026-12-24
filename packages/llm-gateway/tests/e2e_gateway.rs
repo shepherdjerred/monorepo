@@ -100,6 +100,8 @@ async fn e2e_reverse_proxy_alias_budget_metrics_and_admin() -> Result<(), Box<dy
             target_model: "gpt-6-luna".to_owned(),
             fallback_provider: None,
             fallback_model: None,
+            fallback_chain: Vec::new(),
+            retry_on_statuses: Vec::new(),
             enabled: true,
             updated_at: chrono::Utc::now(),
         })
