@@ -99,6 +99,10 @@ describe("Arcade account handover", () => {
     expect(edgeConfig?.data?.["Caddyfile"]).toContain(
       "https://arcade.sjer.red",
     );
+    // The daily site-health probe requires HSTS, and no proxy adds it here.
+    expect(edgeConfig?.data?.["Caddyfile"]).toContain(
+      'header Strict-Transport-Security "max-age=31536000"',
+    );
     expect(edgeConfig?.data?.["Caddyfile"]).not.toContain("mariokart.sjer.red");
     expect(edgeConfig?.data?.["Caddyfile"]).not.toContain("pokebot.sjer.red");
   });

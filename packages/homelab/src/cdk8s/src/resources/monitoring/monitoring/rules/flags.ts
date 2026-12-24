@@ -21,6 +21,7 @@ export function getFlagsRuleGroups(): PrometheusRuleSpecGroups[] {
             'time() > max by (deployment, flag, issue, status) (feature_flag_exception_review_timestamp_seconds{status=~"implementing|rollout_gated"})',
           ),
           for: "15m",
+          keepFiringFor: "10m",
           labels: { severity: "warning" },
         },
         {

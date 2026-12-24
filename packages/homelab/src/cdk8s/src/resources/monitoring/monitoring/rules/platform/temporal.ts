@@ -8,6 +8,7 @@ import {
   buildTemporalDomainWorkerHealthRules,
 } from "./temporal-worker-health.ts";
 import { getTemporalOpsScheduleRuleGroups } from "./temporal-ops-schedules.ts";
+import { temporalReportHeartbeatStaleRule } from "./temporal-report-rule.ts";
 
 type PrometheusRule = NonNullable<PrometheusRuleSpecGroups["rules"]>[number];
 
@@ -392,24 +393,7 @@ export function getTemporalRuleGroups(): PrometheusRuleSpecGroups[] {
         ...temporalQueueTimeoutRules(),
         ...buildTemporalDomainWorkerHealthRules(),
         ...buildRetainedWorkflowWorkerHealthRules(),
-        {
-          // Freshness state encoding: 2 = pending activation, 1 = fresh,
-          // 0 = stale or missing receipt, -1 = absent, paused, or unregistered.
-          alert: "TemporalReportHeartbeatStale",
-          annotations: {
-            summary: escapePrometheusTemplate(
-              "Scheduled report {{ $labels.schedule_id }} is stale or missing",
-            ),
-            description: escapePrometheusTemplate(
-              "Report schedule {{ $labels.schedule_id }} reported freshness state {{ $value }} (below 1 means stale, missing, or paused), so expected report outputs are overdue. Inspect accepted S3 report receipts and check the schedule in the Temporal UI without disabling it.",
-            ),
-          },
-          expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
-            "temporal_report_freshness_state < 1",
-          ),
-          for: "15m",
-          labels: { severity: "warning" },
-        },
+        temporalReportHeartbeatStaleRule(),
       ],
     },
     {

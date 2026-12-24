@@ -1,4 +1,10 @@
-/** Shared by the Arcade chart and the Caddy image parser smoke check. */
+import { HSTS_HEADER } from "@shepherdjerred/homelab/cdk8s/src/misc/static-site-headers.ts";
+
+/**
+ * Shared by the Arcade chart and the Caddy image parser smoke check. Arcade
+ * bypasses the Cloudflare proxy that adds HSTS to the zone's other sites, so
+ * its own edge sets the header.
+ */
 export function arcadeCaddyfile(upstream: string): string {
   return `{
   admin off
@@ -45,6 +51,7 @@ http://:8082 {
 
 https://arcade.sjer.red {
   import public-tls
+  header Strict-Transport-Security "${HSTS_HEADER}"
   import controller
 }
 
