@@ -21,12 +21,9 @@ import {
 import {
   encryptRecoveryPlan,
   decryptRecoveryPlan,
-  decryptDeliveryPlan,
 } from "#lib/delivery/platform/plan-crypto.ts";
-import {
-  requireOriginalDiscordTarget,
-  readDiscordApplications,
-} from "./tofu-original.ts";
+import { inspectOriginalTarget, type OriginalPlan } from "./original-target.ts";
+import type { frozenTofuBinary } from "./frozen-tofu.ts";
 import { deliveryRequest } from "#lib/delivery/client.ts";
 import { requireModelRecipe } from "#lib/delivery/model/recipe.ts";
 import {
@@ -59,8 +56,8 @@ export type TofuRecoveryTarget = {
   sourceRevision: string;
   /** The original saved plan, whose state lineage and serial bound recovery; null when none was saved. */
   plan: TofuPlanReceipt | null;
-  /** v1 only: the frozen apply a Discord original-target baseline reads. */
-  legacy?: Extract<Snapshot, { kind: "tofu-apply" }>;
+  /** The approved plan of a started apply, whose pre-apply state a Discord original-target settlement reads. */
+  original?: OriginalPlan;
 };
 /** A v1 platform snapshot as a recovery target. */
 export function legacyTofuTarget(snapshot: Snapshot): TofuRecoveryTarget {
@@ -70,7 +67,14 @@ export function legacyTofuTarget(snapshot: Snapshot): TofuRecoveryTarget {
     sourceBuildId: snapshot.source.id,
     sourceRevision: snapshot.source.sourceRevision,
     plan: snapshot.kind === "tofu-apply" ? snapshot.plan : null,
-    ...(snapshot.kind === "tofu-apply" ? { legacy: snapshot } : {}),
+    ...(snapshot.kind === "tofu-apply"
+      ? {
+          original: {
+            deploymentId: snapshot.planDeploymentId,
+            plan: snapshot.plan,
+          },
+        }
+      : {}),
   };
 }
 type Inputs = {
@@ -79,6 +83,8 @@ type Inputs = {
   native: DeliveryJobReceipt;
   fence: () => Promise<void>;
   original?: boolean;
+  /** Resolves the OpenTofu binary that wrote the original plan. */
+  frozenTofu?: typeof frozenTofuBinary;
   approvalWaitFailure?: ApprovalWaitFailure;
 };
 function targetChanged(
@@ -178,44 +184,6 @@ async function saveRecoveryPlan(
       });
 }
 
-async function inspectOriginalTarget(
-  tofu: DeliveryTofuContext,
-  snapshot: Extract<Snapshot, { kind: "tofu-apply" }>,
-  before: Awaited<ReturnType<DeliveryTofuContext["state"]>>,
-  currentPlan: unknown,
-) {
-  const saved = await deliveryRequest(
-    `platform/plans/${encodeURIComponent(snapshot.planDeploymentId)}`,
-    RecordTofuPlanSchema,
-  );
-  if (canonicalJson(saved.receipt) !== canonicalJson(snapshot.plan))
-    throw new Error(
-      "Original approved plan receipt differs from the frozen apply",
-    );
-  const originalPath = path.join(tofu.workspace, "original.tfplan");
-  await Bun.write(
-    originalPath,
-    decryptDeliveryPlan(
-      saved,
-      z.string().parse(Bun.env["DELIVERY_PLAN_ENCRYPTION_PASSPHRASE"]),
-    ),
-    { mode: 0o600 },
-  );
-  const shown = await tofu.command(["show", "-json", originalPath]);
-  const nativeBefore = requireOriginalDiscordTarget(
-    privateProviderJson(shown.stdout),
-    currentPlan,
-    await readDiscordApplications(),
-  );
-  if (canonicalJson(await tofu.state()) !== canonicalJson(before))
-    throw new Error("Remote state changed during original-baseline inspection");
-  return {
-    state: "original",
-    observedAt: new Date().toISOString(),
-    proofSummary: `Original target from authenticated saved plan ${snapshot.plan.planDigest}; same lineage ${before.lineage}, original serial ${String(snapshot.plan.state.serial)}, stable current serial ${String(before.serial)}; complete managed before and independent application values match baseline ${nativeBefore}; state history and acceptance unchanged by this settlement`,
-  };
-}
-
 /**
  * A model tofu deployment as a recovery target: its frozen stack archive,
  * the plan its plan step saved (an apply exists only after one), and
@@ -246,6 +214,15 @@ async function modelRecoveryTarget(
     sourceBuildId: source.sourceBuildId,
     sourceRevision: source.sourceRevision,
     plan: saved?.receipt ?? null,
+    ...(saved !== null &&
+    detail.stages.some((stage) => stage.key === stepStageKey("step", "apply"))
+      ? {
+          original: {
+            deploymentId: detail.deployment.id,
+            plan: saved.receipt,
+          },
+        }
+      : {}),
   };
 }
 
@@ -383,12 +360,15 @@ export async function runTofuRecoveryInWorkspace(
       target.kind === "tofu-apply" &&
       targetChanged(planned.exitCode, changes)
     ) {
-      if (originalTargetRequested(input) && target.legacy !== undefined) {
+      if (originalTargetRequested(input) && target.original !== undefined) {
         return await inspectOriginalTarget(
           tofu,
-          target.legacy,
-          before,
-          privateProviderJson(rendered.stdout),
+          input.frozenTofu,
+          target.original,
+          {
+            before,
+            plan: privateProviderJson(rendered.stdout),
+          },
         );
       }
       throw new Error(

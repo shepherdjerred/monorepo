@@ -1,101 +1,14 @@
 import { expect, test } from "vitest";
 import { useDeliveryFixture } from "#testing/delivery-fixture.ts";
-import { publishVerifiedSet } from "#testing/published-set.ts";
 import { testExecutor, testOperator } from "#testing/seed.ts";
-import { registerTestService } from "#testing/services.ts";
 import {
+  acceptTemporalWorker,
   quarantineSavedStackPlan,
   stackPlanJob,
 } from "#testing/tofu-stack-fixture.ts";
 import type { CompletePlatformRecovery } from "#shared/contract.ts";
 
 const context = useDeliveryFixture();
-const environmentId = "temporal-workers/prod";
-const recipeId = "temporal-workers/proof-fixture";
-
-async function acceptWorker(number: number) {
-  await registerTestService(context.cluster.database, "temporal-workers");
-  await context.delivery.registerPipeline(
-    recipeId,
-    {
-      kind: "manual",
-      reason: "Disposable fixture for accepted recovery executor provenance",
-    },
-    testOperator,
-  );
-  const db = context.cluster.database;
-  await db.configuration.upsert({
-    where: { id: recipeId },
-    create: { id: recipeId, content: {} },
-    update: {},
-  });
-  const environment = await db.environment.upsert({
-    where: { id: environmentId },
-    create: {
-      id: environmentId,
-      serviceId: "temporal-workers",
-      name: "prod",
-      application: "temporal-workers",
-      pipelineRevisionId: recipeId,
-      declaredConfigurationId: recipeId,
-      automatic: false,
-    },
-    update: {},
-  });
-  const imageDigest = `sha256:${number.toString(16).padStart(64, "0")}`;
-  const artifactId = `executor/worker/${String(number)}`;
-  const sourceRevision = number.toString(16).padEnd(40, "0");
-  const { set, buildId } = await publishVerifiedSet(context, {
-    requestId: `publish/${artifactId}`,
-    serviceId: "temporal-workers",
-    pipelineNumber: number,
-    sourceRevision,
-    artifacts: [
-      {
-        id: artifactId,
-        component: "image:temporal-worker",
-        kind: "image",
-        uri: "docker.io/shepherdjerred/temporal-worker",
-        version: `2.0.0-${String(number)}`,
-        digest: imageDigest,
-        runtimeDigests: [imageDigest],
-      },
-    ],
-  });
-  const deployment = await context.delivery.createDeployment(
-    {
-      requestId: `accept/${artifactId}`,
-      environmentId,
-      versionSetRevisionId: set.id,
-      expectedGeneration: environment.generation,
-      kind: "deploy",
-    },
-    testOperator,
-  );
-  await context.delivery.claim(deployment.id, testExecutor);
-  await context.delivery.finish(
-    deployment.id,
-    {
-      status: "succeeded",
-      message: "Accepted independently qualified worker fixture",
-      recoveryRequired: false,
-      observedRevisionId: set.id,
-      evidence: [
-        { kind: "reconciliation", summary: "Qualified worker fixture rollout" },
-        { kind: "acceptance", summary: "Exact worker artifact is live" },
-      ],
-    },
-    testExecutor,
-  );
-  return {
-    acceptedDeploymentId: deployment.id,
-    artifactId,
-    buildId,
-    sourceRevision,
-    imageDigest,
-  };
-}
-
 async function recoveryRequest(deploymentId: string) {
   const { environment } = await context.delivery.detail(deploymentId);
   return {
@@ -162,12 +75,14 @@ test("another reviewed stack keeps its existing recovery path", async () => {
       testOperator,
     ),
   ).rejects.toThrow("No unapproved saved plan");
+  const jobExecutor = await acceptTemporalWorker(context, 101);
   const intent = await context.delivery.requestPlatformRecovery(
     deployment.id,
     request,
     testOperator,
   );
   expect(intent.executionSource).toBeUndefined();
+  expect(intent.jobExecutor).toEqual(jobExecutor);
   const pending = await context.delivery.pendingPlatformRecovery(testExecutor);
   expect(pending.intents.map(({ id }) => id)).toContain(intent.id);
 });
@@ -179,7 +94,7 @@ test("operator evidence pins its executor and releases only the exact failed app
     false,
     "discord",
   );
-  const source = await acceptWorker(101);
+  const source = await acceptTemporalWorker(context, 101);
   const request = await recoveryRequest(deployment.id);
   const intent = await context.delivery.requestPlatformRecovery(
     deployment.id,
@@ -196,7 +111,7 @@ test("operator evidence pins its executor and releases only the exact failed app
       testExecutor,
     ),
   ).rejects.toThrow("immutable pending Workflow");
-  await acceptWorker(102);
+  await acceptTemporalWorker(context, 102);
   const outcome = await context.delivery.platformRecovery(
     intent.id,
     testOperator,

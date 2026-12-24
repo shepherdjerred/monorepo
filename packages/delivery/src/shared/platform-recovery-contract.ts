@@ -101,6 +101,13 @@ export type RequestPlatformRecovery = z.infer<
 >;
 export const PlatformRecoveryIntentSchema = RecoveryIntentSchema.extend({
   executionSource: PlatformRecoveryExecutionSourceSchema.optional(),
+  /**
+   * The qualified executor whose recovery harness a model tofu recovery Job
+   * checks out. The stack still comes from the deployment's frozen archive;
+   * its frozen source may predate the Jobs the harness must prove. Unlike
+   * `executionSource`, it grants and refuses no recovery action.
+   */
+  jobExecutor: PlatformRecoveryExecutionSourceSchema.optional(),
   approvalWaitFailure: ApprovalWaitFailureSchema.optional(),
   nativeReceipts: z
     .array(PlatformRecoveryNativeReceiptSchema)

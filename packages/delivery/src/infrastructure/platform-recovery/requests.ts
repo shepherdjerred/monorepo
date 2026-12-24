@@ -26,6 +26,7 @@ import {
 } from "./failed-approval-plan.ts";
 import {
   heldPlatformRecovery,
+  modelRecoveryRunsJob,
   platformIntentView,
   platformSettlements,
 } from "./context.ts";
@@ -95,6 +96,14 @@ export async function requestPlatformRecovery(
       input.failedApprovalProof,
       this.repositoryId,
     );
+    const jobExecutor =
+      executionSource === undefined && modelRecoveryRunsJob(source)
+        ? await acceptedRecoveryExecutor(tx, this.repositoryId)
+        : undefined;
+    const pins = {
+      ...(executionSource === undefined ? {} : { executionSource }),
+      ...(jobExecutor === undefined ? {} : { jobExecutor }),
+    };
     const intent = await createIntent(tx, {
       id: input.requestId,
       kind: "platform",
@@ -106,7 +115,7 @@ export async function requestPlatformRecovery(
       workflowId: `delivery-platform-recovery/${input.requestId}`,
       detail: {
         nativeReceipts: [],
-        ...(executionSource === undefined ? {} : { executionSource }),
+        ...pins,
       },
     });
     await tx.deployment.update({
@@ -127,7 +136,7 @@ export async function requestPlatformRecovery(
         deploymentId,
         reason: input.reason,
         snapshotFingerprint: source.snapshotFingerprint,
-        ...(executionSource === undefined ? {} : { executionSource }),
+        ...pins,
       },
     });
     return platformIntentView(intent);

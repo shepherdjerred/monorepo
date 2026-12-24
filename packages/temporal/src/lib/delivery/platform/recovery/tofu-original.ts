@@ -28,7 +28,10 @@ const Plan = z.object({
     z.object({
       address: z.string(),
       mode: z.literal("managed"),
-      change: z.object({ before: z.record(z.string(), z.json()) }),
+      change: z.object({
+        actions: z.array(z.string()),
+        before: z.record(z.string(), z.json()),
+      }),
     }),
   ),
   prior_state: z.object({
@@ -45,9 +48,10 @@ const aliases = Object.entries(discordSecrets.entries).map(
 );
 
 /** Discord resource refresh omits tags; independently read each owning application too. */
-export async function readDiscordApplications() {
+async function readDiscordApplications(retained: ReadonlySet<string>) {
   const applications: Record<string, unknown> = {};
   for (const { alias, credential } of aliases) {
+    if (!retained.has(alias)) continue;
     const token = Bun.env[credential];
     if (token === undefined || token.length === 0)
       throw new Error("Original Discord inspection credential is missing");
@@ -84,6 +88,76 @@ export async function readDiscordApplications() {
   return applications;
 }
 
+const settingsAddress = (alias: string) =>
+  `discord_application_settings.${alias}`;
+const dataAddress = (alias: string) =>
+  `data.discord_current_application.${alias}`;
+
+/**
+ * Aliases whose original plan only forgets the resource. Forgetting edits
+ * OpenTofu state and calls no provider, so such a resource may already be
+ * gone from state and has no computed application baseline.
+ */
+function forgottenAliases(original: z.infer<typeof Plan>) {
+  const forgotten = new Set(
+    original.resource_changes
+      .filter(({ change }) => canonicalJson(change.actions) === '["forget"]')
+      .map((row) => row.address),
+  );
+  return aliases
+    .map(({ alias }) => alias)
+    .filter((alias) => forgotten.has(settingsAddress(alias)));
+}
+
+function managedBefore(
+  plan: z.infer<typeof Plan>,
+  required: readonly string[],
+  optional: readonly string[] = [],
+) {
+  const found = plan.resource_changes.map((row) => row.address);
+  const expected = [
+    ...required,
+    ...optional.filter((address) => found.includes(address)),
+  ];
+  if (canonicalJson(found.toSorted()) !== canonicalJson(expected.toSorted()))
+    throw new Error(
+      "Original target requires the complete unique managed Discord inventory",
+    );
+  return new Map(
+    plan.resource_changes.map((row) => [row.address, row.change.before]),
+  );
+}
+
+function applicationBaseline(
+  original: z.infer<typeof Plan>,
+  retained: readonly string[],
+) {
+  const data = original.prior_state.values.root_module.resources.filter(
+    (row) => row.mode === "data",
+  );
+  if (
+    canonicalJson(data.map((row) => row.address).toSorted()) !==
+      canonicalJson(retained.map((alias) => dataAddress(alias)).toSorted()) ||
+    data.some((row) => row.type !== "discord_current_application")
+  )
+    throw new Error(
+      "Original target requires every unique computed application baseline",
+    );
+  return data
+    .map((row) => {
+      const value = Application.safeParse(row.values);
+      if (!value.success)
+        throw new Error(
+          "Original computed application baseline is missing or unknown; provider values withheld",
+        );
+      return {
+        alias: row.address.slice(dataAddress("").length),
+        value: value.data,
+      };
+    })
+    .sort((a, b) => a.alias.localeCompare(b.alias));
+}
+
 /** Prove the ORIGINAL TARGET, not unchanged state history or successful acceptance. */
 export function requireOriginalDiscordTarget(
   original: unknown,
@@ -101,55 +175,32 @@ export function requireOriginalDiscordTarget(
     throw new Error(
       "Original or fresh Discord baseline is incomplete or unknown; provider values withheld",
     );
-  const expected = aliases
-    .map(({ alias }) => `discord_application_settings.${alias}`)
-    .sort();
-  const expectedData = aliases
-    .map(({ alias }) => `data.discord_current_application.${alias}`)
-    .sort();
-  const managed = (plan: z.infer<typeof Plan>) => {
-    if (
-      canonicalJson(plan.resource_changes.map((row) => row.address).sort()) !==
-      canonicalJson(expected)
-    )
-      throw new Error(
-        "Original target requires the complete unique managed Discord inventory",
-      );
-    return plan.resource_changes
-      .map((row) => ({ address: row.address, value: row.change.before }))
-      .sort((a, b) => a.address.localeCompare(b.address));
-  };
-  const data =
-    parsed.data.original.prior_state.values.root_module.resources.filter(
-      (row) => row.mode === "data",
-    );
+  const forgotten = forgottenAliases(parsed.data.original);
+  const retained = aliases
+    .map(({ alias }) => alias)
+    .filter((alias) => !forgotten.includes(alias));
+  const before = managedBefore(
+    parsed.data.original,
+    aliases.map(({ alias }) => settingsAddress(alias)),
+  );
+  const fresh = managedBefore(
+    parsed.data.current,
+    retained.map((alias) => settingsAddress(alias)),
+    forgotten.map((alias) => settingsAddress(alias)),
+  );
+  const baseline = applicationBaseline(parsed.data.original, retained);
   if (
-    canonicalJson(data.map((row) => row.address).sort()) !==
-      canonicalJson(expectedData) ||
-    data.some((row) => row.type !== "discord_current_application") ||
-    canonicalJson(Object.keys(parsed.data.applications).sort()) !==
-      canonicalJson(aliases.map((row) => row.alias).sort())
+    canonicalJson(Object.keys(parsed.data.applications).toSorted()) !==
+    canonicalJson(retained.toSorted())
   )
     throw new Error(
-      "Original target requires all six unique computed application baselines",
+      "Original target requires every unique independent application read",
     );
-  const baseline = data
-    .map((row) => {
-      const value = Application.safeParse(row.values);
-      if (!value.success)
-        throw new Error(
-          "Original computed application baseline is missing or unknown; provider values withheld",
-        );
-      return {
-        alias: row.address.slice("data.discord_current_application.".length),
-        value: value.data,
-      };
-    })
-    .sort((a, b) => a.alias.localeCompare(b.alias));
-  const before = managed(parsed.data.original);
-  const fresh = managed(parsed.data.current);
   if (
-    canonicalJson(before) !== canonicalJson(fresh) ||
+    [...fresh].some(
+      ([address, value]) =>
+        canonicalJson(value) !== canonicalJson(before.get(address)),
+    ) ||
     baseline.some(
       (row) =>
         canonicalJson(row.value) !==
@@ -159,7 +210,37 @@ export function requireOriginalDiscordTarget(
     throw new Error(
       "Provider target differs from its authenticated original pre-apply baseline",
     );
-  return createHash("sha256")
-    .update(canonicalJson({ managed: before, applications: baseline }))
-    .digest("hex");
+  const managed = [...before]
+    .map(([address, value]) => ({ address, value }))
+    .sort((a, b) => a.address.localeCompare(b.address));
+  return {
+    baseline: createHash("sha256")
+      .update(canonicalJson({ managed, applications: baseline }))
+      .digest("hex"),
+    forgotten,
+  };
+}
+
+/** Reads each retained application itself, then proves the original target. */
+export async function proveOriginalDiscordTarget(
+  original: unknown,
+  current: unknown,
+) {
+  const plan = Plan.safeParse(original);
+  if (!plan.success)
+    throw new Error(
+      "Original or fresh Discord baseline is incomplete or unknown; provider values withheld",
+    );
+  const forgotten = new Set(forgottenAliases(plan.data));
+  return requireOriginalDiscordTarget(
+    original,
+    current,
+    await readDiscordApplications(
+      new Set(
+        aliases
+          .map(({ alias }) => alias)
+          .filter((alias) => !forgotten.has(alias)),
+      ),
+    ),
+  );
 }

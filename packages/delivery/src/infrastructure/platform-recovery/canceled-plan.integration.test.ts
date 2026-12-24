@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import { useDeliveryFixture } from "#testing/delivery-fixture.ts";
 import { testExecutor, testOperator } from "#testing/seed.ts";
 import {
+  acceptTemporalWorker,
   quarantineSavedStackPlan,
   stackPlanJob,
 } from "#testing/tofu-stack-fixture.ts";
@@ -14,6 +15,7 @@ async function quarantineCanceledPlan(approved = false) {
     "canceled",
     approved,
   );
+  await acceptTemporalWorker(context, 101);
   const detail = await context.delivery.detail(deployment.id);
   const intent = await context.delivery.requestRecoveryIntent(
     deployment.id,

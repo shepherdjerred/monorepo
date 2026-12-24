@@ -25,7 +25,10 @@ import {
 } from "#infrastructure/platform/policy.ts";
 import { modelTofuSource } from "#infrastructure/platform/plans.ts";
 import { RecipeDefinitionSchema } from "#shared/model/recipe-contract.ts";
-import { stepStageKey } from "#shared/model/stage-keys.ts";
+import {
+  PLAN_APPROVAL_STAGE_KEY,
+  stepStageKey,
+} from "#shared/model/stage-keys.ts";
 
 // Root releases are retired (X6); none can be quarantined after the cutover.
 export const platformRecoveryKinds = new Set([
@@ -95,6 +98,7 @@ export function platformIntentView(row: RecoveryIntent, view?: "deployment") {
         ? {}
         : {
             executionSource: detail["executionSource"],
+            jobExecutor: detail["jobExecutor"],
             approvalWaitFailure: detail["approvalWaitFailure"],
           }),
     }),
@@ -180,7 +184,58 @@ export async function heldPlatformRecovery(
       acceptedDeploymentId: env.acceptedDeploymentId,
     }),
   );
-  return { row, env, target, global, snapshotFingerprint };
+  return { row, env, target, global, snapshotFingerprint, model };
+}
+
+/**
+ * True when a model tofu recovery runs a native Job: a plan was saved, so its
+ * state must be observed. A failure before that settles from native evidence.
+ */
+export function modelRecoveryRunsJob(
+  source: Awaited<ReturnType<typeof heldPlatformRecovery>>,
+) {
+  return (
+    source.model !== null &&
+    source.row.stages.some(
+      (stage) =>
+        stage.key === stepStageKey("step", "plan") &&
+        stage.status === "succeeded",
+    )
+  );
+}
+
+/**
+ * The original target a failed Discord apply may settle at: its approved
+ * saved plan's pre-apply state. An apply the provider refused changes nothing,
+ * so its frozen source may never converge. The reader proves every managed
+ * application still equals that baseline; the deployment stays failed.
+ */
+function originalModelTarget(
+  detail: DeploymentDetail,
+  model: NonNullable<ReturnType<typeof modelTofuTarget>>,
+) {
+  const approval = detail.stages.find(
+    (stage) => stage.key === PLAN_APPROVAL_STAGE_KEY,
+  );
+  const apply = detail.stages.find(
+    (stage) => stage.key === stepStageKey("step", "apply"),
+  );
+  if (
+    apply === undefined ||
+    model.stack !== "discord" ||
+    detail.deployment.status !== "failed" ||
+    approval?.status !== "succeeded" ||
+    apply.status === "succeeded"
+  )
+    return {};
+  return {
+    original: fingerprint({
+      kind: "tofu-original-target",
+      ...model,
+      planDeploymentId: detail.deployment.id,
+      planDigest: approval.operationId,
+    }),
+  };
 }
 
 function targetFingerprint(detail: DeploymentDetail) {
@@ -220,7 +275,8 @@ export function platformSettlements(
   // A model tofu recovery converges forward: the stack equals its frozen
   // archive with zero proposed changes, directly or after an exact recovery
   // plan is approved by stack policy and applied. When no plan was saved and
-  // zero apply stages exist, pre-effect read-only settlement is also allowed.
+  // zero apply stages exist, pre-effect read-only settlement is also allowed;
+  // a failed Discord apply may instead prove its original target.
   const model = modelTofuTarget(detail);
   if (model !== null) {
     const savedPlan =
@@ -235,6 +291,7 @@ export function platformSettlements(
       detail.stages.every((stage) => !stage.key.endsWith("apply"));
     return {
       desired: fingerprint({ kind: "tofu", ...model }),
+      ...originalModelTarget(detail, model),
       ...(unapplied
         ? {
             readonly: fingerprint({

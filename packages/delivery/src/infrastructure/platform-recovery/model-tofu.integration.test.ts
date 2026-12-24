@@ -2,6 +2,8 @@ import { expect, test } from "vitest";
 import { useDeliveryFixture } from "#testing/delivery-fixture.ts";
 import { testExecutor, testOperator } from "#testing/seed.ts";
 import {
+  acceptTemporalWorker,
+  quarantineFailedStackApply,
   requestStackDeployment,
   savedStackPlan,
   stackPlanJob,
@@ -296,6 +298,7 @@ test("an unapplied model tofu deployment settles readonly without re-planning, w
     },
     testExecutor,
   );
+  await acceptTemporalWorker(context, 101);
   const nextDetail = await context.delivery.detail(next.id);
   const nextIntent = await context.delivery.requestRecoveryIntent(
     next.id,
@@ -341,6 +344,7 @@ test("admitting recovery apply on a deferred-lock model tofu deployment acquires
     testExecutor,
   );
   expect(await db.platformLock.count()).toBe(0);
+  await acceptTemporalWorker(context, 101);
 
   const detail = await context.delivery.detail(deployment.id);
   const intent = await context.delivery.requestRecoveryIntent(
@@ -506,4 +510,112 @@ test("admitting recovery apply on a deferred-lock model tofu deployment acquires
   expect(
     await db.targetLock.count({ where: { deploymentId: deployment.id } }),
   ).toBe(0);
+});
+
+test("a failed Discord apply settles at its original target and releases the platform lock without acceptance", async () => {
+  const db = context.cluster.database;
+  const { deployment, original, applyJob } = await quarantineFailedStackApply(
+    context,
+    "discord",
+  );
+  const executor = await acceptTemporalWorker(context, 101);
+  expect(
+    await db.platformLock.findUniqueOrThrow({ where: { id: "platform" } }),
+  ).toMatchObject({ deploymentId: deployment.id });
+  const detail = await context.delivery.detail(deployment.id);
+  const intent = await context.delivery.requestPlatformRecovery(
+    deployment.id,
+    {
+      requestId: "stack/recovery/original",
+      reason: "Prove Discord refused the apply and nothing changed",
+      expectedEnvironmentGeneration: detail.environment.generation,
+    },
+    testOperator,
+  );
+  // Later worker releases never move the pinned harness.
+  await acceptTemporalWorker(context, 102);
+  const recovery = await context.delivery.platformRecovery(
+    intent.id,
+    testOperator,
+  );
+  expect(recovery.intent.jobExecutor).toEqual(executor);
+  expect(Object.keys(recovery.expectedSettlements).sort()).toEqual([
+    "desired",
+    "original",
+  ]);
+  const fingerprint = recovery.expectedSettlements.original;
+  if (fingerprint === undefined) throw new Error("Expected original target");
+  const inspectJob = { ...recoveryJob, requestId: intent.id };
+  await context.delivery.recordPlatformRecoveryNative(
+    intent.id,
+    { action: "inspect", receipt: inspectJob },
+    testExecutor,
+  );
+  const proof = {
+    expectedEnvironmentGeneration:
+      recovery.intent.expectedEnvironmentGeneration,
+    snapshotFingerprint: recovery.intent.snapshotFingerprint,
+    observedAt: new Date().toISOString(),
+    sourceWorkflow: {
+      workflowId: `delivery/${deployment.id}`,
+      status: "FAILED" as const,
+    },
+    nativeJobs: [
+      {
+        ...original.receipt.nativeJob,
+        status: "Complete" as const,
+        podsAbsent: true,
+      },
+      { ...applyJob, status: "Failed" as const, podsAbsent: true },
+      { ...inspectJob, status: "Complete" as const, podsAbsent: true },
+    ],
+    settlement: { state: "original" as const, fingerprint },
+    proofSummary:
+      "Original target from the authenticated saved plan matches fresh provider reads",
+  };
+  await expect(
+    context.delivery.completePlatformRecovery(
+      intent.id,
+      {
+        ...proof,
+        settlement: { state: "original", fingerprint: "0".repeat(64) },
+      },
+      testExecutor,
+    ),
+  ).rejects.toMatchObject({ code: "CONFLICT" });
+  await context.delivery.completePlatformRecovery(
+    intent.id,
+    proof,
+    testExecutor,
+  );
+  const settled = await context.delivery.detail(deployment.id);
+  expect(settled.deployment).toMatchObject({
+    status: "failed",
+    recoveryRequired: false,
+  });
+  expect(settled.environment).toMatchObject({
+    activeDeploymentId: null,
+    acceptedDeploymentId: null,
+  });
+  expect(await db.platformLock.count()).toBe(0);
+});
+
+test("another stack's failed apply must still converge forward", async () => {
+  const { deployment } = await quarantineFailedStackApply(context, "anthropic");
+  await acceptTemporalWorker(context, 101);
+  const detail = await context.delivery.detail(deployment.id);
+  const intent = await context.delivery.requestPlatformRecovery(
+    deployment.id,
+    {
+      requestId: "stack/recovery/forward",
+      reason: "Inspect the partial apply of another reviewed stack",
+      expectedEnvironmentGeneration: detail.environment.generation,
+    },
+    testOperator,
+  );
+  const recovery = await context.delivery.platformRecovery(
+    intent.id,
+    testOperator,
+  );
+  expect(Object.keys(recovery.expectedSettlements)).toEqual(["desired"]);
 });

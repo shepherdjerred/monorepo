@@ -1076,9 +1076,12 @@ independently settling its quarantine. Read-only inspection must prove the
 original Workflow closed, every original and recovery Job settled, and an
 exact frozen desired or genuinely accepted prior target. Missing Job receipts
 or deleted resources alone never prove that an external write did not occur.
-A first apply without an accepted prior may instead settle the `original`
-target: inspection authenticates its approved saved plan against fresh
-provider reads and a stable state lineage and serial. Partial recovery produces
+A failed Discord apply may instead settle the `original` target: inspection
+authenticates its approved saved plan against fresh provider reads and a stable
+state lineage and serial, and excuses only resources that plan forgets from
+state. The deployment stays failed. A model recovery Job runs its harness from
+the accepted `temporal-workers/prod` source revision, which the intent pins, and
+the stack from the deployment's frozen archive. Partial recovery produces
 a new immutable encrypted plan on the same intent, subject to the stack's
 approval policy.
 

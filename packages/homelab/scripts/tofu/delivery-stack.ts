@@ -39,9 +39,11 @@ export type DeliveryTofuContext = {
   stack: TofuStack;
   workspace: string;
   state: () => Promise<DeliveryTofuState>;
+  /** `binary` replaces the checkout's OpenTofu, to read a plan another version wrote. */
   command: (
     args: readonly string[],
     allowedCodes?: readonly number[],
+    binary?: string,
   ) => Promise<CommandResult>;
 };
 export type DeliveryTofuRunner = (
@@ -243,9 +245,10 @@ export async function withDeliveryTofuStack<T>(
     const command = async (
       args: readonly string[],
       allowedCodes: readonly number[] = [0],
+      binary = "tofu",
     ) =>
       await runner(
-        ["tofu", `-chdir=${stackDirectory}`, ...args],
+        [binary, `-chdir=${stackDirectory}`, ...args],
         env,
         allowedCodes,
       );

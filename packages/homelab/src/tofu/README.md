@@ -410,6 +410,11 @@ provider configuration and manages descriptions, install URLs, interaction
 endpoints, role-connection URLs, and tags. Every application has
 `prevent_destroy`; applications are never created or deleted by this stack.
 
+Set `custom_install_url` only for a public bot. Discord allows no default
+install link on a private application, so the plan succeeds and the apply
+fails. Invite a private bot, such as Server Bridge, with an OAuth2 authorize
+URL instead.
+
 Bot tokens remain Developer Portal/1Password-managed. Userbots/selfbots, guild layout, commands, and bot-token rotation are intentionally outside this stack.
 
 ### OpenAI

@@ -217,3 +217,157 @@ export async function quarantineSavedStackPlan(
   );
   return { deployment, executor, original };
 }
+
+/** Ends with an approved plan whose apply Job failed, still holding the platform lock. */
+export async function quarantineFailedStackApply(
+  context: Context,
+  stack: "anthropic" | "discord",
+) {
+  const { deployment, buildId } = await requestStackDeployment(context, {
+    stack,
+  });
+  await startStackPlan(context, deployment.id);
+  const original = savedStackPlan(deployment.id, buildId, stack);
+  const applyJob = {
+    ...stackPlanJob,
+    name: `delivery-${"6".repeat(40)}`,
+    uid: "77777777-7777-4777-8777-777777777777",
+    requestId: deployment.id,
+  };
+  const stage = async (
+    key: string,
+    status: "running" | "succeeded",
+    record: { operationId: string; message: string },
+  ) => {
+    await context.delivery.stage(
+      deployment.id,
+      { key, status, ...record, evidence: [] },
+      testExecutor,
+    );
+  };
+  await context.delivery.recordTofuPlan(original, testExecutor);
+  await stage("step-plan", "succeeded", {
+    operationId: stackPlanJob.name,
+    message: JSON.stringify(original.receipt.nativeJob),
+  });
+  const approval = { operationId: original.receipt.planDigest };
+  await stage("step-approve", "running", {
+    ...approval,
+    message: "Waiting for a human decision",
+  });
+  await context.delivery.approveTofuPlan(
+    deployment.id,
+    {
+      decision: "approved",
+      planDigest: original.receipt.planDigest,
+      reason: "Approved the exact saved plan",
+    },
+    testOperator,
+  );
+  await stage("step-approve", "succeeded", {
+    ...approval,
+    message: "step-approve: succeeded",
+  });
+  await stage("step-apply", "running", {
+    operationId: applyJob.name,
+    message: JSON.stringify(applyJob),
+  });
+  await context.delivery.finish(
+    deployment.id,
+    {
+      status: "failed",
+      message: "The provider refused the apply",
+      recoveryRequired: true,
+      evidence: [],
+    },
+    testExecutor,
+  );
+  return { deployment, original, applyJob };
+}
+
+const environmentId = "temporal-workers/prod";
+const recipeId = "temporal-workers/proof-fixture";
+
+/** An accepted `temporal-workers/prod` release: the qualified executor a recovery Job pins. */
+export async function acceptTemporalWorker(context: Context, number: number) {
+  await registerTestService(context.cluster.database, "temporal-workers");
+  await context.delivery.registerPipeline(
+    recipeId,
+    {
+      kind: "manual",
+      reason: "Disposable fixture for accepted recovery executor provenance",
+    },
+    testOperator,
+  );
+  const db = context.cluster.database;
+  await db.configuration.upsert({
+    where: { id: recipeId },
+    create: { id: recipeId, content: {} },
+    update: {},
+  });
+  const environment = await db.environment.upsert({
+    where: { id: environmentId },
+    create: {
+      id: environmentId,
+      serviceId: "temporal-workers",
+      name: "prod",
+      application: "temporal-workers",
+      pipelineRevisionId: recipeId,
+      declaredConfigurationId: recipeId,
+      automatic: false,
+    },
+    update: {},
+  });
+  const imageDigest = `sha256:${number.toString(16).padStart(64, "0")}`;
+  const artifactId = `executor/worker/${String(number)}`;
+  const sourceRevision = number.toString(16).padEnd(40, "0");
+  const { set, buildId } = await publishVerifiedSet(context, {
+    requestId: `publish/${artifactId}`,
+    serviceId: "temporal-workers",
+    pipelineNumber: number,
+    sourceRevision,
+    artifacts: [
+      {
+        id: artifactId,
+        component: "image:temporal-worker",
+        kind: "image",
+        uri: "docker.io/shepherdjerred/temporal-worker",
+        version: `2.0.0-${String(number)}`,
+        digest: imageDigest,
+        runtimeDigests: [imageDigest],
+      },
+    ],
+  });
+  const deployment = await context.delivery.createDeployment(
+    {
+      requestId: `accept/${artifactId}`,
+      environmentId,
+      versionSetRevisionId: set.id,
+      expectedGeneration: environment.generation,
+      kind: "deploy",
+    },
+    testOperator,
+  );
+  await context.delivery.claim(deployment.id, testExecutor);
+  await context.delivery.finish(
+    deployment.id,
+    {
+      status: "succeeded",
+      message: "Accepted independently qualified worker fixture",
+      recoveryRequired: false,
+      observedRevisionId: set.id,
+      evidence: [
+        { kind: "reconciliation", summary: "Qualified worker fixture rollout" },
+        { kind: "acceptance", summary: "Exact worker artifact is live" },
+      ],
+    },
+    testExecutor,
+  );
+  return {
+    acceptedDeploymentId: deployment.id,
+    artifactId,
+    buildId,
+    sourceRevision,
+    imageDigest,
+  };
+}

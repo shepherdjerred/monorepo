@@ -106,7 +106,12 @@ export function recoveryExecutionJob(
     return {
       ...job,
       runnerImage: frozenRunnerImage(detail, model.runner),
-      sourceRevision: revision ?? source.sourceRevision,
+      // The harness must know every Job contract it proves, so it runs from a
+      // qualified executor; only the stack comes from the frozen archive.
+      sourceRevision:
+        revision ??
+        input.intent.jobExecutor?.sourceRevision ??
+        source.sourceRevision,
       input: jobInput(input, {
         target: "tofu",
         stack: model.stack,

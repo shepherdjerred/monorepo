@@ -36,7 +36,6 @@
       "vault_item_id": "yqp25gif2grm5gkg6l44e6vmxy",
       "vault_field": "DISCORD_BOT_TOKEN",
       "description": "",
-      "custom_install_url": "https://discord.com/oauth2/authorize?client_id=1119453338468089868&scope=bot%20applications.commands&permissions=268520512",
       "tags": []
     }
   }

@@ -16,6 +16,7 @@ import { legacyTofuTarget, runTofuRecoveryInWorkspace } from "./tofu.ts";
 import { tofuPlanReceipt } from "#lib/delivery/model/tofu-testing.ts";
 import { requireOriginalDiscordTarget } from "./tofu-original.ts";
 import { createHash } from "node:crypto";
+import { z } from "zod";
 import { STACK_MANIFEST } from "homelab/scripts/tofu/tofu-stack-manifest.ts";
 const secrets = STACK_MANIFEST.discord.secretObject;
 if (secrets === undefined)
@@ -122,7 +123,61 @@ test("original Discord target compares six managed before rows and six computed 
       structuredClone(original),
       original.applications,
     ),
-  ).toMatch(/^[a-f0-9]{64}$/u);
+  ).toEqual({
+    baseline: expect.stringMatching(/^[a-f0-9]{64}$/u),
+    forgotten: [],
+  });
+});
+
+/** Birmel's retirement: its plan only forgets it, so no data source reads it. */
+function forgettingBirmel() {
+  const original = discordBefore();
+  const row = original.resource_changes.find(({ address }) =>
+    address.endsWith(".birmel"),
+  );
+  if (row === undefined) throw new Error("Birmel fixture required");
+  row.change.actions = ["forget"];
+  const root = original.prior_state.values.root_module;
+  root.resources = root.resources.filter(
+    ({ address }) => !address.endsWith(".birmel"),
+  );
+  const current = structuredClone(original);
+  const { birmel: _birmel, ...applications } = original.applications;
+  return { original, current, applications };
+}
+
+test("original Discord target accepts a state-only forget before and after it commits", () => {
+  const { original, current, applications } = forgettingBirmel();
+  const pending = requireOriginalDiscordTarget(original, current, applications);
+  current.resource_changes = current.resource_changes.filter(
+    ({ address }) => !address.endsWith(".birmel"),
+  );
+  const committed = requireOriginalDiscordTarget(
+    original,
+    current,
+    applications,
+  );
+  expect(committed).toEqual(pending);
+  expect(committed.forgotten).toEqual(["birmel"]);
+});
+
+test("a state-only forget excuses no other resource", () => {
+  const { original, current, applications } = forgettingBirmel();
+  const kept = current.resource_changes.filter(
+    ({ address }) => !address.endsWith(".minecraft"),
+  );
+  expect(() =>
+    requireOriginalDiscordTarget(
+      original,
+      { ...current, resource_changes: kept },
+      applications,
+    ),
+  ).toThrow("complete unique managed Discord inventory");
+  const changed = structuredClone(applications);
+  changed["minecraft"]!.description = "applied";
+  expect(() =>
+    requireOriginalDiscordTarget(original, current, changed),
+  ).toThrow("differs from its authenticated original");
 });
 test.each([
   "managed drift",
@@ -246,13 +301,17 @@ test("first Discord apply authenticates original saved bytes and settles only or
     stack: "discord",
     workspace,
     state: async () => state,
-    command: async (args) => {
+    command: async (args, _codes, binary) => {
       if (args[0] === "plan") return { stdout: "", exitCode: 2 };
       if (args[0] !== "show") throw new Error("No provider mutations allowed");
-      if (args[2]?.endsWith("original.tfplan"))
-        expect(new Uint8Array(await Bun.file(args[2]).arrayBuffer())).toEqual(
-          bytes,
-        );
+      const original = args[2]?.endsWith("original.tfplan") === true;
+      expect(binary).toBe(original ? "/frozen/tofu" : undefined);
+      if (original)
+        expect(
+          new Uint8Array(
+            await Bun.file(z.string().parse(args[2])).arrayBuffer(),
+          ),
+        ).toEqual(bytes);
       return { stdout: JSON.stringify(discordBefore()), exitCode: 0 };
     },
   };
@@ -264,6 +323,10 @@ test("first Discord apply authenticates original saved bytes and settles only or
       throw new Error("No apply admission allowed");
     },
     original: true,
+    frozenTofu: async (revision: string) => {
+      expect(revision).toBe(receipt.sourceRevision);
+      return "/frozen/tofu";
+    },
   };
   try {
     const result = await runTofuRecoveryInWorkspace(input, "inspect", tofu);

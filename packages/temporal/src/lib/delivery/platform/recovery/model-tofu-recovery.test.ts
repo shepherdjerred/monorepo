@@ -204,6 +204,29 @@ describe("model tofu platform recovery (X8)", () => {
     expect(env).toContain("DELIVERY_ARCHIVE_READER_ACCESS_KEY_ID");
   });
 
+  it("runs the harness from the intent's qualified executor, not the frozen source", () => {
+    const context = quarantined([{ request: planRequest, status: "running" }]);
+    const jobExecutor = {
+      acceptedDeploymentId: "worker/deployment",
+      artifactId: "worker/image",
+      buildId: "worker/build",
+      sourceRevision: "e".repeat(40),
+      imageDigest: `sha256:${"e".repeat(64)}`,
+    };
+    for (const action of ["inspect", "plan", "apply"] as const)
+      expect(
+        recoveryExecutionJob(context, {
+          intent: { ...context.intent, jobExecutor },
+          action,
+          attempt: 1,
+        }),
+      ).toMatchObject({
+        runnerImage: planRequest.runnerImage,
+        sourceRevision: jobExecutor.sourceRevision,
+        input: { archive: { uri: archive.uri, digest: archive.digest } },
+      });
+  });
+
   it("proves the plan Job, and the apply Job once a plan was saved", async () => {
     const planOnly = quarantined([{ request: planRequest, status: "running" }]);
     const planJobs = reader([planRequest]);

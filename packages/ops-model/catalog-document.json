@@ -4060,7 +4060,7 @@
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "tofu-discord/prod/1",
-      "configurationRevisionId": "tofu-discord/prod/4"
+      "configurationRevisionId": "tofu-discord/prod/5"
     },
     {
       "id": "tofu-dockerhub/prod",
