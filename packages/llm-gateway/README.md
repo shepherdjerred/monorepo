@@ -221,8 +221,12 @@ All `/admin/v1/*` routes require `Authorization: Bearer $ADMIN_TOKEN`.
   `tpm_limit` or `expires_at`. An empty list of providers or models allows all.
 - A secret is returned once, by create and rotate. No response contains a hash.
 - Without `grace_seconds`, a rotation ends the old secret at once. The limit is
-  seven days, and only the latest old secret can still work. Replicas on a
-  release older than migration 11 refuse the old secret immediately.
+  seven days. Replicas on a release older than migration 11 refuse the old secret
+  immediately.
+- Only the latest old secret has a grace period. Rotating again while one runs
+  ends the older secret at once, whatever time it had left. That is also how to end
+  a grace period early: rotate with `grace_seconds` again, so that callers on the
+  current secret keep working while they move to the new one.
 - A deleted key keeps its row, so its spend and batches stay attributed. Its
   budgets go, and its name becomes free.
 - `last_used_at` is exact to the minute.
