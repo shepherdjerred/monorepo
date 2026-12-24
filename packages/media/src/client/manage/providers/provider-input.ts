@@ -23,7 +23,7 @@ export const CREDENTIAL_FIELDS: Readonly<Record<string, readonly string[]>> = {
   animez: ["username", "password", "pid"],
   opensubtitles: ["apiKey", "userAgent", "username", "password"],
   assrt: ["token"],
-  subhd: ["baseUrl", "token", "instanceId"],
+  subhd: ["baseUrl", "token", "profileName"],
 };
 
 /**

@@ -240,3 +240,20 @@ test("unknown policy needs no hidden private values; unchecked verification cann
     verified: false,
   });
 });
+
+test("SubHD asks for the browser service address, token, and profile", () => {
+  const replaced = readProvider(
+    providerForm({
+      replaceCredential: "on",
+      "credential.baseUrl": "http://browser.browser.svc.cluster.local:7490",
+      "credential.token": "fixture",
+      "credential.profileName": "subhd",
+    }),
+    ProviderStatusSchema.parse({ ...tracker, id: "subhd", kind: "subtitle" }),
+  );
+  expect(replaced.ok && replaced.input.credential).toEqual({
+    baseUrl: "http://browser.browser.svc.cluster.local:7490",
+    token: "fixture",
+    profileName: "subhd",
+  });
+});

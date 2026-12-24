@@ -1,24 +1,17 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { PinchtabSportsBrowser } from "@shepherdjerred/streambot/sports/pinchtab.ts";
+import { z } from "zod";
+import { SportsBrowser } from "@shepherdjerred/streambot/sports/browser/sports-browser.ts";
 
 function sessionResponse(url: string, tabId: string): Response | null {
-  if (url.endsWith("/instances")) {
-    return Response.json({
-      instances: [
-        {
-          id: "inst-streambot",
-          profileName: "streambot",
-          status: "running",
-        },
-      ],
-    });
+  if (url.endsWith("/v1/profiles/streambot/start")) {
+    return Response.json({ id: "sess-streambot" });
   }
-  return url.endsWith("/tabs/open") ? Response.json({ id: tabId }) : null;
+  return url.endsWith("/v1/tabs/open") ? Response.json({ id: tabId }) : null;
 }
 
-function testBrowser(): PinchtabSportsBrowser {
-  return new PinchtabSportsBrowser({
-    baseUrl: "http://pinchtab.test",
+function testBrowser(): SportsBrowser {
+  return new SportsBrowser({
+    baseUrl: "http://browser.test",
     token: "test-token",
   });
 }
@@ -32,7 +25,7 @@ async function testRuntimeStreams() {
 
 afterEach(() => vi.unstubAllGlobals());
 
-describe("PinchtabSportsBrowser streams", () => {
+describe("SportsBrowser streams", () => {
   it("discovers browser network requests without evaluation and closes the tab", async () => {
     const requests: { url: string; init: RequestInit | undefined }[] = [];
     let captures = 0;
@@ -48,7 +41,7 @@ describe("PinchtabSportsBrowser streams", () => {
         requests.push({ url, init });
         const session = sessionResponse(url, "tab-stream");
         if (session !== null) return session;
-        if (url.includes("/snapshot?interactive=true")) {
+        if (url.endsWith("/snapshot")) {
           return Response.json({
             nodes: [
               {
@@ -123,7 +116,7 @@ describe("PinchtabSportsBrowser streams", () => {
       requests.find(({ url }) => url.endsWith("/action"))?.init?.body,
     ).toBe(JSON.stringify({ kind: "click", ref: "e1" }));
     expect(
-      requests.some(({ url }) => url.endsWith("/tabs/tab-stream/close")),
+      requests.some(({ url }) => url.endsWith("/v1/tabs/tab-stream/close")),
     ).toBe(true);
   });
 
@@ -139,7 +132,7 @@ describe("PinchtabSportsBrowser streams", () => {
         if (url.includes("/network?filter=m3u8")) {
           return Response.json({ entries: [] });
         }
-        if (url.includes("/snapshot?interactive=true")) {
+        if (url.endsWith("/snapshot")) {
           return Response.json({
             nodes: [
               {
@@ -195,13 +188,13 @@ describe("PinchtabSportsBrowser streams", () => {
       },
     });
     expect(requests.some((url) => url.endsWith("/action"))).toBe(false);
-    expect(requests.some((url) => url.endsWith("/tabs/tab-frame/close"))).toBe(
-      true,
-    );
+    expect(
+      requests.some((url) => url.endsWith("/v1/tabs/tab-frame/close")),
+    ).toBe(true);
   });
 });
 
-describe("PinchtabSportsBrowser TvSportsLive player", () => {
+describe("SportsBrowser TvSportsLive player", () => {
   it("plays a TvSportsLive embed and captures its browser HLS request", async () => {
     const requests: { url: string; init: RequestInit | undefined }[] = [];
     let captures = 0;
@@ -230,7 +223,7 @@ describe("PinchtabSportsBrowser TvSportsLive player", () => {
                   ],
           });
         }
-        if (url.includes("/snapshot?interactive=true")) {
+        if (url.endsWith("/snapshot")) {
           return Response.json({
             nodes: [
               {
@@ -265,9 +258,9 @@ describe("PinchtabSportsBrowser TvSportsLive player", () => {
     expect(
       requests.find(({ url }) => url.endsWith("/action"))?.init?.body,
     ).toBe(JSON.stringify({ kind: "click", ref: "e1" }));
-    expect(requests.some(({ url }) => url.endsWith("/tabs/tab-tv/close"))).toBe(
-      true,
-    );
+    expect(
+      requests.some(({ url }) => url.endsWith("/v1/tabs/tab-tv/close")),
+    ).toBe(true);
   });
 
   it("rejects unapproved TvSportsLive player paths", async () => {
@@ -280,7 +273,7 @@ describe("PinchtabSportsBrowser TvSportsLive player", () => {
   });
 });
 
-describe("PinchtabSportsBrowser lifecycle", () => {
+describe("SportsBrowser lifecycle", () => {
   it("keeps a successful page result when tab cleanup fails", async () => {
     vi.stubGlobal("fetch", (input: string) => {
       const session = sessionResponse(input, "tab-cleanup");
@@ -327,109 +320,77 @@ describe("PinchtabSportsBrowser lifecycle", () => {
     expect(htmlReads).toBe(2);
   });
 
-  it("creates its dedicated profile before starting a fresh browser", async () => {
+  it("starts its dedicated profile with extensions before opening a page", async () => {
     const requests: {
       url: string;
       method: string;
       body: RequestInit["body"] | null;
+      authorization: string | null;
     }[] = [];
-    let instanceLookups = 0;
     vi.stubGlobal("fetch", (input: string, init?: RequestInit) => {
       requests.push({
         url: input,
         method: init?.method ?? "GET",
         body: init?.body ?? null,
+        authorization: new Headers(init?.headers).get("authorization"),
       });
-      if (input.endsWith("/instances")) {
-        instanceLookups += 1;
-        return Response.json(
-          instanceLookups === 1
-            ? []
-            : [
-                {
-                  id: "inst-new",
-                  profileName: "streambot",
-                  status: instanceLookups === 2 ? "starting" : "running",
-                },
-              ],
-        );
-      }
-      if (input.endsWith("/profiles") && init?.method === undefined)
-        return Response.json([]);
-      if (input.endsWith("/profiles") && init?.method === "POST") {
-        return Response.json({ id: "prof-streambot", name: "streambot" });
-      }
-      if (input.endsWith("/profiles/prof-streambot/start")) {
-        return Response.json({ instanceId: "inst-new" });
-      }
-      if (input.endsWith("/instances/inst-new/tabs/open")) {
-        return Response.json({ tabId: "tab-new" });
-      }
-      return input.endsWith("/tabs/tab-new/html")
+      const session = sessionResponse(input, "tab-new");
+      if (session !== null) return session;
+      return input.endsWith("/v1/tabs/tab-new/html")
         ? Response.json({ html: "<title>Ready</title>" })
         : Response.json({ closed: true });
     });
 
-    const browser = testBrowser();
     expect(
-      await browser.html(
+      await testBrowser().html(
         "https://v2.streameast.ga/",
         new AbortController().signal,
       ),
     ).toBe("<title>Ready</title>");
     expect(requests.map((request) => request.url)).toEqual([
-      "http://pinchtab.test/instances",
-      "http://pinchtab.test/profiles",
-      "http://pinchtab.test/profiles",
-      "http://pinchtab.test/profiles/prof-streambot/start",
-      "http://pinchtab.test/instances",
-      "http://pinchtab.test/instances",
-      "http://pinchtab.test/instances/inst-new/tabs/open",
-      "http://pinchtab.test/tabs/tab-new/html",
-      "http://pinchtab.test/tabs/tab-new/close",
+      "http://browser.test/v1/profiles/streambot/start",
+      "http://browser.test/v1/tabs/open",
+      "http://browser.test/v1/tabs/tab-new/html",
+      "http://browser.test/v1/tabs/tab-new/close",
     ]);
-    expect(requests[2]).toMatchObject({
+    expect(requests[0]).toMatchObject({
       method: "POST",
-      body: JSON.stringify({ name: "streambot" }),
+      body: JSON.stringify({
+        headed: false,
+        extensions: true,
+        viewport: { width: 1280, height: 720 },
+      }),
     });
+    expect(requests[1]).toMatchObject({
+      method: "POST",
+      body: JSON.stringify({
+        sessionId: "sess-streambot",
+        url: "https://v2.streameast.ga/",
+      }),
+    });
+    expect(
+      requests.every(
+        ({ authorization }) => authorization === "Bearer test-token",
+      ),
+    ).toBe(true);
   });
 
-  it("replaces a stale instance after PinchTab restarts", async () => {
-    const requests: string[] = [];
-    let instanceLookups = 0;
-    let oldInstanceOpens = 0;
-    vi.stubGlobal("fetch", (input: string) => {
-      requests.push(input);
-      if (input.endsWith("/instances")) {
-        instanceLookups += 1;
-        return Response.json(
-          instanceLookups === 1
-            ? [{ id: "inst-old", profileName: "streambot", status: "running" }]
-            : instanceLookups === 2
-              ? []
-              : [
-                  {
-                    id: "inst-new",
-                    profileName: "streambot",
-                    status: "running",
-                  },
-                ],
-        );
+  it("replaces a stale session after the browser service restarts", async () => {
+    const opened: string[] = [];
+    let starts = 0;
+    vi.stubGlobal("fetch", (input: string, init?: RequestInit) => {
+      if (input.endsWith("/v1/profiles/streambot/start")) {
+        starts += 1;
+        return Response.json({ id: starts === 1 ? "sess-old" : "sess-new" });
       }
-      if (input.endsWith("/instances/inst-old/tabs/open")) {
-        oldInstanceOpens += 1;
-        return oldInstanceOpens === 1
-          ? Response.json({ tabId: "tab-old" })
-          : new Response(null, { status: 404 });
-      }
-      if (input.endsWith("/profiles")) {
-        return Response.json([{ id: "prof-streambot", name: "streambot" }]);
-      }
-      if (input.endsWith("/profiles/prof-streambot/start")) {
-        return Response.json({ instanceId: "inst-new" });
-      }
-      if (input.endsWith("/instances/inst-new/tabs/open")) {
-        return Response.json({ tabId: "tab-new" });
+      if (input.endsWith("/v1/tabs/open")) {
+        const { sessionId } = z
+          .object({ sessionId: z.string() })
+          .parse(typeof init?.body === "string" ? JSON.parse(init.body) : null);
+        opened.push(sessionId);
+        return sessionId === "sess-old" && opened.length > 1
+          ? new Response(null, { status: 404 })
+          : Response.json({ tabId: `tab-${sessionId}` });
       }
       return input.endsWith("/html")
         ? Response.json({ html: "<title>Ready</title>" })
@@ -442,46 +403,36 @@ describe("PinchtabSportsBrowser lifecycle", () => {
     expect(await browser.html("https://v2.streameast.ga/", signal)).toBe(
       "<title>Ready</title>",
     );
-    expect(instanceLookups).toBe(3);
-    expect(oldInstanceOpens).toBe(2);
-    expect(requests).toContain(
-      "http://pinchtab.test/instances/inst-new/tabs/open",
-    );
-    expect(requests.filter((url) => url.endsWith("/profiles"))).toHaveLength(1);
+    expect(starts).toBe(2);
+    expect(opened).toEqual(["sess-old", "sess-old", "sess-new"]);
+  });
+
+  it.each([
+    { baseUrl: undefined, token: "test-token" },
+    { baseUrl: "http://browser.test", token: undefined },
+  ])("sends no request while unconfigured (%o)", async (config) => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+    await expect(
+      new SportsBrowser(config).html(
+        "https://v2.streameast.ga/",
+        new AbortController().signal,
+      ),
+    ).rejects.toThrow("Sports browser is not configured");
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 });
 
-describe("PinchtabSportsBrowser concurrent startup", () => {
-  it("starts one dedicated instance for simultaneous provider listings", async () => {
-    let instanceLookups = 0;
-    let profileCreates = 0;
+describe("SportsBrowser concurrent startup", () => {
+  it("starts one dedicated session for simultaneous provider listings", async () => {
     let profileStarts = 0;
-    vi.stubGlobal("fetch", async (input: string, init?: RequestInit) => {
-      if (input.endsWith("/instances")) {
-        instanceLookups += 1;
-        await Promise.resolve();
-        return Response.json(
-          instanceLookups === 1
-            ? []
-            : [
-                {
-                  id: "inst-shared",
-                  profileName: "streambot",
-                  status: "running",
-                },
-              ],
-        );
-      }
-      if (input.endsWith("/profiles") && init?.method === "POST") {
-        profileCreates += 1;
-        return Response.json({ id: "profile-shared", name: "streambot" });
-      }
-      if (input.endsWith("/profiles")) return Response.json([]);
-      if (input.endsWith("/profiles/profile-shared/start")) {
+    vi.stubGlobal("fetch", async (input: string) => {
+      if (input.endsWith("/v1/profiles/streambot/start")) {
         profileStarts += 1;
-        return Response.json({ instanceId: "inst-shared" });
+        await Promise.resolve();
+        return Response.json({ id: "sess-shared" });
       }
-      if (input.endsWith("/tabs/open"))
+      if (input.endsWith("/v1/tabs/open"))
         return Response.json({ id: "tab-shared" });
       return input.endsWith("/html")
         ? Response.json({ html: "<title>Ready</title>" })
@@ -495,46 +446,10 @@ describe("PinchtabSportsBrowser concurrent startup", () => {
       browser.html("https://v2.streameast.ga/", signal),
     ]);
     expect(pages).toEqual(["<title>Ready</title>", "<title>Ready</title>"]);
-    expect(instanceLookups).toBe(2);
-    expect(profileCreates).toBe(1);
     expect(profileStarts).toBe(1);
   });
 
-  it("supports the first-party browser /v1/* protocol when configured", async () => {
-    const requests: string[] = [];
-    vi.stubGlobal("fetch", async (input: string) => {
-      requests.push(input);
-      if (input.endsWith("/v1/profiles/streambot/start")) {
-        return Response.json({ id: "sess-fp-1" });
-      }
-      if (input.endsWith("/v1/tabs/open")) {
-        return Response.json({ id: "tab-fp-1", tabId: "tab-fp-1" });
-      }
-      if (input.endsWith("/v1/tabs/tab-fp-1/html")) {
-        return Response.json({ html: "<title>First-Party</title>" });
-      }
-      return Response.json({ closed: true });
-    });
-
-    const browser = new PinchtabSportsBrowser({
-      baseUrl: "http://browser.browser.svc.cluster.local:7490",
-      token: "tok-streambot",
-      protocol: "first-party",
-    });
-    const html = await browser.html(
-      "https://v2.streameast.ga/",
-      new AbortController().signal,
-    );
-    expect(html).toBe("<title>First-Party</title>");
-    expect(requests).toEqual([
-      "http://browser.browser.svc.cluster.local:7490/v1/profiles/streambot/start",
-      "http://browser.browser.svc.cluster.local:7490/v1/tabs/open",
-      "http://browser.browser.svc.cluster.local:7490/v1/tabs/tab-fp-1/html",
-      "http://browser.browser.svc.cluster.local:7490/v1/tabs/tab-fp-1/close",
-    ]);
-  });
-
-  it("finds a first-party player frame from the unfiltered snapshot", async () => {
+  it("finds a player frame from the unfiltered snapshot", async () => {
     const player = "https://streame.center/embed/ch1.php";
     const frameUrl = "https://streame.center/stream-east/hls.php?id=1";
     const stream = "https://edgestream1.pro/live/index.m3u8";
@@ -563,10 +478,9 @@ describe("PinchtabSportsBrowser concurrent startup", () => {
       return Response.json({ ok: true });
     });
 
-    const browser = new PinchtabSportsBrowser({
+    const browser = new SportsBrowser({
       baseUrl: "http://browser:7490",
       token: "tok-streambot",
-      protocol: "first-party",
     });
     const result = await browser.runtimeStreams(
       player,

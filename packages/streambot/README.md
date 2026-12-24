@@ -530,14 +530,14 @@ Other providers retain their approved embedded-player resolution.
 Signed media URLs, headers, and content keys stay in the disposable media session,
 outside queue snapshots and media history. Provider failures use bounded error
 categories and listener messages instead of exposing raw responses. Live sports
-offer play, skip/stop, and volume controls only. The bot needs PinchTab's
-`PINCHTAB_BASE_URL` and `PINCHTAB_TOKEN`; the homelab deployment supplies the
-service address and the shared 1Password-backed token.
+offer play, skip/stop, and volume controls only. The bot needs the
+[browser service](../browser/README.md)'s `BROWSER_URL` and
+`BROWSER_TOKEN_STREAMBOT`; the homelab deployment supplies the service address
+and Streambot's own 1Password-backed token.
 
-The shared PinchTab daemon permits response inspection for Streambot's media
-adapters. This capability also applies to its other authenticated clients;
-the browser's private-network firewall and other capability restrictions
-remain in force. See
+The browser service lets Streambot's media adapters inspect network responses
+in Streambot's own profile. The browser's private-network firewall stays in
+force. See
 [`sports-service.ts`](src/sports/sports-service.ts) for matching,
 [`sports-resolver.ts`](src/sports/sports-resolver.ts) for runtime resolution,
 and the [managed flag inventory](../feature-flags/FLAG-INVENTORY.md) for rollout
@@ -585,12 +585,12 @@ while a shared background render replaces it, and older listings wait for a fres
 render. Every caller shares one in-flight render per provider, so one provider's
 Cloudflare loop no longer delays another's games. The `streambot-sports-refresh`
 Schedule calls the same internal listener's `/internal/sports/refresh` every two
-minutes from 06:00 to 00:59 Pacific, which keeps the cache and PinchTab warm.
+minutes from 06:00 to 00:59 Pacific, which keeps the cache and browser warm.
 Launching an event reuses its rendered watch pages and last working server for 90
 seconds between preflight and playback, and preflight reuses the validation
 ffprobe instead of probing the live input again.
 The package's `e2e:sports` harness accepts `E2E_LOL_LEAGUE=worlds` (or another
-supported league) instead of `E2E_SPORTS_URL` and does not need PinchTab for LoL.
+supported league) instead of `E2E_SPORTS_URL` and does not need the browser for LoL.
 
 Active playback sessions also expose an end-to-end voice diagnostic path. Each
 wake candidate owns one correlated trace from Discord receive and local
@@ -708,8 +708,9 @@ argument compares per-packet mux flushing locally. System ffmpeg must support
 H.264, AAC, and Opus. These measurements exclude GPU and Discord delivery.
 
 The live e2e runs need real tokens and test-guild IDs via environment.
-`e2e:sports` additionally needs `E2E_SPORTS_URL`, `PINCHTAB_BASE_URL`, and
-`PINCHTAB_TOKEN`; `E2E_PINCHTAB_PROFILE` can isolate local browser state. Run it
+`e2e:sports` additionally needs `E2E_SPORTS_URL`, `BROWSER_URL`, and
+`BROWSER_TOKEN_STREAMBOT`; `E2E_BROWSER_PROFILE` selects a separate
+`streambot-*` browser profile. Run it
 against an empty voice channel while that event's HLS
 stream is available. It checks browser discovery, ffprobe, and actual Discord
 audio/video sends, then leaves the channel. See

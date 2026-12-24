@@ -3,7 +3,7 @@ import {
   BrowserSportsResolver,
   SportsProOnlyError,
 } from "@shepherdjerred/streambot/sports/sports-resolver.ts";
-import type { SportsPageRenderer } from "@shepherdjerred/streambot/sports/pinchtab.ts";
+import type { SportsPageRenderer } from "@shepherdjerred/streambot/sports/browser/sports-browser.ts";
 
 /** Encode a playlist URL the way StreamEast's player script stores it. */
 function streamEastEncoded(url: string): string {

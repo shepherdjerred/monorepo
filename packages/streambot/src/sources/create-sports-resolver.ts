@@ -1,5 +1,5 @@
 import type { Config } from "@shepherdjerred/streambot/config/schema.ts";
-import type { SportsPageRenderer } from "@shepherdjerred/streambot/sports/pinchtab.ts";
+import type { SportsPageRenderer } from "@shepherdjerred/streambot/sports/browser/sports-browser.ts";
 import type { SportsResolver } from "@shepherdjerred/streambot/sports/types.ts";
 import type { PrepareSportsInput } from "@shepherdjerred/streambot/sports/prepared-input.ts";
 import { BrowserSportsResolver } from "@shepherdjerred/streambot/sports/sports-resolver.ts";

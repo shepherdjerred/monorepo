@@ -14,7 +14,7 @@ import type {
   SportsProviderPreference,
   SportsSearchResult,
 } from "@shepherdjerred/streambot/sports/types.ts";
-import type { SportsPageRenderer } from "@shepherdjerred/streambot/sports/pinchtab.ts";
+import type { SportsPageRenderer } from "@shepherdjerred/streambot/sports/browser/sports-browser.ts";
 import { hasLolSportsCue, type LolEsportsClient } from "./lolesports.ts";
 import { raceAbort } from "@shepherdjerred/streambot/util/race-abort.ts";
 import { getErrorMessage } from "@shepherdjerred/streambot/util/errors.ts";

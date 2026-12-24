@@ -6,7 +6,7 @@ import {
 } from "./subtitle-validation.ts";
 import {
   parseSubhdSearch,
-  PinchTabSubtitleBrowser,
+  SubtitleBrowser,
   ZimukuProvider,
 } from "./browser-subtitles.ts";
 
@@ -545,11 +545,12 @@ describe("subtitle provider boundaries", () => {
 
   it("SubHD browser verifies the current origin before calling page APIs", async () => {
     let calls = 0;
-    const browser = new PinchTabSubtitleBrowser(
+    const browser = new SubtitleBrowser(
       {
-        baseUrl: "http://pinchtab.local",
+        baseUrl: "http://browser.local",
         token: "fixture",
-        instanceId: "instance1",
+        profileName: "subhd",
+        protocol: "first-party",
       },
       async () => {
         calls += 1;

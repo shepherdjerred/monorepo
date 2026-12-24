@@ -1,4 +1,4 @@
-import type { SportsPageRenderer } from "./pinchtab.ts";
+import type { SportsPageRenderer } from "./browser/sports-browser.ts";
 import type {
   PreparedSportsInput,
   PrepareSportsInput,

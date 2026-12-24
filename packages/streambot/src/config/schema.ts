@@ -158,14 +158,7 @@ export const ConfigSchema = z.strictObject({
      */
     peerUserbotIds: z.array(UserIdSchema).default([]),
   }),
-  /** PinchTab is browser bootstrap/credential config; sports playback itself is gated by Flags. */
-  pinchtab: z
-    .strictObject({
-      baseUrl: z.url().optional(),
-      token: z.string().min(1).optional(),
-    })
-    .default({}),
-  /** First-party browser service bootstrap/credential config (preferred when set). */
+  /** Browser service bootstrap/credential config; sports playback itself is gated by Flags. */
   browser: z
     .strictObject({
       baseUrl: z.url().optional(),

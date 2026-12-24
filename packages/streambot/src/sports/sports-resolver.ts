@@ -3,7 +3,7 @@ import {
   type SportsEvent,
   type SportsResolver,
 } from "@shepherdjerred/streambot/sports/types.ts";
-import type { SportsPageRenderer } from "@shepherdjerred/streambot/sports/pinchtab.ts";
+import type { SportsPageRenderer } from "@shepherdjerred/streambot/sports/browser/sports-browser.ts";
 import {
   createSportsPreparer,
   type ValidateSportsInput,
@@ -288,7 +288,7 @@ export class BrowserSportsResolver implements SportsResolver {
     if (page.hostname === "streame.center") {
       // Inspecting its nested player as a top-level page loses the browser
       // frame context and can change the site's Referer-dependent response.
-      // PinchTab's network capture above covers requests from its subframes.
+      // The browser's network capture above covers requests from its subframes.
       return await this.runtimeHls(page, context.signal, allowedStreamHost);
     }
     for (const frame of iframeUrls(html, page.toString())) {

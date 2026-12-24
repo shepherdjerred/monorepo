@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { PinchTabSubtitleBrowser } from "#integrations/browser-subtitles.ts";
+import { SubtitleBrowser } from "#integrations/browser-subtitles.ts";
 import { SubtitleBrowserCredentialSchema } from "#integrations/subtitle-browser-profile.ts";
 import { IntegrationError } from "#integrations/http.ts";
 import type { MediaAutomationContext } from "./context.ts";
@@ -25,10 +25,13 @@ export const SubtitleBrowserStateSchema = z.object({
 export type SubtitleBrowserState = z.infer<typeof SubtitleBrowserStateSchema>;
 
 export async function subtitleBrowser(context: BrowserContext) {
-  const credential = SubtitleBrowserCredentialSchema.parse(
+  const credential = SubtitleBrowserCredentialSchema.safeParse(
     await subtitleCredential(context, "subhd"),
   );
-  return new PinchTabSubtitleBrowser(credential);
+  // A credential in a retired shape needs the owner to save a new one.
+  if (!credential.success)
+    throw new IntegrationError("subhd", "authentication");
+  return new SubtitleBrowser(credential.data);
 }
 
 export async function readBrowserState(
@@ -58,7 +61,7 @@ export async function cleanupSubtitleBrowser(
   context: BrowserContext,
   operationId: string,
   reason: string,
-  suppliedBrowser?: Pick<PinchTabSubtitleBrowser, "close">,
+  suppliedBrowser?: Pick<SubtitleBrowser, "close">,
 ): Promise<void> {
   const state = await readBrowserState(context, operationId);
   if (state === undefined || state.phase === "closed") return;

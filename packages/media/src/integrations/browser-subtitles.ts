@@ -13,7 +13,7 @@ import { isMachineLabelled } from "./subtitle-validation.ts";
 import { allowedSubtitleUrl } from "./subtitle-providers.ts";
 import {
   parseOpenedSubtitleTabId,
-  resolveSubtitleBrowserInstance,
+  startSubtitleBrowserProfile,
   type SubtitleBrowserCredential,
 } from "./subtitle-browser-profile.ts";
 
@@ -121,15 +121,11 @@ function subhdProvenance(text: string): SubtitlePageCandidate["provenance"] {
 }
 
 /** Browser cookies and tickets remain within the dedicated browser profile. */
-export class PinchTabSubtitleBrowser {
+export class SubtitleBrowser {
   constructor(
     private readonly config: SubtitleBrowserCredential,
     private readonly transport: FetchTransport = fetch,
   ) {}
-
-  private isFirstParty(): boolean {
-    return "protocol" in this.config;
-  }
 
   async openSubhd(
     subtitleId: string,
@@ -139,21 +135,16 @@ export class PinchTabSubtitleBrowser {
     z.string()
       .regex(/^[a-z\d]+$/iu)
       .parse(subtitleId);
-    const instanceId = await resolveSubtitleBrowserInstance(
+    const sessionId = await startSubtitleBrowserProfile(
       this.config,
       this.transport,
       signal,
     );
     await beforeOpen?.();
     const url = `https://subhd.tv/a/${subtitleId}`;
-    const result = this.isFirstParty()
-      ? await this.post("v1/tabs/open", { sessionId: instanceId, url }, signal)
-      : await this.post(
-          `instances/${encodeURIComponent(instanceId)}/tabs/open`,
-          { url },
-          signal,
-        );
-    return parseOpenedSubtitleTabId(result);
+    return parseOpenedSubtitleTabId(
+      await this.post("v1/tabs/open", { sessionId, url }, signal),
+    );
   }
 
   /** Call again after a durable wait if the page is still loading. Challenges require human interaction. */
@@ -205,13 +196,8 @@ export class PinchTabSubtitleBrowser {
   }
 
   async close(tabId: string, signal?: AbortSignal): Promise<void> {
-    const prefix = this.isFirstParty() ? "v1/tabs" : "tabs";
     try {
-      await this.post(
-        `${prefix}/${encodeURIComponent(tabId)}/close`,
-        {},
-        signal,
-      );
+      await this.post(`v1/tabs/${encodeURIComponent(tabId)}/close`, {}, signal);
     } catch (error) {
       if (!(error instanceof IntegrationError) || error.status !== 404)
         throw error;
@@ -247,11 +233,9 @@ export class PinchTabSubtitleBrowser {
     expression: string,
     signal?: AbortSignal,
   ): Promise<unknown> {
-    const firstParty = this.isFirstParty();
-    const prefix = firstParty ? "v1/tabs" : "tabs";
     const data = await this.post(
-      `${prefix}/${encodeURIComponent(tabId)}/evaluate`,
-      firstParty ? { expression } : { expression, awaitPromise: true },
+      `v1/tabs/${encodeURIComponent(tabId)}/evaluate`,
+      { expression },
       signal,
     );
     return z.object({ result: z.unknown() }).parse(data).result;
