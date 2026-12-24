@@ -187,14 +187,14 @@ const AUDITED_PERSISTENT_RESERVATIONS = new Map<string, ContainerResources>([
     "temporal-temporal-repo-worker/temporal-repo-worker",
     {
       requests: { cpu: "250m", memory: "288Mi" },
-      limits: { cpu: "1500m", memory: "8192Mi" },
+      limits: { cpu: "1500m", memory: "6144Mi" },
     },
   ],
   [
     "temporal-temporal-scout-worker/temporal-scout-worker",
     {
       requests: { cpu: "250m", memory: "512Mi" },
-      limits: { cpu: "1500m", memory: "8192Mi" },
+      limits: { cpu: "1500m", memory: "6144Mi" },
     },
   ],
   [

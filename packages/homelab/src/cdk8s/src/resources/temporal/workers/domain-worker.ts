@@ -1,10 +1,10 @@
-import { Duration, Size, type Chart } from "cdk8s";
+import { Duration, type Size, type Chart } from "cdk8s";
 import {
   Capability,
+  type Container,
   type Cpu,
   Deployment,
   DeploymentStrategy,
-  EmptyDirMedium,
   type EnvValue,
   Pods,
   SeccompProfileType,
@@ -19,6 +19,7 @@ import {
 } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
 import { createServiceMonitor } from "@shepherdjerred/homelab/cdk8s/src/misc/probes/service-monitor.ts";
 import { ServiceMonitorSpecEndpointsMetricRelabelingsAction } from "@shepherdjerred/homelab/cdk8s/generated/imports/monitoring.coreos.com.ts";
+import { mountCloneScratch } from "./clone-scratch.ts";
 import { temporalWorkerHealthProbes } from "./worker-health.ts";
 import {
   REPORTING_WORKER_COMPONENTS,
@@ -26,16 +27,6 @@ import {
 } from "./error-reporting.ts";
 import { temporalFeatureFlagEnvironment } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/feature-flags.ts";
 import { TEMPORAL_SDK_METRICS_PORT } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/telemetry.ts";
-
-/**
- * Memory budget for workers that mount `/tmp` on a 4 GiB memory-backed
- * `emptyDir` (`medium: Memory`). 8 GiB limit covers measured peak RSS (7d:
- * repo-worker 3.50 GiB, scout-worker 2.43 GiB) plus the 4 GiB tmpfs ceiling.
- */
-export const RAM_TMP = {
-  memoryLimit: Size.gibibytes(8),
-  tmpSizeLimitInMemory: Size.gibibytes(4),
-} as const;
 
 export type TemporalDomainWorkerProps = {
   name: string;
@@ -71,11 +62,11 @@ export type TemporalDomainWorkerProps = {
    */
   sandboxSeccompProfile?: string;
   /**
-   * Mount `/tmp` on a size-bounded memory-backed `emptyDir` (`medium: Memory`)
-   * so scratch writes stay in RAM instead of wearing the host NVMe pool.
-   * Callers setting this must size `memoryLimit` to include this tmpfs budget.
+   * For workers that clone the monorepo: the name of a disk-backed claim to
+   * create and mount at `/tmp` in place of a node-disk `emptyDir`. Requires the
+   * default `Recreate` strategy. Set it with `cloneScratch()`.
    */
-  tmpSizeLimitInMemory?: Size;
+  cloneScratchClaim?: string;
   /**
    * Deployment rollout strategy. Defaults to `Recreate` so PVC-mounted or
    * single-executor workers never overlap; stateless workers with zero PVCs
@@ -89,26 +80,34 @@ export type TemporalDomainWorkerProps = {
   terminationGracePeriodSeconds?: number;
 };
 
-function createTmpVolume(
+function mountTmp(
   chart: Chart,
-  props: Pick<
-    TemporalDomainWorkerProps,
-    "name" | "component" | "tmpSizeLimitInMemory"
-  >,
-): Volume {
-  const options =
-    props.tmpSizeLimitInMemory === undefined
-      ? undefined
-      : {
-          medium: EmptyDirMedium.MEMORY,
-          sizeLimit: props.tmpSizeLimitInMemory,
-        };
-  return Volume.fromEmptyDir(
-    chart,
-    `${props.name}-tmp`,
-    `${props.component}-tmp`,
-    options,
-  );
+  options: {
+    deployment: Deployment;
+    container: Container;
+    image: string;
+    props: TemporalDomainWorkerProps;
+  },
+): void {
+  const { deployment, container, image, props } = options;
+  if (props.cloneScratchClaim === undefined) {
+    container.mount(
+      "/tmp",
+      Volume.fromEmptyDir(chart, `${props.name}-tmp`, `${props.component}-tmp`),
+    );
+    return;
+  }
+  if (props.strategy !== undefined) {
+    throw new Error(
+      `${props.name} empties its /tmp claim at startup and must keep the default Recreate strategy`,
+    );
+  }
+  mountCloneScratch(chart, {
+    deployment,
+    container,
+    image,
+    claimName: props.cloneScratchClaim,
+  });
 }
 
 function workerRolloutOptions(props: TemporalDomainWorkerProps) {
@@ -191,10 +190,11 @@ export function createTemporalDomainWorker(
   });
   setRevisionHistoryLimit(deployment, 5);
 
+  const image = `{{ required \`Delivery requires image:${selection}\` (get (get (.Values.delivery | default dict) "${field}" | default dict) "${selection}") }}`;
   const container = deployment.addContainer(
     withCommonProps({
       name: props.name,
-      image: `{{ required \`Delivery requires image:${selection}\` (get (get (.Values.delivery | default dict) "${field}" | default dict) "${selection}") }}`,
+      image,
       ports: [
         { number: TEMPORAL_SDK_METRICS_PORT, name: "metrics" },
         { number: 9465, name: "app-metrics" },
@@ -239,7 +239,7 @@ export function createTemporalDomainWorker(
       },
     }),
   );
-  container.mount("/tmp", createTmpVolume(chart, props));
+  mountTmp(chart, { deployment, container, image, props });
   for (const mount of props.volumeMounts ?? []) {
     container.mount(mount.path, mount.volume, { readOnly: mount.readOnly });
   }
