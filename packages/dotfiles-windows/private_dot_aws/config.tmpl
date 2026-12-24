@@ -1,3 +1,8 @@
+[profile seaweedfs]
+endpoint_url = https://seaweedfs-s3.tailnet-1a49.ts.net
+region = us-east-1
+credential_process = "{{ joinPath .chezmoi.homeDir ".local" "bin" "toolkit.exe" }}" aws credential seaweedfs
+
 [profile agent-share]
 endpoint_url = https://seaweedfs-s3.tailnet-1a49.ts.net
 region = us-east-1
