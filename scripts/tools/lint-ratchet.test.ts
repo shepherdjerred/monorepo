@@ -1,6 +1,7 @@
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { oxlintBinary, runProbe } from "./cap-ratchet.ts";
 import {
@@ -22,6 +23,7 @@ const REPO_ROOT = path.join(import.meta.dirname, "..", "..");
 const OXLINT = oxlintBinary(REPO_ROOT);
 const PLUGIN = path.join(REPO_ROOT, CUSTOM_RULES_PLUGIN);
 const RULE = "custom-rules/no-use-effect";
+const RENDER_RULE = "custom-rules/no-render-phase-updates";
 
 describe("buildCountValues", () => {
   test("counts each rule per tracked file and drops untracked files", () => {
@@ -96,17 +98,30 @@ function component(effects: number): string {
   ].join("\n");
 }
 
-/** A hook body that violates each native rule on probation exactly once. */
-const REACT_VIOLATIONS: Record<string, string> = {
-  "react/immutability":
+/** Hook bodies that violate one rule on probation exactly once each. */
+const SEEDED_VIOLATIONS: readonly [rule: string, body: string][] = [
+  [
+    RENDER_RULE,
+    "  const [count, setCount] = useState(0);\n  if (count !== value.count) { setCount(value.count); }\n  return count;",
+  ],
+  [RENDER_RULE, "  queueMicrotask(() => {});\n  return value.count;"],
+  [
+    "react/immutability",
     "  const [state] = useState({ count: 0 });\n  state.count = value.count;\n  return state.count;",
-  "react/purity":
+  ],
+  [
+    "react/purity",
     "  const [count] = useState(value.count);\n  return count + Date.now();",
-  "react/refs":
+  ],
+  [
+    "react/refs",
     "  const latest = useRef(0);\n  latest.current = value.count;\n  return value.count;",
-  "react/set-state-in-effect":
+  ],
+  [
+    "react/set-state-in-effect",
     "  const [count, setCount] = useState(0);\n  useEffect(() => { setCount(value.count); }, [value.count]);\n  return count;",
-};
+  ],
+];
 
 function hook(body: string): string {
   return [
@@ -270,7 +285,7 @@ describe("count pass", { timeout: 60_000 }, () => {
     ).rejects.toThrow(/unknown argument/u);
   });
 
-  test.each(Object.entries(REACT_VIOLATIONS))(
+  test.each(SEEDED_VIOLATIONS)(
     "%s fails on a seeded violation in a hook file and in a component",
     async (rule, body) => {
       await seed();
@@ -283,10 +298,9 @@ describe("count pass", { timeout: 60_000 }, () => {
     },
   );
 
-  test("every native rule on probation has a seeded violation", () => {
-    expect(Object.keys(REACT_VIOLATIONS)).toEqual(
-      PROBATION_RULES.filter((rule) => rule.startsWith("react/")),
-    );
+  test("every rule on probation has a seeded violation", () => {
+    const seeded = new Set([RULE, ...SEEDED_VIOLATIONS.map(([rule]) => rule)]);
+    expect([...seeded].toSorted()).toEqual([...PROBATION_RULES].toSorted());
   });
 
   test("rules that silently fail to load fail the rule-count assertion", async () => {
@@ -300,7 +314,29 @@ describe("count pass", { timeout: 60_000 }, () => {
         config,
         lintTargets: ["src"],
       }),
-    ).rejects.toThrow(/lint-ratchet: oxlint loaded 1 rules, expected 5/u);
+    ).rejects.toThrow(/lint-ratchet: oxlint loaded 2 rules, expected 6/u);
+  });
+
+  test("a plugin without a probation rule fails the probe", async () => {
+    const stale = path.join(root, "stale-plugin.js");
+    await writeFile(
+      stale,
+      [
+        `import plugin from ${JSON.stringify(pathToFileURL(PLUGIN).href)};`,
+        `const { "no-render-phase-updates": dropped, ...rules } = plugin.rules;`,
+        "export default { ...plugin, rules };",
+        "",
+      ].join("\n"),
+    );
+    await expect(
+      measureCounts({
+        oxlint: OXLINT,
+        cwd: root,
+        pluginPath: stale,
+        lintTargets: ["src"],
+        tracked,
+      }),
+    ).rejects.toThrow(/no-render-phase-updates/u);
   });
 
   test("a plugin that does not exist fails the probe", async () => {

@@ -47,6 +47,7 @@ export const LINT_RATCHET_BASELINE_FILE = ".lint-ratchet-baseline.json";
  * files and workspaces without the React rules are covered too.
  */
 export const PROBATION_RULES: readonly string[] = [
+  "custom-rules/no-render-phase-updates",
   "custom-rules/no-use-effect",
   "react/immutability",
   "react/purity",

@@ -112,6 +112,18 @@ allowed, but adding one fails the ratchet until
 records it, and removing one fails until `bun run lint-ratchet --update` lowers
 the count.
 
+`custom-rules/no-render-phase-updates` is on probation: it counts state updates
+and scheduled work in the render of a component (PascalCase, or wrapped in
+`memo` or `forwardRef`) or a hook (`use*`). A state update is a call of the
+second element of `useState` or `useReducer`, whatever it is named; scheduling is
+`queueMicrotask`, `setTimeout`, `setInterval`, `requestAnimationFrame` or
+`requestIdleCallback`. The bodies of `useMemo` and of state initialisers run
+during render and count; event handlers, effects and other callbacks do not.
+Every update counts, including React's documented form that compares a previous
+value kept in state, because `react/set-state-in-render` reports only
+unconditional ones. An update made through a local helper function or a setter
+received as a prop is not seen.
+
 Four native render-purity rules are on probation too. `react/refs` reports a ref
 read or written during render and is not in the preset at all.
 `react/immutability`, `react/purity` and `react/set-state-in-effect` are errors
