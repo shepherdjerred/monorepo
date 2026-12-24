@@ -16,7 +16,6 @@ command:
   top_header: "Most quest points:"
   top_empty: " Nobody yet."
   top_entry: " {rank}. {player}: {points}"
-  world_unavailable: "Quests are only available in {world}."
 
 admin:
   effects_unavailable: "Quest effects are unavailable right now."

@@ -222,35 +222,37 @@ final class QuestsPaperTest {
   }
 
   @Test
-  void questsOnlyProgressInTheMainWorld() throws InterruptedException {
+  void questsProgressAndCommandsWorkInEveryWorld() throws InterruptedException {
     var wilds = server.addSimpleWorld("wilds");
     var alice = join("alice");
     alice.teleport(new Location(wilds, 0, 64, 0));
+    messages(alice);
     server.dispatchCommand(alice, "quests");
-    assertThat(messages(alice)).contains("[Quests]: Quests are only available in world.");
+    assertThat(messages(alice)).noneMatch(line -> line.contains("Quests are only available"));
     plugin().service().accept(alice.getUniqueId(), "hunt", "captain");
-    assertThat(state(alice).active("hunt")).isEmpty();
+    await("wilds hunt accepted", () -> state(alice).active("hunt").isPresent());
+    assertThat(plugin().sidebars.get(alice.getUniqueId())).isPresent();
 
-    alice.teleport(new Location(world, 0, 64, 0));
-    plugin().service().accept(alice.getUniqueId(), "hunt", "captain");
-    await("main-world hunt accepted", () -> state(alice).active("hunt").isPresent());
-    assertThat(state(alice).active("hunt")).isPresent();
-    alice.teleport(new Location(wilds, 0, 64, 0));
-    assertThat(plugin().sidebars.get(alice.getUniqueId())).isEmpty();
     var zombie = (LivingEntity) wilds.spawnEntity(new Location(wilds, 1, 64, 0), EntityType.ZOMBIE);
     ((EntityMock) zombie).setSpawnReason(CreatureSpawnEvent.SpawnReason.NATURAL);
     zombie.setKiller(alice);
     zombie.setHealth(0);
-    assertThat(state(alice).active("hunt").orElseThrow().progress()).containsExactly(0);
-    alice.teleport(new Location(world, 0, 64, 0));
-    var mainZombie =
-        (LivingEntity) world.spawnEntity(new Location(world, 1, 64, 0), EntityType.ZOMBIE);
-    ((EntityMock) mainZombie).setSpawnReason(CreatureSpawnEvent.SpawnReason.NATURAL);
-    mainZombie.setKiller(alice);
-    mainZombie.setHealth(0);
     await(
-        "main-world kill saved",
+        "wilds kill saved",
         () -> state(alice).active("hunt").orElseThrow().progress().getFirst() == 1);
+    assertThat(state(alice).active("hunt").orElseThrow().progress()).containsExactly(1);
+
+    // Cave spiders count from a spawner (their only source); a spawner zombie still does not.
+    var spider =
+        (LivingEntity) wilds.spawnEntity(new Location(wilds, 1, 64, 0), EntityType.CAVE_SPIDER);
+    ((EntityMock) spider).setSpawnReason(CreatureSpawnEvent.SpawnReason.SPAWNER);
+    spider.setKiller(alice);
+    spider.setHealth(0);
+    var spawnerZombie =
+        (LivingEntity) wilds.spawnEntity(new Location(wilds, 1, 64, 0), EntityType.ZOMBIE);
+    ((EntityMock) spawnerZombie).setSpawnReason(CreatureSpawnEvent.SpawnReason.SPAWNER);
+    spawnerZombie.setKiller(alice);
+    spawnerZombie.setHealth(0);
     assertThat(state(alice).active("hunt").orElseThrow().progress()).containsExactly(1);
   }
 
@@ -285,7 +287,7 @@ final class QuestsPaperTest {
   }
 
   @Test
-  void enteringMainWorldLoadsAnUnloadedQuestSession() throws InterruptedException {
+  void enteringAnotherWorldLoadsAnUnloadedQuestSession() throws InterruptedException {
     var wilds = server.addSimpleWorld("wilds");
     var alice = join("alice");
     alice.teleport(new Location(wilds, 0, 64, 0));
@@ -294,7 +296,7 @@ final class QuestsPaperTest {
 
     alice.teleport(new Location(world, 0, 64, 0));
     await(
-        "main-world session loaded",
+        "session loaded on world entry",
         () -> plugin().service().state(alice.getUniqueId()).isPresent());
   }
 
