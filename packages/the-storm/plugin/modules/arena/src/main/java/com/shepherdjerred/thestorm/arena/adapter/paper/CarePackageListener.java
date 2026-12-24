@@ -67,10 +67,21 @@ final class CarePackageListener implements Listener {
           event.setCancelled(true);
           if (event.getClickedInventory() != null
               && event.getClickedInventory().equals(top)
-              && (event.getClick() == ClickType.LEFT || event.getClick() == ClickType.RIGHT)) {
+              && claims(event.getClick())) {
             runner.carePackages().click(player, top, event.getRawSlot());
           }
         });
+  }
+
+  /**
+   * Any deliberate click claims a choice, shift-clicks included; drops, double-clicks and creative
+   * clones never do. Inventory movement is cancelled either way.
+   */
+  static boolean claims(ClickType click) {
+    return switch (click) {
+      case DOUBLE_CLICK, DROP, CONTROL_DROP, CREATIVE, UNKNOWN -> false;
+      default -> true;
+    };
   }
 
   @EventHandler(priority = EventPriority.HIGHEST)
