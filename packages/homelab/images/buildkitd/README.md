@@ -1,6 +1,6 @@
 # Patched BuildKit daemon
 
-This image is upstream BuildKit v0.35.1 with one change: when the image
+This image is upstream BuildKit v0.35.2 with one change: when the image
 exporter's `rewrite-timestamp` reprocesses a layer, it keeps the result and
 reuses it. Every other file is the upstream release image; the patch replaces
 only `/usr/bin/buildkitd`, built the way upstream builds it.
@@ -87,7 +87,7 @@ The GC policies bound that copy like any other usage.
     leases;
   - upstream's compression tests;
   - the cache accounting test.
-- **Smoke stage.** It prints the daemon version, `v0.35.1+rewrite-reuse.1`.
+- **Smoke stage.** It prints the daemon version, `v0.35.2+rewrite-reuse.1`.
 - **Pin check.** `resources/buildkitd.test.ts` fails if any of these drift
   apart:
   - this Dockerfile's `FROM moby/buildkit` reference;
