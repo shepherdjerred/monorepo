@@ -156,7 +156,6 @@ export default defineConfig({
           attrs: { name: "twitter:card", content: "summary_large_image" },
         },
       ],
-      lastUpdated: true,
       logo: {
         src: "../storm-theme/assets/brand/mark.svg",
         alt: "The Storm",
