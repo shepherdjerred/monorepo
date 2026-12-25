@@ -1,5 +1,5 @@
 {
-  "id": "tempo/prod/5",
+  "id": "tempo/prod/6",
   "definition": {
     "kind": "compound",
     "subRecipes": [
@@ -111,12 +111,7 @@
             "lifecycle": "retain"
           },
           "chartComponent": "chart:tempo",
-          "artifactParameters": {
-            "initContainers[0].image": {
-              "component": "image:busybox",
-              "format": "reference"
-            }
-          },
+          "artifactParameters": {},
           "runner": { "service": "ci", "component": "image:ci-base" },
           "steps": [
             {
