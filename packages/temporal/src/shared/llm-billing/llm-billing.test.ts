@@ -556,6 +556,63 @@ describe("OpenAI decisions usage reconciliation", () => {
   });
 });
 
+const splitUsage = (model: string, split: Record<string, number | null>) => ({
+  project_id: null,
+  model,
+  service_tier: "incentivized",
+  input_tokens: 100,
+  output_tokens: 10,
+  ...split,
+});
+const usagePage = (results: readonly unknown[]) => () => ({
+  data: [{ start_time: TODAY, results }],
+  has_more: false,
+  next_page: null,
+});
+
+test("OpenAI's cached split is reported per source, and a missing number stays missing", async () => {
+  const full = {
+    input_cached_tokens: 60,
+    input_cache_write_tokens: 20,
+    input_cache_write_12h_tokens: 0,
+  };
+  const { fetcher } = router({
+    "/v1/organization/projects": () => ({ data: [], has_more: false }),
+    "/v1/organization/costs": usagePage([]),
+    "/v1/organization/usage/completions": usagePage([
+      splitUsage("gpt-6-luna", full),
+      splitUsage("gpt-6-luna", { ...full, input_cache_write_tokens: null }),
+      splitUsage("gpt-6-luna", full),
+      splitUsage("gpt-6-sol", {}),
+    ]),
+    "/v1/organization/usage/decisions": usagePage([
+      splitUsage("gpt-6-luna", { input_cached_tokens: 5 }),
+    ]),
+  });
+
+  const result = await fetchOpenAiBilling({
+    adminKey: "k",
+    now: NOW,
+    fetcher,
+  });
+
+  const row = {
+    provider: "openai",
+    account: "default",
+    model: "gpt-6-luna",
+    serviceTier: "incentivized",
+  };
+  expect(result.inputSplit).toEqual([
+    { ...row, source: "completions", type: "cached", tokens: 180 },
+    { ...row, source: "completions", type: "cache_write_12h", tokens: 0 },
+    { ...row, source: "decisions", type: "cached", tokens: 5 },
+  ]);
+  // The existing input and output rows do not change.
+  expect(new Set(result.tokens.map((entry) => entry.type))).toEqual(
+    new Set(["input", "output"]),
+  );
+});
+
 describe("Anthropic billed cost", () => {
   test("converts cents, splits today/7d/mtd, and reconciles per-key usage with context windows", async () => {
     const earlierInMonth = MONTH_START + 86_400;

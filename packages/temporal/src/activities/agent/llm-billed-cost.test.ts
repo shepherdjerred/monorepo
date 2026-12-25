@@ -6,6 +6,7 @@ import {
   llmBilledKeyTokens,
   llmBilledReconciliationLastSuccessTimestampSeconds,
   llmBilledTokens,
+  register,
 } from "#observability/metrics.ts";
 import { llmBilledCostActivities } from "./llm-billed-cost.ts";
 
@@ -174,6 +175,9 @@ describe("reconcileLlmBilledCost", () => {
     billingMocks.fetchOpenAiBilling.mockResolvedValueOnce({
       costs: [openAiCost],
       tokens: [openAiToken],
+      inputSplit: [
+        { ...openAiToken, source: "completions", type: "cached", tokens: 40 },
+      ],
     });
     billingMocks.fetchAnthropicBilling.mockRejectedValueOnce(
       new Error("Anthropic billing unavailable"),
@@ -194,6 +198,25 @@ describe("reconcileLlmBilledCost", () => {
     expect(await tokenValue(openAiToken.account, openAiToken.model)).toBe(
       openAiToken.tokens,
     );
+    // The split has its own metric, so the token metric keeps its series.
+    const billed = await llmBilledTokens.get();
+    expect(billed.values).toHaveLength(1);
+    const split = await register
+      .getSingleMetric("llm_billed_input_token_split")
+      ?.get();
+    expect(split?.values).toEqual([
+      {
+        labels: {
+          provider: "openai",
+          account: openAiToken.account,
+          model: openAiToken.model,
+          service_tier: "default",
+          source: "completions",
+          type: "cached",
+        },
+        value: 40,
+      },
+    ]);
   });
 });
 
