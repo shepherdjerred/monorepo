@@ -10,7 +10,7 @@ test("configures an explicit pg pool with bounded timeouts and keepalive", () =>
   expect(config).toMatchObject({
     connectionString: "postgres://postgres@127.0.0.1:1/x",
     application_name: "test-engine",
-    options: "-c timezone=UTC",
+    options: "-c timezone=UTC -c max_parallel_workers_per_gather=0",
     max: 25,
     connectionTimeoutMillis: 15_000,
     idleTimeoutMillis: 30_000,

@@ -40,6 +40,12 @@ bun run verify:extended -- --filter=@shepherdjerred/test-engine
 bun run --cwd packages/test-engine test:browser
 ```
 
+## Database migrations
+
+A release runs `prisma migrate deploy` in the new pod while the previous
+release keeps serving, so every migration must work with the previous release.
+Add first, and drop or rename only once no running release uses the old name.
+
 ## Bootstrap environment variables
 
 | Variable                   | Purpose                                                                                                     |
