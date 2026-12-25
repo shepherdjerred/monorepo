@@ -699,6 +699,14 @@ Blocked by Delivery, a red main, or another shared system:
    updated toolkit: the latter sends a revision field older Hub versions reject.
 4. Nothing open: `toolkit incident declare`; a duplicate names the open one.
 
+`toolkit incident sweep [--json]` covers the incidents nobody is waiting on. It
+spawns a commander for an open, unowned incident past its takeover grace, under
+the same budget and server lease as `wait`, at most one spawn per run. The
+report lists `spawned`, `spawnFailed`, `exhausted` (budget used up),
+`oldestUnownedSeconds`, and `spawnDisabled`; it exits non-zero only when the
+sweep itself fails. The agents service runs it on a worker host after each
+dispatch tick.
+
 ```bash
 toolkit incident check --system main-ci
 toolkit incident wait --system delivery --timeout-sec 3600

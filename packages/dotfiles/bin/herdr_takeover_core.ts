@@ -93,7 +93,7 @@ function optionalEnvMap(v: unknown, f: string): Record<string, string> | undefin
 export function parseRequest(json: string): Request {
   const r = fields(JSON.parse(json), "Request");
   const launcher = r.get("launcher");
-  if (launcher !== "wrapper" && launcher !== "profile") throw new TypeError('Request launcher must be "wrapper" or "profile".');
+  if (launcher !== "wrapper" && launcher !== "profile") throw new TypeError(`Request launcher must be "wrapper" or "profile", got ${JSON.stringify(launcher)}.`);
   const rawNote = nullableText(r.get("note"), "note");
   const machine = nullableText(r.get("machine"), "machine");
   const [rawCount, rawCands] = [r.get("spaceTabCount"), r.get("targetRepoCandidates")];

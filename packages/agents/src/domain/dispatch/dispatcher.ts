@@ -27,6 +27,10 @@ import {
   type QuotaSource,
   type StoredAssignment,
 } from "#domain/dispatch/ports.ts";
+import {
+  IncidentSweepDriver,
+  type IncidentSweepMetrics,
+} from "#domain/dispatch/incident-sweep.ts";
 import { reconcileRunningAssignments } from "#domain/dispatch/reconcile.ts";
 import { dispatchQueuedAssignments } from "#domain/dispatch/tick-runner.ts";
 import { buildWorkerSummaries } from "#domain/dispatch/worker-scheduler.ts";
@@ -62,6 +66,7 @@ export class DispatchController {
   private readonly autoIntakeEnabled: boolean;
   private readonly now: () => Date;
   private readonly lastProbes = new Map<string, WorkerProbeResult>();
+  readonly incidentSweep: IncidentSweepDriver;
 
   constructor(options: DispatchControllerOptions) {
     this.assignments = options.assignments;
@@ -73,6 +78,15 @@ export class DispatchController {
     this.enabled = options.enabled ?? true;
     this.autoIntakeEnabled = options.autoIntakeEnabled ?? false;
     this.now = options.now ?? (() => new Date());
+    this.incidentSweep = new IncidentSweepDriver(
+      this.runtime,
+      this.workers,
+      this.now,
+    );
+  }
+
+  incidentSweepMetrics(): IncidentSweepMetrics | null {
+    return this.incidentSweep.metrics();
   }
 
   private findWorker(workerId: string): RuntimeWorkerConfig | undefined {
@@ -309,6 +323,8 @@ export class DispatchController {
   }
 
   async tick(input: DispatchTickInput = {}): Promise<DispatchTickResult> {
+    // Incidents need a commander whether or not the issue queue is enabled.
+    this.incidentSweep.start();
     if (!this.enabled) {
       return {
         skipped: true,

@@ -226,7 +226,9 @@ export function parseRequest(json: string): Request {
     throw new TypeError("Request safe must be a boolean.");
   const launcher = r.get("launcher");
   if (launcher !== "wrapper" && launcher !== "profile")
-    throw new TypeError('Request launcher must be "wrapper" or "profile".');
+    throw new TypeError(
+      `Request launcher must be "wrapper" or "profile", got ${JSON.stringify(launcher)}.`,
+    );
   return {
     ...parseWorktreeRequestOptions(r),
     provider: nullableText(r.get("provider"), "provider"),

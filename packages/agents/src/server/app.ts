@@ -12,6 +12,7 @@ import {
 import type { Context } from "hono";
 import { AGENT_STATUSES } from "#shared/contract.ts";
 import { DispatchController } from "#domain/dispatch/dispatcher.ts";
+import type { IncidentSweepMetrics } from "#domain/dispatch/incident-sweep.ts";
 import { InMemoryAssignmentsStore } from "#infrastructure/dispatch/in-memory-assignments.ts";
 import { createLlmGatewayQuotaSource } from "#infrastructure/dispatch/llm-gateway-quotas.ts";
 import { createTrackerForumLeasesSource } from "#infrastructure/dispatch/tracker-forum-leases.ts";
@@ -100,8 +101,29 @@ function buildIdentitySchemes(
   return schemes;
 }
 
+function renderIncidentSweepMetrics(
+  sweep: IncidentSweepMetrics | null,
+): string[] {
+  if (sweep === null) return [];
+  const oldest =
+    sweep.oldestUnownedSeconds === null
+      ? []
+      : [
+          "# HELP agents_incident_unowned_oldest_seconds Age of the oldest incident without a commander",
+          "# TYPE agents_incident_unowned_oldest_seconds gauge",
+          `agents_incident_unowned_oldest_seconds{service="agents"} ${String(sweep.oldestUnownedSeconds)}`,
+        ];
+  return [
+    ...oldest,
+    "# HELP agents_incident_sweep_last_success_timestamp_seconds Last successful incident sweep, or process start",
+    "# TYPE agents_incident_sweep_last_success_timestamp_seconds gauge",
+    `agents_incident_sweep_last_success_timestamp_seconds{service="agents"} ${String(Math.floor(sweep.lastSuccessAt.getTime() / 1000))}`,
+  ];
+}
+
 async function renderAgentsMetrics(
   repository: AgentsRepository,
+  sweep: IncidentSweepMetrics | null,
 ): Promise<string> {
   const counts = await repository.countByStatus();
   const activeTotal = counts.active + counts.idle + counts.blocked;
@@ -119,6 +141,7 @@ async function renderAgentsMetrics(
       (status) =>
         `agents_by_status{service="agents",status="${status}"} ${String(counts[status])}`,
     ),
+    ...renderIncidentSweepMetrics(sweep),
   ];
   return lines.join("\n");
 }
@@ -164,7 +187,7 @@ export function createAgentsServer(
   registry.metrics = async () => {
     const [base, extra] = await Promise.all([
       originalMetrics(),
-      renderAgentsMetrics(repository),
+      renderAgentsMetrics(repository, dispatcher.incidentSweepMetrics()),
     ]);
     return `${base.trimEnd()}\n${extra}\n`;
   };

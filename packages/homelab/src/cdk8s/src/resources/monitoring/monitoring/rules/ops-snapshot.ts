@@ -18,6 +18,9 @@ export const OPS_SNAPSHOT_SOURCE_STALE_SECONDS = 3600;
  */
 export const INCIDENTS_SIGNAL_FAILING_FOR = "30m";
 
+/** An incident nobody has commanded, or a sweep that cannot tell, this long. */
+export const INCIDENT_UNOWNED_SECONDS = 1800;
+
 const SCHEDULE_LABELS = "temporal_namespace, schedule_id, workflow_type";
 const SCHEDULE_IDENTITY_LABELS = "temporal_namespace, schedule_id";
 const SCHEDULE_LOOKBACK = "20m";
@@ -89,6 +92,19 @@ export function getOpsSnapshotRuleGroups(): PrometheusRuleSpecGroups[] {
             "max by (source) (incidents_signal_post_ok) == 0",
           ),
           for: INCIDENTS_SIGNAL_FAILING_FOR,
+          labels: { severity: "warning", category: "ops" },
+        },
+        // Deliberately not in INCIDENT_ALERTNAMES: it must not open another
+        // incident.
+        {
+          alert: "IncidentUnowned",
+          annotations: {
+            summary: "An incident has had no commander for 30 minutes",
+            description: `An open incident has been unowned for over ${String(INCIDENT_UNOWNED_SECONDS / 60)} minutes, or the agents service has not completed an incident sweep in that long and cannot tell. Run toolkit incident check and take the incident. If the sweep is stale, search the agents logs for "incident sweep": the worker hosts must be reachable and run a current toolkit.`,
+          },
+          expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
+            `max(agents_incident_unowned_oldest_seconds) > ${String(INCIDENT_UNOWNED_SECONDS)} or time() - max(agents_incident_sweep_last_success_timestamp_seconds) > ${String(INCIDENT_UNOWNED_SECONDS)}`,
+          ),
           labels: { severity: "warning", category: "ops" },
         },
         {

@@ -306,6 +306,50 @@ const interruptReply = (outcome: string) => ({
   stdout: JSON.stringify({ key: "esc", outcome }),
 });
 
+describe("HerdrExecutionRuntime.sweepIncidents", () => {
+  const report = {
+    spawned: [{ incident: "INC-9", provider: "claude-code" }],
+    spawnFailed: [],
+    exhausted: [],
+    oldestUnownedSeconds: 700,
+    spawnDisabled: false,
+  };
+
+  test("runs the toolkit sweep in the worker's checkout", async () => {
+    const calls: (readonly string[])[] = [];
+    const runtime = new HerdrExecutionRuntime({
+      runner: (argv) => {
+        calls.push(argv);
+        return okResult(JSON.stringify({ checkedAt: "now", ...report }));
+      },
+    });
+
+    expect(await runtime.sweepIncidents(WIN_WORKER)).toEqual({
+      ok: true,
+      report,
+    });
+    expect(calls[0]?.join(" ")).toBe(
+      String.raw`hc exec --on desktop --cwd C:\Users\Jerred\Git\monorepo --timeout 300 -- toolkit incident sweep --json`,
+    );
+  });
+
+  test("reports an installed toolkit that has no sweep", async () => {
+    const runtime = new HerdrExecutionRuntime({
+      runner: () =>
+        Promise.resolve({
+          exitCode: 2,
+          stdout: "Unknown incident command sweep",
+          stderr: "toolkit: warning: installed binary lags",
+        }),
+    });
+
+    expect(await runtime.sweepIncidents(MAC_WORKER)).toEqual({
+      ok: false,
+      error: "toolkit incident sweep exited 2: Unknown incident command sweep",
+    });
+  });
+});
+
 describe("HerdrExecutionRuntime.stopRun", () => {
   test("trusts the reported outcome, not the exit code", async () => {
     const calls: (readonly string[])[] = [];

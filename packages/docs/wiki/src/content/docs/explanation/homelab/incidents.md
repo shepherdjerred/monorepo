@@ -78,10 +78,19 @@ The lease expires on its own. If the spawn fails, the waiter gives the lease
 back. If the new session never claims it, the lease lapses. Either way the next
 waiter may dispatch again, so a crashed agent cannot strand an incident.
 
-No separate lock, queue, or orchestrator exists. The incident row is the lock,
-and the blocked agents are the orchestrator. Adding a scheduler would need its
-own credentials for Herdr and its own failure handling. It would also guarantee
-nothing more than the single conditional update already does.
+No separate lock or queue exists. The incident row is the lock.
+
+## Incidents nobody is waiting on
+
+An incident that blocks no agent has no waiter, and used to sit unowned for
+hours. The agents service already launches sessions on the worker hosts, so its
+two-minute dispatch tick also runs `toolkit incident sweep` on one reachable
+host. The sweep uses the same lease and the same attempt budget as a waiter,
+and spawns at most one commander per run, so it adds no second authority
+([sweep](https://github.com/shepherdjerred/monorepo/blob/main/packages/toolkit/src/lib/incidents/sweep.ts),
+[driver](https://github.com/shepherdjerred/monorepo/blob/main/packages/agents/src/domain/dispatch/incident-sweep.ts)).
+One alert, `IncidentUnowned`, fires when an incident stays unowned for half an
+hour or the sweep cannot run for that long. It opens no incident of its own.
 
 Maintenance windows never dispatch. They are planned, so they have an owner
 from the start, and nothing about them is waiting to be rescued.
