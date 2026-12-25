@@ -364,6 +364,13 @@ export function plainCodeLines(code: string): readonly HighlightedLine[] {
 }
 
 /**
+ * Lines at least this long stay plain, like VS Code's
+ * `editor.maxTokenizationLineLength`. This bounds the work per line by its
+ * content instead of by the clock.
+ */
+export const MAX_HIGHLIGHTED_LINE_LENGTH = 20_000;
+
+/**
  * Highlights `code` using Shiki's pure-JS engine (zero WASM, CSP-safe) and
  * maps token scopes to CSS classes backed by `--ui-code-*` variables.
  */
@@ -381,6 +388,10 @@ export async function highlightCode(
   const result = highlighter.codeToTokens(code, {
     lang: canonical,
     theme: CONSOLE_UI_THEME_NAME,
+    // Shiki's default gives up on a line after 500 ms of wall-clock time and
+    // silently returns the tokens it has, so a busy device drops colors.
+    tokenizeTimeLimit: 0,
+    tokenizeMaxLineLength: MAX_HIGHLIGHTED_LINE_LENGTH,
   });
   return result.tokens.map((line, lineIndex) => ({
     lineNumber: lineIndex + 1,

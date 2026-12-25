@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   highlightCode,
+  MAX_HIGHLIGHTED_LINE_LENGTH,
   normalizeLanguage,
   previewLanguageForFile,
 } from "./shiki-highlighter.ts";
@@ -47,5 +48,30 @@ describe("shiki-highlighter", () => {
       .filter(Boolean);
     expect(secondClasses).toContain("ar-tok-fn");
     expect(secondClasses).toContain("ar-tok-str");
+  });
+
+  it("highlights the whole line however slowly the clock says it went", async () => {
+    let now = 0;
+    const clock = vi.spyOn(Date, "now").mockImplementation(() => (now += 1000));
+    try {
+      const lines = await highlightCode("const count = 42; // answer", "ts");
+      const classes = lines[0]?.spans.map((span) => span.tokenClass);
+      expect(classes).toContain("ar-tok-kw");
+      expect(classes).toContain("ar-tok-num");
+      expect(classes).toContain("ar-tok-com");
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it("leaves an extremely long line plain and highlights the next one", async () => {
+    const long = `const a = "${"x".repeat(MAX_HIGHLIGHTED_LINE_LENGTH)}";`;
+    const lines = await highlightCode(`${long}\nconst b = 1;`, "ts");
+    expect(lines[0]?.spans).toEqual([
+      { key: "1:0:0", content: long, tokenClass: undefined },
+    ]);
+    expect(lines[1]?.spans.map((span) => span.tokenClass)).toContain(
+      "ar-tok-kw",
+    );
   });
 });
