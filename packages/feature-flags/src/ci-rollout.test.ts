@@ -63,6 +63,11 @@ const promotionTargets = [
   "minebrowse",
   "reddit-minecraftserver",
   "reddit-minecraftservers",
+  "reddit-minecraft-realms",
+  "reddit-smp",
+  "reddit-minecraftserverfinder",
+  "reddit-minecraftsmps",
+  "reddit-mcservers",
 ];
 
 test("promotion fallback remains off with no audience and needs no phantom beta exception", () => {
