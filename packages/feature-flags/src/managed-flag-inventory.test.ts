@@ -1018,8 +1018,8 @@ describe("Delivery artifact retention flags", () => {
       ),
     ).toEqual({
       "delivery-artifact-retention-mode": "delete",
-      "delivery-artifact-retention-max-deletes": "500",
-      "delivery-artifact-retention-max-delete-bytes": "50000000000",
+      "delivery-artifact-retention-max-deletes": "1500",
+      "delivery-artifact-retention-max-delete-bytes": "150000000000",
     });
     expect(
       managedFlagInventory.flags.find(

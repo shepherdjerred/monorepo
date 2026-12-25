@@ -5279,6 +5279,22 @@
           "thresholdRollouts": []
         },
         {
+          "key": "delivery-artifact-retention-max-deletes",
+          "type": "variant",
+          "default": "1500",
+          "rollouts": [],
+          "rules": [],
+          "thresholdRollouts": []
+        },
+        {
+          "key": "delivery-artifact-retention-max-delete-bytes",
+          "type": "variant",
+          "default": "150000000000",
+          "rollouts": [],
+          "rules": [],
+          "thresholdRollouts": []
+        },
+        {
           "key": "seaweedfs-lifecycle-enforcer-mode",
           "type": "variant",
           "default": "delete",
