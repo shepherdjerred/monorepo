@@ -530,7 +530,9 @@ would start refusing requests. A dry run reads at most 500,000 turns. If `next` 
 1000 turns; send `next` back as `after` until it is `null`. Temporal's
 `llm-price-backfill` Schedule does this daily through
 `POST /internal/v1/spend/backfill`, which accepts
-`LLM_GATEWAY_BATCH_RECONCILE_TOKEN`.
+`LLM_GATEWAY_BATCH_RECONCILE_TOKEN`. Before the first run that applies prices, by
+hand or by the Schedule, mark repeated turns as described below. Otherwise they get
+a price as well.
 
 A turn stays unpriced when the catalog does not list its model, or when the ledger
 lacks what its price depends on. That is image counts, characters for speech models

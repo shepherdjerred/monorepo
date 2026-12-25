@@ -16,7 +16,7 @@ use crate::types::{
     BudgetPeriod, FallbackTarget, GatewayError, GatewayStore, KeepSaved, KillSwitchScope,
     ModelAlias, Provider, QuotaSnapshot, default_retry_statuses,
 };
-use axum::extract::{Path, Request, State};
+use axum::extract::{DefaultBodyLimit, Path, Request, State};
 use axum::http::StatusCode;
 use axum::http::header::CONTENT_TYPE;
 use axum::middleware::{self, Next};

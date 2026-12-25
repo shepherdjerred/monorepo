@@ -1384,7 +1384,9 @@ The daily `llm-price-backfill` schedule (`runLlmPriceBackfill`, `infra` queue,
 SKIP overlap) prices LLM turns that the gateway recorded without a price, in
 pages of 1000 and at most 100 pages per run. It is initially paused. Review the
 dry run from the gateway's `POST /admin/v1/finance/backfill` before unpausing it,
-because the added cost counts against current budgets.
+because the added cost counts against current budgets. Mark repeated turns first,
+through the gateway's `POST /admin/v1/finance/duplicates`, or the backfill gives
+them a price as well.
 
 The daily `llm-budget-totals-check` schedule (`runLlmBudgetTotalsCheck`, `infra`
 queue, SKIP overlap) asks the gateway whether the daily totals that its budgets

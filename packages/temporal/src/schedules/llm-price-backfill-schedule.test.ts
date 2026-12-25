@@ -7,6 +7,7 @@ test("the LLM price backfill starts paused, and a redeploy keeps what the operat
   if (schedule === undefined) throw new Error("no such schedule");
   const created = buildScheduleState(schedule, {});
   expect(created).toEqual({ paused: true, note: schedule.initialPauseNote });
+  expect(created.note).toContain("repeated turns are marked");
   expect(created.note).toContain("dry run");
 
   expect(buildScheduleState(schedule, {}, created)).toEqual(created);
