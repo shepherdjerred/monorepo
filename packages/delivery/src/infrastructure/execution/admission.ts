@@ -26,7 +26,7 @@ import { targetInstances } from "./ownership.ts";
 import { legacyPipelineOf } from "./legacy-recipe.ts";
 
 /** A model recipe, or null for a pre-cutover pipeline. */
-export function modelRecipeOf(definition: StoredRecipeDefinition) {
+function modelRecipeOf(definition: StoredRecipeDefinition) {
   const parsed = RecipeDefinitionSchema.safeParse(definition);
   return parsed.success && legacyPipelineOf(definition) === null
     ? parsed.data
@@ -240,7 +240,7 @@ export async function recheckAdmission(
  * An owning promotion keeps its frozen source through catalog changes. Host
  * retirements preserve the candidate and remain unblocked.
  */
-export async function requireRelatedWorkerRolloutsIdle(
+async function requireRelatedWorkerRolloutsIdle(
   tx: Transaction,
   row: {
     id: string;

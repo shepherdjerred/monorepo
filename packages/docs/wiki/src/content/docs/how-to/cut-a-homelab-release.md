@@ -495,13 +495,13 @@ open, or ownership a settled deployment kept. The
 [Delivery README](packages/delivery/README.md#operations) lists their metrics
 and thresholds.
 
-| Alert                            | Meaning                                                                                                                                            |
-| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `DeliveryRecoveryRequired`       | A recovery-required deployment of the alert's `environment` still holds its locks. Check the `self_hosted` label for its scope.                    |
-| `DeliveryQueueStalled`           | A queued deployment of the alert's `environment` has waited past the stall threshold, counting requests a newer set revision superseded            |
-| `DeliveryRecoveryIntentsPending` | A recovery intent or producer restoration has stayed pending for over an hour; see [Close a stale recovery intent](#close-a-stale-recovery-intent) |
-| `DeliveryPlatformLockStranded`   | A settled deployment of the alert's `environment` that is not running still holds the shared-resources platform lock                               |
-| `DeliveryStaleOwnershipReleased` | The dispatch sweep released a lock or active pointer of the alert's `kind` that a settled deployment kept                                          |
+| Alert                            | Meaning                                                                                                                                                                                          |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `DeliveryRecoveryRequired`       | A recovery-required deployment of the alert's `environment` still holds its locks. Check the `self_hosted` label for its scope. A self-hosted holder alerts after 5 minutes, any other after 30. |
+| `DeliveryQueueStalled`           | A queued deployment of the alert's `environment` has waited past the stall threshold, counting requests a newer set revision superseded                                                          |
+| `DeliveryRecoveryIntentsPending` | A recovery intent or producer restoration has stayed pending for over an hour; see [Close a stale recovery intent](#close-a-stale-recovery-intent)                                               |
+| `DeliveryPlatformLockStranded`   | A settled deployment of the alert's `environment` that is not running still holds the shared-resources platform lock                                                                             |
+| `DeliveryStaleOwnershipReleased` | The dispatch sweep released a lock or active pointer of the alert's `kind` that a settled deployment kept                                                                                        |
 
 A `self_hosted="true"` holder makes other claims answer `BUSY` under the
 [global dispatch barrier (D8)](packages/delivery/src/infrastructure/execution/admission.ts).

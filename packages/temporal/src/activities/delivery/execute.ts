@@ -8,6 +8,7 @@ import {
 } from "@shepherdjerred/delivery/contract";
 import {
   EXECUTOR_CAPABILITIES_HEADER,
+  mayHaveLiveMutation,
   PROVES_SOURCE_ACCEPTANCE,
   stepApplicationOf,
 } from "@shepherdjerred/delivery/model-contract";
@@ -364,7 +365,7 @@ export async function finishDelivery(
   const current = await detail(id);
   const recoveryRequired =
     result.status !== "succeeded" &&
-    current.stages.some((item) => item.status === "running");
+    mayHaveLiveMutation(current.pipeline.definition, current.stages);
   await deliveryRequest(`${path(id)}/finish`, z.unknown(), {
     ...result,
     status:

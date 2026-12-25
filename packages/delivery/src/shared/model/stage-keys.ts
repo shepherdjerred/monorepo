@@ -23,6 +23,9 @@ export function subRecipeStageKey(index: number, key: string): string {
 /** The stage a human approval of a model tofu deployment's saved plan settles. */
 export const PLAN_APPROVAL_STAGE_KEY = "approve/plan";
 
+/** A model tofu recipe's plan step. */
+const PLAN_STEP_KEY = stepStageKey("step", "plan");
+
 /** The approve step's stage, which runs while a saved plan waits on its decision. */
 export const APPROVE_STEP_KEY = stepStageKey("step", "approve");
 
@@ -80,5 +83,27 @@ export function isAwaitingHumanGate(detail: {
     (stage) =>
       stage.key === PLAN_APPROVAL_STAGE_KEY &&
       (stage.status === "succeeded" || stage.status === "failed"),
+  );
+}
+
+/**
+ * Whether a stopped deployment may still be changing something: it has a
+ * running stage that is not known to be effect-free. A gate only reads its
+ * condition, and an approve step only waits on a decision. A tofu plan reads
+ * the target; its Job may outlive the deployment, holding the stack's state
+ * lock until it exits, but changes nothing. Any other stage counts as live.
+ */
+export function mayHaveLiveMutation(
+  definition: { readonly kind: string },
+  stages: readonly { key: string; status: string }[],
+): boolean {
+  return stages.some(
+    ({ key, status }) =>
+      status === "running" &&
+      !isExternalConditionStageKey(key) &&
+      !(
+        definition.kind === "tofu" &&
+        (key === PLAN_STEP_KEY || key === APPROVE_STEP_KEY)
+      ),
   );
 }

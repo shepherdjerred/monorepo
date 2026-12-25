@@ -404,3 +404,41 @@ test("a model tofu deployment defers the shared platform lock from claim/approve
     await db.platformLock.findUniqueOrThrow({ where: { id: "platform" } }),
   ).toMatchObject({ deploymentId: deployment.id });
 });
+
+test("a closed executor releases a plan waiting on approval (D7)", async () => {
+  const db = context.cluster.database;
+  const { deployment } = await runningStackDeployment();
+  const step = async (
+    key: string,
+    status: "running" | "succeeded",
+    operationId: string,
+  ) => {
+    await context.delivery.stage(
+      deployment.id,
+      { key, status, operationId, message: key, evidence: [] },
+      testExecutor,
+    );
+  };
+  const orphan = () =>
+    context.delivery.orphan(
+      deployment.id,
+      {
+        workflowId: `delivery/${deployment.id}`,
+        workflowStatus: "TIMED_OUT",
+        reason: "Lease lapsed while waiting",
+      },
+      testExecutor,
+    );
+  await step("step-plan", "succeeded", stackPlanJob.name);
+  await step("step-approve", "running", deployment.id);
+  await expect(orphan()).resolves.toMatchObject({
+    status: "failed",
+    recoveryRequired: false,
+  });
+  expect(await db.targetLock.count()).toBe(0);
+  expect(
+    await db.environment.count({
+      where: { activeDeploymentId: deployment.id },
+    }),
+  ).toBe(0);
+});

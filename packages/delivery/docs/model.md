@@ -582,13 +582,16 @@ which releases them (D11).
   assertion that effects were undone.
 - D5. An ambiguous external effect ends in `recovery-required`. Only an
   independent read of the target, using a read credential the executor does
-  not hold, may release the locks.
+  not hold, may release the locks. A stopped deployment whose running steps
+  cannot change anything has no ambiguous effect: an OpenTofu plan, an
+  approve step, and the `players-offline` and `stream-idle` gates. Every other
+  running step is ambiguous.
 - D6. Approval (4.13), where policy requires it, binds to the frozen
   selection. For `tofu` it additionally binds the plan digest and the state
   lineage and serial the plan was computed against.
 - D7. `owned` records the executor workflow id and a lease. A deployment
-  whose lease expires without renewal, or whose workflow is closed, becomes
-  `recovery-required`. A deployment is never owned by a different executor
+  whose lease expires without renewal, or whose workflow is closed, fails,
+  and becomes `recovery-required` when D5 finds its effect ambiguous. A deployment is never owned by a different executor
   identity, except the successor executor of a self-hosted handoff (D8); the
   same workflow may resume after a transient failure. Only the owning
   executor records the deployment's executor stages and finishes it; a
