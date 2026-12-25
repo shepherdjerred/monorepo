@@ -193,7 +193,6 @@ export const ACQUIRED_IMAGE_PARAMETERS: Readonly<
     "kustomize.images.controller": "image:cloudflare-operator",
   },
   "mc-router": { "image.tag": "image:mc-router" },
-  tempo: { "initContainers[0].image": "image:busybox" },
   velero: {
     "initContainers[0].image": "image:velero-plugin-for-aws",
     "kubectl.image.tag": "image:kubectl",

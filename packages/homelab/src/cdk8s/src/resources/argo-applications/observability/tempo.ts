@@ -19,7 +19,6 @@ import { PROMETHEUS_GATEWAY_PORT } from "@shepherdjerred/homelab/cdk8s/src/resou
 import type { HelmValuesForChart } from "@shepherdjerred/homelab/cdk8s/src/misc/typed-helm-parameters.ts";
 import { escapeHelmGoTemplate } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/monitoring/rules/shared.ts";
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
-import { tempoLocalBlockCleanup } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/observability/tempo-local-block-cleanup.ts";
 import { helmApplication } from "@shepherdjerred/homelab/cdk8s/src/misc/argo/application.ts";
 
 const MAX_TRACE_BYTES = 50_000_000;
@@ -317,7 +316,6 @@ export function createTempoApp(chart: Chart) {
         "velero.io/exclude-from-backup": "true",
       },
     },
-    initContainers: [tempoLocalBlockCleanup],
     // Expose OTLP ports via service
     service: {
       type: "ClusterIP",
