@@ -104,21 +104,53 @@ const LIFECYCLE_TITLES: Record<string, (subject: string) => string> = {
   system_intervention: (subject) => `${subject} needs owner attention`,
 };
 
+/** Problems Media reports to the owner, one per title or operation. */
+const OWNER_PROBLEMS = ["system_intervention", "request_stalled"];
+const WINDOW_MS = 60 * 60_000;
+
+/** How many problem messages one person gets by email or Discord in an hour. */
+export const OWNER_PROBLEMS_PER_HOUR = 5;
+
+/**
+ * Whether a message may also go out by email or Discord. One cause can affect
+ * hundreds of titles at once, and a message for each buries the inbox. Every
+ * problem past the limit is still listed in Media.
+ */
+async function mayLeaveMedia(
+  tx: Prisma.TransactionClient,
+  input: { kind: string; userId: string; channel: string; now: Date },
+): Promise<boolean> {
+  if (!OWNER_PROBLEMS.includes(input.kind)) return true;
+  const recent = await tx.notificationDelivery.count({
+    where: {
+      userId: input.userId,
+      channel: input.channel,
+      createdAt: { gt: new Date(input.now.getTime() - WINDOW_MS) },
+      event: { kind: { in: OWNER_PROBLEMS } },
+    },
+  });
+  return recent < OWNER_PROBLEMS_PER_HOUR;
+}
+
 export async function enqueueExternalChannelDeliveries(
   tx: Prisma.TransactionClient,
   input: {
     eventId: string;
+    kind: string;
     userId: string;
     epoch: number;
     preference: EffectiveNotificationPreference;
     availableAt?: Date;
+    now?: Date;
   },
 ): Promise<void> {
   const externalChannels = [
     input.preference.emailEnabled ? "email" : null,
     input.preference.discordEnabled ? "discord" : null,
   ].filter((value) => value !== null);
+  const { kind, userId, now = new Date() } = input;
   for (const channel of externalChannels) {
+    if (!(await mayLeaveMedia(tx, { kind, userId, channel, now }))) continue;
     const delivery = await tx.notificationDelivery.upsert({
       where: {
         eventId_userId_channel: {
@@ -198,9 +230,11 @@ export async function enqueueChunkDeliveries(
   }
   await enqueueExternalChannelDeliveries(tx, {
     eventId: input.eventId,
+    kind: input.kind,
     userId: input.userId,
     epoch: input.epoch,
     preference: input.preference,
+    ...(input.now === undefined ? {} : { now: input.now }),
   });
 }
 

@@ -1,6 +1,6 @@
 import type { Prisma } from "#generated/prisma/client.ts";
 import {
-  queueDeliveryWithDelay,
+  enqueueExternalChannelDeliveries,
   upsertInAppDelivery,
   type InAppRender,
 } from "./in-app.ts";
@@ -71,35 +71,20 @@ export async function dispatchToRecipients(
         now,
       });
     }
-    const channels = [
-      pref.emailEnabled && user.email !== null && user.emailVerifiedAt !== null
-        ? "email"
-        : null,
-      pref.discordEnabled && user.discordId !== null ? "discord" : null,
-    ].filter((channel) => channel !== null);
-    for (const channel of channels) {
-      const delivery = await tx.notificationDelivery.upsert({
-        where: {
-          eventId_userId_channel: {
-            eventId: input.eventId,
-            userId: user.id,
-            channel,
-          },
-        },
-        create: {
-          eventId: input.eventId,
-          userId: user.id,
-          channel,
-          state: "pending",
-          recoveryEpoch: input.epoch,
-        },
-        update: {},
-      });
-      await queueDeliveryWithDelay(tx, {
-        notificationId: delivery.id,
-        userId: user.id,
-        key: `notification:${delivery.id}`,
-      });
-    }
+    await enqueueExternalChannelDeliveries(tx, {
+      eventId: input.eventId,
+      kind: input.kind,
+      userId: user.id,
+      epoch: input.epoch,
+      now,
+      preference: {
+        ...pref,
+        emailEnabled:
+          pref.emailEnabled &&
+          user.email !== null &&
+          user.emailVerifiedAt !== null,
+        discordEnabled: pref.discordEnabled && user.discordId !== null,
+      },
+    });
   }
 }
