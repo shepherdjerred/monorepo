@@ -221,7 +221,7 @@ function expectSecretEnv(
 }
 
 describe("minecraft-tsmc LiveMap", () => {
-  test("retains the old render claim and backs up the separate LiveMap claim", () => {
+  test("retains the old render claim and leaves both render claims out of backups", () => {
     expect(tsmcValues()["extraDeploy"]).toContainEqual(
       expect.objectContaining({
         kind: "PersistentVolumeClaim",
@@ -253,8 +253,8 @@ describe("minecraft-tsmc LiveMap", () => {
           name: "minecraft-tsmc-livemap",
           namespace: "minecraft-tsmc",
           labels: {
-            "velero.io/backup": "enabled",
-            "velero.io/exclude-from-backup": "false",
+            "velero.io/backup": "disabled",
+            "velero.io/exclude-from-backup": "true",
           },
         },
         spec: {

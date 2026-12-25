@@ -40,9 +40,8 @@ through a read-only mount and verifies every file before Paper starts.
 
 Check that the render PVC and world PVC have separate mounts. Record the
 init container's `VERIFIED` receipt and inspect all existing maps in the
-browser. Confirm that a scheduled Velero backup of the new render claim
-completed before planning retirement of the old claim. Keep the original
-claim and the world volume's original cache intact during the cutover.
+browser. Keep the original claim and the world volume's original cache intact
+during the cutover.
 
 ## 3. Seal offline world maintenance
 
@@ -126,8 +125,8 @@ Require an empty render queue and inspect the terrain and **World border** layer
 for each changed world in LiveMap before reporting completion.
 
 Measure world saves and render storage separately after generation.
-Scheduled backups include the current render claim. Existing backups retain
-their original contents until normal expiration.
+Scheduled backups cover the worlds but not the render claim, which LiveMap can
+render again from them.
 
 ## Related
 

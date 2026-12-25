@@ -151,7 +151,7 @@ it("classifies every PVC uniquely as enabled or disabled, including Storm Accoun
   ).toBe("disabled");
   expect(
     getPvcBackupPolicy("minecraft-tsmc", "minecraft-tsmc-livemap").backup,
-  ).toBe("enabled");
+  ).toBe("disabled");
   expect(
     getPvcBackupPolicy("minecraft-tsmc", "datadir-minecraft-tsmc-0").backup,
   ).toBe("enabled");

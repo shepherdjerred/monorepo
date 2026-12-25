@@ -281,7 +281,8 @@ server thread at its normal priority. Monitor tick rate and container memory
 during bulk generation and rendering.
 
 LiveMap's generated files use the separate `minecraft-tsmc-livemap` claim at
-`/data/livemap`. Scheduled Velero backups cover it and the world claim.
+`/data/livemap`. Backups leave it out, because LiveMap can render it again from
+the worlds. Scheduled Velero backups cover the world claim.
 On the first restart, the `migrate-livemap` init container mounts the original
 `minecraft-tsmc-bluemap` claim read-only. It copies that claim's root and seals a
 SHA-256 manifest before Paper starts. An interrupted copy resumes against the
