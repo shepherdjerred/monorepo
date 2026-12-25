@@ -59,8 +59,8 @@ describe("reused playback identities", () => {
   it.each([
     [play, play, "same"],
     [play, { ...play, ratingKey: "2" }, "new"],
-    [play, { ...play, serverAccountId: "b" }, "rejected"],
-    [play, { ...play, playerId: "q" }, "rejected"],
+    [play, { ...play, serverAccountId: "b" }, "changed"],
+    [play, { ...play, playerId: "q" }, "changed"],
     [ended, ended, "ended"],
     [ended, play, "new"],
     [ended, { ...play, serverAccountId: "b" }, "new"],

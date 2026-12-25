@@ -48,14 +48,14 @@ export function playbackIdentityUse(
     ratingKey: string;
     state: string;
   },
-): "same" | "ended" | "new" | "rejected" {
+): "same" | "ended" | "new" | "changed" {
   const ended = previous.state === "stopped";
   const sameViewer =
     previous.serverAccountId === session.serverAccountId &&
     previous.playerId === session.playerId;
-  // Two viewers cannot share an open session. The caller closes the old one, so
-  // the next sample starts a separate session for the viewer Plex then reports.
-  if (!sameViewer && !ended) return "rejected";
+  // A new play too, but expiry waits as for a rejection. A play counts only after
+  // two minutes of its own, so constant changes could hide someone watching.
+  if (!sameViewer && !ended) return "changed";
   if (!sameViewer || previous.ratingKey !== session.ratingKey) return "new";
   if (!ended) return "same";
   // A repeated stop is the same ended play; anything else is a later play.

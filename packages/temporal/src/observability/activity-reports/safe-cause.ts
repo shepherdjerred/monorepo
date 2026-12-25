@@ -12,6 +12,8 @@ export type SafeCause = {
   readonly errorCode?: string;
   readonly reason: string;
   readonly stack: readonly string[];
+  /** Where a schema check failed, such as `payload.[].generation`. */
+  readonly schemaPaths?: readonly string[];
 };
 
 /** Prisma, errno, Node, SQLSTATE and this repository's failure type codes. */
@@ -32,6 +34,12 @@ const INTEGRATION_KINDS: ReadonlySet<string> = new Set([
 const STACK_LINE =
   /^\s*at (?:([\w$.<>#[\] ]{1,120}) \()?(?:file:\/\/)?([\w./@+-]{1,300}):(\d{1,7}):(\d{1,7})\)?$/u;
 const STACK_FRAME = /^(?:[\w$.<>#[\] ]{1,120} )?\([\w./@+-]{1,300}:\d+:\d+\)$/u;
+/** A field name from a schema. Ids, titles and other record keys do not match. */
+const FIELD_NAME = /^[a-z][A-Za-z]{0,39}$/u;
+/** Records keyed by text the owner types, which can look like a field name. */
+const OWNER_KEYED_RECORDS: ReadonlySet<PropertyKey> = new Set(["tagScores"]);
+const MAX_SCHEMA_PATHS = 5;
+const MAX_PATH_DEPTH = 8;
 const MAX_FRAMES = 12;
 const MAX_CAUSE_DEPTH = 16;
 
@@ -104,16 +112,54 @@ function firstCode(error: Error): string | undefined {
   return undefined;
 }
 
+/**
+ * The fields a schema check rejected. Values and issue messages are left out.
+ * A path can also hold a record's own key, which is data: an array index
+ * becomes `[]` and any segment that is not shaped like a field name `*`.
+ */
+function schemaPathsOf(error: Error): string[] | undefined {
+  let cause: unknown = error;
+  for (
+    let depth = 0;
+    depth < MAX_CAUSE_DEPTH && cause instanceof Error;
+    depth++
+  ) {
+    if (cause instanceof z.ZodError) {
+      const paths = cause.issues.map(({ code, path }) =>
+        path
+          .slice(0, MAX_PATH_DEPTH)
+          .map((segment, index) => {
+            if (typeof segment === "number") return "[]";
+            const isRecordKey =
+              (code === "invalid_key" && index === path.length - 1) ||
+              OWNER_KEYED_RECORDS.has(path[index - 1] ?? "");
+            return !isRecordKey &&
+              typeof segment === "string" &&
+              FIELD_NAME.test(segment)
+              ? segment
+              : "*";
+          })
+          .join("."),
+      );
+      return [...new Set(paths)].slice(0, MAX_SCHEMA_PATHS);
+    }
+    cause = cause.cause;
+  }
+  return undefined;
+}
+
 export function describeSafeCause(error: unknown): SafeCause {
   const reason = classifyActivityFailure(error);
   if (!(error instanceof Error))
     return { errorClass: "NonError", reason, stack: [] };
   const errorCode = firstCode(error);
+  const schemaPaths = schemaPathsOf(error);
   return {
     errorClass: ERROR_CLASS.test(error.name) ? error.name : "Error",
     ...(errorCode === undefined ? {} : { errorCode }),
     reason,
     stack: safeStack(error),
+    ...(schemaPaths === undefined ? {} : { schemaPaths }),
   };
 }
 

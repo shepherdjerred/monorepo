@@ -13,7 +13,10 @@ and time-outs the server records are not reported. Errors groups a report by
 Activity, `ApplicationFailure.type` and, for a media wrapper, the class or code
 of the error it replaced. Media wrappers log that class, code and the stack's
 code locations on every attempt (`Media Activity attempt failed`). Messages are
-never logged or reported there, because they can hold URLs, tokens and titles.
+never logged or reported there, because they can hold URLs, tokens and titles. A
+failed schema check also logs the paths of up to five rejected fields. Array
+positions become `[]`. Owner-typed tags and keys not shaped like a field name
+become `*`.
 
 ### Outages of first-party services
 

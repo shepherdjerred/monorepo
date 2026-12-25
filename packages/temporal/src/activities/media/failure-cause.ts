@@ -29,6 +29,7 @@ export function withSafeCause(
       errorCode: cause.errorCode,
       reason: cause.reason,
       errorStack: cause.stack,
+      schemaPaths: cause.schemaPaths,
     });
   }
   return failure;
