@@ -553,11 +553,12 @@ describe("Helm Escaping - E2E Content Verification (dist/)", () => {
   );
 
   it(
-    "apps chart: event-exporter config contains unescaped Go templates after Helm",
+    "apps chart: event-exporter labels its log lines with only the app name after Helm",
     async () => {
       const result = await helmTemplateChart("apps");
-      expect(result.stdout).toContain("{{ .InvolvedObject.Namespace }}");
-      expect(result.stdout).toContain("{{ .Reason }}");
+      expect(result.stdout).toContain(
+        "streamLabels:\n            app: kubernetes-events\n          url: http://loki-gateway.loki/",
+      );
     },
     HELM_TEMPLATE_TIMEOUT_MS,
   );

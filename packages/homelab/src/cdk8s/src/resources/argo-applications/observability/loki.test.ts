@@ -215,8 +215,8 @@ describe("Loki Argo CD application", () => {
       "kubernetes-events-rules.yaml",
       "KubernetesPodEvicted",
     );
-    // The exporter ships stream labels such as reason="{{ .Reason }}" unfilled,
-    // so only `app` may select the stream.
+    // The exporter sends `app` as its only stream label: its Loki sink does not
+    // fill in templates, so the other fields are only in the JSON line.
     expect(rule.expr).toContain('{app="kubernetes-events"}\n');
     expect(rule.expr).toContain(String.raw`|= "\"reason\":\"Evicted\""`);
     // Without the parse stage the fields below do not exist and nothing matches.
