@@ -11,10 +11,11 @@ use std::task::{Context, Poll};
 use tokio::sync::oneshot;
 
 /// Largest response body archived. Accounting reads the whole stream regardless.
-const MAX_TEE_BYTES: usize = 2 * 1024 * 1024;
+pub(super) const MAX_TEE_BYTES: usize = 2 * 1024 * 1024;
 const MAX_ARCHIVED_EVENTS: usize = 256;
 const MAX_DECOMPRESSED_BYTES: usize = 8 * 1024 * 1024;
 
+#[derive(Default)]
 pub(super) struct TeeCapture {
     bytes: Vec<u8>,
     truncated: bool,
@@ -38,20 +39,24 @@ pub(super) struct TeeStream<S> {
     observer: ResponseObserver,
     buf: Vec<u8>,
     truncated: bool,
+    max_bytes: usize,
     tx: Option<oneshot::Sender<TeeCapture>>,
 }
 
 impl<S> TeeStream<S> {
+    /// Keep up to `max_bytes` for the archive.
     pub(super) fn new(
         inner: S,
         observer: ResponseObserver,
         tx: oneshot::Sender<TeeCapture>,
+        max_bytes: usize,
     ) -> Self {
         Self {
             inner: Box::pin(inner),
             observer,
             buf: Vec::new(),
             truncated: false,
+            max_bytes,
             tx: Some(tx),
         }
     }
@@ -85,8 +90,8 @@ where
             Poll::Pending => Poll::Pending,
             Poll::Ready(Some(Ok(chunk))) => {
                 self.observer.observe(&chunk);
-                if self.buf.len() < MAX_TEE_BYTES {
-                    let remaining = MAX_TEE_BYTES - self.buf.len();
+                if self.buf.len() < self.max_bytes {
+                    let remaining = self.max_bytes - self.buf.len();
                     let take_len = chunk.len().min(remaining);
                     self.buf.extend_from_slice(&chunk[..take_len]);
                     if take_len < chunk.len() {

@@ -2,6 +2,7 @@
 
 use super::ReverseProxyState;
 use super::claude_chat::{ANTHROPIC_VERSION, ClaudeRequest, translate_request};
+use super::exchange::abandoned::Caller;
 use super::inbound::InboundBody;
 use super::upstream::{
     build_upstream_headers, build_upstream_url, resolve_upstream_key, upstream_path,
@@ -12,6 +13,7 @@ use crate::types::routing::{FallbackAttempt, FallbackOutcome, FallbackReason};
 use crate::types::{GatewayError, Provider, RouteTarget, VirtualKeyRecord};
 use axum::http::header::ACCEPT_ENCODING;
 use axum::http::{HeaderMap, HeaderName, HeaderValue};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 /// One client request, ready to be sent to any provider that can serve it.
 pub(super) struct Dispatch<'a> {
@@ -22,6 +24,10 @@ pub(super) struct Dispatch<'a> {
     pub(super) query: Option<&'a str>,
     pub(super) route: Provider,
     pub(super) rest: &'a str,
+    /// Nobody is asked any more once they have left.
+    pub(super) caller: &'a Caller,
+    /// Who has the request and has not answered.
+    pub(super) asked: Mutex<Option<Asked>>,
 }
 
 /// The answer to give the client, and who gave it.
@@ -36,22 +42,13 @@ pub(super) struct Served {
     pub(super) translated: Option<ClaudeRequest>,
 }
 
-/// Why the client gets an error of the gateway's own.
-#[derive(Debug)]
-pub(super) struct Unserved {
-    pub(super) error: GatewayError,
-    /// The request reached a provider, which may have run it and may charge for it.
-    pub(super) may_have_run: bool,
-}
-
-impl From<GatewayError> for Unserved {
-    /// An error of the gateway's own, before anything was sent.
-    fn from(error: GatewayError) -> Self {
-        Self {
-            error,
-            may_have_run: false,
-        }
-    }
+/// A provider that was sent the request.
+#[derive(Clone)]
+pub(super) struct Asked {
+    pub(super) provider: Provider,
+    pub(super) model: Option<String>,
+    /// Targets passed over before this one.
+    pub(super) passed_over: u16,
 }
 
 struct Prepared {
@@ -88,10 +85,10 @@ impl Answer {
         }
     }
 
-    fn into_result(self) -> Result<reqwest::Response, Unserved> {
+    fn into_result(self) -> Result<reqwest::Response, GatewayError> {
         match self {
             Self::Response(response) => Ok(response),
-            Self::Unreachable(error) => Err(error.into()),
+            Self::Unreachable(error) => Err(error),
         }
     }
 }
@@ -101,24 +98,33 @@ enum FallbackResult {
     /// Try the next target.
     Skipped(FallbackOutcome),
     /// The provider may have run the request, so nobody else may.
-    Stopped(Unserved),
+    Stopped(GatewayError),
 }
 
 impl Dispatch<'_> {
+    /// Who may have run the request, and may charge for it, without having answered.
+    pub(super) fn unanswered(&self) -> Option<Asked> {
+        self.asked().clone()
+    }
+
+    fn asked(&self) -> MutexGuard<'_, Option<Asked>> {
+        self.asked.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
     pub(super) async fn send(
         &self,
         decision: &PolicyDecision,
         inbound: &mut InboundBody,
-    ) -> Result<Served, Unserved> {
+    ) -> Result<Served, GatewayError> {
         let model = decision.model.as_deref();
         let renamed = model.filter(|_| decision.alias_applied.is_some());
         let primary = match self.prepare(decision.provider, renamed, inbound) {
             Ok(primary) => primary,
-            Err(Unprepared::Failed(error)) => return Err(error.into()),
+            Err(Unprepared::Failed(error)) => return Err(error),
             Err(Unprepared::Untranslatable(error)) => {
                 let reason = FallbackReason::Unsupported;
                 let served = self.try_fallbacks(reason, decision, inbound).await?;
-                return served.ok_or_else(|| error.into());
+                return served.ok_or(error);
             }
         };
         let allowed = decision.fallbacks.is_empty()
@@ -129,7 +135,7 @@ impl Dispatch<'_> {
                 })
             });
         let failed = if allowed {
-            let answer = self.ask(&primary, model, renamed, inbound).await?;
+            let answer = self.ask(&primary, model, renamed, 0, inbound).await?;
             let retry = match &answer {
                 Answer::Unreachable(_) => true,
                 Answer::Response(response) => decision
@@ -159,7 +165,7 @@ impl Dispatch<'_> {
                 }
                 answer
             }
-            None => self.ask(&primary, model, renamed, inbound).await?,
+            None => self.ask(&primary, model, renamed, 0, inbound).await?,
         };
         Ok(primary_answer(decision, primary, answer.into_result()?))
     }
@@ -170,9 +176,12 @@ impl Dispatch<'_> {
         mut reason: FallbackReason,
         decision: &PolicyDecision,
         inbound: &mut InboundBody,
-    ) -> Result<Option<Served>, Unserved> {
+    ) -> Result<Option<Served>, GatewayError> {
         let mut from = decision.provider;
         for (passed_over, target) in (1..).zip(&decision.fallbacks) {
+            if self.caller.has_left() {
+                break;
+            }
             let result = self.fall_back(target, passed_over, decision, inbound).await;
             let outcome = match &result {
                 FallbackResult::Served(_) => FallbackOutcome::Served,
@@ -230,7 +239,13 @@ impl Dispatch<'_> {
             return FallbackResult::Skipped(FallbackOutcome::CircuitOpen);
         }
         let response = match self
-            .ask(&prepared, Some(&target.model), Some(&target.model), inbound)
+            .ask(
+                &prepared,
+                Some(&target.model),
+                Some(&target.model),
+                passed_over,
+                inbound,
+            )
             .await
         {
             Ok(Answer::Response(response)) => response,
@@ -294,8 +309,14 @@ impl Dispatch<'_> {
         to: &Prepared,
         model: Option<&str>,
         renamed: Option<&str>,
+        passed_over: u16,
         inbound: &mut InboundBody,
-    ) -> Result<Answer, Unserved> {
+    ) -> Result<Answer, GatewayError> {
+        if self.caller.has_left() {
+            return Err(GatewayError::Upstream(
+                "the caller left before a provider was asked".to_owned(),
+            ));
+        }
         if let Some(model) = renamed {
             inbound.rename_model(model);
         }
@@ -309,16 +330,27 @@ impl Dispatch<'_> {
             || inbound.bytes(),
             |request| request.body.to_string().into(),
         );
-        let sent = self
+        *self.asked() = Some(Asked {
+            provider: to.provider,
+            model: model.map(str::to_owned),
+            passed_over,
+        });
+        let sending = self
             .state
             .http_client
             .request(self.method.clone(), &to.url)
             .headers(to.headers.clone())
             .body(body)
-            .send()
-            .await;
-        if let Some(watch) = watch {
-            watch.answered(sent.as_ref().ok().map(reqwest::Response::status));
+            .send();
+        let sent = match watch {
+            Some(watch) => watch.follow(sending, self.caller).await,
+            None => sending.await,
+        };
+        if sent
+            .as_ref()
+            .map_or_else(reqwest::Error::is_connect, |_| true)
+        {
+            *self.asked() = None;
         }
         match sent {
             Ok(response) => Ok(Answer::Response(response)),
@@ -331,10 +363,7 @@ impl Dispatch<'_> {
                 if unreachable {
                     Ok(Answer::Unreachable(error))
                 } else {
-                    Err(Unserved {
-                        error,
-                        may_have_run: true,
-                    })
+                    Err(error)
                 }
             }
         }

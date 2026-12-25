@@ -5,6 +5,7 @@ use super::*;
 use crate::types::CostBasis;
 use axum::body::Bytes;
 use axum::extract::ws::{Message as AxumWsMessage, WebSocketUpgrade};
+use axum::http::HeaderValue;
 use axum::routing::{get, post};
 use serde_json::Value;
 

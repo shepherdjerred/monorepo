@@ -11,6 +11,7 @@ use crate::types::{
     BudgetPeriod, CreateVirtualKeyInput, FallbackTarget, KillSwitchScope, ModelAlias,
     SpendEventRecord, default_retry_statuses,
 };
+use axum::http::HeaderValue;
 use futures_util::StreamExt;
 use serde_json::Value;
 use std::time::Duration;

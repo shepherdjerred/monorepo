@@ -1,5 +1,6 @@
 //! Budgets and rate limits as a caller meets them over HTTP and Realtime.
 
+use super::rejections::BUDGET_WARNING_HEADER;
 use super::test_support::Gateway;
 use super::*;
 use axum::extract::ws::{Message as AxumWsMessage, WebSocketUpgrade};

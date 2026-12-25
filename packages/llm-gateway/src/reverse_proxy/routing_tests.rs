@@ -320,17 +320,16 @@ async fn a_failing_model_does_not_block_its_siblings() -> TestResult {
     Ok(())
 }
 
-/// Takes requests and never answers. It reports each one, and then that the gateway hung up.
+/// Takes requests, reports each one and never answers.
 async fn silent() -> Result<(std::net::SocketAddr, tokio::sync::mpsc::Receiver<()>), BoxError> {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
     let address = listener.local_addr()?;
     let (events, seen) = tokio::sync::mpsc::channel(8);
     tokio::spawn(async move {
+        let mut open = Vec::new();
         while let Ok((mut socket, _)) = listener.accept().await {
-            let mut buffer = [0; 4096];
-            let _ = socket.read(&mut buffer).await;
-            let _ = events.send(()).await;
-            while matches!(socket.read(&mut buffer).await, Ok(read) if read > 0) {}
+            let _ = socket.read(&mut [0; 4096]).await;
+            open.push(socket);
             let _ = events.send(()).await;
         }
     });
@@ -352,7 +351,8 @@ async fn a_provider_that_never_answers_is_skipped_once_callers_have_waited() -> 
                     tokio::time::resume();
                 }
             }
-            events.recv().await.ok_or("the gateway must hang up")?;
+            // The request goes on without its caller. Let the gateway notice that they left.
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
         }
         tokio::select! {
             resp = chat(&gw, "/openai/v1/chat/completions", "fast") => {
