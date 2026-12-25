@@ -55,7 +55,9 @@ export function createStormStatsDeployment(chart: Chart) {
       },
       data: {
         id: "storm-stats-data",
-        storage: Size.gibibytes(16),
+        // Each Velero snapshot keeps most of a copy of the growing database, and
+        // snapshots count against the quota (AI-2236).
+        storage: Size.gibibytes(48),
         path: "/var/lib/storm-stats",
       },
       containers: () => {
