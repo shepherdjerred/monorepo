@@ -58,6 +58,7 @@
     "#competitive-progression-catalog-schema": "./competitive-progression-catalog.schema.json",
     "#generated/*": "./generated/*",
     "#architecture": "./architecture.config.ts",
+    "#architecture/*": "./architecture/*",
     "#src/*": "./src/*"
   }
 }

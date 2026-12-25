@@ -1,4 +1,4 @@
-import { getItemImage } from "#src/dataDragon/image-cache.ts";
+import { getItemImage } from "#src/game-images/image-cache.ts";
 import {
   RenderWorkerReadyMessageSchema,
   RenderWorkerResponseSchema,

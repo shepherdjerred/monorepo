@@ -5,12 +5,9 @@ import {
   getExampleMatch,
   LeaguePuuidSchema,
 } from "@scout-for-lol/data";
-import {
-  matchToSvg,
-  standardReportHeight,
-  svgToPng,
-} from "#src/html/index.tsx";
+import { matchToSvg, standardReportHeight } from "#src/html/index.tsx";
 import { hashSvg } from "#src/html/shared/test-fixtures.ts";
+import { svgToPng } from "#src/html/svg-to-png.ts";
 import { expect, test, vi } from "vitest";
 
 // Each case performs a full Satori + resvg render. Whole-repo verification

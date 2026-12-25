@@ -1,4 +1,4 @@
-import { getChampionImage } from "#src/dataDragon/image-cache.ts";
+import { getChampionImage } from "#src/game-images/image-cache.ts";
 import { palette } from "@scout-for-lol/design-system/satori/colors";
 import { font, fontForText } from "@scout-for-lol/design-system/satori/fonts";
 import { GradeDiamond } from "#src/html/shared/grade-diamond.tsx";

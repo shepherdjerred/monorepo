@@ -2,7 +2,7 @@ import { fileURLToPath } from "node:url";
 import { test, expect } from "vitest";
 import { loadingScreenToSvg } from "#src/html/loading-screen/index.tsx";
 import { LoadingScreenDataSchema } from "@scout-for-lol/data";
-import { svgToPng } from "#src/html/index.tsx";
+import { svgToPng } from "#src/html/svg-to-png.ts";
 
 function hashSvg(svg: string): string {
   const hasher = new Bun.CryptoHasher("sha256");

@@ -4,7 +4,7 @@ import {
   type VisualizationSnapshot,
 } from "@scout-for-lol/data";
 import type * as echarts from "echarts";
-import { calendarTooltipText } from "#src/html/visualization-calendar-tooltip.ts";
+import { calendarTooltipText } from "#src/html/snapshot/visualization-calendar-tooltip.ts";
 import {
   VISUALIZATION_BODY_FONT,
   visualizationSnapshotBaseOption,

@@ -1,5 +1,6 @@
 import { test, expect, vi } from "vitest";
-import { matchToSvg, svgToPng } from "#src/html/index.tsx";
+import { matchToSvg } from "#src/html/index.tsx";
+import { svgToPng } from "#src/html/svg-to-png.ts";
 import {
   hashSvg,
   rankedFixture,

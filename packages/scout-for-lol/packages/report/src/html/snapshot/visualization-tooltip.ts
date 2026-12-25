@@ -9,7 +9,7 @@ import {
   formatSeriesAbsoluteDelta,
   formatSeriesValue,
   isPercentageSeries,
-} from "#src/html/visualization-value-format.ts";
+} from "#src/html/snapshot/visualization-value-format.ts";
 
 export function scatterTooltipText(
   snapshot: VisualizationSnapshot,

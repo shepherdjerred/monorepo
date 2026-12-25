@@ -5,7 +5,7 @@ import {
   bunReportFonts,
   containsCjkText,
 } from "@scout-for-lol/design-system/satori/fonts";
-import { svgToPngInThread } from "#src/html/index.tsx";
+import { svgToPngInThread } from "#src/html/svg-to-png.ts";
 import {
   runPngRenderInWorker,
   runSvgRenderInWorker,
@@ -15,7 +15,7 @@ import {
   preloadChampionImages,
   preloadChampionLoadingImages,
   preloadAugmentIcons,
-} from "#src/dataDragon/image-cache.ts";
+} from "#src/game-images/image-cache.ts";
 import { getArenaTeamCardWidth } from "#src/html/arena/utils.ts";
 
 const BASE_HEIGHT = 1090;

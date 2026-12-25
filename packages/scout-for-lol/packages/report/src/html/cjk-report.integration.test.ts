@@ -1,5 +1,6 @@
 import { expect, test, vi } from "vitest";
-import { matchToSvg, svgToPng } from "#src/html/index.tsx";
+import { matchToSvg } from "#src/html/index.tsx";
+import { svgToPng } from "#src/html/svg-to-png.ts";
 import { rankedFixture } from "#src/html/shared/test-fixtures.ts";
 
 vi.setConfig({ testTimeout: 120_000 });

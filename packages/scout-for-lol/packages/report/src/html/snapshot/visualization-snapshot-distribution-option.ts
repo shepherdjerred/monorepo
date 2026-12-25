@@ -5,11 +5,11 @@ import type {
 } from "@scout-for-lol/data";
 import type * as echarts from "echarts";
 import { format as echartsFormat } from "echarts/core";
-import { pointTooltipText } from "#src/html/visualization-tooltip.ts";
+import { pointTooltipText } from "#src/html/snapshot/visualization-tooltip.ts";
 import {
   formatSeriesValue,
   formatSnapshotAxisValue,
-} from "#src/html/visualization-value-format.ts";
+} from "#src/html/snapshot/visualization-value-format.ts";
 import {
   visualizationSnapshotAxis,
   visualizationSnapshotBaseOption,

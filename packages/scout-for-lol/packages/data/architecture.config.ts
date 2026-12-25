@@ -1,80 +1,40 @@
 import { defineArchitecture } from "@shepherdjerred/architecture";
+import { foundations } from "./architecture/foundations.ts";
+import { gamedata } from "./architecture/gamedata.ts";
+import { model } from "./architecture/model.ts";
+import { surfaces } from "./architecture/surfaces.ts";
 
 /**
  * `@scout-for-lol/data` is the shared vocabulary: schemas, the ScoutQL v2
- * language, the Data Dragon catalogue and static League data. Most of it is
- * one tangle of schemas that import each other freely, and these rules
- * describe only the parts that are genuinely one-way.
+ * language, the Data Dragon catalogue and static League data.
  *
- * - `model/scoutql/` is the query language. It builds on the report and core
- *   schemas and on nothing else, so the language can be compiled and tested
- *   without the rest of the model, or any consumer of it.
+ * From the bottom up:
  *
- * `model/legacy/` (the ScoutQL v1 language) is deliberately not a layer: it is
- * scheduled for deletion and no rule should have to know about it.
+ * - `foundations`: leaves, then `model/core/` and `model/riot/`, the words
+ *   every other schema is written in.
+ * - `gamedata`: raw Riot documents, the committed static data and the tooltips
+ *   and tips generated from it. None of it knows a Scout feature.
+ * - `model`: one slice per feature. ScoutQL builds on reports, and reports on
+ *   competitions, never the other way round.
+ * - `surfaces`: customs, the desktop client's contracts, examples and barrels.
  *
- * Not expressible here: a rule from `model/` itself. Fixtures are matched by
- * file-name prefix, and `model-` would overlap the one that proves
- * `model/scoutql`. Cross-package edges are invisible too, because the cruise
- * only follows this package's own tree.
+ * These pairs import each other, so no rule orders them: `model/core/` with
+ * `model/riot/`, `data-dragon/` with `model/riot/`, and `game-facts/` with
+ * `tips/`. `model/reports/` and `scout-client/` do too, for the coach context
+ * and the Explore turn. Each of these layers is still limited to its partner and
+ * the layers below it.
+ *
+ * Each rule lists what its layer may import, so a new directory is forbidden
+ * until a rule allows it. The fixtures in `architecture-fixtures/<group>/`
+ * prove that each rule in that group can fail.
+ *
+ * Not expressible here: a rule from `model/` itself, because it contains the
+ * slices that have rules of their own. Cross-package edges are invisible too,
+ * because the cruise only follows this package's own tree.
  */
-
-/**
- * Every module and directory directly under `src/` (except the `index.ts`
- * barrel and `model`, which is listed by its subdirectories) plus each
- * directory of `src/model/`. `architecture-boundaries.test.ts` asserts this
- * list equals what is on disk.
- */
-export const layers = [
-  "browser-assets",
-  "build-identity",
-  "customs",
-  "data-dragon",
-  "example",
-  "game-facts",
-  "lane-priors",
-  "league",
-  "meta",
-  "model/arena",
-  "model/dares",
-  "model/competitions",
-  "model/core",
-  "model/matches",
-  "model/operations",
-  "model/permissions",
-  "model/progression",
-  "model/reports",
-  "model/riot",
-  "model/scoutql",
-  "polling-config",
-  "scout-client",
-  "seasons",
-  "testing",
-  "tips",
-  "util",
-];
-
-/**
- * Everything a layer may not depend on, written as what it *may*. The package
- * barrel is a target too: it is not a layer, but importing it reaches every
- * layer at once.
- */
-function everythingExcept(...allowed: string[]): string[] {
-  return [...layers, "index", "model/index"].filter(
-    (layer) => !allowed.includes(layer),
-  );
-}
+export const ruleGroups = { foundations, gamedata, model, surfaces };
 
 export default defineArchitecture({
-  boundaries: [
-    {
-      name: "scoutql-depends-only-on-core-and-reports",
-      comment:
-        "`model/scoutql/` is the ScoutQL v2 language. It compiles against the core and report " +
-        "schemas and nothing else; reaching into another model slice or catalogue would " +
-        "make the language impossible to test or reuse on its own.",
-      from: "model/scoutql",
-      to: everythingExcept("model/scoutql", "model/core", "model/reports"),
-    },
-  ],
+  boundaries: Object.values(ruleGroups).flatMap((group) => group.boundaries),
+  owners: surfaces.owners,
 });

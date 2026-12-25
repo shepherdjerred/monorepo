@@ -7,7 +7,7 @@ import {
   font,
   fontForText,
 } from "@scout-for-lol/design-system/satori/fonts";
-import { svgToPng } from "#src/html/index.tsx";
+import { svgToPng } from "#src/html/svg-to-png.ts";
 
 describe("report fonts", () => {
   test("renders CJK player names in both SVG and PNG output", async () => {

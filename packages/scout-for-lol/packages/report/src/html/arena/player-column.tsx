@@ -5,7 +5,7 @@ import {
 } from "@scout-for-lol/data";
 import { palette } from "@scout-for-lol/design-system/satori/colors";
 import { font, fontForText } from "@scout-for-lol/design-system/satori/fonts";
-import { getChampionLoadingImage } from "#src/dataDragon/image-cache.ts";
+import { getChampionLoadingImage } from "#src/game-images/image-cache.ts";
 import { Damage } from "#src/html/arena/damage.tsx";
 import { ItemsRow } from "#src/html/arena/items-row.tsx";
 import { AugmentsDisplay } from "#src/html/arena/augments-display.tsx";

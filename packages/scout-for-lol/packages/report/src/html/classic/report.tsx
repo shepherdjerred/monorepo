@@ -9,7 +9,7 @@ import {
   getChampionSplashImage,
   getItemImage,
   getSpellImage,
-} from "#src/dataDragon/image-cache.ts";
+} from "#src/game-images/image-cache.ts";
 import {
   classicPalette,
   classicTypography,

@@ -5,15 +5,10 @@ const runeIconCache = new Map<string, string>();
 
 // Pre-load all rune icons as base64
 if (typeof Bun !== "undefined") {
-  const allRuneIcons: string[] = [];
-  for (const tree of importedRunes) {
-    allRuneIcons.push(tree.icon);
-    for (const slot of tree.slots) {
-      for (const rune of slot.runes) {
-        allRuneIcons.push(rune.icon);
-      }
-    }
-  }
+  const allRuneIcons = importedRunes.flatMap((tree) => [
+    tree.icon,
+    ...tree.slots.flatMap((slot) => slot.runes.map((rune) => rune.icon)),
+  ]);
 
   // Load all rune icons as base64 in parallel
   await Promise.all(

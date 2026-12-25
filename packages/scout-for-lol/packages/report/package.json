@@ -64,6 +64,7 @@
   },
   "imports": {
     "#architecture": "./architecture.config.ts",
+    "#architecture/*": "./architecture/*",
     "#src/*": "./src/*"
   }
 }

@@ -2,7 +2,7 @@ import type {
   AramLoadingScreenData,
   StandardLoadingScreenData,
 } from "@scout-for-lol/data";
-import { getChampionSplashImage } from "#src/dataDragon/image-cache.ts";
+import { getChampionSplashImage } from "#src/game-images/image-cache.ts";
 import { clashPalette } from "@scout-for-lol/design-system/satori/clash-style";
 import { font } from "@scout-for-lol/design-system/satori/fonts";
 import { GameHeader } from "#src/html/loading-screen/game-header.tsx";

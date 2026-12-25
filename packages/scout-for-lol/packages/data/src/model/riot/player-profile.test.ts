@@ -4,8 +4,8 @@ import {
   PLAYER_PROFILE_QUEUE_PRESETS,
   PlayerProfileFilterSchema,
   PlayerProfileQueueSelectionSchema,
-  QueueTypeSchema,
-} from "#src/index.ts";
+} from "#src/model/riot/player-profile.ts";
+import { QueueTypeSchema } from "#src/model/core/state.ts";
 
 describe("player profile filters", () => {
   test("defaults to the newest 20 games and no queue predicate", () => {
