@@ -2,7 +2,7 @@ import { readdir } from "node:fs/promises";
 import path from "node:path";
 
 /** The tag `siteRelease` in `@scout-for-lol/data/build-identity.ts` reads. */
-export const SITE_RELEASE_META = "scout-site-release";
+const SITE_RELEASE_META = "scout-site-release";
 
 async function siteFiles(directory: string): Promise<string[]> {
   const entries = await readdir(directory, {
@@ -28,7 +28,7 @@ async function siteFiles(directory: string): Promise<string[]> {
  * dotfiles, by sorted path. Two builds of the same site share one identity, so
  * a backend-only change does not produce a new archive.
  */
-export async function siteContentIdentity(directory: string): Promise<string> {
+async function siteContentIdentity(directory: string): Promise<string> {
   const hasher = new Bun.CryptoHasher("sha256");
   for (const file of await siteFiles(directory)) {
     const bytes = await Bun.file(path.join(directory, file)).bytes();
@@ -40,7 +40,7 @@ export async function siteContentIdentity(directory: string): Promise<string> {
 }
 
 /** Add the release tag to one page, or return undefined if it has no head. */
-export function stampPage(html: string, identity: string): string | undefined {
+function stampPage(html: string, identity: string): string | undefined {
   if (html.includes(`name="${SITE_RELEASE_META}"`))
     throw new Error("Scout page already has a release tag");
   const head = /<head(?:\s[^>]*)?>/iu.exec(html);

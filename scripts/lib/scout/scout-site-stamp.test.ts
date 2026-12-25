@@ -2,12 +2,9 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, expect, test } from "vitest";
-import {
-  SITE_RELEASE_META,
-  siteContentIdentity,
-  stampPage,
-  stampSiteRelease,
-} from "./scout-site-stamp.ts";
+import { stampSiteRelease } from "./scout-site-stamp.ts";
+
+const SITE_RELEASE_META = "scout-site-release";
 
 const roots: string[] = [];
 afterEach(async () => {
@@ -30,6 +27,10 @@ async function site(files: Record<string, string>): Promise<string> {
   return root;
 }
 
+async function identityOf(extra: Record<string, string>): Promise<string> {
+  return stampSiteRelease(await site({ ...SITE, ...extra }));
+}
+
 test("the same site gets the same identity and bytes, whatever the write order", async () => {
   const first = await site(SITE);
   const second = await site(Object.fromEntries(Object.entries(SITE).reverse()));
@@ -43,17 +44,15 @@ test("the same site gets the same identity and bytes, whatever the write order",
 });
 
 test("any content, name or dotfile change gives a new identity", async () => {
-  const base = await siteContentIdentity(await site(SITE));
+  const base = await identityOf({});
   for (const change of [
-    { ...SITE, "app/assets/app.js": "2" },
-    { ...SITE, "assets/new.js": "" },
-    { ...SITE, ".well-known/security.txt": "contact" },
+    { "app/assets/app.js": `${SITE["app/assets/app.js"]};` },
+    { "assets/new.js": "" },
+    { ".well-known/security.txt": "contact" },
   ])
-    expect(await siteContentIdentity(await site(change))).not.toBe(base);
-  // Moving a byte across a file boundary is a different site.
-  expect(await siteContentIdentity(await site({ a: "bc", d: "" }))).not.toBe(
-    await siteContentIdentity(await site({ a: "b", d: "c" })),
-  );
+    expect(await identityOf(change)).not.toBe(base);
+  // Moving a byte between a file's name and its content is a different site.
+  expect(await identityOf({ a: "bc" })).not.toBe(await identityOf({ ab: "c" }));
 });
 
 test("pages carry the identity and scripts are left alone", async () => {
@@ -83,10 +82,12 @@ test("a page without a head is left alone unless it runs scripts", async () => {
   ).rejects.toThrow("x.html runs scripts but has no head");
 });
 
-test("a page is never stamped twice, and a header element is not a head", () => {
-  const once = stampPage("<head></head>", "scout-site@sha256:a");
-  expect(() => stampPage(once ?? "", "scout-site@sha256:b")).toThrow("already");
-  expect(stampPage("<header></header>", "scout-site@sha256:a")).toBeUndefined();
+test("a page is never stamped twice, and a header element is not a head", async () => {
+  const header = "<header></header>";
+  const root = await site({ ...SITE, "header.html": header });
+  await stampSiteRelease(root);
+  expect(await Bun.file(path.join(root, "header.html")).text()).toBe(header);
+  await expect(stampSiteRelease(root)).rejects.toThrow("already");
 });
 
 test("a build whose app never reads the tag is refused", async () => {
