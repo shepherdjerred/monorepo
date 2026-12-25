@@ -1,5 +1,9 @@
 import type { Prisma } from "#generated/prisma/client.ts";
-import { lockDefaultScopes } from "#infrastructure/editions/locks.ts";
+import {
+  lockCanonicalMedia,
+  lockDefaultScopes,
+  lockExistingDefaultTargets,
+} from "#infrastructure/editions/locks.ts";
 import { defaultScope } from "#shared/editions/scope.ts";
 import { lockEffectiveRequests } from "#infrastructure/request-claims.ts";
 import { deliveryInclude, eventMediaIds } from "./message.ts";
@@ -25,9 +29,17 @@ export async function lockDelivery(
       ...(binding?.cohort.mediaIds ?? []),
     ]),
   ].sort();
+  await lockCanonicalMedia(tx, mediaIds);
+  await lockExistingDefaultTargets(tx, mediaIds);
+  // Only a movie or an episode always has a target. A series or season has one
+  // when Media follows it, and a message about it needs none.
+  const playable = await tx.mediaItem.findMany({
+    where: { id: { in: mediaIds }, kind: { in: ["movie", "episode"] } },
+    select: { id: true },
+  });
   await lockDefaultScopes(
     tx,
-    mediaIds.map((mediaId) => defaultScope(mediaId)),
+    playable.map(({ id: mediaId }) => defaultScope(mediaId)),
     { createMissing: false },
   );
   await lockEffectiveRequests(tx, mediaIds);
