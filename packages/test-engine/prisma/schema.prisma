@@ -51,7 +51,9 @@ model TestCase {
 }
 
 model TestExecution {
-  id             String   @id @default(uuid())
+  /// Time-ordered, so new rows share the end of the primary key instead of
+  /// rewriting pages all over it. Every backup snapshot keeps rewritten pages.
+  id             String   @id @default(uuid(7))
   runId          String   @map("run_id")
   testCaseId     String   @map("test_case_id")
   status         String
