@@ -219,6 +219,10 @@ describe("Loki Argo CD application", () => {
     // so only `app` may select the stream.
     expect(rule.expr).toContain('{app="kubernetes-events"}\n');
     expect(rule.expr).toContain(String.raw`|= "\"reason\":\"Evicted\""`);
+    // Without the parse stage the fields below do not exist and nothing matches.
+    expect(rule.expr).toMatch(
+      /\| json\n\s*\| involvedObject_kind="Pod"\n\s*\| involvedObject_namespace!~/u,
+    );
     expect(rule.expr).toContain("sum by (namespace, pod, message)");
     // One event is enough: nothing has to persist.
     expect(rule.expr).toContain("[15m]");
@@ -243,6 +247,7 @@ describe("Loki Argo CD application", () => {
       "media",
       "prometheus",
       "tracker",
+      "minecraft-tsmc-restore",
     ]) {
       expect(disposable.test(namespace), namespace).toBe(false);
     }
@@ -250,7 +255,6 @@ describe("Loki Argo CD application", () => {
       "woodpecker-ci",
       "scout-beta",
       "pg18-rehearsal-scout-prod",
-      "minecraft-tsmc-restore",
     ]) {
       expect(disposable.test(namespace), namespace).toBe(true);
     }

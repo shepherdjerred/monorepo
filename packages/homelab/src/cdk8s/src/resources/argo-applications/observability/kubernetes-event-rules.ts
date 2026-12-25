@@ -1,6 +1,6 @@
 /** Namespaces whose pods are disposable: CI, sandboxes, betas and rehearsals. */
 const DISPOSABLE_NAMESPACES =
-  "woodpecker-ci|renovate-verification|mc-sandbox|.+-beta|.*(rehearsal|restore).*";
+  "woodpecker-ci|renovate-verification|mc-sandbox|.+-beta|.*rehearsal.*";
 
 // Loki alerting rules for Kubernetes events
 // Note: Go template syntax escaped for Helm compatibility ({{ "{{" }} ... {{ "}}" }})
