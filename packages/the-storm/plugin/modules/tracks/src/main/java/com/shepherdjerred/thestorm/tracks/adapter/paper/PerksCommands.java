@@ -179,7 +179,7 @@ final class PerksCommands {
               switch (result) {
                 case Result.Ok<Quote, List<PurchaseProblem>>(var quote) -> offer(player, quote);
                 case Result.Err<Quote, List<PurchaseProblem>>(var problems) ->
-                    explain(player, problems);
+                    paper.refusals().tell(player, problems);
               }
             });
   }
@@ -211,14 +211,8 @@ final class PerksCommands {
                       presenter.explanations().name(purchase.quote().track()))));
         }
       }
-      case Result.Err<Purchase, List<PurchaseProblem>>(var problems) -> explain(player, problems);
-    }
-  }
-
-  private void explain(CommandSender sender, List<PurchaseProblem> problems) {
-    var now = paper.time().instant();
-    for (var problem : problems) {
-      sender.sendMessage(Replies.error(presenter.explanations().explain(problem, now)));
+      case Result.Err<Purchase, List<PurchaseProblem>>(var problems) ->
+          paper.refusals().tell(player, problems);
     }
   }
 }

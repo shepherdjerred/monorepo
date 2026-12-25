@@ -13,6 +13,7 @@ import com.shepherdjerred.thestorm.core.world.SpawnArrivals;
 import com.shepherdjerred.thestorm.core.world.TravelIntents;
 import com.shepherdjerred.thestorm.core.world.TravelRoute;
 import com.shepherdjerred.thestorm.core.world.WorldExits;
+import com.shepherdjerred.thestorm.economy.app.EarningTips;
 import com.shepherdjerred.thestorm.essentials.app.GuardRegistry;
 import com.shepherdjerred.thestorm.essentials.app.TeleportPayments;
 import com.shepherdjerred.thestorm.essentials.app.TeleportPayments.Charge;
@@ -99,6 +100,7 @@ final class TeleportFlow implements TeleportTravel {
    * @param newcomerSpawn the first-join arrival plaza; nearby departures also skip warmup
    * @param visits one accepted tpa or shared-home landing, so the move is not refused at the claim
    * @param travel the route telemetry reads when this move changes the player's world
+   * @param tips how to earn crystals, told to a player who cannot afford the fare
    */
   record Services(
       TeleportPayments payments,
@@ -111,7 +113,8 @@ final class TeleportFlow implements TeleportTravel {
       Position spawn,
       Position newcomerSpawn,
       VisitPass visits,
-      TravelIntents travel) {}
+      TravelIntents travel,
+      EarningTips tips) {}
 
   private record Pending(Ticket ticket, Position start, Cancellable task) {}
 
@@ -320,7 +323,7 @@ final class TeleportFlow implements TeleportTravel {
           switch (quoted) {
             case Result.Err<Quote, TeleportRefusal>(var refusal) -> {
               release(ticket);
-              tellRefusal(ticket, refusal);
+              TeleportRefusals.tell(ticket, refusal, services.tips());
             }
             case Result.Ok<Quote, TeleportRefusal>(var quote) ->
                 prepare(ticket, quote, preparation);
@@ -446,7 +449,7 @@ final class TeleportFlow implements TeleportTravel {
     switch (quoted) {
       case Result.Err<Quote, TeleportRefusal>(var refusal) -> {
         release(ticket);
-        tellRefusal(ticket, refusal);
+        TeleportRefusals.tell(ticket, refusal, services.tips());
       }
       case Result.Ok<Quote, TeleportRefusal>(var quote) -> beginWarmup(ticket, quote);
     }
@@ -565,7 +568,7 @@ final class TeleportFlow implements TeleportTravel {
           switch (quoted) {
             case Result.Err<Quote, TeleportRefusal>(var refusal) -> {
               release(ticket);
-              tellRefusal(ticket, refusal);
+              TeleportRefusals.tell(ticket, refusal, services.tips());
             }
             case Result.Ok<Quote, TeleportRefusal>(var finalQuote) -> {
               if (!active(ticket) || !bothOnline(ticket)) {
@@ -594,7 +597,7 @@ final class TeleportFlow implements TeleportTravel {
       case Result.Err<Charge, TeleportRefusal>(var refusal) -> {
         release(ticket);
         if (bothOnline(ticket)) {
-          tellRefusal(ticket, refusal);
+          TeleportRefusals.tell(ticket, refusal, services.tips());
         }
       }
       case Result.Ok<Charge, TeleportRefusal>(var payment) -> deliver(ticket, payment, safe);
@@ -867,17 +870,6 @@ final class TeleportFlow implements TeleportTravel {
       case HOME, TPA, BACK, RTP -> true;
       case SPAWN, WARP -> false;
     };
-  }
-
-  private static void tellRefusal(Ticket ticket, TeleportRefusal refusal) {
-    var message =
-        switch (refusal) {
-          case TeleportRefusal.Cooldown(var cooldown) ->
-              EssentialsCopy.teleportRefusedCooldown(DurationText.format(cooldown.remaining()));
-          case TeleportRefusal.CannotAfford(var balance, var required) ->
-              EssentialsCopy.teleportRefusedCannotAfford(required, balance);
-        };
-    Say.error(ticket.payer(), Say.TELEPORT, message);
   }
 
   private void lock(Ticket ticket) {

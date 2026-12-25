@@ -7,7 +7,7 @@ You arrive at the windmill in Spawn. Use `/spawn` to return, and `/guide` to reo
 
 ![The path from the windmill looks over wheat fields toward Spawn.](/screenshots/spawn-town.webp)
 
-Anna stands beside the windmill. Speak to her for a daily crystal reward, and talk to other townsfolk for quests. `/quests` opens your journal and `/bal` shows your crystals. At the windmill's emerald block, Storm Shards can upgrade equipment while it rains.
+Anna stands at the Welcome Plaza. Speak to her for a daily crystal reward, and talk to other townsfolk for quests. `/quests` opens your journal and `/bal` shows your crystals. At the windmill's emerald block, Storm Shards can upgrade equipment while it rains.
 
 During [Winter Vigil](/adventures/seasonal-events/), Spawn dresses up in winter snow and festive decorations—with the Vigil Lantern standing in for the central fountain—and thaws automatically after Deep Freeze.
 

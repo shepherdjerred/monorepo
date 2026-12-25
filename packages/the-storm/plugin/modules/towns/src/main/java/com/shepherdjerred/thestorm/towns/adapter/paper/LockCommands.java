@@ -2,8 +2,6 @@ package com.shepherdjerred.thestorm.towns.adapter.paper;
 
 import static com.mojang.brigadier.arguments.StringArgumentType.getString;
 import static com.mojang.brigadier.arguments.StringArgumentType.word;
-import static java.util.Objects.requireNonNull;
-import static java.util.stream.Collectors.joining;
 
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
@@ -600,6 +598,10 @@ final class LockCommands {
     }
     // Judged here, on the main thread, before the name lookup completes elsewhere.
     var claimRuns = locks.controlsOpenTo(found, block);
+    var hintsTown =
+        found.owners().contains(player.getUniqueId())
+            && found.options().sharedWithTown()
+            && locks.inTown(player.getUniqueId());
     var people = new ArrayList<UUID>();
     people.addAll(
         found.owners().stream()
@@ -617,41 +619,12 @@ final class LockCommands {
               }
               var resolved = new java.util.HashMap<>(found.restoration().owners());
               resolved.putAll(names);
-              player.sendMessage(Notices.info(Notices.LOCKS, describe(found, resolved, claimRuns)));
+              var line = Notices.info(Notices.LOCKS, LockInfo.describe(found, resolved, claimRuns));
+              player.sendMessage(
+                  hintsTown
+                      ? line.append(Component.space()).append(LockHints.sharedWithTown())
+                      : line);
             });
-  }
-
-  private String describe(Lock lock, Map<UUID, String> names, boolean claimRuns) {
-    Function<UUID, String> nameOf = id -> requireNonNull(names.get(id), "a name for " + id);
-    var trusted =
-        lock.trusted().isEmpty()
-            ? TownsCopy.lockInfoTrustedNone()
-            : lock.trusted().entrySet().stream()
-                .map(entry ->
-                    TownsCopy.lockInfoTrustedEntry(
-                        nameOf.apply(entry.getKey()),
-                        entry.getValue().name().toLowerCase(java.util.Locale.ROOT)))
-                .sorted()
-                .collect(joining(", "));
-    return TownsCopy.lockInfoSummary(
-        lock.owners().stream().map(nameOf).sorted().collect(joining(", ")),
-        lock.blocks().size() == 2 ? TownsCopy.lockInfoBothHalves() : "",
-        lock.options().sharedWithTown()
-            ? TownsCopy.lockInfoSharedWithTown()
-            : TownsCopy.lockInfoNotSharedWithTown(),
-        lock.options().sharedWithFriends()
-            ? TownsCopy.lockInfoSharedWithFriends()
-            : TownsCopy.lockInfoNotSharedWithFriends(),
-        trusted,
-        redstone(lock, claimRuns),
-        lock.options().type().name().toLowerCase(java.util.Locale.ROOT));
-  }
-
-  private static String redstone(Lock lock, boolean claimRuns) {
-    if (lock.options().redstone()) {
-      return TownsCopy.lockInfoRedstoneAllowed();
-    }
-    return claimRuns ? TownsCopy.lockInfoRedstonePrivate() : TownsCopy.lockInfoRedstoneBlocked();
   }
 
   /** The position of the locked block of the container at {@code block}, or {@code block}. */

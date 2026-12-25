@@ -28,7 +28,7 @@ trainer:
   problem_not_next_level: "{track} levels are learned in order; you are level {level}."
   problem_above_primary: "{track} can't pass your primary track, {primary} (level {primaryLevel}). Train {primary} first."
   problem_cooling_down: "You trained recently. Come back in {wait}."
-  problem_cannot_afford: "That costs {cost}, and you have {balance}."
+  problem_cannot_afford: "That costs {cost}, and you have {balance}. Quests and selling to shopkeepers earn crystals."
   problem_quote_changed: "The price changed while you decided; here is the new offer."
   problem_still_loading: "Your training records are still loading. Try again in a moment."
   problem_load_failed: "Your training records could not be loaded. Try again shortly."

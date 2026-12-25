@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.tracks.adapter.paper.ui;
 
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
+import com.shepherdjerred.thestorm.tracks.adapter.paper.Refusals;
 import com.shepherdjerred.thestorm.tracks.adapter.paper.Replies;
 import com.shepherdjerred.thestorm.tracks.adapter.paper.UseCases;
 import com.shepherdjerred.thestorm.tracks.app.Purchase;
@@ -57,12 +58,17 @@ public final class PerkMenus {
   private final UseCases useCases;
   private final Replies replies;
   private final PerkItems items;
+  private final Refusals refusals;
 
-  public PerkMenus(Server server, UseCases useCases, Replies replies, PerkItems items) {
+  /** How the menus answer in chat. */
+  public record Chat(Replies replies, Refusals refusals) {}
+
+  public PerkMenus(Server server, UseCases useCases, PerkItems items, Chat chat) {
     this.server = server;
     this.useCases = useCases;
-    this.replies = replies;
+    this.replies = chat.replies();
     this.items = items;
+    this.refusals = chat.refusals();
   }
 
   /** Where {@code track}'s card sits in the overview: tracks fill a row in {@link Track} order. */
@@ -101,7 +107,7 @@ public final class PerkMenus {
             case Result.Ok<Standings, PurchaseProblem>(var standings) -> render.accept(standings);
             case Result.Err<Standings, PurchaseProblem>(var problem) -> {
               player.closeInventory();
-              explain(player, List.of(problem));
+              refusals.tell(player, List.of(problem));
             }
           }
         });
@@ -255,15 +261,8 @@ public final class PerkMenus {
   }
 
   private void refuse(Player player, List<PurchaseProblem> problems) {
-    explain(player, problems);
+    refusals.tell(player, problems);
     player.playSound(player, Sound.ENTITY_VILLAGER_NO, 0.6f, 1.0f);
-  }
-
-  private void explain(Player player, List<PurchaseProblem> problems) {
-    var now = items.time().instant();
-    for (var problem : problems) {
-      player.sendMessage(Replies.error(items.explanations().explain(problem, now)));
-    }
   }
 
   private Inventory create(PerkMenuHolder holder, int size, Component title) {

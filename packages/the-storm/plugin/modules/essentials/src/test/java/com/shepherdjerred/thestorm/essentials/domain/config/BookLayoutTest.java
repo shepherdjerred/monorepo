@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.essentials.domain.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.shepherdjerred.thestorm.core.text.BookFont;
 import com.shepherdjerred.thestorm.essentials.domain.kit.BookContent;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -16,9 +17,6 @@ import org.junit.jupiter.api.Test;
  * lines fails here instead of in game.
  */
 final class BookLayoutTest {
-
-  private static final int TEXT_WIDTH = 114;
-  private static final int VISIBLE_LINES = 128 / 9;
 
   /** The MiniMessage tags the shipped books use; anything else is literal text. */
   private static final Pattern TAG =
@@ -47,7 +45,7 @@ final class BookLayoutTest {
       var rendered = book.pages().get(page).lines().flatMap(line -> render(line).stream()).toList();
       assertThat(rendered)
           .as("%s page %d as rendered", book.title(), page + 1)
-          .hasSizeLessThanOrEqualTo(VISIBLE_LINES);
+          .hasSizeLessThanOrEqualTo(BookFont.PAGE_LINES);
     }
   }
 
@@ -63,7 +61,7 @@ final class BookLayoutTest {
     var lastSpace = -1;
     for (var i = 0; i < glyphs.size(); i++) {
       var glyph = glyphs.get(i);
-      if (width + glyph.advance() > TEXT_WIDTH && glyph.character() != ' ') {
+      if (width + glyph.advance() > BookFont.LINE_WIDTH && glyph.character() != ' ') {
         var breakAtSpace = lastSpace >= start;
         lines.add(text(glyphs, start, breakAtSpace ? lastSpace : i));
         start = breakAtSpace ? lastSpace + 1 : i;
@@ -114,25 +112,12 @@ final class BookLayoutTest {
     return glyphs.subList(from, to).stream().mapToInt(Glyph::advance).sum();
   }
 
-  /** Advance widths from Minecraft 26.3's ascii.png glyphs, plus one pixel when bold. */
+  /** {@link BookFont}'s advance widths, plus one pixel when bold. */
   private static int advance(char c, boolean bold) {
     if (c < ' ' || c > '~') {
       throw new IllegalArgumentException("No vanilla ASCII width for U+%04X".formatted((int) c));
     }
-    int base;
-    if ("!',.:;i|".indexOf(c) >= 0) {
-      base = 2;
-    } else if ("`l".indexOf(c) >= 0) {
-      base = 3;
-    } else if (" \"()*I[]t{}".indexOf(c) >= 0) {
-      base = 4;
-    } else if ("<>fk".indexOf(c) >= 0) {
-      base = 5;
-    } else if ("@~".indexOf(c) >= 0) {
-      base = 7;
-    } else {
-      base = 6;
-    }
+    var base = BookFont.advance(c);
     return bold ? base + 1 : base;
   }
 }
