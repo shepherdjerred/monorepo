@@ -1,6 +1,10 @@
 -- New nullable or defaulted columns and one new table, so the previous release keeps serving.
 SET LOCAL lock_timeout = '5s';
 
+-- Writing a budget locks budgets and then virtual_keys, for its foreign key. Take them in the same
+-- order: the other way round deadlocks with a replica on the previous release that saves a budget.
+LOCK TABLE budgets IN SHARE ROW EXCLUSIVE MODE;
+
 ALTER TABLE virtual_keys
   ADD COLUMN description TEXT NOT NULL DEFAULT '',
   ADD COLUMN tags JSONB NOT NULL DEFAULT '[]'::jsonb,
