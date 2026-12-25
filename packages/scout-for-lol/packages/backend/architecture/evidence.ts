@@ -120,8 +120,7 @@ export const evidence = {
       comment:
         "Dares settle on resolved evidence, so source acquisition stays behind the evidence " +
         "boundary. Explore and tRPC author Dares through this layer; it must not know either. " +
-        "`temporal/` is permitted for a test that posts a result through the notification " +
-        "workflow.",
+        "A test also uses `temporal/`, to post a result through the notification workflow.",
       from: "dares",
       to: everythingExceptResolvedLeague(
         "dares",

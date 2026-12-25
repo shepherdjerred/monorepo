@@ -43,7 +43,10 @@ describe("sourceRules", () => {
 describe("fixtureRules", () => {
   it("re-points each boundary at the fixture directory and leaves the rest identical", () => {
     const source = sourceRules(architecture);
-    const fixtures = fixtureRules(architecture, "architecture-fixtures");
+    const fixtures = fixtureRules(architecture, "architecture-fixtures", [
+      "domain-imports-server.ts",
+      "client-does-not-import-server-runtime.ts",
+    ]);
 
     // One fixture rule per boundary: no-circular needs no fixture because it
     // is not a per-package rule.
@@ -60,10 +63,10 @@ describe("fixtureRules", () => {
       expect(fixture.severity).toEqual(real?.severity);
     }
     expect(fixtures[0]?.from).toEqual({
-      path: "^architecture-fixtures/domain-",
+      path: `^architecture-fixtures/(?:${RegExp.escape("domain-imports-server.ts")})$`,
     });
     expect(fixtures[1]?.from).toEqual({
-      path: "^architecture-fixtures/client-",
+      path: `^architecture-fixtures/(?:${RegExp.escape("client-does-not-import-server-runtime.ts")})$`,
     });
   });
 
@@ -82,8 +85,12 @@ describe("fixtureRules", () => {
     expect(sourceRules(nested)[1]?.from).toEqual({
       path: String.raw`^src/lib/amazon(?:/|\.)`,
     });
-    expect(fixtureRules(nested, "architecture-fixtures")[0]?.from).toEqual({
-      path: "^architecture-fixtures/lib-amazon-",
+    expect(
+      fixtureRules(nested, "architecture-fixtures", [
+        "lib-amazon-imports-venmo.ts",
+      ])[0]?.from,
+    ).toEqual({
+      path: `^architecture-fixtures/(?:${RegExp.escape("lib-amazon-imports-venmo.ts")})$`,
     });
   });
 });
@@ -116,11 +123,17 @@ describe("owner rules", () => {
   });
 
   it("derives a fixture rule that differs only in name and importer", () => {
-    expect(fixtureRules(owned, "architecture-fixtures")).toEqual([
+    expect(
+      fixtureRules(owned, "architecture-fixtures", [
+        "owned-store-at-the-root-from-domain.ts",
+      ]),
+    ).toEqual([
       {
         ...sourceRules(owned)[1],
         name: "negative-store-at-the-root",
-        from: { path: "^architecture-fixtures/owned-store-at-the-root-" },
+        from: {
+          path: `^architecture-fixtures/(?:${RegExp.escape("owned-store-at-the-root-from-domain.ts")})$`,
+        },
       },
     ]);
   });

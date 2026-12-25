@@ -3,6 +3,8 @@ import { evidence } from "./architecture/evidence.ts";
 import { features } from "./architecture/features.ts";
 import { foundations } from "./architecture/foundations.ts";
 import { owners } from "./architecture/owners.ts";
+import { pipelines } from "./architecture/pipelines.ts";
+import { testOnly } from "./architecture/test-only.ts";
 
 /**
  * The backend is domain-sliced, not cleanly stratified, and these rules
@@ -25,12 +27,10 @@ import { owners } from "./architecture/owners.ts";
  * therefore forbid the entry points and features a slice has no import of, and
  * say which way the slices do depend on each other.
  *
- * `league/`, `temporal/` and `scout-client/` have no rule for the whole
- * directory. Each holds a module with a stricter rule of its own, and the
- * harness refuses two boundaries whose layers nest or share a fixture prefix.
- * The same check keeps `voice/` beside `voice-assistant/`, and `explore-match/`
- * beside `explore/`, from both having a boundary, so the first of each pair has
- * an owner rule instead. `architecture-gaps.json` records what stays open.
+ * `league/`, `temporal/` and `scout-client/` each have a rule for the whole
+ * directory and a stricter one for some modules in it. The two add up. Where
+ * only a layer's tests import another layer, `test-only.ts` refuses it to
+ * product code.
  *
  * `configuration/` is a target of only the few rules whose layer needs no
  * setting: parsed deployment settings are read during startup by every layer
@@ -62,13 +62,22 @@ import { owners } from "./architecture/owners.ts";
  * the fixtures in `architecture-fixtures/<group>/`, so that neither the rules
  * nor the fixtures pile up in one file or directory.
  */
-export const ruleGroups = { foundations, evidence, features, owners };
+export const ruleGroups = {
+  foundations,
+  evidence,
+  features,
+  pipelines,
+  "test-only": testOnly,
+  owners,
+};
 
 export default defineArchitecture({
   boundaries: [
     ...foundations.boundaries,
     ...evidence.boundaries,
     ...features.boundaries,
+    ...pipelines.boundaries,
+    ...testOnly.boundaries,
   ],
   owners: owners.owners,
 });

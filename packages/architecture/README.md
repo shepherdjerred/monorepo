@@ -73,12 +73,62 @@ export default defineArchitecture({
 | `comment`          | why the boundary exists; printed next to every violation                           |
 | `from`             | directory under the source root the rule applies from                              |
 | `to`               | directories under the source root that `from` may not depend on                    |
+| `tests`            | optional: `"exempt"` lets the layer's `*.test.*` and `*.spec.*` files import `to`  |
+| `typeImports`      | optional: `"exempt"` lets the layer use `import type` on `to`, but no value import |
 | `sourceRoot`       | top-level: directory to cruise (default `src`)                                     |
 | `sourceRoots`      | top-level: two or more directories to cruise as one graph, instead of `sourceRoot` |
 | `tsConfigFileName` | top-level: tsconfig used to resolve and transpile (default `tsconfig.json`)        |
 
 Layer paths are restricted to `kebab-case` segments, so a layer path can never
 inject regular-expression syntax into a generated rule.
+
+### A layer only tests may import
+
+When only a layer's tests need another layer, allow it in the layer's own rule
+and refuse it to product code with a second boundary:
+
+```ts
+boundaries: [
+  { name: "lake-is-low", comment: "…", from: "lake", to: ["web", "bot"] },
+  {
+    name: "lake-tests-only",
+    comment: "The tests check that a writer agrees with the lake's columns.",
+    from: "lake",
+    to: ["writer"],
+    tests: "exempt",
+  },
+],
+```
+
+Only the file name decides what a test is: `*.test.*` or `*.spec.*`. A helper
+such as `rows.test-fixtures.ts` is held to the rule. A layer that is allowed for
+tests but has no such second boundary is allowed for product code too; the
+harness cannot tell that from intent.
+
+### Types without values
+
+`typeImports: "exempt"` refuses every import that loads the target and allows
+those that only name its types. A Temporal workflow is the use case: it must not
+load an Activity implementation, but `proxyActivities` needs the type.
+
+```ts
+{
+  name: "workflows-do-not-load-activities",
+  comment: "Loading an Activity would run its imports in the workflow sandbox.",
+  from: "workflows",
+  to: ["activities"],
+  typeImports: "exempt",
+},
+```
+
+`import type`, `export type` and an `import("./x").T` type are allowed. An inline
+`import { type A } from "./x"` is refused, because under `verbatimModuleSyntax`,
+which this repository sets, the statement stays and loads the module. See
+[How a type import is recognised](#how-a-type-import-is-recognised).
+
+An exemption that cannot have an effect is refused: another boundary from the
+same layer, or from a parent of it, that forbids the same target without the
+exemption would win anyway.
 
 ### Every module has a layer
 
@@ -176,20 +226,20 @@ not have to narrow `sourceRoot` to reach them: monarch's vendor adapters live
 in `src/lib/`, and setting `sourceRoot: "src/lib"` would take `src/index.ts`
 out of the always-on cycle check.
 
-Layers in a **containment relationship are refused**: `lib` and `lib/amazon`
-cannot both be ruled, and a boundary may not target a layer that contains its
-own source. A layer path becomes an anchored directory pattern, so a boundary
+**`lib` and `lib/amazon` may both have a boundary, and they add up.** A file in
+`lib/amazon` is held to both, so a nested boundary can only be stricter. One
+layer may also have several boundaries.
+
+**A boundary may not target a layer that contains its own source**, or one inside
+it. A layer path becomes an anchored directory pattern, so a boundary
 from `lib/amazon` targeting `lib` would generate `to: ^src/(lib)/` — which
 every import _inside_ `src/lib/amazon/` matches, reporting ordinary same-layer
 imports as cross-layer violations. Targeting both a layer and its descendant is
 refused for the same reason it reads wrong: the wider target already covers the
 narrower one.
 
-Fixtures live flat in one directory, so a nested path is flattened for its
-fixture prefix: a boundary from `lib/amazon` is proven by
-`architecture-fixtures/lib-amazon-<what-it-does>.ts`. A definition in which two
-distinct layers would flatten onto the same prefix is refused at resolve time,
-rather than letting one fixture appear to prove both.
+[Fixtures](#proving-the-rules-are-not-vacuous) of layers that nest, or whose
+names start alike (`explore` and `explore-match`), are named after their rules.
 
 ### Mutually independent layers
 
@@ -245,19 +295,23 @@ export default defineArchitecture({
 });
 ```
 
-| Field         | Meaning                                                                                                      |
-| ------------- | ------------------------------------------------------------------------------------------------------------ |
-| `name`        | dependency-cruiser rule name; also names the fixture                                                         |
-| `comment`     | why the importers are restricted; printed next to every violation                                            |
-| `module`      | the owned file stem or directory under the source root, in the same `kebab-case` form as a layer             |
-| `allowedFrom` | layers or file stems that may import it (default none); the module's own files are always allowed            |
-| `tests`       | `"enforced"` (default), or `"exempt"` to let `*.test.*` and `*.spec.*` files import the module from anywhere |
+| Field         | Meaning                                                                                                        |
+| ------------- | -------------------------------------------------------------------------------------------------------------- |
+| `name`        | dependency-cruiser rule name; also names the fixture                                                           |
+| `comment`     | why the importers are restricted; printed next to every violation                                              |
+| `module`      | the owned file stem or directory under the source root, in the same `kebab-case` form as a layer               |
+| `allowedFrom` | layers, file stems or exact files that may import it (default none); the module's own files are always allowed |
+| `tests`       | `"enforced"` (default), or `"exempt"` to let `*.test.*` and `*.spec.*` files import the module from anywhere   |
 
 - **The rule passes or fails.** There is no list of tolerated violations. Move
   the existing importers first, then declare the owner.
 - **`infrastructure/store` covers** `infrastructure/store.ts`,
   `infrastructure/store.test.ts` and everything in `infrastructure/store/`. It
   does not cover `infrastructure/store-context.ts`.
+- **An `allowedFrom` entry with an extension is one exact file.** The stem
+  `match/intent` also allows `match/intent.ts`; the entry
+  `match/intent.test-fixtures.ts` allows only that file. A file that does not
+  exist fails, and so does one that another entry already covers.
 - **Only direct imports count.** An allowed importer that re-exports the module
   hands it to its own importers, and the rule does not see that.
 - **Only files under the source root are cruised**, so a test in a separate
@@ -279,8 +333,16 @@ then add the boundaries on top.
 
 A rule is only worth having if it can fail. Each package that declares
 boundaries or owners commits one deliberate violation per rule under
-`architecture-fixtures/`, named `<from-layer>-<what-it-does>.ts` for a boundary
-and `owned-<owner-name>-<what-it-does>.ts` for an owner, and runs a meta-test:
+`architecture-fixtures/`, and runs a meta-test. A fixture is named in one of two
+ways:
+
+- **After its rule**: `<rule-name>.ts`, or `<rule-name>.<what-it-does>.ts`. This
+  always works.
+- **By prefix**: `<from-layer>-<what-it-does>.ts` for a boundary, with `/` in the
+  layer written as `-`, and `owned-<owner-name>-<what-it-does>.ts` for an owner.
+  This works while the prefix fits one rule. `explore-match-imports-http.ts` fits
+  both `explore` and `explore-match`, so it is refused until it is named after
+  its rule.
 
 ```ts
 import { describe, expect, it } from "vitest";
@@ -305,7 +367,7 @@ describe("architecture boundaries", () => {
 ```
 
 `cruiseArchitectureFixtures` throws — before it cruises anything — when a
-boundary or owner has no fixture, or when a fixture proves neither. Adding a rule
+boundary or owner has no fixture, or when a fixture fits no rule or several. Adding a rule
 without evidence that it bites fails the suite.
 
 ### Wiring checklist
@@ -353,9 +415,9 @@ fewer edges and the counts would not match the committed ones.
 - **Rules are derived, never duplicated.** `sourceRules()` and `fixtureRules()`
   are built from the same boundaries and owners, differing only in `from`. A
   fixture cannot drift away from the rule it proves.
-- **Boundaries apply to every edge kind, including `import type`.** There is no
-  per-boundary type-only exemption, and that is deliberate — see
-  [Why type-only exemptions are not available](#why-type-only-exemptions-are-not-available).
+- **Rules apply to every edge kind, including `import type`**, unless a boundary
+  sets `typeImports: "exempt"`. Prefer moving a type that two layers share into a
+  module both may import.
 - **`no-circular` only matches cycles in which every edge is eager.** A cycle
   closed by an `await import()` inside a function body resolves long after
   every module has initialised, so it cannot make initialisation order
@@ -374,30 +436,24 @@ fewer edges and the counts would not match the committed ones.
   the whole configuration in type-checked TypeScript, with no `.cjs` config
   files and no CommonJS/ESM interop.
 
-## Why type-only exemptions are not available
+## How a type import is recognised
 
-dependency-cruiser can only label an edge `type-only` when its TypeScript
-extractor is active, and it activates that extractor by resolving `typescript`
-in the range `>=2.0.0 <7.0.0` through a `createRequire` anchored in its own
-directory. Under Bun's isolated linker that lands on the flat fallback at
-`node_modules/.bun/node_modules/typescript`, and this repository declares
-`@typescript/native: npm:typescript@7.0.2` in a dozen or more packages. The
-version that wins is therefore out of range, the extractor is skipped without
-warning, and every `import type` arrives as a plain `["local", "import"]`.
+dependency-cruiser has a `type-only` label for an edge. The harness does not use
+it, for two reasons:
 
-Which package wins that flat fallback is not stable: a long-lived worktree can
-resolve one version and a fresh CI install another. A gate whose correctness
-depends on that is nondeterministic by construction — an
-`allowTypeOnlyImports` knob would pass locally and quietly permit nothing in
-CI, which is worse than not having it.
+- **It can be missing.** It comes from the TypeScript extractor, which loads only
+  when the `typescript` that dependency-cruiser resolves is in its range. Under
+  Bun's isolated linker that is the flat fallback in
+  `node_modules/.bun/node_modules/typescript`, and which version wins it depends
+  on the whole install.
+- **It can be wrong.** `import run, { type Options } from "./x"` is labelled
+  type-only, although it loads the module.
 
-So boundaries hold for **all** edge kinds. The consequence is a design rule
-rather than a limitation to work around:
+So the cruise reports every edge, and for a boundary with
+`typeImports: "exempt"` the harness reads the importing file with Bun's own
+parser and drops the violation only if the file does not load the target
+(`src/type-imports.ts`). The answer is the same on every install.
 
-> A type that two layers both need is a shared type, and belongs in a module
-> both may import — not in the higher layer with an exemption pointing at it.
-
-In practice that means a contract type moves out of the module that produces it
-and into the shared layer. `tsPreCompilationDeps` is set to `true` for the same
-reason: when the extractor does load, it keeps `import type` edges in the graph,
-so a local run and CI report the same cycles.
+`tsPreCompilationDeps` is `true` so that `import type` edges stay in the graph
+whether or not the extractor loads, and a local run and CI report the same
+cycles.

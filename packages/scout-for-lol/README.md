@@ -180,8 +180,9 @@ for the mechanism.
   client, Temporal health). Features state which entry points and other features
   they may not import, and `owners` name the only importers of `index.ts`,
   `runtime/`, `testing/`, `voice/` and `explore-match/`. `league/`, `temporal/`
-  and `scout-client/` have no rule for the whole directory yet. The `layers`
-  list must equal the directories under `src/`, so a new directory is forbidden
+  and `scout-client/` have a rule each, and some modules in them a stricter one
+  that adds to it. `architecture/test-only.ts` lists the layers that only another
+  layer's tests may import. The `layers` list must equal the directories under `src/`, so a new directory is forbidden
   by every rule until it is named.
 - `domain`: identity is a leaf, and the codec, artifacts, match-processing and
   notification slices keep their one-way order.
@@ -193,14 +194,15 @@ for the mechanism.
 - `report`: `html/shared` must not import a layout, and `assets` is a leaf.
 - Type-only edge: `app` may `import type` from
   `@scout-for-lol/backend` (the tRPC router type) but not import values.
-  dependency-cruiser cannot see type-only edges here, so
+  The cruise does not see edges between packages, so
   `@typescript-eslint/no-restricted-imports` with `allowTypeImports` enforces
   it. The same ESLint config forbids `temporal`, `report` and `data` from
   importing the backend at all.
 
 Every boundary has a negative fixture in the package's
 `architecture-fixtures/` directory named `<from-layer>-<what>.ts`, and every
-owner one named `owned-<rule>-<what>.ts`. `backend` splits its rules and
+owner one named `owned-<rule>-<what>.ts`; a fixture may instead be named after
+its rule, `<rule>.ts`. `backend` splits its rules and
 fixtures into the groups in its `architecture/` directory.
 `architecture-boundaries.test.ts` cruises the fixtures with the derived rules
 and fails if any boundary lacks one that violates it; `bun run lint` runs

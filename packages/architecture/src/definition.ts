@@ -37,6 +37,20 @@ const RULE_NAME = new RegExp(`^${SEGMENT}$`, "u");
  */
 const SOURCE_ROOT = /^[\w-]+(?:\/[\w-]+)*$/u;
 
+/**
+ * One file, extension included. A layer path or stem also covers the files that
+ * extend its name (`store` covers `store.test-fixtures.ts`); this names a single
+ * one of them. The dots are escaped when it becomes a pattern.
+ */
+const EXACT_FILE = new RegExp(
+  String.raw`^${SEGMENT}(?:/${SEGMENT})*(?:\.${SEGMENT})*\.[cm]?[jt]sx?$`,
+  "u",
+);
+
+export function isExactFile(entry: string): boolean {
+  return EXACT_FILE.test(entry);
+}
+
 const DEFAULT_SOURCE_ROOT = "src";
 
 const LayerBoundarySchema = z.object({
@@ -48,6 +62,10 @@ const LayerBoundarySchema = z.object({
   from: z.string().regex(LAYER_PATH),
   /** Layer directories `from` may not depend on, relative to the source root. */
   to: z.array(z.string().regex(LAYER_PATH)).min(1),
+  /** "exempt" lets `*.test.*` and `*.spec.*` files of `from` import `to`. Absent means enforced. */
+  tests: z.enum(["enforced", "exempt"]).optional(),
+  /** "exempt" lets `from` use `import type` on `to`, but no value import. Absent means enforced. */
+  typeImports: z.enum(["enforced", "exempt"]).optional(),
 });
 
 /**
@@ -86,8 +104,12 @@ const OwnerSchema = z.object({
   comment: z.string().min(1),
   /** The owned module: a file stem or a directory under the source root, without extension. */
   module: z.string().regex(LAYER_PATH),
-  /** Layers or file stems that may import it, besides the module's own files. */
-  allowedFrom: z.array(z.string().regex(LAYER_PATH)).default([]),
+  /** Layers, file stems or exact files that may import it, besides the module's own files. */
+  allowedFrom: z
+    .array(
+      z.union([z.string().regex(LAYER_PATH), z.string().regex(EXACT_FILE)]),
+    )
+    .default([]),
   /** "exempt" lets `*.test.*` and `*.spec.*` files import the module from anywhere. */
   tests: z.enum(["enforced", "exempt"]).default("enforced"),
 });
@@ -107,32 +129,17 @@ export function contains(ancestor: string, descendant: string): boolean {
   return descendant === ancestor || descendant.startsWith(`${ancestor}/`);
 }
 
+/** Whether a layer or stem already covers `entry`, which may be an exact file. */
+function covers(layer: string, entry: string): boolean {
+  return (
+    contains(layer, entry) ||
+    (isExactFile(entry) && entry.startsWith(`${layer}.`))
+  );
+}
+
 /** Rule and fixture names are flat, so a nested layer path is flattened. */
 export function flattenLayerPath(layer: string): string {
   return layer.replaceAll("/", "-");
-}
-
-/**
- * What an owner's fixtures are named after, before the trailing dash. It uses
- * the rule name rather than the module path so that two owners of one module
- * would still need separate fixtures.
- */
-export function ownerFixtureStem(owner: Owner): string {
-  return `owned-${owner.name}`;
-}
-
-/**
- * Fixture files are selected by a flattened layer prefix plus a trailing dash.
- * Distinct layer paths can therefore still overlap: `foo` matches fixtures for
- * both `foo-*` and `foo-bar-*`. Such boundaries cannot share the flat fixture
- * directory, because one deliberate violation would exercise both rules.
- */
-function fixturePrefixesOverlap(first: string, second: string): boolean {
-  return (
-    first === second ||
-    first.startsWith(`${second}-`) ||
-    second.startsWith(`${first}-`)
-  );
 }
 
 function expandIsolatedGroup(group: IsolatedGroup): LayerBoundary[] {
@@ -214,22 +221,6 @@ function checkIsolatedGroup(group: IsolatedGroup, sink: IssueSink): void {
   }
 }
 
-function checkFixturePrefixOverlaps(
-  boundary: LayerBoundary,
-  prefixes: ReadonlyMap<string, string>,
-  sink: IssueSink,
-): void {
-  const prefix = flattenLayerPath(boundary.from);
-  for (const [otherPrefix, otherLayer] of prefixes) {
-    if (fixturePrefixesOverlap(prefix, otherPrefix)) {
-      sink.addIssue({
-        code: "custom",
-        message: `layers "${otherLayer}" and "${boundary.from}" have overlapping fixture prefixes "${otherPrefix}-" and "${prefix}-"`,
-      });
-    }
-  }
-}
-
 function checkBoundaryName(
   boundary: LayerBoundary,
   names: ReadonlySet<string>,
@@ -246,6 +237,39 @@ function checkBoundaryName(
       code: "custom",
       message: `duplicate boundary name "${boundary.name}"`,
     });
+  }
+}
+
+const EXEMPTIONS = ["tests", "typeImports"] as const;
+
+function exemptions(boundary: LayerBoundary): string[] {
+  return EXEMPTIONS.filter((key) => boundary[key] === "exempt");
+}
+
+/**
+ * An exemption has no effect when another boundary refuses the same import
+ * without it. That other boundary may start at a parent layer, because a nested
+ * boundary adds to its parent's and never relaxes it.
+ */
+function checkExemptions(
+  boundary: LayerBoundary,
+  boundaries: readonly LayerBoundary[],
+  sink: IssueSink,
+): void {
+  const own = exemptions(boundary);
+  for (const other of boundaries) {
+    if (!contains(other.from, boundary.from)) continue;
+    const theirs = exemptions(other);
+    const lost = own.filter((key) => !theirs.includes(key));
+    if (lost.length === 0 || theirs.some((key) => !own.includes(key))) continue;
+    for (const target of boundary.to) {
+      if (other.to.some((wider) => contains(wider, target))) {
+        sink.addIssue({
+          code: "custom",
+          message: `boundary "${boundary.name}" exempts ${lost.join(" and ")} from "${target}", but boundary "${other.name}" forbids "${target}" without that exemption`,
+        });
+      }
+    }
   }
 }
 
@@ -290,35 +314,19 @@ function checkAllowedImporters(owner: Owner, sink: IssueSink): void {
     });
   }
   for (const entry of owner.allowedFrom) {
-    if (contains(entry, owner.module) || contains(owner.module, entry)) {
+    const wider = owner.allowedFrom.find(
+      (other) => isExactFile(entry) && other !== entry && covers(other, entry),
+    );
+    if (wider !== undefined) {
+      sink.addIssue({
+        code: "custom",
+        message: `owner "${owner.name}" allows "${wider}" and the file "${entry}" in it; "${wider}" already covers the file, so remove one`,
+      });
+    }
+    if (contains(entry, owner.module) || covers(owner.module, entry)) {
       sink.addIssue({
         code: "custom",
         message: `owner "${owner.name}" allows "${entry}", which is the owned module or overlaps it; the module's own files are always allowed`,
-      });
-    }
-  }
-}
-
-function checkOwnerFixturePrefix(
-  owner: Owner,
-  boundaryPrefixes: ReadonlyMap<string, string>,
-  otherOwners: readonly Owner[],
-  sink: IssueSink,
-): void {
-  const stem = ownerFixtureStem(owner);
-  for (const [prefix, layer] of boundaryPrefixes) {
-    if (fixturePrefixesOverlap(prefix, stem)) {
-      sink.addIssue({
-        code: "custom",
-        message: `owner "${owner.name}" and layer "${layer}" have overlapping fixture prefixes`,
-      });
-    }
-  }
-  for (const other of otherOwners) {
-    if (fixturePrefixesOverlap(ownerFixtureStem(other), stem)) {
-      sink.addIssue({
-        code: "custom",
-        message: `owners "${other.name}" and "${owner.name}" have overlapping fixture prefixes`,
       });
     }
   }
@@ -416,29 +424,20 @@ const ArchitectureDefinitionSchema = z
       );
     }
     const seenNames = new Set<string>();
-    const seenFixturePrefixes = new Map<string, string>();
     for (const group of definition.isolatedGroups) {
       checkIsolatedGroup(group, context);
     }
     for (const boundary of boundaries) {
-      const prefix = flattenLayerPath(boundary.from);
-      checkFixturePrefixOverlaps(boundary, seenFixturePrefixes, context);
-      seenFixturePrefixes.set(prefix, boundary.from);
       checkBoundaryName(boundary, seenNames, context);
       seenNames.add(boundary.name);
       checkTargets(boundary, context);
       checkRepeatedTargets(boundary, context);
+      checkExemptions(boundary, boundaries, context);
     }
-    for (const [index, owner] of definition.owners.entries()) {
+    for (const owner of definition.owners) {
       checkOwnerName(owner, seenNames, context);
       seenNames.add(owner.name);
       checkAllowedImporters(owner, context);
-      checkOwnerFixturePrefix(
-        owner,
-        seenFixturePrefixes,
-        definition.owners.slice(0, index),
-        context,
-      );
     }
   });
 

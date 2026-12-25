@@ -98,6 +98,31 @@ describe("measureLayerGaps", () => {
     });
   });
 
+  it("does not close a target that others may still import types from", () => {
+    const definition = {
+      boundaries: [
+        { ...boundary("domain", "cli"), typeImports: "exempt" },
+        boundary("lib", "cli"),
+      ],
+    };
+
+    expect(gapsOf(definition, "src/cli/a.ts")?.openLayers).toEqual(["cli"]);
+  });
+
+  it("keeps a parent layer open when only a directory in it has a rule", () => {
+    const definition = {
+      boundaries: [
+        boundary("league/api", "server"),
+        boundary("server", "cli"),
+        boundary("cli", "league"),
+      ],
+    };
+
+    expect(
+      gapsOf(definition, "src/league/a.ts", "src/league/api/b.ts")?.openLayers,
+    ).toEqual(["league"]);
+  });
+
   it("accepts a target that every other layer is forbidden to import", () => {
     const definition = {
       boundaries: [boundary("domain", "cli"), boundary("lib", "cli", "domain")],

@@ -2,13 +2,13 @@ import type { IRegularForbiddenRuleType } from "dependency-cruiser";
 import {
   CIRCULAR_RULE_NAME,
   FIXTURE_RULE_PREFIX,
-  flattenLayerPath,
+  isExactFile,
   layerBase,
   type LayerBoundary,
   type Owner,
-  ownerFixtureStem,
   type ResolvedArchitecture,
 } from "#src/definition.ts";
+import { assignFixtures } from "#src/fixtures.ts";
 
 /**
  * Eager runtime import cycles only.
@@ -21,9 +21,9 @@ import {
  * complete registry cannot import it eagerly, by construction, so flagging the
  * deferral would leave no way to comply.
  *
- * Type-only edges are deliberately *not* excluded. dependency-cruiser cannot
- * identify them in this repository — see the note in `cruise.ts` — so an
- * exclusion would be a rule that silently does nothing.
+ * Type-only edges are deliberately *not* excluded. dependency-cruiser's label
+ * for them is not reliable — see `type-imports.ts` — so an exclusion could
+ * silently do nothing.
  */
 function circularRule(): IRegularForbiddenRuleType {
   return {
@@ -59,8 +59,11 @@ function layerAlternation(base: string, layers: string[]): string {
   return `^${base}(${layers.join("|")})${LAYER_BOUNDARY_SUFFIX}`;
 }
 
-/** Matches every file of one layer. */
+/** Matches every file of one layer, or the one file an exact entry names. */
 export function layerPattern(base: string, layer: string): string {
+  if (isExactFile(layer)) {
+    return `^${base}${layer.replaceAll(".", String.raw`\.`)}$`;
+  }
   return `^${base}${layer}${LAYER_BOUNDARY_SUFFIX}`;
 }
 
@@ -70,6 +73,8 @@ function targetPattern(
 ): string {
   return layerAlternation(layerBase(architecture), boundary.to);
 }
+
+const TEST_FILE = String.raw`\.(?:test|spec)\.[cm]?[jt]sx?$`;
 
 function boundaryRule(
   architecture: ResolvedArchitecture,
@@ -81,12 +86,13 @@ function boundaryRule(
     name,
     comment: boundary.comment,
     severity: "error",
-    from: { path: fromPattern },
+    from: {
+      path: fromPattern,
+      ...(boundary.tests === "exempt" ? { pathNot: TEST_FILE } : {}),
+    },
     to: { path: targetPattern(architecture, boundary) },
   };
 }
-
-const TEST_FILE = String.raw`\.(?:test|spec)\.[cm]?[jt]sx?$`;
 
 function ownerRule(
   architecture: ResolvedArchitecture,
@@ -148,26 +154,30 @@ export function sourceRules(
  * rather than restating them is the whole point: a boundary can never be
  * proven by a fixture that has drifted away from the rule it is proving.
  *
- * A fixture for boundary `X` is any file whose name starts with
- * {@link fixtureFilePrefix} directly under the fixture root, and one for an
- * owner starts with {@link ownerFixturePrefix}.
+ * Each rule applies from the fixtures {@link assignFixtures} gives it.
  */
 export function fixtureRules(
   architecture: ResolvedArchitecture,
   fixtureRoot: string,
+  fixtureFiles: readonly string[],
 ): IRegularForbiddenRuleType[] {
+  const assigned = assignFixtures(architecture, fixtureRoot, fixtureFiles);
+  const fromPattern = ({ name }: LayerBoundary | Owner) => {
+    const files = (assigned.get(name) ?? []).map((file) => RegExp.escape(file));
+    return `^${fixtureRoot}/(?:${files.join("|")})$`;
+  };
   return [
     ...architecture.boundaries.map((boundary) =>
       boundaryRule(
         architecture,
         boundary,
         fixtureRuleName(boundary),
-        `^${fixtureRoot}/${fixtureFilePrefix(boundary)}`,
+        fromPattern(boundary),
       ),
     ),
     ...architecture.owners.map((owner) =>
       ownerRule(architecture, owner, fixtureRuleName(owner), {
-        path: `^${fixtureRoot}/${ownerFixturePrefix(owner)}`,
+        path: fromPattern(owner),
       }),
     ),
   ];
@@ -177,6 +187,20 @@ function fixtureRuleName(rule: LayerBoundary | Owner): string {
   return `${FIXTURE_RULE_PREFIX}${rule.name}`;
 }
 
+/**
+ * Rules, by the name they report under, that allow `import type`. The cruise
+ * reports every edge; `withoutTypeImports` then drops the exempt ones.
+ */
+export function typeExemptRuleNames(
+  architecture: ResolvedArchitecture,
+): ReadonlySet<string> {
+  return new Set(
+    architecture.boundaries
+      .filter(({ typeImports }) => typeImports === "exempt")
+      .flatMap((boundary) => [boundary.name, fixtureRuleName(boundary)]),
+  );
+}
+
 /** Every fixture rule name a complete negative-fixture suite must trigger. */
 export function expectedFixtureRuleNames(
   architecture: ResolvedArchitecture,
@@ -184,21 +208,4 @@ export function expectedFixtureRuleNames(
   return [...architecture.boundaries, ...architecture.owners]
     .map((rule) => fixtureRuleName(rule))
     .sort();
-}
-
-/**
- * The file-name prefix a fixture proving `boundary` has to use.
- *
- * Fixtures sit flat in one directory, so a nested layer path is flattened:
- * a boundary from `lib/amazon` is proven by `lib-amazon-<what-it-does>.ts`.
- * `resolveArchitecture` refuses a definition in which two distinct layers
- * would create overlapping prefixes.
- */
-export function fixtureFilePrefix(boundary: LayerBoundary): string {
-  return `${flattenLayerPath(boundary.from)}-`;
-}
-
-/** The file-name prefix a fixture proving `owner` has to use. */
-export function ownerFixturePrefix(owner: Owner): string {
-  return `${ownerFixtureStem(owner)}-`;
 }

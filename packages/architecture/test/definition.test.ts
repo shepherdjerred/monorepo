@@ -152,38 +152,6 @@ describe("resolveArchitecture isolated groups", () => {
       }),
     ).toThrow(/duplicate boundary name/u);
   });
-
-  it("rejects two layers that would share one flattened fixture prefix", () => {
-    expect(() =>
-      resolveArchitecture({
-        boundaries: [
-          { ...boundary, from: "lib/amazon", to: ["server"] },
-          {
-            ...boundary,
-            name: "second",
-            from: "lib-amazon",
-            to: ["server"],
-          },
-        ],
-      }),
-    ).toThrow(/overlapping fixture prefixes/u);
-  });
-
-  it("rejects a fixture prefix that would also match another layer's fixtures", () => {
-    expect(() =>
-      resolveArchitecture({
-        boundaries: [
-          { ...boundary, from: "foo", to: ["server"] },
-          {
-            ...boundary,
-            name: "foo-bar-is-pure",
-            from: "foo-bar",
-            to: ["server"],
-          },
-        ],
-      }),
-    ).toThrow(/overlapping fixture prefixes/u);
-  });
 });
 
 describe("resolveArchitecture overlapping layers", () => {
@@ -317,24 +285,81 @@ describe("resolveArchitecture owners", () => {
     ).toThrow(duplicate);
   });
 
-  it.each(["owned", "owned/store", "owned-store-at-the-root"])(
-    "rejects a boundary from %s, whose fixtures the owner would also match",
-    (from) => {
-      expect(() =>
-        resolveArchitecture({
-          boundaries: [{ ...boundary, from }],
-          owners: [owner],
-        }),
-      ).toThrow(/and layer .+ have overlapping fixture prefixes/u);
+  it("accepts an exact file, dots included, as importer", () => {
+    const allowedFrom = ["domain/intent.test-fixtures.ts", "main.tsx"];
+    expect(
+      resolveArchitecture({ owners: [{ ...owner, allowedFrom }] }).owners[0]
+        ?.allowedFrom,
+    ).toEqual(allowedFrom);
+  });
+
+  it.each([
+    [
+      "a file its stem already allows",
+      ["main", "main.setup.ts"],
+      /remove one/u,
+    ],
+    ["a file in an allowed layer", ["server", "server/a.ts"], /remove one/u],
+    [
+      "one of the module's own files",
+      ["infrastructure/store.setup.ts"],
+      /is the owned module or overlaps it/u,
+    ],
+    ["a dotted name that is no script", ["main.setup"], /allowedFrom/u],
+    ["a file outside the package", ["../main.ts"], /allowedFrom/u],
+  ])("rejects %s as importer", (_case, allowedFrom, message) => {
+    expect(() =>
+      resolveArchitecture({ owners: [{ ...owner, allowedFrom }] }),
+    ).toThrow(message);
+  });
+});
+
+describe("resolveArchitecture exemptions", () => {
+  const strict = { ...boundary, from: "league", to: ["dares"] };
+  const exempt = { ...strict, name: "for-tests", tests: "exempt" };
+
+  it("accepts several boundaries from one layer, a nested one or a longer name", () => {
+    const boundaries = [
+      strict,
+      { ...exempt, to: ["trpc"] },
+      { ...strict, name: "nested", from: "league/api" },
+      { ...strict, name: "longer-name", from: "league-tables" },
+    ];
+    expect(resolveArchitecture({ boundaries }).boundaries).toEqual(boundaries);
+  });
+
+  it.each([
+    ["the same layer", exempt],
+    ["a parent layer", { ...exempt, from: "league/api" }],
+    ["a wider target", { ...exempt, to: ["dares/settlement"] }],
+    ["type imports", { ...strict, name: "types", typeImports: "exempt" }],
+  ])(
+    "rejects an exemption that a stricter boundary cancels: %s",
+    (_case, rule) => {
+      // Order must not matter.
+      for (const boundaries of [
+        [strict, rule],
+        [rule, strict],
+      ]) {
+        expect(() => resolveArchitecture({ boundaries })).toThrow(
+          /but boundary .+domain-is-pure.+ without that exemption/u,
+        );
+      }
     },
   );
 
-  it("rejects two owners whose fixture prefixes overlap", () => {
-    expect(() =>
+  it("accepts a nested boundary that is stricter than its parent's exemption", () => {
+    expect(
       resolveArchitecture({
-        owners: [owner, { ...owner, name: "store", module: "queue" }],
-      }),
-    ).toThrow(/owners .+ have overlapping fixture prefixes/u);
+        boundaries: [exempt, { ...strict, from: "league/api" }],
+      }).boundaries,
+    ).toHaveLength(2);
+  });
+
+  it.each(["tests", "typeImports"])("rejects an unknown %s mode", (key) => {
+    expect(() =>
+      resolveArchitecture({ boundaries: [{ ...boundary, [key]: "ignored" }] }),
+    ).toThrow(new RegExp(key, "u"));
   });
 });
 

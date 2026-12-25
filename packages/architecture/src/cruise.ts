@@ -6,7 +6,11 @@ import {
   resolveArchitecture,
   sourceRootsOf,
 } from "#src/definition.ts";
-import { meaninglessLayers, measureLayerGaps } from "#src/layer-coverage.ts";
+import {
+  meaninglessLayers,
+  measureLayerGaps,
+  missingExactFiles,
+} from "#src/layer-coverage.ts";
 import {
   compareLayerGaps,
   readLayerGaps,
@@ -21,11 +25,11 @@ import {
 } from "#src/options.ts";
 import {
   expectedFixtureRuleNames,
-  fixtureFilePrefix,
   fixtureRules,
-  ownerFixturePrefix,
   sourceRules,
+  typeExemptRuleNames,
 } from "#src/rules.ts";
+import { withoutTypeImports } from "#src/type-imports.ts";
 
 export type ArchitectureCheckResult = {
   /** Modules dependency-cruiser actually looked at. Zero means the check was vacuous. */
@@ -63,6 +67,11 @@ export async function checkArchitecture(options: {
   const report = parseCruiseReport(cruised.output);
   const modules = report.modules.map(({ source }) => source);
   requireModules(options.packageRoot, roots, modules);
+  const summary = await withoutTypeImports(
+    options.packageRoot,
+    report,
+    typeExemptRuleNames(architecture),
+  );
 
   const gaps = measureLayerGaps(architecture, modules);
   if (options.shrinkGaps === true) {
@@ -74,14 +83,15 @@ export async function checkArchitecture(options: {
   );
   const layerErrors = [
     ...(await meaninglessLayers(options.packageRoot, architecture, modules)),
+    ...missingExactFiles(architecture, modules),
     ...coverage.errors,
   ];
 
   return {
     modulesCruised: report.summary.totalCruised,
-    errorCount: report.summary.error + layerErrors.length,
+    errorCount: summary.error + layerErrors.length,
     report: [
-      renderViolations(report.summary.violations, rules),
+      renderViolations(summary.violations, rules),
       ...layerErrors.map((error) => `  error layer-coverage: ${error}`),
       coverage.advice === "" ? "" : `\n${coverage.advice}`,
     ]
@@ -115,17 +125,7 @@ export async function cruiseArchitectureFixtures(options: {
   const fixtureRoot = options.fixtureRoot ?? DEFAULT_FIXTURE_ROOT;
   const fixtureDirectory = path.join(options.packageRoot, fixtureRoot);
   await requireDirectory(fixtureDirectory, "fixture root");
-  const requiredFixtures = [
-    ...architecture.boundaries.map((boundary) => ({
-      label: `boundary "${boundary.name}"`,
-      prefix: fixtureFilePrefix(boundary),
-    })),
-    ...architecture.owners.map((owner) => ({
-      label: `owner "${owner.name}"`,
-      prefix: ownerFixturePrefix(owner),
-    })),
-  ];
-  if (requiredFixtures.length === 0) {
+  if (expectedFixtureRuleNames(architecture).length === 0) {
     throw new Error(
       "cruiseArchitectureFixtures was called for a package that declares no layer boundaries or owners",
     );
@@ -139,22 +139,7 @@ export async function cruiseArchitectureFixtures(options: {
     throw new Error(`no negative fixtures found in ${fixtureDirectory}`);
   }
 
-  for (const { label, prefix } of requiredFixtures) {
-    if (!fixtureFiles.some((file) => file.startsWith(prefix))) {
-      throw new Error(
-        `${label} has no negative fixture; add ${fixtureRoot}/${prefix}<what-it-does>.ts`,
-      );
-    }
-  }
-  const prefixes = requiredFixtures.map(({ prefix }) => prefix);
-  for (const file of fixtureFiles) {
-    if (!prefixes.some((prefix) => file.startsWith(prefix))) {
-      throw new Error(
-        `fixture ${fixtureRoot}/${file} does not match any boundary or owner; expected a name starting with one of ${prefixes.join(", ")}`,
-      );
-    }
-  }
-
+  const rules = fixtureRules(architecture, fixtureRoot, fixtureFiles);
   const cruised = await cruise(
     fixtureFiles.map((file) => `${fixtureRoot}/${file}`),
     {
@@ -162,18 +147,21 @@ export async function cruiseArchitectureFixtures(options: {
         ...sourceRootsOf(architecture),
         fixtureRoot,
       ]),
-      ruleSet: { forbidden: fixtureRules(architecture, fixtureRoot) },
+      ruleSet: { forbidden: rules },
     },
   );
   const report = parseCruiseReport(cruised.output);
+  const summary = await withoutTypeImports(
+    options.packageRoot,
+    report,
+    typeExemptRuleNames(architecture),
+  );
   const violatedRuleNames = [
-    ...new Set(
-      report.summary.violations.map((violation) => violation.rule.name),
-    ),
+    ...new Set(summary.violations.map((violation) => violation.rule.name)),
   ].sort();
   return {
     fixtureFiles,
-    errorCount: report.summary.error,
+    errorCount: summary.error,
     violatedRuleNames,
   };
 }

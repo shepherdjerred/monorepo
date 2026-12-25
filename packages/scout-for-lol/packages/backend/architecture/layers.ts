@@ -50,6 +50,9 @@ export const layers = [
  * Spelling the allowance rather than the prohibition is what keeps these rules
  * closed-world: a directory added to `layers` is forbidden by every rule that
  * does not name it, instead of being quietly uncovered.
+ *
+ * It cannot tell a test from product code. A layer allowed only for tests is
+ * also listed in `test-only.ts`, which refuses it to product code.
  */
 export function everythingExcept(...allowed: string[]): string[] {
   return layers.filter(
