@@ -13,6 +13,7 @@ import type {
   SqlQueryOutput,
 } from "#shared/contract.ts";
 import {
+  FRICTION_SELECTOR_SQL,
   SqlParamBuilder,
   toIsoString,
   toNumber,
@@ -64,8 +65,8 @@ export async function prismaGetFriction(
       `SELECT
          "site_key",
          COALESCE("host", "site_key") AS host,
-         COALESCE("pathname", '/') AS pathname,
-         COALESCE("properties"->>'selector', '(unknown)') AS selector,
+         COALESCE("pathname", '(unknown)') AS pathname,
+         ${FRICTION_SELECTOR_SQL} AS selector,
          COUNT(*) FILTER (WHERE "event" = '$rageclick') AS rageclicks,
          COUNT(*) FILTER (WHERE "event" = '$dead_click') AS dead_clicks,
          COUNT(*) AS total_friction,

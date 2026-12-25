@@ -1,4 +1,9 @@
-import type { FrictionDocumentLike, FrictionWindowLike } from "./friction.ts";
+import {
+  attachFrictionListeners,
+  type FrictionDocumentLike,
+  type FrictionEnvironment,
+  type FrictionWindowLike,
+} from "./friction.ts";
 import {
   type AnalyticsProperties,
   extractReferrerDomain,
@@ -118,6 +123,33 @@ export function buildPageviewProperties(
       : { $referrer_domain: referrerDomain }),
     ...utm,
   };
+}
+
+/**
+ * Emits friction events with the page they happened on, without its query
+ * string or hash.
+ *
+ * `$current_url` must accompany `$pathname`: ingest derives the host and stage
+ * from it, and sites with private paths rewrite both from it in `beforeSend`.
+ */
+export function attachFrictionTracker(
+  win: BrowserWindowLike,
+  emitEvent: (eventName: string, props: AnalyticsProperties) => void,
+  environment: FrictionEnvironment,
+): () => void {
+  return attachFrictionListeners(
+    (eventName, element) => {
+      const url = new URL(win.location.href);
+      url.search = "";
+      url.hash = "";
+      emitEvent(eventName, {
+        ...element,
+        $current_url: url.href,
+        $pathname: win.location.pathname,
+      });
+    },
+    { ...environment, window: win },
+  );
 }
 
 export function attachHistoryHooks(

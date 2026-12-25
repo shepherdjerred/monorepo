@@ -4,6 +4,7 @@ import type {
   BrowserNavigatorLike,
   BrowserWindowLike,
 } from "./browser-lifecycle.ts";
+import type { FrictionElementLike } from "./friction.ts";
 import type { CaptureBatchRequest, FetchLike } from "./shared.ts";
 import type { StorageLike } from "./storage.ts";
 import type { PerformanceObserverConstructorLike } from "./web-vitals.ts";
@@ -97,6 +98,43 @@ export function buildDataset(
   return dataset;
 }
 
+function parseCookies(raw = ""): Map<string, string> {
+  const jar = new Map<string, string>();
+  for (const part of raw.split(";")) {
+    const [name, value] = part.trim().split("=");
+    if (name !== undefined && value !== undefined) {
+      jar.set(name, value);
+    }
+  }
+  return jar;
+}
+
+function createClickDriver(
+  docListeners: ReadonlyMap<string, ReadonlySet<(event: Event) => void>>,
+) {
+  const elements = new WeakMap<EventTarget, FrictionElementLike>();
+  return {
+    observeMutations: () => () => {
+      // The fake page never changes, so every click on it goes unanswered.
+    },
+    resolveTarget: (target: EventTarget | null) =>
+      target === null ? null : (elements.get(target) ?? null),
+    click: (element: FrictionElementLike) => {
+      const target = new EventTarget();
+      elements.set(target, element);
+      const event = new Event("click");
+      Object.defineProperties(event, {
+        target: { value: target },
+        clientX: { value: 10 },
+        clientY: { value: 10 },
+      });
+      for (const listener of docListeners.get("click") ?? []) {
+        listener(event);
+      }
+    },
+  };
+}
+
 export function createFakeBrowserEnv(options: FakeBrowserOptions = {}) {
   let currentUrl = new URL(options.href ?? "https://scout-for-lol.com/app/");
   let currentClock = options.startTimeMs ?? 1_700_000_000_000;
@@ -104,18 +142,9 @@ export function createFakeBrowserEnv(options: FakeBrowserOptions = {}) {
   let currentScrollY = options.scrollY ?? 0;
   const scrollHeight = options.scrollHeight ?? 2000;
   const innerHeight = options.innerHeight ?? 500;
-  const cookieJar = new Map<string, string>();
+  const cookieJar = parseCookies(options.initialCookie);
   const cookieWrites: string[] = [];
   const persistCookies = options.persistCookies ?? true;
-
-  if (options.initialCookie !== undefined && options.initialCookie.length > 0) {
-    for (const part of options.initialCookie.split(";")) {
-      const [name, value] = part.trim().split("=");
-      if (name !== undefined && value !== undefined) {
-        cookieJar.set(name, value);
-      }
-    }
-  }
 
   const localStorage = options.localStorage ?? createMemoryStorage();
   const sessionStorage = options.sessionStorage ?? createMemoryStorage();
@@ -125,6 +154,7 @@ export function createFakeBrowserEnv(options: FakeBrowserOptions = {}) {
   const beaconCalls: RecordedBeaconCall[] = [];
   const rawBeaconTexts: Promise<void>[] = [];
   const perfObservers: ObserverRegistration[] = [];
+  const clicks = createClickDriver(docListeners);
 
   class FakePerformanceObserver {
     private readonly cb: (list: {
@@ -311,6 +341,8 @@ export function createFakeBrowserEnv(options: FakeBrowserOptions = {}) {
     sessionStorage,
     now: () => currentClock,
     PerformanceObserver: PerformanceObserverCtor,
+    observeMutations: clicks.observeMutations,
+    resolveTarget: clicks.resolveTarget,
   };
 
   return {
@@ -322,6 +354,7 @@ export function createFakeBrowserEnv(options: FakeBrowserOptions = {}) {
     cookieWrites,
     fetchCalls,
     beaconCalls,
+    click: clicks.click,
     waitBeacons: async () => {
       await Promise.all(rawBeaconTexts);
     },
@@ -330,37 +363,25 @@ export function createFakeBrowserEnv(options: FakeBrowserOptions = {}) {
     },
     setScrollY: (scrollY: number) => {
       currentScrollY = scrollY;
-      const scrollListeners = winListeners.get("scroll");
-      if (scrollListeners !== undefined) {
-        for (const listener of scrollListeners) {
-          listener(new Event("scroll"));
-        }
+      for (const listener of winListeners.get("scroll") ?? []) {
+        listener(new Event("scroll"));
       }
     },
     setVisibility: (state: "visible" | "hidden") => {
       visibilityState = state;
-      const visListeners = docListeners.get("visibilitychange");
-      if (visListeners !== undefined) {
-        for (const listener of visListeners) {
-          listener(new Event("visibilitychange"));
-        }
+      for (const listener of docListeners.get("visibilitychange") ?? []) {
+        listener(new Event("visibilitychange"));
       }
     },
     triggerPageHide: () => {
-      const hideListeners = winListeners.get("pagehide");
-      if (hideListeners !== undefined) {
-        for (const listener of hideListeners) {
-          listener(new Event("pagehide"));
-        }
+      for (const listener of winListeners.get("pagehide") ?? []) {
+        listener(new Event("pagehide"));
       }
     },
     navigatePopstate: (nextPath: string) => {
       currentUrl = new URL(nextPath, currentUrl.origin);
-      const popListeners = winListeners.get("popstate");
-      if (popListeners !== undefined) {
-        for (const listener of popListeners) {
-          listener(new Event("popstate"));
-        }
+      for (const listener of winListeners.get("popstate") ?? []) {
+        listener(new Event("popstate"));
       }
     },
     emitPerfEntries: (type: string, entries: readonly PerformanceEntry[]) => {

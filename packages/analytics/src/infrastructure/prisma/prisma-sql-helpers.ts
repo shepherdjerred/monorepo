@@ -139,3 +139,17 @@ export function toRecord(value: unknown): Record<string, unknown> {
     ? {}
     : Object.fromEntries(Object.entries(value));
 }
+
+/**
+ * Names the element a friction event hit. The browser client sends its tag,
+ * role, and track ID; `selector` covers events that carry a ready-made one.
+ */
+export const FRICTION_SELECTOR_SQL = `COALESCE(
+  "properties"->>'selector',
+  NULLIF(CONCAT(
+    "properties"->>'tag',
+    '[role="' || ("properties"->>'role') || '"]',
+    '[data-track="' || ("properties"->>'track_id') || '"]'
+  ), ''),
+  '(unknown)'
+)`;

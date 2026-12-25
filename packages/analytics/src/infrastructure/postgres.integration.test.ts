@@ -195,6 +195,64 @@ describe("analytics PostgreSQL 18 — partitions, dedupe, and $identify merge", 
   });
 });
 
+describe("analytics PostgreSQL 18 — friction hotspots", () => {
+  it("names the element from its tag, role, and track ID, and never invents a path", async () => {
+    const { r } = requireRepo();
+    const events = [
+      {
+        $current_url: "https://friction.example/map",
+        $pathname: "/map",
+        tag: "span",
+        role: "button",
+        track_id: "zoom-in",
+      },
+      {
+        $current_url: "https://friction.example/map",
+        $pathname: "/map",
+        tag: "p",
+      },
+      // Recorded before the client sent the page.
+      { tag: "td" },
+      {},
+    ].map((properties, index) =>
+      normalizeNativeEvent({
+        event: "$rageclick",
+        distinctId: "friction_visitor",
+        sessionId: "sess_friction",
+        insertId: `friction_${String(index)}`,
+        timestamp: `2026-12-05T15:0${String(index)}:00.000Z`,
+        siteKey: "friction-site",
+        properties,
+      }),
+    );
+    await r.ingestEvents(
+      events.flatMap((res) => (res.status === "accepted" ? [res.event] : [])),
+      [],
+    );
+
+    const { hotspots } = await r.getFriction(
+      { siteKey: "friction-site", days: 7, stage: "prod", limit: 10 },
+      FIXED_NOW,
+    );
+    expect(
+      hotspots.map(({ host, pathname, selector }) => ({
+        host,
+        pathname,
+        selector,
+      })),
+    ).toEqual([
+      { host: "friction-site", pathname: "(unknown)", selector: "(unknown)" },
+      { host: "friction-site", pathname: "(unknown)", selector: "td" },
+      { host: "friction.example", pathname: "/map", selector: "p" },
+      {
+        host: "friction.example",
+        pathname: "/map",
+        selector: 'span[role="button"][data-track="zoom-in"]',
+      },
+    ]);
+  });
+});
+
 describe("analytics PostgreSQL 18 — Pacific retention, attribution, dashboards, and SQL sandbox", () => {
   it("computes Storm Pacific-midnight Monday cohorts, Pinterest attribution, dashboards, friction, timeline, and enforces analytics_ro sandbox", async () => {
     const { r, pg } = requireRepo();
