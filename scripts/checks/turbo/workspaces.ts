@@ -7,6 +7,9 @@ const workspaceDirectories = new WeakMap<
   ReadonlyMap<string, string>
 >();
 
+/** Turbo's root package. It owns the files outside every workspace. */
+export const ROOT_PACKAGE = "//";
+
 /** The workspace whose directory most deeply contains the file, or "//". */
 export function ownerOf(
   workspaces: readonly Workspace[],
@@ -29,5 +32,5 @@ export function ownerOf(
     const owner = directories.get(directory);
     if (owner !== undefined) return owner;
   }
-  return "//";
+  return ROOT_PACKAGE;
 }
