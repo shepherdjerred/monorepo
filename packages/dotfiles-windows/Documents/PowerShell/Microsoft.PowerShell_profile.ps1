@@ -273,6 +273,21 @@ function agent-safe {
     }
 }
 
+# `cd` changes $PWD but not the Windows process folder, which is the only one
+# Herdr can see. Without this, a space whose terminal left its starting folder
+# keeps showing the old checkout.
+$ExecutionContext.SessionState.InvokeCommand.LocationChangedAction = {
+    param($Source, $Change)
+    if ($Change.NewPath.Provider.Name -ne 'FileSystem') { return }
+    try {
+        [Environment]::CurrentDirectory = $Change.NewPath.ProviderPath
+    } catch {
+        # Windows rejects some folders PowerShell accepts, such as very long
+        # paths. The `cd` itself worked, so do not report it as failed.
+        Write-Verbose "Process folder not updated: $_"
+    }
+}
+
 function turbo_cache_local {
     $env:TURBO_CACHE = 'local:rw'
 }
