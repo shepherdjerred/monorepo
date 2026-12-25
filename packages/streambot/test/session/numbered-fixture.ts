@@ -35,6 +35,24 @@ afterEach(async () => {
   for (const dispose of cleanup.splice(0)) await dispose();
 });
 
+/**
+ * Ends the oldest open stream as if it played to completion.
+ *
+ * The view shows a track as current before its stream registers a completion (the fake `runStream`
+ * only runs after the pre-stream state persist), so wait for the registration before taking it.
+ */
+export async function completeNextStream(
+  completions: (() => void)[],
+): Promise<void> {
+  await vi.waitFor(() => {
+    if (completions.length === 0)
+      throw new Error("No stream completion registered");
+  });
+  const complete = completions.shift();
+  if (complete === undefined) throw new Error("Missing stream completion");
+  complete();
+}
+
 export async function harness(
   size = 3,
   overrides: Partial<SessionManagerDeps> = {},
