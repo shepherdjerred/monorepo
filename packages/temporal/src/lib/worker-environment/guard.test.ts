@@ -1,7 +1,9 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
+import { WorkerRoleSchema } from "#shared/infra/worker-role.ts";
 import {
   assertEnvironmentPrivate,
-  checkIsRequired,
+  checkMode,
+  keepEnvironmentPrivate,
   processAncestry,
 } from "./guard.ts";
 
@@ -48,15 +50,62 @@ test("does not take a probe that could not read anything for a safe result", () 
 });
 
 test("stops a deployed worker, but not the ones that must start", () => {
-  expect(checkIsRequired("agent", "prod")).toBe(true);
-  expect(checkIsRequired("scout", "beta")).toBe(true);
-  expect(checkIsRequired("all", "dev")).toBe(false);
+  expect(checkMode("agent", "prod")).toBe("require");
+  expect(checkMode("scout", "beta")).toBe("require");
+  expect(checkMode("all", "dev")).toBe("report");
   for (const role of [
     "delivery",
     "delivery-platform",
     "delivery-workflows",
-    "maintenance",
   ] as const) {
-    expect(checkIsRequired(role, "prod")).toBe(false);
+    expect(checkMode(role, "prod")).toBe("report");
+  }
+});
+
+test("leaves only the maintenance worker unchecked, in every namespace", () => {
+  for (const namespace of ["prod", "beta", "dev"]) {
+    expect(
+      WorkerRoleSchema.options.filter(
+        (role) => checkMode(role, namespace) === "unchecked",
+      ),
+    ).toEqual(["maintenance"]);
+  }
+});
+
+test("every worker closes its environment, and all but maintenance check it", () => {
+  for (const role of WorkerRoleSchema.options) {
+    const steps: string[] = [];
+    keepEnvironmentPrivate(role, "prod", {
+      platform: "linux",
+      close: () => steps.push("close"),
+      check: () => steps.push("check"),
+    });
+    expect(steps, role).toEqual(
+      role === "maintenance" ? ["close"] : ["close", "check"],
+    );
+  }
+});
+
+function failToClose(): void {
+  throw new Error("prctl(PR_SET_DUMPABLE) failed");
+}
+
+test("maintenance reports that it could not close its environment, and starts", () => {
+  const log = vi.spyOn(console, "error").mockImplementation(vi.fn());
+  try {
+    keepEnvironmentPrivate("maintenance", "prod", {
+      platform: "linux",
+      close: failToClose,
+    });
+    expect(log).toHaveBeenCalledOnce();
+    expect(log.mock.calls[0]?.[0]).toContain("prctl(PR_SET_DUMPABLE) failed");
+    expect(() => {
+      keepEnvironmentPrivate("agent", "prod", {
+        platform: "linux",
+        close: failToClose,
+      });
+    }).toThrow("prctl(PR_SET_DUMPABLE) failed");
+  } finally {
+    log.mockRestore();
   }
 });
