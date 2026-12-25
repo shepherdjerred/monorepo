@@ -614,13 +614,18 @@
       "entry": [
         "src/**/*.test.ts",
         "scripts/**/*.ts",
+        "architecture-fixtures/**/*.ts",
         // The Renovate verification Job invokes this source by path.
         "src/activities/renovate/native-verification/runner.ts",
         "src/workflows/media/fixtures/cleanup-before-input.ts",
         "src/workflows/media/fixtures/cleanup-before-observation.ts",
         "src/workflows/infra/fixtures/bugsink-before-retirement.ts"
       ],
-      "project": ["src/**/*.ts", "scripts/**/*.ts"],
+      "project": [
+        "src/**/*.ts",
+        "scripts/**/*.ts",
+        "architecture-fixtures/**/*.ts"
+      ],
       "ignoreBinaries": ["op"]
     },
     "packages/leetcode": {

@@ -1,48 +1,23 @@
 import { defineArchitecture } from "@shepherdjerred/architecture";
+import { boundaries } from "./architecture/boundaries.ts";
+import { owners } from "./architecture/owners.ts";
 
 /**
- * Three layers:
+ * From the bottom up:
  *
- * - foundation (`shared/`, `lib/`, `observability/`) — usable from anywhere
+ * - foundation (`shared/`, `lib/`, `observability/`, `config/`, `client.ts`)
  * - Temporal runtime (`activities/`, `workflows/`, `schedules/`, `event-bridge/`)
- * - entry points (`worker.ts`, `client.ts`)
+ * - the process (`worker-config.ts`, `worker-factory.ts`, `worker.ts`)
  *
- * The workflow/activity split inside the runtime layer is deliberately *not*
- * expressed here. The invariant that matters — workflow code must not eagerly
- * load an activity implementation into the replay sandbox — depends on telling
- * a `proxyActivities` interface import apart from an implementation import.
- * dependency-cruiser cannot label type-only edges in this repository (see
- * `@shepherdjerred/architecture`'s README), so such a rule would forbid the
- * documented Temporal idiom rather than the defect it is aimed at. A rule that
- * pushes authors away from the correct pattern is worse than no rule.
+ * `boundaries` says what each layer may import, and `owners` says who may
+ * import it. Tests are exempt from most owners, so a workflow test may use a
+ * client that a workflow may not.
+ *
+ * One invariant is only partly expressed. Workflow code must not load an
+ * Activity implementation into the replay sandbox, but it must import the types
+ * it gives to `proxyActivities`. dependency-cruiser cannot label type-only
+ * edges in this repository (see `@shepherdjerred/architecture`'s README), so a
+ * rule against all of `activities/` would forbid the documented Temporal idiom.
+ * The workflow boundary names the Activity helpers no workflow proxies instead.
  */
-export default defineArchitecture({
-  boundaries: [
-    {
-      name: "activities-do-not-depend-on-workflows",
-      comment:
-        "Activities are ordinary async functions the worker can run on their own. Depending on " +
-        "a workflow inverts the relationship and drags the workflow bundle into the activity " +
-        "worker.",
-      from: "activities",
-      to: ["workflows"],
-    },
-    {
-      name: "shared-does-not-depend-on-the-temporal-runtime",
-      comment:
-        "`shared/` is the foundation layer: schemas, pure helpers, and task-queue names. It has " +
-        "to stay usable from a workflow, an activity, and a plain script alike, which means it " +
-        "cannot reach up into any of them.",
-      from: "shared",
-      to: ["activities", "workflows", "schedules", "event-bridge"],
-    },
-    {
-      name: "lib-does-not-depend-on-the-temporal-runtime",
-      comment:
-        "`lib/` holds clients for outside systems — Alertmanager, GitHub, the Temporal " +
-        "connection itself. They are called by the runtime layer, never the other way round.",
-      from: "lib",
-      to: ["activities", "workflows", "schedules", "event-bridge"],
-    },
-  ],
-});
+export default defineArchitecture({ boundaries, owners });

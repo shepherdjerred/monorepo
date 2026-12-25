@@ -5,6 +5,7 @@
   "type": "module",
   "imports": {
     "#architecture": "./architecture.config.ts",
+    "#architecture/*": "./architecture/*",
     "#client": "./src/client.ts",
     "#config/*": "./src/config/*",
     "#shared/*": "./src/shared/*",
@@ -15,6 +16,8 @@
     "#lib/*": "./src/lib/*",
     "#scripts/*": "./scripts/*",
     "#schedules/*": "./src/schedules/*",
+    "#event-bridge/*": "./src/event-bridge/*",
+    "#worker": "./src/worker.ts",
     "#worker-config": "./src/worker-config.ts",
     "#worker-factory": "./src/worker-factory.ts"
   },

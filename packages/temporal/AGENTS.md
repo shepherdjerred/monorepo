@@ -9,6 +9,9 @@ reference; the Temporal wiki explains workflow families and boundaries. Load
 
 - Workflow code is deterministic and credentialless. I/O, time, filesystem,
   subprocesses, network, and secrets belong in Activities.
+- `architecture.config.ts` gives each layer under `src/` its import rules, and
+  `check-architecture` enforces them. A type that a workflow or schedule shares
+  with an Activity belongs in `shared/`.
 - Production uses explicit role-separated workers. `all` is local development
   only and must never become a production fallback.
 - Namespaces are explicit: local `dev`, Scout beta `beta`, and shared production
