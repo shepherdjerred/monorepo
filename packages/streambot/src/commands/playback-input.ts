@@ -12,7 +12,7 @@ import type {
   MediaCandidate,
 } from "@shepherdjerred/streambot/discovery/candidate.ts";
 import type { SportsProvider } from "@shepherdjerred/streambot/sports/types.ts";
-import { isHttpUrl } from "@shepherdjerred/streambot/discord/resolve.ts";
+import { isHttpUrl } from "@shepherdjerred/streambot/util/http-url.ts";
 import { PlaybackCommandBoundaryError } from "./playback-command-errors.ts";
 import {
   findBestMatch,

@@ -12,7 +12,7 @@ import type {
 } from "@shepherdjerred/streambot/sources/source.ts";
 import type { DiscoveryScope } from "@shepherdjerred/streambot/discovery/candidate.ts";
 import type { MediaFeatureGate } from "@shepherdjerred/streambot/config/media-features.ts";
-import { isHttpUrl } from "@shepherdjerred/streambot/discord/resolve.ts";
+import { isHttpUrl } from "@shepherdjerred/streambot/util/http-url.ts";
 import {
   SportsProOnlyError,
   sportsEventForSource,

@@ -1,13 +1,13 @@
 import { describe, expect, test } from "vitest";
 import {
   classifyPlayError,
-  isHttpUrl,
   resolvePlayQuery,
 } from "@shepherdjerred/streambot/discord/resolve.ts";
 import type { LibraryEntry } from "@shepherdjerred/streambot/sources/library.ts";
 import { NoUsableFormatError } from "@shepherdjerred/streambot/sources/format-select.ts";
 import { parseFfprobeOutput } from "@shepherdjerred/streambot/sources/probe.ts";
 import { assertSportsHasAudioAndVideo } from "@shepherdjerred/streambot/sources/sports-preparation.ts";
+import { isHttpUrl } from "@shepherdjerred/streambot/util/http-url.ts";
 
 const entries: LibraryEntry[] = [
   {

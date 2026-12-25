@@ -1,11 +1,11 @@
 import { expect, test, vi } from "vitest";
-import { sportsListingEvents } from "./listing-text.ts";
-import { lolSportsEvent } from "./lolesports.ts";
+import { sportsListingEvents } from "@shepherdjerred/streambot/sports/listing-text.ts";
+import { lolSportsEvent } from "@shepherdjerred/streambot/sports/lolesports.ts";
 import {
   assertLolRequestEnabled,
   selectDirectRequestUrl,
   selectSportsForRequest,
-} from "./playback-selection.ts";
+} from "@shepherdjerred/streambot/sports/playback-selection.ts";
 import { voiceToolSchemas } from "@shepherdjerred/streambot/voice/voice-tool-types.ts";
 import {
   GuildIdSchema,

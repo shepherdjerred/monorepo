@@ -13,6 +13,7 @@
     "#music-fixture": "./test/music/fixture.ts",
     "#youtube-music-fixture": "./test/music/youtube-music-fixture.ts",
     "#architecture": "./architecture.config.ts",
+    "#architecture/*": "./architecture/*",
     "#scripts/*": "./scripts/*",
     "#web-fixture": "./test/web/web-fixture.ts",
     "#web-fixture-music": "./test/web/web-fixture-music.ts",
