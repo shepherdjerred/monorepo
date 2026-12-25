@@ -21,6 +21,24 @@ export async function argoApplicationRequest(
 export const DELIVERY_ENVIRONMENT_ANNOTATION =
   "delivery.shepherdjerred.com/environment";
 
+/** An answer Argo refused; `status` 409 also covers a stale resourceVersion. */
+export class ArgoApiError extends Error {
+  override readonly name = "ArgoApiError";
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
+function httpError(response: Response) {
+  return new ArgoApiError(
+    `Argo API returned HTTP ${response.status.toString()}`,
+    response.status,
+  );
+}
+
 export type ArgoTransport = (
   input: URL,
   init: RequestInit,
@@ -173,8 +191,7 @@ export async function getArgoApplication(
     options,
   );
   if (response.status === 404) return null;
-  if (!response.ok)
-    throw new Error(`Argo API returned HTTP ${response.status.toString()}`);
+  if (!response.ok) throw httpError(response);
   return await response.json();
 }
 
@@ -206,11 +223,11 @@ export async function createArgoApplication(
     options,
   );
   if (response.status === 409)
-    throw new Error(
+    throw new ArgoApiError(
       `Application ${application.metadata.name} already exists; update it instead of creating`,
+      409,
     );
-  if (!response.ok)
-    throw new Error(`Argo API returned HTTP ${response.status.toString()}`);
+  if (!response.ok) throw httpError(response);
   return await response.json();
 }
 
@@ -240,8 +257,9 @@ export async function updateArgoApplication(
       "Updated Application body must keep Delivery's environment ownership annotation",
     );
   if (observed.metadata.resourceVersion !== desired.metadata.resourceVersion)
-    throw new Error(
+    throw new ArgoApiError(
       `Application ${name} changed since it was read (resourceVersion ${observed.metadata.resourceVersion}); re-read before updating`,
+      409,
     );
   const response = await argoFetch(
     `/${encodeURIComponent(name)}`,
@@ -249,11 +267,11 @@ export async function updateArgoApplication(
     options,
   );
   if (response.status === 409)
-    throw new Error(
+    throw new ArgoApiError(
       `Application ${name} changed concurrently; re-read before updating`,
+      409,
     );
-  if (!response.ok)
-    throw new Error(`Argo API returned HTTP ${response.status.toString()}`);
+  if (!response.ok) throw httpError(response);
   return await response.json();
 }
 

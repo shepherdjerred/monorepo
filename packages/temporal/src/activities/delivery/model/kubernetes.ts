@@ -14,16 +14,16 @@ import type {
 import { canonicalJson } from "homelab/scripts/canonical-json.ts";
 import { childSyncTimeoutSeconds } from "homelab/scripts/argocd/argocd-sync-policy.ts";
 import { CHILD_SYNC_TIMEOUT_FLOORS } from "homelab/scripts/argocd/argocd.ts";
-import {
-  SyncedArgoHistorySchema,
-  unchangedArgoHistoryId,
-} from "#lib/delivery/argocd-proof.ts";
+import { unchangedArgoHistoryId } from "#lib/delivery/argocd-proof.ts";
 import { verifyOciChart } from "./oci-chart.ts";
+import { isTransientArgoError, retryTransientArgo } from "./argo-retry.ts";
 import {
-  createArgoApplication,
+  readCandidateApplication,
+  writeApplicationBody,
+} from "./application-write.ts";
+import {
   getArgoApplication,
   setArgoSelfHeal,
-  updateArgoApplication,
 } from "#lib/delivery/argo-client.ts";
 import {
   renderApplication,
@@ -129,48 +129,6 @@ async function verifySourceBytes(
   };
 }
 
-function readCandidateApplication(rendered: RenderedApplication) {
-  return getArgoApplication(rendered.name, {
-    signal: effectSignal(),
-    project: rendered.body.spec.project,
-  });
-}
-
-/** Create when absent; otherwise replace the whole body under CAS and ownership (T2). */
-async function writeBody(
-  rendered: RenderedApplication,
-  onPriorRead?: (prior: unknown) => void,
-): Promise<"created" | "updated"> {
-  const current = await readCandidateApplication(rendered);
-  onPriorRead?.(current);
-  if (current === null) {
-    await createArgoApplication(rendered.body, { signal: effectSignal() });
-    return "created";
-  }
-  const observed = SyncedArgoHistorySchema.parse(current);
-  if (
-    ["Running", "Terminating"].includes(
-      observed.status?.operationState?.phase ?? "",
-    )
-  )
-    throw new Error(
-      `Application ${rendered.name} has an unsettled operation; retain ownership`,
-    );
-  await updateArgoApplication(
-    rendered.name,
-    {
-      ...rendered.body,
-      metadata: {
-        ...rendered.body.metadata,
-        resourceVersion: observed.metadata.resourceVersion,
-      },
-    },
-    { environmentId: rendered.environmentId },
-    { signal: effectSignal() },
-  );
-  return "updated";
-}
-
 async function settleRefusedApplySafety(
   step: ApplicationStep,
   outcome: string,
@@ -183,10 +141,15 @@ async function settleRefusedApplySafety(
       : error instanceof Error
         ? error.message
         : "the apply-safety preflight failed";
-  const summary = `Apply-safety refused ${rendered.name} at ${rendered.revision} before any sync; ${outcome}. ${reason}`;
+  // ArgoCD not answering decides nothing about safety, so it is not a refusal.
+  const unavailable = isTransientArgoError(error);
+  const target = `${rendered.name} at ${rendered.revision}`;
+  const summary = unavailable
+    ? `ArgoCD did not complete apply-safety for ${target} after retries, before any sync; ${outcome}. ${reason}`
+    : `Apply-safety refused ${target} before any sync; ${outcome}. ${reason}`;
   await recordStage(current, key, "failed", {
     operationId,
-    message: `${key}: refused before sync; ${outcome}`,
+    message: `${key}: ${unavailable ? "ArgoCD unavailable" : "refused"} before sync; ${outcome}`,
     evidence: [
       {
         kind: "preflight",
@@ -196,12 +159,12 @@ async function settleRefusedApplySafety(
     ],
   });
   throw ApplicationFailure.nonRetryable(
-    `Apply safety refused ${rendered.name}; ${outcome}, and nothing was synced`,
-    "DeliveryApplySafetyRefused",
+    `${unavailable ? "ArgoCD was unavailable for" : "Apply safety refused"} ${rendered.name}; ${outcome}, and nothing was synced`,
+    unavailable ? "DeliveryArgoUnavailable" : "DeliveryApplySafetyRefused",
   );
 }
 
-/** Read back after a failed writeBody to prove no candidate body or operation landed. */
+/** Read back after a failed body write to prove no candidate body or operation landed. */
 async function proveUnwrittenBody(
   rendered: RenderedApplication,
   priorRead: { read: false } | { read: true; value: unknown },
@@ -230,7 +193,7 @@ async function writeBodyOrRefuse(
     read: false,
   };
   try {
-    return await writeBody(step.rendered, (value) => {
+    return await writeApplicationBody(step, (value) => {
       priorRead = { read: true, value };
     });
   } catch (error) {
@@ -278,11 +241,16 @@ export async function applySafety(
   }
   const written = await writeBodyOrRefuse(step);
   try {
-    await runGuardedArgoCommand(
-      ["assert-apply-safe", rendered.name, "--revision", rendered.revision],
-      { operationId, application: rendered.name },
-    );
+    // Read-only, and it re-reads the Application on every attempt.
+    const details = { operationId, application: rendered.name };
+    await retryTransientArgo(details, async () => {
+      await runGuardedArgoCommand(
+        ["assert-apply-safe", rendered.name, "--revision", rendered.revision],
+        details,
+      );
+    });
   } catch (error) {
+    effectSignal().throwIfAborted();
     // Nothing was synced: undo the write and settle failed (AI-446, AI-439);
     // only if the undo itself fails does the stage stay running for recovery.
     const undone = await restoreWrittenBody(rendered, written).catch(() => {
