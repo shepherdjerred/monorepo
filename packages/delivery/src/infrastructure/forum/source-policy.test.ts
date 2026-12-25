@@ -8,7 +8,7 @@ import { forumBundlePolicyDigest } from "@shepherdjerred/ops-model/forum-bundle-
 import { ArtifactVersionSchema } from "#shared/contract.ts";
 
 test("exact immutable producer policy supports new XF versions without API rollout or caller supplied policy", async () => {
-  const newer = { ...forumBundlePolicy, xenforoVersion: "2.3.14" },
+  const newer = { ...forumBundlePolicy, xenforoVersion: "2.3.99" },
     revision = "f".repeat(40);
   const read = createForumPolicyReader(async (url, init) => {
     expect(url).toBe(
@@ -28,11 +28,11 @@ test("exact immutable producer policy supports new XF versions without API rollo
       component: "archive:forum-bundle",
       uri: `s3://storm-forum-releases/releases/${"a".repeat(64)}.zip`,
       digest: `sha256:${"a".repeat(64)}`,
-      version: "2.3.14",
+      version: newer.xenforoVersion,
       origin: {
         kind: "licensed-bundle",
         manifestDigest: forumBundlePolicyDigest(policy),
-        xenforoVersion: "2.3.14",
+        xenforoVersion: newer.xenforoVersion,
         producerSourceRevision: revision,
       },
     });

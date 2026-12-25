@@ -26,11 +26,11 @@ test("only one archive may be allocated/read by an API process and the slot is r
     component: "archive:forum-bundle",
     uri: `s3://storm-forum-releases/releases/${"a".repeat(64)}.zip`,
     digest: `sha256:${"a".repeat(64)}`,
-    version: "2.3.13",
+    version: forumBundlePolicy.xenforoVersion,
     origin: {
       kind: "licensed-bundle",
       manifestDigest: forumBundlePolicyDigest(),
-      xenforoVersion: "2.3.13",
+      xenforoVersion: forumBundlePolicy.xenforoVersion,
       producerSourceRevision: "a".repeat(40),
     },
   });
