@@ -47,6 +47,8 @@ const MOST_MIB: u64 = if cfg!(target_os = "linux") {
 } else {
     u64::MAX
 };
+/// For large requests and long answers at the same time, with their client in this process too.
+const MOST_MIB_WITH_ANSWERS: u64 = MOST_MIB.saturating_add(80);
 const HOST: &str = "chatgpt.com";
 const PATH: &str = "/backend-api/codex/responses";
 const USAGE: &str = r#""model":"gpt-6-luna","usage":{"input_tokens":1000,"output_tokens":500}"#;
@@ -144,6 +146,20 @@ async fn read_message<S: AsyncReadExt + Unpin>(stream: S) -> TestResult<Vec<u8>>
     Ok(body)
 }
 
+/// Claude's answers: one about as long as is translated, and one with about as many values. They
+/// are shared, because this process is the provider too.
+fn long_answers() -> [Bytes; 2] {
+    let text = "x".repeat(4 * MIB - 1024);
+    let text = format!(r#"{{"type":"text","text":"{text}"}}"#);
+    let objects = r#"{"":0},"#.repeat(60_000);
+    let dense =
+        format!(r#"{{"type":"tool_use","id":"t","name":"f","input":{{"x":[{objects}0]}}}}"#);
+    [text, dense].map(|block| {
+        let usage = r#""usage":{"input_tokens":1,"output_tokens":1}"#;
+        format!(r#"{{"id":"m","content":[{block}],"stop_reason":"end_turn",{usage}}}"#).into()
+    })
+}
+
 struct Gateway {
     trusting: Arc<rustls::ClientConfig>,
     proxy: String,
@@ -194,6 +210,7 @@ impl Gateway {
         });
 
         let archived: Arc<Mutex<Vec<Bytes>>> = Arc::default();
+        let [text, dense] = long_answers();
         let mocks = Router::new()
             .route(
                 "/v1/responses",
@@ -207,6 +224,14 @@ impl Gateway {
                         (CONTENT_ENCODING, "gzip"),
                     ];
                     (headers, response).into_response()
+                }),
+            )
+            .route(
+                "/v1/messages",
+                routing::post(move |request: Bytes| async move {
+                    let is_dense = request.windows(5).any(|part| part == b"dense");
+                    let answer = if is_dense { dense } else { text };
+                    ([(CONTENT_TYPE, "application/json")], answer)
                 }),
             )
             .route("/v1/traces", routing::post(async |_: Bytes| {}))
@@ -226,8 +251,10 @@ impl Gateway {
         config.seaweedfs_access_key = Some("test".to_owned());
         config.seaweedfs_secret_key = Some("test".to_owned());
         config.otlp_endpoint = Some(mocks_url.clone());
-        config.upstream_urls.openai = mocks_url;
+        config.upstream_urls.openai.clone_from(&mocks_url);
         config.upstream_keys.openai = Some("test".to_owned());
+        config.upstream_urls.anthropic = mocks_url;
+        config.upstream_keys.anthropic = Some("test".to_owned());
         let config = Arc::new(config);
         let catalog = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
         let catalog = catalog.join("../llm-models/src/catalog.json");
@@ -408,11 +435,43 @@ async fn measure() -> TestResult {
     let reverse_peak = peak.mib();
     println!("reverse proxy: {reverse_peak} MiB at most");
 
+    let peak = Peak::start();
+    for ask in ["text", "dense"] {
+        let messages = r#"{"role":"user","content":"a"},"#.repeat(20_000);
+        let body = format!(
+            r#"{{"model":"claude-opus-5","messages":[{messages}{{"role":"user","content":"{ask}"}}]}}"#
+        );
+        let body = Bytes::from(body);
+        let sent = (0..3 * TURNS).map(|_| async {
+            let url = format!("{}/v1/chat/completions", gateway.http);
+            let request = client.post(url).bearer_auth(&gateway.key);
+            let request = request.header("content-type", "application/json");
+            let mut answer = request
+                .body(body.clone())
+                .send()
+                .await?
+                .error_for_status()?;
+            let mut length = 0;
+            while let Some(part) = answer.chunk().await? {
+                length += part.len();
+            }
+            Ok::<_, reqwest::Error>(length)
+        });
+        let lengths = try_join_all(sent).await?;
+        assert!(
+            lengths.iter().all(|length| *length > MIB / 4),
+            "{lengths:?}"
+        );
+        println!("{} MiB after long answers ({ask})", peak.mib());
+    }
+    let answers_peak = peak.mib();
+
     for turn in &turns {
         assert_eq!((turn.input_tokens, turn.output_tokens), (1000, 500));
         assert_eq!(turn.model, "gpt-6-luna");
     }
     assert!(connect_peak < MOST_MIB, "{connect_peak} MiB");
     assert!(reverse_peak < MOST_MIB, "{reverse_peak} MiB");
+    assert!(answers_peak < MOST_MIB_WITH_ANSWERS, "{answers_peak} MiB");
     Ok(())
 }

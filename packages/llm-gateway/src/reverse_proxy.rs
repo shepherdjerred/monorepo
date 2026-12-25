@@ -16,6 +16,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::any;
 use breaker::CircuitBreaker;
 use chrono::Utc;
+use claude_chat::AnswerMemory;
 use exchange::abandoned::AbandonedRequests;
 use exchange::{Exchange, TurnMeta};
 use google_path::extract_google_path_model;
@@ -65,6 +66,7 @@ pub struct ReverseProxyState {
     breaker: Arc<CircuitBreaker>,
     abandoned: AbandonedRequests,
     memory: RequestMemory,
+    answers: AnswerMemory,
     /// What the process has to wait for before it exits.
     pub lifecycle: Lifecycle,
 }
@@ -93,6 +95,7 @@ impl ReverseProxyState {
             breaker: Arc::default(),
             abandoned: AbandonedRequests::default(),
             memory: RequestMemory::default(),
+            answers: AnswerMemory::default(),
             lifecycle: Lifecycle::default(),
         })
     }

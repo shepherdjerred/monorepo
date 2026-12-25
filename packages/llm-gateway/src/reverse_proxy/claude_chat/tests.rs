@@ -1,5 +1,5 @@
 use super::*;
-use serde_json::json;
+use serde_json::{Value, json};
 
 pub(super) type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -319,7 +319,7 @@ fn an_incomplete_tool_call_is_an_error_and_not_a_call() -> TestResult {
             .and_then(|block| block.remove(missing))
             .ok_or("no such field")?;
         let whole = json!({"content": [block], "stop_reason": "tool_use"});
-        let answer = translate_response(&serde_json::to_vec(&whole)?, 7);
+        let answer = translate_response(whole, 7);
         assert!(
             matches!(answer, Err(GatewayError::Upstream(_))),
             "{missing}"
@@ -350,7 +350,7 @@ fn stop_reasons_and_usage_map_to_openai() -> TestResult {
         ("something_new", "length"),
     ] {
         let answer = translate_response(
-            &serde_json::to_vec(&json!({
+            json!({
                 "id": "msg_1", "model": HAIKU, "stop_reason": reason,
                 "content": [
                     {"type": "thinking", "thinking": "hm", "signature": "s"},
@@ -360,7 +360,7 @@ fn stop_reasons_and_usage_map_to_openai() -> TestResult {
                     "input_tokens": 10, "cache_read_input_tokens": 200,
                     "cache_creation_input_tokens": 30, "output_tokens": 5
                 }
-            }))?,
+            }),
             7,
         )?;
         let choice = &answer["choices"][0];

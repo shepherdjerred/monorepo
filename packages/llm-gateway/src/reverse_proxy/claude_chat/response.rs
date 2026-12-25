@@ -1,23 +1,27 @@
 use crate::types::GatewayError;
 use serde_json::{Map, Value, json};
 
-/// Far above what a model can write in one answer.
-pub(in crate::reverse_proxy) const MAX_RESPONSE_BYTES: usize = 32 * 1024 * 1024;
-
 /// Translate a whole Messages response into a chat completion.
 pub(in crate::reverse_proxy) fn translate_response(
-    body: &[u8],
+    mut message: Value,
     created: i64,
 ) -> Result<Value, GatewayError> {
     let unreadable = || GatewayError::Upstream("Claude sent an unreadable response".to_owned());
-    let message: Value = serde_json::from_slice(body).map_err(|_| unreadable())?;
-    let blocks = message["content"].as_array().ok_or_else(unreadable)?;
+    let content = message.get_mut("content").map(Value::take);
+    let Some(Value::Array(blocks)) = content else {
+        return Err(unreadable());
+    };
     let mut text = String::new();
     let mut calls = Vec::new();
-    for block in blocks {
+    // A long answer is moved and not copied.
+    for mut block in blocks {
         match block["type"].as_str() {
-            Some("text") => text.push_str(block["text"].as_str().ok_or_else(unreadable)?),
-            Some("tool_use") if is_callable(block) && block["input"].is_object() => {
+            Some("text") => match block.get_mut("text").map(Value::take) {
+                Some(Value::String(first)) if text.is_empty() => text = first,
+                Some(Value::String(next)) => text.push_str(&next),
+                _ => return Err(unreadable()),
+            },
+            Some("tool_use") if is_callable(&block) && block["input"].is_object() => {
                 calls.push(json!({
                     "id": block["id"],
                     "type": "function",
@@ -36,7 +40,7 @@ pub(in crate::reverse_proxy) fn translate_response(
         if text.is_empty() && !calls.is_empty() {
             Value::Null
         } else {
-            json!(text)
+            Value::String(text)
         },
     );
     answer.insert(
@@ -101,11 +105,10 @@ pub(super) fn usage(from: &Value) -> Value {
     })
 }
 
-/// Translate an error body. `body` may be anything, since a proxy in between can answer too.
-pub(in crate::reverse_proxy) fn translate_error(body: &[u8], status: u16) -> Value {
-    let parsed: Value = serde_json::from_slice(body).unwrap_or_default();
+/// Translate an error. `body` may be anything, since a proxy in between can answer too.
+pub(in crate::reverse_proxy) fn translate_error(body: &Value, status: u16) -> Value {
     error_body(
-        &parsed["error"],
+        &body["error"],
         &format!("Claude answered with status {status}"),
     )
 }

@@ -192,6 +192,11 @@ impl InboundBody {
         self.json.as_ref()
     }
 
+    /// Put `json` in place of the parsed request, which this returns. The text stays.
+    pub(super) fn replace_json(&mut self, json: Value) -> Option<Value> {
+        self.json.replace(json)
+    }
+
     /// Its share of the memory for parsed requests.
     pub(super) fn held_bytes(&self) -> usize {
         self.memory

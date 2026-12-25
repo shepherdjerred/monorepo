@@ -8,15 +8,37 @@ use futures_util::Stream;
 use serde_json::{Value, json};
 use std::io::Read;
 use std::pin::Pin;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::task::{Context, Poll};
 use tokio::sync::oneshot;
 
 /// Largest response body archived. Accounting reads the whole stream regardless.
-pub(super) const MAX_TEE_BYTES: usize = 2 * 1024 * 1024;
+const MAX_TEE_BYTES: usize = 2 * 1024 * 1024;
 const MAX_ARCHIVED_EVENTS: usize = 256;
 /// Most structure archived. A real response has a tenth of it.
 const MAX_ARCHIVED_STRUCTURE_BYTES: usize = 8 * 1024 * 1024;
 const MAX_DECOMPRESSED_BYTES: usize = 8 * 1024 * 1024;
+
+/// How much of a response is archived, which can change while the response arrives.
+#[derive(Clone)]
+pub(super) struct ArchiveLimit(Arc<AtomicUsize>);
+
+impl Default for ArchiveLimit {
+    fn default() -> Self {
+        Self(Arc::new(AtomicUsize::new(MAX_TEE_BYTES)))
+    }
+}
+
+impl ArchiveLimit {
+    pub(super) fn lower_to(&self, bytes: usize) {
+        self.0.fetch_min(bytes, Ordering::Relaxed);
+    }
+
+    fn bytes(&self) -> usize {
+        self.0.load(Ordering::Relaxed)
+    }
+}
 
 #[derive(Default)]
 pub(super) struct TeeCapture {
@@ -42,18 +64,18 @@ pub(super) struct TeeStream<S> {
     observer: ResponseObserver,
     buf: Vec<u8>,
     truncated: bool,
-    max_bytes: usize,
+    limit: ArchiveLimit,
     expired: Pin<Box<dyn Future<Output = ()> + Send>>,
     tx: Option<oneshot::Sender<TeeCapture>>,
 }
 
 impl<S> TeeStream<S> {
-    /// Keep up to `max_bytes` for the archive. The stream breaks off once `expired` is over.
+    /// Keep up to `limit` for the archive. The stream breaks off once `expired` is over.
     pub(super) fn new(
         inner: S,
         observer: ResponseObserver,
         tx: oneshot::Sender<TeeCapture>,
-        max_bytes: usize,
+        limit: ArchiveLimit,
         expired: impl Future<Output = ()> + Send + 'static,
     ) -> Self {
         Self {
@@ -61,7 +83,7 @@ impl<S> TeeStream<S> {
             observer,
             buf: Vec::new(),
             truncated: false,
-            max_bytes,
+            limit,
             expired: Box::pin(expired),
             tx: Some(tx),
         }
@@ -100,8 +122,13 @@ where
             Poll::Pending => Poll::Pending,
             Poll::Ready(Some(Ok(chunk))) => {
                 self.observer.observe(&chunk);
-                if self.buf.len() < self.max_bytes {
-                    let remaining = self.max_bytes - self.buf.len();
+                let limit = self.limit.bytes();
+                if self.buf.len() > limit {
+                    self.buf.truncate(limit);
+                    self.buf.shrink_to_fit();
+                }
+                if self.buf.len() < limit {
+                    let remaining = limit - self.buf.len();
                     let take_len = chunk.len().min(remaining);
                     self.buf.extend_from_slice(&chunk[..take_len]);
                     if take_len < chunk.len() {

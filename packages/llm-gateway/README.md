@@ -123,6 +123,19 @@ parsed form. That is half of the memory for parsed requests, so the other half s
 free for requests whose caller waits. One that finds no room ends at once and is
 recorded as `unknown`.
 
+### Whole answers from Claude
+
+A chat completion that is not a stream is held in memory to be translated, whether or not
+its caller still waits. It can have 4 MiB. A longer one is charged, and its caller gets a
+`502` that says so and tells clients not to repeat the request. Answers up to 64 KiB share
+8 MiB and longer ones another 16 MiB, so 64 short and two long ones can arrive at the same
+time. The others wait while their requests stay open, but none is refused. Only the answers
+are limited, not how many requests Claude works on.
+
+So that nobody waits for long, a caller has 60 seconds to read its answer, and Claude may
+pause for 60 seconds once one has begun. After that the answer breaks off and its room is free. It
+stays charged as far as its usage is known.
+
 ## Routing
 
 ### `/v1`: any provider
