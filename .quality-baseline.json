@@ -1552,6 +1552,9 @@
       "ignore oxlint.config.ts": "legacy: unreviewed",
       "off no-console @ *": "legacy: unreviewed"
     },
+    "packages/temporal/oxlint.config.ts": {
+      "off no-restricted-imports @ src/lib/worker-environment/guard.ts": "the worker start check must read /proc without an await, and Bun.file() has no synchronous read"
+    },
     "packages/test-engine/oxlint.config.ts": {
       "ignore coverage/**": "legacy: unreviewed",
       "ignore dist/**": "legacy: unreviewed",
