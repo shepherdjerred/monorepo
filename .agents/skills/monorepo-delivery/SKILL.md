@@ -16,22 +16,19 @@ register submitted stacks with GitHub's native stack feature itself).
 
 1. Inspect the current branch, worktree, and complete base diff. Preserve
    unrelated edits.
-2. Run focused package tasks with Turbo while iterating, then for the whole
-   diff: `bunx turbo run build typecheck test lint --filter='...[origin/main...HEAD]'`.
-   Skip the one-by-one root ratchets: `toolkit git-spice ... submit` runs
+2. Typecheck and lint the packages you changed, and run only the test files that
+   directly cover the change, if any. Root `AGENTS.md` ("Development and
+   verification") holds the rule and the few reasons to run more.
+   When a large suite is justified, run that one alone:
+   - package: `bunx turbo run test --filter=<package>`
+   - extended: `bun run verify:extended -- --filter=<package>`
+   - browser: `bunx turbo run test:e2e --filter=<package>` (or `test:browser`)
+   - The Storm on Paper: `bun run --cwd packages/the-storm test:smoke`
+3. Do not run the root gates yourself: `toolkit git-spice ... submit` runs
    `bun run gates` (cheap gates and changed packages' lint, merged with
-   `origin/main`) and pushes nothing if it fails. It has no bypass, and omits
-   `knip`: `bunx turbo run knip --filter=//` after changing exports or deps.
-3. Extended tier (never on PRs): commit, run
-   `bun run verify:extended -- --filter='...[origin/main...HEAD]'`, amend its
-   `Extended-Verified:` line in (`--amend --no-edit --trailer`) or add
-   `Extended-Waived: <why>`. A restack keeps it unless a task's inputs changed.
-   PRs skip the Playwright lane (unless `ci/ci-playwright/**` changes): run
-   `bun run e2e:affected` for touched browser suites (commit first; `-- --base
-   <ref>`/`-- --all`; needs `bunx playwright install`; add `-- --linux` for
-   `sjer.red` snapshots). Scout-surface PRs run `scout-design-audit-<surface>`
-   in check mode; the full Scout matrix and Paper smoke run nightly (for The
-   Storm, run `bun run --cwd packages/the-storm test:smoke`).
+   `origin/main`) and pushes nothing if it fails. Let any other submit on the
+   machine finish first. It has no bypass, and omits `knip`:
+   `bunx turbo run knip --filter=//` after changing exports or deps.
 4. Capture `Demo` material (`before` from `main` first when a prior state
    exists; see `references/demo-evidence.md`; mechanical chores write
    `None — <reason>`). Link the Hub Experiment URL in `## Why`/`## Demo` when
@@ -68,8 +65,8 @@ Train on `merge-train/*`. Base PR metadata on the whole branch, not one commit.
 Marking ready triggers pre-queue gates (`ci/code-review` + `ci/merge-conflict`);
 each push restarts review/conflict checks and evicts an in-flight queue entry.
 
-- Stay in draft until the checks in "Work locally" pass. Mark ready once, and
-  batch review fixes into a single push.
+- Mark ready once, when the change and its PR body are complete, and batch
+  review fixes into a single push.
 - Do **not** rebase just because `main` advanced while queued — Hub's Merge
   Train rebases and assembles onto current `main` automatically. Rebase only
   if evicted with a merge conflict or CI failure.
@@ -119,8 +116,8 @@ each push restarts review/conflict checks and evicts an in-flight queue entry.
   and raw GitHub API commands. Do not infer CI status from GitHub Actions.
 - Verify the exact PR head; a prior build or green sibling branch is no evidence.
 - Source, CI, artifact publication, ArgoCD deployment, and live behavior are
-  separate claims; report each independently. Name the extended-tier run
-  (command and result) or state no affected workspace has extended steps.
+  separate claims; report each independently. Name any large
+  suite you ran, with its reason and result.
 - Before pushing a review fix, resolve or dismiss its thread with an audited
   reason. Never weaken a real gate, skip a test, or suppress an error.
 
