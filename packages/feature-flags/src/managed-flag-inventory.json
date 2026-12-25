@@ -3800,6 +3800,18 @@
       "thresholdRollouts": []
     },
     {
+      "key": "storm-stats-staff-retention-mode",
+      "owner": "storm",
+      "namespace": "storm",
+      "source": "storm-stats",
+      "purpose": "Choose whether the daily 30-day limit on Storm Stats safety records is off, only counts expired records (report), or removes them (delete).",
+      "type": "variant",
+      "default": "report",
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
       "key": "the-storm-stats-export-enabled",
       "owner": "the-storm",
       "namespace": "the-storm",
