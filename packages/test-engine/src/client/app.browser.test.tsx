@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider, createMemoryHistory } from "@tanstack/react-router";
-import { createTRPCClient, httpBatchLink } from "@trpc/client";
+import { createTRPCClient, httpLink } from "@trpc/client";
 import { afterEach, describe, expect, test } from "vitest";
 import { render } from "vitest-browser-react";
 import { z } from "zod";
@@ -30,7 +30,6 @@ import { TRPCProvider } from "./trpc.ts";
 
 const fixedNow = new Date("2026-12-06T20:00:00.000Z");
 
-const BatchInputSchema = z.record(z.string(), z.unknown());
 const WindowInputSchema = z.object({
   windowDays: WindowDaysSchema.default(14),
   trigger: TriggerKindSchema.optional(),
@@ -71,6 +70,13 @@ async function dispatchProcedure(
     case "overview.summary": {
       const parsed = WindowInputSchema.parse(rawInput);
       return repository.getOverviewSummary(parsed.windowDays, parsed.trigger);
+    }
+    case "overview.executions": {
+      const parsed = WindowInputSchema.parse(rawInput);
+      return repository.getOverviewExecutionStats(
+        parsed.windowDays,
+        parsed.trigger,
+      );
     }
     case "overview.matrix":
       return repository.getReadinessMatrix(
@@ -119,6 +125,12 @@ async function renderAppAt(
     readonly repository: TestEngineRepository;
     readonly runIds: readonly string[];
   },
+  /** Answers a procedure instead of the repository when it returns a promise. */
+  intercept?: (
+    procedure: string,
+    input: unknown,
+    signal: AbortSignal | null | undefined,
+  ) => Promise<Response> | undefined,
 ) {
   const { repository, runIds } =
     seeded ?? (await createRichSeededRepository(fixedNow));
@@ -127,9 +139,9 @@ async function renderAppAt(
   });
   const trpcClient = createTRPCClient<AppRouter>({
     links: [
-      httpBatchLink({
+      httpLink({
         url: "http://test-engine.local/trpc",
-        fetch: async (input) => {
+        fetch: async (input, init) => {
           const url = new URL(
             input instanceof Request
               ? input.url
@@ -137,24 +149,17 @@ async function renderAppAt(
                 ? input
                 : input.toString(),
           );
-          const procedures = url.pathname.replace(/^\/trpc\//u, "").split(",");
-          const rawInputParam = url.searchParams.get("input");
-          const parsedInputs =
-            rawInputParam === null
-              ? {}
-              : BatchInputSchema.parse(JSON.parse(rawInputParam));
-          const results = await Promise.all(
-            procedures.map(async (procedure, index) => ({
-              result: {
-                data: await dispatchProcedure(
-                  repository,
-                  procedure,
-                  parsedInputs[String(index)] ?? {},
-                ),
-              },
-            })),
-          );
-          return Response.json(results);
+          const procedure = url.pathname.replace(/^\/trpc\//u, "");
+          const rawInput = url.searchParams.get("input");
+          const parsedInput: unknown =
+            rawInput === null ? {} : JSON.parse(rawInput);
+          const intercepted = intercept?.(procedure, parsedInput, init?.signal);
+          if (intercepted !== undefined) return intercepted;
+          return Response.json({
+            result: {
+              data: await dispatchProcedure(repository, procedure, parsedInput),
+            },
+          });
         },
       }),
     ],
@@ -178,6 +183,87 @@ async function renderAppAt(
 afterEach(async () => {
   delete document.documentElement.dataset["theme"];
   await setViewport();
+});
+
+/** A request that stays open until the page aborts it. */
+function unanswered(signal: AbortSignal | null | undefined): Promise<Response> {
+  return new Promise((_resolve, reject) => {
+    signal?.addEventListener("abort", () => {
+      reject(new DOMException("Aborted", "AbortError"));
+    });
+  });
+}
+
+describe("Overview with slow or failing queries", () => {
+  test("shows each panel as it arrives and says which one failed", async () => {
+    const { screen } = await renderAppAt(
+      "/?window=14",
+      undefined,
+      (procedure, _input, signal) => {
+        if (procedure === "overview.executions") return unanswered(signal);
+        if (procedure !== "flakes.list") return;
+        return Promise.resolve(
+          Response.json(
+            {
+              error: {
+                message: "The database took too long to answer.",
+                code: -32_603,
+                data: { code: "INTERNAL_SERVER_ERROR", httpStatus: 500 },
+              },
+            },
+            { status: 500 },
+          ),
+        );
+      },
+    );
+
+    await expect
+      .element(screen.getByText("Counting executions…"))
+      .toBeVisible();
+    await expect.element(screen.getByText("Main pass rate")).toBeVisible();
+    await expect.element(screen.getByText("#412 ci")).toBeVisible();
+    await expect
+      .element(
+        screen.getByText(
+          "Failed to load flaky tests: The database took too long to answer.",
+        ),
+      )
+      .toBeVisible();
+    await expectNoAxeViolations();
+  });
+
+  test("stops slow requests when the window changes and when the page closes", async () => {
+    const slow = new Set([
+      "overview.executions",
+      "overview.matrix",
+      "flakes.list",
+    ]);
+    const requests: { key: string; signal: AbortSignal | null | undefined }[] =
+      [];
+    const { screen } = await renderAppAt(
+      "/?window=14",
+      undefined,
+      (procedure, input, signal) => {
+        if (!slow.has(procedure)) return;
+        const { windowDays } = WindowInputSchema.parse(input);
+        requests.push({ key: `${procedure}:${String(windowDays)}`, signal });
+        return unanswered(signal);
+      },
+    );
+    const openRequests = () =>
+      requests
+        .filter((request) => request.signal?.aborted === false)
+        .map((request) => request.key)
+        .sort((a, b) => a.localeCompare(b));
+    const slowFor = (days: number) =>
+      [...slow].map((procedure) => `${procedure}:${String(days)}`);
+
+    await expect.poll(openRequests).toEqual(slowFor(14).sort());
+    await screen.getByRole("radio", { name: "7d" }).click();
+    await expect.poll(openRequests).toEqual(slowFor(7).sort());
+    await screen.unmount();
+    await expect.poll(openRequests).toEqual([]);
+  });
 });
 
 /** Pages whose filters are applied by the server, opened on a filter that matches nothing. */

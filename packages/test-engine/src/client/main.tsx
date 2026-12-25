@@ -12,7 +12,7 @@ import {
 } from "@shepherdjerred/bugsink-config/browser";
 import type { AppRouter } from "@shepherdjerred/test-engine/router.ts";
 import { createAppRouter } from "./routes.tsx";
-import { TRPCProvider } from "./trpc.ts";
+import { TRPCProvider, shouldRetryQuery } from "./trpc.ts";
 import "@shepherdjerred/console-ui/styles/index.css";
 import "./styles.css";
 
@@ -25,8 +25,10 @@ initStaticBrowserErrors({
   release: import.meta.env["VITE_RELEASE"],
 });
 
-const queryClient = createConsoleQueryClient();
-const trpcClient = createConsoleTRPCClient<AppRouter>();
+const queryClient = createConsoleQueryClient({
+  queries: { retry: shouldRetryQuery },
+});
+const trpcClient = createConsoleTRPCClient<AppRouter>({ batch: false });
 const router = createAppRouter();
 
 const root = document.querySelector("#root");

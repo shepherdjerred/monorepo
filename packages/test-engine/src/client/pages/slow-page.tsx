@@ -14,7 +14,10 @@ import {
   runnerColumn,
   testCaseColumn,
 } from "@shepherdjerred/test-engine/client/columns.tsx";
-import { useTRPC } from "@shepherdjerred/test-engine/client/trpc.ts";
+import {
+  CANCELLABLE,
+  useTRPC,
+} from "@shepherdjerred/test-engine/client/trpc.ts";
 import {
   WindowTabs,
   TableQueryNotices,
@@ -73,12 +76,15 @@ export function SlowPage(): React.JSX.Element {
   const windowDays: WindowDays = search.window;
 
   const slowest = useQuery(
-    trpc.tests.slowest.queryOptions({
-      windowDays,
-      workspace: search.workspace,
-      runner: search.runner,
-      limit: 100,
-    }),
+    trpc.tests.slowest.queryOptions(
+      {
+        windowDays,
+        workspace: search.workspace,
+        runner: search.runner,
+        limit: 100,
+      },
+      CANCELLABLE,
+    ),
   );
 
   const rows = slowest.data ?? [];

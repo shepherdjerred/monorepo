@@ -14,7 +14,10 @@ import {
   flakyBaseColumns,
   relativeTimeColumn,
 } from "@shepherdjerred/test-engine/client/columns.tsx";
-import { useTRPC } from "@shepherdjerred/test-engine/client/trpc.ts";
+import {
+  CANCELLABLE,
+  useTRPC,
+} from "@shepherdjerred/test-engine/client/trpc.ts";
 import {
   WindowTabs,
   TableQueryNotices,
@@ -49,12 +52,15 @@ export function FlakesPage(): React.JSX.Element {
   const windowDays: WindowDays = search.window;
 
   const flakes = useQuery(
-    trpc.flakes.list.queryOptions({
-      windowDays,
-      workspace: search.workspace,
-      runner: search.runner,
-      limit: 100,
-    }),
+    trpc.flakes.list.queryOptions(
+      {
+        windowDays,
+        workspace: search.workspace,
+        runner: search.runner,
+        limit: 100,
+      },
+      CANCELLABLE,
+    ),
   );
 
   const rows = flakes.data ?? [];

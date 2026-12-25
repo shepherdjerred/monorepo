@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import {
   Button,
@@ -17,7 +16,7 @@ import {
   formatCount,
   type DataTableColumn,
 } from "@shepherdjerred/console-ui";
-import { useTRPC } from "@shepherdjerred/test-engine/client/trpc.ts";
+import { useWorkspaceHealth } from "@shepherdjerred/test-engine/client/trpc.ts";
 import {
   EVAL_CADENCE_LABELS,
   TEST_CLASS_LABELS,
@@ -264,7 +263,6 @@ function WorkspaceInspectorSheet({
 }
 
 export function WorkspacesPage(): React.JSX.Element {
-  const trpc = useTRPC();
   const navigate = useNavigate();
   const search = useSearch({ from: "/workspaces" });
   const windowDays: WindowDays = search.window;
@@ -273,7 +271,7 @@ export function WorkspacesPage(): React.JSX.Element {
     string | null
   >(null);
 
-  const query = useQuery(trpc.overview.workspaces.queryOptions({ windowDays }));
+  const query = useWorkspaceHealth(windowDays);
   const allRows = query.data ?? [];
   const filteredRows = allRows.filter((row) =>
     matchesClassFilter(row, classFilter),

@@ -123,10 +123,12 @@ describe("test-engine HTTP server", () => {
     const overview = await trpcGet(
       "overview.summary",
       { windowDays: 14 },
-      z.object({ totalRuns: z.number(), flakyTestCount: z.number() }),
+      z.object({ totalRuns: z.number() }),
     );
-    expect(overview.totalRuns).toBe(3);
-    expect(overview.flakyTestCount).toBe(1);
+    expect(overview).toEqual({ totalRuns: 3 });
+    expect(await trpcGet("overview.executions", {}, z.unknown())).toMatchObject(
+      { flakyTestCount: 1 },
+    );
 
     const flakes = await trpcGet(
       "flakes.list",

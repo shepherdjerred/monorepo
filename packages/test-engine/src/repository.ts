@@ -24,6 +24,7 @@ import type {
   WorkspaceCoverageRow,
   WorkspaceHealthRow,
 } from "./shared/ingest-schema.ts";
+import type { OverviewExecutionStats } from "./shared/execution-stats.ts";
 
 export type ListTestsParams = {
   readonly windowDays: WindowDays;
@@ -49,6 +50,10 @@ export type ListEvalRunsParams = {
   readonly limit?: number | undefined;
 };
 
+/**
+ * The reads that scan stored executions take a `signal`; the store stops
+ * working on one once every caller that asked for it has aborted.
+ */
 export type TestEngineRepository = {
   ingestRun: (payload: IngestRunPayload) => Promise<IngestRunResult>;
   ingestEval: (payload: IngestEvalPayload) => Promise<IngestEvalResult>;
@@ -56,10 +61,27 @@ export type TestEngineRepository = {
     windowDays: WindowDays,
     trigger?: TriggerKind,
   ) => Promise<OverviewSummary>;
-  getReadinessMatrix: (windowDays: WindowDays) => Promise<ReadinessMatrixRow[]>;
-  getWorkspaceHealth: (windowDays: WindowDays) => Promise<WorkspaceHealthRow[]>;
-  listFlakyTests: (params: ListTestsParams) => Promise<FlakyTestRow[]>;
-  listSlowestTests: (params: ListTestsParams) => Promise<SlowestTestRow[]>;
+  getOverviewExecutionStats: (
+    windowDays: WindowDays,
+    trigger?: TriggerKind,
+    signal?: AbortSignal,
+  ) => Promise<OverviewExecutionStats>;
+  getReadinessMatrix: (
+    windowDays: WindowDays,
+    signal?: AbortSignal,
+  ) => Promise<ReadinessMatrixRow[]>;
+  getWorkspaceHealth: (
+    windowDays: WindowDays,
+    signal?: AbortSignal,
+  ) => Promise<WorkspaceHealthRow[]>;
+  listFlakyTests: (
+    params: ListTestsParams,
+    signal?: AbortSignal,
+  ) => Promise<FlakyTestRow[]>;
+  listSlowestTests: (
+    params: ListTestsParams,
+    signal?: AbortSignal,
+  ) => Promise<SlowestTestRow[]>;
   getCoverageTrends: (
     windowDays: WindowDays,
     scope?: CoverageScope,
@@ -301,12 +323,7 @@ export function computeSlowestRows(
   return rows.slice(0, limit);
 }
 
-export type OverviewExecutionStats = {
-  readonly totalExecutions: number;
-  readonly flakyTestCount: number;
-};
-
-type OverviewSummaryBase = {
+type OverviewSummaryInput = {
   readonly windowDays: WindowDays;
   readonly runs: readonly {
     readonly workflow: string;
@@ -320,10 +337,8 @@ type OverviewSummaryBase = {
   readonly workspaces: readonly string[];
 };
 
-export function buildOverviewSummaryFromStats(
-  input: OverviewSummaryBase & {
-    readonly executionStats: OverviewExecutionStats;
-  },
+export function buildOverviewSummary(
+  input: OverviewSummaryInput,
 ): OverviewSummary {
   const totalRuns = input.runs.length;
   const { passedRuns, failedRuns, flakyRuns, durationSum } =
@@ -382,8 +397,6 @@ export function buildOverviewSummaryFromStats(
     nightlyWorkflowCount: nightlyWorkflows.length,
     nightlyPassedCount,
     nightlyWorkflows,
-    totalExecutions: input.executionStats.totalExecutions,
-    flakyTestCount: input.executionStats.flakyTestCount,
     avgRunDurationMs:
       totalRuns === 0 ? null : Math.round(durationSum / totalRuns),
     latestLineCoveragePct: unitScope?.latestLinePct ?? null,
@@ -393,28 +406,4 @@ export function buildOverviewSummaryFromStats(
     evalSuitesStale,
     workspaces: input.workspaces,
   };
-}
-
-export function buildOverviewSummary(
-  input: OverviewSummaryBase & {
-    readonly executions: readonly {
-      readonly testCaseId: string;
-      readonly status: string;
-      readonly retries: number;
-    }[];
-  },
-): OverviewSummary {
-  const flakyCaseIds = new Set<string>();
-  for (const exec of input.executions) {
-    if (isFlakyExecution(exec.status, exec.retries)) {
-      flakyCaseIds.add(exec.testCaseId);
-    }
-  }
-  return buildOverviewSummaryFromStats({
-    ...input,
-    executionStats: {
-      totalExecutions: input.executions.length,
-      flakyTestCount: flakyCaseIds.size,
-    },
-  });
 }

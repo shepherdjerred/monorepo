@@ -64,8 +64,10 @@ describe("InMemoryTestEngineRepository", () => {
     expect(summary.passedRuns).toBe(2);
     expect(summary.failedRuns).toBe(1);
     expect(summary.runPassRate).toBe(66.7);
-    expect(summary.flakyTestCount).toBe(1);
     expect(summary.latestLineCoveragePct).toBe(83.9);
+    expect(await repository.getOverviewExecutionStats(14)).toMatchObject({
+      flakyTestCount: 1,
+    });
 
     const flakes = await repository.listFlakyTests({ windowDays: 14 });
     expect(flakes).toHaveLength(1);

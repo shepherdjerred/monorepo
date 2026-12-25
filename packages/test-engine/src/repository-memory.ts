@@ -19,8 +19,8 @@ import {
   createMemoryStore,
   ingestEvalIntoStore,
   ingestRunIntoStore,
-  type StoredCoverageRun,
-  type StoredRun,
+  summarizeStoredExecutions,
+  type CoverageOfRun,
 } from "./repository-memory-store.ts";
 import { summarizeRunRow } from "./repository-runs.ts";
 import {
@@ -59,6 +59,7 @@ import type {
   WorkspaceCoverageRow,
   WorkspaceHealthRow,
 } from "./shared/ingest-schema.ts";
+import type { OverviewExecutionStats } from "./shared/execution-stats.ts";
 
 export class InMemoryTestEngineRepository implements TestEngineRepository {
   private readonly store = createMemoryStore();
@@ -71,12 +72,9 @@ export class InMemoryTestEngineRepository implements TestEngineRepository {
   private collectCoverageInWindow(
     windowDays: WindowDays,
     scope?: CoverageScope,
-  ): { readonly cov: StoredCoverageRun; readonly run: StoredRun }[] {
+  ): CoverageOfRun[] {
     const cutoff = windowCutoff(windowDays, this.now()).getTime();
-    const pairs: {
-      readonly cov: StoredCoverageRun;
-      readonly run: StoredRun;
-    }[] = [];
+    const pairs: CoverageOfRun[] = [];
     for (const cov of this.store.coverageByRunId.values()) {
       if (scope !== undefined && cov.scope !== scope) {
         continue;
@@ -184,12 +182,6 @@ export class InMemoryTestEngineRepository implements TestEngineRepository {
         run.startedAt.getTime() >= cutoff &&
         (trigger === undefined || run.trigger === trigger),
     );
-    const allowedRunIds = new Set(runs.map((run) => run.id));
-    const executions = this.store.executions.filter(
-      (exec) =>
-        exec.createdAt.getTime() >= cutoff &&
-        (trigger === undefined || allowedRunIds.has(exec.runId)),
-    );
     const coverageEntries = this.collectCoverageInWindow(windowDays).map(
       ({ cov, run }) => ({
         scope: cov.scope,
@@ -213,12 +205,20 @@ export class InMemoryTestEngineRepository implements TestEngineRepository {
       buildOverviewSummary({
         windowDays,
         runs,
-        executions,
         coverageByScope,
         evalSuites,
         workspaces,
       }),
     );
+  }
+
+  getOverviewExecutionStats(
+    windowDays: WindowDays,
+    trigger?: TriggerKind,
+  ): Promise<OverviewExecutionStats> {
+    const cutoff = windowCutoff(windowDays, this.now());
+    const stats = summarizeStoredExecutions(this.store, cutoff, trigger);
+    return Promise.resolve(stats);
   }
 
   getReadinessMatrix(windowDays: WindowDays): Promise<ReadinessMatrixRow[]> {
