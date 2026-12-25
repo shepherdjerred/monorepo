@@ -2680,6 +2680,9 @@ guessing. File inspection replaces advertised resolution and audio with
 measured values. Missing catalog runtime or original-language evidence remains
 unknown; no default English track or guessed runtime is introduced.
 
+A colon is accepted in a release's title ("Avengers: Endgame 2019 …"), as Radarr
+and Sonarr do, and nowhere else in its name.
+
 A TV release name may carry the episode's title, the year, `COMPLETE` on a
 season pack and an index site's trailing tag. Those are set aside; a language, an
 extra subtitle track or another cut in the same place still protects. The names
