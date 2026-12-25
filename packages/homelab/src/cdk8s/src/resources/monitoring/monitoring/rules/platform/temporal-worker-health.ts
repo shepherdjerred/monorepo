@@ -185,25 +185,52 @@ export const TEMPORAL_DOMAIN_QUEUES: readonly TemporalDomainQueueDefinition[] =
     },
   ];
 
+/**
+ * Above the hosts a busy release day keeps, and far below the 27-29 per
+ * namespace that pushed torvalds into memory eviction in December 2026.
+ */
+export const RETAINED_WORKFLOW_WORKER_HOST_LIMIT = 10;
+
+/** Drained hosts retire within minutes, so a lasting pile means retirement is stuck. */
+function buildRetainedWorkflowWorkerCountRule(): PrometheusRule {
+  return {
+    alert: "TemporalRetainedWorkflowWorkersAccumulating",
+    annotations: {
+      summary: "Too many retained workflow workers are running",
+      description: escapePrometheusTemplate(
+        "Namespace {{ $labels.namespace }} has kept {{ $value }} retained workflow worker hosts running for 2 hours. Each holds up to 1 GiB on the production node, and a pile of them has caused evictions. Check for failed, waiting or canceled retire-host deployments with toolkit deploy workers list.",
+      ),
+    },
+    expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
+      `sum by (namespace) (kube_deployment_spec_replicas{namespace=~"temporal|scout-beta|scout-prod",deployment=~".*delivery-wf-retained-[a-f0-9]{12}"}) > ${String(RETAINED_WORKFLOW_WORKER_HOST_LIMIT)}`,
+    ),
+    for: "2h",
+    labels: { severity: "warning" },
+  };
+}
+
 /** Native desired replicas reflect the frozen pool, including deliberate retirement to zero. */
 export function buildRetainedWorkflowWorkerHealthRules(): PrometheusRule[] {
-  return ["temporal", "scout-beta", "scout-prod"].map((namespace) => {
-    const selector = `namespace="${namespace}",deployment=~".*delivery-wf-retained-[a-f0-9]{12}"`;
-    return {
-      alert: "TemporalRetainedWorkflowWorkerUnavailable",
-      annotations: {
-        summary: "Retained workflow worker has no running pods",
-        description: escapePrometheusTemplate(
-          "Retained workflow worker deployment {{ $labels.deployment }} in {{ $labels.namespace }} wants replicas but has none available, stalling workflows pinned to that build. Check pod events and image pull status in {{ $labels.namespace }} to restore that exact retained build.",
+  const unavailable = ["temporal", "scout-beta", "scout-prod"].map(
+    (namespace) => {
+      const selector = `namespace="${namespace}",deployment=~".*delivery-wf-retained-[a-f0-9]{12}"`;
+      return {
+        alert: "TemporalRetainedWorkflowWorkerUnavailable",
+        annotations: {
+          summary: "Retained workflow worker has no running pods",
+          description: escapePrometheusTemplate(
+            "Retained workflow worker deployment {{ $labels.deployment }} in {{ $labels.namespace }} wants replicas but has none available, stalling workflows pinned to that build. Check pod events and image pull status in {{ $labels.namespace }} to restore that exact retained build.",
+          ),
+        },
+        expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
+          `(kube_deployment_spec_replicas{${selector}} > 0) unless on(namespace, deployment) (kube_deployment_status_replicas_available{${selector}} > 0)`,
         ),
-      },
-      expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
-        `(kube_deployment_spec_replicas{${selector}} > 0) unless on(namespace, deployment) (kube_deployment_status_replicas_available{${selector}} > 0)`,
-      ),
-      for: "5m",
-      labels: { severity: "warning", worker_namespace: namespace },
-    };
-  });
+        for: "5m",
+        labels: { severity: "warning", worker_namespace: namespace },
+      };
+    },
+  );
+  return [...unavailable, buildRetainedWorkflowWorkerCountRule()];
 }
 
 export function buildTemporalDomainWorkerHealthRules(): PrometheusRule[] {

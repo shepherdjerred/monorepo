@@ -93,6 +93,23 @@ export function getProductionResourceMonitoringRuleGroups(): PrometheusRuleSpecG
           labels: { severity: "critical" },
         },
         {
+          // The sustained-temperature alerts never see this: bursts reach the
+          // 100°C limit and cool again within seconds. Hourly events over 7
+          // days (2026-12-25) were p50 251, p90 1,902, p99 4,600.
+          alert: "ProductionNodeCpuThermalThrottling",
+          annotations: {
+            summary: "Production node CPU keeps hitting its thermal limit",
+            description: escapePrometheusTemplate(
+              "The CPU package on {{ $labels.node }} throttled itself {{ $value | humanize }} times in the last hour because it reached its temperature limit. Check the cooler pump, fans and dust, and confirm the cpu-power-cap DaemonSet still applies its power limits.",
+            ),
+          },
+          expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
+            `max by (node) (increase(node_cpu_package_throttles_total{node="${PROD_NODE_HOSTNAME}"}[1h])) > 2000`,
+          ),
+          for: "30m",
+          labels: { severity: "warning" },
+        },
+        {
           alert: "ProductionNodeIoStallHigh",
           annotations: {
             summary: "Production node I/O PSI full stall exceeds 25 percent",

@@ -160,7 +160,7 @@ const AUDITED_PERSISTENT_RESERVATIONS = new Map<string, ContainerResources>([
   [
     "temporal-temporal-workflows-candidate/temporal-workflows-candidate",
     {
-      requests: { cpu: "250m", memory: "512Mi" },
+      requests: { cpu: "250m", memory: "1024Mi" },
       limits: { cpu: "1000m", memory: "2048Mi" },
     },
   ],

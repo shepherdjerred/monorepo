@@ -319,7 +319,7 @@ describe("Delivery fixed worker host rendering", () => {
                   {
                     image: `docker.io/shepherdjerred/${repository}@sha256:${buildId.slice(0, 1).repeat(64)}`,
                     resources: {
-                      requests: { memory: central ? "512Mi" : "256Mi" },
+                      requests: { memory: central ? "1024Mi" : "384Mi" },
                       limits: { memory: central ? "2048Mi" : "1024Mi" },
                     },
                   },

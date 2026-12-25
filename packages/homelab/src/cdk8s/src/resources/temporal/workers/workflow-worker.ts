@@ -23,8 +23,9 @@ function createWorkflowWorker(
     cpuLimit: Cpu.millis(1000),
     // Delivery clones this candidate host into every retained
     // `delivery-wf-retained-*` host, most of which idle once drained. Their
-    // measured p95 working set (7d, 2026-10-31) is 420-580Mi.
-    memoryRequest: Size.mebibytes(512),
+    // measured working set (7d, 2026-12-25) is p50 776Mi and p95 993Mi. An
+    // understated request let 29 of them overfill torvalds that week.
+    memoryRequest: Size.mebibytes(1024),
     memoryLimit: Size.gibibytes(2),
     automountServiceAccountToken: false,
     // Unlike application secrets, Flags evaluation reachability is not a

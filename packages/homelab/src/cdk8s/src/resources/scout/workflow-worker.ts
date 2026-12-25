@@ -112,7 +112,8 @@ export function createScoutWorkflowWorker(
       },
       resources: {
         cpu: { request: Cpu.millis(100), limit: Cpu.millis(500) },
-        memory: { request: Size.mebibytes(256), limit: Size.gibibytes(1) },
+        // Measured working set (7d, 2026-12-25): p95 361Mi.
+        memory: { request: Size.mebibytes(384), limit: Size.gibibytes(1) },
       },
       envVariables: {
         ENVIRONMENT: EnvValue.fromValue(stage),

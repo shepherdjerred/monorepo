@@ -1,6 +1,18 @@
 import { expect, test } from "vitest";
 import { getTemporalRuleGroups } from "./temporal.ts";
 import { runPromtoolFixture } from "./promtool-fixture.ts";
+import { RETAINED_WORKFLOW_WORKER_HOST_LIMIT } from "./temporal-worker-health.ts";
+
+function retainedHostSeries(
+  namespace: string,
+  count: number,
+  replicas: number,
+) {
+  return Array.from({ length: count }, (_, index) => ({
+    series: `kube_deployment_spec_replicas{namespace="${namespace}",deployment="${namespace}-delivery-wf-retained-${index.toString(16).padStart(12, "0")}"}`,
+    values: String(replicas),
+  }));
+}
 
 test.each(["temporal", "scout-beta", "scout-prod"])(
   "%s retained health follows native desired replicas without Git build slots",
@@ -61,3 +73,50 @@ test.each(["temporal", "scout-beta", "scout-prod"])(
     expect(rule.labels?.["severity"]).toBe("warning");
   },
 );
+
+test("retained-host count alert fires per namespace only above the limit", async () => {
+  const rule = getTemporalRuleGroups()
+    .flatMap((group) => group.rules ?? [])
+    .find(
+      (entry) => entry.alert === "TemporalRetainedWorkflowWorkersAccumulating",
+    );
+  if (rule === undefined) throw new Error("Missing retained-host count alert");
+  await runPromtoolFixture({
+    evaluation_interval: "1m",
+    tests: [
+      {
+        interval: "1m",
+        input_series: [
+          ...retainedHostSeries(
+            "temporal",
+            RETAINED_WORKFLOW_WORKER_HOST_LIMIT + 1,
+            1,
+          ),
+          ...retainedHostSeries(
+            "scout-prod",
+            RETAINED_WORKFLOW_WORKER_HOST_LIMIT,
+            1,
+          ),
+          ...retainedHostSeries(
+            "scout-beta",
+            RETAINED_WORKFLOW_WORKER_HOST_LIMIT + 5,
+            0,
+          ),
+        ],
+        promql_expr_test: [
+          {
+            expr: rule.expr.value,
+            eval_time: "0m",
+            exp_samples: [
+              {
+                labels: '{namespace="temporal"}',
+                value: RETAINED_WORKFLOW_WORKER_HOST_LIMIT + 1,
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  });
+  expect(rule.for).toBe("2h");
+});
