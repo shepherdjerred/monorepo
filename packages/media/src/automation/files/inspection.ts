@@ -50,6 +50,7 @@ import { libraryFileInvocation } from "#automation/acquisition-management/files.
 import { seriesPackMeasurementV1 } from "./series-pack/measurement.ts";
 import {
   inspectionIdentity,
+  requestedFiles,
   assertInspectionCoordinator,
   assertInspectionCandidateCount,
   assertInspectionPlanPresent,
@@ -221,12 +222,10 @@ export async function prepareInspectionPlan(
       where: { id: { in: attempt.mediaIds } },
       include: { parent: { include: { parent: true } } },
     });
-    const candidates = observation.files.filter(
-      (file) =>
-        /\.(?:mkv|mp4|m4v|avi)$/iu.test(file.name) &&
-        !/(?:^|[/._ -])(?:sample|extras|featurettes|trailer)(?:[/._ -]|$)/iu.test(
-          file.name,
-        ),
+    const candidates = await requestedFiles(
+      context.db,
+      attempt.identityEvidence,
+      observation.files,
     );
     assertInspectionCandidateCount(media, candidates.length);
     await assertObservedEdition(context.db, attempt, candidates);
