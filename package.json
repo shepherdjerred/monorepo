@@ -44,7 +44,7 @@
     "golangci-fmt": "bun scripts/tools/golangci-fmt.ts",
     "swift-format": "bun scripts/tools/swift-format/swift-format.ts",
     "gitleaks": "bun --no-install scripts/ci/gitleaks.ts",
-    "jscpd": "bun scripts/tools/jscpd-check.ts",
+    "jscpd": "bun scripts/tools/jscpd/index.ts",
     "quality-ratchet": "bun scripts/tools/quality-ratchet.ts",
     "cap-ratchet": "bun scripts/tools/cap-ratchet.ts",
     "lint-ratchet": "bun scripts/tools/lint-ratchet.ts",

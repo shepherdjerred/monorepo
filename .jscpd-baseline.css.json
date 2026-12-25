@@ -1,0 +1,204 @@
+{
+  "pairs": {
+    "packages/alert-dashboard/src/client/ops/investigate/investigate.css|packages/alert-dashboard/src/modules/agents/agents.css": {
+      "clones": 1,
+      "tokens": 78
+    },
+    "packages/alert-dashboard/src/client/ops/investigate/investigate.css|packages/alert-dashboard/src/modules/tracker/tracker.css": {
+      "clones": 1,
+      "tokens": 89
+    },
+    "packages/alert-dashboard/src/modules/agents/agents.css|packages/alert-dashboard/src/modules/agents/agents.css": {
+      "clones": 1,
+      "tokens": 74
+    },
+    "packages/alert-dashboard/src/modules/agents/agents.css|packages/alert-dashboard/src/modules/browser/browsers.css": {
+      "clones": 3,
+      "tokens": 268
+    },
+    "packages/alert-dashboard/src/modules/agents/agents.css|packages/alert-dashboard/src/modules/llm/llm.css": {
+      "clones": 3,
+      "tokens": 240
+    },
+    "packages/alert-dashboard/src/styles/globals.css|packages/alert-dashboard/src/styles/signals.css": {
+      "clones": 1,
+      "tokens": 84
+    },
+    "packages/artifacts/src/client/styles/canvas.css|packages/console-ui/src/styles/components/base.css": {
+      "clones": 1,
+      "tokens": 71
+    },
+    "packages/artifacts/src/client/styles/markdown-blocks.css|packages/artifacts/src/client/styles/markdown.css": {
+      "clones": 1,
+      "tokens": 72
+    },
+    "packages/artifacts/src/client/styles/markdown-blocks.css|packages/artifacts/src/client/styles/state-forms.css": {
+      "clones": 1,
+      "tokens": 79
+    },
+    "packages/artifacts/src/client/styles/viewers.css|packages/console-ui/src/styles/components/field.css": {
+      "clones": 1,
+      "tokens": 70
+    },
+    "packages/artifacts/src/client/styles/viewers.css|packages/console-ui/src/styles/components/picker.css": {
+      "clones": 1,
+      "tokens": 84
+    },
+    "packages/artifacts/src/client/styles/viewers.css|packages/tracker/src/client/styles/controls.css": {
+      "clones": 1,
+      "tokens": 84
+    },
+    "packages/console-ui/src/styles/components/base.css|packages/console-ui/src/styles/components/controls.css": {
+      "clones": 1,
+      "tokens": 72
+    },
+    "packages/console-ui/src/styles/components/base.css|packages/console-ui/src/styles/components/picker.css": {
+      "clones": 1,
+      "tokens": 73
+    },
+    "packages/console-ui/src/styles/components/button.css|packages/console-ui/src/styles/components/picker.css": {
+      "clones": 1,
+      "tokens": 71
+    },
+    "packages/console-ui/src/styles/components/button.css|packages/tracker/src/client/styles/controls.css": {
+      "clones": 1,
+      "tokens": 71
+    },
+    "packages/console-ui/src/styles/components/combobox.css|packages/console-ui/src/styles/components/field.css": {
+      "clones": 1,
+      "tokens": 82
+    },
+    "packages/console-ui/src/styles/components/dialog.css|packages/console-ui/src/styles/components/sheet.css": {
+      "clones": 1,
+      "tokens": 78
+    },
+    "packages/console-ui/src/styles/components/field.css|packages/console-ui/src/styles/components/picker.css": {
+      "clones": 1,
+      "tokens": 72
+    },
+    "packages/console-ui/src/styles/components/field.css|packages/tracker/src/client/styles/controls.css": {
+      "clones": 1,
+      "tokens": 71
+    },
+    "packages/console-ui/src/styles/components/menu.css|packages/console-ui/src/styles/components/popover.css": {
+      "clones": 1,
+      "tokens": 75
+    },
+    "packages/console-ui/src/styles/components/picker.css|packages/tracker/src/client/styles/controls.css": {
+      "clones": 1,
+      "tokens": 73
+    },
+    "packages/console-ui/src/styles/components/rail.css|packages/console-ui/src/styles/components/rail.css": {
+      "clones": 1,
+      "tokens": 92
+    },
+    "packages/console-ui/src/styles/components/rail.css|packages/console-ui/src/styles/components/topbar.css": {
+      "clones": 2,
+      "tokens": 163
+    },
+    "packages/errors/src/client/styles.css|packages/mail/src/client/styles.css": {
+      "clones": 1,
+      "tokens": 189
+    },
+    "packages/media/src/client/calendar/calendar.module.css|packages/media/src/client/library/library.module.css": {
+      "clones": 2,
+      "tokens": 194
+    },
+    "packages/media/src/client/calendar/calendar.module.css|packages/media/src/client/notifications/notifications.module.css": {
+      "clones": 2,
+      "tokens": 156
+    },
+    "packages/media/src/client/history/history.module.css|packages/media/src/client/home/home.module.css": {
+      "clones": 1,
+      "tokens": 87
+    },
+    "packages/media/src/client/history/history.module.css|packages/media/src/client/watched/watched.module.css": {
+      "clones": 2,
+      "tokens": 165
+    },
+    "packages/media/src/client/library/library.module.css|packages/media/src/client/notifications/notifications.module.css": {
+      "clones": 1,
+      "tokens": 74
+    },
+    "packages/media/src/client/manage/downloads.module.css|packages/media/src/client/title/interactive-search.module.css": {
+      "clones": 2,
+      "tokens": 291
+    },
+    "packages/media/src/client/notifications/notifications.module.css|packages/media/src/client/ui/choice.module.css": {
+      "clones": 1,
+      "tokens": 77
+    },
+    "packages/media/src/client/request-sheet/controls.module.css|packages/media/src/client/title/variant-picker.module.css": {
+      "clones": 1,
+      "tokens": 72
+    },
+    "packages/media/src/client/shell/account-menu.module.css|packages/media/src/client/ui/menu.module.css": {
+      "clones": 1,
+      "tokens": 99
+    },
+    "packages/media/src/client/styles/fonts.css|packages/media/src/client/styles/fonts.css": {
+      "clones": 2,
+      "tokens": 236
+    },
+    "packages/media/src/client/ui/date-field.module.css|packages/media/src/client/ui/search-field.module.css": {
+      "clones": 1,
+      "tokens": 94
+    },
+    "packages/merge/src/train-detail.css|packages/merge/src/train-detail.css": {
+      "clones": 1,
+      "tokens": 72
+    },
+    "packages/merge/src/train-detail.css|packages/merge/src/trains.css": {
+      "clones": 1,
+      "tokens": 76
+    },
+    "packages/scout-for-lol/packages/app/src/styles/global.css|packages/scout-for-lol/packages/frontend/src/styles/global.css": {
+      "clones": 2,
+      "tokens": 563
+    },
+    "packages/scout-for-lol/packages/design-system/styles/components.css|packages/scout-for-lol/packages/design-system/styles/components.css": {
+      "clones": 1,
+      "tokens": 82
+    },
+    "packages/scout-for-lol/packages/design-system/styles/friendly-matchup-picker.css|packages/scout-for-lol/packages/design-system/styles/friendly.css": {
+      "clones": 1,
+      "tokens": 84
+    },
+    "packages/stocks-sjer-red/src/styles/global.css|packages/stocks-sjer-red/src/styles/global.css": {
+      "clones": 1,
+      "tokens": 75
+    },
+    "packages/storm-stats/src/client/styles/tokens.css|packages/storm-stats/src/client/styles/tokens.css": {
+      "clones": 1,
+      "tokens": 241
+    },
+    "packages/storm-theme/assets/effects.css|packages/storm-theme/src/styles.css": {
+      "clones": 1,
+      "tokens": 432
+    },
+    "packages/storm-theme/assets/layout.css|packages/storm-theme/src/layout.css": {
+      "clones": 1,
+      "tokens": 131
+    },
+    "packages/storm-theme/src/site.css|packages/storm-theme/src/site.css": {
+      "clones": 1,
+      "tokens": 86
+    },
+    "packages/tasknotes-web/src/ui/styles.css|packages/tasknotes-web/src/ui/styles.css": {
+      "clones": 1,
+      "tokens": 82
+    },
+    "packages/tasknotes-web/src/ui/styles.css|packages/tasknotes-web/src/ui/wave4.css": {
+      "clones": 1,
+      "tokens": 77
+    },
+    "packages/tasknotes-web/src/ui/wave4.css|packages/tasknotes-web/src/ui/wave4.css": {
+      "clones": 2,
+      "tokens": 170
+    },
+    "packages/tracker/src/client/dispatch/dispatch.css|packages/tracker/src/client/dispatch/dispatch.css": {
+      "clones": 1,
+      "tokens": 82
+    }
+  }
+}

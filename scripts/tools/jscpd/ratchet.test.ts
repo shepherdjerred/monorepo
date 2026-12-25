@@ -1,14 +1,14 @@
 import { describe, expect, test } from "vitest";
 import {
   buildBaseline,
-  compareToBaseline,
   countByPair,
   evaluateBaseline,
   pairKey,
   parseReport,
+  planUpdate,
   type Baseline,
   type Clone,
-} from "./jscpd-check.ts";
+} from "./ratchet.ts";
 
 type CloneOverrides = {
   firstRange?: string;
@@ -35,6 +35,12 @@ function baseline(
   pairs: Record<string, { clones: number; tokens: number }>,
 ): Baseline {
   return { pairs };
+}
+
+const FILE = ".jscpd-baseline.java.json";
+
+function compareToBaseline(clones: Clone[], pinned: Baseline): string[] {
+  return evaluateBaseline(clones, pinned, FILE).failures;
 }
 
 describe("pairKey", () => {
@@ -132,7 +138,7 @@ describe("compareToBaseline", () => {
     expect(failures[1]).toContain("c.ts:3-9");
     expect(failures[1]).toContain("d.ts:7-13");
     expect(failures[2]).toContain(
-      "Repository totals: 2 clones (+1 vs baseline 1), 200 tokens (+100 vs baseline 100).",
+      "Language totals: 2 clones (+1 vs baseline 1), 200 tokens (+100 vs baseline 100).",
     );
   });
 
@@ -147,7 +153,7 @@ describe("compareToBaseline", () => {
       "duplication increased for a.ts and b.ts (2 > 1 clones allowed)",
     );
     expect(failures.at(-1)).toContain(
-      "Repository totals: 2 clones (+1 vs baseline 1)",
+      "Language totals: 2 clones (+1 vs baseline 1)",
     );
   });
 
@@ -161,7 +167,7 @@ describe("compareToBaseline", () => {
     expect(failures[0]).toContain("has 1 clone (100 tokens) but 2 allowed");
     expect(failures[0]).toContain("bun run jscpd --update");
     expect(failures[1]).toContain(
-      "Repository totals: 1 clones (-1 vs baseline 2), 100 tokens (-100 vs baseline 200).",
+      "Language totals: 1 clones (-1 vs baseline 2), 100 tokens (-100 vs baseline 200).",
     );
   });
 
@@ -187,18 +193,18 @@ describe("compareToBaseline", () => {
       clone("a.ts", "b.ts", { tokens: 100 }),
     ];
 
-    const evaluation = evaluateBaseline(reattributed, pinned);
+    const evaluation = evaluateBaseline(reattributed, pinned, FILE);
     expect(evaluation.likelyReattribution).toBe(true);
     expect(evaluation.baselineTotals).toEqual({ clones: 3, tokens: 300 });
     expect(evaluation.currentTotals).toEqual({ clones: 3, tokens: 300 });
 
     const text = evaluation.failures.join("\n");
     expect(text).toContain(
-      "Repository totals: 3 clones (+0 vs baseline 3), 300 tokens (+0 vs baseline 300).",
+      "Language totals: 3 clones (+0 vs baseline 3), 300 tokens (+0 vs baseline 300).",
     );
     expect(text).toContain("Likely clone re-attribution");
     expect(text).toContain(
-      "update the drifted pair entries (`clones` and `tokens` together) in .jscpd-baseline.json",
+      "update the drifted pair entries (`clones` and `tokens` together) in .jscpd-baseline.java.json",
     );
     expect(text).not.toContain("bun run jscpd --update");
   });
@@ -215,10 +221,10 @@ describe("compareToBaseline", () => {
       clone("c.ts", "d.ts", { tokens: 150 }),
     ];
 
-    const evaluation = evaluateBaseline(netIncrease, pinned);
+    const evaluation = evaluateBaseline(netIncrease, pinned, FILE);
     expect(evaluation.likelyReattribution).toBe(false);
     expect(evaluation.failures.join("\n")).toContain(
-      "Repository totals: 4 clones (+1 vs baseline 3), 450 tokens (+150 vs baseline 300).",
+      "Language totals: 4 clones (+1 vs baseline 3), 450 tokens (+150 vs baseline 300).",
     );
     expect(evaluation.failures.join("\n")).not.toContain(
       "Likely clone re-attribution",
@@ -286,4 +292,40 @@ describe("duplicated size ratchet", () => {
     expect(failures[0]).toContain("has 70 duplicated tokens but 700 allowed");
     expect(failures[0]).toContain("bun run jscpd --update");
   });
+});
+
+describe("planUpdate", () => {
+  const pinned = baseline({
+    "a.java|b.java": { clones: 2, tokens: 200 },
+    "c.java|d.java": { clones: 1, tokens: 100 },
+  });
+
+  test("tightens a baseline whose clones went away", () => {
+    const plan = planUpdate([clone("a.java", "b.java")], pinned, false);
+
+    expect(plan.refusals).toEqual([]);
+    expect(plan.baseline).toEqual(
+      baseline({ "a.java|b.java": { clones: 1, tokens: 100 } }),
+    );
+  });
+
+  test.each([
+    ["a new pair", [clone("e.java", "f.java")], "new duplication between"],
+    [
+      "a larger clone",
+      [clone("c.java", "d.java", { tokens: 101 })],
+      "duplicated size grew",
+    ],
+    [
+      "one more clone",
+      [clone("c.java", "d.java"), clone("c.java", "d.java")],
+      "duplication increased",
+    ],
+  ])(
+    "refuses %s without the flag, even when others shrank",
+    (_, clones, reason) => {
+      expect(planUpdate(clones, pinned, false).refusals[0]).toContain(reason);
+      expect(planUpdate(clones, pinned, true).refusals).toEqual([]);
+    },
+  );
 });

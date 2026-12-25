@@ -1,0 +1,16 @@
+{
+  "pairs": {
+    "packages/homelab/src/cdk8s/config/bazarr/test_subhd.py|packages/homelab/src/cdk8s/config/bazarr/test_subhd.py": {
+      "clones": 2,
+      "tokens": 157
+    },
+    "packages/the-storm/server/test_livemap.py|packages/the-storm/server/test_livemap.py": {
+      "clones": 1,
+      "tokens": 85
+    },
+    "packages/the-storm/tools/learning/export.py|packages/the-storm/tools/learning/promotion/parity.py": {
+      "clones": 1,
+      "tokens": 75
+    }
+  }
+}

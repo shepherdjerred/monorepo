@@ -1,0 +1,113 @@
+{
+  "paths": ["packages", "scripts", "ci", "typings"],
+  "minTokens": 70,
+  "ignore": [
+    "packages/astro-opengraph-images/examples/**",
+    "packages/console-ui/src/styles/tokens.css",
+    "packages/facet-protocol/generated/**",
+    "packages/scout-for-lol/packages/design-system/styles/generated/**",
+    "packages/tasknotes-macos/Sources/TaskNotesKit/Generated/**",
+    "packages/tasknotes-web/src/ui/generated-tokens.css",
+    "packages/tasknotes-windows/src/TaskNotes.Windows.Host/Generated/**"
+  ],
+  "scans": [
+    {
+      "ignorePattern": ["(?m)^(?:import|package)\\s[^;]*;"],
+      "skipComments": true,
+      "languages": {
+        "java": {
+          "formats": ["java"],
+          "extensions": ["java"]
+        }
+      }
+    },
+    {
+      "ignorePattern": ["(?m)^import\\s[^;(]*;"],
+      "languages": {
+        "astro": {
+          "formats": ["astro"],
+          "extensions": ["astro"]
+        }
+      }
+    },
+    {
+      "ignorePattern": ["(?m)^import\\s[^;(]*;"],
+      "languages": {
+        "javascript": {
+          "formats": ["javascript", "jsx"],
+          "extensions": ["cjs", "js", "jsx", "mjs"]
+        }
+      }
+    },
+    {
+      "ignorePattern": [
+        "(?m)^import \\([^)]*\\)",
+        "(?m)^(?:import|package) .*$",
+        "(?m)^from\\s+\\S+\\s+import\\s+(?:\\([^)]*\\)|[^(\\n]*$)",
+        "(?m)^(?:@\\w+ )+import .*$"
+      ],
+      "languages": {
+        "go": {
+          "formats": ["go"],
+          "extensions": ["go"]
+        },
+        "kotlin": {
+          "formats": ["kotlin"],
+          "extensions": ["kt", "kts"]
+        },
+        "python": {
+          "formats": ["python"],
+          "extensions": ["py", "pyi"]
+        },
+        "swift": {
+          "formats": ["swift"],
+          "extensions": ["swift"]
+        }
+      }
+    },
+    {
+      "ignorePattern": [
+        "(?m)^(?:global )?using (?:static )?(?:\\w+ = )?(?:global::)?[\\w.]+(?:<[\\w.,<>? ]+>)?;",
+        "(?m)^declare\\([^)]*\\);",
+        "(?m)^namespace [\\w\\\\]+;",
+        "(?m)^(?:pub(?:\\([^)]*\\))? )?use [\\w:\\\\{}*,\\s]+;",
+        "(?m)^extern crate [\\w ]+;"
+      ],
+      "languages": {
+        "csharp": {
+          "formats": ["csharp"],
+          "extensions": ["cs"]
+        },
+        "php": {
+          "formats": ["php"],
+          "extensions": ["php"]
+        },
+        "rust": {
+          "formats": ["rust"],
+          "extensions": ["rs"]
+        }
+      }
+    },
+    {
+      "ignorePattern": [],
+      "languages": {
+        "css": {
+          "formats": ["css", "scss"],
+          "extensions": ["css", "scss"]
+        },
+        "lua": {
+          "formats": ["lua"],
+          "extensions": ["lua"]
+        },
+        "powershell": {
+          "formats": ["powershell"],
+          "extensions": ["ps1", "psm1"]
+        },
+        "shell": {
+          "formats": ["bash"],
+          "extensions": ["bash", "sh", "zsh"]
+        }
+      }
+    }
+  ]
+}
