@@ -89,7 +89,8 @@
       "onePassword": {
         "item": "temporal-renovate-enrichment-llm-gateway",
         "field": "LLM_GATEWAY_API_KEY"
-      }
+      },
+      "cutoverBlocker": "Its daily budget waits for a decision."
     },
     {
       "name": "temporal-renovate-proposal",
@@ -401,7 +402,8 @@
       "onePassword": {
         "item": "scout-prod-text-llm-gateway",
         "field": "LLM_GATEWAY_API_KEY"
-      }
+      },
+      "cutoverBlocker": "Its budget waits for a full week of measured traffic, including the weekly reports."
     },
     {
       "name": "scout-prod-voice",
@@ -449,7 +451,8 @@
       "onePassword": {
         "item": "scout-beta-text-llm-gateway",
         "field": "LLM_GATEWAY_API_KEY"
-      }
+      },
+      "cutoverBlocker": "Its budget waits for a full week of measured traffic, including the weekly reports."
     },
     {
       "name": "scout-beta-voice",
