@@ -1,7 +1,10 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Storm\Forum\Cli\Command;
 
+use Storm\Forum\Service\HistoryRecords;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 
@@ -41,7 +44,7 @@ final class Styles extends \XF\Cli\Command\AbstractCommand
             $importer = $app->service('XF:Style\Import');
             $importer->setArchiveImporter($archiveImporter);
             if (isset($map[$parentKey])) {
-                $parent = $app->em()->find('XF:Style', $map[$parentKey]);
+                $parent = $app->em()->find('XF:Style', HistoryRecords::id($map[$parentKey]) ?? 0);
                 if (!$parent) {
                     throw new \RuntimeException('Managed Flexile parent is missing');
                 }

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 require '/opt/storm-forum/test/staff-stats.php';
 require_once '/opt/storm-forum/addon/Storm/Forum/Service/MinecraftStatus.php';
 use Storm\Forum\Service\MinecraftStatus;
@@ -20,6 +22,9 @@ $setNames = static function (array &$value, array $names): void {
     }
 };
 $path = tempnam('/tmp', 'storm-status-');
+if ($path === false) {
+    throw new RuntimeException('Cannot create the status cache fixture');
+}
 $source = json_decode(file_get_contents('/opt/storm-forum/test/fixtures/minecraft-status.json'), true, 512, JSON_THROW_ON_ERROR);
 try {
     file_put_contents($path, json_encode($source, JSON_THROW_ON_ERROR));

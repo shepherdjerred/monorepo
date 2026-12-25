@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Storm\Forum\Service;
 
 if (!class_exists(ErrorBoundary::class)) {

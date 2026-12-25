@@ -1,9 +1,12 @@
 <?php
 
+declare(strict_types=1);
+
 // Shared by fresh-install preflight and the native CLI import. No database access.
 function stormValidateStyleArchive(string $file, array $dependency): SimpleXMLElement
 {
-    if (!is_file($file) || !hash_equals($dependency['sha256'], hash_file('sha256', $file))) {
+    $digest = is_file($file) ? hash_file('sha256', $file) : false;
+    if ($digest === false || !hash_equals($dependency['sha256'], $digest)) {
         throw new RuntimeException('Private style archive checksum mismatch: ' . $dependency['key']);
     }
     $zip = new ZipArchive();

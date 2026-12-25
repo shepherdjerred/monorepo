@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Storm\Forum\Cli\Command;
 
 use Symfony\Component\Console\Input\InputInterface;
@@ -18,7 +20,7 @@ final class Configure extends \XF\Cli\Command\AbstractCommand
     {
         $manifest = (require '/opt/storm-forum/runtime/manifest.php')();
         $stage = $input->getOption('stage');
-        if (!isset($manifest['stages'][$stage]) || \XF::$version !== $manifest['xenforoVersion']) {
+        if (!isset($manifest['stages'][$stage]) || !is_string($stage) || \XF::$version !== $manifest['xenforoVersion']) {
             throw new \RuntimeException('Stage or XenForo version does not match the release manifest.');
         }
         $db = \XF::db();

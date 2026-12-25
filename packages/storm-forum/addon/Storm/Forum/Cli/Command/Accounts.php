@@ -1,7 +1,10 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Storm\Forum\Cli\Command;
 
+use Storm\Forum\Service\HistoryRecords;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
@@ -36,7 +39,7 @@ final class Accounts extends \XF\Cli\Command\AbstractCommand
             $output->writeln('Historical RiotShielder identity already belongs to jerred.');
             return 0;
         }
-        $source = $app->em()->find('XF:User', $entry['userId']);
+        $source = $app->em()->find('XF:User', HistoryRecords::id($entry['userId']) ?? 0);
         if (!$source || $source->username !== 'RiotShielder' || $source->email !== '' || $source->is_admin || $source->is_moderator
             || $source->Auth->getAuthenticationHandler()->hasPassword()) {
             throw new \RuntimeException('The historical merge source is no longer an unclaimed archived profile.');

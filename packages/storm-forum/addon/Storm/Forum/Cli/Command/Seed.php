@@ -1,7 +1,10 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Storm\Forum\Cli\Command;
 
+use Storm\Forum\Service\HistoryRecords;
 use Storm\Forum\Service\RequiredFile;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
@@ -36,7 +39,7 @@ final class Seed extends \XF\Cli\Command\AbstractCommand
                     continue;
                 }
                 if (isset($published[$seed['key']])) {
-                    $thread = $app->em()->find('XF:Thread', $published[$seed['key']], ['FirstPost']);
+                    $thread = $app->em()->find('XF:Thread', HistoryRecords::id($published[$seed['key']]) ?? 0, ['FirstPost']);
                     $reviewedHashes = [hash('sha256', $seed['message'])];
                     if (isset($seed['previousMessageHash'])) {
                         $reviewedHashes[] = $seed['previousMessageHash'];

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 require '/app/forum/src/XF.php';
 XF::start('/app/forum');
 require __DIR__ . '/style-archive.php';

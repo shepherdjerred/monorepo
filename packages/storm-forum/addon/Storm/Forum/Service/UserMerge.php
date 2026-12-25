@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Storm\Forum\Service;
 
 if (!class_exists(ErrorBoundary::class)) {
@@ -93,7 +95,7 @@ class UserMerge extends XFCP_UserMerge
                         if (!$changed) {
                             continue;
                         }
-                        $thread = $this->app->em()->find('XF:Thread', $map[$threadKey]['threadId'], ['Forum']);
+                        $thread = $this->app->em()->find('XF:Thread', HistoryRecords::id($map[$threadKey]['threadId']) ?? 0, ['Forum']);
                         if (!$thread) {
                             throw new \RuntimeException('Historical merge has a missing discussion.');
                         }

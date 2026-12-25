@@ -60,6 +60,12 @@ final class HistoryRecords
         return is_int($id) && $id > 0 ? $id : null;
     }
 
+    /** The account a historical record belongs to; $missing is the error when the registry maps none. */
+    public static function owner(mixed $userId, string $missing): int
+    {
+        return self::id($userId) ?? throw new \RuntimeException($missing);
+    }
+
     /** The path of an archived link, without the old forum's /xf prefix. */
     public static function linkPath(string $url): string
     {

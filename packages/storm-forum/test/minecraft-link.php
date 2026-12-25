@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 // Runs against the installed add-on and its real disposable MariaDB schema.
 require '/app/forum/src/XF.php';
 XF::start('/app/forum');

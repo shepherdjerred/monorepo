@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 // Both runtimes validate the same neutral licensed dependency policy. Product
 // content remains owned by this package; duplicate dependency pins fail closed.
 if (!class_exists(\Storm\Forum\Service\RequiredFile::class)) {

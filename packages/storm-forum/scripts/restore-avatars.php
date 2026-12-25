@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 // The operator wrapper supplies $payload through stdin; no remote image fetches.
 require '/app/forum/src/XF.php';
 \XF::start('/app/forum');
@@ -70,7 +72,7 @@ try {
             $db->rollback();
             throw $error;
         } finally {
-            if ($temp !== null && is_file($temp)) {
+            if (is_string($temp) && is_file($temp)) {
                 unlink($temp);
             }
         }

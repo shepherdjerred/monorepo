@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 // The PHP layout CI enforces through scripts/php-format.ts. The rule set is
 // named by version so a formatter upgrade cannot change the rules silently, and
 // risky rules, which may change behaviour, are off.

@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
+import { avatarProgram } from "./avatar-program.ts";
 import { productionCommand } from "./prepare-production.ts";
 
 // Explicit live data recovery; never runs as part of releases or startup.
@@ -56,7 +57,7 @@ const payload = Buffer.from(
 const script = await Bun.file(
   path.join(root, "scripts/restore-avatars.php"),
 ).text();
-const code = `<?php\n$payload = json_decode(base64_decode('${payload}'), true, 512, JSON_THROW_ON_ERROR);\n${script.replace(/^<\?php\s*/, "")}`;
+const code = avatarProgram(script, payload);
 const output = await productionCommand(
   [
     "kubectl",

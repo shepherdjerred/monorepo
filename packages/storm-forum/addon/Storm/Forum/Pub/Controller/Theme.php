@@ -1,12 +1,18 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Storm\Forum\Pub\Controller;
 
 use Storm\Forum\Service\ErrorBoundary;
+use Storm\Forum\Service\HistoryRecords;
 use Storm\Forum\Service\RequiredFile;
 
 if (!class_exists(ErrorBoundary::class)) {
     require_once dirname(__DIR__, 2) . '/Service/ErrorBoundary.php';
+}
+if (!class_exists(HistoryRecords::class)) {
+    require_once dirname(__DIR__, 2) . '/Service/HistoryRecords.php';
 }
 if (!class_exists(RequiredFile::class)) {
     require_once dirname(__DIR__, 2) . '/Service/RequiredFile.php';
@@ -96,7 +102,7 @@ final class Theme extends \XF\Pub\Controller\AbstractController
                 if (!is_array($map) || !isset($map['node:news'])) {
                     throw new \RuntimeException('The announcement forum is not configured.');
                 }
-                $forum = $this->app()->find('XF:Forum', $map['node:news']);
+                $forum = $this->app()->find('XF:Forum', HistoryRecords::id($map['node:news']) ?? 0);
                 if (!$forum || !$forum->canView()) {
                     return null;
                 }
@@ -196,11 +202,11 @@ final class Theme extends \XF\Pub\Controller\AbstractController
                     fclose($pipes[1]);
                     $error = stream_get_contents($pipes[2]);
                     fclose($pipes[2]);
-                    if (proc_close($process) !== 0 || substr($png, 0, 8) !== "\x89PNG\r\n\x1a\n") {
+                    if (proc_close($process) !== 0 || $png === false || substr($png, 0, 8) !== "\x89PNG\r\n\x1a\n") {
                         throw new \RuntimeException('Card renderer failed: ' . $error);
                     }
                     $temp = tempnam($directory, 'card-');
-                    if (file_put_contents($temp, $png) === false || !rename($temp, $path)) {
+                    if ($temp === false || file_put_contents($temp, $png) === false || !rename($temp, $path)) {
                         throw new \RuntimeException('Cannot persist card');
                     }
                 }

@@ -1,9 +1,14 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Storm\Forum\Service;
 
 if (!class_exists(ErrorBoundary::class)) {
     require_once __DIR__ . '/ErrorBoundary.php';
+}
+if (!class_exists(HistoryRecords::class)) {
+    require_once __DIR__ . '/HistoryRecords.php';
 }
 
 final class SeasonPolicy extends \XF\Service\AbstractService
@@ -18,7 +23,7 @@ final class SeasonPolicy extends \XF\Service\AbstractService
             foreach (['light','dark','system'] as $mode) {
                 foreach ([$season, 'auto'] as $id) {
                     $key = $mode . ':' . $id;
-                    $style = isset($map[$key]) ? $this->app->em()->find('XF:Style', $map[$key]) : null;
+                    $style = isset($map[$key]) ? $this->app->em()->find('XF:Style', HistoryRecords::id($map[$key]) ?? 0) : null;
                     if (!$style || !$style->user_selectable) {
                         throw new \RuntimeException('Configured seasonal style is missing: ' . $key);
                     }
@@ -36,7 +41,7 @@ final class SeasonPolicy extends \XF\Service\AbstractService
                 }
             }
             $defaultId = $targets['system:' . ($follow ? 'auto' : $season)]->style_id;
-            if ($this->app->options()->defaultStyleId != $defaultId) {
+            if ((int) $this->app->options()->defaultStyleId !== (int) $defaultId) {
                 $this->app->repository('XF:Option')->updateOption('defaultStyleId', $defaultId);
                 $this->app->options()->defaultStyleId = $defaultId;
             }

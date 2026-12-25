@@ -19,12 +19,6 @@ parameters:
 			path: .php-cs-fixer.dist.php
 
 		-
-			rawMessage: 'File is missing a "declare(strict_types=1)" declaration.'
-			identifier: ergebnis.declareStrictTypes
-			count: 1
-			path: .php-cs-fixer.dist.php
-
-		-
 			rawMessage: 'Parameter #1 $finder of method PhpCsFixer\ConfigInterface::setFinder() expects iterable, mixed given.'
 			identifier: argument.type
 			count: 1
@@ -61,12 +55,6 @@ parameters:
 			path: addon/Storm/Forum/Cli/Command/Accounts.php
 
 		-
-			rawMessage: 'File is missing a "declare(strict_types=1)" declaration.'
-			identifier: ergebnis.declareStrictTypes
-			count: 1
-			path: addon/Storm/Forum/Cli/Command/Accounts.php
-
-		-
 			rawMessage: 'Only booleans are allowed in a negated boolean, XF\Entity\User|null given.'
 			identifier: booleanNot.exprNotBoolean
 			count: 2
@@ -75,12 +63,6 @@ parameters:
 		-
 			rawMessage: 'Only booleans are allowed in a negated boolean, mixed given.'
 			identifier: booleanNot.exprNotBoolean
-			count: 1
-			path: addon/Storm/Forum/Cli/Command/Accounts.php
-
-		-
-			rawMessage: 'Parameter #2 $id of method XF\Mvc\Entity\Manager::find() expects int|string, mixed given.'
-			identifier: argument.type
 			count: 1
 			path: addon/Storm/Forum/Cli/Command/Accounts.php
 
@@ -124,12 +106,6 @@ parameters:
 			rawMessage: Cannot access offset string on mixed.
 			identifier: offsetAccess.nonOffsetAccessible
 			count: 2
-			path: addon/Storm/Forum/Cli/Command/Announce.php
-
-		-
-			rawMessage: 'File is missing a "declare(strict_types=1)" declaration.'
-			identifier: ergebnis.declareStrictTypes
-			count: 1
 			path: addon/Storm/Forum/Cli/Command/Announce.php
 
 		-
@@ -181,18 +157,6 @@ parameters:
 			path: addon/Storm/Forum/Cli/Command/Announce.php
 
 		-
-			rawMessage: 'Parameter #1 $json of function json_decode expects string, (string|false) given.'
-			identifier: argument.type
-			count: 1
-			path: addon/Storm/Forum/Cli/Command/Announce.php
-
-		-
-			rawMessage: 'Parameter #2 $id of method XF\Mvc\Entity\Manager::find() expects int|string, mixed given.'
-			identifier: argument.type
-			count: 2
-			path: addon/Storm/Forum/Cli/Command/Announce.php
-
-		-
 			rawMessage: Short ternary operator is not allowed. Use null coalesce operator if applicable or consider using long ternary.
 			identifier: ternary.shortNotAllowed
 			count: 1
@@ -217,12 +181,6 @@ parameters:
 			path: addon/Storm/Forum/Cli/Command/Configure.php
 
 		-
-			rawMessage: 'File is missing a "declare(strict_types=1)" declaration.'
-			identifier: ergebnis.declareStrictTypes
-			count: 1
-			path: addon/Storm/Forum/Cli/Command/Configure.php
-
-		-
 			rawMessage: 'Only booleans are allowed in a negated boolean, mixed given.'
 			identifier: booleanNot.exprNotBoolean
 			count: 1
@@ -230,12 +188,6 @@ parameters:
 
 		-
 			rawMessage: 'Parameter #1 $manifest of method Storm\Forum\Service\Configuration::apply() expects array, mixed given.'
-			identifier: argument.type
-			count: 1
-			path: addon/Storm/Forum/Cli/Command/Configure.php
-
-		-
-			rawMessage: 'Parameter #2 $stage of method Storm\Forum\Service\Configuration::apply() expects string, mixed given.'
 			identifier: argument.type
 			count: 1
 			path: addon/Storm/Forum/Cli/Command/Configure.php
@@ -465,7 +417,7 @@ parameters:
 		-
 			rawMessage: Cannot access offset 'threadId' on mixed.
 			identifier: offsetAccess.nonOffsetAccessible
-			count: 9
+			count: 7
 			path: addon/Storm/Forum/Cli/Command/History.php
 
 		-
@@ -543,12 +495,6 @@ parameters:
 		-
 			rawMessage: 'Construct empty() is not allowed. Use more strict comparison.'
 			identifier: empty.notAllowed
-			count: 1
-			path: addon/Storm/Forum/Cli/Command/History.php
-
-		-
-			rawMessage: 'File is missing a "declare(strict_types=1)" declaration.'
-			identifier: ergebnis.declareStrictTypes
 			count: 1
 			path: addon/Storm/Forum/Cli/Command/History.php
 
@@ -895,18 +841,6 @@ parameters:
 			path: addon/Storm/Forum/Cli/Command/History.php
 
 		-
-			rawMessage: 'Parameter #1 $threadId of method XF\Repository\ThreadRepository::rebuildThreadPostPositions() expects int, mixed given.'
-			identifier: argument.type
-			count: 1
-			path: addon/Storm/Forum/Cli/Command/History.php
-
-		-
-			rawMessage: 'Parameter #1 $threadId of method XF\Repository\ThreadRepository::rebuildThreadUserPostCounters() expects int, mixed given.'
-			identifier: argument.type
-			count: 1
-			path: addon/Storm/Forum/Cli/Command/History.php
-
-		-
 			rawMessage: 'Parameter #1 $value of function count expects array|Countable, mixed given.'
 			identifier: argument.type
 			count: 3
@@ -933,7 +867,7 @@ parameters:
 		-
 			rawMessage: 'Parameter #2 $data of function hash expects string, mixed given.'
 			identifier: argument.type
-			count: 3
+			count: 2
 			path: addon/Storm/Forum/Cli/Command/History.php
 
 		-
@@ -951,7 +885,7 @@ parameters:
 		-
 			rawMessage: 'Parameter #2 $id of method XF\Mvc\Entity\Manager::find() expects int|string, mixed given.'
 			identifier: argument.type
-			count: 5
+			count: 1
 			path: addon/Storm/Forum/Cli/Command/History.php
 
 		-
@@ -997,12 +931,6 @@ parameters:
 			path: addon/Storm/Forum/Cli/Command/History.php
 
 		-
-			rawMessage: 'Parameter #2 $userId of method XF\Service\Attachment\PreparerService::insertDataFromFile() expects int, mixed given.'
-			identifier: argument.type
-			count: 1
-			path: addon/Storm/Forum/Cli/Command/History.php
-
-		-
 			rawMessage: 'Parameter #3 $threads of static method Storm\Forum\Cli\Command\History::rewriteLinks() expects array, mixed given.'
 			identifier: argument.type
 			count: 1
@@ -1045,18 +973,6 @@ parameters:
 			path: addon/Storm/Forum/Cli/Command/History.php
 
 		-
-			rawMessage: 'File is missing a "declare(strict_types=1)" declaration.'
-			identifier: ergebnis.declareStrictTypes
-			count: 1
-			path: addon/Storm/Forum/Cli/Command/InvalidAnnouncement.php
-
-		-
-			rawMessage: 'File is missing a "declare(strict_types=1)" declaration.'
-			identifier: ergebnis.declareStrictTypes
-			count: 1
-			path: addon/Storm/Forum/Cli/Command/Policy.php
-
-		-
 			rawMessage: Cannot access offset 'authorId' on mixed.
 			identifier: offsetAccess.nonOffsetAccessible
 			count: 1
@@ -1093,12 +1009,6 @@ parameters:
 			path: addon/Storm/Forum/Cli/Command/Seed.php
 
 		-
-			rawMessage: 'File is missing a "declare(strict_types=1)" declaration.'
-			identifier: ergebnis.declareStrictTypes
-			count: 1
-			path: addon/Storm/Forum/Cli/Command/Seed.php
-
-		-
 			rawMessage: 'Only booleans are allowed in a negated boolean, XF\Entity\Post|null given.'
 			identifier: booleanNot.exprNotBoolean
 			count: 1
@@ -1124,12 +1034,6 @@ parameters:
 
 		-
 			rawMessage: 'Parameter #2 $data of function hash expects string, mixed given.'
-			identifier: argument.type
-			count: 1
-			path: addon/Storm/Forum/Cli/Command/Seed.php
-
-		-
-			rawMessage: 'Parameter #2 $id of method XF\Mvc\Entity\Manager::find() expects int|string, mixed given.'
 			identifier: argument.type
 			count: 1
 			path: addon/Storm/Forum/Cli/Command/Seed.php
@@ -1183,12 +1087,6 @@ parameters:
 			path: addon/Storm/Forum/Cli/Command/Styles.php
 
 		-
-			rawMessage: 'File is missing a "declare(strict_types=1)" declaration.'
-			identifier: ergebnis.declareStrictTypes
-			count: 1
-			path: addon/Storm/Forum/Cli/Command/Styles.php
-
-		-
 			rawMessage: 'Only booleans are allowed in a negated boolean, XF\Entity\Style|null given.'
 			identifier: booleanNot.exprNotBoolean
 			count: 1
@@ -1220,12 +1118,6 @@ parameters:
 
 		-
 			rawMessage: 'Parameter #2 $dependency of function stormValidateStyleArchive expects array, mixed given.'
-			identifier: argument.type
-			count: 1
-			path: addon/Storm/Forum/Cli/Command/Styles.php
-
-		-
-			rawMessage: 'Parameter #2 $id of method XF\Mvc\Entity\Manager::find() expects int|string, mixed given.'
 			identifier: argument.type
 			count: 1
 			path: addon/Storm/Forum/Cli/Command/Styles.php
@@ -1279,12 +1171,6 @@ parameters:
 			path: addon/Storm/Forum/Entity/Thread.php
 
 		-
-			rawMessage: 'File is missing a "declare(strict_types=1)" declaration.'
-			identifier: ergebnis.declareStrictTypes
-			count: 1
-			path: addon/Storm/Forum/Entity/Thread.php
-
-		-
 			rawMessage: 'Method Storm\Forum\Entity\Thread::getStormHistoricalPoll() return type has no value type specified in iterable type array.'
 			identifier: missingType.iterableValue
 			count: 1
@@ -1317,12 +1203,6 @@ parameters:
 		-
 			rawMessage: 'Construct empty() is not allowed. Use more strict comparison.'
 			identifier: empty.notAllowed
-			count: 1
-			path: addon/Storm/Forum/Entity/User.php
-
-		-
-			rawMessage: 'File is missing a "declare(strict_types=1)" declaration.'
-			identifier: ergebnis.declareStrictTypes
 			count: 1
 			path: addon/Storm/Forum/Entity/User.php
 
@@ -1363,12 +1243,6 @@ parameters:
 			path: addon/Storm/Forum/Listener.php
 
 		-
-			rawMessage: 'File is missing a "declare(strict_types=1)" declaration.'
-			identifier: ergebnis.declareStrictTypes
-			count: 1
-			path: addon/Storm/Forum/Listener.php
-
-		-
 			rawMessage: 'Method Storm\Forum\Listener::publicPage() has parameter $params with no value type specified in iterable type array.'
 			identifier: missingType.iterableValue
 			count: 1
@@ -1376,12 +1250,6 @@ parameters:
 
 		-
 			rawMessage: 'Parameter #1 $host of class Storm\Forum\Mail\RequiredStartTlsTransport constructor expects string, mixed given.'
-			identifier: argument.type
-			count: 1
-			path: addon/Storm/Forum/Listener.php
-
-		-
-			rawMessage: 'Parameter #2 $id of method XF\App::find() expects int|string, mixed given.'
 			identifier: argument.type
 			count: 1
 			path: addon/Storm/Forum/Listener.php
@@ -1403,12 +1271,6 @@ parameters:
 			identifier: callable.nonCallable
 			count: 2
 			path: addon/Storm/Forum/Listener.php
-
-		-
-			rawMessage: 'File is missing a "declare(strict_types=1)" declaration.'
-			identifier: ergebnis.declareStrictTypes
-			count: 1
-			path: addon/Storm/Forum/Mail/RequiredStartTlsTransport.php
 
 		-
 			rawMessage: Negated boolean expression is always true.
@@ -1447,12 +1309,6 @@ parameters:
 			path: addon/Storm/Forum/Pub/Controller/Member.php
 
 		-
-			rawMessage: 'File is missing a "declare(strict_types=1)" declaration.'
-			identifier: ergebnis.declareStrictTypes
-			count: 1
-			path: addon/Storm/Forum/Pub/Controller/Member.php
-
-		-
 			rawMessage: Offset 1 might not exist on array<string>.
 			identifier: offsetAccess.notFound
 			count: 2
@@ -1471,12 +1327,6 @@ parameters:
 			path: addon/Storm/Forum/Pub/Controller/Member.php
 
 		-
-			rawMessage: 'Parameter #1 $userId of method XF\Pub\Controller\MemberController::assertViewableUser() expects int, mixed given.'
-			identifier: argument.type
-			count: 2
-			path: addon/Storm/Forum/Pub/Controller/Member.php
-
-		-
 			rawMessage: 'Parameter #2 $haystack of function in_array expects array, mixed given.'
 			identifier: argument.type
 			count: 3
@@ -1489,20 +1339,8 @@ parameters:
 			path: addon/Storm/Forum/Pub/Controller/Member.php
 
 		-
-			rawMessage: 'File is missing a "declare(strict_types=1)" declaration.'
-			identifier: ergebnis.declareStrictTypes
-			count: 1
-			path: addon/Storm/Forum/Pub/Controller/Minecraft.php
-
-		-
 			rawMessage: 'Only booleans are allowed in a negated boolean, array|null given.'
 			identifier: booleanNot.exprNotBoolean
-			count: 1
-			path: addon/Storm/Forum/Pub/Controller/Minecraft.php
-
-		-
-			rawMessage: 'Parameter #1 $string of function strlen expects string, string|false given.'
-			identifier: argument.type
 			count: 1
 			path: addon/Storm/Forum/Pub/Controller/Minecraft.php
 
@@ -1515,12 +1353,6 @@ parameters:
 		-
 			rawMessage: Cannot access offset non-falsy-string on mixed.
 			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: addon/Storm/Forum/Pub/Controller/Misc.php
-
-		-
-			rawMessage: 'File is missing a "declare(strict_types=1)" declaration.'
-			identifier: ergebnis.declareStrictTypes
 			count: 1
 			path: addon/Storm/Forum/Pub/Controller/Misc.php
 
@@ -1597,28 +1429,10 @@ parameters:
 			path: addon/Storm/Forum/Pub/Controller/Misc.php
 
 		-
-			rawMessage: 'File is missing a "declare(strict_types=1)" declaration.'
-			identifier: ergebnis.declareStrictTypes
-			count: 1
-			path: addon/Storm/Forum/Pub/Controller/Portal.php
-
-		-
 			rawMessage: 'Only booleans are allowed in a negated boolean, XF\Entity\Forum|null given.'
 			identifier: booleanNot.exprNotBoolean
 			count: 1
 			path: addon/Storm/Forum/Pub/Controller/Portal.php
-
-		-
-			rawMessage: 'Parameter #2 $id of method XF\App::find() expects int|string, mixed given.'
-			identifier: argument.type
-			count: 1
-			path: addon/Storm/Forum/Pub/Controller/Portal.php
-
-		-
-			rawMessage: 'File is missing a "declare(strict_types=1)" declaration.'
-			identifier: ergebnis.declareStrictTypes
-			count: 1
-			path: addon/Storm/Forum/Pub/Controller/Stats.php
 
 		-
 			rawMessage: 'Method Storm\Forum\Pub\Controller\Stats::json() has parameter $data with no value type specified in iterable type array.'
@@ -1663,12 +1477,6 @@ parameters:
 			path: addon/Storm/Forum/Pub/Controller/Stats.php
 
 		-
-			rawMessage: 'File is missing a "declare(strict_types=1)" declaration.'
-			identifier: ergebnis.declareStrictTypes
-			count: 1
-			path: addon/Storm/Forum/Pub/Controller/Status.php
-
-		-
 			rawMessage: Binary operation "." between '/opt/storm-theme…' and mixed results in an error.
 			identifier: binaryOp.invalid
 			count: 1
@@ -1677,12 +1485,6 @@ parameters:
 		-
 			rawMessage: Cannot access offset 'dark' on mixed.
 			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: addon/Storm/Forum/Pub/Controller/Theme.php
-
-		-
-			rawMessage: 'File is missing a "declare(strict_types=1)" declaration.'
-			identifier: ergebnis.declareStrictTypes
 			count: 1
 			path: addon/Storm/Forum/Pub/Controller/Theme.php
 
@@ -1783,24 +1585,6 @@ parameters:
 			path: addon/Storm/Forum/Pub/Controller/Theme.php
 
 		-
-			rawMessage: 'Parameter #1 $filename of function file_put_contents expects string, (string|false) given.'
-			identifier: argument.type
-			count: 1
-			path: addon/Storm/Forum/Pub/Controller/Theme.php
-
-		-
-			rawMessage: 'Parameter #1 $string of function substr expects string, (string|false) given.'
-			identifier: argument.type
-			count: 1
-			path: addon/Storm/Forum/Pub/Controller/Theme.php
-
-		-
-			rawMessage: 'Parameter #2 $id of method XF\App::find() expects int|string, mixed given.'
-			identifier: argument.type
-			count: 1
-			path: addon/Storm/Forum/Pub/Controller/Theme.php
-
-		-
 			rawMessage: Short ternary operator is not allowed. Use null coalesce operator if applicable or consider using long ternary.
 			identifier: ternary.shortNotAllowed
 			count: 1
@@ -1825,12 +1609,6 @@ parameters:
 			path: addon/Storm/Forum/Pub/Controller/Thread.php
 
 		-
-			rawMessage: 'File is missing a "declare(strict_types=1)" declaration.'
-			identifier: ergebnis.declareStrictTypes
-			count: 1
-			path: addon/Storm/Forum/Pub/Controller/Thread.php
-
-		-
 			rawMessage: Offset 1 might not exist on array<string>.
 			identifier: offsetAccess.notFound
 			count: 1
@@ -1849,32 +1627,14 @@ parameters:
 			path: addon/Storm/Forum/Pub/Controller/Thread.php
 
 		-
-			rawMessage: 'Parameter #1 $threadId of method XF\Pub\Controller\ThreadController::assertViewableThread() expects int, mixed given.'
-			identifier: argument.type
-			count: 1
-			path: addon/Storm/Forum/Pub/Controller/Thread.php
-
-		-
 			rawMessage: Short ternary operator is not allowed. Use null coalesce operator if applicable or consider using long ternary.
 			identifier: ternary.shortNotAllowed
 			count: 1
 			path: addon/Storm/Forum/Pub/Controller/Thread.php
 
 		-
-			rawMessage: 'File is missing a "declare(strict_types=1)" declaration.'
-			identifier: ergebnis.declareStrictTypes
-			count: 1
-			path: addon/Storm/Forum/Pub/View/Image.php
-
-		-
 			rawMessage: Anonymous function should return array but returns mixed.
 			identifier: return.type
-			count: 1
-			path: addon/Storm/Forum/Pub/View/Json.php
-
-		-
-			rawMessage: 'File is missing a "declare(strict_types=1)" declaration.'
-			identifier: ergebnis.declareStrictTypes
 			count: 1
 			path: addon/Storm/Forum/Pub/View/Json.php
 
@@ -1927,12 +1687,6 @@ parameters:
 			path: addon/Storm/Forum/Service/Configuration.php
 
 		-
-			rawMessage: Access to an undefined property XF\Mvc\Entity\Entity::$node_id.
-			identifier: property.notFound
-			count: 1
-			path: addon/Storm/Forum/Service/Configuration.php
-
-		-
 			rawMessage: Access to an undefined property XF\Mvc\Entity\Entity::$node_name.
 			identifier: property.notFound
 			count: 1
@@ -1971,7 +1725,7 @@ parameters:
 		-
 			rawMessage: Access to an undefined property XF\Mvc\Entity\Entity::$user_group_id.
 			identifier: property.notFound
-			count: 2
+			count: 1
 			path: addon/Storm/Forum/Service/Configuration.php
 
 		-
@@ -2001,7 +1755,7 @@ parameters:
 		-
 			rawMessage: Binary operation "." between 'node:' and mixed results in an error.
 			identifier: binaryOp.invalid
-			count: 4
+			count: 3
 			path: addon/Storm/Forum/Service/Configuration.php
 
 		-
@@ -2103,7 +1857,7 @@ parameters:
 		-
 			rawMessage: Cannot access offset 'key' on mixed.
 			identifier: offsetAccess.nonOffsetAccessible
-			count: 6
+			count: 5
 			path: addon/Storm/Forum/Service/Configuration.php
 
 		-
@@ -2203,12 +1957,6 @@ parameters:
 			path: addon/Storm/Forum/Service/Configuration.php
 
 		-
-			rawMessage: 'File is missing a "declare(strict_types=1)" declaration.'
-			identifier: ergebnis.declareStrictTypes
-			count: 1
-			path: addon/Storm/Forum/Service/Configuration.php
-
-		-
 			rawMessage: 'Method Storm\Forum\Service\Configuration::apply() has parameter $manifest with no value type specified in iterable type array.'
 			identifier: missingType.iterableValue
 			count: 1
@@ -2254,12 +2002,6 @@ parameters:
 			rawMessage: Offset 'attachmentLimitKiB' might not exist on array.
 			identifier: offsetAccess.notFound
 			count: 1
-			path: addon/Storm/Forum/Service/Configuration.php
-
-		-
-			rawMessage: Offset 'group:trusted' might not exist on array.
-			identifier: offsetAccess.notFound
-			count: 4
 			path: addon/Storm/Forum/Service/Configuration.php
 
 		-
@@ -2365,12 +2107,6 @@ parameters:
 			path: addon/Storm/Forum/Service/Configuration.php
 
 		-
-			rawMessage: 'Parameter #1 $groupId of method Storm\Forum\Service\Configuration::permissions() expects int, mixed given.'
-			identifier: argument.type
-			count: 5
-			path: addon/Storm/Forum/Service/Configuration.php
-
-		-
 			rawMessage: 'Parameter #1 $haystack of function str_starts_with expects string, mixed given.'
 			identifier: argument.type
 			count: 1
@@ -2397,13 +2133,7 @@ parameters:
 		-
 			rawMessage: 'Parameter #2 $id of method XF\Mvc\Entity\Manager::find() expects int|string, mixed given.'
 			identifier: argument.type
-			count: 2
-			path: addon/Storm/Forum/Service/Configuration.php
-
-		-
-			rawMessage: 'Parameter #3 $nodeId of method Storm\Forum\Service\Configuration::permissions() expects int|null, mixed given.'
-			identifier: argument.type
-			count: 10
+			count: 1
 			path: addon/Storm/Forum/Service/Configuration.php
 
 		-
@@ -2467,22 +2197,10 @@ parameters:
 			path: addon/Storm/Forum/Service/ErrorBoundary.php
 
 		-
-			rawMessage: 'File is missing a "declare(strict_types=1)" declaration.'
-			identifier: ergebnis.declareStrictTypes
-			count: 1
-			path: addon/Storm/Forum/Service/ErrorBoundary.php
-
-		-
 			rawMessage: 'Property Storm\Forum\Service\ErrorBoundary::$recorded with generic class WeakMap does not specify its types: TKey, TValue'
 			identifier: missingType.generics
 			count: 1
 			path: addon/Storm/Forum/Service/ErrorBoundary.php
-
-		-
-			rawMessage: 'File is missing a "declare(strict_types=1)" declaration.'
-			identifier: ergebnis.declareStrictTypes
-			count: 1
-			path: addon/Storm/Forum/Service/MinecraftLinks.php
 
 		-
 			rawMessage: 'Method Storm\Forum\Service\MinecraftLinks::linkedPlayer() return type has no value type specified in iterable type array.'
@@ -2584,12 +2302,6 @@ parameters:
 			rawMessage: Coalesce operator ?? is unnecessary because the left side is always set and the right side is null.
 			identifier: nullCoalesce.unnecessary
 			count: 2
-			path: addon/Storm/Forum/Service/MinecraftStatus.php
-
-		-
-			rawMessage: 'File is missing a "declare(strict_types=1)" declaration.'
-			identifier: ergebnis.declareStrictTypes
-			count: 1
 			path: addon/Storm/Forum/Service/MinecraftStatus.php
 
 		-
@@ -2821,12 +2533,6 @@ parameters:
 			path: addon/Storm/Forum/Service/OwnedStyles.php
 
 		-
-			rawMessage: 'File is missing a "declare(strict_types=1)" declaration.'
-			identifier: ergebnis.declareStrictTypes
-			count: 1
-			path: addon/Storm/Forum/Service/OwnedStyles.php
-
-		-
 			rawMessage: 'Method Storm\Forum\Service\OwnedStyles::apply() has parameter $map with no value type specified in iterable type array.'
 			identifier: missingType.iterableValue
 			count: 1
@@ -2893,12 +2599,6 @@ parameters:
 			path: addon/Storm/Forum/Service/OwnedStyles.php
 
 		-
-			rawMessage: 'Parameter #2 $id of method XF\Mvc\Entity\Manager::find() expects int|string, mixed given.'
-			identifier: argument.type
-			count: 1
-			path: addon/Storm/Forum/Service/OwnedStyles.php
-
-		-
 			rawMessage: Short ternary operator is not allowed. Use null coalesce operator if applicable or consider using long ternary.
 			identifier: ternary.shortNotAllowed
 			count: 2
@@ -2913,12 +2613,6 @@ parameters:
 		-
 			rawMessage: Cannot access offset 'version' on mixed.
 			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: addon/Storm/Forum/Service/Preferences.php
-
-		-
-			rawMessage: 'File is missing a "declare(strict_types=1)" declaration.'
-			identifier: ergebnis.declareStrictTypes
 			count: 1
 			path: addon/Storm/Forum/Service/Preferences.php
 
@@ -2995,18 +2689,6 @@ parameters:
 			path: addon/Storm/Forum/Service/SeasonPolicy.php
 
 		-
-			rawMessage: 'File is missing a "declare(strict_types=1)" declaration.'
-			identifier: ergebnis.declareStrictTypes
-			count: 1
-			path: addon/Storm/Forum/Service/SeasonPolicy.php
-
-		-
-			rawMessage: 'Loose comparison via "!=" between int and int is not allowed.'
-			identifier: notEqual.notAllowed
-			count: 1
-			path: addon/Storm/Forum/Service/SeasonPolicy.php
-
-		-
 			rawMessage: 'Offset ''dark:auto''|''light:auto''|''system:auto'' might not exist on non-empty-array<non-falsy-string, XF\Entity\Style>.'
 			identifier: offsetAccess.notFound
 			count: 1
@@ -3025,12 +2707,6 @@ parameters:
 			path: addon/Storm/Forum/Service/SeasonPolicy.php
 
 		-
-			rawMessage: 'Parameter #2 $id of method XF\Mvc\Entity\Manager::find() expects int|string, mixed given.'
-			identifier: argument.type
-			count: 1
-			path: addon/Storm/Forum/Service/SeasonPolicy.php
-
-		-
 			rawMessage: Short ternary operator is not allowed. Use null coalesce operator if applicable or consider using long ternary.
 			identifier: ternary.shortNotAllowed
 			count: 1
@@ -3039,12 +2715,6 @@ parameters:
 		-
 			rawMessage: Error suppression via "@" should not be used.
 			identifier: ergebnis.noErrorSuppression
-			count: 1
-			path: addon/Storm/Forum/Service/StaffStats.php
-
-		-
-			rawMessage: 'File is missing a "declare(strict_types=1)" declaration.'
-			identifier: ergebnis.declareStrictTypes
 			count: 1
 			path: addon/Storm/Forum/Service/StaffStats.php
 
@@ -3153,12 +2823,6 @@ parameters:
 		-
 			rawMessage: Cannot use array destructuring on mixed.
 			identifier: offsetAccess.nonArray
-			count: 1
-			path: addon/Storm/Forum/Service/ThemeCatalog.php
-
-		-
-			rawMessage: 'File is missing a "declare(strict_types=1)" declaration.'
-			identifier: ergebnis.declareStrictTypes
 			count: 1
 			path: addon/Storm/Forum/Service/ThemeCatalog.php
 
@@ -3331,12 +2995,6 @@ parameters:
 			path: addon/Storm/Forum/Service/UserMerge.php
 
 		-
-			rawMessage: 'File is missing a "declare(strict_types=1)" declaration.'
-			identifier: ergebnis.declareStrictTypes
-			count: 1
-			path: addon/Storm/Forum/Service/UserMerge.php
-
-		-
 			rawMessage: 'Offset string might not exist on array<mixed, mixed>.'
 			identifier: offsetAccess.notFound
 			count: 1
@@ -3397,12 +3055,6 @@ parameters:
 			path: addon/Storm/Forum/Service/UserMerge.php
 
 		-
-			rawMessage: 'Parameter #2 $id of method XF\Mvc\Entity\Manager::find() expects int|string, mixed given.'
-			identifier: argument.type
-			count: 1
-			path: addon/Storm/Forum/Service/UserMerge.php
-
-		-
 			rawMessage: 'Parameter #2 $params of method XF\Db\AbstractAdapter::query() expects bool|float|int|list<bool|float|int|string|null>|string|null, array{mixed, mixed, int} given.'
 			identifier: argument.type
 			count: 1
@@ -3415,20 +3067,8 @@ parameters:
 			path: addon/Storm/Forum/Service/UserMerge.php
 
 		-
-			rawMessage: 'File is missing a "declare(strict_types=1)" declaration.'
-			identifier: ergebnis.declareStrictTypes
-			count: 1
-			path: addon/Storm/Forum/Setup.php
-
-		-
 			rawMessage: 'Cannot call method run() on mixed.'
 			identifier: method.nonObject
-			count: 1
-			path: runtime/addons.php
-
-		-
-			rawMessage: 'File is missing a "declare(strict_types=1)" declaration.'
-			identifier: ergebnis.declareStrictTypes
 			count: 1
 			path: runtime/addons.php
 
@@ -3457,12 +3097,6 @@ parameters:
 			path: runtime/assemble.php
 
 		-
-			rawMessage: 'File is missing a "declare(strict_types=1)" declaration.'
-			identifier: ergebnis.declareStrictTypes
-			count: 1
-			path: runtime/assemble.php
-
-		-
 			rawMessage: Offset 2 might not exist on non-empty-list<string>.
 			identifier: offsetAccess.notFound
 			count: 1
@@ -3481,12 +3115,6 @@ parameters:
 			path: runtime/assemble.php
 
 		-
-			rawMessage: 'Parameter #1 $string of function trim expects string, string|false given.'
-			identifier: argument.type
-			count: 1
-			path: runtime/assemble.php
-
-		-
 			rawMessage: Variable $argc might not be defined.
 			identifier: variable.undefined
 			count: 1
@@ -3501,12 +3129,6 @@ parameters:
 		-
 			rawMessage: 'Cannot call method run() on mixed.'
 			identifier: method.nonObject
-			count: 1
-			path: runtime/command.php
-
-		-
-			rawMessage: 'File is missing a "declare(strict_types=1)" declaration.'
-			identifier: ergebnis.declareStrictTypes
 			count: 1
 			path: runtime/command.php
 
@@ -3601,22 +3223,10 @@ parameters:
 			path: runtime/config.php
 
 		-
-			rawMessage: 'File is missing a "declare(strict_types=1)" declaration.'
-			identifier: ergebnis.declareStrictTypes
-			count: 1
-			path: runtime/config.php
-
-		-
 			rawMessage: Implicit array creation is not allowed - variable $config might not exist.
 			identifier: variable.implicitArray
 			count: 1
 			path: runtime/config.php
-
-		-
-			rawMessage: 'File is missing a "declare(strict_types=1)" declaration.'
-			identifier: ergebnis.declareStrictTypes
-			count: 1
-			path: runtime/console.php
 
 		-
 			rawMessage: 'Only booleans are allowed in a while condition, XF\Job\JobResult|null given.'
@@ -3655,12 +3265,6 @@ parameters:
 			path: runtime/install.php
 
 		-
-			rawMessage: 'File is missing a "declare(strict_types=1)" declaration.'
-			identifier: ergebnis.declareStrictTypes
-			count: 1
-			path: runtime/install.php
-
-		-
 			rawMessage: 'Only booleans are allowed in an if condition, mixed given.'
 			identifier: if.condNotBoolean
 			count: 1
@@ -3679,12 +3283,6 @@ parameters:
 			path: runtime/install.php
 
 		-
-			rawMessage: 'File is missing a "declare(strict_types=1)" declaration.'
-			identifier: ergebnis.declareStrictTypes
-			count: 1
-			path: runtime/installed.php
-
-		-
 			rawMessage: 'Only booleans are allowed in an elseif condition, mixed given.'
 			identifier: elseif.condNotBoolean
 			count: 1
@@ -3695,12 +3293,6 @@ parameters:
 			identifier: require.fileNotFound
 			count: 1
 			path: runtime/installed.php
-
-		-
-			rawMessage: 'File is missing a "declare(strict_types=1)" declaration.'
-			identifier: ergebnis.declareStrictTypes
-			count: 1
-			path: runtime/manifest.php
 
 		-
 			rawMessage: 'Only booleans are allowed in a negated boolean, int|false given.'
@@ -3737,18 +3329,6 @@ parameters:
 			identifier: require.fileNotFound
 			count: 1
 			path: runtime/minecraft-link.php
-
-		-
-			rawMessage: 'File is missing a "declare(strict_types=1)" declaration.'
-			identifier: ergebnis.declareStrictTypes
-			count: 1
-			path: runtime/ready.php
-
-		-
-			rawMessage: 'Loose comparison via "!=" between mixed and int is not allowed.'
-			identifier: notEqual.notAllowed
-			count: 1
-			path: runtime/ready.php
 
 		-
 			rawMessage: 'Only booleans are allowed in a negated boolean, mixed given.'
@@ -4213,12 +3793,6 @@ parameters:
 			path: runtime/recovery-step-verify.php
 
 		-
-			rawMessage: 'File is missing a "declare(strict_types=1)" declaration.'
-			identifier: ergebnis.declareStrictTypes
-			count: 1
-			path: runtime/recovery-step-verify.php
-
-		-
 			rawMessage: 'Function stormRecoveryAccounts() has parameter $app with no type specified.'
 			identifier: missingType.parameter
 			count: 1
@@ -4513,12 +4087,6 @@ parameters:
 			path: runtime/recovery-verify.php
 
 		-
-			rawMessage: 'File is missing a "declare(strict_types=1)" declaration.'
-			identifier: ergebnis.declareStrictTypes
-			count: 1
-			path: runtime/recovery-verify.php
-
-		-
 			rawMessage: 'Only booleans are allowed in a negated boolean, XF\AddOn\AddOn|null given.'
 			identifier: booleanNot.exprNotBoolean
 			count: 1
@@ -4723,12 +4291,6 @@ parameters:
 			path: runtime/reportable-errors-lib.php
 
 		-
-			rawMessage: 'File is missing a "declare(strict_types=1)" declaration.'
-			identifier: ergebnis.declareStrictTypes
-			count: 1
-			path: runtime/reportable-errors.php
-
-		-
 			rawMessage: 'Offset int<1, max> might not exist on non-empty-list<string>.'
 			identifier: offsetAccess.notFound
 			count: 1
@@ -4789,12 +4351,6 @@ parameters:
 			path: runtime/style-archive.php
 
 		-
-			rawMessage: 'File is missing a "declare(strict_types=1)" declaration.'
-			identifier: ergebnis.declareStrictTypes
-			count: 1
-			path: runtime/style-archive.php
-
-		-
 			rawMessage: 'Function stormValidateStyleArchive() has parameter $dependency with no value type specified in iterable type array.'
 			identifier: missingType.iterableValue
 			count: 1
@@ -4837,12 +4393,6 @@ parameters:
 			path: runtime/style-archive.php
 
 		-
-			rawMessage: 'Parameter #2 $user_string of function hash_equals expects string, string|false given.'
-			identifier: argument.type
-			count: 1
-			path: runtime/style-archive.php
-
-		-
 			rawMessage: 'Argument of an invalid type mixed supplied for foreach, only iterables are supported.'
 			identifier: foreach.nonIterable
 			count: 1
@@ -4875,12 +4425,6 @@ parameters:
 		-
 			rawMessage: Cannot access offset 'xenforoVersion' on mixed.
 			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: runtime/style-preflight.php
-
-		-
-			rawMessage: 'File is missing a "declare(strict_types=1)" declaration.'
-			identifier: ergebnis.declareStrictTypes
 			count: 1
 			path: runtime/style-preflight.php
 
@@ -5005,12 +4549,6 @@ parameters:
 			path: scripts/restore-avatars.php
 
 		-
-			rawMessage: 'File is missing a "declare(strict_types=1)" declaration.'
-			identifier: ergebnis.declareStrictTypes
-			count: 1
-			path: scripts/restore-avatars.php
-
-		-
 			rawMessage: 'Offset ''avatar_date'' might not exist on non-empty-array<string, mixed>.'
 			identifier: offsetAccess.notFound
 			count: 1
@@ -5079,18 +4617,6 @@ parameters:
 		-
 			rawMessage: 'Only booleans are allowed in ||, mixed given on the right side.'
 			identifier: booleanOr.rightNotBoolean
-			count: 1
-			path: scripts/restore-avatars.php
-
-		-
-			rawMessage: 'Parameter #1 $filename of function is_file expects string, string|false given.'
-			identifier: argument.type
-			count: 1
-			path: scripts/restore-avatars.php
-
-		-
-			rawMessage: 'Parameter #1 $filename of function unlink expects string, string|false given.'
-			identifier: argument.type
 			count: 1
 			path: scripts/restore-avatars.php
 
@@ -5317,18 +4843,6 @@ parameters:
 			path: test/accounts.php
 
 		-
-			rawMessage: 'File is missing a "declare(strict_types=1)" declaration.'
-			identifier: ergebnis.declareStrictTypes
-			count: 1
-			path: test/accounts.php
-
-		-
-			rawMessage: 'Loose comparison via "==" between mixed and mixed is not allowed.'
-			identifier: equal.notAllowed
-			count: 2
-			path: test/accounts.php
-
-		-
 			rawMessage: 'Offset ''currentStep'' might not exist on array<string, mixed>.'
 			identifier: offsetAccess.notFound
 			count: 1
@@ -5521,12 +5035,6 @@ parameters:
 			path: test/announcement.php
 
 		-
-			rawMessage: 'File is missing a "declare(strict_types=1)" declaration.'
-			identifier: ergebnis.declareStrictTypes
-			count: 1
-			path: test/announcement.php
-
-		-
 			rawMessage: Offset 'status' might not exist on array.
 			identifier: offsetAccess.notFound
 			count: 1
@@ -5591,12 +5099,6 @@ parameters:
 			identifier: require.fileNotFound
 			count: 1
 			path: test/announcement.php
-
-		-
-			rawMessage: 'File is missing a "declare(strict_types=1)" declaration.'
-			identifier: ergebnis.declareStrictTypes
-			count: 1
-			path: test/assembly.php
 
 		-
 			rawMessage: 'Offset 0 might not exist on array<0|1|2, resource>.'
@@ -5925,12 +5427,6 @@ parameters:
 		-
 			rawMessage: Constructor of class XF\Install\Helper has an unused parameter $app.
 			identifier: constructor.unusedParameter
-			count: 1
-			path: test/fixtures/observation-xf.php
-
-		-
-			rawMessage: 'File is missing a "declare(strict_types=1)" declaration.'
-			identifier: ergebnis.declareStrictTypes
 			count: 1
 			path: test/fixtures/observation-xf.php
 
@@ -6523,36 +6019,6 @@ parameters:
 			path: test/history.php
 
 		-
-			rawMessage: 'File is missing a "declare(strict_types=1)" declaration.'
-			identifier: ergebnis.declareStrictTypes
-			count: 1
-			path: test/history.php
-
-		-
-			rawMessage: 'Loose comparison via "==" between int and mixed is not allowed.'
-			identifier: equal.notAllowed
-			count: 1
-			path: test/history.php
-
-		-
-			rawMessage: 'Loose comparison via "==" between mixed and (float|int) is not allowed.'
-			identifier: equal.notAllowed
-			count: 2
-			path: test/history.php
-
-		-
-			rawMessage: 'Loose comparison via "==" between mixed and int is not allowed.'
-			identifier: equal.notAllowed
-			count: 4
-			path: test/history.php
-
-		-
-			rawMessage: 'Loose comparison via "==" between mixed and mixed is not allowed.'
-			identifier: equal.notAllowed
-			count: 5
-			path: test/history.php
-
-		-
 			rawMessage: Offset 'originalId' might not exist on array.
 			identifier: offsetAccess.notFound
 			count: 1
@@ -6883,18 +6349,6 @@ parameters:
 			path: test/integration.php
 
 		-
-			rawMessage: 'File is missing a "declare(strict_types=1)" declaration.'
-			identifier: ergebnis.declareStrictTypes
-			count: 1
-			path: test/integration.php
-
-		-
-			rawMessage: 'Loose comparison via "==" between mixed and mixed is not allowed.'
-			identifier: equal.notAllowed
-			count: 1
-			path: test/integration.php
-
-		-
 			rawMessage: 'Offset ''enabled'' might not exist on array<string, mixed>.'
 			identifier: offsetAccess.notFound
 			count: 1
@@ -6920,12 +6374,6 @@ parameters:
 
 		-
 			rawMessage: 'Parameter #1 $array of function array_keys expects array, mixed given.'
-			identifier: argument.type
-			count: 1
-			path: test/integration.php
-
-		-
-			rawMessage: 'Parameter #1 $haystack of function str_contains expects string, mixed given.'
 			identifier: argument.type
 			count: 1
 			path: test/integration.php
@@ -6961,12 +6409,6 @@ parameters:
 			path: test/integration.php
 
 		-
-			rawMessage: 'Parameter #2 $needle of function str_contains expects string, string|false given.'
-			identifier: argument.type
-			count: 1
-			path: test/integration.php
-
-		-
 			rawMessage: 'Path in require() "/app/forum/src/XF.php" is not a file or it does not exist.'
 			identifier: require.fileNotFound
 			count: 1
@@ -6983,12 +6425,6 @@ parameters:
 			identifier: callable.nonCallable
 			count: 1
 			path: test/integration.php
-
-		-
-			rawMessage: 'File is missing a "declare(strict_types=1)" declaration.'
-			identifier: ergebnis.declareStrictTypes
-			count: 1
-			path: test/mail.php
 
 		-
 			rawMessage: 'Path in require() "/app/forum/src/XF.php" is not a file or it does not exist.'
@@ -7075,12 +6511,6 @@ parameters:
 			path: test/minecraft-endpoint.php
 
 		-
-			rawMessage: 'File is missing a "declare(strict_types=1)" declaration.'
-			identifier: ergebnis.declareStrictTypes
-			count: 1
-			path: test/minecraft-endpoint.php
-
-		-
 			rawMessage: 'Parameter #1 $haystack of function str_contains expects string, mixed given.'
 			identifier: argument.type
 			count: 7
@@ -7114,12 +6544,6 @@ parameters:
 			rawMessage: Cannot access property $user_id on XF\Entity\User|null.
 			identifier: property.nonObject
 			count: 7
-			path: test/minecraft-link.php
-
-		-
-			rawMessage: 'File is missing a "declare(strict_types=1)" declaration.'
-			identifier: ergebnis.declareStrictTypes
-			count: 1
 			path: test/minecraft-link.php
 
 		-
@@ -7285,12 +6709,6 @@ parameters:
 			path: test/minecraft.php
 
 		-
-			rawMessage: 'File is missing a "declare(strict_types=1)" declaration.'
-			identifier: ergebnis.declareStrictTypes
-			count: 1
-			path: test/minecraft.php
-
-		-
 			rawMessage: Offset 'bedrock' might not exist on non-empty-array.
 			identifier: offsetAccess.notFound
 			count: 1
@@ -7351,24 +6769,6 @@ parameters:
 			path: test/minecraft.php
 
 		-
-			rawMessage: 'Parameter #1 $filename of function file_put_contents expects string, (string|false) given.'
-			identifier: argument.type
-			count: 24
-			path: test/minecraft.php
-
-		-
-			rawMessage: 'Parameter #1 $filename of function is_file expects string, (string|false) given.'
-			identifier: argument.type
-			count: 1
-			path: test/minecraft.php
-
-		-
-			rawMessage: 'Parameter #1 $filename of function unlink expects string, (string|false) given.'
-			identifier: argument.type
-			count: 2
-			path: test/minecraft.php
-
-		-
 			rawMessage: 'Parameter #1 $haystack of function str_contains expects string, string|false given.'
 			identifier: argument.type
 			count: 1
@@ -7378,12 +6778,6 @@ parameters:
 			rawMessage: 'Parameter #1 $json of function json_decode expects string, string|false given.'
 			identifier: argument.type
 			count: 2
-			path: test/minecraft.php
-
-		-
-			rawMessage: 'Parameter #1 $path of static method Storm\Forum\Service\MinecraftStatus::read() expects string, (string|false) given.'
-			identifier: argument.type
-			count: 28
 			path: test/minecraft.php
 
 		-
@@ -7413,12 +6807,6 @@ parameters:
 		-
 			rawMessage: Cannot access offset 'node:reports' on mixed.
 			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: test/portal.php
-
-		-
-			rawMessage: 'File is missing a "declare(strict_types=1)" declaration.'
-			identifier: ergebnis.declareStrictTypes
 			count: 1
 			path: test/portal.php
 
@@ -7597,18 +6985,6 @@ parameters:
 			path: test/presentation.php
 
 		-
-			rawMessage: 'File is missing a "declare(strict_types=1)" declaration.'
-			identifier: ergebnis.declareStrictTypes
-			count: 1
-			path: test/presentation.php
-
-		-
-			rawMessage: 'Loose comparison via "==" between mixed and int is not allowed.'
-			identifier: equal.notAllowed
-			count: 1
-			path: test/presentation.php
-
-		-
 			rawMessage: Offset 'appearance' might not exist on array.
 			identifier: offsetAccess.notFound
 			count: 1
@@ -7711,12 +7087,6 @@ parameters:
 			path: test/preview.php
 
 		-
-			rawMessage: 'File is missing a "declare(strict_types=1)" declaration.'
-			identifier: ergebnis.declareStrictTypes
-			count: 1
-			path: test/preview.php
-
-		-
 			rawMessage: 'Parameter #1 $user of static method XF::asVisitor() expects XF\Entity\User, XF\Entity\User|null given.'
 			identifier: argument.type
 			count: 1
@@ -7801,12 +7171,6 @@ parameters:
 			path: test/recovery-step.php
 
 		-
-			rawMessage: 'File is missing a "declare(strict_types=1)" declaration.'
-			identifier: ergebnis.declareStrictTypes
-			count: 1
-			path: test/recovery-step.php
-
-		-
 			rawMessage: 'Offset ''completion_date'' might not exist on array<string, mixed>.'
 			identifier: offsetAccess.notFound
 			count: 1
@@ -7883,12 +7247,6 @@ parameters:
 			identifier: require.fileNotFound
 			count: 1
 			path: test/recovery-step.php
-
-		-
-			rawMessage: 'File is missing a "declare(strict_types=1)" declaration.'
-			identifier: ergebnis.declareStrictTypes
-			count: 1
-			path: test/staff-stats.php
 
 		-
 			rawMessage: 'Path in require() "/opt/storm-forum/addon/Storm/Forum/Service/StaffStats.php" is not a file or it does not exist.'
@@ -8074,24 +7432,6 @@ parameters:
 			rawMessage: 'Cannot call method save() on XF\Entity\User|null.'
 			identifier: method.nonObject
 			count: 4
-			path: test/styles.php
-
-		-
-			rawMessage: 'File is missing a "declare(strict_types=1)" declaration.'
-			identifier: ergebnis.declareStrictTypes
-			count: 1
-			path: test/styles.php
-
-		-
-			rawMessage: 'Loose comparison via "==" between int and mixed is not allowed.'
-			identifier: equal.notAllowed
-			count: 3
-			path: test/styles.php
-
-		-
-			rawMessage: 'Loose comparison via "==" between mixed and mixed is not allowed.'
-			identifier: equal.notAllowed
-			count: 3
 			path: test/styles.php
 
 		-
@@ -8293,12 +7633,6 @@ parameters:
 			path: test/styles.php
 
 		-
-			rawMessage: 'File is missing a "declare(strict_types=1)" declaration.'
-			identifier: ergebnis.declareStrictTypes
-			count: 1
-			path: test/theme-build.php
-
-		-
 			rawMessage: 'Path in require() "/app/forum/src/XF.php" is not a file or it does not exist.'
 			identifier: require.fileNotFound
 			count: 1
@@ -8332,12 +7666,6 @@ parameters:
 			rawMessage: 'Cannot call method setAttribute() on DOMElement|null.'
 			identifier: method.nonObject
 			count: 2
-			path: themes/flexile/build.php
-
-		-
-			rawMessage: 'File is missing a "declare(strict_types=1)" declaration.'
-			identifier: ergebnis.declareStrictTypes
-			count: 1
 			path: themes/flexile/build.php
 
 		-

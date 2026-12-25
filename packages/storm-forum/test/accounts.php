@@ -1,6 +1,9 @@
 <?php
 
+declare(strict_types=1);
+
 // Native account/retirement regressions run only in the disposable licensed fixture.
+require __DIR__ . '/fixtures/native-integer.php';
 require '/app/forum/src/XF.php';
 XF::start('/app/forum');
 set_exception_handler(static function (Throwable $error): void {
@@ -151,7 +154,7 @@ $check($media === $app->db()->fetchAll('SELECT attachment_id,data_id,content_id,
 $count = $app->db()->fetchOne('SELECT COUNT(*) FROM xf_post');
 $run('storm:history');
 $run('storm:seed');
-$check($count == $app->db()->fetchOne('SELECT COUNT(*) FROM xf_post') && $app->registry()->get('stormForumHistoricalUsers')[1] === $entry, 'Repeat release recreated profiles, posts or seeds');
+$check(stormNativeInteger($count) === stormNativeInteger($app->db()->fetchOne('SELECT COUNT(*) FROM xf_post')) && $app->registry()->get('stormForumHistoricalUsers')[1] === $entry, 'Repeat release recreated profiles, posts or seeds');
 $portal = $app->controller(Storm\Forum\Pub\Controller\Portal::class, $app->request());
 $guest = $app->repository('XF:User')->getGuestUser();
 $app->request()->set('page', 1);
@@ -161,7 +164,7 @@ $second = XF::asVisitor($guest, fn() => $portal->actionIndex());
 $firstIds = array_keys($first->getParam('news')->toArray());
 $secondIds = array_keys($second->getParam('news')->toArray());
 $check(count($firstIds) === 12 && count($secondIds) > 0 && !array_intersect($firstIds, $secondIds), 'News pagination hides or duplicates archived announcements');
-$check($first->getParam('total') == $app->db()->fetchOne('SELECT COUNT(*) FROM xf_thread WHERE node_id = ? AND discussion_state = ?', [$nodes['node:news'], 'visible']), 'Portal pagination includes retired or private content');
+$check(stormNativeInteger($first->getParam('total')) === stormNativeInteger($app->db()->fetchOne('SELECT COUNT(*) FROM xf_thread WHERE node_id = ? AND discussion_state = ?', [$nodes['node:news'], 'visible'])), 'Portal pagination includes retired or private content');
 $app->request()->set('page', 1);
 // Recovery uses the same native author/staff visibility gate as reports.
 $recovery = $app->em()->find('XF:Forum', $nodes['node:recovery']);

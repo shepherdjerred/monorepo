@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 // The installation password stays in process memory, never in argv or command output.
 require '/app/forum/src/XF.php';
 XF::start('/app/forum');

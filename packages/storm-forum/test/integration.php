@@ -1,6 +1,9 @@
 <?php
 
+declare(strict_types=1);
+
 // Runs only against the disposable local installation, never a deployed forum.
+require __DIR__ . '/fixtures/native-integer.php';
 require '/app/forum/src/XF.php';
 XF::start('/app/forum');
 set_exception_handler(static function (Throwable $error): void {
@@ -18,7 +21,7 @@ $map = $app->registry()->get('stormForumMap');
 $check(count(array_filter(array_keys($map), fn($key) => str_starts_with($key, 'node:'))) === 22, 'Managed node count incorrect');
 $before = $app->db()->fetchOne('SELECT COUNT(*) FROM xf_node');
 $app->service('Storm\Forum:Configuration')->apply((require '/opt/storm-forum/runtime/manifest.php')(), 'beta');
-$check($before == $app->db()->fetchOne('SELECT COUNT(*) FROM xf_node'), 'Repeat configuration created duplicate nodes');
+$check(stormNativeInteger($before) === stormNativeInteger($app->db()->fetchOne('SELECT COUNT(*) FROM xf_node')), 'Repeat configuration created duplicate nodes');
 $check($map === $app->registry()->get('stormForumMap'), 'Repeat configuration changed stable IDs');
 $reactions = $app->finder('XF:Reaction')->where('active', true)->order('display_order')->fetch();
 $check(count($reactions) === 10, 'Classic reaction choices differ');
@@ -48,7 +51,9 @@ foreach ($sharedNavigation['tabs'] as $tab) {
     }
 }
 foreach (['MAIL_SMTP_PASSWORD', 'TURNSTILE_SECRET_KEY'] as $key) {
-    $check(!str_contains($app->db()->fetchOne('SELECT GROUP_CONCAT(option_value) FROM xf_option'), getenv($key)), 'Credential leaked into options');
+    $credential = getenv($key);
+    $options = $app->db()->fetchOne('SELECT GROUP_CONCAT(option_value) FROM xf_option');
+    $check(is_string($credential) && is_string($options) && !str_contains($options, $credential), 'Credential leaked into options');
 }
 echo "Configuration repeatability and secret storage assertions passed.\n";
 $makeUser = static function (string $name) use ($app) {
@@ -70,7 +75,7 @@ $staff = $app->em()->find('XF:User', 1);
 $guest = $app->repository('XF:User')->getGuestUser();
 $check(!$guest->hasPermission('general', 'stormViewStaffStats'), 'Guest has staff stats permission');
 $check(!$author->hasPermission('general', 'stormViewStaffStats'), 'Member has staff stats permission');
-$check($staff->hasPermission('general', 'stormViewStaffStats'), 'Staff lacks staff stats permission');
+$check((bool) $staff->hasPermission('general', 'stormViewStaffStats'), 'Staff lacks staff stats permission');
 $check(\Storm\Forum\Service\StaffStats::playerPath('XiguaJerred') === '/api/staff/players/XiguaJerred/moderation', 'Staff player route differs');
 $check(\Storm\Forum\Service\StaffStats::playerPath('../raw') === null, 'Staff player route accepts path traversal');
 $check(\Storm\Forum\Service\StaffStats::playerPath('00112233-4455-6677-8899-aabbccddeeff') !== null, 'Staff player route rejects UUID');
@@ -110,9 +115,9 @@ foreach ([[$guest, false], [$author, true], [$other, false], [$staff, true]] as 
 }
 $staffForum = $app->em()->find('XF:Forum', $map['node:staff']);
 $check(!XF::asVisitor($author, fn() => $staffForum->canView()), 'Member can view staff forum');
-$check(XF::asVisitor($staff, fn() => $staffForum->canView()), 'Staff cannot view staff forum');
+$check(XF::asVisitor($staff, fn() => (bool) $staffForum->canView()), 'Staff cannot view staff forum');
 foreach (['news','rules','general','feedback','bugs','voting','towns','lysergia','boomerville','keystone','marketplace','chaos','games'] as $public) {
-    $check(XF::asVisitor($author, fn() => $app->em()->find('XF:Forum', $map['node:' . $public])->canCreateThread()), 'Restored public forum is not open for members: ' . $public);
+    $check(XF::asVisitor($author, fn() => (bool) $app->em()->find('XF:Forum', $map['node:' . $public])->canCreateThread()), 'Restored public forum is not open for members: ' . $public);
 }
 $check(!$author->hasPermission('general', 'submitWithoutApproval'), 'New account can bypass approval');
 $check(!$author->hasPermission('conversation', 'start'), 'New account can start messages');
@@ -125,7 +130,7 @@ $author->message_count = 3;
 $author->register_date = time() - 3600;
 $check(!$criteria->isMatched($author), 'Young account qualified');
 $author->register_date = time() - 86401;
-$check($criteria->isMatched($author), 'Established account did not qualify');
+$check((bool) $criteria->isMatched($author), 'Established account did not qualify');
 echo "Author/staff privacy, announcement permissions, approval and promotion assertions passed.\n";
 $new = $makeUser('LocalModeration' . bin2hex(random_bytes(3)));
 $new->register_date = time() - 86401;

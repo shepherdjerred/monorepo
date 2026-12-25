@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 // Fixed read-only completion checks for one explicitly acknowledged native step.
 // No migration, registry checkpoint, ownership marker or job is changed here.
 if (!class_exists(\Storm\Forum\Service\RequiredFile::class)) {

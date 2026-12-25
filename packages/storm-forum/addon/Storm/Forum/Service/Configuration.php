@@ -1,9 +1,14 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Storm\Forum\Service;
 
 if (!class_exists(ErrorBoundary::class)) {
     require_once __DIR__ . '/ErrorBoundary.php';
+}
+if (!class_exists(HistoryRecords::class)) {
+    require_once __DIR__ . '/HistoryRecords.php';
 }
 if (!class_exists(RequiredFile::class)) {
     require_once __DIR__ . '/RequiredFile.php';
@@ -42,7 +47,7 @@ final class Configuration extends \XF\Service\AbstractService
     private function managed(string $key, string $type): \XF\Mvc\Entity\Entity
     {
         if (isset($this->map[$key])) {
-            $entity = $this->em()->find($type, $this->map[$key]);
+            $entity = $this->em()->find($type, HistoryRecords::id($this->map[$key]) ?? 0);
             if (!$entity) {
                 throw new \RuntimeException("Managed entity missing: {$key}");
             }
@@ -54,6 +59,12 @@ final class Configuration extends \XF\Service\AbstractService
     private function remember(string $key, \XF\Mvc\Entity\Entity $entity): void
     {
         $this->map[$key] = $entity->getEntityId();
+    }
+
+    /** The native ID of a managed record; the stored map can hold it as a string of digits. */
+    private function managedId(string $key): int
+    {
+        return HistoryRecords::id($this->map[$key] ?? null) ?? throw new \RuntimeException("Managed ID missing: {$key}");
     }
 
     private function permissions(int $groupId, array $values, ?int $nodeId = null): void
@@ -93,7 +104,7 @@ final class Configuration extends \XF\Service\AbstractService
             'conversation' => ['start' => 'unset', 'receive' => 'allow'],
             'profilePost' => ['post' => 'unset', 'comment' => 'unset'],
         ]);
-        $this->permissions($trusted->user_group_id, [
+        $this->permissions($this->managedId('group:trusted'), [
             'general' => ['submitWithoutApproval' => 'allow', 'editSignature' => 'allow'],
             'conversation' => ['start' => 'allow'],
             'profilePost' => ['post' => 'allow', 'comment' => 'allow'],
@@ -133,7 +144,8 @@ final class Configuration extends \XF\Service\AbstractService
     private function nodes(array $manifest): void
     {
         foreach ($manifest['nodes'] as $order => $definition) {
-            $node = $this->managed('node:' . $definition['key'], 'XF:Node');
+            $key = 'node:' . $definition['key'];
+            $node = $this->managed($key, 'XF:Node');
             $node->title = $definition['title'];
             if (isset($definition['description'])) {
                 $node->description = $definition['description'];
@@ -155,17 +167,17 @@ final class Configuration extends \XF\Service\AbstractService
             // New parents start with lft/rgt = 0. Materialize the native tree before
             // creating their children so XF can validate the parent relationship.
             $this->service('XF:Node\RebuildNestedSet', 'XF:Node', ['parentField' => 'parent_node_id'])->rebuildNestedSetInfo();
-            $this->remember('node:' . $definition['key'], $node);
+            $this->remember($key, $node);
             if ($definition['type'] !== 'Forum') {
                 continue;
             }
-            $id = $node->node_id;
+            $id = $this->managedId($key);
             $access = $definition['access'];
             if (in_array($access, ['public', 'announcements'], true)) {
                 $this->permissions(1, ['forum' => ['viewAttachment' => 'content_allow']], $id);
             }
             if ($access === 'public') {
-                foreach ([2, $this->map['group:trusted']] as $groupId) {
+                foreach ([2, $this->managedId('group:trusted')] as $groupId) {
                     $this->permissions($groupId, ['forum' => ['postThread' => 'content_allow', 'postReply' => 'content_allow']], $id);
                 }
             }
@@ -174,19 +186,19 @@ final class Configuration extends \XF\Service\AbstractService
                 // Reset inherited grants at this node; staff can explicitly grant them back.
                 $this->permissions(1, ['general' => ['viewNode' => 'reset']], $id);
                 $this->permissions(2, ['forum' => ['viewOthers' => 'reset']], $id);
-                $this->permissions($this->map['group:trusted'], ['forum' => ['viewOthers' => 'reset']], $id);
+                $this->permissions($this->managedId('group:trusted'), ['forum' => ['viewOthers' => 'reset']], $id);
                 foreach ([3, 4] as $staffId) {
                     $this->permissions($staffId, ['general' => ['viewNode' => 'content_allow'], 'forum' => ['viewOthers' => 'content_allow']], $id);
                 }
             } elseif ($access === 'staff') {
-                foreach ([1, 2, $this->map['group:trusted']] as $groupId) {
+                foreach ([1, 2, $this->managedId('group:trusted')] as $groupId) {
                     $this->permissions($groupId, ['general' => ['viewNode' => 'reset']], $id);
                 }
                 foreach ([3, 4] as $staffId) {
                     $this->permissions($staffId, ['general' => ['viewNode' => 'content_allow']], $id);
                 }
             } elseif ($access === 'announcements') {
-                foreach ([1, 2, $this->map['group:trusted']] as $groupId) {
+                foreach ([1, 2, $this->managedId('group:trusted')] as $groupId) {
                     $this->permissions($groupId, ['forum' => ['postThread' => 'reset']], $id);
                 }
                 foreach ([3, 4] as $staffId) {

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 // Only the disposable licensed integration installation may execute this fixture.
 require '/app/forum/src/XF.php';
 XF::start('/app/forum');
