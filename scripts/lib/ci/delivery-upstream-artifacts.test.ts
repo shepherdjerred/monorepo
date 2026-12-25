@@ -45,20 +45,20 @@ const original = ArtifactVersionSchema.parse({
   },
 });
 const originalImage = ArtifactVersionSchema.parse({
-  id: "upstream/minecraft/minecraft-server/original",
-  serviceId: "minecraft",
-  component: "image:minecraft-server",
+  id: "upstream/mc-router/mc-router/original",
+  serviceId: "mc-router",
+  component: "image:mc-router",
   kind: "image",
   buildId: "upstream/original-image-build",
   version: "2026.1.0",
   sourceRevision: "a".repeat(40),
   createdAt: "2026-10-17T10:00:00.000Z",
-  uri: "docker.io/itzg/minecraft-server",
+  uri: "docker.io/itzg/mc-router",
   digest: imageDigest,
   origin: {
     kind: "upstream",
     repository: "https://docker.io",
-    name: "itzg/minecraft-server",
+    name: "itzg/mc-router",
     version: "2026.1.0",
     checksum: imageDigest,
   },
@@ -82,8 +82,8 @@ const minecraftChart: VersionCatalogEntry = {
   value: "5.2.0",
   component: true,
 };
-const minecraftImage: VersionCatalogEntry = {
-  name: "itzg/minecraft-server",
+const routerImage: VersionCatalogEntry = {
+  name: "itzg/mc-router",
   category: "upstream",
   artifactType: "image",
   management: {
@@ -139,7 +139,7 @@ test("unchanged pins reuse original identities without credentials, upstream ava
         query.kind === "chart" ? original : originalImage,
       acquireUpstreamArtifact: unexpected,
     },
-    catalog(minecraftChart, minecraftImage),
+    catalog(minecraftChart, routerImage),
     producer,
     {
       credentials: unexpected,
@@ -333,7 +333,7 @@ test("an image component is acquired from the catalog pin without any network ac
           return verified(input);
         },
       },
-      catalog(minecraftImage),
+      catalog(routerImage),
       producer,
       {
         credentials: unexpected,
@@ -345,15 +345,15 @@ test("an image component is acquired from the catalog pin without any network ac
   }
   expect(requests).toHaveLength(2);
   expect(requests[0]).toEqual({
-    requestId: "ci/1/42/acquire/minecraft/itzg/minecraft-server/2026.1.0",
-    serviceId: "minecraft",
+    requestId: "ci/1/42/acquire/mc-router/itzg/mc-router/2026.1.0",
+    serviceId: "mc-router",
     sourceRevision: producer.sourceRevision,
     pipeline: { repositoryId: 1, pipelineNumber: 42 },
     artifact: {
-      id: `upstream/minecraft/minecraft-server/2026.1.0/${"e".repeat(64)}`,
-      component: "image:minecraft-server",
+      id: `upstream/mc-router/mc-router/2026.1.0/${"e".repeat(64)}`,
+      component: "image:mc-router",
       kind: "image",
-      uri: "docker.io/itzg/minecraft-server",
+      uri: "docker.io/itzg/mc-router",
       digest: imageDigest,
       version: "2026.1.0",
       origin: originalImage.origin,
@@ -418,7 +418,7 @@ test("a catalog outage, a corrupt original identity and an unverified acquisitio
           status: "pending",
         }),
       },
-      catalog(minecraftImage),
+      catalog(routerImage),
       producer,
       {
         credentials: unexpected,
@@ -601,25 +601,23 @@ test("registers one acquisition under every active catalog service that acquires
 
 test("acquires an aliased image from its repository under the alias's component", async () => {
   const aliasedImage: VersionCatalogEntry = {
-    ...minecraftImage,
+    ...routerImage,
     management: {
       managed: true,
       datasource: "docker",
       registryUrl: "https://docker.io",
       versioning: "docker",
-      packageName: "itzg/minecraft-server-upstream",
+      packageName: "itzg/mc-router-upstream",
     },
   };
   const { requests, selected } = await acquire(aliasedImage);
-  expect(selected.map((artifact) => artifact.serviceId)).toEqual(["minecraft"]);
+  expect(selected.map((artifact) => artifact.serviceId)).toEqual(["mc-router"]);
   expect(requests).toHaveLength(1);
-  expect(requests[0]?.artifact.component).toBe("image:minecraft-server");
-  expect(requests[0]?.artifact.uri).toBe(
-    "docker.io/itzg/minecraft-server-upstream",
-  );
+  expect(requests[0]?.artifact.component).toBe("image:mc-router");
+  expect(requests[0]?.artifact.uri).toBe("docker.io/itzg/mc-router-upstream");
   expect(requests[0]?.artifact.origin).toMatchObject({
     repository: "https://docker.io",
-    name: "itzg/minecraft-server-upstream",
+    name: "itzg/mc-router-upstream",
   });
 });
 

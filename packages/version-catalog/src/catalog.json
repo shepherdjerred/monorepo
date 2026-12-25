@@ -313,8 +313,7 @@
       "notes": [
         "java25 variant for Paper 26.x used by mc-sandbox and the-storm-server:",
         "Minecraft 26.1 and newer requires running the server with Java 25 or above."
-      ],
-      "component": true
+      ]
     },
     {
       "name": "plexinc/pms-docker",
