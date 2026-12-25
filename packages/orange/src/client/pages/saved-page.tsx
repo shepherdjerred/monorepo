@@ -7,7 +7,18 @@ import type {
   SavedKind,
   ViewerState,
 } from "@shepherdjerred/orange/shared/types.ts";
+import { TextTabs } from "@shepherdjerred/orange/client/components/text-tabs.tsx";
+import { PageTitle } from "@shepherdjerred/orange/client/lib/page-title.tsx";
 import { useTRPC } from "@shepherdjerred/orange/client/lib/trpc.ts";
+
+const KIND_OPTIONS: readonly {
+  readonly value: SavedKind | "ALL";
+  readonly label: string;
+}[] = [
+  { value: "ALL", label: "all" },
+  { value: "BOOKMARK", label: "saved here" },
+  { value: "HN_FAVORITE", label: "hn favorites" },
+];
 
 export function SavedPage(props: { readonly viewer: ViewerState | undefined }) {
   const trpc = useTRPC();
@@ -33,7 +44,8 @@ export function SavedPage(props: { readonly viewer: ViewerState | undefined }) {
 
   if (!authenticated) {
     return (
-      <div className="hn-section-card">
+      <div className="hn-block">
+        <PageTitle name="Saved" />
         <h1>Saved &amp; Favorites</h1>
         <p>
           <Link to="/login">Sign in with Hacker News</Link> to view your synced
@@ -45,42 +57,14 @@ export function SavedPage(props: { readonly viewer: ViewerState | undefined }) {
 
   return (
     <div>
+      <PageTitle name="Saved" />
       <h1 className="sr-only">Saved &amp; Favorites</h1>
-      <div className="hn-chrono-bar">
-        <div
-          className="hn-filter-pills"
-          role="group"
-          aria-label="Saved item type"
-        >
-          <button
-            type="button"
-            className={kind === "ALL" ? "hn-pill is-active" : "hn-pill"}
-            onClick={() => {
-              setKind("ALL");
-            }}
-          >
-            All
-          </button>
-          <button
-            type="button"
-            className={kind === "BOOKMARK" ? "hn-pill is-active" : "hn-pill"}
-            onClick={() => {
-              setKind("BOOKMARK");
-            }}
-          >
-            1P Bookmarks
-          </button>
-          <button
-            type="button"
-            className={kind === "HN_FAVORITE" ? "hn-pill is-active" : "hn-pill"}
-            onClick={() => {
-              setKind("HN_FAVORITE");
-            }}
-          >
-            HN Favorites
-          </button>
-        </div>
-      </div>
+      <TextTabs
+        label="Saved items to show"
+        value={kind}
+        options={KIND_OPTIONS}
+        onSelect={setKind}
+      />
 
       <LoadingBlock
         values={{ items: Loaded.strict(Loaded.fromQuery(savedQuery)) }}
@@ -93,62 +77,47 @@ export function SavedPage(props: { readonly viewer: ViewerState | undefined }) {
               {items.map((item) => (
                 <li
                   key={`${item.kind}-${String(item.itemId)}`}
-                  className="hn-section-card"
-                  style={{
-                    marginBottom: 0,
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    gap: "10px",
-                  }}
+                  className="hn-list-row"
                 >
                   <div>
-                    <div>
-                      {item.urlSnapshot === null ? (
-                        <Link
-                          to="/item/$id"
-                          params={{ id: String(item.itemId) }}
-                        >
-                          <strong>
-                            {item.titleSnapshot ??
-                              `Item #${String(item.itemId)}`}
-                          </strong>
-                        </Link>
-                      ) : (
-                        <a href={item.urlSnapshot} rel="noopener noreferrer">
-                          <strong>
-                            {item.titleSnapshot ??
-                              `Item #${String(item.itemId)}`}
-                          </strong>
-                        </a>
-                      )}
-                    </div>
-                    <div className="hn-story-meta">
-                      <span className="hn-best-rank-tag">
-                        {item.kind === "BOOKMARK" ? "bookmark" : "hn favorite"}
-                      </span>
-                      {item.authorSnapshot !== null && (
-                        <span>by {item.authorSnapshot}</span>
-                      )}
+                    {item.urlSnapshot === null ? (
                       <Link to="/item/$id" params={{ id: String(item.itemId) }}>
-                        comments
+                        {item.titleSnapshot ?? `Item #${String(item.itemId)}`}
                       </Link>
-                    </div>
+                    ) : (
+                      <a href={item.urlSnapshot} rel="noopener noreferrer">
+                        {item.titleSnapshot ?? `Item #${String(item.itemId)}`}
+                      </a>
+                    )}
                   </div>
-                  {item.kind === "BOOKMARK" && (
-                    <button
-                      type="button"
-                      className="hn-btn"
-                      onClick={() => {
-                        removeBookmark.mutate({
-                          itemId: item.itemId,
-                          saved: false,
-                        });
-                      }}
-                    >
-                      Remove
-                    </button>
-                  )}
+                  <div className="hn-story-meta">
+                    <span>
+                      {item.kind === "BOOKMARK" ? "saved" : "hn favorite"}
+                    </span>
+                    {item.authorSnapshot !== null && (
+                      <span>by {item.authorSnapshot}</span>
+                    )}
+                    <span aria-hidden="true">|</span>
+                    <Link to="/item/$id" params={{ id: String(item.itemId) }}>
+                      comments
+                    </Link>
+                    {item.kind === "BOOKMARK" && (
+                      <>
+                        <span aria-hidden="true">|</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            removeBookmark.mutate({
+                              itemId: item.itemId,
+                              saved: false,
+                            });
+                          }}
+                        >
+                          remove
+                        </button>
+                      </>
+                    )}
+                  </div>
                 </li>
               ))}
             </ul>

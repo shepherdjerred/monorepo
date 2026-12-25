@@ -85,12 +85,11 @@ export function RootShell() {
             !viewer.account.hnSessionValid && (
               <div className="hn-banner hn-banner-warn" role="status">
                 <span>
-                  Your Hacker News session expired — your 1P notes &amp;
-                  bookmarks remain intact, but upvotes and replies need a fresh
-                  login.
+                  Your Hacker News session expired. Sign in again to vote and
+                  reply. Your notes and bookmarks are safe.
                 </span>
-                <Link to="/login" className="hn-btn hn-btn-primary">
-                  Re-authenticate
+                <Link to="/login" className="hn-btn">
+                  Sign in
                 </Link>
               </div>
             )}
@@ -98,37 +97,14 @@ export function RootShell() {
         </main>
 
         <footer className="hn-footer">
-          <div className="hn-footer-links">
-            <Link to="/chrono" search={{ filter: undefined }}>
-              Chrono
-            </Link>
-            <span aria-hidden="true">|</span>
-            <Link to="/front" search={{ day: undefined, page: 1 }}>
-              Past
-            </Link>
-            <span aria-hidden="true">|</span>
-            <Link to="/search" search={DEFAULT_SEARCH_ROUTE}>
-              Search
-            </Link>
-            <span aria-hidden="true">|</span>
-            <Link to="/filters">Filters</Link>
-            <span aria-hidden="true">|</span>
-            <Link to="/notes">Notes &amp; mutes</Link>
-            <span aria-hidden="true">|</span>
-            <Link to="/settings">Settings</Link>
-            <span aria-hidden="true">|</span>
-            <a
-              href="https://news.ycombinator.com"
-              rel="noopener noreferrer"
-              target="_blank"
-            >
-              news.ycombinator.com
-            </a>
-          </div>
-          <div>
-            Orange — unofficial client for Hacker News · not affiliated with Y
-            Combinator · press <code>?</code> for shortcuts
-          </div>
+          Unofficial Hacker News client, not affiliated with Y Combinator |{" "}
+          <a
+            href="https://news.ycombinator.com"
+            rel="noopener noreferrer"
+            target="_blank"
+          >
+            news.ycombinator.com
+          </a>
         </footer>
 
         <KeyboardHelpDialog

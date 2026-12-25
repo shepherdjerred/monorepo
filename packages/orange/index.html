@@ -10,10 +10,13 @@
     <meta name="robots" content="noindex, nofollow" />
     <script>
       try {
-        var s = localStorage.getItem("orange-color-scheme");
-        if (s === "light" || s === "dark") {
-          var m = document.querySelector('meta[name="color-scheme"]');
-          if (m) m.setAttribute("content", s);
+        var a = JSON.parse(localStorage.getItem("orange-appearance")) || {};
+        if (a.palette === "catppuccin") {
+          document.documentElement.dataset.palette = a.palette;
+        }
+        if (a.colorMode === "light" || a.colorMode === "dark") {
+          document.querySelector('meta[name="color-scheme"]').content =
+            a.colorMode;
         }
       } catch (e) {}
     </script>
@@ -24,7 +27,7 @@
     />
     <meta
       name="theme-color"
-      content="#c9520e"
+      content="#b54506"
       media="(prefers-color-scheme: dark)"
     />
     <meta name="apple-mobile-web-app-capable" content="yes" />

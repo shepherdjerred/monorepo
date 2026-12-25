@@ -95,10 +95,10 @@ describe("PrismaHnStore accounts, sessions, and viewer data", () => {
     expect(syncedAcc?.hnSyncedAt).not.toBeNull();
 
     const prefs = await s.updatePreferences(acc1.id, {
-      theme: "dark",
+      colorMode: "dark",
       chronoFilter: "top10",
     });
-    expect(prefs.theme).toBe("dark");
+    expect(prefs.colorMode).toBe("dark");
     expect(prefs.chronoFilter).toBe("top10");
     expect(prefs.defaultHome).toBe("top");
 

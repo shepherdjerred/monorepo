@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import { captureAnalytics } from "./analytics.ts";
 
 test.describe("Orange frontend E2E", () => {
-  test("anonymous browsing, chronological peak-rank filters, search, and WCAG AA accessibility", async ({
+  test("anonymous browsing, chronological filters, search, and WCAG AA accessibility", async ({
     page,
   }) => {
     await page.goto("/");
@@ -25,13 +25,14 @@ test.describe("Orange frontend E2E", () => {
     const frontAxe = await new AxeBuilder({ page }).analyze();
     expect(frontAxe.violations).toEqual([]);
 
-    // Navigate to hckrnews chronological view and switch peak-rank filters
+    // The chronological view shares the story row and has its own title
     await page.getByRole("link", { name: "chrono", exact: true }).click();
     await expect(page).toHaveURL(/\/chrono/);
     await expect(page.getByRole("button", { name: "top 10" })).toBeVisible();
     await page.getByRole("button", { name: "top 10" }).click();
     await expect(page).toHaveURL(/filter=top10/);
-    await expect(page.locator("li.hn-chrono-row").first()).toBeVisible();
+    await expect(page).toHaveTitle("Chronological | Orange");
+    await expect(page.locator("li.hn-story-row").first()).toBeVisible();
 
     // Search view
     await page.getByRole("link", { name: "search", exact: true }).click();
@@ -64,7 +65,7 @@ test.describe("Orange frontend E2E", () => {
     await page.getByRole("link", { name: "notes", exact: true }).click();
     await expect(page).toHaveURL(/\/notes/);
     await page.getByLabel("HN Username", { exact: true }).fill("tptacek");
-    await page.getByLabel("Short Tag", { exact: true }).fill("security");
+    await page.getByLabel("Tag", { exact: true }).fill("security");
     await page
       .getByLabel("Note", { exact: true })
       .fill("Cryptography and infra expert");
@@ -72,13 +73,17 @@ test.describe("Orange frontend E2E", () => {
     await expect(page.getByText("Saved user note.")).toBeVisible();
     await expect(
       page
-        .locator("ul.hn-story-list")
+        .locator("ul.hn-plain-list")
         .getByText("Cryptography and infra expert"),
     ).toBeVisible();
 
     // Open primary fixture story and verify comment tree, inline user note badge, and reply
     await page.goto("/item/40001001");
-    await expect(page.locator("h1.hn-item-title")).toBeVisible();
+    const storyTitle = page.locator("h1.hn-item-title a").first();
+    await expect(storyTitle).toBeVisible();
+    await expect(page).toHaveTitle(
+      `${(await storyTitle.textContent()) ?? ""} | Orange`,
+    );
     await expect(page.getByText("security").first()).toBeVisible();
 
     // Post a reply
@@ -93,12 +98,24 @@ test.describe("Orange frontend E2E", () => {
     ).toBeVisible();
     await page.getByRole("link", { name: "saved", exact: true }).click();
     await expect(page).toHaveURL(/\/saved/);
-    await expect(page.getByText("bookmark").first()).toBeVisible();
+    await expect(page.locator(".hn-list-row").first()).toBeVisible();
 
     // Switch color scheme to Dark and verify <meta name="color-scheme"> persists after reload
     await page.getByRole("link", { name: "settings", exact: true }).click();
-    await page.getByRole("radio", { name: "Dark" }).click();
+    await page.getByLabel("Theme").selectOption("catppuccin");
+    await Promise.all([
+      page.waitForResponse(
+        (response) =>
+          response.url().includes("updatePreferences") &&
+          (response.request().postData() ?? "").includes("dark"),
+      ),
+      page.getByLabel("Light or dark").selectOption("dark"),
+    ]);
     await page.reload();
+    await expect(page.locator("html")).toHaveAttribute(
+      "data-palette",
+      "catppuccin",
+    );
     const colorScheme = await page
       .locator('meta[name="color-scheme"]')
       .getAttribute("content");
@@ -147,21 +164,21 @@ test.describe("Orange frontend E2E", () => {
       page.waitForResponse((response) =>
         response.url().includes("updatePreferences"),
       ),
-      page.getByRole("radio", { name: "Dark" }).click(),
+      page.getByLabel("Light or dark").selectOption("dark"),
     ]);
     await page.evaluate(() => {
-      localStorage.removeItem("orange-color-scheme");
+      localStorage.removeItem("orange-appearance");
     });
     await page.reload();
     await expect(scheme).toHaveAttribute("content", "dark");
-    await expect(page.getByRole("radio", { name: "Dark" })).toBeChecked();
+    await expect(page.getByLabel("Light or dark")).toHaveValue("dark");
 
     // A theme chosen in another tab applies here
     const other = await context.newPage();
     await other.goto("/settings");
-    await other.getByRole("radio", { name: /^Light/u }).click();
+    await other.getByLabel("Light or dark").selectOption("light");
     await expect(scheme).toHaveAttribute("content", "light");
-    await expect(page.getByRole("radio", { name: /^Light/u })).toBeChecked();
+    await expect(page.getByLabel("Light or dark")).toHaveValue("light");
     expect(visits).toHaveLength(1);
   });
 });

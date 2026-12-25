@@ -13,6 +13,9 @@ import {
   formatExactUnix,
   formatRelativeUnix,
 } from "@shepherdjerred/orange/client/lib/time.ts";
+import { TextTabs } from "@shepherdjerred/orange/client/components/text-tabs.tsx";
+import { useKnownUser } from "@shepherdjerred/orange/client/lib/known-users.ts";
+import { PageTitle } from "@shepherdjerred/orange/client/lib/page-title.tsx";
 import { useTRPC } from "@shepherdjerred/orange/client/lib/trpc.ts";
 
 export function UserPage(props: {
@@ -25,6 +28,7 @@ export function UserPage(props: {
     trpc.users.profile.queryOptions({ username: props.username }),
   );
   const loaded = Loaded.fromQuery(query);
+  const known = useKnownUser(props.username);
 
   return (
     <LoadingBlock values={{ profile: loaded }}>
@@ -32,6 +36,7 @@ export function UserPage(props: {
         if (profile === null) {
           return (
             <div className="hn-loading-box">
+              <PageTitle name={props.username} />
               User <strong>{props.username}</strong> not found.
             </div>
           );
@@ -39,89 +44,84 @@ export function UserPage(props: {
 
         return (
           <div>
-            <section className="hn-section-card">
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  gap: "8px",
-                  flexWrap: "wrap",
-                  marginBottom: "8px",
-                }}
-              >
-                <h1 style={{ margin: 0, fontSize: "16px" }}>
-                  <UserBadge
-                    username={profile.username}
-                    note={profile.note}
-                    authenticated={props.viewer?.authenticated === true}
-                  />
-                </h1>
-                <a
-                  href={hnUserUrl(profile.username)}
-                  rel="noopener noreferrer"
-                  target="_blank"
-                  className="hn-btn"
-                >
-                  Open on HN
-                </a>
-              </div>
-
-              <dl className="hn-kv-grid" style={{ margin: 0 }}>
-                <dt style={{ color: "var(--hn-ink-meta)" }}>karma</dt>
-                <dd style={{ margin: 0 }}>{profile.karma.toLocaleString()}</dd>
-                <dt style={{ color: "var(--hn-ink-meta)" }}>created</dt>
-                <dd
-                  style={{ margin: 0 }}
-                  title={formatExactUnix(profile.created)}
-                >
+            <PageTitle name={props.username} />
+            <section className="hn-block">
+              <dl className="hn-kv-grid">
+                <dt>user</dt>
+                <dd>
+                  <h1>
+                    <UserBadge
+                      username={profile.username}
+                      note={profile.note}
+                      authenticated={props.viewer?.authenticated === true}
+                    />
+                  </h1>
+                </dd>
+                {known !== null && (
+                  <>
+                    <dt>known for</dt>
+                    <dd>
+                      {known.about}{" "}
+                      <a
+                        href={known.source}
+                        rel="noopener noreferrer"
+                        target="_blank"
+                      >
+                        source
+                      </a>
+                    </dd>
+                  </>
+                )}
+                <dt>created</dt>
+                <dd title={formatExactUnix(profile.created)}>
                   {formatRelativeUnix(profile.created)}
                 </dd>
+                <dt>karma</dt>
+                <dd>{profile.karma.toLocaleString()}</dd>
                 {profile.aboutBlocks.length > 0 && (
                   <>
-                    <dt style={{ color: "var(--hn-ink-meta)" }}>about</dt>
-                    <dd style={{ margin: 0 }}>
+                    <dt>about</dt>
+                    <dd>
                       <RichText blocks={profile.aboutBlocks} />
                     </dd>
                   </>
                 )}
+                <dt>on hn</dt>
+                <dd>
+                  <a
+                    href={hnUserUrl(profile.username)}
+                    rel="noopener noreferrer"
+                    target="_blank"
+                  >
+                    profile
+                  </a>
+                </dd>
               </dl>
             </section>
 
-            <div className="hn-filter-pills" style={{ marginBottom: "10px" }}>
-              <button
-                type="button"
-                className={tab === "stories" ? "hn-pill is-active" : "hn-pill"}
-                onClick={() => {
-                  setTab("stories");
-                }}
-              >
-                Submissions ({profile.recentStories.length})
-              </button>
-              <button
-                type="button"
-                className={tab === "comments" ? "hn-pill is-active" : "hn-pill"}
-                onClick={() => {
-                  setTab("comments");
-                }}
-              >
-                Comments ({profile.recentComments.length})
-              </button>
-            </div>
+            <TextTabs
+              label="Posts to show"
+              value={tab}
+              options={[
+                {
+                  value: "stories",
+                  label: `submissions (${String(profile.recentStories.length)})`,
+                },
+                {
+                  value: "comments",
+                  label: `comments (${String(profile.recentComments.length)})`,
+                },
+              ]}
+              onSelect={setTab}
+            />
 
             {tab === "stories" ? (
               <ul className="hn-story-list">
                 {profile.recentStories.map((hit) => (
-                  <li
-                    key={hit.id}
-                    className="hn-section-card"
-                    style={{ marginBottom: 0 }}
-                  >
+                  <li key={hit.id} className="hn-list-row">
                     <div>
                       <Link to="/item/$id" params={{ id: String(hit.id) }}>
-                        <strong>
-                          {hit.title ?? `Item #${String(hit.id)}`}
-                        </strong>
+                        {hit.title ?? `Item #${String(hit.id)}`}
                       </Link>
                       {hit.domain !== null && (
                         <span className="hn-story-domain">({hit.domain})</span>
@@ -129,9 +129,9 @@ export function UserPage(props: {
                     </div>
                     <div className="hn-story-meta">
                       <span>{hit.points ?? 0} points</span>
-                      <span>·</span>
+                      <span aria-hidden="true">|</span>
                       <span>{formatRelativeUnix(hit.time)}</span>
-                      <span>·</span>
+                      <span aria-hidden="true">|</span>
                       <Link to="/item/$id" params={{ id: String(hit.id) }}>
                         {hit.numComments ?? 0} comments
                       </Link>
@@ -142,15 +142,8 @@ export function UserPage(props: {
             ) : (
               <ul className="hn-story-list">
                 {profile.recentComments.map((hit) => (
-                  <li
-                    key={hit.id}
-                    className="hn-section-card"
-                    style={{ marginBottom: 0 }}
-                  >
-                    <div
-                      className="hn-story-meta"
-                      style={{ marginBottom: "6px" }}
-                    >
+                  <li key={hit.id} className="hn-list-row">
+                    <div className="hn-story-meta">
                       <span>{formatRelativeUnix(hit.time)}</span>
                       {hit.storyId !== null && (
                         <>

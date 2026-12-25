@@ -8,6 +8,7 @@ import {
   type ViewerState,
 } from "@shepherdjerred/orange/shared/types.ts";
 import { CommentTree } from "@shepherdjerred/orange/client/components/comment-tree.tsx";
+import { PageTitle } from "@shepherdjerred/orange/client/lib/page-title.tsx";
 import { useTRPC } from "@shepherdjerred/orange/client/lib/trpc.ts";
 import { ItemHeader, ThreadToolbar } from "./item-header.tsx";
 import {
@@ -47,7 +48,7 @@ function ItemDetailView(props: {
     <>
       {props.hasStaleError && (
         <div className="hn-banner hn-banner-warn" role="status">
-          Showing cached thread — latest refresh failed.
+          Couldn&apos;t refresh. Showing the last comments loaded.
         </div>
       )}
 
@@ -55,7 +56,6 @@ function ItemDetailView(props: {
         detail={detail}
         authenticated={authenticated}
         writesEnabled={writesEnabled}
-        viewerUsername={viewerUsername}
         linkPrefs={prefs}
         openExternalInNewTab={prefs.openExternalInNewTab}
         replyPending={mutations.replyMutation.isPending}
@@ -100,14 +100,8 @@ function ItemDetailView(props: {
       />
 
       <ThreadToolbar
-        topLevelCount={detail.comments.length}
-        totalCount={detail.descendants}
         newCommentCount={detail.newCommentIds.length}
-        hasCollapsed={nav.collapsedIds.size > 0}
         onJumpNextNew={nav.jumpNextNew}
-        onPrevRoot={nav.focusPrevRoot}
-        onNextRoot={nav.focusNextRoot}
-        onToggleCollapseAll={nav.toggleCollapseAll}
       />
 
       <CommentTree comments={detail.comments} actions={commentActions} />
@@ -135,6 +129,7 @@ export function ItemPage(props: {
 
   return (
     <div>
+      <PageTitle name={detailQuery.data?.title} />
       {mutations.actionError !== null && (
         <div className="hn-banner hn-banner-error" role="alert">
           <span>{mutations.actionError}</span>

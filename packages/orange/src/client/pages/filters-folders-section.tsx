@@ -207,20 +207,18 @@ export function FoldersSection(props: {
   };
 
   return (
-    <section className="hn-section-card">
+    <section className="hn-block">
       <h2>
         Folders ({folders.length} of {MAX_CUSTOM_FOLDERS_PER_ACCOUNT})
       </h2>
-      <p className="hn-page-intro">
-        A folder is its own page of recent stories on the topics you pick.
-      </p>
+      <p>A folder is its own page of recent stories on the topics you pick.</p>
       {remove.error !== null && (
         <p className="hn-form-error" role="alert">
           {remove.error.message}
         </p>
       )}
       {folders.length > 0 && (
-        <ul className="hn-rule-list">
+        <ul className="hn-plain-list hn-rule-list">
           {folders.map((folder) => (
             <li key={folder.id} className="hn-rule-row">
               <div className="hn-rule-name">

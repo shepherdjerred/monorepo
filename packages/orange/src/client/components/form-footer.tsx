@@ -13,11 +13,7 @@ export function FormFooter(props: {
         </p>
       )}
       <div className="hn-form-actions">
-        <button
-          type="submit"
-          className="hn-btn hn-btn-primary"
-          disabled={props.pending}
-        >
+        <button type="submit" className="hn-btn" disabled={props.pending}>
           {props.pending ? "Saving…" : props.submitLabel}
         </button>
         {props.onCancel !== undefined && (

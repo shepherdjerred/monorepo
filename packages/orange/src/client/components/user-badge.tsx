@@ -8,6 +8,7 @@ import type {
   NoteColor,
   UserNoteDto,
 } from "@shepherdjerred/orange/shared/types.ts";
+import { useKnownUser } from "@shepherdjerred/orange/client/lib/known-users.ts";
 import { useTRPC } from "@shepherdjerred/orange/client/lib/trpc.ts";
 
 const COLOR_OPTIONS: readonly {
@@ -137,12 +138,7 @@ function NoteEditorForm(props: {
         });
       }}
     >
-      <div style={{ fontWeight: 700, fontSize: "13px" }}>
-        Note for{" "}
-        <span style={{ fontFamily: "var(--hn-font-mono)" }}>
-          {props.username}
-        </span>
-      </div>
+      <strong>Note for {props.username}</strong>
 
       {errorText !== null && (
         <div className="hn-banner hn-banner-error" role="alert">
@@ -151,14 +147,12 @@ function NoteEditorForm(props: {
       )}
 
       <div className="hn-field">
-        <label htmlFor={`hn-note-tag-${props.username}`}>
-          Short tag (optional)
-        </label>
+        <label htmlFor={`hn-note-tag-${props.username}`}>Tag</label>
         <input
           id={`hn-note-tag-${props.username}`}
           type="text"
           maxLength={24}
-          placeholder="e.g. kernel dev, founder, skeptic"
+          placeholder="kernel dev"
           value={tag}
           onChange={(e) => {
             setTag(e.target.value);
@@ -172,7 +166,6 @@ function NoteEditorForm(props: {
           id={`hn-note-text-${props.username}`}
           rows={3}
           maxLength={500}
-          placeholder="Private note shown beside this user across all devices"
           value={note}
           onChange={(e) => {
             setNote(e.target.value);
@@ -181,17 +174,14 @@ function NoteEditorForm(props: {
       </div>
 
       <div className="hn-field">
-        <label>Tag color</label>
-        <div
-          className="hn-color-swatches"
-          role="group"
-          aria-label="Note tag color"
-        >
+        <span className="hn-field-label">Color</span>
+        <div className="hn-inline" role="group" aria-label="Note tag color">
           {COLOR_OPTIONS.map((opt) => (
             <button
               key={opt.value}
               type="button"
-              className="hn-swatch"
+              className="hn-swatch hn-note-chip"
+              data-color={opt.value}
               aria-pressed={color === opt.value}
               onClick={() => {
                 setColor(opt.value);
@@ -203,14 +193,7 @@ function NoteEditorForm(props: {
         </div>
       </div>
 
-      <label
-        style={{
-          display: "inline-flex",
-          alignItems: "center",
-          gap: "6px",
-          fontSize: "12.5px",
-        }}
-      >
+      <label className="hn-check">
         <input
           type="checkbox"
           checked={muted}
@@ -218,34 +201,21 @@ function NoteEditorForm(props: {
             setMuted(e.target.checked);
           }}
         />
-        Mute user (collapse their comments by default)
+        Mute (collapse their comments)
       </label>
 
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: "8px",
-        }}
-      >
-        <div style={{ display: "flex", gap: "6px" }}>
-          <button
-            type="submit"
-            className="hn-btn hn-btn-primary"
-            disabled={busy}
-          >
-            Save
-          </button>
-          <button
-            type="button"
-            className="hn-btn"
-            disabled={busy}
-            onClick={props.onDone}
-          >
-            Cancel
-          </button>
-        </div>
+      <div className="hn-form-actions">
+        <button type="submit" className="hn-btn" disabled={busy}>
+          Save
+        </button>
+        <button
+          type="button"
+          className="hn-btn"
+          disabled={busy}
+          onClick={props.onDone}
+        >
+          Cancel
+        </button>
         {props.existing !== null && (
           <button
             type="button"
@@ -277,6 +247,7 @@ export function UserBadge(props: {
   };
 
   const trigger = getNoteTriggerProps(props.username, props.note);
+  const known = useKnownUser(props.username);
 
   return (
     <span className="hn-user-inline">
@@ -288,6 +259,12 @@ export function UserBadge(props: {
         {props.username}
         {props.isOp === true ? " [op]" : ""}
       </Link>
+
+      {known !== null && trigger.chipLabel === null && (
+        <span className="hn-known-tag" title={known.about}>
+          {known.tag}
+        </span>
+      )}
 
       {props.authenticated && !useSheet && (
         <Popover.Root

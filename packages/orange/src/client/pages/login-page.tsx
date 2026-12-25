@@ -3,6 +3,8 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import type { ViewerState } from "@shepherdjerred/orange/shared/types.ts";
 import { trackOrangeEvent } from "@shepherdjerred/orange/client/lib/analytics.ts";
+import { TextTabs } from "@shepherdjerred/orange/client/components/text-tabs.tsx";
+import { PageTitle } from "@shepherdjerred/orange/client/lib/page-title.tsx";
 import { useTRPC } from "@shepherdjerred/orange/client/lib/trpc.ts";
 
 export function LoginPage(props: { readonly viewer: ViewerState | undefined }) {
@@ -46,30 +48,19 @@ export function LoginPage(props: { readonly viewer: ViewerState | undefined }) {
   const loginDisabled = props.viewer?.flags.loginEnabled === false;
 
   return (
-    <section className="hn-section-card" style={{ maxWidth: "560px" }}>
-      <h1 style={{ margin: "0 0 8px", fontSize: "16px" }}>
-        Connect Hacker News Account
-      </h1>
-      <p
-        style={{
-          fontSize: "12.5px",
-          color: "var(--hn-ink-meta)",
-          margin: "0 0 12px",
-        }}
-      >
-        <strong>Orange</strong> is an unofficial third-party client for Hacker
-        News (not affiliated with Y Combinator). Connecting your HN account
-        syncs your Orange user notes, read history, bookmarks, and mute filters.
-        Your password is forwarded once to{" "}
-        <code>news.ycombinator.com/login</code> and{" "}
-        <strong>never stored or logged</strong>; only the resulting HN session
-        cookie is encrypted at rest (AES-256-GCM) to proxy upvotes, favorites,
-        replies, and submissions.
+    <section className="hn-block">
+      <PageTitle name="Sign in" />
+      <h1>Sign in with Hacker News</h1>
+      <p>
+        Orange sends your password once to <code>news.ycombinator.com</code> and
+        never stores it. It keeps the session cookie Hacker News returns,
+        encrypted, to vote, favorite, reply, and submit as you. Orange is not
+        affiliated with Y Combinator.
       </p>
 
       {loginDisabled && (
         <div className="hn-banner hn-banner-warn" role="status">
-          New logins are temporarily paused by operator configuration.
+          Signing in is switched off right now.
         </div>
       )}
 
@@ -79,28 +70,18 @@ export function LoginPage(props: { readonly viewer: ViewerState | undefined }) {
         </div>
       )}
 
-      <div className="hn-filter-pills" style={{ marginBottom: "12px" }}>
-        <button
-          type="button"
-          className={mode === "password" ? "hn-pill is-active" : "hn-pill"}
-          onClick={() => {
-            setMode("password");
-            setErrorText(null);
-          }}
-        >
-          HN Username &amp; Password
-        </button>
-        <button
-          type="button"
-          className={mode === "cookie" ? "hn-pill is-active" : "hn-pill"}
-          onClick={() => {
-            setMode("cookie");
-            setErrorText(null);
-          }}
-        >
-          Paste HN Session Cookie
-        </button>
-      </div>
+      <TextTabs
+        label="How to sign in"
+        value={mode}
+        options={[
+          { value: "password", label: "password" },
+          { value: "cookie", label: "session cookie" },
+        ]}
+        onSelect={(next) => {
+          setMode(next);
+          setErrorText(null);
+        }}
+      />
 
       {mode === "password" ? (
         <form
@@ -147,10 +128,10 @@ export function LoginPage(props: { readonly viewer: ViewerState | undefined }) {
             />
           </div>
 
-          <div>
+          <div className="hn-form-actions">
             <button
               type="submit"
-              className="hn-btn hn-btn-primary"
+              className="hn-btn"
               disabled={
                 loginDisabled ||
                 passwordLogin.isPending ||
@@ -173,8 +154,7 @@ export function LoginPage(props: { readonly viewer: ViewerState | undefined }) {
         >
           <div className="hn-field">
             <label htmlFor="hn-login-cookie">
-              HN <code>user</code> cookie value (<code>username&amp;token</code>
-              )
+              <code>user</code> cookie
             </label>
             <input
               id="hn-login-cookie"
@@ -188,10 +168,10 @@ export function LoginPage(props: { readonly viewer: ViewerState | undefined }) {
             />
           </div>
 
-          <div>
+          <div className="hn-form-actions">
             <button
               type="submit"
-              className="hn-btn hn-btn-primary"
+              className="hn-btn"
               disabled={
                 loginDisabled ||
                 cookieLogin.isPending ||

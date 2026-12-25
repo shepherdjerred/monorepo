@@ -2,6 +2,7 @@ import {
   createRootRoute,
   createRoute,
   createRouter,
+  Link,
 } from "@tanstack/react-router";
 import { z } from "zod";
 import {
@@ -9,6 +10,7 @@ import {
   SearchQueryInputSchema,
   type SearchQueryInput,
 } from "@shepherdjerred/orange/shared/types.ts";
+import { PageTitle } from "./lib/page-title.tsx";
 import { ChronoPage } from "./pages/chrono-page.tsx";
 import { FeedPage } from "./pages/feed-page.tsx";
 import { FiltersPage } from "./pages/filters-page.tsx";
@@ -80,7 +82,28 @@ function HomeIndexRoute() {
 
 function SettingsRouteView() {
   const viewer = useViewerState();
+  // A change made before the account loads would be saved only on this device.
+  if (viewer === undefined) {
+    return (
+      <div className="hn-loading-box" role="status">
+        Loading…
+      </div>
+    );
+  }
   return <SettingsPage viewer={viewer} />;
+}
+
+function NotFoundPage() {
+  return (
+    <div className="hn-block">
+      <PageTitle name="Page not found" />
+      <h1>Page not found</h1>
+      <p>
+        There is nothing at this address.{" "}
+        <Link to="/">Go to the top stories</Link>
+      </p>
+    </div>
+  );
 }
 
 const rootRoute = createRootRoute({
@@ -100,7 +123,7 @@ const topRoute = createRoute({
   component: function TopRouteView() {
     const { page } = topRoute.useSearch();
     const viewer = useViewerState();
-    return <FeedPage kind="top" page={page} viewer={viewer} />;
+    return <FeedPage key={page} kind="top" page={page} viewer={viewer} />;
   },
 });
 
@@ -111,7 +134,7 @@ const newRoute = createRoute({
   component: function NewRouteView() {
     const { page } = newRoute.useSearch();
     const viewer = useViewerState();
-    return <FeedPage kind="new" page={page} viewer={viewer} />;
+    return <FeedPage key={page} kind="new" page={page} viewer={viewer} />;
   },
 });
 
@@ -122,7 +145,7 @@ const bestRoute = createRoute({
   component: function BestRouteView() {
     const { page } = bestRoute.useSearch();
     const viewer = useViewerState();
-    return <FeedPage kind="best" page={page} viewer={viewer} />;
+    return <FeedPage key={page} kind="best" page={page} viewer={viewer} />;
   },
 });
 
@@ -133,7 +156,7 @@ const askRoute = createRoute({
   component: function AskRouteView() {
     const { page } = askRoute.useSearch();
     const viewer = useViewerState();
-    return <FeedPage kind="ask" page={page} viewer={viewer} />;
+    return <FeedPage key={page} kind="ask" page={page} viewer={viewer} />;
   },
 });
 
@@ -144,7 +167,7 @@ const showRoute = createRoute({
   component: function ShowRouteView() {
     const { page } = showRoute.useSearch();
     const viewer = useViewerState();
-    return <FeedPage kind="show" page={page} viewer={viewer} />;
+    return <FeedPage key={page} kind="show" page={page} viewer={viewer} />;
   },
 });
 
@@ -155,7 +178,7 @@ const jobsRoute = createRoute({
   component: function JobsRouteView() {
     const { page } = jobsRoute.useSearch();
     const viewer = useViewerState();
-    return <FeedPage kind="jobs" page={page} viewer={viewer} />;
+    return <FeedPage key={page} kind="jobs" page={page} viewer={viewer} />;
   },
 });
 
@@ -166,7 +189,7 @@ const chronoRoute = createRoute({
   component: function ChronoRouteView() {
     const { filter } = chronoRoute.useSearch();
     const viewer = useViewerState();
-    return <ChronoPage filter={filter} viewer={viewer} />;
+    return <ChronoPage key={filter} filter={filter} viewer={viewer} />;
   },
 });
 
@@ -177,7 +200,14 @@ const frontRoute = createRoute({
   component: function FrontRouteView() {
     const { day, page } = frontRoute.useSearch();
     const viewer = useViewerState();
-    return <FrontByDatePage day={day} page={page} viewer={viewer} />;
+    return (
+      <FrontByDatePage
+        key={`${day ?? ""}/${String(page)}`}
+        day={day}
+        page={page}
+        viewer={viewer}
+      />
+    );
   },
 });
 
@@ -189,9 +219,9 @@ const itemRoute = createRoute({
     const viewer = useViewerState();
     const numericId = Number(id);
     if (!Number.isInteger(numericId) || numericId <= 0) {
-      return <div className="hn-error-box">Invalid item ID.</div>;
+      return <NotFoundPage />;
     }
-    return <ItemPage itemId={numericId} viewer={viewer} />;
+    return <ItemPage key={numericId} itemId={numericId} viewer={viewer} />;
   },
 });
 
@@ -201,7 +231,7 @@ const userRoute = createRoute({
   component: function UserRouteView() {
     const { username } = userRoute.useParams();
     const viewer = useViewerState();
-    return <UserPage username={username} viewer={viewer} />;
+    return <UserPage key={username} username={username} viewer={viewer} />;
   },
 });
 
@@ -300,7 +330,11 @@ const routeTree = rootRoute.addChildren([
 ]);
 
 export function createHnRouter() {
-  return createRouter({ routeTree });
+  return createRouter({
+    routeTree,
+    scrollRestoration: true,
+    defaultNotFoundComponent: NotFoundPage,
+  });
 }
 
 export type HnRouter = ReturnType<typeof createHnRouter>;

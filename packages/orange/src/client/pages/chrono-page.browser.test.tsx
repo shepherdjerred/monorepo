@@ -97,7 +97,7 @@ test("pages past the first 200 stories one day at a time", async () => {
   );
 
   for (let page = 1; page < TOTAL_PAGES; page += 1) {
-    await screen.getByRole("button", { name: "Load more days" }).click();
+    await screen.getByRole("button", { name: "More" }).click();
     await expect
       .element(
         screen.getByText(`Story ${String((page + 1) * PAGE_SIZE - 1)}`, {
@@ -107,10 +107,10 @@ test("pages past the first 200 stories one day at a time", async () => {
       .toBeInTheDocument();
   }
   await expect
-    .element(screen.getByRole("button", { name: "Load more days" }))
+    .element(screen.getByRole("button", { name: "More" }))
     .not.toBeInTheDocument();
   expect(new Set(cursors).size).toBe(TOTAL_PAGES);
-  expect(screen.container.querySelectorAll(".hn-chrono-row")).toHaveLength(
+  expect(screen.container.querySelectorAll(".hn-story-row")).toHaveLength(
     TOTAL_PAGES * PAGE_SIZE,
   );
 });

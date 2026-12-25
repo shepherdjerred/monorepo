@@ -12,40 +12,6 @@ function matchLabel(count: number): string {
   return `${String(count)} ${count === 1 ? "story" : "stories"} in the last 2 days`;
 }
 
-export function NoAiToggle(props: {
-  readonly rule: CategoryRuleDto;
-  readonly onChange: OnChange;
-}) {
-  const { rule } = props;
-  const on = rule.action === "HIDE";
-  return (
-    <section className="hn-section-card hn-no-ai">
-      <div>
-        <h2>No AI frontpage</h2>
-        <p className="hn-page-intro">
-          {on
-            ? "AI and LLM stories are hidden."
-            : "Hide AI and LLM stories with one click."}
-        </p>
-      </div>
-      <button
-        type="button"
-        className={on ? "hn-btn" : "hn-btn hn-btn-primary"}
-        data-track="no-ai-toggle"
-        onClick={() => {
-          props.onChange({
-            rule,
-            action: on ? "OFF" : "HIDE",
-            threshold: rule.threshold,
-          });
-        }}
-      >
-        {on ? "Show AI stories" : "Hide AI stories"}
-      </button>
-    </section>
-  );
-}
-
 export function RuleRow(props: {
   readonly rule: CategoryRuleDto;
   readonly onChange: OnChange;

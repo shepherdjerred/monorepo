@@ -3,13 +3,11 @@ import { Link } from "@tanstack/react-router";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import type { ViewerState } from "@shepherdjerred/orange/shared/types.ts";
-import {
-  AI_RULE_ID,
-  useFilters,
-} from "@shepherdjerred/orange/client/lib/use-filters.ts";
+import { PageTitle } from "@shepherdjerred/orange/client/lib/page-title.tsx";
+import { useFilters } from "@shepherdjerred/orange/client/lib/use-filters.ts";
 import { CustomCategoriesSection } from "./filters-custom-section.tsx";
 import { FoldersSection } from "./filters-folders-section.tsx";
-import { NoAiToggle, RuleRow } from "./filters-rule-row.tsx";
+import { RuleRow } from "./filters-rule-row.tsx";
 
 function PausedNotice(props: {
   readonly enabled: boolean;
@@ -44,12 +42,14 @@ export function FiltersPage(props: {
 
   return (
     <div className="hn-filters">
-      <h1 className="hn-page-title">Filters</h1>
-      <p className="hn-page-intro">
-        Every story is sorted by topic. Hide, dim, or tag the topics you choose,
-        everywhere on Orange. To mute a site, word, or person, use{" "}
-        <Link to="/notes">notes &amp; mutes</Link>.
-      </p>
+      <PageTitle name="Filters" />
+      <div className="hn-block">
+        <h1>Filters</h1>
+        <p>
+          Hide, dim, or tag stories by topic, everywhere on Orange. To mute a
+          site, word, or person, use <Link to="/notes">notes</Link>.
+        </p>
+      </div>
       {error !== null && (
         <div className="hn-banner hn-banner-error" role="alert">
           Couldn&apos;t save that change: {error}
@@ -63,25 +63,21 @@ export function FiltersPage(props: {
         {({ categories }, meta) => {
           const presets = filters.rules.filter((rule) => rule.isPreset);
           const custom = filters.rules.filter((rule) => !rule.isPreset);
-          const ai = presets.find((rule) => rule.id === AI_RULE_ID);
           return (
             <>
               {meta.errors.length > 0 && (
                 <div className="hn-banner hn-banner-warn" role="status">
-                  Showing saved filters — latest refresh failed.
+                  Couldn&apos;t refresh. Showing the last filters loaded.
                 </div>
               )}
               <PausedNotice
                 enabled={viewer?.flags.categorizationEnabled !== false}
                 paused={categories.paused}
               />
-              {ai !== undefined && (
-                <NoAiToggle rule={ai} onChange={filters.change} />
-              )}
 
-              <section className="hn-section-card">
+              <section className="hn-block">
                 <h2>Topics</h2>
-                <ul className="hn-rule-list">
+                <ul className="hn-plain-list hn-rule-list">
                   {presets.map((rule) => (
                     <RuleRow
                       key={rule.id}
@@ -91,7 +87,7 @@ export function FiltersPage(props: {
                   ))}
                 </ul>
                 {!authenticated && (
-                  <p className="hn-page-intro">
+                  <p>
                     Saved in this browser. <Link to="/login">Sign in</Link> to
                     use them on every device.
                   </p>
@@ -113,9 +109,9 @@ export function FiltersPage(props: {
                   />
                 </>
               ) : (
-                <section className="hn-section-card">
+                <section className="hn-block">
                   <h2>Your own categories and folders</h2>
-                  <p className="hn-page-intro">
+                  <p>
                     <Link to="/login">Sign in</Link> to describe a category in
                     your own words, or to collect topics into a folder with its
                     own page.

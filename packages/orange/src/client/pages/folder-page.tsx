@@ -8,12 +8,14 @@ import type {
   ViewerState,
 } from "@shepherdjerred/orange/shared/types.ts";
 import { FilterStrip } from "@shepherdjerred/orange/client/components/filter-strip.tsx";
+import { PageTitle } from "@shepherdjerred/orange/client/lib/page-title.tsx";
 import { useTRPC } from "@shepherdjerred/orange/client/lib/trpc.ts";
 import {
   useFilteredStories,
   useFilters,
 } from "@shepherdjerred/orange/client/lib/use-filters.ts";
-import { StoryListItems, useStoryActions } from "./feed-shared.tsx";
+import { useStoryActions, useStoryShortcuts } from "./feed-actions.ts";
+import { StoryActionError, StoryListItems } from "./feed-shared.tsx";
 import { describeFolder } from "./filters-folders-section.tsx";
 
 const NO_STORIES: readonly StoryItem[] = [];
@@ -38,6 +40,7 @@ function FolderFeed(props: {
     query.data?.items ?? NO_STORIES,
     tagFilters,
   );
+  const focusedId = useStoryShortcuts(stories.visible, actions, props.viewer);
 
   return (
     <LoadingBlock values={{ feed: Loaded.fromQuery(query) }}>
@@ -48,26 +51,16 @@ function FolderFeed(props: {
           </div>
         ) : (
           <>
-            {actions.actionError !== null && (
-              <div className="hn-banner hn-banner-error" role="alert">
-                <span>{actions.actionError}</span>
-                <button
-                  type="button"
-                  className="hn-btn"
-                  onClick={actions.clearError}
-                >
-                  Dismiss
-                </button>
-              </div>
-            )}
+            <PageTitle name={feed.folder.name} />
+            <StoryActionError actions={actions} />
             {meta.errors.length > 0 && (
               <div className="hn-banner hn-banner-warn" role="status">
-                Showing cached folder — latest refresh failed.
+                Couldn&apos;t refresh. Showing the last stories loaded.
               </div>
             )}
-            <div className="hn-chrono-bar">
-              <h1 className="hn-page-title">{feed.folder.name}</h1>
-              <span className="hn-format-hint">
+            <div className="hn-block hn-inline">
+              <h1>{feed.folder.name}</h1>
+              <span className="hn-hint">
                 {describeFolder(feed.folder, filters.rules)} ·{" "}
                 <Link to="/filters">edit</Link>
               </span>
@@ -81,7 +74,7 @@ function FolderFeed(props: {
               <StoryListItems
                 items={stories.visible}
                 filters={tagFilters}
-                focusIdx={-1}
+                focusedId={focusedId}
                 viewer={props.viewer}
                 actions={actions}
               />

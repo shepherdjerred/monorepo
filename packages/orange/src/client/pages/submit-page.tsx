@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import type { ViewerState } from "@shepherdjerred/orange/shared/types.ts";
+import { PageTitle } from "@shepherdjerred/orange/client/lib/page-title.tsx";
 import { useTRPC } from "@shepherdjerred/orange/client/lib/trpc.ts";
 
 export function SubmitPage(props: {
@@ -34,7 +35,8 @@ export function SubmitPage(props: {
 
   if (props.viewer?.authenticated !== true) {
     return (
-      <div className="hn-section-card">
+      <div className="hn-block">
+        <PageTitle name="Submit" />
         <h1>Submit</h1>
         <p>
           <Link to="/login">Sign in with Hacker News</Link> to submit a link or
@@ -45,14 +47,13 @@ export function SubmitPage(props: {
   }
 
   return (
-    <section className="hn-section-card">
-      <h1 style={{ margin: "0 0 10px", fontSize: "16px" }}>
-        Submit to Hacker News
-      </h1>
+    <section className="hn-block">
+      <PageTitle name="Submit" />
+      <h1>Submit</h1>
 
       {!props.viewer.flags.writesEnabled && (
         <div className="hn-banner hn-banner-warn" role="status">
-          Direct HN submissions are currently paused.{" "}
+          Submitting from Orange is switched off right now.{" "}
           <a
             href="https://news.ycombinator.com/submit"
             rel="noopener noreferrer"
@@ -98,22 +99,23 @@ export function SubmitPage(props: {
         </div>
 
         <div className="hn-field">
-          <label htmlFor="submit-url">
-            URL (leave blank for Ask HN / text post)
-          </label>
+          <label htmlFor="submit-url">URL</label>
           <input
             id="submit-url"
             type="url"
-            placeholder="https://example.com/article"
+            aria-describedby="submit-url-hint"
             value={url}
             onChange={(e) => {
               setUrl(e.target.value);
             }}
           />
+          <span id="submit-url-hint" className="hn-hint">
+            Leave blank to ask a question.
+          </span>
         </div>
 
         <div className="hn-field">
-          <label htmlFor="submit-text">Text (optional)</label>
+          <label htmlFor="submit-text">Text</label>
           <textarea
             id="submit-text"
             rows={6}
@@ -125,10 +127,10 @@ export function SubmitPage(props: {
           />
         </div>
 
-        <div>
+        <div className="hn-form-actions">
           <button
             type="submit"
-            className="hn-btn hn-btn-primary"
+            className="hn-btn"
             disabled={
               submitMutation.isPending ||
               !props.viewer.flags.writesEnabled ||

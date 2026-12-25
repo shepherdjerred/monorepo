@@ -19,8 +19,6 @@ import {
 } from "./filters.ts";
 import { useTRPC } from "./trpc.ts";
 
-export const AI_RULE_ID = "preset:ai-llms";
-
 export type FilterChange = Pick<LocalFilterPref, "action" | "threshold"> & {
   readonly rule: CategoryRuleDto;
 };

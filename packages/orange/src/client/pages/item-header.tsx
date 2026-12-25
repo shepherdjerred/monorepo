@@ -17,6 +17,19 @@ import {
   formatRelativeUnix,
 } from "@shepherdjerred/orange/client/lib/time.ts";
 
+async function shareStory(detail: StoryDetail): Promise<void> {
+  const url = `${globalThis.location.origin}/item/${String(detail.id)}`;
+  try {
+    if (typeof navigator.share === "function") {
+      await navigator.share({ title: detail.title, url });
+      return;
+    }
+    await navigator.clipboard.writeText(url);
+  } catch {
+    // The share sheet was dismissed, or the clipboard is blocked.
+  }
+}
+
 function ItemMetaRow(props: {
   readonly detail: StoryDetail;
   readonly authenticated: boolean;
@@ -50,27 +63,13 @@ function ItemMetaRow(props: {
       {props.authenticated && (
         <>
           <span aria-hidden="true">|</span>
-          <button
-            type="button"
-            className={
-              detail.bookmarked ? "hn-meta-action is-active" : "hn-meta-action"
-            }
-            onClick={props.onToggleBookmark}
-          >
+          <button type="button" onClick={props.onToggleBookmark}>
             {detail.bookmarked ? "saved" : "save"}
           </button>
           {props.writesEnabled && (
             <>
               <span aria-hidden="true">|</span>
-              <button
-                type="button"
-                className={
-                  detail.favorited
-                    ? "hn-meta-action is-active"
-                    : "hn-meta-action"
-                }
-                onClick={props.onToggleFavorite}
-              >
+              <button type="button" onClick={props.onToggleFavorite}>
                 {detail.favorited ? "unfavorite" : "favorite"}
               </button>
             </>
@@ -78,11 +77,17 @@ function ItemMetaRow(props: {
         </>
       )}
 
-      <ExternalStoryLinks
-        story={detail}
-        prefs={props.linkPrefs}
-        hnLabel="open on hn"
-      />
+      <ExternalStoryLinks story={detail} prefs={props.linkPrefs} hnLabel="hn" />
+      <span aria-hidden="true">|</span>
+      <button
+        type="button"
+        data-track="story-share"
+        onClick={() => {
+          void shareStory(detail);
+        }}
+      >
+        share
+      </button>
     </div>
   );
 }
@@ -91,7 +96,6 @@ function TopReplyBox(props: {
   readonly itemId: number;
   readonly authenticated: boolean;
   readonly writesEnabled: boolean;
-  readonly viewerUsername: string | null;
   readonly replyPending: boolean;
   readonly onSubmitReply: (text: string, onPosted: () => void) => void;
 }) {
@@ -99,31 +103,24 @@ function TopReplyBox(props: {
 
   if (!props.authenticated || !props.writesEnabled) {
     return (
-      <div
-        style={{
-          marginTop: "10px",
-          fontSize: "12px",
-          color: "var(--hn-ink-meta)",
-        }}
-      >
-        <Link to="/login">Sign in with HN</Link> to reply, upvote, and track new
-        comments across visits — or{" "}
+      <p className="hn-item-below hn-hint">
+        <Link to="/login">Sign in</Link> to reply, vote, and see which comments
+        are new, or{" "}
         <a
           href={hnItemUrl(props.itemId)}
           rel="noopener noreferrer"
           target="_blank"
         >
-          reply on news.ycombinator.com
+          reply on HN
         </a>
         .
-      </div>
+      </p>
     );
   }
 
   return (
     <form
-      className="hn-composer"
-      style={{ marginTop: "12px" }}
+      className="hn-composer hn-item-below"
       onSubmit={(event) => {
         event.preventDefault();
         const trimmed = replyText.trim();
@@ -145,13 +142,10 @@ function TopReplyBox(props: {
         }}
         placeholder="Add a comment…"
       />
-      <div className="hn-composer-actions">
-        <span className="hn-format-hint">
-          Posts to Hacker News as <strong>{props.viewerUsername}</strong>
-        </span>
+      <div className="hn-form-actions">
         <button
           type="submit"
-          className="hn-btn hn-btn-primary"
+          className="hn-btn"
           disabled={props.replyPending || replyText.trim().length === 0}
         >
           {props.replyPending ? "Posting…" : "Add comment"}
@@ -165,7 +159,6 @@ export function ItemHeader(props: {
   readonly detail: StoryDetail;
   readonly authenticated: boolean;
   readonly writesEnabled: boolean;
-  readonly viewerUsername: string | null;
   readonly linkPrefs: StoryLinkPrefs;
   readonly openExternalInNewTab: boolean;
   readonly replyPending: boolean;
@@ -223,7 +216,7 @@ export function ItemHeader(props: {
       )}
 
       {detail.textBlocks.length > 0 && (
-        <div className="hn-item-selftext">
+        <div className="hn-item-below">
           <RichText blocks={detail.textBlocks} />
         </div>
       )}
@@ -232,7 +225,6 @@ export function ItemHeader(props: {
         itemId={detail.id}
         authenticated={props.authenticated}
         writesEnabled={props.writesEnabled}
-        viewerUsername={props.viewerUsername}
         replyPending={props.replyPending}
         onSubmitReply={props.onSubmitReply}
       />
@@ -240,51 +232,17 @@ export function ItemHeader(props: {
   );
 }
 
+/** Shown only when the thread has comments new to this reader. */
 export function ThreadToolbar(props: {
-  readonly topLevelCount: number;
-  readonly totalCount: number;
   readonly newCommentCount: number;
-  readonly hasCollapsed: boolean;
   readonly onJumpNextNew: () => void;
-  readonly onPrevRoot: () => void;
-  readonly onNextRoot: () => void;
-  readonly onToggleCollapseAll: () => void;
 }) {
-  if (props.topLevelCount === 0) {
-    return null;
-  }
-
+  if (props.newCommentCount === 0) return null;
   return (
     <div className="hn-thread-toolbar">
-      <div className="hn-thread-toolbar-group">
-        <span>
-          {props.topLevelCount} top-level · {props.totalCount} total
-        </span>
-        {props.newCommentCount > 0 && (
-          <button
-            type="button"
-            className="hn-btn hn-btn-primary"
-            onClick={props.onJumpNextNew}
-          >
-            {props.newCommentCount} new · Next new (n)
-          </button>
-        )}
-      </div>
-      <div className="hn-thread-toolbar-group">
-        <button type="button" className="hn-btn" onClick={props.onPrevRoot}>
-          Prev root (k)
-        </button>
-        <button type="button" className="hn-btn" onClick={props.onNextRoot}>
-          Next root (j)
-        </button>
-        <button
-          type="button"
-          className="hn-btn"
-          onClick={props.onToggleCollapseAll}
-        >
-          {props.hasCollapsed ? "Expand all" : "Collapse roots"}
-        </button>
-      </div>
+      <button type="button" className="hn-btn" onClick={props.onJumpNextNew}>
+        {props.newCommentCount} new comments: next (n)
+      </button>
     </div>
   );
 }

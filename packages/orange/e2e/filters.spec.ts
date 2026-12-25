@@ -30,7 +30,7 @@ test("signed-out visitors can hide AI stories, and the choice follows them into 
   await expect(page.getByText(AI_STORY)).toBeVisible();
 
   await page.goto("/filters");
-  await page.getByRole("button", { name: "Hide AI stories" }).click();
+  await page.getByLabel("What to do with AI & LLMs").selectOption("HIDE");
   await page
     .getByLabel("What to do with Systems & Low-Level")
     .selectOption("TAG");

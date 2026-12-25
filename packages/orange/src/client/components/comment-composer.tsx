@@ -35,13 +35,12 @@ export function InlineComposer(props: {
         void submitComment(trimmed);
       }}
     >
-      <label className="sr-only">{props.label}</label>
       <textarea
+        aria-label={props.label}
         value={text}
         onChange={(e) => {
           setText(e.target.value);
         }}
-        placeholder="Write reply… (*italic*, 2-space indent for code)"
         rows={4}
         disabled={submitting}
       />
@@ -50,27 +49,25 @@ export function InlineComposer(props: {
           {errorText}
         </div>
       )}
-      <div className="hn-composer-actions">
-        <span className="hn-format-hint">
-          HN formatting: *italic*, blank line for paragraph, 2 spaces for code
+      <div className="hn-form-actions">
+        <button
+          type="submit"
+          className="hn-btn"
+          disabled={submitting || text.trim().length === 0}
+        >
+          {submitting ? "Posting…" : props.submitLabel}
+        </button>
+        <button
+          type="button"
+          className="hn-btn"
+          disabled={submitting}
+          onClick={props.onCancel}
+        >
+          Cancel
+        </button>
+        <span className="hn-hint">
+          *italic*, blank line for a paragraph, 2 spaces for code
         </span>
-        <div style={{ display: "flex", gap: "6px" }}>
-          <button
-            type="submit"
-            className="hn-btn hn-btn-primary"
-            disabled={submitting || text.trim().length === 0}
-          >
-            {submitting ? "Posting…" : props.submitLabel}
-          </button>
-          <button
-            type="button"
-            className="hn-btn"
-            disabled={submitting}
-            onClick={props.onCancel}
-          >
-            Cancel
-          </button>
-        </div>
       </div>
     </form>
   );

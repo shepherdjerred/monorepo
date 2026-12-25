@@ -41,8 +41,8 @@ export type SavedKind = z.infer<typeof SavedKindSchema>;
 export const MuteFilterKindSchema = z.enum(["DOMAIN", "KEYWORD"]);
 export type MuteFilterKind = z.infer<typeof MuteFilterKindSchema>;
 
-export const ThemePreferenceSchema = z.enum(["system", "light", "dark"]);
-export type ThemePreference = z.infer<typeof ThemePreferenceSchema>;
+export const PaletteSchema = z.enum(["classic", "catppuccin"]);
+export const ColorModeSchema = z.enum(["system", "light", "dark"]);
 
 export const ArchiveProviderSchema = z.enum([
   "archive-today",
@@ -51,14 +51,32 @@ export const ArchiveProviderSchema = z.enum([
 ]);
 export type ArchiveProvider = z.infer<typeof ArchiveProviderSchema>;
 
+/** A change to some preferences. It has no defaults, so the rest are kept. */
+export const AccountPreferencesPatchSchema = z
+  .object({
+    defaultHome: z.enum(["top", "chrono"]),
+    chronoFilter: ChronoFilterSchema,
+    palette: PaletteSchema,
+    colorMode: ColorModeSchema,
+    showKnownUsers: z.boolean(),
+    archiveProvider: ArchiveProviderSchema,
+    xMirrorPreference: XMirrorPreferenceSchema,
+    dimMutedSubmissions: z.boolean(),
+    openExternalInNewTab: z.boolean(),
+  })
+  .partial();
+
+const preferenceFields = AccountPreferencesPatchSchema.required().shape;
 export const AccountPreferencesSchema = z.object({
-  defaultHome: z.enum(["top", "chrono"]).default("top"),
-  chronoFilter: ChronoFilterSchema.default("all"),
-  theme: ThemePreferenceSchema.default("system"),
-  archiveProvider: ArchiveProviderSchema.default("archive-today"),
-  xMirrorPreference: XMirrorPreferenceSchema.default("original"),
-  dimMutedSubmissions: z.boolean().default(true),
-  openExternalInNewTab: z.boolean().default(false),
+  defaultHome: preferenceFields.defaultHome.default("top"),
+  chronoFilter: preferenceFields.chronoFilter.default("all"),
+  palette: preferenceFields.palette.default("classic"),
+  colorMode: preferenceFields.colorMode.default("system"),
+  showKnownUsers: preferenceFields.showKnownUsers.default(true),
+  archiveProvider: preferenceFields.archiveProvider.default("archive-today"),
+  xMirrorPreference: preferenceFields.xMirrorPreference.default("original"),
+  dimMutedSubmissions: preferenceFields.dimMutedSubmissions.default(true),
+  openExternalInNewTab: preferenceFields.openExternalInNewTab.default(false),
 });
 export type AccountPreferences = z.infer<typeof AccountPreferencesSchema>;
 

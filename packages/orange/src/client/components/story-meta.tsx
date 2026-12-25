@@ -4,7 +4,6 @@ import {
   formatExactUnix,
   formatRelativeUnix,
 } from "@shepherdjerred/orange/client/lib/time.ts";
-import { ExternalStoryLinks, type StoryLinkPrefs } from "./story-links.tsx";
 import { UserBadge } from "./user-badge.tsx";
 
 function formatCommentsLabel(descendants: number): string {
@@ -16,12 +15,10 @@ function formatCommentsLabel(descendants: number): string {
 export function StoryMetaLine(props: {
   readonly story: StoryItem;
   readonly authenticated: boolean;
-  readonly linkPrefs: StoryLinkPrefs;
   readonly onToggleBookmark: (story: StoryItem) => void;
   readonly onToggleHide: (story: StoryItem) => void;
-  readonly onShare: ((story: StoryItem) => void) | undefined;
 }) {
-  const { story, onShare } = props;
+  const { story } = props;
   const isJob = story.itemType === "job";
 
   return (
@@ -48,13 +45,29 @@ export function StoryMetaLine(props: {
         {formatRelativeUnix(story.time)}
       </Link>
 
-      {story.bestRank !== null && story.bestRank <= 10 && (
-        <span
-          className="hn-best-rank-tag"
-          title={`Peak front-page rank #${String(story.bestRank)}`}
-        >
-          #{story.bestRank}
-        </span>
+      {props.authenticated && (
+        <>
+          <span aria-hidden="true">|</span>
+          <button
+            type="button"
+            data-track="story-hide"
+            onClick={() => {
+              props.onToggleHide(story);
+            }}
+          >
+            {story.hidden ? "unhide" : "hide"}
+          </button>
+          <span aria-hidden="true">|</span>
+          <button
+            type="button"
+            data-track="story-save"
+            onClick={() => {
+              props.onToggleBookmark(story);
+            }}
+          >
+            {story.bookmarked ? "saved" : "save"}
+          </button>
+        </>
       )}
 
       {!isJob && (
@@ -64,57 +77,11 @@ export function StoryMetaLine(props: {
             {formatCommentsLabel(story.descendants)}
             {story.newCommentsCount > 0 && (
               <span className="hn-new-delta">
+                {" "}
                 (+{story.newCommentsCount} new)
               </span>
             )}
           </Link>
-        </>
-      )}
-
-      {props.authenticated && (
-        <>
-          <span aria-hidden="true">|</span>
-          <button
-            type="button"
-            data-track="story-save"
-            className={
-              story.bookmarked ? "hn-meta-action is-active" : "hn-meta-action"
-            }
-            onClick={() => {
-              props.onToggleBookmark(story);
-            }}
-          >
-            {story.bookmarked ? "saved" : "save"}
-          </button>
-          <span aria-hidden="true">|</span>
-          <button
-            type="button"
-            data-track="story-hide"
-            className="hn-meta-action"
-            onClick={() => {
-              props.onToggleHide(story);
-            }}
-          >
-            {story.hidden ? "unhide" : "hide"}
-          </button>
-        </>
-      )}
-
-      <ExternalStoryLinks story={story} prefs={props.linkPrefs} hnLabel="hn" />
-
-      {onShare !== undefined && (
-        <>
-          <span aria-hidden="true">|</span>
-          <button
-            type="button"
-            data-track="story-share"
-            className="hn-meta-action"
-            onClick={() => {
-              onShare(story);
-            }}
-          >
-            share
-          </button>
         </>
       )}
     </div>

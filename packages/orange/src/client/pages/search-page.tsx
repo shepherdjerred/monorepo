@@ -12,59 +12,55 @@ import {
 import { RichText } from "@shepherdjerred/orange/client/components/rich-text.tsx";
 import { UserBadge } from "@shepherdjerred/orange/client/components/user-badge.tsx";
 import { formatRelativeUnix } from "@shepherdjerred/orange/client/lib/time.ts";
+import { PageTitle } from "@shepherdjerred/orange/client/lib/page-title.tsx";
 import { useTRPC } from "@shepherdjerred/orange/client/lib/trpc.ts";
 
 function SearchFilterBar(props: {
   readonly search: SearchQueryInput;
   readonly onUpdateSearch: (patch: Partial<SearchQueryInput>) => void;
 }) {
-  const [draftQuery, setDraftQuery] = useState(props.search.q);
-  const [draftAuthor, setDraftAuthor] = useState(props.search.author ?? "");
+  // Following a link to another search refills the boxes.
+  const searched = {
+    q: props.search.q,
+    author: props.search.author ?? "",
+  };
+  const [draft, setDraft] = useState({ searched, ...searched });
+  const isCurrent =
+    draft.searched.q === searched.q &&
+    draft.searched.author === searched.author;
+  const { q, author } = isCurrent ? draft : searched;
 
   return (
     <form
-      className="hn-section-card"
+      className="hn-block"
       onSubmit={(event) => {
         event.preventDefault();
+        const next = { q: q.trim(), author: author.trim() };
+        setDraft({ searched: next, ...next });
         props.onUpdateSearch({
-          q: draftQuery.trim(),
-          author:
-            draftAuthor.trim().length > 0 ? draftAuthor.trim() : undefined,
+          q: next.q,
+          author: next.author.length > 0 ? next.author : undefined,
           page: 0,
         });
       }}
     >
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "minmax(0, 1fr) auto",
-          gap: "8px",
-          marginBottom: "8px",
-        }}
-      >
+      <div className="hn-inline">
         <input
           type="search"
+          className="hn-search-box"
           aria-label="Search Hacker News"
           placeholder="Search stories, comments, domains…"
-          value={draftQuery}
+          value={q}
           onChange={(e) => {
-            setDraftQuery(e.target.value);
+            setDraft({ searched, q: e.target.value, author });
           }}
         />
-        <button type="submit" className="hn-btn hn-btn-primary">
+        <button type="submit" className="hn-btn">
           Search
         </button>
       </div>
 
-      <div
-        style={{
-          display: "flex",
-          gap: "8px",
-          flexWrap: "wrap",
-          alignItems: "center",
-          fontSize: "12px",
-        }}
-      >
+      <div className="hn-inline">
         <label>
           Type:{" "}
           <select
@@ -118,11 +114,11 @@ function SearchFilterBar(props: {
           Author:{" "}
           <input
             type="text"
-            style={{ width: "120px" }}
+            size={12}
             placeholder="username"
-            value={draftAuthor}
+            value={author}
             onChange={(e) => {
-              setDraftAuthor(e.target.value);
+              setDraft({ searched, q, author: e.target.value });
             }}
           />
         </label>
@@ -141,11 +137,11 @@ function SearchStoryHit(props: {
       <div>
         {hit.url === null ? (
           <Link to="/item/$id" params={{ id: String(hit.id) }}>
-            <strong>{hit.title ?? `Item #${String(hit.id)}`}</strong>
+            {hit.title ?? `Item #${String(hit.id)}`}
           </Link>
         ) : (
           <a href={hit.url} rel="noopener noreferrer">
-            <strong>{hit.title ?? `Item #${String(hit.id)}`}</strong>
+            {hit.title ?? `Item #${String(hit.id)}`}
           </a>
         )}
         {hit.domain !== null && (
@@ -177,7 +173,7 @@ function SearchCommentHit(props: {
   const { hit } = props;
   return (
     <>
-      <div className="hn-story-meta" style={{ marginBottom: "6px" }}>
+      <div className="hn-story-meta">
         <UserBadge
           username={hit.by}
           note={hit.authorNote}
@@ -203,7 +199,7 @@ function SearchHitRow(props: {
   readonly authenticated: boolean;
 }) {
   return (
-    <li className="hn-section-card" style={{ marginBottom: 0 }}>
+    <li className="hn-list-row">
       {props.hit.kind === "story" ? (
         <SearchStoryHit hit={props.hit} authenticated={props.authenticated} />
       ) : (
@@ -236,19 +232,18 @@ export function SearchPage(props: {
 
   return (
     <div>
+      <PageTitle
+        name={
+          props.search.q.length > 0 ? `${props.search.q} - Search` : "Search"
+        }
+      />
       <h1 className="sr-only">Search Hacker News</h1>
       <SearchFilterBar search={props.search} onUpdateSearch={updateSearch} />
 
       <LoadingBlock values={{ results: loaded }}>
         {({ results }) => (
           <>
-            <p
-              style={{
-                fontSize: "12px",
-                color: "var(--hn-ink-meta)",
-                margin: "0 0 8px",
-              }}
-            >
+            <p className="hn-block hn-hint">
               {results.nbHits.toLocaleString()} results (page {results.page + 1}{" "}
               of {Math.max(1, results.nbPages)})
             </p>
@@ -267,23 +262,21 @@ export function SearchPage(props: {
               {results.page > 0 && (
                 <button
                   type="button"
-                  className="hn-btn"
                   onClick={() => {
                     updateSearch({ page: results.page - 1 });
                   }}
                 >
-                  ← Prev
+                  Previous
                 </button>
               )}
               {results.page + 1 < results.nbPages && (
                 <button
                   type="button"
-                  className="hn-btn"
                   onClick={() => {
                     updateSearch({ page: results.page + 1 });
                   }}
                 >
-                  Next →
+                  More
                 </button>
               )}
             </div>
