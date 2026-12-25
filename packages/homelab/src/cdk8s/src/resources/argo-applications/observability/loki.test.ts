@@ -55,6 +55,7 @@ const LokiRulesConfigMapSchema = z.object({
   metadata: z.object({ name: z.literal("loki-alert-rules") }),
   data: z.object({
     "alloy-rules.yaml": z.string(),
+    "kubernetes-events-rules.yaml": z.string(),
     "seaweedfs-backup-rules.yaml": z.string(),
   }),
 });
@@ -66,7 +67,9 @@ const LokiRuleFileSchema = z.object({
         z.object({
           alert: z.string(),
           expr: z.string(),
+          for: z.string(),
           labels: z.object({ severity: z.string() }),
+          annotations: z.object({ description: z.string() }),
         }),
       ),
     }),
@@ -86,9 +89,11 @@ function lokiRule(
   if (!rulesConfigMap?.success) {
     throw new Error("loki-alert-rules ConfigMap was not synthesized");
   }
-  const rule = LokiRuleFileSchema.parse(
-    parseAllDocuments(rulesConfigMap.data.data[file])[0]?.toJS(),
-  )
+  // The file is YAML only after Helm has removed the braces' escapes.
+  const rendered = rulesConfigMap.data.data[file]
+    .replaceAll('{{ "{{" }}', "{{")
+    .replaceAll('{{ "}}" }}', "}}");
+  const rule = LokiRuleFileSchema.parse(parseAllDocuments(rendered)[0]?.toJS())
     .groups.flatMap((group) => group.rules)
     .find((entry) => entry.alert === alert);
   if (rule === undefined) throw new Error(`Missing ${alert}`);
@@ -203,6 +208,56 @@ describe("Loki Argo CD application", () => {
     );
     expect(rule.expr).toContain("sum by (namespace, pod, node_name)");
     expect(rule.labels.severity).toBe("warning");
+  });
+
+  it("alerts on a pod eviction from the event itself, naming pod and reason", () => {
+    const rule = lokiRule(
+      "kubernetes-events-rules.yaml",
+      "KubernetesPodEvicted",
+    );
+    // The exporter ships stream labels such as reason="{{ .Reason }}" unfilled,
+    // so only `app` may select the stream.
+    expect(rule.expr).toContain('{app="kubernetes-events"}\n');
+    expect(rule.expr).toContain(String.raw`|= "\"reason\":\"Evicted\""`);
+    // Without the parse stage the fields below do not exist and nothing matches.
+    expect(rule.expr).toMatch(
+      /\| json\n\s*\| involvedObject_kind="Pod"\n\s*\| involvedObject_namespace!~/u,
+    );
+    expect(rule.expr).toContain("sum by (namespace, pod, message)");
+    // One event is enough: nothing has to persist.
+    expect(rule.expr).toContain("[15m]");
+    expect(rule.for).toBe("0m");
+    expect(rule.labels.severity).toBe("warning");
+    for (const label of ["namespace", "pod", "message"]) {
+      expect(rule.annotations.description).toContain(`$labels.${label} `);
+    }
+  });
+
+  it("leaves only disposable namespaces out of the eviction alert", () => {
+    const { expr } = lokiRule(
+      "kubernetes-events-rules.yaml",
+      "KubernetesPodEvicted",
+    );
+    const pattern = /involvedObject_namespace!~"([^"]+)"/u.exec(expr)?.[1];
+    if (pattern === undefined) throw new Error("Missing namespace filter");
+    const disposable = new RegExp(`^(?:${pattern})$`, "u");
+    for (const namespace of [
+      "scout-prod",
+      "temporal",
+      "media",
+      "prometheus",
+      "tracker",
+      "minecraft-tsmc-restore",
+    ]) {
+      expect(disposable.test(namespace), namespace).toBe(false);
+    }
+    for (const namespace of [
+      "woodpecker-ci",
+      "scout-beta",
+      "pg18-rehearsal-scout-prod",
+    ]) {
+      expect(disposable.test(namespace), namespace).toBe(true);
+    }
   });
 
   it("alerts on sustained filer.backup error lines", () => {
