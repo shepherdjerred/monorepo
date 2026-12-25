@@ -678,7 +678,7 @@
         "gemini-*"
       ],
       "rpmLimit": 65,
-      "tpmLimit": 2900000,
+      "tpmLimit": 3000000,
       "budgets": {
         "daily": {
           "softUsd": 5,
