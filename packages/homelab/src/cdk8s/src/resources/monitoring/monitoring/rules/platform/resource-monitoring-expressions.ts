@@ -3,6 +3,7 @@ import {
   WOODPECKER_TOOL_CACHE_CLAIM,
   WOODPECKER_UV_CACHE_CLAIM,
 } from "@shepherdjerred/homelab/cdk8s/src/resources/woodpecker/caches.ts";
+import { zfsPoolBoundPvcExpression } from "./resource-monitoring-zfs.ts";
 
 export const memoryLeakExpression = [
   "((node_memory_MemTotal_bytes - node_memory_MemAvailable_bytes) - on(instance) ",
@@ -53,19 +54,39 @@ function periodicallyPrunedClaimSelector(): string {
   ).join(" or ");
 }
 
+/** A claim must also be on course to fill within this many horizons over two days. */
+const RECENT_HORIZONS = 3;
+
+/**
+ * ZFS snapshots count against a claim's quota, so the filesystem reports a
+ * shrinking capacity while used bytes stay flat. Fill rate is therefore the
+ * faster of falling free space and growing used bytes. The second still works
+ * in the week after a resize, though it cannot see snapshots.
+ */
+function pvcFillRate(window: string): string {
+  const usedGrowth = `max by (namespace, persistentvolumeclaim) (deriv(kubelet_volume_stats_used_bytes[${window}]))`;
+  const freeDecline = `max by (namespace, persistentvolumeclaim) (-deriv(kubelet_volume_stats_available_bytes[${window}]))`;
+  return `((${usedGrowth} > ${freeDecline}) or ${freeDecline})`;
+}
+
+/**
+ * A single large write tilts the 7-day trend for days, so the last two days
+ * must also point at a fill. Utilization is measured against the request. The
+ * history guard spans 12 hours, so a gap in metrics a week ago does not silence
+ * the forecast.
+ */
 export function pvcProjectedFullExpression(days: number): string {
   const seconds = days * 24 * 60 * 60;
   const available =
     "max by (namespace, persistentvolumeclaim) (kubelet_volume_stats_available_bytes)";
-  const used =
-    "max by (namespace, persistentvolumeclaim) (kubelet_volume_stats_used_bytes)";
+  const requested =
+    "max by (namespace, persistentvolumeclaim) (kube_persistentvolumeclaim_resource_requests_storage_bytes)";
   const capacity =
     "max by (namespace, persistentvolumeclaim) (kubelet_volume_stats_capacity_bytes)";
-  const growth =
-    "max by (namespace, persistentvolumeclaim) (deriv(kubelet_volume_stats_used_bytes[7d]))";
+  const growth = pvcFillRate("7d");
   const utilizationFloor =
     days > 14
-      ? `\nand on (namespace, persistentvolumeclaim)\n((${used} / ${capacity}) >= 0.5)`
+      ? `\nand on (namespace, persistentvolumeclaim)\n((1 - ${available} / ${requested}) >= 0.5)`
       : "";
   return `(
   ${available}
@@ -74,9 +95,13 @@ export function pvcProjectedFullExpression(days: number): string {
 ) < ${String(seconds)}
 and on (namespace, persistentvolumeclaim)
 ${growth} > 0
-and on (namespace, persistentvolumeclaim) max by (namespace, persistentvolumeclaim) (kubelet_volume_stats_used_bytes offset 7d)${utilizationFloor}
+and on (namespace, persistentvolumeclaim)
+(${pvcFillRate("2d")} * ${String(RECENT_HORIZONS * seconds)} > ${available})
+and on (namespace, persistentvolumeclaim) max by (namespace, persistentvolumeclaim) (last_over_time(kubelet_volume_stats_used_bytes[12h] offset 7d))${utilizationFloor}
 unless on(namespace,persistentvolumeclaim)
 (homelab:prometheus_pvc_forecast_bytes:${String(days)}d <= on(namespace,persistentvolumeclaim) ${capacity})
+unless on(namespace,persistentvolumeclaim)
+(${zfsPoolBoundPvcExpression})
 unless on(namespace,persistentvolumeclaim)
 (${periodicallyPrunedClaimSelector()})`;
 }

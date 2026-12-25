@@ -31,6 +31,12 @@
       "name": "gpu-resources",
       "group": "core",
       "command": ["bun", "run", "test:gpu-resources"]
+    },
+    {
+      "runner": "command",
+      "name": "storage-forecast",
+      "group": "resources",
+      "command": ["bun", "run", "check:storage-forecast"]
     }
   ]
 }

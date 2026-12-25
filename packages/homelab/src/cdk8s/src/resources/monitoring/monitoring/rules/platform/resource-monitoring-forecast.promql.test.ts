@@ -38,8 +38,58 @@ function growingClaim({
       series: `kubelet_volume_stats_capacity_bytes{${key}}`,
       values: `${String(CAPACITY)}+0x${String(HOURS)}`,
     },
+    requestSeries(namespace, claim),
   ];
 }
+
+function requestSeries(namespace: string, claim: string) {
+  return {
+    series: `kube_persistentvolumeclaim_resource_requests_storage_bytes{namespace="${namespace}",persistentvolumeclaim="${claim}"}`,
+    values: `${String(CAPACITY)}+0x${String(HOURS)}`,
+  };
+}
+
+/** A claim whose free space need not mirror its used bytes, as with snapshots. */
+function claimWithFree(
+  claim: string,
+  freeValues: string,
+  usedValues = `100000000000+0x${String(HOURS)}`,
+) {
+  const key = `namespace="media",persistentvolumeclaim="${claim}"`;
+  return [
+    {
+      series: `kubelet_volume_stats_used_bytes{${key}}`,
+      values: usedValues,
+    },
+    {
+      series: `kubelet_volume_stats_available_bytes{${key}}`,
+      values: freeValues,
+    },
+    requestSeries("media", claim),
+  ];
+}
+
+/** The claim's ZFS dataset in the one pool, and the claim that owns it. */
+function claimDataset(claim: string, freeValues: string) {
+  const key = `namespace="media",persistentvolumeclaim="${claim}"`;
+  return [
+    {
+      series: `zfs_dataset_available_bytes{node="torvalds",dataset_name="zfspv-pool-nvme/pvc-${claim}"}`,
+      values: freeValues,
+    },
+    {
+      series: `kube_persistentvolumeclaim_info{${key},volumename="pvc-${claim}"}`,
+      values: `1+0x${String(HOURS)}`,
+    },
+    {
+      series: `kube_persistentvolumeclaim_status_phase{${key},phase="Bound"}`,
+      values: `1+0x${String(HOURS)}`,
+    },
+  ];
+}
+
+const POOL_FREE = `600000000000-1000000000x${String(HOURS)}`;
+const SNAPSHOT_HEAVY_FREE = `900000000000-4000000000x${String(HOURS)}`;
 
 describe("PVC fill projection", () => {
   it("gates 60d warnings on >=50% utilization while keeping 14d critical unconditional and deduplicating scrape series", async () => {
@@ -80,6 +130,45 @@ describe("PVC fill projection", () => {
               initialUsedBytes: 0,
               growthPerHourBytes: 2_500_000_000,
             }),
+            // Flat used bytes, but snapshots leave 132 GB free and falling: both fire.
+            ...claimWithFree("snapshot-heavy", SNAPSHOT_HEAVY_FREE),
+            ...claimDataset("snapshot-heavy", SNAPSHOT_HEAVY_FREE),
+            // The same claim with snapshots at a steady state: neither fires.
+            ...claimWithFree(
+              "snapshot-steady",
+              `132000000000+0x${String(HOURS)}`,
+            ),
+            // One large write four days ago tilts the 7-day trend: neither fires.
+            ...claimWithFree(
+              "one-off-step",
+              "500000000000+0x95 200000000000+0x96",
+              "100000000000+0x95 400000000000+0x96",
+            ),
+            // Grown by 300 GB two days ago, so free space rose over the week;
+            // used bytes still show the fill: both fire.
+            ...claimWithFree(
+              "resized",
+              "400000000000-2500000000x143 340000000000-2500000000x48",
+              `100000000000+2500000000x${String(HOURS)}`,
+            ),
+            // Metrics were missing exactly seven days ago: still fires 60d.
+            ...claimWithFree(
+              "history-gap",
+              "600000000000-1000000000x20 _x6 573000000000-1000000000x165",
+              "400000000000+1000000000x20 _x6 427000000000+1000000000x165",
+            ),
+            // Free space is the pool's, not the quota's: left to the pool alert.
+            ...claimWithFree(
+              "pool-bound",
+              POOL_FREE,
+              `400000000000+1000000000x${String(HOURS)}`,
+            ),
+            ...claimDataset("pool-bound", POOL_FREE),
+            {
+              series:
+                'zfs_dataset_available_bytes{node="torvalds",dataset_name="zfspv-pool-nvme"}',
+              values: POOL_FREE,
+            },
             // Periodically pruned cache >=50% full: still skipped.
             ...growingClaim({
               namespace: WOODPECKER_CI_NAMESPACE,
@@ -109,8 +198,22 @@ describe("PVC fill projection", () => {
               eval_time: `${String(HOURS)}h`,
               exp_samples: [
                 {
+                  labels:
+                    '{namespace="media",persistentvolumeclaim="history-gap"}',
+                  value: 1_468_800,
+                },
+                {
                   labels: '{namespace="media",persistentvolumeclaim="library"}',
                   value: 1_468_800,
+                },
+                {
+                  labels: '{namespace="media",persistentvolumeclaim="resized"}',
+                  value: 316_800,
+                },
+                {
+                  labels:
+                    '{namespace="media",persistentvolumeclaim="snapshot-heavy"}',
+                  value: 118_800,
                 },
                 {
                   labels: `{namespace="${WOODPECKER_CI_NAMESPACE}",persistentvolumeclaim="woodpecker-go-cache"}`,
@@ -122,6 +225,15 @@ describe("PVC fill projection", () => {
               expr: `round(${pvcProjectedFullExpression(14)})`,
               eval_time: `${String(HOURS)}h`,
               exp_samples: [
+                {
+                  labels: '{namespace="media",persistentvolumeclaim="resized"}',
+                  value: 316_800,
+                },
+                {
+                  labels:
+                    '{namespace="media",persistentvolumeclaim="snapshot-heavy"}',
+                  value: 118_800,
+                },
                 {
                   labels:
                     '{namespace="media",persistentvolumeclaim="steep-under-half"}',

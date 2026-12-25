@@ -304,20 +304,20 @@ describe("predictive PVC capacity alerts", () => {
       "max by (namespace, persistentvolumeclaim) (kubelet_volume_stats_available_bytes)",
     );
     expect(warning?.expr.value).toContain(
-      "max by (namespace, persistentvolumeclaim) (deriv(kubelet_volume_stats_used_bytes[7d])) > 0",
+      "max by (namespace, persistentvolumeclaim) (-deriv(kubelet_volume_stats_available_bytes[7d]))",
     );
     expect(warning?.expr.value).toContain(
-      "max by (namespace, persistentvolumeclaim) (kubelet_volume_stats_used_bytes offset 7d)",
+      "max by (namespace, persistentvolumeclaim) (last_over_time(kubelet_volume_stats_used_bytes[12h] offset 7d))",
     );
     expect(warning?.expr.value).toContain(
-      "((max by (namespace, persistentvolumeclaim) (kubelet_volume_stats_used_bytes) / max by (namespace, persistentvolumeclaim) (kubelet_volume_stats_capacity_bytes)) >= 0.5)",
+      "((1 - max by (namespace, persistentvolumeclaim) (kubelet_volume_stats_available_bytes) / max by (namespace, persistentvolumeclaim) (kube_persistentvolumeclaim_resource_requests_storage_bytes)) >= 0.5)",
     );
     expect(warning?.expr.value).toContain("< 5184000");
     expect(warning?.for).toBe("6h");
     expect(warning?.labels?.["severity"]).toBe("warning");
     expect(critical?.expr.value).toContain("< 1209600");
     expect(critical?.expr.value).toContain(
-      "max by (namespace, persistentvolumeclaim) (kubelet_volume_stats_used_bytes offset 7d)",
+      "max by (namespace, persistentvolumeclaim) (last_over_time(kubelet_volume_stats_used_bytes[12h] offset 7d))",
     );
     expect(critical?.expr.value).not.toContain(">= 0.5");
     expect(critical?.for).toBe("6h");
