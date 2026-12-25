@@ -98,9 +98,15 @@ the saved value.
 - **What another provider receives:** the body, but none of the query parameters and
   no provider-specific headers.
 
-Each replica stops sending such requests to a provider after five consecutive
-`5xx` answers or lost connections, and tries it again with one request every 30
-seconds. A request with no usable fallback is always sent.
+Each replica stops sending such requests to a model after five consecutive failures,
+and tries it again with one request every 30 seconds. Other models of the same
+provider are not affected. A request with no usable fallback is always sent.
+
+- **A failure** is a `5xx` answer, a lost connection, or a caller that gave up after
+  waiting at least 30 seconds without any part of an answer.
+- **Not a failure:** a caller that left sooner, who may have changed their mind. So a
+  model that hangs goes unnoticed if every caller waits for less than 30 seconds.
+- **A `429`** neither counts as a failure nor ends a row of failures.
 
 ## Budgets and rate limits
 

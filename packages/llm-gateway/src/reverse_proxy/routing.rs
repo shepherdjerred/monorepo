@@ -10,7 +10,6 @@ use crate::types::limits::SoftLimit;
 use crate::types::routing::{FallbackAttempt, FallbackOutcome, FallbackReason};
 use crate::types::{GatewayError, Provider, RouteTarget, VirtualKeyRecord};
 use axum::http::HeaderMap;
-use std::time::Instant;
 
 /// One client request, ready to be sent to any provider that can serve it.
 pub(super) struct Dispatch<'a> {
@@ -33,6 +32,24 @@ pub(super) struct Served {
     pub(super) fallback_count: u16,
 }
 
+/// Why the client gets an error of the gateway's own.
+#[derive(Debug)]
+pub(super) struct Unserved {
+    pub(super) error: GatewayError,
+    /// The request reached a provider, which may have run it and may charge for it.
+    pub(super) may_have_run: bool,
+}
+
+impl From<GatewayError> for Unserved {
+    /// An error of the gateway's own, before anything was sent.
+    fn from(error: GatewayError) -> Self {
+        Self {
+            error,
+            may_have_run: false,
+        }
+    }
+}
+
 struct Prepared {
     provider: Provider,
     url: String,
@@ -53,10 +70,10 @@ impl Answer {
         }
     }
 
-    fn into_result(self) -> Result<reqwest::Response, GatewayError> {
+    fn into_result(self) -> Result<reqwest::Response, Unserved> {
         match self {
             Self::Response(response) => Ok(response),
-            Self::Unreachable(error) => Err(error),
+            Self::Unreachable(error) => Err(error.into()),
         }
     }
 }
@@ -66,7 +83,7 @@ enum FallbackResult {
     /// Try the next target.
     Skipped(FallbackOutcome),
     /// The provider may have run the request, so nobody else may.
-    Stopped(GatewayError),
+    Stopped(Unserved),
 }
 
 impl Dispatch<'_> {
@@ -74,29 +91,32 @@ impl Dispatch<'_> {
         &self,
         decision: &PolicyDecision,
         inbound: &mut InboundBody,
-    ) -> Result<Served, GatewayError> {
-        let renamed = decision
-            .model
-            .as_deref()
-            .filter(|_| decision.alias_applied.is_some());
+    ) -> Result<Served, Unserved> {
+        let model = decision.model.as_deref();
+        let renamed = model.filter(|_| decision.alias_applied.is_some());
         let primary = self.prepare(decision.provider, renamed)?;
-        let breaker = &self.state.breaker;
-        let failed =
-            if decision.fallbacks.is_empty() || breaker.allows(decision.provider, Instant::now()) {
-                let answer = self.ask(&primary, renamed, inbound).await?;
-                let retry = match &answer {
-                    Answer::Unreachable(_) => true,
-                    Answer::Response(response) => decision
-                        .retry_on_statuses
-                        .contains(&response.status().as_u16()),
-                };
-                if !retry || decision.fallbacks.is_empty() {
-                    return Ok(primary_answer(decision, answer.into_result()?));
-                }
-                Some(answer)
-            } else {
-                None
+        let allowed = decision.fallbacks.is_empty()
+            || model.is_none_or(|model| {
+                self.state.breaker.allows(&RouteTarget {
+                    provider: decision.provider,
+                    model: model.to_owned(),
+                })
+            });
+        let failed = if allowed {
+            let answer = self.ask(&primary, model, renamed, inbound).await?;
+            let retry = match &answer {
+                Answer::Unreachable(_) => true,
+                Answer::Response(response) => decision
+                    .retry_on_statuses
+                    .contains(&response.status().as_u16()),
             };
+            if !retry || decision.fallbacks.is_empty() {
+                return Ok(primary_answer(decision, answer.into_result()?));
+            }
+            Some(answer)
+        } else {
+            None
+        };
 
         let mut reason = failed
             .as_ref()
@@ -136,7 +156,7 @@ impl Dispatch<'_> {
                 }
                 answer
             }
-            None => self.ask(&primary, renamed, inbound).await?,
+            None => self.ask(&primary, model, renamed, inbound).await?,
         };
         Ok(primary_answer(decision, answer.into_result()?))
     }
@@ -167,10 +187,13 @@ impl Dispatch<'_> {
                 return FallbackResult::Skipped(FallbackOutcome::Denied);
             }
         };
-        if !self.state.breaker.allows(provider, Instant::now()) {
+        if !self.state.breaker.allows(target) {
             return FallbackResult::Skipped(FallbackOutcome::CircuitOpen);
         }
-        let response = match self.ask(&prepared, Some(&target.model), inbound).await {
+        let response = match self
+            .ask(&prepared, Some(&target.model), Some(&target.model), inbound)
+            .await
+        {
             Ok(Answer::Response(response)) => response,
             Ok(Answer::Unreachable(_)) => {
                 return FallbackResult::Skipped(FallbackOutcome::Failed(
@@ -205,16 +228,23 @@ impl Dispatch<'_> {
         })
     }
 
-    /// Send the request once. An error means the provider may have run it.
+    /// Send the request once, to run `model`. An error means the provider may have run it.
     async fn ask(
         &self,
         to: &Prepared,
         model: Option<&str>,
+        renamed: Option<&str>,
         inbound: &mut InboundBody,
-    ) -> Result<Answer, GatewayError> {
-        if let Some(model) = model {
+    ) -> Result<Answer, Unserved> {
+        if let Some(model) = renamed {
             inbound.rename_model(model);
         }
+        let watch = model.map(|model| {
+            self.state.breaker.watch(RouteTarget {
+                provider: to.provider,
+                model: model.to_owned(),
+            })
+        });
         let sent = self
             .state
             .http_client
@@ -223,12 +253,9 @@ impl Dispatch<'_> {
             .body(inbound.bytes())
             .send()
             .await;
-        let healthy = sent
-            .as_ref()
-            .is_ok_and(|response| !response.status().is_server_error());
-        self.state
-            .breaker
-            .record(to.provider, healthy, Instant::now());
+        if let Some(watch) = watch {
+            watch.answered(sent.as_ref().ok().map(reqwest::Response::status));
+        }
         match sent {
             Ok(response) => Ok(Answer::Response(response)),
             Err(err) => {
@@ -240,7 +267,10 @@ impl Dispatch<'_> {
                 if unreachable {
                     Ok(Answer::Unreachable(error))
                 } else {
-                    Err(error)
+                    Err(Unserved {
+                        error,
+                        may_have_run: true,
+                    })
                 }
             }
         }

@@ -352,7 +352,12 @@ async fn handle_proxy(
     };
     let served = match dispatch.send(&decision, &mut inbound).await {
         Ok(served) => served,
-        Err(err) => return error_response(&err),
+        Err(unserved) => {
+            if !unserved.may_have_run {
+                release_admission(state.store.as_ref(), decision.admission.as_ref()).await;
+            }
+            return error_response(&unserved.error);
+        }
     };
     let upstream_resp = served.response;
     let effective_model = served

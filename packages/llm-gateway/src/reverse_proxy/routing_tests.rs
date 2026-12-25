@@ -296,6 +296,74 @@ async fn a_failing_provider_is_skipped_only_when_something_can_replace_it() -> T
 }
 
 #[tokio::test]
+async fn a_failing_model_does_not_block_its_siblings() -> TestResult {
+    const SIBLING: (Provider, &str) = (Provider::Openai, "gpt-6.1-sol");
+    let answer = |axum::Json(body): axum::Json<Value>| async move {
+        let failing = body["model"] == LUNA.1;
+        let status = if failing { 503 } else { 200 };
+        (
+            StatusCode::from_u16(status).unwrap_or_default(),
+            axum::Json(json!({"model": body["model"]})),
+        )
+    };
+    let gw = Gateway::start(Router::new().fallback(post(answer))).await?;
+    gw.alias_with_fallbacks("fast", &[LUNA, SIBLING]).await?;
+    for _ in 0..7 {
+        let resp = chat(&gw, "/openai/v1/chat/completions", "fast").await?;
+        assert_eq!(resp.status(), StatusCode::OK);
+    }
+    let mut attempts = vec!["openai: served (http_503)"; 5];
+    attempts.extend(["openai: served (circuit_open)"; 2]);
+    assert_eq!(gw.fallback_attempts().await, attempts);
+    Ok(())
+}
+
+/// Takes requests and never answers. It reports each one, and then that the gateway hung up.
+async fn silent() -> Result<(std::net::SocketAddr, tokio::sync::mpsc::Receiver<()>), BoxError> {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+    let address = listener.local_addr()?;
+    let (events, seen) = tokio::sync::mpsc::channel(8);
+    tokio::spawn(async move {
+        while let Ok((mut socket, _)) = listener.accept().await {
+            let mut buffer = [0; 4096];
+            let _ = socket.read(&mut buffer).await;
+            let _ = events.send(()).await;
+            while matches!(socket.read(&mut buffer).await, Ok(read) if read > 0) {}
+            let _ = events.send(()).await;
+        }
+    });
+    Ok((address, seen))
+}
+
+#[tokio::test]
+async fn a_provider_that_never_answers_is_skipped_once_callers_have_waited() -> TestResult {
+    for (waited, skipped) in [(1, false), (30, true)] {
+        let (address, mut events) = silent().await?;
+        let gw = Gateway::start_with_openai_at(address, providers(&[]).0).await?;
+        gw.alias_with_fallbacks("fast", &[LUNA, OSS]).await?;
+        for _ in 0..5 {
+            tokio::select! {
+                _ = chat(&gw, "/openai/v1/chat/completions", "fast") => return Err("answered".into()),
+                _ = events.recv() => {
+                    tokio::time::pause();
+                    tokio::time::advance(std::time::Duration::from_secs(waited)).await;
+                    tokio::time::resume();
+                }
+            }
+            events.recv().await.ok_or("the gateway must hang up")?;
+        }
+        tokio::select! {
+            resp = chat(&gw, "/openai/v1/chat/completions", "fast") => {
+                assert_eq!(resp?.status(), StatusCode::OK);
+                assert!(skipped, "callers left after {waited} s");
+            }
+            _ = events.recv() => assert!(!skipped, "callers waited {waited} s"),
+        }
+    }
+    Ok(())
+}
+
+#[tokio::test]
 async fn stored_state_does_not_move_to_another_provider() -> TestResult {
     let (app, seen) = providers(&[("/v1/responses", 503)]);
     let gw = Gateway::start(app).await?;

@@ -15,7 +15,7 @@ pub struct FallbackTarget {
 }
 
 /// A model at a provider the gateway can call.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct RouteTarget {
     pub provider: Provider,
     pub model: String,
@@ -84,6 +84,9 @@ impl ModelAlias {
             return invalid(format!(
                 "fallback_chain has more than {MAX_FALLBACKS} targets"
             ));
+        }
+        if self.fallback_provider.is_some() != self.fallback_model.is_some() {
+            return invalid("fallback_provider and fallback_model need each other".to_owned());
         }
         if self.fallback_chain.iter().any(|t| {
             t.model.trim().is_empty() || matches!(t.provider, RecordedProvider::Retired(_))

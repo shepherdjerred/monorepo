@@ -356,6 +356,8 @@ async fn check_fallback_chain_editing(
         json!({"fallback_chain": [{"provider": "openai", "model": " "}]}),
         json!({"fallback_chain": [{"provider": "moonshot", "model": "kimi"}]}),
         json!({"fallback_chain": vec![chain[0].clone(); 6]}),
+        json!({"fallback_provider": "openai"}),
+        json!({"fallback_model": "gpt-6-luna"}),
     ] {
         let (status, _) = put(refused.clone()).await?;
         assert_eq!(status, StatusCode::BAD_REQUEST, "{refused}");
