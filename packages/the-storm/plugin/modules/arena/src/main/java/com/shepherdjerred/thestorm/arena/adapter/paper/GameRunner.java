@@ -253,7 +253,7 @@ final class GameRunner implements ArenaRunner {
       world.think(fighters);
       pursuit.tick(world, fighters, services.context().time().instant());
       world.tickBoss(services.context().time().instant(), fighters, online(audience()));
-      carePackages.tick(fighters);
+      carePackages.tick(fighters, game.phase(), services.context().time().instant());
     }
     keepInside();
     if (game.phase().running()) {

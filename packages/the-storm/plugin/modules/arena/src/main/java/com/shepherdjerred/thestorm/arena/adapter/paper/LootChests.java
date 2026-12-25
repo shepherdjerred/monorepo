@@ -5,6 +5,7 @@ import com.shepherdjerred.thestorm.arena.domain.reward.LootTable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.random.RandomGenerator;
+import org.bukkit.Particle;
 import org.bukkit.World;
 import org.bukkit.block.Container;
 import org.bukkit.inventory.Inventory;
@@ -63,6 +64,22 @@ final class LootChests {
       var inventory = inventory(chest);
       for (var spec : table.roll(random)) {
         inventory.addItem(items.arenaItem(spec));
+      }
+    }
+  }
+
+  /** Sparkles over every chest that still holds loot, so an emptied one is easy to tell apart. */
+  void sparkle() {
+    for (var chest : chests) {
+      if (world.isChunkLoaded(chest.x() >> 4, chest.z() >> 4) && !inventory(chest).isEmpty()) {
+        world.spawnParticle(
+            Particle.HAPPY_VILLAGER,
+            Places.block(world, chest).getLocation().add(0.5, 1.1, 0.5),
+            3,
+            0.3,
+            0.2,
+            0.3,
+            0);
       }
     }
   }

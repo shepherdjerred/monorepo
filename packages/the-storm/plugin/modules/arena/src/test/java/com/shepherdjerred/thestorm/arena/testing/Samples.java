@@ -117,7 +117,12 @@ public final class Samples {
   }
 
   public static WaveTiming timing() {
-    return new WaveTiming(Duration.ofSeconds(5), Duration.ofSeconds(5), Duration.ofSeconds(60), 10);
+    return new WaveTiming(
+        Duration.ofSeconds(5),
+        Duration.ofSeconds(5),
+        Duration.ofSeconds(20),
+        Duration.ofSeconds(60),
+        10);
   }
 
   /** An arena for one to three players with two player spawns. */
