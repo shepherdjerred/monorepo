@@ -3,8 +3,6 @@ import { createInMemoryAnalyticsRepository } from "@shepherdjerred/analytics/inf
 import { createAdminServer } from "@shepherdjerred/analytics/server/admin-app.ts";
 import {
   AiReferralsOutputSchema,
-  DashboardOutputSchema,
-  DashboardSummarySchema,
   FrictionOutputSchema,
   FunnelOutputSchema,
   LiveEventsOutputSchema,
@@ -32,6 +30,10 @@ import {
   dispatchAnalyticsSubcommand,
   handleAnalyticsCommand,
 } from "#handlers/analytics/index.ts";
+import {
+  DashboardOutputSchema,
+  DashboardSummarySchema,
+} from "@shepherdjerred/analytics/shared/dashboards.ts";
 
 let server: ReturnType<typeof createAdminServer>;
 let baseUrl = "";
@@ -58,6 +60,7 @@ beforeAll(async () => {
   const repo = createInMemoryAnalyticsRepository();
   await seedAnalyticsFixture(repo);
   server = createAdminServer({
+    consoleCaptureEnabled: () => Promise.resolve(true),
     repo,
     hostname: "127.0.0.1",
     port: 0,
@@ -144,7 +147,7 @@ describe("toolkit analytics CLI core commands", () => {
 
   test("dashboard list and dashboard show render built-in dashboards", async () => {
     const listMd = await runCli("dashboard", ["list", "--url", baseUrl]);
-    expect(listMd).toContain("## Dashboards (6)");
+    expect(listMd).toContain("## Dashboards (7)");
     expect(listMd).toContain("paid-acquisition");
 
     const listJson = z
@@ -154,7 +157,7 @@ describe("toolkit analytics CLI core commands", () => {
           await runCli("dashboard", ["list", "--url", baseUrl, "--json"]),
         ),
       );
-    expect(listJson).toHaveLength(6);
+    expect(listJson).toHaveLength(7);
 
     const paidMd = await runCli("dashboard", [
       "show",

@@ -1,6 +1,5 @@
 import type { AnalyticsFacet } from "@shepherdjerred/ops-model/facets.ts";
 import type {
-  DashboardTableCell,
   OpsFacetInput,
   OverviewInput,
   OverviewOutput,
@@ -449,9 +448,7 @@ export function inMemoryWebsiteBreakdowns(
     browserMap.set(bKey, b);
   }
 
-  const locations: Readonly<Record<string, DashboardTableCell>>[] = [
-    ...locMap.entries(),
-  ]
+  const locations: WebsiteBreakdownTables["locations"] = [...locMap.entries()]
     .map(([countryCode, v]) => ({
       countryCode,
       visitors: v.visitors.size,
@@ -460,9 +457,7 @@ export function inMemoryWebsiteBreakdowns(
     .sort((a, b) => b.visitors - a.visitors)
     .slice(0, 25);
 
-  const browsers: Readonly<Record<string, DashboardTableCell>>[] = [
-    ...browserMap.values(),
-  ]
+  const browsers: WebsiteBreakdownTables["browsers"] = [...browserMap.values()]
     .map((v) => ({
       browser: v.browser,
       os: v.os,

@@ -1,9 +1,6 @@
 import type { Pool } from "pg";
-import type {
-  DashboardTableCell,
-  OverviewInput,
-  OverviewOutput,
-} from "#shared/contract.ts";
+import type { OverviewInput, OverviewOutput } from "#shared/contract.ts";
+import type { DashboardTableCell } from "#shared/dashboards.ts";
 import {
   SqlParamBuilder,
   toNullableNumber,

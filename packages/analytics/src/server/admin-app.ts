@@ -10,6 +10,7 @@ import {
 import type { Context } from "hono";
 import type { z } from "zod";
 import type { NormalizedEvent } from "#domain/normalize.ts";
+import type { IngestRateLimiter } from "#domain/rate-limit.ts";
 import {
   createAnalyticsMetrics,
   type AnalyticsMetrics,
@@ -24,6 +25,7 @@ import {
   StormDiscordInvitesSyncPayloadSchema,
   type StormDiscordInvitesSyncPayload,
 } from "#shared/ingest-contract.ts";
+import { mountConsoleTelemetry } from "./console-telemetry-route.ts";
 import { appRouter } from "./router.ts";
 
 export type AdminServerDeps = {
@@ -31,6 +33,11 @@ export type AdminServerDeps = {
   readonly metrics?: AnalyticsMetrics | undefined;
   readonly internalToken?: string | undefined;
   readonly sqlExplorerEnabled?: (() => Promise<boolean>) | undefined;
+  /** Required, so that forgetting the flag does not leave collection on. */
+  readonly consoleCaptureEnabled: () => Promise<boolean>;
+  readonly consoleLimiterFor?:
+    | ((consoleId: string) => IngestRateLimiter)
+    | undefined;
   readonly clientRoot?: string | undefined;
   readonly port?: number | undefined;
   readonly hostname?: string | undefined;
@@ -168,11 +175,19 @@ export function createAdminServer(deps: AdminServerDeps): ConsoleServer {
         repo: deps.repo,
         metrics,
         sqlExplorerEnabled,
+        consoleCaptureEnabled: deps.consoleCaptureEnabled,
       }),
     },
     staticDir,
     spaFallback: true,
     routes: (app) => {
+      mountConsoleTelemetry(app, {
+        repo: deps.repo,
+        metrics,
+        enabled: deps.consoleCaptureEnabled,
+        limiterFor: deps.consoleLimiterFor,
+      });
+
       app.post("/api/v1/internal/pinterest-sync", async (c) => {
         const body = await parseInternalJsonBody(
           c,
@@ -224,6 +239,15 @@ export function createAdminServer(deps: AdminServerDeps): ConsoleServer {
         const partitionsDropped = await deps.repo.dropExpiredPartitions(
           parsed.data.retentionMonths,
         );
+        const consoleTelemetryDeleted =
+          await deps.repo.deleteExpiredConsoleTelemetry();
+        console.warn(
+          JSON.stringify({
+            level: "info",
+            message: "console_telemetry_expired",
+            consoleTelemetryDeleted,
+          }),
+        );
         const rollupsRefreshed = await deps.repo.refreshDailyRollups(
           parsed.data.rollupDays,
         );
@@ -232,6 +256,7 @@ export function createAdminServer(deps: AdminServerDeps): ConsoleServer {
           {
             partitionsCreated,
             partitionsDropped,
+            consoleTelemetryDeleted,
             rollupsRefreshed,
           },
           200,

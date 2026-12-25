@@ -8,7 +8,7 @@ const DEFAULT_TRACKER_PLACEHOLDER =
 
 class PayloadTooLargeError extends Error {
   constructor() {
-    super("Request payload exceeds 256 KiB limit.");
+    super("Request payload exceeds the size limit.");
   }
 }
 
@@ -77,13 +77,14 @@ export async function decodeJsonRequest(
   c: Context,
   metrics: AnalyticsMetrics,
   sourceLabel: string,
+  maxBytes = MAX_CAPTURE_BODY_BYTES,
 ): Promise<
   | { readonly ok: true; readonly value: unknown }
   | { readonly ok: false; readonly response: Response }
 > {
   let rawText: string;
   try {
-    rawText = await readBoundedText(c.req.raw, MAX_CAPTURE_BODY_BYTES);
+    rawText = await readBoundedText(c.req.raw, maxBytes);
   } catch (error) {
     if (error instanceof PayloadTooLargeError) {
       metrics.ingestEventsTotal.inc({

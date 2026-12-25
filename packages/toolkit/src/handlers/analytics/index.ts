@@ -51,7 +51,7 @@ Subcommands:
       List built-in dashboards
   dashboard show <id> [--days 90] [--site <key>] [--stage <stage>] [--json]
       Render a built-in dashboard (website-metrics, paid-acquisition,
-      scout-growth, scout-features, storm-product, streambot-usage)
+      scout-growth, scout-features, storm-product, streambot-usage, console-latency)
   funnel --steps <e1,e2,...> [--window 30m|24h|7d] [--site <key>] [--days 30] [--entity person|distinct_id|guild] [--json]
       Compute an ordered conversion funnel
   retention --cohort <event> [--return <event>] [--interval day|week] [--tz UTC|America/Los_Angeles] [--days 90] [--periods 6] [--site <key>] [--json]

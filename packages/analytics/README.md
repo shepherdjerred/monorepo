@@ -10,21 +10,21 @@ Layered clean architecture enforced by `architecture.config.ts` and `check-archi
 - `src/domain/` — Pure bot filtering, UA parsing, GeoIP extraction, event normalization, rate limiting, and read-only SQL validation.
 - `src/infrastructure/` — PostgreSQL (Prisma) and in-memory repositories, dashboard builders, Prometheus metrics, and fixture seeding.
 - `src/server/` — Dual-listener Hono/Bun servers:
-  - **Admin / Console (`PORT`, default `7460`)**: Tailnet-authenticated SPA, tRPC API (`/trpc`), Prometheus `/metrics`, `/healthz` + `/readyz`, and bearer-authenticated internal endpoints (`/api/v1/internal/pinterest-sync`, `/api/v1/internal/maintenance`, `/api/v1/internal/storm-discord-invites`, and the Discord archive routes below).
+  - **Admin / Console (`PORT`, default `7460`)**: Tailnet-authenticated SPA, tRPC API (`/trpc`), Prometheus `/metrics`, `/healthz` + `/readyz`, and bearer-authenticated internal endpoints (`/api/v1/internal/pinterest-sync`, `/api/v1/internal/maintenance`, `/api/v1/internal/storm-discord-invites`, and the Discord archive routes below). It also accepts [console telemetry](#console-telemetry).
   - **Public Ingest (`ANALYTICS_INGEST_PORT`, default `7461`)**: Publicly reachable ingest endpoints (`/v1/capture` and the tracker bundle `/t.js`).
 - `src/client/` — React 19 SPA on `@shepherdjerred/console-ui`, TanStack Router (code-based, Zod-validated search params), TanStack Query + tRPC, TanStack Table, and `uPlot`. Imports `#shared/*` only.
 
 ### Console Routes
 
-| Route                      | Purpose                                                                                                                           |
-| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `/`                        | Traffic overview, KPI strip, daily pageviews/events chart, per-site Web Vitals table, top pages/referrers, and product funnels    |
-| `/dashboards/$dashboardId` | Built-in dashboards (`website-metrics`, `paid-acquisition`, `scout-growth`, `scout-features`, `storm-product`, `streambot-usage`) |
-| `/explore`                 | Interactive Trends, Funnel, and Cohort Retention builder                                                                          |
-| `/friction`                | Rageclick and dead-click hotspots, slow Web Vitals routes, and low scroll-depth pages                                             |
-| `/sessions/$sessionId`     | Chronological session event timeline with offsets, dwell, scroll depth, vitals, and JSON properties                               |
-| `/events`                  | Live event stream with site/event/guild/distinct-ID filters, 10s auto-refresh, and expandable properties                          |
-| `/sql`                     | Sandboxed read-only PostgreSQL SQL explorer (`SELECT` / `WITH`) with starter presets and CSV/JSON export                          |
+| Route                      | Purpose                                                                                                                                              |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/`                        | Traffic overview, KPI strip, daily pageviews/events chart, per-site Web Vitals table, top pages/referrers, and product funnels                       |
+| `/dashboards/$dashboardId` | Built-in dashboards (`website-metrics`, `paid-acquisition`, `scout-growth`, `scout-features`, `storm-product`, `streambot-usage`, `console-latency`) |
+| `/explore`                 | Interactive Trends, Funnel, and Cohort Retention builder                                                                                             |
+| `/friction`                | Rageclick and dead-click hotspots, slow Web Vitals routes, and low scroll-depth pages                                                                |
+| `/sessions/$sessionId`     | Chronological session event timeline with offsets, dwell, scroll depth, vitals, and JSON properties                                                  |
+| `/events`                  | Live event stream with site/event/guild/distinct-ID filters, 10s auto-refresh, and expandable properties                                             |
+| `/sql`                     | Sandboxed read-only PostgreSQL SQL explorer (`SELECT` / `WITH`) with starter presets and CSV/JSON export                                             |
 
 ## Bootstrap Environment Variables
 
@@ -48,9 +48,41 @@ Environment variables are strictly for credentials and bootstrap (`src/infrastru
 | `ENVIRONMENT`                   | `production`                            | Runtime environment (`production`, `beta`, `development`, `test`)   |
 
 Operational behavior (including `analytics-ingest-enabled`,
+`analytics-console-capture-enabled`,
 `analytics-sql-explorer-enabled`, and `analytics-daily-row-limit`) comes from
 `@shepherdjerred/config` and the `analytics/prod` Flags deployment over tRPC
 (`FLAGS_TRANSPORT=trpc`).
+
+## Console Telemetry
+
+Operator consoles report how long their pages and API calls take to
+`POST /api/v1/console-telemetry` on the **admin** listener. Two events are
+accepted: `console_route_view` and `console_api_slow` (500 ms or more). The
+schemas are in `src/shared/console-telemetry.ts`. The list of consoles, routes and
+procedures is in `packages/ops-model/src/surfaces/console-telemetry-catalog.ts`, and each
+console tests its own entry.
+
+- **Tailnet only.** The public listener does not serve the route, and the
+  NetworkPolicy lets the Cloudflare tunnel reach only the public listener.
+- **Separate storage.** Rows go to `console_telemetry`, not `events`, so public
+  traffic cannot write them and they do not count as site traffic. The random
+  `client_id` is per browser and console, is reset by clearing site data, and
+  has no link to `persons`.
+- **Never collected:** page URLs, IDs, query strings, search or issue text, error
+  messages, tokens, IP addresses, or who is signed in. Unexpected fields are
+  refused, and a route or procedure outside the list is stored as `unknown`.
+- **Checked one at a time:** a bad event is dropped and the rest of its request is
+  kept. `analytics_console_telemetry_issues_total` counts drops, and names stored
+  as `unknown`, by console and reason. A wait over an hour is stored as an hour
+  and marked.
+- **Limits:** 32 KiB and 50 events per request, and for each console a rate limit
+  and 20,000 rows a day, separate from public ingest. Rows are kept for 90 days.
+- **Not protected against:** a device on the tailnet that sets `Origin` itself can
+  report false timings for a console. Browsers do not let a page do that.
+- **Off switch:** with `analytics-console-capture-enabled` off, the endpoint
+  answers 204 without reading the body.
+
+The `console-latency` dashboard reads these rows.
 
 ## tRPC Procedures
 

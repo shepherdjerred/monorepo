@@ -3,6 +3,7 @@ import {
   DATABASE_URL_REQUIRED_MESSAGE,
   loadSitesCatalog,
 } from "#infrastructure/config.ts";
+import { buildConsoleTelemetryRows } from "#infrastructure/memory/fixture-console-telemetry.ts";
 import { seedAnalyticsFixture } from "#infrastructure/memory/fixture-seed.ts";
 import { createInMemoryAnalyticsRepository } from "#infrastructure/memory/in-memory-repository.ts";
 import { createAnalyticsMetrics } from "#infrastructure/metrics.ts";
@@ -46,6 +47,7 @@ const repo = useFixture
 
 if (useFixture) {
   const seeded = await seedAnalyticsFixture(repo, { catalog });
+  await repo.recordConsoleTelemetry(buildConsoleTelemetryRows(new Date()));
   console.warn(
     JSON.stringify({
       level: "info",
@@ -69,6 +71,7 @@ let ingestServer: Bun.Server<undefined> | undefined;
 let viteProcess: ReturnType<typeof Bun.spawn> | undefined;
 
 const adminServer = createAdminServer({
+  consoleCaptureEnabled: () => Promise.resolve(true),
   repo,
   metrics,
   internalToken: Bun.env["ANALYTICS_INTERNAL_TOKEN"] ?? "dev-internal-token",

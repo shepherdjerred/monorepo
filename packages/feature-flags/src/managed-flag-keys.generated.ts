@@ -612,6 +612,7 @@ export type BrowserFlagKey = (typeof BROWSER_FLAG_KEYS)[number];
 
 export const ANALYTICS_BOOLEAN_FLAG_KEYS = [
   "analytics-ingest-enabled",
+  "analytics-console-capture-enabled",
   "analytics-sql-explorer-enabled",
 ] as const;
 

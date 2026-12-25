@@ -42,6 +42,18 @@
         "--hookTimeout",
         "60000"
       ]
+    },
+    {
+      "runner": "vitest",
+      "name": "postgres-console-telemetry",
+      "tier": "extended",
+      "args": [
+        "src/infrastructure/postgres-console-telemetry.integration.test.ts",
+        "--testTimeout",
+        "60000",
+        "--hookTimeout",
+        "60000"
+      ]
     }
   ]
 }

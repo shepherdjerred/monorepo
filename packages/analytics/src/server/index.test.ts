@@ -1,10 +1,13 @@
+import { CONSOLES } from "@shepherdjerred/ops-model/surfaces/console-telemetry-catalog.ts";
 import { describe, expect, it } from "vitest";
 import {
   BootstrapSchema,
   DATABASE_URL_REQUIRED_MESSAGE,
 } from "#infrastructure/config.ts";
 import { createInMemoryAnalyticsRepository } from "#infrastructure/memory/in-memory-repository.ts";
+import { CONSOLE_TELEMETRY_PATH } from "#shared/console-telemetry.ts";
 import { createAdminServer } from "./admin-app.ts";
+import { adminFlags } from "./index.ts";
 
 const packageRoot = import.meta.dir.replace(/\/src\/server$/u, "");
 
@@ -32,6 +35,7 @@ describe("analytics bootstrap", () => {
 describe("analytics readiness", () => {
   it("/readyz is 503 when the database ping fails, /healthz stays 200", async () => {
     const server = createAdminServer({
+      consoleCaptureEnabled: () => Promise.resolve(true),
       repo: createInMemoryAnalyticsRepository({ healthy: () => false }),
       internalToken: undefined,
     });
@@ -39,6 +43,29 @@ describe("analytics readiness", () => {
     const ready = await server.app.request("/readyz");
     expect(health.status).toBe(200);
     expect(ready.status).toBe(503);
+  });
+});
+
+describe("analytics flags", () => {
+  it("console capture follows its own flag", async () => {
+    const asked: string[] = [];
+    const server = createAdminServer({
+      repo: createInMemoryAnalyticsRepository(),
+      ...adminFlags({
+        value: (name) => {
+          asked.push(name);
+          return Promise.resolve(name !== "consoleCaptureEnabled");
+        },
+      }),
+    });
+    // Invalid on purpose: only a switched-off endpoint answers it with 204.
+    const response = await server.app.request(CONSOLE_TELEMETRY_PATH, {
+      method: "POST",
+      headers: { Origin: CONSOLES[0].origin },
+      body: "not json",
+    });
+    expect(response.status).toBe(204);
+    expect(asked).toEqual(["consoleCaptureEnabled"]);
   });
 });
 

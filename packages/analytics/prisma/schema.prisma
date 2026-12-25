@@ -77,6 +77,27 @@ model Event {
   @@map("events")
 }
 
+model ConsoleTelemetry {
+  id             String   @id @db.Uuid
+  occurredAt     DateTime @map("occurred_at") @db.Timestamptz(6)
+  console        String
+  clientId       String   @map("client_id") @db.Uuid
+  event          String
+  route          String
+  outcome        String
+  durationMs     Int      @map("duration_ms")
+  durationCapped Boolean  @map("duration_capped")
+  view           String?
+  procedure      String?
+  batchSize      Int?     @map("batch_size")
+  optional       Boolean?
+  browser        String?
+  deviceType     String?  @map("device_type")
+
+  @@index([occurredAt])
+  @@map("console_telemetry")
+}
+
 model DailySiteRollup {
   day            DateTime @db.Date
   siteKey        String   @map("site_key")

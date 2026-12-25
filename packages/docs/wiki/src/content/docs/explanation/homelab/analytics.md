@@ -14,6 +14,11 @@ the tailnet. Ports and the public origin are declared in
 the routes are in
 [`ingest-app.ts`](https://github.com/shepherdjerred/monorepo/blob/main/packages/analytics/src/server/ingest-app.ts).
 
+Operator consoles report page and slow-call timings to the tailnet listener
+instead. They are stored in their own table, so public ingest cannot write them
+and they do not count as site traffic. The accepted names are in
+`packages/ops-model/src/surfaces/console-telemetry-catalog.ts`.
+
 ## What a browser event may contain
 
 Every registered site in
