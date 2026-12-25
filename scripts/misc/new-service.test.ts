@@ -14,7 +14,7 @@ import {
   hostedFirstPartyServices,
   inventoryFindings,
 } from "../checks/error-reporting.ts";
-import { checkTraceEntryPoints } from "../checks/platform-conventions/trace-entry-points.ts";
+import { checkTraceEntryPoints } from "../checks/platform-conventions/gate-otel.ts";
 import {
   findOccurrences,
   isScanned,

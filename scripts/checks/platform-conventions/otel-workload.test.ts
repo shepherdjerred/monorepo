@@ -2,7 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, expect, test } from "vitest";
-import { checkWorkloadTracing } from "./otel-workload.ts";
+import { checkWorkloadTracing } from "./gate-otel.ts";
 
 const SERVICE = {
   workspace: "packages/example",
