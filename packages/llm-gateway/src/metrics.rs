@@ -443,13 +443,12 @@ impl TelemetryPipeline {
 
 #[async_trait]
 impl TelemetrySink for TelemetryPipeline {
-    async fn record_turn(&self, mut turn: CapturedTurn) {
-        self.metrics.record_turn(&turn);
-        let held = self.bodies.hold(&mut turn, &self.metrics.body_cuts).await;
-        let event = TelemetryEvent::Turn(Box::new(turn));
-        if let Err(err) = self.sender.try_send((event, held)) {
-            tracing::warn!(error = %err, "telemetry queue full or closed; dropping turn event");
-        }
+    async fn record_turn(&self, turn: CapturedTurn) {
+        self.queue_turn(turn, body_memory::TIMEOUT).await;
+    }
+
+    async fn record_turn_now(&self, turn: CapturedTurn) {
+        self.queue_turn(turn, Duration::ZERO).await;
     }
 
     async fn record_quota(&self, snapshot: QuotaSnapshot) {

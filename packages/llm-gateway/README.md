@@ -57,6 +57,8 @@ Memory for recording is bounded for the whole process, whatever clients send:
   recorded. A coding session of 8 MiB needs about 8 MiB.
 - Bodies waiting for the archive share 64 MiB. A turn that finds no room within
   two seconds is recorded with its usage and without its bodies.
+  Subscription turns are charged first, and only one of them waits. Those after
+  it are archived with their bodies only if there is room at once.
 
 `gateway_archive_body_cuts_total{reason}` counts every body that the archive has
 less than the whole of: `too_long`, `capture_full`, `unparsed` or
