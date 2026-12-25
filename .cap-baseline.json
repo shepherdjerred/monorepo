@@ -1885,7 +1885,7 @@
     "packages/media/src/infrastructure/acquisition-identity/test-fixture.ts#identityFixture": 239,
     "packages/media/src/infrastructure/request-interest/completion/test-fixture.ts#completionFixture": 225,
     "packages/media/src/infrastructure/visibility/media-detail.ts#readMediaDetail": 204,
-    "packages/media/src/server/app.ts#createMediaApp": 250,
+    "packages/media/src/server/app.ts#createMediaApp": 248,
     "packages/oxlint-config/src/rules/satori-best-practices.ts#create": 222,
     "packages/pr-fleet-controller/src/cli/main.ts#main": 272,
     "packages/pr-fleet-controller/src/workers/tools.ts#createWorkerTools": 370,
