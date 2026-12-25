@@ -74,7 +74,7 @@
       "description": "Temporal infra worker: Renovate upgrade research and summaries",
       "providers": ["openai"],
       "models": ["gpt-6.1-sol", "gpt-5.6-sol"],
-      "rpmLimit": 30,
+      "rpmLimit": 35,
       "tpmLimit": 600000,
       "measuredPeak": {
         "caller": "temporal-infra-worker",
@@ -132,8 +132,8 @@
       "description": "Temporal promotion worker: Reddit discovery and replies",
       "providers": ["openai"],
       "models": ["gpt-*"],
-      "rpmLimit": 60,
-      "tpmLimit": 2000000,
+      "rpmLimit": 100,
+      "tpmLimit": 2200000,
       "measuredPeak": {
         "caller": "temporal-agent-runner",
         "rpm": 26,
@@ -161,8 +161,8 @@
       "description": "Temporal promotion worker: The Storm listings and weekly news",
       "providers": ["openai"],
       "models": ["gpt-*"],
-      "rpmLimit": 60,
-      "tpmLimit": 2000000,
+      "rpmLimit": 100,
+      "tpmLimit": 2200000,
       "measuredPeak": {
         "caller": "temporal-agent-runner",
         "rpm": 26,
@@ -219,8 +219,8 @@
       "description": "Temporal Scout worker: checks which queues are live, with web search",
       "providers": ["openai"],
       "models": ["gpt-5.6-sol"],
-      "rpmLimit": 160,
-      "tpmLimit": 500000,
+      "rpmLimit": 175,
+      "tpmLimit": 630000,
       "measuredPeak": {
         "caller": "temporal-scout-worker",
         "rpm": 79,
@@ -277,8 +277,8 @@
       "description": "Temporal Scout worker: champion tips per patch, and their Decisions checks",
       "providers": ["anthropic", "openai"],
       "models": ["claude-sonnet-5-5", "gpt-6-luna"],
-      "rpmLimit": 160,
-      "tpmLimit": 500000,
+      "rpmLimit": 175,
+      "tpmLimit": 630000,
       "measuredPeak": {
         "caller": "temporal-scout-worker",
         "rpm": 79,
@@ -306,8 +306,8 @@
       "description": "Temporal Scout worker: Data Dragon updates, for patch note analysis and splash art classification",
       "providers": ["anthropic"],
       "models": ["claude-opus-5-5", "claude-sonnet-5-5"],
-      "rpmLimit": 160,
-      "tpmLimit": 500000,
+      "rpmLimit": 175,
+      "tpmLimit": 630000,
       "measuredPeak": {
         "caller": "temporal-scout-worker",
         "rpm": 79,
@@ -335,7 +335,7 @@
       "description": "Temporal infra worker: daily homelab audit summary",
       "providers": ["openai"],
       "models": ["gpt-6.1-sol"],
-      "rpmLimit": 30,
+      "rpmLimit": 35,
       "tpmLimit": 600000,
       "measuredPeak": {
         "caller": "temporal-infra-worker",
@@ -480,17 +480,17 @@
       "description": "Scout production: voice transcription and speech",
       "providers": ["openai"],
       "models": ["gpt-4o-transcribe", "gpt-4o-mini-tts"],
-      "rpmLimit": 30,
-      "tpmLimit": 100000,
+      "rpmLimit": 120,
+      "tpmLimit": 600000,
       "measuredPeak": null,
       "budgets": {
         "daily": {
           "softUsd": 2,
-          "hardUsd": 5
+          "hardUsd": 10
         },
         "monthly": {
           "softUsd": 10,
-          "hardUsd": 25
+          "hardUsd": 50
         }
       },
       "onePassword": {
@@ -506,7 +506,7 @@
       "providers": ["openai"],
       "models": ["gpt-*"],
       "rpmLimit": 60,
-      "tpmLimit": 500000,
+      "tpmLimit": 810000,
       "measuredPeak": {
         "caller": "scout-beta",
         "rpm": 7,
@@ -534,17 +534,17 @@
       "description": "Scout beta: voice transcription and speech",
       "providers": ["openai"],
       "models": ["gpt-4o-transcribe", "gpt-4o-mini-tts"],
-      "rpmLimit": 30,
-      "tpmLimit": 100000,
+      "rpmLimit": 120,
+      "tpmLimit": 600000,
       "measuredPeak": null,
       "budgets": {
         "daily": {
           "softUsd": 1,
-          "hardUsd": 4
+          "hardUsd": 10
         },
         "monthly": {
           "softUsd": 8,
-          "hardUsd": 15
+          "hardUsd": 50
         }
       },
       "onePassword": {
@@ -588,8 +588,8 @@
       "description": "Media network worker: release variant decisions",
       "providers": ["openai"],
       "models": ["gpt-6-luna"],
-      "rpmLimit": 60,
-      "tpmLimit": 150000,
+      "rpmLimit": 120,
+      "tpmLimit": 600000,
       "measuredPeak": null,
       "budgets": {
         "daily": {
@@ -613,7 +613,7 @@
       "description": "Orange: sorts Hacker News submissions into topics",
       "providers": ["openai"],
       "models": ["gpt-6-luna"],
-      "rpmLimit": 120,
+      "rpmLimit": 170,
       "tpmLimit": 500000,
       "measuredPeak": null,
       "budgets": { "monthly": { "softUsd": 16, "hardUsd": 20 } },
@@ -721,17 +721,17 @@
       "description": "TaskNotes server: voice note transcription and analysis",
       "providers": ["openai"],
       "models": ["gpt-4o-mini-transcribe", "gpt-5.4-mini"],
-      "rpmLimit": 30,
-      "tpmLimit": 100000,
+      "rpmLimit": 120,
+      "tpmLimit": 600000,
       "measuredPeak": null,
       "budgets": {
         "daily": {
           "softUsd": 0.5,
-          "hardUsd": 2
+          "hardUsd": 10
         },
         "monthly": {
           "softUsd": 3,
-          "hardUsd": 10
+          "hardUsd": 50
         }
       },
       "onePassword": {
@@ -746,8 +746,8 @@
       "description": "Woodpecker release step: Codex release notes",
       "providers": ["openai"],
       "models": ["gpt-5.6-luna"],
-      "rpmLimit": 30,
-      "tpmLimit": 1700000,
+      "rpmLimit": 45,
+      "tpmLimit": 2900000,
       "measuredPeak": {
         "caller": "ci-release-refiner",
         "rpm": 14,
@@ -782,8 +782,8 @@
         "claude-*",
         "gemini-*"
       ],
-      "rpmLimit": 60,
-      "tpmLimit": 1600000,
+      "rpmLimit": 65,
+      "tpmLimit": 2900000,
       "measuredPeak": {
         "caller": "hermes",
         "rpm": 22,
@@ -869,17 +869,17 @@
       "description": "Minecraft build judge, run locally",
       "providers": ["openai", "anthropic", "google"],
       "models": ["gpt-6*", "claude-sonnet-5*", "gemini-*"],
-      "rpmLimit": 30,
-      "tpmLimit": 150000,
+      "rpmLimit": 120,
+      "tpmLimit": 600000,
       "measuredPeak": null,
       "budgets": {
         "daily": {
           "softUsd": 2,
-          "hardUsd": 6
+          "hardUsd": 17.5
         },
         "monthly": {
           "softUsd": 10,
-          "hardUsd": 25
+          "hardUsd": 125
         }
       },
       "onePassword": {
@@ -894,17 +894,17 @@
       "description": "PR fleet controller, run locally",
       "providers": ["openai"],
       "models": ["gpt-*"],
-      "rpmLimit": 30,
-      "tpmLimit": 100000,
+      "rpmLimit": 120,
+      "tpmLimit": 600000,
       "measuredPeak": null,
       "budgets": {
         "daily": {
           "softUsd": 1,
-          "hardUsd": 3
+          "hardUsd": 10
         },
         "monthly": {
           "softUsd": 5,
-          "hardUsd": 12
+          "hardUsd": 50
         }
       },
       "onePassword": {

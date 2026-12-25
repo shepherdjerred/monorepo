@@ -29,6 +29,9 @@ required, and requests go only to the origin that the check returns.
      option can select any model of that provider.
    - Budgets are in US dollars per UTC day and month. They are what limits spend. A key
      may have only one of the two; the other period then has no limit.
+     A key whose traffic nobody has measured yet gets at most a quarter of the
+     shared hard limits that apply to it. Set its real limits after its first
+     week of traffic.
    - `measuredPeak` is the busiest minute the gateway recorded, for the caller it
      names. `rpmLimit` and `tpmLimit` must be at least twice that, so that a rate
      limit never refuses normal traffic. It is `null` where nothing was measured.
