@@ -1841,7 +1841,7 @@
     "packages/homelab/src/cdk8s/src/resources/arcade.ts#arcadeContainer": 224,
     "packages/homelab/src/cdk8s/src/resources/argo-applications/games/minecraft-tsmc.ts#createMinecraftTsmcApp": 240,
     "packages/homelab/src/cdk8s/src/resources/argo-applications/observability/prometheus-network-policies.ts#createPrometheusNetworkPolicies": 257,
-    "packages/homelab/src/cdk8s/src/resources/argo-applications/observability/prometheus.ts#createPrometheusApp": 363,
+    "packages/homelab/src/cdk8s/src/resources/argo-applications/observability/prometheus.ts#createPrometheusApp": 359,
     "packages/homelab/src/cdk8s/src/resources/argo-applications/platform/argocd.ts#createArgoCdApp": 219,
     "packages/homelab/src/cdk8s/src/resources/ci-ram-pool.ts#createCiRamPool": 201,
     "packages/homelab/src/cdk8s/src/resources/media/plex.ts#createPlexDeployment": 259,

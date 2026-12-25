@@ -38,12 +38,13 @@ import {
 } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/external-auth.ts";
 
 /**
- * Matching-service histograms bucketed per task queue: about a quarter of the
- * server's ~88k series. No dashboard or rule reads them; the schedule-to-start
- * and service-error metrics that alerts use are kept.
+ * Metrics that carry a series per task queue, worker version or operation and
+ * that no dashboard or rule reads: about half of the server's series. The
+ * schedule-to-start, backlog, service and persistence metrics that alerts,
+ * dashboards and incident diagnosis use are kept.
  */
 export const TEMPORAL_SERVER_DROPPED_METRICS =
-  "(pri_)?(poll_latency|task_write_latency)_(bucket|sum|count)|(task_dispatch_latency|syncmatch_latency)_(bucket|sum|count)";
+  "((pri_)?(poll_latency|task_write_latency)|task_dispatch_latency|syncmatch_latency|asyncmatch_latency|activity_end_to_end_latency|activity_schedule_to_close_latency|workflow_schedule_to_close_latency|client_latency|service_latency_(nouserlatency|userlatency))_(bucket|sum|count)|tasks_added|task_queue_started|(pri_|fair_)?lease_requests";
 
 export type CreateTemporalServerDeploymentProps = {
   dynamicConfigMap: ConfigMap;

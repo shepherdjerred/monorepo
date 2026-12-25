@@ -3,6 +3,7 @@ import {
   WOODPECKER_TOOL_CACHE_CLAIM,
   WOODPECKER_UV_CACHE_CLAIM,
 } from "@shepherdjerred/homelab/cdk8s/src/resources/woodpecker/caches.ts";
+import { recordedPrometheusForecast } from "./prometheus-storage-forecast.ts";
 import { zfsPoolBoundPvcExpression } from "./resource-monitoring-zfs.ts";
 
 export const memoryLeakExpression = [
@@ -125,7 +126,7 @@ and on (namespace, persistentvolumeclaim)
 ${pvcFillsSoon("[2d]", seconds)}
 and on (namespace, persistentvolumeclaim) max by (namespace, persistentvolumeclaim) (last_over_time(kubelet_volume_stats_used_bytes[12h] offset 7d))${utilizationFloor}
 unless on(namespace,persistentvolumeclaim)
-(homelab:prometheus_pvc_forecast_bytes:${String(days)}d <= on(namespace,persistentvolumeclaim) ${capacity})
+(${recordedPrometheusForecast(days)} <= on(namespace,persistentvolumeclaim) ${capacity})
 unless on(namespace,persistentvolumeclaim)
 (${zfsPoolBoundPvcExpression})
 unless on(namespace,persistentvolumeclaim)

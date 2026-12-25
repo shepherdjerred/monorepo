@@ -47,11 +47,21 @@ export function prometheusForecastExpression(days: number): string {
     and on(namespace,persistentvolumeclaim) last_over_time((${NON_BLOCKS})[1h:1h] offset 30d)`;
 }
 
+/**
+ * The recorded forecast, kept for two hours: an instant read finds a sample
+ * for only five minutes, and this survives one missed evaluation.
+ */
+export function recordedPrometheusForecast(days: number): string {
+  return `last_over_time(homelab:prometheus_pvc_forecast_bytes:${String(days)}d[2h])`;
+}
+
 /** Retention caps blocks only; WAL/head/compaction reserve remains uncapped. */
 export function getPrometheusStorageForecastRuleGroup(): PrometheusRuleSpecGroups {
   return {
     name: "prometheus-storage-forecast",
-    interval: "5m",
+    // Thirty days of hourly joins take over 90 seconds to evaluate, and the
+    // forecasts look 14 and 60 days ahead, so hourly is often enough.
+    interval: "1h",
     rules: [14, 60].map((days) => ({
       record: `homelab:prometheus_pvc_forecast_bytes:${String(days)}d`,
       expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
