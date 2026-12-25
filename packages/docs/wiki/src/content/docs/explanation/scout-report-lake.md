@@ -58,8 +58,12 @@ The lake is a directory on the pod's own volume: Hive-partitioned Parquet
 accounts, competition rank history, timeline events, timeline event
 participants, timeline participant frames, and timeline coverage — laid out per
 [paths.ts](https://github.com/shepherdjerred/monorepo/blob/main/packages/scout-for-lol/packages/backend/src/report-lake/paths.ts).
-It is derived data. Losing the volume costs one nightly rebuild, not any
-history.
+It is derived data, so losing the volume loses no history. The normal way back
+is to restore the volume's backup. An empty volume also works: Scout starts
+without a lake and rebuilds it from object storage in about an hour. Until then
+the Discord bot and match processing are down, reports say their data is being
+rebuilt, and an alert fires, because an empty volume can also mean a wrong
+mount.
 
 This split makes schema changes reconstructible rather than permanent database
 migrations. Rebuilds derive columns from the retained JSON into an unpublished

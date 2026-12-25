@@ -1916,7 +1916,6 @@
     "packages/scout-for-lol/packages/backend/scripts/explore-replay/run-replay.ts#runGuild": 356,
     "packages/scout-for-lol/packages/backend/src/customs/anonymize.ts#anonymizeCustomParticipant": 225,
     "packages/scout-for-lol/packages/backend/src/database/design-audit-seed.ts#seedDesignAuditDatabase": 390,
-    "packages/scout-for-lol/packages/backend/src/explore/agent-tools.ts#createExploreTools": 201,
     "packages/scout-for-lol/packages/backend/src/explore/analysis/tools.ts#createAnalysisTools": 386,
     "packages/scout-for-lol/packages/backend/src/explore/tools/dare-tools.ts#createDareToolExecutors": 221,
     "packages/scout-for-lol/packages/backend/src/league/tasks/cleanup/prune-players.ts#pruneOrphanedPlayers": 202,

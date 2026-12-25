@@ -2554,6 +2554,22 @@ Notes that are easy to get wrong:
   settlement as a _successful_ run that found nothing. Roles with
   `reportLakeAccess` and no fold assert a published build at boot and refuse to
   start without one.
+- **A hosted `application` starts on an empty lake volume.** A full rebuild
+  takes longer than the 40-minute startup probe allows, so rebuilding at boot
+  would restart the pod forever. It logs an error and starts
+  (`startWithoutReportLake`); the `report-lake-fold` Schedule then rebuilds the
+  lake in the same pod, which takes about an hour. `gateway` and
+  `activity-worker` keep restarting until the first build is published, so the
+  Discord bot and match processing are down meanwhile. The website works, but
+  reports and Explore answer that report data is being rebuilt, and champion
+  pages find no data. `report_lake_published` is 0 and
+  `ScoutReportLakeNotPublished` fires. Only a lake that never finished a build
+  counts as empty: a damaged or unreadable one still fails the boot. Development
+  still rebuilds at boot, since it may have no Schedule.
+- **After losing the production volume, restore its Velero backup.** That is
+  the normal way back. Leaving the new volume empty is the fallback: the
+  rebuild above needs no operator action, only the raw objects in S3 and the
+  database.
 - **`application` does not wait for a shard.** The old Discord-before-HTTP
   ordering existed because web code read the guild cache; it goes through the
   ports above now, and this role has no gateway to wait for.
