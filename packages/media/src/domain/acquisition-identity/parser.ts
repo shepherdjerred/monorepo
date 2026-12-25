@@ -106,3 +106,21 @@ export function parseEpisodeCoordinates(
   if (forms.length > 20) return { forms: [], invalid: true };
   return { forms: forms.length === 0 ? [{ kind: "unknown" }] : forms, invalid };
 }
+
+/** "S04E01.Season.4.mkv" is one episode, titled "Season 4". A file is never a whole season. */
+export function parseEpisodeFileCoordinates(
+  filename: string,
+): EpisodeCoordinateEvidence {
+  const parsed = parseEpisodeCoordinates(filename);
+  const seasons = new Set(
+    parsed.forms.flatMap((form) =>
+      form.kind === "season_episodes" ? [form.season] : [],
+    ),
+  );
+  return {
+    ...parsed,
+    forms: parsed.forms.filter(
+      (form) => form.kind !== "season_pack" || !seasons.has(form.season),
+    ),
+  };
+}

@@ -10,7 +10,7 @@ import {
 import type { SeriesSeasonSetV1 } from "#shared/acquisition/series-pack-v1.ts";
 import type { CoordinateSnapshot } from "#shared/acquisition/coordinates.ts";
 import { technicalSceneWords } from "#domain/release-name/scene-words.ts";
-import { parseEpisodeCoordinates } from "./parser.ts";
+import { parseEpisodeFileCoordinates } from "./parser.ts";
 import { resolveEpisodeCoordinates } from "./coordinates.ts";
 import { parseSeriesSeasonSetV1 } from "./series-season-set.ts";
 
@@ -48,7 +48,7 @@ export function parseResolvedSeriesPackMemberV1(
     coverage: readonly string[];
   },
 ): ParsedScene {
-  const parsed = parseEpisodeCoordinates(input.filename);
+  const parsed = parseEpisodeFileCoordinates(input.filename);
   const resolved = resolveEpisodeCoordinates(parsed, input.coordinates);
   if (
     profile.source !== "sonarr" ||

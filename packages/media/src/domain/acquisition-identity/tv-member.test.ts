@@ -42,7 +42,17 @@ test.each(["Season 01/01.mkv", "Season01/E01.mkv", "Show/S01/e0001.mp4"])(
   },
 );
 
+test("an episode titled after its own season is still that one episode", () => {
+  const title = "30.Rock.S01E01.Season.1.1080p.AMZN.WEB-DL.H.264-MZABI.mkv";
+  expect(resolveTvMemberCoordinates(title, snapshot)).toMatchObject({
+    status: "resolved",
+    mediaIds: [first],
+    parsed: { forms: [{ kind: "season_episodes", season: 1, episodes: [1] }] },
+  });
+});
+
 test.each([
+  ["30.Rock.S01E01.Season.2.1080p.mkv", "coordinate_unmapped"],
   ["Show/01.mkv", "coordinate_unknown"],
   ["Season 01/Part/01.mkv", "coordinate_unknown"],
   ["Season 01/Clip01.mkv", "coordinate_unknown"],

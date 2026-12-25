@@ -2,7 +2,7 @@ import nodePath from "node:path";
 import { z } from "zod";
 import type { FileIdentityEvidence } from "#shared/acquisition/identity.ts";
 import type { DefaultAcquisitionIdentity } from "#shared/acquisition/library-management.ts";
-import { parseEpisodeCoordinates } from "#domain/acquisition-identity/parser.ts";
+import { parseEpisodeFileCoordinates } from "#domain/acquisition-identity/parser.ts";
 import { resolveEpisodeCoordinates } from "#domain/acquisition-identity/coordinates.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
 import { FileGuardError, type FilePlanEntry } from "#automation/files/types.ts";
@@ -60,7 +60,7 @@ function legacyFileIdentityEvidence(
   if (file.index === undefined)
     throw new FileGuardError("torrent_file_identity_missing");
   const canonical = identity.canonical;
-  const parsed = parseEpisodeCoordinates(nodePath.basename(file.name));
+  const parsed = parseEpisodeFileCoordinates(nodePath.basename(file.name));
   let coverage: string[];
   if (canonical.kind === "movie") {
     if (parsed.invalid || parsed.forms.some((form) => form.kind !== "unknown"))
