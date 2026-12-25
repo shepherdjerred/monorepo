@@ -176,7 +176,9 @@ async fn a_stream_that_stops_early_is_not_marked_done_and_is_still_charged() -> 
     let gw = Gateway::start(app).await?;
     let request = hello(&json!({"stream": true, "user": "cut"}));
     let answer = gw.post_json("/v1/chat/completions", &request).await?;
-    assert_eq!(chunks(answer.as_bytes())?.len(), 1);
+    let chunks = chunks(answer.as_bytes())?;
+    assert_eq!(chunks.len(), 2);
+    assert_eq!(chunks[1]["error"]["message"], "Claude's stream ended early");
     assert!(!answer.contains("[DONE]"));
 
     let spend = gw.spend().await?;

@@ -44,7 +44,14 @@ where
     if status.is_success() && content_type.is_some_and(|kind| kind.contains("event-stream")) {
         let mut translator = ChunkTranslator::new(request.include_usage, created);
         let chunks = answer
-            .map_ok(move |bytes| Bytes::from(translator.push(&bytes)))
+            .map_ok(Some)
+            .chain(futures_util::stream::once(std::future::ready(Ok(None))))
+            .map_ok(move |bytes| {
+                Bytes::from(match bytes {
+                    Some(bytes) => translator.push(&bytes),
+                    None => translator.end(),
+                })
+            })
             .try_filter(|chunk| std::future::ready(!chunk.is_empty()));
         return Ok(TranslatedBody {
             content_type: "text/event-stream",

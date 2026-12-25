@@ -124,3 +124,26 @@ fn parse_json(content_type: &str, bytes: &[u8]) -> Option<Value> {
     }
     serde_json::from_slice(bytes).ok()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_renamed_model_leaves_the_rest_of_the_request_as_it_was() -> Result<(), GatewayError> {
+        let request = |model: &str| {
+            format!(
+                r#"{{"schema":{{"reasoning":{{}},"answer":{{}}}},"model":"{model}","b":1,"a":2}}"#
+            )
+        };
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            "content-type",
+            axum::http::HeaderValue::from_static("application/json"),
+        );
+        let mut body = InboundBody::parse(&headers, request("fast").into())?;
+        body.rename_model("gpt-6-luna");
+        assert_eq!(body.bytes(), request("gpt-6-luna"));
+        Ok(())
+    }
+}

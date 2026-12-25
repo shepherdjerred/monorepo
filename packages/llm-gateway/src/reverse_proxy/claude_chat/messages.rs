@@ -36,8 +36,13 @@ pub(super) fn messages(from: Vec<Value>) -> Result<Messages> {
             }
             "assistant" => {
                 to.has_history = true;
+                // Claude can answer with nothing, and clients send that back. Claude refuses it,
+                // and joins the user messages around it when it is gone.
+                // <https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons>
                 let content = assistant_content(&mut message)?;
-                to.turns.push(turn("assistant", content)?);
+                if !content.is_empty() {
+                    to.turns.push(turn("assistant", content)?);
+                }
             }
             _ => return Err(bad(format!("message role '{role}' is not supported"))),
         }

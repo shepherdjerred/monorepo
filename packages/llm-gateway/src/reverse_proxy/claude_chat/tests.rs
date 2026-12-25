@@ -30,6 +30,58 @@ fn a_refusal_is_carried_over_when_there_is_one() -> TestResult {
 }
 
 #[test]
+fn an_answer_without_content_is_left_out() -> TestResult {
+    let user = |text| json!({"role": "user", "content": text});
+    for content in [json!(""), json!(null), json!([])] {
+        let body = translate(hello(&json!({"messages": [
+            user("hi"),
+            {"role": "assistant", "content": content, "refusal": null},
+            user("still there?")
+        ]})))?;
+        let turns = body["messages"].as_array().ok_or("no messages")?;
+        let roles: Vec<_> = turns.iter().map(|turn| &turn["role"]).collect();
+        assert_eq!(roles, ["user", "user"], "{content}");
+    }
+    Ok(())
+}
+
+#[test]
+fn a_schema_keeps_the_order_of_its_properties() -> TestResult {
+    let mut request = serde_json::from_str::<Value>(
+        r#"{"response_format": {"type": "json_schema", "json_schema": {"name": "out", "schema": {
+            "type": "object", "properties": {"reasoning": {}, "answer": {}}
+        }}}}"#,
+    )?;
+    request["messages"] = hello(&json!({}))["messages"].clone();
+    request["model"] = json!(HAIKU);
+    let sent = translate(request)?.to_string();
+    assert!(
+        sent.contains(r#""properties":{"reasoning":{},"answer":{}}"#),
+        "{sent}"
+    );
+    Ok(())
+}
+
+#[test]
+fn a_stream_is_complete_only_after_its_last_event() -> TestResult {
+    let mut complete = ChunkTranslator::new(false, 7);
+    complete.push(EVENTS.as_bytes());
+    assert!(complete.end().is_empty());
+
+    // The last line needs no line break to count.
+    let mut unterminated = ChunkTranslator::new(false, 7);
+    let mut answer = unterminated.push(EVENTS.trim_end().as_bytes());
+    answer.extend(unterminated.end());
+    assert!(answer.ends_with(b"data: [DONE]\n\n"));
+
+    let mut nothing = ChunkTranslator::new(false, 7);
+    let error = chunks(&nothing.end())?;
+    assert_eq!(error[0]["error"]["message"], "Claude's stream ended early");
+    assert!(nothing.end().is_empty(), "reported once");
+    Ok(())
+}
+
+#[test]
 fn a_tool_conversation_becomes_a_messages_request() -> TestResult {
     let body = translate(json!({
         "model": HAIKU,
@@ -223,10 +275,6 @@ fn whatever_cannot_be_translated_is_refused_by_name() {
             "'refusal'",
         ),
         (message(json!({"role": "user", "content": ""})), "'user'"),
-        (
-            message(json!({"role": "assistant", "content": ""})),
-            "'assistant'",
-        ),
         (
             json!({"messages": [
                 {"role": "user", "content": "hi"}, {"role": "developer", "content": ""}

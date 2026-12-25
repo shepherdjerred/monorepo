@@ -70,6 +70,15 @@ impl ChunkTranslator {
         out
     }
 
+    /// The event stream has ended. Without a `message_stop` the answer is incomplete.
+    pub(in crate::reverse_proxy) fn end(&mut self) -> Vec<u8> {
+        let mut out = self.push(b"\n");
+        if !self.finished {
+            self.fail(&Value::Null, "Claude's stream ended early", &mut out);
+        }
+        out
+    }
+
     /// Report an error and end. Ending without `[DONE]` marks the answer as incomplete.
     fn fail(&mut self, error: &Value, otherwise: &str, out: &mut Vec<u8>) {
         tracing::warn!(%error, reason = otherwise, "a Claude stream failed");
