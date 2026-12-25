@@ -86,10 +86,13 @@ function logs(message: string): Entry[] {
     .filter((entry) => entry["message"] === message);
 }
 
+/**
+ * Reads one metric. `register.getMetricsAsJSON()` reruns every collector, process defaults
+ * included, so calling it per assertion exhausts the test timeout on a loaded host.
+ */
 async function count(name: string, labels: Record<string, string>) {
   const base = name.replace(/_count$/u, "");
-  const all = await register.getMetricsAsJSON();
-  const metric = all.find((candidate) => candidate.name === base);
+  const metric = await register.getSingleMetric(base)?.get();
   return (metric?.values ?? [])
     .filter(
       (value) =>

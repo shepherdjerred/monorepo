@@ -515,8 +515,8 @@ binds the authenticated actor and the exact inputs.
   configuration revision.
 - `retire-host` removes one retained host after drainage proof. Delivery
   requests it itself for a host the executor proves drained, once per host
-  and accepted set revision; under a required approval policy the request
-  awaits approval like any other (H1). A
+  and accepted set revision. It never awaits approval, even under a required
+  approval policy (H1). A
   failed or canceled retirement suppresses its host until a different set
   revision is accepted (as D2 and D3 do for a selection), never permanently.
 - `carry` is recorded by the cutover's catalog reconcile, never requested: it
@@ -562,7 +562,7 @@ which releases them (D11).
   explicitly. Automatic request identity keys on the environment's last
   terminal deployment, not on the binding generation. A newer eligible
   automatic worker release may take the slot of an unclaimed automated
-  host retirement, queued or awaiting an undecided approval, so a pending
+  host retirement, so a pending
   retirement never starves releases. Supersession and the replacement request commit together.
   The superseded retirement can be proposed again with fresh proof after a
   different set revision is accepted.
@@ -663,7 +663,9 @@ recorded.
 **Invariants.**
 
 - H1. An approval is a distinct authenticated act from the request, even
-  when the same operator performs both.
+  when the same operator performs both. `retire-host` is exempt from the
+  environment's approval policy: it leaves the accepted selection unchanged,
+  and both claim fences refuse a host without fresh drainage proof.
 - H2. It binds to the deployment's frozen selection (D6). It becomes
   `expired` when the expected binding generation no longer matches (E2) or,
   for `tofu`, when the bound plan is consumed or expires.

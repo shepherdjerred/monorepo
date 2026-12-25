@@ -15,6 +15,7 @@ import {
   type UserId,
 } from "@shepherdjerred/streambot/types/ids.ts";
 import {
+  completeNextStream,
   guildId,
   harness,
   number,
@@ -102,7 +103,7 @@ test("StationFeeder maintains a 2-item lookahead and pauses refilling while a hu
   ]);
 
   // Finish Track 1 -> Track 2 starts, feeder automatically refills Track 4 so queue stays at 2!
-  room.completions.shift()?.();
+  await completeNextStream(room.completions);
   await vi.waitFor(() => {
     expect(handle.view().current?.title).toBe("Radio Track 2");
     expect(handle.view().queue.map((item) => item.title)).toEqual([
@@ -126,7 +127,7 @@ test("StationFeeder maintains a 2-item lookahead and pauses refilling while a hu
   });
 
   // Advance into Manual Request (queue holds [Radio Track 3], length 1 < 2), feeder waits!
-  room.completions.shift()?.();
+  await completeNextStream(room.completions);
   await vi.waitFor(() => {
     expect(handle.view().current?.title).toBe("Manual Request");
   });
@@ -135,7 +136,7 @@ test("StationFeeder maintains a 2-item lookahead and pauses refilling while a hu
   ]);
 
   // Once Manual Request finishes, Radio Track 3 starts and feeder refills 2 lookahead tracks!
-  room.completions.shift()?.();
+  await completeNextStream(room.completions);
   await vi.waitFor(() => {
     expect(handle.view().current?.title).toBe("Radio Track 3");
     expect(handle.view().queue.map((item) => item.title)).toEqual([
@@ -217,7 +218,7 @@ test("StationFeeder pauses refilling when voice room has zero humans and WebDisc
   });
 
   humanIds.length = 0;
-  room.completions.shift()?.();
+  await completeNextStream(room.completions);
   await vi.waitFor(() => {
     expect(handle.view().current?.title).toBe("Radio Track 2");
   });

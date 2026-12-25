@@ -2,8 +2,8 @@
 rem Windows counterpart of packages/dotfiles/dot_local/bin/executable_cf.
 rem Pinned here and invoked via `bun x` so fresh machines get the exact version
 rem without exposing a global CLOUDFLARE_API_TOKEN to `tofu apply`.
-rem renovate: datasource=npm depName=cf
 setlocal
+rem renovate: datasource=npm depName=cf
 set "CF_VERSION=0.15.0"
 set "BUN_EXE=%~dp0bun.exe"
 if not exist "%BUN_EXE%" set "BUN_EXE=bun"

@@ -107,8 +107,8 @@ export async function supersedeAutomaticRetirement(
       id: replacement.retirementId,
       kind: "retire-host",
       requestedBy: AUTO_RETIRE_ACTOR.id,
-      // Queued, or awaiting an undecided approval in an approval-gated
-      // environment; a granted approval is never superseded (D3).
+      // Queued, or awaiting an undecided approval if it was requested while
+      // retirements still needed one; a granted approval is never superseded (D3).
       status: { in: ["queued", "awaiting_approval"] },
       OR: [
         { approval: { is: null } },

@@ -65,6 +65,13 @@
         "!**/CLAUDE.md"
       ]
     },
+    // The browser suite runs in the ci-playwright image, which has no Java,
+    // Gradle or C compiler. It imports only source and checked-in JSON, so it
+    // needs no dependency built. The default `^build` would compile The
+    // Storm's plugin there whenever that build is not in the remote cache.
+    "test:browser": {
+      "dependsOn": []
+    },
     "test:ci:unit-activities": {
       "env": ["NODE_ENV"],
       "passThroughEnv": ["MISE_DATA_DIR"],

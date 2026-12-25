@@ -264,7 +264,7 @@ describe("progressive quality", () => {
     expect(chooseUpgrade({ ...input, current: sd }).upgrade).toBe(false);
   });
 
-  test("camera and SD labels are parsed only from a single supported source", () => {
+  test("camera and SD labels are read, and a camera recording stays one", () => {
     for (const [label, id] of [
       ["1080p.HDCAM", 25],
       ["CAM", 25],
@@ -285,8 +285,8 @@ describe("progressive quality", () => {
       parseResolvedScene(
         profile.resolved,
         "Example.2025.1080p.CAM.WEB-DL.H264-GROUP",
-      ).reasons,
-    ).toEqual(["source_parse_unsupported"]);
+      ).qualityId,
+    ).toBe(25);
     expect(parseReleaseName("Cam.2018.1080p.WEB-DL.H264-GROUP").quality).toBe(
       "WEB-1080p",
     );

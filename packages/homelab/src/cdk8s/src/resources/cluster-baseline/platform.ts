@@ -74,7 +74,9 @@ export function createBaselineNamespaces(chart: Chart): void {
 }
 
 /**
- * Enforces Intel stock package power limits (PL1 125 W / PL2 253 W). ASUS
+ * Enforces package power limits: Intel's stock sustained limit (PL1 125 W) and
+ * a burst limit (PL2 180 W) below its stock 253 W, because bursts at stock
+ * took the package to 99-100 °C on 26 of 31 days in December 2026. ASUS
  * firmware defaults PL1 to unlimited, which drove sustained 100 °C TJMax and
  * overheated the adjacent M.2 slots before the AIO cooler was installed
  * (2026-05-26). The original emergency cap was 95/140; raised to stock once
@@ -82,7 +84,7 @@ export function createBaselineNamespaces(chart: Chart): void {
  * See the original investigation.
  */
 export function createCpuPowerCapGuard(chart: Chart): void {
-  createCpuPowerCap(chart, { pl1Watts: 125, pl2Watts: 253 });
+  createCpuPowerCap(chart, { pl1Watts: 125, pl2Watts: 180 });
 }
 
 /**

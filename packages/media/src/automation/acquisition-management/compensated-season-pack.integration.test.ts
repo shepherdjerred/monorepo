@@ -129,12 +129,8 @@ test("a compensated season's retained source blocks new selection and releases o
   expect(await f.unchangedServingState()).toEqual(f.servingBefore);
 });
 
-test("an explicit range preview uses its full assessed coverage even when the literal parser only saw S01", async () => {
-  // The underscore hides the second token from the legacy word-boundary parser.
-  const f = await duplicateFixture({
-    seasonToken: "S01-_S02",
-    ratingKeyBase: 3000,
-  });
+test("an explicit range preview uses its full assessed coverage even when the stored listing only covers S01", async () => {
+  const f = await duplicateFixture({ ratingKeyBase: 3000 });
   const sibling = await f.db.mediaItem.create({
     data: {
       parentId: f.file.media.parentId,
@@ -149,24 +145,35 @@ test("an explicit range preview uses its full assessed coverage even when the li
   );
   const mediaId = f.file.media.id;
   const context = await acquisitionInvocation(f.context, { mediaId });
+  const release = await seasonRelease(
+    f.context,
+    {
+      infoHash: "b".repeat(40),
+      attributes: {
+        ...z.record(z.string(), z.json()).parse(f.release.attributes),
+        mediaIds: f.release.mediaIds,
+        sizeBytes: 1000,
+      },
+    },
+    "S01-S02",
+  );
   const source = readRetainedProviderSource(
     context.cipher,
-    z.string().parse(f.release.encryptedSource),
-    f.release,
+    z.string().parse(release.encryptedSource),
+    release,
   );
   expect(
     await assessDefaultFeedCandidate(context, mediaId, source),
   ).toMatchObject({
-    id: f.release.id,
+    id: release.id,
     seriesPackV1: {
-      attributes: { mediaIds: [...f.release.mediaIds, sibling.id].sort() },
+      attributes: { mediaIds: [...release.mediaIds, sibling.id].sort() },
     },
   });
 });
 
 async function duplicateFixture(
   options: {
-    seasonToken?: string;
     ratingKeyBase?: number;
   } = {},
 ) {
@@ -220,7 +227,7 @@ async function duplicateFixture(
   };
   await ensureTestProvider(db);
   const createRelease = (infoHash: string) =>
-    seasonRelease(tv.context, { attributes, infoHash }, options.seasonToken);
+    seasonRelease(tv.context, { attributes, infoHash });
   const release = await createRelease(hash);
   const torrent = await db.torrent.create({
     data: {

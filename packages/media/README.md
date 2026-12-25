@@ -2669,25 +2669,36 @@ existing entry. The repository SDK pin and
 [`RegexOracle.csproj`](scripts/regex-oracle/RegexOracle.csproj) runtime pin match
 the image; no regex implementation is substituted for local checks.
 
-The source parser supports a verified scene-name subset and captured Sonarr
-anime forms with bracketed groups, absolute numbering, checksums, explicit
-quality details, and `v2` revisions. Absolute episode coverage still requires
-an owner-provided canonical numbering map. Sonarr's resolution-only anime
-classification is preserved as source policy evidence; it does not establish
-measured provenance. Unknown audio stays unknown. Ambiguous markers, unsupported
-anime forms, site prefixes, and unrecognized editions protect instead of
-guessing. File inspection replaces advertised resolution and audio with
-measured values. Missing catalog runtime or original-language evidence remains
-unknown; no default English track or guessed runtime is introduced.
+#### Reading release names
 
-A colon is accepted in a release's title ("Avengers: Endgame 2019 …"), as Radarr
-and Sonarr do, and nowhere else in its name.
+Media looks for what a name says about its picture, group, revision, language and
+episodes, and ignores every other word, as Radarr and Sonarr do. A new word in a
+name never makes it unreadable. `src/domain/release-name/` holds one reader for
+each of these. When a name says two things, the cautious one wins:
 
-A TV release name may carry the episode's title, the year, `COMPLETE` on a
-season pack and an index site's trailing tag. Those are set aside; a language, an
-extra subtitle track or another cut in the same place still protects. The names
-in `src/automation/resolved-evidence/fixtures/sonarr-tv-names.json` are real listings with Sonarr's
-reading of each.
+- A cinema recording stays one, whatever else its name claims.
+- Without a stated source a picture ranks as a broadcast, the lowest there is.
+- A full disc is refused. It holds no file Media can import.
+- "S01-S04", "S02 Part 1", "S02.P1" and "S02 Special" are not a complete season.
+- "S01E02.S01E03" is refused, not read as its first episode.
+- "Steins Gate 0 - 12" is episode 12 of the sequel, not episodes 0 to 12.
+- "MULTi" and "Dual Audio" leave the spoken languages unknown. "iTALiAN" does not,
+  so an Italian-only copy of an English film is refused.
+
+The title, year and cut are checked separately. File inspection replaces the
+advertised resolution and audio with measured values, and absolute numbers still
+need the catalog's numbering.
+
+`src/testing/release-names/` compares these readers with Radarr and Sonarr on real
+names of popular films, shows and anime, found by searching Knaben, PrivateHD,
+AvistaZ and AnimeZ. Their answers come from `/api/v3/parse`; they are a reference,
+not the truth, so agreeing with every one is not the goal. The test fails when Media
+
+- reads a name differently and the name is not listed in `reviewed` with the
+  reason Media is right, or
+- refuses more or fewer names than `refusals` records.
+
+When a real name is misread, add it with the answer Radarr or Sonarr gives.
 
 TV releases rarely state a year, so a missing one is accepted when no other
 series people know shares the title. The catalog refresh asks TMDB and stores

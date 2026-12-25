@@ -25,8 +25,17 @@ model TestRun {
   s3Prefix       String?  @map("s3_prefix")
   ingestedAt     DateTime @default(now()) @map("ingested_at") @db.Timestamptz(6)
 
-  executions  TestExecution[]
-  coverageRun CoverageRun?
+  /// The `ingestedAt` of the upload that the summary tables count. Null means
+  /// not counted yet. A different value means a release without summaries
+  /// replaced the results.
+  summarisedIngestAt DateTime? @map("summarised_ingest_at") @db.Timestamptz(6)
+  /// The UTC day those results were counted on. A replacement can change the
+  /// run's date, and then both days have to be counted again.
+  summarisedDay      DateTime? @map("summarised_day") @db.Date
+
+  executions     TestExecution[]
+  coverageRun    CoverageRun?
+  workspaceStats RunWorkspaceStat[]
 
   @@unique([pipelineNumber, workflow])
   @@index([startedAt])
@@ -70,6 +79,46 @@ model TestExecution {
   @@index([runId, status])
   @@index([createdAt])
   @@map("test_executions")
+}
+
+/// One run's results per workspace, so pages don't read every result.
+model RunWorkspaceStat {
+  runId        String  @map("run_id")
+  workspace    String
+  isBrowser    Boolean @map("is_browser")
+  total        Int
+  passed       Int
+  failed       Int
+  flaky        Int
+  skipped      Int
+  /// Duration histogram: bucket n holds durations around 1.1^n ms.
+  buckets      Int[]   @db.SmallInt
+  bucketCounts Int[]   @map("bucket_counts")
+
+  run TestRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@id([runId, workspace, isBrowser])
+  @@map("run_workspace_stats")
+}
+
+/// One test's results per UTC day. It has no foreign key: uploads would check
+/// it for every test, and test cases are never deleted.
+model TestDayStat {
+  testCaseId String   @map("test_case_id")
+  day        DateTime @db.Date
+  total      Int
+  passed     Int
+  failed     Int
+  flaky      Int
+  skipped    Int
+  sumMs      BigInt   @map("sum_ms")
+  /// Never goes down when a run is replaced, so it can be too high.
+  maxMs      Int      @map("max_ms")
+  /// Results that took at least 125, 250, 500 ... 32,000 ms.
+  overMs     Int[]    @map("over_ms")
+
+  @@id([testCaseId, day])
+  @@map("test_day_stats")
 }
 
 model CoverageRun {

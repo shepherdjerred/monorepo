@@ -85,7 +85,9 @@ if ($toolkitCmd) {
     Write-Warning 'toolkit is not installed; run `bun run install:local` in packages/toolkit, then `chezmoi apply` to route agents through llm-proxy'
 }
 
-Invoke-Native { & "$msys\usr\bin\fish.exe" -lc 'type -q fisher; or begin; curl -sL https://raw.githubusercontent.com/jorgebucaran/fisher/main/functions/fisher.fish | source; end; fisher update' }
+# fish_plugins pins the same commit, so `fisher update` keeps what this installs.
+$FISHER_COMMIT="8531fd88e71c97d1019307d2cfe808f6410ca179"
+Invoke-Native { & "$msys\usr\bin\fish.exe" -lc "type -q fisher; or begin; curl -fsSL https://raw.githubusercontent.com/jorgebucaran/fisher/$FISHER_COMMIT/functions/fisher.fish | source; end; fisher update" }
 
 # Inside WSL, packages/dotfiles/install.sh sets up the Linux side.
 $env:WSL_UTF8 = '1'

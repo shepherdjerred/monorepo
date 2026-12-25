@@ -6,7 +6,7 @@ import {
 } from "#integrations/http.ts";
 import { boundedBytes } from "#integrations/providers.ts";
 import type { SubtitleScoreReferenceV1 } from "#shared/subtitle-maintenance/score.ts";
-import { normalizeMediaTitle } from "#domain/release-parser.ts";
+import { normalizeMediaTitle } from "#domain/release-name/title.ts";
 
 const BASE = "https://subf2m.co";
 const ORDINALS = [

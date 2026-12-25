@@ -81,8 +81,9 @@ fi
 # --- 1. Homebrew -----------------------------------------------------------
 if ! command -v brew >/dev/null 2>&1; then
   echo "==> Installing Homebrew"
+  HOMEBREW_INSTALL_COMMIT="c9c975046f78e6e6d662deb801bd461ebd6a54ed"
   NONINTERACTIVE=1 /bin/bash -c \
-    "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+    "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/${HOMEBREW_INSTALL_COMMIT}/install.sh)"
 fi
 # Load brew into this shell's PATH (Apple Silicon prefix first, then Intel).
 if [[ -x /opt/homebrew/bin/brew ]]; then

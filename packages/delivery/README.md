@@ -745,6 +745,9 @@ Static producers require their dedicated
 `DELIVERY_ARCHIVE_PUBLISHER_ACCESS_KEY_ID` and
 `DELIVERY_ARCHIVE_PUBLISHER_SECRET_ACCESS_KEY`; missing credentials fail before
 starting an S3 operation. That identity can access only `delivery-artifacts`.
+A site archive is stored as `<digest>.tar` or `<digest>.tar.zst`. The digest is
+always that of the uncompressed tar, which the executor checks before it uses
+any file. Producers write only `.tar` today.
 The executor uses distinct `DELIVERY_SITE_ACTIVATOR_ACCESS_KEY_ID` and
 `DELIVERY_SITE_ACTIVATOR_SECRET_ACCESS_KEY` credentials to read archives and
 mutate the reviewed website bucket allowlist. S3 write permission includes
@@ -1106,23 +1109,22 @@ Deploy-scoped `POST /api/v1/workers/:id/retire` accepts only a request ID and th
 expected environment/worker generations. It creates a normal identity-bound
 `retire-host` deployment with one frozen zero-replica host and the accepted
 routing candidate unchanged. That success does not suppress newer automatic
-set revisions, because the retirement did not choose a version. Scout
-production retirement requires human approval.
+set revisions, because the retirement did not choose a version.
+It never waits for approval, even where releases require it, such as Scout
+production: it leaves the accepted release unchanged, and the executor's fresh
+proof at both claim fences decides whether the host may stop.
 The intent changes no worker replica state and accepts no caller-supplied proof.
 
-Delivery also retires drained hosts itself. Each dispatch tick, the executor
-reads execute-scoped `GET /api/v1/workers/retirement-candidates`: idle
-environments and their live, unreferenced hosts other than the accepted
-candidate. For each environment it runs the read-only
-retirement proof below and proposes the first host that passes through
-`POST /api/v1/workers/:id/auto-retire`. Delivery then requests the same
-`retire-host` deployment as `delivery/auto-retire`. In an environment whose
-releases require approval, such as Scout production, that request waits in
-`awaiting_approval` for a person, and no further host is proposed while it
-waits. A newer eligible automatic worker release or promotion supersedes a
-queued automated retirement, or one awaiting an undecided approval, before it
-claims, so a pending proposal never holds releases back; a granted approval is
-never superseded.
+Delivery also retires drained hosts itself. The `delivery-housekeeping` schedule
+runs every minute. It reads execute-scoped
+`GET /api/v1/workers/retirement-candidates`: idle environments and their live,
+unreferenced hosts other than the accepted candidate. For each environment it
+runs the read-only retirement proof below and proposes every host that passes,
+up to 16 at a time, through `POST /api/v1/workers/auto-retire-batch`. Delivery
+then requests the same `retire-host` deployment as `delivery/auto-retire`. A
+newer eligible automatic worker release or promotion supersedes a queued
+automated retirement before it claims, so a pending retirement never holds
+releases back.
 A failed or canceled retirement, automatic or operator-requested, suppresses
 its host only while the environment still accepts the set revision it was
 requested under; once a different set revision is accepted, the host is

@@ -830,16 +830,16 @@
     "packages/test-engine": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 9868,
-        "modules": 37,
-        "transitivePairs": 215,
-        "edgesPerModule": 3.19,
-        "exports": 224,
+        "sourceLines": 10167,
+        "modules": 40,
+        "transitivePairs": 227,
+        "edgesPerModule": 3.05,
+        "exports": 235,
         "entryPoints": 1,
         "versionedIds": 0,
         "workspaceDeps": 10
       },
-      "reason": null
+      "reason": "Uploads now keep summary tables of stored results, so pages can stop reading every result. The upload file was split into test lookup, summaries and storage."
     },
     "packages/test-postgres": {
       "mode": "growing",

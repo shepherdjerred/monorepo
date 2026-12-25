@@ -1,4 +1,8 @@
 import { createLogger } from "#src/logger.ts";
+import {
+  markReportLakeRebuilding,
+  reportLakeIsEmpty,
+} from "#src/report-lake/recovery/lake-recovery.ts";
 import { readCurrentBuildDir, resolveLakeDir } from "#src/report-lake/paths.ts";
 
 const logger = createLogger("report-lake-gate");
@@ -40,4 +44,25 @@ export async function assertPublishedReportLake(
     throw new Error(unpublishedLakeMessage(lakeDir));
   }
   logger.info("🗂️  Report lake build verified", { lakeDir, build: current });
+}
+
+/**
+ * Let the publishing role start on an empty volume, and say so loudly.
+ *
+ * An empty lake is what a new volume looks like, but also a wrong mount or a
+ * deleted directory. The error here and the `ScoutReportLakeNotPublished`
+ * alert are what tell an operator; nothing about the process itself fails.
+ * Returns false when `CURRENT` exists, so the fold can check the lake it names.
+ * Throws when only the pointer is missing.
+ */
+export async function startWithoutReportLake(
+  lakeDir: string = resolveLakeDir(),
+): Promise<boolean> {
+  if (!(await reportLakeIsEmpty(lakeDir))) return false;
+  markReportLakeRebuilding(lakeDir);
+  logger.error(
+    `The report lake at ${lakeDir} is empty. Starting without it: the report-lake-fold Schedule will rebuild it from S3. If this volume should hold a lake, check its mount or restore its backup.`,
+    { lakeDir },
+  );
+  return true;
 }

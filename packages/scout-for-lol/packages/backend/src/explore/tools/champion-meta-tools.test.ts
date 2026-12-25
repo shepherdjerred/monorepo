@@ -7,6 +7,7 @@ import {
 import {
   EMPTY_META_READER,
   fixtureMetaReader,
+  REBUILDING_META_READER,
 } from "#src/meta/meta-test-fixture.ts";
 
 /** Tool text over the in-memory meta: no lake, DuckDB or database. */
@@ -117,5 +118,20 @@ describe("tool wiring", () => {
     );
     expect(output).toContain("Champion tiers");
     expect(tracked).toEqual(["list_champion_tiers"]);
+  });
+
+  test("both tools say the data is being rebuilt while the lake is", async () => {
+    const tools = createChampionMetaTools({
+      reader: REBUILDING_META_READER,
+      track: async (_name, work) => await work(),
+    });
+    const call = { toolCallId: "t", messages: [], context: {} };
+    for (const output of [
+      await tools.list_champion_tiers.execute?.({}, call),
+      await tools.lookup_champion_meta.execute?.({ champion: "Ahri" }, call),
+    ]) {
+      expect(output).toContain("being rebuilt");
+      expect(output).toContain("report_lake_rebuilding");
+    }
   });
 });

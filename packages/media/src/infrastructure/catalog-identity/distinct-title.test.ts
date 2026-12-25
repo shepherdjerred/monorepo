@@ -34,6 +34,13 @@ test("a namesake is recognized by its original name and punctuation", () => {
   ).toBe(false);
 });
 
+test("a namesake is recognized whatever its spacing", () => {
+  const series = named(1, "Dan Da Dan", 100);
+  expect(
+    isDistinctSeriesTitle(series, [series, named(2, "Dandadan", 50)]),
+  ).toBe(false);
+});
+
 test("a series nobody has rated yields to any rated namesake", () => {
   const upcoming = named(1, "Silo", 0);
   expect(isDistinctSeriesTitle(upcoming, [upcoming, named(2, "Silo", 1)])).toBe(

@@ -97,12 +97,16 @@ export const KNOWN_DATASOURCES: ReadonlySet<string> = new Set([
   "terraform-provider",
 ]);
 
-/** A hint is a whole-line `#` or `//` comment; prose that mentions one is not. */
-const HINT_LINE = /^[ \t]*(?:#|\/\/)[ \t]*renovate:[ \t]*datasource=(\S+)/;
+/**
+ * A hint is a whole-line `#`, `//` or Windows batch `rem` comment; prose that
+ * mentions one is not.
+ */
+const HINT_LINE =
+  /^[ \t]*(?:(?:#|\/\/)[ \t]*|[Rr][Ee][Mm][ \t]+)renovate:[ \t]*datasource=(\S+)/;
 
 /** The pathspec that finds the same lines `HINT_LINE` matches. */
 const HINT_GREP =
-  "^[[:space:]]*(#|//)[[:space:]]*renovate:[[:space:]]*datasource=";
+  "^[[:space:]]*((#|//)[[:space:]]*|[Rr][Ee][Mm][[:space:]]+)renovate:[[:space:]]*datasource=";
 
 /**
  * Documentation shows hints as examples. Renovate never reads Markdown through

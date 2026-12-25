@@ -5,6 +5,7 @@ import {
   lookupChampion,
   lookupMatchup,
   lookupTiers,
+  metaRebuildingFailure,
   parseMetaSelection,
   type MetaResult,
   type MetaSelection,
@@ -141,6 +142,17 @@ function failureText(result: Extract<MetaResult<unknown>, { ok: false }>) {
   return `${result.message} (${result.code}). Do not estimate it from memory; say the crawl does not have enough games.`;
 }
 
+/** Tell the model the data is coming back, rather than failing the turn. */
+async function unlessRebuilding(read: () => Promise<string>): Promise<string> {
+  try {
+    return await read();
+  } catch (error) {
+    const rebuilding = metaRebuildingFailure(error);
+    if (rebuilding === undefined) throw error;
+    return `${rebuilding.message} (${rebuilding.code}). Do not estimate champion meta from memory.`;
+  }
+}
+
 export async function lookupChampionMetaText(
   reader: MetaReader,
   input: z.infer<typeof championMetaSchemas.lookupChampionMeta>,
@@ -221,7 +233,7 @@ export function createChampionMetaTools(input: {
       outputSchema: z.string(),
       execute: (args) =>
         input.track("lookup_champion_meta", () =>
-          lookupChampionMetaText(input.reader, args),
+          unlessRebuilding(() => lookupChampionMetaText(input.reader, args)),
         ),
     }),
     list_champion_tiers: tool({
@@ -231,7 +243,7 @@ export function createChampionMetaTools(input: {
       outputSchema: z.string(),
       execute: (args) =>
         input.track("list_champion_tiers", () =>
-          listChampionTiersText(input.reader, args),
+          unlessRebuilding(() => listChampionTiersText(input.reader, args)),
         ),
     }),
   };

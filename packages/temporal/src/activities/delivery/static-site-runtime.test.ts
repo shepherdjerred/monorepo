@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { mkdtemp, readdir, rm } from "node:fs/promises";
 import * as Timers from "node:timers/promises";
 import path from "node:path";
+import { zstdCompressSync } from "node:zlib";
 import { Context } from "@temporalio/activity";
 import {
   ArtifactVersionSchema,
@@ -204,6 +205,42 @@ async function fixture(extraFiles = 0) {
     },
   };
 }
+
+async function compressedFixture(
+  damage: (bytes: Uint8Array) => Uint8Array = (bytes) => bytes,
+) {
+  const detail = await fixture();
+  const archive = detail.versionSet.components["site:wiki-sjer-red"];
+  if (archive === undefined) throw new Error("Fixture archive is missing");
+  archive.uri = `${archive.uri}.zst`;
+  const tar = await Bun.file(archivePath).bytes();
+  await Bun.write(archivePath, damage(zstdCompressSync(tar)));
+  return detail;
+}
+
+test("a compressed archive activates and verifies the same site as a plain one", async () => {
+  const plain = await fixture();
+  await applyStaticSiteDetail(plain, runtime);
+  const served = new Map(remote);
+  remote.clear();
+  receipt = null;
+  const detail = await compressedFixture();
+  await applyStaticSiteDetail(detail, runtime);
+  await verifyStaticSiteDetail(detail, runtime);
+  expect(remote).toEqual(served);
+  expect(receipt).toMatchObject({
+    archiveDigest: plain.versionSet.components["site:wiki-sjer-red"]?.digest,
+  });
+});
+
+test("a truncated compressed archive fails before the bucket changes", async () => {
+  const detail = await compressedFixture((bytes) => bytes.subarray(0, -8));
+  await expect(applyStaticSiteDetail(detail, runtime)).rejects.toThrow(
+    "truncated, damaged or not the selected artifact",
+  );
+  expect(io.sync).not.toHaveBeenCalled();
+  expect(receipt).toBeNull();
+});
 
 test("native activation and public verification use the explicit runtime without Activity context", async () => {
   const context = vi.spyOn(Context, "current");

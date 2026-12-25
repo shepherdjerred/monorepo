@@ -1,5 +1,5 @@
 import type { ProviderCandidate } from "#integrations/providers.ts";
-import { normalizeMediaTitle } from "#domain/release-parser.ts";
+import { titleKey } from "#domain/release-name/title.ts";
 import { canonicalReferences } from "#infrastructure/acquisition-identity/references.ts";
 import type { FeedMatchTarget } from "./selection.ts";
 
@@ -22,9 +22,9 @@ export function feedTargetMayMatch(
   if (root === null)
     throw new Error("Monitored feed target lost its canonical movie or series");
   const catalog = canonicalReferences(root);
-  const text = ` ${normalizeMediaTitle(source.title)} `;
+  const text = ` ${titleKey(source.title)} `;
   return [root.title, ...catalog.aliases].some((title) => {
-    const name = normalizeMediaTitle(title);
+    const name = titleKey(title);
     return name.length > 0 && text.includes(` ${name} `);
   });
 }

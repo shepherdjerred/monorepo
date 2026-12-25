@@ -36,7 +36,7 @@ COPY packages/storm-theme /app/packages/storm-theme
 COPY packages/the-storm/public-status.json /app/packages/the-storm/public-status.json
 RUN bun /app/packages/storm-theme/scripts/generate.ts --check && bun build /app/packages/storm-theme/src/browser.ts --target browser --minify --outdir /app/packages/storm-theme/dist
 
-FROM php:8.6.0-fpm-bookworm@sha256:ca011d23187931fef48cac15c66a298cf16ee0bc3b83830ccaa5f0daa699dab3 AS runtime
+FROM php:8.6.1-fpm-bookworm@sha256:fe7829b20fac2aa8cf4465eb1f8405f786ed6d597fba7e53040c0c74de3225fd AS runtime
 # apt-snapshot.sh pins every package to one dated archive.
 # PHP 8.6 images no longer compile in mbstring (docker-library/php#1654), which
 # XenForo requires. Its Oniguruma-backed regex functions are deprecated in 8.6
