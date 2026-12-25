@@ -53,6 +53,13 @@ neither it nor any task it depends on hashes, so a narrower hash cannot hide a
 real change. `bun run verify` runs it after the Turbo run against that run's
 summary, so it costs no second pass over the repository.
 
+Turbo does not read `Cargo.toml`, so a crate that a package uses through a Cargo
+`path` dependency outside its own directory is not in any hash by default. The
+same check resolves every such dependency, follows the ones behind it, and fails
+when a cached task that runs Cargo leaves out the crate's `Cargo.toml` or
+sources. List them in the task's `inputs`, as `packages/charts/turbo.json` does
+for `errors-rust` and `otel-rust`.
+
 A correct hash is not enough when CI never looks at it. An affected run selects
 the changed workspaces and everything that depends on them, so a task that
 hashes a file of a workspace it does not depend on is not selected when only

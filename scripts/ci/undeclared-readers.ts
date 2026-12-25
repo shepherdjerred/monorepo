@@ -128,13 +128,30 @@ export const UNDECLARED_READERS: readonly {
     ],
   },
   {
-    // This crate is not a workspace, so a change to it would not run the tests
+    // This crate is not a workspace, so a change to it would not run the
+    // packages that compile it through a Cargo path dependency, or the tests
     // that scan every package's sources.
     input: "packages/errors-rust/src/",
-    readers: ["@shepherdjerred/root-scripts"],
+    readers: [
+      "@scout-for-lol/desktop",
+      "@shepherdjerred/charts",
+      "@shepherdjerred/ci-cache",
+      "@shepherdjerred/glitter-boys-launcher",
+      "@shepherdjerred/root-scripts",
+    ],
   },
   {
-    // Nor the one that reads every package's manifest.
+    // The rest of what those packages compile.
+    input: "packages/errors-rust/Cargo.toml",
+    readers: [
+      "@scout-for-lol/desktop",
+      "@shepherdjerred/charts",
+      "@shepherdjerred/ci-cache",
+      "@shepherdjerred/glitter-boys-launcher",
+    ],
+  },
+  {
+    // Nor would it run the test that reads every package's manifest.
     input: "packages/errors-rust/package.json",
     readers: ["@shepherdjerred/woodpecker-config-extension"],
   },
