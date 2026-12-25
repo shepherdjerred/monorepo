@@ -42,6 +42,31 @@ test.each(["Season 01/01.mkv", "Season01/E01.mkv", "Show/S01/e0001.mp4"])(
   },
 );
 
+test.each([
+  "30 Rock - S01E01 - 1080p WEBRip AMZN [EAC3 5.1 x264-NTb].mkv",
+  "30 Rock - 1x01 - 720p.mkv",
+  "Battlestar Galactica (2003) - S01E01 - 33 WEBDL-1080p.mkv",
+  "Chernobyl - S01E01 - 12345.mkv",
+  "Ted Lasso - S01E01 - 4-5-1 WEBDL-2160p.mkv",
+  "House - S01E01 - 5 to 9 WEBDL-1080p.mkv",
+  "Parks and Recreation - S01E01 - Flu Season 2 Bluray-1080p.mp4",
+])("what follows a spaced dash is the title: %s", (name) => {
+  expect(resolveTvMemberCoordinates(name, snapshot)).toMatchObject({
+    status: "resolved",
+    mediaIds: [first],
+  });
+});
+
+test.each(["Show - S01E01 - E02 - 1080p.mkv", "Show.S01E01-02.1080p.mkv"])(
+  "a real range before the title keeps both episodes: %s",
+  (name) => {
+    expect(resolveTvMemberCoordinates(name, snapshot)).toMatchObject({
+      status: "resolved",
+      mediaIds: [first, second],
+    });
+  },
+);
+
 test("an episode titled after its own season is still that one episode", () => {
   const title = "30.Rock.S01E01.Season.1.1080p.AMZN.WEB-DL.H.264-MZABI.mkv";
   expect(resolveTvMemberCoordinates(title, snapshot)).toMatchObject({
@@ -53,6 +78,7 @@ test("an episode titled after its own season is still that one episode", () => {
 
 test.each([
   ["30.Rock.S01E01.Season.2.1080p.mkv", "coordinate_unmapped"],
+  ["Show - S01E01 - S01E09 - Title.mkv", "coordinate_unmapped"],
   ["Show/01.mkv", "coordinate_unknown"],
   ["Season 01/Part/01.mkv", "coordinate_unknown"],
   ["Season 01/Clip01.mkv", "coordinate_unknown"],

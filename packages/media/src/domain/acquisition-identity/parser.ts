@@ -107,11 +107,21 @@ export function parseEpisodeCoordinates(
   return { forms: forms.length === 0 ? [{ kind: "unknown" }] : forms, invalid };
 }
 
+/**
+ * Ends the name where the title starts: "S01E01 - 33" is episode 1, titled
+ * "33", and "S03E01 - 1080p" names a resolution. "S01E01 - E02" is a range.
+ */
+const TITLED =
+  /^(?<numbered>.*?\b(?:S\d{1,3}[ ._-]*E|\d{1,3}x)\d{1,4}[\dEx ._-]*?) - (?!(?:S\d{1,3}[ ._-]*)?E\d|\d{1,3}x\d)/iu;
+
 /** "S04E01.Season.4.mkv" is one episode, titled "Season 4". A file is never a whole season. */
 export function parseEpisodeFileCoordinates(
   filename: string,
 ): EpisodeCoordinateEvidence {
-  const parsed = parseEpisodeCoordinates(filename);
+  if (filename.length > 4096) return { forms: [], invalid: true };
+  const parsed = parseEpisodeCoordinates(
+    TITLED.exec(filename)?.groups?.["numbered"] ?? filename,
+  );
   const seasons = new Set(
     parsed.forms.flatMap((form) =>
       form.kind === "season_episodes" ? [form.season] : [],
