@@ -445,7 +445,7 @@ The glossary is emitted as keyword game facts
 
 ### Weekly patch refresh
 
-The initially paused `scout-tip-weekly-refresh` Temporal schedule reads the Data
+Every Tuesday, the `scout-tip-weekly-refresh` Temporal schedule reads the Data
 Dragon version and its archived Riot patch notes on main. It considers only
 published general and paired matchup units affected by those notes since the
 corpus patch. Sonnet regenerates those tips and the existing Decisions judge
@@ -457,8 +457,8 @@ those units only for newer changes. Later runs prioritize unfinished units
 from earlier patches. Once all affected units are current, the index advances
 and the progress file is removed.
 
-The schedule has an approved $20 per-patch spend cap and stays paused until
-the Scout worker's dedicated Anthropic federation credentials are provisioned.
+The schedule has an approved $20 per-patch spend cap. The Scout worker calls the
+model through `llm-gateway` as the caller `temporal-scout-worker`.
 Inspect the candidate set without model access from the data workspace:
 
 ```bash
