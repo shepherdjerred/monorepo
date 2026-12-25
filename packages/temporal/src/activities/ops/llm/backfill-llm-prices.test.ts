@@ -1,6 +1,6 @@
 import { MockActivityEnvironment } from "@temporalio/testing";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { llmPriceBackfillActivities } from "./backfill-llm-prices.ts";
+import { llmLedgerActivities } from "./gateway-ledger.ts";
 
 const page = {
   dry_run: false,
@@ -34,7 +34,7 @@ afterEach(() => {
 
 function run(): Promise<unknown> {
   return new MockActivityEnvironment().run(
-    llmPriceBackfillActivities.backfillLlmPricesPage,
+    llmLedgerActivities.backfillLlmPricesPage,
     null,
   );
 }

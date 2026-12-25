@@ -139,7 +139,7 @@ import * as agentDeliverySync from "./ops/agent-delivery-sync.ts";
 import * as agentsDispatch from "./agents-dispatch.ts";
 import * as opsCiDashboard from "./ops/ci-dashboard.ts";
 import * as ciBudgetAudit from "./ops/ci-budget-audit.ts";
-import { llmLedgerWorkflows } from "./ops/llm-ledger.ts";
+import { llmLedgerWorkflows } from "./llm-billed-cost.ts";
 import { runRenovateDeltaEnrichment as _runRenovateDeltaEnrichment } from "./ops/renovate-delta-enrichment.ts";
 import * as renovate from "./ops/renovate-automation.ts";
 import * as agentChat from "./agent-chat/entrypoints.ts";
