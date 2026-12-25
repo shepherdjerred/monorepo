@@ -3,12 +3,28 @@ import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll } from "vitest";
 import { z } from "zod";
+import {
+  type AccessibilityNode,
+  AccessibilitySnapshotResultSchema,
+} from "#contract/accessibility-schemas.ts";
 import { BrowserManager } from "#core/manager.ts";
 import { createBearerScopeResolver, createBrowserApp } from "#server/app.ts";
-import { ORIGIN, promotionPagesAdapter } from "./promotion-pages.ts";
+import {
+  ORIGIN,
+  type PageHooks,
+  promotionPagesAdapter,
+} from "./promotion-pages.ts";
 
 export const HEADLESS = { headed: false, extensions: false };
 export const PROFILE = "storm-promotion-reddit";
+
+export const ErrorBodySchema = z.object({
+  error: z.string(),
+  code: z.string(),
+  retryable: z.boolean(),
+  dispatched: z.boolean().optional(),
+  details: z.record(z.string(), z.unknown()).optional(),
+});
 
 const IdSchema = z.object({ id: z.string() });
 
@@ -19,14 +35,16 @@ export class PromotionHarness {
   private constructor(
     readonly dir: string,
     readonly manager: BrowserManager,
+    readonly hooks: PageHooks,
     private readonly app: ReturnType<typeof createBrowserApp>,
   ) {}
 
   static async start(): Promise<PromotionHarness> {
     const dir = await mkdtemp(path.join(os.tmpdir(), "browser-promotion-"));
+    const hooks: PageHooks = { afterScreenshot: null };
     const manager = new BrowserManager({
       hostKind: "cluster",
-      adapter: promotionPagesAdapter(),
+      adapter: promotionPagesAdapter(hooks),
       profilesDir: path.join(dir, "profiles"),
       extensionsDir: path.join(dir, "extensions"),
       browsersDir: path.join(dir, "browsers"),
@@ -43,7 +61,7 @@ export class PromotionHarness {
         ]),
       ),
     });
-    return new PromotionHarness(dir, manager, app);
+    return new PromotionHarness(dir, manager, hooks, app);
   }
 
   async stop(): Promise<void> {
@@ -108,14 +126,52 @@ export class PromotionTab {
     readonly id: string,
   ) {}
 
+  get(suffix: string): Promise<Reply> {
+    return this.harness.call(`/v1/tabs/${this.id}/${suffix}`);
+  }
+
+  /** The body of a successful read. */
+  async read(suffix: string): Promise<unknown> {
+    const reply = await this.get(suffix);
+    if (reply.status !== 200) throw new Error(JSON.stringify(reply.body));
+    return reply.body;
+  }
+
   post(suffix: string, body: object): Promise<Reply> {
     return this.harness.call(`/v1/tabs/${this.id}/${suffix}`, { body });
+  }
+
+  act(body: object): Promise<Reply> {
+    return this.post("action", { checked: true, humanize: false, ...body });
+  }
+
+  async nodes(query = ""): Promise<AccessibilityNode[]> {
+    const reply = await this.get(`snapshot?mode=accessibility${query}`);
+    return AccessibilitySnapshotResultSchema.parse(reply.body).nodes;
   }
 
   async evaluate(expression: string): Promise<unknown> {
     const reply = await this.post("evaluate", { expression });
     return z.object({ result: z.unknown() }).parse(reply.body).result;
   }
+
+  log(): Promise<unknown> {
+    return this.evaluate("document.querySelector('#log').textContent");
+  }
+
+  async close(): Promise<void> {
+    await this.post("close", {});
+  }
+}
+
+export function requireNode(
+  nodes: readonly AccessibilityNode[],
+  role: string,
+  name: string,
+): AccessibilityNode {
+  const node = nodes.find((item) => item.role === role && item.name === name);
+  if (node === undefined) throw new Error(`No ${role} named "${name}"`);
+  return node;
 }
 
 /** One harness for the tests of the enclosing `describe`. */
@@ -131,4 +187,18 @@ export function useHarness(): () => PromotionHarness {
     if (harness === undefined) throw new Error("the harness has not started");
     return harness;
   };
+}
+
+/** Runs `check` on a fixture page in its own tab. */
+export async function onPage(
+  harness: PromotionHarness,
+  page: string,
+  check: (tab: PromotionTab) => Promise<void>,
+): Promise<void> {
+  const tab = await harness.open(page);
+  try {
+    await check(tab);
+  } finally {
+    await tab.close();
+  }
 }

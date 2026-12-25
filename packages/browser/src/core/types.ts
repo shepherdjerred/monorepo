@@ -9,6 +9,23 @@ import type {
 import type { BrowserEngineAdapter } from "#engine/adapter.ts";
 import type { BrowserCapability, NavigationPolicy } from "#security/policy.ts";
 
+export type ElementAddress = {
+  readonly backendNodeId: number;
+  readonly frameId: string;
+};
+
+/**
+ * Element refs of one document. An element keeps its ref across snapshots of
+ * the same document, and only the latest snapshot's refs can be used.
+ */
+export type AccessibilityRefs = {
+  readonly loaderId: string;
+  readonly epoch: string;
+  readonly assigned: Map<number, string>;
+  nextRef: number;
+  current: ReadonlyMap<string, ElementAddress>;
+};
+
 export type ManagedTab = {
   readonly id: string;
   readonly sessionId: string;
@@ -16,6 +33,8 @@ export type ManagedTab = {
   readonly page: Page;
   activeFrame: Frame | null;
   lastSnapshotText: string | undefined;
+  /** Refs of the last accessibility snapshot; null while refs are ARIA refs. */
+  accessibility: AccessibilityRefs | null;
   readonly consoleLog: ConsoleEntry[];
   readonly pageErrors: PageErrorEntry[];
   readonly networkLog: NetworkEntry[];

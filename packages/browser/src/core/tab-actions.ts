@@ -1,4 +1,4 @@
-import type { Frame, Page } from "patchright-core";
+import type { Frame, Locator, Page } from "patchright-core";
 import sharp from "sharp";
 import type {
   ActionInput,
@@ -25,6 +25,7 @@ import { addNodeMetadata } from "./node-metadata.ts";
 import {
   BrowserIdpiBlockedError,
   BrowserNotFoundError,
+  BrowserOperationError,
   type ManagedSession,
   type ManagedTab,
 } from "./types.ts";
@@ -38,6 +39,22 @@ export function activeTarget(tab: ManagedTab): Page | Frame {
   }
   tab.activeFrame = null;
   return tab.page;
+}
+
+function locate(
+  adapter: BrowserEngineAdapter,
+  tab: ManagedTab,
+  input: { ref?: string | undefined; selector?: string | undefined },
+): Locator {
+  if (input.ref !== undefined && tab.accessibility !== null) {
+    throw new BrowserOperationError({
+      code: "ref_not_found",
+      status: 404,
+      message:
+        "This tab's refs come from an accessibility snapshot, which this operation cannot use",
+    });
+  }
+  return adapter.resolveLocator(activeTarget(tab), input);
 }
 
 async function readRawAria(
@@ -70,6 +87,8 @@ export async function buildTabSnapshot(options: {
   readonly onBlocked: (url: string, detail: string) => void;
 }): Promise<SnapshotResult> {
   const { tab, input } = options;
+  // Both snapshot kinds name elements e1, e2, ...; only the latest one counts.
+  tab.accessibility = null;
   const rawAriaYaml = await readRawAria(tab, input);
   const parsed = parseAiAriaSnapshot(rawAriaYaml, {
     interactive: input.interactive,
@@ -135,9 +154,9 @@ async function performPointerAction(
   session: ManagedSession,
   input: ActionInput,
 ): Promise<void> {
-  const loc = adapter.resolveLocator(activeTarget(tab), input);
+  const loc = locate(adapter, tab, input);
   if (input.kind === "click") {
-    await (session.humanize && !input.force
+    await ((input.humanize ?? session.humanize) && !input.force
       ? humanizedClick(tab.page, loc, input.timeoutMs)
       : loc.click({ timeout: input.timeoutMs, force: input.force }));
     return;
@@ -169,9 +188,7 @@ async function performKeyboardOrScrollAction(
   if (input.kind !== "press") return false;
   const key = input.key ?? input.text ?? "Enter";
   await (input.ref !== undefined || input.selector !== undefined
-    ? adapter
-        .resolveLocator(activeTarget(tab), input)
-        .press(key, { timeout: input.timeoutMs })
+    ? locate(adapter, tab, input).press(key, { timeout: input.timeoutMs })
     : tab.page.keyboard.press(key));
   return true;
 }
@@ -183,7 +200,7 @@ async function performInputAction(
   input: ActionInput,
 ): Promise<void> {
   if (await performKeyboardOrScrollAction(adapter, tab, input)) return;
-  const loc = adapter.resolveLocator(activeTarget(tab), input);
+  const loc = locate(adapter, tab, input);
   const content = input.text ?? input.value ?? "";
   if (input.kind === "fill") {
     await loc.fill(content, { timeout: input.timeoutMs, force: input.force });
@@ -195,7 +212,7 @@ async function performInputAction(
     });
     return;
   }
-  await (session.humanize
+  await ((input.humanize ?? session.humanize)
     ? humanizedType(loc, content, input.timeoutMs)
     : loc.pressSequentially(content, { timeout: input.timeoutMs }));
 }
@@ -234,7 +251,7 @@ export async function captureTabScreenshot(
       : { quality: input.quality };
   const buffer =
     input.ref !== undefined || input.selector !== undefined
-      ? await adapter.resolveLocator(activeTarget(tab), input).screenshot({
+      ? await locate(adapter, tab, input).screenshot({
           type: input.format,
           ...qualityOpt,
           timeout: input.timeoutMs,
@@ -275,7 +292,7 @@ export async function resolveTargetFrame(
   }
 
   let matched: Frame | undefined;
-  if (ELEMENT_REF_RE.test(input.target)) {
+  if (tab.accessibility === null && ELEMENT_REF_RE.test(input.target)) {
     const el = await adapter
       .resolveLocator(tab.page, { ref: input.target })
       .elementHandle({ timeout: 5000 });
@@ -309,7 +326,7 @@ export async function queryTabElement(
   enabled: boolean;
   attributeValue: string | null;
 }> {
-  const loc = adapter.resolveLocator(activeTarget(tab), input);
+  const loc = locate(adapter, tab, input);
   const count = await loc.count();
   if (count === 0) {
     return { count: 0, visible: false, enabled: false, attributeValue: null };

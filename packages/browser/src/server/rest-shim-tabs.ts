@@ -1,7 +1,9 @@
 import type { Hono } from "hono";
 import { z } from "zod";
+import { AccessibilitySnapshotInputSchema } from "#contract/accessibility-schemas.ts";
 import {
   ActionInputSchema,
+  type ActionKind,
   AddInitScriptInputSchema,
   EvaluateInputSchema,
   FrameInputSchema,
@@ -44,11 +46,97 @@ function elementTarget(selectorOrRef: string): {
     : { selector: selectorOrRef };
 }
 
+/** What a checked action did, in the shape PinchTab clients already read. */
+const ACTION_RESULT_KEYS: Readonly<Record<ActionKind, string>> = {
+  click: "clicked",
+  dblclick: "doubleClicked",
+  fill: "filled",
+  type: "typed",
+  press: "pressed",
+  hover: "hovered",
+  select: "selected",
+  check: "checked",
+  uncheck: "unchecked",
+  scroll: "scrolled",
+  focus: "focused",
+};
+
+const ElementReadQuerySchema = z.object({
+  selector: z.string().min(1),
+  /** Missing elements are errors; always so after an accessibility snapshot. */
+  checked: z.enum(["true", "false"]).optional(),
+});
+
+function mountAccessibilityRoutes(
+  app: Hono,
+  manager: BrowserManager,
+  resolveScope: ScopeResolver,
+): void {
+  app.get("/v1/tabs/:tabId/capture", (c) =>
+    withScope(c, resolveScope, async (scope) =>
+      c.json(await manager.capture(scope, c.req.param("tabId"))),
+    ),
+  );
+
+  for (const field of ["visible", "enabled"] as const) {
+    app.get(`/v1/tabs/:tabId/${field}`, (c) =>
+      withScope(c, resolveScope, async (scope) => {
+        const { selector, checked } = ElementReadQuerySchema.parse(
+          c.req.query(),
+        );
+        const tabId = c.req.param("tabId");
+        if (
+          checked !== "true" &&
+          !manager.usesAccessibilityRefs(scope, tabId)
+        ) {
+          const res = await manager.queryElement(scope, {
+            tabId,
+            ...elementTarget(selector),
+          });
+          return c.json({ [field]: res[field] });
+        }
+        const state = await manager.readElementState(scope, {
+          tabId,
+          target: selector,
+        });
+        if (field === "enabled") return c.json({ enabled: state.enabled });
+        return c.json({
+          visible: state.visible,
+          ...(state.onScreen === undefined ? {} : { onScreen: state.onScreen }),
+        });
+      }),
+    );
+  }
+
+  app.get("/v1/tabs/:tabId/attr", (c) =>
+    withScope(c, resolveScope, async (scope) => {
+      const { selector, checked } = ElementReadQuerySchema.parse(c.req.query());
+      const attribute = z.string().min(1).parse(c.req.query("name"));
+      const tabId = c.req.param("tabId");
+      const res =
+        checked === "true" || manager.usesAccessibilityRefs(scope, tabId)
+          ? await manager.readElementState(scope, {
+              tabId,
+              target: selector,
+              attribute,
+            })
+          : await manager.queryElement(scope, {
+              tabId,
+              ...elementTarget(selector),
+              attribute,
+            });
+      return c.json({ value: res.attributeValue });
+    }),
+  );
+}
+
 function mountTabReadRoutes(
   app: Hono,
   manager: BrowserManager,
   resolveScope: ScopeResolver,
 ): void {
+  mountAccessibilityRoutes(app, manager, resolveScope);
+
   app.get("/v1/tabs/:tabId/html", (c) =>
     withScope(c, resolveScope, async (scope) =>
       c.json(await manager.getHtml(scope, c.req.param("tabId"))),
@@ -78,6 +166,23 @@ function mountTabReadRoutes(
       const depth = parseOptionalInt(c.req.query("depth"));
       const maxChars = parseOptionalInt(c.req.query("maxChars"));
       const selector = c.req.query("selector");
+      const mode = z
+        .enum(["aria", "accessibility"])
+        .default("aria")
+        .parse(c.req.query("mode"));
+      if (mode === "accessibility") {
+        const rawDepth = c.req.query("depth");
+        return c.json(
+          await manager.accessibilitySnapshot(
+            scope,
+            AccessibilitySnapshotInputSchema.parse({
+              tabId: c.req.param("tabId"),
+              ...(selector === undefined ? {} : { selector }),
+              ...(rawDepth === undefined ? {} : { depth: Number(rawDepth) }),
+            }),
+          ),
+        );
+      }
       const parsed = SnapshotInputSchema.parse({
         tabId: c.req.param("tabId"),
         interactive:
@@ -90,32 +195,6 @@ function mountTabReadRoutes(
         ...(maxChars === undefined ? {} : { maxChars }),
       });
       return c.json(await manager.snapshot(scope, parsed));
-    }),
-  );
-
-  for (const field of ["visible", "enabled"] as const) {
-    app.get(`/v1/tabs/:tabId/${field}`, (c) =>
-      withScope(c, resolveScope, async (scope) => {
-        const selector = z.string().min(1).parse(c.req.query("selector"));
-        const res = await manager.queryElement(scope, {
-          tabId: c.req.param("tabId"),
-          ...elementTarget(selector),
-        });
-        return c.json({ [field]: res[field] });
-      }),
-    );
-  }
-
-  app.get("/v1/tabs/:tabId/attr", (c) =>
-    withScope(c, resolveScope, async (scope) => {
-      const selector = z.string().min(1).parse(c.req.query("selector"));
-      const name = z.string().min(1).parse(c.req.query("name"));
-      const res = await manager.queryElement(scope, {
-        tabId: c.req.param("tabId"),
-        ...elementTarget(selector),
-        attribute: name,
-      });
-      return c.json({ value: res.attributeValue });
     }),
   );
 
@@ -210,7 +289,13 @@ export function mountTabRestShim(
       return c.json({
         ...result,
         success: result.ok,
-        result: { clicked: result.kind === "click" && result.ok },
+        result: {
+          clicked: result.kind === "click" && result.ok,
+          [ACTION_RESULT_KEYS[result.kind]]: result.ok,
+          ...(result.postState === undefined
+            ? {}
+            : { postState: result.postState }),
+        },
       });
     }),
   );

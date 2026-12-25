@@ -7,6 +7,7 @@ import {
   HEADLESS,
   PROFILE,
   type PromotionHarness,
+  requireNode,
   useHarness,
 } from "./promotion-harness.ts";
 import { ORIGIN } from "./promotion-pages.ts";
@@ -252,7 +253,7 @@ describe("signed-in profiles for promotion", () => {
     });
     // The kept page stays usable under the same ID.
     await last.post("navigate", { url: `${ORIGIN}/next` });
-    expect(await last.evaluate("document.title")).toBe("Next");
+    requireNode(await last.nodes(), "heading", "Next");
     const second = await harness().open("/controls");
     expect(await second.post("close", { keepLastHeadedPage: true })).toEqual({
       status: 200,

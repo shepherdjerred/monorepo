@@ -23,18 +23,41 @@ replacing PinchTab across macOS, Windows, Linux, and the homelab cluster.
   scopes, dedicated automation browser binary (never touches personal Chrome),
   and in-cluster `iptables` public-HTTPS egress firewall.
 
-## Strict content scan
+## Accessibility mode and checked actions
 
-`guardAccessibilityText` is the content scan for pages that promotion reads
-while signed in. It is stricter than the default scan. No route uses it yet; it
-is for accessibility snapshots.
+Promotion acts on signed-in accounts, so it needs stricter reads and actions
+than the default ones. Other callers are unaffected unless they ask for them.
+
+- `GET /v1/tabs/:id/snapshot?mode=accessibility[&selector=][&depth=]` lists
+  Chrome's own accessibility tree, text nodes included, with exact depths.
+  `GET /v1/tabs/:id/capture` pairs that tree with a screenshot of the same
+  document and refuses (`pairing_broken`) if the page navigates in between.
+- Refs (`e0`, `e1`, …) belong to one document. An element keeps its ref for as
+  long as the document lives, and only refs from the latest snapshot resolve.
+- After an accessibility read, or with `checked: true`, `submit`, `waitNav`, or
+  the `focus` kind, an action runs at most once and like a person would: the
+  pointer must really reach the element, and nothing falls back to a scripted
+  click. A navigation the caller did not declare with `waitNav` or `submit` is
+  an error (`navigation_changed`).
+- Every error body has `error`, `code`, and `retryable`. `dispatched: false`
+  means the page saw no press or key. A content-scan refusal is
+  `idpi_blocked`.
+- Passwords and one-time codes always appear as a fixed-width mask.
+
+Frames that Chrome runs in another process, such as ads and embeds from another
+site, are not read. Snapshots and captures count them in `omittedFrames`, for the
+whole page even when the read is scoped. Treat a result as complete only when
+that count is 0.
+
+Accessibility reads get a stricter content scan than every other read:
 
 - It gives the verdict PinchTab 0.15.2 gives in strict mode. `src/security/injection`
   ports the parts of [idpishield](https://github.com/pinchtab/idpishield) 0.1.4
   (Apache-2.0) that PinchTab turns on: text folding, HTML extraction, decoders,
   patterns, and the secret, gibberish, toxicity, and emotion signals.
-- A page is refused whatever its origin and the configured scan mode. Messages
-  name rules, never page text.
+- A page is refused whatever its origin and the configured scan mode. The
+  scanner reads field values before they are masked, and its messages name rules,
+  never page text. `idpiWarning` appears when any rule matched.
 - A page is also refused when the scanner cannot finish it: more than 512 Ki
   characters, 10 seconds, or 512 nested HTML elements.
 
@@ -67,10 +90,6 @@ On macOS, Chromium 156 (the pinned version) and Chrome 158 or later cannot read
 each other's cookies under Patchright's mock keychain. A Mac profile that signed
 in with PinchTab's newer Chrome must sign in again after setup. Linux profiles
 are not affected.
-
-## REST errors
-
-Every REST error body has `error`, `code`, and `retryable`; `code` is stable.
 
 ## Commands
 
