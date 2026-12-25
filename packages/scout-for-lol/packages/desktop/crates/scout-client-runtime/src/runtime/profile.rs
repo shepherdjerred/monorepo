@@ -242,9 +242,64 @@ pub(super) fn collect_values(value: &Value, keys: &[&str], found: &mut Vec<Strin
 
 #[cfg(test)]
 mod tests {
+    use super::super::clash::collect_snapshots;
+    use super::super::mock_lcu::MockLcu;
     use super::*;
     use serde_json::json;
     use std::collections::HashMap;
+
+    #[tokio::test]
+    async fn a_pass_with_no_budget_left_reads_nothing_and_the_next_one_catches_up()
+    -> Result<(), Box<dyn std::error::Error>> {
+        assert_eq!(Pass::new(1).budget, Duration::from_secs(20));
+
+        let path = std::env::temp_dir().join(format!("scout-budget-{}.db", uuid::Uuid::new_v4()));
+        let outbox = ObservationOutbox::open(&path)?;
+        let diagnostics = Diagnostics::in_memory();
+        let lcu = MockLcu::start().await?;
+        let player = json!({ "tournamentId": 3021 });
+        lcu.answer("/lol-clash/v1/player", 200, &player);
+        // Already cached, so the pass has an entity to read as well as the
+        // overview endpoints; each of the two has its own budget.
+        let mut payloads =
+            HashMap::from([("clash_player".to_owned(), serde_json::to_vec(&player)?)]);
+        let mut paths: Vec<_> = PROFILE_SNAPSHOT_ENDPOINTS
+            .iter()
+            .filter(|(_, _, kind)| *kind == ObservationKind::Clash)
+            .map(|(endpoint, _, _)| endpoint.path())
+            .collect();
+        paths.push("/lol-clash/v1/tournament/3021");
+
+        let no_time = Pass {
+            tick: 1,
+            budget: Duration::ZERO,
+        };
+        // Each pass, and how often every path has been asked after it. Both
+        // cut-short records come from the first pass.
+        for (pass, requests) in [(no_time, 0), (Pass::without_deadline(6), 1)] {
+            collect_snapshots(
+                &lcu.client()?,
+                &outbox,
+                &mut payloads,
+                Some("observer-puuid"),
+                &diagnostics,
+                pass,
+            )
+            .await?;
+            for path in &paths {
+                assert_eq!(lcu.requests(path), requests, "{path}");
+            }
+            let cut_short: Vec<_> = diagnostics
+                .events()
+                .into_iter()
+                .filter(|event| event.operation == "profile_pass")
+                .map(|event| event.outcome)
+                .collect();
+            assert_eq!(cut_short, [DiagnosticOutcome::Deferred; 2]);
+        }
+        std::fs::remove_file(path)?;
+        Ok(())
+    }
 
     #[test]
     fn clash_ids_come_from_the_payloads_already_read() -> Result<(), serde_json::Error> {

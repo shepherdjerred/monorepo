@@ -189,7 +189,7 @@ impl LiveClient {
         })
     }
 
-    /// Construct the adapter against another loopback origin, for tests, with
+    /// Test only: construct the adapter against another loopback origin, with
     /// longer timeouts than [`Self::new`].
     ///
     /// # Errors
@@ -280,7 +280,7 @@ impl LcuClient {
         })
     }
 
-    /// Connect to a mock League client on another loopback origin, for tests.
+    /// Test only: connect to a mock League client on another loopback origin.
     /// It is sent `lockfile`'s credential exactly as the real client would be,
     /// with longer timeouts than [`Self::new`].
     ///
