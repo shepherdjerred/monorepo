@@ -21,6 +21,7 @@ import {
 } from "#src/pipeline/sccache-webdav.ts";
 import { GITHUB_DOWNLOAD, HANDOFF_KEYS } from "#src/pipeline/lanes/tofu.ts";
 import { stormE2eSteps } from "#src/pipeline/lanes/storm-e2e.ts";
+import { nightlyPlaywrightSteps } from "#src/pipeline/lanes/playwright.ts";
 import { scoutDesignAuditNightlyStep } from "#src/pipeline/lanes/scout-design-audit.ts";
 import { requestedSourcePipeline } from "#src/pipeline/maintenance.ts";
 import { EXTENDED_SOURCE_VARIABLE } from "#src/checkout/declared.ts";
@@ -175,7 +176,8 @@ function buildNightlyBaseStep(options: {
  * (`paper-smoke-nightly=failure`) without waiting on the 90-minute tier. The
  * Scout design audit (`lanes/scout-design-audit.ts`) is the same: a third
  * workflow in the `ci-playwright` image, because the extended tier's own image
- * has no browsers.
+ * has no browsers. So are the three browser workflows, which run every
+ * Playwright and Vitest browser suite (`nightlyPlaywrightSteps`).
  */
 export function extendedSteps(
   images: CiImages,
@@ -264,5 +266,18 @@ export function extendedSteps(
   const audit = withSharedToolCaches(
     withSharedBunCache(scoutDesignAuditNightlyStep(images)),
   );
-  return [...verify, ...paper, ...coverage, ...browserCoverage, audit];
+  const browser = signRemoteCacheSteps(
+    nightlyPlaywrightSteps(images).map((suite) =>
+      withSharedToolCaches(withSharedBunCache(suite)),
+    ),
+    "trusted",
+  );
+  return [
+    ...verify,
+    ...paper,
+    ...coverage,
+    ...browserCoverage,
+    audit,
+    ...browser,
+  ];
 }

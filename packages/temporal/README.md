@@ -1093,7 +1093,8 @@ workflows for that request, or an `extended-superseded` no-work step when
 main's verified head moved first. The Workflow reads only the pipeline's
 workflow states and requires all three to be present and green, so a red or
 missing `paper-smoke-nightly` or `scout-design-audit-nightly` fails the night
-like a red `verify-extended`. The message is not a
+like a red `verify-extended`. The request also emits the three browser
+workflows; they must pass too, but their absence is not checked. The message is not a
 `ci-maintenance/` message, so maintenance admission ignores the nightly run.
 
 The write has one attempt. A lost response is read back by request ID after a
@@ -1111,12 +1112,14 @@ instead of being cut off by Temporal.
 
 A finished night is reported to Tracker. `collectExtendedVerifyEvidence`
 (`repo-automation`) reads each unsuccessful required workflow's main-step log
-for turbo's `Failed:` tasks, finds the previous night and the last green night
+for turbo's `Failed:` tasks (without any, it names the failing step and quotes
+its last ten lines), finds the previous night and the last green night
 among recent `ci-extended-verify/` pipelines, and lists the commits since each.
 `reportExtendedVerifyNight` (`infra`, the only workers with Tracker egress)
 keeps one open `AI` issue per red streak, keyed by the `nightly-extended-red`
 label: the first red night creates it (project `ci-verification`, labels
-`nightly-extended-red` and `Bug`), each further red night comments on it, and
+`nightly-extended-red` and `Bug`, assigned to `NIGHTLY_RED_OWNER` in
+`src/shared/ci-extended-verify.ts` when that is set), each further red night comments on it, and
 the first green night comments and completes it. Every body and comment carries
 `<!-- ci-extended-verify:pipeline:<N> verdict:<red|starved|green> -->`; the
 activity reads the issue and its comments first and writes nothing when the

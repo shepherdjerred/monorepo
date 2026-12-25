@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
-import type {
-  ExtendedVerifyEvidence,
-  ExtendedVerifyNightReport,
+import {
+  NIGHTLY_RED_OWNER,
+  type ExtendedVerifyEvidence,
+  type ExtendedVerifyNightReport,
 } from "#shared/ci-extended-verify.ts";
 import {
   ciExtendedVerifyReportActivities,
@@ -61,6 +62,26 @@ describe("report formatting", () => {
     );
     expect(body).toContain("- and 404 older commits");
     expect(body.endsWith(nightMarker(26_758, "red"))).toBe(true);
+  });
+
+  test("a failure without a failed task quotes the step's last output", () => {
+    const body = streakIssueBody(
+      red({
+        ...NIGHT_26758,
+        findings: [
+          {
+            name: "playwright-e2e",
+            state: "failure",
+            failedTasks: [],
+            totalTasks: null,
+            finished: true,
+            detail: "step ended failure without a failed turbo task",
+            lastLines: ["```", "error: no JUnit report"],
+          },
+        ],
+      }),
+    );
+    expect(body).toContain("  ```text\n  ~~~\n  error: no JUnit report\n  ```");
   });
 
   test("a starved night says so instead of listing test failures", () => {
@@ -286,6 +307,7 @@ describe("live Tracker port", () => {
       teamKey: "AI",
       labels: ["nightly-extended-red", "Bug"],
       projectSlug: "ci-verification",
+      assigneeKey: NIGHTLY_RED_OWNER,
       title: "Nightly extended CI is red since 2026-12-16",
     });
   });

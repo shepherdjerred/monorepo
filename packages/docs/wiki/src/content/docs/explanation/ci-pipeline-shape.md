@@ -309,8 +309,8 @@ break, so a local run is the exception. Root
 [`AGENTS.md`](https://github.com/shepherdjerred/monorepo/blob/main/AGENTS.md#development-and-verification)
 states the rule. A nightly Temporal schedule dispatches a manual pipeline on
 main that emits `verify-extended`, `paper-smoke-nightly`,
-`verify-coverage-nightly` and `scout-design-audit-nightly` workflows at the
-lowest admission priority, so
+`verify-coverage-nightly`, `scout-design-audit-nightly` and the three browser
+workflows at the lowest admission priority, so
 they wait behind every pull request and main push, and run uncached (see the
 [workflow inventory](/reference/temporal-workflows/)). Coverage collection
 never runs on pull requests or `main` pushes; `verify-coverage-nightly` keeps

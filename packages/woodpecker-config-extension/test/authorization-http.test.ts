@@ -901,6 +901,9 @@ const EXPECTED_EXTENDED_CONFIGS = [
   ".woodpecker/verify-coverage-nightly.yaml",
   ".woodpecker/verify-browser-coverage-nightly.yaml",
   ".woodpecker/scout-design-audit-nightly.yaml",
+  ".woodpecker/playwright-e2e.yaml",
+  ".woodpecker/playwright-apps-e2e.yaml",
+  ".woodpecker/playwright-media-e2e.yaml",
 ];
 
 describe("signed extended verification routing", () => {

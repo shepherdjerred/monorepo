@@ -15,7 +15,18 @@ export const CI_EXTENDED_BROWSER_COVERAGE_WORKFLOW =
   "verify-browser-coverage-nightly";
 /** The nightly Scout design audit: runs in the browser image, off pull requests. */
 export const CI_EXTENDED_DESIGN_AUDIT_WORKFLOW = "scout-design-audit-nightly";
-/** Every workflow an accepted request must run, and pass, to be green. */
+/**
+ * Who a red night's Tracker issue is assigned to: the key of an actor Tracker
+ * already knows (`human:jerred`, say), because Tracker refuses an unknown one.
+ * Null leaves the issue unassigned. It applies to issues opened from then on.
+ */
+export const NIGHTLY_RED_OWNER: string | null = null;
+/**
+ * Workflows an accepted request must list, and pass, to be green. Any other
+ * workflow in the pipeline, such as the three browser suites, must also pass
+ * but is not missed when absent: adding a name here changes how a recorded
+ * green night replays.
+ */
 export const CI_EXTENDED_REQUIRED_WORKFLOWS: readonly string[] = [
   CI_EXTENDED_VERIFY_WORKFLOW,
   CI_EXTENDED_PAPER_SMOKE_WORKFLOW,
@@ -92,7 +103,7 @@ export type CiExtendedVerifyResult =
       report: ExtendedVerifyReportOutcome;
     };
 
-/** One required workflow that did not succeed, as its main step's log shows it. */
+/** One workflow that did not succeed, as its main step's log shows it. */
 export type ExtendedVerifyWorkflowFinding = {
   name: string;
   state: string;
@@ -103,6 +114,8 @@ export type ExtendedVerifyWorkflowFinding = {
   /** False when the workflow ended (or never ran) without a turbo verdict. */
   finished: boolean;
   detail: string;
+  /** The failing step's last output, when turbo named no failed task. */
+  lastLines?: string[];
 };
 
 export type ExtendedVerifyNightRef = {
@@ -125,7 +138,7 @@ export type ExtendedVerifyCommitRange = {
 
 export type ExtendedVerifyEvidence = {
   night: ExtendedVerifyNightRef;
-  /** Required workflows that did not succeed; empty on a green night. */
+  /** Workflows that did not succeed; empty on a green night. */
   findings: ExtendedVerifyWorkflowFinding[];
   lastGreen: ExtendedVerifyNightRef | null;
   previousNight: ExtendedVerifyNightRef | null;

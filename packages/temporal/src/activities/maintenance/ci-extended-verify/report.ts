@@ -1,7 +1,8 @@
 import { ApplicationFailure } from "@temporalio/common";
-import type {
-  ExtendedVerifyNightReport,
-  ExtendedVerifyReportOutcome,
+import {
+  NIGHTLY_RED_OWNER,
+  type ExtendedVerifyNightReport,
+  type ExtendedVerifyReportOutcome,
 } from "#shared/ci-extended-verify.ts";
 import {
   NIGHTLY_RED_LABEL,
@@ -150,6 +151,7 @@ export function liveStreakTracker(actor: TrackerRunnerActor): StreakTracker {
           urgency: "high",
           impact: "high",
           projectSlug: PROJECT,
+          assigneeKey: NIGHTLY_RED_OWNER,
         },
         { signal: signal() },
       );

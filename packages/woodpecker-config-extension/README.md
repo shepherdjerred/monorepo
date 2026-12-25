@@ -62,6 +62,9 @@ routes on Chromium desktop and mobile. The nightly extended request emits
 `scout-design-audit-nightly`, the complete 934-case matrix in 16 shards, and
 Temporal requires it green. Neither lane writes a golden.
 
+The nightly extended request also emits the three browser workflows, running
+every suite of each partition and publishing no bundle.
+
 Playwright image-promotion pull requests and manual browser benchmarks keep a
 single workflow that runs the full selection. Historical main revisions that
 predate the partition also run the full selection in `playwright-e2e`.
