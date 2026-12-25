@@ -267,7 +267,7 @@
     "packages/media/src/infrastructure/request-interest/commands.ts#markInterestNoticeViewed": 16,
     "packages/media/src/infrastructure/request-interest/fact-leaf.ts#leafPlayback": 16,
     "packages/media/src/infrastructure/request-interest/facts.ts#nativeInterestFacts": 20,
-    "packages/media/src/infrastructure/requester-authorization.ts#authorizeRequester": 19,
+    "packages/media/src/infrastructure/requester-authorization.ts#requireRequesterAccess": 17,
     "packages/media/src/infrastructure/subtitle-maintenance/reference.ts#subtitleScoreReferenceV1": 18,
     "packages/media/src/infrastructure/visibility/detail.ts#mediaVisibility": 16,
     "packages/media/src/integrations/http.ts#request": 16,

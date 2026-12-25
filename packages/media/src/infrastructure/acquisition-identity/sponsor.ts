@@ -1,7 +1,11 @@
 import { z } from "zod";
 import { Prisma } from "#generated/prisma/client.ts";
 import { MediaError, requireOwner } from "#application/errors.ts";
-import { authorizeRequester } from "#infrastructure/requester-authorization.ts";
+import {
+  lockRequester,
+  requireRequesterAccess,
+  type LockedRequester,
+} from "#infrastructure/requester-authorization.ts";
 import type { AcquisitionIdentitySnapshot } from "#shared/acquisition/identity.ts";
 import { effectiveRequestWhere } from "#infrastructure/request-claims.ts";
 import type { LibraryManagementInvocation } from "./library-policy.ts";
@@ -217,6 +221,10 @@ export async function assertSponsorAuthority(
   });
   if (rows.length !== input.mediaIds.length)
     throw new Error("Sponsor coverage is incomplete");
+  // What lockRequester returns stays locked until commit, so each requester is
+  // read once while every item still gets its own library and freshness check.
+  let requester: LockedRequester | undefined;
+  let ownerRequester: LockedRequester | undefined;
   for (const media of rows) {
     const ids = z
       .object({ plexSectionId: z.string().min(1).optional() })
@@ -228,8 +236,11 @@ export async function assertSponsorAuthority(
         ? {}
         : { sectionId: ids.plexSectionId }),
     };
-    await authorizeRequester(tx, actor, input.authority.userId, settings);
-    if (owner !== null)
-      requireOwner(await authorizeRequester(tx, owner, owner.id, settings));
+    requester ??= await lockRequester(tx, actor, input.authority.userId);
+    requireRequesterAccess(requester, settings);
+    if (owner !== null) {
+      ownerRequester ??= await lockRequester(tx, owner, owner.id);
+      requireOwner(requireRequesterAccess(ownerRequester, settings));
+    }
   }
 }

@@ -1,11 +1,14 @@
 import { Prisma } from "#generated/prisma/client.ts";
 import { MediaError } from "#application/errors.ts";
 import {
-  defaultScope,
   assertDefaultEdition,
   type DefaultEditionScope,
 } from "#shared/editions/scope.ts";
-import { readDefaultTarget, type EditionTarget } from "./targets.ts";
+import {
+  findDefaultTargets,
+  requireDefaultTarget,
+  type EditionTarget,
+} from "./targets.ts";
 
 const hierarchy = {
   parent: { include: { parent: true } },
@@ -149,9 +152,11 @@ export async function lockDefaultScopes(
     }
   }
   await lockExistingDefaultTargets(tx, ids);
+  // Every row is locked now, so one read sees what a read per target would.
+  const targets = await findDefaultTargets(tx, ids);
   const result = [];
   for (const id of ids) {
-    const target = await readDefaultTarget(tx, defaultScope(id));
+    const target = requireDefaultTarget(targets.get(id));
     const row = current.find((item) => item.id === id);
     if (row === undefined) throw new Error("Locked media disappeared");
     if (
