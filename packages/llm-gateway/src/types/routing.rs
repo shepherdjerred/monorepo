@@ -11,6 +11,8 @@ pub enum FallbackReason {
     Interrupted,
     /// The provider had been failing, so it was not asked.
     CircuitOpen,
+    /// The provider cannot take this kind of request, so it was not asked.
+    Unsupported,
 }
 
 impl FallbackReason {
@@ -28,6 +30,7 @@ impl FallbackReason {
             Self::Unreachable => "unreachable",
             Self::Interrupted => "interrupted",
             Self::CircuitOpen => "circuit_open",
+            Self::Unsupported => "unsupported",
         }
     }
 }

@@ -2,8 +2,10 @@
 
 use super::test_support::Gateway;
 use super::*;
+use crate::types::CostBasis;
 use axum::extract::OriginalUri;
 use axum::routing::post;
+use serde_json::Value;
 use std::sync::Mutex;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
@@ -392,7 +394,8 @@ async fn v1_finds_the_provider_from_the_model() -> TestResult {
     }
     for (path, model, status) in [
         ("/v1/chat/completions", "no-such-model", 404),
-        ("/v1/chat/completions", "claude-haiku-4-5", 400),
+        ("/v1/chat/completions", "grok-4.7", 400),
+        ("/v1/responses", "claude-haiku-4-5", 400),
         ("/v1/responses", GEMINI.1, 400),
         ("/v1/embeddings", LUNA.1, 404),
     ] {

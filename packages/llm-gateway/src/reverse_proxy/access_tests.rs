@@ -2,6 +2,7 @@
 
 use super::test_support::Gateway;
 use super::*;
+use crate::types::CostBasis;
 use axum::extract::ws::{Message as AxumWsMessage, WebSocketUpgrade};
 use axum::routing::get;
 

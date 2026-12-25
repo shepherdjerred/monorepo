@@ -1,6 +1,7 @@
 //! Sends a request to the provider its model resolves to, and to its fallbacks when that fails.
 
 use super::ReverseProxyState;
+use super::claude_chat::{ANTHROPIC_VERSION, ClaudeRequest, translate_request};
 use super::inbound::InboundBody;
 use super::upstream::{
     build_upstream_headers, build_upstream_url, resolve_upstream_key, upstream_path,
@@ -9,7 +10,8 @@ use crate::policy::PolicyDecision;
 use crate::types::limits::SoftLimit;
 use crate::types::routing::{FallbackAttempt, FallbackOutcome, FallbackReason};
 use crate::types::{GatewayError, Provider, RouteTarget, VirtualKeyRecord};
-use axum::http::HeaderMap;
+use axum::http::header::ACCEPT_ENCODING;
+use axum::http::{HeaderMap, HeaderName, HeaderValue};
 
 /// One client request, ready to be sent to any provider that can serve it.
 pub(super) struct Dispatch<'a> {
@@ -30,6 +32,8 @@ pub(super) struct Served {
     pub(super) soft_limits: Vec<SoftLimit>,
     /// Targets passed over before this one answered.
     pub(super) fallback_count: u16,
+    /// Set when Claude answered a request written for OpenAI.
+    pub(super) translated: Option<ClaudeRequest>,
 }
 
 /// Why the client gets an error of the gateway's own.
@@ -54,6 +58,20 @@ struct Prepared {
     provider: Provider,
     url: String,
     headers: HeaderMap,
+    translated: Option<ClaudeRequest>,
+}
+
+/// Why a request could not be written for a provider.
+enum Unprepared {
+    /// It asks for something that Claude cannot do. Another provider may take it.
+    Untranslatable(GatewayError),
+    Failed(GatewayError),
+}
+
+impl From<GatewayError> for Unprepared {
+    fn from(error: GatewayError) -> Self {
+        Self::Failed(error)
+    }
 }
 
 enum Answer {
@@ -94,7 +112,15 @@ impl Dispatch<'_> {
     ) -> Result<Served, Unserved> {
         let model = decision.model.as_deref();
         let renamed = model.filter(|_| decision.alias_applied.is_some());
-        let primary = self.prepare(decision.provider, renamed)?;
+        let primary = match self.prepare(decision.provider, renamed, inbound) {
+            Ok(primary) => primary,
+            Err(Unprepared::Failed(error)) => return Err(error.into()),
+            Err(Unprepared::Untranslatable(error)) => {
+                let reason = FallbackReason::Unsupported;
+                let served = self.try_fallbacks(reason, decision, inbound).await?;
+                return served.ok_or_else(|| error.into());
+            }
+        };
         let allowed = decision.fallbacks.is_empty()
             || model.is_none_or(|model| {
                 self.state.breaker.allows(&RouteTarget {
@@ -111,16 +137,40 @@ impl Dispatch<'_> {
                     .contains(&response.status().as_u16()),
             };
             if !retry || decision.fallbacks.is_empty() {
-                return Ok(primary_answer(decision, answer.into_result()?));
+                return Ok(primary_answer(decision, primary, answer.into_result()?));
             }
             Some(answer)
         } else {
             None
         };
 
-        let mut reason = failed
+        let reason = failed
             .as_ref()
             .map_or(FallbackReason::CircuitOpen, Answer::reason);
+        if let Some(served) = self.try_fallbacks(reason, decision, inbound).await? {
+            return Ok(served);
+        }
+
+        // Nobody else could answer. The first failure is the one that explains the request.
+        let answer = match failed {
+            Some(answer) => {
+                if let Some(model) = renamed {
+                    inbound.rename_model(model);
+                }
+                answer
+            }
+            None => self.ask(&primary, model, renamed, inbound).await?,
+        };
+        Ok(primary_answer(decision, primary, answer.into_result()?))
+    }
+
+    /// Ask each fallback in turn. `None` means that none of them could answer.
+    async fn try_fallbacks(
+        &self,
+        mut reason: FallbackReason,
+        decision: &PolicyDecision,
+        inbound: &mut InboundBody,
+    ) -> Result<Option<Served>, Unserved> {
         let mut from = decision.provider;
         for (passed_over, target) in (1..).zip(&decision.fallbacks) {
             let result = self.fall_back(target, passed_over, decision, inbound).await;
@@ -138,7 +188,7 @@ impl Dispatch<'_> {
                     outcome,
                 });
             match result {
-                FallbackResult::Served(served) => return Ok(*served),
+                FallbackResult::Served(served) => return Ok(Some(*served)),
                 FallbackResult::Stopped(error) => return Err(error),
                 FallbackResult::Skipped(FallbackOutcome::Failed(next)) => {
                     from = target.provider;
@@ -147,18 +197,7 @@ impl Dispatch<'_> {
                 FallbackResult::Skipped(_) => {}
             }
         }
-
-        // Nobody else could answer. The first failure is the one that explains the request.
-        let answer = match failed {
-            Some(answer) => {
-                if let Some(model) = renamed {
-                    inbound.rename_model(model);
-                }
-                answer
-            }
-            None => self.ask(&primary, model, renamed, inbound).await?,
-        };
-        Ok(primary_answer(decision, answer.into_result()?))
+        Ok(None)
     }
 
     async fn fall_back(
@@ -172,7 +211,7 @@ impl Dispatch<'_> {
         if provider != decision.provider && inbound.uses_stored_state() {
             return FallbackResult::Skipped(FallbackOutcome::Unsupported);
         }
-        let Ok(prepared) = self.prepare(provider, Some(&target.model)) else {
+        let Ok(prepared) = self.prepare(provider, Some(&target.model), inbound) else {
             return FallbackResult::Skipped(FallbackOutcome::Unsupported);
         };
         let soft_limits = match self.state.policy.evaluate_fallback(self.key, target).await {
@@ -215,16 +254,37 @@ impl Dispatch<'_> {
             response,
             soft_limits,
             fallback_count: passed_over,
+            translated: prepared.translated,
         }))
     }
 
-    fn prepare(&self, provider: Provider, model: Option<&str>) -> Result<Prepared, GatewayError> {
+    fn prepare(
+        &self,
+        provider: Provider,
+        model: Option<&str>,
+        inbound: &InboundBody,
+    ) -> Result<Prepared, Unprepared> {
         let path = upstream_path(self.route, self.rest, provider, model)?;
         let credential = resolve_upstream_key(&self.state.config, provider)?;
+        let mut headers =
+            build_upstream_headers(self.headers, self.route, provider, &path, credential);
+        let translated = if provider == Provider::Anthropic && self.route != provider {
+            // The answer is read here, so it must not be compressed for the client.
+            headers.remove(ACCEPT_ENCODING);
+            headers.insert(
+                HeaderName::from_static("anthropic-version"),
+                HeaderValue::from_static(ANTHROPIC_VERSION),
+            );
+            let body = inbound.json().cloned().unwrap_or_default();
+            Some(translate_request(body, model).map_err(Unprepared::Untranslatable)?)
+        } else {
+            None
+        };
         Ok(Prepared {
             provider,
             url: build_upstream_url(&self.state.config, self.route, provider, &path, self.query)?,
-            headers: build_upstream_headers(self.headers, self.route, provider, &path, credential),
+            headers,
+            translated,
         })
     }
 
@@ -245,12 +305,16 @@ impl Dispatch<'_> {
                 model: model.to_owned(),
             })
         });
+        let body = to.translated.as_ref().map_or_else(
+            || inbound.bytes(),
+            |request| request.body.to_string().into(),
+        );
         let sent = self
             .state
             .http_client
             .request(self.method.clone(), &to.url)
             .headers(to.headers.clone())
-            .body(inbound.bytes())
+            .body(body)
             .send()
             .await;
         if let Some(watch) = watch {
@@ -277,12 +341,17 @@ impl Dispatch<'_> {
     }
 }
 
-fn primary_answer(decision: &PolicyDecision, response: reqwest::Response) -> Served {
+fn primary_answer(
+    decision: &PolicyDecision,
+    primary: Prepared,
+    response: reqwest::Response,
+) -> Served {
     Served {
         provider: decision.provider,
         model: decision.model.clone(),
         response,
         soft_limits: decision.soft_limits_exceeded.clone(),
         fallback_count: 0,
+        translated: primary.translated,
     }
 }

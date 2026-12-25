@@ -57,14 +57,52 @@ charged. Nothing in this repository uses either through the gateway.
 find the provider from `model`, which is an alias or a catalog model ID. An
 unknown model gets `404`. A provider that cannot serve the endpoint gets `400`:
 
-| Endpoint           | Providers            |
-| ------------------ | -------------------- |
-| `chat/completions` | OpenAI, Groq, Google |
-| `responses`        | OpenAI, Groq         |
+| Endpoint           | Providers                       |
+| ------------------ | ------------------------------- |
+| `chat/completions` | OpenAI, Groq, Google, Anthropic |
+| `responses`        | OpenAI, Groq                    |
 
 The same limits apply to an alias on a `/{provider}` route that targets another
 provider. Those routes also carry embeddings (OpenAI, Google) and audio (OpenAI,
 Groq) across.
+
+### Chat completions with Claude
+
+The gateway translates chat completions to Anthropic's Messages API and back,
+including tools, images, structured outputs and streams. Anthropic's own
+[compatible endpoint](https://platform.claude.com/docs/en/api/openai-sdk) cannot
+cache prompts.
+
+- **Unsupported parameters** get a `400` that names them, never silence. Examples
+  are `seed`, `n` above 1, `logprobs`, non-zero penalties, `json_object`,
+  `verbosity`, `prompt_cache_key`, custom tools and audio. A value that changes
+  nothing, such as `n: 1`, is accepted. An alias with a fallback chain skips Claude
+  for such a request, and returns the `400` only if no other target answers.
+- **Rules that differ between Claude models** are left to Anthropic, whose `400`
+  reaches the caller. For example, recent models refuse most `temperature` values,
+  a forced `tool_choice` and a final assistant message.
+- **Caching:** callers can put Anthropic's `cache_control` on the request, a
+  content part or a tool. Without one, a request that already contains an
+  assistant message is cached automatically. A first question is not, because
+  writing a cache costs more than plain input.
+- **Defaults:** `max_tokens` is 64,000 when the caller sets no limit, because
+  Anthropic requires one.
+- **System messages** before the conversation become the system prompt. Later ones
+  keep their place. Only some models accept them, and only
+  [straight after a user or tool message and before an assistant one](https://platform.claude.com/docs/en/build-with-claude/mid-conversation-system-messages#limitations).
+- **Empty messages** get a `400`, except two that are left out: an empty system
+  message at the start, and an assistant message without text or tool calls. Claude
+  sometimes answers with nothing, clients send that back, and Anthropic
+  [joins the user messages](https://platform.claude.com/docs/en/api/messages/create)
+  on either side.
+- **Thinking** is billed and counted in `reasoning_tokens`, but its text is not
+  returned because the format has no field for it. Reasoning is therefore not kept
+  between requests, including the steps of a tool loop: Claude sees its earlier tool
+  calls but not why it made them. Use the `/anthropic` route where that matters.
+- **Streams** end with `[DONE]` only if Claude finished. After a failure, an
+  unreadable event or an early end the last chunk is an `error`.
+- **Usage** counts cached tokens in `prompt_tokens`, as OpenAI does. Spend is
+  recorded from Anthropic's own usage.
 
 ### Fallback chains
 
@@ -84,9 +122,11 @@ While `fallback_chain` is empty, `fallback_provider` with `fallback_model` acts 
 a chain of one. An update that omits `fallback_chain` or `retry_on_statuses` keeps
 the saved value.
 
-- **When it moves on:** a connection that was never made, or a status in
-  `retry_on_statuses`. A timeout (`408`, `504`) or a connection lost after sending
-  ends the request, because the provider may have run it.
+- **When it moves on:** a connection that was never made, a status in
+  `retry_on_statuses`, or a chat completion that
+  [cannot be translated for Claude](#chat-completions-with-claude). A timeout
+  (`408`, `504`) or a connection lost after sending ends the request, because the
+  provider may have run it.
 - **What a key may reach:** a key may use an alias if it allows the alias name or
   its first target. A fallback is stricter: the key must allow the fallback model
   itself. Kill switches and budgets are checked again for each fallback.

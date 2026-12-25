@@ -287,7 +287,7 @@ become labels.
   because the catalog has no multiplier for their service tier
 - `gateway_fallback_attempts_total` — fallback targets considered, by
   `from_provider`, `to_provider`, `reason` the request moved on (`http_503`,
-  `unreachable`, `circuit_open`, ...) and `outcome` (`served`, `failed`, `denied`,
+  `unreachable`, `circuit_open`, `unsupported`, ...) and `outcome` (`served`, `failed`, `denied`,
   `unsupported`, `circuit_open`)
 - `gateway_antigravity_quota_responses_total`
 
