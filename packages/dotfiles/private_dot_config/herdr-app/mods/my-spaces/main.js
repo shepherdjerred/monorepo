@@ -27,7 +27,15 @@ import {
   checking,
 } from "herdr";
 import { readdir } from "fs/promises";
-import { allAtLimit, matchesInitiatorTab } from "./initiator.js";
+import {
+  allAtLimit,
+  leastBusy,
+  loadLine,
+  machineIconPath,
+  machineLoads,
+  machineTitle,
+  matchesInitiatorTab,
+} from "./initiator.js";
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -60,17 +68,6 @@ const folderBase = (folder) => {
   return parts[parts.length - 1] ?? "";
 };
 
-// Display names only. hc machine names and addresses stay as they are.
-const MACHINE_TITLES = {
-  "jerreds-macbook-pro": "MacBook",
-  macbook: "MacBook",
-  "jerred-desktop": "Windows",
-  desktop: "Windows",
-  "mac-mini": "Karpathy",
-  karpathy: "Karpathy",
-  jobs: "Jobs",
-  "jerreds-mac-mini": "Jobs",
-};
 const MACHINE_ORDER = {
   MacBook: 1,
   Karpathy: 2,
@@ -78,50 +75,7 @@ const MACHINE_ORDER = {
   Jobs: 4,
 };
 
-function hostKey(value) {
-  if (value == null) return "";
-  return String(value)
-    .trim()
-    .toLowerCase()
-    .replace(/\.local$/, "");
-}
-
-function machineTitle(name, info, localHost, platform) {
-  const keys = name == null ? [localHost] : [name, info?.host, info?.target];
-  for (const key of keys) {
-    const title = MACHINE_TITLES[hostKey(key)];
-    if (title) return title;
-  }
-  if (name == null && platform === "windows") return "Windows";
-  return name ?? "This computer";
-}
-
-// Same glyphs as the agents list. An unlisted machine keeps the generic server.
-const DEVICE_ICONS = {
-  karpathy: "mac-mini-top",
-  "mac-mini": "mac-mini-top",
-  jobs: "mac-mini-top",
-  "jerreds-mac-mini": "mac-mini-top",
-  desktop: "windows",
-  "jerred-desktop": "windows",
-  "jerreds-macbook-pro": "laptop",
-};
-
-function machineIcon(name, info, platform) {
-  if (name == null) return platform === "windows" ? "windows" : "laptop";
-  for (const key of [name, info?.target, info?.host]) {
-    const icon = DEVICE_ICONS[hostKey(key)];
-    if (icon) return icon;
-  }
-  return null;
-}
-
-function machineIconPath(name, info, platform) {
-  const icon = machineIcon(name, info, platform);
-  return icon
-    ? `mods/my-agents/${icon}.svg`
-    : `mods/workspace-chrome/${name ? "server" : "monitor"}.svg`;
-}
+const UI = { div, h_flex };
 
 // A named space keeps its name. Otherwise a generated tab title, never the
 // branch, the checkout folder, or a positional name like "1".
@@ -147,6 +101,7 @@ const STEP_LABEL = {
   worktree: "Creating checkout",
   space: "Opening",
   message: "Starting the agent",
+  remove: "Removing",
 };
 const JOB_ID_PATTERN = /^[\w-]{1,80}$/;
 const activeDir = () => `${home()}/.local/state/herdr-worktree/active`;
@@ -272,6 +227,8 @@ export default class Spaces extends View {
     this.over = null;
     this.machines = [];
     this.hostName = null;
+    this.workers = [];
+    this.workersAt = 0;
     this.jobs = [];
     this.retrying = new Map();
     this.confirmDismiss = null;
@@ -384,7 +341,7 @@ export default class Spaces extends View {
         } catch {}
       }
       try {
-        await this.loadJobs();
+        await Promise.all([this.loadJobs(), this.readLoad()]);
       } catch {}
       if (this.caffeinateHere(null)) {
         try {
@@ -393,6 +350,16 @@ export default class Spaces extends View {
       }
       cx.notify();
     });
+  }
+
+  // The reporters sample every 20 seconds. A failed read keeps the last one,
+  // which stops counting once it is two minutes old.
+  async readLoad() {
+    if (Date.now() - this.workersAt < 20_000) return;
+    const r = await exec("toolkit", ["agent", "queue", "--json"]);
+    if (r.code !== 0) return;
+    this.workers = JSON.parse(r.stdout).workers ?? [];
+    this.workersAt = Date.now();
   }
 
   // Runs the dialog started, on this computer, until the worker deletes them
@@ -454,6 +421,8 @@ export default class Spaces extends View {
 
   retryJob(job, cx) {
     if (!job?.request || !JOB_ID_PATTERN.test(job.id)) return;
+    // The files may have changed since: the dialog checks them again first.
+    if (job.step === "remove") return this.editFailedJob(job);
     if (this.retrying.has(job.id)) return;
     this.retrying.set(job.id, job.failedAt ?? "");
     cx.notify();
@@ -499,6 +468,22 @@ export default class Spaces extends View {
 
   editFailedJob(job) {
     if (!job?.request || !JOB_ID_PATTERN.test(job.id)) return;
+    if (job.step === "remove") {
+      openOverlay({
+        mod: "my-worktree",
+        kind: "dialog",
+        width: 440,
+        height: 260,
+        props: {
+          action: "remove",
+          folder: job.request.repoTop,
+          machine: job.request.machine,
+          name: job.title,
+          retryId: job.id,
+        },
+      });
+      return;
+    }
     openOverlay({
       mod: "my-worktree",
       kind: "dialog",
@@ -915,6 +900,7 @@ export default class Spaces extends View {
     const argvOf = new Map(
       hiding ? allTerms.map((k) => [k.address, k.argv ?? []]) : [],
     );
+    const chats = { argvOf, pools: shared("agents.agyPools") };
     const termByAddr = new Map(
       filteringInitiator ? allTerms.map((k) => [k.address, k]) : [],
     );
@@ -923,7 +909,7 @@ export default class Spaces extends View {
       .filter(
         (r) =>
           this.shown.has(r.w.id) &&
-          !(hiding && !r.w.active && allAtLimit(r.w, ps, argvOf, limits)) &&
+          !(hiding && !r.w.active && allAtLimit(r.w, ps, chats, limits)) &&
           matchesInitiatorTab(r.w, ps, termByAddr, initiatorTab),
       );
     const mains = new Set(
@@ -1017,11 +1003,12 @@ export default class Spaces extends View {
             ),
         );
     }
-    const label =
+    const name =
       job.title ||
       firstLine(job.request?.message) ||
       job.branch ||
       "New worktree";
+    const label = job.step === "remove" ? `Not removed: ${name}` : name;
     const stepText = STEP_LABEL[job.step] ?? job.step ?? "worktree";
     const promptPreview = job.request?.message
       ? `Prompt: ${job.request.message.slice(0, 240)}`
@@ -1029,7 +1016,9 @@ export default class Spaces extends View {
     const tip = [
       `Failed (${stepText}): ${job.error || "Unknown error"}`,
       promptPreview,
-      "Click to edit & retry",
+      job.step === "remove"
+        ? "Click to check it and try again"
+        : "Click to edit & retry",
     ]
       .filter(Boolean)
       .join("\n");
@@ -1105,7 +1094,7 @@ export default class Spaces extends View {
                   .text_size(10.5)
                   .font_semibold()
                   .text_color(t.accent_foreground)
-                  .tooltip("Click again to delete saved prompt")
+                  .tooltip("Click again to forget this")
                   .child("Dismiss?"),
               )
               .when(this.confirmDismiss !== job.id, (el) =>
@@ -1138,13 +1127,9 @@ export default class Spaces extends View {
     const rows = this.ordered();
     const draw = (r) => (collapsed ? this.compact(r, t) : this.row(r, t));
     const platform = window()?.platform;
+    const infoOf = (name) => this.machines.find((m) => m.name === name);
     const titleOf = (name) =>
-      machineTitle(
-        name,
-        this.machines.find((m) => m.name === name),
-        this.hostName,
-        platform,
-      );
+      machineTitle(name, infoOf(name), this.hostName, platform);
     const rankOf = (name) => MACHINE_ORDER[titleOf(name)] ?? 99;
     const remote = [
       ...new Set([
@@ -1177,10 +1162,16 @@ export default class Spaces extends View {
       return loading(null) && !rows.length ? [loadingRow(null), ...jobs] : jobs;
     }
     const machineNames = [null, ...remote];
+    const loads = machineLoads(this.workers, this.workersAt, Date.now());
+    const isUp = (m) => !m || infoOf(m)?.state === "connected";
+    const best = leastBusy(
+      machineNames.filter((m) => isUp(m)).map((m) => titleOf(m)),
+      loads,
+    );
     return machineNames.flatMap((m) => {
       const mine = rows.filter((r) => (r.w.machine ?? null) === m);
-      const machine = this.machines.find((k) => k.name === m);
-      const connected = !m || machine?.state === "connected";
+      const machine = infoOf(m);
+      const connected = isUp(m);
       const folded = this.folded.has(m);
       const head = h_flex()
         .id(`machine-${m ?? "local"}`)
@@ -1209,14 +1200,7 @@ export default class Spaces extends View {
         )
         .when(!collapsed, (el) =>
           el
-            .child(
-              div()
-                .flex_1()
-                .truncate()
-                .child(
-                  machineTitle(m, machine, this.hostName, window().platform),
-                ),
-            )
+            .child(div().flex_1().truncate().child(titleOf(m)))
             .when(!connected, (el) =>
               el.child(
                 div()
@@ -1307,8 +1291,18 @@ export default class Spaces extends View {
         .on_click(() => run("space.new", m ? { machine: m } : {}))
         .child(svg("mods/workspace-chrome/plus.svg").size(12))
         .when(!collapsed, (el) => el.child("New space there"));
+      const title = titleOf(m);
       return [
         head,
+        ...(connected && !collapsed
+          ? [
+              loadLine(UI, t, {
+                id: m ?? "local",
+                load: loads[title],
+                best: title === best,
+              }),
+            ]
+          : []),
         ...(folded
           ? []
           : mine.length

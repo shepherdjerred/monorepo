@@ -1134,6 +1134,7 @@
     "packages/dotfiles": {
       "name": "@shepherdjerred/dotfiles-scripts",
       "devDependencies": {
+        "@shepherdjerred/agents": "workspace:*",
         "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
         "@types/bun": "1.4.5",

@@ -39,13 +39,17 @@ import {
   ICON,
   PROVIDER,
   agentArgs,
+  agentUsage,
   capabilities,
   defaultLabel,
   hasOtherModes,
   parseAgyModels,
   parseCodexModels,
   parseGrokModels,
+  suggestAgent,
+  suggestedTag,
   togglePlan,
+  usageCells,
 } from "./agents.js";
 
 // The detached worktree worker can switch modes before the first prompt.
@@ -152,52 +156,13 @@ const NO_CHOICE = { mode: null, model: null, effort: null };
 // Bump the version to forget everyone's picks when the managed defaults change.
 const choiceKey = (provider) => `choice:v2:${provider}`;
 
-// Agents to start, as `brim --json` ranks them: least used first, then other windows;
-// unavailable ones (no usable quota data) last, with Brim's reason, and still startable.
-// One starts the way `brim --provider` does (its agent-bin wrapper, on the
-// space's machine); Shell starts none. Windows ranks installed agents using
-// shared Brim readings, then starts one through its PowerShell profile wrapper.
+// An agent starts through its agent-bin wrapper on the space's machine, or its
+// PowerShell profile wrapper on Windows; Shell starts none.
 const SHELL = {
   provider: null,
   displayName: "Shell",
-  accountLabel: null,
-  planName: null,
 };
-const pct = (n) => `${Math.round(n * 10) / 10}%`;
-const usedOf = (e) => e.budgetUsed ?? e.fallbackWindow?.[1] ?? null;
-// brim's picker columns: budget, 5-hour window, pace, time to reset.
-function stats(e) {
-  if (Array.isArray(e.pools) && e.pools.length > 1) {
-    return e.pools
-      .map((p) => {
-        if (!p.available)
-          return `${p.name} ${p.fiveHourUsed != null && p.fiveHourUsed >= 90 ? "5h full" : "limit"}`;
-        const bits = [];
-        if (p.budgetUsed != null) bits.push(pct(p.budgetUsed));
-        if (p.fiveHourUsed != null) bits.push(`5h ${pct(p.fiveHourUsed)}`);
-        return `${p.name} ${bits.join(" · ")}`;
-      })
-      .join(" | ");
-  }
-  const parts = [];
-  if (e.budgetUsed != null && e.budgetKind)
-    parts.push(`${e.budgetKind} ${pct(e.budgetUsed)}`);
-  else if (e.fallbackWindow)
-    parts.push(`${e.fallbackWindow[0]} ${pct(e.fallbackWindow[1])}`);
-  parts.push(`5h ${e.fiveHourUsed == null ? "n/a" : pct(e.fiveHourUsed)}`);
-  if (e.pace) parts.push(e.pace);
-  if (e.budgetResetsIn) parts.push(e.budgetResetsIn);
-  return parts.join(" · ");
-}
-// brim's bar colors: under 10% left is critical, under 30% low.
-function pressure(e, t) {
-  const used = usedOf(e);
-  return used == null || used <= 70
-    ? t.done
-    : used <= 90
-      ? t.working
-      : t.blocked;
-}
+
 function providerIcon(e, t, faded) {
   const color = faded ? t.dim : t.muted;
   if (!e.provider)
@@ -556,8 +521,6 @@ export default class Worktree extends View {
         installed.push({
           provider,
           displayName: a.name,
-          accountLabel: null,
-          planName: null,
           unranked: true,
         });
       }
@@ -595,7 +558,7 @@ export default class Worktree extends View {
     return (
       spaces().find((s) => s.id === p.space) ??
       (p.folder
-        ? { folder: p.folder, machine: p.machine ?? null, name: "" }
+        ? { folder: p.folder, machine: p.machine ?? null, name: p.name ?? "" }
         : undefined)
     );
   }
@@ -891,6 +854,11 @@ export default class Worktree extends View {
       sendMessage,
       ...(this.retryId ? { retryId: this.retryId } : {}),
     };
+    return this.startWorker(request, localPngs);
+  }
+
+  // Starts the detached worker on a request; "" once it runs.
+  async startWorker(request, localPngs = new Set()) {
     // The dialog closes now and its tasks with it; a process it started keeps
     // running. Results: ~/.local/state/herdr-worktree/events.jsonl, the unified
     // log (macOS), and a notification when it fails.
@@ -1079,14 +1047,19 @@ export default class Worktree extends View {
     if (changed)
       return "It changed since this opened. Enter again removes it anyway.";
     // Terminals first: a shell sitting in the folder keeps it busy on Windows.
-    run("space.close", { id: s.id, confirmed: true });
-    const force = this.dirty || mods.length > 0;
-    const r = await git(
-      this.repo.main,
-      ["worktree", "remove", ...(force ? ["--force"] : []), this.repo.top],
-      this.on,
-    );
-    return r.ok ? "" : r.err || "git worktree remove failed.";
+    // Deleting the folder can take minutes, so the worker does it; the sidebar
+    // shows its progress, and its error if git refuses.
+    if (s.id) run("space.close", { id: s.id, confirmed: true });
+    return this.startWorker({
+      action: "remove",
+      machine: this.on ?? null,
+      repo: this.repo.name,
+      repoMain: this.repo.main,
+      repoTop: this.repo.top,
+      title: s.name || this.repo.top.split("/").pop(),
+      force: this.dirty || mods.length > 0,
+      ...(this.retryId ? { retryId: this.retryId } : {}),
+    });
   }
 
   key(e, cx) {
@@ -1293,6 +1266,9 @@ export default class Worktree extends View {
   renderAgents(t) {
     const a = this.agents;
     if (!a) return div().text_color(t.dim).child("Finding agents…");
+    const now = Date.now();
+    const cards = shared("gateway.quotas");
+    const suggested = suggestAgent(a.choices, cards, now);
     const heading = (text) =>
       div()
         .flex_none()
@@ -1307,7 +1283,7 @@ export default class Worktree extends View {
     const row = (e, i) => {
       const on = i === this.pick;
       const off = e.available === false;
-      const used = off ? null : usedOf(e);
+      const usage = off ? null : agentUsage(e.provider, cards, now);
       return h_flex()
         .id(`agent-${e.provider ?? "shell"}`)
         .flex_none()
@@ -1340,50 +1316,11 @@ export default class Worktree extends View {
                 .when(on, (el) => el.font_semibold())
                 .child(e.displayName),
             )
-            .when(Boolean(e.planName ?? e.accountLabel), (el) =>
-              el.child(
-                div()
-                  .id(`plan-${e.provider}`)
-                  .min_w(0)
-                  .truncate()
-                  .text_size(11)
-                  .text_color(t.dim)
-                  // The plan as the provider reports it; the account (Grok's email) on hover.
-                  .when(Boolean(e.planName && e.accountLabel), (el) =>
-                    el.tooltip(e.accountLabel),
-                  )
-                  .child(e.planName ?? e.accountLabel),
-              ),
+            .when(suggested?.provider === e.provider, (el) =>
+              el.child(suggestedTag(UI, t, suggested)),
             ),
         )
-        .when(used != null, (el) =>
-          el.child(
-            div()
-              .flex_none()
-              .w(48)
-              .h(4)
-              .rounded(2)
-              .bg(t.border)
-              .child(
-                div()
-                  .h_full()
-                  .rounded(2)
-                  .bg(pressure(e, t))
-                  .w(Math.max(2, Math.round((Math.min(100, used) / 100) * 48))),
-              ),
-          ),
-        )
-        .when(Boolean(e.provider) && !off && !e.unranked, (el) =>
-          el.child(
-            div()
-              .flex_none()
-              .w(230)
-              .truncate()
-              .text_size(11)
-              .text_color(on ? t.muted : t.dim)
-              .child(stats(e)),
-          ),
-        )
+        .when(Boolean(usage), (el) => el.child(usageCells(UI, t, usage, on)))
         .when(off, (el) =>
           el.child(
             div()

@@ -1,16 +1,21 @@
 import path from "node:path";
 import { expect, test } from "vitest";
 import { z } from "zod";
+import { rankProviders } from "@shepherdjerred/agents/domain/dispatch/provider-ranking.ts";
+import { mapUpstreamQuotaSnapshots } from "@shepherdjerred/agents/infrastructure/dispatch/llm-gateway-quotas.ts";
+import { quotaCards } from "../private_dot_config/herdr-app/mods/my-agents/quota.js";
 import {
   AGENTS,
   DEFAULTS,
   agentArgs,
+  agentUsage,
   capabilities,
   defaultLabel,
   hasOtherModes,
   parseAgyModels,
   parseCodexModels,
   parseGrokModels,
+  suggestAgent,
   togglePlan,
 } from "../private_dot_config/herdr-app/mods/my-worktree/agents.js";
 
@@ -278,4 +283,134 @@ test("agy and grok catalogs parse from their own output", () => {
       "You are logged in.\n\nDefault model: grok-4.7\n\nAvailable models:\n  * grok-4.7 (default)\n  - grok-4.6\n",
     ).map((m) => m.id),
   ).toEqual(["grok-4.7", "grok-4.6"]);
+});
+
+const NOW = Date.parse("2026-12-25T20:00:00Z");
+const hoursAhead = (hours: number) =>
+  new Date(NOW + hours * 3_600_000).toISOString();
+
+type QuotaWindow = readonly [id: string, used: number, resetsIn: number | null];
+
+function snapshot(provider: string, windows: readonly QuotaWindow[]) {
+  return {
+    provider,
+    windows: windows.map(([id, used, resetsIn]) => ({
+      window_id: id,
+      window_kind: id.endsWith("5h") ? "5h" : "weekly",
+      used_percent: used,
+      resets_at: resetsIn === null ? null : hoursAhead(resetsIn),
+    })),
+  };
+}
+
+const ALL = ["claude-code", "codex", "antigravity", "grok", "muse"].map(
+  (provider) => ({ provider }),
+);
+
+const QUOTA_CASES = [
+  [
+    snapshot("anthropic", [["7d", 86, 124]]),
+    snapshot("google", [
+      ["antigravity-gemini-5h", 1, 4],
+      ["antigravity-gemini-weekly", 2, 48],
+    ]),
+    snapshot("openai", [["weekly", 100, 27]]),
+    snapshot("xai", [["weekly", 0, 150]]),
+    snapshot("meta", [["weekly", 99, 52]]),
+  ],
+  // Codex would lose on what is left alone; its reset in an hour decides.
+  [
+    snapshot("anthropic", [["7d", 5, 160]]),
+    snapshot("google", [["antigravity-gemini-weekly", 40, 100]]),
+    snapshot("openai", [["weekly", 35, 1]]),
+    snapshot("xai", [["weekly", 20, 12]]),
+    snapshot("meta", [["weekly", 10, 23]]),
+  ],
+  // Scarce with a far reset, and a full 5-hour window.
+  [
+    snapshot("anthropic", [["7d", 70, 100]]),
+    snapshot("google", [
+      ["antigravity-gemini-5h", 92, 2],
+      ["antigravity-gemini-weekly", 5, 100],
+    ]),
+    snapshot("openai", [["weekly", 78, 90]]),
+    snapshot("xai", [["weekly", 65, 100]]),
+    snapshot("meta", [["weekly", 70, 30]]),
+  ],
+];
+
+test("the suggested agent is auto-dispatch's pick for a standard task", () => {
+  const picks = QUOTA_CASES.map((rows) => {
+    const ranked = rankProviders(
+      mapUpstreamQuotaSnapshots(rows),
+      {},
+      "auto",
+      new Date(NOW),
+    ).ranked;
+    const cards = quotaCards(rows);
+    for (const { provider, score } of ranked)
+      expect(agentUsage(provider, cards, NOW)?.score, provider).toBeCloseTo(
+        score,
+        6,
+      );
+    const pick = suggestAgent(ALL, cards, NOW)?.provider;
+    expect(pick).toBe(ranked[0]?.provider);
+    return pick;
+  });
+  expect(picks).toEqual(["antigravity", "codex", "claude-code"]);
+});
+
+test("the suggestion skips agents that are missing, used up, or out of date", () => {
+  const cards = quotaCards([
+    snapshot("google", [["antigravity-gemini-weekly", 0, -1]]),
+    snapshot("openai", [["weekly", 100, 27]]),
+    snapshot("xai", [["weekly", 30, 90]]),
+    snapshot("meta", [["weekly", 80, 90]]),
+  ]);
+  expect(suggestAgent(ALL, cards, NOW)).toEqual({
+    provider: "grok",
+    reason: "30% of week used",
+  });
+  const noGrok = ALL.filter((c) => c.provider !== "grok");
+  expect(suggestAgent(noGrok, cards, NOW)?.provider).toBe("muse");
+  const unavailable = [
+    { provider: "grok", available: false },
+    { provider: "codex" },
+    { provider: "antigravity" },
+    { provider: "claude-code" },
+    { provider: null },
+  ];
+  expect(suggestAgent(unavailable, cards, NOW)).toBeNull();
+  expect(suggestAgent(ALL, undefined, NOW)).toBeNull();
+});
+
+test("an agent's usage shows its own windows and marks outdated ones", () => {
+  const cards = quotaCards([
+    snapshot("anthropic", [["7d", 86, 124]]),
+    snapshot("google", [
+      ["antigravity-3p-weekly", 100, 100],
+      ["antigravity-gemini-5h", 12, 4],
+      ["antigravity-gemini-weekly", 3, 48],
+    ]),
+    snapshot("meta", [
+      ["5h", 68, -30],
+      ["weekly", 99, 52],
+    ]),
+  ]);
+  expect(agentUsage("claude-code", cards, NOW)).toMatchObject({
+    text: "week 86% · resets 5d",
+    used: 86,
+    outdated: false,
+  });
+  expect(agentUsage("antigravity", cards, NOW)).toMatchObject({
+    text: "week 3% · 5h 12% · resets 2d",
+    used: 12,
+  });
+  expect(agentUsage("muse", cards, NOW)).toMatchObject({
+    text: "week 99% · 5h out of date",
+    used: 99,
+    outdated: true,
+    score: null,
+  });
+  expect(agentUsage("codex", cards, NOW)).toBeNull();
 });

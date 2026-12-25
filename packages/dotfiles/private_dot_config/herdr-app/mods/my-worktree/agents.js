@@ -342,3 +342,159 @@ export function choiceChip(ui, view, t, kind, provider) {
         .child(`${label} \u25be`),
     );
 }
+
+// Usage of each agent's plan, from the "gateway.quotas" cards my-agents polls.
+// Antigravity starts on Gemini, so its row shows the Gemini pool.
+const CARD = { antigravity: "antigravity-gemini" };
+
+// Auto-dispatch's weights and reset urgency for a standard task, kept equal by a
+// test: packages/agents/src/domain/dispatch/provider-ranking.ts
+const WEIGHT = {
+  codex: 1.35,
+  antigravity: 1.15,
+  "claude-code": 1,
+  grok: 0.75,
+  muse: 0.7,
+};
+
+function resetUrgency(remaining, resetsAt, now) {
+  const hours = (Date.parse(resetsAt ?? "") - now) / 3_600_000;
+  if (!(hours > 0)) return 1;
+  const left = remaining / 100;
+  if (hours <= 2) return 1 + 0.5 * left * (0.6 + 0.4 * (1 - hours / 2));
+  if (hours <= 24) return 1 + 0.5 * left * 0.6 * (1 - (hours - 2) / 22);
+  if (hours > 72 && left < 0.35) return 1 - 0.15 * (1 - left / 0.35);
+  return 1;
+}
+
+function timeLeft(resetsAt, now) {
+  const minutes = Math.ceil((Date.parse(resetsAt) - now) / 60_000);
+  if (minutes < 60) return `${minutes}m`;
+  const hours = Math.round(minutes / 60);
+  return hours < 48 ? `${hours}h` : `${Math.round(hours / 24)}d`;
+}
+
+/**
+ * What an agent's row says about its plan, or null when nothing is known:
+ * `used` is the fullest window that is still current, `outdated` marks a
+ * window that has reset since it was read, `score` ranks usable agents (null
+ * for one that is used up or outdated).
+ */
+export function agentUsage(provider, cards, now) {
+  const id = CARD[provider] ?? provider;
+  const card = (Array.isArray(cards) ? cards : []).find(
+    (c) => c?.provider === id,
+  );
+  if (!card) return null;
+  const past = (at) => at != null && Date.parse(at) <= now;
+  const period = card.budgetKind === "monthly" ? "month" : "week";
+  const shown = [
+    { name: period, used: card.budgetUsed, resetsAt: card.budgetResetsIn },
+    { name: "5h", used: card.fiveHourUsed, resetsAt: card.fiveHourResetsAt },
+  ].filter((w) => w.used != null);
+  if (shown.length === 0) return null;
+  const outdated = shown.some((w) => past(w.resetsAt));
+  const current = shown.filter((w) => !past(w.resetsAt));
+  const parts = shown.map((w) =>
+    past(w.resetsAt)
+      ? `${w.name} out of date`
+      : `${w.name} ${Math.round(w.used)}%`,
+  );
+  const reset = current.find((w) => w.resetsAt != null);
+  if (reset && !outdated) parts.push(`resets ${timeLeft(reset.resetsAt, now)}`);
+
+  // Every window counts for the score, as it does for auto-dispatch.
+  const measured = (card.windows ?? []).filter((w) => w.used != null);
+  const most = Math.max(0, ...measured.map((w) => w.used));
+  const binding = measured
+    .filter((w) => w.resetsAt != null)
+    .reduce((top, w) => (top && top.used >= w.used ? top : w), null);
+  const remaining = 100 - Math.min(100, most);
+  const spent = remaining <= 0 || (card.fiveHourUsed ?? 0) >= 90;
+  return {
+    used: current.length ? Math.max(...current.map((w) => w.used)) : null,
+    text: parts.join(" \u00b7 "),
+    outdated,
+    reason: `${Math.round(shown[0].used)}% of ${shown[0].name} used`,
+    remaining,
+    score:
+      spent || outdated || measured.length === 0
+        ? null
+        : remaining *
+          (WEIGHT[provider] ?? 0) *
+          resetUrgency(remaining, binding?.resetsAt, now),
+  };
+}
+
+/** The best agent to start now, as `{ provider, reason }`, or null. */
+export function suggestAgent(choices, cards, now) {
+  const ranked = choices
+    .filter((c) => c.provider && c.available !== false)
+    .map((c) => ({
+      provider: c.provider,
+      usage: agentUsage(c.provider, cards, now),
+    }))
+    .filter((c) => c.usage?.score > 0)
+    .sort(
+      (a, b) =>
+        b.usage.score - a.usage.score ||
+        b.usage.remaining - a.usage.remaining ||
+        a.provider.localeCompare(b.provider),
+    );
+  const best = ranked[0];
+  return best ? { provider: best.provider, reason: best.usage.reason } : null;
+}
+
+/** The tag on the suggested agent's row. It never changes the selection. */
+export function suggestedTag(ui, t, suggestion) {
+  return ui
+    .div()
+    .min_w(0)
+    .truncate()
+    .px(6)
+    .py(1)
+    .rounded(5)
+    .border(1)
+    .border_color(t.accent)
+    .text_size(11)
+    .text_color(t.accent)
+    .child(`Suggested \u00b7 ${suggestion.reason}`);
+}
+
+/** The usage bar and figures at the end of an agent's row. */
+export function usageCells(ui, t, usage, on) {
+  const { used, text } = usage;
+  const color = used > 90 ? t.blocked : used > 70 ? t.working : t.done;
+  const bar = ui
+    .div()
+    .flex_none()
+    .w(48)
+    .h(4)
+    .rounded(2)
+    .bg(t.border)
+    .when(used != null, (el) =>
+      el.child(
+        ui
+          .div()
+          .h_full()
+          .rounded(2)
+          .bg(color)
+          .w(Math.max(2, Math.round((Math.min(100, used) / 100) * 48))),
+      ),
+    );
+  return ui
+    .h_flex()
+    .flex_none()
+    .gap(10)
+    .items_center()
+    .child(bar)
+    .child(
+      ui
+        .div()
+        .w(155)
+        .truncate()
+        .text_size(11)
+        .text_color(on ? t.muted : t.dim)
+        .child(text),
+    );
+}

@@ -151,6 +151,7 @@ export function quotaCards(snapshots, names = {}) {
         budgetKind: weekly ? durationOf(weekly) : null,
         budgetResetsIn: weekly?.resets_at ?? null,
         fiveHourUsed: five ? usedPercent(five) : null,
+        fiveHourResetsAt: five?.resets_at ?? null,
         windows: group.windows.map((w) => ({
           id: w.window_id,
           kind: w.window_kind,
@@ -230,13 +231,44 @@ export function syncQuotaFilter({ prev, next, hidden, autoHidden, isKnown }) {
   return { hidden: [...nextHidden], autoHidden: [...nextAuto] };
 }
 
-export function isProviderLimited(provider, lim) {
+/**
+ * The Antigravity quota pool a model spends: Google's own models or the
+ * third-party ones. No model is the default, Gemini; an unfamiliar one is null.
+ */
+export function agyPoolOf(model) {
+  if (typeof model !== "string" || model.trim() === "")
+    return "antigravity-gemini";
+  if (/claude|gpt/i.test(model)) return "antigravity-3p";
+  return /gemini/i.test(model) ? "antigravity-gemini" : null;
+}
+
+const MODEL_FLAG = /^(?:--model|-m)$/;
+const MODEL_IN_COMMAND = /\s(?:--model|-m)[= ](?:"([^"]+)"|'([^']+)'|(\S+))/;
+
+/** The model a terminal was started with, also inside a `sh -c "..."` command. */
+export function launchModel(argv) {
+  for (const [i, arg] of (argv ?? []).entries()) {
+    if (MODEL_FLAG.test(arg)) return argv[i + 1] ?? null;
+    if (arg.startsWith("--model=")) return arg.slice("--model=".length);
+    const found = MODEL_IN_COMMAND.exec(arg);
+    if (found) return found.slice(1).find(Boolean) ?? null;
+  }
+  return null;
+}
+
+/**
+ * Whether a chat's quota is limited. An Antigravity chat goes by its pool;
+ * without a known one, both must be limited.
+ * @param {string | null | undefined} provider
+ * @param {Record<string, object | undefined> | null | undefined} lim
+ * @param {string | null} [pool]
+ */
+export function isProviderLimited(provider, lim, pool) {
   if (!provider || !lim) return false;
   if (lim[provider]) return true;
-  return (
-    provider === "antigravity" &&
-    Boolean(lim["antigravity-gemini"] && lim["antigravity-3p"])
-  );
+  if (provider !== "antigravity") return false;
+  if (pool) return Boolean(lim[pool]);
+  return Boolean(lim["antigravity-gemini"] && lim["antigravity-3p"]);
 }
 
 export function mergeGrokUsage(snapshots, usage) {
