@@ -1,0 +1,23 @@
+# Braxton's Diamond Exchange. It buys below and sells above the 50 crystals a
+# diamond is meant to be worth, so player shops can trade in between. It takes
+# only plain diamonds and ancient debris, which have to be mined; no farm makes
+# them. The daily limit caps how many crystals mining can add.
+# See reynolds-supplies.yml for the entry format.
+id: diamond-exchange
+name: Diamond Exchange
+greeting: >-
+  Braxton sets out his scales. "I buy at twenty-five and sell at seventy-five.
+  Another miner may well give you a better price."
+currency: CRYSTALS
+availability: always
+entries:
+  - item: diamond
+    quantity: 1
+    buy: 75
+    sell: 25
+    dailyLimit: 16
+  - item: ancient_debris
+    quantity: 1
+    buy: null
+    sell: 40
+    dailyLimit: 8

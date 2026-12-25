@@ -327,8 +327,8 @@ final class CatalogValidationTest {
   }
 
   @Test
-  void catalogsCannotOfferDiamondsOrTheirDirectSources() {
-    var sources = List.of("diamond", "diamond_block", "diamond_ore", "deepslate_diamond_ore");
+  void catalogsOfferPlainDiamondsButNotTheirDirectSources() {
+    var sources = List.of("diamond_block", "diamond_ore", "deepslate_diamond_ore");
     var offers =
         sources.stream().map(item -> entry(item, 1, 100L, null)).toArray(CatalogEntry[]::new);
     var catalog = file("smith", offers);
@@ -343,6 +343,9 @@ final class CatalogValidationTest {
             sources.stream()
                 .map(item -> new CatalogProblem.PlayerTradeOnly("smith", item))
                 .toList());
+    var exchange = file("exchange", entry("diamond", 1, 75L, 25L));
+    assertThat(CatalogValidator.standard("diamond"::equals).validate(List.of(exchange)).isOk())
+        .isTrue();
   }
 
   @Test

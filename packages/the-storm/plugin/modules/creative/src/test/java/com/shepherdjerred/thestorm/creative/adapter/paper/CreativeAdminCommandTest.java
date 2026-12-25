@@ -130,6 +130,24 @@ final class CreativeAdminCommandTest {
     assertThat(build.getType()).isEqualTo(Material.OAK_PLANKS);
   }
 
+  @Test
+  void consoleReservesAnUnclaimedPlotForStaffUnderAName() {
+    assertThat(console("creative admin reserve 2;2")).isTrue();
+    assertThat(consoleLines()).anyMatch(line -> line.contains("Use a plot id and a name"));
+    assertThat(console("creative admin reserve 2;2 Skymart")).isTrue();
+    settle();
+    assertThat(consoleLines()).anyMatch(line -> line.contains("Reserved 2;2"));
+    var held = CreativeClaimCommandsPlugin.claims().view(OTHER);
+    assertThat(held.staffHeld()).isTrue();
+    assertThat(held.name()).isEqualTo("Skymart");
+    assertThat(held.countsTowardCap()).isFalse();
+
+    assertThat(console("creative admin reserve 2;2 Another")).isTrue();
+    settle();
+    assertThat(consoleLines()).anyMatch(line -> line.contains("already claimed"));
+    assertThat(CreativeClaimCommandsPlugin.claims().view(OTHER).name()).isEqualTo("Skymart");
+  }
+
   private boolean console(String command) {
     return server.dispatchCommand(server.getConsoleSender(), command);
   }

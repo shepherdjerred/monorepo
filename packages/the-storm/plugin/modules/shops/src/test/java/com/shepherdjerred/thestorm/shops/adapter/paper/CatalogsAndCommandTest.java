@@ -45,6 +45,7 @@ final class CatalogsAndCommandTest extends ShopsFixture {
             "baker",
             "blacksmith",
             "braxtons-exchange",
+            "diamond-exchange",
             "florist",
             "harvest-moon",
             "heartstorm",
@@ -72,9 +73,19 @@ final class CatalogsAndCommandTest extends ShopsFixture {
   }
 
   @Test
-  void diamondsArePlayerTradedAndTheCombinedDailyNpcPayoutIsBounded() {
+  void onlyTheExchangeTradesDiamondsAndTheCombinedDailyNpcPayoutIsBounded() {
     var catalogs = CatalogDirectory.load(SHIPPED, ShopsPaper::isItem);
-    assertThat(catalogs).allSatisfy(catalog -> assertThat(catalog.entry("diamond")).isEmpty());
+    assertThat(catalogs)
+        .filteredOn(catalog -> catalog.entry("diamond").isPresent())
+        .extracting(Catalog::id)
+        .containsExactly("diamond-exchange");
+    // Player shops aim for about 50 crystals, midway between the exchange's two prices.
+    assertThat(shippedCatalog("diamond-exchange").entry("diamond"))
+        .hasValueSatisfying(entry -> {
+          assertThat(entry.sell()).hasValue(25L);
+          assertThat(entry.buy()).hasValue(75L);
+          assertThat(entry.dailyLimit()).hasValue(16);
+        });
     var dailyPayout =
         catalogs.stream()
             .flatMap(catalog -> catalog.entries().stream())
@@ -86,7 +97,7 @@ final class CatalogsAndCommandTest extends ShopsFixture {
             })
             .sum();
 
-    assertThat(dailyPayout).isEqualTo(238L);
+    assertThat(dailyPayout).isEqualTo(1358L);
   }
 
   @Test

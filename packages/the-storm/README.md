@@ -780,7 +780,8 @@ stateless; startup fails if a module is omitted. This includes `creative` (the r
 with generator `TheStorm:creative`, and whose CoreProtect block and WorldEdit
 history must stay on; players enter with `/creative` and leave with
 `/creative leave`, swapping a stored survival body for an empty creative one;
-`/creative claim`, `name`, `trust`, and `download` are the plot commands, and
+`/creative claim`, `name`, `trust`, and `download` are the plot commands,
+`/creative admin reserve <plot> <name>` holds an unclaimed plot for staff, and
 `/plot` stays the survival shop rental),
 and `rwf` and `rwfbots` (the rwf map world
 is provisioned on live). RWF

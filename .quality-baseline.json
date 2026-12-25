@@ -299,7 +299,7 @@
     "packages/the-storm/plugin/modules/arena/src/test/java/com/shepherdjerred/thestorm/arena/ArenaSafetyTest.java": 740,
     "packages/the-storm/plugin/modules/arena/src/test/java/com/shepherdjerred/thestorm/arena/domain/game/ArenaGameTest.java": 850,
     "packages/the-storm/plugin/modules/chat/src/main/java/com/shepherdjerred/thestorm/chat/app/ChatService.java": 671,
-    "packages/the-storm/plugin/modules/creative/src/main/java/com/shepherdjerred/thestorm/creative/adapter/paper/CreativePlots.java": 1177,
+    "packages/the-storm/plugin/modules/creative/src/main/java/com/shepherdjerred/thestorm/creative/adapter/paper/CreativePlots.java": 1162,
     "packages/the-storm/plugin/modules/creative/src/main/java/com/shepherdjerred/thestorm/creative/adapter/paper/PlotGuard.java": 550,
     "packages/the-storm/plugin/modules/discord/src/main/java/com/shepherdjerred/thestorm/discord/app/DiscordRelay.java": 980,
     "packages/the-storm/plugin/modules/discord/src/main/java/com/shepherdjerred/thestorm/discord/app/HostPresenceService.java": 592,

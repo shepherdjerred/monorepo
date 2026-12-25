@@ -143,7 +143,7 @@ public final class TownsModule implements StormModule {
                 gate,
                 player -> {
                   var online = context.plugin().getServer().getPlayer(player);
-                  return online != null && online.hasPermission(Track.SHOPKEEPER.permission(2));
+                  return online != null && online.hasPermission(Track.SHOPKEEPER.permission(1));
                 }));
     context.services().provide(PlotRentals.class, rentals);
     var pending = await(leases.pending(), "plot payments");

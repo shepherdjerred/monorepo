@@ -3,7 +3,7 @@ title: Renting a market plot
 description: Find, rent, and renew an available market stall.
 ---
 
-Reach Shopkeeper II to rent one of the 12 North Market plots when rentals are open. Each plot costs 100 crystals per week.
+Reach Shopkeeper I to rent one of the 12 North Market plots when rentals are open. Each plot costs 100 crystals per week.
 
 Follow the shop avenue north past the historic shops to reach North Market. The rental plots span the west terraces, Meadow Terrace, and Spring Walk.
 

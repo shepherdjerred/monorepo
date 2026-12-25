@@ -38,7 +38,7 @@ public final class CatalogValidator {
         .map(CatalogFile::catalog)
         .flatMap(catalog ->
             catalog.entries().stream()
-                .filter(entry -> PlayerTradedGoods.contains(entry.itemKey()))
+                .filter(entry -> PlayerTradedGoods.refusedInCatalogs(entry.itemKey()))
                 .<CatalogProblem>map(
                     entry -> new CatalogProblem.PlayerTradeOnly(catalog.id(), entry.itemKey())))
         .toList();

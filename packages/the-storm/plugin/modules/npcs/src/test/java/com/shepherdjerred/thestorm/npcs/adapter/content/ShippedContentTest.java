@@ -161,15 +161,16 @@ final class ShippedContentTest {
   }
 
   @Test
-  void theBankerPointsPlayersToTheAvailableExchange() {
+  void theBankerOpensBothExchanges() {
     var content = shipped();
     var braxton = content.npc("braxton").orElseThrow();
     assertThat(braxton.roles()).containsExactly("banker");
     var greet = content.dialogue(braxton).orElseThrow().nodes().get("greet");
     assertThat(java.util.Objects.requireNonNull(greet).options())
-        .anyMatch(option ->
-            option.effect() instanceof OptionEffect.RunAction(var action)
-                && action.equals("shops.braxtons_exchange"));
+        .extracting(option -> option.effect())
+        .contains(
+            new OptionEffect.RunAction("shops.diamond_exchange"),
+            new OptionEffect.RunAction("shops.braxtons_exchange"));
     assertThat(braxton.trainer()).isEmpty();
   }
 

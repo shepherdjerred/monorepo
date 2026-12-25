@@ -3,7 +3,7 @@
 id: blacksmith
 name: The Town Blacksmith
 greeting: >-
-  John sets down his hammer. "Bring me ingots for the forge, or have a look
+  John sets down his hammer. "Bring me ore for the forge, or have a look
   at the tools and armor on the rack."
 currency: CRYSTALS
 availability: always
@@ -23,6 +23,23 @@ entries:
     buy: 96
     sell: 8
     dailyLimit: 16
+  # Raw ore comes only from mining, unlike the ingots a farm can make, so the
+  # forge takes much more of it.
+  - item: raw_iron
+    quantity: 16
+    buy: null
+    sell: 24
+    dailyLimit: 128
+  - item: raw_gold
+    quantity: 16
+    buy: null
+    sell: 36
+    dailyLimit: 64
+  - item: raw_copper
+    quantity: 16
+    buy: null
+    sell: 8
+    dailyLimit: 128
   - item: flint
     quantity: 16
     buy: 24
