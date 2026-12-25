@@ -21,6 +21,12 @@ import {
 
 const ProbeSchema = z.looseObject({});
 
+/** The settings a container can override from its pod. */
+const SecurityContextSchema = z.looseObject({
+  runAsUser: z.number().optional(),
+  seccompProfile: z.looseObject({ type: z.string() }).optional(),
+});
+
 const ContainerSchema = z.looseObject({
   name: z.string(),
   image: z.string().optional(),
@@ -34,17 +40,21 @@ const ContainerSchema = z.looseObject({
     )
     .optional(),
   env: z
-    .array(z.looseObject({ name: z.string(), value: z.string().optional() }))
+    .array(
+      z.looseObject({
+        name: z.string(),
+        value: z.string().optional(),
+        valueFrom: z.record(z.string(), z.unknown()).optional(),
+      }),
+    )
     .optional(),
+  envFrom: z.array(z.unknown()).optional(),
   readinessProbe: ProbeSchema.optional(),
   startupProbe: ProbeSchema.optional(),
   restartPolicy: z.string().optional(),
-  securityContext: z
-    .looseObject({
-      allowPrivilegeEscalation: z.boolean().optional(),
-      seccompProfile: z.looseObject({ type: z.string() }).optional(),
-    })
-    .optional(),
+  securityContext: SecurityContextSchema.extend({
+    allowPrivilegeEscalation: z.boolean().optional(),
+  }).optional(),
 });
 export type FleetContainerSpec = z.infer<typeof ContainerSchema>;
 
@@ -53,11 +63,7 @@ const PodSpecSchema = z.looseObject({
   terminationGracePeriodSeconds: z.number().optional(),
   containers: z.array(ContainerSchema),
   initContainers: z.array(ContainerSchema).optional(),
-  securityContext: z
-    .looseObject({
-      seccompProfile: z.looseObject({ type: z.string() }).optional(),
-    })
-    .optional(),
+  securityContext: SecurityContextSchema.optional(),
 });
 
 const WorkloadSpecSchema = z.object({
@@ -188,6 +194,7 @@ export type FleetWorkload = {
   terminationGraceSeconds: number;
   podLabels: Readonly<Record<string, string>>;
   podSeccomp: string | undefined;
+  podUser: number | undefined;
   containers: readonly FleetContainer[];
 };
 
@@ -290,6 +297,7 @@ function toWorkload(object: SynthesizedObject): FleetWorkload {
     terminationGraceSeconds: template.spec.terminationGracePeriodSeconds ?? 30,
     podLabels: template.metadata?.labels ?? {},
     podSeccomp: template.spec.securityContext?.seccompProfile?.type,
+    podUser: template.spec.securityContext?.runAsUser,
     containers: [
       ...template.spec.containers.map((spec) => toContainer(spec, false)),
       ...(template.spec.initContainers ?? []).map((spec) =>

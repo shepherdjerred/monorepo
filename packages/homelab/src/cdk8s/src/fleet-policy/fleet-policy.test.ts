@@ -5,11 +5,15 @@ import {
   loadFleet,
   selectorMatches,
   type Fleet,
+  type FleetContainer,
+  type FleetContainerSpec,
 } from "./fleet.ts";
 import {
   containersAllowingPrivilegeEscalation,
   containersWithoutSeccomp,
+  maintenanceWorkersWithSecretEnv,
   portContainersWithoutProbe,
+  rootWorkersWithoutAgentUser,
   servedWorkloadsWithoutProbe,
   temporalWorkerContainers,
   temporalWorkersKilledWhileDraining,
@@ -118,6 +122,16 @@ const RULES: readonly {
   {
     name: "every Temporal worker pod outlives its Activity drain",
     violations: temporalWorkersKilledWhileDraining,
+    allowlist: NO_DEBT,
+  },
+  {
+    name: "no maintenance worker takes a secret into its environment",
+    violations: maintenanceWorkersWithSecretEnv,
+    allowlist: NO_DEBT,
+  },
+  {
+    name: "every other Temporal worker that runs as root names a user for its agents",
+    violations: rootWorkersWithoutAgentUser,
     allowlist: NO_DEBT,
   },
   {
@@ -318,6 +332,83 @@ describe("temporalWorkersKilledWhileDraining", () => {
       ),
     ).toEqual(expected);
   });
+});
+
+/** The rendered fleet with one change to every container that `matches`. */
+function changed(
+  matches: (container: FleetContainer) => boolean,
+  change: (spec: FleetContainerSpec) => FleetContainerSpec,
+) {
+  const keys: string[] = [];
+  const workloads = fleet.workloads.map((entry) => ({
+    ...entry,
+    containers: entry.containers.map((container) => {
+      if (!matches(container)) return container;
+      keys.push(container.key);
+      return { ...container, spec: change(container.spec) };
+    }),
+  }));
+  return { fleet: { ...fleet, workloads }, keys };
+}
+const hasEnv = (name: string, value?: string) => (container: FleetContainer) =>
+  (container.spec.env ?? []).some(
+    (entry) =>
+      entry.name === name && (value === undefined || entry.value === value),
+  );
+
+describe("Temporal workers that run as root", () => {
+  const isMaintenance = hasEnv("TEMPORAL_WORKER_ROLE", "maintenance");
+
+  test.each<[string, (spec: FleetContainerSpec) => FleetContainerSpec]>([
+    [
+      "a secret reference",
+      (spec) => ({
+        ...spec,
+        env: [
+          ...(spec.env ?? []),
+          {
+            name: "TOKEN",
+            valueFrom: { secretKeyRef: { name: "x", key: "y" } },
+          },
+        ],
+      }),
+    ],
+    [
+      "envFrom",
+      (spec) => ({ ...spec, envFrom: [{ secretRef: { name: "x" } }] }),
+    ],
+  ])("the maintenance rule catches %s", (_name, change) => {
+    const broken = changed(isMaintenance, change);
+    expect(broken.keys).toHaveLength(1);
+    expect(maintenanceWorkersWithSecretEnv(broken.fleet)).toEqual(broken.keys);
+  });
+
+  test("the agent user rule catches a root worker that names none", () => {
+    const broken = changed(hasEnv("AGENT_PROVIDER_UID"), (spec) => ({
+      ...spec,
+      env: (spec.env ?? []).filter(({ name }) => name !== "AGENT_PROVIDER_UID"),
+    }));
+    expect(broken.keys.length).toBeGreaterThan(0);
+    expect(rootWorkersWithoutAgentUser(broken.fleet)).toEqual(broken.keys);
+  });
+
+  test.each([
+    ["root", 0],
+    ["the image's user", undefined],
+  ])(
+    "the agent user rule catches a worker that starts to run as %s",
+    (_, user) => {
+      const broken = changed(
+        hasEnv("TEMPORAL_WORKER_ROLE", "home"),
+        ({ securityContext, ...spec }) => ({
+          ...spec,
+          securityContext: { ...securityContext, runAsUser: user },
+        }),
+      );
+      expect(broken.keys).toHaveLength(1);
+      expect(rootWorkersWithoutAgentUser(broken.fleet)).toEqual(broken.keys);
+    },
+  );
 });
 
 describe("upstreamNamespacesWithoutPolicy", () => {

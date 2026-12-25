@@ -34,6 +34,7 @@ export function workload(
     terminationGraceSeconds: 30,
     podLabels: { app: name },
     podSeccomp: undefined,
+    podUser: undefined,
     containers: [
       {
         key: `${namespace}/${name}/main`,

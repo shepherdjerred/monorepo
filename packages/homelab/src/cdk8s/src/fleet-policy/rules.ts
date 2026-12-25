@@ -155,6 +155,50 @@ export function temporalWorkersKilledWhileDraining(fleet: Fleet): string[] {
   );
 }
 
+function plainEnv(container: FleetContainer, name: string): string | undefined {
+  return (container.spec.env ?? []).find((entry) => entry.name === name)?.value;
+}
+
+/**
+ * Maintenance workers that take a secret into their environment, as
+ * `<namespace>/<workload>/<container>`. The worker does not check that this
+ * role's environment is private to it, because it runs as root
+ * (`packages/temporal/src/lib/worker-environment/guard.ts`). Mount a secret as a
+ * file instead. Any `envFrom` counts, because the manifest does not show what
+ * it holds.
+ */
+export function maintenanceWorkersWithSecretEnv(fleet: Fleet): string[] {
+  return temporalWorkerContainers(fleet)
+    .filter(
+      (container) =>
+        plainEnv(container, "TEMPORAL_WORKER_ROLE") === "maintenance" &&
+        ((container.spec.envFrom ?? []).length > 0 ||
+          (container.spec.env ?? []).some(
+            ({ valueFrom }) => valueFrom?.["secretKeyRef"] !== undefined,
+          )),
+    )
+    .map((container) => container.key);
+}
+
+/**
+ * Temporal workers that run as root without a separate user for the agents they
+ * start, as `<namespace>/<workload>/<container>`. Such a worker refuses to
+ * start. A manifest that names no user gets the image's, which is root.
+ */
+export function rootWorkersWithoutAgentUser(fleet: Fleet): string[] {
+  const workers = new Set(temporalWorkerContainers(fleet));
+  return allContainers(fleet)
+    .filter(
+      ({ workload, container }) =>
+        workers.has(container) &&
+        plainEnv(container, "TEMPORAL_WORKER_ROLE") !== "maintenance" &&
+        (container.spec.securityContext?.runAsUser ?? workload.podUser ?? 0) ===
+          0 &&
+        !/^[1-9]\d*$/u.test(plainEnv(container, "AGENT_PROVIDER_UID") ?? ""),
+    )
+    .map(({ container }) => container.key);
+}
+
 function hasReadinessGate(container: FleetContainer): boolean {
   return (
     container.spec.readinessProbe !== undefined ||

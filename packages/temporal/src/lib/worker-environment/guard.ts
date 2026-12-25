@@ -18,19 +18,30 @@ const MARKER = "TEMPORAL_WORKER_ROLE";
 const PROBE = `shows() { grep -aq ${MARKER}= "/proc/$1/environ"; }; shows self && echo ready; for pid in "$@"; do shows "$pid" && echo "$pid"; done; exit 0`;
 
 /**
- * These roles log a failed check and continue: Delivery's roles because they
- * roll back the others, and maintenance because its environment holds only
- * plain settings.
+ * These roles log a failed check and continue, because they roll back the
+ * others.
  */
 const REPORT_ONLY_ROLES = new Set<WorkerRole>([
   "delivery",
   "delivery-platform",
   "delivery-workflows",
-  "maintenance",
 ]);
 
-export function checkIsRequired(role: WorkerRole, namespace: string): boolean {
-  return namespace !== "dev" && !REPORT_ONLY_ROLES.has(role);
+/**
+ * Maintenance runs as root by design, because it prunes caches that root
+ * writes. Its children are root too, so the check could never pass, and it is not
+ * run. That is safe only because its environment holds no secret, which the
+ * homelab fleet policy tests require of its manifest. The process still closes
+ * its own environment, and a failure to do so is reported.
+ */
+export function checkMode(
+  role: WorkerRole,
+  namespace: string,
+): "unchecked" | "report" | "require" {
+  if (role === "maintenance") return "unchecked";
+  return namespace === "dev" || REPORT_ONLY_ROLES.has(role)
+    ? "report"
+    : "require";
 }
 
 /** Close this process's environment and memory to other unprivileged processes. */
@@ -96,6 +107,14 @@ export function assertEnvironmentPrivate(
   }
 }
 
+function checkEnvironmentPrivate(): void {
+  assertEnvironmentPrivate(
+    processAncestry(process.pid, (pid) =>
+      readFileSync(`/proc/${String(pid)}/status`, "utf8"),
+    ),
+  );
+}
+
 /**
  * Keep the worker's environment private to the worker process, and prove it
  * from a child before any other module runs. The image does the same for tini,
@@ -107,17 +126,19 @@ export function assertEnvironmentPrivate(
 export function keepEnvironmentPrivate(
   role: WorkerRole,
   namespace: string,
+  {
+    platform = process.platform,
+    close = makeUndumpable,
+    check = checkEnvironmentPrivate,
+  }: { platform?: string; close?: () => void; check?: () => void } = {},
 ): void {
-  if (process.platform !== "linux") return;
+  if (platform !== "linux") return;
+  const mode = checkMode(role, namespace);
   try {
-    makeUndumpable();
-    assertEnvironmentPrivate(
-      processAncestry(process.pid, (pid) =>
-        readFileSync(`/proc/${String(pid)}/status`, "utf8"),
-      ),
-    );
+    close();
+    if (mode !== "unchecked") check();
   } catch (error) {
-    if (checkIsRequired(role, namespace)) throw error;
+    if (mode === "require") throw error;
     console.error(
       JSON.stringify({
         level: "error",
