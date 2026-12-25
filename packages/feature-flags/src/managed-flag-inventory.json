@@ -322,6 +322,28 @@
       "thresholdRollouts": []
     },
     {
+      "key": "media-legacy-handover-enabled",
+      "owner": "media",
+      "namespace": "media",
+      "source": "media",
+      "purpose": "Move every title that has arrived in Sonarr or Radarr over to Media. When off, the handover only reports and moves the titles an operator names.",
+      "defaultOffExceptions": [
+        {
+          "environment": "prod",
+          "status": "implementing",
+          "reason": "The owner reviews the list of titles, and three titles are handed over and checked, before the whole library moves.",
+          "issue": "AI-605",
+          "enableWhen": "One movie, one ended show and one continuing show have been handed over and still play in Plex, and no title is monitored in Sonarr or Radarr while Media fetches it.",
+          "reviewBy": "2027-01-15"
+        }
+      ],
+      "type": "boolean",
+      "default": false,
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
       "key": "media-subtitle-maintenance-enabled",
       "owner": "media",
       "namespace": "media",
