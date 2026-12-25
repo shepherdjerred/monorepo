@@ -25,6 +25,7 @@ import {
 import { DISABLED_PERFORMANCE } from "#src/performance-config.ts";
 import { performanceSteps } from "#src/pipeline/performance.ts";
 import { ramScratchProfile } from "#src/pipeline/ram-scratch.ts";
+import { trainGatesStep } from "#src/pipeline/lanes/train-gates.ts";
 import { WORKFLOW_CHECKOUT_TIER } from "#src/pipeline/emit.ts";
 
 const PLACEHOLDER_DIGEST = `sha256:${"0".repeat(64)}`;
@@ -81,6 +82,8 @@ const routed = routeSteps(
     ...steps,
     completionStep(steps, gateImage, "/app"),
     draftPreflightStep(PLACEHOLDER_IMAGES),
+    // Merge trains only, so the graph above does not include it.
+    trainGatesStep(PLACEHOLDER_IMAGES, "0".repeat(40)),
   ],
   prContext,
   gateImage,

@@ -3,7 +3,7 @@ title: Operate Merge-Train-First
 description: Inspect, enable, override per PR, and roll back Merge-Train-First across Hub Merge Queue and Woodpecker feature flags in under a minute.
 ---
 
-Enable or roll back Merge-Train-First through three managed feature flags
+Enable or roll back Merge-Train-First through managed feature flags
 without touching GitHub rulesets during an incident.
 
 [Why verification runs on the merge train](/explanation/ci-pipeline-shape/#why-verification-runs-on-the-merge-train)
@@ -14,16 +14,17 @@ flags` and `toolkit merge` connections described in
 
 ## Flags controlling Merge-Train-First
 
-All three keys are declared in
+All four keys are declared in
 [`managed-flag-inventory.json`](packages/feature-flags/src/managed-flag-inventory.json),
 and `merge-train-settings` is validated against `MergeTrainSettingsSchema` in
 [`flag-value-settings.ts`](packages/feature-flags/src/flag-value-settings.ts).
 
-| Flag                                   | Deployment             | Type           | Effect                                                                                                                                                                                                         |
-| -------------------------------------- | ---------------------- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `merge-train-enabled`                  | `alert-dashboard/prod` | boolean        | Enables autonomous Merge Train coalescing, `merge-train/*` assembly, speculative overlap, and sequential landing in Hub.                                                                                       |
-| `merge-train-settings`                 | `alert-dashboard/prod` | variant (JSON) | Tunes `coalesceWindowSeconds` (`0–600`), `maxBatchSize` (`2–30`, default `6`), `maxPrsPerTrain` (`2–30`, default `15`), `speculativeOverlap`, and `trainFirst` (`true` skips per-PR CI wait during preflight). |
-| `woodpecker-merge-train-first-enabled` | `woodpecker/prod`      | boolean        | Skips standalone heavy per-PR `verify` for trusted ready PRs so full CI runs once per coalesced train on `merge-train/*`. Drafts keep `draft-preflight`.                                                       |
+| Flag                                   | Deployment             | Type           | Effect                                                                                                                                                                                                                     |
+| -------------------------------------- | ---------------------- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `merge-train-enabled`                  | `alert-dashboard/prod` | boolean        | Enables autonomous Merge Train coalescing, `merge-train/*` assembly, speculative overlap, and sequential landing in Hub.                                                                                                   |
+| `merge-train-settings`                 | `alert-dashboard/prod` | variant (JSON) | Tunes `coalesceWindowSeconds` (`0–600`), `maxBatchSize` (`2–30`, default `6`), `maxPrsPerTrain` (`2–30`, default `15`), `speculativeOverlap`, and `trainFirst` (`true` skips per-PR CI wait during preflight).             |
+| `merge-train-eject-enabled`            | `alert-dashboard/prod` | boolean        | Takes only the PR that `train-gates` names out of a failed train instead of splitting it. Turn it on only after Hub, the merge worker and the CI config extension that support it are live; an older worker stops merging. |
+| `woodpecker-merge-train-first-enabled` | `woodpecker/prod`      | boolean        | Skips standalone heavy per-PR `verify` for trusted ready PRs so full CI runs once per coalesced train on `merge-train/*`. Drafts keep `draft-preflight`.                                                                   |
 
 ## 1. Inspect live flag state and active trains
 

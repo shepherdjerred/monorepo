@@ -1,0 +1,248 @@
+#!/usr/bin/env bun
+/**
+ * Runs the cheap root gates on a Merge Train and names the pull request that
+ * breaks one, so Hub can take that one out instead of splitting the train.
+ *
+ *   bun scripts/ci/train-gates/index.ts                  # the checked-out train
+ *   bun scripts/ci/train-gates/index.ts --train <sha>    # replay another train
+ *
+ * Each search step checks out main plus some of the members in a scratch
+ * worktree and runs only the gate that failed. The last line is the verdict
+ * Hub's worker reads (`parseTrainGatesVerdict`).
+ */
+
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import {
+  formatTrainGatesVerdict,
+  MERGE_TRAIN_BRANCH_PREFIX,
+} from "@shepherdjerred/ops-model/merge-train.ts";
+import { TRAIN_GATES } from "../../lib/gates/gates.ts";
+import { prepareScratch } from "../../lib/gates/scratch.ts";
+import { install, runTurbo } from "../../lib/gates/turbo.ts";
+import {
+  commitTree,
+  git,
+  rebuildTrain,
+  tryMergeOnto,
+  type TrainMember,
+} from "../../lib/merge-train/rebuild.ts";
+import { findCulprits, type GateResult } from "../../lib/merge-train/search.ts";
+import { run } from "../../lib/run.ts";
+
+/** No new probe starts after this; the CI step itself stops at 15 minutes. */
+const SEARCH_LIMIT_MS = 10 * 60 * 1000;
+const MAX_ERROR_CHARS = 400;
+/** Most gates keep one core busy, and each probe needs its own checkout. */
+const PROBES_AT_ONCE = 3;
+
+/** Turbo and Bun framing, and lines that report a pass. */
+const NOISE =
+  /^(?:cache (?:hit|miss)|\$ |error: script "|jscpd \S+: \d+ clones)|: ok$/u;
+const TELLING = /\b(?:FAIL|ERROR|ceiling|floor|stale|violation)\b|PR #\d/u;
+
+/** The few lines of a gate's own output that say what is wrong. */
+export function gateError(gate: string, output: string): string {
+  const prefix = `//:${gate}: `;
+  const lines = Bun.stripANSI(output)
+    .split("\n")
+    .filter((line) => line.startsWith(prefix))
+    .map((line) => line.slice(prefix.length).trim())
+    .filter((line) => line !== "" && !NOISE.test(line));
+  const telling = lines.filter((line) => TELLING.test(line));
+  return (telling.length > 0 ? telling : lines)
+    .join(" | ")
+    .slice(0, MAX_ERROR_CHARS);
+}
+
+type Checkout = {
+  readonly base: string;
+  readonly gates: readonly string[];
+  /** The branch the gates believe they run on. */
+  readonly branch: string;
+};
+
+export type TrainGatesOptions = {
+  readonly root: string;
+  readonly train: string;
+  readonly log: (line: string) => void;
+  readonly now: () => number;
+  /** Runs gates on `commit` and returns those that failed. */
+  readonly runGates: (
+    commit: string,
+    checkout: Checkout,
+  ) => Promise<{ failed: readonly string[]; output: string }>;
+};
+
+/** The train's message naming only `members`, so gates judge just those. */
+function messageFor(message: string, members: readonly TrainMember[]): string {
+  const kept = new Set(members.map(({ pr }) => pr));
+  return message
+    .split("\n")
+    .filter((line) => {
+      const pr = /^Member-PR: #(?<pr>\d+)@/u.exec(line)?.groups?.["pr"];
+      return pr === undefined || kept.has(pr);
+    })
+    .join("\n");
+}
+
+/** 0 when every gate passes, 1 when one fails. */
+export async function judgeTrain(options: TrainGatesOptions): Promise<number> {
+  const { root, log } = options;
+  const train = await git(root, "rev-parse", `${options.train}^{commit}`);
+  const base = await git(root, "rev-parse", `${train}^`);
+  const branch = `${MERGE_TRAIN_BRANCH_PREFIX}MT-1-a1`;
+  const whole = await options.runGates(train, {
+    base,
+    gates: [...TRAIN_GATES.keys()],
+    branch,
+  });
+  if (whole.failed.length === 0) {
+    log(`train-gates: ${String(TRAIN_GATES.size)} passed`);
+    return 0;
+  }
+  log(`train-gates: failed: ${whole.failed.join(", ")}; looking for the cause`);
+  const { stages } = await rebuildTrain(root, train);
+  const message = await git(root, "show", "--no-patch", "--format=%B", train);
+  const started = options.now();
+  const probe = async (
+    gate: string,
+    commit: string,
+    members: readonly TrainMember[],
+  ): Promise<GateResult> => {
+    // Shaped like the train Hub would build from these members alone.
+    const subject =
+      members.length === 0
+        ? base
+        : await commitTree(root, {
+            tree: `${commit}^{tree}`,
+            parents: [base],
+            message: messageFor(message, members),
+          });
+    const result = await options.runGates(subject, {
+      base,
+      gates: [gate],
+      branch: members.length === 0 ? "main" : branch,
+    });
+    const passed = result.failed.length === 0;
+    const names = members.map(({ pr }) => `#${pr}`).join(" ");
+    log(
+      `train-gates: ${gate} ${passed ? "passes" : "fails"} on main${names === "" ? "" : ` with ${names}`}`,
+    );
+    return { passed, output: result.output };
+  };
+  const found = await findCulprits({
+    main: base,
+    members: stages.map(({ member }) => member),
+    failures: new Map(whole.failed.map((gate) => [gate, whole.output])),
+    width: PROBES_AT_ONCE,
+    merge: (staged, member) => tryMergeOnto(root, staged, member),
+    probe,
+    mayContinue: () => options.now() - started < SEARCH_LIMIT_MS,
+  });
+  for (const gate of found.failingOnMain) {
+    log(`train-gates: ${gate} also fails on main alone; no member is blamed`);
+  }
+  if (!found.settled) log("train-gates: stopped before every gate passed");
+  const culprits = found.culprits.map(({ member, gate, output }) => ({
+    pr: Number(member.pr),
+    gate,
+    error: gateError(gate, output),
+    fix: TRAIN_GATES.get(gate) ?? `bun run ${gate}`,
+  }));
+  for (const { pr, gate, error, fix } of culprits) {
+    log(
+      `train-gates: PR #${String(pr)} breaks ${gate}: ${error}\n  fix: ${fix}`,
+    );
+  }
+  log(formatTrainGatesVerdict({ version: 1, trainSha: train, culprits }));
+  return 1;
+}
+
+/** CI installs share a cache volume, so they take its lock through this script. */
+async function installInCi(tree: string): Promise<void> {
+  await run(["ci/scripts/bun-install.sh", "--frozen-lockfile"], { cwd: tree });
+}
+
+/** Runs `prepare` once `previous` has settled, whichever way it did. */
+async function takeTurn(
+  previous: Promise<string>,
+  prepare: () => Promise<string>,
+): Promise<string> {
+  await Promise.allSettled([previous]);
+  return prepare();
+}
+
+async function main(root: string, args: readonly string[]): Promise<number> {
+  const [flag, value, ...rest] = args;
+  if (
+    rest.length > 0 ||
+    (flag !== undefined && (flag !== "--train" || value === undefined))
+  ) {
+    console.error("usage: bun scripts/ci/train-gates/index.ts [--train <sha>]");
+    return 2;
+  }
+  const scratch = await mkdtemp(path.join(tmpdir(), "train-gates-"));
+  const free = Array.from({ length: PROBES_AT_ONCE }, (_, slot) =>
+    path.join(scratch, String(slot)),
+  );
+  // Checkouts share one repository's worktree list, so they take turns.
+  let last: Promise<string> = Promise.resolve("");
+  const checkOut = (cacheRoot: string, commit: string): Promise<string> => {
+    last = takeTurn(last, () => prepareScratch(root, cacheRoot, commit));
+    return last;
+  };
+  const head = await git(root, "rev-parse", "HEAD");
+  const setUp =
+    Bun.env["BUN_INSTALL_LOCK_MODE"] === undefined ? install : installInCi;
+  try {
+    return await judgeTrain({
+      root,
+      train: value ?? "HEAD",
+      log: (line) => {
+        console.log(line);
+      },
+      now: Date.now,
+      runGates: async (commit, { base, gates, branch }) => {
+        const judge = async (tree: string) => {
+          const { failed, output } = await runTurbo(tree, {
+            base,
+            tasks: gates.map((gate) => `//#${gate}`),
+            env: { CI_COMMIT_BRANCH: branch, CI_REPO_DEFAULT_BRANCH: "main" },
+            capture: true,
+          });
+          return {
+            failed: gates.filter((gate) => failed.includes(`//#${gate}`)),
+            output,
+          };
+        };
+        // The CI step has already installed the train it checked out.
+        if (commit === head) return judge(root);
+        const slot = free.pop();
+        if (slot === undefined)
+          throw new Error("train-gates: no free checkout");
+        try {
+          const tree = await checkOut(slot, commit);
+          await setUp(tree);
+          return await judge(tree);
+        } finally {
+          free.push(slot);
+        }
+      },
+    });
+  } finally {
+    // A CI workspace is discarded whole, so deleting the checkouts only costs time.
+    if (Bun.env["CI"] === undefined) {
+      await rm(scratch, { recursive: true, force: true });
+      await git(root, "worktree", "prune");
+    }
+  }
+}
+
+if (import.meta.main) {
+  process.exitCode = await main(
+    path.resolve(import.meta.dir, "../../.."),
+    process.argv.slice(2),
+  );
+}

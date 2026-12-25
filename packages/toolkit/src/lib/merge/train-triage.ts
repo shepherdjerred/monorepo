@@ -1,4 +1,11 @@
-import type { MergeTrainWork } from "@shepherdjerred/ops-model/merge-train.ts";
+import {
+  parseTrainGatesVerdict,
+  TRAIN_GATES_STEP,
+  type MergeTrainEviction,
+  type MergeTrainOutcome,
+  type MergeTrainWork,
+  type TrainGatesVerdict,
+} from "@shepherdjerred/ops-model/merge-train.ts";
 import type { GitHubRead } from "#lib/git-spice/merge-stack.ts";
 import type { WoodpeckerPipeline } from "#lib/woodpecker/ci.ts";
 import { readPrChangedFiles } from "./train-diagnostics.ts";
@@ -89,4 +96,80 @@ export async function triageFailedTrain(
         reason: `Merge Train CI #${String(pipeline.number)} failed only on transient errors or a time limit; running 1x automatic retry.`,
       }
     : { kind: "proceed", note: "" };
+}
+
+type EjectOutcome = Extract<MergeTrainOutcome, { kind: "eject" | "pending" }>;
+
+/** One eviction per named batch; none when a named PR is not aboard. */
+function evictionsFor(
+  verdict: TrainGatesVerdict,
+  included: MergeTrainWork["members"],
+  trainId: string,
+): MergeTrainEviction[] {
+  const evicted = new Map<string, MergeTrainEviction>();
+  for (const { pr, gate, error, fix } of verdict.culprits) {
+    const batch = included.find(({ members }) =>
+      members.some((member) => member.pr === pr),
+    );
+    if (batch === undefined) return [];
+    if (evicted.has(batch.batchId)) continue;
+    evicted.set(batch.batchId, {
+      batchId: batch.batchId,
+      pr,
+      reason: `PR #${String(pr)} makes ${gate} fail in Merge Train ${trainId}: ${error}. Main and the PRs ahead of it pass. Restack onto main, then: ${fix}`,
+    });
+  }
+  return [...evicted.values()];
+}
+
+/**
+ * Take out only the pull requests the `train-gates` step proved guilty. Null
+ * when it proved nothing, so the caller handles the failure as before.
+ *
+ * Only that step's verdict counts: it checked main alone, and the train with
+ * and without each named member. Guesses from other logs never eject anyone.
+ */
+export async function ejectFromTrain(
+  work: MergeTrainWork,
+  found: { readonly pipeline: WoodpeckerPipeline; readonly url: string },
+  failedStepLogs: TrainTriageIO["failedStepLogs"],
+): Promise<EjectOutcome | null> {
+  if (failedStepLogs === undefined || work.ejectEnabled !== true) return null;
+  const { pipeline, url } = found;
+  const gates = pipeline.workflows.find(
+    ({ name }) => name === TRAIN_GATES_STEP,
+  );
+  const failed = pipeline.workflows.some(
+    ({ state }) => state === "failure" || state === "error",
+  );
+  if (gates === undefined || !failed) return null;
+  const included = work.members.filter(({ status }) => status === "included");
+  if (["created", "pending", "running"].includes(gates.state)) {
+    // A lone batch is guilty either way, so its result need not wait.
+    if (included.length < 2) return null;
+    return {
+      kind: "pending",
+      reason: `Merge Train CI #${String(pipeline.number)} failed; waiting for ${TRAIN_GATES_STEP} to name the PR before splitting the train.`,
+      pipelineUrl: url,
+    };
+  }
+  if (gates.state !== "failure") return null;
+  const steps = await failedStepLogs({ ...pipeline, workflows: [gates] });
+  const verdict = parseTrainGatesVerdict(
+    steps?.map(({ log }) => log).join("\n") ?? "",
+  );
+  if (verdict === null || verdict.trainSha !== work.trainSha) return null;
+  const evicted = evictionsFor(verdict, included, work.id);
+  if (evicted.length === 0) return null;
+  const names = verdict.culprits
+    .map(({ pr, gate }) => `#${String(pr)} (${gate})`)
+    .join(", ");
+  const rest = included.length - evicted.length;
+  return {
+    kind: "eject",
+    newBaseSha: work.baseSha,
+    evicted,
+    reason: `Merge Train CI #${String(pipeline.number)} failed because of ${names}.${rest === 0 ? "" : ` Re-assembling the other ${String(rest)} batch(es) without splitting.`}`,
+    pipelineUrl: url,
+  };
 }

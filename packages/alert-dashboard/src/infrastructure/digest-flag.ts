@@ -90,6 +90,12 @@ const DEFINITION = {
     default: managedBooleanDefault("merge-train-flake-retry-enabled"),
     names: { flag: "merge-train-flake-retry-enabled" },
   },
+  mergeTrainEjectEnabled: {
+    schema: z.boolean(),
+    sources: ["flag", "default"],
+    default: managedBooleanDefault("merge-train-eject-enabled"),
+    names: { flag: "merge-train-eject-enabled" },
+  },
   mergeTrainSettings: {
     schema: flagValueSchema("merge-train-settings"),
     sources: ["flag", "default"],
@@ -130,6 +136,7 @@ function createResolver() {
           digestEmailTo: flagValueKind("alert-dashboard-digest-email-to"),
           mergeTrainEnabled: "boolean",
           mergeTrainFlakeRetryEnabled: "boolean",
+          mergeTrainEjectEnabled: "boolean",
           mergeTrainSettings: flagValueKind("merge-train-settings"),
           agentOwnerWakeupEnabled: "boolean",
         },
@@ -179,11 +186,13 @@ export function agentOwnerWakeupEnabled(): Promise<boolean> {
 /** Resolve per Merge Train scheduling check so flag changes apply live without restart. */
 export async function mergeTrainConfig(): Promise<MergeTrainConfig> {
   const resolver = createResolver();
-  const [enabled, flakeRetryEnabled, settings] = await Promise.all([
-    resolver.value("mergeTrainEnabled"),
-    resolver.value("mergeTrainFlakeRetryEnabled"),
-    resolver.value("mergeTrainSettings"),
-  ]);
+  const [enabled, flakeRetryEnabled, ejectEnabled, settings] =
+    await Promise.all([
+      resolver.value("mergeTrainEnabled"),
+      resolver.value("mergeTrainFlakeRetryEnabled"),
+      resolver.value("mergeTrainEjectEnabled"),
+      resolver.value("mergeTrainSettings"),
+    ]);
   return {
     enabled,
     coalesceWindowSeconds: settings.coalesceWindowSeconds,
@@ -192,6 +201,7 @@ export async function mergeTrainConfig(): Promise<MergeTrainConfig> {
     speculativeOverlap: settings.speculativeOverlap,
     trainFirst: settings.trainFirst,
     flakeRetryEnabled,
+    ejectEnabled,
   };
 }
 
