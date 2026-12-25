@@ -307,6 +307,7 @@ export class ChromiumAdapter implements BrowserEngineAdapter {
   ): Promise<BrowserContext> => {
     const useHeadlessNew = options.headless && options.useXvfb !== true;
     const args = baseChromiumArgs(useHeadlessNew);
+    if (options.disableHttp2 === true) args.push("--disable-http2");
     if (options.extensionDirs.length > 0) {
       const joined = options.extensionDirs.join(",");
       args.push(

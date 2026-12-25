@@ -20,6 +20,11 @@ export function hash1p(value: string): string {
   return createHash("sha256").update(value).digest("hex");
 }
 
+/** The allowlists and the ignored directories are written with `/`. */
+export function repoPath(relPath: string): string {
+  return relPath.replaceAll("\\", "/");
+}
+
 function isIgnoredScanPath(relPath: string): boolean {
   return (
     relPath.includes("/node_modules/") ||
@@ -39,7 +44,8 @@ export async function scanFiles(
   filter?: (relPath: string) => boolean,
 ): Promise<string[]> {
   const results: string[] = [];
-  for await (const relPath of new Glob(pattern).scan({ cwd: root })) {
+  for await (const found of new Glob(pattern).scan({ cwd: root })) {
+    const relPath = repoPath(found);
     if (isIgnoredScanPath(relPath)) continue;
     if (filter !== undefined && !filter(relPath)) continue;
     results.push(relPath);
@@ -60,7 +66,7 @@ export async function resolveCdk8sPaths(
       source,
     );
     if (source.endsWith(".ts")) {
-      results.push(path.relative(root, cdk8sTarget));
+      results.push(repoPath(path.relative(root, cdk8sTarget)));
     } else {
       results.push(
         ...(await scanFiles(

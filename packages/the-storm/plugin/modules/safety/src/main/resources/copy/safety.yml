@@ -26,6 +26,8 @@ reason:
 
 admin:
   evidence:
+    searching: "Searching. This can take a minute when few records match. The answer will appear here."
+    already_searching: "Your last search is still running. Wait for its answer, then search again."
     invalid_date: "{value} isn't a valid date. Use before:2026-11-25 or before:2026-11-25T14:30:00Z. Dates are UTC."
     unknown_player: "No player named {name}. With before:, give a player's full name or ID. The player column of a normal search shows the ID."
     before_page: "Records of {name} (ID {player}) from before {time}. All dates are UTC. Not who you meant? Search by ID; the player column of a normal search shows it."

@@ -127,6 +127,7 @@
         "!src/trpc/router/subscription-filters.router.test.ts",
         "!src/trpc/router/subscription-mute.router.test.ts",
         "!src/trpc/router/telemetry.router.test.ts",
+        "!src/trpc/trpc-lake-rebuilding.test.ts",
         "!src/trpc/trpc-metrics.test.ts"
       ],
       "passThroughEnv": ["MISE_DATA_DIR", "DATABASE_URL", "SCOUT_PG_PORT"]
@@ -223,6 +224,7 @@
         "!src/trpc/router/subscription-filters.router.test.ts",
         "!src/trpc/router/subscription-mute.router.test.ts",
         "!src/trpc/router/telemetry.router.test.ts",
+        "!src/trpc/trpc-lake-rebuilding.test.ts",
         "!src/trpc/trpc-metrics.test.ts"
       ],
       "passThroughEnv": ["MISE_DATA_DIR", "DATABASE_URL", "SCOUT_PG_PORT"]

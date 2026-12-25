@@ -134,6 +134,17 @@ const MAX_CONCURRENT_MAINTENANCE_CONNECTIONS = 1;
 const MAINTENANCE_THREADS = "2";
 const MAINTENANCE_MEMORY_LIMIT = "2GB";
 
+/**
+ * DuckDB keeps the blocks of every Parquet file it reads in memory, keyed by
+ * path, and drops them only when `memory_limit` forces it to. Every fold
+ * publishes a new build directory, so the maintenance instance would read the
+ * same hardlinked files under new paths every 15 minutes and keep each copy
+ * until it held its whole 2 GB (AI-2347). It never reads a build's paths
+ * again after the next fold, so it does without the cache. The report
+ * instance keeps DuckDB's default.
+ */
+const MAINTENANCE_CACHE_SETTINGS = { enable_external_file_cache: "false" };
+
 const DEFAULT_SPILL_BUDGET = "7GiB";
 const MIB = 1024 ** 2;
 const GIB = 1024 ** 3;
@@ -266,6 +277,7 @@ function instanceSettings(pool: DuckDBPool): Record<string, string> {
       : MAINTENANCE_MEMORY_LIMIT,
     preserve_insertion_order: "false",
     ...PARQUET_WRITE_SETTINGS,
+    ...(report ? {} : MAINTENANCE_CACHE_SETTINGS),
     ...spillSettings(pool),
   };
 }

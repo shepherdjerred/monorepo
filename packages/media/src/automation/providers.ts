@@ -66,7 +66,7 @@ export class ProviderAdmissionDeferred extends IntegrationError {
   constructor(
     service: string,
     readonly retryAt: Date,
-    readonly admission: "lease_busy" | "cooldown",
+    readonly admission: "lease_busy" | "cooldown" | "session_expired",
   ) {
     super(
       service,
@@ -80,7 +80,7 @@ export class ProviderAdmissionDeferred extends IntegrationError {
 export class DatabaseProviderRegistry implements ProviderRegistry {
   private readonly sessions = new Map<
     string,
-    { credentialFingerprint: string; token: string }
+    { credentialFingerprint: string; token: string; accepted: boolean }
   >();
 
   constructor(
@@ -142,6 +142,7 @@ export class DatabaseProviderRegistry implements ProviderRegistry {
       this.sessions.set(id, {
         credentialFingerprint,
         token: await client.login(),
+        accepted: false,
       });
     return client;
   }
@@ -213,6 +214,7 @@ export class DatabaseProviderRegistry implements ProviderRegistry {
           ownerId,
         ),
       );
+      this.acceptSession(providerId);
       await this.db.mediaProvider.update({
         where: { id: providerId },
         data: { lastError: null },
@@ -222,7 +224,16 @@ export class DatabaseProviderRegistry implements ProviderRegistry {
       if (error instanceof ProviderAdmissionDeferred) {
         localRetryAt = error.retryAt;
       } else if (error instanceof IntegrationError) {
-        if (error.kind === "authentication") this.sessions.delete(providerId);
+        if (this.sessionExpired(providerId, error)) {
+          localRetryAt = new Date(
+            Date.now() + policy.minimumIntervalSeconds * 1000,
+          );
+          throw new ProviderAdmissionDeferred(
+            providerId,
+            localRetryAt,
+            "session_expired",
+          );
+        }
         backoffSeconds = Math.max(
           backoffSeconds,
           error.retryAfterSeconds ?? 60,
@@ -244,6 +255,24 @@ export class DatabaseProviderRegistry implements ProviderRegistry {
         },
       });
     }
+  }
+
+  private acceptSession(providerId: string): void {
+    const session = this.sessions.get(providerId);
+    if (session !== undefined) session.accepted = true;
+  }
+
+  /**
+   * Trackers end sessions without notice. Refusing a token they accepted before
+   * means it expired, so the caller retries with a new sign-in. A token they
+   * never accepted is a real failure, which also stops repeated sign-ins.
+   * 403 refuses the action rather than the token.
+   */
+  private sessionExpired(providerId: string, error: IntegrationError): boolean {
+    if (error.kind !== "authentication") return false;
+    const accepted = this.sessions.get(providerId)?.accepted === true;
+    this.sessions.delete(providerId);
+    return accepted && (error.status === 401 || error.status === 412);
   }
 
   private transport(
