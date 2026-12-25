@@ -55,7 +55,7 @@ pub(crate) struct BackfillReport {
     pub(crate) api_usd: f64,
     pub(crate) subscription_equivalent_usd: f64,
     pub(crate) models: Vec<ModelLine>,
-    /// How current budgets would change. Only a dry run fills it in.
+    /// How the turns scanned would change current budgets. Only a dry run fills it in.
     pub(crate) budgets: Vec<BudgetEffect>,
     /// Where the next request continues. `null` at the end.
     pub(crate) next: Option<Position>,
