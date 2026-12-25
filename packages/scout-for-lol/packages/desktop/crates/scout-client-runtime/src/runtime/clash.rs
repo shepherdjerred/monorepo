@@ -13,8 +13,7 @@ use std::time::Instant;
 
 use super::observe::{ObservationSlot, noted_lcu_read, record_endpoint_payload};
 use super::profile::{
-    PROFILE_PASS_BUDGET, PROFILE_SNAPSHOT_ENDPOINTS, collect_values, ids_from, out_of_budget,
-    scalar_id,
+    PROFILE_SNAPSHOT_ENDPOINTS, Pass, collect_values, ids_from, out_of_budget, scalar_id,
 };
 
 pub(super) async fn collect_snapshots(
@@ -23,15 +22,15 @@ pub(super) async fn collect_snapshots(
     payloads: &mut HashMap<String, Vec<u8>>,
     observer: Option<&str>,
     diagnostics: &Diagnostics,
-    tick: u64,
+    pass: Pass,
 ) -> Result<(), String> {
     let endpoints: Vec<_> = PROFILE_SNAPSHOT_ENDPOINTS
         .iter()
         .copied()
         .filter(|(_, _, kind)| *kind == ObservationKind::Clash)
         .collect();
-    let deadline = Instant::now() + PROFILE_PASS_BUDGET;
-    let offset = usize::try_from(tick / 5).unwrap_or_default() % endpoints.len();
+    let deadline = Instant::now() + pass.budget;
+    let offset = usize::try_from(pass.tick / 5).unwrap_or_default() % endpoints.len();
     for (endpoint, key, kind) in endpoints
         .iter()
         .cycle()
@@ -54,7 +53,7 @@ pub(super) async fn collect_snapshots(
         }
     }
     // A separate budget guarantees entity reads even if overview endpoints stall.
-    collect_entities(client, outbox, payloads, observer, diagnostics, tick).await
+    collect_entities(client, outbox, payloads, observer, diagnostics, pass).await
 }
 
 /// One entity read a pass may make.
@@ -214,7 +213,7 @@ async fn collect_entities(
     payloads: &mut HashMap<String, Vec<u8>>,
     observer: Option<&str>,
     diagnostics: &Diagnostics,
-    tick: u64,
+    pass: Pass,
 ) -> Result<(), String> {
     let refused: HashMap<(String, String), String> = outbox
         .refused_clash_reads()
@@ -230,8 +229,8 @@ async fn collect_entities(
     if reads.is_empty() {
         return Ok(());
     }
-    let offset = usize::try_from(tick / 5).unwrap_or_default() % reads.len();
-    let deadline = Instant::now() + PROFILE_PASS_BUDGET;
+    let offset = usize::try_from(pass.tick / 5).unwrap_or_default() % reads.len();
+    let deadline = Instant::now() + pass.budget;
     for read in reads.iter().cycle().skip(offset).take(reads.len()) {
         if out_of_budget(deadline, diagnostics) {
             break;
@@ -289,7 +288,7 @@ mod tests {
     use uuid::Uuid;
 
     use super::super::mock_lcu::MockLcu;
-    use super::collect_snapshots;
+    use super::{Pass, collect_snapshots};
 
     const OWN_ROSTER: &str = "f1c2a7d0-4b9e-4a17-9c3e-2d8f6a5b1c0e";
     /// How many past tournaments the reporting player's Clash history named.
@@ -386,13 +385,14 @@ mod tests {
 
         /// One Clash pass, as the collector runs it every five ticks.
         async fn pass(&mut self, lcu: &MockLcu) -> Result<(), Box<dyn std::error::Error>> {
+            // The tests count requests, so no pass may stop early.
             collect_snapshots(
                 &lcu.client()?,
                 &self.outbox,
                 &mut self.payloads,
                 Some("observer-puuid"),
                 &self.diagnostics,
-                self.tick,
+                Pass::without_deadline(self.tick),
             )
             .await?;
             self.tick += 5;

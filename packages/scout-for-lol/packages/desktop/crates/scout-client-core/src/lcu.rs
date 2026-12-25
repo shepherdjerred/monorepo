@@ -10,6 +10,10 @@ use reqwest::{Client, StatusCode};
 use serde_json::Value;
 use thiserror::Error;
 
+mod http;
+
+use http::{bounded_client, test_server_client};
+
 /// Parsed League lockfile. The password must never be logged or uploaded.
 #[derive(Clone)]
 pub struct LeagueLockfile {
@@ -179,10 +183,14 @@ impl LiveClient {
     /// Returns [`LcuError::BuildClient`] when the local HTTP client cannot be
     /// constructed.
     pub fn new() -> Result<Self, LcuError> {
-        Self::with_base_url(LIVE_CLIENT_BASE_URL)
+        Ok(Self {
+            http: bounded_client(Duration::from_millis(500), Duration::from_secs(2))?,
+            base_url: loopback_origin(LIVE_CLIENT_BASE_URL)?,
+        })
     }
 
-    /// Construct the adapter against another loopback origin, for tests.
+    /// Test only: construct the adapter against another loopback origin, with
+    /// longer timeouts than [`Self::new`].
     ///
     /// # Errors
     ///
@@ -190,14 +198,10 @@ impl LiveClient {
     /// `https` origin on a loopback host, and [`LcuError::BuildClient`] when
     /// the local HTTP client cannot be constructed.
     pub fn with_base_url(base_url: &str) -> Result<Self, LcuError> {
-        let base_url = loopback_origin(base_url)?;
-        let http = Client::builder()
-            .danger_accept_invalid_certs(true)
-            .connect_timeout(Duration::from_millis(500))
-            .timeout(Duration::from_secs(2))
-            .build()
-            .map_err(LcuError::BuildClient)?;
-        Ok(Self { http, base_url })
+        Ok(Self {
+            http: test_server_client()?,
+            base_url: loopback_origin(base_url)?,
+        })
     }
 
     /// Read one allowlisted Live Client resource when the game process is
@@ -265,14 +269,8 @@ impl LcuClient {
     /// Returns [`LcuError::BuildClient`] if the bounded local HTTP client
     /// cannot be constructed.
     pub fn new(lockfile: &LeagueLockfile) -> Result<Self, LcuError> {
-        let http = Client::builder()
-            .danger_accept_invalid_certs(true)
-            .connect_timeout(Duration::from_secs(2))
-            .timeout(Duration::from_secs(5))
-            .build()
-            .map_err(LcuError::BuildClient)?;
         Ok(Self {
-            http,
+            http: bounded_client(Duration::from_secs(2), Duration::from_secs(5))?,
             base_url: format!(
                 "https://{}:{}",
                 IpAddr::V4(Ipv4Addr::LOCALHOST),
@@ -282,8 +280,9 @@ impl LcuClient {
         })
     }
 
-    /// Connect to a mock League client on another loopback origin, for tests.
-    /// It is sent `lockfile`'s credential exactly as the real client would be.
+    /// Test only: connect to a mock League client on another loopback origin.
+    /// It is sent `lockfile`'s credential exactly as the real client would be,
+    /// with longer timeouts than [`Self::new`].
     ///
     /// # Errors
     ///
@@ -292,8 +291,9 @@ impl LcuClient {
     /// the local HTTP client cannot be constructed.
     pub fn with_base_url(base_url: &str, lockfile: &LeagueLockfile) -> Result<Self, LcuError> {
         Ok(Self {
+            http: test_server_client()?,
             base_url: loopback_origin(base_url)?,
-            ..Self::new(lockfile)?
+            authorization: lockfile.authorization(),
         })
     }
 

@@ -154,7 +154,7 @@ async fn collect(
                 payloads,
                 Some(observer),
                 diagnostics,
-                tick,
+                super::profile::Pass::new(tick),
             )
             .await
         }

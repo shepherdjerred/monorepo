@@ -279,23 +279,26 @@ async fn a_lapsed_rejection_is_offered_again_and_uploaded_only_when_wanted()
 
     // The backend has not deployed its reopen yet: the offer is refused.
     answer_offer(&server, game_id, "never");
-    scan(chrono::Utc::now().timestamp_millis()).await?;
+    let before_refusal = chrono::Utc::now().timestamp_millis();
+    scan(before_refusal).await?;
     assert_eq!((server.requests(&offer), server.requests(&upload)), (1, 0));
     // The outbox stamps the refusal from the wall clock, to the second. Read
-    // the clock afterwards so the stamp is never later than `refused`.
+    // the clock on both sides of the scan: "still stands" counts from before
+    // it and "has lapsed" from after it, so a slow machine breaks neither.
     let refused = chrono::Utc::now().timestamp_millis();
 
     // Within the interval the file is settled without a request.
     scan(refused).await?;
-    scan(refused + interval - 2_000).await?;
+    scan(before_refusal + interval - 2_000).await?;
     assert_eq!((server.requests(&offer), server.requests(&upload)), (1, 0));
 
     // Once it lapses the scan asks again — the offer only, no bytes — and
     // a repeat refusal starts a fresh interval.
+    let before_second_refusal = chrono::Utc::now().timestamp_millis();
     scan(refused + interval + 1).await?;
     assert_eq!((server.requests(&offer), server.requests(&upload)), (2, 0));
     let refused_again = chrono::Utc::now().timestamp_millis();
-    scan(refused_again + interval - 2_000).await?;
+    scan(before_second_refusal + interval - 2_000).await?;
     assert_eq!((server.requests(&offer), server.requests(&upload)), (2, 0));
 
     // The backend reopens the replay. The next re-check offer is wanted,

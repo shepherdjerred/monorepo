@@ -1088,11 +1088,11 @@ mod tests {
         // Upload refusals and "never" offers are the server's judgment of the
         // match, which it can reopen.
         for (digest, status) in [("bad-request", 400), ("forbidden", 403), ("never", 409)] {
+            // Read before storing `rejected_at`, which is kept to the second.
+            let just_before = now() + REPLAY_REJECTION_RECHECK_MILLIS - 2_000;
             outbox.mark_replay_rejected(digest, "1", status)?;
             let file = format!("{digest}.rofl");
             outbox.mark_replay_file_handled(&file, 100, 1, digest)?;
-            // Two seconds of slack: `rejected_at` is stored to the second.
-            let just_before = now() + REPLAY_REJECTION_RECHECK_MILLIS - 2_000;
             assert!(outbox.replay_handled(digest, just_before)?, "{digest}");
             assert!(
                 outbox.replay_file_handled(&file, 100, 1, just_before)?,
@@ -1123,8 +1123,8 @@ mod tests {
 
         // The re-check offer is refused again: the rejection stands for
         // another full interval from this answer.
-        outbox.mark_replay_rejected("never", "1", 409)?;
         let just_before = now() + REPLAY_REJECTION_RECHECK_MILLIS - 2_000;
+        outbox.mark_replay_rejected("never", "1", 409)?;
         assert!(outbox.replay_handled("never", just_before)?);
         assert!(outbox.replay_file_handled("never.rofl", 100, 1, just_before)?);
         assert!(!outbox.replay_handled("never", now() + REPLAY_REJECTION_RECHECK_MILLIS + 1)?);
