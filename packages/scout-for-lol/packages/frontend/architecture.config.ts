@@ -35,4 +35,30 @@ export default defineArchitecture({
       to: ["components", "layouts", "lib", "pages"],
     },
   ],
+  owners: [
+    {
+      name: "middleware-is-loaded-by-astro",
+      comment:
+        "Astro loads this file by name. It is not a module for others to use.",
+      module: "middleware",
+    },
+    {
+      name: "assert-stub-is-a-bundler-alias",
+      comment:
+        "An alias that Vite puts in place of a server-only package in the browser bundle. No source file imports it by path.",
+      module: "assert-stub",
+    },
+    {
+      name: "resvg-stub-is-a-bundler-alias",
+      comment:
+        "An alias that Vite puts in place of a server-only package in the browser bundle. No source file imports it by path.",
+      module: "resvg-stub",
+    },
+    {
+      name: "satori-stub-is-a-bundler-alias",
+      comment:
+        "An alias that Vite puts in place of a server-only package in the browser bundle. No source file imports it by path.",
+      module: "satori-stub",
+    },
+  ],
 });

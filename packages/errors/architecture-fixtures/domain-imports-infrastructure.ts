@@ -1,3 +1,3 @@
-import "../src/infrastructure/db.ts";
+import "#infrastructure/db.ts";
 
 export const illegalDomainDependency = true;

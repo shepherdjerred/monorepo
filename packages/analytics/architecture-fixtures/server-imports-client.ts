@@ -1,3 +1,3 @@
-import "../src/client/routes.tsx";
+import "#client/routes.tsx";
 
 export const illegalServerDependency = true;

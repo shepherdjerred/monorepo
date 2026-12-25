@@ -2,7 +2,7 @@ import { recommended } from "@shepherdjerred/oxlint-config";
 
 export default recommended({
   react: true,
-  extraIgnores: ["generated/**", "dist/**", "architecture-fixtures/**"],
+  extraIgnores: ["generated/**", "dist/**"],
   overrides: [
     {
       // Prisma and Vite load their configs under Node, where `Bun` does not exist.

@@ -731,8 +731,8 @@
       "dependsOn": ["@shepherdjerred/oxlint-config#build"],
       "passThroughEnv": ["CI_CHANGED_BASE"]
     },
-    // Not cached: the architecture allowlist is compared with its copy at the
-    // change base, which no input hash covers.
+    // Not cached: the architecture allowlist and each architecture-gaps.json are
+    // compared with their copies at the change base, which no input hash covers.
     "//#compliance-check": {
       "cache": false,
       "passThroughEnv": ["CI_CHANGED_BASE"],
@@ -769,6 +769,8 @@
         "packages/**/prisma/schema.prisma",
         "packages/**/tsconfig.json",
         "packages/**/architecture.config.ts",
+        "packages/**/architecture-gaps.json",
+        "packages/architecture/src/**",
         "!packages/**/node_modules/**",
         "packages/*/oxlint.config.*",
         "packages/*/eslint.config.*"

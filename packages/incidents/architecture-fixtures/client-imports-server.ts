@@ -1,3 +1,3 @@
-import "../src/server/routes.ts";
+import "#server/routes.ts";
 
 export const illegalClientDependency = true;

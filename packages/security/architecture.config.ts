@@ -47,4 +47,12 @@ export default defineArchitecture({
     from,
     to: [...to],
   })),
+  owners: [
+    {
+      name: "router-is-a-public-entry",
+      comment:
+        "The public router entry for other workspaces. Code in this package imports the server layer directly.",
+      module: "router",
+    },
+  ],
 });

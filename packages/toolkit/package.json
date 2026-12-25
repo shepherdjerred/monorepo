@@ -10,6 +10,7 @@
     "#handlers/*": "./src/handlers/*",
     "#architecture": "./architecture.config.ts",
     "#build": "./src/build.ts",
+    "#src/*": "./src/*",
     "#lib/*": "./src/lib/*",
     "#commands/*": "./src/commands/*",
     "#test/*": "./test/*"

@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "unassignedModules": [
+    "src/index.ts",
+    "src/lib/apply.ts",
+    "src/lib/config.ts",
+    "src/lib/csv/rows.ts",
+    "src/lib/display.ts",
+    "src/lib/finance-vault.ts",
+    "src/lib/knowledge/definitions.ts",
+    "src/lib/knowledge/history.ts",
+    "src/lib/knowledge/store.ts",
+    "src/lib/knowledge/types.ts",
+    "src/lib/logger.ts",
+    "src/lib/mail/affinity.ts",
+    "src/lib/mail/candidates.ts",
+    "src/lib/mail/index.ts",
+    "src/lib/mail/match.ts",
+    "src/lib/mail/parse.ts",
+    "src/lib/mail/types.ts",
+    "src/lib/pdf/extract.ts",
+    "src/lib/pdf/money.ts",
+    "src/lib/purchase-item.ts",
+    "src/lib/sampling.ts",
+    "src/lib/usage.ts"
+  ],
+  "openLayers": ["lib/classifier", "lib/enrichment", "lib/verification"]
+}

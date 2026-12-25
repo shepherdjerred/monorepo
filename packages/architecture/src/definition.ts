@@ -103,7 +103,7 @@ export type Owner = z.output<typeof OwnerSchema>;
  * too. Two layers in a containment relationship cannot both be treated as
  * distinct regions of the tree.
  */
-function contains(ancestor: string, descendant: string): boolean {
+export function contains(ancestor: string, descendant: string): boolean {
   return descendant === ancestor || descendant.startsWith(`${ancestor}/`);
 }
 

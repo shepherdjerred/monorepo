@@ -37,6 +37,7 @@
   "author": "Jerred Shepherd",
   "license": "GPL-3.0",
   "imports": {
-    "#architecture": "./architecture.config.ts"
+    "#architecture": "./architecture.config.ts",
+    "#lib/*": "./src/lib/*"
   }
 }

@@ -111,7 +111,7 @@ export default defineArchitecture({
       "temporal/match/match-context",
       "league/tasks/postmatch/match-report-standard",
       "progression/postmatch",
-      "dares/dares/evaluation/dare-postmatch-timeline",
+      "dares/evaluation/dare-postmatch-timeline",
       "temporal/prematch/prematch-context",
       "temporal/prematch/prematch-reads",
     ].map((from) => ({

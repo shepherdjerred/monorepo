@@ -80,6 +80,50 @@ export default defineArchitecture({
 Layer paths are restricted to `kebab-case` segments, so a layer path can never
 inject regular-expression syntax into a generated rule.
 
+### Every module has a layer
+
+Once a package declares a boundary, `check-architecture` fails a module under
+its source root that no rule covers. A layer is any path a boundary names in
+`from` or `to`; there is no separate list of layers to keep in step. A module is
+covered when it is
+
+- in a layer that has a rule about its own imports (it is a boundary's `from`),
+- in a layer that every other layer is forbidden to import, as for a CLI's
+  command layer, or
+- an owner's `module`, because that rule names every importer.
+
+A package with no boundaries is not checked, so a small one does not have to
+invent layers. Tests (`*.test.*`, `*.spec.*`, `__tests__/`), `.d.ts` files and
+`generated/` directories need no layer.
+
+To fix a failure, do one of:
+
+- move the module into a layer's directory;
+- add a boundary `from` its directory or file stem, with what it may not import.
+  `config` covers both `config.ts` and `config/`;
+- for an entry point such as `index.ts`, add an [owner](#modules-with-a-fixed-set-of-importers)
+  with the files that may import it, or none.
+
+Each new rule needs its fixture. Two mistakes always fail: a layer path that
+matches no file, and a layer that holds every module and so separates nothing.
+
+Gaps that existed when the rule landed are recorded in the package's
+`architecture-gaps.json`:
+
+| Field               | Meaning                                                                                       |
+| ------------------- | --------------------------------------------------------------------------------------------- |
+| `unassignedModules` | modules in no layer                                                                           |
+| `openLayers`        | layers that some boundary names in `to`, but that may import anything and that others may use |
+
+The file only shrinks. An entry whose gap is closed fails until
+`bun run check-architecture --write`, run in the package, removes it, and the
+last removal deletes the file. `--write` never adds an entry, and
+`compliance-check` refuses one that the change base did not have, so a renamed
+module needs a layer too.
+
+The file sits in the package, not in one repository-wide list, so that the
+package's own `lint` hashes it and a change to it selects that package alone.
+
 ### Several source roots
 
 A package whose modules sit in more than one directory lists them in
@@ -266,14 +310,13 @@ without evidence that it bites fails the suite.
 
 ### Wiring checklist
 
-Fixtures are deliberately broken code, so three things have to know to leave
-them alone. The first is already done for you:
+Fixtures break an architecture rule on purpose. Three tools have to handle that:
 
-| Concern    | What is needed                                                                                                                                                                                                                    |
-| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Oxlint     | Nothing — `@shepherdjerred/oxlint-config` ignores `**/architecture-fixtures/**/*` by default. **But `ignores` replaces that default** (prefer `extraIgnores`), so a package passing its own `ignores` list must repeat the entry. |
-| TypeScript | The fixture directory must not be compiled. Packages with an explicit `include` already exclude it; a package without one needs `"exclude": ["architecture-fixtures"]`.                                                           |
-| Meta-test  | Put it where the package's `test` script **and** its `ci-tests.json` steps actually look, and reach the config through `#architecture`. **Verify, do not assume** — see below.                                                    |
+| Concern    | What is needed                                                                                                                                                                 |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Oxlint     | Nothing. Fixtures are linted like other code, so import the target through a `#` subpath import; `no-parent-imports` refuses `../src/...`.                                     |
+| TypeScript | The fixture directory must not be compiled. Packages with an explicit `include` already exclude it; a package without one needs `"exclude": ["architecture-fixtures"]`.        |
+| Meta-test  | Put it where the package's `test` script **and** its `ci-tests.json` steps actually look, and reach the config through `#architecture`. **Verify, do not assume** — see below. |
 
 A meta-test that is never discovered is the same failure this harness exists to
 prevent, one level up: the suite stays green while proving nothing. Several

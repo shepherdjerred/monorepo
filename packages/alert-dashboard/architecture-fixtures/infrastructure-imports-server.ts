@@ -1,3 +1,3 @@
-import "../src/server/change-bus.ts";
+import "#server/change-bus";
 
 export const illegalInfrastructureDependency = true;

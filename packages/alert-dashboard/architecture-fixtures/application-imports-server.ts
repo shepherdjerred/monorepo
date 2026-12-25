@@ -1,3 +1,3 @@
-import "../src/server/metrics.ts";
+import "#server/metrics";
 
 export const illegalApplicationDependency = true;

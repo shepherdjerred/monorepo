@@ -47,4 +47,20 @@ export default defineArchitecture({
     from,
     to: [...to],
   })),
+  owners: [
+    {
+      name: "index-is-an-entry-point",
+      comment:
+        "An entry point: it starts or exposes the package, so importing it from inside would run it or close a cycle.",
+      module: "index",
+      tests: "exempt",
+    },
+    {
+      name: "test-support-is-for-tests",
+      comment:
+        "Helpers that read other workspace sources. Product code must not ship them.",
+      module: "test-support",
+      tests: "exempt",
+    },
+  ],
 });

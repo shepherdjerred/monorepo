@@ -1,3 +1,3 @@
-import "../src/client/main.tsx";
+import "#client/main.tsx";
 
 export const illegalServerDependency = true;

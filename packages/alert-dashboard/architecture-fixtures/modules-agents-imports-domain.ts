@@ -1,3 +1,3 @@
-import "../src/domain/alert.ts";
+import "#domain/alert";
 
 export const illegalAgentsModuleDependency = true;

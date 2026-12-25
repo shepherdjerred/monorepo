@@ -221,6 +221,7 @@
       // runs cluster-entry.ts.
       "entry": [
         "architecture.config.ts",
+        "architecture-fixtures/**/*.ts",
         "src/server/cluster-entry.ts",
         "src/server/diff-cli.ts",
         "src/server/setup-cli.ts"
@@ -532,8 +533,16 @@
       "ignoreDependencies": ["@iconify-json/heroicons"]
     },
     "packages/monarch": {
-      "entry": ["src/**/*.test.ts", "scripts/**/*.ts"],
-      "project": ["src/**/*.ts", "scripts/**/*.ts"]
+      "entry": [
+        "src/**/*.test.ts",
+        "scripts/**/*.ts",
+        "architecture-fixtures/**/*.ts"
+      ],
+      "project": [
+        "src/**/*.ts",
+        "scripts/**/*.ts",
+        "architecture-fixtures/**/*.ts"
+      ]
     },
     "packages/landing-pages": {
       // check-architecture loads this config by filename from the package root.
@@ -619,14 +628,20 @@
       "project": ["src/**/*.ts"]
     },
     "packages/toolkit": {
-      "entry": ["scripts/**/*.ts", "test/**/*.ts", "test-integration/**/*.ts"],
+      "entry": [
+        "scripts/**/*.ts",
+        "test/**/*.ts",
+        "test-integration/**/*.ts",
+        "architecture-fixtures/**/*.ts"
+      ],
       // Lighthouse is spawned via Node subprocess so its dynamic audit assets stay outside dist/toolkit.
       "ignoreDependencies": ["lighthouse"],
       "project": [
         "src/**/*.{ts,tsx}",
         "scripts/**/*.ts",
         "test/**/*.ts",
-        "test-integration/**/*.ts"
+        "test-integration/**/*.ts",
+        "architecture-fixtures/**/*.ts"
       ]
     },
     "packages/tasknotes-macos": {

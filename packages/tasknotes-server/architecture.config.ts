@@ -32,5 +32,50 @@ export default defineArchitecture({
       from: "v1",
       to: ["infrastructure", "routes", "middleware"],
     },
+    {
+      name: "config-is-a-leaf",
+      comment:
+        "Settings are read before anything else exists, so reading them must not load an adapter or a route.",
+      from: "config",
+      to: ["protocol", "infrastructure", "v1", "routes", "middleware"],
+    },
+    {
+      name: "metrics-is-a-leaf",
+      comment:
+        "Every layer records metrics, so whatever this module imports becomes a dependency of all of them.",
+      from: "metrics",
+      to: ["protocol", "infrastructure", "v1", "routes", "middleware"],
+    },
+    {
+      name: "web-ui-is-a-leaf",
+      comment:
+        "Serves the built web client from disk and needs nothing from the sync engine.",
+      from: "web-ui",
+      to: ["protocol", "infrastructure", "v1", "routes", "middleware"],
+    },
+  ],
+  owners: [
+    {
+      name: "index-is-an-entry-point",
+      comment:
+        "An entry point: it starts or exposes the package, so importing it from inside would run it or close a cycle.",
+      module: "index",
+      tests: "exempt",
+    },
+    {
+      name: "app-is-composed-by-the-entry-point",
+      comment:
+        "Wires every route and middleware together. Anything below it would import its own caller.",
+      module: "app",
+      allowedFrom: ["index"],
+      tests: "exempt",
+    },
+    {
+      name: "bugsink-is-initialised-once",
+      comment:
+        "Starts error reporting for the process, which the entry point does once.",
+      module: "bugsink",
+      allowedFrom: ["index"],
+    },
   ],
 });

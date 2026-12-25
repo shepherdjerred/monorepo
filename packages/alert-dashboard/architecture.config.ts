@@ -86,5 +86,28 @@ export default defineArchitecture({
       to: ["server"],
     },
     ...moduleBoundaries(MODULE_IDS),
+    {
+      name: "shared-is-contract-only",
+      comment:
+        "Wire contracts stay usable from every layer. The one server edge is shared/trpc-contract.ts, a type-only import of the tRPC router.",
+      from: "shared",
+      to: ["domain", "application", "infrastructure", "client", "modules"],
+    },
+  ],
+  owners: [
+    {
+      name: "dev-is-an-entry-point",
+      comment:
+        "The development server. Importing it starts a server on fixture data.",
+      module: "dev",
+    },
+    {
+      name: "test-fixtures-are-for-tests",
+      comment:
+        "Invented alerts and services. Only tests, their page helpers and the development server may use them.",
+      module: "test-fixtures",
+      allowedFrom: ["dev", "client/ops/pages/facet-page-test-helpers"],
+      tests: "exempt",
+    },
   ],
 });

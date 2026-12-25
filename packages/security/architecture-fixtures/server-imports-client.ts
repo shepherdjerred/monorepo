@@ -1,3 +1,3 @@
-import "../src/client/search.ts";
+import "#client/search.ts";
 
 export const illegalServerDependency = true;

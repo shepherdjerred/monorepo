@@ -737,7 +737,6 @@
       "options no-restricted-imports sha256:54474389fb2f @ src/**/*.tsx": "legacy: unreviewed"
     },
     "packages/analytics/oxlint.config.ts": {
-      "ignore architecture-fixtures/**": "legacy: unreviewed",
       "ignore dist/**": "legacy: unreviewed",
       "ignore generated/**": "legacy: unreviewed",
       "off custom-rules/prefer-bun-apis @ prisma.config.ts": "legacy: unreviewed",
@@ -1029,7 +1028,6 @@
       "ignore src/env.d.ts": "legacy: unreviewed"
     },
     "packages/golink/oxlint.config.ts": {
-      "ignore architecture-fixtures/**": "legacy: unreviewed",
       "ignore dist/**": "legacy: unreviewed",
       "ignore generated/**": "legacy: unreviewed",
       "ignore oxlint.config.ts": "legacy: unreviewed",
@@ -1086,7 +1084,6 @@
       "off no-console @ *": "legacy: unreviewed"
     },
     "packages/incidents/oxlint.config.ts": {
-      "ignore architecture-fixtures/**": "legacy: unreviewed",
       "ignore dist/**": "legacy: unreviewed",
       "ignore generated/**": "legacy: unreviewed",
       "ignore oxlint.config.ts": "legacy: unreviewed",
@@ -1248,7 +1245,6 @@
       "ignore **/*.mjs": "legacy: unreviewed",
       "ignore **/.astro/**/*": "legacy: unreviewed",
       "ignore **/.cache/**/*": "legacy: unreviewed",
-      "ignore **/architecture-fixtures/**/*": "legacy: unreviewed",
       "ignore **/build/**/*": "legacy: unreviewed",
       "ignore **/dist/**/*": "legacy: unreviewed",
       "ignore **/generated/**/*": "legacy: unreviewed",
@@ -1468,7 +1464,6 @@
       "flag lint oxlint-run --no-astro-check": "legacy: unreviewed"
     },
     "packages/security/oxlint.config.ts": {
-      "ignore architecture-fixtures/**": "legacy: unreviewed",
       "ignore dist/**": "legacy: unreviewed",
       "ignore generated/**": "legacy: unreviewed",
       "ignore oxlint.config.ts": "legacy: unreviewed",
@@ -1717,7 +1712,6 @@
       "exempt format **/*.sql": "stated in the config",
       "exempt format **/{Dockerfile,Dockerfile.*,*.Dockerfile,*.dockerfile}": "stated in the config",
       "exempt lint **/*.{json,jsonc}": "stated in the config",
-      "exempt lint packages/alert-dashboard/architecture-fixtures/**": "stated in the config",
       "exempt lint packages/storm-forum/stubs/**/*.php": "stated in the config"
     },
     "scripts/oxlint.config.ts": {

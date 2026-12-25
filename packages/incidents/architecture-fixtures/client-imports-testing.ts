@@ -1,3 +1,3 @@
-import "../src/testing/hub.ts";
+import "#testing/hub.ts";
 
 export const illegalClientTestingDependency = true;

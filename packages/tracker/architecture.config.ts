@@ -32,5 +32,33 @@ export default defineArchitecture({
       from: "client",
       to: ["server"],
     },
+    {
+      name: "shared-is-contract-only",
+      comment:
+        "Wire contracts stay usable from the browser and the server. The one server edge is shared/contract.ts, a type-only import of the tRPC router.",
+      from: "shared",
+      to: ["domain", "application", "infrastructure", "client"],
+    },
+  ],
+  owners: [
+    {
+      name: "dev-is-an-entry-point",
+      comment: "The development script. Importing it starts two processes.",
+      module: "dev",
+    },
+    {
+      name: "e2e-port-is-for-playwright",
+      comment:
+        "Port selection for the Playwright config. The server takes its port from configuration.",
+      module: "e2e-port",
+      tests: "exempt",
+    },
+    {
+      name: "testing-is-for-tests",
+      comment:
+        "Test databases and in-memory adapters. Product code must not ship them.",
+      module: "testing",
+      tests: "exempt",
+    },
   ],
 });
