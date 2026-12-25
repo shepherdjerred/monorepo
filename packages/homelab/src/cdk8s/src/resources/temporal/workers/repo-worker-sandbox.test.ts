@@ -203,7 +203,11 @@ describe("Temporal repo worker Codex remediation sandbox", () => {
       ).toMatchObject([
         {
           name: "empty-tmp",
-          command: ["find", "/tmp", "-mindepth", "1", "-delete"],
+          command: [
+            "sh",
+            "-c",
+            String.raw`find /tmp -mindepth 1 -type d ! -perm -u=rwx -exec chmod u+rwx {} \; && find /tmp -mindepth 1 -delete`,
+          ],
           volumeMounts: [tmpMount],
         },
       ]);
