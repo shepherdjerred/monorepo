@@ -249,8 +249,11 @@ test.each([
   },
 );
 
-test("episodes titled after their own season arrive", async () => {
-  const f = await fixture("Example.Show.S01E01-E02.Season.1.1080p.WEB-DL.mkv");
+test.each([
+  { why: "are titled after their season", tail: ".Season.1.1080p.WEB-DL" },
+  { why: "name their quality after a dash", tail: " - 1080p WEBRip [NTb]" },
+])("episodes that $why arrive", async ({ tail }) => {
+  const f = await fixture(`Example Show S01E01-E02${tail}.mkv`);
   const plan = await publish(f);
   expect(plan.map((entry) => entry.mediaIds.toSorted())).toEqual([
     [f.files.media.id, f.second.id].toSorted(),
