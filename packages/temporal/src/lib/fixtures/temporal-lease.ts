@@ -17,6 +17,10 @@ const leasedEnvironments = new WeakMap<
 const activeEnvironments = new Set<TestWorkflowEnvironment>();
 const installedTargets = new WeakSet<object>();
 
+// The SDK waits 5 seconds by default, which a busy host can exceed while the
+// server process is still starting.
+const SERVER_STARTUP_TIMEOUT = "30s";
+
 export function attachTemporalEnvironmentLease(
   environment: TestWorkflowEnvironment,
   options: { ttlMs?: number; tendDir?: string } = {},
@@ -70,7 +74,10 @@ export function installTemporalTestEnvironmentLifecycle(
   target.createTimeSkipping = async (
     opts?: TimeSkippingTestWorkflowEnvironmentOptions,
   ): Promise<TestWorkflowEnvironment> => {
-    const environment = await originalCreateTimeSkipping(opts);
+    const environment = await originalCreateTimeSkipping({
+      ...opts,
+      server: { startupTimeout: SERVER_STARTUP_TIMEOUT, ...opts?.server },
+    });
     try {
       await attachTemporalEnvironmentLease(environment, leaseOptions);
       return environment;
@@ -84,7 +91,10 @@ export function installTemporalTestEnvironmentLifecycle(
   target.createLocal = async (
     opts?: LocalTestWorkflowEnvironmentOptions,
   ): Promise<TestWorkflowEnvironment> => {
-    const environment = await originalCreateLocal(opts);
+    const environment = await originalCreateLocal({
+      ...opts,
+      server: { startupTimeout: SERVER_STARTUP_TIMEOUT, ...opts?.server },
+    });
     try {
       await attachTemporalEnvironmentLease(environment, leaseOptions);
       return environment;

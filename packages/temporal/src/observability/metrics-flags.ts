@@ -92,6 +92,13 @@ export function createFlagInventoryMetrics(
     labelNames: pairLabels,
     registers: [registry],
   });
+  const pending = new Gauge({
+    name: "feature_flag_inventory_pending",
+    help: "Flag this worker declares that the running Flags server does not",
+    labelNames: flagLabels,
+    registers: [registry],
+  });
+  const previousPending = new Map<string, readonly string[]>();
   const expectedIds = new Set(deployments.map((deployment) => deployment.id));
   const previous = new Map<string, RecordedExceptionIdentity[]>();
   const previousFlags = new Map<string, string[]>();
@@ -104,6 +111,16 @@ export function createFlagInventoryMetrics(
     );
   }
   return {
+    /** Replaces the deployment's flags waiting for a newer Flags server. */
+    observePending(deployment: FlagDeployment, flags: readonly string[]): void {
+      for (const flag of previousPending.get(deployment.id) ?? []) {
+        pending.remove({ deployment: deployment.id, flag });
+      }
+      for (const flag of flags) {
+        pending.set({ deployment: deployment.id, flag }, 1);
+      }
+      previousPending.set(deployment.id, flags);
+    },
     observeDeployment(
       deployment: FlagDeployment,
       liveFlags: readonly FlagValue[],

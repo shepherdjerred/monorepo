@@ -39,6 +39,7 @@ test("replacement observer OFF wins over old ON and stale observations disappear
     "FeatureFlagExceptionReviewOverdue",
     "FeatureFlagEvaluationErrors",
     "FeatureFlagInventoryObservationStale",
+    "FeatureFlagInventoryPending",
     "FlagsDown",
     "FeatureFlagSnapshotStale",
     "FeatureFlagProviderInitFailing",
@@ -214,6 +215,47 @@ test("ignores retained workflow pods exporting feature_flag_inventory_expected",
             expr: `count(${stale})`,
             eval_time: "5m",
             exp_samples: [{ labels: "{}", value: 1 }],
+          },
+        ],
+      },
+    ],
+  });
+});
+
+test("reports pending flags from live workers only", async () => {
+  const pending = getFlagsRuleGroups()
+    .flatMap((group) => group.rules ?? [])
+    .find((rule) => rule.alert === "FeatureFlagInventoryPending");
+  expect(pending?.for).toBe("2h");
+  const expr = pending?.expr.value;
+  if (typeof expr !== "string") throw new TypeError("Missing pending alert");
+  await runPromtoolFixture({
+    evaluation_interval: "1m",
+    tests: [
+      {
+        interval: "1m",
+        input_series: [
+          {
+            series:
+              'feature_flag_inventory_pending{container="temporal-repo-worker",pod="temporal-temporal-repo-worker-live",deployment="scout/prod",flag="new_flag"}',
+            values: "1+0x10",
+          },
+          {
+            series:
+              'feature_flag_inventory_pending{container="temporal-repo-worker",pod="temporal-delivery-wf-retained-abc",deployment="scout/prod",flag="old_flag"}',
+            values: "1+0x10",
+          },
+        ],
+        promql_expr_test: [
+          {
+            expr,
+            eval_time: "5m",
+            exp_samples: [
+              {
+                labels: '{deployment="scout/prod",flag="new_flag"}',
+                value: 1,
+              },
+            ],
           },
         ],
       },

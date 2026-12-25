@@ -107,6 +107,27 @@ describe("attachTemporalEnvironmentLease", () => {
     expect(await readdir(leasesDir)).toEqual([]);
   });
 
+  test("gives servers longer to start unless the caller chose a limit", async () => {
+    directory = await mkdtemp(path.join(tmpdir(), "temporal-startup-"));
+    const received: unknown[] = [];
+    const create = (opts?: { server?: { startupTimeout?: unknown } }) => {
+      received.push(opts?.server?.startupTimeout);
+      return Promise.resolve(
+        Object.assign(Object.create(null), {
+          address: "127.0.0.1:42003",
+          teardown: () => Promise.resolve(),
+        }),
+      );
+    };
+    const fakeTarget = { createTimeSkipping: create, createLocal: create };
+    installTemporalTestEnvironmentLifecycle(fakeTarget, { tendDir: directory });
+
+    await fakeTarget.createTimeSkipping();
+    await fakeTarget.createLocal();
+    await fakeTarget.createLocal({ server: { startupTimeout: "1s" } });
+    expect(received).toEqual(["30s", "30s", "1s"]);
+  });
+
   test("parses direct temporal-test-server children and ignores unrelated processes", () => {
     const samplePs = [
       "  101     1 /sbin/launchd",

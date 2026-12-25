@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { beforeAll, describe, expect, test } from "vitest";
 import { App } from "cdk8s";
 import { parseAllDocuments } from "yaml";
 import { z } from "zod";
@@ -36,11 +36,18 @@ function synthesize(outdir: string, create: (app: App) => unknown) {
   });
 }
 
-function resources() {
-  return synthesize(".test-synth-temporal-server-lifecycle", (app) => {
+// Building the charts passes the 5 s test limit on a busy machine, so it
+// happens once, in a hook, which has a 60 s limit.
+let rendered: ReturnType<typeof synthesize>;
+beforeAll(() => {
+  rendered = synthesize(".test-synth-temporal-server-lifecycle", (app) => {
     createTemporalChart(app);
     createTemporalWorkersChart(app);
   });
+});
+
+function resources() {
+  return rendered;
 }
 
 /**
