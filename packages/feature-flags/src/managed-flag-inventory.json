@@ -919,20 +919,10 @@
       "source": "schedule-reruns",
       "purpose": "Run an opted-in Temporal schedule again, a bounded number of times, after a transient failure. An unavailable Flags source starts no reruns.",
       "type": "boolean",
-      "default": false,
+      "default": true,
       "rollouts": [],
       "rules": [],
-      "thresholdRollouts": [],
-      "defaultOffExceptions": [
-        {
-          "environment": "prod",
-          "status": "implementing",
-          "reason": "The worker that registers runScheduleReruns has not received production traffic, and no live rerun has been observed.",
-          "issue": "AI-2190",
-          "enableWhen": "The worker release carrying runScheduleReruns has 100% of traffic, temporal-schedule-reruns is unpaused, and its runs complete with the flag off.",
-          "reviewBy": "2027-01-15"
-        }
-      ]
+      "thresholdRollouts": []
     },
     {
       "key": "ci-extended-verify-dispatch-enabled",

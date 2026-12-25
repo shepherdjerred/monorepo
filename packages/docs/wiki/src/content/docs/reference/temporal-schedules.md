@@ -75,7 +75,7 @@ noon after an outage.
 A failed run is not repeated before its next slot unless its definition sets
 `rerunAfterFailure`. The `temporal-schedule-reruns` schedule checks the opted-in
 ones every ten minutes and triggers a due rerun with overlap policy `SKIP`. It
-does nothing until the `temporal-schedule-reruns-enabled` flag is on.
+does nothing while the `temporal-schedule-reruns-enabled` flag is off.
 
 | Rule                | Value                                                                    |
 | ------------------- | ------------------------------------------------------------------------ |
