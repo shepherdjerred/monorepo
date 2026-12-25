@@ -72,6 +72,8 @@ export async function* runSubscriptionCodexEvents(input: {
       "-c",
       "allow_login_shell=false",
       "-c",
+      "features.plugins=false",
+      "-c",
       'shell_environment_policy.inherit="all"',
       "-c",
       `shell_environment_policy.exclude=${JSON.stringify(input.excludedKeys)}`,

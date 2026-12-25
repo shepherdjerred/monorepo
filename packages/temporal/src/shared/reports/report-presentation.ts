@@ -206,7 +206,10 @@ const SUBJECT_POLICIES = {
   "scout-season-refresh": (report) =>
     subjectFromCopy(report, {
       clear: "Scout season: Dates up to date",
-      changed: "Scout season: Update PR opened",
+      changed:
+        report.remediation?.prUrl === undefined
+          ? "Scout season: Date changes found"
+          : "Scout season: Update PR opened",
       attention: "Scout season: Dates need review",
       pending: "Scout season: Check pending",
       inconclusive: "Scout season: Could not finish",

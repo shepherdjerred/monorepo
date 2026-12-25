@@ -1,4 +1,4 @@
-import { Duration, type Size, type Chart } from "cdk8s";
+import { ApiObject, Duration, JsonPatch, type Size, type Chart } from "cdk8s";
 import {
   Capability,
   type Container,
@@ -17,6 +17,7 @@ import {
   setRevisionHistoryLimit,
   withCommonProps,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
+import { PROD_NODE_HOSTNAME } from "@shepherdjerred/homelab/cdk8s/src/misc/nodes.ts";
 import { createServiceMonitor } from "@shepherdjerred/homelab/cdk8s/src/misc/probes/service-monitor.ts";
 import { ServiceMonitorSpecEndpointsMetricRelabelingsAction } from "@shepherdjerred/homelab/cdk8s/generated/imports/monitoring.coreos.com.ts";
 import { mountCloneScratch } from "./clone-scratch.ts";
@@ -64,7 +65,7 @@ export type TemporalDomainWorkerProps = {
   /**
    * For workers that clone the monorepo: the name of a disk-backed claim to
    * create and mount at `/tmp` in place of a node-disk `emptyDir`. Requires the
-   * default `Recreate` strategy. Set it with `cloneScratch()`.
+   * default `Recreate` strategy. Set it with `codexCloneWorker()`.
    */
   cloneScratchClaim?: string;
   /**
@@ -79,6 +80,22 @@ export type TemporalDomainWorkerProps = {
    */
   terminationGracePeriodSeconds?: number;
 };
+
+/**
+ * A pod does not start on a node without its Localhost profile, and only the
+ * production node has one.
+ */
+function pinToProfileNode(
+  deployment: Deployment,
+  localhostProfile: string | undefined,
+): void {
+  if (localhostProfile === undefined) return;
+  ApiObject.of(deployment).addJsonPatch(
+    JsonPatch.add("/spec/template/spec/nodeSelector", {
+      "kubernetes.io/hostname": PROD_NODE_HOSTNAME,
+    }),
+  );
+}
 
 function mountTmp(
   chart: Chart,
@@ -239,6 +256,7 @@ export function createTemporalDomainWorker(
       },
     }),
   );
+  pinToProfileNode(deployment, props.sandboxSeccompProfile);
   mountTmp(chart, { deployment, container, image, props });
   for (const mount of props.volumeMounts ?? []) {
     container.mount(mount.path, mount.volume, { readOnly: mount.readOnly });

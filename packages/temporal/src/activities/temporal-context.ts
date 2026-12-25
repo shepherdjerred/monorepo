@@ -30,3 +30,19 @@ export function startToCloseTimeoutMsOrUndefined(): number | undefined {
     return undefined;
   }
 }
+
+export function isActivityRetry(): boolean {
+  try {
+    return Context.current().info.attempt > 1;
+  } catch {
+    return false;
+  }
+}
+
+export function workflowRunIdOrUndefined(): string | undefined {
+  try {
+    return Context.current().info.workflowExecution?.runId;
+  } catch {
+    return undefined;
+  }
+}

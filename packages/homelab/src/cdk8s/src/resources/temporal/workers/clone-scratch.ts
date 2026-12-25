@@ -6,6 +6,7 @@ import {
   SeccompProfileType,
   Volume,
 } from "cdk8s-plus-31";
+import promotionPolicy from "homelab/src/talos/seccomp/promotion-policy.json" with { type: "json" };
 import { ZfsSataVolume } from "@shepherdjerred/homelab/cdk8s/src/misc/storage/zfs-sata-volume.ts";
 
 /**
@@ -18,11 +19,16 @@ const CLONE_SCRATCH_SIZE = Size.gibibytes(64);
 /** Covers the measured 7-day peak RSS (repo-worker 3.50 GiB) plus headroom. */
 const CLONE_WORKER_MEMORY_LIMIT = Size.gibibytes(6);
 
-/** Domain-worker props for a worker that clones the monorepo. */
-export function cloneScratch(claimName: string) {
+/**
+ * Domain-worker props for a worker that clones the monorepo and runs Codex. The
+ * reviewed Talos profile lets Codex use its sandbox while the worker stays
+ * non-root and without capabilities.
+ */
+export function codexCloneWorker(claimName: string) {
   return {
     cloneScratchClaim: claimName,
     memoryLimit: CLONE_WORKER_MEMORY_LIMIT,
+    sandboxSeccompProfile: `profiles/${promotionPolicy.selected}`,
   };
 }
 

@@ -1,27 +1,32 @@
-import { chmod, mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import nodePath from "node:path";
-import { simpleGit } from "simple-git";
 import {
   scoutSeasonRefreshDurationSeconds,
   scoutSeasonRefreshRunsTotal,
 } from "#observability/metrics.ts";
 import { createGitHubAppInstallationToken } from "#lib/github-app-token.ts";
+import { refusalFailure } from "#activities/remediation/checkout-changes.ts";
+import { createRemediationActivitySignal } from "#activities/remediation/codex-pr-remediation-publish.ts";
 import {
-  installScoutWorkspace,
-  rootInstallWithoutHooks,
-} from "#activities/bot-clone.ts";
+  isActivityRetry,
+  workflowRunIdOrUndefined,
+} from "#activities/temporal-context.ts";
+import { installScoutWorkspace } from "#activities/bot-clone.ts";
 import {
   runSeasonAgent,
   type SeasonAgentRunResult,
 } from "./scout-season-refresh-codex.ts";
 import {
-  changedFilesInPaths,
-  getUnifiedDiff,
-  openSeasonRefreshPr,
-  runCommand,
-} from "./scout-season-refresh-git.ts";
-import { discardFormattingOnlyChanges } from "./scout-generated-preflight.ts";
+  findSeasonPullRequest,
+  publishSeasonRefresh,
+  type EarlierPullRequest,
+} from "./season-refresh/publish.ts";
+import {
+  DRIFTED_SENTINEL,
+  NO_DRIFT_SENTINEL,
+  proposeSeasonRefresh,
+  seasonSandbox,
+  type SeasonProposal,
+  type SeasonRefreshDependencies,
+} from "./season-refresh/proposal.ts";
 import {
   assessSeasonEvidence,
   type SeasonEvidenceAssessment,
@@ -32,23 +37,7 @@ const COMPONENT = "scout-season-refresh";
 
 const REPO_URL = "https://github.com/shepherdjerred/monorepo.git";
 const REPO_SLUG = "shepherdjerred/monorepo";
-const MAIN_BRANCH = "main";
-export const SEASONS_FILE =
-  "packages/scout-for-lol/packages/data/src/seasons.ts";
-const SEASONS_TEST_FILE =
-  "packages/scout-for-lol/packages/data/src/seasons.test.ts";
-// Keep marketing changelog edits inside the same staged change set.
-export const CHANGELOG_FILE =
-  "packages/scout-for-lol/packages/frontend/src/data/changelog.tsx";
-const SEASON_PATHS = [SEASONS_FILE, SEASONS_TEST_FILE, CHANGELOG_FILE] as const;
-
 const HEARTBEAT_INTERVAL_MS = 10_000;
-
-const NO_DRIFT_SENTINEL = "NO_DRIFT";
-const DRIFTED_SENTINEL = "DRIFTED";
-
-const { jsonLog, captureWithContext, safeHeartbeat } =
-  createActivityObservability(COMPONENT, "scoutSeasonRefresh");
 
 export type ScoutSeasonRefreshInput = {
   dryRun?: boolean;
@@ -56,6 +45,9 @@ export type ScoutSeasonRefreshInput = {
   model?: string;
   maxTurns?: number;
 };
+
+const { jsonLog, captureWithContext, safeHeartbeat } =
+  createActivityObservability(COMPONENT, "scoutSeasonRefresh");
 
 export type ScoutSeasonRefreshOutcome =
   | "no-drift"
@@ -71,6 +63,8 @@ export type ScoutSeasonRefreshResult = {
   branchName: string | undefined;
   commitHash: string | undefined;
   prUrl: string | undefined;
+  /** Set when an earlier attempt made the PR; this result has no evidence then. */
+  earlierPr?: { state: EarlierPullRequest["state"]; url: string };
   diff: string | undefined;
   durationSeconds: number;
   costUsd: number | undefined;
@@ -83,9 +77,12 @@ export type ScoutSeasonRefreshResult = {
   validationPassed: boolean;
 };
 
-function branchNameFor(id: string): string {
-  const date = new Date().toISOString().slice(0, 10);
-  return `scout-season-refresh/${date}-${id.slice(0, 8)}`;
+function recordRun(
+  outcome: "no-drift" | "pr-created" | "partial" | "failed",
+  durationSeconds: number,
+): void {
+  scoutSeasonRefreshRunsTotal.inc({ outcome });
+  scoutSeasonRefreshDurationSeconds.observe({ outcome }, durationSeconds);
 }
 
 function logSentinelDisagreement(
@@ -109,11 +106,7 @@ function noDriftResult(
   durationSeconds: number,
   assessment: SeasonEvidenceAssessment,
 ): ScoutSeasonRefreshResult {
-  scoutSeasonRefreshRunsTotal.inc({ outcome: "no-drift" });
-  scoutSeasonRefreshDurationSeconds.observe(
-    { outcome: "no-drift" },
-    durationSeconds,
-  );
+  recordRun("no-drift", durationSeconds);
   jsonLog("info", "Season refresh detected no drift", {
     durationSeconds,
     costUsd: agent.costUsd,
@@ -143,11 +136,7 @@ async function dryRunResult(args: {
   assessment: SeasonEvidenceAssessment;
 }): Promise<ScoutSeasonRefreshResult> {
   const { agent, files, diff, id, durationSeconds, assessment } = args;
-  scoutSeasonRefreshRunsTotal.inc({ outcome: "pr-created" });
-  scoutSeasonRefreshDurationSeconds.observe(
-    { outcome: "pr-created" },
-    durationSeconds,
-  );
+  recordRun("pr-created", durationSeconds);
   const diffPath = `/tmp/scout-season-refresh-${id}.diff`;
   await Bun.write(diffPath, diff);
   jsonLog("info", "Season refresh DRY_RUN — diff written, no PR opened", {
@@ -170,19 +159,54 @@ async function dryRunResult(args: {
   };
 }
 
+/** An earlier attempt made this PR, and its research and test results are lost. */
+function earlierPrResult(
+  published: EarlierPullRequest,
+  branchName: string,
+  durationSeconds: number,
+  agent?: SeasonAgentRunResult,
+): ScoutSeasonRefreshResult {
+  const { commitHash, prUrl, changedFiles, state } = published;
+  recordRun("pr-created", durationSeconds);
+  jsonLog("info", "Season refresh returns the PR of an earlier attempt", {
+    prUrl,
+    state,
+    branch: branchName,
+  });
+  return {
+    outcome: "pr-created",
+    reason: "earlier-attempt",
+    changedFiles,
+    branchName,
+    commitHash,
+    prUrl,
+    earlierPr: { state, url: prUrl },
+    diff: undefined,
+    durationSeconds,
+    costUsd: agent?.costUsd,
+    numTurns: agent?.numTurns,
+    sourceUrls: [],
+    requiredDates: [],
+    unsupportedDates: [],
+    sourceEvidenceComplete: false,
+    sentinelAgreement: false,
+    validationPassed: false,
+  };
+}
+
 async function realPrResult(args: {
   agent: SeasonAgentRunResult;
   files: string[];
   diff: string;
-  id: string;
+  branch: string;
   durationSeconds: number;
-  repoDir: string;
-  tempDir: string;
-  ghToken: string;
+  proposal: SeasonProposal;
   sentinelText: string;
   assessment: SeasonEvidenceAssessment;
+  deps: SeasonRefreshDependencies;
+  signal: AbortSignal;
 }): Promise<ScoutSeasonRefreshResult> {
-  const branch = branchNameFor(args.id);
+  const { branch } = args;
   const title = "chore(scout-for-lol): refresh LoL season dates";
   const body = [
     "Automated weekly refresh of the LoL season schedule by the temporal",
@@ -195,28 +219,26 @@ async function realPrResult(args: {
     args.sentinelText.length > 0 ? args.sentinelText : "(no notes; see diff)",
   ].join("\n");
 
-  const { commitHash, prUrl } = await openSeasonRefreshPr({
-    repoDir: args.repoDir,
-    tempDir: args.tempDir,
+  const published = await args.deps.publish({
+    repoSlug: REPO_SLUG,
+    baseSha: args.proposal.baseSha,
     branch,
     title,
     body,
-    files: SEASON_PATHS,
-    ghToken: args.ghToken,
-    repoSlug: REPO_SLUG,
-    mainBranch: MAIN_BRANCH,
+    files: args.proposal.contents,
+    signal: args.signal,
   });
+  if ("state" in published) {
+    return earlierPrResult(published, branch, args.durationSeconds, args.agent);
+  }
+  const { commitHash, prUrl, changedFiles } = published;
 
-  scoutSeasonRefreshRunsTotal.inc({ outcome: "pr-created" });
-  scoutSeasonRefreshDurationSeconds.observe(
-    { outcome: "pr-created" },
-    args.durationSeconds,
-  );
-  jsonLog("info", "Season refresh opened PR (awaiting human review)", {
+  recordRun("pr-created", args.durationSeconds);
+  jsonLog("info", "Season refresh PR awaits human review", {
     prUrl,
     branch,
     commitHash,
-    changedFiles: args.files,
+    changedFiles,
     durationSeconds: args.durationSeconds,
   });
 
@@ -224,7 +246,7 @@ async function realPrResult(args: {
     ...args.assessment,
     outcome: "pr-created",
     reason: "drift-detected",
-    changedFiles: args.files,
+    changedFiles,
     branchName: branch,
     commitHash,
     prUrl,
@@ -242,11 +264,7 @@ function partialResult(args: {
   durationSeconds: number;
   assessment: SeasonEvidenceAssessment;
 }): ScoutSeasonRefreshResult {
-  scoutSeasonRefreshRunsTotal.inc({ outcome: "partial" });
-  scoutSeasonRefreshDurationSeconds.observe(
-    { outcome: "partial" },
-    args.durationSeconds,
-  );
+  recordRun("partial", args.durationSeconds);
   return {
     ...args.assessment,
     outcome: "partial",
@@ -262,47 +280,37 @@ function partialResult(args: {
   };
 }
 
-async function prepareWorkdir(input: ScoutSeasonRefreshInput): Promise<{
-  tempDir: string;
-  repoDir: string;
-  ownedByUs: boolean;
-}> {
-  if (input.workdir !== undefined) {
-    return { tempDir: input.workdir, repoDir: input.workdir, ownedByUs: false };
-  }
-  const tempDir = await mkdtemp(
-    nodePath.join(tmpdir(), "scout-season-refresh-"),
-  );
-  // The isolated provider must traverse the parent of its owned checkout.
-  await chmod(tempDir, 0o711);
-  const repoDir = `${tempDir}/monorepo`;
-  await simpleGit().clone(REPO_URL, repoDir, [
-    "--branch",
-    MAIN_BRANCH,
-    "--single-branch",
-    "--depth",
-    "1",
-  ]);
-  // Pre-install the scout workspace (with the llm-models producer built) so
-  // the agent's verification step (`bun run test -- src/seasons.test.ts`) works on the
-  // first try — otherwise the agent improvises its own installs, and a root
-  // install would arm lefthook hooks in the clone.
-  await installScoutWorkspace(repoDir);
-  return { tempDir, repoDir, ownedByUs: true };
+async function appToken(signal: AbortSignal): Promise<{ ghToken: string }> {
+  signal.throwIfAborted();
+  const { token } = await createGitHubAppInstallationToken();
+  return { ghToken: token };
 }
+
+const DEFAULT_DEPENDENCIES: SeasonRefreshDependencies = {
+  repoUrl: REPO_URL,
+  install: installScoutWorkspace,
+  runAgent: runSeasonAgent,
+  sandbox: seasonSandbox,
+  assess: assessSeasonEvidence,
+  publish: async (input) =>
+    publishSeasonRefresh({ ...input, ...(await appToken(input.signal)) }),
+  findPullRequest: async (input) =>
+    findSeasonPullRequest({ ...input, ...(await appToken(input.signal)) }),
+};
 
 async function dispatchOutcome(args: {
   agent: SeasonAgentRunResult;
   files: string[];
   diff: string;
   id: string;
+  branch: string;
   durationSeconds: number;
-  repoDir: string;
-  tempDir: string;
   dryRun: boolean;
-  ghToken: string;
+  proposal: SeasonProposal;
   sentinelText: string;
   assessment: SeasonEvidenceAssessment;
+  deps: SeasonRefreshDependencies;
+  signal: AbortSignal;
 }): Promise<ScoutSeasonRefreshResult> {
   if (
     !args.assessment.sourceEvidenceComplete ||
@@ -315,115 +323,64 @@ async function dispatchOutcome(args: {
     return noDriftResult(args.agent, args.durationSeconds, args.assessment);
   }
   if (args.dryRun) {
-    return await dryRunResult({
-      agent: args.agent,
-      files: args.files,
-      diff: args.diff,
-      id: args.id,
-      durationSeconds: args.durationSeconds,
-      assessment: args.assessment,
-    });
+    return await dryRunResult(args);
   }
-  return await realPrResult({
-    agent: args.agent,
-    files: args.files,
-    diff: args.diff,
-    id: args.id,
-    durationSeconds: args.durationSeconds,
-    repoDir: args.repoDir,
-    tempDir: args.tempDir,
-    ghToken: args.ghToken,
-    sentinelText: args.sentinelText,
-    assessment: args.assessment,
-  });
+  return await realPrResult(args);
 }
 
-async function run(
+export async function refreshSeasons(
   input: ScoutSeasonRefreshInput,
+  deps: SeasonRefreshDependencies = DEFAULT_DEPENDENCIES,
 ): Promise<ScoutSeasonRefreshResult> {
   const start = Date.now();
-  const id = crypto.randomUUID();
+  // Every attempt of a run uses the same branch, so a retry finds it.
+  const id = workflowRunIdOrUndefined() ?? crypto.randomUUID();
+  const branch = `scout-season-refresh/${id}`;
   const dryRun = input.dryRun === true;
 
+  const { signal, dispose } = createRemediationActivitySignal(COMPONENT);
   const envHeartbeat = setInterval(() => {
     safeHeartbeat({ phase: "envelope", elapsedMs: Date.now() - start });
   }, HEARTBEAT_INTERVAL_MS);
 
-  const workdir = await prepareWorkdir(input);
-
   try {
-    const agent = await runSeasonAgent({
-      workdir: workdir.repoDir,
-      model: input.model ?? "gpt-6-luna",
-      maxTurns: input.maxTurns ?? 40,
-      seasonsFile: SEASONS_FILE,
-      seasonsTestFile: SEASONS_TEST_FILE,
-      changelogFile: CHANGELOG_FILE,
-      noDriftSentinel: NO_DRIFT_SENTINEL,
-      driftedSentinel: DRIFTED_SENTINEL,
-    });
-
-    const sentinelText = agent.resultText.trim();
-    let files = await changedFilesInPaths(workdir.repoDir, SEASON_PATHS);
-    if (files.includes(CHANGELOG_FILE)) {
-      // The formatting gate covers changelog.tsx, so normalize the agent's edit or
-      // the PR fails CI (same pattern as llm-catalog-refresh.ts). Only
-      // runs on the rare new-season drift, so the frozen install is negligible.
-      // Hook-free: a plain root install would run `lefthook install` and arm
-      // the dev pre-commit suite for the later bot commit (the June/July 2026
-      // weekly failures).
-      await rootInstallWithoutHooks(workdir.repoDir);
-      await runCommand(["bunx", "oxfmt", "--write", CHANGELOG_FILE], {
-        cwd: workdir.repoDir,
-      });
-      files = await changedFilesInPaths(workdir.repoDir, SEASON_PATHS);
+    // The result of an attempt can get lost after it opened the PR.
+    const earlier =
+      !dryRun && isActivityRetry()
+        ? await deps.findPullRequest({ repoSlug: REPO_SLUG, branch, signal })
+        : undefined;
+    if (earlier !== undefined) {
+      return earlierPrResult(earlier, branch, (Date.now() - start) / 1000);
     }
-    await discardFormattingOnlyChanges({
-      repoDir: workdir.repoDir,
-      changedFiles: files,
-      component: "scout-season-refresh",
-    });
-    files = await changedFilesInPaths(workdir.repoDir, SEASON_PATHS);
-    const diff =
-      files.length > 0
-        ? await getUnifiedDiff(workdir.repoDir, SEASON_PATHS)
-        : "";
-    const durationSeconds = (Date.now() - start) / 1000;
 
+    const proposal = await proposeSeasonRefresh(
+      { ...input, activityStartedAtMs: start },
+      deps,
+    );
+    const { agent, diff, assessment } = proposal;
+    const files = [...proposal.contents.keys()];
+    const sentinelText = agent.resultText.trim();
+    const durationSeconds = (Date.now() - start) / 1000;
     logSentinelDisagreement(files.length, sentinelText);
-    const assessment = await assessSeasonEvidence({
-      resultText: sentinelText,
-      filesChanged: files.length,
-      repoDir: workdir.repoDir,
-      diff,
-      seasonsFile: SEASONS_FILE,
-    });
-    const tokenResult =
-      dryRun || files.length === 0
-        ? undefined
-        : await createGitHubAppInstallationToken();
-    const ghToken = tokenResult?.token ?? "";
 
     return await dispatchOutcome({
       agent,
       files,
       diff,
       id,
+      branch,
       durationSeconds,
-      repoDir: workdir.repoDir,
-      tempDir: workdir.tempDir,
       dryRun,
-      ghToken,
+      proposal,
       sentinelText,
       assessment,
+      deps,
+      signal,
     });
-  } catch (error) {
+  } catch (error_) {
+    const error = refusalFailure(error_, "ScoutSeasonRefresh");
     const durationSeconds = (Date.now() - start) / 1000;
-    scoutSeasonRefreshRunsTotal.inc({ outcome: "failed" });
-    scoutSeasonRefreshDurationSeconds.observe(
-      { outcome: "failed" },
-      durationSeconds,
-    );
+    recordRun("failed", durationSeconds);
     captureWithContext(error, { durationSeconds });
     jsonLog("error", "Season refresh failed", {
       durationSeconds,
@@ -431,20 +388,8 @@ async function run(
     });
     throw error;
   } finally {
+    dispose();
     clearInterval(envHeartbeat);
-    if (workdir.ownedByUs) {
-      try {
-        await rm(workdir.tempDir, { recursive: true, force: true });
-      } catch (cleanupError) {
-        jsonLog("warning", "Failed to clean up workdir", {
-          tempDir: workdir.tempDir,
-          error:
-            cleanupError instanceof Error
-              ? cleanupError.message
-              : String(cleanupError),
-        });
-      }
-    }
   }
 }
 
@@ -454,6 +399,6 @@ export const scoutSeasonRefreshActivities = {
   async runScoutSeasonRefresh(
     input: ScoutSeasonRefreshInput,
   ): Promise<ScoutSeasonRefreshResult> {
-    return run(input);
+    return refreshSeasons(input);
   },
 };

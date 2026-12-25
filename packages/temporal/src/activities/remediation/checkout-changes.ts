@@ -9,6 +9,7 @@ import {
   type FileHandle,
 } from "node:fs/promises";
 import nodePath from "node:path";
+import { ApplicationFailure } from "@temporalio/common";
 import type { GitCommandRunner } from "#activities/scout/scout-season-refresh-git.ts";
 import { isSafeRelativeRepoPath } from "./codex-pr-remediation-git.ts";
 
@@ -22,6 +23,21 @@ export class RemediationRefusedError extends Error {
   constructor(path: string, reason: string) {
     super(`Remediation stopped at ${JSON.stringify(path)}: ${reason}`);
   }
+}
+
+/** A refused proposal is final: the same agent turn is not paid for again. */
+export function refusalFailure(
+  error: unknown,
+  failureTypePrefix: string,
+): unknown {
+  return error instanceof RemediationRefusedError
+    ? ApplicationFailure.create({
+        message: error.message,
+        cause: error,
+        nonRetryable: true,
+        type: `${failureTypePrefix}Refused`,
+      })
+    : error;
 }
 
 export type RemediationCheckout = {

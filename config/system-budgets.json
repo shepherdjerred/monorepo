@@ -816,16 +816,16 @@
     "packages/temporal": {
       "mode": "frozen",
       "baseline": {
-        "sourceLines": 197649,
-        "modules": 1250,
-        "transitivePairs": 19128,
-        "edgesPerModule": 3.03,
-        "exports": 5594,
+        "sourceLines": 198264,
+        "modules": 1252,
+        "transitivePairs": 19212,
+        "edgesPerModule": 3.04,
+        "exports": 5609,
         "entryPoints": 0,
         "versionedIds": 89,
         "workspaceDeps": 35
       },
-      "reason": "The temporary handover from Sonarr and Radarr adds one workflow and its schedule. It is deleted when the old apps are retired (AI-605)."
+      "reason": "The temporary handover from Sonarr and Radarr adds one workflow and its schedule. It is deleted when the old apps are retired (AI-605). The season refresh checks its files in a new checkout and publishes them through the GitHub API, which needs one module for each of the two steps (modules). It reuses the remediation checkout helpers, and envForTrustedAgent is deleted."
     },
     "packages/test-engine": {
       "mode": "growing",
