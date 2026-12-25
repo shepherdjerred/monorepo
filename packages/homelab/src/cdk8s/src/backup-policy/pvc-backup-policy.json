@@ -451,12 +451,6 @@
   },
   {
     "namespace": "minecraft-tsmc",
-    "name": "minecraft-tsmc-bluemap",
-    "backup": "disabled",
-    "reason": "Original render claim retained read-only for the LiveMap cutover"
-  },
-  {
-    "namespace": "minecraft-tsmc",
     "name": "minecraft-tsmc-livemap",
     "backup": "disabled",
     "reason": "Rebuildable LiveMap tiles and renderer state - LiveMap renders them again from the worlds, which are backed up"

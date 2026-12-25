@@ -3730,8 +3730,8 @@
       "approvalPolicy": "none",
       "automatic": true,
       "promotionSourceEnvironmentId": "minecraft/sandbox",
-      "recipeRevisionId": "minecraft-tsmc/12",
-      "configurationRevisionId": "minecraft-tsmc/22"
+      "recipeRevisionId": "minecraft-tsmc/13",
+      "configurationRevisionId": "minecraft-tsmc/23"
     },
     {
       "id": "mc-router/prod",

@@ -78,12 +78,10 @@ function minecraftRecoveryFixture(liveRepository: string) {
     );
 
   const environmentId = "minecraft/tsmc";
-  const baseImage = { ...image, uri: "docker.io/itzg/minecraft-server" };
   const stormImage = { ...image, uri: stormRepository };
   accepted.components = {
     "chart:minecraft-tsmc-companion": chart,
     "chart:minecraft": chart,
-    "image:minecraft-server": baseImage,
     "image:the-storm-server": stormImage,
   };
   input.environment.id = environmentId;
@@ -115,10 +113,6 @@ function minecraftRecoveryFixture(liveRepository: string) {
                 {
                   name: "image.tag",
                   value: `${stormImage.version}@${stormImage.digest}`,
-                },
-                {
-                  name: "initContainers[0].image",
-                  value: `${baseImage.uri}@${baseImage.digest}`,
                 },
               ].map((parameter) => ({ ...parameter, forceString: true })),
             },
