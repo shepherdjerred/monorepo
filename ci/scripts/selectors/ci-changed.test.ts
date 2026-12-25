@@ -252,6 +252,8 @@ test("site-scout excludes global CI inputs and uses exact release libraries", ()
     "scripts/lib/s3-static-site.ts",
     "scripts/lib/scout/scout-release-state.ts",
     "scripts/lib/scout/scout-archive.ts",
+    "scripts/lib/scout/scout-site-stamp.ts",
+    "scripts/lib/scout/scout-analytics-config.ts",
   ]);
 });
 
