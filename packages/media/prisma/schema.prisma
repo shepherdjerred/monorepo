@@ -192,6 +192,11 @@ model PlaybackCollector {
   serverMachineId        String    @id
   collectionStartedAt    DateTime?
   observedAt             DateTime?
+  // The last run that rejected a session, and how many were ever rejected.
+  rejectedAt             DateTime?
+  rejectedSessions       Int       @default(0)
+  // The last run after which earlier viewing may be missing for good.
+  resumedAt              DateTime?
   importedThrough        DateTime?
   importSourceInstanceId String?
   handoffEvidence        Json?

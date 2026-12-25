@@ -20,7 +20,10 @@ import {
   renewExpiredInterest,
   advanceInterestScope,
 } from "./playback-renewal.ts";
-import { lockInterestPlayback } from "./pending-progress.ts";
+import {
+  interestPlaybackIncomplete,
+  lockInterestPlayback,
+} from "./pending-progress.ts";
 
 /** One Temporal activity page, not a timer or a broad all-library transaction. */
 export async function reconcileRequestInterests(
@@ -106,6 +109,13 @@ export async function reconcileRequestInterests(
           now,
           policyThresholds,
         });
+        // Collection freshness uses the real clock, not the policy clock.
+        if (
+          evaluation.state === "release" &&
+          evaluation.reason === "lost_interest" &&
+          (await interestPlaybackIncomplete(tx, request.id, new Date()))
+        )
+          return;
         await applyEvaluation(tx, {
           request,
           kind: initial.media.kind,

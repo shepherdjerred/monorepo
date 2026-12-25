@@ -15,6 +15,36 @@ import styles from "./system.module.css";
 
 const cx = classNames(styles);
 
+function gapReason(collector: PlaybackCollectorStatus): string {
+  switch (collector.gap) {
+    case "stale":
+      return "No playback check has finished recently.";
+    case "rejected":
+      return `Plex is reporting sessions that cannot be matched to one viewer, last on ${dateLabel(collector.rejectedAt)} (${String(collector.rejectedSessions)} in total).`;
+    case "resumed":
+      return "Playback checks were interrupted, and anything watched then was not recorded.";
+    case null:
+      return "";
+  }
+}
+
+/** Why removals for lost interest wait, and until when. */
+function WaitingRemovals({
+  collector,
+}: {
+  collector: PlaybackCollectorStatus;
+}) {
+  if (!collector.active || collector.gap === null) return null;
+  return (
+    <Callout tone="warn">
+      {gapReason(collector)}{" "}
+      {collector.heldUntil === null
+        ? "Removals for lost interest wait until seven days after checks resume."
+        : `Removals for lost interest wait until ${dateLabel(collector.heldUntil)}, or longer if this happens again.`}
+    </Callout>
+  );
+}
+
 /** Watch History collector status, activation control, and operator quick links. */
 export function CollectorCard({
   collector,
@@ -70,6 +100,7 @@ export function CollectorCard({
           {activate.isPending ? "Activating…" : "Activate playback collector"}
         </Button>
       </div>
+      <WaitingRemovals collector={collector} />
       {activate.data !== undefined && (
         <Callout tone="ok">
           Playback collector is active (version {String(activate.data.version)}

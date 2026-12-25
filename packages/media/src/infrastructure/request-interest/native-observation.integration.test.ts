@@ -140,13 +140,13 @@ async function prepareExpiredPlayback(
       inventoryDigest: "synthetic-stopped-history",
     });
 
-  clock.now = new Date(
-    (
-      checkpoint.observedAt ??
-      checkpoint.collectionStartedAt ??
-      PLAYBACK_ORIGIN
-    ).getTime() + 1,
-  );
+  // Removal needs a recent collection, so every case samples the last few
+  // minutes. Cases share one server; rewind its checkpoint, not its sessions.
+  clock.now = new Date(Date.now() - 5 * 60_000);
+  await f.db.playbackCollector.update({
+    where: { serverMachineId: mapping.serverMachineId },
+    data: { observedAt: new Date(clock.now.getTime() - 1) },
+  });
   await new PrismaPlaybackCollector(
     f.db,
     { sessions: () => Promise.resolve([]) },
@@ -217,6 +217,10 @@ async function exerciseExpiredPlayback(
   expect(before.status).toBe("warning");
   if (before.decisionId === null)
     throw new Error("Expected genuine Leaving Soon decision");
+
+  await assertIncompleteCollectionHolds(f, mapping.serverMachineId, () =>
+    retention.evaluateMediaRetention(retentionInput),
+  );
 
   await collectExpiredPlayback(f, mode, {
     mapping,
@@ -311,6 +315,66 @@ async function exerciseExpiredPlayback(
       where: { id: f.published.entry.assetId },
     }),
   ).toMatchObject({ state: "published", owned: true });
+}
+
+/** No recent run, or a recent rejection, means someone may be watching unseen. */
+async function assertIncompleteCollectionHolds(
+  f: Awaited<ReturnType<typeof fixture>>,
+  serverMachineId: string,
+  evaluate: () => Promise<{ status: string; reason: string | null }>,
+) {
+  const where = { serverMachineId };
+  const complete = await f.db.playbackCollector.findUniqueOrThrow({ where });
+  const request = await f.read();
+  const automatic = request.interestState === "expired";
+  for (const data of [
+    { observedAt: new Date(Date.now() - 11 * 60_000) },
+    { rejectedAt: new Date() },
+    { resumedAt: new Date() },
+  ]) {
+    await f.db.playbackCollector.update({ where, data });
+    expect(await evaluate()).toMatchObject(
+      automatic
+        ? { status: "protected", reason: "playback_collection_incomplete" }
+        : { status: "warning" },
+    );
+    await f.db.playbackCollector.update({
+      where,
+      data: {
+        observedAt: complete.observedAt,
+        rejectedAt: null,
+        resumedAt: null,
+      },
+    });
+  }
+  expect(await evaluate()).toMatchObject({ status: "warning" });
+}
+
+/** The due release waits while a rejected session may be this requester. */
+async function assertRejectionDefersExpiry(
+  f: Awaited<ReturnType<typeof fixture>>,
+  sweep: () => Promise<unknown>,
+) {
+  const { serverMachineId } = await f.db.plexIdentityMapping.findUniqueOrThrow({
+    where: { userId: f.user.id },
+  });
+  const where = { serverMachineId };
+  const existing = await f.db.playbackCollector.findUnique({ where });
+  const rejected = { observedAt: new Date(), rejectedAt: new Date() };
+  await f.db.playbackCollector.upsert({
+    where,
+    create: { ...where, collectionStartedAt: new Date(), ...rejected },
+    update: rejected,
+  });
+  await sweep();
+  expect(await f.read()).toMatchObject({ interestState: "following" });
+  // Later cases start their own collector, so leave none behind.
+  await (existing === null
+    ? f.db.playbackCollector.delete({ where })
+    : f.db.playbackCollector.update({
+        where,
+        data: { observedAt: existing.observedAt, rejectedAt: null },
+      }));
 }
 
 async function assertNativeUnwatchCancels(
@@ -1156,6 +1220,8 @@ test.each([
         },
       );
     }
+    if (mode === "elapsed")
+      await assertRejectionDefersExpiry(f, () => f.sweep(policyDb));
     await f.sweep(policyDb);
     expect(await f.read()).toMatchObject({
       interestState:
