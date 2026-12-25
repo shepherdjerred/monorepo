@@ -150,14 +150,18 @@ pub(super) async fn trace(
     respond(report.await)
 }
 
+/// The start of a window of one day that ends at `until`, or now.
+pub(super) fn day_before(until: Option<DateTime<Utc>>) -> DateTime<Utc> {
+    until.unwrap_or_else(Utc::now) - Duration::days(1)
+}
+
 pub(super) async fn facets(
     State(state): State<Arc<AdminState>>,
     Query(params): Query<TraceQueryParams>,
 ) -> Response {
     let report = async {
         let mut query = params.into_query()?;
-        let day_ago = || Utc::now() - Duration::days(1);
-        query.since = Some(query.since.unwrap_or_else(day_ago));
+        query.since.get_or_insert_with(|| day_before(query.until));
         state.reports()?.facets(&query).await
     };
     respond(report.await)
