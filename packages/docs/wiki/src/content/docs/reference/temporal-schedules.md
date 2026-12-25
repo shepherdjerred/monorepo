@@ -70,6 +70,39 @@ automatically.
 Home automation is deliberately tight: an 08:00 vacuum run should not fire at
 noon after an outage.
 
+## Reruns after a failure
+
+A failed run is not repeated before its next slot unless its definition sets
+`rerunAfterFailure`. The `temporal-schedule-reruns` schedule checks the opted-in
+ones every ten minutes and triggers a due rerun with overlap policy `SKIP`. It
+does nothing until the `temporal-schedule-reruns-enabled` flag is on.
+
+| Rule                | Value                                                                    |
+| ------------------- | ------------------------------------------------------------------------ |
+| Who may opt in      | cron schedules at hourly cadence or slower, with `SKIP` and a timeout    |
+| Budget              | `maxReruns` per slot, each `delay` after the last failure                |
+| Limit               | every rerun must fit before the next slot                                |
+| Count               | read from the schedule's own recent actions; a manual trigger counts too |
+| Transient           | a timeout, a failed connection, or a worker redeploy                     |
+| Alerts              | unchanged; a rerun that succeeds clears the failure                      |
+| When to declare one | only when a second run is safe after any partial first run               |
+
+`temporal_schedule_rerun_refused` carries the reason a failure is left alone:
+
+| Reason                | Meaning                                                         |
+| --------------------- | --------------------------------------------------------------- |
+| `paused`              | the schedule is paused                                          |
+| `operator_stopped`    | the run was cancelled or terminated                             |
+| `non_retryable`       | the code marked the failure as non-retryable                    |
+| `not_transient`       | the recorded failure is not a known transient one               |
+| `earlier_slot`        | the failed run belongs to a slot that has since been superseded |
+| `next_slot_too_close` | a rerun could still be going at the next slot                   |
+| `outcome_unknown`     | the run's outcome cannot be read                                |
+| `schedule_missing`    | the schedule is not on the server                               |
+
+[`reruns/policy.ts`](https://github.com/shepherdjerred/monorepo/tree/main/packages/temporal/src/schedules)
+checks each opt-in.
+
 ## Automation classes
 
 | Class                   | Touches                   | Review boundary         |

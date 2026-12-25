@@ -9,6 +9,7 @@ import * as deliveryArtifactRetentionWorkflow from "#workflows/maintenance/deliv
 import * as artifactsCleanupWorkflow from "#workflows/maintenance/artifacts-cleanup.ts";
 import * as hubRetentionWorkflow from "#workflows/maintenance/hub-retention.ts";
 import * as browserFreshnessWorkflow from "#workflows/maintenance/browser-freshness.ts";
+import * as scheduleRerunsWorkflow from "#workflows/maintenance/schedule-reruns.ts";
 import * as starlightKarmaRecapWorkflow from "#workflows/maintenance/starlight-karma-recap.ts";
 import * as trackerAttachments from "#workflows/maintenance/tracker-attachments.ts";
 
@@ -20,6 +21,7 @@ export const appleAscAudit = appleAscAuditWorkflow.runAppleAscAudit;
 export const webInsightsMonitor =
   webInsightsMonitorWorkflow.runWebInsightsMonitor;
 export const artifactsCleanup = artifactsCleanupWorkflow.runArtifactsCleanup;
+export const scheduleReruns = scheduleRerunsWorkflow.runScheduleReruns;
 export const hubRetentionPurge = hubRetentionWorkflow.runHubRetentionPurge;
 export const browserFreshness =
   browserFreshnessWorkflow.runBrowserFreshnessCheck;

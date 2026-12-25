@@ -1,6 +1,6 @@
 import { ScheduleOverlapPolicy } from "@temporalio/client";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
-import type { ScheduleDefinition } from "./schedule-types.ts";
+import { RERUN_DAILY_JOB, type ScheduleDefinition } from "./schedule-types.ts";
 
 export const SITE_HEALTH_AUDIT_SCHEDULE: ScheduleDefinition = {
   namespace: "prod",
@@ -18,5 +18,6 @@ export const SITE_HEALTH_AUDIT_SCHEDULE: ScheduleDefinition = {
   overlap: ScheduleOverlapPolicy.SKIP,
   // Covers 2 × 3-minute Activity attempts plus 30 s retry backoff with margin.
   workflowExecutionTimeout: "10 minutes",
+  rerunAfterFailure: RERUN_DAILY_JOB,
   memo: "Daily live HTTP site-health probe across public sites, hidden sites, and active www redirects; publishes site_health_* metrics for SiteHealthRegression alerts",
 };

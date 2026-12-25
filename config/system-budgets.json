@@ -816,16 +816,16 @@
     "packages/temporal": {
       "mode": "frozen",
       "baseline": {
-        "sourceLines": 198264,
-        "modules": 1252,
-        "transitivePairs": 19212,
-        "edgesPerModule": 3.04,
-        "exports": 5609,
+        "sourceLines": 199488,
+        "modules": 1261,
+        "transitivePairs": 19586,
+        "edgesPerModule": 3.05,
+        "exports": 5651,
         "entryPoints": 0,
         "versionedIds": 89,
         "workspaceDeps": 35
       },
-      "reason": "The temporary handover from Sonarr and Radarr adds one workflow and its schedule. It is deleted when the old apps are retired (AI-605). The season refresh checks its files in a new checkout and publishes them through the GitHub API, which needs one module for each of the two steps (modules). It reuses the remediation checkout helpers, and envForTrustedAgent is deleted."
+      "reason": "The temporary handover from Sonarr and Radarr adds one workflow and its schedule. It is deleted when the old apps are retired (AI-605). The season refresh checks its files in a new checkout and publishes them through the GitHub API, which needs one module for each of the two steps (modules). It reuses the remediation checkout helpers, and envForTrustedAgent is deleted. Automatic reruns of failed daily schedules (AI-2190) add seven modules: flag, policy, shared types, decision, activities, workflow and schedule. Temporal's own retries end with the run and ScheduleHealth only reports, so neither can start a later run. Reruns delete nothing because they replace manual work, not code."
     },
     "packages/test-engine": {
       "mode": "growing",

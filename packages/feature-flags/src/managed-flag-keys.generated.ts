@@ -300,6 +300,7 @@ export type StarlightKarmaBotFlagKey =
 
 export const TEMPORAL_BOOLEAN_FLAG_KEYS = [
   "ci-maintenance-dispatch-enabled",
+  "temporal-schedule-reruns-enabled",
   "ci-extended-verify-dispatch-enabled",
   "ci-workspace-seed-refresh-enabled",
   "ci-workspace-golden-refresh-enabled",

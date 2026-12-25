@@ -1,6 +1,6 @@
 import { ScheduleOverlapPolicy } from "@temporalio/client";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
-import { schedulesInNamespace } from "./schedule-types.ts";
+import { RERUN_DAILY_JOB, schedulesInNamespace } from "./schedule-types.ts";
 
 export const ANALYTICS_SCHEDULES = schedulesInNamespace("prod", [
   {
@@ -16,6 +16,7 @@ export const ANALYTICS_SCHEDULES = schedulesInNamespace("prod", [
     overlap: ScheduleOverlapPolicy.SKIP,
     // Three 5-minute activity attempts plus exponential backoff fit inside 20m.
     workflowExecutionTimeout: "20 minutes",
+    rerunAfterFailure: RERUN_DAILY_JOB,
     memo: "Daily Analytics partition pre-creation (4 months ahead), 24-month retention pruning, and 3-day rollup refresh",
   },
   {

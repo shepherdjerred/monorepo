@@ -2497,6 +2497,14 @@
         "count": 1
       }
     ],
+    "temporal-schedule-reruns-enabled": [
+      {
+        "package": "@shepherdjerred/temporal",
+        "file": "packages/temporal/src/activities/maintenance/schedule-reruns/enabled.ts",
+        "kind": "config-flag-name",
+        "count": 1
+      }
+    ],
     "test-engine-ingest-enabled": [
       {
         "package": "@shepherdjerred/test-engine",

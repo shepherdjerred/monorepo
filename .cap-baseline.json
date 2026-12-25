@@ -1628,7 +1628,7 @@
     "packages/temporal/src/lib/delivery/workers/worker-recovery.ts": 498,
     "packages/temporal/src/lib/delivery/workers/worker-rollout.ts": 450,
     "packages/temporal/src/observability/metrics.ts": 476,
-    "packages/temporal/src/schedules/schedule-definitions.ts": 467,
+    "packages/temporal/src/schedules/schedule-definitions.ts": 466,
     "packages/temporal/src/shared/agent/agent-chat.ts": 440,
     "packages/temporal/src/shared/agent/agent-task-evidence.ts": 441,
     "packages/temporal/src/shared/discord-archive/discord-archive-projection.ts": 475,
