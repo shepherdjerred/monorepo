@@ -126,16 +126,16 @@ first store with a contract.
 
 ## Commands
 
-| Command                                                                      | Scope                                                                                                                                              |
-| ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `bun run verify:extended -- --filter='...[origin/main...HEAD]'`              | Extended steps of the workspaces a branch changed and their dependents (bounded)                                                                   |
-| `bunx turbo run test:extended --filter='...[origin/main...HEAD]' --continue` | Same affected selection directly through Turbo                                                                                                     |
-| `bun run verify:extended -- --filter=<package>`                              | One workspace under `verify:extended`'s serial concurrency and 2-worker Vitest cap                                                                 |
-| `bun run verify:extended`                                                    | Every extended step, uncached; what the nightly runs                                                                                               |
-| `bun run verify:coverage [-- --filter=<package>]`                            | Runs `test:ci` uncached with `CI_COLLECT_COVERAGE=1`, writing unit-scope coverage artifacts to `.ci-reports/coverage/raw/`; local and nightly only |
-| `bun scripts/verify-browser-coverage.ts [--filter=<package>]`                | Runs all `test:browser` suites uncached with `CI_COLLECT_COVERAGE=1` and `CI_BROWSER_TEST_JUNIT_DIR`; local and nightly only                       |
-| `bun run e2e:affected`                                                       | The browser suites (Playwright projects and Vitest browser-mode `test:browser` targets) a branch affects since its merge base with `origin/main`   |
-| `bun <rel>/scripts/ci/run-ci-test.ts --tier extended [--group <g>]`          | The `test:extended[:<group>]` package script; fails when the tier has no steps                                                                     |
+| Command                                                                      | Scope                                                                                                                                                                                                       |
+| ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bun run verify:extended -- --filter='...[origin/main...HEAD]'`              | Extended steps of the workspaces a branch changed and their dependents (bounded)                                                                                                                            |
+| `bunx turbo run test:extended --filter='...[origin/main...HEAD]' --continue` | Same affected selection directly through Turbo                                                                                                                                                              |
+| `bun run verify:extended -- --filter=<package>`                              | One workspace under `verify:extended`'s serial concurrency and 2-worker Vitest cap                                                                                                                          |
+| `bun run verify:extended`                                                    | Every extended step, uncached; what the nightly runs                                                                                                                                                        |
+| `bun run verify:coverage [-- --filter=<package>]`                            | Runs `test:ci` uncached with `CI_COLLECT_COVERAGE=1`, writing unit-scope coverage artifacts to `.ci-reports/coverage/raw/`, then checks the [coverage baseline](#coverage-baseline); local and nightly only |
+| `bun scripts/verify-browser-coverage.ts [--filter=<package>]`                | Runs all `test:browser` suites uncached with `CI_COLLECT_COVERAGE=1` and `CI_BROWSER_TEST_JUNIT_DIR`; local and nightly only                                                                                |
+| `bun run e2e:affected`                                                       | The browser suites (Playwright projects and Vitest browser-mode `test:browser` targets) a branch affects since its merge base with `origin/main`                                                            |
+| `bun <rel>/scripts/ci/run-ci-test.ts --tier extended [--group <g>]`          | The `test:extended[:<group>]` package script; fails when the tier has no steps                                                                                                                              |
 
 `test:extended` is `cache: false` in the root `turbo.json`: the run exists to
 execute suites against servers Turbo cannot hash.
@@ -205,10 +205,55 @@ The pipeline is green only when all five workflows pass. The run is not a main v
 [workflow inventory](/reference/temporal-workflows/) and
 [schedule mechanics](/reference/temporal-schedules/).
 
+## Coverage baseline
+
+`.coverage-baseline.json` at the repository root accounts for every workspace
+with tests. Why it is a ratchet is in
+[Coverage may not fall](/explanation/architecture-enforcement/#coverage-may-not-fall).
+
+| Key          | Holds                                                                                                                                                                            |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `workspaces` | Each workspace's `lines` and `functions` percentages at one decimal, rounded down, and an optional `reason`. A Go workspace has no `functions`, and its `lines` count statements |
+| `exemptions` | Workspaces whose tests measure no file of their own, each with a reason                                                                                                          |
+| `unmeasured` | Kinds of test that no figure covers in any workspace (`cargo`, `command`, `gradle`, `python`, `swift`), each with a reason                                                       |
+
+The figure merges the reports of all of a workspace's `ci` tier steps: LCOV from
+Vitest, a Go profile, and Cobertura from .NET. It counts only the workspace's own
+files, not those of nested workspaces or outside its directory, and only files
+that a test loads. Extended and browser coverage are not part of it.
+
+| Check                                            | Runs                    | Fails when                                                                                                                                                                                                             |
+| ------------------------------------------------ | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bun run verify:coverage`                        | Nightly, and locally    | A figure is more than 0.5 points below its baseline; a step's report is missing or records no line; the reports of an exempt workspace do measure it. With `--filter`, only the workspaces that ran are checked        |
+| `bun run check-coverage-baseline` (runs no test) | Every PR and pre-commit | A workspace with tests is in neither `workspaces` nor `exemptions`, or in both; a listed workspace is gone; a kind of test has no reason; a figure is lower than at the merge base without a new `reason` in its entry |
+
+A drop shows on the nightly, not on the PR that caused it. The nightly's Tracker
+issue lists it as `<package>#coverage-ratchet`.
+
+To add a workspace or raise its figures, run:
+
+```bash
+bun run verify:coverage -- --filter=<package>
+bun scripts/tools/coverage-ratchet.ts --update --filter=<package>
+```
+
+To accept a drop, for example after deleting well-tested code, write why in the
+entry's `reason`, then run the command the nightly printed. It carries the
+figures, so nothing has to run again:
+
+```bash
+bun scripts/tools/coverage-ratchet.ts --update --filter=<package> --lines=<n> --functions=<n>
+```
+
+Without a `reason` it refuses. A drop within the 0.5 points keeps the old figure,
+and the next update that lowers nothing removes the `reason`.
+
+The figures are Linux figures. `@shepherdjerred/toolkit` has tests that only run
+on macOS, so a Mac measures it about 0.8 points higher; raise it from the figures
+in the nightly's log, with the same command.
+
 ## Test results, coverage, and eval ingestion
 
 Every CI test lane (`verify`, `playwright-e2e`, `playwright-apps-e2e`, `playwright-media-e2e`, `alert-dashboard-sqlite`, `verify-extended`, `verify-coverage-nightly`, `verify-browser-coverage-nightly`, and `paper-smoke-nightly`) emits per-testcase JUnit XML reports — including `pytest`, Go `pms-runner`, and Python `unittest` suites — to `s3://test-engine` and `POST /api/ingest/run`. Nightly pipelines record three isolated coverage scopes (`unit`, `browser`, and `extended`) without adding PR or `main` overhead.
-
-Unit coverage is gated as a ratchet, not as a fixed percentage. `.coverage-baseline.json` at the repository root lists each gated workspace's lines and functions percentages at one decimal, rounded down; today it lists `scout-for-lol` and `@scout-for-lol/backend`. After `test:ci` finishes, `bun run verify:coverage` merges the LCOV reports of all of a workspace's `ci` tier steps (shards and groups) and measures them over the workspace's own files only, so files of nested workspaces (for `scout-for-lol`, everything under `packages/`) and files outside the workspace directory do not count. The run fails when a merged figure is more than 0.5 points below its baseline, or when one of the workspace's step reports is missing. No single step is checked against a threshold, because a step sees only part of the suite. A full run requires every listed workspace; a `--filter` run checks the listed workspaces it ran. To raise a baseline, run `bun run verify:coverage -- --filter=<package>` and then `bun scripts/tools/coverage-ratchet.ts --update --filter=<package>`. The script refuses to lower a number unless that workspace's entry carries a `reason`, which the next update that lowers nothing removes.
 
 Weekly scheduled evaluations (`scout-lane-priors` via Temporal) and opt-in manual evaluation harnesses (`mc-harness`, `scout-explore-capability`, `streambot-voice-corpus`, `the-storm-bots-ppo` via `--upload` or `TEST_ENGINE_INGEST_URL`) report scorecards to `POST /api/ingest/eval`. Local test runs can be uploaded opt-in with `bun scripts/ci/test-engine/upload.ts --workflow <name> --class <class>` (tagged `trigger="local"`). `packages/test-engine` ingests all runs, coverage scopes, and evals into PostgreSQL for the Test Engine ops console.

@@ -62,6 +62,29 @@ test("turbo's summary yields every failed task and the task total", () => {
   expect(parseTurboSummary(KILLED_TAIL)).toBeNull();
 });
 
+test("a coverage drop after a green turbo run names its workspaces", () => {
+  // The tail scripts/verify-coverage.ts prints; its own test pins the last line.
+  const log = [
+    "  Tasks:    237 successful, 237 total",
+    "coverage: webring: coverage fell more than 0.5 points below its baseline: lines 80.00% (baseline 89.3), functions 100.00% (baseline 100.0)",
+    " Failed:    @scout-for-lol/backend#coverage-ratchet, webring#coverage-ratchet",
+  ];
+  expect(
+    workflowFinding(
+      "verify-coverage-nightly",
+      "failure",
+      { state: "failure" },
+      log,
+    ),
+  ).toMatchObject({
+    finished: true,
+    failedTasks: [
+      "@scout-for-lol/backend#coverage-ratchet",
+      "webring#coverage-ratchet",
+    ],
+  });
+});
+
 test("a workflow killed before turbo's summary did not finish; one with failed tasks did", () => {
   expect(
     workflowFinding(

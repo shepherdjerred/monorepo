@@ -728,8 +728,23 @@ The figure is the merged report of every `ci` tier step of the workspace,
 because a shard or group sees only part of the suite. Scout's fixed 70% was
 evaluated per shard, failed every night, and said nothing about the suite. Like
 the import rules, the figure covers only the workspace's own files: a nested
-workspace's sources count toward that workspace, not toward its parent. The
-commands are in the [CI test tiers reference](/reference/ci-test-tiers/).
+workspace's sources count toward that workspace, not toward its parent.
+
+A ratchet that lists only some workspaces protects only those, and nobody notices
+the rest. So every workspace with tests has a figure or an exemption with a
+reason, and a pull request that adds a workspace with neither fails. That check
+reads files and runs no test. Coverage itself is measured once a night, because
+instrumenting every suite on every pull request would cost more than it finds.
+
+The price is that a drop appears after the merge. Often it is right: deleting
+well-tested code lowers the percentage of what is left. The nightly's issue names
+the workspace, and the way to accept the drop is to write its reason next to the
+lower figure, where the reviewer of that change sees both.
+
+Rust, Gradle, Swift and Python tests and plain command steps have no collector.
+They are recorded with their reasons rather than left out, so what the figures do
+not cover is written down. The file's keys and the commands are in the
+[CI test tiers reference](/reference/ci-test-tiers/#coverage-baseline).
 
 ## Every file has an owner
 

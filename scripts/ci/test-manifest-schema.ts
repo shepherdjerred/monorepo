@@ -291,3 +291,31 @@ export async function loadTestManifest(
 
 export type TestManifest = z.infer<typeof TestManifestSchema>;
 export type TestStep = z.infer<typeof StepSchema>;
+
+/** The report directory name of a workspace. */
+export function sanitizeWorkspace(value: string): string {
+  return value.replaceAll("@", "").replaceAll("/", "__");
+}
+
+/** The report name of a step, unique within its workspace. */
+export function testStepReportName(step: TestStep, index: number): string {
+  return step.name ?? `${step.runner}-${(index + 1).toString()}`;
+}
+
+/** The coverage report a step writes, or undefined when its runner has no collector. */
+export function coverageArtifactFilename(step: TestStep): string | undefined {
+  switch (step.runner) {
+    case "vitest":
+      return "lcov.info";
+    case "go":
+      return "coverage.out";
+    case "dotnet":
+      return step.coverageConfig === undefined
+        ? undefined
+        : "coverage.cobertura.xml";
+    case "cargo":
+    case "gradle":
+    case "command":
+      return undefined;
+  }
+}

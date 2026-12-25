@@ -138,7 +138,7 @@ export function streakIssueBody(report: ExtendedVerifyNightReport): string {
     "",
     "## This issue",
     "",
-    `It is the one open \`${NIGHTLY_RED_LABEL}\` issue. \`runCiExtendedVerifyWorkflow\` comments on each further red night and closes it on the first green night. Reproduce a task with \`bun run verify:extended -- --filter=<package>\`.`,
+    `It is the one open \`${NIGHTLY_RED_LABEL}\` issue. \`runCiExtendedVerifyWorkflow\` comments on each further red night and closes it on the first green night. Reproduce a task with \`bun run verify:extended -- --filter=<package>\`. A \`<package>#coverage-ratchet\` task means that package fell below its figure in \`.coverage-baseline.json\`; measure it again with \`bun run verify:coverage -- --filter=<package>\`, or accept the drop with the command in the \`verify-coverage-nightly\` log.`,
     "",
     nightMarker(night.pipeline, report.verdict),
   ].join("\n");

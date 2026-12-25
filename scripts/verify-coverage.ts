@@ -6,8 +6,8 @@
  * `--filter=...` for affected workspaces, or uncached across the full repo in
  * the nightly `verify-coverage-nightly` pipeline.
  *
- * After the run, every workspace in `.coverage-baseline.json` is checked on
- * its merged report (scripts/tools/coverage-ratchet.ts). An unfiltered run
+ * After the run, every workspace in `.coverage-baseline.json` is checked on its
+ * merged report (scripts/tools/coverage-ratchet.ts). An unfiltered run
  * requires every listed workspace's reports; a filtered run checks only the
  * listed workspaces it ran.
  */
@@ -96,6 +96,9 @@ export async function main(
     requireAll: !isScopedRun(forwardedArgs) && turboExitCode === 0,
   });
   for (const message of ratchet.messages) console.log(`coverage: ${message}`);
+  if (ratchet.failed.length > 0) {
+    console.log(ratchetFailureLine(ratchet.failed));
+  }
   return coverageExitCode(turboExitCode, ratchet.ok);
 }
 
@@ -107,6 +110,15 @@ export function isScopedRun(forwardedArgs: readonly string[]): boolean {
       argument.startsWith("--filter") ||
       argument.startsWith("--affected"),
   );
+}
+
+/**
+ * Names the failed workspaces the way Turbo's summary names failed tasks. The
+ * nightly's issue lists every task on a `Failed:` line of this log
+ * (`parseTurboSummary` in packages/temporal/src/activities/maintenance/ci-extended-verify/evidence.ts).
+ */
+export function ratchetFailureLine(packages: readonly string[]): string {
+  return ` Failed:    ${packages.map((name) => `${name}#coverage-ratchet`).join(", ")}`;
 }
 
 /** Turbo's failure wins; otherwise the ratchet decides. */

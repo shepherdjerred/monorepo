@@ -11,8 +11,8 @@
 import path from "node:path";
 import { mkdir } from "node:fs/promises";
 import { Glob } from "bun";
-import { namespaceJUnit, sanitizeWorkspace } from "./ci-reporting.ts";
-import { loadTestManifest } from "./test-manifest-schema.ts";
+import { namespaceJUnit } from "./ci-reporting.ts";
+import { loadTestManifest, sanitizeWorkspace } from "./test-manifest-schema.ts";
 
 const BROWSER_REPORT_GLOBS = [
   "**/playwright.xml",

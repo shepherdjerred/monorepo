@@ -9,11 +9,11 @@ import {
   namespaceJUnit,
   removeExistingReport,
   reportedWorkspacesForReports,
-  sanitizeWorkspace,
   syntheticJUnit,
 } from "./ci-reporting.ts";
 import {
   loadTestManifest,
+  sanitizeWorkspace,
   TestManifestSchema,
   WORKSPACE_TESTS_FILE,
   workspaceDirectories as declaredWorkspaceDirectories,

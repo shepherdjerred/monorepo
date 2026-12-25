@@ -8,6 +8,7 @@ import {
   coverageExitCode,
   coverageTurboCommand,
   isScopedRun,
+  ratchetFailureLine,
 } from "./verify-coverage.ts";
 
 describe("verify:coverage", () => {
@@ -77,6 +78,13 @@ describe("verify:coverage ratchet wiring", () => {
     expect(isScopedRun(["--filter", "scout-for-lol"])).toBe(true);
     expect(isScopedRun(["-F", "scout-for-lol"])).toBe(true);
     expect(isScopedRun(["--affected"])).toBe(true);
+  });
+
+  test("names each fallen workspace on the line the nightly's issue is built from", () => {
+    // packages/temporal's evidence.test.ts parses this exact line.
+    expect(ratchetFailureLine(["@scout-for-lol/backend", "webring"])).toBe(
+      " Failed:    @scout-for-lol/backend#coverage-ratchet, webring#coverage-ratchet",
+    );
   });
 
   test("a failed Turbo run keeps its exit code; otherwise the ratchet decides", () => {

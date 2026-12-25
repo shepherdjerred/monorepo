@@ -3,6 +3,11 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import {
+  BASELINE_FILE,
+  type CoverageBaseline,
+  readCoverageBaseline,
+} from "../lib/lcov/baseline.ts";
+import {
   addLcovReport,
   coveragePercent,
   type MergedCoverage,
@@ -10,12 +15,9 @@ import {
   summarizeCoverage,
 } from "../lib/lcov/merge.ts";
 import {
-  BASELINE_FILE,
-  type CoverageBaseline,
   checkCoverageRatchet,
   floorToTenth,
   parseRatchetArguments,
-  readCoverageBaseline,
   updateCoverageBaseline,
 } from "./coverage-ratchet.ts";
 
@@ -101,7 +103,7 @@ describe("merged LCOV", () => {
   test("rejects malformed counts and reports 100% for an empty metric", () => {
     expect(() => {
       addLcovReport(new Map(), "SF:a.ts\nDA:1,-1\nend_of_record", "/r");
-    }).toThrow("Malformed LCOV record: DA:1,-1");
+    }).toThrow("Malformed coverage record: DA:1,-1");
     expect(coveragePercent({ covered: 0, total: 0 })).toBe(100);
   });
 });
@@ -115,7 +117,9 @@ async function writeReport(step: string, report: string): Promise<void> {
   );
 }
 
-async function writeBaseline(baseline: CoverageBaseline): Promise<void> {
+async function writeBaseline(
+  baseline: Partial<CoverageBaseline>,
+): Promise<void> {
   await Bun.write(
     path.join(root, BASELINE_FILE),
     `${JSON.stringify(baseline, null, 2)}\n`,
@@ -172,6 +176,7 @@ describe("coverage ratchet check", () => {
       requireAll: true,
     });
     expect(result).toEqual({
+      failed: [],
       ok: true,
       messages: [
         "app: lines 70.00% (baseline 70.0), functions 50.00% (baseline 50.0)",
@@ -190,8 +195,13 @@ describe("coverage ratchet check", () => {
       requireAll: true,
     });
     expect(result.ok).toBe(false);
+    expect(result.failed).toEqual(["app"]);
     expect(result.messages).toEqual([
-      "app: coverage fell more than 0.5 points below its baseline: lines 70.00% (baseline 70.6), functions 50.00% (baseline 50.0)",
+      [
+        "app: coverage fell more than 0.5 points below its baseline: lines 70.00% (baseline 70.6), functions 50.00% (baseline 50.0)",
+        '  Add tests for what is uncovered, or accept the lower figure: set "reason" in the app entry of .coverage-baseline.json to why it fell, then run:',
+        "    bun scripts/tools/coverage-ratchet.ts --update --filter=app --lines=70.00 --functions=50.00",
+      ].join("\n"),
     ]);
   });
 
@@ -244,7 +254,10 @@ describe("coverage ratchet check", () => {
       }),
     ).toEqual({
       ok: true,
-      messages: ["app: not part of this run, not checked"],
+      failed: [],
+      messages: [
+        "1 other workspaces were not part of this run and were not checked",
+      ],
     });
     const required = await checkCoverageRatchet({
       repositoryRoot: root,
@@ -255,7 +268,68 @@ describe("coverage ratchet check", () => {
   });
 });
 
+const check = () =>
+  checkCoverageRatchet({ repositoryRoot: root, sinceMs: 0, requireAll: true });
+
+describe("coverage ratchet with nothing to measure", () => {
+  test("a report that records no line fails instead of reading as 100%", async () => {
+    await writeReport("a", shardReport([1, 2, 3], "first"));
+    await writeReport("b", "TN:\n");
+    await writeBaseline({ workspaces: { app: { lines: 10, functions: 10 } } });
+    const result = await check();
+    expect(result.failed).toEqual(["app"]);
+    expect(result.messages).toEqual([
+      "app: merged coverage cannot be measured; no line of the workspace's own files in .ci-reports/coverage/raw/app/b/lcov.info",
+    ]);
+  });
+
+  test("an exemption holds only while the reports measure no own file", async () => {
+    const nested = lcovRecord("packages/lib/src/lib.ts", { 1: 1 });
+    await writeReport("a", nested);
+    await writeReport("b", nested);
+    await writeBaseline({ workspaces: {}, exemptions: { app: "nested only" } });
+    expect(await check()).toEqual({ ok: true, messages: [], failed: [] });
+    await writeShards();
+    const measured = await check();
+    expect(measured.failed).toEqual(["app"]);
+    expect(measured.messages[0]).toContain("remove the exemption, then run:");
+  });
+
+  test("a figure whose workspace is gone fails", async () => {
+    await writeShards();
+    await writeBaseline({ workspaces: { ghost: { lines: 10 } } });
+    await expect(check()).rejects.toThrow(
+      "ghost is not a workspace of this repository",
+    );
+  });
+});
+
 describe("coverage ratchet --update", () => {
+  test("--update adds a new workspace and keeps the exemptions", async () => {
+    await writeShards();
+    const rest = { exemptions: { rust: "cargo" }, unmeasured: { cargo: "x" } };
+    await writeBaseline({ workspaces: {}, ...rest });
+    await updateCoverageBaseline({ repositoryRoot: root, packages: ["app"] });
+    expect(await readCoverageBaseline(root)).toEqual({
+      workspaces: { app: { lines: 70, functions: 50 } },
+      ...rest,
+    });
+  });
+
+  test("--update raises one metric and keeps another that is within the tolerance", async () => {
+    await writeShards();
+    await writeBaseline({
+      workspaces: { app: { lines: 60, functions: 50.4 } },
+    });
+    const result = await updateCoverageBaseline({
+      repositoryRoot: root,
+      packages: ["app"],
+    });
+    expect(result.messages).toEqual([
+      "app: baseline lines 70.0, functions 50.4",
+    ]);
+  });
+
   test("--update raises the baseline to the measured figure, floored", async () => {
     await writeShards();
     await writeBaseline({ workspaces: { app: { lines: 60, functions: 40 } } });
@@ -264,10 +338,11 @@ describe("coverage ratchet --update", () => {
       packages: ["app"],
     });
     expect(result).toEqual({
+      failed: [],
       ok: true,
       messages: ["app: baseline lines 70.0, functions 50.0"],
     });
-    expect(await readCoverageBaseline(root)).toEqual({
+    expect(await readCoverageBaseline(root)).toMatchObject({
       workspaces: { app: { lines: 70, functions: 50 } },
     });
   });
@@ -282,6 +357,7 @@ describe("coverage ratchet --update", () => {
     });
     expect(result).toEqual({
       ok: false,
+      failed: ["app"],
       messages: [
         `app: refusing to lower lines 75.0 -> 70.0; add a "reason" to its entry in ${BASELINE_FILE} to lower it`,
       ],
@@ -300,14 +376,39 @@ describe("coverage ratchet --update", () => {
       packages: ["app"],
     });
     expect(lowered.ok).toBe(true);
-    expect(await readCoverageBaseline(root)).toEqual({
+    expect(await readCoverageBaseline(root)).toMatchObject({
       workspaces: { app: { lines: 70, functions: 50, reason } },
     });
     // The next update that lowers nothing drops the spent reason.
     await updateCoverageBaseline({ repositoryRoot: root, packages: ["app"] });
-    expect(await readCoverageBaseline(root)).toEqual({
+    expect(await readCoverageBaseline(root)).toMatchObject({
       workspaces: { app: { lines: 70, functions: 50 } },
     });
+  });
+
+  test("the command a failed check prints accepts the drop once a reason is written", async () => {
+    const accept = async (packages: string[]) => {
+      const { ok, messages } = await updateCoverageBaseline({
+        repositoryRoot: root,
+        packages,
+        figures: { lines: 70, functions: 50 },
+      });
+      return ok ? "accepted" : messages[0];
+    };
+    const reason = "Removed the legacy exporter and its tests";
+    await writeBaseline({ workspaces: { app: { lines: 75, functions: 50 } } });
+    expect(await accept(["app"])).toContain("app: refusing to lower");
+    await writeBaseline({
+      workspaces: { app: { lines: 75, functions: 50, reason } },
+    });
+    // No report exists: the figures alone are enough.
+    expect(await accept(["app"])).toBe("accepted");
+    expect(await readCoverageBaseline(root)).toMatchObject({
+      workspaces: { app: { lines: 70, functions: 50, reason } },
+    });
+    expect(await accept(["app", "lib"])).toBe(
+      "--update needs exactly one --filter=<package>",
+    );
   });
 
   test("--update requires a filter and the baseline rejects more than one decimal", async () => {
@@ -316,6 +417,7 @@ describe("coverage ratchet --update", () => {
       await updateCoverageBaseline({ repositoryRoot: root, packages: [] }),
     ).toEqual({
       ok: false,
+      failed: [],
       messages: ["--update needs --filter=<package>"],
     });
     await writeBaseline({
@@ -337,9 +439,18 @@ describe("coverage ratchet values and arguments", () => {
     ).toEqual({
       update: true,
       packages: ["app", "lib"],
+      figures: undefined,
     });
-    expect(() => parseRatchetArguments(["--force"])).toThrow(
-      "Unknown argument: --force",
-    );
+    expect(
+      parseRatchetArguments(["--update", "--filter=app", "--lines=70.25"]),
+    ).toMatchObject({ figures: { lines: 70.25, functions: undefined } });
+    for (const refused of [
+      ["--force"],
+      ["--filter=app", "--lines=70"],
+      ["--update", "--functions=70"],
+      ["--update", "--lines=high"],
+    ]) {
+      expect(() => parseRatchetArguments(refused)).toThrow();
+    }
   });
 });
