@@ -202,7 +202,7 @@
     },
     {
       "customType": "regex",
-      "description": "Hinted version pins. Grammar: a comment `renovate: datasource=X depName=Y [packageName=P] [registryUrl=U] [versioning=V] [extractVersion=RE]` directly above `ARG|ENV NAME=VALUE`, `NAME=\"VALUE\"`, `NAME = \"VALUE\"` or `[export] const NAME = \"VALUE\"`. An `ARG *_COMMIT=<sha>` on the next line is that version's commit and moves with it. `datasource=git-refs depName=Y packageName=<repo URL> ref=HEAD|branch=<name>` above `ARG|ENV NAME=<sha>` follows a branch head. Checksum ARGs beside a pin are NOT updated: Mend-hosted Renovate cannot run post-upgrade commands, so such a bump is half an upgrade; a human refreshes the companion named in the PR body and the image build or pin check fails until then. scripts/checks/deps/check-renovate-hints.ts fails on any hint this grammar does not extract.",
+      "description": "Hinted version pins. Grammar: a comment `renovate: datasource=X depName=Y [packageName=P] [registryUrl=U] [versioning=V] [extractVersion=RE]` (`#`, `//` or Windows batch `rem`) directly above `ARG|ENV NAME=VALUE`, `set \"NAME=VALUE\"`, `NAME=\"VALUE\"`, `NAME = \"VALUE\"` or `[export] const NAME = \"VALUE\"`. An `ARG *_COMMIT=<sha>` on the next line is that version's commit and moves with it. `datasource=git-refs depName=Y packageName=<repo URL> ref=HEAD|branch=<name>` above `ARG|ENV NAME=<sha>` follows a branch head. Checksum ARGs beside a pin are NOT updated: Mend-hosted Renovate cannot run post-upgrade commands, so such a bump is half an upgrade; a human refreshes the companion named in the PR body and the image build or pin check fails until then. scripts/checks/deps/check-renovate-hints.ts fails on any hint this grammar does not extract.",
       "managerFilePatterns": [
         "/(^|/)Dockerfile$/",
         "/(^|/)[^/]+\\.Dockerfile$/",
@@ -210,6 +210,8 @@
         "ci/scripts/toolchain.sh",
         "packages/tasks-for-obsidian/ios/ci_scripts/**",
         "packages/dotfiles/dot_local/bin/executable_cf",
+        "packages/dotfiles-windows/dot_local/bin/cf.cmd",
+        "packages/dotfiles-windows/dot_local/bin/mmdc.cmd",
         "packages/dotfiles/install.sh",
         "packages/dotfiles/install_macos.sh",
         "packages/dotfiles/run_once_after_install-sublime-package-control.sh.tmpl",
@@ -218,7 +220,7 @@
         "packages/*/scripts/**/*.ts"
       ],
       "matchStrings": [
-        "(?:#|//)[ \\t]*renovate:[ \\t]*datasource=(?<datasource>[a-z][a-z0-9.-]*)[ \\t]+depName=(?<depName>\\S+)(?:[ \\t]+packageName=(?<packageName>\\S+))?(?:[ \\t]+registryUrl=(?<registryUrl>\\S+))?(?:[ \\t]+versioning=(?<versioning>\\S+))?(?:[ \\t]+extractVersion=(?<extractVersion>\\S+))?[ \\t]*\\r?\\n[ \\t]*(?:(?:ARG|ENV)[ \\t]+|(?:export[ \\t]+)?const[ \\t]+)?[A-Za-z_][A-Za-z0-9_]*[ \\t]*=[ \\t]*[\"']?(?<currentValue>[A-Za-z0-9][A-Za-z0-9._~-]*)[\"']?(?:[ \\t]*\\r?\\n[ \\t]*(?:ARG|ENV)[ \\t]+[A-Za-z_][A-Za-z0-9_]*_COMMIT=(?<currentDigest>[a-f0-9]{40}))?",
+        "(?:(?:#|//)[ \\t]*|[Rr][Ee][Mm][ \\t]+)renovate:[ \\t]*datasource=(?<datasource>[a-z][a-z0-9.-]*)[ \\t]+depName=(?<depName>\\S+)(?:[ \\t]+packageName=(?<packageName>\\S+))?(?:[ \\t]+registryUrl=(?<registryUrl>\\S+))?(?:[ \\t]+versioning=(?<versioning>\\S+))?(?:[ \\t]+extractVersion=(?<extractVersion>\\S+))?[ \\t]*\\r?\\n[ \\t]*(?:(?:ARG|ENV)[ \\t]+|(?:export[ \\t]+)?const[ \\t]+|set[ \\t]+\")?[A-Za-z_][A-Za-z0-9_]*[ \\t]*=[ \\t]*[\"']?(?<currentValue>[A-Za-z0-9][A-Za-z0-9._~-]*)[\"']?(?:[ \\t]*\\r?\\n[ \\t]*(?:ARG|ENV)[ \\t]+[A-Za-z_][A-Za-z0-9_]*_COMMIT=(?<currentDigest>[a-f0-9]{40}))?",
         "#[ \\t]*renovate:[ \\t]*datasource=(?<datasource>git-refs)[ \\t]+depName=(?<depName>\\S+)[ \\t]+packageName=(?<packageName>\\S+)[ \\t]+(?:ref=HEAD|branch=(?<currentValue>\\S+))[ \\t]*\\r?\\n[ \\t]*(?:ARG|ENV)[ \\t]+[A-Za-z_][A-Za-z0-9_]*=(?<currentDigest>[a-f0-9]{40})"
       ]
     },
@@ -278,10 +280,11 @@
     },
     {
       "customType": "regex",
-      "description": "Track the Homebrew installer commit in both workstation bootstraps.",
+      "description": "Track the Homebrew installer commit in both workstation bootstraps and the Mac CI bootstrap.",
       "managerFilePatterns": [
         "packages/dotfiles/install.sh",
-        "packages/dotfiles/install_macos.sh"
+        "packages/dotfiles/install_macos.sh",
+        "packages/homelab/mac-ci/bootstrap.sh"
       ],
       "matchStrings": [
         "HOMEBREW_INSTALL_COMMIT=\"(?<currentDigest>[a-f0-9]{40})\""
@@ -324,7 +327,8 @@
       "customType": "regex",
       "description": "Track Fisher plugins whose default branch is main.",
       "managerFilePatterns": [
-        "packages/dotfiles/private_dot_config/private_fish/fish_plugins"
+        "packages/dotfiles/private_dot_config/private_fish/fish_plugins",
+        "packages/dotfiles-windows/private_dot_config/private_fish/fish_plugins"
       ],
       "matchStrings": [
         "(?m)^(?<depName>jorgebucaran/(?:fisher|autopair[.]fish))@(?<currentDigest>[a-f0-9]{40})$"
@@ -337,7 +341,8 @@
       "customType": "regex",
       "description": "Track Fisher plugins whose default branch is master.",
       "managerFilePatterns": [
-        "packages/dotfiles/private_dot_config/private_fish/fish_plugins"
+        "packages/dotfiles/private_dot_config/private_fish/fish_plugins",
+        "packages/dotfiles-windows/private_dot_config/private_fish/fish_plugins"
       ],
       "matchStrings": [
         "(?m)^(?<depName>(?:jhillyerd/plugin-git|gazorby/fish-abbreviation-tips|franciscolourenco/done|nickeb96/puffer-fish))@(?<currentDigest>[a-f0-9]{40})$"
@@ -351,7 +356,8 @@
       "description": "Keep the Fisher bootstrap commit aligned with its plugin pin.",
       "managerFilePatterns": [
         "packages/dotfiles/install.sh",
-        "packages/dotfiles/install_macos.sh"
+        "packages/dotfiles/install_macos.sh",
+        "packages/dotfiles-windows/install.ps1"
       ],
       "matchStrings": ["FISHER_COMMIT=\"(?<currentDigest>[a-f0-9]{40})\""],
       "datasourceTemplate": "git-refs",
@@ -396,6 +402,17 @@
       "datasourceTemplate": "github-releases",
       "depNameTemplate": "the-storm/{{{depName}}}",
       "extractVersionTemplate": "^v(?<version>.+)$"
+    },
+    {
+      "customType": "regex",
+      "description": "Debian image of the hand-applied maintenance shell pod (tag date and digest).",
+      "managerFilePatterns": ["packages/homelab/src/talos/pods/shell.yaml"],
+      "matchStrings": [
+        "image:[ \\t]*debian:trixie-(?<currentValue>[0-9]{8})@(?<currentDigest>sha256:[a-f0-9]{64})"
+      ],
+      "depNameTemplate": "debian",
+      "datasourceTemplate": "custom.debian-image-dates",
+      "versioningTemplate": "regex:^(?<major>\\d{8})$"
     },
     {
       "customType": "regex",
@@ -501,7 +518,7 @@
       "defaultRegistryUrlTemplate": "https://hub.docker.com/v2/repositories/library/debian/tags?name=trixie-20&page_size=100",
       "format": "json",
       "transformTemplates": [
-        "{\"releases\": [results[$match(name, /^trixie-[0-9]{8}$/)].{\"version\": $substringAfter(name, \"trixie-\"), \"releaseTimestamp\": last_updated}]}"
+        "{\"releases\": [results[$match(name, /^trixie-[0-9]{8}$/)].{\"version\": $substringAfter(name, \"trixie-\"), \"releaseTimestamp\": last_updated, \"digest\": digest}]}"
       ]
     },
     "modrinth": {

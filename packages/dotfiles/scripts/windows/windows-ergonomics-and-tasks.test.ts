@@ -76,7 +76,7 @@ test("Windows mmdc shim and puppeteer.json pin mermaid-cli and use system Chrome
       path.join(windowsRoot, "private_dot_config/mermaid/puppeteer.json"),
     ).text(),
   ]);
-  expect(mmdcCmd).toContain('set "MMDC_VERSION=12.2.0"');
+  expect(mmdcCmd).toMatch(/^set "MMDC_VERSION=\d+\.\d+\.\d+"/mu);
   expect(mmdcCmd).toContain('set "PUPPETEER_SKIP_DOWNLOAD=true"');
   const parsed: unknown = JSON.parse(puppeteerJsonText);
   expect(parsed).toEqual({

@@ -2,8 +2,8 @@
 rem Windows counterpart of mmdc, running a pinned mermaid-cli release via `bun x`.
 rem Skip Puppeteer's bundled Chromium download because ~/.config/mermaid/puppeteer.json
 rem points at the system Chrome installation.
-rem renovate: datasource=npm depName=@mermaid-js/mermaid-cli
 setlocal
+rem renovate: datasource=npm depName=@mermaid-js/mermaid-cli
 set "MMDC_VERSION=12.2.0"
 set "PUPPETEER_SKIP_DOWNLOAD=true"
 set "PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true"

@@ -98,6 +98,28 @@ describe("hintViolations", () => {
     expect(violations[0]?.message).toContain("no custom manager");
   });
 
+  test("reads Windows batch rem hints", async () => {
+    const managers = await repositoryManagers();
+    const lines = [
+      "rem renovate: datasource=npm depName=example",
+      'set "TOOL_VERSION=1.2.3"',
+    ];
+    expect(
+      violationsFor(
+        managers,
+        "packages/dotfiles-windows/dot_local/bin/cf.cmd",
+        lines,
+      ),
+    ).toEqual([]);
+    const violations = violationsFor(
+      managers,
+      "packages/example/tool.cmd",
+      lines,
+    );
+    expect(violations).toHaveLength(1);
+    expect(violations[0]?.message).toContain("no custom manager");
+  });
+
   test("rejects a hint whose pin is not on the next line", async () => {
     const managers = await repositoryManagers();
     const violations = violationsFor(managers, "packages/example/Dockerfile", [

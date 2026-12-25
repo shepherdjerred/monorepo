@@ -747,6 +747,13 @@ const HINTED_PINS: [
   ],
   ["packages/discord-plays-pokemon/Dockerfile", "pypi", "uv", "plain"],
   ["packages/dotfiles/dot_local/bin/executable_cf", "npm", "cf", "plain"],
+  ["packages/dotfiles-windows/dot_local/bin/cf.cmd", "npm", "cf", "plain"],
+  [
+    "packages/dotfiles-windows/dot_local/bin/mmdc.cmd",
+    "npm",
+    "@mermaid-js/mermaid-cli",
+    "plain",
+  ],
   [
     "packages/dotfiles/install_macos.sh",
     "github-releases",
@@ -1440,12 +1447,20 @@ test("follows Debian image dates with their publication times", async () => {
   const releases: unknown = await jsonata(transform).evaluate({
     results: [
       { name: "trixie-20261123-slim", last_updated: "2026-11-24T05:28:27Z" },
-      { name: "trixie-20261123", last_updated: "2026-11-24T05:28:25Z" },
+      {
+        name: "trixie-20261123",
+        last_updated: "2026-11-24T05:28:25Z",
+        digest: "sha256:abc",
+      },
     ],
   });
   expect(structuredClone(releases)).toEqual({
     releases: [
-      { version: "20261123", releaseTimestamp: "2026-11-24T05:28:25Z" },
+      {
+        version: "20261123",
+        releaseTimestamp: "2026-11-24T05:28:25Z",
+        digest: "sha256:abc",
+      },
     ],
   });
 });
