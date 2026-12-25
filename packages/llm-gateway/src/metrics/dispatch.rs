@@ -1,7 +1,9 @@
+use super::TelemetryPipeline;
 use crate::archive::ArchiveClient;
 use crate::otel::OtlpTraceExporter;
 use crate::types::{CapturedTurn, GatewayStore, QuotaSnapshot};
 use std::sync::Arc;
+use std::time::Duration;
 use tokio::sync::{OwnedSemaphorePermit, mpsc};
 use tokio_util::sync::CancellationToken;
 
@@ -13,6 +15,19 @@ pub enum TelemetryEvent {
 
 /// An event, with its share of the memory for bodies.
 pub(super) type QueuedEvent = (TelemetryEvent, Option<OwnedSemaphorePermit>);
+
+impl TelemetryPipeline {
+    /// Count `turn` and queue it, after waiting up to `patience` for room for its bodies.
+    pub(super) async fn queue_turn(&self, mut turn: CapturedTurn, patience: Duration) {
+        self.metrics.record_turn(&turn);
+        let cuts = &self.metrics.body_cuts;
+        let held = self.bodies.hold(&mut turn, cuts, patience).await;
+        let event = TelemetryEvent::Turn(Box::new(turn));
+        if let Err(err) = self.sender.try_send((event, held)) {
+            tracing::warn!(error = %err, "telemetry queue full or closed; dropping turn event");
+        }
+    }
+}
 
 /// Write out events until all senders are gone, or until `finish` and the queue is empty.
 pub(super) async fn dispatch_queued(
