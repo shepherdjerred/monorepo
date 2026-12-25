@@ -364,8 +364,7 @@ async function executeLivePhases(
   const exec = (x: readonly string[]) =>
     rt.io.spawn(x, { cwd: rt.io.baseCwd, env: rt.io.env });
   const { io, parsed, targets, options } = rt;
-  const run = options.runGates;
-  const gated = await runPushGates(io, parsed.repoCwd, targets, run);
+  const gated = await runPushGates(io, parsed, targets, options.runGates);
   if (gated !== 0) {
     return gated;
   }
