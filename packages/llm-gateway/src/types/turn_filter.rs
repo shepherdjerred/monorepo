@@ -42,10 +42,10 @@ impl TurnFilter {
         for (name, raw) in pairs {
             let value = raw.trim();
             match name.as_str() {
+                _ if value.is_empty() => {}
                 "status_min" => filter.status_min = Some(parse(name, value)?),
                 "status_max" => filter.status_max = Some(parse(name, value)?),
                 "unpriced_only" => filter.unpriced_only = parse(name, value)?,
-                _ if value.is_empty() => {}
                 "provider" => filter.provider.push(RecordedProvider::parse(value)?),
                 "billing_mode" => filter.billing_mode.push(parse_billing_mode(value)?),
                 "host" => filter.host.push(value.to_owned()),
@@ -165,12 +165,17 @@ mod tests {
             ("status_class", "4xx"),
             ("status_class", "5xx"),
             ("provider", ""),
+            ("status_min", ""),
+            ("status_max", " "),
+            ("unpriced_only", ""),
             ("limit", "5"),
         ])?;
         assert_eq!(found.host, ["a,b", "c"]);
         assert_eq!(found.billing_mode, [BillingMode::Api]);
         assert_eq!(found.status_class, [4, 5]);
         assert!(found.provider.is_empty());
+        assert_eq!((found.status_min, found.status_max), (None, None));
+        assert!(!found.unpriced_only);
         for refused in [
             ("provider", "nobody"),
             ("billing_mode", "free"),
