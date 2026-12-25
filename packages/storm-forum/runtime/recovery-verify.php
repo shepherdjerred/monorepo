@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 // Fixed read-only native checks while this release still owns maintenance.
 require '/app/forum/src/XF.php';
 XF::start('/app/forum');

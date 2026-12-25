@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 try {
     if (file_exists('/var/lib/storm-forum/.maintenance')) {
         throw new RuntimeException('Maintenance active');
@@ -19,7 +21,7 @@ try {
         throw new RuntimeException('Database unavailable');
     }
     $templates = $app->db()->fetchOne("SELECT COUNT(*) FROM xf_template_map WHERE style_id = ? AND type = 'public' AND title IN ('PAGE_CONTAINER', 'storm_portal')", $app->options()->defaultStyleId);
-    if ($templates != 2) {
+    if ($templates !== 2 && $templates !== '2') {
         throw new RuntimeException('Required templates are not rebuilt');
     }
     echo 'ready';

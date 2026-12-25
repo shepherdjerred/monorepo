@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Storm\Forum\Pub\Controller;
 
 /** XenForo is the authorization boundary; Stats is never given the user's session. */

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 // Runs only in a disposable container with EmptyDir-style application storage.
 $check = static function (bool $condition, string $detail = ''): void {
     if (!$condition) {

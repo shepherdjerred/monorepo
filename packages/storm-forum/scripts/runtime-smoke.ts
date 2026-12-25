@@ -16,8 +16,10 @@ assert.equal(
   false,
   "Public image must not contain licensed XenForo",
 );
-const execute = async (args: string[]) => {
+const execute = async (args: string[], env: Record<string, string> = {}) => {
   const child = Bun.spawn(args, {
+    env: { ...Bun.env, ...env },
+    stdin: "ignore",
     stdout: "pipe",
     stderr: "pipe",
     windowsHide: true,
@@ -60,6 +62,8 @@ assert.match(
 await execute(["php", "/opt/storm-forum/test/error-attribution.php"]);
 await execute(["php", "/opt/storm-forum/test/missing-records.php"]);
 await execute(["php", "/opt/storm-forum/test/unreadable-files.php"]);
+await execute(["php", "/opt/storm-forum/test/strict-types.php"]);
+await execute(["php", "/opt/storm-forum/test/minecraft.php"]);
 for (const [setup, expectedStatus] of [
   ["putenv('DELIVERY_FORUM_OBSERVATION_TOKEN');", 503],
   ["putenv('DELIVERY_FORUM_OBSERVATION_TOKEN=' . str_repeat('a', 40));", 401],
@@ -109,6 +113,43 @@ try {
       expected,
       "Installed observer must survive XF closing the caller's output buffers",
     );
+  assert.deepEqual(
+    JSON.parse(
+      await execute(["php", "/opt/storm-forum/runtime/installed.php"]),
+    ),
+    { state: "installed", xenforoVersion: "2.3.13" },
+  );
+  // The template count reaches the probe as an int or as text.
+  const credentials = Object.fromEntries(
+    [
+      "MAIL_SMTP_USERNAME",
+      "MAIL_SMTP_PASSWORD",
+      "TURNSTILE_SITE_KEY",
+      "TURNSTILE_SECRET_KEY",
+    ].map((name) => [name, "fixture"]),
+  );
+  for (const [count, ready] of [
+    ["2", "ready"],
+    ['"2"', "ready"],
+    ["1", "not ready"],
+    ['"1"', "not ready"],
+    ["false", "not ready"],
+  ] as const) {
+    assert.equal(
+      await execute(["php", "/opt/storm-forum/runtime/ready.php"], {
+        ...credentials,
+        FIXTURE_TEMPLATE_COUNT: count,
+      }),
+      ready,
+      `Readiness with a template count of ${count}`,
+    );
+  }
+  assert.equal(
+    await execute(["php", "/opt/storm-forum/runtime/recovery-verify.php"], {
+      FIXTURE_TEMPLATE_COUNT: '"2"',
+    }),
+    "verified\n",
+  );
 } finally {
   await unlink("/app/forum/src/XF.php");
   await unlink("/app/forum/.storm-assembly");
@@ -135,6 +176,8 @@ for (const extension of [
     `Missing PHP extension: ${extension}`,
   );
 }
+// Last, because it leaves an assembled application behind.
+await execute(["php", "/opt/storm-forum/test/assembly.php"]);
 process.stdout.write(
   "Owned runtime, PHP syntax, Temporal core, and licensed-content exclusion checks passed.\n",
 );

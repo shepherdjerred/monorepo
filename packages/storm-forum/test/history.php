@@ -1,6 +1,9 @@
 <?php
 
+declare(strict_types=1);
+
 require __DIR__ . '/fixtures/history-source.php';
+require __DIR__ . '/fixtures/native-integer.php';
 require '/app/forum/src/XF.php';
 XF::start('/app/forum');
 set_exception_handler(static function (Throwable $error): void {
@@ -60,10 +63,10 @@ try {
     }
     $check($rejected, 'Additional captured content was imported without explicit migration');
     $run(['--migrate' => true, '--dry-run' => true]);
-    $check($app->db()->fetchOne('SELECT COUNT(*) FROM xf_post') == $baselinePostCount, 'Recovery dry run changed native posts');
+    $check(stormNativeInteger($app->db()->fetchOne('SELECT COUNT(*) FROM xf_post')) === stormNativeInteger($baselinePostCount), 'Recovery dry run changed native posts');
     $run(['--migrate' => true]);
     $expandedMap = $app->registry()->get('stormForumHistory');
-    $check($app->db()->fetchOne('SELECT COUNT(*) FROM xf_post') == $baselinePostCount + 16, 'Recovered announcements/image-only replies and revival posts were not imported exactly once');
+    $check(stormNativeInteger($app->db()->fetchOne('SELECT COUNT(*) FROM xf_post')) === stormNativeInteger($baselinePostCount + 16), 'Recovered announcements/image-only replies and revival posts were not imported exactly once');
     foreach ($baselineMap as $id => $entry) {
         $check($expandedMap[$id]['threadId'] === $entry['threadId'], 'Recovery changed an existing thread ID');
         foreach ($entry['posts'] as $key => $native) {
@@ -83,17 +86,17 @@ $check($identities['revival2016:1']['userId'] === $identities[1]['userId'] && $i
 $check(isset($map['revival2022:1']) && !isset($map[1]), 'A revival thread ID leaked into original-era redirect mappings');
 $check(!$app->registry()->get('stormHistoryRatings'), 'Legacy rating summaries were not retired');
 $check(count($app->registry()->get('stormHistoryPolls')) === 8, 'Captured closed polls missing');
-$check($app->db()->fetchOne('SELECT COUNT(*) FROM xf_reaction_content') == 0 && $app->db()->fetchOne('SELECT COUNT(*) FROM xf_poll_vote') == 0, 'Snapshot totals created fictional native voters');
+$check(stormNativeInteger($app->db()->fetchOne('SELECT COUNT(*) FROM xf_reaction_content')) === 0 && stormNativeInteger($app->db()->fetchOne('SELECT COUNT(*) FROM xf_poll_vote')) === 0, 'Snapshot totals created fictional native voters');
 $afterUsers = $app->db()->fetchOne('SELECT COUNT(*) FROM xf_user');
 $run();
-$check($afterUsers == $app->db()->fetchOne('SELECT COUNT(*) FROM xf_user'), 'Repeat history import created duplicate profiles');
+$check(stormNativeInteger($afterUsers) === stormNativeInteger($app->db()->fetchOne('SELECT COUNT(*) FROM xf_user')), 'Repeat history import created duplicate profiles');
 $threads = $app->db()->fetchOne('SELECT COUNT(*) FROM xf_thread');
 try {
     // Simulate another process committing after this process cached an empty import map.
     $app->registry()->set('stormForumHistory', []);
     (new XF\DataRegistry($app->db()))->set('stormForumHistory', $map);
     $run();
-    $check($threads == $app->db()->fetchOne('SELECT COUNT(*) FROM xf_thread'), 'Stale registry cache duplicated a completed import');
+    $check(stormNativeInteger($threads) === stormNativeInteger($app->db()->fetchOne('SELECT COUNT(*) FROM xf_thread')), 'Stale registry cache duplicated a completed import');
 } finally {
     $app->registry()->set('stormForumHistory', $map);
 }
@@ -140,12 +143,12 @@ try {
     $member->setOption('admin_edit', true);
     $member->username = 'LocalAuthorRenamed';
     $member->save();
-    $html = $templater->renderMacro('public:message_macros', 'user_info', ['user' => $member, 'fallbackName' => $originalName]);
+    $html = (string) $templater->renderMacro('public:message_macros', 'user_info', ['user' => $member, 'fallbackName' => $originalName]);
     $check($displayName($html) === 'LocalAuthorRenamed', 'Ordinary posts use a stale stored name after a member rename: ' . $displayName($html));
     $historical = $app->em()->find('XF:User', reset($identities)['userId']);
-    $html = $templater->renderMacro('public:message_macros', 'user_info', ['user' => $historical, 'fallbackName' => 'ArchivedAliasAcceptance']);
+    $html = (string) $templater->renderMacro('public:message_macros', 'user_info', ['user' => $historical, 'fallbackName' => 'ArchivedAliasAcceptance']);
     $check($displayName($html) === 'ArchivedAliasAcceptance', 'Historical post alias was replaced by the canonical profile name: ' . $displayName($html));
-    $html = $templater->renderMacro('public:message_macros', 'user_info', ['user' => null, 'fallbackName' => 'GuestAcceptance']);
+    $html = (string) $templater->renderMacro('public:message_macros', 'user_info', ['user' => null, 'fallbackName' => 'GuestAcceptance']);
     $check($displayName($html) === 'GuestAcceptance', 'Guest/deleted-user posts lost their native fallback label');
 } finally {
     $member->username = $originalName;
@@ -189,7 +192,7 @@ try {
             $rejected = str_contains($error->getMessage(), 'Duplicate historical attachment ownership');
         }
         $check($rejected, 'Duplicate attachment ownership was not rejected by native command preflight');
-        $check($nativeMedia === $app->db()->fetchAll('SELECT attachment_id, data_id, content_type, content_id FROM xf_attachment ORDER BY attachment_id') && $nativeUsers == $app->db()->fetchOne('SELECT COUNT(*) FROM xf_user'), 'Duplicate ownership preflight persisted profiles or media');
+        $check($nativeMedia === $app->db()->fetchAll('SELECT attachment_id, data_id, content_type, content_id FROM xf_attachment ORDER BY attachment_id') && stormNativeInteger($nativeUsers) === stormNativeInteger($app->db()->fetchOne('SELECT COUNT(*) FROM xf_user')), 'Duplicate ownership preflight persisted profiles or media');
         $check((new XF\DataRegistry($app->db()))->get('stormForumHistory') === $map && (new XF\DataRegistry($app->db()))->get('stormForumHistoricalUsers') === $identities, 'Duplicate ownership preflight advanced a registry checkpoint');
     }
 } finally {
@@ -286,9 +289,9 @@ foreach ($corpus['users'] as $item) {
     $check($user->username === $item['username'] && $user->email === '', 'Historical identity was fabricated or merged by name');
     $check(!$user->Auth->authenticate('invalid-test-password') && !$user->Auth->getAuthenticationHandler()->hasPassword(), 'Historical profile can authenticate');
     $check(!$user->is_staff && !$user->is_admin && !$user->is_moderator && $user->last_activity === 0, 'Historical profile has restored staff privileges or fake activity');
-    $check(XF::asVisitor($guest, fn() => $user->canViewFullProfile()), 'Historical profile is not publicly visible');
+    $check(XF::asVisitor($guest, fn() => (bool) $user->canViewFullProfile()), 'Historical profile is not publicly visible');
     $expectedCount = $app->db()->fetchOne('SELECT COUNT(*) FROM xf_post p JOIN xf_thread t ON t.thread_id = p.thread_id JOIN xf_forum f ON f.node_id = t.node_id WHERE p.user_id = ? AND p.message_state = ? AND t.discussion_state = ? AND f.count_messages = 1', [$user->user_id, 'visible', 'visible']);
-    $check($user->message_count == $expectedCount, 'Historical profile native post count differs, including empty recovered profiles');
+    $check(stormNativeInteger($user->message_count) === stormNativeInteger($expectedCount), 'Historical profile native post count differs, including empty recovered profiles');
     if ($item['avatar']) {
         $check($user->avatar_date > 0, 'Recovered avatar missing');
     }
@@ -308,8 +311,8 @@ foreach ($corpus['threads'] as $record) {
     $thread = $app->em()->find('XF:Thread', $map[$recordKey]['threadId']);
     $check($thread->discussion_open && $thread->user_id === $identities[$historyKey($record, $record['posts'][0]['originalUserId'])]['userId'], 'Restored discussion has incorrect native ownership');
     $check($thread->first_post_id === $map[$recordKey]['posts'][$record['posts'][0]['key']], 'Recovered original first post did not become the native first post');
-    $check(XF::asVisitor($guest, fn() => $thread->canView()), 'Restored public discussion is not guest-visible');
-    $check(XF::asVisitor($member, fn() => $thread->canReply()), 'Members cannot reply to a restored discussion');
+    $check(XF::asVisitor($guest, fn() => (bool) $thread->canView()), 'Restored public discussion is not guest-visible');
+    $check(XF::asVisitor($member, fn() => (bool) $thread->canReply()), 'Members cannot reply to a restored discussion');
     $check($thread->reply_count === count($record['posts']) - 1, 'Historical reply count is incorrect');
     foreach ($record['posts'] as $position => $item) {
         $post = $app->em()->find('XF:Post', $map[$recordKey]['posts'][$item['key']]);
@@ -335,7 +338,7 @@ foreach ($corpus['threads'] as $record) {
             $attachment = $app->em()->find('XF:Attachment', $native, ['Data']);
             $check($attachment->content_type === 'post' && $attachment->content_id === $post->post_id && !$attachment->unassociated, 'Recovered attachment has no native post association');
             $check($attachment->Data->width > 0 && $attachment->Data->thumbnail_width > 0, 'Recovered attachment image/thumbnail missing');
-            $check(XF::asVisitor($guest, fn() => $attachment->canView()), 'Recovered public attachment is not guest-visible');
+            $check(XF::asVisitor($guest, fn() => (bool) $attachment->canView()), 'Recovered public attachment is not guest-visible');
         }
     }
 }
@@ -352,11 +355,11 @@ foreach (['like','agree','disagree','funny','winner','informative','useful','opt
     $run();
     $app->em()->clearEntityCache();
     $freshPost = $app->em()->find('XF:Post', $reactionPost->post_id);
-    $check(array_sum($freshPost->reactions) === 1 && $app->db()->fetchOne('SELECT COUNT(*) FROM xf_reaction_content WHERE content_type = ? AND content_id = ? AND reaction_user_id = ?', ['post', $reactionPost->post_id, $reactor->user_id]) == 1, 'History import altered a native member reaction');
+    $check(array_sum($freshPost->reactions) === 1 && stormNativeInteger($app->db()->fetchOne('SELECT COUNT(*) FROM xf_reaction_content WHERE content_type = ? AND content_id = ? AND reaction_user_id = ?', ['post', $reactionPost->post_id, $reactor->user_id])) === 1, 'History import altered a native member reaction');
     $reactionRepository->reactToContent($reactionId, 'post', $reactionPost->post_id, $reactor, false);
     $app->em()->clearEntityCache();
 }
-$check($app->db()->fetchOne('SELECT COUNT(*) FROM xf_reaction_content') == 0, 'Native reaction fixture did not remove its votes');
+$check(stormNativeInteger($app->db()->fetchOne('SELECT COUNT(*) FROM xf_reaction_content')) === 0, 'Native reaction fixture did not remove its votes');
 $before = $app->db()->fetchOne('SELECT COUNT(*) FROM xf_post');
 $thread = $app->em()->find('XF:Thread', $map[42]['threadId'], ['FirstPost']);
 $original = $thread->FirstPost->message;
@@ -391,14 +394,14 @@ try {
                 $check($rejected, 'A corpus revision dropping an imported post or discussion was accepted');
                 $check((new XF\DataRegistry($app->db()))->get('stormForumHistory') === $revisionMap, 'Rejected revision changed the import checkpoint');
                 $check($nativeBefore === $app->db()->fetchAll('SELECT post_id, user_id, username, post_date, message, message_state FROM xf_post WHERE thread_id = ? ORDER BY post_id', $thread->thread_id), 'Rejected revision changed imported content, staff edits, or a later reply');
-                $check($afterUsers == $app->db()->fetchOne('SELECT COUNT(*) FROM xf_user'), 'Rejected revision changed historical profiles');
+                $check(stormNativeInteger($afterUsers) === stormNativeInteger($app->db()->fetchOne('SELECT COUNT(*) FROM xf_user')), 'Rejected revision changed historical profiles');
             }
         } finally {
             $app->registry()->set('stormForumHistory', $map);
         }
     }
     $run();
-    $check($app->db()->fetchOne('SELECT COUNT(*) FROM xf_post') == $before + 1, 'Repeat import duplicated posts or removed a new reply');
+    $check(stormNativeInteger($app->db()->fetchOne('SELECT COUNT(*) FROM xf_post')) === stormNativeInteger($before + 1), 'Repeat import duplicated posts or removed a new reply');
     $check($app->db()->fetchOne('SELECT message FROM xf_post WHERE post_id = ?', $thread->first_post_id) === $original . "\nLocal staff edit acceptance.", 'Repeat import overwrote a staff edit');
 } finally {
     if ($reply) {

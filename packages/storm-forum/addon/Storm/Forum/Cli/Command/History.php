@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Storm\Forum\Cli\Command;
 
 use Storm\Forum\Service\HistoryRecords;
@@ -38,7 +40,7 @@ final class History extends \XF\Cli\Command\AbstractCommand
                 throw new \RuntimeException('Unreviewed cross-era identity mapping');
             }
             if (isset($users[$id])) {
-                if (!$app->em()->find('XF:User', $users[$id]['userId'])) {
+                if (!$app->em()->find('XF:User', HistoryRecords::id($users[$id]['userId']) ?? 0)) {
                     throw new \RuntimeException('Historical profile missing');
                 }
             } elseif (!isset($item['canonicalOriginalId']) && $app->finder('XF:User')->where('username', $item['aliases'])->fetchOne()) {
@@ -62,7 +64,7 @@ final class History extends \XF\Cli\Command\AbstractCommand
                 throw new \RuntimeException('Historical discussion targets an invalid public forum');
             }
             $entry = $map[self::key($record)] ?? null;
-            if ($entry && !$app->em()->find('XF:Thread', $entry['threadId'])) {
+            if ($entry && !$app->em()->find('XF:Thread', HistoryRecords::id($entry['threadId']) ?? 0)) {
                 throw new \RuntimeException('Imported discussion missing');
             }
             if (($entry['version'] ?? null) === 2 && $entry['hash'] !== self::hash($record) && !$input->getOption('migrate')) {
@@ -83,7 +85,7 @@ final class History extends \XF\Cli\Command\AbstractCommand
                         }
                         continue;
                     }
-                    $native = $app->em()->find('XF:Post', $entry['posts'][$post['key']] ?? 0);
+                    $native = $app->em()->find('XF:Post', HistoryRecords::id($entry['posts'][$post['key']]) ?? 0);
                     if (!$native || $native->thread_id !== $entry['threadId'] || $native->post_date !== $post['date'] || $native->username !== $post['author']) {
                         throw new \RuntimeException('Historical post identity/date mapping changed');
                     }
@@ -113,7 +115,7 @@ final class History extends \XF\Cli\Command\AbstractCommand
                 try {
                     if (isset($item['canonicalOriginalId'])) {
                         $canonical = $users[$item['canonicalOriginalId']] ?? null;
-                        if (!$canonical || !$app->em()->find('XF:User', $canonical['userId'])) {
+                        if (!$canonical || !$app->em()->find('XF:User', HistoryRecords::id($canonical['userId']) ?? 0)) {
                             throw new \RuntimeException('Explicit canonical identity is missing');
                         }
                         $users[$id] = ['userId' => $canonical['userId'], 'slugs' => $item['slugs'], 'aliases' => $item['aliases'], 'metadataHash' => self::profileHash($item), 'claimed' => !empty($canonical['claimed'])];
@@ -232,8 +234,8 @@ final class History extends \XF\Cli\Command\AbstractCommand
                                 continue;
                             }
                             $asset = $assets[self::key($record, $assetId)];
-                            $preparer = $app->service('XF:Attachment\Preparer');
-                            $data = $preparer->insertDataFromFile(new \XF\FileWrapper('/opt/storm-forum/assets/history/' . $asset['file'], $asset['filename']), $users[self::key($record, $item['originalUserId'])]['userId'], ['upload_date' => $item['date']]);
+                            $ownerId = HistoryRecords::owner($users[self::key($record, $item['originalUserId'])]['userId'], 'Historical attachment has no mapped account in discussion ' . $id);
+                            $data = $app->service('XF:Attachment\Preparer')->insertDataFromFile(new \XF\FileWrapper('/opt/storm-forum/assets/history/' . $asset['file'], $asset['filename']), $ownerId, ['upload_date' => $item['date']]);
                             $attachment = $app->em()->create('XF:Attachment');
                             $attachment->bulkSet(['data_id' => $data->data_id, 'content_type' => 'post', 'content_id' => $entry['posts'][$item['key']], 'attach_date' => $item['date'], 'unassociated' => false]);
                             $attachment->save();
@@ -299,11 +301,11 @@ final class History extends \XF\Cli\Command\AbstractCommand
                         $postId = $entry['posts'][$item['key']];
                         $current = $db->fetchOne('SELECT message FROM xf_post WHERE post_id = ? FOR UPDATE', $postId);
                         $post = HistoryRecords::find($app, 'XF:Post', $postId);
-                        $post->setOption('log_moderator', false);
-                        $userId = $users[self::key($record, $item['originalUserId'])]['userId'];
-                        if (($ownerId = HistoryRecords::id($userId)) === null) {
-                            throw new \RuntimeException('Historical post has no mapped account: ' . $post->post_id);
+                        if (!is_string($current)) {
+                            throw new \RuntimeException('Historical post has no stored message: ' . $post->post_id);
                         }
+                        $post->setOption('log_moderator', false);
+                        $ownerId = HistoryRecords::owner($users[self::key($record, $item['originalUserId'])]['userId'], 'Historical post has no mapped account: ' . $post->post_id);
                         if ($post->user_id && $post->user_id !== $ownerId) {
                             throw new \RuntimeException('Historical post has conflicting account ownership');
                         }
@@ -335,8 +337,8 @@ final class History extends \XF\Cli\Command\AbstractCommand
                     $thread->bulkSet(['title' => $record['title'], 'node_id' => $nodes['node:' . $record['node']], 'user_id' => $users[self::key($record, $first['originalUserId'])]['userId'], 'username' => $first['author']]);
                     $thread->save();
                     $entry['slug'] = $record['slug'];
-                    $app->repository('XF:Thread')->rebuildThreadUserPostCounters($entry['threadId']);
-                    $app->repository('XF:Thread')->rebuildThreadPostPositions($entry['threadId']);
+                    $app->repository('XF:Thread')->rebuildThreadUserPostCounters($thread->thread_id);
+                    $app->repository('XF:Thread')->rebuildThreadPostPositions($thread->thread_id);
                     $entry['version'] = 2;
                     $entry['hash'] = self::hash($record);
                     $map[$id] = $entry;

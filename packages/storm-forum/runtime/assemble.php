@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 // Init-only. The private release archive never enters an image layer.
 if ($argc !== 3 || !preg_match('/^[a-f0-9]{64}$/', $argv[2])) {
     throw new RuntimeException('Usage: assemble.php <private-archive.zip> <sha256>');
@@ -33,7 +35,8 @@ foreach (['src/XF.php', 'src/XF/App.php', 'index.php', 'cmd.php'] as $required) 
     }
 }
 $marker = '/app/forum/.storm-assembly';
-if (is_file($marker) && hash_equals($argv[2], trim(file_get_contents($marker)))) {
+$assembled = is_file($marker) ? file_get_contents($marker) : false;
+if ($assembled !== false && hash_equals($argv[2], trim($assembled))) {
     foreach (['src/XF.php', 'src/XF/App.php', 'src/config.php', 'src/addons/Storm/Forum/addon.json', 'index.php', 'cmd.php'] as $required) {
         if (!is_file('/app/forum/' . $required)) {
             throw new RuntimeException('Completed assembly is damaged');

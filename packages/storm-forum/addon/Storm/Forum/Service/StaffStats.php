@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Storm\Forum\Service;
 
 /** Fixed upstream and fixed routes: never forward cookies, headers, or URLs from the browser. */

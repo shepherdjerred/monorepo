@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 require '/opt/storm-forum/addon/Storm/Forum/Service/StaffStats.php';
 use Storm\Forum\Service\StaffStats;
 

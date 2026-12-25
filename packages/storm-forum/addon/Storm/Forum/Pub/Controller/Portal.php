@@ -1,11 +1,17 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Storm\Forum\Pub\Controller;
 
 use Storm\Forum\Service\ErrorBoundary;
+use Storm\Forum\Service\HistoryRecords;
 
 if (!class_exists(ErrorBoundary::class)) {
     require_once dirname(__DIR__, 2) . '/Service/ErrorBoundary.php';
+}
+if (!class_exists(HistoryRecords::class)) {
+    require_once dirname(__DIR__, 2) . '/Service/HistoryRecords.php';
 }
 
 final class Portal extends \XF\Pub\Controller\AbstractController
@@ -17,7 +23,7 @@ final class Portal extends \XF\Pub\Controller\AbstractController
             if (!is_array($map) || !isset($map['node:news'])) {
                 throw new \RuntimeException('The Storm forum configuration has not been applied.');
             }
-            $forum = $this->app()->find('XF:Forum', $map['node:news']);
+            $forum = $this->app()->find('XF:Forum', HistoryRecords::id($map['node:news']) ?? 0);
             if (!$forum) {
                 throw new \RuntimeException('Managed news forum is missing.');
             }

@@ -1,9 +1,14 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Storm\Forum\Service;
 
 if (!class_exists(ErrorBoundary::class)) {
     require_once __DIR__ . '/ErrorBoundary.php';
+}
+if (!class_exists(HistoryRecords::class)) {
+    require_once __DIR__ . '/HistoryRecords.php';
 }
 
 final class OwnedStyles extends \XF\Service\AbstractService
@@ -107,7 +112,7 @@ final class OwnedStyles extends \XF\Service\AbstractService
 
     private function managedStyle(array $map, string $key): \XF\Entity\Style
     {
-        $style = isset($map[$key]) ? $this->app->em()->find('XF:Style', $map[$key]) : $this->app->em()->create('XF:Style');
+        $style = isset($map[$key]) ? $this->app->em()->find('XF:Style', HistoryRecords::id($map[$key]) ?? 0) : $this->app->em()->create('XF:Style');
         if (!$style) {
             throw new \RuntimeException('Managed Storm style missing: ' . $key);
         }

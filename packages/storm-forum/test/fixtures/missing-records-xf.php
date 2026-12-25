@@ -2,11 +2,13 @@
 
 declare(strict_types=1);
 
-// A small in-memory XenForo for missing-records.php. Written from the forum's
+// A small in-memory XenForo for missing-records.php, unreadable-files.php and strict-types.php. Written from the forum's
 // own calls; it contains no licensed code. The aliases at the end give the
 // add-on the names it expects.
 
 namespace StormForumFixture;
+
+require __DIR__ . '/missing-records-xf-pages.php';
 
 final class World
 {
@@ -30,6 +32,12 @@ final class World
 
     public static string $storedMessage = '';
 
+    /** @var array<string, string>|false the row fetchRow() finds */
+    public static array|false $row = false;
+
+    /** @var list<list<mixed>> permission and option writes, in order */
+    public static array $writes = [];
+
     /** @param array<string, mixed> $registry */
     public static function reset(array $registry): void
     {
@@ -39,6 +47,8 @@ final class World
         self::$input = [];
         self::$transactions = [];
         self::$storedMessage = '';
+        self::$row = false;
+        self::$writes = [];
     }
 
     public static function begin(): void
@@ -68,7 +78,7 @@ final class World
 class Entity
 {
     /** @param array<string, mixed> $values */
-    public function __construct(private array $values) {}
+    public function __construct(private array $values = []) {}
 
     public function __get(string $name): mixed
     {
@@ -98,6 +108,21 @@ class Entity
         return true;
     }
 
+    public function isMemberOf(int $userGroupId): bool
+    {
+        return false;
+    }
+
+    public function getDataRelationOrDefault(): self
+    {
+        return new self([]);
+    }
+
+    public function getMasterPhrase(): self
+    {
+        return new self([]);
+    }
+
     public function rebuildLastPost(): bool
     {
         return true;
@@ -116,9 +141,20 @@ class Entity
 
 class Manager
 {
-    /** @param list<string> $with */
-    public function find(string $type, int $id, array $with = []): ?Entity
+    /**
+     * Options and navigation entries have text IDs. Every other ID must be an int,
+     * so a caller that hands over a stored string of digits fails here.
+     *
+     * @param list<string> $with
+     */
+    public function find(string $type, int|string $id, array $with = []): ?Entity
     {
+        if ($type === 'XF:Option') {
+            return new Entity(['id' => $id]);
+        }
+        if (is_string($id) && $type !== 'XF:Navigation') {
+            throw new \TypeError("{$type} needs an int ID, string given");
+        }
         $key = "{$type}:{$id}";
         $remaining = World::$deletedAfter[$key] ?? null;
         if ($remaining === 0) {
@@ -147,6 +183,12 @@ class Database
             str_starts_with($sql, 'SELECT COUNT') => 0,
             default => 1,
         };
+    }
+
+    /** @return array<string, string>|false */
+    public function fetchRow(string $sql, mixed $params = null): array|false
+    {
+        return World::$row;
     }
 
     public function query(string $sql, mixed $params = null): void {}
@@ -215,7 +257,8 @@ class Repository
     public function getPermissionsGrouped(): array
     {
         return [
-            'general' => ['submitWithoutApproval' => true, 'editSignature' => true, 'requireTfa' => true, 'cleanSpam' => true, 'stormViewStaffStats' => true],
+            'general' => ['submitWithoutApproval' => true, 'editSignature' => true, 'requireTfa' => true, 'cleanSpam' => true, 'stormViewStaffStats' => true, 'viewNode' => true],
+            'forum' => ['viewAttachment' => true, 'postThread' => true, 'postReply' => true, 'viewOthers' => true],
             'conversation' => ['start' => true, 'receive' => true],
             'profilePost' => ['post' => true, 'comment' => true],
         ];
@@ -226,23 +269,83 @@ class Repository
     public function rebuildThreadPostPositions(int $threadId): void {}
 
     public function updatePromotionsForUser(Entity $user): void {}
+
+    public function updateOption(string $name, mixed $value): void
+    {
+        World::$writes[] = ['option', $name, $value];
+    }
+
+    public function rebuildReactionCache(): void {}
+
+    public function rebuildReactionSpriteCache(): void {}
+
+    public function triggerStyleDataRebuild(): void {}
 }
 
-class PermissionService
+class WriteService
 {
-    public function setUserGroup(?Entity $group): void {}
+    public function setUserGroup(?Entity $group): void
+    {
+        World::$writes[] = ['group', $group?->getEntityId()];
+    }
+
+    public function setContent(string $type, int $id): void
+    {
+        World::$writes[] = ['content', $type, $id];
+    }
 
     /** @param array<string, array<string, string>> $values */
-    public function updatePermissions(array $values): void {}
+    public function updatePermissions(array $values): void
+    {
+        World::$writes[] = ['permissions', $values];
+    }
+
+    /** @param list<int> $groupIds */
+    public function addUserGroupChange(int $userId, string $key, array $groupIds): void
+    {
+        World::$writes[] = ['membership', $userId, $key, $groupIds];
+    }
+
+    public function rebuildNestedSetInfo(): void {}
+
+    public function rebuildFullPropertyMap(): void {}
+}
+
+class Jobs
+{
+    public function enqueueUnique(string $key, string $class): void {}
 }
 
 class App
 {
     private readonly Database $database;
 
+    private readonly Entity $options;
+
     public function __construct()
     {
         $this->database = new Database();
+        $this->options = new Entity([]);
+    }
+
+    public function options(): Entity
+    {
+        return $this->options;
+    }
+
+    public function find(string $type, int|string $id): ?Entity
+    {
+        return $this->em()->find($type, $id);
+    }
+
+    public function service(string $name): WriteService
+    {
+        return new WriteService();
+    }
+
+    public function jobManager(): Jobs
+    {
+        return new Jobs();
     }
 
     public function em(): Manager
@@ -273,6 +376,8 @@ class App
 
 class Xf
 {
+    public static string $version = '2.3.13';
+
     private static ?App $app = null;
 
     public static function app(): App
@@ -316,122 +421,6 @@ abstract class Command
     }
 }
 
-class Service
-{
-    public function __construct(protected App $app) {}
-
-    protected function em(): Manager
-    {
-        return $this->app->em();
-    }
-
-    protected function db(): Database
-    {
-        return $this->app->db();
-    }
-
-    protected function repository(string $name): Repository
-    {
-        return $this->app->repository($name);
-    }
-
-    protected function service(string $name): PermissionService
-    {
-        return new PermissionService();
-    }
-}
-
-class MergeResult
-{
-    public function isCompleted(): bool
-    {
-        return true;
-    }
-}
-
-class MergeService extends Service
-{
-    private ?Entity $source = null;
-
-    private ?Entity $target = null;
-
-    public function setSource(Entity $source): static
-    {
-        $this->source = $source;
-        return $this;
-    }
-
-    public function setTarget(Entity $target): static
-    {
-        $this->target = $target;
-        return $this;
-    }
-
-    public function getSource(): ?Entity
-    {
-        return $this->source;
-    }
-
-    public function getTarget(): ?Entity
-    {
-        return $this->target;
-    }
-
-    /**
-     * @param int $maxRunTime
-     * @return MergeResult
-     */
-    public function merge($maxRunTime = 0)
-    {
-        return new MergeResult();
-    }
-}
-
-class Reply
-{
-    public function __construct(private readonly int $code) {}
-
-    public function getResponseCode(): int
-    {
-        return $this->code;
-    }
-}
-
-class Controller
-{
-    /** The request of a browser that sends no Origin header. */
-    public function __get(string $name): object
-    {
-        return new class {
-            public function getServer(string $key): string
-            {
-                return '';
-            }
-        };
-    }
-
-    protected function app(): App
-    {
-        return Xf::app();
-    }
-
-    protected function em(): Manager
-    {
-        return new Manager();
-    }
-
-    protected function filter(string $name, string $type): int|string
-    {
-        $value = World::$input[$name] ?? '';
-        return $type === 'uint' ? (int) $value : $value;
-    }
-
-    protected function notFound(): Reply
-    {
-        return new Reply(404);
-    }
-}
-
 foreach ([
     'XF' => Xf::class,
     'XF\App' => App::class,
@@ -439,10 +428,14 @@ foreach ([
     'XF\DataRegistry' => Registry::class,
     'XF\Mvc\Entity\Entity' => Entity::class,
     'XF\Entity\Style' => Entity::class,
+    'XF\Mvc\ParameterBag' => Entity::class,
     'XF\Mvc\Reply\AbstractReply' => Reply::class,
+    'XF\Mvc\Reply\Redirect' => Redirect::class,
     'XF\Pub\Controller\AbstractController' => Controller::class,
     'XF\Service\AbstractService' => Service::class,
     'XF\Cli\Command\AbstractCommand' => Command::class,
+    'Storm\Forum\Pub\Controller\XFCP_Member' => NativePage::class,
+    'Storm\Forum\Pub\Controller\XFCP_Thread' => NativePage::class,
     'Storm\Forum\Service\XFCP_UserMerge' => MergeService::class,
     'Symfony\Component\Console\Input\InputInterface' => Input::class,
     'Symfony\Component\Console\Input\ArrayInput' => ArrayInput::class,

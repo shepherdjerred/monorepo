@@ -1,6 +1,9 @@
 <?php
 
+declare(strict_types=1);
+
 // Native controller regressions in the disposable licensed fixture; no tokens leave memory.
+require __DIR__ . '/fixtures/native-integer.php';
 require '/app/forum/src/XF.php';
 XF::start('/app/forum');
 set_exception_handler(static function (Throwable $error): void {
@@ -32,7 +35,7 @@ $check(
     'Viewer endpoint exposed unnecessary account data',
 );
 $check($data['viewer']['minecraftName'] === 'MinecraftFixture', 'Viewer omitted the verified game name');
-$identity = $app->templater()->renderMacro(
+$identity = (string) $app->templater()->renderMacro(
     'public:storm_minecraft_identity',
     'player',
     ['player' => $staff->storm_minecraft_player],
@@ -91,7 +94,7 @@ try {
     $member->save();
     $preferences = XF::asVisitor($member, fn() => $app->service('Storm\Forum:Preferences')->current());
     $check(in_array($preferences['appearance'], ['system','light','dark'], true) && $preferences['theme'] === 'auto', 'Existing native style could not share appearance preferences');
-    $check($app->db()->fetchOne('SELECT style_id FROM xf_user WHERE user_id = ?', $member->user_id) == 1, 'Reading preferences changed an existing native style');
+    $check(stormNativeInteger($app->db()->fetchOne('SELECT style_id FROM xf_user WHERE user_id = ?', $member->user_id)) === 1, 'Reading preferences changed an existing native style');
 } finally {
     $member->style_id = $selection;
     $member->save();

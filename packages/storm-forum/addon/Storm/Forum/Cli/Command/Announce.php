@@ -1,7 +1,10 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Storm\Forum\Cli\Command;
 
+use Storm\Forum\Service\HistoryRecords;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Input\StreamableInputInterface;
@@ -44,7 +47,7 @@ final class Announce extends \XF\Cli\Command\AbstractCommand
         $app = \XF::app();
         $author = $app->em()->find('XF:User', $announcement['authorId']);
         $map = $app->registry()->get('stormForumMap');
-        $forum = $app->em()->find('XF:Forum', $map['node:' . $announcement['node']] ?? 0);
+        $forum = $app->em()->find('XF:Forum', HistoryRecords::id($map['node:' . $announcement['node']] ?? null) ?? 0);
         if (!$author || !$author->is_admin || $author->user_state !== 'valid' || !$forum) {
             throw new InvalidAnnouncement('The editorial author must be a valid administrator and the node a managed forum.');
         }
@@ -69,7 +72,7 @@ final class Announce extends \XF\Cli\Command\AbstractCommand
                 $published = $app->registry()->get('stormForumAnnouncements') ?: [];
                 $id = $published[$announcement['key']] ?? null;
                 if ($id !== null) {
-                    $thread = $app->em()->find('XF:Thread', $id);
+                    $thread = $app->em()->find('XF:Thread', HistoryRecords::id($id) ?? 0);
                     if (!$thread || $thread->node_id !== $forum->node_id || $thread->user_id !== $announcement['authorId']) {
                         throw new InvalidAnnouncement('The published announcement differs from its recorded target.');
                     }
@@ -110,8 +113,10 @@ final class Announce extends \XF\Cli\Command\AbstractCommand
         if (stream_isatty($stream)) {
             throw new InvalidAnnouncement('Pipe the announcement JSON on stdin, for example < /opt/storm-forum/config/welcome-announcement.json.');
         }
+        $body = stream_get_contents($stream);
         try {
-            $announcement = json_decode(stream_get_contents($stream), true, 512, JSON_THROW_ON_ERROR);
+            // An unreadable stream is rejected like an empty one.
+            $announcement = json_decode($body === false ? '' : $body, true, 512, JSON_THROW_ON_ERROR);
         } catch (\JsonException $error) {
             throw new InvalidAnnouncement('The announcement must be valid JSON.', 0, $error);
         }

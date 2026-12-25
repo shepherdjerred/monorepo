@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 // Build a native style archive from version-controlled theme customizations and local licensed XF2.
 $root = $argv[1] ?? '/app/forum';
 $destination = $argv[2] ?? throw new InvalidArgumentException('An explicit private export directory is required');

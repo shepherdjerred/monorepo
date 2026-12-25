@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 function stormConsoleCleanup(): void
 {
     XF::triggerRunOnce(true);

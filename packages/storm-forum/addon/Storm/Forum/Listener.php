@@ -1,11 +1,17 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Storm\Forum;
 
 use Storm\Forum\Service\ErrorBoundary;
+use Storm\Forum\Service\HistoryRecords;
 
 if (!class_exists(ErrorBoundary::class)) {
     require_once __DIR__ . '/Service/ErrorBoundary.php';
+}
+if (!class_exists(HistoryRecords::class)) {
+    require_once __DIR__ . '/Service/HistoryRecords.php';
 }
 
 final class Listener
@@ -22,7 +28,7 @@ final class Listener
             if (!isset($map['node:recovery'])) {
                 throw new \RuntimeException('Configure account recovery before serving requests');
             }
-            $params['stormRecoveryForum'] = $app->find('XF:Forum', $map['node:recovery']);
+            $params['stormRecoveryForum'] = $app->find('XF:Forum', HistoryRecords::id($map['node:recovery']) ?? 0);
         }, __FILE__, __LINE__);
     }
 

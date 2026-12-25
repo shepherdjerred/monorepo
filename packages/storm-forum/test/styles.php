@@ -1,6 +1,9 @@
 <?php
 
+declare(strict_types=1);
+
 // Native entity/import acceptance, executed only inside the disposable local harness.
+require __DIR__ . '/fixtures/native-integer.php';
 require '/app/forum/src/XF.php';
 XF::start('/app/forum');
 set_exception_handler(static function (Throwable $error): void {
@@ -46,9 +49,9 @@ $author->save();
 $app->registry()->set('stormForumSeason', 'christmas');
 $run();
 $check($app->registry()->get('stormForumStyles') === $map, 'Repeat import changed style registry');
-$check($before == $app->db()->fetchOne('SELECT COUNT(*) FROM xf_style'), 'Repeat import created duplicate styles');
-$check($app->options()->defaultStyleId == $map['system:christmas'], 'Import lost the active season');
-$check($app->db()->fetchOne('SELECT style_id FROM xf_user WHERE user_id = ?', $author->user_id) == $map['dark:halloween'], 'Import changed a member selection');
+$check(stormNativeInteger($before) === stormNativeInteger($app->db()->fetchOne('SELECT COUNT(*) FROM xf_style')), 'Repeat import created duplicate styles');
+$check(stormNativeInteger($app->options()->defaultStyleId) === stormNativeInteger($map['system:christmas']), 'Import lost the active season');
+$check(stormNativeInteger($app->db()->fetchOne('SELECT style_id FROM xf_user WHERE user_id = ?', $author->user_id)) === stormNativeInteger($map['dark:halloween']), 'Import changed a member selection');
 foreach (['light', 'dark'] as $mode) {
     foreach (array_column($catalog['themes'], 'id') as $season) {
         $style = $app->em()->find('XF:Style', $map[$mode . ':' . $season]);
@@ -86,7 +89,7 @@ $applyPolicy = static function (string $season, bool $follow) use ($policy): boo
     return $changed;
 };
 $check($applyPolicy('halloween', true), 'Follower did not transition');
-$check($app->options()->defaultStyleId == $map['system:auto'], 'Calendar default does not follow stable System style');
+$check(stormNativeInteger($app->options()->defaultStyleId) === stormNativeInteger($map['system:auto']), 'Calendar default does not follow stable System style');
 $check(!$applyPolicy('halloween', true), 'Unchanged season rebuilt the style data');
 $check($applyPolicy('thanksgiving', true), 'Next festival did not transition');
 $darkFollower = $app->em()->find('XF:Style', $map['dark:auto']);
@@ -102,7 +105,7 @@ try {
 } catch (RuntimeException $error) {
     $check(str_contains($error->getMessage(), 'missing'), 'Wrong missing-style error');
 }
-$check($darkFollower->parent_id === $map['dark:thanksgiving'] && $app->options()->defaultStyleId == $map['system:auto'], 'Failed transition changed active appearance');
+$check($darkFollower->parent_id === $map['dark:thanksgiving'] && stormNativeInteger($app->options()->defaultStyleId) === stormNativeInteger($map['system:auto']), 'Failed transition changed active appearance');
 $app->registry()->set('stormForumStyles', $map);
 $applyPolicy('christmas', false);
 $author->style_id = $map['dark:halloween'];
@@ -118,7 +121,7 @@ try {
     } catch (RuntimeException $error) {
         $check(str_contains($error->getMessage(), 'checksum mismatch'), 'Wrong altered-archive failure');
     }
-    $check($before == $app->db()->fetchOne('SELECT COUNT(*) FROM xf_style') && $app->registry()->get('stormForumStyles') === $map, 'Failed preflight imported the first archive');
+    $check(stormNativeInteger($before) === stormNativeInteger($app->db()->fetchOne('SELECT COUNT(*) FROM xf_style')) && $app->registry()->get('stormForumStyles') === $map, 'Failed preflight imported the first archive');
 } finally {
     file_put_contents($darkFile, $original);
 }
