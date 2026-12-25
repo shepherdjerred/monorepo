@@ -4230,7 +4230,7 @@
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "loki/prod/3",
-      "configurationRevisionId": "loki/prod/3"
+      "configurationRevisionId": "loki/prod/4"
     },
     {
       "id": "tempo/prod",
