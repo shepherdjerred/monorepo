@@ -149,6 +149,51 @@ test("credential rotation and rejected tokens require a new paced login", async 
   ]);
 });
 
+test.each([
+  [401, "session_expired", null],
+  [412, "session_expired", null],
+  [403, undefined, "authentication"],
+])(
+  "a session refused with %i after it worked",
+  async (status, admission, lastError) => {
+    const { db } = await fixture();
+    let logins = 0;
+    let refused = false;
+    const registry = new DatabaseProviderRegistry(db, h.cipher, (url) => {
+      if (url.pathname.endsWith("/auth")) {
+        logins++;
+        return Promise.resolve(Response.json({ token: "synthetic" }));
+      }
+      return Promise.resolve(
+        refused ? new Response(null, { status }) : Response.json({ data: [] }),
+      );
+    });
+    const failure = async () => {
+      await elapsed();
+      return await recent(registry).then(
+        () => null,
+        (error: unknown) => error,
+      );
+    };
+    await expect(recent(registry)).rejects.toMatchObject({
+      kind: "rate-limited",
+    });
+    expect(await failure()).toBeNull();
+    refused = true;
+    expect(await failure()).toMatchObject(
+      admission === undefined ? { kind: "authentication" } : { admission },
+    );
+    expect(
+      await db.mediaProvider.findUniqueOrThrow({ where: { id: "privatehd" } }),
+    ).toMatchObject({ lastError });
+    // The next call signs in again. If that session is refused too, it is real.
+    await failure();
+    expect(logins).toBe(2);
+    expect(await failure()).toMatchObject({ kind: "authentication" });
+    expect(logins).toBe(2);
+  },
+);
+
 test("an active provider lease blocks another registry before any authentication", async () => {
   const { db } = await fixture();
   const held = await db.providerLease.create({

@@ -18,6 +18,8 @@ export type PersistentLaunchOptions = {
   readonly executablePath?: string | undefined;
   readonly headless: boolean;
   readonly useXvfb?: boolean | undefined;
+  /** Use HTTP/1.1 only. */
+  readonly disableHttp2?: boolean | undefined;
   readonly extensionDirs: readonly string[];
   readonly viewport?: Viewport | undefined;
   readonly colorScheme?: ColorScheme | undefined;
