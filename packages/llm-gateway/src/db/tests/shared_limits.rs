@@ -36,6 +36,11 @@ impl IsolatedSchema {
         PostgresStore::connect_and_migrate(&self.url).await
     }
 
+    /// Connections to the schema without this release's migrations.
+    pub(super) async fn pool(&self) -> Result<PgPool, sqlx::Error> {
+        PgPool::connect(&self.url).await
+    }
+
     pub(super) async fn drop(self) -> Result<(), sqlx::Error> {
         sqlx::raw_sql(&format!("DROP SCHEMA {} CASCADE", self.name))
             .execute(self.admin.pool())

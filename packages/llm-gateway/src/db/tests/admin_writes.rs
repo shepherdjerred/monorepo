@@ -163,3 +163,49 @@ async fn postgres_deleted_keys_never_authenticate_again() -> TestResult {
     schema.drop().await?;
     Ok(())
 }
+
+#[tokio::test]
+async fn postgres_admin_writes_migration_does_not_deadlock_with_a_budget_write() -> TestResult {
+    let schema = IsolatedSchema::create().await?;
+    let pool = schema.pool().await?;
+    migrations::run_through(&pool, 10).await?;
+    let key_id = Uuid::new_v4();
+    sqlx::query(
+        "INSERT INTO virtual_keys (id, name, key_prefix, key_hash, workload, owner) \
+         VALUES ($1, 'svc', 'gw_a', 'hash-a', 'w', 'o')",
+    )
+    .bind(key_id)
+    .execute(&pool)
+    .await?;
+
+    // A budget write of the previous release, stopped between its two locks.
+    let mut write = pool.begin().await?;
+    sqlx::raw_sql("LOCK TABLE budgets IN ROW EXCLUSIVE MODE")
+        .execute(&mut *write)
+        .await?;
+    let migrating = pool.clone();
+    let migration = tokio::spawn(async move { migrations::run_through(&migrating, 11).await });
+    let waits_for_the_write = "SELECT EXISTS (SELECT FROM pg_locks \
+         WHERE relation = 'budgets'::regclass AND NOT granted)";
+    while !sqlx::query_scalar::<_, bool>(waits_for_the_write)
+        .fetch_one(&pool)
+        .await?
+    {
+        assert!(!migration.is_finished(), "the migration must wait");
+        tokio::task::yield_now().await;
+    }
+    // The foreign key check locks virtual_keys.
+    sqlx::query(
+        "INSERT INTO budgets (id, virtual_key_id, period, hard_limit_usd) \
+         VALUES ($1, $2, 'daily', 5.0)",
+    )
+    .bind(Uuid::new_v4())
+    .bind(key_id)
+    .execute(&mut *write)
+    .await?;
+    write.commit().await?;
+    migration.await??;
+    pool.close().await;
+    schema.drop().await?;
+    Ok(())
+}
