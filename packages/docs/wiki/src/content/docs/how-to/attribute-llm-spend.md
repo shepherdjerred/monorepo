@@ -151,6 +151,9 @@ plus `sum by (provider) (increase(llm_cost_usd_total{type="catalog"}[7d]))`):
 - **Billed below live** is expected for OpenAI projects with data sharing
   enabled. Complimentary tokens appear in `llm_billed_tokens` under a
   non-`default` service tier with no matching cost.
+  `llm_billed_input_token_split` shows how many of those input tokens were
+  cached or cache writes, by usage source. They are already in the input count,
+  so do not add the two. An absent series means OpenAI did not report it.
 - **Billed above live** means traffic not priced in the catalog — voice,
   transcription, or an unrouted key — or a catalog price that has drifted.
   Check which account moved before editing `@shepherdjerred/llm-models`.

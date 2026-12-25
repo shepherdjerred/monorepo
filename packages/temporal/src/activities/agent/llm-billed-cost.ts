@@ -1,4 +1,5 @@
 import { Context } from "@temporalio/activity";
+import { Gauge } from "prom-client";
 import {
   llmBilledCostUsd,
   llmBilledProjectCapUsd,
@@ -6,13 +7,33 @@ import {
   llmBilledKeyTokens,
   llmBilledReconciliationLastSuccessTimestampSeconds,
   llmBilledTokens,
+  register,
 } from "#observability/metrics.ts";
 import {
   fetchOpenAiBilling,
   fetchOpenAiProjectCaps,
 } from "#shared/llm-billing/openai.ts";
 import { fetchAnthropicBilling } from "#shared/llm-billing/anthropic.ts";
-import type { LlmBillingSnapshot } from "#shared/llm-billing/shared.ts";
+import type {
+  BilledInputSplitRow,
+  LlmBillingSnapshot,
+} from "#shared/llm-billing/shared.ts";
+
+// Separate from llm_billed_tokens, because these tokens are already part of its
+// `input` series: a sum over that metric's types would count them twice.
+const llmBilledInputTokenSplit = new Gauge({
+  name: "llm_billed_input_token_split",
+  help: "Current-UTC-day cached and cache-write input tokens that the provider's usage report names. They are part of llm_billed_tokens{type=input}, and cache_write_12h is part of cache_write. A series is absent when the report leaves its number out.",
+  labelNames: [
+    "provider",
+    "account",
+    "model",
+    "service_tier",
+    "source",
+    "type",
+  ] as const,
+  registers: [register],
+});
 
 function requiredEnvironment(name: string): string {
   const value = Bun.env[name];
@@ -62,6 +83,16 @@ function publishCosts(
     llmBilledCostUsd.set({ ...labels, window: "mtd" }, cost.monthToDateUsd);
   }
   billedCostAccounts.set(provider, labelSets);
+}
+
+function publishInputSplit(rows: readonly BilledInputSplitRow[]): void {
+  llmBilledInputTokenSplit.reset();
+  for (const { serviceTier, tokens, ...labels } of rows) {
+    llmBilledInputTokenSplit.set(
+      { ...labels, service_tier: serviceTier },
+      tokens,
+    );
+  }
 }
 
 function errorForProvider(provider: BillingProvider, error: unknown): Error {
@@ -155,6 +186,7 @@ export const llmBilledCostActivities = {
           row.tokens,
         );
       }
+      publishInputSplit(openAi.inputSplit);
       llmBilledReconciliationLastSuccessTimestampSeconds.set(
         { provider: "openai" },
         observed,

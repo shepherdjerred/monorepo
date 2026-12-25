@@ -38,6 +38,16 @@ export type BilledTokenRow = {
   readonly tokens: number;
 };
 
+/**
+ * Input tokens that OpenAI reports as cached or as cache writes. They are part
+ * of the `input` tokens of a `BilledTokenRow`, and `cache_write_12h` is part of
+ * `cache_write`. No row means that OpenAI did not report the number.
+ */
+export type BilledInputSplitRow = Omit<BilledTokenRow, "type"> & {
+  readonly source: "completions" | "decisions";
+  readonly type: "cached" | "cache_write" | "cache_write_12h";
+};
+
 /** Per-API-key, model, tier, and context-window usage cost estimate from Anthropic's usage report. */
 export type BilledKeyCostRow = {
   readonly provider: "anthropic";

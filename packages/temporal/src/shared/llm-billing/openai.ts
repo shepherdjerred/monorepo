@@ -27,6 +27,7 @@ import {
   type AccountEntry,
   type AccountTotals,
   type BilledAccountCost,
+  type BilledInputSplitRow,
   type BilledTokenRow,
   type BillingFetch,
 } from "./shared.ts";
@@ -57,6 +58,14 @@ const OpenAiCostResultSchema = z
   })
   .loose();
 
+/** OpenAI may leave out each of these. That is not the same as 0. */
+const InputSplitShape = {
+  input_cached_tokens: z.number().int().nonnegative().nullish(),
+  input_cache_write_tokens: z.number().int().nonnegative().nullish(),
+  input_cache_write_12h_tokens: z.number().int().nonnegative().nullish(),
+};
+type InputSplit = z.infer<z.ZodObject<typeof InputSplitShape>>;
+
 const OpenAiCompletionResultSchema = z
   .object({
     project_id: z.string().min(1).nullable(),
@@ -64,6 +73,7 @@ const OpenAiCompletionResultSchema = z
     service_tier: z.string().min(1),
     input_tokens: z.number().int().nonnegative(),
     output_tokens: z.number().int().nonnegative(),
+    ...InputSplitShape,
   })
   .loose();
 
@@ -74,6 +84,7 @@ const OpenAiDecisionResultSchema = z
     service_tier: z.string().min(1).nullish(),
     input_tokens: z.number().int().nonnegative(),
     output_tokens: z.number().int().nonnegative().nullish(),
+    ...InputSplitShape,
   })
   .loose();
 
@@ -263,12 +274,58 @@ function addUsageRow(
   }
 }
 
+type SplitUsage = InputSplit & {
+  readonly project_id: string | null;
+  readonly model: string;
+  readonly service_tier?: string | null | undefined;
+};
+
+/** Leaves a series out when any of its rows lacks the number: a partial sum would look complete. */
+function inputSplitRows(
+  source: BilledInputSplitRow["source"],
+  names: ReadonlyMap<string, string>,
+  rows: readonly { readonly result: SplitUsage }[],
+): BilledInputSplitRow[] {
+  const bySeries = new Map<string, BilledInputSplitRow | null>();
+  for (const { result } of rows) {
+    const account = accountName(names, result.project_id);
+    const serviceTier = result.service_tier ?? "default";
+    for (const [type, count] of [
+      ["cached", result.input_cached_tokens],
+      ["cache_write", result.input_cache_write_tokens],
+      ["cache_write_12h", result.input_cache_write_12h_tokens],
+    ] as const) {
+      const key = JSON.stringify([account, result.model, serviceTier, type]);
+      const existing = bySeries.get(key);
+      bySeries.set(
+        key,
+        existing === null || count === null || count === undefined
+          ? null
+          : {
+              provider: "openai",
+              account,
+              model: result.model,
+              serviceTier,
+              source,
+              type,
+              tokens: (existing?.tokens ?? 0) + count,
+            },
+      );
+    }
+  }
+  return [...bySeries.values()].filter((row) => row !== null);
+}
+
 export async function fetchOpenAiBilling(input: {
   readonly adminKey: string;
   readonly now: Date;
   readonly fetcher?: BillingFetch;
   readonly cancellationSignal?: AbortSignal;
-}): Promise<{ costs: BilledAccountCost[]; tokens: BilledTokenRow[] }> {
+}): Promise<{
+  costs: BilledAccountCost[];
+  tokens: BilledTokenRow[];
+  inputSplit: BilledInputSplitRow[];
+}> {
   const fetcher = input.fetcher ?? fetch;
   const today = utcMidnightSeconds(input.now);
   const weekStart = today - 6 * DAY_SECONDS;
@@ -347,5 +404,9 @@ export async function fetchOpenAiBilling(input: {
       };
     }),
     tokens: [...tokensBySeries.values()],
+    inputSplit: [
+      ...inputSplitRows("completions", names, completionUsageRows),
+      ...inputSplitRows("decisions", names, decisionUsageRows),
+    ],
   };
 }
