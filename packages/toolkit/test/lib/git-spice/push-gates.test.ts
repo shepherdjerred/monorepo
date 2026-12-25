@@ -1,22 +1,19 @@
 import { describe, expect, test } from "vitest";
-import path from "node:path";
 import { createBaseIo } from "#lib/git-spice/merge.ts";
 import { runPushGates } from "#lib/git-spice/push-gates.ts";
 import { runGitSpiceSubmit } from "#lib/git-spice/submit.ts";
-import { registerTempDirs, runGit as git } from "./spice-test-harness.ts";
+import {
+  initPackageRepo,
+  registerTempDirs,
+  runGit as git,
+} from "./spice-test-harness.ts";
 
 const { makeTempDir } = registerTempDirs();
 
 /** A repository with a two-branch stack: main <- lower <- upper. */
 async function stack(manifest: Record<string, unknown>): Promise<string> {
   const repo = await makeTempDir("toolkit-push-gates-");
-  await git(repo, ["init", "--initial-branch", "main"]);
-  await git(repo, ["config", "commit.gpgsign", "false"]);
-  await git(repo, ["config", "user.email", "test@example.com"]);
-  await git(repo, ["config", "user.name", "Toolkit Test"]);
-  await Bun.write(path.join(repo, "package.json"), JSON.stringify(manifest));
-  await git(repo, ["add", "package.json"]);
-  await git(repo, ["commit", "-m", "base"]);
+  await initPackageRepo(repo, manifest);
   for (const branch of ["lower", "upper"]) {
     await git(repo, ["checkout", "-b", branch]);
     await git(repo, ["commit", "--allow-empty", "-m", branch]);
@@ -35,7 +32,8 @@ async function gate(
     cwd: repo,
     stderr: (message) => errors.push(message),
   });
-  const result = await runPushGates(io, repo, targets, async (_, branch) => {
+  const submit = { repoCwd: repo, updateOnly: false, fullArgs: [] };
+  const result = await runPushGates(io, submit, targets, async (_, branch) => {
     ran.push(branch);
     return code;
   });

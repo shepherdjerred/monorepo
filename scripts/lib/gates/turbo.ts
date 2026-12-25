@@ -18,6 +18,9 @@ const SummarySchema = z.object({
   ),
 });
 
+/** Turbo's default is 10. The author's machine runs other work beside this. */
+const CONCURRENCY = 3;
+
 export async function install(tree: string): Promise<void> {
   await run([process.execPath, "install", "--frozen-lockfile"], {
     cwd: tree,
@@ -69,6 +72,7 @@ export async function runTasks(
       "run",
       ...tasks,
       "--continue",
+      `--concurrency=${String(CONCURRENCY)}`,
       "--output-logs=errors-only",
       "--summarize",
     ],
