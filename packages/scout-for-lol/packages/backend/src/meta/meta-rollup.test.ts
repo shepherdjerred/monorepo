@@ -164,12 +164,15 @@ describe("rollupSliceCount", () => {
     expect(rollupSliceCount(0, 10)).toBe(1);
     expect(rollupSliceCount(10, 10)).toBe(1);
     expect(rollupSliceCount(11, 10)).toBe(2);
+  });
+
+  test("splits the full 42 days finely enough to stay in memory", () => {
     // 15 production days held 18.5 million rows, so 42 hold about 52 million.
-    for (const rows of [18_500_000, 52_000_000, 500_000_000]) {
-      expect(
-        rows / rollupSliceCount(rows, MAX_ROLLUP_SLICE_ROWS),
-      ).toBeLessThanOrEqual(MAX_ROLLUP_SLICE_ROWS);
-    }
+    // The number is fixed so that raising the limit fails here: one query
+    // started to spill at about 9 million rows.
+    expect(
+      rollupSliceCount(52_000_000, MAX_ROLLUP_SLICE_ROWS),
+    ).toBeGreaterThanOrEqual(26);
   });
 });
 
