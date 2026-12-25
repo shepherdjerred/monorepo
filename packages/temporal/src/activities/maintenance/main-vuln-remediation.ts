@@ -1,5 +1,3 @@
-import nodePath from "node:path";
-import { z } from "zod/v4";
 import {
   botCloneCacheDir,
   rootInstallWithoutHooks,
@@ -9,11 +7,12 @@ import {
   type CodexPrRemediationDependencies,
   type CodexPrVerificationResult,
 } from "#activities/remediation/codex-pr-remediation.ts";
+import { RemediationRefusedError } from "#activities/remediation/checkout-changes.ts";
+import { isolatedRemediationCommandEnv } from "#activities/remediation/codex-pr-remediation-git.ts";
 import {
-  isolatedRemediationCommandEnv,
-  revertSingleRepoPath,
-} from "#activities/remediation/codex-pr-remediation-git.ts";
-import { FullCatalogSchema } from "#activities/remediation/version-catalog-schema.ts";
+  FullCatalogSchema,
+  VERSION_CATALOG_PATH,
+} from "#activities/remediation/version-catalog-schema.ts";
 import {
   runCommand as defaultRunCommand,
   type GitCommandRunner,
@@ -25,15 +24,12 @@ import {
   type GroupedVulnerability,
 } from "./main-vuln-scan-report.ts";
 import {
-  assertOnlyDependencyFieldsChanged,
-  findWorkspacesDeclaringPackages,
+  assertBunLockVersions,
+  assertManifestVersions,
+  assertUnambiguousJson,
+  isNotLower,
   isTargetAdvisoryResolved,
 } from "#activities/remediation/main-vuln-version-check.ts";
-
-const VERSION_CATALOG_PATH = "packages/version-catalog/src/catalog.json";
-const WorkspacePackageJsonSchema = z.object({
-  name: z.string().min(1).optional(),
-});
 
 export function isAllowedMainVulnPath(path: string): boolean {
   const forbidden =
@@ -46,16 +42,21 @@ export function isAllowedMainVulnPath(path: string): boolean {
     (path === "package.json" ||
       path === "bun.lock" ||
       path === VERSION_CATALOG_PATH ||
-      /^packages\/.+\/package\.json$/u.test(path) ||
-      /^(?:.+\/)?(?:Cargo\.(?:toml|lock)|go\.(?:mod|sum)|pyproject\.toml|uv\.lock)$/u.test(
-        path,
-      ))
+      /^packages\/.+\/package\.json$/u.test(path))
+  );
+}
+
+/** Advisories in Cargo, Go and Python files are reported without a proposal. */
+function isProposable(group: GroupedVulnerability): boolean {
+  return (
+    group.fixedVersion !== undefined &&
+    group.targets.every((target) => isAllowedMainVulnPath(target))
   );
 }
 
 export function buildMainVulnRemediationPrompt(
   fixableGroups: readonly GroupedVulnerability[],
-  unfixableCount: number,
+  omittedCount: number,
 ): string {
   const advisoryLines = fixableGroups
     .map((group) => {
@@ -69,15 +70,19 @@ export function buildMainVulnRemediationPrompt(
   return [
     "You are remediating fixable HIGH/CRITICAL Trivy dependency advisories detected on `main`.",
     "",
-    `Fixable advisories (${String(fixableGroups.length)}; ${String(unfixableCount)} unfixable advisories omitted):`,
+    `Fixable advisories (${String(fixableGroups.length)}; ${String(omittedCount)} other advisories omitted):`,
     advisoryLines,
     "",
     "Instructions:",
     "1. Upgrade affected dependencies and pins to `>= fixedVersion` across the reported target manifests/lockfiles.",
-    "2. This is a single Bun workspace with one root `bun.lock`: use `bun update` or edit `package.json` + `bun install --ignore-scripts` at the repository root. NEVER use npm, yarn, pnpm, or per-package lockfiles.",
-    "3. For Cargo, Go, uv, or `packages/version-catalog/src/catalog.json` targets, update only the affected manifest/lockfile/catalog pin.",
-    "4. NEVER edit `.trivyignore` or source code files. Only dependency manifests, lockfiles, and `packages/version-catalog/src/catalog.json` are permitted.",
-    "5. Verify `bun install --frozen-lockfile --ignore-scripts` and focused typechecks on touched packages before finishing. Do NOT run `git commit` or `git push`.",
+    "2. This is a single Bun workspace with one root `bun.lock`: edit `package.json`, then run `bun install --ignore-scripts` at the repository root. NEVER use npm, yarn, pnpm, or per-package lockfiles.",
+    "3. One edit of any other kind refuses the whole proposal. The accepted edits are:",
+    "   - a higher version of an existing dependency in a `package.json`, for the same package (keep an `npm:` alias);",
+    "   - a new or higher plain version in `overrides` of the root `package.json`. Use this for transitive packages and for packages whose version is `catalog:`, and leave the root `catalog` as it is;",
+    "   - the `bun.lock` that `bun install` writes, if no existing entry gets a lower version or another source;",
+    "   - a higher `value` in `packages/version-catalog/src/catalog.json`.",
+    "4. NEVER edit any other field or file, `.trivyignore` and source code included. Do not add, remove, replace or alias dependencies. Leave out an advisory that needs such a change.",
+    "5. Verify `bun install --frozen-lockfile --ignore-scripts` before finishing. Type checks run in CI. Do NOT run `git commit` or `git push`.",
   ].join("\n");
 }
 
@@ -132,132 +137,86 @@ export async function countAddressedVulnerabilities(
   return { resolvedCount, unresolvedCount };
 }
 
-async function resolveTouchedWorkspaceNames(
-  repoDir: string,
-  changedFiles: readonly string[],
-): Promise<string[]> {
-  const names: string[] = [];
-  for (const file of changedFiles) {
-    if (!/^packages\/.+\/package\.json$/u.test(file)) {
-      continue;
-    }
-    const parsed = WorkspacePackageJsonSchema.parse(
-      await Bun.file(`${repoDir}/${file}`).json(),
+function assertCatalogVersions(beforeText: string, afterText: string): void {
+  const before = FullCatalogSchema.parse(JSON.parse(beforeText));
+  const after = FullCatalogSchema.parse(JSON.parse(afterText));
+  const withoutValues = (catalog: typeof before): unknown => ({
+    ...catalog,
+    entries: catalog.entries.map((entry) => ({ ...entry, value: "" })),
+  });
+  const onlyVersions = after.entries.every(({ value }, index) => {
+    const old = before.entries[index]?.value;
+    return (
+      value === old ||
+      (old !== undefined &&
+        /^[\w.+-]+(?:@sha256:[0-9a-f]{64})?$/u.test(value) &&
+        isNotLower(value.split("@")[0], old.split("@")[0]))
     );
-    if (parsed.name !== undefined) {
-      names.push(parsed.name);
-    }
+  });
+  if (
+    !onlyVersions ||
+    !Bun.deepEquals(withoutValues(before), withoutValues(after))
+  ) {
+    throw new Error("Fields other than versions modified in the catalog");
   }
-  return [...new Set(names)].sort((left, right) => left.localeCompare(right));
 }
 
-async function revertAllCandidates(
+function assertFileVersions(file: string, before: string, after: string): void {
+  assertUnambiguousJson(file, after);
+  if (file === VERSION_CATALOG_PATH) {
+    assertCatalogVersions(before, after);
+  } else if (file.endsWith("package.json")) {
+    assertManifestVersions(file, before, after);
+  } else if (file === "bun.lock") {
+    assertBunLockVersions(before, after);
+  } else {
+    throw new Error(`${file} is not a file this job updates`);
+  }
+}
+
+/** This job only raises versions, so any other change ends the proposal. */
+async function assertOnlyVersionsChanged(
   repoDir: string,
   changedFiles: readonly string[],
-  commandRunner: GitCommandRunner,
 ): Promise<void> {
   for (const file of changedFiles) {
-    await revertSingleRepoPath(repoDir, file, commandRunner);
+    const before = await defaultRunCommand(["git", "show", `HEAD:${file}`], {
+      cwd: repoDir,
+      trimStdout: false,
+    });
+    const after = await Bun.file(`${repoDir}/${file}`).text();
+    assertFileVersions(file, before, after);
   }
 }
 
-function uniqueParentDirs(
-  changedFiles: readonly string[],
-  predicate: (file: string) => boolean,
-): string[] {
-  const dirs = changedFiles
-    .filter((file) => predicate(file))
-    .map((file) => {
-      const dir = nodePath.dirname(file);
-      return dir === "." ? "" : dir;
-    });
-  return [...new Set(dirs)].sort((left, right) => left.localeCompare(right));
-}
-
-async function runEcosystemVerificationChecks(input: {
+/**
+ * Checks that read the proposal and execute nothing from it. Builds and type
+ * checks execute the proposed packages, so they are left to CI.
+ */
+async function checkProposedVersions(input: {
   repoDir: string;
   changedFiles: readonly string[];
-  allGroups: readonly GroupedVulnerability[];
   commandRunner: GitCommandRunner;
-  commandEnv: Record<string, string | undefined>;
 }): Promise<string[]> {
-  const executedChecks: string[] = [];
-  const jsManifestTouched = input.changedFiles.some(
-    (file) => file === "bun.lock" || file.endsWith("package.json"),
-  );
-
-  if (jsManifestTouched) {
-    await assertOnlyDependencyFieldsChanged(input.repoDir, input.changedFiles);
+  await assertOnlyVersionsChanged(input.repoDir, input.changedFiles);
+  const checks = ["same packages and sources, no existing entry lowered"];
+  if (
+    input.changedFiles.some(
+      (file) => file === "bun.lock" || file.endsWith("package.json"),
+    )
+  ) {
     await input.commandRunner(
       ["bun", "install", "--frozen-lockfile", "--ignore-scripts"],
-      { cwd: input.repoDir, env: input.commandEnv },
+      {
+        cwd: input.repoDir,
+        env: isolatedRemediationCommandEnv({
+          BUN_INSTALL_CACHE_DIR: botCloneCacheDir(input.repoDir),
+        }),
+      },
     );
-    executedChecks.push("bun install --frozen-lockfile");
-
-    const directWorkspaces = await resolveTouchedWorkspaceNames(
-      input.repoDir,
-      input.changedFiles,
-    );
-    const fixableNames = new Set(
-      input.allGroups
-        .filter((group) => group.fixedVersion !== undefined)
-        .map((group) => group.pkgName),
-    );
-    const workspaceNames =
-      directWorkspaces.length > 0
-        ? directWorkspaces
-        : await findWorkspacesDeclaringPackages(input.repoDir, fixableNames);
-
-    if (workspaceNames.length > 0) {
-      const filterArgs = workspaceNames.map((pkgName) => `--filter=${pkgName}`);
-      await input.commandRunner(
-        ["bunx", "--no-install", "turbo", "run", "typecheck", ...filterArgs],
-        { cwd: input.repoDir, env: input.commandEnv },
-      );
-      executedChecks.push(
-        `turbo typecheck (${String(workspaceNames.length)} workspace(s))`,
-      );
-    } else {
-      executedChecks.push(
-        "transitive JS lockfile-only change (full workspace build deferred to PR CI)",
-      );
-    }
+    checks.push("bun install --frozen-lockfile");
   }
-
-  for (const dir of uniqueParentDirs(input.changedFiles, (file) =>
-    /(?:^|\/)Cargo\.(?:toml|lock)$/u.test(file),
-  )) {
-    const cwd = dir === "" ? input.repoDir : `${input.repoDir}/${dir}`;
-    await input.commandRunner(["cargo", "check", "--locked"], {
-      cwd,
-      env: input.commandEnv,
-    });
-    executedChecks.push(`cargo check --locked (${dir || "."})`);
-  }
-
-  for (const dir of uniqueParentDirs(input.changedFiles, (file) =>
-    /(?:^|\/)go\.(?:mod|sum)$/u.test(file),
-  )) {
-    const cwd = dir === "" ? input.repoDir : `${input.repoDir}/${dir}`;
-    await input.commandRunner(["go", "build", "./..."], {
-      cwd,
-      env: input.commandEnv,
-    });
-    executedChecks.push(`go build ./... (${dir || "."})`);
-  }
-
-  for (const dir of uniqueParentDirs(input.changedFiles, (file) =>
-    /(?:^|\/)(?:pyproject\.toml|uv\.lock)$/u.test(file),
-  )) {
-    const cwd = dir === "" ? input.repoDir : `${input.repoDir}/${dir}`;
-    await input.commandRunner(["uv", "lock", "--check"], {
-      cwd,
-      env: input.commandEnv,
-    });
-    executedChecks.push(`uv lock --check (${dir || "."})`);
-  }
-
-  return executedChecks;
+  return checks;
 }
 
 export async function verifyMainVulnRemediation(input: {
@@ -278,39 +237,20 @@ export async function verifyMainVulnRemediation(input: {
     };
   }
 
-  let executedChecks: string[] = [];
+  let executedChecks: string[];
   try {
-    if (input.changedFiles.includes(VERSION_CATALOG_PATH)) {
-      FullCatalogSchema.parse(
-        await Bun.file(`${input.repoDir}/${VERSION_CATALOG_PATH}`).json(),
-      );
-      executedChecks.push("catalog.json schema");
-    }
-
-    const commandEnv = isolatedRemediationCommandEnv({
-      BUN_INSTALL_CACHE_DIR: botCloneCacheDir(input.repoDir),
-    });
-    const ecosystemChecks = await runEcosystemVerificationChecks({
+    executedChecks = await checkProposedVersions({
       repoDir: input.repoDir,
       changedFiles: input.changedFiles,
-      allGroups: input.allGroups,
       commandRunner,
-      commandEnv,
     });
-    executedChecks = [...executedChecks, ...ecosystemChecks];
   } catch (error: unknown) {
+    // Refused, so that the report shows it and the turn is not paid for again.
     const message = error instanceof Error ? error.message : String(error);
-    await revertAllCandidates(input.repoDir, input.changedFiles, commandRunner);
-    return {
-      verifiedFiles: [],
-      resolvedCount: 0,
-      unresolvedCount: totalCount,
-      verificationSummary:
-        `Reverted candidate dependency changes after verification failure: ${message}`.slice(
-          0,
-          500,
-        ),
-    };
+    throw new RemediationRefusedError(
+      input.changedFiles.join(", ").slice(0, 100),
+      message.slice(0, 300),
+    );
   }
 
   const counts = await countAddressedVulnerabilities(
@@ -319,24 +259,18 @@ export async function verifyMainVulnRemediation(input: {
     input.allGroups,
   );
   if (counts.resolvedCount === 0) {
-    await revertAllCandidates(input.repoDir, input.changedFiles, commandRunner);
-    return {
-      verifiedFiles: [],
-      resolvedCount: 0,
-      unresolvedCount: totalCount,
-      verificationSummary:
-        "Reverted manifest changes because no reported HIGH/CRITICAL advisory version pin moved to a patched version.",
-    };
+    throw new RemediationRefusedError(
+      input.changedFiles.join(", ").slice(0, 100),
+      "no reported advisory moved to a patched version",
+    );
   }
 
-  const checkList =
-    executedChecks.length === 0 ? "manifest diff" : executedChecks.join(", ");
   return {
     verifiedFiles: [...input.changedFiles],
     resolvedCount: counts.resolvedCount,
     unresolvedCount: counts.unresolvedCount,
     autoMerge: false,
-    verificationSummary: `Verified (${checkList}); addressed ${String(counts.resolvedCount)}/${String(totalCount)} grouped HIGH/CRITICAL advisories (${String(counts.unresolvedCount)} remaining).`,
+    verificationSummary: `Verified (${executedChecks.join(", ")}); builds and type checks run only in the merge CI; addressed ${String(counts.resolvedCount)}/${String(totalCount)} grouped HIGH/CRITICAL advisories (${String(counts.unresolvedCount)} remaining).`,
   };
 }
 
@@ -345,20 +279,19 @@ export async function remediateMainVulnerabilities(
   deps: CodexPrRemediationDependencies = {},
 ): Promise<ReportRemediationV1> {
   const allGroups = groupVulnerabilities(scanResult.vulnerabilities);
-  const fixableGroups = allGroups.filter(
-    (group) => group.fixedVersion !== undefined,
-  );
+  const fixableGroups = allGroups.filter((group) => isProposable(group));
   if (fixableGroups.length === 0) {
     return {
       outcome: "no-changes",
       changedFiles: [],
       resolvedCount: 0,
       unresolvedCount: allGroups.length,
-      summary: "No HIGH/CRITICAL advisories have a published fixed version.",
+      summary:
+        "No HIGH/CRITICAL advisory with a published fixed version is in a file this job updates.",
     };
   }
 
-  const unfixableCount = allGroups.length - fixableGroups.length;
+  const omittedCount = allGroups.length - fixableGroups.length;
   return runCodexPrRemediation(
     {
       slug: "vuln-remediation",
@@ -367,8 +300,8 @@ export async function remediateMainVulnerabilities(
       prTitle: "fix(deps): remediate Trivy HIGH/CRITICAL advisories",
       prWhy: `Weekly \`main-vuln-scan-weekly\` reported ${String(fixableGroups.length)} fixable HIGH/CRITICAL advisory groups on \`main@${scanResult.repoSha.slice(0, 12)}\`.`,
       prWhat:
-        "Upgraded affected dependency pins and lockfiles to patched versions (`autoMerge: false` for human review).",
-      prompt: buildMainVulnRemediationPrompt(fixableGroups, unfixableCount),
+        "Upgraded affected dependency pins and lockfiles to patched versions (`autoMerge: false` for human review). Builds and type checks of this proposal run only in the merge CI. Advisories in Cargo, Go and Python files are reported without a proposal.",
+      prompt: buildMainVulnRemediationPrompt(fixableGroups, omittedCount),
       autoMerge: false,
       isAllowedPath: isAllowedMainVulnPath,
       prepareRepo: async (repoDir, context) => {

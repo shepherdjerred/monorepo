@@ -291,11 +291,17 @@ export async function checkAgentChanges<
     );
   }
 
-  const verification = await input.spec.verifyAndFilter(
-    repoDir,
-    formatted.changes.map((change) => change.path),
-    { signal: input.signal, commandRunner: checkout.run },
-  );
+  let verification: TVerification;
+  try {
+    verification = await input.spec.verifyAndFilter(
+      repoDir,
+      formatted.changes.map((change) => change.path),
+      { signal: input.signal, commandRunner: checkout.run },
+    );
+  } finally {
+    // Nothing may still use this checkout when the publishing starts.
+    await stopAgentProcesses(repoDir);
+  }
   input.signal.throwIfAborted();
   const verified = new Set(verification.verifiedFiles);
   const changes = formatted.changes.filter((change) =>

@@ -117,12 +117,6 @@
     },
     {
       "rule": "canonical-json",
-      "path": "packages/temporal/src/activities/remediation/main-vuln-version-check.ts",
-      "count": 1,
-      "reason": "Starting list: predates the check. Its output may be hashed or signed, so pin its bytes before moving it to an owner."
-    },
-    {
-      "rule": "canonical-json",
       "path": "packages/temporal/src/activities/renovate/bundle/pins.ts",
       "count": 1,
       "reason": "Starting list: predates the check. Its output may be hashed or signed, so pin its bytes before moving it to an owner."

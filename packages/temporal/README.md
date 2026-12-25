@@ -2671,11 +2671,13 @@ delivers.
   host-anchored regex) and exact Markdown sources from `deadLinks`, re-runs
   `lychee`, and arms `autoMerge: true` only when zero dead links remain.
 - `main-vuln-scan-weekly` (`remediateMainVulnerabilities`,
-  `main-vuln-remediation-v1` patch): edits only dependency manifests, lockfiles,
-  and `packages/version-catalog/src/catalog.json` (never `.trivyignore`), proves
-  `bun install --frozen-lockfile` and touched-package typechecks, and opens a
-  plain review PR (`autoMerge: false`) while keeping critical Alertmanager
-  occurrences active until `main` scans clean.
+  `main-vuln-remediation-v1` patch): raises versions only in `package.json`
+  files, `bun.lock`, and `packages/version-catalog/src/catalog.json` (never
+  `.trivyignore`), proves `bun install --frozen-lockfile`, and opens a plain
+  review PR (`autoMerge: false`) while keeping critical Alertmanager occurrences
+  active until `main` scans clean. Builds and type checks of the proposal run
+  only in the merge CI. Any other change refuses the proposal, and the report
+  says why. Advisories in Cargo, Go, and Python files are only reported.
 - `deps-summary-weekly` (`proposeMissingReleaseNoteOverrides`,
   `deps-summary-release-notes-pr-v1` patch): edits only `releaseNotesOverride`
   on missing entries in `packages/version-catalog/src/catalog.json`, verifies

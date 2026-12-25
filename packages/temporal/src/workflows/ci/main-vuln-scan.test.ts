@@ -1,3 +1,4 @@
+import { ApplicationFailure } from "@temporalio/common";
 import { describe, expect, it } from "vitest";
 import type { MainVulnScanResult } from "#activities/maintenance/main-vuln-scan.ts";
 import type { ReportRemediationV1 } from "@shepherdjerred/ops-model/reports/report-envelope.ts";
@@ -148,6 +149,30 @@ describe("runMainVulnScanWorkflow", () => {
     expect(failure).toBeUndefined();
     scannerTest.expectCompleteScannerReport(harness, "attention", 1, REPO_SHA);
     expect(harness.reports[0]?.remediation?.outcome).toBe("partial");
+  }, 60_000);
+
+  it("reports a refused proposal with its reason and does not repeat the turn", async () => {
+    let attempts = 0;
+    const { harness } = await runWorkflow(
+      {
+        remediate: () => {
+          attempts += 1;
+          return Promise.reject(
+            ApplicationFailure.nonRetryable(
+              "Remediation stopped: not a version update",
+              "MainVulnRemediationRefused",
+            ),
+          );
+        },
+      },
+      [FIXABLE_CRITICAL_VULNERABILITY],
+    );
+    expect(attempts).toBe(1);
+    // An outcome of "partial" without a PR is a failed check in the report.
+    expect(harness.reports[0]?.remediation).toMatchObject({
+      outcome: "partial",
+      summary: expect.stringContaining("not a version update"),
+    });
   }, 60_000);
 
   it("delivers a failed report before rethrowing a scan failure", async () => {
