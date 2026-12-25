@@ -277,6 +277,16 @@ New verification replaces older work for the same PR, including ready events
 and target-branch changes. The extension checks pipeline identity again before
 canceling an older run. Newer runs, main and other PRs remain independent.
 
+A newer main push also replaces older main work, because only the newest commit
+needs published images. `images` runs one at a time, so during a burst most main
+runs pass `verify` and then queue for that lock. A queued run is canceled once
+another run holds it, even though earlier publication such as `release-please`
+already succeeded; the newer run compares against the last green main and covers
+the skipped commits. The run holding the lock is never canceled, so publication
+keeps moving under continuous pushes. The
+[extension README](https://github.com/shepherdjerred/monorepo/blob/main/packages/woodpecker-config-extension/README.md#pipeline-cancellation)
+lists the exact rules.
+
 ## Two test tiers
 
 Verify runs the `ci` test tier: every step in a workspace's `ci-tests.json`

@@ -35,10 +35,13 @@ import {
 import {
   cancelSupersededMain,
   cleanupSupersededMain,
-  hasStartedPublicationWorkflow,
-  publicationWorkflowKeys,
   type SupersededMainLog,
 } from "#src/supersede/superseded-main.ts";
+import {
+  hasStartedPublicationWorkflow,
+  isImageWaiter,
+  publicationWorkflowKeys,
+} from "#src/supersede/publication.ts";
 import { isMainPushSuperseded } from "#src/supersede/clients.ts";
 
 function sha(num: number): string {
@@ -340,6 +343,140 @@ describe("pre-publication push main supersession", () => {
       { number: 61, reason: "publishing" },
     ]);
     expect(harness.canceledCalls).toEqual([]);
+  });
+});
+
+/** Shaped like a main pipeline waiting for the `images` lock on 2026-12-25. */
+function imagePipeline(
+  number: number,
+  overrides: Readonly<Record<string, string>> = {},
+): MockPipeline {
+  const finished = [
+    "verify",
+    "alert-dashboard-sqlite",
+    "resume-build",
+    "playwright-e2e",
+    "playwright-apps-e2e",
+    "playwright-media-e2e",
+    "catalog-reconcile",
+    "tofu-archives",
+    "npm-package-archives",
+    "release-please",
+    "publish",
+  ];
+  const waiting = [
+    "images",
+    "image-os-vulnerability-scan",
+    "helm-push",
+    "scout-site-archives",
+    "sites",
+    "ci-images-register",
+    "delivery-publish",
+  ];
+  const states = {
+    ...Object.fromEntries(finished.map((name) => [name, "success"])),
+    ...Object.fromEntries(waiting.map((name) => [name, "pending"])),
+    ...overrides,
+  };
+  return makeMainPipeline(
+    number,
+    "running",
+    Object.entries(states).map(([name, state]) => ({
+      name,
+      state,
+      started: state === "pending" ? 0 : 1000,
+    })),
+  );
+}
+
+describe("image lock waiter supersession", () => {
+  const holder = imagePipeline(31_043, { images: "running" });
+
+  test("cancels every waiter behind the lock holder", async () => {
+    const waiters = [31_048, 31_053, 31_068, 31_074, 31_084];
+    const harness = createSupersedeHarness({
+      pipelines: [holder, ...waiters.map((number) => imagePipeline(number))],
+    });
+
+    const result = await harness.run(31_090);
+
+    expect(result.canceledPipelines).toEqual(waiters);
+    expect(result.keptPipelines).toEqual([
+      { number: 31_043, reason: "publishing" },
+    ]);
+  });
+
+  test("keeps waiters when no run holds the lock", async () => {
+    const harness = createSupersedeHarness({
+      pipelines: [imagePipeline(31_048), imagePipeline(31_053)],
+    });
+
+    const result = await harness.run(31_090);
+
+    expect(harness.canceledCalls).toEqual([]);
+    expect(result.keptPipelines).toEqual([
+      { number: 31_048, reason: "publishing" },
+      { number: 31_053, reason: "publishing" },
+    ]);
+  });
+
+  test("keeps a waiter with publication running or a failure", async () => {
+    const harness = createSupersedeHarness({
+      pipelines: [
+        holder,
+        imagePipeline(31_048, { publish: "running" }),
+        imagePipeline(31_053, { "release-please": "running" }),
+        imagePipeline(31_068, { "tofu-archives": "running" }),
+        imagePipeline(31_074, { "playwright-e2e": "failure" }),
+      ],
+    });
+
+    const result = await harness.run(31_090);
+
+    expect(harness.canceledCalls).toEqual([]);
+    expect(result.keptPipelines.map((entry) => entry.number)).toEqual([
+      31_043, 31_048, 31_053, 31_068, 31_074,
+    ]);
+  });
+
+  test("cancels a waiter whose browser suite is still running", async () => {
+    const harness = createSupersedeHarness({
+      pipelines: [
+        holder,
+        imagePipeline(31_048, { "playwright-e2e": "running" }),
+      ],
+    });
+
+    const result = await harness.run(31_090);
+
+    expect(result.canceledPipelines).toEqual([31_048]);
+  });
+
+  test("keeps a waiter whose images starts before the cancel", async () => {
+    const harness = createSupersedeHarness({
+      pipelines: [holder, imagePipeline(31_048)],
+      onDetailRead: (pipeline, readCount) =>
+        pipeline.number === 31_048 && readCount >= 2
+          ? imagePipeline(31_048, { images: "running" })
+          : pipeline,
+    });
+
+    const result = await harness.run(31_090);
+
+    expect(harness.canceledCalls).toEqual([]);
+    expect(result.keptPipelines).toContainEqual({
+      number: 31_048,
+      reason: "publishing",
+    });
+  });
+
+  test("is not a waiter until verify passed", () => {
+    expect(
+      isImageWaiter([
+        { name: "verify", state: "running", started: 1000 },
+        { name: "images", state: "pending", started: 0 },
+      ]),
+    ).toBe(false);
   });
 });
 

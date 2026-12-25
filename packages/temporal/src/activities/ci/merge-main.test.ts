@@ -126,6 +126,21 @@ test("superseding pushes never provide a green verdict for an older tip", async 
   });
 });
 
+test("a run killed at the images lock after verify is superseded", async () => {
+  const waiting = {
+    ...run(3, "killed"),
+    workflows: [
+      { pid: 1, name: "verify", state: "success" },
+      { pid: 2, name: "images", state: "killed" },
+      { pid: 3, name: "delivery-publish", state: "killed" },
+    ],
+  };
+  expect(await inspect([waiting, run(4, "running", newer)])).toMatchObject({
+    kind: "merged",
+    mainPipeline: { status: "superseded", id: 3 },
+  });
+});
+
 test("missing, stalled, and unavailable provider proofs end without undoing landing", async () => {
   for (const result of [
     await inspect([], true),
