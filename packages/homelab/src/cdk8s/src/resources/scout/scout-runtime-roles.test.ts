@@ -379,6 +379,37 @@ describe("Scout gateway report-lake sharing", () => {
   });
 });
 
+const ScratchDeploymentSchema = z.object({
+  template: z.object({
+    spec: z.object({
+      volumes: z.array(
+        z.object({
+          name: z.string(),
+          emptyDir: z.object({ sizeLimit: z.string() }).optional(),
+        }),
+      ),
+    }),
+  }),
+});
+
+test.each(["beta", "prod"] as const)(
+  "the %s application pod has scratch for 42 days of champion totals",
+  (stage) => {
+    const scratchLimit = (role: string) =>
+      ScratchDeploymentSchema.parse(
+        findResource(
+          scoutResources(stage),
+          "Deployment",
+          `scout-${stage}-scout-${role}`,
+        ).spec,
+      ).template.spec.volumes.find((volume) => volume.name === "duckdb-scratch")
+        ?.emptyDir?.sizeLimit;
+    expect(scratchLimit("backend")).toBe("40960Mi");
+    expect(scratchLimit("gateway")).toBe("8192Mi");
+    expect(scratchLimit("activity-worker")).toBe("8192Mi");
+  },
+);
+
 describe("Scout gateway network boundary", () => {
   test("gateway is selected by a policy governing both directions", () => {
     const policy = NetworkPolicySpecSchema.parse(

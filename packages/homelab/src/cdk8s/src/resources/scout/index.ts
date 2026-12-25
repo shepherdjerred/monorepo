@@ -54,6 +54,16 @@ import {
   flagsEnv,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 
+/**
+ * The application pod's scratch limit. It also sums the champion totals over
+ * every retained crawl day in one query, which DuckDB's spill cap does not
+ * stop, and the kubelet evicts the pod at this limit. Two 42-day test runs held
+ * up to 19.5 GB on disk before they stopped at reading the results; a straight
+ * line from shorter runs gives about 33 GB. The rest is room for report queries
+ * spilling at the same time (AI-2339).
+ */
+const SCOUT_BACKEND_SCRATCH_LIMIT = Size.gibibytes(40);
+
 const VOICE_OPENAI_API_KEY_FILE = "/run/secrets/scout-openai/OPENAI_API_KEY";
 
 export function createScoutDeployment(
@@ -174,7 +184,7 @@ export function createScoutDeployment(
       "scout-duckdb-scratch",
       "duckdb-scratch",
       {
-        sizeLimit: SCOUT_DUCKDB_SCRATCH.sizeLimit,
+        sizeLimit: SCOUT_BACKEND_SCRATCH_LIMIT,
       },
     ),
   };
