@@ -1,9 +1,6 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import type { PrismaClient } from "#generated/prisma/client.ts";
-import {
-  provisionTestDatabase,
-  type TestDatabaseHandle,
-} from "./postgres-test-database.ts";
+import { useTestDatabase } from "./postgres-test-database.ts";
 import { OVER_MS } from "./repository-prisma-summaries.ts";
 import { PrismaTestEngineRepository } from "./repository-prisma.ts";
 import { isFlakyExecution } from "./repository.ts";
@@ -12,22 +9,7 @@ import type { IngestRunPayload } from "./shared/ingest-schema.ts";
 const NOW = new Date("2026-12-10T12:00:00.000Z");
 const STATUSES = ["passed", "failed", "flaky", "skipped"] as const;
 
-let handle: TestDatabaseHandle | undefined;
-
-beforeAll(async () => {
-  handle = await provisionTestDatabase();
-});
-
-afterAll(async () => {
-  await handle?.teardown();
-});
-
-function database(): PrismaClient {
-  if (handle === undefined) {
-    throw new Error("Test database handle was not initialized");
-  }
-  return handle.prisma;
-}
+const database = useTestDatabase();
 
 /** `seed` varies each test's status, retries and duration between uploads. */
 function upload(input: {

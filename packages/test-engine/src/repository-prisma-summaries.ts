@@ -20,8 +20,8 @@ const BUCKET = Prisma.sql`
     THEN FLOOR(LN(te.duration_ms::float8 + 1) / LN(1.1))::smallint
   END`;
 
-/** One row per test and UTC day, for one run's stored results. */
-function dayTotals(runId: string): Prisma.Sql {
+/** One row per test and UTC day, for the stored results that `where` picks. */
+export function dayTotals(where: Prisma.Sql): Prisma.Sql {
   const over = OVER_MS.map(
     (ms) =>
       Prisma.sql`COUNT(*) FILTER (WHERE ${RAN} AND te.duration_ms >= ${ms}::int)`,
@@ -39,9 +39,11 @@ function dayTotals(runId: string): Prisma.Sql {
       COALESCE(MAX(te.duration_ms) FILTER (WHERE ${RAN}), 0)::int AS max_ms,
       ARRAY[${Prisma.join(over)}]::int[] AS over_ms
     FROM test_executions te
-    WHERE te.run_id = ${runId}
+    WHERE ${where}
     GROUP BY te.test_case_id, day`;
 }
+
+const ofRun = (runId: string) => Prisma.sql`te.run_id = ${runId}`;
 
 /**
  * Whether the summaries hold the results a run has now.
@@ -88,11 +90,11 @@ export async function keepReplacedTotals(
   runId: string,
 ): Promise<void> {
   await tx.$executeRaw(Prisma.sql`
-    CREATE TEMP TABLE replaced_day_totals ON COMMIT DROP AS ${dayTotals(runId)}
+    CREATE TEMP TABLE replaced_day_totals ON COMMIT DROP AS ${dayTotals(ofRun(runId))}
   `);
 }
 
-async function writeWorkspaceStats(
+export async function writeWorkspaceStats(
   tx: Prisma.TransactionClient,
   runId: string,
 ): Promise<void> {
@@ -135,7 +137,7 @@ async function changeDayStats(
   runId: string,
   replaced: boolean,
 ): Promise<void> {
-  const added = dayTotals(runId);
+  const added = dayTotals(ofRun(runId));
   const negatedOver = OVER_MS.map(
     (_, index) => Prisma.sql`-over_ms[${index + 1}::int]`,
   );

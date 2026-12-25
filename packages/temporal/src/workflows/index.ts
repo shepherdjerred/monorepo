@@ -155,8 +155,7 @@ export const workerDeploymentCanaryWorkflow = (
   workerDeploymentCanaryWorkflowImplementation(input);
   return Promise.resolve();
 };
-export const fetchSkillCappedManifest = (): Promise<void> =>
-  _fetchSkillCappedManifest();
+export const fetchSkillCappedManifest = () => _fetchSkillCappedManifest();
 export const runKometaWorkflow = () => runKometaWorkflowImplementation();
 export const runMainVulnScanWorkflow = vulnScan.runMainVulnScanWorkflow;
 export const runCiWorkspaceReaperWorkflow = maintenanceWorkflows.reaper;
@@ -164,6 +163,7 @@ export const runTrackerAttachmentCleanup = maintenanceWorkflows.trackerCleanup;
 export const runContainerFaultWatch = maintenanceWorkflows.containerFaultWatch;
 export const runHubRetentionPurge = maintenanceWorkflows.hubRetentionPurge;
 export const runStormStaffRetention = maintenanceWorkflows.stormStaffRetention;
+export const runTestEngineBackfill = maintenanceWorkflows.testEngine;
 export const runBrowserFreshnessCheck = maintenanceWorkflows.browserFreshness;
 export const runStarlightKarmaRecap = maintenanceWorkflows.starlightKarmaRecap;
 export const runSeaweedfsLifecycleEnforcer = maintenanceWorkflows.seaweedfs;

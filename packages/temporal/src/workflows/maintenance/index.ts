@@ -13,6 +13,7 @@ import * as stormStaffRetentionWorkflow from "#workflows/maintenance/storm-staff
 import * as browserFreshnessWorkflow from "#workflows/maintenance/browser-freshness.ts";
 import * as scheduleRerunsWorkflow from "#workflows/maintenance/schedule-reruns.ts";
 import * as starlightKarmaRecapWorkflow from "#workflows/maintenance/starlight-karma-recap.ts";
+import * as testEngineBackfill from "#workflows/maintenance/test-engine-backfill.ts";
 import * as trackerAttachments from "#workflows/maintenance/tracker-attachments.ts";
 
 export const uvCachePrune = hostMaintenance.runUvCachePruneWorkflow;
@@ -33,6 +34,7 @@ export const browserFreshness =
   browserFreshnessWorkflow.runBrowserFreshnessCheck;
 export const starlightKarmaRecap =
   starlightKarmaRecapWorkflow.runStarlightKarmaRecap;
+export const testEngine = testEngineBackfill.runTestEngineBackfill;
 export const trackerCleanup = trackerAttachments.runTrackerAttachmentCleanup;
 export const seaweedfs = seaweedfsLifecycle.runSeaweedfsLifecycleEnforcer;
 export const retention =
