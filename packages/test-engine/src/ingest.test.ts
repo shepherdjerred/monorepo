@@ -448,9 +448,11 @@ describe("ingestRunInPrisma pre-transaction syncTestCases", () => {
       "tx.$executeRaw",
       "tx.coverageRun.deleteMany",
       "tx.coverageRun.create",
+      // The summaries, last: they lock rows that other uploads need.
+      ...Array.from({ length: 4 }, () => "tx.$executeRaw"),
       "prisma.$transaction:end",
     ]);
     expect(txQueryRaw).not.toHaveBeenCalled();
-    expect(txExecuteRaw).toHaveBeenCalledOnce();
+    expect(txExecuteRaw).toHaveBeenCalledTimes(5);
   });
 });

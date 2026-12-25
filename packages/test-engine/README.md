@@ -46,6 +46,21 @@ A release runs `prisma migrate deploy` in the new pod while the previous
 release keeps serving, so every migration must work with the previous release.
 Add first, and drop or rename only once no running release uses the old name.
 
+Two pods that start at the same moment can both run a migration. Running it a
+second time must fail or change nothing. A plain `CREATE TABLE` fails, and
+`DROP INDEX ... IF EXISTS` changes nothing, but an `UPDATE` that adds to a value
+would count twice.
+
+## Summary tables
+
+Each upload also counts its results in `run_workspace_stats` (one row per run,
+workspace and browser flag) and `test_day_stats` (one row per test and UTC day).
+Pages don't read them yet.
+
+`test_runs.summarised_ingest_at` holds the `ingested_at` of the upload that was
+counted. Null means the run isn't counted yet. A different value means a release
+without summaries replaced the results, so that day has to be counted again.
+
 ## Bootstrap environment variables
 
 | Variable                   | Purpose                                                                                                     |
