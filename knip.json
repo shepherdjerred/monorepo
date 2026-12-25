@@ -218,13 +218,14 @@
     "packages/browser": {
       // check-architecture loads architecture.config.ts by filename; toolkit
       // spawns setup-cli.ts and diff-cli.ts as subprocesses; the k8s image
-      // runs cluster-entry.ts.
+      // runs cluster-entry.ts; the profile lock test spawns shutdown-owner.ts.
       "entry": [
         "architecture.config.ts",
         "architecture-fixtures/**/*.ts",
         "src/server/cluster-entry.ts",
         "src/server/diff-cli.ts",
-        "src/server/setup-cli.ts"
+        "src/server/setup-cli.ts",
+        "test/shutdown-owner.ts"
       ]
     },
     "packages/mc-harness": {

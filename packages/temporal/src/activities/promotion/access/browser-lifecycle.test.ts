@@ -279,3 +279,60 @@ it("trusts a server error status only until the browser acts", async () => {
     },
   );
 });
+
+const REPLACED = {
+  error: "evaluate: the page navigated while the script ran",
+  code: "page_replaced",
+  retryable: false,
+};
+
+it("reads the address again when a reload interrupts it, without repeating the action", async () => {
+  let interruptions = 0;
+  let acted = false;
+  await withBrowser(
+    {
+      route: (path) => {
+        if (path.endsWith("/action")) {
+          acted = true;
+          return Response.json(fixtureActionResult);
+        }
+        if (acted && path.endsWith("/evaluate") && interruptions < 2) {
+          interruptions += 1;
+          return Response.json(REPLACED, { status: 409 });
+        }
+        return;
+      },
+    },
+    async ({ browser, url, calls }) => {
+      await browser.open(url);
+      await browser.action({ kind: "click", selector: "#save" });
+      expect(interruptions).toBe(2);
+      expect(calls.filter(({ path }) => path.endsWith("/action"))).toHaveLength(
+        1,
+      );
+    },
+  );
+});
+
+it("never repeats another script that a reload interrupted", async () => {
+  await withBrowser(
+    {
+      route: (path, body) =>
+        path.endsWith("/evaluate") &&
+        JSON.stringify(body) !== '{"expression":"location.href"}'
+          ? Response.json(REPLACED, { status: 409 })
+          : undefined,
+    },
+    async ({ browser, url, calls }) => {
+      await browser.open(url);
+      await expect(
+        browser.redditReader().evaluate("paste()"),
+      ).rejects.toMatchObject({ code: "page_replaced" });
+      expect(
+        calls.filter(
+          ({ body }) => JSON.stringify(body) === '{"expression":"paste()"}',
+        ),
+      ).toHaveLength(1);
+    },
+  );
+});

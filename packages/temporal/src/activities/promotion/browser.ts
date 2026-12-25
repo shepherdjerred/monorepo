@@ -10,6 +10,7 @@ import { PromotionBrowserHttpError } from "./access/browser-http-error.ts";
 import {
   browserHttpError,
   pageRateLimit,
+  readPageAddress,
   type PromotionBrowserConnection,
   requestPromotionBrowser,
 } from "./access/browser-connection.ts";
@@ -114,7 +115,7 @@ export class PromotionBrowser {
   private async request(
     suffix: string,
     body?: unknown,
-    options: { signal?: AbortSignal; timeoutMs?: number } = {},
+    options: { signal?: AbortSignal; timeoutMs?: number | undefined } = {},
   ): Promise<Response> {
     this.reddit.assertRequest(suffix);
     const response = await requestPromotionBrowser(this.connection, suffix, {
@@ -135,11 +136,7 @@ export class PromotionBrowser {
     body?: unknown,
     timeoutMs?: number,
   ): Promise<unknown> {
-    const response = await this.request(
-      suffix,
-      body,
-      timeoutMs === undefined ? {} : { timeoutMs },
-    );
+    const response = await this.request(suffix, body, { timeoutMs });
     return await response.json();
   }
 
@@ -200,7 +197,7 @@ export class PromotionBrowser {
   }
 
   async currentUrl(): Promise<string> {
-    const url = z.string().parse(await this.evaluate("location.href"));
+    const url = await readPageAddress((script) => this.evaluate(script));
     assertPromotionUrl(this.target, url);
     return url;
   }

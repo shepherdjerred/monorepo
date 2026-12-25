@@ -1,5 +1,8 @@
 import { z } from "zod/v4";
-import { PromotionBrowserHttpError } from "./browser-http-error.ts";
+import {
+  isPageReplaced,
+  PromotionBrowserHttpError,
+} from "./browser-http-error.ts";
 
 export type PromotionBrowserConnection = { baseUrl: string; token: string };
 
@@ -51,4 +54,22 @@ export function pageRateLimit(
   return page.httpStatus === 429
     ? { retryAfter: page.retryAfter ?? null }
     : null;
+}
+
+/**
+ * Reads the page's address. A page that is being replaced interrupts the read,
+ * which is safe to repeat because it changes nothing; other scripts may not be.
+ */
+export async function readPageAddress(
+  evaluate: (script: string) => Promise<unknown>,
+  attempts = 5,
+): Promise<string> {
+  try {
+    return z.string().parse(await evaluate("location.href"));
+  } catch (error: unknown) {
+    if (attempts <= 1 || !isPageReplaced(error)) throw error;
+    // One reload can interrupt several reads in a row.
+    await Bun.sleep(100);
+    return await readPageAddress(evaluate, attempts - 1);
+  }
 }

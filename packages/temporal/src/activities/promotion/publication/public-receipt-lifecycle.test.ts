@@ -50,6 +50,7 @@ function harness(
     stopLag?: number;
     /** Deletions refused because Chrome still holds the files. */
     deleteLag?: number;
+    snapshotReloads?: number;
   } = {},
 ) {
   const controller = new AbortController();
@@ -66,6 +67,7 @@ function harness(
   const calls: { method: string; path: string }[] = [];
   let stopReads = options.stopLag ?? 0;
   let deleteRefusals = options.deleteLag ?? 0;
+  let snapshotReloads = options.snapshotReloads ?? 0;
 
   const create = async (request: Request) => {
     const { name } = z
@@ -140,10 +142,12 @@ function harness(
           controller.abort(new Error("Fixture cancellation"));
         return options.fault === "snapshot"
           ? new Response("Snapshot failed", { status: 503 })
-          : Response.json({
-              ...fixtureScan,
-              nodes: [{ ref: "e1", role: "heading", name: quote }],
-            });
+          : snapshotReloads-- > 0
+            ? refused(409, "page_changed")
+            : Response.json({
+                ...fixtureScan,
+                nodes: [{ ref: "e1", role: "heading", name: quote }],
+              });
       }
       return path === "/v1/tabs/page/screenshot"
         ? new Response(png)
@@ -193,6 +197,16 @@ it("stops and deletes its anonymous profile after successful verification, prese
   expect(
     test.calls.some((call) => call.path.includes(test.persistent.name)),
   ).toBe(false);
+});
+
+it("reads the public page again when Reddit reloads it", async () => {
+  const test = harness({ snapshotReloads: 2 });
+  expect(await capturePublicRedditReceipt(test.input)).toMatchObject({
+    screenshotKey: "fixture.png",
+  });
+  expect(
+    test.calls.filter((call) => call.path.endsWith("/snapshot")),
+  ).toHaveLength(3);
 });
 
 it.each(["create", "start", "snapshot"] as const)(

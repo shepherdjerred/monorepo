@@ -158,6 +158,8 @@ async function redditReplyAction(input: {
   return await browser.action({
     kind: "click",
     selector: `${REPLY_FORM} button[type=submit]`,
+    // Reddit can reload the thread once it has saved the reply.
+    waitNav: true,
   });
 }
 
@@ -200,11 +202,7 @@ export function createPromotionToolHandler(input: {
   const reply =
     input.replyText === undefined
       ? undefined
-      : {
-          text: input.replyText,
-          filled: false,
-          dispatched: false,
-        };
+      : { text: input.replyText, filled: false, dispatched: false };
 
   async function credentialAction(body: z.infer<typeof ActionSchema>) {
     if (

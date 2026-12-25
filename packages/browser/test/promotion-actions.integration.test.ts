@@ -250,6 +250,20 @@ describe("checked actions: navigation and submission", () => {
 describe("checked actions: keyboard, entry, and pointer", () => {
   const harness = useHarness();
 
+  it("says so when the page is replaced while a script runs", async () => {
+    await onPage(harness(), "/controls", async (tab) => {
+      expect(
+        await tab.post("evaluate", {
+          expression: "(location.reload(), new Promise(() => {}))",
+        }),
+      ).toMatchObject({ status: 409, body: { code: "page_replaced" } });
+      // The same reload can interrupt the next read as well.
+      await expect
+        .poll(() => tab.post("evaluate", { expression: "document.title" }))
+        .toMatchObject({ status: 200, body: { result: "Controls" } });
+    });
+  }, 30_000);
+
   it("focuses without a click and types with the keyboard", async () => {
     await onPage(harness(), "/controls", async (tab) => {
       const nodes = await tab.nodes();

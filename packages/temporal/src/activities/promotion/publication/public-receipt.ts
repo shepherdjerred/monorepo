@@ -1,6 +1,6 @@
 import type { PromotionTarget } from "#shared/promotion/model.ts";
 import { PromotionBrowser } from "#activities/promotion/browser.ts";
-import { isMissingElement } from "#activities/promotion/access/browser-http-error.ts";
+import { isPageNotReady } from "#activities/promotion/access/browser-http-error.ts";
 import { promotionObservationText } from "./observation.ts";
 
 export function publicRedditRemoval(text: string) {
@@ -40,7 +40,7 @@ async function readRenderedRedditComment(browser: PromotionBrowser) {
     try {
       return await browser.readRedditCommentReceipt();
     } catch (error) {
-      if (!isMissingElement(error) || Date.now() >= deadline) throw error;
+      if (!isPageNotReady(error) || Date.now() >= deadline) throw error;
       await Bun.sleep(250);
     }
   }
@@ -87,7 +87,7 @@ export async function capturePublicRedditReceipt(input: {
       const page = await browser
         .snapshot({ selector: "shreddit-post" })
         .catch((error: unknown) => {
-          if (isMissingElement(error) && Date.now() < deadline) return null;
+          if (isPageNotReady(error) && Date.now() < deadline) return null;
           throw error;
         });
       if (page === null) {
