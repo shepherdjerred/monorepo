@@ -281,6 +281,7 @@ export const lanePaths: Readonly<Record<string, readonly string[]>> = {
   "ci-base": [
     "ci/ci-image/Dockerfile",
     "ci/scripts/apt-https.sh",
+    "ci/scripts/apt-snapshot.sh",
     "ci/scripts/swiftlint",
     "packages/swift-config/.swiftlint.base.yml",
     "packages/version-catalog/src/catalog.json",
@@ -306,6 +307,7 @@ export const lanePaths: Readonly<Record<string, readonly string[]>> = {
   "ci-playwright": [
     "ci/ci-playwright/Dockerfile",
     "ci/scripts/apt-https.sh",
+    "ci/scripts/apt-snapshot.sh",
     ".mise.toml",
     "mise.lock",
     "ci/scripts/images/application-image-runtime.ts",

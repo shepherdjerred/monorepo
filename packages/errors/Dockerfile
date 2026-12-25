@@ -68,7 +68,8 @@ FROM runtime AS smoke
 USER 0:0
 # The disposable database is only needed to check startup and readiness.
 # hadolint ignore=DL3008
-RUN apt-get update && apt-get install -y --no-install-recommends postgresql postgresql-client && rm -rf /var/lib/apt/lists/*
+RUN --mount=type=bind,source=ci/scripts/apt-snapshot.sh,target=/tmp/apt-snapshot.sh \
+    bash /tmp/apt-snapshot.sh && apt-get update && apt-get install -y --no-install-recommends postgresql postgresql-client && rm -rf /var/lib/apt/lists/*
 COPY --parents ci/scripts/images/smoke-app-in-image.ts ci/scripts/images/smoke/errors-postgres.ts /app/
 ARG SMOKE_TARGET=errors
 ENV CI_IMAGE_SMOKE_TARGET=${SMOKE_TARGET}

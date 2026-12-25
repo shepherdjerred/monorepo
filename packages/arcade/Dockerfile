@@ -71,10 +71,12 @@ FROM ${DOLPHIN_CONTEXT} AS native-dolphin
 FROM ${EMERALD_ABI_CONTEXT} AS emerald-abi
 
 FROM base AS runtime
-# Debian archives remove superseded patch releases. Intel VAAPI is amd64-only.
+# apt-snapshot.sh pins every package to one dated archive.
+# Intel VAAPI is amd64-only.
 # hadolint ignore=DL3008
-RUN sed -i 's/^Components: main.*/Components: main contrib non-free non-free-firmware/' /etc/apt/sources.list.d/debian.sources \
-  && apt-get update \
+RUN --mount=type=bind,source=ci/scripts/apt-snapshot.sh,target=/tmp/apt-snapshot.sh \
+    sed -i 's/^Components: main.*/Components: main contrib non-free non-free-firmware/' /etc/apt/sources.list.d/debian.sources \
+  && bash /tmp/apt-snapshot.sh && apt-get update \
   && apt-get install -y --no-install-recommends \
     chromium ffmpeg libvips42 fontconfig ca-certificates libva2 libva-drm2 \
     intel-media-va-driver-non-free libvulkan1 mesa-vulkan-drivers \

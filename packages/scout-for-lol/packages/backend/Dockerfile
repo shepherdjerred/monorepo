@@ -87,12 +87,10 @@ RUN bun /tools/complete-bin-links.ts node_modules/.bun
 FROM base AS voice-models
 # Scout's `base` is a bare bun image with no TLS roots or curl, unlike
 # streambot's compiler-bearing `base-build`. Install only what the fetch needs.
-# Unpinned on purpose: Debian/Ubuntu drop superseded point releases from the
-# archive, so an exact `pkg=version` pin turns every upstream security respin
-# into a build failure here. Reproducibility would need a snapshot archive, not
-# a version pin. Acknowledged per-site so a NEW unpinned install still fails.
+# apt-snapshot.sh pins every package to one dated archive.
 # hadolint ignore=DL3008
-RUN apt-get update -qq \
+RUN --mount=type=bind,source=ci/scripts/apt-snapshot.sh,target=/tmp/apt-snapshot.sh \
+    bash /tmp/apt-snapshot.sh && apt-get update -qq \
   && apt-get install -y -qq --no-install-recommends ca-certificates curl bzip2 \
   && rm -rf /var/lib/apt/lists/*
 # Fail-fast shell: the checksum verification pipes echo into sha256sum, and a
@@ -235,12 +233,10 @@ FROM runtime AS smoke
 # Numeric uid (DL3066) — root here is the smoke stage only; the stage drops
 # back to the deploy uid below.
 USER 0
-# Unpinned on purpose: Debian/Ubuntu drop superseded point releases from the
-# archive, so an exact `pkg=version` pin turns every upstream security respin
-# into a build failure here. Reproducibility would need a snapshot archive, not
-# a version pin. Acknowledged per-site so a NEW unpinned install still fails.
+# apt-snapshot.sh pins every package to one dated archive.
 # hadolint ignore=DL3008
-RUN apt-get update && apt-get install -y --no-install-recommends postgresql postgresql-client && rm -rf /var/lib/apt/lists/*
+RUN --mount=type=bind,source=ci/scripts/apt-snapshot.sh,target=/tmp/apt-snapshot.sh \
+    bash /tmp/apt-snapshot.sh && apt-get update && apt-get install -y --no-install-recommends postgresql postgresql-client && rm -rf /var/lib/apt/lists/*
 # The smoke harness ships in CI context only — the scoped source COPY
 # excludes ci/, so stage it here (never in the pushed image stage).
 # Depend on voice-smoke so an explicit `--target smoke` build proves both.

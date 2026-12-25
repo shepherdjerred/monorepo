@@ -1051,3 +1051,12 @@ describe("selection reasons", () => {
     expect(wrapped).toEqual(targets);
   });
 });
+
+test("the apt archive date rebuilds only images that install OS packages", async () => {
+  const selected = await select(["ci/scripts/apt-snapshot.sh"]);
+  expect(selected).toEqual(
+    expect.arrayContaining(["temporal-worker", "arcade", "infra", "media"]),
+  );
+  for (const target of ["golink", "flags", "charts", "tracker"])
+    expect(selected).not.toContain(target);
+});

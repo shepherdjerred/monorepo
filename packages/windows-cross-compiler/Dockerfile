@@ -19,10 +19,11 @@ ENV DEBIAN_FRONTEND=noninteractive
 # ── wine-dlls: Wine 11.0 DLLs carrying the patches under wine-patches/ ──────
 FROM ubuntu AS wine-dlls
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
-# Unpinned on purpose, as in ci/ci-image: the archive drops superseded
-# point releases. The Wine source itself is pinned and checksummed below.
+# apt-snapshot.sh pins every package to one dated archive.
+# The Wine source itself is pinned and checksummed below.
 # hadolint ignore=DL3008
-RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends \
+RUN --mount=type=bind,source=ci/scripts/apt-snapshot.sh,target=/tmp/apt-snapshot.sh \
+    bash /tmp/apt-snapshot.sh && apt-get update -qq && apt-get install -y -qq --no-install-recommends \
     bison ca-certificates curl flex gcc gcc-mingw-w64-x86-64 libc6-dev make patch xz-utils \
     && rm -rf /var/lib/apt/lists/*
 # Stable Wine only (X.0 and X.0.N); development releases are X.1 and up.
@@ -53,7 +54,8 @@ ARG TARGETARCH
 # build scripts and proc macros for the Linux host.
 ARG LLVM_MAJOR=21
 # hadolint ignore=DL3008
-RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends \
+RUN --mount=type=bind,source=ci/scripts/apt-snapshot.sh,target=/tmp/apt-snapshot.sh \
+    bash /tmp/apt-snapshot.sh && apt-get update -qq && apt-get install -y -qq --no-install-recommends \
     ca-certificates "clang-${LLVM_MAJOR}" curl file gcc libc6-dev libicu78 "lld-${LLVM_MAJOR}" \
     "llvm-${LLVM_MAJOR}" nsis unzip xz-utils \
     && rm -rf /var/lib/apt/lists/*

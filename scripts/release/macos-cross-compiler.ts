@@ -164,6 +164,8 @@ function buildArguments(sdk: Sdk, gitSha: string): string[] {
     `VERSION=${sdk.sdk}-${gitSha.slice(0, 12)}`,
     "--build-arg",
     `GIT_SHA=${gitSha}`,
+    "--build-context",
+    "apt-snapshot=ci/scripts",
     "--cache-from",
     `type=registry,ref=${IMAGE}:buildcache-${sdk.sdk}`,
   ];

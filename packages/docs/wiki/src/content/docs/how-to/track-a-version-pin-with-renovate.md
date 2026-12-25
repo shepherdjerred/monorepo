@@ -240,6 +240,10 @@ the latest version and the new dependencies it needs. Two checks need to be told
   bun add <package>@latest --minimum-release-age=0
   ```
 
+OS packages follow one date in `ci/scripts/apt-snapshot.sh`. Every Dockerfile that runs `apt` installs from the Debian or Ubuntu archive of that
+day. Renovate proposes a newer date once it is 30 days old. To get a security fix
+sooner, change the date by hand; every OS package moves with it.
+
 ## Related
 
 - [Change an OpenTofu stack](/how-to/change-an-opentofu-stack/) covers provider

@@ -34,7 +34,8 @@ WORKDIR /app
 # Delivery chart may only run images its own service releases. The server itself
 # runs as uid 1000 without NET_ADMIN, so it cannot change the rules.
 # This version is from noble's release pocket, which never drops packages.
-RUN set -e; \
+RUN --mount=type=bind,source=ci/scripts/apt-snapshot.sh,target=/tmp/apt-snapshot.sh set -e; \
+    bash /tmp/apt-snapshot.sh; \
     apt-get update -qq; \
     apt-get install -y -qq --no-install-recommends iptables=1.8.10-3ubuntu2; \
     rm -rf /var/lib/apt/lists/* /var/log/apt/* /var/log/dpkg.log /var/log/alternatives.log /var/cache/ldconfig/aux-cache; \

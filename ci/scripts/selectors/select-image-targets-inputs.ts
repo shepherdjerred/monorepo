@@ -47,3 +47,44 @@ export const GLOBAL_IMAGE_INPUTS = [
   "ci/scripts/selectors/select-image-targets-pins.ts",
   "ci/scripts/selectors/select-image-targets-workspaces.ts",
 ];
+
+/**
+ * The dated apt archive. Dockerfiles that install OS packages mount it, and
+ * select-image-targets-dockerfiles.test.ts fails if an image that mounts it is
+ * neither below nor listing it in its own TARGET_PATH_PREFIXES entry.
+ */
+export const APT_SNAPSHOT = "ci/scripts/apt-snapshot.sh";
+
+/** Images whose only input outside their workspace closure is apt's archive. */
+export const APT_SNAPSHOT_PREFIXES: Readonly<
+  Record<string, readonly string[]>
+> = Object.fromEntries(
+  [
+    "agents",
+    "browser",
+    "feeds",
+    "mail",
+    "media",
+    "storm-forum",
+    "streambot",
+    "woodpecker-config-extension",
+  ].map((target) => [target, [APT_SNAPSHOT]]),
+);
+
+// These files shape every application solve. Application-only harness and
+// bin-link files stay separate from GLOBAL_IMAGE_INPUTS so editing them does
+// not rebuild infra; root workspace inputs that the-storm-server's
+// _storm-livemap-ui stage also reads are additionally listed under infra below.
+export const SHARED_APPLICATION_IMAGE_INPUTS = [
+  "ci/application-image-smoke.Dockerfile",
+  "ci/scripts/images/application-image-runtime.ts",
+  "ci/scripts/images/smoke-app-in-image.ts",
+  // Every application Dockerfile projects its install closure (manifests,
+  // bun.lock and patches) and completes its production tree with these.
+  "ci/scripts/images/complete-bin-links.ts",
+  "ci/scripts/images/workspace-manifests.ts",
+  "ci/scripts/images/install-projection/install-projection.ts",
+  ".dockerignore",
+  "bunfig.toml",
+  "tsconfig.base.json",
+];

@@ -1,8 +1,9 @@
 # syntax=docker/dockerfile:1-labs@sha256:36366b12c1dffb228bb25e9feffb73707b93388f084f4927d2b7686dba29e76a
 FROM oven/bun:1.4.5@sha256:3aa040e5445efa09d75bb428a64ba50db13e2b3ac9b6b0c7f145615f62b2ee18 AS dolphin
-# Debian removes superseded patch releases; install supported archive packages.
+# apt-snapshot.sh pins every package to one dated archive.
 # hadolint ignore=DL3008
-RUN apt-get update \
+RUN --mount=type=bind,source=ci/scripts/apt-snapshot.sh,target=/tmp/apt-snapshot.sh \
+    bash /tmp/apt-snapshot.sh && apt-get update \
   && apt-get install -y --no-install-recommends \
     ca-certificates git g++ cmake ninja-build pkg-config patch \
     libgl-dev libegl-dev libudev-dev libevdev-dev libusb-1.0-0-dev \

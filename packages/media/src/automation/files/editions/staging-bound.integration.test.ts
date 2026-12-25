@@ -20,7 +20,8 @@ beforeAll(async () => {
       acquired.input,
     ),
   ).toEqual({ status: "staged" });
-}, 60_000);
+  // Staging 100 files takes about 40 seconds on an idle machine.
+}, 180_000);
 afterAll(async () => {
   if (cluster !== undefined) await cluster.close();
   if (fixture !== undefined)

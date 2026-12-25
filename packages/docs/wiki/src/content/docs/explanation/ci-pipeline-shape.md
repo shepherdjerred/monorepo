@@ -102,7 +102,9 @@ still rebuild the same bytes. Bun's isolated
 linker can skip bin links between dependency-cycle members on a cold install,
 so
 [`complete-bin-links.ts`](https://github.com/shepherdjerred/monorepo/blob/53d083600b88a245fd1230fb8e5d49063ae20735/ci/scripts/images/complete-bin-links.ts)
-completes them. The image producer renders the TypeScript Bake configuration
+completes them. OS packages come from one dated Debian or Ubuntu archive, so a
+rebuild installs the same versions. `ci/scripts/apt-snapshot.sh` holds that
+date, and Renovate moves it. The image producer renders the TypeScript Bake configuration
 as JSON for Buildx. The committed `docker-bake.json` is generated from the same
 source with local defaults, so developers can invoke Bake directly.
 Publish builds clamp layer file times to a fixed `SOURCE_DATE_EPOCH`. Steps that write logs
