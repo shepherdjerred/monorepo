@@ -3,37 +3,38 @@
 # give pyright a resolvable environment (locally: `uv venv && uv pip install
 # -r scripts/python-dev-requirements.txt`; CI: baked into the pyright check
 # container). Scripts themselves still declare their own deps inline for
-# `uv run` — keep both in sync when adding a dependency.
-beautifulsoup4
-babelfish
-fonttools>=4.50.0
+# `uv run` — keep both in sync when adding a dependency. Every line is an exact
+# pin, which Renovate's pip_requirements manager updates.
+beautifulsoup4==4.15.0
+babelfish==0.6.1
+fonttools==4.68.0
 webrtcvad-wheels==2.0.14.post1
-guessit
-html2text
-httpx
-kaleido
-lxml
-markdownify
-nbtlib>=2.0.4,<3
-pandas
-pandas-stubs
-Pillow
-playwright
-plotly
-prometheus_client
-pydantic>=2.0
-PyYAML
-rarfile
-requests
-rich>=13
-six
-types-requests
-types-PyYAML
-types-six
+guessit==4.5.5
+html2text==2025.4.15
+httpx==0.28.1
+kaleido==1.5.2
+lxml==6.1.3
+markdownify==1.2.4
+nbtlib==2.0.4
+pandas==3.1.1
+pandas-stubs==3.1.0.261029
+Pillow==13.0.0
+playwright==1.65.2
+plotly==7.2.0
+prometheus_client==0.26.0
+pydantic==2.14.4
+PyYAML==6.0.4
+rarfile==4.5
+requests==2.34.2
+rich==15.0.0
+six==1.17.0
+types-requests==2.33.0.20261030
+types-PyYAML==6.0.12.20261122
+types-six==1.17.0.20261008
 # Red Warfare's standalone trainer (packages/the-storm/tools/learning).
 # Runtime installs remain governed by its pyproject.toml and uv.lock.
-numpy>=2.2,<3
-torch>=2.9,<3
-onnx>=1.19,<2
-onnxruntime>=1.23,<2
-onnxscript>=0.5,<1
+numpy==2.5.5
+torch==2.15.0
+onnx==1.23.2
+onnxruntime==1.32.0
+onnxscript==0.7.2

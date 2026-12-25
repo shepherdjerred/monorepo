@@ -54,6 +54,9 @@ Fields appear in the order of the table. The pin line is one of these forms.
 | A shell variable               | `MISE_BOOTSTRAP_VERSION="v2026.10.6"`       |
 | A Python assignment            | `NERD_FONTS_VERSION = "v3.5.0"`             |
 | A TypeScript constant          | `export const PYRIGHT_VERSION = "1.1.414";` |
+| A Windows batch variable       | `set "CF_VERSION=0.15.0"`                   |
+
+In a batch file, write the hint as a `rem` comment.
 
 Keep the value in the form upstream tags it. A pin without a leading `v`
 stays without one after an update, and a pin with one keeps it.

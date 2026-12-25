@@ -58,3 +58,47 @@ test("tracks workstation theme and Fisher source pins consistently", async () =>
     ],
   ).toMatch(/^[a-f0-9]{40}$/u);
 });
+
+test("tracks the Mac CI, Windows Fish and maintenance pod pins", async () => {
+  const { customManagers: managers } = await loadRenovateConfig();
+  const extract = async (file: string) => {
+    const source = await Bun.file(`${root}/${file}`).text();
+    return managers
+      .filter((manager) => manager.managerFilePatterns.includes(file))
+      .flatMap((manager) =>
+        manager.matchStrings.flatMap((expression) => [
+          ...source.matchAll(new RegExp(expression.replace("(?m)", ""), "gmu")),
+        ]),
+      )
+      .map((match) => match.groups);
+  };
+
+  expect(await extract("packages/homelab/mac-ci/bootstrap.sh")).toEqual([
+    { currentDigest: expect.stringMatching(/^[a-f0-9]{40}$/u) },
+  ]);
+  const windows = await extract(
+    "packages/dotfiles-windows/private_dot_config/private_fish/fish_plugins",
+  );
+  const unix = await extract(
+    "packages/dotfiles/private_dot_config/private_fish/fish_plugins",
+  );
+  const names = (pins: typeof windows) =>
+    pins
+      .map((groups) => String(groups?.["depName"]))
+      .toSorted((left, right) => left.localeCompare(right));
+  expect(names(windows)).toEqual(names(unix));
+  const bootstrap = await extract("packages/dotfiles-windows/install.ps1");
+  expect(bootstrap).toEqual([
+    {
+      currentDigest: windows.find(
+        (groups) => groups?.["depName"] === "jorgebucaran/fisher",
+      )?.["currentDigest"],
+    },
+  ]);
+  expect(await extract("packages/homelab/src/talos/pods/shell.yaml")).toEqual([
+    {
+      currentValue: expect.stringMatching(/^\d{8}$/u),
+      currentDigest: expect.stringMatching(/^sha256:[a-f0-9]{64}$/u),
+    },
+  ]);
+});
