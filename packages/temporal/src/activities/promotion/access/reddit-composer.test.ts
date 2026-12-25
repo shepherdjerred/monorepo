@@ -68,6 +68,34 @@ describe("Reddit composer controls", () => {
     expect(await test.attempts()).toEqual([]);
   });
 
+  it("pastes the post body and reports an editor that did not keep it", async () => {
+    const test = await composer();
+    test.control.mockResolvedValue({
+      ref: "e4",
+      role: "textbox",
+      tag: "div",
+      name: "Post body text field",
+    });
+    const scripts: string[] = [];
+    let complete = true;
+    vi.spyOn(test.browser, "redditReader").mockReturnValue({
+      currentUrl: vi.fn(),
+      snapshot: vi.fn(),
+      evaluate: (script) => {
+        scripts.push(script);
+        return Promise.resolve({ text: "Join us", complete });
+      },
+    });
+    const fill = { kind: "fill", ref: "e4", text: "**Join** us" };
+    await expect(test.act(fill)).resolves.toEqual({ text: "Join us" });
+    expect(scripts.join("")).toContain("<strong>Join</strong> us");
+    expect(test.action).not.toHaveBeenCalled();
+
+    complete = false;
+    await expect(test.act(fill)).rejects.toThrow("complete body");
+    expect(await test.attempts()).toEqual([]);
+  });
+
   it("creates one attempt at the final submit and refuses a second", async () => {
     const test = await composer(false, `${MCSERVERS_COMPOSER_URL}?type=TEXT`);
     test.action.mockRejectedValueOnce(new Error("Field was replaced"));

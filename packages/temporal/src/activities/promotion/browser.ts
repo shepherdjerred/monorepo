@@ -248,7 +248,7 @@ export class PromotionBrowser {
     return result;
   }
 
-  private redditReader() {
+  redditReader() {
     return {
       currentUrl: () => this.currentUrl(),
       snapshot: (scope: { selector: string; depth?: number }) =>
