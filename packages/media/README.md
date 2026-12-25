@@ -1007,6 +1007,11 @@ says how its delivery ended up. The read returns at most 100 deliveries and
 does not say whether more exist, so the page says "Earlier notifications are
 not listed" only when an answer is exactly that full.
 
+One cause, such as a setting that is off, can affect hundreds of titles at once.
+Problems (`system_intervention` and `request_stalled`) therefore go out by email
+or Discord at most five times an hour per person and channel
+(`notifications/dispatch/in-app.ts`). The rest are listed only here.
+
 An entry names the title its event is about and shows its poster when
 `event.media` is present, and links to `/media/:id`; a season or an episode is
 named with its series (`rootTitle`). With no `media` it is a plain sentence

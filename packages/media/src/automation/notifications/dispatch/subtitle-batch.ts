@@ -118,6 +118,7 @@ async function enqueueBatchChannels(
   }
   await enqueueExternalChannelDeliveries(tx, {
     eventId: input.eventId,
+    kind: "subtitles_ready",
     userId: input.userId,
     epoch: input.epoch,
     preference: input.preference,
