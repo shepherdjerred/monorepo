@@ -1,10 +1,10 @@
-import { assertArchitectureFixtures } from "@shepherdjerred/architecture";
-import { test } from "vitest";
+import { describeArchitectureBoundaries } from "@shepherdjerred/architecture/testing";
 import architecture from "#architecture";
+import { layers } from "#architecture/layers.ts";
 
-test("architecture fixtures prove every Temporal boundary", async () => {
-  await assertArchitectureFixtures({
-    packageRoot: import.meta.dir.replace(/\/src\/shared$/u, ""),
-    definition: architecture,
-  });
+describeArchitectureBoundaries({
+  packageRoot: import.meta.dir.replace(/\/src\/shared$/u, ""),
+  architecture,
+  layers,
+  layerSource: { includeModules: true, ignore: ["generated"] },
 });
