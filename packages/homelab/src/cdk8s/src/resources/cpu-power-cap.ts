@@ -25,8 +25,8 @@ const CpuPowerCapOptionsSchema = z
     pl1Watts: z.number().positive(),
     /**
      * Short-burst ("PL2" / MTP) package power limit in watts. The CPU may
-     * draw up to this for the brief PL2 time window (~28 s default) before
-     * being clamped back to PL1. Must be >= pl1Watts.
+     * draw up to this until its average over the PL1 time window (56 s on
+     * torvalds) reaches PL1. Must be >= pl1Watts.
      */
     pl2Watts: z.number().positive(),
   })
@@ -40,7 +40,7 @@ export type CpuPowerCapOptions = z.input<typeof CpuPowerCapOptionsSchema>;
 /** Privileged host-tuning DaemonSets; this file creates the namespace. */
 export const NODE_TUNING_NAMESPACE = "node-tuning";
 const NAMESPACE = NODE_TUNING_NAMESPACE;
-// The 125 W / 253 W limits are Intel stock for the i9-14900K in this host. If
+// The limits are chosen for the i9-14900K in this host and its cooler. If
 // another node ever joins the cluster the limits would be wrong for it, and
 // the DaemonSet would CrashLoopBackOff there anyway because non-Intel hosts
 // lack /sys/class/powercap/intel-rapl:0. Pin to the prod (Intel) node explicitly.
@@ -59,9 +59,11 @@ const TARGET_NODE_HOSTNAME = PROD_NODE_HOSTNAME;
  * adjacent M.2 slots (nvme1 NAND once hit ~104 °C). A large AIO cooler plus
  * per-drive NVMe cooling (installed 2026-05-26) resolved the thermals — heavy
  * CI days now peak ~82–84 °C — so on 2026-06-12 the emergency 95/140 W cap was
- * raised to Intel stock 125/253 W. The DaemonSet is retained purely as a guard
- * that re-pins the stock limits every 5 min so a firmware reset can't silently
- * restore the unlimited-PL1 default.
+ * raised to Intel stock 125/253 W. By December 2026 short bursts at 253 W
+ * throttled the package a median 32,000 times a day at only 27% CPU use, so
+ * the burst limit went down to 180 W. The DaemonSet re-pins the limits every
+ * 5 min, which also stops a firmware reset from silently restoring the
+ * unlimited-PL1 default.
  *
  * Note: this caps power, not voltage. Vcore undervolting on 10th-gen+ Intel
  * is blocked in microcode (Plundervolt mitigation, CVE-2019-11157) and must
