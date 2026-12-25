@@ -12,21 +12,21 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import * as Sentry from "@sentry/react";
 import { bugsinkBrowserOptions } from "@shepherdjerred/bugsink-config";
 import { TRPCProvider, trpcClient } from "#src/lib/query/trpc.ts";
+import { buildInfo } from "#src/lib/build-info.ts";
 import { filterScoutAppBugsinkEvent } from "#src/lib/bugsink-filters.ts";
 import { queryClient } from "#src/lib/query/query-client.ts";
 import { createAppRouter } from "#src/router.tsx";
 import { initAnalytics, track } from "#src/lib/analytics.ts";
 import "#src/styles/global.css";
 
-// VITE_BUGSINK_RELEASE is the content-addressed site archive
-// (`scout-site@sha256:…`). The human-facing 2.0.0-<build> and commit come
-// from the deployed backend's GET /api/version, never from the bytes.
-// bugsinkBrowserOptions narrows the untyped env value to `string | undefined`.
+// The release is the site's content identity (`scout-site@sha256:…`) from the
+// page's meta tag. The human-facing 2.0.0-<build> and commit come from the
+// deployed backend's GET /api/version, never from the bytes.
 Sentry.init({
   ...bugsinkBrowserOptions({
     dsn: "https://337945d2208840dca4a573be311a1bbb@bugsink.sjer.red/1",
     environment: import.meta.env.MODE,
-    release: import.meta.env.VITE_BUGSINK_RELEASE,
+    release: buildInfo.release,
   }),
   // Local dev shares this DSN with production; never report from `vite dev`.
   enabled: import.meta.env.PROD,

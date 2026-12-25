@@ -18,15 +18,20 @@ function backendVersion(
 }
 
 /**
- * `buildInfo` reads `import.meta.env` once at module load, so each case stubs
- * the release env and re-imports the component to get a bundle identity.
+ * `buildInfo` reads the env and the page's release tag once at module load, so
+ * each case stubs both and re-imports the component to get an identity.
  */
 async function renderBanner(
   env: Record<string, string>,
   backend: VersionResponse | undefined,
+  release?: string,
 ): Promise<string> {
   vi.resetModules();
   for (const [name, value] of Object.entries(env)) vi.stubEnv(name, value);
+  if (release !== undefined)
+    vi.stubGlobal("document", {
+      querySelector: () => ({ getAttribute: () => release }),
+    });
   // The chip remembers dismissals in localStorage, which Bun does not provide.
   vi.stubGlobal("localStorage", {
     getItem: vi.fn(() => null),
@@ -76,8 +81,9 @@ describe("ContractMismatchBanner", () => {
 
   test("names the archive identity and the backend version, never a baked app version", async () => {
     const markup = await renderBanner(
-      { VITE_CONTRACT_HASH: "app-hash", VITE_BUGSINK_RELEASE: ARCHIVE },
+      { VITE_CONTRACT_HASH: "app-hash" },
       backendVersion(),
+      ARCHIVE,
     );
     expect(markup).toContain(
       "Version mismatch (app scout-site@sha256:0123456789ab, api 2.0.0-6017)",

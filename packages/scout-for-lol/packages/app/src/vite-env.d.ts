@@ -8,7 +8,6 @@ interface ImportMetaEnv {
   // All injected at site-release build time (scripts/release/scout-site-release.ts);
   // absent in local dev, so every key is optional. No build number or commit
   // is baked in: the deployed backend reports both through GET /api/version.
-  readonly VITE_BUGSINK_RELEASE?: string;
   readonly VITE_CONTRACT_HASH?: string;
   readonly VITE_DISCORD_CLIENT_ID?: string;
   // First-party analytics project/site configuration; absent locally so

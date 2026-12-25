@@ -1,17 +1,17 @@
 import * as Sentry from "@sentry/browser";
 import { bugsinkBrowserOptions } from "@shepherdjerred/bugsink-config";
+import { siteRelease } from "@scout-for-lol/data/build-identity.ts";
 
 /** Initialize the frontend's Bugsink client (Sentry SDK). */
 export function initializeBugsink(): void {
-  // PUBLIC_BUGSINK_RELEASE is the content-addressed site identity
-  // (`scout-site@sha256:…`) that scripts/release/scout-site-release.ts injects
-  // at build time; bugsinkBrowserOptions narrows the untyped value to
-  // `string | undefined`.
+  // The release is the site's content identity (`scout-site@sha256:…`), which
+  // scripts/release/scout-site-release.ts writes into every page after the
+  // build. This module runs once the page is parsed, so the tag is present.
   Sentry.init({
     ...bugsinkBrowserOptions({
       dsn: "https://337945d2208840dca4a573be311a1bbb@bugsink.sjer.red/1",
       environment: import.meta.env.MODE,
-      release: import.meta.env["PUBLIC_BUGSINK_RELEASE"],
+      release: siteRelease(document),
     }),
     // Safari reports a blocked/failed third-party fetch as the generic
     // "TypeError: Load failed" with no useful frames, so it slips past the

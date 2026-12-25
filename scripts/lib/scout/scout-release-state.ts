@@ -74,10 +74,6 @@ export function retagScoutReleaseState(
   });
 }
 
-export function siteReleaseIdentity(state: ScoutReleaseState): string {
-  return `scout-site@${state.releaseInputDigest}`;
-}
-
 export function resolveBackendDigest(
   candidateDigest: string | null,
   versionsSource: string,
