@@ -1,5 +1,12 @@
 import { ApplicationFailure } from "@temporalio/common";
 import type { MergeRelease } from "@shepherdjerred/ops-model/merge-release.ts";
+import {
+  MergeTrainDispatchSchema,
+  MergeTrainOutcomeSchema,
+  type MergeTrainDispatch,
+  type MergeTrainOutcome,
+  type MergeTrainWork,
+} from "@shepherdjerred/ops-model/merge-train.ts";
 import { z } from "zod";
 
 export const MergeWorkerCredentialsSchema = z.object({
@@ -48,7 +55,6 @@ export type MergeHubCallOptions = {
 };
 
 export async function spawnToolkitMerge(
-  subcommand: "execute" | "execute-train",
   work: unknown,
   env: {
     MERGE_GH_TOKEN: string;
@@ -60,7 +66,7 @@ export async function spawnToolkitMerge(
   // the parent worker's GitHub App private key, Hub bearer or other grants.
   signal.throwIfAborted();
   const child = Bun.spawn(
-    ["/usr/local/bin/toolkit", "merge", subcommand, "--json"],
+    ["/usr/local/bin/toolkit", "merge", "execute", "--json"],
     {
       env,
       stdin: new Blob([JSON.stringify(work)]),
@@ -75,8 +81,78 @@ export async function spawnToolkitMerge(
     new Response(child.stdout).text(),
   ]);
   if (code !== 0)
-    throw new Error(`Merge ${subcommand} adapter exited unsuccessfully`);
+    throw new Error("Merge execute adapter exited unsuccessfully");
   return JSON.parse(output);
+}
+
+async function* textLines(stream: ReadableStream<Uint8Array>) {
+  const decoder = new TextDecoder();
+  let buffered = "";
+  for await (const chunk of stream) {
+    const parts = (buffered + decoder.decode(chunk, { stream: true })).split(
+      "\n",
+    );
+    buffered = parts.pop() ?? "";
+    yield* parts;
+  }
+  if (buffered !== "") yield buffered;
+}
+
+/** Run train work in the same isolated CLI. The child reports each landing
+ * step as a line and waits for the answer, so it can keep a durable record in
+ * Hub without ever holding the Hub credential. */
+export async function spawnToolkitTrain(
+  work: MergeTrainWork,
+  env: { MERGE_GH_TOKEN: string; MERGE_WOODPECKER_TOKEN?: string },
+  signal: AbortSignal,
+  options: {
+    record: (step: MergeTrainDispatch) => Promise<boolean>;
+    command?: string[];
+  },
+): Promise<MergeTrainOutcome> {
+  signal.throwIfAborted();
+  const child = Bun.spawn(
+    options.command ?? [
+      "/usr/local/bin/toolkit",
+      "merge",
+      "execute-train",
+      "--json",
+    ],
+    {
+      env,
+      stdin: "pipe",
+      stdout: "pipe",
+      stderr: "ignore",
+      windowsHide: true,
+      signal,
+    },
+  );
+  const send = async (value: unknown) => {
+    await child.stdin.write(JSON.stringify(value) + "\n");
+    await child.stdin.flush();
+  };
+  let outcome: MergeTrainOutcome | undefined;
+  try {
+    await send(work);
+    for await (const line of textLines(child.stdout)) {
+      const message = z
+        .union([MergeTrainDispatchSchema, MergeTrainOutcomeSchema])
+        .parse(JSON.parse(line));
+      if (message.kind === "dispatch") {
+        await send({ recorded: await options.record(message) });
+      } else {
+        outcome = message;
+        await child.stdin.end();
+      }
+    }
+    if (outcome === undefined || (await child.exited) !== 0) {
+      throw new Error("Merge execute-train adapter exited unsuccessfully");
+    }
+    return outcome;
+  } finally {
+    // After any failure here the child must not go on to send a request.
+    child.kill();
+  }
 }
 
 async function callMergeHub(options: {

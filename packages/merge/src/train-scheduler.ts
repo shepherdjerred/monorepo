@@ -1,9 +1,12 @@
-import type {
-  MergeTrainMember,
-  MergeTrainOutcome,
-  MergeTrainState,
-  MergeTrainStatus,
-  MergeTrainWorkKind,
+import {
+  MergeTrainWorkSchema,
+  type MergeTrainWork,
+  type MergeTrainConfig,
+  type MergeTrainMember,
+  type MergeTrainOutcome,
+  type MergeTrainState,
+  type MergeTrainStatus,
+  type MergeTrainWorkKind,
 } from "@shepherdjerred/ops-model/merge-train.ts";
 import { MergeError } from "./scheduler.ts";
 import { applyEject, applyStaleBase } from "./train-reassemble.ts";
@@ -71,6 +74,40 @@ export function claimTrainSnapshot(
     };
   }
   return status;
+}
+
+/** What a claim hands the worker. The worker rejects fields it does not know,
+ * so newer ones are left out unless this worker can use them. */
+export function trainWork(
+  saved: MergeTrainStatus,
+  kind: MergeTrainWork["kind"],
+  config: MergeTrainConfig,
+  undispatched: string[] | undefined,
+): MergeTrainWork {
+  return MergeTrainWorkSchema.parse({
+    id: saved.id,
+    attempt: saved.attempt,
+    revision: saved.revision,
+    flakeRetries: saved.flakeRetries,
+    flakeRetryEnabled: config.flakeRetryEnabled,
+    // Left out when off, so a worker from before ejecting still parses this.
+    ...(config.ejectEnabled
+      ? {
+          ejectEnabled: true,
+          ...(saved.infraRetries === undefined
+            ? {}
+            : { infraRetries: saved.infraRetries }),
+        }
+      : {}),
+    ...(saved.incidentId === undefined ? {} : { incidentId: saved.incidentId }),
+    kind,
+    baseSha: saved.baseSha,
+    branchName: saved.branchName,
+    trainSha: saved.trainSha,
+    members: saved.members,
+    landedAt: saved.landedAt,
+    ...(undispatched === undefined ? {} : { undispatched }),
+  });
 }
 
 export function includedTrainMembers(
@@ -162,6 +199,38 @@ function applyMemberLandResults(
       ...(entry.reason === undefined ? {} : { reason: entry.reason }),
     };
   });
+}
+
+function applyLanding(
+  status: MergeTrainStatus,
+  outcome: Extract<MergeTrainOutcome, { kind: "landed" | "merged" }>,
+): MergeTrainStatus {
+  const members = applyMemberLandResults(status.members, outcome.memberResults);
+  // A train that put nothing on main has no main commit to prove.
+  if (outcome.memberResults.every((item) => item.status !== "landed")) {
+    const rejected = outcome.memberResults.find(
+      (item) => item.status === "needs_action",
+    );
+    const cause =
+      rejected?.reason === undefined
+        ? ""
+        : ` ${rejected.batchId}: ${rejected.reason}`;
+    return {
+      ...status,
+      state: "failed",
+      reason: `No batch from this train landed on main.${cause}`.slice(0, 2000),
+      members,
+    };
+  }
+  return {
+    ...status,
+    state: outcome.kind,
+    reason: outcome.kind === "landed" ? outcome.reason : null,
+    members,
+    ...(outcome.mainPipeline === undefined
+      ? {}
+      : { mainPipeline: outcome.mainPipeline }),
+  };
 }
 
 function validateTrainTransition(
@@ -300,23 +369,8 @@ export function applyTrainOutcome(
     case "stale-base":
       return applyStaleBase(status, outcome);
     case "landed":
-      return {
-        ...status,
-        state: "landed",
-        reason: outcome.reason,
-        members: applyMemberLandResults(status.members, outcome.memberResults),
-        ...(outcome.mainPipeline === undefined
-          ? {}
-          : { mainPipeline: outcome.mainPipeline }),
-      };
     case "merged":
-      return {
-        ...status,
-        state: "merged",
-        reason: null,
-        members: applyMemberLandResults(status.members, outcome.memberResults),
-        mainPipeline: outcome.mainPipeline,
-      };
+      return applyLanding(status, outcome);
     case "unknown":
       return {
         ...status,

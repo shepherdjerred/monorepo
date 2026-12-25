@@ -1,15 +1,10 @@
 import { setTimeout as pause } from "node:timers/promises";
 import type {
-  MergeTrainMember,
   MergeTrainMemberLandResult,
   MergeTrainOutcome,
   MergeTrainWork,
 } from "@shepherdjerred/ops-model/merge-train.ts";
 import type { MainStatus } from "#lib/ci/main.ts";
-import {
-  submitNativeMerge,
-  type PutMerge,
-} from "#lib/git-spice/merge-async.ts";
 import type { WoodpeckerPipeline } from "#lib/woodpecker/ci.ts";
 import {
   enrichSingleBatchFailureReason,
@@ -26,16 +21,15 @@ import {
 } from "./train-verify.ts";
 import { deleteBranchRef, type TrainGitApi } from "./train-assemble.ts";
 import {
-  awaitNativeMerge,
-  type SingleEntryOutcome,
+  landEntry,
+  type EntryLandIO,
+  type EntryOutcome,
 } from "./train-land-stack.ts";
 import { mainVerificationReady } from "./train-main-gate.ts";
-import { readMemberMergedCommits } from "./train-reconcile.ts";
 
-export type TrainLandIO = TrainGitApi & {
-  put: PutMerge;
+export type TrainLandIO = Omit<EntryLandIO, "sleep"> & {
+  send: TrainGitApi["send"];
   mainStatus: () => Promise<MainStatus>;
-  mergeCommit: (pr: number) => Promise<string | null>;
   trainPipeline: (
     branch: string,
     sha: string,
@@ -194,96 +188,6 @@ export async function verifyTrain(
   });
 }
 
-async function landSingleEntry(
-  entry: MergeTrainMember,
-  parentSha: string,
-  io: TrainLandIO,
-  sleep: (ms: number) => Promise<void>,
-): Promise<SingleEntryOutcome> {
-  const top = entry.members.at(-1);
-  if (top === undefined) {
-    return {
-      kind: "needs_action",
-      reason: "Batch has no PR members",
-      githubRequestId: null,
-    };
-  }
-  const submitted = await submitNativeMerge(
-    top,
-    io.put,
-    async () => {
-      const readback = await readMemberMergedCommits(entry, parentSha, io);
-      return readback === null
-        ? { kind: "unknown", reason: "Could not verify merged commit chain" }
-        : { kind: "merged", commits: readback.commits };
-    },
-    { bypassRules: entry.members.length === 1 },
-  );
-  if (submitted.kind === "needs-action") {
-    return {
-      kind: "needs_action",
-      reason: submitted.reason,
-      githubRequestId: null,
-    };
-  }
-  if (submitted.kind === "merged") {
-    const tip = submitted.commits.at(-1);
-    if (tip === undefined) {
-      return {
-        kind: "unknown",
-        reason: "Missing merged commit SHA",
-        githubRequestId: null,
-      };
-    }
-    return {
-      kind: "landed",
-      commits: submitted.commits,
-      tipSha: tip,
-      githubRequestId: null,
-    };
-  }
-  if (submitted.kind !== "submitted") {
-    return {
-      kind: "unknown",
-      reason:
-        "reason" in submitted
-          ? submitted.reason
-          : "Uncertain GitHub dispatch during Merge Train landing",
-      githubRequestId: null,
-    };
-  }
-  const { githubRequestId } = submitted;
-  const settled = await awaitNativeMerge(top, githubRequestId, io.read, sleep);
-  if (settled.status === "failed") {
-    return {
-      kind: "needs_action",
-      reason: `GitHub rejected Merge Train landing (${settled.message})`,
-      githubRequestId,
-    };
-  }
-  if (settled.status !== "merged") {
-    return {
-      kind: "unknown",
-      reason: "Timed out waiting for GitHub merge-async completion",
-      githubRequestId,
-    };
-  }
-  const readback = await readMemberMergedCommits(entry, parentSha, io);
-  if (readback === null || readback.tipSha !== settled.sha) {
-    return {
-      kind: "unknown",
-      reason: "Merged commit chain did not match verified Merge Train tree",
-      githubRequestId,
-    };
-  }
-  return {
-    kind: "landed",
-    commits: readback.commits,
-    tipSha: readback.tipSha,
-    githubRequestId,
-  };
-}
-
 function checkMainLandingGate(
   work: MergeTrainWork,
   main: MainStatus,
@@ -300,6 +204,30 @@ function checkMainLandingGate(
   return gate.ready ? null : { kind: "pending", reason: gate.reason };
 }
 
+function memberResult(
+  batchId: string,
+  outcome: EntryOutcome,
+): MergeTrainMemberLandResult {
+  if (outcome.kind === "landed") {
+    return {
+      batchId,
+      status: "landed",
+      commits: outcome.commits,
+      githubRequestId: outcome.githubRequestId,
+      ...(outcome.reason === undefined ? {} : { reason: outcome.reason }),
+    };
+  }
+  return {
+    batchId,
+    status: outcome.kind === "needs_action" ? "needs_action" : "aborted",
+    commits: [],
+    reason: outcome.reason,
+    ...(outcome.kind === "not_sent"
+      ? {}
+      : { githubRequestId: outcome.githubRequestId }),
+  };
+}
+
 /** Mode B2 lander: lands all verified train members sequentially via native
  * GitHub merge-async while holding the single-writer lock. */
 export async function landTrain(
@@ -314,9 +242,10 @@ export async function landTrain(
     return blocked;
   }
 
-  const sleep = io.sleep ?? ((ms: number) => pause(ms));
+  const entryIO = { ...io, sleep: io.sleep ?? ((ms: number) => pause(ms)) };
   const active = work.members.filter((member) => member.status === "included");
   const results: MergeTrainMemberLandResult[] = [];
+  const landed: number[] = [];
   let parentSha = work.baseSha;
   let halted = false;
 
@@ -330,40 +259,23 @@ export async function landTrain(
       });
       continue;
     }
-    const outcome = await landSingleEntry(entry, parentSha, io, sleep);
+    const outcome = await landEntry(entry, parentSha, entryIO, landed);
+    // Nothing from this claim reached GitHub: keep the verified train.
+    if (outcome.kind === "not_sent" && results.length === 0) {
+      return { kind: "pending", reason: outcome.reason };
+    }
+    results.push(memberResult(entry.batchId, outcome));
+    if (outcome.kind === "unknown") {
+      return {
+        kind: "unknown",
+        reason: outcome.reason,
+        memberResults: results,
+      };
+    }
     if (outcome.kind === "landed") {
       parentSha = outcome.tipSha;
-      results.push({
-        batchId: entry.batchId,
-        status: "landed",
-        commits: outcome.commits,
-        githubRequestId: outcome.githubRequestId,
-      });
-      continue;
-    }
-    if (outcome.kind === "needs_action") {
-      halted = true;
-      results.push({
-        batchId: entry.batchId,
-        status: "needs_action",
-        commits: [],
-        githubRequestId: outcome.githubRequestId,
-        reason: outcome.reason,
-      });
-      continue;
-    }
-    results.push({
-      batchId: entry.batchId,
-      status: "aborted",
-      commits: [],
-      githubRequestId: outcome.githubRequestId,
-      reason: outcome.reason,
-    });
-    return {
-      kind: "unknown",
-      reason: outcome.reason,
-      memberResults: results,
-    };
+      landed.push(...entry.members.map(({ pr }) => pr));
+    } else halted = true;
   }
 
   await bestEffortDeleteTrainBranch(work, io);

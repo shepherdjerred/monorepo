@@ -5,6 +5,7 @@ import {
   claimAndRunMergeTrainImpl,
   recordMergeTrainResultImpl,
 } from "./merge-train.ts";
+import { spawnToolkitTrain } from "./merge-shared.ts";
 import { mergeAppUpdateResponse } from "./merge-bot-rebase-fixtures.ts";
 
 const signal = new AbortController().signal;
@@ -219,6 +220,171 @@ test("propagates incidentId on claimed MergeTrainWork into execute for verify an
       MERGE_WOODPECKER_TOKEN: "fixture-woodpecker",
     }),
     expect.any(AbortSignal),
+    expect.any(Function),
+  );
+});
+
+const dispatch = {
+  kind: "dispatch" as const,
+  batchId: "MB-1",
+  githubRequestId: null,
+};
+const landedOutcome = {
+  kind: "landed" as const,
+  reason: "Landed 1/1",
+  memberResults: [
+    { batchId: "MB-1", status: "landed" as const, commits: [landedSha] },
+  ],
+};
+
+async function landThroughHub(
+  progress: () => Response,
+  options: { now?: () => number } = {},
+) {
+  const posts: { path: string; body: unknown }[] = [];
+  const answers: boolean[] = [];
+  const result = await claimAndRunMergeTrainImpl(requestId, resultId, {
+    env: { ...env, MERGE_GITHUB_APP_ID: String(release.appId) },
+    signal,
+    release,
+    ...makeActivityMocks(),
+    resolveSlug: async () => "merger",
+    ...options,
+    request: vi.fn(async (url: string, init: RequestInit) => {
+      const { pathname, search } = new URL(url);
+      posts.push({
+        path: pathname.replace("/api/merge/internal/v1/train/", "") + search,
+        body: await new Response(init.body).json(),
+      });
+      return pathname.endsWith("/claim")
+        ? Response.json({ work: trainWork("land") })
+        : progress();
+    }),
+    execute: async (_work, _env, _signal, record) => {
+      answers.push(await record(dispatch));
+      return landedOutcome;
+    },
+  });
+  return { posts, answers, result };
+}
+
+test("stores a dispatch in Hub under the land claim's own attempt and revision", async () => {
+  const { posts, answers, result } = await landThroughHub(() =>
+    Response.json({ recorded: true }),
+  );
+  expect(answers).toEqual([true]);
+  expect(posts).toEqual([
+    { path: "claim?recordsLanding=1", body: { requestId } },
+    {
+      path: "progress",
+      body: { id: "MT-1", attempt: 1, revision: 2, dispatch },
+    },
+  ]);
+  expect(result).toMatchObject({ attempt: 1, revision: 2 });
+});
+
+test("an older Hub, a refusal or an outage never allows a dispatch", async () => {
+  for (const status of [404, 409, 503]) {
+    const { answers } = await landThroughHub(
+      () => new Response("no", { status }),
+    );
+    expect(answers).toEqual([false]);
+  }
+});
+
+test("starts no dispatch that the adapter budget could cut off", async () => {
+  let clock = 0;
+  const { posts, answers } = await landThroughHub(
+    () => Response.json({ recorded: true }),
+    {
+      now: () => {
+        const at = clock;
+        clock += 140_001;
+        return at;
+      },
+    },
+  );
+  expect(answers).toEqual([false]);
+  expect(posts.map((entry) => entry.path)).toEqual(["claim?recordsLanding=1"]);
+});
+
+test("a landed train without commits is handed back to Hub without a main proof", async () => {
+  const work = trainWork("reconcile", {
+    landedAt: "2026-12-25T20:16:00Z",
+    members: trainWork("reconcile").members.map((member) => ({
+      ...member,
+      status: "needs_action" as const,
+      reason: "Refused",
+    })),
+  });
+  const result = await claimAndRunMergeTrainImpl(requestId, resultId, {
+    env,
+    signal,
+    release,
+    request: vi.fn(async () => Response.json({ work })),
+  });
+  expect(result?.outcome).toEqual({
+    kind: "landed",
+    reason: "No batch from this train landed on main.",
+    memberResults: [
+      {
+        batchId: "MB-1",
+        status: "needs_action",
+        commits: [],
+        githubRequestId: null,
+        reason: "Refused",
+      },
+    ],
+  });
+});
+
+function runChild(script: string, record = async () => true) {
+  return spawnToolkitTrain(
+    trainWork("land"),
+    { MERGE_GH_TOKEN: "ghs_fixture" },
+    signal,
+    { record, command: [process.execPath, "-e", script] },
+  );
+}
+
+const childPrelude = `
+  const lines = console[Symbol.asyncIterator]();
+  const work = JSON.parse((await lines.next()).value);
+  const say = (value) => console.log(JSON.stringify(value));
+  const ask = async (value) => { say(value); return JSON.parse((await lines.next()).value).recorded; };
+`;
+
+test("answers each landing step of the child before it continues", async () => {
+  const steps: unknown[] = [];
+  const outcome = await runChild(
+    `${childPrelude}
+    const first = await ask({ kind: "dispatch", batchId: work.members[0].batchId, githubRequestId: null });
+    const second = await ask({ kind: "dispatch", batchId: "MB-1", githubRequestId: "${requestId}" });
+    say({ kind: "unknown", reason: [first, second, Object.keys(process.env).filter((key) => key.startsWith("MERGE_"))].join() });`,
+    vi.fn(async (...args: unknown[]) => {
+      steps.push(args[0]);
+      return steps.length === 1;
+    }),
+  );
+  expect(steps).toEqual([
+    dispatch,
+    { ...dispatch, githubRequestId: requestId },
+  ]);
+  expect(outcome).toEqual({
+    kind: "unknown",
+    reason: "true,false,MERGE_GH_TOKEN",
+  });
+});
+
+test("a child that breaks the protocol, fails or says nothing yields no outcome", async () => {
+  await expect(
+    runChild(`${childPrelude} console.log("not json");`),
+  ).rejects.toThrow();
+  await expect(
+    runChild(`${childPrelude} say({ kind: "cleaned" }); process.exit(2);`),
+  ).rejects.toThrow("exited unsuccessfully");
+  await expect(runChild(`${childPrelude} process.exit(0);`)).rejects.toThrow(
+    "exited unsuccessfully",
   );
 });
 

@@ -15,6 +15,7 @@ import type { CheckIncident } from "./batch-ops.ts";
 import { load } from "./read.ts";
 import { MergeError } from "./scheduler.ts";
 import { markIncidentRevoked, maybeCoalesceTrain } from "./train-coalesce.ts";
+import { landingEvidence, openLanding } from "./train-landing.ts";
 import {
   propagateTrainOutcome,
   type PersistBatchFn,
@@ -26,7 +27,9 @@ import {
   includedTrainMembers,
   trainClaimKind,
   trainNeedsAction,
+  trainOwnsMain,
   trainTerminal,
+  trainWork,
 } from "./train-scheduler.ts";
 
 const worker = "merge-worker";
@@ -237,8 +240,9 @@ export async function nextTrainWork(
   sql: SQL,
   config: MergeTrainConfig,
   persistBatch: PersistBatchFn,
-  active: CheckIncident,
+  caller: { active: CheckIncident; recordsLanding: boolean },
 ): Promise<MergeTrainWork | null> {
+  const { active, recordsLanding } = caller;
   await maybeCoalesceTrain(sql, config, {
     active,
     persistBatch,
@@ -304,35 +308,29 @@ export async function nextTrainWork(
   ) {
     return null;
   }
-  const saved = await persistTrain(sql, claimTrainSnapshot(status, kind), {
-    actor: worker,
-    event: "claim-" + kind,
-    claimed: kind,
-    delaySeconds: trainLeaseSeconds,
-  });
-  return MergeTrainWorkSchema.parse({
-    id: saved.id,
-    attempt: saved.attempt,
-    revision: saved.revision,
-    flakeRetries: saved.flakeRetries,
-    flakeRetryEnabled: config.flakeRetryEnabled,
-    // Left out when off, so a worker from before ejecting still parses this.
-    ...(config.ejectEnabled
-      ? {
-          ejectEnabled: true,
-          ...(saved.infraRetries === undefined
-            ? {}
-            : { infraRetries: saved.infraRetries }),
-        }
-      : {}),
-    ...(saved.incidentId === undefined ? {} : { incidentId: saved.incidentId }),
+  const evidence =
+    kind === "reconcile" && trainOwnsMain(status.state)
+      ? await landingEvidence(sql, status)
+      : { members: status.members };
+  const saved = await persistTrain(
+    sql,
+    claimTrainSnapshot({ ...status, members: evidence.members }, kind),
+    {
+      actor: worker,
+      event: "claim-" + kind,
+      claimed: kind,
+      delaySeconds: trainLeaseSeconds,
+    },
+  );
+  // Only a worker that asks for the record keeps one, and only that worker
+  // accepts the extra field: both sides reject fields they do not know.
+  if (kind === "land" && recordsLanding) await openLanding(sql, saved);
+  return trainWork(
+    saved,
     kind,
-    baseSha: saved.baseSha,
-    branchName: saved.branchName,
-    trainSha: saved.trainSha,
-    members: saved.members,
-    landedAt: saved.landedAt,
-  });
+    config,
+    recordsLanding ? evidence.undispatched : undefined,
+  );
 }
 
 function trainOutcomeBackoff(outcome: MergeTrainOutcome): number {
