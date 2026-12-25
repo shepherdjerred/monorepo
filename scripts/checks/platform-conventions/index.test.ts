@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { checkPlatformConventions, formatConventionsReport } from "./index.ts";
+import { repoPath } from "./helpers.ts";
 import { ALL_GATES, evaluateAllowlist, type AllowlistEntry } from "./rules.ts";
 import { CAPABILITY_MATRIX } from "./matrix.ts";
 
@@ -43,6 +44,12 @@ describe("evaluateAllowlist (bidirectional shrinking allowlist)", () => {
     );
     expect(result.invalidEntries).toHaveLength(1);
   });
+});
+
+test("repoPath turns a Windows path into the allowlist's form", () => {
+  expect(repoPath(String.raw`packages\hub\src\index.ts`)).toBe(
+    "packages/hub/src/index.ts",
+  );
 });
 
 describe("checkPlatformConventions", () => {

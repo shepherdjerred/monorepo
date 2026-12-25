@@ -37,7 +37,7 @@ function sceneParts(title: string, source: ResolvedProfile["source"]) {
     /(?<=-[A-Za-z0-9]{1,64}) ?\[[\w.-]{1,32}\]$/u,
     "",
   );
-  if (title.length > 4096 || !/^[\w .+&'!-]+$/u.test(base)) return null;
+  if (title.length > 4096 || !/^[\w .+&'!:-]+$/u.test(base)) return null;
   // A name cut off after "WEB-DL" has no group; "DL" is not one.
   const group = /-(?!(?:DL|HD)$)(?<group>[a-z0-9]{1,64})$/iu.exec(base);
   if (group?.groups === undefined) return null;
@@ -46,6 +46,8 @@ function sceneParts(title: string, source: ResolvedProfile["source"]) {
       ? /[ ._](?:19|20)\d{2}[ ._]/u.exec(base)
       : /[ ._]S\d{1,2}(?:E\d{1,3}(?:E\d{1,3})?)?[ ._]/iu.exec(base);
   if (marker === null || marker.index === 0) return null;
+  // "Avengers: Endgame" is how a title is written; no other part has a colon.
+  if (base.includes(":", marker.index)) return null;
   const suffix = base.slice(marker.index + marker[0].length, group.index);
   const words = suffix
     .toLowerCase()

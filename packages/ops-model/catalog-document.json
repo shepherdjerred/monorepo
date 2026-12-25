@@ -2147,6 +2147,10 @@
           "producer": "acquisition"
         },
         {
+          "name": "image:busybox",
+          "producer": "acquisition"
+        },
+        {
           "name": "chart:tempo-companion",
           "producer": "first-party"
         }
@@ -4234,8 +4238,8 @@
       "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
-      "recipeRevisionId": "tempo/prod/4",
-      "configurationRevisionId": "tempo/prod/6"
+      "recipeRevisionId": "tempo/prod/5",
+      "configurationRevisionId": "tempo/prod/7"
     },
     {
       "id": "pyroscope/prod",

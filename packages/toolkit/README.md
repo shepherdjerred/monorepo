@@ -1382,6 +1382,15 @@ In a repository whose `package.json` has a `gates` script, `git-spice` submit
 commands run `bun run gates -- --ref <branch>` on each branch tip in scope
 before anything is pushed, and push nothing when it fails. Dry runs skip it.
 
+Submits on one machine run their gates one at a time; the others print that they
+are waiting. A crashed submit does not hold up the rest, and gates that outlive a
+killed submit are waited for, for up to 30 minutes. A direct `bun run gates` does
+not wait, and WSL does not share the lock with Windows.
+
+A branch that is not on top of its base is refused before the wait and again
+before the gates start. If the base moves while they run, git-spice still refuses
+the push: restack and submit again.
+
 ### Submit to Hub Merge
 
 Only submit PRs you are authorized to merge. A submission pins the open PR

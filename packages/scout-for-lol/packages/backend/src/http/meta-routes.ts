@@ -3,6 +3,7 @@ import {
   lookupChampionMatchups,
   lookupMatchup,
   lookupTiers,
+  metaRebuildingFailure,
   parseMetaSelection,
   type MetaErrorCode,
   type MetaFailure,
@@ -36,6 +37,7 @@ const STATUS_BY_CODE: Record<MetaErrorCode, number> = {
   slice_not_found: 404,
   matchup_not_found: 404,
   meta_unavailable: 503,
+  report_lake_rebuilding: 503,
 };
 
 export type MetaRateLimiter = {
@@ -154,7 +156,8 @@ function failureResponse(deps: MetaRouteDeps, failed: MetaFailure): Response {
     status: STATUS_BY_CODE[failed.code],
     code: failed.code,
     message: failed.message,
-    headers: failed.code === "meta_unavailable" ? { "Retry-After": "300" } : {},
+    headers:
+      STATUS_BY_CODE[failed.code] === 503 ? { "Retry-After": "300" } : {},
   });
 }
 
@@ -294,6 +297,21 @@ export async function handleMetaRoute(
     });
   }
 
+  try {
+    return await handleMetaRead(route, request, url, deps);
+  } catch (error) {
+    const rebuilding = metaRebuildingFailure(error);
+    if (rebuilding === undefined) throw error;
+    return failureResponse(deps, rebuilding);
+  }
+}
+
+async function handleMetaRead(
+  route: string,
+  request: Request,
+  url: URL,
+  deps: MetaRouteDeps,
+): Promise<Response> {
   if (route === "manifest") {
     const manifest = await deps.reader.manifest();
     if (manifest === undefined) {

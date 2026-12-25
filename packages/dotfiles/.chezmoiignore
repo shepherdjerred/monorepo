@@ -34,6 +34,7 @@ coverage
 package.json
 ci-tests.json
 tsconfig.json
+turbo.json
 oxlint.config.ts
 architecture.config.ts
 README.md

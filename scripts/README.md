@@ -1,7 +1,7 @@
 # Repository scripts
 
 This workspace owns repository verification and CI/release automation. Run its
-checks through `bunx turbo run typecheck test lint --filter=@shepherdjerred/root-scripts`
+checks through `bunx turbo run typecheck lint --filter=@shepherdjerred/root-scripts`
 from the repository root. The export map in `package.json` defines the helpers
 that other workspaces can import.
 

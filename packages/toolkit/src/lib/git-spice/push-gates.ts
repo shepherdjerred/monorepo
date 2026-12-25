@@ -3,24 +3,138 @@
  * push. A repository without a `gates` script has none.
  */
 
+import { Database, SQLiteError } from "bun:sqlite";
+import { mkdir, rm } from "node:fs/promises";
+import { homedir } from "node:os";
 import path from "node:path";
 import { z } from "zod";
+import { isProcessAliveByKillZero } from "#lib/tend/process-probe.ts";
 import type { createBaseIo } from "./merge.ts";
+import { readSpiceBranches } from "./spice-state.ts";
 
-export type GatesRunner = (root: string, branch: string) => Promise<number>;
+/**
+ * Runs the gates on one branch and returns their exit code, or null when
+ * `current`, asked just before they start, says the push would be refused.
+ */
+export type GatesRunner = (
+  root: string,
+  branch: string,
+  current: () => Promise<boolean>,
+) => Promise<number | null>;
+
+/** The parts of a parsed submit that decide what git-spice will refuse. */
+type Submit = {
+  readonly repoCwd: string;
+  readonly updateOnly: boolean;
+  readonly fullArgs: readonly string[];
+};
 
 const ManifestSchema = z.looseObject({
   scripts: z.record(z.string(), z.string()).optional(),
 });
 
-const runRepositoryGates: GatesRunner = async (root, branch) =>
-  Bun.spawn(["bun", "run", "gates", "--", "--ref", branch], {
-    cwd: root,
-    stdin: "ignore",
-    stdout: "inherit",
-    stderr: "inherit",
-    windowsHide: true,
-  }).exited;
+/** After this long a recorded pid is taken to belong to some other process. */
+const LEFTOVER_LIMIT_MS = 30 * 60_000;
+
+const RunningSchema = z.object({
+  pid: z.number().int(),
+  startedAt: z.number(),
+});
+
+/** Whether gates whose submit was killed are still running. */
+async function leftoverRuns(record: string): Promise<boolean> {
+  const file = Bun.file(record);
+  if (!(await file.exists())) return false;
+  let json: unknown;
+  try {
+    json = await file.json();
+  } catch {
+    return false; // The submit was killed while writing it.
+  }
+  const running = RunningSchema.safeParse(json);
+  return (
+    running.success &&
+    Date.now() - running.data.startedAt < LEFTOVER_LIMIT_MS &&
+    isProcessAliveByKillZero(running.data.pid)
+  );
+}
+
+function tryLock(lock: Database): boolean {
+  try {
+    lock.run("BEGIN EXCLUSIVE");
+    return true;
+  } catch (error) {
+    if (error instanceof SQLiteError && error.code === "SQLITE_BUSY") {
+      return false;
+    }
+    throw error;
+  }
+}
+
+/**
+ * Runs `start` while no other submit on this machine runs its gates. The lock
+ * is an open SQLite transaction, which the operating system ends if this
+ * process dies. The gates can outlive a killed submit, so their pid is kept
+ * beside it and the next submit waits for that process too. `start` runs once
+ * the wait is over, and returns null to run nothing.
+ */
+export async function runGatesAlone(
+  directory: string,
+  start: () => Promise<{
+    readonly pid: number;
+    readonly exited: Promise<number>;
+  } | null>,
+  log: (line: string) => void,
+  pollMs = 1000,
+): Promise<number | null> {
+  await mkdir(directory, { recursive: true });
+  const record = path.join(directory, "running.json");
+  const lock = new Database(path.join(directory, "lock.sqlite"));
+  try {
+    lock.run("PRAGMA busy_timeout = 0");
+    let locked = tryLock(lock);
+    if (!locked || (await leftoverRuns(record))) {
+      log("toolkit: waiting for another submit's gates on this machine");
+    }
+    while (!locked || (await leftoverRuns(record))) {
+      await Bun.sleep(pollMs);
+      locked ||= tryLock(lock);
+    }
+    const gates = await start();
+    if (gates === null) return null;
+    await Bun.write(
+      record,
+      JSON.stringify({ pid: gates.pid, startedAt: Date.now() }),
+    );
+    const code = await gates.exited;
+    await rm(record, { force: true });
+    return code;
+  } finally {
+    lock.close();
+  }
+}
+
+const runRepositoryGates: GatesRunner = async (root, branch, current) =>
+  runGatesAlone(
+    path.join(
+      Bun.env["XDG_CACHE_HOME"] ?? path.join(homedir(), ".cache"),
+      "toolkit",
+      "push-gates",
+    ),
+    async () =>
+      (await current())
+        ? Bun.spawn(["bun", "run", "gates", "--", "--ref", branch], {
+            cwd: root,
+            stdin: "ignore",
+            stdout: "inherit",
+            stderr: "inherit",
+            windowsHide: true,
+          })
+        : null,
+    (line) => {
+      console.error(line);
+    },
+  );
 
 async function isAncestor(
   io: ReturnType<typeof createBaseIo>,
@@ -56,13 +170,43 @@ async function tips(
   return targets.filter((_, index) => contained[index] === false);
 }
 
+/**
+ * Reports the first target that is not on top of its base. git-spice refuses to
+ * push it, but only after the gates, so this asks the same question first.
+ */
+async function checkBases(
+  io: ReturnType<typeof createBaseIo>,
+  submit: Submit,
+  targets: readonly string[],
+): Promise<boolean> {
+  if (submit.fullArgs.includes("--force")) return true;
+  const branches = await readSpiceBranches(submit.repoCwd, io.env);
+  for (const branch of targets) {
+    const { baseName, prNumber } = branches.get(branch) ?? {};
+    if (baseName === undefined) continue;
+    // git-spice skips these instead of pushing them.
+    if (prNumber === undefined && submit.updateOnly) continue;
+    const refs = [`refs/heads/${baseName}`, `refs/heads/${branch}`];
+    const args = ["merge-base", "--is-ancestor", ...refs];
+    const { exitCode } = await io.runGit(args, submit.repoCwd);
+    // 1 means "not an ancestor". Any other failure is git-spice's to judge.
+    if (exitCode !== 1) continue;
+    io.writeStderr(
+      `ERROR toolkit: ${branch} needs to be restacked onto ${baseName}; no gates were run and nothing was pushed. Run: toolkit git-spice branch restack --branch=${branch}`,
+    );
+    return false;
+  }
+  return true;
+}
+
 /** 0 when the push may go ahead. */
 export async function runPushGates(
   io: ReturnType<typeof createBaseIo>,
-  cwd: string,
+  submit: Submit,
   targets: readonly string[],
   run: GatesRunner = runRepositoryGates,
 ): Promise<number> {
+  const cwd = submit.repoCwd;
   const top = await io.runGit(["rev-parse", "--show-toplevel"], cwd);
   if (top.exitCode !== 0) return 0;
   const root = top.stdout.trim();
@@ -70,8 +214,11 @@ export async function runPushGates(
   if (!(await manifest.exists())) return 0;
   const { scripts } = ManifestSchema.parse(await manifest.json());
   if (scripts?.["gates"] === undefined) return 0;
+  const current = async () => checkBases(io, submit, targets);
+  if (!(await current())) return 1;
   for (const branch of await tips(io, cwd, targets)) {
-    const code = await run(root, branch);
+    const code = await run(root, branch, current);
+    if (code === null) return 1;
     if (code !== 0) {
       io.writeStderr(
         `ERROR toolkit: gates failed on ${branch}; nothing was pushed. Fix the failures above, commit, and submit again.`,

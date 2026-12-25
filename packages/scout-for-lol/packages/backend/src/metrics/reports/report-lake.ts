@@ -46,6 +46,13 @@ export const reportLakeLastPublishTimestamp = new Gauge({
   registers: [registry],
 });
 
+/** Read from disk at scrape time, so a restart never reports a stale value. */
+export const reportLakePublished = new Gauge({
+  name: "report_lake_published",
+  help: "Whether the report lake has a readable published build (1) or not (0).",
+  registers: [registry],
+});
+
 /**
  * Retained crawl days by whether the published build holds every committed
  * segment of the day, set by each rebuild and catch-up pass. A labelled gauge

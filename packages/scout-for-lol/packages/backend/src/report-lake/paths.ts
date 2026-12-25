@@ -31,8 +31,8 @@ import { crawlInboxDir } from "#src/report-lake/crawl/crawl-inbox.ts";
  * unlinked-but-open files remain readable.
  */
 
-const CURRENT_POINTER = "CURRENT";
-const BUILDS_DIR = "builds";
+export const CURRENT_POINTER = "CURRENT";
+export const BUILDS_DIR = "builds";
 export const MATCHES_STAGING_DIR = "matches-recent";
 export const MATCH_TEAMS_STAGING_DIR = "match-teams-recent";
 export const MATCH_TEAM_BANS_STAGING_DIR = "match-team-bans-recent";

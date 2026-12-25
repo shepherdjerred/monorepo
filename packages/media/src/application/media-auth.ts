@@ -12,12 +12,24 @@ import {
 } from "./plex-account-access.ts";
 import type {
   AuthStore,
+  MediaActor,
   PlexAuthentication,
   MediaAuthOptions,
 } from "./auth.ts";
 
+/** How long reads may rely on one answer from Plex about an account. */
+const ACCESS_CHECK_LIFETIME_MS = 60_000;
+
+type AccessCheck = {
+  credential: string;
+  outcome: Promise<MediaActor | null>;
+  /** Unset while Plex is still being asked. */
+  expiresAt?: number;
+};
+
 export class MediaAuth {
   private readonly now: () => Date;
+  private readonly accessChecks = new Map<string, AccessCheck>();
   constructor(
     private readonly store: AuthStore,
     private readonly plex: PlexAuthentication,
@@ -115,23 +127,41 @@ export class MediaAuth {
     return { actor, sessionToken, csrfToken, expiresAt };
   }
 
-  async authenticate(token: string | undefined) {
+  /**
+   * The session itself is read every time. Asking Plex about the account takes
+   * several calls, and a page asks for dozens of pictures at once, so a caller
+   * that only reads may share an answer. Changes always ask again.
+   */
+  async authenticate(
+    token: string | undefined,
+    options?: { shareAccessCheck: boolean },
+  ) {
     if (token === undefined || token.length === 0)
       throw new MediaError("unauthenticated", "Sign in with Plex", 401);
-    const session = await this.store.getSession(tokenHash(token), this.now());
-    if (!session)
+    const id = tokenHash(token);
+    const session = await this.store.getSession(id, this.now());
+    if (!session) {
+      this.accessChecks.delete(id);
       throw new MediaError(
         "session_expired",
         "Session expired; sign in again",
         401,
       );
-    const actor = await refreshPlexAccountAccess(session, {
-      store: this.store,
-      plex: this.plex,
-      cipher: this.cipher,
-    });
+    }
+    const shared =
+      options?.shareAccessCheck === true
+        ? this.accessChecks.get(id)
+        : undefined;
+    if (
+      shared?.expiresAt !== undefined &&
+      shared.expiresAt > this.now().getTime() &&
+      shared.credential === session.encryptedCredential
+    )
+      return { actor: session.actor, csrfHash: session.csrfHash };
+    const asking = shared?.expiresAt === undefined ? shared : undefined;
+    const actor = await (asking?.outcome ?? this.checkAccess(id, session));
     if (actor === null) {
-      await this.store.revokeSession(tokenHash(token));
+      await this.store.revokeSession(id);
       throw new MediaError(
         "server_access_revoked",
         "Access to the permitted Plex libraries was revoked",
@@ -139,6 +169,37 @@ export class MediaAuth {
       );
     }
     return { actor, csrfHash: session.csrfHash };
+  }
+
+  private async checkAccess(
+    id: string,
+    session: { actor: MediaActor; encryptedCredential: string },
+  ): Promise<MediaActor | null> {
+    const now = this.now().getTime();
+    for (const [key, check] of this.accessChecks)
+      if (check.expiresAt !== undefined && check.expiresAt <= now)
+        this.accessChecks.delete(key);
+    const check: AccessCheck = {
+      credential: session.encryptedCredential,
+      outcome: refreshPlexAccountAccess(session, {
+        store: this.store,
+        plex: this.plex,
+        cipher: this.cipher,
+      }),
+    };
+    this.accessChecks.set(id, check);
+    let allowed = false;
+    try {
+      const actor = await check.outcome;
+      allowed = actor !== null;
+      return actor;
+    } finally {
+      // A refusal or a failure is never remembered, and outlives no newer check.
+      if (allowed)
+        check.expiresAt = this.now().getTime() + ACCESS_CHECK_LIFETIME_MS;
+      else if (this.accessChecks.get(id) === check)
+        this.accessChecks.delete(id);
+    }
   }
 
   verifyCsrf(token: string | undefined, expectedHash: string): void {
@@ -155,6 +216,7 @@ export class MediaAuth {
   }
 
   async logout(token: string): Promise<void> {
+    this.accessChecks.delete(tokenHash(token));
     await this.store.revokeSession(tokenHash(token));
   }
 }

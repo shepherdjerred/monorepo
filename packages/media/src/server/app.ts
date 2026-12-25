@@ -117,6 +117,10 @@ export type MediaAppDependencies = {
   afterWrite?: () => Promise<void>;
 };
 
+const READS = new Set(["GET", "HEAD", "OPTIONS"]);
+/** A page opens with this read, and drops what it cached when access changed. */
+const ME = "/api/v1/me";
+
 function registerOptionalReadRoutes(
   app: Hono<{ Variables: { actor: MediaActor; requestId: string } }>,
   dependencies: MediaAppDependencies,
@@ -168,10 +172,7 @@ export function createMediaApp(dependencies: MediaAppDependencies) {
   registerPlexEventRoutes(app, dependencies.plexEvents, dependencies.onError);
 
   app.use("/api/*", async (c, next) => {
-    if (
-      !["GET", "HEAD", "OPTIONS"].includes(c.req.method) &&
-      c.req.header("Origin") !== origin
-    )
+    if (!READS.has(c.req.method) && c.req.header("Origin") !== origin)
       throw new MediaError(
         "origin_rejected",
         "Request origin is not allowed",
@@ -221,16 +222,17 @@ export function createMediaApp(dependencies: MediaAppDependencies) {
   app.use("/api/*", async (c, next) => {
     const session = await dependencies.auth.authenticate(
       readCookie(c.req.raw, sessionName),
+      { shareAccessCheck: READS.has(c.req.method) && c.req.path !== ME },
     );
     c.set("actor", session.actor);
-    if (!["GET", "HEAD", "OPTIONS"].includes(c.req.method))
+    if (!READS.has(c.req.method))
       dependencies.auth.verifyCsrf(
         c.req.header("X-CSRF-Token"),
         session.csrfHash,
       );
     await next();
   });
-  app.get("/api/v1/me", (c) => c.json(c.get("actor")));
+  app.get(ME, (c) => c.json(c.get("actor")));
   registerOptionalReadRoutes(app, dependencies);
   registerCapacityRoutes(app, dependencies.capacityAdmin);
   app.post("/api/v1/auth/logout", async (c) => {

@@ -70,7 +70,8 @@ A profile is a Chrome user-data directory. The `temporal` scope may use only
 `storm-promotion-*` and `storm-public-<uuid>`. The second kind is anonymous:
 creation refuses an existing name, starting never brings a deleted one back, and
 `DELETE /v1/profiles/:name` removes it once stopped. No scope can delete any
-other profile.
+other profile. Anonymous profiles use HTTP/1.1, because Reddit answers a
+logged-out HTTP/2 visit from this browser with a CAPTCHA.
 
 When told to stop, the service closes every browser, which saves recent cookies
 and unlocks the profiles. If it was killed instead, the next pod removes the
