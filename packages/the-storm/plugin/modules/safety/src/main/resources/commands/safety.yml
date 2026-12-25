@@ -7,3 +7,5 @@ commands:
     usage:
       - syntax: "/safety search <player> [text]"
         does: "Search a player's archived evidence."
+      - syntax: "/safety search <player> before:<date> [text]"
+        does: "Search one player's evidence from before a UTC date, such as before:2026-11-25."

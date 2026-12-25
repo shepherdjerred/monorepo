@@ -20,6 +20,7 @@ toolkit mc evidence show <submission-uuid> --target live
 
 Search and show print private JSON. Use a private terminal and keep results out of public issues and screenshots.
 `/safety search <player> [words]` returns results only to authorized in-game staff; console output contains no private rows.
+It shows the 20 newest matches. To reach older ones, add a date: `/safety search <player> before:2026-11-25 [words]` searches one player, by full name or ID, before midnight UTC on that day. The reply offers the command for the next older page.
 
 The command contract lives in the [toolkit reference source](https://github.com/shepherdjerred/monorepo/blob/main/packages/toolkit/README.md).
 

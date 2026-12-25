@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import com.shepherdjerred.thestorm.core.safety.ContentSubmission;
 import com.shepherdjerred.thestorm.safety.app.EvidenceQuery;
+import com.shepherdjerred.thestorm.safety.domain.EvidenceBefore;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
@@ -216,6 +217,80 @@ final class EvidenceQueriesTest {
       assertThat(store.recover(NOW).join()).isZero();
       var page = queries(database).query(request("search", 0, NOW.toString()), "operator").join();
       assertThat(page).contains("private body 1", "private body 2", "interrupted", "delivered");
+    }
+  }
+
+  private static ContentSubmission by(UUID player, int index) {
+    return new ContentSubmission(
+        new UUID(3, index), player, "Alice", "chat", "global", "line " + index, "", "");
+  }
+
+  private static java.util.List<String> lines(String rows) {
+    return java.util.regex.Pattern.compile("line \\d+")
+        .matcher(rows)
+        .results()
+        .map(java.util.regex.MatchResult::group)
+        .toList();
+  }
+
+  @Test
+  void datedPagesNeitherSkipNorRepeatRecordsThatShareATime() {
+    try (var database = open(directory.resolve("evidence.db"))) {
+      var store = new JooqEvidenceStore(database);
+      var other = new UUID(9, 9);
+      var expected = new java.util.ArrayList<String>();
+      // Five records at one time, across page edges, with older and newer ones around them.
+      for (var index = 1; index <= 9; index++) {
+        var at = index <= 2 ? NOW.minusSeconds(60) : index <= 7 ? NOW : NOW.plusSeconds(60);
+        store.attempt(by(PLAYER, index), at).join();
+        store.attempt(by(other, index + 100), at).join();
+        expected.addFirst("line " + index);
+      }
+      for (var limit = 1; limit <= 9; limit++) {
+        var seen = new java.util.ArrayList<String>();
+        var next = java.util.Optional.of(new EvidenceBefore(NOW.plusSeconds(61), 0));
+        while (next.isPresent()) {
+          var page = store.searchBefore(PLAYER, next.orElseThrow(), "", limit).join();
+          assertThat(lines(page.rows())).hasSizeBetween(1, limit);
+          seen.addAll(lines(page.rows()));
+          next = page.older();
+        }
+        assertThat(seen).as("pages of %d", limit).isEqualTo(expected);
+      }
+    }
+  }
+
+  @Test
+  void aDatedSearchExcludesItsOwnTimeAndFiltersByText() {
+    try (var database = open(directory.resolve("evidence.db"))) {
+      var store = new JooqEvidenceStore(database);
+      store.attempt(by(PLAYER, 1), NOW.minusNanos(1)).join();
+      store.attempt(by(PLAYER, 2), NOW).join();
+      var before = new EvidenceBefore(NOW, 0);
+      var page = store.searchBefore(PLAYER, before, "LINE", 20).join();
+      assertThat(lines(page.rows())).containsExactly("line 1");
+      assertThat(page.older()).isEmpty();
+      assertThat(lines(store.searchBefore(PLAYER, before, "missing", 20).join().rows())).isEmpty();
+    }
+  }
+
+  @Test
+  void aDatedSearchUsesThePlayersIndexAndTheSameColumns() {
+    try (var database = open(directory.resolve("evidence.db"))) {
+      var store = new JooqEvidenceStore(database);
+      store.attempt(by(PLAYER, 1), NOW).join();
+      var dated =
+          store.searchBefore(PLAYER, new EvidenceBefore(NOW.plusSeconds(1), 0), "", 20).join();
+      assertThat(JSON.readTree(dated.rows()).required("records"))
+          .isEqualTo(JSON.readTree(store.search("Alice", "", 20).join()).required("records"));
+      var plan =
+          database
+              .read(dsl ->
+                  dsl.fetch(
+                          "EXPLAIN QUERY PLAN SELECT id, rowid FROM safety_submission WHERE player = 'p' AND created_at <= 't' AND (created_at < 't' OR rowid < 5) ORDER BY created_at DESC, rowid DESC LIMIT 21")
+                      .getValues("detail", String.class))
+              .join();
+      assertThat(plan).singleElement().asString().contains("USING INDEX safety_player_time");
     }
   }
 }

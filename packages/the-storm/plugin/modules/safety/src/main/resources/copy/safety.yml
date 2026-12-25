@@ -26,5 +26,10 @@ reason:
 
 admin:
   evidence:
+    invalid_date: "{value} isn't a valid date. Use before:2026-11-25 or before:2026-11-25T14:30:00Z. Dates are UTC."
+    unknown_player: "No player named {name}. With before:, give a player's full name or ID."
+    before_page: "Records from before {time}. All dates are UTC."
+    before_older: "Click for older records, or run: {command}"
+    before_end: "There are no older matching records."
     query_failed: "Evidence query failed. Reference {id}"
     console_limited: "Private evidence is available through toolkit mc evidence; console output is intentionally limited. Reference {id}"

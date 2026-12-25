@@ -6,10 +6,13 @@ import static org.jooq.impl.DSL.table;
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import com.shepherdjerred.thestorm.core.safety.ContentSubmission;
 import com.shepherdjerred.thestorm.safety.app.EvidenceStore;
+import com.shepherdjerred.thestorm.safety.domain.EvidenceBefore;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import org.jooq.Field;
 
 /** All values are bound parameters; evidence stays in the backed-up game volume. */
 public final class JooqEvidenceStore implements EvidenceStore {
@@ -196,6 +199,47 @@ public final class JooqEvidenceStore implements EvidenceStore {
             .limit(limit)
             .fetch()
             .formatJSON());
+  }
+
+  /** Walks the player's {@code safety_player_time} index, so it never reads other players' rows. */
+  @Override
+  public CompletableFuture<Page> searchBefore(
+      UUID player, EvidenceBefore before, String text, int limit) {
+    var time = field("created_at", String.class);
+    var row = field("rowid", Long.class);
+    var start = stamp(before.time());
+    var columns =
+        new Field<?>[] {
+          field("id"),
+          field("player"),
+          field("name"),
+          field("surface"),
+          field("audience"),
+          field("object_ref"),
+          field("original_text"),
+          field("components"),
+          time
+        };
+    return database.read(dsl -> {
+      var found =
+          dsl.select(columns)
+              .select(row)
+              .from(table("safety_submission"))
+              .where(field("player", String.class).eq(player.toString()))
+              .and(time.le(start))
+              .and(time.lt(start).or(row.lt(before.row())))
+              .and(field("original_text", String.class).containsIgnoreCase(text))
+              .orderBy(time.desc(), row.desc())
+              .limit(limit + 1)
+              .fetch();
+      var older = Optional.<EvidenceBefore>empty();
+      if (found.size() > limit) {
+        found.removeLast();
+        var last = found.getLast();
+        older = Optional.of(new EvidenceBefore(Instant.parse(last.get(time)), last.get(row)));
+      }
+      return new Page(found.into(columns).formatJSON(), older);
+    });
   }
 
   @Override
