@@ -20,7 +20,7 @@ function isBunManifestTarget(target: RenovateTarget): boolean {
 }
 
 // npm SHA-512 SRI encodes exactly 64 bytes using canonical, padded Base64.
-const NPM_SHA512 = /^sha512-[A-Za-z0-9+/]{85}[AQgw]==$/u;
+export const NPM_SHA512 = /^sha512-[A-Za-z0-9+/]{85}[AQgw]==$/u;
 
 export function rankedNpmIntegrity(target: RenovateTarget): string | undefined {
   return isBunManifestTarget(target) &&

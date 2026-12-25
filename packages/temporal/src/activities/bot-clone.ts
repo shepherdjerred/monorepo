@@ -361,8 +361,8 @@ export async function withTemporaryMonorepoClone<T>(
 
 /**
  * Best-effort startup sweep of orphaned bot-clone directories left behind in
- * `/tmp` when a worker container restarts inside the same pod (Kubernetes
- * `emptyDir` survives container restarts/OOMKills). It deletes without asking
+ * `/tmp` when a worker container restarts inside the same pod (its
+ * volume survives container restarts/OOMKills). It deletes without asking
  * who uses a directory. That is safe because a pod runs one worker process with
  * a `/tmp` of its own, and the sweep ends before that worker takes a job.
  */

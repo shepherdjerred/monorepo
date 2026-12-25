@@ -2,7 +2,7 @@ import {
   scoutSeasonRefreshDurationSeconds,
   scoutSeasonRefreshRunsTotal,
 } from "#observability/metrics.ts";
-import { createGitHubAppInstallationToken } from "#lib/github-app-token.ts";
+import { createPullRequestToken } from "#lib/github-app-token.ts";
 import { refusalFailure } from "#activities/remediation/checkout-changes.ts";
 import { createRemediationActivitySignal } from "#activities/remediation/codex-pr-remediation-publish.ts";
 import {
@@ -282,8 +282,7 @@ function partialResult(args: {
 
 async function appToken(signal: AbortSignal): Promise<{ ghToken: string }> {
   signal.throwIfAborted();
-  const { token } = await createGitHubAppInstallationToken();
-  return { ghToken: token };
+  return { ghToken: await createPullRequestToken() };
 }
 
 const DEFAULT_DEPENDENCIES: SeasonRefreshDependencies = {

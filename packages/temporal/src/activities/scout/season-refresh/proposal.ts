@@ -156,9 +156,13 @@ function textOf(path: string, content: Uint8Array | undefined): string {
   if (content === undefined || content.length === 0) {
     throw new RemediationRefusedError(path, "it was emptied or removed");
   }
-  return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(
-    content,
-  );
+  try {
+    return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(
+      content,
+    );
+  } catch {
+    throw new RemediationRefusedError(path, "it is not valid UTF-8");
+  }
 }
 
 export type SeasonProposal = {
@@ -187,6 +191,8 @@ async function checkEdits(
     return changes;
   };
   const proposed = await collect(agentRepoDir);
+  // Before the formatter, which would fail on the same file as a retryable error.
+  for (const { path, content } of proposed) textOf(path, content);
   await applyRemediationChanges(repoDir, proposed);
   await formatRemediationFiles({
     repoDir,

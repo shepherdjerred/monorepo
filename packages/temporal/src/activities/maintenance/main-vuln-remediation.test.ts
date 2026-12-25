@@ -38,7 +38,7 @@ const locked = (spec: string, registry = ""): unknown[] => [
   spec,
   registry,
   {},
-  "sha512-dGVzdA==",
+  `sha512-${"A".repeat(86)}==`,
 ];
 const LEFT_PAD_LOCK = lock({ "left-pad": locked("left-pad@1.3.0") });
 const LEFT_PAD_FIXED_LOCK = lock({ "left-pad": locked("left-pad@1.3.1") });
@@ -340,6 +340,10 @@ describe("proposed dependency changes", () => {
       { "left-pad": locked("left-pad@1.3.1", "https://example.com/") },
     ],
     ["no hash", { "left-pad": ["left-pad@1.3.1", "", {}] }],
+    [
+      "a short hash",
+      { "left-pad": ["left-pad@1.3.1", "", {}, "sha512-dGVzdA=="] },
+    ],
     [
       "a new entry with another name",
       { "left-pad": locked("left-pad@1.3.1"), turbo: locked("other@1.0.0") },
