@@ -12,7 +12,7 @@ import {
   MONARCH_AUTH_EXPIRED_ERROR_TYPE,
   buildMonarchExportFailureReport,
   buildMonarchExportReport,
-} from "./monarch-export-report.ts";
+} from "#shared/reports/monarch-export-report.ts";
 import type { MonarchExportObjectStore } from "./store.ts";
 
 const SAMPLE_SESSION: MonarchSession = {
@@ -123,9 +123,13 @@ describe("runMonarchExport", () => {
 
     const failureReport = buildMonarchExportFailureReport(
       "2026-12-22T13:00:00.000Z",
+      "2026-12-22T13:05:00.000Z",
       caught,
     );
     expect(failureReport.verdict).toBe("attention");
+    expect(failureReport.evidence[0]?.observedAt).toBe(
+      "2026-12-22T13:05:00.000Z",
+    );
     expect(failureReport.actions[0]).toContain("login:sync");
   });
 });

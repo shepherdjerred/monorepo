@@ -4,7 +4,7 @@ import {
   buildMonarchExportFailureReport,
   buildMonarchExportReport,
   type MonarchExportResult,
-} from "#activities/monarch/monarch-export-report.ts";
+} from "#shared/reports/monarch-export-report.ts";
 import type { ReportDeliveryActivities } from "#activities/reports/report-delivery.ts";
 import {
   REPORT_DELIVERY_ACTIVITY_RETRY,
@@ -43,7 +43,11 @@ export async function runMonarchExportWorkflow(
   } catch (error: unknown) {
     rethrowReportDeliveryFailure(error);
     await deliverActivityReport(
-      buildMonarchExportFailureReport(startedAt, error),
+      buildMonarchExportFailureReport(
+        startedAt,
+        new Date().toISOString(),
+        error,
+      ),
     );
     throw error;
   }

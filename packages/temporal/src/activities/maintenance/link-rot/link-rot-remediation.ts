@@ -19,12 +19,11 @@ import {
   type GitCommandRunner,
 } from "#activities/scout/scout-season-refresh-git.ts";
 import type { ReportRemediationV1 } from "@shepherdjerred/ops-model/reports/report-envelope.ts";
-import {
-  parseLycheeReport,
-  type DeadLink,
-  type LinkRotScanResult,
-  type ParsedLycheeReport,
-} from "./link-rot-scan.ts";
+import { parseLycheeReport, type ParsedLycheeReport } from "./link-rot-scan.ts";
+import type {
+  DeadLink,
+  LinkRotScanResult,
+} from "#shared/reports/link-rot-scan-report.ts";
 
 const LYCHEEIGNORE_PATH = ".lycheeignore";
 const LYCHEE_FINDINGS_EXIT_CODE = 2;

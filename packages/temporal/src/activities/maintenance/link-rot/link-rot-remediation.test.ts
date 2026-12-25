@@ -12,7 +12,7 @@ import {
   remediateLinkRot,
   verifyLinkRotRemediation,
 } from "./link-rot-remediation.ts";
-import type { DeadLink } from "./link-rot-scan.ts";
+import type { DeadLink } from "#shared/reports/link-rot-scan-report.ts";
 
 const DEAD_LINKS: DeadLink[] = [
   {

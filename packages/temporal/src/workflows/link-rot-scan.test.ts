@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type {
   DeadLink,
   LinkRotScanResult,
-} from "#activities/maintenance/link-rot/link-rot-scan.ts";
+} from "#shared/reports/link-rot-scan-report.ts";
 import type { ReportRemediationV1 } from "@shepherdjerred/ops-model/reports/report-envelope.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 import { runLinkRotScanWorkflow } from "./link-rot-scan.ts";

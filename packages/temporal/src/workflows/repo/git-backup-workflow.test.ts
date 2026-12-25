@@ -2,11 +2,9 @@ import { describe, expect, test } from "vitest";
 import { TestWorkflowEnvironment } from "@temporalio/testing";
 import { Worker } from "@temporalio/worker";
 import type { GitBackupActivities } from "#activities/repo/git-backup.ts";
-import type { GitBackupResult } from "#activities/repo/git-backup-report.ts";
-import type {
-  ActivityReportInput,
-  ReportDeliveryActivities,
-} from "#activities/reports/report-delivery.ts";
+import type { GitBackupResult } from "#shared/reports/git-backup-report.ts";
+import type { ReportDeliveryActivities } from "#activities/reports/report-delivery.ts";
+import type { ActivityReportInput } from "#shared/reports/report.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 import { runGitBackupWorkflow } from "./git-backup-workflow.ts";
 import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";

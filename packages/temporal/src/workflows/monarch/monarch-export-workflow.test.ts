@@ -6,11 +6,9 @@ import type { MonarchActivities } from "#activities/monarch/monarch-export.ts";
 import {
   MONARCH_AUTH_EXPIRED_ERROR_TYPE,
   type MonarchExportResult,
-} from "#activities/monarch/monarch-export-report.ts";
-import type {
-  ActivityReportInput,
-  ReportDeliveryActivities,
-} from "#activities/reports/report-delivery.ts";
+} from "#shared/reports/monarch-export-report.ts";
+import type { ReportDeliveryActivities } from "#activities/reports/report-delivery.ts";
+import type { ActivityReportInput } from "#shared/reports/report.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 import { runMonarchExportWorkflow } from "./monarch-export-workflow.ts";

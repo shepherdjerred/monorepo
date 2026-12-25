@@ -3,10 +3,7 @@ import {
   REPORT_DELIVERY_ACTIVITY_START_TO_CLOSE_MS,
 } from "#shared/reports/report-delivery-policy.ts";
 import { patched, proxyActivities } from "@temporalio/workflow";
-import type {
-  MainVulnScanActivities,
-  MainVulnScanResult,
-} from "#activities/maintenance/main-vuln-scan.ts";
+import type { MainVulnScanActivities } from "#activities/maintenance/main-vuln-scan.ts";
 import type { MainVulnRemediationActivities } from "#activities/maintenance/main-vuln-remediation.ts";
 import type { MainVulnScanAlertActivities } from "#activities/maintenance/main-vuln-scan-alerts.ts";
 import type { ReportDeliveryActivities } from "#activities/reports/report-delivery.ts";
@@ -14,7 +11,8 @@ import {
   buildMainVulnScanFailureReport,
   buildMainVulnScanReport,
   countCriticalVulnerabilities,
-} from "#activities/maintenance/main-vuln-scan-report.ts";
+  type MainVulnScanResult,
+} from "#shared/reports/main-vuln-scan-report.ts";
 import type { ReportRemediationV1 } from "@shepherdjerred/ops-model/reports/report-envelope.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 
@@ -84,7 +82,11 @@ export async function runMainVulnScanWorkflow(): Promise<void> {
     result = await scanMainForVulnerabilities();
   } catch (error) {
     await deliveryActivities.deliverActivityReport(
-      buildMainVulnScanFailureReport(startedAt, error),
+      buildMainVulnScanFailureReport(
+        startedAt,
+        new Date().toISOString(),
+        error,
+      ),
     );
     throw error;
   }

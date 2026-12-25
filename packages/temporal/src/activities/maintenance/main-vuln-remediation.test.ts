@@ -8,7 +8,7 @@ import {
   remediateMainVulnerabilities,
   verifyMainVulnRemediation,
 } from "./main-vuln-remediation.ts";
-import type { GroupedVulnerability } from "./main-vuln-scan-report.ts";
+import type { GroupedVulnerability } from "#shared/reports/main-vuln-scan-report.ts";
 
 const FIXABLE_ADVISORY: GroupedVulnerability = {
   vulnerabilityId: "CVE-2026-1234",

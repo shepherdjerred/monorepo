@@ -7,14 +7,14 @@ import type { ScoutQueueWindowsResult } from "#activities/scout/scout-queue-wind
 import { queueWarningFinding } from "#activities/scout/scout-queue-windows-report.ts";
 import { notificationCondition } from "#activities/reports/report-notification-policy.ts";
 import type { ScoutSeasonRefreshResult } from "#activities/scout/scout-season-refresh.ts";
-import { buildHomelabAuditReport } from "#activities/homelab/homelab-audit-report.ts";
-import { buildLinkRotReport } from "#activities/maintenance/link-rot/link-rot-scan-report.ts";
-import { buildMainVulnScanReport } from "#activities/maintenance/main-vuln-scan-report.ts";
-import { buildGitBackupReport } from "#activities/repo/git-backup-report.ts";
-import type { ActivityReportInput } from "#activities/reports/report-delivery.ts";
+import { buildHomelabAuditReport } from "#shared/reports/homelab-audit-report.ts";
+import { buildLinkRotReport } from "#shared/reports/link-rot-scan-report.ts";
+import { buildMainVulnScanReport } from "#shared/reports/main-vuln-scan-report.ts";
+import { buildGitBackupReport } from "#shared/reports/git-backup-report.ts";
 import {
   ReportEnvelopeV1Schema,
   type ReportEnvelopeV1,
+  type ActivityReportInput,
 } from "#shared/reports/report.ts";
 import { dataDragonReport } from "./scout/data-dragon.ts";
 import { scoutQueueWindowsReport } from "./scout/scout-queue-windows.ts";

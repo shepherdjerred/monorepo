@@ -1,4 +1,4 @@
-import type { ActivityReportInput } from "#activities/reports/report-delivery.ts";
+import type { ActivityReportInput } from "#shared/reports/report.ts";
 
 export const GIT_BACKUP_CONFIG = {
   user: "shepherdjerred",
@@ -214,10 +214,10 @@ export function buildGitBackupReport(
 
 export function buildGitBackupFailureReport(
   startedAt: string,
+  observedAt: string,
   error: unknown,
 ): ActivityReportInput {
   const message = error instanceof Error ? error.message : String(error);
-  const observedAt = new Date().toISOString();
   return {
     reportType: "git-backup",
     title: "Daily Git repository backup",

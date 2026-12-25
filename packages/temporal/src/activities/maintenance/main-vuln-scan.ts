@@ -8,6 +8,10 @@ import {
   mainRepositoryScanCommand,
   withMainRepositoryScan,
 } from "./main-repository-scan.ts";
+import type {
+  MainVulnScanResult,
+  MainVulnScanVulnerability,
+} from "#shared/reports/main-vuln-scan-report.ts";
 /**
  * The warm Trivy database PVC mounted into the maintenance worker — kept fresh
  * every six hours by `ci-trivy-db-refresh`, which is why the scan runs
@@ -56,27 +60,6 @@ const TrivyReportSchema = z.object({
   SchemaVersion: z.literal(TRIVY_SCHEMA_VERSION),
   Results: z.array(TrivyResultSchema).optional(),
 });
-
-export type MainVulnScanVulnerability = {
-  vulnerabilityId: string;
-  pkgName: string;
-  installedVersion: string;
-  fixedVersion?: string;
-  severity: "HIGH" | "CRITICAL";
-  target: string;
-  title?: string;
-  primaryUrl?: string;
-};
-
-export type MainVulnScanResult = {
-  observedAt: string;
-  repoSha: string;
-  command: string;
-  exitCode: number;
-  vulnerabilities: MainVulnScanVulnerability[];
-  /** Bounded evidence excerpt (vulnerability ids per target). */
-  excerpt: string;
-};
 
 /** Pure: Trivy JSON text → typed HIGH/CRITICAL vulnerability list. */
 export function parseTrivyReport(json: string): MainVulnScanVulnerability[] {

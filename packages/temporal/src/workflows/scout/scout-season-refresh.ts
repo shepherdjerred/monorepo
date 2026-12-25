@@ -9,10 +9,8 @@ import type {
   ScoutSeasonRefreshInput,
   ScoutSeasonRefreshResult,
 } from "#activities/scout/scout-season-refresh.ts";
-import type {
-  ActivityReportInput,
-  ReportDeliveryActivities,
-} from "#activities/reports/report-delivery.ts";
+import type { ReportDeliveryActivities } from "#activities/reports/report-delivery.ts";
+import type { ActivityReportInput } from "#shared/reports/report.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 import { reportActivityTaskQueue } from "./report-activity-queue.ts";
 

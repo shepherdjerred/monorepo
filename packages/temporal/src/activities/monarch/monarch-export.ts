@@ -27,7 +27,7 @@ import {
 import {
   MONARCH_AUTH_EXPIRED_ERROR_TYPE,
   type MonarchExportResult,
-} from "./monarch-export-report.ts";
+} from "#shared/reports/monarch-export-report.ts";
 
 export type MonarchExportDependencies = {
   readonly loadSession?: (() => Promise<MonarchSession>) | undefined;

@@ -27,7 +27,7 @@ import {
   type GitBackupConfig,
   type GitBackupRepoOutcome,
   type GitBackupResult,
-} from "./git-backup-report.ts";
+} from "#shared/reports/git-backup-report.ts";
 import {
   buildSnapshotId,
   isSnapshotStateUnchanged,

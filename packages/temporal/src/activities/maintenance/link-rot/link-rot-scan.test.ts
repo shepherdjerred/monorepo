@@ -1,16 +1,13 @@
 import { describe, expect, test } from "vitest";
 import { reportSubject } from "#shared/reports/report-presentation.ts";
 import { ReportEnvelopeV1Schema } from "#shared/reports/report.ts";
-import {
-  buildLinkRotExcerpt,
-  parseLycheeReport,
-  type LinkRotScanResult,
-} from "./link-rot-scan.ts";
+import { buildLinkRotExcerpt, parseLycheeReport } from "./link-rot-scan.ts";
 import {
   buildLinkRotFailureReport,
   buildLinkRotReport,
   countCriticalReportFindings,
-} from "./link-rot-scan-report.ts";
+  type LinkRotScanResult,
+} from "#shared/reports/link-rot-scan-report.ts";
 
 // Mirrors real `lychee --format json` output (verified against lychee
 // v0.24.2): counters plus per-source maps; `status.code` only present for
@@ -446,6 +443,7 @@ describe("buildLinkRotFailureReport", () => {
   test("a failed scan reports failed execution with the error excerpt", () => {
     const report = buildLinkRotFailureReport(
       "2026-08-23T11:55:00.000Z",
+      "2026-08-23T12:00:00.000Z",
       new Error("lychee exited 1: invalid config"),
     );
     expect(report.execution).toBe("failed");

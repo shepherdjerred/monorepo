@@ -8,6 +8,10 @@ import {
   mainRepositoryScanCommand,
   withMainRepositoryScan,
 } from "#activities/maintenance/main-repository-scan.ts";
+import type {
+  DeadLink,
+  LinkRotScanResult,
+} from "#shared/reports/link-rot-scan-report.ts";
 const EXCERPT_LIMIT = 2000;
 const ROOT_RELATIVE_LINK_DIAGNOSTIC = "Cannot resolve root-relative link";
 const ROOT_RELATIVE_LINK_OWNER_PREFIXES = [
@@ -60,29 +64,6 @@ const LycheeReportSchema = z.object({
   error_map: z.record(z.string(), z.array(LycheeLinkSchema)),
   timeout_map: z.record(z.string(), z.array(LycheeLinkSchema)),
 });
-
-export type DeadLink = {
-  url: string;
-  source: string;
-  status: string;
-  statusCode?: number;
-  line?: number;
-};
-
-export type LinkRotScanResult = {
-  observedAt: string;
-  repoSha: string;
-  command: string;
-  exitCode: number;
-  totalLinks: number;
-  successfulLinks: number;
-  excludedLinks: number;
-  ignoredRootRelativeLinks: number;
-  deadLinks: DeadLink[];
-  timedOutLinks: DeadLink[];
-  /** Bounded evidence excerpt (dead link per source). */
-  excerpt: string;
-};
 
 function flattenLinkMap(
   map: Record<string, z.infer<typeof LycheeLinkSchema>[]>,

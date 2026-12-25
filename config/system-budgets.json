@@ -816,16 +816,16 @@
     "packages/temporal": {
       "mode": "frozen",
       "baseline": {
-        "sourceLines": 198605,
-        "modules": 1257,
-        "transitivePairs": 19674,
+        "sourceLines": 198909,
+        "modules": 1261,
+        "transitivePairs": 19298,
         "edgesPerModule": 3.05,
-        "exports": 5631,
+        "exports": 5638,
         "entryPoints": 0,
         "versionedIds": 89,
         "workspaceDeps": 36
       },
-      "reason": "The temporary handover from Sonarr and Radarr adds one workflow and its schedule. It is deleted when the old apps are retired (AI-605). The season refresh checks its files in a new checkout and publishes them through the GitHub API, which needs one module for each of the two steps (modules). It reuses the remediation checkout helpers, and envForTrustedAgent is deleted. Automatic reruns of failed daily schedules (AI-2190) add seven modules: flag, policy, shared types, decision, activities, workflow and schedule. Temporal's own retries end with the run and ScheduleHealth only reports, so neither can start a later run. Reruns delete nothing because they replace manual work, not code. Promotion's browser client gains a connection module, action-result and mutation modules that keep uncertain posts from being re-sent, and a test that runs it against the real browser service, which adds that one workspace dependency."
+      "reason": "The report formatters and the Scout tip contract that workflows load moved from activities/ to shared/, so transitive pairs fell from 19712 to 19298 (transitivePairs). That drop makes the check rewrite the whole row, which also records growth that was already on main: all of the added modules and exports, and all but 12 of the added source lines. Those 12 lines are this change's (sourceLines). Earlier reasons for this row are in its history."
     },
     "packages/test-engine": {
       "mode": "growing",

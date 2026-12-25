@@ -1,5 +1,18 @@
-import type { HomelabAuditCollection } from "./homelab-audit-collectors.ts";
-import type { ActivityReportInput } from "#activities/reports/report-delivery.ts";
+import type {
+  ActivityReportInput,
+  ReportCheckV1,
+  ReportEnvelopeV1,
+  ReportEvidenceReceiptV1,
+} from "#shared/reports/report.ts";
+
+export type HomelabAuditCollection = {
+  startedAt: string;
+  completedAt: string;
+  checks: ReportCheckV1[];
+  evidence: ReportEvidenceReceiptV1[];
+  findings: ReportEnvelopeV1["findings"];
+  limitations: string[];
+};
 
 export function buildHomelabAuditReport(
   collection: HomelabAuditCollection,

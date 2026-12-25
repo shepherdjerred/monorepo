@@ -17,10 +17,8 @@ import type {
   MissingReleaseNote,
   ReleaseNotesResult,
 } from "#activities/maintenance/deps-summary/deps-summary-release-notes.ts";
-import type {
-  ActivityReportInput,
-  ReportDeliveryActivities,
-} from "#activities/reports/report-delivery.ts";
+import type { ReportDeliveryActivities } from "#activities/reports/report-delivery.ts";
+import type { ActivityReportInput } from "#shared/reports/report.ts";
 import type { ReportRemediationV1 } from "@shepherdjerred/ops-model/reports/report-envelope.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 import { reportActivityTaskQueue } from "./scout/report-activity-queue.ts";

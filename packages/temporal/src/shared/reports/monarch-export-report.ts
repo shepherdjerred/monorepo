@@ -1,5 +1,5 @@
 import { ApplicationFailure } from "@temporalio/common";
-import type { ActivityReportInput } from "#activities/reports/report-delivery.ts";
+import type { ActivityReportInput } from "#shared/reports/report.ts";
 
 export const MONARCH_AUTH_EXPIRED_ERROR_TYPE = "MonarchAuthExpiredError";
 
@@ -115,11 +115,11 @@ export function buildMonarchExportReport(
 
 export function buildMonarchExportFailureReport(
   startedAt: string,
+  observedAt: string,
   error: unknown,
 ): ActivityReportInput {
   const authExpired = isAuthExpiredFailure(error);
   const message = error instanceof Error ? error.message : String(error);
-  const observedAt = new Date().toISOString();
 
   return {
     reportType: "monarch-export",

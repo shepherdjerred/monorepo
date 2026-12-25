@@ -3,7 +3,7 @@ import { TestWorkflowEnvironment } from "@temporalio/testing";
 import { Worker } from "@temporalio/worker";
 import type { DependencyCollectionResult } from "#activities/maintenance/deps-summary/deps-summary.ts";
 import type { DependencyChange } from "#shared/deps-summary-types.ts";
-import type { ActivityReportInput } from "#activities/reports/report-delivery.ts";
+import type { ActivityReportInput } from "#shared/reports/report.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 import { generateDependencySummary } from "./index.ts";
 import { runWithReportWorker } from "./test-support.ts";

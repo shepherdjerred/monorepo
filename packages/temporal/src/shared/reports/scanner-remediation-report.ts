@@ -1,5 +1,5 @@
 import type { ReportRemediationV1 } from "@shepherdjerred/ops-model/reports/report-envelope.ts";
-import type { ActivityReportInput } from "#activities/reports/report-delivery.ts";
+import type { ActivityReportInput } from "#shared/reports/report.ts";
 
 export function buildScannerRemediationArtifacts(input: {
   observedAt: string;

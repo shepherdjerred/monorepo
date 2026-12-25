@@ -5,10 +5,8 @@ import type {
   ScoutQueueWindowsResult,
 } from "#activities/scout/scout-queue-windows.ts";
 import type { QueueLivenessCheck } from "#activities/scout/scout-queue-window-liveness.ts";
-import type {
-  ActivityReportInput,
-  ReportDeliveryActivities,
-} from "#activities/reports/report-delivery.ts";
+import type { ReportDeliveryActivities } from "#activities/reports/report-delivery.ts";
+import type { ActivityReportInput } from "#shared/reports/report.ts";
 import { SCOUT_QUEUE_WINDOWS_LOOKBACK_DAYS } from "#shared/scout-queue-windows-lookback.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 import { reportActivityTaskQueue } from "./report-activity-queue.ts";

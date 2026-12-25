@@ -4,7 +4,7 @@ import {
   interpretAlertOccurrences,
   interpretPrometheusAlerts,
 } from "./alerts.ts";
-import { buildHomelabAuditReport } from "#activities/homelab/homelab-audit-report.ts";
+import { buildHomelabAuditReport } from "#shared/reports/homelab-audit-report.ts";
 
 const labels = {
   alertname: "DiskFull",

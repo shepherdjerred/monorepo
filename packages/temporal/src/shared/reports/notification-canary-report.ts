@@ -1,5 +1,5 @@
 import { z } from "zod/v4";
-import type { ActivityReportInput } from "#activities/reports/report-delivery.ts";
+import type { ActivityReportInput } from "#shared/reports/report.ts";
 
 export const NotificationCanaryInputSchema = z.strictObject({
   condition: z.enum(["attention", "clear"]),
