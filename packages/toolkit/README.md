@@ -1061,7 +1061,7 @@ toolkit ci main                        # Current main verification and last comp
 toolkit ci load                        # Queue, compute/gate admission, CPU/memory/disk/I/O
 toolkit ci freeze plan --json           # Exact main push, active queue and operator checklist
 toolkit ci timings --since 72h --json   # Recent timing cohorts and per-workflow phases
-toolkit ci scorecard --since 24h --json  # Ready-PR/main latency, failure share, queue, pool writes by writer
+toolkit ci scorecard --since 24h --json  # Latency, failures, lost work, incident hours, pool writes
 toolkit ci analyze --since 72h           # Uncached work, critical path, miss causes, repeated misses, hot files
 toolkit ci maintenance retry workspace-golden          # Dry run: would a blocked stream be retried?
 toolkit ci maintenance retry workspace-golden --apply  # Send maintenanceRetry and read the memo back
@@ -1131,8 +1131,25 @@ last 24 hours by writer (`ci-workspace` claims, `buildkitd` claims,
 and a 500 GB total, next to the pool's physical writes. Workspace datasets live
 for minutes, so they use the counter's `max_over_time` as the
 `ci_step:workspace_logical_written_bytes:sum24h` rule does; long-lived claims
-use `increase`. It reads pipeline history without per-step logs and finishes in
-seconds. A source that cannot be read is reported in its own section.
+use `increase`. It reads pipeline history without per-step logs. A source that
+cannot be read is reported in its own section.
+
+It also reports lost work over the same window:
+
+- Cancellations Woodpecker recorded as `failure` (every failed workflow says
+  `context canceled` and no step failed). They are counted as `canceled`, not
+  as failed or finished.
+- Main pushes: `images` dependencies finished to its first step starting, and
+  pushes stopped while waiting with a newer push queued.
+- Merge Trains: outcomes, how many multi-batch root trains bisected, bisect
+  trees with no culprit (every member later landed with the same head) and
+  their share of train pipeline-minutes, flake retries, and submit-to-land.
+- Incidents: hours each system had at least one incident open (maintenance
+  excluded), and time from declaration to the first claim.
+
+The Merge API returns at most 100 trains and 200 batches, and the incidents API
+200 incidents, so a long window can be cut short: each section prints the date
+it covers. `--json` is `schemaVersion` 2.
 
 `toolkit ci maintenance retry <kind> [--apply]` reads the
 `ci-maintenance-coordinator` memo and, when `blocked[kind]` exists and nothing

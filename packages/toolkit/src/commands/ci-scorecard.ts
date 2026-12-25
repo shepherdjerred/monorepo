@@ -9,7 +9,10 @@ const USAGE = `toolkit ci scorecard [--since 24h] [--json]
 One report on the CI program's targets: ready-PR pipelines end to end (p50 and
 p90, split into agent wait, Kueue gate and run) and the share that failed,
 main-push latency, Woodpecker's pending and running workflows now, and the CI
-pool's writes over the last 24 hours by writer against their budgets.
+pool's writes over the last 24 hours by writer against their budgets. Also
+lost work: cancellations recorded as failures, the main images build's wait,
+Merge Train bisects, and hours each system had an incident open. The Merge and
+incidents APIs return capped lists; each section prints the period it covers.
 
   --since <duration>   Pipeline window (default: 24h). Pool writes are always 24h.
   --json               One JSON report on stdout

@@ -1699,7 +1699,6 @@
     "packages/toolkit/src/lib/agent/identity-hook.ts": 413,
     "packages/toolkit/src/lib/ci/github.ts": 440,
     "packages/toolkit/src/lib/ci/github/budget.ts": 459,
-    "packages/toolkit/src/lib/ci/scorecard/scorecard.ts": 424,
     "packages/toolkit/src/lib/ci/stale-base/evaluate.ts": 468,
     "packages/toolkit/src/lib/ci/stale-base/workspaces.ts": 483,
     "packages/toolkit/src/lib/ci/wait/wait.ts": 492,
