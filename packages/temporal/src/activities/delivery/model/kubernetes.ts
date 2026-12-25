@@ -52,6 +52,7 @@ import { settledRouteRetirement } from "#lib/delivery/model/route-retirement-rea
 import {
   EVIDENCE_SUMMARY_LIMIT,
   restoreWrittenBody,
+  readbackTimeout,
   settleRefusedSyncGuard,
   syncPruneDecision,
   type ApplicationStep,
@@ -309,9 +310,7 @@ async function waitForReadback(
     Context.current().heartbeat({ requestId, attempt });
     await Bun.sleep(READBACK_INTERVAL_MS);
   }
-  throw new Error(
-    `Timed out waiting for ${rendered.name} to settle Synced and Healthy`,
-  );
+  throw readbackTimeout(rendered.name);
 }
 
 /**

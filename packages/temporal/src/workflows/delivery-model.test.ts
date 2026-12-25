@@ -552,3 +552,153 @@ describe("A self-hosted step interrupted by its own executor's replacement (D8)"
     ]);
   }, 60_000);
 });
+
+/** A plan whose sync may retry; its attempts throw what `fail` returns. */
+function retryableActivities(
+  calls: string[],
+  fail: (attempt: number) => Error | undefined,
+) {
+  let attempts = 0;
+  return {
+    ...modelActivities(calls),
+    planDeliveryModel: () => ({
+      keys: ["step-sync"],
+      resumeAt: 0,
+      platform: [],
+      retryable: ["step-sync"],
+    }),
+    runDeliveryModelStep: (_id: string, key: string) => {
+      calls.push(key);
+      const failure = fail(++attempts);
+      if (failure !== undefined) throw failure;
+      return { waiting: false };
+    },
+  };
+}
+
+async function runDeployment(
+  definitions: NonNullable<Parameters<typeof createDeliveryWorkers>[1]>,
+) {
+  const environment = getEnvironment();
+  const { workflows, activities } = await createDeliveryWorkers(
+    environment,
+    definitions,
+  );
+  const workflowId = `model-retry-${crypto.randomUUID()}`;
+  const result = workflows.runUntil(
+    activities.runUntil(executeDeployment(environment, workflowId)),
+  );
+  return { environment, workflowId, result };
+}
+
+const dropped = () => new Error("socket connection was closed");
+
+describe("Delivery transient step retry", () => {
+  it("runs a step again after a passing fault and replays", async () => {
+    const calls: string[] = [];
+    const { environment, workflowId, result } = await runDeployment(
+      retryableActivities(calls, (attempt) =>
+        attempt < 3 ? dropped() : undefined,
+      ),
+    );
+    await result;
+    expect(calls).toEqual([
+      "lease",
+      "step-sync",
+      "lease",
+      "step-sync",
+      "lease",
+      "step-sync",
+      ...settled,
+    ]);
+    await replayDelivery(environment, workflowId);
+  }, 60_000);
+
+  it("gives up after three retries", async () => {
+    const calls: string[] = [];
+    const { result } = await runDeployment(retryableActivities(calls, dropped));
+    await expect(result).rejects.toThrow("Workflow execution failed");
+    expect(calls.filter((call) => call === "step-sync")).toHaveLength(4);
+    expect(calls.at(-1)).toBe("finish:failed");
+  }, 60_000);
+
+  it("never retries a refusal or a failed Job", async () => {
+    for (const failure of [
+      ApplicationFailure.nonRetryable("refused", "DeliveryApplySafetyRefused"),
+      ApplicationFailure.create({ type: "DeliveryJobFailedError" }),
+    ]) {
+      const calls: string[] = [];
+      const { result } = await runDeployment(
+        retryableActivities(calls, () => failure),
+      );
+      await expect(result).rejects.toThrow("Workflow execution failed");
+      expect(calls).toEqual(["lease", "step-sync", "finish:failed"]);
+    }
+  }, 60_000);
+
+  it("never retries a step the plan leaves out, such as a Tofu apply", async () => {
+    const environment = getEnvironment();
+    const calls: string[] = [];
+    const platform = await Worker.create({
+      connection: environment.nativeConnection,
+      namespace: "default",
+      taskQueue: TASK_QUEUES.DELIVERY_PLATFORM,
+      activities: {
+        runDeliveryModelPlatformStep: (_id: string, key: string) => {
+          calls.push(`platform:${key}`);
+          if (key === "step-apply") throw dropped();
+          return { waiting: false };
+        },
+      },
+    });
+    const { result } = await runDeployment({
+      ...modelActivities(calls),
+      planDeliveryModel: () => ({
+        keys: ["step-plan", "step-apply"],
+        resumeAt: 0,
+        platform: ["step-plan", "step-apply"],
+        retryable: ["step-plan"],
+      }),
+    });
+    await expect(platform.runUntil(result)).rejects.toThrow(
+      "Workflow execution failed",
+    );
+    expect(calls).toEqual([
+      "lease",
+      "platform:step-plan",
+      "lease",
+      "platform:step-apply",
+      "finish:failed",
+    ]);
+  }, 60_000);
+
+  it("replays a failed step recorded before retries existed", async () => {
+    const environment = getEnvironment();
+    const before = await Worker.create({
+      connection: environment.nativeConnection,
+      namespace: "default",
+      taskQueue: TASK_QUEUES.DELIVERY_WORKFLOWS,
+      workflowBundle: await workflowBundleFor(
+        new URL(
+          "replay-fixtures/delivery-model-before-step-retry.ts",
+          import.meta.url,
+        ).pathname,
+      ),
+    });
+    const calls: string[] = [];
+    const activities = await Worker.create({
+      connection: environment.nativeConnection,
+      namespace: "default",
+      taskQueue: TASK_QUEUES.DELIVERY,
+      activities: retryableActivities(calls, dropped),
+    });
+    const workflowId = `model-before-retry-${crypto.randomUUID()}`;
+    await expect(
+      before.runUntil(
+        activities.runUntil(executeDeployment(environment, workflowId)),
+      ),
+    ).rejects.toThrow("Workflow execution failed");
+    expect(calls).toEqual(["lease", "step-sync", "finish:failed"]);
+    await replayDelivery(environment, workflowId);
+  }, 60_000);
+});

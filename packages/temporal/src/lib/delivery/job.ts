@@ -5,6 +5,7 @@ import {
   type V1Job,
 } from "@kubernetes/client-node";
 import { Context } from "@temporalio/activity";
+import { ApplicationFailure } from "@temporalio/common";
 import { effectSignal } from "#lib/delivery/model/effect-signal.ts";
 import { z } from "zod";
 import {
@@ -193,8 +194,9 @@ async function waitForJob(
     )
       return;
     if (Date.now() > deadline)
-      throw new Error(
+      throw ApplicationFailure.nonRetryable(
         "Delivery Job exceeded its admission/execution deadline; retain ownership until inspected",
+        "DeliveryJobDeadline",
       );
     await Bun.sleep(10_000);
   }

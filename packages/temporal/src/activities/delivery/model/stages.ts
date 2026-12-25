@@ -121,8 +121,14 @@ export async function requireOwned(id: string): Promise<DeploymentDetail> {
     current.deployment.status !== "running" ||
     current.environment.activeDeploymentId !== id
   )
-    throw new Error(`Deployment ${id} no longer owns its environment`);
+    throw ApplicationFailure.nonRetryable(
+      `Deployment ${id} no longer owns its environment`,
+      "DeliveryNotOwned",
+    );
   if (current.deployment.cancelRequested)
-    throw new Error(`Deployment ${id} was canceled before this step`);
+    throw ApplicationFailure.nonRetryable(
+      `Deployment ${id} was canceled before this step`,
+      "DeliveryCancelRequested",
+    );
   return current;
 }
