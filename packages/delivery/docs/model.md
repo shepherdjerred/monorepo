@@ -582,7 +582,12 @@ which releases them (D11).
   assertion that effects were undone.
 - D5. An ambiguous external effect ends in `recovery-required`. Only an
   independent read of the target, using a read credential the executor does
-  not hold, may release the locks. A stopped deployment whose running steps
+  not hold, may release the locks. That read need not say what was applied:
+  a reversible target that is quiet (nothing requested, running or unfinished,
+  and no executor left that may write) is released, still failed, and the next
+  release converges it. Cluster, control-plane and Minecraft upgrades,
+  operator-run work, Forum migrations, host retirement and unknown recipes are
+  never released this way. A stopped deployment whose running steps
   cannot change anything has no ambiguous effect: an OpenTofu plan, an
   approve step, and the `players-offline` and `stream-idle` gates. Every other
   running step is ambiguous.

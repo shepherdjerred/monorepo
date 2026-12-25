@@ -283,16 +283,18 @@ test("first Discord apply may settle its authenticated original target without a
     throw new Error("Expected original Discord target");
   expect(current.expectedSettlements.prior).toBeUndefined();
   expect(
-    platformSettlements(current.deployment, current.deployment).original,
+    platformSettlements(current.deployment, current.deployment, false).original,
   ).toBeUndefined();
   const changed = structuredClone(current.deployment);
   const snapshot = changed.deployment.platformSnapshot;
   if (snapshot?.kind !== "tofu-apply")
     throw new Error("Expected frozen apply plan");
   snapshot.plan.planDigest = `sha256:${"f".repeat(64)}`;
-  expect(platformSettlements(changed, null).original).not.toBe(fingerprint);
+  expect(platformSettlements(changed, null, false).original).not.toBe(
+    fingerprint,
+  );
   snapshot.stack = "github";
-  expect(platformSettlements(changed, null).original).toBeUndefined();
+  expect(platformSettlements(changed, null, false).original).toBeUndefined();
   const input = CompletePlatformRecoverySchema.parse({
     expectedEnvironmentGeneration: current.intent.expectedEnvironmentGeneration,
     snapshotFingerprint: current.intent.snapshotFingerprint,

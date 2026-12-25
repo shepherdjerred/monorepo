@@ -314,7 +314,9 @@ explicit `toolkit deploy start` of it is still accepted.
 
 A deployment ends `recovery-required` after an ambiguous effect, an expired
 lease, or an unsettled sub-step. It keeps its locks until a recovery intent
-succeeds ([4.15](packages/delivery/docs/model.md#415-recovery-intent)).
+succeeds ([4.15](packages/delivery/docs/model.md#415-recovery-intent)) or, for a
+reversible target, until it is observed quiet
+([D5](packages/delivery/docs/model.md#412-deployment)); the result stays failed.
 
 Delivery opens the intent itself on its next dispatch tick, and worker,
 platform and `argo` intents settle without you when their reader proves the

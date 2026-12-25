@@ -126,6 +126,7 @@ export const PlatformSettlementFingerprintsSchema = z
     prior: Hash.optional(),
     readonly: Hash.optional(),
     original: Hash.optional(),
+    quiescent: Hash.optional(),
   })
   .strict();
 export const CanceledPlatformPlanSchema = SavedPlanFieldsSchema.pick({
@@ -174,7 +175,13 @@ export const CompletePlatformRecoverySchema = z
     settlement: z.discriminatedUnion("state", [
       z
         .object({
-          state: z.enum(["desired", "prior", "readonly", "original"]),
+          state: z.enum([
+            "desired",
+            "prior",
+            "readonly",
+            "original",
+            "quiescent",
+          ]),
           fingerprint: Hash,
         })
         .strict(),

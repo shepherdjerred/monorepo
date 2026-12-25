@@ -158,16 +158,16 @@
     "packages/delivery": {
       "mode": "frozen",
       "baseline": {
-        "sourceLines": 65849,
-        "modules": 377,
-        "transitivePairs": 25257,
-        "edgesPerModule": 5.54,
-        "exports": 2135,
+        "sourceLines": 66197,
+        "modules": 378,
+        "transitivePairs": 25385,
+        "edgesPerModule": 5.56,
+        "exports": 2137,
         "entryPoints": 10,
         "versionedIds": 18,
         "workspaceDeps": 13
       },
-      "reason": "Deleting the weekly image refresh removes 25 modules and 93 imports and adds none. The removed modules had fewer imports than average, so edgesPerModule rises while the total number of imports falls. No requirement needs new code here, so no existing module was passed over."
+      "reason": "Releasing a quiet recovery-required deployment on its own adds one reader module, argo-recovery/quiet.ts, and two exports. The existing recovery reader proves what a target holds; this one only asks whether anything can still change it, so it is a separate module."
     },
     "packages/discord-plays-core": {
       "mode": "growing",

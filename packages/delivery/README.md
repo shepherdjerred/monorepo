@@ -853,7 +853,9 @@ finished, up to five automatic intents per deployment, so a reader that met a
 Kubernetes API restart tries again and a refusal that persists still
 escalates (`src/infrastructure/execution/auto-recovery.ts`). A Kubernetes API
 that does not answer a settlement reader is `UNAVAILABLE` (HTTP 503), which
-callers retry; a refused or missing reader identity is `PAUSED`.
+callers retry; a refused or missing reader identity is `PAUSED`. A reversible
+target that no reader has settled is released once it is quiet, still failed
+(model D5, `delivery-self-heal-enabled`).
 An administrator creates a
 recovery intent with `POST /deployments/:id/recovery-intents`, supplying a
 request ID, reason, expected generation and, for a compound recipe, the

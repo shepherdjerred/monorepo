@@ -542,6 +542,7 @@ test("a failed Discord apply settles at its original target and releases the pla
   expect(Object.keys(recovery.expectedSettlements).sort()).toEqual([
     "desired",
     "original",
+    "quiescent",
   ]);
   const fingerprint = recovery.expectedSettlements.original;
   if (fingerprint === undefined) throw new Error("Expected original target");
@@ -617,5 +618,83 @@ test("another stack's failed apply must still converge forward", async () => {
     intent.id,
     testOperator,
   );
-  expect(Object.keys(recovery.expectedSettlements)).toEqual(["desired"]);
+  expect(Object.keys(recovery.expectedSettlements)).toEqual([
+    "desired",
+    "quiescent",
+  ]);
+});
+
+test("a finished failed apply settles quiet, releasing both locks without acceptance", async () => {
+  const db = context.cluster.database;
+  const { deployment, original, applyJob } = await quarantineFailedStackApply(
+    context,
+    "anthropic",
+  );
+  await acceptTemporalWorker(context, 101);
+  const detail = await context.delivery.detail(deployment.id);
+  const intent = await context.delivery.requestPlatformRecovery(
+    deployment.id,
+    {
+      requestId: "stack/recovery/quiet",
+      reason: "Release the stack once its apply Job is finished",
+      expectedEnvironmentGeneration: detail.environment.generation,
+    },
+    testOperator,
+  );
+  const policy = context.delivery.policy;
+  context.delivery.policy = {
+    ...policy,
+    selfHealEnabled: () => Promise.resolve(false),
+  };
+  const off = await context.delivery.platformRecovery(intent.id, testOperator);
+  expect(off.expectedSettlements.quiescent).toBeUndefined();
+  context.delivery.policy = policy;
+  const recovery = await context.delivery.platformRecovery(
+    intent.id,
+    testOperator,
+  );
+  const fingerprint = recovery.expectedSettlements.quiescent;
+  if (fingerprint === undefined) throw new Error("Expected a quiet target");
+  const planned = {
+    ...original.receipt.nativeJob,
+    status: "Complete" as const,
+    podsAbsent: true,
+  };
+  const proof = {
+    expectedEnvironmentGeneration:
+      recovery.intent.expectedEnvironmentGeneration,
+    snapshotFingerprint: recovery.intent.snapshotFingerprint,
+    observedAt: new Date().toISOString(),
+    sourceWorkflow: {
+      workflowId: `delivery/${deployment.id}`,
+      status: "FAILED" as const,
+    },
+    nativeJobs: [
+      planned,
+      { ...applyJob, status: "Failed" as const, podsAbsent: true },
+    ],
+    settlement: { state: "quiescent" as const, fingerprint },
+    proofSummary: "Every native Job of the failed apply is finished",
+  };
+  // The apply Job itself must have been seen finished.
+  await expect(
+    context.delivery.completePlatformRecovery(
+      intent.id,
+      { ...proof, nativeJobs: [planned] },
+      testExecutor,
+    ),
+  ).rejects.toMatchObject({ code: "CONFLICT" });
+  expect(await db.platformLock.count()).toBe(1);
+  await context.delivery.completePlatformRecovery(
+    intent.id,
+    proof,
+    testExecutor,
+  );
+  const settled = await context.delivery.detail(deployment.id);
+  expect(settled.deployment).toMatchObject({
+    status: "failed",
+    recoveryRequired: false,
+  });
+  expect(await db.platformLock.count()).toBe(0);
+  expect(await db.targetLock.count()).toBe(0);
 });

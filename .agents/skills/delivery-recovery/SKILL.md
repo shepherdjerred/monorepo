@@ -70,8 +70,8 @@ main, the running worker still builds Jobs from old source (AI-598). Pause
 
 ## 3. Settle it with its own reader
 
-A stopped tofu plan, approve step or `players-offline`/`stream-idle` gate holds
-nothing (D5). Never release a lock by hand: each reader proves its target (I2).
+Stopped read-only steps hold nothing, and a quiet reversible target releases
+itself, still `failed` (D5). Never release a lock by hand (I2).
 
 | Deployment                                | Command (admin `--machine` credential)                                                                                                                                                                                                                                     |
 | ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

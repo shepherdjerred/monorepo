@@ -7,17 +7,7 @@ import {
   workerRolloutOf,
 } from "#shared/model/recipe-view.ts";
 import type { z } from "zod";
-import {
-  helmSource,
-  type RecipeDefinition,
-  RecipeDefinitionSchema,
-} from "#shared/model/recipe-contract.ts";
-import type { KubernetesStep } from "#shared/model/recipe-steps.ts";
-import {
-  EXTERNAL_CONDITION_STEP_KINDS,
-  stepStageKey,
-  subRecipeStageKey,
-} from "#shared/model/stage-keys.ts";
+import { RecipeDefinitionSchema } from "#shared/model/recipe-contract.ts";
 import type { StoredRecipeDefinition } from "#shared/model/record-contract.ts";
 import { DeliveryError } from "#domain/error.ts";
 import type { DeploymentDetail, EvidenceInput } from "#shared/contract.ts";
@@ -33,6 +23,7 @@ import {
   inspectInitialApplication,
 } from "./argo-recovery/initial-application.ts";
 import { inspectRecordedTestStageJobs } from "./argo-recovery/test-stage-jobs.ts";
+import { inspectQuietTargets, modelSyncTarget } from "./argo-recovery/quiet.ts";
 import {
   ArgoRecoverySchema,
   inspectNeverRequestedSync,
@@ -50,7 +41,12 @@ export const RecoveryRequestSchema = RecoverDeploymentSchema.clone();
  * read, or none when Delivery settles its own intent and takes each
  * Application's identity from the readback.
  */
-export type RecoveryInspection = { operationId?: string; reason: string };
+export type RecoveryInspection = {
+  operationId?: string;
+  reason: string;
+  /** Ask only whether the target is quiet, not what it now holds. */
+  quiescent?: true;
+};
 
 function requireSettled(
   current: z.infer<typeof ArgoRecoverySchema>,
@@ -90,47 +86,6 @@ function requireSettled(
     );
   requireSettledJobs(current);
   return { finishedAt: operation.finishedAt, identity };
-}
-
-/** Pre-sync Application steps that read live state without mutating external targets. */
-const READ_ONLY_PRE_SYNC_STEPS: ReadonlySet<KubernetesStep["kind"]> = new Set(
-  EXTERNAL_CONDITION_STEP_KINDS,
-);
-
-function modelSyncTarget(
-  recipe: Extract<RecipeDefinition, { kind: "kubernetes-application" }>,
-  index?: number,
-): SyncTarget {
-  const qualify = (key: string) =>
-    index === undefined ? key : subRecipeStageKey(index, key);
-  const stage = qualify(stepStageKey("step", "sync"));
-  const applySafetyStage = qualify(stepStageKey("step", "apply-safety"));
-  const readOnlyPreSync = recipe.steps
-    .filter((step) => READ_ONLY_PRE_SYNC_STEPS.has(step.kind))
-    .map((step) => qualify(stepStageKey("step", step.kind)));
-  const helm = helmSource(recipe.application.source);
-  return {
-    application: recipe.application.name,
-    stage,
-    applySafetyStage,
-    recipe,
-    ...(helm === null
-      ? {}
-      : {
-          helmChart: {
-            repoURL: helm.repoURL,
-            chart: helm.chart,
-            chartComponent: recipe.chartComponent,
-          },
-        }),
-    preSyncStages: [applySafetyStage, ...readOnlyPreSync],
-    declaredStages: [
-      ...recipe.steps.map((step) => qualify(stepStageKey("step", step.kind))),
-      ...recipe.oracle.tests.map((test) =>
-        qualify(stepStageKey("test", test.suite)),
-      ),
-    ],
-  };
 }
 
 /**
@@ -305,6 +260,8 @@ export function createRecoveryInspector(options: {
     detail: DeploymentDetail,
     input: RecoveryInspection,
   ): Promise<EvidenceInput[]> => {
+    if (input.quiescent === true)
+      return await inspectQuietTargets(detail, input.reason, options);
     const definition = detail.pipeline.definition;
     const targets = syncTargets(definition);
     const specialized = new DeliveryError(

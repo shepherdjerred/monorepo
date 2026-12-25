@@ -135,6 +135,13 @@ export function behaviorConfig(stage: string) {
         default: 900,
         names: { flag: "delivery-lease-seconds" },
       },
+      /** Releases a quiet recovery-required deployment's locks (model D5). */
+      selfHealEnabled: {
+        schema: z.boolean(),
+        sources: ["flag", "default"],
+        default: true,
+        names: { flag: "delivery-self-heal-enabled" },
+      },
       /** Days a replaced selection stays a rollback source (model A6, D9). */
       rollbackWindowDays: {
         schema: flagValueSchema("delivery-rollback-window-days"),
@@ -158,6 +165,7 @@ export function behaviorConfig(stage: string) {
           executorConcurrency: flagValueKind("delivery-executor-concurrency"),
           leaseSeconds: flagValueKind("delivery-lease-seconds"),
           rollbackWindowDays: flagValueKind("delivery-rollback-window-days"),
+          selfHealEnabled: "boolean",
         },
       }),
     },
@@ -215,6 +223,7 @@ export type DeliveryPolicy = {
   executorConcurrency: () => Promise<number>;
   leaseSeconds: () => Promise<number>;
   rollbackWindowDays: () => Promise<number>;
+  selfHealEnabled: () => Promise<boolean>;
   /**
    * The window archives may be reclaimed by: undefined unless Flags answered.
    * The default could be shorter than an operator's configured window.

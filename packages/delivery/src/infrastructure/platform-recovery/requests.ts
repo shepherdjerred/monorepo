@@ -171,7 +171,11 @@ export async function platformRecovery(
     deployment: detail,
     priorDeployment: prior,
     recoveryHistory: recoveryHistory.map((entry) => platformIntentView(entry)),
-    expectedSettlements: platformSettlements(detail, prior),
+    expectedSettlements: platformSettlements(
+      detail,
+      prior,
+      await this.policy.selfHealEnabled(),
+    ),
     ...(failed === undefined || intent.executionSource === undefined
       ? {}
       : {
