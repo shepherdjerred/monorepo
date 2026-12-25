@@ -80,7 +80,7 @@ function blocked(): PromotionTaskResult {
   };
 }
 
-function nativeRun(before: unknown = first, after: unknown = second) {
+function nativeRun(before: unknown = first, ...after: unknown[]) {
   const { store, rows } = fixture();
   const state = initialPromotionState(BUILTBYBIT_TARGET_ID, 1200);
   state.lock = { occurrenceId, acquiredAt: first.capturedAt };
@@ -104,16 +104,24 @@ function nativeRun(before: unknown = first, after: unknown = second) {
     capture: () =>
       saved === undefined ? ordinaryCapture() : Promise.resolve(saved),
   });
-  const wire = [before, after];
+  const wire = [before, ...(after.length === 0 ? [second] : after)];
   const browser = {
     attribute: vi.fn(() => Promise.resolve<string | null>("bump")),
     pairedReceipt: vi.fn(async () => {
       await Promise.resolve();
-      return parsePairedPromotionReceipt(wire.shift(), tabId);
+      return parsePairedPromotionReceipt(
+        wire.length > 1 ? wire.shift() : wire[0],
+        tabId,
+      );
     }),
   };
   const saveEvidence = vi.fn(() => Promise.resolve("paired-proof.png"));
-  const driver = new BuiltByBitNativeBump({ browser, journal, saveEvidence });
+  const driver = new BuiltByBitNativeBump({
+    browser,
+    journal,
+    saveEvidence,
+    pause: () => Promise.resolve(),
+  });
   const click = vi.fn(async () => {
     await journal.beforeMutation();
     return { success: true };
@@ -240,6 +248,19 @@ describe("BuiltByBit native bump", () => {
       evidenceKey: null,
     });
     expect(run.saveEvidence).not.toHaveBeenCalled();
+  });
+
+  it("waits for a confirmation that appears after the click returns", async () => {
+    const early = capture([heading, bump], true);
+    const run = nativeRun(first, early, early, second);
+    await expect(run.driver.click(bump.ref, run.click)).resolves.toMatchObject({
+      nativeReceipt: { ref: toast.ref },
+    });
+    expect(run.click).toHaveBeenCalledOnce();
+    expect(run.browser.pairedReceipt).toHaveBeenCalledTimes(4);
+    await expect(run.finish(blocked())).resolves.toMatchObject({
+      status: "verified",
+    });
   });
 
   it("leaves the ordinary readback path available when there is no native toast", async () => {

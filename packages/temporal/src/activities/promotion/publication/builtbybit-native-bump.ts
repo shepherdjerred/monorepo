@@ -4,6 +4,7 @@ import type { PromotionTaskJournal } from "./task.ts";
 import type { PromotionTaskResult } from "./task-contract.ts";
 
 const bumpConfirmation = "Thread Bumped";
+const CONFIRMATION_CAPTURES = 10;
 type PairedReceipt = Awaited<ReturnType<PromotionBrowser["pairedReceipt"]>>;
 
 function threadHeading(page: PairedReceipt): string {
@@ -52,6 +53,7 @@ export class BuiltByBitNativeBump {
       browser: Pick<PromotionBrowser, "attribute" | "pairedReceipt">;
       journal: Pick<PromotionTaskJournal, "observe" | "mutationFailed">;
       saveEvidence: (image: Uint8Array) => Promise<string>;
+      pause?: () => Promise<void>;
     },
   ) {}
 
@@ -94,16 +96,7 @@ export class BuiltByBitNativeBump {
     const result = await click();
     // Once the native click returns it may have published. Block any second mutation.
     journal.mutationFailed();
-    const pair = await browser.pairedReceipt();
-    assertFreshReadback(baseline, pair);
-    if (threadHeading(pair) !== title)
-      throw new Error(
-        "BuiltByBit showcase thread heading changed during the bump",
-      );
-
-    const confirmations = pair.nodes.filter(
-      (node) => node.name === bumpConfirmation,
-    );
+    const { pair, confirmations } = await this.readback(baseline, title);
     const [confirmation] = confirmations;
     if (confirmation === undefined) return result;
     if (
@@ -128,6 +121,25 @@ export class BuiltByBitNativeBump {
         ref: confirmation.ref,
       },
     };
+  }
+
+  /** The site shows its confirmation a moment after the click returns. */
+  private async readback(baseline: PairedReceipt, title: string) {
+    const pause = this.input.pause ?? (() => Bun.sleep(500));
+    for (let capture = 1; ; capture++) {
+      const pair = await this.input.browser.pairedReceipt();
+      assertFreshReadback(baseline, pair);
+      if (threadHeading(pair) !== title)
+        throw new Error(
+          "BuiltByBit showcase thread heading changed during the bump",
+        );
+      const confirmations = pair.nodes.filter(
+        (node) => node.name === bumpConfirmation,
+      );
+      if (capture === CONFIRMATION_CAPTURES || confirmations.length > 0)
+        return { pair, confirmations };
+      await pause();
+    }
   }
 
   confirm(result: PromotionTaskResult): BuiltByBitNativeReceipt | undefined {

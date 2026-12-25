@@ -4,6 +4,7 @@ import { PromotionControlError } from "#activities/promotion/control-error.ts";
 import type { PromotionTaskJournal } from "#activities/promotion/publication/task.ts";
 import { isRedditStandaloneComposerUrl } from "#activities/promotion/reddit-discovery/browser-scripts.ts";
 import { PromotionBrowserHttpError } from "./browser-http-error.ts";
+import { writeRedditPostBody } from "./reddit-editor.ts";
 
 const FocusedControlSchema = z.object({
   tag: z.string(),
@@ -42,6 +43,7 @@ const CHOICE_ROLES = new Set(["radio", "menuitemradio", "option", "tab"]);
 const CHOICE_BUTTON =
   /^(?:add flair and tags(?: ?\*)?|view all flairs?|add|apply|clear|cancel|close)$/i;
 const POST_BUTTON = /^(?:post|submit)$/i;
+const POST_BODY = /^post body\b/i;
 
 /** PinchTab checks what is topmost before it presses the mouse button. */
 function isRefusedClick(error: unknown): boolean {
@@ -159,7 +161,13 @@ export class RedditComposerControls {
       key: body.ref ?? body.selector ?? "input",
       text,
     });
-    return await this.input.browser.action(body);
+    const { browser } = this.input;
+    if (body.ref !== undefined) {
+      const { name } = await browser.accessibleControl(body.ref);
+      if (POST_BODY.test((name ?? "").trim()))
+        return await writeRedditPostBody(browser.redditReader(), text);
+    }
+    return await browser.action(body);
   }
 
   private async post(send: () => Promise<unknown>): Promise<unknown> {

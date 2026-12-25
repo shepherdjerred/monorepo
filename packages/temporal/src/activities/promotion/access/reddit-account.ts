@@ -1,6 +1,7 @@
-import type {
-  PromotionBrowserOptions,
-  RedditAccountFailureDetail,
+import {
+  recordedFailures,
+  type PromotionBrowserOptions,
+  type RedditAccountFailureDetail,
 } from "./browser-profile.ts";
 import { promotionPublicUrl } from "#activities/promotion/redaction.ts";
 import {
@@ -13,7 +14,6 @@ import {
   redditStandaloneComposer,
   redditBrowserAccessScript,
 } from "#activities/promotion/reddit-discovery/browser-scripts.ts";
-import { markRedditAccountFailureRecorded } from "#activities/promotion/reddit-outreach/ownership.ts";
 
 /** Once access fails this browser can only dispose its owned tab. */
 export class RedditBrowserAccount {
@@ -38,7 +38,7 @@ export class RedditBrowserAccount {
                   "Reddit account access failed; this browser task is stopped",
                   failure.retryAt,
                 );
-                markRedditAccountFailureRecorded(this.stopped);
+                recordedFailures.add(this.stopped);
               },
             },
           };
@@ -73,7 +73,7 @@ export async function reportRedditBrowserFailure(
       message: detail?.message ?? error.message,
     },
   });
-  markRedditAccountFailureRecorded(error);
+  recordedFailures.add(error);
 }
 
 export async function checkRedditAccountRead(input: {

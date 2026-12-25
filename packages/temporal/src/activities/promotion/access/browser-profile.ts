@@ -157,3 +157,6 @@ export async function disposeTemporaryPromotionProfile(input: {
   if ((await read(owned.id)) !== null)
     throw new Error("Anonymous profile deletion has no confirmed readback");
 }
+
+/** Failures the account state already holds, so nothing records them twice. */
+export const recordedFailures = new WeakSet<object>();
