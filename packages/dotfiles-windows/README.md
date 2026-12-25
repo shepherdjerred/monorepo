@@ -53,6 +53,11 @@ default profile is fish, the user `SHELL` variable points at `fish.exe`, and
 `COMSPEC` stays `cmd.exe`. Herdr uses PowerShell 7 for new terminals and
 recovery. Its `shell` setting is in `%APPDATA%\herdr-core\config.toml`.
 
+Herdr places a space by its terminal's Windows process folder, which PowerShell
+does not change on `cd`. The profile copies each new location to the process
+folder so worktrees nest under the main checkout. A `cd` inside a fish started
+from PowerShell is not seen, because Herdr still reads the outer `pwsh`.
+
 The interactive prompt matches the Mac. Winget installs Starship, Atuin,
 Carapace, eza, bat, fd, vivid, Neovim, btop, gping, ov, and fzf (see
 `packages.yaml`). `config.fish` starts Starship, Atuin, and Carapace, and
