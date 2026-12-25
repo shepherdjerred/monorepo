@@ -40,6 +40,30 @@ export function pipelineCiWindow(pipeline: WoodpeckerPipeline) {
   };
 }
 
+/** Assemble again after CI ended before any workflow failed, a few times. */
+function infraRetry(
+  work: MergeTrainWork,
+  pipeline: WoodpeckerPipeline,
+  currentMain: string,
+  configError: boolean,
+): MergeTrainOutcome | null {
+  // Ejecting also raises `attempt`, so a Hub that ejects counts these apart.
+  const separate = work.ejectEnabled === true;
+  const attempt = separate ? (work.infraRetries ?? 0) + 1 : work.attempt;
+  if (
+    attempt >= MAX_INFRA_RETRY_ATTEMPTS ||
+    !isTransientTrainInfraFailure(pipeline)
+  )
+    return null;
+  return {
+    kind: "stale-base",
+    newBaseSha: currentMain,
+    ...(separate ? { infraRetry: true } : {}),
+    ...(configError ? { configError: true } : {}),
+    reason: `Merge Train CI #${String(pipeline.number)} ended with transient status ${pipeline.status} before any workflow failed; re-assembling automatically (attempt ${String(attempt + 1)}/${String(MAX_INFRA_RETRY_ATTEMPTS)}).`,
+  };
+}
+
 export async function resolveFailedTrainPipeline(
   work: MergeTrainWork,
   found: { readonly pipeline: WoodpeckerPipeline; readonly url: string },
@@ -59,17 +83,10 @@ export async function resolveFailedTrainPipeline(
   const ci = pipelineCiWindow(pipeline);
   const configError =
     pipeline.status === "error" && pipeline.workflows.length === 0;
-  if (
-    isTransientTrainInfraFailure(pipeline) &&
-    work.attempt < MAX_INFRA_RETRY_ATTEMPTS
-  ) {
+  const retry = infraRetry(work, pipeline, currentMain, configError);
+  if (retry !== null) {
     await deps.cleanupStale();
-    return {
-      kind: "stale-base",
-      newBaseSha: currentMain,
-      ...(configError ? { configError: true } : {}),
-      reason: `Merge Train CI #${String(pipeline.number)} ended with transient status ${pipeline.status} before any workflow failed; re-assembling automatically (attempt ${String(work.attempt + 1)}/${String(MAX_INFRA_RETRY_ATTEMPTS)}).`,
-    };
+    return retry;
   }
   const main = await deps.mainStatus();
   if (main.state === "red" && work.incidentId === undefined) {

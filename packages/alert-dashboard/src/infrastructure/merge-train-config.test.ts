@@ -25,6 +25,7 @@ describe("merge train flag configuration", () => {
     const answers: Record<string, unknown> = {
       mergeTrainEnabled: true,
       mergeTrainFlakeRetryEnabled: false,
+      mergeTrainEjectEnabled: true,
       mergeTrainSettings: JSON.stringify({
         coalesceWindowSeconds: 45,
         maxBatchSize: 8,
@@ -44,6 +45,7 @@ describe("merge train flag configuration", () => {
       speculativeOverlap: false,
       trainFirst: true,
       flakeRetryEnabled: false,
+      ejectEnabled: true,
     });
   });
 
@@ -67,6 +69,7 @@ describe("merge train flag configuration", () => {
       speculativeOverlap: true,
       trainFirst: false,
       flakeRetryEnabled: true,
+      ejectEnabled: false,
     });
   });
 

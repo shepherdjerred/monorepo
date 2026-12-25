@@ -299,6 +299,15 @@ export async function nextTrainWork(
     revision: saved.revision,
     flakeRetries: saved.flakeRetries,
     flakeRetryEnabled: config.flakeRetryEnabled,
+    // Left out when off, so a worker from before ejecting still parses this.
+    ...(config.ejectEnabled
+      ? {
+          ejectEnabled: true,
+          ...(saved.infraRetries === undefined
+            ? {}
+            : { infraRetries: saved.infraRetries }),
+        }
+      : {}),
     ...(saved.incidentId === undefined ? {} : { incidentId: saved.incidentId }),
     kind,
     baseSha: saved.baseSha,

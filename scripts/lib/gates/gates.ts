@@ -46,6 +46,19 @@ export const ROOT_GATES: ReadonlyMap<string, string> = new Map([
   ["check-platform-conventions", "bun run check-platform-conventions"],
 ]);
 
+/**
+ * What a Merge Train also runs before naming a member. `check-large-change`
+ * judges one pull request at a time, so before a push it would count a whole
+ * stack as one change.
+ */
+export const TRAIN_GATES: ReadonlyMap<string, string> = new Map([
+  ...ROOT_GATES,
+  [
+    "check-large-change",
+    "bun run check-large-change, then split the change or add config/large-changes/<branch-name>.json",
+  ],
+]);
+
 /** The command that reproduces and explains one failed Turbo task. */
 function fixFor(taskId: string): string {
   const [workspace = "", task = ""] = taskId.split("#", 2);

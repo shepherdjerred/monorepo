@@ -3,8 +3,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { formatTrainCommitMessage } from "@shepherdjerred/ops-model/merge-train.ts";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { trainMembers } from "../../lib/merge-train/rebuild.ts";
 import { createGitFixture, type GitFixture } from "../../lib/test-git.ts";
-import { trainMembers } from "./changes.ts";
 import { tolerance } from "./evaluate.ts";
 import { main } from "./index.ts";
 import { isLargeChangeSource, parseNumstat } from "./measure.ts";
@@ -434,7 +434,7 @@ describe("a Merge Train", () => {
     await fixture.put("packages/a/src/extra.ts", lines(1));
     fixture.git("add", "--all");
     fixture.git("commit", "--quiet", "--amend", "--no-edit");
-    await expect(check(TRAIN)).rejects.toThrow("their sizes are unknown");
+    await expect(check(TRAIN)).rejects.toThrow("what each added is unknown");
   });
 
   test("a member that does not merge fails", async () => {

@@ -237,3 +237,83 @@ describe("merge train state machine", () => {
     expect(trainNeedsAction({ state: "failed" })).toBe(false);
   });
 });
+
+describe("ejecting members", () => {
+  const verifying = train({
+    state: "verifying",
+    branchName: "merge-train/MT-1-a1",
+    trainSha,
+    members: [1, 2, 3].map((index) => ({
+      ...member(index),
+      expectedTreeSha: tree1,
+    })),
+  });
+  const eject = (...batches: number[]) =>
+    applyTrainOutcome(verifying, "verify", {
+      kind: "eject",
+      newBaseSha: nextBase,
+      evicted: batches.map((index) => ({
+        batchId: `MB-${String(index)}`,
+        pr: 100 + index,
+        reason: `PR #${String(100 + index)} breaks jscpd`,
+      })),
+      reason: "Took out the culprit",
+    });
+
+  test("re-assembles the rest as the same train", () => {
+    const next = eject(2);
+    expect(MergeTrainStatusSchema.parse(next)).toMatchObject({
+      id: "MT-1",
+      state: "assembling",
+      attempt: 2,
+      flakeRetries: 0,
+      baseSha: nextBase,
+      branchName: null,
+      trainSha: null,
+    });
+    expect(
+      next.members.map(({ status, expectedTreeSha }) => [
+        status,
+        expectedTreeSha,
+      ]),
+    ).toEqual([
+      ["included", null],
+      ["needs_action", null],
+      ["included", null],
+    ]);
+    expect(next.members[1]?.reason).toBe("PR #102 breaks jscpd");
+  });
+
+  test("fails the train when nobody is left, keeping its branch for cleanup", () => {
+    const next = eject(1, 2, 3);
+    expect(next).toMatchObject({
+      state: "failed",
+      attempt: 1,
+      branchName: "merge-train/MT-1-a1",
+    });
+    expect(trainClaimKind(next, false)).toBe("cleanup");
+  });
+
+  test("refuses a batch that is not aboard, and any step but verify", () => {
+    expect(() => eject(7)).toThrow("not in this merge train");
+    expect(() =>
+      applyTrainOutcome(verifying, "land", {
+        kind: "eject",
+        newBaseSha: nextBase,
+        evicted: [{ batchId: "MB-1", reason: "x" }],
+        reason: "x",
+      }),
+    ).toThrow("Invalid land train outcome");
+  });
+
+  test("counts infrastructure retries on their own", () => {
+    const retried = applyTrainOutcome(verifying, "verify", {
+      kind: "stale-base",
+      newBaseSha: nextBase,
+      infraRetry: true,
+      reason: "killed",
+    });
+    expect(retried).toMatchObject({ attempt: 2, infraRetries: 1 });
+    expect(eject(2).infraRetries).toBeUndefined();
+  });
+});

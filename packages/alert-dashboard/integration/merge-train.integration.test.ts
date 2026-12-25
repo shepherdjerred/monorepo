@@ -73,6 +73,7 @@ async function setup(
     speculativeOverlap: true,
     trainFirst: false,
     flakeRetryEnabled: true,
+    ejectEnabled: false,
     ...configOverrides,
   };
   const { app, module, post } = mountMergeTestApp({
@@ -382,6 +383,80 @@ test("auto-bisects a failing multi-batch train and isolates the guilty single ba
   // Once first child is landed, sibling immediately claims assemble onto new main.
   const secondChild = await fx.claimTrain();
   expect(secondChild).toMatchObject({ id: children[1]?.id, kind: "assemble" });
+});
+
+test("an ejected PR needs action while the rest re-assemble as the same train", async () => {
+  await using fx = await setup({ ejectEnabled: true });
+  const batches = [
+    await fx.submitPr(311),
+    await fx.submitPr(312),
+    await fx.submitPr(313),
+  ];
+  for (const expected of batches) {
+    const work = await fx.claimBatch();
+    if (!work) throw new Error("Expected prepare");
+    expect(work.id).toBe(expected.id);
+    await fx.reportBatch(work, {
+      kind: "needs-train",
+      baseSha,
+      reason: "Eligible",
+    });
+  }
+  const [first, guilty, last] = batches;
+  if (!first || !guilty || !last) throw new Error("Expected three batches");
+  const assemble = await fx.claimTrain();
+  if (!assemble) throw new Error("Expected assemble");
+  expect(assemble.ejectEnabled).toBe(true);
+  await fx.reportTrain(assemble, {
+    kind: "assembled",
+    baseSha,
+    branchName: `merge-train/${assemble.id}-a1`,
+    trainSha,
+    included: batches.map(({ id }) => ({
+      batchId: id,
+      expectedTreeSha: tree1,
+    })),
+    evicted: [],
+  });
+  await fx.sql`UPDATE merge_trains SET available_at = now() WHERE id = ${assemble.id}`;
+  const verify = await fx.claimTrain();
+  if (!verify) throw new Error("Expected verify");
+  const reason = "PR #312 makes check-system-budgets fail";
+  await fx.reportTrain(verify, {
+    kind: "eject",
+    newBaseSha: baseSha,
+    evicted: [{ batchId: guilty.id, pr: 312, reason }],
+    reason: "Took out #312",
+    pipelineUrl: woodpeckerPipelineLink(91).url,
+  });
+
+  const again = await fx.claimTrain();
+  expect(again).toMatchObject({
+    id: assemble.id,
+    kind: "assemble",
+    attempt: 2,
+  });
+  expect(
+    again?.members
+      .filter(({ status }) => status === "included")
+      .map(({ batchId }) => batchId),
+  ).toEqual([first.id, last.id]);
+  const read = async (id: string) => {
+    const res = await fx.app.request(`${base}/${id}`, { headers: operator });
+    return MergeStatusSchema.parse(await res.json());
+  };
+  const blocked = await read(guilty.id);
+  expect(blocked).toMatchObject({
+    state: "needs-action",
+    affectedPr: 312,
+    reason,
+  });
+  expect(blocked.trainId).toBeUndefined();
+  const kept = await read(first.id);
+  expect(kept.trainId).toBe(assemble.id);
+  // Nothing was split.
+  const trains = await fx.app.request(`${base}/trains`, { headers: operator });
+  expect(MergeTrainListSchema.parse(await trains.json()).items).toHaveLength(1);
 });
 
 test("idle single fresh ready batch uses 0s fast-path without spawning a Merge Train", async () => {
