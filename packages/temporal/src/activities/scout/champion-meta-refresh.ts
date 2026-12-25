@@ -24,7 +24,7 @@ export const CHAMPION_META_SNAPSHOT_PATH = `${FRONTEND_ROOT}/src/data/generated/
  */
 export const CHAMPION_META_SNAPSHOT_V2_DIRECTORY = `${FRONTEND_ROOT}/src/data/generated/champion-meta`;
 /**
- * Present in every error the snapshot's size, change-set or champion-count
+ * Present in every error the snapshot's size, change-set or page-count
  * guard raises (`snapshot-v2-budget.ts` in the Scout data package). A retry
  * minutes later would find the same data, so the activity does not retry it.
  */
@@ -164,9 +164,9 @@ export const championMetaActivities = {
    * snapshots the Scout champion pages are built from (the single file, and
    * the split snapshot v2 beside it), and open a PR when they differ.
    * Deterministic (no agent). A split snapshot that is empty or has far fewer
-   * champions than the committed one fails the refresh. A split snapshot over
-   * its size budget, or one that would change more files than a PR can carry,
-   * fails the refresh instead of being truncated (AI-1031).
+   * champions than the committed one, or roles on the same patch, fails the
+   * refresh. One over its size budget, or that would change more files than a
+   * PR can carry, fails it too instead of being truncated (AI-1031).
    */
   async refreshChampionMeta(
     input: ChampionMetaWorkflowInput,
