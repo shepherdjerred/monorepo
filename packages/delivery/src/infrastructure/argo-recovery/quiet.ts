@@ -108,6 +108,20 @@ function reversibleTargets(
   }
 }
 
+/**
+ * The Applications of a deployment a later release can redo or reverse, or
+ * null when this one is not such a deployment.
+ */
+export function reversibleDeploymentTargets(
+  definition: unknown,
+  kind: string,
+): SyncTarget[] | null {
+  const model = RecipeDefinitionSchema.safeParse(definition);
+  return model.success && REVERSIBLE_DEPLOYMENT_KINDS.has(kind)
+    ? reversibleTargets(model.data)
+    : null;
+}
+
 const QuietApplicationSchema = z.object({
   metadata: ArgoRecoverySchema.shape.metadata,
   operation: z.unknown().optional(),
@@ -191,11 +205,10 @@ export async function inspectQuietTargets(
     readWorkerJobs?: KubernetesRead;
   },
 ): Promise<EvidenceInput[]> {
-  const model = RecipeDefinitionSchema.safeParse(detail.pipeline.definition);
-  const targets =
-    model.success && REVERSIBLE_DEPLOYMENT_KINDS.has(detail.deployment.kind)
-      ? reversibleTargets(model.data)
-      : null;
+  const targets = reversibleDeploymentTargets(
+    detail.pipeline.definition,
+    detail.deployment.kind,
+  );
   if (targets === null)
     throw new DeliveryError(
       "INVALID",

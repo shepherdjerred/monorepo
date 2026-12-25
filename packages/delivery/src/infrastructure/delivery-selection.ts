@@ -22,6 +22,7 @@ import {
   staysOffered,
 } from "./selection/source-acceptance.ts";
 import { releaseStrandedOwnership } from "./terminal-ownership.ts";
+import { mayRequestAgain, type FailedRelease } from "./selection/rerequest.ts";
 
 /** Platform and control-plane pipelines reconcile through their own typed requests. */
 function specializedPipeline(stored: StoredRecipeDefinition) {
@@ -67,8 +68,9 @@ async function reconcileEnvironment(
   });
   // D2: a recovery-required failure holds the environment until its reader
   // settles it (D5). A settled release failure or cancellation suppresses only
-  // its own set revision (automaticSelectionBlocked), so a newer revision
-  // still deploys. A request awaiting approval is superseded only when it is
+  // its own set revision (automaticSelectionBlocked, which lets a reversible
+  // failure be requested once more), so a newer revision still deploys. A
+  // request awaiting approval is superseded only when it is
   // automatic and undecided (D3).
   if (
     last !== null &&
@@ -307,7 +309,9 @@ export async function expireLeases(this: DeliveryContext, actor: Principal) {
 export async function automaticSelectionBlocked(
   this: DeliveryContext,
   input: {
-    last: (Parameters<typeof staysOffered>[2] & { id: string }) | null;
+    last:
+      | (Parameters<typeof staysOffered>[2] & FailedRelease & { id: string })
+      | null;
     sourceId: string | null;
   },
   targetId: string,
@@ -317,8 +321,12 @@ export async function automaticSelectionBlocked(
   if (last === null) return false;
   switch (last.status) {
     case "canceled":
-    case "failed":
       return last.versionSetRevisionId === targetId;
+    case "failed":
+      return (
+        last.versionSetRevisionId === targetId &&
+        !(await mayRequestAgain.call(this, last))
+      );
     case "queued":
     case "awaiting_approval":
       return (
