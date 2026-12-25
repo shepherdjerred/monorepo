@@ -169,20 +169,23 @@ model MuteFilter {
 }
 
 model StoryRankSnapshot {
-  itemId      Int      @id @map("item_id")
+  itemId      Int       @id @map("item_id")
   title       String
   url         String?
   domain      String?
   by          String
-  storyTime   DateTime @map("story_time") @db.Timestamptz(6)
-  bestRank    Int      @map("best_rank")
-  currentRank Int?     @map("current_rank")
-  score       Int      @default(0)
-  descendants Int      @default(0)
-  firstSeenAt DateTime @default(now()) @map("first_seen_at") @db.Timestamptz(6)
-  lastSeenAt  DateTime @default(now()) @map("last_seen_at") @db.Timestamptz(6)
+  storyTime   DateTime  @map("story_time") @db.Timestamptz(6)
+  bestRank    Int       @map("best_rank")
+  currentRank Int?      @map("current_rank")
+  score       Int       @default(0)
+  descendants Int       @default(0)
+  firstSeenAt DateTime  @default(now()) @map("first_seen_at") @db.Timestamptz(6)
+  lastSeenAt  DateTime  @default(now()) @map("last_seen_at") @db.Timestamptz(6)
+  /// First time the story was ranked 30 or better; null if it never was.
+  frontPageAt DateTime? @map("front_page_at") @db.Timestamptz(6)
 
   @@index([storyTime(sort: Desc)])
+  @@index([frontPageAt(sort: Desc)])
   @@index([bestRank, storyTime(sort: Desc)])
   @@map("hn_story_rank_snapshots")
 }

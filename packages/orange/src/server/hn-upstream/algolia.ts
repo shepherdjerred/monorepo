@@ -6,7 +6,6 @@ import {
   mapHitToStory,
   mapSearchHits,
   parseUtcDayWindow,
-  SECONDS_PER_DAY,
 } from "./algolia-mappers.ts";
 import {
   AlgoliaRawItemSchema,
@@ -24,7 +23,6 @@ const ALGOLIA_BASE_URL = "https://hn.algolia.com/api/v1";
 const REQUEST_TIMEOUT_MS = 10_000;
 const ITEM_CACHE_TTL_MS = 45_000;
 const ITEM_CACHE_MAX_ENTRIES = 1000;
-const BACKFILL_HITS_PER_PAGE = 100;
 const USER_ACTIVITY_LIMIT = 20;
 
 export type AlgoliaClientOptions = {
@@ -53,8 +51,9 @@ export type AlgoliaClient = {
     dayIso: string,
     page: number,
   ) => Promise<UpstreamFeedPage>;
-  readonly fetchRecentFrontPageBackfill: (
-    days: number,
+  readonly fetchTopStoriesByDay: (
+    dayIso: string,
+    limit: number,
   ) => Promise<readonly UpstreamStory[]>;
   readonly fetchUserActivity: (
     username: string,
@@ -208,33 +207,21 @@ export function createAlgoliaClient(
     };
   }
 
-  async function getRecentFrontPageBackfill(
-    days: number,
+  async function getTopStoriesByDay(
+    dayIso: string,
+    limit: number,
   ): Promise<readonly UpstreamStory[]> {
-    const sinceSec =
-      Math.floor(now() / 1000) -
-      Math.max(1, Math.min(30, days)) * SECONDS_PER_DAY;
-    const [frontRaw, recentRaw] = await Promise.all([
-      requestJson(
-        `search_by_date?${new URLSearchParams({ tags: "front_page", hitsPerPage: String(BACKFILL_HITS_PER_PAGE) }).toString()}`,
-      ),
-      requestJson(
-        `search_by_date?${new URLSearchParams({
-          tags: "story",
-          hitsPerPage: String(BACKFILL_HITS_PER_PAGE),
-          numericFilters: `created_at_i>=${String(sinceSec)},points>=50`,
-        }).toString()}`,
-      ),
-    ]);
-    const seen = new Map<number, UpstreamStory>();
-    for (const rawHit of [
-      ...AlgoliaSearchResponseSchema.parse(frontRaw).hits,
-      ...AlgoliaSearchResponseSchema.parse(recentRaw).hits,
-    ]) {
-      const story = mapHitToStory(rawHit);
-      if (story !== null && !seen.has(story.id)) seen.set(story.id, story);
-    }
-    return [...seen.values()];
+    const { startSec, endSec } = parseUtcDayWindow(dayIso);
+    // With no query text, Algolia's `search` ranks by points.
+    const params = new URLSearchParams({
+      tags: "story",
+      hitsPerPage: String(limit),
+      numericFilters: `created_at_i>=${String(startSec)},created_at_i<${String(endSec)}`,
+    });
+    const { hits } = AlgoliaSearchResponseSchema.parse(
+      await requestJson(`search?${params.toString()}`),
+    );
+    return hits.flatMap((hit) => mapHitToStory(hit) ?? []);
   }
 
   async function getUserActivity(
@@ -262,7 +249,7 @@ export function createAlgoliaClient(
     fetchAlgoliaItem: getItem,
     searchAlgolia: search,
     fetchFrontPageByDate: getFrontPageByDate,
-    fetchRecentFrontPageBackfill: getRecentFrontPageBackfill,
+    fetchTopStoriesByDay: getTopStoriesByDay,
     fetchUserActivity: getUserActivity,
     invalidateItem: (itemId: number) => {
       itemCache.delete(itemId);
@@ -290,13 +277,6 @@ export function fetchFrontPageByDate(
   options?: AlgoliaClientOptions,
 ): Promise<UpstreamFeedPage> {
   return createAlgoliaClient(options).fetchFrontPageByDate(dayIso, page);
-}
-
-export function fetchRecentFrontPageBackfill(
-  days: number,
-  options?: AlgoliaClientOptions,
-): Promise<readonly UpstreamStory[]> {
-  return createAlgoliaClient(options).fetchRecentFrontPageBackfill(days);
 }
 
 export function fetchUserActivity(

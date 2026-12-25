@@ -277,13 +277,18 @@ export function getFixtureFrontPageByDate(
   };
 }
 
-export function getFixtureRecentBackfill(
+export function getFixtureTopStoriesByDay(
   state: FixtureState,
-  days: number,
+  dayIso: string,
+  limit: number,
 ): readonly UpstreamStory[] {
-  const cutoff =
-    Math.floor(Date.now() / 1000) - Math.max(1, days) * SECONDS_PER_DAY;
   return state.stories
-    .filter((s) => s.base.itemType !== "job" && s.base.time >= cutoff)
+    .filter(
+      (s) =>
+        s.base.itemType !== "job" &&
+        new Date(s.base.time * 1000).toISOString().startsWith(dayIso),
+    )
+    .toSorted((a, b) => b.base.score - a.base.score)
+    .slice(0, limit)
     .map((s) => toUpstreamStory(s));
 }

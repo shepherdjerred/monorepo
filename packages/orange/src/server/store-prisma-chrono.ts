@@ -3,16 +3,7 @@ import {
   type PrismaClient,
   type StoryRankSnapshot as PrismaStoryRankSnapshot,
 } from "#generated/prisma/client.ts";
-import type { ChronoFilter } from "@shepherdjerred/orange/shared/types.ts";
 import type { StoryRankRecord, UpsertStoryRankInput } from "./store-types.ts";
-
-const PRISMA_CHRONO_MAX_RANK: Readonly<Record<ChronoFilter, number | null>> = {
-  top10: 10,
-  top20: 20,
-  top50pct: 15,
-  homepage: 30,
-  all: null,
-};
 
 function toPrismaRankRecord(row: PrismaStoryRankSnapshot): StoryRankRecord {
   return {
@@ -28,6 +19,7 @@ function toPrismaRankRecord(row: PrismaStoryRankSnapshot): StoryRankRecord {
     descendants: row.descendants,
     firstSeenAt: row.firstSeenAt,
     lastSeenAt: row.lastSeenAt,
+    frontPageAt: row.frontPageAt,
   };
 }
 
@@ -44,6 +36,7 @@ function deduplicateRankInputs(
         ...item,
         rank: Math.min(existing.rank, item.rank),
         currentRank: item.currentRank ?? existing.currentRank,
+        frontPageAt: existing.frontPageAt ?? item.frontPageAt,
       });
     }
   }
@@ -63,14 +56,15 @@ export async function upsertPrismaRankSnapshots(
           Prisma.sql`(
             ${item.itemId}, ${item.title}, ${item.url}, ${item.domain},
             ${item.by}, ${item.storyTime}, ${item.rank}, ${item.currentRank},
-            ${item.score}, ${item.descendants}, NOW(), NOW()
+            ${item.score}, ${item.descendants}, NOW(), NOW(),
+            ${item.frontPageAt}::timestamptz
           )`,
       );
       await tx.$executeRaw(Prisma.sql`
         INSERT INTO "hn_story_rank_snapshots" (
           "item_id", "title", "url", "domain", "by", "story_time",
           "best_rank", "current_rank", "score", "descendants",
-          "first_seen_at", "last_seen_at"
+          "first_seen_at", "last_seen_at", "front_page_at"
         ) VALUES ${Prisma.join(valueTuples)}
         ON CONFLICT ("item_id") DO UPDATE SET
           "title" = EXCLUDED."title",
@@ -85,7 +79,11 @@ export async function upsertPrismaRankSnapshots(
           "current_rank" = EXCLUDED."current_rank",
           "score" = EXCLUDED."score",
           "descendants" = EXCLUDED."descendants",
-          "last_seen_at" = NOW()
+          "last_seen_at" = NOW(),
+          "front_page_at" = COALESCE(
+            "hn_story_rank_snapshots"."front_page_at",
+            EXCLUDED."front_page_at"
+          )
       `);
     }
 
@@ -103,26 +101,50 @@ export async function upsertPrismaRankSnapshots(
   return deduped.length;
 }
 
-export async function listPrismaChronoStories(
+export async function listPrismaTrackedStories(
   prisma: PrismaClient,
-  input: {
-    readonly filter: ChronoFilter;
-    readonly beforeTime?: Date | undefined;
-    readonly limit: number;
-  },
+  limit: number,
 ): Promise<readonly StoryRankRecord[]> {
-  const maxRank = PRISMA_CHRONO_MAX_RANK[input.filter];
   const rows = await prisma.storyRankSnapshot.findMany({
-    where: {
-      ...(maxRank === null ? {} : { bestRank: { lte: maxRank } }),
-      ...(input.beforeTime === undefined
-        ? {}
-        : { storyTime: { lt: input.beforeTime } }),
-    },
     orderBy: [{ storyTime: "desc" }, { itemId: "desc" }],
-    take: input.limit,
+    take: limit,
   });
   return rows.map((row) => toPrismaRankRecord(row));
+}
+
+export async function listPrismaFrontPageStories(
+  prisma: PrismaClient,
+  from: Date,
+  to: Date,
+): Promise<readonly StoryRankRecord[]> {
+  const rows = await prisma.storyRankSnapshot.findMany({
+    where: { frontPageAt: { gte: from, lt: to } },
+  });
+  return rows.map((row) => toPrismaRankRecord(row));
+}
+
+export async function listPrismaCurrentFrontPage(
+  prisma: PrismaClient,
+  maxRank: number,
+): Promise<readonly StoryRankRecord[]> {
+  const rows = await prisma.storyRankSnapshot.findMany({
+    where: { currentRank: { lte: maxRank } },
+  });
+  return rows.map((row) => toPrismaRankRecord(row));
+}
+
+export async function latestPrismaFrontPageAt(
+  prisma: PrismaClient,
+  before: Date | null,
+): Promise<Date | null> {
+  const row = await prisma.storyRankSnapshot.findFirst({
+    where: {
+      frontPageAt: before === null ? { not: null } : { lt: before },
+    },
+    orderBy: { frontPageAt: "desc" },
+    select: { frontPageAt: true },
+  });
+  return row?.frontPageAt ?? null;
 }
 
 export async function getPrismaBestRanksByIds(

@@ -51,7 +51,8 @@ export default defineConfig({
     { name: "phone", use: { ...devices["iPhone 13"] } },
   ],
   webServer: {
-    command: `bun run build && ORANGE_FIXTURE_MODE=1 bun src/fixture-server.ts ${port}`,
+    command: `bun run build && bun src/fixture-server.ts ${port}`,
+    env: { ORANGE_FIXTURE_MODE: "1" },
     url: `${baseURL}/healthz`,
     timeout: 60_000,
     reuseExistingServer: reusable === "1",

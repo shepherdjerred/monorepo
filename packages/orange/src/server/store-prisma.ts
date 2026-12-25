@@ -1,6 +1,5 @@
 import type {
   AccountPreferences,
-  ChronoFilter,
   MuteFilterDto,
   MuteFilterKind,
   NoteColor,
@@ -12,7 +11,10 @@ import type {
 import { PrismaCategoryStore } from "./store-prisma-categories.ts";
 import {
   getPrismaBestRanksByIds,
-  listPrismaChronoStories,
+  latestPrismaFrontPageAt,
+  listPrismaCurrentFrontPage,
+  listPrismaFrontPageStories,
+  listPrismaTrackedStories,
   upsertPrismaRankSnapshots,
 } from "./store-prisma-chrono.ts";
 import {
@@ -316,10 +318,6 @@ export class PrismaHnStore extends PrismaCategoryStore implements HnStore {
     return fetchPrismaViewerOverlay(this.prisma, accountId, itemIds, usernames);
   }
 
-  countStoryRankSnapshots(): Promise<number> {
-    return this.prisma.storyRankSnapshot.count();
-  }
-
   upsertStoryRankSnapshots(
     items: readonly UpsertStoryRankInput[],
     clearOtherCurrentRanks: boolean,
@@ -331,12 +329,25 @@ export class PrismaHnStore extends PrismaCategoryStore implements HnStore {
     );
   }
 
-  listChronoStories(input: {
-    readonly filter: ChronoFilter;
-    readonly beforeTime?: Date | undefined;
-    readonly limit: number;
-  }): Promise<readonly StoryRankRecord[]> {
-    return listPrismaChronoStories(this.prisma, input);
+  listTrackedStories(limit: number): Promise<readonly StoryRankRecord[]> {
+    return listPrismaTrackedStories(this.prisma, limit);
+  }
+
+  listFrontPageStories(
+    from: Date,
+    to: Date,
+  ): Promise<readonly StoryRankRecord[]> {
+    return listPrismaFrontPageStories(this.prisma, from, to);
+  }
+
+  listCurrentFrontPageStories(
+    maxRank: number,
+  ): Promise<readonly StoryRankRecord[]> {
+    return listPrismaCurrentFrontPage(this.prisma, maxRank);
+  }
+
+  latestFrontPageAt(before: Date | null): Promise<Date | null> {
+    return latestPrismaFrontPageAt(this.prisma, before);
   }
 
   getBestRanksByIds(

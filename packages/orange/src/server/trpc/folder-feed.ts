@@ -82,10 +82,7 @@ export async function loadFolderFeed(
     store.listCategoryFolders(account.id),
     store.listCategoryRules(account.id),
     store.listAccountCategoryPrefs(account.id),
-    store.listChronoStories({
-      filter: "all",
-      limit: FOLDER_CANDIDATE_LIMIT,
-    }),
+    store.listTrackedStories(FOLDER_CANDIDATE_LIMIT),
   ]);
   const record = folders.find((folder) => folder.slug === slug);
   if (record === undefined) return null;

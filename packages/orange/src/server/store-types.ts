@@ -1,6 +1,5 @@
 import type {
   AccountPreferences,
-  ChronoFilter,
   MuteFilterDto,
   MuteFilterKind,
   NoteColor,
@@ -56,6 +55,8 @@ export type StoryRankRecord = {
   readonly descendants: number;
   readonly firstSeenAt: Date;
   readonly lastSeenAt: Date;
+  /** First time the story was ranked 30 or better; null if it never was. */
+  readonly frontPageAt: Date | null;
 };
 
 export type UpsertStoryRankInput = {
@@ -69,6 +70,8 @@ export type UpsertStoryRankInput = {
   readonly currentRank: number | null;
   readonly score: number;
   readonly descendants: number;
+  /** Recorded only if the story has no earlier front-page time. */
+  readonly frontPageAt: Date | null;
 };
 
 export type ViewerOverlay = {
@@ -226,16 +229,25 @@ export type HnStore = HnCategoryStore & {
     usernames: readonly string[],
   ) => Promise<ViewerOverlay>;
 
-  readonly countStoryRankSnapshots: () => Promise<number>;
   readonly upsertStoryRankSnapshots: (
     items: readonly UpsertStoryRankInput[],
     clearOtherCurrentRanks: boolean,
   ) => Promise<number>;
-  readonly listChronoStories: (input: {
-    readonly filter: ChronoFilter;
-    readonly beforeTime?: Date | undefined;
-    readonly limit: number;
-  }) => Promise<readonly StoryRankRecord[]>;
+  /** Every tracked story, newest submission first. */
+  readonly listTrackedStories: (
+    limit: number,
+  ) => Promise<readonly StoryRankRecord[]>;
+  /** Stories that reached the front page in `[from, to)`. */
+  readonly listFrontPageStories: (
+    from: Date,
+    to: Date,
+  ) => Promise<readonly StoryRankRecord[]>;
+  /** Stories ranked `maxRank` or better in the latest snapshot. */
+  readonly listCurrentFrontPageStories: (
+    maxRank: number,
+  ) => Promise<readonly StoryRankRecord[]>;
+  /** The most recent front-page time, optionally before a given moment. */
+  readonly latestFrontPageAt: (before: Date | null) => Promise<Date | null>;
   readonly getBestRanksByIds: (
     itemIds: readonly number[],
   ) => Promise<ReadonlyMap<number, number>>;

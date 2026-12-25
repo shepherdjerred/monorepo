@@ -233,6 +233,7 @@ describe("story and chrono hydration", () => {
       descendants: 95,
       firstSeenAt: new Date("2026-02-01T12:05:00.000Z"),
       lastSeenAt: new Date("2026-02-01T13:00:00.000Z"),
+      frontPageAt: null,
     };
     const overlay: ViewerOverlay = {
       ...EMPTY_VIEWER_OVERLAY,

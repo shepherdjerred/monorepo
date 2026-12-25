@@ -46,6 +46,12 @@ afterAll(async () => {
   await closeDatabase?.();
 });
 
+function sortedIds(rows: readonly { readonly itemId: number }[]): number[] {
+  return rows.map((r) => r.itemId).toSorted((x, y) => x - y);
+}
+
+const FRONT_PAGE_MS = Date.UTC(2026, 6, 10, 9);
+
 describe("PrismaHnStore accounts, sessions, and viewer data", () => {
   test("ping, Account, and Session lifecycle with tenant isolation", async () => {
     const s = requireStore();
@@ -241,6 +247,7 @@ describe("PrismaHnStore StoryRankSnapshot and Chrono filtering", () => {
           currentRank: 12,
           score: 50,
           descendants: 10,
+          frontPageAt: new Date(FRONT_PAGE_MS + 60_000 * 12),
         },
         {
           itemId: 20,
@@ -253,6 +260,7 @@ describe("PrismaHnStore StoryRankSnapshot and Chrono filtering", () => {
           currentRank: 25,
           score: 30,
           descendants: 5,
+          frontPageAt: new Date(FRONT_PAGE_MS + 60_000 * 25),
         },
       ],
       true,
@@ -271,6 +279,7 @@ describe("PrismaHnStore StoryRankSnapshot and Chrono filtering", () => {
           currentRank: 3,
           score: 210,
           descendants: 80,
+          frontPageAt: new Date(FRONT_PAGE_MS + 60_000 * 3),
         },
       ],
       true,
@@ -289,6 +298,7 @@ describe("PrismaHnStore StoryRankSnapshot and Chrono filtering", () => {
           currentRank: 18,
           score: 220,
           descendants: 90,
+          frontPageAt: new Date(FRONT_PAGE_MS + 60_000 * 18),
         },
         {
           itemId: 30,
@@ -301,6 +311,7 @@ describe("PrismaHnStore StoryRankSnapshot and Chrono filtering", () => {
           currentRank: 14,
           score: 110,
           descendants: 40,
+          frontPageAt: new Date(FRONT_PAGE_MS + 60_000 * 14),
         },
         {
           itemId: 40,
@@ -313,6 +324,7 @@ describe("PrismaHnStore StoryRankSnapshot and Chrono filtering", () => {
           currentRank: 19,
           score: 90,
           descendants: 25,
+          frontPageAt: new Date(FRONT_PAGE_MS + 60_000 * 19),
         },
         {
           itemId: 50,
@@ -325,18 +337,19 @@ describe("PrismaHnStore StoryRankSnapshot and Chrono filtering", () => {
           currentRank: 35,
           score: 40,
           descendants: 12,
+          frontPageAt: null,
         },
       ],
       true,
     );
 
-    expect(await s.countStoryRankSnapshots()).toBe(5);
     const bestRanks = await s.getBestRanksByIds([10, 20, 30, 40, 50]);
     expect(bestRanks.get(10)).toBe(3);
     expect(bestRanks.get(20)).toBe(25);
 
-    const all = await s.listChronoStories({ filter: "all", limit: 20 });
+    const all = await s.listTrackedStories(20);
     expect(all.map((r) => r.itemId)).toEqual([50, 40, 30, 20, 10]);
+    expect(await s.listTrackedStories(2)).toHaveLength(2);
     expect(all.find((r) => r.itemId === 10)).toMatchObject({
       bestRank: 3,
       currentRank: 18,
@@ -345,27 +358,29 @@ describe("PrismaHnStore StoryRankSnapshot and Chrono filtering", () => {
       bestRank: 25,
       currentRank: null,
     });
+    // Rank 35 never reached the front page.
+    expect(all.find((r) => r.itemId === 50)?.frontPageAt).toBeNull();
 
-    const top10 = await s.listChronoStories({ filter: "top10", limit: 20 });
-    expect(top10.map((r) => r.itemId)).toEqual([10]);
+    const firstFrontPage = all.find((r) => r.itemId === 10)?.frontPageAt;
+    // A later snapshot at rank 18 must not move the first front-page time.
+    expect(firstFrontPage?.getTime()).toBeLessThan(FRONT_PAGE_MS + 18 * 60_000);
 
-    const top50 = await s.listChronoStories({ filter: "top50pct", limit: 20 });
-    expect(top50.map((r) => r.itemId)).toEqual([30, 10]);
-
-    const top20 = await s.listChronoStories({ filter: "top20", limit: 20 });
-    expect(top20.map((r) => r.itemId)).toEqual([40, 30, 10]);
-
-    const homepage = await s.listChronoStories({
-      filter: "homepage",
-      limit: 20,
-    });
-    expect(homepage.map((r) => r.itemId)).toEqual([40, 30, 20, 10]);
-
-    const cursorPage = await s.listChronoStories({
-      filter: "all",
-      beforeTime: t4,
-      limit: 2,
-    });
-    expect(cursorPage.map((r) => r.itemId)).toEqual([30, 20]);
+    expect(sortedIds(await s.listCurrentFrontPageStories(30))).toEqual([
+      10, 30, 40,
+    ]);
+    const hour = 3_600_000;
+    expect(
+      sortedIds(
+        await s.listFrontPageStories(
+          new Date(FRONT_PAGE_MS),
+          new Date(FRONT_PAGE_MS + hour),
+        ),
+      ),
+    ).toEqual([10, 20, 30, 40]);
+    const latest = await s.latestFrontPageAt(null);
+    expect(latest?.getTime()).toBe(FRONT_PAGE_MS + 25 * 60_000);
+    const earlier = await s.latestFrontPageAt(latest);
+    expect(earlier?.getTime()).toBe(FRONT_PAGE_MS + 19 * 60_000);
+    expect(await s.latestFrontPageAt(new Date(FRONT_PAGE_MS))).toBeNull();
   });
 });

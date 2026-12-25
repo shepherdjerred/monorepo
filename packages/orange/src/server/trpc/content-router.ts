@@ -13,6 +13,7 @@ import {
   hydrateStories,
   shouldDimMuted,
 } from "@shepherdjerred/orange/server/hydration.ts";
+import { loadChronoPage } from "@shepherdjerred/orange/server/chrono/selection.ts";
 import type { ViewerOverlay } from "@shepherdjerred/orange/server/store-types.ts";
 import {
   ChronoFilterSchema,
@@ -108,43 +109,38 @@ export function createContentRouters(deps: HnTrpcDeps) {
       .input(
         z.object({
           filter: ChronoFilterSchema,
-          cursor: z.iso.datetime({ offset: true }).nullish(),
-          limit: z.number().int().min(1).max(200).default(50),
+          cursor: z.iso.date().nullish(),
         }),
       )
       .query(async ({ ctx, input }) => {
-        const beforeTime =
-          input.cursor === undefined || input.cursor === null
-            ? undefined
-            : new Date(input.cursor);
-        const rows = await deps.store.listChronoStories({
+        const page = await loadChronoPage(deps.store, {
           filter: input.filter,
-          beforeTime,
-          limit: input.limit + 1,
+          beforeDay: input.cursor ?? null,
         });
-        const hasMore = rows.length > input.limit;
-        const pageRows = hasMore ? rows.slice(0, input.limit) : rows;
+        const rows = page.days.flatMap((day) => day.stories);
         const overlay = await loadOverlay(
           deps,
           ctx,
-          pageRows.map((row) => row.itemId),
-          pageRows.map((row) => row.by),
+          rows.map((row) => row.itemId),
+          rows.map((row) => row.by),
         );
         const items = await addTopics(
           deps,
           ctx,
           hydrateChronoStories(
-            pageRows,
+            rows,
             overlay,
             shouldDimMuted(ctx.viewer?.account ?? null),
           ),
         );
-        const lastRow = pageRows.at(-1);
-        const nextBeforeTimeIso =
-          hasMore && lastRow !== undefined
-            ? lastRow.storyTime.toISOString()
-            : null;
-        return { items, nextBeforeTimeIso };
+        let start = 0;
+        const days = page.days.map(({ day, stories }) => {
+          const end = start + stories.length;
+          const dayItems = items.slice(start, end);
+          start = end;
+          return { day, items: dayItems };
+        });
+        return { days, nextBeforeDay: page.nextBeforeDay };
       }),
 
     frontByDate: publicProcedure

@@ -1,4 +1,4 @@
-import { runRankSnapshot } from "@shepherdjerred/orange/server/rank-snapshot.ts";
+import { runRankSnapshot } from "@shepherdjerred/orange/server/chrono/rank-snapshot.ts";
 import { createAuthRouter } from "./auth-router.ts";
 import { createCategoryRouter } from "./category-router.ts";
 import { createContentRouters } from "./content-router.ts";

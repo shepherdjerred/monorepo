@@ -84,16 +84,12 @@ export function ReadingPrefsSection(props: {
             }}
           >
             <option value="top">Classic HN Top Stories (/top)</option>
-            <option value="chrono">
-              hckrnews Chronological Peak-Rank (/chrono)
-            </option>
+            <option value="chrono">Chronological (/chrono)</option>
           </select>
         </div>
 
         <div className="hn-field">
-          <label htmlFor="pref-chrono-filter">
-            Default chronological peak-rank filter
-          </label>
+          <label htmlFor="pref-chrono-filter">Default chrono filter</label>
           <select
             id="pref-chrono-filter"
             value={prefs.chronoFilter}
@@ -105,9 +101,9 @@ export function ReadingPrefsSection(props: {
           >
             <option value="top10">Top 10</option>
             <option value="top20">Top 20</option>
-            <option value="top50pct">Top 50% (Top 15)</option>
-            <option value="homepage">Homepage (Top 30)</option>
-            <option value="all">All tracked stories</option>
+            <option value="top50pct">Top 50%</option>
+            <option value="homepage">On the homepage now</option>
+            <option value="all">All homepage stories</option>
           </select>
         </div>
 

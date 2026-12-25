@@ -3,8 +3,8 @@ import {
   getFixtureFeedPage,
   getFixtureFrontPageByDate,
   getFixtureItemDetail,
-  getFixtureRecentBackfill,
   getFixtureStoriesByIds,
+  getFixtureTopStoriesByDay,
   getFixtureTopStoryIds,
   getFixtureUserProfile,
   searchFixtureItems,
@@ -256,8 +256,8 @@ export function createFixtureHnUpstream(): FixtureHnUpstream {
     search: (input) => Promise.resolve(searchFixtureItems(state, input)),
     getFrontPageByDate: (dayIso, page) =>
       Promise.resolve(getFixtureFrontPageByDate(state, dayIso, page)),
-    getRecentFrontPageBackfill: (days) =>
-      Promise.resolve(getFixtureRecentBackfill(state, days)),
+    getTopStoriesByDay: (dayIso, limit) =>
+      Promise.resolve(getFixtureTopStoriesByDay(state, dayIso, limit)),
     invalidateItemCache: noopInvalidate,
     reset() {
       state = buildInitialState();
