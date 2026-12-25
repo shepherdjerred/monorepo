@@ -1,10 +1,7 @@
+import { NOTE_PREFIX } from "./types.ts";
 import type { EnrichedTransaction, TransactionEnrichment } from "./types.ts";
 import { setTransactionNotes } from "../monarch/client.ts";
 import { log } from "../logger.ts";
-
-// Notes written by this pipeline start with this marker so re-runs can
-// refresh them without ever clobbering a note the user wrote by hand.
-export const NOTE_PREFIX = "🧾 ";
 
 function money(amount: number): string {
   return `$${Math.abs(amount).toLocaleString("en-US", {

@@ -1,9 +1,6 @@
 import { describe, expect, test } from "vitest";
-import {
-  buildEnrichmentNote,
-  planEnrichmentNotes,
-  NOTE_PREFIX,
-} from "./notes.ts";
+import { buildEnrichmentNote, planEnrichmentNotes } from "./notes.ts";
+import { NOTE_PREFIX } from "./types.ts";
 import type { EnrichedTransaction } from "./types.ts";
 
 describe("buildEnrichmentNote", () => {

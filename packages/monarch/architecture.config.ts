@@ -1,4 +1,7 @@
 import { defineArchitecture } from "@shepherdjerred/architecture";
+import { boundaries } from "./architecture/boundaries.ts";
+import { vendors } from "./architecture/layers.ts";
+import { owners } from "./architecture/owners.ts";
 
 /**
  * Monarch's deep paths are horizontal, not layered.
@@ -13,27 +16,16 @@ import { defineArchitecture } from "@shepherdjerred/architecture";
  * silently becomes a change to two deep paths.
  *
  * `isolatedGroups` states that once. It expands to one boundary per member, so
- * adding an eighth vendor to the list forbids it in both directions with no
- * chance of an asymmetric hand-written matrix.
+ * adding a vendor to the list in `architecture/layers.ts` forbids it in both
+ * directions with no chance of an asymmetric hand-written matrix.
+ *
+ * `boundaries` says what each other layer may import, and `owners` says who may
+ * import the modules that write to Monarch or call a model.
  *
  * The layers sit under `src/lib/`, not directly under the source root, and the
  * source root stays `src` on purpose: narrowing it to `src/lib` to shorten
  * these names would take `src/index.ts` out of the always-on cycle check.
  */
-const vendors = [
-  "lib/amazon",
-  "lib/apple",
-  "lib/brokerage",
-  "lib/conservice",
-  "lib/costco",
-  "lib/equity",
-  "lib/loan",
-  "lib/paystub",
-  "lib/scl",
-  "lib/usaa",
-  "lib/venmo",
-];
-
 export default defineArchitecture({
   isolatedGroups: [
     {
@@ -47,16 +39,6 @@ export default defineArchitecture({
       layers: vendors,
     },
   ],
-  boundaries: [
-    {
-      name: "monarch-client-does-not-depend-on-the-pipeline",
-      comment:
-        "`lib/monarch/` is the Monarch Money API client: fetching transactions and categories and " +
-        "writing changes back. It is called by the pipeline and knows nothing about " +
-        "classification, enrichment or any particular merchant, which is what lets it be " +
-        "exercised on its own against the live API.",
-      from: "lib/monarch",
-      to: [...vendors, "lib/classifier", "lib/enrichment", "lib/verification"],
-    },
-  ],
+  boundaries,
+  owners,
 });

@@ -47,3 +47,18 @@ export const MonarchTransactionSchema = z.object({
 });
 
 export type MonarchTransaction = z.infer<typeof MonarchTransactionSchema>;
+
+export type SeparateDeepPathsResult = {
+  amazonTransactions: MonarchTransaction[];
+  venmoTransactions: MonarchTransaction[];
+  biltTransactions: MonarchTransaction[];
+  usaaTransactions: MonarchTransaction[];
+  sclTransactions: MonarchTransaction[];
+  appleTransactions: MonarchTransaction[];
+  costcoTransactions: MonarchTransaction[];
+  paystubTransactions: MonarchTransaction[];
+  equityTransactions: MonarchTransaction[];
+  loanTransactions: MonarchTransaction[];
+  brokerageTransactions: MonarchTransaction[];
+  regularTransactions: MonarchTransaction[];
+};

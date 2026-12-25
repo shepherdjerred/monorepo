@@ -1248,7 +1248,7 @@
     "packages/monarch/src/lib/amazon/scraper.ts": 466,
     "packages/monarch/src/lib/classifier/tier2.ts": 482,
     "packages/monarch/src/lib/monarch/api.ts": 405,
-    "packages/monarch/src/lib/monarch/client.ts": 471,
+    "packages/monarch/src/lib/monarch/client.ts": 460,
     "packages/native-release/src/asc-internal.ts": 441,
     "packages/native-release/src/asc.ts": 470,
     "packages/ops-clients/src/cloudflare.ts": 418,

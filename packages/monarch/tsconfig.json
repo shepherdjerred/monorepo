@@ -4,5 +4,10 @@
     "types": ["bun-types"],
     "noEmit": true
   },
-  "include": ["architecture.config.ts", "src/**/*.ts", "oxlint.config.ts"]
+  "include": [
+    "architecture.config.ts",
+    "architecture/**/*.ts",
+    "src/**/*.ts",
+    "oxlint.config.ts"
+  ]
 }
