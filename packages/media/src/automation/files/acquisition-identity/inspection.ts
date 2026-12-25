@@ -1,6 +1,6 @@
 import nodePath from "node:path";
 import { resolveTvMemberCoordinates } from "#domain/acquisition-identity/tv-member.ts";
-import { normalizeMediaTitle } from "#domain/release-parser.ts";
+import { normalizeMediaTitle } from "#domain/release-name/title.ts";
 import type { Database } from "#infrastructure/database.ts";
 import { DefaultAcquisitionIdentitySchema } from "#shared/acquisition/library-management.ts";
 import { fileIdentityEvidence, type IdentityTorrentFile } from "./evidence.ts";

@@ -1,5 +1,5 @@
 import { stat } from "node:fs/promises";
-import { normalizeMediaTitle } from "#domain/release-parser.ts";
+import { normalizeMediaTitle } from "#domain/release-name/title.ts";
 import type { TmdbClient, TmdbTitle } from "#integrations/tmdb.ts";
 import type { ProbedFileFacts } from "#shared/library-scan/contract.ts";
 import {

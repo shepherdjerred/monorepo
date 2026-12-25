@@ -6,7 +6,7 @@ import {
   type CatalogReference,
 } from "#shared/acquisition/catalog.ts";
 import { snapshotHash } from "#shared/encoding/hash.ts";
-import { normalizeMediaTitle } from "#domain/release-parser.ts";
+import { joinedTitle } from "#domain/release-name/title.ts";
 
 function buildCatalogIdentity(input: {
   kind: "movie" | "series";
@@ -89,12 +89,12 @@ export function isDistinctSeriesTitle(
 ) {
   const own = found.find((other) => other.id === series.id);
   if (own === undefined) return false;
-  const title = normalizeMediaTitle(series.name);
+  const title = joinedTitle(series.name);
   return !found.some(
     (other) =>
       other.id !== series.id &&
       [other.name, other.original_name].some(
-        (name) => normalizeMediaTitle(name) === title,
+        (name) => joinedTitle(name) === title,
       ) &&
       other.vote_count >= Math.max(1, own.vote_count * NAMESAKE_RATING_SHARE),
   );

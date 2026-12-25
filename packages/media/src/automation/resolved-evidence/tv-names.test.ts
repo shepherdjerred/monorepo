@@ -24,17 +24,41 @@ describe("ordinary TV release names", () => {
   });
 
   it.each([
-    ["an added language", "Fallout.S02E01.iTALiAN.1080p.WEB.H264-NTROPiC"],
-    ["another cut", "The.Office.S02E04.Extended.Cut.1080p.WEB-DL.H264-FLUX"],
-    ["a language after the source", "Silo.S03E07.1080p.WEB-DL.ITA.H265-TBK"],
-    ["a second season", "Better.Call.Saul.S04.S05.1080p.WEB-DL.x265-HETeam"],
-    ["a word a season pack cannot carry", "Silo.S01.Finale.1080p.WEB.H264-ABC"],
-    ["no source", "The.Pitt.S01E13.1080p.HEVC.x265-MeGusta"],
-    ["a name cut off after WEB-DL", "Shogun S01E06 Ladies 1080p DSNP WEB-DL"],
-  ])("does not guess at %s", (_reason, title) => {
-    expect(parseResolvedScene(profile, title).reasons).toEqual([
-      "source_parse_unsupported",
-    ]);
+    ["an added language", "Fallout.S02E01.iTALiAN.1080p.WEB.H264-NTROPiC", 3],
+    ["a cut", "The.Office.S02E04.Extended.Cut.1080p.WEB-DL.H264-FLUX", 3],
+    ["a word of its own", "Silo.S01.Finale.1080p.WEB.H264-ABC", 3],
+    ["no source", "The.Pitt.S01E13.1080p.HEVC.x265-MeGusta", 9],
+  ])("reads the quality in a name with %s", (_reason, title, qualityId) => {
+    expect(parseResolvedScene(profile, title)).toMatchObject({
+      qualityId,
+      reasons: [],
+    });
+  });
+
+  it("does not take what a cut-off name ends with for its group", () => {
+    expect(
+      parseResolvedScene(profile, "Shogun S01E06 Ladies 1080p DSNP WEB-DL"),
+    ).toMatchObject({ qualityId: 3, releaseGroup: "" });
+  });
+
+  it.each([
+    "1080p TS",
+    "1080p.TS.x264-GRP",
+    "720p HQ PreDVD x264",
+    "1080p.HDCAM.X264-FreeWEB",
+  ])("never takes a cinema recording for a broadcast: %s", (label) => {
+    expect(parseResolvedScene(profile, `Silo S01E01 ${label}`).reasons).toEqual(
+      ["source_parse_unsupported"],
+    );
+  });
+
+  it("refuses a full disc, which holds no episode files", () => {
+    expect(
+      parseResolvedScene(
+        profile,
+        "Game of Thrones S08 1080p Blu-ray AVC Atmos-CHDBits",
+      ).reasons,
+    ).toEqual(["full_disc_unsupported"]);
   });
 
   it("keeps an index site's tag where the custom formats can see it", () => {

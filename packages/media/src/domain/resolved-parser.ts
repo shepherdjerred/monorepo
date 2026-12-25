@@ -3,9 +3,9 @@ import type {
   ResolvedRelease,
   SourceQuality,
 } from "./resolved-contract.ts";
-import { parseResolvedAnime } from "./resolved-anime-parser.ts";
-import { technicalSceneWords } from "./release-name/scene-words.ts";
 import { qualityDefinitions } from "./quality-guide/fallback-qualities.ts";
+import { releaseGroup, releaseRevision } from "./release-name/group.ts";
+import { statedQuality, type StatedQuality } from "./release-name/quality.ts";
 
 export type ParsedScene = {
   qualityId: number;
@@ -14,177 +14,125 @@ export type ParsedScene = {
   revision: ResolvedRelease["revision"];
   reasons: string[];
 };
-const UNKNOWN: ParsedScene = {
+export const UNREADABLE_SCENE: ParsedScene = {
   qualityId: 0,
   releaseTitle: null,
   releaseGroup: null,
   revision: null,
   reasons: ["source_parse_unsupported"],
 };
-// Scene grammar excludes sites, brackets, editions and ambiguous source markers; verified anime is parsed separately.
-// The captured source parser fixtures verify this subset; unsupported syntax is never approximated.
-const TOKENS = new Set(
-  "480p 576p 720p 1080p 2160p amzn nf dsnp atvp hmax hulu pcok web web-dl webdl webrip bluray remux complete cam hdcam telesync hdts avc hevc av1 x264 x265 h264 h265 h 264 265 dv hdr hdr10 hdr10+ dolby vision sdr truehd atmos dts hd ma aac ac3 eac3 dd ddp 2 0 5 1 7 10bit 8bit proper repack repack2 repack3 rerip real english eng jpn japanese chi mandarin chinese kor korean rus russian multi dual audio ddp5 ddp2 ddp7 ddp51 dd5 dd2 dd+ dd+5 dd+2 aac5 aac2 opus flac flac2 dts-hd dts-hdma5 6ch 2ch 10bits dovi uhd hybrid pmtp max now".split(
-    " ",
-  ),
-);
 
-function sceneParts(title: string, source: ResolvedProfile["source"]) {
-  // Index sites append their own tag, "…-GROUP[TGx]". It stays in the title the
-  // custom formats see, because some of them score it.
-  const listed = title.replace(/\.(?:mkv|mp4|avi|m4v)$/iu, "");
-  const base = listed.replace(
-    /(?<=-[A-Za-z0-9]{1,64}) ?\[[\w.-]{1,32}\]$/u,
-    "",
-  );
-  if (title.length > 4096 || !/^[\w .+&'!:-]+$/u.test(base)) return null;
-  // A name cut off after "WEB-DL" has no group; "DL" is not one.
-  const group = /-(?!(?:DL|HD)$)(?<group>[a-z0-9]{1,64})$/iu.exec(base);
-  if (group?.groups === undefined) return null;
-  const marker =
-    source === "radarr"
-      ? /[ ._](?:19|20)\d{2}[ ._]/u.exec(base)
-      : /[ ._]S\d{1,2}(?:E\d{1,3}(?:E\d{1,3})?)?[ ._]/iu.exec(base);
-  if (marker === null || marker.index === 0) return null;
-  // "Avengers: Endgame" is how a title is written; no other part has a colon.
-  if (base.includes(":", marker.index)) return null;
-  const suffix = base.slice(marker.index + marker[0].length, group.index);
-  const words = suffix
-    .toLowerCase()
-    .split(/[ ._]+/u)
-    .filter(Boolean);
-  const tokens =
-    source === "radarr"
-      ? words.every((word) => TOKENS.has(word))
-        ? words
-        : null
-      : technicalSceneWords(words, marker[0], TOKENS);
-  if (tokens === null) return null;
-  const name = base.slice(0, marker.index);
-  return {
-    tokens,
-    releaseTitle:
-      source === "radarr"
-        ? `${name.includes(".") ? "A.Movie" : "A Movie"}${listed.slice(marker.index)}`
-        : listed,
-    releaseGroup: group.groups["group"] ?? "",
-  };
-}
-
-/** New explicit protocols reuse the exact existing source-quality/token rules. */
-export {
-  TOKENS as RESOLVED_SCENE_TOKENS,
-  UNKNOWN as RESOLVED_SCENE_UNKNOWN,
-  qualityMatch as matchResolvedSceneQuality,
-  revision as resolvedSceneRevision,
+const SONARR_SOURCES: Partial<Record<StatedQuality["source"], string>> = {
+  bluray: "bluray",
+  webdl: "web",
+  webrip: "webrip",
+  tv: "television",
+  dvd: "dvd",
 };
-function qualityMatch(
+
+/** Sonarr counts a remux and a raw broadcast as sources, and has no cinema quality. */
+function sonarrSource({ source, modifier }: StatedQuality): string | undefined {
+  if (modifier === "remux" && source === "bluray") return "blurayraw";
+  if (modifier === "rawhd") return "televisionraw";
+  return SONARR_SOURCES[source];
+}
+
+/** Only Blu-ray has a 576p quality; smaller pictures count as 480p. */
+function catalogResolution({ source, resolution }: StatedQuality): number {
+  return resolution < 576 || (resolution === 576 && source !== "bluray")
+    ? 480
+    : resolution;
+}
+
+function isStated(
   quality: SourceQuality,
-  source: ResolvedProfile["source"],
-  tokens: string[],
+  catalog: ResolvedProfile["source"],
+  stated: StatedQuality,
 ): boolean {
-  const resolutions = tokens.filter((token) =>
-    ["480p", "576p", "720p", "1080p", "2160p"].includes(token),
-  );
-  const sources = tokens.filter((token) =>
-    [
-      "web",
-      "web-dl",
-      "webdl",
-      "webrip",
-      "bluray",
-      "cam",
-      "hdcam",
-      "telesync",
-      "hdts",
-    ].includes(token),
-  );
-  if (sources.length !== 1) return false;
-  const remux = tokens.includes("remux");
-  const disk = tokens.includes("complete");
-  if ((remux || disk) && sources[0] !== "bluray") return false;
-  if (remux && disk) return false;
-  const original = sources[0];
-  if (
-    original !== undefined &&
-    ["cam", "hdcam", "telesync", "hdts"].includes(original)
-  )
-    return (
-      source === "radarr" &&
-      resolutions.length <= 1 &&
-      quality.source === (original.endsWith("cam") ? "cam" : "telesync")
-    );
-  if (
-    resolutions.length !== 1 ||
-    Number(resolutions[0]?.slice(0, -1)) !== quality.resolution
-  )
-    return false;
-  const expected = sourceName(original, source, remux);
-  if (quality.source.toLowerCase() !== expected) return false;
+  const radarr = catalog === "radarr";
+  const sized =
+    ["bluray", "webdl", "webrip", "tv"].includes(stated.source) &&
+    !(radarr && stated.modifier === "brdisk");
   return (
-    source === "sonarr" ||
-    (quality.modifier ?? "none").toLowerCase() ===
-      (remux ? "remux" : disk ? "brdisk" : "none")
+    quality.source.toLowerCase() ===
+      (radarr ? stated.source : sonarrSource(stated)) &&
+    (!radarr ||
+      (quality.modifier ?? "none").toLowerCase() === stated.modifier) &&
+    (!sized || quality.resolution === catalogResolution(stated))
   );
 }
-function sourceName(
-  original: string | undefined,
-  source: ResolvedProfile["source"],
-  remux: boolean,
-) {
-  // An untouched stream is released as "WEB-DL" or simply "WEB".
-  if (original === "web" || original === "web-dl" || original === "webdl")
-    return source === "radarr" ? "webdl" : "web";
-  return original === "bluray" && remux && source === "sonarr"
-    ? "blurayraw"
-    : original;
+
+/** Reads the part after the title first, so a word in the title is never taken for a source. */
+function readQuality(
+  name: string,
+  start: number,
+  release: { film: boolean; oneFile: boolean },
+): StatedQuality | null {
+  const suffix = statedQuality(name.slice(start), release);
+  if (suffix !== null && suffix.source !== "tv") return suffix;
+  const whole = start === 0 ? null : statedQuality(name, release);
+  return whole === null || (suffix !== null && whole.source === "tv")
+    ? suffix
+    : whole;
 }
-function revision(tokens: string[]): ResolvedRelease["revision"] {
-  const revisions = tokens.filter((token) =>
-    /^(?:proper|repack[23]?|rerip)$/u.test(token),
+
+/** `start` is where the title ends: at the year, or the season and episode. */
+export function readScene(
+  profile: ResolvedProfile,
+  input: {
+    name: string;
+    start: number;
+    releaseTitle: string;
+    oneFile?: boolean;
+  },
+): ParsedScene {
+  if (input.name.length > 4096) return UNREADABLE_SCENE;
+  const stated = readQuality(input.name, input.start, {
+    film: profile.source === "radarr",
+    oneFile: input.oneFile ?? false,
+  });
+  if (stated === null) return UNREADABLE_SCENE;
+  const qualities = qualityDefinitions(profile).filter((definition) =>
+    isStated(definition.quality, profile.source, stated),
   );
-  if (
-    revisions.length > 1 ||
-    tokens.filter((token) => token === "real").length > 1
-  )
-    return null;
-  const token = revisions[0];
+  const quality = qualities[0];
+  if (quality === undefined || qualities.length !== 1) return UNREADABLE_SCENE;
   return {
-    version:
-      token === undefined
-        ? 1
-        : token === "repack2"
-          ? 3
-          : token === "repack3"
-            ? 4
-            : 2,
-    real: tokens.includes("real") ? 1 : 0,
+    qualityId: quality.quality.id,
+    releaseTitle: input.releaseTitle,
+    releaseGroup: releaseGroup(input.name),
+    revision: releaseRevision(input.name.slice(input.start)),
+    // Sonarr calls a full disc an ordinary Blu-ray, but it holds no episode files.
+    reasons:
+      profile.source === "sonarr" && stated.modifier === "brdisk"
+        ? ["full_disc_unsupported"]
+        : [],
   };
 }
+
+const MARKERS = {
+  radarr: /[ ._([](?:19|20)\d{2}(?=[ ._)\]]|$)/u,
+  sonarr: /[ ._[(-](?:S\d{1,3}|\d{1,2}x\d{2,3}|Season[ ._]?\d)/iu,
+} as const;
+
+/** The quality, group and revision a release name states, under the profile's own quality list. */
 export function parseResolvedScene(
   profile: ResolvedProfile,
   title: string,
 ): ParsedScene {
-  const anime = parseResolvedAnime(profile, title);
-  if (anime !== null) return anime;
-  const parts = sceneParts(title, profile.source);
-  if (parts === null) return UNKNOWN;
-  const qualities = qualityDefinitions(profile).filter((definition) =>
-    qualityMatch(definition.quality, profile.source, parts.tokens),
+  const name = title.replace(/\.(?:mkv|mp4|avi|m4v|ts)$/iu, "");
+  const start = Math.max(
+    0,
+    name.replaceAll("_", " ").search(MARKERS[profile.source]),
   );
-  const parsedRevision = revision(parts.tokens);
-  const quality = qualities[0];
-  if (
-    quality === undefined ||
-    parsedRevision === null ||
-    qualities.length !== 1
-  )
-    return UNKNOWN;
-  return {
-    qualityId: quality.quality.id,
-    releaseTitle: parts.releaseTitle,
-    releaseGroup: parts.releaseGroup,
-    revision: parsedRevision,
-    reasons: [],
-  };
+  return readScene(profile, {
+    name,
+    start,
+    oneFile: /\.(?:mkv|mp4|m4v)$/iu.test(title),
+    // Custom formats must not match words of the film's own title.
+    releaseTitle:
+      profile.source === "radarr" && start > 0
+        ? `${name.slice(0, start).includes(".") ? "A.Movie" : "A Movie"}${name.slice(start)}`
+        : name,
+  });
 }
