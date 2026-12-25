@@ -45,6 +45,21 @@ matcher, and Codex only matches a strict positional prefix of plain words. A
 tool's list covers deleting the home directory. Claude's built-in critical-path
 check still prompts for that, and denies it in non-interactive runs.
 
+## Dangerous-rm prompts
+
+Claude Code asks before any command it cannot parse, and before an `rm` on a
+critical path, even in `bypassPermissions` mode. That stalls unattended agents.
+Its off switch, `CLAUDE_CODE_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS`, has no
+effect while a deny rule covers Bash, and the denylist above does.
+
+A `PermissionRequest` hook in the user settings answers those prompts instead:
+`~/.local/share/agent-rm-guard.ts`, on macOS, Linux, and Windows. It approves
+the command, or denies an `rm` whose visible target could be a critical folder
+and tells the agent how to rewrite it. It acts only in `bypassPermissions` mode,
+so plan mode and `AGENT_SAFE=1` still ask. The check reads command text: it
+guards against mistakes and is not a security boundary. An `ask` rule for Bash
+would also be answered by this hook, so use `deny` rules.
+
 ## The split
 
 | Config                                                                                                         | Lives in                              | Managed by                                                                                                  | Rationale                                                                                                                                                                                                                                                                                                                                                           |
