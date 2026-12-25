@@ -16,6 +16,41 @@ import {
 import versions from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 const EVENT_EXPORTER_IMAGE = `ghcr.io/resmoio/kubernetes-event-exporter:${versions["resmoio/kubernetes-event-exporter"]}`;
 
+const EVENT_EXPORTER_CONFIG = `
+logLevel: info
+logFormat: json
+# 300 (not 60): at 60 the exporter discarded slightly-stale events wholesale — during the
+# 2026-07-18 streambot investigation every pod-replacement event aged out before processing,
+# leaving pod-kill causes unexplainable from telemetry. 5 min absorbs informer lag/restarts.
+maxEventAgeSeconds: 300
+# The exporter handles one event at a time, and looking up each event's object
+# waits on a client limited to 5 requests per second. It fell more than 5 minutes
+# behind and discarded 32,000 to 162,000 events a day (2026-12-11 to 12-25),
+# pod evictions among them. The event already names its object.
+omitLookup: true
+route:
+  drop:
+    # Drop Normal events - only keep Warning. NOTE: this also drops Normal pod-lifecycle events
+    # (Killing/Scheduled/Started), so pod deletions remain invisible here by design.
+    # Do not rely on Loki k8s-events alone for pod forensics.
+    - type: "Normal"
+  routes:
+    # Route Warning events to Loki
+    - match:
+        - receiver: "loki"
+receivers:
+  - name: "loki"
+    loki:
+      streamLabels:
+        app: kubernetes-events
+        namespace: "{{ .InvolvedObject.Namespace }}"
+        kind: "{{ .InvolvedObject.Kind }}"
+        name: "{{ .InvolvedObject.Name }}"
+        reason: "{{ .Reason }}"
+        type: "{{ .Type }}"
+      url: http://loki-gateway.loki/loki/api/v1/push
+`;
+
 // Escapes Go template syntax for JSON-rendered Helm templates (cdk8s outputs JSON).
 // Uses backtick-based Go template strings which survive JSON encoding, unlike
 // the standard escapeHelmGoTemplate which uses double quotes that get JSON-escaped.
@@ -35,7 +70,7 @@ export function createKubernetesEventExporter(chart: Chart) {
     },
   });
 
-  // Create ClusterRole with permissions to watch events
+  // The informer lists and watches events; `omitLookup` reads nothing else.
   new KubeClusterRole(chart, "event-exporter-cluster-role", {
     metadata: {
       name,
@@ -43,46 +78,8 @@ export function createKubernetesEventExporter(chart: Chart) {
     rules: [
       {
         apiGroups: [""],
-        resources: ["events", "pods"],
+        resources: ["events"],
         verbs: ["get", "watch", "list"],
-      },
-      {
-        apiGroups: ["apps"],
-        resources: ["deployments", "statefulsets", "daemonsets", "replicasets"],
-        verbs: ["get", "watch", "list"],
-      },
-      {
-        apiGroups: ["batch"],
-        resources: ["jobs", "cronjobs"],
-        verbs: ["get", "watch", "list"],
-      },
-      {
-        // Warning events reference ZFSVolume objects. Metadata enrichment only
-        // needs an individual read, not discovery or mutation of storage.
-        apiGroups: ["zfs.openebs.io"],
-        resources: ["zfsvolumes"],
-        verbs: ["get"],
-      },
-      {
-        // Referenced Warning event objects need individual reads for enrichment.
-        apiGroups: [""],
-        resources: ["persistentvolumeclaims"],
-        verbs: ["get"],
-      },
-      {
-        apiGroups: ["argoproj.io"],
-        resources: ["applications"],
-        verbs: ["get"],
-      },
-      {
-        apiGroups: ["zfs.openebs.io"],
-        resources: ["zfsbackups"],
-        verbs: ["get"],
-      },
-      {
-        apiGroups: ["kueue.x-k8s.io"],
-        resources: ["workloads"],
-        verbs: ["get"],
       },
     ],
   });
@@ -106,6 +103,8 @@ export function createKubernetesEventExporter(chart: Chart) {
     ],
   });
 
+  const config = escapeGoTemplateForJson(EVENT_EXPORTER_CONFIG);
+
   // Create ConfigMap with the event exporter configuration
   new KubeConfigMap(chart, "event-exporter-config", {
     metadata: {
@@ -113,35 +112,7 @@ export function createKubernetesEventExporter(chart: Chart) {
       namespace,
     },
     data: {
-      "config.yaml": escapeGoTemplateForJson(`
-logLevel: info
-logFormat: json
-# 300 (not 60): at 60 the exporter discarded slightly-stale events wholesale — during the
-# 2026-07-18 streambot investigation every pod-replacement event aged out before processing,
-# leaving pod-kill causes unexplainable from telemetry. 5 min absorbs informer lag/restarts.
-maxEventAgeSeconds: 300
-route:
-  drop:
-    # Drop Normal events - only keep Warning. NOTE: this also drops Normal pod-lifecycle events
-    # (Killing/Scheduled/Started), so pod deletions remain invisible here by design.
-    # Do not rely on Loki k8s-events alone for pod forensics.
-    - type: "Normal"
-  routes:
-    # Route Warning events to Loki
-    - match:
-        - receiver: "loki"
-receivers:
-  - name: "loki"
-    loki:
-      streamLabels:
-        app: kubernetes-events
-        namespace: "{{ .InvolvedObject.Namespace }}"
-        kind: "{{ .InvolvedObject.Kind }}"
-        name: "{{ .InvolvedObject.Name }}"
-        reason: "{{ .Reason }}"
-        type: "{{ .Type }}"
-      url: http://loki-gateway.loki/loki/api/v1/push
-`),
+      "config.yaml": config,
     },
   });
 
@@ -165,6 +136,12 @@ receivers:
         metadata: {
           labels: {
             app: name,
+          },
+          // The exporter reads its configuration only at startup.
+          annotations: {
+            "checksum/config": new Bun.CryptoHasher("sha256")
+              .update(config)
+              .digest("hex"),
           },
         },
         spec: {
