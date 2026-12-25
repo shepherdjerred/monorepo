@@ -1,6 +1,7 @@
 import path from "node:path";
 import {
   reportLakeCompactionRowsTotal,
+  reportLakeCrawlDays,
   reportLakeLaneCheckpointIncompleteTotal,
   reportLakeLastPublishTimestamp,
 } from "#src/metrics/reports/report-lake.ts";
@@ -36,11 +37,22 @@ export type CompactionSummary = {
   /** Crawl segments folded or re-derived into this build, and their rows. */
   crawl: { segments: number; rows: CrawlRowCounts };
   durationMs: number;
+  /**
+   * Crawl days this build still lacks, newest first, for the catch-up. Like
+   * `durationMs`, never written to the build's manifest.
+   */
+  pendingCrawlDays: string[];
 };
+
+/** The part of a summary that is stored in the build and counted in metrics. */
+export type PublishedSummary = Omit<
+  CompactionSummary,
+  "durationMs" | "pendingCrawlDays"
+>;
 
 export async function writeCompactionManifest(
   buildDir: string,
-  summary: Omit<CompactionSummary, "durationMs">,
+  summary: PublishedSummary,
 ): Promise<void> {
   await Bun.write(
     path.join(buildDir, "manifest.json"),
@@ -57,9 +69,15 @@ export async function writeCompactionManifest(
   );
 }
 
-export function publishCompactionMetrics(
-  summary: Omit<CompactionSummary, "durationMs">,
-): void {
+export function publishCrawlDayMetrics(days: {
+  completeDays: number;
+  pendingDays: readonly string[];
+}): void {
+  reportLakeCrawlDays.set({ status: "complete" }, days.completeDays);
+  reportLakeCrawlDays.set({ status: "missing" }, days.pendingDays.length);
+}
+
+export function publishCompactionMetrics(summary: PublishedSummary): void {
   for (const [table, rows] of [
     ["raw_documents", summary.rawDocumentRows ?? 0],
     ["matches", summary.matchRows],

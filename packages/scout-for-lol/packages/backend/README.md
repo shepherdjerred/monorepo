@@ -15,7 +15,7 @@ worker slot, independent of serialized ingestion reconciliation. The legacy
 background queue retains report registration for open Workflow histories.
 
 Report-lake Activities pass Temporal cancellation into S3 reads, row writers,
-and DuckDB compaction. The rebuild also keeps its 30-minute deadline. Row
+and DuckDB compaction. The rebuild also keeps its 75-minute deadline. Row
 buffers yield to the event loop so heartbeat and cancellation timers can run
 even when file sinks complete synchronously. Publication checks cancellation
 before replacing `CURRENT`; an abandoned rebuild closes its writers and
@@ -2830,6 +2830,37 @@ tick, the target also on every Riot admission.
     crawl schema change — drops days older than 42 (`applyCrawlRetention`),
     and merges each completed day's fold fragments into one file per table
     (`compactCrawlDay`).
+  - A rebuild that finds many days missing (an empty lake, or a crawl schema
+    change) re-derives them newest first for at most 15 minutes, then
+    publishes. `runReportLakeJob` follows it with catch-up passes
+    (`crawl/crawl-catch-up.ts`): each hardlinks the published build, adds more
+    missing days for up to 15 minutes and publishes again, until no day is
+    missing or 105 minutes after the job started. The budget is checked
+    between days, so a started day is always finished. The limits
+    (`CRAWL_CATCH_UP_LIMITS`) sit inside the lake Activity's 2-hour timeout.
+    The published ledger is the only progress record: a failed or interrupted
+    pass loses that pass alone, and the next rebuild continues from it. A
+    normal night has nothing left over and runs no pass.
+  - While days are missing, champion meta files the previous build summed over
+    more days stay in place (`rollUpOrKeepMeta`), unless an erasure finished
+    after they were made or is still open. A fold that finishes an erasure
+    always sums them again, since kept files can count matches from days the
+    build lacks. `report_lake_crawl_days{status}` counts complete and missing
+    days after each rebuild and pass; it has no series after a restart until
+    the next one.
+  - Every publish checks that the build it was made from is still live
+    (`replaceBuild`) and fails otherwise, so a job cannot overwrite a build
+    that another process, such as `compact-report-lake.ts`, published meanwhile.
+    In a live pod, a rebuild by hand with `compact:report-lake` takes 40 minutes
+    or more while folds publish every 15, so it is almost always refused at the
+    end: pause the `report-lake-fold` Schedule first, or start
+    `scoutReportLakeWorkflow` with `kind: "rebuild"` through Temporal instead. A
+    fold by hand during the nightly rebuild makes that rebuild start over.
+  - The job holds the only `lake` slot for up to 115 minutes. Queued lake
+    Activities start late afterwards, so
+    `ScoutTemporalBackgroundScheduleToStartHigh` (p95 wait over 60 seconds for
+    10 minutes) can warn while that backlog drains. It stays silent during the
+    job, because the wait is only recorded when an Activity starts.
   - `ErasedPuuid` is checked again when a segment is read, at fold, at day
     rebuild and at compaction: a match naming an erased player is dropped.
 - **Erasure.** `scripts/repair/erase-crawled-player.ts` (dry run by default)
@@ -2891,8 +2922,8 @@ tick, the target also on every Riot admission.
   - **Roll-up.** `meta/meta-rollup.ts` sums the partials of a build's retained
     days into `<build>/meta/v1/` — `manifest.json`, `tiers/<patch>/<queue>/<bracket>.json`,
     `champions/<id>.json`, `matchups/<id>.json` (schema in `@scout-for-lol/data` `meta/meta-serving.ts`).
-    It runs inside the nightly rebuild after the erasure step, and again in a
-    fold build whose erasure rewrote a day, so the JSON is published by the
+    It runs inside the nightly rebuild after the erasure step, in each crawl
+    catch-up pass, and again in a fold build whose erasure rewrote a day, so the JSON is published by the
     same `CURRENT` flip as the partials it was summed from. It replaces
     `meta/v1` wholesale: a second run over the same partials writes identical
     files. It adds no schedule; it rides the existing lake Workflows.

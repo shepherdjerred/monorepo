@@ -32,7 +32,8 @@ import { createPrismaRawErasureStore } from "#src/report-lake/crawl/crawl-raw-er
  *    player whose lake erasure is unfinished;
  * 3. point the build's ledger at the rewritten segments;
  * 4. re-derive the daily meta partials of every day step 2 rewrote, and roll
- *    the serving JSON up again, so no count outlives the match it came from.
+ *    the serving JSON up again whenever an erasure is pending, so no count
+ *    outlives the match it came from.
  *
  * After the caller publishes, `markPublished` records `lakeErasedAt` for the
  * hashes step 2 removed, which ends their query-time tombstone. The hashes are
@@ -127,7 +128,11 @@ export async function runCrawlErasureStep(input: {
       });
       partialDays.push(day);
     }
-    if (partialDays.length > 0 && input.rollUp !== false) {
+    // Roll up for every pending erasure, not only when a day changed. While
+    // crawl days are missing, the serving files can be ones an older build
+    // summed over those days (`rollUpOrKeepMeta`), so they can count matches
+    // this build has no rows for.
+    if (lakePending.length > 0 && input.rollUp !== false) {
       await rollUpMeta({
         buildDir: input.buildDir,
         buildId: input.buildId,

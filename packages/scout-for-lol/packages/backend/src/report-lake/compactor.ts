@@ -3,6 +3,7 @@ import path from "node:path";
 import { unscopedPrisma as defaultPrisma } from "#src/database/tenancy/unscoped.ts";
 import { readBuildFingerprint } from "#src/report-lake/build-manifest.ts";
 import { createLogger } from "#src/logger.ts";
+import { withCompactionLock } from "#src/report-lake/compaction-lock.ts";
 import {
   publishCompactionMetrics,
   writeCompactionManifest,
@@ -15,8 +16,8 @@ import {
   ensureLakeScaffold,
   gcOldBuilds,
   newBuildId,
-  publishBuild,
   readCurrentBuildDir,
+  replaceBuild,
   resolveLakeDir,
 } from "#src/report-lake/paths.ts";
 import {
@@ -31,7 +32,11 @@ import {
 } from "#src/report-lake/staging/generations.ts";
 import { writeAccountsParquet } from "#src/report-lake/compact-accounts.ts";
 import { linkTreeContents } from "#src/report-lake/link-tree.ts";
-import type { CompactionOptions } from "#src/report-lake/compaction-types.ts";
+import {
+  CRAWL_CATCH_UP_LIMITS,
+  type CompactionOptions,
+} from "#src/report-lake/compaction-types.ts";
+import { catchUpCrawlDays } from "#src/report-lake/crawl/crawl-catch-up.ts";
 import { writeFoldParquet } from "#src/report-lake/fold-parquet.ts";
 import {
   readStagingRows,
@@ -58,20 +63,6 @@ const logger = createLogger("report-lake-compactor");
 const GC_KEEP_BUILDS = 2;
 /** The same budget a fold gives each staged table's Parquet COPY. */
 const LANE_RESULTS_FOLD_TIMEOUT_MS = 30 * 60 * 1000;
-
-let compactionTail: Promise<unknown> = Promise.resolve();
-
-async function withCompactionLock<T>(fn: () => Promise<T>): Promise<T> {
-  const previous = compactionTail;
-  const release = Promise.withResolvers<boolean>();
-  compactionTail = release.promise;
-  await previous;
-  try {
-    return await fn();
-  } finally {
-    release.resolve(true);
-  }
-}
 
 /**
  * Tier 1 — fold: hardlink the current build, add staged rows as fold
@@ -288,7 +279,7 @@ export async function runReportLakeFold(
           },
         };
         await writeCompactionManifest(buildDir, summary);
-        await publishBuild(lakeDir, buildId, options.abortSignal);
+        await replaceBuild(lakeDir, buildId, currentDir, options.abortSignal);
         markPublished();
         publishCompactionMetrics(summary);
         await crawlErasure.markPublished();
@@ -357,7 +348,7 @@ export async function runReportLakeFold(
         logger.info(
           `Fold published build ${buildId} (+${stagedMatches.rows.toString()} match rows, +${stagedPrematches.rows.toString()} prematch rows, +${stagedRankHistory.rows.toString()} rank-history rows) in ${durationMs.toString()}ms`,
         );
-        return { ...summary, durationMs };
+        return { ...summary, durationMs, pendingCrawlDays: [] };
       },
     );
   });
@@ -379,4 +370,34 @@ export async function runReportLakeRebuild(
     await ensureLakeScaffold(lakeDir);
     return await rebuildReportLake(prisma, lakeDir, Date.now(), options);
   });
+}
+
+/**
+ * One scheduled lake job: a fold or a rebuild, then the crawl days a full
+ * rebuild left missing. A fold rebuilds too when no build is published yet; an
+ * ordinary fold or nightly rebuild leaves nothing pending and stops there.
+ *
+ * A caller that must return as soon as the lake is readable, such as the boot
+ * fold, calls `runReportLakeFold` instead.
+ */
+export async function runReportLakeJob(
+  kind: "fold" | "rebuild",
+  options: CompactionOptions = {},
+): Promise<CompactionSummary> {
+  const startedAt = Date.now();
+  const summary = await (kind === "fold"
+    ? runReportLakeFold(options)
+    : runReportLakeRebuild(options));
+  const pendingCrawlDays = await catchUpCrawlDays({
+    prisma: options.prisma ?? defaultPrisma,
+    lakeDir: options.lakeDir ?? resolveLakeDir(),
+    startedAt,
+    pendingDays: summary.pendingCrawlDays,
+    limits: options.crawlLimits ?? CRAWL_CATCH_UP_LIMITS,
+    onPass: (days) => {
+      options.onProgress?.({ phase: "catching-up-crawl", files: days });
+    },
+    abortSignal: options.abortSignal,
+  });
+  return { ...summary, pendingCrawlDays };
 }

@@ -171,6 +171,29 @@ export async function publishBuild(
 }
 
 /**
+ * Publish a build made from `previousDir`, only if that build is still live.
+ *
+ * The compaction lock covers one process. If another one, such as
+ * `scripts/compact-report-lake.ts`, published in the meantime, this build
+ * lacks its rows and may hold ones it erased, so it must not replace it. Only
+ * a publish between this read and the rename can still slip through.
+ */
+export async function replaceBuild(
+  lakeDir: string,
+  buildId: string,
+  previousDir: string | undefined,
+  abortSignal?: AbortSignal,
+): Promise<void> {
+  const currentDir = await readCurrentBuildDir(lakeDir);
+  if (currentDir !== previousDir) {
+    throw new Error(
+      `Another process published ${currentDir ?? "nothing"} while build ${buildId} was made from ${previousDir ?? "an empty lake"}; refusing to replace it`,
+    );
+  }
+  await publishBuild(lakeDir, buildId, abortSignal);
+}
+
+/**
  * Delete all builds except the `keep` newest ones and, always, the build
  * CURRENT points at. Returns the number of builds removed.
  */

@@ -12,9 +12,12 @@ import {
 import { foldCrawlInbox } from "#src/report-lake/crawl/crawl-fold.ts";
 import { writeCrawlInboxSegment } from "#src/report-lake/crawl/crawl-inbox.ts";
 import {
+  catchUpCrawlTables,
+  maintainCrawlTables,
+} from "#src/report-lake/crawl/crawl-day-passes.ts";
+import {
   applyCrawlRetention,
   compactCrawlDay,
-  maintainCrawlTables,
   rebuildCrawlDay,
 } from "#src/report-lake/crawl/crawl-maintenance.ts";
 import {
@@ -362,5 +365,127 @@ describe("compactCrawlDay erasure", () => {
       partialsWritten: true,
     });
     expect(files(build, "matches_crawl")).toEqual(settled);
+  });
+});
+
+describe("a day budget", () => {
+  const DAY_BEFORE = "2026-11-12";
+
+  test("running out in the middle of a day finishes that day and starts no other", async () => {
+    const newest = [
+      await crawlSegment(YESTERDAY, ["NA1_9400000001"]),
+      await crawlSegment(YESTERDAY, ["NA1_9400000002"]),
+    ];
+    const older = await crawlSegment(DAY_BEFORE, ["NA1_9400000003"]);
+    const source = memoryCrawlSegmentSource([older, ...newest]);
+    const build = await newBuild("1");
+    const summary = await maintainCrawlTables({
+      previousDir: undefined,
+      buildDir: build,
+      buildId: "1",
+      source,
+      erased: NO_ERASURES,
+      now: NOW,
+      // Spent as soon as the day's first segment has been read.
+      budget: { exhausted: () => source.reads.length > 0 },
+    });
+
+    expect(summary).toMatchObject({
+      rebuiltDays: [YESTERDAY],
+      pendingDays: [DAY_BEFORE],
+      completeDays: 1,
+      partialDays: [YESTERDAY],
+    });
+    // The ledger names exactly the finished day, with both its segments.
+    expect(await manifestDays(build)).toEqual({
+      [YESTERDAY]: newest.map((segment) => segment.sha256).toSorted(),
+    });
+    expect(files(build, "matches_crawl", DAY_BEFORE)).toEqual([]);
+  });
+
+  test("a pending day keeps the rows it was carried with", async () => {
+    const folded = await crawlSegment(DAY_BEFORE, ["NA1_9400000010"]);
+    const missed = await crawlSegment(DAY_BEFORE, ["NA1_9400000011"]);
+    const newest = await crawlSegment(YESTERDAY, ["NA1_9400000012"]);
+    const previous = await newBuild("1");
+    await fold(previous, "1a", folded);
+    const next = await newBuild("2");
+    const summary = await maintainCrawlTables({
+      previousDir: previous,
+      buildDir: next,
+      buildId: "2",
+      source: memoryCrawlSegmentSource([folded, missed, newest]),
+      erased: NO_ERASURES,
+      now: NOW,
+      budget: { exhausted: () => true },
+    });
+    expect(summary.pendingDays).toEqual([DAY_BEFORE]);
+    expect(files(next, "matches_crawl", DAY_BEFORE)).not.toEqual([]);
+    const ledger = await manifestDays(next);
+    expect(ledger?.[DAY_BEFORE]).toEqual([folded.sha256]);
+  });
+
+  test("a catch-up reads its pending days only, not a segment committed since", async () => {
+    const pending = await crawlSegment(DAY_BEFORE, ["NA1_9400000030"]);
+    const fresh = await crawlSegment(TODAY, ["NA1_9400000031"]);
+    const source = memoryCrawlSegmentSource([pending, fresh]);
+    const build = await newBuild("1");
+    const summary = await catchUpCrawlTables({
+      buildDir: build,
+      buildId: "1",
+      days: [DAY_BEFORE],
+      source,
+      erased: NO_ERASURES,
+      now: NOW,
+    });
+    expect(summary).toMatchObject({
+      rebuiltDays: [DAY_BEFORE],
+      pendingDays: [],
+    });
+    expect(source.reads).toEqual([pending.sha256]);
+  });
+
+  test("catching up gives the same tables as one unlimited rebuild", async () => {
+    const segments = [
+      await crawlSegment(DAY_BEFORE, ["NA1_9400000020"]),
+      await crawlSegment(YESTERDAY, ["NA1_9400000021"]),
+    ];
+    const source = memoryCrawlSegmentSource(segments);
+    const shared = { source, erased: NO_ERASURES, now: NOW };
+    const whole = await newBuild("whole");
+    await maintainCrawlTables({
+      ...shared,
+      previousDir: undefined,
+      buildDir: whole,
+      buildId: "whole",
+    });
+
+    const parts = await newBuild("parts");
+    const first = await maintainCrawlTables({
+      ...shared,
+      previousDir: undefined,
+      buildDir: parts,
+      buildId: "parts",
+      budget: { exhausted: () => true },
+    });
+    const second = await catchUpCrawlTables({
+      ...shared,
+      buildDir: parts,
+      buildId: "parts2",
+      days: first.pendingDays,
+      budget: { exhausted: () => true },
+    });
+
+    expect(second).toMatchObject({
+      rebuiltDays: [DAY_BEFORE],
+      pendingDays: [],
+      completeDays: 2,
+    });
+    expect(await manifestDays(parts)).toEqual(await manifestDays(whole));
+    for (const table of ["matches_crawl", "timeline_events_crawl"] as const) {
+      expect(await tableRows(parts, table)).toEqual(
+        await tableRows(whole, table),
+      );
+    }
   });
 });

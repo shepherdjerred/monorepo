@@ -27,8 +27,8 @@ import {
   buildDirPath,
   gcOldBuilds,
   newBuildId,
-  publishBuild,
   readCurrentBuildDir,
+  replaceBuild,
 } from "#src/report-lake/paths.ts";
 import {
   MATCH_TEAM_BAN_LAKE_COLUMNS,
@@ -46,37 +46,30 @@ import {
 import { withMaintenanceDuckDBConnection } from "#src/reports/duckdb/instance.ts";
 import { writeAccountsParquet } from "#src/report-lake/compact-accounts.ts";
 import { rebuildTimelineParquet } from "#src/report-lake/timeline-compaction.ts";
-import type {
-  CompactionOptions,
-  ReportLakeProgress,
+import {
+  CRAWL_CATCH_UP_LIMITS,
+  type CompactionOptions,
+  type ReportLakeProgress,
 } from "#src/report-lake/compaction-types.ts";
-import { foldCrawlInbox } from "#src/report-lake/crawl/crawl-fold.ts";
-import { removeCrawlInboxSegments } from "#src/report-lake/crawl/crawl-inbox.ts";
-import { rollUpMeta } from "#src/meta/meta-rollup.ts";
-import { maintainCrawlTables } from "#src/report-lake/crawl/crawl-maintenance.ts";
-import { sumCrawlRowCounts } from "#src/report-lake/crawl/crawl-parquet-writer.ts";
-import {
-  createCrawlSegmentSource,
-  loadErasedPuuidHashes,
-} from "#src/report-lake/crawl/crawl-sources.ts";
-import {
-  REBUILD_RAW_ERASURE_SEGMENT_BUDGET,
-  runCrawlErasureStep,
-} from "#src/report-lake/crawl/crawl-erasure-step.ts";
-import { createS3RawErasureObjects } from "#src/report-lake/crawl/crawl-raw-erasure-store.ts";
+import { rebuildCrawl } from "#src/report-lake/crawl/rebuild-crawl.ts";
 
 const logger = createLogger("report-lake-rebuild");
 const GC_KEEP_BUILDS = 2;
 // Gzip-staged rebuild temp files trade ~25-30% more CPU time (prod ~40 min on
 // 2026-12-19) for ~85% fewer NVMe writes; the deadline keeps headroom for
-// daily lake growth inside the activity's 2-hour start-to-close budget.
+// daily lake growth inside the activity's 2-hour start-to-close budget. Crawl
+// days do not count against it without limit: this run re-reads missing days
+// for `crawlLimits.passMs`, and `crawl-catch-up.ts` adds the rest afterwards.
 const REBUILD_TIMEOUT_MINUTES = 75;
 
 export async function rebuildReportLake(
   prisma: UnscopedPrismaClient,
   lakeDir: string,
   startedAt: number,
-  options: Pick<CompactionOptions, "onProgress" | "abortSignal"> = {},
+  options: Pick<
+    CompactionOptions,
+    "onProgress" | "abortSignal" | "crawlLimits"
+  > = {},
 ): Promise<CompactionSummary> {
   const { abortSignal } = options;
   let phase = "reading-s3";
@@ -266,55 +259,18 @@ export async function rebuildReportLake(
       skipped: rankHistory.skipped,
     });
     deadline.throwIfAborted();
-    onProgress({ phase: "maintaining-crawl" });
-    const erased = await loadErasedPuuidHashes(prisma);
-    const crawlMaintenance = await maintainCrawlTables({
+    const crawl = await rebuildCrawl({
+      prisma,
+      client,
+      bucket,
+      lakeDir,
       previousDir: currentDir,
       buildDir,
       buildId,
-      source: createCrawlSegmentSource({
-        prisma,
-        client,
-        bucket,
-        abortSignal: deadline,
-      }),
-      erased,
-      now: new Date(),
+      budgetMs: (options.crawlLimits ?? CRAWL_CATCH_UP_LIMITS).passMs,
+      onProgress,
       abortSignal: deadline,
     });
-    const crawlFold = await foldCrawlInbox({
-      lakeDir,
-      buildDir,
-      buildId,
-      loadErased: () => Promise.resolve(erased),
-      abortSignal: deadline,
-    });
-    onProgress({ phase: "erasing-crawl" });
-    const crawlErasure = await runCrawlErasureStep({
-      prisma,
-      buildDir,
-      buildId,
-      segmentBudget: REBUILD_RAW_ERASURE_SEGMENT_BUDGET,
-      objects: () =>
-        createS3RawErasureObjects({ client, bucket, abortSignal: deadline }),
-      rollUp: false,
-      abortSignal: deadline,
-    });
-    onProgress({ phase: "rolling-up-meta" });
-    const metaRollup = await rollUpMeta({
-      buildDir,
-      buildId,
-      now: new Date(),
-      abortSignal: deadline,
-    });
-    if (crawlMaintenance.rebuiltDays.length > 0) {
-      logger.info(
-        `Rebuild re-derived crawl days ${crawlMaintenance.rebuiltDays.join(", ")}; compacted ${crawlMaintenance.compactedDays.length.toString()}, expired ${crawlMaintenance.expiredDays.length.toString()}`,
-      );
-    }
-    logger.info(
-      `Meta roll-up ${metaRollup.written ? `wrote ${metaRollup.slices.toString()} slices for ${metaRollup.champions.toString()} champions from ${metaRollup.days.toString()} days` : "found no partials"}`,
-    );
     deadline.throwIfAborted();
 
     const summary = {
@@ -337,18 +293,14 @@ export async function rebuildReportLake(
       skippedPrematches,
       skippedCompetitionRankHistory: rankHistory.skipped,
       skippedTimelines: timelines.skipped,
-      crawl: {
-        segments: crawlMaintenance.segments + crawlFold.summary.segments,
-        rows: sumCrawlRowCounts(crawlMaintenance.rows, crawlFold.summary.rows),
-      },
+      crawl: { segments: crawl.segments, rows: crawl.rows },
     };
     onProgress({ phase: "publishing" });
     await writeCompactionManifest(buildDir, summary);
-    await publishBuild(lakeDir, buildId, deadline);
+    await replaceBuild(lakeDir, buildId, currentDir, deadline);
     published = true;
     publishCompactionMetrics(summary);
-    await crawlErasure.markPublished();
-    await removeCrawlInboxSegments(crawlFold.consumed);
+    await crawl.markPublished();
     await removeFoldedStagingFiles(lakeDir, "matches", foldedMatchIds);
     await removeFoldedStagingFiles(lakeDir, "match_teams", foldedMatchIds);
     await removeFoldedStagingFiles(lakeDir, "match_team_bans", foldedMatchIds);
@@ -373,7 +325,11 @@ export async function rebuildReportLake(
     logger.info(
       `Rebuild (s3) published build ${buildId} (${matchWriter.rows.toString()} match rows, ${prematchWriter.rows.toString()} prematch rows, ${skippedMatches.toString()} skipped) in ${durationMs.toString()}ms`,
     );
-    return { ...summary, durationMs };
+    return {
+      ...summary,
+      durationMs,
+      pendingCrawlDays: crawl.pendingDays,
+    };
   } catch (error) {
     if (published) throw error;
     if (budget.aborted && deadline.reason === budget.reason) {

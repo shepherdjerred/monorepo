@@ -14,9 +14,9 @@ import { z } from "zod";
 import { puuidHash } from "#src/league/crawl/crawl-config.ts";
 import { encodeSegment } from "#src/league/crawl/crawl-segment.ts";
 import { eraseCrawlMatchesInBuild } from "#src/report-lake/crawl/crawl-lake-erasure.ts";
+import { maintainCrawlTables } from "#src/report-lake/crawl/crawl-day-passes.ts";
 import {
   compactCrawlDay,
-  maintainCrawlTables,
   rebuildCrawlDay,
 } from "#src/report-lake/crawl/crawl-maintenance.ts";
 import {

@@ -7,16 +7,13 @@
  * The lake location comes from REPORT_LAKE_DIR (default ./report-lake).
  */
 import { prisma } from "#src/database/index.ts";
-import {
-  runReportLakeFold,
-  runReportLakeRebuild,
-} from "#src/report-lake/compactor.ts";
+import { runReportLakeJob } from "#src/report-lake/compactor.ts";
 import { createLogger } from "#src/logger.ts";
 
 const logger = createLogger("compact-report-lake");
 
 const fold = Bun.argv.includes("--fold");
-const summary = fold ? await runReportLakeFold() : await runReportLakeRebuild();
+const summary = await runReportLakeJob(fold ? "fold" : "rebuild");
 
 if (summary === null) {
   logger.error("Compaction did not run (another run in flight?)");
