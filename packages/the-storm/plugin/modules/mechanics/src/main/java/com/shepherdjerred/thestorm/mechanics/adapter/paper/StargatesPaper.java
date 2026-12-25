@@ -85,7 +85,8 @@ public final class StargatesPaper {
     var access =
         new StargateAccess(
             context.services().require(TrackLevels.class),
-            context.services().require(TownMembership.class));
+            context.services().require(TownMembership.class),
+            config.limits());
     registerCapture(context, book);
     var settings = new StargateSettings(config.openFor(), enabled::get);
     var portals = new StargatePortals(context, book, access, settings);

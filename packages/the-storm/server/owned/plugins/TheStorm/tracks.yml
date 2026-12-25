@@ -67,18 +67,21 @@ tracks:
           - Build elevators between floors.
           - Build retracting bridges.
           - Build moving doors and gates.
+          - Build 1 Stargate and create networks.
           - Mechanisms only work where you are allowed to build.
       - title: Mechanic
         unlocks:
           - Copy sign text with a feather.
           - Cycle paintings of the same size.
-          - Build Stargates and manage networks.
+          - Own up to 2 Stargates.
       - title: Artificer
         unlocks:
           - Build Crush and Bounce pistons.
+          - Own up to 4 Stargates.
       - title: Master Mechanic
         unlocks:
           - Build SuperSticky and SuperPush pistons.
+          - Own up to 6 Stargates.
   spellcaster:
     displayName: Spellcaster
     color: "#A070E0"

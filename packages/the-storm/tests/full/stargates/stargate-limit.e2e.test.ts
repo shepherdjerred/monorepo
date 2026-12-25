@@ -28,18 +28,41 @@ async function editGate(
   await result;
 }
 
-test("a player can own four always-open gates and create another after removal", async ({
+async function setMechanic(
+  bot: Bot,
+  rcon: RconClient,
+  level: number,
+  numeral: string,
+) {
+  const granted = waitForMessage(
+    bot,
+    new RegExp(`admin set your Mechanic to ${numeral}\\b`, "iu"),
+  );
+  await rcon.command(
+    `perks admin set ${bot.username} mechanic ${String(level)}`,
+  );
+  await granted;
+}
+
+test("Mechanic levels cap total gates, and a player can own four always-open gates and create another after removal", async ({
   bot,
   rcon,
 }) => {
-  const granted = waitForMessage(bot, /admin set your Mechanic to III/iu);
-  await rcon.command(`perks admin set ${bot.username} mechanic 3`);
-  await granted;
+  await setMechanic(bot, rcon, 2, "II");
   await rcon.command("forceload add 496 -16 544 0");
   await rcon.command("fill 496 69 0 545 69 5 minecraft:stone");
   for (let i = 0; i < 5; i++) {
     const x = 500 + i * 10;
     await buildClassicStargateFrame(rcon, x, "birch");
+    if (i === 1) {
+      await editGate(
+        bot,
+        rcon,
+        i,
+        /You own 1 of 1 Stargates\. Train Mechanic III in \/perks/u,
+      );
+      await setMechanic(bot, rcon, 5, "V");
+    }
     await editGate(
       bot,
       rcon,

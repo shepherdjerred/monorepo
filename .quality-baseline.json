@@ -288,7 +288,7 @@
     "packages/the-storm/plugin/core/src/test/java/com/shepherdjerred/thestorm/core/snapshot/SnapshotKeeperTest.java": 503,
     "packages/the-storm/plugin/dist/src/e2e/java/com/shepherdjerred/thestorm/e2e/DuelFixtures.java": 588,
     "packages/the-storm/plugin/dist/src/e2e/java/com/shepherdjerred/thestorm/e2e/RegressionFixtures.java": 573,
-    "packages/the-storm/plugin/dist/src/e2e/java/com/shepherdjerred/thestorm/e2e/StormFixtures.java": 582,
+    "packages/the-storm/plugin/dist/src/e2e/java/com/shepherdjerred/thestorm/e2e/StormFixtures.java": 581,
     "packages/the-storm/plugin/dist/src/e2e/java/com/shepherdjerred/thestorm/e2e/maps/HealthFixtures.java": 636,
     "packages/the-storm/plugin/modules/advancements/src/main/java/com/shepherdjerred/thestorm/advancements/adapter/paper/AdvancementFeeds.java": 771,
     "packages/the-storm/plugin/modules/arena/src/main/java/com/shepherdjerred/thestorm/arena/adapter/paper/ArenaWorld.java": 567,

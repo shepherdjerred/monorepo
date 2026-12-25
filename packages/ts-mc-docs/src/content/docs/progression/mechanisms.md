@@ -7,13 +7,13 @@ Mechanisms add useful interactions to builds. Buy Mechanic levels with `/perks`;
 
 See [switches and cooking pots](/progression/switches-and-cooking/), [moving structures](/progression/moving-structures/), [decorating tools](/progression/decorating-tools/), and [special pistons](/progression/special-pistons/) for instructions.
 
-| Mechanic level | Examples                                                                                                                            |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| I              | `[X]` hidden switch, `[\|]` light switch, and `[Cook]` cooking pot. Glass and bookshelves also drop themselves when broken by hand. |
-| II             | `[Lift Up]`, `[Lift Down]` and `[Lift]` elevator signs; `[Bridge]`, `[Gate]` and `[Door Up]` / `[Door Down]` moving structures.     |
-| III            | Copy signs with a feather, switch paintings, and build Stargates.                                                                   |
-| IV             | `[Crush]` and `[Bounce]` piston signs.                                                                                              |
-| V              | `[SuperSticky]` and `[SuperPush]` piston signs.                                                                                     |
+| Mechanic level | Examples                                                                                                                                    |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| I              | `[X]` hidden switch, `[\|]` light switch, and `[Cook]` cooking pot. Glass and bookshelves also drop themselves when broken by hand.         |
+| II             | `[Lift Up]`, `[Lift Down]` and `[Lift]` elevator signs; `[Bridge]`, `[Gate]` and `[Door Up]` / `[Door Down]` moving structures; 1 Stargate. |
+| III            | Copy signs with a feather, switch paintings, and own 2 Stargates.                                                                           |
+| IV             | `[Crush]` and `[Bounce]` piston signs; 4 Stargates.                                                                                         |
+| V              | `[SuperSticky]` and `[SuperPush]` piston signs; 6 Stargates.                                                                                |
 
 ## Try a cooking pot
 

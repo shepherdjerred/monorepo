@@ -1,6 +1,11 @@
 # Stargates are player-built, sign-and-button portals. Network and gate state
 # is stored in the plugin database; this file is owned by the repository.
 openFor: PT10S
+# The most Stargates a player may own, across every network, at Mechanic I to V
+# (one entry each, never falling). Gates already built are never removed; an
+# owner at or over the limit just cannot add another. World Gates do not count.
+limits:
+  byMechanicLevel: [0, 1, 2, 4, 6]
 # The World Gate east of Welcome Plaza temporarily changes only its interior
 # on preserved Spawn land. Place its frame and controls before deploying these coordinates.
 serverGates:

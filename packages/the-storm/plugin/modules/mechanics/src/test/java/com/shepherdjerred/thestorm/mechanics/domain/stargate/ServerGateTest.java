@@ -89,8 +89,11 @@ final class ServerGateTest {
             new Pos(33, 75, 111),
             true,
             List.of(destination));
-    assertThatThrownBy(
-            () -> new StargateConfig(java.time.Duration.ofSeconds(10), List.of(first, second)))
+    assertThatThrownBy(() ->
+            new StargateConfig(
+                java.time.Duration.ofSeconds(10),
+                new StargateLimits(List.of(0, 1, 2, 4, 6)),
+                List.of(first, second)))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessageContaining("duplicate server Stargate id");
   }
@@ -103,6 +106,7 @@ final class ServerGateTest {
     var config = ((Result.Ok<StargateConfig, ?>) result).value();
     assertThat(config.serverGates()).hasSize(1);
     assertThat(config.openFor()).isEqualTo(java.time.Duration.ofSeconds(10));
+    assertThat(config.limits().byMechanicLevel()).containsExactly(0, 1, 2, 4, 6);
     var gate = config.serverGates().getFirst();
     assertThat(gate.origin()).isEqualTo(new Pos(27, 73, 120));
     assertThat(gate.across()).isEqualTo(Direction.EAST);
@@ -120,6 +124,8 @@ final class ServerGateTest {
     var yaml =
         """
         openFor: PT10S
+        limits:
+          byMechanicLevel: [0, 1, 2, 4, 6]
         serverGates:
           - id: hub
             world: world

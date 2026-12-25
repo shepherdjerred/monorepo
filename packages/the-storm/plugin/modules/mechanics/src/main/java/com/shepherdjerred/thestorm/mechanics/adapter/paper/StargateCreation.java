@@ -30,6 +30,7 @@ final class StargateCreation implements Listener {
   private final StargateAccess access;
   private final Protection protection;
   private final SealedWorlds sealed;
+  private final StargateLimitText limitText;
   private final java.util.function.BooleanSupplier enabled;
 
   private record Pending(Stargate gate, StargateNetwork network, boolean newNetwork) {}
@@ -47,6 +48,7 @@ final class StargateCreation implements Listener {
     this.book = book;
     this.access = access;
     this.enabled = enabled;
+    this.limitText = new StargateLimitText(access.limits());
     this.protection = context.services().require(Protection.class);
     this.sealed = context.services().require(SealedWorlds.class);
   }
@@ -74,10 +76,7 @@ final class StargateCreation implements Listener {
     var choice = networkChoice(event, lines.get(2));
     if (choice.isEmpty()) return;
     var network = choice.orElseThrow().network();
-    if (!access.mayCreate(event.getPlayer(), network.access())) {
-      reject(event, MechanicsCopy.stargateNeedMechanicAndAccess());
-      return;
-    }
+    if (!mayAdd(event, network, option)) return;
     if (!hasButton(grid, sign, facing, frame.orElseThrow())) {
       reject(event, MechanicsCopy.stargateCreationNeedButton());
       return;
@@ -120,9 +119,22 @@ final class StargateCreation implements Listener {
       reject(event, MechanicsCopy.stargateBusy());
       return false;
     }
-    if (!validOption(event, option)) return false;
-    if (option.equalsIgnoreCase("A")
-        && !book.canCreateAlwaysOpen(event.getPlayer().getUniqueId())) {
+    return validOption(event, option);
+  }
+
+  private boolean mayAdd(SignChangeEvent event, StargateNetwork network, String option) {
+    var player = event.getPlayer();
+    if (!access.mayCreate(player, network.access())) {
+      reject(event, limitText.needsLevel());
+      return false;
+    }
+    var level = access.level(player);
+    var owned = book.gateCount(player.getUniqueId());
+    if (owned >= access.limits().at(level)) {
+      reject(event, limitText.refusal(level, owned));
+      return false;
+    }
+    if (option.equalsIgnoreCase("A") && !book.canCreateAlwaysOpen(player.getUniqueId())) {
       reject(event, MechanicsCopy.stargateCreationAlwaysOpenLimit());
       return false;
     }
@@ -185,11 +197,14 @@ final class StargateCreation implements Listener {
       player.sendMessage(Component.text(MechanicsCopy.stargateCreationLostBuildPermission()));
       return;
     }
+    var level = access.level(player);
+    var limit = access.limits().at(level);
+    var owned = book.gateCount(gate.ownerId());
     try {
       var _ =
           (creation.newNetwork()
-                  ? book.createNetworkAndGate(creation.network(), gate)
-                  : book.createGate(gate))
+                  ? book.createNetworkAndGate(creation.network(), gate, limit)
+                  : book.createGate(gate, limit))
               .whenCompleteAsync(
                   (ignored, failure) -> {
                     if (failure != null) {
@@ -199,7 +214,9 @@ final class StargateCreation implements Listener {
                             Component.text(MechanicsCopy.stargateCreationSaveFailed()));
                     } else if (player.isOnline()) {
                       player.sendMessage(
-                          Component.text(MechanicsCopy.stargateCreationCreated(gate.name())));
+                          Component.text(
+                              MechanicsCopy.stargateCreationCreated(
+                                  gate.name(), owned + 1, limit)));
                       context
                           .services()
                           .require(
@@ -209,11 +226,12 @@ final class StargateCreation implements Listener {
                   },
                   context.scheduler().mainThread());
     } catch (IllegalArgumentException | IllegalStateException failure) {
-      player.sendMessage(Component.text(creationFailure(failure)));
+      player.sendMessage(Component.text(creationFailure(failure, level, owned)));
     }
   }
 
-  private static String creationFailure(RuntimeException failure) {
+  private String creationFailure(RuntimeException failure, int level, int owned) {
+    if (failure instanceof StargateBook.GateLimitException) return limitText.refusal(level, owned);
     if (failure instanceof StargateBook.AlwaysOpenLimitException)
       return MechanicsCopy.stargateCreationAlwaysOpenLimit();
     return MechanicsCopy.stargateCreationOverlapOrDuplicate();

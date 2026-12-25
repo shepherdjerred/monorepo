@@ -17,6 +17,8 @@ import java.util.concurrent.CompletionException;
 import org.junit.jupiter.api.Test;
 
 final class StargateBookTest {
+  private static final int NO_LIMIT = Integer.MAX_VALUE;
+
   private static Stargate gate(long id, UUID network, UUID owner, boolean alwaysOpen) {
     var x = Math.toIntExact(id * 10);
     return new Stargate(
@@ -50,19 +52,53 @@ final class StargateBookTest {
     book.load().join();
     assertThat(book.canCreateAlwaysOpen(owner)).isFalse();
     assertThat(book.canCreateAlwaysOpen(other)).isTrue();
-    assertThatThrownBy(() -> book.createGate(gate(5, network.id(), owner, true)))
+    assertThatThrownBy(() -> book.createGate(gate(5, network.id(), owner, true), NO_LIMIT))
         .isInstanceOf(StargateBook.AlwaysOpenLimitException.class);
     var newNetwork = new StargateNetwork(new UUID(0, 5), "New", new NetworkAccess.Public());
-    assertThatThrownBy(
-            () -> book.createNetworkAndGate(newNetwork, gate(6, newNetwork.id(), owner, true)))
+    assertThatThrownBy(() ->
+            book.createNetworkAndGate(newNetwork, gate(6, newNetwork.id(), owner, true), NO_LIMIT))
         .isInstanceOf(StargateBook.AlwaysOpenLimitException.class);
     assertThat(book.registry().network("New")).isEmpty();
-    book.createGate(gate(7, network.id(), owner, false)).join();
-    book.createGate(gate(8, network.id(), other, true)).join();
+    book.createGate(gate(7, network.id(), owner, false), NO_LIMIT).join();
+    book.createGate(gate(8, network.id(), other, true), NO_LIMIT).join();
     book.deleteGate(initial.getFirst().id()).join();
     assertThat(book.canCreateAlwaysOpen(owner)).isTrue();
-    book.createGate(gate(9, network.id(), owner, true)).join();
+    book.createGate(gate(9, network.id(), owner, true), NO_LIMIT).join();
     assertThat(book.canCreateAlwaysOpen(owner)).isFalse();
+  }
+
+  @Test
+  void ownersOverTheirLimitKeepEveryGateButCannotAddOne() {
+    var owner = new UUID(0, 2);
+    var network = new StargateNetwork(new UUID(0, 1), "Roads", new NetworkAccess.Public());
+    var another = new StargateNetwork(new UUID(0, 4), "Other", new NetworkAccess.Public());
+    var grandfathered =
+        List.of(
+            gate(1, network.id(), owner, false),
+            gate(2, another.id(), owner, false),
+            gate(3, another.id(), owner, false));
+    var store = new FakeStore();
+    store.snapshot = new StargateStore.Snapshot(List.of(network, another), grandfathered);
+    store.write = CompletableFuture.completedFuture(null);
+    var book = new StargateBook(store, Runnable::run);
+    book.load().join();
+    assertThat(book.gateCount(owner)).isEqualTo(3);
+    var extra = gate(4, network.id(), owner, false);
+    assertThatThrownBy(() -> book.createGate(extra, 2))
+        .isInstanceOf(StargateBook.GateLimitException.class);
+    var fresh = new StargateNetwork(new UUID(0, 5), "New", new NetworkAccess.Public());
+    assertThatThrownBy(() -> book.createNetworkAndGate(fresh, gate(5, fresh.id(), owner, false), 2))
+        .isInstanceOf(StargateBook.GateLimitException.class);
+    assertThat(book.registry().network("New")).isEmpty();
+    assertThat(book.registry().gates()).containsExactlyInAnyOrderElementsOf(grandfathered);
+
+    book.createGate(gate(6, network.id(), new UUID(0, 3), false), 1).join();
+    book.deleteGate(grandfathered.get(0).id()).join();
+    assertThatThrownBy(() -> book.createGate(extra, 2))
+        .isInstanceOf(StargateBook.GateLimitException.class);
+    book.deleteGate(grandfathered.get(1).id()).join();
+    book.createGate(extra, 2).join();
+    assertThat(book.gateCount(owner)).isEqualTo(2);
   }
 
   @Test
