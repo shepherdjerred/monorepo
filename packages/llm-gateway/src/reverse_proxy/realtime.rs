@@ -241,6 +241,7 @@ async fn bridge_realtime_websocket(
         complimentary_discount_usd: 0.0,
         cost_basis: Some(unpriced_basis),
         cost_basis_model: None,
+        fallback_count: 0,
         tier_rate_missing: false,
         request_headers,
         response_headers: HashMap::new(),

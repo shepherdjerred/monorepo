@@ -5,6 +5,7 @@ use super::{
     SpendEventRecord, SpendSummaryRow, TraceArchiveRow, TraceQuery, VirtualKeyRecord,
 };
 use crate::types::limits::{LimitStore, SoftLimit};
+use crate::types::routing::FallbackAttempt;
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -103,4 +104,5 @@ pub trait TelemetrySink: Send + Sync {
         reason: RejectionReason,
     );
     fn record_soft_limit_exceeded(&self, _caller: &str, _provider: Provider, _limit: SoftLimit) {}
+    fn record_fallback_attempt(&self, _attempt: FallbackAttempt) {}
 }

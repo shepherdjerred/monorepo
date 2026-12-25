@@ -1,7 +1,71 @@
 //! Bounds on label values taken from requests.
 
+use prometheus_client::encoding::EncodeLabelSet;
 use std::collections::HashSet;
 use std::sync::{Mutex, PoisonError};
+
+#[derive(Clone, Debug, Hash, PartialEq, Eq, EncodeLabelSet)]
+pub struct RequestLabels {
+    pub provider: String,
+    pub model: String,
+    pub billing_mode: String,
+    pub caller: String,
+    pub status: String,
+}
+
+#[derive(Clone, Debug, Hash, PartialEq, Eq, EncodeLabelSet)]
+pub struct TurnDimensionLabels {
+    pub provider: String,
+    pub model: String,
+    pub billing_mode: String,
+    pub caller: String,
+}
+
+#[derive(Clone, Debug, Hash, PartialEq, Eq, EncodeLabelSet)]
+pub struct TokenLabels {
+    pub provider: String,
+    pub model: String,
+    pub billing_mode: String,
+    pub caller: String,
+    pub token_type: String,
+}
+
+#[derive(Clone, Debug, Hash, PartialEq, Eq, EncodeLabelSet)]
+pub struct QuotaLabels {
+    pub provider: String,
+    pub host: String,
+    pub window_id: String,
+}
+
+#[derive(Clone, Debug, Hash, PartialEq, Eq, EncodeLabelSet)]
+pub struct BudgetRejectedLabels {
+    pub provider: String,
+    pub caller: String,
+    pub reason: String,
+}
+
+#[derive(Clone, Debug, Hash, PartialEq, Eq, EncodeLabelSet)]
+pub struct SoftLimitLabels {
+    pub provider: String,
+    pub caller: String,
+    pub scope: String,
+    pub period: String,
+}
+
+#[derive(Clone, Debug, Hash, PartialEq, Eq, EncodeLabelSet)]
+pub struct TierLabels {
+    pub provider: String,
+    pub model: String,
+    pub tier: String,
+}
+
+#[derive(Clone, Debug, Hash, PartialEq, Eq, EncodeLabelSet)]
+pub struct FallbackLabels {
+    pub from_provider: String,
+    pub to_provider: String,
+    pub reason: String,
+    pub outcome: String,
+}
 
 const MAX_DISTINCT_VALUES: usize = 256;
 const MAX_VALUE_CHARS: usize = 128;

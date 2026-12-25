@@ -49,6 +49,65 @@ background responses (`background: true`) and OpenAI batches: the creating
 request returns no usage and is `unknown`, and the later retrieval is not
 charged. Nothing in this repository uses either through the gateway.
 
+## Routing
+
+### `/v1`: any provider
+
+`POST /v1/chat/completions` and `POST /v1/responses` take OpenAI's format and
+find the provider from `model`, which is an alias or a catalog model ID. An
+unknown model gets `404`. A provider that cannot serve the endpoint gets `400`:
+
+| Endpoint           | Providers            |
+| ------------------ | -------------------- |
+| `chat/completions` | OpenAI, Groq, Google |
+| `responses`        | OpenAI, Groq         |
+
+The same limits apply to an alias on a `/{provider}` route that targets another
+provider. Those routes also carry embeddings (OpenAI, Google) and audio (OpenAI,
+Groq) across.
+
+### Fallback chains
+
+An alias can name targets to try, in order, when its first one fails:
+
+```json
+{
+  "alias": "fast",
+  "target_provider": "openai",
+  "target_model": "gpt-6-luna",
+  "fallback_chain": [{ "provider": "groq", "model": "openai/gpt-oss-120b" }],
+  "retry_on_statuses": [429, 500, 502, 503, 529]
+}
+```
+
+While `fallback_chain` is empty, `fallback_provider` with `fallback_model` acts as
+a chain of one. An update that omits `fallback_chain` or `retry_on_statuses` keeps
+the saved value.
+
+- **When it moves on:** a connection that was never made, or a status in
+  `retry_on_statuses`. A timeout (`408`, `504`) or a connection lost after sending
+  ends the request, because the provider may have run it.
+- **What a key may reach:** a key may use an alias if it allows the alias name or
+  its first target. A fallback is stricter: the key must allow the fallback model
+  itself. Kill switches and budgets are checked again for each fallback.
+- **What it skips:** a target that lacks the endpoint, and another provider when
+  the request uses `previous_response_id`, `conversation` or a stored `prompt`.
+- **What the caller sees:** the answer, with `X-LLM-Fallback: provider/model`. If no
+  target answers, the caller gets the first failure. Only the answer is charged. An
+  answer that has started and then breaks off is not asked for again.
+- **What another provider receives:** the body, but none of the query parameters and
+  no provider-specific headers.
+
+Each replica stops sending such requests to a model after five consecutive failures,
+and tries it again with one request every 30 seconds. Other models of the same
+provider are not affected. A request with no usable fallback is always sent.
+
+- **A failure** is a `5xx` answer, a lost connection, or a caller that gave up after
+  waiting at least 30 seconds without any part of an answer.
+- **Not a failure:** a caller that left sooner, who may have changed their mind. So a
+  model that hangs goes unnoticed if every caller waits for less than 30 seconds.
+- **A `429`** neither counts as a failure nor ends a row of failures.
+
 ## Budgets and rate limits
 
 Gateway replicas share every limit through PostgreSQL.

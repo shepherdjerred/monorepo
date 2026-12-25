@@ -12,25 +12,29 @@ use axum::Router;
 use axum::body::Body;
 use axum::extract::{Path, State};
 use axum::http::header::{HeaderName, HeaderValue};
-use axum::http::{HeaderMap, Request, StatusCode};
+use axum::http::{HeaderMap, Method, Request, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::any;
+use breaker::CircuitBreaker;
 use capture::{TeeCapture, TeeStream};
 use chrono::{DateTime, Utc};
-use google_path::{extract_google_path_model, rewrite_google_path_model};
+use google_path::extract_google_path_model;
 use inbound::InboundBody;
 use observer::ResponseObserver;
 use operation::Operation;
 use realtime::{RealtimeSessionMeta, handle_realtime_ws};
 use rejections::{BUDGET_WARNING_HEADER, RejectionRecorder, budget_warning};
+use routing::Dispatch;
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 use tokio::sync::oneshot;
+use upstream::{is_hop_by_hop_header, resolve_upstream_key};
 use uuid::Uuid;
 
 mod audio_length;
+mod breaker;
 mod capture;
 mod google_path;
 mod inbound;
@@ -40,8 +44,13 @@ mod observer;
 mod operation;
 mod realtime;
 mod rejections;
+mod routing;
+mod upstream;
 
 const MAX_REQUEST_BODY_BYTES: usize = 32 * 1024 * 1024;
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
+/// `provider/model` that answered in place of the one the alias names first.
+const FALLBACK_HEADER: HeaderName = HeaderName::from_static("x-llm-fallback");
 
 /// Shared state for the LLM reverse proxy router.
 #[derive(Clone)]
@@ -53,6 +62,7 @@ pub struct ReverseProxyState {
     pub telemetry: Arc<dyn TelemetrySink>,
     pub http_client: reqwest::Client,
     pub(crate) batches: Option<BatchProxy>,
+    breaker: Arc<CircuitBreaker>,
 }
 
 impl ReverseProxyState {
@@ -65,6 +75,7 @@ impl ReverseProxyState {
         telemetry: Arc<dyn TelemetrySink>,
     ) -> Result<Self, GatewayError> {
         let http_client = reqwest::Client::builder()
+            .connect_timeout(CONNECT_TIMEOUT)
             .build()
             .map_err(|err| GatewayError::Internal(format!("failed to build http client: {err}")))?;
         Ok(Self {
@@ -75,6 +86,7 @@ impl ReverseProxyState {
             telemetry,
             http_client,
             batches: None,
+            breaker: Arc::default(),
         })
     }
 
@@ -89,13 +101,15 @@ impl ReverseProxyState {
     }
 }
 
-/// Build the Axum reverse proxy router for `/openai`, `/anthropic`, `/google`, and `/groq`.
+/// Build the Axum reverse proxy router for `/openai`, `/anthropic`, `/google`, `/groq`, and `/v1`,
+/// which takes OpenAI requests for any provider and finds it from the model.
 pub fn router(state: Arc<ReverseProxyState>) -> Router {
     Router::new()
         .route("/openai/{*rest}", any(proxy_openai))
         .route("/anthropic/{*rest}", any(proxy_anthropic))
         .route("/google/{*rest}", any(proxy_google))
         .route("/groq/{*rest}", any(proxy_groq))
+        .route("/v1/{*rest}", any(proxy_any))
         .with_state(state)
 }
 
@@ -104,7 +118,7 @@ async fn proxy_openai(
     Path(rest): Path<String>,
     req: Request<Body>,
 ) -> Response {
-    handle_proxy(state, Provider::Openai, rest, req).await
+    handle_proxy(state, Entry::Provider(Provider::Openai), rest, req).await
 }
 
 async fn proxy_anthropic(
@@ -112,7 +126,7 @@ async fn proxy_anthropic(
     Path(rest): Path<String>,
     req: Request<Body>,
 ) -> Response {
-    handle_proxy(state, Provider::Anthropic, rest, req).await
+    handle_proxy(state, Entry::Provider(Provider::Anthropic), rest, req).await
 }
 
 async fn proxy_google(
@@ -120,7 +134,7 @@ async fn proxy_google(
     Path(rest): Path<String>,
     req: Request<Body>,
 ) -> Response {
-    handle_proxy(state, Provider::Google, rest, req).await
+    handle_proxy(state, Entry::Provider(Provider::Google), rest, req).await
 }
 
 async fn proxy_groq(
@@ -128,17 +142,81 @@ async fn proxy_groq(
     Path(rest): Path<String>,
     req: Request<Body>,
 ) -> Response {
-    handle_proxy(state, Provider::Groq, rest, req).await
+    handle_proxy(state, Entry::Provider(Provider::Groq), rest, req).await
+}
+
+async fn proxy_any(
+    State(state): State<Arc<ReverseProxyState>>,
+    Path(endpoint): Path<String>,
+    req: Request<Body>,
+) -> Response {
+    if req.method() != Method::POST
+        || !matches!(endpoint.as_str(), "chat/completions" | "responses")
+    {
+        return error_response(&GatewayError::NotFound(
+            "/v1 serves only POST chat/completions and POST responses; use /{provider}/v1 for the \
+             rest"
+                .to_owned(),
+        ));
+    }
+    handle_proxy(state, Entry::AnyProvider, format!("v1/{endpoint}"), req).await
+}
+
+/// How a client addressed the gateway.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Entry {
+    /// `/{provider}/...`, in that provider's own format.
+    Provider(Provider),
+    /// `/v1/...`, in OpenAI's format, for whichever provider has the model.
+    AnyProvider,
+}
+
+impl Entry {
+    /// The provider whose format the request is in.
+    const fn format(self) -> Provider {
+        match self {
+            Self::Provider(provider) => provider,
+            Self::AnyProvider => Provider::Openai,
+        }
+    }
+
+    fn endpoint(self, rest: &str) -> String {
+        match self {
+            Self::Provider(provider) => format!("/{}/{rest}", provider.as_str()),
+            Self::AnyProvider => format!("/{rest}"),
+        }
+    }
+
+    /// The provider to use unless `model` is an alias with a target of its own.
+    async fn provider_for(
+        self,
+        state: &ReverseProxyState,
+        model: Option<&str>,
+    ) -> Result<Provider, GatewayError> {
+        if let Self::Provider(provider) = self {
+            return Ok(provider);
+        }
+        let model = model
+            .ok_or_else(|| GatewayError::BadRequest("the request must name a model".to_owned()))?;
+        if let Some(alias) = state.policy.find_alias(Some(model)).await? {
+            return alias.active_target();
+        }
+        let entry = state.catalog.pricing_entry(model);
+        entry.map(|entry| entry.provider).ok_or_else(|| {
+            GatewayError::NotFound(format!("no alias or catalog entry for model '{model}'"))
+        })
+    }
 }
 
 async fn handle_proxy(
     state: Arc<ReverseProxyState>,
-    route_provider: Provider,
+    entry: Entry,
     rest: String,
     req: Request<Body>,
 ) -> Response {
     let started_at = Utc::now();
     let timer = Instant::now();
+    let route_provider = entry.format();
     let (mut parts, body) = req.into_parts();
 
     let (key, extracted) =
@@ -184,7 +262,7 @@ async fn handle_proxy(
     let span_id = random_hex_16();
     let trace_id = caller.trace_id.clone().unwrap_or_else(random_hex_32);
 
-    if route_provider == Provider::Openai
+    if entry == Entry::Provider(Provider::Openai)
         && rest == "v1/realtime"
         && is_websocket_upgrade(&parts.headers)
     {
@@ -224,6 +302,14 @@ async fn handle_proxy(
         } else {
             named
         };
+    let default_provider = match entry.provider_for(&state, requested_model.as_deref()).await {
+        Ok(provider) => provider,
+        Err(err) => return error_response(&err),
+    };
+    let rejections = RejectionRecorder {
+        provider: default_provider,
+        ..rejections
+    };
     let operation = Operation::infer(&parts.method, &rest);
     let runs_model = operation.runs_model(&parts.method, &rest);
     if !key.allowed_models.is_empty() && runs_model && requested_model.is_none() {
@@ -242,7 +328,7 @@ async fn handle_proxy(
         .policy
         .evaluate_request(
             &key,
-            route_provider,
+            default_provider,
             requested_model.as_deref(),
             inbound.estimated_tokens(),
         )
@@ -253,78 +339,31 @@ async fn handle_proxy(
     };
     rejections.note_soft_limits(&decision.soft_limits_exceeded);
 
-    let unsent = async |error: GatewayError| {
-        release_admission(state.store.as_ref(), decision.admission.as_ref()).await;
-        error_response(&error)
-    };
-    let target_provider = decision.provider;
-    if target_provider == Provider::Anthropic && route_provider != Provider::Anthropic {
-        match BatchRoute::from_path(&parts.method, &rest) {
-            Ok(Some(_)) => {
-                let why = "Anthropic batches require the /anthropic route".to_owned();
-                return unsent(GatewayError::BadRequest(why)).await;
-            }
-            Err(error) => return unsent(error).await,
-            Ok(None) => {}
-        }
-    }
-    let effective_model = decision
-        .model
-        .clone()
-        .or(requested_model.clone())
-        .unwrap_or_else(|| "unknown".to_owned());
-
-    let mut effective_rest = rest.clone();
-    if decision.alias_applied.is_some()
-        && let Some(new_model) = &decision.model
-    {
-        inbound.rename_model(new_model);
-        if target_provider == Provider::Google {
-            effective_rest = rewrite_google_path_model(&effective_rest, new_model);
-        }
-    }
-
-    let upstream_key = match resolve_upstream_key(&state.config, target_provider) {
-        Ok(k) => k,
-        Err(err) => return unsent(err).await,
-    };
-
-    let upstream_url = match build_upstream_url(
-        &state.config,
-        target_provider,
-        &effective_rest,
-        parts.uri.query(),
-    ) {
-        Ok(u) => u,
-        Err(err) => return unsent(err).await,
-    };
-
-    let forward_headers = build_upstream_headers(&parts.headers, target_provider, upstream_key);
     let captured_req_headers = sanitize_headers_for_capture(&parts.headers);
     let submitted_usage = inbound.submitted_usage(operation);
-    let (outbound_bytes, captured_req_body) = inbound.into_parts();
-
-    let upstream_resp = match state
-        .http_client
-        .request(parts.method, &upstream_url)
-        .headers(forward_headers)
-        .body(outbound_bytes)
-        .send()
-        .await
-    {
-        Ok(r) => r,
-        Err(err) => {
-            let error = GatewayError::Upstream(format!(
-                "upstream {} request failed: {err}",
-                target_provider.as_str()
-            ));
-            if err.is_connect() {
-                return unsent(error).await;
+    let dispatch = Dispatch {
+        state: &state,
+        key: &key,
+        method: parts.method,
+        headers: &parts.headers,
+        query: parts.uri.query(),
+        route: route_provider,
+        rest: &rest,
+    };
+    let served = match dispatch.send(&decision, &mut inbound).await {
+        Ok(served) => served,
+        Err(unserved) => {
+            if !unserved.may_have_run {
+                release_admission(state.store.as_ref(), decision.admission.as_ref()).await;
             }
-            // The provider may have run it, so the estimate stands.
-            return error_response(&error);
+            return error_response(&unserved.error);
         }
     };
+    let upstream_resp = served.response;
+    let effective_model = served
+        .model
+        .or(requested_model)
+        .unwrap_or_else(|| "unknown".to_owned());
 
     let status =
         StatusCode::from_u16(upstream_resp.status().as_u16()).unwrap_or(StatusCode::BAD_GATEWAY);
@@ -340,8 +379,14 @@ async fn handle_proxy(
         }
         client_resp_headers.append(name.clone(), value.clone());
     }
-    if let Some(warning) = budget_warning(&decision.soft_limits_exceeded) {
+    if let Some(warning) = budget_warning(&served.soft_limits) {
         client_resp_headers.insert(BUDGET_WARNING_HEADER, warning);
+    }
+    if served.fallback_count > 0
+        && let Ok(target) =
+            HeaderValue::from_str(&format!("{}/{effective_model}", served.provider.as_str()))
+    {
+        client_resp_headers.insert(FALLBACK_HEADER, target);
     }
 
     let observer = ResponseObserver::new(
@@ -358,17 +403,18 @@ async fn handle_proxy(
         caller,
         trace_id,
         span_id,
-        provider: target_provider,
+        provider: served.provider,
         model: effective_model,
         operation,
         runs_model,
-        endpoint: format!("/{}/{}", route_provider.as_str(), rest),
+        endpoint: entry.endpoint(&rest),
+        fallback_count: served.fallback_count,
         status_code: status.as_u16(),
         started_at,
         timer,
         request_headers: captured_req_headers,
         response_headers: captured_resp_headers,
-        request_body: captured_req_body,
+        request_body: inbound.into_json(),
         submitted_usage,
         admission: decision.admission,
         content_type,
@@ -400,6 +446,7 @@ struct FinalizeContext {
     operation: Operation,
     runs_model: bool,
     endpoint: String,
+    fallback_count: u16,
     status_code: u16,
     started_at: DateTime<Utc>,
     timer: Instant,
@@ -477,6 +524,7 @@ async fn finalize_http_turn(ctx: FinalizeContext, capture: TeeCapture) {
         complimentary_discount_usd: 0.0,
         cost_basis: Some(unpriced_basis),
         cost_basis_model: None,
+        fallback_count: ctx.fallback_count,
         tier_rate_missing: false,
         request_headers: ctx.request_headers,
         response_headers: ctx.response_headers,
@@ -503,127 +551,6 @@ async fn record_api_turn(
     telemetry.record_turn(turn).await;
 }
 
-fn resolve_upstream_key(config: &GatewayConfig, provider: Provider) -> Result<&str, GatewayError> {
-    let key = match provider {
-        Provider::Openai => config.upstream_keys.openai.as_deref(),
-        Provider::Anthropic => config.upstream_keys.anthropic.as_deref(),
-        Provider::Google => config.upstream_keys.google.as_deref(),
-        Provider::Groq => config.upstream_keys.groq.as_deref(),
-        other => {
-            return Err(GatewayError::Upstream(format!(
-                "provider '{}' has no configured reverse-proxy upstream",
-                other.as_str()
-            )));
-        }
-    };
-    key.filter(|k| !k.trim().is_empty()).ok_or_else(|| {
-        GatewayError::Upstream(format!(
-            "missing upstream API key for provider '{}'",
-            provider.as_str()
-        ))
-    })
-}
-
-fn build_upstream_url(
-    config: &GatewayConfig,
-    provider: Provider,
-    rest: &str,
-    query: Option<&str>,
-) -> Result<String, GatewayError> {
-    let base = match provider {
-        Provider::Openai => &config.upstream_urls.openai,
-        Provider::Anthropic => &config.upstream_urls.anthropic,
-        Provider::Google => &config.upstream_urls.google,
-        Provider::Groq => &config.upstream_urls.groq,
-        other => {
-            return Err(GatewayError::Upstream(format!(
-                "provider '{}' has no configured reverse-proxy base URL",
-                other.as_str()
-            )));
-        }
-    };
-
-    let base_trimmed = base.trim_end_matches('/');
-    let rest_trimmed = rest.trim_start_matches('/');
-    let mut url = format!("{base_trimmed}/{rest_trimmed}");
-
-    if let Some(q) = query
-        && !q.is_empty()
-    {
-        if provider == Provider::Google {
-            let filtered: Vec<&str> = q
-                .split('&')
-                .filter(|pair| !pair.starts_with("key="))
-                .collect();
-            if !filtered.is_empty() {
-                url.push('?');
-                url.push_str(&filtered.join("&"));
-            }
-        } else {
-            url.push('?');
-            url.push_str(q);
-        }
-    }
-
-    Ok(url)
-}
-
-fn build_upstream_headers(
-    incoming: &HeaderMap,
-    provider: Provider,
-    upstream_key: &str,
-) -> HeaderMap {
-    let mut out = HeaderMap::new();
-    let mut client_accepts_gzip = false;
-    for (name, value) in incoming {
-        let lower = name.as_str().to_ascii_lowercase();
-        if lower == "accept-encoding" {
-            if value
-                .to_str()
-                .ok()
-                .is_some_and(|v| v.to_ascii_lowercase().contains("gzip"))
-            {
-                client_accepts_gzip = true;
-            }
-            continue;
-        }
-        if is_hop_by_hop_header(&lower)
-            || is_client_auth_or_attribution_header(&lower)
-            || lower == "content-length"
-        {
-            continue;
-        }
-        out.append(name.clone(), value.clone());
-    }
-    if client_accepts_gzip {
-        out.insert(
-            HeaderName::from_static("accept-encoding"),
-            HeaderValue::from_static("gzip"),
-        );
-    }
-
-    match provider {
-        Provider::Openai | Provider::Groq => {
-            if let Ok(val) = HeaderValue::from_str(&format!("Bearer {upstream_key}")) {
-                out.insert(HeaderName::from_static("authorization"), val);
-            }
-        }
-        Provider::Anthropic => {
-            if let Ok(val) = HeaderValue::from_str(upstream_key) {
-                out.insert(HeaderName::from_static("x-api-key"), val);
-            }
-        }
-        Provider::Google => {
-            if let Ok(val) = HeaderValue::from_str(upstream_key) {
-                out.insert(HeaderName::from_static("x-goog-api-key"), val);
-            }
-        }
-        Provider::Xai | Provider::Meta => {}
-    }
-
-    out
-}
-
 fn sanitize_headers_for_capture(headers: &HeaderMap) -> HashMap<String, String> {
     let mut map = HashMap::new();
     for (name, value) in headers {
@@ -644,39 +571,6 @@ fn sanitize_headers_for_capture(headers: &HeaderMap) -> HashMap<String, String> 
         map.insert(lower, val_str);
     }
     map
-}
-
-fn is_hop_by_hop_header(lower_name: &str) -> bool {
-    matches!(
-        lower_name,
-        "host"
-            | "connection"
-            | "keep-alive"
-            | "proxy-authenticate"
-            | "proxy-authorization"
-            | "te"
-            | "trailers"
-            | "transfer-encoding"
-            | "upgrade"
-    )
-}
-
-fn is_client_auth_or_attribution_header(lower_name: &str) -> bool {
-    matches!(
-        lower_name,
-        "authorization"
-            | "x-api-key"
-            | "x-goog-api-key"
-            | "x-llm-subject-kind"
-            | "x-llm-subject-id"
-            | "x-llm-caller"
-            | "x-llm-workload"
-            | "x-llm-host"
-            | "x-llm-session-id"
-            | "x-llm-launch-id"
-            | "x-hc-terminal"
-            | "x-agent-key"
-    )
 }
 
 fn is_websocket_upgrade(headers: &HeaderMap) -> bool {
@@ -739,6 +633,8 @@ mod limit_tests;
 mod pricing_tests;
 #[cfg(test)]
 mod recording_tests;
+#[cfg(test)]
+mod routing_tests;
 #[cfg(test)]
 mod test_support;
 #[cfg(test)]

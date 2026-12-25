@@ -3,6 +3,7 @@ use crate::archive::ArchiveConfig;
 use crate::db::MemoryStore;
 use crate::types::BudgetPeriod;
 use crate::types::limits::BudgetScope;
+use crate::types::routing::{FallbackAttempt, FallbackOutcome, FallbackReason};
 use crate::types::{BillingMode, CallerContext, NormalizedUsage, QuotaWindow, TraceQuery};
 use chrono::{TimeZone, Utc};
 use serde_json::json;
@@ -47,6 +48,7 @@ fn renders_every_prometheus_metric_with_bounded_labels() -> Result<(), Box<dyn s
         complimentary_discount_usd: 0.0,
         cost_basis: None,
         cost_basis_model: None,
+        fallback_count: 0,
         tier_rate_missing: false,
         request_headers: HashMap::new(),
         response_headers: HashMap::new(),
@@ -86,9 +88,16 @@ fn renders_every_prometheus_metric_with_bounded_labels() -> Result<(), Box<dyn s
             period: BudgetPeriod::Weekly,
         },
     );
+    metrics.record_fallback_attempt(FallbackAttempt {
+        from: Provider::Openai,
+        to: Provider::Groq,
+        reason: FallbackReason::Status(503),
+        outcome: FallbackOutcome::Served,
+    });
     metrics.record_turn(&CapturedTurn {
         catalog_cost_usd: None,
         ttft_ms: Some(120),
+        fallback_count: 0,
         tier_rate_missing: true,
         usage: NormalizedUsage {
             service_tier: Some("priority".to_owned()),
@@ -119,6 +128,7 @@ fn renders_every_prometheus_metric_with_bounded_labels() -> Result<(), Box<dyn s
     for line in [
         r#"gateway_budget_rejected_total{provider="openai",caller="scout-backend",reason="budget_daily"} 1"#.to_owned(),
         r#"gateway_budget_soft_limit_exceeded_total{provider="openai",caller="scout-backend",scope="provider",period="weekly"} 1"#.to_owned(),
+        r#"gateway_fallback_attempts_total{from_provider="openai",to_provider="groq",reason="http_503",outcome="served"} 1"#.to_owned(),
         r#"gateway_llm_tier_rate_missing_total{provider="openai",model="gpt-4o",tier="priority"} 1"#.to_owned(),
         format!("gateway_llm_unpriced_requests_total{{{dims}}} 1"),
         format!("gateway_llm_ttft_seconds_count{{{dims}}} 1"),
@@ -176,6 +186,7 @@ async fn telemetry_pipeline_persists_archive_and_quota() -> Result<(), Box<dyn s
         complimentary_discount_usd: 0.0,
         cost_basis: None,
         cost_basis_model: None,
+        fallback_count: 0,
         tier_rate_missing: false,
         request_headers: HashMap::new(),
         response_headers: HashMap::new(),
