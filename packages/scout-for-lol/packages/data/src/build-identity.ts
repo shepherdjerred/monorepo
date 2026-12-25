@@ -25,3 +25,24 @@ export function scoutReleaseVersion(raw: string): string {
   }
   return BAKE_NUMBER.test(raw) ? `2.0.0-${raw}` : raw;
 }
+
+/** Written by scripts/lib/scout/scout-site-stamp.ts, which checks this name. */
+const SITE_RELEASE_META = "scout-site-release";
+
+type ReleasePage = {
+  querySelector: (
+    selector: string,
+  ) => { getAttribute: (name: string) => string | null } | null;
+};
+
+/**
+ * This page's content identity (`scout-site@sha256:…`), which the site release
+ * writes into every page after the build. Undefined in local dev, in tests and
+ * outside a browser.
+ */
+export function siteRelease(page: ReleasePage | undefined): string | undefined {
+  const content = page
+    ?.querySelector(`meta[name="${SITE_RELEASE_META}"]`)
+    ?.getAttribute("content");
+  return content === null || content === "" ? undefined : content;
+}

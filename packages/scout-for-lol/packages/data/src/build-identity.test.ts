@@ -1,5 +1,9 @@
 import { describe, expect, test } from "vitest";
-import { DEV_PLACEHOLDER, scoutReleaseVersion } from "#src/build-identity.ts";
+import {
+  DEV_PLACEHOLDER,
+  scoutReleaseVersion,
+  siteRelease,
+} from "#src/build-identity.ts";
 
 describe("scoutReleaseVersion", () => {
   test("passes through canonical 2.0.0-<build> versions", () => {
@@ -22,5 +26,27 @@ describe("scoutReleaseVersion", () => {
     ).toBe(
       "scout-site@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
     );
+  });
+});
+
+const page = (content: string | null) => ({
+  querySelector: (selector: string) =>
+    selector === 'meta[name="scout-site-release"]'
+      ? { getAttribute: () => content }
+      : null,
+});
+
+describe("siteRelease", () => {
+  test("reads the identity the site release wrote into the page", () => {
+    expect(siteRelease(page("scout-site@sha256:abc"))).toBe(
+      "scout-site@sha256:abc",
+    );
+  });
+
+  test("is undefined without a page, a tag or a value", () => {
+    expect(siteRelease(undefined)).toBeUndefined();
+    expect(siteRelease({ querySelector: () => null })).toBeUndefined();
+    expect(siteRelease(page(null))).toBeUndefined();
+    expect(siteRelease(page(""))).toBeUndefined();
   });
 });

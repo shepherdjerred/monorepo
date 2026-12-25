@@ -13,13 +13,13 @@ import {
   CANONICAL_DIGEST_PATTERN,
   resolveBackendDigest,
   ScoutReleaseStateSchema,
-  siteReleaseIdentity,
   type ScoutReleaseState,
 } from "../lib/scout/scout-release-state.ts";
 import {
   DELIVERY_SCOUT_RELEASE_WORK_DIR,
   hashSiteArchive,
 } from "../lib/scout/scout-archive.ts";
+import { stampSiteRelease } from "../lib/scout/scout-site-stamp.ts";
 
 const SITE_PACKAGE_DIR = "packages/scout-for-lol";
 const DIST_DIR = "packages/scout-for-lol/packages/frontend/dist";
@@ -93,15 +93,13 @@ export async function hashReleaseInputFiles(
 }
 
 /**
- * Content-address a Scout release by its build inputs. Identity is content:
- * the backend the site is built against, the selected source files, the tRPC
- * contract hash and the analytics identifiers. The source commit and the
- * build number are deliberately NOT inputs — `buildSite` no longer bakes
- * either into the bytes, so rebuilding unchanged inputs on a later commit
- * yields identical bytes and an identical identity, and Delivery retains the
- * existing archive instead of registering a duplicate. Commit and build
- * number stay recorded on the build (`sourceRevision`) and the artifact
- * (`version: build-<n>`), and the deployed backend reports them at runtime.
+ * Record what a Scout release was built from: the backend image, the selected
+ * source files, the tRPC contract hash and the analytics identifiers. This
+ * stays in the release state and is NOT baked into the site. Most of these
+ * inputs change without changing the site, so the site's own identity comes
+ * from its finished content (`stampSiteRelease`). Commit and build number stay
+ * on the build (`sourceRevision`) and the artifact (`version: build-<n>`), and
+ * the deployed backend reports them at runtime.
  */
 export function computeReleaseInputDigest(inputs: {
   backendImageDigest: string;
@@ -158,15 +156,11 @@ async function buildSite(
       `release state source ${state.sourceCommit} does not match checkout ${sourceCommit}`,
     );
   }
-  const identity = siteReleaseIdentity(state);
   const analyticsSite = await readScoutAnalyticsSite(repoRoot(), flavor);
   const env: Record<string, string> = {
-    // Bugsink and the archive keep `identity` (scout-site@sha256:…), the
-    // content-addressed id. No build number or commit is baked in: the
-    // deployed backend reports both through GET /api/version, so unchanged
-    // inputs rebuild to identical bytes.
-    VITE_BUGSINK_RELEASE: identity,
-    PUBLIC_BUGSINK_RELEASE: identity,
+    // No release identity, backend digest, build number or commit is baked in,
+    // so an unchanged site rebuilds to identical bytes. `stampSiteRelease`
+    // writes the content identity into the finished pages.
     VITE_CONTRACT_HASH: await contractHash(),
     VITE_ANALYTICS_PROJECT_TOKEN: analyticsSite.projectToken,
     VITE_ANALYTICS_INGEST_HOST: analyticsSite.ingestHost,
@@ -195,7 +189,7 @@ async function buildSite(
     env["PUBLIC_REDDIT_PIXEL_ID"] = marketing.redditPixelId;
   }
   if (dryRun) {
-    console.log(`DRYRUN: would build ${flavor} site as ${identity}`);
+    console.log(`DRYRUN: would build ${flavor} site`);
     return;
   }
   await run(["bun", "--no-install", "run", "scripts/build-bucket.ts"], {
@@ -289,6 +283,8 @@ async function prepareState(args: string[], dryRun: boolean): Promise<void> {
       `${repoRoot()}/${DIST_DIR}`,
       `${releaseDir}/${flavor}`,
     ]);
+    const identity = await stampSiteRelease(`${releaseDir}/${flavor}`);
+    console.log(`Stamped ${flavor} site as ${identity}`);
   }
   const state = ScoutReleaseStateSchema.parse({
     ...provisional,

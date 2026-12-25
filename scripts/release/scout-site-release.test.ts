@@ -20,7 +20,6 @@ import {
   retagScoutReleaseState,
   resolveBackendDigest,
   resolveProdPin,
-  siteReleaseIdentity,
   validateProdPinState,
 } from "../lib/scout/scout-release-state.ts";
 import { hashSiteArchive } from "../lib/scout/scout-archive.ts";
@@ -116,8 +115,6 @@ function versionCatalogSource(name: string, value: string): string {
 test("strict Scout release state binds version to build number", () => {
   const state = parseScoutReleaseState(stateJson());
   expect(state.version).toBe("2.0.0-42");
-  expect(siteReleaseIdentity(state)).toBe(`scout-site@${DIGEST}`);
-  expect(siteReleaseIdentity(state)).not.toBe(state.version);
   expect(() =>
     parseScoutReleaseState(stateJson({ version: "2.0.0-41" })),
   ).toThrow("does not match");
@@ -161,7 +158,6 @@ test("reused Scout content receives the current build version", () => {
   expect(alias.siteArchiveDigest).toBe(existing.siteArchiveDigest);
   expect(alias.betaSiteArchiveDigest).toBe(existing.betaSiteArchiveDigest);
   expect(alias.releaseInputDigest).toBe(existing.releaseInputDigest);
-  expect(siteReleaseIdentity(alias)).toBe(siteReleaseIdentity(existing));
 });
 
 test("backend digest prefers a candidate and otherwise uses the exact beta pin", () => {
@@ -269,7 +265,7 @@ test("release source digest changes only with selected input content", async () 
   }
 });
 
-test("release input digest is content identity without commit or build number", () => {
+test("release input digest records inputs without commit or build number", () => {
   const base = {
     backendImageDigest: DIGEST,
     sourceInputsDigest: DIGEST,
@@ -280,7 +276,7 @@ test("release input digest is content identity without commit or build number", 
   const digest = computeReleaseInputDigest(base);
   expect(digest).toMatch(/^sha256:[0-9a-f]{64}$/u);
   // Deterministic for identical inputs, so a later pipeline rebuilding the
-  // same content on another commit lands on the same archive identity.
+  // same content on another commit records the same inputs.
   expect(computeReleaseInputDigest({ ...base })).toBe(digest);
   // The schema is part of the digest: v4 identities (which bound the commit
   // and the displayed version) never collide with v5 identities.
@@ -301,7 +297,7 @@ test("release input digest is content identity without commit or build number", 
       )
       .digest("hex")}`,
   );
-  // Every content input still changes the identity.
+  // Every input still changes the digest.
   for (const change of [
     { backendImageDigest: `sha256:${"b".repeat(64)}` },
     { sourceInputsDigest: `sha256:${"b".repeat(64)}` },
@@ -312,17 +308,16 @@ test("release input digest is content identity without commit or build number", 
     expect(computeReleaseInputDigest({ ...base, ...change })).not.toBe(digest);
 });
 
-test("site builds bake no commit or build number into the bytes", async () => {
+test("site builds bake no release identity into the bytes", async () => {
   const source = await Bun.file(
     new URL("scout-site-release.ts", import.meta.url),
   ).text();
-  // Any of these would make the bytes commit- or build-dependent and defeat
-  // archive retention across pipelines.
+  // Any of these would make the bytes depend on more than the site's content
+  // and defeat archive retention across pipelines.
   expect(source).not.toMatch(
-    /VITE_APP_VERSION|PUBLIC_APP_VERSION|VITE_GIT_SHA|PUBLIC_GIT_SHA/u,
+    /VITE_APP_VERSION|PUBLIC_APP_VERSION|VITE_GIT_SHA|PUBLIC_GIT_SHA|BUGSINK_RELEASE/u,
   );
-  expect(source).toContain("VITE_BUGSINK_RELEASE: identity");
-  expect(source).toContain("PUBLIC_BUGSINK_RELEASE: identity");
+  expect(source).toContain("await stampSiteRelease(`${releaseDir}/${flavor}`)");
   expect(source).toContain("VITE_CONTRACT_HASH: await contractHash()");
   expect(source).toContain('schema: "scout-release-input/v5"');
 });
