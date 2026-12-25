@@ -1,7 +1,11 @@
+import { link, mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { describe, expect, test } from "vitest";
 import {
   closeDuckDB,
   duckDbSpillBudgets,
+  type DuckDBSession,
   ReportQueryTimeoutError,
   withDuckDBConnection,
   withMaintenanceDuckDBConnection,
@@ -107,6 +111,56 @@ describe("withMaintenanceDuckDBConnection", () => {
       });
     await Promise.all([run(), run(), run()]);
     expect(maximumActive).toBe(1);
+  });
+});
+
+/**
+ * Each fold publishes the same Parquet files under a new build directory, and
+ * DuckDB caches what it reads by path. These read one hardlinked file under a
+ * new path per update and ask DuckDB what it still holds.
+ */
+describe("memory held for Parquet files already read", () => {
+  const UPDATES = 5;
+
+  async function bytesHeldAfterUpdates(
+    session: DuckDBSession,
+  ): Promise<unknown[]> {
+    const directory = await mkdtemp(path.join(tmpdir(), "duckdb-file-cache-"));
+    try {
+      const source = path.join(directory, "source.parquet");
+      await session.run(
+        `COPY (SELECT md5(i::VARCHAR) AS value FROM range(100000) r(i)) TO '${source}' (FORMAT PARQUET)`,
+      );
+
+      const held: unknown[] = [];
+      for (let update = 0; update < UPDATES; update++) {
+        const file = path.join(directory, `build-${update.toString()}.parquet`);
+        await link(source, file);
+        await session.run(
+          `SELECT sum(length(value)) FROM read_parquet('${file}')`,
+        );
+        const [row] = await session.run(
+          "SELECT memory_usage_bytes::DOUBLE AS bytes FROM duckdb_memory() WHERE tag = 'EXTERNAL_FILE_CACHE'",
+        );
+        held.push(row);
+      }
+      return held;
+    } finally {
+      await rm(directory, { recursive: true });
+    }
+  }
+
+  test("the maintenance instance keeps nothing between updates", async () => {
+    const held = await withMaintenanceDuckDBConnection(bytesHeldAfterUpdates);
+    expect(held).toEqual(Array.from({ length: UPDATES }, () => ({ bytes: 0 })));
+  });
+
+  test("the same reads do fill the report instance's cache", async () => {
+    // Without this, the test above would still pass if DuckDB stopped
+    // reporting the figure or these reads stopped being cacheable.
+    const held = await withDuckDBConnection(bytesHeldAfterUpdates);
+    expect(held.at(-1)).toEqual({ bytes: expect.any(Number) });
+    expect(held.at(-1)).not.toEqual({ bytes: 0 });
   });
 });
 
