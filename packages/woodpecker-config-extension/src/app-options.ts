@@ -1,7 +1,7 @@
 import type { KeyObject } from "node:crypto";
 import type { Pipeline } from "#src/schemas.ts";
 import type { ImageFetcher } from "#src/images.ts";
-import type { changedFilesSince } from "#src/github-compare.ts";
+import type { CompareChangedFiles } from "#src/github-compare.ts";
 import type { StackSelection } from "#src/github-stack.ts";
 import type { MergeTrainSelection } from "#src/merge-train.ts";
 import type { SuccessfulWorkflowPipeline } from "#src/woodpecker-api.ts";
@@ -39,7 +39,8 @@ export type AppOptions = {
     repoId: number,
     branch: string,
   ) => Promise<SuccessfulWorkflowPipeline | undefined>;
-  readonly compareChangedFiles?: typeof changedFilesSince;
+  /** Lists the files changed since a commit, or undefined when it cannot tell. */
+  readonly compareChangedFiles: CompareChangedFiles;
   readonly stackSelection?: (
     pipeline: Pipeline,
   ) => Promise<StackSelection | undefined>;

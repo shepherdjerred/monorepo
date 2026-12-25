@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { parse } from "yaml";
 import { z } from "zod";
-import { changedFilesSince } from "#src/github-compare.ts";
+import { changedFilesSince, createMainCompare } from "#src/github-compare.ts";
 import {
   CHECK_STATUSES,
   completionStep,
@@ -527,5 +527,35 @@ describe("main change comparison", () => {
         }),
     );
     expect(truncated).toBeUndefined();
+  });
+
+  test("signs in when it compares a main push", async () => {
+    let authorization: string | null = null;
+    const compare = createMainCompare("read-token", async (_url, init) => {
+      authorization = new Headers(init?.headers).get("authorization");
+      return Response.json({
+        status: "ahead",
+        merge_base_commit: { sha: BASE },
+        files: [{ filename: "README.md" }],
+      });
+    });
+    expect(await compare("shepherdjerred/monorepo", BASE, SHA)).toEqual([
+      "README.md",
+    ]);
+    expect(authorization).toBe("Bearer read-token");
+  });
+
+  test("selects the full graph when GitHub does not answer in time", async () => {
+    const compare = createMainCompare(
+      "read-token",
+      (_url, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => {
+            reject(new Error("aborted"));
+          });
+        }),
+      20,
+    );
+    expect(await compare("shepherdjerred/monorepo", BASE, SHA)).toBeUndefined();
   });
 });

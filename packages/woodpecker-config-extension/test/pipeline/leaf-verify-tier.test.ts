@@ -75,6 +75,7 @@ async function postVerifyWorkflow(
           ? catalogJson
           : `sha256:${"a".repeat(64)}`,
       ),
+    compareChangedFiles: none,
     changedBase: none,
     verifyBase: none,
     imageReleaseBase: none,

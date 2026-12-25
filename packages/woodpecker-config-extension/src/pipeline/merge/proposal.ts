@@ -27,7 +27,7 @@ import {
   isMergeTrainRef,
   isMergeTrainStagingRef,
 } from "#src/pipeline/merge/train-ref.ts";
-import { changedFilesSince } from "#src/github-compare.ts";
+import type { CompareChangedFiles } from "#src/github-compare.ts";
 
 async function needsCredentiallessPrVerification(
   actorClass: ActorClass,
@@ -54,7 +54,7 @@ async function resolveChangedFiles({
   repoName: string;
   defaultBranch: string;
   changedBase: string | undefined;
-  compare: typeof changedFilesSince;
+  compare: CompareChangedFiles;
 }): Promise<readonly string[] | undefined> {
   if (pipeline.event !== "push" || pipeline.branch !== defaultBranch) {
     return pipeline.changed_files;
@@ -224,7 +224,7 @@ export async function pipelineComparison(
     repoName: repo.name,
     defaultBranch: repo.default_branch,
     changedBase,
-    compare: options.compareChangedFiles ?? changedFilesSince,
+    compare: options.compareChangedFiles,
   });
   if (changedFiles === undefined)
     console.warn("could not establish complete main diff; selecting all lanes");

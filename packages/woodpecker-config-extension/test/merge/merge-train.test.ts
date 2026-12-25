@@ -287,6 +287,7 @@ function createTrainApp(
     publicKey: () => Promise.resolve(publicKey),
     trustedGateImage: TEST_IMAGES.base,
     imageFetcher,
+    compareChangedFiles: () => Promise.resolve(undefined),
     changedBase,
     verifyBase,
     imageReleaseBase,
@@ -321,6 +322,7 @@ function createTrainApp(
   return {
     app,
     imageFetcher,
+    compareChangedFiles: () => Promise.resolve(undefined),
     changedBase,
     verifyBase,
     imageReleaseBase,

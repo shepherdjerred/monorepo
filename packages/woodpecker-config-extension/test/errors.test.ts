@@ -57,6 +57,7 @@ function createErrorTestApp(
           ? TEST_CATALOG_JSON
           : `sha256:${"a".repeat(64)}`,
       ),
+    compareChangedFiles: () => Promise.resolve(undefined),
     changedBase: () => Promise.resolve(undefined),
     verifyBase: () => Promise.resolve(undefined),
     imageReleaseBase: () => Promise.resolve(undefined),

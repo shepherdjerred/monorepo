@@ -4,6 +4,7 @@ import { initServerTracing } from "@shepherdjerred/bugsink-config/otel";
 import { privateServerErrorOptions } from "@shepherdjerred/bugsink-config/server";
 import { createApp } from "#src/app.ts";
 import { fetchPublicKey } from "#src/signature.ts";
+import { createMainCompare } from "#src/github-compare.ts";
 import { createRawFetcher } from "#src/images.ts";
 import {
   lastCommitWithSuccessfulWorkflows,
@@ -155,6 +156,7 @@ const app = createApp({
   stackSelection: (pipeline) => stackSelection(pipeline, approvalReadToken),
   mergeTrainSelection: (pipeline) =>
     mergeTrainSelection(pipeline, approvalReadToken),
+  compareChangedFiles: createMainCompare(approvalReadToken),
   changedBase: (repoId, branch) =>
     lastSuccessfulCommit(repoId, branch, {
       baseUrl: serverUrl,
