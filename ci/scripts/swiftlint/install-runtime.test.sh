@@ -32,8 +32,10 @@ def write_export(root, mode):
     expected = root / 'pins.json'
     expected.write_text(json.dumps(pins), encoding='utf-8')
     files = {
+        'opt/swiftlint/bin/swift-format': bytes(header),
         'opt/swiftlint/bin/swiftlint': bytes(header),
         'opt/swiftlint/lib/libsourcekitdInProc.so': bytes(header),
+        'opt/swiftlint/swift-format': b'owned test launcher',
         'opt/swiftlint/swiftlint': b'owned test launcher',
         'opt/swiftlint/contract/pins.json': json.dumps(pins).encode(),
         'opt/swiftlint/licenses/SwiftLint-LICENSE': b'synthetic test license',
@@ -49,6 +51,8 @@ def write_export(root, mode):
         files['opt/swiftlint/contract/pins.json'] = b'{"sourceRevision":"foreign"}'
     if mode == 'missing-license':
         del files['opt/swiftlint/licenses/LLVM-LICENSE.txt']
+    if mode == 'missing-swift-format':
+        del files['opt/swiftlint/bin/swift-format']
     manifest = {name: hashlib.sha256(data).hexdigest() for name, data in files.items()}
     if mode == 'bad-file-pin':
         manifest['opt/swiftlint/swiftlint'] = '0' * 64
@@ -62,7 +66,7 @@ def write_export(root, mode):
             member.mode = 0o755
             if mode == 'unsafe-mode' and name == 'opt/swiftlint/swiftlint':
                 member.mode = 0o777
-            if mode == 'not-executable' and name == 'opt/swiftlint/bin/swiftlint':
+            if mode == 'not-executable' and name == 'opt/swiftlint/bin/swift-format':
                 member.mode = 0o644
             archive.addfile(member, io.BytesIO(data))
         if mode in ('extra-file', 'traversal', 'duplicate', 'symlink'):
@@ -89,6 +93,7 @@ cases = {
     'symlink': 'duplicate or unsupported entry',
     'foreign-pins': 'different producer input',
     'foreign-elf': 'incompatible ELF artifact',
+    'missing-swift-format': 'licensing inventory is incomplete',
     'missing-license': 'licensing inventory is incomplete',
     'unsafe-mode': 'archive has unsafe permissions',
     'not-executable': 'launcher or binary is not executable',

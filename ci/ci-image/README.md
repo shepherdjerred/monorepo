@@ -13,6 +13,11 @@ stage. Compilation inherits a two-CPU affinity and SwiftPM uses two jobs;
 each compiler process has an 8 GiB address-space limit. These limits do not
 claim an 8 GiB aggregate memory limit for the shared BuildKit worker.
 
+The builder image's own `swift-format` ships in the same private runtime. It
+links only libraries SwiftLint already needs, so nothing is compiled for it, and
+its version is the Swift release in `builderImage`. `verify-swift-format.sh`
+checks that version and that unformatted Swift is rejected.
+
 The capability gate runs the actual configured linter on positive and negative
 Swift input. It requires every semantic custom rule, variable-shadowing and
 SourceKit-dependent statement-position checks to fire, rejects tool crashes
@@ -20,12 +25,16 @@ and diagnostics, and proves that unknown configured rules cannot pass.
 The ordinary complete Mac and iOS lint commands remain separate required gates.
 
 `ci/scripts/toolchain.sh` calls the shared bootstrap on Linux. A matching
-version must pass the capability gate. Missing or older installations use the
+SwiftLint must pass its capability gate. A missing or older SwiftLint uses the
 existing remote BuildKit endpoint to produce `swiftlint-export`, without
-publishing an image. The bootstrap sends only the nine explicit source files
-listed in its script, validates the exported archive's checksum and closed
-file manifest, verifies upstream pins and capabilities, then selects a private
-runtime. It never uploads the whole development workspace or changes a Mac.
+publishing an image; that export carries `swift-format` too, but a missing
+`swift-format` alone never starts a rebuild. The rebuild compiles SwiftLint from
+source, because a pipeline step cannot read the published build cache. The
+bootstrap sends only the source files its script lists, which a test keeps equal
+to the files those Dockerfile stages read. It validates the exported archive's
+checksum and closed file manifest, verifies upstream pins and capabilities, then
+selects a private runtime. It never uploads the whole development workspace or
+changes a Mac.
 
 The Dockerfile invokes `producer.py` for source preparation, compilation,
 license collection and export. These stages remain ordinary authored Python

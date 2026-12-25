@@ -48,6 +48,7 @@ mkdir -p "$swiftlint_build/context" "$swiftlint_build/export"
 # offered to BuildKit, even if the caller's workspace has a permissive ignore file.
 for swiftlint_input in \
   ci/ci-image/Dockerfile \
+  ci/scripts/apt-snapshot.sh \
   ci/scripts/swiftlint/pins.json \
   ci/scripts/swiftlint/extract-source.py \
   ci/scripts/swiftlint/producer.py \
@@ -55,6 +56,7 @@ for swiftlint_input in \
   ci/scripts/swiftlint/runtime.sh \
   ci/scripts/swiftlint/verify-capabilities.sh \
   ci/scripts/swiftlint/verify-runtime-libraries.py \
+  ci/scripts/swiftlint/verify-swift-format.sh \
   packages/swift-config/.swiftlint.base.yml; do
   mkdir -p "$swiftlint_build/context/$(dirname "$swiftlint_input")"
   cp "$swiftlint_repository/$swiftlint_input" "$swiftlint_build/context/$swiftlint_input"
@@ -77,8 +79,11 @@ apt-get install -y -qq --no-install-recommends \
   zlib1g libtinfo6 libedit2 libsqlite3-0 libz3-4 python3
 swiftlint_installed=$(python3 "$swiftlint_scripts/install-runtime.py" "$swiftlint_build/export" "$swiftlint_pins" /opt/facet-swiftlint)
 bash "$swiftlint_scripts/verify-capabilities.sh" "$swiftlint_installed/swiftlint" "$swiftlint_config" "$swiftlint_version"
-swiftlint_link=$(mktemp /usr/local/bin/.swiftlint-XXXXXXXX)
-rm "$swiftlint_link"
-ln -s "$swiftlint_installed/swiftlint" "$swiftlint_link"
-mv -Tf "$swiftlint_link" /usr/local/bin/swiftlint
-echo "SwiftLint runtime installed from the checksum-bound remote producer"
+bash "$swiftlint_scripts/verify-swift-format.sh" "$swiftlint_installed/swift-format" "$swiftlint_pins"
+for swiftlint_tool in swiftlint swift-format; do
+  swiftlint_link=$(mktemp "/usr/local/bin/.$swiftlint_tool-XXXXXXXX")
+  rm "$swiftlint_link"
+  ln -s "$swiftlint_installed/$swiftlint_tool" "$swiftlint_link"
+  mv -Tf "$swiftlint_link" "/usr/local/bin/$swiftlint_tool"
+done
+echo "SwiftLint and swift-format runtime installed from the checksum-bound remote producer"

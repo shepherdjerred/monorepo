@@ -21,6 +21,7 @@ COPY ci/scripts/swiftlint/runtime-libraries.txt /swiftlint-input/runtime-librari
 RUN set -eu; \
     mkdir -p /swiftlint-output/opt/swiftlint/bin /swiftlint-output/opt/swiftlint/lib /swiftlint-output/opt/swiftlint/licenses; \
     cp .build/release/swiftlint /swiftlint-output/opt/swiftlint/bin/swiftlint; \
+    cp -L /usr/bin/swift-format /swiftlint-output/opt/swiftlint/bin/swift-format; \
     cp LICENSE /swiftlint-output/opt/swiftlint/licenses/SwiftLint-LICENSE; \
     cp /swiftlint-input/licenses/* /swiftlint-output/opt/swiftlint/licenses/; \
     while IFS= read -r runtime_library; do \
@@ -42,13 +43,16 @@ RUN --mount=type=bind,source=ci/scripts/apt-snapshot.sh,target=/tmp/apt-snapshot
 COPY --from=swiftlint-builder /swiftlint-output/ /
 COPY ci/scripts/swiftlint/producer.py /swiftlint-input/producer.py
 COPY ci/scripts/swiftlint/runtime.sh /opt/swiftlint/swiftlint
-COPY ci/scripts/swiftlint/pins.json ci/scripts/swiftlint/verify-capabilities.sh /opt/swiftlint/contract/
+# The builder's own swift-format needs only the libraries SwiftLint ships.
+COPY ci/scripts/swiftlint/runtime.sh /opt/swiftlint/swift-format
+COPY ci/scripts/swiftlint/pins.json ci/scripts/swiftlint/verify-capabilities.sh ci/scripts/swiftlint/verify-swift-format.sh /opt/swiftlint/contract/
 COPY packages/swift-config/.swiftlint.base.yml /opt/swiftlint/contract/
-RUN chmod 755 /opt/swiftlint/swiftlint \
-    && ln -s /opt/swiftlint/swiftlint /usr/local/bin/swiftlint \
+RUN chmod 755 /opt/swiftlint/swiftlint /opt/swiftlint/swift-format \
+    && ln -s /opt/swiftlint/swiftlint /opt/swiftlint/swift-format /usr/local/bin/ \
     && python3 /swiftlint-input/producer.py verify-runtime-dependencies \
     && version="$(python3 -c 'import json; print(json.load(open("/opt/swiftlint/contract/pins.json"))["version"])')" \
-    && bash /opt/swiftlint/contract/verify-capabilities.sh /usr/local/bin/swiftlint /opt/swiftlint/contract/.swiftlint.base.yml "$version"
+    && bash /opt/swiftlint/contract/verify-capabilities.sh /usr/local/bin/swiftlint /opt/swiftlint/contract/.swiftlint.base.yml "$version" \
+    && bash /opt/swiftlint/contract/verify-swift-format.sh /usr/local/bin/swift-format /opt/swiftlint/contract/pins.json
 RUN python3 /swiftlint-input/producer.py export-runtime
 
 FROM scratch AS swiftlint-export
@@ -83,9 +87,9 @@ RUN --mount=type=bind,source=ci/scripts/apt-https.sh,target=/tmp/apt-https.sh \
 COPY --from=docker:29-cli@sha256:4e60c31615e83523afbb59773b25d055c0da9edcd5f80a4c6a6eebad49de1a25 /usr/local/bin/docker /usr/local/bin/docker
 COPY --from=docker/buildx-bin:0.39.1@sha256:65035f720fc63f266620394a62edcde2318b3611ceb50b77af984578d011a0d6 /buildx /usr/local/lib/docker/cli-plugins/docker-buildx
 
-# Full configured SwiftLint, without retaining the compiler toolchain.
+# Full configured SwiftLint and swift-format, without the compiler toolchain.
 COPY --from=swiftlint-runtime /opt/swiftlint /opt/swiftlint
-RUN ln -s /opt/swiftlint/swiftlint /usr/local/bin/swiftlint
+RUN ln -s /opt/swiftlint/swiftlint /opt/swiftlint/swift-format /usr/local/bin/
 
 # mise, pinned to the portable musl release assets; tools come from the
 # repo's .mise.toml. Verify the release's signed checksum manifest so Renovate

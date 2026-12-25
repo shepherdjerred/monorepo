@@ -72,6 +72,7 @@ export function ciImageDefinition(name: string): CiImageDefinition {
           "ci/scripts/swiftlint/runtime.sh",
           "ci/scripts/swiftlint/verify-capabilities.sh",
           "ci/scripts/swiftlint/verify-runtime-libraries.py",
+          "ci/scripts/swiftlint/verify-swift-format.sh",
           "ci/scripts/android-sdk.sh",
           "packages/swift-config/.swiftlint.base.yml",
           "packages/version-catalog/src/catalog.json",
