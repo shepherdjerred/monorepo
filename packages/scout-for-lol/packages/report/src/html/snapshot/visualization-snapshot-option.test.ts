@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { VisualizationSnapshotSchema } from "@scout-for-lol/data";
-import { calendarTooltipText } from "#src/html/visualization-calendar-tooltip.ts";
+import { calendarTooltipText } from "#src/html/snapshot/visualization-calendar-tooltip.ts";
 import {
   tooltipText,
   visualizationSnapshotToOption,
@@ -8,7 +8,7 @@ import {
 import {
   formatSnapshotAxisValue,
   usesPercentageAxis,
-} from "#src/html/visualization-value-format.ts";
+} from "#src/html/snapshot/visualization-value-format.ts";
 import { visualizationSnapshotFixture as snapshotFixture } from "#src/html/snapshot/visualization-snapshot-test-fixtures.ts";
 
 describe("visualizationSnapshotToOption", () => {

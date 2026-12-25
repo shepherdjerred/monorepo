@@ -13,7 +13,7 @@ import {
 import {
   formatPercent,
   isPercentageSeries,
-} from "#src/html/visualization-value-format.ts";
+} from "#src/html/snapshot/visualization-value-format.ts";
 import { scoutThemes } from "@scout-for-lol/design-system/themes";
 
 const typography = scoutThemes["modern-light"].typography;

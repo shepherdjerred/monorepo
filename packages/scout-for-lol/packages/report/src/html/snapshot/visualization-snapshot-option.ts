@@ -19,12 +19,12 @@ import {
   formatSnapshotAxisValue,
   formatSeriesAbsoluteDelta,
   formatSeriesValue,
-} from "#src/html/visualization-value-format.ts";
+} from "#src/html/snapshot/visualization-value-format.ts";
 import {
   pointTooltipText,
   scatterTooltipText,
-} from "#src/html/visualization-tooltip.ts";
-import { alignedTrendValues } from "#src/html/visualization-trend-values.ts";
+} from "#src/html/snapshot/visualization-tooltip.ts";
+import { alignedTrendValues } from "#src/html/snapshot/visualization-trend-values.ts";
 import type { AnalyticsChartTheme } from "#src/html/charts/analytics-chart-theme.ts";
 import {
   VISUALIZATION_BODY_FONT,

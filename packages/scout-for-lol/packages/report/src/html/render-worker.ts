@@ -3,6 +3,7 @@ import type * as ClassicIndexModule from "#src/html/classic/index.tsx";
 import type * as EchartsImageModule from "#src/html/echarts-image.ts";
 import type * as HtmlIndexModule from "#src/html/index.tsx";
 import type * as LoadingScreenIndexModule from "#src/html/loading-screen/index.tsx";
+import type * as SvgToPngModule from "#src/html/svg-to-png.ts";
 import {
   markRenderWorkerThread,
   RenderWorkerRequestSchema,
@@ -25,7 +26,7 @@ let activeMissedItems: number[] = [];
 
 type LoadedRenderModules = {
   readonly matchToSvgInThread: typeof HtmlIndexModule.matchToSvgInThread;
-  readonly svgToPngInThread: typeof HtmlIndexModule.svgToPngInThread;
+  readonly svgToPngInThread: typeof SvgToPngModule.svgToPngInThread;
   readonly arenaMatchToSvgInThread: typeof ArenaIndexModule.arenaMatchToSvgInThread;
   readonly arenaMatchToImageInThread: typeof ArenaIndexModule.arenaMatchToImageInThread;
   readonly classicMatchToSvgInThread: typeof ClassicIndexModule.classicMatchToSvgInThread;
@@ -46,20 +47,22 @@ function loadRenderModules(): Promise<LoadedRenderModules> {
       classicIndex,
       loadingScreenIndex,
       echartsImage,
+      svgToPng,
     ] = await Promise.all([
-      import("#src/dataDragon/image-cache.ts"),
+      import("#src/game-images/image-cache.ts"),
       import("#src/html/index.tsx"),
       import("#src/html/arena/index.tsx"),
       import("#src/html/classic/index.tsx"),
       import("#src/html/loading-screen/index.tsx"),
       import("#src/html/echarts-image.ts"),
+      import("#src/html/svg-to-png.ts"),
     ]);
     imageCache.setItemMissHandler(({ itemId }) => {
       activeMissedItems.push(itemId);
     });
     return {
       matchToSvgInThread: htmlIndex.matchToSvgInThread,
-      svgToPngInThread: htmlIndex.svgToPngInThread,
+      svgToPngInThread: svgToPng.svgToPngInThread,
       arenaMatchToSvgInThread: arenaIndex.arenaMatchToSvgInThread,
       arenaMatchToImageInThread: arenaIndex.arenaMatchToImageInThread,
       classicMatchToSvgInThread: classicIndex.classicMatchToSvgInThread,

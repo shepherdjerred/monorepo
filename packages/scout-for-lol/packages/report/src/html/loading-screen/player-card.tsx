@@ -14,8 +14,8 @@ import { font, fontForText } from "@scout-for-lol/design-system/satori/fonts";
 import {
   getChampionLoadingImage,
   getSpellImage,
-} from "#src/dataDragon/image-cache.ts";
-import { getRuneIconUrl } from "#src/dataDragon/runes.ts";
+} from "#src/game-images/image-cache.ts";
+import { getRuneIconUrl } from "#src/game-images/runes.ts";
 import { first, keys, pickBy } from "remeda";
 
 type PlayerCardVariant = "standard" | "compact";

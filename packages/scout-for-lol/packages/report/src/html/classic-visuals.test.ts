@@ -9,7 +9,10 @@ import {
   loadingScreenToImage,
   loadingScreenToSvg,
 } from "#src/html/loading-screen/index.tsx";
-import { classicMatchToImage, classicMatchToSvg } from "./index.tsx";
+import {
+  classicMatchToImage,
+  classicMatchToSvg,
+} from "#src/html/classic/index.tsx";
 
 // These tests exercise the *committed* Classic fonts through the real
 // production render path (`bunClassicFonts()` -> satori -> resvg), so the

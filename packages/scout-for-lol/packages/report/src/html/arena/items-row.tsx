@@ -1,5 +1,5 @@
 import { palette } from "@scout-for-lol/design-system/satori/colors";
-import { getItemImage } from "#src/dataDragon/image-cache.ts";
+import { getItemImage } from "#src/game-images/image-cache.ts";
 
 const ITEM_SIZE = 26;
 

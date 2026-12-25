@@ -1,8 +1,6 @@
 import { describe, expect, test } from "vitest";
-import {
-  ClassicMatchSchema,
-  PlayerConfigEntrySchema,
-} from "#src/model/index.ts";
+import { ClassicMatchSchema } from "#src/model/matches/match.ts";
+import { PlayerConfigEntrySchema } from "#src/model/riot/player-config.ts";
 
 function classicChampion(index: number) {
   return {

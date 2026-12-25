@@ -10,7 +10,7 @@ import {
   formatSeriesValue,
   formatValue,
   isPercentageSeries,
-} from "#src/html/visualization-value-format.ts";
+} from "#src/html/snapshot/visualization-value-format.ts";
 
 function asNumberOrNull(value: unknown): number | null {
   return typeof value === "number" ? value : null;

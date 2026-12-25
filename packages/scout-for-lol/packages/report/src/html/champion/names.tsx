@@ -1,6 +1,6 @@
 import { palette } from "@scout-for-lol/design-system/satori/colors";
 import { fontForText } from "@scout-for-lol/design-system/satori/fonts";
-import { getChampionImage } from "#src/dataDragon/image-cache.ts";
+import { getChampionImage } from "#src/game-images/image-cache.ts";
 import { championNameToDisplayName } from "@scout-for-lol/data";
 
 export function Names({

@@ -1,5 +1,20 @@
 import type { MatchDataSource } from "@scout-for-lol/domain/match-processing/states.ts";
-import type { MatchCoverage } from "#src/model/reports/lake-columns.ts";
+import { z } from "zod";
+
+/**
+ * How complete a match record is: `complete` for a Match-V5 document, Riot's
+ * or one the Scout Client assembled from the full history bundle, and
+ * `end_of_game` for a game known only from the League client's end-of-game
+ * block, which states no timeline, bans or participant slots, and `history`
+ * for a game known only from the League client's match history, which states
+ * no pings, casts, time played or per-player objective kills.
+ */
+export const MatchCoverageSchema = z.enum([
+  "complete",
+  "end_of_game",
+  "history",
+]);
+export type MatchCoverage = z.infer<typeof MatchCoverageSchema>;
 
 /** `metadata.dataVersion` of every match and timeline built from client data. */
 export const SCOUT_CLIENT_DATA_VERSION = "local-1";

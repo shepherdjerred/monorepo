@@ -1,7 +1,7 @@
 import type { LoadingScreenBan, LoadingScreenData } from "@scout-for-lol/data";
 import { palette } from "@scout-for-lol/design-system/satori/colors";
 import { font } from "@scout-for-lol/design-system/satori/fonts";
-import { getChampionImage } from "#src/dataDragon/image-cache.ts";
+import { getChampionImage } from "#src/game-images/image-cache.ts";
 
 function BanIcon({ ban }: { ban: LoadingScreenBan }) {
   let champImage: string | undefined;

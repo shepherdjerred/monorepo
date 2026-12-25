@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { MatchDataSourceSchema } from "@scout-for-lol/domain/match-processing/states.ts";
+import { MatchCoverageSchema } from "#src/league/data-source.ts";
 import { ParticipantKindSchema } from "#src/league/participant-identity.ts";
 import { MATCH_REBUILD_GATED_COLUMNS } from "#src/model/reports/match-rebuild-gated-columns.ts";
 import {
@@ -33,21 +34,6 @@ import {
  * that default. NULL otherwise means Riot recorded none (Arena has no runes).
  */
 const ItemSlotSchema = z.number().nullable().default(null);
-
-/**
- * How complete a match record is: `complete` for a Match-V5 document, Riot's
- * or one the Scout Client assembled from the full history bundle, and
- * `end_of_game` for a game known only from the League client's end-of-game
- * block, which states no timeline, bans or participant slots, and `history`
- * for a game known only from the League client's match history, which states
- * no pings, casts, time played or per-player objective kills.
- */
-export const MatchCoverageSchema = z.enum([
-  "complete",
-  "end_of_game",
-  "history",
-]);
-export type MatchCoverage = z.infer<typeof MatchCoverageSchema>;
 
 export const MatchLakeRowSchema = z.object({
   // Match keys

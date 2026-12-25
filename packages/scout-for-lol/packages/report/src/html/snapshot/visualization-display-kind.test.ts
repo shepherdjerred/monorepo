@@ -4,7 +4,7 @@ import { visualizationSnapshotToOption } from "#src/html/snapshot/visualization-
 import {
   formatDuration,
   formatSeriesValue,
-} from "#src/html/visualization-value-format.ts";
+} from "#src/html/snapshot/visualization-value-format.ts";
 
 /**
  * How a value is formatted must follow what it IS, not what the author named

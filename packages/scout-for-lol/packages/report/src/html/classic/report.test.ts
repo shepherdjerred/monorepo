@@ -6,7 +6,7 @@ import { classicTypography } from "@scout-for-lol/design-system/satori/classic-s
 import {
   preloadChampionImages,
   preloadChampionSplashImages,
-} from "#src/dataDragon/image-cache.ts";
+} from "#src/game-images/image-cache.ts";
 import { classicMatchFixture } from "#src/testing/classic-fixtures.ts";
 import {
   ClassicMatchReport,

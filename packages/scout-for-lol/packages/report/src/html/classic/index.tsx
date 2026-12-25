@@ -8,8 +8,8 @@ import {
 import {
   preloadChampionImages,
   preloadChampionSplashImages,
-} from "#src/dataDragon/image-cache.ts";
-import { svgToPngInThread } from "#src/html/index.tsx";
+} from "#src/game-images/image-cache.ts";
+import { svgToPngInThread } from "#src/html/svg-to-png.ts";
 import {
   runPngRenderInWorker,
   runSvgRenderInWorker,

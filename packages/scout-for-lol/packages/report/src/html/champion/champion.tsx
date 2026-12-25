@@ -2,7 +2,7 @@ import { renderItems } from "#src/html/champion/item.tsx";
 import { palette } from "@scout-for-lol/design-system/satori/colors";
 import type { Champion } from "@scout-for-lol/data";
 import { summoner } from "@scout-for-lol/data/index.ts";
-import { getSpellImage } from "#src/dataDragon/image-cache.ts";
+import { getSpellImage } from "#src/game-images/image-cache.ts";
 import { CreepScore } from "#src/html/champion/creep-score.tsx";
 import { Gold } from "#src/html/champion/gold.tsx";
 import { Damage } from "#src/html/champion/damage.tsx";

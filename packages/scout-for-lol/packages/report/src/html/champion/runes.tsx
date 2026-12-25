@@ -4,7 +4,7 @@ import {
   getRuneTreeForRune,
   type Rune,
 } from "@scout-for-lol/data";
-import { getRuneIconUrl } from "#src/dataDragon/runes.ts";
+import { getRuneIconUrl } from "#src/game-images/runes.ts";
 
 const keystoneSize = "3.75rem";
 

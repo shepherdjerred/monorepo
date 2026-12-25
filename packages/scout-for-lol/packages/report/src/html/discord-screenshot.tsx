@@ -6,7 +6,7 @@ import {
   font,
   fontForText,
 } from "@scout-for-lol/design-system/satori/fonts";
-import { svgToPng } from "#src/html/index.tsx";
+import { svgToPng } from "#src/html/svg-to-png.ts";
 import { firstGraphemes } from "@shepherdjerred/text";
 
 const CANVAS_WIDTH = 1280;
