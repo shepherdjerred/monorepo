@@ -39,8 +39,8 @@ fixtures_jar=$repo/packages/the-storm/plugin/dist/build/libs/TheStormFixtures.ja
 manifest=$(docker run --rm --entrypoint cat "$image" /opt/the-storm/plugins.json)
 mapfile -t plugins < <(jq -r '.plugins[].name' <<<"$manifest")
 plugins+=(TheStorm MCBridge)
-# The modules owned/plugins/TheStorm/config.yml enables: all 32 registered.
-enabled_modules=(advancements agent arena chat creative discord economy essentials mail mechanics messages mobs npcs qol quests reset snd sndbots safety seasonal shards shops skills skylands skytravel spells stargates stats tickets towns tracks world)
+# The modules owned/plugins/TheStorm/config.yml enables: all 36 registered.
+enabled_modules=(advancements agent arena chat creative discord economy essentials friends mail mechanics messages mobs npcs qol quests reset returning snd sndbots safety seasonal settings shards shops skills skylands skytravel spells stargates stats tickets titles towns tracks world)
 # Non-secret fixture: MCBridge disables itself without a token of >= 32 chars.
 bridge_token=storm-boot-check-bridge-fixture-token
 

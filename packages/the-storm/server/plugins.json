@@ -72,10 +72,10 @@
     },
     {
       "name": "Geyser-Spigot",
-      "version": "2.12.2 build 1338",
-      "url": "https://download.geysermc.org/v2/projects/geyser/versions/2.12.2/builds/1338/downloads/spigot",
-      "sha256": "d9fc8d9a4af0e06727bead3e86cead1c4f9375e5ddfa022008e1bce2e0a55b5b",
-      "file": "Geyser-Spigot-2.12.2-b1338.jar"
+      "version": "2.12.2 build 1352",
+      "url": "https://download.geysermc.org/v2/projects/geyser/versions/2.12.2/builds/1352/downloads/spigot",
+      "sha256": "8f680aa87cd4fb4e8f8369584e32709610b0351cda5d094d71ec9f05a0c77829",
+      "file": "Geyser-Spigot-2.12.2-b1352.jar"
     },
     {
       "name": "BedrockSkinFixer",
