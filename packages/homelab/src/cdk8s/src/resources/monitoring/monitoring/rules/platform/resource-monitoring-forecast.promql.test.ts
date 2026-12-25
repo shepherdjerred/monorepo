@@ -42,10 +42,14 @@ function growingClaim({
   ];
 }
 
-function requestSeries(namespace: string, claim: string) {
+function requestSeries(
+  namespace: string,
+  claim: string,
+  values = `${String(CAPACITY)}+0x${String(HOURS)}`,
+) {
   return {
     series: `kube_persistentvolumeclaim_resource_requests_storage_bytes{namespace="${namespace}",persistentvolumeclaim="${claim}"}`,
-    values: `${String(CAPACITY)}+0x${String(HOURS)}`,
+    values,
   };
 }
 
@@ -54,6 +58,7 @@ function claimWithFree(
   claim: string,
   freeValues: string,
   usedValues = `100000000000+0x${String(HOURS)}`,
+  requestedValues?: string,
 ) {
   const key = `namespace="media",persistentvolumeclaim="${claim}"`;
   return [
@@ -65,7 +70,7 @@ function claimWithFree(
       series: `kubelet_volume_stats_available_bytes{${key}}`,
       values: freeValues,
     },
-    requestSeries("media", claim),
+    requestSeries("media", claim, requestedValues),
   ];
 }
 
@@ -151,6 +156,37 @@ describe("PVC fill projection", () => {
               "400000000000-2500000000x143 340000000000-2500000000x48",
               `100000000000+2500000000x${String(HOURS)}`,
             ),
+            // Enlarged three days ago while snapshots keep eating free space: the
+            // 7-day trend rises, the last two days show the fill, both fire.
+            ...claimWithFree(
+              "enlarged-snapshots",
+              "400000000000-2000000000x119 460000000000-1500000000x72",
+              undefined,
+              "700000000000+0x119 1000000000000+0x72",
+            ),
+            // Enlarged five days ago, then one large write today: neither fires.
+            ...claimWithFree(
+              "enlarged-step",
+              "650000000000+0x174 520000000000+0x17",
+              undefined,
+              "700000000000+0x71 1000000000000+0x120",
+            ),
+            // Enlarged five days ago, then one large write yesterday that has
+            // since stopped: neither fires.
+            ...claimWithFree(
+              "enlarged-step-yesterday",
+              "650000000000+0x155 520000000000+0x36",
+              undefined,
+              "700000000000+0x71 1000000000000+0x120",
+            ),
+            // A long fill that ended just after yesterday's enlargement: the
+            // 2-day rate still holds the old growth, neither fires.
+            ...claimWithFree(
+              "enlarged-after-fill",
+              "352000000000+0x139 352000000000-4000000000x27 640000000000-4000000000x10 600000000000+0x13",
+              "300000000000+0x139 300000000000+4000000000x38 452000000000+0x13",
+              "790000000000+0x167 1190000000000+0x24",
+            ),
             // Metrics were missing exactly seven days ago: still fires 60d.
             ...claimWithFree(
               "history-gap",
@@ -199,6 +235,11 @@ describe("PVC fill projection", () => {
               exp_samples: [
                 {
                   labels:
+                    '{namespace="media",persistentvolumeclaim="enlarged-snapshots"}',
+                  value: 844_800,
+                },
+                {
+                  labels:
                     '{namespace="media",persistentvolumeclaim="history-gap"}',
                   value: 1_468_800,
                 },
@@ -225,6 +266,11 @@ describe("PVC fill projection", () => {
               expr: `round(${pvcProjectedFullExpression(14)})`,
               eval_time: `${String(HOURS)}h`,
               exp_samples: [
+                {
+                  labels:
+                    '{namespace="media",persistentvolumeclaim="enlarged-snapshots"}',
+                  value: 844_800,
+                },
                 {
                   labels: '{namespace="media",persistentvolumeclaim="resized"}',
                   value: 316_800,

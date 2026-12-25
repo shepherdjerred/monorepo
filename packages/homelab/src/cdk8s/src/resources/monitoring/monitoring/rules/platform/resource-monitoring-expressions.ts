@@ -54,19 +54,47 @@ function periodicallyPrunedClaimSelector(): string {
   ).join(" or ");
 }
 
+const PVC_AVAILABLE =
+  "max by (namespace, persistentvolumeclaim) (kubelet_volume_stats_available_bytes)";
+
 /** A claim must also be on course to fill within this many horizons over two days. */
 const RECENT_HORIZONS = 3;
 
 /**
  * ZFS snapshots count against a claim's quota, so the filesystem reports a
  * shrinking capacity while used bytes stay flat. Fill rate is therefore the
- * faster of falling free space and growing used bytes. The second still works
- * in the week after a resize, though it cannot see snapshots.
+ * faster of falling free space and growing used bytes.
  */
-function pvcFillRate(window: string): string {
-  const usedGrowth = `max by (namespace, persistentvolumeclaim) (deriv(kubelet_volume_stats_used_bytes[${window}]))`;
-  const freeDecline = `max by (namespace, persistentvolumeclaim) (-deriv(kubelet_volume_stats_available_bytes[${window}]))`;
+function pvcFillRate(range: string): string {
+  const usedGrowth = `max by (namespace, persistentvolumeclaim) (deriv(kubelet_volume_stats_used_bytes${range}))`;
+  const freeDecline = `max by (namespace, persistentvolumeclaim) (-deriv(kubelet_volume_stats_available_bytes${range}))`;
   return `((${usedGrowth} > ${freeDecline}) or ${freeDecline})`;
+}
+
+/** Claims on course to fill within {@link RECENT_HORIZONS} horizons at this rate. */
+function pvcFillsSoon(range: string, seconds: number): string {
+  return `(${pvcFillRate(range)} * ${String(RECENT_HORIZONS * seconds)} > ${PVC_AVAILABLE})`;
+}
+
+/**
+ * The 7-day rate, or the 2-day rate for a claim enlarged in the past week: the
+ * jump in free space would otherwise hide snapshot growth until it is a week
+ * old. The enlargement must itself be over two days old, so the 2-day rate
+ * leaves out growth from before it. Each day must also show the fill, which
+ * rules out one short write; a write lasting into both days still counts.
+ */
+function pvcTrend(seconds: number): string {
+  const requested =
+    "kube_persistentvolumeclaim_resource_requests_storage_bytes";
+  const by = "max by (namespace, persistentvolumeclaim)";
+  const lowest = "min by (namespace, persistentvolumeclaim)";
+  const on = "on (namespace, persistentvolumeclaim)";
+  return `((${pvcFillRate("[2d]")}
+and ${on} (${by} (${requested}) > ${lowest} (min_over_time(${requested}[7d])))
+and ${on} (${by} (${requested}) <= ${lowest} (min_over_time(${requested}[2d])))
+and ${on} ${pvcFillsSoon("[1d]", seconds)}
+and ${on} ${pvcFillsSoon("[1d] offset 1d", seconds)})
+or ${pvcFillRate("[7d]")})`;
 }
 
 /**
@@ -77,26 +105,24 @@ function pvcFillRate(window: string): string {
  */
 export function pvcProjectedFullExpression(days: number): string {
   const seconds = days * 24 * 60 * 60;
-  const available =
-    "max by (namespace, persistentvolumeclaim) (kubelet_volume_stats_available_bytes)";
   const requested =
     "max by (namespace, persistentvolumeclaim) (kube_persistentvolumeclaim_resource_requests_storage_bytes)";
   const capacity =
     "max by (namespace, persistentvolumeclaim) (kubelet_volume_stats_capacity_bytes)";
-  const growth = pvcFillRate("7d");
+  const growth = pvcTrend(seconds);
   const utilizationFloor =
     days > 14
-      ? `\nand on (namespace, persistentvolumeclaim)\n((1 - ${available} / ${requested}) >= 0.5)`
+      ? `\nand on (namespace, persistentvolumeclaim)\n((1 - ${PVC_AVAILABLE} / ${requested}) >= 0.5)`
       : "";
   return `(
-  ${available}
+  ${PVC_AVAILABLE}
   /
   ${growth}
 ) < ${String(seconds)}
 and on (namespace, persistentvolumeclaim)
 ${growth} > 0
 and on (namespace, persistentvolumeclaim)
-(${pvcFillRate("2d")} * ${String(RECENT_HORIZONS * seconds)} > ${available})
+${pvcFillsSoon("[2d]", seconds)}
 and on (namespace, persistentvolumeclaim) max by (namespace, persistentvolumeclaim) (last_over_time(kubelet_volume_stats_used_bytes[12h] offset 7d))${utilizationFloor}
 unless on(namespace,persistentvolumeclaim)
 (homelab:prometheus_pvc_forecast_bytes:${String(days)}d <= on(namespace,persistentvolumeclaim) ${capacity})
