@@ -25,6 +25,7 @@ import {
   incidentWaitCommand,
   incidentWatchCommand,
 } from "#commands/incident/wait.ts";
+import { incidentSweepCommand } from "#commands/incident/sweep.ts";
 
 export const INCIDENT_HELP = `toolkit incident <COMMAND> [INC-N] [OPTIONS]
 
@@ -58,6 +59,8 @@ Commands:
   reopen <INC-N> --expected-revision N --note TEXT
   watch [INC-N] [--until-resolved] [--timeout-sec N]
   wait <INC-N> | --system X [--no-spawn] [--timeout-sec N]
+  sweep                                 Spawn a commander for unowned incidents past takeover
+                                        grace (one spawn per run); the agents service runs it
 
 Options:
   --json                    One JSON value on stdout (watch: NDJSON); progress on stderr
@@ -134,6 +137,7 @@ function dispatchAction(
   const { action, positionals, options } = invocation;
   if (action === "wait")
     return incidentWaitCommand(context, positionals.slice(0, 1), options);
+  if (action === "sweep") return incidentSweepCommand(context);
   if (action === "watch")
     return incidentWatchCommand(context, positionals, options, invocation.emit);
   return action === "take" ||

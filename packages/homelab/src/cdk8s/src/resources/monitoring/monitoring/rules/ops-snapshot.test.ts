@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   getOpsSnapshotRuleGroups,
+  INCIDENT_UNOWNED_SECONDS,
   INCIDENTS_SIGNAL_FAILING_FOR,
   OPS_SNAPSHOT_SOURCE_STALE_SECONDS,
   OPS_SNAPSHOT_STALE_SECONDS,
@@ -78,6 +79,41 @@ describe("IncidentsSignalDeliveryFailing", () => {
           {
             series: 'incidents_signal_post_ok{source="main-ci",pod="ops-a"}',
             values: series,
+          },
+        ],
+        promql_expr_test: [{ expr, eval_time: "40m", exp_samples: expected }],
+      })),
+    });
+  });
+});
+
+function unlabelled(value: number) {
+  return [{ labels: "{}", value }];
+}
+
+describe("IncidentUnowned", () => {
+  it("fires for an old unowned incident or a stale sweep, once", async () => {
+    expect(INCIDENT_UNOWNED_SECONDS).toBe(1800);
+    const expr = rule("IncidentUnowned").expr.value;
+    // Evaluated at 40m, so time() is 2400.
+    await runPromtoolFixture({
+      evaluation_interval: "1m",
+      tests: [
+        { oldest: 1900, lastSuccess: 2300, expected: unlabelled(1900) },
+        { oldest: 0, lastSuccess: 100, expected: unlabelled(2300) },
+        { oldest: 1900, lastSuccess: 100, expected: unlabelled(1900) },
+        { oldest: 600, lastSuccess: 2300, expected: [] },
+      ].map(({ oldest, lastSuccess, expected }) => ({
+        interval: "1m",
+        input_series: [
+          {
+            series: 'agents_incident_unowned_oldest_seconds{pod="agents-a"}',
+            values: `${String(oldest)}x40`,
+          },
+          {
+            series:
+              'agents_incident_sweep_last_success_timestamp_seconds{pod="agents-a"}',
+            values: `${String(lastSuccess)}x40`,
           },
         ],
         promql_expr_test: [{ expr, eval_time: "40m", exp_samples: expected }],

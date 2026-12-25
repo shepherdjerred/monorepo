@@ -1,9 +1,11 @@
 import { z } from "zod";
 import {
+  IncidentSweepReportSchema,
   RuntimeWorkerConfigSchema,
   type DeliverGuidanceInput,
   type DeliverGuidanceResult,
   type ExecutionRuntime,
+  type IncidentSweepOutcome,
   type RuntimeWorkerConfig,
   type StartRunInput,
   type StartRunResult,
@@ -39,6 +41,8 @@ const DEFAULT_COMMAND_TIMEOUT_MS = 15_000;
 const STOP_ATTEMPTS = 2;
 const STOP_WATCH_SECONDS = 2;
 const STOP_TIMEOUT_MS = 3500;
+// Longer than the toolkit's own three minute spawn timeout.
+const SWEEP_TIMEOUT_SECONDS = 300;
 const InterruptResultSchema = z.looseObject({ outcome: z.string().min(1) });
 const RuntimeWorkersArraySchema = z.array(RuntimeWorkerConfigSchema);
 
@@ -189,6 +193,49 @@ export class HerdrExecutionRuntime implements ExecutionRuntime {
       if (outcome !== "still_working") break;
     }
     return { ok: false, error: `hc interrupt reported ${outcome}` };
+  }
+
+  async sweepIncidents(
+    worker: RuntimeWorkerConfig,
+  ): Promise<IncidentSweepOutcome> {
+    if (worker.repoRoot === undefined) {
+      return { ok: false, error: "worker repoRoot is required to sweep" };
+    }
+    const result = await this.runSafe(
+      [
+        this.hcBinary,
+        "exec",
+        "--on",
+        worker.id,
+        "--cwd",
+        worker.repoRoot,
+        "--timeout",
+        String(SWEEP_TIMEOUT_SECONDS),
+        "--",
+        "toolkit",
+        "incident",
+        "sweep",
+        "--json",
+      ],
+      // Give hc time to end the program and report it.
+      { timeoutMs: (SWEEP_TIMEOUT_SECONDS + 10) * 1000 },
+    );
+    // A failed command still prints JSON; its stdout says more than stderr.
+    if (result.exitCode !== 0) {
+      return {
+        ok: false,
+        error: `toolkit incident sweep exited ${String(result.exitCode)}: ${result.stdout.trim() || result.stderr.trim()}`,
+      };
+    }
+    try {
+      const report = IncidentSweepReportSchema.parse(JSON.parse(result.stdout));
+      return { ok: true, report };
+    } catch (error) {
+      return {
+        ok: false,
+        error: `unreadable sweep report: ${error instanceof Error ? error.message : String(error)}`,
+      };
+    }
   }
 
   async takeOver(input: TakeOverInput): Promise<TakeOverResult> {

@@ -28,6 +28,7 @@ export const IncidentActionSchema = z.enum([
   "reopen",
   "watch",
   "wait",
+  "sweep",
 ]);
 export type IncidentAction = z.infer<typeof IncidentActionSchema>;
 

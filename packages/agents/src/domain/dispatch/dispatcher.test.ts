@@ -502,6 +502,20 @@ describe("DispatchController queueing, guidance, and takeOver", () => {
 });
 
 describe("DispatchController tick and reconciliation", () => {
+  it("sweeps incidents even while the issue queue is disabled", async () => {
+    const { fake, controller } = createHarness({ enabled: false });
+    const sweepIncidents = vi.fn(() =>
+      Promise.resolve({ ok: false as const, error: "unreachable" }),
+    );
+    Object.assign(fake.runtime, { sweepIncidents });
+
+    const tick = await controller.tick();
+    await controller.incidentSweep.settled();
+
+    expect(tick.skipped).toBe(true);
+    expect(sweepIncidents).toHaveBeenCalledTimes(1);
+  });
+
   it("dispatches queued items up to maxDispatches, touches lastDispatchedAt, and reconciles vanished runs", async () => {
     let clock = T0;
     const { agents, fake, controller } = createHarness({

@@ -872,16 +872,16 @@
     "packages/toolkit": {
       "mode": "frozen",
       "baseline": {
-        "sourceLines": 103419,
-        "modules": 506,
-        "transitivePairs": 7674,
-        "edgesPerModule": 2.93,
-        "exports": 2734,
+        "sourceLines": 104102,
+        "modules": 510,
+        "transitivePairs": 7774,
+        "edgesPerModule": 2.94,
+        "exports": 2748,
         "entryPoints": 1,
         "versionedIds": 2,
         "workspaceDeps": 24
       },
-      "reason": "The CI scorecard now reports images waits, incidents, Merge Trains, CI writes and wait spread. Each is its own module under lib/ci/scorecard, because one file would pass the max-lines limit."
+      "reason": "Merge Train failure triage and the unattended incident sweep are new behaviours, each a library module with its own command or caller, on top of the CI scorecard modules."
     },
     "packages/tracker": {
       "mode": "growing",

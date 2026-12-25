@@ -91,6 +91,20 @@ export type TakeOverResult = {
 export type StopRunInput = TakeOverInput;
 export type StopRunResult = TakeOverResult;
 
+/** The part of `toolkit incident sweep --json` this service reads. */
+export const IncidentSweepReportSchema = z.object({
+  spawned: z.array(z.object({ incident: z.string(), provider: z.string() })),
+  spawnFailed: z.array(z.object({ incident: z.string(), error: z.string() })),
+  exhausted: z.array(z.string()),
+  oldestUnownedSeconds: z.number().int().nonnegative(),
+  spawnDisabled: z.boolean(),
+});
+export type IncidentSweepReport = z.infer<typeof IncidentSweepReportSchema>;
+
+export type IncidentSweepOutcome =
+  | { readonly ok: true; readonly report: IncidentSweepReport }
+  | { readonly ok: false; readonly error: string };
+
 export type ExecutionRuntime = {
   readonly kind: string;
   readonly probeWorkers: (
@@ -103,4 +117,8 @@ export type ExecutionRuntime = {
   /** Stops the agent's current turn and leaves its session open. */
   readonly stopRun: (input: StopRunInput) => Promise<StopRunResult>;
   readonly takeOver?: (input: TakeOverInput) => Promise<TakeOverResult>;
+  /** Runs one incident sweep on a worker. */
+  readonly sweepIncidents?: (
+    worker: RuntimeWorkerConfig,
+  ) => Promise<IncidentSweepOutcome>;
 };
