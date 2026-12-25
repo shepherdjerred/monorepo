@@ -6,6 +6,7 @@ import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.core.towns.TownDirectory;
 import com.shepherdjerred.thestorm.shops.app.Background;
 import com.shepherdjerred.thestorm.shops.app.ShopStore;
+import com.shepherdjerred.thestorm.shops.domain.config.ChestShopSettings;
 import com.shepherdjerred.thestorm.shops.domain.shop.BlockPos;
 import com.shepherdjerred.thestorm.shops.domain.shop.ItemFingerprint;
 import com.shepherdjerred.thestorm.shops.domain.shop.ShopOwner;
@@ -34,12 +35,14 @@ final class WorldShopDiscovery implements Listener {
   private final ShopSignParser parser;
   private final ItemTemplates templates;
   private final com.shepherdjerred.thestorm.shops.app.ServerOffers offers;
+  private final ChestShopSettings settings;
   private final Set<BlockPos> pending = new HashSet<>();
 
   record Parsing(
       ShopSignParser signs,
       ItemTemplates items,
-      com.shepherdjerred.thestorm.shops.app.ServerOffers offers) {}
+      com.shepherdjerred.thestorm.shops.app.ServerOffers offers,
+      ChestShopSettings settings) {}
 
   WorldShopDiscovery(ModuleContext context, ShopBlocks blocks, ShopStore store, Parsing parsing) {
     this.context = context;
@@ -48,6 +51,7 @@ final class WorldShopDiscovery implements Listener {
     this.parser = parsing.signs();
     this.templates = parsing.items();
     this.offers = parsing.offers();
+    this.settings = parsing.settings();
     blocks.discovery(this::discover, this::index);
   }
 
@@ -67,6 +71,7 @@ final class WorldShopDiscovery implements Listener {
   }
 
   private void scan(Chunk chunk) {
+    if (settings.shopsDisabledIn(chunk.getWorld().getName())) return;
     for (var state :
         context
             .services()

@@ -36,7 +36,7 @@ final class ShopsConfigTest {
     assertThat(config.chestShops().sellTaxPercent()).isZero();
     assertThat(config.chestShops().creationFee()).isZero();
     assertThat(config.chestShops().requireFullAmount()).isTrue();
-    assertThat(config.chestShops().disabledWorlds()).isEmpty();
+    assertThat(config.chestShops().disabledWorlds()).containsExactly("creative");
     assertThat(config.chestShops().prices().minBuy()).isEqualTo(1);
     assertThat(config.catalogs().zone()).isEqualTo(ZoneId.of("America/Los_Angeles"));
     assertThat(config.catalogs().maxDistance()).isEqualTo(8);

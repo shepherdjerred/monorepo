@@ -232,7 +232,7 @@ public final class ShopsPaper {
             blocks,
             state.store(),
             new WorldShopDiscovery.Parsing(
-                parser, templates, new ServerOffers(state.catalogs(), state.registry())));
+                parser, templates, new ServerOffers(state.catalogs(), state.registry()), settings));
     var protection = services.require(Protection.class);
     var events = server.getPluginManager();
     events.registerEvents(discovery, plugin);
