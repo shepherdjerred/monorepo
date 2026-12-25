@@ -61,8 +61,11 @@ Gateway replicas share every limit through PostgreSQL.
   Anthropic batch reservations do count.
 - **Rate limits** (`rpm_limit`, `tpm_limit` on a key) apply to the last 60
   seconds. A request is admitted on an estimate of its tokens, then corrected to
-  the usage the provider reported. Realtime sessions count each response's
-  tokens when it finishes. Clocks come from the database, and an old second
+  the usage the provider reported. The correction applies to the second in which
+  the request was admitted, so it has no effect once a request has run for longer
+  than the 60-second window: until then its estimate counts, and tokens beyond the
+  estimate never do. Realtime sessions count each response's tokens when it
+  finishes. Clocks come from the database, and an old second
   counts until it is entirely outside the window, so a limit can be reached up
   to a second early.
 - **Expiry** (`expires_at` on a key, RFC 3339) refuses the key from that time on.

@@ -199,6 +199,67 @@ async fn postgres_shared_budgets_cap_api_spend_and_batches_across_keys() -> Test
 }
 
 #[tokio::test]
+async fn postgres_requests_do_not_wait_for_an_open_reservation() -> TestResult {
+    let schema = IsolatedSchema::create().await?;
+    let store = schema.replica().await?;
+    store
+        .upsert_shared_budget(None, BudgetPeriod::Daily, None, 100.0)
+        .await?;
+    let key = create_key(&store, Some(1_000), None, None).await?;
+    let other = create_key(&store, Some(1_000), None, None).await?;
+
+    // Whoever holds the budget keeps the reservation open, as a very large batch would.
+    let mut budget = schema.admin.pool().begin().await?;
+    sqlx::raw_sql(&format!(
+        "SELECT id FROM {}.shared_budgets FOR UPDATE",
+        schema.name
+    ))
+    .execute(&mut *budget)
+    .await?;
+    let ledger = BatchLedger::new(store.pool().clone());
+    let caller = CallerContext {
+        virtual_key_id: Some(key.id),
+        ..Default::default()
+    };
+    let items = [BatchReservationItem {
+        custom_id: "a".to_owned(),
+        cost_usd: 1.0,
+    }];
+    let reservation = ledger.reserve(BatchReservation {
+        caller: &caller,
+        version: "2023-06-01",
+        beta: None,
+        items: &items,
+    });
+    let requests = async {
+        let has_the_key = "SELECT id FROM virtual_keys WHERE id = $1 FOR NO KEY UPDATE SKIP LOCKED";
+        while sqlx::query(has_the_key)
+            .bind(key.id)
+            .fetch_optional(store.pool())
+            .await?
+            .is_some()
+        {
+            tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+        }
+        // More requests than the pool has connections, then one with another key.
+        let same_key = (0..40).map(|_| store.admit_request(&key, 1));
+        let admitted = tokio::time::timeout(std::time::Duration::from_secs(5), async {
+            futures_util::future::try_join_all(same_key).await?;
+            store.admit_request(&other, 1).await
+        })
+        .await;
+        budget.rollback().await?;
+        assert!(matches!(admitted??, RateOutcome::Admitted(_)));
+        Ok::<_, Box<dyn std::error::Error>>(())
+    };
+    let (reserved, requests) = tokio::join!(reservation, requests);
+    requests?;
+    assert!(reserved.is_ok(), "the reservation itself must go through");
+    schema.drop().await?;
+    Ok(())
+}
+
+#[tokio::test]
 async fn postgres_shared_limits_migration_keeps_the_previous_release_working() -> TestResult {
     let schema = IsolatedSchema::create().await?;
     let store = schema.replica().await?;

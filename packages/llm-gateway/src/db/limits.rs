@@ -90,7 +90,9 @@ impl LimitStore for PostgresStore {
     ) -> Result<RateOutcome, GatewayError> {
         let db_error = |err| map_sqlx_err("admit_request", err);
         let mut tx = self.pool().begin().await.map_err(db_error)?;
-        // Replicas take turns per key. The row itself stays free for spend and batch writes.
+        // Replicas take turns per key. The first request of a second also takes a KEY SHARE lock
+        // on the key's row, through the foreign key. Whoever holds a FOR UPDATE lock on that row
+        // stops the key's requests, so the ledger takes FOR NO KEY UPDATE.
         sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended('rate_limit:' || $1::text, 0))")
             .bind(key.id)
             .execute(&mut *tx)

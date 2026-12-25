@@ -90,10 +90,12 @@ impl BatchLedger {
             GatewayError::Internal("Anthropic batch reservation has no owner".to_owned())
         })?;
         let mut tx = self.pool.begin().await.map_err(db_error)?;
-        // Serialize new reservations for this exact virtual key across replicas.
+        // Serialize new reservations for this exact virtual key across replicas. NO KEY leaves
+        // other rows free to refer to the key: rate limits and spend would wait otherwise, each
+        // with a connection of the pool.
         let key_enabled = sqlx::query_scalar::<_, Uuid>(
             "SELECT id FROM virtual_keys WHERE id = $1 AND enabled AND revoked_at IS NULL
-               AND (expires_at IS NULL OR expires_at > now()) FOR UPDATE",
+               AND (expires_at IS NULL OR expires_at > now()) FOR NO KEY UPDATE",
         )
         .bind(key_id)
         .fetch_optional(&mut *tx)
