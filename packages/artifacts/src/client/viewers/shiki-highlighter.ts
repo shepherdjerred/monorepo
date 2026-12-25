@@ -18,6 +18,17 @@ export type HighlightedLine = {
 const CONSOLE_UI_THEME_NAME = "console-ui";
 
 /**
+ * Lines this long or longer are shown as plain text. This bounds the work per
+ * line in place of Shiki's 500 ms time limit, which also counts compiling the
+ * grammar on first use. When that limit is hit, Shiki gives the rest of the
+ * line the last token's color and starts the next line from the wrong state,
+ * so a slow device showed wrong colors. Some grammars take time quadratic in
+ * the line length (Markdown prose: about 0.4 s at 5,000 characters, 3 s at
+ * 20,000), so raise this only after measuring them.
+ */
+const MAX_HIGHLIGHTED_LINE_LENGTH = 5000;
+
+/**
  * Maps Shiki's TextMate scopes to `@shepherdjerred/console-ui` CSS tokens.
  * The token strings are later mapped to CSS classes (`ar-tok-*`) so highlighted
  * code uses zero inline styles and switches instantly between light and dark.
@@ -381,6 +392,9 @@ export async function highlightCode(
   const result = highlighter.codeToTokens(code, {
     lang: canonical,
     theme: CONSOLE_UI_THEME_NAME,
+    tokenizeMaxLineLength: MAX_HIGHLIGHTED_LINE_LENGTH,
+    // 0 turns the time limit off.
+    tokenizeTimeLimit: 0,
   });
   return result.tokens.map((line, lineIndex) => ({
     lineNumber: lineIndex + 1,

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   highlightCode,
   normalizeLanguage,
@@ -6,6 +6,10 @@ import {
 } from "./shiki-highlighter.ts";
 
 describe("shiki-highlighter", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it("normalizes common language aliases and falls back cleanly", () => {
     expect(normalizeLanguage("ts")).toBe("typescript");
     expect(normalizeLanguage("language-tsx")).toBe("tsx");
@@ -47,5 +51,34 @@ describe("shiki-highlighter", () => {
       .filter(Boolean);
     expect(secondClasses).toContain("ar-tok-fn");
     expect(secondClasses).toContain("ar-tok-str");
+  });
+
+  it("highlights whole lines however slow the device is", async () => {
+    // Every clock reading is a minute later, so any per-line time limit is hit.
+    let now = 0;
+    vi.spyOn(Date, "now").mockImplementation(() => (now += 60_000));
+    const lines = await highlightCode(
+      'const count = 42; // answer\nrun("ok");',
+      "ts",
+    );
+    const classOf = (line: number, content: string): string | undefined =>
+      lines[line]?.spans.find((span) => span.content.trim() === content)
+        ?.tokenClass;
+    expect(classOf(0, "const")).toBe("ar-tok-kw");
+    expect(classOf(0, "42")).toBe("ar-tok-num");
+    expect(classOf(0, "// answer")).toBe("ar-tok-com");
+    expect(classOf(1, "run")).toBe("ar-tok-fn");
+  });
+
+  it("shows an overlong line as plain text and highlights the lines around it", async () => {
+    const overlong = `const a = "${"x".repeat(5000)}";`;
+    const lines = await highlightCode(
+      `const before = 1;\n${overlong}\nconst after = 2;`,
+      "ts",
+    );
+    expect(lines[1]?.spans.map((span) => span.content)).toEqual([overlong]);
+    expect(lines[1]?.spans[0]?.tokenClass).toBeUndefined();
+    expect(lines[0]?.spans[0]?.tokenClass).toBe("ar-tok-kw");
+    expect(lines[2]?.spans[0]?.tokenClass).toBe("ar-tok-kw");
   });
 });
