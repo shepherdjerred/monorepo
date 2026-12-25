@@ -131,6 +131,9 @@ test("shared search, keyboard selection and pending checks survive refresh witho
 }) => {
   await gotoLoadedPage(page, "/merge");
   const search = page.getByRole("searchbox", { name: "Search batches" });
+  // The heading appears before the batches do, and the loading line is held
+  // back for a moment, so a loaded-looking page may not have the search yet.
+  await expect(search).toBeVisible();
   await page.keyboard.press("/");
   await expect(search).toBeFocused();
   await search.fill("hub-2-facet-pages");
