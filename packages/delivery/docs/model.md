@@ -549,8 +549,11 @@ which releases them (D11).
 - D2. A recovery-required failure holds its environment until its recovery
   intent settles it (D5). A settled failure of any kind blocks only its own
   set revision, as a cancellation does, so a newer one is selected
-  automatically. Automation fixes forward; it never retries a set revision
-  that already failed.
+  automatically. A reversible release that failed, and was not canceled, is
+  requested once more when its locks are released, while
+  `delivery-self-heal-enabled` is on; a second failure of that set revision
+  blocks it. Otherwise automation fixes forward and never retries a set
+  revision that already failed.
 - D3. Automatic selection coalesces only automatic requests that are queued
   or awaiting an undecided approval: a newer eligible selection supersedes
   them and asks for approval again. A granted approval is never superseded.

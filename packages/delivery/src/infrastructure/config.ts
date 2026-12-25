@@ -135,7 +135,7 @@ export function behaviorConfig(stage: string) {
         default: 900,
         names: { flag: "delivery-lease-seconds" },
       },
-      /** Releases a quiet recovery-required deployment's locks (model D5). */
+      /** Releases a quiet deployment (model D5) and requests a failed one once more (D2). */
       selfHealEnabled: {
         schema: z.boolean(),
         sources: ["flag", "default"],

@@ -158,16 +158,16 @@
     "packages/delivery": {
       "mode": "frozen",
       "baseline": {
-        "sourceLines": 66197,
-        "modules": 378,
-        "transitivePairs": 25385,
+        "sourceLines": 66262,
+        "modules": 379,
+        "transitivePairs": 25513,
         "edgesPerModule": 5.56,
-        "exports": 2137,
+        "exports": 2140,
         "entryPoints": 10,
         "versionedIds": 18,
         "workspaceDeps": 13
       },
-      "reason": "Releasing a quiet recovery-required deployment on its own adds one reader module, argo-recovery/quiet.ts, and two exports. The existing recovery reader proves what a target holds; this one only asks whether anything can still change it, so it is a separate module."
+      "reason": "Requesting a failed reversible release once more adds one module, selection/rerequest.ts, and exports the reversible-recipe check from argo-recovery/quiet.ts so both use one list."
     },
     "packages/discord-plays-core": {
       "mode": "growing",
