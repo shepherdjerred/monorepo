@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { cp, mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import {
@@ -23,6 +23,7 @@ import {
 } from "#src/report-lake/crawl/crawl-manifest.ts";
 import {
   ensureLakeScaffold,
+  publishBuild,
   readCurrentBuildDir,
 } from "#src/report-lake/paths.ts";
 import { resolveCrawlLakeFiles } from "#src/reports/duckdb/lake/crawl-files.ts";
@@ -238,6 +239,20 @@ describe("a restart", () => {
     expect(await publishedDays()).toEqual(DAYS);
   });
 
+  test("a pass doesn't replace a build another process published meanwhile", async () => {
+    let other: string | undefined;
+    await expect(
+      runJob("rebuild", ONE_DAY, async () => {
+        // Copying the live build stands in for a fold run by hand.
+        const live = await current();
+        other = path.join(path.dirname(live), `${path.basename(live)}9`);
+        await cp(live, other, { recursive: true });
+        await publishBuild(lakeDir, path.basename(other));
+      }),
+    ).rejects.toThrow("Another process published");
+    expect(await current()).toBe(other);
+  });
+
   test("the hard stop fails the job but keeps what was published", async () => {
     await expect(
       runJob("rebuild", { ...ONE_DAY, hardStopMs: 0 }, async () => {
@@ -287,6 +302,25 @@ describe("a complete live lake", () => {
     });
     await runJob("rebuild", BASE_ONLY);
     expect(await championPageDays()).toBe(1);
+  });
+
+  test("a fold that finishes an erasure replaces pages kept from missing days", async () => {
+    await runJob("rebuild", PLENTY);
+    await changeCrawlSchema();
+    await runJob("rebuild", BASE_ONLY);
+    expect(await championPageDays()).toBe(4);
+
+    // The player's matches are only in days this build doesn't hold.
+    const puuidHash = "e".repeat(64);
+    await prisma.erasedPuuid.create({
+      data: { puuidHash, rawSweptAt: new Date() },
+    });
+    await runReportLakeFold({ prisma, lakeDir });
+    expect(await championPageDays()).toBe(1);
+    const erasure = await prisma.erasedPuuid.findUnique({
+      where: { puuidHash },
+    });
+    expect(erasure?.lakeErasedAt).not.toBeNull();
   });
 
   test("a rebuild with nothing missing reads no segment and runs no pass", async () => {

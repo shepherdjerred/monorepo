@@ -27,8 +27,8 @@ import {
   buildDirPath,
   gcOldBuilds,
   newBuildId,
-  publishBuild,
   readCurrentBuildDir,
+  replaceBuild,
 } from "#src/report-lake/paths.ts";
 import {
   MATCH_TEAM_BAN_LAKE_COLUMNS,
@@ -297,7 +297,7 @@ export async function rebuildReportLake(
     };
     onProgress({ phase: "publishing" });
     await writeCompactionManifest(buildDir, summary);
-    await publishBuild(lakeDir, buildId, deadline);
+    await replaceBuild(lakeDir, buildId, currentDir, deadline);
     published = true;
     publishCompactionMetrics(summary);
     await crawl.markPublished();

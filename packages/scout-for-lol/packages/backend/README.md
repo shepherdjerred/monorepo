@@ -2843,9 +2843,19 @@ tick, the target also on every Riot admission.
     normal night has nothing left over and runs no pass.
   - While days are missing, champion meta files the previous build summed over
     more days stay in place (`rollUpOrKeepMeta`), unless an erasure finished
-    after they were made or is still open. `report_lake_crawl_days{status}`
-    counts complete and missing days after each rebuild and pass; it has no
-    series after a restart until the next one.
+    after they were made or is still open. A fold that finishes an erasure
+    always sums them again, since kept files can count matches from days the
+    build lacks. `report_lake_crawl_days{status}` counts complete and missing
+    days after each rebuild and pass; it has no series after a restart until
+    the next one.
+  - Every publish checks that the build it was made from is still live
+    (`replaceBuild`) and fails otherwise, so a job cannot overwrite a build
+    that another process, such as `compact-report-lake.ts`, published meanwhile.
+  - The job holds the only `lake` slot for up to 115 minutes. Queued lake
+    Activities start late afterwards, so
+    `ScoutTemporalBackgroundScheduleToStartHigh` (p95 wait over 60 seconds for
+    10 minutes) can warn while that backlog drains. It stays silent during the
+    job, because the wait is only recorded when an Activity starts.
   - `ErasedPuuid` is checked again when a segment is read, at fold, at day
     rebuild and at compaction: a match naming an erased player is dropped.
 - **Erasure.** `scripts/repair/erase-crawled-player.ts` (dry run by default)

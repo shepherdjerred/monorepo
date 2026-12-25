@@ -16,8 +16,8 @@ import {
   ensureLakeScaffold,
   gcOldBuilds,
   newBuildId,
-  publishBuild,
   readCurrentBuildDir,
+  replaceBuild,
   resolveLakeDir,
 } from "#src/report-lake/paths.ts";
 import {
@@ -279,7 +279,7 @@ export async function runReportLakeFold(
           },
         };
         await writeCompactionManifest(buildDir, summary);
-        await publishBuild(lakeDir, buildId, options.abortSignal);
+        await replaceBuild(lakeDir, buildId, currentDir, options.abortSignal);
         markPublished();
         publishCompactionMetrics(summary);
         await crawlErasure.markPublished();

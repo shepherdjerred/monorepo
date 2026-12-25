@@ -29,8 +29,8 @@ import {
   buildDirPath,
   gcOldBuilds,
   newBuildId,
-  publishBuild,
   readCurrentBuildDir,
+  replaceBuild,
 } from "#src/report-lake/paths.ts";
 import { lakeSchemaFingerprint } from "#src/report-lake/schema.ts";
 import { createS3Client } from "#src/storage/s3-client.ts";
@@ -136,7 +136,7 @@ async function runCatchUpPass(input: {
     });
     const summary = passSummary(buildId, crawl);
     await writeCompactionManifest(buildDir, summary);
-    await publishBuild(lakeDir, buildId, abortSignal);
+    await replaceBuild(lakeDir, buildId, currentDir, abortSignal);
     markPublished();
     publishCompactionMetrics(summary);
     publishCrawlDayMetrics(crawl);
