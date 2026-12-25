@@ -51,6 +51,7 @@ const port = freePort();
 Object.assign(Bun.env, {
   ENVIRONMENT: "prod",
   TEMPORAL_NAMESPACE: "prod",
+  SCOUT_RUNTIME_ROLE: "application",
   REPORT_LAKE_DIR: lakeDir,
   PORT: port.toString(),
 });
@@ -96,6 +97,32 @@ async function startLakeReader(
   await scoutRuntimeSubsystems(role).boot["report-lake"]();
 }
 
+/** What a role other than the application exports for the lake gauge. */
+async function gatewayLakeMetric(): Promise<string | undefined> {
+  const child = Bun.spawn(
+    [
+      process.execPath,
+      "-e",
+      'await import("#src/runtime/subsystems.ts"); const { getMetrics } = await import("#src/metrics/index.ts"); await Bun.write(Bun.stdout, await getMetrics()); process.exit(0);',
+    ],
+    {
+      cwd: path.resolve(import.meta.dirname, "../.."),
+      env: { ...Bun.env, SCOUT_RUNTIME_ROLE: "gateway" },
+      stdout: "pipe",
+      stderr: "inherit",
+      windowsHide: true,
+    },
+  );
+  const text = await new Response(child.stdout).text();
+  return lakeMetric(text);
+}
+
+function lakeMetric(metrics: string): string | undefined {
+  return metrics
+    .split("\n")
+    .find((line) => line.startsWith("report_lake_published"));
+}
+
 async function get(route: string): Promise<{ status: number; body: string }> {
   const response = await fetch(`http://127.0.0.1:${port.toString()}${route}`);
   return { status: response.status, body: await response.text() };
@@ -126,7 +153,11 @@ describe("production with an empty lake volume", () => {
       expect(await get("/ping")).toMatchObject({ status: 200 });
       expect(s3.calls()).toHaveLength(0);
       const before = await get("/metrics");
-      expect(before.body).toMatch(/^report_lake_published(\{.*\})? 0$/mu);
+      expect(lakeMetric(before.body)).toMatch(/role="application".* 0$/u);
+      expect(await get("/api/meta/v1/manifest")).toMatchObject({
+        status: 503,
+        body: expect.stringContaining("report_lake_rebuilding"),
+      });
       await expect(
         withLakeQueryRetry(lakeDir, async () => await Promise.resolve([])),
       ).rejects.toThrow("report data is being rebuilt");
@@ -149,6 +180,8 @@ describe("production with an empty lake volume", () => {
         async (lake) => await Promise.resolve(lake),
       );
       expect(files.crawl.matches).toHaveLength(1);
+      // A healthy gateway never sets the gauge, so the alert must not read it.
+      expect(await gatewayLakeMetric()).toMatch(/role="gateway".* 0$/u);
     } finally {
       await application.shutdown();
     }

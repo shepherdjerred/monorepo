@@ -17,6 +17,7 @@ import {
   ensureLakeScaffold,
   matchesStagingDir,
   publishBuild,
+  readCurrentBuildDir,
 } from "#src/report-lake/paths.ts";
 
 let lakeDir: string;
@@ -53,9 +54,23 @@ describe("reportLakeIsEmpty", () => {
     expect(await reportLakeIsEmpty(lakeDir)).toBe(true);
   });
 
-  test("a published, damaged or unpointed lake is not empty", async () => {
+  test("a finished build without CURRENT fails, naming the newest", async () => {
     await build("1-0001", "manifest.json");
+    await build("2-0001", "manifest.json");
+    await build("3-0001", "accounts.parquet");
+    await expect(reportLakeIsEmpty(lakeDir)).rejects.toThrow(
+      /build 2-0001 is finished.*without a CURRENT file/u,
+    );
+    // The documented fix: write the named id into CURRENT.
+    await Bun.write(path.join(lakeDir, "CURRENT"), "2-0001\n");
     expect(await reportLakeIsEmpty(lakeDir)).toBe(false);
+    expect(await readCurrentBuildDir(lakeDir)).toBe(
+      buildDirPath(lakeDir, "2-0001"),
+    );
+  });
+
+  test("a published or damaged lake is not empty", async () => {
+    await build("1-0001", "manifest.json");
     await publishBuild(lakeDir, "1-0001");
     expect(await reportLakeIsEmpty(lakeDir)).toBe(false);
     await rm(path.join(lakeDir, "builds"), { recursive: true });

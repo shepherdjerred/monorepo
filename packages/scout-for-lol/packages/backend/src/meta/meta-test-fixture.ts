@@ -1,3 +1,4 @@
+import { ReportLakeRebuildingError } from "#src/report-lake/recovery/lake-recovery.ts";
 import { assembleMetaServing } from "#src/meta/meta-assemble.ts";
 import type { RollupRow } from "#src/meta/meta-entries.ts";
 import type { MetaReader } from "#src/meta/meta-reader.ts";
@@ -184,4 +185,16 @@ export const EMPTY_META_READER: MetaReader = {
   tier: () => Promise.resolve(undefined),
   champion: () => Promise.resolve(undefined),
   matchups: () => Promise.resolve(undefined),
+};
+
+function rebuilding(): Promise<never> {
+  return Promise.reject(new ReportLakeRebuildingError());
+}
+
+/** What the published reader does while a lost lake is rebuilt. */
+export const REBUILDING_META_READER: MetaReader = {
+  manifest: rebuilding,
+  tier: rebuilding,
+  champion: rebuilding,
+  matchups: rebuilding,
 };

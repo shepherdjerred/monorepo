@@ -52,7 +52,8 @@ export async function assertPublishedReportLake(
  * An empty lake is what a new volume looks like, but also a wrong mount or a
  * deleted directory. The error here and the `ScoutReportLakeNotPublished`
  * alert are what tell an operator; nothing about the process itself fails.
- * Returns false when there is any lake to fold, damaged ones included.
+ * Returns false when `CURRENT` exists, so the fold can check the lake it names.
+ * Throws when only the pointer is missing.
  */
 export async function startWithoutReportLake(
   lakeDir: string = resolveLakeDir(),

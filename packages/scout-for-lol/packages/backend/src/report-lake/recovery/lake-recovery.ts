@@ -23,7 +23,7 @@ import {
 const logger = createLogger("report-lake-recovery");
 
 const REBUILDING_MESSAGE =
-  "Scout's report data is being rebuilt. Please try again later.";
+  "Scout's report data is being rebuilt. This can take an hour or more. Please try again later.";
 
 /** A lake read made while the first build is still being made. User-safe. */
 export class ReportLakeRebuildingError extends Error {
@@ -82,18 +82,28 @@ async function entriesIfPresent(dir: string): Promise<string[]> {
  *
  * A build directory without a manifest is a rebuild that was interrupted, so
  * it does not count: a restart during the first rebuild must land here again.
- * A finished build without a `CURRENT` pointer is a damaged lake, not an empty
- * one. Staged rows don't count either, since the rebuild reads them from S3.
+ * Staged rows don't count either, since the rebuild reads them from S3.
+ *
+ * Throws for a finished build without a `CURRENT` pointer: a lost pointer, or
+ * a process killed between writing the manifest and the pointer. Rebuilding
+ * that lake at boot would restart the pod forever, and replacing it without
+ * asking could discard a good lake.
  */
 export async function reportLakeIsEmpty(lakeDir: string): Promise<boolean> {
   const root = await entriesIfPresent(lakeDir);
   if (root.includes(CURRENT_POINTER)) return false;
   const buildsRoot = path.join(lakeDir, BUILDS_DIR);
+  const finished: string[] = [];
   for (const build of await entriesIfPresent(buildsRoot)) {
     const files = await entriesIfPresent(path.join(buildsRoot, build));
-    if (files.includes("manifest.json")) return false;
+    if (files.includes("manifest.json")) finished.push(build);
   }
-  return true;
+  // Build ids start with their creation time in milliseconds.
+  const newest = finished.toSorted().at(-1);
+  if (newest === undefined) return true;
+  throw new Error(
+    `The report lake at ${lakeDir} has no CURRENT file, but build ${newest} is finished (${finished.length.toString()} finished in total). Restarting will not fix this. Follow "Report lake without a CURRENT file" in packages/scout-for-lol/packages/backend/README.md.`,
+  );
 }
 
 export async function collectReportLakePublished(

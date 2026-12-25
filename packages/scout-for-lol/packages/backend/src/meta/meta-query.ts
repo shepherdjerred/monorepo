@@ -1,3 +1,4 @@
+import { findReportLakeRebuildingError } from "#src/report-lake/recovery/lake-recovery.ts";
 import type { MetaReader } from "#src/meta/meta-reader.ts";
 import {
   META_QUEUE_LABELS,
@@ -28,6 +29,7 @@ export type MetaSelection = {
 
 export type MetaErrorCode =
   | "meta_unavailable"
+  | "report_lake_rebuilding"
   | "unknown_champion"
   | "invalid_selection"
   | "slice_not_found"
@@ -203,6 +205,21 @@ export type ChampionLookup = {
   context: Resolved & { queue: string };
   slices: ChampionSlice[];
 };
+
+/**
+ * The typed answer for a read refused while a lost lake is rebuilt. Not
+ * `meta_unavailable`: the snapshot job reads that as "no champions".
+ */
+export function metaRebuildingFailure(error: unknown): MetaFailure | undefined {
+  const rebuilding = findReportLakeRebuildingError(error);
+  return rebuilding === undefined
+    ? undefined
+    : {
+        ok: false,
+        code: "report_lake_rebuilding",
+        message: rebuilding.message,
+      };
+}
 
 export async function lookupChampion(
   reader: MetaReader,

@@ -2558,20 +2558,40 @@ Notes that are easy to get wrong:
   takes longer than the 40-minute startup probe allows, so rebuilding at boot
   would restart the pod forever. It logs an error and starts
   (`startWithoutReportLake`); the `report-lake-fold` Schedule then rebuilds the
-  lake in the same pod. The first build holds the newest crawl days and is
-  estimated to take an hour or more. Adding the rest of the 42 days brings the
-  job to an estimated 100 minutes or more, and any left over wait for the next
-  rebuild. `gateway` and `activity-worker` keep restarting until the first build
-  is published, so the Discord bot and match processing are down meanwhile. The website works, but
-  reports and Explore answer that report data is being rebuilt, and champion
-  pages find no data. `report_lake_published` is 0 and
-  `ScoutReportLakeNotPublished` fires. Only a lake that never finished a build
-  counts as empty: a damaged or unreadable one still fails the boot. Development
-  still rebuilds at boot, since it may have no Schedule.
+  lake in the same pod. Its Workflow runs on either Workflow poller, embedded or
+  versioned, and neither needs the lake. The first build holds the newest crawl
+  days and can take an hour or more. Older days arrive later: all 42 are
+  estimated to take 100 minutes or more, and any left over wait for the next
+  rebuild. Only a lake that never finished a build counts as empty: a damaged or
+  unreadable one still fails the boot. Development still rebuilds at boot, since
+  it may have no Schedule.
+- **Until that first build is published, Scout is partly down.**
+  `report_lake_published{role="application"}` is 0 and
+  `ScoutReportLakeNotPublished` fires. Pods that read the lake keep restarting:
+  `activity-worker` in both stages, which stops match processing, and
+  `gateway` in prod, which stops the Discord bot. Beta's gateway does not read
+  the lake. The website works, but reports, Explore and the champion meta API
+  answer that report data is being rebuilt. Finished matches are mostly fetched
+  afterwards; those found more than 15 minutes after they ended are saved
+  without a Discord post. Live-game notifications and snapshots from the outage
+  are lost. A release started meanwhile will probably time out, because those
+  pods cannot become ready within its 45-minute limit.
 - **After losing the production volume, restore its Velero backup.** That is
   the normal way back. Leaving the new volume empty is the fallback: the
   rebuild above needs no operator action, only the raw objects in S3 and the
   database.
+- **Report lake without a CURRENT file.** When a build is finished but
+  `CURRENT` is missing, the `application` refuses to start and names the newest
+  finished build. Either the pointer was lost, or the first rebuild was killed
+  just before writing it. The build is complete, because its `manifest.json` is
+  written last. To recover, start a temporary pod in the stage's namespace that
+  mounts `scout-storage-claim` read-write, on the same node, with the
+  `application` container's user and the stage's SELinux level
+  ([`selinux.ts`](../../../homelab/src/cdk8s/src/misc/selinux.ts); see also
+  [sharing a ZFS volume](../../../docs/wiki/src/content/docs/how-to/share-a-zfs-volume-between-pods.md)).
+  In the lake directory, write the named build id into `CURRENT`. To rebuild
+  from S3 instead, delete `builds`. The next restart of the `application` picks
+  up either change. These steps have not been tried on a live volume.
 - **`application` does not wait for a shard.** The old Discord-before-HTTP
   ordering existed because web code read the guild cache; it goes through the
   ports above now, and this role has no gateway to wait for.

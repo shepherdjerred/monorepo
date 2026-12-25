@@ -60,11 +60,19 @@ participants, timeline participant frames, and timeline coverage — laid out pe
 [paths.ts](https://github.com/shepherdjerred/monorepo/blob/main/packages/scout-for-lol/packages/backend/src/report-lake/paths.ts).
 It is derived data, so losing the volume loses no history. The normal way back
 is to restore the volume's backup. An empty volume also works: Scout starts
-without a lake and rebuilds it from object storage. The first build is estimated
-to take an hour or more, and all 42 crawl days 100 minutes or more. Until the
-first build is published, the Discord bot and match processing are down, reports
-say their data is being rebuilt, and an alert fires, because an empty volume can
-also mean a wrong mount.
+without a lake and rebuilds it from object storage. The first build can take an
+hour or more, and older crawl days arrive later. Until the first build is
+published, match processing is down, and in production the Discord bot too.
+Reports and champion statistics say their data is being rebuilt. An alert fires,
+because an empty volume can also mean a wrong mount. Finished matches are mostly
+fetched afterwards, the older ones without a Discord post, but live-game
+notifications and snapshots from the outage are lost. A release started
+meanwhile will probably time out waiting for the pods that read the lake.
+
+A finished build without a `CURRENT` pointer is not an empty lake: Scout refuses
+to start until an operator restores the pointer or removes the builds. The
+[backend README](https://github.com/shepherdjerred/monorepo/blob/main/packages/scout-for-lol/packages/backend/README.md)
+has the steps.
 
 This split makes schema changes reconstructible rather than permanent database
 migrations. Rebuilds derive columns from the retained JSON into an unpublished
