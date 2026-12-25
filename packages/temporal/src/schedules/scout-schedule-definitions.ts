@@ -363,8 +363,6 @@ export const SCOUT_SCHEDULES: ScheduleDefinition[] = [
     overlap: ScheduleOverlapPolicy.SKIP,
     workflowExecutionTimeout: "2 hours",
     memo: "Refresh existing Scout tips for a Data Dragon version landed on main",
-    initialPauseNote:
-      "Paused pending dedicated Scout worker Anthropic federation credentials (approved $20/patch cap)",
   },
   ...schedulesForStage("beta"),
   ...schedulesForStage("prod"),

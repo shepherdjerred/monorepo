@@ -1464,7 +1464,7 @@ describe("orphan schedule detection", () => {
   });
 });
 
-test("Scout tip refresh registers paused with the approved $20 patch cap until federation credentials exist", () => {
+test("Scout tip refresh registers active with the approved $20 patch cap", () => {
   const schedule = findScheduleById("scout-tip-weekly-refresh");
   expect(schedule).toMatchObject({
     namespace: "prod",
@@ -1477,6 +1477,11 @@ test("Scout tip refresh registers paused with the approved $20 patch cap until f
         afterDataDragonVersion: "16.23.1",
       },
     ],
-    initialPauseNote: expect.stringContaining("federation credentials"),
   });
+  expect(schedule.initialPauseNote).toBeUndefined();
+  const active = buildScheduleState(schedule, {});
+  expect(active).toEqual({ paused: false });
+  expect(buildScheduleState(schedule, {}, active)).toEqual(active);
+  const operatorHold = { paused: true, note: "Paused by operator" };
+  expect(buildScheduleState(schedule, {}, operatorHold)).toEqual(operatorHold);
 });
