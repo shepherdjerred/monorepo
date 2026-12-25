@@ -14,7 +14,9 @@ const config: StorybookConfig = {
   stories: ["../src/**/*.stories.tsx"],
   addons: ["@storybook/addon-docs", "@storybook/addon-a11y"],
   framework: { name: "@storybook/react-vite", options: {} },
-  core: { disableTelemetry: true },
+  // `project.json` holds only a build timestamp and telemetry metadata, and the
+  // timestamp gives every rebuild of unchanged source a new archive digest.
+  core: { disableTelemetry: true, disableProjectJson: true },
   managerHead: (head = "") =>
     env["SCOUT_STORYBOOK_COMPOSED"] === "true"
       ? `${head}<script defer src="/errors.js"></script><script defer src="https://t.sjer.red/t.js" data-site="scout-design-system" data-token="sjw_d68613bca4113bc11177ceed459fb035" data-ingest="https://t.sjer.red" data-allowed-hosts="design.scout-for-lol.com" data-spa="true"></script>`

@@ -8,7 +8,9 @@ const config: StorybookConfig = {
     name: "@storybook/react-vite",
     options: { builder: { viteConfigPath: ".storybook/vite.config.ts" } },
   },
-  core: { disableTelemetry: true },
+  // `project.json` holds only a build timestamp and telemetry metadata, and the
+  // timestamp gives every rebuild of unchanged source a new archive digest.
+  core: { disableTelemetry: true, disableProjectJson: true },
   managerHead: (head = "") =>
     env["SCOUT_STORYBOOK_COMPOSED"] === "true"
       ? `${head}<script defer src="/errors.js"></script>`
