@@ -145,10 +145,9 @@ final class NpcWorld {
     professions = work;
   }
 
-  void forgetPlayer(UUID playerId) {
-    if (ambience != null) {
-      ambience.forgetPlayer(playerId);
-    }
+  /** Hands over the ambience and the current tick, when ambience is attached. */
+  void withAmbience(java.util.function.ObjLongConsumer<NpcAmbience> action) {
+    if (ambience != null) action.accept(ambience, tick);
   }
 
   NpcCombat combat() {

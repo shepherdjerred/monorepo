@@ -323,7 +323,8 @@ describe("Java client surfaces", () => {
       await waitUntil(
         "personalized server links and live tab details",
         () =>
-          links.some(({ link }) => link === stats) && tab.includes("World: "),
+          links.some(({ link }) => link === stats) &&
+          /\d+\/20 online/u.test(tab),
       );
       expect(links).toEqual(
         expect.arrayContaining([
@@ -346,7 +347,7 @@ describe("Java client surfaces", () => {
           { link: liveMap },
         ]),
       );
-      expect(tab).toMatch(/\d+\/20 online/u);
+      expect(tab).not.toContain("World: ");
       for (const command of [
         "settings",
         "help",

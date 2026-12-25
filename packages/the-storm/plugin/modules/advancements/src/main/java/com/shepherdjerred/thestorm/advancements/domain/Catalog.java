@@ -11,6 +11,9 @@ import java.util.Set;
  */
 public final class Catalog {
 
+  /** Worlds with a visit advancement. Everyone starts at Spawn, so arriving there earns nothing. */
+  public static final List<String> WORLDS = List.of("frontier", "map2", "skylands");
+
   public static final String NAMESPACE = "thestorm";
 
   // Assigned before ALL. Class init calls build(), and build() reads these numerals.
@@ -155,10 +158,9 @@ public final class Catalog {
   }
 
   private static void survivalAdditions(List<AdvancementDef> out) {
-    for (var world : List.of("world", "frontier", "map2", "skylands")) {
+    for (var world : WORLDS) {
       var name =
           switch (world) {
-            case "world" -> AdvancementsCopy.survivalWorldNamesWorld();
             case "map2" -> AdvancementsCopy.survivalWorldNamesMap2();
             case "frontier" -> AdvancementsCopy.survivalWorldNamesFrontier();
             case "skylands" -> AdvancementsCopy.survivalWorldNamesSkylands();

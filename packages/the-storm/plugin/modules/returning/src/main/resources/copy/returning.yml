@@ -31,10 +31,7 @@ welcome:
   label: "Welcome back"
   sender: "The Storm"
   hover:
-    og: "Click to write your OG title"
     run: "Click to run {command}"
-    suggest: "Click to start typing {command}"
-    open: "Open {url}"
 
 # MiniMessage; <archived>, <current>, <town>, <towns> and <forum> are inserted as plain text.
 rich:
@@ -50,4 +47,4 @@ rich:
     discord: "Join our Discord: <invite> — then run /link there and <command> here."
     forum_named: "Your old forum profile <white><forum></white> is preserved: register at <register> and post in Private Support → Account Recovery."
     forum_generic: "Had a forum account? Register at <register> and post in Private Support → Account Recovery to get it back."
-    mail: "A copy of this welcome is in your mail: <command>"
+    mail: "Your towns, homes and old accounts are explained in your mail: <command>"

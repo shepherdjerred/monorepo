@@ -963,13 +963,13 @@ The Storm entry in the Java pause screen and Quick Actions opens Settings,
 Help, Worlds, Quests and Skills. The same shortcuts are available through
 `/shortcuts open <screen>`. The Server Links screen uses Java's built-in
 link types and adds My Stats and Me on LiveMap for the signed-in player. The tab
-list updates with visible players online, the viewer's world and active seasons.
-Player rows show equipped titles and town membership alongside nicknames.
+list shows one header and footer to everyone: the server name, visible players
+online and, while a seasonal event runs, that event's line. Player rows are plain
+names, or the nickname when a player has set one.
 
 Quest completion titles and area messages have their own preferences in
 `/settings`. Area messages share the selection with `/areamessages`.
-Disabling `the-storm-client-surfaces-enabled` restores the legacy links and
-tab presentation and disables quest completion titles and shortcut actions.
+Disabling `the-storm-client-surfaces-enabled` restores the legacy links and disables quest completion titles and shortcut actions.
 The native shortcut entry remains visible because the dialog tags load with the
 datapack at server startup.
 

@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.advancements.adapter.paper;
 
 import com.shepherdjerred.thestorm.advancements.adapter.db.JourneyStore;
 import com.shepherdjerred.thestorm.advancements.domain.BreadthMilestones;
+import com.shepherdjerred.thestorm.advancements.domain.Catalog;
 import com.shepherdjerred.thestorm.advancements.domain.Grants;
 import com.shepherdjerred.thestorm.advancements.domain.QuestMilestones;
 import com.shepherdjerred.thestorm.arena.app.ArenaCatalog;
@@ -220,10 +221,9 @@ public final class AdvancementFeeds implements Listener {
   }
 
   private void visitWorld(Player player) {
-    var worlds = List.of("world", "frontier", "map2", "skylands");
-    var world = player.getWorld().getName();
-    if (worlds.contains(world)) awarder.grant(player, List.of("a_survival/worlds/" + world));
-    for (var name : worlds) {
+    var here = player.getWorld().getName();
+    if (Catalog.WORLDS.contains(here)) awarder.grant(player, List.of("a_survival/worlds/" + here));
+    for (var name : Catalog.WORLDS) {
       var advancement =
           server.getAdvancement(NamespacedKey.fromString("thestorm:a_survival/worlds/" + name));
       if (advancement == null) throw new IllegalStateException("missing world milestone " + name);
