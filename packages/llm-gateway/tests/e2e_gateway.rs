@@ -312,7 +312,10 @@ async fn e2e_connect_proxy_captures_muse_quota_and_trace() -> Result<(), Box<dyn
     let mut leaf_params = CertificateParams::new(vec!["api.meta.ai".to_owned()])?;
     leaf_params.subject_alt_names = vec![SanType::DnsName("api.meta.ai".try_into()?)];
     let leaf_key = KeyPair::generate()?;
-    let leaf_cert = leaf_params.signed_by(&leaf_key, &root_cert, &root_key)?;
+    let leaf_cert = leaf_params.signed_by(
+        &leaf_key,
+        &rcgen::Issuer::from_params(&root_params, &root_key),
+    )?;
 
     let upstream_server_cfg = Arc::new(
         rustls::ServerConfig::builder_with_provider(Arc::new(crypto_provider()))
