@@ -23,7 +23,7 @@ import {
 const logger = createLogger("report-lake-recovery");
 
 const REBUILDING_MESSAGE =
-  "Scout's report data is being rebuilt. This can take about an hour, so please try again later.";
+  "Scout's report data is being rebuilt. Please try again later.";
 
 /** A lake read made while the first build is still being made. User-safe. */
 export class ReportLakeRebuildingError extends Error {

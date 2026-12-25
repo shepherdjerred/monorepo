@@ -60,10 +60,11 @@ participants, timeline participant frames, and timeline coverage — laid out pe
 [paths.ts](https://github.com/shepherdjerred/monorepo/blob/main/packages/scout-for-lol/packages/backend/src/report-lake/paths.ts).
 It is derived data, so losing the volume loses no history. The normal way back
 is to restore the volume's backup. An empty volume also works: Scout starts
-without a lake and rebuilds it from object storage in about an hour. Until then
-the Discord bot and match processing are down, reports say their data is being
-rebuilt, and an alert fires, because an empty volume can also mean a wrong
-mount.
+without a lake and rebuilds it from object storage. The first build is estimated
+to take an hour or more, and all 42 crawl days 100 minutes or more. Until the
+first build is published, the Discord bot and match processing are down, reports
+say their data is being rebuilt, and an alert fires, because an empty volume can
+also mean a wrong mount.
 
 This split makes schema changes reconstructible rather than permanent database
 migrations. Rebuilds derive columns from the retained JSON into an unpublished

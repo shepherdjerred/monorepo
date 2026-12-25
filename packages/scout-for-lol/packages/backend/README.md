@@ -2558,9 +2558,11 @@ Notes that are easy to get wrong:
   takes longer than the 40-minute startup probe allows, so rebuilding at boot
   would restart the pod forever. It logs an error and starts
   (`startWithoutReportLake`); the `report-lake-fold` Schedule then rebuilds the
-  lake in the same pod, which takes about an hour. `gateway` and
-  `activity-worker` keep restarting until the first build is published, so the
-  Discord bot and match processing are down meanwhile. The website works, but
+  lake in the same pod. The first build holds the newest crawl days and is
+  estimated to take an hour or more. Adding the rest of the 42 days brings the
+  job to an estimated 100 minutes or more, and any left over wait for the next
+  rebuild. `gateway` and `activity-worker` keep restarting until the first build
+  is published, so the Discord bot and match processing are down meanwhile. The website works, but
   reports and Explore answer that report data is being rebuilt, and champion
   pages find no data. `report_lake_published` is 0 and
   `ScoutReportLakeNotPublished` fires. Only a lake that never finished a build
