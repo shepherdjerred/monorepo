@@ -13,7 +13,7 @@ export class ProcessLookupError extends Error {
 }
 
 export type SyncSpawnResult = {
-  exitCode: number;
+  exitCode: number | null;
   stdout: string | Uint8Array;
   stderr?: string | Uint8Array;
 };

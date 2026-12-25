@@ -35,7 +35,7 @@ const CA_FETCH_TIMEOUT_MS = 15_000;
 
 export type ProxyCommandRunner = (
   argv: readonly string[],
-) => Promise<{ exitCode: number; stdout: string; stderr: string }>;
+) => Promise<{ exitCode: number | null; stdout: string; stderr: string }>;
 
 type SyncGatewayCaResult = {
   readonly sourceUrl: string;

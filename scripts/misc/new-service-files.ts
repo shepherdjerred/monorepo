@@ -141,7 +141,7 @@ function bunServicePackageJson(options: ResolvedServiceScaffoldSpec): string {
         ...(database === "postgres"
           ? { "@shepherdjerred/test-postgres": "workspace:*" }
           : {}),
-        "@types/bun": "1.4.5",
+        "@types/bun": "1.5.0",
         "@vitest/coverage-istanbul": CATALOG,
         tsrs: CATALOG,
         typescript: CATALOG,

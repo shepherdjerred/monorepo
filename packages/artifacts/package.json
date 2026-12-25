@@ -72,7 +72,7 @@
     "@shepherdjerred/ops-model": "workspace:*",
     "@shepherdjerred/oxlint-config": "workspace:*",
     "@shepherdjerred/test-postgres": "workspace:*",
-    "@types/bun": "1.4.5",
+    "@types/bun": "1.5.0",
     "@types/pg": "8.23.1",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",

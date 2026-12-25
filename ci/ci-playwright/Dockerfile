@@ -2,7 +2,7 @@
 # Browser binaries and system dependencies stay pinned together in the official
 # Playwright image. Bun is copied from its immutable image so e2e jobs perform
 # no runtime downloads.
-FROM oven/bun:1.4.5@sha256:3aa040e5445efa09d75bb428a64ba50db13e2b3ac9b6b0c7f145615f62b2ee18 AS bun
+FROM oven/bun:1.5.0@sha256:01967713f1169462f5d7a800801b3371a1061262bb44b9425a9049cee5d8eed8 AS bun
 
 # renovate: datasource=docker depName=mcr.microsoft.com/playwright
 FROM mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5

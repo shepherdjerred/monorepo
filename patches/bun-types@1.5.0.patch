@@ -1,0 +1,17 @@
+diff --git a/fetch.d.ts b/fetch.d.ts
+index a52a8024a594d8e5711c449eca55087f4a5a449f..a527012cf35ecaf5b21e35d40ab038090f927d03 100644
+--- a/fetch.d.ts
++++ b/fetch.d.ts
+@@ -59,7 +59,11 @@ declare module "bun" {
+     type LibOrFallbackHeaders = LibDomIsLoaded extends true ? {} : FallbackHeaders;
+     type LibOrFallbackRequest = LibDomIsLoaded extends true ? {} : FallbackRequest;
+     type LibOrFallbackResponse = LibDomIsLoaded extends true ? {} : FallbackResponse;
+-    type LibOrFallbackResponseInit = LibDomIsLoaded extends true ? {} : import("undici-types").ResponseInit;
++    type LibOrFallbackResponseInit = LibDomIsLoaded extends true
++      ? {}
++      : Omit<import("undici-types").ResponseInit, "headers"> & {
++          headers?: Bun.HeadersInit | undefined;
++        };
+     type LibOrFallbackRequestInit = LibDomIsLoaded extends true
+       ? {}
+       : Omit<import("undici-types").RequestInit, "body" | "headers"> & {

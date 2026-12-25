@@ -36,7 +36,7 @@
     "zeromq": "^6.5.0"
   },
   "devDependencies": {
-    "@types/bun": "1.4.5",
+    "@types/bun": "1.5.0",
     "@types/node": "^26.1.1",
     "typescript": "^6.0.3",
     "tsrs": "catalog:",
