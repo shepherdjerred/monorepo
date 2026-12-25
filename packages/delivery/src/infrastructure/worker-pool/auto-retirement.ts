@@ -43,9 +43,8 @@ import { requireUnreferencedWorker } from "./proof.ts";
  * suppression: every offer and both claim fences re-prove the host. It only
  * stops automation from retrying the same refusal against the same accepted
  * routing; once a different set revision is accepted, the host is offered
- * again with fresh proof. In an environment whose releases require
- * approval, the request waits in `awaiting_approval` for a person; a newer
- * automatic release supersedes it while that approval is undecided (D3).
+ * again with fresh proof. The request never awaits approval, even in an
+ * environment whose releases require it (H1).
  */
 export const AUTO_RETIRE_ACTOR: Principal = {
   id: "delivery/auto-retire",
@@ -88,9 +87,8 @@ export type RetirementCandidates = {
 
 async function idleWorkerEnvironments(database: DeliveryContext["database"]) {
   const environments = await database.environment.findMany({
-    // An approval-gated environment is offered too: its retirement request
-    // waits for a person's approval, and a newer automatic release
-    // supersedes it while that approval is undecided (D3).
+    // An approval-gated environment is offered too: retirement is exempt
+    // from its approval policy (H1).
     where: {
       // Only an admitting environment accepts the retirement request.
       lifecycle: "active",
