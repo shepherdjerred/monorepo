@@ -3,8 +3,8 @@ import { everythingExcept } from "./layers.ts";
 
 /**
  * Helpers that run commands, clone repositories or read the Activity context.
- * Workflows name the types of the Activities they proxy, and no workflow
- * proxies one of these.
+ * No workflow proxies one, so a workflow and its tests may not even name their
+ * types.
  */
 const activityHelpers = [
   "activity-heartbeat",
@@ -39,6 +39,17 @@ export const boundaries = [
       ),
       ...activityHelpers,
     ],
+  },
+  {
+    name: "workflows-do-not-load-activities",
+    comment:
+      "The worker bundles everything a workflow loads and replays it in the sandbox, so an " +
+      "Activity-side module would run its network, disk and clock there. Use `import type` for " +
+      "`proxyActivities`, and put a schema, contract or formatter both sides load in `shared/`.",
+    from: "workflows",
+    to: ["activities"],
+    tests: "exempt",
+    typeImports: "exempt",
   },
   {
     name: "activities-do-not-depend-on-workflows",

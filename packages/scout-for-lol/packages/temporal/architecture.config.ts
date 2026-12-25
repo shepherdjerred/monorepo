@@ -4,21 +4,22 @@ import { defineArchitecture } from "@shepherdjerred/architecture";
  * The Temporal package is the contract between Workflows, Activities and their
  * clients, plus the deterministic Workflow code itself.
  *
- * What is enforced here is what dependency-cruiser can see: edges between this
- * package's own modules. The contract modules sit at the bottom of the graph:
- * they are imported by Workflows, by the backend's Activity implementations
- * and by clients, so they must never reach up into `workflows/`, the signal
- * definitions, the interceptor or the Activity type surface.
+ * From the bottom up:
+ *
+ * - contract modules: `contracts`, `notification-suppression-result`,
+ *   `pipeline-contracts` and the contracts built on them
+ * - what names the work: `activities` (types only), `identifiers`, `signals`
+ * - `workflows/`, which run in the sandbox with `workflow-ui-interceptor`
+ * - `index`, the barrel for clients
+ *
+ * Workflows, the backend's Activity implementations and clients all import the
+ * contract modules, so those never reach up. Only `workflows/`, `signals` and
+ * the interceptor use the Workflow API, so nothing a client loads may import
+ * them.
  *
  * Not expressible here: "Workflows must not import the backend". The cruise is
  * scoped to this package's own tree (`includeOnly`), so a cross-package edge is
- * invisible to it, and the package does not declare the backend as a
- * dependency. `eslint.config.ts` in the Scout root forbids the import instead.
- *
- * Each boundary is proven by one fixture in `architecture-fixtures/`, selected
- * by the `<from-layer>-` file-name prefix. `pipeline-contracts` has no boundary
- * of its own: its test exercises the contract modules built on it, and it
- * imports only `contracts` and the domain package.
+ * invisible to it. `oxlint.config.ts` in the Scout root forbids that import.
  */
 
 /**
@@ -43,6 +44,18 @@ export const layers = [
   "workflows",
 ];
 
+/** The schemas and types that cross the boundary between Workflows, Activities and clients. */
+const contractModules = [
+  "contracts",
+  "pipeline-contracts",
+  "notification-suppression-result",
+  "activity-contracts",
+  "workflow-contracts",
+  "rank-refresh-contracts",
+  "match-receipts",
+  "silent-postmatch-backfill",
+];
+
 /**
  * Everything a layer may not depend on, written as what it *may*. The package
  * barrel is a target too: it is not a layer, but importing it reaches every
@@ -54,6 +67,24 @@ function everythingExcept(...allowed: string[]): string[] {
 
 export default defineArchitecture({
   boundaries: [
+    {
+      name: "workflows-do-not-load-activities",
+      comment:
+        "Workflow code is replayed in a deterministic sandbox. It names the types of the " +
+        "Activities it proxies and must not load an Activity, whose network, disk and clock " +
+        "would run inside the replay. Use `import type`.",
+      from: "workflows",
+      to: ["activities"],
+      typeImports: "exempt",
+    },
+    {
+      name: "workflows-import-modules-by-name",
+      comment:
+        "The barrel exists for clients. A Workflow that imports it puts every contract in its " +
+        "bundle, needed or not, so import the module itself.",
+      from: "workflows",
+      to: ["index"],
+    },
     {
       name: "rank-refresh-contracts-is-contracts-only",
       comment:
@@ -116,6 +147,103 @@ export default defineArchitecture({
         "contracts",
         "pipeline-contracts",
       ),
+    },
+    {
+      name: "notification-suppression-result-is-a-leaf",
+      comment:
+        "One result schema that Activity contracts embed. It builds on the domain package only.",
+      from: "notification-suppression-result",
+      to: everythingExcept("notification-suppression-result"),
+    },
+    {
+      name: "pipeline-contracts-is-contracts-only",
+      comment:
+        "The shared vocabulary of the match pipeline. Every other pipeline contract builds on " +
+        "it, so it may depend on `contracts` only. The other modules named here are for tests.",
+      from: "pipeline-contracts",
+      to: everythingExcept(
+        "pipeline-contracts",
+        "contracts",
+        "activity-contracts",
+        "identifiers",
+        "workflow-contracts",
+      ),
+    },
+    {
+      name: "pipeline-contracts-tests-only",
+      comment:
+        "The test checks the contracts and identifiers built on this module. The module itself " +
+        "must not know them.",
+      from: "pipeline-contracts",
+      to: ["activity-contracts", "identifiers", "workflow-contracts"],
+      tests: "exempt",
+    },
+    {
+      name: "activities-only-describe-contracts",
+      comment:
+        "`activities.ts` is the type of the Activities the backend implements. A signature uses " +
+        "contract types and nothing else.",
+      from: "activities",
+      to: everythingExcept("activities", ...contractModules),
+    },
+    {
+      name: "identifiers-are-shared-with-clients",
+      comment:
+        "Workflow names, IDs and task queues. Clients load them outside the sandbox, so they " +
+        "must not reach Workflow code, signals or the interceptor.",
+      from: "identifiers",
+      to: everythingExcept(
+        "identifiers",
+        "activities",
+        "contracts",
+        "pipeline-contracts",
+      ),
+    },
+    {
+      name: "identifiers-do-not-load-activities",
+      comment:
+        "The queue map is keyed by Activity name, which is a type. Workflows load this module, " +
+        "so loading an Activity here would put it in their bundle.",
+      from: "identifiers",
+      to: ["activities"],
+      typeImports: "exempt",
+    },
+    {
+      name: "signals-only-carry-contracts",
+      comment:
+        "A signal has a name and a payload that clients and Workflows agree on. It must not " +
+        "depend on the Workflow that handles it.",
+      from: "signals",
+      to: everythingExcept(
+        "signals",
+        "contracts",
+        "pipeline-contracts",
+        "workflow-contracts",
+      ),
+    },
+    {
+      name: "execution-metadata-is-a-leaf",
+      comment:
+        "The metadata schema is the same for every execution, so it knows no Scout contract or " +
+        "Workflow.",
+      from: "execution-metadata",
+      to: everythingExcept("execution-metadata"),
+    },
+    {
+      name: "workflow-ui-interceptor-knows-no-workflow",
+      comment:
+        "The interceptor runs around every Workflow and labels its steps with the metadata " +
+        "schema. It must not depend on one Workflow or its contracts.",
+      from: "workflow-ui-interceptor",
+      to: everythingExcept("workflow-ui-interceptor", "execution-metadata"),
+    },
+    {
+      name: "index-is-loadable-by-clients",
+      comment:
+        "Clients import the barrel outside the sandbox. `workflows/`, `signals` and the " +
+        "interceptor use the Workflow API, and have their own package exports.",
+      from: "index",
+      to: everythingExcept("index", "identifiers", ...contractModules),
     },
   ],
 });

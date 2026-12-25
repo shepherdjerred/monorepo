@@ -13,7 +13,7 @@ import { TASK_QUEUES } from "#shared/task-queues.ts";
 import {
   SCOUT_TIP_MODEL,
   type ScoutTipPolicy,
-} from "#activities/scout/tip-refresh-contract.ts";
+} from "#shared/scout/tip-refresh-contract.ts";
 import type { ScheduleDefinition } from "./schedule-types.ts";
 
 const CATCHUP_TIGHT = "5 minutes";

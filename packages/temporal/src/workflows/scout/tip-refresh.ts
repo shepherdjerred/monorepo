@@ -11,7 +11,7 @@ import {
   type ScoutTipPolicy,
   type ScoutTipRefreshResult,
   type ScoutTipPatch,
-} from "#activities/scout/tip-refresh-contract.ts";
+} from "#shared/scout/tip-refresh-contract.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 
 const { readScoutTipsPublishedDataDragonVersion, scoutTipPatchNotesAvailable } =

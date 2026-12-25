@@ -25,6 +25,7 @@ import {
   interpretAlertOccurrences,
   interpretPrometheusAlerts,
 } from "./audit/alerts.ts";
+import type { HomelabAuditCollection } from "#shared/reports/homelab-audit-report.ts";
 
 export const PrometheusResultSchema = z.object({
   status: z.literal("success"),
@@ -61,15 +62,6 @@ const ArgoApplicationsSchema = z.array(
   }),
 );
 type Finding = ReportEnvelopeV1["findings"][number];
-
-export type HomelabAuditCollection = {
-  startedAt: string;
-  completedAt: string;
-  checks: ReportCheckV1[];
-  evidence: ReportEvidenceReceiptV1[];
-  findings: Finding[];
-  limitations: string[];
-};
 
 type CollectorResult = {
   check: ReportCheckV1;

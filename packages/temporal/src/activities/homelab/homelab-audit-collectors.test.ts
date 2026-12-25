@@ -9,7 +9,7 @@ import {
 import { collectTemporalNamespaceWithDeps } from "./audit/temporal-health.ts";
 import { temporalHealthQueries } from "./audit/temporal-queries.ts";
 import { interpretKubernetesWorkloads } from "./homelab-audit-kubernetes.ts";
-import { buildHomelabAuditReport } from "#activities/homelab/homelab-audit-report.ts";
+import { buildHomelabAuditReport } from "#shared/reports/homelab-audit-report.ts";
 import {
   TEMPORAL_SCHEDULED_BY_ID,
   type ScheduleHealthReader,

@@ -2,9 +2,31 @@
 // Bugsink/observability imports, so the workflow bundle can import it directly
 // (same pattern as main-vuln-scan-report.ts).
 import type { ReportRemediationV1 } from "@shepherdjerred/ops-model/reports/report-envelope.ts";
-import type { DeadLink, LinkRotScanResult } from "./link-rot-scan.ts";
-import type { ActivityReportInput } from "#activities/reports/report-delivery.ts";
-import { buildScannerRemediationArtifacts } from "#activities/remediation/scanner-remediation-report.ts";
+import type { ActivityReportInput } from "#shared/reports/report.ts";
+import { buildScannerRemediationArtifacts } from "#shared/reports/scanner-remediation-report.ts";
+
+export type DeadLink = {
+  url: string;
+  source: string;
+  status: string;
+  statusCode?: number;
+  line?: number;
+};
+
+export type LinkRotScanResult = {
+  observedAt: string;
+  repoSha: string;
+  command: string;
+  exitCode: number;
+  totalLinks: number;
+  successfulLinks: number;
+  excludedLinks: number;
+  ignoredRootRelativeLinks: number;
+  deadLinks: DeadLink[];
+  timedOutLinks: DeadLink[];
+  /** Bounded evidence excerpt (dead link per source). */
+  excerpt: string;
+};
 
 export const LINK_ROT_REPORT_TYPE = "link-rot-scan";
 export const LINK_ROT_SCHEDULE_ID = "link-rot-scan-weekly";
@@ -287,10 +309,10 @@ export function buildLinkRotReport(
 
 export function buildLinkRotFailureReport(
   startedAt: string,
+  observedAt: string,
   error: unknown,
 ): ActivityReportInput {
   const message = error instanceof Error ? error.message : String(error);
-  const observedAt = new Date().toISOString();
   return {
     reportType: LINK_ROT_REPORT_TYPE,
     title: LINK_ROT_TITLE,

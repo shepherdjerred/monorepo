@@ -2,9 +2,29 @@
 // Bugsink/observability imports, so the workflow bundle can import it directly
 // (same pattern as homelab-audit-report.ts).
 import type { ReportRemediationV1 } from "@shepherdjerred/ops-model/reports/report-envelope.ts";
-import type { MainVulnScanResult } from "./main-vuln-scan.ts";
-import type { ActivityReportInput } from "#activities/reports/report-delivery.ts";
-import { buildScannerRemediationArtifacts } from "#activities/remediation/scanner-remediation-report.ts";
+import type { ActivityReportInput } from "#shared/reports/report.ts";
+import { buildScannerRemediationArtifacts } from "#shared/reports/scanner-remediation-report.ts";
+
+export type MainVulnScanVulnerability = {
+  vulnerabilityId: string;
+  pkgName: string;
+  installedVersion: string;
+  fixedVersion?: string;
+  severity: "HIGH" | "CRITICAL";
+  target: string;
+  title?: string;
+  primaryUrl?: string;
+};
+
+export type MainVulnScanResult = {
+  observedAt: string;
+  repoSha: string;
+  command: string;
+  exitCode: number;
+  vulnerabilities: MainVulnScanVulnerability[];
+  /** Bounded evidence excerpt (vulnerability ids per target). */
+  excerpt: string;
+};
 
 export const MAIN_VULN_SCAN_REPORT_TYPE = "main-vuln-scan";
 export const MAIN_VULN_SCAN_SCHEDULE_ID = "main-vuln-scan-weekly";
@@ -91,6 +111,20 @@ function buildVulnRemediationCheckAndEvidence(
   });
 }
 
+function vulnerabilityActions(
+  clean: boolean,
+  remediation: ReportRemediationV1 | undefined,
+): string[] {
+  if (clean) return [];
+  return remediation?.prUrl === undefined
+    ? [
+        "Upgrade available fixes and assess advisories without published fixes; retain upstream follow-up for unresolved findings.",
+      ]
+    : [
+        `Review and merge vulnerability remediation PR ${remediation.prUrl}; assess any remaining advisories without published fixes.`,
+      ];
+}
+
 export function buildMainVulnScanReport(
   startedAt: string,
   result: MainVulnScanResult,
@@ -171,15 +205,7 @@ export function buildMainVulnScanReport(
         ? [remediation.summary]
         : []),
     ],
-    actions: clean
-      ? []
-      : remediation?.prUrl === undefined
-        ? [
-            "Upgrade available fixes and assess advisories without published fixes; retain upstream follow-up for unresolved findings.",
-          ]
-        : [
-            `Review and merge vulnerability remediation PR ${remediation.prUrl}; assess any remaining advisories without published fixes.`,
-          ],
+    actions: vulnerabilityActions(clean, remediation),
     ...(remediation === undefined ? {} : { remediation }),
     provenance: {
       source: "https://github.com/shepherdjerred/monorepo",
@@ -190,10 +216,10 @@ export function buildMainVulnScanReport(
 
 export function buildMainVulnScanFailureReport(
   startedAt: string,
+  observedAt: string,
   error: unknown,
 ): ActivityReportInput {
   const message = error instanceof Error ? error.message : String(error);
-  const observedAt = new Date().toISOString();
   return {
     reportType: MAIN_VULN_SCAN_REPORT_TYPE,
     title: MAIN_VULN_SCAN_TITLE,

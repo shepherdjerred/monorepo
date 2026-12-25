@@ -3,10 +3,7 @@ import {
   REPORT_DELIVERY_ACTIVITY_START_TO_CLOSE_MS,
 } from "#shared/reports/report-delivery-policy.ts";
 import { patched, proxyActivities } from "@temporalio/workflow";
-import type {
-  LinkRotScanActivities,
-  LinkRotScanResult,
-} from "#activities/maintenance/link-rot/link-rot-scan.ts";
+import type { LinkRotScanActivities } from "#activities/maintenance/link-rot/link-rot-scan.ts";
 import type {
   LinkRotRemediationActivities,
   LinkRotRemediationResult,
@@ -18,7 +15,8 @@ import {
   buildLinkRotFailureReport,
   buildLinkRotReport,
   countCriticalReportFindings,
-} from "#activities/maintenance/link-rot/link-rot-scan-report.ts";
+  type LinkRotScanResult,
+} from "#shared/reports/link-rot-scan-report.ts";
 
 const RETRY = {
   maximumAttempts: 3,
@@ -90,7 +88,7 @@ export async function runLinkRotScanWorkflow(): Promise<void> {
     result = await scanMainForLinkRot();
   } catch (error) {
     await deliveryActivities.deliverActivityReport(
-      buildLinkRotFailureReport(startedAt, error),
+      buildLinkRotFailureReport(startedAt, new Date().toISOString(), error),
     );
     throw error;
   }

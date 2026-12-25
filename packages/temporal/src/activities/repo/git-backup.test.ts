@@ -28,7 +28,7 @@ import { discoverGitHubRepositories } from "./git-backup-github.ts";
 import {
   buildGitBackupReport,
   GIT_BACKUP_CONFIG,
-} from "./git-backup-report.ts";
+} from "#shared/reports/git-backup-report.ts";
 import {
   assertNoDeleteObjectsErrors,
   createS3GitBackupStore,

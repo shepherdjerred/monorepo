@@ -18,11 +18,11 @@ import {
   type GitCommandRunner,
 } from "#activities/scout/scout-season-refresh-git.ts";
 import type { ReportRemediationV1 } from "@shepherdjerred/ops-model/reports/report-envelope.ts";
-import type { MainVulnScanResult } from "./main-vuln-scan.ts";
 import {
   groupVulnerabilities,
   type GroupedVulnerability,
-} from "./main-vuln-scan-report.ts";
+  type MainVulnScanResult,
+} from "#shared/reports/main-vuln-scan-report.ts";
 import {
   assertBunLockVersions,
   assertManifestVersions,

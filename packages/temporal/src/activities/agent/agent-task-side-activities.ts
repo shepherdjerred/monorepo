@@ -30,7 +30,6 @@ import {
 import {
   createActivityReportEnvelope,
   ReportDeliveryResultSchema,
-  type ActivityReportInput,
   type ReportDeliveryResult,
 } from "#activities/reports/report-delivery.ts";
 import type { RunAgentTaskResult } from "#shared/agent/agent-task-result-types.ts";
@@ -38,6 +37,7 @@ import type { PrepareAgentTaskWorkdirResult } from "./agent-task-workdir.ts";
 import {
   ReportEnvelopeV1Schema,
   type ReportEnvelopeV1,
+  type ActivityReportInput,
 } from "#shared/reports/report.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 

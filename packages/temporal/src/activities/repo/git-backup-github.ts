@@ -5,7 +5,7 @@ import {
   isExcludedRepository,
   type DiscoveredGitRepository,
   type GitBackupConfig,
-} from "./git-backup-report.ts";
+} from "#shared/reports/git-backup-report.ts";
 import { redactGitSecrets, type GitSubprocessHooks } from "./git-backup-git.ts";
 
 const GITHUB_API_BASE = "https://api.github.com";

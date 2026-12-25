@@ -16,7 +16,7 @@ import {
 import type {
   DiscoveredGitRepository,
   GitBackupConfig,
-} from "./git-backup-report.ts";
+} from "#shared/reports/git-backup-report.ts";
 import {
   selectSnapshotKeysToPrune,
   snapshotObjectKeys,

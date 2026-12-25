@@ -1,16 +1,13 @@
 import { describe, expect, test } from "vitest";
 import { reportSubject } from "#shared/reports/report-presentation.ts";
 import { ReportEnvelopeV1Schema } from "#shared/reports/report.ts";
-import {
-  buildScanExcerpt,
-  parseTrivyReport,
-  type MainVulnScanResult,
-} from "./main-vuln-scan.ts";
+import { buildScanExcerpt, parseTrivyReport } from "./main-vuln-scan.ts";
 import {
   buildMainVulnScanFailureReport,
   buildMainVulnScanReport,
   countCriticalVulnerabilities,
-} from "./main-vuln-scan-report.ts";
+  type MainVulnScanResult,
+} from "#shared/reports/main-vuln-scan-report.ts";
 
 // Mirrors the real `trivy fs --format json --severity HIGH,CRITICAL` shape:
 // Results keyed by Target, Vulnerabilities omitted entirely on clean targets.
@@ -306,6 +303,7 @@ describe("buildMainVulnScanFailureReport", () => {
   test("a failed scan reports failed execution with the error excerpt", () => {
     const report = buildMainVulnScanFailureReport(
       "2026-08-23T11:55:00.000Z",
+      "2026-08-23T12:00:00.000Z",
       new Error("trivy exited 1: DB is corrupted"),
     );
     expect(report.execution).toBe("failed");

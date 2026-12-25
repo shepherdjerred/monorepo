@@ -8,7 +8,7 @@ import {
   notificationCanaryReport,
   NotificationCanaryInputSchema,
   type NotificationCanaryInput,
-} from "#activities/reports/notification-canary-report.ts";
+} from "#shared/reports/notification-canary-report.ts";
 import {
   REPORT_DELIVERY_ACTIVITY_RETRY,
   REPORT_DELIVERY_ACTIVITY_START_TO_CLOSE_MS,

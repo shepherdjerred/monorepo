@@ -13,11 +13,10 @@ import { owners } from "./architecture/owners.ts";
  * import it. Tests are exempt from most owners, so a workflow test may use a
  * client that a workflow may not.
  *
- * One invariant is only partly expressed. Workflow code must not load an
- * Activity implementation into the replay sandbox, but it must import the types
- * it gives to `proxyActivities`. dependency-cruiser cannot label type-only
- * edges in this repository (see `@shepherdjerred/architecture`'s README), so a
- * rule against all of `activities/` would forbid the documented Temporal idiom.
- * The workflow boundary names the Activity helpers no workflow proxies instead.
+ * Workflow code must not load an Activity implementation into the replay
+ * sandbox, but it must import the types it gives to `proxyActivities`.
+ * `workflows-do-not-load-activities` allows `import type` and refuses the rest.
+ * What both sides load, such as a report formatter or a contract, sits in
+ * `shared/`.
  */
 export default defineArchitecture({ boundaries, owners });

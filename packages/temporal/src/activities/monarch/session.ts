@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { z } from "zod/v4";
-import { MONARCH_AUTH_EXPIRED_ERROR_TYPE } from "./monarch-export-report.ts";
+import { MONARCH_AUTH_EXPIRED_ERROR_TYPE } from "#shared/reports/monarch-export-report.ts";
 
 export class MonarchAuthExpiredError extends Error {
   constructor(message: string, options?: ErrorOptions) {

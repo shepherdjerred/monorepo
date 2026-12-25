@@ -1,4 +1,4 @@
-import type { HomelabAuditCollection } from "./homelab-audit-collectors.ts";
+import type { HomelabAuditCollection } from "#shared/reports/homelab-audit-report.ts";
 import { generateBoundedSynthesis } from "#activities/agent/synthesis-runtime.ts";
 
 export async function synthesizeHomelabAuditEvidence(

@@ -4,7 +4,7 @@ import {
   buildGitBackupFailureReport,
   buildGitBackupReport,
   type GitBackupResult,
-} from "#activities/repo/git-backup-report.ts";
+} from "#shared/reports/git-backup-report.ts";
 import type { ReportDeliveryActivities } from "#activities/reports/report-delivery.ts";
 import {
   REPORT_DELIVERY_ACTIVITY_RETRY,
@@ -41,7 +41,9 @@ export async function runGitBackupWorkflow(
     result = await runGitBackup();
   } catch (error: unknown) {
     rethrowReportDeliveryFailure(error);
-    await deliverActivityReport(buildGitBackupFailureReport(startedAt, error));
+    await deliverActivityReport(
+      buildGitBackupFailureReport(startedAt, new Date().toISOString(), error),
+    );
     throw error;
   }
 

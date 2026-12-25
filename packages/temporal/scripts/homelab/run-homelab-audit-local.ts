@@ -6,7 +6,7 @@
  * otherwise delivery still goes through the shared report sender.
  */
 import { collectHomelabAuditEvidence } from "#activities/homelab/homelab-audit-collectors.ts";
-import { buildHomelabAuditReport } from "#activities/homelab/homelab-audit-report.ts";
+import { buildHomelabAuditReport } from "#shared/reports/homelab-audit-report.ts";
 import { synthesizeHomelabAuditEvidence } from "#activities/homelab/homelab-audit-synthesis.ts";
 import { deliverReport } from "#activities/reports/report-delivery.ts";
 import { reportSubject } from "#shared/reports/report-presentation.ts";

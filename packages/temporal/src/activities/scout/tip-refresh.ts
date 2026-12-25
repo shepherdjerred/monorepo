@@ -21,7 +21,7 @@ import {
   newerDataDragonVersion,
   type ScoutTipPatch,
   type ScoutTipRefreshResult,
-} from "./tip-refresh-contract.ts";
+} from "#shared/scout/tip-refresh-contract.ts";
 
 const DATA_ROOT = "packages/scout-for-lol/packages/data";
 const TIP_DIRECTORY = DATA_ROOT + "/src/tips/generated";

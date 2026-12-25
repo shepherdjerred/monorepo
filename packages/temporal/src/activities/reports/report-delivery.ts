@@ -33,6 +33,7 @@ import {
 import {
   ReportEnvelopeV1Schema,
   type ReportEnvelopeV1,
+  type ActivityReportInput,
 } from "#shared/reports/report.ts";
 import { temporalUiExecutionUrl } from "#shared/alerts/workflow-failure-alert.ts";
 import { parseTemporalNamespace } from "#shared/infra/temporal-namespace.ts";
@@ -104,13 +105,6 @@ export type ReportDeliveryDependencies = {
   receiptPrefix?: string;
   statePrefix?: string;
   pushToHub?: PushReportRunToHubFn;
-};
-
-export type ActivityReportInput = Omit<
-  ReportEnvelopeV1,
-  "schemaVersion" | "reportRunId" | "completedAt" | "provenance"
-> & {
-  provenance?: Omit<ReportEnvelopeV1["provenance"], "workflowId" | "runId">;
 };
 
 function safeKeyPart(value: string): string {

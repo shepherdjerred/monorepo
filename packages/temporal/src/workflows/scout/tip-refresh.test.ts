@@ -5,7 +5,7 @@ import {
   DataDragonTipVersion,
   SCOUT_TIP_MODEL,
   type ScoutTipRefreshResult,
-} from "#activities/scout/tip-refresh-contract.ts";
+} from "#shared/scout/tip-refresh-contract.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 import { runScoutTipRefresh } from "./tip-refresh.ts";

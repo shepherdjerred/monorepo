@@ -1,5 +1,5 @@
 import { z } from "zod/v4";
-import type { GroupedVulnerability } from "#activities/maintenance/main-vuln-scan-report.ts";
+import type { GroupedVulnerability } from "#shared/reports/main-vuln-scan-report.ts";
 import {
   compareSemver,
   parseSemver,

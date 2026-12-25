@@ -7,15 +7,13 @@ import {
   deliverDailyNotification,
   usesDailyNotificationPolicy,
 } from "#activities/reports/report-notification-policy.ts";
-import {
-  activityReportRunId,
-  type ActivityReportInput,
-} from "#activities/reports/report-delivery.ts";
+import { activityReportRunId } from "#activities/reports/report-delivery.ts";
 import type { ScoutQueueWindowsResult } from "#activities/scout/scout-queue-windows.ts";
-import type { HomelabAuditCollection } from "#activities/homelab/homelab-audit-collectors.ts";
+import type { HomelabAuditCollection } from "#shared/reports/homelab-audit-report.ts";
 import {
   ReportEnvelopeV1Schema,
   type ReportEnvelopeV1,
+  type ActivityReportInput,
 } from "#shared/reports/report.ts";
 import {
   REPORT_DELIVERY_ACTIVITY_RETRY,

@@ -2,11 +2,9 @@ import { rethrowReportDeliveryFailure } from "#workflows/scout/report-delivery.t
 import { deprecatePatch, proxyActivities } from "@temporalio/workflow";
 import type { HomelabAuditActivities } from "#activities/homelab/homelab-audit.ts";
 import type { HomelabAuditCollectorActivities } from "#activities/homelab/homelab-audit-collectors.ts";
-import { buildHomelabAuditReport } from "#activities/homelab/homelab-audit-report.ts";
-import type {
-  ActivityReportInput,
-  ReportDeliveryActivities,
-} from "#activities/reports/report-delivery.ts";
+import { buildHomelabAuditReport } from "#shared/reports/homelab-audit-report.ts";
+import type { ReportDeliveryActivities } from "#activities/reports/report-delivery.ts";
+import type { ActivityReportInput } from "#shared/reports/report.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 import { reportActivityTaskQueue } from "#workflows/scout/report-activity-queue.ts";
 import { setWorkflowPhase } from "@scout-for-lol/temporal/workflow-ui-interceptor";

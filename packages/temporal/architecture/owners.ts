@@ -56,14 +56,13 @@ export const owners = [
     name: "activities-run-in-the-worker",
     comment:
       "The worker registers Activities and workflows name their types. Anything else that needs " +
-      "one starts a workflow. Two files predate the rule: a schedule reads the tip refresh " +
-      "contract, and startup restores the Discord archive metrics.",
+      "one starts a workflow. One file predates the rule: startup restores the Discord archive " +
+      "metrics.",
     module: "activities",
     allowedFrom: [
       "worker",
       "worker-config",
       "workflows",
-      "schedules/scout-schedule-definitions",
       "observability/restore-startup-metrics",
     ],
     tests: "exempt",
