@@ -83,19 +83,18 @@
       },
       "budgets": {
         "daily": {
-          "softUsd": 5,
-          "hardUsd": 12
+          "softUsd": 8,
+          "hardUsd": 15
         },
         "monthly": {
-          "softUsd": 25,
-          "hardUsd": 50
+          "softUsd": 130,
+          "hardUsd": 175
         }
       },
       "onePassword": {
         "item": "temporal-renovate-enrichment-llm-gateway",
         "field": "LLM_GATEWAY_API_KEY"
-      },
-      "cutoverBlocker": "Its budget needs Jerred's decision. About $110 a month was measured in December 2026. Proposal: $8/$15 daily and $75/$110 monthly"
+      }
     },
     {
       "name": "temporal-renovate-proposal",
@@ -233,15 +232,14 @@
           "hardUsd": 3
         },
         "monthly": {
-          "softUsd": 5,
-          "hardUsd": 12
+          "softUsd": 15,
+          "hardUsd": 25
         }
       },
       "onePassword": {
         "item": "temporal-scout-queue-windows-llm-gateway",
         "field": "LLM_GATEWAY_API_KEY"
-      },
-      "cutoverBlocker": "Its budget needs Jerred's decision. About $11 a month was measured in December 2026. Proposal: $15/$25 monthly"
+      }
     },
     {
       "name": "temporal-scout-season-refresh",
@@ -328,8 +326,7 @@
       "onePassword": {
         "item": "temporal-scout-data-dragon-llm-gateway",
         "field": "LLM_GATEWAY_API_KEY"
-      },
-      "cutoverBlocker": "Its budget is a guess, copied from temporal-scout-tips-batch, and needs Jerred's approval"
+      }
     },
     {
       "name": "temporal-homelab-audit",
