@@ -1,7 +1,7 @@
 /**
- * Fails when a Turbo task hashes a file of a workspace it does not depend on
- * and CI's affected selection would not run it for a change to that file. See
- * `undeclared-readers.ts` for the rule.
+ * Fails when a Turbo task hashes a file of a workspace it does not depend on,
+ * or one outside every workspace, and CI's affected selection would not run it
+ * for a change to that file. See `undeclared-readers.ts` for the rule.
  *
  * `bun run verify` runs this after every successful Turbo run. It always
  * inspects every task, from its own `turbo run --dry=json`: a change to the
@@ -50,7 +50,7 @@ if (import.meta.main) {
   for (const error of errors) console.error(error);
   if (errors.length > 0) {
     console.error(
-      `\ncheck-undeclared-readers: FAIL (${String(errors.length)}). To fix a read, do one of: stop hashing the file (move the rule to a root check, which every run includes); declare the workspace as a dependency; or list the reader in UNDECLARED_READERS in scripts/ci/undeclared-readers.ts.`,
+      `\ncheck-undeclared-readers: FAIL (${String(errors.length)}). To fix a read, do one of: stop hashing the file (move the rule to a root check, which every run includes); declare the workspace that owns it as a dependency (a file outside every workspace has none); or list the reader in UNDECLARED_READERS in scripts/ci/undeclared-readers.ts.`,
     );
     process.exit(1);
   }

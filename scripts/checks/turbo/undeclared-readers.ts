@@ -3,8 +3,9 @@
  *
  * CI runs the tasks of changed workspaces and of everything that depends on
  * them (`--filter=...[base]`). A task that hashes a file of a workspace it does
- * not depend on is therefore not selected when only that file changes: the pull
- * request passes and the failure appears on a later run.
+ * not depend on, or a file outside every workspace, is therefore not selected
+ * when only that file changes: the pull request passes and the failure appears
+ * on a later run.
  *
  * This module reports every declared input that has such a file, unless
  * verify's own filters select the reader. Selection works on workspaces, so a
@@ -15,7 +16,7 @@
 
 import { z } from "zod";
 
-import { ownerOf, type Workspace } from "./workspaces.ts";
+import { ownerOf, ROOT_PACKAGE, type Workspace } from "./workspaces.ts";
 
 export const KNOWN_READS_FILE =
   "scripts/checks/turbo/known-undeclared-reads.json";
@@ -40,7 +41,7 @@ export type SelectionModel = {
   readonly tasks: readonly TaskInputs[];
   /** Every workspace each workspace depends on, transitively. */
   readonly dependencies: ReadonlyMap<string, ReadonlySet<string>>;
-  /** Files whose change selects every workspace (`globalDependencies`). */
+  /** Files whose change makes Turbo select every workspace. */
   readonly isGlobal: (file: string) => boolean;
   /** Whether verify's own filters select `reader` when only `file` changes. */
   readonly selects: (reader: string, file: string) => boolean;
@@ -95,10 +96,10 @@ function missedFiles(
     .map((file) => ({ file, owner: ownerOf(model.workspaces, file) }))
     .filter(
       ({ file, owner }) =>
-        // A root file has no owning workspace, so it is outside this rule.
-        owner !== "//" &&
         owner !== task.package &&
-        !reaches.has(owner) &&
+        // Turbo lists the root package as a dependency of every workspace, yet
+        // a change to a root file selects none of them.
+        (owner === ROOT_PACKAGE || !reaches.has(owner)) &&
         !model.isGlobal(file) &&
         !model.selects(task.package, file),
     );
@@ -131,7 +132,8 @@ export function findUndeclaredReads(model: SelectionModel): UndeclaredRead[] {
   for (const task of model.tasks) {
     // Root tasks run in every affected run (`--filter=//`); a transit task
     // runs nothing.
-    if (task.package === "//" || task.command === TRANSIT_COMMAND) continue;
+    if (task.package === ROOT_PACKAGE || task.command === TRANSIT_COMMAND)
+      continue;
     const missed = missedFiles(model, task);
     if (missed.length === 0) continue;
     const globs = task.declared.map((input) => ({
@@ -167,8 +169,13 @@ export function findUndeclaredReads(model: SelectionModel): UndeclaredRead[] {
 }
 
 function describeRead(read: UndeclaredRead): string {
-  const others = read.owners.length - 1;
-  return `${read.reader} (${read.tasks.join(", ")}) hashes ${read.input}, owned by ${read.owners[0] ?? ""}${others > 0 ? ` and ${String(others)} more workspaces` : ""}, which it does not depend on: a change to only ${read.example} does not run it`;
+  const owners = read.owners.filter((owner) => owner !== ROOT_PACKAGE);
+  const others = owners.length - 1;
+  const owned =
+    owners[0] === undefined
+      ? "which is outside every workspace"
+      : `owned by ${owners[0]}${others > 0 ? ` and ${String(others)} more workspaces` : ""}, which it does not depend on`;
+  return `${read.reader} (${read.tasks.join(", ")}) hashes ${read.input}, ${owned}: a change to only ${read.example} does not run it`;
 }
 
 /**

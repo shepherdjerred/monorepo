@@ -56,15 +56,18 @@ summary, so it costs no second pass over the repository.
 A correct hash is not enough when CI never looks at it. An affected run selects
 the changed workspaces and everything that depends on them, so a task that
 hashes a file of a workspace it does not depend on is not selected when only
-that file changes. The pull request passes, and the failure appears on a later
-run. `bun run check-undeclared-readers`, which `bun run verify` also runs, fails
-on such an input. There are three ways to fix it:
+that file changes. Neither is a task that hashes a file outside every workspace,
+such as the root `vitest.config.ts`: Turbo gives that file to the root package,
+and only `turbo.json` and the `globalDependencies` select everything. The pull
+request passes, and the failure appears on a later run.
+`bun run check-undeclared-readers`, which `bun run verify` also runs, fails on
+such an input. There are three ways to fix it:
 
 - **Stop hashing the file.** Move the rule to a root check, such as
   `compliance-check`: every affected run includes the root tasks.
 - **Declare the dependency.** Any `workspace:*` entry counts, `devDependencies`
   included, and so does an indirect one. This fits when the reader really uses
-  the other package.
+  the other package. A file outside every workspace has no such package.
 - **List the reader** in `UNDECLARED_READERS`
   (`scripts/ci/undeclared-readers.ts`) when a dependency would create a cycle or
   build too much. A matching change then selects the reader too, so keep the
@@ -74,8 +77,6 @@ The reads that existed when the check was added are in
 `scripts/checks/turbo/known-undeclared-reads.json`, by reader and by input as
 `turbo.json` declares it, each with a reason. That list only shrinks: an entry
 that no longer applies fails, and so does one the change base did not have.
-Files outside every workspace, such as the root `vitest.config.ts`, have no
-owner, and the check does not cover them.
 
 Local and CI verification deliberately have different scopes:
 

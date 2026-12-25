@@ -10,7 +10,11 @@ import {
   ROOT_SCRIPTS_EXTERNAL_INPUTS,
   unhashedReadsCommand,
 } from "../verify.ts";
-import { loadPackageGraph, selects } from "../checks/turbo/selection.ts";
+import {
+  loadPackageGraph,
+  selects,
+  selectsEveryWorkspace,
+} from "../checks/turbo/selection.ts";
 import { UNDECLARED_READERS } from "./undeclared-readers.ts";
 import { verifyContinueFlag } from "../verify-tasks.ts";
 
@@ -365,8 +369,27 @@ describe("what check-undeclared-readers takes from Turbo and verify", () => {
     ["@shepherdjerred/root-scripts", "packages/temporal/Dockerfile", true],
     ["@shepherdjerred/root-scripts", "packages/media/turbo.json", true],
     ["@shepherdjerred/toolkit", "packages/media/turbo.json", false],
+    ["@shepherdjerred/toolkit", "vitest.config.ts", true],
+    ["homelab", ".golangci.yml", true],
+    ["@shepherdjerred/toolkit", ".golangci.yml", false],
+    ["@shepherdjerred/root-scripts", "packages/errors-rust/src/lib.rs", true],
   ])("selects %s for only %s: %s", (reader, file, expected) => {
     expect(selects(reader, file)).toBe(expected);
+  });
+
+  test("a root package.json or lockfile edit does not count as selecting every workspace", () => {
+    const isGlobal = selectsEveryWorkspace({
+      globalCacheInputs: { files: { "tsconfig.base.json": "hash" } },
+    });
+    expect(
+      [
+        "turbo.json",
+        "tsconfig.base.json",
+        "package.json",
+        "bun.lock",
+        "vitest.config.ts",
+      ].filter((file) => isGlobal(file)),
+    ).toEqual(["turbo.json", "tsconfig.base.json"]);
   });
 
   test("the package graph is the one Turbo's `...` filter follows, devDependencies included", async () => {

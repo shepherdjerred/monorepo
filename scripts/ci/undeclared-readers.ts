@@ -3,8 +3,8 @@ const EVERY_WORKSPACE = "*";
 
 /**
  * Workspaces whose tasks read another package's files without a workspace
- * dependency on it, so the affected package graph misses them. `input` is a
- * glob, or a directory when it ends in "/".
+ * dependency on it, or files outside every workspace, so the affected package
+ * graph misses them. `input` is a glob, or a directory when it ends in "/".
  *
  * Turbo's cache bounds the cost of an entry: of a selected reader's tasks, only
  * those that hash a changed file execute. `bun run check-undeclared-readers`
@@ -83,6 +83,65 @@ export const UNDECLARED_READERS: readonly {
       "@scout-for-lol/report",
       "@scout-for-lol/temporal",
     ],
+  },
+  // The rest are files outside every workspace. Turbo gives them to the root
+  // package, so a change to one selects no workspace.
+  {
+    // The configuration of every workspace's tests.
+    input: "vitest.config.ts",
+    readers: [EVERY_WORKSPACE],
+  },
+  {
+    input: ".golangci.yml",
+    readers: [
+      "@shepherdjerred/errors-go",
+      "@shepherdjerred/terraform-provider-apple",
+      "@shepherdjerred/terraform-provider-asuswrt",
+      "@shepherdjerred/woodpecker-config-extension",
+      "homelab",
+    ],
+  },
+  {
+    input: "clippy.toml",
+    readers: [
+      "@scout-for-lol/desktop",
+      "@shepherdjerred/charts",
+      "@shepherdjerred/ci-cache",
+      "@shepherdjerred/glitter-boys-launcher",
+      "@shepherdjerred/llm-gateway",
+      "@shepherdjerred/otel-rust",
+    ],
+  },
+  {
+    // The sites that carry the analytics snippet, and the cdk8s chart and alert
+    // dashboard that list them.
+    input: "config/analytics-sites.json",
+    readers: [
+      "@homelab/cdk8s",
+      "@shepherdjerred/alert-dashboard",
+      "@shepherdjerred/cooklang-rich-preview",
+      "@shepherdjerred/glitter-boys",
+      "@shepherdjerred/landing-pages",
+      "@shepherdjerred/ts-mc-docs",
+      "sjer.red",
+      "stocks-sjer-red",
+    ],
+  },
+  {
+    // This crate is not a workspace, so a change to it would not run the tests
+    // that scan every package's sources.
+    input: "packages/errors-rust/src/",
+    readers: ["@shepherdjerred/root-scripts"],
+  },
+  {
+    // Nor the one that reads every package's manifest.
+    input: "packages/errors-rust/package.json",
+    readers: ["@shepherdjerred/woodpecker-config-extension"],
+  },
+  {
+    // The app's bundled notices include the repository's license.
+    input: "LICENSE",
+    readers: ["tasknotes-windows"],
   },
 ];
 

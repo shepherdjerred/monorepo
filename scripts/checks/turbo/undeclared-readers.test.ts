@@ -10,6 +10,7 @@ import {
 } from "./undeclared-readers.ts";
 
 const WORKSPACES = [
+  { name: "//", directory: "" },
   { name: "reader", directory: "packages/reader" },
   { name: "owner", directory: "packages/owner" },
   { name: "parent", directory: "packages/parent" },
@@ -43,10 +44,11 @@ function model(
   return {
     workspaces: WORKSPACES,
     tasks,
+    // Turbo reports the root package as a dependency of every workspace.
     dependencies: new Map(
       WORKSPACES.map(({ name }) => [
         name,
-        new Set(options.dependencies?.[name]),
+        new Set(["//", ...(options.dependencies?.[name] ?? [])]),
       ]),
     ),
     isGlobal: (file) => file === "packages/owner/tsconfig.base.json",
@@ -115,16 +117,24 @@ describe("undeclared reads", () => {
     ).toEqual([`reader ${file}`]);
   });
 
-  test("ignores root files, global inputs, root tasks and tasks without a command", () => {
+  test("reports a file outside every workspace, although Turbo lists the root package as a dependency", () => {
+    const files = ["vitest.config.ts", "packages/unowned/src/lib.rs"];
+    const selection = model([task("reader", files, files)]);
+    expect(reads(selection)).toEqual([
+      "reader packages/unowned/src/lib.rs",
+      "reader vitest.config.ts",
+    ]);
+    expect(
+      reads({ ...selection, selects: (_, file) => file === files[0] }),
+    ).toEqual(["reader packages/unowned/src/lib.rs"]);
+  });
+
+  test("ignores global inputs, root tasks and tasks without a command", () => {
     const base = "packages/owner/tsconfig.base.json";
     expect(
       reads(
         model([
-          task(
-            "reader",
-            ["vitest.config.ts", base],
-            ["vitest.config.ts", base],
-          ),
+          task("reader", [base], [base]),
           { ...READER, taskId: "//#check", package: "//", directory: "" },
           { ...READER, command: "<NONEXISTENT>" },
         ]),
@@ -146,6 +156,24 @@ describe("the list of known reads", () => {
   test("fails a read that is not listed", () => {
     expect(undeclaredReadErrors(found, [], [])).toEqual([
       `reader (test) hashes packages/*/Cargo.toml, owned by owner, which it does not depend on: a change to only ${CARGO} does not run it`,
+    ]);
+  });
+
+  test("says that a file is outside every workspace, not that `//` owns it", () => {
+    const owned = "packages/owner/vitest.config.ts";
+    const root = findUndeclaredReads(
+      model([task("reader", ["vitest.config.ts"], ["vitest.config.ts"])]),
+    );
+    expect(undeclaredReadErrors(root, [], [])).toEqual([
+      "reader (test) hashes vitest.config.ts, which is outside every workspace: a change to only vitest.config.ts does not run it",
+    ]);
+    const both = findUndeclaredReads(
+      model([
+        task("reader", ["**/vitest.config.ts"], ["vitest.config.ts", owned]),
+      ]),
+    );
+    expect(undeclaredReadErrors(both, [], [])).toEqual([
+      expect.stringContaining("owned by owner, which it does not depend on"),
     ]);
   });
 

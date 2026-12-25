@@ -10,10 +10,10 @@ import { rootScriptsInputsChanged } from "../../verify.ts";
 import {
   dryRun,
   fromDirectory,
-  globalInputs,
   output,
   packageTasks,
   TURBO,
+  type TurboRun,
 } from "./turbo-cli.ts";
 import type { SelectionModel } from "./undeclared-readers.ts";
 
@@ -42,6 +42,22 @@ export function selects(reader: string, file: string): boolean {
     (reader === "@shepherdjerred/root-scripts" &&
       rootScriptsInputsChanged([file]))
   );
+}
+
+/**
+ * Files whose change makes Turbo's `...[base]` filter select every workspace:
+ * `globalDependencies` and `turbo.json`. The root `package.json` and `bun.lock`
+ * are not among them: Turbo selects the workspaces whose resolved dependencies
+ * changed, and none for any other edit.
+ */
+export function selectsEveryWorkspace(
+  run: Pick<TurboRun, "globalCacheInputs">,
+): (file: string) => boolean {
+  const files = new Set([
+    "turbo.json",
+    ...Object.keys(run.globalCacheInputs.files),
+  ]);
+  return (file) => files.has(file);
 }
 
 /**
@@ -92,7 +108,7 @@ export function loadSelection(): SelectionModel {
         fromDirectory(task.directory, file),
       ),
     })),
-    isGlobal: globalInputs(dry),
+    isGlobal: selectsEveryWorkspace(dry),
     selects,
   };
 }
