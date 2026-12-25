@@ -17,6 +17,9 @@ final class ErrorBoundary
     public const ENTRYPOINT_PATTERN = '/^[A-Za-z_\\\\][A-Za-z0-9_\\\\]{0,127}(?:::[A-Za-z0-9_]{1,64})?$/D';
     public const EXCEPTION_CLASS_PATTERN = '/^[A-Za-z_\\\\][A-Za-z0-9_\\\\]{0,127}$/D';
 
+    /** Reads files for other code, so a failure in it belongs to the line that asked. */
+    private const FILE_READER = 'src/addons/Storm/Forum/Service/RequiredFile.php';
+
     private static ?string $spoolPathOverride = null;
     private static ?\WeakMap $recorded = null;
 
@@ -104,7 +107,7 @@ final class ErrorBoundary
 
         foreach ($reversed as $throwable) {
             $candidate = self::normalizeAddonFilename($throwable->getFile());
-            if ($candidate !== null) {
+            if ($candidate !== null && $candidate !== self::FILE_READER) {
                 $filename = $candidate;
                 $line = max(0, (int) $throwable->getLine());
                 $origin = 'addon';
@@ -119,7 +122,7 @@ final class ErrorBoundary
                         continue;
                     }
                     $candidate = self::normalizeAddonFilename($frame['file']);
-                    if ($candidate !== null && $candidate !== 'src/addons/Storm/Forum/Service/ErrorBoundary.php') {
+                    if ($candidate !== null && $candidate !== self::FILE_READER && $candidate !== 'src/addons/Storm/Forum/Service/ErrorBoundary.php') {
                         $filename = $candidate;
                         $line = max(0, (int) ($frame['line'] ?? 0));
                         $origin = 'trace';

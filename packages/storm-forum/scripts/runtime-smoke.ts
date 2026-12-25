@@ -59,6 +59,7 @@ assert.match(
 );
 await execute(["php", "/opt/storm-forum/test/error-attribution.php"]);
 await execute(["php", "/opt/storm-forum/test/missing-records.php"]);
+await execute(["php", "/opt/storm-forum/test/unreadable-files.php"]);
 for (const [setup, expectedStatus] of [
   ["putenv('DELIVERY_FORUM_OBSERVATION_TOKEN');", 503],
   ["putenv('DELIVERY_FORUM_OBSERVATION_TOKEN=' . str_repeat('a', 40));", 401],

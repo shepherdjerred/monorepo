@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace Storm\Forum\Service;
 
+if (!class_exists(RequiredFile::class)) {
+    require_once __DIR__ . '/RequiredFile.php';
+}
+
 /**
  * What the history import reads and cannot do without: each failure names it.
  *
@@ -11,6 +15,25 @@ namespace Storm\Forum\Service;
  */
 final class HistoryRecords
 {
+    private const CORPUS = '/opt/storm-forum/config/history.json';
+
+    /**
+     * The reviewed corpus that the import and account merges both work from.
+     *
+     * @return array{version: mixed, users: mixed, attachments: mixed, threads: mixed, ...}
+     */
+    public static function corpus(): array
+    {
+        $history = RequiredFile::jsonArray(self::CORPUS);
+        if (!isset($history['version'], $history['users'], $history['attachments'], $history['threads'])) {
+            throw new \RuntimeException('Unexpected JSON in ' . self::CORPUS . ': it needs version, users, attachments and threads');
+        }
+        if (!in_array($history['version'], [2, 3], true)) {
+            throw new \RuntimeException('Unknown history corpus version in ' . self::CORPUS);
+        }
+        return $history;
+    }
+
     /**
      * A mapped record can be deleted while the import runs. Without this check the
      * import fails on null, or writes a link that points at no record.

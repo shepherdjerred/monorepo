@@ -309,7 +309,7 @@ parameters:
 		-
 			rawMessage: Cannot access offset 'attachments' on mixed.
 			identifier: offsetAccess.nonOffsetAccessible
-			count: 9
+			count: 8
 			path: addon/Storm/Forum/Cli/Command/History.php
 
 		-
@@ -469,12 +469,6 @@ parameters:
 			path: addon/Storm/Forum/Cli/Command/History.php
 
 		-
-			rawMessage: Cannot access offset 'threads' on mixed.
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 8
-			path: addon/Storm/Forum/Cli/Command/History.php
-
-		-
 			rawMessage: Cannot access offset 'title' on mixed.
 			identifier: offsetAccess.nonOffsetAccessible
 			count: 2
@@ -493,15 +487,9 @@ parameters:
 			path: addon/Storm/Forum/Cli/Command/History.php
 
 		-
-			rawMessage: Cannot access offset 'users' on mixed.
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: addon/Storm/Forum/Cli/Command/History.php
-
-		-
 			rawMessage: Cannot access offset 'version' on mixed.
 			identifier: offsetAccess.nonOffsetAccessible
-			count: 4
+			count: 3
 			path: addon/Storm/Forum/Cli/Command/History.php
 
 		-
@@ -865,33 +853,9 @@ parameters:
 			path: addon/Storm/Forum/Cli/Command/History.php
 
 		-
-			rawMessage: 'Parameter #1 $history of static method Storm\Forum\Cli\Command\History::assertMappedMetadataUnchanged() expects array, mixed given.'
-			identifier: argument.type
-			count: 2
-			path: addon/Storm/Forum/Cli/Command/History.php
-
-		-
-			rawMessage: 'Parameter #1 $history of static method Storm\Forum\Cli\Command\History::assertMappedPostsRetained() expects array, mixed given.'
-			identifier: argument.type
-			count: 2
-			path: addon/Storm/Forum/Cli/Command/History.php
-
-		-
-			rawMessage: 'Parameter #1 $history of static method Storm\Forum\Cli\Command\History::assertUniqueAttachmentOwnership() expects array, mixed given.'
-			identifier: argument.type
-			count: 1
-			path: addon/Storm/Forum/Cli/Command/History.php
-
-		-
 			rawMessage: 'Parameter #1 $identity of static method Storm\Forum\Cli\Command\History::profileHash() expects array, mixed given.'
 			identifier: argument.type
 			count: 3
-			path: addon/Storm/Forum/Cli/Command/History.php
-
-		-
-			rawMessage: 'Parameter #1 $json of function json_decode expects string, string|false given.'
-			identifier: argument.type
-			count: 1
 			path: addon/Storm/Forum/Cli/Command/History.php
 
 		-
@@ -1093,12 +1057,6 @@ parameters:
 			path: addon/Storm/Forum/Cli/Command/Policy.php
 
 		-
-			rawMessage: 'Argument of an invalid type mixed supplied for foreach, only iterables are supported.'
-			identifier: foreach.nonIterable
-			count: 1
-			path: addon/Storm/Forum/Cli/Command/Seed.php
-
-		-
 			rawMessage: Cannot access offset 'authorId' on mixed.
 			identifier: offsetAccess.nonOffsetAccessible
 			count: 1
@@ -1161,12 +1119,6 @@ parameters:
 		-
 			rawMessage: 'Only booleans are allowed in a negated boolean, mixed given.'
 			identifier: booleanNot.exprNotBoolean
-			count: 1
-			path: addon/Storm/Forum/Cli/Command/Seed.php
-
-		-
-			rawMessage: 'Parameter #1 $json of function json_decode expects string, string|false given.'
-			identifier: argument.type
 			count: 1
 			path: addon/Storm/Forum/Cli/Command/Seed.php
 
@@ -1424,12 +1376,6 @@ parameters:
 
 		-
 			rawMessage: 'Parameter #1 $host of class Storm\Forum\Mail\RequiredStartTlsTransport constructor expects string, mixed given.'
-			identifier: argument.type
-			count: 1
-			path: addon/Storm/Forum/Listener.php
-
-		-
-			rawMessage: 'Parameter #1 $id of static method Storm\Forum\Service\ThemeCatalog::theme() expects string, mixed given.'
 			identifier: argument.type
 			count: 1
 			path: addon/Storm/Forum/Listener.php
@@ -1735,12 +1681,6 @@ parameters:
 			path: addon/Storm/Forum/Pub/Controller/Theme.php
 
 		-
-			rawMessage: Cannot access offset string on mixed.
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: addon/Storm/Forum/Pub/Controller/Theme.php
-
-		-
 			rawMessage: 'File is missing a "declare(strict_types=1)" declaration.'
 			identifier: ergebnis.declareStrictTypes
 			count: 1
@@ -1849,18 +1789,6 @@ parameters:
 			path: addon/Storm/Forum/Pub/Controller/Theme.php
 
 		-
-			rawMessage: 'Parameter #1 $id of static method Storm\Forum\Service\ThemeCatalog::theme() expects string, mixed given.'
-			identifier: argument.type
-			count: 2
-			path: addon/Storm/Forum/Pub/Controller/Theme.php
-
-		-
-			rawMessage: 'Parameter #1 $json of function json_decode expects string, string|false given.'
-			identifier: argument.type
-			count: 1
-			path: addon/Storm/Forum/Pub/Controller/Theme.php
-
-		-
 			rawMessage: 'Parameter #1 $string of function substr expects string, (string|false) given.'
 			identifier: argument.type
 			count: 1
@@ -1935,18 +1863,6 @@ parameters:
 		-
 			rawMessage: 'File is missing a "declare(strict_types=1)" declaration.'
 			identifier: ergebnis.declareStrictTypes
-			count: 1
-			path: addon/Storm/Forum/Pub/View/Image.php
-
-		-
-			rawMessage: 'Offset ''path'' might not exist on array<string, mixed>.'
-			identifier: offsetAccess.notFound
-			count: 1
-			path: addon/Storm/Forum/Pub/View/Image.php
-
-		-
-			rawMessage: 'Parameter #1 $filename of function file_get_contents expects string, mixed given.'
-			identifier: argument.type
 			count: 1
 			path: addon/Storm/Forum/Pub/View/Image.php
 
@@ -2203,19 +2119,7 @@ parameters:
 			path: addon/Storm/Forum/Service/Configuration.php
 
 		-
-			rawMessage: Cannot access offset 'schemaVersion' on mixed.
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: addon/Storm/Forum/Service/Configuration.php
-
-		-
 			rawMessage: Cannot access offset 'score' on mixed.
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: addon/Storm/Forum/Service/Configuration.php
-
-		-
-			rawMessage: Cannot access offset 'tabs' on mixed.
 			identifier: offsetAccess.nonOffsetAccessible
 			count: 1
 			path: addon/Storm/Forum/Service/Configuration.php
@@ -2468,12 +2372,6 @@ parameters:
 
 		-
 			rawMessage: 'Parameter #1 $haystack of function str_starts_with expects string, mixed given.'
-			identifier: argument.type
-			count: 1
-			path: addon/Storm/Forum/Service/Configuration.php
-
-		-
-			rawMessage: 'Parameter #1 $json of function json_decode expects string, string|false given.'
 			identifier: argument.type
 			count: 1
 			path: addon/Storm/Forum/Service/Configuration.php
@@ -2770,12 +2668,6 @@ parameters:
 			rawMessage: 'Only booleans are allowed in an if condition, array<int<0, max>, (int|string)> given.'
 			identifier: if.condNotBoolean
 			count: 1
-			path: addon/Storm/Forum/Service/MinecraftStatus.php
-
-		-
-			rawMessage: 'Parameter #1 $json of function json_decode expects string, string|false given.'
-			identifier: argument.type
-			count: 2
 			path: addon/Storm/Forum/Service/MinecraftStatus.php
 
 		-
@@ -3183,7 +3075,7 @@ parameters:
 		-
 			rawMessage: 'Argument of an invalid type mixed supplied for foreach, only iterables are supported.'
 			identifier: foreach.nonIterable
-			count: 4
+			count: 2
 			path: addon/Storm/Forum/Service/ThemeCatalog.php
 
 		-
@@ -3249,24 +3141,6 @@ parameters:
 		-
 			rawMessage: Cannot access offset 'scenery' on mixed.
 			identifier: offsetAccess.nonOffsetAccessible
-			count: 3
-			path: addon/Storm/Forum/Service/ThemeCatalog.php
-
-		-
-			rawMessage: Cannot access offset 'themes' on mixed.
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: addon/Storm/Forum/Service/ThemeCatalog.php
-
-		-
-			rawMessage: Cannot access offset 'timeZone' on mixed.
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: addon/Storm/Forum/Service/ThemeCatalog.php
-
-		-
-			rawMessage: Cannot access offset 'version' on mixed.
-			identifier: offsetAccess.nonOffsetAccessible
 			count: 1
 			path: addon/Storm/Forum/Service/ThemeCatalog.php
 
@@ -3274,12 +3148,6 @@ parameters:
 			rawMessage: Cannot access offset 'window' on mixed.
 			identifier: offsetAccess.nonOffsetAccessible
 			count: 2
-			path: addon/Storm/Forum/Service/ThemeCatalog.php
-
-		-
-			rawMessage: Cannot access offset mixed on mixed.
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
 			path: addon/Storm/Forum/Service/ThemeCatalog.php
 
 		-
@@ -3297,12 +3165,6 @@ parameters:
 		-
 			rawMessage: 'Method Storm\Forum\Service\ThemeCatalog::load() return type has no value type specified in iterable type array.'
 			identifier: missingType.iterableValue
-			count: 1
-			path: addon/Storm/Forum/Service/ThemeCatalog.php
-
-		-
-			rawMessage: 'Method Storm\Forum\Service\ThemeCatalog::load() should return array but returns mixed.'
-			identifier: return.type
 			count: 1
 			path: addon/Storm/Forum/Service/ThemeCatalog.php
 
@@ -3331,12 +3193,6 @@ parameters:
 			path: addon/Storm/Forum/Service/ThemeCatalog.php
 
 		-
-			rawMessage: 'Only booleans are allowed in a negated boolean, mixed given.'
-			identifier: booleanNot.exprNotBoolean
-			count: 1
-			path: addon/Storm/Forum/Service/ThemeCatalog.php
-
-		-
 			rawMessage: 'Only booleans are allowed in an if condition, array<int, string> given.'
 			identifier: if.condNotBoolean
 			count: 1
@@ -3358,12 +3214,6 @@ parameters:
 			rawMessage: 'Parameter #1 $array of function array_keys expects array, mixed given.'
 			identifier: argument.type
 			count: 2
-			path: addon/Storm/Forum/Service/ThemeCatalog.php
-
-		-
-			rawMessage: 'Parameter #1 $json of function json_decode expects string, string|false given.'
-			identifier: argument.type
-			count: 1
 			path: addon/Storm/Forum/Service/ThemeCatalog.php
 
 		-
@@ -3457,12 +3307,6 @@ parameters:
 			path: addon/Storm/Forum/Service/UserMerge.php
 
 		-
-			rawMessage: Cannot access offset 'threads' on mixed.
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: addon/Storm/Forum/Service/UserMerge.php
-
-		-
 			rawMessage: Cannot access offset 'userId' on mixed.
 			identifier: offsetAccess.nonOffsetAccessible
 			count: 3
@@ -3542,12 +3386,6 @@ parameters:
 
 		-
 			rawMessage: 'Parameter #1 $array of function array_unique expects an array of values castable to string, array given.'
-			identifier: argument.type
-			count: 1
-			path: addon/Storm/Forum/Service/UserMerge.php
-
-		-
-			rawMessage: 'Parameter #1 $json of function json_decode expects string, string|false given.'
 			identifier: argument.type
 			count: 1
 			path: addon/Storm/Forum/Service/UserMerge.php
@@ -3871,12 +3709,6 @@ parameters:
 			path: runtime/manifest.php
 
 		-
-			rawMessage: 'Parameter #1 $json of function json_decode expects string, string|false given.'
-			identifier: argument.type
-			count: 2
-			path: runtime/manifest.php
-
-		-
 			rawMessage: Cannot access offset 'code' on mixed.
 			identifier: offsetAccess.nonOffsetAccessible
 			count: 1
@@ -4143,13 +3975,13 @@ parameters:
 		-
 			rawMessage: Cannot access offset 'version_id' on mixed.
 			identifier: offsetAccess.nonOffsetAccessible
-			count: 3
+			count: 2
 			path: runtime/recovery-step-verify.php
 
 		-
 			rawMessage: Cannot access offset 'version_string' on mixed.
 			identifier: offsetAccess.nonOffsetAccessible
-			count: 3
+			count: 2
 			path: runtime/recovery-step-verify.php
 
 		-
@@ -4459,12 +4291,6 @@ parameters:
 			path: runtime/recovery-step-verify.php
 
 		-
-			rawMessage: 'Function stormRecoveryRead() should return array but returns mixed.'
-			identifier: return.type
-			count: 1
-			path: runtime/recovery-step-verify.php
-
-		-
 			rawMessage: 'Function stormRecoverySeeds() has parameter $app with no type specified.'
 			identifier: missingType.parameter
 			count: 1
@@ -4552,12 +4378,6 @@ parameters:
 			rawMessage: 'Parameter #1 $db of class XF\DataRegistry constructor expects XF\Db\AbstractAdapter, mixed given.'
 			identifier: argument.type
 			count: 1
-			path: runtime/recovery-step-verify.php
-
-		-
-			rawMessage: 'Parameter #1 $json of function json_decode expects string, string|false given.'
-			identifier: argument.type
-			count: 2
 			path: runtime/recovery-step-verify.php
 
 		-
@@ -6101,12 +5921,6 @@ parameters:
 			identifier: assign.propertyType
 			count: 1
 			path: test/fixtures/error-attribution-stubs.php
-
-		-
-			rawMessage: 'File is missing a "declare(strict_types=1)" declaration.'
-			identifier: ergebnis.declareStrictTypes
-			count: 1
-			path: test/fixtures/history-source.php
 
 		-
 			rawMessage: Constructor of class XF\Install\Helper has an unused parameter $app.
@@ -8497,39 +8311,9 @@ parameters:
 			path: test/theme-build.php
 
 		-
-			rawMessage: 'Argument of an invalid type mixed supplied for foreach, only iterables are supported.'
-			identifier: foreach.nonIterable
-			count: 1
-			path: themes/flexile/build.php
-
-		-
-			rawMessage: Binary operation "." between 'Invalid shared…' and mixed results in an error.
-			identifier: binaryOp.invalid
-			count: 1
-			path: themes/flexile/build.php
-
-		-
-			rawMessage: Binary operation "." between mixed and 'px' results in an error.
-			identifier: binaryOp.invalid
-			count: 7
-			path: themes/flexile/build.php
-
-		-
-			rawMessage: Cannot access offset 'bodyFontSize' on mixed.
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: themes/flexile/build.php
-
-		-
 			rawMessage: Cannot access offset 'borderColor'|'borderColorHeavy'|'borderColorLight'|'buttonCtaBg'|'buttonPrimaryBg'|'chromeBg'|'chromeTextColor'|'contentAltBg'|'contentBg'|'contentHighlightBg'|'inputBgColor'|'inputTextColor'|'linkColor'|'linkHoverColor'|'majorHeadingBg'|'majorHeadingTextColor'|'minorHeadingTextColor'|'pageBg'|'paletteColor1'|'paletteColor2'|'paletteColor3'|'paletteColor4'|'paletteColor5'|'selectedItemBgColor'|'selectedItemColor'|'subNavBg'|'subNavTextColor'|'textColor'|'textColorDimmed'|'textColorEmphasized'|'textColorFeature'|'textColorMuted' on mixed.
 			identifier: offsetAccess.nonOffsetAccessible
 			count: 2
-			path: themes/flexile/build.php
-
-		-
-			rawMessage: Cannot access offset 'borderRadius' on mixed.
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
 			path: themes/flexile/build.php
 
 		-
@@ -8539,68 +8323,14 @@ parameters:
 			path: themes/flexile/build.php
 
 		-
-			rawMessage: Cannot access offset 'logoHeight' on mixed.
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: themes/flexile/build.php
-
-		-
-			rawMessage: Cannot access offset 'logoWidth' on mixed.
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: themes/flexile/build.php
-
-		-
-			rawMessage: Cannot access offset 'navPaddingX' on mixed.
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: themes/flexile/build.php
-
-		-
-			rawMessage: Cannot access offset 'navPaddingY' on mixed.
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: themes/flexile/build.php
-
-		-
-			rawMessage: Cannot access offset 'pageWidth' on mixed.
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: themes/flexile/build.php
-
-		-
-			rawMessage: Cannot access offset 'sidebarGap' on mixed.
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: themes/flexile/build.php
-
-		-
-			rawMessage: Cannot access offset 'sidebarWidth' on mixed.
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: themes/flexile/build.php
-
-		-
 			rawMessage: Cannot access property $style_id on mixed.
 			identifier: property.nonObject
 			count: 2
 			path: themes/flexile/build.php
 
 		-
-			rawMessage: Cannot access property $template on XF\Entity\Template|null.
-			identifier: property.nonObject
-			count: 1
-			path: themes/flexile/build.php
-
-		-
 			rawMessage: 'Cannot call method setAttribute() on DOMElement|null.'
 			identifier: method.nonObject
-			count: 2
-			path: themes/flexile/build.php
-
-		-
-			rawMessage: Cannot cast mixed to string.
-			identifier: cast.string
 			count: 2
 			path: themes/flexile/build.php
 
@@ -8632,24 +8362,6 @@ parameters:
 			rawMessage: 'Only booleans are allowed in an if condition, array<int<0, max>, string> given.'
 			identifier: if.condNotBoolean
 			count: 1
-			path: themes/flexile/build.php
-
-		-
-			rawMessage: 'Parameter #1 $json of function json_decode expects string, string|false given.'
-			identifier: argument.type
-			count: 1
-			path: themes/flexile/build.php
-
-		-
-			rawMessage: 'Parameter #2 $content of method ZipArchive::addFromString() expects string, string|false given.'
-			identifier: argument.type
-			count: 1
-			path: themes/flexile/build.php
-
-		-
-			rawMessage: 'Parameter #3 $text of closure expects string, string|false given.'
-			identifier: argument.type
-			count: 2
 			path: themes/flexile/build.php
 
 		-

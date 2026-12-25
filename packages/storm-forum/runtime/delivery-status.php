@@ -22,10 +22,11 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET') {
     return;
 }
 try {
+    require_once __DIR__ . '/../addon/Storm/Forum/Service/RequiredFile.php';
     if (file_exists('/var/lib/storm-forum/.maintenance') || file_exists('/var/lib/storm-forum/.release-lock')) {
         throw new RuntimeException('Forum release is unsettled.');
     }
-    $bundle = trim((string) file_get_contents('/app/forum/.storm-assembly'));
+    $bundle = trim(\Storm\Forum\Service\RequiredFile::contents('/app/forum/.storm-assembly'));
     if (!preg_match('/^[a-f0-9]{64}$/D', $bundle)) {
         throw new RuntimeException('Assembly identity missing.');
     }
@@ -42,7 +43,7 @@ try {
     }
     // Fence again after the DB read so a concurrent release cannot produce an apparently settled proof.
     clearstatcache();
-    if (file_exists('/var/lib/storm-forum/.maintenance') || file_exists('/var/lib/storm-forum/.release-lock') || trim((string) file_get_contents('/app/forum/.storm-assembly')) !== $bundle) {
+    if (file_exists('/var/lib/storm-forum/.maintenance') || file_exists('/var/lib/storm-forum/.release-lock') || trim(\Storm\Forum\Service\RequiredFile::contents('/app/forum/.storm-assembly')) !== $bundle) {
         throw new RuntimeException('Forum release changed during observation.');
     }
     echo json_encode(['schemaVersion' => 1, 'state' => 'installed', 'xenforoVersion' => $version, 'bundleSha256' => $bundle, 'maintenance' => false, 'releaseLock' => false], JSON_THROW_ON_ERROR);

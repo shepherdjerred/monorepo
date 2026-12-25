@@ -3,6 +3,7 @@
 namespace Storm\Forum\Cli\Command;
 
 use Storm\Forum\Service\HistoryRecords;
+use Storm\Forum\Service\RequiredFile;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
@@ -20,10 +21,7 @@ final class History extends \XF\Cli\Command\AbstractCommand
     {
         $app = \XF::app();
         $db = $app->db();
-        $history = json_decode(file_get_contents('/opt/storm-forum/config/history.json'), true, 512, JSON_THROW_ON_ERROR);
-        if (!in_array($history['version'], [2, 3], true)) {
-            throw new \RuntimeException('Unknown history corpus version');
-        }
+        $history = HistoryRecords::corpus();
         self::assertUniqueAttachmentOwnership($history);
         $nodes = $app->registry()->get('stormForumMap');
         $read = static fn(string $key) => (new \XF\DataRegistry($db))->get($key) ?: [];
@@ -52,7 +50,7 @@ final class History extends \XF\Cli\Command\AbstractCommand
         }
         foreach ($assets as $asset) {
             if (!preg_match('/^attachment-\d+\.(jpg|png|gif)$/D', $asset['file']) || basename($asset['filename']) !== $asset['filename']
-                || hash_file('sha256', '/opt/storm-forum/assets/history/' . $asset['file']) !== $asset['sha256']
+                || RequiredFile::sha256('/opt/storm-forum/assets/history/' . $asset['file']) !== $asset['sha256']
                 || !getimagesize('/opt/storm-forum/assets/history/' . $asset['file'])) {
                 throw new \RuntimeException('Invalid historical attachment');
             }
@@ -420,7 +418,7 @@ final class History extends \XF\Cli\Command\AbstractCommand
 
     private static function profileHash(array $identity): string
     {
-        return self::hash(['identity' => $identity, 'avatarSha256' => $identity['avatar'] === null ? null : hash_file('sha256', '/opt/storm-forum/assets/history/' . $identity['avatar'])]);
+        return self::hash(['identity' => $identity, 'avatarSha256' => $identity['avatar'] === null ? null : RequiredFile::sha256('/opt/storm-forum/assets/history/' . $identity['avatar'])]);
     }
 
     private static function assertUniqueAttachmentOwnership(array $history): void

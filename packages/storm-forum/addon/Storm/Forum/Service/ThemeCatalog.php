@@ -5,6 +5,9 @@ namespace Storm\Forum\Service;
 if (!class_exists(ErrorBoundary::class)) {
     require_once __DIR__ . '/ErrorBoundary.php';
 }
+if (!class_exists(RequiredFile::class)) {
+    require_once __DIR__ . '/RequiredFile.php';
+}
 
 final class ThemeCatalog
 {
@@ -13,9 +16,10 @@ final class ThemeCatalog
     public static function brandRevision(): string
     {
         return ErrorBoundary::run(__METHOD__, static function (): string {
-            $revision = file_get_contents('/opt/storm-theme/assets/brand/revision.txt');
-            if ($revision === false || !preg_match('/^[a-f0-9]{12}\n$/D', $revision)) {
-                throw new \RuntimeException('Missing or invalid Storm artwork revision');
+            $path = '/opt/storm-theme/assets/brand/revision.txt';
+            $revision = RequiredFile::contents($path);
+            if (!preg_match('/^[a-f0-9]{12}\n$/D', $revision)) {
+                throw new \RuntimeException("Invalid Storm artwork revision in {$path}");
             }
             return trim($revision);
         }, __FILE__, __LINE__);
@@ -42,9 +46,12 @@ final class ThemeCatalog
 
     public static function load(bool $validateAssets = false): array
     {
-        $catalog = json_decode(file_get_contents('/opt/storm-theme/catalog.json'), true, 512, JSON_THROW_ON_ERROR);
-        if ($catalog['version'] !== 4 || $catalog['timeZone'] !== 'America/Los_Angeles' || !$catalog['themes']) {
-            throw new \RuntimeException('Invalid Storm theme catalog');
+        $path = '/opt/storm-theme/catalog.json';
+        $catalog = RequiredFile::jsonArray($path);
+        if (!isset($catalog['version'], $catalog['timeZone'], $catalog['themes'], $catalog['scenery'])
+            || $catalog['version'] !== 4 || $catalog['timeZone'] !== 'America/Los_Angeles'
+            || !is_array($catalog['themes']) || $catalog['themes'] === [] || !is_array($catalog['scenery'])) {
+            throw new \RuntimeException("Invalid Storm theme catalog in {$path}");
         }
         $ids = [];
         $asset = static function (string $path) use ($validateAssets): void {
@@ -60,7 +67,7 @@ final class ThemeCatalog
         $windows = [];
         foreach ($catalog['themes'] as $theme) {
             if (!preg_match('/^[a-z]+$/D', $theme['id']) || $theme['id'] === 'auto' || isset($ids[$theme['id']])
-                || !is_string($theme['name']) || $theme['name'] === '' || !isset($catalog['scenery'][$theme['scenery']])) {
+                || !is_string($theme['name']) || $theme['name'] === '' || !is_string($theme['scenery']) || !isset($catalog['scenery'][$theme['scenery']])) {
                 throw new \RuntimeException('Invalid or duplicate Storm theme');
             }
             $ids[$theme['id']] = true;
@@ -109,6 +116,15 @@ final class ThemeCatalog
             throw new \RuntimeException('Missing Storm base season');
         }
         return $catalog;
+    }
+
+    /** The season the forum shows, from the registry value that storm:policy writes. */
+    public static function season(mixed $registered): string
+    {
+        if (!is_string($registered) || $registered === '') {
+            throw new \RuntimeException('The forum season is unset: the registry has no stormForumSeason. Run storm:policy to set it.');
+        }
+        return $registered;
     }
 
     public static function theme(string $id): array

@@ -5,6 +5,9 @@ namespace Storm\Forum\Service;
 if (!class_exists(ErrorBoundary::class)) {
     require_once __DIR__ . '/ErrorBoundary.php';
 }
+if (!class_exists(HistoryRecords::class)) {
+    require_once __DIR__ . '/HistoryRecords.php';
+}
 
 // Extend the native ACP merge, including its resumable background job.
 class UserMerge extends XFCP_UserMerge
@@ -59,7 +62,7 @@ class UserMerge extends XFCP_UserMerge
                 if ($pending && $pending !== $operation) {
                     throw new \RuntimeException('Finish the existing historical account merge first.');
                 }
-                $history = json_decode(file_get_contents('/opt/storm-forum/config/history.json'), true, 512, JSON_THROW_ON_ERROR);
+                $history = HistoryRecords::corpus();
                 $map = $fresh->get('stormForumHistory');
                 if (!is_array($map)) {
                     throw new \RuntimeException('Import history before merging archived accounts.');

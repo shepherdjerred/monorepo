@@ -5,6 +5,9 @@ namespace Storm\Forum\Service;
 if (!class_exists(ErrorBoundary::class)) {
     require_once __DIR__ . '/ErrorBoundary.php';
 }
+if (!class_exists(RequiredFile::class)) {
+    require_once __DIR__ . '/RequiredFile.php';
+}
 
 final class Configuration extends \XF\Service\AbstractService
 {
@@ -291,9 +294,9 @@ final class Configuration extends \XF\Service\AbstractService
     {
         // storm-theme/navigation.json is the tab list every Storm site renders. The
         // forum manages the Storm tabs from it; XenForo owns the native entries.
-        $navigation = json_decode(file_get_contents('/opt/storm-theme/navigation.json'), true, 512, JSON_THROW_ON_ERROR);
+        $navigation = RequiredFile::jsonArray('/opt/storm-theme/navigation.json');
         if (($navigation['schemaVersion'] ?? null) !== 1 || !is_array($navigation['tabs'] ?? null)) {
-            throw new \RuntimeException('Unsupported Storm navigation');
+            throw new \RuntimeException('Unsupported Storm navigation in /opt/storm-theme/navigation.json');
         }
         foreach (array_values($navigation['tabs']) as $index => $tab) {
             if (!empty($tab['native'])) {

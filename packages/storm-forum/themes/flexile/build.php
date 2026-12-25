@@ -18,12 +18,17 @@ if (!in_array(parse_url($app->options()->boardUrl, PHP_URL_HOST), ['localhost', 
     throw new RuntimeException('Theme builds require a disposable localhost installation');
 }
 $core = $app->em()->find('XF:Style', 1);
-$layout = json_decode(file_get_contents('/opt/storm-theme/layout.json'), true, 512, JSON_THROW_ON_ERROR);
+if (!class_exists(\Storm\Forum\Service\RequiredFile::class)) {
+    require_once __DIR__ . '/../../addon/Storm/Forum/Service/RequiredFile.php';
+}
+$layoutPath = '/opt/storm-theme/layout.json';
+$layout = \Storm\Forum\Service\RequiredFile::jsonArray($layoutPath);
 foreach ($layout as $name => $value) {
     if (!is_int($value) || $value <= 0) {
-        throw new RuntimeException('Invalid shared Storm layout: ' . $name);
+        throw new RuntimeException("Invalid shared Storm layout in {$layoutPath}: {$name}");
     }
 }
+$size = static fn(string $name): int => $layout[$name] ?? throw new RuntimeException("Missing shared Storm layout value in {$layoutPath}: {$name}");
 if (!$core) {
     throw new RuntimeException('Disposable installation is missing its core style');
 }
@@ -73,22 +78,22 @@ foreach (['light', 'dark'] as $mode) {
     $plain = [
         'fontFamilyBody' => "'Trebuchet MS', Helvetica, Arial, sans-serif",
         'fontFamilyUi' => "'Trebuchet MS', Helvetica, Arial, sans-serif",
-        'fontSizeNormal' => $layout['bodyFontSize'] . 'px',
+        'fontSizeNormal' => $size('bodyFontSize') . 'px',
         'fontSizeSmall' => '12px',
         'fontSizeSmaller' => '11px',
         'fontSizeLarge' => '15px',
         'fontSizeLarger' => '18px',
         'fontSizeLargest' => '24px',
-        'pageWidthMax' => $layout['pageWidth'] . 'px',
-        'sidebarWidth' => $layout['sidebarWidth'] . 'px',
-        'sidebarSpacer' => $layout['sidebarGap'] . 'px',
-        'publicLogoWidth' => (string) $layout['logoWidth'],
-        'publicLogoHeight' => (string) $layout['logoHeight'],
-        'publicNavPaddingH' => $layout['navPaddingX'] . 'px',
-        'publicNavPaddingV' => $layout['navPaddingY'] . 'px',
+        'pageWidthMax' => $size('pageWidth') . 'px',
+        'sidebarWidth' => $size('sidebarWidth') . 'px',
+        'sidebarSpacer' => $size('sidebarGap') . 'px',
+        'publicLogoWidth' => (string) $size('logoWidth'),
+        'publicLogoHeight' => (string) $size('logoHeight'),
+        'publicNavPaddingH' => $size('navPaddingX') . 'px',
+        'publicNavPaddingV' => $size('navPaddingY') . 'px',
         'publicSubNavPaddingV' => '8px',
         'publicNavSticky' => 'primary',
-        'blockBorderRadius' => $layout['borderRadius'] . 'px',
+        'blockBorderRadius' => $size('borderRadius') . 'px',
         'avatarBorderRadius' => '5px',
     ];
     $colors = [
@@ -138,13 +143,17 @@ foreach (['light', 'dark'] as $mode) {
         throw new RuntimeException('Unknown native properties: ' . implode(', ', $unknown));
     }
     $app->repository('XF:StyleProperty')->updatePropertyValues($style, $properties);
-    $updateTemplate($style, 'storm_flexile.less', file_get_contents(__DIR__ . '/flexile.less'));
-    $updateTemplate($style, 'storm_flexile_visitor', file_get_contents(__DIR__ . '/visitor.html'));
+    $updateTemplate($style, 'storm_flexile.less', \Storm\Forum\Service\RequiredFile::contents(__DIR__ . '/flexile.less'));
+    $updateTemplate($style, 'storm_flexile_visitor', \Storm\Forum\Service\RequiredFile::contents(__DIR__ . '/visitor.html'));
     $old = $app->finder('XF:Template')->where(['style_id' => $style->style_id,'type' => 'public','title' => 'extra.less'])->fetchOne();
     if ($old) {
         $old->delete();
     }
-    $page = $app->finder('XF:Template')->where(['style_id' => 0,'type' => 'public','title' => 'PAGE_CONTAINER'])->fetchOne()->template;
+    $container = $app->finder('XF:Template')->where(['style_id' => 0,'type' => 'public','title' => 'PAGE_CONTAINER'])->fetchOne();
+    if ($container === null) {
+        throw new RuntimeException('Disposable installation is missing its master PAGE_CONTAINER template');
+    }
+    $page = $container->template;
     $page = str_replace(
         '<xf:foreach loop="$head" value="$headTag">' . "\n\t\t" . '{$headTag}' . "\n\t</xf:foreach>",
         '<xf:foreach loop="$head" key="$headKey" value="$headTag"><xf:if is="$headKey != \'meta_image_url\'">{$headTag}</xf:if></xf:foreach>',
@@ -181,9 +190,10 @@ foreach (['light', 'dark'] as $mode) {
     if ($zip->open($file, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
         throw new RuntimeException('Private export could not be opened');
     }
-    $zip->addFromString('style.xml', $document->saveXML());
-    $zip->setMtimeName('style.xml', 315532800);
-    $zip->close();
-    echo $mode . ' style ' . $style->style_id . ': ' . hash_file('sha256', $file) . "\n";
+    $xml = $document->saveXML();
+    if ($xml === false || !$zip->addFromString('style.xml', $xml) || !$zip->setMtimeName('style.xml', 315532800) || !$zip->close()) {
+        throw new RuntimeException('Private export could not be written: ' . $file);
+    }
+    echo $mode . ' style ' . $style->style_id . ': ' . \Storm\Forum\Service\RequiredFile::sha256($file) . "\n";
 }
 $app->repository('XF:Style')->triggerStyleDataRebuild();

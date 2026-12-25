@@ -416,6 +416,46 @@ namespace {
         }
         $check($failedOnCorrupt, 'Corrupt spool line was not rejected');
 
+        // 10. A file read that fails is attributed to the line that asked for the file.
+        require_once dirname(__DIR__) . '/addon/Storm/Forum/Service/MinecraftStatus.php';
+        $reader = '/opt/storm-forum/addon/Storm/Forum/Service/MinecraftStatus.php';
+        $source = file($reader);
+        $calls = $source === false ? [] : array_keys(array_filter($source, static fn(string $text): bool => str_contains($text, 'RequiredFile::json($path, true)')));
+        $check(count($calls) === 1, 'Expected one read of the Minecraft cache to attribute to');
+        $callLine = ($calls[0] ?? 0) + 1;
+        $cache = tempnam('/tmp', 'storm-cache-');
+        if ($cache === false) {
+            throw new \RuntimeException('Failed to create a cache fixture');
+        }
+        foreach (['unreadable' => ['{}', 0000, 'Cannot read '], 'malformed' => ['{"state":', 0600, 'Malformed JSON in ']] as $state => [$contents, $mode, $message]) {
+            unlink($spoolPath);
+            ErrorBoundary::resetForTesting();
+            ErrorBoundary::setSpoolPathForTesting($spoolPath);
+            chmod($cache, 0600);
+            file_put_contents($cache, $contents);
+            chmod($cache, $mode);
+            $failure = '';
+            try {
+                ErrorBoundary::run(
+                    'Storm\\Forum\\Pub\\Controller\\Status::actionIndex',
+                    static fn(): array => \Storm\Forum\Service\MinecraftStatus::read($cache),
+                    '/app/forum/src/addons/Storm/Forum/Pub/Controller/Status.php',
+                    1,
+                );
+            } catch (\RuntimeException $e) {
+                $failure = $e->getMessage();
+            }
+            $check(str_starts_with($failure, $message . $cache), "The {$state} cache did not fail by name: {$failure}");
+            $records = stormForumReadSpool($spoolPath);
+            $check(count($records) === 1, "Expected one record for the {$state} cache");
+            $record = $records[0] ?? throw new \RuntimeException("No record for the {$state} cache");
+            $actual = "{$record['filename']}:{$record['line']} ({$record['origin']})";
+            $expected = "src/addons/Storm/Forum/Service/MinecraftStatus.php:{$callLine} (trace)";
+            $check($actual === $expected, "The {$state} cache was attributed to {$actual}, not {$expected}");
+        }
+        chmod($cache, 0600);
+        unlink($cache);
+
         echo "Storm Forum ErrorBoundary attribution, deduplication, privacy, and spool compaction tests passed.\n";
     } finally {
         ErrorBoundary::resetForTesting();

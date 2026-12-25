@@ -399,6 +399,17 @@ class Reply
 
 class Controller
 {
+    /** The request of a browser that sends no Origin header. */
+    public function __get(string $name): object
+    {
+        return new class {
+            public function getServer(string $key): string
+            {
+                return '';
+            }
+        };
+    }
+
     protected function app(): App
     {
         return Xf::app();
@@ -424,6 +435,7 @@ class Controller
 foreach ([
     'XF' => Xf::class,
     'XF\App' => App::class,
+    'XF\Pub\App' => App::class,
     'XF\DataRegistry' => Registry::class,
     'XF\Mvc\Entity\Entity' => Entity::class,
     'XF\Entity\Style' => Entity::class,
@@ -449,6 +461,10 @@ if ($boundary === false || file_put_contents($boundary, <<<'PHP'
     namespace Storm\Forum\Service;
     function file_get_contents(string $filename): string|false
     {
+        // unreadable-files.php points a fixed path at a file of its own.
+        if (isset($GLOBALS['stormFixtureFiles'][$filename])) {
+            return \file_get_contents($GLOBALS['stormFixtureFiles'][$filename]);
+        }
         return match ($filename) {
             '/opt/storm-forum/styles/frame.less' => false,
             '/opt/storm-forum/config/history.json' => json_encode($GLOBALS['stormFixtureHistory'], JSON_THROW_ON_ERROR),
