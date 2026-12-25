@@ -7,7 +7,12 @@ import {
   promotionDispatchAt,
   promotionRunBlocked,
 } from "#shared/promotion/model.ts";
-import { promotionWindow } from "#shared/promotion/cadence.ts";
+import {
+  isRedditPost,
+  promotionWindow,
+  REDDIT_BACKUP_DELAY_MS,
+  selectRedditPosts,
+} from "#shared/promotion/cadence.ts";
 import {
   promotionManifest,
   promotionTarget,
@@ -80,7 +85,7 @@ export async function inspectPromotionTick(scheduled = false) {
       }),
     ),
   );
-  const dueTargetIds = config.enabled
+  const eligibleTargetIds = config.enabled
     ? snapshots
         .filter(
           (state) =>
@@ -102,6 +107,19 @@ export async function inspectPromotionTick(scheduled = false) {
         )
         .map((state) => state.targetId)
     : [];
+  const redditPosts = selectRedditPosts(
+    snapshots.filter(
+      (state) =>
+        eligibleTargetIds.includes(state.targetId) &&
+        isRedditPost(promotionTarget(state.targetId)),
+    ),
+  );
+  const dueTargetIds = eligibleTargetIds.filter(
+    (id) =>
+      !scheduled ||
+      !isRedditPost(promotionTarget(id)) ||
+      redditPosts.includes(id),
+  );
   const spend = await solverSpend();
   const alerts = snapshots.flatMap((state) => {
     const fingerprint = promotionAlertFingerprint(state, snapshots);
@@ -153,7 +171,10 @@ export async function inspectPromotionTick(scheduled = false) {
           Math.max(
             Date.now(),
             promotionDispatchAt(promotionTarget(state.targetId), state),
-          ),
+          ) +
+            (scheduled && state.targetId === redditPosts[1]
+              ? REDDIT_BACKUP_DELAY_MS
+              : 0),
         ).toISOString(),
       ]),
     ),

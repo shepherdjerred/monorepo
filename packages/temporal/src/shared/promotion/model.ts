@@ -7,7 +7,7 @@ import {
   PromotionExecutionHealthSchema,
   promotionRetryAt,
 } from "./execution-health.ts";
-import { promotionAttemptAt } from "./attempt-time.ts";
+import { promotionAttemptAt, promotionFilterHold } from "./attempt-time.ts";
 
 export const PromotionPolicySchema = z.discriminatedUnion("kind", [
   z.strictObject({
@@ -230,7 +230,7 @@ export function promotionModerationHold(state: PromotionState): string | null {
   return filtered === undefined ||
     filtered.occurrenceId === state.reviewedFilterOccurrenceId
     ? null
-    : "Publication was filtered; review the removal before resuming";
+    : promotionFilterHold(state.targetId, filtered);
 }
 
 export function reviewLatestPromotionFilter(

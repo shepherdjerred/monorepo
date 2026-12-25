@@ -144,25 +144,41 @@ it("retries an ordinary diagnostic but preserves ambiguous publication protectio
   expect(promotionRunBlocked(state)).toBe(true);
 });
 
-it("requires review of the exact filtered target without losing its cooldown or receipt", () => {
-  const state = initialPromotionState("reddit-mcservers", 900);
-  state.nextEligibleAt = "2026-12-04T00:00:00Z";
+function filteredState(targetId: string, daysAgo: number) {
+  const at = Date.now() - daysAgo * 86_400_000;
+  const state = initialPromotionState(targetId, 900);
+  state.nextEligibleAt = new Date(at + 7 * 86_400_000).toISOString();
   state.attempts.push({
     occurrenceId: "filtered",
-    attemptedAt: "2026-11-27T00:00:00Z",
-    settledAt: "2026-11-27T00:01:00Z",
+    attemptedAt: new Date(at).toISOString(),
+    settledAt: new Date(at + 60_000).toISOString(),
     status: "filtered",
-    receiptUrl: "https://www.reddit.com/r/mcservers/comments/receipt/",
+    receiptUrl: "https://example.com/receipt/",
     evidenceKey: "fixture",
     contentHash: "fixture",
     beforeSubmission: [],
   });
-  expect(promotionRunBlocked(state)).toBe(true);
-  expect(promotionRunBlocked(resumePromotionState(state, false))).toBe(true);
-  const resumed = resumePromotionState(state, true);
-  expect(promotionRunBlocked(resumed)).toBe(false);
-  expect(resumed.nextEligibleAt).toBe(state.nextEligibleAt);
-  expect(resumed.attempts).toEqual(state.attempts);
+  return state;
+}
+
+it.each([
+  { targetId: "pmc", daysAgo: 30 },
+  { targetId: "reddit-mcservers", daysAgo: 6 },
+])(
+  "holds a filtered $targetId after $daysAgo days until its exact removal is reviewed",
+  ({ targetId, daysAgo }) => {
+    const state = filteredState(targetId, daysAgo);
+    expect(promotionRunBlocked(state)).toBe(true);
+    expect(promotionRunBlocked(resumePromotionState(state, false))).toBe(true);
+    const resumed = resumePromotionState(state, true);
+    expect(promotionRunBlocked(resumed)).toBe(false);
+    expect(resumed.nextEligibleAt).toBe(state.nextEligibleAt);
+    expect(resumed.attempts).toEqual(state.attempts);
+  },
+);
+
+it("lets a filtered Reddit community post again after its week of rest", () => {
+  expect(promotionRunBlocked(filteredState("reddit-mcservers", 8))).toBe(false);
 });
 
 it("ignores delayed duplicate outcomes after a new occurrence claims the source", async () => {

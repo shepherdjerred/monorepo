@@ -60,3 +60,38 @@ export function promotionWindow(
     canDispatch: allowed && (daily ? dueAt < windowEnd : dueAt <= now),
   };
 }
+
+export const REDDIT_BACKUP_DELAY_MS = 60 * 60_000;
+
+export function isRedditPost(target: PromotionTarget): boolean {
+  return target.account === "reddit" && target.action === "repost";
+}
+
+function lastPostedAt(state: PromotionState): number {
+  const last = state.attempts.findLast(
+    (attempt) => attempt.status !== "no-action",
+  );
+  return last === undefined ? 0 : Date.parse(last.attemptedAt);
+}
+
+/** The share of posts that stayed up. A new community starts at one half. */
+function survivalRate(state: PromotionState): number {
+  const count = (status: string) =>
+    state.attempts.filter((attempt) => attempt.status === status).length;
+  const verified = count("verified");
+  return (verified + 1) / (verified + count("filtered") + 2);
+}
+
+/**
+ * The account makes one Reddit post a day. The community that waited longest
+ * goes first. The backup has the best record of posts that stayed up, and it
+ * posts only when the first post did not.
+ */
+export function selectRedditPosts(due: readonly PromotionState[]): string[] {
+  const [first, ...others] = due.toSorted(
+    (a, b) => lastPostedAt(a) - lastPostedAt(b),
+  );
+  if (first === undefined) return [];
+  const [backup] = others.toSorted((a, b) => survivalRate(b) - survivalRate(a));
+  return [first, backup].flatMap((state) => state?.targetId ?? []);
+}
