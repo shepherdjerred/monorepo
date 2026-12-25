@@ -186,6 +186,7 @@ export const ACQUIRED_IMAGE_PARAMETERS: Readonly<
   Record<string, Readonly<Record<string, string>>>
 > = {
   prometheus: {
+    "grafana.image.tag": "image:grafana",
     "grafana.imageRenderer.image.tag": "image:grafana-image-renderer",
   },
   "cloudflare-operator": {
