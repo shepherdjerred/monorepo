@@ -49,20 +49,40 @@ export function failedWorkflows(pipeline: WoodpeckerPipeline): boolean {
   return pipeline.workflows.some((workflow) => isFailure(workflow.state));
 }
 
+/** An `error` run, such as a failed configuration fetch, in which nothing ran. */
+function erroredBeforeRunning(pipeline: WoodpeckerPipeline): boolean {
+  return (
+    pipeline.status.toLowerCase() === "error" &&
+    pipeline.workflows.every(
+      (workflow) =>
+        !isFailure(workflow.state) &&
+        [workflow, ...(workflow.children ?? [])].every(
+          (item) => (item.started ?? 0) === 0,
+        ),
+    )
+  );
+}
+
 /**
  * Whether a newer run has already passed every workflow that failed in an older
  * one. Runs finish long after their tests do, so an old failure can be recorded
- * when the code that caused it is already fixed and tested. A failure that names
- * no workflow, such as a configuration error, is never recovered this way.
+ * when the code that caused it is already fixed and tested. A run that errored
+ * before anything ran says nothing about the code, so a newer run recovers it by
+ * passing `verify` with no failed workflow. Any other failure that names no
+ * workflow is never recovered this way.
  */
 export function recoversFailure(
   newer: WoodpeckerPipeline,
   failed: WoodpeckerPipeline,
 ): boolean {
   if (newer.number <= failed.number) return false;
-  const names = failed.workflows
-    .filter((workflow) => isFailure(workflow.state))
-    .map((workflow) => workflow.name);
+  const unstarted = erroredBeforeRunning(failed);
+  if (unstarted && failedWorkflows(newer)) return false;
+  const names = unstarted
+    ? ["verify"]
+    : failed.workflows
+        .filter((workflow) => isFailure(workflow.state))
+        .map((workflow) => workflow.name);
   return (
     names.length > 0 &&
     names.every((name) => {
@@ -111,6 +131,11 @@ export function assertMainIdentity(
 export type PipelineLoader = {
   load: (entry: MainPipelineEntry) => Promise<WoodpeckerPipeline>;
   hasNewerVerifyingRun: (number: number) => Promise<boolean>;
+  /**
+   * Whether any newer main run recovers a run that errored before anything ran.
+   * Main may already have moved past the run that passed.
+   */
+  isRecoveredConfigError: (failed: WoodpeckerPipeline) => Promise<boolean>;
 };
 
 export function createPipelineLoader(
@@ -144,7 +169,18 @@ export function createPipelineLoader(
     }
     return false;
   };
-  return { load, hasNewerVerifyingRun };
+  const isRecoveredConfigError = async (
+    failed: WoodpeckerPipeline,
+  ): Promise<boolean> => {
+    if (!erroredBeforeRunning(failed)) return false;
+    for (const entry of listed) {
+      if (entry.number <= failed.number) continue;
+      const newer = await load(entry);
+      if (verifiesMain(newer) && recoversFailure(newer, failed)) return true;
+    }
+    return false;
+  };
+  return { load, hasNewerVerifyingRun, isRecoveredConfigError };
 }
 
 export async function isSupersededCanceled(

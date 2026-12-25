@@ -107,6 +107,77 @@ test("every failed workflow must pass, and one the current run lacks stays faile
   }
 });
 
+/** What Woodpecker reports when it cannot fetch the pipeline's configuration. */
+function configError(
+  workflows: WoodpeckerPipeline["workflows"] = [],
+): WoodpeckerPipeline {
+  return { ...failedPush(), status: "error", workflows };
+}
+
+test("a run that errored before anything ran is recovered by a newer verify", async () => {
+  for (const [states, expected] of [
+    [{ verify: "success" }, "pending"],
+    [{ verify: "running" }, "red"],
+    [{ verify: "skipped" }, "red"],
+    [{ "playwright-e2e": "success" }, "red"],
+    [{ verify: "success", "playwright-e2e": "failure" }, "red"],
+  ] as const) {
+    mockApi([[currentRun(states), configError()]]);
+    const result = await status();
+    expect(result.state).toBe(expected);
+    expect(result.lastVerdict?.number).toBe(7);
+  }
+});
+
+test("an errored run in which a workflow failed or started keeps the usual rule", async () => {
+  for (const workflow of [
+    { name: "images", state: "failure" },
+    { name: "images", state: "killed" },
+    { name: "images", state: "running", started: 5 },
+    {
+      name: "images",
+      state: "pending",
+      children: [
+        {
+          id: 1,
+          pid: 1,
+          name: "clone",
+          state: "success",
+          exit_code: 0,
+          started: 5,
+        },
+      ],
+    },
+  ]) {
+    mockApi([[currentRun({ verify: "success" }), configError([workflow])]]);
+    const result = await status();
+    expect(result.state).toBe("red");
+  }
+});
+
+test("a configuration error stays recovered after main moves past the run that passed", async () => {
+  const tip = { ...currentRun({ verify: "running" }), number: 9 };
+  const passed = (states: Record<string, string>) => ({
+    ...currentRun(states),
+    commit: "newer-main",
+  });
+  for (const [states, failed, expected] of [
+    [{ verify: "success" }, configError(), "pending"],
+    [{ verify: "success", images: "failure" }, configError(), "red"],
+    // A failed workflow is still cleared only by the current commit's run.
+    [
+      { verify: "success" },
+      failedWith([{ name: "verify", state: "failure" }]),
+      "red",
+    ],
+  ] as const) {
+    mockApi([[tip, passed(states), failed]]);
+    const result = await status();
+    expect(result.state).toBe(expected);
+    expect(result.lastVerdict?.number).toBe(7);
+  }
+});
+
 test("partial, skipped and inconsistent manual successes cannot clear a failure", async () => {
   const full = pipeline(8, "manual");
   for (const workflows of [

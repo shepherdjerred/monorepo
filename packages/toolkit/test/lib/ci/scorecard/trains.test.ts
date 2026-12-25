@@ -51,7 +51,11 @@ function train(
   });
 }
 
-function batch(pr: number, minute: number) {
+function batch(
+  pr: number,
+  minute: number,
+  extra: Record<string, unknown> = {},
+) {
   return MergeStatusSchema.parse({
     id: `MB-${String(pr)}`,
     attempt: 1,
@@ -68,6 +72,7 @@ function batch(pr: number, minute: number) {
     githubRequestId: null,
     createdAt: at(minute),
     updatedAt: at(minute),
+    ...extra,
   });
 }
 
@@ -113,7 +118,7 @@ const trains = [
 test("finds bisect trees with no culprit and their share of train CI", () => {
   const card = trainScorecard(
     { items: trains },
-    [batch(1, 10), batch(2, 10), batch(3, 10)],
+    { items: [batch(1, 10), batch(2, 10), batch(3, 10)] },
     [1, 2, 3, 4, 5, 6, 7].map((id) => pipeline(id, 10)),
     window,
   );
@@ -138,7 +143,7 @@ test("finds bisect trees with no culprit and their share of train CI", () => {
 test("reports the shorter period a capped train list covers", () => {
   const card = trainScorecard(
     { items: trains.slice(3), truncated: true },
-    [],
+    { items: [] },
     [],
     window,
   );
@@ -156,9 +161,120 @@ test("leaves a tree with a running child out of the finished trees", () => {
         }),
       ],
     },
-    [],
+    { items: [] },
     [],
     window,
   );
   expect(card.bisectTrees.finished).toBe(0);
+});
+
+/** A train pipeline that ran between two minutes; no end means it still runs. */
+function ran(id: number, from: number, to?: number): WoodpeckerPipeline {
+  return {
+    ...pipeline(id, 0),
+    started: Date.parse(at(from)) / 1000,
+    finished: to === undefined ? 0 : Date.parse(at(to)) / 1000,
+  };
+}
+const url = (id: number) => ({
+  pipelineUrl: `https://woodpecker.sjer.red/repos/1/pipeline/${String(id)}`,
+});
+const queued = { state: "queued", terminal: false };
+
+test("counts time a batch waited while no train pipeline was running", () => {
+  const card = trainScorecard(
+    {
+      items: [
+        // Failed early, so it has no `ci`: its pipeline supplies the times.
+        train(1, "bisected", [member(1, "bisected")], url(1)),
+      ],
+    },
+    {
+      items: [
+        batch(1, 0, { landedAt: at(120), updatedAt: at(500) }),
+        // Needs its owner since minute 180, so it no longer waits on a train.
+        batch(2, 60, {
+          state: "needs-action",
+          terminal: false,
+          needsAction: true,
+          updatedAt: at(180),
+        }),
+        batch(3, 540, queued),
+      ],
+    },
+    [
+      ran(1, 30, 60),
+      ran(2, 45, 90),
+      // Nothing waited for part of this one.
+      ran(3, 170, 300),
+      ran(4, 570),
+      // Neither a main run nor a pipeline that never started is a train running.
+      { ...ran(5, 0, 600), branch: "main" },
+      { ...ran(6, 0, 600), started: 0 },
+    ],
+    window,
+  );
+  expect(card.idle).toEqual({
+    coveredSince: at(0),
+    waitingHours: 4,
+    // 0-30, 90-170 and 540-570.
+    idleHours: 140 / 60,
+    unknownHours: 0,
+  });
+  expect(formatTrains(card).at(-1)).toBe(
+    `  no pipeline    2.3h (58%) of 4.0h with a batch waiting since ${at(0)}; 0.0h more unknown`,
+  );
+});
+
+test("reports a train whose pipeline cannot be read as unknown, not idle", () => {
+  const card = trainScorecard(
+    {
+      items: [
+        train(60, "bisected", [member(1, "bisected")], {
+          ...url(60),
+          updatedAt: at(120),
+        }),
+        train(180, "merged", [member(1, "landed")], {
+          ...url(180),
+          ci: { startedAt: at(180), finishedAt: at(210) },
+          updatedAt: at(300),
+        }),
+        // No pipeline was ever created, so waiting through this is idle.
+        train(240, "assembling", [member(1, "included")], { terminal: false }),
+      ],
+    },
+    { items: [batch(1, 0, queued)] },
+    [ran(1, 90, 100)],
+    window,
+  );
+  expect(card.idle).toMatchObject({ waitingHours: 10 });
+  expect(card.idle.unknownHours).toBeCloseTo(50 / 60);
+  expect(card.idle.idleHours).toBeCloseTo((600 - 60 - 30) / 60);
+});
+
+test("starts the idle period where a capped batch list starts", () => {
+  const items = [
+    // Listed first whatever its age, so it does not extend the period.
+    batch(1, 10, { needsAction: true, landedAt: at(20) }),
+    batch(2, 500, queued),
+    batch(3, 280, { landedAt: at(290), updatedAt: at(300) }),
+  ];
+  const idle = (truncated: boolean) =>
+    trainScorecard({ items: [] }, { items, truncated }, [], window).idle;
+  expect(idle(true)).toMatchObject({
+    coveredSince: at(300),
+    waitingHours: 100 / 60,
+  });
+  expect(idle(false)).toMatchObject({
+    coveredSince: at(0),
+    waitingHours: 2,
+  });
+  expect(
+    trainScorecard(
+      { items: [] },
+      { items: items.slice(0, 1), truncated: true },
+      [],
+      window,
+    ).idle,
+  ).toMatchObject({ coveredSince: at(600), waitingHours: 0 });
 });
