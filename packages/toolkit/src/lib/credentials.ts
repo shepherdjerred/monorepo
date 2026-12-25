@@ -4,17 +4,17 @@ import {
   PRIVATE_VAULT_REF,
 } from "#lib/credential-registry.ts";
 import type { CredentialSpec } from "#lib/credential-registry.ts";
-import { liveCredentialCache } from "#lib/credential-cache.ts";
-import type { CredentialCache, SecretStore } from "#lib/credential-cache.ts";
 import {
   credentialError,
+  liveCredentialCache,
   readStoredSecret,
   resolveWindowsSecretStore,
   SERVICE_ACCOUNT_ENROLLMENT_MACOS,
   SERVICE_ACCOUNT_ENROLLMENT_WINDOWS,
   SERVICE_ACCOUNT_KEYCHAIN_SERVICE,
   workstationSecretEnrollment,
-} from "#lib/windows-secret-store.ts";
+} from "#lib/credential-cache.ts";
+import type { CredentialCache, SecretStore } from "#lib/credential-cache.ts";
 import {
   createGuiReader,
   credentialRunner,

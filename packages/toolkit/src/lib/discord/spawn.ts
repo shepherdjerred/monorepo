@@ -4,7 +4,7 @@ import path from "node:path";
 import { withDaemonStartLock } from "@shepherdjerred/unix-socket-daemon";
 import { discordDaemonEnvironment } from "#lib/discord/auth.ts";
 import { discordLoginErrorForExit } from "#lib/discord/login-failure.ts";
-import { workstationSecretEnrollment } from "#lib/windows-secret-store.ts";
+import { workstationSecretEnrollment } from "#lib/credential-cache.ts";
 import {
   attachRunningDaemon,
   cleanDeadDaemonFiles,

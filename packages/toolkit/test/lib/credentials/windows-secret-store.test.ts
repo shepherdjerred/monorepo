@@ -2,20 +2,18 @@ import { mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
+import { liveReferenceLockRoot } from "#lib/credential-reads.ts";
+import { resolveCredentialValues } from "#lib/credentials.ts";
 import {
   createCredentialCache,
   installedToolkitPath,
   liveCredentialCache,
-} from "#lib/credential-cache.ts";
-import { liveReferenceLockRoot } from "#lib/credential-reads.ts";
-import { resolveCredentialValues } from "#lib/credentials.ts";
-import {
   createWindowsDpapiSecretStore,
   defaultWindowsSecretsDir,
   sanitizeSecretSegment,
   windowsSecretFilePath,
   type DpapiCodec,
-} from "#lib/windows-secret-store.ts";
+} from "#lib/credential-cache.ts";
 
 const FAKE_SA_TOKEN = `ops_eyJ${"W".repeat(160)}`;
 const tempDirs: string[] = [];

@@ -10,7 +10,7 @@ import {
   hasAutoStartDiscordTokens,
   probeDiscordDaemonStatus,
 } from "#lib/discord/spawn.ts";
-import { workstationSecretEnrollment } from "#lib/windows-secret-store.ts";
+import { workstationSecretEnrollment } from "#lib/credential-cache.ts";
 
 export function formatDiscordStartHint(
   platform: NodeJS.Platform = process.platform,
