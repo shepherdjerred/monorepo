@@ -8,7 +8,8 @@
   },
   "scripts": {
     "generate": "bun scripts/generate-contract.ts",
-    "build": "vite build --configLoader runner && bun build --target=bun --outdir=dist/server src/server/index.ts",
+    "build": "bun run build:client && bun build --target=bun --outdir=dist/server src/server/index.ts",
+    "build:client": "vite build --configLoader runner",
     "start": "bun dist/server/index.js",
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run src",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts",
@@ -22,6 +23,7 @@
     "@shepherdjerred/feature-flags": "workspace:*",
     "@shepherdjerred/loaded": "workspace:*",
     "@shepherdjerred/storm-theme": "workspace:*",
+    "@shepherdjerred/the-storm": "workspace:*",
     "@tanstack/react-query": "catalog:",
     "@trpc/client": "catalog:",
     "@trpc/server": "catalog:",

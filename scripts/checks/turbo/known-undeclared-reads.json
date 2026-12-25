@@ -114,14 +114,6 @@
       "reason": "the build copies the Berkeley Mono font that Scout's design system owns"
     },
     {
-      "reader": "@shepherdjerred/storm-account",
-      "inputs": [
-        "packages/the-storm/contracts/player-settings.json",
-        "packages/the-storm/contracts/storm-account-login-vector.json"
-      ],
-      "reason": "the account service and the plugin share these contract files, which the plugin owns"
-    },
-    {
       "reader": "@shepherdjerred/the-storm",
       "inputs": ["packages/storm-brain/contracts/**"],
       "reason": "the plugin embeds the moderation contract that storm-brain owns"

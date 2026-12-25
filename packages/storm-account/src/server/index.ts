@@ -17,6 +17,7 @@ import { ChangeQueue } from "./change-queue.ts";
 import { internalApp } from "./internal.ts";
 import { createStormAccountMetrics, metricsApp } from "./metrics.ts";
 import { publicApp } from "./public.ts";
+import { SMOKE_ENVIRONMENT, probeListeners } from "./smoke.ts";
 import { AccountStore } from "./store.ts";
 
 const Port = z.coerce.number().int().min(1).max(65_535);
@@ -36,15 +37,23 @@ const Bootstrap = z.object({
     .string()
     .min(1)
     .default("/var/lib/storm-account/account.sqlite"),
+  // A compiled executable has no directory of its own, so the image sets this.
+  STORM_ACCOUNT_CLIENT_ROOT: z
+    .string()
+    .min(1)
+    .default(path.resolve(import.meta.dir, "../client")),
   STORM_ACCOUNT_LOGIN_HMAC_KEY: z.string().regex(/^[\w-]{43}$/u),
   STORM_ACCOUNT_INTERNAL_TOKEN: z.string().regex(/^\S{32,}$/u),
   FEATURE_FLAGS_MODE: z.enum(["disabled", "flags"]).default("disabled"),
 });
 
-async function main(): Promise<void> {
+/** Starts every listener and returns the function that stops them. */
+async function start(
+  source: Readonly<Record<string, string | undefined>>,
+): Promise<() => Promise<void>> {
   initServerErrorReporting();
   const tracing = initServerTracing({ serviceName: "storm-account" });
-  const parsed = Bootstrap.safeParse(Bun.env);
+  const parsed = Bootstrap.safeParse(source);
   if (!parsed.success) {
     throw new Error(
       `Invalid Storm Account bootstrap: ${parsed.error.issues.map((issue) => issue.path.join(".")).join(", ")}`,
@@ -62,7 +71,7 @@ async function main(): Promise<void> {
     );
   }
   const flags = env.FEATURE_FLAGS_MODE === "flags";
-  if (flags) await initFeatureFlags({ environment: Bun.env });
+  if (flags) await initFeatureFlags({ environment: source });
   const behavior = defineConfig({
     definition: {
       enabled: {
@@ -93,7 +102,7 @@ async function main(): Promise<void> {
     queue,
     loginKey: Buffer.from(env.STORM_ACCOUNT_LOGIN_HMAC_KEY, "base64url"),
     origin: env.STORM_ACCOUNT_PUBLIC_ORIGIN,
-    clientRoot: path.resolve(import.meta.dir, "../client"),
+    clientRoot: env.STORM_ACCOUNT_CLIENT_ROOT,
     enabled: () => behavior.value("enabled"),
     metrics,
   });
@@ -134,8 +143,7 @@ async function main(): Promise<void> {
     process.stdout.write(
       `Storm Account listening on ports ${String(publicServer.port)}, ${String(internalServer.port)}, and ${String(metricsServer.port)}\n`,
     );
-    process.once("SIGTERM", () => void cleanup());
-    process.once("SIGINT", () => void cleanup());
+    return cleanup;
   } catch (error) {
     reportServerError(error);
     await cleanup();
@@ -143,4 +151,19 @@ async function main(): Promise<void> {
   }
 }
 
-await main();
+if (process.argv.includes("--smoke")) {
+  const stop = await start({
+    ...SMOKE_ENVIRONMENT,
+    STORM_ACCOUNT_CLIENT_ROOT: Bun.env["STORM_ACCOUNT_CLIENT_ROOT"],
+  });
+  try {
+    await probeListeners();
+  } finally {
+    await stop();
+  }
+  process.stdout.write("Storm Account smoke passed\n");
+} else {
+  const stop = await start(Bun.env);
+  process.once("SIGTERM", () => void stop());
+  process.once("SIGINT", () => void stop());
+}

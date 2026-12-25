@@ -487,18 +487,8 @@ const commands: Record<string, SmokeCommand> = {
     env: localEnv(17_465, { AGENTS_DATABASE_URL: `${SMOKE_POSTGRES}agents` }),
   },
   "storm-account": {
-    command: backgroundProbeSmoke(
-      "storm-account",
-      "dist/server/index.js",
-      `const health = await Promise.all([17424, 17425].map(port => fetch("http://127.0.0.1:" + port + "/healthz"))); if (health.some(response => !response.ok)) process.exit(1);`,
-    ),
-    env: localEnv(17_424, {
-      STORM_ACCOUNT_INTERNAL_PORT: "17425",
-      STORM_ACCOUNT_PUBLIC_ORIGIN: "http://127.0.0.1:17424",
-      STORM_ACCOUNT_DATABASE_PATH: "/tmp/storm-account-smoke.sqlite",
-      STORM_ACCOUNT_LOGIN_HMAC_KEY: "A".repeat(43),
-      STORM_ACCOUNT_INTERNAL_TOKEN: "test-only-account-smoke-bearer-token",
-    }),
+    command: "/usr/local/bin/storm-account --smoke",
+    env: {},
   },
   "llm-gateway": {
     command: "/usr/local/bin/llm-gateway --smoke",

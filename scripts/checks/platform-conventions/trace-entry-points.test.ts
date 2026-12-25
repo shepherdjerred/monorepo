@@ -119,3 +119,27 @@ test("reports a container with no Dockerfile as not running the source", async (
     untraced: [],
   });
 });
+
+test("matches a Bun compiled binary to the entry point built into it", async () => {
+  await write({
+    "packages/example/Dockerfile": [
+      "RUN cd packages/example && bun run build:client \\",
+      "  && bun build --compile --aot --outfile=/out/example src/index.ts",
+      'CMD ["/usr/local/bin/example"]',
+    ].join("\n"),
+    ...TRACED_APP,
+    [WORKER]: "initServerTracing({});",
+  });
+  expect(
+    await checkTraceEntryPoints(
+      root,
+      new Map([
+        ["example", SERVICE],
+        ["other", WORKER],
+      ]),
+    ),
+  ).toEqual({
+    misnamed: [`other does not run ${WORKER}`],
+    untraced: [],
+  });
+});

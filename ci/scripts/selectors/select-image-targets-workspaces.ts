@@ -79,6 +79,12 @@ export const PARTIAL_WORKSPACE_SOURCE_INPUTS: Readonly<
   "scout-for-lol": OPS_MODEL_MANIFEST_ONLY,
   "storm-brain": OPS_MODEL_MANIFEST_ONLY,
   streambot: OPS_MODEL_MANIFEST_ONLY,
+  "storm-account": {
+    "packages/the-storm": [
+      "packages/the-storm/package.json",
+      "packages/the-storm/contracts/player-settings.json",
+    ],
+  },
   "storm-forum": {
     "packages/ops-model": [
       "packages/ops-model/package.json",

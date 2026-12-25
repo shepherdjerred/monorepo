@@ -945,10 +945,10 @@
   "max-lines": {
     "ci/scripts/images/bake-images.ts": 472,
     "ci/scripts/images/guards/workspace-import-graph.ts": 485,
-    "ci/scripts/images/smoke-app-in-image.ts": 486,
+    "ci/scripts/images/smoke-app-in-image.ts": 476,
     "ci/scripts/images/update-ci-image-pin-core.ts": 460,
     "ci/scripts/images/update-ci-image-pin.ts": 482,
-    "ci/scripts/selectors/select-image-targets.ts": 454,
+    "ci/scripts/selectors/select-image-targets.ts": 453,
     "packages/agent-identity/src/client.ts": 485,
     "packages/agent-identity/src/registry-contract.ts": 477,
     "packages/agents/src/client/format.ts": 406,

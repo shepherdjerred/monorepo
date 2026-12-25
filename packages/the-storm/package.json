@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./contracts/player-settings.json": "./contracts/player-settings.json",
     "./promotion/targets.json": "./promotion/targets.json",
     "./promotion/discord-invites.json": "./promotion/discord-invites.json",
     "./maintenance-status.json": "./maintenance-status.json",

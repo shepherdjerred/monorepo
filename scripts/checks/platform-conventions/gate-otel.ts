@@ -230,6 +230,22 @@ async function nearestDockerfile(root: string, source: string) {
   return;
 }
 
+/** Entry script compiled into `binary` by `bun build --compile`, if any. */
+function compiledBunEntry(
+  dockerfile: string,
+  binary: string,
+): string | undefined {
+  const joined = dockerfile.replaceAll(/\\\r?\n/gu, " ");
+  for (const [, line] of joined.matchAll(/\bbun\s+build\b([^\n;&|]+)/gu)) {
+    if (line === undefined || !/\s--compile\b/u.test(line)) continue;
+    const outfile = /--outfile(?:=|\s+)([^\s"']+)/u.exec(line)?.[1];
+    if (outfile === undefined || path.posix.basename(outfile) !== binary)
+      continue;
+    return [...line.matchAll(/[^\s"']+\.(?:ts|js)\b/gu)].at(-1)?.[0];
+  }
+  return;
+}
+
 /** Whether the image, or the script the container names, runs `source`. */
 async function runsSource(root: string, entry: string, source: string) {
   const [, script] = entry.split(" ", 2);
@@ -238,9 +254,16 @@ async function runsSource(root: string, entry: string, source: string) {
   if (dockerfile === undefined) return false;
   const command = defaultCommand(dockerfile.text);
   if (command === undefined) return false;
-  return source.endsWith(".rs")
-    ? path.posix.basename(command) === path.posix.basename(dockerfile.directory)
-    : `/${source}`.endsWith(`/${command}`);
+  if (source.endsWith(".rs")) {
+    return (
+      path.posix.basename(command) === path.posix.basename(dockerfile.directory)
+    );
+  }
+  const compiled = compiledBunEntry(
+    dockerfile.text,
+    path.posix.basename(command),
+  );
+  return `/${source}`.endsWith(`/${compiled ?? command}`);
 }
 
 type EntryPointReport = {

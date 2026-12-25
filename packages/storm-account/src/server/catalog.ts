@@ -1,9 +1,6 @@
+import rawCatalog from "@shepherdjerred/the-storm/contracts/player-settings.json" with { type: "json" };
 import { z } from "zod";
 import type { SettingValue, Snapshot } from "#account/contract.ts";
-
-const rawCatalog: unknown = await Bun.file(
-  new URL("../../../the-storm/contracts/player-settings.json", import.meta.url),
-).json();
 
 const Category = z.strictObject({
   id: z.string(),

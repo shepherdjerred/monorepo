@@ -47,7 +47,6 @@ import {
 export const TARGET_PATH_PREFIXES: Readonly<Record<string, readonly string[]>> =
   {
     ...APT_SNAPSHOT_PREFIXES,
-    "storm-account": ["packages/the-storm/contracts/player-settings.json"],
     "scout-for-lol": [
       APT_SNAPSHOT,
       "packages/scout-for-lol/scripts/contract-hash.ts",
