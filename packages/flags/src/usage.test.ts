@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import { FlagsUsageResponseSchema } from "@shepherdjerred/feature-flags/flags-wire.ts";
 import { createFlagsEvaluationApp } from "./app.ts";
 import { createFlagsApp } from "./app.test-support.ts";
+import { asyncFlagsRepository } from "./repository.ts";
 import { FlagStore } from "./store.ts";
 import {
   createFlagsUsageTracker,
@@ -177,4 +178,31 @@ test("GET /v1/usage requires management auth, is not on the evaluation port, and
   expect(usage.static.unreferenced).not.toContain("alert-dashboard-email-from");
   expect(usage.static.unreferenced).not.toContain("alert-dashboard-email-to");
   expect(usage.static.flags["alert-dashboard-email-from"]).toBeUndefined();
+});
+
+test("a read that the store had to repeat counts once", async () => {
+  const sqlite = asyncFlagsRepository(FlagStore.open(":memory:"));
+  await sqlite.seedFromInventory({ kind: "system", id: "seed" });
+  const usage = createFlagsUsageTracker();
+  const evaluation = createFlagsEvaluationApp({
+    store: {
+      ...sqlite,
+      recovery: {
+        ...sqlite.recovery,
+        run: async (read) => {
+          await read();
+          return read();
+        },
+      },
+    },
+    usage,
+  });
+  const response = await evaluation.request(
+    "/v1/deployments/scout/prod/snapshot",
+  );
+  expect(response.status).toBe(200);
+  expect(usage.fetches("scout/prod")).toMatchObject({
+    fetches200: 1,
+    fetches304: 0,
+  });
 });

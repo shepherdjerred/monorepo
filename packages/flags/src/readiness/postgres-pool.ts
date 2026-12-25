@@ -50,8 +50,13 @@ export function createFlagsPrismaClient(
   databaseUrl: string,
   overrides: PoolConfig = {},
 ): PrismaClient {
+  return createPrismaClientOn(createFlagsPool(databaseUrl, overrides));
+}
+
+/** The client owns `pool`: disconnecting it ends the pool. */
+export function createPrismaClientOn(pool: Pool): PrismaClient {
   return new PrismaClient({
-    adapter: new PrismaPg(createFlagsPool(databaseUrl, overrides), {
+    adapter: new PrismaPg(pool, {
       disposeExternalPool: true,
       onPoolError: (error) => {
         console.warn(

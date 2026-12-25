@@ -24,9 +24,11 @@ import {
   type PendingAuditRow,
 } from "./postgres-audit.ts";
 import {
-  createFlagsPrismaClient,
+  createFlagsPool,
+  createPrismaClientOn,
   FLAGS_SERVING_LIMITS,
 } from "./readiness/postgres-pool.ts";
+import { createReadRecovery } from "./readiness/read-recovery.ts";
 import type { FlagsAuditRepository, FlagsRepository } from "./repository.ts";
 import {
   batchFailure,
@@ -34,6 +36,7 @@ import {
   findMissingKeys,
   finishCreateMissing,
   finishRetire,
+  NO_READ_RECOVERY,
   revisionFailure,
   toCachedDeployment,
   type ApplyFailure,
@@ -41,6 +44,7 @@ import {
   type DeploymentDocument,
   type DeploymentSummary,
   type FlagStoreOptions,
+  type ReadRecovery,
   type RetireFailure,
 } from "./store-shared.ts";
 
@@ -59,6 +63,7 @@ export class PostgresFlagsStore implements FlagsRepository {
     private readonly prisma: PrismaClient,
     private readonly now: () => Date,
     private readonly ownsClient: boolean,
+    readonly recovery: ReadRecovery,
   ) {
     this.audit = new PostgresFlagAuditLog(prisma);
   }
@@ -67,10 +72,12 @@ export class PostgresFlagsStore implements FlagsRepository {
     databaseUrl: string,
     { now = () => new Date() }: FlagStoreOptions = {},
   ): Promise<PostgresFlagsStore> {
-    const prisma = createFlagsPrismaClient(databaseUrl, FLAGS_SERVING_LIMITS);
+    const pool = createFlagsPool(databaseUrl, FLAGS_SERVING_LIMITS);
+    const prisma = createPrismaClientOn(pool);
     try {
       await ensureAuditStartedAt(prisma, now);
-      return new PostgresFlagsStore(prisma, now, true);
+      const recovery = createReadRecovery(pool);
+      return new PostgresFlagsStore(prisma, now, true, recovery);
     } catch (error) {
       await prisma.$disconnect();
       throw error;
@@ -85,7 +92,8 @@ export class PostgresFlagsStore implements FlagsRepository {
     }: FlagStoreOptions & { readonly ownsClient?: boolean } = {},
   ): Promise<PostgresFlagsStore> {
     await ensureAuditStartedAt(prisma, now);
-    return new PostgresFlagsStore(prisma, now, ownsClient);
+    // The caller's pool is unknown here, so its reads are not repeated.
+    return new PostgresFlagsStore(prisma, now, ownsClient, NO_READ_RECOVERY);
   }
 
   async missingDeployments(
