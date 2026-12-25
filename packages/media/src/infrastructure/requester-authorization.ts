@@ -1,21 +1,42 @@
-import { Prisma } from "#generated/prisma/client.ts";
+import { Prisma, type PlexIdentityMapping } from "#generated/prisma/client.ts";
 import type { MediaActor } from "#application/auth.ts";
 import { MediaError } from "#application/errors.ts";
 
 export const REQUESTER_ACCESS_MAX_AGE_MS = 300_000;
+
+type RequesterScope = {
+  kind: "movie" | "series" | "season" | "episode";
+  serverMachineId?: string;
+  sectionId?: string;
+};
+
+/** One actor and target profile, share-locked and read in the caller's transaction. */
+export type LockedRequester = {
+  currentActor: MediaActor;
+  targetUserId: string;
+  mapping: PlexIdentityMapping | null;
+};
 
 /** Caller locks media, effective claims and runtime first; identities stay stable through commit. */
 export async function authorizeRequester(
   db: Prisma.TransactionClient,
   actor: MediaActor,
   targetUserId: string,
-  settings: {
-    kind: "movie" | "series" | "season" | "episode";
-    serverMachineId?: string;
-    sectionId?: string;
-  },
+  settings: RequesterScope,
 ): Promise<MediaActor> {
-  const currentActor = await lockUnrestrictedRequesters(
+  return requireRequesterAccess(
+    await lockRequester(db, actor, targetUserId),
+    settings,
+  );
+}
+
+/** The result is only valid inside this transaction, whose SHARE locks keep every row it holds unchanged. */
+export async function lockRequester(
+  db: Prisma.TransactionClient,
+  actor: MediaActor,
+  targetUserId: string,
+): Promise<LockedRequester> {
+  const { currentActor, lockedMappings } = await lockUnrestrictedRequesters(
     db,
     actor.id,
     targetUserId,
@@ -26,19 +47,32 @@ export async function authorizeRequester(
       "Only the owner can request for another profile",
       403,
     );
+  // FOR SHARE cannot lock an absent row, so a mapping committed since then stays missing here.
+  const mapping = lockedMappings.has(targetUserId)
+    ? await db.plexIdentityMapping.findUnique({
+        where: { userId: targetUserId },
+      })
+    : null;
+  return { currentActor, targetUserId, mapping };
+}
+
+/** Call once per media item: the library and the age of the evidence are both checked here. */
+export function requireRequesterAccess(
+  requester: LockedRequester,
+  settings: RequesterScope,
+): MediaActor {
+  const { currentActor, targetUserId, mapping } = requester;
+  const personal = targetUserId === currentActor.id;
   if (settings.serverMachineId === undefined)
     throw new MediaError(
       "plex_scope_unconfigured",
       "Plex authorization is not configured",
       503,
     );
-  const mapping = await db.plexIdentityMapping.findUnique({
-    where: { userId: targetUserId },
-  });
   if (
     mapping?.serverMachineId !== settings.serverMachineId ||
     mapping.verifiedAt === null ||
-    (targetUserId === actor.id && mapping.plexRestricted) ||
+    (personal && mapping.plexRestricted) ||
     mapping.verifiedAt.getTime() > Date.now() ||
     Date.now() - mapping.verifiedAt.getTime() > REQUESTER_ACCESS_MAX_AGE_MS ||
     !mapping.permittedMediaKinds.includes(
@@ -47,8 +81,7 @@ export async function authorizeRequester(
     mapping.permittedSectionIds.length === 0 ||
     (settings.sectionId !== undefined &&
       !mapping.permittedSectionIds.includes(settings.sectionId)) ||
-    (targetUserId !== actor.id &&
-      (mapping.kind !== "managed" || mapping.homeUserId === null))
+    (!personal && (mapping.kind !== "managed" || mapping.homeUserId === null))
   )
     throw new MediaError(
       "plex_library_access_required",
@@ -62,12 +95,12 @@ async function lockUnrestrictedRequesters(
   db: Prisma.TransactionClient,
   actorId: string,
   targetUserId: string,
-): Promise<MediaActor> {
+): Promise<{ currentActor: MediaActor; lockedMappings: Set<string> }> {
   const ids = [...new Set([actorId, targetUserId])].sort();
   await db.$queryRaw(
     Prisma.sql`SELECT id FROM "MediaUser" WHERE id IN (${Prisma.join(ids)}) ORDER BY id FOR SHARE`,
   );
-  await db.$queryRaw(
+  const mappings = await db.$queryRaw<{ userId: string }[]>(
     Prisma.sql`SELECT "userId" FROM "PlexIdentityMapping" WHERE "userId" IN (${Prisma.join(ids)}) ORDER BY "userId" FOR SHARE`,
   );
   const currentActor = await db.mediaUser.findUnique({
@@ -84,5 +117,8 @@ async function lockUnrestrictedRequesters(
       "This profile cannot create requests",
       403,
     );
-  return currentActor;
+  return {
+    currentActor,
+    lockedMappings: new Set(mappings.map((row) => row.userId)),
+  };
 }

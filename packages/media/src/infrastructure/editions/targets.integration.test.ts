@@ -97,6 +97,99 @@ test("existing unresolved lineage stays unresolved and a changed non-null root i
   ).toMatchObject({ editionRootId: series.id, automationEpoch: -1 });
 });
 
+test("a season's targets come back in id order with their own values, and one changed or missing target rejects them all", async () => {
+  const db = cluster.database;
+  const series = await db.mediaItem.create({
+    data: { kind: "series", title: "Season targets" },
+  });
+  const episodes = await db.mediaItem.createManyAndReturn({
+    data: Array.from({ length: 6 }, (_, index) => ({
+      kind: "episode",
+      title: `Episode ${String(index + 1)}`,
+      parentId: series.id,
+      version: index,
+    })),
+  });
+  const ids = episodes.map((episode) => episode.id).toSorted();
+  const scopes = ids.toReversed().map((id) => defaultScope(id));
+  await db.$transaction((tx) =>
+    lockDefaultScopes(tx, scopes, { createMissing: true }),
+  );
+  for (const [generation, id] of ids.entries())
+    await db.mediaIntent.update({
+      where: targetWhere(defaultScope(id)),
+      data: { generation },
+    });
+  // Other editions sort on both sides of "default" and must never be returned.
+  await db.mediaIntent.createMany({
+    data: ids.flatMap((mediaId) =>
+      ["another-inert", "future-inert"].map((edition) => ({
+        mediaId,
+        edition,
+        editionRootId: series.id,
+        generation: 99,
+      })),
+    ),
+  });
+  const lock = () =>
+    db.$transaction((tx) =>
+      lockDefaultScopes(tx, scopes, { createMissing: false }),
+    );
+  expect(await lock()).toMatchObject(
+    ids.map((id, generation) => ({
+      existed: true,
+      target: {
+        mediaId: id,
+        scope: defaultScope(id),
+        rootMediaId: series.id,
+        generation,
+        mediaVersion: episodes.find((episode) => episode.id === id)?.version,
+      },
+    })),
+  );
+  const other = await db.mediaItem.create({
+    data: { kind: "series", title: "Another season's root" },
+  });
+  const changed = targetWhere(defaultScope(ids[3] ?? ""));
+  await db.mediaIntent.update({
+    where: changed,
+    data: { editionRootId: other.id },
+  });
+  await expect(lock()).rejects.toMatchObject({ code: "lineage_unresolved" });
+  await db.mediaIntent.delete({ where: changed });
+  await expect(lock()).rejects.toThrow(
+    "Expected default media target is missing",
+  );
+});
+
+test("repeated ids lock and return each target once, and no ids return nothing", async () => {
+  const db = cluster.database;
+  const movies = await db.mediaItem.createManyAndReturn({
+    data: ["First", "Second"].map((title) => ({ kind: "movie", title })),
+  });
+  const ids = movies.map((movie) => movie.id).toSorted();
+  const lock = (mediaIds: readonly string[], createMissing: boolean) =>
+    db.$transaction((tx) =>
+      lockDefaultScopes(
+        tx,
+        mediaIds.map((id) => defaultScope(id)),
+        { createMissing },
+      ),
+    );
+  const repeated = [...ids.toReversed(), ...ids];
+  for (const existed of [false, true]) {
+    const locked = await lock(repeated, !existed);
+    expect(
+      locked.map((row) => ({ id: row.target.mediaId, existed: row.existed })),
+    ).toEqual(ids.map((id) => ({ id, existed })));
+  }
+  expect(await db.mediaIntent.count({ where: { mediaId: { in: ids } } })).toBe(
+    2,
+  );
+  for (const createMissing of [false, true])
+    expect(await lock([], createMissing)).toEqual([]);
+});
+
 test("availability mirror changes only the default state and rolls back the original CAS if a target is absent", async () => {
   const db = cluster.database;
   const media = await db.mediaItem.create({
