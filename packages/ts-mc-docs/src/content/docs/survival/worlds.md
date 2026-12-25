@@ -37,10 +37,12 @@ Round border, radius 3,000 blocks.
 
 ## The Nether
 
-The survival worlds share one Nether. When you enter from Frontier, your next Nether portal leads back to Frontier. Each player returns to the world they came from, even if two players use the same exit. Moving through the Nether can bring you to a different portal in that world.
+The survival worlds share one Nether. When you enter from Frontier, your next Nether portal leads back to Frontier. Each player returns to the world they came from, even if two players use the same exit. If you arrived by command, Stargate or from an arena, your portal leads to the survival world you have played in most recently. Moving through the Nether can bring you to a different portal in that world.
 
 Round border, radius 5,000 blocks.
 
 ## The End
+
+The survival worlds share one End. The exit portal takes you to your bed, or to Spawn if you don't have one. Teleports from Spawn are free, so use `/home` to get back to your own world.
 
 Round border, radius 4,000 blocks.

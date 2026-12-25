@@ -94,3 +94,67 @@ test("two survival worlds share a Nether portal and each player returns to their
     }
   }
 });
+
+async function inWorld(
+  rcon: RconClient,
+  name: string,
+  world: string,
+): Promise<boolean> {
+  const result = await rcon.command(`data get entity ${name} Dimension`);
+  return result.includes(`"${world}"`);
+}
+
+async function portalReady(rcon: RconClient, name: string): Promise<void> {
+  await waitUntil(
+    `${name} is ready to enter a portal again`,
+    async () => {
+      const cooldown = await rcon.command(
+        `data get entity ${name} PortalCooldown`,
+      );
+      return cooldown.trimEnd().endsWith(": 0");
+    },
+    30_000,
+  );
+}
+
+test("a plugin trip and a thrown pearl still lead out of the Nether to the main world", async ({
+  rcon,
+  bot,
+}) => {
+  const name = bot.username;
+  const worlds = [frontier, original, nether];
+  try {
+    for (const world of worlds) await placeFrame(rcon, world);
+    // Like an arena visit: out to the original world and back by command.
+    await rcon.command(
+      `${atFrame(original)} run minecraft:tp ${name} ~0.5 ~ ~2.5`,
+    );
+    await rcon.command(
+      `${atFrame(nether)} run minecraft:tp ${name} ~0.5 ~ ~2.5`,
+    );
+    await waitUntil(`${name} reached the Nether`, () =>
+      inWorld(rcon, name, nether),
+    );
+    await rcon.command(`item replace entity ${name} hotbar.0 with ender_pearl`);
+    await portalReady(rcon, name);
+    // The bot may throw before it sees a turn, so throw south, the way it
+    // already faces, from the portal's north side.
+    await rcon.command(
+      `${atFrame(nether)} run minecraft:tp ${name} ~0.5 ~ ~-0.5 0 0`,
+    );
+    bot.setQuickBarSlot(0);
+    await waitUntil(`${name} holds the pearl`, () =>
+      Promise.resolve(bot.heldItem?.name === "ender_pearl"),
+    );
+    bot.activateItem();
+    await waitUntil(
+      `${name} followed the pearl to Frontier`,
+      () => inWorld(rcon, name, frontier),
+      30_000,
+    );
+  } finally {
+    for (const world of worlds) {
+      await rcon.command(`${atFrame(world)} run forceload remove ~ ~`);
+    }
+  }
+});
