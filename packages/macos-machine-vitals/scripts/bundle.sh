@@ -65,7 +65,7 @@ if [[ "${1:-}" == --install ]]; then
     while IFS= read -r pid; do
       if ! is_installed_process "$pid"; then continue; fi
       kill -TERM "$pid"
-      for (( attempt=0; attempt<40; attempt++ )); do
+      for ((attempt = 0; attempt < 40; attempt++)); do
         if ! is_installed_process "$pid"; then break; fi
         sleep 0.1
       done
@@ -73,7 +73,7 @@ if [[ "${1:-}" == --install ]]; then
         echo "Machine Vitals is still running, so the update was cancelled." >&2
         exit 1
       fi
-    done <<< "$running_pids"
+    done <<<"$running_pids"
   elif [[ $? != 1 ]]; then
     exit 1
   fi

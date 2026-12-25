@@ -41,7 +41,7 @@ for platform in x64 ARM64; do
 
   # App.xaml, MainWindow.xaml, and Views/GreetingView.xaml compile to XBF.
   xbf_count=$(grep -a -o -P 'XBF\x00' "$contents/resources.pri" | wc -l)
-  if (( xbf_count < 3 )); then
+  if ((xbf_count < 3)); then
     echo "selftest: resources.pri embeds $xbf_count XBF files, expected 3" >&2
     exit 1
   fi

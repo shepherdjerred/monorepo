@@ -24,8 +24,8 @@ fetch() { # url sha256 dest
 }
 
 each() { # jq-filter dest-subdir
-  jq -r "$1 | [.url, .sha256, .file] | @tsv" "$manifest" |
-    while IFS=$'\t' read -r url sha file; do
+  jq -r "$1 | [.url, .sha256, .file] | @tsv" "$manifest" \
+    | while IFS=$'\t' read -r url sha file; do
       fetch "$url" "$sha" "$out/$2/$file"
     done
 }

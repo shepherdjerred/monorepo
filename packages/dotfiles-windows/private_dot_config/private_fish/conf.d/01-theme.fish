@@ -16,9 +16,9 @@ function __windows_theme_rewrite_line --argument-names path regex replacement
         else
             set -a updated $line
         end
-    end < $path
+    end <$path
     if test $changed -eq 1
-        printf '%s\n' $updated > $path
+        printf '%s\n' $updated >$path
     end
 end
 
@@ -48,7 +48,7 @@ if test -f $starship_config
     while read -l line
         set -a starship_lines "$line"
     end <$starship_config
-    printf '%s\n' $starship_lines > $starship_config
+    printf '%s\n' $starship_lines >$starship_config
 end
 __windows_theme_rewrite_line ~/.config/atuin/config.toml '^name = "catppuccin-(latte|frappe|macchiato|mocha)"' "name = \"catppuccin-$flavor\""
 __windows_theme_rewrite_line ~/.config/btop/btop.conf '^color_theme = "catppuccin_(latte|frappe|macchiato|mocha)"' "color_theme = \"catppuccin_$flavor\""

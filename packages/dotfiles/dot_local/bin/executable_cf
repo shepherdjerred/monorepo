@@ -18,9 +18,9 @@ CF_VERSION=0.15.0
 # documented bootstrap step fail for a command that never needed auth. Everything
 # else still fails closed below.
 case "${1:-}" in
---version | --help | -h)
-  exec bunx "cf@${CF_VERSION}" "$@"
-  ;;
+  --version | --help | -h)
+    exec bunx "cf@${CF_VERSION}" "$@"
+    ;;
 esac
 
 # The token is deliberately named CF_API_TOKEN rather than CLOUDFLARE_API_TOKEN.

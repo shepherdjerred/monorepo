@@ -110,8 +110,10 @@ if [ -z "${AGENT_EFFORT:-}" ]; then
       case "$arg" in
         model_reasoning_effort=*)
           effort_val=${arg#model_reasoning_effort=}
-          effort_val=${effort_val#\"}; effort_val=${effort_val%\"}
-          effort_val=${effort_val#\'}; effort_val=${effort_val%\'}
+          effort_val=${effort_val#\"}
+          effort_val=${effort_val%\"}
+          effort_val=${effort_val#\'}
+          effort_val=${effort_val%\'}
           parsed_effort=$effort_val
           ;;
       esac
@@ -132,8 +134,10 @@ if [ -z "${AGENT_EFFORT:-}" ]; then
         ;;
       -cmodel_reasoning_effort=*)
         effort_val=${arg#-cmodel_reasoning_effort=}
-        effort_val=${effort_val#\"}; effort_val=${effort_val%\"}
-        effort_val=${effort_val#\'}; effort_val=${effort_val%\'}
+        effort_val=${effort_val#\"}
+        effort_val=${effort_val%\"}
+        effort_val=${effort_val#\'}
+        effort_val=${effort_val%\'}
         parsed_effort=$effort_val
         ;;
     esac
@@ -175,7 +179,7 @@ if [ -z "${AGENT_HARNESS_VERSION:-}" ] && [ -n "${HOME:-}" ]; then
         2) cached_real=$cache_line ;;
         3) cached_version=$cache_line ;;
       esac
-    done < "$version_cache"
+    done <"$version_cache"
   fi
   harness_version=""
   if [ -n "$bin_mtime" ] && [ "$cached_mtime" = "$bin_mtime" ] && [ "$cached_real" = "$real" ]; then
@@ -198,7 +202,7 @@ if [ -z "${AGENT_HARNESS_VERSION:-}" ] && [ -n "${HOME:-}" ]; then
     fi
     if [ -n "$bin_mtime" ] && mkdir -p "$version_cache_dir"; then
       tmp_cache="$version_cache.$$.tmp"
-      if printf '%s\n%s\n%s\n' "$bin_mtime" "$real" "$harness_version" > "$tmp_cache"; then
+      if printf '%s\n%s\n%s\n' "$bin_mtime" "$real" "$harness_version" >"$tmp_cache"; then
         if ! mv -f "$tmp_cache" "$version_cache"; then
           rm -f "$tmp_cache"
         fi
@@ -251,7 +255,7 @@ proc_env_has_grok_proxy() {
     env_dump=$(ps eww -o command= -p "$target_pid") || env_dump=""
   fi
   case " $env_dump " in
-    *" HOME="*|*" PATH="*) ;;
+    *" HOME="* | *" PATH="*) ;;
     *) return 0 ;;
   esac
   case " $env_dump " in
@@ -318,8 +322,8 @@ if [ -n "${HC_TERMINAL_ID:-}" ] && [ -n "${OSC7577_TOKEN:-}" ] && command -v too
 fi
 
 exec_agent() {
-  if [ -z "${HERDR_AGENT_USAGE_PROVIDER:-}" ] && [ -n "${HC_TERMINAL_ID:-}" ] &&
-     [ -t 0 ] && [ -t 1 ] && command -v hc >/dev/null 2>&1; then
+  if [ -z "${HERDR_AGENT_USAGE_PROVIDER:-}" ] && [ -n "${HC_TERMINAL_ID:-}" ] \
+    && [ -t 0 ] && [ -t 1 ] && command -v hc >/dev/null 2>&1; then
     case "$name" in
       claude) usage_provider=claude-code ;;
       agy) usage_provider=antigravity ;;
@@ -345,38 +349,56 @@ if [ "${AGENT_SAFE:-}" = 1 ]; then
   for arg in "$@"; do
     if [ "$expect_config" = 1 ]; then
       case "$arg" in
-        *approval_policy*|*sandbox_mode*) echo "agent-exec: $arg conflicts with AGENT_SAFE's Codex settings" >&2; exit 2 ;;
+        *approval_policy* | *sandbox_mode*)
+          echo "agent-exec: $arg conflicts with AGENT_SAFE's Codex settings" >&2
+          exit 2
+          ;;
       esac
       expect_config=0
       continue
     fi
     if [ "$expect_mode" = 1 ]; then
       case "$arg" in
-        default|manual|plan|auto|dontAsk|acceptEdits) ;;
-        *) echo "agent-exec: unsafe permission mode for AGENT_SAFE: $arg" >&2; exit 2 ;;
+        default | manual | plan | auto | dontAsk | acceptEdits) ;;
+        *)
+          echo "agent-exec: unsafe permission mode for AGENT_SAFE: $arg" >&2
+          exit 2
+          ;;
       esac
       expect_mode=0
       continue
     fi
     case "$arg" in
       --) break ;;
-      --dangerously-*|--always-approve|--always-approve=*|--yolo|--yolo=*|--force|--force=*|--disable-sandbox|--disable-sandbox=*)
-        echo "agent-exec: $arg conflicts with AGENT_SAFE" >&2; exit 2 ;;
+      --dangerously-* | --always-approve | --always-approve=* | --yolo | --yolo=* | --force | --force=* | --disable-sandbox | --disable-sandbox=*)
+        echo "agent-exec: $arg conflicts with AGENT_SAFE" >&2
+        exit 2
+        ;;
       --permission-mode)
-        has_mode=1; expect_mode=1 ;;
+        has_mode=1
+        expect_mode=1
+        ;;
       --permission-mode=*)
         has_mode=1
         case "${arg#*=}" in
-          default|manual|plan|auto|dontAsk|acceptEdits) ;;
-          *) echo "agent-exec: unsafe permission mode for AGENT_SAFE" >&2; exit 2 ;;
-        esac ;;
+          default | manual | plan | auto | dontAsk | acceptEdits) ;;
+          *)
+            echo "agent-exec: unsafe permission mode for AGENT_SAFE" >&2
+            exit 2
+            ;;
+        esac
+        ;;
     esac
     case "$name:$arg" in
-      agy:--settings|agy:--settings=*|agy:--sandbox=*)
-        echo "agent-exec: $arg conflicts with AGENT_SAFE's session settings" >&2; exit 2 ;;
-      codex:-c|codex:--config) expect_config=1 ;;
-      codex:-a|codex:--ask-for-approval|codex:--ask-for-approval=*|codex:-s|codex:--sandbox|codex:--sandbox=*|codex:-c*approval_policy*|codex:-c*sandbox_mode*|codex:--config=*approval_policy*|codex:--config=*sandbox_mode*)
-        echo "agent-exec: $arg conflicts with AGENT_SAFE's Codex settings" >&2; exit 2 ;;
+      agy:--settings | agy:--settings=* | agy:--sandbox=*)
+        echo "agent-exec: $arg conflicts with AGENT_SAFE's session settings" >&2
+        exit 2
+        ;;
+      codex:-c | codex:--config) expect_config=1 ;;
+      codex:-a | codex:--ask-for-approval | codex:--ask-for-approval=* | codex:-s | codex:--sandbox | codex:--sandbox=* | codex:-c*approval_policy* | codex:-c*sandbox_mode* | codex:--config=*approval_policy* | codex:--config=*sandbox_mode*)
+        echo "agent-exec: $arg conflicts with AGENT_SAFE's Codex settings" >&2
+        exit 2
+        ;;
     esac
   done
   if [ "$expect_mode" = 1 ]; then
@@ -389,19 +411,24 @@ if [ "${AGENT_SAFE:-}" = 1 ]; then
   fi
   case "$name" in
     agy)
-      exec_agent --settings '{"toolPermission":"request-review","enableTerminalSandbox":true,"allowNonWorkspaceAccess":false}' "$@" ;;
-    claude|grok|agent)
+      exec_agent --settings '{"toolPermission":"request-review","enableTerminalSandbox":true,"allowNonWorkspaceAccess":false}' "$@"
+      ;;
+    claude | grok | agent)
       if [ "$has_mode" = 0 ]; then
         exec_agent --permission-mode default "$@"
       fi
-      exec_agent "$@" ;;
+      exec_agent "$@"
+      ;;
     codex)
-      exec_agent --ask-for-approval on-request --sandbox read-only "$@" ;;
+      exec_agent --ask-for-approval on-request --sandbox read-only "$@"
+      ;;
     muse)
-      exec_agent "$@" ;;
+      exec_agent "$@"
+      ;;
     *)
       echo "agent-exec: AGENT_SAFE does not support '$name'; refusing launch" >&2
-      exit 2 ;;
+      exit 2
+      ;;
   esac
 fi
 # Default flags are fixed words chosen by the wrappers (no spaces or globs), so

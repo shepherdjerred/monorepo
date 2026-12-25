@@ -238,6 +238,11 @@ function isDockerfile(name: string): boolean {
 const SHELL_STARTUP_FILE =
   /^(?:private_)?dot_(?:bash_env|bash_profile|bashrc|profile|zlogin|zprofile|zshenv|zshrc)$/u;
 
+/** True for a shell startup file, which only its name marks as shell. */
+export function isShellStartupFile(path: string): boolean {
+  return SHELL_STARTUP_FILE.test(basename(path));
+}
+
 /**
  * The file type of a path by its name, `"unknown"` for an extensionless file
  * whose shebang decides, or `undefined` for a file no tool reads. A chezmoi

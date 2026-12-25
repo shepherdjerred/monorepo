@@ -650,36 +650,36 @@ describe("gradle", () => {
   });
 });
 
-describe("owners", () => {
-  const context: ReachContext = {
-    oxfmtIgnored: gitignoreMatcher(["**/bin/"]),
-    markdownlintIgnored: () => false,
-    ruffExcluded: gitignoreMatcher(["vendor"]),
-    pyrightExcluded: () => false,
-    oxlint: () => false,
-    workspace: (path) =>
-      path.startsWith("packages/storm/")
-        ? {
-            dir: "packages/storm",
-            commands: [
-              "ruff format --check tools/learning",
-              "mise exec -- gradle -p plugin spotlessCheck pmdMain",
-              "mise exec -- gradle -p client lint --console=plain",
-            ],
-          }
-        : undefined,
-    spotlessKotlin: new Map([
-      [
-        "packages/storm/plugin",
-        {
-          targets: ["**/*.gradle.kts", "build-logic/src/**/*.kt"],
-          excludes: ["**/build/**"],
-        },
-      ],
-    ]),
-    phpstanPaths: new Map([["packages/forum", ["addon"]]]),
-  };
+const context: ReachContext = {
+  oxfmtIgnored: gitignoreMatcher(["**/bin/"]),
+  markdownlintIgnored: () => false,
+  ruffExcluded: gitignoreMatcher(["vendor"]),
+  pyrightExcluded: () => false,
+  oxlint: () => false,
+  workspace: (path) =>
+    path.startsWith("packages/storm/")
+      ? {
+          dir: "packages/storm",
+          commands: [
+            "ruff format --check tools/learning",
+            "mise exec -- gradle -p plugin spotlessCheck pmdMain",
+            "mise exec -- gradle -p client lint --console=plain",
+          ],
+        }
+      : undefined,
+  spotlessKotlin: new Map([
+    [
+      "packages/storm/plugin",
+      {
+        targets: ["**/*.gradle.kts", "build-logic/src/**/*.kt"],
+        excludes: ["**/build/**"],
+      },
+    ],
+  ]),
+  phpstanPaths: new Map([["packages/forum", ["addon"]]]),
+};
 
+describe("owners", () => {
   test.each([
     ["bun scripts/php-format.ts --check", ["PHP-CS-Fixer"]],
     ["bun scripts/php-format.ts", []],
@@ -851,6 +851,7 @@ describe("owners", () => {
       "format:check": "oxfmt --check .",
       markdownlint: "x",
       shellcheck: "x",
+      shfmt: "x",
       hadolint: "x",
       ruff: "x",
       pyright: "x",
@@ -858,6 +859,6 @@ describe("owners", () => {
       "golangci-fmt": "x",
     };
     expect(unwiredRootTools(scripts, Object.keys(scripts))).toEqual([]);
-    expect(unwiredRootTools(scripts, ["format:check"])).toHaveLength(9);
+    expect(unwiredRootTools(scripts, ["format:check"])).toHaveLength(11);
   });
 });

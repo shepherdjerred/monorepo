@@ -37,6 +37,7 @@
     "format:check": "oxfmt --check .",
     "format:fix": "oxfmt --write .",
     "shellcheck": "bun scripts/tools/shellcheck.ts",
+    "shfmt": "bun scripts/tools/shfmt.ts",
     "check-shell-strict-mode": "bun scripts/checks/shell/check-shell-strict-mode.ts",
     "hadolint": "bun scripts/tools/hadolint.ts",
     "check-rust-lints": "bun scripts/checks/rust/check-rust-lints.ts",

@@ -23,7 +23,10 @@ fi
 case $(uname -m) in
   x86_64) swiftlint_platform=linux/amd64 ;;
   aarch64) swiftlint_platform=linux/arm64 ;;
-  *) echo "Unsupported SwiftLint CI build architecture" >&2; exit 1 ;;
+  *)
+    echo "Unsupported SwiftLint CI build architecture" >&2
+    exit 1
+    ;;
 esac
 swiftlint_build=$(mktemp -d)
 swiftlint_builder="facet-swiftlint-$(python3 -c 'import uuid; print(uuid.uuid4())')"

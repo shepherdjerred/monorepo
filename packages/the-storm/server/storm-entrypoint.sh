@@ -64,8 +64,8 @@ mirror_owned_roots() {
     mkdir -p "/data/$root"
     # --checksum: image layer mtimes are not a reliable change signal.
     rsync -r --checksum --delete --perms --chmod=D2775,F664 --omit-dir-times \
-      --itemize-changes "$source/" "/data/$root/" |
-      sed "s|^|[storm-entrypoint] $root: |"
+      --itemize-changes "$source/" "/data/$root/" \
+      | sed "s|^|[storm-entrypoint] $root: |"
   done </bundle/owned.roots
 }
 
@@ -124,8 +124,8 @@ install_world_protection() {
       echo "[storm-entrypoint] deferred protection profile for uninitialized ${dimension##*/}; restart after provisioning"
       continue
     fi
-    [[ -f $dimension/data/minecraft/world_gen_settings.dat ]] ||
-      fail "dimension ${dimension##*/} lacks native world-gen settings; finish provisioning before startup"
+    [[ -f $dimension/data/minecraft/world_gen_settings.dat ]] \
+      || fail "dimension ${dimension##*/} lacks native world-gen settings; finish provisioning before startup"
     if [[ ! -e $target ]]; then printf '{}\n' >"$target"; fi
     mc-image-helper patch "$definition"
   done

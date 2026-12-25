@@ -34,7 +34,10 @@ bun_install() {
 case "${CI_BUN_INSTALL_BACKEND:-}" in
   '') ;;
   copyfile) set -- "$@" --backend=copyfile ;;
-  *) echo 'Unsupported CI Bun install backend' >&2; exit 1 ;;
+  *)
+    echo 'Unsupported CI Bun install backend' >&2
+    exit 1
+    ;;
 esac
 
 case "$LOCK_MODE" in

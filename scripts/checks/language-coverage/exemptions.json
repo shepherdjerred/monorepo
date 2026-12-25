@@ -275,9 +275,6 @@
     "css|lint": {
       "closes": "D-W1: one root stylelint config"
     },
-    "fish|format": {
-      "closes": "B5: fish_indent --check"
-    },
     "fish|lint": {
       "closes": "B5, D-H1: fish --no-execute"
     },
@@ -392,9 +389,6 @@
         "packages/macos-cross-compiler": 1,
         "packages/windows-cross-compiler": 2
       }
-    },
-    "shell|format": {
-      "closes": "B5: shfmt"
     },
     "shell|lint": {
       "closes": "A5: select shell by shebang and name",

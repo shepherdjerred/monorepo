@@ -41,45 +41,45 @@ if ! awk '
   exit 1
 fi
 
-if ! rg -Fq 'mise_ci where node' "$TOOLCHAIN" ||
-  ! rg -Fq 'mise_ci install --yes --force node' "$TOOLCHAIN"; then
+if ! rg -Fq 'mise_ci where node' "$TOOLCHAIN" \
+  || ! rg -Fq 'mise_ci install --yes --force node' "$TOOLCHAIN"; then
   echo "CI toolchain must repair and verify Node for manifest Node runtimes" >&2
   exit 1
 fi
 
-if ! rg -Fxq 'export MISE_DOTNET_ISOLATED=1' "$TOOLCHAIN" ||
-  ! rg -Fq 'mise_ci install --yes --force dotnet' "$TOOLCHAIN"; then
+if ! rg -Fxq 'export MISE_DOTNET_ISOLATED=1' "$TOOLCHAIN" \
+  || ! rg -Fq 'mise_ci install --yes --force dotnet' "$TOOLCHAIN"; then
   echo "CI toolchain must keep .NET SDKs inside the install claim and repair stale records" >&2
   exit 1
 fi
 
-if ! rg -Fq 'ln -sf "$(mise which gh)" /usr/local/bin/gh' "$CI_IMAGE" ||
-  ! rg -Fq '&& gh --version' "$CI_IMAGE"; then
+if ! rg -Fq 'ln -sf "$(mise which gh)" /usr/local/bin/gh' "$CI_IMAGE" \
+  || ! rg -Fq '&& gh --version' "$CI_IMAGE"; then
   echo "ci image must expose the mise-owned gh binary to login shells" >&2
   exit 1
 fi
 
-if ! rg -wq 'util-linux' "$CI_IMAGE" ||
-  ! rg -Fq '&& flock --version' "$CI_IMAGE"; then
+if ! rg -wq 'util-linux' "$CI_IMAGE" \
+  || ! rg -Fq '&& flock --version' "$CI_IMAGE"; then
   echo "ci image must explicitly install and verify flock for cross-pod cache locking" >&2
   exit 1
 fi
 
-if ! rg -wq 'libxml2' "$CI_IMAGE" ||
-  ! rg -Fq "libxml2.so.2" "$TOOLCHAIN"; then
+if ! rg -wq 'libxml2' "$CI_IMAGE" \
+  || ! rg -Fq "libxml2.so.2" "$TOOLCHAIN"; then
   echo "CI toolchain must provide libxml2 for the mise-managed PostgreSQL binaries" >&2
   exit 1
 fi
 
-if ! rg -wq 'libicu72' "$CI_IMAGE" ||
-  ! rg -Fq "libicuuc.so." "$TOOLCHAIN"; then
+if ! rg -wq 'libicu72' "$CI_IMAGE" \
+  || ! rg -Fq "libicuuc.so." "$TOOLCHAIN"; then
   echo "CI toolchain must provide libicu for culture-sensitive .NET RegexOracle execution" >&2
   exit 1
 fi
 
-if ! rg -Fq 'COPY ci/scripts/android-sdk.sh' "$CI_IMAGE" ||
-  ! rg -Fq '"${TARGETARCH}" = amd64' "$CI_IMAGE" ||
-  ! rg -Fq 'bash ci/scripts/android-sdk.sh' "$TOOLCHAIN"; then
+if ! rg -Fq 'COPY ci/scripts/android-sdk.sh' "$CI_IMAGE" \
+  || ! rg -Fq '"${TARGETARCH}" = amd64' "$CI_IMAGE" \
+  || ! rg -Fq 'bash ci/scripts/android-sdk.sh' "$TOOLCHAIN"; then
   echo "CI Android bootstrap must be shared and scoped to supported x86_64 hosts" >&2
   exit 1
 fi
@@ -97,8 +97,8 @@ bash "${SCRIPT_DIR}/android-sdk.test.sh"
 for apt_test in apt-https apt-snapshot; do bash "${SCRIPT_DIR}/${apt_test}.test.sh"; done
 bash "${SCRIPT_DIR}/toolchain-mise-claim.test.sh"
 
-if ! rg -Fq 'bash ci/scripts/swiftlint/bootstrap.sh' "$TOOLCHAIN" ||
-  rg -Fq 'swiftlint-static' "$CI_IMAGE"; then
+if ! rg -Fq 'bash ci/scripts/swiftlint/bootstrap.sh' "$TOOLCHAIN" \
+  || rg -Fq 'swiftlint-static' "$CI_IMAGE"; then
   echo "CI must bootstrap capability-checked SwiftLint instead of a SourceKit-disabled binary" >&2
   exit 1
 fi
@@ -109,40 +109,40 @@ bash "${SCRIPT_DIR}/swiftlint/install-runtime.test.sh"
 bash "${SCRIPT_DIR}/swiftlint/extract-source.test.sh"
 python3 "${SCRIPT_DIR}/swiftlint/validate-inputs.py" "${SCRIPT_DIR}/../.."
 
-if rg -q 'playwright install|bun x' "$CI_PLAYWRIGHT_IMAGE" ||
-  ! rg -Fq 'Bun.file("/ms-playwright/.docker-info").json()' "$CI_PLAYWRIGHT_IMAGE" ||
-  ! rg -Fq 'typeof info.driverVersion !== "string"' "$CI_PLAYWRIGHT_IMAGE" ||
-  ! rg -Fq 'chromium-*/chrome-linux*/chrome' "$CI_PLAYWRIGHT_IMAGE" ||
-  ! rg -Fq 'firefox-*/firefox/firefox' "$CI_PLAYWRIGHT_IMAGE" ||
-  ! rg -Fq 'webkit-*/minibrowser-gtk/MiniBrowser' "$CI_PLAYWRIGHT_IMAGE"; then
+if rg -q 'playwright install|bun x' "$CI_PLAYWRIGHT_IMAGE" \
+  || ! rg -Fq 'Bun.file("/ms-playwright/.docker-info").json()' "$CI_PLAYWRIGHT_IMAGE" \
+  || ! rg -Fq 'typeof info.driverVersion !== "string"' "$CI_PLAYWRIGHT_IMAGE" \
+  || ! rg -Fq 'chromium-*/chrome-linux*/chrome' "$CI_PLAYWRIGHT_IMAGE" \
+  || ! rg -Fq 'firefox-*/firefox/firefox' "$CI_PLAYWRIGHT_IMAGE" \
+  || ! rg -Fq 'webkit-*/minibrowser-gtk/MiniBrowser' "$CI_PLAYWRIGHT_IMAGE"; then
   echo "Playwright CI image must use the pinned browser inventory without runtime installation" >&2
   exit 1
 fi
 
-if ! rg -Fq "mise install --locked bun node 'github:theseus-rs/postgresql-binaries' 'aqua:temporalio/cli'" "$CI_PLAYWRIGHT_IMAGE" ||
-  ! rg -Fq 'COPY .mise.toml mise.lock /workspace/' "$CI_PLAYWRIGHT_IMAGE" ||
-  ! rg -Fq 'minisign -V -P "${MISE_MINISIGN_PUBLIC_KEY}"' "$CI_PLAYWRIGHT_IMAGE" ||
-  ! rg -Fq 'id=github-download-token,env=GH_TOKEN,required=true' "$CI_PLAYWRIGHT_IMAGE"; then
+if ! rg -Fq "mise install --locked bun node 'github:theseus-rs/postgresql-binaries' 'aqua:temporalio/cli'" "$CI_PLAYWRIGHT_IMAGE" \
+  || ! rg -Fq 'COPY .mise.toml mise.lock /workspace/' "$CI_PLAYWRIGHT_IMAGE" \
+  || ! rg -Fq 'minisign -V -P "${MISE_MINISIGN_PUBLIC_KEY}"' "$CI_PLAYWRIGHT_IMAGE" \
+  || ! rg -Fq 'id=github-download-token,env=GH_TOKEN,required=true' "$CI_PLAYWRIGHT_IMAGE"; then
   echo "Playwright CI must bake the locked signed toolchain with a build-only download credential" >&2
   exit 1
 fi
 
-if ! rg -Fq 'ARG MISE_MINISIGN_PUBLIC_KEY=' "$CI_IMAGE" ||
-  ! rg -Fq 'minisign -V -P "${MISE_MINISIGN_PUBLIC_KEY}"' "$CI_IMAGE" ||
-  ! rg -Fq 'checksum_line="$(grep -F "  ./${mise_asset}" SHASUMS256.txt)"' "$CI_IMAGE" ||
-  rg -q '^ARG MISE_(AMD64|ARM64)_SHA256=' "$CI_IMAGE"; then
+if ! rg -Fq 'ARG MISE_MINISIGN_PUBLIC_KEY=' "$CI_IMAGE" \
+  || ! rg -Fq 'minisign -V -P "${MISE_MINISIGN_PUBLIC_KEY}"' "$CI_IMAGE" \
+  || ! rg -Fq 'checksum_line="$(grep -F "  ./${mise_asset}" SHASUMS256.txt)"' "$CI_IMAGE" \
+  || rg -q '^ARG MISE_(AMD64|ARM64)_SHA256=' "$CI_IMAGE"; then
   echo "ci image must derive mise asset checksums from the signed release manifest" >&2
   exit 1
 fi
 
-if ! rg -Fq 'export TMPDIR=/woodpecker/tmp' "$TOOLCHAIN" ||
-  ! rg -Fq 'chmod 1777 "$TMPDIR"' "$TOOLCHAIN" ||
-  ! rg -Fq 'export GRADLE_USER_HOME=/woodpecker/gradle' "$TOOLCHAIN"; then
+if ! rg -Fq 'export TMPDIR=/woodpecker/tmp' "$TOOLCHAIN" \
+  || ! rg -Fq 'chmod 1777 "$TMPDIR"' "$TOOLCHAIN" \
+  || ! rg -Fq 'export GRADLE_USER_HOME=/woodpecker/gradle' "$TOOLCHAIN"; then
   echo "Woodpecker steps must keep temporary files and tool homes off the OS disk" >&2
   exit 1
 fi
-if ! rg -Fq 'ln -s "$CI_CARGO_CACHE_DIR/$cargo_cache" "$cargo_home/$cargo_cache"' "$TOOLCHAIN" ||
-  rg -Fq 'export CARGO_HOME=' "$TOOLCHAIN"; then
+if ! rg -Fq 'ln -s "$CI_CARGO_CACHE_DIR/$cargo_cache" "$cargo_home/$cargo_cache"' "$TOOLCHAIN" \
+  || rg -Fq 'export CARGO_HOME=' "$TOOLCHAIN"; then
   echo "toolchain must link Cargo's caches to the shared claim without moving CARGO_HOME" >&2
   exit 1
 fi
@@ -163,23 +163,23 @@ fi
 expected_cargo_config=$'[profile.dev.package."*"]\ndebug = "none"'
 rm -rf "$cargo_debug_root/cargo-home"
 if ! env -u CI_CARGO_DEPENDENCY_DEBUG CARGO_HOME="$cargo_debug_root/cargo-home" \
-  bash -c '. "$1"' _ "$cargo_debug_block" ||
-  [ -e "$cargo_debug_root/cargo-home/config.toml" ]; then
+  bash -c '. "$1"' _ "$cargo_debug_block" \
+  || [ -e "$cargo_debug_root/cargo-home/config.toml" ]; then
   echo "toolchain.sh must not touch CARGO_HOME unless the pipeline asks for the override" >&2
   exit 1
 fi
 for _ in 1 2; do
   if ! CI_CARGO_DEPENDENCY_DEBUG=none CARGO_HOME="$cargo_debug_root/cargo-home" \
-    bash -c 'set -eu; . "$1"' _ "$cargo_debug_block" ||
-    [ "$(cat "$cargo_debug_root/cargo-home/config.toml")" != "$expected_cargo_config" ]; then
+    bash -c 'set -eu; . "$1"' _ "$cargo_debug_block" \
+    || [ "$(cat "$cargo_debug_root/cargo-home/config.toml")" != "$expected_cargo_config" ]; then
     echo "toolchain.sh must write the per-package dependency override, idempotently" >&2
     exit 1
   fi
 done
 printf '[build]\njobs = 1\n' >"$cargo_debug_root/cargo-home/config.toml"
 if CI_CARGO_DEPENDENCY_DEBUG=none CARGO_HOME="$cargo_debug_root/cargo-home" \
-  bash -c 'set -eu; . "$1"' _ "$cargo_debug_block" >"$cargo_debug_root/refusal.log" 2>&1 ||
-  [ "$(cat "$cargo_debug_root/cargo-home/config.toml")" != $'[build]\njobs = 1' ]; then
+  bash -c 'set -eu; . "$1"' _ "$cargo_debug_block" >"$cargo_debug_root/refusal.log" 2>&1 \
+  || [ "$(cat "$cargo_debug_root/cargo-home/config.toml")" != $'[build]\njobs = 1' ]; then
   echo "toolchain.sh must refuse to overwrite a Cargo config it did not write" >&2
   exit 1
 fi
@@ -187,24 +187,24 @@ rm -rf "$cargo_debug_root"
 
 # A recursive chmod copies every image-layer file it visits into the
 # container's writable layer, even when the mode already matches.
-if rg -q 'chmod -R' "$TOOLCHAIN" ||
-  ! rg -Fq 'expose_tree "${MISE_DATA_DIR}/installs/github-theseus-rs-postgresql-binaries"' "$TOOLCHAIN"; then
+if rg -q 'chmod -R' "$TOOLCHAIN" \
+  || ! rg -Fq 'expose_tree "${MISE_DATA_DIR}/installs/github-theseus-rs-postgresql-binaries"' "$TOOLCHAIN"; then
   echo "toolchain.sh must expose Postgres tools without a recursive chmod" >&2
   exit 1
 fi
 # Runtime installs on the shared mise claim need the same exposure, bounded to
 # the claim root, the installs directory and the Postgres install.
-if ! rg -Fq 'chmod a+rX "$(dirname "$MISE_INSTALLS_DIR")" "$MISE_INSTALLS_DIR"' "$TOOLCHAIN" ||
-  ! rg -Fq 'expose_tree "${MISE_INSTALLS_DIR}/github-theseus-rs-postgresql-binaries"' "$TOOLCHAIN" ||
-  rg -Fq 'export MISE_INSTALLS_DIR' "$TOOLCHAIN" ||
-  ! rg -Fq 'export MISE_DATA_DIR=/opt/mise' "$TOOLCHAIN"; then
+if ! rg -Fq 'chmod a+rX "$(dirname "$MISE_INSTALLS_DIR")" "$MISE_INSTALLS_DIR"' "$TOOLCHAIN" \
+  || ! rg -Fq 'expose_tree "${MISE_INSTALLS_DIR}/github-theseus-rs-postgresql-binaries"' "$TOOLCHAIN" \
+  || rg -Fq 'export MISE_INSTALLS_DIR' "$TOOLCHAIN" \
+  || ! rg -Fq 'export MISE_DATA_DIR=/opt/mise' "$TOOLCHAIN"; then
   echo "toolchain.sh must expose shared-claim Postgres installs while keeping MISE_DATA_DIR on the image" >&2
   exit 1
 fi
 
-if ! rg -Fq 'flock --shared 9' "$BUN_INSTALL_WRAPPER" ||
-  ! rg -Fq 'bun install "$@"' "$BUN_INSTALL_WRAPPER" ||
-  ! rg -Fq ') 9>"$CACHE_LOCK_FILE"' "$BUN_INSTALL_WRAPPER"; then
+if ! rg -Fq 'flock --shared 9' "$BUN_INSTALL_WRAPPER" \
+  || ! rg -Fq 'bun install "$@"' "$BUN_INSTALL_WRAPPER" \
+  || ! rg -Fq ') 9>"$CACHE_LOCK_FILE"' "$BUN_INSTALL_WRAPPER"; then
   echo "bun install wrapper must hold the shared cache lock for the complete install" >&2
   exit 1
 fi
@@ -220,38 +220,38 @@ if ! rg -Fq 'evidence_root="$MACOS_CI_HOST_HOME/.woodpecker/evidence"' "$MACOS_L
   echo "TaskNotes native failure evidence must survive Woodpecker's isolated HOME" >&2
   exit 1
 fi
-if ! rg -Fq 'WOODPECKER_BACKEND=local' "$MAC_CI_BOOTSTRAP" ||
-  ! rg -Fq 'WOODPECKER_AGENT_LABELS=platform=darwin/' "$MAC_CI_BOOTSTRAP" ||
-  ! rg -Fq 'PLUGIN_GIT_BIN="$HOME/.local/bin/plugin-git"' "$MAC_CI_BOOTSTRAP"; then
+if ! rg -Fq 'WOODPECKER_BACKEND=local' "$MAC_CI_BOOTSTRAP" \
+  || ! rg -Fq 'WOODPECKER_AGENT_LABELS=platform=darwin/' "$MAC_CI_BOOTSTRAP" \
+  || ! rg -Fq 'PLUGIN_GIT_BIN="$HOME/.local/bin/plugin-git"' "$MAC_CI_BOOTSTRAP"; then
   echo "macOS agent must run the local backend and carry the label the native lanes select on" >&2
   exit 1
 fi
-if ! rg -Fq 'mise_current ||' "$TOOLCHAIN" ||
-  ! rg -Fq 'sort -V' "$TOOLCHAIN"; then
+if ! rg -Fq 'mise_current ||' "$TOOLCHAIN" \
+  || ! rg -Fq 'sort -V' "$TOOLCHAIN"; then
   echo "toolchain must replace a mise older than MISE_BOOTSTRAP_VERSION" >&2
   exit 1
 fi
-if ! rg -Fq 'AGENT_BUILD_PATH="$HOME/.woodpecker/builds"' "$MAC_CI_BOOTSTRAP" ||
-  ! rg -Fq 'mise settings set trusted_config_paths "$AGENT_BUILD_PATH"' "$MAC_CI_BOOTSTRAP" ||
-  ! rg -Fq 'WOODPECKER_BACKEND_LOCAL_TEMP_DIR=$AGENT_BUILD_PATH' "$MAC_CI_BOOTSTRAP"; then
+if ! rg -Fq 'AGENT_BUILD_PATH="$HOME/.woodpecker/builds"' "$MAC_CI_BOOTSTRAP" \
+  || ! rg -Fq 'mise settings set trusted_config_paths "$AGENT_BUILD_PATH"' "$MAC_CI_BOOTSTRAP" \
+  || ! rg -Fq 'WOODPECKER_BACKEND_LOCAL_TEMP_DIR=$AGENT_BUILD_PATH' "$MAC_CI_BOOTSTRAP"; then
   echo "macOS bootstrap must trust the same checkout root it configures" >&2
   exit 1
 fi
-if ! rg -Fq 'RUST_VERSION="$(mise current --cd "$REPO_ROOT" rust)"' "$MAC_CI_BOOTSTRAP" ||
-  ! rg -Fq 'mise exec --cd /tmp "rust@$RUST_VERSION" -- rustup target add' "$MAC_CI_BOOTSTRAP" ||
-  ! rg -Fq 'aarch64-apple-darwin' "$MAC_CI_BOOTSTRAP" ||
-  ! rg -Fq 'x86_64-apple-darwin' "$MAC_CI_BOOTSTRAP"; then
+if ! rg -Fq 'RUST_VERSION="$(mise current --cd "$REPO_ROOT" rust)"' "$MAC_CI_BOOTSTRAP" \
+  || ! rg -Fq 'mise exec --cd /tmp "rust@$RUST_VERSION" -- rustup target add' "$MAC_CI_BOOTSTRAP" \
+  || ! rg -Fq 'aarch64-apple-darwin' "$MAC_CI_BOOTSTRAP" \
+  || ! rg -Fq 'x86_64-apple-darwin' "$MAC_CI_BOOTSTRAP"; then
   echo "macOS bootstrap must install both TaskNotes universal Rust targets" >&2
   exit 1
 fi
-if ! rg -Fq 'displaysleep 0' "$MAC_CI_BOOTSTRAP" ||
-  ! rg -Fq 'com.apple.screensaver idleTime -int 0' "$MAC_CI_BOOTSTRAP" ||
-  ! rg -Fq 'sysadminctl -screenLock off -password -' "$MAC_CI_BOOTSTRAP"; then
+if ! rg -Fq 'displaysleep 0' "$MAC_CI_BOOTSTRAP" \
+  || ! rg -Fq 'com.apple.screensaver idleTime -int 0' "$MAC_CI_BOOTSTRAP" \
+  || ! rg -Fq 'sysadminctl -screenLock off -password -' "$MAC_CI_BOOTSTRAP"; then
   echo "macOS bootstrap must keep the accepted CI GUI session unlocked" >&2
   exit 1
 fi
-if ! rg -Fq 'sudo /usr/bin/automationmodetool enable-automationmode-without-authentication' "$MAC_CI_PROVISIONER" ||
-  ! rg -Fq '/usr/bin/automationmodetool' "$MAC_CI_PROVISIONER"; then
+if ! rg -Fq 'sudo /usr/bin/automationmodetool enable-automationmode-without-authentication' "$MAC_CI_PROVISIONER" \
+  || ! rg -Fq '/usr/bin/automationmodetool' "$MAC_CI_PROVISIONER"; then
   echo "macOS provisioner must configure passwordless Automation Mode" >&2
   exit 1
 fi
@@ -351,7 +351,7 @@ HOME="$TEST_ROOT/profile-home" PATH="$TEST_ROOT/profiles:$PATH" \
   CI_MAINTENANCE_KIND=ci-images CI_PIPELINE_EVENT=manual \
   CI_TEST_CHECKOUT_HEAD=cccccccccccccccccccccccccccccccccccccccc \
   MISE_TOOLCHAIN_SCOPE=automation bash -c 'cd "$2"; . "$1"' \
-    _ "$TOOLCHAIN" "$TEST_ROOT/profile-workspace" >"$maintenance_log.stdout"
+  _ "$TOOLCHAIN" "$TEST_ROOT/profile-workspace" >"$maintenance_log.stdout"
 rg -q '^CI_BOOTSTRAP_DIAGNOSTIC \{"schemaVersion":1,"sourceSha":"c{40}","scope":"automation","elapsedSeconds":[0-9]+\}$' "$maintenance_log.stdout"
 if HOME="$TEST_ROOT/profile-home" PATH="$TEST_ROOT/profiles:$PATH" \
   CI_PROFILE_COMMAND_LOG="$maintenance_log" \
@@ -360,7 +360,7 @@ if HOME="$TEST_ROOT/profile-home" PATH="$TEST_ROOT/profiles:$PATH" \
   CI_MAINTENANCE_KIND=ci-images CI_PIPELINE_EVENT=manual \
   CI_TEST_CHECKOUT_HEAD=dddddddddddddddddddddddddddddddddddddddd \
   MISE_TOOLCHAIN_SCOPE=automation bash -c 'cd "$2"; . "$1"' \
-    _ "$TOOLCHAIN" "$TEST_ROOT/profile-workspace" >"$maintenance_log.bad" 2>&1; then
+  _ "$TOOLCHAIN" "$TEST_ROOT/profile-workspace" >"$maintenance_log.bad" 2>&1; then
   echo "toolchain accepted a maintenance source that differs from HEAD" >&2
   exit 1
 fi

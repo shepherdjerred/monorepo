@@ -8,7 +8,7 @@ if [ "$1" = "--windows-paths" ]; then
   # Linux paths, alone or as an `-option:` value, as Wine's Z: drive paths.
   tool=$2
   shift 2
-  for argument do
+  for argument; do
     shift
     case $argument in
       /*) argument="Z:$(printf '%s' "$argument" | tr / "\\\\")" ;;
@@ -34,7 +34,7 @@ output=$4
 # output names by splitting on '\'. Give it a Windows-separated copy of its
 # input and map the paths it reports back to the Linux paths MSBuild consumes.
 windows_input="${input%.json}.windows.json"
-sed 's#/#\\\\#g' "$input" > "$windows_input"
+sed 's#/#\\\\#g' "$input" >"$windows_input"
 status=0
 wine "$compiler" "$windows_input" "$output" || status=$?
 if [ -f "$output" ]; then

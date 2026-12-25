@@ -16,49 +16,49 @@ export BASH_ENV="${BASH_ENV:-$HOME/.bash_env}"
 # One BASH_SOURCE entry means bash read this file as BASH_ENV; a profile, rc
 # file, or script file that sources it gets the full setup below.
 if [[ ${#BASH_SOURCE[@]} -eq 1 ]]; then
-    if [[ ":${PATH:-}:" != *":$HOME/.local/share/agent-bin:"* && -d "$HOME/.local/share/agent-bin" ]]; then
-        _before=""
-        _rest="${PATH:-}:"
-        while [[ -n "$_rest" ]]; do
-            case "${_rest%%:*}" in
-            "$HOME/.local/bin" | /opt/homebrew/bin | /home/linuxbrew/.linuxbrew/bin)
-                export PATH="$_before$HOME/.local/share/agent-bin:${_rest%:}"
-                break
-                ;;
-            esac
-            _before="$_before${_rest%%:*}:"
-            _rest="${_rest#*:}"
-        done
-        unset _before _rest
-    fi
-    return 0
+  if [[ ":${PATH:-}:" != *":$HOME/.local/share/agent-bin:"* && -d "$HOME/.local/share/agent-bin" ]]; then
+    _before=""
+    _rest="${PATH:-}:"
+    while [[ -n "$_rest" ]]; do
+      case "${_rest%%:*}" in
+        "$HOME/.local/bin" | /opt/homebrew/bin | /home/linuxbrew/.linuxbrew/bin)
+          export PATH="$_before$HOME/.local/share/agent-bin:${_rest%:}"
+          break
+          ;;
+      esac
+      _before="$_before${_rest%%:*}:"
+      _rest="${_rest#*:}"
+    done
+    unset _before _rest
+  fi
+  return 0
 fi
 
 # Add Homebrew to PATH (macOS Apple Silicon)
 if [[ ":$PATH:" != *":/opt/homebrew/bin:"* ]] && [[ -d /opt/homebrew ]]; then
-    export PATH="/opt/homebrew/bin:/opt/homebrew/sbin:$PATH"
+  export PATH="/opt/homebrew/bin:/opt/homebrew/sbin:$PATH"
 fi
 
 # Add Homebrew to PATH (Linux)
 if [[ ":$PATH:" != *":/home/linuxbrew/.linuxbrew/bin:"* ]] && [[ -d /home/linuxbrew/.linuxbrew ]]; then
-    export PATH="/home/linuxbrew/.linuxbrew/bin:/home/linuxbrew/.linuxbrew/sbin:$PATH"
+  export PATH="/home/linuxbrew/.linuxbrew/bin:/home/linuxbrew/.linuxbrew/sbin:$PATH"
 fi
 
 # Add user local bin
 if [[ ":$PATH:" != *":$HOME/.local/bin:"* ]]; then
-    export PATH="$HOME/.local/bin:$PATH"
+  export PATH="$HOME/.local/bin:$PATH"
 fi
 
 # Add Homebrew's keg-only libpq (psql, pg_dump, pg_isready, pg_config).
 # It conflicts with a full postgresql install, so brew never links it into
 # /opt/homebrew/bin; pgcli pulls it in as a dependency but that is not enough.
 if [[ ":$PATH:" != *":/opt/homebrew/opt/libpq/bin:"* ]] && [[ -d /opt/homebrew/opt/libpq/bin ]]; then
-    export PATH="/opt/homebrew/opt/libpq/bin:$PATH"
+  export PATH="/opt/homebrew/opt/libpq/bin:$PATH"
 fi
 
 # Activate mise shims if mise is available
 if command -v mise &>/dev/null; then
-    eval "$(mise activate bash --shims)"
+  eval "$(mise activate bash --shims)"
 fi
 
 # Agent hosts route credentialed CLIs (talosctl, argocd, gcx, woodpecker-cli,
@@ -68,13 +68,13 @@ fi
 # machine. Move both to the front on every source so later prepends cannot
 # shadow them.
 for _front in "$HOME/.local/share/toolkit/shims" "$HOME/.local/share/agent-bin"; do
-    if [[ -d "$_front" ]]; then
-        PATH=":$PATH:"
-        PATH="${PATH//:$_front:/:}"
-        PATH="${PATH#:}"
-        PATH="$_front:${PATH%:}"
-        export PATH
-    fi
+  if [[ -d "$_front" ]]; then
+    PATH=":$PATH:"
+    PATH="${PATH//:$_front:/:}"
+    PATH="${PATH#:}"
+    PATH="$_front:${PATH%:}"
+    export PATH
+  fi
 done
 unset _front
 
@@ -85,7 +85,7 @@ export GRPC_DNS_RESOLVER=native
 # PinchTab: point the CLI at the same config the macOS launchd daemon uses
 # (pinned in its plist) unless already set, avoiding ~/.pinchtab token drift.
 if [[ "${OSTYPE:-}" == darwin* && -z "${PINCHTAB_CONFIG:-}" ]]; then
-    export PINCHTAB_CONFIG="$HOME/Library/Application Support/pinchtab/config.json"
+  export PINCHTAB_CONFIG="$HOME/Library/Application Support/pinchtab/config.json"
 fi
 
 # Keep Astro 7 dev/preview servers attached in the foreground instead of
@@ -97,17 +97,17 @@ export ASTRO_PREVIEW_BACKGROUND=0
 # plaintext tokens on disk). Guard on both files existing so a fresh machine
 # before `install:local` still runs node_modules/.bin/turbo directly.
 if [[ -x "$HOME/.local/bin/toolkit-turbo" && -x "$HOME/.local/bin/toolkit" ]]; then
-    export TURBO_BINARY_PATH="$HOME/.local/bin/toolkit-turbo"
+  export TURBO_BINARY_PATH="$HOME/.local/bin/toolkit-turbo"
 fi
 
 turbo_cache_local() {
-    export TURBO_CACHE='local:rw'
+  export TURBO_CACHE='local:rw'
 }
 
 turbo_cache_remote() {
-    export TURBO_CACHE='local:rw,remote:r'
+  export TURBO_CACHE='local:rw,remote:r'
 }
 
 turbo_cache_remote_only() {
-    export TURBO_CACHE='remote:r'
+  export TURBO_CACHE='remote:r'
 }

@@ -28,6 +28,7 @@ export const VERIFY_TASKS = [
   "markdownlint",
   "format:check",
   "shellcheck",
+  "shfmt",
   "check-shell-strict-mode",
   "hadolint",
   "golangci-fmt",

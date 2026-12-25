@@ -32,7 +32,10 @@ repo=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
 volume=the-storm-boot-check-$$
 fixture=$(mktemp -d)
 fixtures_jar=$repo/packages/the-storm/plugin/dist/build/libs/TheStormFixtures.jar
-[[ -f $fixtures_jar ]] || { echo 'Build TheStormFixtures.jar with the package build first' >&2; exit 1; }
+[[ -f $fixtures_jar ]] || {
+  echo 'Build TheStormFixtures.jar with the package build first' >&2
+  exit 1
+}
 manifest=$(docker run --rm --entrypoint cat "$image" /opt/the-storm/plugins.json)
 mapfile -t plugins < <(jq -r '.plugins[].name' <<<"$manifest")
 plugins+=(TheStorm MCBridge)
@@ -113,8 +116,8 @@ boot() { # label [docker run args...]
   fi
   # No plugin may disable itself before Done. The deliberately malformed test
   # Discord token leaves its external bridge offline, but its module stays on.
-  if awk '/Done \(/ { exit } { print }' "$log" |
-    grep -E '\] Disabling [A-Za-z0-9_-]+ v'; then
+  if awk '/Done \(/ { exit } { print }' "$log" \
+    | grep -E '\] Disabling [A-Za-z0-9_-]+ v'; then
     fail "$label: a plugin disabled itself during startup"
   fi
   echo "[$label] all ${#plugins[@]} plugins enabled"
@@ -124,70 +127,70 @@ boot() { # label [docker run args...]
   local enabled expected
   enabled=$(sed -n 's/.*Enabled modules: \[\(.*\)\].*/\1/p' "$log" | tr -d ' ' | tr ',' '\n' | sort | tr '\n' ' ')
   expected=$(printf '%s\n' "${enabled_modules[@]}" | sort | tr '\n' ' ')
-  [[ "$enabled" == "$expected" ]] ||
-    fail "$label: expected all ${#enabled_modules[@]} Storm modules enabled: $expected; got: $enabled"
+  [[ "$enabled" == "$expected" ]] \
+    || fail "$label: expected all ${#enabled_modules[@]} Storm modules enabled: $expected; got: $enabled"
   if grep -E 'Could not prepare arenas|Could not validate shard altars|Spawn preparation failed' "$log"; then
     fail "$label: required world fixtures failed"
   fi
 }
 
 expect_patched() { # label: the patch step's values are in place
-  on_volume grep -qx 'spawn-protection=0' /data/server.properties ||
-    fail "$1: server.properties does not turn vanilla spawn protection off"
+  on_volume grep -qx 'spawn-protection=0' /data/server.properties \
+    || fail "$1: server.properties does not turn vanilla spawn protection off"
   # Vanilla parity: these differ from the Spigot and Paper defaults (or from the
   # old Storm overrides), so they prove each patch reached its file.
-  on_volume grep -qx '    thunder-chance: 100000' /data/spigot.yml ||
-    fail "$1: spigot.yml does not use vanilla thunder"
-  on_volume grep -qx '      regen-exhaustion: 6.0' /data/spigot.yml ||
-    fail "$1: spigot.yml does not use vanilla hunger"
-  on_volume grep -A8 '^    entity-activation-range:' /data/spigot.yml | grep -x '      monsters: 0' >/dev/null ||
-    fail "$1: spigot.yml still throttles inactive entities"
-  on_volume grep -qx '  cooldown-when-full: false' /data/config/paper-world-defaults.yml ||
-    fail "$1: paper-world-defaults.yml keeps the full-hopper cooldown"
-  on_volume grep -qx '  disable-unloaded-chunk-enderpearl-exploit: false' /data/config/paper-world-defaults.yml ||
-    fail "$1: paper-world-defaults.yml still drops pearls in unloaded chunks"
-  on_volume grep -qx '  max-entity-collisions: 2147483647' /data/config/paper-world-defaults.yml ||
-    fail "$1: paper-world-defaults.yml still caps entity collisions"
-  on_volume grep -qx '  allow-piston-duplication: false' /data/config/paper-global.yml ||
-    fail "$1: paper-global.yml allows piston duplication"
+  on_volume grep -qx '    thunder-chance: 100000' /data/spigot.yml \
+    || fail "$1: spigot.yml does not use vanilla thunder"
+  on_volume grep -qx '      regen-exhaustion: 6.0' /data/spigot.yml \
+    || fail "$1: spigot.yml does not use vanilla hunger"
+  on_volume grep -A8 '^    entity-activation-range:' /data/spigot.yml | grep -x '      monsters: 0' >/dev/null \
+    || fail "$1: spigot.yml still throttles inactive entities"
+  on_volume grep -qx '  cooldown-when-full: false' /data/config/paper-world-defaults.yml \
+    || fail "$1: paper-world-defaults.yml keeps the full-hopper cooldown"
+  on_volume grep -qx '  disable-unloaded-chunk-enderpearl-exploit: false' /data/config/paper-world-defaults.yml \
+    || fail "$1: paper-world-defaults.yml still drops pearls in unloaded chunks"
+  on_volume grep -qx '  max-entity-collisions: 2147483647' /data/config/paper-world-defaults.yml \
+    || fail "$1: paper-world-defaults.yml still caps entity collisions"
+  on_volume grep -qx '  allow-piston-duplication: false' /data/config/paper-global.yml \
+    || fail "$1: paper-global.yml allows piston duplication"
 }
 
 expect_bedrock() { # label: first-boot config and generated Floodgate key exist
-  on_volume grep -qx 'enforce-secure-profile=false' /data/server.properties ||
-    fail "$1: server.properties still requires signed chat profiles Bedrock players cannot provide"
-  on_volume grep -qx '  auth-type: floodgate' /data/plugins/Geyser-Spigot/config.yml ||
-    fail "$1: Geyser did not use Floodgate authentication"
-  on_volume grep -qx '  port: 19132' /data/plugins/Geyser-Spigot/config.yml ||
-    fail "$1: Geyser did not bind its Bedrock UDP port"
-  on_volume grep -qx '    broadcast-port: 19132' /data/plugins/Geyser-Spigot/config.yml ||
-    fail "$1: Geyser did not advertise the default Bedrock port"
-  on_volume grep -qx '  transport: both' /data/plugins/Geyser-Spigot/config.yml ||
-    fail "$1: Geyser is not speaking NetherNet beside RakNet"
-  on_volume grep -qx '  webrtc-port: 19133' /data/plugins/Geyser-Spigot/config.yml ||
-    fail "$1: Geyser NetherNet gameplay is not on UDP 19133"
-  on_volume grep -qx '      - ipv4.ddns.sjer.red:19133' /data/plugins/Geyser-Spigot/config.yml ||
-    fail "$1: Geyser is not advertising the public NetherNet address"
-  on_volume test -s /data/plugins/floodgate/key.pem ||
-    fail "$1: Floodgate did not create its runtime key"
+  on_volume grep -qx 'enforce-secure-profile=false' /data/server.properties \
+    || fail "$1: server.properties still requires signed chat profiles Bedrock players cannot provide"
+  on_volume grep -qx '  auth-type: floodgate' /data/plugins/Geyser-Spigot/config.yml \
+    || fail "$1: Geyser did not use Floodgate authentication"
+  on_volume grep -qx '  port: 19132' /data/plugins/Geyser-Spigot/config.yml \
+    || fail "$1: Geyser did not bind its Bedrock UDP port"
+  on_volume grep -qx '    broadcast-port: 19132' /data/plugins/Geyser-Spigot/config.yml \
+    || fail "$1: Geyser did not advertise the default Bedrock port"
+  on_volume grep -qx '  transport: both' /data/plugins/Geyser-Spigot/config.yml \
+    || fail "$1: Geyser is not speaking NetherNet beside RakNet"
+  on_volume grep -qx '  webrtc-port: 19133' /data/plugins/Geyser-Spigot/config.yml \
+    || fail "$1: Geyser NetherNet gameplay is not on UDP 19133"
+  on_volume grep -qx '      - ipv4.ddns.sjer.red:19133' /data/plugins/Geyser-Spigot/config.yml \
+    || fail "$1: Geyser is not advertising the public NetherNet address"
+  on_volume test -s /data/plugins/floodgate/key.pem \
+    || fail "$1: Floodgate did not create its runtime key"
 }
 
 expect_via() { # label: repository-owned ViaVersion and ViaBackwards configs are active
-  on_volume grep -qx 'check-for-updates: false' /data/plugins/ViaVersion/config.yml ||
-    fail "$1: ViaVersion update checks were not disabled"
-  on_volume grep -qx 'send-supported-versions: true' /data/plugins/ViaVersion/config.yml ||
-    fail "$1: ViaVersion is not sending supported versions in status responses"
-  on_volume grep -qx '  log-blocked-joins: true' /data/plugins/ViaVersion/config.yml ||
-    fail "$1: ViaVersion is not logging blocked joins"
-  on_volume grep -qx '  log-text-component-conversion-errors: true' /data/plugins/ViaVersion/config.yml ||
-    fail "$1: ViaVersion is not logging text component conversion errors"
-  on_volume grep -qx 'ignore-1_20_5-1_21_4-click-items: true' /data/plugins/ViaVersion/config.yml ||
-    fail "$1: ViaVersion is not ignoring 1.20.5-1.21.4 click items"
-  on_volume grep -qx 'dialogs-via-chests: true' /data/plugins/ViaBackwards/config.yml ||
-    fail "$1: ViaBackwards chest dialog fallback is not enabled"
-  on_volume grep -qx 'code-of-conduct-as-dialog: true' /data/plugins/ViaBackwards/config.yml ||
-    fail "$1: ViaBackwards code-of-conduct dialog is not enabled"
-  on_volume grep -qx 'suppress-emulation-warnings: false' /data/plugins/ViaBackwards/config.yml ||
-    fail "$1: ViaBackwards emulation warnings are suppressed"
+  on_volume grep -qx 'check-for-updates: false' /data/plugins/ViaVersion/config.yml \
+    || fail "$1: ViaVersion update checks were not disabled"
+  on_volume grep -qx 'send-supported-versions: true' /data/plugins/ViaVersion/config.yml \
+    || fail "$1: ViaVersion is not sending supported versions in status responses"
+  on_volume grep -qx '  log-blocked-joins: true' /data/plugins/ViaVersion/config.yml \
+    || fail "$1: ViaVersion is not logging blocked joins"
+  on_volume grep -qx '  log-text-component-conversion-errors: true' /data/plugins/ViaVersion/config.yml \
+    || fail "$1: ViaVersion is not logging text component conversion errors"
+  on_volume grep -qx 'ignore-1_20_5-1_21_4-click-items: true' /data/plugins/ViaVersion/config.yml \
+    || fail "$1: ViaVersion is not ignoring 1.20.5-1.21.4 click items"
+  on_volume grep -qx 'dialogs-via-chests: true' /data/plugins/ViaBackwards/config.yml \
+    || fail "$1: ViaBackwards chest dialog fallback is not enabled"
+  on_volume grep -qx 'code-of-conduct-as-dialog: true' /data/plugins/ViaBackwards/config.yml \
+    || fail "$1: ViaBackwards code-of-conduct dialog is not enabled"
+  on_volume grep -qx 'suppress-emulation-warnings: false' /data/plugins/ViaBackwards/config.yml \
+    || fail "$1: ViaBackwards emulation warnings are suppressed"
 }
 
 # ── fresh ────────────────────────────────────────────────────────────────────
@@ -214,7 +217,12 @@ assert row == ("survives",), row
 ' || fail "the-storm.db lost its data across a boot"
 on_volume test -f /data/plugins/TheStorm/runtime-state.txt || fail "runtime file in plugins/TheStorm was deleted"
 on_volume test ! -e /data/plugins/Stray-1.0.jar || fail "REMOVE_OLD_MODS left a stray jar"
-expected=$( (jq -r '.plugins[].file' <<<"$manifest"; echo TheStorm.jar; echo MCBridge.jar; echo TheStormFixtures.jar) | sort)
+expected=$( (
+  jq -r '.plugins[].file' <<<"$manifest"
+  echo TheStorm.jar
+  echo MCBridge.jar
+  echo TheStormFixtures.jar
+) | sort)
 actual=$(on_volume find /data/plugins -maxdepth 1 -name '*.jar' -printf '%f\n' | sort)
 [[ $expected == "$actual" ]] || fail "/data/plugins jars differ from the image: $(diff <(echo "$expected") <(echo "$actual"))"
 expect_patched fresh
@@ -224,8 +232,8 @@ expect_via fresh
 # ── legacy ───────────────────────────────────────────────────────────────────
 old=packages/homelab/src/cdk8s/config/minecraft-tsmc
 rev=${LEGACY_REV:-$(git -C "$repo" log -1 --format=%H -- "$old/server.properties")^}
-git -C "$repo" archive "$rev" "$old" packages/homelab/src/cdk8s/src/misc/discordsrv-config.yml |
-  tar -x -C "$fixture"
+git -C "$repo" archive "$rev" "$old" packages/homelab/src/cdk8s/src/misc/discordsrv-config.yml \
+  | tar -x -C "$fixture"
 # Map it the way the old init container and itzg's /config sync did.
 mkdir -p "$fixture/data"
 cp -R "$fixture/$old/." "$fixture/data/"
@@ -244,12 +252,12 @@ for stale in plugins/Essentials/spawn.yml plugins/Chunky/tasks/world.properties 
   plugins/HandPlaced-1.0.jar; do
   on_volume test ! -e "/data/$stale" || fail "legacy: stale $stale is still there"
 done
-on_volume grep -qxF plugins/Essentials/spawn.yml /data/.the-storm-removed ||
-  fail "legacy: remove.list did not record its entries in the ledger"
-on_volume test -f /data/plugins/DynamicShop/Shop/SampleShop.yml ||
-  fail "legacy: runtime shop data outside remove.list was deleted"
-on_volume grep -q '^_version: 31$' /data/config/paper-global.yml ||
-  fail "legacy: paper-global.yml was not regenerated from the 26.3 defaults"
+on_volume grep -qxF plugins/Essentials/spawn.yml /data/.the-storm-removed \
+  || fail "legacy: remove.list did not record its entries in the ledger"
+on_volume test -f /data/plugins/DynamicShop/Shop/SampleShop.yml \
+  || fail "legacy: runtime shop data outside remove.list was deleted"
+on_volume grep -q '^_version: 31$' /data/config/paper-global.yml \
+  || fail "legacy: paper-global.yml was not regenerated from the 26.3 defaults"
 expect_patched legacy
 expect_bedrock legacy
 expect_via legacy
@@ -261,9 +269,9 @@ on_volume bash -c 'echo "spawns: {}" >/data/plugins/Essentials/spawn.yml &&
 docker run --rm --entrypoint cat "$image" /bundle/remove.list >"$fixture/remove.list"
 echo plugins/BootCheck/stale.yml >>"$fixture/remove.list"
 boot legacy-relist --network none -v "$fixture/remove.list:/bundle/remove.list:ro"
-on_volume test -f /data/plugins/Essentials/spawn.yml ||
-  fail "legacy-relist: an entry that already ran deleted a recreated file"
+on_volume test -f /data/plugins/Essentials/spawn.yml \
+  || fail "legacy-relist: an entry that already ran deleted a recreated file"
 on_volume test ! -e /data/plugins/BootCheck || fail "legacy-relist: the new remove.list entry did not run"
-on_volume grep -qxF plugins/BootCheck/stale.yml /data/.the-storm-removed ||
-  fail "legacy-relist: the new entry is missing from the ledger"
+on_volume grep -qxF plugins/BootCheck/stale.yml /data/.the-storm-removed \
+  || fail "legacy-relist: the new entry is missing from the ledger"
 echo "boot-check passed; logs in $logs"

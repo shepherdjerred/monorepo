@@ -32,7 +32,7 @@ hc="$HOME/.local/bin/herdr-core"
 state="$HOME/.local/state/herdr-core-ensure"
 
 log() {
-    echo "$(date '+%Y-%m-%dT%H:%M:%S%z') $*"
+  echo "$(date '+%Y-%m-%dT%H:%M:%S%z') $*"
 }
 
 # A process keeps the environment it was started with; an SSH login's marks
@@ -40,16 +40,16 @@ log() {
 # exited. grep reads all input (no -q): an early exit would break the pipe
 # under pipefail and hide a match.
 started_from_ssh() {
-    ps -E -ww -o command= -p "$1" | tr ' ' '\n' | grep '^SSH_CONNECTION=' >/dev/null
+  ps -E -ww -o command= -p "$1" | tr ' ' '\n' | grep '^SSH_CONNECTION=' >/dev/null
 }
 
 # A holder this run has stopped and not yet resumed or ended. If the run is
 # interrupted (launchctl bootout sends SIGTERM), resume it on the way out.
 frozen=""
 resume_frozen() {
-    if [ -n "$frozen" ]; then
-        kill -CONT "$frozen"
-    fi
+  if [ -n "$frozen" ]; then
+    kill -CONT "$frozen"
+  fi
 }
 trap resume_frozen EXIT
 trap 'exit 1' HUP INT TERM
@@ -57,44 +57,44 @@ trap 'exit 1' HUP INT TERM
 status=$("$hc" server start --json)
 pid=$(/usr/bin/jq -er '.pid' <<<"$status")
 if started_from_ssh "$pid"; then
-    log "core $pid was started from SSH; restarting it under launchd"
-    "$hc" server restart --json
-    status=$("$hc" server status --json)
+  log "core $pid was started from SSH; restarting it under launchd"
+  "$hc" server restart --json
+  status=$("$hc" server status --json)
 fi
 
 while read -r holder terminals instance; do
-    started_from_ssh "$holder" || continue
-    if [ "$terminals" -eq 0 ]; then
-        # The count above can be stale if a client opens a terminal meanwhile.
-        # Freeze the holder so it cannot start a program, then end it only if
-        # it runs none: its programs are its direct children.
-        # Register it before stopping, so a signal in between still resumes it.
-        frozen="$holder"
-        if ! kill -STOP "$holder"; then
-            frozen=""
-            continue # it exited after the status read
-        fi
-        if pgrep -P "$holder" >/dev/null; then
-            kill -CONT "$holder"
-            frozen=""
-            continue # it gained a terminal; the next run reports it
-        fi
-        log "holder $holder was started from SSH and holds no terminals; ending it"
-        kill -KILL "$holder"
-        frozen=""
-        continue
+  started_from_ssh "$holder" || continue
+  if [ "$terminals" -eq 0 ]; then
+    # The count above can be stale if a client opens a terminal meanwhile.
+    # Freeze the holder so it cannot start a program, then end it only if
+    # it runs none: its programs are its direct children.
+    # Register it before stopping, so a signal in between still resumes it.
+    frozen="$holder"
+    if ! kill -STOP "$holder"; then
+      frozen=""
+      continue # it exited after the status read
     fi
-    # Report each holder once, not every minute. The instance id is unique per
-    # holder, unlike its pid, which a later holder can reuse.
-    mkdir -p "$state"
-    marker="$state/reported-holder-$instance"
-    [ -e "$marker" ] && continue
-    log "WARNING: holder $holder was started from SSH and still runs $terminals terminals." \
-        "Its agents cannot see the login Keychain and can die with the session." \
-        "Replace it with 'kill $holder' from outside its terminals: that ends them," \
-        "and kept terminals come back as shells in a new launchd holder."
-    touch "$marker"
-    if ! /usr/bin/osascript -e "display notification \"Holder $holder runs $terminals terminals from an SSH login. Replacing it ends them; see ~/Library/Logs/herdr-core-ensure.log.\" with title \"Herdr holder needs replacing\""; then
-        log "could not post the macOS notification for holder $holder"
+    if pgrep -P "$holder" >/dev/null; then
+      kill -CONT "$holder"
+      frozen=""
+      continue # it gained a terminal; the next run reports it
     fi
+    log "holder $holder was started from SSH and holds no terminals; ending it"
+    kill -KILL "$holder"
+    frozen=""
+    continue
+  fi
+  # Report each holder once, not every minute. The instance id is unique per
+  # holder, unlike its pid, which a later holder can reuse.
+  mkdir -p "$state"
+  marker="$state/reported-holder-$instance"
+  [ -e "$marker" ] && continue
+  log "WARNING: holder $holder was started from SSH and still runs $terminals terminals." \
+    "Its agents cannot see the login Keychain and can die with the session." \
+    "Replace it with 'kill $holder' from outside its terminals: that ends them," \
+    "and kept terminals come back as shells in a new launchd holder."
+  touch "$marker"
+  if ! /usr/bin/osascript -e "display notification \"Holder $holder runs $terminals terminals from an SSH login. Replacing it ends them; see ~/Library/Logs/herdr-core-ensure.log.\" with title \"Herdr holder needs replacing\""; then
+    log "could not post the macOS notification for holder $holder"
+  fi
 done < <(/usr/bin/jq -r '.holders[] | "\(.pid) \(.terminals) \(.instance)"' <<<"$status")
