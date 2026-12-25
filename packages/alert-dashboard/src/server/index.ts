@@ -19,6 +19,7 @@ import { readConfig } from "#infrastructure/config";
 import {
   alertEmailConfig,
   ciDashboardEnabled,
+  hiddenConsoleIds,
   flagMetricsRecorder,
   initFeatureFlagClient,
 } from "#infrastructure/digest-flag";
@@ -253,6 +254,7 @@ const app = createApp({
     enabled: ciDashboardEnabled,
     clock: systemClock,
   },
+  hiddenConsoles: hiddenConsoleIds,
   promotionStatusUrl: config.PROMOTION_STATUS_URL,
   ...(verifyHubOperator === undefined ? {} : { verifyHubOperator }),
   searchUpstreams: {

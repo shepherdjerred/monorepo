@@ -361,6 +361,7 @@ export const ALERT_DASHBOARD_BOOLEAN_FLAG_KEYS = [
   "alert-dashboard-incidents-takeover-spawn-enabled",
   "alert-dashboard-daily-digest-quiet-clear",
   "alert-dashboard-ci-jobs-enabled",
+  "alert-dashboard-agents-console-hidden",
   "merge-train-enabled",
   "merge-train-flake-retry-enabled",
   "agent-owner-wakeup-enabled",

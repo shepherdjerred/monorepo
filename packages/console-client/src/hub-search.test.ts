@@ -2,6 +2,7 @@ import { describe, expect, test, vi } from "vitest";
 import {
   RAIL_STATUS_CACHE_KEY,
   fetchHubFederatedSearch,
+  fetchHubRailSnapshot,
   fetchHubRailStatus,
   type HubFetch,
 } from "./hub-search.ts";
@@ -101,6 +102,59 @@ describe("fetchHubRailStatus", () => {
     clock += 40_000;
     await fetchHubRailStatus({ fetch: fakeFetch, storage, now: () => clock });
     expect(fakeFetch).toHaveBeenCalledTimes(2);
+
+    // Saved in the future, after a clock change: refreshes too.
+    clock -= 1;
+    await fetchHubRailStatus({ fetch: fakeFetch, storage, now: () => clock });
+    expect(fakeFetch).toHaveBeenCalledTimes(3);
+  });
+
+  test("reads hidden consoles from Hub and its cache, and none from an older Hub", async () => {
+    const store = new Map<string, string>();
+    const storage = {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => void store.set(key, value),
+    };
+    const hiding = vi.fn<HubFetch>(async () =>
+      Response.json({ consoles: {}, hiddenConsoles: ["agents"] }),
+    );
+    const options = { fetch: hiding, storage, now: () => 1_000_000 };
+    expect(await fetchHubRailSnapshot(options)).toMatchObject({
+      hiddenConsoles: ["agents"],
+    });
+    expect(await fetchHubRailSnapshot(options)).toMatchObject({
+      hiddenConsoles: ["agents"],
+    });
+    expect(hiding).toHaveBeenCalledTimes(1);
+
+    const older = await fetchHubRailSnapshot({
+      fetch: async () => Response.json({ consoles: {} }),
+      storage: null,
+    });
+    expect(older).toEqual({ consoles: {} });
+    const failing = await fetchHubRailSnapshot({
+      fetch: async () => new Response("down", { status: 503 }),
+      storage: null,
+    });
+    expect(failing).toBeNull();
+  });
+
+  test("gives up on a Hub that does not answer in time", async () => {
+    const hanging = vi.fn<HubFetch>(
+      (_input, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => {
+            reject(new DOMException("Timed out", "TimeoutError"));
+          });
+        }),
+    );
+    expect(
+      await fetchHubRailSnapshot({
+        fetch: hanging,
+        storage: null,
+        timeoutMs: 10,
+      }),
+    ).toBeNull();
   });
 
   test("degrades silently to empty map when Hub is offline", async () => {

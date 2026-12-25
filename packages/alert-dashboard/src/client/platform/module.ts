@@ -56,6 +56,8 @@ export type ModuleCommand = {
   readonly icon?: LucideIcon;
   /** Extra words the palette matches besides the label. */
   readonly keywords?: readonly string[];
+  /** The console it opens; the palette omits it while that one is hidden. */
+  readonly consoleId?: string;
   readonly run: (context: ModuleCommandContext) => void | Promise<void>;
 };
 

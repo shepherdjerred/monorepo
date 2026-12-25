@@ -132,6 +132,7 @@ function mockHubTrpcProcedure(
           tracker: { tone: "warning", count: 2, label: "2 triage issues" },
           delivery: { tone: "ok", count: 0 },
         },
+        hiddenConsoles: ["agents"],
       },
     };
   }
@@ -309,6 +310,18 @@ describe.each(THEMES)("Hub Power-Up surfaces in the %s theme", (theme) => {
 });
 
 describe("Hub Power-Up interactive workflows", () => {
+  it("leaves the consoles Hub hides out of the switcher and still opens /agents", async () => {
+    installMockHubApi();
+    await setViewport(VIEWPORTS.desktop);
+    const { container } = await mount("/agents");
+    await vi.waitFor(() => {
+      expect(
+        container.querySelector('button[aria-label="All 14 consoles"]'),
+      ).not.toBeNull();
+      expect(container.querySelector("h1")?.textContent).toBe("Agents");
+    }, 10_000);
+  }, 20_000);
+
   it("renders standardized 4 tabs and cross-origin console link on /services/delivery", async () => {
     installMockHubApi();
     await setViewport(VIEWPORTS.desktop);

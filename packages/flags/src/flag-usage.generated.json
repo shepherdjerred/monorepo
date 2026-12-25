@@ -37,6 +37,20 @@
         "count": 1
       }
     ],
+    "alert-dashboard-agents-console-hidden": [
+      {
+        "package": "@shepherdjerred/alert-dashboard",
+        "file": "packages/alert-dashboard/src/infrastructure/digest-flag.ts",
+        "kind": "call-argument",
+        "count": 1
+      },
+      {
+        "package": "@shepherdjerred/alert-dashboard",
+        "file": "packages/alert-dashboard/src/infrastructure/digest-flag.ts",
+        "kind": "config-flag-name",
+        "count": 1
+      }
+    ],
     "alert-dashboard-ci-jobs-enabled": [
       {
         "package": "@shepherdjerred/alert-dashboard",

@@ -68,7 +68,13 @@ describe("Feeds Option A shell and accessibility", () => {
         trpcUrls.push(url);
         return Promise.resolve(respondToTrpcBatch(url));
       }
-      return Promise.resolve(Response.json({ results: [], consoles: {} }));
+      return Promise.resolve(
+        Response.json({
+          results: [],
+          consoles: {},
+          hiddenConsoles: ["agents"],
+        }),
+      );
     });
 
     const theme = createThemeStore();
@@ -90,6 +96,12 @@ describe("Feeds Option A shell and accessibility", () => {
     try {
       await assertOptionAShellResponsiveAndAccessible({
         paletteQuery: "Starred",
+      });
+      // The layout asks Hub which consoles to hide.
+      await vi.waitFor(() => {
+        expect(
+          document.querySelector('button[aria-label="All 14 consoles"]'),
+        ).not.toBeNull();
       });
       expect(trpcUrls.some((url) => url.includes("summary.get"))).toBe(true);
       expect(trpcUrls.some((url) => url.includes("entries.list"))).toBe(true);

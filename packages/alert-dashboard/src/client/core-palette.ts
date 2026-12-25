@@ -64,6 +64,7 @@ export const coreCommands: readonly ModuleCommand[] = [
     label: `Open ${entry.label}`,
     icon: entry.icon,
     keywords: ["launch", "external"],
+    consoleId: entry.id,
     run: () => {
       globalThis.open(entry.url, "_blank", "noopener,noreferrer");
     },

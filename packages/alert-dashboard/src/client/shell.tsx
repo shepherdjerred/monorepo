@@ -1,5 +1,9 @@
-import type { HubRailStatusEntry } from "@shepherdjerred/console-client";
+import {
+  RAIL_STATUS_TIMEOUT_MS,
+  type HubRailStatusEntry,
+} from "@shepherdjerred/console-client/hub-search";
 import { ConsoleShell, type RailStatusMap } from "@shepherdjerred/console-ui";
+import { hiddenConsoles } from "@shepherdjerred/console-ui/components/shell/hidden-consoles.ts";
 import { PLATFORM_SURFACES } from "@shepherdjerred/ops-model/tool-links.ts";
 import { useQuery } from "@tanstack/react-query";
 import { Outlet } from "@tanstack/react-router";
@@ -16,7 +20,7 @@ import {
   SWITCHER_APPS,
 } from "./shell-nav.tsx";
 import { themeStore } from "./theme.ts";
-import { useTRPC } from "./trpc.ts";
+import { useTRPC, useTRPCClient } from "./trpc.ts";
 
 function makeShellNav(
   groups: readonly ResolvedNavGroup[],
@@ -52,12 +56,28 @@ export function Shell({
   readonly groups: readonly ResolvedNavGroup[];
 }): React.JSX.Element {
   const trpc = useTRPC();
-  const railStatus = useQuery(
-    trpc.search.railStatus.queryOptions(undefined, {
-      staleTime: 30_000,
-      retry: false,
-    }),
-  );
+  const client = useTRPCClient();
+  const railStatus = useQuery({
+    queryKey: trpc.search.railStatus.queryKey(),
+    queryFn: async ({ signal }) => {
+      try {
+        const rail = await client.search.railStatus.query(undefined, {
+          signal: AbortSignal.any([
+            signal,
+            AbortSignal.timeout(RAIL_STATUS_TIMEOUT_MS),
+          ]),
+        });
+        hiddenConsoles.set(rail.hiddenConsoles ?? []);
+        return rail;
+      } catch (error) {
+        // A cancelled request says nothing about Hub.
+        if (!signal.aborted) hiddenConsoles.keepRecent();
+        throw error;
+      }
+    },
+    staleTime: 30_000,
+    retry: false,
+  });
   const mappedRailStatus = toRailStatusMap(railStatus.data?.consoles);
 
   return (

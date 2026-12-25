@@ -1,3 +1,4 @@
+import { useHubHiddenConsoles } from "@shepherdjerred/console-client";
 import {
   ButtonLink,
   ConsoleCommandPalette,
@@ -230,6 +231,7 @@ export function DeliveryShell({
   readonly children: ReactNode;
 }) {
   const router = useRouter();
+  useHubHiddenConsoles();
   const waitingCount = useWaitingApprovalsCount();
   const onNavigate = useCallback(
     (href: string): void => {

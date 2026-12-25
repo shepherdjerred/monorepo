@@ -128,10 +128,10 @@ test("home launches the other apps and the tools", async ({ page }) => {
     }),
   ).toHaveAttribute("href", "https://grafana.tailnet-1a49.ts.net");
   // Every other console from the shared list, in its order, then the Go link
-  // index as the catch-all for every other service. Hub never links to itself.
+  // index as the catch-all. Hub links neither to itself nor to hidden Agents.
   for (const group of ["Apps", "Tools"] as const) {
     const expected = CONSOLE_LINKS.filter(
-      (link) => link.group === group && link.id !== "hub",
+      (link) => link.group === group && !["hub", "agents"].includes(link.id),
     ).map((link) => ({ name: link.label, href: link.url }));
     if (group === "Tools")
       expected.push({ name: "All services", href: APP_HOSTS.golink });

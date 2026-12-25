@@ -3920,6 +3920,18 @@
       "thresholdRollouts": []
     },
     {
+      "key": "alert-dashboard-agents-console-hidden",
+      "owner": "alert-dashboard",
+      "namespace": "alert-dashboard",
+      "source": "alert-dashboard",
+      "purpose": "Leave the standalone Agents console out of every console switcher and command palette; Hub serves the same pages at /agents.",
+      "type": "boolean",
+      "default": true,
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
       "key": "merge-train-enabled",
       "owner": "alert-dashboard",
       "namespace": "alert-dashboard",

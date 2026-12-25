@@ -3,6 +3,7 @@ import { useLocation } from "@tanstack/react-router";
 import {
   RouterLink,
   trpcErrorMessage,
+  useHubHiddenConsoles,
   useRouteSearch,
   useSearchUpdate,
 } from "@shepherdjerred/console-client";
@@ -93,6 +94,7 @@ export function FeedsLayout({
   readonly route: Route | undefined;
   readonly children: ReactNode;
 }): React.JSX.Element {
+  useHubHiddenConsoles();
   const summary = Loaded.fromQuery(useSummary());
   const summaryData = Loaded.getOrElse(summary, undefined);
   return (

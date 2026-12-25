@@ -8,6 +8,7 @@ import {
   type PaletteCommand,
   type PaletteSections,
 } from "@shepherdjerred/console-ui";
+import { useHiddenConsoles } from "@shepherdjerred/console-ui/components/shell/hidden-consoles.ts";
 import {
   APP_HOSTS,
   PLATFORM_SURFACES,
@@ -221,6 +222,7 @@ async function runCombinedHubSearch(
 export function CommandPalette(): React.JSX.Element {
   const registry = useRegistry();
   const navigate = useNavigate();
+  const hidden = useHiddenConsoles();
   const shortcutsOpen = useSyncExternalStore(
     subscribeShortcutsOpen,
     getShortcutsOpen,
@@ -272,13 +274,18 @@ export function CommandPalette(): React.JSX.Element {
 
     const commands: PaletteCommand<ModuleCommandContext | undefined>[] =
       registry.modules.flatMap((module) =>
-        (module.commands ?? []).map((command) => ({
-          id: `command:${module.id}:${command.id}`,
-          label: command.label,
-          keywords: (command.keywords ?? []).join(" "),
-          icon: command.icon ?? TerminalIcon,
-          run: () => command.run(commandContext),
-        })),
+        (module.commands ?? [])
+          .filter(
+            ({ consoleId }) =>
+              consoleId === undefined || !hidden.includes(consoleId),
+          )
+          .map((command) => ({
+            id: `command:${module.id}:${command.id}`,
+            label: command.label,
+            keywords: (command.keywords ?? []).join(" "),
+            icon: command.icon ?? TerminalIcon,
+            run: () => command.run(commandContext),
+          })),
       );
 
     return [
@@ -287,7 +294,7 @@ export function CommandPalette(): React.JSX.Element {
         ? []
         : [{ heading: "Commands", items: commands }]),
     ];
-  }, [commandContext, navigate, registry]);
+  }, [commandContext, hidden, navigate, registry]);
 
   const fetchSearch = useCallback(
     (query: string, signal: AbortSignal) =>

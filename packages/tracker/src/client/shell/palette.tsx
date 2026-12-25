@@ -13,7 +13,9 @@ import {
   resolvePlatformIcon,
   type CommandPaletteItem,
   type CommandPaletteSection,
+  type OperatorConsoleSurface,
 } from "@shepherdjerred/console-ui";
+import { useSwitcherConsoles } from "@shepherdjerred/console-ui/components/shell/hidden-consoles.ts";
 import { PLATFORM_SURFACES } from "@shepherdjerred/ops-model/tool-links.ts";
 import { useTRPC, type BootstrapData } from "#client/data/api.ts";
 import type { IssuePrefill } from "#client/issues/issue-form.tsx";
@@ -124,6 +126,7 @@ function usePaletteQueries(
 
 function platformSwitcherSections(
   query: string,
+  switcherConsoles: readonly OperatorConsoleSurface[],
 ): CommandPaletteSection<Option>[] {
   const needle = query.trim().toLowerCase();
   const returnTo =
@@ -132,7 +135,7 @@ function platformSwitcherSections(
       : "/";
   const matches = (text: string) =>
     needle === "" || text.toLowerCase().includes(needle);
-  const consoles: Option[] = PLATFORM_SURFACES.operatorConsoles
+  const consoles: Option[] = switcherConsoles
     .filter((entry) =>
       matches(`${entry.label} ${entry.id} ${entry.mark} console`),
     )
@@ -295,6 +298,7 @@ function PaletteSearch(props: PaletteProps) {
   const [steps, setSteps] = useState<readonly PaletteStep[]>([]);
   const [, setVersion] = useState(0);
   const step = steps.at(-1);
+  const consoles = useSwitcherConsoles(PLATFORM_SURFACES);
   const { searching, issues, forumThreads, federated, error, fetching } =
     usePaletteQueries(query, step, bootstrap.forumEnabled);
   const entries = (
@@ -323,7 +327,7 @@ function PaletteSearch(props: PaletteProps) {
         ]),
     ...entrySections(trailing),
     ...(step === undefined ? federatedSections(federated) : []),
-    ...(step === undefined ? platformSwitcherSections(query) : []),
+    ...(step === undefined ? platformSwitcherSections(query, consoles) : []),
   ];
   const count = sections.reduce(
     (total, section) => total + section.items.length,

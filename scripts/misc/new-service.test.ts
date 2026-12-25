@@ -576,6 +576,7 @@ describe("scaffoldService — Bun console (--kind console)", () => {
     const routes = await read("src/client/routes.tsx");
     expect(routes).toContain("ConsoleShell");
     expect(routes).toContain("CommandPalette");
+    expect(routes).toContain("  useHubHiddenConsoles();\n");
     expect(routes).not.toContain("eslint-disable");
 
     // Anti-FOUC ops-theme cookie bootstrap in index.html.
@@ -688,6 +689,10 @@ describe("scaffoldService — Rust runtime (--runtime rust)", () => {
     expect(cargo).toContain('unwrap_used = "deny"');
     expect(cargo).toContain('expect_used = "deny"');
     expect(cargo).toContain('panic = "deny"');
+
+    expect(await read("client/routes.tsx")).toContain(
+      "  useHubHiddenConsoles();\n",
+    );
 
     const mainRs = await read("src/main.rs");
     expect(mainRs).toContain("--smoke");
