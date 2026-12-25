@@ -1,7 +1,12 @@
 import { ReportLakeRebuildingError } from "#src/report-lake/recovery/lake-recovery.ts";
-import { assembleMetaServing } from "#src/meta/meta-assemble.ts";
+import {
+  type MetaAssembly,
+  type MetaChampionFiles,
+  startMetaAssembly,
+} from "#src/meta/meta-assemble.ts";
 import type { RollupRow } from "#src/meta/meta-entries.ts";
 import type { MetaReader } from "#src/meta/meta-reader.ts";
+import { META_OVERVIEW_KINDS } from "#src/meta/meta-rollup-query.ts";
 import { DEFAULT_META_THRESHOLDS } from "@scout-for-lol/data/meta/meta-serving.ts";
 
 /**
@@ -158,6 +163,28 @@ export const FIXTURE_ROWS: readonly RollupRow[] = [
 export const FIXTURE_LANE_DAYS: readonly string[] = ["2026-11-13"];
 
 export const FIXTURE_NOW = new Date("2026-11-14T03:00:00.000Z");
+
+/** Every serving file at once, with all champions in one group. */
+export function assembleMetaServing(
+  input: Omit<Parameters<typeof startMetaAssembly>[0], "overviewRows"> & {
+    rows: readonly RollupRow[];
+  },
+): Pick<MetaAssembly, "manifest" | "tiers"> & MetaChampionFiles {
+  const { rows, ...rest } = input;
+  const overview = new Set<string>(META_OVERVIEW_KINDS);
+  const assembly = startMetaAssembly({
+    ...rest,
+    overviewRows: rows.filter((one) => overview.has(one.kind)),
+  });
+  return {
+    manifest: assembly.manifest,
+    tiers: assembly.tiers,
+    ...assembly.championFiles(
+      assembly.championIds,
+      rows.filter((one) => !overview.has(one.kind)),
+    ),
+  };
+}
 
 /** An in-memory reader over the fixture, serving exactly what the roll-up assembles. */
 export function fixtureMetaReader(

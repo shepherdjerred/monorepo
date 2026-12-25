@@ -1,9 +1,11 @@
-import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { z } from "zod";
 import {
+  countPartialRows,
+  groupChampions,
   MAX_ROLLUP_SLICE_ROWS,
   readRollupRows,
   ROLLUP_SLICE_FILTER,
@@ -17,14 +19,14 @@ import {
 import { withDuckDBConnection } from "#src/reports/duckdb/instance.ts";
 
 /**
- * The sliced roll-up against synthetic partials. One slice is the query over
- * all rows at once, so every other slice count must reproduce its output.
+ * The grouped roll-up against synthetic partials. With no row limit every
+ * champion is read at once, so any other limit must reproduce its output.
  */
 
 const NOW = new Date("2027-01-21T02:00:00.000Z");
 const THRESHOLDS = { minSliceGames: 1, minEntryGames: 3, minMatchupGames: 3 };
 const ONE_SLICE = Number.MAX_SAFE_INTEGER;
-const SMALL_SLICES = 200;
+const SMALL_GROUPS = 200;
 /** Has about twenty times the item rows of any other champion. */
 const POPULAR = 1;
 
@@ -50,6 +52,8 @@ async function writeDay(
     seed: number;
     erasedChampion?: number;
     patches?: number;
+    /** An opponent that no champion row names. */
+    unnamedOpponent?: number;
   },
 ): Promise<string> {
   const directory = path.join(
@@ -65,6 +69,7 @@ async function writeDay(
   );
   const erased = (options.erasedChampion ?? -1).toString();
   const seed = options.seed.toString();
+  const unnamed = options.unnamedOpponent?.toString() ?? "";
   await withDuckDBConnection(async (session) => {
     await session.run(`COPY (
       WITH picks AS (
@@ -92,6 +97,9 @@ async function writeDay(
         SELECT 'matchup', p.patch, p.tier, p.role, p.champion_id,
           o.champion_id::VARCHAR, '', 1 + (o.champion_id * ${seed}) % 5
         FROM picks p JOIN picks o USING (patch, tier, role)
+        UNION ALL
+        SELECT 'matchup', patch, tier, role, champion_id, '${unnamed}', '', 9
+        FROM picks WHERE champion_id = 2 AND '${unnamed}' <> ''
       )
       SELECT kind, patch, 420::INTEGER AS queue_id, tier, role, champion_id,
         key1, key2,
@@ -116,6 +124,11 @@ async function servingFiles(
     thresholds: THRESHOLDS,
     ...(maxRowsPerSlice === undefined ? {} : { maxRowsPerSlice }),
   });
+  return await readServingFiles(build);
+}
+
+async function readServingFiles(build: string): Promise<Map<string, string>> {
+  const buildDir = path.join(root, build);
   const names = [
     ...new Bun.Glob("meta/v1/**/*.json").scanSync({ cwd: buildDir }),
   ].toSorted();
@@ -149,15 +162,52 @@ async function sliceSizes(files: string[], slices: number): Promise<number[]> {
 }
 
 async function summedRows(files: string[], maxRowsPerSlice: number) {
-  const rows = await withDuckDBConnection(
-    async (session) =>
-      await readRollupRows(session, files, {
-        thresholds: THRESHOLDS,
-        maxRowsPerSlice,
-      }),
-  );
-  return rows.map((row) => JSON.stringify(row)).toSorted();
+  const options = { thresholds: THRESHOLDS, maxRowsPerSlice };
+  const { rows, groups } = await withDuckDBConnection(async (session) => {
+    const counts = await countPartialRows(session, files);
+    const shared = groupChampions(
+      [...counts.detailByChampion.keys()],
+      counts.detailByChampion,
+      maxRowsPerSlice,
+    );
+    const summed = await readRollupRows(session, files, {
+      ...options,
+      part: { overviewRows: counts.overview },
+    });
+    for (const part of shared) {
+      summed.push(
+        ...(await readRollupRows(session, files, { ...options, part })),
+      );
+    }
+    return { rows: summed, groups: shared.length };
+  });
+  return { rows: rows.map((row) => JSON.stringify(row)).toSorted(), groups };
 }
+
+describe("groupChampions", () => {
+  const rows = new Map([
+    [1, 25],
+    [2, 6],
+    [3, 5],
+    [4, 4],
+    [5, 1],
+  ]);
+
+  test("keeps groups within the limit and gives a larger champion its own", () => {
+    expect(groupChampions([1, 2, 3, 4, 5], rows, 10)).toEqual([
+      { championIds: [1], rows: 25 },
+      { championIds: [2, 4], rows: 10 },
+      { championIds: [3, 5], rows: 6 },
+    ]);
+  });
+
+  test("places every champion once, also one without detail rows", () => {
+    expect(groupChampions([], rows, 10)).toEqual([]);
+    expect(groupChampions([3, 9], rows, 10)).toEqual([
+      { championIds: [3, 9], rows: 5 },
+    ]);
+  });
+});
 
 describe("rollupSliceCount", () => {
   test("adds slices as rows are added, so a slice stays within the limit", () => {
@@ -176,7 +226,7 @@ describe("rollupSliceCount", () => {
   });
 });
 
-describe("sliced roll-up", () => {
+describe("grouped roll-up", () => {
   test("gives the same rows and the same files as one query over every day", async () => {
     const files = [
       await writeDay("all", "2027-01-18", { champions: 12, seed: 1 }),
@@ -185,13 +235,16 @@ describe("sliced roll-up", () => {
     ];
 
     const oneQuery = await summedRows(files, ONE_SLICE);
-    expect(oneQuery.length).toBeGreaterThan(1000);
-    expect(new Set(oneQuery).size).toBe(oneQuery.length);
-    expect(await summedRows(files, SMALL_SLICES)).toEqual(oneQuery);
+    expect(oneQuery.groups).toBe(1);
+    expect(oneQuery.rows.length).toBeGreaterThan(1000);
+    expect(new Set(oneQuery.rows).size).toBe(oneQuery.rows.length);
+    const grouped = await summedRows(files, SMALL_GROUPS);
+    expect(grouped.groups).toBeGreaterThan(3);
+    expect(grouped.rows).toEqual(oneQuery.rows);
 
     const whole = await servingFiles("all", ONE_SLICE);
     expect(whole.size).toBeGreaterThan(12);
-    expect(await servingFiles("all", SMALL_SLICES)).toEqual(whole);
+    expect(await servingFiles("all", SMALL_GROUPS)).toEqual(whole);
     expect(await servingFiles("all")).toEqual(whole);
   });
 
@@ -217,18 +270,37 @@ describe("sliced roll-up", () => {
     expect(Math.max(...sizes) / total).toBeLessThan(popularShare);
   });
 
+  test("a failure part-way leaves the previous files and nothing half-written", async () => {
+    const day = "2027-01-20";
+    await writeDay("failing", day, { champions: 12, seed: 1 });
+    const before = await servingFiles("failing", SMALL_GROUPS);
+
+    // Champion 2 isn't in the first group, so files are already written.
+    await writeDay("failing", day, {
+      champions: 12,
+      seed: 2,
+      unnamedOpponent: 999,
+    });
+    await expect(servingFiles("failing", SMALL_GROUPS)).rejects.toThrow(
+      "Champion 999 has no name",
+    );
+    expect(await readServingFiles("failing")).toEqual(before);
+    const left = await readdir(path.join(root, "failing"));
+    expect(left.toSorted()).toEqual([META_PARTIALS_TABLE, "meta"].toSorted());
+  });
+
   test("a day rewritten after an erasure is summed without the erased games", async () => {
     const day = "2027-01-20";
     await writeDay("erasure", "2027-01-19", { champions: 6, seed: 1 });
     await writeDay("erasure", day, { champions: 6, seed: 2 });
-    const before = await servingFiles("erasure", SMALL_SLICES);
+    const before = await servingFiles("erasure", SMALL_GROUPS);
 
     await writeDay("erasure", day, {
       champions: 6,
       seed: 2,
       erasedChampion: 2,
     });
-    const after = await servingFiles("erasure", SMALL_SLICES);
+    const after = await servingFiles("erasure", SMALL_GROUPS);
     expect(after).toEqual(await servingFiles("erasure", ONE_SLICE));
     const champion = "meta/v1/champions/2.json";
     const gamesIn = (files: Map<string, string>) =>
@@ -250,15 +322,15 @@ describe("sliced roll-up", () => {
 
   test("no days, one day and a single champion", async () => {
     await mkdir(path.join(root, "none"));
-    expect(await servingFiles("none", SMALL_SLICES)).toEqual(new Map());
+    expect(await servingFiles("none", SMALL_GROUPS)).toEqual(new Map());
 
     await writeDay("day", "2027-01-20", { champions: 12, seed: 1 });
-    expect(await servingFiles("day", SMALL_SLICES)).toEqual(
+    expect(await servingFiles("day", SMALL_GROUPS)).toEqual(
       await servingFiles("day", ONE_SLICE),
     );
 
     await writeDay("single", "2027-01-20", { champions: 1, seed: 1 });
-    const single = await servingFiles("single", SMALL_SLICES);
+    const single = await servingFiles("single", SMALL_GROUPS);
     expect(single.has("meta/v1/champions/1.json")).toBe(true);
     expect(single).toEqual(await servingFiles("single", ONE_SLICE));
     // Far more slices than keys to share out: the empty ones add nothing.

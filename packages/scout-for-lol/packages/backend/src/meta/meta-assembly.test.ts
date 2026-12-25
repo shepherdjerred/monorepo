@@ -5,12 +5,10 @@ import {
   MetaManifestSchema,
   DEFAULT_META_THRESHOLDS,
 } from "@scout-for-lol/data/meta/meta-serving.ts";
+import { gradeForLowerBound } from "#src/meta/meta-assemble.ts";
+import { comparePatches } from "#src/meta/meta-manifest.ts";
 import {
   assembleMetaServing,
-  comparePatches,
-  gradeForLowerBound,
-} from "#src/meta/meta-assemble.ts";
-import {
   FIXTURE_LANE_DAYS,
   FIXTURE_NOW,
   FIXTURE_ROWS,

@@ -57,8 +57,8 @@ import {
 /**
  * The application pod's scratch limit. The kubelet evicts the pod at it, and
  * DuckDB's spill cap does not stop a query first. It was sized for summing the
- * champion totals over 42 crawl days in one query, which held up to 19.5 GB on
- * disk in tests. They are now summed in slices that need no scratch, so what
+ * champion totals over 42 crawl days in one query, which held up to 20.5 GB on
+ * disk in tests. They are now summed in parts that need no scratch, so what
  * is left is room for report queries (AI-2339).
  */
 const SCOUT_BACKEND_SCRATCH_LIMIT = Size.gibibytes(40);
