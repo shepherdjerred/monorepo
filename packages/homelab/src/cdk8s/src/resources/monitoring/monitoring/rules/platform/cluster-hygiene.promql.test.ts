@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { getClusterHygieneRuleGroups } from "./cluster-hygiene.ts";
-import { runPromtoolFixture } from "./promtool-fixture.ts";
+import { alertExpression, runPromtoolFixture } from "./promtool-fixture.ts";
 
 function clusterHygieneRule(alert: string) {
   const rule = getClusterHygieneRuleGroups()
@@ -52,6 +52,55 @@ test("Alloy unwind alerts fire on a full table, not on the normal plateau", asyn
                 {
                   labels: `{__name__="agent_unwind_info_array_size",${labels}}`,
                   value: size,
+                },
+              ]
+            : [],
+        },
+      ],
+    })),
+  });
+});
+
+/** A container that restarts once, an hour in, for `reason`. */
+function restarted(namespace: string, reason: string) {
+  const labels = `namespace="${namespace}",pod="app-0",container="app"`;
+  return [
+    {
+      series: `kube_pod_container_status_restarts_total{${labels}}`,
+      values: "0x59 1x300",
+    },
+    {
+      series: `kube_pod_container_status_last_terminated_reason{${labels},reason="${reason}"}`,
+      values: "_x59 1x300",
+    },
+  ];
+}
+
+test("ContainerOutOfMemory fires for a memory kill and clears after three hours", async () => {
+  const rule = clusterHygieneRule("ContainerOutOfMemory");
+  const expression = alertExpression([rule], "ContainerOutOfMemory");
+  expect(rule.labels?.["severity"]).toBe("warning");
+  await runPromtoolFixture({
+    evaluation_interval: "1m",
+    tests: [
+      { namespace: "loki", reason: "OOMKilled", at: "50m", fires: false },
+      { namespace: "loki", reason: "OOMKilled", at: "70m", fires: true },
+      { namespace: "loki", reason: "OOMKilled", at: "5h", fires: false },
+      { namespace: "loki", reason: "Error", at: "70m", fires: false },
+      { namespace: "scout-beta", reason: "OOMKilled", at: "70m", fires: false },
+    ].map(({ namespace, reason, at, fires }) => ({
+      interval: "1m",
+      input_series: restarted(namespace, reason),
+      promql_expr_test: [
+        {
+          // The value is an extrapolated restart count; only firing matters.
+          expr: `(${expression}) > bool 0`,
+          eval_time: at,
+          exp_samples: fires
+            ? [
+                {
+                  labels: `{namespace="${namespace}",pod="app-0",container="app"}`,
+                  value: 1,
                 },
               ]
             : [],

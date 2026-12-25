@@ -41,22 +41,12 @@ route:
 receivers:
   - name: "loki"
     loki:
+      # Sent as written: this sink does not fill in templates. Read an event's
+      # fields from the JSON line instead.
       streamLabels:
         app: kubernetes-events
-        namespace: "{{ .InvolvedObject.Namespace }}"
-        kind: "{{ .InvolvedObject.Kind }}"
-        name: "{{ .InvolvedObject.Name }}"
-        reason: "{{ .Reason }}"
-        type: "{{ .Type }}"
       url: http://loki-gateway.loki/loki/api/v1/push
 `;
-
-// Escapes Go template syntax for JSON-rendered Helm templates (cdk8s outputs JSON).
-// Uses backtick-based Go template strings which survive JSON encoding, unlike
-// the standard escapeHelmGoTemplate which uses double quotes that get JSON-escaped.
-function escapeGoTemplateForJson(template: string): string {
-  return template.replaceAll(/\{\{(.*?)\}\}/g, "{{ `{{` }}$1{{ `}}` }}");
-}
 
 export function createKubernetesEventExporter(chart: Chart) {
   const namespace = "prometheus";
@@ -103,8 +93,6 @@ export function createKubernetesEventExporter(chart: Chart) {
     ],
   });
 
-  const config = escapeGoTemplateForJson(EVENT_EXPORTER_CONFIG);
-
   // Create ConfigMap with the event exporter configuration
   new KubeConfigMap(chart, "event-exporter-config", {
     metadata: {
@@ -112,7 +100,7 @@ export function createKubernetesEventExporter(chart: Chart) {
       namespace,
     },
     data: {
-      "config.yaml": config,
+      "config.yaml": EVENT_EXPORTER_CONFIG,
     },
   });
 
@@ -140,7 +128,7 @@ export function createKubernetesEventExporter(chart: Chart) {
           // The exporter reads its configuration only at startup.
           annotations: {
             "checksum/config": new Bun.CryptoHasher("sha256")
-              .update(config)
+              .update(EVENT_EXPORTER_CONFIG)
               .digest("hex"),
           },
         },
