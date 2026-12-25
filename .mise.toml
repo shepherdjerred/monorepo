@@ -83,5 +83,5 @@ opentofu = "1.13.11"
 kubeconform = "0.8.0"
 # Execute monitoring-rule regression cases with Prometheus's real evaluator.
 "aqua:prometheus/prometheus" = "3.16.0"
-argocd = "3.6.3"
+argocd = "3.6.7"
 awscli = "2.43.6"

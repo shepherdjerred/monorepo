@@ -134,7 +134,7 @@
         "registryUrl": "https://argoproj.github.io/argo-helm",
         "versioning": "semver"
       },
-      "value": "10.20.0",
+      "value": "10.20.14",
       "component": true
     },
     {

@@ -253,13 +253,12 @@
       "source": "https://github.com/prometheus/prometheus/releases/tag/v3.16.0"
     },
     "argocd": {
-      "version": "3.6.3",
-      "released": "2026-11-24T16:53:09.000Z",
-      "adopted": "2026-11-28T13:45:21.000Z",
-      "source": "https://github.com/argoproj/argo-cd/releases/tag/v3.6.3",
+      "version": "3.6.7",
+      "released": "2026-12-15T17:59:32.000Z",
+      "adopted": "2026-12-25T19:57:41.041Z",
+      "source": "https://github.com/argoproj/argo-cd/releases/tag/v3.6.7",
       "exception": {
-        "kind": "starting-list",
-        "oldEnoughOn": "2026-12-24"
+        "kind": "targeted"
       }
     },
     "awscli": {
