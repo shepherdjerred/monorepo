@@ -83,9 +83,12 @@ as running a model. Listing, retrieving, cancelling, file uploads and token
 counting stay available.
 
 Parsed requests share 64 MiB besides their strings, and those that need at most
-64 KiB share another 32 MiB, so that large ones cannot hold them up. A request whose JSON would
-need over 32 MiB is refused with `400`, and one that finds no room within ten
-seconds with `429`.
+64 KiB share another 32 MiB, so that large ones cannot hold them up. A request
+whose body is over 32 MiB, or whose JSON would need more than that, is refused
+with `413` in the error format of the caller's API. One that finds no room within
+ten seconds gets a `429`. Neither is sent to a provider or a fallback. A `413` is
+counted in `gateway_budget_rejected_total` as `request_too_large`, and the log has
+its caller and what was too large.
 
 ### What is recorded from a response
 

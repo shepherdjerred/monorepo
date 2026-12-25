@@ -1,6 +1,6 @@
 //! Fallback chains, the circuit breaker, and the provider-agnostic `/v1` route.
 
-use super::test_support::Gateway;
+use super::test_support::{Gateway, too_many_values};
 use super::*;
 use crate::types::CostBasis;
 use axum::extract::OriginalUri;
@@ -103,6 +103,28 @@ async fn a_failed_provider_hands_over_and_the_request_is_charged_once() -> TestR
     assert_eq!(turn.request_body["model"], GEMINI.1);
     assert_eq!(gw.spend().await?.details.fallback_count, 2);
     assert_eq!(gw.spend_event_count().await, 1);
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_request_that_is_too_large_is_not_tried_on_another_model() -> TestResult {
+    let (app, seen) = providers(&[(OPENAI, 413)]);
+    let gw = Gateway::start(app).await?;
+    gw.alias_with_fallbacks("fast", &[LUNA, OSS]).await?;
+    let path = "/openai/v1/chat/completions";
+
+    // The gateway refuses this one itself.
+    let refused = gw
+        .post(path, "application/json", too_many_values("fast"))
+        .await?;
+    assert_eq!(refused.status(), StatusCode::PAYLOAD_TOO_LARGE);
+    assert_eq!(asked(&seen)?, Vec::<String>::new());
+
+    // The provider refuses this one.
+    let refused = chat(&gw, path, "fast").await?;
+    assert_eq!(refused.status(), StatusCode::PAYLOAD_TOO_LARGE);
+    assert_eq!(asked(&seen)?, [OPENAI]);
+    assert_eq!(gw.fallback_attempts().await, Vec::<String>::new());
     Ok(())
 }
 

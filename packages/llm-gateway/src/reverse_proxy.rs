@@ -19,7 +19,7 @@ use chrono::Utc;
 use exchange::abandoned::AbandonedRequests;
 use exchange::{Exchange, TurnMeta};
 use google_path::extract_google_path_model;
-use inbound::{InboundBody, RequestMemory};
+use inbound::{InboundBody, RequestMemory, read_body};
 use operation::Operation;
 use realtime::{RealtimeSessionMeta, handle_realtime_ws};
 use recording::record_api_turn;
@@ -249,7 +249,7 @@ async fn handle_proxy(
                 };
                 let (body, _memory) = match state.memory.read_batch(body).await {
                     Ok(read) => read,
-                    Err(err) => return error_response(&err),
+                    Err(err) => return rejections.refuse_body(&err).await,
                 };
                 let result = proxy
                     .handle(route, &caller, &key, &state.policy, &parts.headers, body)
@@ -289,18 +289,14 @@ async fn handle_proxy(
         .await;
     }
 
-    let body_bytes = match axum::body::to_bytes(body, MAX_REQUEST_BODY_BYTES).await {
-        Ok(b) => b,
-        Err(err) => {
-            return error_response(&GatewayError::BadRequest(format!(
-                "failed to read request body: {err}"
-            )));
-        }
+    let body_bytes = match read_body(body).await {
+        Ok(bytes) => bytes,
+        Err(err) => return rejections.refuse_body(&err).await,
     };
 
     let inbound = match InboundBody::parse(&parts.headers, body_bytes, &state.memory).await {
         Ok(inbound) => inbound,
-        Err(err) => return error_response(&err),
+        Err(err) => return rejections.refuse_body(&err).await,
     };
     let named = inbound.model().map(str::to_owned);
     // `models/x:verb` runs x, whatever the body says.
@@ -428,6 +424,7 @@ pub fn error_response(err: &GatewayError) -> Response {
         GatewayError::BudgetExceeded(_) => (StatusCode::TOO_MANY_REQUESTS, "budget_exceeded"),
         GatewayError::RateLimited(_) => (StatusCode::TOO_MANY_REQUESTS, "rate_limited"),
         GatewayError::BadRequest(_) => (StatusCode::BAD_REQUEST, "bad_request"),
+        GatewayError::TooLarge(_) => (StatusCode::PAYLOAD_TOO_LARGE, "request_too_large"),
         GatewayError::NotFound(_) => (StatusCode::NOT_FOUND, "not_found"),
         GatewayError::Upstream(_) => (StatusCode::BAD_GATEWAY, "upstream_error"),
         GatewayError::Config(_)

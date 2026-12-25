@@ -57,16 +57,8 @@ function apiErrors(error: unknown): readonly APICallError[] {
 }
 
 function isImmediateFailure(error: unknown): boolean {
-  return apiErrors(error).some((apiError) => {
-    const status = apiError.statusCode;
-    return (
-      status === 400 ||
-      status === 401 ||
-      status === 402 ||
-      status === 403 ||
-      status === 404
-    );
-  });
+  const statuses = new Set<number | undefined>([400, 401, 402, 403, 404, 413]);
+  return apiErrors(error).some((apiError) => statuses.has(apiError.statusCode));
 }
 
 function isTransportFailure(error: unknown): boolean {
@@ -296,7 +288,7 @@ function handleSemanticAttemptError<SCHEMA extends z.ZodType>(params: {
     metadata,
   } = params;
   if (isImmediateFailure(error)) {
-    // A 400–404 on a corrective attempt (e.g. a 402 after the first
+    // A 400–404 or 413 on a corrective attempt (e.g. a 402 after the first
     // billable call drained the balance) still follows billable
     // attempts; discarding their usage would let budget-metering
     // callers undercount exactly when the account is under pressure.

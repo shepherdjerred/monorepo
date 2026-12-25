@@ -7,6 +7,7 @@ use crate::body_scan::json_memory::{MAX_STRUCTURE_BYTES, structure_bytes};
 use crate::types::{GatewayError, NormalizedUsage};
 use axum::body::{Body, Bytes};
 use axum::http::HeaderMap;
+use http_body_util::LengthLimitError;
 use serde_json::Value;
 use std::sync::Arc;
 use std::time::Duration;
@@ -42,11 +43,7 @@ impl RequestMemory {
         &self,
         body: Body,
     ) -> Result<(Bytes, Option<OwnedSemaphorePermit>), GatewayError> {
-        let bytes = axum::body::to_bytes(body, MAX_REQUEST_BODY_BYTES)
-            .await
-            .map_err(|_| {
-                GatewayError::BadRequest("failed to read Anthropic batch request body".to_owned())
-            })?;
+        let bytes = read_body(body).await?;
         let held = self.hold(&bytes).await?;
         Ok((bytes, held))
     }
@@ -55,9 +52,10 @@ impl RequestMemory {
     async fn hold(&self, bytes: &[u8]) -> Result<Option<OwnedSemaphorePermit>, GatewayError> {
         let structure = structure_bytes(bytes);
         if structure > MAX_STRUCTURE_BYTES {
-            return Err(GatewayError::BadRequest(
-                "the request has too many JSON values".to_owned(),
-            ));
+            return Err(GatewayError::TooLarge(format!(
+                "the JSON in its body of {} bytes has too many values",
+                bytes.len()
+            )));
         }
         let memory = if structure <= SMALL_STRUCTURE_BYTES {
             &self.small
@@ -73,6 +71,22 @@ impl RequestMemory {
             )),
         }
     }
+}
+
+/// The whole body, unless it is longer than allowed or breaks off.
+pub(super) async fn read_body(body: Body) -> Result<Bytes, GatewayError> {
+    axum::body::to_bytes(body, MAX_REQUEST_BODY_BYTES)
+        .await
+        .map_err(|error| {
+            let source = std::error::Error::source(&error);
+            if source.is_some_and(|source| source.is::<LengthLimitError>()) {
+                GatewayError::TooLarge(format!(
+                    "its body has more than {MAX_REQUEST_BODY_BYTES} bytes"
+                ))
+            } else {
+                GatewayError::BadRequest(format!("failed to read request body: {error}"))
+            }
+        })
 }
 
 pub(super) struct InboundBody {
@@ -217,7 +231,7 @@ mod tests {
         let memory = RequestMemory::default();
         let dense = |objects| Body::from(format!("[{}0]", r#"{"":0},"#.repeat(objects)));
         let refused = memory.read_batch(dense(100_000)).await;
-        assert!(matches!(refused, Err(GatewayError::BadRequest(_))));
+        assert!(matches!(refused, Err(GatewayError::TooLarge(_))));
 
         let first = memory.read_batch(dense(60_000)).await?;
         let second = memory.read_batch(dense(60_000)).await?;
@@ -242,6 +256,17 @@ mod tests {
         third.await?;
         drop(second);
         Ok(())
+    }
+
+    #[tokio::test]
+    async fn a_body_that_breaks_off_is_not_called_too_large() {
+        let parts = [
+            Ok(Bytes::from_static(b"{")),
+            Err(std::io::Error::from(std::io::ErrorKind::ConnectionReset)),
+        ];
+        let body = Body::from_stream(futures_util::stream::iter(parts));
+        let read = read_body(body).await;
+        assert!(matches!(read, Err(GatewayError::BadRequest(_))), "{read:?}");
     }
 
     #[tokio::test]

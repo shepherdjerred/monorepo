@@ -375,7 +375,7 @@ async fn measure() -> TestResult {
     let client = reqwest::Client::new();
     // One with more structure than is allowed, the largest that is, and many small ones.
     for (objects, expected, sends) in [
-        (MIB, 400, TURNS),
+        (MIB, 413, TURNS),
         (66_000, 200, TURNS),
         (129, 200, 8 * TURNS),
     ] {
