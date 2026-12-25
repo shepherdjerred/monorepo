@@ -154,7 +154,6 @@ const MinecraftStatefulSetSchema = z.object({
         volumes: z.array(
           z.object({
             name: z.string(),
-            configMap: z.object({ name: z.string() }).optional(),
             persistentVolumeClaim: z
               .object({
                 claimName: z.string(),
@@ -541,41 +540,15 @@ function expectMinecraftStatefulSetMounts(outcomes: readonly RenderOutcome[]) {
     throw new Error("Minecraft chart did not render its StatefulSet");
   }
   const pod = workload.data.spec.template.spec;
-  expect(pod.initContainers).toEqual(
-    expect.arrayContaining([
-      {
-        name: "migrate-livemap",
-        volumeMounts: [
-          { name: "livemap-source", mountPath: "/source", readOnly: true },
-          { name: "livemap", mountPath: "/cache" },
-          {
-            name: "livemap-migration",
-            mountPath: "/migration",
-            readOnly: true,
-          },
-        ],
-      },
-    ]),
-  );
-  expect(pod.volumes).toEqual(
-    expect.arrayContaining([
-      {
-        name: "livemap",
-        persistentVolumeClaim: { claimName: "minecraft-tsmc-livemap" },
-      },
-      {
-        name: "livemap-source",
-        persistentVolumeClaim: {
-          claimName: "minecraft-tsmc-bluemap",
-          readOnly: true,
-        },
-      },
-      {
-        name: "livemap-migration",
-        configMap: { name: "minecraft-tsmc-livemap-migration" },
-      },
-    ]),
-  );
+  expect(
+    (pod.initContainers ?? []).filter(({ name }) => name.includes("livemap")),
+  ).toEqual([]);
+  expect(pod.volumes.filter(({ name }) => name.includes("livemap"))).toEqual([
+    {
+      name: "livemap",
+      persistentVolumeClaim: { claimName: "minecraft-tsmc-livemap" },
+    },
+  ]);
   const serverMounts = pod.containers.flatMap(
     (container) => container.volumeMounts ?? [],
   );
@@ -583,9 +556,6 @@ function expectMinecraftStatefulSetMounts(outcomes: readonly RenderOutcome[]) {
     name: "livemap",
     mountPath: "/data/livemap",
   });
-  expect(serverMounts.filter(({ name }) => name === "livemap-source")).toEqual(
-    [],
-  );
   const claimNames = (workload.data.spec.volumeClaimTemplates ?? []).map(
     (claim) => claim.metadata.name,
   );

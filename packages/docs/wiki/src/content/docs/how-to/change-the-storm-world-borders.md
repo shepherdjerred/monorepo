@@ -31,17 +31,13 @@ The world claim remains `datadir-minecraft-tsmc-0`.
 The [server construct](packages/homelab/src/cdk8s/src/resources/argo-applications/games/minecraft-tsmc.ts)
 and [backup policy](packages/homelab/src/cdk8s/src/backup-policy/pvc-backup-policy.json)
 declare these separately.
-The Minecraft child chart owns both render claims and the migration ConfigMap.
+The Minecraft child chart owns the render claim.
 Delivery applies the chart with its matching server image through the
 [homelab release path](/how-to/cut-a-homelab-release/). Its player-offline
 and apply-safety checks precede the sync that stops the old Paper pod.
-The init container reads the old render claim, `minecraft-tsmc-bluemap`,
-through a read-only mount and verifies every file before Paper starts.
 
-Check that the render PVC and world PVC have separate mounts. Record the
-init container's `VERIFIED` receipt and inspect all existing maps in the
-browser. Keep the original claim and the world volume's original cache intact
-during the cutover.
+Check that the render PVC and world PVC have separate mounts, and inspect all
+existing maps in the browser.
 
 ## 3. Seal offline world maintenance
 

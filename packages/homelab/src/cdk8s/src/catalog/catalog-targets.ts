@@ -192,9 +192,6 @@ export const ACQUIRED_IMAGE_PARAMETERS: Readonly<
     "kustomize.images.controller": "image:cloudflare-operator",
   },
   "mc-router": { "image.tag": "image:mc-router" },
-  "minecraft-tsmc": {
-    "initContainers[0].image": "image:minecraft-server",
-  },
   velero: {
     "initContainers[0].image": "image:velero-plugin-for-aws",
     "kubectl.image.tag": "image:kubectl",

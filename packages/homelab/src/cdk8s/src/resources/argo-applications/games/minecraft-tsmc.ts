@@ -29,7 +29,6 @@ import { createCloudflareTunnelBinding } from "@shepherdjerred/homelab/cdk8s/src
 import { NVME_STORAGE_CLASS } from "@shepherdjerred/homelab/cdk8s/src/misc/storage/storage-classes.ts";
 import type { HelmValuesForChart } from "@shepherdjerred/homelab/cdk8s/src/misc/typed-helm-parameters.ts";
 import {
-  liveMapStorageInit,
   liveMapStorageResources,
   liveMapStorageVolumes,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/minecraft/livemap-storage.ts";
@@ -288,7 +287,6 @@ export function createMinecraftTsmcApp(chart: Chart) {
       // The chart evaluates extraPodSpec values as template strings.
       automountServiceAccountToken: "false",
     },
-    initContainers: [liveMapStorageInit()],
     extraVolumes: liveMapStorageVolumes(),
     extraDeploy: [...liveMapStorageResources(), bedrockNodePortService()],
     strategyType: "RollingUpdate",

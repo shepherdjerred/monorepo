@@ -221,30 +221,9 @@ function expectSecretEnv(
 }
 
 describe("minecraft-tsmc LiveMap", () => {
-  test("retains the old render claim and leaves both render claims out of backups", () => {
-    expect(tsmcValues()["extraDeploy"]).toContainEqual(
-      expect.objectContaining({
-        kind: "PersistentVolumeClaim",
-        metadata: expect.objectContaining({
-          name: "minecraft-tsmc-bluemap",
-          namespace: "minecraft-tsmc",
-          labels: {
-            "velero.io/backup": "disabled",
-            "velero.io/exclude-from-backup": "true",
-          },
-        }),
-        spec: expect.objectContaining({
-          storageClassName: "zfs-ssd-lz4",
-          accessModes: ["ReadWriteOnce"],
-          resources: { requests: { storage: "128Gi" } },
-        }),
-      }),
-    );
-    expect(synthTsmc()).not.toContainEqual(
-      expect.objectContaining({
-        kind: "PersistentVolumeClaim",
-        metadata: expect.objectContaining({ name: "minecraft-tsmc-bluemap" }),
-      }),
+  test("keeps one render claim, left out of backups", () => {
+    expect(JSON.stringify(tsmcValues())).not.toContain(
+      "minecraft-tsmc-bluemap",
     );
     expect(tsmcValues()["extraDeploy"]).toContainEqual(
       expect.objectContaining({
@@ -262,17 +241,6 @@ describe("minecraft-tsmc LiveMap", () => {
           accessModes: ["ReadWriteOnce"],
           resources: { requests: { storage: "128Gi" } },
         },
-      }),
-    );
-    expect(tsmcValues()["extraDeploy"]).toContainEqual(
-      expect.objectContaining({
-        kind: "ConfigMap",
-        metadata: expect.objectContaining({
-          name: "minecraft-tsmc-livemap-migration",
-        }),
-        data: expect.objectContaining({
-          "livemap.py": expect.stringContaining("def copy("),
-        }),
       }),
     );
     expect(tsmcValues()["persistence"]).toMatchObject({
@@ -401,38 +369,17 @@ describe("minecraft-tsmc runs The Storm's image", () => {
       .record(z.string(), z.unknown())
       .parse(values["minecraftServer"]);
     expect(server["pluginUrls"]).toBeUndefined();
-    expect(values["initContainers"]).toEqual([
-      expect.objectContaining({
-        name: "migrate-livemap",
-        image: `itzg/minecraft-server:${versions["itzg/minecraft-server"]}`,
-        volumeMounts: [
-          { name: "livemap-source", mountPath: "/source", readOnly: true },
-          { name: "livemap", mountPath: "/cache" },
-          {
-            name: "livemap-migration",
-            mountPath: "/migration",
-            readOnly: true,
-          },
-        ],
-      }),
-    ]);
+    expect(values["initContainers"]).toBeUndefined();
     expect(values["extraVolumes"]).toEqual([
-      expect.objectContaining({
-        volumes: expect.arrayContaining([
+      {
+        volumes: [
           {
             name: "livemap",
             persistentVolumeClaim: { claimName: "minecraft-tsmc-livemap" },
           },
-          {
-            name: "livemap-source",
-            persistentVolumeClaim: {
-              claimName: "minecraft-tsmc-bluemap",
-              readOnly: true,
-            },
-          },
-        ]),
+        ],
         volumeMounts: [{ name: "livemap", mountPath: "/data/livemap" }],
-      }),
+      },
     ]);
     expect(server["type"]).toBe("PAPER");
     expect(server["version"]).toBe(THE_STORM_PAPER_VERSION);
