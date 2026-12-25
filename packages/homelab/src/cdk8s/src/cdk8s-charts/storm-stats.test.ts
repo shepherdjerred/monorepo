@@ -107,7 +107,7 @@ test("an activated service renders its multi-port workload, PVC, and network pol
   expect(pvc).toMatchObject({
     spec: {
       resources: {
-        requests: { storage: "16Gi" },
+        requests: { storage: "48Gi" },
       },
     },
   });
