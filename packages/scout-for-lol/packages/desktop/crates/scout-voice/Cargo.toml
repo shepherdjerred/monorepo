@@ -27,7 +27,7 @@ tract-onnx = "0.23.10"
 # CI excludes static linking on x86_64 Linux.
 [target.'cfg(any(windows, target_os = "macos"))'.dependencies]
 cpal = "0.18.2"
-sherpa-onnx = "=2.0.1"
+sherpa-onnx = "=2.0.3"
 
 [[bench]]
 name = "pipeline"
