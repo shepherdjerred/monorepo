@@ -976,7 +976,7 @@ const SAMPLE_DISPATCH_STATUS: DispatchStatusResponse = {
       activeAgents: 2,
       activeMachineAgents: 1,
       projectedCpuPct: 60,
-      activeLocks: ["test-postgres", "pinchtab"],
+      activeLocks: ["test-postgres", "docker"],
       saturated: false,
       lastDispatchedAt: NOW_ISO,
     },
@@ -1129,7 +1129,7 @@ describe("Hub Agents Workers & Queue strip", () => {
     expect(strip?.textContent).toContain("44%");
     expect(strip?.textContent).toContain("62%");
     expect(strip?.textContent).toContain("test-postgres");
-    expect(strip?.textContent).toContain("pinchtab");
+    expect(strip?.textContent).toContain("docker");
     expect(strip?.textContent).toContain("MacBook");
     expect(strip?.textContent).toContain("Windows");
     expect(strip?.textContent).toContain("Offline");

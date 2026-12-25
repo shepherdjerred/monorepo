@@ -91,7 +91,7 @@ Options:
   --return-to <path>        Local app path after sign-in (default: /app/)
   --help                    Show this help
 
-The command prints a URL. Open it in a browser or navigate to it with PinchTab.
+The command prints a URL. Open it in a browser or navigate to it with toolkit browser.
 The backend must already be running on the local dev port. For another copy,
 set SCOUT_DEV_BACKEND_URL and SCOUT_DEV_WEB_ORIGIN before running this command.`);
 }

@@ -67,17 +67,15 @@ toolkit screenshot sjer-red /blog --theme dark --viewport 1440x900 \
 
 ## Limitations (v1)
 
-- **No network-response mocking.** PinchTab has no request-interception
-  primitive comparable to Playwright's `page.route()`, so this tool can show
+- **No network-response mocking.** This tool does not intercept requests, so it can show
   what a route currently renders authenticated as a given user — it cannot
   fake a backend response to force an otherwise-unreachable state. If a
   screenshot needs a specific backend-driven state that can't occur locally
   (e.g. a genuine version-hash mismatch between frontend and backend), the
-  practical path is a PinchTab profile with a real login against the actual
+  practical path is a `toolkit browser` profile with a real login against the actual
   deployed environment showing that state, not this tool.
-- Setup cost: PinchTab itself must be running and configured
-  (`pinchtab-helper` skill) — this tool does not install or launch the
-  PinchTab daemon.
+- Setup cost: run `toolkit browser setup` once per device (`browser-helper`
+  skill). The local browser daemon then starts on demand.
 - **Isolated ports per invocation.** A fresh spawn prefers the package's catalog
   default port when free and allocates an unused loopback port when busy,
   passing `--ignore-lock --port <port>` (Astro), `--port <port> --strictPort`

@@ -62,7 +62,7 @@ export async function reconcileStreambotPlayback(): Promise<void> {
 }
 
 /**
- * Re-render Streambot's sports listings so the next viewer reads a warm cache and PinchTab stays
+ * Re-render Streambot's sports listings so the next viewer reads a warm cache and the browser stays
  * warm. Idempotent: a refresh only replaces cached listings, so a retried request is harmless.
  */
 export async function refreshStreambotSportsListings(): Promise<StreambotSportsRefresh> {

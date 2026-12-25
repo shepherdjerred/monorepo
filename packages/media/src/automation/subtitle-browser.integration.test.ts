@@ -7,7 +7,9 @@ import { fromSubhd } from "./subtitle-browser-sources.ts";
 import {
   cleanupSubtitleBrowser,
   readBrowserState,
+  subtitleBrowser,
 } from "./subtitle-browser-lifecycle.ts";
+import { SubtitleBrowser } from "#integrations/browser-subtitles.ts";
 
 let cluster: Awaited<ReturnType<typeof startMediaTestPostgres>>;
 const cipher = new CredentialCipher(randomBytes(32).toString("base64"));
@@ -193,4 +195,33 @@ test("profile startup failure leaves the tab journal clear and allows a later lo
     phase: "resolve",
     tabId: "owned-tab",
   });
+});
+
+test("a stored credential works only in the browser service shape", async () => {
+  const context = { db: cluster.database, cipher };
+  const store = async (value: Record<string, string>) => {
+    const credential = await cluster.database.credential.create({
+      data: {
+        kind: `provider:subhd:${randomBytes(4).toString("hex")}`,
+        ciphertext: cipher.encrypt(JSON.stringify(value), "provider:subhd"),
+      },
+    });
+    await cluster.database.mediaProvider.upsert({
+      where: { id: "subhd" },
+      create: { id: "subhd", credentialId: credential.id },
+      update: { credentialId: credential.id },
+    });
+  };
+  const connection = { baseUrl: "http://browser.local", token: "fixture" };
+
+  await store({ ...connection, profileId: "prof_a123b456" });
+  await expect(subtitleBrowser(context)).rejects.toMatchObject({
+    service: "subhd",
+    kind: "authentication",
+  });
+
+  await store({ ...connection, profileName: "subhd" });
+  await expect(subtitleBrowser(context)).resolves.toBeInstanceOf(
+    SubtitleBrowser,
+  );
 });

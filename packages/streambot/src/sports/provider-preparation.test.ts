@@ -5,7 +5,7 @@ import {
   type ValidateSportsInput,
 } from "./provider-preparation.ts";
 import { SportsPlaybackError } from "./failures.ts";
-import type { SportsPageRenderer } from "./pinchtab.ts";
+import type { SportsPageRenderer } from "./browser/sports-browser.ts";
 
 const page = "https://v2.streameast.ga/nba/fixture/";
 const signal = new AbortController().signal;

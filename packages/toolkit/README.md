@@ -1731,14 +1731,14 @@ substitute for that evidence.
 
 `toolkit screenshot <package> [route]` starts a registered package on an
 isolated free loopback port (preferring the catalog default when free and
-falling back automatically when busy), tracks its PinchTab session and tab
+falling back automatically when busy), tracks its browser session and tab
 leases under `~/.toolkit/tend/leases`, and closes the tab and dev-server
 process group on exit.
 
 For credential-separated captures, run `toolkit screenshot-server <package>` in
 one container and pass its URL to `toolkit screenshot <package> [route]
 --base-url <url>` from a separate container. The server container never receives
-PinchTab credentials or config.
+browser credentials.
 
 ### Operations
 

@@ -7,14 +7,10 @@ import { mkdir, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import nodePath from "node:path";
 
-export type ScreenshotLeaseKind = "browser" | "pinchtab";
-
-export type ScreenshotLease<
-  K extends ScreenshotLeaseKind = ScreenshotLeaseKind,
-> = {
+export type BrowserLease = {
   version: 1;
   id: string;
-  kind: K;
+  kind: "browser";
   target: string;
   ownerPid: number;
   processStart: string;
@@ -22,16 +18,11 @@ export type ScreenshotLease<
   expiresAt: string;
 };
 
-export type ScreenshotLeaseHandle<
-  K extends ScreenshotLeaseKind = ScreenshotLeaseKind,
-> = {
-  lease: ScreenshotLease<K>;
+export type BrowserLeaseHandle = {
+  lease: BrowserLease;
   filePath: string;
   release: () => Promise<void>;
 };
-
-export type BrowserLease = ScreenshotLease<"browser">;
-export type BrowserLeaseHandle = ScreenshotLeaseHandle<"browser">;
 
 const DEFAULT_MIN_LEASE_TTL_MS = 5 * 60_000;
 let cachedOwnProcessStart: string | undefined;
@@ -80,18 +71,17 @@ export function resolveTendLeasesDir(): string {
   return nodePath.join(tendDir, "leases");
 }
 
-export async function createScreenshotLease<K extends ScreenshotLeaseKind>(
-  kind: K,
+export async function createBrowserLease(
   target: string,
   timeoutMs = 60_000,
-): Promise<ScreenshotLeaseHandle<K>> {
+): Promise<BrowserLeaseHandle> {
   const id = randomUUID();
   const now = Date.now();
   const ttlMs = Math.max(timeoutMs * 2, DEFAULT_MIN_LEASE_TTL_MS);
-  const lease: ScreenshotLease<K> = {
+  const lease: BrowserLease = {
     version: 1,
     id,
-    kind,
+    kind: "browser",
     target,
     ownerPid: process.pid,
     processStart: readProcessStart(process.pid),
@@ -114,11 +104,4 @@ export async function createScreenshotLease<K extends ScreenshotLeaseKind>(
       await rm(filePath, { force: true });
     },
   };
-}
-
-export function createBrowserLease(
-  target: string,
-  timeoutMs = 60_000,
-): Promise<BrowserLeaseHandle> {
-  return createScreenshotLease("browser", target, timeoutMs);
 }

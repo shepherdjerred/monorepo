@@ -152,7 +152,7 @@ function createWorkstationHosts(): FleetHostSummary[] {
           id: "sess-macbook-ui",
           scope: "local",
           agentId: "claude-code:sess-hub-01",
-          worktree: "research-pinchtab-online",
+          worktree: "research-browser-online",
           tabIds: ["tab-macbook-1"],
         }),
       ],

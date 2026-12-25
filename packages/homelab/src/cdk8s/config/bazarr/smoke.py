@@ -36,7 +36,7 @@ def main() -> None:
     # persistent browser profile survives. Never print CDN URLs or page bodies.
     for run in range(1, args.runs + 1):
         provider = SubhdProvider()
-        if provider.profile != "subtitle-provider-smoke":
+        if provider.profile != "subhd-smoke":
             raise SystemExit("subhd smoke: a dedicated test profile is required")
         try:
             provider.initialize()
@@ -68,8 +68,7 @@ def main() -> None:
                 flush=True,
             )
             if args.restart_browser and run < args.runs:
-                instance = provider.browser_instance()
-                provider.browser_request("POST", "/instances/" + quote(instance, safe="") + "/stop", {})
+                provider.browser_request("POST", "/v1/profiles/" + quote(provider.profile, safe="") + "/stop", {})
         except APIThrottled as error:
             raise SystemExit(str(error)) from None
         finally:

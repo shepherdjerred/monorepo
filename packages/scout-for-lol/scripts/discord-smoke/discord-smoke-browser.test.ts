@@ -4,7 +4,7 @@ import path from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import {
   captureDiscordMessage,
-  verifyPinchTabProfile,
+  verifyBrowserProfile,
   type DiscordSmokeBrowser,
 } from "./discord-smoke-browser.ts";
 
@@ -61,10 +61,10 @@ function fakeBrowser(
   return { browser, commands, elapsed: () => clock };
 }
 
-describe("verifyPinchTabProfile", () => {
+describe("verifyBrowserProfile", () => {
   test("reuses the profile's open tab", async () => {
     const fake = fakeBrowser();
-    await verifyPinchTabProfile(PROFILE, "1", "2", fake.browser);
+    await verifyBrowserProfile(PROFILE, "1", "2", fake.browser);
     expect(fake.commands).toContain(`nav ${CHANNEL_URL} --tab tab-1 --json`);
     expect(
       fake.commands.filter((command) => command.startsWith("open ")),
@@ -76,7 +76,7 @@ describe("verifyPinchTabProfile", () => {
       profiles: [{ name: PROFILE, running: false }],
       tabs: [],
     });
-    await verifyPinchTabProfile(PROFILE, "1", "2", fake.browser);
+    await verifyBrowserProfile(PROFILE, "1", "2", fake.browser);
     expect(fake.commands).toContain(`profile start ${PROFILE} --json`);
     expect(fake.commands).toContain("url --tab tab-new --json");
   });
@@ -94,7 +94,7 @@ describe("verifyPinchTabProfile", () => {
   ])("rejects an unusable profile: %j", async (options, message) => {
     const fake = fakeBrowser(options);
     await expect(
-      verifyPinchTabProfile(PROFILE, "1", "2", fake.browser),
+      verifyBrowserProfile(PROFILE, "1", "2", fake.browser),
     ).rejects.toThrow(message);
   });
 });

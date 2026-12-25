@@ -43,7 +43,7 @@ const CI_POD_PEER = {
  * decides only once the `woodpecker-ci` namespace is cut over. Until then it
  * is a declared boundary, the same standing this repo's other policies have.
  * Step pods have no pod-local firewall of the kind the Temporal agent worker
- * and pinchtab carry: step pod specs come from the configuration extension
+ * and the browser service carry: step pod specs come from the configuration extension
  * rather than from cdk8s, so injecting one is a separate and much larger
  * change.
  *

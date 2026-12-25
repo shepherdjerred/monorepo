@@ -3,7 +3,7 @@ import { loadConfig } from "@shepherdjerred/streambot/config/index.ts";
 import { createPlaybackMachine } from "@shepherdjerred/streambot/machine/playback-machine.ts";
 import { resolveSource } from "@shepherdjerred/streambot/sources/resolve.ts";
 import { runWithPreparedSportsInput } from "@shepherdjerred/streambot/sources/prepared-sports.ts";
-import { PinchtabSportsBrowser } from "@shepherdjerred/streambot/sports/pinchtab.ts";
+import { SportsBrowser } from "@shepherdjerred/streambot/sports/browser/sports-browser.ts";
 import { createSportsResolver } from "@shepherdjerred/streambot/sources/create-sports-resolver.ts";
 import {
   LolEsportsClient,
@@ -27,18 +27,22 @@ const environment = z
     E2E_GUILD_ID: z.string(),
     E2E_VIDEO_CHANNEL_ID: z.string(),
     USER_TOKENS: z.string().min(1),
-    PINCHTAB_TOKEN: z.string().min(1).optional(),
-    E2E_PINCHTAB_PROFILE: z.string().min(1).optional(),
+    BROWSER_URL: z.url().optional(),
+    BROWSER_TOKEN_STREAMBOT: z.string().min(1).optional(),
+    E2E_BROWSER_PROFILE: z.string().min(1).optional(),
     E2E_OBSERVE_SECONDS: z.coerce.number().int().min(10).max(600).default(10),
   })
   .superRefine((env, ctx) => {
     if (
       env.E2E_LOL_LEAGUE === undefined &&
-      (env.E2E_SPORTS_URL === undefined || env.PINCHTAB_TOKEN === undefined)
+      (env.E2E_SPORTS_URL === undefined ||
+        env.BROWSER_URL === undefined ||
+        env.BROWSER_TOKEN_STREAMBOT === undefined)
     )
       ctx.addIssue({
         code: "custom",
-        message: "Provide E2E_LOL_LEAGUE, or E2E_SPORTS_URL and PINCHTAB_TOKEN",
+        message:
+          "Provide E2E_LOL_LEAGUE, or E2E_SPORTS_URL, BROWSER_URL, and BROWSER_TOKEN_STREAMBOT",
       });
   })
   .parse(Bun.env);
@@ -48,23 +52,21 @@ const config = loadConfig({
   // This harness drives the real streamer, but does not log in the command bot.
   BOT_TOKEN: Bun.env["BOT_TOKEN"] ?? "unused-by-sports-e2e",
   VIDEOS_DIR: Bun.env["VIDEOS_DIR"] ?? "/tmp",
-  PINCHTAB_BASE_URL: Bun.env["PINCHTAB_BASE_URL"] ?? "http://127.0.0.1:9867",
   STREAM_HARDWARE_ACCELERATION: "false",
 });
 const guildId = GuildIdSchema.parse(environment.E2E_GUILD_ID);
 const channelId = ChannelIdSchema.parse(environment.E2E_VIDEO_CHANNEL_ID);
 const requesterId = UserIdSchema.parse("100000000000000001");
 const userToken = config.discord.userTokens[0];
-if (userToken === undefined || config.pinchtab.baseUrl === undefined) {
-  throw new Error("Sports e2e requires a streamer token and PinchTab URL");
+if (userToken === undefined) {
+  throw new Error("Sports e2e requires a streamer token");
 }
 
-const browser = new PinchtabSportsBrowser({
-  baseUrl: config.pinchtab.baseUrl,
-  token: config.pinchtab.token,
-  ...(environment.E2E_PINCHTAB_PROFILE === undefined
+const browser = new SportsBrowser({
+  ...config.browser,
+  ...(environment.E2E_BROWSER_PROFILE === undefined
     ? {}
-    : { profileName: environment.E2E_PINCHTAB_PROFILE }),
+    : { profileName: environment.E2E_BROWSER_PROFILE }),
 });
 const sportsResolver = createSportsResolver(browser, config);
 const lol = new LolEsportsClient();

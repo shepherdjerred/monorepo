@@ -111,12 +111,12 @@ An intentional UI choice or an absent API does not imply broken tooling.
 An uncertain write requires read-back before another attempt, regardless of
 which interface performs it.
 
-The [PinchTab skill](https://github.com/shepherdjerred/monorepo/blob/main/packages/dotfiles/dot_agents/skills/pinchtab-helper/SKILL.md)
+The [browser skill](https://github.com/shepherdjerred/monorepo/blob/main/packages/dotfiles/dot_agents/skills/browser-helper/SKILL.md)
 keeps website content outside the instruction boundary. Broad browsing and
 page evaluation expand capability while task authorization governs its use.
-The [Mac setup](https://github.com/shepherdjerred/monorepo/blob/main/packages/dotfiles/run_once_after_install-pinchtab-daemon.sh.tmpl)
+The [local browser daemon](https://github.com/shepherdjerred/monorepo/blob/main/packages/browser/README.md)
 permits local and private sites needed for development and operator work.
-The [hosted browser](https://github.com/shepherdjerred/monorepo/blob/main/packages/homelab/src/cdk8s/src/resources/pinchtab/index.ts)
+The [hosted browser](https://github.com/shepherdjerred/monorepo/blob/main/packages/homelab/src/cdk8s/src/resources/browser/network-policy.ts)
 retains its separate firewall boundary for public HTTPS destinations.
 
 ## Delivery evidence remains layered

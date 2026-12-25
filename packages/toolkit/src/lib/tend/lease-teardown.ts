@@ -3,10 +3,9 @@ import {
   reapBrowserLeaseTarget,
 } from "#lib/browser/spawn.ts";
 import {
-  type PinchtabLeaseTeardownResult,
-  reapPinchtabLeaseTarget,
-} from "#lib/pinchtab-cli/client.ts";
-import type { PinchtabClientOptions } from "#lib/pinchtab-cli/http.ts";
+  type LegacyPinchtabOptions,
+  reapLegacyPinchtabLeaseTarget,
+} from "./leases/legacy-pinchtab.ts";
 import type {
   ClassifiedLease,
   Lease,
@@ -40,7 +39,7 @@ export async function teardownExternalLease(options: {
 export async function teardownLeaseTarget(options: {
   readonly lease: Lease;
   readonly onTailscaleServe: (target: string) => Promise<void>;
-  readonly pinchtab?: PinchtabClientOptions | undefined;
+  readonly pinchtab?: LegacyPinchtabOptions | undefined;
 }): Promise<string | null> {
   switch (options.lease.kind) {
     case "tailscale-serve": {
@@ -52,7 +51,7 @@ export async function teardownLeaseTarget(options: {
       return !res.ok && res.detail !== undefined ? res.detail : null;
     }
     case "pinchtab": {
-      const res = await reapPinchtabLeaseTarget(
+      const res = await reapLegacyPinchtabLeaseTarget(
         options.lease.target,
         options.pinchtab,
       );
@@ -71,5 +70,5 @@ export type ExternalLeaseReapers = {
   readonly reapBrowser: (target: string) => Promise<BrowserLeaseTeardownResult>;
   readonly reapPinchtab: (
     target: string,
-  ) => Promise<PinchtabLeaseTeardownResult>;
+  ) => Promise<BrowserLeaseTeardownResult>;
 };

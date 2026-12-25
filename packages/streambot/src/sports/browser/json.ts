@@ -14,12 +14,14 @@ export async function readBrowserJsonResponse(
       if (result.done) break;
       const chunk: unknown = result.value;
       if (!(chunk instanceof Uint8Array)) {
-        throw new TypeError("PinchTab returned an invalid response body");
+        throw new TypeError(
+          "Browser service returned an invalid response body",
+        );
       }
       size += chunk.byteLength;
       if (size > MAX_RESPONSE_BYTES) {
         await reader.cancel();
-        throw new Error("PinchTab response exceeded its size limit");
+        throw new Error("Browser response exceeded its size limit");
       }
       chunks.push(chunk);
     }

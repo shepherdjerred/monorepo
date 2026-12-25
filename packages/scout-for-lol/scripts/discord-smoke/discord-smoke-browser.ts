@@ -98,7 +98,7 @@ async function ensureProfileTab(
   return opened.id;
 }
 
-export async function verifyPinchTabProfile(
+export async function verifyBrowserProfile(
   profileName: string,
   guildId: string,
   channelId: string,

@@ -6,7 +6,7 @@
 // Subtracting them from the browser's own clock gives capture-to-paint latency
 // with no extra protocol, no server cooperation, and no estimation.
 //
-// This is the same measurement the PinchTab `getStats` rig approximates for the
+// This is the same measurement the browser `getStats` rig approximates for the
 // Discord path, except here the page can do it to itself, continuously.
 //
 // Caveat worth stating in the UI: it compares the server's clock to the

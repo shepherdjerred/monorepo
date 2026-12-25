@@ -72,7 +72,7 @@ const CREDENTIAL_LABELS: Readonly<Record<string, string>> = {
   userAgent: "User agent",
   token: "Token",
   baseUrl: "Address",
-  instanceId: "Instance ID",
+  profileName: "Browser profile",
 };
 
 function credentialLabel(field: string): string {

@@ -51,16 +51,15 @@ async function probeReady(url: string, timeoutMs: number): Promise<boolean> {
 // Bun.connect requires socket lifecycle handlers; this probe only cares
 // whether the connection opens at all, so every handler is a no-op.
 const noopSocketHandler = (): void => undefined;
-const DEV_SERVER_BLOCKED_ENV = new Set([
-  "PINCHTAB_CONFIG",
-  "PINCHTAB_SESSION",
-  "PINCHTAB_TOKEN",
-]);
+// Browser credentials belong to the capturing process, not the page's server.
+// Devices may still export the PINCHTAB_* ones until PinchTab is uninstalled.
+const DEV_SERVER_BLOCKED_ENV =
+  /^(?:BROWSER_TOKEN|PINCHTAB_(?:CONFIG|SESSION|TOKEN))$/u;
 
 function devServerEnvironment(): Record<string, string> {
   const environment: Record<string, string> = {};
   for (const [key, value] of Object.entries(Bun.env)) {
-    if (value !== undefined && !DEV_SERVER_BLOCKED_ENV.has(key)) {
+    if (value !== undefined && !DEV_SERVER_BLOCKED_ENV.test(key)) {
       environment[key] = value;
     }
   }
@@ -456,7 +455,7 @@ export async function ensureDevServer(
   // the whole tree (dev commands spawn descendants).
   // `BROWSER=none` stops a dev command that auto-opens a browser from popping
   // the user's default browser — Vite honors this env var — since we drive an
-  // isolated PinchTab tab instead.
+  // isolated browser tab instead.
   const proc = Bun.spawn(launch.command, {
     cwd: `${root}/${entry.cwd}`,
     env: {

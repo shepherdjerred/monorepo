@@ -62,7 +62,6 @@ export type TaskTier = z.infer<typeof TaskTierSchema>;
 
 export const RESOURCE_LOCKS = [
   "test-postgres",
-  "pinchtab",
   "docker",
   "mc-harness",
 ] as const;

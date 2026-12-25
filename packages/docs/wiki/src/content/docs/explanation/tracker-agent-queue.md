@@ -153,7 +153,7 @@ workstations, that extra layer created friction without adding a real security
 boundary:
 
 - **Host-native toolchains:** macOS Xcode builds, Windows WinUI checks, local
-  PinchTab sessions, and Herdr itself cannot run cleanly inside a generic Linux
+  browser sessions, and Herdr itself cannot run cleanly inside a generic Linux
   container.
 - **Duplicate publishing identity:** Pushing from workstation git credentials
   under existing owner-controlled accounts avoids maintaining a bespoke GitHub

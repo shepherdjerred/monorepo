@@ -1,5 +1,5 @@
 import { parseArgs } from "node:util";
-import type { PinchtabClientOptions } from "#lib/pinchtab-cli/http.ts";
+import type { LegacyPinchtabOptions } from "#lib/tend/leases/legacy-pinchtab.ts";
 import { teardownLeaseTarget } from "#lib/tend/lease-teardown.ts";
 import {
   acquireLease,
@@ -171,7 +171,7 @@ async function runLeaseReleaseAction(
   args: readonly string[],
   paths: TendPaths,
   runner: CommandRunner,
-  pinchtab?: PinchtabClientOptions,
+  pinchtab?: LegacyPinchtabOptions,
 ): Promise<void> {
   const { values, positionals } = parseArgs({
     args: [...args],
@@ -298,7 +298,7 @@ async function handleLeaseSubcommand(
   options: {
     readonly paths?: TendPaths | undefined;
     readonly runner?: CommandRunner | undefined;
-    readonly pinchtab?: PinchtabClientOptions | undefined;
+    readonly pinchtab?: LegacyPinchtabOptions | undefined;
   } = {},
 ): Promise<void> {
   const action = args[0];
@@ -340,7 +340,7 @@ export async function handleTendCommand(
   injected: {
     readonly runner?: CommandRunner | undefined;
     readonly paths?: TendPaths | undefined;
-    readonly pinchtab?: PinchtabClientOptions | undefined;
+    readonly pinchtab?: LegacyPinchtabOptions | undefined;
     readonly schedule?: TendScheduleDeps | undefined;
     readonly lockTiming?: LockTiming | undefined;
   } = {},
@@ -387,7 +387,7 @@ async function runTendSweepCommand(
   injected: {
     readonly runner?: CommandRunner | undefined;
     readonly paths?: TendPaths | undefined;
-    readonly pinchtab?: PinchtabClientOptions | undefined;
+    readonly pinchtab?: LegacyPinchtabOptions | undefined;
     readonly lockTiming?: LockTiming | undefined;
   },
 ): Promise<void> {

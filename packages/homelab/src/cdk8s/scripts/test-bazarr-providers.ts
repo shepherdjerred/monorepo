@@ -154,9 +154,14 @@ export type ParsedBazarrInvocation = {
   liveEnvironment: Record<string, string>;
 };
 
+const LiveEnvironmentSchema = z.object({
+  BROWSER_TOKEN_BAZARR: z
+    .string("Set BROWSER_TOKEN_BAZARR to the browser service token")
+    .min(1, "BROWSER_TOKEN_BAZARR is empty"),
+});
+
 const LiveFlagsSchema = z.object({
   "browser-url": z.url(),
-  "browser-config": z.string().min(1),
   release: z.string().min(1),
   series: z.string().min(1),
   season: z.coerce.number().int().min(0),
@@ -164,46 +169,20 @@ const LiveFlagsSchema = z.object({
   runs: z.coerce.number().int().min(2).max(5),
 });
 
-async function resolvePinchTabToken(
-  browserConfigPath: string,
-  env: Record<string, string | undefined>,
-): Promise<string> {
-  const fromEnv = env["PINCHTAB_TOKEN"];
-  if (fromEnv !== undefined) {
-    if (fromEnv.length === 0) {
-      throw new Error("PinchTab bootstrap token is empty");
-    }
-    return fromEnv;
-  }
-  let configData: unknown;
-  try {
-    configData = await Bun.file(browserConfigPath).json();
-  } catch {
-    throw new Error("PinchTab bootstrap config could not be read");
-  }
-  const config = z
-    .object({ server: z.object({ token: z.string().min(1) }) })
-    .safeParse(configData);
-  if (!config.success) {
-    throw new Error("PinchTab bootstrap config is invalid");
-  }
-  return config.data.server.token;
-}
-
-async function buildLiveInvocation(
+function buildLiveInvocation(
   values: Record<string, unknown>,
   restartBrowser: boolean,
   env: Record<string, string | undefined>,
-): Promise<{
+): {
   liveArguments: string[];
   liveEnvironment: Record<string, string>;
-}> {
+} {
   const input = LiveFlagsSchema.parse(values);
-  const browserToken = await resolvePinchTabToken(input["browser-config"], env);
+  const { BROWSER_TOKEN_BAZARR } = LiveEnvironmentSchema.parse(env);
   const liveEnvironment: Record<string, string> = {
-    SUBHD_PINCHTAB_TOKEN: browserToken,
-    SUBHD_PINCHTAB_URL: input["browser-url"],
-    SUBHD_PINCHTAB_PROFILE: "subtitle-provider-smoke",
+    SUBHD_BROWSER_TOKEN: BROWSER_TOKEN_BAZARR,
+    SUBHD_BROWSER_URL: input["browser-url"],
+    SUBHD_BROWSER_PROFILE: "subhd-smoke",
   };
   const liveArguments: string[] = restartBrowser ? ["--restart-browser"] : [];
   for (const name of [
@@ -218,10 +197,10 @@ async function buildLiveInvocation(
   return { liveArguments, liveEnvironment };
 }
 
-export async function parseBazarrProviderArgs(
+export function parseBazarrProviderArgs(
   rawArgs: readonly string[],
   env: Record<string, string | undefined> = Bun.env,
-): Promise<ParsedBazarrInvocation> {
+): ParsedBazarrInvocation {
   const { values, positionals } = parseArgs({
     args: [...rawArgs],
     allowPositionals: true,
@@ -229,7 +208,6 @@ export async function parseBazarrProviderArgs(
       live: { type: "boolean", default: false },
       "timeout-ms": { type: "string" },
       "browser-url": { type: "string" },
-      "browser-config": { type: "string" },
       release: { type: "string" },
       series: { type: "string" },
       season: { type: "string" },
@@ -259,7 +237,7 @@ export async function parseBazarrProviderArgs(
     };
   }
 
-  const { liveArguments, liveEnvironment } = await buildLiveInvocation(
+  const { liveArguments, liveEnvironment } = buildLiveInvocation(
     values,
     values["restart-browser"],
     env,
@@ -281,7 +259,7 @@ export async function runBazarrProviders(
   },
 ): Promise<number> {
   const env = options?.env ?? Bun.env;
-  const parsed = await parseBazarrProviderArgs(rawArgs, env);
+  const parsed = parseBazarrProviderArgs(rawArgs, env);
   await preflightDockerDaemon({
     env,
     ...(options?.preflightTimeoutMs === undefined
@@ -301,11 +279,11 @@ export async function runBazarrProviders(
       ...(parsed.live
         ? [
             "-e",
-            "SUBHD_PINCHTAB_TOKEN",
+            "SUBHD_BROWSER_TOKEN",
             "-e",
-            "SUBHD_PINCHTAB_URL",
+            "SUBHD_BROWSER_URL",
             "-e",
-            "SUBHD_PINCHTAB_PROFILE",
+            "SUBHD_BROWSER_PROFILE",
           ]
         : ["--network", "none"]),
       "--read-only",

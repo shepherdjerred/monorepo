@@ -1,6 +1,6 @@
 /**
  * Types for `toolkit screenshot` — booting a package's dev server and
- * capturing what it renders via PinchTab.
+ * capturing what it renders in the first-party browser.
  */
 
 /** Named auth flows a package's routes may require before navigating. */

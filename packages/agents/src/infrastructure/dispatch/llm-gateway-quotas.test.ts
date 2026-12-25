@@ -211,7 +211,7 @@ describe("createTrackerForumLeasesSource", () => {
                     kind: "notice",
                     state: "open",
                     expired: true,
-                    title: "Expired pinchtab lease on macbook",
+                    title: "Expired docker lease on macbook",
                     body: "",
                     scopes: [],
                   },

@@ -1,4 +1,4 @@
-"""Original Simplified subtitles from SubHD; browser sessions stay in PinchTab.
+"""Original Simplified subtitles from SubHD; cookies stay in the browser service.
 
 Mounted into Bazarr's provider directory. Search/detail/CDN use HTTP; download
 authorization runs in a persistent, dedicated browser profile. Interactive
@@ -132,6 +132,16 @@ def validate_cdn_url(value: object) -> str:
     if not valid:
         raise APIThrottled("subhd: unexpected download host")
     return value
+
+
+def refused_download_message(result: object) -> str:
+    """Name why the site refused. Only its status and one flag are safe to log."""
+    fields = result if isinstance(result, dict) else {}
+    status = fields.get("status")
+    turnstile = fields.get("turnstileRequired") is True
+    reason = "HTTP " + str(int(status)) if isinstance(status, (int, float)) else "no HTTP status"
+    message = f"subhd: download refused ({reason}, turnstileRequired={str(turnstile).lower()})"
+    return message + ("; a person must complete the site's check" if turnstile else "")
 
 
 def validate_content(content: bytes) -> bytes:
@@ -277,13 +287,11 @@ class SubhdProvider(Provider):
     def __init__(self) -> None:
         self.session: HttpSession | None = None
         self.browser: HttpSession | None = None
-        fp = os.environ.get("SUBHD_BROWSER_URL", "").rstrip("/")
-        self._first_party = bool(fp)
-        self.browser_url = fp or os.environ.get("SUBHD_PINCHTAB_URL", "").rstrip("/")
-        self.profile = os.environ.get("SUBHD_BROWSER_PROFILE") or os.environ.get("SUBHD_PINCHTAB_PROFILE", "subhd")
+        self.browser_url = os.environ.get("SUBHD_BROWSER_URL", "").rstrip("/")
+        self.profile = os.environ.get("SUBHD_BROWSER_PROFILE", "subhd")
 
     def initialize(self) -> None:
-        token = os.environ.get("SUBHD_BROWSER_TOKEN" if self._first_party else "SUBHD_PINCHTAB_TOKEN")
+        token = os.environ.get("SUBHD_BROWSER_TOKEN")
         if not self.browser_url or not token:
             raise ConfigurationError("subhd: browser endpoint and token are required")
         self.session = HttpSession()
@@ -327,53 +335,20 @@ class SubhdProvider(Provider):
             raise APIThrottled("subhd: browser request failed; inspect browser health or human handoff") from None
 
     def _tab_path(self, tab: str, suffix: str) -> str:
-        return ("/v1/tabs/" if self._first_party else "/tabs/") + tab + suffix
+        return "/v1/tabs/" + tab + suffix
 
-    def _eval(self, tab: str, expression: str, await_promise: bool = False) -> object:
-        body: dict[str, object] = {"expression": expression}
-        if await_promise and not self._first_party:
-            body["awaitPromise"] = True
-        payload = self.browser_request("POST", self._tab_path(tab, "/evaluate"), body)
+    def _eval(self, tab: str, expression: str) -> object:
+        payload = self.browser_request("POST", self._tab_path(tab, "/evaluate"), {"expression": expression})
         return payload.get("result") if isinstance(payload, dict) else None
 
-    def _instances(self) -> list[dict[str, object]]:
-        items = self.browser_request("GET", "/instances")
-        if not isinstance(items, list):
-            raise APIThrottled("subhd: invalid instance response")
-        return [i for i in items if isinstance(i, dict)]
-
-    def browser_instance(self) -> str:
-        if self._first_party:
-            path = "/v1/profiles/" + quote(self.profile, safe="") + "/start"
-            session = self.browser_request("POST", path, {"headed": False, "extensions": True})
-            sid = session.get("id") if isinstance(session, dict) else None
-            if not isinstance(sid, str) or not sid:
-                raise APIThrottled("subhd: invalid first-party browser session identity")
-            return sid
-        profiles = self.browser_request("GET", "/profiles")
-        if not isinstance(profiles, list):
-            raise APIThrottled("subhd: invalid profile response")
-        profile = next((p for p in profiles if isinstance(p, dict) and p.get("name") == self.profile), None)
-        if profile is None:
-            profile = self.browser_request("POST", "/profiles", {"name": self.profile})
-        if not isinstance(profile, dict) or not isinstance(profile.get("id"), str):
-            raise APIThrottled("subhd: invalid profile identity")
-        instance = next((i for i in self._instances() if i.get("profileId") == profile["id"]), None)
-        if instance is None:
-            url = "/profiles/" + quote(profile["id"], safe="") + "/start"
-            body = {"headless": True, "securityPolicy": {"allowedDomains": ["subhd.tv", "www.subhd.tv"]}}
-            instance = self.browser_request("POST", url, body)
-        instance_id = instance.get("instanceId", instance.get("id")) if isinstance(instance, dict) else None
-        if not isinstance(instance_id, str) or not instance_id:
-            raise APIThrottled("subhd: invalid browser identity")
-        for _ in range(15):
-            state = next((i.get("status") for i in self._instances() if i.get("id") == instance_id), None)
-            if state == "running":
-                return instance_id
-            if state != "starting":
-                raise APIThrottled("subhd: browser unavailable; restart the dedicated profile after inspection")
-            time.sleep(2)
-        raise APIThrottled("subhd: browser startup timed out")
+    def browser_session(self) -> str:
+        """Start the persistent profile, or return the session it already runs in."""
+        path = "/v1/profiles/" + quote(self.profile, safe="") + "/start"
+        session = self.browser_request("POST", path, {"headed": False, "extensions": True})
+        session_id = session.get("id") if isinstance(session, dict) else None
+        if not isinstance(session_id, str) or not session_id:
+            raise APIThrottled("subhd: invalid browser session identity")
+        return session_id
 
     def list_subtitles(self, video: Video, languages: set[Language]) -> list[SubhdSubtitle]:
         if not self.languages.intersection(languages) or not isinstance(video, Episode):
@@ -446,13 +421,11 @@ class SubhdProvider(Provider):
         raise APIThrottled("subhd: download page unavailable or browser challenge requires human intervention")
 
     def authorize_download(self, subtitle: SubhdSubtitle) -> str:
-        instance = self.browser_instance()
-        open_url = self.server_url + "/a/" + subtitle.sid
-        open_path = "/v1/tabs/open" if self._first_party else "/instances/" + quote(instance, safe="") + "/tabs/open"
-        open_body: dict[str, object] = (
-            {"sessionId": instance, "url": open_url} if self._first_party else {"url": open_url}
-        )
-        opened = self.browser_request("POST", open_path, open_body)
+        open_body: dict[str, object] = {
+            "sessionId": self.browser_session(),
+            "url": self.server_url + "/a/" + subtitle.sid,
+        }
+        opened = self.browser_request("POST", "/v1/tabs/open", open_body)
         raw_tab = opened.get("tabId") or opened.get("id") if isinstance(opened, dict) else None
         if not isinstance(raw_tab, str) or not raw_tab:
             raise APIThrottled("subhd: invalid browser tab response")
@@ -473,7 +446,7 @@ class SubhdProvider(Provider):
                 + json.dumps("/down/" + subtitle.sid)
                 + ")return {prepared:false};setTimeout(()=>location.assign(target.href),100);return {prepared:true}})()"
             )
-            result = self._eval(tab, prepare_expression, await_promise=True)
+            result = self._eval(tab, prepare_expression)
             if not isinstance(result, dict) or result.get("prepared") is not True:
                 raise APIThrottled("subhd: download preparation failed; source may be unavailable")
             self._wait_page(tab, "/down/" + subtitle.sid)
@@ -482,11 +455,14 @@ class SubhdProvider(Provider):
                 "(async()=>{const r=await fetch('/api/sub/down',{method:'POST',"
                 "headers:{'Content-Type':'application/json'},body:JSON.stringify({sid:"
                 + json.dumps(subtitle.sid)
-                + "})});if(!r.ok)return {success:false};return await r.json()})()"
+                + "})});let p=null;try{p=await r.json()}catch{}"
+                "if(r.ok&&p&&p.success===true)return {success:true,url:p.url};"
+                "return {success:false,status:r.status,"
+                "turnstileRequired:!!p&&p.turnstileRequired===true}})()"
             )
-            result = self._eval(tab, expression, await_promise=True)
+            result = self._eval(tab, expression)
             if not isinstance(result, dict) or result.get("success") is not True:
-                raise APIThrottled("subhd: download authorization failed; human intervention may be required")
+                raise APIThrottled(refused_download_message(result))
             return validate_cdn_url(result.get("url"))
         finally:
             try:

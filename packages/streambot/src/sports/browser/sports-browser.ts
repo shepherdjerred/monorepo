@@ -1,14 +1,12 @@
 import { z } from "zod";
-import { readBrowserJsonResponse } from "./browser-json.ts";
+import { readBrowserJsonResponse } from "./json.ts";
 import { logger } from "@shepherdjerred/streambot/util/logger.ts";
-import { readSportsMediaPage } from "./media-page.ts";
+import { readSportsMediaPage } from "@shepherdjerred/streambot/sports/media-page.ts";
 import {
   openSportsBrowserTab,
-  sportsTabPrefix,
-  startFirstPartySportsProfile,
-  startPinchtabSportsInstance,
-  type SportsBrowserProtocol,
-} from "./browser/protocol.ts";
+  SPORTS_TAB_PREFIX,
+  startSportsProfile,
+} from "./session.ts";
 import {
   approvedCapturedHlsUrl,
   approvedPlayerFrameUrl,
@@ -17,15 +15,12 @@ import {
   playerControlRef,
   playerFrameRef,
   playerHlsUrl,
-} from "@shepherdjerred/streambot/sports/pinchtab-player.ts";
+} from "./player.ts";
 
 const log = logger.child("sports-browser");
 const PROFILE_NAME = "streambot";
-/** The first-party filter drops images, and one play control is a bare SVG. */
-const SNAPSHOT_SUFFIX: Readonly<Record<SportsBrowserProtocol, string>> = {
-  "first-party": "/snapshot",
-  pinchtab: "/snapshot?interactive=true",
-};
+/** Unfiltered: the interactive filter drops images, and one play control is a bare SVG. */
+const SNAPSHOT_SUFFIX = "/snapshot";
 
 const PageSchema = z.looseObject({
   html: z.string(),
@@ -59,64 +54,54 @@ const ClickSchema = z.looseObject({
   result: z.looseObject({ clicked: z.boolean() }),
 });
 
-class PinchtabHttpError extends Error {
+class SportsBrowserHttpError extends Error {
   constructor(readonly status: number) {
     super(`Sports browser request failed (${String(status)})`);
   }
 }
 
+type MediaPage = {
+  readonly html: string;
+  readonly headers: Readonly<Record<string, string>>;
+};
+
+type RuntimeStreams = {
+  readonly resources: readonly string[];
+  readonly headers: Readonly<Record<string, string>>;
+};
+
 export type SportsPageRenderer = {
-  readonly mediaPage?: (
-    url: string,
-    signal: AbortSignal,
-  ) => Promise<{
-    readonly html: string;
-    readonly headers: Readonly<Record<string, string>>;
-  }>;
+  readonly mediaPage?: (url: string, signal: AbortSignal) => Promise<MediaPage>;
   readonly html: (url: string, signal: AbortSignal) => Promise<string>;
   readonly runtimeStreams: (
     url: string,
     signal: AbortSignal,
-  ) => Promise<{
-    readonly resources: readonly string[];
-    readonly headers: Readonly<Record<string, string>>;
-  }>;
+  ) => Promise<RuntimeStreams>;
 };
 
-export type PinchtabConfig = {
-  readonly baseUrl: string;
-  readonly token: string | undefined;
+export type SportsBrowserConfig = {
+  readonly baseUrl?: string | undefined;
+  readonly token?: string | undefined;
   /** A separate profile can be selected for isolated local acceptance tests. */
   readonly profileName?: string;
-  readonly protocol?: SportsBrowserProtocol;
 };
 
-export class PinchtabSportsBrowser implements SportsPageRenderer {
-  private instanceId: string | null = null;
-  private pendingInstance: Promise<string> | null = null;
-  private readonly protocol: SportsBrowserProtocol;
+export class SportsBrowser implements SportsPageRenderer {
+  private sessionId: string | null = null;
+  private pendingSession: Promise<string> | null = null;
 
-  constructor(private readonly config: PinchtabConfig) {
-    this.protocol = config.protocol ?? "pinchtab";
-  }
+  constructor(private readonly config: SportsBrowserConfig) {}
 
   private tabPath(tabId: string, suffix: string): string {
-    return `${sportsTabPrefix(this.protocol)}/${encodeURIComponent(tabId)}${suffix}`;
+    return `${SPORTS_TAB_PREFIX}/${encodeURIComponent(tabId)}${suffix}`;
   }
 
   /** Free media bootstrap tickets are bound to the browser's actual User-Agent. */
-  async mediaPage(
-    url: string,
-    signal: AbortSignal,
-  ): Promise<{
-    html: string;
-    headers: Readonly<Record<string, string>>;
-  }> {
+  async mediaPage(url: string, signal: AbortSignal): Promise<MediaPage> {
     return await readSportsMediaPage(url, signal, {
       open: this.openTab.bind(this),
       json: this.json.bind(this),
       close: this.closeTab.bind(this),
-      tabPrefix: sportsTabPrefix(this.protocol),
     });
   }
 
@@ -150,23 +135,19 @@ export class PinchtabSportsBrowser implements SportsPageRenderer {
   async runtimeStreams(
     url: string,
     signal: AbortSignal,
-  ): Promise<{
-    readonly resources: readonly string[];
-    readonly headers: Readonly<Record<string, string>>;
-  }> {
+  ): Promise<RuntimeStreams> {
     const requestedPage = new URL(url);
     if (!approvedRuntimePlayerUrl(requestedPage)) {
       throw new Error("Sports player page is not an approved HTTPS source");
     }
     const { tabId } = await this.openTab(url, signal);
     try {
-      const waitBody =
-        this.protocol === "first-party"
-          ? { loadState: "domcontentloaded", timeoutMs: 10_000 }
-          : { load: "content-loaded", timeout: 10_000 };
       await this.json(this.tabPath(tabId, "/wait"), signal, {
         method: "POST",
-        body: JSON.stringify(waitBody),
+        body: JSON.stringify({
+          loadState: "domcontentloaded",
+          timeoutMs: 10_000,
+        }),
       });
       const deadline = Date.now() + 20_000;
       let clickedPlay = false;
@@ -183,24 +164,22 @@ export class PinchtabSportsBrowser implements SportsPageRenderer {
           };
         }
         const snapshot = SnapshotSchema.parse(
-          await this.json(
-            this.tabPath(tabId, SNAPSHOT_SUFFIX[this.protocol]),
-            signal,
-          ),
+          await this.json(this.tabPath(tabId, SNAPSHOT_SUFFIX), signal),
         );
         const frameRef =
           requestedPage.hostname === "streame.center"
             ? playerFrameRef(snapshot.nodes)
             : undefined;
-        if (frameRef !== undefined) {
-          const frameStream = await this.streamFromPlayerFrame(
-            tabId,
-            frameRef,
-            requestedPage.toString(),
-            signal,
-          );
-          if (frameStream !== null) return frameStream;
-        }
+        const frameStream =
+          frameRef === undefined
+            ? null
+            : await this.streamFromPlayerFrame(
+                tabId,
+                frameRef,
+                requestedPage.toString(),
+                signal,
+              );
+        if (frameStream !== null) return frameStream;
         if (!clickedPlay) {
           clickedPlay = await this.clickPlayerIfReady(
             tabId,
@@ -259,10 +238,7 @@ export class PinchtabSportsBrowser implements SportsPageRenderer {
     frameRef: string,
     playerUrl: string,
     signal: AbortSignal,
-  ): Promise<{
-    readonly resources: readonly string[];
-    readonly headers: Readonly<Record<string, string>>;
-  } | null> {
+  ): Promise<RuntimeStreams | null> {
     const frame = FrameSchema.parse(
       await this.json(this.tabPath(tabId, "/frame"), signal, {
         method: "POST",
@@ -304,38 +280,37 @@ export class PinchtabSportsBrowser implements SportsPageRenderer {
     url: string,
     signal: AbortSignal,
   ): Promise<{ tabId: string }> {
-    if (this.config.token === undefined) {
-      throw new Error("Sports browser credentials are not configured");
+    if (this.config.baseUrl === undefined || this.config.token === undefined) {
+      throw new Error("Sports browser is not configured");
     }
-    const instanceId = await this.ensureInstance(signal);
+    const sessionId = await this.ensureSession(signal);
     try {
-      return await this.openTabOnInstance(instanceId, url, signal);
+      return await this.openTabInSession(sessionId, url, signal);
     } catch (error) {
       if (
-        !(error instanceof PinchtabHttpError) ||
+        !(error instanceof SportsBrowserHttpError) ||
         (error.status !== 404 && error.status !== 410)
       ) {
         throw error;
       }
-      // PinchTab may restart independently of Streambot. A missing instance
+      // The browser service may restart independently of Streambot. A missing session
       // invalidates only this cached browser identity, then gets one retry.
-      if (this.instanceId === instanceId) this.instanceId = null;
-      return await this.openTabOnInstance(
-        await this.ensureInstance(signal),
+      if (this.sessionId === sessionId) this.sessionId = null;
+      return await this.openTabInSession(
+        await this.ensureSession(signal),
         url,
         signal,
       );
     }
   }
 
-  private async openTabOnInstance(
-    instanceId: string,
+  private async openTabInSession(
+    sessionId: string,
     url: string,
     signal: AbortSignal,
   ): Promise<{ tabId: string }> {
     return await openSportsBrowserTab({
-      protocol: this.protocol,
-      instanceId,
+      sessionId,
       url,
       json: this.json.bind(this),
       signal,
@@ -356,10 +331,10 @@ export class PinchtabSportsBrowser implements SportsPageRenderer {
     }
   }
 
-  private async ensureInstance(signal: AbortSignal): Promise<string> {
+  private async ensureSession(signal: AbortSignal): Promise<string> {
     signal.throwIfAborted();
-    if (this.instanceId !== null) return this.instanceId;
-    const pending = (this.pendingInstance ??= this.startInstanceAndClear());
+    if (this.sessionId !== null) return this.sessionId;
+    const pending = (this.pendingSession ??= this.startSessionAndClear());
     const aborted = Promise.withResolvers<never>();
     const onAbort = () => {
       aborted.reject(
@@ -376,26 +351,19 @@ export class PinchtabSportsBrowser implements SportsPageRenderer {
     }
   }
 
-  private async startInstanceAndClear(): Promise<string> {
+  private async startSessionAndClear(): Promise<string> {
     try {
       const timeout = AbortSignal.timeout(30_000);
       const profileName = this.config.profileName ?? PROFILE_NAME;
-      const id =
-        this.protocol === "first-party"
-          ? await startFirstPartySportsProfile(
-              profileName,
-              this.json.bind(this),
-              timeout,
-            )
-          : await startPinchtabSportsInstance(
-              profileName,
-              this.json.bind(this),
-              timeout,
-            );
-      this.instanceId = id;
+      const id = await startSportsProfile(
+        profileName,
+        this.json.bind(this),
+        timeout,
+      );
+      this.sessionId = id;
       return id;
     } finally {
-      this.pendingInstance = null;
+      this.pendingSession = null;
     }
   }
 
@@ -418,15 +386,15 @@ export class PinchtabSportsBrowser implements SportsPageRenderer {
     if (options.body !== undefined)
       headers.set("content-type", "application/json");
     const response = await fetch(
-      `${this.config.baseUrl.replace(/\/$/, "")}${path}`,
+      `${(this.config.baseUrl ?? "").replace(/\/$/, "")}${path}`,
       { ...options, headers, signal },
     );
     if (!response.ok) {
-      log.warn("PinchTab request failed", {
+      log.warn("Sports browser request failed", {
         method: options.method ?? "GET",
         status: response.status,
       });
-      throw new PinchtabHttpError(response.status);
+      throw new SportsBrowserHttpError(response.status);
     }
     return response;
   }

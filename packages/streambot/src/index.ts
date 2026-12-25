@@ -67,7 +67,7 @@ import {
 import { AnalyticsIdentityStore } from "@shepherdjerred/streambot/observability/analytics-identity.ts";
 import { WebCatalog } from "@shepherdjerred/streambot/web/server/catalog.ts";
 import { startWebServer } from "@shepherdjerred/streambot/web/server/start.ts";
-import { PinchtabSportsBrowser } from "@shepherdjerred/streambot/sports/pinchtab.ts";
+import { SportsBrowser } from "@shepherdjerred/streambot/sports/browser/sports-browser.ts";
 import { SportsService } from "@shepherdjerred/streambot/sports/sports-service.ts";
 import { LolEsportsClient } from "@shepherdjerred/streambot/sports/lolesports.ts";
 import { LolPlaybackSchedules } from "@shepherdjerred/streambot/sports/playback-schedules.ts";
@@ -99,21 +99,6 @@ function createWebCatalog(
     sports,
     ...(plexArtwork === undefined ? {} : { plexArtwork }),
   });
-}
-
-function createSportsBrowser(config: ReturnType<typeof loadConfig>) {
-  return config.browser.baseUrl === undefined
-    ? new PinchtabSportsBrowser({
-        baseUrl:
-          config.pinchtab.baseUrl ??
-          "http://pinchtab.pinchtab.svc.cluster.local:9867",
-        token: config.pinchtab.token,
-      })
-    : new PinchtabSportsBrowser({
-        baseUrl: config.browser.baseUrl,
-        token: config.browser.token,
-        protocol: "first-party",
-      });
 }
 
 async function main(): Promise<void> {
@@ -215,7 +200,7 @@ async function main(): Promise<void> {
     searchYoutube: (query, signal, limit) =>
       searchYoutube(config, query, signal, limit),
   });
-  const sportsBrowser = createSportsBrowser(config);
+  const sportsBrowser = new SportsBrowser(config.browser);
   const lol = new LolEsportsClient();
   const sports = new SportsService(sportsBrowser, lol);
   let schedules: LolPlaybackSchedules | undefined;

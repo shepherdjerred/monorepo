@@ -32,6 +32,6 @@ export const STREAMBOT_SCHEDULES = schedulesInNamespace("prod", [
     overlap: ScheduleOverlapPolicy.SKIP,
     workflowExecutionTimeout: "2 minutes",
     catchupWindow: "1 minute",
-    memo: "Warm Streambot's per-provider sports listing cache and its PinchTab browser before viewers ask",
+    memo: "Warm Streambot's per-provider sports listing cache and its browser before viewers ask",
   },
 ]);
