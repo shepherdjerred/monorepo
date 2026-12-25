@@ -34,6 +34,10 @@ export function createTestEngineChart(app: App, active = TEST_ENGINE_ACTIVE) {
       requests: { memory: "768Mi" },
       limits: { cpu: "1000m", memory: "1536Mi" },
     },
+    // Velero snapshots count against the ZFS quota. Random index inserts rewrite
+    // about 1.4 GB every six hours, so snapshots held 21 GB beside 3.4 GB of
+    // live data and nearly filled 32Gi (AI-2220).
+    volumeSize: "96Gi",
   });
   database.createClusterIngressPolicy(
     "test-engine-pg-netpol",

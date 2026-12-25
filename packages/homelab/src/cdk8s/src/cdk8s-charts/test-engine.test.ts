@@ -49,6 +49,7 @@ test("an activated service renders its workload with a valid Postgres database n
         requests: { memory: "768Mi" },
         limits: { cpu: "1000m", memory: "1536Mi" },
       },
+      volume: { size: "96Gi", storageClass: "zfs-ssd-lz4" },
     },
   });
   const deployment = rendered.find(
