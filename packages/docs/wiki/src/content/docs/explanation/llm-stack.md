@@ -257,7 +257,7 @@ talking to `llm-gateway`'s admin API, Tempo, and `s3://llm-archive`:
 
 Prometheus metrics use strictly bounded labels (`provider`, `model`,
 `billing_mode`, `caller`, `status`, `token_type`, `host`, `window_id`,
-`reason`, `period`, `tier`). `model`, `caller` and `tier` each keep 256 distinct values per
+`reason`, `scope`, `period`, `tier`). `model`, `caller` and `tier` each keep 256 distinct values per
 process and report the rest as `other`. Trace IDs, session IDs, user IDs, prompts, and responses never
 become labels.
 
@@ -271,9 +271,12 @@ become labels.
 - `gateway_subscription_quota_used_ratio`
 - `gateway_subscription_quota_reset_timestamp_seconds`
 - `gateway_budget_rejected_total` — `reason` is `budget_daily`,
-  `budget_weekly`, `budget_monthly`, `rpm_limit`, `tpm_limit`, `kill_switch`,
-  `provider_denied`, `model_denied`, or `key_disabled`
-- `gateway_budget_soft_limit_exceeded_total`
+  `budget_weekly` or `budget_monthly` for a virtual key's own budget,
+  `budget_provider` or `budget_global` for one shared by all keys, or
+  `rpm_limit`, `tpm_limit`, `kill_switch`, `provider_denied`, `model_denied`,
+  `key_disabled` or `key_expired`
+- `gateway_budget_soft_limit_exceeded_total` — `scope` is `virtual_key`,
+  `provider` or `global`
 - `gateway_llm_ttft_seconds` — streamed responses only
 - `gateway_llm_unpriced_requests_total` — requests that should have a cost and
   have none

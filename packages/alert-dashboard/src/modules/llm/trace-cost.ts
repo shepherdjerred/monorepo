@@ -32,6 +32,7 @@ export function recordedTraceCostUsd(trace: TracePricing): number | null {
 export function formatTraceCost(
   trace: TracePricing & Pick<TraceArchiveRow, "billing_mode">,
 ): string {
+  if (trace.cost_basis === "not_applicable") return "No charge";
   const cost = recordedTraceCostUsd(trace);
   const equivalent =
     trace.billing_mode === "subscription" ||

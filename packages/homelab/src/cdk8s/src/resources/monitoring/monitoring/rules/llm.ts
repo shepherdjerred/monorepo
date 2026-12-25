@@ -87,6 +87,8 @@ export const LLM_GATEWAY_LIMIT_REASONS = [
   "budget_daily",
   "budget_weekly",
   "budget_monthly",
+  "budget_provider",
+  "budget_global",
   "rpm_limit",
   "tpm_limit",
 ] as const;
@@ -447,7 +449,7 @@ function getLlmCapAndGatewayAlertRules(): LlmRule[] {
           "LLM Gateway rejected {{ $labels.caller }} on {{ $labels.provider }}",
         ),
         description: escapePrometheusTemplate(
-          "LLM Gateway rejected {{ $value | humanize }} requests from {{ $labels.caller }} to {{ $labels.provider }} in the last 15 minutes due to virtual key budget or rate limits. Inspect virtual key limits and spend in Hub Ops AI and the LLM Gateway row on the AI Provider dashboard.",
+          "LLM Gateway rejected {{ $value | humanize }} requests from {{ $labels.caller }} to {{ $labels.provider }} in the last 15 minutes due to budgets or rate limits. The reason label on gateway_budget_rejected_total names the limit; budget_provider and budget_global are shared by every virtual key. Inspect limits and spend in Hub Ops AI and the LLM Gateway row on the AI Provider dashboard.",
         ),
       },
     },

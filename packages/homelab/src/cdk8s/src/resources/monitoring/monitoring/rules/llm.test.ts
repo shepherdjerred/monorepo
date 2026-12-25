@@ -198,7 +198,7 @@ test("alerts on budget and rate-limit rejections but not on kill switches or ACL
   const budgetExpr = alertNamed("LlmGatewayBudgetRejected")?.expr?.value;
   expect(budgetExpr).toContain("sum by (provider, caller)");
   expect(budgetExpr).toContain(
-    'increase(gateway_budget_rejected_total{reason=~"budget_daily|budget_weekly|budget_monthly|rpm_limit|tpm_limit"}[15m])',
+    'increase(gateway_budget_rejected_total{reason=~"budget_daily|budget_weekly|budget_monthly|budget_provider|budget_global|rpm_limit|tpm_limit"}[15m])',
   );
   const rejectionsRs = await Bun.file(GATEWAY_REJECTIONS_RS).text();
   for (const reason of LLM_GATEWAY_LIMIT_REASONS) {

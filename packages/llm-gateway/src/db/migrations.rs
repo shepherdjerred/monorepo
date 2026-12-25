@@ -66,6 +66,16 @@ impl MigrationSource<'static> for EmbeddedMigrations {
                     "validate_spend_event_cost_basis",
                     include_str!("../../migrations/0007_validate_spend_event_cost_basis.sql"),
                 ),
+                (
+                    8,
+                    "shared_limits",
+                    include_str!("../../migrations/0008_shared_limits.sql"),
+                ),
+                (
+                    9,
+                    "api_spend_index",
+                    include_str!("../../migrations/0009_api_spend_index.sql"),
+                ),
             ]
             .into_iter()
             .map(|(version, description, sql)| {

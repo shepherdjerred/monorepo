@@ -1,4 +1,4 @@
-use super::{BudgetPeriod, GatewayError};
+use super::GatewayError;
 
 /// Why policy refused a request. The variants are the metric's label values, so they stay few and
 /// never carry request data.
@@ -7,12 +7,15 @@ pub enum RejectionReason {
     BudgetDaily,
     BudgetWeekly,
     BudgetMonthly,
+    BudgetProvider,
+    BudgetGlobal,
     RpmLimit,
     TpmLimit,
     KillSwitch,
     ProviderDenied,
     ModelDenied,
     KeyDisabled,
+    KeyExpired,
 }
 
 impl RejectionReason {
@@ -22,22 +25,15 @@ impl RejectionReason {
             Self::BudgetDaily => "budget_daily",
             Self::BudgetWeekly => "budget_weekly",
             Self::BudgetMonthly => "budget_monthly",
+            Self::BudgetProvider => "budget_provider",
+            Self::BudgetGlobal => "budget_global",
             Self::RpmLimit => "rpm_limit",
             Self::TpmLimit => "tpm_limit",
             Self::KillSwitch => "kill_switch",
             Self::ProviderDenied => "provider_denied",
             Self::ModelDenied => "model_denied",
             Self::KeyDisabled => "key_disabled",
-        }
-    }
-}
-
-impl From<BudgetPeriod> for RejectionReason {
-    fn from(period: BudgetPeriod) -> Self {
-        match period {
-            BudgetPeriod::Daily => Self::BudgetDaily,
-            BudgetPeriod::Weekly => Self::BudgetWeekly,
-            BudgetPeriod::Monthly => Self::BudgetMonthly,
+            Self::KeyExpired => "key_expired",
         }
     }
 }

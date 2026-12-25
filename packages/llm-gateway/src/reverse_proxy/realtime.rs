@@ -5,8 +5,8 @@ use super::{
     sanitize_headers_for_capture,
 };
 use crate::types::{
-    BillingMode, CallerContext, CapturedTurn, CostBasis, GatewayError, NormalizedUsage, Provider,
-    VirtualKeyRecord,
+    BillingMode, CallerContext, CapturedTurn, CostBasis, GatewayError, GatewayStore,
+    NormalizedUsage, Provider, VirtualKeyRecord,
 };
 use crate::usage::{accumulate_usage, extract_usage_from_value};
 use axum::extract::FromRequestParts;
@@ -21,6 +21,7 @@ use std::sync::Arc;
 use std::time::Instant;
 use tokio_tungstenite::tungstenite::Message as TungsteniteMessage;
 use tokio_tungstenite::tungstenite::client::IntoClientRequest;
+use uuid::Uuid;
 
 pub(super) struct RealtimeSessionMeta {
     pub(super) caller: CallerContext,
@@ -34,6 +35,8 @@ struct RealtimeBridgeContext {
     state: Arc<ReverseProxyState>,
     meta: RealtimeSessionMeta,
     model: String,
+    /// Set when the session's tokens count against a rate limit.
+    rate_limited_key: Option<Uuid>,
     request_headers: HashMap<String, String>,
 }
 
@@ -70,6 +73,7 @@ pub(super) async fn handle_realtime_ws(
     }
     rejections.note_soft_limits(&decision.soft_limits_exceeded);
     let model = decision.model.unwrap_or(requested_model);
+    let rate_limited_key = decision.admission.map(|admission| admission.key_id);
 
     let upstream_key = match resolve_upstream_key(&state.config, Provider::Openai) {
         Ok(k) => k.to_owned(),
@@ -122,6 +126,7 @@ pub(super) async fn handle_realtime_ws(
         state,
         meta,
         model,
+        rate_limited_key,
         request_headers: captured_req_headers,
     };
 
@@ -141,6 +146,7 @@ async fn bridge_realtime_websocket(
         state,
         meta,
         model,
+        rate_limited_key,
         request_headers,
     } = ctx;
     let RealtimeSessionMeta {
@@ -187,6 +193,10 @@ async fn bridge_realtime_websocket(
                                 let mut turn_usage = NormalizedUsage::default();
                                 extract_usage_from_value(&mut turn_usage, &val);
                                 accumulate_usage(&mut total_usage, &turn_usage);
+                                if let Some(key_id) = rate_limited_key {
+                                    count_session_tokens(state.store.as_ref(), key_id, &turn_usage)
+                                        .await;
+                                }
                             }
                         }
                         if let Some(a_msg) = tungstenite_to_axum(msg)
@@ -243,6 +253,14 @@ async fn bridge_realtime_websocket(
         turn.apply_price(price);
     }
     record_api_turn(state.store.as_ref(), state.telemetry.as_ref(), turn).await;
+}
+
+/// A session is admitted before it has used any tokens, so each response counts when it finishes.
+async fn count_session_tokens(store: &dyn GatewayStore, key_id: Uuid, usage: &NormalizedUsage) {
+    let tokens = i64::try_from(usage.total_tokens).unwrap_or(i64::MAX);
+    if let Err(err) = store.adjust_rate_tokens(key_id, None, tokens).await {
+        tracing::warn!(error = %err, "failed to count realtime tokens");
+    }
 }
 
 fn axum_to_tungstenite(msg: AxumWsMessage) -> Option<TungsteniteMessage> {

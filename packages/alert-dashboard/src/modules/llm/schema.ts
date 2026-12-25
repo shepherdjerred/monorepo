@@ -26,7 +26,7 @@ export const VirtualKeyRecordSchema = z.object({
   id: z.uuid(),
   name: z.string().min(1),
   key_prefix: z.string(),
-  key_hash: z.string(),
+  key_hash: z.string().optional(),
   workload: z.string(),
   owner: z.string(),
   allowed_providers: z.array(z.string()),
@@ -207,6 +207,7 @@ const TraceCostBasisSchema = z.enum([
   "provider_reported",
   "api_equivalent",
   "recorded",
+  "not_applicable",
 ]);
 
 export const TraceArchiveRowSchema = z.object({

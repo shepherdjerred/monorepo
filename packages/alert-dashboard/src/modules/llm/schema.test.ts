@@ -99,6 +99,8 @@ describe("LLM Gateway enum and virtual key schemas", () => {
       revoked_at: null,
     });
     expect(keyRecord.enabled).toBe(true);
+    const { key_hash: _hash, ...withoutHash } = keyRecord;
+    expect(VirtualKeyRecordSchema.parse(withoutHash).id).toBe(UUID_1);
 
     const created = CreateVirtualKeyResponseSchema.parse({
       key: keyRecord,

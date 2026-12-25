@@ -328,6 +328,7 @@ mod tests {
                     allowed_models: vec![],
                     rpm_limit: None,
                     tpm_limit: None,
+                    expires_at: None,
                 },
                 prefix,
                 digest,

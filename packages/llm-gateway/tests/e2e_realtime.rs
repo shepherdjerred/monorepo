@@ -40,6 +40,7 @@ async fn serve_realtime_gateway(
                 allowed_models: vec!["gpt-realtime-2.1".to_owned()],
                 rpm_limit: None,
                 tpm_limit: None,
+                expires_at: None,
             },
             key_prefix,
             key_hash,

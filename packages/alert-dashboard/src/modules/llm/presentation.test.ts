@@ -137,6 +137,9 @@ describe("llm presentation helpers", () => {
   it("keeps recorded trace costs and distinguishes unavailable pricing from zero", () => {
     expect(formatTraceCost(makeTrace({}))).toBe("$1.50 API cost");
     expect(
+      formatTraceCost(makeTrace({ cost_usd: 0, cost_basis: "not_applicable" })),
+    ).toBe("No charge");
+    expect(
       formatTraceCost(
         makeTrace({ billing_mode: "subscription", cost_usd: 0.00001 }),
       ),

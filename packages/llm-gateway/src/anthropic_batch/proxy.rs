@@ -2,8 +2,8 @@ use crate::anthropic_batch::admission::BatchAdmission;
 use crate::anthropic_batch::ledger::{BatchLedger, BatchReservation, OwnedBatch};
 use crate::catalog::ModelCatalog;
 use crate::config::GatewayConfig;
-use crate::policy::PolicyEngine;
-use crate::types::{CallerContext, GatewayError, VirtualKeyRecord};
+use crate::policy::{PolicyEngine, check_key_active};
+use crate::types::{CallerContext, GatewayError, PolicyRejection, VirtualKeyRecord};
 use axum::body::{Body, Bytes};
 use axum::http::{HeaderMap, Method, StatusCode, header};
 use axum::response::{IntoResponse, Response};
@@ -149,19 +149,18 @@ impl BatchProxy {
         policy: &PolicyEngine,
         headers: &HeaderMap,
         body: Bytes,
-    ) -> Result<Response, GatewayError> {
-        if !key.enabled || key.revoked_at.is_some() {
-            return Err(GatewayError::Forbidden(
-                "virtual key is disabled or revoked".to_owned(),
-            ));
-        }
+    ) -> Result<Response, PolicyRejection> {
+        check_key_active(key)?;
         if headers.contains_key("anthropic-workspace-id") {
             return Err(GatewayError::BadRequest(
                 "Anthropic batches use the gateway's configured workspace".to_owned(),
-            ));
+            )
+            .into());
         }
-        match route {
-            BatchRoute::Create => self.create(caller, key, policy, headers, body).await,
+        let response = match route {
+            BatchRoute::Create => {
+                return self.create(caller, key, policy, headers, body).await;
+            }
             BatchRoute::Retrieve(id) => {
                 let batch = self.ledger.find_owned(key.id, &id).await?;
                 self.get_metadata(&batch)
@@ -184,7 +183,8 @@ impl BatchProxy {
                 if batch.settled_at.is_none() {
                     return Err(GatewayError::BadRequest(
                         "Anthropic batch results must settle before deletion".to_owned(),
-                    ));
+                    )
+                    .into());
                 }
                 self.metadata(
                     Method::DELETE,
@@ -202,7 +202,8 @@ impl BatchProxy {
             BatchRoute::Unsupported => Err(GatewayError::Forbidden(
                 "Anthropic batch operation is unavailable through virtual keys".to_owned(),
             )),
-        }
+        };
+        Ok(response?)
     }
 
     async fn create(
@@ -212,7 +213,7 @@ impl BatchProxy {
         policy: &PolicyEngine,
         headers: &HeaderMap,
         body: Bytes,
-    ) -> Result<Response, GatewayError> {
+    ) -> Result<Response, PolicyRejection> {
         let version = read_header(headers, "anthropic-version")?.ok_or_else(|| {
             GatewayError::BadRequest("missing Anthropic batch API version".to_owned())
         })?;
@@ -220,7 +221,8 @@ impl BatchProxy {
         if headers.contains_key(header::CONTENT_ENCODING) {
             return Err(GatewayError::BadRequest(
                 "Anthropic batch create requires uncompressed JSON".to_owned(),
-            ));
+            )
+            .into());
         }
         let admission = BatchAdmission::from_body(&body, &self.catalog, Utc::now())?;
         policy
@@ -244,7 +246,7 @@ impl BatchProxy {
         // Keep the short create/commit sequence alive if the submitting client
         // disconnects after passing admission. A lost provider response leaves
         // the durable reservation charged and operator-visible for recovery.
-        tokio::spawn(async move {
+        let response = tokio::spawn(async move {
             let result = owned
                 .submit(
                     reservation,
@@ -261,7 +263,10 @@ impl BatchProxy {
             result.map(MetadataResponse::into_response)
         })
         .await
-        .map_err(|error| GatewayError::Internal(format!("Anthropic batch task failed: {error}")))?
+        .map_err(|error| {
+            GatewayError::Internal(format!("Anthropic batch task failed: {error}"))
+        })??;
+        Ok(response)
     }
 
     async fn submit(
