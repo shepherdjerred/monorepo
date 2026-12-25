@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import os from "node:os";
 import type * as Fleet from "#contract/fleet-schemas.ts";
@@ -10,11 +9,12 @@ import {
   type BrowserCapability,
   DEFAULT_NAVIGATION_POLICY,
   type NavigationPolicy,
-  sanitizeUrl,
 } from "#security/policy.ts";
 import { BrowserEnvironment, runBrowserDoctor } from "./doctor.ts";
+import { EventLog } from "./event-log.ts";
 import { buildDaemonStatus, buildFleetOverview } from "./fleet.ts";
-import { createProfileDir, listProfileInfos } from "./profiles.ts";
+import { ProfileStore } from "./profiles.ts";
+import { describeSession } from "./session-launch.ts";
 import { SessionPool } from "./session-pool.ts";
 import * as TA from "./tab-actions.ts";
 import * as TQ from "./tab-queries.ts";
@@ -27,12 +27,8 @@ import {
 import {
   type BrowserManagerOptions,
   BrowserNotFoundError,
-  type ManagedSession,
   type ManagedTab,
-  pushBounded,
 } from "./types.ts";
-
-const MAX_EVENTS = 200;
 
 export class BrowserManager {
   readonly host: string;
@@ -54,15 +50,17 @@ export class BrowserManager {
   private readonly onActivity: (() => void) | undefined;
 
   private readonly tabs = new Map<string, ManagedTab>();
-  private readonly events: Fleet.BrowserEvent[] = [];
+  private readonly events: EventLog;
   private readonly heartbeats = new Map<string, Fleet.HostHeartbeat>();
-  private readonly pool: SessionPool;
+  readonly pool: SessionPool;
+  readonly profiles: ProfileStore;
 
   constructor(options: BrowserManagerOptions) {
     this.host = options.host ?? os.hostname();
     this.hostKind = options.hostKind ?? "workstation";
     this.startedMs = Date.now();
     this.startedAt = new Date(this.startedMs).toISOString();
+    this.events = new EventLog(this.host);
     this.adapter = options.adapter ?? new ChromiumAdapter();
     this.profilesDir = options.profilesDir;
     this.extensionsDir = options.extensionsDir;
@@ -98,44 +96,17 @@ export class BrowserManager {
       },
       getExtensionDirs: (want) => this.env.resolveExtensionDirs(want),
       recordEvent: (e) => {
-        this.recordEvent(e);
+        this.events.record(e);
       },
       touch: () => {
         this.onActivity?.();
       },
       tabs: this.tabs,
     });
-  }
-
-  private recordEvent(
-    e: Omit<Fleet.BrowserEvent, "id" | "timestamp" | "host">,
-  ): void {
-    pushBounded(
-      this.events,
-      {
-        id: `evt_${randomUUID().slice(0, 12)}`,
-        timestamp: new Date().toISOString(),
-        host: this.host,
-        ...e,
-        url: e.url === null ? null : sanitizeUrl(e.url),
-      },
-      MAX_EVENTS,
-    );
-  }
-
-  private recordTabEvent(
-    kind: Fleet.BrowserEvent["kind"],
-    session: ManagedSession,
-    url: string | null,
-    detail: string,
-  ): void {
-    this.recordEvent({
-      kind,
-      sessionId: session.id,
-      profileName: session.profileName,
-      agentId: session.agentId,
-      url,
-      detail,
+    this.profiles = new ProfileStore({
+      profilesDir: this.profilesDir,
+      pool: this.pool,
+      capabilityOverrides: this.capabilityOverrides,
     });
   }
 
@@ -173,25 +144,9 @@ export class BrowserManager {
   reapExpired = (nowMs?: number) => this.pool.reapExpired(nowMs);
   shutdown = () => this.pool.shutdown();
 
-  listProfiles(scope: Wire.ScopeName): Promise<Wire.ProfileInfo[]> {
-    return listProfileInfos({
-      profilesDir: this.profilesDir,
-      scope,
-      profileSessions: this.pool.profileSessions,
-      sessions: this.pool.sessions,
-    });
-  }
-
-  createProfile(scope: Wire.ScopeName, rawName: string) {
-    assertScopeCapability(scope, "browse", this.capabilityOverrides);
-    return createProfileDir({
-      profilesDir: this.profilesDir,
-      scope,
-      rawName,
-      profileSessions: this.pool.profileSessions,
-      sessions: this.pool.sessions,
-    });
-  }
+  listProfiles = (s: Wire.ScopeName) => this.profiles.list(s);
+  readSession = (s: Wire.ScopeName, id: string) =>
+    describeSession(this.pool.getOwnedSession(s, id));
 
   async openTab(scope: Wire.ScopeName, input: Wire.OpenTabInput) {
     assertScopeCapability(scope, "browse", this.capabilityOverrides);
@@ -205,7 +160,7 @@ export class BrowserManager {
       navigationPolicy: this.navigationPolicy,
       tabs: this.tabs,
       onNavigationError: (url, detail) => {
-        this.recordTabEvent("navigation_error", session, url, detail);
+        this.events.recordTab("navigation_error", session, url, detail);
       },
       closeOnFailure: async (tabId) => {
         await this.closeTab(scope, tabId);
@@ -226,10 +181,21 @@ export class BrowserManager {
       filter,
     });
   }
-  closeTab(scope: Wire.ScopeName, tabId: string): Promise<boolean> {
+  async closeTab(scope: Wire.ScopeName, tabId: string): Promise<boolean> {
+    const { closed } = await this.closeTabUnlessLast(scope, tabId, false);
+    return closed;
+  }
+
+  /** With `keepLastHeadedPage`, never closes the window an operator is using. */
+  closeTabUnlessLast(
+    scope: Wire.ScopeName,
+    tabId: string,
+    keepLastHeadedPage: boolean,
+  ): Promise<{ closed: boolean; kept: boolean }> {
     return closeManagedTab({
       scope,
       tabId,
+      keepLastHeadedPage,
       tabs: this.tabs,
       sessions: this.pool.sessions,
       assertOwned: (s, id) => {
@@ -246,7 +212,7 @@ export class BrowserManager {
       input,
       navigationPolicy: this.navigationPolicy,
       onNavigationError: (url, detail) => {
-        this.recordTabEvent("navigation_error", session, url, detail);
+        this.events.recordTab("navigation_error", session, url, detail);
       },
     });
   }
@@ -268,7 +234,7 @@ export class BrowserManager {
       idpiMode: this.idpiMode,
       extraTrustedDomains: this.extraTrustedDomains,
       onBlocked: (url, detail) => {
-        this.recordTabEvent("idpi_blocked", session, url, detail);
+        this.events.recordTab("idpi_blocked", session, url, detail);
       },
     });
   }
@@ -281,10 +247,10 @@ export class BrowserManager {
       idpiMode: this.idpiMode,
       extraTrustedDomains: this.extraTrustedDomains,
       onWarning: (url, detail) => {
-        this.recordTabEvent("idpi_warning", session, url, detail);
+        this.events.recordTab("idpi_warning", session, url, detail);
       },
       onBlocked: (url, detail) => {
-        this.recordTabEvent("idpi_blocked", session, url, detail);
+        this.events.recordTab("idpi_blocked", session, url, detail);
       },
     });
   }
@@ -294,7 +260,7 @@ export class BrowserManager {
     try {
       return await TA.executeTabAction(this.adapter, tab, session, i);
     } catch (error) {
-      this.recordTabEvent(
+      this.events.recordTab(
         "action_error",
         session,
         tab.page.url(),
@@ -350,7 +316,7 @@ export class BrowserManager {
       adapter: this.adapter,
       ensureSharedBrowser: () => this.pool.ensureSharedBrowser(),
     });
-    this.recordEvent({
+    this.events.record({
       kind: "doctor_run",
       sessionId: null,
       profileName: null,
@@ -379,7 +345,7 @@ export class BrowserManager {
       sessions: this.listSessions(scope),
       profiles,
       tabs,
-      recentEvents: this.events,
+      recentEvents: this.events.recent,
     });
   }
 

@@ -116,16 +116,16 @@
     "packages/browser": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 7461,
-        "modules": 48,
-        "transitivePairs": 325,
-        "edgesPerModule": 2.67,
-        "exports": 243,
+        "sourceLines": 8124,
+        "modules": 53,
+        "transitivePairs": 403,
+        "edgesPerModule": 2.79,
+        "exports": 260,
         "entryPoints": 10,
         "versionedIds": 0,
         "workspaceDeps": 6
       },
-      "reason": "Added a port of the idpishield 0.1.4 content scan that PinchTab 0.15.2 runs in strict mode (src/security/injection), so signed-in promotion pages can leave PinchTab without a weaker scan."
+      "reason": "Added temporary storm-public profiles that can be read and deleted, guards against overlapping profile starts, stops, and deletions, and operation errors with stable codes, all of which Storm promotion needs to leave PinchTab."
     },
     "packages/code-review": {
       "mode": "growing",

@@ -11,8 +11,8 @@ replacing PinchTab across macOS, Windows, Linux, and the homelab cluster.
     10+ concurrent local agents do not multiply Chrome processes or collide on
     auth state.
   - **Persistent / stealth profiles:** lazy `launchPersistentContext` instances
-    for named profiles (`streambot`, `subhd`, `reddit-*`, `discord-smoke`,
-    `public`), loading unpacked `uBlock Origin Lite` and `AntiCaptcha` from
+    for named profiles (`streambot`, `subhd`, `storm-promotion-*`,
+    `discord-smoke`, `public`), loading unpacked `uBlock Origin Lite` and `AntiCaptcha` from
     `extensions.json`.
 - **Transport:** local workstations speak HTTP/tRPC over a mode-`0600` AF_UNIX
   socket (`@shepherdjerred/unix-socket-daemon`); Kubernetes runs Hono + tRPC
@@ -40,6 +40,37 @@ is for accessibility snapshots.
 
 `test/injection-corpus.json` holds verdicts recorded from PinchTab's own guard, and
 the port must match each one. Record new cases the same way; do not edit verdicts.
+
+## Profiles
+
+A profile is a Chrome user-data directory. The `temporal` scope may use only
+`storm-promotion-*` and `storm-public-<uuid>`. The second kind is anonymous:
+creation refuses an existing name, starting never brings a deleted one back, and
+`DELETE /v1/profiles/:name` removes it once stopped. No scope can delete any
+other profile.
+
+To move a signed-in profile from another Chromium on Linux, stop that browser,
+then copy its user-data directory without the `SingletonLock`,
+`SingletonSocket`, and `SingletonCookie` links: they name the old host, and
+Chrome will not start while they are there. Both browsers must use
+`--password-store=basic`, which Patchright already passes. Persistent cookies,
+`localStorage`, and IndexedDB survive; session cookies do not.
+
+## Browser binary
+
+`toolkit browser setup` installs the Chromium that Patchright pins into
+`~/.toolkit/browser/browsers`, and that copy is preferred over any other. A
+device that has not run setup still starts from PinchTab's folder;
+`toolkit browser doctor` says so. Run setup before deleting that folder.
+
+On macOS, Chromium 156 (the pinned version) and Chrome 158 or later cannot read
+each other's cookies under Patchright's mock keychain. A Mac profile that signed
+in with PinchTab's newer Chrome must sign in again after setup. Linux profiles
+are not affected.
+
+## REST errors
+
+Every REST error body has `error`, `code`, and `retryable`; `code` is stable.
 
 ## Commands
 

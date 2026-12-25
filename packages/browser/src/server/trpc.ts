@@ -20,7 +20,11 @@ import {
   WaitInputSchema,
 } from "#contract/schemas.ts";
 import type { BrowserManager } from "#core/manager.ts";
-import { BrowserIdpiBlockedError, BrowserNotFoundError } from "#core/types.ts";
+import {
+  BrowserIdpiBlockedError,
+  BrowserNotFoundError,
+  BrowserOperationError,
+} from "#core/types.ts";
 import { BrowserPolicyError } from "#security/policy.ts";
 
 export type BrowserTrpcContext = {
@@ -30,28 +34,47 @@ export type BrowserTrpcContext = {
 
 const t = initTRPC.context<BrowserTrpcContext>().create();
 
+const OPERATION_ERROR_CODES = {
+  400: "BAD_REQUEST",
+  404: "NOT_FOUND",
+  409: "CONFLICT",
+  422: "UNPROCESSABLE_CONTENT",
+  500: "INTERNAL_SERVER_ERROR",
+} as const;
+
+function toTrpcError(error: unknown): TRPCError {
+  if (error instanceof TRPCError) return error;
+  if (error instanceof BrowserPolicyError) {
+    return new TRPCError({
+      code: error.code === "FORBIDDEN" ? "FORBIDDEN" : "BAD_REQUEST",
+      message: error.message,
+    });
+  }
+  if (error instanceof BrowserIdpiBlockedError) {
+    return new TRPCError({ code: "FORBIDDEN", message: error.message });
+  }
+  if (error instanceof BrowserOperationError) {
+    return new TRPCError({
+      code: OPERATION_ERROR_CODES[error.status],
+      message: error.message,
+      cause: error,
+    });
+  }
+  if (error instanceof BrowserNotFoundError) {
+    return new TRPCError({ code: "NOT_FOUND", message: error.message });
+  }
+  return new TRPCError({
+    code: "INTERNAL_SERVER_ERROR",
+    message: error instanceof Error ? error.message : String(error),
+    cause: error,
+  });
+}
+
 const withDomainErrors = t.middleware(async ({ next }) => {
   try {
     return await next();
   } catch (error) {
-    if (error instanceof TRPCError) throw error;
-    if (error instanceof BrowserPolicyError) {
-      throw new TRPCError({
-        code: error.code === "FORBIDDEN" ? "FORBIDDEN" : "BAD_REQUEST",
-        message: error.message,
-      });
-    }
-    if (error instanceof BrowserIdpiBlockedError) {
-      throw new TRPCError({ code: "FORBIDDEN", message: error.message });
-    }
-    if (error instanceof BrowserNotFoundError) {
-      throw new TRPCError({ code: "NOT_FOUND", message: error.message });
-    }
-    throw new TRPCError({
-      code: "INTERNAL_SERVER_ERROR",
-      message: error instanceof Error ? error.message : String(error),
-      cause: error,
-    });
+    throw toTrpcError(error);
   }
 });
 
@@ -89,7 +112,7 @@ export const browserRouter = t.router({
     create: proc
       .input(z.object({ name: ProfileNameSchema }))
       .mutation(({ ctx, input }) =>
-        ctx.manager.createProfile(ctx.scope, input.name),
+        ctx.manager.profiles.create(ctx.scope, input.name),
       ),
     start: proc
       .input(StartProfileInputSchema)

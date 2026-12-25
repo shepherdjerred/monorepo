@@ -55,7 +55,8 @@ async function findPlaywrightCacheChrome(
   }
   const chromiumDirs = entries
     .filter((entry) => entry.startsWith("chromium-"))
-    .sort((a, b) => b.localeCompare(a));
+    // By revision number, so chromium-1255 is newer than chromium-999.
+    .sort((a, b) => b.localeCompare(a, "en", { numeric: true }));
   for (const dir of chromiumDirs) {
     const candidates = [
       path.join(cacheDir, dir, "chrome-linux64", "chrome"),
@@ -114,30 +115,36 @@ function relativeCftBinaryPath(): string {
   return path.join(`chrome-${cftPlatform}`, "chrome");
 }
 
-function collectDirectCandidates(
-  browsersDir: string,
+/**
+ * PinchTab's browser folder. Devices that ran PinchTab still start from it
+ * until `toolkit browser setup` has installed a browser in our own folder.
+ */
+export function legacyPinchtabBrowsersDir(
   home: string,
   env: Readonly<Record<string, string | undefined>>,
-): string[] {
-  const rel = relativeCftBinaryPath();
-  const list = [path.join(browsersDir, rel)];
+): string | null {
   if (process.platform === "darwin") {
-    list.push(
-      path.join(
-        home,
-        "Library",
-        "Application Support",
-        "pinchtab",
-        "browsers",
-        rel,
-      ),
+    return path.join(
+      home,
+      "Library",
+      "Application Support",
+      "pinchtab",
+      "browsers",
     );
   }
   const localAppData = env["LOCALAPPDATA"];
-  if (localAppData !== undefined && process.platform === "win32") {
-    list.push(path.join(localAppData, "pinchtab", "browsers", rel));
-  }
-  return list;
+  return localAppData !== undefined && process.platform === "win32"
+    ? path.join(localAppData, "pinchtab", "browsers")
+    : null;
+}
+
+/** Finds a browser that `toolkit browser setup` installed in our own folder. */
+export async function findOwnedChrome(
+  browsersDir: string,
+): Promise<string | null> {
+  const direct = path.join(browsersDir, relativeCftBinaryPath());
+  if (await isExecutable(direct)) return direct;
+  return findPlaywrightCacheChrome(browsersDir);
 }
 
 function collectPlaywrightCacheDirs(
@@ -176,8 +183,12 @@ export async function findChromeForTesting(
   }
 
   const home = os.homedir();
-  for (const candidate of collectDirectCandidates(browsersDir, home, env)) {
-    if (await isExecutable(candidate)) return candidate;
+  const owned = await findOwnedChrome(browsersDir);
+  if (owned !== null) return owned;
+  const legacyDir = legacyPinchtabBrowsersDir(home, env);
+  if (legacyDir !== null) {
+    const legacy = path.join(legacyDir, relativeCftBinaryPath());
+    if (await isExecutable(legacy)) return legacy;
   }
 
   for (const cacheDir of collectPlaywrightCacheDirs(home, env)) {

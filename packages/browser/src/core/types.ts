@@ -72,6 +72,37 @@ export class BrowserNotFoundError extends Error {
   }
 }
 
+/**
+ * A refused or failed operation the caller must be able to tell apart. For
+ * actions, `dispatched` says whether input may have reached the page: `false`
+ * is a promise that the page saw no click, key, or text.
+ */
+export class BrowserOperationError extends Error {
+  readonly code: string;
+  readonly status: 400 | 404 | 409 | 422 | 500;
+  readonly retryable: boolean;
+  readonly dispatched: boolean | undefined;
+  readonly details: Readonly<Record<string, unknown>> | undefined;
+
+  constructor(options: {
+    readonly code: string;
+    readonly status: 400 | 404 | 409 | 422 | 500;
+    readonly message: string;
+    readonly retryable?: boolean;
+    readonly dispatched?: boolean;
+    readonly details?: Readonly<Record<string, unknown>>;
+    readonly cause?: unknown;
+  }) {
+    super(options.message, { cause: options.cause });
+    this.name = "BrowserOperationError";
+    this.code = options.code;
+    this.status = options.status;
+    this.retryable = options.retryable ?? false;
+    this.dispatched = options.dispatched;
+    this.details = options.details;
+  }
+}
+
 export class BrowserIdpiBlockedError extends Error {
   constructor(message: string) {
     super(message);

@@ -2,6 +2,7 @@ import { mkdir, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import type { Browser, BrowserContext } from "patchright-core";
+import type { SessionDetail } from "#contract/accessibility-schemas.ts";
 import type {
   CreateSessionInput,
   ScopeName,
@@ -101,6 +102,14 @@ export function formatSessionInfo(s: ManagedSession): SessionInfo {
     createdAt: s.createdAt,
     lastActiveAt: new Date(s.lastActiveAt).toISOString(),
     expiresAt: new Date(s.lastActiveAt + s.ttlMs).toISOString(),
+  };
+}
+
+/** A session with every open page counted, including pages with no tab ID. */
+export function describeSession(session: ManagedSession): SessionDetail {
+  return {
+    ...formatSessionInfo(session),
+    openPages: session.context.pages().length,
   };
 }
 

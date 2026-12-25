@@ -79,12 +79,38 @@ describe("Security policy & URL sanitization", () => {
       BrowserPolicyError,
     );
     expect(() => assertAllowedProfile("bazarr", "subhd")).not.toThrow();
+  });
+
+  it("admits only promotion's own profile names for temporal", () => {
+    for (const name of [
+      "storm-promotion-reddit",
+      "storm-promotion-builtbybit",
+      "storm-public-0b6c1f0e-6f0a-4b52-9d8e-3a7c5d1e2f40",
+    ]) {
+      expect(() => assertAllowedProfile("temporal", name)).not.toThrow();
+    }
+    for (const name of [
+      "subhd",
+      "default",
+      "reddit-storm",
+      "builtbybit",
+      "promotion",
+      "storm-promotion-",
+      "storm-promotion-../subhd",
+      "x-storm-promotion-reddit",
+      "storm-public-anything",
+      "storm-public-0b6c1f0e-6f0a-4b52-9d8e-3a7c5d1e2f40-x",
+    ]) {
+      expect(() => assertAllowedProfile("temporal", name)).toThrow(
+        BrowserPolicyError,
+      );
+    }
     expect(() =>
-      assertAllowedProfile("temporal", "reddit-storm"),
-    ).not.toThrow();
-    expect(() => assertAllowedProfile("temporal", "subhd")).toThrow(
-      BrowserPolicyError,
-    );
+      assertScopeCapability("streambot", "deleteTemporaryProfile"),
+    ).toThrow(BrowserPolicyError);
+    expect(() =>
+      assertScopeCapability("hub", "deleteTemporaryProfile"),
+    ).toThrow(BrowserPolicyError);
   });
 
   it("rejects file:// and javascript: URLs and sanitizes secrets in query params", () => {
