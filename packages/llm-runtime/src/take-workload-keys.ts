@@ -1,4 +1,4 @@
-import { takeGatewayWorkloadKeys } from "./gateway-workloads.ts";
+import { takeGatewayWorkloadKeys } from "./credentials.ts";
 
 /**
  * Import this first in the entry point of a process that calls models for more

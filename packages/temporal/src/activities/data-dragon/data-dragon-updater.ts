@@ -1,4 +1,4 @@
-import { llmChildEnvironment } from "#activities/agent/llm-child-environment.ts";
+import { llmChildEnvironment } from "#activities/agent/agent-task-env.ts";
 import { botCloneCacheDir } from "#activities/bot-clone.ts";
 import { runCommand } from "./data-dragon-shell.ts";
 

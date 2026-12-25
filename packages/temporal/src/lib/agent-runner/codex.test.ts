@@ -35,7 +35,8 @@ vi.mock("@openai/codex-sdk", () => ({
     }
   },
 }));
-vi.mock("@shepherdjerred/llm-runtime", () => ({
+vi.mock("@shepherdjerred/llm-runtime", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
   createCodexConfig: mocks.createCodexConfig,
 }));
 vi.mock("./provider-workspace.ts", () => ({

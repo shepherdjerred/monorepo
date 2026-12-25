@@ -1,7 +1,10 @@
 import { ApplicationFailure } from "@temporalio/common";
 import { describe, expect, test } from "vitest";
-import { agentTurnExecutionError, isAuthOrQuotaFailure } from "./errors.ts";
-import { failOnGatewayDenial } from "./gateway-denial-interceptor.ts";
+import {
+  agentTurnExecutionError,
+  failOnGatewayDenial,
+  isAuthOrQuotaFailure,
+} from "./errors.ts";
 
 /** What the Codex CLI reports when the gateway answers 403. */
 const CODEX_ERROR = new Error(

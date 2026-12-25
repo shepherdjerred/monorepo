@@ -1,6 +1,13 @@
-import { takenGatewayKeys } from "@shepherdjerred/llm-runtime/gateway-workloads";
+import type { GatewayWorkload } from "@shepherdjerred/llm-policy/workloads";
+import {
+  gatewayChildEnv,
+  takenGatewayKeys,
+} from "@shepherdjerred/llm-runtime/credentials";
 import type { AgentTaskProvider } from "#shared/agent/agent-task.ts";
-import { isProviderCredentialKey } from "#shared/agent/provider-credentials.ts";
+import {
+  isProviderCredentialKey,
+  PROVIDER_CREDENTIAL_ENV_VARS,
+} from "#shared/agent/provider-credentials.ts";
 import { z } from "zod/v4";
 
 const CodexCredentialTokensSchema = z.object({
@@ -296,4 +303,20 @@ export function envForEvidenceCollector(
   const env = filterSourceEnv(sourceEnv, isAgentTaskCommonEnvironmentKey);
   env["HOME"] = workdir;
   return env;
+}
+
+/**
+ * Overrides for a repository script that calls models as one workload. Once
+ * that workload has its own gateway key, the key is the only inference
+ * credential the script gets. Until then the script inherits what it always did.
+ */
+export function llmChildEnvironment(
+  workload: GatewayWorkload,
+): Record<string, string | undefined> {
+  const own = gatewayChildEnv(workload);
+  if (Object.keys(own).length === 0) return {};
+  const cleared = PROVIDER_CREDENTIAL_ENV_VARS.map(
+    (name): [string, undefined] => [name, undefined],
+  );
+  return { ...Object.fromEntries(cleared), ...own };
 }

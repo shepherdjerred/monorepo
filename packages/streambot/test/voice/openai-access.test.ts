@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "vitest";
 import {
   resetGatewayWorkloadKeysForTests,
   takeGatewayWorkloadKeys,
-} from "@shepherdjerred/llm-runtime/gateway-workloads";
+} from "@shepherdjerred/llm-runtime/credentials";
 import { loadConfig } from "@shepherdjerred/streambot/config/index.ts";
 import { VOICE_REALTIME_MODEL } from "@shepherdjerred/streambot/voice/constants.ts";
 import {

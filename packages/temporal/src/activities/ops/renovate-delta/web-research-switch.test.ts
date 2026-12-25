@@ -1,7 +1,7 @@
 import {
   resetGatewayWorkloadKeysForTests,
   takeGatewayWorkloadKeys,
-} from "@shepherdjerred/llm-runtime/gateway-workloads";
+} from "@shepherdjerred/llm-runtime/credentials";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { isWebResearchEnabled } from "./research-stage.ts";
 

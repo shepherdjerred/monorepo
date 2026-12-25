@@ -5,7 +5,7 @@ import {
   resetGatewayWorkloadKeysForTests,
   takeGatewayWorkloadKeys,
   takenGatewayKeys,
-} from "@shepherdjerred/llm-runtime/gateway-workloads";
+} from "@shepherdjerred/llm-runtime/credentials";
 import { providerCredentialsFromEnv } from "@shepherdjerred/llm-runtime";
 
 const VOICE = "LLM_GATEWAY_API_KEY_STREAMBOT_VOICE";

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, test } from "vitest";
 import {
   resetGatewayWorkloadKeysForTests,
   takeGatewayWorkloadKeys,
-} from "@shepherdjerred/llm-runtime/gateway-workloads";
+} from "@shepherdjerred/llm-runtime/credentials";
 import {
   captureCommand,
   mergeCommandEnvironment,
@@ -12,9 +12,9 @@ import {
   agentTaskProviderSecretTokens,
   agentTaskSecretTokens,
   envForTrustedAgent,
+  llmChildEnvironment,
 } from "#activities/agent/agent-task-env.ts";
 import { codexApiAuth } from "#lib/agent-runner/llm-gateway-route.ts";
-import { llmChildEnvironment } from "./llm-child-environment.ts";
 
 const DATA_DRAGON = "LLM_GATEWAY_API_KEY_TEMPORAL_SCOUT_DATA_DRAGON";
 const QUEUE_WINDOWS = "LLM_GATEWAY_API_KEY_TEMPORAL_SCOUT_QUEUE_WINDOWS";

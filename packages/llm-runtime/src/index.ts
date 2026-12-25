@@ -9,7 +9,6 @@ import { createLlmRuntime as innerCreateLlmRuntime } from "./runtime.ts";
 import {
   MAX_CORRECTIVE_PROMPT_CHARS as INNER_MAX_CORRECTIVE_PROMPT_CHARS,
   MAX_SEMANTIC_ATTEMPTS as INNER_MAX_SEMANTIC_ATTEMPTS,
-  REQUIRED_MODEL_CAPABILITIES as INNER_REQUIRED_MODEL_CAPABILITIES,
   StructuredOutputExhaustionError as InnerStructuredOutputExhaustionError,
   StructuredOutputTransportError as InnerStructuredOutputTransportError,
   StructuredOutputUsageError as InnerStructuredOutputUsageError,
@@ -35,6 +34,7 @@ import {
   providerCredentialsFromEnv as innerProviderCredentialsFromEnv,
   requireCredentialsFor as innerRequireCredentialsFor,
 } from "./credentials.ts";
+import { gatewayDenialFrom as innerGatewayDenialFrom } from "./gateway-denial.ts";
 import { generateValidatedObject as innerGenerateValidatedObject } from "./validated-object.ts";
 import { webSearchTool as innerWebSearchTool } from "./web-search.ts";
 import {
@@ -130,6 +130,7 @@ export const AudioTranscriptionError = passthrough(
 export const DEFAULT_AUDIO_TRANSCRIPTION_MODEL: string = passthrough(
   INNER_DEFAULT_AUDIO_TRANSCRIPTION_MODEL,
 );
+export const gatewayDenialFrom = passthrough(innerGatewayDenialFrom);
 export const TextModerationError = passthrough(InnerTextModerationError);
 export const DecisionApiError = passthrough(InnerDecisionApiError);
 export type DecisionApiError = Identity<InnerDecisionApiError>;
@@ -220,17 +221,12 @@ export type DecisionResultUsage = Identity<InnerDecisionResultUsage>;
 export type DecisionResult = Identity<InnerDecisionResult>;
 export type DecisionErrorKind = LocalType<InnerDecisionErrorKind>;
 
-export const REQUIRED_MODEL_CAPABILITIES = passthrough(
-  INNER_REQUIRED_MODEL_CAPABILITIES,
-);
 export const MAX_SEMANTIC_ATTEMPTS: number = passthrough(
   INNER_MAX_SEMANTIC_ATTEMPTS,
 );
 export const MAX_CORRECTIVE_PROMPT_CHARS: number = passthrough(
   INNER_MAX_CORRECTIVE_PROMPT_CHARS,
 );
-export type RequiredModelCapability =
-  (typeof REQUIRED_MODEL_CAPABILITIES)[number];
 /**
  * Public base for structured-output failures that already consumed billable
  * tokens (exhaustion or mid-retry transport failure). Budget-metering callers

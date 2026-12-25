@@ -1,4 +1,4 @@
-import { llmChildEnvironment } from "#activities/agent/llm-child-environment.ts";
+import { llmChildEnvironment } from "#activities/agent/agent-task-env.ts";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { Context } from "@temporalio/activity";

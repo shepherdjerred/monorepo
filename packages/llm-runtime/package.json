@@ -11,8 +11,6 @@
     "./usage": "./src/usage.ts",
     "./batch": "./src/batch.ts",
     "./credentials": "./src/credentials.ts",
-    "./gateway-denial": "./src/gateway-denial.ts",
-    "./gateway-workloads": "./src/gateway-workloads.ts",
     "./take-workload-keys": "./src/take-workload-keys.ts"
   },
   "scripts": {

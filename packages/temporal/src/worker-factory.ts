@@ -8,7 +8,7 @@ import { WORKFLOW_TASK_POLLER_BEHAVIOR } from "./shared/infra/worker-options.ts"
 import type { TemporalBootstrap } from "./shared/infra/temporal-bootstrap.ts";
 import type { QueueWorkerDefinition } from "./worker-config.ts";
 import { activityErrorInterceptor } from "./observability/activity-errors.ts";
-import { gatewayDenialInterceptor } from "./lib/agent-runner/gateway-denial-interceptor.ts";
+import { gatewayDenialInterceptor } from "./lib/agent-runner/errors.ts";
 import {
   slotWatchdog,
   type SlotWatchdog,

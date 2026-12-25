@@ -2,7 +2,7 @@ import { afterEach, expect, test } from "vitest";
 import {
   resetGatewayWorkloadKeysForTests,
   takeGatewayWorkloadKeys,
-} from "@shepherdjerred/llm-runtime/gateway-workloads";
+} from "@shepherdjerred/llm-runtime/credentials";
 import { scoutCredentials } from "#src/configuration/inference.ts";
 
 const VARIABLES = ["LLM_GATEWAY_URL", "LLM_GATEWAY_API_KEY"] as const;

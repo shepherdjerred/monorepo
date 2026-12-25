@@ -5,10 +5,7 @@ import {
   createTextModeration,
   generateValidatedObject,
 } from "@shepherdjerred/llm-runtime";
-import {
-  gatewayDenialFrom,
-  GatewayDenialError,
-} from "@shepherdjerred/llm-runtime/gateway-denial";
+import { gatewayDenialFrom, GatewayDenialError } from "#src/gateway-denial.ts";
 import { z } from "zod";
 
 function deniedRuntime(kind: "model" | "provider", target: string) {
