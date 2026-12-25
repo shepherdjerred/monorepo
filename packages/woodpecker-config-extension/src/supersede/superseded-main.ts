@@ -1,8 +1,4 @@
-import type { z } from "zod";
 import type { FetchLike } from "#src/http.ts";
-import type { CiImages } from "#src/images.ts";
-import type { CiStep } from "#src/pipeline/model.ts";
-import { buildPipelineSteps } from "#src/pipeline/steps.ts";
 import type { Pipeline } from "#src/schemas.ts";
 import type { WoodpeckerApiOptions } from "#src/woodpecker-api.ts";
 import {
@@ -13,95 +9,8 @@ import {
   listActiveCandidates,
   loadActiveDetails,
   type ActiveMainDetail,
-  type WorkflowStateSchema,
 } from "./clients.ts";
-
-const PLACEHOLDER_DIGEST = `sha256:${"0".repeat(64)}`;
-
-const PLACEHOLDER_IMAGES: CiImages = {
-  base: `docker.io/shepherdjerred/ci-base@${PLACEHOLDER_DIGEST}`,
-  playwright: `docker.io/shepherdjerred/ci-playwright@${PLACEHOLDER_DIGEST}`,
-  catalog: {
-    "aquasec/trivy": "aquasec/trivy:0",
-    "semgrep/semgrep": "semgrep/semgrep:0",
-    "texlive/texlive": "texlive/texlive:0",
-    "grafana/tempo": "grafana/tempo:0",
-    "mikefarah/yq": "mikefarah/yq:0",
-    "pgsty/silo": "pgsty/silo:0",
-    "plexinc/pms-docker": "plexinc/pms-docker:0",
-  },
-};
-
-function dependsOnVerify(
-  key: string,
-  stepByKey: ReadonlyMap<string, CiStep>,
-  seen = new Set<string>(),
-): boolean {
-  if (seen.has(key)) return false;
-  seen.add(key);
-  const step = stepByKey.get(key);
-  for (const dependency of step?.dependsOn ?? []) {
-    if (
-      dependency === "verify" ||
-      dependsOnVerify(dependency, stepByKey, seen)
-    ) {
-      return true;
-    }
-  }
-  return false;
-}
-
-function buildWorkflowPartition() {
-  const publication = new Set<string>();
-  const prePublication = new Set<string>();
-  const steps = buildPipelineSteps({
-    deliveryPublication: true,
-    images: PLACEHOLDER_IMAGES,
-    changedBase: "",
-    imageReleaseBase: "",
-  });
-  const stepByKey = new Map(steps.map((step) => [step.key, step]));
-  for (const step of steps) {
-    if (
-      step.defaultBranchOnly === true &&
-      dependsOnVerify(step.key, stepByKey)
-    ) {
-      publication.add(step.key);
-    } else {
-      prePublication.add(step.key);
-    }
-  }
-  return { publication, prePublication };
-}
-
-const WORKFLOW_PARTITION = buildWorkflowPartition();
-
-export function publicationWorkflowKeys(): ReadonlySet<string> {
-  return WORKFLOW_PARTITION.publication;
-}
-
-const STARTED_WORKFLOW_STATES = new Set([
-  "running",
-  "started",
-  "success",
-  "failure",
-  "error",
-]);
-
-export function hasStartedPublicationWorkflow(
-  workflows: readonly z.infer<typeof WorkflowStateSchema>[],
-): boolean {
-  return workflows.some((workflow) => {
-    const isPublication =
-      WORKFLOW_PARTITION.publication.has(workflow.name) ||
-      !WORKFLOW_PARTITION.prePublication.has(workflow.name);
-    return (
-      isPublication &&
-      ((workflow.started ?? 0) > 0 ||
-        STARTED_WORKFLOW_STATES.has(workflow.state.toLowerCase()))
-    );
-  });
-}
+import { holdsImagesLock, isPublishing } from "./publication.ts";
 
 export type KeptPipelineReason = "publishing" | "oldest-running" | "not-ahead";
 
@@ -163,6 +72,7 @@ async function revalidateAndCancel(input: {
   candidate: ActiveMainDetail;
   defaultBranch: string;
   needProtectedRunner: boolean;
+  lockHeld: boolean;
   currentCreated: number | undefined;
 }): Promise<"canceled" | "settled" | KeptPipelineReason> {
   const {
@@ -171,6 +81,7 @@ async function revalidateAndCancel(input: {
     candidate,
     defaultBranch,
     needProtectedRunner,
+    lockHeld,
     currentCreated,
   } = input;
   const path = `${prefix}/${candidate.number.toString()}`;
@@ -184,7 +95,7 @@ async function revalidateAndCancel(input: {
     throw new Error("Main supersession identity changed during revalidation");
   }
   if (!["pending", "running"].includes(fresh.status)) return "settled";
-  if (hasStartedPublicationWorkflow(fresh.workflows)) return "publishing";
+  if (isPublishing(fresh.workflows, lockHeld)) return "publishing";
   if (
     needProtectedRunner &&
     fresh.status === "running" &&
@@ -211,11 +122,12 @@ async function revalidateAndCancel(input: {
 function partitionCandidates(
   details: readonly ActiveMainDetail[],
   currentCreated: number | undefined,
+  lockHeld: boolean,
 ) {
   const keptPipelines: KeptPipeline[] = [];
   const cancelable: ActiveMainDetail[] = [];
   for (const detail of details) {
-    if (hasStartedPublicationWorkflow(detail.workflows)) {
+    if (isPublishing(detail.workflows, lockHeld)) {
       keptPipelines.push({ number: detail.number, reason: "publishing" });
     } else {
       cancelable.push(detail);
@@ -265,10 +177,10 @@ async function notifyIfRecentCreated(input: {
 }
 
 /**
- * Coalesces pre-publication `push main` runs while preserving forward progress:
- * never cancels a pipeline that started any post-`verify` default-branch
- * publication workflow, and keeps the oldest `running` pipeline when zero
- * active runs are publishing.
+ * Coalesces older `push main` runs while preserving forward progress: cancels a
+ * pipeline that started a post-`verify` publication workflow only when it is an
+ * image waiter behind another run's `images`, and keeps the oldest `running`
+ * pipeline when zero active runs are publishing.
  */
 export async function cancelSupersededMain(
   input: CancelSupersededMainInput,
@@ -300,7 +212,8 @@ export async function cancelSupersededMain(
     defaultBranch,
   );
   const details = await loadActiveDetails(api, prefix, summaries);
-  const partitioned = partitionCandidates(details, current.created);
+  const lockHeld = details.some((detail) => holdsImagesLock(detail.workflows));
+  const partitioned = partitionCandidates(details, current.created, lockHeld);
   const keptPipelines = [...partitioned.keptPipelines];
   let protectedProgressCount = partitioned.protectedProgressCount;
   const canceledPipelines: number[] = [];
@@ -323,6 +236,7 @@ export async function cancelSupersededMain(
         candidate,
         defaultBranch,
         needProtectedRunner: protectedProgressCount === 0,
+        lockHeld,
         currentCreated: current.created,
       });
     } catch (error) {

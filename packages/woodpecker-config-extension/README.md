@@ -834,22 +834,31 @@ repository API.
 
 Instead, when the typed `woodpecker-supersede-main-enabled` flag resolves `true`
 on `woodpecker/prod` (with fail-safe `false` if the Flags snapshot is stale or
-unavailable), `src/supersede/superseded-main.ts` coalesces queued and
-pre-publication `push` pipelines on the default branch during `/ciconfig`:
+unavailable), `src/supersede/superseded-main.ts` coalesces older `push`
+pipelines on the default branch during `/ciconfig`, so it runs only when a newer
+push arrives:
 
 - A candidate `main` push pipeline is classified as **publishing** once any
   post-`verify` default-branch publication workflow derived from
   `buildPipelineSteps` (`images`, `helm-push`, `delivery-publish`,
   `ci-images-register`, site/Tofu/npm archive producers, or release lanes)
   has started; root verification lanes such as `playwright-e2e` remain
-  pre-publication. Publishing pipelines are never canceled.
+  pre-publication. Publishing pipelines are never canceled, except image
+  waiters.
+- An **image waiter** passed `verify`, has not started `images`, has no failed
+  workflow and no publication workflow running. It is canceled when another run's
+  `images` is running and therefore holds the `image-push` lock. Without a holder
+  it is kept. Publication it already finished (`publish`, `release-please`,
+  archives) stays; the newer run diffs from the last green main, so it covers the
+  skipped commits' images, packages and browser suites. A still-running browser
+  suite does not block this. Skipped commits get no version set of their own.
 - When zero active `main` push pipelines have started publication, the oldest
   `running` pipeline is kept so `main` finishes a verification and release cycle
   without resetting its timer during continuous merge bursts.
-- Every remaining older pre-publication candidate is canceled only after GitHub
+- Every remaining older candidate is canceled only after GitHub
   `compare/<old>...<current>` confirms `status === "ahead"` (preventing
   out-of-order webhook reverse-cancellation) and an immediate re-read of the
-  Woodpecker pipeline confirms no publication workflow started in the meantime.
+  Woodpecker pipeline confirms it did not start publishing in the meantime.
 - Each run logs a structured `superseded-main` JSON summary (`currentPipeline`,
   `canceledPipelines`, `keptPipelines`); cleanup errors log a warning and never
   fail pipeline generation.
