@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { automationTestHarness } from "#testing/automation.ts";
 import { PrismaCalendarApplication } from "#infrastructure/library/views/calendar.ts";
 import { CalendarQuerySchema } from "#shared/household/calendar.ts";
-import { libraryMember } from "#infrastructure/library/views/library.test-support.ts";
+import { libraryMember } from "#infrastructure/library/views/library-test-support.ts";
 
 const harness = automationTestHarness();
 const TODAY = "2026-12-22";
