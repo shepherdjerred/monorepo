@@ -1968,6 +1968,10 @@
           "producer": "acquisition"
         },
         {
+          "name": "image:grafana",
+          "producer": "acquisition"
+        },
+        {
           "name": "image:grafana-image-renderer",
           "producer": "acquisition"
         },
@@ -4180,8 +4184,8 @@
       "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
-      "recipeRevisionId": "prometheus/prod/2",
-      "configurationRevisionId": "prometheus/prod/21"
+      "recipeRevisionId": "prometheus/prod/3",
+      "configurationRevisionId": "prometheus/prod/22"
     },
     {
       "id": "prometheus-adapter/prod",

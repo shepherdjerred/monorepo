@@ -1,5 +1,5 @@
 {
-  "id": "prometheus/prod/2",
+  "id": "prometheus/prod/3",
   "definition": {
     "kind": "compound",
     "subRecipes": [
@@ -119,6 +119,10 @@
             "alertmanager.alertmanagerSpec.containers[0].image": {
               "component": "image:caddy-s3proxy",
               "format": "reference"
+            },
+            "grafana.image.tag": {
+              "component": "image:grafana",
+              "format": "tag-digest"
             },
             "grafana.imageRenderer.image.tag": {
               "component": "image:grafana-image-renderer",
