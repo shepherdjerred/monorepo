@@ -139,10 +139,10 @@
       "source": "https://github.com/fish-shell/fish-shell/releases/tag/4.9.3"
     },
     "chezmoi": {
-      "version": "2.74.1",
-      "released": "2026-11-10T21:42:48.000Z",
-      "adopted": "2026-12-12T17:56:15.000Z",
-      "source": "https://github.com/twpayne/chezmoi/releases/tag/v2.74.1"
+      "version": "2.74.2",
+      "released": "2026-11-22T23:36:05.000Z",
+      "adopted": "2026-12-25T20:08:16.344Z",
+      "source": "https://github.com/twpayne/chezmoi/releases/tag/v2.74.2"
     },
     "hadolint": {
       "version": "2.16.1",
