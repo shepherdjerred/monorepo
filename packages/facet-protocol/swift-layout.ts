@@ -1,8 +1,8 @@
 /**
- * Lays generated Swift out the way `swift-format` does with
- * `packages/tasknotes-macos/.swift-format`, so the generators never shell out to
- * a formatter that only some hosts have. It knows the constructs the two Swift
- * generators emit and throws on any other over-long line of code.
+ * Lays generated Swift out the way `swift-format` does with the root
+ * `.swift-format`, so the generators never shell out to a formatter that only
+ * some hosts have. It knows the constructs the two Swift generators emit and
+ * throws on any other over-long line of code.
  */
 import { splitTopLevel } from "./rust-syntax.ts";
 

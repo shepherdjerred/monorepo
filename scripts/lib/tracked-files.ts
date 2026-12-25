@@ -23,3 +23,11 @@ export async function readFirstLine(path: string): Promise<string> {
   const head = await Bun.file(path).slice(0, 256).text();
   return head.split("\n")[0] ?? "";
 }
+
+/**
+ * The Swift files the root `swift-format` check covers. `sandbox/` is personal
+ * scratch, excluded from every repo-wide gate.
+ */
+export function isSwiftFormatCandidate(file: string): boolean {
+  return file.endsWith(".swift") && !file.startsWith("sandbox/");
+}

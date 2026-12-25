@@ -295,11 +295,10 @@ private func decodeSyncRequest(_ request: URLRequest) throws -> SyncRequest {
         var buffer = [UInt8](repeating: 0, count: 4096)
         while stream.hasBytesAvailable {
             let count = unsafe stream.read(&buffer, maxLength: buffer.count)
-            if count > 0 {
-                collected.append(contentsOf: buffer.prefix(count))
-            } else {
+            guard count > 0 else {
                 break
             }
+            collected.append(contentsOf: buffer.prefix(count))
         }
         data = collected
     } else {

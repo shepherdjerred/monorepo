@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "whyNotSplit": "The check and the formatted tree need each other: without the 70 reformatted Swift files the new swift-format check fails, and without the check nothing keeps them formatted. All but a few dozen of the added lines are formatter output. Formatting one package at a time was rejected because each step would need a list of exempt packages in the check.",
+  "addedSourceLines": 8739,
+  "createdWorkspaces": [],
+  "checks": {
+    "bun run verify": {
+      "result": "Ran on macOS: 595/599 Turbo tasks passed (including every root gate, swift-format on 283 files, @shepherdjerred/root-scripts, @shepherdjerred/dotfiles-scripts, and all changed packages) plus all 6 post-Turbo checks (check-unhashed-reads, check-undeclared-readers, check:tokens, dockerfile-workspace-copies, check-analytics-sites, check-site-health). The 4 failing tasks are unrelated to the diff: @shepherdjerred/resume#build (xelatex not installed on macOS), @shepherdjerred/charts#test:ci and @shepherdjerred/ci-cache#test:ci (a_host_without_ca_certificates test clears Linux SSL_CERT_DIR while macOS uses the system keychain), and @shepherdjerred/temporal#test:ci:unit-activities (passed in the preceding verify run; transient under parallel load)."
+    },
+    "bun run verify:extended": {
+      "notRun": "The change is Swift formatting and a root swift-format check touching no extended-tier suites (no PostgreSQL, Temporal, ffmpeg, or Minecraft server changes); the nightly extended run covers unaffected suites."
+    },
+    "bun run e2e:affected": {
+      "notRun": "The change touches no browser code; the playwright-e2e lane on main covers browser suites after merge."
+    }
+  }
+}
