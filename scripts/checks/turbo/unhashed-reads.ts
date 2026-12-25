@@ -185,19 +185,27 @@ function indexOf(model: RepositoryModel): Index {
 }
 
 /** The task and every task it depends on, transitively. */
-function closureOf(index: Index, taskId: string): ReadonlySet<string> {
-  const cached = index.closures.get(taskId);
-  if (cached !== undefined) return cached;
+export function dependencyClosure(
+  byId: ReadonlyMap<string, Pick<TaskSummary, "dependencies">>,
+  taskId: string,
+): ReadonlySet<string> {
   const seen = new Set<string>([taskId]);
   const stack = [taskId];
   for (let next = stack.pop(); next !== undefined; next = stack.pop())
-    for (const dependency of index.byId.get(next)?.dependencies ?? [])
+    for (const dependency of byId.get(next)?.dependencies ?? [])
       if (!seen.has(dependency)) {
         seen.add(dependency);
         stack.push(dependency);
       }
-  index.closures.set(taskId, seen);
   return seen;
+}
+
+function closureOf(index: Index, taskId: string): ReadonlySet<string> {
+  const cached = index.closures.get(taskId);
+  if (cached !== undefined) return cached;
+  const closure = dependencyClosure(index.byId, taskId);
+  index.closures.set(taskId, closure);
+  return closure;
 }
 
 /** Whether a narrowed hash is what leaves this read out of the task's hash. */

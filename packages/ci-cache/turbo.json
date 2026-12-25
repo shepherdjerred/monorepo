@@ -9,7 +9,11 @@
         "!**/README.md",
         "!**/*.test.ts",
         "!**/*.test.tsx",
-        "!target/**"
+        "!target/**",
+        "$TURBO_ROOT$/packages/errors-rust/Cargo.toml",
+        "$TURBO_ROOT$/packages/errors-rust/src/**",
+        "$TURBO_ROOT$/packages/otel-rust/Cargo.toml",
+        "$TURBO_ROOT$/packages/otel-rust/src/**"
       ],
       "outputs": ["dist/**"],
       "passThroughEnv": [
@@ -37,6 +41,8 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "!target/**",
+        "$TURBO_ROOT$/packages/errors-rust/Cargo.toml",
+        "$TURBO_ROOT$/packages/errors-rust/src/**",
         "$TURBO_ROOT$/packages/otel-rust/Cargo.toml",
         "$TURBO_ROOT$/packages/otel-rust/src/**"
       ],
@@ -52,6 +58,8 @@
         "$TURBO_DEFAULT$",
         "!target/**",
         "$TURBO_ROOT$/clippy.toml",
+        "$TURBO_ROOT$/packages/errors-rust/Cargo.toml",
+        "$TURBO_ROOT$/packages/errors-rust/src/**",
         "$TURBO_ROOT$/packages/otel-rust/Cargo.toml",
         "$TURBO_ROOT$/packages/otel-rust/src/**"
       ],
@@ -68,6 +76,8 @@
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/vitest.config.ts",
         "!target/**",
+        "$TURBO_ROOT$/packages/errors-rust/Cargo.toml",
+        "$TURBO_ROOT$/packages/errors-rust/src/**",
         "$TURBO_ROOT$/packages/otel-rust/Cargo.toml",
         "$TURBO_ROOT$/packages/otel-rust/src/**"
       ],
@@ -81,6 +91,8 @@
       "inputs": [
         "$TURBO_EXTENDS$",
         "!target/**",
+        "$TURBO_ROOT$/packages/errors-rust/Cargo.toml",
+        "$TURBO_ROOT$/packages/errors-rust/src/**",
         "$TURBO_ROOT$/packages/otel-rust/Cargo.toml",
         "$TURBO_ROOT$/packages/otel-rust/src/**"
       ],

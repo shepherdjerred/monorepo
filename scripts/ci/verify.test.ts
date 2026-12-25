@@ -373,6 +373,15 @@ describe("what check-undeclared-readers takes from Turbo and verify", () => {
     ["homelab", ".golangci.yml", true],
     ["@shepherdjerred/toolkit", ".golangci.yml", false],
     ["@shepherdjerred/root-scripts", "packages/errors-rust/src/lib.rs", true],
+    ["@scout-for-lol/desktop", "packages/errors-rust/src/lib.rs", true],
+    ["@shepherdjerred/charts", "packages/errors-rust/src/lib.rs", true],
+    ["@shepherdjerred/ci-cache", "packages/errors-rust/Cargo.toml", true],
+    [
+      "@shepherdjerred/glitter-boys-launcher",
+      "packages/errors-rust/Cargo.toml",
+      true,
+    ],
+    ["@shepherdjerred/charts", "packages/errors-rust/README.md", false],
   ])("selects %s for only %s: %s", (reader, file, expected) => {
     expect(selects(reader, file)).toBe(expected);
   });
