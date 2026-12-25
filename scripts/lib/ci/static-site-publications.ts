@@ -6,7 +6,7 @@
  * object, and each independently released site is its own Delivery service,
  * named after its bucket. v1's `site:<bucket>` archives are not v2 sites.
  */
-import { staticArchiveUri } from "../static-site-publication.ts";
+import { staticArchiveUris } from "../static-site-publication.ts";
 
 const SITE_COMPONENT = /^archive:(?<bucket>[a-z0-9][a-z0-9.-]{1,61}[a-z0-9])$/u;
 
@@ -17,11 +17,9 @@ export function isStaticSiteArtifact(artifact: {
   digest: string;
 }): boolean {
   const bucket = SITE_COMPONENT.exec(artifact.component)?.groups?.["bucket"];
-  return (
-    artifact.kind === "archive" &&
-    bucket !== undefined &&
-    artifact.uri === staticArchiveUri(bucket, artifact.digest)
-  );
+  if (bucket === undefined || artifact.kind !== "archive") return false;
+  const { plain, compressed } = staticArchiveUris(bucket, artifact.digest);
+  return artifact.uri === plain || artifact.uri === compressed;
 }
 
 export function staticSiteBucket(component: string): string {
