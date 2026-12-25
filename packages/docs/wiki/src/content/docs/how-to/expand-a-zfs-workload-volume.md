@@ -25,6 +25,10 @@ The [owning chart](https://github.com/shepherdjerred/monorepo/blob/main/packages
 Expand those declarations first, preserving their names, StorageClass, access modes, and pruning protection.
 Keep the Helm claim-template sizes unchanged in that release.
 
+The Storm's server claim template is immutable too, and its Application ignores it.
+The [companion chart](https://github.com/shepherdjerred/monorepo/blob/main/packages/homelab/src/cdk8s/src/resources/argo-applications/games/minecraft-tsmc.ts) declares the existing world claim; increase that declaration.
+It syncs before the server's release waits for players to leave, but a release that is already waiting blocks the next one.
+
 ## 3. Verify expansion before changing templates
 
 Require the PVC and PV to report the new capacity and ZFS to report the new quota.
