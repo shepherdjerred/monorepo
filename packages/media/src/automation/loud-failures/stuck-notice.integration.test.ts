@@ -1,4 +1,5 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
+import { createNotificationActivities } from "#automation/notifications.ts";
 import { automationTestHarness } from "#testing/automation.ts";
 import { readStuckRequests } from "#infrastructure/stuck-requests/read.ts";
 import { noticeStuckRequests } from "./stuck-notice.ts";
@@ -83,6 +84,44 @@ test("a series that never found a download tells the owner once, and why", async
   });
   const stuck = await stuckAmong(ids);
   expect(stuck.size).toBe(12);
+});
+
+test("the owner also gets it by email, though it is about a whole series", async () => {
+  const { root, owner } = await series(2);
+  const db = harness.database();
+  await db.mediaUser.update({
+    where: { id: owner.id },
+    data: { email: "owner@example.com", emailVerifiedAt: now },
+  });
+  await db.notificationPreference.upsert({
+    where: { userId: owner.id },
+    create: { userId: owner.id, emailEnabled: true },
+    update: { emailEnabled: true },
+  });
+  await db.mediaRuntimeState.update({
+    where: { id: "singleton" },
+    data: { mode: "active" },
+  });
+  await notify();
+  const email = await db.notificationDelivery.findFirstOrThrow({
+    where: { event: { mediaId: root.id }, channel: "email" },
+  });
+  const context = harness.context();
+  const send = vi.fn<typeof context.notify>(() =>
+    Promise.resolve({ receipt: "accepted-1" }),
+  );
+  context.notify = send;
+
+  await createNotificationActivities(context).deliverMediaNotification({
+    operationId: crypto.randomUUID(),
+    notificationId: email.id,
+  });
+
+  expect(send).toHaveBeenCalledTimes(1);
+  expect(send.mock.calls[0]?.[0]).toMatchObject({
+    channel: "email",
+    subject: "Media: Sherlock is stuck",
+  });
 });
 
 test("another episode getting stuck is news again", async () => {
