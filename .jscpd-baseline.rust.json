@@ -1,0 +1,216 @@
+{
+  "pairs": {
+    "packages/charts/src/main.rs|packages/ci-cache/src/main.rs": {
+      "clones": 2,
+      "tokens": 264
+    },
+    "packages/charts/src/queries.rs|packages/charts/src/queries.rs": {
+      "clones": 1,
+      "tokens": 77
+    },
+    "packages/charts/src/reporting.rs|packages/ci-cache/src/reporting.rs": {
+      "clones": 2,
+      "tokens": 214
+    },
+    "packages/charts/tests/tracing_test.rs|packages/charts/tests/tracing_test.rs": {
+      "clones": 1,
+      "tokens": 81
+    },
+    "packages/charts/tests/tracing_test.rs|packages/ci-cache/tests/tracing.rs": {
+      "clones": 3,
+      "tokens": 239
+    },
+    "packages/ci-cache/src/gradle.rs|packages/ci-cache/src/sccache.rs": {
+      "clones": 1,
+      "tokens": 71
+    },
+    "packages/ci-cache/src/sccache.rs|packages/ci-cache/src/turbo.rs": {
+      "clones": 1,
+      "tokens": 73
+    },
+    "packages/ci-cache/src/smoke.rs|packages/ci-cache/tests/sccache_subprocess.rs": {
+      "clones": 1,
+      "tokens": 75
+    },
+    "packages/ci-cache/src/store.rs|packages/ci-cache/src/store.rs": {
+      "clones": 2,
+      "tokens": 166
+    },
+    "packages/ci-cache/src/turbo.rs|packages/ci-cache/src/turbo.rs": {
+      "clones": 1,
+      "tokens": 114
+    },
+    "packages/ci-cache/tests/protocols_and_eviction.rs|packages/ci-cache/tests/sccache_subprocess.rs": {
+      "clones": 1,
+      "tokens": 105
+    },
+    "packages/ci-cache/tests/sccache_subprocess.rs|packages/ci-cache/tests/sccache_subprocess.rs": {
+      "clones": 1,
+      "tokens": 142
+    },
+    "packages/glitter-boys-launcher/crates/launcher-core/src/updates.rs|packages/glitter-boys-launcher/crates/launcher-core/src/updates.rs": {
+      "clones": 1,
+      "tokens": 78
+    },
+    "packages/glitter-boys-launcher/crates/launcher-core/src/windows_installer.rs|packages/glitter-boys-launcher/crates/launcher-core/src/windows_installer.rs": {
+      "clones": 2,
+      "tokens": 169
+    },
+    "packages/llm-gateway/src/admin_usage.rs|packages/llm-gateway/src/admin/tests.rs": {
+      "clones": 1,
+      "tokens": 101
+    },
+    "packages/llm-gateway/src/admin/tests.rs|packages/llm-gateway/src/admin/tests.rs": {
+      "clones": 2,
+      "tokens": 244
+    },
+    "packages/llm-gateway/src/connect/tests.rs|packages/llm-gateway/src/connect/tests.rs": {
+      "clones": 6,
+      "tokens": 650
+    },
+    "packages/llm-gateway/src/db/tests.rs|packages/llm-gateway/src/db/tests.rs": {
+      "clones": 1,
+      "tokens": 90
+    },
+    "packages/llm-gateway/src/db/tests.rs|packages/llm-gateway/src/metrics/tests.rs": {
+      "clones": 1,
+      "tokens": 91
+    },
+    "packages/llm-gateway/src/parsers/agy.rs|packages/llm-gateway/src/parsers/agy.rs": {
+      "clones": 1,
+      "tokens": 78
+    },
+    "packages/llm-gateway/src/parsers/agy.rs|packages/llm-gateway/src/parsers/codex.rs": {
+      "clones": 1,
+      "tokens": 71
+    },
+    "packages/llm-gateway/src/parsers/codex.rs|packages/llm-gateway/src/parsers/grok.rs": {
+      "clones": 2,
+      "tokens": 227
+    },
+    "packages/llm-gateway/src/parsers/codex.rs|packages/llm-gateway/src/parsers/muse.rs": {
+      "clones": 3,
+      "tokens": 257
+    },
+    "packages/llm-gateway/src/parsers/grok.rs|packages/llm-gateway/src/parsers/muse.rs": {
+      "clones": 2,
+      "tokens": 243
+    },
+    "packages/llm-gateway/src/parsers/muse.rs|packages/llm-gateway/src/parsers/muse.rs": {
+      "clones": 1,
+      "tokens": 73
+    },
+    "packages/llm-gateway/src/policy/tests.rs|packages/llm-gateway/src/reverse_proxy/tests.rs": {
+      "clones": 1,
+      "tokens": 88
+    },
+    "packages/llm-gateway/src/reverse_proxy/exchange/cut_off_tests.rs|packages/llm-gateway/src/reverse_proxy/routing_tests.rs": {
+      "clones": 1,
+      "tokens": 77
+    },
+    "packages/llm-gateway/src/reverse_proxy/limit_tests.rs|packages/llm-gateway/src/reverse_proxy/routing_tests.rs": {
+      "clones": 1,
+      "tokens": 90
+    },
+    "packages/llm-gateway/src/reverse_proxy/tests.rs|packages/llm-gateway/src/reverse_proxy/tests.rs": {
+      "clones": 4,
+      "tokens": 357
+    },
+    "packages/llm-gateway/tests/e2e_gateway.rs|packages/llm-gateway/tests/e2e_realtime.rs": {
+      "clones": 1,
+      "tokens": 102
+    },
+    "packages/llm-gateway/tests/e2e_gateway.rs|packages/llm-gateway/tests/retired_provider_history.rs": {
+      "clones": 3,
+      "tokens": 332
+    },
+    "packages/scout-for-lol/packages/desktop/crates/scout-client-app/src/supervisor/coach.rs|packages/scout-for-lol/packages/desktop/crates/scout-client-app/src/supervisor/coach.rs": {
+      "clones": 1,
+      "tokens": 83
+    },
+    "packages/scout-for-lol/packages/desktop/crates/scout-client-app/src/supervisor/overlay.rs|packages/scout-for-lol/packages/desktop/crates/scout-desktop-ui/src/chat_model.rs": {
+      "clones": 1,
+      "tokens": 72
+    },
+    "packages/scout-for-lol/packages/desktop/crates/scout-client-app/src/supervisor/tests.rs|packages/scout-for-lol/packages/desktop/crates/scout-client-app/src/supervisor/tests.rs": {
+      "clones": 10,
+      "tokens": 877
+    },
+    "packages/scout-for-lol/packages/desktop/crates/scout-client-app/src/supervisor/tests.rs|packages/scout-for-lol/packages/desktop/crates/scout-client-app/src/voice/tests.rs": {
+      "clones": 1,
+      "tokens": 95
+    },
+    "packages/scout-for-lol/packages/desktop/crates/scout-client-app/src/updater/http.rs|packages/scout-for-lol/packages/desktop/crates/scout-client-app/src/updater/http.rs": {
+      "clones": 1,
+      "tokens": 71
+    },
+    "packages/scout-for-lol/packages/desktop/crates/scout-client-app/src/updater/install.rs|packages/scout-for-lol/packages/desktop/crates/scout-client-app/src/updater/install.rs": {
+      "clones": 1,
+      "tokens": 75
+    },
+    "packages/scout-for-lol/packages/desktop/crates/scout-client-app/src/voice/device.rs|packages/scout-for-lol/packages/desktop/crates/scout-voice/examples/capture.rs": {
+      "clones": 1,
+      "tokens": 86
+    },
+    "packages/scout-for-lol/packages/desktop/crates/scout-client-app/src/voice/tests.rs|packages/scout-for-lol/packages/desktop/crates/scout-client-app/src/voice/tests.rs": {
+      "clones": 2,
+      "tokens": 225
+    },
+    "packages/scout-for-lol/packages/desktop/crates/scout-client-core/src/coach_context.rs|packages/scout-for-lol/packages/desktop/crates/scout-client-core/src/live/snapshot.rs": {
+      "clones": 1,
+      "tokens": 80
+    },
+    "packages/scout-for-lol/packages/desktop/crates/scout-client-core/src/coach_context.rs|packages/scout-for-lol/packages/desktop/crates/scout-overlay/src/card.rs": {
+      "clones": 1,
+      "tokens": 75
+    },
+    "packages/scout-for-lol/packages/desktop/crates/scout-client-core/src/desktop_api.rs|packages/scout-for-lol/packages/desktop/crates/scout-explore-client/tests/fixtures.rs": {
+      "clones": 1,
+      "tokens": 199
+    },
+    "packages/scout-for-lol/packages/desktop/crates/scout-client-core/src/live/detectors.rs|packages/scout-for-lol/packages/desktop/crates/scout-client-core/src/live/detectors.rs": {
+      "clones": 1,
+      "tokens": 160
+    },
+    "packages/scout-for-lol/packages/desktop/crates/scout-client-core/src/telemetry.rs|packages/scout-for-lol/packages/desktop/crates/scout-client-core/src/telemetry.rs": {
+      "clones": 1,
+      "tokens": 74
+    },
+    "packages/scout-for-lol/packages/desktop/crates/scout-client-runtime/src/runtime/backend_outcome.rs|packages/scout-for-lol/packages/desktop/crates/scout-client-runtime/src/runtime/collector/tests.rs": {
+      "clones": 2,
+      "tokens": 158
+    },
+    "packages/scout-for-lol/packages/desktop/crates/scout-client-runtime/src/runtime/champ_select.rs|packages/scout-for-lol/packages/desktop/crates/scout-client-runtime/src/runtime/champ_select.rs": {
+      "clones": 1,
+      "tokens": 97
+    },
+    "packages/scout-for-lol/packages/desktop/crates/scout-client-runtime/src/runtime/collector/tests.rs|packages/scout-for-lol/packages/desktop/crates/scout-client-runtime/src/runtime/collector/tests.rs": {
+      "clones": 2,
+      "tokens": 200
+    },
+    "packages/scout-for-lol/packages/desktop/crates/scout-client-runtime/src/runtime/gameflow.rs|packages/scout-for-lol/packages/desktop/crates/scout-client-runtime/src/runtime/gameflow.rs": {
+      "clones": 1,
+      "tokens": 107
+    },
+    "packages/scout-for-lol/packages/desktop/crates/scout-client-runtime/src/runtime/gameflow.rs|packages/scout-for-lol/packages/desktop/crates/scout-client-runtime/src/runtime/observe.rs": {
+      "clones": 1,
+      "tokens": 85
+    },
+    "packages/scout-for-lol/packages/desktop/crates/scout-desktop-ui/src/overlay.rs|packages/scout-for-lol/packages/desktop/crates/scout-desktop-ui/src/window.rs": {
+      "clones": 1,
+      "tokens": 82
+    },
+    "packages/scout-for-lol/packages/desktop/crates/scout-desktop-ui/tests/render_overlay.rs|packages/scout-for-lol/packages/desktop/crates/scout-desktop-ui/tests/render_pages.rs": {
+      "clones": 1,
+      "tokens": 82
+    },
+    "packages/scout-for-lol/packages/desktop/crates/scout-explore-client/src/client.rs|packages/scout-for-lol/packages/desktop/crates/scout-explore-client/src/client.rs": {
+      "clones": 1,
+      "tokens": 96
+    },
+    "packages/scout-for-lol/packages/desktop/crates/scout-explore-client/src/error.rs|packages/scout-for-lol/packages/desktop/crates/scout-explore-client/src/error.rs": {
+      "clones": 1,
+      "tokens": 112
+    }
+  }
+}

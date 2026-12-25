@@ -107,7 +107,6 @@ scripts/renovate-mirrored-pins.test.ts: loads packages/version-catalog/src/index
 scripts/tools/coverage-ratchet.test.ts: loads scripts/tools/coverage-ratchet.ts, which is 87% covered
 scripts/tools/ensure-prisma-engines.test.ts: loads scripts/tools/ensure-prisma-engines.ts, which is 65% covered
 scripts/tools/hadolint.test.ts: loads scripts/tools/hadolint.ts, which is 42% covered
-scripts/tools/jscpd-check.test.ts: loads scripts/tools/jscpd-check.ts, which is 77% covered
 scripts/tools/knip.test.ts: loads scripts/tools/knip.ts, which is 57% covered
 scripts/verify-coverage.test.ts: loads scripts/verify-coverage.ts, which is 43% covered
 scripts/verify-extended.test.ts: loads scripts/verify.ts, which is 62% covered

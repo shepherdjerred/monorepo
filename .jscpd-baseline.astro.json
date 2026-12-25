@@ -1,0 +1,24 @@
+{
+  "pairs": {
+    "packages/cross-compilers-site/src/pages/index.astro|packages/cross-compilers-site/src/pages/macos.astro": {
+      "clones": 1,
+      "tokens": 80
+    },
+    "packages/cross-compilers-site/src/pages/index.astro|packages/cross-compilers-site/src/pages/windows.astro": {
+      "clones": 2,
+      "tokens": 152
+    },
+    "packages/cross-compilers-site/src/pages/macos.astro|packages/cross-compilers-site/src/pages/windows.astro": {
+      "clones": 4,
+      "tokens": 332
+    },
+    "packages/landing-pages/src/pages/the-storm/about.astro|packages/landing-pages/src/pages/the-storm/index.astro": {
+      "clones": 1,
+      "tokens": 79
+    },
+    "packages/sjer.red/src/components/leetcode/LeetCodeDay.astro|packages/sjer.red/src/pages/leetcode/index.astro": {
+      "clones": 1,
+      "tokens": 122
+    }
+  }
+}

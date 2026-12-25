@@ -679,16 +679,24 @@
         "!**/.venv/**"
       ]
     },
+    // Reads every extension in .jscpd-languages.json. The negations are build
+    // output by extension or place, never a bare dist or build: the-storm's
+    // plugin/dist is hand-written Java. languages.test.ts proves that every
+    // tracked file a scan reads is an input.
     "//#jscpd": {
       "inputs": [
         ".jscpd.json",
-        ".jscpd-baseline.json",
-        "scripts/tools/jscpd-check.ts",
-        "packages/**/*.{ts,tsx}",
-        "scripts/**/*.ts",
+        ".jscpd-languages.json",
+        ".jscpd-baseline*.json",
+        "scripts/tools/jscpd/**",
+        "{packages,scripts,ci,typings}/**/*.{astro,bash,cjs,cs,css,go,java,js,jsx,kt,kts,lua,mjs,php,ps1,psm1,py,pyi,rs,scss,sh,swift,ts,tsx,zsh}",
         "!**/node_modules/**",
-        "!**/generated/**",
-        "!**/dist/**"
+        "!**/generated/**/*.{js,ts,tsx}",
+        "!**/dist/**/*.{cjs,css,js,mjs,ts,tsx}",
+        "!**/target/**",
+        "!**/.build/**",
+        "!**/obj/**",
+        "!packages/the-storm/plugin/**/build/**"
       ]
     },
     // The file-length rule reads every source file outside TypeScript, so each

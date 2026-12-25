@@ -1,0 +1,96 @@
+{
+  "pairs": {
+    "packages/hkctl/Tests/HKCTLCoreTests/BatchRequestTests.swift|packages/hkctl/Tests/HKCTLCoreTests/BatchRequestTests.swift": {
+      "clones": 1,
+      "tokens": 74
+    },
+    "packages/hkctl/Tests/HKCTLCoreTests/EngineTests.swift|packages/hkctl/Tests/HKCTLCoreTests/EngineTests.swift": {
+      "clones": 1,
+      "tokens": 80
+    },
+    "packages/hkctl/Tests/HKCTLCoreTests/RendererTests.swift|packages/hkctl/Tests/HKCTLCoreTests/RendererTests.swift": {
+      "clones": 1,
+      "tokens": 73
+    },
+    "packages/macos-machine-vitals/Sources/MachineVitals/TrendChart.swift|packages/macos-machine-vitals/Sources/MachineVitals/TrendChart.swift": {
+      "clones": 1,
+      "tokens": 79
+    },
+    "packages/tasknotes-macos/Sources/TaskNotesFacetUI/FacetStore+BulkActions.swift|packages/tasknotes-macos/Sources/TaskNotesFacetUI/Presentation/Organization/FacetProjectOrganization.swift": {
+      "clones": 1,
+      "tokens": 83
+    },
+    "packages/tasknotes-macos/Sources/TaskNotesFacetUI/FacetStore+WorkspaceQueries.swift|packages/tasknotes-macos/Sources/TaskNotesFacetUI/FacetStoreQueries.swift": {
+      "clones": 2,
+      "tokens": 359
+    },
+    "packages/tasknotes-macos/Sources/TaskNotesFacetUI/FacetStoreQueries.swift|packages/tasknotes-macos/Sources/TaskNotesFacetUI/FacetWindowModel.swift": {
+      "clones": 1,
+      "tokens": 94
+    },
+    "packages/tasknotes-macos/Sources/TaskNotesFacetUI/Presentation/Capture/FacetCaptureDesktopControls.swift|packages/tasknotes-macos/Sources/TaskNotesFacetUI/Presentation/Capture/FacetCaptureMobileControls.swift": {
+      "clones": 4,
+      "tokens": 510
+    },
+    "packages/tasknotes-macos/Sources/TaskNotesFacetUI/Presentation/FacetMobileWorkspace.swift|packages/tasknotes-macos/Sources/TaskNotesFacetUI/Presentation/FacetNativeWorkspace.swift": {
+      "clones": 1,
+      "tokens": 78
+    },
+    "packages/tasknotes-macos/Sources/TaskNotesFacetUI/Presentation/FacetProjectHeaderBar.swift|packages/tasknotes-macos/Sources/TaskNotesFacetUI/Presentation/Mobile/FacetMobileDisplaySheet.swift": {
+      "clones": 1,
+      "tokens": 80
+    },
+    "packages/tasknotes-macos/Sources/TaskNotesFacetUI/Presentation/FacetSettingsAndOnboardingView.swift|packages/tasknotes-macos/Sources/TaskNotesFacetUI/Presentation/FacetSettingsAndOnboardingView.swift": {
+      "clones": 1,
+      "tokens": 90
+    },
+    "packages/tasknotes-macos/Sources/TaskNotesKit/Client/SQLite/FacetSQLiteStatements.swift|packages/tasknotes-macos/Sources/TaskNotesKit/Client/SQLite/FacetSQLiteVoiceNotes.swift": {
+      "clones": 1,
+      "tokens": 112
+    },
+    "packages/tasknotes-macos/Sources/TaskNotesKit/Host/FacetVoiceNoteUploadQueue.swift|packages/tasks-for-obsidian/ios/FacetWatch/WatchVoiceNotePendingStore.swift": {
+      "clones": 1,
+      "tokens": 87
+    },
+    "packages/tasknotes-macos/Sources/TaskNotesKit/Host/FacetWatchSyncBridge.swift|packages/tasks-for-obsidian/ios/Facet/FacetIOSWatchTransport.swift": {
+      "clones": 2,
+      "tokens": 223
+    },
+    "packages/tasknotes-macos/Sources/TaskNotesKit/Host/FacetWatchSyncBridge.swift|packages/tasks-for-obsidian/ios/FacetWatch/WatchTaskSyncTransport.swift": {
+      "clones": 1,
+      "tokens": 147
+    },
+    "packages/tasknotes-macos/Tests/TaskNotesKitTests/FacetConformanceTests.swift|packages/tasknotes-macos/Tests/TaskNotesKitTests/FacetConformanceTests.swift": {
+      "clones": 1,
+      "tokens": 76
+    },
+    "packages/tasknotes-macos/Tests/TaskNotesKitTests/FacetConformanceVectors.swift|packages/tasknotes-macos/Tests/TaskNotesKitTests/FacetConformanceVectors.swift": {
+      "clones": 1,
+      "tokens": 80
+    },
+    "packages/tasknotes-macos/Tests/TaskNotesKitTests/FacetSQLiteAndSyncTests.swift|packages/tasknotes-macos/Tests/TaskNotesKitTests/FacetVoiceNotesTests.swift": {
+      "clones": 1,
+      "tokens": 190
+    },
+    "packages/tasknotes-macos/Tests/TaskNotesKitTests/FacetSQLiteAndSyncTests.swift|packages/tasknotes-macos/Tests/TaskNotesKitTests/FacetVoiceNoteUploadAndAPITests.swift": {
+      "clones": 1,
+      "tokens": 190
+    },
+    "packages/tasknotes-macos/Tests/TaskNotesKitTests/FacetSyncCoalescingAndParkingTests.swift|packages/tasknotes-macos/Tests/TaskNotesKitTests/FacetWave2ReliabilityReviewTests.swift": {
+      "clones": 2,
+      "tokens": 217
+    },
+    "packages/tasknotes-macos/Tests/TaskNotesKitTests/FacetVoiceNotesTests.swift|packages/tasknotes-macos/Tests/TaskNotesKitTests/FacetVoiceNoteUploadAndAPITests.swift": {
+      "clones": 1,
+      "tokens": 230
+    },
+    "packages/tasks-for-obsidian/ios/Facet/FacetIOSWatchTransport.swift|packages/tasks-for-obsidian/ios/FacetWatch/WatchTaskSyncTransport.swift": {
+      "clones": 2,
+      "tokens": 216
+    },
+    "scripts/onepassword/enroll-service-account.swift|scripts/onepassword/enroll-workstation-secret.swift": {
+      "clones": 3,
+      "tokens": 334
+    }
+  }
+}

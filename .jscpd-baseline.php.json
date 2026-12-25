@@ -1,0 +1,44 @@
+{
+  "pairs": {
+    "packages/storm-forum/addon/Storm/Forum/Cli/Command/History.php|packages/storm-forum/addon/Storm/Forum/Cli/Command/History.php": {
+      "clones": 3,
+      "tokens": 213
+    },
+    "packages/storm-forum/stubs/xenforo/app.php|packages/storm-forum/stubs/xenforo/app.php": {
+      "clones": 1,
+      "tokens": 95
+    },
+    "packages/storm-forum/stubs/xenforo/app.php|packages/storm-forum/stubs/xenforo/xf.php": {
+      "clones": 1,
+      "tokens": 125
+    },
+    "packages/storm-forum/stubs/xenforo/behaviour.php|packages/storm-forum/stubs/xenforo/mvc.php": {
+      "clones": 2,
+      "tokens": 314
+    },
+    "packages/storm-forum/stubs/xenforo/controllers.php|packages/storm-forum/stubs/xenforo/controllers.php": {
+      "clones": 1,
+      "tokens": 80
+    },
+    "packages/storm-forum/stubs/xenforo/mvc.php|packages/storm-forum/stubs/xenforo/mvc.php": {
+      "clones": 1,
+      "tokens": 110
+    },
+    "packages/storm-forum/test/accounts.php|packages/storm-forum/test/history.php": {
+      "clones": 1,
+      "tokens": 76
+    },
+    "packages/storm-forum/test/accounts.php|packages/storm-forum/test/integration.php": {
+      "clones": 1,
+      "tokens": 76
+    },
+    "packages/storm-forum/test/history.php|packages/storm-forum/test/integration.php": {
+      "clones": 1,
+      "tokens": 97
+    },
+    "packages/storm-forum/test/missing-records.php|packages/storm-forum/test/unreadable-files.php": {
+      "clones": 1,
+      "tokens": 110
+    }
+  }
+}

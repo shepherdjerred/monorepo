@@ -43,7 +43,7 @@
     "check-rust-lints": "bun scripts/checks/rust/check-rust-lints.ts",
     "golangci-fmt": "bun scripts/tools/golangci-fmt.ts",
     "gitleaks": "bun --no-install scripts/ci/gitleaks.ts",
-    "jscpd": "bun scripts/tools/jscpd-check.ts",
+    "jscpd": "bun scripts/tools/jscpd/index.ts",
     "quality-ratchet": "bun scripts/tools/quality-ratchet.ts",
     "cap-ratchet": "bun scripts/tools/cap-ratchet.ts",
     "check-extended-verification": "bun scripts/checks/extended-verification/index.ts",

@@ -135,8 +135,8 @@ pre-commit:
                   run: bun scripts/checks/ci/check-version-catalog-compat.ts
 
                 - name: jscpd
-                  glob: "{packages/**/*.{ts,tsx},scripts/**/*.ts,.jscpd.json,.jscpd-baseline.json}"
-                  run: bun scripts/tools/jscpd-check.ts
+                  glob: "{{packages,scripts,ci,typings}/**/*.{astro,bash,cjs,cs,css,go,java,js,jsx,kt,kts,lua,mjs,php,ps1,psm1,py,pyi,rs,scss,sh,swift,ts,tsx,zsh},.jscpd*.json}"
+                  run: bun scripts/tools/jscpd/index.ts
 
                 - name: check-agent-guidance
                   glob: "**/*"

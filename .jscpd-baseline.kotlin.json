@@ -1,0 +1,12 @@
+{
+  "pairs": {
+    "packages/the-storm/plugin/modules/mechanics/build.gradle.kts|packages/the-storm/plugin/modules/npcs/build.gradle.kts": {
+      "clones": 1,
+      "tokens": 86
+    },
+    "packages/the-storm/plugin/modules/mechanics/build.gradle.kts|packages/the-storm/plugin/modules/shops/build.gradle.kts": {
+      "clones": 1,
+      "tokens": 86
+    }
+  }
+}
