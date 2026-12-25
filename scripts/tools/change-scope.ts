@@ -21,7 +21,7 @@ import {
 export type Environment = Readonly<Record<string, string | undefined>>;
 
 /** `CI_CHANGED_BASE` when set, else `origin/main`. */
-export function changeBaseRef(env: Environment): string {
+function changeBaseRef(env: Environment): string {
   const requested = env["CI_CHANGED_BASE"]?.trim();
   return requested !== undefined && requested !== ""
     ? requested
@@ -59,9 +59,9 @@ export async function resolveChangeBase(
 }
 
 /**
- * Files that differ between the working tree and `base`: committed, staged
- * and unstaged changes alike. Renames are split, so the old path counts as
- * changed along with the new one.
+ * Files that differ between the working tree and `base`: committed, staged,
+ * unstaged and new untracked files alike. Renames are split, so the old path
+ * counts as changed along with the new one.
  */
 export async function changedFiles(
   repoRoot: string,
@@ -75,7 +75,15 @@ export async function changedFiles(
     base,
     "--",
   ]);
-  return new Set(output.split("\0").filter((file) => file !== ""));
+  const untracked = await gitOutput(repoRoot, [
+    "ls-files",
+    "--others",
+    "--exclude-standard",
+    "-z",
+  ]);
+  return new Set(
+    `${output}${untracked}`.split("\0").filter((file) => file !== ""),
+  );
 }
 
 /**
@@ -100,7 +108,7 @@ export async function textAt(
 }
 
 /** The baseline committed at `base`, or undefined when `base` predates it. */
-export async function baselineAt(
+async function baselineAt(
   repoRoot: string,
   base: string,
   baselineFile: string,
@@ -109,7 +117,7 @@ export async function baselineAt(
   return text === undefined ? undefined : parseBaseline(JSON.parse(text));
 }
 
-export type ChangeScopeOptions = {
+type ChangeScopeOptions = {
   /** Ratchet name, for error messages. */
   name: string;
   repoRoot: string;

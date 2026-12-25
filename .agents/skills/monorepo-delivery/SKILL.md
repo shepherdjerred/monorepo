@@ -17,9 +17,11 @@ register submitted stacks with GitHub's native stack feature itself).
 1. Inspect the current branch, worktree, and complete base diff. Preserve
    unrelated edits.
 2. Run focused package tasks with Turbo while iterating, then for the whole
-   diff: `bunx turbo run build typecheck test lint --filter='...[origin/main...HEAD]'`
-   plus the root ratchets it skips (duplication, quality, unused code; about
-   25 s): `bunx turbo run jscpd quality-ratchet knip --filter=//`.
+   diff: `bunx turbo run build typecheck test lint --filter='...[origin/main...HEAD]'`.
+   Skip the one-by-one root ratchets: `toolkit git-spice ... submit` runs
+   `bun run gates` (cheap gates and changed packages' lint, merged with
+   `origin/main`) and pushes nothing if it fails. It has no bypass, and omits
+   `knip`: `bunx turbo run knip --filter=//` after changing exports or deps.
 3. Extended tier (never on PRs): commit, run
    `bun run verify:extended -- --filter='...[origin/main...HEAD]'`, amend its
    `Extended-Verified:` line in (`--amend --no-edit --trailer`) or add

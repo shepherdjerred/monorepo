@@ -202,3 +202,30 @@ export function isForgeCommand(args: readonly string[]): boolean {
       isRepoInitCommand(args))
   );
 }
+
+const SEP_VAL_FLAGS = new Set(
+  "-C --dir --branch --title --body --body-file -l --label -r --reviewer -a --assign".split(
+    " ",
+  ),
+);
+/** How many tokens the flag at `i` takes: 2 when its value is separate. */
+export function stepArgPair(head: readonly string[], i: number): number {
+  const a = head[i] ?? "";
+  const n = head[i + 1] ?? "";
+  const sep = head[i + 1] !== undefined && SEP_VAL_FLAGS.has(a);
+  const nav = a === "--nav-comment" && /^(?:true|false|multiple)$/.test(n);
+  const web =
+    (a === "-w" || a === "--web") && /^(?:true|false|created)$/.test(n);
+  return sep || nav || web ? 2 : 1;
+}
+
+export function splitKeyVal(slice: readonly string[]) {
+  const first = slice[0] ?? "";
+  if (slice.length === 2) {
+    return { key: first, val: slice[1] };
+  }
+  const eq = first.startsWith("--") ? first.indexOf("=") : -1;
+  return eq === -1
+    ? { key: first, val: undefined }
+    : { key: first.slice(0, eq), val: first.slice(eq + 1) };
+}

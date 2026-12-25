@@ -1376,6 +1376,12 @@ Secrets and terminal control sequences are removed before truncation.
 `ready: false`. SIGINT and SIGTERM cancel the foreground wait with exits 130
 and 143. The command does not merge or mutate the PR.
 
+### Gates before a push
+
+In a repository whose `package.json` has a `gates` script, `git-spice` submit
+commands run `bun run gates -- --ref <branch>` on each branch tip in scope
+before anything is pushed, and push nothing when it fails. Dry runs skip it.
+
 ### Submit to Hub Merge
 
 Only submit PRs you are authorized to merge. A submission pins the open PR

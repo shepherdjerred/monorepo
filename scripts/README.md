@@ -12,6 +12,15 @@ changes without inheriting unrelated release catalog and pin-state changes.
 The root scripts' own tests, lint and typecheck retain their complete inputs
 and dependency graph.
 
+## Gates before push
+
+`bun run gates` runs the cheap repository gates that would otherwise first fail
+inside a Merge Train, plus lint for the changed packages. It judges the working
+tree (or `-- --ref <ref>`) merged with `origin/main`, in a checkout it keeps
+under `~/.cache/monorepo-gates/`, one per source worktree. A checkout whose
+worktree is gone is removed on the next run. A gate that also fails on
+`origin/main` does not block. `lib/gates/gates.ts` lists the gates.
+
 The local pre-commit guidance check inspects staged guidance files and adapters.
 It skips commits that stage no guidance changes, and compares `~/AGENTS.md` only
 when `packages/dotfiles/AGENTS.md` itself is staged. Run

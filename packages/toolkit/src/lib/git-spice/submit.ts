@@ -22,7 +22,8 @@ import {
   registerSubmittedPrLinksForSubmit,
   type GitSpiceAgentsClient,
 } from "./agents-link.ts";
-import { parseGitSpiceArgs } from "./spice-args.ts";
+import { runPushGates, type GatesRunner } from "./push-gates.ts";
+import { parseGitSpiceArgs, splitKeyVal, stepArgPair } from "./spice-args.ts";
 import { readSpiceBranches, type SpiceBranchMetadata } from "./spice-state.ts";
 
 const POLL_TIMEOUT_MS = 15_000;
@@ -36,12 +37,8 @@ export type GitSpiceSubmitOptions = GitSpiceMergeOptions & {
   readonly now?: (() => number) | undefined;
   readonly readyPollTimeoutMs?: number | undefined;
   readonly agentsClient?: GitSpiceAgentsClient | null | undefined;
+  readonly runGates?: GatesRunner | undefined;
 };
-const SEP_VAL_FLAGS = new Set(
-  "-C --dir --branch --title --body --body-file -l --label -r --reviewer -a --assign".split(
-    " ",
-  ),
-);
 const P2_PASSTHROUGH = new Set(
   "--prompt --no-prompt -v --verbose --nav-comment -w --web --no-web --no-verify".split(
     " ",
@@ -72,15 +69,6 @@ export function isSubmitSubcommand(args: readonly string[]): boolean {
 }
 export function isBranchSubmitSubcommand(args: readonly string[]): boolean {
   return scopeFromWords(parseGitSpiceArgs(args).words) === "branch";
-}
-function stepArgPair(head: readonly string[], i: number): number {
-  const a = head[i] ?? "";
-  const n = head[i + 1] ?? "";
-  const sep = head[i + 1] !== undefined && SEP_VAL_FLAGS.has(a);
-  const nav = a === "--nav-comment" && /^(?:true|false|multiple)$/.test(n);
-  const web =
-    (a === "-w" || a === "--web") && /^(?:true|false|created)$/.test(n);
-  return sep || nav || web ? 2 : 1;
 }
 function shortClusterHas(arg: string, ch: string): boolean {
   return /^-[ncuwvh]+$/.test(arg) && arg.includes(ch);
@@ -146,16 +134,6 @@ function applyToken(st: FlagAcc, key: string, val: string | undefined) {
       applyToggle(st, key, val);
   }
   return "keep" as const;
-}
-function splitKeyVal(slice: readonly string[]) {
-  const first = slice[0] ?? "";
-  if (slice.length === 2) {
-    return { key: first, val: slice[1] };
-  }
-  const eq = first.startsWith("--") ? first.indexOf("=") : -1;
-  return eq === -1
-    ? { key: first, val: undefined }
-    : { key: first.slice(0, eq), val: first.slice(eq + 1) };
 }
 function keepForPhaseTwo(key: string, isWord: boolean): boolean {
   return (
@@ -385,6 +363,12 @@ async function executeLivePhases(
 ) {
   const exec = (x: readonly string[]) =>
     rt.io.spawn(x, { cwd: rt.io.baseCwd, env: rt.io.env });
+  const { io, parsed, targets, options } = rt;
+  const run = options.runGates;
+  const gated = await runPushGates(io, parsed.repoCwd, targets, run);
+  if (gated !== 0) {
+    return gated;
+  }
   if (a === null || stale.length === 0) {
     const code = await exec(rt.parsed.fullArgs);
     return code === 0 ? null : failSubmit(rt, code);

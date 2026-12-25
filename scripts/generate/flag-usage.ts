@@ -59,7 +59,7 @@ import scopesJson from "./flag-usage-scopes.json" with { type: "json" };
 
 export const REPOSITORY_ROOT = path.resolve(import.meta.dir, "..", "..");
 export const OUTPUT_PATH = "packages/flags/src/flag-usage.generated.json";
-export const SCOPES_PATH = "scripts/generate/flag-usage-scopes.json";
+const SCOPES_PATH = "scripts/generate/flag-usage-scopes.json";
 export const REGENERATE_COMMAND = "bun run generate-flag-usage";
 
 export const FlagUsageEntrySchema = z.strictObject({
@@ -81,14 +81,14 @@ export const FlagUsageScopesSchema = z.record(
   z.string().min(1),
   z.array(z.string().regex(/^packages\/[^/]+(?:\/[^/]+)*$/u)).min(1),
 );
-export type FlagUsageScopes = z.infer<typeof FlagUsageScopesSchema>;
+type FlagUsageScopes = z.infer<typeof FlagUsageScopesSchema>;
 
-export type ManagedFlagRef = {
+type ManagedFlagRef = {
   readonly key: string;
   readonly namespace: string;
 };
 
-export type ScannedFile = {
+type ScannedFile = {
   /** Repository-relative, forward-slash path. */
   readonly file: string;
   /** Name of the nearest enclosing `package.json`. */
