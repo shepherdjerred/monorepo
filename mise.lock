@@ -328,9 +328,9 @@ url_api = "https://api.github.com/repos/twpayne/chezmoi/releases/assets/73305525
 provenance = "cosign"
 
 [[tools.dotnet]]
-version = "10.0.405"
+version = "11.0.101"
 backend = "core:dotnet"
-specifiers = ["10.0.405"]
+specifiers = ["11.0.101"]
 
 [[tools.fish]]
 version = "4.9.3"

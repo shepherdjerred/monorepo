@@ -38,7 +38,7 @@ function regexOutput(
   return JSON.stringify({
     protocolVersion: 1,
     engine: "dotnet-ignorecase",
-    runtimeVersion: "10.0.15",
+    runtimeVersion: "11.0.1",
     culture: "en-US",
     observations: [
       { pattern: "(?<=Movie[ .])2160p", value: "Movie.2160P.WEB" },

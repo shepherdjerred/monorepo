@@ -20,7 +20,7 @@ public sealed record ConfiguredColor(byte Red, byte Green, byte Blue, byte Alpha
         else if (FacetDesignTokens.FindSwatch(text) is { } swatch)
             return FromRgb(swatch.Color);
         if (
-            !text.StartsWith('#')
+            !text.StartsWith('#', StringComparison.Ordinal)
             || text.Length is not (4 or 5 or 7 or 9)
             || !text.AsSpan(1).ToArray().All(Uri.IsHexDigit)
         )

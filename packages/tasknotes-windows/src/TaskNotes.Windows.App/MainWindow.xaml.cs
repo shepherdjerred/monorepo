@@ -697,7 +697,7 @@ namespace TaskNotes.Windows.App
                 if (await ShowInputDialogAsync("Schedule task", input, "Apply"))
                     _ = await RunUiOperationAsync(() =>
                         Store.ScheduleTasksAsync(
-                            [task.Id],
+                            (string[])[task.Id],
                             input.Date?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
                         )
                     );

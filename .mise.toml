@@ -31,7 +31,7 @@ sccache = "0.21.0"
 "github:rorkai/App-Store-Connect-CLI" = { version = "7.18.3", rename_exe = "asc" }
 "cargo:cargo-packager" = "0.11.8"
 # renovate: datasource=dotnet-version depName=dotnet-sdk
-dotnet = "10.0.405"
+dotnet = "11.0.101"
 # renovate: datasource=github-releases depName=corretto/corretto-25 versioning=loose
 java = "corretto-25.0.5.1.2"
 # The Storm plugin build (packages/the-storm/plugin). No Gradle wrapper: this pin

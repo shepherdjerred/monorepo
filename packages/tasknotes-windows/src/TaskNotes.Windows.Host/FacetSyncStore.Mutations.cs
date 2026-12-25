@@ -2399,7 +2399,7 @@ public sealed partial class FacetSyncStore
     )
     {
         payload = null;
-        if (string.IsNullOrWhiteSpace(raw) || !raw.TrimStart().StartsWith('{'))
+        if (string.IsNullOrWhiteSpace(raw) || raw.TrimStart() is not ['{', ..])
             return false;
         try
         {

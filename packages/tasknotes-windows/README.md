@@ -92,7 +92,7 @@ store. Its thumbprint is written only to ignored
 `packages/tasknotes-windows/Directory.Build.local.props`.
 
 The pinned versions come from the official
-[.NET 10 downloads](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) and
+[.NET 11 downloads](https://dotnet.microsoft.com/en-us/download/dotnet/11.0) and
 [Windows App SDK releases](https://learn.microsoft.com/en-us/windows/apps/windows-app-sdk/downloads)
 documentation.
 
