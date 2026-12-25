@@ -224,7 +224,7 @@ export type PlaybackActivities = {
   reconcileMediaPlayback: () => Promise<{
     observed: number;
     completed: number;
-    /** One reason per rejected session; never an account, title or session id. */
+    /** One reason per session that holds expiry; never an account, title or session id. */
     rejections: string[];
   }>;
   reconcileMediaRequestInterests: () => Promise<{

@@ -91,13 +91,9 @@ export class PrismaPlaybackCollector {
             userId: userIds.get(session.serverAccountId) ?? null,
             now,
           });
-          if (result === null) {
-            // Its open session is absent from observed, so it closes below.
-            rejections.push("viewer_or_player_changed");
-            continue;
-          }
           observed.add(result.id);
           if (result.completed) completed++;
+          if (result.changed) rejections.push("viewer_or_player_changed");
         }
         const unobserved = active.filter((row) => !observed.has(row.id));
         await closeUnobserved(tx, this.serverMachineId, unobserved);
@@ -244,10 +240,9 @@ async function updateExistingSession(
       watchedAt: now,
     });
   }
-  return { id: previous.id, completed };
+  return { id: previous.id, completed, changed: false };
 }
 
-/** Null means the sample was rejected and nobody may be credited for it. */
 async function observeSession(
   tx: Prisma.TransactionClient,
   session: PlexPlaybackSession,
@@ -264,14 +259,15 @@ async function observeSession(
     where: { source_sourceInstanceId_sourceSessionId: identity },
     include: { session: true },
   });
+  let use: ReturnType<typeof playbackIdentityUse> = "new";
   if (prior !== null) {
     const previous = prior.session;
     // Late/retried samples cannot change or replace a newer observation.
     if (previous.lastSeenAt >= now)
-      return { id: previous.id, completed: false };
-    const use = playbackIdentityUse(previous, session);
-    if (use === "rejected") return null;
-    if (use === "ended") return { id: previous.id, completed: false };
+      return { id: previous.id, completed: false, changed: false };
+    use = playbackIdentityUse(previous, session);
+    if (use === "ended")
+      return { id: previous.id, completed: false, changed: false };
     if (use === "same")
       return updateExistingSession(tx, previous, session, context);
   }
@@ -287,7 +283,8 @@ async function observeSession(
     },
   });
   // A reused id moves to the new session. The earlier session keeps its own
-  // account, title and progress, and can no longer be updated.
+  // account, title and progress, can no longer be updated, and closes in this
+  // run because it is no longer observed.
   await tx.playbackSessionIdentity.upsert({
     where: { source_sourceInstanceId_sourceSessionId: identity },
     create: { ...identity, sessionId: row.id },
@@ -301,7 +298,7 @@ async function observeSession(
       watchedAt: now,
     });
   }
-  return { id: row.id, completed };
+  return { id: row.id, completed, changed: use === "changed" };
 }
 
 function snapshot(session: PlexPlaybackSession) {

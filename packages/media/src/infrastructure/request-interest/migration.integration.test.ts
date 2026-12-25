@@ -2,6 +2,12 @@ import { expect, test } from "vitest";
 import { readdir } from "node:fs/promises";
 import { startMediaTestPostgres } from "#testing/postgres.ts";
 import { createDatabase } from "#infrastructure/database.ts";
+import { PrismaPlaybackCollector } from "#infrastructure/playback/collector.ts";
+import {
+  PLAYBACK_INTERRUPTION_HOLD_MS,
+  playbackCollectionGap,
+  playbackHoldUntil,
+} from "#domain/household/playback.ts";
 
 test("household migration keeps existing library without manufacturing permanent requester interests", async () => {
   const cluster = await startMediaTestPostgres({
@@ -112,40 +118,91 @@ test("household migration keeps existing library without manufacturing permanent
   }
 }, 60_000);
 
-test("every existing playback collector starts with the full lost-interest hold", async () => {
+/** Applies every migration before the hold, then the hold itself on demand. */
+async function beforePlaybackHold() {
   const cluster = await startMediaTestPostgres({
     migrationCeiling: "20261017002300_plex_association_binding",
   });
   const current = createDatabase(cluster.url);
   const added = "20261225000100_playback_rejections";
-  try {
-    const migrations = await readdir(
-      `${import.meta.dir}/../../../prisma/migrations`,
-    );
-    for (const name of migrations
-      .filter(
-        (candidate) =>
-          /^\d{14}_/u.test(candidate) &&
-          candidate > "20261017002300_plex_association_binding" &&
-          candidate < added,
-      )
-      .sort())
-      cluster.applyMigration(name);
-    await current.$executeRaw`
-      INSERT INTO "PlaybackCollector" ("serverMachineId", "collectionStartedAt", "observedAt")
-      VALUES ('server', '2026-12-01', '2026-12-25')
-    `;
-    const before = Date.now();
-    cluster.applyMigration(added);
-    const collector = await current.playbackCollector.findUniqueOrThrow({
-      where: { serverMachineId: "server" },
-    });
-    expect(collector).toMatchObject({ rejectedAt: null, rejectedSessions: 0 });
-    const resumedAt = collector.resumedAt?.getTime() ?? 0;
-    expect(resumedAt).toBeGreaterThanOrEqual(before - 1000);
-    expect(resumedAt).toBeLessThanOrEqual(Date.now() + 1000);
-  } finally {
-    await current.$disconnect();
-    await cluster.close();
-  }
-}, 60_000);
+  const migrations = await readdir(
+    `${import.meta.dir}/../../../prisma/migrations`,
+  );
+  for (const name of migrations
+    .filter(
+      (candidate) =>
+        /^\d{14}_/u.test(candidate) &&
+        candidate > "20261017002300_plex_association_binding" &&
+        candidate < added,
+    )
+    .sort())
+    cluster.applyMigration(name);
+  return {
+    current,
+    migrate: () => {
+      cluster.applyMigration(added);
+    },
+    close: async () => {
+      await current.$disconnect();
+      await cluster.close();
+    },
+  };
+}
+
+test.each([
+  { playback: "recovered hours earlier", minutesSinceLastRun: 1 },
+  { playback: "is still failing", minutesSinceLastRun: 90 },
+])(
+  "the migration holds lost-interest removals for seven days when playback $playback",
+  async ({ playback, minutesSinceLastRun }) => {
+    const f = await beforePlaybackHold();
+    const serverMachineId = "server";
+    const where = { serverMachineId };
+    try {
+      // Without the new columns nothing records that an outage ever happened.
+      const observedAt = new Date(Date.now() - minutesSinceLastRun * 60_000);
+      await f.current.$executeRaw`
+        INSERT INTO "PlaybackCollector" ("serverMachineId", "collectionStartedAt", "observedAt")
+        VALUES (${serverMachineId}, '2026-12-01', ${observedAt})
+      `;
+      const before = Date.now();
+      f.migrate();
+      const migrated = await f.current.playbackCollector.findUniqueOrThrow({
+        where,
+      });
+      expect(migrated).toMatchObject({ rejectedAt: null, rejectedSessions: 0 });
+      const { resumedAt } = migrated;
+      if (resumedAt === null) throw new Error("The migration set no hold");
+      expect(resumedAt.getTime()).toBeGreaterThanOrEqual(before - 1000);
+      expect(resumedAt.getTime()).toBeLessThanOrEqual(Date.now() + 1000);
+
+      const firstRun = new Date(resumedAt.getTime() + 60_000);
+      let now = firstRun;
+      const collector = new PrismaPlaybackCollector(
+        f.current,
+        { sessions: () => Promise.resolve([]) },
+        serverMachineId,
+        () => now,
+      );
+      await collector.reconcile();
+      now = new Date(firstRun.getTime() + 60_000);
+      await collector.reconcile();
+      const after = await f.current.playbackCollector.findUniqueOrThrow({
+        where,
+      });
+      // Good runs never shorten the hold; a real gap moves it to the first one.
+      const holdStart = playback === "is still failing" ? firstRun : resumedAt;
+      expect(after).toMatchObject({ observedAt: now, resumedAt: holdStart });
+      const end = new Date(holdStart.getTime() + PLAYBACK_INTERRUPTION_HOLD_MS);
+      expect(playbackHoldUntil(after, now)).toEqual(end);
+      const running = { ...after, observedAt: end };
+      expect(playbackCollectionGap(running, end)).toBe("resumed");
+      expect(
+        playbackCollectionGap(running, new Date(end.getTime() + 1)),
+      ).toBeNull();
+    } finally {
+      await f.close();
+    }
+  },
+  60_000,
+);

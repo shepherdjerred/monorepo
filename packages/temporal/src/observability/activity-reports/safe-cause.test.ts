@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { ApplicationFailure } from "@temporalio/activity";
+import { z } from "zod";
 import { describeSafeCause, sanitizeSafeStack } from "./safe-cause.ts";
 
 function thrownBy(error: Error): Error {
@@ -78,4 +79,42 @@ test("the reporting boundary keeps only well-formed frames", () => {
     "(packages/media/src/catalog.ts:11:5)",
   ]);
   expect(sanitizeSafeStack("private")).toEqual([]);
+});
+
+test("names the fields a schema check rejected without values or record keys", () => {
+  const Operation = z.object({
+    payload: z.object({
+      items: z.array(z.object({ generation: z.int() })),
+      byMedia: z.record(z.string(), z.object({ size: z.int() })),
+      byShortKey: z.record(z.string().max(3), z.int()),
+      tagScores: z.record(z.string(), z.number()),
+    }),
+    kind: z.literal("scan"),
+  });
+  const result = Operation.safeParse({
+    payload: {
+      items: [{ generation: "private" }, { generation: "private" }],
+      byMedia: {
+        "Private Title (2020)": { size: "private" },
+        "0b7e-private-id": { size: "private" },
+      },
+      byShortKey: { privatekey: 1 },
+      tagScores: { privatetag: "private" },
+    },
+    kind: "private",
+  });
+  const cause = describeSafeCause(
+    new Error("private", { cause: result.error }),
+  );
+  expect(cause.schemaPaths).toEqual([
+    "payload.items.[].generation",
+    "payload.byMedia.*.size",
+    "payload.byShortKey.*",
+    "payload.tagScores.*",
+    "kind",
+  ]);
+  expect(JSON.stringify(cause)).not.toMatch(/private/iu);
+  expect(describeSafeCause(new Error("private"))).not.toHaveProperty(
+    "schemaPaths",
+  );
 });
