@@ -2,13 +2,15 @@
 
 /**
  * Every tool pinned in `.mise.toml` was at least 30 days old when it was
- * adopted, or carries a recorded exception (root README, "Software updates").
+ * adopted, or is recorded as a targeted update.
  *
  *   bun run check-tool-pin-age           # offline check
  *   bun run check-tool-pin-age --update  # look up and record changed pins
+ *   bun run check-tool-pin-age --update --targeted jq  # jq may be any age
  */
 
 import path from "node:path";
+import { parseArgs } from "node:util";
 
 import { run } from "../../lib/run.ts";
 import { resolveChangeBase, textAt } from "../../tools/change-scope.ts";
@@ -21,6 +23,16 @@ import {
   startingListGrowth,
 } from "./judge.ts";
 import { releaseFrom, updateRecords, type Release } from "./update.ts";
+
+const { values: options } = parseArgs({
+  options: {
+    update: { type: "boolean", default: false },
+    targeted: { type: "string", multiple: true, default: [] },
+  },
+});
+if (options.targeted.length > 0 && !options.update) {
+  throw new Error("--targeted records a pin, so it needs --update");
+}
 
 const root = path.resolve(import.meta.dir, "../../..");
 const recordsFile = Bun.file(path.join(root, RECORDS_FILE));
@@ -42,11 +54,11 @@ const pins = parsePins(
 );
 const recorded = parseRecords(await recordsFile.text());
 
-if (process.argv.includes("--update")) {
+if (options.update) {
   const { records, unknown } = await updateRecords(
     pins,
     recorded,
-    new Date(),
+    { now: new Date(), targeted: new Set(options.targeted) },
     lookup,
   );
   await recordsFile.write(`${JSON.stringify({ tools: records }, null, 2)}\n`);
