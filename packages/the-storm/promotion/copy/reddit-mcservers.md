@@ -4,7 +4,7 @@ The Storm is a survival server for Java and Bedrock. We're rebuilding the commun
 
 **Find a place to settle**
 
-Choose **Pick a Biome** when you first join to open the Travel Compass, or choose **Explore Spawn** to get your bearings on foot. Once you've claimed land, `/claim show` marks the borders so you can see where to plan the next build.
+Choose **Pick a Biome** when you first join to open the Travel Compass, or choose **Explore Spawn** to get your bearings on foot. Claim the land you like so your builds stay yours.
 
 **What to do between builds**
 
