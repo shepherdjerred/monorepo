@@ -31,7 +31,10 @@ export const MANAGED_NAMESPACES = [
 
 export type ManagedNamespaceKey = (typeof MANAGED_NAMESPACES)[number];
 
-export const DELIVERY_BOOLEAN_FLAG_KEYS = ["delivery-writes-enabled"] as const;
+export const DELIVERY_BOOLEAN_FLAG_KEYS = [
+  "delivery-writes-enabled",
+  "delivery-self-heal-enabled",
+] as const;
 
 export type DeliveryBooleanFlagKey =
   (typeof DELIVERY_BOOLEAN_FLAG_KEYS)[number];
