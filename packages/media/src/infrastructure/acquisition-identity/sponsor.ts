@@ -3,6 +3,7 @@ import { Prisma } from "#generated/prisma/client.ts";
 import { MediaError, requireOwner } from "#application/errors.ts";
 import {
   lockRequester,
+  RECORDED_ACCESS_MAX_AGE_MS,
   requireRequesterAccess,
   type LockedRequester,
 } from "#infrastructure/requester-authorization.ts";
@@ -232,6 +233,9 @@ export async function assertSponsorAuthority(
     const settings = {
       kind: media.kind,
       serverMachineId: input.authority.serverMachineId,
+      ...(input.recordedAttemptId === undefined
+        ? {}
+        : { maximumAgeMs: RECORDED_ACCESS_MAX_AGE_MS }),
       ...(ids.plexSectionId === undefined
         ? {}
         : { sectionId: ids.plexSectionId }),
