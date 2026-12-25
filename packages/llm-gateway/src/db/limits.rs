@@ -205,7 +205,10 @@ impl MemoryState {
 #[async_trait]
 impl LimitStore for MemoryStore {
     async fn list_shared_budgets(&self) -> Result<Vec<SharedBudget>, GatewayError> {
-        Ok(self.state.read().await.shared_budgets.clone())
+        let mut budgets = self.state.read().await.shared_budgets.clone();
+        // As PostgreSQL orders them: the first one exceeded names the reason for a refusal.
+        budgets.sort_by_key(|b| (b.provider.map(Provider::as_str), b.period.as_str()));
+        Ok(budgets)
     }
 
     async fn upsert_shared_budget(

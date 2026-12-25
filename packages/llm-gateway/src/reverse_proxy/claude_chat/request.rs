@@ -39,8 +39,7 @@ pub(in crate::reverse_proxy) fn translate_request(
     let include_usage = stream_options(&mut from)?;
     let cache_control = from.take("cache_control").or_else(|| {
         // A conversation that has started to grow repays the cost of writing its prefix.
-        let marked = |value: &Value| value.to_string().contains("\"cache_control\"");
-        (messages.has_history && !body.values().any(marked)).then(|| json!({"type": "ephemeral"}))
+        (messages.has_history && !has_cache_mark(&body)).then(|| json!({"type": "ephemeral"}))
     });
     if let Some(cache_control) = cache_control {
         body.insert("cache_control".into(), cache_control);
@@ -50,6 +49,22 @@ pub(in crate::reverse_proxy) fn translate_request(
         body: Value::Object(body),
         include_usage,
     })
+}
+
+/// Whether the caller marked a block or a tool. A tool may have a field with the same name, which
+/// is not a mark.
+fn has_cache_mark(body: &Map<String, Value>) -> bool {
+    fn marked(item: &Value) -> bool {
+        item.get("cache_control").is_some()
+            || item["content"]
+                .as_array()
+                .is_some_and(|blocks| blocks.iter().any(marked))
+    }
+    ["system", "messages", "tools"]
+        .iter()
+        .filter_map(|name| body.get(*name)?.as_array())
+        .flatten()
+        .any(marked)
 }
 
 fn max_tokens(from: &mut Fields) -> Result<Value> {
@@ -64,7 +79,10 @@ fn max_tokens(from: &mut Fields) -> Result<Value> {
 
 fn copy_generation_settings(from: &mut Fields, body: &mut Map<String, Value>) -> Result<()> {
     if let Some(temperature) = from.take("temperature") {
-        if temperature.as_f64().is_none_or(|value| value > 1.0) {
+        if temperature
+            .as_f64()
+            .is_none_or(|value| !(0.0..=1.0).contains(&value))
+        {
             return Err(bad("Claude's 'temperature' goes from 0 to 1"));
         }
         body.insert("temperature".into(), temperature);

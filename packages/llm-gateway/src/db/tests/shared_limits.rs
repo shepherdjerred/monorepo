@@ -190,6 +190,7 @@ async fn postgres_shared_budgets_cap_api_spend_and_batches_across_keys() -> Test
     assert!(matches!(
         expired,
         Err(refused) if matches!(refused.error, GatewayError::Forbidden(_))
+            && refused.reason == Some(RejectionReason::KeyExpired)
     ));
     // $1.50 is left, so only one of two simultaneous $1 batches fits.
     let (left, right) = tokio::join!(reserve(&callers[0]), reserve(&callers[1]));

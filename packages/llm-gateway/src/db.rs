@@ -7,15 +7,14 @@ use crate::db_usage::{
 };
 use crate::types::limits::{RateUsage, SharedBudget};
 use crate::types::{
-    BudgetPeriod, BudgetPolicy, CreateVirtualKeyInput, GatewayError, GatewayStore, KillSwitch,
-    KillSwitchScope, ModelAlias, Provider, ProviderPriority, QuotaSnapshot, QuotaWindow,
-    RecordedProvider, SpendEventRecord, SpendSummaryRow, TraceArchiveRow, TraceQuery,
+    BudgetPeriod, BudgetPolicy, CreateVirtualKeyInput, GatewayError, GatewayStore, KeepSaved,
+    KillSwitch, KillSwitchScope, ModelAlias, Provider, ProviderPriority, QuotaSnapshot,
+    QuotaWindow, RecordedProvider, SpendEventRecord, SpendSummaryRow, TraceArchiveRow, TraceQuery,
     VirtualKeyRecord, prefer_incoming_quota_plan,
 };
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use sqlx::postgres::PgRow;
-use sqlx::types::Json;
 use sqlx::{PgPool, Row};
 use std::collections::{BTreeMap, HashMap};
 use tokio::sync::RwLock;
@@ -332,38 +331,17 @@ impl GatewayStore for PostgresStore {
         rows.iter().map(row_to_alias).collect()
     }
 
-    async fn upsert_alias(&self, alias: ModelAlias) -> Result<ModelAlias, GatewayError> {
+    async fn update_alias(
+        &self,
+        alias: ModelAlias,
+        keep: KeepSaved,
+    ) -> Result<ModelAlias, GatewayError> {
         let mut tx = self.policy_change().await?;
-        let row = sqlx::query(&format!(
-            "INSERT INTO model_aliases ({ALIAS_COLUMNS}) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) \
-             ON CONFLICT (alias) DO UPDATE \
-             SET target_provider = EXCLUDED.target_provider, \
-                 target_model = EXCLUDED.target_model, \
-                 fallback_provider = EXCLUDED.fallback_provider, \
-                 fallback_model = EXCLUDED.fallback_model, \
-                 fallback_chain = EXCLUDED.fallback_chain, \
-                 retry_on_statuses = EXCLUDED.retry_on_statuses, \
-                 enabled = EXCLUDED.enabled, \
-                 updated_at = EXCLUDED.updated_at \
-             RETURNING {ALIAS_COLUMNS}"
-        ))
-        .bind(alias.alias)
-        .bind(alias.target_provider.as_str())
-        .bind(alias.target_model)
-        .bind(alias.fallback_provider.map(|p| p.as_str().to_owned()))
-        .bind(alias.fallback_model)
-        .bind(Json(alias.fallback_chain))
-        .bind(Json(alias.retry_on_statuses))
-        .bind(alias.enabled)
-        .bind(alias.updated_at)
-        .fetch_one(&mut *tx)
-        .await
-        .map_err(|err| map_sqlx_err("upsert_alias", err))?;
+        let saved = aliases::save(&mut tx, alias, keep).await?;
         tx.commit()
             .await
-            .map_err(|err| map_sqlx_err("upsert_alias", err))?;
-
-        row_to_alias(&row)
+            .map_err(|err| map_sqlx_err("update_alias", err))?;
+        Ok(saved)
     }
 
     async fn delete_alias(&self, alias: &str) -> Result<(), GatewayError> {
@@ -809,8 +787,20 @@ impl GatewayStore for MemoryStore {
         Ok(items)
     }
 
-    async fn upsert_alias(&self, alias: ModelAlias) -> Result<ModelAlias, GatewayError> {
+    async fn update_alias(
+        &self,
+        mut alias: ModelAlias,
+        keep: KeepSaved,
+    ) -> Result<ModelAlias, GatewayError> {
         let mut guard = self.state.write().await;
+        if let Some(saved) = guard.aliases.get(&alias.alias) {
+            if keep.fallback_chain {
+                alias.fallback_chain.clone_from(&saved.fallback_chain);
+            }
+            if keep.retry_on_statuses {
+                alias.retry_on_statuses.clone_from(&saved.retry_on_statuses);
+            }
+        }
         guard.aliases.insert(alias.alias.clone(), alias.clone());
         Ok(alias)
     }

@@ -9,7 +9,7 @@ use super::inbound::InboundBody;
 use super::observer::ResponseObserver;
 use super::operation::Operation;
 use super::recording::{FinalizeContext, finalize_http_turn, record_when_done};
-use super::rejections::{BUDGET_WARNING_HEADER, budget_warning};
+use super::rejections::add_budget_warning;
 use super::routing::{Asked, Dispatch, Served};
 use super::upstream::is_hop_by_hop_header;
 use super::{
@@ -223,9 +223,7 @@ impl Exchange {
                 client_headers.append(name.clone(), value.clone());
             }
         }
-        if let Some(warning) = budget_warning(&served.soft_limits) {
-            client_headers.insert(BUDGET_WARNING_HEADER, warning);
-        }
+        add_budget_warning(&mut client_headers, &served.soft_limits);
         if served.fallback_count > 0
             && let Some(model) = &model
             && let Ok(target) =

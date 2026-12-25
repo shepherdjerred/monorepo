@@ -43,6 +43,13 @@ pub fn default_retry_statuses() -> Vec<u16> {
     RETRYABLE_STATUSES.to_vec()
 }
 
+/// What an update did not mention, and so must not change.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct KeepSaved {
+    pub fallback_chain: bool,
+    pub retry_on_statuses: bool,
+}
+
 impl ModelAlias {
     pub(crate) fn active_target(&self) -> Result<Provider, GatewayError> {
         match self.target_provider {
@@ -87,6 +94,13 @@ impl ModelAlias {
         }
         if self.fallback_provider.is_some() != self.fallback_model.is_some() {
             return invalid("fallback_provider and fallback_model need each other".to_owned());
+        }
+        if self
+            .fallback_model
+            .as_ref()
+            .is_some_and(|model| model.trim().is_empty())
+        {
+            return invalid("fallback_model must not be empty".to_owned());
         }
         if self.fallback_chain.iter().any(|t| {
             t.model.trim().is_empty() || matches!(t.provider, RecordedProvider::Retired(_))

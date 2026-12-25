@@ -11,8 +11,8 @@ use crate::parsers::grok::parse_grok_usage_body;
 use crate::reverse_proxy::{ReverseProxyState, error_response};
 use crate::types::admin::{ACTOR, AdminStore};
 use crate::types::{
-    BudgetPeriod, FallbackTarget, GatewayError, GatewayStore, KillSwitchScope, ModelAlias,
-    Provider, QuotaSnapshot, default_retry_statuses,
+    BudgetPeriod, FallbackTarget, GatewayError, GatewayStore, KeepSaved, KillSwitchScope,
+    ModelAlias, Provider, QuotaSnapshot, default_retry_statuses,
 };
 use axum::extract::{DefaultBodyLimit, Path, Request, State};
 use axum::http::StatusCode;
@@ -266,29 +266,25 @@ async fn upsert_alias(
             "alias and target_model must not be empty".to_owned(),
         ));
     }
-    let saved = match state.store.list_aliases().await {
-        Ok(aliases) => aliases.into_iter().find(|alias| alias.alias == req.alias),
-        Err(err) => return error_response(&err),
+    let keep = KeepSaved {
+        fallback_chain: req.fallback_chain.is_none(),
+        retry_on_statuses: req.retry_on_statuses.is_none(),
     };
-    let (chain, statuses) = saved.map_or_else(
-        || (Vec::new(), default_retry_statuses()),
-        |alias| (alias.fallback_chain, alias.retry_on_statuses),
-    );
     let alias = ModelAlias {
         alias: req.alias,
         target_provider: req.target_provider.into(),
         target_model: req.target_model,
         fallback_provider: req.fallback_provider.map(Into::into),
         fallback_model: req.fallback_model,
-        fallback_chain: req.fallback_chain.unwrap_or(chain),
-        retry_on_statuses: req.retry_on_statuses.unwrap_or(statuses),
+        fallback_chain: req.fallback_chain.unwrap_or_default(),
+        retry_on_statuses: req.retry_on_statuses.unwrap_or_else(default_retry_statuses),
         enabled: req.enabled.unwrap_or(true),
         updated_at: Utc::now(),
     };
     if let Err(err) = alias.check_routing() {
         return error_response(&err);
     }
-    match state.store.upsert_alias(alias).await {
+    match state.store.update_alias(alias, keep).await {
         Ok(saved) => (StatusCode::OK, Json(saved)).into_response(),
         Err(err) => error_response(&err),
     }

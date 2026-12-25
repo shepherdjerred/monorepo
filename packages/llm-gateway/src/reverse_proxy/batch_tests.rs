@@ -217,3 +217,84 @@ async fn postgres_batch_proxy_reconciles_a_long_result_stream_after_http_acknowl
     assert_eq!(disabled.status(), StatusCode::FORBIDDEN);
     Ok(())
 }
+
+#[tokio::test]
+async fn postgres_a_batch_warns_of_soft_limits_and_a_refused_one_gives_its_estimate_back()
+-> Result<(), Box<dyn std::error::Error>> {
+    use super::rejections::BUDGET_WARNING_HEADER;
+    use crate::anthropic_batch::test_store::postgres_batch_test_store;
+    use crate::types::BudgetPeriod;
+
+    let store = Arc::new(postgres_batch_test_store().await?);
+    let created = json!({"id": format!("msgbatch_{}", Uuid::new_v4().simple())});
+    let upstream = Router::new().route(
+        "/v1/messages/batches",
+        post(move || async move { axum::Json(created) }),
+    );
+    let listener = TcpListener::bind("127.0.0.1:0").await?;
+    let mut config = test_config("http://127.0.0.1:9".to_owned());
+    config.upstream_urls.anthropic = format!("http://{}", listener.local_addr()?);
+    tokio::spawn(async move { axum::serve(listener, upstream).await });
+    let telemetry = Arc::new(RecordingTelemetry::default());
+    let state = ReverseProxyState::new(
+        Arc::new(config),
+        store.clone(),
+        Arc::new(PolicyEngine::new(store.clone())),
+        Arc::new(load_test_catalog()?),
+        telemetry.clone(),
+    )?
+    .with_anthropic_batch_pool(store.pool().clone())?;
+    let listener = TcpListener::bind("127.0.0.1:0").await?;
+    let url = format!(
+        "http://{}/anthropic/v1/messages/batches",
+        listener.local_addr()?
+    );
+    tokio::spawn(async move { axum::serve(listener, router(Arc::new(state))).await });
+
+    let (plaintext, prefix, hash) = generate_virtual_key();
+    let input = CreateVirtualKeyInput {
+        name: Uuid::new_v4().to_string(),
+        workload: "batch-proxy-test".to_owned(),
+        owner: "test".to_owned(),
+        // Room for one batch of 1,000 tokens each minute.
+        tpm_limit: Some(1_500),
+        ..Default::default()
+    };
+    let key = store.create_virtual_key(input, prefix, hash).await?;
+    let submit = async || {
+        reqwest::Client::new()
+            .post(&url)
+            .bearer_auth(&plaintext)
+            .header("anthropic-version", "2023-06-01")
+            .json(&json!({"requests": [{"custom_id": "a", "params": {
+                "model": "claude-haiku-4-5", "max_tokens": 1_000,
+                "messages": [{"role": "user", "content": "hi"}]
+            }}]}))
+            .send()
+            .await
+    };
+    let daily = BudgetPeriod::Daily;
+    store.upsert_budget(key.id, daily, None, 0.000_001).await?;
+    for _ in 0..3 {
+        assert_eq!(submit().await?.status(), StatusCode::TOO_MANY_REQUESTS);
+    }
+    let reasons: Vec<_> = {
+        let rejections = telemetry.rejections.lock().await;
+        rejections.iter().map(|(_, _, why)| why.as_str()).collect()
+    };
+    assert_eq!(reasons, ["budget_daily"; 3], "never the token limit");
+
+    store.upsert_budget(key.id, daily, Some(0.0), 100.0).await?;
+    let warned = submit().await?;
+    assert_eq!(warned.status(), StatusCode::OK);
+    let warning = warned.headers().get(BUDGET_WARNING_HEADER);
+    assert!(warning.is_some_and(|limits| limits.as_bytes().ends_with(b":daily")));
+    // It was sent, so its tokens count.
+    assert_eq!(submit().await?.status(), StatusCode::TOO_MANY_REQUESTS);
+    // Reconciliation would find it, and the tests share a database.
+    sqlx::query("DELETE FROM anthropic_batches WHERE virtual_key_id = $1")
+        .bind(key.id)
+        .execute(store.pool())
+        .await?;
+    Ok(())
+}

@@ -4,6 +4,7 @@ use crate::catalog::ModelCatalog;
 use crate::config::GatewayConfig;
 use crate::lifecycle::Lifecycle;
 use crate::policy::{PolicyEngine, check_key_active};
+use crate::types::limits::SoftLimit;
 use crate::types::{CallerContext, GatewayError, PolicyRejection, VirtualKeyRecord};
 use axum::body::{Body, Bytes};
 use axum::http::{HeaderMap, Method, StatusCode, header};
@@ -145,6 +146,7 @@ impl BatchProxy {
         })
     }
 
+    /// Answer a batch request. A created batch comes with the soft limits its caller has reached.
     pub(crate) async fn handle(
         &self,
         route: BatchRoute,
@@ -153,7 +155,7 @@ impl BatchProxy {
         policy: &PolicyEngine,
         headers: &HeaderMap,
         body: Bytes,
-    ) -> Result<Response, PolicyRejection> {
+    ) -> Result<(Response, Vec<SoftLimit>), PolicyRejection> {
         check_key_active(key)?;
         if headers.contains_key("anthropic-workspace-id") {
             return Err(GatewayError::BadRequest(
@@ -207,7 +209,7 @@ impl BatchProxy {
                 "Anthropic batch operation is unavailable through virtual keys".to_owned(),
             )),
         };
-        Ok(response?)
+        Ok((response?, Vec::new()))
     }
 
     async fn create(
@@ -217,7 +219,7 @@ impl BatchProxy {
         policy: &PolicyEngine,
         headers: &HeaderMap,
         body: Bytes,
-    ) -> Result<Response, PolicyRejection> {
+    ) -> Result<(Response, Vec<SoftLimit>), PolicyRejection> {
         let version = read_header(headers, "anthropic-version")?.ok_or_else(|| {
             GatewayError::BadRequest("missing Anthropic batch API version".to_owned())
         })?;
@@ -229,20 +231,30 @@ impl BatchProxy {
             .into());
         }
         let admission = BatchAdmission::from_body(&body, &self.catalog, Utc::now())?;
-        policy
+        let permit = policy
             .authorize_anthropic_batch(key, &admission.models, admission.estimated_tokens)
             .await?;
         // Check bootstrap configuration before reserving a batch we cannot send.
-        self.upstream_key()?;
-        let reservation = self
-            .ledger
-            .reserve(BatchReservation {
-                caller,
-                version,
-                beta,
-                items: &admission.items,
-            })
-            .await?;
+        let reserved = match self.upstream_key() {
+            Ok(_) => {
+                self.ledger
+                    .reserve(BatchReservation {
+                        caller,
+                        version,
+                        beta,
+                        items: &admission.items,
+                    })
+                    .await
+            }
+            Err(error) => Err(error.into()),
+        };
+        let reservation = match reserved {
+            Ok(reservation) => reservation,
+            Err(refused) => {
+                policy.release_batch(&permit).await;
+                return Err(refused);
+            }
+        };
 
         let owned = self.clone();
         let version = version.to_owned();
@@ -270,7 +282,7 @@ impl BatchProxy {
         .map_err(|error| {
             GatewayError::Internal(format!("Anthropic batch task failed: {error}"))
         })??;
-        Ok(response)
+        Ok((response, permit.soft_limits))
     }
 
     async fn submit(

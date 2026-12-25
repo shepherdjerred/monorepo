@@ -106,6 +106,9 @@ cache prompts.
   content part or a tool. Without one, a request that already contains an
   assistant message is cached automatically. A first question is not, because
   writing a cache costs more than plain input.
+- **Schema descriptions:** Claude has one place for the description of a
+  `response_format`, inside the schema. The outer one is used only if the schema has
+  none of its own.
 - **Defaults:** `max_tokens` is 64,000 when the caller sets no limit, because
   Anthropic requires one.
 - **System messages** before the conversation become the system prompt. Later ones
@@ -115,7 +118,7 @@ cache prompts.
   message at the start, and an assistant message without text or tool calls. Claude
   sometimes answers with nothing, clients send that back, and Anthropic
   [joins the user messages](https://platform.claude.com/docs/en/api/messages/create)
-  on either side.
+  on either side. Text parts without text are left out of every message.
 - **Thinking** is billed and counted in `reasoning_tokens`, but its text is not
   returned because the format has no field for it. Reasoning is therefore not kept
   between requests, including the steps of a tool loop: Claude sees its earlier tool
@@ -145,9 +148,14 @@ the saved value.
 
 - **When it moves on:** a connection that was never made, a status in
   `retry_on_statuses`, or a chat completion that
-  [cannot be translated for Claude](#chat-completions-with-claude). A timeout
+  [cannot be translated for Claude](#chat-completions-with-claude). It also skips a
+  model that keeps failing, as described below. Once a fallback is being asked, any `4xx`
+  except `408` moves on too: that provider cannot take the request. A timeout
   (`408`, `504`) or a connection lost after sending ends the request, because the
   provider may have run it.
+- **When it does not:** if the first target has no API key, or lacks the endpoint.
+  Every such request would fail, so the alias or the configuration is wrong, and a
+  fallback would hide that and charge another provider.
 - **What a key may reach:** a key may use an alias if it allows the alias name or
   its first target. A fallback is stricter: the key must allow the fallback model
   itself. Kill switches and budgets are checked again for each fallback.
@@ -196,8 +204,8 @@ A request over a hard limit gets `429`. A request over a soft limit proceeds, an
 its response carries `X-LLM-Budget-Warning`, for example
 `virtual_key:daily, global:monthly`. Budgets are checked before a request runs,
 so requests already in flight can finish above the cap. An Anthropic batch instead
-reserves its estimate before it is sent. Batch and Realtime responses carry no warning
-header.
+reserves its estimate before it is sent. Realtime responses carry no
+warning header.
 
 ## Admin API
 
