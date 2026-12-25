@@ -10,21 +10,21 @@
 import PackageDescription
 
 let package = Package(
-  name: "applebuild",
-  platforms: [.macOS(.v15)],
-  dependencies: [
-    .package(url: "https://github.com/jpsim/Yams.git", exact: "6.3.0")
-  ],
-  targets: [
-    .executableTarget(
-      name: "applebuild",
-      dependencies: [.product(name: "Yams", package: "Yams")],
-      swiftSettings: [.swiftLanguageMode(.v6)]
-    ),
-    .testTarget(
-      name: "applebuildTests",
-      dependencies: ["applebuild"],
-      swiftSettings: [.swiftLanguageMode(.v6)]
-    ),
-  ]
+    name: "applebuild",
+    platforms: [.macOS(.v15)],
+    dependencies: [
+        .package(url: "https://github.com/jpsim/Yams.git", exact: "6.3.0")
+    ],
+    targets: [
+        .executableTarget(
+            name: "applebuild",
+            dependencies: [.product(name: "Yams", package: "Yams")],
+            swiftSettings: [.swiftLanguageMode(.v6)]
+        ),
+        .testTarget(
+            name: "applebuildTests",
+            dependencies: ["applebuild"],
+            swiftSettings: [.swiftLanguageMode(.v6)]
+        ),
+    ]
 )

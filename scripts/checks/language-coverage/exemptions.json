@@ -399,15 +399,6 @@
     "sql|lint": {
       "closes": "D-H5: squawk on PostgreSQL migrations; SQLite and Flyway get a recorded exemption"
     },
-    "swift|format": {
-      "closes": "B3, D-S: one root swift-format config, run in CI for every tree",
-      "files": {
-        "packages/errors-swift": 3,
-        "packages/hkctl": 16,
-        "packages/macos-cross-compiler": 24,
-        "scripts": 2
-      }
-    },
     "swift|lint": {
       "closes": "D-S: SwiftLint for every Swift tree",
       "files": {

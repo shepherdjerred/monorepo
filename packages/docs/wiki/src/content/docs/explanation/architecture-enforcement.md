@@ -764,8 +764,8 @@ ratchet folds the types into the comment syntax its patterns read. For each
 aspect, format and lint, the check works out
 which tools CI actually runs on it. It reads that from the same places the
 tools do: the root `format:check`, `markdownlint`, `shellcheck`, `shfmt`,
-`hadolint`, `ruff`, `pyright`, `check-prisma-schemas` and `golangci-fmt` scripts
-with their ignore lists
+`hadolint`, `ruff`, `pyright`, `check-prisma-schemas`, `golangci-fmt` and
+`swift-format` scripts with their ignore lists
 (`.oxfmtrc.json`, `.markdownlint-cli2.jsonc`, `ruff.toml`,
 `pyrightconfig.json`); the `paths` in a `phpstan.neon`; each workspace's
 scripts that CI reaches from `VERIFY_TASKS`, its own `turbo.json` and the
@@ -817,6 +817,13 @@ scripts `shellcheck` selects plus the shell startup files, and runs
 `fish_indent --check` on fish files. Neither formatter can be switched off for
 a region: passing flags stops shfmt reading `.editorconfig`, and it has no
 ignore comment. Vendored agent skills and chezmoi templates are not formatted.
+
+`swift-format` checks every tracked Swift file against the root `.swift-format`,
+which names every rule on or off, so a new release cannot change one silently. A
+second configuration file or a `.swift-format-ignore` fails it. The formatter
+comes from the Swift image that builds SwiftLint for CI, and that version
+decides: Linux must run exactly it, while a Mac runs the one in its Xcode and
+says when the two differ.
 
 Cargo
 shares lint levels only inside one workspace, so each Rust lint root copies

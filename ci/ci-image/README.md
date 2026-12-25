@@ -25,11 +25,10 @@ and diagnostics, and proves that unknown configured rules cannot pass.
 The ordinary complete Mac and iOS lint commands remain separate required gates.
 
 `ci/scripts/toolchain.sh` calls the shared bootstrap on Linux. A matching
-SwiftLint must pass its capability gate. A missing or older SwiftLint uses the
-existing remote BuildKit endpoint to produce `swiftlint-export`, without
-publishing an image; that export carries `swift-format` too, but a missing
-`swift-format` alone never starts a rebuild. The rebuild compiles SwiftLint from
-source, because a pipeline step cannot read the published build cache. The
+SwiftLint and `swift-format` must pass their capability gates. If either is
+missing or older, the existing remote BuildKit endpoint produces
+`swiftlint-export`, without publishing an image. The rebuild compiles SwiftLint
+from source, because a pipeline step cannot read the published build cache. The
 bootstrap sends only the source files its script lists, which a test keeps equal
 to the files those Dockerfile stages read. It validates the exported archive's
 checksum and closed file manifest, verifies upstream pins and capabilities, then
