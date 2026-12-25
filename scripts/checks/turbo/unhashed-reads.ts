@@ -23,11 +23,11 @@ import {
   CATALOG,
   FLAG_USAGE,
   type ImportGraph,
-  ownerOf,
   type RepositoryModel,
   type TaskSummary,
 } from "./source-graph.ts";
 import { reachable, taskEntries } from "./task-entries.ts";
+import { ownerOf } from "./workspaces.ts";
 
 /** The command Turbo reports for a task with no script of its own. */
 const TRANSIT_COMMAND = "<NONEXISTENT>";

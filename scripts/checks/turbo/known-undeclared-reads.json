@@ -1,0 +1,207 @@
+{
+  "reads": [
+    {
+      "reader": "@homelab/cdk8s",
+      "inputs": ["packages/dotfiles/scripts/pinchtab-install-extensions.py"],
+      "reason": "the PinchTab chart embeds the extension installer that dotfiles owns"
+    },
+    {
+      "reader": "@homelab/cdktn",
+      "inputs": [
+        "packages/hkctl/project.yml",
+        "packages/macos-machine-vitals/Resources/Info.plist",
+        "packages/scout-for-lol/packages/desktop/packaging/{stable,beta}.json",
+        "packages/tasknotes-macos/App/*.entitlements",
+        "packages/tasknotes-macos/project.yml",
+        "packages/tasks-for-obsidian/ios/**/*.entitlements",
+        "packages/tasks-for-obsidian/ios/project.yml"
+      ],
+      "reason": "apple-manifest-sync.test.ts compares App Store identifiers with each app's project files"
+    },
+    {
+      "reader": "@homelab/cdktn",
+      "inputs": [
+        "packages/terraform-provider-apple/**/*.go",
+        "packages/terraform-provider-apple/go.mod",
+        "packages/terraform-provider-apple/go.sum",
+        "packages/terraform-provider-asuswrt/**/*.go",
+        "packages/terraform-provider-asuswrt/go.mod",
+        "packages/terraform-provider-asuswrt/go.sum"
+      ],
+      "reason": "generate builds both first-party providers from their Go source to read their schemas"
+    },
+    {
+      "reader": "@scout-for-lol/desktop",
+      "inputs": ["packages/scout-for-lol/packages/backend/assets/voice/*"],
+      "reason": "the Rust voice tests load the wake-word models that the backend ships"
+    },
+    {
+      "reader": "@scout-for-lol/desktop",
+      "inputs": [
+        "packages/scout-for-lol/packages/data/src/scout-client/client-upgrade-required.fixtures.json",
+        "packages/scout-for-lol/packages/data/src/scout-client/desktop-api.contract.json",
+        "packages/scout-for-lol/packages/data/src/scout-client/desktop-events.contract.json",
+        "packages/scout-for-lol/packages/data/src/scout-client/desktop-events.fixtures.json",
+        "packages/scout-for-lol/packages/data/src/scout-client/desktop-fixtures/*.json",
+        "packages/scout-for-lol/packages/data/src/scout-client/desktop-update-*.ts",
+        "packages/scout-for-lol/packages/data/src/scout-client/desktop-update-manifest.contract.json",
+        "packages/scout-for-lol/packages/data/src/scout-client/desktop-update-manifest.fixtures.json",
+        "packages/scout-for-lol/packages/data/src/scout-client/protocol.contract.json",
+        "packages/scout-for-lol/packages/data/src/scout-client/voice-cascade.contract.json",
+        "packages/scout-for-lol/packages/data/src/scout-client/voice-cascade.fixtures.json"
+      ],
+      "reason": "the Rust crates embed the client contracts and fixtures that @scout-for-lol/data generates"
+    },
+    {
+      "reader": "@scout-for-lol/desktop",
+      "inputs": [
+        "packages/scout-for-lol/packages/design-system/tokens/themes.json",
+        "packages/scout-for-lol/packages/design-system/tokens/themes.schema.json"
+      ],
+      "reason": "the Rust UI builds its themes from the design system's tokens"
+    },
+    {
+      "reader": "@shepherdjerred/arcade",
+      "inputs": ["packages/arcade/packages/frontend/"],
+      "reason": "the parent's default inputs include its nested frontend workspace"
+    },
+    {
+      "reader": "@shepherdjerred/discord-plays-mario-kart-scripts",
+      "inputs": [
+        "packages/discord-plays-mario-kart/packages/backend/",
+        "packages/discord-plays-mario-kart/packages/common/"
+      ],
+      "reason": "the parent's default inputs include its nested workspaces"
+    },
+    {
+      "reader": "@shepherdjerred/discord-plays-pokemon-scripts",
+      "inputs": [
+        "packages/discord-plays-pokemon/packages/backend/",
+        "packages/discord-plays-pokemon/packages/common/"
+      ],
+      "reason": "the parent's default inputs include its nested workspaces"
+    },
+    {
+      "reader": "@shepherdjerred/facet-protocol",
+      "inputs": [
+        "packages/tasknotes-macos/Sources/TaskNotesKit/Generated/**",
+        "packages/tasknotes-server/src/protocol/generated.ts",
+        "packages/tasknotes-web/src/ui/generated-tokens.css",
+        "packages/tasknotes-windows/src/TaskNotes.Windows.Host/Generated/FacetDesignTokens.cs"
+      ],
+      "reason": "presentation tests compare the generated protocol and tokens committed in each client"
+    },
+    {
+      "reader": "@shepherdjerred/landing-pages",
+      "inputs": [
+        "packages/storm-forum/config/forum.json",
+        "packages/the-storm/promotion/discord-invites.json"
+      ],
+      "reason": "the build renders the forum configuration and Discord invites that the Storm workspaces own"
+    },
+    {
+      "reader": "@shepherdjerred/ops-model",
+      "inputs": ["scripts/checks/service-registration-exemptions.json"],
+      "reason": "catalog tests read the service registration exemptions of a root check"
+    },
+    {
+      "reader": "@shepherdjerred/pr-fleet-controller",
+      "inputs": ["packages/pr-fleet-controller/packages/web/"],
+      "reason": "the parent's default inputs include its nested web workspace"
+    },
+    {
+      "reader": "@shepherdjerred/root-scripts",
+      "inputs": [
+        "packages/**/ci-tests.json",
+        "packages/**/Dockerfile",
+        "packages/**/prisma/schema.prisma",
+        "packages/**/src/**"
+      ],
+      "reason": "repository-wide tests read this file in every workspace, and selecting them for each such change would run them in almost every pull request"
+    },
+    {
+      "reader": "@shepherdjerred/root-scripts",
+      "inputs": [
+        "packages/homelab/src/cdk8s/helm/*/Chart.yaml",
+        "packages/homelab/src/delivery-target-policy.ts",
+        "packages/homelab/src/tofu/provider-versions.json"
+      ],
+      "reason": "registration and Renovate tests read these homelab files, which ROOT_SCRIPTS_EXTERNAL_INPUTS lacks"
+    },
+    {
+      "reader": "@shepherdjerred/statically-typed",
+      "inputs": [
+        "packages/scout-for-lol/packages/design-system/assets/fonts/BerkeleyMono/BerkeleyMono-Regular.woff2"
+      ],
+      "reason": "the build copies the Berkeley Mono font that Scout's design system owns"
+    },
+    {
+      "reader": "@shepherdjerred/storm-account",
+      "inputs": [
+        "packages/the-storm/contracts/player-settings.json",
+        "packages/the-storm/contracts/storm-account-login-vector.json"
+      ],
+      "reason": "the account service and the plugin share these contract files, which the plugin owns"
+    },
+    {
+      "reader": "@shepherdjerred/the-storm",
+      "inputs": ["packages/storm-brain/contracts/**"],
+      "reason": "the plugin embeds the moderation contract that storm-brain owns"
+    },
+    {
+      "reader": "@shepherdjerred/the-storm",
+      "inputs": [
+        "packages/storm-forum/assets/history/attachment-127.png",
+        "packages/storm-forum/assets/history/attachment-128.png",
+        "packages/storm-forum/assets/history/attachment-135.jpg",
+        "packages/storm-theme/assets/brand/spawn-town.png",
+        "packages/storm-theme/assets/brand/windmill.png"
+      ],
+      "reason": "the Pinterest pin and server icon tools use images that the forum and theme workspaces own"
+    },
+    {
+      "reader": "@shepherdjerred/ts-mc-docs",
+      "inputs": [
+        "packages/homelab/src/cdk8s/src/resources/storm-forum/releases.json"
+      ],
+      "reason": "the build links the forum only when the cdk8s chart's release list has a production release"
+    },
+    {
+      "reader": "@shepherdjerred/ts-mc-docs",
+      "inputs": [
+        "packages/the-storm/plugin/core/src/main/resources/commands/categories.yml",
+        "packages/the-storm/plugin/modules/*/src/main/resources/commands/**",
+        "packages/the-storm/plugin/modules/essentials/src/main/resources/guides/field-guides.yml",
+        "packages/the-storm/promotion/discord-invites.json",
+        "packages/the-storm/server/owned/plugins/TheStorm/seasonal.yml"
+      ],
+      "reason": "the player docs are generated from the plugin's command, guide, season and invite files"
+    },
+    {
+      "reader": "@shepherdjerred/woodpecker-config-extension",
+      "inputs": ["packages/**/package.json"],
+      "reason": "the OpenTofu install test reads every workspace's manifest; selecting it on each manifest change would add about a minute to that run"
+    },
+    {
+      "reader": "@shepherdjerred/woodpecker-config-extension",
+      "inputs": ["packages/homelab/src/delivery-storage-policy.json"],
+      "reason": "pipeline tests check the Delivery storage policy that homelab owns"
+    },
+    {
+      "reader": "homelab",
+      "inputs": ["packages/homelab/src/helm-types/"],
+      "reason": "the parent's default inputs include its nested helm-types workspace"
+    },
+    {
+      "reader": "scout-for-lol",
+      "inputs": [
+        "packages/scout-for-lol/packages/app/",
+        "packages/scout-for-lol/packages/design-audit/",
+        "packages/scout-for-lol/packages/desktop/",
+        "packages/scout-for-lol/packages/docs-site/",
+        "packages/scout-for-lol/packages/frontend/"
+      ],
+      "reason": "the parent's default inputs include its nested workspaces"
+    }
+  ]
+}

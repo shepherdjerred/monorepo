@@ -10,6 +10,8 @@
 import path from "node:path";
 import ts from "typescript";
 
+import type { Workspace } from "./workspaces.ts";
+
 export const CATALOG = "packages/version-catalog/src/catalog.json";
 export const FLAG_USAGE = "packages/flags/src/flag-usage.generated.json";
 
@@ -51,8 +53,6 @@ export type TaskSummary = {
   /** Repository-relative files this task hashes itself. */
   readonly inputs: readonly string[];
 };
-
-export type Workspace = { readonly name: string; readonly directory: string };
 
 export type RepositoryModel = {
   /** Repository-relative files Turbo can hash (tracked or unignored). */
@@ -333,33 +333,3 @@ export function buildImportGraph(
 /** Files read whole: package scripts, and Vite's page and configuration. */
 export const CONFIGURATION =
   /(?:^|\/)(?:package\.json|index\.html|vite\.config\.[cm]?[jt]s)$/u;
-
-const workspaceDirectories = new WeakMap<
-  readonly Workspace[],
-  ReadonlyMap<string, string>
->();
-
-/** The workspace whose directory most deeply contains the file, or "//". */
-export function ownerOf(
-  workspaces: readonly Workspace[],
-  file: string,
-): string {
-  let directories = workspaceDirectories.get(workspaces);
-  if (directories === undefined) {
-    directories = new Map(
-      workspaces
-        .filter((workspace) => workspace.directory !== "")
-        .map((workspace) => [workspace.directory, workspace.name]),
-    );
-    workspaceDirectories.set(workspaces, directories);
-  }
-  for (
-    let directory = path.posix.dirname(file);
-    directory !== "." && directory !== "/";
-    directory = path.posix.dirname(directory)
-  ) {
-    const owner = directories.get(directory);
-    if (owner !== undefined) return owner;
-  }
-  return "//";
-}

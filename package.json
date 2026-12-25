@@ -83,6 +83,7 @@
     "generate-flag-usage": "bun scripts/generate/flag-usage.ts",
     "check-flag-usage": "bun scripts/checks/check-flag-usage.ts",
     "check-unhashed-reads": "bun scripts/checks/turbo/check-unhashed-reads.ts",
+    "check-undeclared-readers": "bun scripts/checks/turbo/check-undeclared-readers.ts",
     "check-ai-architecture": "bun scripts/checks/check-ai-architecture.ts",
     "check-console-stack": "bun scripts/checks/check-console-stack.ts",
     "check-platform-conventions": "bun scripts/checks/platform-conventions/index.ts",
