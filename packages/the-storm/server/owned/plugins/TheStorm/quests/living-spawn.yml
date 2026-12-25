@@ -84,18 +84,18 @@ quests:
     estimatedMinutes: 10
     requirements: []
     text:
-      offer: Thinking of setting up a stall in the Shop Plot District, or just learning who's who around Spawn? Take a quick turn through the Central Plaza stalls and introduce yourself.
-      accept: Stop by Stan, Reynold, Vesper, and Braxton in the Central Plaza, then come back and tell me what you thought.
-      decline: Whenever you're ready. The plaza stalls aren't going anywhere.
+      offer: Thinking of setting up a stall in the Shop Plot District, or just learning who's who around Spawn? Take a quick turn through the Central Plaza stalls and the treasury, and introduce yourself.
+      accept: Stop by Stan, Reynold, and Vesper in the Central Plaza, and Braxton in the green-domed treasury to the northeast, then come back and tell me what you thought.
+      decline: Whenever you're ready. The merchants aren't going anywhere.
       finish: Now you know half the merchants in town! If you ever open a shop plot of your own, you'll know where the trade flows.
-      summary: Visit Stan, Reynold, Vesper, and Braxton in the Central Plaza, then report back to Mira.
+      summary: Visit Stan, Reynold, and Vesper in the Central Plaza and Braxton in the treasury, then report back to Mira.
       questions: []
     start: visit
     stages:
       visit:
-        journal: Visit Stan, Reynold, Vesper, and Braxton at the Central Plaza stalls.
-        waiting: Make sure you greet Stan, Reynold, Vesper, and Braxton around the Central Plaza before heading back.
-        complete: You've met everyone on the plaza circuit. Head back to Mira in the Shop Plot District.
+        journal: Visit Stan, Reynold, and Vesper at the Central Plaza stalls, and Braxton in the green-domed treasury northeast of them.
+        waiting: Make sure you greet Stan, Reynold, and Vesper around the Central Plaza, and Braxton in the treasury, before heading back.
+        complete: You've met everyone on the market circuit. Head back to Mira in the Shop Plot District.
         objectives:
           - talk stan
           - talk reynold
@@ -106,7 +106,7 @@ quests:
         timeLimit: none
       report:
         journal: Return to Mira in the Shop Plot District to finish your market tour.
-        waiting: Ready to tell Mira what you made of the Central Plaza stalls?
+        waiting: Ready to tell Mira what you made of the merchants?
         complete: Always a lively crowd in the plaza, isn't it? Glad you made the rounds.
         objectives:
           - talk mira

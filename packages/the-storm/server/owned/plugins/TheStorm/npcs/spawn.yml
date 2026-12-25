@@ -426,10 +426,10 @@ npcs:
     skin: vanilla:wide/zuri
     home:
       world: minecraft:overworld
-      x: 14.5
-      y: 63
-      z: -5.5
-      yaw: 65.0
+      x: 61.5
+      y: 67
+      z: -39.5
+      yaw: -90.0
       pitch: 0.0
     pose: standing
     mount: none

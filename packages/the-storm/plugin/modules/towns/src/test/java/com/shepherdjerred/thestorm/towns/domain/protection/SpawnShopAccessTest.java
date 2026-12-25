@@ -9,25 +9,41 @@ import com.shepherdjerred.thestorm.towns.domain.TownsConfig;
 import com.shepherdjerred.thestorm.towns.domain.heritage.HeritageConfig;
 import com.shepherdjerred.thestorm.towns.domain.heritage.HeritageIndex;
 import com.shepherdjerred.thestorm.towns.domain.land.Land;
+import com.shepherdjerred.thestorm.towns.domain.parcel.ParcelDefinition;
+import com.shepherdjerred.thestorm.towns.domain.parcel.ParcelKind;
 import com.shepherdjerred.thestorm.towns.domain.parcel.ParcelsConfig;
+import com.shepherdjerred.thestorm.towns.domain.region.BlockCorner;
+import com.shepherdjerred.thestorm.towns.domain.region.Cuboid;
 import com.shepherdjerred.thestorm.towns.domain.region.RegionIndex;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.time.InstantSource;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 final class SpawnShopAccessTest {
   @Test
-  void shippedSpawnAndSharedShopRespectTheirInteractionBoundaries() {
+  void shippedSpawnAndASharedShopRespectTheirInteractionBoundaries() {
     var content = Path.of("../../../server/owned/plugins/TheStorm");
     var regions =
         new RegionIndex(
             ConfigFiles.load(content.resolve("towns.yml"), TownsConfig.class).regions());
     var state = new TownsState(regions);
-    var holdings = ConfigFiles.load(content.resolve("parcels.yml"), ParcelsConfig.class);
-    state.attachParcels(new ParcelBook(holdings, InstantSource.fixed(Instant.EPOCH)));
+    var firstOwner = UUID.randomUUID();
+    var secondOwner = UUID.randomUUID();
+    var shared =
+        new ParcelDefinition(
+            "shared-shop",
+            "Shared shop",
+            ParcelKind.PERMANENT_SHOP,
+            new Cuboid("world", new BlockCorner(90, 60, -101), new BlockCorner(113, 90, -78)),
+            Set.of(firstOwner, secondOwner),
+            "A jointly owned shop on Spawn land.",
+            0);
+    state.attachParcels(
+        new ParcelBook(new ParcelsConfig(List.of(shared)), InstantSource.fixed(Instant.EPOCH)));
     var conservation = ConfigFiles.load(content.resolve("heritage.yml"), HeritageConfig.class);
     state.attachHeritage(new HeritageIndex(conservation.sites()));
     var policy = new ProtectionEngine(state, ignored -> true);
@@ -36,7 +52,7 @@ final class SpawnShopAccessTest {
     var spawn = state.landAt("world", 0, 70, 0);
     var shop = state.landAt("world", 93, 64, -87);
     var parcel = ((Land.ParcelLand) shop.underlyingLand()).parcel();
-    assertThat(parcel.definition().id()).isEqualTo("anteron-zah-shop");
+    assertThat(parcel.definition().id()).isEqualTo("shared-shop");
     assertThat(parcel.owners()).hasSize(2);
     var spawnRegion = new Land.RegionLand(regions.byId("spawn").orElseThrow());
     var sharedSwitches =
@@ -79,7 +95,7 @@ final class SpawnShopAccessTest {
   }
 
   private static void assertOwnersAllowed(
-      ProtectionEngine policy, java.util.Set<UUID> owners, Act use, Land shop) {
+      ProtectionEngine policy, Set<UUID> owners, Act use, Land shop) {
     for (var owner : owners) {
       assertThat(policy.decide(Actor.player(owner), use, shop).isAllowed())
           .as("owner %s", use)

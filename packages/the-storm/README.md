@@ -1433,6 +1433,8 @@ intention and the economy's `transferOnce` ledger key recover uncertain charges.
 The managed `the-storm-shop-rentals-enabled` flag controls new admissions only.
 Renewals, expiry enforcement, mail and journal recovery continue independently.
 Each rental needs an air-only baseline above a server-owned solid foundation.
+The 18 shop avenue rentals stand where the 2015 Spawn shops did. Those builds are
+preserved on staff-held plots in the Creative world.
 
 After grace, the world snapshot, native inventory stock, decorative entities,
 container locks and sign-shop definitions commit before any reset. WorldEdit

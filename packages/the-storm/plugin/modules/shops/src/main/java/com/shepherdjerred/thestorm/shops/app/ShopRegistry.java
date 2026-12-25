@@ -182,6 +182,16 @@ public final class ShopRegistry {
     return Optional.ofNullable(bySign.get(sign)).flatMap(this::byId);
   }
 
+  /** The shops whose signs stand in one chunk. */
+  public List<SignShop> inChunk(UUID world, int chunkX, int chunkZ) {
+    return byId.values().stream()
+        .filter(shop ->
+            shop.sign().world().equals(world)
+                && shop.sign().x() >> 4 == chunkX
+                && shop.sign().z() >> 4 == chunkZ)
+        .toList();
+  }
+
   /** The shops trading from the container block at {@code container}. */
   public List<SignShop> tradingFrom(BlockPos container) {
     var ids = byContainer.get(container);

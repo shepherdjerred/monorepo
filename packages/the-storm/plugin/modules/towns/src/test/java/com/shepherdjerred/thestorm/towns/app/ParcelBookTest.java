@@ -44,7 +44,7 @@ final class ParcelBookTest {
   private static final Act OPEN = new Act(Action.OPEN_CONTAINER, Subject.CONTAINER);
 
   @Test
-  void restoredShopDistrictContainsEveryReviewedBuildingAndInferredOwners() throws Exception {
+  void shopAvenueRentsTheSitesOfTheOldShopsAndMapTwoKeepsItsOwners() throws Exception {
     var path = Path.of("../../../server/owned/plugins/TheStorm/parcels.yml");
     var config =
         StrictYaml.parse(path.toString(), Files.readString(path), ParcelsConfig.class)
@@ -56,20 +56,19 @@ final class ParcelBookTest {
     var mapOne =
         config.parcels().stream().filter(parcel -> parcel.area().world().equals("world")).toList();
     assertThat(mapOne.stream().filter(parcel -> parcel.kind() != ParcelKind.RENTAL_SHOP))
-        .hasSize(31);
+        .hasSize(12);
     assertThat(mapOne.stream().filter(parcel -> parcel.kind() == ParcelKind.RENTAL_SHOP))
-        .hasSize(12)
+        .hasSize(18)
         .allSatisfy(parcel -> {
-          assertThat(parcel.id()).startsWith("north-market-");
-          assertThat(parcel.buildableArea()).isEqualTo(110);
+          assertThat(parcel.id()).startsWith("shop-avenue-");
+          assertThat(parcel.buildableArea()).isBetween(240L, 625L);
           assertThat(parcel.area().to().y() - parcel.area().from().y() + 1).isEqualTo(24);
           assertThat(parcel.weeklyRent()).isEqualTo(100);
           assertThat(parcel.owners()).isEmpty();
         });
     assertThat(mapOne.stream().filter(parcel -> parcel.kind() == ParcelKind.PERMANENT_SHOP))
-        .hasSize(19)
-        .allSatisfy(parcel -> assertThat(parcel.weeklyRent()).isZero());
-    assertThat(mapOne.stream().filter(parcel -> !parcel.owners().isEmpty())).hasSize(17);
+        .isEmpty();
+    assertThat(mapOne.stream().filter(parcel -> !parcel.owners().isEmpty())).hasSize(11);
     // Map 2 owners are sign/name matches against the January 2016 playerdata.
     assertThat(config.parcels().stream().filter(parcel -> parcel.area().world().equals("map2")))
         .hasSize(4)
@@ -80,28 +79,10 @@ final class ParcelBookTest {
         })
         .filteredOn(parcel -> !parcel.owners().isEmpty())
         .hasSize(3);
-    var shared =
-        config.parcels().stream()
-            .filter(parcel -> parcel.id().equals("anteron-zah-shop"))
-            .findFirst()
-            .orElseThrow();
-    assertThat(shared.owners())
-        .containsExactlyInAnyOrder(
-            UUID.fromString("a35bbf91-d274-4e26-bc64-09d8c06a3c9d"),
-            UUID.fromString("9cee5afe-e1e3-4c7a-83b1-eaf5fdcc96a0"));
-    assertThat(config.parcels().stream().map(ParcelDefinition::id))
-        .contains(
-            "lawful-farm-shop",
-            "mining-building-shop",
-            "anteron-zah-shop",
-            "level-30-shop",
-            "skymart-shop");
     var book = new ParcelBook(config, InstantSource.fixed(EXPIRY));
     var state = new TownsState(new RegionIndex(List.of()));
     state.attachParcels(book);
-    for (var point :
-        List.of(
-            new int[] {10, -142}, new int[] {93, -87}, new int[] {134, -60}, new int[] {68, -39})) {
+    for (var point : List.of(new int[] {10, -142}, new int[] {93, -87}, new int[] {134, -60})) {
       var land = state.landAt("world", point[0], 69, point[1]);
       assertThat(land).isInstanceOf(Land.ParcelLand.class);
       assertThat(

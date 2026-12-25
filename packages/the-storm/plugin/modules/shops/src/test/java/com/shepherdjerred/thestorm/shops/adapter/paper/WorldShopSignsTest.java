@@ -268,6 +268,23 @@ final class WorldShopSignsTest extends ShopsFixture {
   }
 
   @Test
+  void aShopWhoseSignAMapEditRemovedIsForgottenWhenItsChunkLoads() throws Exception {
+    var owner = player("Alice", 1);
+    var removed = shop(owner, chest(40), "", "16", "B 10", "coal");
+    shop(owner, chest(0), "", "16", "B 10", "coal");
+    assertThat(storedShops()).hasSize(2);
+    var kept = storedShops().stream().filter(shop -> shop.sign().x() < 32).toList();
+
+    removed.setType(Material.AIR);
+    server
+        .getPluginManager()
+        .callEvent(new org.bukkit.event.world.ChunkLoadEvent(removed.getChunk(), false));
+    tick(2);
+
+    assertThat(storedShops()).containsExactlyElementsOf(kept).hasSize(1);
+  }
+
+  @Test
   void ordinaryTextCannotRetainAStaleShopDefinition() throws Exception {
     var owner = player("Alice", 1);
     var sign = shop(owner, chest(0), "", "16", "B 10", "coal");

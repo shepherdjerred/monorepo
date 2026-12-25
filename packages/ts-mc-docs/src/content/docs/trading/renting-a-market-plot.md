@@ -3,9 +3,9 @@ title: Renting a market plot
 description: Find, rent, and renew an available market stall.
 ---
 
-Reach Shopkeeper I to rent one of the 12 North Market plots when rentals are open. Each plot costs 100 crystals per week.
+Reach Shopkeeper I to rent one of the 18 Shop Avenue plots at Spawn when rentals are open. Each plot costs 100 crystals per week.
 
-Follow the shop avenue north past the historic shops to reach North Market. The rental plots span the west terraces, Meadow Terrace, and Spring Walk.
+The plots line the shop avenues north of the Spawn plaza, where the server's first shops used to stand. Those old shops now stand in the Creative world.
 
 In Spawn, you can open ordinary doors outside shops. Inside someone else’s shop, use the shop signs to trade and the public lifts to move between floors. Only the shop’s owners can operate its doors, open its stock, or use its other fixtures.
 

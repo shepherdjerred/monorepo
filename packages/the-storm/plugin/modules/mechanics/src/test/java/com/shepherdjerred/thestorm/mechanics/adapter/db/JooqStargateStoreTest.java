@@ -117,6 +117,39 @@ final class JooqStargateStoreTest {
     }
   }
 
+  @Test
+  void retiringTheOldShopGatesKeepsTheirNetworkAndEveryOtherGate() throws Exception {
+    store.createNetwork(new StargateNetwork(NETWORK, "Public", new NetworkAccess.Public())).get();
+    var other = circleGate(GATE, "Hambassy", 0);
+    store.createGate(other).get();
+    store
+        .createGate(
+            circleGate(UUID.fromString("1f1e1dff-e4a6-3261-bf92-a0a3df2d5485"), "Bottom Shop", 100))
+        .get();
+    store
+        .createGate(
+            circleGate(UUID.fromString("c1d08dfd-0b12-30bc-8860-502aa3a863b1"), "Sky Shop", 200))
+        .get();
+
+    applySql(database, "V5__retire_old_shop_gates.sql");
+
+    assertThat(store.load().get().gates()).containsExactly(other);
+    assertThat(store.load().get().networks()).hasSize(1);
+  }
+
+  private static Stargate circleGate(UUID id, String name, int x) {
+    return new Stargate(
+        id,
+        NETWORK,
+        name,
+        OWNER,
+        WORLD,
+        new Pos(x, 65, 2),
+        new StargateFrame(new Pos(x + 3, 63, 3), Direction.EAST, StargateFrame.Shape.LEGACY_CIRCLE),
+        null,
+        false);
+  }
+
   private void applySql(StormDatabase target, String migration) throws Exception {
     try (var input = getClass().getResourceAsStream("/db/migration/mechanics/" + migration)) {
       if (input == null) throw new IllegalStateException("missing migration " + migration);
