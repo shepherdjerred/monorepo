@@ -10,6 +10,26 @@ fn translate(request: Value) -> Result<Value, GatewayError> {
 }
 
 #[test]
+fn a_refusal_is_carried_over_when_there_is_one() -> TestResult {
+    for (refusal, expected) in [
+        (json!(null), json!([{"type": "text", "text": "x"}])),
+        (json!(""), json!([{"type": "text", "text": "x"}])),
+        (
+            json!("No."),
+            json!([{"type": "text", "text": "x"}, {"type": "text", "text": "No."}]),
+        ),
+    ] {
+        let body = translate(hello(&json!({"messages": [
+            {"role": "user", "content": "hi"},
+            {"role": "assistant", "content": "x", "refusal": refusal},
+            {"role": "user", "content": "why?"}
+        ]})))?;
+        assert_eq!(body["messages"][1]["content"], expected, "{refusal}");
+    }
+    Ok(())
+}
+
+#[test]
 fn a_tool_conversation_becomes_a_messages_request() -> TestResult {
     let body = translate(json!({
         "model": HAIKU,
@@ -193,6 +213,14 @@ fn whatever_cannot_be_translated_is_refused_by_name() {
         (
             message(json!({"role": "function", "content": "x"})),
             "'function'",
+        ),
+        (
+            message(json!({"role": "assistant", "content": "x", "refusal": 123})),
+            "'refusal'",
+        ),
+        (
+            message(json!({"role": "assistant", "content": "x", "refusal": true})),
+            "'refusal'",
         ),
         (message(json!({"role": "user", "content": ""})), "'user'"),
         (

@@ -61,6 +61,19 @@ struct Prepared {
     translated: Option<ClaudeRequest>,
 }
 
+/// Why a request could not be written for a provider.
+enum Unprepared {
+    /// It asks for something that Claude cannot do. Another provider may take it.
+    Untranslatable(GatewayError),
+    Failed(GatewayError),
+}
+
+impl From<GatewayError> for Unprepared {
+    fn from(error: GatewayError) -> Self {
+        Self::Failed(error)
+    }
+}
+
 enum Answer {
     Response(reqwest::Response),
     /// The connection was never made, so nothing ran.
@@ -99,7 +112,15 @@ impl Dispatch<'_> {
     ) -> Result<Served, Unserved> {
         let model = decision.model.as_deref();
         let renamed = model.filter(|_| decision.alias_applied.is_some());
-        let primary = self.prepare(decision.provider, renamed, inbound)?;
+        let primary = match self.prepare(decision.provider, renamed, inbound) {
+            Ok(primary) => primary,
+            Err(Unprepared::Failed(error)) => return Err(error.into()),
+            Err(Unprepared::Untranslatable(error)) => {
+                let reason = FallbackReason::Unsupported;
+                let served = self.try_fallbacks(reason, decision, inbound).await?;
+                return served.ok_or_else(|| error.into());
+            }
+        };
         let allowed = decision.fallbacks.is_empty()
             || model.is_none_or(|model| {
                 self.state.breaker.allows(&RouteTarget {
@@ -123,9 +144,33 @@ impl Dispatch<'_> {
             None
         };
 
-        let mut reason = failed
+        let reason = failed
             .as_ref()
             .map_or(FallbackReason::CircuitOpen, Answer::reason);
+        if let Some(served) = self.try_fallbacks(reason, decision, inbound).await? {
+            return Ok(served);
+        }
+
+        // Nobody else could answer. The first failure is the one that explains the request.
+        let answer = match failed {
+            Some(answer) => {
+                if let Some(model) = renamed {
+                    inbound.rename_model(model);
+                }
+                answer
+            }
+            None => self.ask(&primary, model, renamed, inbound).await?,
+        };
+        Ok(primary_answer(decision, primary, answer.into_result()?))
+    }
+
+    /// Ask each fallback in turn. `None` means that none of them could answer.
+    async fn try_fallbacks(
+        &self,
+        mut reason: FallbackReason,
+        decision: &PolicyDecision,
+        inbound: &mut InboundBody,
+    ) -> Result<Option<Served>, Unserved> {
         let mut from = decision.provider;
         for (passed_over, target) in (1..).zip(&decision.fallbacks) {
             let result = self.fall_back(target, passed_over, decision, inbound).await;
@@ -143,7 +188,7 @@ impl Dispatch<'_> {
                     outcome,
                 });
             match result {
-                FallbackResult::Served(served) => return Ok(*served),
+                FallbackResult::Served(served) => return Ok(Some(*served)),
                 FallbackResult::Stopped(error) => return Err(error),
                 FallbackResult::Skipped(FallbackOutcome::Failed(next)) => {
                     from = target.provider;
@@ -152,18 +197,7 @@ impl Dispatch<'_> {
                 FallbackResult::Skipped(_) => {}
             }
         }
-
-        // Nobody else could answer. The first failure is the one that explains the request.
-        let answer = match failed {
-            Some(answer) => {
-                if let Some(model) = renamed {
-                    inbound.rename_model(model);
-                }
-                answer
-            }
-            None => self.ask(&primary, model, renamed, inbound).await?,
-        };
-        Ok(primary_answer(decision, primary, answer.into_result()?))
+        Ok(None)
     }
 
     async fn fall_back(
@@ -229,7 +263,7 @@ impl Dispatch<'_> {
         provider: Provider,
         model: Option<&str>,
         inbound: &InboundBody,
-    ) -> Result<Prepared, GatewayError> {
+    ) -> Result<Prepared, Unprepared> {
         let path = upstream_path(self.route, self.rest, provider, model)?;
         let credential = resolve_upstream_key(&self.state.config, provider)?;
         let mut headers =
@@ -242,7 +276,7 @@ impl Dispatch<'_> {
                 HeaderValue::from_static(ANTHROPIC_VERSION),
             );
             let body = inbound.json().cloned().unwrap_or_default();
-            Some(translate_request(body, model)?)
+            Some(translate_request(body, model).map_err(Unprepared::Untranslatable)?)
         } else {
             None
         };

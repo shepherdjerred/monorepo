@@ -76,8 +76,8 @@ cache prompts.
 - **Unsupported parameters** get a `400` that names them, never silence. Examples
   are `seed`, `n` above 1, `logprobs`, non-zero penalties, `json_object`,
   `verbosity`, `prompt_cache_key`, custom tools and audio. A value that changes
-  nothing, such as `n: 1`, is accepted. A fallback chain skips Claude for such a
-  request.
+  nothing, such as `n: 1`, is accepted. An alias with a fallback chain skips Claude
+  for such a request, and returns the `400` only if no other target answers.
 - **Rules that differ between Claude models** are left to Anthropic, whose `400`
   reaches the caller. For example, recent models refuse most `temperature` values,
   a forced `tool_choice` and a final assistant message.
@@ -119,9 +119,11 @@ While `fallback_chain` is empty, `fallback_provider` with `fallback_model` acts 
 a chain of one. An update that omits `fallback_chain` or `retry_on_statuses` keeps
 the saved value.
 
-- **When it moves on:** a connection that was never made, or a status in
-  `retry_on_statuses`. A timeout (`408`, `504`) or a connection lost after sending
-  ends the request, because the provider may have run it.
+- **When it moves on:** a connection that was never made, a status in
+  `retry_on_statuses`, or a chat completion that
+  [cannot be translated for Claude](#chat-completions-with-claude). A timeout
+  (`408`, `504`) or a connection lost after sending ends the request, because the
+  provider may have run it.
 - **What a key may reach:** a key may use an alias if it allows the alias name or
   its first target. A fallback is stricter: the key must allow the fallback model
   itself. Kill switches and budgets are checked again for each fallback.

@@ -146,8 +146,13 @@ fn assistant_content(message: &mut Fields) -> Result<Vec<Value>> {
             });
         }
     }
-    if let Some(refusal) = message.take("refusal") {
-        blocks.push(json!({"type": "text", "text": refusal}));
+    // OpenAI's own answers carry `null`, which counts as absent.
+    match message.take("refusal") {
+        None => {}
+        // Claude refuses an empty text block.
+        Some(Value::String(refusal)) if refusal.is_empty() => {}
+        Some(Value::String(refusal)) => blocks.push(json!({"type": "text", "text": refusal})),
+        Some(_) => return Err(bad("a message's 'refusal' must be a string")),
     }
     // OpenAI's own answers carry this, and clients send them back whole.
     message.only("annotations", &[json!([])])?;

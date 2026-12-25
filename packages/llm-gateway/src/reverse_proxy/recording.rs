@@ -13,6 +13,7 @@ use serde_json::Value;
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Instant;
+use tokio::sync::oneshot;
 
 pub(super) struct FinalizeContext {
     pub(super) store: Arc<dyn GatewayStore>,
@@ -27,6 +28,7 @@ pub(super) struct FinalizeContext {
     pub(super) runs_model: bool,
     pub(super) endpoint: String,
     pub(super) fallback_count: u16,
+    /// The provider's status, which decides what it charged for.
     pub(super) status_code: u16,
     pub(super) started_at: DateTime<Utc>,
     pub(super) timer: Instant,
@@ -39,7 +41,24 @@ pub(super) struct FinalizeContext {
     pub(super) content_encoding: Option<String>,
 }
 
-pub(super) async fn finalize_http_turn(ctx: FinalizeContext, capture: TeeCapture) {
+/// Record the turn once the provider's answer has ended, even if the client is gone by then.
+///
+/// Send the status the client got if it is not the provider's. Dropping the sender keeps that one.
+pub(super) fn record_when_done(
+    ctx: FinalizeContext,
+    capture: oneshot::Receiver<TeeCapture>,
+) -> oneshot::Sender<u16> {
+    let (sender, client_status) = oneshot::channel();
+    tokio::spawn(async move {
+        if let Ok(capture) = capture.await {
+            let client_status = client_status.await.unwrap_or(ctx.status_code);
+            finalize_http_turn(ctx, capture, client_status).await;
+        }
+    });
+    sender
+}
+
+async fn finalize_http_turn(ctx: FinalizeContext, capture: TeeCapture, client_status: u16) {
     let ended_at = Utc::now();
     let duration_ms = u64::try_from(ctx.timer.elapsed().as_millis()).unwrap_or(u64::MAX);
 
@@ -95,7 +114,7 @@ pub(super) async fn finalize_http_turn(ctx: FinalizeContext, capture: TeeCapture
         operation: ctx.operation.as_str().to_owned(),
         endpoint: ctx.endpoint,
         caller: ctx.caller,
-        status_code: ctx.status_code,
+        status_code: client_status,
         duration_ms,
         usage,
         ttft_ms: capture.facts.ttft_ms,

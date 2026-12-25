@@ -23,7 +23,7 @@ use inbound::InboundBody;
 use observer::ResponseObserver;
 use operation::Operation;
 use realtime::{RealtimeSessionMeta, handle_realtime_ws};
-use recording::{FinalizeContext, finalize_http_turn, record_api_turn};
+use recording::{FinalizeContext, record_api_turn, record_when_done};
 use rejections::{BUDGET_WARNING_HEADER, RejectionRecorder, budget_warning};
 use routing::Dispatch;
 use serde_json::json;
@@ -400,7 +400,7 @@ async fn handle_proxy(
     );
     let client_content_type = content_type.clone();
     let (tx, rx) = oneshot::channel::<TeeCapture>();
-    let finalize_ctx = FinalizeContext {
+    let recorded = FinalizeContext {
         store: state.store.clone(),
         catalog: state.catalog.clone(),
         telemetry: state.telemetry.clone(),
@@ -428,11 +428,7 @@ async fn handle_proxy(
         content_encoding,
     };
 
-    tokio::spawn(async move {
-        if let Ok(capture) = rx.await {
-            finalize_http_turn(finalize_ctx, capture).await;
-        }
-    });
+    let client_status = record_when_done(recorded, rx);
 
     let byte_stream = TeeStream::new(upstream_resp.bytes_stream(), observer, tx);
     let body =
@@ -442,7 +438,11 @@ async fn handle_proxy(
                     .await
                 {
                     Ok(translated) => translated,
-                    Err(err) => return error_response(&err),
+                    Err(err) => {
+                        let response = error_response(&err);
+                        let _ = client_status.send(response.status().as_u16());
+                        return response;
+                    }
                 };
             client_resp_headers.remove(CONTENT_LENGTH);
             client_resp_headers.insert(
