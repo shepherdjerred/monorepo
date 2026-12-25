@@ -23,6 +23,8 @@ if (length > limit) throw new InvalidOperationException("Oracle input exceeds li
 var configuredTimeout = execution.GetProperty("matchTimeoutMilliseconds").GetInt32();
 if (configuredTimeout <= 0) throw new InvalidOperationException("Match timeout must be positive");
 var matchTimeout = selfCheck ? TimeSpan.FromSeconds(30) : TimeSpan.FromMilliseconds(configuredTimeout);
+var matchAttempts = execution.GetProperty("matchAttempts").GetInt32();
+if (matchAttempts <= 0) throw new InvalidOperationException("Match attempts must be positive");
 using var document = JsonDocument.Parse(new string(input, 0, length));
 ProtocolValidator.Validate(document.RootElement, protocol.RootElement.GetProperty("$defs").GetProperty("request"));
 var results = new List<object>();
@@ -30,13 +32,7 @@ foreach (var request in document.RootElement.GetProperty("requests").EnumerateAr
 {
     var pattern = request.GetProperty("pattern").GetString()!;
     var value = request.GetProperty("value").GetString()!;
-    var result = "unknown";
-    try
-    {
-        result = Regex.IsMatch(value, pattern, RegexOptions.IgnoreCase, matchTimeout) ? "match" : "no_match";
-    }
-    catch (ArgumentException) { }
-    catch (RegexMatchTimeoutException) when (!selfCheck) { }
+    var result = Evaluate(pattern, value);
     results.Add(new { pattern, value, result });
 }
 var output = JsonSerializer.SerializeToElement(new {
@@ -46,3 +42,19 @@ var output = JsonSerializer.SerializeToElement(new {
 });
 ProtocolValidator.Validate(output, protocol.RootElement.GetProperty("$defs").GetProperty("response"));
 Console.Write(output.GetRawText());
+
+// The match deadline is wall-clock time, so a paused process (CPU quota, busy host) can expire
+// on a cheap pattern. Production retries it; only a pattern that expires every time is unknown.
+string Evaluate(string pattern, string value)
+{
+    for (var attempt = 0; attempt < matchAttempts; attempt++)
+    {
+        try
+        {
+            return Regex.IsMatch(value, pattern, RegexOptions.IgnoreCase, matchTimeout) ? "match" : "no_match";
+        }
+        catch (ArgumentException) { return "unknown"; }
+        catch (RegexMatchTimeoutException) when (!selfCheck) { }
+    }
+    return "unknown";
+}
