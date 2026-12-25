@@ -116,16 +116,16 @@
     "packages/browser": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 8124,
-        "modules": 53,
-        "transitivePairs": 403,
-        "edgesPerModule": 2.79,
-        "exports": 260,
+        "sourceLines": 10606,
+        "modules": 64,
+        "transitivePairs": 752,
+        "edgesPerModule": 3.13,
+        "exports": 326,
         "entryPoints": 10,
         "versionedIds": 0,
         "workspaceDeps": 6
       },
-      "reason": "Added temporary storm-public profiles that can be read and deleted, guards against overlapping profile starts, stops, and deletions, and operation errors with stable codes, all of which Storm promotion needs to leave PinchTab."
+      "reason": "Added accessibility snapshots, paired captures, and checked at-most-once actions (src/core/accessibility), which Storm promotion needs before it can act on signed-in accounts without PinchTab."
     },
     "packages/code-review": {
       "mode": "growing",

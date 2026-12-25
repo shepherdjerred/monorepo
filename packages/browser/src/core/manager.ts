@@ -1,5 +1,6 @@
 import { mkdir } from "node:fs/promises";
 import os from "node:os";
+import type { AccessibilitySnapshotInput } from "#contract/accessibility-schemas.ts";
 import type * as Fleet from "#contract/fleet-schemas.ts";
 import type * as Wire from "#contract/schemas.ts";
 import type { BrowserEngineAdapter } from "#engine/adapter.ts";
@@ -10,10 +11,17 @@ import {
   DEFAULT_NAVIGATION_POLICY,
   type NavigationPolicy,
 } from "#security/policy.ts";
+import { readElementState } from "./accessibility/element-state.ts";
+import {
+  buildAccessibilitySnapshot,
+  capturePage,
+  type ScanContext,
+} from "./accessibility/snapshot.ts";
 import { BrowserEnvironment, runBrowserDoctor } from "./doctor.ts";
 import { EventLog } from "./event-log.ts";
 import { buildDaemonStatus, buildFleetOverview } from "./fleet.ts";
 import { ProfileStore } from "./profiles.ts";
+import { runAction } from "./run-action.ts";
 import { describeSession } from "./session-launch.ts";
 import { SessionPool } from "./session-pool.ts";
 import * as TA from "./tab-actions.ts";
@@ -238,13 +246,10 @@ export class BrowserManager {
       },
     });
   }
-  snapshot(s: Wire.ScopeName, i: Wire.SnapshotInput) {
-    const { tab, session } = this.getOwnedTab(s, i.tabId);
-    return TA.buildTabSnapshot({
-      adapter: this.adapter,
+  private scanContext(s: Wire.ScopeName, tabId: string): ScanContext {
+    const { tab, session } = this.getOwnedTab(s, tabId);
+    return {
       tab,
-      input: i,
-      idpiMode: this.idpiMode,
       extraTrustedDomains: this.extraTrustedDomains,
       onWarning: (url, detail) => {
         this.events.recordTab("idpi_warning", session, url, detail);
@@ -252,22 +257,34 @@ export class BrowserManager {
       onBlocked: (url, detail) => {
         this.events.recordTab("idpi_blocked", session, url, detail);
       },
+    };
+  }
+
+  snapshot(s: Wire.ScopeName, i: Wire.SnapshotInput) {
+    return TA.buildTabSnapshot({
+      ...this.scanContext(s, i.tabId),
+      adapter: this.adapter,
+      input: i,
+      idpiMode: this.idpiMode,
     });
   }
-  async action(s: Wire.ScopeName, i: Wire.ActionInput) {
+  accessibilitySnapshot = (s: Wire.ScopeName, i: AccessibilitySnapshotInput) =>
+    buildAccessibilitySnapshot(this.scanContext(s, i.tabId), i);
+  capture = (s: Wire.ScopeName, tabId: string) =>
+    capturePage(this.scanContext(s, tabId));
+  action(s: Wire.ScopeName, i: Wire.ActionInput) {
     assertScopeCapability(s, "browse", this.capabilityOverrides);
     const { tab, session } = this.getOwnedTab(s, i.tabId);
-    try {
-      return await TA.executeTabAction(this.adapter, tab, session, i);
-    } catch (error) {
-      this.events.recordTab(
-        "action_error",
-        session,
-        tab.page.url(),
-        `${i.kind} failed: ${error instanceof Error ? error.message : String(error)}`,
-      );
-      throw error;
-    }
+    return runAction({
+      adapter: this.adapter,
+      tab,
+      session,
+      tabs: this.tabs,
+      input: i,
+      onError: (url, detail) => {
+        this.events.recordTab("action_error", session, url, detail);
+      },
+    });
   }
   screenshot = (s: Wire.ScopeName, i: Wire.ScreenshotInput) =>
     TA.captureTabScreenshot(this.adapter, this.getOwnedTab(s, i.tabId).tab, i);
@@ -299,6 +316,15 @@ export class BrowserManager {
     TQ.applyTabEmulation(this.getOwnedTab(s, i.tabId).tab, i);
   queryElement = (s: Wire.ScopeName, i: Wire.ElementQueryInput) =>
     TA.queryTabElement(this.adapter, this.getOwnedTab(s, i.tabId).tab, i);
+  readElementState(
+    s: Wire.ScopeName,
+    i: { tabId: string; target: string; attribute?: string | undefined },
+  ) {
+    return readElementState(this.getOwnedTab(s, i.tabId).tab, i);
+  }
+  /** Whether this tab's refs come from an accessibility snapshot. */
+  usesAccessibilityRefs = (s: Wire.ScopeName, tabId: string) =>
+    this.getOwnedTab(s, tabId).tab.accessibility !== null;
   async saveVideoPath(s: Wire.ScopeName, tabId: string) {
     const video = this.getOwnedTab(s, tabId).tab.page.video();
     if (video === null) return { videoPath: null };

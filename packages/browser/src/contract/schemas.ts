@@ -99,6 +99,9 @@ export const TabInfoSchema = z.object({
   activeFrameUrl: z.string().nullable(),
   createdAt: z.string(),
   lastActiveAt: z.string(),
+  /** Status of the page this call loaded; absent when nothing was loaded. */
+  httpStatus: z.number().int().optional(),
+  retryAfter: z.string().optional(),
 });
 export type TabInfo = z.infer<typeof TabInfoSchema>;
 
@@ -177,6 +180,7 @@ export const ActionKindSchema = z.enum([
   "check",
   "uncheck",
   "scroll",
+  "focus",
 ]);
 export type ActionKind = z.infer<typeof ActionKindSchema>;
 
@@ -192,14 +196,54 @@ export const ActionInputSchema = z.object({
   deltaY: z.number().optional(),
   timeoutMs: z.number().int().min(200).max(60_000).default(15_000),
   force: z.boolean().default(false),
+  /**
+   * Refuses the action unless a real pointer or key could do it, and reports an
+   * undeclared navigation as an error. Always on after an accessibility
+   * snapshot.
+   */
+  checked: z.literal(true).optional(),
+  /** Overrides the session's pointer and typing style for this action. */
+  humanize: z.boolean().optional(),
+  /** Declares that this action is expected to navigate. */
+  waitNav: z.boolean().optional(),
+  /** Declares a form submission; it is dispatched at most once. */
+  submit: z.boolean().optional(),
+  scrollX: z.number().optional(),
+  scrollY: z.number().optional(),
 });
 export type ActionInput = z.infer<typeof ActionInputSchema>;
+
+const SubmitStateSchema = z.object({
+  url: z.string(),
+  dialogOpen: z.boolean(),
+});
+
+/** What the page visibly did after a declared submission. */
+export const SubmitOutcomeSchema = z.object({
+  status: z.enum(["succeeded", "pending"]),
+  signal: z.enum([
+    "url_changed",
+    "document_changed",
+    "dialog_closed",
+    "no_terminal_change",
+  ]),
+  dispatch: z.literal("acknowledged"),
+  elapsedMs: z.number().int().nonnegative(),
+  before: SubmitStateSchema,
+  after: SubmitStateSchema,
+});
+export type SubmitOutcome = z.infer<typeof SubmitOutcomeSchema>;
 
 export const ActionResultSchema = z.object({
   ok: z.boolean(),
   tabId: z.string(),
   kind: ActionKindSchema,
   url: z.string(),
+  /** The fields below are set by checked actions only. */
+  navigated: z.boolean().optional(),
+  postState: SubmitOutcomeSchema.optional(),
+  openedTabIds: z.array(z.string()).optional(),
+  warning: z.string().optional(),
 });
 export type ActionResult = z.infer<typeof ActionResultSchema>;
 

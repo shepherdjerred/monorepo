@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { Page } from "patchright-core";
+import type { Page, Response } from "patchright-core";
 import type {
   NavigateInput,
   OpenTabInput,
@@ -36,6 +36,7 @@ export function createManagedTab(options: {
     page: options.page,
     activeFrame: null,
     lastSnapshotText: undefined,
+    accessibility: null,
     consoleLog: [],
     pageErrors: [],
     networkLog: [],
@@ -99,6 +100,18 @@ export function createManagedTab(options: {
   });
 
   return tab;
+}
+
+/** The page's own answer, so a caller can see a rate limit or a refusal. */
+async function describeResponse(
+  response: Response | null,
+): Promise<Pick<TabInfo, "httpStatus" | "retryAfter">> {
+  if (response === null) return {};
+  const retryAfter = await response.headerValue("retry-after");
+  return {
+    httpStatus: response.status(),
+    ...(retryAfter === null ? {} : { retryAfter }),
+  };
 }
 
 export async function formatTabInfo(tab: ManagedTab): Promise<TabInfo> {
@@ -180,9 +193,10 @@ export async function openManagedTab(options: {
   if (options.input.initScript !== undefined) {
     await page.addInitScript(options.input.initScript);
   }
+  let response: Response | null = null;
   if (options.input.url !== undefined) {
     try {
-      await page.goto(options.input.url, {
+      response = await page.goto(options.input.url, {
         waitUntil: options.input.waitUntil,
         timeout: options.input.timeoutMs,
       });
@@ -195,7 +209,10 @@ export async function openManagedTab(options: {
       throw error;
     }
   }
-  return formatTabInfo(tab);
+  return {
+    ...(await formatTabInfo(tab)),
+    ...(await describeResponse(response)),
+  };
 }
 
 export async function navigateManagedTab(options: {
@@ -207,8 +224,9 @@ export async function navigateManagedTab(options: {
   assertAllowedNavigationUrl(options.input.url, options.navigationPolicy);
   options.tab.activeFrame = null;
   options.tab.lastSnapshotText = undefined;
+  let response: Response | null;
   try {
-    await options.tab.page.goto(options.input.url, {
+    response = await options.tab.page.goto(options.input.url, {
       waitUntil: options.input.waitUntil,
       timeout: options.input.timeoutMs,
     });
@@ -219,7 +237,10 @@ export async function navigateManagedTab(options: {
     );
     throw error;
   }
-  return formatTabInfo(options.tab);
+  return {
+    ...(await formatTabInfo(options.tab)),
+    ...(await describeResponse(response)),
+  };
 }
 
 export async function closeManagedTab(options: {
