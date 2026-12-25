@@ -18,9 +18,9 @@ use serde_json::Value;
 use std::collections::HashMap;
 use uuid::Uuid;
 
+use super::backend_outcome::record_backend_outcome;
 use super::collector::UploadBackoff;
 use super::paths::data_directory;
-use super::replay::record_backend_outcome;
 use super::state::{StateHub, clear_runtime_error, observe_upgrade_requirement, update_state};
 use super::usage::UsageQueue;
 

@@ -17,14 +17,14 @@ use tokio::sync::watch;
 use uuid::Uuid;
 
 use super::RuntimeCommand;
+use super::backend_outcome::record_backend_outcome;
 use super::collection;
 use super::gameflow::collect_once;
 use super::live_game::LiveGame;
 use super::pairing::{CommandContext, PendingPairing, handle_command, poll_pairing};
 use super::paths::outbox_path;
 use super::replay::{
-    ReplayUploadTask, cancel_replay_upload, finish_replay_upload, record_backend_outcome,
-    start_replay_upload,
+    ReplayUploadTask, cancel_replay_upload, finish_replay_upload, start_replay_upload,
 };
 use super::state::{StateHub, observe_upgrade_requirement, set_error, update_state};
 use super::upload::{UploadContext, upload_pending};
