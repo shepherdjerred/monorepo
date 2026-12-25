@@ -435,7 +435,7 @@ final class Summons implements MatchSummons {
       return false;
     }
     tracker.hit(victim, damage, Optional.of(attacker.getUniqueId()), hit.attack());
-    victim.setVelocity(Places.vector(CombatListener.push(source, attacker, victim, random)));
+    victim.setVelocity(Places.vector(HitKnockback.push(source, attacker, victim, random)));
     if (melee) {
       CombatListener.sprintReset(attacker);
     }

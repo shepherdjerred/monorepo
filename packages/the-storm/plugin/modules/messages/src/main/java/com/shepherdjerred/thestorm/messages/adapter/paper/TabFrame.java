@@ -5,6 +5,8 @@ import com.shepherdjerred.thestorm.core.players.PlayerVisibility;
 import com.shepherdjerred.thestorm.messages.app.SeasonalPresence;
 import com.shepherdjerred.thestorm.messages.domain.MessagesCopy;
 import java.util.Optional;
+import java.util.UUID;
+import java.util.function.Predicate;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.entity.Player;
@@ -12,11 +14,16 @@ import org.bukkit.entity.Player;
 /**
  * The general tab list's header and footer. Every caller shows the same content, so the frame never
  * alternates between layouts. Player rows keep their plain names.
+ *
+ * @param header the first lines
+ * @param footer the last lines
+ * @param inGame whether a player's match draws its own frame for them; theirs is left alone
  */
-public record TabFrame(Component header, Component footer) {
+public record TabFrame(Component header, Component footer, Predicate<UUID> inGame) {
 
   /** Shows the frame, with the players {@code viewer} can see counted and the active season. */
   public void show(Player viewer, Optional<SeasonalPresence.Lines> seasonal) {
+    if (inGame.test(viewer.getUniqueId())) return;
     var server = viewer.getServer();
     var count =
         server.getOnlinePlayers().stream()

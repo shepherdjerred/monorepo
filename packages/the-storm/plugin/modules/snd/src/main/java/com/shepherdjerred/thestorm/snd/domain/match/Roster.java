@@ -46,7 +46,10 @@ final class Roster {
     if (draft.phase instanceof Phase.Preview) {
       draft.effect(new MatchEffect.PreviewMap(List.of(join.id()), draft.map().spectatorPoint()));
     }
-    draft.announce(Notice.of(NoticeKind.JOINED, "player", join.name()));
+    // Bots fill the lobby by the dozen: the boss bar and sidebar count them, chat does not.
+    if (!join.id().isBot()) {
+      draft.announce(Notice.of(NoticeKind.JOINED, "player", join.name()));
+    }
     return Optional.empty();
   }
 
@@ -106,7 +109,7 @@ final class Roster {
     Voting.withdraw(draft, member.id());
     draft.remove(member.id());
     draft.effect(new MatchEffect.Restore(member.id()));
-    if (draft.phase.admits() || draft.phase instanceof Phase.Freeze) {
+    if (!member.id().isBot() && (draft.phase.admits() || draft.phase instanceof Phase.Freeze)) {
       draft.announce(Notice.of(NoticeKind.LEFT, "player", member.name()));
     }
   }
