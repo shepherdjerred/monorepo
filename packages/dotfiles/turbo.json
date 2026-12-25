@@ -1,0 +1,10 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "lint": {
+      // Strict env mode strips DEVELOPER_DIR; lint.ts must see an exported one.
+      "env": ["$TURBO_EXTENDS$", "DEVELOPER_DIR"]
+    }
+  }
+}
