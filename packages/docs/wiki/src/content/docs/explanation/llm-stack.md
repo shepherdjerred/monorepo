@@ -94,10 +94,11 @@ to subscription hosts. The proxy can decrypt six of them
 | `api2.cursor.sh`                    | `cursor` | Connect / gRPC calls  |
 
 The current CA predates `api2.cursor.sh` and does not permit it. The proxy
-tunnels a host that its CA does not permit, so Grok Build keeps working and
-interception starts once a CA that covers the host is deployed. That host's
-payloads have no published schema. Its streaming calls are therefore recorded
-without a model, usage or price.
+tunnels a host that its CA does not permit, so Grok Build keeps working. The host
+is also on the passthrough list from the start. A CA that covers it can therefore
+be deployed first, and interception starts when an operator removes the entry,
+after every workstation trusts that CA. That host's payloads have no published
+schema. Its streaming calls are therefore recorded without a model, usage or price.
 
 An operator can also pass a listed host through unread, without a deploy, when a
 CLI update breaks under interception (`packages/llm-gateway/README.md`).

@@ -217,6 +217,12 @@ async fn postgres_passthrough_changes_are_shared_and_logged() -> TestResult {
     let schema = IsolatedSchema::create().await?;
     let (store, other) = (schema.replica().await?, schema.replica().await?);
     let host = "api2.cursor.sh".to_owned();
+    // Migrating listed Grok Build's host, so that a new CA alone does not start its interception.
+    let seeded = store.list_passthroughs().await?;
+    assert_eq!(
+        seeded.iter().map(|p| &*p.host).collect::<Vec<_>>(),
+        [&*host]
+    );
     for reason in ["pinning", "wire format"] {
         store
             .set_passthrough(host.clone(), reason.to_owned())
@@ -230,6 +236,8 @@ async fn postgres_passthrough_changes_are_shared_and_logged() -> TestResult {
     other.delete_passthrough(&host).await?;
     assert!(other.delete_passthrough(&host).await.is_err());
     assert!(store.list_passthroughs().await?.is_empty());
+    let restarted = schema.replica().await?;
+    assert!(restarted.list_passthroughs().await?.is_empty());
 
     let query = AuditQuery {
         resource_type: Some("connect_passthrough".to_owned()),
@@ -238,7 +246,7 @@ async fn postgres_passthrough_changes_are_shared_and_logged() -> TestResult {
     };
     let log = store.audit_log(query).await?;
     let actions: Vec<_> = log.iter().map(|entry| &*entry.action).collect();
-    assert_eq!(actions, ["delete", "update", "create"]);
+    assert_eq!(actions, ["delete", "update", "update", "create"]);
     schema.drop().await?;
     Ok(())
 }

@@ -183,6 +183,12 @@ forward proxy must refresh `~/.toolkit/llm-gateway/ca.pem` and `ca-bundle.pem`.
    `agy`, or `muse`) so it loads the refreshed bundle,
    then confirm a new subscription turn appears in Hub `/llm/traces`.
 
+6. If the new CA is the first to permit `api2.cursor.sh`, Grok Build is still
+   passed through unread. Once steps 4 and 5 are done on every workstation, stop
+   Grok's background `agent-host` process on each of them, because it can still
+   hold the old CA. Then start interception by removing the host from the
+   passthrough list (`packages/llm-gateway/README.md`).
+
 :::caution
 Never install `ca.pem` into the OS system or login trust store. Keep trust
 scoped to `~/.toolkit/llm-gateway/` via `toolkit llm proxy`.
