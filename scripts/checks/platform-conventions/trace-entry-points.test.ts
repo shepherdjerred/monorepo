@@ -2,7 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, expect, test } from "vitest";
-import { checkTraceEntryPoints } from "./trace-entry-points.ts";
+import { checkTraceEntryPoints } from "./gate-otel.ts";
 
 const SERVICE = "packages/example/src/index.ts";
 const WORKER = "packages/example/src/worker.ts";
