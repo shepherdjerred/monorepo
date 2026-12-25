@@ -2013,7 +2013,13 @@ you verify its public receipt. Use `toolkit promotion resume TARGET --not-before
 with the earliest safe time including the community interval and buffer.
 This records the deadline without inventing a workflow receipt. It also
 acknowledges a previously filtered attempt for that specific destination.
-Keep a newly filtered submission paused for review.
+
+The account makes one scheduled Reddit post a day. Each sweep picks two due
+communities: the one that waited longest posts first, and the one with the best
+share of posts that stayed up is the backup. The backup starts an hour later. It
+opens today's post in a signed-out browser and stands down when that post is
+still public. It posts when the first run failed, was not confirmed, or was
+removed. Manual runs skip this limit but keep each community's interval.
 
 Reddit receipts are checked independently in a new anonymous profile. Its browser
 instance is stopped and its profile is deleted by the returned profile ID after
@@ -2189,7 +2195,9 @@ passed, the next sweep records the action as `unconfirmed`, releases a closed
 owner's lock and lets the target post again. The worst case is one extra bump or
 post, one full interval later. Two unconfirmed actions in a row raise an alert.
 Approved news is never sent twice: an unconfirmed attempt still counts as its
-submission. A filtered publication requires review of the removal.
+submission. A filtered publication requires review of the removal, except on
+Reddit: its filters act on single posts, so that community rests for seven days
+and then becomes due again.
 After that review, `resume <target>` acknowledges the affected occurrence.
 Resume clears the failure streak while retaining receipts, cooldowns and
 unresolved attempts. Explicit pauses remain independent of these checks.

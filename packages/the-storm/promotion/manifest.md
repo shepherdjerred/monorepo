@@ -32,7 +32,7 @@ Paid placements are recorded below; their budgets and targeting live in each ad 
 Reddit is active on a manually maintained per-sub cadence (see the inventory
 below): mcservers 1/7d, SMPs 1/wk, minecraftservers 24h, Finder 24h,
 MinecraftServer 24h. Vary copy per post. Enforce each subreddit's own rules and
-cooldown; there is no account-wide daily posting lock. Verify the public
+cooldown. Scheduled runs make one post a day, plus one backup if it does not stay up. Verify the public
 moderation outcome independently after each post. Automated publishing requires verified onboarding of
 each configured target, including its manual posts and earlier filter removals.
 Video production, owner-hosted play sessions and constant owner

@@ -1,5 +1,5 @@
 import { expireUncertainAttempts } from "./attempt-expiry.ts";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   assertPromotionUrl,
   initialPromotionState,
@@ -168,7 +168,7 @@ describe("resuming a standalone Reddit target after a manual publication", () =>
     );
   });
 
-  it("keeps a filter hold when a later action expires unconfirmed", () => {
+  it("rests a filtered community for a week, even when a later action expires unconfirmed", () => {
     const state = {
       ...paused,
       attempts: [
@@ -184,7 +184,15 @@ describe("resuming a standalone Reddit target after a manual publication", () =>
     };
     const expired = expireUncertainAttempts(target, state, now);
     expect(expired.attempts[1]?.status).toBe("unconfirmed");
-    expect(promotionModerationHold(expired)).not.toBeNull();
+    vi.useFakeTimers({ now: Date.parse("2026-11-15T19:59:00Z") });
+    expect(promotionModerationHold(expired)).toContain("2026-11-15T20:00:00");
+    expect(promotionRunBlocked({ ...expired, paused: false })).toBe(true);
+    vi.setSystemTime(Date.parse("2026-11-15T20:00:00Z"));
+    expect(promotionModerationHold(expired)).toBeNull();
+    expect(promotionModerationHold({ ...expired, targetId: "pmc" })).toContain(
+      "review the removal",
+    );
+    vi.useRealTimers();
   });
 
   it("keeps longer cooldowns and unresolved effects", () => {

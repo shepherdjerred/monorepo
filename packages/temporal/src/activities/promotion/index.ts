@@ -26,8 +26,6 @@ import { agentTaskSecretTokens } from "#activities/agent/agent-task-env.ts";
 import { runBudgetedPromotion } from "./control/budgeted-agent.ts";
 import {
   RedditAccountBusy,
-  readRedditPromotionAccount,
-  recoverClosedRedditOwner,
   withRedditPromotionAccount,
 } from "./reddit-outreach/ownership.ts";
 import { restoreRedditPromotionAccountActivity } from "./reddit-outreach/restore-account.ts";
@@ -56,7 +54,10 @@ import { resolvePromotionAbsenceActivity } from "./control/absence-resolution-ac
 import { allocatePromotionAi } from "./control/ai-allocation.ts";
 import { readPromotionSpend } from "./control/status.ts";
 import { preparePromotionNews } from "./publication/news-assignment.ts";
-import { assertPreviousRedditPostVisible } from "./publication/recheck-reddit.ts";
+import {
+  assertPreviousRedditPostVisible,
+  redditAccountDeferral,
+} from "./publication/recheck-reddit.ts";
 import { includeStormNewsReport } from "./news/report.ts";
 import {
   assertPromotionOwnership,
@@ -100,16 +101,15 @@ async function executePromotionTask(raw: PromotionRunInput): Promise<{
   if (preflight.result !== undefined) return preflight.result;
   const { config } = preflight;
   if (target.account === "reddit") {
-    // A retry must not overwrite the prior owner's settlement evidence when
-    // Temporal is unavailable or the previous writer still owns the account.
-    await recoverClosedRedditOwner(store, cancellationSignal);
-    const account = await readRedditPromotionAccount(store);
-    if (account.owner !== null)
-      return {
-        targetId: target.id,
-        status: "deferred",
-        summary: "The Reddit promotion account is already owned",
-      };
+    const deferral = await redditAccountDeferral({
+      target,
+      store,
+      occurrenceId,
+      signal: cancellationSignal,
+      scheduled: input.scheduled === true && input.mode === "run",
+    });
+    if (deferral !== null)
+      return { targetId: target.id, status: "deferred", summary: deferral };
   }
   const state = await updatePromotionState(store, target.id, (current) => {
     if (
