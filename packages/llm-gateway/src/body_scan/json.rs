@@ -428,7 +428,7 @@ fn known_key(raw: &[u8]) -> Option<&'static str> {
 
 #[cfg(test)]
 pub(crate) fn map_heap_bytes(map: &Map<String, Value>) -> usize {
-    crate::body_scan::json_memory::value_bytes(&Value::Object(map.clone()))
+    crate::body_scan::value_memory::value_bytes(&Value::Object(map.clone()))
 }
 
 #[cfg(test)]

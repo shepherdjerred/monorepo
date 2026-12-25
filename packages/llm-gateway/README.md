@@ -23,6 +23,7 @@ provider is rejected with `400`.
 
 All events of a session share its trace. A response that is cut off is recorded with
 basis `unknown`, and a session without any response with `not_applicable`.
+
 ### Subscription CONNECT proxy
 
 The proxy decrypts connections to the hosts in `INTERCEPTED_HOSTS` (`src/tls.rs`)
@@ -50,10 +51,10 @@ Memory for recording is bounded for the whole process, whatever clients send:
 - All captured bodies share 64 MiB. A body that finds no room is cut short, as
   if it were over 8 MiB.
 - Turns are parsed one at a time, after the client has its answer.
-- Parsed JSON can take 100 times the memory of its text. A body whose JSON would
+- Parsed JSON can take 70 times the memory of its text. A body whose JSON would
   need over 32 MiB besides its strings is archived as
   `{"unparsed": true, "bytes": ..., "text": ...}`. Its usage and model are still
-  recorded. A real session of 8 MiB needs about 3 MiB.
+  recorded. A coding session of 8 MiB needs about 8 MiB.
 - Bodies waiting for the archive share 64 MiB. A turn that finds no room within
   two seconds is recorded with its usage and without its bodies.
 

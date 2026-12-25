@@ -376,8 +376,8 @@ async fn measure() -> TestResult {
     // One with more structure than is allowed, the largest that is, and many small ones.
     for (objects, expected, sends) in [
         (MIB, 400, TURNS),
-        (MIB / 28, 200, TURNS),
-        (80, 200, 8 * TURNS),
+        (66_000, 200, TURNS),
+        (129, 200, 8 * TURNS),
     ] {
         let objects = r#"{"":0},"#.repeat(objects);
         let body = format!(r#"{{"model":"gpt-6-luna","input":[{objects}{{}}]}}"#);

@@ -31,6 +31,18 @@ pub struct TokenLabels {
     pub token_type: String,
 }
 
+impl TokenLabels {
+    pub(super) fn new(turn: &TurnDimensionLabels, token_type: &str) -> Self {
+        Self {
+            provider: turn.provider.clone(),
+            model: turn.model.clone(),
+            billing_mode: turn.billing_mode.clone(),
+            caller: turn.caller.clone(),
+            token_type: token_type.to_owned(),
+        }
+    }
+}
+
 #[derive(Clone, Debug, Hash, PartialEq, Eq, EncodeLabelSet)]
 pub struct QuotaLabels {
     pub provider: String,

@@ -212,15 +212,15 @@ mod tests {
         let refused = memory.read_batch(dense(100_000)).await;
         assert!(matches!(refused, Err(GatewayError::BadRequest(_))));
 
-        let first = memory.read_batch(dense(40_000)).await?;
-        let second = memory.read_batch(dense(40_000)).await?;
-        let third = memory.read_batch(dense(40_000));
+        let first = memory.read_batch(dense(60_000)).await?;
+        let second = memory.read_batch(dense(60_000)).await?;
+        let third = memory.read_batch(dense(60_000));
         tokio::pin!(third);
         let waited = tokio::time::timeout(Duration::from_millis(50), &mut third).await;
         assert!(waited.is_err());
         // One held room and the other is queued for it, but a small request passes both.
         let small = async || {
-            let read = memory.read_batch(dense(80));
+            let read = memory.read_batch(dense(129));
             tokio::time::timeout(Duration::from_millis(50), read).await
         };
         let mut held = Vec::new();

@@ -21,7 +21,7 @@ pub(crate) fn value_bytes(value: &Value) -> usize {
 }
 
 /// What an object with this many fields takes besides its keys and values.
-fn object_bytes(fields: usize) -> usize {
+pub(super) fn object_bytes(fields: usize) -> usize {
     /// The hash of the key, the key and the value.
     const ENTRY_BYTES: usize = size_of::<u64>() + size_of::<String>() + size_of::<Value>();
     /// A position and one byte to find it.
