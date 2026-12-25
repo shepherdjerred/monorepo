@@ -1,7 +1,8 @@
 import path from "node:path";
 import { PresentationSchema } from "#protocol/media.ts";
 import type { z } from "zod";
-import { save, type CaptureRun } from "./model.ts";
+import type { CaptureRun } from "#protocol/capture-run.ts";
+import { save } from "./model.ts";
 import { sha256 } from "./media.ts";
 
 export function createCaptureSaver(directory: string, run: CaptureRun) {

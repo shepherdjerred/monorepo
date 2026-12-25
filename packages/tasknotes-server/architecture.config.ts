@@ -1,4 +1,5 @@
 import { defineArchitecture } from "@shepherdjerred/architecture";
+import { everythingExcept } from "./architecture/layers.ts";
 
 /**
  * The Facet sync server layers inward: `protocol/` (generated wire contract) ->
@@ -52,6 +53,29 @@ export default defineArchitecture({
         "Serves the built web client from disk and needs nothing from the sync engine.",
       from: "web-ui",
       to: ["protocol", "infrastructure", "v1", "routes", "middleware"],
+    },
+    {
+      name: "middleware-wraps-every-request",
+      comment:
+        "Middleware runs before any route. It takes what it needs from the sync engine's " +
+        "types and context, and must not build a database client or import a route.",
+      from: "middleware",
+      to: everythingExcept(
+        "middleware",
+        "config",
+        "metrics",
+        "protocol",
+        "v1",
+        "web-ui",
+      ),
+    },
+    {
+      name: "routes-take-their-dependencies",
+      comment:
+        "A route answers from what it is handed. Importing database bootstrap or " +
+        "middleware would tie a handler to process-global adapters.",
+      from: "routes",
+      to: everythingExcept("routes", "config", "metrics", "protocol", "v1"),
     },
   ],
   owners: [

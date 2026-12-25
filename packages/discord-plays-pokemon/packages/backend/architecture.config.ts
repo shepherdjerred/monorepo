@@ -1,4 +1,5 @@
 import { defineArchitecture } from "@shepherdjerred/architecture";
+import { everythingExcept } from "./architecture/layers.ts";
 
 /**
  * The core of this bot is an emulator and the game state driven from it.
@@ -108,6 +109,58 @@ export default defineArchitecture({
         "The driver joins the emulator, the goal bot and Discord. The web server calls it, never the reverse.",
       from: "lifecycle",
       to: ["webserver"],
+    },
+    {
+      name: "discord-is-one-way-to-drive-the-core",
+      comment:
+        "Chat commands and announcements over the emulator, the game and the driver. The " +
+        "stream, the web server and the goal bot are its peers, so none of them may be " +
+        "needed to run it.",
+      from: "discord",
+      to: everythingExcept(
+        "discord",
+        "config",
+        "emulator",
+        "game",
+        "lifecycle",
+        "logger",
+        "observability",
+        "util",
+      ),
+    },
+    {
+      name: "stream-only-watches-the-core",
+      comment:
+        "The Go-Live stream sends frames and audio. The driver constructs it, so it takes " +
+        "nothing from the driver, the goal bot or another transport.",
+      from: "stream",
+      to: everythingExcept(
+        "stream",
+        "config",
+        "emulator",
+        "game",
+        "logger",
+        "observability",
+        "util",
+      ),
+    },
+    {
+      name: "webserver-is-one-way-to-drive-the-core",
+      comment:
+        "HTTP and socket requests over the emulator, the game and the driver. Discord, " +
+        "the stream and the goal bot are its peers, so none of them may be needed to run " +
+        "it.",
+      from: "webserver",
+      to: everythingExcept(
+        "webserver",
+        "config",
+        "emulator",
+        "game",
+        "lifecycle",
+        "logger",
+        "observability",
+        "util",
+      ),
     },
   ],
 });

@@ -4,7 +4,8 @@ import {
 } from "#protocol/capture.ts";
 import { SnapshotSchema, RegionReadResponseSchema } from "#protocol/bridge.ts";
 import { regionFingerprint } from "./admission.ts";
-import { save, type CaptureRun } from "./model.ts";
+import type { CaptureRun } from "#protocol/capture-run.ts";
+import { save } from "./model.ts";
 import type { CaptureScene } from "./define.ts";
 import { createDriver } from "./driver.ts";
 import { restoreScene } from "./recovery.ts";

@@ -1,4 +1,5 @@
 import { defineArchitecture } from "@shepherdjerred/architecture";
+import { everythingExcept } from "./architecture/layers.ts";
 
 /**
  * The marketing site is Astro: `pages/` and `layouts/` are almost entirely
@@ -33,6 +34,15 @@ export default defineArchitecture({
         "presentation of it.",
       from: "data",
       to: ["components", "layouts", "lib", "pages"],
+    },
+    {
+      name: "components-do-not-depend-on-the-page-tree",
+      comment:
+        "Islands are placed by pages and layouts, and read helpers and static content. " +
+        "Reaching back into a page or a layout would tie an island to one place it is " +
+        "shown.",
+      from: "components",
+      to: everythingExcept("components", "data", "lib"),
     },
   ],
   owners: [

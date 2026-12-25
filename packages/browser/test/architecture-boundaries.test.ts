@@ -1,7 +1,9 @@
 import path from "node:path";
 import { assertArchitectureFixtures } from "@shepherdjerred/architecture";
-import { describe, it } from "vitest";
+import { sourceLayerNames } from "@shepherdjerred/architecture/testing";
+import { describe, expect, it, test } from "vitest";
 import architecture from "#architecture";
+import { layers } from "#architecture/layers.ts";
 
 const packageRoot = path.resolve(import.meta.dir, "..");
 
@@ -12,4 +14,10 @@ describe("browser architecture boundaries", () => {
       definition: architecture,
     });
   });
+});
+
+test("declares exactly the source layers on disk", async () => {
+  const onDisk = await sourceLayerNames(packageRoot, { includeModules: true });
+
+  expect(layers.toSorted()).toEqual(onDisk);
 });

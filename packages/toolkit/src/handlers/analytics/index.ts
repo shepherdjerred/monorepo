@@ -18,7 +18,7 @@ import {
   createAnalyticsClient,
   DEFAULT_ANALYTICS_URL,
   formatAnalyticsError,
-} from "./client.ts";
+} from "#lib/analytics/client.ts";
 import {
   formatEventsMarkdown,
   formatFrictionMarkdown,

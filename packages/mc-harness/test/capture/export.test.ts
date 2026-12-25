@@ -5,7 +5,7 @@ import sharp from "sharp";
 import { describe, it, expect } from "vitest";
 import { exportMedia } from "#src/capture/export.ts";
 import { renderMedia, sha256 } from "#src/capture/media.ts";
-import { RunSchema } from "#src/capture/model.ts";
+import { RunSchema } from "#protocol/capture-run.ts";
 
 async function fixture(root: string) {
   const source = path.join(root, "original.png");

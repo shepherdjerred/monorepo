@@ -1,6 +1,6 @@
 import path from "node:path";
 import { readdir } from "node:fs/promises";
-import { RunSchema, type CaptureRun } from "./model.ts";
+import { RunSchema, type CaptureRun } from "#protocol/capture-run.ts";
 
 /** An account must finish recovery before it can accumulate another abandoned site. */
 export async function assertNoPendingRun(

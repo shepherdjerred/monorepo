@@ -30,7 +30,8 @@ import {
 } from "#protocol/ipc.ts";
 import { CaptureTransport } from "./transport.ts";
 import { runScene } from "./runner.ts";
-import { initializeRun, RunSchema, type CaptureRun } from "./model.ts";
+import { RunSchema, type CaptureRun } from "#protocol/capture-run.ts";
+import { initializeRun } from "./model.ts";
 import { renderMedia, sha256 } from "./media.ts";
 import { reviewScene } from "./review-command.ts";
 import type { CaptureScene } from "./define.ts";

@@ -9,6 +9,7 @@
   "imports": {
     "#handlers/*": "./src/handlers/*",
     "#architecture": "./architecture.config.ts",
+    "#architecture/*": "./architecture/*",
     "#build": "./src/build.ts",
     "#src/*": "./src/*",
     "#lib/*": "./src/lib/*",

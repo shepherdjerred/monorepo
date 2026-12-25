@@ -5,11 +5,8 @@ import { describe, it, expect } from "vitest";
 import type { z } from "zod";
 import { archiveCaptureFailureDiagnostics } from "#src/capture/suite/archive.ts";
 import { restoreScene } from "#src/capture/recovery.ts";
-import {
-  initializeRun,
-  RunSchema,
-  type CaptureRun,
-} from "#src/capture/model.ts";
+import { RunSchema, type CaptureRun } from "#protocol/capture-run.ts";
+import { initializeRun } from "#src/capture/model.ts";
 import { regionFingerprint } from "#src/capture/admission.ts";
 import { CaptureTransport } from "#src/capture/transport.ts";
 import type { CaptureScene } from "#src/capture/define.ts";

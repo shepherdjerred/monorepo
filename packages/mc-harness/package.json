@@ -17,6 +17,7 @@
   },
   "imports": {
     "#architecture": "./architecture.config.ts",
+    "#architecture/*": "./architecture/*",
     "#protocol/*": "./src/protocol/*",
     "#bridge/*": "./src/bridge/*",
     "#providers/*": "./src/providers/*",

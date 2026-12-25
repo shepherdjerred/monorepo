@@ -26,7 +26,7 @@ import {
   vi,
 } from "vitest";
 import { z } from "zod";
-import { resolveAnalyticsBaseUrl } from "#handlers/analytics/client.ts";
+import { resolveAnalyticsBaseUrl } from "#lib/analytics/client.ts";
 import { formatPinterestMarkdown } from "#handlers/analytics/format-overview.ts";
 import {
   dispatchAnalyticsSubcommand,

@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { PublicMediaSchema } from "#protocol/media.ts";
 import { mediaMarkup } from "#protocol/media-markup.ts";
-import type { CaptureRun } from "./model.ts";
+import type { CaptureRun } from "#protocol/capture-run.ts";
 import { sha256 } from "./media.ts";
 import { isImportedWorld } from "#sandbox/map-provenance.ts";
 

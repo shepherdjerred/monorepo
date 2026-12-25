@@ -1,4 +1,4 @@
-import { createAnalyticsClient } from "#handlers/analytics/client.ts";
+import { createAnalyticsClient } from "#lib/analytics/client.ts";
 import { BingWebmasterClient } from "@shepherdjerred/ops-clients/web-insights/bing-client.ts";
 import { resolveCredentials } from "#lib/credentials.ts";
 import { EdgeClient } from "@shepherdjerred/ops-clients/web-insights/edge-client.ts";
