@@ -1,5 +1,4 @@
-import { mkdtemp, mkdir, realpath, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, rm } from "node:fs/promises";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
@@ -7,6 +6,7 @@ import {
   checkArchitecture,
   cruiseArchitectureFixtures,
 } from "#src/cruise.ts";
+import { createTempPackage, writeSource } from "./temp-package.ts";
 
 /**
  * Every case here builds a throwaway package in a temp directory. Nothing in
@@ -15,9 +15,7 @@ import {
 let packageRoot = "";
 
 async function write(relativePath: string, contents: string): Promise<void> {
-  const absolute = path.join(packageRoot, relativePath);
-  await mkdir(path.join(absolute, ".."), { recursive: true });
-  await writeFile(absolute, contents, "utf8");
+  await writeSource(packageRoot, relativePath, contents);
 }
 
 const domainIsPure = {
@@ -28,26 +26,7 @@ const domainIsPure = {
 };
 
 beforeEach(async () => {
-  // realpath matters: on macOS the temp directory is reached through a
-  // symlink, and dependency-cruiser reports realpaths — a symlinked baseDir
-  // makes every module path absolute and silently unmatched by any rule.
-  packageRoot = await realpath(
-    await mkdtemp(path.join(tmpdir(), "architecture-test-")),
-  );
-  await write(
-    "tsconfig.json",
-    JSON.stringify({
-      compilerOptions: {
-        module: "esnext",
-        moduleResolution: "bundler",
-        target: "esnext",
-        allowImportingTsExtensions: true,
-        noEmit: true,
-      },
-    }),
-  );
-  await write("src/domain/rules.ts", "export const rule = 1;\n");
-  await write("src/server/http.ts", "export const serve = 1;\n");
+  packageRoot = await createTempPackage();
 });
 
 afterEach(async () => {

@@ -7,28 +7,14 @@ import type { ResolvedArchitecture } from "#src/definition.ts";
 export const SCRIPT_FILE = /\.[cm]?[jt]sx?$/u;
 
 /**
- * Boundaries apply to every edge kind, including `import type`.
+ * The cruise reports every edge kind, including `import type`. A boundary with
+ * `typeImports: "exempt"` is applied to the result, in `type-imports.ts`, which
+ * also says why dependency-cruiser's own `type-only` label is not used.
  *
- * That is not a stylistic choice, it is the only honest option here.
- * dependency-cruiser only tags an edge `type-only` from its TypeScript
- * extractor, which it enables by resolving `typescript` in the range
- * `>=2.0.0 <7.0.0` through a `createRequire` anchored in its own directory.
- * Under Bun's isolated linker that lands on the flat fallback at
- * `node_modules/.bun/node_modules/typescript`, and this repository declares
- * `@typescript/native: npm:typescript@7.0.2` in a dozen or more packages — so
- * the version that wins is out of range, the extractor is silently skipped,
- * and every `import type` arrives as a plain `["local", "import"]`.
- *
- * Which version wins that flat fallback is not something a rule set should
- * depend on: it differs between a long-lived worktree and a fresh CI install,
- * so a `dependencyTypesNot: ["type-only"]` exemption would pass locally and do
- * nothing in CI. Rather than encode a knob that lies, boundaries hold for all
- * edge kinds, and a type shared across a boundary belongs in a shared module.
- *
- * `tsPreCompilationDeps: true` pins the same answer when the extractor *does*
- * load: without it a local run (TypeScript 6 on the flat fallback) drops
- * `import type` edges while CI (TypeScript 7 skipped) keeps them, so a cycle
- * closed by a type import passed locally and failed only in CI.
+ * `tsPreCompilationDeps: true` keeps `import type` edges in the graph whether or
+ * not dependency-cruiser loads its TypeScript extractor. Without it a run with
+ * the extractor drops them and one without keeps them, so a cycle closed by a
+ * type import passed locally and failed only in CI.
  *
  * `exportsFields`/`conditionNames` are what let enhanced-resolve follow the
  * `#subpath/*` imports several packages here declare.

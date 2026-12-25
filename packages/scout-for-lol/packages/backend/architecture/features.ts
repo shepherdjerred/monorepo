@@ -121,8 +121,8 @@ export const features = {
       name: "meta-depends-on-the-lake-only",
       comment:
         "Champion meta is a rollup of the crawled lake and is served publicly, so it must not " +
-        "read the database, where guilds and accounts live. `league/` is permitted for the " +
-        "crawl records its tests seed.",
+        "read the database, where guilds and accounts live. Its tests also seed " +
+        "`league/` crawl records.",
       from: "meta",
       to: everythingExcept("meta", "league", "report-lake", "reports"),
     },
@@ -145,8 +145,8 @@ export const features = {
       name: "reports-do-not-depend-on-the-features-that-query-them",
       comment:
         "Dares, progression, meta, match cards and player pages are built on the query engine " +
-        "here, so an import of one of them would make every other one depend on it. `explore/` " +
-        "is permitted for a test that compares the two crawl scopes.",
+        "here, so an import of one of them would make every other one depend on it. A " +
+        "test also uses `explore/`, to compare the two crawl scopes.",
       from: "reports",
       to: everythingExcept(
         "reports",
@@ -179,8 +179,8 @@ export const features = {
       name: "support-does-not-depend-on-the-domain",
       comment:
         "Support carries conversations between a person and an operator. It must keep working " +
-        "when a match, report or Explore feature does not, so it imports none of them. `trpc/` " +
-        "is permitted for a test that signs in.",
+        "when a match, report or Explore feature does not, so it imports none of them. A test also " +
+        "uses `trpc/` to sign in.",
       from: "support",
       to: everythingExcept(
         "support",
@@ -214,7 +214,7 @@ export const features = {
       comment:
         "tRPC, the Discord gateway, the HTTP server and the voice assistant are separate ways " +
         "in, and a runtime role may start one without another. A procedure that needs what one " +
-        "of them does calls the service beneath it. `durable/` is permitted for a test.",
+        "of them does calls the service beneath it. A test also uses `durable/`.",
       from: "trpc",
       to: everythingExcept(
         "trpc",

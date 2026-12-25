@@ -178,8 +178,8 @@ export const foundations = {
       name: "report-lake-does-not-depend-on-transports-or-readers",
       comment:
         "The lake is derived from raw matches and rebuildable without a Discord client or a web " +
-        "server. `dares/`, `explore/`, `scout-client/` and `temporal/` are permitted for its " +
-        "tests, which check that those writers and readers agree with the lake's columns.",
+        "server. Its tests also use `dares/`, `explore/`, `scout-client/` and `temporal/`, to " +
+        "check that those writers and readers agree with the lake's columns.",
       from: "report-lake",
       to: everythingExcept(
         "report-lake",

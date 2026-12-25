@@ -35,7 +35,7 @@ universal rule adds a dependency, one clause to its `lint` script and an
 without that file; the repository requires it so that every adopter is found
 the same way and the file is already there when its first boundary arrives.
 
-## One edge kind is exempt, and one cannot be
+## Deferred imports are exempt from the cycle rule
 
 The cycle rule matches only cycles in which _every_ edge is an eager import.
 
@@ -51,32 +51,29 @@ was measured rather than argued. Across the packages under enforcement it clears
 only cycles whose authors had already deferred them on purpose, with comments
 explaining why, and rescues none of the genuinely tangled ones.
 
-`import type` is a different story, and the reason is worth knowing because it
-shaped the design. dependency-cruiser can only label an edge as type-only when
-its TypeScript extractor is running, and it decides whether to run that
-extractor by resolving `typescript` in the range `>=2.0.0 <7.0.0` from its own
-directory. Under Bun's isolated linker that resolution lands on a flat fallback
-shared by the whole install, and this repository pins
-`@typescript/native: npm:typescript@7.0.2` in a dozen or more packages for
-tsgo typechecking. The version that wins is out of range, so the extractor is
-skipped silently and every `import type` looks like an ordinary import.
+## A boundary can allow types and refuse values
 
-The tempting move is to pin something. The better reading is that a gate whose
-correctness depends on which version wins a flat fallback is nondeterministic by
-construction: it can pass in a long-lived worktree and mean nothing in CI. An
-exemption that behaves differently in those two places is worse than no
-exemption, because it reads as protection.
+By default a boundary holds for every edge kind, `import type` included. That
+gives a useful design rule: a type that two layers both need is a shared type,
+and belongs in a module both may import. In practice a contract moves out of the
+module that produces it and into the shared layer, which is where a reader would
+look for it anyway.
 
-`baseOptions()` in `packages/architecture/src/cruise.ts` records this next to
-the option it explains, and `circularRule()` in
-`packages/architecture/src/rules.ts` is where the surviving exemption is
-expressed.
+Some types cannot move. A Temporal workflow needs the type of its Activities for
+`proxyActivities`, and that type is the type of the implementation. What must not
+happen is that the workflow loads the implementation into its sandbox. A boundary
+with `typeImports: "exempt"` says exactly that.
 
-So boundaries hold for every edge kind, and that turns into a positive design
-rule rather than a workaround: a type that two layers both need is a shared
-type, and belongs in a module both are allowed to import. In practice a contract
-moves out of the module that produces it and into the shared layer, which is
-where a reader would look for it anyway.
+The exemption took care to build, because dependency-cruiser's own `type-only`
+label cannot carry it. The label is missing when the TypeScript version that the
+tool finds is out of its range, and that version depends on the whole install, so
+the same rule could pass in a long-lived worktree and fail in CI. It is also
+wrong for `import run, { type Options } from`, which loads the module. The harness
+asks a different question of a source it controls: it reads the importing file
+with Bun's parser and checks whether the file loads the target. Anything that
+might load it counts as loading it, including the inline
+`import { type A } from`, which `verbatimModuleSyntax` keeps as a statement.
+`packages/architecture/src/type-imports.ts` holds this.
 
 ## Rules are defined once, and have to prove they bite
 
@@ -99,6 +96,30 @@ Non-vacuity is enforced rather than assumed, in three places:
   meta-test before anything is cruised.
 - A fixture that proves no boundary fails it too, so deleting a rule leaves
   evidence behind rather than silently orphaning a file.
+
+A fixture that could prove two rules is refused as well. Fixtures used to be
+matched by the start of their name, so two layers such as `explore` and
+`explore-match`, or a directory and a module in it, could not both have a rule:
+one fixture would have seemed to prove both. The harness refused such a config,
+and the cost was real, because Scout's `league`, `temporal` and `scout-client`
+stayed without a rule. Now a fixture can carry the name of its rule, and only a
+file name that fits several rules is refused.
+
+## A nested boundary adds, and an exemption must count
+
+A directory can have a boundary while a module in it has its own. The file is held
+to both. The alternative, where the inner rule replaces the outer one, would let
+someone loosen a layer by adding a rule to it, and the outer rule would then say
+something that is no longer true.
+
+Tests need more than the code they test. A test of the report lake checks that a
+writer agrees with the lake's columns, so it imports the writer; the lake must
+not. When a rule could not tell the two apart, the layer had to be allowed for
+both. `tests: "exempt"` on a boundary refuses it to product code only.
+
+Each exemption can be cancelled by accident: a stricter boundary elsewhere forbids
+the same import, and the exemption then does nothing while reading as permission.
+`resolveArchitecture` refuses that config and names both rules.
 
 ## Not every boundary is a layer
 
@@ -153,8 +174,12 @@ has few enough importers to move first. An owner is therefore declared after the
 last stray import is gone, and it keeps that state.
 
 The rule sees direct imports only. An allowed importer can re-export the module
-and defeat it, so an entry in `allowedFrom` is a decision to trust that file. Each
-owner needs its own negative fixture, checked in the same way as a boundary's.
+and defeat it, so an entry in `allowedFrom` is a decision to trust that file. A
+stem trusts every file that extends it, so allowing `intent-retirement` for its
+test fixtures also trusted the product module. An entry with an extension names
+one file, and fails when that file is gone.
+
+Each owner needs its own negative fixture, checked in the same way as a boundary's.
 Because the fixture has to reach the real module, renaming the module without
 updating the rule fails the meta-test instead of leaving a rule that matches
 nothing.

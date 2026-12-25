@@ -2,6 +2,7 @@ import { readdir } from "node:fs/promises";
 import path from "node:path";
 import {
   contains,
+  isExactFile,
   layerBase,
   type ResolvedArchitecture,
 } from "#src/definition.ts";
@@ -51,7 +52,10 @@ function matcher(
   };
 }
 
-/** Every other layer is forbidden to import it, as for an entry point. */
+/**
+ * Every other layer is forbidden to import it, as for an entry point. A
+ * boundary that lets `import type` through does not close it.
+ */
 function isClosed(
   architecture: ResolvedArchitecture,
   layers: readonly string[],
@@ -61,8 +65,10 @@ function isClosed(
     .filter((other) => !contains(other, layer) && !contains(layer, other))
     .every((other) =>
       architecture.boundaries.some(
-        ({ from, to }) =>
-          contains(from, other) && to.some((target) => contains(target, layer)),
+        ({ from, to, typeImports }) =>
+          typeImports !== "exempt" &&
+          contains(from, other) &&
+          to.some((target) => contains(target, layer)),
       ),
     );
 }
@@ -160,4 +166,25 @@ export async function meaninglessLayers(
     }
   }
   return errors;
+}
+
+/**
+ * Exact files an owner allows that are not there. A renamed file would leave an
+ * entry that allows nothing, or allows whatever later takes the name.
+ */
+export function missingExactFiles(
+  architecture: ResolvedArchitecture,
+  modules: readonly string[],
+): string[] {
+  const base = layerBase(architecture);
+  return architecture.owners.flatMap(({ name, allowedFrom }) =>
+    allowedFrom
+      .filter(
+        (entry) => isExactFile(entry) && !modules.includes(`${base}${entry}`),
+      )
+      .map(
+        (entry) =>
+          `owner "${name}" allows the file "${entry}", which does not exist; correct or remove it in architecture.config.ts`,
+      ),
+  );
 }
