@@ -466,16 +466,16 @@
     "packages/media": {
       "mode": "frozen",
       "baseline": {
-        "sourceLines": 151138,
-        "modules": 1107,
-        "transitivePairs": 64127,
-        "edgesPerModule": 5.05,
-        "exports": 3540,
-        "entryPoints": 17,
+        "sourceLines": 151976,
+        "modules": 1114,
+        "transitivePairs": 65200,
+        "edgesPerModule": 5.04,
+        "exports": 3568,
+        "entryPoints": 18,
         "versionedIds": 310,
         "workspaceDeps": 9
       },
-      "reason": "The temporary handover from Sonarr and Radarr adds its own modules and one worker facet. It is deleted when the old apps are retired (AI-605)."
+      "reason": "The temporary handover from Sonarr and Radarr adds its own modules and one worker facet, deleted when the old apps are retired (AI-605). Stuck-request notices and the daily link check add one more facet."
     },
     "packages/merge": {
       "mode": "growing",

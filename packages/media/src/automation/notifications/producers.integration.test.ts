@@ -261,7 +261,8 @@ test("ordinary automatic retries retain progress but only page owners for distin
   ).toBe(0);
 });
 
-test("provider/storage interventions notify the owner once and retain the operation birth epoch", async () => {
+/** A check whether a title can be removed, and the owner who gets told. */
+async function retentionCheck() {
   const data = await fixture();
   const owner = await database().mediaUser.create({
     data: {
@@ -278,6 +279,11 @@ test("provider/storage interventions notify the owner once and retain the operat
       payload: { mediaId: data.media.id, recoveryEpoch: 0 },
     },
   });
+  return { data, owner };
+}
+
+test("provider/storage interventions notify the owner once and retain the operation birth epoch", async () => {
+  const { data, owner } = await retentionCheck();
   const outbox = createOutboxActivities(database(), async () => {
     throw new Error("No dispatch in producer test");
   });
@@ -307,3 +313,22 @@ test("provider/storage interventions notify the owner once and retain the operat
     }),
   ).toBe(0);
 });
+
+test.each(["retention_disabled", "purge_disabled"])(
+  "removal the owner switched off is no news to them: %s",
+  async (reason) => {
+    const { data, owner } = await retentionCheck();
+    await createOutboxActivities(database(), async () => {
+      throw new Error("No dispatch in producer test");
+    }).finishMediaOperation({
+      operationId: data.input.operationId,
+      status: "reconciling",
+      reason,
+    });
+    expect(
+      await database().notificationDelivery.count({
+        where: { userId: owner.id },
+      }),
+    ).toBe(0);
+  },
+);

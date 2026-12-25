@@ -109,8 +109,7 @@ import type { RunHomelabAuditWorkflowInput } from "./homelab/homelab-audit.ts";
 import { agentTaskWorkflow as _agentTaskWorkflow } from "./agent-task.ts";
 import { cancelCiPipelinesWorkflow as _cancelCiPipelinesWorkflow } from "./ci/cancel-ci-pipelines.ts";
 import { checkPrMergeConflictsWorkflow as _checkPrMergeConflictsWorkflow } from "./ci/check-pr-merge-conflicts.ts";
-import { pollWorkflowFailuresWorkflow as _pollWorkflowFailuresWorkflow } from "./workflow-failure-watch.ts";
-import type { PollWorkflowFailuresResult } from "#activities/maintenance/workflow-failure/workflow-failure-watch.ts";
+import * as failureWatch from "./workflow-failure-watch.ts";
 import type { AgentTaskInput } from "#shared/agent/agent-task.ts";
 import * as discordArchive from "./discord-archive/discord-archive.ts";
 import * as discordArchivePublishStats from "./discord-archive/discord-archive-publish-stats.ts";
@@ -311,9 +310,8 @@ export async function checkPrMergeConflictsWorkflow(
   return _checkPrMergeConflictsWorkflow(input);
 }
 
-export async function pollWorkflowFailuresWorkflow(): Promise<PollWorkflowFailuresResult> {
-  return _pollWorkflowFailuresWorkflow();
-}
+export const pollWorkflowFailuresWorkflow =
+  failureWatch.pollWorkflowFailuresWorkflow;
 
 export const {
   runDiscordArchiveInventory,
@@ -405,5 +403,6 @@ export const {
   collectMediaLibraryDiskFilesWorkflow,
   scanMediaLibraryWorkflow,
   handOverLegacyTitlesWorkflow,
+  checkMediaLinksWorkflow,
   observePlexEventHintWorkflow,
 } = { ...infraWorkflows, ...streambot, ...mediaWorkflows };

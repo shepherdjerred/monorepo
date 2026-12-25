@@ -14,6 +14,9 @@ import {
   ownerInterventionKey,
 } from "./intervention-policy.ts";
 
+/** Removal that is switched off is the owner's own setting, not a problem. */
+const switchedOff = new Set(["retention_disabled", "purge_disabled"]);
+
 export async function queueIntervention(
   tx: Prisma.TransactionClient,
   operationId: string,
@@ -24,7 +27,8 @@ export async function queueIntervention(
   if (
     operation.kind === "deliver_notification" ||
     operation.kind === "refresh_catalog" ||
-    operation.kind.startsWith("plex_exclusion_")
+    operation.kind.startsWith("plex_exclusion_") ||
+    switchedOff.has(interventionReason(operation) ?? "")
   )
     return;
   const attempt = await tx.acquisitionAttempt.findFirst({

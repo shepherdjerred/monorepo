@@ -68,6 +68,18 @@ export const MEDIA_SCHEDULES: ScheduleDefinition[] = [
     workflowExecutionTimeout: "14 minutes",
     memo: "Move titles from Sonarr and Radarr to Media once they have arrived",
   },
+  {
+    namespace: "prod",
+    id: "media-link-check",
+    workflowType: "checkMediaLinksWorkflow",
+    args: [],
+    timing: { kind: "interval", every: "24 hours" },
+    taskQueue: TASK_QUEUES.WORKFLOWS,
+    overlap: ScheduleOverlapPolicy.SKIP,
+    catchupWindow: "1 hour",
+    workflowExecutionTimeout: "15 minutes",
+    memo: "Check that everything a media request depends on works",
+  },
   ...cadences.map((entry): ScheduleDefinition => ({
     namespace: "prod",
     id: `media-${entry.kind}`,

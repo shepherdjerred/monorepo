@@ -36,6 +36,10 @@ import {
   libraryScanFileActivities,
   libraryScanNetworkActivities,
 } from "./activities/media/library-scan.ts";
+import {
+  linkCheckFileActivities,
+  linkCheckNetworkActivities,
+} from "./activities/media/link-check.ts";
 import { legacyHandoverActivities } from "./activities/media/legacy-handover.ts";
 import { plexEventNetworkActivities } from "./activities/media/plex-events.ts";
 import {
@@ -143,6 +147,7 @@ const ACTIVITY_WORKER_DEFINITIONS: readonly ActivityWorkerDefinition[] = [
       ...plexEventNetworkActivities,
       ...libraryScanNetworkActivities,
       ...legacyHandoverActivities,
+      ...linkCheckNetworkActivities,
     },
     maxConcurrentActivityTaskExecutions: 8,
   },
@@ -154,6 +159,7 @@ const ACTIVITY_WORKER_DEFINITIONS: readonly ActivityWorkerDefinition[] = [
       ...mediaFileWorkerActivities,
       ...capacityFileActivities,
       ...libraryScanFileActivities,
+      ...linkCheckFileActivities,
     },
     maxConcurrentActivityTaskExecutions: 4,
   },

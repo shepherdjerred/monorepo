@@ -2839,6 +2839,27 @@ toolkit temporal workflow start --type handOverLegacyTitlesWorkflow \
 A run that could not finish a title fails and names it. An app that lists no
 titles at all changes nothing.
 
+### Failures are told, not only logged
+
+A request is stuck when its movie or episode has been out for a day (for a
+movie, on digital or disc), was asked for at least a day ago, and either has no
+download or has one whose import first stopped a day ago and still has not
+finished. Retries do not start the day over. Home then shows the reason of the
+last attempt under **On the way**, and the owner gets one notice per title. Another episode getting
+stuck, or asking for the title again, is worth a new notice. The `media-due`
+sweep sends them, so a notice can come up to six hours after the day is over.
+
+The `media-link-check` schedule runs `checkMediaLinksWorkflow` once a day. It
+downloads nothing and checks that:
+
+- downloads are switched on, and every enabled tracker finds a familiar title;
+- qBittorrent and Plex answer;
+- both library folders can be written to;
+- no Media schedule is paused, except `media-plex-presentation`;
+- the handover from Sonarr and Radarr ran in the last hour.
+
+The run fails with every broken link by name.
+
 ### Historical Plex views
 
 The [Plex export](scripts/migration-plex-history.sql) reads retained movie and

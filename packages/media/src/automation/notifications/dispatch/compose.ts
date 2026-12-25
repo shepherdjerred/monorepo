@@ -1,3 +1,4 @@
+import { stuckSentence } from "#shared/loud-failures/stuck.ts";
 import { z } from "zod";
 import type { Prisma } from "#generated/prisma/client.ts";
 import type { Delivery } from "#automation/notifications/recipient.ts";
@@ -30,6 +31,8 @@ const RequestStalledPayloadSchema = z.object({
   mediaId: z.string(),
   reason: z.string(),
   mediaTitle: z.string().optional(),
+  /** Nothing was ever found, as opposed to a download that stopped. */
+  stuck: z.boolean().default(false),
 });
 
 export const SENSIBLE_EVENT_KINDS = new Set([
@@ -130,10 +133,17 @@ async function composeRequestStalled(
   });
   const title = parsed.data.mediaTitle ?? media?.title ?? "Media item";
   const path = `/media/${encodeURIComponent(parsed.data.mediaId)}`;
+  const url = new URL(path, publicOrigin).toString();
+  if (parsed.data.stuck)
+    return {
+      ...target,
+      subject: `Media: ${title.slice(0, 140)} is stuck`,
+      text: `${stuckSentence(parsed.data.reason)} Nothing has happened for a day.\n${url}`,
+    };
   return {
     ...target,
     subject: `Media: ${title.slice(0, 140)} download stalled`,
-    text: `${title} download is stalled (${parsed.data.reason.replaceAll("_", " ")}). Media is searching for another release, or you can pick one manually.\n${new URL(path, publicOrigin).toString()}`,
+    text: `${title} download is stalled (${parsed.data.reason.replaceAll("_", " ")}). Media is searching for another release, or you can pick one manually.\n${url}`,
   };
 }
 

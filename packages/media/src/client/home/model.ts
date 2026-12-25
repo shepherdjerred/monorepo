@@ -16,6 +16,7 @@ import {
   IMPORT_PROGRESS_COPY,
   IN_FLIGHT_COPY,
 } from "#client/presentation/progress.ts";
+import { stuckSentence } from "#shared/loud-failures/stuck.ts";
 import { ASKED_FOR_COPY } from "#client/presentation/request.ts";
 
 /*
@@ -32,6 +33,24 @@ function stageOf({ importProgress, arrivingFrom, media }: Request) {
   return stage !== null && arrivingFrom !== undefined
     ? arrivingCopy(arrivingFrom)
     : stage;
+}
+
+/** Downloading or further; a download whose import stopped is not moving. */
+function isMoving(row: Request): boolean {
+  return (
+    row.stuck === undefined &&
+    (stageOf(row)?.step ?? 0) >= IN_FLIGHT_COPY.downloading.step
+  );
+}
+
+/** What holds a title up, when something does. */
+function waitingFor(
+  progress: Request["importProgress"],
+  stuck: Request["stuck"],
+): string | null {
+  if (progress?.state === "blocked")
+    return IMPORT_BLOCK_REASON[progress.reason];
+  return stuck === undefined ? null : stuckSentence(stuck.reason);
 }
 
 /** What a request asks for, in the words of the person who made it. */
@@ -253,6 +272,10 @@ export function onTheWay(
         (row) => row.media.availability === "available",
       ).length;
       const asked = rows.find((row) => row.mediaId === row.rootMediaId);
+      // Only when nothing of it is moving; one late episode is not the story.
+      const stuck = counted.some((row) => isMoving(row))
+        ? undefined
+        : counted.find((row) => row.stuck !== undefined)?.stuck;
       return [
         {
           step: furthest.step,
@@ -262,13 +285,15 @@ export function onTheWay(
             posterPath:
               rows.find((row) => row.artwork.posterPath !== null)?.artwork
                 .posterPath ?? null,
-            stage: { label: furthest.label, tone: furthest.tone },
+            stage: {
+              label: furthest.label,
+              tone: stuck === undefined ? furthest.tone : "warn",
+            },
             detail:
-              furthest.importProgress?.state === "blocked"
-                ? IMPORT_BLOCK_REASON[furthest.importProgress.reason]
-                : episodes.length > 1
-                  ? `${String(ready)} of ${String(episodes.length)} episodes ready to watch`
-                  : askedFor(asked ?? first),
+              waitingFor(furthest.importProgress, stuck) ??
+              (episodes.length > 1
+                ? `${String(ready)} of ${String(episodes.length)} episodes ready to watch`
+                : askedFor(asked ?? first)),
             download:
               furthest.step === IN_FLIGHT_COPY.downloading.step
                 ? downloadDetail(counted, now)

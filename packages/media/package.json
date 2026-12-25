@@ -9,6 +9,7 @@
     "./contract": "./src/shared/contract.ts",
     "./capacity": "./src/shared/capacity/contract.ts",
     "./legacy-handover": "./src/shared/legacy-handover/contract.ts",
+    "./link-check": "./src/shared/loud-failures/links.ts",
     "./library-scan": "./src/shared/library-scan/contract.ts",
     "./plex-events": "./src/shared/plex-events/contract.ts",
     "./playback": "./src/shared/household/playback.ts",
