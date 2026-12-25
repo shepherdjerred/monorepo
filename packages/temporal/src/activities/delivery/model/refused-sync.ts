@@ -24,6 +24,14 @@ import { minecraftSyncFence } from "./minecraft-upgrade.ts";
 /** The Delivery API caps an evidence summary at 4000 chars. */
 export const EVIDENCE_SUMMARY_LIMIT = 4000;
 
+/** The whole settle budget is spent; an unhealthy release is no passing fault. */
+export function readbackTimeout(application: string) {
+  return ApplicationFailure.nonRetryable(
+    `Timed out waiting for ${application} to settle Synced and Healthy`,
+    "DeliveryReadbackTimeout",
+  );
+}
+
 /** One Application step of a deployment, as apply-safety and sync record it. */
 export type ApplicationStep = {
   current: DeploymentDetail;

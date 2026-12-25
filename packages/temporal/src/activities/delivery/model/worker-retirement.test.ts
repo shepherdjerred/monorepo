@@ -231,6 +231,7 @@ describe("a model-recipe retire-host deployment (E5)", () => {
     ];
     const plan = await planDeliveryModel(retirement.deployment.id);
     expect(plan.resumeAt).toBe(0);
+    expect(plan.retryable).toEqual([]);
     for (const key of plan.keys.slice(plan.resumeAt))
       expect(await runDeliveryModelStep(retirement.deployment.id, key)).toEqual(
         { waiting: false },

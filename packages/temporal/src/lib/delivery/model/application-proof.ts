@@ -1,3 +1,4 @@
+import { ApplicationFailure } from "@temporalio/common";
 import { z } from "zod";
 import { canonicalJson } from "homelab/scripts/canonical-json.ts";
 import { DELIVERY_ENVIRONMENT_ANNOTATION } from "@shepherdjerred/delivery/model-contract";
@@ -284,9 +285,11 @@ export function applicationProgress(
     requestOf(state.operation.info, "ci.sjer.red/request-id") !== requestId
   )
     return pendingProgress(observed, desired, requestId);
+  // Argo's verdict on this request: reading it again cannot change it.
   if (state.phase === "Failed" || state.phase === "Error")
-    throw new Error(
+    throw ApplicationFailure.nonRetryable(
       `Owned sync of ${desired.name} ended ${state.phase}: ${state.message ?? "no message"}`,
+      "DeliverySyncFailed",
     );
   const operationId = requestOf(
     state.operation.info,

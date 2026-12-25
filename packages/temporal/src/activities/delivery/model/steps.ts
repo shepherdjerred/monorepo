@@ -47,7 +47,35 @@ export async function planDeliveryModel(id: string) {
       .map((step) => step.key),
     // A self-hosted service's executor hands off after applying (D8).
     handoff: current.selfHosted,
+    // Steps the Workflow may run again after a transient failure.
+    retryable: steps
+      .filter((step) => retryable(current, step))
+      .map((step) => step.key),
   };
+}
+
+/**
+ * A step that resumes safely: an Application's apply-safety and sync (by
+ * request id), a site activation (by its receipt) and a Tofu plan (by its Job
+ * name). Never a Tofu apply, Minecraft, control-plane, host retirement or
+ * operator-run work.
+ */
+function retryable(
+  current: Awaited<ReturnType<typeof requireOwned>>,
+  step: ModelStep,
+): boolean {
+  if (current.deployment.kind === "retire-host") return false;
+  if (step.adapter === "static-site") return true;
+  if (step.adapter === "tofu") return step.kind === "plan";
+  if (step.adapter !== "kubernetes") return false;
+  if (!["apply-safety", "sync", "static-site"].includes(step.step.kind))
+    return false;
+  const owner = stepRecipe(requireModelRecipe(current), step.key);
+  return (
+    owner.kind === "kubernetes-application" &&
+    owner.application.name !== "delivery-control-plane" &&
+    owner.steps.every((member) => member.kind !== "minecraft-upgrade")
+  );
 }
 
 /** Each step renews the lease under the executor's own identity (D7). */

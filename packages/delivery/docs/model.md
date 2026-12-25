@@ -593,7 +593,10 @@ which releases them (D11).
   whose lease expires without renewal, or whose workflow is closed, fails,
   and becomes `recovery-required` when D5 finds its effect ambiguous. A deployment is never owned by a different executor
   identity, except the successor executor of a self-hosted handoff (D8); the
-  same workflow may resume after a transient failure. Only the owning
+  same workflow may resume after a transient failure: it runs an
+  apply-safety, sync, site activation or OpenTofu plan step again, at most
+  three times. An OpenTofu apply, Minecraft, control-plane, host retirement
+  and operator-run steps are never run again. Only the owning
   executor records the deployment's executor stages and finishes it; a
   native Job may re-record its own running stage, which renews nothing.
 - D8. A deployment of a `self-hosted` service acquires a global dispatch

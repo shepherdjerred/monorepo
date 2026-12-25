@@ -2,6 +2,7 @@ import { describe, expect, test, vi } from "vitest";
 import { artifact, detail, recipe } from "#lib/delivery/model/testing.ts";
 import { forumRecipe } from "#lib/delivery/model/forum-testing.ts";
 import { modelSteps, requireModelRecipe } from "#lib/delivery/model/recipe.ts";
+import { tofuArchive, tofuRecipe } from "#lib/delivery/model/tofu-testing.ts";
 import type * as Stages from "./stages.ts";
 
 const state = vi.hoisted(() => {
@@ -30,7 +31,7 @@ vi.mock("./forum-bundle.ts", () => ({
   },
 }));
 
-const { runDeliveryModelStep } = await import("./steps.ts");
+const { planDeliveryModel, runDeliveryModelStep } = await import("./steps.ts");
 
 const chart = artifact({
   id: "chart/arcade",
@@ -195,3 +196,37 @@ describe.each(dependents)(
     });
   },
 );
+
+async function retryableSteps(current: unknown) {
+  state.current = current;
+  const plan = await planDeliveryModel("deployment-1");
+  return plan.retryable;
+}
+
+describe("the steps the Workflow may retry", () => {
+  test("are apply-safety, sync and site activation, never tests", async () => {
+    expect(await retryableSteps(compound([]))).toEqual([
+      "sub1-step-apply-safety",
+      "sub1-step-sync",
+      "sub2-step-static-site",
+    ]);
+  });
+
+  test("are a Tofu plan, never its approval or apply", async () => {
+    expect(await retryableSteps(detail(tofuRecipe, tofuArchive, []))).toEqual([
+      "step-plan",
+    ]);
+  });
+
+  test("never include the control plane", async () => {
+    const controlPlane = {
+      ...arcade,
+      application: { ...arcade.application, name: "delivery-control-plane" },
+      steps: arcade.steps.map((step) => ({
+        ...step,
+        instance: "application:delivery-control-plane",
+      })),
+    };
+    expect(await retryableSteps(detail(controlPlane, chart, []))).toEqual([]);
+  });
+});

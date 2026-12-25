@@ -16,6 +16,7 @@ import {
   admissionRolloverDue,
 } from "./delivery/admission.ts";
 import { runStepAcrossReplacements } from "./delivery/executor-replacement.ts";
+import { retryTransientStep } from "./delivery/step-retry.ts";
 import { reapSettledJobs } from "./delivery/job-reaper.ts";
 import { proposeDrainedRetirements } from "./delivery/retirement.ts";
 import { inspectWorkerRecovery } from "./delivery/worker-recovery.ts";
@@ -208,7 +209,9 @@ async function runModelRecipe(
     plan.platform.includes(key)
       ? await platform.runDeliveryModelPlatformStep(deploymentId, key)
       : await jobs.runDeliveryModelStep(deploymentId, key);
-  const run = async (key: string): Promise<DeliveryModelStepResult> =>
+  // Histories planned before retries list no retryable step.
+  const retryable = new Set(plan.retryable);
+  const attempt = async (key: string): Promise<DeliveryModelStepResult> =>
     await runStepAcrossReplacements({
       deploymentId,
       key,
@@ -216,6 +219,13 @@ async function runModelRecipe(
       runOnce,
       renewLease: metadata.renewDeliveryLease,
     });
+  const run = async (key: string): Promise<DeliveryModelStepResult> =>
+    retryable.has(key)
+      ? await retryTransientStep(
+          () => attempt(key),
+          () => metadata.renewDeliveryLease(deploymentId),
+        )
+      : await attempt(key);
   for (const key of plan.keys.slice(plan.resumeAt)) {
     await metadata.renewDeliveryLease(deploymentId);
     let step = await run(key);
