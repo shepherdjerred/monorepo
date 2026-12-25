@@ -488,6 +488,7 @@ export const STORM_VARIANT_FLAG_KEYS = [
   "storm-forum-season",
   "storm-brain-decisions-model",
   "storm-brain-model",
+  "storm-stats-staff-retention-mode",
 ] as const;
 
 export type StormVariantFlagKey = (typeof STORM_VARIANT_FLAG_KEYS)[number];

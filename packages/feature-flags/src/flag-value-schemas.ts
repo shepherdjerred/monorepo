@@ -148,6 +148,11 @@ export const flagValueSchemas = {
   // storm forum (`storm-forum/src/config.ts`)
   "storm-forum-season": variantString(z.enum(STORM_SEASONS)),
 
+  // storm-stats (`storm-stats/src/server/config.ts`)
+  "storm-stats-staff-retention-mode": variantString(
+    z.enum(["off", "report", "delete"]),
+  ),
+
   // scout (`scout-for-lol/packages/backend/src/config/dynamic.ts`)
   /** Empty denies every guild deliberately. */
   "explore-guild-allowlist": variantString(

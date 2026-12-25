@@ -698,6 +698,14 @@
       ]
     }
   },
+  "storm-stats-staff-retention-mode": {
+    "encoding": "string",
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "string",
+      "enum": ["off", "report", "delete"]
+    }
+  },
   "streambot-idle-timeout-seconds": {
     "encoding": "number",
     "schema": {
