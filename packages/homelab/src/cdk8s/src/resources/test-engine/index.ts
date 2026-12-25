@@ -1,6 +1,12 @@
 import type { Chart } from "cdk8s";
-import { Size } from "cdk8s";
-import { Cpu, DeploymentStrategy, EnvValue, Secret } from "cdk8s-plus-31";
+import { Duration, Size } from "cdk8s";
+import {
+  Cpu,
+  DeploymentStrategy,
+  EnvValue,
+  PercentOrAbsolute,
+  Secret,
+} from "cdk8s-plus-31";
 import { tailnetService } from "homelab/src/platform-model.ts";
 import { restrictedContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
 import { TEST_ENGINE_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
@@ -57,7 +63,14 @@ export function createTestEngineDeployment(
     },
     deployment: {
       metadata: { labels: { app: "test-engine" } },
-      strategy: DeploymentStrategy.recreate(),
+      // CI doesn't retry an upload, so the old pod serves until the new one has
+      // migrated and is Ready. Migrations must work with the previous release.
+      strategy: DeploymentStrategy.rollingUpdate({
+        maxSurge: PercentOrAbsolute.absolute(1),
+        maxUnavailable: PercentOrAbsolute.absolute(0),
+      }),
+      // An upload may take 60 s; stopping waits for it.
+      terminationGracePeriod: Duration.seconds(75),
       automountServiceAccountToken: false,
     },
     containers: () => {

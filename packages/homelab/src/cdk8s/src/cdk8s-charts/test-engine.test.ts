@@ -58,6 +58,16 @@ test("an activated service renders its workload with a valid Postgres database n
   expect(JSON.stringify(deployment)).toContain(
     "test-engine-postgresql:5432/test_engine_db",
   );
+  // A release must not interrupt uploads, which CI doesn't retry.
+  expect(deployment).toMatchObject({
+    spec: {
+      strategy: {
+        type: "RollingUpdate",
+        rollingUpdate: { maxSurge: 1, maxUnavailable: 0 },
+      },
+      template: { spec: { terminationGracePeriodSeconds: 75 } },
+    },
+  });
   // Readiness checks the database; liveness and startup never do.
   expect(deployment).toMatchObject({
     spec: {
