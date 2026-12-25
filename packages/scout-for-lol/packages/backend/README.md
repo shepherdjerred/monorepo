@@ -2927,6 +2927,11 @@ tick, the target also on every Riot admission.
     same `CURRENT` flip as the partials it was summed from. It replaces
     `meta/v1` wholesale: a second run over the same partials writes identical
     files. It adds no schedule; it rides the existing lake Workflows.
+    The sums are read in slices of about two million partial rows
+    (`meta/meta-rollup-query.ts`), and more days mean more slices, not larger
+    ones: DuckDB holds each slice in memory instead of spilling to the scratch
+    volume. The result rows of all slices are held together before the files
+    are written, so the process's memory still grows with them.
     Rates are Wilson 95% intervals; a (champion, role) slice needs 100 games,
     a build, rune, boots, keystone, spell, game-length or item entry 20, a
     matchup 30. A spell pair inside a matchup follows the matchup floor (30)
