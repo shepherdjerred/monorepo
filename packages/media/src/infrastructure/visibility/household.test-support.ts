@@ -1,7 +1,7 @@
 import type { MediaActor } from "#application/auth.ts";
 import type { Database } from "#infrastructure/database.ts";
 import { PrismaLibraryApplication } from "#infrastructure/library/views/library.ts";
-import { libraryMember } from "#infrastructure/library/views/library.test-support.ts";
+import { libraryMember } from "#infrastructure/library/views/library-test-support.ts";
 import { PrismaMediaApplication } from "#infrastructure/media-service.ts";
 import { RequestInterestCommands } from "#infrastructure/request-interest/commands.ts";
 

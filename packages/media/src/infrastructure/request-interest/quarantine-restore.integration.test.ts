@@ -17,7 +17,7 @@ import { sharedTvFileFixture } from "#testing/shared-tv-fixture.ts";
 import { seedFixtureReleasedEpisodes } from "#testing/retention-interest.ts";
 import { preparePhysicalPublication } from "#testing/plex-binding-fixture.ts";
 import { createCoverageActivities } from "#automation/reconciliation/coverage.ts";
-import { continueQuarantinedInterest } from "./quarantine-release.test-fixture.ts";
+import { continueQuarantinedInterest } from "./quarantine-release-test-fixture.ts";
 
 const h = automationTestHarness();
 const close: (() => Promise<void>)[] = [];

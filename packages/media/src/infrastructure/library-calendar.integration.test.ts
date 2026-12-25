@@ -19,7 +19,7 @@ import {
   libraryMember,
   librarySeason,
   libraryTitle,
-} from "#infrastructure/library/views/library.test-support.ts";
+} from "#infrastructure/library/views/library-test-support.ts";
 
 const harness = automationTestHarness();
 const settings = {

@@ -6,7 +6,7 @@ import {
   libraryHousehold,
   librarySeason,
   libraryTitle,
-} from "#infrastructure/library/views/library.test-support.ts";
+} from "#infrastructure/library/views/library-test-support.ts";
 import { listRequestInterests } from "#infrastructure/request-interest/read.ts";
 import {
   LibraryQuerySchema,

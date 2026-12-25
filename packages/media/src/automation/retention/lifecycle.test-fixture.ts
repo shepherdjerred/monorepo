@@ -25,7 +25,7 @@ import {
 import {
   prepareInitialReleasedInterest,
   type InitialInterestScenario,
-} from "#infrastructure/request-interest/quarantine-release.test-fixture.ts";
+} from "#infrastructure/request-interest/quarantine-release-test-fixture.ts";
 import { refreshRetentionReceipts } from "#automation/notifications/retention-receipts.ts";
 import {
   elapsedWarningClient,

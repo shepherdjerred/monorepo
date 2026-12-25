@@ -3,7 +3,7 @@ import {
   libraryEpisode,
   librarySeason,
   libraryTitle,
-} from "#infrastructure/library/views/library.test-support.ts";
+} from "#infrastructure/library/views/library-test-support.ts";
 import { LibraryQuerySchema } from "#shared/household/library.ts";
 import { automationTestHarness } from "#testing/automation.ts";
 import {

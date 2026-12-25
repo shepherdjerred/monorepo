@@ -12,7 +12,7 @@ import {
   prepareBoundRetention,
   defaultRetentionInterestSnapshot,
 } from "./lifecycle.test-fixture.ts";
-import { continueQuarantinedInterest } from "#infrastructure/request-interest/quarantine-release.test-fixture.ts";
+import { continueQuarantinedInterest } from "#infrastructure/request-interest/quarantine-release-test-fixture.ts";
 import { preparePhysicalPublication } from "#testing/plex-binding-fixture.ts";
 import { seedFixtureReleasedEpisodes } from "#testing/retention-interest.ts";
 

@@ -18,7 +18,7 @@ import { RemovalPlanSchema } from "#automation/files/types.ts";
 import { RequestInterestCommands } from "./commands.ts";
 import { MediaRequestCommands } from "#infrastructure/request-commands.ts";
 import { householdRetentionState } from "./protection.ts";
-import type { InitialInterestScenario } from "./quarantine-release.test-fixture.ts";
+import type { InitialInterestScenario } from "./quarantine-release-test-fixture.ts";
 
 const h = automationTestHarness();
 const closers: (() => Promise<void>)[] = [];

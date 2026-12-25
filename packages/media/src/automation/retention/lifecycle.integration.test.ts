@@ -12,7 +12,7 @@ import {
 import { createRetentionActivities } from "#automation/retention.ts";
 import { PrismaMediaApplication } from "#infrastructure/media-service.ts";
 import { grantTestRequesterAccess } from "#testing/authority.ts";
-import { continueQuarantinedInterest } from "#infrastructure/request-interest/quarantine-release.test-fixture.ts";
+import { continueQuarantinedInterest } from "#infrastructure/request-interest/quarantine-release-test-fixture.ts";
 
 const harness = automationTestHarness();
 let fixture: Awaited<ReturnType<typeof boundRetentionFixture>> | undefined;
