@@ -3,11 +3,9 @@ title: Cluster PKI and CA rotation
 description: Why the homelab's private CAs are root generations reviewed in Git, plus an issuing intermediate that rotates automatically, and how clients trust them through one bundle.
 ---
 
-The homelab runs a private PKI for the mail broker's STARTTLS listener,
-Temporal's PostgreSQL, and Delivery's image-refresh attestation endpoint. A CA
-that never rotates is a trust anchor
-nobody can replace safely, and replacing it is what the post-quantum
-migration needs. The PKI is therefore built so that rotation is routine. The
+The homelab runs a private PKI for the mail broker's STARTTLS listener and
+Temporal's PostgreSQL. A CA that never rotates is a trust anchor nobody can
+replace safely, and replacing it is what the post-quantum migration needs. The PKI is therefore built so that rotation is routine. The
 issuing key changes automatically. A root changes through three small
 reviewed steps, and during each step clients trust both the old and the new
 root.

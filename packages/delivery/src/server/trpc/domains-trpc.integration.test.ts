@@ -126,44 +126,4 @@ describe("Delivery-A2a domain tRPC sub-routers", () => {
     });
     expect(foundBundle.digest).toBe(manifestDigest);
   });
-
-  test("imageRefresh readiness, services, createIntent, activeIntent, intent and cancelIntent", async () => {
-    const admin = createTestTrpcClient(
-      app,
-      bearerHeaders(TRPC_TEST_TOKENS.admin),
-    );
-    const executor = createTestTrpcClient(
-      app,
-      bearerHeaders(TRPC_TEST_TOKENS.executor),
-    );
-
-    expect(await admin.imageRefresh.readiness.query()).toEqual({
-      ready: true,
-      sourcePolicy: "head",
-    });
-    expect(
-      await admin.imageRefresh.services.query({
-        sourceRevision: "a".repeat(40),
-      }),
-    ).toEqual({ services: ["arcade"] });
-
-    const refreshId = crypto.randomUUID();
-    const createdIntent = await executor.imageRefresh.createIntent.mutate({
-      requestId: refreshId,
-      sourceRevision: "a".repeat(40),
-      sourceCiUrl: "https://woodpecker.sjer.red/repos/1/pipeline/1",
-      serviceId: "arcade",
-    });
-    expect(createdIntent.state).toBe("requested");
-    const active = await executor.imageRefresh.activeIntent.query();
-    expect(active?.id).toBe(createdIntent.id);
-    const readIntent = await admin.imageRefresh.intent.query({
-      id: createdIntent.id,
-    });
-    expect(readIntent.id).toBe(createdIntent.id);
-    const canceled = await executor.imageRefresh.cancelIntent.mutate({
-      id: createdIntent.id,
-    });
-    expect(canceled.state).toBe("canceled");
-  });
 });

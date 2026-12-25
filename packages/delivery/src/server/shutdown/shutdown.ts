@@ -29,7 +29,6 @@ type Step = () => Promise<unknown>;
 /** What `shutdownSteps` stops, waits for or closes. */
 export type ShutdownParts = {
   readonly drain: { untilDrained: Step };
-  readonly imageRefreshListener: Step;
   /** Aborting it ends every open change stream. */
   readonly streams: AbortController;
   readonly server: { stop: Step };
@@ -49,7 +48,6 @@ export function shutdownSteps(parts: ShutdownParts) {
     // Stop only once proxies have stopped routing here (drain.ts); a pod that
     // stops listening at once refuses its own rollout's readbacks.
     drain: () => parts.drain.untilDrained(),
-    imageRefreshListener: () => parts.imageRefreshListener(),
     // Waits for each request whose client is still connected. An open change
     // stream never finishes, so it ends here and its browser reconnects to the
     // next pod.

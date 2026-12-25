@@ -1,5 +1,4 @@
 import { firstPartyImageRepository } from "@shepherdjerred/version-catalog/image-registry";
-import { CI_DOCKERHUB_PUBLISHER_ITEM } from "homelab/src/cdk8s/src/resources/argo-applications/ci/ci-credential-items.ts";
 
 /** Reviewed 1Password registration; no credential values belong in source. */
 export const DELIVERY_CREDENTIAL_ITEMS: {
@@ -21,10 +20,6 @@ export const DELIVERY_CREDENTIAL_ITEMS: {
    * `ci-github-credentials`, which carries broader scopes.
    */
   githubReader: string | undefined;
-  /** Private Ed25519 signer, separately scoped from other Delivery credentials. */
-  imageRefreshSigner: string | undefined;
-  imageRefreshRegistryReader: string | undefined;
-  imageRefreshRegistryWriter: string | undefined;
   /**
    * npm token (field NPM_TOKEN) that npm channel deployments publish with
    * (X12): CI's npm publish item (`CI_NPM_CREDENTIALS_ITEM`) until a
@@ -44,9 +39,6 @@ export const DELIVERY_CREDENTIAL_ITEMS: {
   forumReader: "6x57e27b4jb7fxgyx2nmhhcldq",
   forumObserver: "es5ddbihz4qeylhjt2x2iemvzi",
   githubReader: "34gzcrhwdm34lpadyly3rcsu44",
-  imageRefreshSigner: "vmli4uwm4b7gcpjy7zvgwn6vb4",
-  imageRefreshRegistryReader: "kpq5tigqy2o73djwcez2kd3rhi",
-  imageRefreshRegistryWriter: CI_DOCKERHUB_PUBLISHER_ITEM,
   npmChannel: "4fmd5otmvwcpsrxjaptrloppvu",
 };
 
@@ -74,12 +66,6 @@ export type DeliveryActivation = {
   forumReaderItemId?: string;
   forumObserverItemId?: string;
   githubReaderItemId?: string;
-  imageRefreshSignerItemId?: string;
-  imageRefreshRegistryReaderItemId?: string;
-  imageRefreshRegistryWriterItemId?: string;
-  imageRefreshPullItemId?: string;
-  /** Only a separately qualified verifier image that is also allowed by admission. */
-  imageRefreshRunnerImage?: string;
 };
 export type DeliveryExecutorActivation = DeliveryActivation & {
   executorItemId: string;
@@ -92,70 +78,6 @@ export type DeliveryExecutorActivation = DeliveryActivation & {
   npmChannelItemId?: string;
 };
 
-function imageRefreshCredentials() {
-  const {
-    imageRefreshSigner,
-    imageRefreshRegistryReader,
-    imageRefreshRegistryWriter,
-    workerRegistry,
-  } = DELIVERY_CREDENTIAL_ITEMS;
-  return {
-    ...(imageRefreshSigner === undefined
-      ? {}
-      : { imageRefreshSignerItemId: imageRefreshSigner }),
-    ...(imageRefreshRegistryReader === undefined
-      ? {}
-      : { imageRefreshRegistryReaderItemId: imageRefreshRegistryReader }),
-    ...(imageRefreshRegistryWriter === undefined
-      ? {}
-      : { imageRefreshRegistryWriterItemId: imageRefreshRegistryWriter }),
-    ...(workerRegistry === undefined
-      ? {}
-      : { imageRefreshPullItemId: workerRegistry }),
-  };
-}
-
-/** One qualified runner identity drives API trust, job admission and BuildKit ingress. */
-export function imageRefreshBoundaryActivation(
-  activation: DeliveryActivation | undefined,
-) {
-  if (activation?.imageRefreshRunnerImage === undefined) return;
-  const {
-    imageRefreshRunnerImage,
-    imageRefreshSignerItemId,
-    imageRefreshRegistryReaderItemId,
-    imageRefreshRegistryWriterItemId,
-    imageRefreshPullItemId,
-  } = activation;
-  if (
-    !/^docker\.io\/shepherdjerred\/ci-base@sha256:[a-f0-9]{64}$/u.test(
-      imageRefreshRunnerImage,
-    )
-  )
-    throw new Error("Image refresh requires an exact approved runner digest");
-  if (
-    [
-      imageRefreshSignerItemId,
-      imageRefreshRegistryReaderItemId,
-      imageRefreshRegistryWriterItemId,
-      imageRefreshPullItemId,
-    ].some((item) => item === undefined || !/^[a-z0-9]{26}$/u.test(item))
-  )
-    throw new Error(
-      "Image refresh requires registered signer, reader, publisher, and pull credentials",
-    );
-  if (
-    imageRefreshRegistryWriterItemId === undefined ||
-    imageRefreshPullItemId === undefined
-  )
-    throw new Error("Image refresh credentials are incomplete");
-  return {
-    runnerImage: imageRefreshRunnerImage,
-    registryItemId: imageRefreshRegistryWriterItemId,
-    pullItemId: imageRefreshPullItemId,
-  };
-}
-
 function requireApiPairedCapabilities() {
   if (
     (DELIVERY_CREDENTIAL_ITEMS.forumReader === undefined) !==
@@ -167,9 +89,7 @@ function requireApiPairedCapabilities() {
 }
 
 /** Publication alone cannot activate a service lacking its declared credentials. */
-export function deliveryActivation(
-  qualifiedImageRefreshRunner?: string,
-): DeliveryActivation | undefined {
+export function deliveryActivation(): DeliveryActivation | undefined {
   const image = `${firstPartyImageRepository("delivery")}:delivery-recipe`;
   requireApiPairedCapabilities();
   const { service, observer } = DELIVERY_CREDENTIAL_ITEMS;
@@ -188,10 +108,6 @@ export function deliveryActivation(
         ...(DELIVERY_CREDENTIAL_ITEMS.githubReader === undefined
           ? {}
           : { githubReaderItemId: DELIVERY_CREDENTIAL_ITEMS.githubReader }),
-        ...imageRefreshCredentials(),
-        ...(qualifiedImageRefreshRunner === undefined
-          ? {}
-          : { imageRefreshRunnerImage: qualifiedImageRefreshRunner }),
       };
 }
 
@@ -213,11 +129,11 @@ function requirePairedCapabilities() {
     );
 }
 
-export function deliveryExecutorActivation(
-  qualifiedImageRefreshRunner?: string,
-): DeliveryExecutorActivation | undefined {
+export function deliveryExecutorActivation():
+  | DeliveryExecutorActivation
+  | undefined {
   requirePairedCapabilities();
-  const service = deliveryActivation(qualifiedImageRefreshRunner);
+  const service = deliveryActivation();
   const executorItemId = DELIVERY_CREDENTIAL_ITEMS.executor;
   const argocdItemId = DELIVERY_CREDENTIAL_ITEMS.argocd;
   return service === undefined ||

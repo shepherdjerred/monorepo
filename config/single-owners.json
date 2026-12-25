@@ -3,12 +3,6 @@
   "allow": [
     {
       "rule": "canonical-json",
-      "path": "ci/ci-image/image-refresh-verifier.mjs",
-      "count": 1,
-      "reason": "Runs as a standalone script in the CI image and imports only Node built-ins, so it cannot reach a workspace package."
-    },
-    {
-      "rule": "canonical-json",
       "path": "ci/scripts/images/application-image-runtime.ts",
       "count": 1,
       "reason": "Starting list: predates the check. Its output may be hashed or signed, so pin its bytes before moving it to an owner."
@@ -28,12 +22,6 @@
     {
       "rule": "canonical-json",
       "path": "packages/delivery/src/infrastructure/delivery-records.ts",
-      "count": 1,
-      "reason": "Starting list: predates the check. Its output may be hashed or signed, so pin its bytes before moving it to an owner."
-    },
-    {
-      "rule": "canonical-json",
-      "path": "packages/delivery/src/shared/image-refresh/image-refresh-attestation.ts",
       "count": 1,
       "reason": "Starting list: predates the check. Its output may be hashed or signed, so pin its bytes before moving it to an owner."
     },
@@ -76,12 +64,6 @@
     {
       "rule": "canonical-json",
       "path": "packages/media/src/shared/encoding/hash.ts",
-      "count": 1,
-      "reason": "Starting list: predates the check. Its output may be hashed or signed, so pin its bytes before moving it to an owner."
-    },
-    {
-      "rule": "canonical-json",
-      "path": "packages/ops-model/src/image-refresh/job.ts",
       "count": 1,
       "reason": "Starting list: predates the check. Its output may be hashed or signed, so pin its bytes before moving it to an owner."
     },

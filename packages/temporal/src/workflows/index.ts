@@ -28,17 +28,11 @@ export const maintainStormForumWorkflow = stormForum.maintainStormForumWorkflow;
 import { runWoodpeckerLogRetention as _runWoodpeckerLogRetention } from "./ci/woodpecker-retention.ts";
 import * as ciJobs from "./ci/maintenance.ts";
 import * as merge from "./ci/merge.ts";
-import * as images from "./ci/image-refresh.ts";
 import * as extended from "./ci/extended-verify.ts";
 export const runMergeTick = merge.runMergeTick;
 export const runCiMaintenanceTick = ciJobs.runCiMaintenanceTick;
 export const runCiMaintenanceCoordinator = ciJobs.runCiMaintenanceCoordinator;
 export const runCiExtendedVerifyWorkflow = extended.runCiExtendedVerifyWorkflow;
-export const runImageRefreshWorkflow = images.runImageRefreshWorkflow;
-export const runImageRefreshServiceWorkflow =
-  images.runImageRefreshServiceWorkflow;
-export const recoverTerminalImageRefreshWorkflow =
-  images.recoverTerminalImageRefreshWorkflow;
 import { fetchSkillCappedManifest as _fetchSkillCappedManifest } from "./homelab/fetcher.ts";
 export const runWoodpeckerLogRetention = (
   input: Parameters<typeof _runWoodpeckerLogRetention>[0] = {},

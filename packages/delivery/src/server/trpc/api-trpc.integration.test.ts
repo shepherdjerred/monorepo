@@ -90,9 +90,6 @@ describe("Delivery-A2a auth, registrations and artifacts over tRPC", () => {
     expect(
       await expectTrpcRefusal(human.qualification.reconcileReferences.mutate()),
     ).toMatchObject({ status: 403, code: "FORBIDDEN" });
-    expect(
-      await expectTrpcRefusal(human.imageRefresh.activeIntent.query()),
-    ).toMatchObject({ status: 403, code: "FORBIDDEN" });
 
     // Publish-only credential lacks `read` for ordinary reads, but is admitted
     // to `forum.qualifiedBundle` (returns NOT_FOUND rather than FORBIDDEN).

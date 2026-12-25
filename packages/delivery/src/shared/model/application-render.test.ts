@@ -79,7 +79,7 @@ function archive(version: string) {
 test("optional references are omitted until selected and then use the frozen digest", () => {
   const definition = recipe({
     artifactParameters: {
-      "delivery.imageRefreshRunner": {
+      "delivery.toolRunner": {
         component: "image:kubectl",
         format: "reference",
         optional: true,
@@ -89,17 +89,16 @@ test("optional references are omitted until selected and then use the frozen dig
   if (definition.kind !== "kubernetes-application") throw new Error("kind");
   expect(helmValues(definition, {}, {}).parameters).toEqual({});
   expect(helmValues(definition, {}, artifacts).parameters).toEqual({
-    "delivery.imageRefreshRunner": `docker.io/bitnami/kubectl@${digest("b")}`,
+    "delivery.toolRunner": `docker.io/bitnami/kubectl@${digest("b")}`,
   });
   expect(() =>
-    helmValues(definition, { "delivery.imageRefreshRunner": "mutable" }, {}),
+    helmValues(definition, { "delivery.toolRunner": "mutable" }, {}),
   ).toThrow(/artifact parameter binds/u);
   expect(() =>
     helmValues(
       definition,
       {
-        "helm.valuesObject":
-          '{"delivery":{"imageRefreshRunner":"unqualified"}}',
+        "helm.valuesObject": '{"delivery":{"toolRunner":"unqualified"}}',
       },
       {},
     ),

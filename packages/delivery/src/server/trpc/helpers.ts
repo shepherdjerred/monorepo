@@ -54,6 +54,4 @@ export const rest = {
     `/api/v1/content-recovery/${segment(id)}/${action}`,
   forumBaseline: (id: string, action: string) =>
     `/api/v1/forum/baselines/${segment(id)}/${action}`,
-  imageRefreshIntent: (id: string, action: string) =>
-    `/api/v1/image-refresh/intents/${segment(id)}/${action}`,
 };

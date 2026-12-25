@@ -1,6 +1,5 @@
 import { SERVICE_CATALOG } from "@shepherdjerred/ops-model/catalog.ts";
 import { CATALOG_CORE } from "@shepherdjerred/ops-model/delivery-catalog/core.ts";
-import { imageRepository } from "@shepherdjerred/ops-model/delivery-catalog/ops-view.ts";
 import { APP_HOSTS, TOOL_HOSTS } from "@shepherdjerred/ops-model/tool-links.ts";
 import {
   SMOKE_PORT_OFFSET,
@@ -108,7 +107,7 @@ function collectDefaultImageNames(): string[] {
   for (const service of CATALOG_CORE.services) {
     for (const component of service.components) {
       if (component.name.startsWith("image:")) {
-        names.add(imageRepository(component.name.slice("image:".length)));
+        names.add(component.name.slice("image:".length));
       }
     }
   }

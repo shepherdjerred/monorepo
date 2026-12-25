@@ -81,11 +81,6 @@ import {
   createOwnershipHandler,
   registerOwnershipRoute,
 } from "#server/ownership-route.ts";
-import {
-  createImageRefreshHandlers,
-  registerImageRefreshRoutes,
-  type ImageRefreshRouteDependencies,
-} from "#server/image-refresh/image-refresh-routes.ts";
 
 export type AppOptions = {
   reportError?: (error: Error) => void;
@@ -117,8 +112,6 @@ export type AppOptions = {
   qualifyBuild: (
     input: QualificationRequest,
   ) => Promise<"pending" | "verified" | "failed">;
-  imageRefresh?: ImageRefreshRouteDependencies;
-  imageRefreshReady?: () => boolean | Promise<boolean>;
 };
 
 export function createServerHandlers(
@@ -193,11 +186,6 @@ export function createServerHandlers(
         : { inspectBaseline: options.inspectForumBaseline }),
     }),
     ownership: createOwnershipHandler(options),
-    imageRefresh: createImageRefreshHandlers(
-      delivery,
-      options.imageRefresh,
-      options.imageRefreshReady,
-    ),
     ...(options.enrichment === undefined
       ? {}
       : { enrichment: options.enrichment }),
@@ -223,7 +211,6 @@ export function registerRestRoutes(app: App, handlers: ServerHandlers) {
   registerContentRecoveryRoutes(app, handlers.contentRecovery);
   registerWorkerRecoveryRoutes(app, handlers.workerRecovery);
   registerQualificationRoutes(app, handlers.qualification);
-  registerImageRefreshRoutes(app, handlers.imageRefresh);
   registerArtifactRoutes(app, handlers.artifacts);
   app.get("/api/v1/identity", (c) => c.json(c.get("principal")));
   app.get("/api/v1/overview", async (c) => c.json(await delivery.overview()));

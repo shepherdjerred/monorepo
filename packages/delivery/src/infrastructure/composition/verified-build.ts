@@ -1,11 +1,6 @@
 import type { Prisma } from "#generated/prisma/client.ts";
-import { DeliveryError } from "#domain/error.ts";
 import type { Transaction } from "#infrastructure/delivery-data.ts";
-import {
-  composeAutomatic,
-  liveSet,
-  pipelineOriginSelect,
-} from "./automatic.ts";
+import { composeAutomatic, pipelineOriginSelect } from "./automatic.ts";
 
 type BuildRow = Prisma.BuildGetPayload<object>;
 
@@ -92,40 +87,6 @@ function pipelineKey(build: BuildRow, pipelineNumber: number) {
   if (build.registrationSequence === null)
     throw new Error(`Build ${build.id} is missing its registration sequence`);
   return { major: pipelineNumber, minor: build.registrationSequence };
-}
-
-/** Called only after settlement locks and verifies every frozen source selection. */
-export async function composeGuardedImageRefresh(
-  tx: Transaction,
-  build: BuildRow,
-) {
-  if (
-    build.sourceKind !== "image-refresh" ||
-    build.pipelineNumber === null ||
-    build.registrationSequence === null
-  )
-    throw new Error("Image refresh lacks its source identity");
-  const live = await liveSet(tx, build.serviceId);
-  if (live?.orderMajor == null)
-    throw new Error("Image refresh has no ordered baseline");
-  if (
-    live.orderMajor >= build.pipelineNumber &&
-    live.orderMinor !== null &&
-    build.registrationSequence <= live.orderMinor
-  )
-    throw new DeliveryError(
-      "CONFLICT",
-      "Image refresh observation order does not advance its baseline",
-    );
-  return composeAutomatic(tx, {
-    serviceId: build.serviceId,
-    ...(await ciOutputs(tx, build)),
-    orderKey: {
-      major: Math.max(live.orderMajor, build.pipelineNumber),
-      minor: build.registrationSequence,
-    },
-    qualifiedBuildId: build.id,
-  });
 }
 
 /**

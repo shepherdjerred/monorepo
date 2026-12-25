@@ -8,7 +8,6 @@ export function shutdownParts(
 ): ShutdownParts {
   return {
     drain: { untilDrained: idle },
-    imageRefreshListener: idle,
     streams: new AbortController(),
     server: { stop: idle },
     changeFeed: { stop: idle },

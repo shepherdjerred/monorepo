@@ -5,7 +5,7 @@ import type { MergeProducer } from "./index.ts";
  * A producer's credential cannot authorize a sibling bot's branch. */
 const branches: Record<MergeProducer, RegExp> = {
   "ci-image-pin":
-    /^chore\/(?:ci-base|ci-playwright|ci-image-refresh-verifier|windows-cross-compiler(?:-winui)?)-pin-pending$/u,
+    /^chore\/(?:ci-base|ci-playwright|windows-cross-compiler(?:-winui)?)-pin-pending$/u,
   "cooklang-release": /^chore\/cooklang-version-bump-pending$/u,
   "data-dragon": /^chore\/scout-data-dragon-\d+\.\d+\.\d+$/u,
   "scout-champion-meta": /^chore\/scout-champion-meta-[0-9a-f]{12}$/u,

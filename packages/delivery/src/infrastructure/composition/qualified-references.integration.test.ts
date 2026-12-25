@@ -6,8 +6,8 @@ import { composeAutomatic, liveSet } from "./automatic.ts";
 import { reconcileQualifiedReferences } from "./qualified-references.ts";
 
 const context = useDeliveryFixture();
-const sourceService = "ci-image-refresh-verifier";
-const component = "image:ci-image-refresh-verifier";
+const sourceService = "arcade-toolchain";
+const component = "image:arcade-toolchain";
 
 async function addOptionalReference() {
   const db = context.cluster.database;

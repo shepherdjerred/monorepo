@@ -36,8 +36,8 @@ try {
       digestFile.exists(),
     ]);
     assertRefreshPinPresence(name, hasState, hasDigest);
-    const pin = hasState ? parseCiImagePinState(await stateFile.json()) : null;
-    if (pin?.sourceFingerprint === fingerprint) {
+    const pin = parseCiImagePinState(await stateFile.json());
+    if (pin.sourceFingerprint === fingerprint) {
       console.log(`${name}: committed source fingerprint is unchanged`);
       continue;
     }

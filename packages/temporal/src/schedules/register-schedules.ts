@@ -55,6 +55,9 @@ export const DELETED_SCHEDULE_IDS = [
   "brim-archive-refresh",
   // Legacy Hub /traces S3 index sync retired after llm-gateway backfill.
   "llm-archive-index",
+  // Images now install OS packages from one dated archive
+  // (ci/scripts/apt-snapshot.sh), so nothing rebuilds them to refresh packages.
+  "image-os-package-refresh-weekly",
 ] as const;
 
 /**
@@ -95,6 +98,10 @@ const RETIRED_WORKFLOW_TYPES: readonly RetiredWorkflowType[] = [
   { workflowType: "runGlitterCorpusChannelOverlap", namespace: "prod" },
   { workflowType: "runBrimArchiveRefresh", namespace: "prod" },
   { workflowType: "runLlmArchiveIndex", namespace: "prod" },
+  // Drain the retired image OS-package refresh.
+  { workflowType: "runImageRefreshWorkflow", namespace: "prod" },
+  { workflowType: "runImageRefreshServiceWorkflow", namespace: "prod" },
+  { workflowType: "recoverTerminalImageRefreshWorkflow", namespace: "prod" },
 ] as const;
 
 export async function terminateRetiredWorkflowExecutions(

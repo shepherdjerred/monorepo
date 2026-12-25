@@ -138,16 +138,6 @@ const REST_TO_TRPC: Readonly<Record<string, string>> = {
   "POST /api/v1/forum/baselines/:id/submitted": "forum.submittedBaseline",
   "POST /api/v1/forum/baselines/:id/complete": "forum.completeBaseline",
   "POST /api/v1/forum/baselines/:id/fail": "forum.failBaseline",
-  "GET /api/v1/image-refresh/readiness": "imageRefresh.readiness",
-  "GET /api/v1/image-refresh/services": "imageRefresh.services",
-  "POST /api/v1/image-refresh/intents": "imageRefresh.createIntent",
-  "GET /api/v1/image-refresh/intents/active": "imageRefresh.activeIntent",
-  "GET /api/v1/image-refresh/intents/:id": "imageRefresh.intent",
-  "POST /api/v1/image-refresh/intents/:id/bind-job": "imageRefresh.bindJob",
-  "POST /api/v1/image-refresh/intents/:id/cancel": "imageRefresh.cancelIntent",
-  "POST /api/v1/image-refresh/intents/:id/settle": "imageRefresh.settleIntent",
-  "POST /api/v1/image-refresh/intents/:id/recover-terminal":
-    "imageRefresh.recoverTerminalIntent",
   "GET /api/v1/events": "events.changes",
 };
 
@@ -197,7 +187,7 @@ describe("Delivery tRPC router coverage", () => {
 
     expect(restRoutes).toEqual(Object.keys(REST_TO_TRPC).toSorted());
     expect(trpcProcedures).toEqual(Object.values(REST_TO_TRPC).toSorted());
-    expect(trpcProcedures.length).toBe(128);
+    expect(trpcProcedures.length).toBe(119);
     expect(recorded).toEqual([]);
   });
 

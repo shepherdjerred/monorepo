@@ -20,30 +20,7 @@ const PvcSchema = z.object({
   }),
 });
 
-function renderIngress(imageRefreshEnabled: boolean) {
-  const chart = new Chart(new App(), "buildkitd", {
-    namespace: "buildkitd",
-    disableResourceNameHashes: true,
-  });
-  createBuildkitdDeployment(chart, { imageRefreshEnabled });
-  return JSON.stringify(
-    chart
-      .toJson()
-      .find(
-        (item) =>
-          item.kind === "NetworkPolicy" &&
-          item.metadata.name === "buildkitd-ingress-netpol",
-      ),
-  );
-}
-
 describe("buildkitd cache sizing and two-tier GC policy", () => {
-  it("admits protected refresh jobs only when explicitly enabled", () => {
-    expect(renderIngress(false)).not.toContain("delivery-image-refresh-jobs");
-    const allowed = renderIngress(true);
-    expect(allowed).toContain("delivery-image-refresh-jobs");
-    expect(allowed).toContain("delivery-image-refresh");
-  });
   it("provisions a 600Gi zfs-ssd-lz4 PVC and sweeps ephemeral inputs before base layers", () => {
     const chart = new Chart(new App(), "buildkitd", {
       namespace: "buildkitd",
@@ -138,32 +115,11 @@ describe("buildkitd daemon image", () => {
       namespace: "buildkitd",
       disableResourceNameHashes: true,
     });
-    createBuildkitdDeployment(chart, {
-      image: "rewrite-reuse",
-      imageRefreshEnabled: true,
-    });
+    createBuildkitdDeployment(chart, { image: "rewrite-reuse" });
     // The app's binding pass replaces the recipe with the Delivery-selected
     // immutable reference; synthesis never renders a mutable tag.
     expect(daemonImage(chart)).toBe(
       "docker.io/shepherdjerred/buildkitd:delivery-recipe",
-    );
-    expect(JSON.stringify(chart.toJson())).toContain(
-      "delivery-image-refresh-jobs",
-    );
-  });
-
-  it("keeps the upstream image when refresh ingress is enabled", () => {
-    const chart = new Chart(new App(), "buildkitd", {
-      namespace: "buildkitd",
-      disableResourceNameHashes: true,
-    });
-    createBuildkitdDeployment(chart, {
-      image: "upstream",
-      imageRefreshEnabled: true,
-    });
-    expect(daemonImage(chart)).toMatch(/^moby\/buildkit:v0\.35\.1@sha256:/u);
-    expect(JSON.stringify(chart.toJson())).toContain(
-      "delivery-image-refresh-jobs",
     );
   });
 });

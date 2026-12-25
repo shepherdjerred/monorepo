@@ -13,7 +13,6 @@ import {
   type CommandExecutor,
 } from "./bake-images.ts";
 import { publicationTargets } from "./prune-unaffected-targets.ts";
-import { runExactInfrastructureSmoke } from "./smoke/infrastructure-smoke.ts";
 import { lastSuccessfulImageReleaseCommit } from "./live-version-catalog.ts";
 import { writeFallbackReport } from "./image-selection-report.ts";
 import {
@@ -29,10 +28,7 @@ import { parseStringArray } from "../../../scripts/lib/json.ts";
 import type { BuildxCommandResult } from "./bake-retry.ts";
 import { TransientError } from "../../../scripts/lib/transient-error.ts";
 import { productionBakeEnvironment } from "./production-bake-environment.ts";
-import {
-  ALL_IMAGE_TARGETS,
-  INFRASTRUCTURE_IMAGE_TARGETS,
-} from "./image-targets.ts";
+import { ALL_IMAGE_TARGETS } from "./image-targets.ts";
 import {
   caddyfileEntitlementArguments,
   expandTargets,
@@ -227,6 +223,7 @@ test("resolves Bake with the production image environment", () => {
         version: "42",
         gitSha: "commit",
         contractHash: "contract",
+        candidateId: "commit-42",
       },
     ),
   ).toEqual({
@@ -345,43 +342,6 @@ test("only accepts documented flags", () => {
   expect(() => parseBakeArguments(["--unknown"])).toThrow("Unknown");
   expect(() => parseBakeArguments(["--push", "--refresh"])).toThrow("Unknown");
   expect(knownImageTargets).toContain("scout-for-lol");
-});
-
-test("infrastructure smokes resolve each exact candidate digest", async () => {
-  const commands: string[][] = [];
-  const inputs: (string | undefined)[] = [];
-  const executor: CommandExecutor = async (command, _environment, stdin) => {
-    commands.push([...command]);
-    inputs.push(stdin);
-    return commandResult();
-  };
-  const candidate = `docker.io/shepherdjerred/example@sha256:${"a".repeat(64)}`;
-  for (const target of INFRASTRUCTURE_IMAGE_TARGETS) {
-    await runExactInfrastructureSmoke(target, candidate, executor, {
-      CADDYFILE_SMOKE_PATH: "/tmp/caddy",
-    });
-    expect(commands.at(-1)).toContain(`${target}.target=smoke`);
-    expect(commands.at(-1)?.slice(0, 5)).toEqual([
-      "docker",
-      "buildx",
-      "bake",
-      "-f",
-      "-",
-    ]);
-    expect(commands.at(-1)).toContain(
-      `${target}.args.SMOKE_SOURCE=${candidate}`,
-    );
-    if (target === "caddy-s3proxy") {
-      expect(commands.at(-1)).toContain("--no-cache");
-      expect(commands.at(-1)).toContain("fs.read=/tmp/caddy");
-      expect(inputs.at(-1)).toContain("id=caddyfile,src=/tmp/caddy");
-    } else {
-      expect(commands.at(-1)).not.toContain("--no-cache");
-    }
-  }
-  await expect(
-    runExactInfrastructureSmoke("redlib", "unversioned", executor, {}),
-  ).rejects.toThrow("immutable digest");
 });
 
 test("validates external JSON arrays", () => {
@@ -891,7 +851,7 @@ test("runs application smoke against the exact candidate digest", async () => {
   ).rejects.toThrow("not defined");
 });
 
-test("refresh smokes exact candidates, reuses identical runtime fingerprints, and preserves Starlight tags", async () => {
+test("smokes exact candidates, reuses identical runtime fingerprints, and tags changed Starlight candidates", async () => {
   const digest = `sha256:${"b".repeat(64)}`;
   const pinned = `sha256:${"a".repeat(64)}`;
   const commands: string[][] = [];
@@ -937,8 +897,6 @@ test("refresh smokes exact candidates, reuses identical runtime fingerprints, an
       commit: "commit",
       buildNumber: "42",
       contractHash: "contract",
-      refresh: true,
-      candidateId: "commit-42",
     },
     {
       executor,
@@ -990,10 +948,14 @@ test("refresh smokes exact candidates, reuses identical runtime fingerprints, an
     '"docker.io/shepherdjerred/streambot:candidate-commit-42"',
   );
   expect(inputs[0]).toContain('"type=image,rewrite-timestamp=true"');
-  expect(commands[0]).toContain("--no-cache");
-  expect(commands.some((command) => command.includes("imagetools"))).toBe(
-    false,
-  );
+  expect(commands[0]).not.toContain("--no-cache");
+  const tags = commands.filter((command) => command.includes("imagetools"));
+  expect(tags.map((command) => command.slice(-2))).toEqual([
+    [
+      "docker.io/shepherdjerred/starlight-karma-bot:2.0.0-42",
+      `docker.io/shepherdjerred/starlight-karma-bot@${digest}`,
+    ],
+  ]);
   expect(manifestReferences).toEqual([
     "docker.io/shepherdjerred/streambot:candidate-commit-42",
     "docker.io/shepherdjerred/scout-for-lol:candidate-commit-42",
@@ -1014,7 +976,7 @@ test("refresh smokes exact candidates, reuses identical runtime fingerprints, an
   );
   expect(events[1]).toBe(`public:streambot:${digest}`);
   expect(events[2]).toBe(`source:docker.io/shepherdjerred/streambot@${digest}`);
-  // Classification precedes exact-digest smoke, including for refreshes.
+  // Classification precedes exact-digest smoke.
   expect(events[3]).toBe(
     `fingerprint:docker.io/shepherdjerred/streambot@${digest}`,
   );
@@ -1026,7 +988,6 @@ test("refresh smokes exact candidates, reuses identical runtime fingerprints, an
   );
   expect(events.filter((event) => event.startsWith("smoke:"))).toEqual([
     `smoke:streambot:docker.io/shepherdjerred/streambot@${digest}`,
-    `smoke:scout-for-lol:docker.io/shepherdjerred/scout-for-lol@${digest}`,
     `smoke:starlight-karma-bot:docker.io/shepherdjerred/starlight-karma-bot@${digest}`,
   ]);
   expect(
@@ -1179,69 +1140,6 @@ test("keeps upstream provenance for infrastructure images", async () => {
   );
   expect(sourceChecks).toEqual([]);
   expect(events).toEqual(["public", "delivery", "outcomes"]);
-});
-
-test("refresh qualifies infrastructure at its exact digest and ordinary Starlight pushes tag changed candidates", async () => {
-  const digest = `sha256:${"b".repeat(64)}`;
-  const pinned = `sha256:${"a".repeat(64)}`;
-  const smoked: string[] = [];
-  const commands: string[][] = [];
-  const catalog = qualifiedInventory([
-    { name: "shepherdjerred/redlib", value: `2.0.0-1@${pinned}` },
-    { name: "shepherdjerred/starlight-karma-bot", value: `2.0.0-1@${pinned}` },
-  ]);
-  const dependencies = {
-    executor: async (command: readonly string[]) => {
-      commands.push([...command]);
-      return commandResult();
-    },
-    environment: {},
-    readRetainableImages: async () => catalog,
-    getManifestDigest: async () => digest,
-    verifyPrivateRepositories: () => Promise.resolve(),
-    verifyRegistryAccess: () => Promise.resolve(),
-    verifySourceLabel: () => Promise.resolve(),
-    getRuntimeFingerprint: async (image: string) =>
-      image.endsWith(pinned) ? "old" : "new",
-    smokeCandidate: async (target: string, image: string) => {
-      smoked.push(`${target}:${image}`);
-    },
-    writeDeliveryMetadata: () => Promise.resolve(),
-    writeText: () => Promise.resolve(),
-  };
-  const common = {
-    commit: "commit",
-    buildNumber: "42",
-    contractHash: "contract",
-  };
-  await pushImages(
-    {
-      ...common,
-      targets: ["redlib"],
-      refresh: true,
-      candidateId: "refresh-42",
-    },
-    dependencies,
-  );
-  await pushImages(
-    { ...common, targets: ["starlight-karma-bot"] },
-    dependencies,
-  );
-  expect(smoked).toEqual([
-    `redlib:docker.io/shepherdjerred/redlib@${digest}`,
-    `starlight-karma-bot:docker.io/shepherdjerred/starlight-karma-bot@${digest}`,
-  ]);
-  expect(commands.filter((command) => command.includes("imagetools"))).toEqual([
-    [
-      "docker",
-      "buildx",
-      "imagetools",
-      "create",
-      "--tag",
-      "docker.io/shepherdjerred/starlight-karma-bot:2.0.0-42",
-      `docker.io/shepherdjerred/starlight-karma-bot@${digest}`,
-    ],
-  ]);
 });
 
 test("retains every qualified original when no selected candidate changed content", async () => {

@@ -158,16 +158,16 @@
     "packages/delivery": {
       "mode": "frozen",
       "baseline": {
-        "sourceLines": 68848,
-        "modules": 399,
-        "transitivePairs": 26051,
-        "edgesPerModule": 5.42,
-        "exports": 2171,
-        "entryPoints": 11,
+        "sourceLines": 65849,
+        "modules": 377,
+        "transitivePairs": 25257,
+        "edgesPerModule": 5.54,
+        "exports": 2135,
+        "entryPoints": 10,
         "versionedIds": 18,
         "workspaceDeps": 13
       },
-      "reason": null
+      "reason": "Deleting the weekly image refresh removes 25 modules and 93 imports and adds none. The removed modules had fewer imports than average, so edgesPerModule rises while the total number of imports falls. No requirement needs new code here, so no existing module was passed over."
     },
     "packages/discord-plays-core": {
       "mode": "growing",
