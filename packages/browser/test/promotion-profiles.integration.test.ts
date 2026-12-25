@@ -26,6 +26,28 @@ describe("anonymous profiles for promotion", () => {
     harness().call(`/v1/profiles/${name}`, { method: "DELETE", token });
   const create = (body: object) => harness().call("/v1/profiles", { body });
 
+  it("uses HTTP/1.1 for anonymous profiles only", async () => {
+    const name = temporaryName();
+    await create({ name });
+    await harness().startProfile(name);
+    await harness().startProfile(PROFILE);
+    const commandOf = async (profile: string) => {
+      const list = Bun.spawn(["ps", "-Awwo", "args"], {
+        stdout: "pipe",
+        windowsHide: true,
+      });
+      const commands = await new Response(list.stdout).text();
+      const flag = `--user-data-dir=${profileDir(harness(), profile)} `;
+      return commands
+        .split("\n")
+        .find((line) => line.includes(flag) && !line.includes("--type="));
+    };
+    expect(await commandOf(name)).toContain("--disable-http2");
+    const signedIn = await commandOf(PROFILE);
+    expect(signedIn).toBeDefined();
+    expect(signedIn).not.toContain("--disable-http2");
+  }, 30_000);
+
   it("creates, uses, stops, and deletes an anonymous profile", async () => {
     const name = temporaryName();
     expect(await create({ name })).toMatchObject({

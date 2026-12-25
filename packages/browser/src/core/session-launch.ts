@@ -14,7 +14,11 @@ import {
   DEFAULT_PROFILE_IDLE_TTL_SECONDS,
   DEFAULT_SESSION_TTL_SECONDS,
 } from "#protocol/paths.ts";
-import { assertAllowedProfile, BrowserPolicyError } from "#security/policy.ts";
+import {
+  assertAllowedProfile,
+  BrowserPolicyError,
+  isTemporaryProfileName,
+} from "#security/policy.ts";
 import { bestEffort, type ManagedSession, type ManagedTab } from "./types.ts";
 
 export function assertScopeOwnsSession(
@@ -201,6 +205,9 @@ export async function launchPersistentProfileSession(options: {
     ...(binaryPath === null ? {} : { executablePath: binaryPath }),
     headless: !options.input.headed,
     useXvfb: !options.input.headed && options.useXvfbForStealth,
+    // Reddit shows a logged-out visitor on HTTP/2 a CAPTCHA instead of the
+    // public page that this profile is for. Signed-in profiles are let through.
+    disableHttp2: isTemporaryProfileName(options.name),
     extensionDirs: ext.dirs,
     viewport: options.input.viewport,
   });
