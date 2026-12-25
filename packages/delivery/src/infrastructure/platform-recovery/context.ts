@@ -254,9 +254,27 @@ function targetFingerprint(detail: DeploymentDetail) {
   });
 }
 
+/**
+ * Once an apply started, proven finished native Jobs are enough to release a
+ * stack: the next release plans it again (D5).
+ */
+function quietTarget(
+  detail: DeploymentDetail,
+  model: NonNullable<ReturnType<typeof modelTofuTarget>>,
+  selfHeal: boolean,
+) {
+  const applied = detail.stages.some(
+    (stage) => stage.key === stepStageKey("step", "apply"),
+  );
+  return selfHeal && applied
+    ? { quiescent: fingerprint({ kind: "tofu-quiescent", ...model }) }
+    : {};
+}
+
 export function platformSettlements(
   detail: DeploymentDetail,
   prior: DeploymentDetail | null,
+  selfHeal: boolean,
 ): ReturnType<typeof PlatformSettlementFingerprintsSchema.parse> {
   const controller = detail.deployment.controlPlaneSnapshot;
   if (controller !== null)
@@ -292,6 +310,7 @@ export function platformSettlements(
     return {
       desired: fingerprint({ kind: "tofu", ...model }),
       ...originalModelTarget(detail, model),
+      ...quietTarget(detail, model, selfHeal),
       ...(unapplied
         ? {
             readonly: fingerprint({

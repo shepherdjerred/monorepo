@@ -44,12 +44,21 @@ export type PlatformRecoveryExecutor = {
   verifyExecutorSource?: (sourceRevision: string) => Promise<void>;
 };
 
-async function settleUnappliedModelTofu(
+function nativeProofState(context: PlatformRecoveryContext) {
+  return context.expectedSettlements.readonly !== undefined &&
+    isUnappliedModelTofuDeployment(context.deployment)
+    ? ("readonly" as const)
+    : ("quiescent" as const);
+}
+
+/** Settles without a new native Job, from the closed Workflow and finished Jobs. */
+async function settleFromNativeProof(
   base: string,
   action: RecoveryAction,
   context: PlatformRecoveryContext,
   effects: PlatformRecoveryExecutor,
 ) {
+  const state = nativeProofState(context);
   if (action !== "inspect")
     throw new Error(
       "Read-only plan failures cannot authorize recovery mutations",
@@ -59,10 +68,11 @@ async function settleUnappliedModelTofu(
   );
   const nativeJobs = await effects.nativeJobs(context);
   const current = await deliveryRequest(base, PlatformRecoveryContextSchema);
-  const fingerprint = current.expectedSettlements.readonly;
+  const fingerprint = current.expectedSettlements[state];
   if (
     fingerprint === undefined ||
-    !isUnappliedModelTofuDeployment(current.deployment)
+    (state === "readonly" &&
+      !isUnappliedModelTofuDeployment(current.deployment))
   )
     throw new Error(
       "No immutable settlement fingerprint exists for the observed target",
@@ -75,8 +85,8 @@ async function settleUnappliedModelTofu(
     observedAt: new Date().toISOString(),
     sourceWorkflow,
     nativeJobs,
-    settlement: { state: "readonly", fingerprint },
-    proofSummary: `Pre-effect OpenTofu ${stack} settlement: closed source Workflow (${sourceWorkflow.status}), ${String(nativeJobs.length)} terminal native Job(s) proved, no saved plan and zero apply stages`,
+    settlement: { state, fingerprint },
+    proofSummary: `OpenTofu ${stack} ${state} settlement: closed source Workflow (${sourceWorkflow.status}), ${String(nativeJobs.length)} terminal native Job(s) proved, nothing inferred about what was applied`,
   });
   await deliveryRequest(`${base}/complete`, z.unknown(), proof);
   return {
@@ -340,11 +350,10 @@ export async function executePlatformRecoveryAction(
     context.failedApprovalPlan !== undefined
   )
     return await settleUnappliedSavedPlan(base, action, context, effects);
-  if (
-    context.expectedSettlements.readonly !== undefined &&
-    isUnappliedModelTofuDeployment(context.deployment)
-  )
-    return await settleUnappliedModelTofu(base, action, context, effects);
+  const quiet =
+    action === "inspect" && context.expectedSettlements.quiescent !== undefined;
+  if (quiet || nativeProofState(context) === "readonly")
+    return await settleFromNativeProof(base, action, context, effects);
   const { result, native } = await runNativeRecovery(base, context, effects, {
     action,
   });

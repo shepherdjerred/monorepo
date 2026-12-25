@@ -135,12 +135,15 @@ function receiptOf(request: DeliveryJobRequest) {
 }
 
 /** A reader that finds each expected Job complete with no live Pods. */
-function reader(requests: DeliveryJobRequest[]) {
+function reader(
+  requests: DeliveryJobRequest[],
+  uid = (request: DeliveryJobRequest) => `uid-${request.stageKey}`,
+) {
   const jobs = new Map(
     requests.map((request) => {
       const job: V1Job = deliveryJobManifest(request);
       job.metadata = structuredClone(job.metadata) ?? new V1ObjectMeta();
-      job.metadata.uid = `uid-${request.stageKey}`;
+      job.metadata.uid = uid(request);
       job.status = model(V1JobStatus, {
         active: 0,
         conditions: [
@@ -426,6 +429,59 @@ describe("pre-effect OpenTofu recovery (AI-423)", () => {
   });
 });
 
+describe("quiet OpenTofu recovery (D5)", () => {
+  it("settles a finished failed apply without running another Job", async () => {
+    const uid = (request: DeliveryJobRequest) =>
+      request === planRequest
+        ? "11111111-1111-4111-8111-111111111111"
+        : "22222222-2222-4222-8222-222222222222";
+    const applied = quarantined([
+      { request: planRequest, status: "succeeded" },
+      { request: applyRequest, status: "running" },
+    ]);
+    applied.deployment.stages.forEach((stage, index) => {
+      const request = index === 0 ? planRequest : applyRequest;
+      stage.message = JSON.stringify({
+        ...receiptOf(request),
+        uid: uid(request),
+      });
+    });
+    api.responses.set("platform-recovery/recovery%2F1", {
+      ...applied,
+      expectedSettlements: {
+        desired: "b".repeat(64),
+        quiescent: "d".repeat(64),
+      },
+    });
+    api.responses.set("platform/plans/deployment%2F1", saved);
+    api.responses.set("platform-recovery/recovery%2F1/complete", {});
+    const jobs = reader([planRequest, applyRequest], uid);
+    const runJob = vi.fn(() => {
+      throw new Error("A quiet settlement runs no Job");
+    });
+    await executePlatformRecoveryAction("recovery/1", "inspect", {
+      runJob,
+      closedWorkflow: async (id) => ({
+        workflowId: `delivery/${id}`,
+        status: "FAILED",
+      }),
+      nativeJobs: async (ctx) =>
+        await provePlatformNativeJobs(ctx, {
+          job: jobs.read,
+          pods: jobs.pods,
+        }),
+    });
+    expect(runJob).not.toHaveBeenCalled();
+    expect(api.bodies[0]?.body).toMatchObject({
+      settlement: { state: "quiescent", fingerprint: "d".repeat(64) },
+      nativeJobs: [
+        { name: receiptOf(planRequest).name },
+        { name: receiptOf(applyRequest).name },
+      ],
+    });
+  });
+});
+
 describe("in-cluster Job fencing before recovery execution (AI-353)", () => {
   it.each(["inspect", "plan", "apply"] as const)(
     "refuses platform recovery %s before launching a recovery Job while an earlier Job or Pod is still active",
@@ -434,7 +490,13 @@ describe("in-cluster Job fencing before recovery execution (AI-353)", () => {
         { request: planRequest, status: "succeeded" },
         { request: applyRequest, status: "running" },
       ]);
-      api.responses.set("platform-recovery/recovery%2F1", applied);
+      api.responses.set("platform-recovery/recovery%2F1", {
+        ...applied,
+        expectedSettlements: {
+          desired: "b".repeat(64),
+          quiescent: "d".repeat(64),
+        },
+      });
       api.responses.set("platform/plans/deployment%2F1", saved);
 
       const planJob = deliveryJobManifest(planRequest);

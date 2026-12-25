@@ -190,7 +190,7 @@ describe("independent Argo recovery of a sync whose request never reached an ope
     });
     const opened = await delivery.openAutomaticRecoveryIntents();
     expect(opened.opened).toEqual([`argo/auto-${refused.deployment.id}`]);
-    const settled = await delivery.settleAutomaticArgoIntents(inspect);
+    const settled = await delivery.settleAutomaticRecovery(inspect);
     expect(settled).toEqual([`argo/auto-${refused.deployment.id}`]);
     const recovered = await delivery.detail(refused.deployment.id);
     expect(recovered.deployment).toMatchObject({

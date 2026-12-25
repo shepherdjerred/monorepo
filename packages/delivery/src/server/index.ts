@@ -62,6 +62,8 @@ const policy = {
     behaviorConfig(bootstrap.ENVIRONMENT).value("leaseSeconds"),
   rollbackWindowDays: () =>
     behaviorConfig(bootstrap.ENVIRONMENT).value("rollbackWindowDays"),
+  selfHealEnabled: () =>
+    behaviorConfig(bootstrap.ENVIRONMENT).value("selfHealEnabled"),
   reclaimWindowDays: async () => {
     const { value, source } = await behaviorConfig(bootstrap.ENVIRONMENT).get(
       "rollbackWindowDays",

@@ -745,6 +745,14 @@
         "count": 1
       }
     ],
+    "delivery-self-heal-enabled": [
+      {
+        "package": "@shepherdjerred/delivery",
+        "file": "packages/delivery/src/infrastructure/config.ts",
+        "kind": "config-flag-name",
+        "count": 1
+      }
+    ],
     "delivery-writes-enabled": [
       {
         "package": "@shepherdjerred/delivery",
@@ -3185,7 +3193,6 @@
     ]
   },
   "unreferenced": [
-    "delivery-self-heal-enabled",
     "the-storm-rwf-bomb-effects-enabled",
     "the-storm-rwf-candidate-visits-enabled",
     "the-storm-rwf-carry-over-enabled",

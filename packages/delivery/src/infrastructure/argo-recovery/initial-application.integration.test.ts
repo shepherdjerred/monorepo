@@ -554,7 +554,7 @@ test("releases the exact recovery lock while retaining the failed generation-0 d
   const intent = `argo/auto-${id}`;
   const { opened } = await delivery.openAutomaticRecoveryIntents();
   expect(opened).toEqual([intent]);
-  expect(await delivery.settleAutomaticArgoIntents(inspect)).toEqual([intent]);
+  expect(await delivery.settleAutomaticRecovery(inspect)).toEqual([intent]);
   expect(reads).toEqual([
     "artifacts",
     "/api/v1/namespaces/artifacts",

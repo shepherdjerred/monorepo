@@ -17,6 +17,7 @@ import { settleRecoveryTarget } from "#infrastructure/recovery-settlement.ts";
 import { requireControlPlaneOwner } from "#infrastructure/control-plane/policy.ts";
 import { requireNoSelfHostedBarrierHolder } from "#infrastructure/execution/admission.ts";
 import { holdPlatformLock } from "#infrastructure/platform/lifecycle.ts";
+import { stepStageKey } from "#shared/model/stage-keys.ts";
 import {
   requireRecoveryPlanCanApply,
   verifyCanceledPlanSettlement,
@@ -33,7 +34,6 @@ import {
 import {
   platformIntentView,
   platformRecoveryKinds,
-  platformSettlements,
   recordedPlatformJobs,
   recoveryTofuSource,
 } from "./context.ts";
@@ -226,6 +226,7 @@ export async function completePlatformRecovery(
       "CONFLICT",
       "Recovery target does not match an exact frozen allowed settlement",
     );
+  requireObservedApply(context.deployment, input);
   return this.database.$transaction(async (tx) => {
     const { intent, row, env, stored } = await pendingRecovery(tx, id);
     if (
@@ -269,9 +270,33 @@ function recoverySettlementFingerprint(
   if (state === "canceledPlan") return context.canceledPlan?.fingerprint;
   if (state === "failedApprovalPlan")
     return context.failedApprovalPlan?.fingerprint;
-  return platformSettlements(context.deployment, context.priorDeployment)[
-    state
-  ];
+  return context.expectedSettlements[state];
+}
+
+/**
+ * A quiet settlement needs the apply itself seen finished: a recorded apply
+ * stage whose native Job was not observed may still be changing the stack.
+ */
+function requireObservedApply(
+  detail: Awaited<ReturnType<typeof platformRecovery>>["deployment"],
+  input: CompletePlatformRecovery,
+) {
+  const apply = detail.stages.find(
+    (stage) => stage.key === stepStageKey("step", "apply"),
+  );
+  if (
+    apply !== undefined &&
+    input.settlement.state === "quiescent" &&
+    !input.nativeJobs.some(
+      (job) =>
+        job.name === apply.operationId &&
+        job.requestId === detail.deployment.id,
+    )
+  )
+    throw new DeliveryError(
+      "CONFLICT",
+      "The apply Job was not independently observed finished; keep ownership",
+    );
 }
 export async function failPlatformRecovery(
   this: DeliveryContext,

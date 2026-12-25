@@ -1,9 +1,14 @@
 import { z } from "zod";
+import { Prisma } from "#generated/prisma/client.ts";
 import { DeliveryError } from "#domain/error.ts";
 import type { Principal } from "#shared/contract.ts";
 import type { DeliveryContext } from "#infrastructure/delivery-context.ts";
 import { detail as readDetail } from "#infrastructure/delivery-read.ts";
 import { settleArgoIntent } from "./argo-settlement.ts";
+import { settleRecoveryTarget } from "#infrastructure/recovery-settlement.ts";
+import { audit, lock } from "#infrastructure/delivery-records.ts";
+import { evidence } from "#infrastructure/delivery-data.ts";
+import { recoveryEvidencePrefix } from "#shared/evidence/scope.ts";
 import type { createRecoveryInspector } from "#infrastructure/recovery.ts";
 import { recoveryKindOf, requestRecoveryIntent } from "./recovery-request.ts";
 
@@ -13,14 +18,15 @@ import { recoveryKindOf, requestRecoveryIntent } from "./recovery-request.ts";
  * its own kind; the kind's independent reader still decides: worker and
  * platform dispatchers prove their target, and an `argo` intent settles only
  * when the API's own Application reader finds the deployment's operations
- * finished. Nothing here trusts the executor or releases a lock by itself.
+ * finished. Nothing here trusts the executor.
  *
  * A reader can fail for a reason that passes, such as a Kubernetes API
  * restart, so a failed intent is reopened, bounded: at most
  * {@link AUTO_RECOVERY_ATTEMPTS} automatic intents per deployment, each at
  * least {@link AUTO_RECOVERY_BACKOFF_MS} after the previous intent, opened
  * automatically or by a person, finished. A refusal that persists exhausts
- * the attempts and escalates through DeliveryRecoveryRequired.
+ * the attempts and escalates through DeliveryRecoveryRequired, unless the
+ * target is reversible and quiet (`releaseQuietDeployments`).
  */
 export const AUTO_RECOVERY_ACTOR: Principal = {
   id: "delivery/auto-recovery",
@@ -30,6 +36,13 @@ export const AUTO_RECOVERY_ACTOR: Principal = {
 
 export const AUTO_RECOVERY_ATTEMPTS = 5;
 const AUTO_RECOVERY_BACKOFF_MS = 5 * 60_000;
+
+/**
+ * How long a deployment must have been stopped before its target is read for
+ * quiet: longer than the 5 minute heartbeat timeout within which an abandoned
+ * Activity learns it was canceled.
+ */
+const QUIET_AFTER_MS = 10 * 60_000;
 
 /** Content repair is a foreground operator command (README, content recovery). */
 const OPERATOR_ONLY_KINDS: ReadonlySet<string> = new Set([
@@ -148,7 +161,7 @@ export async function openAutomaticRecoveryIntents(
  * operations and for exact requests that never reached Argo. Anything it
  * cannot prove stays pending for the next tick.
  */
-export async function settleAutomaticArgoIntents(
+async function settleArgoIntents(
   this: DeliveryContext,
   inspect: ReturnType<typeof createRecoveryInspector>,
 ): Promise<string[]> {
@@ -161,13 +174,13 @@ export async function settleAutomaticArgoIntents(
   for (const intent of pending) {
     try {
       const detail = await readDetail.call(this, intent.deploymentId);
-      const evidence = await inspect(detail, { reason });
+      const proof = await inspect(detail, { reason });
       await settleArgoIntent.call(
         this,
         intent.id,
         reason,
         AUTO_RECOVERY_ACTOR,
-        evidence,
+        proof,
       );
       settled.push(intent.id);
     } catch (error) {
@@ -175,4 +188,89 @@ export async function settleAutomaticArgoIntents(
     }
   }
   return settled;
+}
+
+/**
+ * Releases a failed deployment whose exact proof has not settled it, once its
+ * target is observed quiet (D5). The result stays failed or canceled, nothing
+ * is rolled back, and the next release converges the target. A pending intent
+ * with its own reader (worker, platform, content) is left to that reader.
+ */
+async function releaseQuietDeployments(
+  this: DeliveryContext,
+  inspect: ReturnType<typeof createRecoveryInspector>,
+  now: Date,
+): Promise<string[]> {
+  if (!(await this.policy.selfHealEnabled())) return [];
+  const held = {
+    recoveryRequired: true,
+    status: { in: ["failed", "canceled"] },
+    finishedAt: { lte: new Date(now.getTime() - QUIET_AFTER_MS) },
+    recoveryIntents: {
+      none: {
+        OR: [
+          { status: "pending", kind: { not: "argo" } },
+          // A content repair's producer barrier is still to be restored.
+          { barrier: { not: Prisma.DbNull }, barrierRestoredAt: null },
+        ],
+      },
+    },
+  } satisfies Prisma.DeploymentWhereInput;
+  const candidates = await this.database.deployment.findMany({
+    where: held,
+    select: { id: true },
+  });
+  const reason = "Released automatically: the target is quiet";
+  const released: string[] = [];
+  for (const { id } of candidates) {
+    try {
+      const detail = await readDetail.call(this, id);
+      const evidenceOfQuiet = await inspect(detail, {
+        reason,
+        quiescent: true,
+      });
+      const done = await this.database.$transaction(async (tx) => {
+        await lock(tx, "delivery:claim");
+        await lock(tx, `deployment:${id}`);
+        if ((await tx.deployment.count({ where: { id, ...held } })) === 0)
+          return false;
+        await evidence(tx, id, evidenceOfQuiet, recoveryEvidencePrefix(id));
+        await settleRecoveryTarget(tx, {
+          deploymentId: id,
+          environmentId: detail.environment.id,
+          expectedGeneration: detail.environment.generation,
+        });
+        await tx.recoveryIntent.updateMany({
+          where: { deploymentId: id, status: "pending" },
+          data: { status: "succeeded", finishedAt: now, message: reason },
+        });
+        await audit(tx, AUTO_RECOVERY_ACTOR, {
+          action: "deployment.released_quiet",
+          entityId: id,
+          requestId: `quiet-${id}`,
+        });
+        return true;
+      });
+      if (done) released.push(id);
+    } catch (error) {
+      // Not quiet, unreadable or not reversible: it stays held.
+      if (!(error instanceof DeliveryError)) throw error;
+    }
+  }
+  return released;
+}
+
+/**
+ * The reconcile route's automatic recovery: the exact proof of each pending
+ * `argo` intent first, then release of what is merely quiet.
+ */
+export async function settleAutomaticRecovery(
+  this: DeliveryContext,
+  inspect: ReturnType<typeof createRecoveryInspector>,
+  now: Date = new Date(),
+): Promise<string[]> {
+  return [
+    ...(await settleArgoIntents.call(this, inspect)),
+    ...(await releaseQuietDeployments.call(this, inspect, now)),
+  ];
 }

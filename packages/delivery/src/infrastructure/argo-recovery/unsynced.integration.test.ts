@@ -392,7 +392,7 @@ describe("independent Argo recovery before step-sync", () => {
     expect(opened.opened).toEqual([
       `argo/auto-${failedBeforeSync.deployment.id}`,
     ]);
-    const settled = await delivery.settleAutomaticArgoIntents(inspect);
+    const settled = await delivery.settleAutomaticRecovery(inspect);
     expect(settled).toEqual([`argo/auto-${failedBeforeSync.deployment.id}`]);
     const recovered = await delivery.detail(failedBeforeSync.deployment.id);
     expect(recovered.deployment.recoveryRequired).toBe(false);

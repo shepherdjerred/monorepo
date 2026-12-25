@@ -216,7 +216,7 @@ test("an argo intent settles when the API's reader proves the operation finished
   const { deploymentId, requestId } = await syncLeftAmbiguous();
   await context.delivery.reconcile([], testExecutor);
   const read = async () => application(requestId, "Succeeded");
-  const settled = await context.delivery.settleAutomaticArgoIntents(
+  const settled = await context.delivery.settleAutomaticRecovery(
     createRecoveryInspector({ readApplication: read }),
   );
   expect(settled).toEqual([`argo/auto-${deploymentId}`]);
@@ -232,7 +232,7 @@ test("an argo intent settles with one readback per Application of a compound rec
   const { deploymentId } = await syncLeftAmbiguous();
   await context.delivery.reconcile([], testExecutor);
   const companion = "44444444-4444-4444-8444-444444444444";
-  const settled = await context.delivery.settleAutomaticArgoIntents(
+  const settled = await context.delivery.settleAutomaticRecovery(
     async (_detail, input) =>
       [companion, operationId].map((identity) => ({
         kind: "reconciliation" as const,
@@ -270,7 +270,7 @@ test.each([
   const { deploymentId, requestId } = await syncLeftAmbiguous();
   await context.delivery.reconcile([], testExecutor);
   const read = createApplicationReader(async () => observe(requestId));
-  const settled = await context.delivery.settleAutomaticArgoIntents(
+  const settled = await context.delivery.settleAutomaticRecovery(
     createRecoveryInspector({ readApplication: read }),
   );
   expect(settled).toEqual([]);

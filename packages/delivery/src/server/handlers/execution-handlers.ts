@@ -101,7 +101,7 @@ export function createExecutionHandlers(deps: ExecutionHandlerDeps) {
       const recoverySettled =
         deps.inspectRecovery === undefined
           ? []
-          : await delivery.settleAutomaticArgoIntents(deps.inspectRecovery);
+          : await delivery.settleAutomaticRecovery(deps.inspectRecovery);
       return {
         ...result,
         ...(recoverySettled.length === 0 ? {} : { recoverySettled }),

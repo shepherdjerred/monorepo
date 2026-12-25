@@ -36,7 +36,7 @@ import {
 import { settleArgoIntent } from "#infrastructure/execution/argo-settlement.ts";
 import {
   openAutomaticRecoveryIntents,
-  settleAutomaticArgoIntents,
+  settleAutomaticRecovery,
 } from "#infrastructure/execution/auto-recovery.ts";
 import {
   abandonRecoveryIntent,
@@ -152,6 +152,7 @@ export const defaultDeliveryPolicy: DeliveryPolicy = {
   executorConcurrency: () => Promise.resolve(4),
   leaseSeconds: () => Promise.resolve(900),
   rollbackWindowDays: () => Promise.resolve(ROLLBACK_WINDOW_DEFAULT_DAYS),
+  selfHealEnabled: () => Promise.resolve(true),
   reclaimWindowDays: () => Promise.resolve(ROLLBACK_WINDOW_DEFAULT_DAYS),
 };
 
@@ -203,7 +204,7 @@ export class Delivery implements DeliveryContext {
   finish = finish;
   settleArgoIntent = settleArgoIntent;
   openAutomaticRecoveryIntents = openAutomaticRecoveryIntents;
-  settleAutomaticArgoIntents = settleAutomaticArgoIntents;
+  settleAutomaticRecovery = settleAutomaticRecovery;
   abandonRecoveryIntent = abandonRecoveryIntent;
   pendingRecoveryIntents = pendingRecoveryIntents;
   pending = pending;
