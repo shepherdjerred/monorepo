@@ -66,6 +66,7 @@ export async function sweepInventory(
         for (const part of media.Part) {
           const fields = {
             kind,
+            partKey: String(part.id),
             guids: item.Guid ?? [],
             seasonNumber: item.parentIndex ?? null,
             episodeNumber: item.index ?? null,
@@ -139,6 +140,7 @@ async function reconcilePublishedAsset(
           serverMachineId: context.serverMachineId,
           sectionKey: observation.sectionId,
           ratingKey: observation.ratingKey,
+          partKey: observation.partKey,
           filePath: observation.path,
           verifiedAt: observation.observedAt,
         });

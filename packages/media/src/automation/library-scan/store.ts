@@ -132,11 +132,13 @@ async function upsertPublishedAsset(
     ...existingPropertiesObject(existing.properties),
     ...scanProperties,
   };
+  const sameFile =
+    existing.sizeBytes === input.facts.sizeBytes &&
+    existing.state === "published" &&
+    existing.owned &&
+    existing.editionRootId === input.rootMediaId;
   const changed =
-    existing.sizeBytes !== input.facts.sizeBytes ||
-    existing.state !== "published" ||
-    !existing.owned ||
-    existing.editionRootId !== input.rootMediaId ||
+    !sameFile ||
     snapshotHash(nativeJson(existing.properties)) !==
       snapshotHash(nativeJson(properties));
   if (!changed) return { assetId: existing.id, created: false, updated: false };
@@ -149,7 +151,9 @@ async function upsertPublishedAsset(
       ownershipEpoch: input.epoch,
       state: "published",
       editionRootId: input.rootMediaId,
-      version: { increment: 1 },
+      // Installed subtitles are bound to this version. Learning more about the
+      // same file must not make Media distrust them.
+      ...(sameFile ? {} : { version: { increment: 1 } }),
     },
   });
   return { assetId: existing.id, created: false, updated: true };

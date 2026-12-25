@@ -565,6 +565,7 @@ model PlexInventoryObservation {
   sectionId     String
   ratingKey     String
   path          String
+  partKey       String?
   kind          String
   guids         Json
   seasonNumber  Int?

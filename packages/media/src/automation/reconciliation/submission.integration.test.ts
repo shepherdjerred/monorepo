@@ -9,38 +9,27 @@ import { rm } from "node:fs/promises";
 
 const { database, context, fixture } = automationTestHarness();
 
-test("cancellation cannot commit between the final authority guard and the external add", async () => {
-  const f = await fixture();
-  const db = database();
-  const claim = await db.mediaRequest.findUniqueOrThrow({
-    where: {
-      userId_mediaId_edition: {
-        edition: "default",
-        userId: f.user.id,
-        mediaId: f.media.id,
-      },
-    },
-  });
-  const entered = Promise.withResolvers<undefined>();
-  const release = Promise.withResolvers<undefined>();
+/** A torrent client that lists what was added to it. */
+function torrentClient(infoHash: string, beforeAdded: () => Promise<void>) {
   let adds = 0;
   let added: Record<string, unknown> | null = null;
-  const ctx = context(async (url, init) => {
-    if (url.pathname.endsWith("/auth/login"))
-      return new Response("Ok.", {
-        headers: { "Set-Cookie": "SID=fixture; HttpOnly" },
-      });
-    if (url.pathname.endsWith("/torrents/info"))
-      return Response.json(added === null ? [] : [added]);
-    if (url.pathname.endsWith("/torrents/add")) {
+  return {
+    adds: () => adds,
+    respond: async (url: URL, init: RequestInit) => {
+      if (url.pathname.endsWith("/auth/login"))
+        return new Response("Ok.", {
+          headers: { "Set-Cookie": "SID=fixture; HttpOnly" },
+        });
+      if (url.pathname.endsWith("/torrents/info"))
+        return Response.json(added === null ? [] : [added]);
+      if (!url.pathname.endsWith("/torrents/add")) return new Response("Ok.");
       adds++;
-      entered.resolve(undefined);
-      await release.promise;
+      await beforeAdded();
       if (!(init.body instanceof URLSearchParams))
         throw new TypeError("Expected form");
       added = {
-        hash: f.source.infoHash,
-        infohash_v1: f.source.infoHash,
+        hash: infoHash,
+        infohash_v1: infoHash,
         infohash_v2: "",
         tags: init.body.get("tags"),
         save_path: init.body.get("savepath"),
@@ -63,14 +52,59 @@ test("cancellation cannot commit between the final authority guard and the exter
         force_start: false,
       };
       return Response.json({
-        added_torrent_ids: [f.source.infoHash],
+        added_torrent_ids: [infoHash],
         success_count: 1,
         failure_count: 0,
         pending_count: 0,
       });
-    }
-    return new Response("Ok.");
+    },
+  };
+}
+
+test("retrying a download whose files are staged keeps it staged", async () => {
+  const f = await fixture();
+  const db = database();
+  const qbittorrent = torrentClient(f.source.infoHash, () => Promise.resolve());
+  const activities = createAcquisitionActivities(context(qbittorrent.respond));
+  const { attemptId } = await activities.reconcileMediaIntent(f.input);
+  if (attemptId === null) throw new Error("Reservation absent");
+  const input = { operationId: f.input.operationId, attemptId };
+  const attempt = () =>
+    db.acquisitionAttempt.findUniqueOrThrow({ where: { id: attemptId } });
+  expect(await activities.submitMediaTorrent(input)).toMatchObject({
+    status: "submitted",
   });
+  expect(await attempt()).toMatchObject({ state: "downloading" });
+  await db.acquisitionAttempt.update({
+    where: { id: attemptId },
+    data: { state: "validating" },
+  });
+  expect(await activities.submitMediaTorrent(input)).toMatchObject({
+    status: "submitted",
+  });
+  expect(await attempt()).toMatchObject({ state: "validating" });
+  expect(qbittorrent.adds()).toBe(1);
+});
+
+test("cancellation cannot commit between the final authority guard and the external add", async () => {
+  const f = await fixture();
+  const db = database();
+  const claim = await db.mediaRequest.findUniqueOrThrow({
+    where: {
+      userId_mediaId_edition: {
+        edition: "default",
+        userId: f.user.id,
+        mediaId: f.media.id,
+      },
+    },
+  });
+  const entered = Promise.withResolvers<undefined>();
+  const release = Promise.withResolvers<undefined>();
+  const qbittorrent = torrentClient(f.source.infoHash, async () => {
+    entered.resolve(undefined);
+    await release.promise;
+  });
+  const ctx = context(qbittorrent.respond);
   const activities = createAcquisitionActivities(ctx);
   const reservation = await activities.reconcileMediaIntent(f.input);
   if (reservation.attemptId === null) throw new Error("Reservation absent");
@@ -97,7 +131,7 @@ test("cancellation cannot commit between the final authority guard and the exter
     release.resolve(undefined);
   }
   await Promise.all([submitted, cancellation]);
-  expect(adds).toBe(1);
+  expect(qbittorrent.adds()).toBe(1);
   expect(
     await db.mediaRequest.findUniqueOrThrow({ where: { id: claim.id } }),
   ).toMatchObject({ active: false });
