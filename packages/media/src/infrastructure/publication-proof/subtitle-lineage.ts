@@ -15,6 +15,7 @@ import { nativeJson } from "#shared/encoding/json.ts";
 import { snapshotHash } from "#shared/encoding/hash.ts";
 import { subtitleDestination } from "#domain/subtitle-path.ts";
 import { publicationPhysicalSnapshot } from "./projection.ts";
+import { LegacyEpochSchema } from "#shared/legacy-markers.ts";
 
 type InstalledSubtitleInput = {
   subtitle: NativeSubtitleSnapshot;
@@ -24,7 +25,7 @@ type InstalledSubtitleInput = {
     mediaIds: string[];
     libraryKind: "movies" | "tv";
   };
-  videoBindings: { version: number; epoch: number }[];
+  videoBindings: { version: number }[];
 };
 
 const digest = (value: unknown) => snapshotHash(nativeJson(value));
@@ -35,7 +36,7 @@ const InstallationEvidenceSchema = z.object({
   assetChecksum: z.string(),
   exactMediaMatch: z.literal(true),
   videoVersionMatch: z.literal(true),
-  recoveryEpoch: z.int().nonnegative(),
+  recoveryEpoch: LegacyEpochSchema,
   generations: z.record(z.string(), z.int().nonnegative()),
 });
 
@@ -49,20 +50,15 @@ export async function publicationSubtitleLineage(
   },
 ) {
   const { baseline, current } = input;
-  if (
-    current.version !== baseline.version ||
-    current.ownershipEpoch !== baseline.ownershipEpoch
-  )
-    throw new Error("Publication physical video version or epoch changed");
+  if (current.version !== baseline.version)
+    throw new Error("Publication physical video version changed");
   const { subtitles: _before, ...beforeVideo } =
     publicationPhysicalSnapshot(baseline);
   const { subtitles: _after, ...afterVideo } =
     publicationPhysicalSnapshot(current);
   if (digest(beforeVideo) !== digest(afterVideo))
     throw new Error("Publication physical video lineage changed");
-  const videoBindings = [
-    { version: baseline.version, epoch: baseline.ownershipEpoch },
-  ];
+  const videoBindings = [{ version: baseline.version }];
   const files: SubtitleLineageFile[] = [];
   const journals: SubtitleLineageJournal[] = [];
   const installations: z.infer<
@@ -163,11 +159,8 @@ async function settledInstalledSubtitle(
     original.videoChecksum !== input.video.checksum ||
     original.videoChecksum !== evidence.assetChecksum ||
     original.videoVersion !== evidence.assetVersion ||
-    original.ownershipEpoch !== evidence.recoveryEpoch ||
     !input.videoBindings.some(
-      (item) =>
-        item.version === original.videoVersion &&
-        item.epoch === original.ownershipEpoch,
+      (item) => item.version === original.videoVersion,
     ) ||
     snapshotHash(Object.keys(evidence.generations).sort()) !==
       snapshotHash([...input.video.mediaIds].sort()) ||
@@ -212,15 +205,12 @@ async function manualInstallationOperation(
   const operation = await tx.operation.findUniqueOrThrow({
     where: { idempotencyKey: `manual-subtitle:${original.id}` },
   });
-  const payload = z
-    .object({ subtitleId: z.uuid(), recoveryEpoch: z.int() })
-    .parse(operation.payload);
+  const payload = z.object({ subtitleId: z.uuid() }).parse(operation.payload);
   if (
     operation.kind !== "install_subtitle" ||
     operation.targetId !== original.assetId ||
     operation.userId !== uploadedBy ||
-    payload.subtitleId !== original.id ||
-    payload.recoveryEpoch !== original.ownershipEpoch
+    payload.subtitleId !== original.id
   )
     throw new Error("Additional subtitle operation changed");
   return [{ id: operation.id, payload: operation.payload }];
@@ -256,7 +246,6 @@ async function installationOperations(
     where: {
       kind: "acquire_subtitles",
       targetId: original.assetId,
-      payload: { path: ["recoveryEpoch"], equals: original.ownershipEpoch },
     },
     orderBy: { id: "asc" },
     take: 101,
@@ -267,7 +256,6 @@ async function installationOperations(
     const payload = z
       .object({
         assetId: z.string(),
-        recoveryEpoch: z.int(),
         language: z.string(),
         forced: z.boolean().optional(),
         hearingImpaired: z.enum(["any", "required", "excluded"]).optional(),
@@ -282,7 +270,6 @@ async function installationOperations(
         : { hearingImpaired: payload.hearingImpaired }),
     };
     return payload.assetId === original.assetId &&
-      payload.recoveryEpoch === original.ownershipEpoch &&
       payload.targetAuthority === evidence.targetAuthority &&
       snapshotHash(target) === snapshotHash(z.json().parse(evidence.target))
       ? [{ id: row.id, payload: row.payload }]

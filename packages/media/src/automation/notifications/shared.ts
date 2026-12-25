@@ -3,6 +3,7 @@ import { assertDefaultEdition } from "#shared/editions/scope.ts";
 import type { MediaAutomationContext } from "#automation/context.ts";
 import { ItemSchema } from "./readiness.ts";
 import { queueDelivery } from "./events.ts";
+import { legacyRecoveryEpoch } from "#shared/legacy-markers.ts";
 
 export async function queueSharedPublication(
   tx: Prisma.TransactionClient,
@@ -42,7 +43,7 @@ export async function queueSharedPublication(
           payload: {
             items: chunk,
             ownerOnly: true,
-            recoveryEpoch: attempt.recoveryEpoch,
+            ...legacyRecoveryEpoch,
             channelId: settings.channelId,
           },
         },
@@ -61,7 +62,6 @@ export async function queueSharedPublication(
           userId: owner.id,
           channel: "discord_shared",
           state: "pending",
-          recoveryEpoch: attempt.recoveryEpoch,
         },
         update: {},
       });

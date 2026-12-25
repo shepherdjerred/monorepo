@@ -1,7 +1,3 @@
-import {
-  assertActiveRuntime,
-  lockRuntimeAuthority,
-} from "#infrastructure/runtime/authority.ts";
 import { z } from "zod";
 import {
   type AcquisitionAccess,
@@ -37,12 +33,6 @@ export async function authorizedSubmission(
         mediaIds: attempt.mediaIds,
       });
       await lockEffectiveRequests(tx, attempt.mediaIds);
-      if (!(await lockRuntimeAuthority(tx, attempt.recoveryEpoch)))
-        return false;
-      await tx.$queryRaw`SELECT id FROM "MediaRuntimeState" WHERE id = 'singleton' FOR SHARE`;
-      const runtime = await tx.mediaRuntimeState.findUniqueOrThrow({
-        where: { id: "singleton" },
-      });
       const current = await tx.acquisitionAttempt.findUniqueOrThrow({
         where: { id: attempt.id },
       });
@@ -55,8 +45,6 @@ export async function authorizedSubmission(
         return false;
       if (
         current.edition !== "default" ||
-        runtime.mode !== "active" ||
-        runtime.recoveryEpoch !== attempt.recoveryEpoch ||
         current.state !== "submitting" ||
         current.coordinatorOperationId !== attempt.coordinatorOperationId
       )
@@ -82,7 +70,6 @@ export async function authorizedSubmission(
         intents.some(
           (intent) =>
             !intent.desiredPresence ||
-            intent.automationEpoch !== attempt.recoveryEpoch ||
             !intent.monitoring ||
             intent.intentionallyRemovedAt !== null ||
             intent.generation !== generations[intent.mediaId] ||
@@ -101,7 +88,6 @@ export async function authorizedSubmission(
         !(await context.gates.acquisition())
       )
         return false;
-      if (execution !== undefined) await assertActiveRuntime(tx);
       const signal =
         execution === undefined
           ? AbortSignal.timeout(10_000)

@@ -30,10 +30,6 @@ export async function readRequestDownloads(
   if (requestIds.length === 0) return downloads;
 
   const now = new Date();
-  const { recoveryEpoch } = await tx.mediaRuntimeState.findUniqueOrThrow({
-    where: { id: "singleton" },
-    select: { recoveryEpoch: true },
-  });
   const rows = await tx.mediaRequest.findMany({
     where: {
       id: { in: requestIds },
@@ -55,7 +51,6 @@ export async function readRequestDownloads(
             where: {
               attempt: {
                 state: "downloading",
-                recoveryEpoch,
                 torrent: { owned: true, state: "downloading" },
               },
             },
@@ -69,7 +64,6 @@ export async function readRequestDownloads(
                       id: true,
                       observation: true,
                       observedAt: true,
-                      ownershipEpoch: true,
                     },
                   },
                 },
@@ -96,12 +90,7 @@ export async function readRequestDownloads(
     if (
       !torrent?.observedAt ||
       torrent.observation === null ||
-      observationFreshness(
-        torrent.observedAt,
-        torrent.ownershipEpoch,
-        recoveryEpoch,
-        now,
-      ) !== "fresh"
+      observationFreshness(torrent.observedAt, now) !== "fresh"
     )
       continue;
     const { torrent: observation } = DownloadObservationSchema.parse(

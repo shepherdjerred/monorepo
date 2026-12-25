@@ -14,14 +14,13 @@ export const videoSubtitleWhere = {
 
 /** Every tracked installed subtitle is checked; unowned historical records protect the video. */
 export function ownedSubtitleSidecars(
-  asset: Pick<LibraryAsset, "checksum" | "version" | "ownershipEpoch"> & {
+  asset: Pick<LibraryAsset, "checksum" | "version"> & {
     subtitles: SubtitleAsset[];
   },
 ) {
   for (const subtitle of asset.subtitles) {
     if (
-      subtitle.ownershipEpoch !== asset.ownershipEpoch ||
-      subtitle.ownershipEpoch < 0 ||
+      subtitle.videoChecksum === null ||
       subtitle.videoChecksum !== asset.checksum ||
       subtitle.videoVersion !== asset.version ||
       !["sidecar", "embedded"].includes(subtitle.storageKind) ||
@@ -43,7 +42,6 @@ export async function advanceSubtitleBindings(
   input: {
     assetId: string;
     checksum: string;
-    epoch: number;
     fromVersion: number;
     toVersion: number;
     fromState: "installed" | "quarantined" | "superseded";
@@ -55,7 +53,6 @@ export async function advanceSubtitleBindings(
     where: {
       assetId: input.assetId,
       videoChecksum: input.checksum,
-      ownershipEpoch: input.epoch,
       videoVersion: input.fromVersion,
       state: input.fromState,
       OR: [

@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { requireActiveRuntime } from "#automation/runtime.ts";
 import { serializable } from "#automation/store.ts";
 import { lockDefaultScopes } from "#infrastructure/editions/locks.ts";
 import { defaultScope, assertDefaultEdition } from "#shared/editions/scope.ts";
@@ -11,7 +10,6 @@ import type {
 
 const ReceiptSchema = z.object({
   rollbackReceipt: z.object({
-    recoveryEpoch: z.number().int(),
     mediaIds: z.array(z.string()),
     assets: z.array(
       z.object({
@@ -24,7 +22,6 @@ const ReceiptSchema = z.object({
 });
 
 export type RollbackPublicationProof = {
-  epoch: number;
   receipt: z.infer<typeof ReceiptSchema>["rollbackReceipt"];
   requiredGenerations: Record<string, number>;
   releaseAttemptId: string;
@@ -45,20 +42,13 @@ export async function publishRollback(
   if (attempt.state !== "rolled_back")
     return { status: "not_applicable", reason: null };
   const receipt = ReceiptSchema.parse(attempt.failure).rollbackReceipt;
-  if (
-    receipt.recoveryEpoch !== attempt.recoveryEpoch ||
-    receipt.mediaIds.some((id) => !attempt.mediaIds.includes(id))
-  )
+  if (receipt.mediaIds.some((id) => !attempt.mediaIds.includes(id)))
     return { status: "blocked", reason: "rollback_receipt_invalid" };
-  const runtime = await requireActiveRuntime(context.db);
-  if (!runtime.active || runtime.epoch !== attempt.recoveryEpoch)
-    return { status: "blocked", reason: "recovery_epoch_changed" };
   if (receipt.mediaIds.length === 0) {
     await releaseCompensatedReservation(context, attempt.id);
     return { status: "blocked", reason: "rollback_no_previous_version" };
   }
   return await publish(receipt.mediaIds, {
-    epoch: attempt.recoveryEpoch,
     receipt,
     requiredGenerations: z
       .record(z.string(), z.number().int())
@@ -84,20 +74,13 @@ async function releaseCompensatedReservation(
         createMissing: false,
       },
     );
-    await tx.$queryRaw`SELECT id FROM "MediaRuntimeState" WHERE id = 'singleton' FOR SHARE`;
-    const runtime = await tx.mediaRuntimeState.findUniqueOrThrow({
-      where: { id: "singleton" },
-    });
     const attempt = await tx.acquisitionAttempt.findUniqueOrThrow({
       where: { id: attemptId },
     });
     const receipt = ReceiptSchema.parse(attempt.failure).rollbackReceipt;
     if (
-      runtime.mode !== "active" ||
-      runtime.recoveryEpoch !== attempt.recoveryEpoch ||
       attempt.state !== "rolled_back" ||
       attempt.edition !== "default" ||
-      receipt.recoveryEpoch !== attempt.recoveryEpoch ||
       receipt.mediaIds.length > 0 ||
       receipt.assets.length > 0
     )

@@ -64,7 +64,6 @@ export async function persistPublicationTransitionIntent<
   T extends {
     transitionId: string;
     attemptId: string;
-    birthEpoch: number;
     filePlanHash: string;
   },
 >(tx: Prisma.TransactionClient, intent: T) {
@@ -73,7 +72,6 @@ export async function persistPublicationTransitionIntent<
     data: {
       id: intent.transitionId,
       attemptId: intent.attemptId,
-      birthEpoch: intent.birthEpoch,
       filePlanHash: intent.filePlanHash,
       intent: z.record(z.string(), z.json()).parse(intent),
       intentHash,
@@ -145,7 +143,6 @@ async function validatePublicationIntentRow(
   });
   if (
     snapshotHash(nativeJson(attempt.filePlan)) !== row.filePlanHash ||
-    attempt.recoveryEpoch !== row.birthEpoch ||
     attempt.operationId !== intent.operationId ||
     attempt.edition !== "default"
   )
@@ -155,7 +152,6 @@ async function validatePublicationIntentRow(
   if (
     row.id !== intent.transitionId ||
     row.attemptId !== intent.attemptId ||
-    row.birthEpoch !== intent.birthEpoch ||
     row.filePlanHash !== intent.filePlanHash ||
     row.intentHash !== snapshotHash(nativeJson(intent))
   )
@@ -191,7 +187,6 @@ export async function createPublicationIntent(
     attempt.state === "completed" ||
     attempt.edition !== "default" ||
     attempt.operationId !== intent.operationId ||
-    attempt.recoveryEpoch !== intent.birthEpoch ||
     snapshotHash(nativeJson(attempt.filePlan)) !== intent.filePlanHash ||
     snapshotHash(nativeAttempt(attempt)) !== intent.attemptSnapshotHash ||
     snapshotHash([...attempt.mediaIds].sort()) !==
@@ -230,7 +225,6 @@ export async function commitPublicationOutcome(
     outcome.transitionId !== stored.transitionId ||
     outcome.intentHash !== stored.intentHash ||
     outcome.filePlanHash !== stored.intent.filePlanHash ||
-    outcome.birthEpoch !== stored.intent.birthEpoch ||
     outcome.entries.length !== stored.intent.entries.length ||
     new Set(outcome.entries.map((row) => row.entryOperationId)).size !==
       outcome.entries.length
@@ -270,8 +264,7 @@ function assertStoredOutcome(
       snapshotHash(nativeJson(outcome)) !== row.outcomeHash ||
       outcome.transitionId !== row.id ||
       outcome.intentHash !== row.intentHash ||
-      outcome.filePlanHash !== row.filePlanHash ||
-      outcome.birthEpoch !== row.birthEpoch
+      outcome.filePlanHash !== row.filePlanHash
     )
       throw new Error("Publication outcome parent changed");
     return outcome;

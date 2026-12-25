@@ -8,6 +8,7 @@ import {
 } from "./effects.ts";
 import { PublicationAuthorityReferenceSchema } from "./references.ts";
 import { PublicationSubtitleEvidenceSchema } from "./subtitle-lineage.ts";
+import { LegacyEpochSchema } from "#shared/legacy-markers.ts";
 
 export const PublicationSubtitleSnapshotSchema =
   NativeSubtitleSnapshotSchema.extend({
@@ -26,7 +27,7 @@ export const PublicationSubtitleHistorySchema =
       "staged",
       "purged",
     ]),
-    ownershipEpoch: z.int().min(-1),
+    ownershipEpoch: LegacyEpochSchema,
     storageKind: z.enum(["sidecar", "embedded", "unknown"]),
     videoChecksum: Hash.nullable(),
     videoVersion: z.int().nonnegative().nullable(),
@@ -53,7 +54,7 @@ export const PublicationAssetSnapshotSchema = z
     edition: z.literal("default"),
     editionRootId: z.uuid(),
     owned: z.literal(true),
-    ownershipEpoch: z.int().nonnegative(),
+    ownershipEpoch: LegacyEpochSchema,
     state: z.enum(["published", "superseded", "rejected"]),
     path: z.string().min(1).max(4096),
     sourcePath: z.string().min(1).max(4096).nullable(),
@@ -129,7 +130,7 @@ export const PublicationIntentSchema = z
     transitionId: z.uuid(),
     attemptId: z.uuid(),
     operationId: z.uuid(),
-    birthEpoch: z.int().nonnegative(),
+    birthEpoch: LegacyEpochSchema,
     filePlanHash: Hash,
     attemptSnapshotHash: Hash,
     mediaIds: z.array(z.uuid()).min(1).max(100),

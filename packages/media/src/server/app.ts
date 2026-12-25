@@ -61,6 +61,7 @@ import { registerRemovalHistoryRoutes } from "./household/removals.ts";
 import type { PrismaCalendarApplication } from "#infrastructure/library/views/calendar.ts";
 import type { PrismaRemovalHistoryApplication } from "#infrastructure/library/views/removals.ts";
 import { registerLibraryRoutes } from "./household/library.ts";
+import { registerDownloadsRoute, requestsGuard } from "./household/switches.ts";
 import { registerArtworkRoutes } from "./household/artwork.ts";
 import { registerCatalogRoutes } from "./catalog/routes.ts";
 import type { PrismaLibraryApplication } from "#infrastructure/library/views/library.ts";
@@ -113,6 +114,7 @@ export type MediaAppDependencies = {
   issues?: MediaIssuesPort;
   publicOrigin: string;
   requestsEnabled: () => Promise<boolean>;
+  downloadsEnabled: () => Promise<boolean>;
   onError: (error: Error, requestId: string) => void;
   afterWrite?: () => Promise<void>;
 };
@@ -231,6 +233,7 @@ export function createMediaApp(dependencies: MediaAppDependencies) {
     await next();
   });
   app.get("/api/v1/me", (c) => c.json(c.get("actor")));
+  registerDownloadsRoute(app, dependencies.downloadsEnabled);
   registerOptionalReadRoutes(app, dependencies);
   registerCapacityRoutes(app, dependencies.capacityAdmin);
   app.post("/api/v1/auth/logout", async (c) => {
@@ -239,14 +242,9 @@ export function createMediaApp(dependencies: MediaAppDependencies) {
     deleteCookie(c, csrfName, { ...cookie, httpOnly: false });
     return c.body(null, 204);
   });
-  const requireRequestsEnabled = async () => {
-    if (!(await dependencies.requestsEnabled()))
-      throw new MediaError(
-        "requests_disabled",
-        "New media requests are disabled during rollout",
-        503,
-      );
-  };
+  const requireRequestsEnabled = requestsGuard(() =>
+    dependencies.requestsEnabled(),
+  );
   registerCatalogRoutes(app, dependencies.catalog, requireRequestsEnabled);
   registerVariantRoutes(app, dependencies);
   app.get("/api/v1/requests", async (c) =>

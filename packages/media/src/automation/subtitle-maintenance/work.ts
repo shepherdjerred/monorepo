@@ -21,7 +21,6 @@ export async function maintenanceWorkV1(
   tx: Prisma.TransactionClient,
   input: {
     assetId: string;
-    epoch: number;
     resolved: Awaited<ReturnType<typeof maintenanceScopeV1>>;
   },
 ) {
@@ -31,5 +30,5 @@ export async function maintenanceWorkV1(
     throw new FileGuardError(
       "subtitle_inventory_requires_bounded_reconciliation",
     );
-  return currentSubtitleWork(tx, input.assetId, input.epoch);
+  return currentSubtitleWork(tx, input.assetId);
 }

@@ -49,12 +49,11 @@ export function nativeSubtitleKey(
 }
 
 /** The generic sweep cannot derive the scoped movie authority. Match the exact
- * file and caption target in this epoch, leaving unrelated languages eligible. */
+ * file and caption target, leaving unrelated languages eligible. */
 export async function scopedMovieJobPending(
   tx: Prisma.TransactionClient,
   asset: { id: string; coverage: readonly { media: { kind: string } }[] },
   target: SubtitleTarget,
-  epoch: number,
 ) {
   if (asset.coverage[0]?.media.kind !== "movie") return false;
   const job = await tx.operation.findFirst({
@@ -62,7 +61,6 @@ export async function scopedMovieJobPending(
       kind: "acquire_movie_subtitles_v4",
       targetId: asset.id,
       idempotencyKey: { startsWith: movieSubtitlePrefix(asset.id, target) },
-      payload: { path: ["recoveryEpoch"], equals: epoch },
       OR: [
         { status: { in: ["queued", "running"] } },
         {
@@ -119,14 +117,11 @@ export function distinctSubtitleTargets(targets: SubtitleTarget[]) {
 export function policyRequirements(
   policies: Awaited<ReturnType<typeof currentSubtitlePolicies>>,
   audio: string[] | null,
-  epoch: number,
 ) {
   const targets: SubtitleTarget[] = [];
   const reasons: string[] = [];
   for (const policy of policies) {
     reasons.push(...policy.rules.protectedReasons);
-    if (policy.recoveryEpoch !== epoch)
-      reasons.push("subtitle_policy_epoch_unconfirmed");
     for (const target of policy.rules.targets) {
       if (audio === null && target.audio !== "any") {
         reasons.push("subtitle_audio_evidence_unknown");
@@ -197,7 +192,6 @@ async function readCoverageHouseholdRequirements(
 export async function currentSubtitleWork(
   tx: Prisma.TransactionClient,
   assetId: string,
-  epoch: number,
 ) {
   const asset = await tx.libraryAsset.findUniqueOrThrow({
     where: { id: assetId },
@@ -242,7 +236,7 @@ export async function currentSubtitleWork(
       hearingImpaired: "any" as const,
     })),
   );
-  const requirements = policyRequirements(policies, audio ?? null, epoch);
+  const requirements = policyRequirements(policies, audio ?? null);
   const { reasons } = requirements;
   const household = await readCoverageHouseholdRequirements(
     tx,
@@ -260,7 +254,6 @@ export async function currentSubtitleWork(
   targets.push(...requirements.targets);
   if (
     !asset.owned ||
-    asset.ownershipEpoch !== epoch ||
     asset.state !== "published" ||
     asset.checksum === null ||
     ids.length === 0
@@ -268,18 +261,17 @@ export async function currentSubtitleWork(
     reasons.push("subtitle_asset_not_authorized");
   if (
     asset.coverage.some(
-      (item) =>
-        defaultIntent(item.media.intents)?.desiredPresence !== true ||
-        defaultIntent(item.media.intents)?.automationEpoch !== epoch,
+      (item) => defaultIntent(item.media.intents)?.desiredPresence !== true,
     )
   )
     reasons.push("subtitle_intent_not_authorized");
   const unique = distinctSubtitleTargets(targets);
+  // Both 0 values keep the digests already stored in queued subtitle jobs.
   const authority = snapshotHash({
     assetId,
     version: asset.version,
     checksum: asset.checksum,
-    epoch,
+    epoch: 0,
     audio,
     household: household.sort((a, b) => a.mediaId.localeCompare(b.mediaId)),
     coverage: asset.coverage
@@ -293,7 +285,7 @@ export async function currentSubtitleWork(
         mediaId: policy.mediaId,
         id: policy.id,
         version: policy.version,
-        epoch: policy.recoveryEpoch,
+        epoch: 0,
       }))
       .sort((a, b) => a.mediaId.localeCompare(b.mediaId)),
     requests: requests.map((request) => ({
@@ -325,14 +317,12 @@ export function reusableSubtitle(
     ReturnType<typeof currentSubtitleWork>
   >["asset"]["subtitles"][number],
   work: Pick<SubtitleWork, "asset" | "authority">,
-  epoch: number,
   target: SubtitleTarget,
 ): boolean {
   if (
     !subtitleAccepted({
       subtitle,
       asset: work.asset,
-      epoch,
       target,
       allowStaged: true,
     })
@@ -345,15 +335,12 @@ export function reusableSubtitle(
     .safeParse(subtitle.matchingEvidence);
   return binding.success;
 }
-export function subtitleTargetsReady(
-  work: SubtitleWork,
-  epoch: number,
-): boolean {
+export function subtitleTargetsReady(work: SubtitleWork): boolean {
   return (
     work.protectedReasons.length === 0 &&
     work.targets.every((target) =>
       work.asset.subtitles.some((subtitle) =>
-        subtitleAccepted({ subtitle, asset: work.asset, epoch, target }),
+        subtitleAccepted({ subtitle, asset: work.asset, target }),
       ),
     )
   );

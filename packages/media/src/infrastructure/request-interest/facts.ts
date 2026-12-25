@@ -22,9 +22,6 @@ export async function nativeInterestFacts(
   const mapping = await tx.plexIdentityMapping.findUnique({
     where: { userId: request.userId },
   });
-  const runtime = await tx.mediaRuntimeState.findUniqueOrThrow({
-    where: { id: "singleton" },
-  });
   const unknown = {
     usableUnwatched: null,
     watchedComplete: null,
@@ -49,7 +46,6 @@ export async function nativeInterestFacts(
       leaf,
       request,
       mapping,
-      epoch: runtime.recoveryEpoch,
       now,
       originalLanguage: series?.originalLanguage ?? null,
     });

@@ -11,7 +11,6 @@ import path from "node:path";
 import { afterEach, expect, test, vi } from "vitest";
 import { automationTestHarness } from "#testing/automation.ts";
 import { testPublicationExecution } from "#testing/publication-execution.ts";
-import { fixtureStorageAuthority } from "./fixtures/storage.ts";
 import {
   personalSeasonFixture,
   changePersonalSeasonAuthority,
@@ -118,7 +117,6 @@ async function fixture(count = 10) {
 
 test("one ordinary ten-file owner acquisition stages 4/4/2 across original invocation clocks and publishes the unchanged plan once", async () => {
   const f = await fixture();
-  await fixtureStorageAuthority(f.db, f.files.roots.library);
   let wall = Date.now();
   const firstObserved = wall;
   vi.spyOn(Date, "now").mockImplementation(() => wall);
@@ -304,13 +302,7 @@ test("a lost reply repeats only its original four staged journals while later wh
   expect(f.probe).toHaveBeenCalledTimes(10);
 });
 
-test.each([
-  "coordinator",
-  "profile",
-  "reservation",
-  "request",
-  "runtime",
-] as const)(
+test.each(["coordinator", "profile", "reservation", "request"] as const)(
   "a later %s change protects every untouched staging slot",
   async (change) => {
     const f = await fixture();
@@ -325,7 +317,6 @@ test.each([
       case "profile":
       case "reservation":
       case "request":
-      case "runtime":
         await changePersonalSeasonAuthority(f, change);
         break;
     }
@@ -338,9 +329,7 @@ test.each([
             ? "profile_obsolete"
             : change === "reservation"
               ? "reservation_obsolete"
-              : change === "request"
-                ? "request_obsolete"
-                : "runtime_protected",
+              : "request_obsolete",
     });
     expect(await f.journals()).toEqual(before);
     expect(await f.assetCount()).toBe(0);

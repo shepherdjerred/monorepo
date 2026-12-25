@@ -48,8 +48,7 @@ import { createSeriesPackFeedFacetV1 } from "./feeds/series-pack/facet.ts";
 import { createSeedingNetworkFacet } from "./seeding/facet.ts";
 import { createProviderFeedNetworkFacetV1 } from "./feeds/facet.ts";
 import { verifyStaticPlexIgnoreMarkers } from "#filesystem/operations-io.ts";
-import { runtimeAuthority } from "#infrastructure/runtime/authority.ts";
-import { FileGuardError, type FileContext } from "./files/types.ts";
+import type { FileContext } from "./files/types.ts";
 import { createCapacityFileProducer } from "./capacity/files.ts";
 import { createPlexEventActivities } from "./plex-events/activities.ts";
 import { createMediaPathMapping } from "#filesystem/media-paths.ts";
@@ -189,10 +188,6 @@ export async function createMediaFileRuntime(
     checkpoint,
     publicationExecution: () =>
       capturePublicationExecution(publicationExecution, "publication"),
-    verifyStorageAuthority: async () => {
-      const authority = await runtimeAuthority(db);
-      if (!authority.active) throw new FileGuardError("runtime_paused");
-    },
     enabled: createGates(config.ENVIRONMENT),
     verifyPlexExclusion: (root) => verifyStaticPlexIgnoreMarkers(root),
   };

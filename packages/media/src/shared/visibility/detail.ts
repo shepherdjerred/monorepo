@@ -16,7 +16,6 @@ export const ObservationFreshnessSchema = z.enum([
   "stale",
   "missing",
   "future",
-  "old_epoch",
 ]);
 export const MediaVisibilitySchema = z.strictObject({
   playback: z
@@ -51,7 +50,6 @@ export const MediaVisibilitySchema = z.strictObject({
         state: z.string(),
         torrentId: z.uuid().nullable(),
         createdAt: z.iso.datetime(),
-        currentEpoch: z.boolean(),
       }),
     )
     .max(20),
@@ -80,7 +78,6 @@ export const MediaVisibilitySchema = z.strictObject({
             protections: z.array(
               z.enum([
                 "unowned_torrent",
-                "old_epoch",
                 "missing_observation",
                 "stale_observation",
                 "future_observation",

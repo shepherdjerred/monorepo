@@ -69,7 +69,6 @@ export function ownerInterventionKey(
   operation: Operation,
   scope: {
     attemptId: string | null;
-    epoch: number;
     items: { mediaId: string; generation: number }[];
   },
 ) {
@@ -77,6 +76,8 @@ export function ownerInterventionKey(
     ownerReconciliation +
     identityHash({
       ...scope,
+      // Part of every stored key, so an open problem is not announced twice.
+      epoch: 0,
       kind: operation.kind,
       targetId: operation.targetId,
       status: operation.status,

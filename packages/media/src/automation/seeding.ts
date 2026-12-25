@@ -2,13 +2,11 @@ import { z } from "zod";
 import { evaluateSeeding } from "#domain/seeding.ts";
 import type { MediaNetworkActivities } from "#shared/automation.ts";
 import type { MediaAutomationContext } from "./context.ts";
-import { requireActiveRuntime } from "./runtime.ts";
 import path from "node:path";
 import { lockDefaultScopes } from "#infrastructure/editions/locks.ts";
 import { defaultScope } from "#shared/editions/scope.ts";
 import type { Prisma } from "#generated/prisma/client.ts";
 import { hasApplicationSeedingPolicy } from "#integrations/qbittorrent-policy.ts";
-import { lockRuntimeAuthority } from "#infrastructure/runtime/authority.ts";
 import {
   recordCleanupEvaluation,
   type CleanupSnapshot,
@@ -60,7 +58,6 @@ export async function recordOutcome(
   db: Pick<Prisma.TransactionClient, "torrent" | "$queryRaw">,
   snapshot: CleanupSnapshot,
   input: {
-    recoveryEpoch: number;
     evaluatedAt: Date;
     phase: CleanupEvaluation["phase"];
   },
@@ -103,7 +100,7 @@ export async function sourceDirectoryExclusive(
 async function releaseRemovalClaim(
   tx: Prisma.TransactionClient,
   snapshot: CleanupSnapshot,
-  input: { previousState: string; reason: string; recoveryEpoch: number },
+  input: { previousState: string; reason: string },
 ): ReturnType<SeedingActivities["removeMediaTorrent"]> {
   await tx.torrent.updateMany({
     where: { id: snapshot.id, state: "removing" },
@@ -113,7 +110,6 @@ async function releaseRemovalClaim(
     tx,
     snapshot,
     {
-      recoveryEpoch: input.recoveryEpoch,
       evaluatedAt: new Date(),
       phase: "removal",
     },
@@ -131,10 +127,8 @@ async function evaluate(
     where: { id: torrentId },
     include: { attempts: true, assets: true },
   });
-  const runtime = await requireActiveRuntime(context.db);
   const evaluationInput = {
     evaluatedAt,
-    recoveryEpoch: runtime.epoch,
     phase: "evaluation" as const,
   };
   if (torrent.state === "removed")
@@ -151,12 +145,7 @@ async function evaluate(
       status: "protected",
       reason: "source_dependencies_changed",
     });
-  if (
-    !runtime.active ||
-    torrent.ownershipEpoch !== runtime.epoch ||
-    !(await context.gates.sourceCleanup()) ||
-    torrent.attempts.some((attempt) => attempt.recoveryEpoch !== runtime.epoch)
-  )
+  if (!(await context.gates.sourceCleanup()))
     return await recordOutcome(context.db, torrent, evaluationInput, {
       status: "protected",
       reason: "source_cleanup_disabled",
@@ -181,7 +170,7 @@ async function evaluate(
     },
   });
   // Bind diagnostics to the observation actually persisted, but retain the
-  // original policy/epoch that this evaluation used. A concurrent change fails CAS.
+  // original policy that this evaluation used. A concurrent change fails CAS.
   const snapshot = {
     ...torrent,
     observation: stored.observation,
@@ -261,13 +250,8 @@ export function createSeedingActivities(
         where: { id: input.torrentId },
         include: { attempts: { orderBy: { createdAt: "asc" } } },
       });
-      const runtimeSnapshot =
-        await context.db.mediaRuntimeState.findUniqueOrThrow({
-          where: { id: "singleton" },
-        });
       const removalInput = {
         evaluatedAt: new Date(),
-        recoveryEpoch: runtimeSnapshot.recoveryEpoch,
         phase: "removal" as const,
       };
       const submitted = torrent.attempts[0];
@@ -300,28 +284,17 @@ export function createSeedingActivities(
                 .map((id) => defaultScope(id)),
               { createMissing: false },
             );
-            const authorized = await lockRuntimeAuthority(
-              tx,
-              torrent.ownershipEpoch,
-            );
             await tx.$queryRaw`SELECT id FROM "Torrent" WHERE id = ${torrent.id} FOR UPDATE`;
-            const runtime = await tx.mediaRuntimeState.findUniqueOrThrow({
-              where: { id: "singleton" },
-            });
             const current = await tx.torrent.findUniqueOrThrow({
               where: { id: torrent.id },
               include: { attempts: true, assets: true },
             });
             if (
-              !authorized ||
-              current.ownershipEpoch !== runtime.recoveryEpoch ||
-              runtime.mode !== "active" ||
               !(await context.gates.sourceCleanup()) ||
               current.assets.some((asset) => asset.edition !== "default") ||
               current.attempts.some(
                 (attempt) =>
                   attempt.edition !== "default" ||
-                  attempt.recoveryEpoch !== runtime.recoveryEpoch ||
                   (attempt.state !== "completed" &&
                     attempt.state !== "cancelled"),
               )
@@ -329,7 +302,6 @@ export function createSeedingActivities(
               return releaseRemovalClaim(tx, current, {
                 previousState: torrent.state,
                 reason: "source_dependencies_changed",
-                recoveryEpoch: runtime.recoveryEpoch,
               });
             const observed = await context.qbittorrent.observe(
               torrent.infoHash,
@@ -347,7 +319,6 @@ export function createSeedingActivities(
               return releaseRemovalClaim(tx, current, {
                 previousState: torrent.state,
                 reason: "source_ownership_unproven",
-                recoveryEpoch: runtime.recoveryEpoch,
               });
             context.qbittorrent.validateOwnership(observed, {
               operationId: submitted.operationId,
@@ -358,7 +329,6 @@ export function createSeedingActivities(
               return releaseRemovalClaim(tx, current, {
                 previousState: torrent.state,
                 reason: "torrent_policy_drift",
-                recoveryEpoch: runtime.recoveryEpoch,
               });
             if (
               !(await sourceDirectoryExclusive(
@@ -370,7 +340,6 @@ export function createSeedingActivities(
               return releaseRemovalClaim(tx, current, {
                 previousState: torrent.state,
                 reason: "source_directory_shared",
-                recoveryEpoch: runtime.recoveryEpoch,
               });
             const evaluated = evaluateSeeding(
               PolicySchema.parse(current.seedingPolicy),
@@ -390,7 +359,6 @@ export function createSeedingActivities(
               return releaseRemovalClaim(tx, current, {
                 previousState: torrent.state,
                 reason: evaluated.reason,
-                recoveryEpoch: runtime.recoveryEpoch,
               });
             mutation.started = true;
             await context.qbittorrent.remove({
@@ -409,7 +377,6 @@ export function createSeedingActivities(
               current,
               {
                 evaluatedAt: new Date(),
-                recoveryEpoch: runtime.recoveryEpoch,
                 phase: "removal",
               },
               { status: "removed", reason: null },

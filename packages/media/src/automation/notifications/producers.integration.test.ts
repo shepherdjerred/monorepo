@@ -130,7 +130,6 @@ test("completed removal delivery is opt-in while per-item history remains idempo
   const input = {
     key: `quarantine:${data.media.id}`,
     kind: "files_quarantined" as const,
-    epoch: 0,
     items: [
       { mediaId: data.media.id, generation: 1, decisionId: "fixture-decision" },
     ],
@@ -232,7 +231,6 @@ test("ordinary automatic retries retain progress but only page owners for distin
     queueLifecycleNotifications(tx, {
       key: legacyKey,
       operationId,
-      epoch: 0,
       kind: "system_intervention",
       items: [{ mediaId: data.media.id, generation: data.input.generation }],
       ownerOnly: true,
@@ -276,13 +274,13 @@ async function retentionCheck() {
     where: { id: data.input.operationId },
     data: {
       kind: "retain_media",
-      payload: { mediaId: data.media.id, recoveryEpoch: 0 },
+      payload: { mediaId: data.media.id },
     },
   });
   return { data, owner };
 }
 
-test("provider/storage interventions notify the owner once and retain the operation birth epoch", async () => {
+test("provider/storage interventions notify the owner once", async () => {
   const { data, owner } = await retentionCheck();
   const outbox = createOutboxActivities(database(), async () => {
     throw new Error("No dispatch in producer test");
@@ -299,7 +297,6 @@ test("provider/storage interventions notify the owner once and retain the operat
   });
   expect(deliveries).toHaveLength(1);
   expect(deliveries[0]).toMatchObject({
-    recoveryEpoch: 0,
     event: { kind: "system_intervention" },
   });
   expect(

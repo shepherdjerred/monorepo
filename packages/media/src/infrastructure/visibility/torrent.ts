@@ -13,13 +13,7 @@ import {
 import type { MediaVisibility } from "#shared/visibility/detail.ts";
 
 /** Display freshness only; this is not an effect authorization window. */
-export function observationFreshness(
-  observedAt: Date | null,
-  ownershipEpoch: number,
-  epoch: number,
-  now: Date,
-) {
-  if (ownershipEpoch !== epoch) return "old_epoch";
+export function observationFreshness(observedAt: Date | null, now: Date) {
   if (observedAt === null) return "missing";
   if (observedAt > now) return "future";
   return now.getTime() - observedAt.getTime() > DOWNLOAD_PROGRESS_MAX_AGE_MS
@@ -43,7 +37,7 @@ type Observation = z.infer<typeof StoredTorrentObservationSchema> | null;
 type Diagnostics = NonNullable<
   MediaVisibility["torrents"][number]["diagnostics"]
 >;
-type Options = { epoch: number; owner: boolean; now: Date };
+type Options = { owner: boolean; now: Date };
 
 function protectionsFor(
   torrent: TorrentRelations,
@@ -54,7 +48,6 @@ function protectionsFor(
     MediaVisibility["torrents"][number]["diagnostics"]
   >["protections"] = [];
   if (!torrent.owned) protections.push("unowned_torrent");
-  if (freshness === "old_epoch") protections.push("old_epoch");
   if (observation === null || freshness === "missing")
     protections.push("missing_observation");
   if (freshness === "stale") protections.push("stale_observation");
@@ -119,8 +112,6 @@ function cleanupFor(
   const current =
     evaluation !== null &&
     freshness === "fresh" &&
-    evaluation.recoveryEpoch === options.epoch &&
-    evaluation.ownershipEpoch === torrent.ownershipEpoch &&
     evaluation.policyDigest === cleanupDigest(torrent.seedingPolicy) &&
     evaluation.observationDigest === cleanupDigest(torrent.observation) &&
     evaluation.observedAt === (torrent.observedAt?.toISOString() ?? null) &&
@@ -148,12 +139,7 @@ export function torrentVisibility(
       : z
           .object({ torrent: StoredTorrentObservationSchema })
           .parse(torrent.observation).torrent;
-  const freshness = observationFreshness(
-    torrent.observedAt,
-    torrent.ownershipEpoch,
-    options.epoch,
-    options.now,
-  );
+  const freshness = observationFreshness(torrent.observedAt, options.now);
   const policy = recordedPolicy(torrent.seedingPolicy);
   return {
     id: torrent.id,

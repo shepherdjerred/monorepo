@@ -78,7 +78,7 @@
     },
     "packages/media/src/automation/files/acquisition-identity/coverage.integration.test.ts|packages/media/src/infrastructure/acquisition-identity/sponsor.integration.test.ts": {
       "clones": 1,
-      "tokens": 90
+      "tokens": 86
     },
     "packages/media/src/automation/files/acquisition-identity/coverage.integration.test.ts|packages/media/src/infrastructure/editions/acquisition.integration.test.ts": {
       "clones": 1,

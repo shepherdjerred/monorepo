@@ -205,51 +205,27 @@ test("cancellation during qBit lookup revokes the final submission authority", a
   expect(current.state).toBe("cancelled");
 });
 
-test.each([false, true])(
-  "a restore epoch fences unfinished publication while preserving completed receipt readback (completed=%s)",
-  async (completed) => {
-    const f = await plexBindingFixture(database(), context(), {
-      publicationPending: true,
+test("a completed publication reads its receipt back without another Plex call", async () => {
+  const f = await plexBindingFixture(database(), context(), {
+    publicationPending: true,
+  });
+  try {
+    const input = {
+      operationId: f.published.input.operationId,
+      attemptId: f.published.attempt.id,
+    };
+    const publication = createPublicationActivities(f.context);
+    expect(await publication.publishMediaToPlex(f.published.input)).toEqual({
+      status: "available",
+      reason: null,
     });
-    try {
-      const ctx = f.context;
-      if (completed)
-        expect(
-          await createPublicationActivities(ctx).publishMediaToPlex(
-            f.published.input,
-          ),
-        ).toEqual({ status: "available", reason: null });
-      const callsBeforeRestore = [...f.calls];
-      await database().mediaRuntimeState.update({
-        where: { id: "singleton" },
-        data: {
-          mode: "active",
-          recoveryEpoch: { increment: 1 },
-          version: { increment: 1 },
-        },
-      });
-      const input = {
-        operationId: f.published.input.operationId,
-        attemptId: f.published.attempt.id,
-      };
-      expect(
-        await createPublicationActivities(ctx).publishMediaToPlex(input),
-      ).toEqual(
-        completed
-          ? { status: "available", reason: null }
-          : { status: "blocked", reason: "recovery_epoch_changed" },
-      );
-      await expect(
-        createPublicationActivities(ctx).finalizeMediaAcquisition(input),
-      ).rejects.toThrow("Finalization ownership authority changed");
-      expect(f.calls).toEqual(callsBeforeRestore);
-      expect(
-        await database().acquisitionAttempt.findUniqueOrThrow({
-          where: { id: input.attemptId },
-        }),
-      ).toMatchObject({ recoveryEpoch: 0, state: "imported" });
-    } finally {
-      await rm(f.files.directory, { recursive: true, force: true });
-    }
-  },
-);
+    const firstCalls = [...f.calls];
+    expect(await publication.publishMediaToPlex(input)).toEqual({
+      status: "available",
+      reason: null,
+    });
+    expect(f.calls).toEqual(firstCalls);
+  } finally {
+    await rm(f.files.directory, { recursive: true, force: true });
+  }
+});

@@ -329,9 +329,6 @@ async function queueInterestNotice(
       version: { increment: 1 },
     },
   });
-  const runtime = await tx.mediaRuntimeState.findUniqueOrThrow({
-    where: { id: "singleton" },
-  });
   const preference = user.notificationPreference;
   const channels = [
     preference?.emailEnabled === true &&
@@ -350,7 +347,6 @@ async function queueInterestNotice(
         userId: user.id,
         channel,
         state: "pending",
-        recoveryEpoch: runtime.recoveryEpoch,
       },
     });
     await queueOperation(tx, {

@@ -43,7 +43,6 @@ test("metadata locks do not create targets; new direct-series episodes get the a
         editionRootId: series.id,
         desiredPresence: false,
         monitoring: false,
-        automationEpoch: -1,
       },
     },
   ]);
@@ -70,7 +69,6 @@ test("existing unresolved lineage stays unresolved and a changed non-null root i
   expect(unresolved[0]?.target).toMatchObject({
     lineage: "unresolved",
     editionRootId: null,
-    automationEpoch: -1,
   });
   const second = await db.mediaItem.create({
     data: { kind: "series", title: "Other root" },
@@ -94,7 +92,7 @@ test("existing unresolved lineage stays unresolved and a changed non-null root i
     await db.mediaIntent.findUniqueOrThrow({
       where: targetWhere(defaultScope(bound.id)),
     }),
-  ).toMatchObject({ editionRootId: series.id, automationEpoch: -1 });
+  ).toMatchObject({ editionRootId: series.id });
 });
 
 test("a season's targets come back in id order with their own values, and one changed or missing target rejects them all", async () => {
@@ -206,7 +204,6 @@ test("availability mirror changes only the default state and rolls back the orig
       availability: "wanted",
       desiredPresence: false,
       monitoring: false,
-      automationEpoch: -1,
     },
   });
   const before = await db.mediaIntent.findUniqueOrThrow({
@@ -227,7 +224,6 @@ test("availability mirror changes only the default state and rolls back the orig
     availability: "downloading",
     version: before.version,
     generation: before.generation,
-    automationEpoch: before.automationEpoch,
   });
   expect(all.find((row) => row.edition === "future-inert")?.availability).toBe(
     "wanted",

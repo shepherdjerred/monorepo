@@ -23,7 +23,6 @@ export type FileContext = {
     readonly signal: AbortSignal;
     checkpoint: () => Promise<void>;
   };
-  verifyStorageAuthority: (roots: MediaFileRoots) => Promise<void>;
   now?: () => Date;
   enabled: {
     acquisition: () => Promise<boolean>;

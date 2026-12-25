@@ -53,7 +53,6 @@ function ownerDetail(): MediaDetail {
           state: "downloading",
           torrentId,
           createdAt: "2026-10-17T00:00:00Z",
-          currentEpoch: true,
         },
       ],
       torrents: [

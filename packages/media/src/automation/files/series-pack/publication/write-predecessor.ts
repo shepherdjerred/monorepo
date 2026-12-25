@@ -33,7 +33,6 @@ export async function writeSeriesPackPredecessorV1(
       version: before.version,
       checksum: before.checksum,
       owned: true,
-      ownershipEpoch: before.ownershipEpoch,
       state: "published",
     },
     data: {
@@ -65,7 +64,6 @@ export async function writeSeriesPackPredecessorV1(
         state: "installed",
         videoChecksum: before.checksum,
         videoVersion: before.version,
-        ownershipEpoch: before.ownershipEpoch,
       },
       data: {
         ...(sidecar === undefined

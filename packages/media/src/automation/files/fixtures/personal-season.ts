@@ -23,7 +23,7 @@ export const PersonalSeasonOperation = z.object({
 /** Negative fixtures revoke one real current authority without fabricating publication. */
 export async function changePersonalSeasonAuthority(
   f: Pick<Awaited<ReturnType<typeof personalSeasonFixture>>, "db" | "files">,
-  change: "profile" | "reservation" | "request" | "runtime",
+  change: "profile" | "reservation" | "request",
 ) {
   switch (change) {
     case "profile":
@@ -44,12 +44,6 @@ export async function changePersonalSeasonAuthority(
       await f.db.mediaRequest.update({
         where: { id: f.files.request.id },
         data: { active: false },
-      });
-      break;
-    case "runtime":
-      await f.db.mediaRuntimeState.update({
-        where: { id: "singleton" },
-        data: { mode: "paused" },
       });
       break;
   }

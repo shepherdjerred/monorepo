@@ -17,6 +17,7 @@ import { z } from "zod";
  *   read keeps working.
  * - `movie-import-blocked`: the owner's Dune: Part Two upgrade is blocked,
  *   while the current copy is still playable.
+ * - `downloads-off`: new downloads are switched off; requests are still saved.
  */
 export const FixtureScenarioSchema = z.enum([
   "default",
@@ -26,6 +27,7 @@ export const FixtureScenarioSchema = z.enum([
   "new-household",
   "library-unavailable",
   "movie-import-blocked",
+  "downloads-off",
 ]);
 export type FixtureScenario = z.infer<typeof FixtureScenarioSchema>;
 

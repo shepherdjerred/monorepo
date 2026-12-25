@@ -269,7 +269,6 @@ test("work before a torrent exists still exposes its acquisition phase", () => {
       state: "reserved",
       torrentId: null,
       createdAt: "2026-10-17T00:00:00Z",
-      currentEpoch: true,
     },
   ];
   const html = renderToStaticMarkup(<MediaProgress visibility={value} />);
@@ -278,7 +277,7 @@ test("work before a torrent exists still exposes its acquisition phase", () => {
   expect(html).not.toContain("100%");
 });
 
-test.each(["stale", "missing", "future", "old_epoch"] as const)(
+test.each(["stale", "missing", "future"] as const)(
   "%s evidence is labeled historical rather than fresh progress",
   (freshness) => {
     const value = fixture();

@@ -61,7 +61,6 @@ export function targetHarness() {
         mediaId: f.media.id,
         actorId: f.user.id,
         version: 0,
-        recoveryEpoch: 0,
         source: { fixture: true },
         rules: {
           schemaVersion: 1,
@@ -105,7 +104,7 @@ export function targetHarness() {
     });
     const queue = () =>
       db.$transaction((tx) =>
-        queueCurrentSubtitleTargets(tx, { assetId: asset.id, epoch: 0 }),
+        queueCurrentSubtitleTargets(tx, { assetId: asset.id }),
       );
     const inputs = async () => {
       const rows = await db.operation.findMany({

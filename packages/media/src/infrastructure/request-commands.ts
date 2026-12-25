@@ -23,7 +23,6 @@ import {
   lockExistingDefaultTargets,
   lockDefaultScopes,
 } from "./editions/locks.ts";
-import { commandAutomationEpoch } from "./runtime/authority.ts";
 import { resolveDefaultRequestQualityProfile } from "./quality-profiles/inheritance.ts";
 import { queueMediaSubtitleTargets } from "#automation/subtitles/queue.ts";
 import { CommandResultSchema } from "#shared/api.ts";
@@ -108,7 +107,6 @@ export class MediaRequestCommands extends MediaCommandBase {
         409,
       );
     await lockEffectiveRequests(db, [input.mediaId]);
-    const automationEpoch = await commandAutomationEpoch(db);
     const media = await db.mediaItem.findUnique({
       where: { id: input.mediaId },
     });
@@ -180,17 +178,15 @@ export class MediaRequestCommands extends MediaCommandBase {
         mediaId: media.id,
         generation: 1,
         profileId,
-        automationEpoch,
         ...variantUpdate.intentCreate,
       },
       update: {
-        automationEpoch,
         desiredPresence: true,
         monitoring: true,
         intentionallyRemovedAt: null,
         profileId,
         ...variantUpdate.intentUpdate,
-        ...personalRequestGenerationChange(prior, automationEpoch),
+        ...personalRequestGenerationChange(prior),
         version: target.existed ? { increment: 1 } : 0,
       },
     });
@@ -237,7 +233,6 @@ export class MediaRequestCommands extends MediaCommandBase {
       mediaId: media.id,
       mediaTitle: media.title,
       mediaKind: media.kind,
-      epoch: automationEpoch,
     });
     return {
       requestId: request.id,

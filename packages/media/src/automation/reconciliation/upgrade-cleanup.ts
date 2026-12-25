@@ -7,7 +7,6 @@ import type { MediaAutomationContext } from "#automation/context.ts";
 export async function recordVerifiedPublication(
   tx: Prisma.TransactionClient,
   assetIds: readonly string[],
-  recoveryEpoch: number,
 ): Promise<void> {
   const timestamp = new Date();
   for (const assetId of new Set(assetIds)) {
@@ -47,7 +46,6 @@ export async function recordVerifiedPublication(
         create: {
           assetId: asset.id,
           successorAssetId: assetId,
-          recoveryEpoch,
           expiresAt,
         },
         update: {},
@@ -70,13 +68,9 @@ export async function queueUpgradeCleanupPage(
     scanId: string;
   },
 ) {
-  const runtime = await context.db.mediaRuntimeState.findUniqueOrThrow({
-    where: { id: "singleton" },
-  });
   const records = await context.db.upgradeCleanup.findMany({
     where: {
       state: "pending",
-      recoveryEpoch: runtime.recoveryEpoch,
       expiresAt: { lte: new Date() },
       ...(input.cursor === null ? {} : { id: { gt: input.cursor } }),
     },
@@ -105,11 +99,6 @@ export async function queueUpgradeCleanupPage(
         continue;
     }
     await serializable(context.db, async (tx) => {
-      await tx.$queryRaw`SELECT id FROM "MediaRuntimeState" WHERE id='singleton' FOR SHARE`;
-      const current = await tx.mediaRuntimeState.findUniqueOrThrow({
-        where: { id: "singleton" },
-      });
-      if (current.recoveryEpoch !== cleanup.recoveryEpoch) return;
       await queueOperation(tx, {
         key: `upgrade-cleanup:${cleanup.id}:scan:${input.scanId}`,
         kind: "cleanup_upgrade",

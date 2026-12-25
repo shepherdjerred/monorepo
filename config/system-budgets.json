@@ -466,16 +466,16 @@
     "packages/media": {
       "mode": "frozen",
       "baseline": {
-        "sourceLines": 151976,
-        "modules": 1114,
-        "transitivePairs": 65200,
-        "edgesPerModule": 5.04,
-        "exports": 3568,
+        "sourceLines": 149081,
+        "modules": 1106,
+        "transitivePairs": 64212,
+        "edgesPerModule": 5.02,
+        "exports": 3538,
         "entryPoints": 18,
         "versionedIds": 310,
         "workspaceDeps": 9
       },
-      "reason": "The temporary handover from Sonarr and Radarr adds its own modules and one worker facet, deleted when the old apps are retired (AI-605). Stuck-request notices and the daily link check add one more facet."
+      "reason": "The temporary handover from Sonarr and Radarr adds its own modules and one worker facet, deleted when the old apps are retired (AI-605). Stuck-request notices and the daily link check add one more facet. The runtime off switch and its epoch markers are gone."
     },
     "packages/merge": {
       "mode": "growing",

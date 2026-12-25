@@ -211,7 +211,7 @@ export const NOTIFICATION_EVENT_SEEDS: readonly EventSeed[] = [
     title: null,
     event: {
       healthReason: "legacy_writer_authority_revoked",
-      healthState: "current",
+      healthState: "superseded",
     },
     ownerOnly: true,
     deliveries: [

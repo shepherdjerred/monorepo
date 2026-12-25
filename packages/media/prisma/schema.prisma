@@ -507,7 +507,8 @@ model MediaIntent {
   libraryPolicyExplicit  Boolean                      @default(false)
   libraryPolicyActorId   String?
   watchObservationFence  WatchObservationFence?
-  automationEpoch        Int                          @default(-1)
+  /// Unused since the off switch was removed; PR B drops this column.
+  automationEpoch        Int                          @default(0) @ignore
   mediaId                String
   media                  MediaItem                    @relation(fields: [mediaId], references: [id])
   edition                String                       @default("default")
@@ -599,6 +600,7 @@ model ProviderLease {
   nextAllowedAt DateTime  @default(now())
 }
 
+/// Unused since the off switch was removed; PR B drops this table.
 model MediaRuntimeState {
   id            String   @id
   mode          String   @default("paused")
@@ -606,6 +608,8 @@ model MediaRuntimeState {
   recoveryEpoch Int      @default(0)
   version       Int      @default(0)
   updatedAt     DateTime @updatedAt
+
+  @@ignore
 }
 
 model AcquisitionAttempt {
@@ -627,7 +631,8 @@ model AcquisitionAttempt {
   failure                Json?
   filePlan               Json?
   identityEvidence       Json?
-  recoveryEpoch          Int                         @default(0)
+  /// Unused since the off switch was removed; PR B drops this column.
+  recoveryEpoch          Int                         @default(0) @ignore
   createdAt              DateTime                    @default(now())
   updatedAt              DateTime                    @updatedAt
   reservations           AcquisitionReservation[]
@@ -663,7 +668,8 @@ model AcquisitionReservation {
 }
 
 model Torrent {
-  ownershipEpoch    Int                  @default(-1)
+  /// Unused since the off switch was removed; PR B drops this column.
+  ownershipEpoch    Int                  @default(0) @ignore
   qbittorrentId     String?
   id                String               @id @default(uuid())
   infoHash          String               @unique
@@ -686,7 +692,8 @@ model LibraryAsset {
   variant             String?
   plexEditionLabel    String?
   upgradeLocked       Boolean          @default(false)
-  ownershipEpoch      Int              @default(-1)
+  /// Unused since the off switch was removed; PR B drops this column.
+  ownershipEpoch      Int              @default(0) @ignore
   plexPublishedAt     DateTime?
   supersededByAssetId String?
   rollbackExpiresAt   DateTime?
@@ -715,7 +722,8 @@ model UpgradeCleanup {
   assetId          String
   asset            LibraryAsset @relation(fields: [assetId], references: [id], onDelete: Restrict)
   successorAssetId String
-  recoveryEpoch    Int
+  /// Unused since the off switch was removed; PR B drops this column.
+  recoveryEpoch    Int          @default(0) @ignore
   expiresAt        DateTime
   state            String       @default("pending")
   manifest         Json?
@@ -752,7 +760,8 @@ model SubtitleAsset {
   content          Bytes?
   path             String?
   state            String
-  ownershipEpoch   Int          @default(-1)
+  /// Unused since the off switch was removed; PR B drops this column.
+  ownershipEpoch   Int          @default(0) @ignore
   qualityStatus    String       @default("unverified")
   storageKind      String       @default("unknown")
   checksum         String?
@@ -777,7 +786,8 @@ model MediaSubtitlePolicyVersion {
   version       Int
   actorId       String
   actor         MediaUser   @relation(fields: [actorId], references: [id], onDelete: Restrict)
-  recoveryEpoch Int
+  /// Unused since the off switch was removed; PR B drops this column.
+  recoveryEpoch Int         @default(0) @ignore
   source        Json
   rules         Json
   createdAt     DateTime    @default(now())
@@ -893,7 +903,8 @@ model MediaPublicationTransition {
   id           String             @id(map: "media_pub_transition_pk") @default(uuid())
   attemptId    String             @unique(map: "media_pub_transition_attempt_key")
   attempt      AcquisitionAttempt @relation(fields: [attemptId], references: [id], onDelete: Restrict, map: "media_pub_transition_attempt_fk")
-  birthEpoch   Int
+  /// Unused since the off switch was removed; PR B drops this column.
+  birthEpoch   Int                @default(0) @ignore
   filePlanHash String
   intent       Json
   intentHash   String
@@ -943,7 +954,8 @@ model NotificationDelivery {
   user                 MediaUser                     @relation(fields: [userId], references: [id])
   channel              String
   state                String
-  recoveryEpoch        Int                           @default(0)
+  /// Unused since the off switch was removed; PR B drops this column.
+  recoveryEpoch        Int                           @default(0) @ignore
   providerReceipt      String?
   attempts             Int                           @default(0)
   acceptedAt           DateTime?
@@ -959,7 +971,8 @@ model NotificationDeliveryAttempt {
   deliveryId           String
   delivery             NotificationDelivery @relation(fields: [deliveryId], references: [id], onDelete: Restrict)
   attemptNumber        Int
-  recoveryEpoch        Int
+  /// Unused since the off switch was removed; PR B drops this column.
+  recoveryEpoch        Int                  @default(0) @ignore
   state                String
   providerReceipt      String?
   recipientFingerprint String

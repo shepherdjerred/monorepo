@@ -91,7 +91,6 @@ test("a replaced attempt cannot lend a fresh observation to its successor", asyn
       infoHash: crypto.randomUUID().replaceAll("-", "").padEnd(40, "a"),
       providerId: f.torrent.providerId,
       owned: true,
-      ownershipEpoch: f.runtime.recoveryEpoch,
       seedingPolicy: { kind: "public" },
       state: "downloading",
     },
@@ -114,7 +113,6 @@ test("a replaced attempt cannot lend a fresh observation to its successor", asyn
       generations: { [scope.mediaId]: target.generation },
       state: "downloading",
       torrentId: successorTorrent.id,
-      recoveryEpoch: f.runtime.recoveryEpoch,
     },
   });
   await db.acquisitionReservation.update({
@@ -126,7 +124,7 @@ test("a replaced attempt cannot lend a fresh observation to its successor", asyn
   expect(await f.read()).toMatchObject({ progress: 0.1, etaSeconds: 1000 });
   await db.torrent.update({
     where: { id: successorTorrent.id },
-    data: { ownershipEpoch: f.runtime.recoveryEpoch + 1 },
+    data: { owned: false },
   });
   expect(await f.read()).toBeUndefined();
 });

@@ -325,7 +325,6 @@ export function mediaDetail(
           {
             id: fixtureId(9, 6000 + title.index),
             version: 2,
-            recoveryEpoch: 1,
             rules: {
               schemaVersion: 1,
               targets: [CHINESE_CAPTIONS],

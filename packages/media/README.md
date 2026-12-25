@@ -1487,8 +1487,8 @@ path. A failed preverification leaves the current copy in place. The original
 publication journal and rollback rules govern a promotion after verification.
 
 The six-hour due sweep asks Files to check older owned Plex copies that lack
-video evidence. A probe verifies the checksum and rechecks the asset version,
-current coverage and recovery epoch. It records separate evidence and leaves
+video evidence. A probe verifies the checksum and rechecks the asset version
+and current coverage. It records separate evidence and leaves
 the original publication receipt intact.
 
 ### Recovering a download
@@ -1562,7 +1562,7 @@ Wanted searches run every six hours; after three weeks from the first failed
 search, that target retries weekly. Upgrades run every twelve hours for captions
 created in the past seven days, including manual origins with genuine accepted
 matching evidence. The typed `subtitleMaintenanceEnabled` behavior defaults on.
-Current request, imported-policy, assigned household-profile, ownership, epoch,
+Current request, imported-policy, assigned household-profile, ownership,
 and exact movie-edition authority are rechecked before any Files effect.
 
 Source scores retain the audited Bazarr 1.6.2 match weights and actual observed
@@ -1647,7 +1647,7 @@ Home and Manage display checking, import, or a protected reason for the current
 movie edition once its transfer finishes. A blocked upgrade still shows any
 verified playable copy. Older transfers remain in download history.
 
-Freshness is computed by the server. Missing, future, stale and old-epoch
+Freshness is computed by the server. Missing, future and stale
 observations are distinct from a current observation; displaying a newer cleanup
 evaluation does not refresh the underlying download evidence. Ratios retain the
 finite/infinite tagged representation, and duration is actual observed seeding
@@ -1657,9 +1657,9 @@ Current owners receive controlled diagnostics for the recorded torrent policy,
 its obligations and the most recent seeding/cleanup outcome. Provider settings
 are defaults for new torrents, not replacements for an existing torrent's
 policy. Meeting a ratio/time obligation does not establish cleanup permission:
-ownership, current runtime authority, dependencies, source isolation and final
+ownership, dependencies, source isolation and final
 qBittorrent observations remain independent checks. `Torrent.cleanupEvaluation`
-is informational, bound to its policy, observation and epochs; no effect guard
+is informational, bound to its policy and observation; no effect guard
 consumes it as authority.
 
 The detail projection rechecks current identity and exact configured-server
@@ -1812,7 +1812,7 @@ scrobble notifications never directly set watched state or permit deletion.
 
 The shared polling/event observer allocates a whole-media ordering revision
 before external reads and atomically commits the complete current cohort.
-Epoch, mapping, credential, claim or generation drift and older completions
+Mapping, credential, claim or generation drift and older completions
 cannot refresh or invalidate newer watch evidence. Unknown scoped metadata,
 including a missing rating key after quarantine, remains protected. Existing
 polling, warning/grace, recovery holds and final watch/session guards continue
@@ -1829,8 +1829,8 @@ delivery, provision a secret, or establish live acceptance.
 
 `GET /api/v1/admin/capacity` returns Movies and TV observations to the current
 unrestricted owner. The recovery page displays the same safe projection: sample
-time, current total/available bytes, and explicit missing, failed, stale, future,
-old-epoch or changed-root states. Capacity values in the API and `/metrics` come
+time, current total/available bytes, and explicit missing, failed, stale, future
+or changed-root states. Capacity values in the API and `/metrics` come
 only from PostgreSQL; reads neither inspect mounts nor create authority. Byte values are decimal
 strings, including valid zero available space. The two roles may share one
 filesystem, so their capacities must not be added together.
@@ -1843,10 +1843,10 @@ The response reports collection status separately: turning collection off does
 not falsify a still-current saved sample. Deployment, enabling collection and
 observed live capacity are separate acceptance steps.
 
-The observational `MediaCapacityObservation` rows support observe mode without
-writer leases, storage authority or handoff receipts. Each phase allocates its
+The observational `MediaCapacityObservation` rows grant no
+ownership, storage or deletion authority. Each phase allocates its
 own ordering token before external I/O. Late success or failure cannot overwrite
-a newer invocation. Samples bind exact root/PVC/volume/worker/epoch facts;
+a newer invocation. Samples bind exact root/PVC/volume/worker facts;
 benign proof renewal preserves the sample time, while changed identity or an
 expired current mount proof suppresses byte values. Samples age out after five
 minutes. No unknown measurement becomes zero free space.
@@ -1858,7 +1858,7 @@ neither reserve space nor grant ownership, cleanup or write permission. Existing
 immediate copy-time capacity checks remain authoritative; collection never
 changes acknowledgement of an existing file operation.
 
-## Runtime mode & origin contract
+## Origin contract
 
 Before cutover the tailnet origin continues to serve Media directly, including
 when the ingress forwards over HTTP. Once the configured public origin is the
@@ -1866,17 +1866,19 @@ household Seerr address, HTML navigation from the old Media bookmark redirects
 to the same path and query on that address. The alias never accepts a second
 write origin. API requests, assets and probes do not use the redirect.
 
-Automation execution is gated by the operator-controlled `MediaRuntimeState`
-toggle (`mode: "active" | "paused"`, optional `reason`, `updatedAt`), managed
-by owners via `GET /api/v1/admin/runtime` and `PUT`/`POST /api/v1/admin/runtime`
-and exported as the `media_runtime_active` Prometheus gauge (`1` when active,
-`0` when paused). Pod restarts and rollouts never automatically pause or revoke
-an active runtime.
+The only switch that stops downloads is the feature flag
+`media-acquisition-enabled`. Every step that starts, resumes or publishes a
+download asks Flags again, and an unavailable Flags service counts as off.
+Requests are still saved while it is off: they wait with the reason
+`acquisition_disabled`, the request sheet says that downloads are switched off
+(`GET /api/v1/downloads/status`), and the reconciliation and `media-due` sweeps
+pick them up once it is on again. The flag does not stop cleanup, retention or
+notifications.
 
 For an adopted movie, the actual applied library approval can authorize monitored
 quality upgrades independently of personal requests. The coordinator reads the
-original receipt and plan, current owner role, monitored target, profile version,
-recovery epoch and exact Plex binding. Discovery and every later effect retain
+original receipt and plan, current owner role, monitored target, profile version
+and exact Plex binding. Discovery and every later effect retain
 the invocation's original SDK deadline and shared provenance allowance. A new
 management acquisition uses identity version 3 and file-plan version 3 with a
 null request sponsor; its immutable birth identifies the real import approval.
@@ -1905,7 +1907,7 @@ approval for upgrades without personal requests. Shared-file and pack acquisitio
 require approval and current policy for every covered episode, one canonical
 series, and the configured Plex show section. An episode selection grants no
 permission to acquire episodes outside that selection. The management birth
-retains the original approval, owner, profile, epoch, exact episode generations,
+retains the original approval, owner, profile, exact episode generations,
 and immutable Plex association. It uses acquisition identity version 4; existing
 file-plan and physical publication formats remain literal. Plex completion uses
 receipt version 2 under `managedEpisodePlexReceiptV2`, separately from the original
@@ -1927,8 +1929,8 @@ episode policy. The original import receipt and verified Plex show association
 remain the source; no personal request or historical transfer is created.
 
 After catalog refresh, coverage expansion follows the requester pages with
-household pages of at most 25 episodes. It rechecks current owner, profile,
-runtime and series policy under the canonical and target locks. New episodes
+household pages of at most 25 episodes. It rechecks current owner, profile
+and series policy under the canonical and target locks. New episodes
 inherit the approved profile; existing episode overrides remain in effect.
 Series acquisitions use management proof version 2 within acquisition identity
 version 4, retaining the same file and completion formats. Exact episode-only
@@ -1956,18 +1958,8 @@ episode targets. Owner removal clears household monitoring. Historical intent
 receipts omit this new storage field and retain their literal hashes.
 
 Each batch covers at most 25 physical files and 100 canonical media items.
-`activation: "activate"` changes the reviewed observe runtime to active at its
-existing recovery epoch. Later `activation: "extend"` batches require current
-active authority and a newly reviewed exact runtime version. Explicit selected
-episodes may use an approved canonical series scope; unrelated or ambiguous
-items remain unowned. No previous acquisition or notification birth epoch is
-rewritten.
-
-Adopted-library effects also require a fresh trusted legacy-writer lease and
-current per-record epochs. Minute reconciliation refreshes the lease and observed
-worker storage bindings. Resumed writers revoke adopted-library authority when
-observed. Changed PVC/subpath identities and expired evidence protect effects.
-A replacement files Pod on the same verified storage requires a fresh binding.
+Explicit selected episodes may use an approved canonical series scope; unrelated or ambiguous
+items remain unowned.
 
 ### Running alongside the existing stack
 
@@ -1983,21 +1975,12 @@ condition requiring a positive Radarr movie file size or Sonarr show disk size
 to the corresponding cleanup rules. This also protects existing items whose
 Plex identities cannot resolve to their old-manager files.
 
-The authenticated owner API exposes `GET /api/v1/admin/runtime` and
-`PUT /api/v1/admin/runtime`. PUT requires CSRF, an `Idempotency-Key`, and
-`{ "mode": "active" | "paused", "expectedVersion": <current version> }`.
-The response contains mode, reason, version and recovery epoch. Pausing stops
-Media automation while the existing stack continues operating.
-
-A request made while Media is paused is still a request. It waits, and the
-six-hourly `media-due` sweep picks it up once Media is active. Restoring a removed
-file is refused while paused. The `media-watch` sweep records watch state but
-queues no removal checks while `media-quarantine-enabled` is off.
+The `media-watch` sweep records watch state but queues no removal checks while
+`media-quarantine-enabled` is off.
 
 #### Operator access from Kubernetes
 
-Infrastructure operators can read or change the managed runtime, scan the
-library, and submit requests for the configured Media owner using a short-lived Kubernetes service
+Infrastructure operators can scan the library and submit requests for the configured Media owner using a short-lived Kubernetes service
 account token. The operator listener binds to pod loopback. Use an existing
 Kubernetes identity allowed to forward Media pods and mint a token for the
 `media-operator` service account.
@@ -2021,13 +2004,11 @@ media_operator() {
       curl --fail-with-body --silent --show-error --config - "$@"
   )
 }
-media_operator http://127.0.0.1:17353/api/v1/operator/runtime
+media_operator http://127.0.0.1:17353/api/v1/operator/targets/movie/603
 ```
 
 | Method and path under `/api/v1/operator`       | Input                                                                                                                                                                    |
 | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `GET /runtime`                                 | Returns the current mode and version.                                                                                                                                    |
-| `PUT /runtime`                                 | `Idempotency-Key` and the same versioned body as the owner API.                                                                                                          |
 | `GET /targets/movie/<tmdbId>`                  | Finds a movie already in Media's catalog.                                                                                                                                |
 | `GET /targets/series/<tmdbId>?season=<number>` | Finds a catalog season. Omit `season` to find the series.                                                                                                                |
 | `POST /library/scan`                           | No input. Runs the [library scan](#filesystem-library-scanner) and returns its summary when it finishes.                                                                 |
@@ -2035,7 +2016,7 @@ media_operator http://127.0.0.1:17353/api/v1/operator/runtime
 | `POST /requests`                               | `Idempotency-Key` and the request body with the catalog target's `id` as `mediaId` and an explicit `keepingPolicy` for new requests. Media selects the configured owner. |
 | `POST /movie-requests`                         | `Idempotency-Key` and the v4 movie request body without `subjectUserId`; creates an explicit edition choice and queues acquisition for the configured owner.             |
 
-Runtime changes still require the same storage proof. Request admission uses
+Request admission uses
 the existing encrypted Plex account credential to revalidate library access.
 The operator does not need a Plex browser session. Each write records the
 verified service account and the Media owner it acted for.
@@ -2045,21 +2026,6 @@ quarantine and purge check requires a fresh affirmative decision from Flags.
 If Flags is unavailable, the affected action waits for a fresh decision.
 Restoring connectivity does not require a worker restart.
 
-The storage observer can retry one interrupted Kubernetes GET across both
-mount checks within their original deadline. A second failure, conflicting
-evidence or a denied read still prevents renewal. For an unexpected pause,
-check the Network worker for `media.storage.observation_failed` and verify
-both mounts against the original approval before resuming through the owner API.
-
-A planned Files worker replacement can briefly interrupt both managed mounts.
-Media revokes storage access immediately. For an active, independently managed
-library it can carry forward the original approval once, after verifying the
-same Argo CD sync, healthy deployment, exact image and new ready worker on
-both approved roots. The Network service account needs the companion role
-that grants `get` on the `media` Application. A failed rollout, changed storage,
-different request, owner pause, restore or prior library handoff prevents
-automatic resumption. Check the runtime again before retrying an operation.
-
 Personal TV Network Activities renew expired Plex access from the requester's
 existing encrypted account credential and registered device. Managed Home
 requests first revalidate their recorded owner, then use the exact stored profile
@@ -2068,12 +2034,6 @@ Plex calls. Renewal keeps the five-minute access check, original Activity deadli
 and shared record allowance; denied, restricted or mismatched access cannot
 authorize the transfer or publication. It preserves the original acquisition
 sponsor and torrent and requires no active browser session.
-Owner activation preserves an immutable approval of the exact canonical storage
-identity. After a restore, native recovery can use that approval to reprove
-Media-created files without requiring a legacy migration bundle. Recovery retains
-its existing owner review and quiescence requirements; normal managed automation
-uses fresh storage observations after recovery. Legacy adoption keeps its separate
-quiescence requirements.
 
 Whole-media requests with exact current Plex account access can be adopted;
 whole-series requests retain future episode monitoring through bounded coverage
@@ -2126,8 +2086,7 @@ can still refuse a title a row names. The one event addressed to owners
 instead, `system_intervention`, names its title only while its reader is an
 owner.
 
-Each send has a durable attempt identity, keyed recipient fingerprint, and immutable
-birth recovery epoch. Unknown outcomes are never resent automatically. The notification
+Each send has a durable attempt identity and keyed recipient fingerprint. Unknown outcomes are never resent automatically. The notification
 workflow makes two bounded receipt observations after acceptance; retention additionally
 refreshes exact personal receipts before authorizing removal. A bounce or unknown
 receipt protects the files. Mail receipt reads validate the original attempt tag;
@@ -2147,29 +2106,21 @@ for the recipient's confirmed rejection or bounce, with a one-minute delay and t
 attempt maximum. Prior attempts remain journaled; a new acceptance starts a fresh
 seven-day warning grace. `POST /api/v1/notifications/:id/reconcile` performs a receipt
 read and never sends; an owner may supply an exact missing `receipt` for an unknown
-outcome. Restored old-epoch deliveries cannot be retried or reconciled into authority.
+outcome.
 
 Personal Discord requires OAuth configuration, the default-off personal Discord
 flag, and the worker's bot credential. Shared announcements have separate default-off
 enable/upgrade flags and a typed channel ID (`disabled` means unconfigured). No
 transport credential or verification token is returned in delivery history.
 
-Trusted writer or storage revocation commits a dedicated `owner_health` event,
-personal owner deliveries, and their outbox commands in the same transaction as
-the transition to observe mode. Its strict evidence binds the source revocation,
-resulting runtime version, and immutable recovery epoch. Only that exact current
-observe/unowned transition may send; generic intervention and media notifications
-retain their normal active-authority requirements. Activation, restore, or another
-runtime version supersedes the alert without rewriting its delivery history.
-Recipients must still be unrestricted owners with an enabled verified personal
-channel. Missing eligible channels produce an explicit unavailable audit event.
+Older `owner_health` alerts, which reported that Media had paused itself, stay in
+the delivery history as superseded. Nothing raises or sends them any more.
 
 An authenticated email-verification request has a separate bootstrap authority:
-the current unexpired one-time record, intended address, unrestricted requester,
-and current recovery epoch. It can send while observing before an address is
-verified. Superseding a request or restoring another epoch fences both delivery
-and token consumption. Final sends and receipt reconciliation recheck current
-authority under runtime and recipient locks; unknown sends are never retried.
+the current unexpired one-time record, intended address, and unrestricted
+requester. It can send before an address is verified. Superseding a request
+fences both delivery and token consumption. Final sends and receipt reconciliation recheck current
+authority under recipient locks; unknown sends are never retried.
 
 These commands use the ordinary durable outbox, which the `media-outbox` schedule
 dispatches every minute. A queued command is not delivery acceptance; verify its
@@ -2201,7 +2152,7 @@ explicit owner requests for managed profiles retain their separately verified
 library scope. Proxy requests recheck the owner's current role and restriction,
 and hold the owner and target identity locks through commit. Media's own
 requester restriction applies to both. Keep, pin and
-cancellation remain protective actions and do not renew a stale intent epoch.
+cancellation remain protective actions and do not renew acquisition intent.
 
 Whole-series requests commit a parent claim and outbox entry; Temporal projects
 episode coverage in pages of 25. Parent cancellation immediately removes inherited
@@ -2232,12 +2183,12 @@ reservation or selecting an arbitrary previous attempt.
 
 Automatic acquisition checks keep transient retries in the operation history.
 When a failure needs attention, Media alerts the owner. Repeating the same
-failure for the same attempt, target generation, recovery epoch and recipient
+failure for the same attempt, target generation and recipient
 does not send another alert. A changed failure or an explicit retry can produce
 a new notice. Pending automatic notices from the previous policy are suppressed.
 Interactive acquisition notices retain the requester's original channel choice.
 Availability and retention reminders continue to follow personal preferences.
-Movie notices recheck the exact edition, target generation, recovery epoch,
+Movie notices recheck the exact edition, target generation,
 recipient and Plex permission before sending, without requiring a published asset.
 Accepted or uncertain provider attempts reconcile their original source and
 recipient before current configuration and never authorize a second send.
@@ -2247,7 +2198,7 @@ Only observed terminal runs permit takeover; missing or active child history hol
 ambiguous submissions. Stable recovery keys preserve the existing acquisition and
 its external-effect journals. Adopted TV recovery rechecks the original library
 approval and current owner, profile, exact episode generations and reservations
-under the canonical, target and runtime locks. It retains the sweep's original
+under the canonical and target locks. It retains the sweep's original
 execution deadline and shared provenance allowance. Recovery can resume the same
 reserved, downloading, staged or physically published acquisition without a
 personal request, another transfer, or rewriting its birth and file journal.
@@ -2479,7 +2430,7 @@ the scope/version fields and their own request actionability needed for Cancel
 and effective-request Keep. Current owners retain protective pin controls. This
 minimal response reveals no titles, ancestry, files, playback, or other people's
 requests. New commits recheck current role and claims under locks; acquisition
-keeps its existing permission, epoch, quality, and cut checks. Orphan lineage
+keeps its existing permission, quality, and cut checks. Orphan lineage
 stays unresolved, and protective actions do not renew its automation authority.
 
 List pages read the same context for many titles at once.
@@ -2529,7 +2480,7 @@ recover ownership.
 
 Superseded videos and archived sidecars remain recoverable for seven days after
 their successor is verified in Plex. A separate durable cleanup checks the exact
-archive journal, current playable coverage, ownership, recovery epoch, active
+archive journal, current playable coverage, ownership, active
 holds, and unresolved recovery dependencies before purging. Later upgrades do not
 restart an older version's deadline. Interrupted purges resume only from their
 matching journals; unexplained missing files remain protected. Failed publication
@@ -2596,14 +2547,13 @@ worker. Their [deployment](../homelab/src/cdk8s/src/resources/media/application/
 keeps these mounts and credentials separate. NetworkPolicy declarations require
 an enforcing CNI; they alone do not establish packet isolation.
 
-[Runtime state](src/automation/runtime.ts), current intent generations, effect
-gates, and ownership jointly authorize effects. A restored database must enter
-observation mode with a new recovery epoch before workers reconnect. Restoring
-an active database unchanged does not establish that authority.
+Current intent generations, effect gates, and ownership jointly authorize
+effects. After a database restore, follow
+[Restoring a backup](#restoring-a-backup) before the workers reconnect.
 
 Library control directories hold staging, rollback, and quarantine data on the
 destination filesystem. The [file runtime](src/automation/network.ts) requires
-Plex exclusion evidence for the current recovery epoch before using nested
+Plex exclusion evidence before using nested
 control directories. Unknown watch state, notification outcomes, or ownership
 protects files. Quarantine retains bytes and therefore does not reclaim space.
 
@@ -2691,7 +2641,7 @@ immutable assessments. Files inspection follows the assessment's parser
 version and still requires the measured audio and playback checks.
 
 New acquisition attempts bind an immutable identity snapshot to the selected
-candidate, canonical media, sponsor and recovery epoch. The release review lets the current
+candidate, canonical media and sponsor. The release review lets the current
 unrestricted owner confirm an ambiguous or yearless release against exact
 canonical episodes. Its server-generated preview binds the candidate, numbering
 and current versions. Confirmation resolves identity only: conflicting strong
@@ -2766,7 +2716,7 @@ halves, because only `media-files` mounts `/data`:
    (`.media-control`, `@Recycle`, `.plexignore`, etc.), and returns the path,
    size, and modification time of each video file.
 2. The caller parses those paths and idempotently upserts `MediaItem`,
-   `MediaIntent` (`libraryKeep: true`, `automationEpoch`), `LibraryAsset`
+   `MediaIntent` (`libraryKeep: true`), `LibraryAsset`
    (`state: "published"`, `owned: true`), and `AssetCoverage`. When a title
    already has a current file, another file for it is recorded as not current.
    A wanted title whose file is found becomes available.
@@ -2903,44 +2853,7 @@ subtitle facts. Sonarr events can link to a Media episode when a stored
 capture confirms the exact series identity and episode numbering. The
 original source IDs remain visible on every event that has them.
 
-Prepare the verified private activity archive with the
-[activity adapter](scripts/migration-legacy-activity.ts). It checks source
-digests and the exact row identities of provider and language supplements,
-then emits bounded JSON request bodies on stdout. Keep that output private.
-
-```sh
-bun scripts/migration-legacy-activity.ts --directory "$activity_archive"
-```
-
-Send each JSON line to the existing `POST /api/v1/admin/migration` endpoint
-with the Media owner session and CSRF token. Verify that `imported + unchanged`
-equals the batch size. Repeating a batch leaves the original events unchanged.
-A conflict in a source event's facts rejects the batch. The import writes
-application history only and creates no downloads, notifications, or
-ownership changes.
-
-### Legacy subtitle adoption and policy
-
-Include each subtitle or preference provenance key in the existing handoff
-preparation request's `selected` array. Every episode covered by a shared video
-must have its exact subtitle association selected. Supported sidecars are SRT,
-ASS, SSA, and WebVTT; embedded records require a matching stream index, codec,
-language and known forced/HI flags from inspection of that exact video. Bitmap
-tracks can be owned but remain quality-unverified. Unknown neighboring files
-retain their deletion protection.
-An existing nonpurged SubtitleAsset at the selected path or embedded stream
-currently requires separate reconciliation and protects handoff. Recovery never
-silently reassigns its prior ownership epoch or overwrites its quality history.
-
-For each selected preference, add
-`subtitlePolicies: [{provenanceKey, expectedPolicyVersion, chinese}]` to the
-preparation request. Use `expectedPolicyVersion: -1` for a first assignment and
-`chinese: "unresolved"` or the explicit desired-language choice
-`"require_simplified"`. The latter changes the desired policy; it does not label
-generic Chinese files as Simplified Chinese or establish human provenance.
-Policies retain immutable source evidence and versioned rules. Cutoffs, text
-constraints, original-format requirements and unsupported language combinations
-remain explicitly protected.
+### Subtitle policy
 
 Policy translation follows the pinned [Bazarr v1.6.2 movie indexer](https://raw.githubusercontent.com/morpheus65535/bazarr/v1.6.2/bazarr/subtitles/indexer/movies.py),
 particularly lines 238–247 and 317–348: regular `HI=False` accepts either regular
@@ -2951,8 +2864,7 @@ Forced `HI=Excluded` is protected because its source behavior is not equivalent
 to a simple independent flag filter.
 
 Subtitle lifecycle, quality acceptance and ownership are separate fields.
-Imported files start `unverified`; historical rows default to an unassigned
-ownership epoch. Only accepted subtitles bound to the current owned video's
+Imported files start `unverified`. Only accepted subtitles bound to the current owned video's
 checksum and version satisfy a requested target. Trusted quarantine/restore and
 upgrade rollback receipts preserve quality while rebinding unchanged bytes;
 an old-video subtitle never satisfies its replacement. The media page displays
@@ -2965,7 +2877,7 @@ immutable policy, applying its audio rules. Publication, reviewed adoption and
 new requests enqueue missing targets; the bounded six-hour due sweep also
 reconciles existing assets and later policy versions, including assets with
 upgrade monitoring disabled. Each target has a separate operation identity bound
-to the video, epoch and current request/policy authority. Regular and forced
+to the video and current request/policy authority. Regular and forced
 tracks use separate `.en.srt` and `.en.forced.srt` paths; known hearing-impaired
 tracks add `.sdh`. Staged candidates from superseded authority are not reused;
 installed quality can still satisfy the same current video and target. Readiness
@@ -3016,45 +2928,6 @@ filename does not prove ownership, so reconciliation does not automatically adop
 or delete these artifacts. Keep the protection in place while investigating the
 exact journal and files; retrying alone cannot supply missing creation evidence.
 
-`/manage/migration` is one page in five numbered steps, with a list at the top
-that says where each stands: add a capture, review each capture, build and
-approve the library report, prepare files for adoption, and review and adopt.
-Only the last step records ownership. It asks the owner to confirm in a dialog
-that names how many files and Plex labels it will change, and says that the page
-cannot undo it. Revoking a capture's approval also asks, because the page has no
-way to approve that capture again. A refused review (`migration_review_stale`)
-says nothing was saved and offers to load the current review. Hashes, epochs, and
-source bindings sit behind each section's "Technical details". The fixture API
-serves a capture, a report and a plan in each state for it
-(`src/testing/fixture-api/fixtures/migration/migration.ts` and `handoff.ts`).
-
-Owners can upload and review captures at `/manage/migration`. The API saves
-immutable capture records and report evidence. Approval binds capture/report
-hashes, recovery epoch, runtime version, and expected proposal version. It only
-records review: no manager pause, filesystem operation, torrent change, ownership
-transfer, or runtime activation occurs. The combined-report flow binds an immutable
-set of capture IDs/hashes, source instances, cross-source torrent identity evidence,
-explicit eligible selections, and runtime epoch/version. Missing source roles,
-changing captures, unknown identities, or overlapping files protect the report.
-An approved combined selection still grants no ownership: physical files require
-fresh trusted mount/checksum and manager-quiescence proof in the separate handoff
-application. Proposed root mappings preserve both original manager paths and
-canonical worker roots; they remain explicitly unverified until that proof exists.
-
-For a fresh database, the owner review offers bounded catalog discovery (ten root
-identities per step). This resolves exact TMDB identities or unique TVDB/IMDb
-external-ID lookups, rejects contradictory identities, and resumes from an explicit
-cursor. It creates catalog metadata only. TV episode projection uses the existing
-durable catalog workflow; partial projection cannot make source episodes eligible.
-Regenerate the combined report after projection completes. Unmatched source episode
-numbering stays protected; no title or numbering guesses are imported.
-
-Owner endpoints under `/api/v1/admin/migration` expose capture upload/detail/review,
-`captures/:id/discover`, and `bundles` create/list/detail/review. Every mutation uses
-the authenticated owner session and CSRF protection; review commands also use the
-normal idempotency key and expected-version checks. Capture and bundle evidence is
-immutable in PostgreSQL. Single-source approval is never an activation input.
-
 For schema verification, supply the disposable PostgreSQL datasource explicitly:
 
 ```sh
@@ -3070,134 +2943,19 @@ datasource is configured; see Tracker AI-305.
 
 `observeMediaCapacityWorkflow` samples `/data/movies` and `/data/tv` directly
 on `media-files` via `statfs`, persisting `{ role, outcome, reason, observedAt, completedAt, totalBytes, availableBytes }`
-in `MediaCapacityObservation` and exporting Prometheus gauges without touching
-`MediaRuntimeState`.
+in `MediaCapacityObservation` and exporting Prometheus gauges.
 
-### Rebaseline Media-published files after restoring a backup
+## Restoring a backup
 
-Run the documented `restore_observe` procedure before reconnecting workers. An
-owner can then open **Recovery review → Reprove Media-published files**. The
-inventory is paginated; each explicit review selects at most 25 published files
-and 100 covered titles. Preparation requires the exact completed restore
-operation, both libraries' current-epoch Plex exclusion proofs, and durable
-prior approval of the canonical storage. Missing prerequisites remain visible.
+The restored database is older than the library on disk, so its file records
+must be corrected before anything acts on them.
 
-Preparation reads videos, installed sidecars and embedded subtitle identities,
-and checks relevant filesystem journals. It does not grant ownership. The owner
-reviews affected titles, subtitle quality, exact selected subtitle policies and
-physical proof before applying. Apply obtains new process-local content proof,
-compares the owner-reviewed inode and ancestor identities, and rechecks current
-owner, runtime, storage, writers and Plex evidence. Network observations refresh
-during long hashing; expired authority rolls back the complete grant. Repeated
-delivery of an acknowledged or lost-ack apply resolves to one immutable receipt.
-
-Native apply renews only exact selected physical versions. It preserves subtitle
-quality and historical provenance, and appends selected-title subtitle policies
-without renewing policies on unselected siblings. It does not rewrite old
-acquisition or notification birth epochs or revive restored request authority.
-System recovery holds remain until a separate household review confirms current
-intent. A positive declaration backed by the exact native physical receipt, or a
-fresh authorized ordinary request, may authorize a new intent. Negative-only
-household declarations do not. Personal Keep choices and pins remain independent.
-
-Published files with settled upgrade history use a versioned terminal proof.
-An expired rollback copy must have the exact completed purge journal and remain
-absent; a cancelled cleanup must bind the completed rollback receipt, restored
-video, retained backup and rejected version. These secondary artifacts remain
-at their original ownership epoch. Later backup restores follow at most 100
-exact native receipt bindings; arbitrary version changes or incomplete journals
-remain protected. Historical version-1 plans retain their original meaning.
-If a restored caption was later replaced at the same path, the terminal proof
-follows at most 20 exact installed-replacement receipts to the current caption.
-Each retained artifact is checked, or its completed cleanup journal and absence
-are proved. This does not renew ownership or deletion authority for those archives.
-
-The **Committed quarantine** selection reviews complete committed video and
-subtitle groups separately from published files. Approval keeps files quarantined
-and creates a restore-only continuation. A fresh positive request or household
-declaration must authorize every covered leaf before restoration; mixed positive
-and negative demand remains protected. The review distinguishes files restored
-from playback verified by exact Plex readback. Existing quarantine dates and old
-retention decisions remain history, never new purge permission.
-
-The **Review upgrade archives** page reviews committed upgrade pairs and their
-complete recorded successor chain. Selecting A from A→B→C proves retained B and
-current playback C too, but grants expiry only for selected A. A review contains
-at most 25 video assets and 100 covered titles. Original upgrade plans,
-cleanup records, birth epochs and seven-day rollback deadlines remain unchanged.
-Preparation proves exact archive content, original import and sidecar journals,
-current Plex playback, no active sessions, and archive absence across every
-bounded movie and TV section on the configured server.
-
-Approval renews physical ownership and creates immutable, receipt-bound cleanup
-continuations. It never deletes bytes or renews household demand. Cleanup still
-requires fresh current intent authority, cleared system recovery holds, no Keep
-or pin, the original elapsed deadline, current worker/storage/exclusion proofs,
-and the existing purge gate. Fresh unresolved legacy claims protect cleanup.
-A later B-only review can reuse unchanged published or archive native grants
-without changing versions, subtitle quality, runtime version or holds. The review
-shows new grants and reused evidence separately. Cleanup can resume the same
-continuation after an exactly identified closed Workflow, retaining its original
-execution identities and journals; uncertain foreign effects remain protected.
-Completed cleanup receipts prove terminal archive absence in later native reviews.
-
-New ordinary publications retain a complete immutable intent before effects,
-actual durable filesystem acknowledgments, and a separate committed outcome.
-The acknowledgments bind the exact file identities, ancestor directories and
-literal journal bytes. A journal-completion acknowledgment records the actual
-atomic journal replacement separately from media link, rename and unlink
-effects. Existing version-1 plans and journals keep their original bytes and
-meaning; historical inode identities are never reconstructed from checksums.
-Ordinary publication supports its existing complete coverage of up to 100 files
-and 100 leaves. Recovery reviews have the smaller 25-video-asset union limit
-and protect oversized transitions without truncating them.
-
-After a serving upgrade C→D, a new archive review can follow the exact adjacent
-publication receipt back to C's original native grant. It keeps A/B deadlines
-and historical receipts unchanged; C's deadline remains tied to D's actual
-verified publication. Replacing an old cleanup continuation requires a trusted
-terminal observation of its exact Workflow run and fresh proof that every
-selected byte remains unchanged and every old purge journal is absent. An
-allocated execution record with no effects can satisfy this proof. A prepared
-or completed purge journal with an uncertain database outcome cannot. The old
-continuation becomes terminally superseded, and only the new reviewed
-continuation may proceed.
-
-The **Review interrupted upgrades** page handles proof-backed partial
-publication after a database restore. The owner reviews the whole interrupted
-plan, its exact acknowledged effects and the inverse steps needed to recover
-the predecessor. Approval grants compensation only; it neither resumes the old
-attempt nor deletes the successor. Missing acknowledgments, substituted
-same-byte files and changed ancestors remain protected. A subsequent restore
-can review an interrupted inverse through its exact bounded acknowledgment
-ancestry and the prior coordinator's trusted terminal observation.
-
-Physical compensation preserves the old attempt, release and publication
-history. It settles only the reviewed reservation tuples, leaves the predecessor
-importing under recovery holds, and retains successor bytes. A separate effect
-fence blocks conflicting acquisition, subtitle, rollback, removal and native
-effects until fresh whole-group household intent and a separate scoped Plex
-publication verify the exact predecessor bindings. Mixed demand keeps the whole
-physical group held. Lost acknowledgments resolve through immutable completion
-and verified-publication receipts. Later caption installations and replacements
-require their own exact app provenance, completed journals and fresh physical
-proof; they do not modify the original compensation receipt. The same proof
-participates in later video upgrades, native rebaselines and archive review.
-Compensation does not renew an old subtitle policy: replacement still requires
-a current requested target and reconciled policy authority.
-
-For per-episode TV files, the owner can retry physical restoration or Plex
-publication through the same interrupted-upgrade review. The retry observes the
-exact previous executor's terminal run before atomically selecting a new
-coordinator. It retains the original admission, inverse namespace, file journal,
-completed restoration and deadlines. A running or unknown executor protects the
-group. The effect Workflow receives only `schemaVersion`, `continuationId`,
-`operationId` and `recoveryEpoch`; private completion and binding evidence stay
-in PostgreSQL and the Activity process.
-
-Uncertain filesystem journals, unproved storage replacements
-and unresolved subtitle neighbors remain protected and require their separate
-restore, rollback or ownership reconciliation paths. Recovery does not override missing Plex watch
-evidence or authorize legacy torrent source deletion. Further bounded batches
-can extend the current epoch; a later database restore must reprove the files
-again against its new epoch and the prior native or legacy storage receipt.
+1. Turn off `media-acquisition-enabled`, `media-quarantine-enabled`,
+   `media-purge-enabled` and `media-source-cleanup-enabled`.
+2. Stop the `media-network` and `media-files` workers, and keep Argo CD from
+   starting them again.
+3. Restore the database.
+4. Start `media-files` only. The scan reads the disks through it.
+5. Run a [library scan](#filesystem-library-scanner) and check that `errors` is
+   empty. It adopts the files on disk and marks missing ones as removed.
+6. Start `media-network`, then turn the flags on again.

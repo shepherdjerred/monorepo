@@ -9,7 +9,6 @@ import {
 
 type Input = {
   mediaIds: readonly string[];
-  epoch: number;
   access: PlexAccess;
   expected?: LibrarySeriesManagement;
   receiptId?: string;

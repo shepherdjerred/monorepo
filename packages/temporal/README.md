@@ -1330,7 +1330,7 @@ The initially paused `media-capacity` schedule runs each minute with SKIP overla
 Its new Workflow first observes canonical mounts on `media-network`, then samples
 them on `media-files`; the API never mounts libraries. Each Activity checks the
 typed `capacityObservationEnabled` flag once before allocating its durable
-ordering token or performing IO. Collection works in observe mode and creates
+ordering token or performing IO. Collection creates
 no ownership, writer, storage or deletion authority. Existing file operations
 retain their independent capacity checks. Role-bound cycle and sample-attempt
 counters reject late results, including retries of the same token. Missing,

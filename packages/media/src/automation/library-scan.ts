@@ -100,7 +100,6 @@ export async function collectLibraryDiskFiles(
 async function adoptOneCollectedFile(input: {
   db: LibraryScanDatabase;
   file: CollectedLibraryDiskFile;
-  epoch: number;
   recorded: ResolvedCatalogTarget | null;
   resolveCatalog: CatalogResolver | undefined;
   summary: LibraryScanSummary;
@@ -136,7 +135,6 @@ async function adoptOneCollectedFile(input: {
         parsed,
         target,
         facts,
-        epoch: input.epoch,
       });
       if (outcome.adopted) summary.adoptedMovies++;
       if (outcome.updated) summary.updatedAssets++;
@@ -146,7 +144,6 @@ async function adoptOneCollectedFile(input: {
       parsed,
       target,
       facts,
-      epoch: input.epoch,
     });
     summary.adoptedEpisodes += outcome.adoptedCount;
     if (outcome.updated) summary.updatedAssets++;
@@ -164,10 +161,6 @@ export async function adoptCollectedLibraryFiles(
   files: readonly CollectedLibraryDiskFile[],
   options: { resolveCatalog?: CatalogResolver } = {},
 ): Promise<LibraryScanSummary> {
-  const runtime = await db.mediaRuntimeState.findUnique({
-    where: { id: "singleton" },
-  });
-  const epoch = runtime?.recoveryEpoch ?? 0;
   const summary: LibraryScanSummary = {
     scannedFiles: files.length,
     adoptedMovies: 0,
@@ -182,7 +175,6 @@ export async function adoptCollectedLibraryFiles(
     await adoptOneCollectedFile({
       db,
       file,
-      epoch,
       recorded: recordedTarget(file),
       resolveCatalog: options.resolveCatalog,
       summary,

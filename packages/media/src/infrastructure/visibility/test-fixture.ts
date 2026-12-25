@@ -5,9 +5,6 @@ import { grantTestRequesterAccess } from "#testing/authority.ts";
 import { createTestDefaultTarget } from "#testing/editions.ts";
 
 export async function visibilityFixture(db: Database) {
-  const runtime = await db.mediaRuntimeState.findUniqueOrThrow({
-    where: { id: "singleton" },
-  });
   const owner = await db.mediaUser.create({
     data: {
       plexAccountId: crypto.randomUUID(),
@@ -94,7 +91,6 @@ export async function visibilityFixture(db: Database) {
       infoHash: crypto.randomUUID().replaceAll("-", "").padEnd(40, "a"),
       providerId: "knaben",
       owned: true,
-      ownershipEpoch: runtime.recoveryEpoch,
       seedingPolicy: { kind: "public" },
       state: "downloading",
       observation,
@@ -110,7 +106,6 @@ export async function visibilityFixture(db: Database) {
       generations: { [media.id]: intent.generation },
       state: "downloading",
       torrentId: torrent.id,
-      recoveryEpoch: runtime.recoveryEpoch,
     },
   });
   const app = new PrismaMediaApplication(db, {
@@ -142,7 +137,6 @@ export async function visibilityFixture(db: Database) {
         sizeBytes: 1000,
         owned: true,
         editionRootId: intent.editionRootId,
-        ownershipEpoch: runtime.recoveryEpoch,
         state: "published",
         plexPublishedAt: new Date(),
         version: 3,
@@ -171,6 +165,5 @@ export async function visibilityFixture(db: Database) {
     observation,
     app,
     publish,
-    runtime,
   };
 }

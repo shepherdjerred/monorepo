@@ -2,6 +2,7 @@ import type { Prisma } from "#generated/prisma/client.ts";
 import type { Database } from "#infrastructure/database.ts";
 import type { MediaNetworkActivities } from "#shared/automation.ts";
 import { isRetryableTransaction } from "#infrastructure/locks.ts";
+import { legacyRecoveryEpoch } from "#shared/legacy-markers.ts";
 import { queueIntervention } from "./notifications/interventions.ts";
 
 export type WorkflowStart = {
@@ -29,13 +30,10 @@ export async function queueOperation(
   if (existing !== null) return existing.id;
   const id = crypto.randomUUID();
   const kind = input.kind;
-  const runtime = await db.mediaRuntimeState.findUniqueOrThrow({
-    where: { id: "singleton" },
-  });
   const payload = {
     operationId: id,
     kind,
-    recoveryEpoch: runtime.recoveryEpoch,
+    ...legacyRecoveryEpoch,
     ...input.payload,
   };
   await db.operation.create({

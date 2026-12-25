@@ -160,20 +160,6 @@ test("real verified publication remains playable during a newly submitted upgrad
       where: { id: media.id },
       data: { availability: "downloading" },
     });
-    await db.mediaRuntimeState.update({
-      where: { id: "singleton" },
-      data: {
-        recoveryEpoch: { increment: 1 },
-        mode: "paused",
-      },
-    });
-    const restored = await f.service.getMedia(f.actor, media.id);
-    expect(restored.visibility.playback.playable).toBe(false);
-    expect(
-      restored.visibility.torrents.every(
-        (row) => row.freshness === "old_epoch",
-      ),
-    ).toBe(true);
   } finally {
     await rm(f.files.directory, { recursive: true, force: true });
   }

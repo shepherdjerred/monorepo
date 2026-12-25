@@ -135,7 +135,6 @@ export function createNotificationActivities(
             data: {
               deliveryId: delivery.id,
               attemptNumber: delivery.attempts + 1,
-              recoveryEpoch: delivery.recoveryEpoch,
               recipientFingerprint,
               state: "sending",
               startedAt: new Date(),
@@ -159,7 +158,7 @@ export function createNotificationActivities(
           throw error;
         });
       if (claim === null)
-        return result("failed", "notification_runtime_or_event_protected");
+        return result("failed", "notification_event_protected");
       if ("protectedReason" in claim)
         return result("failed", claim.protectedReason);
       try {

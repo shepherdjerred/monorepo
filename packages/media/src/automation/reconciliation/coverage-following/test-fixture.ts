@@ -14,7 +14,6 @@ import { reserveCandidate } from "#automation/acquisition-reservation.ts";
 import { assertAttemptIdentity } from "#infrastructure/acquisition-identity/authority.ts";
 import { lockAcquisitionMedia } from "#infrastructure/acquisition-identity/locks.ts";
 import { lockEffectiveRequests } from "#infrastructure/request-claims.ts";
-import { lockRuntimeAuthority } from "#infrastructure/runtime/authority.ts";
 
 export async function followingCoverageFixture(
   harness: ReturnType<typeof automationTestHarness>,
@@ -153,7 +152,6 @@ export async function followingCoverageFixture(
     return reserveCandidate(context, input, {
       releaseId: z.uuid().parse(candidates[0]),
       profile,
-      epoch: 0,
     });
   };
   const recheck = async (attemptId: string) => {
@@ -163,8 +161,6 @@ export async function followingCoverageFixture(
     return db.$transaction(async (tx) => {
       await lockAcquisitionMedia(tx, attempt.mediaIds);
       await lockEffectiveRequests(tx, attempt.mediaIds);
-      if (!(await lockRuntimeAuthority(tx, attempt.recoveryEpoch)))
-        throw new Error("Native fixture lost runtime authority");
       return assertAttemptIdentity(tx, attempt, {
         serverMachineId: "fixture-server",
       });

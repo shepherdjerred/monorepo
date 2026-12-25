@@ -1,5 +1,4 @@
 import type { MediaAutomationContext } from "#automation/context.ts";
-import { runtimeAuthority } from "#infrastructure/runtime/authority.ts";
 import { FileGuardError } from "#automation/files/types.ts";
 import { serializable } from "#automation/store.ts";
 import type { SubtitleMaintenanceActivitiesV1 } from "#shared/subtitle-maintenance/activities.ts";
@@ -14,12 +13,9 @@ export function subtitleMaintenanceActivitiesV1(
     async listSubtitleMaintenanceV1({ cursor }) {
       if (!(await enabled()) || !(await context.gates.acquisition()))
         return { assetIds: [], nextCursor: null };
-      const runtime = await runtimeAuthority(context.db);
-      if (!runtime.active) return { assetIds: [], nextCursor: null };
       const assets = await context.db.libraryAsset.findMany({
         where: {
           owned: true,
-          ownershipEpoch: runtime.epoch,
           state: "published",
           coverage: { some: { current: true } },
           ...(cursor === null ? {} : { id: { gt: cursor } }),
@@ -36,15 +32,12 @@ export function subtitleMaintenanceActivitiesV1(
     },
     async prepareSubtitleMaintenanceV1({ assetId, mode }) {
       if (!(await enabled()) || !(await context.gates.acquisition())) return [];
-      const runtime = await runtimeAuthority(context.db);
-      if (!runtime.active) return [];
       try {
         const resolved = await maintenanceScopeV1(context, assetId);
         return await serializable(context.db, async (tx) => {
           await tx.$queryRaw`SELECT id FROM "LibraryAsset" WHERE id=${assetId} FOR UPDATE`;
           const work = await maintenanceWorkV1(tx, {
             assetId,
-            epoch: runtime.epoch,
             resolved,
           });
           if (work.protectedReasons.length > 0) return [];
@@ -55,7 +48,6 @@ export function subtitleMaintenanceActivitiesV1(
               target,
               resolved,
               mode,
-              epoch: runtime.epoch,
               now: context.now?.() ?? new Date(),
             });
             if (job !== null) jobs.push(job);

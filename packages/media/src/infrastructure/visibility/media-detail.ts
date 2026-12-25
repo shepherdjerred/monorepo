@@ -69,7 +69,6 @@ const DETAIL_ASSET_SELECT = {
       checksum: true,
       version: true,
       owned: true,
-      ownershipEpoch: true,
       properties: true,
       state: true,
       createdAt: true,
@@ -184,9 +183,6 @@ export function readMediaDetail(
       take: 100,
       select: { id: true, kind: true, createdAt: true },
     });
-    const runtime = await tx.mediaRuntimeState.findUniqueOrThrow({
-      where: { id: "singleton" },
-    });
     const policies = await currentSubtitlePolicies(tx, [mediaId]);
     const publicationPending = await hasPendingSeriesPackPublicationV1(tx, {
       mediaIds: [mediaId],
@@ -202,7 +198,6 @@ export function readMediaDetail(
       media: item,
       userId: actor.id,
       owner: reader.owner,
-      epoch: runtime.recoveryEpoch,
       serverMachineId: input.serverMachineId,
       movieSectionId: input.movieSectionId,
       plexAccess,
@@ -211,7 +206,7 @@ export function readMediaDetail(
     const progress = await detailImportProgress(
       tx,
       item,
-      { owner: reader.owner, epoch: runtime.recoveryEpoch },
+      { owner: reader.owner },
       scopedExternalVisibility(visibility, externalPermitted),
     );
     const household = await defaultHouseholdCaptionRequirements(tx, item);
@@ -260,7 +255,6 @@ export function readMediaDetail(
             policyStatus({
               policy: policies[0],
               asset: coverage.asset,
-              epoch: runtime.recoveryEpoch,
               household,
             }),
             publicationPending,
@@ -270,7 +264,6 @@ export function readMediaDetail(
             accepted: subtitleAccepted({
               subtitle,
               asset: coverage.asset,
-              epoch: runtime.recoveryEpoch,
             }),
           })),
         },
@@ -289,7 +282,7 @@ async function detailImportProgress(
   item: Pick<MediaItem, "id" | "kind"> & {
     requests: Pick<MediaRequest, "direct" | "interestState">[];
   },
-  { owner, epoch }: { owner: boolean; epoch: number },
+  { owner }: { owner: boolean },
   visibility: MediaVisibility,
 ): Promise<Pick<MediaDetail, "visibility" | "importProgress">> {
   // The detail query selects effective requests for the default edition,
@@ -303,7 +296,7 @@ async function detailImportProgress(
   )
     return { visibility };
   const scope = { mediaId: item.id, edition: "default" };
-  const movieImports = await readMovieImportProgress(tx, [scope], epoch);
+  const movieImports = await readMovieImportProgress(tx, [scope]);
   const importProgress = movieImports.get(importProgressKey(scope));
   if (importProgress === undefined) return { visibility };
   return {

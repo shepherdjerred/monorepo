@@ -7,8 +7,6 @@ import { LIBRARY_SERIES_EPISODE_MONITORED } from "#infrastructure/quality-profil
 import { protectLibraryManagement } from "#infrastructure/acquisition-identity/library-policy.ts";
 import { lockDefaultScopes } from "#infrastructure/editions/locks.ts";
 import { defaultScope } from "#shared/editions/scope.ts";
-import { lockRuntimeAuthority } from "#infrastructure/runtime/authority.ts";
-import { requireActiveRuntime } from "#automation/runtime.ts";
 import { serializable, queueOperation } from "#automation/store.ts";
 import { assertNoPendingSeriesPackPublicationV1 } from "#infrastructure/acquisition-identity/series-pack/publication/fence.ts";
 import { MediaError } from "#application/errors.ts";
@@ -19,6 +17,7 @@ import {
   libraryEpisodeMonitored,
   type LibraryMonitoringMask,
 } from "#shared/acquisition/monitoring-mask.ts";
+import { legacyRecoveryEpoch } from "#shared/legacy-markers.ts";
 
 export const LIBRARY_SERIES_CURSOR = "library-series:";
 type Input = Parameters<MediaNetworkActivities["expandCatalogRequests"]>[0];
@@ -48,8 +47,6 @@ async function expandLibrarySeries(
   const invocation = {
     access,
   };
-  const runtime = await requireActiveRuntime(context.db);
-  if (!runtime.active) return { processed: 0, nextCursor: null };
   const token = input.cursor?.slice(LIBRARY_SERIES_CURSOR.length);
   const cursor = token === "start" ? null : z.uuid().parse(token);
   const episodes = await context.db.mediaItem.findMany({
@@ -74,14 +71,12 @@ async function expandLibrarySeries(
         ),
         { createMissing: true },
       );
-      if (!(await lockRuntimeAuthority(tx, runtime.epoch)))
-        protectLibraryManagement();
       await assertNoPendingSeriesPackPublicationV1(tx, {
         mediaIds: [input.mediaId, ...episodes.map((episode) => episode.id)],
       });
       const managed = await readLibrarySeriesPolicy(
         tx,
-        { seriesId: input.mediaId, epoch: runtime.epoch },
+        { seriesId: input.mediaId },
         invocation,
       );
       if (managed === null) protectLibraryManagement();
@@ -97,12 +92,7 @@ async function expandLibrarySeries(
         if (selected === undefined)
           throw new Error("Catalog expansion lost its locked episode");
         const target = selected.target;
-        const projection = projectableEpisode(
-          episode,
-          target,
-          policy,
-          runtime.epoch,
-        );
+        const projection = projectableEpisode(episode, target, policy);
         if (projection === null) continue;
         await tx.mediaIntent.update({
           where: { mediaId_edition: defaultScope(episode.id) },
@@ -117,7 +107,7 @@ async function expandLibrarySeries(
               receiptId: policy.receiptId,
               seriesId: policy.seriesId,
               rootGeneration: policy.rootGenerationAtCapture,
-              recoveryEpoch: runtime.epoch,
+              ...legacyRecoveryEpoch,
               profileId: policy.profileId,
               generation: projection.generation,
             },
@@ -161,7 +151,6 @@ function projectableEpisode(
     includeSpecials: boolean;
     monitoringMask?: LibraryMonitoringMask;
   },
-  epoch: number,
 ) {
   if (
     episode.kind !== "episode" ||
@@ -187,30 +176,21 @@ function projectableEpisode(
         monitoring: true,
         profileId: policy.profileId,
         generation: 1,
-        automationEpoch: epoch,
       },
     };
-  return existingTarget(target, policy.profileId, epoch)
+  return existingTarget(target, policy.profileId)
     ? { generation: target.generation, data: { libraryMonitoring: true } }
     : null;
 }
 
 function freshTarget(target: EditionTarget) {
   return (
-    target.generation === 0 &&
-    target.automationEpoch === -1 &&
-    !target.desiredPresence &&
-    !target.monitoring
+    target.generation === 0 && !target.desiredPresence && !target.monitoring
   );
 }
-function existingTarget(
-  target: EditionTarget,
-  profileId: string,
-  epoch: number,
-) {
+function existingTarget(target: EditionTarget, profileId: string) {
   return (
     target.generation > 0 &&
-    target.automationEpoch === epoch &&
     target.desiredPresence &&
     target.monitoring &&
     target.profileId === profileId

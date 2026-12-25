@@ -1,13 +1,14 @@
 import type { Prisma } from "#generated/prisma/client.ts";
 import type { PublicationContext } from "#automation/publication-proof/invocation.ts";
-import { assertPublicationActive } from "#automation/publication-proof/invocation.ts";
+import {
+  publicationActiveGuard,
+  assertPublicationActive,
+} from "#automation/publication-proof/invocation.ts";
 import { FileGuardError } from "#automation/files/types.ts";
-import { assertRuntime } from "#automation/files/guards.ts";
-import { recordsAuthorized } from "#infrastructure/runtime/authority.ts";
+import { recordsOwned } from "#infrastructure/runtime/record-ownership.ts";
 import { lockAcquisitionMedia } from "#infrastructure/acquisition-identity/locks.ts";
 import { lockPublicationRows } from "#infrastructure/publication-proof/locks.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
-import { publicationAuthorityGuard } from "#automation/publication-proof/authority.ts";
 import type { SeriesPackPublicationIntentRefV3 } from "#shared/acquisition/series-pack-publication-v1.ts";
 
 /** Reverting an actual uncommitted prefix needs present ownership, not renewed acquisition consent. */
@@ -19,7 +20,6 @@ export async function authorizeSeriesPackInverseV1(
   const intent = parent.intent;
   assertPublicationActive(context);
   await lockAcquisitionMedia(tx, intent.mediaIds);
-  await assertRuntime(tx, intent.birthEpoch);
   await lockPublicationRows(tx, {
     attemptId: intent.attemptId,
     mediaIds: intent.mediaIds,
@@ -33,14 +33,12 @@ export async function authorizeSeriesPackInverseV1(
     attempt.coordinatorOperationId !==
       intent.seriesPackPublication.coordinatorOperationId ||
     attempt.operationId !== intent.operationId ||
-    attempt.recoveryEpoch !== intent.birthEpoch ||
     identityHash(attempt.filePlan) !== intent.filePlanHash ||
     ["imported", "completed"].includes(attempt.state)
   )
     throw new FileGuardError("publication_compensation_obsolete");
   if (
-    !(await recordsAuthorized(tx, {
-      epoch: intent.birthEpoch,
+    !(await recordsOwned(tx, {
       mediaIds: intent.mediaIds,
       assetIds: intent.entries.flatMap((item) =>
         item.entry.previousAssetId === null ? [] : [item.entry.previousAssetId],
@@ -52,10 +50,7 @@ export async function authorizeSeriesPackInverseV1(
     if (await tx.libraryAsset.count({ where: { id: item.entry.assetId } }))
       throw new FileGuardError("publication_compensation_committed");
   }
-  const assertActive = await publicationAuthorityGuard(tx, context, {
-    libraryKind: "tv",
-    recoveryEpoch: intent.birthEpoch,
-  });
+  const assertActive = publicationActiveGuard(context);
   assertActive();
   return assertActive;
 }

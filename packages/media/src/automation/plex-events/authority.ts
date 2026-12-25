@@ -21,7 +21,6 @@ import {
   readWatchBinding,
   type WatchBindingScope,
 } from "./binding.ts";
-import { lockRuntimeAuthority } from "#infrastructure/runtime/authority.ts";
 
 export const PlexIdentitySchema = z.object({
   plexRatingKey: z.string().regex(/^\d+$/u).optional(),
@@ -43,16 +42,12 @@ function hintTargetMatches(
   target: {
     sectionId: string | undefined;
     kind: MediaKind;
-    targetEpoch: number;
-    runtimeEpoch: number;
   },
 ) {
   if (scope.expectedHint === undefined) return true;
   return (
     target.sectionId ===
-      (target.kind === "movie"
-        ? scope.sections.movie
-        : scope.sections.series) && target.targetEpoch === target.runtimeEpoch
+    (target.kind === "movie" ? scope.sections.movie : scope.sections.series)
   );
 }
 
@@ -135,21 +130,6 @@ export async function lockWatchAuthority(
   );
   if (target?.editionRootId == null) return null;
   await watchAwait(execution, lockEffectiveRequests(tx, mediaIds));
-  await watchAwait(
-    execution,
-    tx.$queryRaw`SELECT id FROM "MediaRuntimeState" WHERE id='singleton' FOR SHARE`,
-  );
-  const runtime = await watchAwait(
-    execution,
-    tx.mediaRuntimeState.findUniqueOrThrow({ where: { id: "singleton" } }),
-  );
-  if (
-    !(await watchAwait(
-      execution,
-      lockRuntimeAuthority(tx, runtime.recoveryEpoch),
-    ))
-  )
-    return null;
   const media = await watchAwait(
     execution,
     tx.mediaItem.findUniqueOrThrow({
@@ -240,13 +220,11 @@ export async function lockWatchAuthority(
     hintTargetMatches(scope, {
       sectionId: identity.plexSectionId,
       kind: media.kind,
-      targetEpoch: target.automationEpoch,
-      runtimeEpoch: runtime.recoveryEpoch,
     }) &&
     (await validHint(
       tx,
       scope,
-      { identity, epoch: runtime.recoveryEpoch, generation: target.generation },
+      { identity, generation: target.generation },
       execution,
     ));
   const signature = JSON.stringify({
@@ -254,9 +232,7 @@ export async function lockWatchAuthority(
     kind: media.kind,
     serverMachineId: scope.serverMachineId,
     sections: scope.sections,
-    epoch: runtime.recoveryEpoch,
     generation: target.generation,
-    automationEpoch: target.automationEpoch,
     claims: claims.map((claim) => ({
       id: claim.id,
       userId: claim.userId,
@@ -289,7 +265,6 @@ export async function lockWatchAuthority(
   return {
     media,
     target,
-    runtime,
     identity,
     participants,
     signature,
@@ -307,7 +282,6 @@ async function validHint(
   scope: WatchScope,
   current: {
     identity: z.infer<typeof PlexIdentitySchema>;
-    epoch: number;
     generation: number;
   },
   execution: WatchExecution,
@@ -325,7 +299,6 @@ async function validHint(
     stored.success &&
     JSON.stringify(stored.data) ===
       JSON.stringify(ObservePlexHintInputSchema.parse(hint)) &&
-    hint.recoveryEpoch === current.epoch &&
     hint.generation === current.generation &&
     hint.mediaId === scope.mediaId &&
     hint.serverMachineId === scope.serverMachineId &&

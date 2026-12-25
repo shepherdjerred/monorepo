@@ -13,16 +13,6 @@ export type RecipientUser = Prisma.MediaUserGetPayload<{
   include: { notificationPreference: true };
 }>;
 
-export async function currentRecoveryEpoch(
-  tx: Prisma.TransactionClient,
-): Promise<number> {
-  const runtime = await tx.mediaRuntimeState.findUnique({
-    where: { id: "singleton" },
-    select: { recoveryEpoch: true },
-  });
-  return runtime?.recoveryEpoch ?? 0;
-}
-
 export function clipText(value: string, maxLength = 180): string {
   const normalized = value.trim().replaceAll(/\s+/gu, " ");
   return normalized.length <= maxLength
@@ -51,7 +41,6 @@ export async function dispatchToRecipients(
   input: {
     eventId: string;
     kind: string;
-    epoch: number;
     recipients: readonly RecipientUser[];
     rendered: InAppRender;
     now?: Date;
@@ -66,7 +55,6 @@ export async function dispatchToRecipients(
       await upsertInAppDelivery(tx, {
         eventId: input.eventId,
         userId: user.id,
-        epoch: input.epoch,
         rendered: input.rendered,
         now,
       });
@@ -75,7 +63,6 @@ export async function dispatchToRecipients(
       eventId: input.eventId,
       kind: input.kind,
       userId: user.id,
-      epoch: input.epoch,
       now,
       preference: {
         ...pref,

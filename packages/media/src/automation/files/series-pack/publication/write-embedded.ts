@@ -8,13 +8,13 @@ import { FileGuardError } from "#automation/files/types.ts";
 import type { PublicationContext } from "#automation/publication-proof/invocation.ts";
 import { planEmbeddedStreamFacts } from "#automation/files/subtitle-lifecycle/embedded-facts.ts";
 import { publicationSubtitleSnapshot } from "#infrastructure/publication-proof/snapshots.ts";
+import { legacyRecoveryEpoch } from "#shared/legacy-markers.ts";
 
 /** New IDs use CREATE, never an empty upsert which could acknowledge a foreign pre-existing row. */
 export async function writeSeriesPackEmbeddedV1(
   tx: Transaction,
   context: PublicationContext,
   entry: FilePlanEntry,
-  epoch: number,
 ) {
   const facts = planEmbeddedStreamFacts(entry);
   const acknowledgements = [];
@@ -39,7 +39,6 @@ export async function writeSeriesPackEmbeddedV1(
         ...embeddedSubtitleFields({
           entry,
           subtitle,
-          epoch: epoch,
           bytes: prepared.bytes,
           observed,
         }),
@@ -49,7 +48,7 @@ export async function writeSeriesPackEmbeddedV1(
           assetChecksum: entry.checksum,
           exactMediaMatch: true,
           videoVersionMatch: true,
-          recoveryEpoch: epoch,
+          ...legacyRecoveryEpoch,
           generations: entry.generations,
         },
       },

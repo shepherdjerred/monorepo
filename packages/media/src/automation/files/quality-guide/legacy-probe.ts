@@ -4,11 +4,7 @@ import { safePath } from "#filesystem/operations-io.ts";
 import { ContentProof } from "#filesystem/content-proof.ts";
 import { inspectMedia, MediaToolError } from "#filesystem/media-tools.ts";
 import { lockAcquisitionMedia } from "#infrastructure/acquisition-identity/locks.ts";
-import {
-  lockRuntimeAuthority,
-  runtimeAuthority,
-  recordsAuthorized,
-} from "#infrastructure/runtime/authority.ts";
+import { recordsOwned } from "#infrastructure/runtime/record-ownership.ts";
 import {
   LEGACY_PROBE_KIND,
   LegacyProbeSchema,
@@ -29,13 +25,12 @@ export async function measureLegacyPlaybackV1(
   context: FileContext,
   { afterAssetId }: { afterAssetId: string | null },
 ): ReturnType<MediaFileActivities["measureLegacyPlaybackV1"]> {
-  const runtime = await runtimeAuthority(context.db);
-  if (!runtime.active || !(await context.enabled.acquisition()))
+  if (!(await context.enabled.acquisition()))
     return { status: "protected", nextAssetId: null };
   const rows = await context.db.$queryRaw`
     SELECT a."id" FROM "LibraryAsset" a
     WHERE a."id" > ${afterAssetId ?? ""} AND a."owned"
-      AND a."ownershipEpoch" = ${runtime.epoch} AND a."edition" = 'default'
+      AND a."edition" = 'default'
       AND a."state" = 'published' AND a."plexPublishedAt" IS NOT NULL
       AND a."checksum" IS NOT NULL AND a."properties" ? 'quality'
       AND NOT (a."properties" ? 'videoCompatibility')
@@ -45,12 +40,12 @@ export async function measureLegacyPlaybackV1(
         WHERE c."assetId" = a."id" AND c."current"
           AND p."rules" #>> '{managedGuide,preset}' = 'living-room-v1')
       AND NOT EXISTS (SELECT 1 FROM "ApplicationEvent" e
-        WHERE e."dedupeKey" = concat_ws(':', ${LEGACY_PROBE_KIND}::text, a."id", a."version", a."ownershipEpoch", a."checksum"))
+        WHERE e."dedupeKey" = concat_ws(':', ${LEGACY_PROBE_KIND}::text, a."id", a."version", 0, a."checksum"))
     ORDER BY a."id" LIMIT 1`;
   const id = z.array(z.object({ id: z.string() })).parse(rows)[0]?.id;
   if (id === undefined) return { status: "empty", nextAssetId: null };
   try {
-    const measured = await measure(context, id, runtime.epoch);
+    const measured = await measure(context, id);
     return { status: measured ? "measured" : "protected", nextAssetId: id };
   } catch (error) {
     const unreadable =
@@ -65,14 +60,13 @@ export async function measureLegacyPlaybackV1(
   }
 }
 
-function readCurrent(tx: Transaction, id: string, epoch: number) {
+function readCurrent(tx: Transaction, id: string) {
   return tx.libraryAsset.findFirst({
     where: {
       id,
       state: "published",
       edition: "default",
       owned: true,
-      ownershipEpoch: epoch,
       plexPublishedAt: { not: null },
     },
     include: {
@@ -86,8 +80,8 @@ function readCurrent(tx: Transaction, id: string, epoch: number) {
   });
 }
 
-async function measure(context: FileContext, id: string, epoch: number) {
-  const asset = await readCurrent(context.db, id, epoch);
+async function measure(context: FileContext, id: string) {
+  const asset = await readCurrent(context.db, id);
   if (
     asset?.checksum == null ||
     asset.coverage.length === 0 ||
@@ -95,11 +89,10 @@ async function measure(context: FileContext, id: string, epoch: number) {
   )
     return false;
   const mediaIds = asset.coverage.map((item) => item.mediaId);
-  const scope = { epoch, mediaIds, assetIds: [id] };
-  if (!(await recordsAuthorized(context.db, scope))) return false;
+  const scope = { mediaIds, assetIds: [id] };
+  if (!(await recordsOwned(context.db, scope))) return false;
   const { libraryKind, libraryPath } = libraryLocation(context, asset.path);
   const roots = context.roots[libraryKind];
-  await context.verifyStorageAuthority(roots);
   const path = await safePath(roots.library, libraryPath, false);
   const proof = new ContentProof();
   await proof.capture(path, () =>
@@ -119,7 +112,7 @@ async function measure(context: FileContext, id: string, epoch: number) {
     schemaVersion: 1,
     assetId: id,
     version: asset.version,
-    epoch,
+    epoch: 0,
     checksum: asset.checksum,
     measured: {
       ...probeAttributes(probe, quality),
@@ -127,16 +120,11 @@ async function measure(context: FileContext, id: string, epoch: number) {
     },
   });
   await context.checkpoint("legacy-playback-verified");
-  await context.verifyStorageAuthority(roots);
   if (!(await context.enabled.acquisition())) return false;
   return context.db.$transaction(async (tx) => {
     await lockAcquisitionMedia(tx, mediaIds);
-    if (
-      !(await lockRuntimeAuthority(tx, epoch)) ||
-      !(await recordsAuthorized(tx, scope))
-    )
-      return false;
-    const current = await readCurrent(tx, id, epoch);
+    if (!(await recordsOwned(tx, scope))) return false;
+    const current = await readCurrent(tx, id);
     if (
       current?.version !== asset.version ||
       current.checksum !== asset.checksum ||

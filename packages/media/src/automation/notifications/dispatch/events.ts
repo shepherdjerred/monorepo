@@ -1,14 +1,10 @@
 import type { Prisma } from "#generated/prisma/client.ts";
-import {
-  clipText,
-  currentRecoveryEpoch,
-  dispatchToRecipients,
-  formatIssueTarget,
-} from "./direct.ts";
+import { clipText, dispatchToRecipients, formatIssueTarget } from "./direct.ts";
 import {
   effectivePreference,
   isKindEnabledForPreference,
 } from "./preferences.ts";
+import { legacyRecoveryEpoch } from "#shared/legacy-markers.ts";
 
 const ISSUE_CATEGORY_LABELS: Record<string, string> = {
   quality: "video quality issue",
@@ -51,7 +47,6 @@ export async function dispatchIssueReportedNotification(
   await dispatchToRecipients(tx, {
     eventId: input.eventId,
     kind: "issue_reported",
-    epoch: await currentRecoveryEpoch(tx),
     recipients: owners,
     rendered: {
       title: `Issue reported for ${target}`,
@@ -93,7 +88,6 @@ export async function dispatchIssueUpdatedNotification(
   await dispatchToRecipients(tx, {
     eventId: input.eventId,
     kind: input.kind,
-    epoch: await currentRecoveryEpoch(tx),
     recipients: [reporter],
     rendered: {
       title:
@@ -117,7 +111,6 @@ export async function dispatchNewRequestNotification(
     mediaId: string;
     mediaTitle: string;
     mediaKind: string;
-    epoch: number;
   },
 ): Promise<void> {
   if (input.actorRole === "owner") return;
@@ -149,14 +142,13 @@ export async function dispatchNewRequestNotification(
         requesterName,
         mediaTitle: input.mediaTitle,
         mediaKind: input.mediaKind,
-        recoveryEpoch: input.epoch,
+        ...legacyRecoveryEpoch,
       },
     },
   });
   await dispatchToRecipients(tx, {
     eventId: event.id,
     kind: "new_request",
-    epoch: input.epoch,
     recipients: optedInOwners,
     rendered: {
       title: `${requesterName} requested ${input.mediaTitle}`,

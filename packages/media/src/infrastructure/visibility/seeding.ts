@@ -5,10 +5,14 @@ import {
   CleanupEvaluationSchema,
   type CleanupEvaluation,
 } from "#shared/visibility/seeding.ts";
+import {
+  legacyOwnershipEpoch,
+  legacyRecoveryEpoch,
+} from "#shared/legacy-markers.ts";
 
 export type CleanupSnapshot = Pick<
   Torrent,
-  "id" | "ownershipEpoch" | "seedingPolicy" | "observation" | "observedAt"
+  "id" | "seedingPolicy" | "observation" | "observedAt"
 >;
 
 export function cleanupDigest(value: unknown): string {
@@ -19,16 +23,14 @@ export function cleanupDigest(value: unknown): string {
 export async function recordCleanupEvaluation(
   db: Pick<Prisma.TransactionClient, "torrent" | "$queryRaw">,
   snapshot: CleanupSnapshot,
-  input: Pick<
-    CleanupEvaluation,
-    "phase" | "status" | "reason" | "recoveryEpoch"
-  > & { evaluatedAt: Date },
+  input: Pick<CleanupEvaluation, "phase" | "status" | "reason"> & {
+    evaluatedAt: Date;
+  },
 ): Promise<boolean> {
   const current = await db.torrent.findUniqueOrThrow({
     where: { id: snapshot.id },
   });
   if (
-    current.ownershipEpoch !== snapshot.ownershipEpoch ||
     current.observedAt?.getTime() !== snapshot.observedAt?.getTime() ||
     cleanupDigest(current.seedingPolicy) !==
       cleanupDigest(snapshot.seedingPolicy) ||
@@ -54,7 +56,8 @@ export async function recordCleanupEvaluation(
     schemaVersion: 1,
     evaluatedAt: input.evaluatedAt.toISOString(),
     observedAt: snapshot.observedAt?.toISOString() ?? null,
-    ownershipEpoch: snapshot.ownershipEpoch,
+    ...legacyRecoveryEpoch,
+    ...legacyOwnershipEpoch,
     policyDigest: cleanupDigest(snapshot.seedingPolicy),
     observationDigest: cleanupDigest(snapshot.observation),
     databaseDigest: binding.digest,
@@ -62,7 +65,6 @@ export async function recordCleanupEvaluation(
   const result = await db.torrent.updateMany({
     where: {
       id: snapshot.id,
-      ownershipEpoch: snapshot.ownershipEpoch,
       observedAt: snapshot.observedAt,
       seedingPolicy: { equals: snapshot.seedingPolicy ?? Prisma.JsonNull },
       observation: { equals: snapshot.observation ?? Prisma.DbNull },

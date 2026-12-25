@@ -31,7 +31,6 @@ export async function lockDelivery(
     { createMissing: false },
   );
   await lockEffectiveRequests(tx, mediaIds);
-  await tx.$queryRaw`SELECT id FROM "MediaRuntimeState" WHERE id = 'singleton' FOR SHARE`;
   if (snapshot.event.kind === "subtitles_ready") await lockSubtitlePolicies(tx);
   if (binding !== undefined) {
     await lockBoundCohortRows(tx, binding.cohort);

@@ -47,7 +47,6 @@ function fixture() {
     storageKind: "sidecar",
     checksum: "d".repeat(64),
     qualityStatus: "accepted",
-    ownershipEpoch: 0,
     state: "installed",
     forced: false,
     hearingImpaired: null,
@@ -70,7 +69,6 @@ function fixture() {
       checksum: video,
       version: 1,
       owned: true,
-      ownershipEpoch: 0,
       state: "published",
       properties: {},
       subtitles: [old, candidate],
@@ -94,14 +92,14 @@ function fixture() {
 it("upgrade lookup rechecks the installed parent and returns only a genuinely higher-scoring staged candidate", () => {
   const f = fixture();
   expect(subtitleUpgradeCurrentV1(f.work, f.upgrade, target)).toBe(true);
-  expect(findReusableSubtitleV1(f.work, 0, target, f.upgrade)?.id).toBe(
+  expect(findReusableSubtitleV1(f.work, target, f.upgrade)?.id).toBe(
     f.candidate.id,
   );
   expect(
     subtitleUpgradeCurrentV1(f.work, { ...f.upgrade, oldVersion: 2 }, target),
   ).toBe(false);
   f.candidate.matchingEvidence.matchScoreV1 = low;
-  expect(findReusableSubtitleV1(f.work, 0, target, f.upgrade)).toBeUndefined();
+  expect(findReusableSubtitleV1(f.work, target, f.upgrade)).toBeUndefined();
   expect(() =>
     assertSubtitleUpgradeOperationV1(
       { assetId: "video", upgradeV1: f.upgrade },
@@ -120,12 +118,11 @@ it("a downloaded unknown-flag candidate can retry measurement without becoming a
     },
   };
   const work = { ...f.work, asset: { ...f.work.asset, subtitles: [pending] } };
-  expect(findReusableSubtitleV1(work, 0, target)?.id).toBe(pending.id);
+  expect(findReusableSubtitleV1(work, target)?.id).toBe(pending.id);
   expect(
     subtitleAccepted({
       subtitle: pending,
       asset: work.asset,
-      epoch: 0,
       target,
     }),
   ).toBe(false);

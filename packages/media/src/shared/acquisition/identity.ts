@@ -8,6 +8,7 @@ import {
   CoordinateSnapshotSchema,
   EpisodeCoordinateEvidenceSchema,
 } from "./coordinates.ts";
+import { LegacyEpochSchema } from "#shared/legacy-markers.ts";
 
 const Hash = z.string().regex(/^[a-f0-9]{64}$/u);
 export const CandidateSourceEvidenceSchema = z.strictObject({
@@ -32,7 +33,7 @@ export const IdentityDecisionSchema = z.strictObject({
   actorId: z.uuid(),
   releaseId: z.uuid(),
   candidateDigest: Hash,
-  recoveryEpoch: z.number().int().nonnegative(),
+  recoveryEpoch: LegacyEpochSchema,
   serverMachineId: z.string().min(1),
   canonical: CanonicalIdentitySchema,
   coverage: z.array(z.uuid()).min(1).max(100),
@@ -73,7 +74,7 @@ export const AcquisitionIdentitySnapshotSchema = z.strictObject({
     actorId: z.uuid(),
     serverMachineId: z.string().min(1),
   }),
-  birthEpoch: z.number().int().nonnegative(),
+  birthEpoch: LegacyEpochSchema,
 });
 export const FileIdentityEvidenceSchema = z.strictObject({
   schemaVersion: z.literal(1),

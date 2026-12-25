@@ -1,8 +1,8 @@
+import { publicationActiveGuard } from "#automation/publication-proof/invocation.ts";
 import type { FileContext } from "#automation/files/types.ts";
 import { FileGuardError } from "#automation/files/types.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
 import { importDescriptor } from "#automation/files/paths/import-descriptor.ts";
-import { publicationAuthorityGuard } from "#automation/publication-proof/authority.ts";
 import { withPublicationPaths } from "#automation/publication-proof/recording.ts";
 import { observePublicationParticipants } from "#automation/publication-proof/participants.ts";
 import { loadSeriesPackPublicationRecordV1 } from "#infrastructure/acquisition-identity/series-pack/publication/store.ts";
@@ -133,10 +133,7 @@ export async function publishSeriesPackMembersV1(
         selected,
       );
       for (const store of stores) {
-        const guard = await publicationAuthorityGuard(tx, context, {
-          libraryKind: store.kind,
-          recoveryEpoch: invocation.scope.birthEpoch,
-        });
+        const guard = publicationActiveGuard(context);
         store.bindAuthority(() => {
           authority.assertActive();
           guard();
@@ -146,12 +143,7 @@ export async function publishSeriesPackMembersV1(
         if (!selected.some((item) => item.operationId === entry.operationId))
           throw new FileGuardError("series_pack_publication_batch_changed");
         authority.assertActive();
-        await assertSeriesPackPublicationEntryV1(
-          tx,
-          context,
-          authority.attempt,
-          entry,
-        );
+        await assertSeriesPackPublicationEntryV1(tx, context, entry);
       });
       return withPublicationPaths(
         context,
@@ -179,12 +171,7 @@ export async function publishSeriesPackMembersV1(
             );
             if (operationsForKind === undefined)
               throw new Error("Series pack publication executor missing");
-            await assertSeriesPackPublicationEntryV1(
-              tx,
-              context,
-              authority.attempt,
-              entry,
-            );
+            await assertSeriesPackPublicationEntryV1(tx, context, entry);
             await assertUpgradeAliasStillPlayable(context, entry);
             for (const sidecar of entry.previousSidecars)
               await operationsForKind.files.quarantine({

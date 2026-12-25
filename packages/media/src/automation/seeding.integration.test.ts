@@ -20,7 +20,6 @@ async function seededTorrent() {
       infoHash: data.source.infoHash,
       providerId: "knaben",
       owned: true,
-      ownershipEpoch: 0,
       seedingPolicy: { kind: "public" },
       state: "seeding",
     },
@@ -303,7 +302,6 @@ test.each(policies)(
       status,
       reason,
       recoveryEpoch: 0,
-      ownershipEpoch: 0,
       observedAt: row.observedAt?.toISOString(),
       policyDigest: cleanupDigest(policy),
       observationDigest: cleanupDigest(row.observation),
@@ -312,40 +310,36 @@ test.each(policies)(
   },
 );
 
-test.each(["gate", "epoch"])(
-  "records early %s protection without refreshing raw evidence or contacting qBit",
-  async (kind) => {
-    const data = await seededTorrent();
-    const observedAt = new Date("2026-01-01T00:00:00Z");
-    await database().torrent.update({
-      where: { id: data.torrent.id },
-      data: {
-        observation: { prior: true },
-        observedAt,
-        ...(kind === "epoch" ? { ownershipEpoch: -1 } : {}),
-      },
-    });
-    const ctx = context(async () => {
-      throw new Error("No network expected");
-    });
-    if (kind === "gate") ctx.gates.sourceCleanup = async () => false;
-    expect(
-      await createSeedingActivities(ctx).evaluateMediaSeeding({
-        torrentId: data.torrent.id,
-        operationId: data.input.operationId,
-      }),
-    ).toEqual({ status: "protected", reason: "source_cleanup_disabled" });
-    const { row, evaluation } = await cleanupRecord(data.torrent.id);
-    expect(row.observation).toEqual({ prior: true });
-    expect(row.observedAt).toEqual(observedAt);
-    expect(evaluation).toMatchObject({
-      reason: "source_cleanup_disabled",
-      observedAt: observedAt.toISOString(),
-      recoveryEpoch: 0,
-      ownershipEpoch: kind === "epoch" ? -1 : 0,
-    });
-  },
-);
+test("records early gate protection without refreshing raw evidence or contacting qBit", async () => {
+  const data = await seededTorrent();
+  const observedAt = new Date("2026-01-01T00:00:00Z");
+  await database().torrent.update({
+    where: { id: data.torrent.id },
+    data: {
+      observation: { prior: true },
+      observedAt,
+    },
+  });
+  const ctx = context(async () => {
+    throw new Error("No network expected");
+  });
+  ctx.gates.sourceCleanup = async () => false;
+  expect(
+    await createSeedingActivities(ctx).evaluateMediaSeeding({
+      torrentId: data.torrent.id,
+      operationId: data.input.operationId,
+    }),
+  ).toEqual({ status: "protected", reason: "source_cleanup_disabled" });
+  const { row, evaluation } = await cleanupRecord(data.torrent.id);
+  expect(row.observation).toEqual({ prior: true });
+  expect(row.observedAt).toEqual(observedAt);
+  expect(evaluation).toMatchObject({
+    reason: "source_cleanup_disabled",
+    observedAt: observedAt.toISOString(),
+    recoveryEpoch: 0,
+    ownershipEpoch: 0,
+  });
+});
 
 test("missing torrents retain the old observation timestamp in their protected diagnostic", async () => {
   const data = await seededTorrent();
@@ -439,7 +433,6 @@ test("an informational removed record cannot authorize cleanup past the real gat
   expect(
     await recordCleanupEvaluation(database(), data.torrent, {
       evaluatedAt: new Date(),
-      recoveryEpoch: 0,
       phase: "removal",
       status: "removed",
       reason: null,

@@ -48,13 +48,12 @@ function resolveCollectionMember(
 export async function desiredCollectionMembers(
   tx: Prisma.TransactionClient,
   access: PlexAccess,
-  epoch: number,
 ) {
   const decisions = await tx.retentionDecision.findMany({
     where: {
       state: { in: ["warning_pending", "grace_period"] },
       media: { kind: access.sectionType === "movie" ? "movie" : "episode" },
-      target: { automationEpoch: epoch, availability: "available" },
+      target: { availability: "available" },
     },
     orderBy: { id: "asc" },
     take: LIMIT + 1,

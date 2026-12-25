@@ -17,6 +17,7 @@ import {
   ObservePlexHintInputSchema,
   type PlexWatchHint,
 } from "#shared/plex-events/contract.ts";
+import { legacyRecoveryEpoch } from "#shared/legacy-markers.ts";
 
 async function captureHintTarget(
   tx: Prisma.TransactionClient,
@@ -74,16 +75,12 @@ export class PrismaPlexEventIngress {
       await lockCanonicalMedia(tx, scope.mediaIds);
       await lockExistingDefaultTargets(tx, scope.mediaIds);
       await lockEffectiveRequests(tx, scope.mediaIds);
-      await tx.$queryRaw`SELECT id FROM "MediaRuntimeState" WHERE id = 'singleton' FOR SHARE`;
       await tx.$queryRaw(
         Prisma.sql`SELECT id FROM "LibraryAsset" WHERE id IN (${Prisma.join(scope.assetIds)}) ORDER BY id FOR UPDATE`,
       );
       await tx.$queryRaw(
         Prisma.sql`SELECT "assetId","mediaId" FROM "AssetCoverage" WHERE "assetId" IN (${Prisma.join(scope.assetIds)}) ORDER BY "assetId","mediaId" FOR SHARE`,
       );
-      const runtime = await tx.mediaRuntimeState.findUniqueOrThrow({
-        where: { id: "singleton" },
-      });
       const media = await tx.mediaItem.findUniqueOrThrow({
         where: { id: match.id },
         include: {
@@ -96,8 +93,7 @@ export class PrismaPlexEventIngress {
       if (
         target === undefined ||
         root === null ||
-        target.editionRootId !== root ||
-        target.automationEpoch !== runtime.recoveryEpoch
+        target.editionRootId !== root
       )
         return;
       const current = await readWatchBinding(tx, scope);
@@ -119,7 +115,7 @@ export class PrismaPlexEventIngress {
         sectionId: hint.sectionId,
         ratingKey: hint.ratingKey,
       };
-      const key = `plex-hint:${snapshotHash({ ...payload, recoveryEpoch: runtime.recoveryEpoch, bucket })}`;
+      const key = `plex-hint:${snapshotHash({ ...payload, ...legacyRecoveryEpoch, bucket })}`;
       const operationId = await queueOperation(tx, {
         key,
         kind: "observe_plex_hint",

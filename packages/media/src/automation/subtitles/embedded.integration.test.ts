@@ -60,7 +60,7 @@ test("actual probed English and Chinese extractions satisfy queued targets witho
   });
   expect(
     await db.$transaction((tx) =>
-      queueCurrentSubtitleTargets(tx, { assetId: f.assetId, epoch: 0 }),
+      queueCurrentSubtitleTargets(tx, { assetId: f.assetId }),
     ),
   ).toBe(2);
   let providerCalls = 0;
@@ -74,7 +74,7 @@ test("actual probed English and Chinese extractions satisfy queued targets witho
     where: { kind: "acquire_subtitles", targetId: f.assetId },
     orderBy: { id: "asc" },
   });
-  const originalWork = await currentSubtitleWork(db, f.assetId, 0);
+  const originalWork = await currentSubtitleWork(db, f.assetId);
   const facts = embeddedStreamFacts(originalWork.asset.properties);
   expect(facts?.streams).toHaveLength(2);
   for (const operation of operations) {
@@ -128,13 +128,13 @@ test("actual probed English and Chinese extractions satisfy queued targets witho
         workerFilePath(f.files.context, z.string().parse(installed.path)),
       ),
     ).toEqual(Buffer.from(before.content ?? []));
-    const currentWork = await currentSubtitleWork(db, f.assetId, 0);
+    const currentWork = await currentSubtitleWork(db, f.assetId);
     expect(currentWork.authority).toBe(originalWork.authority);
   }
   expect(providerCalls).toBe(0);
-  expect(
-    subtitleTargetsReady(await currentSubtitleWork(db, f.assetId, 0), 0),
-  ).toBe(true);
+  expect(subtitleTargetsReady(await currentSubtitleWork(db, f.assetId))).toBe(
+    true,
+  );
   expect(
     await db.mediaPublicationTransition.findUniqueOrThrow({
       where: { id: publication.id },
@@ -144,7 +144,7 @@ test("actual probed English and Chinese extractions satisfy queued targets witho
 
 test("new extraction markers fail on mismatched video or stream facts while historical absent observations stay unknown", async () => {
   const f = await fixture();
-  const work = await currentSubtitleWork(h.database(), f.assetId, 0);
+  const work = await currentSubtitleWork(h.database(), f.assetId);
   const subtitle = work.asset.subtitles[0];
   if (subtitle === undefined) throw new Error("Actual extraction missing");
   expect(reusableEmbeddedSubtitle(subtitle, work.asset)).toBe(true);
@@ -175,7 +175,7 @@ test("changed extraction bytes are rejected before a library caption is written"
   const f = await fixture();
   const db = h.database();
   await db.$transaction((tx) =>
-    queueCurrentSubtitleTargets(tx, { assetId: f.assetId, epoch: 0 }),
+    queueCurrentSubtitleTargets(tx, { assetId: f.assetId }),
   );
   const operation = await db.operation.findFirstOrThrow({
     where: { kind: "acquire_subtitles", targetId: f.assetId },

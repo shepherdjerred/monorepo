@@ -146,7 +146,6 @@ export async function lockDefaultScopes(
           availability: row.availability,
           desiredPresence: false,
           monitoring: false,
-          automationEpoch: -1,
         },
       });
     }

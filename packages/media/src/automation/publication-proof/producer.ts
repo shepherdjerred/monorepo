@@ -18,10 +18,10 @@ import { FileOperations } from "#filesystem/operations.ts";
 import { importDescriptor } from "#automation/files/paths/import-descriptor.ts";
 import { capturePublicationIntent } from "./intent.ts";
 import {
+  publicationActiveGuard,
   assertPublicationActive,
   type PublicationContext,
 } from "./invocation.ts";
-import { publicationAuthorityGuard } from "./authority.ts";
 import {
   preparePublicationStores,
   publicationRecording,
@@ -263,10 +263,7 @@ export async function producePublicationWithProtocol<
         protocol.lockRows,
       );
       for (const store of stores) {
-        const physicalAuthority = await publicationAuthorityGuard(tx, context, {
-          libraryKind: store.kind,
-          recoveryEpoch: current.recoveryEpoch,
-        });
+        const physicalAuthority = publicationActiveGuard(context);
         store.bindAuthority(() => {
           assertAuthority();
           physicalAuthority();

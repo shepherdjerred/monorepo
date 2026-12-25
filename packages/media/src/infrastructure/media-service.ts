@@ -227,7 +227,6 @@ export class PrismaMediaApplication
         await lockCanonicalMedia(tx, input.mediaIds);
         await lockExistingDefaultTargets(tx, input.mediaIds);
         await lockEffectiveRequests(tx, input.mediaIds);
-        await commandAutomationEpoch(tx);
         return buildIdentityPreview(tx, actor, {
           ...input,
           mediaId,
@@ -244,7 +243,6 @@ export class PrismaMediaApplication
       await lockCanonicalMedia(tx, [mediaId]);
       await lockExistingDefaultTargets(tx, [mediaId]);
       await lockEffectiveRequests(tx, [mediaId]);
-      await tx.$queryRaw`SELECT id FROM "MediaRuntimeState" WHERE id = 'singleton' FOR SHARE`;
       return authorizeRenewal(tx, actor, {
         mediaId,
         action: "retry",
@@ -312,5 +310,4 @@ import {
   lockEffectiveRequests,
   personalRequestWhere,
 } from "./request-claims.ts";
-import { commandAutomationEpoch } from "./runtime/authority.ts";
 import { authorizeRenewal } from "./action-guards.ts";

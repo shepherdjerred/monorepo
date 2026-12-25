@@ -25,6 +25,7 @@ import {
 } from "./subtitle-lifecycle/stream-eligibility.ts";
 import { currentSubtitlePolicies } from "#infrastructure/subtitle-policy.ts";
 import { canonicalLanguage } from "#domain/quality-guide/language.ts";
+import { legacyRecoveryEpoch } from "#shared/legacy-markers.ts";
 
 export async function stageEmbedded(input: {
   context: FileContext;
@@ -183,9 +184,8 @@ export async function commitEmbedded(input: {
   context: FileContext;
   tx: Transaction;
   entry: FilePlanEntry;
-  recoveryEpoch: number;
 }): Promise<void> {
-  const { context, tx, entry, recoveryEpoch } = input;
+  const { context, tx, entry } = input;
   const facts = planEmbeddedStreamFacts(entry);
   for (const subtitle of entry.embeddedSubtitles) {
     const observed = facts?.streams.find(
@@ -210,7 +210,6 @@ export async function commitEmbedded(input: {
         ...embeddedSubtitleFields({
           entry,
           subtitle,
-          epoch: recoveryEpoch,
           bytes: prepared.bytes,
           observed,
         }),
@@ -220,7 +219,7 @@ export async function commitEmbedded(input: {
           assetChecksum: entry.checksum,
           exactMediaMatch: true,
           videoVersionMatch: true,
-          recoveryEpoch,
+          ...legacyRecoveryEpoch,
           generations: entry.generations,
         },
       },

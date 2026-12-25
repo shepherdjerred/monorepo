@@ -1,11 +1,8 @@
 import type { Prisma } from "#generated/prisma/client.ts";
 import { personalClaimWhere } from "#infrastructure/request-claims.ts";
-import {
-  currentRecoveryEpoch,
-  dispatchToRecipients,
-  type RecipientUser,
-} from "./direct.ts";
+import { dispatchToRecipients, type RecipientUser } from "./direct.ts";
 import { formatMediaSubject } from "./in-app.ts";
+import { legacyRecoveryEpoch } from "#shared/legacy-markers.ts";
 
 const STALL_REASONS: Record<string, string> = {
   stalled: "transfer stalled with no download progress",
@@ -24,7 +21,6 @@ export async function emitRequestStalledNotification(
     mediaId: string;
     reason: string;
     attemptId?: string;
-    epoch?: number;
     dedupeKey?: string;
   },
 ): Promise<void> {
@@ -47,7 +43,6 @@ export async function emitRequestStalledNotification(
     },
   });
   if (media === null) return;
-  const epoch = input.epoch ?? (await currentRecoveryEpoch(tx));
   const displayTitle = formatMediaSubject(media);
   const reasonText =
     STALL_REASONS[input.reason] ?? input.reason.replaceAll("_", " ");
@@ -69,7 +64,7 @@ export async function emitRequestStalledNotification(
           ? {}
           : { attemptId: input.attemptId }),
         mediaTitle: displayTitle,
-        recoveryEpoch: epoch,
+        ...legacyRecoveryEpoch,
       },
     },
     update: {},
@@ -100,7 +95,6 @@ export async function emitRequestStalledNotification(
   await dispatchToRecipients(tx, {
     eventId: event.id,
     kind: "request_stalled",
-    epoch,
     recipients: [...recipients.values()],
     rendered: {
       title: `${displayTitle} download is stalled`,
