@@ -1,8 +1,6 @@
 import { createHash } from "node:crypto";
-import {
-  parseReleaseName,
-  normalizeMediaTitle,
-} from "#domain/release-parser.ts";
+import { parseReleaseName } from "#domain/release-parser.ts";
+import { titleSpelling } from "#domain/release-name/title.ts";
 import {
   SubtitleMatchScoreV1Schema,
   SubtitleScoreReferenceV1Schema,
@@ -87,7 +85,7 @@ function catalogMatches(
   const matches: SubtitleMatchKeyV1[] = [];
   if (
     identity === "confirmed" ||
-    normalizeMediaTitle(reference.title) === observed.title
+    titleSpelling(reference.title) === titleSpelling(observed.title)
   )
     matches.push(reference.kind === "movie" ? "title" : "series");
   if (

@@ -38,8 +38,8 @@ test("the new range quality grammar preserves original title and original v2 par
   const before = prepareResolvedEvidence(profile, input);
   expect(before).toMatchObject({
     parserVersion: "scene-anime-v2",
-    protectedReasons: ["source_parse_unsupported"],
-    release: { qualityId: 0 },
+    protectedReasons: [],
+    release: { qualityId: 3 },
   });
   const evidence = prepareSeriesPackResolvedEvidenceV1(profile, input, range);
   expect(evidence).toMatchObject({

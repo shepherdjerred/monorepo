@@ -52,11 +52,31 @@ test.each([
   );
 });
 
+test("a colon after the title does not hide the quality either", () => {
+  expect(
+    parseResolvedScene(
+      profileOf("radarr"),
+      "Endgame 2019: The Cut 2160p: UHD BluRay REMUX HEVC-FraMeSToR",
+    ),
+  ).toMatchObject({ qualityId: 31, releaseGroup: "FraMeSToR", reasons: [] });
+});
+
 test.each([
-  "Endgame 2019 2160p: UHD BluRay REMUX HEVC-FraMeSToR",
-  "Endgame 2019: The Cut 2160p UHD BluRay REMUX HEVC-FraMeSToR",
-])("does not guess at a colon after the title: %s", (title) => {
-  expect(parseResolvedScene(profileOf("radarr"), title).reasons).toEqual([
-    "source_parse_unsupported",
-  ]);
+  ["", 22],
+  [".mkv", 7],
+])("one video file is not a full disc: %j", (ending, qualityId) => {
+  const name =
+    "Kiki's.Delivery.Service.1989.RM4K.BluRay.1080p.DUAL.FLAC.2.0.AVC-izzybell";
+  expect(
+    parseResolvedScene(profileOf("radarr"), `${name}${ending}`),
+  ).toMatchObject({ qualityId });
+});
+
+test("a full disc stays one with DD+ sound", () => {
+  expect(
+    parseResolvedScene(
+      profileOf("radarr"),
+      "Suicide Squad 2016 Theatrical Cut 1080p FRA BluRay AVC DD+ 5.1-BDA",
+    ),
+  ).toMatchObject({ qualityId: 22 });
 });

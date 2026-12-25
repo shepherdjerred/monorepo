@@ -1,4 +1,12 @@
 import type { MediaKind, ReleaseAttributes } from "#shared/contract.ts";
+import { TECHNICAL_START, episodeEvidence } from "./release-name/episodes.ts";
+import { statedLanguages } from "./release-name/languages.ts";
+import {
+  isTitle,
+  joinedTitle,
+  normalizeMediaTitle,
+  titleSpelling,
+} from "./release-name/title.ts";
 import { unconfirmedYear } from "./release-name/year.ts";
 
 export type ParsedReleaseName = {
@@ -44,94 +52,6 @@ export type ReleaseMatchInput = {
   /** Owner-authorized mapping, scoped to this exact release name and known item IDs. */
   manualMapping?: { releaseTitle: string; mediaIds: readonly string[] };
 };
-
-export function normalizeMediaTitle(title: string): string {
-  return title
-    .normalize("NFKC")
-    .toLowerCase()
-    .replaceAll(/[\p{P}\p{S}]+/gu, " ")
-    .replaceAll(/\s+/gu, " ")
-    .trim();
-}
-
-function range(first: string | undefined, last?: string): number[] {
-  if (first === undefined) return [];
-  const start = Number(first);
-  const end = last === undefined ? start : Number(last);
-  return !Number.isSafeInteger(start) ||
-    !Number.isSafeInteger(end) ||
-    end < start ||
-    end - start > 1000
-    ? []
-    : Array.from({ length: end - start + 1 }, (_, index) => start + index);
-}
-
-function episodeEvidence(name: string) {
-  const standard =
-    /\bS(?<season>\d{1,3})[ ._-]*E(?<first>\d{1,4})(?:(?<separator>[ ._]*E|[ ._]*-[ ._]*E|-(?=\d{1,4}\b))(?<last>\d{1,4}))?/iu.exec(
-      name,
-    );
-  const alternate =
-    /\b(?<season>\d{1,3})x(?<first>\d{1,4})(?:-(?<last>\d{1,4}))?\b/iu.exec(
-      name,
-    );
-  const found = standard ?? alternate;
-  if (found?.groups !== undefined)
-    return {
-      index: found.index,
-      season: Number(found.groups["season"]),
-      episodes: matchedEpisodes(found, name),
-      absoluteEpisodes: [],
-      seasonPack: false,
-    };
-  const pack =
-    /\b(?:S(?<short>\d{1,3})|Season[ ._-]+(?<long>\d{1,3}))\b/iu.exec(name);
-  if (pack?.groups !== undefined)
-    return {
-      index: pack.index,
-      season: Number(pack.groups["short"] ?? pack.groups["long"]),
-      episodes: [],
-      absoluteEpisodes: [],
-      seasonPack: [...name.matchAll(/\bS\d{1,3}\b/giu)].length <= 1,
-    };
-  const absolute =
-    /\s-\s(?<first>\d{1,4})(?:-(?<last>\d{1,4}))?(?:v\d+)?(?:\s|\[|$)/iu.exec(
-      name,
-    );
-  if (absolute?.groups !== undefined)
-    return {
-      index: absolute.index,
-      season: null,
-      episodes: [],
-      absoluteEpisodes: range(
-        absolute.groups["first"],
-        absolute.groups["last"],
-      ),
-      seasonPack: false,
-    };
-  return {
-    index: -1,
-    season: null,
-    episodes: [],
-    absoluteEpisodes: [],
-    seasonPack: false,
-  };
-}
-
-function matchedEpisodes(found: RegExpExecArray, name: string): number[] {
-  const groups = found.groups;
-  if (
-    groups === undefined ||
-    /^[ ._-]*E\d/iu.test(name.slice(found.index + found[0].length)) ||
-    [...name.matchAll(/\bS\d{1,3}/giu)].length > 1
-  )
-    return [];
-  return groups["separator"] === undefined ||
-    groups["separator"].includes("-") ||
-    groups["last"] === undefined
-    ? range(groups["first"], groups["last"])
-    : [...range(groups["first"]), ...range(groups["last"])];
-}
 
 function sourceQuality(name: string, metadataStart: number): string {
   const suffix = name.slice(metadataStart);
@@ -195,14 +115,23 @@ function ripMetadataStart(
     : boundary;
 }
 
+/** The title without the site that lists it: "www.UIndex.org - The Simpsons". */
+function releaseTitle(title: string): string {
+  return titleSpelling(title.replace(/^[ [(]*www\.[^\s\])]+[\s\])-]*/iu, ""));
+}
+
+/** After a film's year, these name something else than the film. */
+const OTHER_WORK =
+  /\b(?:bonus|extras?|featurettes?|making of|behind the scenes|trailers?|sample|soundtrack|ost|score|collection|trilogy|quadrilogy|part|vol|volume|chapter|commentary|fan ?edit|documentary)\b/u;
+
 export function parseReleaseName(value: string): ParsedReleaseName {
   const name = value
+    .replaceAll("_", " ")
+    .replace(/\b(\d{1,2})(?:st|nd|rd|th)[ .-]Season\b/iu, "Season $1")
     .replace(/^\[[^\]]+\][ ._-]*/u, "")
     .replace(/\.(?:mkv|mp4|avi|ts)$/iu, "");
-  const evidence = episodeEvidence(name);
-  const technicalIndex = name.search(
-    /\b(?:2160|1080|720|576|480)[pi]\b|\b(?:Blu[ ._-]?Ray|WEB[ ._-]?(?:DL|Rip)|HDTV|REMUX)\b/iu,
-  );
+  const evidence = episodeEvidence(name, value.startsWith("["));
+  const technicalIndex = name.search(TECHNICAL_START);
   let end =
     [evidence.index, technicalIndex]
       .filter((index) => index >= 0)
@@ -212,24 +141,22 @@ export function parseReleaseName(value: string): ParsedReleaseName {
   const lastYear = years.at(-1);
   end = ripMetadataStart(beforeSource, lastYear, end);
   const identity = name.slice(0, end);
+  // A film's year ends its title: "Avatar 2009 EXTENDED REMASTERED 1080p". Its
+  // cut is read separately. A series may carry a name after the year.
+  const afterYear =
+    lastYear === undefined
+      ? ""
+      : normalizeMediaTitle(
+          identity.slice(lastYear.index + lastYear[0].length),
+        );
   const yearIsSuffix =
     lastYear !== undefined &&
-    normalizeMediaTitle(identity.slice(lastYear.index + lastYear[0].length))
-      .length === 0 &&
+    (afterYear.length === 0 ||
+      (evidence.index === -1 && !OTHER_WORK.test(afterYear))) &&
     normalizeMediaTitle(identity.slice(0, lastYear.index)).length > 0;
   const title = yearIsSuffix ? identity.slice(0, lastYear.index) : identity;
-  const audioLanguages: string[] = [];
-  for (const [code, pattern] of [
-    ["en", /\b(?:ENG|English)\b/iu],
-    ["ja", /\b(?:JPN|Japanese)\b/iu],
-    ["zh", /\b(?:CHI|Mandarin|Chinese)\b/iu],
-    ["ko", /\b(?:KOR|Korean)\b/iu],
-    ["ru", /\b(?:RUS|Russian)\b/iu],
-  ] satisfies [string, RegExp][]) {
-    if (pattern.test(name.slice(end))) audioLanguages.push(code);
-  }
   return {
-    title: normalizeMediaTitle(title),
+    title: releaseTitle(title),
     year: yearIsSuffix ? Number(lastYear[0]) : null,
     season: evidence.season,
     episodes: evidence.episodes,
@@ -243,7 +170,9 @@ export function parseReleaseName(value: string): ParsedReleaseName {
         : /\bAV1\b/iu.test(name)
           ? "AV1"
           : "unknown",
-    audioLanguages,
+    audioLanguages: statedLanguages(
+      name.slice(yearIsSuffix ? lastYear.index : end),
+    ),
     scoreTags: tags(name),
   };
 }
@@ -325,18 +254,15 @@ function identityReasons(
   parsed: ParsedReleaseName,
   ids: ReturnType<typeof matchIds>,
 ): string[] {
-  const catalogTitle = normalizeMediaTitle(
-    input.media.seriesTitle ?? input.media.title,
-  );
-  const aliases = [
-    catalogTitle,
-    ...(input.media.aliases ?? []).map((title) => normalizeMediaTitle(title)),
-  ];
+  const catalogTitle = input.media.seriesTitle ?? input.media.title;
   const reasons: string[] = [];
   const expectedYear =
     input.media.kind === "movie" ? input.media.year : input.media.seriesYear;
   if (ids === "conflict") reasons.push("external_identity_conflict");
-  if (ids !== "match" && !aliases.includes(parsed.title))
+  if (
+    ids !== "match" &&
+    !isTitle(parsed.title, [catalogTitle, ...(input.media.aliases ?? [])])
+  )
     reasons.push("title_mismatch");
   if (
     expectedYear !== undefined &&
@@ -347,8 +273,8 @@ function identityReasons(
     reasons.push("year_mismatch");
   const unconfirmed = unconfirmedYear(input.media, {
     year: parsed.year,
-    title: parsed.title,
-    catalogTitle,
+    title: joinedTitle(parsed.title),
+    catalogTitle: joinedTitle(catalogTitle),
   });
   if (ids !== "match" && unconfirmed !== null) reasons.push(unconfirmed);
   return reasons;
