@@ -1,8 +1,9 @@
 use super::error_response;
 use crate::types::limits::SoftLimit;
-use crate::types::{PolicyRejection, Provider, TelemetrySink};
-use axum::http::{HeaderMap, HeaderName, HeaderValue};
-use axum::response::Response;
+use crate::types::{GatewayError, PolicyRejection, Provider, RejectionReason, TelemetrySink};
+use axum::http::{HeaderMap, HeaderName, HeaderValue, StatusCode};
+use axum::response::{IntoResponse, Response};
+use serde_json::json;
 
 pub(super) const BUDGET_WARNING_HEADER: HeaderName =
     HeaderName::from_static("x-llm-budget-warning");
@@ -22,6 +23,32 @@ impl RejectionRecorder<'_> {
                 .await;
         }
         error_response(&rejection.error)
+    }
+
+    /// Answers a body that was not parsed. Clients act on a request that is too large, so that
+    /// one has the shape their API gives it.
+    pub(super) async fn refuse_body(&self, error: &GatewayError) -> Response {
+        let GatewayError::TooLarge(_) = error else {
+            return error_response(error);
+        };
+        let reason = RejectionReason::RequestTooLarge;
+        tracing::warn!(
+            caller = self.caller,
+            %error,
+            "refused a request that is too large"
+        );
+        self.telemetry
+            .record_budget_rejected(self.caller, self.provider, reason)
+            .await;
+        let (code, message) = (reason.as_str(), error.to_string());
+        let body = if self.provider == Provider::Anthropic {
+            json!({"type": "error", "error": {"type": code, "message": message}})
+        } else {
+            json!({"error": {
+                "message": message, "type": "invalid_request_error", "param": null, "code": code
+            }})
+        };
+        (StatusCode::PAYLOAD_TOO_LARGE, axum::Json(body)).into_response()
     }
 
     pub(super) fn note_soft_limits(&self, exceeded: &[SoftLimit]) {

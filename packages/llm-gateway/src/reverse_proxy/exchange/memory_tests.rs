@@ -66,7 +66,7 @@ async fn a_small_text_that_would_fill_the_memory_is_refused_unread() -> TestResu
     let refused = gw
         .post(PATH, "application/json", dense("old", 4 * 1024 * 1024))
         .await?;
-    assert_eq!(refused.status(), StatusCode::BAD_REQUEST);
+    assert_eq!(refused.status(), StatusCode::PAYLOAD_TOO_LARGE);
     assert_eq!(gw.spend_event_count().await, 0);
     Ok(())
 }

@@ -376,6 +376,31 @@ describe("generateValidatedObject", () => {
     }
   });
 
+  test("a repair that is too large reports the usage already charged", async () => {
+    let calls = 0;
+    const llm = llmRuntime(() => {
+      calls += 1;
+      return Promise.resolve(
+        calls === 1
+          ? ok(JSON.stringify({ no: 1 }))
+          : new Response("too large", { status: 413 }),
+      );
+    });
+
+    const failure = generateValidatedObject(llm, {
+      model: "gpt-5.6-luna",
+      schema: OBJECT_SCHEMA,
+      schemaName: "answer",
+      prompt: "is it?",
+      workload: "test.too-large",
+    });
+    await expect(failure).rejects.toBeInstanceOf(StructuredOutputUsageError);
+    await expect(failure).rejects.toMatchObject({
+      usage: { tokens: { input: 12 } },
+    });
+    expect(calls).toBe(2);
+  });
+
   test("a first-attempt transport failure throws raw, since nothing was billed", async () => {
     const llm = llmRuntime(() =>
       Promise.resolve(new Response("nope", { status: 401 })),
