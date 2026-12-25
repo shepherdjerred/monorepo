@@ -1,7 +1,7 @@
 {
   "extends": [
     "@tsconfig/strictest/tsconfig.json",
-    "@tsconfig/node-lts/tsconfig.json",
+    "@tsconfig/node24/tsconfig.json",
     "@tsconfig/recommended/tsconfig.json"
   ],
   "compilerOptions": {

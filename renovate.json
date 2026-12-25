@@ -798,15 +798,10 @@
       "allowedVersions": "/\\+26\\.3$/"
     },
     {
-      "description": "Hold Renovate's built-in @tsconfig/node24 to @tsconfig/node26 replacement: Node 26 adoption is tracked in Tracker AI-871 and .mise.toml pins node 24.",
+      "description": "Hold Renovate's built-in @tsconfig/node24 to @tsconfig/node26 replacement: only published packages use @tsconfig/node24, and they support Node 24 and later (engines.node), so they must not compile for Node 26.",
       "matchPackageNames": ["@tsconfig/node24"],
       "matchUpdateTypes": ["replacement"],
       "enabled": false
-    },
-    {
-      "description": "Keep @tsconfig/node-lts below node26 until Tracker AI-871 moves Node past the node 24 pin in .mise.toml.",
-      "matchPackageNames": ["@tsconfig/node-lts"],
-      "allowedVersions": "<26"
     },
     {
       "description": "Every Bun pin (mise, Dockerfile images, @types/bun) moves together in one PR.",
