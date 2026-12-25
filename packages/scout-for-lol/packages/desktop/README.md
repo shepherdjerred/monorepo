@@ -1015,6 +1015,12 @@ server answers "want", and a repeat refusal restarts the day. A server-side
 reopen therefore reaches every device within a day of deploying, with no
 client migration. A file too large (413) or not a replay (415) is final.
 
+Rejections and deferrals lapse by one clock, which the scan passes to the
+outbox. It is read when the server answers, so a long upload does not shorten
+the day. Rejection and deferral times are stored in SQLite's `CURRENT_TIMESTAMP`
+format plus milliseconds; rows older builds stored in whole seconds are read as
+they are.
+
 Two one-time outbox migrations (`client_migration`) predate the re-check and
 remain for devices that have not run them: they re-offered files older builds
 abandoned for missing evidence, and files the backend's replay validator

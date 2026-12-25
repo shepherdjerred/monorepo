@@ -30,6 +30,17 @@ pub(super) use inventory::report_replay_inventory;
 use delivery::{ReplayDelivery, deliver_replay};
 use file::{replay_game_id, replay_platform_id, replay_sha256};
 
+/// Reads the current time in Unix milliseconds.
+///
+/// A scan reads it again for each receipt it checks or stores, so the time
+/// stored with a server's answer is when the answer arrived, however long the
+/// upload before it took.
+type ReplayClock<'a> = dyn Fn() -> i64 + Sync + 'a;
+
+fn wall_clock_millis() -> i64 {
+    chrono::Utc::now().timestamp_millis()
+}
+
 pub(super) type ReplayUploadTask = JoinHandle<Result<(), String>>;
 
 pub(super) fn start_replay_upload(
@@ -95,9 +106,15 @@ pub(super) async fn upload_new_replays(
     };
     for entry in std::fs::read_dir(replay_path).map_err(|error| error.to_string())? {
         let entry = entry.map_err(|error| error.to_string())?;
-        let now_millis = chrono::Utc::now().timestamp_millis();
-        match scan_replay_entry(backend, outbox, credential, diagnostics, &entry, now_millis)
-            .await?
+        match scan_replay_entry(
+            backend,
+            outbox,
+            credential,
+            diagnostics,
+            &entry,
+            &wall_clock_millis,
+        )
+        .await?
         {
             ReplayDelivery::Settled | ReplayDelivery::Deferred => {}
             ReplayDelivery::Unresolved(detail) => {
@@ -125,7 +142,7 @@ async fn scan_replay_entry(
     credential: &DeviceCredential,
     diagnostics: &Diagnostics,
     entry: &std::fs::DirEntry,
-    now_millis: i64,
+    clock: &ReplayClock<'_>,
 ) -> Result<ReplayDelivery, String> {
     {
         if !entry
@@ -168,14 +185,14 @@ async fn scan_replay_entry(
         )
         .map_err(|_| "Replay modification time is outside the supported range".to_owned())?;
         if outbox
-            .replay_file_handled(&path_key, bytes, modified_at_millis, now_millis)
+            .replay_file_handled(&path_key, bytes, modified_at_millis, clock())
             .map_err(|error| error.to_string())?
         {
             return Ok(ReplayDelivery::Settled);
         }
         let digest = replay_sha256(path.clone()).await?;
         if outbox
-            .replay_handled(&digest, now_millis)
+            .replay_handled(&digest, clock())
             .map_err(|error| error.to_string())?
         {
             outbox
@@ -184,7 +201,7 @@ async fn scan_replay_entry(
             return Ok(ReplayDelivery::Settled);
         }
         if !outbox
-            .replay_retry_due(&digest, now_millis)
+            .replay_retry_due(&digest, clock())
             .map_err(|error| error.to_string())?
         {
             return Ok(ReplayDelivery::Deferred);
@@ -201,6 +218,7 @@ async fn scan_replay_entry(
                 path: &path,
                 bytes: metadata.len(),
             },
+            clock,
         )
         .await?
         {

@@ -1,5 +1,10 @@
 //! Replay receipts: what the server said about each local replay file, and
 //! when the file may be offered again.
+//!
+//! One clock decides when: the caller's. Every method that stores or compares
+//! a rejection or deferral time takes `now_millis`, so a receipt lapses exactly
+//! its interval after the time it was recorded with. `uploaded_at` and
+//! `handled_at` are records only; nothing compares them.
 
 use rusqlite::{TransactionBehavior, named_params, params};
 
@@ -28,7 +33,16 @@ pub const REPLAY_REJECTION_RECHECK_MILLIS: i64 = 24 * 60 * 60 * 1000;
 /// interval. A file too large (413) or not a replay at all (415) cannot become
 /// acceptable, so those stand forever.
 const STANDING_REJECTION_SQL: &str = "(status_code NOT IN (400, 403, 409)
-   OR unixepoch(rejected_at) * 1000 + :recheck_millis > :now_millis)";
+   OR CAST(ROUND(unixepoch(rejected_at, 'subsec') * 1000) AS INTEGER)
+      + :recheck_millis > :now_millis)";
+
+/// `:now_millis` as the UTC text `rejected_at` and `last_deferred_at` hold.
+///
+/// This is SQLite's `CURRENT_TIMESTAMP` format with milliseconds added.
+/// `unixepoch(…, 'subsec')` reads both, so rows an older build stored in whole
+/// seconds keep their time without a migration, and an older build that opens
+/// this database reads the new rows to the second.
+const NOW_TEXT_SQL: &str = "strftime('%Y-%m-%d %H:%M:%f', :now_millis / 1000.0, 'unixepoch')";
 
 impl ObservationOutbox {
     /// Return whether a content-addressed replay has a durable server receipt.
@@ -162,7 +176,8 @@ impl ObservationOutbox {
     /// Persist a file-specific rejection so later replays can proceed.
     ///
     /// A repeat rejection restarts the re-check interval: `rejected_at` is the
-    /// server's latest answer, not its first.
+    /// server's latest answer, not its first. `now_millis` is the time of that
+    /// answer; a time read before a long upload would lapse early.
     ///
     /// # Errors
     ///
@@ -172,16 +187,24 @@ impl ObservationOutbox {
         digest: &str,
         game_id: &str,
         status_code: u16,
+        now_millis: i64,
     ) -> Result<(), OutboxError> {
         let connection = self.connection()?;
         connection.execute(
-            "INSERT INTO rejected_replay (digest, game_id, status_code)
-             VALUES (?1, ?2, ?3)
-             ON CONFLICT(digest) DO UPDATE SET
-               game_id = excluded.game_id,
-               status_code = excluded.status_code,
-               rejected_at = CURRENT_TIMESTAMP",
-            params![digest, game_id, status_code],
+            &format!(
+                "INSERT INTO rejected_replay (digest, game_id, status_code, rejected_at)
+                 VALUES (:digest, :game_id, :status_code, {NOW_TEXT_SQL})
+                 ON CONFLICT(digest) DO UPDATE SET
+                   game_id = excluded.game_id,
+                   status_code = excluded.status_code,
+                   rejected_at = excluded.rejected_at"
+            ),
+            named_params! {
+                ":digest": digest,
+                ":game_id": game_id,
+                ":status_code": status_code,
+                ":now_millis": now_millis,
+            },
         )?;
         Ok(())
     }
@@ -196,19 +219,33 @@ impl ObservationOutbox {
     /// A deferral of a re-checked file replaces its lapsed rejection: the
     /// server no longer refuses it, it only cannot take it yet.
     ///
+    /// The backoff in [`Self::replay_retry_due`] counts from `now_millis`.
+    ///
     /// # Errors
     ///
     /// Returns [`OutboxError::Sqlite`] if the tally cannot be persisted.
-    pub fn record_replay_deferral(&self, digest: &str, game_id: &str) -> Result<i64, OutboxError> {
+    pub fn record_replay_deferral(
+        &self,
+        digest: &str,
+        game_id: &str,
+        now_millis: i64,
+    ) -> Result<i64, OutboxError> {
         let mut connection = self.connection()?;
         let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
         transaction.execute(
-            "INSERT INTO deferred_replay (digest, game_id, attempts)
-             VALUES (?1, ?2, 1)
-             ON CONFLICT(digest) DO UPDATE SET
-               attempts = attempts + 1,
-               last_deferred_at = CURRENT_TIMESTAMP",
-            params![digest, game_id],
+            &format!(
+                "INSERT INTO deferred_replay
+                   (digest, game_id, attempts, first_deferred_at, last_deferred_at)
+                 VALUES (:digest, :game_id, 1, {NOW_TEXT_SQL}, {NOW_TEXT_SQL})
+                 ON CONFLICT(digest) DO UPDATE SET
+                   attempts = attempts + 1,
+                   last_deferred_at = excluded.last_deferred_at"
+            ),
+            named_params! {
+                ":digest": digest,
+                ":game_id": game_id,
+                ":now_millis": now_millis,
+            },
         )?;
         transaction.execute("DELETE FROM rejected_replay WHERE digest = ?1", [digest])?;
         let attempts = transaction.query_row(
@@ -226,7 +263,7 @@ impl ObservationOutbox {
     /// Returns a SQLite error when the replay schedule cannot be read.
     pub fn replay_retry_due(&self, digest: &str, now_millis: i64) -> Result<bool, OutboxError> {
         self.connection()?.query_row(
-            "SELECT COALESCE((SELECT unixepoch(last_deferred_at) * 1000 + MIN(3600000, 30000 * attempts) <= ?2 FROM deferred_replay WHERE digest = ?1), 1)",
+            "SELECT COALESCE((SELECT CAST(ROUND(unixepoch(last_deferred_at, 'subsec') * 1000) AS INTEGER) + MIN(3600000, 30000 * attempts) <= ?2 FROM deferred_replay WHERE digest = ?1), 1)",
             params![digest, now_millis], |row| row.get(0),
         ).map_err(OutboxError::Sqlite)
     }

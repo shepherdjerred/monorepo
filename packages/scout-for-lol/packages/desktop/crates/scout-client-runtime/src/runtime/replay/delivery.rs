@@ -8,9 +8,9 @@ use scout_client_core::diagnostics::DiagnosticOutcome;
 use scout_client_core::diagnostics::Diagnostics;
 use scout_client_core::outbox::ObservationOutbox;
 
-use super::ReplayCandidate;
 use super::event::{ReplayEvent, record_replay_event};
 use super::offer::{ReplayOfferOutcome, offer_replay};
+use super::{ReplayCandidate, ReplayClock};
 
 /// What one upload attempt settled.
 pub(super) enum ReplayDelivery {
@@ -32,8 +32,9 @@ pub(super) async fn deliver_replay(
     credential: &DeviceCredential,
     diagnostics: &Diagnostics,
     candidate: &ReplayCandidate<'_>,
+    clock: &ReplayClock<'_>,
 ) -> Result<ReplayDelivery, String> {
-    match offer_replay(backend, outbox, credential, diagnostics, candidate).await? {
+    match offer_replay(backend, outbox, credential, diagnostics, candidate, clock).await? {
         ReplayOfferOutcome::Send => {}
         ReplayOfferOutcome::Settled => return Ok(ReplayDelivery::Settled),
         ReplayOfferOutcome::Deferred => return Ok(ReplayDelivery::Deferred),
@@ -140,7 +141,7 @@ pub(super) async fn deliver_replay(
         },
     );
     outbox
-        .mark_replay_rejected(candidate.digest, candidate.game_id, terminal)
+        .mark_replay_rejected(candidate.digest, candidate.game_id, terminal, clock())
         .map_err(|outbox_error| outbox_error.to_string())?;
     Ok(ReplayDelivery::Settled)
 }

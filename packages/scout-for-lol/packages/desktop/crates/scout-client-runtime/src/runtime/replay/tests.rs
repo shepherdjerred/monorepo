@@ -1,9 +1,9 @@
 use super::*;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use scout_client_core::diagnostics::DiagnosticLevel;
 use scout_client_core::diagnostics::DiagnosticOutcome;
-use scout_client_core::diagnostics::Diagnostics;
+use scout_client_core::outbox::REPLAY_REJECTION_RECHECK_MILLIS;
 
 use super::super::mock_lcu::MockLcu;
 use super::offer::{ReplayOfferOutcome, offer_replay};
@@ -46,163 +46,242 @@ fn answer_offer(server: &MockLcu, game_id: &str, decision: &str) {
     );
 }
 
+const GAME_ID: &str = "5565990955";
+const CONTENTS: &[u8] = b"scout replay fixture";
+
+/// A replay directory holding one finished file, and the mock backend that
+/// scans of it talk to.
+struct ReplayFixture {
+    directory: PathBuf,
+    replay: PathBuf,
+    digest: String,
+    offer: String,
+    upload: String,
+    server: MockLcu,
+    backend: ScoutBackendClient,
+    outbox: ObservationOutbox,
+    credential: DeviceCredential,
+    diagnostics: Diagnostics,
+}
+
+impl ReplayFixture {
+    async fn start() -> Result<Self, Box<dyn std::error::Error>> {
+        let directory = std::env::temp_dir().join(format!("scout-recheck-{}", Uuid::new_v4()));
+        std::fs::create_dir_all(&directory)?;
+        let replay = directory.join(format!("NA1-{GAME_ID}.rofl"));
+        std::fs::write(&replay, CONTENTS)?;
+        // Only a file left alone for 30 seconds is a finished replay.
+        std::fs::File::options()
+            .write(true)
+            .open(&replay)?
+            .set_modified(std::time::SystemTime::now() - Duration::from_secs(60))?;
+        let server = MockLcu::start().await?;
+        Ok(Self {
+            digest: replay_sha256(replay.clone()).await?,
+            replay,
+            offer: format!("/api/scout-client/v1/replays/{GAME_ID}/offer"),
+            upload: format!("/api/scout-client/v1/replays/{GAME_ID}"),
+            backend: ScoutBackendClient::new(&server.origin())?,
+            server,
+            outbox: ObservationOutbox::open(directory.join("outbox.db"))?,
+            credential: DeviceCredential {
+                device_id: Uuid::new_v4(),
+                token: "token".to_owned(),
+            },
+            diagnostics: Diagnostics::in_memory(),
+            directory,
+        })
+    }
+
+    async fn scan(&self, clock: &ReplayClock<'_>) -> Result<(), Box<dyn std::error::Error>> {
+        for entry in std::fs::read_dir(&self.directory)? {
+            scan_replay_entry(
+                &self.backend,
+                &self.outbox,
+                &self.credential,
+                &self.diagnostics,
+                &entry?,
+                clock,
+            )
+            .await?;
+        }
+        Ok(())
+    }
+
+    async fn scan_at(&self, now_millis: i64) -> Result<(), Box<dyn std::error::Error>> {
+        self.scan(&move || now_millis).await
+    }
+
+    fn candidate(&self) -> ReplayCandidate<'_> {
+        ReplayCandidate {
+            game_id: GAME_ID,
+            platform_id: Some("NA1"),
+            digest: &self.digest,
+            path: &self.replay,
+            bytes: CONTENTS.len() as u64,
+        }
+    }
+
+    async fn offer_is_unresolved(&self) -> Result<bool, String> {
+        let outcome = offer_replay(
+            &self.backend,
+            &self.outbox,
+            &self.credential,
+            &self.diagnostics,
+            &self.candidate(),
+            &|| NOW,
+        )
+        .await?;
+        Ok(matches!(outcome, ReplayOfferOutcome::Unresolved(_)))
+    }
+
+    async fn delivery_is_unresolved(&self) -> Result<bool, String> {
+        let outcome = deliver_replay(
+            &self.backend,
+            &self.outbox,
+            &self.credential,
+            &self.diagnostics,
+            &self.candidate(),
+            &|| NOW,
+        )
+        .await?;
+        Ok(matches!(outcome, ReplayDelivery::Unresolved(_)))
+    }
+
+    /// Offers and uploads the backend has received.
+    fn requests(&self) -> (usize, usize) {
+        (
+            self.server.requests(&self.offer),
+            self.server.requests(&self.upload),
+        )
+    }
+
+    fn remove(self) -> std::io::Result<()> {
+        drop(self.outbox);
+        std::fs::remove_dir_all(&self.directory)
+    }
+}
+
+/// A fixed clock off a whole second, so a time cut to seconds shows.
+const NOW: i64 = 1_700_000_000_987;
+
 #[tokio::test]
 async fn a_lapsed_rejection_is_offered_again_and_uploaded_only_when_wanted()
 -> Result<(), Box<dyn std::error::Error>> {
-    use scout_client_core::outbox::REPLAY_REJECTION_RECHECK_MILLIS;
-
-    let directory = std::env::temp_dir().join(format!("scout-recheck-{}", Uuid::new_v4()));
-    std::fs::create_dir_all(&directory)?;
-    let game_id = "5565990955";
-    let replay = directory.join(format!("NA1-{game_id}.rofl"));
-    let contents = b"scout replay fixture";
-    std::fs::write(&replay, contents)?;
-    // Only a file left alone for 30 seconds is a finished replay.
-    std::fs::File::options()
-        .write(true)
-        .open(&replay)?
-        .set_modified(std::time::SystemTime::now() - Duration::from_secs(60))?;
-    let digest = replay_sha256(replay.clone()).await?;
-
-    let server = MockLcu::start().await?;
-    let offer = format!("/api/scout-client/v1/replays/{game_id}/offer");
-    let upload = format!("/api/scout-client/v1/replays/{game_id}");
-    let backend = ScoutBackendClient::new(&server.origin())?;
-    let outbox = ObservationOutbox::open(directory.join("outbox.db"))?;
-    let credential = DeviceCredential {
-        device_id: Uuid::new_v4(),
-        token: "token".to_owned(),
-    };
-    let diagnostics = Diagnostics::in_memory();
-    let scan = |now_millis: i64| {
-        let (backend, outbox, credential, diagnostics, directory) =
-            (&backend, &outbox, &credential, &diagnostics, &directory);
-        async move {
-            let mut outcomes = Vec::new();
-            for entry in std::fs::read_dir(directory)? {
-                let outcome = scan_replay_entry(
-                    backend,
-                    outbox,
-                    credential,
-                    diagnostics,
-                    &entry?,
-                    now_millis,
-                )
-                .await?;
-                outcomes.push(matches!(outcome, ReplayDelivery::Settled));
-            }
-            Ok::<_, Box<dyn std::error::Error>>(outcomes)
-        }
-    };
+    let fixture = ReplayFixture::start().await?;
     let interval = REPLAY_REJECTION_RECHECK_MILLIS;
 
     // The backend has not deployed its reopen yet: the offer is refused.
-    answer_offer(&server, game_id, "never");
-    let before_refusal = chrono::Utc::now().timestamp_millis();
-    scan(before_refusal).await?;
-    assert_eq!((server.requests(&offer), server.requests(&upload)), (1, 0));
-    // The outbox stamps the refusal from the wall clock, to the second. Read
-    // the clock on both sides of the scan: "still stands" counts from before
-    // it and "has lapsed" from after it, so a slow machine breaks neither.
-    let refused = chrono::Utc::now().timestamp_millis();
+    answer_offer(&fixture.server, GAME_ID, "never");
+    fixture.scan_at(NOW).await?;
+    assert_eq!(fixture.requests(), (1, 0));
 
     // Within the interval the file is settled without a request.
-    scan(refused).await?;
-    scan(before_refusal + interval - 2_000).await?;
-    assert_eq!((server.requests(&offer), server.requests(&upload)), (1, 0));
+    fixture.scan_at(NOW).await?;
+    fixture.scan_at(NOW + interval - 1).await?;
+    assert_eq!(fixture.requests(), (1, 0));
 
     // Once it lapses the scan asks again — the offer only, no bytes — and
     // a repeat refusal starts a fresh interval.
-    let before_second_refusal = chrono::Utc::now().timestamp_millis();
-    scan(refused + interval + 1).await?;
-    assert_eq!((server.requests(&offer), server.requests(&upload)), (2, 0));
-    let refused_again = chrono::Utc::now().timestamp_millis();
-    scan(before_second_refusal + interval - 2_000).await?;
-    assert_eq!((server.requests(&offer), server.requests(&upload)), (2, 0));
+    fixture.scan_at(NOW + interval).await?;
+    assert_eq!(fixture.requests(), (2, 0));
+    fixture.scan_at(NOW + 2 * interval - 1).await?;
+    assert_eq!(fixture.requests(), (2, 0));
 
     // The backend reopens the replay. The next re-check offer is wanted,
     // and only then is the file uploaded.
-    answer_offer(&server, game_id, "want");
-    server.answer(
-        &upload,
+    answer_offer(&fixture.server, GAME_ID, "want");
+    fixture.server.answer(
+        &fixture.upload,
         200,
         &serde_json::json!({
             "outcome": "accepted",
-            "digest": digest,
-            "bytes": contents.len(),
+            "digest": fixture.digest,
+            "bytes": CONTENTS.len(),
         }),
     );
-    scan(refused_again + interval + 1).await?;
-    assert_eq!((server.requests(&offer), server.requests(&upload)), (3, 1));
-    assert!(outbox.replay_uploaded(&digest)?);
+    fixture.scan_at(NOW + 2 * interval).await?;
+    assert_eq!(fixture.requests(), (3, 1));
+    assert!(fixture.outbox.replay_uploaded(&fixture.digest)?);
 
     // Stored is final: no later scan asks again.
-    scan(refused_again + 10 * interval).await?;
-    assert_eq!((server.requests(&offer), server.requests(&upload)), (3, 1));
-    let inventory = outbox.replay_inventory(10)?;
+    fixture.scan_at(NOW + 10 * interval).await?;
+    assert_eq!(fixture.requests(), (3, 1));
+    let inventory = fixture.outbox.replay_inventory(10)?;
     assert_eq!(inventory.len(), 1);
     assert_eq!(inventory[0].state, "uploaded");
 
-    std::fs::remove_dir_all(&directory)?;
+    fixture.remove()?;
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_deferred_offer_is_repeated_when_its_backoff_ends()
+-> Result<(), Box<dyn std::error::Error>> {
+    let fixture = ReplayFixture::start().await?;
+    answer_offer(&fixture.server, GAME_ID, "later");
+    fixture.scan_at(NOW).await?;
+    fixture.scan_at(NOW + 29_999).await?;
+    assert_eq!(fixture.requests(), (1, 0));
+    fixture.scan_at(NOW + 30_000).await?;
+    assert_eq!(fixture.requests(), (2, 0));
+    fixture.remove()?;
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_rejection_after_a_long_upload_stands_from_the_answer_not_the_scan()
+-> Result<(), Box<dyn std::error::Error>> {
+    const UPLOAD_MILLIS: i64 = 2 * 60 * 60 * 1000 + 321;
+    let fixture = ReplayFixture::start().await?;
+    answer_offer(&fixture.server, GAME_ID, "want");
+    fixture
+        .server
+        .answer(&fixture.upload, 403, &serde_json::json!("Forbidden"));
+
+    // Two hours pass on this clock while the file is being sent.
+    fixture
+        .scan(&|| {
+            if fixture.requests().1 == 0 {
+                NOW
+            } else {
+                NOW + UPLOAD_MILLIS
+            }
+        })
+        .await?;
+    assert_eq!(fixture.requests(), (1, 1));
+
+    let lapse = NOW + UPLOAD_MILLIS + REPLAY_REJECTION_RECHECK_MILLIS;
+    fixture.scan_at(lapse - 1).await?;
+    assert_eq!(fixture.requests(), (1, 1));
+    fixture.scan_at(lapse).await?;
+    assert_eq!(fixture.requests(), (2, 2));
+    fixture.remove()?;
     Ok(())
 }
 
 #[tokio::test]
 async fn replay_offer_and_upload_downgrade_transient_errors_to_warn_and_keep_non_transient_errors()
 -> Result<(), Box<dyn std::error::Error>> {
-    let directory = std::env::temp_dir().join(format!("scout-replay-err-{}", Uuid::new_v4()));
-    std::fs::create_dir_all(&directory)?;
-    let game_id = "5565990955";
-    let replay = directory.join(format!("NA1-{game_id}.rofl"));
-    let contents = b"scout replay fixture";
-    std::fs::write(&replay, contents)?;
-    let digest = replay_sha256(replay.clone()).await?;
-
-    let server = MockLcu::start().await?;
-    let offer_path = format!("/api/scout-client/v1/replays/{game_id}/offer");
-    let upload_path = format!("/api/scout-client/v1/replays/{game_id}");
-    let backend = ScoutBackendClient::new(&server.origin())?;
-    let outbox = ObservationOutbox::open(directory.join("outbox.db"))?;
-    let credential = DeviceCredential {
-        device_id: Uuid::new_v4(),
-        token: "token".to_owned(),
-    };
-    let diagnostics = Diagnostics::in_memory();
-    let candidate = ReplayCandidate {
-        game_id,
-        platform_id: Some("NA1"),
-        digest: &digest,
-        path: &replay,
-        bytes: contents.len() as u64,
-    };
+    let fixture = ReplayFixture::start().await?;
+    let server = &fixture.server;
 
     // offer_replay: transient 502 -> Warn/Deferred; non-transient 500 -> Error/Failed.
-    server.answer(&offer_path, 502, &serde_json::json!("Bad Gateway"));
-    assert!(matches!(
-        offer_replay(&backend, &outbox, &credential, &diagnostics, &candidate).await?,
-        ReplayOfferOutcome::Unresolved(_)
-    ));
-    server.answer(&offer_path, 500, &serde_json::json!("Server Error"));
-    assert!(matches!(
-        offer_replay(&backend, &outbox, &credential, &diagnostics, &candidate).await?,
-        ReplayOfferOutcome::Unresolved(_)
-    ));
+    server.answer(&fixture.offer, 502, &serde_json::json!("Bad Gateway"));
+    assert!(fixture.offer_is_unresolved().await?);
+    server.answer(&fixture.offer, 500, &serde_json::json!("Server Error"));
+    assert!(fixture.offer_is_unresolved().await?);
 
     // upload_replay: offer returns want, then upload gets 502 -> Warn/Deferred,
     // and 500 -> Error/Failed.
-    answer_offer(&server, game_id, "want");
-    server.answer(&upload_path, 502, &serde_json::json!("Bad Gateway"));
-    assert!(matches!(
-        deliver_replay(&backend, &outbox, &credential, &diagnostics, &candidate).await?,
-        ReplayDelivery::Unresolved(_)
-    ));
-    server.answer(&upload_path, 500, &serde_json::json!("Server Error"));
-    assert!(matches!(
-        deliver_replay(&backend, &outbox, &credential, &diagnostics, &candidate).await?,
-        ReplayDelivery::Unresolved(_)
-    ));
+    answer_offer(server, GAME_ID, "want");
+    server.answer(&fixture.upload, 502, &serde_json::json!("Bad Gateway"));
+    assert!(fixture.delivery_is_unresolved().await?);
+    server.answer(&fixture.upload, 500, &serde_json::json!("Server Error"));
+    assert!(fixture.delivery_is_unresolved().await?);
 
-    let recorded: Vec<_> = diagnostics
+    let recorded: Vec<_> = fixture
+        .diagnostics
         .events()
         .into_iter()
         .filter(|event| event.level >= DiagnosticLevel::Warn)
@@ -238,8 +317,7 @@ async fn replay_offer_and_upload_downgrade_transient_errors_to_warn_and_keep_non
         ]
     );
 
-    drop(outbox);
-    std::fs::remove_dir_all(&directory)?;
+    fixture.remove()?;
     Ok(())
 }
 

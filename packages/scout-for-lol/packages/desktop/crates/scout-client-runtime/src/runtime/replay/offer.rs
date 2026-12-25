@@ -10,8 +10,8 @@ use scout_client_core::diagnostics::DiagnosticOutcome;
 use scout_client_core::diagnostics::Diagnostics;
 use scout_client_core::outbox::ObservationOutbox;
 
-use super::ReplayCandidate;
 use super::event::{ReplayEvent, record_replay_event};
+use super::{ReplayCandidate, ReplayClock};
 
 /// Number of deferrals after which a replay is worth a warning.
 pub(super) const REPLAY_DEFERRAL_ATTENTION_ATTEMPTS: i64 = 5;
@@ -35,6 +35,7 @@ pub(super) async fn offer_replay(
     credential: &DeviceCredential,
     diagnostics: &Diagnostics,
     candidate: &ReplayCandidate<'_>,
+    clock: &ReplayClock<'_>,
 ) -> Result<ReplayOfferOutcome, String> {
     let started = std::time::Instant::now();
     let outcome = backend
@@ -99,7 +100,34 @@ pub(super) async fn offer_replay(
         }
     };
 
-    let (level, result, detail) = match decision {
+    let (level, result, detail) = describe_decision(decision);
+    record_replay_event(
+        diagnostics,
+        ReplayEvent {
+            level,
+            operation: "offer_replay",
+            outcome: result,
+            status,
+            duration_ms,
+            bytes: candidate.bytes,
+            detail: Some(detail.to_owned()),
+        },
+    );
+    apply_offer_decision(
+        outbox,
+        diagnostics,
+        candidate,
+        decision,
+        duration_ms,
+        clock(),
+    )
+}
+
+/// How the diagnostic log reports each answer to an offer.
+fn describe_decision(
+    decision: ReplayOfferDecision,
+) -> (DiagnosticLevel, DiagnosticOutcome, &'static str) {
+    match decision {
         ReplayOfferDecision::Want => (
             DiagnosticLevel::Info,
             DiagnosticOutcome::Succeeded,
@@ -120,20 +148,7 @@ pub(super) async fn offer_replay(
             DiagnosticOutcome::Deferred,
             "no evidence yet",
         ),
-    };
-    record_replay_event(
-        diagnostics,
-        ReplayEvent {
-            level,
-            operation: "offer_replay",
-            outcome: result,
-            status,
-            duration_ms,
-            bytes: candidate.bytes,
-            detail: Some(detail.to_owned()),
-        },
-    );
-    apply_offer_decision(outbox, diagnostics, candidate, decision, duration_ms)
+    }
 }
 
 /// Turn the server's answer into a durable local receipt.
@@ -143,6 +158,7 @@ pub(super) fn apply_offer_decision(
     candidate: &ReplayCandidate<'_>,
     decision: ReplayOfferDecision,
     duration_ms: u64,
+    now_millis: i64,
 ) -> Result<ReplayOfferOutcome, String> {
     match decision {
         ReplayOfferDecision::Want => Ok(ReplayOfferOutcome::Send),
@@ -154,13 +170,13 @@ pub(super) fn apply_offer_decision(
         }
         ReplayOfferDecision::Never => {
             diagnostics.counters().replay_abandoned();
-            abandon_replay(outbox, candidate)?;
+            abandon_replay(outbox, candidate, now_millis)?;
             Ok(ReplayOfferOutcome::Settled)
         }
         ReplayOfferDecision::Later => {
             diagnostics.counters().replay_deferred();
             let attempts = outbox
-                .record_replay_deferral(candidate.digest, candidate.game_id)
+                .record_replay_deferral(candidate.digest, candidate.game_id, now_millis)
                 .map_err(|error| error.to_string())?;
             if attempts == REPLAY_DEFERRAL_ATTENTION_ATTEMPTS {
                 record_replay_event(
@@ -188,8 +204,9 @@ pub(super) fn apply_offer_decision(
 pub(super) fn abandon_replay(
     outbox: &ObservationOutbox,
     candidate: &ReplayCandidate<'_>,
+    now_millis: i64,
 ) -> Result<(), String> {
     outbox
-        .mark_replay_rejected(candidate.digest, candidate.game_id, 409)
+        .mark_replay_rejected(candidate.digest, candidate.game_id, 409, now_millis)
         .map_err(|error| error.to_string())
 }

@@ -222,10 +222,8 @@ mod tests {
         std::env::temp_dir().join(format!("scout-outbox-{}.db", Uuid::new_v4()))
     }
 
-    /// The wall clock: rejections are stamped by SQLite's `CURRENT_TIMESTAMP`.
-    pub(super) fn now() -> i64 {
-        chrono::Utc::now().timestamp_millis()
-    }
+    /// A fixed clock off a whole second, so a time cut to seconds shows.
+    pub(super) const NOW: i64 = 1_700_000_000_987;
 
     #[test]
     fn persists_and_acknowledges_in_sequence_order() -> Result<(), Box<dyn std::error::Error>> {
@@ -256,14 +254,14 @@ mod tests {
         assert_eq!(outbox.next_sequence()?, 4);
         assert!(outbox.acknowledge(second.observation_id)?);
         assert_eq!(outbox.next_sequence()?, 5);
-        assert!(!outbox.replay_handled("rejected-digest", now())?);
-        outbox.mark_replay_rejected("rejected-digest", "12345", 403)?;
-        assert!(outbox.replay_handled("rejected-digest", now())?);
-        assert!(!outbox.replay_file_handled("/replays/12345.rofl", 12, 34, now())?);
+        assert!(!outbox.replay_handled("rejected-digest", NOW)?);
+        outbox.mark_replay_rejected("rejected-digest", "12345", 403, NOW)?;
+        assert!(outbox.replay_handled("rejected-digest", NOW)?);
+        assert!(!outbox.replay_file_handled("/replays/12345.rofl", 12, 34, NOW)?);
         outbox.mark_replay_file_handled("/replays/12345.rofl", 12, 34, "rejected-digest")?;
-        assert!(outbox.replay_file_handled("/replays/12345.rofl", 12, 34, now())?);
-        assert!(!outbox.replay_file_handled("/replays/12345.rofl", 13, 34, now())?);
-        assert!(!outbox.replay_file_handled("/replays/12345.rofl", 12, 35, now())?);
+        assert!(outbox.replay_file_handled("/replays/12345.rofl", 12, 34, NOW)?);
+        assert!(!outbox.replay_file_handled("/replays/12345.rofl", 13, 34, NOW)?);
+        assert!(!outbox.replay_file_handled("/replays/12345.rofl", 12, 35, NOW)?);
         outbox.remember_end_of_game("observer", "12345", br#"{"gameId":12345}"#)?;
         outbox.remember_game_start("observer", "12345", 1_000)?;
         outbox.remember_game_start("observer", "12345", 1_250)?;
