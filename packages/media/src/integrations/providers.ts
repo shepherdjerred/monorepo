@@ -206,20 +206,21 @@ export class KnabenProvider {
   }
 }
 
+const TextSchema = z.union([z.string(), z.number().int().transform(String)]);
 const PirateBayResponseSchema = z.array(
   z.object({
-    id: z.string(),
+    id: TextSchema,
     name: z.string(),
     info_hash: z.string(),
     size: CountSchema,
     seeders: CountSchema,
     leechers: CountSchema.nullish(),
-    added: z.string().nullish(),
+    added: TextSchema.nullish(),
     category: CountSchema.optional(),
   }),
 );
 
-/** Direct apibay JSON search, without a Torznab proxy. */
+/** Direct apibay JSON search, without a Torznab proxy. Its feed sends numbers, its search text. */
 export class PirateBayProvider {
   constructor(private readonly transport: FetchTransport = fetch) {}
   async search(
@@ -252,12 +253,11 @@ export class PirateBayProvider {
       endpoint("https://apibay.org", "precompiled/data_top100_recent.json"),
       signal === undefined ? {} : { signal },
     );
-    const parsed = PirateBayResponseSchema.max(100).safeParse(
-      await json(response, "thepiratebay"),
-    );
-    if (!parsed.success)
+    const { success, data: results } = PirateBayResponseSchema.max(
+      100,
+    ).safeParse(await json(response, "thepiratebay"));
+    if (!success)
       throw new IntegrationError("thepiratebay", "invalid-response");
-    const results = parsed.data;
     if (results.length === 1 && results[0]?.id === "0")
       return { candidates: [], scanned: 0, nextPage: null };
     return {

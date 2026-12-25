@@ -221,6 +221,30 @@ describe("older torrent hashes", () => {
 });
 
 describe("TPB recent feed", () => {
+  it("reads the feed's numeric id and date as the search's text", async () => {
+    const row = {
+      name: "Film.2026.1080p.WEB-DL",
+      info_hash: hash,
+      size: 1024,
+      seeders: 5,
+      leechers: 1,
+      category: 207,
+    };
+    const read = async (id: number | string, added: number | string) => {
+      const provider = new PirateBayProvider(() =>
+        Promise.resolve(Response.json([{ ...row, id, added }])),
+      );
+      const { candidates } = await provider.recent({ page: 1 });
+      return candidates.map((found) => ({
+        ...found,
+        availabilityObservedAtV1: null,
+      }));
+    };
+    const fromNumbers = await read(85_128_137, 1_798_200_000);
+    expect(fromNumbers).toMatchObject([{ providerReleaseId: "85128137" }]);
+    expect(fromNumbers).toEqual(await read("85128137", "1798200000"));
+  });
+
   it("reads TPB's real keywordless snapshot and filters non-video rows without hiding scans", async () => {
     let calls = 0;
     const provider = new PirateBayProvider(async (url) => {
