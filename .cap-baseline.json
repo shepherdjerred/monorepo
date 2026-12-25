@@ -575,7 +575,7 @@
     "packages/temporal/src/activities/promotion/discord-preview.ts#handle": 19,
     "packages/temporal/src/activities/promotion/news/store.ts#<anonymous>": 19,
     "packages/temporal/src/activities/promotion/publication/builtbybit-native-bump.ts#click": 17,
-    "packages/temporal/src/activities/promotion/publication/task-receipt.ts#assertPromotionTaskReceipt": 17,
+    "packages/temporal/src/activities/promotion/publication/task-receipt.ts#assertPromotionTaskReceipt": 16,
     "packages/temporal/src/activities/promotion/reddit-discovery/browser-reader.ts#validateRedditFeedPageUrl": 16,
     "packages/temporal/src/activities/promotion/reddit-discovery/decisions.ts#qualifyRedditAnswers": 20,
     "packages/temporal/src/activities/promotion/reddit-outreach/account-hold.ts#recordRedditAccountHoldDetail": 17,
