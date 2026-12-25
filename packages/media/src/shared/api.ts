@@ -1,3 +1,4 @@
+import { StuckRequestSchema } from "#shared/loud-failures/stuck.ts";
 import { ArrivingFromSchema } from "#shared/legacy-handover/contract.ts";
 import { z } from "zod";
 import { MatchedFormatSchema } from "./interactive-search/matched-format.ts";
@@ -65,6 +66,7 @@ export const RequestListSchema = z.array(
     artwork: ArtworkSchema,
     importProgress: MovieImportProgressSchema.optional(),
     arrivingFrom: ArrivingFromSchema.optional(),
+    stuck: StuckRequestSchema.optional(),
     download: z
       .strictObject({
         progress: z.number().min(0).lt(1),

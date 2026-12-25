@@ -852,6 +852,8 @@ const WORKFLOWS_WITHOUT_LONG_SLEEPS = new Set([
   "scanMediaLibraryWorkflow",
   // One bounded handover pass; no Workflow-level sleeps.
   "handOverLegacyTitlesWorkflow",
+  // Two bounded checks side by side; no Workflow-level sleeps.
+  "checkMediaLinksWorkflow",
   // Two bounded Network Activities; neither starts a child or Workflow timer.
   "reconcileMediaPlaybackWorkflow",
   // One bounded guide-refresh Activity; no Workflow-level sleeps.

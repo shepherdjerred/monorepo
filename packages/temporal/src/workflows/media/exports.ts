@@ -46,6 +46,8 @@ export const scanMediaLibraryWorkflow = libraryScan.scanMediaLibraryWorkflow;
 import * as legacyHandover from "#workflows/media/legacy-handover.ts";
 export const handOverLegacyTitlesWorkflow =
   legacyHandover.handOverLegacyTitlesWorkflow;
+import * as linkCheck from "#workflows/media/link-check.ts";
+export const checkMediaLinksWorkflow = linkCheck.checkMediaLinksWorkflow;
 import * as plexEvents from "#workflows/media/plex-events.ts";
 export const observePlexEventHintWorkflow =
   plexEvents.observePlexEventHintWorkflow;

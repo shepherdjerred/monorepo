@@ -18,6 +18,7 @@ import {
   type VisibilitySections,
 } from "./visibility/access.ts";
 import { readMediaDetail } from "./visibility/media-detail.ts";
+import { readStuckRequests } from "./stuck-requests/read.ts";
 import { arrivingTitles } from "./legacy-handover/arriving.ts";
 import { rootMedia, rootReference } from "./library/views/artwork.ts";
 import { readRemovalList } from "./library/views/removal-list.ts";
@@ -129,6 +130,11 @@ export class PrismaMediaApplication
       const movieImports = await readMovieImportProgress(tx, [
         ...movieScopes.values(),
       ]);
+      const stuck = await readStuckRequests(
+        tx,
+        new Date(),
+        requests.map((request) => request.mediaId),
+      );
       const arrivingFrom = await arrivingTitles(
         tx,
         requests.map((request) => rootMedia(request.media)),
@@ -141,11 +147,13 @@ export class PrismaMediaApplication
             movieScope === undefined
               ? undefined
               : movieImports.get(importProgressKey(movieScope));
+          const stuckRequest = stuck.get(request.mediaId);
           const app = arrivingFrom(rootMedia(request.media));
           return {
             ...request,
             ...rootReference(request.media),
             ...(app === undefined ? {} : { arrivingFrom: app }),
+            ...(stuckRequest === undefined ? {} : { stuck: stuckRequest }),
             ...(download === undefined ? {} : { download }),
             ...(importProgress === undefined ? {} : { importProgress }),
           };

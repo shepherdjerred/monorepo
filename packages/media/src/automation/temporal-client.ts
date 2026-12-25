@@ -10,6 +10,7 @@ import {
   assertPresentationOwnership,
   type PresentationExecution,
 } from "./plex-presentation/ownership.ts";
+import type { MediaSchedule } from "./loud-failures/links.ts";
 import type { CollectedLibraryDiskFile } from "#shared/library-scan/contract.ts";
 
 /** A failed connection is not cached; committed outbox entries remain retryable. */
@@ -21,6 +22,7 @@ export function createMediaWorkflowStarter(config: {
   describe: MediaAutomationContext["describeWorkflow"];
   authorizePresentation: (execution: PresentationExecution) => Promise<void>;
   collectLibraryDiskFiles: () => Promise<CollectedLibraryDiskFile[]>;
+  schedules: () => Promise<MediaSchedule[]>;
   close: () => Promise<void>;
 } {
   let connection: Connection | null = null;
@@ -97,6 +99,18 @@ export function createMediaWorkflowStarter(config: {
         if (!(error instanceof WorkflowExecutionAlreadyStartedError))
           throw error;
       }
+    },
+    async schedules() {
+      const connected = await getConnection();
+      const client = new Client({
+        connection: connected,
+        namespace: config.namespace,
+      });
+      const found: MediaSchedule[] = [];
+      for await (const { scheduleId, state } of client.schedule.list())
+        if (scheduleId.startsWith("media-"))
+          found.push({ id: scheduleId, paused: state.paused });
+      return found;
     },
     async collectLibraryDiskFiles() {
       const connected = await getConnection();

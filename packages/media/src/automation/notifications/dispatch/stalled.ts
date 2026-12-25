@@ -1,5 +1,5 @@
 import type { Prisma } from "#generated/prisma/client.ts";
-import { effectiveRequestWhere } from "#infrastructure/request-claims.ts";
+import { personalClaimWhere } from "#infrastructure/request-claims.ts";
 import {
   currentRecoveryEpoch,
   dispatchToRecipients,
@@ -86,7 +86,7 @@ export async function emitRequestStalledNotification(
         requests: {
           some: {
             mediaId: input.mediaId,
-            ...effectiveRequestWhere,
+            ...personalClaimWhere,
             edition: "default",
           },
         },

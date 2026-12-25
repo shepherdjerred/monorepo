@@ -32,6 +32,8 @@ import { createCatalogCoverageFacet } from "./reconciliation/library-series.ts";
 import { TmdbClient } from "#integrations/tmdb.ts";
 import type { MediaAutomationContext } from "./context.ts";
 import { createMediaFileActivities } from "./files/activities.ts";
+import { createLinkCheckFacet } from "./loud-failures/links.ts";
+import { createWritableCheck } from "./loud-failures/writable.ts";
 import { createLegacyHandoverFacet } from "./legacy-handover/facet.ts";
 import { createLibraryScanFacet } from "#automation/library-scan/run.ts";
 import { collectLibraryDiskFiles } from "./library-scan.ts";
@@ -208,6 +210,10 @@ export async function createMediaFileRuntime(
         roots: { movies: roots.movies.library, tv: roots.tv.library },
       }),
     },
+    linkCheck: createWritableCheck({
+      movies: roots.movies.control,
+      tv: roots.tv.control,
+    }),
     libraryScan: {
       collectMediaLibraryDiskFiles: () =>
         collectLibraryDiskFiles({
@@ -321,6 +327,7 @@ export async function createMediaNetworkRuntime(
     catalogCoverage: createCatalogCoverageFacet(context),
     libraryScan: createLibraryScanFacet(context),
     legacyHandover: createLegacyHandoverFacet(context, environment),
+    linkCheck: createLinkCheckFacet(context, temporal.schedules),
     ...createPlexRuntimeFacets(context, async () => {
       const flag = await behavior.get("plexEventHintsEnabled");
       return flag.value;

@@ -6,6 +6,7 @@ import { sweepDownloads } from "./reconciliation/downloads.ts";
 import { sweepFeeds } from "./reconciliation/feeds.ts";
 import { sweepInventory } from "./reconciliation/inventory.ts";
 import { sweepPlexLeavingSoon } from "./retention/collection/sweep.ts";
+import { noticeStuckRequests } from "./loud-failures/stuck-notice.ts";
 import type { Prisma } from "#generated/prisma/client.ts";
 import { queueMediaSubtitleTargets } from "./subtitles/queue.ts";
 import { defaultIntent } from "#shared/editions/scope.ts";
@@ -57,7 +58,10 @@ async function sweepDuePage(
   if (cursor?.startsWith(CATALOG_RECOVERY_CURSOR) === true)
     return sweepCatalogReceipts(context, cursor);
   // A root without a default target is on no intent page.
-  if (cursor === null) await observeUntargetedRootArtwork(context, duePeriod());
+  if (cursor === null) {
+    await noticeStuckRequests(context);
+    await observeUntargetedRootArtwork(context, duePeriod());
+  }
   const page = await sweepIntentPage(context, { kind: "due", cursor });
   if (page.nextCursor !== null) return page;
   const receipts = await sweepCatalogReceipts(context, null);

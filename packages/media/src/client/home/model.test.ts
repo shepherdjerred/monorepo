@@ -39,6 +39,7 @@ type Asked = {
   download?: Request["download"];
   importProgress?: Request["importProgress"];
   arrivingFrom?: Request["arrivingFrom"];
+  stuck?: Request["stuck"];
 };
 
 /** One row of `GET /requests`, for the film or series itself or a part. */
@@ -72,6 +73,7 @@ function request(asked: Asked): Request {
       download: asked.download,
       importProgress: asked.importProgress,
       arrivingFrom: asked.arrivingFrom,
+      stuck: asked.stuck,
     },
   ]);
   if (row === undefined) throw new Error("No request was built");
@@ -524,6 +526,52 @@ test("a request with no interest of its own is still on the way", () => {
   });
   expect(onTheWay([film], me, []).map((entry) => entry.name)).toEqual([
     "Anora",
+  ]);
+});
+
+test("a stuck title says why, unless another part of it is moving", () => {
+  const sherlock = title("Sherlock");
+  const stuck = {
+    reason: "no_acceptable_release",
+    since: "2026-12-23T20:00:00.000Z",
+  };
+  const waiting = request({
+    root: sherlock,
+    kind: "episode",
+    availability: "wanted",
+    season: 1,
+    episode: 1,
+    stuck,
+  });
+  const moving = request({
+    root: sherlock,
+    kind: "episode",
+    availability: "downloading",
+    season: 1,
+    episode: 2,
+  });
+  expect(onTheWay([waiting], me, [])).toMatchObject([
+    {
+      stage: { label: "Not found yet", tone: "warn" },
+      detail: "No download found that fits its quality profile.",
+    },
+  ]);
+  expect(onTheWay([waiting, moving], me, [])).toMatchObject([
+    { stage: { label: "Downloading", tone: "progress" } },
+  ]);
+  const stopped = request({
+    root: sherlock,
+    kind: "episode",
+    availability: "downloading",
+    season: 1,
+    episode: 3,
+    stuck: { ...stuck, reason: "coordinate_unmapped" },
+  });
+  expect(onTheWay([stopped], me, [])).toMatchObject([
+    {
+      stage: { tone: "warn" },
+      detail: "Its download holds an episode number the catalog does not know.",
+    },
   ]);
 });
 
