@@ -64,6 +64,19 @@ test.each([
       },
     ],
   ],
+  ["a key without any budget", [{ ...first, budgets: {} }]],
+  [
+    "a daily hard limit above the monthly one",
+    [
+      {
+        ...first,
+        budgets: {
+          daily: { softUsd: 1, hardUsd: 9 },
+          monthly: { softUsd: 2, hardUsd: 8 },
+        },
+      },
+    ],
+  ],
   ["an unknown provider", [{ ...first, providers: ["xai"] }]],
   [
     "a soft limit above the hard one",

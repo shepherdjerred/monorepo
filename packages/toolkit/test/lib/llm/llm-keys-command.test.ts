@@ -195,6 +195,22 @@ test("reconcile caps a new key before its secret is stored, and prints no secret
   expect(run.lines.join("\n")).not.toContain(SECRET);
 });
 
+test("a new key gets only the budget periods it declares", async () => {
+  const run = setup();
+  const keys = desired.keys.map((key) => ({
+    ...key,
+    budgets: { monthly: limits.monthly },
+  }));
+  await handleKeys(["reconcile"], {
+    ...run.deps,
+    desired: { sharedBudgets: [], keys },
+  });
+  expect(run.writes()).toEqual(["POST /keys", "PUT /budgets"]);
+  expect(
+    run.calls.find((entry) => entry.call === "PUT /budgets")?.body,
+  ).toMatchObject({ period: "monthly", hard_limit_usd: 12 });
+});
+
 test("an updated key gets only its changed settings", async () => {
   const run = setup({
     keys: [

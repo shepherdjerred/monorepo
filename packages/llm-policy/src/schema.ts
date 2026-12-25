@@ -19,6 +19,23 @@ const BudgetsSchema = z
     error: "the daily hard limit must not exceed the monthly one",
   });
 
+/** A key may have only one of the two; the other period then has no limit. */
+const KeyBudgetsSchema = z
+  .strictObject({
+    daily: LimitsSchema.optional(),
+    monthly: LimitsSchema.optional(),
+  })
+  .refine((budgets) => (budgets.daily ?? budgets.monthly) !== undefined, {
+    error: "a key needs a daily or a monthly budget",
+  })
+  .refine(
+    ({ daily, monthly }) =>
+      daily === undefined ||
+      monthly === undefined ||
+      daily.hardUsd <= monthly.hardUsd,
+    { error: "the daily hard limit must not exceed the monthly one" },
+  );
+
 /** An exact model ID, or a prefix that ends in `*`, as the gateway matches them. */
 const ModelPatternSchema = z
   .string()
@@ -46,7 +63,7 @@ const VirtualKeySchema = z
         tpm: z.int().positive(),
       })
       .nullable(),
-    budgets: BudgetsSchema,
+    budgets: KeyBudgetsSchema,
     /** Where a new key's secret goes: a homelab vault item title or ID, and its field. */
     onePassword: z.strictObject({
       item: z.string().min(1),

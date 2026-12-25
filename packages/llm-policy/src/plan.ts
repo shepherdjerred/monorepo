@@ -5,6 +5,7 @@ import type {
 } from "./live.ts";
 import type {
   BudgetLimits,
+  SharedBudgetDeclaration,
   VirtualKeyDeclaration,
   VirtualKeysDesiredState,
 } from "./schema.ts";
@@ -138,6 +139,7 @@ function budgetChanges(
   return (["daily", "monthly"] as const).flatMap((period) => {
     const found = live.find((budget) => budget.period === period);
     const wanted = declared[period];
+    if (wanted === undefined) return [];
     const current = found === undefined ? null : liveLimits(found);
     return current?.softUsd === wanted.softUsd &&
       current.hardUsd === wanted.hardUsd
@@ -148,11 +150,14 @@ function budgetChanges(
 
 function undeclaredBudgets(
   target: string,
-  isDeclared: boolean,
+  declared: VirtualKeyDeclaration["budgets"] | undefined,
   live: readonly LiveBudget[],
 ): UndeclaredBudget[] {
   return live
-    .filter((budget) => !isDeclared || budget.period === "weekly")
+    .filter(
+      (budget) =>
+        budget.period === "weekly" || declared?.[budget.period] === undefined,
+    )
     .map((budget) => ({
       id: budget.id,
       target,
@@ -167,8 +172,8 @@ function planSharedBudgets(
 ): Pick<VirtualKeysPlan, "sharedBudgets" | "undeclaredSharedBudgets"> {
   const liveFor = (scope: string) =>
     live.sharedBudgets.filter((budget) => (budget.provider ?? "all") === scope);
-  const declared = new Set<string>(
-    desired.sharedBudgets.map((entry) => entry.scope),
+  const declared = new Map<string, SharedBudgetDeclaration["budgets"]>(
+    desired.sharedBudgets.map((entry) => [entry.scope, entry.budgets]),
   );
   const liveScopes = new Set(
     live.sharedBudgets.map((budget) => budget.provider ?? "all"),
@@ -178,7 +183,7 @@ function planSharedBudgets(
       budgetChanges(entry.scope, entry.budgets, liveFor(entry.scope)),
     ),
     undeclaredSharedBudgets: [...liveScopes].flatMap((scope) =>
-      undeclaredBudgets(scope, declared.has(scope), liveFor(scope)),
+      undeclaredBudgets(scope, declared.get(scope), liveFor(scope)),
     ),
   };
 }
@@ -245,7 +250,7 @@ export function planVirtualKeys(
         lastUsedAt: key.last_used_at ?? null,
       })),
     undeclaredKeyBudgets: pairs.flatMap((pair) =>
-      undeclaredBudgets(pair.key.name, true, pair.budgets),
+      undeclaredBudgets(pair.key.name, pair.key.budgets, pair.budgets),
     ),
     ...planSharedBudgets(desired, live),
   };

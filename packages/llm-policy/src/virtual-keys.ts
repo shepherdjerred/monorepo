@@ -182,7 +182,8 @@ async function createKey(
     }
     id = created.data.key.id;
     for (const period of ["daily", "monthly"] as const) {
-      await setKeyBudget(admin, id, period, key.budgets[period]);
+      const limits = key.budgets[period];
+      if (limits !== undefined) await setKeyBudget(admin, id, period, limits);
     }
     return await vault.createItem({
       title: key.onePassword.item,

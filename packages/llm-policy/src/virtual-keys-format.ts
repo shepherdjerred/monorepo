@@ -32,7 +32,7 @@ export function formatVirtualKeysPlan(
       "Keys to create",
       plan.create.map(
         (key) =>
-          `  ${key.name}: ${String(key.rpmLimit)} RPM, ${String(key.tpmLimit)} TPM, daily ${limits(key.budgets.daily)}, monthly ${limits(key.budgets.monthly)}, secret to 1Password ${key.onePassword.item}/${key.onePassword.field}`,
+          `  ${key.name}: ${String(key.rpmLimit)} RPM, ${String(key.tpmLimit)} TPM, daily ${limits(key.budgets.daily ?? null)}, monthly ${limits(key.budgets.monthly ?? null)}, secret to 1Password ${key.onePassword.item}/${key.onePassword.field}`,
       ),
     ),
     ...section(

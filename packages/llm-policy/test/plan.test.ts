@@ -110,6 +110,19 @@ test("changed settings and budgets name both values", () => {
   ]);
 });
 
+test("a period without a declared budget is not set, and a live one is undeclared", () => {
+  const monthlyOnly = {
+    ...desired,
+    keys: [{ ...declared, budgets: { monthly: limits.monthly } }],
+  };
+  const plan = planVirtualKeys(monthlyOnly, matching);
+  expect(plan.keyBudgets).toEqual([]);
+  expect(plan.undeclaredKeyBudgets.map((entry) => entry.id)).toEqual(["b1"]);
+  expect(
+    planVirtualKeys(monthlyOnly, { ...matching, budgets: [] }).keyBudgets,
+  ).toMatchObject([{ period: "monthly", live: null }]);
+});
+
 test("undeclared and disabled items are reported, not counted as changes", () => {
   const plan = planVirtualKeys(desired, {
     keys: [

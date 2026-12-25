@@ -607,6 +607,22 @@
       }
     },
     {
+      "name": "orange-categorizer",
+      "workload": "orange",
+      "owner": "orange",
+      "description": "Orange: sorts Hacker News submissions into topics",
+      "providers": ["openai"],
+      "models": ["gpt-6-luna"],
+      "rpmLimit": 120,
+      "tpmLimit": 500000,
+      "measuredPeak": null,
+      "budgets": { "monthly": { "softUsd": 16, "hardUsd": 20 } },
+      "onePassword": {
+        "item": "orange",
+        "field": "LLM_GATEWAY_API_KEY"
+      }
+    },
+    {
       "name": "storm-brain",
       "workload": "storm-brain",
       "owner": "jerred",

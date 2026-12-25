@@ -27,7 +27,8 @@ required, and requests go only to the origin that the check returns.
    - `models` lists model IDs, or prefixes that end in `*`, or `"all"`. Name the
      exact models when the code fixes them. Use a prefix only when a flag or an
      option can select any model of that provider.
-   - Budgets are in US dollars per UTC day and month. They are what limits spend.
+   - Budgets are in US dollars per UTC day and month. They are what limits spend. A key
+     may have only one of the two; the other period then has no limit.
    - `measuredPeak` is the busiest minute the gateway recorded, for the caller it
      names. `rpmLimit` and `tpmLimit` must be at least twice that, so that a rate
      limit never refuses normal traffic. It is `null` where nothing was measured.
