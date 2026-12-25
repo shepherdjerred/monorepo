@@ -223,20 +223,22 @@ describe("Hub operator profile start", () => {
         persistent: 1,
       });
       const started = await pool.startProfile("hub", {
-        name: "default",
+        name: "storm-promotion-reddit",
         headed: false,
         humanize: true,
         extensions: false,
       });
-      expect(started.profileName).toBe("default");
+      expect(started.profileName).toBe("storm-promotion-reddit");
       await expect(
         pool.createSession(
           "hub",
-          CreateSessionInputSchema.parse({ profileName: "default" }),
+          CreateSessionInputSchema.parse({
+            profileName: "storm-promotion-reddit",
+          }),
         ),
       ).rejects.toThrow('not permitted to use capability "browse"');
       await expect(pool.revokeSession("streambot", started.id)).rejects.toThrow(
-        'cannot access profile "default"',
+        'cannot access profile "storm-promotion-reddit"',
       );
       await expect(pool.revokeSession("temporal", started.id)).resolves.toBe(
         true,

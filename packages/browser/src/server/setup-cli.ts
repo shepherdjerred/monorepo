@@ -1,7 +1,7 @@
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { findChromeForTesting } from "#engine/chromium.ts";
+import { findOwnedChrome } from "#engine/chromium.ts";
 import {
   installExtensionsFromManifest,
   loadExtensionManifest,
@@ -10,6 +10,46 @@ import {
   EXTENSIONS_MANIFEST_REL,
   resolveBrowserPaths,
 } from "#protocol/paths.ts";
+
+async function runPatchrightInstall(
+  args: readonly string[],
+  env: Readonly<Record<string, string | undefined>>,
+): Promise<void> {
+  const pkgJsonPath = fileURLToPath(
+    import.meta.resolve("patchright-core/package.json"),
+  );
+  const cliEntry = path.join(path.dirname(pkgJsonPath), "cli.js");
+  const proc = Bun.spawn(["bun", cliEntry, "install", ...args], {
+    stdout: "inherit",
+    stderr: "inherit",
+    windowsHide: true,
+    env,
+  });
+  const exitCode = await proc.exited;
+  if (exitCode !== 0) {
+    throw new Error(
+      `patchright-core install ${args.join(" ")} failed (${String(exitCode)})`,
+    );
+  }
+}
+
+/**
+ * Installs the Chromium this package is pinned to into our own folder, never
+ * into one another tool may delete.
+ */
+async function installOwnedBrowser(browsersDir: string): Promise<void> {
+  await mkdir(browsersDir, { recursive: true });
+  await runPatchrightInstall(["chromium", "--no-shell"], {
+    ...Bun.env,
+    PLAYWRIGHT_BROWSERS_PATH: browsersDir,
+  });
+  // Video recording looks for ffmpeg in Playwright's own cache. That cache is
+  // shared, so an install there must not clean up other tools' browsers.
+  await runPatchrightInstall(["ffmpeg"], {
+    ...Bun.env,
+    PLAYWRIGHT_SKIP_BROWSER_GC: "1",
+  });
+}
 
 /**
  * Installs/updates Chrome for Testing (via patchright-core) and unpacks the
@@ -32,24 +72,17 @@ export async function runBrowserSetup(options: {
   await mkdir(extensionsDir, { recursive: true });
 
   if (options.installBrowser !== false) {
-    const existing = await findChromeForTesting(paths.browsersDir);
+    const existing = await findOwnedChrome(paths.browsersDir);
     if (existing === null || Bun.argv.includes("--upgrade")) {
-      const pkgJsonPath = fileURLToPath(
-        import.meta.resolve("patchright-core/package.json"),
-      );
-      const cliEntry = path.join(path.dirname(pkgJsonPath), "cli.js");
-      const proc = Bun.spawn(["bun", cliEntry, "install", "chromium"], {
-        stdout: "inherit",
-        stderr: "inherit",
-        windowsHide: true,
-      });
-      const exitCode = await proc.exited;
-      if (exitCode !== 0) {
-        throw new Error(
-          `patchright-core install chromium failed (${String(exitCode)})`,
-        );
-      }
+      await installOwnedBrowser(paths.browsersDir);
     }
+    const browser = await findOwnedChrome(paths.browsersDir);
+    if (browser === null) {
+      throw new Error(
+        `Chromium was installed but not found in ${paths.browsersDir}`,
+      );
+    }
+    process.stdout.write(`chromium: ${browser}\n`);
   }
 
   const manifest = await loadExtensionManifest(manifestPath);

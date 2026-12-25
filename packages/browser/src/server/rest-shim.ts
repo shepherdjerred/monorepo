@@ -50,10 +50,30 @@ export function mountRestShim(
   app.post("/v1/profiles", (c) =>
     withScope(c, resolveScope, async (scope) => {
       const body = z
-        .object({ name: ProfileNameSchema })
+        .object({
+          name: ProfileNameSchema,
+          /** Refuse a profile that already exists instead of returning it. */
+          exclusive: z.boolean().default(false),
+        })
         .parse(await c.req.json());
-      return c.json(await manager.createProfile(scope, body.name));
+      return c.json(
+        await manager.profiles.create(scope, body.name, body.exclusive),
+      );
     }),
+  );
+
+  app.get("/v1/profiles/:name", (c) =>
+    withScope(c, resolveScope, async (scope) =>
+      c.json(await manager.profiles.read(scope, c.req.param("name"))),
+    ),
+  );
+
+  app.delete("/v1/profiles/:name", (c) =>
+    withScope(c, resolveScope, async (scope) =>
+      c.json(
+        await manager.profiles.deleteTemporary(scope, c.req.param("name")),
+      ),
+    ),
   );
 
   app.post("/v1/profiles/:name/start", (c) =>
@@ -91,6 +111,14 @@ export function mountRestShim(
       );
       return c.json(await manager.createSession(scope, input));
     }),
+  );
+
+  app.get("/v1/sessions/:sessionId", (c) =>
+    withScope(c, resolveScope, (scope) =>
+      Promise.resolve(
+        c.json(manager.readSession(scope, c.req.param("sessionId"))),
+      ),
+    ),
   );
 
   app.delete("/v1/sessions/:sessionId", (c) =>

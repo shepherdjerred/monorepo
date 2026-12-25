@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
-import type { Browser } from "patchright-core";
+import type { ProfileDetail } from "#contract/accessibility-schemas.ts";
 import type { BrowserEvent } from "#contract/fleet-schemas.ts";
 import {
   type CreateSessionInput,
@@ -26,6 +26,8 @@ import {
   launchEphemeralContext,
   launchPersistentProfileSession,
 } from "./session-launch.ts";
+import { ProfileGuard } from "./profile-guard.ts";
+import { SharedBrowser } from "./shared-browser.ts";
 import {
   bestEffort,
   BrowserNotFoundError,
@@ -62,41 +64,24 @@ export class SessionPool {
     string,
     Promise<SessionInfo>
   >();
+  private readonly profileGuard: ProfileGuard;
+  private readonly sharedBrowser: SharedBrowser;
   private inFlightEphemeral = 0;
   private inFlightPersistent = 0;
-  private sharedBrowser: Browser | null = null;
-  private sharedBrowserPending: Promise<Browser> | null = null;
 
-  constructor(private readonly cfg: PoolRuntimeConfig) {}
-
-  isSharedPoolRunning(): boolean {
-    return this.sharedBrowser?.isConnected() === true;
-  }
-
-  private async launchSharedLocked(): Promise<Browser> {
-    try {
-      const binaryPath = await this.cfg.getBinaryPath();
-      const browser = await this.cfg.adapter.launchSharedBrowser({
+  constructor(private readonly cfg: PoolRuntimeConfig) {
+    this.profileGuard = new ProfileGuard(cfg.profilesDir);
+    this.sharedBrowser = new SharedBrowser(async () => {
+      const binaryPath = await cfg.getBinaryPath();
+      return cfg.adapter.launchSharedBrowser({
         ...(binaryPath === null ? {} : { executablePath: binaryPath }),
         headless: true,
       });
-      browser.on("disconnected", () => {
-        if (this.sharedBrowser === browser) this.sharedBrowser = null;
-      });
-      this.sharedBrowser = browser;
-      return browser;
-    } finally {
-      this.sharedBrowserPending = null;
-    }
+    });
   }
 
-  ensureSharedBrowser(): Promise<Browser> {
-    if (this.sharedBrowser?.isConnected() === true) {
-      return Promise.resolve(this.sharedBrowser);
-    }
-    this.sharedBrowserPending ??= this.launchSharedLocked();
-    return this.sharedBrowserPending;
-  }
+  isSharedPoolRunning = () => this.sharedBrowser.isRunning();
+  ensureSharedBrowser = () => this.sharedBrowser.ensure();
 
   private countByMode(mode: "ephemeral-pool" | "persistent-profile"): number {
     let count = 0;
@@ -161,12 +146,35 @@ export class SessionPool {
     });
   }
 
+  private async closeSession(session: ManagedSession): Promise<void> {
+    await this.cleanupRecord(session.id);
+    await bestEffort(() => session.context.close());
+  }
+
+  /** Chrome uses a profile's files in every state except "stopped". */
+  profileState(name: string): ProfileDetail["state"] {
+    const busy = this.profileGuard.busyWith(name);
+    if (busy !== null) return busy;
+    if (this.pendingProfileStarts.has(name)) return "starting";
+    return this.profileSessions.has(name) ? "running" : "stopped";
+  }
+
+  profileSession(name: string): ManagedSession | undefined {
+    const sessionId = this.profileSessions.get(name);
+    return sessionId === undefined ? undefined : this.sessions.get(sessionId);
+  }
+
+  deleteTemporaryProfile = (name: string) =>
+    this.profileGuard.deleteTemporary(name, this.profileState(name));
+
   async revokeSession(scope: ScopeName, sessionId: string): Promise<boolean> {
     const session = this.sessions.get(sessionId);
     if (session === undefined) return false;
     assertScopeOwnsSession(scope, session, "revoke");
-    await this.cleanupRecord(sessionId);
-    await bestEffort(() => session.context.close());
+    await this.profileGuard.whileStopping(
+      session.profileName,
+      this.closeSession(session),
+    );
     this.cfg.recordEvent({
       kind: "session_revoked",
       sessionId,
@@ -256,6 +264,7 @@ export class SessionPool {
     releaseSlot: () => void,
   ): Promise<SessionInfo> {
     try {
+      await this.profileGuard.beforeStart(name);
       const sessionId = `ses_${randomUUID().slice(0, 12)}`;
       const session = await launchPersistentProfileSession({
         sessionId,
@@ -346,13 +355,8 @@ export class SessionPool {
     for (const id of expiredIds) {
       await bestEffort(() => this.revokeSession("local", id));
     }
-    if (
-      this.sharedBrowser !== null &&
-      this.countByMode("ephemeral-pool") === 0
-    ) {
-      const browser = this.sharedBrowser;
-      this.sharedBrowser = null;
-      await bestEffort(() => browser.close());
+    if (this.countByMode("ephemeral-pool") === 0) {
+      await this.sharedBrowser.close();
     }
     return expiredIds;
   }
@@ -386,10 +390,6 @@ export class SessionPool {
     for (const id of this.sessions.keys()) {
       await bestEffort(() => this.revokeSession("local", id));
     }
-    if (this.sharedBrowser !== null) {
-      const browser = this.sharedBrowser;
-      this.sharedBrowser = null;
-      await bestEffort(() => browser.close());
-    }
+    await this.sharedBrowser.close();
   }
 }

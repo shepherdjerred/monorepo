@@ -228,12 +228,21 @@ export async function closeManagedTab(options: {
   readonly tabs: Map<string, ManagedTab>;
   readonly sessions: ReadonlyMap<string, ManagedSession>;
   readonly assertOwned: (scope: ScopeName, sessionId: string) => void;
-}): Promise<boolean> {
+  readonly keepLastHeadedPage: boolean;
+}): Promise<{ closed: boolean; kept: boolean }> {
   const tab = options.tabs.get(options.tabId);
-  if (tab === undefined) return false;
+  if (tab === undefined) return { closed: false, kept: false };
   options.assertOwned(options.scope, tab.sessionId);
+  const session = options.sessions.get(tab.sessionId);
+  if (
+    options.keepLastHeadedPage &&
+    session?.headed === true &&
+    session.context.pages().every((page) => page === tab.page)
+  ) {
+    return { closed: false, kept: true };
+  }
   options.tabs.delete(options.tabId);
-  options.sessions.get(tab.sessionId)?.tabIds.delete(options.tabId);
+  session?.tabIds.delete(options.tabId);
   await bestEffort(() => tab.page.close());
-  return true;
+  return { closed: true, kept: false };
 }

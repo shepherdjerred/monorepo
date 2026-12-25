@@ -49,7 +49,7 @@ describe("browser server error reporting", () => {
 
       const restFailure = new Error("disk is gone");
       const create = vi
-        .spyOn(manager, "createProfile")
+        .spyOn(manager.profiles, "create")
         .mockRejectedValueOnce(restFailure);
       expect(await createOverRest("one")).toBe(500);
       expect(reported).toEqual([restFailure]);

@@ -12,12 +12,21 @@ export type BrowserCapability =
   | "fileScheme"
   | "admin"
   | "manageProfiles"
+  | "deleteTemporaryProfile"
   | "heartbeat";
 
 export type ScopePolicy = {
   readonly capabilities: ReadonlySet<BrowserCapability>;
   readonly allowedProfilePatterns: readonly RegExp[];
 };
+
+/** The anonymous profiles promotion creates for one read and then deletes. */
+const TEMPORARY_PROFILE_RE =
+  /^storm-public-[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/u;
+
+export function isTemporaryProfileName(name: string): boolean {
+  return TEMPORARY_PROFILE_RE.test(name);
+}
 
 const ALL_PROFILES = [/.*/u] as const;
 
@@ -30,6 +39,7 @@ export const SCOPE_POLICIES: Readonly<Record<ScopeName, ScopePolicy>> = {
       "addInitScript",
       "admin",
       "heartbeat",
+      "deleteTemporaryProfile",
     ]),
     allowedProfilePatterns: ALL_PROFILES,
   },
@@ -42,12 +52,13 @@ export const SCOPE_POLICIES: Readonly<Record<ScopeName, ScopePolicy>> = {
       "browse",
       "evaluate",
       "addInitScript",
+      "deleteTemporaryProfile",
     ]),
+    // One signed-in profile per promotion account (Reddit's is
+    // storm-promotion-reddit), and the anonymous ones.
     allowedProfilePatterns: [
-      /^reddit-[\w.-]+$/iu,
-      /^builtbybit(?:-[\w.-]+)?$/iu,
-      /^promotion(?:-[\w.-]+)?$/iu,
-      /^default$/iu,
+      /^storm-promotion-[a-z\d][\w.-]*$/u,
+      TEMPORARY_PROFILE_RE,
     ],
   },
   media: {

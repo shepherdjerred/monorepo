@@ -232,8 +232,16 @@ export function mountTabRestShim(
 
   app.post("/v1/tabs/:tabId/close", (c) =>
     withScope(c, resolveScope, async (scope) => {
-      const closed = await manager.closeTab(scope, c.req.param("tabId"));
-      return c.json({ closed });
+      const { keepLastHeadedPage } = z
+        .object({ keepLastHeadedPage: z.boolean().default(false) })
+        .parse(await readOptionalJson(c.req.raw));
+      return c.json(
+        await manager.closeTabUnlessLast(
+          scope,
+          c.req.param("tabId"),
+          keepLastHeadedPage,
+        ),
+      );
     }),
   );
 
