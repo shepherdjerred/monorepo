@@ -36,7 +36,13 @@ memberlist:
 multitenancy_enabled: {{ .Values.tempo.multitenancyEnabled }}
 usage_report:
   reporting_enabled: {{ .Values.tempo.reportingEnabled }}
-compactor:
+backend_scheduler:
+  provider:
+    compaction:
+      compaction:
+        block_retention: {{ .Values.tempo.retention }}
+        max_block_bytes: ${MAX_COMPACTED_BLOCK_BYTES.toString()}
+backend_worker:
   compaction:
     block_retention: {{ .Values.tempo.retention }}
     max_block_bytes: ${MAX_COMPACTED_BLOCK_BYTES.toString()}
@@ -44,8 +50,6 @@ distributor:
   max_attribute_bytes: ${MAX_TRACE_BYTES.toString()}
   receivers:
     {{- toYaml .Values.tempo.receivers | nindent 4 }}
-ingester:
-  {{- toYaml .Values.tempo.ingester | nindent 2 }}
 server:
   {{- toYaml .Values.tempo.server | nindent 2 }}
 storage:
@@ -72,8 +76,6 @@ metrics_generator:
       {{- else }}
       - url: {{ .Values.tempo.metricsGenerator.remoteWriteUrl }}
       {{- end }}
-  traces_storage:
-    path: {{ .Values.tempo.metricsGenerator.traces_storage.path | quote }}
 {{- end }}
 `);
 
@@ -226,14 +228,13 @@ export function createTempoApp(chart: Chart) {
           // the generator pod runs but processes nothing — required for the
           // generator to populate its hash ring with actual work to do.
           metrics_generator: {
-            processors: ["service-graphs", "span-metrics", "local-blocks"],
+            processors: ["service-graphs", "span-metrics"],
           },
         },
       },
       // Metrics-generator derives Prometheus metrics from spans (service graph,
-      // span metrics) and serves TraceQL `rate()` / `quantile_over_time()`
-      // queries used by Grafana's Service Graph and Traces panel. Without this
-      // block, those queries fail with `error finding generators: empty ring`.
+      // span metrics) for Grafana's Service Graph. The live-store and stored
+      // blocks serve TraceQL metrics queries such as `rate()`.
       metricsGenerator: {
         enabled: true,
         remoteWriteUrl:
@@ -241,7 +242,6 @@ export function createTempoApp(chart: Chart) {
         processor: {
           service_graphs: {},
           span_metrics: {},
-          local_blocks: { filter_server_spans: false },
         },
         // Reuse the same PVC mounted at /var/tempo so the generator WAL
         // survives pod restarts.
@@ -258,17 +258,13 @@ export function createTempoApp(chart: Chart) {
             },
           ],
         },
-        traces_storage: {
-          path: "/var/tempo/metrics-generator-traces",
-        },
       },
-      // Replace the chart's 1 GiB ballast with a soft Go memory limit that
-      // targets 1 GiB of headroom for file cache and other memory.
-      memBallastSizeMbs: 0,
       // Expand `${AWS_ACCESS_KEY_ID}` / `${AWS_SECRET_ACCESS_KEY}` from pod
       // env at startup so S3 credentials never appear in the ConfigMap.
       extraArgs: { "config.expand-env": "true" },
       extraEnv: [
+        // A soft Go memory limit that leaves 1 GiB of headroom under the
+        // container limit for file cache and other memory.
         { name: "GOMEMLIMIT", value: "3GiB" },
         {
           name: "AWS_ACCESS_KEY_ID",

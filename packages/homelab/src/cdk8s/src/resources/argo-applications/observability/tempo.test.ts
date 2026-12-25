@@ -42,7 +42,6 @@ const TempoApplicationSchema = z.object({
           }),
           tempo: z.object({
             retention: z.string(),
-            memBallastSizeMbs: z.number(),
             extraArgs: z.record(z.string(), z.string()),
             extraEnv: z.array(EnvEntrySchema),
             resources: z.object({ limits: z.object({ memory: z.string() }) }),
@@ -128,7 +127,6 @@ function tempoApplication() {
 describe("Tempo Argo CD application", () => {
   it("leaves Go memory headroom within the container limit", () => {
     const { tempo } = tempoApplication().spec.source.helm.valuesObject;
-    expect(tempo.memBallastSizeMbs).toBe(0);
     expect(tempo.extraEnv).toContainEqual({
       name: "GOMEMLIMIT",
       value: "3GiB",
@@ -142,10 +140,14 @@ describe("Tempo Argo CD application", () => {
     expect(source.repoURL).toBe(
       "https://grafana-community.github.io/helm-charts",
     );
-    expect(source.targetRevision).toBe("2.4.0");
+    expect(source.targetRevision).toBe("3.2.1");
 
     const { config, tempo } = source.helm.valuesObject;
-    expect(config).toContain("max_block_bytes: 67108864");
+    // The worker enforces both limits, so they must not live only in the
+    // scheduler that plans its jobs.
+    const workerConfig = config.slice(config.indexOf("backend_worker:"));
+    expect(workerConfig).toContain("max_block_bytes: 67108864");
+    expect(workerConfig).toMatch(/block_retention: .*tempo\.retention/u);
     expect(config).toContain("max_attribute_bytes: 50000000");
 
     expect(tempo.extraArgs).toEqual({ "config.expand-env": "true" });

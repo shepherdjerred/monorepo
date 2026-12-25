@@ -696,7 +696,7 @@
         "registryUrl": "https://grafana-community.github.io/helm-charts",
         "versioning": "semver"
       },
-      "value": "2.4.0",
+      "value": "3.2.1",
       "component": true
     },
     {
