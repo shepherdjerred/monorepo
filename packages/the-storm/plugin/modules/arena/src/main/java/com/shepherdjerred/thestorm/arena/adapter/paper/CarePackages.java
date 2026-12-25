@@ -1,9 +1,12 @@
 package com.shepherdjerred.thestorm.arena.adapter.paper;
 
 import com.shepherdjerred.thestorm.arena.domain.ArenaCopy;
+import com.shepherdjerred.thestorm.arena.domain.game.Phase;
 import com.shepherdjerred.thestorm.arena.domain.upgrade.CarePackagePerk;
 import com.shepherdjerred.thestorm.arena.domain.upgrade.CarePackageState;
 import com.shepherdjerred.thestorm.arena.domain.upgrade.CarePackageTier;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
@@ -82,7 +85,7 @@ final class CarePackages {
     var state = state(player.getUniqueId());
     var draft = state.enqueue(wave, boss, context.random());
     var crate = crateItem(draft.tier());
-    player.getInventory().addItem(crate);
+    Hotbar.give(player.getInventory(), crate);
     player.getWorld().playSound(Places.at(player), Sound.BLOCK_BEACON_ACTIVATE, 0.9f, 1.35f);
     player
         .getWorld()
@@ -144,8 +147,23 @@ final class CarePackages {
     applyClaim(player, state, claimed.orElseThrow().perk());
   }
 
-  void tick(Collection<Player> fighters) {
+  void tick(Collection<Player> fighters, Phase phase, Instant now) {
     combat.tick(fighters, states);
+    if (phase instanceof Phase.Intermission pause) {
+      countdown(fighters, Duration.between(now, pause.at()));
+    }
+  }
+
+  /** Shows fighters who still have a perk to pick how long until the next wave. */
+  private void countdown(Collection<Player> fighters, Duration left) {
+    var seconds = Math.max(0, left.plusMillis(999).toSeconds());
+    for (var player : fighters) {
+      var state = states.get(player.getUniqueId());
+      if (state != null && state.pendingCount() > 0) {
+        player.sendActionBar(
+            Component.text(ArenaCopy.carePackagePickCountdown(seconds), NamedTextColor.GOLD));
+      }
+    }
   }
 
   /** Cleans up all transient attributes and per-fighter state BEFORE snapshot restoration. */

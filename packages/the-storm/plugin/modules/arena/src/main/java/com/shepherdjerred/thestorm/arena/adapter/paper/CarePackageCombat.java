@@ -91,7 +91,8 @@ final class CarePackageCombat {
     keys.tag(apples);
     var totem = ItemStack.of(Material.TOTEM_OF_UNDYING, 1);
     keys.tag(totem);
-    player.getInventory().addItem(apples, totem);
+    Hotbar.give(player.getInventory(), apples);
+    Hotbar.give(player.getInventory(), totem);
     player.getWorld().playSound(Places.at(player), Sound.ENTITY_PLAYER_LEVELUP, 0.9f, 1.25f);
     player
         .getWorld()

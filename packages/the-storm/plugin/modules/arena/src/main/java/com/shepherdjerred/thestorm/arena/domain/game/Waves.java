@@ -186,8 +186,15 @@ final class Waves {
     if (wave == draft.setup.table().finalWave()) {
       victory(draft, wave);
     } else {
-      draft.phase = new Intermission(wave + 1, now.plus(draft.setup.timing().between()));
+      var timing = draft.setup.timing();
+      var pause = picksPerk(wave) ? timing.perkPick() : timing.between();
+      draft.phase = new Intermission(wave + 1, now.plus(pause));
     }
+  }
+
+  /** Whether clearing {@code wave} hands every fighter a Care Package. */
+  private static boolean picksPerk(int wave) {
+    return wave % 5 == 0;
   }
 
   private static void grantCheckpoints(Draft draft, int wave) {
@@ -197,7 +204,7 @@ final class Waves {
           .fighters()
           .forEach(fighter -> draft.effect(new GameEffect.GrantHeartContainer(fighter.id(), wave)));
     }
-    if (wave % 5 != 0) {
+    if (!picksPerk(wave)) {
       return;
     }
     draft.effect(new GameEffect.RestockChests());

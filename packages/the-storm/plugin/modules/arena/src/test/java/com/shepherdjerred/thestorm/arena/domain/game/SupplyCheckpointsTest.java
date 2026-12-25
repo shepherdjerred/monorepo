@@ -28,10 +28,10 @@ final class SupplyCheckpointsTest {
                 new GameEffect.Upgrade(Samples.BOB, "knight", 6),
                 new GameEffect.GrantCarePackage(Samples.ALICE, 5, false),
                 new GameEffect.GrantCarePackage(Samples.BOB, 5, false));
-        assertThat(play.tick(1, 0)).isEmpty();
-        play.tick(4, 0);
+        assertThat(play.tick(19, 0)).as("20 seconds to pick a perk").isEmpty();
+        play.tick(1, 0);
       } else {
-        var next = play.tick(5, 0);
+        var next = play.tick(wave % 5 == 0 ? 20 : 5, 0);
         if (wave == 10) {
           assertThat(cleared)
               .contains(
