@@ -13,6 +13,9 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import org.jooq.Field;
+import org.jooq.Record;
+import org.jooq.Select;
+import org.jooq.impl.DSL;
 
 /** All values are bound parameters; evidence stays in the backed-up game volume. */
 public final class JooqEvidenceStore implements EvidenceStore {
@@ -201,44 +204,48 @@ public final class JooqEvidenceStore implements EvidenceStore {
             .formatJSON());
   }
 
+  private static final Field<String> CREATED_AT = field("created_at", String.class);
+  private static final Field<Long> ROW = field("rowid", Long.class);
+
+  private static List<Field<?>> columns() {
+    return List.of(
+        field("id"),
+        field("player"),
+        field("name"),
+        field("surface"),
+        field("audience"),
+        field("object_ref"),
+        field("original_text"),
+        field("components"),
+        CREATED_AT);
+  }
+
   /** Walks the player's {@code safety_player_time} index, so it never reads other players' rows. */
+  static Select<Record> datedQuery(UUID player, EvidenceBefore before, String text, int limit) {
+    var start = stamp(before.time());
+    return DSL.select(columns())
+        .select(ROW)
+        .from(table("safety_submission"))
+        .where(field("player", String.class).eq(player.toString()))
+        .and(CREATED_AT.le(start))
+        .and(CREATED_AT.lt(start).or(ROW.lt(before.row())))
+        .and(field("original_text", String.class).containsIgnoreCase(text))
+        .orderBy(CREATED_AT.desc(), ROW.desc())
+        .limit(limit);
+  }
+
   @Override
   public CompletableFuture<Page> searchBefore(
       UUID player, EvidenceBefore before, String text, int limit) {
-    var time = field("created_at", String.class);
-    var row = field("rowid", Long.class);
-    var start = stamp(before.time());
-    var columns =
-        new Field<?>[] {
-          field("id"),
-          field("player"),
-          field("name"),
-          field("surface"),
-          field("audience"),
-          field("object_ref"),
-          field("original_text"),
-          field("components"),
-          time
-        };
     return database.read(dsl -> {
-      var found =
-          dsl.select(columns)
-              .select(row)
-              .from(table("safety_submission"))
-              .where(field("player", String.class).eq(player.toString()))
-              .and(time.le(start))
-              .and(time.lt(start).or(row.lt(before.row())))
-              .and(field("original_text", String.class).containsIgnoreCase(text))
-              .orderBy(time.desc(), row.desc())
-              .limit(limit + 1)
-              .fetch();
+      var found = dsl.fetch(datedQuery(player, before, text, limit + 1));
       var older = Optional.<EvidenceBefore>empty();
       if (found.size() > limit) {
         found.removeLast();
         var last = found.getLast();
-        older = Optional.of(new EvidenceBefore(Instant.parse(last.get(time)), last.get(row)));
+        older = Optional.of(new EvidenceBefore(Instant.parse(last.get(CREATED_AT)), last.get(ROW)));
       }
-      return new Page(found.into(columns).formatJSON(), older);
+      return new Page(found.into(columns().toArray(Field[]::new)).formatJSON(), older);
     });
   }
 

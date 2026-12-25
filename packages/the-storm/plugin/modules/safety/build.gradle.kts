@@ -2,10 +2,7 @@ plugins { id("storm.module-conventions") }
 
 val libs = the<VersionCatalogsExtension>().named("libs")
 
-dependencies {
-  compileOnly(libs.findLibrary("grim").get()) { isTransitive = false }
-  testImplementation(libs.findLibrary("mockito").get())
-}
+dependencies { compileOnly(libs.findLibrary("grim").get()) { isTransitive = false } }
 
 tasks.processResources {
   from(rootProject.file("../../storm-brain/contracts/content-moderation.json")) {

@@ -285,10 +285,14 @@ final class EvidenceQueriesTest {
           .isEqualTo(JSON.readTree(store.search("Alice", "", 20).join()).required("records"));
       var plan =
           database
-              .read(dsl ->
-                  dsl.fetch(
-                          "EXPLAIN QUERY PLAN SELECT id, rowid FROM safety_submission WHERE player = 'p' AND created_at <= 't' AND (created_at < 't' OR rowid < 5) ORDER BY created_at DESC, rowid DESC LIMIT 21")
-                      .getValues("detail", String.class))
+              .read(dsl -> {
+                var query =
+                    JooqEvidenceStore.datedQuery(PLAYER, new EvidenceBefore(NOW, 5), "word", 21);
+                return dsl.fetch(
+                        "EXPLAIN QUERY PLAN " + dsl.render(query),
+                        dsl.extractBindValues(query).toArray())
+                    .getValues("detail", String.class);
+              })
               .join();
       assertThat(plan).singleElement().asString().contains("USING INDEX safety_player_time");
     }

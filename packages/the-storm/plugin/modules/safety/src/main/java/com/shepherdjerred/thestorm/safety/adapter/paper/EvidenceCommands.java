@@ -5,6 +5,7 @@ import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.players.KnownPlayer;
 import com.shepherdjerred.thestorm.core.players.PlayerDirectory;
+import com.shepherdjerred.thestorm.core.players.PlayerNames;
 import com.shepherdjerred.thestorm.core.safety.ContentSubmission;
 import com.shepherdjerred.thestorm.safety.app.EvidenceStore;
 import com.shepherdjerred.thestorm.safety.domain.ContentRules;
@@ -81,7 +82,7 @@ public final class EvidenceCommands {
     }
     var before = parsed.orElseThrow();
     var _ =
-        playerId(player)
+        subject(player)
             .whenCompleteAsync(
                 (found, failure) -> {
                   if (failure != null) {
@@ -98,33 +99,52 @@ public final class EvidenceCommands {
                         () ->
                             store
                                 .searchBefore(
-                                    found.orElseThrow(), before, ContentRules.redact(words), LIMIT)
-                                .thenApply(page -> page(player, before, words, page)));
+                                    found.orElseThrow().id(),
+                                    before,
+                                    ContentRules.redact(words),
+                                    LIMIT)
+                                .thenApply(page -> page(found.orElseThrow(), before, words, page)));
                 },
                 context.scheduler().mainThread());
     return 1;
   }
 
-  private CompletableFuture<Optional<UUID>> playerId(String player) {
+  /** The account a dated search reads, shown in its reply so staff can tell a reused name. */
+  private record Subject(UUID id, String name) {}
+
+  private CompletableFuture<Optional<Subject>> subject(String player) {
+    UUID id;
     try {
-      return CompletableFuture.completedFuture(Optional.of(UUID.fromString(player)));
+      id = UUID.fromString(player);
     } catch (IllegalArgumentException name) {
-      return players.byName(player).thenApply(known -> known.map(KnownPlayer::uuid));
+      return players
+          .byName(player)
+          .thenApply(known -> known.map(found -> new Subject(found.uuid(), found.lastName())));
     }
+    // Evidence can exist for an ID that never finished joining, so an unknown one is still read.
+    return players
+        .byId(id)
+        .thenApply(known ->
+            Optional.of(
+                new Subject(id, known.map(KnownPlayer::lastName).orElse(PlayerNames.UNKNOWN))));
   }
 
   private static Component page(
-      String player, EvidenceBefore before, String words, EvidenceStore.Page page) {
+      Subject subject, EvidenceBefore before, String words, EvidenceStore.Page page) {
     var reply =
         Component.text()
             .append(Component.text(page.rows()))
             .append(Component.newline())
-            .append(Component.text(SafetyCopy.adminEvidenceBeforePage(before.time())))
+            .append(
+                Component.text(
+                    SafetyCopy.adminEvidenceBeforePage(
+                        subject.name(), subject.id(), before.time())))
             .append(Component.newline());
     if (page.older().isEmpty())
       return reply.append(Component.text(SafetyCopy.adminEvidenceBeforeEnd())).build();
+    // The ID, not the typed name, so another account can't take over between pages.
     var command =
-        ("/safety search " + player + " " + page.older().orElseThrow().option() + " " + words)
+        ("/safety search " + subject.id() + " " + page.older().orElseThrow().option() + " " + words)
             .strip();
     return reply
         .append(
