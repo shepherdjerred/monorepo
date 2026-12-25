@@ -12,7 +12,7 @@ const migration = await Bun.file(
   new URL("livemap-storage/livemap.py", import.meta.url),
 ).text();
 
-/** Retain the original claim alongside its backed-up replacement. */
+/** Retain the original claim alongside its replacement. Neither is backed up. */
 export function liveMapStorageResources(): object[] {
   return [
     ...[LEGACY_RENDER_CLAIM, LIVEMAP_CLAIM].map((claimName) => ({

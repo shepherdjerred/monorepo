@@ -458,8 +458,8 @@
   {
     "namespace": "minecraft-tsmc",
     "name": "minecraft-tsmc-livemap",
-    "backup": "enabled",
-    "reason": "LiveMap tiles and renderer state copied from the retained render claim"
+    "backup": "disabled",
+    "reason": "Rebuildable LiveMap tiles and renderer state - LiveMap renders them again from the worlds, which are backed up"
   },
   {
     "namespace": "minecraft-tsmc",
