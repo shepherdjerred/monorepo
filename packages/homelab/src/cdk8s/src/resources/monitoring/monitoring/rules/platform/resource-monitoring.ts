@@ -177,7 +177,7 @@ export function getResourceMonitoringRuleGroups(): PrometheusRuleSpecGroups[] {
           annotations: {
             summary: "PVC is projected to fill within 60 days",
             description: escapePrometheusTemplate(
-              "PersistentVolumeClaim {{ $labels.namespace }}/{{ $labels.persistentvolumeclaim }} is projected to run out of space in roughly {{ $value | humanizeDuration }} based on its 7-day trend. ZFS snapshots count against the quota, so free space can fall while live data stays flat. Review data retention for the workload or plan a PVC capacity increase in cdk8s.",
+              "PersistentVolumeClaim {{ $labels.namespace }}/{{ $labels.persistentvolumeclaim }} is projected to run out of space in roughly {{ $value | humanizeDuration }} based on its 7-day trend. ZFS snapshots count against the quota, so free space can fall while live data stays flat. Compare snapshot space with live data: if snapshots hold it, shorten the backup retention or plan a PVC capacity increase in cdk8s; otherwise review data retention for the workload.",
             ),
           },
           expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
@@ -191,7 +191,7 @@ export function getResourceMonitoringRuleGroups(): PrometheusRuleSpecGroups[] {
           annotations: {
             summary: "PVC is projected to fill within 14 days",
             description: escapePrometheusTemplate(
-              "PersistentVolumeClaim {{ $labels.namespace }}/{{ $labels.persistentvolumeclaim }} is projected to exhaust free space in roughly {{ $value | humanizeDuration }} based on its 7-day trend, risking imminent write failures. ZFS snapshots count against the quota, so free space can fall while live data stays flat. Reclaim space inside the volume or expand the PVC storage request promptly.",
+              "PersistentVolumeClaim {{ $labels.namespace }}/{{ $labels.persistentvolumeclaim }} is projected to exhaust free space in roughly {{ $value | humanizeDuration }} based on its 7-day trend, risking imminent write failures. ZFS snapshots count against the quota, so free space can fall while live data stays flat. Expire unneeded snapshots or expand the PVC storage request in cdk8s promptly. Deleting files frees nothing while a snapshot still holds them.",
             ),
           },
           expr: PrometheusRuleSpecGroupsRulesExpr.fromString(

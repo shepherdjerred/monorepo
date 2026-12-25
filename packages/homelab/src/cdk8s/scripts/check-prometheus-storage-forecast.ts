@@ -26,6 +26,10 @@ const raw = [
     series: `kubelet_volume_stats_capacity_bytes{${namespace},${pvc},instance="node:10250"}`,
     values: "256000000000+0x744",
   },
+  {
+    series: `kube_persistentvolumeclaim_resource_requests_storage_bytes{${namespace},${pvc}}`,
+    values: "256000000000+0x744",
+  },
 ];
 const cap = (value: number) => ({
   series: `prometheus_tsdb_retention_limit_bytes{${namespace},pod="prom",instance="prom:9090"}`,

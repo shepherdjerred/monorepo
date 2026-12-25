@@ -47,6 +47,26 @@ export const zfsPvcUsageExpression = `label_replace(
 * on (volumename) group_left(namespace, persistentvolumeclaim)
 ${ZFS_PVC_OWNER}`;
 
+/**
+ * Claims whose free space is their whole pool's, because the pool has less left
+ * than the claim's quota. Expanding such a claim adds nothing;
+ * ZfsPoolProjectedFull covers the pool.
+ */
+export const zfsPoolBoundPvcExpression = `label_replace(
+  label_replace(
+    zfs_dataset_available_bytes{dataset_name=~".*/pvc-.*"},
+    "pool", "$1", "dataset_name", "(.*)/pvc-.*"
+  )
+  >= on (node, pool) group_left()
+  0.99 * label_replace(
+    max by (node, dataset_name) (zfs_dataset_available_bytes{dataset_name!~".*/.*"}),
+    "pool", "$1", "dataset_name", "(.*)"
+  ),
+  "volumename", "$1", "dataset_name", ".*/(pvc-.*)"
+)
+* on (volumename) group_left(namespace, persistentvolumeclaim)
+${ZFS_PVC_OWNER}`;
+
 const BUILDKITD_CACHE_PVC_SELECTOR =
   'kube_persistentvolumeclaim_info{namespace="buildkitd",persistentvolumeclaim=~"buildkitd-cache.*"}';
 
