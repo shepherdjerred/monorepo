@@ -114,7 +114,13 @@ public final class SafetyModule implements StormModule {
             context, service);
     manager.registerEvents(existing, context.plugin());
     existing.loaded();
-    var commands = new EvidenceCommands(context, store);
+    var commands =
+        new EvidenceCommands(
+            context,
+            store,
+            context
+                .services()
+                .require(com.shepherdjerred.thestorm.core.players.PlayerDirectory.class));
     context
         .lifecycle()
         .registerEventHandler(
