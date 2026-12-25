@@ -343,6 +343,8 @@ model MediaItem {
   backdropPath            String?
   overview                String?
   artworkObservedAt       DateTime?
+  /// Whether a series release may omit its year; null until TMDB answers.
+  titleDistinct           Boolean?
   releaseDates            MediaReleaseDate[]
   subtitlePolicies        MediaSubtitlePolicyVersion[]
   id                      String                       @id @default(uuid())

@@ -16,9 +16,9 @@ import { defaultScope } from "#shared/editions/scope.ts";
 import {
   CandidateSearchProgress,
   collectProviderSearchRound,
-  includeFeedObservation,
   providerSearchTransition,
 } from "./progress.ts";
+import { includeFeedObservation } from "./feed-observation.ts";
 
 type Candidate = NonNullable<
   NonNullable<
@@ -98,28 +98,44 @@ export async function searchEpisodeProviders(input: {
     progress,
     cipher: context.cipher,
     assess,
-    readPage: (id, page) =>
-      context.providers.withProvider(
-        id,
-        async (client) => {
-          await assertAuthority();
-          if (client.searchPage !== undefined)
-            return client.searchPage({ ...search, page });
-          if (page !== 1)
-            throw new Error(
-              "Tracker changed its episode search paging capability",
-            );
-          const candidates = await client.search({ ...search, page });
-          return {
-            candidates,
-            nextPage: null,
-            listingIds: candidates.map(
-              ({ providerReleaseId }) => providerReleaseId,
-            ),
-          };
-        },
-        { deferLocalPacing: true },
-      ),
+    readPage: (id, page) => {
+      const load = () =>
+        context.providers.withProvider(
+          id,
+          async (client) => {
+            await assertAuthority();
+            if (client.searchPage !== undefined)
+              return client.searchPage({ ...search, page });
+            if (page !== 1)
+              throw new Error(
+                "Tracker changed its episode search paging capability",
+              );
+            const candidates = await client.search({ ...search, page });
+            return {
+              candidates,
+              nextPage: null,
+              listingIds: candidates.map(
+                ({ providerReleaseId }) => providerReleaseId,
+              ),
+            };
+          },
+          { deferLocalPacing: true },
+        );
+      const provider = providers.find((entry) => entry.id === id);
+      return context.searchPages === undefined
+        ? load()
+        : context.searchPages.read(
+            identityHash({
+              id,
+              page,
+              search,
+              configuration: provider?.configuration ?? null,
+              credentialId: provider?.credentialId ?? null,
+            }),
+            now(),
+            load,
+          );
+    },
   });
   const transition = await providerSearchTransition(progress, {
     db: context.db,

@@ -60,3 +60,16 @@ export function canonicalReferences(root: {
     ],
   };
 }
+
+/** How a release name must identify this series, for the release matcher. */
+export function seriesReleaseIdentity(root: {
+  title: string;
+  year: number | null;
+  titleDistinct: boolean | null;
+}) {
+  return {
+    seriesTitle: root.title,
+    ...(root.year === null ? {} : { seriesYear: root.year }),
+    ...(root.titleDistinct === true ? { seriesTitleDistinct: true } : {}),
+  };
+}

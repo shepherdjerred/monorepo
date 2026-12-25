@@ -291,6 +291,8 @@ test("re-scanning preserves managed asset properties and catalog refresh reuses 
   // Run TMDB catalog refresh for Silo and verify existing season/episode rows are reused in place.
   const cipher = new CredentialCipher(randomBytes(32).toString("base64"));
   const ctx = createAutomationTestContext(db, cipher, async (url) => {
+    if (url.pathname.endsWith("/search/tv"))
+      return Response.json({ results: [] });
     if (url.pathname.endsWith("/alternative_titles"))
       return Response.json({ id: 125_988, results: [] });
     if (url.pathname.endsWith("/external_ids"))

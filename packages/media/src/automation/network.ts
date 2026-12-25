@@ -26,6 +26,7 @@ import {
   PlexAccessSchema,
   type PlexExecution,
 } from "#shared/plex-events/contract.ts";
+import { SearchPageCache } from "./provider-search/page-cache.ts";
 import { DatabaseProviderRegistry } from "./providers.ts";
 import { createCatalogCoverageFacet } from "./reconciliation/library-series.ts";
 import { TmdbClient } from "#integrations/tmdb.ts";
@@ -112,6 +113,7 @@ export async function createMediaNetworkContext(
     ),
     cipher,
     providers: new DatabaseProviderRegistry(db, cipher),
+    searchPages: new SearchPageCache(),
     variantDecisions:
       createMediaVariantDecisionClient(environment) ?? undefined,
     plex: new PlexClient(plexConfig),

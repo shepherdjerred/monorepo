@@ -74,7 +74,8 @@ export function sourceIdentityProof(
     basis:
       strong.length > 0
         ? ("strong_reference" as const)
-        : ("title_year" as const),
+        : // The catalog's title and year; a distinct title may leave its year out.
+          ("title_year" as const),
     references: strong.map((reference) =>
       CatalogReferenceSchema.parse({
         kind: reference.kind,

@@ -259,6 +259,7 @@ describe("interactive search and grab services", () => {
             kind: "movie",
             title: "Dune",
             year: 2021,
+            titleDistinct: null,
             tmdbId: 438_631,
             externalIds: {},
             runtimeMinutes: 155,

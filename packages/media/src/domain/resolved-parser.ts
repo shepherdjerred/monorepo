@@ -4,6 +4,7 @@ import type {
   SourceQuality,
 } from "./resolved-contract.ts";
 import { parseResolvedAnime } from "./resolved-anime-parser.ts";
+import { technicalSceneWords } from "./release-name/scene-words.ts";
 import { qualityDefinitions } from "./quality-guide/fallback-qualities.ts";
 
 export type ParsedScene = {
@@ -23,15 +24,22 @@ const UNKNOWN: ParsedScene = {
 // Scene grammar excludes sites, brackets, editions and ambiguous source markers; verified anime is parsed separately.
 // The captured source parser fixtures verify this subset; unsupported syntax is never approximated.
 const TOKENS = new Set(
-  "480p 576p 720p 1080p 2160p amzn nf dsnp atvp hmax hulu pcok web-dl webdl webrip bluray remux complete cam hdcam telesync hdts avc hevc av1 x264 x265 h264 h265 h 264 265 dv hdr hdr10 hdr10+ dolby vision sdr truehd atmos dts hd ma aac ac3 eac3 dd ddp 2 0 5 1 7 10bit 8bit proper repack repack2 repack3 rerip real english eng jpn japanese chi mandarin chinese kor korean rus russian multi dual audio ddp5 ddp2 ddp7 dts-hd".split(
+  "480p 576p 720p 1080p 2160p amzn nf dsnp atvp hmax hulu pcok web web-dl webdl webrip bluray remux complete cam hdcam telesync hdts avc hevc av1 x264 x265 h264 h265 h 264 265 dv hdr hdr10 hdr10+ dolby vision sdr truehd atmos dts hd ma aac ac3 eac3 dd ddp 2 0 5 1 7 10bit 8bit proper repack repack2 repack3 rerip real english eng jpn japanese chi mandarin chinese kor korean rus russian multi dual audio ddp5 ddp2 ddp7 ddp51 dd5 dd2 dd+ dd+5 dd+2 aac5 aac2 opus flac flac2 dts-hd dts-hdma5 6ch 2ch 10bits dovi uhd hybrid pmtp max now".split(
     " ",
   ),
 );
 
 function sceneParts(title: string, source: ResolvedProfile["source"]) {
-  if (title.length > 4096 || !/^[\w .+&'!-]+$/u.test(title)) return null;
-  const base = title.replace(/\.(?:mkv|mp4|avi|m4v)$/iu, "");
-  const group = /-(?<group>[A-Za-z0-9]{1,64})$/u.exec(base);
+  // Index sites append their own tag, "…-GROUP[TGx]". It stays in the title the
+  // custom formats see, because some of them score it.
+  const listed = title.replace(/\.(?:mkv|mp4|avi|m4v)$/iu, "");
+  const base = listed.replace(
+    /(?<=-[A-Za-z0-9]{1,64}) ?\[[\w.-]{1,32}\]$/u,
+    "",
+  );
+  if (title.length > 4096 || !/^[\w .+&'!-]+$/u.test(base)) return null;
+  // A name cut off after "WEB-DL" has no group; "DL" is not one.
+  const group = /-(?!(?:DL|HD)$)(?<group>[a-z0-9]{1,64})$/iu.exec(base);
   if (group?.groups === undefined) return null;
   const marker =
     source === "radarr"
@@ -39,18 +47,24 @@ function sceneParts(title: string, source: ResolvedProfile["source"]) {
       : /[ ._]S\d{1,2}(?:E\d{1,3}(?:E\d{1,3})?)?[ ._]/iu.exec(base);
   if (marker === null || marker.index === 0) return null;
   const suffix = base.slice(marker.index + marker[0].length, group.index);
-  const tokens = suffix
+  const words = suffix
     .toLowerCase()
     .split(/[ ._]+/u)
     .filter(Boolean);
-  if (tokens.some((token) => !TOKENS.has(token))) return null;
+  const tokens =
+    source === "radarr"
+      ? words.every((word) => TOKENS.has(word))
+        ? words
+        : null
+      : technicalSceneWords(words, marker[0], TOKENS);
+  if (tokens === null) return null;
   const name = base.slice(0, marker.index);
   return {
     tokens,
     releaseTitle:
       source === "radarr"
-        ? `${name.includes(".") ? "A.Movie" : "A Movie"}${base.slice(marker.index)}`
-        : base,
+        ? `${name.includes(".") ? "A.Movie" : "A Movie"}${listed.slice(marker.index)}`
+        : listed,
     releaseGroup: group.groups["group"] ?? "",
   };
 }
@@ -72,6 +86,7 @@ function qualityMatch(
   );
   const sources = tokens.filter((token) =>
     [
+      "web",
       "web-dl",
       "webdl",
       "webrip",
@@ -115,7 +130,8 @@ function sourceName(
   source: ResolvedProfile["source"],
   remux: boolean,
 ) {
-  if (original === "web-dl" || original === "webdl")
+  // An untouched stream is released as "WEB-DL" or simply "WEB".
+  if (original === "web" || original === "web-dl" || original === "webdl")
     return source === "radarr" ? "webdl" : "web";
   return original === "bluray" && remux && source === "sonarr"
     ? "blurayraw"

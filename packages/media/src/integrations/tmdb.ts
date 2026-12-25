@@ -10,6 +10,7 @@ import {
   GroupIdSchema,
   MovieTitlesSchema,
   SeriesTitlesSchema,
+  SeriesNamesSchema,
   EpisodeGroupsSchema,
   EpisodeGroupSchema,
   normalizeEpisodeGroup,
@@ -157,6 +158,16 @@ export class TmdbClient {
         ),
       ),
     );
+  }
+
+  /** The best-matching series for a name, with how many people rated each. */
+  async searchSeries(query: string, signal?: AbortSignal) {
+    z.string().trim().min(1).max(200).parse(query);
+    const found = readWire(
+      SeriesNamesSchema,
+      await this.get("search/tv", { query, include_adult: "false" }, signal),
+    );
+    return found.results;
   }
 
   /** One page of a discover feed, in the shape `search` returns. */

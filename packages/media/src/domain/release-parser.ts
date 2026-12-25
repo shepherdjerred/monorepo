@@ -1,4 +1,5 @@
 import type { MediaKind, ReleaseAttributes } from "#shared/contract.ts";
+import { unconfirmedYear } from "./release-name/year.ts";
 
 export type ParsedReleaseName = {
   title: string;
@@ -25,6 +26,8 @@ export type ReleaseMatchInput = {
     year: number | null;
     seriesTitle?: string;
     seriesYear?: number;
+    /** No comparably known series shares this title, so a release may omit the year. */
+    seriesTitleDistinct?: boolean;
     seasonNumber?: number;
     episodeNumber?: number;
     aliases?: readonly string[];
@@ -322,10 +325,13 @@ function identityReasons(
   parsed: ParsedReleaseName,
   ids: ReturnType<typeof matchIds>,
 ): string[] {
-  const aliases = [
+  const catalogTitle = normalizeMediaTitle(
     input.media.seriesTitle ?? input.media.title,
-    ...(input.media.aliases ?? []),
-  ].map((title) => normalizeMediaTitle(title));
+  );
+  const aliases = [
+    catalogTitle,
+    ...(input.media.aliases ?? []).map((title) => normalizeMediaTitle(title)),
+  ];
   const reasons: string[] = [];
   const expectedYear =
     input.media.kind === "movie" ? input.media.year : input.media.seriesYear;
@@ -339,18 +345,12 @@ function identityReasons(
     expectedYear !== parsed.year
   )
     reasons.push("year_mismatch");
-  if (
-    ids !== "match" &&
-    input.media.kind === "movie" &&
-    (input.media.year === null || parsed.year === null)
-  )
-    reasons.push("movie_year_unconfirmed");
-  if (
-    ids !== "match" &&
-    input.media.kind !== "movie" &&
-    (expectedYear === undefined || parsed.year === null)
-  )
-    reasons.push("series_year_unconfirmed");
+  const unconfirmed = unconfirmedYear(input.media, {
+    year: parsed.year,
+    title: parsed.title,
+    catalogTitle,
+  });
+  if (ids !== "match" && unconfirmed !== null) reasons.push(unconfirmed);
   return reasons;
 }
 

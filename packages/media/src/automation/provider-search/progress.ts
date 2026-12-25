@@ -11,15 +11,13 @@ import {
 } from "#shared/acquisition/provider-search.ts";
 import { IntegrationError } from "#integrations/http.ts";
 import { ProviderAdmissionDeferred } from "#automation/providers.ts";
-import type { MediaAutomationContext } from "#automation/context.ts";
 import { PROVIDER_AVAILABILITY_MAX_AGE_MS } from "#domain/provider-availability.ts";
-import { readFeedSourceV1 } from "#automation/feeds/source.ts";
 import { MediaError } from "#application/errors.ts";
 
 type ProviderId = (typeof TrackerProviderIdSchema.options)[number];
 type BasePaging = NonNullable<EpisodeProviderSearchProgress["paging"]>;
 type BaseListing = BasePaging["listings"][number];
-type RankedCandidate = NonNullable<BaseListing["candidate"]>;
+export type RankedCandidate = NonNullable<BaseListing["candidate"]>;
 type Listing<Candidate> = Omit<BaseListing, "candidate"> & {
   candidate?: Candidate | undefined;
 };
@@ -315,7 +313,7 @@ export class CandidateSearchProgress<Candidate extends RankedCandidate> {
   }
 }
 
-type SearchRound<Candidate extends RankedCandidate> = {
+export type SearchRound<Candidate extends RankedCandidate> = {
   progress: CandidateSearchProgress<Candidate>;
   providers: readonly ProviderId[];
   cipher: CredentialCipher;
@@ -323,7 +321,7 @@ type SearchRound<Candidate extends RankedCandidate> = {
   readPage: (
     providerId: ProviderId,
     round: number,
-  ) => Promise<ProviderSearchPage>;
+  ) => Promise<ProviderSearchPage & { observedAt?: number }>;
   assess: (
     source: ProviderSearchPage["candidates"][number],
   ) => Promise<Observation<Candidate> | null>;
@@ -368,7 +366,10 @@ async function readRoundProvider<Candidate extends RankedCandidate>(
       providerId,
       {
         ...page,
-        observedAt: Number.isFinite(progress.deadline) ? now() : undefined,
+        // Another episode may have read this page a little earlier.
+        ...(Number.isFinite(progress.deadline) && {
+          observedAt: page.observedAt ?? now(),
+        }),
       },
       cipher,
       assess,
@@ -457,21 +458,4 @@ export async function providerSearchTransition<
       retryAt: betterEligibleAt,
     };
   return { state: "selecting" as const, candidates, earliest };
-}
-
-export async function includeFeedObservation<Candidate extends RankedCandidate>(
-  progress: CandidateSearchProgress<Candidate>,
-  input: Pick<
-    SearchRound<Candidate>,
-    "providers" | "cipher" | "assess" | "now"
-  > & {
-    db: MediaAutomationContext["db"];
-    feedSourceId?: string | undefined;
-  },
-) {
-  const { db, cipher, assess, providers, now, feedSourceId } = input;
-  if (feedSourceId === undefined || !Number.isFinite(progress.deadline)) return;
-  const source = await readFeedSourceV1(db, cipher, feedSourceId);
-  if (providers.includes(source.providerId))
-    await progress.recordFeed(source, cipher, assess, now());
 }

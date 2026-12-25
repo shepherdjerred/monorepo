@@ -65,10 +65,11 @@ export function createCatalogActivities(
         .parse(operation.result ?? {});
       let checkpoint = result.catalog;
       if (checkpoint === undefined) {
-        const { details: series, identity } = await loadSeriesCatalogIdentity(
-          context.tmdb,
-          media.tmdbId,
-        );
+        const {
+          details: series,
+          identity,
+          titleDistinct,
+        } = await loadSeriesCatalogIdentity(context.tmdb, media.tmdbId);
         media = await serializable(context.db, async (tx) => {
           const item = await persistCatalogMedia(tx, {
             kind: "series",
@@ -85,6 +86,7 @@ export function createCatalogActivities(
             originalLanguage: series.original_language,
             runtimeMinutes: null,
             identity,
+            titleDistinct,
             artwork: catalogArtwork(series),
             seriesStatus: seriesLifecycleStatus(series.status),
           });

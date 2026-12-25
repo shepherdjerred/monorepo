@@ -228,6 +228,32 @@ describe("episode coverage", () => {
       }).reasons,
     ).toContain("episode_numbering_unmapped");
   });
+  it("accepts a missing year only for a title known to be distinct", () => {
+    const input: ReleaseMatchInput = {
+      ...base,
+      title: "Sherlock S01E01 A Study in Pink 1080p NF WEB-DL H 264-playWEB",
+      media: {
+        id: "e1",
+        kind: "episode",
+        title: "A Study in Pink",
+        year: 2010,
+        seriesTitle: "Sherlock",
+        seriesYear: 2010,
+        seriesTitleDistinct: true,
+        aliases: ["Sherlok"],
+        seasonNumber: 1,
+        episodeNumber: 1,
+      },
+      knownEpisodes: [{ mediaId: "e1", season: 1, episode: 1 }],
+    };
+    const confidence = (title: string) =>
+      matchRelease({ ...input, title }).attributes.identityConfidence;
+    expect(confidence(input.title)).toBe("exact");
+    expect(confidence("Sherlock.2010.S01E01.1080p.WEB-DL")).toBe("exact");
+    expect(confidence("Sherlock.2023.S01E01.1080p.WEB-DL")).toBe("mismatch");
+    expect(confidence("Young.Sherlock.S01E01.1080p.WEB-DL")).toBe("mismatch");
+    expect(confidence("Sherlok.S01E01.1080p.WEB-DL")).toBe("ambiguous");
+  });
   it("requires explicit anime absolute numbering and rejects ambiguous mappings", () => {
     const title = "[Group] Coastlines - 13-14 [1080p WEB-DL H264]";
     expect(matchRelease({ ...series, title }).attributes.mediaIds).toEqual([

@@ -9,6 +9,7 @@ import {
 } from "#domain/resolved-parser.ts";
 import type { SeriesSeasonSetV1 } from "#shared/acquisition/series-pack-v1.ts";
 import type { CoordinateSnapshot } from "#shared/acquisition/coordinates.ts";
+import { technicalSceneWords } from "#domain/release-name/scene-words.ts";
 import { parseEpisodeCoordinates } from "./parser.ts";
 import { resolveEpisodeCoordinates } from "./coordinates.ts";
 import { parseSeriesSeasonSetV1 } from "./series-season-set.ts";
@@ -85,13 +86,16 @@ function sceneWithMarker(
   const group = /-(?<group>[A-Za-z0-9]{1,64})$/u.exec(base);
   if (group?.groups === undefined || end >= group.index)
     return RESOLVED_SCENE_UNKNOWN;
-  const tokens = base
-    .slice(end + 1, group.index)
-    .toLowerCase()
-    .split(/[ ._]+/u)
-    .filter(Boolean);
-  if (tokens.some((token) => !RESOLVED_SCENE_TOKENS.has(token)))
-    return RESOLVED_SCENE_UNKNOWN;
+  const tokens = technicalSceneWords(
+    base
+      .slice(end + 1, group.index)
+      .toLowerCase()
+      .split(/[ ._]+/u)
+      .filter(Boolean),
+    title.slice(start, end),
+    RESOLVED_SCENE_TOKENS,
+  );
+  if (tokens === null) return RESOLVED_SCENE_UNKNOWN;
   const qualities = qualityDefinitions(profile).filter((definition) =>
     matchResolvedSceneQuality(definition.quality, profile.source, tokens),
   );

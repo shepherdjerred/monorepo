@@ -1,6 +1,9 @@
 import type { Prisma } from "#generated/prisma/client.ts";
 import { MediaError } from "#application/errors.ts";
-import { canonicalReferences } from "#infrastructure/acquisition-identity/references.ts";
+import {
+  canonicalReferences,
+  seriesReleaseIdentity,
+} from "#infrastructure/acquisition-identity/references.ts";
 import { targetWhere } from "#infrastructure/editions/targets.ts";
 import { QualityRulesSchema } from "#shared/api.ts";
 import { MediaKindSchema, type QualityProfile } from "#shared/contract.ts";
@@ -164,7 +167,12 @@ async function resolveProfile(
 
 function buildIdentity(
   media: MediaRowWithAncestry,
-  series: { id: string; title: string; year: number | null } | null,
+  series: {
+    id: string;
+    title: string;
+    year: number | null;
+    titleDistinct: boolean | null;
+  } | null,
   root: { kind: string; tmdbId: number | null; externalIds: unknown },
 ): ResolvedSearchTarget["identity"] {
   const catalog = canonicalReferences(root);
@@ -178,10 +186,7 @@ function buildIdentity(
       catalog.references.map((ref) => [ref.namespace, ref.value]),
     ),
     ...(series !== null && media.id !== series.id
-      ? {
-          seriesTitle: series.title,
-          ...(series.year === null ? {} : { seriesYear: series.year }),
-        }
+      ? seriesReleaseIdentity(series)
       : {}),
     ...(media.seasonNumber === null
       ? {}

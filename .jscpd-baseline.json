@@ -74,7 +74,7 @@
     },
     "packages/media/src/automation/acquisition-management/series-pack/assessment.ts|packages/media/src/infrastructure/acquisition-identity/series-pack/authority.ts": {
       "clones": 1,
-      "tokens": 203
+      "tokens": 179
     },
     "packages/media/src/automation/files/acquisition-identity/coverage.integration.test.ts|packages/media/src/infrastructure/acquisition-identity/sponsor.integration.test.ts": {
       "clones": 1,

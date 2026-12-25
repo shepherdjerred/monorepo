@@ -7,6 +7,7 @@ export type MediaRowWithAncestry = {
   kind: string;
   title: string;
   year: number | null;
+  titleDistinct: boolean | null;
   tmdbId: number | null;
   externalIds: unknown;
   runtimeMinutes: number | null;
@@ -18,6 +19,7 @@ export type MediaRowWithAncestry = {
     kind: string;
     title: string;
     year: number | null;
+    titleDistinct: boolean | null;
     tmdbId: number | null;
     externalIds: unknown;
     originalLanguage: string | null;
@@ -26,6 +28,7 @@ export type MediaRowWithAncestry = {
       kind: string;
       title: string;
       year: number | null;
+      titleDistinct: boolean | null;
       tmdbId: number | null;
       externalIds: unknown;
       originalLanguage: string | null;
