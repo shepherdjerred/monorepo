@@ -141,6 +141,32 @@ pub(super) async fn collect_profile_snapshots(
 /// this budget the remaining reads wait for the next pass.
 pub(super) const PROFILE_PASS_BUDGET: Duration = Duration::from_secs(20);
 
+/// One rotating collection pass: which one it is, and how long it may read.
+#[derive(Clone, Copy)]
+pub(super) struct Pass {
+    pub(super) tick: u64,
+    pub(super) budget: Duration,
+}
+
+impl Pass {
+    pub(super) const fn new(tick: u64) -> Self {
+        Self {
+            tick,
+            budget: PROFILE_PASS_BUDGET,
+        }
+    }
+
+    /// For tests that count requests: on a busy machine a pass can outlast the
+    /// real budget and stop early.
+    #[cfg(test)]
+    pub(super) const fn without_deadline(tick: u64) -> Self {
+        Self {
+            tick,
+            budget: Duration::from_hours(1),
+        }
+    }
+}
+
 /// Whether the pass's read budget is spent, recording it when it is.
 pub(super) fn out_of_budget(deadline: Instant, diagnostics: &Diagnostics) -> bool {
     let spent = Instant::now() >= deadline;

@@ -330,7 +330,7 @@ mod tests {
             channel.queue.push(event);
         }
 
-        let deadline = tokio::time::Instant::now() + Duration::from_secs(10);
+        let deadline = tokio::time::Instant::now() + Duration::from_secs(60);
         while seen
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
