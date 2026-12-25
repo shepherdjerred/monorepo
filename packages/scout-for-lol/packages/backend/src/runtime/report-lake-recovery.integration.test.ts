@@ -4,6 +4,7 @@ import path from "node:path";
 import { ListObjectsV2Command, S3Client } from "@aws-sdk/client-s3";
 import type * as TemporalActivity from "@temporalio/activity";
 import { mockClient } from "aws-sdk-client-mock";
+import { $ } from "bun";
 import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import { commitCrawlSegment } from "#src/testing/report-lake/committed-crawl-segment.ts";
 import { crawlSegment } from "#src/testing/report-lake/crawl-segments.ts";
@@ -61,6 +62,7 @@ const { startScoutRuntime } = await import("#src/runtime/boot.ts");
 const { scoutRuntimeSubsystems } = await import("#src/runtime/subsystems.ts");
 const { createScoutTemporalActivityGroups } =
   await import("#src/temporal/activities.ts");
+const { readCurrentBuildDir } = await import("#src/report-lake/paths.ts");
 const { withLakeQueryRetry } = await import("#src/reports/duckdb/lake.ts");
 const { scoutRuntimeCapabilities } =
   await import("#src/configuration/runtime-role.ts");
@@ -90,9 +92,9 @@ async function startApplication() {
   });
 }
 
-/** The lake step of a role that reads the lake but doesn't publish it. */
-async function startLakeReader(
-  role: "gateway" | "activity-worker",
+/** Only the lake step of this role's startup. */
+async function startLake(
+  role: "application" | "gateway" | "activity-worker",
 ): Promise<void> {
   await scoutRuntimeSubsystems(role).boot["report-lake"]();
 }
@@ -161,10 +163,8 @@ describe("production with an empty lake volume", () => {
       await expect(
         withLakeQueryRetry(lakeDir, async () => await Promise.resolve([])),
       ).rejects.toThrow("report data is being rebuilt");
-      await expect(startLakeReader("gateway")).rejects.toThrow(
-        "no published build",
-      );
-      await expect(startLakeReader("activity-worker")).rejects.toThrow(
+      await expect(startLake("gateway")).rejects.toThrow("no published build");
+      await expect(startLake("activity-worker")).rejects.toThrow(
         "no published build",
       );
 
@@ -173,8 +173,8 @@ describe("production with an empty lake volume", () => {
         kind: "fold",
       });
 
-      await startLakeReader("gateway");
-      await startLakeReader("activity-worker");
+      await startLake("gateway");
+      await startLake("activity-worker");
       const files = await withLakeQueryRetry(
         lakeDir,
         async (lake) => await Promise.resolve(lake),
@@ -186,5 +186,36 @@ describe("production with an empty lake volume", () => {
       await application.shutdown();
     }
     // The first import of the whole HTTP server is slow on a busy machine.
+  }, 120_000);
+
+  test("both README fixes for a missing CURRENT file work", async () => {
+    const published = await readCurrentBuildDir(lakeDir);
+    if (published === undefined) throw new Error("no published build");
+    const buildId = path.basename(published);
+    const missing = `no CURRENT file, but build ${buildId} is finished`;
+
+    await $`rm CURRENT`.cwd(lakeDir);
+    await expect(startLake("application")).rejects.toThrow(missing);
+    await $`echo ${buildId} > CURRENT`.cwd(lakeDir);
+    await startLake("application");
+    await startLake("gateway");
+
+    // The start above folded, so the newest build is a new one.
+    await $`rm CURRENT`.cwd(lakeDir);
+    await expect(startLake("application")).rejects.toThrow("no CURRENT file");
+    await $`mv builds builds.old`.cwd(lakeDir);
+    await startLake("application");
+    await expect(startLake("gateway")).rejects.toThrow("no published build");
+    await createScoutTemporalActivityGroups().lake.runReportLakeJob({
+      stage: "prod",
+      kind: "fold",
+    });
+    await $`rm -rf builds.old`.cwd(lakeDir);
+    await startLake("gateway");
+    const files = await withLakeQueryRetry(
+      lakeDir,
+      async (lake) => await Promise.resolve(lake),
+    );
+    expect(files.crawl.matches).toHaveLength(1);
   }, 120_000);
 });

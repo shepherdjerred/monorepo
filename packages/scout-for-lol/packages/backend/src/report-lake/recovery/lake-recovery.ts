@@ -3,6 +3,7 @@ import path from "node:path";
 import { createLogger } from "#src/logger.ts";
 import { reportLakePublished } from "#src/metrics/reports/report-lake.ts";
 import { registerDatabaseMetricSweep } from "#src/metrics/sweep-registry.ts";
+import { isFinishedBuild } from "#src/report-lake/build-manifest.ts";
 import {
   BUILDS_DIR,
   CURRENT_POINTER,
@@ -80,8 +81,10 @@ async function entriesIfPresent(dir: string): Promise<string[]> {
 /**
  * Whether no build was ever finished here.
  *
- * A build directory without a manifest is a rebuild that was interrupted, so
- * it does not count: a restart during the first rebuild must land here again.
+ * An unfinished build ({@link isFinishedBuild}) is an interrupted one, so it
+ * does not count: a restart during the first rebuild must land here again. A
+ * lake holding only unfinished builds is therefore rebuilt like an empty one;
+ * none of them is safe to publish, and S3 still has the raw objects.
  * Staged rows don't count either, since the rebuild reads them from S3.
  *
  * Throws for a finished build without a `CURRENT` pointer: a lost pointer, or
@@ -95,8 +98,9 @@ export async function reportLakeIsEmpty(lakeDir: string): Promise<boolean> {
   const buildsRoot = path.join(lakeDir, BUILDS_DIR);
   const finished: string[] = [];
   for (const build of await entriesIfPresent(buildsRoot)) {
-    const files = await entriesIfPresent(path.join(buildsRoot, build));
-    if (files.includes("manifest.json")) finished.push(build);
+    if (await isFinishedBuild(path.join(buildsRoot, build))) {
+      finished.push(build);
+    }
   }
   // Build ids start with their creation time in milliseconds.
   const newest = finished.toSorted().at(-1);

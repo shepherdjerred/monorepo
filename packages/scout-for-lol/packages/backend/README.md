@@ -2580,18 +2580,35 @@ Notes that are easy to get wrong:
   the normal way back. Leaving the new volume empty is the fallback: the
   rebuild above needs no operator action, only the raw objects in S3 and the
   database.
-- **Report lake without a CURRENT file.** When a build is finished but
+- **Report lake without a CURRENT file.** When a finished build exists but
   `CURRENT` is missing, the `application` refuses to start and names the newest
   finished build. Either the pointer was lost, or the first rebuild was killed
-  just before writing it. The build is complete, because its `manifest.json` is
-  written last. To recover, start a temporary pod in the stage's namespace that
-  mounts `scout-storage-claim` read-write, on the same node, with the
-  `application` container's user and the stage's SELinux level
-  ([`selinux.ts`](../../../homelab/src/cdk8s/src/misc/selinux.ts); see also
-  [sharing a ZFS volume](../../../docs/wiki/src/content/docs/how-to/share-a-zfs-volume-between-pods.md)).
-  In the lake directory, write the named build id into `CURRENT`. To rebuild
-  from S3 instead, delete `builds`. The next restart of the `application` picks
-  up either change. These steps have not been tried on a live volume.
+  just before writing it. A build is finished only if its `manifest.json` parses
+  and its `buildId` is the directory's name: an interrupted fold can leave a
+  partial build holding a copy of the previous build's manifest. With only
+  unfinished builds, the lake counts as empty and is rebuilt.
+
+  Follow these steps only while the `application` fails with this exact error.
+  If it is running, leave the lake alone: the next scheduled fold rebuilds and
+  publishes it.
+  1. [Check `spec.shared` on the volume](../../../docs/wiki/src/content/docs/how-to/share-a-zfs-volume-between-pods.md)
+     and set it if it is missing. The prod volume may lack it.
+  2. Start a temporary pod in the stage's namespace, on the same node, with the
+     `application` container's user and the stage's SELinux level
+     ([`selinux.ts`](../../../homelab/src/cdk8s/src/misc/selinux.ts)). Mount
+     `scout-storage-claim` read-write at `/data`, and run
+     `cd /data/report-lake`.
+  3. To keep the lake, run `echo <build id> > CURRENT` with the id from the
+     error. To rebuild it from S3 instead, check with `df -h .` and
+     `du -sh builds` that a second lake fits (beta's volume is only 48 GB), then
+     run `mv builds builds.old`.
+  4. The next restart of the `application` picks up either change. After a
+     rebuild, run `rm -rf builds.old` only once the new build is published.
+
+  Tested: the file commands in steps 3 and 4 except the space checks, on a local
+  folder with a one-match lake, in `report-lake-recovery.integration.test.ts`.
+  Not tested: the pod, the volume steps, or a production-sized lake.
+
 - **`application` does not wait for a shard.** The old Discord-before-HTTP
   ordering existed because web code read the guild cache; it goes through the
   ports above now, and this role has no gateway to wait for.

@@ -31,9 +31,13 @@ afterEach(async () => {
   await rm(lakeDir, { recursive: true, force: true });
 });
 
-async function build(id: string, file: string): Promise<void> {
+async function build(id: string, file: string, text = "{}"): Promise<void> {
   await mkdir(buildDirPath(lakeDir, id), { recursive: true });
-  await Bun.write(path.join(buildDirPath(lakeDir, id), file), "{}");
+  await Bun.write(path.join(buildDirPath(lakeDir, id), file), text);
+}
+
+async function finishedBuild(id: string): Promise<void> {
+  await build(id, "manifest.json", JSON.stringify({ buildId: id }));
 }
 
 async function publishedMetric(): Promise<number | undefined> {
@@ -55,9 +59,12 @@ describe("reportLakeIsEmpty", () => {
   });
 
   test("a finished build without CURRENT fails, naming the newest", async () => {
-    await build("1-0001", "manifest.json");
-    await build("2-0001", "manifest.json");
+    await finishedBuild("1-0001");
+    await finishedBuild("2-0001");
     await build("3-0001", "accounts.parquet");
+    // A fold killed after linking build 2, and one killed writing its manifest.
+    await build("4-0001", "manifest.json", '{"buildId":"2-0001"}');
+    await build("5-0001", "manifest.json", '{"buildId":"5-00');
     await expect(reportLakeIsEmpty(lakeDir)).rejects.toThrow(
       /build 2-0001 is finished.*without a CURRENT file/u,
     );
@@ -69,8 +76,16 @@ describe("reportLakeIsEmpty", () => {
     );
   });
 
+  test.each([
+    ["another build's manifest", '{"buildId":"1-0001"}'],
+    ["a half-written manifest", '{"buildId":"2-00'],
+  ])("only a build with %s is still empty", async (_case, manifest) => {
+    await build("2-0001", "manifest.json", manifest);
+    expect(await reportLakeIsEmpty(lakeDir)).toBe(true);
+  });
+
   test("a published or damaged lake is not empty", async () => {
-    await build("1-0001", "manifest.json");
+    await finishedBuild("1-0001");
     await publishBuild(lakeDir, "1-0001");
     expect(await reportLakeIsEmpty(lakeDir)).toBe(false);
     await rm(path.join(lakeDir, "builds"), { recursive: true });
