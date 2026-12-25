@@ -19,6 +19,8 @@ const BudgetsSchema = z
     error: "the daily hard limit must not exceed the monthly one",
   });
 
+const KeyNameSchema = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/u);
+
 /** A key may have only one of the two; the other period then has no limit. */
 const KeyBudgetsSchema = z
   .strictObject({
@@ -43,7 +45,7 @@ const ModelPatternSchema = z
 
 const VirtualKeySchema = z
   .strictObject({
-    name: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/u),
+    name: KeyNameSchema,
     workload: z.string().min(1),
     owner: z.string().min(1),
     description: z.string().min(1),
@@ -95,6 +97,12 @@ const SharedBudgetSchema = z.strictObject({
 });
 export type SharedBudgetDeclaration = z.infer<typeof SharedBudgetSchema>;
 
+const LegacyKeySchema = z.strictObject({
+  name: KeyNameSchema,
+  /** What still uses the key, so that a reader knows when it can go. */
+  reason: z.string().min(1),
+});
+
 function hasUnique<T>(items: readonly T[], key: (item: T) => string): boolean {
   return new Set(items.map((item) => key(item))).size === items.length;
 }
@@ -103,10 +111,18 @@ export const VirtualKeysDesiredStateSchema = z
   .strictObject({
     sharedBudgets: z.array(SharedBudgetSchema),
     keys: z.array(VirtualKeySchema),
+    /**
+     * Live keys that declared keys will replace. A plan names them, and neither
+     * reconcile nor `--prune` touches them. Remove the entry to let a prune
+     * delete the key.
+     */
+    legacyKeys: z.array(LegacyKeySchema),
   })
-  .refine((state) => hasUnique(state.keys, (key) => key.name), {
-    error: "key names must be unique",
-  })
+  .refine(
+    (state) =>
+      hasUnique([...state.keys, ...state.legacyKeys], (key) => key.name),
+    { error: "declared and legacy key names must be unique" },
+  )
   .refine(
     (state) =>
       hasUnique(

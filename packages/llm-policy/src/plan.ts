@@ -56,6 +56,8 @@ export type UndeclaredKey = {
   readonly lastUsedAt: string | null;
 };
 
+export type LegacyKey = UndeclaredKey & { readonly reason: string };
+
 export type BlockedKey = {
   readonly name: string;
   readonly reason: string;
@@ -77,6 +79,8 @@ export type VirtualKeysPlan = {
   readonly blocked: readonly BlockedKey[];
   /** Declared keys that someone disabled. Reported only, never enabled. */
   readonly disabled: readonly { readonly id: string; readonly name: string }[];
+  /** Live keys that are declared as legacy. Reported only, never deleted. */
+  readonly legacyKeys: readonly LegacyKey[];
   readonly undeclaredKeys: readonly UndeclaredKey[];
   readonly undeclaredKeyBudgets: readonly UndeclaredBudget[];
   readonly undeclaredSharedBudgets: readonly UndeclaredBudget[];
@@ -188,6 +192,16 @@ function planSharedBudgets(
   };
 }
 
+function unmanagedKey(key: LiveVirtualKey): UndeclaredKey {
+  return {
+    id: key.id,
+    name: key.name,
+    workload: key.workload,
+    enabled: key.enabled,
+    lastUsedAt: key.last_used_at ?? null,
+  };
+}
+
 /** What would make the live gateway match the declaration. Reads nothing itself. */
 export function planVirtualKeys(
   desired: VirtualKeysDesiredState,
@@ -195,6 +209,9 @@ export function planVirtualKeys(
 ): VirtualKeysPlan {
   const liveByName = new Map(live.keys.map((key) => [key.name, key]));
   const declaredNames = new Set(desired.keys.map((key) => key.name));
+  const legacy = new Map(
+    desired.legacyKeys.map((key) => [key.name, key.reason]),
+  );
   const pairs = desired.keys.flatMap((key) => {
     const found = liveByName.get(key.name);
     return found === undefined
@@ -240,15 +257,13 @@ export function planVirtualKeys(
     disabled: pairs
       .filter((pair) => !pair.live.enabled)
       .map((pair) => ({ id: pair.live.id, name: pair.key.name })),
+    legacyKeys: live.keys.flatMap((key) => {
+      const reason = legacy.get(key.name);
+      return reason === undefined ? [] : [{ ...unmanagedKey(key), reason }];
+    }),
     undeclaredKeys: live.keys
-      .filter((key) => !declaredNames.has(key.name))
-      .map((key) => ({
-        id: key.id,
-        name: key.name,
-        workload: key.workload,
-        enabled: key.enabled,
-        lastUsedAt: key.last_used_at ?? null,
-      })),
+      .filter((key) => !declaredNames.has(key.name) && !legacy.has(key.name))
+      .map((key) => unmanagedKey(key)),
     undeclaredKeyBudgets: pairs.flatMap((pair) =>
       undeclaredBudgets(pair.key.name, pair.key.budgets, pair.budgets),
     ),

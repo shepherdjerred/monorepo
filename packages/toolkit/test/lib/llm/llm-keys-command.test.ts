@@ -39,6 +39,7 @@ const desired = VirtualKeysDesiredStateSchema.parse({
       onePassword: { item: "worker-llm-gateway", field: "KEY" },
     },
   ],
+  legacyKeys: [{ name: "shared", reason: "still in use" }],
 });
 const oldKey = {
   id: "old",
@@ -203,7 +204,7 @@ test("a new key gets only the budget periods it declares", async () => {
   }));
   await handleKeys(["reconcile"], {
     ...run.deps,
-    desired: { sharedBudgets: [], keys },
+    desired: { sharedBudgets: [], keys, legacyKeys: [] },
   });
   expect(run.writes()).toEqual(["POST /keys", "PUT /budgets"]);
   expect(
@@ -364,6 +365,26 @@ test("prune shows the exact list, then deletes only that list", async () => {
   expect(same.writes()).toEqual(["DELETE /keys/old"]);
 });
 
+test("a legacy key is named by plan and prune, and prune never deletes it", async () => {
+  const shared = { ...oldKey, id: "s", name: "shared" };
+  const line = "shared (s), ENABLED: still in use";
+  const planned = setup({ keys: [shared] });
+  await handleKeys(["plan"], planned.deps);
+  expect(planned.lines.join("\n")).toContain(line);
+
+  const alone = setup({ keys: [shared] });
+  await handleKeys(["reconcile", "--prune", "--confirm", "x"], alone.deps);
+  expect(alone.lines.join("\n")).toContain(line);
+  expect(alone.writes()).toEqual([]);
+
+  const shown = setup({ keys: [shared, oldKey] });
+  await handleKeys(["reconcile", "--prune"], shown.deps);
+  const code = shown.lines.at(-1)?.split(" ").at(-1) ?? "";
+  const run = setup({ keys: [shared, oldKey] });
+  await handleKeys(["reconcile", "--prune", "--confirm", code], run.deps);
+  expect(run.writes()).toEqual(["DELETE /keys/old"]);
+});
+
 test("an untrusted admin URL gets no request", async () => {
   const directory = await mkdtemp(path.join(tmpdir(), "llm-keys-"));
   const configFile = path.join(directory, "config.json");
@@ -437,7 +458,11 @@ describe("a blocked key", () => {
     onePassword: { item: "waiting-llm-gateway", field: "KEY" },
     cutoverBlocker: "It needs a budget",
   };
-  const mixed = { sharedBudgets: [], keys: [waiting, ready] };
+  const mixed = {
+    sharedBudgets: [],
+    keys: [waiting, ready],
+    legacyKeys: [],
+  };
 
   test.each([
     ["does not exist", []],

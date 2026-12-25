@@ -623,12 +623,12 @@
       }
     },
     {
-      "name": "storm-brain",
+      "name": "storm-brain-v2",
       "workload": "storm-brain",
-      "owner": "jerred",
+      "owner": "homelab",
       "description": "The Storm: chat moderation, triage and replies",
-      "providers": ["openai"],
-      "models": ["omni-moderation-latest", "gpt-*"],
+      "providers": ["openai", "anthropic"],
+      "models": "all",
       "rpmLimit": 120,
       "tpmLimit": 150000,
       "measuredPeak": {
@@ -647,7 +647,7 @@
         }
       },
       "onePassword": {
-        "item": "storm-brain-llm-gateway",
+        "item": "storm-brain",
         "field": "LLM_GATEWAY_API_KEY"
       }
     },
@@ -940,6 +940,36 @@
         "item": "developer-llm-gateway",
         "field": "LLM_GATEWAY_API_KEY"
       }
+    }
+  ],
+  "legacyKeys": [
+    {
+      "name": "temporal",
+      "reason": "Still used by the Temporal workers. Remove once all of them have their own keys and no traffic uses this one."
+    },
+    {
+      "name": "scout-beta",
+      "reason": "Still used by Scout beta. Remove once its text and voice keys are live and no traffic uses this one."
+    },
+    {
+      "name": "scout-prod",
+      "reason": "Still used by Scout production. Remove once its text and voice keys are live and no traffic uses this one."
+    },
+    {
+      "name": "streambot",
+      "reason": "Still used by Streambot. Remove once its voice and curator keys are live and no traffic uses this one."
+    },
+    {
+      "name": "media",
+      "reason": "Still used by the Media API and network worker. Remove once both have their own keys and no traffic uses this one."
+    },
+    {
+      "name": "storm-brain",
+      "reason": "Disabled, and replaced by storm-brain-v2. Remove in the key cleanup."
+    },
+    {
+      "name": "whisperbridge",
+      "reason": "WhisperBridge is no longer in this repository. Remove once its Deployment is gone and no traffic uses this key."
     }
   ]
 }

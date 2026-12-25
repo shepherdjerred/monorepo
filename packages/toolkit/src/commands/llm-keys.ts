@@ -20,7 +20,10 @@ import {
   resolveGatewayProxyPaths,
   type GatewayProxyPaths,
 } from "#lib/llm/proxy-env.ts";
-import { formatVirtualKeysPlan } from "@shepherdjerred/llm-policy/virtual-keys-format";
+import {
+  formatVirtualKeysPlan,
+  legacyLine,
+} from "@shepherdjerred/llm-policy/virtual-keys-format";
 import {
   applyVirtualKeysPlan,
   prune,
@@ -44,7 +47,8 @@ declared keys that are blocked until a decision is made.
 
   --only <name>     Limit the command to one declared key. Shared budgets and
                     undeclared keys are then ignored.
-  --prune           Delete what is not declared, and nothing else. Without
+  --prune           Delete what is not declared, and nothing else. Keys that
+                    the declaration lists as legacy are kept. Without
                     --confirm it only prints the exact list and a code.
   --confirm <code>  Delete that list. The code is refused if the list changed.
 
@@ -115,6 +119,7 @@ function limitTo(
   }
   return {
     sharedBudgets: [],
+    legacyKeys: [],
     keys: desired.keys.filter((key) => names.includes(key.name)),
   };
 }
@@ -171,6 +176,11 @@ async function pruneUndeclared(
   confirmation: string | undefined,
   report: (line: string) => void,
 ): Promise<void> {
+  if (plan.legacyKeys.length > 0) {
+    report(
+      `Known legacy keys, never pruned (${String(plan.legacyKeys.length)}):\n${plan.legacyKeys.map((key) => legacyLine(key)).join("\n")}`,
+    );
+  }
   const targets = pruneTargets(plan);
   if (targets.length === 0) {
     report("Nothing to prune.");

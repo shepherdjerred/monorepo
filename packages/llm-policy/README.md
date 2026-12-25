@@ -52,5 +52,9 @@ delete anything. `reconcile --prune` prints the keys and budgets that are not
 declared, with a code. `reconcile --prune --confirm <code>` deletes exactly that
 list, and refuses if the list has changed.
 
+`legacyKeys` names live keys that declared keys replace but that something may
+still use. A plan lists them with the reason, and `--prune` never deletes them.
+When traffic on one has stopped, remove its entry; the next prune then lists it.
+
 A key has no effect until its workload reads it. A process reads one
 `LLM_GATEWAY_API_KEY`, so workloads that share a process share a key today.

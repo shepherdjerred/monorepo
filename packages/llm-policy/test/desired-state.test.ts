@@ -89,7 +89,21 @@ test.each([
   ],
 ])("%s is refused", (_, keys) => {
   expect(
-    VirtualKeysDesiredStateSchema.safeParse({ sharedBudgets: [], keys })
-      .success,
+    VirtualKeysDesiredStateSchema.safeParse({
+      sharedBudgets: [],
+      keys,
+      legacyKeys: [],
+    }).success,
   ).toBe(false);
+});
+
+test("a key is either declared or legacy, not both", () => {
+  const parse = (name: string) =>
+    VirtualKeysDesiredStateSchema.safeParse({
+      sharedBudgets: [],
+      keys: [first],
+      legacyKeys: [{ name, reason: "still in use" }],
+    }).success;
+  expect(parse("other")).toBe(true);
+  expect(parse(first.name)).toBe(false);
 });

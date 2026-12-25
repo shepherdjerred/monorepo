@@ -28,6 +28,7 @@ const desired = VirtualKeysDesiredStateSchema.parse({
       onePassword: { item: "worker-llm-gateway", field: "KEY" },
     },
   ],
+  legacyKeys: [{ name: "shared", reason: "still in use" }],
 });
 const [declared] = desired.keys;
 if (declared === undefined) throw new Error("fixture has no key");
@@ -147,6 +148,23 @@ test("undeclared and disabled items are reported, not counted as changes", () =>
   expect(plan.undeclaredSharedBudgets).toMatchObject([
     { id: "s3", target: "all" },
   ]);
+  expect(hasPendingChanges(plan)).toBe(false);
+});
+
+test("a legacy key is named with its reason and is not undeclared", () => {
+  const plan = planVirtualKeys(desired, {
+    ...matching,
+    keys: [liveKey, { ...liveKey, id: "k3", name: "shared" }],
+    budgets: [
+      ...matching.budgets,
+      { ...budget("b5", "daily"), virtual_key_id: "k3" },
+    ],
+  });
+  expect(plan.legacyKeys).toMatchObject([
+    { id: "k3", name: "shared", reason: "still in use", enabled: true },
+  ]);
+  expect(plan.undeclaredKeys).toEqual([]);
+  expect(plan.undeclaredKeyBudgets).toEqual([]);
   expect(hasPendingChanges(plan)).toBe(false);
 });
 
