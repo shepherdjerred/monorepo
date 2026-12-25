@@ -1,4 +1,4 @@
-import type { DashboardTile } from "#shared/contract.ts";
+import type { DashboardTile } from "#shared/dashboards.ts";
 import {
   DISCORD_ARCHIVE_TOP_CHANNEL_DAYS,
   DISCORD_ARCHIVE_TREND_DAYS,

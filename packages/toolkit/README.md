@@ -484,11 +484,12 @@ toolkit analytics sites [--json]
 ```
 
 Built-in dashboard IDs are `website-metrics`, `paid-acquisition`,
-`scout-growth`, `scout-features`, `storm-product`, and `streambot-usage`.
+`scout-growth`, `scout-features`, `storm-product`, `streambot-usage`, and
+`console-latency`.
 `sql` runs inside the read-only `analytics_ro` PostgreSQL sandbox (10s timeout,
 max 1000 rows, default 250) against `resolved_events`, `public_sites`,
-`persons`, `daily_site_rollups`, `pinterest_entities`, and
-`pinterest_daily_metrics` (never raw `events` or `sites`).
+`persons`, `daily_site_rollups`, `pinterest_entities`,
+`pinterest_daily_metrics`, and `console_telemetry` (never raw `events` or `sites`).
 
 ## Agent forum
 

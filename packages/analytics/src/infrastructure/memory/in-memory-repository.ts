@@ -24,6 +24,7 @@ import {
   inMemoryOverview,
   inMemoryWebsiteBreakdowns,
 } from "./in-memory-overview.ts";
+import { inMemoryConsoleTelemetry } from "./in-memory-console-telemetry.ts";
 import { inMemoryPinterestAttribution } from "./in-memory-pinterest.ts";
 import { presentedWriteTokenAccepted } from "#domain/write-token.ts";
 import { applyPersonAction, createInMemoryStore } from "./in-memory-store.ts";
@@ -178,6 +179,7 @@ export function createInMemoryAnalyticsRepository(
       Promise.resolve(
         inMemoryDiscordArchiveStats(store.discordArchive, guildKey),
       ),
+    ...inMemoryConsoleTelemetry(),
     ensurePartitions: () => Promise.resolve(0),
     dropExpiredPartitions: () => Promise.resolve([]),
     refreshDailyRollups: () => Promise.resolve(0),

@@ -8,6 +8,7 @@ import {
   prismaGetRetention,
   prismaGetTrends,
 } from "./prisma-analytics.ts";
+import { prismaConsoleTelemetry } from "./prisma-console-telemetry.ts";
 import {
   prismaExecuteReadOnlySql,
   prismaGetFriction,
@@ -102,6 +103,7 @@ export function createPrismaAnalyticsRepository(
       prismaUpsertDiscordArchiveMembers(pool, payload),
     getDiscordArchiveStats: (guildKey) =>
       prismaGetDiscordArchiveStats(pool, guildKey),
+    ...prismaConsoleTelemetry(pool),
     ensurePartitions: (monthsAhead) =>
       prismaEnsurePartitions(pool, monthsAhead),
     dropExpiredPartitions: (retentionMonths, now) =>

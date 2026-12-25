@@ -3,9 +3,6 @@ import type { NormalizedEvent, PersonAction } from "#domain/normalize.ts";
 import type {
   AiReferralsInput,
   AiReferralsOutput,
-  DashboardInput,
-  DashboardOutput,
-  DashboardTableCell,
   FrictionInput,
   FrictionOutput,
   FunnelInput,
@@ -38,6 +35,11 @@ import type {
   PinterestSyncPayload,
   PinterestSyncResult,
 } from "#shared/ingest-contract.ts";
+import type {
+  DashboardInput,
+  DashboardOutput,
+  DashboardTableCell,
+} from "#shared/dashboards.ts";
 
 export type SiteSeedInput = {
   readonly siteKey: string;
@@ -102,6 +104,72 @@ export type StormProductStats = {
 export type WebsiteBreakdownTables = {
   readonly locations: readonly Readonly<Record<string, DashboardTableCell>>[];
   readonly browsers: readonly Readonly<Record<string, DashboardTableCell>>[];
+};
+
+/** Raw rows are for finding slow pages now, not for long-term history. */
+export const CONSOLE_TELEMETRY_RETENTION_DAYS = 90;
+export const CONSOLE_LATENCY_ROW_LIMIT = 100;
+
+export type ConsoleTelemetryRow = {
+  readonly id: string;
+  readonly occurredAt: Date;
+  readonly console: string;
+  readonly clientId: string;
+  readonly event: "console_route_view" | "console_api_slow";
+  readonly route: string;
+  readonly outcome: string;
+  readonly durationMs: number;
+  /** The wait was longer than `durationMs` can hold. */
+  readonly durationCapped: boolean;
+  readonly view: "load" | "navigate" | null;
+  readonly procedure: string | null;
+  readonly batchSize: number | null;
+  readonly optional: boolean | null;
+  readonly browser: string | null;
+  readonly deviceType: string | null;
+};
+
+type LatencyGroup = {
+  readonly console: string;
+  readonly route: string;
+  readonly slowestMs: number;
+  /** How many waits were longer than the limit. */
+  readonly capped: number;
+};
+
+type RouteLatency = LatencyGroup & {
+  readonly view: string;
+  readonly device: string;
+  /** Views that became usable: what the percentiles are based on. */
+  readonly usable: number;
+  readonly p50Ms: number | null;
+  readonly p95Ms: number | null;
+  readonly failed: number;
+  readonly abandoned: number;
+  /** How long people waited before leaving. */
+  readonly abandonedP50Ms: number | null;
+};
+
+type SlowCallLatency = LatencyGroup & {
+  readonly procedure: string;
+  readonly optional: boolean;
+  readonly calls: number;
+  readonly p50Ms: number;
+  readonly p95Ms: number;
+  readonly failed: number;
+  readonly aborted: number;
+};
+
+type Groups<Row> = {
+  /** Slowest first, at most `CONSOLE_LATENCY_ROW_LIMIT`. */
+  readonly rows: readonly Row[];
+  readonly totalGroups: number;
+  readonly totalEvents: number;
+};
+
+export type ConsoleLatency = {
+  readonly routes: Groups<RouteLatency>;
+  readonly slowCalls: Groups<SlowCallLatency>;
 };
 
 export type AnalyticsRepository = {
@@ -178,6 +246,15 @@ export type AnalyticsRepository = {
   readonly getDiscordArchiveStats: (
     guildKey: string,
   ) => Promise<DiscordArchiveStats>;
+  /** Returns how many rows were new. */
+  readonly recordConsoleTelemetry: (
+    rows: readonly ConsoleTelemetryRow[],
+  ) => Promise<number>;
+  readonly getConsoleLatency: (
+    days: number,
+    now?: Date,
+  ) => Promise<ConsoleLatency>;
+  readonly deleteExpiredConsoleTelemetry: (now?: Date) => Promise<number>;
   readonly ensurePartitions: (monthsAhead: number) => Promise<number>;
   readonly dropExpiredPartitions: (
     retentionMonths: number,

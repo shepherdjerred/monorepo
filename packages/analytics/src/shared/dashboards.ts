@@ -1,4 +1,99 @@
-import type { DashboardId, DashboardSummary } from "./contract.ts";
+import { z } from "zod";
+import {
+  FunnelOutputSchema,
+  RetentionOutputSchema,
+  StageFilterSchema,
+  TrendsOutputSchema,
+} from "./contract.ts";
+
+export const DashboardIdSchema = z.enum([
+  "website-metrics",
+  "paid-acquisition",
+  "scout-growth",
+  "scout-features",
+  "storm-product",
+  "streambot-usage",
+  "console-latency",
+]);
+export type DashboardId = z.infer<typeof DashboardIdSchema>;
+
+export const DashboardSummarySchema = z.object({
+  id: DashboardIdSchema,
+  name: z.string(),
+  description: z.string(),
+  category: z.enum(["web", "acquisition", "product", "operations"]),
+  defaultDays: z.number().int().positive(),
+  tileCount: z.number().int().positive(),
+});
+export type DashboardSummary = z.infer<typeof DashboardSummarySchema>;
+
+export const DashboardInputSchema = z.object({
+  id: DashboardIdSchema,
+  days: z.number().int().min(1).max(365).optional(),
+  siteKey: z.string().min(1).max(64).optional(),
+  stage: StageFilterSchema.default("prod"),
+});
+export type DashboardInput = z.infer<typeof DashboardInputSchema>;
+
+const DashboardTableCellSchema = z.union([
+  z.string(),
+  z.number(),
+  z.boolean(),
+  z.null(),
+]);
+export type DashboardTableCell = z.infer<typeof DashboardTableCellSchema>;
+
+const DashboardTileBaseSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  description: z.string(),
+});
+
+const DashboardTileSchema = z.discriminatedUnion("kind", [
+  DashboardTileBaseSchema.extend({
+    kind: z.literal("trend"),
+    display: z.enum(["line", "stacked_bar", "bar"]).default("line"),
+    data: TrendsOutputSchema,
+  }),
+  DashboardTileBaseSchema.extend({
+    kind: z.literal("funnel"),
+    data: FunnelOutputSchema,
+  }),
+  DashboardTileBaseSchema.extend({
+    kind: z.literal("retention"),
+    data: RetentionOutputSchema,
+  }),
+  DashboardTileBaseSchema.extend({
+    kind: z.literal("table"),
+    /** Says why there are no rows. */
+    emptyMessage: z.string().optional(),
+    columns: z.array(z.string()),
+    rows: z.array(z.record(z.string(), DashboardTableCellSchema)),
+  }),
+  DashboardTileBaseSchema.extend({
+    kind: z.literal("stat"),
+    items: z.array(
+      z.object({
+        label: z.string(),
+        value: z.number(),
+        unit: z.string().optional(),
+      }),
+    ),
+  }),
+]);
+export type DashboardTile = z.infer<typeof DashboardTileSchema>;
+
+export const DashboardOutputSchema = z.object({
+  id: DashboardIdSchema,
+  name: z.string(),
+  description: z.string(),
+  windowDays: z.number().int().positive(),
+  generatedAt: z.string(),
+  /** Something the reader must know before trusting the tiles. */
+  notice: z.string().optional(),
+  tiles: z.array(DashboardTileSchema),
+});
+export type DashboardOutput = z.infer<typeof DashboardOutputSchema>;
 
 export const BUILTIN_DASHBOARD_MAP: Readonly<
   Record<DashboardId, DashboardSummary>
@@ -57,6 +152,15 @@ export const BUILTIN_DASHBOARD_MAP: Readonly<
     defaultDays: 90,
     tileCount: 13,
   },
+  "console-latency": {
+    id: "console-latency",
+    name: "Console Latency",
+    description:
+      "How long operator console pages take to become usable, by route, and the API calls that take 500 ms or more.",
+    category: "operations",
+    defaultDays: 7,
+    tileCount: 2,
+  },
 };
 
 export const BUILTIN_DASHBOARDS: readonly DashboardSummary[] = [
@@ -66,6 +170,7 @@ export const BUILTIN_DASHBOARDS: readonly DashboardSummary[] = [
   BUILTIN_DASHBOARD_MAP["scout-features"],
   BUILTIN_DASHBOARD_MAP["storm-product"],
   BUILTIN_DASHBOARD_MAP["streambot-usage"],
+  BUILTIN_DASHBOARD_MAP["console-latency"],
 ];
 
 type OpsFunnelStep = { readonly event: string; readonly label: string };

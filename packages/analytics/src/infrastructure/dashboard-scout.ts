@@ -1,4 +1,5 @@
-import type { DashboardTile, StageFilter } from "#shared/contract.ts";
+import type { StageFilter } from "#shared/contract.ts";
+import type { DashboardTile } from "#shared/dashboards.ts";
 import type { AnalyticsRepository } from "./repository.ts";
 
 export async function buildScoutGrowthTiles(

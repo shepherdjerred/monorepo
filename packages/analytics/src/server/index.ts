@@ -15,8 +15,20 @@ import {
   createDatabaseHandle,
   createPrismaAnalyticsRepository,
 } from "#infrastructure/prisma/prisma-repository.ts";
-import { createAdminServer } from "./admin-app.ts";
+import { createAdminServer, type AdminServerDeps } from "./admin-app.ts";
 import { createIngestApp } from "./ingest-app.ts";
+
+/** The flags the admin listener asks about on each request. */
+export function adminFlags(behavior: {
+  readonly value: (
+    name: "sqlExplorerEnabled" | "consoleCaptureEnabled",
+  ) => Promise<boolean>;
+}): Pick<AdminServerDeps, "sqlExplorerEnabled" | "consoleCaptureEnabled"> {
+  return {
+    sqlExplorerEnabled: () => behavior.value("sqlExplorerEnabled"),
+    consoleCaptureEnabled: () => behavior.value("consoleCaptureEnabled"),
+  };
+}
 
 export async function startAnalyticsService(): Promise<void> {
   const config = BootstrapSchema.parse(Bun.env);
@@ -44,7 +56,7 @@ export async function startAnalyticsService(): Promise<void> {
     repo,
     metrics,
     internalToken: config.ANALYTICS_INTERNAL_TOKEN,
-    sqlExplorerEnabled: () => behavior.value("sqlExplorerEnabled"),
+    ...adminFlags(behavior),
     hostname: config.HOST,
     port: config.PORT,
     onShutdown: async () => {

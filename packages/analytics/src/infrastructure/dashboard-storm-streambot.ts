@@ -1,10 +1,15 @@
-import type { DashboardTile, StageFilter } from "#shared/contract.ts";
+import type { StageFilter } from "#shared/contract.ts";
+import type { DashboardTile } from "#shared/dashboards.ts";
 import {
   buildStormDiscordArchiveTiles,
   STORM_DISCORD_GUILD_KEY,
 } from "./dashboard-storm-discord.ts";
 import type { AnalyticsRepository } from "./repository.ts";
 import { stormRetentionInput } from "./storm-exclusions.ts";
+
+function sum(values: readonly number[]): number {
+  return values.reduce((total, value) => total + value, 0);
+}
 
 function round2(value: number): number {
   return Math.round(value * 100) / 100;
@@ -52,20 +57,14 @@ export async function buildStormProductTiles(
             event: null,
             breakdownValue: "new",
             values: stats.dailyNewReturning.map((r) => r.newPlayers),
-            total: stats.dailyNewReturning.reduce(
-              (acc, r) => acc + r.newPlayers,
-              0,
-            ),
+            total: sum(stats.dailyNewReturning.map((r) => r.newPlayers)),
           },
           {
             label: "Returning Players",
             event: null,
             breakdownValue: "returning",
             values: stats.dailyNewReturning.map((r) => r.returningPlayers),
-            total: stats.dailyNewReturning.reduce(
-              (acc, r) => acc + r.returningPlayers,
-              0,
-            ),
+            total: sum(stats.dailyNewReturning.map((r) => r.returningPlayers)),
           },
         ],
       },

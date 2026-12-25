@@ -6,6 +6,7 @@ import {
   runCommandAsync,
   type OwnedTestDatabaseHandle,
 } from "@shepherdjerred/test-postgres";
+import { afterAll, beforeAll } from "vitest";
 import {
   createDatabaseHandle,
   createPrismaAnalyticsRepository,
@@ -43,5 +44,21 @@ export async function createMigratedTestDatabase(): Promise<MigratedTestDatabase
     dbHandle,
     pgHandle,
     repo: createPrismaAnalyticsRepository(pgHandle),
+  };
+}
+
+/** Shares one migrated database across a test file and drops it afterwards. */
+export function sharedTestRepository(): () => AnalyticsRepository {
+  let database: MigratedTestDatabase | undefined;
+  beforeAll(async () => {
+    database = await createMigratedTestDatabase();
+  });
+  afterAll(async () => {
+    await database?.repo.close();
+    await database?.dbHandle.drop();
+  });
+  return () => {
+    if (database === undefined) throw new Error("Repository not initialized");
+    return database.repo;
   };
 }

@@ -1,13 +1,15 @@
 import type {
   AiReferralsOutput,
-  DashboardOutput,
-  DashboardSummary,
-  DashboardTile,
   OverviewOutput,
   SchemaOutput,
   SitesOutput,
 } from "@shepherdjerred/analytics/contract";
 import type { PinterestAttributionOutput } from "@shepherdjerred/analytics/shared/ingest-contract.ts";
+import type {
+  DashboardOutput,
+  DashboardSummary,
+  DashboardTile,
+} from "@shepherdjerred/analytics/shared/dashboards.ts";
 import { renderFunnelTable, renderRetentionTable } from "./format-explore.ts";
 import {
   formatCls,
@@ -156,7 +158,7 @@ function formatTileBody(tile: DashboardTile): string {
         .join("\n");
     case "table":
       return tile.rows.length === 0
-        ? "_No rows._"
+        ? `_${tile.emptyMessage ?? "No rows."}_`
         : renderMarkdownTable(
             tile.columns,
             tile.rows.map((row) =>
@@ -189,6 +191,7 @@ export function formatDashboardMarkdown(data: DashboardOutput): string {
     `## ${data.name} (\`${data.id}\`, last ${String(data.windowDays)}d)`,
     "",
     data.description,
+    ...(data.notice === undefined ? [] : ["", `> ${data.notice}`]),
   ];
   for (const tile of data.tiles) {
     lines.push("", `### ${tile.title}`, "", formatTileBody(tile));

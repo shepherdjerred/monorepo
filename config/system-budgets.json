@@ -46,16 +46,16 @@
     "packages/analytics": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 17553,
-        "modules": 81,
-        "transitivePairs": 921,
-        "edgesPerModule": 3.15,
-        "exports": 442,
+        "sourceLines": 18460,
+        "modules": 88,
+        "transitivePairs": 1035,
+        "edgesPerModule": 3.18,
+        "exports": 460,
         "entryPoints": 3,
         "versionedIds": 0,
         "workspaceDeps": 10
       },
-      "reason": null
+      "reason": "Console telemetry adds seven modules: the wire contract, event parsing, the route, a PostgreSQL store and its in-memory twin, the dashboard and its fixture. All but the contract import repository.ts, and so everything it reaches."
     },
     "packages/arcade/packages/backend": {
       "mode": "growing",
