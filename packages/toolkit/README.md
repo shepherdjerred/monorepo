@@ -24,6 +24,13 @@ On Windows, `install:local` compiles native x64 `toolkit.exe`
 into `%USERPROFILE%\.local\bin`. The forum and Tracker commands use this
 installed toolkit.
 
+After installing, `install:local` restarts the host's agent reporter so it runs
+the new binary: the `com.jerred.agent-reporter` LaunchAgent on macOS, or the
+`ToolkitAgentReporter` task on Windows, where it waits for the old process to
+exit and a new one to appear. A host without a loaded reporter prints that the
+restart was skipped. If the restart fails, the command fails and says that the
+binary was installed.
+
 ## Delivery
 
 `toolkit deploy` uses the Delivery service's shared API and validated contracts.
@@ -907,7 +914,13 @@ toolkit agent backfill --dry-run --limit 200 --json
   `agents.heartbeatBatch`, and reports vanished local terminals as ended. When
   Herdr confirms that a previously reported local agent has returned to a bare
   root shell, the daemon ends only that prior agent and preserves the
-  terminal's priority.
+  terminal's priority. Each tick also reports host vitals. On macOS, memory use
+  is `100 - kern.memorystatus_level`, which leaves out reclaimable cache, and
+  `memoryPressure` (`normal`, `warn`, or `critical`) comes from
+  `kern.memorystatus_vm_pressure_level`; it is null on other platforms. If that
+  probe fails, memory use falls back to `os.freemem`, which overstates it, and
+  the pressure is null. A server that predates `memoryPressure` gets the batch
+  again without it.
 - **`identity-hook`** is the canonical `claude-code` and `codex`
   session hook (`--event start|end`), writing local session state and
   best-effort registering/ending the session in `packages/agents` (`toolkit

@@ -4,16 +4,16 @@
     "packages/agent-identity": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 3484,
+        "sourceLines": 3496,
         "modules": 15,
-        "transitivePairs": 26,
-        "edgesPerModule": 1.4,
-        "exports": 419,
+        "transitivePairs": 28,
+        "edgesPerModule": 1.53,
+        "exports": 422,
         "entryPoints": 13,
         "versionedIds": 0,
         "workspaceDeps": 2
       },
-      "reason": null
+      "reason": "vitals-contract and dispatch-contract both import MemoryPressureSchema from schema, so the enum has one definition"
     },
     "packages/agents": {
       "mode": "growing",

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MemoryPressureSchema } from "./schema.ts";
 
 export const DISPATCH_PROVIDERS = [
   "claude-code",
@@ -88,6 +89,9 @@ export const WorkerSummarySchema = z.object({
   cpuCores: z.number().int().positive().nullable(),
   memoryUsedPct: z.number().min(0).max(100).nullable(),
   freeMemoryMb: z.number().int().nonnegative().nullable(),
+  memoryPressure: MemoryPressureSchema.nullable().optional(),
+  /** When the worker sampled these vitals, so a reader can spot stale ones. */
+  vitalsObservedAt: z.iso.datetime().nullable().optional(),
   onBattery: z.boolean().nullable(),
   activeAgents: z.number().int().nonnegative(),
   activeMachineAgents: z.number().int().nonnegative(),

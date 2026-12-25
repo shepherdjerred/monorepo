@@ -265,6 +265,7 @@
     },
     {
       "host": "desktop",
+      "machineId": "jerred-desktop",
       "user": "Jerred",
       "sshPort": 22,
       "platform": "win32",

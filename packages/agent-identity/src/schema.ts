@@ -20,6 +20,11 @@ export const AGENT_INITIATORS = ["human", "machine"] as const;
 export const AgentInitiatorSchema = z.enum(AGENT_INITIATORS);
 export type AgentInitiator = z.infer<typeof AgentInitiatorSchema>;
 
+/** How hard the kernel is reclaiming memory, as macOS reports it. */
+export const MEMORY_PRESSURES = ["normal", "warn", "critical"] as const;
+export const MemoryPressureSchema = z.enum(MEMORY_PRESSURES);
+export type MemoryPressure = z.infer<typeof MemoryPressureSchema>;
+
 export const HostVitalsSchema = z.strictObject({
   machineId: z.string().trim().min(1).max(200),
   hostname: z.string().trim().min(1).max(200).optional(),
@@ -28,6 +33,8 @@ export const HostVitalsSchema = z.strictObject({
   cpuCores: z.number().int().positive().max(1024),
   memoryUsedPct: z.number().min(0).max(100),
   freeMemoryMb: z.number().int().nonnegative(),
+  /** Null when the platform has no such reading or the probe failed. */
+  memoryPressure: MemoryPressureSchema.nullable().optional(),
   onBattery: z.boolean().nullable().optional(),
   observedAt: z.iso.datetime({ offset: true }),
 });

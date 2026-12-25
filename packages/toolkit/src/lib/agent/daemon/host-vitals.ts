@@ -1,10 +1,27 @@
 import os from "node:os";
-import type { HostVitals } from "@shepherdjerred/agent-identity/schema";
+import type {
+  HostVitals,
+  MemoryPressure,
+} from "@shepherdjerred/agent-identity/schema";
 import { nonEmpty } from "#lib/agent/identity-subagent.ts";
 
 const BYTES_PER_MB = 1024 * 1024;
 const MAX_CPU_CORES = 1024;
 const BATTERY_PROBE_TIMEOUT_MS = 1000;
+const MEMORY_PROBE_TIMEOUT_MS = 1000;
+
+/** `kern.memorystatus_vm_pressure_level` values. */
+const DARWIN_MEMORY_PRESSURES: ReadonlyMap<string, MemoryPressure> = new Map([
+  ["1", "normal"],
+  ["2", "warn"],
+  ["4", "critical"],
+]);
+
+export type DarwinMemoryStatus = {
+  /** Percent of RAM the kernel can still hand out, counting reclaimable cache. */
+  readonly availablePct: number;
+  readonly pressure: MemoryPressure | null;
+};
 
 export type CpuTimesSnapshot = {
   readonly idle: number;
@@ -17,6 +34,7 @@ export type HostVitalsProbeDeps = {
   readonly totalmem?: (() => number) | undefined;
   readonly freemem?: (() => number) | undefined;
   readonly probeOnBattery?: ((platform: string) => boolean | null) | undefined;
+  readonly probeDarwinMemory?: (() => DarwinMemoryStatus | null) | undefined;
 };
 
 export type SampleHostVitalsInput = {
@@ -75,6 +93,43 @@ function defaultProbeOnBattery(platform: string): boolean | null {
   }
 }
 
+/**
+ * Parses `sysctl -n kern.memorystatus_level kern.memorystatus_vm_pressure_level`,
+ * which prints one value per line.
+ */
+export function parseDarwinMemoryStatus(
+  output: string,
+): DarwinMemoryStatus | null {
+  const [level, pressure, ...rest] = output.trim().split(/\s+/u);
+  if (level === undefined || pressure === undefined || rest.length > 0) {
+    return null;
+  }
+  if (!/^\d{1,3}$/u.test(level) || Number(level) > 100) return null;
+  return {
+    availablePct: Number(level),
+    pressure: DARWIN_MEMORY_PRESSURES.get(pressure) ?? null,
+  };
+}
+
+function defaultProbeDarwinMemory(): DarwinMemoryStatus | null {
+  const result = Bun.spawnSync(
+    [
+      "sysctl",
+      "-n",
+      "kern.memorystatus_level",
+      "kern.memorystatus_vm_pressure_level",
+    ],
+    {
+      stdout: "pipe",
+      stderr: "ignore",
+      timeout: MEMORY_PROBE_TIMEOUT_MS,
+      windowsHide: true,
+    },
+  );
+  if (result.exitCode !== 0) return null;
+  return parseDarwinMemoryStatus(result.stdout.toString());
+}
+
 function computeFallbackCpuPct(
   platform: string,
   cpuCores: number,
@@ -130,6 +185,51 @@ function computeMemoryStats(
   }
 }
 
+/**
+ * macOS keeps RAM full of reclaimable cache, which `os.freemem` counts as used,
+ * so the kernel's own availability level is used there instead.
+ *
+ * If that probe fails, `os.freemem` still stands in: it can only overstate use,
+ * which at worst withholds dispatch for a tick, whereas the zero an unreadable
+ * host reports would attract work to a machine that may be full. Null pressure
+ * marks the reading as unconfirmed.
+ */
+function resolveMemoryStats(
+  platform: string,
+  probes: {
+    readonly totalmem: () => number;
+    readonly freemem: () => number;
+    readonly probeDarwinMemory: () => DarwinMemoryStatus | null;
+  },
+): {
+  readonly memoryUsedPct: number;
+  readonly freeMemoryMb: number;
+  readonly memoryPressure: MemoryPressure | null;
+} {
+  const status =
+    platform === "darwin"
+      ? readDarwinMemorySafely(probes.probeDarwinMemory)
+      : null;
+  const freemem =
+    status === null
+      ? probes.freemem
+      : () => (probes.totalmem() * status.availablePct) / 100;
+  return {
+    ...computeMemoryStats(probes.totalmem, freemem),
+    memoryPressure: status?.pressure ?? null,
+  };
+}
+
+function readDarwinMemorySafely(
+  probe: () => DarwinMemoryStatus | null,
+): DarwinMemoryStatus | null {
+  try {
+    return probe();
+  } catch {
+    return null;
+  }
+}
+
 function readCpusSafely(
   cpusFn: () => readonly os.CpuInfo[],
 ): readonly os.CpuInfo[] {
@@ -157,6 +257,7 @@ const DEFAULT_PROBES = {
   totalmem: () => os.totalmem(),
   freemem: () => os.freemem(),
   probeOnBattery: defaultProbeOnBattery,
+  probeDarwinMemory: defaultProbeDarwinMemory,
 };
 
 function resolveProbes(probes: HostVitalsProbeDeps | undefined) {
@@ -166,6 +267,8 @@ function resolveProbes(probes: HostVitalsProbeDeps | undefined) {
     totalmem: probes?.totalmem ?? DEFAULT_PROBES.totalmem,
     freemem: probes?.freemem ?? DEFAULT_PROBES.freemem,
     probeOnBattery: probes?.probeOnBattery ?? DEFAULT_PROBES.probeOnBattery,
+    probeDarwinMemory:
+      probes?.probeDarwinMemory ?? DEFAULT_PROBES.probeDarwinMemory,
   };
 }
 
@@ -192,10 +295,7 @@ export function sampleHostVitals(
     cpuCores,
     loadavgFn: probes.loadavg,
   });
-  const { memoryUsedPct, freeMemoryMb } = computeMemoryStats(
-    probes.totalmem,
-    probes.freemem,
-  );
+  const memory = resolveMemoryStats(effectivePlatform, probes);
   const onBattery = readBatterySafely(probes.probeOnBattery, effectivePlatform);
 
   return {
@@ -205,8 +305,7 @@ export function sampleHostVitals(
       ...(platform === undefined ? {} : { platform }),
       cpuUtilPct,
       cpuCores,
-      memoryUsedPct,
-      freeMemoryMb,
+      ...memory,
       onBattery,
       observedAt,
     },

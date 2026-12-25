@@ -261,7 +261,9 @@ export async function runAgentDaemonLoop(
   try {
     while (!controller.signal.aborted) {
       try {
-        options.onTick?.(await runAgentDaemonOnce(loopDeps));
+        // Not `onTick?.(await ...)`: without an onTick that skips the tick itself.
+        const report = await runAgentDaemonOnce(loopDeps);
+        options.onTick?.(report);
       } catch (error: unknown) {
         options.onError?.(error);
       }

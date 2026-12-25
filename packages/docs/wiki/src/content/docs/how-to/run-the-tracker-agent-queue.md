@@ -51,6 +51,11 @@ toolkit agent queue
 toolkit agent queue --json
 ```
 
+In the JSON, each entry in `workers` has `memoryPressure` (`normal`, `warn`,
+`critical`, or null when the host cannot report it) and `vitalsObservedAt`, the
+time its load was sampled. Treat the load as stale when that time is more than a
+few minutes old.
+
 To cancel a queued or active run, select **Cancel** in the issue's **Agent**
 section or run:
 
@@ -123,6 +128,7 @@ dispatcher in Kubernetes.
 | Field            | Required | Example / notes                                           |
 | ---------------- | -------- | --------------------------------------------------------- |
 | `id`             | Yes      | `karpathy`, `macbook`, or `desktop` (SSH `Host` alias)    |
+| `machineId`      | No       | Lowercase computer name, when it is not `id`              |
 | `host`           | Yes      | Tailnet hostname or IP reachable from `agents-dispatcher` |
 | `user`           | Yes      | OS login account running Herdr                            |
 | `port`           | No       | Defaults to `22`; set `2222` for macOS workers            |

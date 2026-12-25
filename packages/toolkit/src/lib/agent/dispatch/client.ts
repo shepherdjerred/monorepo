@@ -6,6 +6,7 @@ import {
   type AgentsRegistryClientOptions,
   type FetchLike,
 } from "@shepherdjerred/agent-identity/client";
+import { MemoryPressureSchema } from "@shepherdjerred/agent-identity/schema";
 import { z } from "zod";
 import {
   resolveAgentsClientConfig,
@@ -74,6 +75,9 @@ const WorkerMetricsShape = {
   cpuCores: optNullable(z.number().int().positive()),
   memoryUsedPct: optNullable(pct()),
   freeMemoryMb: optNullable(count()),
+  // Absent from servers that predate these fields.
+  memoryPressure: optNullable(MemoryPressureSchema).optional(),
+  vitalsObservedAt: textOrNull().optional(),
   onBattery: optNullable(z.boolean()),
   projectedCpuPct: optNullable(z.number().min(0).max(200)),
   activeAgents: count(),

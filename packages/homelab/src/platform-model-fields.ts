@@ -36,10 +36,12 @@ export function unique<ITEM>(
  * A personal machine the Tracker dispatcher starts agents on over SSH. The
  * Macs use a rootless sshd on 2222 because Tailscale SSH owns port 22 there
  * and does not admit the tagged dispatcher. `hostKey` pins the machine; update
- * it when the machine's SSH host key is regenerated.
+ * it when the machine's SSH host key is regenerated. `machineId` is the
+ * lowercase computer name, needed when it differs from the tailnet `host`.
  */
 const AgentWorkerSchema = z.strictObject({
   host: dnsLabel,
+  machineId: dnsLabel.optional(),
   user: z.string().min(1),
   sshPort: z.union([z.literal(22), z.literal(2222)]),
   platform: z.enum(["darwin", "win32"]),

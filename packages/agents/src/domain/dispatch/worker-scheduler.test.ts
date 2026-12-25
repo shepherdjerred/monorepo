@@ -325,4 +325,51 @@ describe("selectWorker locks, platform, and round-robin", () => {
     });
     expect(pickNull.selected?.id).toBe("macbook");
   });
+
+  it("finds the vitals of a worker that reports under its computer name", () => {
+    const { summaries } = selectWorker({
+      workers: [{ ...MACBOOK, id: "desktop", machineId: "jerred-desktop" }],
+      vitalsByMachine: new Map([
+        [
+          "jerred-desktop",
+          makeVitals("jerred-desktop", {
+            hostname: "Jerred-Desktop",
+            memoryUsedPct: 55.7,
+          }),
+        ],
+      ]),
+      probesByMachine: new Map(),
+      activeAssignments: [],
+      forumLeases: [],
+      now: NOW,
+    });
+    expect(summaries[0]).toMatchObject({ id: "desktop", memoryUsedPct: 55.7 });
+  });
+
+  it("reports memory pressure and vitals age without changing eligibility", () => {
+    const observedAt = new Date(NOW.getTime() - 60_000).toISOString();
+    const result = selectWorker({
+      workers: [MACBOOK, LINUX_A],
+      vitalsByMachine: new Map([
+        [
+          "macbook",
+          makeVitals("macbook", { memoryPressure: "critical", observedAt }),
+        ],
+      ]),
+      probesByMachine: new Map(),
+      activeAssignments: [],
+      forumLeases: [],
+      now: NOW,
+    });
+    expect(result.selected?.id).toBe("macbook");
+    expect(result.summaries[0]).toMatchObject({
+      memoryPressure: "critical",
+      vitalsObservedAt: observedAt,
+      saturated: false,
+    });
+    expect(result.summaries[1]).toMatchObject({
+      memoryPressure: null,
+      vitalsObservedAt: null,
+    });
+  });
 });

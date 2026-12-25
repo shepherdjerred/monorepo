@@ -171,6 +171,7 @@ describe("WorkerVitals upsert and query", () => {
         cpuCores: 16,
         memoryUsedPct: 40,
         freeMemoryMb: 38_000,
+        memoryPressure: "critical",
         onBattery: false,
         observedAt: T0.toISOString(),
       },
@@ -178,6 +179,7 @@ describe("WorkerVitals upsert and query", () => {
       T0,
     );
     expect(initial.lastDispatchedAt).toBeNull();
+    expect(initial.memoryPressure).toBe("critical");
 
     const withDispatch = {
       ...initial,
@@ -198,6 +200,8 @@ describe("WorkerVitals upsert and query", () => {
     expect(updated.hostname).toBe("karpathy");
     expect(updated.platform).toBe("linux");
     expect(updated.onBattery).toBe(false);
+    // An old reporter omits pressure; the last reading must not linger.
+    expect(updated.memoryPressure).toBeNull();
     expect(updated.cpuUtilPct).toBe(68);
     expect(updated.lastDispatchedAt).toBe(T0.toISOString());
     expect(updated.observedAt).toBe(T1.toISOString());
@@ -250,6 +254,7 @@ describe("WorkerVitals upsert and query", () => {
           cpuCores: 14,
           memoryUsedPct: 62,
           freeMemoryMb: 16_384,
+          memoryPressure: "warn",
           onBattery: true,
           observedAt: T1.toISOString(),
         },
@@ -294,6 +299,7 @@ describe("WorkerVitals upsert and query", () => {
       platform: "linux",
       cpuUtilPct: 72.5,
       freeMemoryMb: 24_576,
+      memoryPressure: null,
       onBattery: false,
       observedAt: T2.toISOString(),
     });
@@ -301,6 +307,7 @@ describe("WorkerVitals upsert and query", () => {
       machineId: "macbook-pro-m4",
       hostname: "macbook",
       platform: "darwin",
+      memoryPressure: "warn",
       onBattery: true,
       observedAt: T1.toISOString(),
     });

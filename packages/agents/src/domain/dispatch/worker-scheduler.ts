@@ -75,6 +75,29 @@ function rejectionReasonForCandidate(
   return null;
 }
 
+const NO_VITALS = {
+  cpuUtilPct: null,
+  cpuCores: null,
+  memoryUsedPct: null,
+  freeMemoryMb: null,
+  memoryPressure: null,
+  onBattery: null,
+  vitalsObservedAt: null,
+};
+
+function summarizeVitals(vitals: WorkerVitalsRecord | undefined) {
+  if (vitals === undefined) return NO_VITALS;
+  return {
+    cpuUtilPct: vitals.cpuUtilPct,
+    cpuCores: vitals.cpuCores,
+    memoryUsedPct: vitals.memoryUsedPct,
+    freeMemoryMb: vitals.freeMemoryMb,
+    memoryPressure: vitals.memoryPressure ?? null,
+    onBattery: vitals.onBattery,
+    vitalsObservedAt: vitals.observedAt,
+  };
+}
+
 function buildWorkerSummaryRecord(params: {
   readonly worker: RuntimeWorkerConfig;
   readonly vitals: WorkerVitalsRecord | undefined;
@@ -92,11 +115,7 @@ function buildWorkerSummaryRecord(params: {
     label: vitals?.hostname ?? worker.id,
     platform: worker.platform,
     online: params.online,
-    cpuUtilPct: vitals?.cpuUtilPct ?? null,
-    cpuCores: vitals?.cpuCores ?? null,
-    memoryUsedPct: vitals?.memoryUsedPct ?? null,
-    freeMemoryMb: vitals?.freeMemoryMb ?? null,
-    onBattery: vitals?.onBattery ?? null,
+    ...summarizeVitals(vitals),
     activeAgents: params.activeAgents,
     activeMachineAgents: params.activeMachineAgents,
     projectedCpuPct: params.projectedCpuPct,

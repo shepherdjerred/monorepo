@@ -3,6 +3,7 @@ import { describe, expect, test } from "vitest";
 import { HostVitalsSchema } from "@shepherdjerred/agent-identity/schema";
 import {
   createHostVitalsSampler,
+  parseDarwinMemoryStatus,
   parsePmsetBatteryOutput,
   sampleHostVitals,
   sumCpuTimes,
@@ -77,6 +78,7 @@ describe("host-vitals", () => {
       cpuCores: 4,
       memoryUsedPct: 75,
       freeMemoryMb: 4096,
+      memoryPressure: null,
       onBattery: null,
       observedAt: "2026-12-22T12:00:00.000Z",
     });
@@ -91,6 +93,7 @@ describe("host-vitals", () => {
         totalmem: () => 8 * 1024 * 1024 * 1024,
         freemem: () => 2 * 1024 * 1024 * 1024,
         probeOnBattery: () => true,
+        probeDarwinMemory: () => null,
       },
     });
     expect(clampedSample.vitals.cpuUtilPct).toBe(100);
@@ -128,6 +131,7 @@ describe("host-vitals", () => {
         totalmem: () => 1024 * 1024 * 1024,
         freemem: () => 512 * 1024 * 1024,
         probeOnBattery: () => false,
+        probeDarwinMemory: () => null,
       },
     });
 
@@ -146,6 +150,7 @@ describe("host-vitals", () => {
         totalmem: () => 1024 * 1024 * 1024,
         freemem: () => 256 * 1024 * 1024,
         probeOnBattery: () => false,
+        probeDarwinMemory: () => null,
       },
     });
 
@@ -206,6 +211,9 @@ describe("host-vitals", () => {
         probeOnBattery: () => {
           throw new Error("pmset failed");
         },
+        probeDarwinMemory: () => {
+          throw new Error("sysctl failed");
+        },
       },
     });
 
@@ -216,8 +224,87 @@ describe("host-vitals", () => {
       cpuCores: 1,
       memoryUsedPct: 0,
       freeMemoryMb: 0,
+      memoryPressure: null,
       onBattery: null,
       observedAt: "2026-12-22T12:00:00.000Z",
     });
   });
+});
+
+function sampleMemory(
+  platform: string,
+  probeDarwinMemory: () => ReturnType<typeof parseDarwinMemoryStatus>,
+) {
+  const { vitals } = sampleHostVitals({
+    machineId: "karpathy",
+    platform,
+    probes: {
+      totalmem: () => 128 * 1024 * 1024 * 1024,
+      // 70% "used", most of it reclaimable cache.
+      freemem: () => 0.3 * 128 * 1024 * 1024 * 1024,
+      probeOnBattery: () => null,
+      probeDarwinMemory,
+    },
+  });
+  const { memoryUsedPct, freeMemoryMb, memoryPressure } =
+    HostVitalsSchema.parse(vitals);
+  return { memoryUsedPct, freeMemoryMb, memoryPressure };
+}
+
+describe("macOS memory", () => {
+  test.each([
+    ["77\n1\n", { availablePct: 77, pressure: "normal" }],
+    ["12\n2\n", { availablePct: 12, pressure: "warn" }],
+    ["3\n4\n", { availablePct: 3, pressure: "critical" }],
+    ["50\n9\n", { availablePct: 50, pressure: null }],
+    ["", null],
+    ["77\n", null],
+    ["77\n1\n1\n", null],
+    ["101\n1\n", null],
+    ["-5\n1\n", null],
+    ["n/a\n1\n", null],
+  ])("parses the macOS memory status %j", (output, expected) => {
+    expect(parseDarwinMemoryStatus(output)).toEqual(expected);
+  });
+
+  test("macOS memory comes from the kernel level, not os.freemem", () => {
+    expect(
+      sampleMemory("darwin", () => ({ availablePct: 77, pressure: "normal" })),
+    ).toEqual({
+      memoryUsedPct: 23,
+      freeMemoryMb: 100_925,
+      memoryPressure: "normal",
+    });
+  });
+
+  test("a failed macOS probe overstates use from os.freemem with unknown pressure", () => {
+    const fallback = {
+      memoryUsedPct: 70,
+      freeMemoryMb: 39_321,
+      memoryPressure: null,
+    };
+    expect(sampleMemory("darwin", () => null)).toEqual(fallback);
+    expect(
+      sampleMemory("darwin", () => {
+        throw new Error("sysctl missing");
+      }),
+    ).toEqual(fallback);
+  });
+
+  test("other platforms never run the macOS probe", () => {
+    expect(
+      sampleMemory("linux", () => {
+        throw new Error("must not run");
+      }).memoryPressure,
+    ).toBeNull();
+  });
+
+  test.skipIf(process.platform !== "darwin")(
+    "reads the real macOS memory status",
+    () => {
+      const { vitals } = sampleHostVitals({ machineId: "local" });
+      expect(["normal", "warn", "critical"]).toContain(vitals.memoryPressure);
+      expect(vitals.memoryUsedPct).toBeGreaterThan(0);
+    },
+  );
 });

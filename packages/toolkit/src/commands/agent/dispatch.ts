@@ -70,6 +70,12 @@ function formatPct(value: number | null): string {
   return value === null ? "-" : `${String(Math.round(value))}%`;
 }
 
+function formatMemory(worker: WorkerSummary): string {
+  const used = formatPct(worker.memoryUsedPct);
+  const pressure = worker.memoryPressure ?? "normal";
+  return pressure === "normal" ? used : `${used} (${pressure})`;
+}
+
 function formatBranchOrPr(assignment: AgentAssignmentRecord): string {
   const pr =
     assignment.prNumber === null ? null : `PR#${String(assignment.prNumber)}`;
@@ -92,7 +98,7 @@ function formatWorkersTable(workers: readonly WorkerSummary[]): string {
       worker.id,
       worker.online ? "online" : "offline",
       formatPct(worker.cpuUtilPct),
-      formatPct(worker.memoryUsedPct),
+      formatMemory(worker),
       String(worker.activeAgents),
       worker.activeLocks.length > 0 ? worker.activeLocks.join(", ") : "-",
     ]),

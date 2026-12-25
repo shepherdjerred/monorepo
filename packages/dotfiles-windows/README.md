@@ -328,6 +328,8 @@ chezmoi apply ~/.aws/config
 `toolkit.exe` installs into `~/.local/bin` and provides `toolkit forum`,
 `toolkit tracker`, `toolkit llm proxy`, and credential brokering. Update it
 before applying dotfiles that change the shims below, which call it.
+`install:local` also restarts the `ToolkitAgentReporter` task, unless it is
+disabled.
 
 ### LLM proxy shims
 
