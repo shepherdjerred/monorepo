@@ -112,6 +112,10 @@ export function initializeTracing(
     contextManager,
     resource,
     spanProcessors: [spanProcessor],
+    // Prometheus scrapes Scout's metrics. Without this, the SDK defaults to an
+    // OTLP metrics exporter. The AI SDK records a metric on each model call, and
+    // the trace-only gateway then answers every export with a 404.
+    metricReaders: [],
   });
 
   sdk.start();

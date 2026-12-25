@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import * as Sentry from "@sentry/bun";
 import { bugsinkDataCollection } from "@shepherdjerred/bugsink-config";
 import { resetOtelGlobals } from "@shepherdjerred/llm-observability/otel-globals";
-import { diag, DiagLogLevel } from "@opentelemetry/api";
+import { diag, DiagLogLevel, metrics } from "@opentelemetry/api";
 import { getTracer, initializeTracing, shutdownTracing } from "./tracing.ts";
 
 function ignoreDiagnostic(): void {
@@ -14,6 +14,7 @@ function ignoreDiagnostic(): void {
 describe("Scout OpenTelemetry startup and export", () => {
   let server: ReturnType<typeof Bun.serve>;
   const posts: { bytes: number; contentType: string }[] = [];
+  const otherRequests: string[] = [];
   const diagnosticErrors: string[] = [];
 
   beforeAll(() => {
@@ -30,11 +31,14 @@ describe("Scout OpenTelemetry startup and export", () => {
           });
           return new Response(new Uint8Array(0), { status: 200 });
         }
+        otherRequests.push(url.pathname);
         return new Response("not found", { status: 404 });
       },
     });
     Bun.env["TELEMETRY_ENABLED"] = "true";
     Bun.env["OTLP_ENDPOINT"] = `http://127.0.0.1:${server.url.port}`;
+    // Production sets both; the SDK's default exporters read this one.
+    Bun.env["OTEL_EXPORTER_OTLP_ENDPOINT"] = Bun.env["OTLP_ENDPOINT"];
     Bun.env["TELEMETRY_SERVICE_NAME"] = "scout-backend-test";
 
     // Match Scout's production order: NodeSDK first, then Bugsink. If the
@@ -77,8 +81,13 @@ describe("Scout OpenTelemetry startup and export", () => {
     const span = tracer?.startSpan("scout.integration.test.span");
     expect(span).toBeDefined();
     span?.end();
+    // The AI SDK records metrics like this one. Shutdown flushes any exporter.
+    metrics.getMeter("scout-test").createCounter("scout.test.calls").add(1);
 
     await shutdownTracing();
+
+    // The gateway accepts only traces, so Scout must send it nothing else.
+    expect(otherRequests).toEqual([]);
 
     expect(posts.length).toBeGreaterThanOrEqual(1);
     const first = posts[0];
