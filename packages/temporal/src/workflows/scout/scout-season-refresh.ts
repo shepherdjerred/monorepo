@@ -202,7 +202,94 @@ function seasonFindings(
   ];
 }
 
+const EARLIER_PR = {
+  open: "is open and waits for a review",
+  closed: "was closed without a merge",
+  merged: "is already merged",
+} as const;
+
+const LOST_EVIDENCE = {
+  required: false,
+  status: "skipped" as const,
+  summary: "The result of the attempt that made this PR was lost",
+  evidenceReceiptIds: [],
+};
+
+/** The PR is known, but the evidence of the attempt that made it is lost. */
+function earlierPrReport(
+  startedAt: string,
+  result: ScoutSeasonRefreshResult,
+  { state, url }: NonNullable<ScoutSeasonRefreshResult["earlierPr"]>,
+): ActivityReportInput {
+  return {
+    reportType: "scout-season-refresh",
+    title: "Scout season schedule",
+    scheduleId: "scout-season-refresh-weekly",
+    startedAt,
+    execution: "complete",
+    verdict: "changed",
+    headline: `This run's season date PR comes from an earlier attempt. It ${EARLIER_PR[state]}.`,
+    checks: [
+      {
+        id: "source-evidence",
+        label: "Independent season sources",
+        ...LOST_EVIDENCE,
+      },
+      { id: "season-tests", label: "Season data tests", ...LOST_EVIDENCE },
+      {
+        id: "proposal",
+        label: "Season update proposal",
+        required: true,
+        status: "passed",
+        summary: `${url} ${EARLIER_PR[state]}`,
+        evidenceReceiptIds: ["proposal"],
+      },
+    ],
+    evidence: [
+      {
+        id: "proposal",
+        source: "GitHub pull request lookup",
+        observedAt: new Date().toISOString(),
+        status: "success",
+        url,
+        excerpt: url,
+      },
+    ],
+    findings: [],
+    limitations: [
+      "This report has no sources and no test result for the PR, because the result of the attempt that made it was lost.",
+    ],
+    actions:
+      state === "open"
+        ? ["Review the season refresh PR, including its dates and checks."]
+        : [],
+    // The email shows this as a PR that waits for a review.
+    remediation:
+      state === "open"
+        ? {
+            outcome: "pr-created" as const,
+            prUrl: url,
+            branchName: result.branchName,
+            commitSha: result.commitHash,
+            autoMergeEnabled: false,
+            changedFiles: result.changedFiles,
+            summary: "This PR comes from an earlier attempt of the run.",
+          }
+        : undefined,
+    provenance: { source: "shepherdjerred/monorepo pull requests" },
+  };
+}
+
 export function scoutSeasonReport(
+  startedAt: string,
+  result: ScoutSeasonRefreshResult,
+): ActivityReportInput {
+  return result.earlierPr === undefined
+    ? attemptReport(startedAt, result)
+    : earlierPrReport(startedAt, result, result.earlierPr);
+}
+
+function attemptReport(
   startedAt: string,
   result: ScoutSeasonRefreshResult,
 ): ActivityReportInput {

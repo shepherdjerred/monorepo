@@ -7,6 +7,7 @@ import {
   type CommandFailureReason,
 } from "./command-failure.ts";
 import { runCommand } from "./data-dragon/data-dragon-shell.ts";
+import { createScratchWorkspace } from "./remediation/codex-pr-remediation-git.ts";
 import {
   cleanupOrphanedBotCloneTempDirs,
   cloneMonorepoForAutomation,
@@ -305,6 +306,23 @@ describe("cloneMonorepoForAutomation and withTemporaryMonorepoClone", () => {
 });
 
 describe("cleanupOrphanedBotCloneTempDirs", () => {
+  test("removes what a killed remediation job leaves", async () => {
+    const root = await mkdtemp(path.join(tmpdir(), "bot-clone-orphan-test-"));
+    const scratch = await createScratchWorkspace("season-refresh");
+    try {
+      // Only the name comes from the real workspace. The sweep gets its own root.
+      const orphan = path.join(root, path.basename(scratch.tempDir));
+      await mkdir(path.join(orphan, "monorepo"), { recursive: true });
+      expect(await cleanupOrphanedBotCloneTempDirs(root)).toEqual([
+        path.basename(orphan),
+      ]);
+      expect(await exists(orphan)).toBe(false);
+    } finally {
+      await scratch.cleanup();
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
   test("removes known bot-clone prefix directories while keeping unrelated entries", async () => {
     const root = await mkdtemp(path.join(tmpdir(), "bot-clone-orphan-test-"));
     try {

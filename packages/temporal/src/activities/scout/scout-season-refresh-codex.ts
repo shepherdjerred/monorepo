@@ -1,13 +1,16 @@
+import { mkdir } from "node:fs/promises";
+import nodePath from "node:path";
 import { Context } from "@temporalio/activity";
 import {
   scoutSeasonRefreshSubprocessExitTotal,
   scoutSeasonRefreshTokensTotal,
 } from "#observability/metrics.ts";
 import { buildSeasonRefreshPrompt } from "./scout-season-refresh-prompt.ts";
+import { createAgentTaskSecretTokenState } from "#activities/agent/agent-task-env.ts";
 import {
-  createAgentTaskSecretTokenState,
-  envForTrustedAgent,
-} from "#activities/agent/agent-task-env.ts";
+  remediationAgentEnv,
+  remediationDenyReadPaths,
+} from "#activities/remediation/codex-pr-remediation-git.ts";
 import {
   activityCancellationSignalOrUndefined,
   startToCloseTimeoutMsOrUndefined,
@@ -28,7 +31,12 @@ import { recordAiProviderBudgetDeferred } from "#observability/metrics-ai-budget
 
 const HEARTBEAT_INTERVAL_MS = 10_000;
 
+/** Time kept after the agent for a second checkout, the checks and the PR. */
+const FOLLOW_UP_MS = 8 * 60_000;
+
 export type SeasonAgentRunInput = {
+  /** When the activity started. Its checkout and install use the same time limit. */
+  activityStartedAtMs: number;
   workdir: string;
   model: string;
   maxTurns: number;
@@ -55,6 +63,24 @@ function safeHeartbeat(payload: Record<string, unknown>): void {
   }
 }
 
+/** The agent uses its own checkout and nothing else in the scratch space. */
+async function seasonAgentAccess(workdir: string) {
+  const agentTmp = nodePath.join(workdir, "node_modules/.tmp");
+  await mkdir(agentTmp, { recursive: true });
+  return {
+    env: { ...remediationAgentEnv(), TMPDIR: agentTmp },
+    sandboxPolicy: {
+      sandboxMode: "workspace-write",
+      networkAccessEnabled: true,
+      webSearchMode: "live",
+    },
+    scopedPermissions: {
+      denyReadPaths: remediationDenyReadPaths(),
+      unixSockets: [],
+    },
+  } as const;
+}
+
 export async function runSeasonAgent(
   input: SeasonAgentRunInput,
 ): Promise<SeasonAgentRunResult> {
@@ -68,6 +94,7 @@ export async function runSeasonAgent(
     noDriftSentinel: input.noDriftSentinel,
     driftedSentinel: input.driftedSentinel,
   });
+  const access = await seasonAgentAccess(input.workdir);
   const secretState = await createAgentTaskSecretTokenState(undefined);
   const activitySignal = activityCancellationSignalOrUndefined();
   const timeoutController = new AbortController();
@@ -78,12 +105,13 @@ export async function runSeasonAgent(
       : setTimeout(
           () => {
             timeoutController.abort(
-              new Error(
-                "Season refresh stopped before Temporal start-to-close timeout",
-              ),
+              new Error("Season refresh agent used the time it had"),
             );
           },
-          Math.max(1, timeoutMs - 15_000),
+          Math.max(
+            1,
+            input.activityStartedAtMs + timeoutMs - FOLLOW_UP_MS - Date.now(),
+          ),
         );
   const signal = AbortSignal.any([
     timeoutController.signal,
@@ -110,13 +138,8 @@ export async function runSeasonAgent(
       turnBudgetKind: "turns",
       cwd: input.workdir,
       auth,
-      env: envForTrustedAgent({}),
       signal,
-      sandboxPolicy: {
-        sandboxMode: "danger-full-access",
-        networkAccessEnabled: true,
-        webSearchMode: "live",
-      },
+      ...access,
       redactTokens: secretState.tokens,
       beforeEvent: createAgentSecretRefreshHandler(secretState.refresh),
       onEvent: createTemporalAgentEventHandler({

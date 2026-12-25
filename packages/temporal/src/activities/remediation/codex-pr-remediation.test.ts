@@ -1,7 +1,7 @@
 import { stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { pathToFileURL } from "node:url";
-import type { ApplicationFailure } from "@temporalio/common";
+import { CancelledFailure, type ApplicationFailure } from "@temporalio/common";
 import { describe, expect, test, vi } from "vitest";
 import type { RunCodexAgentTurnInput } from "#lib/agent-runner/contract.ts";
 import { AgentTurnExecutionError } from "#lib/agent-runner/errors.ts";
@@ -417,6 +417,45 @@ describe("runCodexPrRemediation cancellation and failure cases", () => {
       await repo.cleanup();
     }
   });
+
+  test.each([
+    ["failed", undefined, "turn failed"],
+    [
+      "timed out",
+      new DOMException("turn timed out", "TimeoutError"),
+      "turn timed out",
+    ],
+    ["was cancelled", new CancelledFailure("turn cancelled"), "turn cancelled"],
+  ])(
+    "ends the agent's processes when the turn %s",
+    async (_name, abortReason, message) => {
+      const repo = await createLocalGitRepo();
+      const controller = new AbortController();
+      const checkouts: boolean[] = [];
+      const stopProcesses = async (repoDir: string) => {
+        // The checkout is still there, so its processes can be found.
+        const info = await stat(repoDir);
+        checkouts.push(info.isDirectory());
+      };
+      try {
+        await expect(
+          runCodexPrRemediation(linkRotSpec(), {
+            ...baseLocalRepoDeps(repo),
+            signal: controller.signal,
+            runAgentTurn: (turn) => {
+              if (abortReason !== undefined) controller.abort(abortReason);
+              turn.signal.throwIfAborted();
+              throw new Error("turn failed");
+            },
+            stopProcesses,
+          }),
+        ).rejects.toThrow(message);
+        expect(checkouts).toEqual([true]);
+      } finally {
+        await repo.cleanup();
+      }
+    },
+  );
 
   test("records provider budget deferral metric before throwing ProviderBudgetDeferred", async () => {
     const before = await readAiProviderBudgetDeferredCount(

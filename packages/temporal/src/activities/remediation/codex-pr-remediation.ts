@@ -1,7 +1,6 @@
-import { mkdir, realpath } from "node:fs/promises";
+import { mkdir } from "node:fs/promises";
 import nodePath from "node:path";
 import { Context } from "@temporalio/activity";
-import { ApplicationFailure } from "@temporalio/common";
 import { createAgentTaskSecretTokenState } from "#activities/agent/agent-task-env.ts";
 import {
   runCommand as defaultRunCommand,
@@ -29,11 +28,12 @@ import {
   ReportRemediationV1Schema,
   type ReportRemediationV1,
 } from "@shepherdjerred/ops-model/reports/report-envelope.ts";
-import { RemediationRefusedError } from "./checkout-changes.ts";
+import { refusalFailure } from "./checkout-changes.ts";
 import {
   checkAgentChanges,
   createRemediationGitRunner,
-  stopAgentProcesses,
+  runTurnInCheckout,
+  type stopAgentProcesses,
   type RemediationCommands,
 } from "./checkouts.ts";
 import {
@@ -122,6 +122,7 @@ export type CodexPrRemediationDependencies = RemediationPublishDependencies & {
   }>;
   repoUrl?: string;
   runAgentTurn?: (input: RunCodexAgentTurnInput) => Promise<AgentTurnOutcome>;
+  stopProcesses?: typeof stopAgentProcesses;
   commandRunner?: GitCommandRunner;
   env?: Readonly<Record<string, string | undefined>>;
   signal?: AbortSignal;
@@ -145,6 +146,7 @@ export async function runRemediationCodexTurn(input: {
   signal: AbortSignal;
   runAgentTurn: (turn: RunCodexAgentTurnInput) => Promise<AgentTurnOutcome>;
   sourceEnv: Readonly<Record<string, string | undefined>>;
+  stopProcesses?: typeof stopAgentProcesses | undefined;
 }): Promise<AgentTurnOutcome> {
   input.signal.throwIfAborted();
   const workload = REMEDIATION_WORKLOADS[input.callSite];
@@ -168,7 +170,7 @@ export async function runRemediationCodexTurn(input: {
   });
 
   try {
-    const outcome = await input.runAgentTurn({
+    const turn = {
       service: "temporal",
       callSite: input.callSite,
       prompt: input.prompt,
@@ -191,9 +193,12 @@ export async function runRemediationCodexTurn(input: {
       redactTokens: secretState.tokens,
       beforeEvent,
       onEvent,
-    });
-    await stopAgentProcesses(await realpath(input.repoDir));
-    return outcome;
+    } satisfies RunCodexAgentTurnInput;
+    return await runTurnInCheckout(
+      input.repoDir,
+      () => input.runAgentTurn(turn),
+      input.stopProcesses,
+    );
   } catch (error: unknown) {
     if (error instanceof AgentTurnExecutionError && error.generationStarted) {
       throw nonRetryableGenerationFailure(error, input.failureTypePrefix);
@@ -219,18 +224,6 @@ async function cloneAgentCheckout(
     { cwd: commands.tempDir, redactOutput: true, operation: "repo-clone" },
   );
   return run;
-}
-
-/** A refused proposal is final: the same agent turn is not paid for again. */
-function activityFailure(error: unknown, failureTypePrefix: string): unknown {
-  return error instanceof RemediationRefusedError
-    ? ApplicationFailure.create({
-        message: error.message,
-        cause: error,
-        nonRetryable: true,
-        type: `${failureTypePrefix}Refused`,
-      })
-    : error;
 }
 
 export async function runCodexPrRemediationWithExtra<TExtra = undefined>(
@@ -304,6 +297,7 @@ export async function runCodexPrRemediationWithExtra<TExtra = undefined>(
       signal,
       runAgentTurn: deps.runAgentTurn ?? runCodexAgentTurn,
       sourceEnv,
+      stopProcesses: deps.stopProcesses,
     });
 
     // From here on nothing runs in the agent's checkout.
@@ -349,7 +343,7 @@ export async function runCodexPrRemediationWithExtra<TExtra = undefined>(
     });
     return { remediation, extra: verification.extra };
   } catch (error: unknown) {
-    throw activityFailure(error, input.failureTypePrefix);
+    throw refusalFailure(error, input.failureTypePrefix);
   } finally {
     dispose();
     clearInterval(heartbeat);

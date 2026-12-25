@@ -112,6 +112,20 @@ describe("subscription App Server protocol", () => {
     );
   });
 
+  test("starts the server without Codex plugins", async () => {
+    await withProvider("success", async ({ events, home }) => {
+      for await (const event of events) {
+        if (event.type === "thread.started") break;
+      }
+      const started: unknown = await Bun.file(
+        path.join(home, "arguments.json"),
+      ).json();
+      expect(started).toEqual(
+        expect.arrayContaining(["app-server", "-c", "features.plugins=false"]),
+      );
+    });
+  });
+
   test("submits the turn before a start-event observer can fail", async () => {
     await withProvider("success", async ({ events, home }) => {
       for await (const event of events) {

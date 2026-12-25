@@ -4,6 +4,8 @@ import type { codexScopedPermissions } from "./policy.ts";
 
 export const CODEX_TOOL_ENVIRONMENT_CONFIG = {
   allow_login_shell: false,
+  // Agents use no Codex plugins, so Codex does not have to fetch their list.
+  features: { plugins: false },
   shell_environment_policy: {
     inherit: "all",
     ignore_default_excludes: false,

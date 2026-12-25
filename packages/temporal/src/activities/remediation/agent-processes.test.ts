@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { afterEach, beforeEach, expect, test } from "vitest";
-import { stopAgentProcesses } from "./checkouts.ts";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { runTurnInCheckout, stopAgentProcesses } from "./checkouts.ts";
 
 const CHECKOUT = "/tmp/temporal-remediation-link-rot-a1/monorepo";
 const OTHER = "/tmp/temporal-remediation-link-rot-b2/monorepo";
@@ -55,4 +55,43 @@ test("fails when a process cannot be ended", async () => {
       throw Object.assign(new Error("not permitted"), { code: "EPERM" });
     }),
   ).rejects.toThrow("not permitted");
+});
+
+describe("runTurnInCheckout", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  test("ends the processes before it returns the outcome", async () => {
+    const stop = vi.fn(() => Promise.resolve());
+    await expect(
+      runTurnInCheckout(procDir, () => Promise.resolve("done"), stop),
+    ).resolves.toBe("done");
+    expect(stop).toHaveBeenCalledOnce();
+  });
+
+  test("fails a turn that succeeded when its processes cannot be ended", async () => {
+    await expect(
+      runTurnInCheckout(
+        procDir,
+        () => Promise.resolve("done"),
+        () => Promise.reject(new Error("still running")),
+      ),
+    ).rejects.toThrow("still running");
+  });
+
+  test("keeps the error of a failed turn, and logs that its processes cannot be ended", async () => {
+    const logged = vi.spyOn(console, "error").mockReturnValue();
+    const turnError = new Error("turn failed");
+    await expect(
+      runTurnInCheckout(
+        procDir,
+        () => Promise.reject(turnError),
+        () => Promise.reject(new Error("still running")),
+      ),
+    ).rejects.toBe(turnError);
+    expect(logged).toHaveBeenCalledWith(
+      expect.stringContaining("still running"),
+    );
+  });
 });

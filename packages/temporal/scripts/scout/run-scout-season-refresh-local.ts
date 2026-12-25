@@ -10,7 +10,8 @@
  *   # Pure dry-run against a fresh clone (slow: shallow clone + Codex SDK):
  *   ../../scripts/onepassword/with-service-account.sh op run --env-file=.env.season-refresh -- env -u OP_SERVICE_ACCOUNT_TOKEN DRY_RUN=1 bun run scripts/scout/run-scout-season-refresh-local.ts
  *
- *   # Faster iteration: point at an existing checkout (skips clone):
+ *   # Point the agent at an existing checkout (skips its clone, not the one
+ *   # that the checks use):
  *   ../../scripts/onepassword/with-service-account.sh op run --env-file=.env.season-refresh -- env -u OP_SERVICE_ACCOUNT_TOKEN DRY_RUN=1 \
  *     bun run scripts/scout/run-scout-season-refresh-local.ts --repo=/tmp/some-monorepo-checkout
  *
@@ -18,8 +19,9 @@
  *   ../../scripts/onepassword/with-service-account.sh op run --env-file=.env.season-refresh -- env -u OP_SERVICE_ACCOUNT_TOKEN bun run scripts/scout/run-scout-season-refresh-local.ts
  *
  * Notes:
+ *   - The checks need Linux with bubblewrap, as in the worker image.
  *   - This bypasses Temporal entirely. No worker bundle, no schedule. The
- *     activity body uses the Codex SDK against OpenAI plus git/gh commands.
+ *     activity body uses the Codex SDK against OpenAI, git, and the GitHub API.
  *   - When using --repo=PATH, the harness assumes PATH is a clean checkout
  *     of the monorepo. The activity mutates files there in-place; reset
  *     between runs with `git checkout -- packages/scout-for-lol/.../seasons*`.

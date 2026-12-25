@@ -1,4 +1,5 @@
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
+import path from "node:path";
 import { describe, expect, test } from "vitest";
 import { captureCommand } from "#activities/command-runner.ts";
 import {
@@ -52,15 +53,18 @@ describe("remediationAgentEnv and remediationDenyReadPaths", () => {
     expect(env["DOCKERHUB_READ_CONFIG_JSON"]).toBeUndefined();
   });
 
-  test("denies secret mounts, git backup mirrors, and container/worker procfs paths", () => {
-    const denied = remediationDenyReadPaths(4242);
-    expect(denied).toContain("/tmp");
-    expect(denied).toContain(tmpdir());
-    expect(denied).toContain("/run/secrets");
-    expect(denied).toContain("/var/run/secrets");
-    expect(denied).toContain("/var/lib/git-backups");
-    expect(denied).toContain("/proc/1");
-    expect(denied).toContain("/proc/4242");
+  test("denies the Codex home, secret mounts, git backup mirrors, and container/worker procfs paths", () => {
+    expect(remediationDenyReadPaths(4242)).toEqual([
+      ...new Set(["/tmp", tmpdir()]),
+      path.join(homedir(), ".codex"),
+      "/run/secrets",
+      "/var/run/secrets",
+      "/var/lib/git-backups",
+      "/etc/talos",
+      "/etc/kubernetes",
+      "/proc/1",
+      "/proc/4242",
+    ]);
   });
 });
 

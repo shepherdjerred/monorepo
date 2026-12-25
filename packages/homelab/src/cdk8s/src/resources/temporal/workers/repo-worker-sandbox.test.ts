@@ -25,6 +25,7 @@ const VolumeSchema = z.looseObject({
 const DeploymentSpecSchema = z.looseObject({
   template: z.object({
     spec: z.looseObject({
+      nodeSelector: z.record(z.string(), z.string()).optional(),
       securityContext: z
         .looseObject({
           fsGroup: z.number().optional(),
@@ -80,61 +81,66 @@ const DeploymentSpecSchema = z.looseObject({
   }),
 });
 
-describe("Temporal repo worker Codex remediation sandbox", () => {
-  test("opts only temporal-repo-worker into the reviewed Talos seccomp profile while preserving non-root UID 1000 isolation", () => {
+describe("Temporal workers with a Codex sandbox", () => {
+  test("only the repo and Scout workers use the reviewed Talos seccomp profile, as non-root UID 1000", () => {
     const synthesized = synthesizeTemporalResources(
       ".test-synth-temporal-repo-sandbox",
     );
-    const repo = DeploymentSpecSchema.parse(
-      findTemporalResource(
-        synthesized,
-        "Deployment",
-        "temporal-temporal-repo-worker",
-      ).spec,
-    );
-    const podSpec = repo.template.spec;
-    const container = podSpec.containers[0];
-    if (container === undefined) {
-      throw new Error("Missing temporal-repo-worker container");
-    }
+    for (const name of [
+      "temporal-temporal-repo-worker",
+      "temporal-temporal-scout-worker",
+    ]) {
+      const worker = DeploymentSpecSchema.parse(
+        findTemporalResource(synthesized, "Deployment", name).spec,
+      );
+      const podSpec = worker.template.spec;
+      const container = podSpec.containers[0];
+      if (container === undefined) {
+        throw new Error(`Missing container of ${name}`);
+      }
 
-    expect(podSpec.securityContext).toMatchObject({
-      fsGroup: 1000,
-      runAsNonRoot: true,
-    });
-    expect(podSpec.securityContext?.seccompProfile).toBeUndefined();
-    expect(podSpec.initContainers).toMatchObject([
-      {
-        name: "empty-tmp",
-        securityContext: {
-          runAsUser: 1000,
-          runAsNonRoot: true,
-          privileged: false,
-          allowPrivilegeEscalation: false,
+      expect(podSpec.securityContext).toMatchObject({
+        fsGroup: 1000,
+        runAsNonRoot: true,
+      });
+      expect(podSpec.securityContext?.seccompProfile).toBeUndefined();
+      expect(podSpec.initContainers).toMatchObject([
+        {
+          name: "empty-tmp",
+          securityContext: {
+            runAsUser: 1000,
+            runAsNonRoot: true,
+            privileged: false,
+            allowPrivilegeEscalation: false,
+          },
         },
-      },
-    ]);
-    expect(podSpec.tolerations).toBeUndefined();
-    expect(
-      container.env.find((variable) => variable.name === "AGENT_PROVIDER_UID"),
-    ).toBeUndefined();
-    expect(container.securityContext).toEqual({
-      allowPrivilegeEscalation: false,
-      capabilities: { drop: ["ALL"] },
-      privileged: false,
-      readOnlyRootFilesystem: false,
-      runAsGroup: 1000,
-      runAsNonRoot: true,
-      runAsUser: 1000,
-      seccompProfile: {
-        type: "Localhost",
-        localhostProfile: `profiles/${promotionPolicy.selected}`,
-      },
-    });
+      ]);
+      expect(podSpec.tolerations).toBeUndefined();
+      expect(podSpec.nodeSelector).toEqual({
+        "kubernetes.io/hostname": "torvalds",
+      });
+      expect(
+        container.env.find(
+          (variable) => variable.name === "AGENT_PROVIDER_UID",
+        ),
+      ).toBeUndefined();
+      expect(container.securityContext).toEqual({
+        allowPrivilegeEscalation: false,
+        capabilities: { drop: ["ALL"] },
+        privileged: false,
+        readOnlyRootFilesystem: false,
+        runAsGroup: 1000,
+        runAsNonRoot: true,
+        runAsUser: 1000,
+        seccompProfile: {
+          type: "Localhost",
+          localhostProfile: `profiles/${promotionPolicy.selected}`,
+        },
+      });
+    }
 
     for (const otherWorker of [
       "temporal-temporal-infra-worker",
-      "temporal-temporal-scout-worker",
       "temporal-temporal-billing-worker",
       "temporal-temporal-home-worker",
       "temporal-temporal-reports-worker",

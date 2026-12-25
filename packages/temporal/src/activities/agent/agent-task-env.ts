@@ -56,22 +56,6 @@ const AGENT_TASK_COMMON_ENVIRONMENT = new Set([
   "TZ",
   "USER",
 ]);
-const REPORT_DELIVERY_BOUNDARY_ENVIRONMENT = new Set([
-  "MAIL_API_TOKEN",
-  "MAIL_API_URL",
-  "RECIPIENT_EMAIL",
-  "SENDER_EMAIL",
-  "AGENT_TASK_API_TOKEN",
-  "GITHUB_WEBHOOK_SECRET",
-  "XCODE_CLOUD_WEBHOOK_TOKEN",
-]);
-
-export function isReportDeliveryBoundaryEnvironmentKey(key: string): boolean {
-  return (
-    key.startsWith("MAIL_") || REPORT_DELIVERY_BOUNDARY_ENVIRONMENT.has(key)
-  );
-}
-
 function isAgentTaskCommonEnvironmentKey(key: string): boolean {
   return (
     AGENT_TASK_COMMON_ENVIRONMENT.has(key) ||
@@ -294,32 +278,6 @@ export function envForProvider(
     );
   }
   return env;
-}
-
-// Environment for a trusted, source-controlled agent (homelab audit, Scout
-// season refresh) whose prompt is not attacker-influenced and which genuinely
-// needs the worker's operational credentials. Unlike envForProvider this is a
-// denylist, but the three categories it removes are the ones an agent must
-// never hold: the bot's own GitHub credentials (callers re-mint a short-lived
-// installation token), report-delivery credentials, and every inference
-// credential. That last category covers the other SDK's subscription token as
-// well as direct API keys — these agents have Bash, so leaving an unrelated
-// provider credential in reach is exfiltratable. Callers pass the one
-// credential their own provider needs through `overrides`.
-export function envForTrustedAgent(
-  overrides: Readonly<Record<string, string>>,
-  sourceEnv: Readonly<Record<string, string | undefined>> = Bun.env,
-): Record<string, string> {
-  const env = filterSourceEnv(
-    sourceEnv,
-    (key) =>
-      key !== "GH_TOKEN" &&
-      key !== "GITHUB_PERSONAL_ACCESS_TOKEN" &&
-      !key.startsWith("GITHUB_APP_") &&
-      !isProviderCredentialKey(key) &&
-      !isReportDeliveryBoundaryEnvironmentKey(key),
-  );
-  return { ...env, ...overrides };
 }
 
 // Deterministic evidence collectors run with the same small read-only runtime

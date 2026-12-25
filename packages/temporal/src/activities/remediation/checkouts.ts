@@ -1,4 +1,11 @@
-import { mkdir, mkdtemp, readdir, readFile, readlink } from "node:fs/promises";
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  readlink,
+  realpath,
+} from "node:fs/promises";
 import nodePath from "node:path";
 import { z } from "zod/v4";
 import { rootInstallWithoutHooks } from "#activities/bot-clone.ts";
@@ -169,6 +176,38 @@ export async function stopAgentProcesses(
     }
   }
   throw new Error("Processes of the remediation agent are still running");
+}
+
+/**
+ * Run an agent's turn, then end what still uses its checkout, whatever the
+ * outcome. An error from the turn itself is the one the caller gets.
+ */
+export async function runTurnInCheckout<T>(
+  repoDir: string,
+  turn: () => Promise<T>,
+  stop = stopAgentProcesses,
+): Promise<T> {
+  let outcome: T;
+  try {
+    outcome = await turn();
+  } catch (turnError: unknown) {
+    try {
+      await stop(await realpath(repoDir));
+    } catch (error: unknown) {
+      console.error(
+        JSON.stringify({
+          level: "error",
+          component: "agent-checkout",
+          msg: "Could not end the processes of a failed agent turn",
+          repoDir,
+          error: error instanceof Error ? error.message : String(error),
+        }),
+      );
+    }
+    throw turnError;
+  }
+  await stop(await realpath(repoDir));
+  return outcome;
 }
 
 type CheckSpec<TVerification> = {

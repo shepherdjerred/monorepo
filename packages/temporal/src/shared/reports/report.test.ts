@@ -281,7 +281,7 @@ const SUBJECT_CASES = [
     title: "Scout season schedule",
     execution: "complete",
     verdict: "changed",
-    expected: "Scout season: Update PR opened",
+    expected: "Scout season: Date changes found",
   },
   {
     reportType: "scout-season-refresh",

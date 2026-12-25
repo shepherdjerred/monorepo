@@ -1,5 +1,5 @@
 import { riotSourceFamily } from "./riot-source-family.ts";
-import { runCommand } from "./scout-season-refresh-git.ts";
+import type { runCommand } from "#activities/data-dragon/data-dragon-shell.ts";
 
 const NO_DRIFT_SENTINEL = "NO_DRIFT";
 const DRIFTED_SENTINEL = "DRIFTED";
@@ -235,6 +235,7 @@ export async function assessSeasonEvidence(input: {
   repoDir: string;
   diff: string;
   seasonsFile: string;
+  runCommand: typeof runCommand;
 }): Promise<SeasonEvidenceAssessment> {
   const noDrift = input.resultText.includes(NO_DRIFT_SENTINEL);
   const drifted = input.resultText.includes(DRIFTED_SENTINEL);
@@ -259,7 +260,7 @@ export async function assessSeasonEvidence(input: {
       // Failed sources stay absent so the report cannot claim clean coverage.
     }
   }
-  await runCommand(["bun", "run", "test", "--", "src/seasons.test.ts"], {
+  await input.runCommand(["bun", "run", "test", "--", "src/seasons.test.ts"], {
     cwd: `${input.repoDir}/packages/scout-for-lol/packages/data`,
   });
   const requiredDates =

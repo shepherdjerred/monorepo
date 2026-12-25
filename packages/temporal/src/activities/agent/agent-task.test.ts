@@ -23,7 +23,6 @@ import {
   agentTaskSecretTokens,
   envForEvidenceCollector,
   envForProvider,
-  envForTrustedAgent,
   readAgentTaskMountedSecretTokens,
 } from "./agent-task-env.ts";
 
@@ -465,52 +464,5 @@ describe("agent task environment boundary", () => {
     expect(environment).not.toHaveProperty("GITHUB_WEBHOOK_SECRET");
     expect(environment).not.toHaveProperty("BUGSINK_TOKEN");
     expect(environment).not.toHaveProperty("GRAFANA_API_KEY");
-  });
-
-  it("gives a trusted agent its operational credentials but only its own provider credential", () => {
-    const environment = envForTrustedAgent(
-      { OPENAI_API_KEY: "openai-agent-key", GH_TOKEN: "minted" },
-      {
-        PATH: "/usr/bin",
-        // The audit genuinely needs these to inspect live state.
-        GRAFANA_API_KEY: "grafana-secret",
-        ARGOCD_AUTH_TOKEN: "argocd-secret",
-        BUGSINK_TOKEN: "bugsink-secret",
-        TALOSCONFIG: "/etc/talos/config",
-        // The worker's own copy of this agent's provider key is replaced by the
-        // override; an unrelated provider credential must not be inherited. A
-        // trusted agent has Bash, so inheriting it would make it exfiltratable
-        // by a mistaken or injected command.
-        OPENAI_API_KEY: "worker-openai-key",
-        ANTHROPIC_API_KEY: "anthropic-key",
-        LLM_GATEWAY_API_KEY: "worker-gateway-key",
-        // Replaced by the minted installation token.
-        GH_TOKEN: "worker-token",
-        GITHUB_APP_PRIVATE_KEY: "private-key",
-        // Delivery stays in the parent.
-        MAIL_API_TOKEN: "mail-secret",
-        MAIL_API_URL: "http://mail.mail.svc:7371",
-        MAIL_FROM: "reports@sjer.red",
-        RECIPIENT_EMAIL: "recipient@example.test",
-      },
-    );
-
-    expect(environment).toEqual({
-      PATH: "/usr/bin",
-      GRAFANA_API_KEY: "grafana-secret",
-      ARGOCD_AUTH_TOKEN: "argocd-secret",
-      BUGSINK_TOKEN: "bugsink-secret",
-      TALOSCONFIG: "/etc/talos/config",
-      OPENAI_API_KEY: "openai-agent-key",
-      GH_TOKEN: "minted",
-    });
-    expect(environment).toHaveProperty("OPENAI_API_KEY", "openai-agent-key");
-    expect(environment).not.toHaveProperty("ANTHROPIC_API_KEY");
-    expect(environment).not.toHaveProperty("LLM_GATEWAY_API_KEY");
-    expect(environment).not.toHaveProperty("GITHUB_APP_PRIVATE_KEY");
-    expect(environment).not.toHaveProperty("MAIL_API_TOKEN");
-    expect(environment).not.toHaveProperty("MAIL_API_URL");
-    expect(environment).not.toHaveProperty("MAIL_FROM");
-    expect(environment).not.toHaveProperty("RECIPIENT_EMAIL");
   });
 });

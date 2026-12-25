@@ -305,7 +305,10 @@ describe("runCodexAgentTurn preparation", () => {
     );
     expect(mocks.constructor).toHaveBeenCalledWith(
       expect.objectContaining({
-        config: expect.objectContaining({ default_permissions: "agent-task" }),
+        config: expect.objectContaining({
+          default_permissions: "agent-task",
+          features: { plugins: false },
+        }),
         configOverrides: expect.arrayContaining([
           'model_provider="fixture"',
           'permissions.agent-task.filesystem={"/private/MailMate"="deny"}',

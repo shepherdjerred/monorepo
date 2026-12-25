@@ -10,6 +10,10 @@ const environment = z
   .parse(Bun.env);
 const scenario = environment.CODEX_APP_SERVER_FIXTURE_SCENARIO;
 const authPath = path.join(environment.CODEX_HOME, "auth.json");
+await Bun.write(
+  path.join(environment.CODEX_HOME, "arguments.json"),
+  JSON.stringify(process.argv),
+);
 const emit = (message: unknown): void => {
   process.stdout.write(`${JSON.stringify(message)}\n`);
 };

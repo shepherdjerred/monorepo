@@ -4,7 +4,7 @@ import type { GitCommandRunner } from "#activities/scout/scout-season-refresh-gi
 
 // The agent's edits and dependency code can execute in build and test steps.
 // Expose only the worker image's toolchain and this attempt's scratch tree.
-const TOOLCHAIN_MOUNTS = [
+export const TOOLCHAIN_MOUNTS = [
   "/bin",
   "/sbin",
   "/lib",

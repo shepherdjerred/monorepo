@@ -12,17 +12,21 @@ import { buildLinkRotReport } from "#activities/maintenance/link-rot/link-rot-sc
 import { buildMainVulnScanReport } from "#activities/maintenance/main-vuln-scan-report.ts";
 import { buildGitBackupReport } from "#activities/repo/git-backup-report.ts";
 import type { ActivityReportInput } from "#activities/reports/report-delivery.ts";
-import { ReportEnvelopeV1Schema } from "#shared/reports/report.ts";
+import {
+  ReportEnvelopeV1Schema,
+  type ReportEnvelopeV1,
+} from "#shared/reports/report.ts";
 import { dataDragonReport } from "./scout/data-dragon.ts";
 import { scoutQueueWindowsReport } from "./scout/scout-queue-windows.ts";
+import { reportSubject } from "#shared/reports/report-presentation.ts";
 import { scoutSeasonReport } from "./scout/scout-season-refresh.ts";
 
 const STARTED_AT = "2026-08-10T16:00:00.000Z";
 const OBSERVED_AT = "2026-08-10T16:01:00.000Z";
 
-function validate(report: ActivityReportInput): ActivityReportInput {
+function validate(report: ActivityReportInput): ReportEnvelopeV1 {
   const provenance = report.provenance ?? {};
-  ReportEnvelopeV1Schema.parse({
+  return ReportEnvelopeV1Schema.parse({
     ...report,
     schemaVersion: 1,
     reportRunId: `${report.reportType}:test-run`,
@@ -33,7 +37,6 @@ function validate(report: ActivityReportInput): ActivityReportInput {
       runId: "test-run",
     },
   });
-  return report;
 }
 
 const VERSION_STATE: DataDragonVersionState = {
@@ -687,5 +690,54 @@ describe("partial-failure report envelope conformance", () => {
         ),
       ),
     ).toMatchObject({ execution: "partial", verdict: "inconclusive" });
+  });
+});
+
+describe("Scout season PR of an earlier attempt", () => {
+  test.each([
+    ["open", 1],
+    ["closed", 0],
+    ["merged", 0],
+  ] as const)("reports the %s PR without evidence for it", (state, reviews) => {
+    const url = "https://github.com/shepherdjerred/monorepo/pull/7";
+    const report = validate(
+      scoutSeasonReport(STARTED_AT, {
+        outcome: "pr-created",
+        reason: "earlier-attempt",
+        changedFiles: ["seasons.ts"],
+        branchName: "scout-season-refresh/run",
+        commitHash: "abc",
+        prUrl: url,
+        earlierPr: { state, url },
+        diff: undefined,
+        durationSeconds: 1,
+        costUsd: undefined,
+        numTurns: undefined,
+        sourceUrls: [],
+        requiredDates: [],
+        unsupportedDates: [],
+        sourceEvidenceComplete: false,
+        sentinelAgreement: false,
+        validationPassed: false,
+      }),
+    );
+    expect(report).toMatchObject({
+      execution: "complete",
+      verdict: "changed",
+      headline: expect.stringContaining("earlier attempt"),
+    });
+    expect(report.checks.map(({ id, status }) => [id, status])).toEqual([
+      ["source-evidence", "skipped"],
+      ["season-tests", "skipped"],
+      ["proposal", "passed"],
+    ]);
+    expect(JSON.stringify(report)).toContain(url);
+    expect(report.actions).toHaveLength(reviews);
+    expect(report.remediation?.prUrl).toBe(reviews === 1 ? url : undefined);
+    expect(reportSubject(report)).toBe(
+      state === "open"
+        ? "Scout season: Update PR opened"
+        : "Scout season: Date changes found",
+    );
   });
 });

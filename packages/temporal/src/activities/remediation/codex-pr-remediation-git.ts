@@ -1,5 +1,5 @@
 import { chmod, chown, mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import nodePath from "node:path";
 import {
   discardFormattingOnlyChanges,
@@ -82,6 +82,8 @@ export function remediationDenyReadPaths(
       // Other runs keep their checkouts in the scratch space.
       "/tmp",
       tmpdir(),
+      // Codex keeps its own state here. Commands do not need it.
+      nodePath.join(homedir(), ".codex"),
       "/run/secrets",
       "/var/run/secrets",
       "/var/lib/git-backups",

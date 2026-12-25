@@ -6,7 +6,6 @@ import {
   agentTaskProviderSecretTokens,
   agentTaskSecretTokens,
   createAgentTaskSecretTokenState,
-  envForTrustedAgent,
   refreshAgentTaskSecretTokenStateInBackground,
 } from "./agent-task-env.ts";
 
@@ -122,19 +121,5 @@ describe("agent-task secret token state", () => {
     );
 
     expect(observed).toBe(refreshError);
-  });
-});
-
-describe("envForTrustedAgent", () => {
-  it("does not forward a direct provider credential", () => {
-    const environment = envForTrustedAgent(
-      {},
-      {
-        PATH: "/usr/bin",
-        XAI_API_KEY: "provider-secret",
-      },
-    );
-
-    expect(environment).toEqual({ PATH: "/usr/bin" });
   });
 });
