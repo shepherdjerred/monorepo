@@ -6,6 +6,11 @@ using System.Text.RegularExpressions;
 CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("en-US");
 CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en-US");
 
+// The packaging self-check proves semantics, not speed: it gets a generous match
+// deadline and reports a timeout as a failure instead of an "unknown" result.
+var selfCheck = args is ["--self-check"];
+if (args.Length > 0 && !selfCheck) throw new ArgumentException("Unsupported RegexOracle argument");
+
 using var protocolStream = Assembly.GetExecutingAssembly().GetManifestResourceStream("protocol.json")
     ?? throw new InvalidOperationException("Missing canonical protocol");
 using var protocol = JsonDocument.Parse(protocolStream);
@@ -14,6 +19,10 @@ var limit = execution.GetProperty("maxInputCharacters").GetInt32();
 var input = new char[limit + 1];
 var length = Console.In.ReadBlock(input, 0, input.Length);
 if (length > limit) throw new InvalidOperationException("Oracle input exceeds limit");
+// Validated in both modes: a non-positive deadline would turn every production match into "unknown".
+var configuredTimeout = execution.GetProperty("matchTimeoutMilliseconds").GetInt32();
+if (configuredTimeout <= 0) throw new InvalidOperationException("Match timeout must be positive");
+var matchTimeout = selfCheck ? TimeSpan.FromSeconds(30) : TimeSpan.FromMilliseconds(configuredTimeout);
 using var document = JsonDocument.Parse(new string(input, 0, length));
 ProtocolValidator.Validate(document.RootElement, protocol.RootElement.GetProperty("$defs").GetProperty("request"));
 var results = new List<object>();
@@ -24,11 +33,10 @@ foreach (var request in document.RootElement.GetProperty("requests").EnumerateAr
     var result = "unknown";
     try
     {
-        result = Regex.IsMatch(value, pattern, RegexOptions.IgnoreCase,
-            TimeSpan.FromMilliseconds(execution.GetProperty("matchTimeoutMilliseconds").GetInt32())) ? "match" : "no_match";
+        result = Regex.IsMatch(value, pattern, RegexOptions.IgnoreCase, matchTimeout) ? "match" : "no_match";
     }
     catch (ArgumentException) { }
-    catch (RegexMatchTimeoutException) { }
+    catch (RegexMatchTimeoutException) when (!selfCheck) { }
     results.Add(new { pattern, value, result });
 }
 var output = JsonSerializer.SerializeToElement(new {

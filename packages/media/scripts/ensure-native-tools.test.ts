@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, utimes } from "node:fs/promises";
+import { chmod, mkdtemp, readFile, rm, utimes } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
@@ -12,6 +12,10 @@ import {
   resolveRegexOracleBinary,
   resolveVenvPaths,
 } from "./native-tools-support.ts";
+import {
+  assertRegexOracleOutput,
+  verifyRegexOracle,
+} from "./regex-oracle/self-check.ts";
 
 const LockPayloadSchema = z.object({
   pid: z.number().int().positive(),
@@ -26,6 +30,91 @@ const evidencePaths = [
   "packages/media/scripts/subtitle-build-requirements.txt",
   "packages/media/scripts/subtitle-requirements.txt",
 ];
+
+function regexOutput(
+  overrides: Record<string, unknown> = {},
+  results: readonly string[] = ["match", "no_match", "unknown"],
+) {
+  return JSON.stringify({
+    protocolVersion: 1,
+    engine: "dotnet-ignorecase",
+    runtimeVersion: "10.0.15",
+    culture: "en-US",
+    observations: [
+      { pattern: "(?<=Movie[ .])2160p", value: "Movie.2160P.WEB" },
+      { pattern: "(?<!HD)TV", value: "HDTV" },
+      { pattern: "(", value: "invalid" },
+    ].map((item, index) => ({ ...item, result: results[index] })),
+    ...overrides,
+  });
+}
+
+describe("packaged RegexOracle self-check", () => {
+  test("accepts the canonical response for any .NET patch version", () => {
+    expect(() => {
+      assertRegexOracleOutput(regexOutput());
+      assertRegexOracleOutput(regexOutput({ runtimeVersion: "10.0.99" }));
+    }).not.toThrow();
+  });
+
+  test.each([
+    ["engine", regexOutput({ engine: "javascript" })],
+    ["culture", regexOutput({ culture: "" })],
+    ["protocol version", regexOutput({ protocolVersion: 2 })],
+    ["runtime version", regexOutput({ runtimeVersion: "" })],
+    ["missing observation", regexOutput({ observations: [] })],
+    ["first result", regexOutput({}, ["unknown", "no_match", "unknown"])],
+    ["second result", regexOutput({}, ["match", "match", "unknown"])],
+    ["third result", regexOutput({}, ["match", "no_match", "no_match"])],
+  ])("rejects a wrong %s and prints the output", (_name, stdout) => {
+    expect(() => {
+      assertRegexOracleOutput(stdout);
+    }).toThrow(`RegexOracle protocol mismatch: ${stdout}`);
+  });
+
+  test("prints output that is not JSON", () => {
+    expect(() => {
+      assertRegexOracleOutput("Segmentation fault");
+    }).toThrow("RegexOracle output is not JSON: Segmentation fault");
+  });
+
+  // The fake helper is a shell script, which Windows cannot spawn directly.
+  describe.runIf(process.platform !== "win32")("helper process", () => {
+    let tempDir: string;
+    let helper: string;
+
+    beforeEach(async () => {
+      tempDir = await mkdtemp(path.join(tmpdir(), "media-regex-helper-"));
+      helper = path.join(tempDir, "RegexOracle");
+    });
+
+    afterEach(async () => {
+      await rm(tempDir, { recursive: true, force: true });
+    });
+
+    async function writeHelper(body: string): Promise<void> {
+      await Bun.write(helper, `#!/bin/sh\ncat >/dev/null\n${body}\n`);
+      await chmod(helper, 0o755);
+    }
+
+    test("is called with only --self-check", async () => {
+      await writeHelper(
+        `printf '%s\\n' "$@" >"$0.args"\ncat <<'EOF'\n${regexOutput()}\nEOF`,
+      );
+      verifyRegexOracle(helper);
+      expect(await readFile(`${helper}.args`, "utf8")).toBe("--self-check\n");
+    });
+
+    test("fails on a non-zero exit even when the output is correct", async () => {
+      await writeHelper(
+        `cat <<'EOF'\n${regexOutput()}\nEOF\necho 'match timed out' >&2\nexit 7`,
+      );
+      expect(() => {
+        verifyRegexOracle(helper);
+      }).toThrow("RegexOracle self-check failed (7): match timed out");
+    });
+  });
+});
 
 describe("image evidence for Media native test tools", () => {
   let tempDir: string;

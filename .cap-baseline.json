@@ -1225,7 +1225,7 @@
     "packages/media/e2e/browser/manage/forms.spec.ts": 446,
     "packages/media/e2e/browser/manage/title-manage.spec.ts": 412,
     "packages/media/e2e/browser/title-keeping.spec.ts": 497,
-    "packages/media/scripts/ensure-native-tools.ts": 496,
+    "packages/media/scripts/ensure-native-tools.ts": 448,
     "packages/media/src/automation/acquisition-management/compensated-season-pack.ts": 407,
     "packages/media/src/automation/acquisition-reservation.ts": 432,
     "packages/media/src/automation/acquisition-submission.ts": 454,
