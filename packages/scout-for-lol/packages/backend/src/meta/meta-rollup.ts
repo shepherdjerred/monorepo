@@ -2,12 +2,15 @@ import { mkdir, readdir, rename, rm } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 import { assembleMetaServing } from "#src/meta/meta-assemble.ts";
+import {
+  MAX_ROLLUP_SLICE_ROWS,
+  readRollupRows,
+} from "#src/meta/meta-rollup-query.ts";
 import { linkTreeContents } from "#src/report-lake/link-tree.ts";
 import {
   championFilePath,
   DEFAULT_META_THRESHOLDS,
   matchupFilePath,
-  META_BRACKET_TIERS,
   META_SERVING_DIR,
   MetaManifestSchema,
   type MetaThresholds,
@@ -15,7 +18,6 @@ import {
 import {
   META_PARTIALS_TABLE,
   META_PARTIALS_VERSION,
-  MetaPartialKindSchema,
   parquetFiles,
 } from "#src/report-lake/crawl/meta-partials.ts";
 import { withMaintenanceDuckDBConnection } from "#src/reports/duckdb/instance.ts";
@@ -23,6 +25,9 @@ import { withMaintenanceDuckDBConnection } from "#src/reports/duckdb/instance.ts
 /**
  * The roll-up: sums a build's daily partials over its retained days and
  * writes the serving JSON (`meta-serving.ts`) into that same build.
+ *
+ * The sums are read a slice at a time (`meta-rollup-query.ts`), so scratch use
+ * doesn't grow with the retained days.
  *
  * It runs inside the build that is about to be published, after crawl
  * erasure, never against `CURRENT`: the JSON is then exactly the sum of the
@@ -34,57 +39,6 @@ import { withMaintenanceDuckDBConnection } from "#src/reports/duckdb/instance.ts
  */
 
 const ROLLUP_TIMEOUT_MS = 30 * 60 * 1000;
-
-const NumberLikeSchema = z.union([z.bigint(), z.number()]).transform(Number);
-
-const RollupRowSchema = z.object({
-  kind: MetaPartialKindSchema,
-  patch: z.string(),
-  queue_id: NumberLikeSchema,
-  bracket: z.string(),
-  role: z.string(),
-  champion_id: NumberLikeSchema,
-  key1: z.string(),
-  key2: z.string(),
-  games: NumberLikeSchema,
-  wins: NumberLikeSchema,
-  kind_total: NumberLikeSchema,
-});
-
-function bracketCase(): string {
-  const arms = Object.entries(META_BRACKET_TIERS).map(
-    ([bracket, tiers]) =>
-      `WHEN tier IN (${tiers.map((tier) => `'${tier}'`).join(", ")}) THEN '${bracket}'`,
-  );
-  return `CASE ${arms.join(" ")} END`;
-}
-
-function rollupSql(thresholds: MetaThresholds): string {
-  const entry = thresholds.minEntryGames.toString();
-  const matchup = thresholds.minMatchupGames.toString();
-  return `
-WITH src AS (
-  SELECT *, ${bracketCase()} AS grp
-  FROM read_parquet($1, hive_partitioning = false)
-), agg AS (
-  SELECT kind, patch, queue_id, grp AS bracket, role, champion_id, key1, key2,
-    sum(games) AS games, sum(wins) AS wins
-  FROM src WHERE grp IS NOT NULL GROUP BY ALL
-  UNION ALL
-  SELECT kind, patch, queue_id, 'all' AS bracket, role, champion_id, key1, key2,
-    sum(games) AS games, sum(wins) AS wins
-  FROM src GROUP BY ALL
-), totalled AS (
-  SELECT *, sum(games) OVER (PARTITION BY kind, patch, queue_id, bracket, role, champion_id) AS kind_total
-  FROM agg
-)
-SELECT kind, patch, queue_id, bracket, role, champion_id, key1, key2, games, wins, kind_total
-FROM totalled
-WHERE kind IN ('matches', 'champion', 'ban', 'trait_base')
-  OR (kind IN ('matchup', 'matchup_spell', 'lane_matchup') AND games >= ${matchup})
-  OR (kind NOT IN ('matches', 'champion', 'ban', 'trait_base', 'matchup', 'matchup_spell', 'lane_matchup') AND games >= ${entry})
-ORDER BY kind, patch, queue_id, bracket, role, champion_id, key1, key2`;
-}
 
 const LaneDaySchema = z.object({ day: z.string() });
 
@@ -149,6 +103,8 @@ export async function rollUpMeta(input: {
   buildId: string;
   now: Date;
   thresholds?: MetaThresholds;
+  /** How many partial rows one query sums, on average. */
+  maxRowsPerSlice?: number;
   abortSignal?: AbortSignal | undefined;
 }): Promise<MetaRollupSummary> {
   const thresholds = input.thresholds ?? DEFAULT_META_THRESHOLDS;
@@ -161,12 +117,13 @@ export async function rollUpMeta(input: {
   }
   const { rows, laneDays } = await withMaintenanceDuckDBConnection(
     async (session) => {
-      const raw = await session.run(rollupSql(thresholds), [
-        session.list(files),
-      ]);
+      const summed = await readRollupRows(session, files, {
+        thresholds,
+        maxRowsPerSlice: input.maxRowsPerSlice ?? MAX_ROLLUP_SLICE_ROWS,
+      });
       const lane = await session.run(LANE_DAYS_SQL, [session.list(files)]);
       return {
-        rows: raw.map((row) => RollupRowSchema.parse(row)),
+        rows: summed,
         laneDays: lane.map((row) => LaneDaySchema.parse(row).day),
       };
     },

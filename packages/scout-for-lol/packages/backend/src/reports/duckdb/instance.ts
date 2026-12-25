@@ -139,18 +139,21 @@ const MIB = 1024 ** 2;
 const GIB = 1024 ** 3;
 
 /**
- * The most the maintenance instance may spill.
+ * The most the maintenance instance is meant to spill.
  *
- * Every maintenance statement is a streaming COPY. Folds and rebuilds feed
- * NDJSON to Parquet in batches of at most 32 MiB, with partition writers
- * flushed every 2,048 rows and at most four open (writes/parquet.ts).
- * `compactCrawlDay` and `rebuildCrawlDay` read one ingest day, tens to low
- * hundreds of MB of Parquet at the top crawl budget, and write one file with
- * no ORDER BY, aggregate or wide join; the only join is the erased-match
- * filter over a short id list. None of them holds sort or hash state past
- * the 2 GB memory limit, so spill is a margin, not a working set. Before the
- * split these ran under the report instance's cap; carving 1 GiB out of that
- * same budget keeps the process total where it was.
+ * DuckDB 1.5.4 does not enforce it: `max_temp_directory_size` is ignored when
+ * it is passed at instance creation, although `current_setting` reports it.
+ * Until it is applied with `SET`, only the scratch volume's own limit stops a
+ * statement, by evicting the pod (AI-2339).
+ *
+ * No maintenance statement should need it. Folds and rebuilds feed NDJSON to
+ * Parquet in batches of at most 32 MiB, with partition writers flushed every
+ * 2,048 rows and at most four open (writes/parquet.ts). `compactCrawlDay` and
+ * `rebuildCrawlDay` read one ingest day. The champion totals do aggregate and
+ * sort every retained day, in slices that fit the 2 GB memory limit
+ * (meta/meta-rollup-query.ts). A timed rebuild of production's data used no
+ * scratch outside the champion totals, so spill is a margin, not a working
+ * set.
  */
 const MAINTENANCE_SPILL_CAP_BYTES = GIB;
 

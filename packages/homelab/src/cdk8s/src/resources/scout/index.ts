@@ -55,12 +55,11 @@ import {
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 
 /**
- * The application pod's scratch limit. It also sums the champion totals over
- * every retained crawl day in one query, which DuckDB's spill cap does not
- * stop, and the kubelet evicts the pod at this limit. Two 42-day test runs held
- * up to 19.5 GB on disk before they stopped at reading the results; a straight
- * line from shorter runs gives about 33 GB. The rest is room for report queries
- * spilling at the same time (AI-2339).
+ * The application pod's scratch limit. The kubelet evicts the pod at it, and
+ * DuckDB's spill cap does not stop a query first. It was sized for summing the
+ * champion totals over 42 crawl days in one query, which held up to 19.5 GB on
+ * disk in tests. They are now summed in slices that need no scratch, so what
+ * is left is room for report queries (AI-2339).
  */
 const SCOUT_BACKEND_SCRATCH_LIMIT = Size.gibibytes(40);
 

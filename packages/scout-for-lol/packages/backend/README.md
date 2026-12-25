@@ -295,10 +295,12 @@ Lake writes — folds, rebuilds and crawl-day compaction — run on a separate
 memory limit, spilling to `<REPORT_DUCKDB_TEMP_DIR>/maintenance`. Report
 queries keep their own instance and both slots, so a long fold or nightly
 rebuild no longer halves interactive query capacity. Both instances spill to
-the same scratch volume, so `REPORT_DUCKDB_MAX_TEMP_SIZE` (7 GiB of the 8 GiB
-volume as deployed) is split between them, never added to: maintenance gets
-at most 1 GiB, since all of its work is streaming COPY, and report queries
-keep the rest (`duckDbSpillBudgets` in `reports/duckdb/instance.ts`). The instance
+the same scratch volume, so `REPORT_DUCKDB_MAX_TEMP_SIZE` (7 GiB as
+deployed; the volume is 40 GiB on the application pod and 8 GiB on the others)
+is split between them, never added to: maintenance gets at most 1 GiB, since
+none of its work should spill, and report queries keep the rest
+(`duckDbSpillBudgets` in `reports/duckdb/instance.ts`). DuckDB 1.5.4 does not
+enforce either cap yet, so only the volume's limit stops a query (AI-2339). The instance
 is created on first use, so only the pod that publishes the lake pays for it.
 
 The GitOps child sync wait covers the same 40-minute cold-start budget as the
@@ -2927,6 +2929,11 @@ tick, the target also on every Riot admission.
     same `CURRENT` flip as the partials it was summed from. It replaces
     `meta/v1` wholesale: a second run over the same partials writes identical
     files. It adds no schedule; it rides the existing lake Workflows.
+    The sums are read in slices of about two million partial rows
+    (`meta/meta-rollup-query.ts`), and more days mean more slices, not larger
+    ones: DuckDB holds each slice in memory instead of spilling to the scratch
+    volume. The result rows of all slices are held together before the files
+    are written, so the process's memory still grows with them.
     Rates are Wilson 95% intervals; a (champion, role) slice needs 100 games,
     a build, rune, boots, keystone, spell, game-length or item entry 20, a
     matchup 30. A spell pair inside a matchup follows the matchup floor (30)
