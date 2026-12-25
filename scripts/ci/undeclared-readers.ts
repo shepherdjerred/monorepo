@@ -45,6 +45,18 @@ export const UNDECLARED_READERS: readonly {
     readers: ["@homelab/cdk8s"],
   },
   {
+    // The typed-reference tests match each page link to the consoles' routes.
+    // Tracker and Hub depend on ops-model, so the reverse edges would create
+    // cycles.
+    input: "packages/tracker/src/client/router.tsx",
+    readers: ["@shepherdjerred/ops-model"],
+  },
+  {
+    // The rest of those routes.
+    input: "packages/alert-dashboard/src/client/{router,security-routes}.tsx",
+    readers: ["@shepherdjerred/ops-model"],
+  },
+  {
     // The runner of every workspace's test:ci (root turbo.json).
     input:
       "scripts/ci/{ci-reporting,gradle-junit,mstest-configuration,run-ci-test,test-manifest-coverage,test-manifest-schema}.ts",

@@ -19,6 +19,7 @@ stores it. The web UI, the email digest, and
 | `catalog.ts` + `services.json`                                                      | The service catalog. It joins namespaces, ArgoCD apps, Bugsink projects, analytics sites, Grafana dashboards, and deploy variants under one service id.    |
 | `catalog-document-shape.ts`, `catalog-document.ts` + `catalog-document.schema.json` | The Delivery model's catalog document: services with typed components, environments, candidate recipe and configuration revisions, and prerequisite edges. |
 | `delivery-catalog/` + `catalog-document.json`                                       | The catalog itself: the reviewed core, the loader that adds each environment's revision files, the derived ops view and the v1 environment renames.        |
+| `entity-refs/`                                                                      | The typed references (`AI-1`, `FM-1`, `INC-1`, `PR #1`): one canonical id each, a finder for plain text, and the page each opens.                          |
 
 `services.json` is language-neutral and validated by `services.schema.json`
 and `CatalogSchema`. A name may belong to only one service. The homelab

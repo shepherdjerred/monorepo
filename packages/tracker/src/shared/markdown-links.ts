@@ -1,47 +1,37 @@
-import { z } from "zod";
+import {
+  entityRefPage,
+  replaceMarkdownText,
+  type EntityRefMatch,
+  type MarkdownNode,
+} from "@shepherdjerred/ops-model/entity-refs.ts";
 
-type MarkdownNode = {
-  type: string;
-  value?: string | undefined;
-  children?: MarkdownNode[] | undefined;
-  [key: string]: unknown;
-};
-const NodeSchema: z.ZodType<MarkdownNode> = z.lazy(() =>
-  z.looseObject({
-    type: z.string(),
-    value: z.string().optional(),
-    children: z.array(NodeSchema).optional(),
-  }),
-);
-
-function linkIdentifiers(node: MarkdownNode): MarkdownNode {
-  if (
-    node.children === undefined ||
-    ["link", "linkReference", "code", "inlineCode"].includes(node.type)
-  )
-    return node;
-  return {
-    ...node,
-    children: node.children.flatMap((child) => {
-      if (child.type !== "text" || child.value === undefined)
-        return [linkIdentifiers(child)];
-      return child.value
-        .split(/\b([A-Z][A-Z0-9]*-[1-9]\d*)\b/u)
-        .map((value, index) =>
-          index % 2 === 0
-            ? { type: "text", value }
-            : {
-                type: "link",
-                url: value.startsWith("FM-")
-                  ? `/forum/${value}`
-                  : `/issues/${value}`,
-                children: [{ type: "text", value }],
-              },
-        );
-    }),
+/** Text split around its references; Tracker's own open in place. */
+function linkText(
+  value: string,
+  matches: readonly EntityRefMatch[],
+): MarkdownNode[] {
+  const nodes: MarkdownNode[] = [];
+  let end = 0;
+  const pushText = (until: number) => {
+    if (until > end)
+      nodes.push({ type: "text", value: value.slice(end, until) });
   };
+  for (const match of matches) {
+    const page = entityRefPage(match.ref);
+    if (!page.showsItem) continue;
+    pushText(match.start);
+    nodes.push({
+      type: "link",
+      url: page.app === "tracker" ? page.path : page.url,
+      children: [{ type: "text", value: value.slice(match.start, match.end) }],
+    });
+    end = match.end;
+  }
+  pushText(value.length);
+  return nodes;
 }
-const transform = (tree: unknown) => linkIdentifiers(NodeSchema.parse(tree));
+
+const transform = (tree: unknown) => replaceMarkdownText(tree, linkText);
 export function issueLinks() {
   return transform;
 }
