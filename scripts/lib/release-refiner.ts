@@ -5,6 +5,7 @@ import {
 } from "@shepherdjerred/llm-runtime";
 import { z } from "zod";
 
+import { retryOnceAfterOutputLimit } from "../release/output-limit-retry.ts";
 import { runAllowExit, type RunOptions, type RunResult } from "./run.ts";
 
 const CODEX_MODEL = "gpt-5.6-luna";
@@ -426,7 +427,13 @@ export async function runReleaseRefiner(
   }
   if (openReleasePrs.some((pr) => !pr.isDraft)) return "deferred";
 
-  const codex = await (input.runCodex ?? runCodexSdk)(input);
+  // Starting over is safe: the prompt exits early on an already-refined PR, the
+  // publisher needs the exact expected head, and GitHub is re-read below. The
+  // prompt (refine-release-please.md) clones into /tmp/monorepo.
+  const codex = await retryOnceAfterOutputLimit(
+    async () => (input.runCodex ?? runCodexSdk)(input),
+    async () => verifiedCommand(input, execute, ["rm", "-rf", "/tmp/monorepo"]),
+  );
   const result = requireSuccessfulResult("Codex", codex.output);
   await verifyReleaseRefinerResult(input, result, execute);
   return result.status === "deferred" ? "deferred" : "codex";
