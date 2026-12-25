@@ -13,6 +13,7 @@
       "args": [
         "src/postgres.integration.test.ts",
         "src/summaries.integration.test.ts",
+        "src/summaries/migration.integration.test.ts",
         "--testTimeout",
         "60000",
         "--hookTimeout",

@@ -29,6 +29,9 @@ model TestRun {
   /// not counted yet. A different value means a release without summaries
   /// replaced the results.
   summarisedIngestAt DateTime? @map("summarised_ingest_at") @db.Timestamptz(6)
+  /// The UTC day those results were counted on. A replacement can change the
+  /// run's date, and then both days have to be counted again.
+  summarisedDay      DateTime? @map("summarised_day") @db.Date
 
   executions     TestExecution[]
   coverageRun    CoverageRun?

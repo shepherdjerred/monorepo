@@ -11,10 +11,13 @@ const PASSED = Prisma.sql`te.status = 'passed' AND te.retries = 0`;
 const FAILED = Prisma.sql`te.status = 'failed'`;
 const FLAKY = Prisma.sql`te.status = 'flaky' OR (te.status = 'passed' AND te.retries > 0)`;
 
-/** Each ran duration's bucket is about 10% wide. Skipped results have none. */
+/**
+ * Each ran duration's bucket is about 10% wide. Skipped results have none.
+ * Adding 1 to the longest duration a column can hold overflows an integer.
+ */
 const BUCKET = Prisma.sql`
   CASE WHEN ${RAN}
-    THEN FLOOR(LN(te.duration_ms + 1) / LN(1.1))::smallint
+    THEN FLOOR(LN(te.duration_ms::float8 + 1) / LN(1.1))::smallint
   END`;
 
 /** One row per test and UTC day, for one run's stored results. */
@@ -44,7 +47,8 @@ function dayTotals(runId: string): Prisma.Sql {
  * Whether the summaries hold the results a run has now.
  *
  * `stale` means a release without summaries replaced a summarised run. The
- * results it had counted are gone, so only recounting its day can fix that.
+ * results it had counted are gone, so only recounting can fix that: the day in
+ * `summarised_day`, and the run's day now if it changed.
  */
 type SummaryState = "missing" | "current" | "stale";
 
@@ -189,6 +193,8 @@ export async function summariseRun(
   await writeWorkspaceStats(tx, runId);
   await changeDayStats(tx, runId, previous === "current");
   await tx.$executeRaw(Prisma.sql`
-    UPDATE test_runs SET summarised_ingest_at = ingested_at WHERE id = ${runId}
+    UPDATE test_runs SET summarised_ingest_at = ingested_at,
+      summarised_day = (started_at AT TIME ZONE 'UTC')::date
+    WHERE id = ${runId}
   `);
 }

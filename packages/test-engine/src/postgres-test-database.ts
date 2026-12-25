@@ -13,6 +13,8 @@ import { createPrismaClient } from "./db.ts";
 
 export type TestDatabaseHandle = {
   readonly prisma: PrismaClient;
+  /** Runs the migrations this database doesn't have yet. */
+  readonly migrate: () => Promise<void>;
   readonly teardown: () => Promise<void>;
 };
 
@@ -27,19 +29,23 @@ export async function provisionTestDatabase(): Promise<TestDatabaseHandle> {
     { adminUrl: superUrl },
   );
 
-  const migration = await runCommandAsync(["bun", "run", "migrate:deploy"], {
-    cwd: path.resolve(import.meta.dir, ".."),
-    env: envWithPostgresBin({ DATABASE_URL: targetUrl }),
-  });
-  if (migration.exitCode !== 0) {
-    throw new Error(
-      `Prisma migrate deploy failed: ${migration.stderr || migration.stdout}`,
-    );
-  }
+  const migrate = async () => {
+    const migration = await runCommandAsync(["bun", "run", "migrate:deploy"], {
+      cwd: path.resolve(import.meta.dir, ".."),
+      env: envWithPostgresBin({ DATABASE_URL: targetUrl }),
+    });
+    if (migration.exitCode !== 0) {
+      throw new Error(
+        `Prisma migrate deploy failed: ${migration.stderr || migration.stdout}`,
+      );
+    }
+  };
+  await migrate();
 
   const client = createPrismaClient(targetUrl);
   return {
     prisma: client,
+    migrate,
     teardown: async () => {
       await client.$disconnect();
       await psqlMaintenanceCommandsAsync(

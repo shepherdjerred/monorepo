@@ -46,10 +46,25 @@ A release runs `prisma migrate deploy` in the new pod while the previous
 release keeps serving, so every migration must work with the previous release.
 Add first, and drop or rename only once no running release uses the old name.
 
-Two pods that start at the same moment can both run a migration. Running it a
-second time must fail or change nothing. A plain `CREATE TABLE` fails, and
-`DROP INDEX ... IF EXISTS` changes nothing, but an `UPDATE` that adds to a value
-would count twice.
+Prisma holds a database lock while it migrates, so a second pod waits, and fails
+if the lock isn't free within 10 seconds. With that lock turned off
+(`PRISMA_SCHEMA_DISABLE_ADVISORY_LOCK`), two pods can both run a migration.
+Running it a second time should still fail or change nothing. A plain
+`CREATE TABLE` fails, and `DROP INDEX ... IF EXISTS` changes nothing, but an
+`UPDATE` that adds to a value would count twice.
+
+`ALTER TABLE` waits for running queries on that table, and later uploads and
+pages wait behind it. On a table they use, give up after a short `lock_timeout`
+and try again, as `20261225110000_execution_summaries` does.
+
+If that migration runs out of attempts, it fails with `test_runs stayed busy`,
+and none of its changes remain. The previous release keeps serving, but Prisma
+refuses later releases with `P3009`. To repair it:
+
+1. Wait until no long query uses `test_runs`. `pg_stat_activity` lists them.
+2. Mark the attempt as rolled back, in a pod of either release:
+   `bunx --no-install prisma migrate resolve --rolled-back 20261225110000_execution_summaries`
+3. Release again, or let the new pod restart.
 
 ## Summary tables
 
@@ -59,7 +74,9 @@ Pages don't read them yet.
 
 `test_runs.summarised_ingest_at` holds the `ingested_at` of the upload that was
 counted. Null means the run isn't counted yet. A different value means a release
-without summaries replaced the results, so that day has to be counted again.
+without summaries replaced the results. Then two days have to be counted again:
+`summarised_day`, where the old results were counted, and the day of
+`started_at`, if the replacement changed it.
 
 ## Bootstrap environment variables
 

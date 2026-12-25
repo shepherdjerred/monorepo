@@ -208,6 +208,18 @@ describe("execution summaries", () => {
     await expectSummariesToMatchResults();
   });
 
+  it("count the longest duration a result can have", async () => {
+    const run = upload({ pipelineNumber: 250, seed: 4 });
+    await new PrismaTestEngineRepository(database(), () => NOW).ingestRun({
+      ...run,
+      testCases: run.testCases.map((testCase) => ({
+        ...testCase,
+        durationMs: 2_147_483_647,
+      })),
+    });
+    await expectSummariesToMatchResults();
+  });
+
   it("keep a day's maximum at or above every result", async () => {
     const [{ low }] = await database().$queryRaw<[{ low: number }]>`
       SELECT COUNT(*)::int AS low
@@ -263,7 +275,7 @@ describe("execution summaries", () => {
     await expectSummariesToMatchResults();
   });
 
-  it("leave a run marked when a release without summaries replaced it", async () => {
+  it("remember the counted day when a release without summaries moves a run", async () => {
     const prisma = database();
     const repo = new PrismaTestEngineRepository(prisma, () => NOW);
     const { runId } = await repo.ingestRun(
@@ -272,18 +284,27 @@ describe("execution summaries", () => {
     const before = await storedSummaries(prisma);
     await prisma.testRun.update({
       where: { id: runId },
-      data: { ingestedAt: new Date(NOW.getTime() + 1000) },
+      data: {
+        ingestedAt: new Date(NOW.getTime() + 1000),
+        startedAt: new Date("2026-12-07T10:00:00.000Z"),
+      },
     });
 
     const later = new Date(NOW.getTime() + 2000);
     await new PrismaTestEngineRepository(prisma, () => later).ingestRun(
-      upload({ pipelineNumber: 500, seed: 3, firstTest: 2000 }),
+      upload({
+        pipelineNumber: 500,
+        seed: 3,
+        firstTest: 2000,
+        startedAt: "2026-12-07T10:00:00.000Z",
+      }),
     );
     const run = await prisma.testRun.findUniqueOrThrow({
       where: { id: runId },
     });
     expect(await storedSummaries(prisma)).toEqual(before);
     expect(run.summarisedIngestAt).toEqual(NOW);
+    expect(run.summarisedDay).toEqual(new Date("2026-12-10"));
     expect(run.ingestedAt).toEqual(later);
   });
 });

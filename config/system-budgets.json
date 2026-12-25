@@ -830,7 +830,7 @@
     "packages/test-engine": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 10155,
+        "sourceLines": 10167,
         "modules": 40,
         "transitivePairs": 227,
         "edgesPerModule": 3.05,
