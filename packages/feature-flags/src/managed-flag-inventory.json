@@ -160,6 +160,18 @@
       "thresholdRollouts": []
     },
     {
+      "key": "delivery-self-heal-enabled",
+      "owner": "delivery",
+      "namespace": "delivery",
+      "source": "code",
+      "purpose": "Release the locks of a failed, recovery-required deployment once its reversible target is observed quiet. The deployment stays failed.",
+      "type": "boolean",
+      "default": true,
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
       "key": "delivery-enrichment-sources",
       "owner": "delivery",
       "namespace": "delivery",
@@ -5112,6 +5124,14 @@
         },
         {
           "key": "delivery-writes-enabled",
+          "type": "boolean",
+          "default": true,
+          "rollouts": [],
+          "rules": [],
+          "thresholdRollouts": []
+        },
+        {
+          "key": "delivery-self-heal-enabled",
           "type": "boolean",
           "default": true,
           "rollouts": [],
