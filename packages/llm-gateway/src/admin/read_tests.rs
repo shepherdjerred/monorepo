@@ -1,3 +1,4 @@
+use super::reports::day_before;
 use super::write_tests::{Admin, TestResult};
 use crate::types::{GatewayStore, TraceArchiveRow};
 use chrono::{Duration, Utc};
@@ -54,4 +55,11 @@ async fn traces_are_filtered_and_paged_by_cursor() -> TestResult {
         );
     }
     Ok(())
+}
+
+#[test]
+fn a_window_without_a_start_is_the_day_before_its_end() {
+    let end = Utc::now() - Duration::days(30);
+    assert_eq!(day_before(Some(end)), end - Duration::days(1));
+    assert!(day_before(None) < Utc::now() - Duration::hours(23));
 }
