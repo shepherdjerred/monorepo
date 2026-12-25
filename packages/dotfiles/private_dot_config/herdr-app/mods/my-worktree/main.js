@@ -33,13 +33,19 @@ import {
 } from "herdr";
 import {
   CLAUDE_MODELS,
+  choiceChip,
+  offersPlan,
+  planButton,
   ICON,
   PROVIDER,
   agentArgs,
   capabilities,
+  defaultLabel,
+  hasOtherModes,
   parseAgyModels,
   parseCodexModels,
   parseGrokModels,
+  togglePlan,
 } from "./agents.js";
 
 // The detached worktree worker can switch modes before the first prompt.
@@ -141,7 +147,10 @@ function store(key, value) {
   } catch {}
 }
 
+const UI = { div, h_flex, window };
 const NO_CHOICE = { mode: null, model: null, effort: null };
+// Bump the version to forget everyone's picks when the managed defaults change.
+const choiceKey = (provider) => `choice:v2:${provider}`;
 
 // Agents to start, as `brim --json` ranks them: least used first, then other windows;
 // unavailable ones (no usable quota data) last, with Brim's reason, and still startable.
@@ -818,7 +827,7 @@ export default class Worktree extends View {
       this.choice[provider] ??
       (this.choice[provider] = {
         ...NO_CHOICE,
-        ...stored(`choice:${provider}`),
+        ...stored(choiceKey(provider)),
       })
     );
   }
@@ -960,7 +969,8 @@ export default class Worktree extends View {
   // The choices for one control: [{ id, label }], the default first.
   options(kind, provider) {
     const caps = capabilities(provider, WORKTREE_MODES);
-    const none = { id: null, label: "Default" };
+    const usual = defaultLabel(kind, provider, this.choiceFor(provider));
+    const none = { id: null, label: usual ? `Default (${usual})` : "Default" };
     if (kind === "mode")
       return [none, ...caps.modes.map((m) => ({ id: m.id, label: m.label }))];
     if (kind === "model")
@@ -975,7 +985,7 @@ export default class Worktree extends View {
   offers(kind, provider) {
     const caps = capabilities(provider, WORKTREE_MODES);
     return kind === "mode"
-      ? caps.modes.length > 0
+      ? hasOtherModes(caps)
       : kind === "model"
         ? // Only agents whose model list can be read get a Model control.
           Boolean(caps.model && CATALOGS[provider])
@@ -992,7 +1002,18 @@ export default class Worktree extends View {
       !this.options("effort", provider).some((o) => o.id === choice.effort)
     )
       choice.effort = null;
-    store(`choice:${provider}`, choice);
+    store(choiceKey(provider), choice);
+    this.choosing = null;
+    this.error = "";
+    cx.notify();
+  }
+
+  // One click to Plan mode and its higher effort, and one click back.
+  flipPlan(cx) {
+    const provider = this.provider();
+    if (!provider || !offersPlan(provider, WORKTREE_MODES)) return;
+    this.choice[provider] = togglePlan(this.choiceFor(provider));
+    store(choiceKey(provider), this.choice[provider]);
     this.choosing = null;
     this.error = "";
     cx.notify();
@@ -1097,6 +1118,10 @@ export default class Worktree extends View {
       this.toggleSendMessage(cx);
       return cx.stop_propagation();
     }
+    if (this.picking && this.provider() && e.keystroke === "alt-p") {
+      this.flipPlan(cx);
+      return cx.stop_propagation();
+    }
     const shortcut = {
       "alt-m": ["mode", 1],
       "alt-shift-m": ["mode", -1],
@@ -1129,51 +1154,9 @@ export default class Worktree extends View {
   // Mode, model and effort for the highlighted agent, plus the first-message toggle.
   renderChoices(t) {
     const provider = this.provider();
-    const choice = provider ? this.choiceFor(provider) : null;
     const kinds = provider
       ? ["mode", "model", "effort"].filter((k) => this.offers(k, provider))
       : [];
-    const chip = (kind) => {
-      const label =
-        this.options(kind, provider).find((o) => o.id === choice[kind])
-          ?.label ?? choice[kind];
-      const open = this.choosing === kind;
-      return h_flex()
-        .id(`choice-${kind}`)
-        .flex_none()
-        .h(24)
-        .px(8)
-        .gap(4)
-        .items_center()
-        .rounded(6)
-        .border(1)
-        .border_color(open ? t.accent : t.border)
-        .cursor_pointer()
-        .hover((s) => s.bg(t.hover))
-        .on_click((_e, cx) => {
-          this.choosing = open ? null : kind;
-          this.optionAt = Math.max(
-            0,
-            this.options(kind, provider).findIndex(
-              (o) => o.id === choice[kind],
-            ),
-          );
-          if (kind === "model") this.loadCatalog(provider, cx);
-          cx.notify();
-        })
-        .child(
-          div()
-            .text_size(11)
-            .text_color(t.dim)
-            .child(kind[0].toUpperCase() + kind.slice(1)),
-        )
-        .child(
-          div()
-            .text_size(12)
-            .text_color(choice[kind] ? t.foreground : t.muted)
-            .child(`${label} \u25be`),
-        );
-    };
     const canSend = this.messaging && this.hasAgentTarget();
     const on = Boolean(this.sendMessage && canSend);
     return h_flex()
@@ -1183,7 +1166,18 @@ export default class Worktree extends View {
       .gap(8)
       .items_center()
       .justify_between()
-      .child(h_flex().gap(6).items_center().children(kinds.map(chip)))
+      .child(
+        h_flex()
+          .gap(6)
+          .items_center()
+          .when(
+            Boolean(provider && offersPlan(provider, WORKTREE_MODES)),
+            (el) => el.child(planButton(UI, this, t, provider)),
+          )
+          .children(
+            kinds.map((kind) => choiceChip(UI, this, t, kind, provider)),
+          ),
+      )
       .when(canSend, (el) =>
         el.child(
           h_flex()
@@ -1681,7 +1675,7 @@ export default class Worktree extends View {
             ? this.messaging
               ? this.choosing
                 ? "↑↓ choose · ↵ pick · esc back"
-                : "↑↓ agent · ⌥M/O/E options · ⌥S first msg · ⇧↵ newline"
+                : "↑↓ agent · ⌥P plan · ⌥M/O/E options · ⌥S first msg · ⇧↵ newline"
               : "↑↓ agent · ↵ create · esc cancel"
             : this.messaging
               ? "⌥S first msg · ↵ submit · ⇧↵ newline"

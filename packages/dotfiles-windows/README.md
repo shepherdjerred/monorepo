@@ -101,7 +101,7 @@ a wrapper when it is installed. The wrapper removes provider API keys and
 homelab tokens, adds the agent's approval and sandbox bypass flags (none with
 `AGENT_SAFE=1`), and points the editor at Git's `true.exe` with `cat` as the
 pager. `codex` also gets `--no-daemon` and selects syntax colors from the
-terminal at startup. New sessions default to GPT-6.2 Sol with high reasoning
+terminal at startup. New sessions default to GPT-6.2 Sol with medium reasoning
 and extra-high reasoning in Plan mode. Windows Codex can retain its launch
 colors after an appearance change. Muse selects Catppuccin on interactive launch and its saved theme
 is synchronized when fish starts. Agent wrappers and persistent user settings

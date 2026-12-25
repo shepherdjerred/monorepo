@@ -25,11 +25,17 @@ import {
 } from "herdr";
 import {
   CLAUDE_MODELS,
+  choiceChip,
+  offersPlan,
+  planButton,
   agentArgs,
   capabilities,
+  defaultLabel,
+  hasOtherModes,
   parseAgyModels,
   parseCodexModels,
   parseGrokModels,
+  togglePlan,
 } from "./agents.js";
 
 const CATALOGS = {
@@ -68,7 +74,10 @@ function store(key, value) {
   } catch {}
 }
 
+const UI = { div, h_flex, window };
 const NO_CHOICE = { mode: null, model: null, effort: null };
+// Bump the version to forget everyone's picks when the managed defaults change.
+const choiceKey = (provider) => `choice:v2:${provider}`;
 
 const PROVIDER = {
   "claude-code": "claude-code",
@@ -948,7 +957,7 @@ export default class Takeover extends View {
       this.choice[provider] ??
       (this.choice[provider] = {
         ...NO_CHOICE,
-        ...stored(`choice:${provider}`),
+        ...stored(choiceKey(provider)),
       })
     );
   }
@@ -1080,7 +1089,8 @@ export default class Takeover extends View {
 
   options(kind, provider) {
     const caps = capabilities(provider);
-    const none = { id: null, label: "Default" };
+    const usual = defaultLabel(kind, provider, this.choiceFor(provider));
+    const none = { id: null, label: usual ? `Default (${usual})` : "Default" };
     if (kind === "mode")
       return [none, ...caps.modes.map((m) => ({ id: m.id, label: m.label }))];
     if (kind === "model")
@@ -1096,7 +1106,7 @@ export default class Takeover extends View {
     if (!provider) return false;
     const caps = capabilities(provider);
     return kind === "mode"
-      ? caps.modes.length > 0
+      ? hasOtherModes(caps)
       : kind === "model"
         ? Boolean(caps.model && CATALOGS[provider])
         : Boolean(caps.effort);
@@ -1111,7 +1121,18 @@ export default class Takeover extends View {
       !this.options("effort", provider).some((o) => o.id === choice.effort)
     )
       choice.effort = null;
-    store(`choice:${provider}`, choice);
+    store(choiceKey(provider), choice);
+    this.choosing = null;
+    this.error = "";
+    cx.notify();
+  }
+
+  // One click to Plan mode and its higher effort, and one click back.
+  flipPlan(cx) {
+    const provider = this.provider();
+    if (!provider || !offersPlan(provider)) return;
+    this.choice[provider] = togglePlan(this.choiceFor(provider));
+    store(choiceKey(provider), this.choice[provider]);
     this.choosing = null;
     this.error = "";
     cx.notify();
@@ -1170,6 +1191,10 @@ export default class Takeover extends View {
         (e.key ?? "").toLowerCase() === "d");
     if (isAltD && this.machineOptions().length > 1) {
       this.toggleMachinePicker(cx, this.targetMachine === this.sourceMachine);
+      return cx.stop_propagation();
+    }
+    if (this.provider() && e.keystroke === "alt-p") {
+      this.flipPlan(cx);
       return cx.stop_propagation();
     }
     const shortcut = {
@@ -1272,52 +1297,9 @@ export default class Takeover extends View {
       );
     }
 
-    if (provider) {
-      const choice = this.choiceFor(provider);
-      for (const kind of kinds) {
-        const label =
-          this.options(kind, provider).find((o) => o.id === choice[kind])
-            ?.label ?? choice[kind];
-        const open = this.choosing === kind;
-        chips.push(
-          h_flex()
-            .id(`choice-${kind}`)
-            .flex_none()
-            .h(24)
-            .px(8)
-            .gap(4)
-            .items_center()
-            .rounded(6)
-            .border(1)
-            .border_color(open ? t.accent : t.border)
-            .cursor_pointer()
-            .hover((s) => s.bg(t.hover))
-            .on_click((_e, cx) => {
-              this.choosing = open ? null : kind;
-              this.optionAt = Math.max(
-                0,
-                this.options(kind, provider).findIndex(
-                  (o) => o.id === choice[kind],
-                ),
-              );
-              if (kind === "model") this.loadCatalog(provider, cx);
-              cx.notify();
-            })
-            .child(
-              div()
-                .text_size(11)
-                .text_color(t.dim)
-                .child(kind[0].toUpperCase() + kind.slice(1)),
-            )
-            .child(
-              div()
-                .text_size(12)
-                .text_color(choice[kind] ? t.foreground : t.muted)
-                .child(`${label} \u25be`),
-            ),
-        );
-      }
-    }
+    if (offersPlan(provider)) chips.push(planButton(UI, this, t, provider));
+    for (const kind of kinds)
+      chips.push(choiceChip(UI, this, t, kind, provider));
 
     return h_flex().flex_none().gap(6).items_center().children(chips);
   }
@@ -1861,6 +1843,9 @@ export default class Takeover extends View {
     const machineHint = hasMultipleMachines
       ? `${isWin ? "Alt+D" : "\u2325D"} machine \u00b7 `
       : "";
+    const planHint = offersPlan(this.provider())
+      ? `${isWin ? "Alt+P" : "\u2325P"} plan \u00b7 `
+      : "";
     const capsHint = isWin
       ? "Alt+M/O/E mode, model, effort"
       : "\u2325M \u2325O \u2325E mode, model, effort";
@@ -1983,7 +1968,7 @@ export default class Takeover extends View {
               .child(
                 this.choosing
                   ? "↑↓ choose · ↵ pick · esc back"
-                  : `↑↓ agent · ${machineHint}${capsHint} · ↵ ${actionHint} · ⇧↵ new line · esc cancel`,
+                  : `↑↓ agent · ${machineHint}${planHint}${capsHint} · ↵ ${actionHint} · ⇧↵ new line · esc cancel`,
               ),
           ),
       );

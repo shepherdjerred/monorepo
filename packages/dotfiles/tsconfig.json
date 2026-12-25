@@ -31,6 +31,7 @@
     "bin/hermes_light_core.ts",
     "bin/executable_sign_hermes_apple_data.ts",
     "dot_local/share/agent-rm-guard.ts",
+    "dot_local/share/claude-mods/plan-effort/hooks/register.ts",
     "lint.ts",
     "architecture.config.ts",
     "scripts/**/*.ts"

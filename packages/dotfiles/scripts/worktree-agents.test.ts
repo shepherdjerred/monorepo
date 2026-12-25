@@ -1,12 +1,24 @@
+import path from "node:path";
 import { expect, test } from "vitest";
+import { z } from "zod";
 import {
   AGENTS,
+  DEFAULTS,
   agentArgs,
   capabilities,
+  defaultLabel,
+  hasOtherModes,
   parseAgyModels,
   parseCodexModels,
   parseGrokModels,
+  togglePlan,
 } from "../private_dot_config/herdr-app/mods/my-worktree/agents.js";
+
+const CLAUDE_PLAN = [
+  "--permission-mode",
+  "plan",
+  "--allow-dangerously-skip-permissions",
+];
 
 test("every Brim provider has a capability entry", () => {
   expect(Object.keys(AGENTS).sort()).toEqual(
@@ -25,7 +37,7 @@ test("choices become each CLI's own flags and export AGENT_EFFORT when configure
   expect(
     agentArgs("claude-code", { mode: "plan", model: "opus", effort: "high" }),
   ).toEqual({
-    args: ["--permission-mode", "plan", "--model", "opus", "--effort", "high"],
+    args: [...CLAUDE_PLAN, "--model", "opus", "--effort", "high"],
     safe: true,
     env: { AGENT_EFFORT: "high" },
   });
@@ -44,8 +56,12 @@ test("choices become each CLI's own flags and export AGENT_EFFORT when configure
     env: { AGENT_EFFORT: "max" },
   });
   expect(
-    agentArgs("grok", { mode: "plan", model: null, effort: null }),
-  ).toEqual({ args: ["--permission-mode", "plan"], safe: true, env: {} });
+    agentArgs("grok", { mode: "plan", model: null, effort: "low" }),
+  ).toEqual({
+    args: ["--permission-mode", "plan", "--effort", "low"],
+    safe: true,
+    env: { AGENT_EFFORT: "low" },
+  });
 });
 
 test.each([
@@ -59,6 +75,106 @@ test.each([
   expect(agentArgs(provider, { mode, model: null, effort: null }).safe).toBe(
     true,
   );
+});
+
+const NO_CHOICE = { mode: null, model: null, effort: null };
+
+test("one Plan click raises the effort and the next restores it", () => {
+  const plan = togglePlan({ ...NO_CHOICE, model: "opus", effort: "low" });
+  expect(plan).toEqual({ mode: "plan", model: "opus", effort: null });
+  expect(defaultLabel("effort", "claude-code", plan)).toBe("xhigh");
+  const back = togglePlan(plan);
+  expect(back).toEqual({ mode: null, model: "opus", effort: null });
+  expect(defaultLabel("effort", "claude-code", back)).toBe("medium");
+  expect(defaultLabel("effort", "grok", back)).toBeNull();
+});
+
+test.each([
+  [
+    "antigravity",
+    ["--mode", "plan", "--model", "gemini-pro-orchestrator-neon"],
+  ],
+  ["claude-code", CLAUDE_PLAN],
+  ["grok", ["--permission-mode", "plan", "--effort", "xhigh"]],
+])("%s Plan passes only what its plan effort needs", (provider, args) => {
+  expect(DEFAULTS[provider]?.planEffort).toBe("xhigh");
+  expect(agentArgs(provider, togglePlan(NO_CHOICE))).toEqual({
+    args,
+    safe: true,
+    env: {},
+  });
+});
+
+test("an Antigravity model picked by hand keeps the effort in its name", () => {
+  const plan = { mode: "plan", model: "gemini-4-carbon-high", effort: null };
+  expect(agentArgs("antigravity", plan).args).toEqual([
+    "--mode",
+    "plan",
+    "--model",
+    "gemini-4-carbon-high",
+  ]);
+  expect(defaultLabel("effort", "antigravity", plan)).toBeNull();
+});
+
+test("the Mode control hides when Plan is the only mode", () => {
+  expect(hasOtherModes(capabilities("antigravity"))).toBe(true);
+  expect(hasOtherModes(capabilities("codex", { codexPlan: true }))).toBe(false);
+});
+
+test("dialog defaults match the managed agent preferences", async () => {
+  const preferences = z
+    .object({
+      agy: z.object({
+        json: z.object({
+          set: z.object({
+            model: z.string(),
+            orchestrator: z.object({
+              planner: z.string(),
+              executor: z.string(),
+            }),
+          }),
+        }),
+      }),
+      claude: z.object({
+        json: z.object({
+          set: z.object({
+            model: z.string(),
+            modelSettings: z.record(
+              z.string(),
+              z.object({ effortLevel: z.string() }),
+            ),
+          }),
+        }),
+      }),
+      codex: z.object({
+        toml: z.object({ topLevel: z.record(z.string(), z.string()) }),
+      }),
+    })
+    .parse(
+      await Bun.file(
+        path.join(import.meta.dir, "../agent-policy/agent-preferences.json"),
+      ).json(),
+    );
+  const claude = preferences.claude.json.set;
+  expect(DEFAULTS["claude-code"]).toMatchObject({
+    model: claude.model.replace(/^o/, "O"),
+    effort: claude.modelSettings["claude-opus-5-6"]?.effortLevel,
+  });
+  const codex = preferences.codex.toml.topLevel;
+  expect(DEFAULTS["codex"]?.model?.toLowerCase().replace(" ", "-")).toBe(
+    codex["model"]?.replaceAll('"', ""),
+  );
+  expect(DEFAULTS["codex"]).toMatchObject({
+    effort: codex["model_reasoning_effort"]?.replaceAll('"', ""),
+    planEffort: codex["plan_mode_reasoning_effort"]?.replaceAll('"', ""),
+  });
+  const agy = DEFAULTS["antigravity"];
+  const named = (effort: string | null | undefined) =>
+    `${agy?.model ?? ""} (${effort ?? ""})`.toLowerCase();
+  const { model, orchestrator } = preferences.agy.json.set;
+  expect(model.toLowerCase()).toBe(named(agy?.effort));
+  expect(orchestrator.executor.toLowerCase()).toBe(named(agy?.effort));
+  expect(orchestrator.planner.toLowerCase()).toBe(named(agy?.planEffort));
 });
 
 test("only a launcher that switches Codex into Plan offers the mode", () => {

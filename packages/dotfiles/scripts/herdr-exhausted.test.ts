@@ -611,6 +611,7 @@ test("Windows first-message paste keeps live image tokens through Enter and send
     view.repo = { name: 'repo', main: 'C:/repo', top: 'C:/repo' };
     view.agents = { choices: [{ provider: 'codex' }, { provider: 'claude-code' }] };
     const input = view.input;
+    import { offersPlan } from './agents.js';
     const files = ['', 'C:\\Temp Dir\\one.png', 'C:\\Temp Dir\\two.png'];
     export const requests = [], copies = [];
     setExec(async (command, args, options) => {
@@ -643,7 +644,7 @@ test("Windows first-message paste keeps live image tokens through Enter and send
     edit(view.text + '\n', input.tokens());
     input.events.submit({}, cx);
     await pending;
-    export const modes = view.offers('mode', 'codex') && view.options('mode', 'codex');
+    export const modes = { plan: offersPlan('codex', { codexPlan: true }), chip: view.offers('mode', 'codex') };
     view.choose('mode', 'plan', 'codex', cx);
     await view.startInBackground();
     view.on = 'mac';
@@ -659,10 +660,7 @@ test("Windows first-message paste keeps live image tokens through Enter and send
   `);
   expect(result).toMatchObject({
     empty: ["No image on the clipboard.", "What's wrong? ", false],
-    modes: [
-      { id: null, label: "Default" },
-      { id: "plan", label: "Plan" },
-    ],
+    modes: { plan: true, chip: false },
     copies: [["C:/Temp Dir/two.png", "mac", "/Users/me/.cache/herdr/two.png"]],
     requests: [
       {
