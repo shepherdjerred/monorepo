@@ -72,6 +72,11 @@
     "test:browser": {
       "dependsOn": []
     },
+    // This package has no `test:e2e` script, but the browser lane asks Turbo for
+    // both tasks at once, and Turbo still builds a missing task's dependencies.
+    "test:e2e": {
+      "dependsOn": []
+    },
     "test:ci:unit-activities": {
       "env": ["NODE_ENV"],
       "passThroughEnv": ["MISE_DATA_DIR"],
