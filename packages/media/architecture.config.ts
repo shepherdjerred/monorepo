@@ -46,5 +46,20 @@ export default defineArchitecture({
         "testing/fixture-api",
       ],
     },
+    {
+      name: "shared-contracts",
+      comment:
+        "Contracts are read by the browser, the server and Temporal, so they carry no privileged code.",
+      from: "shared",
+      to: [
+        "automation",
+        "application",
+        "infrastructure",
+        "integrations",
+        "filesystem",
+        "server",
+        "client",
+      ],
+    },
   ],
 });

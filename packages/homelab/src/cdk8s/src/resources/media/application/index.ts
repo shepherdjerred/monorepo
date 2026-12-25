@@ -52,6 +52,18 @@ export function createUnifiedMediaApplication(
     "media-application-qbit",
     "media-qbittorrent-item",
   );
+  const legacyApp = (app: "sonarr" | "radarr", itemId: string) =>
+    Secret.fromSecretName(
+      chart,
+      `media-application-${app}`,
+      onePasswordSecret(chart, `media-${app}-credential`, itemId, {
+        name: `media-media-${app}-credential`,
+      }).name,
+    );
+  const legacyApps = {
+    sonarr: legacyApp("sonarr", "ou5byilomqmlx7askklqonyxfi"),
+    radarr: legacyApp("radarr", "tvy75zdvgyajf57rvzywc7nqbu"),
+  };
   const api = createMediaApi(chart, {
     image: props.image,
     database,
@@ -65,6 +77,7 @@ export function createUnifiedMediaApplication(
     discord,
     mail,
     qbittorrent,
+    legacyApps,
     claims: props.claims,
     plex: props.plex,
   });

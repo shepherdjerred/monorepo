@@ -13,6 +13,11 @@ import { isProgressiveQualityProfile } from "#domain/progressive-quality.ts";
 import { previewDefaultEdition } from "#infrastructure/editions/acquisition.ts";
 import { operationCoverage } from "#infrastructure/acquisition-identity/acquisition.ts";
 import { readSeriesPackSelectionV1 } from "#infrastructure/acquisition-identity/series-pack/selection.ts";
+import { arrivesElsewhere } from "./legacy-handover/library.ts";
+import {
+  committedAcquisition,
+  observationStatus,
+} from "./acquisition-management/observation-result.ts";
 import { requireActiveRuntime } from "./runtime.ts";
 import {
   loadProfile,
@@ -34,10 +39,7 @@ import {
   previewRankedPack,
   RankedCandidateUnavailable,
 } from "./acquisition-management/series-pack/ranked-selection.ts";
-import { seriesPackIdentityV1 } from "#shared/acquisition/library-management.ts";
 import { EpisodeSearchDeferred } from "./provider-search/episode-search.ts";
-import { FilePlanSchema } from "./files/types.ts";
-import { hasUpgradeOverlap } from "./files/paths/upgrade-overlap.ts";
 import { isUpgradeLocked } from "./variants/acquisition-filter.ts";
 import {
   manualOverrideFor,
@@ -45,7 +47,6 @@ import {
   parseSelectionPayload,
   reservationResult,
 } from "./acquisition-management/selection-payload.ts";
-import type { AcquisitionAttempt } from "#generated/prisma/client.ts";
 type AcquisitionActivities = Pick<
   MediaNetworkActivities,
   "reconcileMediaIntent" | "submitMediaTorrent" | "observeMediaAcquisition"
@@ -138,6 +139,12 @@ async function reconcile(
     };
   const adopted = await adoptReservation(context, input, profile);
   if (adopted !== null) return adopted;
+  if (await arrivesElsewhere(context, intent.media))
+    return {
+      status: "waiting",
+      attemptId: null,
+      reason: "legacy_app_arriving",
+    };
   return reconcileSelection(context, input, {
     profile,
     epoch: runtime.epoch,
@@ -320,43 +327,6 @@ export function createAcquisitionActivities(
         throw error;
       }
     },
-  };
-}
-
-function observationStatus(
-  attempt: AcquisitionAttempt,
-  ready: boolean,
-  recorded: boolean | "stale",
-) {
-  if (recorded === false)
-    return { status: "obsolete" as const, reason: "intent_changed" };
-  if (recorded === "stale" || !ready)
-    return { status: "downloading" as const, reason: null };
-  return {
-    status: "ready" as const,
-    reason:
-      seriesPackIdentityV1(attempt.identityEvidence) === null
-        ? null
-        : "series_pack_publication_v1",
-  };
-}
-
-function committedAcquisition(attempt: AcquisitionAttempt) {
-  const upgradeOverlap =
-    attempt.state === "imported" &&
-    attempt.filePlan !== null &&
-    hasUpgradeOverlap(FilePlanSchema.parse(attempt.filePlan));
-  return {
-    status: "ready" as const,
-    reason: "resume_committed_publication",
-    ...(upgradeOverlap
-      ? {
-          upgradeOverlap: true as const,
-          ...(seriesPackIdentityV1(attempt.identityEvidence) === null
-            ? {}
-            : { boundedSeriesPack: true as const }),
-        }
-      : {}),
   };
 }
 

@@ -36,6 +36,7 @@ export async function reconcileRequestInterests(
       direct: true,
       active: true,
       excluded: false,
+      origin: "person",
       keepingPolicy: "temporary",
       OR: [
         { interestState: "following" },

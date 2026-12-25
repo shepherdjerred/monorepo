@@ -36,6 +36,7 @@ import {
   libraryScanFileActivities,
   libraryScanNetworkActivities,
 } from "./activities/media/library-scan.ts";
+import { legacyHandoverActivities } from "./activities/media/legacy-handover.ts";
 import { plexEventNetworkActivities } from "./activities/media/plex-events.ts";
 import {
   promotionAgentActivities,
@@ -141,6 +142,7 @@ const ACTIVITY_WORKER_DEFINITIONS: readonly ActivityWorkerDefinition[] = [
       ...mediaNetworkWorkerActivities,
       ...plexEventNetworkActivities,
       ...libraryScanNetworkActivities,
+      ...legacyHandoverActivities,
     },
     maxConcurrentActivityTaskExecutions: 8,
   },

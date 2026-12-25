@@ -1,3 +1,4 @@
+import { ArrivingFromSchema } from "#shared/legacy-handover/contract.ts";
 import { z } from "zod";
 import { MatchedFormatSchema } from "./interactive-search/matched-format.ts";
 import { MediaVisibilitySchema } from "./visibility/detail.ts";
@@ -63,6 +64,7 @@ export const RequestListSchema = z.array(
     rootTitle: z.string(),
     artwork: ArtworkSchema,
     importProgress: MovieImportProgressSchema.optional(),
+    arrivingFrom: ArrivingFromSchema.optional(),
     download: z
       .strictObject({
         progress: z.number().min(0).lt(1),
@@ -173,6 +175,7 @@ export const MediaDetailSchema = MediaItemSchema.extend({
     .nullable(),
   visibility: MediaVisibilitySchema,
   importProgress: MovieImportProgressSchema.optional(),
+  arrivingFrom: ArrivingFromSchema.optional(),
   subtitlePolicies: z
     .array(
       z.object({

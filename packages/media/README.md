@@ -2779,6 +2779,45 @@ scan via `POST /api/v1/manage/library/scan`, and operators via
 ([access](#operator-access-from-kubernetes)). Both return
 `{ scannedFiles, adoptedMovies, adoptedEpisodes, updatedAssets, removedFiles, skippedFiles, errors }`.
 
+### Handover from Sonarr and Radarr
+
+While Seerr stays open, Sonarr and Radarr bring in what people ask for there.
+Once a title has arrived, Media looks after it. Only one of them ever fetches a
+given title.
+
+The `media-legacy-handover` schedule runs `handOverLegacyTitlesWorkflow` every
+15 minutes over every title the old apps monitor:
+
+1. **Arriving:** it is in their queue, has no files yet, has files the library
+   scan has not adopted, or has been missing episodes for less than 14 days.
+   Media keeps any request for it, fetches nothing, and shows "On its way
+   through Sonarr".
+2. **Handing over:** Media saves a request for a continuing series' new
+   episodes and for the ones Sonarr never found, then the old app stops
+   monitoring the title. Media acts on those requests only after that is
+   confirmed. An interrupted handover finishes on the next run.
+3. **Handed over:** asking for more in Seerr makes the old app monitor the
+   title again, which returns it to the first step.
+
+These requests have `origin` `handover`. They are not listed under anyone's
+requests, send no notices and do not expire. Asking for the title in Media
+turns one into a personal request.
+
+Each run also excludes from Maintainerr what the owner requested or chose to
+keep, and lifts only the exclusions it added.
+
+While `media-legacy-handover-enabled` is off, a run only reports. It still
+hands over the titles named in its input, by app and that app's own ID:
+
+```sh
+toolkit temporal workflow start --type handOverLegacyTitlesWorkflow \
+  --namespace prod --task-queue monorepo-workflows \
+  --input '{"titles":["sonarr:75","radarr:12"]}'
+```
+
+A run that could not finish a title fails and names it. An app that lists no
+titles at all changes nothing.
+
 ### Historical Plex views
 
 The [Plex export](scripts/migration-plex-history.sql) reads retained movie and

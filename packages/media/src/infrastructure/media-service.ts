@@ -18,7 +18,8 @@ import {
   type VisibilitySections,
 } from "./visibility/access.ts";
 import { readMediaDetail } from "./visibility/media-detail.ts";
-import { rootReference } from "./library/views/artwork.ts";
+import { arrivingTitles } from "./legacy-handover/arriving.ts";
+import { rootMedia, rootReference } from "./library/views/artwork.ts";
 import { readRemovalList } from "./library/views/removal-list.ts";
 import { readRequestDownloads } from "./visibility/request-downloads.ts";
 import {
@@ -92,7 +93,10 @@ export class PrismaMediaApplication
   async listRequests(actor: MediaActor) {
     return repeatableRead(this.db, async (tx) => {
       const requests = await tx.mediaRequest.findMany({
-        where: actor.role === "owner" ? {} : { userId: actor.id },
+        where: {
+          ...personalRequestWhere,
+          ...(actor.role === "owner" ? {} : { userId: actor.id }),
+        },
         include: { media: { include: visibilityAncestry } },
         orderBy: requestListOrder,
         take: 200,
@@ -125,6 +129,10 @@ export class PrismaMediaApplication
       const movieImports = await readMovieImportProgress(tx, [
         ...movieScopes.values(),
       ]);
+      const arrivingFrom = await arrivingTitles(
+        tx,
+        requests.map((request) => rootMedia(request.media)),
+      );
       return RequestListSchema.parse(
         requests.map((request) => {
           const download = downloads.get(request.id);
@@ -133,9 +141,11 @@ export class PrismaMediaApplication
             movieScope === undefined
               ? undefined
               : movieImports.get(importProgressKey(movieScope));
+          const app = arrivingFrom(rootMedia(request.media));
           return {
             ...request,
             ...rootReference(request.media),
+            ...(app === undefined ? {} : { arrivingFrom: app }),
             ...(download === undefined ? {} : { download }),
             ...(importProgress === undefined ? {} : { importProgress }),
           };
@@ -290,6 +300,9 @@ import {
   lockCanonicalMedia,
   lockExistingDefaultTargets,
 } from "./editions/locks.ts";
-import { lockEffectiveRequests } from "./request-claims.ts";
+import {
+  lockEffectiveRequests,
+  personalRequestWhere,
+} from "./request-claims.ts";
 import { commandAutomationEpoch } from "./runtime/authority.ts";
 import { authorizeRenewal } from "./action-guards.ts";

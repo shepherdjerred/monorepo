@@ -99,6 +99,11 @@ export function createMediaApplicationNetworkPolicies(
                 externalHttpsEgressRule(),
                 // Existing Plex uses a CDK-generated pod selector; the namespace and port bound this access.
                 { to: [{ podSelector: {} }], ports: [tcp(32_400)] },
+                // The handover from Sonarr, Radarr and Maintainerr.
+                {
+                  to: [{ podSelector: {} }],
+                  ports: [tcp(8989), tcp(7878), tcp(6246)],
+                },
                 {
                   to: [
                     { podSelector: { matchLabels: { app: "qbittorrent" } } },

@@ -1,4 +1,5 @@
 import type { Availability } from "#shared/contract.ts";
+import type { ArrivingFrom } from "#shared/legacy-handover/contract.ts";
 import type { MovieImportProgress } from "#shared/visibility/import-progress.ts";
 import type { Copy } from "./copy.ts";
 
@@ -20,6 +21,11 @@ export const IN_FLIGHT_COPY = {
   quarantined: null,
   removed: null,
 } as const satisfies Record<Availability, (Copy & { step: number }) | null>;
+
+/** Someone already asked for it in Seerr; Media takes over once it is here. */
+export function arrivingCopy(app: ArrivingFrom): Copy & { step: number } {
+  return { label: `On its way through ${app}`, tone: "progress", step: 1 };
+}
 
 export const IMPORT_PROGRESS_COPY = {
   checking: IN_FLIGHT_COPY.validating,

@@ -466,16 +466,16 @@
     "packages/media": {
       "mode": "frozen",
       "baseline": {
-        "sourceLines": 150050,
-        "modules": 1095,
-        "transitivePairs": 62775,
-        "edgesPerModule": 5.07,
-        "exports": 3505,
-        "entryPoints": 16,
+        "sourceLines": 151138,
+        "modules": 1107,
+        "transitivePairs": 64127,
+        "edgesPerModule": 5.05,
+        "exports": 3540,
+        "entryPoints": 17,
         "versionedIds": 310,
         "workspaceDeps": 9
       },
-      "reason": "Noticing deleted library files, following existing series and renumbering catalog episodes add new modules."
+      "reason": "The temporary handover from Sonarr and Radarr adds its own modules and one worker facet. It is deleted when the old apps are retired (AI-605)."
     },
     "packages/merge": {
       "mode": "growing",
@@ -816,16 +816,16 @@
     "packages/temporal": {
       "mode": "frozen",
       "baseline": {
-        "sourceLines": 195996,
-        "modules": 1236,
-        "transitivePairs": 19148,
+        "sourceLines": 197649,
+        "modules": 1250,
+        "transitivePairs": 19128,
         "edgesPerModule": 3.03,
-        "exports": 5547,
+        "exports": 5594,
         "entryPoints": 0,
         "versionedIds": 89,
         "workspaceDeps": 35
       },
-      "reason": null
+      "reason": "The temporary handover from Sonarr and Radarr adds one workflow and its schedule. It is deleted when the old apps are retired (AI-605)."
     },
     "packages/test-engine": {
       "mode": "growing",

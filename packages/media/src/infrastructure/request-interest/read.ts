@@ -53,6 +53,7 @@ export async function listRequestInterests(
   const requests = await db.mediaRequest.findMany({
     where: {
       direct: true,
+      origin: "person",
       ...(currentActor.role === "owner" && !currentActor.restricted
         ? {}
         : { userId: currentActor.id }),

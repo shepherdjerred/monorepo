@@ -11,6 +11,7 @@ import {
 } from "#client/library/mine-model.ts";
 import type { Copy } from "#client/presentation/copy.ts";
 import {
+  arrivingCopy,
   IMPORT_BLOCK_REASON,
   IMPORT_PROGRESS_COPY,
   IN_FLIGHT_COPY,
@@ -23,6 +24,15 @@ import { ASKED_FOR_COPY } from "#client/presentation/request.ts";
  * a query's `select`: an answer this client cannot make sense of then fails
  * that one section instead of the page.
  */
+
+function stageOf({ importProgress, arrivingFrom, media }: Request) {
+  if (importProgress !== undefined)
+    return IMPORT_PROGRESS_COPY[importProgress.state];
+  const stage = IN_FLIGHT_COPY[media.availability];
+  return stage !== null && arrivingFrom !== undefined
+    ? arrivingCopy(arrivingFrom)
+    : stage;
+}
 
 /** What a request asks for, in the words of the person who made it. */
 function askedFor(request: Request): string {
@@ -230,10 +240,7 @@ export function onTheWay(
       const counted = episodes.length > 0 ? episodes : rows;
       const arriving = counted.flatMap((row) => {
         const { importProgress } = row;
-        const stage =
-          importProgress === undefined
-            ? IN_FLIGHT_COPY[row.media.availability]
-            : IMPORT_PROGRESS_COPY[importProgress.state];
+        const stage = stageOf(row);
         return stage === null ? [] : [{ ...stage, importProgress }];
       });
       const furthest = arriving.toSorted(

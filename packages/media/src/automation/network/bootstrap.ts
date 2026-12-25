@@ -22,6 +22,14 @@ export const NetworkBootstrapSchema = CommonBootstrapSchema.extend({
     (value.TMDB_API_KEY === undefined) !== (value.TMDB_TOKEN === undefined),
   "Exactly one TMDB credential is required",
 );
+/** Sonarr, Radarr and Maintainerr, until they are retired. */
+export const LegacyAppsBootstrapSchema = z.object({
+  SONARR_URL: z.url(),
+  SONARR_API_KEY: z.string().min(1),
+  RADARR_URL: z.url(),
+  RADARR_API_KEY: z.string().min(1),
+  MAINTAINERR_URL: z.url(),
+});
 export const FilesBootstrapSchema = CommonBootstrapSchema.extend({
   PLEX_SERVER_MACHINE_ID: z.string().min(1),
   MEDIA_FILE_WORKER_POD_UID: z.string().min(1),
@@ -38,6 +46,7 @@ export function createGates(stage: string) {
     key:
       | "requestsEnabled"
       | "acquisitionEnabled"
+      | "legacyHandoverEnabled"
       | "subtitleMaintenanceEnabled"
       | "sourceCleanupEnabled"
       | "quarantineEnabled"
@@ -50,6 +59,7 @@ export function createGates(stage: string) {
   return {
     requests: () => read("requestsEnabled"),
     acquisition: () => read("acquisitionEnabled"),
+    legacyHandover: () => read("legacyHandoverEnabled"),
     subtitleMaintenance: () => read("subtitleMaintenanceEnabled"),
     sourceCleanup: () => read("sourceCleanupEnabled"),
     quarantine: () => read("quarantineEnabled"),

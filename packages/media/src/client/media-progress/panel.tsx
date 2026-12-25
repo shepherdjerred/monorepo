@@ -1,8 +1,10 @@
 import type { ReactNode } from "react";
 import type { MediaVisibility } from "#shared/visibility/detail.ts";
+import type { ArrivingFrom } from "#shared/legacy-handover/contract.ts";
 import type { MovieImportProgress } from "#shared/visibility/import-progress.ts";
 import { dateLabel } from "#client/components.tsx";
 import {
+  arrivingCopy,
   IMPORT_BLOCK_REASON,
   IMPORT_PROGRESS_COPY,
 } from "#client/presentation/progress.ts";
@@ -37,12 +39,14 @@ type Visibility = MediaVisibility;
 export function MediaProgress({
   visibility,
   importProgress,
+  arrivingFrom,
   heading = "What is happening now",
   description,
   id,
 }: {
   visibility: Visibility;
   importProgress?: MovieImportProgress | undefined;
+  arrivingFrom?: ArrivingFrom | undefined;
   heading?: string;
   /** What the panel is about, when that is more than the title says. */
   description?: ReactNode;
@@ -69,6 +73,7 @@ export function MediaProgress({
       >
         {playbackMessage(playback)}
       </Callout>
+      <Arriving from={arrivingFrom} />
       {(latest !== undefined ||
         importing !== undefined ||
         playback.upgradeInProgress) && (
@@ -105,6 +110,15 @@ export function MediaProgress({
         </Callout>
       )}
     </Panel>
+  );
+}
+
+function Arriving({ from }: { from: ArrivingFrom | undefined }) {
+  if (from === undefined) return null;
+  return (
+    <Callout tone="neutral" title={arrivingCopy(from).label}>
+      It was asked for in Seerr. Media takes over once it has arrived.
+    </Callout>
   );
 }
 

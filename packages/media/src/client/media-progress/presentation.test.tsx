@@ -165,6 +165,13 @@ test("a blocked upgrade keeps the current copy ready and the completed transfer 
   expect(html).not.toMatch(/upgrade in progress/iu);
 });
 
+test("a title coming in through Sonarr says who brings it", () => {
+  const html = renderToStaticMarkup(
+    <MediaProgress visibility={fixture()} arrivingFrom="Sonarr" />,
+  );
+  expect(html).toContain("On its way through Sonarr");
+});
+
 test("a changed movie catalog reports verification instead of a staging error", () => {
   const html = renderToStaticMarkup(
     <MediaProgress

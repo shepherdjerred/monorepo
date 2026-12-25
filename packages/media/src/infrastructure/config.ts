@@ -87,6 +87,12 @@ export function mediaBehaviorConfig(
         default: true,
         names: { flag: "media-acquisition-enabled" },
       },
+      legacyHandoverEnabled: {
+        schema: z.boolean(),
+        sources: ["flag", "default"],
+        default: false,
+        names: { flag: "media-legacy-handover-enabled" },
+      },
       subtitleMaintenanceEnabled: {
         schema: z.boolean(),
         sources: ["flag", "default"],
@@ -174,6 +180,7 @@ export function mediaBehaviorConfig(
           ),
           requestsEnabled: "boolean",
           acquisitionEnabled: "boolean",
+          legacyHandoverEnabled: "boolean",
           subtitleMaintenanceEnabled: "boolean",
           capacityObservationEnabled: "boolean",
           plexEventHintsEnabled: "boolean",

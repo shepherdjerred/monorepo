@@ -106,6 +106,8 @@ test("active media-app chart preserves every live Kubernetes object name, immuta
     "postgresql/media-postgresql",
     "OnePasswordItem/media-media-config",
     "OnePasswordItem/media-media-mail",
+    "OnePasswordItem/media-media-sonarr-credential",
+    "OnePasswordItem/media-media-radarr-credential",
     "ServiceAccount/media-operator",
     "ServiceAccount/media-api",
     "Deployment/media-media-api",
@@ -477,6 +479,39 @@ test("separates network credentials from writable media mounts", () => {
         value: "http://mail.mail.svc.cluster.local:7371",
       });
     }
+  }
+});
+
+test("only the network worker can reach Sonarr, Radarr and Maintainerr", () => {
+  const manifests = resources();
+  const specs = (kind: string) =>
+    new Map(
+      manifests
+        .filter((resource) => resource.kind === kind)
+        .map((resource) => [
+          resource.metadata.name.replace(
+            /^.*(media-(?:api|network|files)).*$/u,
+            "$1",
+          ),
+          JSON.stringify(resource.spec),
+        ]),
+    );
+  const deployments = specs("Deployment");
+  const policies = specs("NetworkPolicy");
+  for (const app of ["sonarr", "radarr"]) {
+    const reference = JSON.stringify({
+      key: `${app.toUpperCase()}_API_KEY`,
+      name: `media-media-${app}-credential`,
+    });
+    expect(deployments.get("media-network")).toContain(reference);
+    expect(deployments.get("media-api")).not.toContain(reference);
+    expect(deployments.get("media-files")).not.toContain(reference);
+  }
+  for (const port of [8989, 7878, 6246]) {
+    const rule = `"port":${String(port)}`;
+    expect(policies.get("media-network")).toContain(rule);
+    expect(policies.get("media-api")).not.toContain(rule);
+    expect(policies.get("media-files")).not.toContain(rule);
   }
 });
 

@@ -41,6 +41,7 @@ export function ManageTitle({
         id="now"
         visibility={media.visibility}
         importProgress={media.importProgress}
+        arrivingFrom={media.arrivingFrom}
         heading="What is happening now"
         description="Whether the title can be watched, and the downloads and seeding behind it."
       />
