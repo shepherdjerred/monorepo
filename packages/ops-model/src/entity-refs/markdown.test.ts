@@ -3,7 +3,7 @@ import {
   findMarkdownEntityRefs,
   replaceMarkdownText,
   type MarkdownNode,
-} from "./markdown.ts";
+} from "./index.ts";
 
 function text(value: string): MarkdownNode {
   return { type: "text", value };

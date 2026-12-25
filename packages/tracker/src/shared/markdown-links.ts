@@ -1,11 +1,9 @@
 import {
   entityRefPage,
-  type EntityRefMatch,
-} from "@shepherdjerred/ops-model/entity-refs.ts";
-import {
   replaceMarkdownText,
+  type EntityRefMatch,
   type MarkdownNode,
-} from "@shepherdjerred/ops-model/entity-refs-markdown.ts";
+} from "@shepherdjerred/ops-model/entity-refs.ts";
 
 /** Text split around its references; Tracker's own open in place. */
 function linkText(

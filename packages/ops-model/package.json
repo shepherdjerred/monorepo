@@ -38,7 +38,6 @@
     "./image-repository-aliases.json": "./image-repository-aliases.json",
     "./ci-dashboard.ts": "./src/ci-dashboard/index.ts",
     "./entity-refs.ts": "./src/entity-refs/index.ts",
-    "./entity-refs-markdown.ts": "./src/entity-refs/markdown.ts",
     "./facets.ts": "./src/facets/index.ts",
     "./renovate-ranking.ts": "./src/renovate/ranking.ts",
     "./image-refresh-job.ts": "./src/image-refresh/job.ts",
