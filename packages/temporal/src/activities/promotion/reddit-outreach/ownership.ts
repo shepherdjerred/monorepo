@@ -3,7 +3,10 @@ import { z } from "zod/v4";
 import { withBoundedTemporalReadClient } from "#client";
 import { parseTemporalNamespace } from "#shared/infra/temporal-namespace.ts";
 import { setRedditAccountHoldMetric } from "#observability/metrics-promotion.ts";
-import type { RedditAccountFailureDetail } from "#activities/promotion/access/browser-profile.ts";
+import {
+  recordedFailures,
+  type RedditAccountFailureDetail,
+} from "#activities/promotion/access/browser-profile.ts";
 import type { PromotionStore } from "#activities/promotion/store.ts";
 import { RedditBrowserReadError } from "#activities/promotion/reddit-discovery/browser-reader.ts";
 import {
@@ -33,7 +36,6 @@ export type RedditAccountFailure = {
   detail?: RedditAccountFailureDetail | undefined;
   preserveHoldSince?: boolean | undefined;
 };
-const recordedErrors = new WeakSet<object>();
 
 export class RedditAccountBusy extends Error {}
 export class RedditAccountUnavailable extends RedditAccountBusy {
@@ -155,10 +157,6 @@ export async function recordRedditAccountSuccess(
   );
 }
 
-export function markRedditAccountFailureRecorded(error: object) {
-  recordedErrors.add(error);
-}
-
 export async function recordRedditAccountError(
   store: PromotionStore,
   error: unknown,
@@ -168,7 +166,7 @@ export async function recordRedditAccountError(
     detail?: RedditAccountFailureDetail | undefined;
   },
 ) {
-  if (!(error instanceof RedditBrowserReadError) || recordedErrors.has(error))
+  if (!(error instanceof RedditBrowserReadError) || recordedFailures.has(error))
     return;
   if (
     error.kind === "page" ||
@@ -190,7 +188,7 @@ export async function recordRedditAccountError(
     },
     now,
   );
-  recordedErrors.add(error);
+  recordedFailures.add(error);
 }
 
 /** A lost worker leaves the account held until its execution is inspected. */
