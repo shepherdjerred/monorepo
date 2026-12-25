@@ -90,7 +90,8 @@ final class WorldShopSignsTest extends ShopsFixture {
         new WorldShopDiscovery.Parsing(
             new com.shepherdjerred.thestorm.shops.domain.sign.ShopSignParser(64, "Admin Shop"),
             templates,
-            new com.shepherdjerred.thestorm.shops.app.ServerOffers(catalogs, registry)));
+            new com.shepherdjerred.thestorm.shops.app.ServerOffers(catalogs, registry),
+            shippedSettings()));
     world.unloadChunk(2, 0);
     assertThat(blocks.shopAtSign(sign)).isEmpty();
     world.loadChunk(2, 0);
@@ -128,7 +129,8 @@ final class WorldShopSignsTest extends ShopsFixture {
         new WorldShopDiscovery.Parsing(
             new com.shepherdjerred.thestorm.shops.domain.sign.ShopSignParser(64, "Admin Shop"),
             templates,
-            new ServerOffers(List.of(), registry)));
+            new ServerOffers(List.of(), registry),
+            shippedSettings()));
 
     assertThat(blocks.shopAtSign(sign)).contains(shop);
     assertThat(registry.closure(7)).contains(new CreationProblem.PlayerTradeOnly().describe());
@@ -238,6 +240,34 @@ final class WorldShopSignsTest extends ShopsFixture {
   }
 
   @Test
+  void aCopiedShopSignStaysDecorationInCreative() throws Exception {
+    var owner = player("OldOwner", 0);
+    var seller = player("Seller", 0);
+    setBalance(owner, 100);
+    var creative = server.addSimpleWorld("creative");
+    var chest = creative.getBlockAt(0, 64, 0);
+    chest.setType(Material.CHEST);
+    var sign = signOn(chest);
+    text(sign, owner.getName(), "16", "S 10", "Coal");
+    seller.getInventory().addItem(new org.bukkit.inventory.ItemStack(Material.COAL, 64));
+
+    creative.unloadChunk(0, 0);
+    creative.loadChunk(0, 0);
+    tick(2);
+    var sold = click(seller, sign, Action.LEFT_CLICK_BLOCK);
+    var opened = click(seller, sign, Action.RIGHT_CLICK_BLOCK);
+    awaitLine(seller, "Shops are not used in this world.");
+    tick(2);
+
+    assertThat(storedShops()).isEmpty();
+    assertThat(count(seller.getInventory(), Material.COAL)).isEqualTo(64);
+    assertThat(balance(owner)).isEqualTo(100);
+    // The builder can still break the sign; only the sign editor stays shut.
+    assertThat(sold.useInteractedBlock()).isNotEqualTo(org.bukkit.event.Event.Result.DENY);
+    assertThat(opened.useInteractedBlock()).isEqualTo(org.bukkit.event.Event.Result.DENY);
+  }
+
+  @Test
   void ordinaryTextCannotRetainAStaleShopDefinition() throws Exception {
     var owner = player("Alice", 1);
     var sign = shop(owner, chest(0), "", "16", "B 10", "coal");
@@ -246,6 +276,14 @@ final class WorldShopSignsTest extends ShopsFixture {
     text(sign, "Welcome", "to", "my", "house");
     assertThat(new ShopBlocks(plugin, registry, Set.of(Material.CHEST)).shopAtSign(sign)).isEmpty();
     assertThat(registry.all()).isEmpty();
+  }
+
+  private static com.shepherdjerred.thestorm.shops.domain.config.ChestShopSettings
+      shippedSettings() {
+    return com.shepherdjerred.thestorm.core.config.ConfigFiles.load(
+            ShopsTestPlugin.OWNED.resolve("shops.yml"),
+            com.shepherdjerred.thestorm.shops.domain.config.ShopsConfig.class)
+        .chestShops();
   }
 
   private static void text(Block block, String... lines) {

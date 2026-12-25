@@ -23,6 +23,8 @@ Creative items, experience, and effects are discarded when you leave, including 
 
 Leaves do not decay there, fire does not spread, and crops, vines, and snow do not grow on their own. Place the block you want.
 
+Shops do not work in creative. A shop sign there is only decoration, and nobody can buy or sell from it.
+
 The playable border is a circle centered at 0, 0 with a radius of 1,500 blocks.
 Recovered builds and ownership outside that circle remain saved, but cannot be visited or claimed through normal play.
 

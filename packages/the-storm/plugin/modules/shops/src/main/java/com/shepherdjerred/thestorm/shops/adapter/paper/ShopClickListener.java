@@ -69,6 +69,10 @@ final class ShopClickListener implements Listener {
     if (click.isEmpty() || block == null || event.getHand() != EquipmentSlot.HAND) {
       return;
     }
+    if (settings.shopsDisabledIn(block.getWorld().getName())) {
+      disabled(event, click.orElseThrow(), block);
+      return;
+    }
     if (!blocks.registry().isReady()) {
       loading(event, blocks, block);
       return;
@@ -79,11 +83,6 @@ final class ShopClickListener implements Listener {
       return;
     }
     var player = event.getPlayer();
-    if (settings.shopsDisabledIn(block.getWorld().getName())) {
-      event.setCancelled(true);
-      player.sendMessage(Replies.error(ShopsCopy.errorWorldDisabled()));
-      return;
-    }
     var found = shop.orElseThrow();
     var tradingOwn =
         access.enabled(player.getUniqueId()) && found.owner().isOwnedBy(player.getUniqueId());
@@ -101,6 +100,13 @@ final class ShopClickListener implements Listener {
     }
     event.setCancelled(true);
     trade(player, found, settings.directionOf(click.orElseThrow()), tradingOwn);
+  }
+
+  /** A shop sign here is only decoration: a left click still breaks it like any other block. */
+  private void disabled(PlayerInteractEvent event, ChestShopSettings.Click click, Block block) {
+    if (click == ChestShopSettings.Click.LEFT || !blocks.isPendingShopSign(block)) return;
+    event.setCancelled(true);
+    event.getPlayer().sendMessage(Replies.error(ShopsCopy.errorWorldDisabled()));
   }
 
   private void pending(PlayerInteractEvent event, Block block) {
