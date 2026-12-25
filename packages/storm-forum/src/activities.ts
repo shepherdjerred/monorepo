@@ -1,3 +1,4 @@
+import { resolveErrorsDsn } from "@shepherdjerred/bugsink-config/server";
 import { ApplicationFailure, heartbeat } from "@temporalio/activity";
 import { z } from "zod";
 import { createFlagConfigSource } from "@shepherdjerred/feature-flags/config-source.ts";
@@ -70,7 +71,7 @@ export function createMaintainStormForum(stage: Stage) {
 export async function importStormForumErrors(stage: Stage): Promise<void> {
   if (await Bun.file(MAINTENANCE_MARKER).exists()) return;
   try {
-    await importForumErrors({ stage, dsn: Bun.env["BUGSINK_DSN"] });
+    await importForumErrors({ stage, dsn: resolveErrorsDsn() });
   } catch (error) {
     throw new Error("Forum error import failed; will retry", { cause: error });
   }

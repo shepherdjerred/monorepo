@@ -5,6 +5,7 @@ import { z } from "zod";
 import { createConsoleServer } from "./server.ts";
 import {
   consoleErrorReporter,
+  consoleErrorReportingFromEnv,
   flushConsoleReporting,
   reportConsoleError,
   runWithConsoleErrorReporting,
@@ -72,7 +73,8 @@ test("opted-in console listeners send private errors and flush independently", a
     const startupFailure = new Error("private startup detail");
     await expect(
       runWithConsoleErrorReporting(() => Promise.reject(startupFailure), {
-        BUGSINK_DSN: config.dsn,
+        ERRORS_DSN: config.dsn,
+        BUGSINK_DSN: "http://public@127.0.0.1:1234/2",
         ENVIRONMENT: "test",
         VERSION: "test-release",
       }),
@@ -118,6 +120,31 @@ test("opted-in console listeners send private errors and flush independently", a
   } finally {
     await ingest.stop();
   }
+});
+
+test.each([
+  ["old only", { BUGSINK_DSN: "http://old@errors.invalid/2" }, "old"],
+  ["new only", { ERRORS_DSN: "http://new@errors.invalid/1" }, "new"],
+  [
+    "both",
+    {
+      ERRORS_DSN: "http://new@errors.invalid/1",
+      BUGSINK_DSN: "http://old@errors.invalid/2",
+    },
+    "new",
+  ],
+  [
+    "new empty",
+    { ERRORS_DSN: "", BUGSINK_DSN: "http://old@errors.invalid/2" },
+    "old",
+  ],
+  ["neither", {}, undefined],
+])("console bootstrap DSN: %s", (_name, env, expectedKey) => {
+  const { dsn, environment } = consoleErrorReportingFromEnv(env);
+  expect(dsn === undefined ? undefined : new URL(dsn).username).toBe(
+    expectedKey,
+  );
+  expect(environment).toBe("production");
 });
 
 test("omits arbitrary or malformed fields and keeps the configured replacement", () => {

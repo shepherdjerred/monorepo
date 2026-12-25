@@ -12,7 +12,8 @@ export const MEDIA_PLAYBACK_SCHEDULE: ScheduleDefinition = {
   overlap: ScheduleOverlapPolicy.SKIP,
   catchupWindow: "1 minute",
   workflowExecutionTimeout: "5 minutes",
-  initialPauseNote:
+  retiredPauseNotes: [
     "AI-605: awaiting final historical playback snapshot and sealed legacy handoff",
+  ],
   memo: "Reconcile whole-library playback history separately from watched and file authority",
 };

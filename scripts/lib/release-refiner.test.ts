@@ -77,6 +77,11 @@ const refinerCommit: RunResult = {
   stderr: "",
   exitCode: 0,
 };
+const emptySuccess: RunResult = { stdout: "", stderr: "", exitCode: 0 };
+// The exact error from Woodpecker pipelines 30694 and 30791.
+const outputLimitError = new Error(
+  "Incomplete response returned, reason: max_output_tokens",
+);
 
 type RecordedCall = {
   command: string[];
@@ -86,6 +91,8 @@ type RecordedCall = {
 type HarnessInput = {
   agentOutcome?: ReleaseAgentOutcome;
   agentError?: Error;
+  /** Errors for the first calls only; later calls succeed. */
+  firstAgentErrors?: Error[];
   commandResults?: RunResult[];
   preflight?: RunResult;
 };
@@ -129,6 +136,8 @@ function harness(options: HarnessInput = {}): {
       expect(received.gateway.apiKey).toBe("gateway-key");
       state.agentCalls += 1;
       if (options.agentError !== undefined) throw options.agentError;
+      const firstError = options.firstAgentErrors?.[state.agentCalls - 1];
+      if (firstError !== undefined) throw firstError;
       return Promise.resolve(
         options.agentOutcome ?? { kind: "completed", output: refinedEnvelope },
       );
@@ -255,6 +264,33 @@ describe("release refiner failure handling", () => {
       "provider failed",
     );
     expect(testHarness.agentCalls).toBe(1);
+  });
+
+  test("starts over once, from a clean clone, after an output-limit stop", async () => {
+    const testHarness = harness({
+      firstAgentErrors: [outputLimitError],
+      commandResults: [emptySuccess, releasePr, refinerCommit],
+    });
+
+    expect(await runReleaseRefiner(testHarness.input)).toBe("codex");
+    expect(testHarness.agentCalls).toBe(2);
+    expect(testHarness.calls[1]?.command).toEqual([
+      "rm",
+      "-rf",
+      "/tmp/monorepo",
+    ]);
+  });
+
+  test("fails closed when the second run also hits the output limit", async () => {
+    const testHarness = harness({
+      agentError: outputLimitError,
+      commandResults: [emptySuccess],
+    });
+
+    await expect(runReleaseRefiner(testHarness.input)).rejects.toThrow(
+      "max_output_tokens",
+    );
+    expect(testHarness.agentCalls).toBe(2);
   });
 
   test("fails closed on an invalid result envelope", async () => {

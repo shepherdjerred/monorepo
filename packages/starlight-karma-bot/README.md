@@ -132,7 +132,7 @@ Required runtime environment variables:
 
 Optional environment variables:
 
-- `BUGSINK_DSN`: Bugsink DSN for error tracking
+- `ERRORS_DSN`: DSN for error tracking (falls back to legacy `BUGSINK_DSN`)
 - `PORT`: Server port (default: 8000)
 - `KARMA_ADMIN_USER_ID`: Discord user ID allowed to configure recaps without
   the Manage Server permission

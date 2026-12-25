@@ -11,14 +11,38 @@ import { errorsDataCollection } from "./index.ts";
 
 let reportingDsn: string | undefined;
 
-/** Resolve the Errors DSN from canonical `ERRORS_DSN` or legacy `BUGSINK_DSN`. */
-export function resolveErrorsDsn(
-  env: Readonly<Record<string, string | undefined>> = Bun.env,
+type Environment = Readonly<Record<string, string | undefined>>;
+
+/** The first non-blank value; a blank variable counts as unset. */
+function firstConfigured(
+  env: Environment,
+  names: readonly string[],
 ): string | undefined {
-  const canonical = env["ERRORS_DSN"];
-  if (canonical !== undefined && canonical !== "") return canonical;
-  const legacy = env["BUGSINK_DSN"];
-  return legacy !== undefined && legacy !== "" ? legacy : undefined;
+  for (const name of names) {
+    const value = env[name]?.trim();
+    if (value !== undefined && value !== "") return value;
+  }
+  return undefined;
+}
+
+/**
+ * Resolve the process's own Errors DSN from canonical `ERRORS_DSN`, falling
+ * back to legacy `BUGSINK_DSN`. The canonical name wins when both are set.
+ */
+export function resolveErrorsDsn(
+  env: Environment = Bun.env,
+): string | undefined {
+  return firstConfigured(env, ["ERRORS_DSN", "BUGSINK_DSN"]);
+}
+
+/**
+ * Resolve the Temporal project's DSN, which Hub holds beside its own. It never
+ * falls back to `ERRORS_DSN`: that names a different project.
+ */
+export function resolveTemporalErrorsDsn(
+  env: Environment = Bun.env,
+): string | undefined {
+  return firstConfigured(env, ["TEMPORAL_ERRORS_DSN", "TEMPORAL_BUGSINK_DSN"]);
 }
 
 /** Initialize before importing application code so startup errors are captured. */

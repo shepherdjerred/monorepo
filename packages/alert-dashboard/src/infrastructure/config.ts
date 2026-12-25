@@ -1,3 +1,4 @@
+import { resolveTemporalErrorsDsn } from "@shepherdjerred/bugsink-config/server";
 import { MailboxAddressSchema } from "@shepherdjerred/ops-model/email/mailbox.ts";
 import {
   MergeProducerSchema,
@@ -26,7 +27,7 @@ const EnvironmentSchema = z
       .refine((value) => value.split(",").some((login) => login.trim() !== ""))
       .optional(),
     ALERTMANAGER_URL: z.url(),
-    TEMPORAL_BUGSINK_DSN: z.url().optional(),
+    TEMPORAL_ERRORS_DSN: z.url().optional(),
     ALERT_DASHBOARD_WEBHOOK_TOKEN: z.string().min(32),
     DATABASE_URL: z
       .string()
@@ -312,5 +313,9 @@ export function readConfig(
       return value === undefined ? [] : [[producer, value]];
     }),
   );
-  return EnvironmentSchema.parse({ ...environment, mergeProducerTokens });
+  return EnvironmentSchema.parse({
+    ...environment,
+    TEMPORAL_ERRORS_DSN: resolveTemporalErrorsDsn(environment),
+    mergeProducerTokens,
+  });
 }

@@ -225,6 +225,16 @@
       "pattern": "packages/alert-dashboard/architecture-fixtures/**",
       "aspect": "lint",
       "reason": "negative architecture-boundary fixtures intentionally violate import rules"
+    },
+    {
+      "pattern": "packages/storm-forum/stubs/**/*.php",
+      "aspect": "lint",
+      "reason": "declarations PHPStan reads but does not report on: empty bodies, written from how the forum uses XenForo"
+    },
+    {
+      "pattern": "**/*.neon",
+      "aspect": "both",
+      "reason": "PHPStan configuration, validated by PHPStan; no formatter or linter reads NEON"
     }
   ],
   "gaps": {
@@ -355,9 +365,6 @@
         "packages/media": 1,
         "packages/windows-cross-compiler": 4
       }
-    },
-    "php|lint": {
-      "closes": "D-X: PHPStan"
     },
     "powershell|format": {
       "closes": "D-N7: PSScriptAnalyzer formatting rules"

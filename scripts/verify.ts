@@ -90,7 +90,10 @@ async function readChangedFilesWithGit(
     : undefined;
 }
 
-function rootScriptsInputsChanged(changedFiles: readonly string[]): boolean {
+/** Whether a change selects root-scripts beyond the package graph. */
+export function rootScriptsInputsChanged(
+  changedFiles: readonly string[],
+): boolean {
   return changedFiles.some(
     (path) =>
       path === "ci" ||
@@ -395,6 +398,7 @@ export async function main(
       changedFiles:
         base === undefined ? undefined : await readChangedFilesWithGit(base),
     }),
+    ["bun", "--no-install", "scripts/checks/turbo/check-undeclared-readers.ts"],
     [
       "bun",
       "--no-install",

@@ -1,6 +1,7 @@
 import * as Sentry from "@sentry/bun";
 import {
   bugsinkServerOptions,
+  resolveErrorsDsn,
   sanitizeServerError,
 } from "@shepherdjerred/bugsink-config/server";
 import { TRPCError } from "@trpc/server";
@@ -70,12 +71,30 @@ export function sanitizeConsoleError(
   return sanitized;
 }
 
-/** Initialize only when a service explicitly supplies a DSN through bootstrap. */
-export function consoleErrorReporter(config: {
+type ConsoleErrorReportingConfig = {
   readonly dsn: string | undefined;
   readonly environment: string;
   readonly release: string | undefined;
-}): ((error: unknown) => void) | undefined {
+};
+
+/**
+ * Read error reporting bootstrap from the environment. Every listener and the
+ * startup wrapper must resolve the same DSN, so they all use this.
+ */
+export function consoleErrorReportingFromEnv(
+  env: Readonly<Record<string, string | undefined>> = Bun.env,
+): ConsoleErrorReportingConfig {
+  return {
+    dsn: resolveErrorsDsn(env),
+    environment: env["ENVIRONMENT"] ?? "production",
+    release: env["VERSION"],
+  };
+}
+
+/** Initialize only when a service explicitly supplies a DSN through bootstrap. */
+export function consoleErrorReporter(
+  config: ConsoleErrorReportingConfig,
+): ((error: unknown) => void) | undefined {
   const { dsn, environment, release } = config;
   if (dsn === undefined || dsn === "") return undefined;
   if (initializedDsn !== undefined && initializedDsn !== dsn) {
@@ -114,11 +133,7 @@ export async function runWithConsoleErrorReporting<T>(
   operation: () => Promise<T>,
   env: Readonly<Record<string, string | undefined>> = Bun.env,
 ): Promise<T> {
-  const report = consoleErrorReporter({
-    dsn: env["BUGSINK_DSN"],
-    environment: env["ENVIRONMENT"] ?? "production",
-    release: env["VERSION"],
-  });
+  const report = consoleErrorReporter(consoleErrorReportingFromEnv(env));
   try {
     return await operation();
   } catch (error) {

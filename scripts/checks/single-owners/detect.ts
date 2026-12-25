@@ -110,6 +110,58 @@ export const honoConstructions: Detector = (file) => {
   });
 };
 
+/** The variables `ERRORS_DSN` and `TEMPORAL_ERRORS_DSN` replace. */
+const LEGACY_ERRORS_DSN = /^(?:TEMPORAL_)?BUGSINK_DSN$/u;
+
+/** The Zod methods that take an object of field schemas. */
+const SCHEMA_METHODS = new Set([
+  "extend",
+  "looseObject",
+  "object",
+  "safeExtend",
+  "strictObject",
+]);
+
+/** Whether `node` is the object of field schemas in a Zod call, without `key`. */
+function isSchemaWithoutKey(node: ts.Node, key: string): boolean {
+  return (
+    ts.isObjectLiteralExpression(node) &&
+    ts.isCallExpression(node.parent) &&
+    ts.isPropertyAccessExpression(node.parent.expression) &&
+    SCHEMA_METHODS.has(node.parent.expression.name.text) &&
+    !node.properties.some(
+      ({ name }) =>
+        name !== undefined &&
+        (ts.isIdentifier(name) || ts.isStringLiteralLike(name)) &&
+        name.text === key,
+    )
+  );
+}
+
+/**
+ * Every use of a legacy DSN name as a value: `env["BUGSINK_DSN"]`,
+ * `env.BUGSINK_DSN`, `get("BUGSINK_DSN")` or a destructured binding. An object
+ * key only sets or declares the variable, so it is not a use, except in a
+ * schema without the new name: that drops the new name from the parsed config.
+ */
+export const legacyErrorsDsnReads: Detector = (file) =>
+  linesWhere(file, (node) => {
+    if (
+      !(ts.isIdentifier(node) || ts.isStringLiteralLike(node)) ||
+      !LEGACY_ERRORS_DSN.test(node.text)
+    ) {
+      return false;
+    }
+    const { parent } = node;
+    const isKey =
+      (ts.isPropertyAssignment(parent) || ts.isPropertySignature(parent)) &&
+      parent.name === node;
+    return (
+      !isKey ||
+      isSchemaWithoutKey(parent.parent, node.text.replace("BUGSINK", "ERRORS"))
+    );
+  });
+
 const OBJECT_KEYS = /\bObject\s*\.\s*(?:entries|keys)\s*\(/u;
 
 /** Whether `body` sorts an object's keys, directly or through a variable. */

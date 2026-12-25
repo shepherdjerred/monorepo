@@ -1,4 +1,5 @@
 import {
+  consoleErrorReportingFromEnv,
   createConsoleServer,
   type ConsoleEnv,
   type ConsoleServer,
@@ -174,11 +175,7 @@ function registerSubmissionRestRoutes(
  */
 export function createApiServer(deps: HttpApiDependencies): ConsoleServer {
   return createConsoleServer({
-    errorReporting: {
-      dsn: Bun.env["BUGSINK_DSN"],
-      environment: Bun.env["ENVIRONMENT"] ?? "production",
-      release: Bun.env["VERSION"],
-    },
+    errorReporting: consoleErrorReportingFromEnv(),
     name: "mail-api",
     port: deps.port ?? 7371,
     ...(deps.hostname === undefined ? {} : { hostname: deps.hostname }),

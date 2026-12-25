@@ -50,6 +50,7 @@ export const BootstrapSchema = z.object({
     emptyStringToUndefined,
     FeatureFlagModeSchema.optional(),
   ),
+  ERRORS_DSN: z.preprocess(emptyStringToUndefined, z.url().optional()),
   BUGSINK_DSN: z.preprocess(emptyStringToUndefined, z.url().optional()),
   VERSION: z.preprocess(emptyStringToUndefined, z.string().min(1).optional()),
   OTEL_EXPORTER_OTLP_ENDPOINT: z.preprocess(

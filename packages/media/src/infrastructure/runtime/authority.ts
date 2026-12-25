@@ -36,13 +36,13 @@ export async function lockRuntimeAuthority(
   return authority.active && authority.epoch === epoch;
 }
 
-/** Explicit user demand may authorize new work only while the runtime itself is active. */
+/** A request is permission by itself. Every effect still checks that the runtime is active. */
 export async function commandAutomationEpoch(
   tx: Prisma.TransactionClient,
 ): Promise<number> {
   await tx.$queryRaw`SELECT id FROM "MediaRuntimeState" WHERE id = 'singleton' FOR SHARE`;
-  const authority = await runtimeAuthority(tx);
-  return authority.active ? authority.epoch : -1;
+  const { epoch } = await runtimeAuthority(tx);
+  return epoch;
 }
 
 /** Record authority is independent of mutable intent generations and runtime activation. */

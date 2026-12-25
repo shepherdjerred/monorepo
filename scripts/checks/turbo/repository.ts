@@ -7,54 +7,34 @@
 import path from "node:path";
 import { z } from "zod";
 
-import { VERIFY_TASKS } from "../../verify-tasks.ts";
 import { openScanCache } from "./scan-cache.ts";
 import {
   BARE_SPECIFIER,
   CONFIGURATION,
-  ownerOf,
   type RepositoryModel,
   scanKind,
   scanSource,
   type SourceScan,
   type TaskSummary,
-  type Workspace,
 } from "./source-graph.ts";
+import {
+  CHECKED_TASKS,
+  dryRun,
+  fromDirectory,
+  globalInputs,
+  output,
+  packageTasks,
+  parseRun,
+  REPOSITORY,
+  TURBO,
+  type TurboRun,
+} from "./turbo-cli.ts";
+import { ownerOf, type Workspace } from "./workspaces.ts";
 
-/** The tasks `bun run verify` runs, their codegen, and local `test`. */
-const CHECKED_TASKS = [...VERIFY_TASKS, "generate", "test"] as const;
-
-const REPOSITORY = path.resolve(import.meta.dir, "../../..");
-const TURBO = path.join(REPOSITORY, "node_modules/.bin/turbo");
 /** Files the analysis reads: source it scans and configuration it parses. */
 const SOURCE =
   /\.(?:[cm]?[jt]sx?|astro|vue|svelte|mdx|py|sh|bash|go|rs|java|kts?|swift|cs|rb|php)$/u;
 
-/**
- * Root checks (`//#…`) are never checked and no package task depends on
- * them, but they carry most of a run's hashed files, so only package tasks
- * are validated and kept.
- */
-const DryRun = z.object({
-  globalCacheInputs: z.object({ files: z.record(z.string(), z.string()) }),
-  tasks: z.array(
-    z.looseObject({
-      taskId: z.string(),
-      package: z.string(),
-      dependencies: z.array(z.string()),
-    }),
-  ),
-});
-const PackageTask = z.object({
-  taskId: z.string(),
-  task: z.string(),
-  package: z.string(),
-  directory: z.string(),
-  command: z.string(),
-  dependencies: z.array(z.string()),
-  inputs: z.record(z.string(), z.string()),
-  resolvedTaskDefinition: z.object({ cache: z.boolean() }),
-});
 const Workspaces = z.object({
   packages: z.object({
     items: z.array(z.object({ name: z.string(), path: z.string() })),
@@ -63,21 +43,6 @@ const Workspaces = z.object({
 const Manifest = z.object({
   scripts: z.record(z.string(), z.string()).optional(),
 });
-
-function output(command: readonly string[]): string {
-  const result = Bun.spawnSync([...command], {
-    cwd: REPOSITORY,
-    stdout: "pipe",
-    stderr: "pipe",
-    env: { ...Bun.env, TURBO_TELEMETRY_DISABLED: "1" },
-    windowsHide: true,
-  });
-  if (result.exitCode !== 0)
-    throw new Error(
-      `${command.join(" ")} exited ${String(result.exitCode)}: ${result.stderr.toString()}`,
-    );
-  return result.stdout.toString();
-}
 
 async function readTexts(
   files: readonly string[],
@@ -291,34 +256,8 @@ async function readRunSummary(file: string): Promise<unknown> {
   return { ...header, tasks };
 }
 
-/**
- * A nested dry run of `tasks` (by default every checked task) in the selected
- * packages, with every task they depend on.
- */
-function dryRun(
-  filters: readonly string[],
-  tasks: readonly string[] = CHECKED_TASKS,
-): z.infer<typeof DryRun> {
-  // `--cache=local:` turns off both caches: the inventory needs no lookups.
-  return DryRun.parse(
-    JSON.parse(
-      output([
-        TURBO,
-        "run",
-        ...tasks,
-        ...filters,
-        "--dry=json",
-        "--cache=local:",
-      ]),
-    ),
-  );
-}
-
 /** `run` plus the tasks of `extra` it does not already list. */
-function merged(
-  run: z.infer<typeof DryRun>,
-  extra: z.infer<typeof DryRun>,
-): z.infer<typeof DryRun> {
+function merged(run: TurboRun, extra: TurboRun): TurboRun {
   const seen = new Set(run.tasks.map((task) => task.taskId));
   return {
     globalCacheInputs: run.globalCacheInputs,
@@ -330,7 +269,7 @@ function merged(
 }
 
 /** Dependencies of the inventory's tasks that it does not list. */
-function unlisted(run: z.infer<typeof DryRun>): string[] {
+function unlisted(run: TurboRun): string[] {
   const seen = new Set(run.tasks.map((task) => task.taskId));
   return [
     ...new Set(
@@ -348,7 +287,7 @@ function unlisted(run: z.infer<typeof DryRun>): string[] {
  * exactly those tasks (and what they depend on) puts them back, as the nested
  * dry run already lists them.
  */
-function withTransitTasks(run: z.infer<typeof DryRun>): z.infer<typeof DryRun> {
+function withTransitTasks(run: TurboRun): TurboRun {
   const missing = unlisted(run);
   return missing.length === 0 ? run : merged(run, dryRun([], missing));
 }
@@ -375,9 +314,9 @@ function affectedWorkspaces(
  */
 function runInventory(
   sources: RepositoryModel,
-  run: z.infer<typeof DryRun>,
+  run: TurboRun,
   base: string | undefined,
-): z.infer<typeof DryRun> {
+): TurboRun {
   const present = new Set(run.tasks.map((task) => task.package));
   const missing = affectedWorkspaces(sources, base).filter(
     (name) =>
@@ -408,7 +347,7 @@ export async function withTasks(
         dryRun(["--filter=!//"])
       : runInventory(
           sources,
-          DryRun.parse(await readRunSummary(run.summaryFile)),
+          parseRun(await readRunSummary(run.summaryFile)),
           run.base,
         );
   // A dependency the inventory lacks would hide its hashed files.
@@ -417,10 +356,7 @@ export async function withTasks(
     throw new Error(
       `Turbo's task inventory lacks dependencies it lists: ${absent.join(", ")}`,
     );
-  const packageTasks = dry.tasks
-    .filter((task) => task.package !== "//")
-    .map((task) => PackageTask.parse(task));
-  const tasks: TaskSummary[] = packageTasks.map((task) => ({
+  const tasks: TaskSummary[] = packageTasks(dry).map((task) => ({
     taskId: task.taskId,
     package: task.package,
     task: task.task,
@@ -429,14 +365,8 @@ export async function withTasks(
     cache: task.resolvedTaskDefinition.cache,
     dependencies: task.dependencies,
     inputs: Object.keys(task.inputs).map((file) =>
-      path.posix.normalize(path.posix.join(task.directory, file)),
+      fromDirectory(task.directory, file),
     ),
   }));
-  const global = new Set([
-    "package.json",
-    "turbo.json",
-    "bun.lock",
-    ...Object.keys(dry.globalCacheInputs.files),
-  ]);
-  return { ...sources, tasks, isGlobal: (file) => global.has(file) };
+  return { ...sources, tasks, isGlobal: globalInputs(dry) };
 }

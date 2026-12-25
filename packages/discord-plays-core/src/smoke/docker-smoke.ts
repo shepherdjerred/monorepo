@@ -60,6 +60,8 @@ export async function runDockerSmokeTest(
     // container's filesystem.
     const envArgs = [
       "-e",
+      "ERRORS_DSN=",
+      "-e",
       "BUGSINK_DSN=",
       ...(options.extraEnv ?? []).flatMap((entry) => ["-e", entry]),
     ];

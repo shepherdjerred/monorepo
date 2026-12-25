@@ -189,6 +189,47 @@ export function mount(app: Hono): void {}`,
   });
 });
 
+describe("legacy-errors-dsn", () => {
+  test.each([
+    ["an index read", `const dsn = Bun.env["BUGSINK_DSN"];`],
+    ["a property read", `report(config.BUGSINK_DSN);`],
+    ["a getter call", `const dsn = env.get("BUGSINK_DSN").asString();`],
+    ["a destructured binding", `const { BUGSINK_DSN: dsn } = Bun.env;`],
+    ["a name in a list", `const names = ["ERRORS_DSN", "BUGSINK_DSN"];`],
+    ["Hub's second DSN", `const dsn = env["TEMPORAL_BUGSINK_DSN"];`],
+    ["a schema without the new name", `z.object({ BUGSINK_DSN: z.url() });`],
+    ["an extended schema", `Base.extend({ "BUGSINK_DSN": z.url() });`],
+    [
+      "a schema with only the other project's new name",
+      `z.object({ ERRORS_DSN: z.url(), TEMPORAL_BUGSINK_DSN: z.url() });`,
+    ],
+  ])("finds %s", (_name, text) => {
+    expect(linesOf("legacy-errors-dsn", EXAMPLE, text)).toEqual([1]);
+  });
+
+  test.each([
+    ["blanking the variable", `spawn({ env: { BUGSINK_DSN: "" } });`],
+    [
+      "a schema with both names",
+      `z.object({ ERRORS_DSN: z.url(), BUGSINK_DSN: z.url() });`,
+    ],
+    ["prose", `// BUGSINK_DSN\nlog("BUGSINK_DSN is not set");`],
+    ["the new name", `const dsn = Bun.env["ERRORS_DSN"];`],
+  ])("ignores %s", (_name, text) => {
+    expect(linesOf("legacy-errors-dsn", EXAMPLE, text)).toEqual([]);
+  });
+
+  test("lets the resolver read it and charts name it", () => {
+    const text = `const dsn = env["BUGSINK_DSN"];`;
+    for (const path of [
+      "packages/bugsink-config/src/server.ts",
+      "packages/homelab/src/cdk8s/src/resources/flags/index.ts",
+    ]) {
+      expect(linesOf("legacy-errors-dsn", path, text)).toEqual([]);
+    }
+  });
+});
+
 describe("the files it reads", () => {
   test.each([
     "packages/example/src/a.ts",

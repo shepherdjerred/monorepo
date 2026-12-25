@@ -359,6 +359,7 @@ describe(".quality-baseline.json", () => {
   const counts = Object.fromEntries([
     ...RULES.map((rule) => [rule.key, {}]),
     ["file-length", {}],
+    ["phpstan-baseline", {}],
   ]);
   const text = writeSection(JSON.stringify(counts), LEGACY);
 

@@ -5,6 +5,7 @@ import {
   externalHttpsEgressRule,
   kubernetesApiEgressRule,
   nsPeer,
+  otlpEgress,
   tailnetHttpsEgressRule,
   tcp,
   flagsEgress,
@@ -112,6 +113,7 @@ export function createDeliveryNetworkPolicy(
         kubernetesApiEgressRule(),
         database.egress,
         flagsEgress(),
+        otlpEgress(),
         {
           to: ["storm-forum", "storm-forum-beta"].map((name) => ({
             ...nsPeer(name),

@@ -1,4 +1,5 @@
 import {
+  consoleErrorReportingFromEnv,
   createConsoleServer,
   IdentityRejectedError,
   reportConsoleError,
@@ -288,11 +289,7 @@ export function createFlagsServer(
 
   return createConsoleServer({
     name: "flags",
-    errorReporting: {
-      dsn: Bun.env["BUGSINK_DSN"],
-      environment: Bun.env["ENVIRONMENT"] ?? "production",
-      release: Bun.env["VERSION"],
-    },
+    errorReporting: consoleErrorReportingFromEnv(),
     port: dependencies.port ?? 7360,
     ...(dependencies.hostname === undefined
       ? {}

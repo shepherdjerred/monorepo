@@ -3,6 +3,11 @@ import type { ScheduleDefinition } from "./schedule-types.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 import type { Duration } from "@temporalio/common";
 
+/** Schedules that still carry this note were never switched on. */
+const RETIRED_PAUSE_NOTES = [
+  "Awaiting media database and compatible workers",
+] as const;
+
 const cadences: { kind: string; every: Duration }[] = [
   { kind: "downloads", every: "1 minute" },
   { kind: "watch", every: "5 minutes" },
@@ -49,7 +54,7 @@ export const MEDIA_SCHEDULES: ScheduleDefinition[] = [
     overlap: ScheduleOverlapPolicy.SKIP,
     catchupWindow: "5 minutes",
     workflowExecutionTimeout: "1 hour",
-    initialPauseNote: "Awaiting media database and compatible workers",
+    retiredPauseNotes: RETIRED_PAUSE_NOTES,
     memo: `Bounded media ${entry.kind} reconciliation`,
   })),
 ];

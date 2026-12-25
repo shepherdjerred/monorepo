@@ -35,6 +35,7 @@ import {
   golangci,
   hadolint,
   kubeLinter,
+  phpstan,
   swiftlint,
   swiftlintBaseline,
 } from "./yaml-tools.ts";
@@ -46,6 +47,7 @@ export const COLLECTORS: readonly Collector[] = [
   golangci,
   swiftlintBaseline,
   swiftlint,
+  phpstan,
   editorconfig,
   msbuild,
   pmd,

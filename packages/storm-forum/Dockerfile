@@ -56,8 +56,10 @@ COPY packages/config/src /app/packages/config/src
 COPY packages/feature-flags/src /app/packages/feature-flags/src
 COPY packages/bugsink-config/src /app/packages/bugsink-config/src
 COPY packages/ops-model/src /app/packages/ops-model/src
-# The PHP formatter is a development tool; its files stay out of the image.
+# The PHP formatter and PHPStan are development tools; their files, and the
+# XenForo declarations PHPStan reads, stay out of the image.
 COPY --exclude=composer.json --exclude=composer.lock --exclude=.php-cs-fixer.dist.php \
+  --exclude=phpstan.neon --exclude=phpstan-baseline.neon --exclude=stubs \
   packages/storm-forum /opt/storm-forum
 RUN ln -s /app/packages/storm-forum/node_modules /opt/storm-forum/node_modules \
     && ln -s /app/packages/storm-theme /opt/storm-theme

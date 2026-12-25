@@ -3,7 +3,9 @@ import { TRPCError } from "@trpc/server";
 import { HTTPException } from "hono/http-exception";
 import { describe, expect, test } from "vitest";
 import { z } from "zod";
+import { BootstrapSchema } from "./config.ts";
 import {
+  initializeObservability,
   initTrackerErrorReporting,
   reportError,
   sanitizeTrackerError,
@@ -95,6 +97,19 @@ describe("sanitizeTrackerError", () => {
           code: "P2003",
         }),
       );
+      // Bootstrap must pass on both names: startup already resolved the first.
+      const config = BootstrapSchema.parse({
+        DATABASE_URL: "postgresql://tracker.invalid/tracker",
+        S3_ENDPOINT: "http://s3.invalid",
+        AWS_ACCESS_KEY_ID: "fake",
+        AWS_SECRET_ACCESS_KEY: "fake",
+        ERRORS_DSN: `http://public@127.0.0.1:${String(ingest.port)}/1`,
+        BUGSINK_DSN: "http://old@errors.invalid/2",
+      });
+      initializeObservability(config, false);
+      expect(() => {
+        initializeObservability({ ...config, ERRORS_DSN: undefined }, false);
+      }).toThrow("different DSN");
       await shutdownObservability();
       expect(envelopes).toHaveLength(1);
       const payload = z

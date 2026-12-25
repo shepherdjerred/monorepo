@@ -30,7 +30,10 @@ remote, and user fields.
 
 Applications pass `ERRORS_DSN` (with `resolveErrorsDsn` falling back to legacy
 `BUGSINK_DSN`), `release`, and `environment` explicitly from their own bootstrap
-configuration. `errorsServerOptions` from `@shepherdjerred/bugsink-config/server`
+configuration. The new name wins when the two differ, and a blank value counts as
+unset. Hub resolves its second, Temporal-project DSN with
+`resolveTemporalErrorsDsn` (`TEMPORAL_ERRORS_DSN`, then `TEMPORAL_BUGSINK_DSN`);
+the two pairs never substitute for each other. `errorsServerOptions` from `@shepherdjerred/bugsink-config/server`
 rejects any ambient `SENTRY_*` environment variables and keeps SDK tracing off:
 
 ```ts

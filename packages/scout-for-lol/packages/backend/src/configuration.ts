@@ -12,6 +12,7 @@ import { inferenceConfiguredFromEnv } from "#src/configuration/inference.ts";
 import "dotenv/config";
 import env from "env-var";
 import { z } from "zod";
+import { resolveErrorsDsn } from "@shepherdjerred/bugsink-config/server";
 
 const logger = createLogger("config");
 
@@ -43,10 +44,9 @@ function getOptionalEnvVar(
   } else if (defaultValue !== undefined && defaultValue.length > 0) {
     logger.info(`⚠️  ${name}: using default value (${defaultValue})`);
     return defaultValue;
-  } else {
-    logger.info(`⚠️  ${name}: not configured`);
-    return undefined;
   }
+  logger.info(`⚠️  ${name}: not configured`);
+  return undefined;
 }
 
 /** The deployment stage this process runs in. */
@@ -226,7 +226,7 @@ function computeConfiguration() {
     // packages/scout-for-lol/scripts/contract-hash.ts). Served by
     // /api/version; the SPA compares it against its own baked hash.
     contractHash: getRequiredEnvVar("CONTRACT_HASH"),
-    bugsinkDsn: getOptionalEnvVar("BUGSINK_DSN"),
+    bugsinkDsn: resolveErrorsDsn(),
     environment,
     productAnalytics:
       Bun.env.NODE_ENV === "test"

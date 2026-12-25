@@ -438,6 +438,30 @@
       "path": "packages/the-storm/tests/e2e/harness/external/files-service.ts",
       "count": 1,
       "reason": "A test-only sidecar that never ships in a server image."
+    },
+    {
+      "rule": "legacy-errors-dsn",
+      "path": "packages/discord-plays-core/src/observability/errors-dsn.ts",
+      "count": 1,
+      "reason": "Only tests whether the variable is declared, so that a blank value turns reporting off instead of selecting the DSN built into the game. resolveErrorsDsn supplies the value."
+    },
+    {
+      "rule": "legacy-errors-dsn",
+      "path": "packages/golink/src/infrastructure/telemetry.ts",
+      "count": 1,
+      "reason": "Passes both validated names to initServerErrorReporting, which resolves them. telemetry.test.ts fails if either is dropped."
+    },
+    {
+      "rule": "legacy-errors-dsn",
+      "path": "packages/orange/src/observability.ts",
+      "count": 1,
+      "reason": "Passes both validated names to initServerErrorReporting, which resolves them. observability.test.ts fails if either is dropped."
+    },
+    {
+      "rule": "legacy-errors-dsn",
+      "path": "packages/tracker/src/infrastructure/observability.ts",
+      "count": 1,
+      "reason": "Passes both validated names to its error reporter, which resolves them. observability.test.ts fails if either is dropped."
     }
   ]
 }

@@ -3,7 +3,10 @@
 // Node HTTP-module hooks that silently fail under Bun, so events are queued
 // but never POSTed to Bugsink.
 import * as Sentry from "@sentry/bun";
-import { bugsinkServerOptions } from "@shepherdjerred/bugsink-config/server";
+import {
+  bugsinkServerOptions,
+  resolveErrorsDsn,
+} from "@shepherdjerred/bugsink-config/server";
 import { logger } from "@shepherdjerred/streambot/util/logger.ts";
 
 const log = logger.child("observability:bugsink");
@@ -48,8 +51,8 @@ export function browserBugsink(
 }
 
 /**
- * Initialize Bugsink error reporting. No-op when BUGSINK_DSN is unset (local
- * dev). VERSION is baked into the image (buildImageHelper) and ENVIRONMENT is
+ * Initialize Bugsink error reporting. No-op when neither ERRORS_DSN nor legacy
+ * BUGSINK_DSN is set (local dev). VERSION is baked into the image (buildImageHelper) and ENVIRONMENT is
  * provided by the homelab deployment; both surface as the Bugsink
  * release/environment so issues are attributable to a deploy.
  *
@@ -58,9 +61,9 @@ export function browserBugsink(
  * place the DSN is read; the value itself is never logged.
  */
 export function initializeBugsink(): BugsinkReporting | null {
-  const dsn = Bun.env["BUGSINK_DSN"];
-  if (dsn === undefined || dsn === "") {
-    log.info("Bugsink disabled: BUGSINK_DSN not set");
+  const dsn = resolveErrorsDsn();
+  if (dsn === undefined) {
+    log.info("Error reporting disabled: ERRORS_DSN not set");
     return null;
   }
   const environment = Bun.env["ENVIRONMENT"] ?? "production";

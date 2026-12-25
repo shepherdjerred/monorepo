@@ -110,6 +110,8 @@ export type AppOptions = {
   enrichment?: Enrichment;
   /** The process's shutdown drain; a draining API reports itself unready. */
   drain?: Drain;
+  /** Ends the open change streams, which would otherwise hold the listener open. */
+  streamsEnd?: AbortSignal;
   /** Counts requests in flight and logs slow ones, for the memory watch. */
   load?: RequestLoad;
   qualifyBuild: (
@@ -202,6 +204,7 @@ export function createServerHandlers(
     ...(options.changeFeed === undefined
       ? {}
       : { changeFeed: options.changeFeed }),
+    streamsEnd: options.streamsEnd ?? new AbortController().signal,
   };
 }
 export type ServerHandlers = ReturnType<typeof createServerHandlers>;
@@ -211,7 +214,7 @@ type App = Hono<{ Variables: { principal: Principal; requestId: string } }>;
 /** Registers the full `/api/v1/*` REST surface beside `/trpc` (serve-both). */
 export function registerRestRoutes(app: App, handlers: ServerHandlers) {
   const { delivery, actions, execution } = handlers;
-  registerEventsRoute(app, handlers.changeFeed);
+  registerEventsRoute(app, handlers.changeFeed, handlers.streamsEnd);
   registerHubRoutes(app, delivery.database, handlers.readers);
   if (handlers.enrichment !== undefined)
     registerIntegrationRoutes(app, handlers.enrichment);
