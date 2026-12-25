@@ -91,6 +91,11 @@ const SEEDED: readonly (readonly [key: string, path: string, line: string])[] =
       "// @phpstan" + "-ignore-next-line",
     ],
     [
+      "php-suppressions",
+      "packages/a/x.php",
+      "// @php-cs-fixer" + "-ignore all",
+    ],
+    [
       "shellcheck-disable",
       "packages/a/x.sh",
       "# shellcheck" + " disable=SC2034",

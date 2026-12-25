@@ -279,7 +279,7 @@ describe("report mode", () => {
   test("a pair is untooled only when no tool in TOOLS covers it", () => {
     expect(isTooled("sql", "lint")).toBe(false);
     expect(isTooled("yaml", "lint")).toBe(false);
-    expect(isTooled("php", "lint")).toBe(false);
+    expect(isTooled("php", "lint")).toBe(true);
     expect(isTooled("php", "format")).toBe(true);
     expect(isTooled("typescript", "lint")).toBe(true);
     expect(isTooled("toml", "format")).toBe(true);
@@ -677,6 +677,7 @@ describe("owners", () => {
         },
       ],
     ]),
+    phpstanPaths: new Map([["packages/forum", ["addon"]]]),
   };
 
   test.each([
@@ -685,6 +686,19 @@ describe("owners", () => {
   ])("%s formats PHP for CI: %j", (command, tools) => {
     expect(
       toolsReaching("packages/forum/a.php", "php", "format", {
+        ...context,
+        workspace: () => ({ dir: "packages/forum", commands: [command] }),
+      }),
+    ).toEqual(tools);
+  });
+
+  test.each([
+    ["bun scripts/php-analyse.ts", "addon/a.php", ["PHPStan"]],
+    ["bun scripts/php-analyse.ts", "stubs/a.php", []],
+    ["bun scripts/php-analyse.ts --update-baseline", "addon/a.php", []],
+  ])("%s lints %s for CI: %j", (command, path, tools) => {
+    expect(
+      toolsReaching(`packages/forum/${path}`, "php", "lint", {
         ...context,
         workspace: () => ({ dir: "packages/forum", commands: [command] }),
       }),

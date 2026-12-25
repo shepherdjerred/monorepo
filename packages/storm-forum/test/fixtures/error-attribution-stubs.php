@@ -27,7 +27,7 @@ namespace Storm\Forum\Pub\Controller {
         class XFCP_Thread extends \XF\Pub\Controller\AbstractController
         {
             public object $appStub;
-            public object $request;
+            public $request;
             public function __construct()
             {
                 $this->appStub = new class {

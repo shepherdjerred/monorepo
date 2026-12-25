@@ -1,0 +1,72 @@
+# Checks the forum's PHP in `lint` (scripts/php-analyse.ts). XenForo is
+# proprietary, so its classes are declared by hand in stubs/xenforo.
+#
+# No ignoreErrors and no excludePaths here: today's findings are in
+# phpstan-baseline.neon, which the root quality ratchet stops from growing.
+includes:
+  # Composer plugins are off, so every extension is named.
+  - node_modules/.composer/phpstan/phpstan-strict-rules/rules.neon
+  - node_modules/.composer/phpstan/phpstan-deprecation-rules/rules.neon
+  - node_modules/.composer/ergebnis/phpstan-rules/rules.neon
+  - node_modules/.composer/spaze/phpstan-disallowed-calls/extension.neon
+  - node_modules/.composer/spaze/phpstan-disallowed-calls/disallowed-dangerous-calls.neon
+  - phar://phpstan.phar/conf/bleedingEdge.neon
+  - phpstan-baseline.neon
+parameters:
+  # A number, not "max", so an upgrade cannot move the bar silently.
+  level: 10
+  # The deployed runtime (Dockerfile). The PHP that runs PHPStan is older.
+  phpVersion: 80600
+  paths:
+    - .php-cs-fixer.dist.php
+    - addon
+    - runtime
+    - scripts
+    - test
+    - themes
+  # Files, not a directory: PHPStan looks here before the analysed directories,
+  # where two test fixtures declare small XenForo classes of their own.
+  scanFiles:
+    # What .php-cs-fixer.dist.php uses.
+    - phar://node_modules/.composer/php-cs-fixer/shim/php-cs-fixer.phar/src/Config.php
+    - phar://node_modules/.composer/php-cs-fixer/shim/php-cs-fixer.phar/src/ConfigInterface.php
+    - phar://node_modules/.composer/php-cs-fixer/shim/php-cs-fixer.phar/src/Finder.php
+    - phar://node_modules/.composer/php-cs-fixer/shim/php-cs-fixer.phar/vendor/symfony/finder/Finder.php
+    - stubs/xenforo/app.php
+    - stubs/xenforo/behaviour.php
+    - stubs/xenforo/controllers.php
+    - stubs/xenforo/entities.php
+    - stubs/xenforo/extensions.php
+    - stubs/xenforo/framework.php
+    - stubs/xenforo/libraries.php
+    - stubs/xenforo/mvc.php
+    - stubs/xenforo/xf.php
+  tmpDir: node_modules/.cache/phpstan
+  # A stub's PHPDoc is a guess, so a check against it is not dead code.
+  treatPhpDocTypesAsCertain: false
+  reportUnmatchedIgnoredErrors: true
+  reportIgnoresWithoutComments: true
+  checkUninitializedProperties: true
+  checkBenevolentUnionTypes: true
+  reportPossiblyNonexistentGeneralArrayOffset: true
+  reportPossiblyNonexistentConstantArrayOffset: true
+  ergebnis:
+    # The default enables all its rules, among them "no class may extend".
+    allRules: false
+    declareStrictTypes:
+      enabled: true
+    noCompact:
+      enabled: true
+    noErrorSuppression:
+      enabled: true
+    noEval:
+      enabled: true
+    noPhpstanIgnore:
+      enabled: true
+  disallowedSuperglobals:
+    - superglobal:
+        - $_GET
+        - $_POST
+        - $_REQUEST
+        - $_COOKIE
+      message: read it through XF\Http\Request

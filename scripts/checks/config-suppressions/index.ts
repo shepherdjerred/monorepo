@@ -4,7 +4,7 @@
  * Config-level suppressions — every relaxation of the shared oxlint preset in
  * a tracked `oxlint.config.ts`, the preset's own, and every relaxation in the
  * other tools' configs (`tools.ts`: hadolint, ruff, pyright, markdownlint,
- * golangci-lint, SwiftLint, .NET, PMD, Cargo, oxfmt, jscpd, knip, gitleaks,
+ * golangci-lint, SwiftLint, PHPStan, .NET, PMD, Cargo, oxfmt, jscpd, knip, gitleaks,
  * Trivy, ShellCheck, lint-script flags, compliance and language-coverage
  * exemptions), recorded as `entry -> reason` under `config-suppressions` in
  * `.quality-baseline.json`.

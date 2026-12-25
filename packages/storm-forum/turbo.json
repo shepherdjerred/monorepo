@@ -4,7 +4,7 @@
   "tasks": {
     "lint": {
       // CI's download-only GitHub identity, for Composer's package download
-      // (scripts/php-format.ts). It selects no output, so it stays unhashed.
+      // (scripts/php-toolchain.ts). It selects no output, so it stays unhashed.
       "passThroughEnv": ["GITHUB_DOWNLOAD_TOKEN"]
     }
   }

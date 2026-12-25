@@ -31,6 +31,7 @@ import {
   type SpotlessKotlin,
   spotlessKotlinCovers,
 } from "./gradle.ts";
+import { targetCovers } from "./patterns.ts";
 
 export type Aspect = "format" | "lint";
 
@@ -48,6 +49,8 @@ export type ReachContext = {
     | undefined;
   /** Gradle build roots that apply a ktfmt convention, with its globs. */
   readonly spotlessKotlin: ReadonlyMap<string, SpotlessKotlin>;
+  /** The `paths` of each workspace's `phpstan.neon`, by workspace. */
+  readonly phpstanPaths: ReadonlyMap<string, readonly string[]>;
 };
 
 export type Tool = {
@@ -246,6 +249,21 @@ export const TOOLS: readonly Tool[] = [
     ["php"],
     /\bphp-format\.ts --check\b/u,
   ),
+  {
+    name: "PHPStan",
+    aspect: "lint",
+    types: ["php"],
+    reaches: (path, context) => {
+      const workspace = context.workspace(path);
+      return (
+        workspace !== undefined &&
+        workspace.commands.some((line) => /\bphp-analyse\.ts$/u.test(line)) &&
+        (context.phpstanPaths.get(workspace.dir) ?? []).some((target) =>
+          targetCovers(workspace.dir, target, path),
+        )
+      );
+    },
+  },
   workspaceTool(
     "Roslyn analyzers (dotnet build)",
     "lint",
