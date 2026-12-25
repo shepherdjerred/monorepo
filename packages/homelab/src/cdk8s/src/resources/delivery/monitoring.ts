@@ -81,6 +81,31 @@ const DELIVERY_PROMOTION_SOURCE_HELD = {
   },
 };
 
+/**
+ * One alert per held target: a new holder opens a new alert even while an
+ * older one is still firing.
+ */
+function recoveryRequiredRule(selfHosted: string, holdFor: string) {
+  return {
+    alert: "DeliveryRecoveryRequired",
+    expr: expr(
+      `max by (environment, service_id, self_hosted) (delivery_recovery_required_deployments{${DELIVERY_TARGET},${selfHosted}}) > 0`,
+    ),
+    for: holdFor,
+    keepFiringFor: "10m",
+    labels: { severity: "warning" },
+    annotations: {
+      summary: escapePrometheusTemplate(
+        "{{ $labels.environment }} requires Delivery recovery",
+      ),
+      message: escapePrometheusTemplate(
+        'A deployment of {{ $labels.environment }} (service {{ $labels.service_id }}) ended recovery-required and keeps its locks. {{ if eq $labels.self_hosted "true" }}It holds the global dispatch barrier (D8). Other deployment claims answer BUSY until it settles.{{ else }}It holds the affected target. If it holds the shared platform lock, claims that need that lock also wait. The independent control-plane upgrade waits for recovery to settle.{{ end }} Find its ID with `toolkit deploy status --json` (recoveryRequired). For an argo deployment, open an intent with `toolkit deploy recover <DEPLOYMENT_ID> --expected-generation <N> --reason <why> --machine`, then settle it with the same `--request-id` and `--operation-id <ARGO_OPERATION_UUID>`. For a worker deployment use `toolkit deploy workers recover <DEPLOYMENT_ID> --machine --expected-generation <N> --reason <why>`; for a static site or Forum, `toolkit deploy sites recover` or `toolkit deploy forum recover` with the same arguments. Never delete the lock row.',
+      ),
+      runbook_url: STALLED_DISPATCH_RUNBOOK,
+    },
+  };
+}
+
 /** The Delivery control plane's alerts; the monitor alerts load with transition rendering. */
 export function deliveryAlertRules(transition: boolean) {
   return [
@@ -108,27 +133,12 @@ export function deliveryAlertRules(transition: boolean) {
           "A nonterminal deployment has awaited durable Workflow submission acknowledgement for more than ten minutes. Inspect the dispatch Schedule, executor and outbox before retrying.",
       },
     },
-    {
-      // One alert per held target: recovery-required never clears itself, so
-      // a short hold is already evidence, and a new holder opens a new alert
-      // even while an older one is still firing.
-      alert: "DeliveryRecoveryRequired",
-      expr: expr(
-        `max by (environment, service_id, self_hosted) (delivery_recovery_required_deployments{${DELIVERY_TARGET}}) > 0`,
-      ),
-      for: "5m",
-      keepFiringFor: "10m",
-      labels: { severity: "warning" },
-      annotations: {
-        summary: escapePrometheusTemplate(
-          "{{ $labels.environment }} requires Delivery recovery",
-        ),
-        message: escapePrometheusTemplate(
-          'A deployment of {{ $labels.environment }} (service {{ $labels.service_id }}) ended recovery-required and keeps its locks. {{ if eq $labels.self_hosted "true" }}It holds the global dispatch barrier (D8). Other deployment claims answer BUSY until it settles.{{ else }}It holds the affected target. If it holds the shared platform lock, claims that need that lock also wait. The independent control-plane upgrade waits for recovery to settle.{{ end }} Find its ID with `toolkit deploy status --json` (recoveryRequired). For an argo deployment, open an intent with `toolkit deploy recover <DEPLOYMENT_ID> --expected-generation <N> --reason <why> --machine`, then settle it with the same `--request-id` and `--operation-id <ARGO_OPERATION_UUID>`. For a worker deployment use `toolkit deploy workers recover <DEPLOYMENT_ID> --machine --expected-generation <N> --reason <why>`; for a static site or Forum, `toolkit deploy sites recover` or `toolkit deploy forum recover` with the same arguments. Never delete the lock row.',
-        ),
-        runbook_url: STALLED_DISPATCH_RUNBOOK,
-      },
-    },
+    // One alert per held target: a new holder opens a new alert even while an
+    // older one is still firing. A self-hosted holder stops every other claim,
+    // so it alerts at once; any other waits out the five automatic recovery
+    // attempts, five minutes apart.
+    recoveryRequiredRule('self_hosted="true"', "5m"),
+    recoveryRequiredRule('self_hosted!="true"', "30m"),
     {
       // A recovery intent settles within minutes of its reader running; one
       // still pending an hour later has no reader coming. It blocks

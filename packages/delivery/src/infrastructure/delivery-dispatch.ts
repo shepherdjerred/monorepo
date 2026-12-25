@@ -9,6 +9,8 @@ import { wire, lock, required, audit } from "./delivery-records.ts";
 import type { DeliveryContext } from "./delivery-context.ts";
 import { terminal, id } from "./delivery-data.ts";
 import { releaseTerminalOwnership } from "./terminal-ownership.ts";
+import { recipeDefinition } from "./platform/plan-decision.ts";
+import { mayHaveLiveMutation } from "#shared/model/stage-keys.ts";
 
 export async function pending(this: DeliveryContext) {
   const rows = await this.database.outbox.findMany({
@@ -101,7 +103,10 @@ export async function orphan(
     // and dispatch barrier held, as failDeliveryHandoff does (D5, D8).
     const recoveryRequired =
       owner === successor ||
-      row.stages.some((entry) => entry.status === "running");
+      mayHaveLiveMutation(
+        await recipeDefinition(tx, row.pipelineRevisionId),
+        row.stages,
+      );
     const updated = await tx.deployment.update({
       where: { id: deploymentId },
       data: {

@@ -76,6 +76,12 @@ export function isAwaitingHumanGate(
 ): boolean {
   return stageKeys.isAwaitingHumanGate(detail);
 }
+export function mayHaveLiveMutation(
+  definition: StoredRecipeDefinition,
+  stages: Parameters<typeof stageKeys.mayHaveLiveMutation>[1],
+): boolean {
+  return stageKeys.mayHaveLiveMutation(definition, stages);
+}
 export function stepStageKey(prefix: "step" | "test", name: string): string {
   return stageKeys.stepStageKey(prefix, name);
 }

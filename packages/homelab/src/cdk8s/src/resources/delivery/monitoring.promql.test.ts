@@ -182,6 +182,50 @@ function promotionSourceHeldPromtoolCases() {
   ];
 }
 
+function recoveryRequiredPromtoolCases() {
+  return [
+    {
+      name: "a self-hosted holder alerts in five minutes, any other once automatic recovery had its chance",
+      interval: "1m",
+      input_series: [
+        holder("delivery/prod", "delivery", true, "1x60"),
+        holder("woodpecker/prod", "woodpecker", false, "_x10 1x50"),
+        // Settled by an automatic attempt before the hold passes.
+        holder("scout/beta", "scout", false, "1x25 _x35"),
+        {
+          series: `delivery_recovery_required_deployments{namespace="other",service="delivery",environment="x/prod",service_id="x",self_hosted="true"}`,
+          values: "1x60",
+        },
+      ],
+      alert_rule_test: [
+        {
+          alertname: "DeliveryRecoveryRequired",
+          eval_time: "4m",
+          exp_alerts: [],
+        },
+        {
+          alertname: "DeliveryRecoveryRequired",
+          eval_time: "8m",
+          exp_alerts: [held("delivery/prod", "delivery", true)],
+        },
+        {
+          alertname: "DeliveryRecoveryRequired",
+          eval_time: "39m",
+          exp_alerts: [held("delivery/prod", "delivery", true)],
+        },
+        {
+          alertname: "DeliveryRecoveryRequired",
+          eval_time: "45m",
+          exp_alerts: [
+            held("delivery/prod", "delivery", true),
+            held("woodpecker/prod", "woodpecker", false),
+          ],
+        },
+      ],
+    },
+  ];
+}
+
 function recoveryIntentsPromtoolCases() {
   return [
     {
@@ -286,39 +330,7 @@ test("stalled-dispatch alerts fire on held targets, queue age and stranded platf
         rule_files: [rules],
         evaluation_interval: "1m",
         tests: [
-          {
-            name: "each recovery-required target alerts once its short hold passes",
-            interval: "1m",
-            input_series: [
-              holder("delivery/prod", "delivery", true, "1x30"),
-              holder("woodpecker/prod", "woodpecker", false, "_x10 1x20"),
-              holder("scout/beta", "scout", false, "1x2 _x28"),
-              {
-                series: `delivery_recovery_required_deployments{namespace="other",service="delivery",environment="x/prod",service_id="x",self_hosted="true"}`,
-                values: "1x30",
-              },
-            ],
-            alert_rule_test: [
-              {
-                alertname: "DeliveryRecoveryRequired",
-                eval_time: "4m",
-                exp_alerts: [],
-              },
-              {
-                alertname: "DeliveryRecoveryRequired",
-                eval_time: "8m",
-                exp_alerts: [held("delivery/prod", "delivery", true)],
-              },
-              {
-                alertname: "DeliveryRecoveryRequired",
-                eval_time: "20m",
-                exp_alerts: [
-                  held("delivery/prod", "delivery", true),
-                  held("woodpecker/prod", "woodpecker", false),
-                ],
-              },
-            ],
-          },
+          ...recoveryRequiredPromtoolCases(),
           {
             name: "a queue alerts after the stall threshold holds, and a claim clears it",
             interval: "1m",
@@ -483,6 +495,11 @@ test("the recovery alert describes the lock scope for each holder and names the 
   );
   expect(rule?.annotations.message).toContain("--operation-id");
   expect(rule?.annotations.message).toContain("toolkit deploy workers recover");
+  expect(
+    deliveryAlertRules(true)
+      .filter((candidate) => candidate.alert === "DeliveryRecoveryRequired")
+      .map((candidate) => candidate.for),
+  ).toEqual(["5m", "30m"]);
   const message = unescapeHelm(rule?.annotations.message ?? "");
   expect(message).toContain(
     '{{ if eq $labels.self_hosted "true" }}It holds the global dispatch barrier (D8).',

@@ -70,8 +70,8 @@ main, the running worker still builds Jobs from old source (AI-598). Pause
 
 ## 3. Settle it with its own reader
 
-Never release a lock because a stage looks read-only: each reader proves its
-target independently (model D5, I2).
+A stopped tofu plan, approve step or `players-offline`/`stream-idle` gate holds
+nothing (D5). Never release a lock by hand: each reader proves its target (I2).
 
 | Deployment                                | Command (admin `--machine` credential)                                                                                                                                                                                                                                     |
 | ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
