@@ -1,6 +1,7 @@
 use crate::attribution::apply_proxy_caller_identity;
 pub use crate::attribution::{ProxyCallerIdentity, extract_caller_identity_from_proxy_auth};
 use crate::catalog::ModelCatalog;
+use crate::lifecycle::Lifecycle;
 use crate::parsers::{
     HttpExchange, ParsedExchange, WsExchange, parse_http_exchange, parse_ws_exchange,
 };
@@ -9,6 +10,7 @@ use crate::types::{GatewayError, GatewayStore, TelemetrySink};
 use bytes::Bytes;
 use chrono::{DateTime, Utc};
 use futures_util::{SinkExt, StreamExt};
+use headers::copy_filtered_request_headers;
 use http::{HeaderMap, Method, Request, Response, StatusCode, Version, header};
 use http_body_util::{BodyExt, Empty, Full, combinators::BoxBody};
 use hyper::body::{Body, Frame, Incoming, SizeHint};
@@ -33,6 +35,7 @@ use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::tungstenite::protocol::Role;
 use ws_turn::{ServerSignal, WsTurn};
 
+mod headers;
 mod ws_turn;
 
 const DEFAULT_MAX_CAPTURE_BYTES: usize = 4 * 1024 * 1024;
@@ -47,6 +50,7 @@ pub struct ConnectProxyState {
     pub upstream_client_config: Arc<rustls::ClientConfig>,
     pub catalog: Option<Arc<ModelCatalog>>,
     pub max_capture_bytes: usize,
+    pub lifecycle: Lifecycle,
 }
 
 impl ConnectProxyState {
@@ -65,6 +69,7 @@ impl ConnectProxyState {
             upstream_client_config,
             catalog: None,
             max_capture_bytes: DEFAULT_MAX_CAPTURE_BYTES,
+            lifecycle: Lifecycle::default(),
         })
     }
 
@@ -89,6 +94,13 @@ impl ConnectProxyState {
     #[must_use]
     pub fn with_catalog(mut self, catalog: Arc<ModelCatalog>) -> Self {
         self.catalog = Some(catalog);
+        self
+    }
+
+    /// Have the process wait for this proxy's work too before it exits.
+    #[must_use]
+    pub fn with_lifecycle(mut self, lifecycle: Lifecycle) -> Self {
+        self.lifecycle = lifecycle;
         self
     }
 }
@@ -241,6 +253,7 @@ async fn handle_client_connection(
         .alpn_protocol()
         .map(|proto| proto.to_vec());
 
+    let lifecycle = state.lifecycle.clone();
     let ctx = Arc::new(InterceptContext {
         state,
         bare_host: req.bare_host,
@@ -254,8 +267,10 @@ async fn handle_client_connection(
         async move { Ok::<_, Infallible>(proxy_intercepted_request(http_req, ctx_clone).await) }
     });
 
-    AutoServerBuilder::new(TokioExecutor::new())
-        .serve_connection_with_upgrades(TokioIo::new(client_tls), service)
+    // Not before here: handshakes and blind tunnels have nothing to record.
+    let server = AutoServerBuilder::new(TokioExecutor::new());
+    lifecycle
+        .serve(server.serve_connection_with_upgrades(TokioIo::new(client_tls), service))
         .await
         .map_err(|err| GatewayError::Upstream(format!("client HTTP connection error: {err}")))?;
 
@@ -583,7 +598,7 @@ async fn handle_websocket_upgrade(
     let upstream_upgrade = hyper::upgrade::on(&mut up_resp);
     let ctx_ws = Arc::clone(&ctx);
 
-    tokio::spawn(async move {
+    ctx.state.lifecycle.spawn(async move {
         let Ok(client_up) = client_upgrade.await else {
             return;
         };
@@ -625,6 +640,12 @@ async fn relay_websocket_frames<C, U>(
 
     loop {
         tokio::select! {
+            // The client connects again, to a process that stays.
+            () = ctx.state.lifecycle.closing(), if !turn.in_progress() => {
+                let _ = client_ws.close(None).await;
+                let _ = upstream_ws.close(None).await;
+                break;
+            }
             msg_opt = client_ws.next() => {
                 let Some(Ok(msg)) = msg_opt else { break };
                 if let Message::Text(ref txt) = msg {
@@ -821,7 +842,8 @@ async fn handle_http_request(req: Request<Incoming>, ctx: Arc<InterceptContext>)
             .map(|g| g.clone())
             .unwrap_or_default();
 
-        tokio::spawn(async move {
+        let lifecycle = ctx_done.state.lifecycle.clone();
+        lifecycle.spawn(async move {
             let parsed = {
                 let ex = HttpExchange {
                     host: &ctx_done.bare_host,
@@ -854,69 +876,6 @@ async fn handle_http_request(req: Request<Incoming>, ctx: Arc<InterceptContext>)
     let client_h2 = ctx.client_alpn.as_deref() == Some(b"h2");
     copy_filtered_response_headers(&resp_headers, client_resp.headers_mut(), client_h2);
     client_resp
-}
-
-fn copy_filtered_request_headers(
-    src: &HeaderMap,
-    dst: &mut HeaderMap,
-    is_h2: bool,
-    bare_host: &str,
-    port: u16,
-) {
-    let mut has_host = false;
-    let mut client_accepts_gzip = false;
-    for (name, val) in src {
-        let lower = name.as_str().to_ascii_lowercase();
-        if lower == "proxy-connection" || lower == "proxy-authorization" {
-            continue;
-        }
-        if lower == "accept-encoding" {
-            if val
-                .to_str()
-                .ok()
-                .is_some_and(|v| v.to_ascii_lowercase().contains("gzip"))
-            {
-                client_accepts_gzip = true;
-            }
-            continue;
-        }
-        if is_h2 {
-            if lower == "te" {
-                let is_trailers = val
-                    .to_str()
-                    .ok()
-                    .is_some_and(|v| v.trim().eq_ignore_ascii_case("trailers"));
-                if !is_trailers {
-                    continue;
-                }
-            } else if matches!(
-                lower.as_str(),
-                "connection" | "keep-alive" | "transfer-encoding" | "trailer" | "upgrade" | "host"
-            ) {
-                continue;
-            }
-        }
-        if lower == "host" {
-            has_host = true;
-        }
-        dst.append(name.clone(), val.clone());
-    }
-    if client_accepts_gzip {
-        dst.insert(
-            header::ACCEPT_ENCODING,
-            http::HeaderValue::from_static("gzip"),
-        );
-    }
-    if !is_h2
-        && !has_host
-        && let Ok(host_val) = if port == 443 {
-            http::HeaderValue::from_str(bare_host)
-        } else {
-            http::HeaderValue::from_str(&format!("{bare_host}:{port}"))
-        }
-    {
-        dst.insert(header::HOST, host_val);
-    }
 }
 
 fn copy_filtered_response_headers(src: &HeaderMap, dst: &mut HeaderMap, client_h2: bool) {

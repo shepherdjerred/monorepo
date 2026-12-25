@@ -175,7 +175,7 @@ async fn e2e_realtime_ws_prices_audio_tokens_into_spend() -> Result<(), Box<dyn 
             .store
             .summarize_spend(chrono::Utc::now() - chrono::Duration::hours(1))
             .await?;
-        if !spend.is_empty() {
+        if spend.first().is_some_and(|row| row.request_count == 2) {
             break;
         }
         sleep(Duration::from_millis(20)).await;
@@ -185,7 +185,8 @@ async fn e2e_realtime_ws_prices_audio_tokens_into_spend() -> Result<(), Box<dyn 
         .ok_or("realtime session recorded no spend event")?;
     assert_eq!(row.caller, "e2e-streambot-voice");
     assert_eq!(row.provider, "openai");
-    assert_eq!(row.request_count, 1);
+    // Each response is a request of its own.
+    assert_eq!(row.request_count, 2);
     assert_eq!(row.total_input_tokens, 2000);
     assert_eq!(row.total_output_tokens, 1000);
     // Per turn, per 1M: 150 text * $4 + 50 cached text * $0.40 + 700 audio * $32

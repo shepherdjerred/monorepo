@@ -11,8 +11,8 @@ Rust LLM reverse proxy (`:7480`) and TLS-terminating CONNECT forward proxy (`:80
 
 `GET /openai/v1/realtime?model=<id>` (WebSocket upgrade) bridges to OpenAI
 Realtime. `?model=` is required; a session without it is rejected with
-`400`. When the session closes the gateway records one spend event, summing
-`response.done` usage across the session — including
+`400`. The gateway records one spend event for each `response.done`, with its usage —
+including
 `input_token_details.audio_tokens`, `input_token_details.cached_tokens_details.audio_tokens`
 and `output_token_details.audio_tokens` — priced with the model's
 `audioInput` / `cachedAudioInput` / `audioOutput` catalog rates. Audio tokens
@@ -20,6 +20,9 @@ are a subset of the input/output totals, so the text rates apply to the
 remainder. Image input tokens are priced at the text input rate. A model alias
 in `?model=` is resolved before the upstream session opens; an alias to another
 provider is rejected with `400`.
+
+All events of a session share its trace. A response that is cut off is recorded with
+basis `unknown`, and a session without any response with `not_applicable`.
 
 ### Multipart requests
 
@@ -395,6 +398,21 @@ and confirm the upstream outcome in the original workspace. Submit the
   validates the provider creation window and the full set of result IDs before
   recording the attachment and queuing settlement.
 - Use `release` when upstream evidence confirms the create did not take effect.
+
+## Shutdown
+
+On `SIGTERM` the gateway takes new connections for 5 more seconds, because Kubernetes
+still sends some. Then it exits as soon as its work is on record. An idle gateway stops in
+about 5 seconds.
+
+- **Requests, abandoned ones too,** go on to their end.
+- **Realtime and Codex WebSocket sessions** end after the response in progress. Idle
+  ones are closed at once, and the client has to connect again.
+- **After another 860 seconds** what is left is cut off and recorded with basis
+  `unknown`. Intercepted subscription turns are not recorded.
+- **The telemetry queue** is written out last.
+
+The Pod gets 900 seconds for this, or about 20 seconds when its node shuts down.
 
 ## Configuration
 

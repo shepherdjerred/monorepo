@@ -2,6 +2,7 @@ use super::test_support::*;
 use super::*;
 use crate::tls::INTERCEPTED_HOSTS;
 use crate::types::Provider;
+use http::HeaderMap;
 use tokio_tungstenite::client_async_tls_with_config;
 use tokio_tungstenite::tungstenite::client::IntoClientRequest;
 

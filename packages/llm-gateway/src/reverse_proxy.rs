@@ -2,6 +2,7 @@ use crate::anthropic_batch::proxy::{BatchProxy, BatchRoute};
 use crate::auth;
 use crate::catalog::ModelCatalog;
 use crate::config::GatewayConfig;
+use crate::lifecycle::Lifecycle;
 use crate::policy::PolicyEngine;
 use crate::types::{
     GatewayError, GatewayStore, PolicyRejection, Provider, RejectionReason, TelemetrySink,
@@ -64,6 +65,8 @@ pub struct ReverseProxyState {
     pub(crate) batches: Option<BatchProxy>,
     breaker: Arc<CircuitBreaker>,
     abandoned: AbandonedRequests,
+    /// What the process has to wait for before it exits.
+    pub lifecycle: Lifecycle,
 }
 
 impl ReverseProxyState {
@@ -89,6 +92,7 @@ impl ReverseProxyState {
             batches: None,
             breaker: Arc::default(),
             abandoned: AbandonedRequests::default(),
+            lifecycle: Lifecycle::default(),
         })
     }
 
@@ -98,6 +102,7 @@ impl ReverseProxyState {
             pool,
             self.config.clone(),
             self.catalog.clone(),
+            self.lifecycle.clone(),
         )?);
         Ok(self)
     }
@@ -452,6 +457,8 @@ mod pricing_tests;
 mod recording_tests;
 #[cfg(test)]
 mod routing_tests;
+#[cfg(test)]
+mod shutdown_tests;
 #[cfg(test)]
 mod test_support;
 #[cfg(test)]

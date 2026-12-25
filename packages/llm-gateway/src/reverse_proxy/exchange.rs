@@ -75,7 +75,8 @@ impl Exchange {
     pub(super) async fn run(self) -> Response {
         let (_present, caller) = Caller::arrive();
         let (hand_over, response) = oneshot::channel();
-        tokio::spawn(self.serve(caller, hand_over));
+        let lifecycle = self.state.lifecycle.clone();
+        lifecycle.spawn(self.serve(caller, hand_over));
         response.await.unwrap_or_else(|_| {
             error_response(&GatewayError::Internal(
                 "the request ended without a response".to_owned(),
@@ -85,7 +86,14 @@ impl Exchange {
 
     async fn serve(mut self, caller: Caller, hand_over: oneshot::Sender<Response>) {
         let abandoned = self.state.abandoned.clone();
-        let mut out_of_time = pin!(abandoned.out_of_time(caller.clone(), self.memory_bytes()));
+        let abandoned = abandoned.out_of_time(caller.clone(), self.memory_bytes());
+        let expired = self.state.lifecycle.clone().expired();
+        let mut out_of_time = pin!(async {
+            tokio::select! {
+                () = abandoned => {}
+                () = expired => {}
+            }
+        });
 
         let dispatch = Dispatch {
             state: &self.state,
@@ -100,24 +108,21 @@ impl Exchange {
         };
         let sent = tokio::select! {
             biased;
-            sent = dispatch.send(&self.decision, &mut self.inbound) => Some(sent),
-            () = &mut out_of_time => None,
+            sent = dispatch.send(&self.decision, &mut self.inbound) => sent,
+            () = &mut out_of_time => Err(GatewayError::Upstream(
+                "the request did not end in time".to_owned(),
+            )),
         };
         let unanswered = dispatch.unanswered();
         let served = match sent {
-            Some(Ok(served)) => served,
-            Some(Err(error)) => {
+            Ok(served) => served,
+            Err(error) => {
                 let response = error_response(&error);
                 let status = response.status().as_u16();
                 let status = hand_over
                     .send(response)
                     .map_or(CLIENT_CLOSED_REQUEST, |()| status);
                 return self.record_unanswered(unanswered, status).await;
-            }
-            None => {
-                return self
-                    .record_unanswered(unanswered, CLIENT_CLOSED_REQUEST)
-                    .await;
             }
         };
 
@@ -235,6 +240,7 @@ impl Exchange {
             self.turn.operation,
             self.turn.timer,
         );
+        let lifecycle = self.state.lifecycle.clone();
         let mut recorded = self.into_record(served.provider, model, status.as_u16());
         recorded.status_code = Some(status.as_u16());
         recorded.fallback_count = served.fallback_count;
@@ -245,14 +251,20 @@ impl Exchange {
             recorded.request_body = request.body.clone();
         }
         let (tx, rx) = oneshot::channel::<TeeCapture>();
-        let client_status = record_when_done(recorded, rx);
+        let client_status = record_when_done(&lifecycle, recorded, rx);
 
         let archived = if caller.has_left() {
             ABANDONED_TEE_BYTES
         } else {
             MAX_TEE_BYTES
         };
-        let stream = TeeStream::new(upstream.bytes_stream(), observer, tx, archived);
+        let stream = TeeStream::new(
+            upstream.bytes_stream(),
+            observer,
+            tx,
+            archived,
+            lifecycle.expired(),
+        );
         let body = if let Some(request) = &served.translated {
             let translated =
                 match translate_body(request, status, content_type.as_deref(), stream).await {

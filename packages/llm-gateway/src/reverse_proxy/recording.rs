@@ -3,6 +3,7 @@
 use super::capture::TeeCapture;
 use super::operation::Operation;
 use crate::catalog::ModelCatalog;
+use crate::lifecycle::Lifecycle;
 use crate::types::limits::{RateAdmission, settle_admission};
 use crate::types::{
     BillingMode, CallerContext, CapturedTurn, CostBasis, GatewayStore, NormalizedUsage, Provider,
@@ -47,11 +48,12 @@ pub(super) struct FinalizeContext {
 ///
 /// Send the status the client got if it is not the provider's. Dropping the sender keeps that one.
 pub(super) fn record_when_done(
+    lifecycle: &Lifecycle,
     mut ctx: FinalizeContext,
     capture: oneshot::Receiver<TeeCapture>,
 ) -> oneshot::Sender<u16> {
     let (sender, client_status) = oneshot::channel();
-    tokio::spawn(async move {
+    lifecycle.spawn(async move {
         if let Ok(capture) = capture.await {
             if let Ok(status) = client_status.await {
                 ctx.client_status = status;

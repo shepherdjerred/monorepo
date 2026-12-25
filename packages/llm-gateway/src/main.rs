@@ -7,6 +7,7 @@ use llm_gateway::catalog::ModelCatalog;
 use llm_gateway::config::GatewayConfig;
 use llm_gateway::connect::{ConnectProxy, ConnectProxyState};
 use llm_gateway::db::{MemoryStore, PostgresStore};
+use llm_gateway::lifecycle::TELEMETRY_LIMIT;
 use llm_gateway::metrics::TelemetryPipeline;
 use llm_gateway::policy::PolicyEngine;
 use llm_gateway::reverse_proxy::{
@@ -105,6 +106,7 @@ async fn run() -> Result<(), GatewayError> {
         Some(pool) => proxy_state.with_anthropic_batch_pool(pool)?,
         None => proxy_state,
     });
+    let lifecycle = proxy_state.lifecycle.clone();
     let admin_state = Arc::new(
         AdminState::new(config.clone(), store.clone(), ledger, catalog.clone())
             .with_ca_cert_pem(cert_authority.ca_cert_pem().to_owned())
@@ -133,7 +135,9 @@ async fn run() -> Result<(), GatewayError> {
         .merge(reverse_proxy_router(proxy_state));
 
     let connect_state = Arc::new(
-        ConnectProxyState::new(cert_authority, telemetry_sink, store)?.with_catalog(catalog),
+        ConnectProxyState::new(cert_authority, telemetry_sink, store)?
+            .with_catalog(catalog)
+            .with_lifecycle(lifecycle.clone()),
     );
 
     let http_addr = format!("{}:{}", config.host, config.port);
@@ -166,11 +170,14 @@ async fn run() -> Result<(), GatewayError> {
 
     wait_for_signal().await;
     tracing::info!("shutdown signal received");
-    let _ = shutdown_tx.send(true);
-
-    let _ = http_handle.await;
-    let _ = connect_handle.await;
-    telemetry.abort_worker().await;
+    lifecycle
+        .finish(&shutdown_tx, async {
+            let _ = http_handle.await;
+            let _ = connect_handle.await;
+        })
+        .await;
+    telemetry.finish(TELEMETRY_LIMIT).await;
+    tracing::info!("all work is on record; exiting");
     Ok(())
 }
 

@@ -25,8 +25,10 @@ use prometheus_client::metrics::histogram::Histogram;
 use prometheus_client::registry::Registry;
 use std::sync::Arc;
 use std::sync::atomic::AtomicU64;
+use std::time::Duration;
 use tokio::sync::{Mutex, mpsc};
 use tokio::task::JoinHandle;
+use tokio_util::sync::CancellationToken;
 
 const DEFAULT_TELEMETRY_CHANNEL_CAPACITY: usize = 1024;
 const DURATION_BUCKETS: [f64; 14] = [
@@ -337,6 +339,8 @@ pub struct TelemetryPipeline {
     otlp: OtlpTraceExporter,
     metrics: Arc<GatewayMetrics>,
     sender: mpsc::Sender<TelemetryEvent>,
+    /// Tells the worker to take no more events and to end with the last one.
+    finishing: CancellationToken,
     worker: Mutex<Option<JoinHandle<()>>>,
 }
 
@@ -382,9 +386,17 @@ impl TelemetryPipeline {
         let worker_store = Arc::clone(&store);
         let worker_archive = archive.clone();
         let worker_otlp = otlp.clone();
+        let finishing = CancellationToken::new();
+        let finish = finishing.clone();
         let handle = tokio::spawn(async move {
-            while let Some(event) = receiver.recv().await {
-                dispatch_event(&worker_store, &worker_archive, &worker_otlp, event).await;
+            loop {
+                tokio::select! {
+                    event = receiver.recv() => {
+                        let Some(event) = event else { break };
+                        dispatch_event(&worker_store, &worker_archive, &worker_otlp, event).await;
+                    }
+                    () = finish.cancelled(), if !receiver.is_closed() => receiver.close(),
+                }
             }
         });
 
@@ -394,6 +406,7 @@ impl TelemetryPipeline {
             otlp,
             metrics,
             sender,
+            finishing,
             worker: Mutex::new(Some(handle)),
         }
     }
@@ -411,9 +424,15 @@ impl TelemetryPipeline {
         dispatch_event(&self.store, &self.archive, &self.otlp, event).await;
     }
 
-    pub async fn abort_worker(&self) {
-        if let Some(handle) = self.worker.lock().await.take() {
-            handle.abort();
+    /// Write out what is queued and stop. Whatever takes longer than `limit` is lost.
+    pub async fn finish(&self, limit: Duration) {
+        self.finishing.cancel();
+        let Some(mut worker) = self.worker.lock().await.take() else {
+            return;
+        };
+        if tokio::time::timeout(limit, &mut worker).await.is_err() {
+            tracing::error!("telemetry queue did not empty in time; dropping the rest");
+            worker.abort();
         }
     }
 }
