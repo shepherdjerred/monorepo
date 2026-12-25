@@ -4,6 +4,10 @@
   "tasks": {
     "build": {
       "inputs": ["$TURBO_EXTENDS$", "$TURBO_ROOT$/config/analytics-sites.json"]
-    }
+    },
+    // `astro build` and `lint` (`astro check`) each run Astro's content sync,
+    // which renames the same temporary files. Run them one after another: two at
+    // once fail with `ENOENT ... data-store.json.tmp` (pipeline 31266).
+    "lint": { "dependsOn": ["$TURBO_EXTENDS$", "build"] }
   }
 }

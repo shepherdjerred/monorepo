@@ -1,0 +1,11 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    // `astro build`, `typecheck` and `lint` each run Astro's content sync, which
+    // renames the same temporary files. Run them one after another: two at once
+    // fail with `ENOENT ... data-store.json.tmp` (pipeline 31266).
+    "typecheck": { "dependsOn": ["$TURBO_EXTENDS$", "build"] },
+    "lint": { "dependsOn": ["$TURBO_EXTENDS$", "typecheck"] }
+  }
+}

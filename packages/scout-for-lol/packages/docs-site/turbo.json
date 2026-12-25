@@ -26,10 +26,11 @@
      * failure on #2251's build 10671). Ordering after `build` serialises the
      * two vite runs; the build is required by `test` anyway, so this costs no
      * extra work. Same remedy as the root task's `generate` dependency, added
-     * for the identical race in build 5789.
+     * for the identical race in build 5789. It also waits for `typecheck`,
+     * which writes the same content data store.
      */
     "lint": {
-      "dependsOn": ["build", "^build", "generate"],
+      "dependsOn": ["build", "typecheck", "^build", "generate"],
       "inputs": [
         "$TURBO_DEFAULT$",
         // ESLint resolves the parent Scout config; it is an input of these

@@ -4,11 +4,14 @@
   "tasks": {
     // The og-image rendering inside `astro build` launches a browser too —
     // same PLAYWRIGHT_BROWSERS_PATH pass-through as test:e2e (hash-neutral).
-    // Astro 6 writes generated content modules through a shared `.astro`
-    // directory. Serialize this package's typecheck before its build so two
-    // Astro processes cannot race the same temporary rename.
+    // `typecheck` (`astro check`), `lint` (`astro sync`) and `astro build` each
+    // run Astro's content sync, which renames the same temporary files. Run them
+    // one after another: `lint` raced `typecheck` and failed main with
+    // `ENOENT ... data-store.json.tmp` (pipeline 31266). `build` goes last
+    // because it needs a browser and the other two do not.
+    "lint": { "dependsOn": ["$TURBO_EXTENDS$", "typecheck"] },
     "build": {
-      "dependsOn": ["typecheck", "^build"],
+      "dependsOn": ["typecheck", "lint", "^build"],
       "inputs": ["$TURBO_EXTENDS$", "$TURBO_ROOT$/config/analytics-sites.json"],
       "outputs": ["dist/**"],
       "passThroughEnv": ["PLAYWRIGHT_BROWSERS_PATH"]
