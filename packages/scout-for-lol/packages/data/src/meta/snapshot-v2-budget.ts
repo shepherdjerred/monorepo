@@ -29,6 +29,13 @@ export type SnapshotV2FileClass = keyof typeof SNAPSHOT_V2_BUDGET;
  */
 export const SNAPSHOT_V2_MAX_CHANGED_FILES = 2500;
 
+/**
+ * The smallest share of the committed champions a refresh may keep. Each one
+ * missing loses its public page, and a few days of crawl already cover them
+ * all, so a bigger drop means the API had only part of its data.
+ */
+export const SNAPSHOT_V2_MIN_CHAMPION_SHARE = 0.8;
+
 /** Tracker issue holding the design of the move off committing the snapshot. */
 export const SNAPSHOT_V2_GUARD_ISSUE = "AI-1031";
 

@@ -566,6 +566,32 @@ describe("snapshot v2 refresh guard", () => {
     ).rejects.toThrow(/11 files \(3 added, 0 rewritten, 8 removed\)/u);
   });
 
+  test.each([
+    ["an empty snapshot", 0],
+    ["far fewer champions", 7],
+  ])("refuses %s and writes nothing", async (_case, count) => {
+    const target = path.join(directory, "champion-meta");
+    const committed = syntheticFiles(10);
+    await refreshSnapshotDirectory(target, committed);
+    const refused = refreshSnapshotDirectory(target, syntheticFiles(count));
+    await expect(refused).rejects.toThrow(
+      `has ${count.toString()} champions, and the committed snapshot has 10`,
+    );
+    await expect(refused).rejects.toThrow(/champion-meta-snapshot-guard/u);
+    expect(await readSnapshotDirectory(target)).toEqual(committed);
+  });
+
+  test("accepts losing a few champions, and refuses an empty first snapshot", async () => {
+    const target = path.join(directory, "champion-meta");
+    await expect(
+      refreshSnapshotDirectory(target, syntheticFiles(0)),
+    ).rejects.toThrow("has 0 champions");
+    await refreshSnapshotDirectory(target, syntheticFiles(10));
+    await refreshSnapshotDirectory(target, syntheticFiles(8));
+    const written = await readSnapshotDirectory(target);
+    expect(written.size).toBe(8);
+  });
+
   test("a refresh over the size budget names AI-1031 and plan (b) too", () => {
     const big = "x".repeat(SNAPSHOT_V2_BUDGET.champion.maxBytes + 1);
     expect(() =>

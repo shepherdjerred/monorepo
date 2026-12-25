@@ -5,6 +5,7 @@ import {
   SNAPSHOT_V2_GUARD_HINT,
   SNAPSHOT_V2_GUARD_MARKER,
   SNAPSHOT_V2_MAX_CHANGED_FILES,
+  SNAPSHOT_V2_MIN_CHAMPION_SHARE,
 } from "@scout-for-lol/data/meta/snapshot-v2-budget.ts";
 import type { SnapshotTexts } from "./snapshot-v2-files.ts";
 
@@ -56,7 +57,11 @@ export async function readSnapshotDirectory(
   }
   const glob = new Bun.Glob("**/*.json");
   for await (const relative of glob.scan({ cwd: directory })) {
-    files.set(relative, await Bun.file(path.join(directory, relative)).text());
+    // Snapshot paths use "/" on every platform; the glob uses the platform's.
+    files.set(
+      relative.replaceAll(path.sep, "/"),
+      await Bun.file(path.join(directory, relative)).text(),
+    );
   }
   return files;
 }
@@ -103,22 +108,40 @@ export function assertChangeSetWithinLimit(
   }
 }
 
+function championCount(files: SnapshotTexts): number {
+  return [...files.keys()].filter((file) => file.startsWith("champions/"))
+    .length;
+}
+
+/** A refresh that would empty the public champion pages, or remove many, fails. */
+export function assertChampionsKept(
+  existing: SnapshotTexts,
+  next: SnapshotTexts,
+): void {
+  const before = championCount(existing);
+  const after = championCount(next);
+  if (after > 0 && after >= before * SNAPSHOT_V2_MIN_CHAMPION_SHARE) return;
+  throw new Error(
+    `Champion meta snapshot refresh has ${after.toString()} champions, and the committed snapshot has ${before.toString()}. The meta API probably has only part of its data. Nothing was written. To accept a smaller snapshot, delete the committed directory, run the refresh by hand and commit the result. An empty snapshot is always refused.\n${SNAPSHOT_V2_GUARD_MARKER}`,
+  );
+}
+
 /**
  * Replace the committed snapshot directory with `files`, after checking the
  * change set against `limit` (the production limit unless a caller passes
- * another, as tests do). The limit is checked before anything is removed, so
- * a refused refresh leaves the directory as it was.
+ * another, as tests do) and that it keeps the champions. Both are checked
+ * before anything is removed, so a refused refresh leaves the directory as it
+ * was.
  */
 export async function refreshSnapshotDirectory(
   directory: string,
   files: SnapshotTexts,
   limit: number = SNAPSHOT_V2_MAX_CHANGED_FILES,
 ): Promise<SnapshotChangeSet> {
-  const changes = snapshotChangeSet(
-    await readSnapshotDirectory(directory),
-    files,
-  );
+  const existing = await readSnapshotDirectory(directory);
+  const changes = snapshotChangeSet(existing, files);
   assertChangeSetWithinLimit(changes, limit);
+  assertChampionsKept(existing, files);
   await writeSnapshotDirectory(directory, files);
   return changes;
 }
