@@ -267,9 +267,10 @@ impl AdminStore for MemoryStore {
 
     async fn delete_virtual_key(&self, id: Uuid) -> Result<(), GatewayError> {
         let mut state = self.state.write().await;
-        state.budgets.retain(|(key, _), _| *key != id);
         let removed = state.virtual_keys.remove(&id);
-        removed.map(|_| ()).ok_or_else(|| key_not_found(id))
+        removed.ok_or_else(|| key_not_found(id))?;
+        state.budgets.retain(|(key, _), _| *key != id);
+        Ok(())
     }
 
     async fn delete_budget(&self, id: Uuid) -> Result<(), GatewayError> {
