@@ -364,14 +364,6 @@ describe("ingestRunInPrisma pre-transaction syncTestCases", () => {
       }),
     );
     stubMethod(
-      tx.testExecution,
-      "createMany",
-      vi.fn(async () => {
-        phases.push("tx.testExecution.createMany");
-        return { count: sample.testCases.length };
-      }),
-    );
-    stubMethod(
       tx.coverageRun,
       "deleteMany",
       vi.fn(async () => {
@@ -453,12 +445,12 @@ describe("ingestRunInPrisma pre-transaction syncTestCases", () => {
       "prisma.$transaction:start",
       "tx.testRun.createManyAndReturn",
       "tx.testExecution.deleteMany",
-      "tx.testExecution.createMany",
+      "tx.$executeRaw",
       "tx.coverageRun.deleteMany",
       "tx.coverageRun.create",
       "prisma.$transaction:end",
     ]);
     expect(txQueryRaw).not.toHaveBeenCalled();
-    expect(txExecuteRaw).not.toHaveBeenCalled();
+    expect(txExecuteRaw).toHaveBeenCalledOnce();
   });
 });

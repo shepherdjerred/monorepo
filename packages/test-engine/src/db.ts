@@ -19,7 +19,9 @@ export function poolConfig(connectionString: string) {
   return {
     connectionString,
     application_name: "test-engine",
-    options: "-c timezone=UTC",
+    // The database has one CPU: a parallel page query would only take CPU time
+    // from uploads.
+    options: "-c timezone=UTC -c max_parallel_workers_per_gather=0",
     max: 25,
     connectionTimeoutMillis: TRANSACTION_OPTIONS.maxWait,
     idleTimeoutMillis: 30_000,

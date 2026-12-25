@@ -23,6 +23,10 @@ import {
   PrismaTestEngineRepository,
 } from "./repository-prisma.ts";
 import { createApp } from "./server.ts";
+import {
+  ExecutionStatusSchema,
+  type IngestRunPayload,
+} from "./shared/ingest-schema.ts";
 
 const IngestResponseSchema = z.object({
   runId: z.string(),
@@ -184,6 +188,116 @@ async function assertParityWithInMemory(
     })),
   );
 }
+
+const PARITY_WORKSPACE = "@parity/ws";
+const PARITY_TEXTS = [
+  undefined,
+  "",
+  " ",
+  "NULL",
+  "null",
+  "{}",
+  '{"a",NULL}',
+  String.raw`back\slash \n \"quoted\"`,
+  `it's "quoted", with commas`,
+  "line one\nline two\r\n\ttabbed",
+  "$1 :name %s ?; DROP TABLE test_runs; --",
+  "\u{1F600} e\u{301} \u{4E2D}\u{6587} \u{202E}\u{200B}",
+  "x".repeat(8000),
+];
+
+function parityCases(offset: number): IngestRunPayload["testCases"] {
+  const statuses = ExecutionStatusSchema.options;
+  return PARITY_TEXTS.map((text, index) => ({
+    workspace: PARITY_WORKSPACE,
+    suiteName: `suite ${text?.slice(0, 40) ?? "none"}`,
+    caseName: `case ${String(index)} ${text?.slice(0, 40) ?? "none"}`,
+    runner: "vitest",
+    status: statuses[(index + offset) % statuses.length] ?? "passed",
+    durationMs: index === 0 ? 0 : 2_147_483_647 - index - offset,
+    retries: (index + offset) % 3,
+    failureKind: PARITY_TEXTS[(index + offset) % PARITY_TEXTS.length],
+    failureMessage: text,
+  }));
+}
+
+/** Stores the same results through Prisma's typed insert, one bind per value. */
+async function insertTyped(
+  prisma: PrismaClient,
+  payload: IngestRunPayload,
+): Promise<string> {
+  const startedAt = new Date(payload.startedAt);
+  const { id: runId } = await prisma.testRun.create({
+    data: {
+      pipelineNumber: payload.pipelineNumber,
+      workflow: `${payload.workflow}-typed`,
+      commitSha: payload.commitSha,
+      branch: payload.branch,
+      event: payload.event,
+      status: payload.status,
+      durationMs: payload.durationMs,
+      startedAt,
+    },
+  });
+  const cases = await prisma.testCase.findMany({
+    where: { workspace: PARITY_WORKSPACE },
+  });
+  const idByName = new Map(cases.map((row) => [row.caseName, row.id]));
+  await prisma.testExecution.createMany({
+    data: payload.testCases.map((tc) => ({
+      runId,
+      testCaseId: idByName.get(tc.caseName) ?? "missing",
+      status: tc.status,
+      durationMs: tc.durationMs,
+      retries: tc.retries,
+      failureKind: tc.failureKind ?? null,
+      failureMessage: tc.failureMessage ?? null,
+      createdAt: startedAt,
+    })),
+  });
+  return runId;
+}
+
+async function storedExecutions(prisma: PrismaClient, runId: string) {
+  const rows = await prisma.testExecution.findMany({
+    where: { runId },
+    orderBy: { testCaseId: "asc" },
+  });
+  return rows.map(({ id: _id, runId: _runId, ...row }) => row);
+}
+
+describe("array uploads", () => {
+  it("store the same rows as a typed insert, also when replacing a run", async () => {
+    if (handle === undefined) {
+      throw new Error("Test database handle was not initialized");
+    }
+    const { prisma } = handle;
+    const [sample] = buildSampleRuns(new Date("2026-12-06T20:00:00.123Z"));
+    if (sample === undefined) throw new Error("No sample run");
+
+    for (const offset of [0, 1]) {
+      const payload = {
+        ...sample,
+        workflow: "parity",
+        testCases: parityCases(offset),
+      };
+      const { runId, created } = await new PrismaTestEngineRepository(
+        prisma,
+      ).ingestRun(payload);
+      expect(created).toBe(offset === 0);
+
+      const stored = await storedExecutions(prisma, runId);
+      const typedRunId = await insertTyped(prisma, payload);
+      expect(stored).toHaveLength(PARITY_TEXTS.length);
+      expect(stored).toEqual(await storedExecutions(prisma, typedRunId));
+      await prisma.testRun.delete({ where: { id: typedRunId } });
+    }
+    await prisma.testRun.deleteMany({ where: { workflow: "parity" } });
+    await prisma.testCase.deleteMany({
+      where: { workspace: PARITY_WORKSPACE },
+    });
+  });
+});
 
 describe("test-engine PostgreSQL integration", () => {
   it("applies the test_executions(created_at) index migration", async () => {

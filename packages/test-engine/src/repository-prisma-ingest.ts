@@ -24,6 +24,8 @@ import type {
 } from "./shared/ingest-schema.ts";
 
 const INGEST_CHUNK_SIZE = 1000;
+/** Array parameters cost one bind each, however many rows they carry. */
+const ARRAY_CHUNK_SIZE = 5000;
 const LAST_SEEN_REFRESH_INTERVAL_MS = 60 * 60 * 1000;
 
 type KeyedTestCase = {
@@ -93,11 +95,8 @@ async function selectExistingTestCases(
   cases: readonly KeyedTestCase[],
 ): Promise<ExistingTestCaseRow[]> {
   const existing: ExistingTestCaseRow[] = [];
-  for (const chunk of chunkItems(cases, INGEST_CHUNK_SIZE)) {
-    const tuples = chunk.map(
-      ({ testCase }) =>
-        Prisma.sql`(${testCase.workspace}::text, ${testCase.suiteName}::text, ${testCase.caseName}::text)`,
-    );
+  for (const chunk of chunkItems(cases, ARRAY_CHUNK_SIZE)) {
+    const testCases = chunk.map(({ testCase }) => testCase);
     const rows = await db.$queryRaw<ExistingTestCaseRow[]>(Prisma.sql`
       SELECT
         tc.id,
@@ -105,8 +104,12 @@ async function selectExistingTestCases(
         tc.suite_name AS "suiteName",
         tc.case_name AS "caseName",
         tc.last_seen_at AS "lastSeenAt"
-      FROM test_cases tc
-      JOIN (VALUES ${Prisma.join(tuples)}) AS v(workspace, suite_name, case_name)
+      FROM UNNEST(
+        ${testCases.map((tc) => tc.workspace)}::text[],
+        ${testCases.map((tc) => tc.suiteName)}::text[],
+        ${testCases.map((tc) => tc.caseName)}::text[]
+      ) AS v(workspace, suite_name, case_name)
+      JOIN test_cases tc
         ON tc.workspace = v.workspace
         AND tc.suite_name = v.suite_name
         AND tc.case_name = v.case_name
@@ -237,6 +240,10 @@ async function syncTestCases(
   return caseIdByKey;
 }
 
+/**
+ * Stores a run's results in test order, so index writes don't jump around.
+ * PostgreSQL makes the ids: `uuidv7()` matches the schema's `uuid(7)`.
+ */
 async function insertChunkedExecutions(
   tx: Prisma.TransactionClient,
   input: {
@@ -246,26 +253,35 @@ async function insertChunkedExecutions(
     readonly startedAt: Date;
   },
 ): Promise<void> {
-  for (const chunk of chunkItems(input.testCases, INGEST_CHUNK_SIZE)) {
-    await tx.testExecution.createMany({
-      data: chunk.map((tc) => {
-        const key = testCaseKey(tc);
-        const testCaseId = input.caseIdByKey.get(key);
-        if (testCaseId === undefined) {
-          throw new Error(`Missing testCaseId for ${key}`);
-        }
-        return {
-          runId: input.runId,
-          testCaseId,
-          status: tc.status,
-          durationMs: tc.durationMs,
-          retries: tc.retries,
-          failureKind: tc.failureKind ?? null,
-          failureMessage: tc.failureMessage ?? null,
-          createdAt: input.startedAt,
-        };
-      }),
-    });
+  const executions = input.testCases
+    .map((testCase) => {
+      const key = testCaseKey(testCase);
+      const testCaseId = input.caseIdByKey.get(key);
+      if (testCaseId === undefined) {
+        throw new Error(`Missing testCaseId for ${key}`);
+      }
+      return { testCaseId, testCase };
+    })
+    .sort((left, right) => compareCodeUnits(left.testCaseId, right.testCaseId));
+
+  for (const chunk of chunkItems(executions, ARRAY_CHUNK_SIZE)) {
+    const testCases = chunk.map(({ testCase }) => testCase);
+    await tx.$executeRaw(Prisma.sql`
+      INSERT INTO test_executions (id, run_id, test_case_id, status,
+        duration_ms, retries, failure_kind, failure_message, created_at)
+      SELECT uuidv7()::text, ${input.runId}, v.test_case_id, v.status,
+        v.duration_ms, v.retries, v.failure_kind, v.failure_message,
+        ${input.startedAt}::timestamptz
+      FROM UNNEST(
+        ${chunk.map(({ testCaseId }) => testCaseId)}::text[],
+        ${testCases.map((tc) => tc.status)}::text[],
+        ${testCases.map((tc) => tc.durationMs)}::int[],
+        ${testCases.map((tc) => tc.retries)}::int[],
+        ${testCases.map((tc) => tc.failureKind ?? null)}::text[],
+        ${testCases.map((tc) => tc.failureMessage ?? null)}::text[]
+      ) AS v(test_case_id, status, duration_ms, retries, failure_kind,
+        failure_message)
+    `);
   }
 }
 
