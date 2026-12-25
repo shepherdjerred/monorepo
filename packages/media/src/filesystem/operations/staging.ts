@@ -15,6 +15,7 @@ import {
   type VerifiedFileProof,
 } from "#filesystem/verification.ts";
 import {
+  discardUnfinishedCopy,
   copyExclusive,
   exists,
   requireCapacity,
@@ -369,12 +370,9 @@ export class ImportStaging {
       return { assertUnchanged, receipt: undefined };
     }
     if (manifest.preparedPartial !== undefined) return null;
+    await discardUnfinishedCopy(partial, this.context.beforeEffect);
     const source = await lstat(manifest.source);
     await requireCapacity(partial, source.size, this.context.minimumFreeBytes);
-    if (await exists(partial))
-      throw new FileOperationConflict(
-        "Unproven import partial requires recovery",
-      );
     if (this.context.contentProof === undefined)
       return copyVerifiedExclusive(manifest.source, partial, {
         checksum: manifest.sha256,

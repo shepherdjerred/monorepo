@@ -1225,7 +1225,7 @@
     "packages/media/src/domain/release-parser.ts": 425,
     "packages/media/src/filesystem/movie-staging-copy.ts": 488,
     "packages/media/src/filesystem/operations.ts": 479,
-    "packages/media/src/filesystem/operations/staging.ts": 479,
+    "packages/media/src/filesystem/operations/staging.ts": 477,
     "packages/media/src/infrastructure/admin-service.ts": 414,
     "packages/media/src/infrastructure/playback/service.ts": 412,
     "packages/media/src/infrastructure/request-interest/commands.ts": 407,
