@@ -3,10 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { formatTrainCommitMessage } from "@shepherdjerred/ops-model/merge-train.ts";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-import {
-  createGitFixture,
-  type GitFixture,
-} from "../extended-verification/git-fixture.ts";
+import { createGitFixture, type GitFixture } from "../../lib/test-git.ts";
 import { trainMembers } from "./changes.ts";
 import { tolerance } from "./evaluate.ts";
 import { main } from "./index.ts";

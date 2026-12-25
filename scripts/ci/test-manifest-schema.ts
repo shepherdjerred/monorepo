@@ -32,9 +32,8 @@ export type TestTier = "ci" | "extended";
  * else is `ci`.
  *
  * Pull requests never run the `extended` tier: Woodpecker's verify runs
- * `test:ci`. The committer runs `test:extended` locally for affected
- * workspaces before marking a PR ready, and the nightly `ci-extended-verify`
- * run executes it on main.
+ * `test:ci`. The nightly `ci-extended-verify` run executes it on main; run one
+ * workspace's suite locally when a change is about what it tests.
  *
  * `shared` marks a prerequisite `command` step (a generated-file stub, a
  * codegen run) that both tiers need; it runs in whichever tier is requested.

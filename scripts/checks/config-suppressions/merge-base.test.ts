@@ -1,8 +1,5 @@
 import { afterEach, describe, expect, test } from "vitest";
-import {
-  createGitFixture,
-  type GitFixture,
-} from "../extended-verification/git-fixture.ts";
+import { createGitFixture, type GitFixture } from "../../lib/test-git.ts";
 import {
   BASELINE_FILE,
   LEGACY_REASON,

@@ -1,7 +1,8 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 
 import {
   budgetOf,
+  checkDirectoryFileCounts,
   LIMIT,
   directoryOf,
   findErrors,
@@ -11,6 +12,12 @@ import {
   tallyDirectories,
   WARN_THRESHOLD,
 } from "./check-directory-file-counts.ts";
+
+const tracked = vi.hoisted(() => ({ files: new Array<string>() }));
+
+vi.mock("../lib/tracked-files.ts", () => ({
+  trackedExistingFiles: () => Promise.resolve(tracked.files),
+}));
 
 /** `n` distinct paths directly inside `directory`. */
 function filesIn(directory: string, count: number, suffix = ".ts"): string[] {
@@ -316,5 +323,30 @@ describe("reportedDirectories — staged-file scoping", () => {
     ].filter((tally) => selected?.has(tally.directory) ?? true);
 
     expect(findErrors(tallies)).toEqual([]);
+  });
+});
+
+describe("checkDirectoryFileCounts", () => {
+  test("warns near the limit and throws above it", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => null);
+    const error = vi.spyOn(console, "error").mockImplementation(() => null);
+    try {
+      tracked.files = filesIn("src/near", WARN_THRESHOLD + 1);
+      await checkDirectoryFileCounts();
+      expect(log).toHaveBeenCalledWith(
+        expect.stringContaining("WARN: src/near has"),
+      );
+
+      tracked.files = filesIn("src/over", LIMIT + 1);
+      await expect(
+        checkDirectoryFileCounts(["src/over/module-0.ts"]),
+      ).rejects.toThrow("1 directory budget(s) exceed the limit");
+      expect(error).toHaveBeenCalledWith(
+        expect.stringContaining("ERROR: src/over has"),
+      );
+    } finally {
+      log.mockRestore();
+      error.mockRestore();
+    }
   });
 });

@@ -134,7 +134,7 @@ a real Minecraft server) are left to CI and the nightly:
 - Running one locally needs a really good reason: it directly exercises the
   changed behavior and nothing smaller does, such as a database migration. Run
   only that suite, and give the reason in the PR's Verification.
-- "To be safe", "the receipt asks for it" and "the skill says so" are not reasons.
+- "To be safe" and "the skill says so" are not reasons.
   Package docs list the commands that exist, not what to run before a PR.
 - The Merge Train runs the `ci` tier, main pushes run affected browser suites, and
   the nightly on main runs the extended tier and other heavy suites.

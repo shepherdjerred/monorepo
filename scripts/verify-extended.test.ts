@@ -1,5 +1,7 @@
-import { describe, expect, test } from "vitest";
+import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
+import { createGitFixture, type GitFixture } from "./lib/test-git.ts";
 import {
+  createDefaultGitRangeReader,
   EXTENDED_CONCURRENCY,
   EXTENDED_TASK,
   EXTENDED_VITEST_MAX_WORKERS,
@@ -219,5 +221,124 @@ describe("verify:extended", () => {
       skip: false,
       args: ["--filter=...[origin/main...HEAD]"],
     });
+  });
+});
+
+describe("the git range reader", () => {
+  let fixture: GitFixture;
+  let reader: ExtendedGitRangeReader;
+  let base = "";
+
+  beforeAll(async () => {
+    fixture = await createGitFixture({
+      "package.json": JSON.stringify({ workspaces: ["packages/a"] }),
+      "scripts/package.json": JSON.stringify({ name: "@x/scripts" }),
+      "packages/a/package.json": JSON.stringify({ name: "@x/a" }),
+      ".mise.toml": '[tools]\nbun = "1.0.0"\n',
+    });
+    base = fixture.git("rev-parse", "HEAD");
+    await fixture.put(".mise.toml", '[tools]\nbun = "1.1.0"\n');
+    await fixture.put("packages/a/index.ts", "export {};\n");
+    fixture.commit("change");
+    await fixture.put("untracked.txt", "x\n");
+    reader = createDefaultGitRangeReader(fixture.root);
+  });
+
+  afterAll(async () => {
+    await fixture.remove();
+  });
+
+  test("lists committed changes for a range, untracked files for a ref", async () => {
+    expect(
+      [...((await reader.readChangedFiles(`${base}...HEAD`)) ?? [])].toSorted(),
+    ).toEqual([".mise.toml", "packages/a/index.ts"]);
+    expect(await reader.readChangedFiles(base)).toContain("untracked.txt");
+    expect(await reader.readChangedFiles("no-such-ref...HEAD")).toBeUndefined();
+  });
+
+  test("reads .mise.toml at both ends of each range form", async () => {
+    const changed = {
+      base: '[tools]\nbun = "1.0.0"\n',
+      target: '[tools]\nbun = "1.1.0"\n',
+    };
+    expect(await reader.readMiseTomlPair(`${base}...HEAD`)).toEqual(changed);
+    expect(await reader.readMiseTomlPair(`${base}..HEAD`)).toEqual(changed);
+    expect(await reader.readMiseTomlPair(base)).toEqual(changed);
+    expect(await reader.readMiseTomlPair("no-such-ref...HEAD")).toBeUndefined();
+    expect(await reader.readMiseTomlPair("no-such-ref..HEAD")).toBeUndefined();
+  });
+
+  test("maps workspace directories to package names", async () => {
+    expect(await reader.readWorkspaces()).toEqual(
+      new Map([
+        ["scripts", "@x/scripts"],
+        ["packages/a", "@x/a"],
+      ]),
+    );
+  });
+});
+
+function recordingTurbo(exitCode = 0) {
+  const commands: string[][] = [];
+  return {
+    commands,
+    run: (command: string[]) => {
+      commands.push(command);
+      return Promise.resolve(exitCode);
+    },
+  };
+}
+
+describe("the verify:extended run", () => {
+  const MISE = '[tools]\nbun = "1.0.0"\nlychee = "1.0.0"\n';
+
+  function miseReader(
+    changedFiles: string[],
+    target: string,
+  ): ExtendedGitRangeReader {
+    return {
+      readChangedFiles: () => Promise.resolve(changedFiles),
+      readMiseTomlPair: () => Promise.resolve({ base: MISE, target }),
+      readWorkspaces: () => Promise.resolve(new Map([["packages/a", "@x/a"]])),
+    };
+  }
+
+  test("runs the narrowed filter and returns Turbo's exit code", async () => {
+    const turbo = recordingTurbo(1);
+    const code = await main(
+      ["--", "--filter=...[origin/main...HEAD]", "--concurrency=2"],
+      {},
+      miseReader(
+        [".mise.toml", "packages/a/x.ts"],
+        MISE.replace('lychee = "1.0.0"', 'lychee = "2.0.0"'),
+      ),
+      turbo.run,
+    );
+    expect(code).toBe(1);
+    expect(turbo.commands).toEqual([
+      extendedTurboCommand(["--filter=...@x/a", "--concurrency=2"]),
+    ]);
+  });
+
+  test("does not start Turbo when only non-runtime tools changed", async () => {
+    const turbo = recordingTurbo();
+    const log = vi.spyOn(console, "log").mockImplementation(() => null);
+    try {
+      expect(
+        await main(
+          ["--filter", "...[origin/main...HEAD]"],
+          {},
+          miseReader([".mise.toml"], `${MISE}# comment\n`),
+          turbo.run,
+        ),
+      ).toBe(0);
+      expect(turbo.commands).toEqual([]);
+    } finally {
+      log.mockRestore();
+    }
+  });
+
+  test("treats unreadable .mise.toml as a runtime change", () => {
+    expect(extendedRuntimeMiseToolsChanged("[tools", MISE)).toBe(true);
   });
 });

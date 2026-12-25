@@ -16,7 +16,10 @@ const DeclarationSchema = z.strictObject({
   whyNotSplit: z.string().trim().min(100),
   addedSourceLines: z.number().int().nonnegative(),
   createdWorkspaces: z.array(z.string().min(1)),
-  /** Pull requests skip the extended and browser tiers, so this is the record. */
+  /**
+   * Pull requests skip the extended and browser tiers, so this states what ran
+   * and why the rest did not; "runs nightly" with enough detail is a reason.
+   */
   checks: z.strictObject({
     "bun run verify": OutcomeSchema,
     "bun run verify:extended": OutcomeSchema,

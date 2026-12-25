@@ -44,7 +44,7 @@ export const MEDIA_BROWSER_WORKFLOW = "playwright-media-e2e";
  * and one pod cannot run every suite uncached within the limit (AI-2194).
  *
  * Playwright image promotion PRs and owner benchmarks keep the full browser
- * workflow. Other PRs run affected projects locally (`bun run e2e:affected`).
+ * workflow. Other PRs do not run this lane.
  */
 export function playwrightSteps(
   images: CiImages,
