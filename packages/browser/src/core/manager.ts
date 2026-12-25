@@ -12,18 +12,15 @@ import {
   type NavigationPolicy,
 } from "#security/policy.ts";
 import { readElementState } from "./accessibility/element-state.ts";
-import {
-  buildAccessibilitySnapshot,
-  capturePage,
-  type ScanContext,
-} from "./accessibility/snapshot.ts";
 import { BrowserEnvironment, runBrowserDoctor } from "./doctor.ts";
 import { EventLog } from "./event-log.ts";
 import { buildDaemonStatus, buildFleetOverview } from "./fleet.ts";
+import { FailureReports } from "./failure-reports.ts";
 import { ProfileStore } from "./profiles.ts";
-import { runAction } from "./run-action.ts";
+import { reportUrl } from "./report-redaction.ts";
 import { describeSession } from "./session-launch.ts";
 import { SessionPool } from "./session-pool.ts";
+import { TabOperations } from "./tab-operations.ts";
 import * as TA from "./tab-actions.ts";
 import * as TQ from "./tab-queries.ts";
 import {
@@ -49,7 +46,6 @@ export class BrowserManager {
   private readonly extensionsDir: string;
   private readonly recordingsDir: string;
   private readonly idpiMode: Wire.IdpiBlockMode;
-  private readonly extraTrustedDomains: readonly string[];
   private readonly navigationPolicy: NavigationPolicy;
   private readonly capabilityOverrides:
     | Readonly<Partial<Record<BrowserCapability, boolean>>>
@@ -60,6 +56,8 @@ export class BrowserManager {
   private readonly tabs = new Map<string, ManagedTab>();
   private readonly events: EventLog;
   private readonly heartbeats = new Map<string, Fleet.HostHeartbeat>();
+  private readonly operations: TabOperations;
+  readonly reports: FailureReports;
   readonly pool: SessionPool;
   readonly profiles: ProfileStore;
 
@@ -69,6 +67,14 @@ export class BrowserManager {
     this.startedMs = Date.now();
     this.startedAt = new Date(this.startedMs).toISOString();
     this.events = new EventLog(this.host);
+    this.reports = new FailureReports({
+      host: this.host,
+      directory: options.reportsDir,
+      enabled: options.failureReportsEnabled ?? true,
+      onSaveError: (error) => options.onReportSaveError?.(error),
+      capabilityOverrides: options.capabilityOverrides,
+      getOwnedTab: (scope, tabId) => this.getOwnedTab(scope, tabId),
+    });
     this.adapter = options.adapter ?? new ChromiumAdapter();
     this.profilesDir = options.profilesDir;
     this.extensionsDir = options.extensionsDir;
@@ -80,7 +86,14 @@ export class BrowserManager {
       options.extensionsManifestPath,
     );
     this.idpiMode = options.idpiMode ?? "untrusted-external";
-    this.extraTrustedDomains = options.extraTrustedDomains ?? [];
+    this.operations = new TabOperations({
+      adapter: this.adapter,
+      tabs: this.tabs,
+      events: this.events,
+      reports: this.reports,
+      idpiMode: this.idpiMode,
+      extraTrustedDomains: options.extraTrustedDomains ?? [],
+    });
     this.navigationPolicy =
       options.navigationPolicy ?? DEFAULT_NAVIGATION_POLICY;
     this.capabilityOverrides = options.capabilityOverrides;
@@ -123,6 +136,7 @@ export class BrowserManager {
       mkdir(this.profilesDir, { recursive: true }),
       mkdir(this.extensionsDir, { recursive: true }),
       mkdir(this.recordingsDir, { recursive: true }),
+      this.reports.init(),
     ]);
     await this.env.refresh();
   }
@@ -162,18 +176,29 @@ export class BrowserManager {
       assertScopeCapability(scope, "addInitScript", this.capabilityOverrides);
     this.onActivity?.();
     const session = await this.pool.resolveForOpen(scope, input);
-    return openManagedTab({
+    const step =
+      input.url === undefined ? "open tab" : `open ${reportUrl(input.url)}`;
+    const opened = await openManagedTab({
       session,
       input,
       navigationPolicy: this.navigationPolicy,
       tabs: this.tabs,
-      onNavigationError: (url, detail) => {
-        this.events.recordTab("navigation_error", session, url, detail);
+      onNavigationError: (tab, error) => {
+        this.events.recordTab(
+          "navigation_error",
+          session,
+          input.url ?? null,
+          error instanceof Error ? error.message : String(error),
+        );
+        this.reports.fail({ tab, session }, step, error);
       },
       closeOnFailure: async (tabId) => {
         await this.closeTab(scope, tabId);
       },
     });
+    const tab = this.tabs.get(opened.id);
+    if (tab !== undefined) this.reports.succeed(tab, step);
+    return opened;
   }
   listTabs(
     scope: Wire.ScopeName,
@@ -195,12 +220,13 @@ export class BrowserManager {
   }
 
   /** With `keepLastHeadedPage`, never closes the window an operator is using. */
-  closeTabUnlessLast(
+  async closeTabUnlessLast(
     scope: Wire.ScopeName,
     tabId: string,
     keepLastHeadedPage: boolean,
   ): Promise<{ closed: boolean; kept: boolean }> {
-    return closeManagedTab({
+    await this.reports.settle(tabId);
+    return await closeManagedTab({
       scope,
       tabId,
       keepLastHeadedPage,
@@ -214,19 +240,21 @@ export class BrowserManager {
 
   navigate(scope: Wire.ScopeName, input: Wire.NavigateInput) {
     assertScopeCapability(scope, "browse", this.capabilityOverrides);
-    const { tab, session } = this.getOwnedTab(scope, input.tabId);
-    return navigateManagedTab({
-      tab,
-      input,
-      navigationPolicy: this.navigationPolicy,
-      onNavigationError: (url, detail) => {
-        this.events.recordTab("navigation_error", session, url, detail);
-      },
-    });
+    const owned = this.getOwnedTab(scope, input.tabId);
+    return this.reports.track(owned, `go to ${reportUrl(input.url)}`, () =>
+      navigateManagedTab({
+        tab: owned.tab,
+        input,
+        navigationPolicy: this.navigationPolicy,
+        onNavigationError: (url, detail) => {
+          this.events.recordTab("navigation_error", owned.session, url, detail);
+        },
+      }),
+    );
   }
 
   wait = (s: Wire.ScopeName, i: Wire.WaitInput) =>
-    TQ.waitOnTab(this.getOwnedTab(s, i.tabId).tab, i);
+    this.operations.wait(this.getOwnedTab(s, i.tabId), i);
   getUrl = (s: Wire.ScopeName, tabId: string) => ({
     url: this.getOwnedTab(s, tabId).tab.page.url(),
   });
@@ -234,68 +262,23 @@ export class BrowserManager {
     const target = TA.activeTarget(this.getOwnedTab(s, tabId).tab);
     return { html: await target.content(), url: target.url() };
   }
-  getText(s: Wire.ScopeName, tabId: string, maxChars = 32_000) {
-    const { tab, session } = this.getOwnedTab(s, tabId);
-    return TQ.readTabText({
-      tab,
-      maxChars,
-      idpiMode: this.idpiMode,
-      extraTrustedDomains: this.extraTrustedDomains,
-      onBlocked: (url, detail) => {
-        this.events.recordTab("idpi_blocked", session, url, detail);
-      },
-    });
-  }
-  private scanContext(s: Wire.ScopeName, tabId: string): ScanContext {
-    const { tab, session } = this.getOwnedTab(s, tabId);
-    return {
-      tab,
-      extraTrustedDomains: this.extraTrustedDomains,
-      onWarning: (url, detail) => {
-        this.events.recordTab("idpi_warning", session, url, detail);
-      },
-      onBlocked: (url, detail) => {
-        this.events.recordTab("idpi_blocked", session, url, detail);
-      },
-    };
-  }
-
-  snapshot(s: Wire.ScopeName, i: Wire.SnapshotInput) {
-    return TA.buildTabSnapshot({
-      ...this.scanContext(s, i.tabId),
-      adapter: this.adapter,
-      input: i,
-      idpiMode: this.idpiMode,
-    });
-  }
+  getText = (s: Wire.ScopeName, tabId: string, maxChars = 32_000) =>
+    this.operations.text(this.getOwnedTab(s, tabId), maxChars);
+  snapshot = (s: Wire.ScopeName, i: Wire.SnapshotInput) =>
+    this.operations.snapshot(this.getOwnedTab(s, i.tabId), i);
   accessibilitySnapshot = (s: Wire.ScopeName, i: AccessibilitySnapshotInput) =>
-    buildAccessibilitySnapshot(this.scanContext(s, i.tabId), i);
+    this.operations.accessibilitySnapshot(this.getOwnedTab(s, i.tabId), i);
   capture = (s: Wire.ScopeName, tabId: string) =>
-    capturePage(this.scanContext(s, tabId));
+    this.operations.capture(this.getOwnedTab(s, tabId));
   action(s: Wire.ScopeName, i: Wire.ActionInput) {
     assertScopeCapability(s, "browse", this.capabilityOverrides);
-    const { tab, session } = this.getOwnedTab(s, i.tabId);
-    return runAction({
-      adapter: this.adapter,
-      tab,
-      session,
-      tabs: this.tabs,
-      input: i,
-      onError: (url, detail) => {
-        this.events.recordTab("action_error", session, url, detail);
-      },
-    });
+    return this.operations.action(this.getOwnedTab(s, i.tabId), i);
   }
   screenshot = (s: Wire.ScopeName, i: Wire.ScreenshotInput) =>
     TA.captureTabScreenshot(this.adapter, this.getOwnedTab(s, i.tabId).tab, i);
   evaluate(s: Wire.ScopeName, i: Wire.EvaluateInput) {
     assertScopeCapability(s, "evaluate", this.capabilityOverrides);
-    return TQ.evaluateOnTab({
-      tab: this.getOwnedTab(s, i.tabId).tab,
-      input: i,
-      idpiMode: this.idpiMode,
-      extraTrustedDomains: this.extraTrustedDomains,
-    });
+    return this.operations.evaluate(this.getOwnedTab(s, i.tabId), i);
   }
   async addInitScript(s: Wire.ScopeName, i: Wire.AddInitScriptInput) {
     assertScopeCapability(s, "addInitScript", this.capabilityOverrides);

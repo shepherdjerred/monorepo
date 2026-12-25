@@ -24,6 +24,7 @@ import {
   handleReapSubcommand,
   handleSessionSubcommand,
 } from "./lifecycle.ts";
+import { handleReportsSubcommand } from "./reports.ts";
 
 const HANDLERS: Readonly<Record<string, (args: string[]) => Promise<void>>> = {
   daemon: handleDaemonSubcommand,
@@ -33,6 +34,7 @@ const HANDLERS: Readonly<Record<string, (args: string[]) => Promise<void>>> = {
   diff: (args) => runBrowserServerScript("diff-cli.ts", args),
   doctor: handleDoctorSubcommand,
   reap: handleReapSubcommand,
+  reports: handleReportsSubcommand,
   session: handleSessionSubcommand,
   profile: handleProfileSubcommand,
   open: handleOpenSubcommand,

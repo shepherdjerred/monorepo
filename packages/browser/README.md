@@ -84,6 +84,29 @@ Chrome will not start while they are there. Both browsers must use
 `--password-store=basic`, which Patchright already passes. Persistent cookies,
 `localStorage`, and IndexedDB survive; session cookies do not.
 
+## Failure reports
+
+When a page load, action, read, or script fails, the service saves a report: a
+screenshot, the recent steps, failed requests, and errors that Chromium logged.
+A caller can also report a page that loaded but is wrong, such as a human check,
+with `POST /v1/tabs/:tabId/report`. Read reports in Hub at `/browsers`, or with
+`toolkit browser reports list` and `view`.
+
+- A failure marked `retryable` is saved only when the same step fails again in a
+  row.
+- Reports never hold typed text, script source, cookies, headers, or bodies.
+  Addresses lose their query string. A page that shows a password or one-time
+  code field gets no screenshot. Other screenshots can show private content.
+- Patchright hides a page's own console output and script errors, so reports do
+  not have them either.
+- Saving never changes the failure the caller sees. A closing tab waits for its
+  report, at most a few seconds.
+- They are kept for 7 days, up to 200 reports and 200 MB, in `/data/reports` on
+  the cluster and `~/.toolkit/browser/reports` on a device. A scope reads only its
+  own; Hub reads all but cannot create one.
+- `browser-failure-reports-enabled` turns saving off on the cluster at its next
+  start.
+
 ## Browser binary
 
 `toolkit browser setup` installs the Chromium that Patchright pins into

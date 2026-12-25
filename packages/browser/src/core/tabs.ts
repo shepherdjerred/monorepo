@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { Page, Response } from "patchright-core";
+import type { Page, Request, Response } from "patchright-core";
 import type {
   NavigateInput,
   OpenTabInput,
@@ -11,6 +11,7 @@ import {
   type NavigationPolicy,
   sanitizeUrl,
 } from "#security/policy.ts";
+import { reportUrl } from "./report-redaction.ts";
 import {
   bestEffort,
   type ManagedSession,
@@ -21,6 +22,25 @@ import {
 const MAX_CONSOLE_PER_TAB = 200;
 const MAX_ERRORS_PER_TAB = 100;
 const MAX_NETWORK_PER_TAB = 500;
+
+function recordFailedRequest(
+  tab: ManagedTab,
+  request: Request,
+  status: number | null,
+  error: string | null,
+): void {
+  pushBounded(
+    tab.failedRequests,
+    {
+      timestamp: new Date().toISOString(),
+      method: request.method(),
+      url: reportUrl(request.url()),
+      status,
+      error,
+    },
+    MAX_ERRORS_PER_TAB,
+  );
+}
 
 export function createManagedTab(options: {
   readonly session: ManagedSession;
@@ -36,10 +56,13 @@ export function createManagedTab(options: {
     page: options.page,
     activeFrame: null,
     lastSnapshotText: undefined,
+    refLabels: new Map(),
     accessibility: null,
     consoleLog: [],
     pageErrors: [],
     networkLog: [],
+    steps: [],
+    failedRequests: [],
     createdAt: new Date(now).toISOString(),
     lastActiveAt: now,
   };
@@ -91,6 +114,18 @@ export function createManagedTab(options: {
         timestamp: new Date().toISOString(),
       },
       MAX_NETWORK_PER_TAB,
+    );
+    if (response.status() >= 400) {
+      recordFailedRequest(tab, req, response.status(), null);
+    }
+  });
+
+  options.page.on("requestfailed", (request) => {
+    recordFailedRequest(
+      tab,
+      request,
+      null,
+      request.failure()?.errorText ?? null,
     );
   });
 
@@ -178,7 +213,7 @@ export async function openManagedTab(options: {
   readonly input: OpenTabInput;
   readonly navigationPolicy: NavigationPolicy;
   readonly tabs: Map<string, ManagedTab>;
-  readonly onNavigationError: (url: string, detail: string) => void;
+  readonly onNavigationError: (tab: ManagedTab, error: unknown) => void;
   readonly closeOnFailure: (tabId: string) => Promise<void>;
 }): Promise<TabInfo> {
   if (options.input.url !== undefined) {
@@ -201,10 +236,7 @@ export async function openManagedTab(options: {
         timeout: options.input.timeoutMs,
       });
     } catch (error) {
-      options.onNavigationError(
-        options.input.url,
-        error instanceof Error ? error.message : String(error),
-      );
+      options.onNavigationError(tab, error);
       await bestEffort(() => options.closeOnFailure(tab.id));
       throw error;
     }

@@ -15,6 +15,8 @@ const ALLOWED_READ_PROCEDURES: ReadonlySet<string> = new Set([
   "sessions.list",
   "profiles.list",
   "tabs.list",
+  "reports.list",
+  "reports.get",
 ]);
 
 const ALLOWED_WRITE_PROCEDURES: ReadonlySet<string> = new Set([

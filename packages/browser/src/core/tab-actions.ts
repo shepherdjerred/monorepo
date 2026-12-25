@@ -1,5 +1,6 @@
 import type { Frame, Locator, Page } from "patchright-core";
 import sharp from "sharp";
+import { refLabels } from "./report-redaction.ts";
 import type {
   ActionInput,
   ActionResult,
@@ -93,6 +94,7 @@ export async function buildTabSnapshot(options: {
   const parsed = parseAiAriaSnapshot(rawAriaYaml, {
     interactive: input.interactive,
   });
+  tab.refLabels = refLabels(parsed.nodes);
   const url = activeTarget(tab).url();
   let title: string;
   try {

@@ -8,6 +8,7 @@
     "./protocol/*": "./src/protocol/*",
     "./contract": "./src/contract/schemas.ts",
     "./fleet-contract": "./src/contract/fleet-schemas.ts",
+    "./report-contract": "./src/contract/report-schemas.ts",
     "./trpc-contract": "./src/contract/trpc-contract.ts",
     "./client": "./src/client/index.ts",
     "./router": "./src/server/trpc.ts",

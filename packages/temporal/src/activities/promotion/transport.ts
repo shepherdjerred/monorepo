@@ -18,6 +18,7 @@ import {
 import { PromotionBrowser } from "./browser.ts";
 import { approvedDiscordCopy } from "./publication/approved-copy.ts";
 import { ensurePromotionDiscord } from "./discord-session.ts";
+import { reportBlockedRun } from "./access/failure-report.ts";
 import { savePromotionEvidence } from "./publication/evidence.ts";
 import {
   BuiltByBitNativeBump,
@@ -138,7 +139,6 @@ export function promotionTransport(input: {
           throw new Error("Discord transport unavailable");
         return discordTransport.capture();
       }
-      const save = saveEvidence;
       if (input.target.id.startsWith("reddit-")) {
         if (expectedReceipt === null)
           throw new Error("Public capture requires the selected receipt");
@@ -148,7 +148,7 @@ export function promotionTransport(input: {
           url: page.url,
           ...promotionBrowserConnection(),
           signal: input.signal,
-          saveEvidence: save,
+          saveEvidence,
           expectedQuote: expectedReceipt.quote,
           beforeRedditNavigation: input.beforeRedditNavigation,
         });
@@ -173,14 +173,14 @@ export function promotionTransport(input: {
           );
           return {
             ...page,
-            screenshotKey: await save(await publicBrowser.screenshot()),
+            screenshotKey: await saveEvidence(await publicBrowser.screenshot()),
           };
         } finally {
           await publicBrowser.close();
         }
       }
       const page = await browser.receiptSnapshot();
-      const screenshotKey = await save(await browser.screenshot());
+      const screenshotKey = await saveEvidence(await browser.screenshot());
       return { ...page, screenshotKey };
     },
   });
@@ -240,6 +240,7 @@ export function promotionTransport(input: {
       ? new BuiltByBitNativeBump({ browser, journal, saveEvidence })
       : undefined;
   return {
+    browser,
     journal,
     handle: createPromotionToolHandler({
       ...input,
@@ -267,8 +268,7 @@ export function promotionTransport(input: {
         result.receipt.url = publicRedditReceiptUrl(result.receipt.url);
         expectedReceipt = result.receipt;
       }
-      /* Browser evidence is checked by the journal. */
-      return Promise.resolve();
+      return reportBlockedRun(browser, result);
     },
     audit: () => ({}),
     close: () => browser.close(),

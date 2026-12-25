@@ -40,10 +40,12 @@ import {
   BrowserSessionsSection,
   BrowserTabsSection,
 } from "./fleet-sections.tsx";
+import { BrowserFailuresSection } from "./failures-section.tsx";
 import "./browsers.css";
 
 const VIEW_TAB_OPTIONS: readonly TabOption<BrowsersViewTab>[] = [
   { value: "all", label: "Overview" },
+  { value: "failures", label: "Failures" },
   { value: "hosts", label: "Hosts" },
   { value: "sessions", label: "Sessions" },
   { value: "tabs", label: "Tabs" },
@@ -222,6 +224,14 @@ export function BrowsersFleetPageView(): React.JSX.Element {
           }}
         />
       )}
+
+      {activeTab === "all" || activeTab === "failures" ? (
+        <BrowserFailuresSection
+          host={search.host}
+          query={search.q}
+          {...(activeTab === "all" ? { limit: 5 } : {})}
+        />
+      ) : null}
 
       <LoadingBlock
         values={{ overview: Loaded.fromQuery(overviewQuery, ["browsers"]) }}

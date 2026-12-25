@@ -17,6 +17,10 @@
       "reason": "Needs Chromium: runs as test:browser in the Playwright lane (ci/scripts/selection/playwright-targets.ts)."
     },
     {
+      "path": "test/failure-reports.integration.test.ts",
+      "reason": "Needs Chromium: runs as test:browser in the Playwright lane (ci/scripts/selection/playwright-targets.ts)."
+    },
+    {
       "path": "test/profile-locks.integration.test.ts",
       "reason": "Needs Chromium: runs as test:browser in the Playwright lane (ci/scripts/selection/playwright-targets.ts)."
     },

@@ -169,4 +169,23 @@
     font-size: var(--ui-text-sm);
     overflow-wrap: anywhere;
   }
+
+  .hub-browsers-log-row {
+    display: grid;
+    grid-template-columns: 7rem minmax(0, 1fr);
+    align-items: baseline;
+    gap: var(--ui-space-3);
+    padding: var(--ui-space-2) var(--ui-gutter);
+    border-block-end: 1px solid var(--ui-line-soft);
+    background: var(--ui-panel);
+  }
+
+  .hub-browsers-shot {
+    display: block;
+    max-inline-size: calc(100% - 2 * var(--ui-gutter));
+    max-block-size: 70vh;
+    margin: var(--ui-space-3) var(--ui-gutter);
+    border: 1px solid var(--ui-line);
+    border-radius: var(--ui-radius-sm);
+  }
 }

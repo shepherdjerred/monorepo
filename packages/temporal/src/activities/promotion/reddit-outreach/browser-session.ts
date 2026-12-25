@@ -5,6 +5,7 @@ import {
 } from "#shared/promotion/model.ts";
 import { PromotionBrowser } from "#activities/promotion/browser.ts";
 import { promotionBrowserConnection } from "#activities/promotion/transport.ts";
+import { reportPageFailure } from "#activities/promotion/access/failure-report.ts";
 import type { PromotionStore } from "#activities/promotion/store.ts";
 import type { RedditListingPost } from "#activities/promotion/reddit-discovery/model.ts";
 import {
@@ -76,6 +77,12 @@ export function createRedditOutreachBrowser(input: {
         const result = await task(tab);
         await recordRedditAccountSuccess(input.store);
         return result;
+      } catch (error: unknown) {
+        // Running out of page opens, or being cancelled, says nothing about
+        // the page.
+        if (!(error instanceof RedditNavigationBudget) && !input.signal.aborted)
+          await reportPageFailure(tab, error);
+        throw error;
       } finally {
         await tab.close().catch((error: unknown) => {
           input.onCleanupFailure(error);

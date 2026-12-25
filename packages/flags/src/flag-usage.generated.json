@@ -399,6 +399,20 @@
         "count": 1
       }
     ],
+    "browser-failure-reports-enabled": [
+      {
+        "package": "@shepherdjerred/browser",
+        "file": "packages/browser/src/server/cluster-flags.ts",
+        "kind": "call-argument",
+        "count": 1
+      },
+      {
+        "package": "@shepherdjerred/browser",
+        "file": "packages/browser/src/server/cluster-flags.ts",
+        "kind": "config-flag-name",
+        "count": 1
+      }
+    ],
     "browser-idpi-block-mode": [
       {
         "package": "@shepherdjerred/browser",

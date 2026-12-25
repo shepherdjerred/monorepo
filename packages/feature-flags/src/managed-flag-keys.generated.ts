@@ -599,6 +599,7 @@ export type ArtifactsFlagKey = (typeof ARTIFACTS_FLAG_KEYS)[number];
 
 export const BROWSER_BOOLEAN_FLAG_KEYS = [
   "browser-stealth-xvfb-enabled",
+  "browser-failure-reports-enabled",
 ] as const;
 
 export type BrowserBooleanFlagKey = (typeof BROWSER_BOOLEAN_FLAG_KEYS)[number];

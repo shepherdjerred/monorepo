@@ -1579,7 +1579,7 @@
     "packages/temporal/src/activities/ops/renovate-delta/renovate-delta.ts": 482,
     "packages/temporal/src/activities/ops/renovate-delta/web-researcher.ts": 485,
     "packages/temporal/src/activities/promotion/agent.ts": 489,
-    "packages/temporal/src/activities/promotion/browser.ts": 453,
+    "packages/temporal/src/activities/promotion/browser.ts": 451,
     "packages/temporal/src/activities/promotion/control/absence-resolution.ts": 454,
     "packages/temporal/src/activities/promotion/discord-preview.ts": 478,
     "packages/temporal/src/activities/promotion/reddit-discovery/browser-reader.ts": 440,

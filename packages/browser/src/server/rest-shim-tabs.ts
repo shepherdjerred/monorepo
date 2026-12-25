@@ -1,6 +1,7 @@
 import type { Hono } from "hono";
 import { z } from "zod";
 import { AccessibilitySnapshotInputSchema } from "#contract/accessibility-schemas.ts";
+import { CreateReportInputSchema } from "#contract/report-schemas.ts";
 import {
   ActionInputSchema,
   type ActionKind,
@@ -296,6 +297,18 @@ export function mountTabRestShim(
             ? {}
             : { postState: result.postState }),
         },
+      });
+    }),
+  );
+
+  app.post("/v1/tabs/:tabId/report", (c) =>
+    withScope(c, resolveScope, async (scope) => {
+      const { reason } = CreateReportInputSchema.omit({ tabId: true }).parse(
+        await readOptionalJson(c.req.raw),
+      );
+      const tabId = c.req.param("tabId");
+      return c.json({
+        reportId: await manager.reports.create(scope, { tabId, reason }),
       });
     }),
   );

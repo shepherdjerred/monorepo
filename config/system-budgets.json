@@ -32,16 +32,16 @@
     "packages/alert-dashboard": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 65549,
-        "modules": 318,
-        "transitivePairs": 6251,
-        "edgesPerModule": 3.21,
-        "exports": 1441,
+        "sourceLines": 69441,
+        "modules": 341,
+        "transitivePairs": 6616,
+        "edgesPerModule": 3.22,
+        "exports": 1517,
         "entryPoints": 1,
         "versionedIds": 6,
         "workspaceDeps": 22
       },
-      "reason": null
+      "reason": "Added the browser failure list and report page at /browsers, so an operator can see why a browser job failed without reproducing it."
     },
     "packages/analytics": {
       "mode": "growing",
@@ -116,16 +116,16 @@
     "packages/browser": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 10606,
-        "modules": 64,
-        "transitivePairs": 752,
-        "edgesPerModule": 3.13,
-        "exports": 326,
-        "entryPoints": 10,
+        "sourceLines": 11632,
+        "modules": 71,
+        "transitivePairs": 898,
+        "edgesPerModule": 3.27,
+        "exports": 350,
+        "entryPoints": 11,
         "versionedIds": 0,
         "workspaceDeps": 6
       },
-      "reason": "Added accessibility snapshots, paired captures, and checked at-most-once actions (src/core/accessibility), which Storm promotion needs before it can act on signed-in accounts without PinchTab."
+      "reason": "Added failure reports: a store with size and age limits, redaction, screenshots that skip secret fields, and a client-safe contract that Hub and toolkit share (src/core/report-*.ts, src/contract/report-schemas.ts)."
     },
     "packages/code-review": {
       "mode": "growing",

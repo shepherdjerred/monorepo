@@ -10,6 +10,7 @@ const manager = new BrowserManager({
   extensionsDir: path.join(dir, "extensions"),
   browsersDir: path.join(dir, "browsers"),
   recordingsDir: path.join(dir, "recordings"),
+  reportsDir: path.join(dir, "reports"),
 });
 await manager.init();
 for (const name of ["storm-promotion-a", "storm-promotion-b"]) {

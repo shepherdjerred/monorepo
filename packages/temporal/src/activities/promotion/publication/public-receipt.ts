@@ -1,6 +1,7 @@
 import type { PromotionTarget } from "#shared/promotion/model.ts";
 import { PromotionBrowser } from "#activities/promotion/browser.ts";
 import { isPageNotReady } from "#activities/promotion/access/browser-http-error.ts";
+import { reportPageFailure } from "#activities/promotion/access/failure-report.ts";
 import { promotionObservationText } from "./observation.ts";
 
 export function publicRedditRemoval(text: string) {
@@ -114,6 +115,9 @@ export async function capturePublicRedditReceipt(input: {
         );
       await Bun.sleep(250);
     }
+  } catch (error: unknown) {
+    await reportPageFailure(browser, error);
+    throw error;
   } finally {
     await browser.close();
   }

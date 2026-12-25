@@ -18,11 +18,19 @@ import {
   installHubJsdomGlobals,
 } from "#client/test-mount.tsx";
 
-import { browserFleetOverviewQuery } from "./api.ts";
+import {
+  browserFleetOverviewQuery,
+  browserReportQuery,
+  browserReportsQuery,
+} from "./api.ts";
 import {
   browsersClientModule,
   createBrowsersPaletteSearch,
 } from "./client.tsx";
+import {
+  FIXTURE_REPORT_SUMMARIES,
+  fixtureReportDetail,
+} from "./fixture-reports.ts";
 import { filterFleet } from "./fleet-hosts-section.tsx";
 
 installHubJsdomGlobals();
@@ -186,6 +194,7 @@ describe("Hub Browsers client module", () => {
           browserFleetOverviewQuery().queryKey,
           SAMPLE_OVERVIEW,
         );
+        queryClient.setQueryData(browserReportsQuery().queryKey, []);
       });
 
       await vi.waitFor(() => {
@@ -216,6 +225,7 @@ describe("Hub Browsers client module", () => {
         browserFleetOverviewQuery().queryKey,
         SAMPLE_OVERVIEW,
       );
+      queryClient.setQueryData(browserReportsQuery().queryKey, []);
     });
 
     await vi.waitFor(() => {
@@ -251,6 +261,7 @@ describe("Hub Browsers client module", () => {
         browserFleetOverviewQuery().queryKey,
         SAMPLE_OVERVIEW,
       );
+      queryClient.setQueryData(browserReportsQuery().queryKey, []);
     });
 
     await vi.waitFor(() => {
@@ -297,6 +308,7 @@ describe("Hub Browsers client module", () => {
         browserFleetOverviewQuery().queryKey,
         SAMPLE_OVERVIEW,
       );
+      queryClient.setQueryData(browserReportsQuery().queryKey, []);
     });
     const button = (label: string): HTMLButtonElement => {
       const found = [...container.querySelectorAll("button")].find(
@@ -323,6 +335,79 @@ describe("Hub Browsers client module", () => {
     await userEvent.type(field, "Example Live");
     await vi.waitFor(() => {
       expect(field.value).toBe("Example Live");
+    }, 10_000);
+  }, 20_000);
+});
+
+describe("Hub browser failure reports", () => {
+  it.each([VIEWPORTS.desktop, VIEWPORTS.mobile])(
+    "leads from a failure in the list to its evidence at $width px",
+    async (viewport) => {
+      setTheme("dark");
+      await setViewport(viewport);
+      const [first, second] = FIXTURE_REPORT_SUMMARIES;
+      if (first === undefined || second === undefined)
+        throw new Error("The fixtures need two reports");
+      const { container } = await mountHub(
+        "/browsers?tab=failures",
+        (queryClient) => {
+          queryClient.setQueryData(
+            browserFleetOverviewQuery().queryKey,
+            SAMPLE_OVERVIEW,
+          );
+          queryClient.setQueryData(
+            browserReportsQuery().queryKey,
+            FIXTURE_REPORT_SUMMARIES,
+          );
+          for (const { id } of FIXTURE_REPORT_SUMMARIES)
+            queryClient.setQueryData(
+              browserReportQuery(id).queryKey,
+              fixtureReportDetail(id),
+            );
+        },
+      );
+      const link = await vi.waitFor(() => {
+        const found = container.querySelector<HTMLAnchorElement>(
+          `a[href="/browsers/reports/${first.id}"]`,
+        );
+        if (found === null) throw new Error("No link to the report");
+        return found;
+      }, 10_000);
+      expect(container.textContent).toContain(second.reason);
+      expectNoHorizontalOverflow();
+      await expectNoAxeViolations(container);
+
+      await userEvent.click(link);
+      await vi.waitFor(() => {
+        const image = container.querySelector<HTMLImageElement>("main img");
+        expect(image?.naturalWidth).toBe(640);
+      }, 10_000);
+      expect(container.textContent).toContain('click button "Post" (e12)');
+      expect(container.textContent).toContain("403 POST");
+      expectNoHorizontalOverflow();
+      await expectNoAxeViolations(container);
+    },
+    20_000,
+  );
+
+  it("says why a report has no screenshot", async () => {
+    const report = FIXTURE_REPORT_SUMMARIES.find(
+      (summary) => !summary.hasScreenshot,
+    );
+    if (report === undefined) throw new Error("No report without a screenshot");
+    const { container } = await mountHub(
+      `/browsers/reports/${report.id}`,
+      (queryClient) => {
+        queryClient.setQueryData(
+          browserReportQuery(report.id).queryKey,
+          fixtureReportDetail(report.id),
+        );
+      },
+    );
+    await vi.waitFor(() => {
+      expect(container.textContent).toContain(
+        "Screenshot withheld: The page showed a password",
+      );
     }, 10_000);
   }, 20_000);
 });

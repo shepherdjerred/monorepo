@@ -2,6 +2,10 @@ import type {
   DoctorReport,
   FleetOverview,
 } from "@shepherdjerred/browser/fleet-contract";
+import type {
+  FailureReportDetail,
+  FailureReportSummary,
+} from "@shepherdjerred/browser/report-contract";
 import type { AppRouter } from "@shepherdjerred/browser/trpc-contract";
 import { searchText, zodSearch } from "@shepherdjerred/console-client";
 import { queryOptions } from "@tanstack/react-query";
@@ -16,6 +20,7 @@ export const browsersTrpcClient = createTRPCClient<AppRouter>({
 
 export const BROWSERS_VIEW_TABS = [
   "all",
+  "failures",
   "hosts",
   "sessions",
   "tabs",
@@ -42,6 +47,26 @@ export function browserFleetOverviewQuery() {
       browsersTrpcClient.fleet.overview.query(undefined, { signal }),
     refetchInterval: 10_000,
     staleTime: 5000,
+  });
+}
+
+export function browserReportsQuery() {
+  return queryOptions({
+    queryKey: ["hub-browsers", "reports"] as const,
+    queryFn: ({ signal }): Promise<readonly FailureReportSummary[]> =>
+      browsersTrpcClient.reports.list.query({ limit: 200 }, { signal }),
+    refetchInterval: 30_000,
+    staleTime: 10_000,
+  });
+}
+
+/** A saved report never changes, so it is read once. */
+export function browserReportQuery(id: string) {
+  return queryOptions({
+    queryKey: ["hub-browsers", "report", id] as const,
+    queryFn: ({ signal }): Promise<FailureReportDetail> =>
+      browsersTrpcClient.reports.get.query({ id }, { signal }),
+    staleTime: Infinity,
   });
 }
 

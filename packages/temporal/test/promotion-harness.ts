@@ -58,6 +58,7 @@ export async function startPromotionService() {
     extensionsManifestPath,
     browsersDir: path.join(directory, "browsers"),
     recordingsDir: path.join(directory, "recordings"),
+    reportsDir: path.join(directory, "reports"),
   });
   await manager.init();
   const app = createBrowserApp({
