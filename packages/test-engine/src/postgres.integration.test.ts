@@ -201,6 +201,32 @@ describe("test-engine PostgreSQL integration", () => {
     expect(rows).toHaveLength(1);
   });
 
+  it("stores executions under time-ordered ids", async () => {
+    if (handle === undefined) {
+      throw new Error("Test database handle was not initialized");
+    }
+    const [sample] = buildSampleRuns(new Date("2026-12-06T20:00:00.000Z"));
+    if (sample === undefined) throw new Error("No sample run");
+    const { runId } = await new PrismaTestEngineRepository(
+      handle.prisma,
+    ).ingestRun({
+      ...sample,
+      pipelineNumber: 990_001,
+      workflow: "ordered-ids",
+    });
+
+    // Random ids would rewrite primary key pages all over the index.
+    const stored = await handle.prisma.testExecution.findMany({
+      where: { runId },
+      select: { id: true },
+    });
+    expect(stored).toHaveLength(sample.testCases.length);
+    for (const { id } of stored) {
+      expect(id).toMatch(/^[\da-f]{8}-[\da-f]{4}-7[\da-f]{3}-/u);
+    }
+    await handle.prisma.testRun.delete({ where: { id: runId } });
+  });
+
   it("ingests runs idempotently and answers overview, flakes, slowest, coverage, and run detail queries", async () => {
     if (handle === undefined) {
       throw new Error("Test database handle was not initialized");
