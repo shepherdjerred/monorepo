@@ -65,6 +65,22 @@ describe("ZFS WAL settings on every Zalando cluster", () => {
   });
 });
 
+describe("single-app PostgreSQL volume size", () => {
+  it.each([
+    ["the 32Gi default", {}, "32Gi"],
+    ["a larger size for one app", { volumeSize: "96Gi" }, "96Gi"],
+  ] as const)("renders %s", (_name, options, size) => {
+    const cluster = clusterOf((chart) =>
+      createSingleAppPostgreSQL(chart, {
+        app: "example",
+        userFlags: [],
+        ...options,
+      }),
+    );
+    expect(cluster?.spec?.volume?.size).toBe(size);
+  });
+});
+
 describe("single-app PostgreSQL storageClass", () => {
   it.each(["flags", "new-service"])(
     "provisions %s on compressed zfs-ssd-lz4 by default",

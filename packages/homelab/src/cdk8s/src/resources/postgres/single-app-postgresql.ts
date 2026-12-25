@@ -44,6 +44,8 @@ type SingleAppPostgreSQLOptions = {
   postgresqlParameters?: Readonly<Record<string, string>>;
   /** Per-cluster resource request/limit overrides for heavier writers. */
   resources?: SingleAppPostgreSQLResources;
+  /** Volume size when the shared default is too small. It can never be lowered. */
+  volumeSize?: string;
 };
 
 /**
@@ -70,6 +72,7 @@ export function createSingleAppPostgreSQL(
     userFlags,
     postgresqlParameters,
     resources,
+    volumeSize = "32Gi",
   }: SingleAppPostgreSQLOptions,
 ) {
   const database = singleAppDatabaseName(app);
@@ -89,7 +92,7 @@ export function createSingleAppPostgreSQL(
         // 32Gi: Postgres block churn makes the retained Velero ZFS snapshots
         // (~26/dataset) balloon well past the live data. An 8Gi volume filled
         // to 0B (snapshots + data) and wedged writes (bugsink, 2026-05).
-        size: "32Gi",
+        size: volumeSize,
         storageClass: GRANDFATHERED_ZFS_SSD_POSTGRES_APPS.has(app)
           ? NVME_STORAGE_CLASS
           : NVME_STORAGE_CLASS_LZ4,

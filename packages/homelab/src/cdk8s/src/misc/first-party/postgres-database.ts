@@ -55,6 +55,7 @@ type SingleAppDatabaseOptions = {
       userFlags: PostgresqlSpecUsers[];
       postgresqlParameters?: Readonly<Record<string, string>>;
       resources?: SingleAppPostgreSQLResources;
+      volumeSize?: string;
     }
   | {
       /** Connect to a cluster another chart owns. */
@@ -136,6 +137,9 @@ export function singleAppDatabase(
       ...(options.resources === undefined
         ? {}
         : { resources: options.resources }),
+      ...(options.volumeSize === undefined
+        ? {}
+        : { volumeSize: options.volumeSize }),
     });
   const credentials = Secret.fromSecretName(
     chart,

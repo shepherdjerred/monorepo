@@ -31,7 +31,7 @@ Declared pod requests are slightly higher than admitted requests because the
 halves CPU requests and scales memory requests to 85% on `torvalds`.
 
 Disk usage is dominated by data volume rather than cluster count. Every app
-cluster requests a `32Gi` PVC on `zfs-ssd` or `zfs-ssd-lz4`, as defined in
+cluster requests a `32Gi` PVC by default on `zfs-ssd` or `zfs-ssd-lz4`, as defined in
 [`single-app-postgresql.ts`](https://github.com/shepherdjerred/monorepo/blob/main/packages/homelab/src/cdk8s/src/resources/postgres/single-app-postgresql.ts).
 Because OpenEBS ZFS LocalPV is thin-provisioned with LZ4 compression, empty
 headroom consumes nothing on disk. `temporal` and `woodpecker` account for
@@ -65,6 +65,8 @@ Block churn from retained ZFS snapshots once filled an `8Gi` Bugsink dataset to
 zero bytes and wedged writes. That incident raised the default volume cap to
 `32Gi` in
 [`single-app-postgresql.ts`](https://github.com/shepherdjerred/monorepo/blob/main/packages/homelab/src/cdk8s/src/resources/postgres/single-app-postgresql.ts).
+An app whose snapshots outgrow that sets `volumeSize` in its chart, as Test
+Engine does with `96Gi`. A volume can grow in place but never shrink.
 Separate clusters keep a runaway query, connection leak, or WAL burst from
 stalling unrelated services.
 
