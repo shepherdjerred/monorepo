@@ -261,6 +261,14 @@
         "count": 1
       }
     ],
+    "analytics-console-capture-enabled": [
+      {
+        "package": "@shepherdjerred/analytics",
+        "file": "packages/analytics/src/infrastructure/config.ts",
+        "kind": "config-flag-name",
+        "count": 1
+      }
+    ],
     "analytics-daily-row-limit": [
       {
         "package": "@shepherdjerred/analytics",
@@ -3337,7 +3345,6 @@
     ]
   },
   "unreferenced": [
-    "analytics-console-capture-enabled",
     "finance-sync-enabled",
     "mailbox-sync-enabled",
     "the-storm-rwf-bomb-effects-enabled",

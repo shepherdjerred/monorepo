@@ -1,9 +1,10 @@
-import type {
-  DashboardInput,
-  DashboardOutput,
-  DashboardTile,
-} from "#shared/contract.ts";
-import { BUILTIN_DASHBOARD_MAP } from "#shared/dashboards.ts";
+import {
+  BUILTIN_DASHBOARD_MAP,
+  type DashboardInput,
+  type DashboardOutput,
+  type DashboardTile,
+} from "#shared/dashboards.ts";
+import { buildConsoleLatencyTiles } from "./dashboard-console-latency.ts";
 import {
   buildScoutFeaturesTiles,
   buildScoutGrowthTiles,
@@ -61,6 +62,9 @@ export async function buildBuiltinDashboard(
         input.stage,
         now,
       );
+      break;
+    case "console-latency":
+      tiles = await buildConsoleLatencyTiles(repo, windowDays, now);
       break;
   }
 

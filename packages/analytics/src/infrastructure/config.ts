@@ -78,6 +78,12 @@ export function analyticsBehaviorConfig(options?: {
         default: true,
         names: { flag: "analytics-ingest-enabled" },
       },
+      consoleCaptureEnabled: {
+        schema: z.boolean(),
+        sources: ["flag", "default"] as const,
+        default: true,
+        names: { flag: "analytics-console-capture-enabled" },
+      },
       sqlExplorerEnabled: {
         schema: z.boolean(),
         sources: ["flag", "default"] as const,
@@ -102,6 +108,7 @@ export function analyticsBehaviorConfig(options?: {
               targetingKey: "analytics",
               kinds: {
                 ingestEnabled: "boolean",
+                consoleCaptureEnabled: "boolean",
                 sqlExplorerEnabled: "boolean",
                 dailyRowLimit: flagValueKind("analytics-daily-row-limit"),
               },

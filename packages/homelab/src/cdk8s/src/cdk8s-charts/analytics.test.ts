@@ -11,6 +11,129 @@ const Manifest = z.looseObject({
 
 beforeEach(resetProbeRegistry);
 
+const Policy = z.looseObject({
+  kind: z.literal("NetworkPolicy"),
+  spec: z.looseObject({
+    ingress: z
+      .array(
+        z.object({
+          from: z.array(z.looseObject({})).optional(),
+          ports: z
+            .array(
+              z.object({ port: z.number().optional() }).catchall(z.unknown()),
+            )
+            .optional(),
+        }),
+      )
+      .optional(),
+  }),
+});
+
+test("only the tailnet, probes and Temporal workers reach the console listener", () => {
+  const rules = createAnalyticsChart(new App(), true)
+    .toJson()
+    .flatMap((manifest: unknown) => {
+      const policy = Policy.safeParse(manifest);
+      return policy.success ? (policy.data.spec.ingress ?? []) : [];
+    });
+  // A rule without ports, or with an unnumbered or ranged one, admits 7460 too.
+  const reaches7460 = rules.filter(
+    ({ ports }) =>
+      ports === undefined ||
+      ports.some((entry) => entry.port !== 7461 || "endPort" in entry),
+  );
+  const peers = reaches7460.map(({ from }) => from);
+  expect(peers).toMatchInlineSnapshot(`
+    [
+      [
+        {
+          "podSelector": {
+            "matchLabels": {
+              "app": "analytics",
+            },
+          },
+        },
+      ],
+      [
+        {
+          "namespaceSelector": {
+            "matchLabels": {
+              "kubernetes.io/metadata.name": "postgres-operator",
+            },
+          },
+        },
+      ],
+      [
+        {
+          "podSelector": {
+            "matchLabels": {
+              "cluster-name": "analytics-postgresql",
+            },
+          },
+        },
+      ],
+      [
+        {
+          "namespaceSelector": {
+            "matchLabels": {
+              "kubernetes.io/metadata.name": "prometheus",
+            },
+          },
+          "podSelector": {
+            "matchLabels": {
+              "app.kubernetes.io/instance": "prometheus-kube-prometheus-prometheus",
+              "app.kubernetes.io/name": "prometheus",
+            },
+          },
+        },
+      ],
+      [
+        {
+          "namespaceSelector": {
+            "matchLabels": {
+              "kubernetes.io/metadata.name": "prometheus",
+            },
+          },
+          "podSelector": {
+            "matchLabels": {
+              "app.kubernetes.io/instance": "prometheus-prometheus-blackbox-exporter",
+              "app.kubernetes.io/name": "prometheus-blackbox-exporter",
+            },
+          },
+        },
+      ],
+      [
+        {
+          "namespaceSelector": {
+            "matchLabels": {
+              "kubernetes.io/metadata.name": "tailscale",
+            },
+          },
+        },
+        {
+          "namespaceSelector": {
+            "matchLabels": {
+              "kubernetes.io/metadata.name": "temporal",
+            },
+          },
+          "podSelector": {
+            "matchExpressions": [
+              {
+                "key": "component",
+                "operator": "In",
+                "values": [
+                  "infra-worker",
+                  "discord-archive-worker",
+                ],
+              },
+            ],
+          },
+        },
+      ],
+    ]
+  `);
+});
+
 test("a prepared service renders only its activation marker", () => {
   const resources = createAnalyticsChart(new App(), false).toJson();
   expect(resources).toHaveLength(1);

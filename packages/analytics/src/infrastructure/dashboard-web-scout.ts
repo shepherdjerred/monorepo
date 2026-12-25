@@ -1,9 +1,6 @@
 import { AI_REFERRER_PROVIDERS } from "#domain/ai-referrers.ts";
-import type {
-  DashboardTile,
-  PropertyFilter,
-  StageFilter,
-} from "#shared/contract.ts";
+import type { PropertyFilter, StageFilter } from "#shared/contract.ts";
+import type { DashboardTile } from "#shared/dashboards.ts";
 import type { AnalyticsRepository } from "./repository.ts";
 
 const GEMINI_SPEC = AI_REFERRER_PROVIDERS.find((p) => p.id === "gemini");

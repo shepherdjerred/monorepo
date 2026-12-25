@@ -13,8 +13,6 @@ import {
   type Figure,
 } from "@shepherdjerred/console-ui";
 import { useSearchUpdate } from "@shepherdjerred/console-client";
-import type { DashboardId, DashboardTile } from "#shared/contract.ts";
-import { BUILTIN_DASHBOARD_MAP } from "#shared/dashboards.ts";
 import { useSiteOptions } from "#client/components/filters.tsx";
 import { UplotChart } from "#client/components/uplot-chart.tsx";
 import {
@@ -29,6 +27,11 @@ import {
   formatUsd,
 } from "#client/format.ts";
 import { errorMessage, useTRPC } from "#client/trpc.ts";
+import {
+  BUILTIN_DASHBOARD_MAP,
+  type DashboardId,
+  type DashboardTile,
+} from "#shared/dashboards.ts";
 
 const DASHBOARD_WINDOWS = [
   { value: "7", label: "7d" },
@@ -108,7 +111,7 @@ function DashboardTileView({
             columns={tile.columns}
             rows={tile.rows}
             exportFilename={`${dashboardId}-${tile.id}`}
-            emptyMessage="No rows in this time window."
+            emptyMessage={tile.emptyMessage ?? "No rows in this time window."}
           />
         </Section>
       );
@@ -208,6 +211,12 @@ export function DashboardPage({
           {errorMessage(dashboard.error, "Unable to refresh dashboard.")}
         </Banner>
       ) : null}
+
+      {dashboard.data?.notice === undefined ? null : (
+        <Banner severity="warning" role="status">
+          {dashboard.data.notice}
+        </Banner>
+      )}
 
       {dashboard.isPending ? (
         <State kind="loading">Loading {meta.name}…</State>

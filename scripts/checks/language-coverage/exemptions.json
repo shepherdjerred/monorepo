@@ -523,7 +523,7 @@
       "files": {
         "packages/agents": 7,
         "packages/alert-dashboard": 2,
-        "packages/analytics": 2,
+        "packages/analytics": 3,
         "packages/antispam": 1,
         "packages/artifacts": 4,
         "packages/delivery": 21,

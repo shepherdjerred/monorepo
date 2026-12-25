@@ -8,6 +8,7 @@ export type AnalyticsMetrics = {
   readonly queryDurationSeconds: Histogram<"procedure">;
   readonly sqlQueriesTotal: Counter<"status">;
   readonly pinterestSyncRowsTotal: Counter<"kind">;
+  readonly consoleTelemetryIssuesTotal: Counter<"console" | "reason">;
 };
 
 export function createAnalyticsMetrics(
@@ -49,6 +50,13 @@ export function createAnalyticsMetrics(
     registers: [register],
   });
 
+  const consoleTelemetryIssuesTotal = new Counter({
+    name: "analytics_console_telemetry_issues_total",
+    help: "Console telemetry events dropped, and names stored as unknown, by console and reason",
+    labelNames: ["console", "reason"] as const,
+    registers: [register],
+  });
+
   return {
     register,
     ingestEventsTotal,
@@ -56,5 +64,6 @@ export function createAnalyticsMetrics(
     queryDurationSeconds,
     sqlQueriesTotal,
     pinterestSyncRowsTotal,
+    consoleTelemetryIssuesTotal,
   };
 }

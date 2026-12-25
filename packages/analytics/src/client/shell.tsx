@@ -6,6 +6,7 @@ import {
   DatabaseIcon,
   FlameIcon,
   Gamepad2Icon,
+  GaugeIcon,
   GlobeIcon,
   HouseIcon,
   MegaphoneIcon,
@@ -33,9 +34,8 @@ import {
   CONSOLE_LINKS,
   PLATFORM_SURFACES,
 } from "@shepherdjerred/ops-model/tool-links.ts";
-import type { DashboardId } from "#shared/contract.ts";
-import { BUILTIN_DASHBOARDS } from "#shared/dashboards.ts";
 import { useThemeStore } from "#client/theme-context.tsx";
+import { BUILTIN_DASHBOARDS, type DashboardId } from "#shared/dashboards.ts";
 
 const CURRENT_APP = { label: "Analytics", mark: "A" } as const;
 const PALETTE_LABEL = "Search Analytics and platform";
@@ -54,6 +54,7 @@ const DASHBOARD_ICONS: Readonly<Record<DashboardId, LucideIcon>> = {
   "scout-features": SparklesIcon,
   "storm-product": Gamepad2Icon,
   "streambot-usage": RadioIcon,
+  "console-latency": GaugeIcon,
 };
 
 function navLink(

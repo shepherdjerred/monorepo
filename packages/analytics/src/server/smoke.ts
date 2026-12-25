@@ -55,6 +55,7 @@ export async function runAnalyticsSmoke(
     repo,
     metrics,
     sqlExplorerEnabled: () => Promise.resolve(true),
+    consoleCaptureEnabled: () => Promise.resolve(true),
     ...(options.clientRoot === undefined
       ? {}
       : { clientRoot: options.clientRoot }),

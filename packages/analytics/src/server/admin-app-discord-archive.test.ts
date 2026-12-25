@@ -103,7 +103,11 @@ const membersBody = (overrides: Record<string, unknown>) => ({
 
 function setup() {
   const repo = createInMemoryAnalyticsRepository();
-  const server = createAdminServer({ repo, internalToken: TOKEN });
+  const server = createAdminServer({
+    consoleCaptureEnabled: () => Promise.resolve(true),
+    repo,
+    internalToken: TOKEN,
+  });
   const post = (path: string, body: unknown, token: string | null = TOKEN) =>
     server.app.request(`/api/v1/internal/${path}`, {
       method: "POST",
