@@ -37,6 +37,7 @@ import {
   loadTrain,
   nextTrainWork,
   readTrainList,
+  removeFromWaitingTrain,
 } from "./train-store.ts";
 
 type ReadTrainConfig = () => Promise<MergeTrainConfig>;
@@ -184,15 +185,16 @@ export class MergeStore {
       { actor, operation, id, input },
       async (sql) => {
         const { status } = await load(sql, id);
+        // Validate the request first, so a refused one leaves the train alone.
+        const changed = mutate(status, operation, input);
         if (status.trainId !== undefined) {
-          throw new MergeError(
-            `Batch is currently active in Merge Train ${status.trainId}`,
-          );
+          await removeFromWaitingTrain(sql, status.trainId, id, actor);
         }
-        return persistBatch(sql, mutate(status, operation, input), {
-          actor,
-          event: operation,
-        });
+        return persistBatch(
+          sql,
+          { ...changed, trainId: undefined },
+          { actor, event: operation },
+        );
       },
     );
   }

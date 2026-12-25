@@ -81,3 +81,22 @@ export function applyEject(
       : { pipelineUrl: outcome.pipelineUrl }),
   };
 }
+
+/**
+ * A train that has not started assembling, without one batch. The train is
+ * cancelled when that was its last one.
+ */
+export function withoutBatch(
+  status: MergeTrainStatus,
+  batchId: string,
+  reason: string,
+): MergeTrainStatus {
+  const members = status.members.map((member): MergeTrainMember =>
+    member.batchId === batchId
+      ? { ...member, status: "aborted", expectedTreeSha: null, reason }
+      : member,
+  );
+  return members.some((member) => member.status === "included")
+    ? { ...status, members }
+    : { ...status, members, state: "cancelled", reason };
+}

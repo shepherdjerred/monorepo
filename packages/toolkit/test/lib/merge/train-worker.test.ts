@@ -189,6 +189,31 @@ function recordMergedPr(
   );
 }
 
+test("leaves out a PR that went back to draft without merging it", async () => {
+  const { io, merges } = makeTrainIO();
+  const { read } = io;
+  const outcome = await runMergeTrainWork(trainWork(), {
+    ...io,
+    read: async (path) =>
+      path === pullPath(103)
+        ? { ...openPull(103, HEAD3), draft: true }
+        : read(path),
+  });
+  expect(outcome).toMatchObject({
+    kind: "assembled",
+    included: [{ batchId: "MB-1" }],
+    evicted: [
+      { batchId: "MB-2" },
+      {
+        batchId: "MB-3",
+        pr: 103,
+        reason: "PR #103 is a draft again. Mark it ready, then retry.",
+      },
+    ],
+  });
+  expect(merges).toEqual([HEAD1, HEAD2]);
+});
+
 describe("merge train worker", () => {
   test("assembles clean PRs via GitHub API, evicts only 409 conflict PR, and deletes staging ref", async () => {
     const { io, deleted, merges } = makeTrainIO();

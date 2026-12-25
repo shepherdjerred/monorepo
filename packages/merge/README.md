@@ -31,7 +31,7 @@ Investigate an unconfirmed merge or a main CI failure without retrying.
 | `GET /:id`                              | Read the latest attempt, queue position, frozen revisions and evidence.                                                                     |
 | `GET /:id?after=N`                      | Wait up to ten seconds for an actionable attempt newer than N or any terminal status. The client resumes waiting on a nonmatching snapshot. |
 | `POST /:id/retry`                       | Restart a blocked attempt with the same ordered PR numbers and optionally refreshed heads.                                                  |
-| `POST /:id/cancel`                      | Release the reservation before dispatch.                                                                                                    |
+| `POST /:id/cancel`                      | Release the reservation before dispatch. A batch in a Merge Train can leave only while the train waits to assemble.                         |
 | `GET /:id/timing`                       | Read timing for every attempt, including failures.                                                                                          |
 
 Retry and cancel require `expectedAttempt` and a new request ID. A failed
