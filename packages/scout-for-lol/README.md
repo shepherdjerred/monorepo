@@ -177,8 +177,12 @@ for the mechanism.
   underneath everything; `database/`, `storage/`, `report-store/`, `durable/`
   and `analytics/` do not reach into features or transports; `http/` reaches
   only its endpoint adapters (tRPC, Explore, reports, Dares, customs, Scout
-  client, Temporal health). The `layers` list must equal the directories under
-  `src/`, so a new directory is forbidden by every rule until it is named.
+  client, Temporal health). Features state which entry points and other features
+  they may not import, and `owners` name the only importers of `index.ts`,
+  `runtime/`, `testing/`, `voice/` and `explore-match/`. `league/`, `temporal/`
+  and `scout-client/` have no rule for the whole directory yet. The `layers`
+  list must equal the directories under `src/`, so a new directory is forbidden
+  by every rule until it is named.
 - `domain`: identity is a leaf, and the codec, artifacts, match-processing and
   notification slices keep their one-way order.
 - `temporal`: `contracts` is a leaf, and the V2 activity, workflow, receipt and
@@ -195,7 +199,9 @@ for the mechanism.
   importing the backend at all.
 
 Every boundary has a negative fixture in the package's
-`architecture-fixtures/` directory named `<from-layer>-<what>.ts`.
+`architecture-fixtures/` directory named `<from-layer>-<what>.ts`, and every
+owner one named `owned-<rule>-<what>.ts`. `backend` splits its rules and
+fixtures into the groups in its `architecture/` directory.
 `architecture-boundaries.test.ts` cruises the fixtures with the derived rules
 and fails if any boundary lacks one that violates it; `bun run lint` runs
 `check-architecture` against the real source.

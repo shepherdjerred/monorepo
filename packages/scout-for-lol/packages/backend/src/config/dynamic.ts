@@ -27,9 +27,10 @@ import {
 } from "@shepherdjerred/feature-flags/flag-value-schemas.ts";
 import { managedBooleanDefault } from "@shepherdjerred/feature-flags/managed-flag-inventory.ts";
 import { z } from "zod";
-import type { RiotBudgetMode } from "#src/league/api/client/rate-budget.ts";
 
 const logger = createLogger("config-dynamic");
+/** The two values `scout-riot-budget-mode` may have; the Riot client acts on them. */
+type RiotBudgetMode = "observe" | "enforce";
 
 /**
  * How long, in seconds, an end-of-game record waits after its upload for the
