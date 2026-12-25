@@ -607,9 +607,9 @@
   },
   {
     "namespace": "ops-restore-rehearsal-incremental",
-    "name": "tasknotes-vault-pvc",
+    "name": "delivery-tsmc-journal",
     "backup": "disabled",
-    "reason": "Isolated TaskNotes restore rehearsal; original offsite backup remains protected"
+    "reason": "Temporary restore rehearsal for the AI-2239 snapshot cleanup; the source stays in scheduled backups"
   },
   {
     "namespace": "tempo",
