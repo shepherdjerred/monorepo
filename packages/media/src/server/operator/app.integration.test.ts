@@ -64,6 +64,7 @@ test("operator can activate with storage proof and queue an audited, idempotent 
     adoptedMovies: 1,
     adoptedEpisodes: 0,
     updatedAssets: 0,
+    removedFiles: 0,
     skippedFiles: [
       { relativePath: "Unknown/Unknown.mkv", reason: "missing_tmdb_id" },
     ],

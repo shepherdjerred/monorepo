@@ -851,6 +851,8 @@ const WORKFLOWS_WITHOUT_LONG_SLEEPS = new Set([
   // Network mount observation followed by conditional Files sampling; neither
   // branch starts a child Workflow or waits on a Workflow timer.
   "observeMediaCapacityWorkflow",
+  // One disk listing followed by one database pass; no Workflow-level sleeps.
+  "scanMediaLibraryWorkflow",
   // Two bounded Network Activities; neither starts a child or Workflow timer.
   "reconcileMediaPlaybackWorkflow",
   // One bounded guide-refresh Activity; no Workflow-level sleeps.

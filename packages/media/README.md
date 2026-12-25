@@ -2333,6 +2333,11 @@ of its turns. A sweep that is run again in the same period, or whose first
 Activity attempt is retried, takes a fresh window of at most 25 from what is
 still waiting.
 
+An episode is matched by its TMDB ID, so its season and number follow TMDB. An
+episode TMDB no longer lists leaves its season and stops being wanted, because
+two episodes with one number block every download of the series. It keeps its
+files and history, and returns if TMDB lists it again.
+
 Both backfills are complete when no movie or series with a `tmdbId` has a null
 `artworkObservedAt`, apart from titles TMDB no longer answers for; neither
 needs turning off, because an observed title stops matching.
@@ -2731,10 +2736,22 @@ halves, because only `media-files` mounts `/data`:
    `/data/movies` and `/data/tv` read-only, skips hidden and control directories
    (`.media-control`, `@Recycle`, `.plexignore`, etc.), and returns the path,
    size, and modification time of each video file.
-2. `media-api` parses those paths and idempotently upserts `MediaItem`,
+2. The caller parses those paths and idempotently upserts `MediaItem`,
    `MediaIntent` (`libraryKeep: true`, `automationEpoch`), `LibraryAsset`
    (`state: "published"`, `owned: true`), and `AssetCoverage`. When a title
    already has a current file, another file for it is recorded as not current.
+   A wanted title whose file is found becomes available.
+3. Files Media knows but the listing lacks are marked `removed`. Another file
+   for the same title takes over; without one the title is no longer wanted, so
+   a deletion is never answered with a new download. A title that is being
+   acquired is left for the next scan.
+
+A library folder that is empty, or lost more than 20% of its files (and more
+than 25), changes nothing and is reported in `errors`.
+
+A known file keeps the episodes it was recorded with, even after TMDB renumbers
+them. Media never upgrades a file it did not download unless someone picks the
+replacement.
 
 A file's TMDB identity comes from the first of these that applies:
 
@@ -2747,10 +2764,12 @@ Media does not choose between several matches. It lists the file in
 `skippedFiles` as `missing_tmdb_id`; add a `{tmdb-<id>}` tag to the folder and
 scan again.
 
-Owners trigger a scan via `POST /api/v1/manage/library/scan`, and operators via
+The `media-library-scan` schedule runs `scanMediaLibraryWorkflow` every six
+hours, and the run fails if the scan reports an error. Owners can also start a
+scan via `POST /api/v1/manage/library/scan`, and operators via
 `POST /api/v1/operator/library/scan`
 ([access](#operator-access-from-kubernetes)). Both return
-`{ scannedFiles, adoptedMovies, adoptedEpisodes, updatedAssets, skippedFiles, errors }`.
+`{ scannedFiles, adoptedMovies, adoptedEpisodes, updatedAssets, removedFiles, skippedFiles, errors }`.
 
 ### Historical Plex views
 

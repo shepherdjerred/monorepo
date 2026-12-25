@@ -393,6 +393,7 @@ export const {
 } = { ...codeReviewCoordinator, ...prCodeReview, ...delivery };
 import { infraWorkflows } from "./infra/exports.ts";
 import * as streambot from "./streambot/streambot.ts";
+import * as mediaWorkflows from "./media/exports.ts";
 export const {
   runAnalyticsPinterestSyncWorkflow,
   runAnalyticsMaintenanceWorkflow,
@@ -401,9 +402,6 @@ export const {
   refreshStreambotSportsListingsWorkflow,
   runDdnsSyncWorkflow,
   runEtcdSnapshotWorkflow,
-} = { ...infraWorkflows, ...streambot };
-import * as mediaWorkflows from "./media/exports.ts";
-export const {
   reconcileMediaPlaybackWorkflow,
   refreshMediaQualityGuidesWorkflow,
   compareMediaPlexPresentationWorkflow,
@@ -428,5 +426,6 @@ export const {
   expandCatalogRequestsWorkflow,
   observeMediaCapacityWorkflow,
   collectMediaLibraryDiskFilesWorkflow,
+  scanMediaLibraryWorkflow,
   observePlexEventHintWorkflow,
-} = { ...mediaWorkflows };
+} = { ...infraWorkflows, ...streambot, ...mediaWorkflows };

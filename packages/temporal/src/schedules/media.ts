@@ -44,6 +44,18 @@ export const MEDIA_SCHEDULES: ScheduleDefinition[] = [
     initialPauseNote: "Awaiting media database and compatible workers",
     memo: "Dispatch durable media commands",
   },
+  {
+    namespace: "prod",
+    id: "media-library-scan",
+    workflowType: "scanMediaLibraryWorkflow",
+    args: [],
+    timing: { kind: "interval", every: "6 hours" },
+    taskQueue: TASK_QUEUES.WORKFLOWS,
+    overlap: ScheduleOverlapPolicy.SKIP,
+    catchupWindow: "5 minutes",
+    workflowExecutionTimeout: "30 minutes",
+    memo: "Adopt new library files and record deleted ones",
+  },
   ...cadences.map((entry): ScheduleDefinition => ({
     namespace: "prod",
     id: `media-${entry.kind}`,

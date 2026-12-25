@@ -173,6 +173,7 @@ export async function adoptCollectedLibraryFiles(
     adoptedMovies: 0,
     adoptedEpisodes: 0,
     updatedAssets: 0,
+    removedFiles: 0,
     skippedFiles: [],
     errors: [],
   };

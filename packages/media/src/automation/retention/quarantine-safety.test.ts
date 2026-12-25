@@ -44,7 +44,12 @@ function createUpgradeLockReader(
       findUnique: () => Promise.resolve({ upgradeLocked: intentLocked }),
     },
     assetCoverage: {
-      findFirst: () => Promise.resolve(asset === null ? null : { asset }),
+      findFirst: () =>
+        Promise.resolve(
+          asset === null
+            ? null
+            : { asset: { ...asset, properties: { releaseId: "current" } } },
+        ),
     },
   };
 }
