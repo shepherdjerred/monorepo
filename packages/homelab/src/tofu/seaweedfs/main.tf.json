@@ -281,6 +281,26 @@
           "not_found_md5": "${filemd5(\"${path.module}/scout-desktop/404.html\")}"
         }
       },
+      "scout_support_prod_lifecycle": {
+        "input": {
+          "bucket": "${aws_s3_bucket.scout_support_prod.id}",
+          "endpoint_url": "https://seaweedfs-s3.tailnet-1a49.ts.net",
+          "expire_days": 90
+        },
+        "provisioner": [
+          {
+            "local-exec": {
+              "command": "aws s3api put-bucket-lifecycle-configuration \\\n  --bucket \"${self.input.bucket}\" \\\n  --endpoint-url \"${self.input.endpoint_url}\" \\\n  --lifecycle-configuration '{\n    \"Rules\": [{\n      \"ID\": \"expire-legacy-sqlite-archive\",\n      \"Status\": \"Enabled\",\n      \"Filter\": {\"Prefix\": \"legacy-sqlite-archive/\"},\n      \"Expiration\": {\"Days\": ${self.input.expire_days}}\n    }]\n  }'\n",
+              "environment": "${local.seaweedfs_deploy_environment}"
+            }
+          }
+        ],
+        "triggers_replace": {
+          "bucket": "${aws_s3_bucket.scout_support_prod.id}",
+          "endpoint_url": "https://seaweedfs-s3.tailnet-1a49.ts.net",
+          "expire_days": 90
+        }
+      },
       "static_site_asset_lifecycle": {
         "depends_on": [
           "aws_s3_bucket.scout_frontend",

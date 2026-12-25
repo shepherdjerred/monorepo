@@ -264,6 +264,12 @@ const PROVISIONED = {
       ].join("\n"),
     ),
   },
+  scout_support_prod_lifecycle: expiry(
+    "scout_support_prod",
+    90,
+    "expire-legacy-sqlite-archive",
+    "legacy-sqlite-archive/",
+  ),
   llm_archive_lifecycle: expiry("llm_archive", 365, "expire-llm-archives", ""),
   streambot_voice_captures_lifecycle: expiry(
     "streambot_voice_captures",
