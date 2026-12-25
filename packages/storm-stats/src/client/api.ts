@@ -186,3 +186,27 @@ export function useApiQuery<T>(
     },
   };
 }
+
+const FORUM = "https://ts-mc.net/storm-stats";
+
+/** Staff data comes through the forum, which checks the viewer's account. */
+export async function fetchForum<T>(
+  path: string,
+  schema: z.ZodType<T>,
+  signal: AbortSignal,
+): Promise<T> {
+  const response = await fetch(`${FORUM}/${path}`, {
+    credentials: "include",
+    cache: "no-store",
+    signal,
+    headers: { accept: "application/json" },
+  });
+  if (!response.ok)
+    throw new ApiError(
+      response.status === 403
+        ? "Your forum account cannot view moderation records."
+        : `Forum request failed (${String(response.status)}).`,
+      response.status,
+    );
+  return schema.parse(await response.json());
+}

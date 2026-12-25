@@ -4,7 +4,12 @@ import type { ConfigSource } from "@shepherdjerred/config/source.ts";
 import { createEnvSource } from "@shepherdjerred/config/sources/env.ts";
 import { createFlagConfigSource } from "@shepherdjerred/feature-flags/config-source.ts";
 import { FeatureFlagModeSchema } from "@shepherdjerred/feature-flags/config/schema.ts";
+import {
+  flagValueKind,
+  flagValueSchema,
+} from "@shepherdjerred/feature-flags/flag-value-schemas.ts";
 import { managedBooleanDefault } from "@shepherdjerred/feature-flags/managed-flag-inventory.ts";
+import type { StaffRetentionMode } from "@shepherdjerred/storm-stats/shared/staff-retention.ts";
 import { z } from "zod";
 
 export type EnvMap = Readonly<Record<string, string | undefined>>;
@@ -214,6 +219,45 @@ export function createStormStatsBehaviorResolver(
       },
     },
   });
+}
+
+/**
+ * Reads the retention mode from a snapshot fetched for this call. The cached
+ * one can outlive a Flags outage, and an old `delete` must not keep deleting.
+ * Without a fresh answer the mode is `report`.
+ */
+export async function readStaffRetentionMode(options: {
+  readonly environmentStage: string;
+  readonly flagsDisabled: boolean;
+}): Promise<StaffRetentionMode> {
+  if (options.flagsDisabled) return "report";
+  const resolver = defineConfig({
+    definition: {
+      mode: {
+        schema: flagValueSchema("storm-stats-staff-retention-mode"),
+        sources: ["flag", "default"],
+        default: "report",
+        names: { flag: "storm-stats-staff-retention-mode" },
+      },
+    } as const,
+    sources: {
+      flag: createFlagConfigSource({
+        targetingKey: "storm-stats",
+        attributes: { stage: options.environmentStage },
+        kinds: { mode: flagValueKind("storm-stats-staff-retention-mode") },
+        requireFreshSnapshot: true,
+        onUnavailable: () => {
+          console.warn(
+            JSON.stringify({
+              message: "storm_stats_staff_retention_flag_unavailable",
+              service: "storm-stats",
+            }),
+          );
+        },
+      }),
+    },
+  });
+  return await resolver.value("mode");
 }
 
 export type StormStatsBehaviorResolver = ReturnType<

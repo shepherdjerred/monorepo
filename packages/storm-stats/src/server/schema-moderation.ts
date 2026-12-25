@@ -1,15 +1,9 @@
 import type { Database } from "bun:sqlite";
+import { initializeStaffRecordsSchema } from "./staff-records/records.ts";
 
 export function initializeModerationSchema(db: Database): void {
-  db.run(`CREATE TABLE IF NOT EXISTS staff_records (
-    event_id TEXT PRIMARY KEY,
-    player_uuid TEXT NOT NULL,
-    occurred_at TEXT NOT NULL,
-    payload_json TEXT NOT NULL
-  );
-  CREATE INDEX IF NOT EXISTS staff_records_player_time
-    ON staff_records(player_uuid, occurred_at DESC);
-  CREATE TABLE IF NOT EXISTS staff_safety_resets (
+  initializeStaffRecordsSchema(db);
+  db.run(`CREATE TABLE IF NOT EXISTS staff_safety_resets (
     player_uuid TEXT PRIMARY KEY,
     source_sequence INTEGER NOT NULL
   );

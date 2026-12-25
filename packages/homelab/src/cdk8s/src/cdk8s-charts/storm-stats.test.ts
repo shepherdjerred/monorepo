@@ -205,6 +205,17 @@ test("an activated service renders its multi-port workload, PVC, and network pol
           ],
           ports: [{ port: 7422, protocol: "TCP" }],
         },
+        {
+          from: [
+            {
+              namespaceSelector: {
+                matchLabels: { "kubernetes.io/metadata.name": "temporal" },
+              },
+              podSelector: { matchLabels: { component: "infra-worker" } },
+            },
+          ],
+          ports: [{ port: 7422, protocol: "TCP" }],
+        },
       ],
     },
   });

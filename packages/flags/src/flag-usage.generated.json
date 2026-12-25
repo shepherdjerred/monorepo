@@ -2013,6 +2013,20 @@
         "count": 1
       }
     ],
+    "storm-stats-staff-retention-mode": [
+      {
+        "package": "@shepherdjerred/storm-stats",
+        "file": "packages/storm-stats/src/server/config.ts",
+        "kind": "call-argument",
+        "count": 2
+      },
+      {
+        "package": "@shepherdjerred/storm-stats",
+        "file": "packages/storm-stats/src/server/config.ts",
+        "kind": "config-flag-name",
+        "count": 1
+      }
+    ],
     "streambot-audio-dialog-downmix-enabled": [
       {
         "package": "@shepherdjerred/streambot",
@@ -3193,7 +3207,6 @@
     ]
   },
   "unreferenced": [
-    "storm-stats-staff-retention-mode",
     "the-storm-rwf-bomb-effects-enabled",
     "the-storm-rwf-candidate-visits-enabled",
     "the-storm-rwf-carry-over-enabled",

@@ -193,6 +193,7 @@ test("Hono ingest PUT /api/v1/livemap-presence and public /api/v1/livemap/locate
       store,
       ingestToken: TEST_TOKEN,
       ingestEnabled: async () => ingestEnabled,
+      staffRetentionMode: async () => "report",
       maxBodyBytes: 4096,
       liveMapPresence,
       now: () => now,

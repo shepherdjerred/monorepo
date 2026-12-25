@@ -14,6 +14,11 @@ import type {
   StaffStandingEventSchema,
   StaffStandingResetEventSchema,
 } from "@shepherdjerred/storm-stats/shared/ingest-events.ts";
+import {
+  deleteResetEvidence,
+  deleteResetModeration,
+  insertStaffRecord,
+} from "@shepherdjerred/storm-stats/server/staff-records/records.ts";
 
 type StaffEvent = z.infer<
   | typeof StaffEvidenceEventSchema
@@ -145,6 +150,13 @@ function applyModerationChunk(
   );
 }
 
+/** The stored parts of one safety record that arrived in chunks, if any. */
+export function deleteEvidenceChunks(db: Database, evidenceId: string): void {
+  db.query("DELETE FROM staff_evidence_chunks WHERE evidence_id = ?").run(
+    evidenceId,
+  );
+}
+
 function applyChunk(
   db: Database,
   event: z.infer<typeof StaffEvidenceChunkEventSchema>,
@@ -258,15 +270,7 @@ function applyModerationReset(
     event.source,
     event.sourceSequence,
   );
-  db.query(`DELETE FROM staff_records WHERE json_extract(payload_json, '$.type') = 'staff_moderation'
-      AND json_extract(payload_json, '$.source') = ? AND (player_uuid = ? OR (? = 'essentials' AND json_extract(payload_json, '$.actorUuid') = ?))
-      AND json_extract(payload_json, '$.sourceSequence') <= ?`).run(
-    event.source,
-    event.playerUuid,
-    event.source,
-    event.playerUuid,
-    event.sourceSequence,
-  );
+  deleteResetModeration(db, event);
   db.query(
     `DELETE FROM staff_moderation_chunks WHERE source = ? AND (player_uuid = ? OR (? = 'essentials' AND actor_uuid = ?)) AND source_sequence <= ?`,
   ).run(
@@ -287,11 +291,7 @@ function applySafetyReset(
     event.playerUuid,
     event.sourceSequence,
   );
-  db.query(`DELETE FROM staff_records WHERE player_uuid = ? AND json_extract(payload_json, '$.type') = 'staff_evidence'
-      AND json_extract(payload_json, '$.sourceSequence') <= ?`).run(
-    event.playerUuid,
-    event.sourceSequence,
-  );
+  deleteResetEvidence(db, event);
   db.query(
     "DELETE FROM staff_evidence_chunks WHERE player_uuid = ? AND source_sequence <= ?",
   ).run(event.playerUuid, event.sourceSequence);
@@ -363,14 +363,7 @@ export function applyStaffEvent(db: Database, event: StaffEvent): void {
         return;
       if (event.type === "staff_moderation" && moderationWasReset(db, event))
         return;
-      db.query(
-        "INSERT INTO staff_records (event_id, player_uuid, occurred_at, payload_json) VALUES (?, ?, ?, ?)",
-      ).run(
-        event.eventId,
-        event.playerUuid,
-        event.occurredAt,
-        JSON.stringify(event),
-      );
+      insertStaffRecord(db, event);
       break;
     }
   }

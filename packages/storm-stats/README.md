@@ -62,7 +62,41 @@ read-only and moderation actions remain in the game.
 - `GET /api/staff/players/:id/moderation` — a player's records, client brands,
   current moderation standing, lifetime mining and recent diamond mining samples
 - `GET /api/staff/evidence/:event/chunks/:chunk` — bounded part of an archived
-  large Safety record; unavailable until every source chunk has arrived
+  large Safety record; unavailable until every source chunk has arrived. A
+  record past the 30-day limit answers `{ "expired": true, ... }` and says where
+  to look in the game
+
+### Staff record retention
+
+Safety records are kept for 30 whole UTC days. Bans, kicks, warnings and mutes
+have no limit. The Moderation page shows only the newest 200 records. The game
+keeps every original. `/safety search <player> before:<date> [text]` shows the 20
+newest matches from before a UTC date, and the command for the next older page.
+`/history <player>` shows the 10 newest bans, unbans, kicks and warnings, and
+leaves out mutes.
+
+The Temporal schedule `storm-staff-retention` runs daily and calls
+`POST /api/v1/staff-records/retention` on the ingest listener until no page is
+left. Each call counts at most 500 expired records, or deletes at most 100 in one
+short transaction, so events are accepted between calls. Repeating a call or a whole run is harmless.
+The `storm-stats-staff-retention-mode` flag is fetched from Flags on every call.
+If Flags can't be reached, the call runs as `report`:
+
+| Value              | Effect                                                  |
+| ------------------ | ------------------------------------------------------- |
+| `off`              | Nothing is examined                                     |
+| `report` (default) | Counts expired records and their dates; changes nothing |
+| `delete`           | Removes them                                            |
+
+A record that arrived in chunks loses its chunks in the same transaction. Its
+detail endpoint then answers "Not found" instead of "expired", because the event
+ledger lists the chunks and not the record.
+
+SQLite reuses the freed pages for new records. The file doesn't shrink.
+
+All access to `staff_records` goes through `src/server/staff-records/records.ts`, which
+never joins another table, so the table can move to its own database file.
+Ingest still writes it in the same transaction as the event ledger.
 
 Client brands are self-reported, not a complete mod list. Mining time is
 estimated from intervals between eligible block breaks, capped at 30 seconds
@@ -76,7 +110,7 @@ vanilla snapshots and include all recorded modes.
 The game-side exporter backfills retained Safety and moderation journals, then
 continues sending new records through its durable Stats outbox. Data that the
 source did not retain cannot be reconstructed. Stats retains replicated
-records until a source-specific account reset; reset markers remove the
+records until they expire or a source-specific account reset; reset markers remove the
 corresponding data, including affected actor records, and suppress late events
 using each source's transaction-ordered sequence watermark rather than event
 timestamps. Mutes known only from current state are recorded as observations, not

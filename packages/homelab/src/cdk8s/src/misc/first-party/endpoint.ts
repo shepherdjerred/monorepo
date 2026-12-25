@@ -214,6 +214,14 @@ export const ANALYTICS_INGEST_ENDPOINT = defineEndpoint({
   portName: "ingest",
 });
 
+/** Storm Stats's bearer-authenticated ingest listener (`resources/storm-stats`). */
+export const STORM_STATS_INGEST_ENDPOINT = defineEndpoint({
+  namespace: "storm-stats",
+  app: "storm-stats",
+  port: 7422,
+  portName: "ingest",
+});
+
 /** The OTLP/HTTP receiver on the trace gateway (`alloy-gateway` Helm chart). */
 export const OTLP_GATEWAY_ENDPOINT = defineEndpoint({
   namespace: "alloy-gateway",

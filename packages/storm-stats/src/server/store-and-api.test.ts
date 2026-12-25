@@ -271,6 +271,7 @@ test("ingest endpoint enforces auth, ingestEnabled flag, payload size limit, sch
       store,
       ingestToken: TEST_TOKEN,
       ingestEnabled: async () => ingestEnabled,
+      staffRetentionMode: async () => "report",
       maxBodyBytes: 4096,
     });
 
@@ -656,6 +657,7 @@ test("accepts Floodgate Bedrock player UUIDs while keeping RFC checks for batch 
       store,
       ingestToken: TEST_TOKEN,
       ingestEnabled: async () => true,
+      staffRetentionMode: async () => "report",
       maxBodyBytes: 65_536,
     });
     const publicApp = createPublicApp({

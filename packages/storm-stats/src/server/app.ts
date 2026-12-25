@@ -5,6 +5,7 @@ import type {
 } from "@shepherdjerred/storm-stats/shared/contract.ts";
 import { ServerHealthWindowSchema } from "@shepherdjerred/storm-stats/shared/domain-contracts.ts";
 import { IngestBatchSchema } from "@shepherdjerred/storm-stats/shared/ingest-events.ts";
+import type { StaffRetentionMode } from "@shepherdjerred/storm-stats/shared/staff-retention.ts";
 import { SEASONAL_API_PATH } from "@shepherdjerred/storm-stats/shared/routes.ts";
 import {
   parsePlayersQuery,
@@ -31,6 +32,10 @@ import {
   attachSpaStaticRoutes,
   createStormStatsSecurityHeaders,
 } from "./static.ts";
+import {
+  registerStaffModerationRoutes,
+  registerStaffRetentionRoute,
+} from "./staff-records/routes.ts";
 import type { StormStatsStore } from "./store.ts";
 import {
   registerTravelReadRoutes,
@@ -58,6 +63,7 @@ export type IngestAppDependencies = {
   readonly store: StormStatsStore;
   readonly ingestToken: string;
   readonly ingestEnabled: () => Promise<boolean>;
+  readonly staffRetentionMode: () => Promise<StaffRetentionMode>;
   readonly metrics?: StormStatsMetrics;
   readonly maxBodyBytes?: number;
   readonly liveMapPresence?: LiveMapPresenceCache;
@@ -275,28 +281,7 @@ export function createStaffApp(deps: ReadAppDependencies): Hono {
   registerObservabilityRoutes(app, deps.store, metrics);
   registerV1ReadRoutes(app, deps, "staff");
 
-  app.get("/api/staff/moderation", (c) =>
-    c.json(deps.store.getModeration(), 200, { "Cache-Control": "no-store" }),
-  );
-  app.get("/api/staff/evidence/:event/chunks/:chunk", (c) => {
-    const raw = c.req.param("chunk");
-    const index = Number(raw);
-    if (!/^(?:0|[1-9]\d*)$/u.test(raw) || !Number.isSafeInteger(index))
-      return c.json({ error: "Not found" }, 404);
-    const result = deps.store.getEvidenceChunk(c.req.param("event"), index);
-    c.header("Cache-Control", "no-store");
-    return result === null
-      ? c.json({ error: "Not found" }, 404)
-      : c.json(result, 200);
-  });
-  app.get("/api/staff/players/:id/moderation", (c) => {
-    const result = deps.store.getModeration(c.req.param("id"));
-    c.header("Cache-Control", "no-store");
-    return result === null
-      ? c.json({ error: "Player not found" }, 404)
-      : c.json(result, 200);
-  });
-
+  registerStaffModerationRoutes(app, deps.store, nowFn);
   registerTravelStaffRoutes(app, deps.store, nowFn);
 
   app.get("/api/staff/network", (c) =>
@@ -361,6 +346,13 @@ export function createIngestApp(deps: IngestAppDependencies): Hono {
     ...(deps.liveMapPresence === undefined
       ? {}
       : { liveMapPresence: deps.liveMapPresence }),
+    now: nowFn,
+  });
+
+  registerStaffRetentionRoute(app, {
+    store: deps.store,
+    ingestToken: deps.ingestToken,
+    mode: deps.staffRetentionMode,
     now: nowFn,
   });
 

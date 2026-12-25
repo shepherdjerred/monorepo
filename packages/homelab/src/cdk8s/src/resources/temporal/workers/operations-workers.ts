@@ -15,6 +15,7 @@ import {
 import { llmGatewayEnvVars } from "@shepherdjerred/homelab/cdk8s/src/misc/llm-provider-credentials.ts";
 import { createBrowserFreshnessAccess } from "./browser-freshness.ts";
 import { codexCloneWorker } from "./clone-scratch.ts";
+import { createStormStaffRetentionAccess } from "./storm-staff-retention.ts";
 import { createTemporalDomainWorker } from "./domain-worker.ts";
 import { temporalWorkloadOpenAiEnv } from "./openai-workload-env.ts";
 import {
@@ -74,6 +75,12 @@ export function githubEnv(secret: ISecret): Record<string, EnvValue> {
     GIT_COMMITTER_EMAIL: EnvValue.fromValue("temporal-worker@homelab.local"),
   };
 }
+
+/** Other first-party services that the infra worker's Activities call. */
+const infraServiceAccess = (chart: Chart) => ({
+  ...createBrowserFreshnessAccess(chart),
+  ...createStormStaffRetentionAccess(chart),
+});
 
 export type TemporalOperationsWorkerProps = {
   serverServiceName: string;
@@ -217,7 +224,7 @@ export function createTemporalOperationsWorkers(
       }),
       ...agentsClientEnv(props.secret, agentsEnabled),
       ...(agentsEnabled ? deliveryReadEnv(props.secret) : {}),
-      ...createBrowserFreshnessAccess(chart),
+      ...infraServiceAccess(chart),
       // The mining-reset queue's Red Warfare recording archive.
       ...rwfArchiveEnv(props.secret),
       CLOUDFLARE_DDNS_API_TOKEN_FILE: EnvValue.fromValue(
