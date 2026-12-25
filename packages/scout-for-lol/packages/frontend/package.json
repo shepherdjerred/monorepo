@@ -28,7 +28,7 @@
   "name": "@scout-for-lol/frontend",
   "scripts": {
     "astro": "astro",
-    "build": "bun run scripts/optimize-showcase-images.ts && astro build && bun run scripts/emit-shared-assets.ts",
+    "build": "bun run scripts/optimize-showcase-images.ts && astro build && bun run scripts/compress-page-images.ts && bun run scripts/emit-shared-assets.ts",
     "dev": "bun scripts/dev.ts",
     "format": "oxfmt --check .",
     "lint": "astro check && oxlint-run -c ../../oxlint.config.ts . --max-warnings=0 && check-architecture",

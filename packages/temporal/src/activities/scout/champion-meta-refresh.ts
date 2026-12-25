@@ -18,8 +18,8 @@ const FRONTEND_ROOT = "packages/scout-for-lol/packages/frontend";
 /** Repo-root-relative: used for `git add` and the `git status` allowlist. */
 export const CHAMPION_META_SNAPSHOT_PATH = `${FRONTEND_ROOT}/src/data/generated/champion-meta.snapshot.json`;
 /**
- * The split snapshot v2 (an index, one file per champion, one per matchup),
- * written beside the single file. The activity may change files below this
+ * The split snapshot v2 (an index and one file per champion), written beside
+ * the single file. The activity may change files below this
  * directory and nothing else but the single file above.
  */
 export const CHAMPION_META_SNAPSHOT_V2_DIRECTORY = `${FRONTEND_ROOT}/src/data/generated/champion-meta`;
@@ -241,7 +241,7 @@ export const championMetaActivities = {
         "",
         `Content hash: ${contentHash}`,
         `Source: ${config.metaOrigin}/api/meta/v1`,
-        `Changed files: ${files.length.toString()}, the single file and the split snapshot below \`champion-meta/\` (an index, one file per champion and one per matchup).`,
+        `Changed files: ${files.length.toString()}, the single file and the split snapshot below \`champion-meta/\` (an index and one file per champion).`,
         "Regenerated `champion-meta.snapshot.json` and the split snapshot from the meta API; minimum samples are those the API enforces. The refresh fails rather than open a PR over the size budget or over 2,500 changed files (AI-1031).",
         "",
         "## Verification",

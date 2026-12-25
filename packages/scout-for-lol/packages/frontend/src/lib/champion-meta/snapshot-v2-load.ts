@@ -1,10 +1,10 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { parseChampion, parseMatchup } from "./snapshot-v2-files.ts";
+import { matchupOf } from "./snapshot-v2.ts";
+import { parseChampion } from "./snapshot-v2-files.ts";
 import type { MetaRole } from "@scout-for-lol/data/meta/meta-serving.ts";
 import {
   championFile,
-  matchupFile,
   SnapshotIndexSchema,
   type SnapshotChampion,
   type SnapshotIndex,
@@ -28,8 +28,8 @@ export type OpenSnapshot = {
   /** Every champion file the index lists, in the index's order. */
   champions: () => Promise<SnapshotChampion[]>;
   /**
-   * One matchup file, from `slug`'s side. The champion lists the opponent in
-   * that role, or there is no such file and this throws.
+   * One matchup, from `slug`'s side. The champion lists the opponent in that
+   * role, or this throws.
    */
   matchup: (
     slug: string,
@@ -83,18 +83,12 @@ export async function openSnapshot(indexFile: string): Promise<OpenSnapshot> {
     opponentSlug: string,
   ): Promise<SnapshotMatchup> => {
     const owner = await champion(slug);
-    const opponent = owner.matchups
-      .find((group) => group.role === role)
-      ?.opponents.find((entry) => entry.slug === opponentSlug);
-    if (opponent === undefined) {
-      throw new Error(
-        `Champion ${slug} lists no ${role} matchup against ${opponentSlug}`,
-      );
-    }
-    const relative = matchupFile(slug, role, opponentSlug);
-    const text = await readText(path.join(directory, relative));
-    return parseMatchup(new Map([[relative, text]]), owner, role, opponent)
-      .matchup;
+    // An opponent that met no slice floor of its own has no file.
+    const hasFile = index.champions.some(
+      (entry) => entry.slug === opponentSlug,
+    );
+    const opponent = hasFile ? await champion(opponentSlug) : undefined;
+    return matchupOf(owner, opponent, role, opponentSlug);
   };
 
   const matchup = (
@@ -102,7 +96,7 @@ export async function openSnapshot(indexFile: string): Promise<OpenSnapshot> {
     role: MetaRole,
     opponentSlug: string,
   ): Promise<SnapshotMatchup> => {
-    const key = matchupFile(slug, role, opponentSlug);
+    const key = `${slug}/${role}/${opponentSlug}`;
     const cached = matchupCache.get(key);
     if (cached !== undefined) return cached;
     const loaded = loadMatchup(slug, role, opponentSlug);

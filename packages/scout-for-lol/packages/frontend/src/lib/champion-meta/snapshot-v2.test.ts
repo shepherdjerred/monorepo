@@ -27,6 +27,7 @@ import {
   snapshotChangeSet,
   writeSnapshotDirectory,
 } from "./snapshot-v2-fs.ts";
+import { matchupOf } from "./snapshot-v2.ts";
 import { EMPTY_SNAPSHOT_V2 } from "./snapshot-v2-schema.ts";
 
 const ORIGIN = "https://meta.test";
@@ -186,6 +187,15 @@ async function splitSnapshot(overrides: Routes = {}, requested: string[] = []) {
   });
 }
 
+function championIn(
+  split: Awaited<ReturnType<typeof splitSnapshot>>,
+  slug: string,
+) {
+  const champion = split.champions.get(`champions/${slug}.json`);
+  if (champion === undefined) throw new Error(`no champion ${slug}`);
+  return champion;
+}
+
 function sortedByPath(files: ReadonlyMap<string, string>) {
   return new Map(
     [...files].toSorted(([left], [right]) => left.localeCompare(right)),
@@ -203,7 +213,7 @@ afterEach(async () => {
 });
 
 describe("snapshot v2 from the meta API", () => {
-  test("splits one answer into an index, champion files and matchup files", async () => {
+  test("splits one answer into an index and one file per champion", async () => {
     const requested: string[] = [];
     const split = await splitSnapshot({}, requested);
 
@@ -212,10 +222,9 @@ describe("snapshot v2 from the meta API", () => {
       "champions/kaisa.json",
       "champions/zed.json",
     ]);
-    expect([...split.matchups.keys()].toSorted()).toEqual([
-      "matchups/ahri/middle/annie.json",
-      "matchups/ahri/middle/zed.json",
-      "matchups/zed/middle/ahri.json",
+    expect([...serializeSnapshotV2(split).keys()]).toEqual([
+      "index.json",
+      ...split.champions.keys(),
     ]);
     expect(split.index.context).toEqual({
       patch: "16.3",
@@ -248,9 +257,11 @@ describe("snapshot v2 from the meta API", () => {
     expect(requested).toHaveLength(7);
   });
 
-  test("a matchup file holds both sides, their slices and the lane figure with its count", async () => {
+  test("a matchup holds both sides, their slices and the lane figure with its count", async () => {
     const split = await splitSnapshot();
-    const matchup = split.matchups.get("matchups/ahri/middle/zed.json");
+    const ahriFile = championIn(split, "ahri");
+    const zedFile = championIn(split, "zed");
+    const matchup = matchupOf(ahriFile, zedFile, "MIDDLE", "zed");
     expect(matchup).toMatchObject({
       buildId: "build-1",
       context: { patch: "16.3", role: "MIDDLE" },
@@ -264,21 +275,25 @@ describe("snapshot v2 from the meta API", () => {
         id: 238,
         slug: "zed",
         slice: { tier: "A" },
-        // Zed's own side of the same matchup, from its matchups file.
+        // Zed's own side of the same matchup, from its champion file.
         record: { games: 80, wins: 30, lane: { games: 36, ahead: 12 } },
       },
     });
-    expect(matchup?.champion.record.spells?.[0]?.spellIds).toEqual([4, 14]);
+    expect(matchup.champion.record.spells?.[0]?.spellIds).toEqual([4, 14]);
 
     // Annie met the floor against Ahri but has no slice or listing of her own.
-    const annie = split.matchups.get("matchups/ahri/middle/annie.json");
-    expect(annie?.opponent).toMatchObject({
+    const annie = matchupOf(ahriFile, undefined, "MIDDLE", "annie");
+    expect(annie.opponent).toMatchObject({
       id: 1,
       slug: "annie",
       slice: null,
       record: null,
     });
-    expect(annie?.champion.record.lane).toBeUndefined();
+    expect(annie.champion.record.lane).toBeUndefined();
+
+    expect(() => matchupOf(ahriFile, zedFile, "TOP", "zed")).toThrow(
+      "lists no TOP matchup against zed",
+    );
   });
 
   test("a champion file lists every opponent per role with its record", async () => {
@@ -292,10 +307,11 @@ describe("snapshot v2 from the meta API", () => {
         opponent.slug,
         opponent.games,
         opponent.lane?.games,
+        opponent.spells?.[0]?.spellIds,
       ]),
     ).toEqual([
-      ["zed", 80, 36],
-      ["annie", 40, undefined],
+      ["zed", 80, 36, [4, 14]],
+      ["annie", 40, undefined, undefined],
     ]);
     expect(split.champions.get("champions/kaisa.json")?.matchups).toEqual([]);
   });
@@ -354,6 +370,15 @@ describe("snapshot v2 from the meta API", () => {
     ).rejects.toThrow(/not the snapshot's/u);
   });
 
+  test("rejects one opponent listed twice in a role", async () => {
+    await expect(
+      splitSnapshot({
+        [`/api/meta/v1/matchups/103?${QUERY}`]: () =>
+          json(matchupsBody(103, "Ahri", [AHRI_VS_ZED, AHRI_VS_ZED])),
+      }),
+    ).rejects.toThrow(/share an opponent/u);
+  });
+
   test("fails loudly on an unexpected matchups answer", async () => {
     await expect(
       splitSnapshot({
@@ -380,17 +405,17 @@ describe("snapshot v2 files", () => {
     expect([...again]).toEqual([...files]);
   });
 
-  test("replaces the directory wholesale, so a dropped matchup does not linger", async () => {
+  test("replaces the directory wholesale, so a dropped champion does not linger", async () => {
     const target = path.join(directory, "champion-meta");
     const split = await splitSnapshot();
     await writeSnapshotDirectory(target, serializeSnapshotV2(split));
     const without = await splitSnapshot({
-      [`/api/meta/v1/matchups/103?${QUERY}`]: () =>
-        json(matchupsBody(103, "Ahri", [AHRI_VS_ZED])),
+      [`/api/meta/v1/champions/145?${QUERY}`]: () =>
+        apiError(404, "slice_not_found"),
     });
     await writeSnapshotDirectory(target, serializeSnapshotV2(without));
     const read = await readSnapshotDirectory(target);
-    expect(read.has("matchups/ahri/middle/annie.json")).toBe(false);
+    expect(read.has("champions/kaisa.json")).toBe(false);
     expect(parseSnapshotV2(read)).toEqual(without);
   });
 
@@ -406,46 +431,39 @@ describe("snapshot v2 files", () => {
   test("a file the index does not reach, or one that is missing, is an error", async () => {
     const files = serializeSnapshotV2(await splitSnapshot());
     const stray = new Map(files);
-    stray.set("matchups/ahri/middle/ghost.json", "{}\n");
+    stray.set("champions/ghost.json", "{}\n");
     expect(() => parseSnapshotV2(stray)).toThrow(/does not reach/u);
 
     const missing = new Map(files);
-    missing.delete("matchups/ahri/middle/zed.json");
+    missing.delete("champions/zed.json");
     expect(() => parseSnapshotV2(missing)).toThrow(/missing/u);
   });
 
-  test("a matchup file from another build is an error", async () => {
+  test("a champion file from another build is an error", async () => {
     const files = new Map(serializeSnapshotV2(await splitSnapshot()));
-    const original = files.get("matchups/ahri/middle/zed.json") ?? "";
-    files.set(
-      "matchups/ahri/middle/zed.json",
-      original.replace('"build-1"', '"build-0"'),
-    );
-    expect(() => parseSnapshotV2(files)).toThrow(/not the matchup/u);
+    const original = files.get("champions/zed.json") ?? "";
+    files.set("champions/zed.json", original.replace('"build-1"', '"build-0"'));
+    expect(() => parseSnapshotV2(files)).toThrow(/is from build build-0/u);
   });
 });
 
 describe("snapshot v2 size budget", () => {
-  test("the fixture snapshot is within every budget, with a matchup file far under one", async () => {
+  test("the fixture snapshot is within every budget", async () => {
     const files = serializeSnapshotV2(await splitSnapshot());
     expect(snapshotBudgetViolations(files)).toEqual([]);
     expect(() => assertSnapshotWithinBudget(files)).not.toThrow();
-    const matchup = files.get("matchups/ahri/middle/zed.json") ?? "";
-    expect(matchup.length).toBeLessThan(
-      SNAPSHOT_V2_BUDGET.matchup.maxBytes / 2,
-    );
   });
 
   test("names a file over its budget and a class over its total", () => {
-    const big = "x".repeat(SNAPSHOT_V2_BUDGET.matchup.maxBytes + 1);
+    const big = "x".repeat(SNAPSHOT_V2_BUDGET.champion.maxBytes + 1);
     const violations = snapshotBudgetViolations(
-      new Map([["matchups/a/top/b.json", big]]),
+      new Map([["champions/a.json", big]]),
     );
     expect(violations).toEqual([
-      `matchups/a/top/b.json: ${big.length.toString()} bytes exceeds ${SNAPSHOT_V2_BUDGET.matchup.maxBytes.toString()}`,
+      `champions/a.json: ${big.length.toString()} bytes exceeds ${SNAPSHOT_V2_BUDGET.champion.maxBytes.toString()}`,
     ]);
     expect(() =>
-      assertSnapshotWithinBudget(new Map([["matchups/a/top/b.json", big]])),
+      assertSnapshotWithinBudget(new Map([["champions/a.json", big]])),
     ).toThrow(/over its size budget/u);
   });
 
@@ -458,11 +476,11 @@ describe("snapshot v2 size budget", () => {
   });
 });
 
-/** `count` distinct matchup files, each holding `content`. */
+/** `count` distinct champion files, each holding `content`. */
 function syntheticFiles(count: number, content = "{}\n", offset = 0) {
   return new Map(
     Array.from({ length: count }, (_, index) => [
-      `matchups/ahri/middle/opponent-${(index + offset).toString()}.json`,
+      `champions/champion-${(index + offset).toString()}.json`,
       content,
     ]),
   );
@@ -549,9 +567,9 @@ describe("snapshot v2 refresh guard", () => {
   });
 
   test("a refresh over the size budget names AI-1031 and plan (b) too", () => {
-    const big = "x".repeat(SNAPSHOT_V2_BUDGET.matchup.maxBytes + 1);
+    const big = "x".repeat(SNAPSHOT_V2_BUDGET.champion.maxBytes + 1);
     expect(() =>
-      assertSnapshotWithinBudget(new Map([["matchups/a/top/b.json", big]])),
+      assertSnapshotWithinBudget(new Map([["champions/a.json", big]])),
     ).toThrow(/AI-1031 plan \(b\)/u);
   });
 });

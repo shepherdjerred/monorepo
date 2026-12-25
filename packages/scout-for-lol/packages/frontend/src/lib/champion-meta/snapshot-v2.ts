@@ -7,7 +7,6 @@ import {
 import {
   championFile,
   EMPTY_SNAPSHOT_V2,
-  matchupFile,
   slugOf,
   CHAMPION_META_SNAPSHOT_V2_VERSION,
   type ChampionRef,
@@ -19,7 +18,7 @@ import {
   type SnapshotMatchup,
   type SnapshotV2,
 } from "./snapshot-v2-schema.ts";
-import type { ChampionResponse } from "./snapshot.ts";
+import type { ChampionResponse, ChampionSlice } from "./snapshot.ts";
 
 /**
  * Split the meta API's answers into the snapshot v2 files. Pure: the fetching
@@ -39,9 +38,7 @@ export type MetaSource = {
 
 const ROLE_ORDER: readonly MetaRole[] = MetaRoleSchema.options;
 
-type ResponseSlice = ChampionResponse["slices"][number];
-
-function headlineOf(slice: ResponseSlice): SliceHeadline {
+function headlineOf(slice: ChampionSlice): SliceHeadline {
   return {
     games: slice.sample.games,
     winRate: slice.winRate,
@@ -113,10 +110,7 @@ function championFileOf(
         role: slice.context.role,
         opponents: slice.opponents.map((opponent) => ({
           ...refOf(opponent.championId, opponent.championName),
-          games: opponent.games,
-          wins: opponent.wins,
-          winRate: opponent.winRate,
-          ...(opponent.lane === undefined ? {} : { lane: opponent.lane }),
+          ...recordOf(opponent),
         })),
       }))
       .toSorted(byRole),
@@ -165,11 +159,7 @@ function indexOf(
   };
 }
 
-type ResponseOpponent = MatchupsResponse["slices"][number]["opponents"][number];
-
-/** The opponent's own record in the same matchup, as its matchups file lists it. */
-function recordOf(entry: ResponseOpponent | undefined): MatchupRecord | null {
-  if (entry === undefined) return null;
+function recordOf(entry: MatchupRecord): MatchupRecord {
   return {
     games: entry.games,
     wins: entry.wins,
@@ -179,58 +169,81 @@ function recordOf(entry: ResponseOpponent | undefined): MatchupRecord | null {
   };
 }
 
-function matchupFilesOf(
-  source: MetaSource,
-  champions: ReadonlyMap<number, ChampionResponse>,
-  context: MetaContext,
-): Map<string, SnapshotMatchup> {
-  const files = new Map<string, SnapshotMatchup>();
-  const sliceOf = (championId: number, role: MetaRole) => {
-    const slice = champions
-      .get(championId)
-      ?.slices.find((candidate) => candidate.context.role === role);
-    return slice === undefined ? null : headlineOf(slice);
+/** One champion's side: its slice in the role and its record against the other. */
+function sideOf(
+  champion: SnapshotChampion | undefined,
+  role: MetaRole,
+  againstSlug: string,
+): { slice: SliceHeadline | null; record: MatchupRecord | null } {
+  const slice = champion?.slices.find((entry) => entry.context.role === role);
+  const listed = champion?.matchups
+    .find((group) => group.role === role)
+    ?.opponents.find((entry) => entry.slug === againstSlug);
+  return {
+    slice: slice === undefined ? null : headlineOf(slice),
+    record: listed === undefined ? null : recordOf(listed),
   };
-  const entryOf = (championId: number, role: MetaRole, opponentId: number) =>
-    source.matchups
-      .get(championId)
-      ?.slices.find((candidate) => candidate.context.role === role)
-      ?.opponents.find((candidate) => candidate.championId === opponentId);
+}
+
+/**
+ * One matchup from `champion`'s side. `opponent` is the opponent's own file,
+ * undefined when it has none. A matchup `champion` does not list throws.
+ */
+export function matchupOf(
+  champion: SnapshotChampion,
+  opponent: SnapshotChampion | undefined,
+  role: MetaRole,
+  opponentSlug: string,
+): SnapshotMatchup {
+  const listed = champion.matchups
+    .find((group) => group.role === role)
+    ?.opponents.find((entry) => entry.slug === opponentSlug);
+  if (listed === undefined) {
+    throw new Error(
+      `Champion ${champion.slug} lists no ${role} matchup against ${opponentSlug}`,
+    );
+  }
+  const { slice } = sideOf(champion, role, opponentSlug);
+  return {
+    buildId: champion.buildId,
+    context: { ...champion.context, role },
+    champion: {
+      id: champion.id,
+      name: champion.name,
+      slug: champion.slug,
+      slice,
+      record: recordOf(listed),
+    },
+    opponent: {
+      id: listed.id,
+      name: listed.name,
+      slug: listed.slug,
+      ...sideOf(opponent, role, champion.slug),
+    },
+  };
+}
+
+/** Matchups for a champion with no slice, or at another context, are a broken answer. */
+function assertMatchups(source: MetaSource, context: MetaContext): void {
+  const names = new Map(
+    source.champions.map((entry) => [entry.championId, entry.championName]),
+  );
   for (const [championId, response] of source.matchups) {
-    const champion = champions.get(championId);
-    if (champion === undefined) {
+    const name = names.get(championId);
+    if (name === undefined) {
       throw new Error(
         `Matchups for champion ${championId.toString()}, which has no slice`,
       );
     }
-    const self = refOf(champion.championId, champion.championName);
     for (const slice of response.slices) {
-      assertContext(
-        slice.context,
-        context,
-        `Matchups of ${champion.championName} ${slice.context.role}`,
-      );
       const { role } = slice.context;
-      for (const entry of slice.opponents) {
-        const { championId: opponentId, championName, ...record } = entry;
-        const opponent = refOf(opponentId, championName);
-        const path = matchupFile(self.slug, role, opponent.slug);
-        if (files.has(path)) throw new Error(`Two matchups write ${path}`);
-        files.set(path, {
-          schemaVersion: CHAMPION_META_SNAPSHOT_V2_VERSION,
-          buildId: response.buildId,
-          context: { ...context, role },
-          champion: { ...self, slice: sliceOf(championId, role), record },
-          opponent: {
-            ...opponent,
-            slice: sliceOf(opponentId, role),
-            record: recordOf(entryOf(opponentId, role, championId)),
-          },
-        });
+      assertContext(slice.context, context, `Matchups of ${name} ${role}`);
+      const slugs = slice.opponents.map((entry) => slugOf(entry.championName));
+      if (new Set(slugs).size !== slugs.length) {
+        throw new Error(`Two ${role} matchups of ${name} share an opponent`);
       }
     }
   }
-  return files;
 }
 
 export function buildSnapshotV2(source: MetaSource): SnapshotV2 {
@@ -238,9 +251,7 @@ export function buildSnapshotV2(source: MetaSource): SnapshotV2 {
     return EMPTY_SNAPSHOT_V2;
   }
   const context = snapshotContext(source.manifest);
-  const responses = new Map(
-    source.champions.map((response) => [response.championId, response]),
-  );
+  assertMatchups(source, context);
   const champions = source.champions
     .map((response) =>
       championFileOf(
@@ -259,6 +270,5 @@ export function buildSnapshotV2(source: MetaSource): SnapshotV2 {
   return {
     index: indexOf(source, champions, context),
     champions: championFiles,
-    matchups: matchupFilesOf(source, responses, context),
   };
 }

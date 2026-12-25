@@ -891,7 +891,6 @@
     "packages/scout-for-lol/packages/data/src/model/scoutql/parse/cst-to-ast-shared.ts": 4,
     "packages/scout-for-lol/packages/data/src/tips/validate.ts": 4,
     "packages/scout-for-lol/packages/design-audit/src/matrix.ts": 4,
-    "packages/scout-for-lol/packages/frontend/src/lib/champion-meta/snapshot-v2.ts": 4,
     "packages/scout-for-lol/packages/report/src/dataDragon/runes.ts": 4,
     "packages/scout-for-lol/packages/report/src/html/arena/index.tsx": 4,
     "packages/scout-for-lol/scripts/dev/dev-web.ts": 4,
