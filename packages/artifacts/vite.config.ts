@@ -49,6 +49,9 @@ export default defineConfig({
     },
   },
   worker: { format: "es" },
+  // rehype-katex and Mermaid each declare an older KaTeX range. Bundle the one
+  // copy that also supplies katex.min.css: 0.18 renamed its internal classes.
+  resolve: { dedupe: ["katex"] },
   server: {
     host: "127.0.0.1",
     port: 7441,
