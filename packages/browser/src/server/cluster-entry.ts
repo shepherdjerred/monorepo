@@ -5,6 +5,7 @@ import {
 } from "@shepherdjerred/console-server";
 import type { ScopeName } from "#contract/schemas.ts";
 import { BrowserManager } from "#core/manager.ts";
+import { clearProfileLocks } from "#core/profile-locks.ts";
 import { EXTENSIONS_MANIFEST_REL } from "#protocol/paths.ts";
 import { createBearerScopeResolver, createBrowserApp } from "./app.ts";
 import { readClusterRuntimeSettings } from "./cluster-flags.ts";
@@ -79,10 +80,18 @@ export async function startClusterServer(): Promise<void> {
   // Headed Chromium inherits DISPLAY from this process.
   const virtualDisplay = await startVirtualDisplay();
   Bun.env["DISPLAY"] = virtualDisplay.display;
+  // The volume has one writer and no browser runs yet, so every lock is stale.
+  const profilesDir = path.join(dataDir, "profiles");
+  const cleared = await clearProfileLocks(profilesDir);
+  if (cleared.length > 0) {
+    console.warn(
+      JSON.stringify({ message: "cleared_stale_profile_locks", cleared }),
+    );
+  }
   const manager = new BrowserManager({
     host: Bun.env["BROWSER_HOST_NAME"] ?? "cluster-browser",
     hostKind: "cluster",
-    profilesDir: path.join(dataDir, "profiles"),
+    profilesDir,
     extensionsDir,
     browsersDir,
     recordingsDir: path.join(dataDir, "recordings"),

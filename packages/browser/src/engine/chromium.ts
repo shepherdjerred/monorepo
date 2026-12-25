@@ -238,6 +238,13 @@ function baseChromiumArgs(headlessNew: boolean): string[] {
   return args;
 }
 
+/**
+ * The daemon and the cluster service close their browsers on these signals.
+ * Playwright's own handlers kill Chrome first, which loses recent cookies and
+ * leaves the profile locked.
+ */
+const OWNER_HANDLES_SIGNALS = { handleSIGINT: false, handleSIGTERM: false };
+
 export class ChromiumAdapter implements BrowserEngineAdapter {
   readonly kind = "chromium" as const;
   readonly supportsExtensions = true;
@@ -263,6 +270,7 @@ export class ChromiumAdapter implements BrowserEngineAdapter {
   ): Promise<Browser> => {
     const args = baseChromiumArgs(options.headless);
     return chromium.launch({
+      ...OWNER_HANDLES_SIGNALS,
       ...(options.executablePath === undefined
         ? {}
         : { executablePath: options.executablePath }),
@@ -309,6 +317,7 @@ export class ChromiumAdapter implements BrowserEngineAdapter {
     const userAgent =
       options.userAgentOverride ?? buildStealthUserAgent(this.cachedVersion);
     return chromium.launchPersistentContext(options.profileDir, {
+      ...OWNER_HANDLES_SIGNALS,
       ...(options.executablePath === undefined
         ? {}
         : { executablePath: options.executablePath }),

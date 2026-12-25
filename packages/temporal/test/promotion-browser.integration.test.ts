@@ -131,6 +131,17 @@ describe("pages", () => {
     expect(await service.openTabs()).toEqual([]);
   });
 
+  it("reads the address of a page that is being reloaded", async () => {
+    await withPromotionBrowser(service, {}, async (browser) => {
+      await browser.open(`${SITE}/saved`);
+      const script = "(location.reload(), new Promise(() => {}))";
+      const error = await refusal(browser.redditReader().evaluate(script));
+      expect(error.code).toBe("page_replaced");
+      // The same reload interrupts the next read too.
+      expect(await browser.currentUrl()).toBe(`${SITE}/saved`);
+    });
+  });
+
   it("recognises an element that is absent", async () => {
     await withPromotionBrowser(service, {}, async (browser) => {
       await browser.open(`${SITE}/saved`);

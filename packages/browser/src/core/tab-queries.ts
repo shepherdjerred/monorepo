@@ -12,7 +12,11 @@ import type {
 import { truncateSnapshotText } from "#engine/snapshot.ts";
 import { applyIdpiGuard } from "#security/idpi.ts";
 import { activeTarget } from "./tab-actions.ts";
-import { BrowserIdpiBlockedError, type ManagedTab } from "./types.ts";
+import {
+  BrowserIdpiBlockedError,
+  BrowserOperationError,
+  type ManagedTab,
+} from "./types.ts";
 
 export async function waitOnTab(
   tab: ManagedTab,
@@ -70,6 +74,23 @@ export async function readTabText(options: {
   };
 }
 
+/** The page was replaced while a script ran, so its result is unknown. */
+function pageReplaced(error: unknown): BrowserOperationError | null {
+  if (
+    !(error instanceof Error) ||
+    !error.message.includes("Execution context was destroyed")
+  ) {
+    return null;
+  }
+  return new BrowserOperationError({
+    code: "page_replaced",
+    status: 409,
+    message:
+      "evaluate: the page navigated while the script ran; it may have taken effect",
+    cause: error,
+  });
+}
+
 export async function evaluateOnTab(options: {
   readonly tab: ManagedTab;
   readonly input: EvaluateInput;
@@ -77,12 +98,17 @@ export async function evaluateOnTab(options: {
   readonly extraTrustedDomains: readonly string[];
 }): Promise<EvaluateResult> {
   const target = activeTarget(options.tab);
-  const result: unknown = await target.evaluate(
-    `(async () => (${options.input.expression}))()`,
-    undefined,
-    undefined,
-    false,
-  );
+  let result: unknown;
+  try {
+    result = await target.evaluate(
+      `(async () => (${options.input.expression}))()`,
+      undefined,
+      undefined,
+      false,
+    );
+  } catch (error) {
+    throw pageReplaced(error) ?? error;
+  }
   const guarded = applyIdpiGuard({
     content: "",
     url: target.url(),

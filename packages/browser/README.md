@@ -72,6 +72,10 @@ creation refuses an existing name, starting never brings a deleted one back, and
 `DELETE /v1/profiles/:name` removes it once stopped. No scope can delete any
 other profile.
 
+When told to stop, the service closes every browser, which saves recent cookies
+and unlocks the profiles. If it was killed instead, the next pod removes the
+locks before it starts a browser.
+
 To move a signed-in profile from another Chromium on Linux, stop that browser,
 then copy its user-data directory without the `SingletonLock`,
 `SingletonSocket`, and `SingletonCookie` links: they name the old host, and

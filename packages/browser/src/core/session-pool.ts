@@ -387,9 +387,12 @@ export class SessionPool {
   }
 
   async shutdown(): Promise<void> {
-    for (const id of this.sessions.keys()) {
-      await bestEffort(() => this.revokeSession("local", id));
-    }
+    // Together, so that every profile is saved before the pod is killed.
+    await Promise.all(
+      [...this.sessions.keys()].map((id) =>
+        bestEffort(() => this.revokeSession("local", id)),
+      ),
+    );
     await this.sharedBrowser.close();
   }
 }

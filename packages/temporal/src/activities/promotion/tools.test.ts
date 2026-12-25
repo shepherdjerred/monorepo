@@ -33,6 +33,7 @@ describe("Reddit reply composer", () => {
       {
         kind: "click",
         selector: ".commentarea > form.usertext button[type=submit]",
+        waitNav: true,
       },
     ]);
   });

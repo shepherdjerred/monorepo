@@ -51,11 +51,31 @@ export class PromotionBrowserHttpError extends Error {
   }
 }
 
+/** The page was replaced while the service ran a script in it. */
+export function isPageReplaced(error: unknown): boolean {
+  return (
+    error instanceof PromotionBrowserHttpError &&
+    error.status === 409 &&
+    error.code === "page_replaced"
+  );
+}
+
 /** The page has no element for the requested selector yet. */
 export function isMissingElement(error: unknown): boolean {
   return (
     error instanceof PromotionBrowserHttpError &&
     error.status === 404 &&
     error.code === "element_not_found"
+  );
+}
+
+/** A page still loading: reading it again later can succeed. */
+export function isPageNotReady(error: unknown): boolean {
+  return (
+    isMissingElement(error) ||
+    isPageReplaced(error) ||
+    (error instanceof PromotionBrowserHttpError &&
+      error.status === 409 &&
+      error.code === "page_changed")
   );
 }
