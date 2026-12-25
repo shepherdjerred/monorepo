@@ -1,6 +1,6 @@
 use crate::archive::ArchiveUploadResult;
 use crate::config::GatewayConfig;
-use crate::redact::{redact_json, redact_text};
+use crate::redact::{RedactedTurn, redact_text};
 use crate::types::{CapturedTurn, GatewayError};
 use chrono::{DateTime, Utc};
 use serde::Serialize;
@@ -173,7 +173,7 @@ impl OtlpTraceExporter {
 
     pub fn build_export_payload(
         &self,
-        turn: &CapturedTurn,
+        turn: &RedactedTurn,
         archive: Option<&ArchiveUploadResult>,
     ) -> Result<Value, GatewayError> {
         let (trace_id, span_id, parent_span_id) = resolve_trace_ids(turn);
@@ -196,8 +196,8 @@ impl OtlpTraceExporter {
             turn.usage.cache_write_5m_tokens + turn.usage.cache_write_1h_tokens
         };
 
-        let input_messages = extract_input_messages(&turn.request_body, &self.extra_secrets)?;
-        let output_messages = extract_output_messages(&turn.response_body, &self.extra_secrets)?;
+        let input_messages = extract_input_messages(&turn.request_body)?;
+        let output_messages = extract_output_messages(&turn.response_body)?;
 
         let mut attributes = vec![
             KeyValue::string("gen_ai.system", turn.provider.as_str()),
@@ -310,7 +310,7 @@ impl OtlpTraceExporter {
 
     pub async fn export_turn(
         &self,
-        turn: &CapturedTurn,
+        turn: &RedactedTurn,
         archive: Option<&ArchiveUploadResult>,
     ) -> Result<(), GatewayError> {
         let Some(endpoint) = self.endpoint.as_deref() else {
@@ -446,27 +446,25 @@ fn timestamp_to_unix_nanos(dt: DateTime<Utc>) -> u128 {
     u128::try_from(total).unwrap_or(0)
 }
 
-fn extract_input_messages(body: &Value, extra_secrets: &[String]) -> Result<String, GatewayError> {
+fn extract_input_messages(body: &Value) -> Result<String, GatewayError> {
     let target = body
         .get("messages")
         .or_else(|| body.get("input"))
         .or_else(|| body.get("contents"))
         .unwrap_or(body);
-    let redacted = redact_json(target, extra_secrets);
-    serde_json::to_string(&redacted).map_err(|err| {
+    serde_json::to_string(target).map_err(|err| {
         GatewayError::Internal(format!("failed to serialize gen_ai.input.messages: {err}"))
     })
 }
 
-fn extract_output_messages(body: &Value, extra_secrets: &[String]) -> Result<String, GatewayError> {
+fn extract_output_messages(body: &Value) -> Result<String, GatewayError> {
     let target = body
         .get("choices")
         .or_else(|| body.get("content"))
         .or_else(|| body.get("output"))
         .or_else(|| body.get("candidates"))
         .unwrap_or(body);
-    let redacted = redact_json(target, extra_secrets);
-    serde_json::to_string(&redacted).map_err(|err| {
+    serde_json::to_string(target).map_err(|err| {
         GatewayError::Internal(format!("failed to serialize gen_ai.output.messages: {err}"))
     })
 }

@@ -93,7 +93,7 @@ fn preserves_traceparent_and_emits_canonical_gen_ai_attributes()
         "llm-gateway".to_owned(),
         vec![],
     )?;
-    let payload = exporter.build_export_payload(&turn, Some(&archive))?;
+    let payload = exporter.build_export_payload(&RedactedTurn::new(turn, &[]), Some(&archive))?;
 
     let span = &payload["resourceSpans"][0]["scopeSpans"][0]["spans"][0];
     assert_eq!(span["traceId"], "4bf92f3577b34da6a3ce929d0e0e4736");
@@ -159,7 +159,7 @@ fn generates_valid_hex_ids_when_missing() -> Result<(), Box<dyn std::error::Erro
     turn.span_id = String::new();
 
     let exporter = OtlpTraceExporter::new(None, "llm-gateway".to_owned(), vec![])?;
-    let payload = exporter.build_export_payload(&turn, None)?;
+    let payload = exporter.build_export_payload(&RedactedTurn::new(turn, &[]), None)?;
     let span = &payload["resourceSpans"][0]["scopeSpans"][0]["spans"][0];
     let trace_id = span["traceId"].as_str().ok_or("missing traceId")?;
     let span_id = span["spanId"].as_str().ok_or("missing spanId")?;

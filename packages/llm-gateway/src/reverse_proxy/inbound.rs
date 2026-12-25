@@ -13,11 +13,11 @@ use std::time::Duration;
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 
 /// Memory for the parsed requests of all clients, besides their text.
-const REQUEST_MEMORY_KIB: usize = 64 * 1024;
+pub(super) const REQUEST_MEMORY_KIB: usize = 64 * 1024;
 /// Requests that need at most this have room of their own, so a few large ones cannot hold them up.
-const SMALL_STRUCTURE_BYTES: usize = 64 * 1024;
+pub(super) const SMALL_STRUCTURE_BYTES: usize = 64 * 1024;
 /// Enough for 512 of the largest small requests at once.
-const SMALL_REQUEST_MEMORY_KIB: usize = 32 * 1024;
+pub(super) const SMALL_REQUEST_MEMORY_KIB: usize = 32 * 1024;
 const REQUEST_MEMORY_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// Requests stay parsed until they are archived, so what they take together has a limit.
@@ -176,6 +176,13 @@ impl InboundBody {
 
     pub(super) fn json(&self) -> Option<&Value> {
         self.json.as_ref()
+    }
+
+    /// Its share of the memory for parsed requests.
+    pub(super) fn held_bytes(&self) -> usize {
+        self.memory
+            .as_ref()
+            .map_or(0, |held| held.num_permits() * 1024)
     }
 
     /// The JSON to archive, with its share of the memory.

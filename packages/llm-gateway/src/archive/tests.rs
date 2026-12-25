@@ -2,7 +2,7 @@ use super::*;
 use crate::types::{BillingMode, CallerContext, LlmSubject, NormalizedUsage, Provider};
 use chrono::TimeZone;
 use flate2::read::GzDecoder;
-use serde_json::json;
+use serde_json::{Value, json};
 use std::io::Read;
 
 #[test]
@@ -156,7 +156,9 @@ async fn archive_turn_redacts_and_gzips_when_s3_disabled() -> Result<(), Box<dyn
         ended_at: ts,
     };
 
-    let envelope = client.build_envelope(&turn);
+    let turn = client.redact(turn);
+    let envelope =
+        serde_json::to_value(ArchiveEnvelope::new(&turn, &client.config.extra_secrets)?)?;
     assert_eq!(envelope["launchId"], "lid-1");
     assert_eq!(envelope["hcTerminal"], "t16w");
     assert_eq!(envelope["agentKey"], "antigravity:a1");
@@ -174,11 +176,11 @@ async fn archive_turn_redacts_and_gzips_when_s3_disabled() -> Result<(), Box<dyn
         res.key,
         "llm-archive/v1/2026/12/16/0123456789abcdef0123456789abcdef/0123456789abcdef.json.gz"
     );
-    let mut encoder = GzEncoder::new(Vec::new(), Compression::default());
-    encoder.write_all(&serde_json::to_vec(&envelope)?)?;
-    let gz = encoder.finish()?;
+    let (bytes, gz) = ArchiveEnvelope::new(&turn, &client.config.extra_secrets)?.compress()?;
     let mut round_trip = String::new();
     GzDecoder::new(gz.as_slice()).read_to_string(&mut round_trip)?;
+    assert_eq!(round_trip.len(), bytes);
+    assert_eq!(serde_json::from_str::<Value>(&round_trip)?, envelope);
     assert!(
         round_trip.contains("scout-backend") && !round_trip.contains("sk-configured-secret-999")
     );
