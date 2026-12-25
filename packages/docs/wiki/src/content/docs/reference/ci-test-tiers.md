@@ -15,7 +15,7 @@ explains why the tiers exist.
 | Tier       | Applies to                                                                                                                                                                                                                                                                                                                                          | Runs                                                                                                                                                            |
 | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `ci`       | Every step without a `tier` field. The default.                                                                                                                                                                                                                                                                                                     | Woodpecker `verify` on every merge train, main push, and standalone PR verification (`CI_FULL_PR_VERIFY=1` or when Merge-Train-First is off), through `test:ci` |
-| `extended` | A step that starts or requires a process other than the test runner — a database server (`initdb`, `pg_ctl`, the shared dev PostgreSQL), the Temporal time-skipping test server, a browser, a game server, a container service, ffmpeg/ffprobe/node-av — or whose uncached CI p50 exceeds three minutes; also each [property step](#property-tests) | Locally before a PR is marked ready and nightly on main, through `test:extended`; never on a PR                                                                 |
+| `extended` | A step that starts or requires a process other than the test runner — a database server (`initdb`, `pg_ctl`, the shared dev PostgreSQL), the Temporal time-skipping test server, a browser, a game server, a container service, ffmpeg/ffprobe/node-av — or whose uncached CI p50 exceeds three minutes; also each [property step](#property-tests) | Nightly on main, through `test:extended`; never on a PR                                                                                                         |
 | `shared`   | A `command` prerequisite both tiers need (a generated-file stub, a codegen run). Only `runner: "command"` may use it.                                                                                                                                                                                                                               | In whichever tier is requested                                                                                                                                  |
 
 Spawning a CLI that reads files and exits (`helm template`, `tofu validate`) or
@@ -142,7 +142,8 @@ execute suites against servers Turbo cannot hash.
 
 ## Extended-tier receipt
 
-A passing `bun run verify:extended` prints a commit trailer naming the
+No pull request needs a receipt. A passing `bun run verify:extended` prints a
+commit trailer naming the
 `test:extended` Turbo tasks that ran, each with a fingerprint of the content it
 depends on:
 
@@ -151,9 +152,7 @@ Extended-Verified: tasks=<task id>@<fingerprint>,<task id>@<fingerprint> result=
 ```
 
 No trailer is printed when the run fails, selects no extended task, or the
-working tree changes during the run. Commit first, run the affected selection,
-then add the line to a commit in the branch:
-`git commit --amend --no-edit --trailer '<line>'`.
+working tree changes during the run.
 
 A fingerprint is computed from git objects, so it is the same on every machine
 and after a rebase. It covers:
@@ -230,8 +229,9 @@ snapshots are per platform: `packages/sjer.red` keeps `*-darwin.png` and
 `*-linux.png` baselines, CI checks the Linux ones, and a non-Linux run prints a
 warning naming `--linux` when a selected project owns such snapshots. A host
 run needs browsers from `bunx playwright install`; `--linux` needs a reachable
-Docker daemon and fails otherwise. When to run it is in the
-[delivery skill](https://github.com/shepherdjerred/monorepo/blob/main/.agents/skills/monorepo-delivery/SKILL.md).
+Docker daemon and fails otherwise. Root
+[`AGENTS.md`](https://github.com/shepherdjerred/monorepo/blob/main/AGENTS.md#development-and-verification)
+says when a local run is justified.
 
 ## Nightly schedule
 

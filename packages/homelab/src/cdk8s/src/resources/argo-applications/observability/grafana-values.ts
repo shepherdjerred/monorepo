@@ -246,6 +246,7 @@ export function createGrafanaValues(
         items: [{ key: HOMELAB_CA_BUNDLE_FILE, path: HOMELAB_CA_BUNDLE_FILE }],
       },
     ],
+    image: { tag: versions["grafana/grafana"] },
     defaultDashboardsEnabled: true,
     // Baseline request (no limits) so dashboards aren't BestEffort.
     // 30d peak ~55m / ~910Mi.

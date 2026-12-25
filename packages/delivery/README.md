@@ -745,6 +745,9 @@ Static producers require their dedicated
 `DELIVERY_ARCHIVE_PUBLISHER_ACCESS_KEY_ID` and
 `DELIVERY_ARCHIVE_PUBLISHER_SECRET_ACCESS_KEY`; missing credentials fail before
 starting an S3 operation. That identity can access only `delivery-artifacts`.
+A site archive is stored as `<digest>.tar` or `<digest>.tar.zst`. The digest is
+always that of the uncompressed tar, which the executor checks before it uses
+any file. Producers write only `.tar` today.
 The executor uses distinct `DELIVERY_SITE_ACTIVATOR_ACCESS_KEY_ID` and
 `DELIVERY_SITE_ACTIVATOR_SECRET_ACCESS_KEY` credentials to read archives and
 mutate the reviewed website bucket allowlist. S3 write permission includes

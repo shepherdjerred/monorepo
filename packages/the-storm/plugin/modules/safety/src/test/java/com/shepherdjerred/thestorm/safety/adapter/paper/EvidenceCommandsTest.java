@@ -16,6 +16,7 @@ import com.shepherdjerred.thestorm.core.safety.ContentSubmission;
 import com.shepherdjerred.thestorm.core.schedule.PaperScheduler;
 import com.shepherdjerred.thestorm.safety.app.EvidenceStore;
 import com.shepherdjerred.thestorm.safety.domain.EvidenceBefore;
+import com.shepherdjerred.thestorm.safety.domain.SafetyCopy;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import java.nio.file.Path;
 import java.time.Instant;
@@ -28,6 +29,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.random.RandomGenerator;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import org.bukkit.plugin.java.JavaPlugin;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -47,6 +49,7 @@ final class EvidenceCommandsTest {
   private final List<String> lookups = new ArrayList<>();
   private ServerMock server;
   private StormDatabase database;
+  private JavaPlugin plugin;
   private PlayerMock staff;
   private CommandDispatcher<CommandSourceStack> dispatcher;
 
@@ -54,7 +57,7 @@ final class EvidenceCommandsTest {
   void setUp() {
     server = MockBukkit.mock();
     server.addSimpleWorld("world");
-    var plugin = MockBukkit.createMockPlugin("TheStorm");
+    plugin = MockBukkit.createMockPlugin("TheStorm");
     database = StormDatabase.open(directory.resolve("safety.db"));
     var context =
         new ModuleContext(
@@ -88,9 +91,26 @@ final class EvidenceCommandsTest {
     database.close();
   }
 
-  private Component run(String input) throws CommandSyntaxException {
-    dispatcher.execute(input, new TestCommandSource(staff));
+  private void enter(PlayerMock player, String input) throws CommandSyntaxException {
+    dispatcher.execute(input, new TestCommandSource(player));
     server.getScheduler().performTicks(3);
+  }
+
+  /** Everything {@code player} was told since the last call, as plain text. */
+  private static List<String> told(PlayerMock player) {
+    var messages = new ArrayList<String>();
+    for (var next = player.nextComponentMessage();
+        next != null;
+        next = player.nextComponentMessage())
+      messages.add(PlainTextComponentSerializer.plainText().serialize(next));
+    return messages;
+  }
+
+  /** Runs a search that reads evidence and returns its answer, which follows the notice. */
+  private Component run(String input) throws CommandSyntaxException {
+    enter(staff, input);
+    assertThat(staff.nextComponentMessage())
+        .isEqualTo(Component.text(SafetyCopy.adminEvidenceSearching()));
     var reply = staff.nextComponentMessage();
     assertThat(reply).isNotNull();
     assertThat(staff.nextComponentMessage()).isNull();
@@ -109,7 +129,7 @@ final class EvidenceCommandsTest {
   }
 
   @Test
-  void aSearchWithoutADateSendsTheSameQueryAuditAndReplyAsBefore() throws CommandSyntaxException {
+  void aSearchWithoutADateTakesItsTextAsWritten() throws CommandSyntaxException {
     assertThat(run("safety search Ali some before:2026-11-25 words"))
         .isEqualTo(Component.text("today's rows"));
     assertAudited("Ali some before:2026-11-25 words", "search Ali|some before:2026-11-25 words|20");
@@ -158,10 +178,56 @@ final class EvidenceCommandsTest {
 
   @Test
   void aBadDateOrUnknownPlayerReadsNoEvidence() throws CommandSyntaxException {
-    assertThat(runForText("safety search Alice before:yesterday"))
+    enter(staff, "safety search Alice before:yesterday");
+    assertThat(told(staff))
+        .singleElement()
+        .asString()
         .contains("yesterday isn't a valid date", "UTC");
-    assertThat(runForText("safety search Ali before:2026-11-25")).contains("No player named Ali");
+    enter(staff, "safety search Ali before:2026-11-25");
+    assertThat(told(staff)).singleElement().asString().contains("No player named Ali");
     assertThat(store.calls).isEmpty();
+  }
+
+  @Test
+  void aSecondSearchWaitsForTheFirst() throws CommandSyntaxException {
+    var slow = new CompletableFuture<String>();
+    store.rows = slow;
+    enter(staff, "safety search Ali");
+    assertThat(told(staff)).containsExactly(SafetyCopy.adminEvidenceSearching());
+    var calls = List.copyOf(store.calls);
+
+    enter(staff, "safety search Bob");
+    enter(staff, "safety search Alice before:2026-11-25");
+    assertThat(told(staff))
+        .containsExactly(
+            SafetyCopy.adminEvidenceAlreadySearching(), SafetyCopy.adminEvidenceAlreadySearching());
+    assertThat(store.calls).isEqualTo(calls);
+
+    slow.complete("slow rows");
+    server.getScheduler().performTicks(3);
+    assertThat(told(staff)).containsExactly("slow rows");
+    assertThat(run("safety search Bob")).isEqualTo(Component.text("slow rows"));
+  }
+
+  @Test
+  void oneStaffMembersSearchDoesNotHoldUpAnother() throws CommandSyntaxException {
+    store.rows = new CompletableFuture<>();
+    enter(staff, "safety search Ali");
+    var other = server.addPlayer("OtherStaff");
+    other.addAttachment(plugin, "thestorm.safety.evidence", true);
+    var _ = told(other);
+
+    store.rows = CompletableFuture.completedFuture("other rows");
+    enter(other, "safety search Ali");
+    assertThat(told(other)).containsExactly(SafetyCopy.adminEvidenceSearching(), "other rows");
+  }
+
+  @Test
+  void aFailedSearchLetsTheNextOneRun() throws CommandSyntaxException {
+    store.rows = CompletableFuture.failedFuture(new IllegalStateException("disk"));
+    assertThat(runForText("safety search Ali")).contains("Evidence query failed");
+    store.rows = CompletableFuture.completedFuture("rows again");
+    assertThat(run("safety search Ali")).isEqualTo(Component.text("rows again"));
   }
 
   private final class Directory implements PlayerDirectory {
@@ -187,6 +253,7 @@ final class EvidenceCommandsTest {
   private static final class Evidence implements EvidenceStore {
     private final List<String> calls = new ArrayList<>();
     private Optional<EvidenceBefore> older = Optional.empty();
+    private CompletableFuture<String> rows = CompletableFuture.completedFuture("today's rows");
 
     @Override
     public CompletableFuture<Void> attempt(ContentSubmission submission, Instant at) {
@@ -204,7 +271,7 @@ final class EvidenceCommandsTest {
     @Override
     public CompletableFuture<String> search(String player, String text, int limit) {
       calls.add("search " + player + "|" + text + "|" + limit);
-      return CompletableFuture.completedFuture("today's rows");
+      return rows;
     }
 
     @Override

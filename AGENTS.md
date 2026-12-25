@@ -115,10 +115,11 @@ what you caused, otherwise wait.
 When changing a live system to improve an uncertain metric, run a Hub Experiment
 (`experiments` skill) with a baseline taken before you deploy.
 
-During implementation, run focused tasks:
+During implementation, run focused checks:
 
 ```bash
-bunx turbo run build typecheck test lint --filter=<package>
+bunx turbo run typecheck lint --filter=<package>
+bun --no-install --bun vitest --config ../../vitest.config.ts run <test-file> # from the package directory
 bunx lefthook run pre-commit # includes jscpd (standalone: bun run jscpd)
 ```
 
@@ -126,11 +127,19 @@ Woodpecker is the CI source of truth. `toolkit ci wait <PR>` gives merge
 readiness and `toolkit ci explain` blockers. Run `bun run verify` only to
 reproduce CI or change verification.
 
-Extended-tier steps (`tier: "extended"` in `ci-tests.json`) and browser suites
-do not run on pull requests. Keep a PR in draft until the focused tasks,
-`bun run verify:extended -- --filter='...[origin/main...HEAD]'`, and
-`bun run e2e:affected` pass locally. Record each command and result in the PR's
-Verification, then mark it ready once (`monorepo-delivery`).
+On a developer machine, skip tests or run only the few that directly cover the
+change. Large suites (a whole package's tests, the extended tier, browser suites,
+a real Minecraft server) are left to CI and the nightly:
+
+- Running one locally needs a really good reason: it directly exercises the
+  changed behavior and nothing smaller does, such as a database migration. Run
+  only that suite, and give the reason in the PR's Verification.
+- "To be safe", "the receipt asks for it" and "the skill says so" are not reasons.
+  Package docs list the commands that exist, not what to run before a PR.
+- The Merge Train runs the `ci` tier, main pushes run affected browser suites, and
+  the nightly on main runs the extended tier and other heavy suites.
+- Run one `bun run gates` or `toolkit git-spice ... submit` at a time per machine,
+  across all agents. Submit already runs the gates.
 
 Verify claims from the live tree before reporting them. Preserve unrelated
 worktree changes. Do not call an issue "pre-existing" when the task explicitly

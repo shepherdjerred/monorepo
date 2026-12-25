@@ -1,4 +1,5 @@
 import type { ScoutRuntimeCapabilities } from "#src/configuration/runtime-role.ts";
+import { assertReportLakeNotRebuilding } from "#src/report-lake/recovery/lake-recovery.ts";
 import { readCurrentBuildDir } from "#src/report-lake/paths.ts";
 import type { LakeFiles } from "#src/reports/duckdb/lake/files.ts";
 
@@ -39,6 +40,7 @@ async function resolveQuerySnapshot(
   resolveFiles: LakeResolver,
 ): Promise<SnapshotResult> {
   const buildBefore = await readCurrentBuildDir(lakeDir);
+  assertReportLakeNotRebuilding(lakeDir, buildBefore);
   let files: LakeFiles;
   try {
     files = await resolveFiles(lakeDir, capabilities);

@@ -11,6 +11,7 @@ import {
 } from "@scout-for-lol/data";
 import type { Context } from "#src/trpc/context.ts";
 import configuration from "#src/configuration.ts";
+import { findReportLakeRebuildingError } from "#src/report-lake/recovery/lake-recovery.ts";
 import { trpcCallDuration, trpcCallsTotal } from "#src/metrics/platform/web.ts";
 
 /**
@@ -90,11 +91,29 @@ const withTrpcMetrics = t.middleware(async ({ path, type, next }) => {
   return result;
 });
 
+/** Any procedure that needs the report lake while its first build is made. */
+const withReportLakeRebuilding = t.middleware(async ({ next }) => {
+  const result = await next();
+  if (result.ok) return result;
+  const rebuilding = findReportLakeRebuildingError(result.error);
+  if (rebuilding === undefined) return result;
+  return {
+    ...result,
+    error: new TRPCError({
+      code: "SERVICE_UNAVAILABLE",
+      message: rebuilding.message,
+      cause: rebuilding,
+    }),
+  };
+});
+
 /**
  * Base procedure every exported procedure builds on, so instrumentation is
  * automatic and no router has to opt in (or can forget to).
  */
-const instrumentedProcedure = t.procedure.use(withTrpcMetrics);
+const instrumentedProcedure = t.procedure
+  .use(withTrpcMetrics)
+  .use(withReportLakeRebuilding);
 
 export const publicProcedure = instrumentedProcedure;
 

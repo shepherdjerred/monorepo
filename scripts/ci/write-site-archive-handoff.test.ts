@@ -39,6 +39,9 @@ const withoutSjerRed = publicationOwners({
   },
 });
 
+const publish = (artifact: unknown) =>
+  siteArchivePublications([], [artifact], catalog);
+
 describe("static site handoff ownership", () => {
   test("stamps each independent archive with its own bucket-named service and keeps Scout's owner", () => {
     const publications = siteArchivePublications(
@@ -56,6 +59,19 @@ describe("static site handoff ownership", () => {
     expect(publications[0]?.artifact.requires).toEqual({
       "image:scout-for-lol": digest,
     });
+  });
+
+  test("accepts a compressed archive only at its own bucket and digest", () => {
+    const uri = `s3://delivery-artifacts/sites/resume/${"a".repeat(64)}.tar.zst`;
+    expect(publish(siteArchive("resume", { uri }))).toMatchObject([
+      { serviceId: "resume", artifact: { uri, digest } },
+    ]);
+    for (const refused of [
+      siteArchive("resume", { uri: uri.replace("/resume/", "/sjer-red/") }),
+      siteArchive("resume", { uri, digest: `sha256:${"b".repeat(64)}` }),
+      siteArchive("resume", { uri: `${uri}.zst` }),
+    ])
+      expect(() => publish(refused)).toThrow("requires a site archive");
   });
 
   test("a bucket without a catalog service, a non-site archive, or a foreign Scout owner fails in the producing step", () => {

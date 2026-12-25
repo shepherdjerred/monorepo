@@ -138,8 +138,7 @@ stopped-database restore. Operator review uses the existing agent queue plus pri
 
 Minecraft CI runs unit tests on pull requests. One light Paper smoke runs
 nightly on main as the second workflow of the extended pipeline, not on pull
-requests; run `bun run --cwd packages/the-storm test:smoke` locally after a
-change that could affect it. The smoke command
+requests. The command, `bun run --cwd packages/the-storm test:smoke`,
 explicitly selects `tests/e2e/plugin.e2e.test.ts` and
 `tests/e2e/server.e2e.test.ts`: startup, plugin loading, client connections and
 basic protocol interactions. Keep these files small. The lane builds the
@@ -147,17 +146,17 @@ plugin without building the native client and has a ten-minute timeout,
 including setup.
 
 Extended Paper and gameplay acceptance is the committer's responsibility
-outside CI. Run the suites relevant to the change locally and record the
-commands and results in the PR's verification evidence. These suites stay in
+outside CI. Run one only when it directly proves the change (root `AGENTS.md`),
+and record the command and result in the PR's verification evidence. These suites stay in
 the `excludedSuites` of `ci-tests.json`, outside both the `ci` and `extended`
 test tiers of the repository-wide rule (root `AGENTS.md`): they need a real
 Paper server or native client, which neither tier starts.
 
 The headless whole-match bot simulations carry the JUnit tag `simulation`.
 Gradle's PR `test` task excludes the tag, while `:sndbots:simulationTest` runs
-in the `extended` tier (`test:extended:jvm` locally before marking a PR ready
-and nightly `ci-extended-verify` on `main`). Run them after changing bot
-behavior, rwf match rules, kits or shipped maps:
+in the `extended` tier (`test:extended:jvm`, nightly
+`ci-extended-verify` on `main`). Run them locally only when a change to bot
+behavior, rwf match rules, kits or shipped maps needs a whole match to prove it:
 
 ```bash
 cd packages/the-storm/plugin

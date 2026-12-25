@@ -17,11 +17,11 @@ PNG encoding, config loading, logging, and process boot. Package exports point d
   watch or play.
 - `src/driver-feed/protocol.ts` and `src/auth/protocol.ts` are imported by
   browser bundles. Keep them free of Node, Bun, and non-`zod` imports.
-- A change here must be verified against both consuming backends.
+- A change here must typecheck against both consuming backends.
 
 ```bash
 bun run typecheck
 bun run test
 bun run lint
-bunx turbo run typecheck test --filter=@discord-plays-pokemon/backend --filter=@discord-plays-mario-kart/backend
+bunx turbo run typecheck --filter=@discord-plays-pokemon/backend --filter=@discord-plays-mario-kart/backend
 ```

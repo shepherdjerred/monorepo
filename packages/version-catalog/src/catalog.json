@@ -147,7 +147,7 @@
         "registryUrl": "https://charts.jetstack.io",
         "versioning": "semver-coerced"
       },
-      "value": "v1.21.3",
+      "value": "v1.21.4",
       "component": true
     },
     {
@@ -727,6 +727,22 @@
       "component": true
     },
     {
+      "name": "grafana/grafana",
+      "category": "upstream",
+      "artifactType": "image",
+      "management": {
+        "managed": true,
+        "datasource": "docker",
+        "registryUrl": "https://docker.io",
+        "versioning": "docker"
+      },
+      "value": "13.3.4-distroless@sha256:6d57c7f9d57c9aebedb297d65c51ed27c1bcfd31038dfc650900f2a71979b9f4",
+      "component": true,
+      "notes": [
+        "Overrides the kube-prometheus-stack chart's default Grafana image because the chart lags on security fixes. Remove this override once the chart's own default is newer."
+      ]
+    },
+    {
       "name": "grafana/grafana-image-renderer",
       "category": "upstream",
       "artifactType": "image",
@@ -1235,7 +1251,7 @@
         "registryUrl": "https://docker.io",
         "versioning": "docker"
       },
-      "value": "1.31.10-alpine@sha256:7fc0fb4af7bf006aeb31aea88069976060f8f0a0a86b667126742cc17f4e31ae",
+      "value": "1.31.11-alpine@sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8",
       "notes": [
         "Also CI's Gradle build cache, which relies on the image's WebDAV module and BusyBox cryptpw; keep the alpine variant."
       ]

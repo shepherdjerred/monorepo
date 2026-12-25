@@ -42,10 +42,10 @@ need.
 Run focused checks from the repository root. Typical coverage includes:
 
 ```bash
-bunx turbo run build typecheck test lint --filter=homelab
+bunx turbo run typecheck lint --filter=homelab
 bun run --cwd packages/homelab/src/cdk8s check:1password
 bun run --cwd packages/homelab-cdktn synth
-bunx turbo run build typecheck test lint --filter=@homelab/cdktn
+bunx turbo run typecheck lint --filter=@homelab/cdktn
 ```
 
 Use the exact package scripts present in `package.json`; some validation needs

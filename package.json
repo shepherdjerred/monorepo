@@ -301,7 +301,7 @@
     "fast-uri": "4.2.4",
     "brace-expansion": "5.0.13",
     "cross-spawn": "7.1.2",
-    "mysql2": "3.24.6",
+    "mysql2": "3.27.0",
     "nanoid": "6.0.2",
     "postcss": "8.5.33",
     "satteri": "0.11.7",

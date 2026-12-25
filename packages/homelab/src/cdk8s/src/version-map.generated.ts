@@ -60,6 +60,7 @@ export const VersionMapSchema = z
     tempo: z.string(),
     pyroscope: z.string(),
     alloy: z.string(),
+    "grafana/grafana": z.string(),
     "grafana/grafana-image-renderer": z.string(),
     openebs: z.string(),
     "pinchtab/pinchtab": z.string(),

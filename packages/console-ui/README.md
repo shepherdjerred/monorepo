@@ -433,7 +433,6 @@ bun run e2e:affected               # every browser suite a branch affects, as CI
 The package is a target of the browser lane
 (`ci/scripts/selection/playwright-targets.ts`, `task: "test:browser"`). Pull
 requests do not run that lane; it runs on main pushes in the `ci-playwright`
-image, which holds the matching Chromium, and collects the JUnit report. Run
-`bun run e2e:affected` before marking a pull request ready. To add another
-package, give it the config and script, add the Playwright and axe dev
+image, which holds the matching Chromium, and collects the JUnit report. To add
+another package, give it the config and script, add the Playwright and axe dev
 dependencies, and list it as a target.

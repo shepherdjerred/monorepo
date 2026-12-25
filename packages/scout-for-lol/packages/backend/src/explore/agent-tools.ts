@@ -47,6 +47,7 @@ import {
 import { fetchMatchSupport } from "#src/reports/duckdb/community/match-support.ts";
 import { ScopeRefusedError } from "#src/reports/duckdb/plan-source.ts";
 import { ScanBudgetExceededError } from "#src/reports/duckdb/plan-budget.ts";
+import { ReportLakeRebuildingError } from "#src/report-lake/recovery/lake-recovery.ts";
 import { executeReportQuery } from "#src/reports/query/query-engine.ts";
 import {
   EXPLORE_MAX_PREVIEW_CALLS,
@@ -65,6 +66,26 @@ import { tool } from "ai";
 import { z } from "zod";
 
 const ExploreLoadoutPairKeySchema = z.tuple([z.string(), z.string()]);
+
+/** A failure the model can act on or explain; anything else is rethrown. */
+function refusedQuery(error: unknown): { refused: string } {
+  // A scope the model chose that the source cannot serve is its mistake to
+  // correct, not a failure: say how. A bare error made it retry the same call
+  // until the turn gave up.
+  if (error instanceof ScopeRefusedError) {
+    return { refused: `${error.message} Run it again with servers null.` };
+  }
+  // Too wide a global scan: the fix is a narrower window, not a retry.
+  if (error instanceof ScanBudgetExceededError) {
+    return { refused: error.message };
+  }
+  if (error instanceof ReportLakeRebuildingError) {
+    return {
+      refused: `${error.message} Tell the user this instead of retrying.`,
+    };
+  }
+  throw error;
+}
 
 function describeExploreLoadoutPairs(pairs: Set<string>): string {
   return [...pairs]
@@ -180,21 +201,7 @@ export function createExploreTools(options: ExploreToolsOptions) {
             source = plan.source;
             planFacts.plan = plan;
           },
-        }).catch((error: unknown) => {
-          // A scope the model chose that the source cannot serve is its
-          // mistake to correct, not a failure: say how. A bare error made it
-          // retry the same call until the turn gave up.
-          if (error instanceof ScopeRefusedError) {
-            return {
-              refused: `${error.message} Run it again with servers null.`,
-            };
-          }
-          // Too wide a global scan: the fix is a narrower window, not a retry.
-          if (error instanceof ScanBudgetExceededError) {
-            return { refused: error.message };
-          }
-          throw error;
-        });
+        }).catch(refusedQuery);
         if ("refused" in result) {
           return {
             ok: false,

@@ -175,6 +175,8 @@
         "--exclude",
         "**/src/trpc/router/telemetry.router.test.ts",
         "--exclude",
+        "**/src/trpc/trpc-lake-rebuilding.test.ts",
+        "--exclude",
         "**/src/trpc/trpc-metrics.test.ts",
         "--shard=1/2"
       ]
@@ -349,6 +351,8 @@
         "--exclude",
         "**/src/trpc/router/telemetry.router.test.ts",
         "--exclude",
+        "**/src/trpc/trpc-lake-rebuilding.test.ts",
+        "--exclude",
         "**/src/trpc/trpc-metrics.test.ts",
         "--shard=2/2"
       ]
@@ -442,6 +446,7 @@
         "src/trpc/router/subscription-filters.router.test.ts",
         "src/trpc/router/subscription-mute.router.test.ts",
         "src/trpc/router/telemetry.router.test.ts",
+        "src/trpc/trpc-lake-rebuilding.test.ts",
         "src/trpc/trpc-metrics.test.ts"
       ]
     },

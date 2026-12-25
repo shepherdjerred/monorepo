@@ -80,6 +80,20 @@ export async function runGit(
   return stdout.trim();
 }
 
+/** A repository on `main` whose first commit is this `package.json`. */
+export async function initPackageRepo(
+  repo: string,
+  manifest: Record<string, unknown>,
+): Promise<void> {
+  await runGit(repo, ["init", "--initial-branch", "main"]);
+  await runGit(repo, ["config", "commit.gpgsign", "false"]);
+  await runGit(repo, ["config", "user.email", "test@example.com"]);
+  await runGit(repo, ["config", "user.name", "Toolkit Test"]);
+  await Bun.write(path.join(repo, "package.json"), JSON.stringify(manifest));
+  await runGit(repo, ["add", "package.json"]);
+  await runGit(repo, ["commit", "-m", "base"]);
+}
+
 export function runGitSync(args: readonly string[], cwd: string): string {
   const res = Bun.spawnSync(["git", ...args], {
     cwd,

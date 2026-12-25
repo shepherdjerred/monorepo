@@ -76,7 +76,7 @@ Open `contact-sheet/index.html` there; upload that folder as a PR demo with
 The suite is a target of the browser lane
 (`ci/scripts/selection/playwright-targets.ts`, `task: "test:browser"`). It
 runs on main pushes that touch a console or console-ui, not on pull
-requests; run `bun run e2e:affected` before marking a pull request ready.
+requests.
 
 ## Adding a console
 

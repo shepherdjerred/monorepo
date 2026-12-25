@@ -12,7 +12,9 @@ import com.shepherdjerred.thestorm.safety.domain.ContentRules;
 import com.shepherdjerred.thestorm.safety.domain.EvidenceBefore;
 import com.shepherdjerred.thestorm.safety.domain.SafetyCopy;
 import io.papermc.paper.command.brigadier.Commands;
+import java.util.HashSet;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Supplier;
@@ -30,6 +32,9 @@ public final class EvidenceCommands {
   private final ModuleContext context;
   private final EvidenceStore store;
   private final PlayerDirectory players;
+
+  /** Who has a search running: each holds a database connection. Main thread only. */
+  private final Set<UUID> searching = new HashSet<>();
 
   public EvidenceCommands(ModuleContext context, EvidenceStore store, PlayerDirectory players) {
     this.context = context;
@@ -153,10 +158,17 @@ public final class EvidenceCommands {
         .build();
   }
 
-  /** Audits {@code asked}, runs the query and shows its result to a player on the main thread. */
+  /**
+   * Audits {@code asked}, runs the query and shows its result to a player. Refuses a second search
+   * while the sender's last one runs. Call it on the main thread.
+   */
   private void answer(
       CommandSender sender, String asked, Supplier<CompletableFuture<? extends Component>> query) {
     var actor = sender instanceof Player human ? human.getUniqueId() : new UUID(0, 0);
+    if (searching.contains(actor)) {
+      sender.sendMessage(Component.text(SafetyCopy.adminEvidenceAlreadySearching()));
+      return;
+    }
     var id = ContentSubmission.newId(context.random());
     var audit =
         new ContentSubmission(
@@ -168,23 +180,26 @@ public final class EvidenceCommands {
             ContentRules.redact(asked),
             "",
             "");
-    var _ =
+    var answer =
         store
             .attempt(audit, context.time().instant())
             .thenCompose(done -> query.get())
             .thenCompose(result ->
                 store
                     .event(id, "evidence-viewed", "", context.time().instant())
-                    .thenApply(done -> result))
-            .whenCompleteAsync(
-                (result, failure) -> {
-                  if (failure != null) {
-                    context.logger().error("Evidence query failed: {}", id, failure);
-                    sender.sendMessage(Component.text(SafetyCopy.adminEvidenceQueryFailed(id)));
-                  } else if (sender instanceof Player) sender.sendMessage(result);
-                  else
-                    sender.sendMessage(Component.text(SafetyCopy.adminEvidenceConsoleLimited(id)));
-                },
-                context.scheduler().mainThread());
+                    .thenApply(done -> result));
+    searching.add(actor);
+    sender.sendMessage(Component.text(SafetyCopy.adminEvidenceSearching()));
+    var _ =
+        answer.whenCompleteAsync(
+            (result, failure) -> {
+              searching.remove(actor);
+              if (failure != null) {
+                context.logger().error("Evidence query failed: {}", id, failure);
+                sender.sendMessage(Component.text(SafetyCopy.adminEvidenceQueryFailed(id)));
+              } else if (sender instanceof Player) sender.sendMessage(result);
+              else sender.sendMessage(Component.text(SafetyCopy.adminEvidenceConsoleLimited(id)));
+            },
+            context.scheduler().mainThread());
   }
 }

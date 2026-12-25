@@ -1,18 +1,20 @@
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { chmod, mkdir, mkdtemp, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { z } from "zod";
 import { packTar } from "modern-tar";
 import type { TarEntry } from "modern-tar";
+import { zstdCompressSync } from "node:zlib";
 import {
   createStaticArchive,
+  decompressStaticArchive,
   restoreStaticArchive,
   staticArchiveDigest,
 } from "./static-site-archive.ts";
 import {
-  staticArchiveUri,
-  validateStaticArchiveUri,
+  staticArchiveFormat,
+  staticArchiveUris,
 } from "./static-site-publication.ts";
 import {
   STATIC_SITE_DELIVERY_OWNERS,
@@ -141,17 +143,113 @@ describe("immutable static archives", () => {
   });
   test("only accepts content-addressed URIs in the durable artifact bucket", () => {
     const digest = `sha256:${"a".repeat(64)}`;
-    const uri = staticArchiveUri("wiki-sjer-red", digest);
-    expect(() => validateStaticArchiveUri(uri, digest)).not.toThrow();
-    expect(() =>
-      validateStaticArchiveUri(uri, `sha256:${"b".repeat(64)}`),
-    ).toThrow("immutable digest");
-    expect(() =>
-      validateStaticArchiveUri(
+    const { plain, compressed } = staticArchiveUris("wiki-sjer-red", digest);
+    expect(staticArchiveFormat(plain, digest)).toBe("plain");
+    expect(staticArchiveFormat(compressed, digest)).toBe("compressed");
+    for (const uri of [plain, compressed]) {
+      expect(() =>
+        staticArchiveFormat(uri, `sha256:${"b".repeat(64)}`),
+      ).toThrow("immutable digest");
+      for (const other of [
         uri.replace("delivery-artifacts", "ci-handoff"),
-        digest,
-      ),
-    ).toThrow();
+        uri.replace("/sites/", "/tofu/"),
+        `${uri}.zst.zst`,
+        `${uri}?x`,
+      ])
+        expect(() => staticArchiveFormat(other, digest)).toThrow(
+          "immutable digest",
+        );
+    }
+  });
+});
+
+async function compressedArchive(change: (bytes: Uint8Array) => Uint8Array) {
+  const root = await scratch();
+  const source = path.join(root, "source");
+  await mkdir(source);
+  // Varied content, so the compressed file has bytes to lose and damage.
+  const page = Uint8Array.from(
+    { length: 400_000 },
+    (_, index) => (index * 7919) % 251,
+  );
+  await Bun.write(path.join(source, "index.html"), page);
+  const tar = path.join(root, "site.tar");
+  const { digest } = await createStaticArchive(source, tar);
+  const archive = path.join(root, "site.tar.zst");
+  await Bun.write(
+    archive,
+    change(zstdCompressSync(await Bun.file(tar).bytes())),
+  );
+  return { root, tar, archive, digest, output: path.join(root, "out.tar") };
+}
+
+describe("compressed static archives", () => {
+  test("restores the exact tar its digest names", async () => {
+    const input = await compressedArchive((bytes) => bytes);
+    await decompressStaticArchive({
+      archive: input.archive,
+      output: input.output,
+      expectedDigest: input.digest,
+    });
+    expect(await staticArchiveDigest(input.output)).toBe(input.digest);
+    const target = path.join(input.root, "target");
+    await mkdir(target);
+    expect(
+      await restoreStaticArchive(input.output, target, input.digest),
+    ).toEqual(["index.html"]);
+  });
+
+  test.each<[string, (bytes: Uint8Array) => Uint8Array]>([
+    ["cut in half", (bytes) => bytes.subarray(0, bytes.length >> 1)],
+    ["missing its last byte", (bytes) => bytes.subarray(0, -1)],
+    ["empty", () => new Uint8Array()],
+    ["not zstd", () => new TextEncoder().encode("not a zstd archive")],
+    [
+      "changed in one byte",
+      (bytes) =>
+        bytes.map((byte, index) =>
+          index === bytes.length >> 1 ? byte ^ 0x55 : byte,
+        ),
+    ],
+    ["followed by another frame", (bytes) => Buffer.concat([bytes, bytes])],
+  ])(
+    "refuses an archive %s and leaves no tar behind",
+    async (_name, change) => {
+      const input = await compressedArchive(change);
+      await expect(
+        decompressStaticArchive({
+          archive: input.archive,
+          output: input.output,
+          expectedDigest: input.digest,
+        }),
+      ).rejects.toThrow("truncated, damaged or not the selected artifact");
+      expect(await Bun.file(input.output).exists()).toBe(false);
+    },
+  );
+
+  test("stops at the size limit instead of writing the whole archive", async () => {
+    const root = await scratch();
+    const archive = path.join(root, "large.tar.zst");
+    await Bun.write(archive, zstdCompressSync(new Uint8Array(64 * 1024 ** 2)));
+    const output = path.join(root, "out.tar");
+    const hashed = vi.spyOn(Bun.CryptoHasher.prototype, "update");
+    await expect(
+      decompressStaticArchive({
+        archive,
+        output,
+        expectedDigest: `sha256:${"0".repeat(64)}`,
+        maxBytes: 1024 ** 2,
+      }),
+    ).rejects.toThrow("release limit");
+    const accepted = hashed.mock.calls.reduce(
+      (total, [chunk]) =>
+        total + (chunk instanceof Uint8Array ? chunk.length : 0),
+      0,
+    );
+    hashed.mockRestore();
+    expect(accepted).toBeGreaterThan(0);
+    expect(accepted).toBeLessThanOrEqual(1024 ** 2);
+    expect(await Bun.file(output).exists()).toBe(false);
   });
 });
 

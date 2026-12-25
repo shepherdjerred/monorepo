@@ -46,6 +46,85 @@ A release runs `prisma migrate deploy` in the new pod while the previous
 release keeps serving, so every migration must work with the previous release.
 Add first, and drop or rename only once no running release uses the old name.
 
+Prisma holds a database lock while it migrates, so a second pod waits, and fails
+if the lock isn't free within 10 seconds. With that lock turned off
+(`PRISMA_SCHEMA_DISABLE_ADVISORY_LOCK`), two pods can both run a migration.
+Running it a second time should still fail or change nothing. A plain
+`CREATE TABLE` fails, and `DROP INDEX ... IF EXISTS` changes nothing, but an
+`UPDATE` that adds to a value would count twice.
+
+`ALTER TABLE` waits for running queries on that table, and later uploads and
+pages wait behind it. On a table they use, give up after a short `lock_timeout`
+and try again, as `20261225110000_execution_summaries` does.
+
+### Repair a failed summary migration
+
+If `20261225110000_execution_summaries` runs out of attempts, it fails with
+`test_runs stayed busy` and leaves no changes. If its pod is killed instead,
+PostgreSQL carries on without it and may still finish the changes. Either way the
+previous release keeps serving, and Prisma refuses later releases with `P3009`.
+
+1. Wait until this returns no rows. A migration can carry on for about 5 minutes:
+
+   ```sql
+   SELECT pid, state, query_start FROM pg_stat_activity
+   WHERE query LIKE '%CREATE TABLE "run_workspace_stats"%'
+     AND state <> 'idle' AND pid <> pg_backend_pid();
+   ```
+
+2. Check Prisma's record and whether the tables exist:
+
+   ```sql
+   SELECT started_at, finished_at, rolled_back_at FROM _prisma_migrations
+   WHERE migration_name = '20261225110000_execution_summaries';
+   SELECT to_regclass('run_workspace_stats'), to_regclass('test_day_stats');
+   ```
+
+   If any row has a `finished_at`, stop: the migration succeeded, and the new
+   release may be using the tables. If the tables don't exist, go to step 4.
+
+3. The tables exist but the migration isn't recorded as finished, so no release
+   uses them yet. Confirm that both counts are 0, and stop if they aren't:
+
+   ```sql
+   SELECT (SELECT COUNT(*) FROM run_workspace_stats),
+     (SELECT COUNT(*) FROM test_day_stats);
+   ```
+
+   Then remove the changes. If this fails with `lock timeout`, run `ROLLBACK` and
+   try again:
+
+   ```sql
+   BEGIN;
+   SET LOCAL lock_timeout = '2s';
+   DROP TABLE run_workspace_stats, test_day_stats;
+   ALTER TABLE test_runs DROP COLUMN summarised_ingest_at,
+     DROP COLUMN summarised_day;
+   COMMIT;
+   ```
+
+4. Mark the attempt as rolled back. Run this in the previous release's running
+   pod, because the new pod can't start:
+
+   ```bash
+   bunx --no-install prisma migrate resolve \
+     --rolled-back 20261225110000_execution_summaries
+   ```
+
+5. Let the new pod restart, or release again.
+
+## Summary tables
+
+Each upload also counts its results in `run_workspace_stats` (one row per run,
+workspace and browser flag) and `test_day_stats` (one row per test and UTC day).
+Pages don't read them yet.
+
+`test_runs.summarised_ingest_at` holds the `ingested_at` of the upload that was
+counted. Null means the run isn't counted yet. A different value means a release
+without summaries replaced the results. Then two days have to be counted again:
+`summarised_day`, where the old results were counted, and the day of
+`started_at`, if the replacement changed it.
+
 ## Bootstrap environment variables
 
 | Variable                   | Purpose                                                                                                     |

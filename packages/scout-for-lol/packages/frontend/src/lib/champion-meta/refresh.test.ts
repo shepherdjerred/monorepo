@@ -1,7 +1,11 @@
 import { describe, expect, test } from "vitest";
 import { BASE_MANIFEST } from "./__fixtures__/manifest-base.ts";
 import fixture from "./__fixtures__/champion-meta.fixture.json";
-import { buildChampionMetaSnapshot, type FetchLike } from "./refresh.ts";
+import {
+  buildChampionMetaSnapshot,
+  buildChampionMetaSnapshotV2,
+  type FetchLike,
+} from "./refresh.ts";
 import { EMPTY_CHAMPION_META_SNAPSHOT } from "./snapshot.ts";
 
 const ORIGIN = "https://meta.test";
@@ -62,6 +66,22 @@ describe("buildChampionMetaSnapshot", () => {
       sleep: noSleep,
     });
     expect(snapshot).toEqual(EMPTY_CHAMPION_META_SNAPSHOT);
+  });
+
+  test("fails while the API's report lake is being rebuilt", async () => {
+    const options = {
+      origin: ORIGIN,
+      fetch: serve({
+        "/api/meta/v1/manifest": () => apiError(503, "report_lake_rebuilding"),
+      }),
+      sleep: noSleep,
+    };
+    await expect(buildChampionMetaSnapshot(options)).rejects.toThrow(
+      "report_lake_rebuilding",
+    );
+    await expect(buildChampionMetaSnapshotV2(options)).rejects.toThrow(
+      "report_lake_rebuilding",
+    );
   });
 
   test("is empty when no slice meets the sample floor", async () => {
