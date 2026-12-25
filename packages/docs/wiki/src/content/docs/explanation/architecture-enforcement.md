@@ -219,10 +219,46 @@ invisible until something forces the question.
 
 The second is that a module outside every layer directory is governed by
 nothing. It matches no `from` pattern and no `to` pattern, so it can import
-freely and be imported freely while every declared boundary still passes. A
-package-root facade is the usual instance, and it is worth checking for
-directly. `packages/pr-fleet-controller/architecture.config.ts` is a worked
-example of both properties.
+freely and be imported freely while every declared boundary still passes. The
+next section is about that.
+
+## A package that declares layers covers every module
+
+Boundaries describe the directories someone thought of. The file added next to
+them later escapes, and nothing says so. When this rule landed, 25 of 119
+workspaces declared boundaries, and 21 of those had modules in no layer: 455
+modules, 121 of them in media.
+
+So once a package declares one boundary, `check-architecture` fails any module
+that no rule covers. A package with no boundaries is left alone. It makes no
+claim about its structure, and asking a ten-file package for layers would only
+produce meaningless ones.
+
+What counts as covered matters more than the count. A layer named only as a
+target has a rule about who may import it and none about what it may import.
+Media's `infrastructure` was in that position: `domain` could not reach it, and
+it could reach anything. If that were enough, adding a directory name to any `to`
+list would silence the check. A layer therefore needs a rule of its own, or has
+to be closed to every other layer, which is what an entry point looks like. An
+`owners` entry also covers its module, because it names every importer. A layer
+that matches no file, or that holds every module, is refused outright. The first
+of these found a Scout rule that had checked nothing since its file moved.
+
+The gaps that were not cheap to close are recorded in each package's
+`architecture-gaps.json`, by module path and layer name. A new gap fails, and so
+does an entry whose gap is closed, until `check-architecture --write` removes it.
+`compliance-check` compares the file with its copy at the change base and refuses
+an added entry. That comparison reads git history, so it cannot be part of a
+cached `lint`.
+
+Unlike the repository's other shrinking lists, this one is split per package.
+Every workspace's `lint` depends on what it reads: one shared file would rerun
+the lint of every workspace whenever a media file was deleted, and a file at the
+repository root belongs to no workspace, so a change to it would select none.
+
+One escape remains. A package that deletes all its boundaries is no longer
+checked. That is visible in the diff of its `architecture.config.ts`, and its
+`architecture-gaps.json` fails until it is deleted too.
 
 ## Each package is judged only on its own tree
 

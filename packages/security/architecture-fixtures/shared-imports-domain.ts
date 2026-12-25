@@ -1,3 +1,3 @@
-import "../src/domain/keys.ts";
+import "#domain/keys.ts";
 
 export const illegalSharedDependency = true;

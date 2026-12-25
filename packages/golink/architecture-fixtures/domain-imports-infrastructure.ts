@@ -1,3 +1,3 @@
-import "../src/infrastructure/config.ts";
+import "#infrastructure/config.ts";
 
 export const illegalDomainDependency = true;

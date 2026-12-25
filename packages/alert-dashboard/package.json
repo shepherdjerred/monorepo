@@ -31,6 +31,7 @@
     "#architecture": "./architecture.config.ts",
     "#application/*": "./src/application/*.ts",
     "#client/*": "./src/client/*",
+    "#dev": "./src/dev.ts",
     "#domain/*": "./src/domain/*.ts",
     "#generated/*": "./generated/*",
     "#infrastructure/*": "./src/infrastructure/*.ts",

@@ -17,6 +17,8 @@
     "./diff-image": "./src/engine/diff-image.ts"
   },
   "imports": {
+    "#architecture": "./architecture.config.ts",
+    "#smoke": "./src/smoke.ts",
     "#protocol/*": "./src/protocol/*",
     "#contract/*": "./src/contract/*",
     "#security/*": "./src/security/*",

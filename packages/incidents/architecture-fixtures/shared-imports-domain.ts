@@ -1,3 +1,3 @@
-import "../src/domain/model.ts";
+import "#domain/model.ts";
 
 export const illegalSharedDependency = true;

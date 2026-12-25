@@ -40,5 +40,52 @@ export default defineArchitecture({
       from: "playtest",
       to: ["daemon", "providers", "bridge", "live"],
     },
+    {
+      name: "box-is-protocol-geometry",
+      comment:
+        "Block-box arithmetic on protocol types, usable without a server.",
+      from: "box",
+      to: [
+        "daemon",
+        "providers",
+        "bridge",
+        "sandbox",
+        "build",
+        "playtest",
+        "live",
+        "capture",
+      ],
+    },
+    {
+      name: "pins-are-data",
+      comment:
+        "Pinned versions and digests. Reading a pin must not load anything.",
+      from: "pins",
+      to: [
+        "protocol",
+        "daemon",
+        "providers",
+        "bridge",
+        "sandbox",
+        "build",
+        "playtest",
+        "live",
+        "capture",
+      ],
+    },
+    {
+      name: "files-read-below-the-daemon",
+      comment:
+        "Read-only access to a server data directory, used by the daemon and the live guard.",
+      from: "files",
+      to: ["daemon", "bridge", "build", "playtest", "live", "capture"],
+    },
+    {
+      name: "target-does-not-depend-on-its-users",
+      comment:
+        "Describes a server the harness can act on. The daemon and the live service build on it.",
+      from: "target",
+      to: ["daemon", "providers", "build", "playtest", "live", "capture"],
+    },
   ],
 });

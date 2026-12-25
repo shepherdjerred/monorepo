@@ -1,3 +1,3 @@
-import { BridgeClient } from "#bridge/client.ts";
+import "#bridge/client.ts";
 
-export const invalidCaptureBridge = BridgeClient;
+export const illegalCaptureDependency = true;

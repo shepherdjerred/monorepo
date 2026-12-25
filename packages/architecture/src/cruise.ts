@@ -6,6 +6,12 @@ import {
   resolveArchitecture,
   sourceRootsOf,
 } from "#src/definition.ts";
+import { meaninglessLayers, measureLayerGaps } from "#src/layer-coverage.ts";
+import {
+  compareLayerGaps,
+  readLayerGaps,
+  shrinkLayerGaps,
+} from "#src/layer-gaps.ts";
 import { parseCruiseReport, renderViolations } from "#src/cruise-result.ts";
 import {
   baseOptions,
@@ -24,7 +30,7 @@ import {
 export type ArchitectureCheckResult = {
   /** Modules dependency-cruiser actually looked at. Zero means the check was vacuous. */
   modulesCruised: number;
-  /** Number of `severity: "error"` violations. */
+  /** Number of `severity: "error"` violations and layer-coverage errors. */
   errorCount: number;
   /** Human-readable report, empty when the cruise was clean. */
   report: string;
@@ -37,10 +43,13 @@ export type ArchitectureCheckResult = {
  * found no modules in it. A rule set that silently inspects nothing is worse
  * than no rule set at all, because it reads as a green check, and with several
  * roots the others would hide the empty one.
+ *
+ * With `shrinkGaps`, recorded layer gaps that are closed are dropped first.
  */
 export async function checkArchitecture(options: {
   packageRoot: string;
   definition: unknown;
+  shrinkGaps?: boolean;
 }): Promise<ArchitectureCheckResult> {
   const architecture = resolveArchitecture(options.definition);
   const roots = sourceRootsOf(architecture);
@@ -52,16 +61,32 @@ export async function checkArchitecture(options: {
     ruleSet: { forbidden: rules },
   });
   const report = parseCruiseReport(cruised.output);
-  requireModules(
-    options.packageRoot,
-    roots,
-    report.modules.map(({ source }) => source),
+  const modules = report.modules.map(({ source }) => source);
+  requireModules(options.packageRoot, roots, modules);
+
+  const gaps = measureLayerGaps(architecture, modules);
+  if (options.shrinkGaps === true) {
+    await shrinkLayerGaps(options.packageRoot, gaps);
+  }
+  const coverage = compareLayerGaps(
+    gaps,
+    await readLayerGaps(options.packageRoot),
   );
+  const layerErrors = [
+    ...(await meaninglessLayers(options.packageRoot, architecture, modules)),
+    ...coverage.errors,
+  ];
 
   return {
     modulesCruised: report.summary.totalCruised,
-    errorCount: report.summary.error,
-    report: renderViolations(report.summary.violations, rules),
+    errorCount: report.summary.error + layerErrors.length,
+    report: [
+      renderViolations(report.summary.violations, rules),
+      ...layerErrors.map((error) => `  error layer-coverage: ${error}`),
+      coverage.advice === "" ? "" : `\n${coverage.advice}`,
+    ]
+      .filter((part) => part !== "")
+      .join("\n"),
   };
 }
 

@@ -1,3 +1,3 @@
-import "../src/domain/resolver.ts";
+import "#domain/resolver.ts";
 
 export const illegalSharedDependency = true;

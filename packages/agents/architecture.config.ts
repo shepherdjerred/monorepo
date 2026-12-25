@@ -47,4 +47,25 @@ export default defineArchitecture({
     from,
     to: [...to],
   })),
+  owners: [
+    {
+      name: "index-is-an-entry-point",
+      comment:
+        "An entry point: it starts or exposes the package, so importing it from inside would run it or close a cycle.",
+      module: "index",
+    },
+    {
+      name: "router-is-a-public-entry",
+      comment:
+        "The public router entry for other workspaces. Code in this package imports the server layer directly.",
+      module: "router",
+    },
+    {
+      name: "db-is-a-public-entry",
+      comment:
+        "The driver adapter that other workspaces pass to the Prisma client. The layers here receive a ready client instead.",
+      module: "db",
+      tests: "exempt",
+    },
+  ],
 });

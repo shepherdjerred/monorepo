@@ -1,3 +1,3 @@
-import "../src/client/time.ts";
+import "#client/time.ts";
 
 export const illegalServerDependency = true;

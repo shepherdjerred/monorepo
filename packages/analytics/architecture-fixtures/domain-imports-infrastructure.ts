@@ -1,3 +1,3 @@
-import "../src/infrastructure/repository.ts";
+import "#infrastructure/repository.ts";
 
 export const illegalDomainDependency = true;

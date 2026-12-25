@@ -30,4 +30,11 @@ export default defineArchitecture({
       to: ["engine", "core", "server"],
     },
   ],
+  owners: [
+    {
+      name: "smoke-is-an-entry-point",
+      comment: "The image smoke script. Importing it starts a server process.",
+      module: "smoke",
+    },
+  ],
 });

@@ -59,7 +59,8 @@ function layerAlternation(base: string, layers: string[]): string {
   return `^${base}(${layers.join("|")})${LAYER_BOUNDARY_SUFFIX}`;
 }
 
-function layerPattern(base: string, layer: string): string {
+/** Matches every file of one layer. */
+export function layerPattern(base: string, layer: string): string {
   return `^${base}${layer}${LAYER_BOUNDARY_SUFFIX}`;
 }
 

@@ -1,3 +1,3 @@
-import "../src/server/app.ts";
+import "#server/app.ts";
 
 export const illegalInfrastructureDependency = true;

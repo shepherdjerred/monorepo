@@ -1,0 +1,5 @@
+{
+  "version": 1,
+  "unassignedModules": [],
+  "openLayers": ["core", "engine", "security", "server"]
+}

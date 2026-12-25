@@ -55,4 +55,19 @@ export default defineArchitecture({
       to: ["routes"],
     },
   ],
+  owners: [
+    {
+      name: "main-is-an-entry-point",
+      comment: "Mounts the app. Importing it renders a second one.",
+      module: "main",
+    },
+    {
+      name: "router-belongs-to-the-entry-point",
+      comment:
+        "Imports every route. A component or hook that imports it pulls in the whole app; use the router hooks instead.",
+      module: "router",
+      allowedFrom: ["main"],
+      tests: "exempt",
+    },
+  ],
 });

@@ -27,4 +27,31 @@ export default defineArchitecture({
       to: ["commands", "handlers", "lib"],
     },
   ],
+  owners: [
+    {
+      name: "build-is-an-entry-point",
+      comment:
+        "The script that compiles the binary. The CLI must not carry its own build.",
+      module: "build",
+      tests: "exempt",
+    },
+    {
+      name: "index-is-an-entry-point",
+      comment: "The CLI entry point. Importing it runs a command.",
+      module: "index",
+    },
+    {
+      name: "subcommand-handlers-belong-to-the-entry-point",
+      comment:
+        "The table of every command. Importing it anywhere but the entry point pulls the whole CLI in.",
+      module: "subcommand-handlers",
+      allowedFrom: ["index"],
+    },
+    {
+      name: "usage-belongs-to-the-entry-point",
+      comment: "The top-level help text. A command prints its own help.",
+      module: "usage",
+      allowedFrom: ["index"],
+    },
+  ],
 });

@@ -1,3 +1,3 @@
-import "../src/server/hub-server.ts";
+import "#server/hub-server.ts";
 
 export const illegalClientDependency = true;

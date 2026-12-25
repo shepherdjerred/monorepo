@@ -40,7 +40,6 @@ function resolvePlugin(specifier: string): string {
 }
 
 export const defaultIgnorePatterns: readonly string[] = [
-  "**/architecture-fixtures/**/*",
   "**/generated/**/*",
   "**/dist/**/*",
   "**/build/**/*",

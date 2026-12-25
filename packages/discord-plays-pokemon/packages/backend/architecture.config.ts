@@ -43,5 +43,71 @@ export default defineArchitecture({
       from: "goal",
       to: ["discord", "webserver", "stream"],
     },
+    {
+      name: "config-is-foundation",
+      comment:
+        "Settings are parsed before the emulator or any transport exists.",
+      from: "config",
+      to: [
+        "emulator",
+        "game",
+        "goal",
+        "discord",
+        "webserver",
+        "stream",
+        "lifecycle",
+      ],
+    },
+    {
+      name: "logger-is-foundation",
+      comment:
+        "Every module logs, so whatever the logger imports becomes a dependency of all of them.",
+      from: "logger",
+      to: [
+        "emulator",
+        "game",
+        "goal",
+        "discord",
+        "webserver",
+        "stream",
+        "lifecycle",
+      ],
+    },
+    {
+      name: "observability-is-foundation",
+      comment:
+        "Every module records metrics, so whatever this imports becomes a dependency of all of them.",
+      from: "observability",
+      to: [
+        "emulator",
+        "game",
+        "goal",
+        "discord",
+        "webserver",
+        "stream",
+        "lifecycle",
+      ],
+    },
+    {
+      name: "util-is-foundation",
+      comment: "Generic helpers, usable from every module.",
+      from: "util",
+      to: [
+        "emulator",
+        "game",
+        "goal",
+        "discord",
+        "webserver",
+        "stream",
+        "lifecycle",
+      ],
+    },
+    {
+      name: "lifecycle-does-not-depend-on-the-web-server",
+      comment:
+        "The driver joins the emulator, the goal bot and Discord. The web server calls it, never the reverse.",
+      from: "lifecycle",
+      to: ["webserver"],
+    },
   ],
 });
