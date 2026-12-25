@@ -1,3 +1,4 @@
+import { IntegrationError } from "#integrations/http.ts";
 import type { LegacyHandoverContext } from "./context.ts";
 
 /**
@@ -8,7 +9,7 @@ import type { LegacyHandoverContext } from "./context.ts";
 export async function reconcileExclusions(
   context: Pick<
     LegacyHandoverContext,
-    "db" | "serverMachineId" | "maintainerr"
+    "db" | "serverMachineId" | "maintainerr" | "plex"
   >,
 ): Promise<{ added: number; removed: number }> {
   const { db, serverMachineId, maintainerr } = context;
@@ -58,11 +59,7 @@ export async function reconcileExclusions(
         : (item.parentId ?? item.id),
     ),
   );
-  const bindings = await db.plexBinding.findMany({
-    where: { serverMachineId, mediaId: { in: [...roots] } },
-    select: { ratingKey: true },
-  });
-  const protectedKeys = new Set(bindings.map((binding) => binding.ratingKey));
+  const protectedKeys = await plexTitles(context, serverMachineId, [...roots]);
   const existing = await db.legacyExclusion.findMany();
   const ours = new Set(existing.map((row) => row.plexRatingKey));
   let added = 0;
@@ -81,4 +78,55 @@ export async function reconcileExclusions(
     removed++;
   }
   return { added, removed };
+}
+
+/** Plex's own number for each movie and show that has a file in Plex. */
+async function plexTitles(
+  context: Pick<LegacyHandoverContext, "db" | "plex">,
+  serverMachineId: string,
+  roots: string[],
+): Promise<Set<string>> {
+  const { db, plex } = context;
+  const movies = await db.plexBinding.findMany({
+    where: { serverMachineId, mediaId: { in: roots } },
+    select: { ratingKey: true },
+  });
+  // Media links movies and episodes only, so an episode has to name its show.
+  const episodes = await db.plexBinding.findMany({
+    where: {
+      serverMachineId,
+      media: { kind: "episode", parent: { parentId: { in: roots } } },
+    },
+    select: {
+      ratingKey: true,
+      media: { select: { parent: { select: { parentId: true } } } },
+    },
+    orderBy: { verifiedAt: "asc" },
+  });
+  const newest = new Map(
+    episodes.map(({ media, ratingKey }) => [media.parent?.parentId, ratingKey]),
+  );
+  const shows = await Promise.all(
+    [...newest.values()].map((ratingKey) => showOf(plex, ratingKey)),
+  );
+  return new Set([
+    ...movies.map((movie) => movie.ratingKey),
+    ...shows.filter((show) => show !== null),
+  ]);
+}
+
+async function showOf(
+  plex: LegacyHandoverContext["plex"],
+  episodeKey: string,
+): Promise<string | null> {
+  try {
+    const { grandparentRatingKey } = await plex.metadata(episodeKey);
+    if (grandparentRatingKey === undefined)
+      throw new IntegrationError("plex", "invalid-response");
+    return grandparentRatingKey;
+  } catch (error) {
+    // The episode has left Plex since the last inventory.
+    if (error instanceof IntegrationError && error.status === 404) return null;
+    throw error;
+  }
 }
