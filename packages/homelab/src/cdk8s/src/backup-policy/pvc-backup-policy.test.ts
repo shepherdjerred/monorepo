@@ -158,7 +158,7 @@ it("classifies every PVC uniquely as enabled or disabled, including Storm Accoun
   expect(
     getPvcBackupPolicy(
       "ops-restore-rehearsal-incremental",
-      "tasknotes-vault-pvc",
+      "delivery-tsmc-journal",
     ).backup,
   ).toBe("disabled");
   expect(
