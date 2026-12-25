@@ -1,4 +1,5 @@
 import {
+  Button,
   DataTable,
   Section as SectionBlock,
   StackedMeter,
@@ -9,11 +10,16 @@ import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import type { RenovateFacet } from "@shepherdjerred/ops-model/facets.ts";
 import { useQuery } from "@tanstack/react-query";
 import { useRouteSearch } from "@shepherdjerred/console-client";
+import { useMemo } from "react";
 
 import { SeriesChart } from "#client/charts/series-chart.tsx";
 import { useRange } from "#client/charts/use-range.ts";
 import { renovateSearch } from "#client/routes/search.ts";
-import { facetQuery, isSnapshotUnavailable } from "#client/ops/ops-api.ts";
+import {
+  facetQuery,
+  isSnapshotUnavailable,
+  renovateViewQuery,
+} from "#client/ops/ops-api.ts";
 import { PageHeading, RangePicker } from "#client/ops/ops-ui.tsx";
 import { StaleNotice } from "#client/stale-notice.tsx";
 import type { SeriesRange } from "#shared/ops-schema";
@@ -25,7 +31,16 @@ import {
   TYPE_SEVERITY,
   UPDATE_TYPES,
 } from "./renovate-helpers.tsx";
+import {
+  QueueActions,
+  QueueTabs,
+} from "./renovate-queue/renovate-queue-header.tsx";
+import { RenovateQueueBody } from "./renovate-queue/renovate-queue.tsx";
 import { RenovateRanking } from "./renovate-ranking.tsx";
+import {
+  useRenovateQueue,
+  type RenovateQueue,
+} from "./renovate-queue/use-renovate-queue.ts";
 
 function ScanPolicy({
   renovate,
@@ -155,19 +170,32 @@ function RenovateHistory(props: {
 
 function RenovateBody(props: {
   readonly renovate: RenovateFacet;
+  readonly snapshotStale: boolean;
+  readonly queue: RenovateQueue;
+  readonly grouped: boolean;
+  readonly expandedIds: readonly string[];
   readonly range: SeriesRange;
   readonly onRangeChange: (next: SeriesRange) => void;
 }): React.JSX.Element {
-  const { renovate, range, onRangeChange } = props;
+  const { renovate, snapshotStale, queue, grouped, expandedIds } = props;
+  const { range, onRangeChange } = props;
   const search = useRouteSearch(renovateSearch);
   return (
     <>
-      <RenovateRanking
-        ranking={renovate.ranking}
-        latestAttempt={renovate.latestAttempt}
-        enrichment={renovate.enrichmentByCandidate}
-        expandedIds={(search.expand ?? "").split(",").filter(Boolean)}
-      />
+      {grouped ? (
+        <RenovateQueueBody
+          queue={queue}
+          renovate={renovate}
+          snapshotStale={snapshotStale}
+        />
+      ) : (
+        <RenovateRanking
+          ranking={renovate.ranking}
+          latestAttempt={renovate.latestAttempt}
+          enrichment={renovate.enrichmentByCandidate}
+          expandedIds={expandedIds}
+        />
+      )}
       <ScanPolicy renovate={renovate} />
       <RenovateHistory
         renovate={renovate}
@@ -179,39 +207,99 @@ function RenovateBody(props: {
   );
 }
 
+/** No data at all, which must never read as "nothing to update". */
+function Unavailable({
+  grouped,
+  onRetry,
+  children,
+}: {
+  readonly grouped: boolean;
+  readonly onRetry: () => void;
+  readonly children: string;
+}): React.JSX.Element {
+  return grouped ? (
+    <State kind="error" action={<Button onClick={onRetry}>Retry</Button>}>
+      {`${children} Pending updates are unknown.`}
+    </State>
+  ) : (
+    <State kind="empty">{children}</State>
+  );
+}
+
 export function RenovatePage(): React.JSX.Element {
   const [range, setRange] = useRange("7d");
-  const facet = Loaded.fromQuery(useQuery(facetQuery("renovate")));
+  const view = useQuery(renovateViewQuery());
+  const facetResult = useQuery(facetQuery("renovate"));
+  const facet = Loaded.fromQuery(facetResult);
+  // The new view is the default, so losing the flag's answer keeps it.
+  const grouped = view.data?.grouped ?? true;
+  const showQueue = grouped && !view.isPending;
+  const { expand } = useRouteSearch(renovateSearch);
+  const expandedIds = useMemo(
+    () => (expand ?? "").split(",").filter(Boolean),
+    [expand],
+  );
+  const queue = useRenovateQueue(
+    showQueue ? facetResult.data?.data : undefined,
+    expandedIds,
+  );
+  const retry = (): void => {
+    void facetResult.refetch();
+  };
   return (
     <main className="eng-page">
       <title>Renovate · Hub</title>
-      <PageHeading title="Renovate" meta="Dependency tracking" />
-      <LoadingBlock
-        values={{ facet }}
-        fallback={<State kind="loading">Loading dependency updates…</State>}
-        renderError={(errors) =>
-          isSnapshotUnavailable(errors[0].error) ? (
-            <State kind="empty">No dependency snapshot is stored yet.</State>
-          ) : (
-            <State kind="error">Dependency tracking data is unavailable.</State>
-          )
-        }
-      >
-        {({ facet: envelope }, meta) => (
-          <>
-            <StaleNotice errors={meta.errors} />
-            {envelope.data === null ? (
-              <State kind="empty">No dependency snapshot is stored yet.</State>
+      {showQueue ? (
+        <PageHeading title="Renovate" tabs={<QueueTabs queue={queue} />}>
+          <QueueActions queue={queue} />
+        </PageHeading>
+      ) : (
+        <PageHeading title="Renovate" meta="Dependency tracking" />
+      )}
+      {view.isPending ? (
+        <State kind="loading">Loading dependency updates…</State>
+      ) : (
+        <LoadingBlock
+          values={{ facet }}
+          fallback={<State kind="loading">Loading dependency updates…</State>}
+          renderError={(errors) =>
+            isSnapshotUnavailable(errors[0].error) ? (
+              <Unavailable grouped={grouped} onRetry={retry}>
+                No dependency snapshot is stored yet.
+              </Unavailable>
+            ) : grouped ? (
+              <Unavailable grouped onRetry={retry}>
+                Dependency tracking data is unavailable.
+              </Unavailable>
             ) : (
-              <RenovateBody
-                renovate={envelope.data}
-                range={range}
-                onRangeChange={setRange}
-              />
-            )}
-          </>
-        )}
-      </LoadingBlock>
+              <State kind="error">
+                Dependency tracking data is unavailable.
+              </State>
+            )
+          }
+        >
+          {({ facet: envelope }, meta) => (
+            <>
+              <StaleNotice errors={meta.errors} />
+              {envelope.data === null ? (
+                <Unavailable grouped={grouped} onRetry={retry}>
+                  No dependency snapshot is stored yet.
+                </Unavailable>
+              ) : (
+                <RenovateBody
+                  renovate={envelope.data}
+                  snapshotStale={envelope.stale}
+                  queue={queue}
+                  grouped={grouped}
+                  expandedIds={expandedIds}
+                  range={range}
+                  onRangeChange={setRange}
+                />
+              )}
+            </>
+          )}
+        </LoadingBlock>
+      )}
     </main>
   );
 }

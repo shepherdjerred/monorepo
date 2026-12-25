@@ -1833,6 +1833,18 @@
       "thresholdRollouts": []
     },
     {
+      "key": "alert-dashboard-renovate-grouping-enabled",
+      "owner": "alert-dashboard",
+      "namespace": "alert-dashboard",
+      "source": "alert-dashboard",
+      "purpose": "Show the Hub Renovate queue as grouped updates; when off the page shows the ungrouped ranked table. Resolved per request.",
+      "type": "boolean",
+      "default": true,
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
       "key": "alert-dashboard-incidents-enabled",
       "owner": "alert-dashboard",
       "namespace": "alert-dashboard",

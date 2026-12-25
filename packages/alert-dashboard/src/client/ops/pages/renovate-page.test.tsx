@@ -4,6 +4,10 @@ import type {
 } from "@shepherdjerred/ops-model/facets.ts";
 import { describe, expect, it, vi } from "vitest";
 
+import { renovateViewQuery } from "#client/ops/ops-api.ts";
+import { systemClock } from "#shared/time";
+import { volumeRenovateFacet } from "#test-fixtures/renovate-volume";
+
 import {
   candidateEvidenceBucket,
   classifyEnrichmentEntry,
@@ -19,16 +23,28 @@ const { renderSeededFacetRoute, requireFixtureFacet } =
   await import("./facet-page-test-helpers.tsx");
 const { RenovatePage } = await import("./renovate-page.tsx");
 
-function renderPage(url: string, data: RenovateFacet | null): string {
+function renderPage(
+  url: string,
+  data: RenovateFacet | null,
+  {
+    grouped = false,
+    stale = false,
+  }: { readonly grouped?: boolean | "loading"; readonly stale?: boolean } = {},
+): string {
   return renderSeededFacetRoute({
     key: "renovate",
     url,
     data,
+    stale,
     children: <RenovatePage />,
+    seed: (queryClient) => {
+      if (grouped === "loading") return;
+      queryClient.setQueryData(renovateViewQuery().queryKey, { grouped });
+    },
   });
 }
 
-describe("Renovate dependency page", () => {
+describe("Renovate dependency page with grouping off", () => {
   it("waits for the first successful scan without rendering a legacy snapshot table", () => {
     const empty = renderPage("/renovate", null);
     expect(empty).toContain("No dependency snapshot is stored yet.");
@@ -329,5 +345,243 @@ describe("renovate evidence classification and badges", () => {
       tone: "neutral",
     });
     expect(evidenceWhy(fetchFailed)).toContain("scheduled for automatic retry");
+  });
+});
+
+function renderGrouped(
+  data: RenovateFacet | null,
+  { url = "/renovate", stale = false } = {},
+): string {
+  return renderPage(url, data, { grouped: true, stale });
+}
+
+const volume = volumeRenovateFacet(
+  requireFixtureFacet("renovate"),
+  systemClock.now().epochMilliseconds,
+);
+
+function withScan(
+  edit: Partial<NonNullable<RenovateFacet["ranking"]>["snapshot"]>,
+): RenovateFacet {
+  const { ranking } = volume;
+  if (ranking === undefined) throw new Error("Missing ranking");
+  return {
+    ...volume,
+    ranking: { ...ranking, snapshot: { ...ranking.snapshot, ...edit } },
+  };
+}
+
+describe("Grouped Renovate queue", () => {
+  const fixture = requireFixtureFacet("renovate");
+
+  it("lists the first groups of a full-size scan, closed", () => {
+    const html = renderGrouped(volume);
+    expect(html).toContain("Grouped Renovate update queue");
+    expect(html).toContain("Forum security announcement");
+    expect(html).toContain("Read only");
+    expect(html).toContain("Expand all");
+    expect(html.match(/Expand details for /gu)).toHaveLength(25);
+    expect(html).not.toContain("Included items");
+    // What the old view showed around its table is still here.
+    expect(html).toContain("Last usable scan");
+    expect(html).toContain("Excluded and deprecated dependencies");
+    expect(html).toContain("Backlog &amp; velocity");
+  });
+
+  it("opens the group and update a link names, past the row and item caps", () => {
+    const last = renderGrouped(volume, { url: "/renovate?expand=library-269" });
+    expect(last).toContain("library-269 assessment");
+    const sixth = renderGrouped(volume, {
+      url: "/renovate?expand=%40telemetry%2Fweb",
+    });
+    expect(sixth).toContain("@telemetry/web assessment");
+    expect(sixth).toContain("Show fewer");
+  });
+
+  it("shows neither view until the flag's answer arrives", () => {
+    const html = renderPage("/renovate", volume, { grouped: "loading" });
+    expect(html).toContain("Loading dependency updates…");
+    expect(html).not.toContain("Grouped Renovate update queue");
+    expect(html).not.toContain("Ranked dependency queue");
+  });
+
+  it("counts a group in every tab that holds one of its updates", () => {
+    const names = new Set([
+      "schema-kit",
+      "session-store",
+      "waited-out",
+      "@forms/core",
+      "@forms/node",
+      "@stories/react",
+    ]);
+    const candidates = volume.ranking?.snapshot.candidates ?? [];
+    const html = renderGrouped(
+      withScan({
+        candidates: candidates.filter(({ name }) => names.has(name)),
+      }),
+    );
+    const counts = [
+      ...html.matchAll(/(All|Action|Ready|Baking)<span[^>]*>(\d+)</gu),
+    ].map(([, label, count]) => `${label ?? ""} ${count ?? ""}`);
+    // `@forms/*` has a closed PR (Action) and an open one (Ready).
+    expect(counts).toEqual(["All 5", "Action 2", "Ready 2", "Baking 2"]);
+    expect(html).toContain("can appear in more than one tab");
+  });
+
+  it("marks a vulnerability fix that is still baking, without a command", () => {
+    const html = renderGrouped(volume, {
+      url: "/renovate?expand=session-store",
+    });
+    const row = /<tr[^>]*data-key[^>]*>.*?<\/tr>/u.exec(html)?.[0] ?? "";
+    expect(row).toContain("session-store");
+    expect(row).toContain("Vulnerability fix");
+    expect(row).toContain("Baking");
+    expect(row).toMatch(/\b(?:9|10)d left/u);
+    expect(html).not.toContain("tracker issue create");
+    // The lone update's assessment does not repeat the summary.
+    expect(html.match(/GHSA-aaaa-bbbb-cccc/gu)).toHaveLength(1);
+    expect(html).toContain("No verified upgrade yet");
+  });
+
+  it("links open and closed pull requests by what became of them", () => {
+    const html = renderGrouped(volume, {
+      url: "/renovate?expand=%40forms%2Fcore",
+    });
+    for (const number of ["5170", "5171", "5160"]) {
+      expect(html).toContain(
+        `href="https://github.com/shepherdjerred/monorepo/pull/${number}"`,
+      );
+    }
+    expect(html).toContain("PR #5160 closed");
+    expect(html).toContain("PR #5170 open");
+    expect(html).toContain("+2 open");
+    expect(html).not.toContain("toolkit pr health 5160");
+    expect(html).not.toContain("Open PR");
+  });
+
+  it("credits a bundle, not each package in it, with an advisory fix", () => {
+    const candidates = volume.ranking?.snapshot.candidates ?? [];
+    const html = renderGrouped(
+      withScan({
+        candidates: candidates.map((update) =>
+          update.name === "json tools"
+            ? {
+                ...update,
+                rationale: "Fixes known advisories GO-2026-4321. Routine.",
+              }
+            : update,
+        ),
+      }),
+      { url: "/renovate?expand=json%20tools" },
+    );
+    expect(
+      html
+        .match(/<li>[^<]*fixes GO-2026-4321<\/li>/gu)
+        ?.map((note) => note.replaceAll(/<\/?li>/gu, "")),
+    ).toEqual(["The bundle of 3 packages with json-core fixes GO-2026-4321"]);
+    const [, assessment = ""] = html.split(
+      'aria-label="json-binding assessment"',
+    );
+    expect(assessment).toContain("Assessed as a bundle of 3 packages");
+    expect(assessment).not.toContain("Vulnerability fix");
+  });
+
+  it("marks a ready update whose newer version has the fix", () => {
+    const candidates = volume.ranking?.snapshot.candidates ?? [];
+    const html = renderGrouped(
+      withScan({
+        candidates: candidates
+          .filter(
+            ({ name }) => name === "app-router v9" || name === "schema-kit",
+          )
+          .map((update) => ({
+            ...update,
+            rationale:
+              update.name === "schema-kit"
+                ? update.rationale
+                : "Fixes known advisories GO-2026-4321.",
+            targets: update.targets.map((target) => ({
+              ...target,
+              packageName: "schema-kit",
+              currentVersion: "4.1.0",
+              currentValue: "4.1.0",
+              sourceUrl: "https://github.com/example/schema-kit",
+            })),
+          })),
+      }),
+      { url: "/renovate?expand=schema-kit" },
+    );
+    const row = /<tr[^>]*data-key[^>]*>.*?<\/tr>/u.exec(html)?.[0] ?? "";
+    expect(row).toContain("Ready");
+    expect(row).toContain("Vulnerability fix in 9.0.0");
+    expect(html).toContain("<li>schema-kit at 9.0.0 fixes GO-2026-4321</li>");
+  });
+
+  it("still says Manual beside the status of a pull request", () => {
+    const { ranking } = volume;
+    const update = ranking?.snapshot.candidates.find(
+      ({ name }) => name === "@telemetry/core",
+    );
+    if (ranking === undefined || update === undefined) {
+      throw new Error("Missing update");
+    }
+    const data = {
+      ...volume,
+      ranking: {
+        snapshot: { ...ranking.snapshot, candidates: [update] },
+        dispositions: {
+          [update.id]: {
+            status: "published" as const,
+            reason: "Renovate opened a pull request.",
+            prUrl: "https://github.com/shepherdjerred/monorepo/pull/5180",
+            updatedAt: ranking.snapshot.scannedAt,
+          },
+        },
+      },
+    };
+    const html = renderGrouped(data, {
+      url: "/renovate?expand=%40telemetry%2Fcore",
+    });
+    expect(html).toContain("PR #5180 open");
+    expect(html).toContain(">Manual<");
+  });
+
+  it("says updates are unknown, not absent, when there is no usable data", () => {
+    const missing = renderGrouped(null);
+    const unscanned = renderGrouped({
+      ...fixture,
+      ranking: undefined,
+      latestAttempt: fixture.ranking?.latestAttempt,
+    });
+    expect(missing).toContain("Pending updates are unknown.");
+    expect(missing).toContain("Retry");
+    expect(unscanned).toContain("Latest scan failed");
+    expect(unscanned).toContain("Pending updates are unknown");
+    for (const html of [missing, unscanned]) {
+      expect(html).toContain('data-kind="error"');
+      expect(html).not.toContain("No dependency updates");
+    }
+  });
+
+  it("says when a scan found nothing, and when it could not check everything", () => {
+    const none = renderGrouped(withScan({ candidates: [] }));
+    expect(none).toContain("No dependency updates.");
+    expect(none).toContain('data-kind="empty"');
+    expect(none).not.toContain("unknown");
+    expect(
+      renderGrouped(withScan({ candidates: [], coverage: "partial" })),
+    ).toContain("could not look up every dependency");
+  });
+
+  it("marks an old scan and an old snapshot as stale", () => {
+    const fresh = renderGrouped(volume);
+    expect(fresh).not.toContain("Stale scan");
+    expect(fresh).not.toContain("has not received new dependency data");
+    expect(
+      renderGrouped(withScan({ scannedAt: "2026-01-01T00:00:00Z" })),
+    ).toContain("Stale scan. Renovate opens no new pull requests");
+    expect(renderGrouped(volume, { stale: true })).toContain(
+      "Hub has not received new dependency data recently",
+    );
   });
 });

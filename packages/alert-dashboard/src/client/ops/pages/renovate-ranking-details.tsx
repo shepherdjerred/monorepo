@@ -91,28 +91,35 @@ export function RankingDetails({
   entries,
   dispositions,
   stale,
+  alreadySaid = new Set(),
 }: RankedRow & {
   readonly dispositions: RenovateRankedQueue["dispositions"];
   readonly stale: boolean;
+  /** Text the page shows just above, which the assessment leaves out. */
+  readonly alreadySaid?: ReadonlySet<string>;
 }): React.JSX.Element {
+  const blockers = candidate.blockers.filter((text) => !alreadySaid.has(text));
   return (
     <div className="eng-delta-drawer eng-renovate-assessment">
       <div className="eng-delta-box">
         <strong>Assessment</strong>
-        <p>{candidate.rationale}</p>
+        {alreadySaid.has(candidate.rationale) ? null : (
+          <p>{candidate.rationale}</p>
+        )}
         <p>{candidate.bake.reason}</p>
         {disposition === undefined ? null : (
           <p>
-            {disposition.reason}
-            {" · "}
+            {alreadySaid.has(disposition.reason)
+              ? "Last changed "
+              : `${disposition.reason} · `}
             <time dateTime={disposition.updatedAt}>
               {formatInstant(disposition.updatedAt)}
             </time>
           </p>
         )}
-        {candidate.blockers.length === 0 ? null : (
+        {blockers.length === 0 ? null : (
           <ul>
-            {candidate.blockers.map((blocker) => (
+            {blockers.map((blocker) => (
               <li key={blocker}>{blocker}</li>
             ))}
           </ul>

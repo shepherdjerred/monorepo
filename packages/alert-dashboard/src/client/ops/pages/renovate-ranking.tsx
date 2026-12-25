@@ -2,30 +2,21 @@ import {
   DataTable,
   type DataTableColumn,
   Section as SectionBlock,
-  StatusGlyph,
   Chip,
-  Field,
 } from "@shepherdjerred/console-ui";
-import {
-  RENOVATE_MAX_SCAN_AGE_MS,
-  type RenovateRankedQueue,
-  type RenovateScanAttempt,
+import type {
+  RenovateRankedQueue,
+  RenovateScanAttempt,
 } from "@shepherdjerred/ops-model/renovate-ranking.ts";
 import { useState } from "react";
 
-import { age, formatInstant } from "#client/time.ts";
+import { formatInstant } from "#client/time.ts";
 import { toneProps } from "#client/visuals/pill.ts";
-import {
-  durationMilliseconds,
-  instantTextToEpochNanoseconds,
-  InstantTextSchema,
-  systemClock,
-} from "#shared/time";
+import { systemClock } from "#shared/time";
 
 import {
   EVIDENCE_BUCKET_CHIP,
   EVIDENCE_FILTER_OPTIONS,
-  type EvidenceBucket,
 } from "./renovate-evidence.ts";
 import { ExtLink } from "./renovate-helpers.tsx";
 import { RankingDetails } from "./renovate-ranking-details.tsx";
@@ -36,16 +27,15 @@ import {
   type Enrichment,
   type RankedRow,
 } from "./renovate-ranking-rows.ts";
+import {
+  EFFORT,
+  isScanStale,
+  RankingFilter,
+  ScanFailure,
+  ScanSummary,
+  URGENCY,
+} from "./renovate-scan.tsx";
 
-const URGENCY = { high: "High", medium: "Medium", low: "Low" };
-const EFFORT = {
-  xs: "XS",
-  s: "S",
-  m: "M",
-  l: "L",
-  xl: "XL",
-  unknown: "Unknown",
-};
 const BAKE = {
   ready: "Complete",
   waiting: "Baking",
@@ -125,88 +115,6 @@ const COLUMNS: readonly DataTableColumn<RankedRow>[] = [
   },
 ];
 
-function ScanFailure({
-  attempt,
-}: {
-  readonly attempt: RenovateScanAttempt | undefined;
-}): React.JSX.Element | null {
-  if (attempt?.status !== "failed") return null;
-  return (
-    <section
-      className="eng-callout eng-callout-warning"
-      aria-label="Scan failure"
-    >
-      <StatusGlyph severity="warning" />
-      <div className="eng-callout-body">
-        <p className="eng-callout-title">
-          Latest scan failed{" "}
-          <time dateTime={attempt.finishedAt}>{age(attempt.finishedAt)}</time>
-        </p>
-        {attempt.reason === undefined ? null : <p>{attempt.reason}</p>}
-      </div>
-    </section>
-  );
-}
-
-function RankingFilter(props: {
-  readonly label: string;
-  readonly options: Readonly<Record<string, string>>;
-  readonly value: string;
-  readonly onChange: (value: string) => void;
-}): React.JSX.Element {
-  return (
-    <Field label={props.label}>
-      {(control) => (
-        <select
-          {...control}
-          value={props.value}
-          onChange={(event) => {
-            props.onChange(event.currentTarget.value);
-          }}
-        >
-          <option value="all">All</option>
-          {Object.entries(props.options).map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </select>
-      )}
-    </Field>
-  );
-}
-
-function CoverageSummary({
-  rows,
-}: {
-  readonly rows: readonly RankedRow[];
-}): React.JSX.Element {
-  const counts: Record<EvidenceBucket, number> = {
-    complete: 0,
-    "verified-none": 0,
-    "digest-only": 0,
-    partial: 0,
-    pending: 0,
-  };
-  for (const row of rows) {
-    counts[row.evidence] += 1;
-  }
-  const parts = [`Notes found (${String(counts.complete)})`];
-  if (counts["verified-none"] > 0) {
-    parts.push(`Verified no notes (${String(counts["verified-none"])})`);
-  }
-  if (counts["digest-only"] > 0) {
-    parts.push(`Digest-only (${String(counts["digest-only"])})`);
-  }
-  if (counts.partial > 0) {
-    parts.push(`Partial (${String(counts.partial)})`);
-  }
-  if (counts.pending > 0) {
-    parts.push(`Pending (${String(counts.pending)})`);
-  }
-  return <span className="eng-renovate-coverage">{parts.join(" · ")}</span>;
-}
-
 export function RenovateRanking({
   ranking,
   latestAttempt,
@@ -236,17 +144,7 @@ export function RenovateRanking({
   const { snapshot } = ranking;
   const attempt = ranking.latestAttempt ?? latestAttempt;
   const now = systemClock.now();
-  const stale =
-    durationMilliseconds(
-      instantTextToEpochNanoseconds(
-        InstantTextSchema.parse(snapshot.scannedAt),
-      ),
-      now.epochNanoseconds,
-    ) > RENOVATE_MAX_SCAN_AGE_MS;
-  const warnings = new Set([
-    ...snapshot.warnings,
-    ...(snapshot.lookupWarnings ?? []),
-  ]);
+  const stale = isScanStale(snapshot, now.epochMilliseconds);
   const allRows = buildRankedRows(
     ranking,
     enrichment,
@@ -272,51 +170,13 @@ export function RenovateRanking({
   return (
     <SectionBlock title="Ranked dependency queue">
       <ScanFailure attempt={attempt} />
-      <p className="eng-renovate-meta">
-        <span>
-          Last usable scan{" "}
-          <time
-            dateTime={snapshot.scannedAt}
-            title={formatInstant(snapshot.scannedAt)}
-          >
-            {age(snapshot.scannedAt)}
-          </time>
-        </span>
-        <span>
-          {snapshot.coverage === "complete"
-            ? "Complete lookup"
-            : "Partial lookup"}
-        </span>
-        <span>
-          main <code>{snapshot.baseSha.slice(0, 12)}</code>
-        </span>
-        {attempt?.status === "succeeded" ? (
-          <span>
-            Finished{" "}
-            <time dateTime={attempt.finishedAt}>{age(attempt.finishedAt)}</time>
-          </span>
-        ) : null}
-        {snapshot.renovateVersion === undefined ? null : (
-          <span>Renovate {snapshot.renovateVersion}</span>
-        )}
-        <span>{allRows.length} tracked updates</span>
-        {enrichment === undefined ? null : <CoverageSummary rows={allRows} />}
-        {stale ? (
-          <strong>Stale scan · new PRs require a fresh scan</strong>
-        ) : null}
-      </p>
-      {warnings.size === 0 ? null : (
-        <details className="eng-renovate-disclosure">
-          <summary className="eng-renovate-summary">
-            Lookup warnings ({warnings.size})
-          </summary>
-          <ul className="eng-renovate-warnings">
-            {[...warnings].map((warning) => (
-              <li key={warning}>{warning}</li>
-            ))}
-          </ul>
-        </details>
-      )}
+      <ScanSummary
+        snapshot={snapshot}
+        attempt={attempt}
+        rows={allRows}
+        hasEnrichment={enrichment !== undefined}
+        stale={stale}
+      />
       <div className="eng-renovate-filters">
         <RankingFilter
           label="Urgency"

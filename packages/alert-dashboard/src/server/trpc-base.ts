@@ -38,6 +38,7 @@ export type TRPCContext = {
   readonly metrics: Metrics;
   readonly opsIngestToken: string;
   readonly ciDashboard?: CiDashboardHandlers | undefined;
+  readonly renovateGroupingEnabled: () => Promise<boolean>;
   readonly investigate: InvestigateHandlers;
   readonly promotion: PromotionHandlers;
   readonly search: SearchHandlers;

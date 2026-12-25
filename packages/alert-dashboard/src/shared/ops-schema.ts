@@ -36,6 +36,9 @@ export const SnapshotQuerySchema = z.object({
   consumer: CursorConsumerSchema.optional(),
 });
 
+/** Which Renovate queue `/renovate` draws, from the live grouping flag. */
+export const RenovateViewSchema = z.object({ grouped: z.boolean() });
+
 export const OpsSnapshotInputSchema = z.object({
   consumer: CursorConsumerSchema.optional(),
   includeExperiments: z.boolean().optional(),

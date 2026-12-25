@@ -20,6 +20,7 @@ import {
   alertEmailConfig,
   ciDashboardEnabled,
   hiddenConsoleIds,
+  renovateGroupingEnabled,
   flagMetricsRecorder,
   initFeatureFlagClient,
 } from "#infrastructure/digest-flag";
@@ -255,6 +256,7 @@ const app = createApp({
     clock: systemClock,
   },
   hiddenConsoles: hiddenConsoleIds,
+  renovateGroupingEnabled,
   promotionStatusUrl: config.PROMOTION_STATUS_URL,
   ...(verifyHubOperator === undefined ? {} : { verifyHubOperator }),
   searchUpstreams: {

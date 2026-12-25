@@ -355,6 +355,7 @@ export type TemporalFlagKey = (typeof TEMPORAL_FLAG_KEYS)[number];
 
 export const ALERT_DASHBOARD_BOOLEAN_FLAG_KEYS = [
   "alert-dashboard-email-enabled",
+  "alert-dashboard-renovate-grouping-enabled",
   "alert-dashboard-incidents-enabled",
   "alert-dashboard-incidents-auto-open-alertmanager-enabled",
   "alert-dashboard-incidents-auto-open-main-ci-enabled",

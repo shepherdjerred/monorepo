@@ -1,0 +1,359 @@
+/*
+ * The grouped Renovate queue: a dense table whose rows open into two columns,
+ * a summary and the updates the group joins, split by a hairline.
+ */
+
+/* ---- Header and toolbar ---- */
+.ren-ratio {
+  color: var(--ui-muted);
+  font-size: var(--ui-text-md);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ren-readonly {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--ui-muted);
+  font-size: var(--ui-text-md);
+  white-space: nowrap;
+}
+.ren-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ui-space-2);
+  color: var(--ui-muted);
+  font-size: var(--ui-text-md);
+}
+.ren-phone-only {
+  display: none;
+}
+.ren-note {
+  margin: 0;
+  padding-inline: var(--ui-gutter);
+  padding-block-end: var(--ui-space-2);
+  color: var(--ui-muted);
+  font-size: var(--ui-text-sm);
+}
+.ren-filters,
+.ren-shortcuts {
+  display: grid;
+  gap: var(--ui-space-2);
+  margin: 0;
+}
+.ren-shortcut {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  align-items: center;
+}
+@layer ui.app {
+  .ren-readonly svg,
+  .ren-fix svg {
+    width: 13px;
+    height: 13px;
+  }
+  .ren-shortcut dt {
+    display: flex;
+    gap: var(--ui-space-1);
+  }
+  .ren-shortcut dd {
+    margin: 0;
+  }
+}
+
+/* ---- Rows ---- */
+/* Narrower than this the table scrolls; at phone width it stacks. */
+.ren-table {
+  min-width: 700px;
+}
+.ren-lead {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-2);
+  min-width: 0;
+}
+.ren-update {
+  display: flex;
+  align-items: baseline;
+  gap: var(--ui-space-2);
+  min-width: 0;
+}
+.ren-name {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: var(--ui-weight-strong);
+  text-overflow: ellipsis;
+}
+.ren-count,
+.ren-ecosystem,
+.ren-status-count,
+.ren-type,
+.ren-breaking {
+  flex: none;
+  color: var(--ui-muted);
+  font-size: var(--ui-text-sm);
+  font-weight: var(--ui-weight-medium);
+  font-variant-numeric: tabular-nums;
+}
+.ren-ecosystem::before {
+  content: "· " / "";
+}
+.ren-count[data-sev="error"] {
+  color: var(--ui-sev-error-text);
+}
+.ren-breaking,
+.ren-state-glyph[data-kind="breaking"] {
+  color: var(--ui-sev-warning-text);
+}
+.ren-fix,
+.ren-state-glyph[data-kind="security"] {
+  color: var(--ui-sev-error-text);
+}
+.ren-fix {
+  display: inline-flex;
+  flex: none;
+  align-self: center;
+  align-items: center;
+  gap: 3px;
+  font-size: var(--ui-text-sm);
+  font-weight: var(--ui-weight-medium);
+  white-space: nowrap;
+}
+.ren-status,
+.ren-version,
+.ren-pull {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ui-space-2);
+  min-width: 0;
+  max-width: 100%;
+}
+.ren-range {
+  max-width: 32ch;
+  overflow: hidden;
+  font-family: var(--ui-font-mono);
+  font-size: var(--ui-text-sm);
+  text-overflow: ellipsis;
+}
+.ren-quiet {
+  color: var(--ui-muted);
+}
+.ren-days {
+  font-family: var(--ui-font-mono);
+  font-size: var(--ui-text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Opened group ---- */
+.ren-detail {
+  display: grid;
+  gap: var(--ui-space-4);
+  padding-block: var(--ui-space-1) var(--ui-space-2);
+  min-width: 0;
+}
+.ren-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ui-space-6);
+}
+.ren-column {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: var(--ui-space-2);
+  min-width: 0;
+}
+.ren-column + .ren-column {
+  padding-inline-start: var(--ui-space-6);
+  border-inline-start: 1px solid var(--ui-line);
+}
+.ren-column-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px var(--ui-space-3);
+  width: 100%;
+}
+.ren-column-meta {
+  color: var(--ui-muted);
+  font-size: var(--ui-text-sm);
+  font-variant-numeric: tabular-nums;
+}
+.ren-summary {
+  max-width: 72ch;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.ren-notes {
+  display: grid;
+  gap: 2px;
+  max-width: 72ch;
+  margin: 0;
+  padding-inline-start: 1.1rem;
+  list-style: disc;
+  overflow-wrap: anywhere;
+}
+.ren-pulls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ui-space-1) var(--ui-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ren-commands,
+.ren-items {
+  display: grid;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ren-commands {
+  gap: var(--ui-space-1);
+}
+.ren-command {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-2);
+  min-width: 0;
+}
+.ren-command-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--ui-text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ren-command-text::before {
+  color: var(--ui-muted);
+  content: "$ ";
+}
+.ren-item {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-2);
+  width: 100%;
+  min-height: 28px;
+  padding-inline: var(--ui-space-2);
+  border-radius: var(--ui-radius-sm);
+  color: var(--ui-ink);
+  text-align: start;
+  cursor: pointer;
+}
+.ren-item:hover {
+  background: var(--ui-hover);
+}
+.ren-item[aria-expanded="true"] {
+  background: var(--ui-active);
+  box-shadow: inset 2px 0 var(--ui-accent);
+  font-weight: var(--ui-weight-strong);
+}
+.ren-item-more {
+  flex: none;
+  color: var(--ui-muted);
+  font-size: var(--ui-text-sm);
+  font-weight: var(--ui-weight-medium);
+}
+.ren-item-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ren-item-version {
+  max-width: 50%;
+  overflow: hidden;
+  color: var(--ui-muted);
+  font-family: var(--ui-font-mono);
+  font-size: var(--ui-text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ren-assessment {
+  display: grid;
+  gap: var(--ui-space-3);
+  min-width: 0;
+  padding-block-start: var(--ui-space-3);
+  border-block-start: 1px solid var(--ui-line);
+}
+.ren-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ui-space-1) var(--ui-space-3);
+  color: var(--ui-muted);
+  font-size: var(--ui-text-md);
+}
+/* The full assessment sits flush here, split by hairlines, not in boxes. */
+.ren-assessment .eng-delta-box {
+  padding: 0 0 var(--ui-space-3);
+  border-width: 0 0 1px;
+  border-radius: 0;
+  background: none;
+}
+@layer ui.app {
+  .ren-kicker,
+  .ren-assessment-title {
+    margin: 0;
+    color: var(--ui-ink);
+    font-size: var(--ui-text-md);
+    font-weight: var(--ui-weight-strong);
+    letter-spacing: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* ---- Scan details under the queue ---- */
+.ren-scan {
+  padding-block: var(--ui-space-3);
+  border-block: 1px solid var(--ui-line);
+}
+
+/* ---- Phone: names wrap, columns stack, targets grow ---- */
+@media (max-width: 900px) {
+  .ren-columns {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--ui-space-4);
+  }
+  .ren-column + .ren-column {
+    padding: var(--ui-space-4) 0 0;
+    border-inline-start: 0;
+    border-block-start: 1px solid var(--ui-line);
+  }
+}
+@media (max-width: 600px) {
+  .ren-wide-only {
+    display: none;
+  }
+  .ren-phone-only {
+    display: revert;
+  }
+  .ren-table {
+    min-width: 0;
+  }
+  .ren-lead {
+    align-items: flex-start;
+  }
+  .ren-update {
+    flex-wrap: wrap;
+    gap: 0 var(--ui-space-2);
+    white-space: normal;
+  }
+  .ren-name {
+    overflow-wrap: anywhere;
+  }
+  .ren-version {
+    flex-wrap: wrap;
+  }
+  .ren-range {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+  .ren-item {
+    min-height: 44px;
+  }
+}

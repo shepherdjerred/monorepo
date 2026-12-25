@@ -45,7 +45,9 @@ function parseTrpcErrorData(error: unknown) {
   return TrpcErrorDataSchema.parse(data);
 }
 
-function createHubFixture() {
+function createHubFixture(
+  options: { readonly renovateGroupingEnabled?: () => Promise<boolean> } = {},
+) {
   const clock = { now: () => NOW };
   const repository = readinessOnlyLedger();
   repository.purgeExpiredRecords = () =>
@@ -112,6 +114,7 @@ function createHubFixture() {
     digests: opsFixture.digests,
     reports: opsFixture.reports,
     opsIngestToken: INGEST_TOKEN,
+    ...options,
     ciDashboard: {
       clock,
       enabled: () => Promise.resolve(true),
@@ -312,6 +315,19 @@ describe("Hub tRPC API beside REST", () => {
     expect(metricsBody).toContain(
       'alert_dashboard_trpc_requests_total{procedure="ops.snapshot",result="ok",type="query"} 1',
     );
+  });
+
+  it("reads the Renovate view flag on every request, and defaults to grouped", async () => {
+    const byDefault = createHubFixture().makeClient();
+    expect(await byDefault.ops.renovateView.query()).toEqual({ grouped: true });
+
+    let enabled = false;
+    const live = createHubFixture({
+      renovateGroupingEnabled: () => Promise.resolve(enabled),
+    }).makeClient();
+    expect(await live.ops.renovateView.query()).toEqual({ grouped: false });
+    enabled = true;
+    expect(await live.ops.renovateView.query()).toEqual({ grouped: true });
   });
 
   it("serves reports, CI dashboard, retention, search, investigate, and promotion with matching auth guards", async () => {

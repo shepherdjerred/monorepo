@@ -1,6 +1,5 @@
 import { expect, test } from "@playwright/test";
 
-import { opsFacetResponseSchema } from "#shared/ops-schema";
 import { readAnalyticsSiteCount } from "#test-fixtures/analytics-sites-registry";
 
 import {
@@ -8,131 +7,8 @@ import {
   expectPagesFitViewport,
   gotoLoadedPage,
   PHONE,
-  routeTrpcProcedure,
   violations,
 } from "./helpers.ts";
-
-test("/renovate shows scan health, release-note evidence, and dependency history", async ({
-  page,
-}) => {
-  await page.setViewportSize(DESKTOP);
-  await page.goto("/renovate");
-  await expect(page).toHaveTitle("Renovate · Hub");
-  await expect(
-    page.getByRole("heading", { level: 1, name: "Renovate" }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("region", { name: "Scan failure" }),
-  ).toContainText("The CLI lookup timed out.");
-  await expect(page.locator(".chart-panel canvas")).toHaveCount(3);
-
-  const queue = page.getByRole("table", { name: "Ranked dependency updates" });
-  await queue
-    .getByRole("button", { name: "Expand details for hono" })
-    .press("Space");
-  const drawer = queue.getByRole("region", { name: "Release-note evidence" });
-  await expect(drawer).toContainText("4.12.18 → 4.13.0");
-  await expect(drawer).toContainText("Deployed 4.12.15");
-  await expect(drawer).toContainText(
-    "Custom streaming adapters must pass an abort signal.",
-  );
-  await expect(
-    drawer.getByRole("link", { name: "Hono v4.13 release post" }),
-  ).toBeVisible();
-
-  await page
-    .getByText("Excluded and deprecated dependencies", { exact: false })
-    .click();
-  await expect(
-    page.getByRole("region", { name: "Repository exclusions" }),
-  ).toContainText("The Corretto rule owns this pin.");
-
-  await page.getByText("Recent merges", { exact: false }).click();
-  await expect(
-    page.getByRole("table", {
-      name: "Recently merged dependency pull requests",
-    }),
-  ).toContainText("#4805");
-});
-
-test("/renovate preserves saved summaries with unverified coverage", async ({
-  page,
-}) => {
-  await routeTrpcProcedure(page, "ops.facet", async ({ fetchUpstream }) => {
-    const facet = opsFacetResponseSchema("renovate").parse(
-      await fetchUpstream(),
-    );
-    const data = facet.data;
-    const hono = data?.enrichmentByCandidate?.["Hono"]?.[0];
-    if (data == null || hono?.delta === undefined)
-      throw new Error("Missing Hono evidence");
-    return {
-      ...facet,
-      data: {
-        ...data,
-        enrichmentByCandidate: {
-          ...data.enrichmentByCandidate,
-          Hono: [
-            { ...hono, delta: { ...hono.delta, evidenceComplete: undefined } },
-          ],
-        },
-      },
-    };
-  });
-
-  await page.goto("/renovate?expand=Hono");
-  const drawer = page.getByRole("region", { name: "Release-note evidence" });
-  await expect(drawer).toContainText(
-    "Showing a saved summary. Release-note coverage is unverified.",
-  );
-  await expect(drawer).toContainText(
-    "Custom streaming adapters must pass an abort signal.",
-  );
-  await expect(
-    drawer.getByRole("link", { name: "Hono v4.13 release post" }),
-  ).toBeVisible();
-  await expect(drawer).not.toContainText("Complete · Official post");
-
-  await page
-    .getByRole("combobox", { name: "Evidence" })
-    .selectOption("partial");
-  await expect(
-    page.getByRole("button", { name: "Expand details for hono" }),
-  ).toBeVisible();
-});
-
-test("/renovate ranks tracked updates and filters by effective effort and execution", async ({
-  page,
-}) => {
-  await page.goto("/renovate");
-  const queue = page.getByRole("table", { name: "Ranked dependency updates" });
-  const rows = queue.locator("tbody tr");
-  const honoMajor = queue.getByText("4.12.18 → 5.0.0", { exact: true });
-  await expect(rows).toHaveCount(6);
-  await expect(rows.first()).toContainText("hono");
-  await expect(rows.first()).toContainText("4.12.18 → 4.13.0");
-  await expect(honoMajor).toHaveCount(0);
-  await expect(queue.getByRole("link", { name: "PR #5165" })).toBeVisible();
-  await expect(page.getByText("Partial lookup", { exact: true })).toBeVisible();
-
-  await queue.getByRole("button", { name: "Expand details for hono" }).click();
-  await expect(queue.getByText("packages/golink/package.json")).toBeVisible();
-  await expect(honoMajor).toBeVisible();
-  await expect(queue).toContainText("Baking");
-  await expect(
-    queue.getByRole("link", { name: "github.com/honojs/hono/releases" }),
-  ).toBeVisible();
-
-  await page.getByLabel("Effort", { exact: true }).selectOption("l");
-  await expect(rows).toHaveCount(2);
-  await expect(queue).toContainText("@prisma/client");
-  await expect(queue).toContainText("Blocked");
-
-  await page.getByLabel("Effort", { exact: true }).selectOption("all");
-  await page.getByLabel("Status", { exact: true }).selectOption("published");
-  await expect(rows).toHaveCount(1);
-  await expect(queue.getByRole("link", { name: "PR #5007" })).toBeVisible();
-});
 
 test("/product renders the Analytics sites table with sparklines, funnels, and charts", async ({
   page,

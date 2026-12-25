@@ -8,6 +8,7 @@ vi.mock("@shepherdjerred/feature-flags/config-source.ts", () => ({
 import {
   agentOwnerWakeupEnabled,
   mergeTrainConfig,
+  renovateGroupingEnabled,
 } from "#infrastructure/digest-flag";
 
 beforeEach(() => {
@@ -109,23 +110,24 @@ describe("merge train flag configuration", () => {
   });
 });
 
-describe("agent owner wakeup flag configuration", () => {
+describe.each([
+  { key: "agentOwnerWakeupEnabled", read: agentOwnerWakeupEnabled },
+  { key: "renovateGroupingEnabled", read: renovateGroupingEnabled },
+])("$key flag configuration", ({ key: name, read }) => {
   it("defaults enabled via managed inventory on absence", async () => {
-    expect(await agentOwnerWakeupEnabled()).toBe(true);
+    expect(await read()).toBe(true);
   });
 
   it("preserves explicit false without falling through to default", async () => {
     flag.mockImplementation(({ key }: { key: string }) =>
-      Promise.resolve(
-        key === "agentOwnerWakeupEnabled" ? { value: false } : undefined,
-      ),
+      Promise.resolve(key === name ? { value: false } : undefined),
     );
-    expect(await agentOwnerWakeupEnabled()).toBe(false);
+    expect(await read()).toBe(false);
   });
 
   it("rejects invalid non-boolean flag values", async () => {
     flag.mockResolvedValue({ value: "false" });
-    await expect(agentOwnerWakeupEnabled()).rejects.toThrow();
+    await expect(read()).rejects.toThrow();
   });
 
   it("observes flag source outages and falls back to managed default", async () => {
@@ -134,7 +136,7 @@ describe("agent owner wakeup flag configuration", () => {
     });
     flag.mockRejectedValue(new Error("flags offline"));
     try {
-      expect(await agentOwnerWakeupEnabled()).toBe(true);
+      expect(await read()).toBe(true);
       expect(warn).toHaveBeenCalled();
     } finally {
       warn.mockRestore();
