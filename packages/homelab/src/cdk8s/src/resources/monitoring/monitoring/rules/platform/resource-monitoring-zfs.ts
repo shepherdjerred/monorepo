@@ -49,8 +49,9 @@ ${ZFS_PVC_OWNER}`;
 
 /**
  * Claims whose free space is their whole pool's, because the pool has less left
- * than the claim's quota. Expanding such a claim adds nothing;
- * ZfsPoolProjectedFull covers the pool.
+ * than the claim's quota. Expanding such a claim adds nothing. The pool's own
+ * forecasts cover it: ZfsPoolProjectedFull (30 days, warning) and
+ * ZfsPoolProjectedFullWithin7Days (critical), in storage/zfs-pool-forecast.ts.
  */
 export const zfsPoolBoundPvcExpression = `label_replace(
   label_replace(
