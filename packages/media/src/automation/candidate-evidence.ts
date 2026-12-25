@@ -106,31 +106,37 @@ export async function persistCandidateSnapshot(
     throw new Error("Candidate source and attributes disagree");
   const aad = `release:${source.providerId}:${source.providerReleaseId}`;
   return context.db.$transaction(async (tx) => {
-    const found = await tx.releaseCandidate.upsert({
+    // Episodes of one show share search pages, so several can save the same new
+    // listing at once. The insert waits for the first one and then does nothing.
+    await tx.releaseCandidate.createMany({
+      data: [
+        {
+          id: next.id,
+          providerId: source.providerId,
+          providerReleaseId: source.providerReleaseId,
+          title: next.title,
+          mediaIds: [...next.mediaIds],
+          searchedForMediaIds:
+            input.searchedForMediaId === undefined
+              ? []
+              : [input.searchedForMediaId],
+          sourceEvidence: candidateSourceEvidence(source),
+          attributes: PublicReleaseAttributesSchema.parse(next),
+          evaluation,
+          encryptedSource: context.cipher.encrypt(JSON.stringify(source), aad),
+        },
+      ],
+      skipDuplicates: true,
+    });
+    const { id: releaseId } = await tx.releaseCandidate.findUniqueOrThrow({
       where: {
         providerId_providerReleaseId: {
           providerId: source.providerId,
           providerReleaseId: source.providerReleaseId,
         },
       },
-      create: {
-        id: next.id,
-        providerId: source.providerId,
-        providerReleaseId: source.providerReleaseId,
-        title: next.title,
-        mediaIds: [...next.mediaIds],
-        searchedForMediaIds:
-          input.searchedForMediaId === undefined
-            ? []
-            : [input.searchedForMediaId],
-        sourceEvidence: candidateSourceEvidence(source),
-        attributes: PublicReleaseAttributesSchema.parse(next),
-        evaluation,
-        encryptedSource: context.cipher.encrypt(JSON.stringify(source), aad),
-      },
-      update: {},
+      select: { id: true },
     });
-    const releaseId = found.id;
     await tx.$queryRaw(
       Prisma.sql`SELECT id FROM "ReleaseCandidate" WHERE id = ${releaseId} FOR UPDATE`,
     );
