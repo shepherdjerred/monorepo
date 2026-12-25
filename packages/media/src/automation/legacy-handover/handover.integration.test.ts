@@ -54,6 +54,16 @@ function context(): LegacyHandoverContext {
         },
       },
     ],
+    // Every episode "123" belongs to the show "9123".
+    plex: {
+      metadata: (ratingKey) =>
+        Promise.resolve({
+          ratingKey,
+          type: "episode",
+          title: "Episode",
+          grandparentRatingKey: `9${ratingKey}`,
+        }),
+    },
     maintainerr: {
       exclude: (key) => {
         excluded.push(key);
@@ -406,14 +416,16 @@ test("Maintainerr leaves only the owner's titles alone", async () => {
   const kept = await show();
   const followed = await show();
   const db = harness.database();
-  const ratingKeys = [mine, kept, followed].map(({ series }, index) => ({
-    mediaId: series.id,
-    ratingKey: `${String(series.tmdbId)}${String(index)}`,
-    serverMachineId: "fixture-server",
-    sectionKey: "2",
-    filePath: `/data/tv/${String(index)}.mkv`,
-  }));
-  await db.plexBinding.createMany({ data: ratingKeys });
+  const bindings = [mine, kept, followed].map(
+    ({ series, episodes }, index) => ({
+      mediaId: episodes[0]?.id ?? "",
+      ratingKey: `${String(series.tmdbId)}${String(index)}`,
+      serverMachineId: "fixture-server",
+      sectionKey: "2",
+      filePath: `/data/tv/${String(index)}.mkv`,
+    }),
+  );
+  await db.plexBinding.createMany({ data: bindings });
   await commands().createRequest(mine.owner, crypto.randomUUID(), {
     mediaId: mine.season.id,
     subtitleLanguages: [],
@@ -441,7 +453,7 @@ test("Maintainerr leaves only the owner's titles alone", async () => {
   const second = await handOverLegacyTitles(context(), REPORT);
 
   expect(excluded.toSorted()).toEqual(
-    ratingKeys.slice(0, 2).map((binding) => binding.ratingKey),
+    bindings.slice(0, 2).map((binding) => `9${binding.ratingKey}`),
   );
   expect(second.exclusions).toEqual({ added: 0, removed: 0 });
 
@@ -450,7 +462,7 @@ test("Maintainerr leaves only the owner's titles alone", async () => {
     data: { active: false },
   });
   await handOverLegacyTitles(context(), REPORT);
-  expect(included).toEqual([ratingKeys[0]?.ratingKey]);
+  expect(included).toEqual([`9${bindings[0]?.ratingKey ?? ""}`]);
 });
 
 function commands() {

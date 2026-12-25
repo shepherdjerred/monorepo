@@ -18,6 +18,7 @@ export type LegacyHandoverContext = Pick<
   | "plexBindingExecution"
   | "refreshRequesterAccess"
 > & {
+  plex: Pick<MediaAutomationContext["plex"], "metadata">;
   apps: readonly LegacyApp[];
   maintainerr: Pick<MaintainerrClient, "exclude" | "include">;
   now?: () => Date;
