@@ -311,7 +311,7 @@ impl BatchLedger {
                 details: SpendEventDetails::default(),
             };
             let event_id = event.id;
-            insert_spend_event(&event, false)
+            insert_spend_event(&event)
                 .execute(&mut *tx)
                 .await
                 .map_err(db_error)?;
@@ -403,7 +403,7 @@ pub(crate) async fn shared_debit_since<'a>(
         "SELECT (COALESCE(",
         sums_every_turn!(),
         "
-             (SELECT SUM(cost_usd::numeric) FROM spend_events
+             (SELECT SUM(cost_usd::numeric) FROM counted_spend
               WHERE billing_mode = 'api' AND created_at >= $2
                 AND ($1::text IS NULL OR provider = $1))
            ELSE

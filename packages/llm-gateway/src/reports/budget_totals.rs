@@ -15,7 +15,7 @@ impl Reports {
                FROM ( \
                  SELECT (created_at AT TIME ZONE 'UTC')::date AS day, billing_mode, provider, \
                         virtual_key_id, SUM(cost_usd::numeric) AS turns_usd, 0 AS total_usd \
-                 FROM spend_events WHERE billing_mode = 'api' OR virtual_key_id IS NOT NULL \
+                 FROM counted_spend WHERE billing_mode = 'api' OR virtual_key_id IS NOT NULL \
                  GROUP BY 1, 2, 3, 4 \
                  UNION ALL \
                  SELECT day, billing_mode, provider, virtual_key_id, 0, cost_usd \

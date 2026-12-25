@@ -60,7 +60,7 @@ impl Reports {
             "WITH harness AS ( \
                SELECT host, caller, {PROVIDER} AS provider, MAX(created_at) AS last_seen_at, \
                       COUNT(*)::BIGINT AS request_count \
-               FROM spend_events WHERE billing_mode = 'subscription' AND created_at >= "
+               FROM counted_spend WHERE billing_mode = 'subscription' AND created_at >= "
         ));
         builder.push_bind(since);
         builder.push(

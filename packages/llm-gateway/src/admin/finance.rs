@@ -3,6 +3,7 @@ use super::reports::respond;
 use super::{AdminState, deleted};
 use crate::finance::backfill::BackfillRequest;
 use crate::finance::balances::NewBalanceSnapshot;
+use crate::finance::duplicates::DuplicatesRequest;
 use crate::finance::{BillingReport, DaySpan, Finance, NewGrant, PlanPatch};
 use crate::reverse_proxy::error_response;
 use crate::types::{GatewayError, Provider};
@@ -153,4 +154,11 @@ pub(super) async fn backfill(
 ) -> Response {
     let run = async { state.finance()?.backfill_prices(&request, Utc::now()).await };
     respond(run.await)
+}
+
+pub(super) async fn duplicates(
+    State(state): State<Arc<AdminState>>,
+    Json(request): Json<DuplicatesRequest>,
+) -> Response {
+    respond(async { state.finance()?.change_duplicates(&request).await }.await)
 }

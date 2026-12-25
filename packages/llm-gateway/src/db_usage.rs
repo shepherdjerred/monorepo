@@ -82,7 +82,7 @@ pub(crate) async fn summarize_session_usage_pg(
                   launch_id, agent_key, session_id, host, hc_terminal, provider, caller, \
                   billing_mode, model, input_tokens, cached_input_tokens, cache_read_tokens, \
                   cache_write_tokens, output_tokens, reasoning_tokens, cost_usd, created_at, trace_id \
-           FROM spend_events \
+           FROM counted_spend \
            WHERE created_at >= ",
     );
     builder.push_bind(query.since);

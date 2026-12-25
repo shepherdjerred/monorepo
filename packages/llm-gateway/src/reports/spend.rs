@@ -73,7 +73,7 @@ impl Reports {
         };
         let mut builder = QueryBuilder::new(format!(
             "SELECT to_jsonb(report) FROM (SELECT {day} AS day, {group} AS group_value, \
-             {mode} AS billing_mode, {TOTALS}, {LATENCIES} FROM spend_events"
+             {mode} AS billing_mode, {TOTALS}, {LATENCIES} FROM counted_spend"
         ));
         push_window(&mut builder, window);
         push_filter(&mut builder, filter);
@@ -124,7 +124,7 @@ impl Reports {
              MAX(created_at), \
              SUM(cached_input_tokens - cached_audio_input_tokens)::BIGINT, \
              SUM(cache_read_tokens)::BIGINT \
-             FROM spend_events"
+             FROM counted_spend"
         ));
         push_window(&mut builder, window);
         push_filter(&mut builder, filter);
@@ -156,7 +156,7 @@ impl Reports {
     pub(crate) async fn catalog(&self, now: DateTime<Utc>) -> Result<Value, GatewayError> {
         let mut builder = QueryBuilder::new(format!(
             "SELECT to_jsonb(report) FROM (SELECT {PROVIDER} AS provider, model, \
-             MAX(created_at) AS last_seen_at, {TOTALS}, {LATENCIES} FROM spend_events"
+             MAX(created_at) AS last_seen_at, {TOTALS}, {LATENCIES} FROM counted_spend"
         ));
         push_window(
             &mut builder,

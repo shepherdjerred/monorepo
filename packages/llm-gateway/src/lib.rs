@@ -23,6 +23,5 @@ pub mod redact;
 mod reports;
 pub mod reverse_proxy;
 pub mod tls;
-pub mod trace_import;
 pub mod types;
 pub mod usage;

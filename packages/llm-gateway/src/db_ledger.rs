@@ -5,7 +5,7 @@ use crate::db::report_pool::report;
 use crate::db::{MemoryStore, PostgresStore, map_sqlx_err, u64_to_i64};
 use crate::types::{
     CostBasis, DailySpendRow, GatewayError, QuotaSnapshot, SpendEventRecord, SpendLedger,
-    TraceArchiveRow, TraceImportOutcome,
+    TraceArchiveRow,
 };
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
@@ -13,7 +13,6 @@ use sqlx::postgres::{PgArguments, PgRow};
 use sqlx::query::Query;
 use sqlx::{PgConnection, Postgres, Row};
 use std::collections::BTreeMap;
-use std::collections::hash_map::Entry;
 
 /// A turn that used something but has no price. Rows older than cost bases have a NULL basis.
 macro_rules! unpriced_sql {
@@ -37,9 +36,7 @@ macro_rules! unpriced_request_count_sql {
 }
 pub(crate) use unpriced_request_count_sql;
 
-macro_rules! insert_spend_event_sql {
-    () => {
-        "INSERT INTO spend_events \
+const INSERT_SPEND_EVENT_SQL: &str = "INSERT INTO spend_events \
          (id, virtual_key_id, caller, host, billing_mode, provider, model, \
           input_tokens, cached_input_tokens, cache_read_tokens, cache_write_tokens, \
           output_tokens, reasoning_tokens, cost_usd, status_code, duration_ms, created_at, \
@@ -50,25 +47,10 @@ macro_rules! insert_spend_event_sql {
           gross_catalog_cost_usd, complimentary_discount_usd, fallback_count, span_id) \
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, \
                  $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, \
-                 $33, $34, $35, $36, $37, $38)"
-    };
-}
+                 $33, $34, $35, $36, $37, $38)";
 
-const INSERT_SPEND_EVENT_SQL: &str = insert_spend_event_sql!();
-const INSERT_SPEND_EVENT_IGNORE_DUPLICATE_SQL: &str =
-    concat!(insert_spend_event_sql!(), " ON CONFLICT (id) DO NOTHING");
-
-/// Build a `spend_events` insert. `ignore_duplicate` makes a re-sent event id a no-op.
-pub(crate) fn insert_spend_event<'q>(
-    event: &SpendEventRecord,
-    ignore_duplicate: bool,
-) -> Query<'q, Postgres, PgArguments> {
-    let sql = if ignore_duplicate {
-        INSERT_SPEND_EVENT_IGNORE_DUPLICATE_SQL
-    } else {
-        INSERT_SPEND_EVENT_SQL
-    };
-    sqlx::query(sql)
+pub(crate) fn insert_spend_event<'q>(event: &SpendEventRecord) -> Query<'q, Postgres, PgArguments> {
+    sqlx::query(INSERT_SPEND_EVENT_SQL)
         .bind(event.id)
         .bind(event.virtual_key_id)
         .bind(event.caller.clone())
@@ -119,22 +101,15 @@ pub(crate) async fn change_many_totals(tx: &mut PgConnection) -> Result<(), Gate
     Ok(())
 }
 
-macro_rules! insert_trace_archive_sql {
-    () => {
-        "INSERT INTO trace_archive_index \
+const UPSERT_TRACE_ARCHIVE_SQL: &str = "INSERT INTO trace_archive_index \
          (trace_id, span_id, parent_span_id, billing_mode, provider, model, caller, host, \
           session_id, launch_id, hc_terminal, agent_key, subject_kind, subject_id, \
           archive_bucket, archive_key, sha256, compressed_bytes, uncompressed_bytes, \
           input_tokens, output_tokens, cost_usd, status_code, started_at, \
           cost_basis, cost_basis_model) \
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, \
-                 $17, $18, $19, $20, $21, $22, $23, $24, $25, $26)"
-    };
-}
-
-pub(crate) const UPSERT_TRACE_ARCHIVE_SQL: &str = concat!(
-    insert_trace_archive_sql!(),
-    " ON CONFLICT (trace_id, span_id) DO UPDATE \
+                 $17, $18, $19, $20, $21, $22, $23, $24, $25, $26) \
+         ON CONFLICT (trace_id, span_id) DO UPDATE \
          SET launch_id = COALESCE(EXCLUDED.launch_id, trace_archive_index.launch_id), \
              hc_terminal = COALESCE(EXCLUDED.hc_terminal, trace_archive_index.hc_terminal), \
              agent_key = COALESCE(EXCLUDED.agent_key, trace_archive_index.agent_key), \
@@ -148,19 +123,10 @@ pub(crate) const UPSERT_TRACE_ARCHIVE_SQL: &str = concat!(
              cost_usd = EXCLUDED.cost_usd, \
              cost_basis = EXCLUDED.cost_basis, \
              cost_basis_model = EXCLUDED.cost_basis_model, \
-             status_code = EXCLUDED.status_code"
-);
+             status_code = EXCLUDED.status_code";
 
-const INSERT_LEGACY_TRACE_SQL: &str = concat!(
-    insert_trace_archive_sql!(),
-    " ON CONFLICT (trace_id, span_id) DO NOTHING"
-);
-
-pub(crate) fn upsert_trace_archive<'q>(
-    sql: &'static str,
-    row: &TraceArchiveRow,
-) -> Query<'q, Postgres, PgArguments> {
-    sqlx::query(sql)
+pub(crate) fn upsert_trace_archive<'q>(row: &TraceArchiveRow) -> Query<'q, Postgres, PgArguments> {
+    sqlx::query(UPSERT_TRACE_ARCHIVE_SQL)
         .bind(row.trace_id.clone())
         .bind(row.span_id.clone())
         .bind(row.parent_span_id.clone())
@@ -234,7 +200,7 @@ impl SpendLedger for PostgresStore {
              COALESCE(SUM(output_tokens), 0)::BIGINT AS output_tokens, \
              COUNT(*)::BIGINT AS request_count, ",
             unpriced_request_count_sql!(),
-            " FROM spend_events \
+            " FROM counted_spend \
              WHERE created_at >= $1 AND created_at < $2 \
              GROUP BY 1, provider, billing_mode \
              ORDER BY day, provider, billing_mode",
@@ -247,41 +213,6 @@ impl SpendLedger for PostgresStore {
         .await?;
 
         rows.iter().map(row_to_daily_spend).collect()
-    }
-
-    async fn import_legacy_traces(
-        &self,
-        rows: Vec<(TraceArchiveRow, SpendEventRecord)>,
-    ) -> Result<TraceImportOutcome, GatewayError> {
-        let mut tx = self
-            .pool()
-            .begin()
-            .await
-            .map_err(|err| map_sqlx_err("import_legacy_traces begin", err))?;
-        change_many_totals(&mut tx).await?;
-        let mut outcome = TraceImportOutcome::default();
-
-        for (trace, spend) in &rows {
-            let inserted = upsert_trace_archive(INSERT_LEGACY_TRACE_SQL, trace)
-                .execute(&mut *tx)
-                .await
-                .map_err(|err| map_sqlx_err("import_legacy_traces insert", err))?;
-            if inserted.rows_affected() == 0 {
-                outcome.updated_traces += 1;
-                continue;
-            }
-            outcome.inserted_traces += 1;
-            let written = insert_spend_event(spend, true)
-                .execute(&mut *tx)
-                .await
-                .map_err(|err| map_sqlx_err("import_legacy_traces spend", err))?;
-            outcome.inserted_spend_events += written.rows_affected();
-        }
-
-        tx.commit()
-            .await
-            .map_err(|err| map_sqlx_err("import_legacy_traces commit", err))?;
-        Ok(outcome)
     }
 }
 
@@ -325,28 +256,6 @@ impl SpendLedger for MemoryStore {
         }
 
         Ok(grouped.into_values().collect())
-    }
-
-    async fn import_legacy_traces(
-        &self,
-        rows: Vec<(TraceArchiveRow, SpendEventRecord)>,
-    ) -> Result<TraceImportOutcome, GatewayError> {
-        let mut guard = self.state.write().await;
-        let mut outcome = TraceImportOutcome::default();
-        for (trace, spend) in rows {
-            let key = (trace.trace_id.clone(), trace.span_id.clone());
-            let Entry::Vacant(entry) = guard.traces.entry(key) else {
-                outcome.updated_traces += 1;
-                continue;
-            };
-            entry.insert(trace);
-            outcome.inserted_traces += 1;
-            if !guard.spend_events.iter().any(|e| e.id == spend.id) {
-                guard.spend_events.push(spend);
-                outcome.inserted_spend_events += 1;
-            }
-        }
-        Ok(outcome)
     }
 }
 

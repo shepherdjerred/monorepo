@@ -9,7 +9,6 @@ use crate::finance::Finance;
 use crate::finance::backfill::BackfillRequest;
 use crate::policy::period_start_utc;
 use crate::reports::Reports;
-use crate::types::SpendLedger;
 use crate::types::admin::AdminStore;
 use chrono::Duration;
 use futures_util::future::try_join_all;
@@ -133,7 +132,7 @@ async fn change_spend(pool: &PgPool, keys: &[Uuid], seed: u64) -> TestResult {
         let mut tx = conn.begin().await?;
         change_many_totals(&mut tx).await?;
         for _ in 0..=dice.below(4) {
-            let sql = match dice.below(8) {
+            let sql = match dice.below(9) {
                 0 => "UPDATE spend_events SET cost_usd = cost_usd * 1.37 WHERE duration_ms = 1",
                 1 => {
                     "UPDATE spend_events SET created_at = created_at - INTERVAL '9 hours' \
@@ -144,6 +143,11 @@ async fn change_spend(pool: &PgPool, keys: &[Uuid], seed: u64) -> TestResult {
                      THEN 'subscription' ELSE 'api' END WHERE get_byte(uuid_send(id), 1) < 40"
                 }
                 3 => "DELETE FROM spend_events WHERE get_byte(uuid_send(id), 2) < 25",
+                4 => {
+                    "UPDATE spend_events turn SET duplicate_of = CASE WHEN duplicate_of IS NULL \
+                     THEN (SELECT id FROM spend_events kept WHERE kept.id <> turn.id LIMIT 1) END \
+                     WHERE virtual_key_id IS NULL AND get_byte(uuid_send(id), 3) < 80"
+                }
                 _ => {
                     let turn = dice.turn(keys)?;
                     insert(&mut tx, &turn).await?;
@@ -347,22 +351,9 @@ fn unpriced(key: Uuid, minutes_ago: i64) -> SpendEventRecord {
     }
 }
 
-fn imported(key: Uuid, minutes_ago: i64) -> (TraceArchiveRow, SpendEventRecord) {
-    let spend = SpendEventRecord {
-        cost_usd: 0.01,
-        cost_basis: Some(crate::types::CostBasis::Recorded),
-        ..unpriced(key, minutes_ago)
-    };
-    let trace = TraceArchiveRow {
-        trace_id: spend.id.to_string(),
-        ..sample_trace(spend.created_at)
-    };
-    (trace, spend)
-}
-
-/// Recording, two live backfills and two imports in opposite order change the same totals.
+/// Recording, two live backfills and two bulk writers in opposite order change the same totals.
 #[tokio::test]
-async fn postgres_recording_backfill_and_import_do_not_deadlock() -> TestResult {
+async fn postgres_recording_backfill_and_bulk_writes_do_not_deadlock() -> TestResult {
     let schema = IsolatedSchema::create().await?;
     let store = schema.replica().await?;
     let pool = store.pool();
@@ -380,13 +371,26 @@ async fn postgres_recording_backfill_and_import_do_not_deadlock() -> TestResult 
         }
         Ok(())
     };
-    let import = async |backwards: bool| -> TestResult {
+    let write_many = async |backwards: bool| -> TestResult {
         for _ in 0..4 {
-            let mut rows: Vec<_> = (0..40).map(|n| imported(key(n), days(n))).collect();
+            let mut rows: Vec<i64> = (0..40).collect();
             if backwards {
                 rows.reverse();
             }
-            store.import_legacy_traces(rows).await?;
+            let mut tx = pool.begin().await?;
+            change_many_totals(&mut tx).await?;
+            for n in rows {
+                let turn = Turn {
+                    id: Uuid::new_v4(),
+                    key: Some(key(n)),
+                    mode: "api",
+                    provider: "openai",
+                    usd: 0.01,
+                    at: Utc::now() - Duration::minutes(days(n)),
+                };
+                insert(&mut tx, &turn).await?;
+            }
+            tx.commit().await?;
         }
         Ok(())
     };
@@ -404,8 +408,8 @@ async fn postgres_recording_backfill_and_import_do_not_deadlock() -> TestResult 
     tokio::try_join!(
         backfill(),
         backfill(),
-        import(false),
-        import(true),
+        write_many(false),
+        write_many(true),
         try_join_all((0..4).map(record))
     )?;
     let rows: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM spend_events WHERE cost_usd > 0")

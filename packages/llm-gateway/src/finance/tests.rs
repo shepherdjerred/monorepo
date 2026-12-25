@@ -7,6 +7,8 @@ use crate::types::{BudgetPeriod, CreateVirtualKeyInput, GatewayStore};
 
 type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 
+mod duplicates;
+
 struct Fixture {
     schema: IsolatedSchema,
     finance: Finance,

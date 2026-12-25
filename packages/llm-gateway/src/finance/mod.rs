@@ -15,6 +15,7 @@ use uuid::Uuid;
 pub(crate) mod backfill;
 pub(crate) mod balances;
 mod credits;
+pub(crate) mod duplicates;
 pub(crate) mod summary;
 
 pub(crate) const MAX_BILLED_ROWS: usize = 5000;

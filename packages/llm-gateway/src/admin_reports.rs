@@ -1,10 +1,8 @@
-//! Admin read and import routes over spend and the trace index: `/traces/import`,
-//! `/spend`, and `/spend/daily`.
+//! Admin read routes over spend: `/spend` and `/spend/daily`.
 
 use crate::admin::AdminState;
 use crate::admin::reports::{ReportParams, grouped_spend};
 use crate::reverse_proxy::error_response;
-use crate::trace_import::{TraceImportRequest, TraceImportResponse, prepare_import};
 use crate::types::GatewayError;
 use axum::Json;
 use axum::extract::{Query, State};
@@ -15,8 +13,6 @@ use std::sync::Arc;
 
 /// Default lookback for `GET /admin/v1/spend/daily`.
 const DAILY_SPEND_DEFAULT_DAYS: i64 = 30;
-/// Legacy import bodies hold up to 500 rows; allow well above the ~1 KiB each needs.
-pub(crate) const TRACE_IMPORT_BODY_LIMIT_BYTES: usize = 8 * 1024 * 1024;
 
 pub(crate) async fn summarize_spend(
     State(state): State<Arc<AdminState>>,
@@ -58,36 +54,6 @@ pub(crate) async fn daily_spend(
     }
 }
 
-pub(crate) async fn import_traces(
-    State(state): State<Arc<AdminState>>,
-    Json(request): Json<TraceImportRequest>,
-) -> Response {
-    let received = request.rows.len() as u64;
-    let prepared = match prepare_import(request, &state.catalog) {
-        Ok(rows) => rows,
-        Err(err) => return error_response(&err),
-    };
-    let unpriced_rows = prepared.iter().filter(|row| !row.priced).count() as u64;
-    let pairs = prepared
-        .into_iter()
-        .map(|row| (row.trace, row.spend))
-        .collect();
-    match state.ledger.import_legacy_traces(pairs).await {
-        Ok(outcome) => (
-            StatusCode::OK,
-            Json(TraceImportResponse {
-                received,
-                inserted_traces: outcome.inserted_traces,
-                updated_traces: outcome.updated_traces,
-                inserted_spend_events: outcome.inserted_spend_events,
-                unpriced_rows,
-            }),
-        )
-            .into_response(),
-        Err(err) => error_response(&err),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -96,10 +62,9 @@ mod tests {
     use crate::db::MemoryStore;
     use crate::types::{
         BillingMode, DailySpendRow, GatewayStore, NormalizedUsage, Provider, SpendEventDetails,
-        SpendEventRecord, TraceQuery,
+        SpendEventRecord,
     };
     use chrono::DateTime;
-    use serde_json::json;
     use tokio::net::TcpListener;
     use uuid::Uuid;
 
@@ -269,116 +234,6 @@ mod tests {
             .format("%Y-%m-%d")
             .to_string();
         assert!(default_window.iter().all(|row| row.day >= earliest_day));
-        Ok(())
-    }
-
-    #[tokio::test]
-    async fn trace_import_is_idempotent_and_feeds_the_daily_rollup()
-    -> Result<(), Box<dyn std::error::Error>> {
-        let store = Arc::new(MemoryStore::new());
-        let base = serve_admin(store.clone()).await?;
-        let client = reqwest::Client::new();
-        let body = json!({
-            "archiveBucket": "llm-archive",
-            "rows": [{
-                "s3Key": "llm/temporal/openai/2026/10/05/0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331.json.gz",
-                "traceId": "0af7651916cd43dd8448eb211c80319c",
-                "spanId": "b7ad6b7169203331",
-                "capturedAtMs": 1_791_200_000_000_i64,
-                "service": "temporal",
-                "provider": "openai",
-                "callSite": "bot-clone.reply",
-                "requestModel": "gpt-6-luna",
-                "responseModel": "gpt-6-luna",
-                "responseId": "resp_1",
-                "finishReason": "stop",
-                "inputTokens": 1000,
-                "outputTokens": 500,
-                "cacheReadTokens": 200,
-                "cacheCreationTokens": 0,
-                "hasToolIo": false,
-                "bytesCompressed": 900,
-                "bytesUncompressed": 4000,
-                "sha256": "cd".repeat(32)
-            }]
-        });
-
-        let first: TraceImportResponse = client
-            .post(format!("{base}/admin/v1/traces/import"))
-            .bearer_auth("super-secret-admin")
-            .json(&body)
-            .send()
-            .await?
-            .error_for_status()?
-            .json()
-            .await?;
-        assert_eq!(
-            first,
-            TraceImportResponse {
-                received: 1,
-                inserted_traces: 1,
-                updated_traces: 0,
-                inserted_spend_events: 1,
-                unpriced_rows: 0,
-            }
-        );
-
-        let mut native = store
-            .query_traces(TraceQuery::default())
-            .await?
-            .pop()
-            .ok_or("first import missing from trace index")?;
-        native.host = "native-gateway".to_owned();
-        native.session_id = Some("native-session".to_owned());
-        native.archive_key = "native/request-response.json.gz".to_owned();
-        store.record_trace_archive(native).await?;
-
-        let mut changed_replay = body.clone();
-        changed_replay["rows"][0]["costUsd"] = json!(9.0);
-        changed_replay["rows"][0]["s3Key"] = json!("legacy/replayed.json.gz");
-        let second: TraceImportResponse = client
-            .post(format!("{base}/admin/v1/traces/import"))
-            .bearer_auth("super-secret-admin")
-            .json(&changed_replay)
-            .send()
-            .await?
-            .error_for_status()?
-            .json()
-            .await?;
-        assert_eq!(second.inserted_traces, 0);
-        assert_eq!(second.updated_traces, 1);
-        assert_eq!(second.inserted_spend_events, 0);
-
-        let traces = store.query_traces(TraceQuery::default()).await?;
-        assert_eq!(traces.len(), 1);
-        assert_eq!(traces[0].caller, "temporal");
-        assert_eq!(traces[0].host, "native-gateway");
-        assert_eq!(traces[0].session_id.as_deref(), Some("native-session"));
-        assert_eq!(traces[0].archive_key, "native/request-response.json.gz");
-        assert!((traces[0].cost_usd - 0.000332).abs() < 1e-12);
-
-        let rows: Vec<DailySpendRow> = client
-            .get(format!(
-                "{base}/admin/v1/spend/daily?since=2026-10-01T00:00:00Z&until=2026-10-31T00:00:00Z"
-            ))
-            .bearer_auth("super-secret-admin")
-            .send()
-            .await?
-            .error_for_status()?
-            .json()
-            .await?;
-        assert_eq!(rows.len(), 1);
-        assert_eq!(rows[0].day, "2026-10-05");
-        assert_eq!(rows[0].request_count, 1);
-        // 800 uncached * $0.10 + 200 cached * $0.01 + 500 output * $0.50, per 1M.
-        assert!((rows[0].cost_usd - 0.000332).abs() < 1e-12);
-
-        let unauthorized = client
-            .post(format!("{base}/admin/v1/traces/import"))
-            .json(&body)
-            .send()
-            .await?;
-        assert_eq!(unauthorized.status(), StatusCode::UNAUTHORIZED);
         Ok(())
     }
 }

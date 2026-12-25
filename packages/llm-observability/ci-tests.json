@@ -4,7 +4,7 @@
   "steps": [
     {
       "runner": "vitest",
-      "args": ["src/llm-traces/index.test.ts", "test/unit"]
+      "args": ["test/unit"]
     }
   ]
 }

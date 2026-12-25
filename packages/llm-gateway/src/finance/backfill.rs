@@ -263,7 +263,7 @@ impl Finance {
              input_tokens, cached_input_tokens, cache_read_tokens, cache_write_tokens, \
              cache_write_5m_tokens, cache_write_1h_tokens, output_tokens, reasoning_tokens, \
              audio_input_tokens, cached_audio_input_tokens, audio_output_tokens, \
-             audio_duration_seconds, web_search_requests FROM spend_events WHERE ",
+             audio_duration_seconds, web_search_requests FROM counted_spend WHERE ",
             unpriced_sql!()
         ));
         if let Some(after) = after {
@@ -343,7 +343,7 @@ impl Finance {
                          $6::float8[]) \
                AS price (event_id, new_usd, new_basis, new_basis_model, new_gross_usd, \
                          new_discount_usd) \
-             WHERE id = event_id AND ",
+             WHERE id = event_id AND duplicate_of IS NULL AND ",
             unpriced_sql!(),
             " RETURNING id"
         ))

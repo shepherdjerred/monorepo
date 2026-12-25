@@ -564,89 +564,49 @@ Rolls `spend_events` up by UTC day, provider and billing mode over
 ]
 ```
 
-### `POST /admin/v1/traces/import`
+### `POST /admin/v1/finance/duplicates`
 
-Imports legacy client-side `llm-archive` index rows so the trace list and the
-daily rollup cover history from before the gateway. New `(trace_id, span_id)`
-identities receive a trace index row and a spend event dated at `capturedAtMs`.
-Re-running an import preserves existing identity pairs. At most 500 rows per
-request. Nothing is written unless every row is valid: a row that fails
-validation rejects the batch with `400` naming `rows[i]`, while malformed JSON
-or a missing or mistyped field is rejected by the JSON extractor (`400` or
-`422`) without a row index.
-
-Each row is an `ArchivedSpanIndexRow` from
-`@shepherdjerred/llm-observability/llm-traces` (what Temporal's
-`parseArchiveEnvelopeToIndexRow` produces) plus the object's `sha256`.
-Unlisted fields (`callSite`, `responseId`, `finishReason`, `hasToolIo`) are
-accepted and ignored.
-
-| Field                                    | Maps to                                                         |
-| ---------------------------------------- | --------------------------------------------------------------- |
-| `archiveBucket` (request level)          | `archive_bucket`                                                |
-| `s3Key`                                  | `archive_key` (relative key; no leading `/` or `..`)            |
-| `traceId`, `spanId`                      | `trace_id`, `span_id`                                           |
-| `capturedAtMs`                           | `started_at` and the spend event's `created_at`                 |
-| `service`                                | `caller`                                                        |
-| `provider`                               | `provider` (gateway provider names and aliases)                 |
-| `responseModel` ?? `requestModel`        | `model` (`unknown` when both are null)                          |
-| `inputTokens`, `outputTokens`            | token columns                                                   |
-| `cacheReadTokens`, `cacheCreationTokens` | spend usage: Anthropic cache reads; OpenAI/Gemini cached input  |
-| `bytesCompressed`, `bytesUncompressed`   | `compressed_bytes`, `uncompressed_bytes`                        |
-| `sha256`                                 | `sha256` of the gzipped object (64 hex chars, required)         |
-| `billingMode` (optional)                 | `billing_mode`; defaults to `api`                               |
-| `costUsd` (optional)                     | `cost_usd`; otherwise priced from the catalog at `capturedAtMs` |
-
-`host` is `unknown`, `status_code` is `200`, and parent span, session and
-subject are null: the legacy envelope does not record them.
+An importer that is gone now recorded some calls from before 23 December 2026 more
+than once: from the client's own trace, and again from the gateway or from a parent
+span. Such a turn names the turn that stays counted in `spend_events.duplicate_of`.
+Reports, budget totals and the price backfill read the view `counted_spend`, which
+leaves these turns out. Nothing else about them changes, so clearing the column
+restores every figure. A turn of a virtual key cannot be marked.
 
 ```json
 {
-  "archiveBucket": "llm-archive",
+  "action": "mark",
+  "dry_run": true,
   "rows": [
     {
-      "s3Key": "llm/temporal/openai/2026/12/01/0af7…319c-b7ad…3331.json.gz",
-      "traceId": "0af7651916cd43dd8448eb211c80319c",
-      "spanId": "b7ad6b7169203331",
-      "capturedAtMs": 1796126400000,
-      "service": "temporal",
-      "provider": "openai",
-      "requestModel": "gpt-6-luna",
-      "responseModel": "gpt-6-luna",
-      "inputTokens": 120000,
-      "outputTokens": 8000,
-      "cacheReadTokens": 40000,
-      "cacheCreationTokens": 0,
-      "bytesCompressed": 900,
-      "bytesUncompressed": 4000,
-      "sha256": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+      "id": "7b0c1f0e-0000-4000-8000-000000000001",
+      "duplicate_of": "7b0c1f0e-0000-4000-8000-000000000002",
+      "input_tokens": 1000,
+      "output_tokens": 50,
+      "cost_usd": 0.0021
     }
   ]
 }
 ```
 
-Response:
+- `action` is `mark` or `unmark`. `dry_run` is `true` unless set to `false`.
+- One request takes at most 500 rows. The response has `changed`, `unchanged`,
+  `changed_usd` and, for a dry run, `refused` with a reason per row.
+- A live request with a row that no longer fits the ledger changes nothing. That is a
+  turn with other tokens or cost than listed, another trace or provider than the turn to
+  keep, or a cost that the turn to keep does not have.
+- `packages/temporal/scripts/llm-ledger/mark-duplicate-spend.ts` sends a list from a
+  file in batches. The list describes real use, so never commit it.
 
-```json
-{
-  "received": 1,
-  "inserted_traces": 1,
-  "updated_traces": 0,
-  "inserted_spend_events": 1,
-  "unpriced_rows": 0
-}
-```
-
-`updated_traces` is the compatibility field for skipped identities. Import
-preserves both the existing trace and spend for an already indexed span.
-`unpriced_rows` counts rows without an available cost, including rows without
-enough usage to price. The numeric `cost_usd` field remains zero for those rows.
+Imported turns of AI SDK callers have no cached token counts. The client did not
+archive them, so those turns are priced as if nothing was cached. This cannot be
+repaired.
 
 ### Cost basis and spend coverage
 
 Trace records expose `cost_basis` when the gateway knows how it obtained the
 amount. `provider_reported` comes from the provider, `catalog` uses the rate
-catalog, and `recorded` preserves a cost supplied by a trace import.
+catalog, and `recorded` is a cost that an earlier import supplied.
 `api_equivalent` is a comparison at a published standard API rate, and
 `cost_basis_model` identifies the rate used. `unknown` means cost was
 unavailable. Spend events also use `not_applicable` when no cost was expected:
