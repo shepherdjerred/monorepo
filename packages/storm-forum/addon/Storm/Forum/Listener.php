@@ -13,7 +13,7 @@ final class Listener
     public static function publicPage(\XF\Pub\App $app, array &$params): void
     {
         ErrorBoundary::run(__METHOD__, static function () use ($app, &$params): void {
-            $theme = $app->registry()->get('stormForumSeason');
+            $theme = \Storm\Forum\Service\ThemeCatalog::season($app->registry()->get('stormForumSeason'));
             \Storm\Forum\Service\ThemeCatalog::theme($theme);
             $params['stormPublicTheme'] = $theme;
             $params['stormBrandRevision'] = \Storm\Forum\Service\ThemeCatalog::brandRevision();

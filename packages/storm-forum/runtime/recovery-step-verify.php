@@ -2,6 +2,9 @@
 
 // Fixed read-only completion checks for one explicitly acknowledged native step.
 // No migration, registry checkpoint, ownership marker or job is changed here.
+if (!class_exists(\Storm\Forum\Service\RequiredFile::class)) {
+    require_once __DIR__ . '/../addon/Storm/Forum/Service/RequiredFile.php';
+}
 function stormRecoveryRequire(bool $condition, string $message): void
 {
     if (!$condition) {
@@ -11,7 +14,7 @@ function stormRecoveryRequire(bool $condition, string $message): void
 
 function stormRecoveryRead(string $name): array
 {
-    return json_decode(file_get_contents('/opt/storm-forum/config/' . $name . '.json'), true, 512, JSON_THROW_ON_ERROR);
+    return \Storm\Forum\Service\RequiredFile::jsonArray('/opt/storm-forum/config/' . $name . '.json');
 }
 
 function stormRecoveryKey(array $record, ?int $id = null): string
@@ -46,7 +49,10 @@ function stormRecoveryInstallation($app): void
 
 function stormRecoveryAddons($app): void
 {
-    $expected = json_decode(file_get_contents('/opt/storm-forum/addon/Storm/Forum/addon.json'), true, 512, JSON_THROW_ON_ERROR);
+    $expected = \Storm\Forum\Service\RequiredFile::jsonArray('/opt/storm-forum/addon/Storm/Forum/addon.json');
+    if (!isset($expected['version_id'], $expected['version_string'])) {
+        throw new RuntimeException('Unexpected JSON in /opt/storm-forum/addon/Storm/Forum/addon.json: it needs version_id and version_string');
+    }
     $native = $app->db()->fetchRow("SELECT version_id, version_string, active, is_processing, last_pending_action FROM xf_addon WHERE addon_id = 'Storm/Forum'");
     $addon = $app->addOnManager()->getById('Storm/Forum');
     stormRecoveryRequire(
@@ -150,7 +156,7 @@ function stormRecoveryHistory($app, callable $read): void
         $entry = $users[stormRecoveryKey($identity)] ?? null;
         $native = $entry ? $app->em()->find('XF:User', $entry['userId']) : null;
         $expected = stormRecoveryHash(['identity' => $identity, 'avatarSha256' => $identity['avatar'] === null ? null
-            : hash_file('sha256', '/opt/storm-forum/assets/history/' . $identity['avatar'])]);
+            : \Storm\Forum\Service\RequiredFile::sha256('/opt/storm-forum/assets/history/' . $identity['avatar'])]);
         stormRecoveryRequire(
             $native && ($entry['metadataHash'] ?? null) === $expected
             && $entry['aliases'] === $identity['aliases'] && $entry['slugs'] === $identity['slugs']

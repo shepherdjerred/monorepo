@@ -2,6 +2,10 @@
 
 namespace Storm\Forum\Service;
 
+if (!class_exists(RequiredFile::class)) {
+    require_once __DIR__ . '/RequiredFile.php';
+}
+
 /** Public-only cache reader shared by the initial page and refresh endpoint. */
 final class MinecraftStatus
 {
@@ -32,17 +36,17 @@ final class MinecraftStatus
 
     private static function stateCombinations(): array
     {
-        $values = json_decode(file_get_contents('/opt/storm-forum/config/minecraft-status-states.json'), false, 512, JSON_THROW_ON_ERROR);
+        $values = RequiredFile::json('/opt/storm-forum/config/minecraft-status-states.json', true);
         if (!is_array($values) || !array_is_list($values) || !$values) {
-            throw new \RuntimeException('Invalid Minecraft state contract');
+            throw new \RuntimeException('Invalid Minecraft state contract in /opt/storm-forum/config/minecraft-status-states.json');
         }
         foreach ($values as $row) {
             if (!is_array($row) || !array_is_list($row) || count($row) !== 3) {
-                throw new \RuntimeException('Invalid Minecraft state combination');
+                throw new \RuntimeException('Invalid Minecraft state combination in /opt/storm-forum/config/minecraft-status-states.json');
             }
             foreach ($row as $state) {
                 if (!in_array($state, self::STATES, true)) {
-                    throw new \RuntimeException('Unknown Minecraft contract state');
+                    throw new \RuntimeException('Unknown Minecraft contract state in /opt/storm-forum/config/minecraft-status-states.json');
                 }
             }
         }
@@ -60,9 +64,9 @@ final class MinecraftStatus
         if (!is_file($path)) {
             return $result;
         }
-        $decoded = json_decode(file_get_contents($path), false, 512, JSON_THROW_ON_ERROR);
+        $decoded = RequiredFile::json($path, true);
         if (!$decoded instanceof \stdClass) {
-            throw new \RuntimeException('Invalid Minecraft status cache');
+            throw new \RuntimeException("Invalid Minecraft status cache: {$path}");
         }
         $data = get_object_vars($decoded);
         // Only the known count-only format is migrated, until the next refresh.

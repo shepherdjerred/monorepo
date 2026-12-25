@@ -18,7 +18,6 @@ use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\NullOutput;
 
 require __DIR__ . '/fixtures/missing-records-xf.php';
-require __DIR__ . '/fixtures/history-source.php';
 foreach (['Service/ErrorBoundary', 'Service/HistoryRecords', 'Service/ThemeCatalog', 'Service/UserMerge', 'Service/Configuration', 'Service/OwnedStyles', 'Pub/Controller/Theme', 'Cli/Command/History'] as $file) {
     require_once dirname(__DIR__) . "/addon/Storm/Forum/{$file}.php";
 }

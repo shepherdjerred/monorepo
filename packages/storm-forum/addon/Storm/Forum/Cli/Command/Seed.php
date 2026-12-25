@@ -2,8 +2,13 @@
 
 namespace Storm\Forum\Cli\Command;
 
+use Storm\Forum\Service\RequiredFile;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
+
+if (!class_exists(RequiredFile::class)) {
+    require_once dirname(__DIR__, 2) . '/Service/RequiredFile.php';
+}
 
 final class Seed extends \XF\Cli\Command\AbstractCommand
 {
@@ -22,7 +27,7 @@ final class Seed extends \XF\Cli\Command\AbstractCommand
         if (!$author) {
             throw new \RuntimeException('An editorial administrator is required');
         }
-        $seeds = json_decode(file_get_contents('/opt/storm-forum/config/seed-content.json'), true, 512, JSON_THROW_ON_ERROR);
+        $seeds = RequiredFile::jsonArray('/opt/storm-forum/config/seed-content.json');
         $published = $app->registry()->get('stormForumSeedThreads') ?: [];
         $retired = $app->registry()->get('stormForumRetiredSeeds') ?: [];
         \XF::asVisitor($author, function () use ($app, $seeds, $published, &$retired) {

@@ -3,9 +3,13 @@
 namespace Storm\Forum\Pub\Controller;
 
 use Storm\Forum\Service\ErrorBoundary;
+use Storm\Forum\Service\RequiredFile;
 
 if (!class_exists(ErrorBoundary::class)) {
     require_once dirname(__DIR__, 2) . '/Service/ErrorBoundary.php';
+}
+if (!class_exists(RequiredFile::class)) {
+    require_once dirname(__DIR__, 2) . '/Service/RequiredFile.php';
 }
 
 final class Theme extends \XF\Pub\Controller\AbstractController
@@ -40,9 +44,9 @@ final class Theme extends \XF\Pub\Controller\AbstractController
     {
         return ErrorBoundary::run(__METHOD__, function (): \XF\Mvc\Reply\View {
             $this->cors();
-            $theme = $this->app()->registry()->get('stormForumSeason');
+            $theme = \Storm\Forum\Service\ThemeCatalog::season($this->app()->registry()->get('stormForumSeason'));
             \Storm\Forum\Service\ThemeCatalog::theme($theme);
-            return $this->json(['themeId' => $theme, 'revision' => hash_file('sha256', '/opt/storm-theme/catalog.json')]);
+            return $this->json(['themeId' => $theme, 'revision' => RequiredFile::sha256('/opt/storm-theme/catalog.json')]);
         }, __FILE__, __LINE__);
     }
 
@@ -115,7 +119,7 @@ final class Theme extends \XF\Pub\Controller\AbstractController
             $card = \XF::asVisitor($guest, function () {
                 $surface = $this->filter('surface', 'str');
                 if ($surface === 'docs') {
-                    $pages = json_decode(file_get_contents('/opt/storm-theme/docs.json'), true, 512, JSON_THROW_ON_ERROR);
+                    $pages = RequiredFile::jsonArray('/opt/storm-theme/docs.json');
                     $path = $this->filter('path', 'str');
                     if (!isset($pages[$path])) {
                         return null;
@@ -149,7 +153,7 @@ final class Theme extends \XF\Pub\Controller\AbstractController
             }
             $theme = $this->filter('theme', 'str');
             if ($theme === '') {
-                $theme = $this->app()->registry()->get('stormForumSeason');
+                $theme = \Storm\Forum\Service\ThemeCatalog::season($this->app()->registry()->get('stormForumSeason'));
                 \Storm\Forum\Service\ThemeCatalog::theme($theme);
                 $params = $this->filter(['surface' => 'str','path' => 'str','thread' => 'uint','forum' => 'uint','v' => 'str']);
                 $params['theme'] = $theme;
@@ -168,10 +172,7 @@ final class Theme extends \XF\Pub\Controller\AbstractController
                 '/opt/storm-theme/assets/spawn.jpg'];
             $revision = '';
             foreach ($inputs as $input) {
-                if (!is_file($input)) {
-                    throw new \RuntimeException('Card input missing');
-                }
-                $revision .= hash_file('sha256', $input);
+                $revision .= RequiredFile::sha256($input);
             }
             $key = hash('sha256', json_encode($card, JSON_THROW_ON_ERROR) . $revision);
             $directory = '/var/lib/storm-forum/cards';
