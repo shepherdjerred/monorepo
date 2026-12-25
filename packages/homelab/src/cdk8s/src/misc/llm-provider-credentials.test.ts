@@ -95,17 +95,16 @@ describe("llmWorkloadKeyEnvVars", () => {
   });
 
   test("refuses a workload that llm-policy still blocks", () => {
-    for (const key of VIRTUAL_KEYS_DESIRED_STATE.keys) {
-      if (key.cutoverBlocker === undefined) continue;
-      const blocked = GATEWAY_WORKLOADS.filter(
-        (name) =>
-          name === key.name && !SINGLE_KEY.some((single) => single === name),
-      );
-      if (blocked.length === 0) continue;
-      expect(() => llmWorkloadKeyEnvVars(newChart(), blocked)).toThrow(
-        `${key.name} cannot move to its own key yet`,
-      );
-    }
+    const keys = VIRTUAL_KEYS_DESIRED_STATE.keys.map((key) =>
+      key.name === "temporal-agent-task"
+        ? { ...key, cutoverBlocker: "Its budget needs a decision" }
+        : key,
+    );
+    expect(() =>
+      llmWorkloadKeyEnvVars(newChart(), ["temporal-agent-task"], keys),
+    ).toThrow(
+      "temporal-agent-task cannot move to its own key yet: Its budget needs a decision",
+    );
   });
 
   test.each(SINGLE_KEY)(
@@ -147,6 +146,7 @@ test("the rendered manifests still read only the shared gateway key", async () =
     [
       "media-media-config/LLM_GATEWAY_API_KEY",
       "media-streambot-openai/LLM_GATEWAY_API_KEY",
+      "orange-secrets/LLM_GATEWAY_API_KEY",
       "scout-beta-scout-for-lol-1p/LLM_GATEWAY_API_KEY",
       "scout-prod-scout-for-lol-1p/LLM_GATEWAY_API_KEY",
       "storm-brain-secrets/LLM_GATEWAY_API_KEY",

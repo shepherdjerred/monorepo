@@ -118,6 +118,7 @@ const SINGLE_KEY_WORKLOADS = new Map<GatewayWorkload, string>([
 export function llmWorkloadKeyEnvVars(
   chart: Chart,
   workloads: readonly GatewayWorkload[],
+  declaredKeys: typeof VIRTUAL_KEYS_DESIRED_STATE.keys = VIRTUAL_KEYS_DESIRED_STATE.keys,
 ): Record<string, EnvValue> {
   if (workloads.length === 0) return {};
   const variables: Record<string, EnvValue> = {
@@ -134,9 +135,7 @@ export function llmWorkloadKeyEnvVars(
         `LLM workload ${workload} runs on ${singleKeyWorker}, which keeps a single key`,
       );
     }
-    const key = VIRTUAL_KEYS_DESIRED_STATE.keys.find(
-      (candidate) => candidate.name === workload,
-    );
+    const key = declaredKeys.find((candidate) => candidate.name === workload);
     if (key === undefined) {
       throw new Error(`LLM workload ${workload} is not declared in llm-policy`);
     }
