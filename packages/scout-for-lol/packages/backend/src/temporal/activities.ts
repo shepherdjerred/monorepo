@@ -266,7 +266,7 @@ function createLakeActivities(): ScoutTemporalActivityGroups["lake"] {
     probeQueue,
     runReportLakeJob: async (input) => {
       await heartbeatWhile({ kind: input.kind, phase: "running" }, async () => {
-        const { runReportLakeFold, runReportLakeRebuild } =
+        const { runReportLakeJob } =
           await import("#src/report-lake/compactor.ts");
         const options = {
           abortSignal: Context.current().cancellationSignal,
@@ -280,9 +280,7 @@ function createLakeActivities(): ScoutTemporalActivityGroups["lake"] {
             Context.current().heartbeat({ kind: input.kind, ...progress });
           },
         };
-        await (input.kind === "fold"
-          ? runReportLakeFold(options)
-          : runReportLakeRebuild(options));
+        await runReportLakeJob(input.kind, options);
       });
       Context.current().heartbeat({ kind: input.kind, phase: "complete" });
     },

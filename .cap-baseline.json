@@ -1936,7 +1936,7 @@
     "packages/scout-for-lol/packages/backend/src/report-lake/compactor.ts#<anonymous>": 265,
     "packages/scout-for-lol/packages/backend/src/report-lake/compactor.ts#<anonymous>~2": 240,
     "packages/scout-for-lol/packages/backend/src/report-lake/compactor.ts#runReportLakeFold": 269,
-    "packages/scout-for-lol/packages/backend/src/report-lake/rebuild-report-lake.ts#rebuildReportLake": 312,
+    "packages/scout-for-lol/packages/backend/src/report-lake/rebuild-report-lake.ts#rebuildReportLake": 278,
     "packages/scout-for-lol/packages/backend/src/scout-client/canonical/lcu-participant.ts#lcuParticipantFields": 330,
     "packages/scout-for-lol/packages/backend/src/temporal/activities.ts#createBackgroundActivities": 222,
     "packages/scout-for-lol/packages/data/scripts/pipeline/full-run.ts#main": 233,

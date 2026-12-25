@@ -12,7 +12,6 @@ import {
 } from "#src/report-lake/crawl/crawl-lake-schema.ts";
 import {
   crawlManifestIsCurrent,
-  emptyCrawlManifest,
   readCrawlManifest,
   writeCrawlManifest,
   type CrawlManifest,
@@ -25,7 +24,6 @@ import {
 import {
   CrawlParquetWriter,
   crawlDayDir,
-  sumCrawlRowCounts,
 } from "#src/report-lake/crawl/crawl-parquet-writer.ts";
 import type { ErasedPuuidHashes } from "#src/report-lake/crawl/crawl-rows.ts";
 import type {
@@ -321,94 +319,4 @@ export async function applyCrawlRetention(input: {
   input.manifest.days = withoutDays(input.manifest.days, expired);
   for (const day of expired) dropped.add(day);
   return [...dropped].toSorted();
-}
-
-export type CrawlMaintenanceSummary = CrawlSegmentTally & {
-  carried: boolean;
-  rebuiltDays: string[];
-  compactedDays: string[];
-  partialDays: string[];
-  expiredDays: string[];
-};
-
-/**
- * The nightly rebuild's crawl step, run inside its new build:
- *
- * 1. hardlink the previous build's crawl tables when their crawl schema is
- *    current (otherwise start empty and re-derive every retained day);
- * 2. re-derive any retained day whose ledger lacks a committed segment — an
- *    inbox write that never landed, or a crawl schema change;
- * 3. drop days past retention;
- * 4. compact every completed day still in fold fragments, and derive the
- *    daily meta partials of every completed day that lacks current ones.
- */
-export async function maintainCrawlTables(input: {
-  previousDir: string | undefined;
-  buildDir: string;
-  buildId: string;
-  source: CrawlSegmentSource;
-  erased: ErasedPuuidHashes;
-  now: Date;
-  abortSignal?: AbortSignal | undefined;
-}): Promise<CrawlMaintenanceSummary> {
-  const carried = await carryCrawlTables(input.previousDir, input.buildDir);
-  const manifest = carried ?? emptyCrawlManifest();
-  const summary: CrawlMaintenanceSummary = {
-    ...emptyCrawlSegmentTally(),
-    carried: carried !== undefined,
-    rebuiltDays: [],
-    compactedDays: [],
-    partialDays: [],
-    expiredDays: [],
-  };
-
-  const committed = Map.groupBy(
-    await input.source.segmentsSince(crawlRetentionCutoffDay(input.now)),
-    (segment) => segment.dt,
-  );
-  for (const [day, segments] of committed) {
-    const ledger = new Set(manifest.days[day]);
-    if (segments.every((segment) => ledger.has(segment.sha256))) continue;
-    const tally = await rebuildCrawlDay({
-      buildDir: input.buildDir,
-      buildId: input.buildId,
-      day,
-      manifest,
-      segments,
-      source: input.source,
-      erased: input.erased,
-      abortSignal: input.abortSignal,
-    });
-    summary.rebuiltDays.push(day);
-    summary.segments += tally.segments;
-    summary.erasedMatches += tally.erasedMatches;
-    summary.invalidMatches += tally.invalidMatches;
-    summary.rows = sumCrawlRowCounts(summary.rows, tally.rows);
-  }
-
-  summary.expiredDays = await applyCrawlRetention({
-    buildDir: input.buildDir,
-    manifest,
-    now: input.now,
-  });
-
-  const today = input.now.toISOString().slice(0, 10);
-  for (const day of Object.keys(manifest.days).toSorted()) {
-    if (day >= today) continue;
-    const compaction = await compactCrawlDay({
-      buildDir: input.buildDir,
-      buildId: input.buildId,
-      day,
-      erased: input.erased,
-      abortSignal: input.abortSignal,
-    });
-    if (compaction.compacted) summary.compactedDays.push(day);
-    if (compaction.partialsWritten) summary.partialDays.push(day);
-    summary.erasedMatches += compaction.erasedMatches;
-  }
-
-  if (carried !== undefined || Object.keys(manifest.days).length > 0) {
-    await writeCrawlManifest(input.buildDir, manifest);
-  }
-  return summary;
 }

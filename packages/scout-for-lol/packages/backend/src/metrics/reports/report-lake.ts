@@ -45,3 +45,15 @@ export const reportLakeLastPublishTimestamp = new Gauge({
   labelNames: ["tier"] as const,
   registers: [registry],
 });
+
+/**
+ * Retained crawl days by whether the published build holds every committed
+ * segment of the day, set by each rebuild and catch-up pass. A labelled gauge
+ * has no series until then, so a restart never reports a false zero.
+ */
+export const reportLakeCrawlDays = new Gauge({
+  name: "report_lake_crawl_days",
+  help: "Retained participant-crawl days in the published lake build after the last rebuild, by status (complete/missing).",
+  labelNames: ["status"] as const,
+  registers: [registry],
+});

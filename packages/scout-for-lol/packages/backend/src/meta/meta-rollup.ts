@@ -2,12 +2,14 @@ import { mkdir, readdir, rename, rm } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 import { assembleMetaServing } from "#src/meta/meta-assemble.ts";
+import { linkTreeContents } from "#src/report-lake/link-tree.ts";
 import {
   championFilePath,
   DEFAULT_META_THRESHOLDS,
   matchupFilePath,
   META_BRACKET_TIERS,
   META_SERVING_DIR,
+  MetaManifestSchema,
   type MetaThresholds,
 } from "@scout-for-lol/data/meta/meta-serving.ts";
 import {
@@ -212,4 +214,53 @@ export async function rollUpMeta(input: {
       0,
     ),
   };
+}
+
+/**
+ * The serving manifest of a published build, or undefined when it has none
+ * this checkout can serve (another serving version is not worth keeping).
+ */
+async function readServingManifest(buildDir: string) {
+  const file = Bun.file(path.join(buildDir, META_SERVING_DIR, "manifest.json"));
+  if (!(await file.exists())) return;
+  const raw: unknown = await file.json();
+  const parsed = MetaManifestSchema.safeParse(raw);
+  return parsed.success ? parsed.data : undefined;
+}
+
+/**
+ * The roll-up for a build that may still lack crawl days.
+ *
+ * While days are pending, serving files the published build summed over more
+ * days stay in place, so champion pages never lose days to a catch-up. They
+ * are not kept past an erasure (`erasedSince`): a count must not outlive the
+ * match it came from. A complete build always rolls up.
+ */
+export async function rollUpOrKeepMeta(input: {
+  previousDir: string | undefined;
+  buildDir: string;
+  buildId: string;
+  now: Date;
+  pendingDays: readonly string[];
+  erasedSince: (generatedAt: Date) => Promise<boolean>;
+  abortSignal?: AbortSignal | undefined;
+}): Promise<{ kept: boolean; summary: MetaRollupSummary | undefined }> {
+  if (input.pendingDays.length > 0 && input.previousDir !== undefined) {
+    const previous = await readServingManifest(input.previousDir);
+    const { days } = await currentPartialFiles(input.buildDir);
+    if (
+      previous !== undefined &&
+      previous.source.days > days.length &&
+      !(await input.erasedSince(new Date(previous.generatedAt)))
+    ) {
+      const servingDir = path.join(input.buildDir, META_SERVING_DIR);
+      await rm(path.dirname(servingDir), { recursive: true, force: true });
+      await linkTreeContents(
+        path.join(input.previousDir, META_SERVING_DIR),
+        servingDir,
+      );
+      return { kept: true, summary: undefined };
+    }
+  }
+  return { kept: false, summary: await rollUpMeta(input) };
 }

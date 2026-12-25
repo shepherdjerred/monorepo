@@ -470,6 +470,27 @@ dominated by fetching each raw JSON object from S3 (16 concurrent GETs —
 minutes at current scale), and a slow rebuild is invisible to readers because
 queries keep serving the previous build until the pointer swap below.
 
+### Why a full rebuild publishes before it is complete
+
+A nightly rebuild carries the participant crawl's days over from the previous
+build. A rebuild of an empty lake, or one after a crawl schema change, has to
+read up to 42 days of crawl segments again, which takes longer than everything
+else together. If one deadline covered all of it, a slow or interrupted run
+would lose every finished day and start over.
+
+So a rebuild spends a short budget on missing crawl days, newest first, and
+publishes what it has. The same job then adds the remaining days in passes and
+publishes after each one
+([report-lake/crawl](https://github.com/shepherdjerred/monorepo/tree/main/packages/scout-for-lol/packages/backend/src/report-lake/crawl)).
+Each build already records which segments it holds, so publishing is also how
+progress is saved: an interrupted job, or one that runs out of time, continues
+from the last published build at the next rebuild. Champion pages keep the
+previous build's figures until every day is back, because figures over fewer
+days would look like a real change.
+
+The price is that no fold runs until the job ends, because the lake has one
+writer. New matches wait in object storage and are folded afterwards.
+
 A committed generation with an invalid relation is skipped as a whole and left
 for rebuild. Legacy flat files are still validated individually. Skips count in
 `report_lake_compaction_skipped_total`

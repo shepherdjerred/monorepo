@@ -57,3 +57,19 @@ export async function loadErasedPuuidHashes(
   });
   return new Set(rows.map((row) => row.puuidHash));
 }
+
+/**
+ * Whether an erasure is unfinished, or finished after `generatedAt`: figures
+ * summed at that time may then still count an erased player's matches.
+ */
+export async function crawlErasedSince(
+  prisma: ExtendedPrismaClient,
+  generatedAt: Date,
+): Promise<boolean> {
+  const count = await prisma.erasedPuuid.count({
+    where: {
+      OR: [{ lakeErasedAt: null }, { lakeErasedAt: { gt: generatedAt } }],
+    },
+  });
+  return count > 0;
+}
