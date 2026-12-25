@@ -31,16 +31,17 @@ export async function acquisitionInvocation(
     select: { id: true },
   });
   const context = { ...initial, plexBindingExecution: () => execution };
-  if (episode === null) return context;
-  const access = await initial.plexAccess("show");
+  const access = episode === null ? null : await initial.plexAccess("show");
   execution.signal.throwIfAborted();
-  await refreshPersonalTvAccess(context, {
+  // Nobody need be using Media when a release turns up, so ask Plex again here.
+  await refreshPersonalAccess(context, {
     target,
     mediaIds,
     attempt,
     execution,
   });
   execution.signal.throwIfAborted();
+  if (access === null) return context;
   return {
     ...context,
     libraryManagement: {
@@ -49,7 +50,7 @@ export async function acquisitionInvocation(
   };
 }
 
-async function refreshPersonalTvAccess(
+async function refreshPersonalAccess(
   context: MediaAutomationContext,
   input: {
     target: { mediaId: string } | { attemptId: string };
