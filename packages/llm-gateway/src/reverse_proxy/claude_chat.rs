@@ -8,17 +8,18 @@ use axum::body::{Body, Bytes};
 use axum::http::StatusCode;
 use chrono::Utc;
 use futures_util::{Stream, StreamExt, TryStreamExt};
-use response::{MAX_RESPONSE_BYTES, translate_error, translate_response};
-use serde_json::Value;
+use response::{translate_error, translate_response};
 use std::io;
 use stream::ChunkTranslator;
 
+mod answer_memory;
 mod fields;
 mod messages;
 mod request;
 mod response;
 mod stream;
 
+pub(super) use answer_memory::AnswerMemory;
 pub(super) use request::{ClaudeRequest, translate_request};
 
 /// Later versions refuse `temperature` and `top_p` on every model, including those that take them.
@@ -36,6 +37,7 @@ pub(super) async fn translate_body<S>(
     status: StatusCode,
     content_type: Option<&str>,
     answer: S,
+    memory: &AnswerMemory,
 ) -> Result<TranslatedBody, GatewayError>
 where
     S: Stream<Item = io::Result<Bytes>> + Send + 'static,
@@ -58,17 +60,16 @@ where
             body: Body::from_stream(chunks.boxed()),
         });
     }
-    let bytes = axum::body::to_bytes(Body::from_stream(answer), MAX_RESPONSE_BYTES)
-        .await
-        .map_err(|err| GatewayError::Upstream(format!("read Claude's response: {err}")))?;
-    let translated: Value = if status.is_success() {
-        translate_response(&bytes, created)?
-    } else {
-        translate_error(&bytes, status.as_u16())
+    let translate = |answer| {
+        if status.is_success() {
+            translate_response(answer, created)
+        } else {
+            Ok(translate_error(&answer, status.as_u16()))
+        }
     };
     Ok(TranslatedBody {
         content_type: "application/json",
-        body: Body::from(translated.to_string()),
+        body: memory.translate(answer, translate).await?,
     })
 }
 

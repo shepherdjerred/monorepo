@@ -13,6 +13,7 @@ use crate::types::routing::{FallbackAttempt, FallbackOutcome, FallbackReason};
 use crate::types::{GatewayError, Provider, RouteTarget, VirtualKeyRecord};
 use axum::http::header::ACCEPT_ENCODING;
 use axum::http::{HeaderMap, HeaderName, HeaderValue};
+use serde_json::Value;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 /// One client request, ready to be sent to any provider that can serve it.
@@ -118,7 +119,8 @@ impl Dispatch<'_> {
     ) -> Result<Served, GatewayError> {
         let model = decision.model.as_deref();
         let renamed = model.filter(|_| decision.alias_applied.is_some());
-        let primary = match self.prepare(decision.provider, renamed, inbound) {
+        let is_only = decision.fallbacks.is_empty();
+        let primary = match self.prepare(decision.provider, renamed, is_only, inbound) {
             Ok(primary) => primary,
             Err(Unprepared::Failed(error)) => return Err(error),
             Err(Unprepared::Untranslatable(error)) => {
@@ -220,7 +222,7 @@ impl Dispatch<'_> {
         if provider != decision.provider && inbound.uses_stored_state() {
             return FallbackResult::Skipped(FallbackOutcome::Unsupported);
         }
-        let Ok(prepared) = self.prepare(provider, Some(&target.model), inbound) else {
+        let Ok(prepared) = self.prepare(provider, Some(&target.model), false, inbound) else {
             return FallbackResult::Skipped(FallbackOutcome::Unsupported);
         };
         let soft_limits = match self.state.policy.evaluate_fallback(self.key, target).await {
@@ -273,11 +275,14 @@ impl Dispatch<'_> {
         }))
     }
 
+    /// Without fallbacks nobody else needs the request as it was written, so a translated one
+    /// takes its place instead of being held beside it.
     fn prepare(
         &self,
         provider: Provider,
         model: Option<&str>,
-        inbound: &InboundBody,
+        is_only: bool,
+        inbound: &mut InboundBody,
     ) -> Result<Prepared, Unprepared> {
         let path = upstream_path(self.route, self.rest, provider, model)?;
         let credential = resolve_upstream_key(&self.state.config, provider)?;
@@ -290,8 +295,17 @@ impl Dispatch<'_> {
                 HeaderName::from_static("anthropic-version"),
                 HeaderValue::from_static(ANTHROPIC_VERSION),
             );
-            let body = inbound.json().cloned().unwrap_or_default();
-            Some(translate_request(body, model).map_err(Unprepared::Untranslatable)?)
+            let body = if is_only {
+                inbound.replace_json(Value::Null)
+            } else {
+                inbound.json().cloned()
+            };
+            let mut request = translate_request(body.unwrap_or_default(), model)
+                .map_err(Unprepared::Untranslatable)?;
+            if is_only {
+                inbound.replace_json(std::mem::take(&mut request.body));
+            }
+            Some(request)
         } else {
             None
         };
@@ -317,7 +331,8 @@ impl Dispatch<'_> {
                 "the caller left before a provider was asked".to_owned(),
             ));
         }
-        if let Some(model) = renamed {
+        // A translated request names its model already.
+        if let Some(model) = renamed.filter(|_| to.translated.is_none()) {
             inbound.rename_model(model);
         }
         let watch = model.map(|model| {
@@ -328,7 +343,13 @@ impl Dispatch<'_> {
         });
         let body = to.translated.as_ref().map_or_else(
             || inbound.bytes(),
-            |request| request.body.to_string().into(),
+            |request| {
+                let own = Some(&request.body).filter(|body| !body.is_null());
+                own.or(inbound.json())
+                    .map(Value::to_string)
+                    .unwrap_or_default()
+                    .into()
+            },
         );
         *self.asked() = Some(Asked {
             provider: to.provider,

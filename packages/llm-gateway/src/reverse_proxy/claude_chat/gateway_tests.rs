@@ -8,7 +8,7 @@ use crate::types::{CostBasis, Provider};
 use axum::Router;
 use axum::http::HeaderMap;
 use axum::routing::post;
-use serde_json::json;
+use serde_json::{Value, json};
 use std::sync::{Arc, Mutex};
 
 type Seen = Arc<Mutex<Vec<(HeaderMap, Value)>>>;
@@ -56,6 +56,11 @@ fn claude() -> (Router, Seen) {
             }
             if body["metadata"]["user_id"] == "unreadable, no usage" {
                 return (200, "application/json", json!({"content": "?"}).to_string());
+            }
+            if body["metadata"]["user_id"] == "too long" {
+                let answer = json!({"content": [{"type": "text", "text": "x".repeat(5 << 20)}],
+                    "usage": {"input_tokens": 1000, "output_tokens": 50}});
+                return (200, "application/json", answer.to_string());
             }
             if body["stream"] == true {
                 return (200, "text/event-stream", EVENTS.to_owned());
@@ -315,6 +320,29 @@ async fn a_request_claude_cannot_take_goes_to_its_fallbacks() -> TestResult {
     let (status, stand_in, _) = ask_fast(&gw, CHAT, &json!({})).await?;
     assert_eq!((status, stand_in), (200, None));
     assert_eq!(seen.lock().map_err(|_| "poisoned")?.len(), 1);
+    Ok(())
+}
+
+#[tokio::test]
+async fn an_answer_that_is_too_long_is_charged_and_not_asked_for_again() -> TestResult {
+    let (gw, seen) = claude_then_groq(Gateway::start).await?;
+    let mut request = hello(&json!({"user": "too long"}));
+    request["model"] = json!("fast");
+    let resp = gw
+        .post(CHAT, "application/json", request.to_string().into())
+        .await?;
+    assert_eq!(resp.status(), StatusCode::BAD_GATEWAY);
+    assert_eq!(resp.headers()["x-should-retry"], "false");
+    assert!(resp.text().await?.contains("too long to translate"));
+    assert_eq!(seen.lock().map_err(|_| "poisoned")?.len(), 1);
+    assert!(gw.fallback_attempts().await.is_empty());
+
+    let spend = gw.spend().await?;
+    assert_eq!(spend.status_code, 502);
+    let usage = &spend.usage;
+    assert_eq!((usage.input_tokens, usage.output_tokens), (1000, 50));
+    assert!(spend.cost_usd > 0.0);
+    assert_eq!(gw.spend_event_count().await, 1);
     Ok(())
 }
 
