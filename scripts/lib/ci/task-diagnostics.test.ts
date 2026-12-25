@@ -381,7 +381,7 @@ test("a failed timing collection is omitted and never changes the result", async
 });
 
 test.each([0, 42])(
-  "publication failure preserves nonzero task exit %i",
+  "publication failure is reported and keeps task exit %i",
   async (exitCode) => {
     const root = await repository();
     const error = vi.spyOn(console, "error").mockImplementation(vi.fn());
@@ -395,7 +395,10 @@ test.each([0, 42])(
         root,
         upload,
       ),
-    ).toBe(exitCode || 1);
+    ).toBe(exitCode);
+    expect(error.mock.calls.flat()).toContain(
+      "CI_DIAGNOSTICS_FAILED stage=publish error=Error",
+    );
     expect(JSON.stringify(error.mock.calls)).not.toContain("sentinel");
   },
 );
@@ -442,7 +445,10 @@ test("invalid input hashes fail collection explicitly instead of publishing part
   );
   const upload = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
   const error = vi.spyOn(console, "error").mockImplementation(vi.fn());
-  expect(await retainDiagnostics(identity, new Set(), root, upload)).toBe(1);
+  expect(await retainDiagnostics(identity, new Set(), root, upload)).toBe(0);
+  expect(error.mock.calls.flat()).toContainEqual(
+    expect.stringMatching(/^CI_DIAGNOSTICS_FAILED stage=collect error=\w+$/u),
+  );
   expect(upload).toHaveBeenCalledWith({
     ...identity,
     collectionFailed: true,
@@ -519,7 +525,7 @@ test.each<{
   },
   {
     mode: ["--retain", '{"pipeline":"sentinel-secret"}', "[]"],
-    message: "CI task diagnostic process failed",
+    message: "CI_DIAGNOSTICS_FAILED stage=bootstrap error=ZodError",
   },
 ])(
   "reports safe wrapper errors and hides rejected values: $mode.0 $message",
@@ -536,6 +542,24 @@ test.each<{
   },
 );
 
+test.each([
+  { script: "process.exit(0)", expected: 0 },
+  { script: 'process.kill(process.pid, "SIGKILL")', expected: 137 },
+])(
+  "a wrapper whose diagnostics cannot start exits $expected like its command",
+  async ({ script, expected }) => {
+    // The fixture has no installed dependencies, so retention cannot load zod.
+    const root = await repository();
+    const { stderr, exit } = await runWrapper(
+      root,
+      await wrapperFixture(root),
+      [process.execPath, "-e", script],
+    );
+    expect(stderr).toContain("CI_DIAGNOSTICS_FAILED stage=bootstrap error=");
+    expect(exit).toBe(expected);
+  },
+);
+
 test("wrapper forwards command output and preserves its exit without upload credentials", async () => {
   const root = await repository();
   const { stdout, stderr, exit } = await runWrapper(
@@ -544,7 +568,7 @@ test("wrapper forwards command output and preserves its exit without upload cred
     [process.execPath, "-e", "console.log('child-output'); process.exit(42)"],
   );
   expect(stdout).toContain("child-output");
-  expect(stderr).toContain("diagnostic publication failed");
+  expect(stderr).toContain("CI_DIAGNOSTICS_FAILED stage=publish error=");
   expect(exit).toBe(42);
 });
 

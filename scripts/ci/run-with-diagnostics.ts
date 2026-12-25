@@ -59,6 +59,28 @@ export async function prepareDiagnostics(
   }
 }
 
+type DiagnosticsStage = "collect" | "publish" | "bootstrap";
+
+/**
+ * Lost diagnostics never change the step result, so this line is how they show.
+ * Only the error name: messages can echo rejected environment values.
+ */
+function reportFailure(stage: DiagnosticsStage, name: string): void {
+  console.error(`CI_DIAGNOSTICS_FAILED stage=${stage} error=${name}`);
+}
+
+function errorName(error: unknown): string {
+  return error instanceof Error ? error.name : "unknown";
+}
+
+/** Benchmark runs exist to collect resource data, so losing it fails them. */
+function stepExitCode(
+  exitCode: number,
+  resources: Identity["benchmarkResources"],
+): number {
+  return exitCode === 0 && resources?.collectionFailed === true ? 1 : exitCode;
+}
+
 async function publish(report: TaskDiagnostics): Promise<void> {
   const { writeJsonHandoff } = await import("../lib/ci/ci-handoff.ts");
   const signal = AbortSignal.timeout(60_000);
@@ -166,11 +188,8 @@ export async function retainDiagnostics(
     const { collectTaskDiagnostics } =
       await import("../lib/ci/task-diagnostics.ts");
     report = await collectTaskDiagnostics(identity, before, root);
-  } catch {
-    // Do not include parser errors: they can echo rejected environment values.
-    console.error(
-      "CI task diagnostic collection failed; retaining failure metadata only",
-    );
+  } catch (error) {
+    reportFailure("collect", errorName(error));
     report = { ...identity, collectionFailed: true, turbo: [] };
   }
   const [testTimings, sccache] = await Promise.all([
@@ -185,17 +204,10 @@ export async function retainDiagnostics(
     console.log(
       `CI task diagnostics: ci-handoff/${identity.pipeline}/diagnostics-${identity.workflow}.json`,
     );
-  } catch {
-    console.error(
-      "CI task diagnostic publication failed; task exit status preserved",
-    );
-    return identity.exitCode === 0 ? 1 : identity.exitCode;
+  } catch (error) {
+    reportFailure("publish", errorName(error));
   }
-  return identity.exitCode === 0 &&
-    (report.collectionFailed ||
-      report.benchmarkResources?.collectionFailed === true)
-    ? 1
-    : identity.exitCode;
+  return stepExitCode(identity.exitCode, report.benchmarkResources);
 }
 
 /** Bound the fresh-process transfer without writing either measured filesystem. */
@@ -254,10 +266,9 @@ async function retainFromArgs(args: string[]): Promise<number> {
       new Set(previous),
       root,
     );
-  } catch {
-    // Bootstrap or schema errors may include rejected values. Keep them out
-    // of CI logs, just like collection and upload errors above.
-    console.error("CI task diagnostic process failed");
+  } catch (error) {
+    // The parent ignores this status and keeps the command's own.
+    reportFailure("bootstrap", errorName(error));
     return 1;
   }
 }
@@ -362,13 +373,15 @@ async function main(args: string[]): Promise<number> {
         windowsHide: true,
       },
     );
-    const diagnosticExit = await child.exited;
-    return exitCode === 0 ? diagnosticExit : exitCode;
-  } catch {
-    console.error("CI diagnostic process failed; task exit status preserved");
-    return commandExitCode === undefined || commandExitCode === 0
-      ? 1
-      : commandExitCode;
+    await child.exited;
+    // A killed process cannot report its own failure.
+    if (child.signalCode !== null)
+      reportFailure("bootstrap", String(child.signalCode));
+    return stepExitCode(exitCode, benchmarkResources);
+  } catch (error) {
+    reportFailure("bootstrap", errorName(error));
+    // Without a command status there is nothing to preserve.
+    return commandExitCode ?? 1;
   } finally {
     process.removeListener("SIGINT", interrupt);
     process.removeListener("SIGTERM", terminate);
