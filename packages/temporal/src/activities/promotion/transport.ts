@@ -1,3 +1,5 @@
+import { z } from "zod/v4";
+import type { PromotionBrowserConnection } from "./access/browser-connection.ts";
 import type { PromotionLogins } from "./logins.ts";
 import { BUILTBYBIT_TARGET_ID } from "@shepherdjerred/ops-model/promotion/bump-receipt-evidence.ts";
 import type {
@@ -39,6 +41,14 @@ export function promotionRequiredEnv(name: string): string {
   return value;
 }
 
+/** The browser service and the token scoped to promotion's own profiles. */
+export function promotionBrowserConnection(): PromotionBrowserConnection {
+  return {
+    baseUrl: z.url().parse(promotionRequiredEnv("BROWSER_INTERNAL_URL")),
+    token: promotionRequiredEnv("BROWSER_TOKEN_TEMPORAL"),
+  };
+}
+
 export function promotionTransport(input: {
   target: PromotionTarget;
   state: PromotionState;
@@ -74,44 +84,39 @@ export function promotionTransport(input: {
       ));
   const browser =
     input.target.discord === undefined
-      ? new PromotionBrowser(
-          input.target,
-          promotionRequiredEnv("PINCHTAB_BASE_URL"),
-          promotionRequiredEnv("PINCHTAB_TOKEN"),
-          {
-            signal: input.signal,
-            ...(input.target.account === "reddit"
-              ? {
-                  beforeRedditNavigation: async () => {
-                    assertRedditPromotionAccountAvailable(
-                      await readRedditPromotionAccount(input.store),
-                    );
-                    await input.beforeRedditNavigation?.();
+      ? new PromotionBrowser(input.target, promotionBrowserConnection(), {
+          signal: input.signal,
+          ...(input.target.account === "reddit"
+            ? {
+                beforeRedditNavigation: async () => {
+                  assertRedditPromotionAccountAvailable(
+                    await readRedditPromotionAccount(input.store),
+                  );
+                  await input.beforeRedditNavigation?.();
+                },
+                redditAccount: {
+                  failure: async (
+                    failure: Parameters<typeof recordRedditAccountFailure>[1],
+                  ) => {
+                    await recordRedditAccountFailure(input.store, {
+                      ...failure,
+                      detail: {
+                        ...failure.detail,
+                        source: failure.detail?.source ?? input.target.id,
+                        occurrenceId: input.occurrenceId,
+                      },
+                    });
                   },
-                  redditAccount: {
-                    failure: async (
-                      failure: Parameters<typeof recordRedditAccountFailure>[1],
-                    ) => {
-                      await recordRedditAccountFailure(input.store, {
-                        ...failure,
-                        detail: {
-                          ...failure.detail,
-                          source: failure.detail?.source ?? input.target.id,
-                          occurrenceId: input.occurrenceId,
-                        },
-                      });
-                    },
-                    success: async () => {
-                      await recordRedditAccountSuccess(input.store);
-                    },
+                  success: async () => {
+                    await recordRedditAccountSuccess(input.store);
                   },
-                }
-              : {}),
-            ...(input.browserProfile === undefined
-              ? {}
-              : { profile: input.browserProfile }),
-          },
-        )
+                },
+              }
+            : {}),
+          ...(input.browserProfile === undefined
+            ? {}
+            : { profile: input.browserProfile }),
+        })
       : undefined;
   let discordTransport: PromotionDiscordPreview | undefined;
   let expectedReceipt: PromotionTaskResult["receipt"] = null;
@@ -141,8 +146,7 @@ export function promotionTransport(input: {
         return capturePublicRedditReceipt({
           target: input.target,
           url: page.url,
-          baseUrl: promotionRequiredEnv("PINCHTAB_BASE_URL"),
-          token: promotionRequiredEnv("PINCHTAB_TOKEN"),
+          ...promotionBrowserConnection(),
           signal: input.signal,
           saveEvidence: save,
           expectedQuote: expectedReceipt.quote,
@@ -159,8 +163,7 @@ export function promotionTransport(input: {
           );
         const publicBrowser = new PromotionBrowser(
           input.target,
-          promotionRequiredEnv("PINCHTAB_BASE_URL"),
-          promotionRequiredEnv("PINCHTAB_TOKEN"),
+          promotionBrowserConnection(),
           { signal: input.signal, temporaryProfile: true },
         );
         try {

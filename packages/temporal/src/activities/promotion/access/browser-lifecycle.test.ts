@@ -1,139 +1,281 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { PromotionBrowser } from "#activities/promotion/browser.ts";
 import { promotionTarget } from "#activities/promotion/manifest.ts";
+import { RedditBrowserReadError } from "#activities/promotion/reddit-discovery/browser-reader.ts";
+import type { PromotionBrowserOptions } from "./browser-profile.ts";
+import {
+  browserSessionFixtureRoute,
+  fixtureActionResult,
+  fixtureConnection,
+  fixtureScan,
+} from "./browser-test-support.ts";
 
-it("retains the owned tab for inspection and cleanup after navigation fails", async () => {
-  const target = promotionTarget("pmc");
-  const calls: string[] = [];
-  let closed = false;
+type Route = (path: string, body: unknown) => Response | undefined;
+
+/** A browser on a fake service; `route` answers before the ordinary routes. */
+async function withBrowser(
+  options: {
+    targetId?: string;
+    route?: Route;
+    browser?: Partial<PromotionBrowserOptions>;
+  },
+  check: (fixture: {
+    browser: PromotionBrowser;
+    url: string;
+    calls: { path: string; body: unknown }[];
+  }) => Promise<void>,
+) {
+  const target = promotionTarget(options.targetId ?? "pmc");
+  const calls: { path: string; body: unknown }[] = [];
   const server = Bun.serve({
     hostname: "127.0.0.1",
     port: 0,
     fetch: async (request) => {
       const path = new URL(request.url).pathname;
-      calls.push(path);
-      if (path === "/profiles")
-        return Response.json([{ name: "storm-promotion-pmc" }]);
-      if (path === "/instances")
-        return Response.json([
-          { id: "owned", profileName: "storm-promotion-pmc", mode: "headless" },
-        ]);
-      if (path === "/instances/owned/tabs")
-        return Response.json([
-          { id: "other" },
-          ...(closed ? [] : [{ id: "page" }]),
-        ]);
-      if (path.endsWith("/tabs/open")) {
-        expect(await request.json()).toEqual({ url: target.url });
-        return Response.json({ tabId: "page" });
-      }
-      if (path === "/tabs/page/navigate")
-        return new Response("Navigation timed out", { status: 504 });
-      if (path === "/tabs/page/evaluate")
-        return Response.json({ result: target.url });
-      if (path === "/tabs/page/snapshot")
+      const body: unknown =
+        request.method === "POST" ? await request.json() : null;
+      calls.push({ path, body });
+      const handled =
+        options.route?.(path, body) ?? browserSessionFixtureRoute(path, target);
+      if (handled !== undefined) return handled;
+      if (path.endsWith("/evaluate"))
         return Response.json({
-          idpiNotice: "UNTRUSTED",
-          untrustedContent: true,
-          nodes: [{ ref: "e1", role: "heading", name: "Just a moment..." }],
+          result:
+            JSON.stringify(body) === '{"expression":"location.href"}'
+              ? target.url
+              : [],
         });
-      if (path === "/tabs/page/close") {
-        closed = true;
-        return Response.json({ success: true });
-      }
-      return new Response("Unexpected route", { status: 500 });
+      if (path.endsWith("/navigate")) return Response.json({ id: "page" });
+      return path.endsWith("/close")
+        ? Response.json({ closed: true, kept: false })
+        : new Response("Unexpected route", { status: 500 });
     },
   });
   try {
-    const browser = new PromotionBrowser(target, server.url.origin, "fixture", {
-      signal: new AbortController().signal,
+    await check({
+      browser: new PromotionBrowser(target, fixtureConnection(server), {
+        signal: new AbortController().signal,
+        ...options.browser,
+      }),
+      url: target.url,
+      calls,
     });
-    await browser.open(target.url);
-    await expect(browser.open(target.url)).rejects.toThrow(
-      "Navigation timed out",
-    );
-    const page = await browser.snapshot();
-    expect(page.text).toContain("Just a moment...");
-    await browser.close();
-    expect(closed).toBe(true);
-    expect(calls.some((path) => path.includes("/tabs/other/"))).toBe(false);
   } finally {
     await server.stop(true);
   }
+}
+
+it("retains the owned tab for inspection and cleanup after navigation fails", async () => {
+  await withBrowser(
+    {
+      route: (path) => {
+        if (path === "/v1/tabs/page/navigate")
+          return new Response("Navigation timed out", { status: 504 });
+        return path === "/v1/tabs/page/snapshot"
+          ? Response.json({
+              ...fixtureScan,
+              nodes: [{ ref: "e1", role: "heading", name: "Just a moment..." }],
+            })
+          : undefined;
+      },
+    },
+    async ({ browser, url, calls }) => {
+      await browser.open(url);
+      await expect(browser.open(url)).rejects.toThrow("Navigation timed out");
+      const page = await browser.snapshot();
+      expect(page.text).toContain("Just a moment...");
+      await browser.close();
+      expect(calls.at(-1)).toEqual({
+        path: "/v1/tabs/page/close",
+        body: { keepLastHeadedPage: true },
+      });
+    },
+  );
 });
 
 it.each([
-  { mode: "headed", otherTab: false, parked: true, closeLag: 0 },
-  { mode: "headed", otherTab: true, parked: false, closeLag: 0 },
-  { mode: "headless", otherTab: false, parked: false, closeLag: 0 },
-  { mode: "headed", otherTab: true, parked: false, closeLag: 2 },
+  { targetId: "pmc", kept: true, parked: true },
+  { targetId: "pmc", kept: false, parked: false },
+  // A signed-in Reddit page stays as it is for the next run or the operator.
+  { targetId: "reddit-minecraftserver", kept: true, parked: false },
 ])(
-  "keeps a headed profile usable without disturbing other tabs: %j",
-  async (options) => {
-    const calls: { path: string; body: unknown }[] = [];
-    const target = promotionTarget("pmc");
-    let closed = false;
-    let remainingCloseReads = options.closeLag;
-    const server = Bun.serve({
-      hostname: "127.0.0.1",
-      port: 0,
-      fetch: async (request) => {
-        const path = new URL(request.url).pathname;
-        const body: unknown =
-          request.method === "POST" ? await request.json() : null;
-        calls.push({ path, body });
-        if (path === "/profiles")
-          return Response.json([{ name: "storm-promotion-pmc" }]);
-        if (path === "/instances")
-          return Response.json([
-            {
-              id: "owned",
-              profileName: "storm-promotion-pmc",
-              mode: options.mode,
-            },
-          ]);
-        if (path === "/instances/owned/tabs") {
-          const taskPresent = !closed || remainingCloseReads-- > 0;
-          return Response.json([
-            ...(taskPresent ? [{ id: "page" }] : []),
-            ...(options.otherTab ? [{ id: "other" }] : []),
-          ]);
-        }
-        if (path.endsWith("/tabs/open"))
-          return Response.json({ tabId: "page" });
-        if (path.endsWith("/evaluate"))
-          return Response.json({ result: target.url });
-        if (path.endsWith("/close")) {
-          closed = true;
-          return Response.json({ success: true });
-        }
-        return path.endsWith("/navigate")
-          ? Response.json({ success: true })
-          : new Response("Unexpected route", { status: 500 });
+  "leaves a usable landing page when the service keeps the last tab: %j",
+  async ({ targetId, kept, parked }) => {
+    await withBrowser(
+      {
+        targetId,
+        browser: { captureChallenges: false },
+        route: (path) =>
+          path.endsWith("/close")
+            ? Response.json({ closed: !kept, kept })
+            : undefined,
       },
-    });
-    try {
-      const browser = new PromotionBrowser(
-        target,
-        server.url.origin,
-        "fixture",
-        { signal: new AbortController().signal },
-      );
-      await browser.open(target.url);
-      await browser.close();
-      if (options.parked)
-        expect(calls.at(-1)).toEqual({
-          path: "/tabs/page/navigate",
-          body: { url: target.url },
-        });
-      else {
-        expect(calls).toContainEqual({ path: "/tabs/page/close", body: {} });
-        expect(calls.at(-1)?.path).toBe("/instances/owned/tabs");
-        expect(remainingCloseReads).toBeLessThan(0);
-      }
-      expect(calls.some((c) => c.path.includes("/tabs/other/"))).toBe(false);
-    } finally {
-      await server.stop(true);
-    }
+      async ({ browser, url, calls }) => {
+        await browser.open(url);
+        await browser.close();
+        expect(calls.at(-1)).toEqual(
+          parked
+            ? { path: "/v1/tabs/page/navigate", body: { url } }
+            : {
+                path: "/v1/tabs/page/close",
+                body: { keepLastHeadedPage: true },
+              },
+        );
+      },
+    );
   },
 );
+
+it.each([
+  { popup: "open", gone: false },
+  { popup: "already closed by its page", gone: true },
+])("closes the tabs its own actions opened: $popup", async ({ gone }) => {
+  await withBrowser(
+    {
+      route: (path) => {
+        if (gone && path === "/v1/tabs/popup/close")
+          return Response.json(
+            { error: "fixture", code: "not_found" },
+            { status: 404 },
+          );
+        return path.endsWith("/action")
+          ? Response.json({ ...fixtureActionResult, openedTabIds: ["popup"] })
+          : undefined;
+      },
+    },
+    async ({ browser, url, calls }) => {
+      await browser.open(url);
+      await browser.action({ kind: "click", ref: "e1" });
+      await browser.close();
+      expect(
+        calls.map(({ path }) => path).filter((path) => path.endsWith("/close")),
+      ).toEqual(["/v1/tabs/popup/close", "/v1/tabs/page/close"]);
+    },
+  );
+});
+
+it.each(["open", "navigate"])(
+  "stops the Reddit account when the site answers 429 on %s",
+  async (step) => {
+    const failure = vi.fn(() => Promise.resolve());
+    let limited = step === "open";
+    await withBrowser(
+      {
+        targetId: "reddit-minecraftserver",
+        browser: {
+          redditAccount: { failure, success: () => Promise.resolve() },
+        },
+        route: (path) =>
+          limited && (path.endsWith("/open") || path.endsWith("/navigate"))
+            ? Response.json({ id: "page", httpStatus: 429, retryAfter: "120" })
+            : undefined,
+      },
+      async ({ browser, url, calls }) => {
+        if (step === "navigate") {
+          await browser.open(url);
+          limited = true;
+        }
+        await expect(browser.open(url)).rejects.toBeInstanceOf(
+          RedditBrowserReadError,
+        );
+        expect(failure).toHaveBeenCalledExactlyOnceWith(
+          expect.objectContaining({
+            kind: "rate-limit",
+            retryAt: expect.any(String),
+          }),
+        );
+        // After that this browser can only close its own tab.
+        const before = calls.length;
+        await expect(browser.currentUrl()).rejects.toThrow("stopped");
+        expect(calls).toHaveLength(before);
+        await browser.close();
+        expect(calls.at(-1)?.path).toBe("/v1/tabs/page/close");
+      },
+    );
+  },
+);
+
+it("reports a 429 page outside a Reddit account as an error", async () => {
+  await withBrowser(
+    {
+      route: (path) =>
+        path.endsWith("/open")
+          ? Response.json({ id: "page", httpStatus: 429 })
+          : undefined,
+    },
+    async ({ browser, url, calls }) => {
+      await expect(browser.open(url)).rejects.toMatchObject({ status: 429 });
+      await browser.close();
+      expect(calls.at(-1)?.path).toBe("/v1/tabs/page/close");
+    },
+  );
+});
+
+it("starts the profile with explicit choices and never retries an action", async () => {
+  await withBrowser(
+    {
+      route: (path) =>
+        path.endsWith("/action")
+          ? new Response("Connection lost", { status: 502 })
+          : undefined,
+    },
+    async ({ browser, url, calls }) => {
+      await browser.open(url);
+      expect(calls.slice(0, 2)).toEqual([
+        {
+          path: "/v1/profiles",
+          body: { name: "storm-promotion-pmc", exclusive: false },
+        },
+        {
+          path: "/v1/profiles/storm-promotion-pmc/start",
+          body: { headed: false, extensions: true, humanize: false },
+        },
+      ]);
+      const failed = browser.action({ kind: "click", ref: "e1" });
+      await expect(failed).rejects.toMatchObject({ refusedBeforeInput: false });
+      expect(calls.filter(({ path }) => path.endsWith("/action"))).toHaveLength(
+        1,
+      );
+    },
+  );
+});
+
+it("trusts a server error status only until the browser acts", async () => {
+  const failure = vi.fn(() => Promise.resolve());
+  await withBrowser(
+    {
+      targetId: "reddit-minecraftserver",
+      browser: { redditAccount: { failure, success: () => Promise.resolve() } },
+      route: (path, body) => {
+        if (path.endsWith("/open"))
+          return Response.json({ id: "page", httpStatus: 504 });
+        if (path.endsWith("/action")) return Response.json(fixtureActionResult);
+        if (path.endsWith("/snapshot"))
+          return Response.json({ ...fixtureScan, nodes: [] });
+        return JSON.stringify(body)?.includes("loggedInUsername")
+          ? Response.json({
+              result: {
+                oldReddit: true,
+                loggedInUsername: null,
+                challenge: false,
+                rateLimited: false,
+                retryAfterSeconds: null,
+              },
+            })
+          : undefined;
+      },
+    },
+    async ({ browser, url }) => {
+      await browser.open(url);
+      await expect(browser.snapshot()).rejects.toMatchObject({ kind: "page" });
+      expect(failure).not.toHaveBeenCalled();
+      // The page after an action may be another one, so its status is unknown.
+      await browser.action({ kind: "scroll", scrollY: 10 });
+      await expect(browser.snapshot()).rejects.toMatchObject({
+        kind: "identity",
+      });
+      expect(failure).toHaveBeenCalledOnce();
+      await browser.close();
+    },
+  );
+});

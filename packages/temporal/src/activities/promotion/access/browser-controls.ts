@@ -1,5 +1,9 @@
 import type { PromotionTarget } from "#shared/promotion/model.ts";
 import { redditCreatedPostUrl } from "#activities/promotion/reddit-discovery/browser-scripts.ts";
+import {
+  outcomeMayBeElsewhere,
+  type PromotionActionResult,
+} from "./action-result.ts";
 import type { AccessibleNode } from "./browser-snapshot.ts";
 import type { PromotionTaskJournal } from "#activities/promotion/publication/task.ts";
 
@@ -9,7 +13,7 @@ type BrowserControls = {
   followLink: (
     body: Record<string, unknown>,
     address: string,
-  ) => Promise<unknown>;
+  ) => Promise<PromotionActionResult>;
   accessibleControl: (ref: string) => Promise<AccessibleNode>;
 };
 
@@ -149,8 +153,18 @@ export async function followPromotionLink(input: {
   if (mutation && input.approvedNews)
     throw new Error("News navigation cannot submit or modify content");
   if (mutation) await journal.beforeMutation();
+  // An ordinary link to another page is meant to navigate. An effect link is
+  // not assumed to: leaving the page unasked makes its outcome uncertain.
+  const leaves =
+    !mutation &&
+    body["submit"] !== true &&
+    address.href.split("#")[0] !== before.split("#")[0];
   try {
-    const result = await browser.followLink(body, address.href);
+    const result = await browser.followLink(
+      leaves ? { ...body, waitNav: true } : body,
+      address.href,
+    );
+    if (mutation && outcomeMayBeElsewhere(result)) journal.mutationFailed();
     if ((await browser.currentUrl()) !== before) input.navigated();
     return result;
   } catch (error: unknown) {

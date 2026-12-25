@@ -52,22 +52,39 @@ function parseJson(raw: string): unknown {
   return JSON.parse(raw);
 }
 
+const occlusion = z
+  .string()
+  .regex(/^action click: element is occluded: top=[\w-]+$/);
+
 function nativeOcclusion(error: string | null) {
-  // PinchTab's trusted click checks occlusion before dispatching a press.
-  // This ordinary action failure differs from a timeout or unknown HTTP 500.
-  const data = error?.match(
+  // A click checks what is on top before it presses. This refusal differs from
+  // a timeout or an unknown failure, which may have been sent. PinchTab wrote
+  // the first form; those archived runs still need to be read.
+  const archived = error?.match(
     /^Promotion browser \/tabs\/[0-9a-f]{32}\/action HTTP 500: (\{[^\n]*\})\n?$/i,
   )?.[1];
-  if (data === undefined) return false;
-  return z
-    .strictObject({
-      code: z.literal("action_failed"),
-      error: z
-        .string()
-        .regex(/^action click: element is occluded: top=[\w-]+$/),
-      retryable: z.literal(true),
-    })
-    .safeParse(parseJson(data)).success;
+  if (archived !== undefined)
+    return z
+      .strictObject({
+        code: z.literal("action_failed"),
+        error: occlusion,
+        retryable: z.literal(true),
+      })
+      .safeParse(parseJson(archived)).success;
+  const current = error?.match(
+    /^Promotion browser \/v1\/tabs\/tab_[0-9a-f-]{12}\/action HTTP 422: (\{[^\n]*\})\n?$/,
+  )?.[1];
+  return (
+    current !== undefined &&
+    z
+      .strictObject({
+        code: z.literal("element_occluded"),
+        error: occlusion,
+        retryable: z.literal(true),
+        dispatched: z.literal(false),
+      })
+      .safeParse(parseJson(current)).success
+  );
 }
 
 function postFailureRead(step: z.infer<typeof traceStep>) {

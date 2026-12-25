@@ -109,7 +109,8 @@ function buildBrowserContainers(chart: Chart) {
       securityContext: restrictedContainer(BROWSER_UID),
       resources: {
         cpu: { request: Cpu.millis(250), limit: Cpu.millis(2000) },
-        memory: { request: Size.gibibytes(1), limit: Size.gibibytes(4) },
+        // An open profile holds about 380 MiB, and up to eight stay open.
+        memory: { request: Size.gibibytes(1), limit: Size.gibibytes(6) },
       },
       envVariables: {
         ...bunServerEnv(BROWSER_ENDPOINT.port),

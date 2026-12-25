@@ -2,12 +2,16 @@ import { expect, it } from "vitest";
 import { harness } from "#activities/promotion/tool-test-support.ts";
 
 it.each([
-  { name: "TheStormMC", href: "#" },
-  { name: "Edit Server", href: "/server/edit/123" },
-  { name: "Submit a new text post", href: "/submit?selftext=true" },
+  { name: "TheStormMC", href: "#", leaves: false },
+  { name: "Edit Server", href: "/server/edit/123", leaves: true },
+  {
+    name: "Submit a new text post",
+    href: "/submit?selftext=true",
+    leaves: true,
+  },
 ])(
   "preserves native click handlers for a navigation link: %j",
-  async ({ name, href }) => {
+  async ({ name, href, leaves }) => {
     const f = await harness();
     f.control.mockResolvedValue({ ref: "e4", role: "link", name });
     f.attribute.mockResolvedValue(href);
@@ -15,6 +19,7 @@ it.each([
     expect(f.action).toHaveBeenCalledExactlyOnceWith({
       kind: "click",
       ref: "e4",
+      ...(leaves ? { waitNav: true } : {}),
     });
     expect(f.open).not.toHaveBeenCalled();
   },

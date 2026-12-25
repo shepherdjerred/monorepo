@@ -5,7 +5,7 @@ import {
   promotionStore,
   type PromotionStore,
 } from "#activities/promotion/store.ts";
-import { promotionRequiredEnv } from "#activities/promotion/transport.ts";
+import { promotionBrowserConnection } from "#activities/promotion/transport.ts";
 import {
   readRedditPromotionAccount,
   recordRedditAccountFailure,
@@ -23,8 +23,7 @@ export async function verifyRedditPromotionFeed(
 ) {
   const browser = new PromotionBrowser(
     promotionTarget("reddit-minecraftserver"),
-    promotionRequiredEnv("PINCHTAB_BASE_URL"),
-    promotionRequiredEnv("PINCHTAB_TOKEN"),
+    promotionBrowserConnection(),
     {
       signal,
       captureChallenges: false,

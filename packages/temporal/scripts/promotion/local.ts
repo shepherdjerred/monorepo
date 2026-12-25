@@ -20,6 +20,7 @@ import { PromotionLoginsSchema } from "#activities/promotion/logins.ts";
 import { promotionSecretTokens } from "#activities/promotion/redaction.ts";
 import { redactSecrets } from "#shared/redact.ts";
 import { localPromotionStore, claimLocalSession } from "./local-store.ts";
+import { connectLocalPromotionBrowser } from "./local-browser.ts";
 import { LocalPromotionSettings } from "./local-execution.ts";
 import { runLocalTarget } from "./local-agent.ts";
 import { createLocalJournal } from "./local-journal.ts";
@@ -84,6 +85,9 @@ const database = await localPromotionStore(directory);
 const { store } = database;
 const results: unknown[] = [];
 let release: (() => Promise<void>) | undefined;
+let localBrowser:
+  | Awaited<ReturnType<typeof connectLocalPromotionBrowser>>
+  | undefined;
 try {
   if (operation === "import-history") {
     if (values.history === undefined)
@@ -168,25 +172,9 @@ try {
     Bun.env["ENVIRONMENT"] = "development";
     delete Bun.env["AGENT_PROVIDER_UID"];
     if (targets.some((target) => target.discord === undefined)) {
-      const browser = z
-        .object({
-          server: z.object({
-            port: z.coerce.number().int().positive(),
-            token: z.string().min(1),
-          }),
-        })
-        .parse(
-          await Bun.file(
-            Bun.env["PINCHTAB_CONFIG"] ??
-              path.join(
-                homedir(),
-                "Library/Application Support/pinchtab/config.json",
-              ),
-          ).json(),
-        );
-      Bun.env["PINCHTAB_BASE_URL"] =
-        `http://127.0.0.1:${String(browser.server.port)}`;
-      Bun.env["PINCHTAB_TOKEN"] = browser.server.token;
+      localBrowser = await connectLocalPromotionBrowser();
+      Bun.env["BROWSER_INTERNAL_URL"] = localBrowser.baseUrl;
+      Bun.env["BROWSER_TOKEN_TEMPORAL"] = localBrowser.token;
     }
     const batchId = crypto.randomUUID();
     const output = path.join(directory, "runs", batchId);
@@ -307,6 +295,7 @@ try {
     );
 } finally {
   try {
+    await localBrowser?.close();
     await release?.();
   } finally {
     database.close();

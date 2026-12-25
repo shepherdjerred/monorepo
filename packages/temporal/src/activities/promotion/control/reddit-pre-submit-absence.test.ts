@@ -174,6 +174,42 @@ it("plans and commits the reviewed no-action from the archived Reddit proof", as
   });
 });
 
+const refusal = (body: object, status = 422) =>
+  `Promotion browser /v1/tabs/tab_0a1b2c3d-4e5/action HTTP ${String(status)}: ${JSON.stringify(body)}`;
+const currentOcclusion = {
+  error: "action click: element is occluded: top=div",
+  code: "element_occluded",
+  retryable: true,
+  dispatched: false,
+};
+
+it("accepts the current browser's proof that nothing was clicked", async () => {
+  const f = redditFixture();
+  f.audit.browserTrace[2] = step(
+    "action",
+    "click",
+    "e342",
+    refusal(currentOcclusion),
+  );
+  f.evidence.observation.runAuditSha256 = hash(JSON.stringify(f.audit));
+  await expect(f.execute()).resolves.toMatchObject({ decision: "no-action" });
+});
+
+it.each([
+  refusal({ ...currentOcclusion, dispatched: true }),
+  refusal({ ...currentOcclusion, dispatched: undefined }),
+  refusal({ ...currentOcclusion, code: "action_unconfirmed" }),
+  refusal(currentOcclusion, 500),
+])("rejects a current error that proves less: %s", async (error) => {
+  const f = redditFixture();
+  f.audit.browserTrace[2] = step("action", "click", "e342", error);
+  f.evidence.observation.runAuditSha256 = hash(JSON.stringify(f.audit));
+  await expect(f.execute({ apply: true })).rejects.toThrow(
+    /pre-submit archive/,
+  );
+  expect(f.writes).toEqual([]);
+});
+
 it.each([
   ["a submit control", step("action", "click", "e354", occlusion)],
   ["a timeout", step("action", "click", "e342", "browser timeout")],

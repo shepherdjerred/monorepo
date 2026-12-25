@@ -2,6 +2,7 @@ import { z } from "zod/v4";
 
 const NativeObservationSchema = z.object({
   snapshot: z.object({
+    dialogScoped: z.boolean().optional(),
     nodes: z.array(
       z.object({ ref: z.string().optional(), name: z.string().optional() }),
     ),
@@ -15,6 +16,15 @@ export function promotionObservationText(text: string): string {
         .snapshot.nodes.map((node) => node.name ?? "")
         .join("\n")
     : text;
+}
+
+/** The page behind an open dialog was not read, so nothing is known absent. */
+export function promotionObservationIsDialogOnly(text: string): boolean {
+  return (
+    text.startsWith('{"snapshot":') &&
+    NativeObservationSchema.parse(JSON.parse(text)).snapshot.dialogScoped ===
+      true
+  );
 }
 
 export function promotionObservationQuote(text: string, ref: string): string {

@@ -4189,7 +4189,7 @@
       "source": "code",
       "purpose": "Maximum concurrent persistent profile Chromium instances on the cluster browser pod.",
       "type": "variant",
-      "default": "4",
+      "default": "8",
       "rollouts": [],
       "rules": [],
       "thresholdRollouts": []

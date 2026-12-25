@@ -16,6 +16,7 @@ import {
   type PromotionEmailCodeReader,
 } from "./access/credential-input.ts";
 import { PromotionAuthentication } from "./access/authentication.ts";
+import { performPromotionMutation } from "./publication/mutation.ts";
 import { RedditComposerControls } from "./access/reddit-composer.ts";
 import { PromotionCaptchaSession } from "./access/captcha-session.ts";
 import { PromotionNewsControls } from "./publication/news-controls.ts";
@@ -104,7 +105,6 @@ export const PromotionToolSchema = z.discriminatedUnion("endpoint", [
     }),
   }),
   z.strictObject({ endpoint: z.literal("solve-captcha") }),
-  z.strictObject({ endpoint: z.literal("solve-cloudflare") }),
 ]);
 
 function assertLoginHost(hosts: string[] | undefined, page: string): void {
@@ -281,25 +281,18 @@ export function createPromotionToolHandler(input: {
     const composed = await composer.action(body);
     if (composed.handled) return composed.result;
     if (body.credential !== undefined) return await credentialAction(body);
-    if (await isInspectionAction(body)) return await input.browser.action(body);
+    if (await isInspectionAction(body))
+      // The only key accepted here is Enter in a search box.
+      return await input.browser.action(
+        body.kind === "press" ? { ...body, waitNav: true } : body,
+      );
     if (news !== undefined && body.submit === true)
       return await news.action(body);
     const click = await inspectionClick(body);
     if (click.handled) return click.result;
     if (await disclosureAction(body)) return await input.browser.action(body);
     if (news !== undefined) return await news.action(body);
-    const text = body.text ?? body.value;
-    await input.journal.beforeMutation(
-      text !== undefined && ["fill", "type"].includes(body.kind)
-        ? { key: body.ref ?? body.selector ?? "input", text }
-        : undefined,
-    );
-    try {
-      return await input.browser.action(body);
-    } catch (error: unknown) {
-      input.journal.mutationFailed();
-      throw error;
-    }
+    return await performPromotionMutation(input, body);
   }
 
   async function isInspectionAction(body: z.infer<typeof ActionSchema>) {
@@ -452,10 +445,6 @@ export function createPromotionToolHandler(input: {
             }),
         });
       }
-      case "solve-cloudflare":
-        if (input.reconciliation)
-          throw new Error("Reconciliation cannot solve access challenges");
-        return await input.browser.solveCloudflare();
     }
   }
   return async (raw: unknown): Promise<unknown> => {

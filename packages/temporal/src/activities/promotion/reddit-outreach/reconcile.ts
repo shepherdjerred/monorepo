@@ -4,7 +4,7 @@ import {
   readPromotionState,
   updatePromotionState,
 } from "#activities/promotion/store.ts";
-import { promotionRequiredEnv } from "#activities/promotion/transport.ts";
+import { promotionBrowserConnection } from "#activities/promotion/transport.ts";
 import { savePromotionEvidence } from "#activities/promotion/publication/evidence.ts";
 import {
   capturePublicRedditReceipt,
@@ -73,8 +73,7 @@ async function verifyOriginalReply(input: {
     target,
     url,
     expectedQuote: quote,
-    baseUrl: promotionRequiredEnv("PINCHTAB_BASE_URL"),
-    token: promotionRequiredEnv("PINCHTAB_TOKEN"),
+    ...promotionBrowserConnection(),
     signal: Context.current().cancellationSignal,
     saveEvidence: (bytes) =>
       savePromotionEvidence(target.id, attempt.occurrenceId, bytes, false),

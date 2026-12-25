@@ -321,7 +321,7 @@ These procedures document how to execute automated or semi-automated outreach sa
 
 1. **Session & Authentication**:
    - Discord actively challenges automated CLI password logins with interactive verification (email codes/CAPTCHA). Do not attempt raw password logins from automated scripts.
-   - The verified outreach session resides in the PinchTab browser profile `storm-promotion-discord`.
+   - The verified outreach session resides in the first-party browser profile `storm-promotion-discord`.
    - To obtain a fresh token for CLI/daemon use without storing secrets to disk, evaluate the `localStorage` token descriptor from the active `storm-promotion-discord` browser tab in memory.
 
 2. **Daemon Management**:
@@ -341,7 +341,7 @@ These procedures document how to execute automated or semi-automated outreach sa
 ### Reddit advertising procedure (`u/the_storm_mc`)
 
 1. **Session & Browser Interface**:
-   - Use the authenticated PinchTab browser profile `storm-promotion-reddit` (`u/the_storm_mc`).
+   - Use the authenticated first-party browser profile `storm-promotion-reddit` (`u/the_storm_mc`).
    - Target old Reddit directly for form submissions: `https://old.reddit.com/r/{subreddit}/submit?selftext=true`. Old Reddit provides deterministic form inputs, avoids client-side React hydration delays, and surfaces server-rendered error banners immediately.
 
 2. **Eligibility and moderation**

@@ -1,29 +1,17 @@
-import { z } from "zod/v4";
 import { PromotionBrowserHttpError } from "#activities/promotion/access/browser-http-error.ts";
 
-const NavigationResolutionError = z.object({
-  error: z.literal("could not resolve navigation host"),
-  code: z.literal("error"),
-});
-
+/** The site's name did not resolve, so no request can have reached the site. */
 function rejectedBeforeNavigation(error: unknown) {
-  if (
-    !(error instanceof PromotionBrowserHttpError) ||
-    error.status !== 403 ||
-    !/^\/(?:instances\/[^/]+\/tabs\/open|tabs\/[^/]+\/navigate)$/.test(
-      error.suffix,
-    )
-  )
-    return false;
-  try {
-    return NavigationResolutionError.safeParse(JSON.parse(error.detail))
-      .success;
-  } catch {
-    return false;
-  }
+  return (
+    error instanceof PromotionBrowserHttpError &&
+    error.code === "navigation_failed" &&
+    error.details["netError"] === "ERR_NAME_NOT_RESOLVED" &&
+    error.details["requestSent"] === false &&
+    /^\/v1\/tabs\/(?:open|[^/]+\/navigate)$/.test(error.suffix)
+  );
 }
 
-/** PinchTab rejects this resolver failure before creating/navigating a tab.
+/** Opens a page and tries again once when its name did not resolve.
  * Retry only an outreach read; open revalidates the same URL and charges the
  * existing abortable navigation budget/spacing while its account owner holds.
  */

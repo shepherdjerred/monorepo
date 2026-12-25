@@ -816,16 +816,16 @@
     "packages/temporal": {
       "mode": "frozen",
       "baseline": {
-        "sourceLines": 199488,
-        "modules": 1261,
-        "transitivePairs": 19586,
+        "sourceLines": 198605,
+        "modules": 1257,
+        "transitivePairs": 19674,
         "edgesPerModule": 3.05,
-        "exports": 5651,
+        "exports": 5631,
         "entryPoints": 0,
         "versionedIds": 89,
-        "workspaceDeps": 35
+        "workspaceDeps": 36
       },
-      "reason": "The temporary handover from Sonarr and Radarr adds one workflow and its schedule. It is deleted when the old apps are retired (AI-605). The season refresh checks its files in a new checkout and publishes them through the GitHub API, which needs one module for each of the two steps (modules). It reuses the remediation checkout helpers, and envForTrustedAgent is deleted. Automatic reruns of failed daily schedules (AI-2190) add seven modules: flag, policy, shared types, decision, activities, workflow and schedule. Temporal's own retries end with the run and ScheduleHealth only reports, so neither can start a later run. Reruns delete nothing because they replace manual work, not code."
+      "reason": "The temporary handover from Sonarr and Radarr adds one workflow and its schedule. It is deleted when the old apps are retired (AI-605). The season refresh checks its files in a new checkout and publishes them through the GitHub API, which needs one module for each of the two steps (modules). It reuses the remediation checkout helpers, and envForTrustedAgent is deleted. Automatic reruns of failed daily schedules (AI-2190) add seven modules: flag, policy, shared types, decision, activities, workflow and schedule. Temporal's own retries end with the run and ScheduleHealth only reports, so neither can start a later run. Reruns delete nothing because they replace manual work, not code. Promotion's browser client gains a connection module, action-result and mutation modules that keep uncertain posts from being re-sent, and a test that runs it against the real browser service, which adds that one workspace dependency."
     },
     "packages/test-engine": {
       "mode": "growing",

@@ -1,5 +1,5 @@
 import { chmod, mkdtemp } from "node:fs/promises";
-import { homedir, tmpdir } from "node:os";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { MockActivityEnvironment } from "@temporalio/testing";
@@ -20,6 +20,7 @@ import {
 } from "#shared/promotion/model.ts";
 import { redactSecrets } from "#shared/redact.ts";
 import { promotionDiagnosticKey } from "#activities/promotion/publication/diagnostic.ts";
+import { connectLocalPromotionBrowser } from "./local-browser.ts";
 import { mailmateEmailCodeReader } from "./mailmate-code.ts";
 
 function print(text: string): void {
@@ -98,28 +99,20 @@ if (Bun.env["OP_SERVICE_ACCOUNT_TOKEN"] !== undefined)
   );
 Bun.env["TEMPORAL_NAMESPACE"] = "dev";
 Bun.env["ENVIRONMENT"] = "development";
+let localBrowser:
+  | Awaited<ReturnType<typeof connectLocalPromotionBrowser>>
+  | undefined;
 if (hostedBuiltByBit) {
-  Bun.env["PINCHTAB_BASE_URL"] = "https://pinchtab.tailnet-1a49.ts.net";
+  Bun.env["BROWSER_INTERNAL_URL"] = "https://browser.tailnet-1a49.ts.net";
   const token = Bun.env["STORM_PROMOTION_HOSTED_BROWSER_TOKEN"];
   if (token === undefined || token.length === 0 || token.startsWith("op://"))
-    throw new Error("Inject the hosted PinchTab token through 1Password");
-  Bun.env["PINCHTAB_TOKEN"] = token;
+    throw new Error("Inject the hosted browser token through 1Password");
+  Bun.env["BROWSER_TOKEN_TEMPORAL"] = token;
   delete Bun.env["STORM_PROMOTION_HOSTED_BROWSER_TOKEN"];
 } else {
-  const configPath =
-    Bun.env["PINCHTAB_CONFIG"] ??
-    path.join(homedir(), "Library/Application Support/pinchtab/config.json");
-  const browser = z
-    .object({
-      server: z.object({
-        port: z.coerce.number().int().min(1).max(65_535),
-        token: z.string().min(1),
-      }),
-    })
-    .parse(await Bun.file(configPath).json());
-  Bun.env["PINCHTAB_BASE_URL"] =
-    `http://127.0.0.1:${String(browser.server.port)}`;
-  Bun.env["PINCHTAB_TOKEN"] = browser.server.token;
+  localBrowser = await connectLocalPromotionBrowser();
+  Bun.env["BROWSER_INTERNAL_URL"] = localBrowser.baseUrl;
+  Bun.env["BROWSER_TOKEN_TEMPORAL"] = localBrowser.token;
 }
 delete Bun.env["AGENT_PROVIDER_UID"];
 const logins = PromotionLoginsSchema.parse(
@@ -260,3 +253,4 @@ await Bun.write(
 );
 await chmod(summaryPath, 0o600);
 print(JSON.stringify({ complete: true, result: summaryPath }));
+await localBrowser?.close();

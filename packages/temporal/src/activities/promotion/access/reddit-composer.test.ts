@@ -5,9 +5,9 @@ import { MCSERVERS_COMPOSER_URL } from "#activities/promotion/reddit-discovery/b
 import { PromotionBrowserHttpError } from "./browser-http-error.ts";
 
 const occluded = new PromotionBrowserHttpError(
-  "/tabs/page/action",
-  500,
-  '{"code":"action_failed","error":"action click: element is occluded: top=r-post-flairs-modal"}',
+  "/v1/tabs/page/action",
+  422,
+  '{"code":"element_occluded","error":"action click: element is occluded: top=r-post-flairs-modal","retryable":true,"dispatched":false}',
 );
 
 async function composer(preview = false, url = MCSERVERS_COMPOSER_URL) {
@@ -121,17 +121,77 @@ describe("Reddit composer controls", () => {
     await expect(test.act(fill)).rejects.toThrow("already submitted");
   });
 
-  it("keeps the run uncertain when a submit may have been sent", async () => {
+  it.each([
+    new Error("Connection closed"),
+    ...[
+      [500, "action_unconfirmed"],
+      [409, "navigation_changed"],
+      [409, "dialog_dismissed"],
+    ].map(
+      ([status, code]) =>
+        new PromotionBrowserHttpError(
+          "/v1/tabs/page/action",
+          Number(status),
+          JSON.stringify({ error: "fixture", code, dispatched: true }),
+        ),
+    ),
+    // Without a statement that nothing was sent, it may have been.
+    new PromotionBrowserHttpError(
+      "/v1/tabs/page/action",
+      500,
+      '{"error":"fixture","code":"internal"}',
+    ),
+    // The post went out; opening the created post failed afterwards.
+    new PromotionBrowserHttpError(
+      "/v1/tabs/page/navigate",
+      500,
+      '{"error":"fixture","code":"navigation_failed","dispatched":false}',
+    ),
+  ])(
+    "keeps the run uncertain when a submit may have been sent: %s",
+    async (failure) => {
+      const test = await composer();
+      const failed = vi.spyOn(test.journal, "mutationFailed");
+      test.action.mockRejectedValueOnce(failure);
+      await expect(test.act({ kind: "click", ref: "e2" })).rejects.toBe(
+        failure,
+      );
+      expect(failed).toHaveBeenCalledOnce();
+      await expect(test.act({ kind: "click", ref: "e2" })).rejects.toThrow(
+        "already submitted",
+      );
+      expect(test.action).toHaveBeenCalledOnce();
+    },
+  );
+
+  it("declares that posting leaves the page, and that choosing does not", async () => {
+    const test = await composer();
+    await test.act({ kind: "click", ref: "e1" });
+    await test.act({ kind: "click", ref: "e2" });
+    expect(test.action.mock.calls).toEqual([
+      [{ kind: "click", ref: "e1" }],
+      [{ kind: "click", ref: "e2", waitNav: true }],
+    ]);
+  });
+
+  it("keeps a post uncertain when it opened a tab that nobody read", async () => {
     const test = await composer();
     const failed = vi.spyOn(test.journal, "mutationFailed");
-    test.action.mockRejectedValueOnce(new Error("Connection closed"));
-    await expect(test.act({ kind: "click", ref: "e2" })).rejects.toThrow(
-      "Connection closed",
-    );
+    test.action.mockResolvedValueOnce({
+      success: true,
+      navigated: false,
+      openedTabIds: ["popup"],
+    });
+    await test.act({ kind: "click", ref: "e2" });
     expect(failed).toHaveBeenCalledOnce();
-    await expect(test.act({ kind: "click", ref: "e2" })).rejects.toThrow(
-      "already submitted",
-    );
+  });
+
+  it("refuses to submit the composer by filling a field", async () => {
+    const test = await composer();
+    await expect(
+      test.act({ kind: "fill", ref: "e3", text: "Title", submit: true }),
+    ).rejects.toThrow("Post button");
+    expect(test.action).not.toHaveBeenCalled();
   });
 
   it("does not spend the submit on a disabled Post button", async () => {

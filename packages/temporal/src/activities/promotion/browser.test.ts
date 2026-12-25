@@ -1,6 +1,12 @@
 import { runInNewContext } from "node:vm";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod/v4";
+import {
+  browserSessionFixtureRoute,
+  fixtureActionResult,
+  fixtureConnection,
+  fixtureScan,
+} from "./access/browser-test-support.ts";
 import { PromotionBrowserHttpError } from "./access/browser-http-error.ts";
 import {
   PromotionSnapshotBlocked,
@@ -37,11 +43,12 @@ function finderSnapshotFixture(blocked?: string) {
             403,
             JSON.stringify({
               error: "snapshot blocked by IDPI scanner: fixture",
+              code: "idpi_blocked",
+              retryable: false,
             }),
           );
         return {
-          idpiNotice: "UNTRUSTED CONTENT",
-          untrustedContent: true,
+          ...fixtureScan,
           nodes: [
             {
               ref: "e" + String(scans.length),
@@ -61,8 +68,8 @@ describe("Finder scanned composer controls", () => {
     const { scans, snapshot } = finderSnapshotFixture();
     const result = await snapshot();
     expect(scans).toEqual([
-      "format=json&selector=body&depth=3",
-      "format=json&selector=main",
+      "mode=accessibility&selector=body&depth=3",
+      "mode=accessibility&selector=main",
     ]);
     expect(result.scope).toEqual({ selector: "main" });
     expect(result.nodes[0]?.ref).toBe("e2");
@@ -78,7 +85,23 @@ describe("Finder scanned composer controls", () => {
   );
 });
 
-describe("native PinchTab transport", () => {
+const NativeActionSchema = z.union([
+  z.strictObject({
+    kind: z.literal("fill"),
+    ref: z.string(),
+    text: z.string(),
+    checked: z.literal(true),
+    humanize: z.literal(false),
+  }),
+  z.strictObject({
+    kind: z.enum(["hover", "click"]),
+    ref: z.string(),
+    checked: z.literal(true),
+    humanize: z.literal(false),
+  }),
+]);
+
+describe("browser service transport", () => {
   it("keeps compact scanned observations and sends actual input refs over HTTP", async () => {
     const target = promotionTarget("pmc");
     const paths: string[] = [],
@@ -88,26 +111,21 @@ describe("native PinchTab transport", () => {
     let navigateOnHover = false;
     let pageUrl = target.url;
     async function nativeAction(request: Request) {
-      const body = z
-        .union([
-          z.strictObject({
-            kind: z.literal("fill"),
-            ref: z.string(),
-            text: z.string(),
-          }),
-          z.strictObject({
-            kind: z.enum(["hover", "click"]),
-            ref: z.string(),
-            humanize: z.literal(false),
-          }),
-        ])
-        .parse(await request.json());
+      const body = NativeActionSchema.parse(await request.json());
       actions.push(body);
       if (navigateOnHover && body.kind === "hover")
         pageUrl = new URL("/account/", target.url).href;
       return failPointer && body.kind === "hover"
-        ? new Response("element is occluded", { status: 500 })
-        : Response.json({ success: true });
+        ? Response.json(
+            {
+              error: "action hover: element is occluded: top=div",
+              code: "element_occluded",
+              retryable: true,
+              dispatched: false,
+            },
+            { status: 422 },
+          )
+        : Response.json(fixtureActionResult);
     }
     const server = Bun.serve({
       hostname: "127.0.0.1",
@@ -115,15 +133,8 @@ describe("native PinchTab transport", () => {
       fetch: async (request) => {
         const url = new URL(request.url);
         paths.push(url.pathname + url.search);
-        if (url.pathname === "/profiles")
-          return Response.json([{ name: "storm-promotion-pmc" }]);
-        if (url.pathname === "/instances")
-          return Response.json([
-            { id: "owned", profileName: "storm-promotion-pmc" },
-          ]);
-        if (url.pathname === "/instances/owned/tabs") return Response.json([]);
-        if (url.pathname.endsWith("/tabs/open"))
-          return Response.json({ tabId: "page" });
+        const session = browserSessionFixtureRoute(url.pathname, target);
+        if (session !== undefined) return session;
         if (url.pathname.endsWith("/evaluate")) {
           const { expression } = z
             .object({ expression: z.string() })
@@ -135,8 +146,8 @@ describe("native PinchTab transport", () => {
         if (url.pathname.endsWith("/snapshot")) {
           if (snapshotFailure !== undefined) return snapshotFailure;
           return Response.json({
-            idpiNotice: "UNTRUSTED CONTENT",
-            untrustedContent: true,
+            ...fixtureScan,
+            omittedFrames: 2,
             nodes: [
               { ref: "e36", role: "textbox", name: "Email or username" },
               {
@@ -157,17 +168,15 @@ describe("native PinchTab transport", () => {
       },
     });
     try {
-      const browser = new PromotionBrowser(
-        target,
-        server.url.origin,
-        "fixture-browser-token",
-        { signal: new AbortController().signal },
-      );
+      const browser = new PromotionBrowser(target, fixtureConnection(server), {
+        signal: new AbortController().signal,
+      });
       await browser.open(target.url);
       const page = await browser.snapshot();
       expect(page.text).toContain("UNTRUSTED CONTENT");
       expect(page.text).toContain("Bump once every 24 hours");
-      expect(paths).toContain("/tabs/page/snapshot?format=json");
+      expect(page.text).toContain('"omittedFrames":2');
+      expect(paths).toContain("/v1/tabs/page/snapshot?mode=accessibility");
       expect(page.text).not.toContain("must-not-enter-observations");
       expect(await browser.accessibleControl("e41")).toMatchObject({
         role: "textbox",
@@ -177,14 +186,22 @@ describe("native PinchTab transport", () => {
         1,
       );
       await browser.snapshot({ selector: "main" });
-      expect(paths).toContain("/tabs/page/snapshot?format=json&selector=main");
+      expect(paths).toContain(
+        "/v1/tabs/page/snapshot?mode=accessibility&selector=main",
+      );
       await browser.action({
         kind: "fill",
         ref: "e41",
         text: "fixture-password",
       });
       expect(actions).toEqual([
-        { kind: "fill", ref: "e41", text: "fixture-password" },
+        {
+          kind: "fill",
+          ref: "e41",
+          text: "fixture-password",
+          checked: true,
+          humanize: false,
+        },
       ]);
       failPointer = true;
       await expect(browser.preparePointer("e41")).rejects.toThrow(
@@ -193,8 +210,8 @@ describe("native PinchTab transport", () => {
       failPointer = false;
       await browser.preparePointer("e41");
       expect(actions.slice(1)).toEqual([
-        { kind: "hover", ref: "e41", humanize: false },
-        { kind: "hover", ref: "e41", humanize: false },
+        { kind: "hover", ref: "e41", checked: true, humanize: false },
+        { kind: "hover", ref: "e41", checked: true, humanize: false },
       ]);
       await expect(browser.preparePointer("unobserved")).rejects.toThrow(
         "Refresh",
@@ -205,18 +222,21 @@ describe("native PinchTab transport", () => {
       expect(actions.at(-1)).toEqual({
         kind: "click",
         ref: "e41",
+        checked: true,
         humanize: false,
       });
-      expect(paths).toContain("/tabs/page/attr?selector=e41&name=type");
+      expect(paths).toContain(
+        "/v1/tabs/page/attr?selector=e41&name=type&checked=true",
+      );
       await browser.snapshot({ selector: "main", depth: 3 });
       expect(paths).toContain(
-        "/tabs/page/snapshot?format=json&selector=main&depth=3",
+        "/v1/tabs/page/snapshot?mode=accessibility&selector=main&depth=3",
       );
       snapshotFailure = new Response("Snapshot unavailable", { status: 503 });
       await expect(browser.snapshot()).rejects.toThrow("Snapshot unavailable");
       await expect(browser.accessibleControl("e41")).rejects.toThrow("Refresh");
       snapshotFailure = Response.json(
-        { error: "Permission denied" },
+        { error: "Permission denied", code: "forbidden", retryable: false },
         { status: 403 },
       );
       await expect(browser.snapshot()).rejects.toThrow("Permission denied");
@@ -224,6 +244,8 @@ describe("native PinchTab transport", () => {
         {
           error:
             "snapshot blocked by IDPI scanner: agent-hijacking pattern detected",
+          code: "idpi_blocked",
+          retryable: false,
         },
         { status: 403 },
       );
@@ -237,13 +259,14 @@ describe("native PinchTab transport", () => {
       snapshotFailure = undefined;
       await browser.receiptSnapshot();
       expect(paths.at(-2)).toBe(
-        "/tabs/page/snapshot?format=json&selector=main&depth=3",
+        "/v1/tabs/page/snapshot?mode=accessibility&selector=main&depth=3",
       );
       navigateOnHover = true;
       await expect(browser.preparePointer("e41")).rejects.toThrow("Refresh");
       expect(actions.at(-1)).toEqual({
         kind: "hover",
         ref: "e41",
+        checked: true,
         humanize: false,
       });
       await expect(browser.accessibleControl("e41")).rejects.toThrow("Refresh");

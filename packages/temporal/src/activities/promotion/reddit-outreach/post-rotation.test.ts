@@ -23,7 +23,10 @@ vi.mock(
   }),
 );
 vi.mock("#activities/promotion/transport.ts", () => ({
-  promotionRequiredEnv: () => "fixture",
+  promotionBrowserConnection: () => ({
+    baseUrl: "http://browser",
+    token: "fixture",
+  }),
 }));
 
 type Status = PromotionState["attempts"][number]["status"];

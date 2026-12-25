@@ -71,7 +71,9 @@ export function createClusterBehaviorConfig(options?: {
       maxPersistentBrowsers: {
         schema: flagValueSchema("browser-pool-max-persistent-browsers"),
         sources: ["flag", "default"],
-        default: 4,
+        // Promotion leaves up to six signed-in profiles open until they idle
+        // out; Streambot and subtitles each need one more.
+        default: 8,
         names: { flag: "browser-pool-max-persistent-browsers" },
       },
     },

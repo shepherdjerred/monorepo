@@ -8,6 +8,16 @@ import {
 import { promotionPublicUrl } from "./redaction.ts";
 import { PromotionBrowserHttpError } from "./access/browser-http-error.ts";
 import {
+  browserHttpError,
+  pageRateLimit,
+  type PromotionBrowserConnection,
+  requestPromotionBrowser,
+} from "./access/browser-connection.ts";
+import {
+  parsePromotionActionResult,
+  type PromotionActionResult,
+} from "./access/action-result.ts";
+import {
   readPromotionBrowserSnapshot,
   type SnapshotScope,
   type AccessibleNode,
@@ -26,9 +36,6 @@ import {
   installChallengeCapture,
   readChallenge,
   applyCloudflareChallenge,
-  cloudflareInterstitial,
-  cloudflareChallengeActive,
-  CloudflareResultSchema,
 } from "./access/challenge-scripts.ts";
 import type { PromotionChallenge } from "./solver.ts";
 import {
@@ -46,9 +53,6 @@ import {
 } from "./reddit-discovery/browser-reader.ts";
 import {
   PromotionBrowserProfile,
-  ProfilesSchema,
-  InstancesSchema,
-  BrowserIdentifierSchema as IdentifierSchema,
   type PromotionBrowserOptions,
 } from "./access/browser-profile.ts";
 import {
@@ -57,22 +61,30 @@ import {
 } from "./access/paired-receipt.ts";
 
 const EvaluationSchema = z.object({ result: z.unknown() });
+const IdentifierSchema = z.object({ id: z.string().min(1) });
+const PageStatusSchema = z.object({ httpStatus: z.number().int().optional() });
+const ClosedTabSchema = z.object({ closed: z.boolean(), kept: z.boolean() });
 
-/** Authenticated transport for native PinchTab operations on one owned tab. */
+const REQUEST_TIMEOUT_MS = 30_000;
+/** Longer than the service's own limits, so it reports what happened. */
+const PAGE_TIMEOUT_MS = 60_000;
+const CLEANUP_TIMEOUT_MS = 10_000;
+
+/** Authenticated transport to the browser service for one owned tab. */
 export class PromotionBrowser {
   private readonly target: PromotionTarget;
-  private readonly baseUrl: string;
-  private readonly token: string;
+  private readonly connection: PromotionBrowserConnection;
   private readonly signal: AbortSignal;
   private readonly captureChallenges: boolean;
   private readonly options: PromotionBrowserOptions;
   private readonly reddit: RedditBrowserAccount;
   private tabId: string | undefined;
   private readonly profile: PromotionBrowserProfile;
-  private instanceId: string | undefined;
-  private preserveLastTab = false;
+  /** Tabs that this browser's own actions opened. They are never read. */
+  private readonly openedTabs = new Set<string>();
+  /** The site's status for the page this browser loaded, until it acts. */
+  private pageStatus: number | undefined;
   private challengeState: PromotionChallenge | undefined;
-  private readonly cloudflarePages = new Set<string>();
   private lastSnapshot:
     | { url: string; scope: SnapshotScope | undefined }
     | undefined;
@@ -80,63 +92,85 @@ export class PromotionBrowser {
 
   constructor(
     target: PromotionTarget,
-    baseUrl: string,
-    token: string,
+    connection: PromotionBrowserConnection,
     options: PromotionBrowserOptions,
   ) {
     this.target = target;
-    this.baseUrl = baseUrl.replace(/\/$/, "");
-    this.token = token;
+    this.connection = {
+      baseUrl: connection.baseUrl.replace(/\/$/, ""),
+      token: connection.token,
+    };
     this.signal = options.signal;
     this.reddit = new RedditBrowserAccount(options);
     this.options = this.reddit.options;
     this.captureChallenges = options.captureChallenges !== false;
-    this.profile = new PromotionBrowserProfile(options);
+    this.profile = new PromotionBrowserProfile({
+      account: target.account,
+      profile: options.profile,
+      temporaryProfile: options.temporaryProfile,
+    });
   }
 
   private async request(
     suffix: string,
     body?: unknown,
-    signal = this.signal,
-    timeoutMs = 30_000,
+    options: { signal?: AbortSignal; timeoutMs?: number } = {},
   ): Promise<Response> {
     this.reddit.assertRequest(suffix);
-    const response = await fetch(`${this.baseUrl}${suffix}`, {
-      method: body === undefined ? "GET" : "POST",
-      headers: {
-        authorization: `Bearer ${this.token}`,
-        "content-type": "application/json",
-      },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-      signal: AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]),
+    const response = await requestPromotionBrowser(this.connection, suffix, {
+      body,
+      signal: AbortSignal.any([
+        options.signal ?? this.signal,
+        AbortSignal.timeout(options.timeoutMs ?? REQUEST_TIMEOUT_MS),
+      ]),
     });
-    if (!response.ok) {
-      if (response.status === 429 && this.options.redditAccount !== undefined) {
-        const failure = redditBrowserRateLimit(
-          response.headers.get("retry-after"),
-        );
-        await reportRedditBrowserFailure(this.options, failure);
-        throw failure;
-      }
-      const detail = await response.text();
-      throw new PromotionBrowserHttpError(
-        suffix,
-        response.status,
-        detail.slice(0, 1000),
-      );
-    }
-    return response;
+    if (response.ok) return response;
+    if (response.status === 429)
+      await this.reportRateLimit(response.headers.get("retry-after"));
+    throw await browserHttpError(suffix, response);
   }
 
-  private async json(suffix: string, body?: unknown): Promise<unknown> {
-    const response = await this.request(suffix, body);
+  private async json(
+    suffix: string,
+    body?: unknown,
+    timeoutMs?: number,
+  ): Promise<unknown> {
+    const response = await this.request(
+      suffix,
+      body,
+      timeoutMs === undefined ? {} : { timeoutMs },
+    );
     return await response.json();
+  }
+
+  /** Records a rate limit against the signed-in Reddit account and stops it. */
+  private async reportRateLimit(retryAfter: string | null): Promise<void> {
+    if (this.options.redditAccount === undefined) return;
+    const failure = redditBrowserRateLimit(retryAfter);
+    await reportRedditBrowserFailure(this.options, failure);
+    throw failure;
+  }
+
+  /** Loads a page. The service reports the site's own HTTP status. */
+  private async load(suffix: string, body: unknown): Promise<void> {
+    const page = await this.json(suffix, body, PAGE_TIMEOUT_MS);
+    // Keep the tab before judging its page, so that cleanup can close it.
+    this.tabId ??= IdentifierSchema.parse(page).id;
+    this.pageStatus = PageStatusSchema.parse(page).httpStatus;
+    const limited = pageRateLimit(page);
+    if (limited === null) return;
+    await this.reportRateLimit(limited.retryAfter);
+    throw new PromotionBrowserHttpError(
+      suffix,
+      429,
+      "The site answered HTTP 429 (too many requests)",
+    );
   }
 
   private tab(): string {
     if (this.tabId === undefined)
       throw new Error("Open a promotion page first");
-    return `/tabs/${encodeURIComponent(this.tabId)}`;
+    return `/v1/tabs/${encodeURIComponent(this.tabId)}`;
   }
 
   private async evaluate(expression: string): Promise<unknown> {
@@ -145,39 +179,24 @@ export class PromotionBrowser {
     ).result;
   }
 
-  private async instance(profile: string): Promise<string> {
-    const response = InstancesSchema.parse(await this.json("/instances"));
-    const instances = Array.isArray(response) ? response : response.instances;
-    const existing = instances.find((item) => item.profileName === profile);
-    this.preserveLastTab =
-      existing?.mode === "headed" || existing?.headless === false;
-    let instanceId = existing?.id;
-    if (instanceId === undefined) {
-      const started = IdentifierSchema.parse(
-        await this.json(`/profiles/${encodeURIComponent(profile)}/start`, {
-          headless: true,
-        }),
-      );
-      instanceId = started.instanceId ?? started.id;
-    }
-    if (instanceId === undefined)
-      throw new Error("Browser profile start omitted instance ID");
-    this.instanceId = instanceId;
-    const deadline = Date.now() + 15_000;
-    for (;;) {
-      try {
-        await this.json(`/instances/${encodeURIComponent(instanceId)}/tabs`);
-        return instanceId;
-      } catch (error: unknown) {
-        if (
-          !(error instanceof PromotionBrowserHttpError) ||
-          error.status !== 503 ||
-          Date.now() >= deadline
-        )
-          throw error;
-        await Bun.sleep(250);
-      }
-    }
+  /** Starts the profile, or joins its running browser, and opens one tab. */
+  private async openTab(url: string): Promise<void> {
+    await this.profile.prepare((suffix, body) => this.json(suffix, body));
+    const session = IdentifierSchema.parse(
+      await this.json(
+        `/v1/profiles/${encodeURIComponent(this.profile.name)}/start`,
+        { headed: false, extensions: true, humanize: false },
+        PAGE_TIMEOUT_MS,
+      ),
+    );
+    await this.load("/v1/tabs/open", {
+      sessionId: session.id,
+      url,
+      // Runs in every document of this tab before the page's own scripts.
+      ...(this.captureChallenges
+        ? { initScript: installChallengeCapture }
+        : {}),
+    });
   }
 
   async currentUrl(): Promise<string> {
@@ -192,26 +211,10 @@ export class PromotionBrowser {
       await this.options.beforeRedditNavigation?.();
     this.controls.clear();
     this.lastSnapshot = undefined;
-    if (this.tabId === undefined) {
-      const profile =
-        this.profile.name ?? `storm-promotion-${this.target.account}`;
-      const response = ProfilesSchema.parse(await this.json("/profiles"));
-      const profiles = Array.isArray(response) ? response : response.profiles;
-      await this.profile.prepare(profile, profiles, () =>
-        this.json("/profiles", { name: profile }),
-      );
-      const instanceId = await this.instance(profile);
-      const opened = IdentifierSchema.parse(
-        await this.json(
-          `/instances/${encodeURIComponent(instanceId)}/tabs/open`,
-          { url: url.href },
-        ),
-      );
-      this.tabId = opened.tabId ?? opened.id;
-      if (this.tabId === undefined)
-        throw new Error("Browser tab creation omitted tab ID");
-    } else await this.json(`${this.tab()}/navigate`, { url: url.href });
-    if (this.captureChallenges) await this.evaluate(installChallengeCapture);
+    this.pageStatus = undefined;
+    await (this.tabId === undefined
+      ? this.openTab(url.href)
+      : this.load(`${this.tab()}/navigate`, { url: url.href }));
     return { url: promotionPublicUrl(await this.currentUrl()) };
   }
 
@@ -222,6 +225,7 @@ export class PromotionBrowser {
       await readPromotionBrowserSnapshot({
         url,
         targetId: this.target.id,
+        httpStatus: this.pageStatus,
         scope: requestedScope,
         options: this.options,
         readSnapshot: (parameters) =>
@@ -233,18 +237,27 @@ export class PromotionBrowser {
     return { url: promotionPublicUrl(url), text, publishedAt };
   }
 
-  async action(body: Record<string, unknown>): Promise<unknown> {
+  /**
+   * Performs one native action, at most once. Unless the error says that the
+   * page saw no input, a failed action may still have taken effect.
+   */
+  async action(body: Record<string, unknown>): Promise<PromotionActionResult> {
     const before = await this.currentUrl();
-    // Humanized input skips topmost checks and samples a different point each time.
-    const nativeBody =
-      body["kind"] === "click" ? { ...body, humanize: false } : body;
-    const result = await this.json(`${this.tab()}/action`, nativeBody);
+    // An action can replace the page, and its report has no HTTP status.
+    this.pageStatus = undefined;
+    const result = parsePromotionActionResult(
+      await this.json(
+        `${this.tab()}/action`,
+        // Checked actions refuse covered or hidden controls. Humanized input
+        // samples a different point each time.
+        { ...body, checked: true, humanize: false },
+        PAGE_TIMEOUT_MS,
+      ),
+    );
+    for (const id of result.openedTabIds) this.openedTabs.add(id);
     const after = await this.currentUrl();
     await followCreatedRedditPost(this.target, after, this.open.bind(this));
-    if (after !== before) {
-      this.controls.clear();
-      if (this.captureChallenges) await this.evaluate(installChallengeCapture);
-    }
+    if (after !== before || result.navigated) this.controls.clear();
     return result;
   }
 
@@ -284,7 +297,7 @@ export class PromotionBrowser {
   }
   async controlState(ref: string) {
     await this.accessibleControl(ref);
-    const query = new URLSearchParams({ selector: ref });
+    const query = new URLSearchParams({ selector: ref, checked: "true" });
     const visible = z
       .object({ visible: z.boolean(), onScreen: z.boolean().optional() })
       .parse(await this.json(`${this.tab()}/visible?${query.toString()}`));
@@ -309,13 +322,13 @@ export class PromotionBrowser {
   /** Native hover may scroll/expose menus; it validates pointer access without forcing a click. */
   async preparePointer(ref: string): Promise<void> {
     await this.accessibleControl(ref);
-    await this.action({ kind: "hover", ref, humanize: false });
+    await this.action({ kind: "hover", ref });
     await this.accessibleControl(ref);
   }
   async followLink(
     body: Record<string, unknown>,
     address: string,
-  ): Promise<unknown> {
+  ): Promise<PromotionActionResult> {
     assertPromotionUrl(this.target, address);
     if (this.target.account === "reddit")
       await this.options.beforeRedditNavigation?.();
@@ -323,7 +336,7 @@ export class PromotionBrowser {
   }
   async attribute(selector: string, name: string): Promise<string | null> {
     await this.currentUrl();
-    const query = new URLSearchParams({ selector, name });
+    const query = new URLSearchParams({ selector, name, checked: "true" });
     const result = await this.json(`${this.tab()}/attr?${query.toString()}`);
     return z.object({ value: z.string().nullable() }).parse(result).value;
   }
@@ -343,7 +356,6 @@ export class PromotionBrowser {
     return node;
   }
   async challenge(): Promise<PromotionChallenge> {
-    await this.evaluate(installChallengeCapture);
     const websiteURL = await this.currentUrl();
     const widget = z
       .object({
@@ -379,45 +391,6 @@ export class PromotionBrowser {
     return z.boolean().parse(present) && !(await this.hasCaptchaResponse());
   }
 
-  async solveCloudflare() {
-    const before = await this.currentUrl();
-    if (this.lastSnapshot?.url !== before)
-      throw new Error("Take a scanned snapshot of this challenge page first");
-    if (!z.boolean().parse(await this.evaluate(cloudflareInterstitial)))
-      throw new Error(
-        "Native solver requires a Cloudflare interstitial without a publication or login form",
-      );
-    if (this.cloudflarePages.has(before) || this.cloudflarePages.size >= 2)
-      throw new Error(
-        "Native Cloudflare attempt already used for this page or run",
-      );
-    this.cloudflarePages.add(before);
-    this.controls.clear();
-    this.lastSnapshot = undefined;
-    this.challengeState = undefined;
-    const response = await this.request(
-      `${this.tab()}/solve/cloudflare`,
-      { maxAttempts: 1, timeout: 60_000 },
-      this.signal,
-      70_000,
-    );
-    const result = CloudflareResultSchema.parse(await response.json());
-    const handoff = result.handoff === "paused_handoff";
-    const after = handoff ? before : await this.currentUrl();
-    const solved =
-      !handoff &&
-      result.solved &&
-      !z.boolean().parse(await this.evaluate(cloudflareChallengeActive));
-    return {
-      solver: result.solver,
-      solved,
-      attempts: result.attempts,
-      handoff,
-      url: promotionPublicUrl(after),
-      formSubmitted: false,
-    };
-  }
-
   async applyChallenge(token: string): Promise<void> {
     await this.currentUrl();
     if (this.challengeState?.websiteURL !== (await this.currentUrl()))
@@ -432,11 +405,18 @@ export class PromotionBrowser {
 
   async screenshot() {
     await this.currentUrl();
-    return readPromotionScreenshot(this.tab(), this.request.bind(this));
+    return readPromotionScreenshot(this.tab(), (suffix) =>
+      this.request(suffix),
+    );
   }
 
   pairedReceipt() {
-    return readPairedPromotionReceipt(this.tab(), this.json.bind(this));
+    const path = this.tab();
+    return readPairedPromotionReceipt(
+      path,
+      decodeURIComponent(path.slice("/v1/tabs/".length)),
+      (suffix) => this.json(suffix),
+    );
   }
 
   /** Independently reread the last successful region on this same receipt page. */
@@ -449,17 +429,6 @@ export class PromotionBrowser {
     return this.lastSnapshot?.url === url ? this.lastSnapshot.scope : undefined;
   }
 
-  private async instanceTabs(signal: AbortSignal) {
-    if (this.instanceId === undefined)
-      throw new Error("Owned browser instance is missing");
-    const response = await this.request(
-      `/instances/${encodeURIComponent(this.instanceId)}/tabs`,
-      undefined,
-      signal,
-    );
-    return z.array(IdentifierSchema).parse(await response.json());
-  }
-
   private keepRedditTab() {
     return (
       this.target.account === "reddit" &&
@@ -467,37 +436,42 @@ export class PromotionBrowser {
     );
   }
 
+  private async closeTab(id: string, signal: AbortSignal) {
+    const response = await this.request(
+      `/v1/tabs/${encodeURIComponent(id)}/close`,
+      { keepLastHeadedPage: true },
+      { signal },
+    );
+    return ClosedTabSchema.parse(await response.json());
+  }
+
   async close(): Promise<void> {
-    if (await this.profile.close(this.baseUrl, this.token)) {
+    if (await this.profile.close(this.connection)) {
       this.tabId = undefined;
-      this.instanceId = undefined;
       return;
     }
     if (this.tabId === undefined) return;
-    const cleanupSignal = AbortSignal.timeout(10_000);
-    if (this.preserveLastTab && this.instanceId !== undefined) {
-      const tabs = await this.instanceTabs(cleanupSignal);
-      if (tabs.length === 1 && (tabs[0]?.id ?? tabs[0]?.tabId) === this.tabId) {
-        if (this.keepRedditTab()) return;
-        // Closing the last headed window leaves Chrome unable to create a
-        // later tab. Keep one clean landing page, not a verification form.
-        await this.request(
-          `${this.tab()}/navigate`,
-          { url: this.target.url },
-          cleanupSignal,
-        );
-        return;
+    const cleanupSignal = AbortSignal.timeout(CLEANUP_TIMEOUT_MS);
+    for (const id of this.openedTabs) {
+      try {
+        await this.closeTab(id, cleanupSignal);
+      } catch (error) {
+        // The page may have closed its own popup already.
+        if (!(
+          error instanceof PromotionBrowserHttpError && error.status === 404
+        ))
+          throw error;
       }
     }
-    await this.request(`${this.tab()}/close`, {}, cleanupSignal);
-    const deadline = Date.now() + 5000;
-    for (;;) {
-      const remainingTabs = await this.instanceTabs(cleanupSignal);
-      if (!remainingTabs.some((tab) => (tab.id ?? tab.tabId) === this.tabId))
-        return;
-      if (Date.now() >= deadline)
-        throw new Error("Owned task tab did not finish closing");
-      await Bun.sleep(50);
-    }
+    this.openedTabs.clear();
+    const { kept } = await this.closeTab(this.tabId, cleanupSignal);
+    if (!kept || this.keepRedditTab()) return;
+    // Closing the last headed window leaves Chrome unable to create a
+    // later tab. Keep one clean landing page, not a verification form.
+    await this.request(
+      `${this.tab()}/navigate`,
+      { url: this.target.url },
+      { signal: cleanupSignal },
+    );
   }
 }

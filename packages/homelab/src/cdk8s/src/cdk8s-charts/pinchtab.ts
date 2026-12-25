@@ -33,7 +33,7 @@ export function createPinchtabChart(app: App) {
 
   createPinchtabDeployment(chart);
 
-  // NetworkPolicy: allow ingress from Temporal promotion-worker, Bazarr, Streambot, Media, and Tailscale
+  // NetworkPolicy: allow ingress from Bazarr, Streambot, Media, and Tailscale
   // (dashboard/API access via TailscaleIngress) on the pinchtab port.
   new KubeNetworkPolicy(chart, "pinchtab-ingress-netpol", {
     metadata: { name: "pinchtab-ingress-netpol" },
@@ -43,10 +43,6 @@ export function createPinchtabChart(app: App) {
       ingress: [
         {
           from: [
-            {
-              ...nsPeer("temporal"),
-              podSelector: { matchLabels: { component: "promotion-worker" } },
-            },
             {
               ...nsPeer("media"),
               podSelector: { matchLabels: { app: "bazarr" } },

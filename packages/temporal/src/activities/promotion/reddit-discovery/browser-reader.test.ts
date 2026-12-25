@@ -866,7 +866,9 @@ describe("observed Reddit account blockers", () => {
     expect(() => account.assertRequest("/tabs/composer/action")).toThrow(
       "Verification required",
     );
-    expect(() => account.assertRequest("/tabs/composer/close")).not.toThrow();
+    expect(() =>
+      account.assertRequest("/v1/tabs/composer/close"),
+    ).not.toThrow();
     expect(failed).toBe(false);
   });
 

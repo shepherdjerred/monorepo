@@ -3,7 +3,10 @@ import { assertPromotionUrl } from "#shared/promotion/model.ts";
 import type { PromotionBrowser } from "#activities/promotion/browser.ts";
 import type { AccessibleNode } from "#activities/promotion/access/browser-snapshot.ts";
 import type { PromotionTaskJournal } from "./task.ts";
-import { promotionObservationText } from "./observation.ts";
+import {
+  promotionObservationIsDialogOnly,
+  promotionObservationText,
+} from "./observation.ts";
 
 export function isPublicNewsPlacement(target: PromotionTarget, url: string) {
   const expected = new URL(target.url);
@@ -120,8 +123,10 @@ export class PromotionNewsControls {
 
   private assertPublicBaseline() {
     const { target, body, journal } = this.input;
-    const canonical = journal.observations.filter((item) =>
-      isPublicNewsPlacement(target, item.url),
+    const canonical = journal.observations.filter(
+      (item) =>
+        isPublicNewsPlacement(target, item.url) &&
+        !promotionObservationIsDialogOnly(item.text),
     );
     if (canonical.length === 0)
       throw new Error(

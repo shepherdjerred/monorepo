@@ -63,6 +63,13 @@ const workspaces = new Map<string, WorkspacePackage>([
     { dir: "packages/browser/", workspaceDependencies: [] },
   ],
   [
+    "@shepherdjerred/temporal",
+    {
+      dir: "packages/temporal/",
+      workspaceDependencies: ["@shepherdjerred/browser"],
+    },
+  ],
+  [
     "@shepherdjerred/console-ui",
     { dir: "packages/console-ui/", workspaceDependencies: [] },
   ],
@@ -400,8 +407,13 @@ describe("Vitest browser-mode targets", () => {
       ".",
       workspaces,
     );
-    expect(packages(selection)).toEqual(["@shepherdjerred/browser"]);
+    // Promotion's client is tested against this service, so it runs too.
+    expect(packages(selection)).toEqual([
+      "@shepherdjerred/browser",
+      "@shepherdjerred/temporal",
+    ]);
     expect(selection.targets.map((target) => playwrightTask(target))).toEqual([
+      "test:browser",
       "test:browser",
     ]);
   });
