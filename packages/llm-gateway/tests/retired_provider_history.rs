@@ -227,6 +227,6 @@ async fn retired_provider_history_remains_readable_while_writes_and_routes_fail(
     assert_eq!(quotas.len(), 1);
     assert_eq!(quotas[0].provider, moonshot);
 
-    telemetry.abort_worker().await;
+    telemetry.finish(std::time::Duration::ZERO).await;
     Ok(())
 }

@@ -59,6 +59,7 @@ tokio-rustls = { version = "0.26", default-features = false, features = [
   "tls12",
   "logging",
 ] }
+tokio-util = { version = "0.7", features = ["rt"] }
 tokio-tungstenite = { version = "0.26", default-features = false, features = [
   "connect",
   "handshake",

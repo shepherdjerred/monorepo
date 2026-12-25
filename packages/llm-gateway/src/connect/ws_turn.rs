@@ -39,6 +39,7 @@ pub(super) struct WsTurn {
     request: Option<RequestFrame>,
     request_names_model: bool,
     first_output_at: Option<DateTime<Utc>>,
+    in_progress: bool,
     session_started_at: DateTime<Utc>,
 }
 
@@ -50,6 +51,7 @@ impl WsTurn {
             request: None,
             request_names_model: false,
             first_output_at: None,
+            in_progress: false,
             session_started_at,
         }
     }
@@ -59,6 +61,12 @@ impl WsTurn {
             return;
         };
         self.started_at.get_or_insert(at);
+        if matches!(
+            probe.kind.as_str(),
+            Some("response.create" | "response.append")
+        ) {
+            self.in_progress = true;
+        }
         let names_model = probe.model.is_string();
         if !names_model && self.request_names_model {
             self.model_request = self.request.take();
@@ -88,6 +96,10 @@ impl WsTurn {
                 }
                 used_tokens.then_some(ServerSignal::Completed)
             }
+            "error" => {
+                self.in_progress = false;
+                None
+            }
             kind => {
                 if kind.ends_with(".delta") {
                     self.first_output_at.get_or_insert(at);
@@ -113,6 +125,11 @@ impl WsTurn {
                 timestamp: at,
             }])
             .collect()
+    }
+
+    /// Whether the client waits for a response.
+    pub(super) fn in_progress(&self) -> bool {
+        self.in_progress
     }
 
     pub(super) fn started_at(&self) -> DateTime<Utc> {

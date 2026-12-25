@@ -1,14 +1,14 @@
-//! The Realtime WebSocket bridge: one session, one recorded turn.
+//! The Realtime WebSocket bridge. Each response of a session is a recorded turn of its own.
 
 use super::{
-    RejectionRecorder, ReverseProxyState, error_response, record_api_turn, resolve_upstream_key,
-    sanitize_headers_for_capture,
+    RejectionRecorder, ReverseProxyState, error_response, random_hex_16, record_api_turn,
+    resolve_upstream_key, sanitize_headers_for_capture,
 };
 use crate::types::{
     BillingMode, CallerContext, CapturedTurn, CostBasis, GatewayError, GatewayStore,
     NormalizedUsage, Provider, VirtualKeyRecord,
 };
-use crate::usage::{accumulate_usage, extract_usage_from_value};
+use crate::usage::extract_usage_from_value;
 use axum::extract::FromRequestParts;
 use axum::extract::ws::{Message as AxumWsMessage, WebSocket, WebSocketUpgrade};
 use axum::http::HeaderValue;
@@ -17,6 +17,7 @@ use chrono::{DateTime, Utc};
 use futures_util::{SinkExt, StreamExt};
 use serde_json::Value;
 use std::collections::HashMap;
+use std::pin::pin;
 use std::sync::Arc;
 use std::time::Instant;
 use tokio_tungstenite::tungstenite::Message as TungsteniteMessage;
@@ -31,13 +32,18 @@ pub(super) struct RealtimeSessionMeta {
     pub(super) timer: Instant,
 }
 
-struct RealtimeBridgeContext {
+/// A session and what it has recorded so far.
+struct RealtimeSession {
     state: Arc<ReverseProxyState>,
     meta: RealtimeSessionMeta,
     model: String,
     /// Set when the session's tokens count against a rate limit.
     rate_limited_key: Option<Uuid>,
     request_headers: HashMap<String, String>,
+    response_model: Option<String>,
+    /// The provider is working on a response, which it charges for.
+    responding: bool,
+    has_recorded: bool,
 }
 
 pub(super) async fn handle_realtime_ws(
@@ -122,16 +128,22 @@ pub(super) async fn handle_realtime_ws(
     };
 
     let captured_req_headers = sanitize_headers_for_capture(&parts.headers);
-    let bridge_ctx = RealtimeBridgeContext {
+    // The upgraded connection is no longer one that the server waits for.
+    let held = state.lifecycle.hold();
+    let session = RealtimeSession {
         state,
         meta,
         model,
         rate_limited_key,
         request_headers: captured_req_headers,
+        response_model: None,
+        responding: false,
+        has_recorded: false,
     };
 
     ws_upgrade.on_upgrade(move |client_ws| async move {
-        bridge_realtime_websocket(client_ws, upstream_ws, bridge_ctx).await;
+        bridge_realtime_websocket(client_ws, upstream_ws, session).await;
+        drop(held);
     })
 }
 
@@ -140,120 +152,146 @@ async fn bridge_realtime_websocket(
     upstream_ws: tokio_tungstenite::WebSocketStream<
         tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>,
     >,
-    ctx: RealtimeBridgeContext,
+    mut session: RealtimeSession,
 ) {
-    let RealtimeBridgeContext {
-        state,
-        meta,
-        model,
-        rate_limited_key,
-        request_headers,
-    } = ctx;
-    let RealtimeSessionMeta {
-        caller,
-        trace_id,
-        span_id,
-        started_at,
-        timer,
-    } = meta;
     let (mut client_tx, mut client_rx) = client_ws.split();
     let (mut upstream_tx, mut upstream_rx) = upstream_ws.split();
-
-    let mut total_usage = NormalizedUsage::default();
-    let mut response_model: Option<String> = None;
-    let mut unpriced_basis = CostBasis::NotApplicable;
+    let lifecycle = session.state.lifecycle.clone();
+    let mut expired = pin!(lifecycle.clone().expired());
 
     loop {
         tokio::select! {
+            () = &mut expired => break,
+            () = lifecycle.closing(), if !session.responding => {
+                let _ = client_tx.send(AxumWsMessage::Close(None)).await;
+                break;
+            }
             client_msg = client_rx.next() => {
-                match client_msg {
-                    Some(Ok(msg)) => {
-                        if let Some(t_msg) = axum_to_tungstenite(msg)
-                            && upstream_tx.send(t_msg).await.is_err()
-                        {
-                            break;
-                        }
-                    }
-                    _ => break,
+                let Some(Ok(msg)) = client_msg else { break };
+                if lifecycle.is_closing() && may_start_response(&msg) {
+                    continue;
+                }
+                if let Some(msg) = axum_to_tungstenite(msg)
+                    && upstream_tx.send(msg).await.is_err()
+                {
+                    break;
                 }
             }
             upstream_msg = upstream_rx.next() => {
-                match upstream_msg {
-                    Some(Ok(msg)) => {
-                        if let TungsteniteMessage::Text(ref text) = msg
-                            && let Ok(val) = serde_json::from_str::<Value>(text.as_str())
-                        {
-                            if let Some(m) = val.pointer("/response/model").and_then(Value::as_str) {
-                                response_model = Some(m.to_owned());
-                            }
-                            if val.get("type").and_then(Value::as_str) == Some("response.done") {
-                                if val.pointer("/response/status").and_then(Value::as_str) == Some("completed") {
-                                    unpriced_basis = CostBasis::Unknown;
-                                }
-                                let mut turn_usage = NormalizedUsage::default();
-                                extract_usage_from_value(&mut turn_usage, &val);
-                                accumulate_usage(&mut total_usage, &turn_usage);
-                                if let Some(key_id) = rate_limited_key {
-                                    count_session_tokens(state.store.as_ref(), key_id, &turn_usage)
-                                        .await;
-                                }
-                            }
-                        }
-                        if let Some(a_msg) = tungstenite_to_axum(msg)
-                            && client_tx.send(a_msg).await.is_err()
-                        {
-                            break;
-                        }
-                    }
-                    _ => break,
+                let Some(Ok(msg)) = upstream_msg else { break };
+                if let TungsteniteMessage::Text(text) = &msg
+                    && let Ok(event) = serde_json::from_str(text.as_str())
+                {
+                    session.observe(&event).await;
+                }
+                if let Some(msg) = tungstenite_to_axum(msg)
+                    && client_tx.send(msg).await.is_err()
+                {
+                    break;
                 }
             }
         }
     }
+    session.end().await;
+}
 
-    let ended_at = Utc::now();
-    let duration_ms = u64::try_from(timer.elapsed().as_millis()).unwrap_or(u64::MAX);
-    let model_for_cost = response_model.as_deref().unwrap_or(&model);
-    let price = state
-        .catalog
-        .price_usage(model_for_cost, &total_usage, ended_at)
-        .or_else(|| state.catalog.price_usage(&model, &total_usage, ended_at));
-    if total_usage.has_priceable_usage() {
-        unpriced_basis = CostBasis::Unknown;
+impl RealtimeSession {
+    /// Take from a server event what there is to record.
+    async fn observe(&mut self, event: &Value) {
+        if let Some(model) = event.pointer("/response/model").and_then(Value::as_str) {
+            self.response_model = Some(model.to_owned());
+        }
+        match event.get("type").and_then(Value::as_str) {
+            Some("response.created") => {
+                self.responding = true;
+                self.restart_timer();
+            }
+            Some("response.done") => {
+                let mut usage = NormalizedUsage::default();
+                extract_usage_from_value(&mut usage, event);
+                if let Some(key_id) = self.rate_limited_key {
+                    count_session_tokens(self.state.store.as_ref(), key_id, &usage).await;
+                }
+                let status = event.pointer("/response/status").and_then(Value::as_str);
+                let ran = status == Some("completed") || usage.has_priceable_usage();
+                self.record(usage, ran).await;
+                self.responding = false;
+                self.restart_timer();
+            }
+            _ => {}
+        }
     }
-    let mut turn = CapturedTurn {
-        trace_id,
-        span_id,
-        parent_span_id: caller.parent_span_id.clone(),
-        billing_mode: BillingMode::Api,
-        provider: Provider::Openai,
-        model,
-        response_model,
-        operation: "realtime".to_owned(),
-        endpoint: "/openai/v1/realtime".to_owned(),
-        caller,
-        status_code: 101,
-        duration_ms,
-        usage: total_usage,
-        ttft_ms: None,
-        catalog_cost_usd: None,
-        gross_catalog_cost_usd: None,
-        complimentary_discount_usd: 0.0,
-        cost_basis: Some(unpriced_basis),
-        cost_basis_model: None,
-        fallback_count: 0,
-        tier_rate_missing: false,
-        request_headers,
-        response_headers: HashMap::new(),
-        request_body: Value::Null,
-        response_body: Value::Null,
-        started_at,
-        ended_at,
-    };
-    if let Some(price) = price {
-        turn.apply_price(price);
+
+    fn restart_timer(&mut self) {
+        self.meta.started_at = Utc::now();
+        self.meta.timer = Instant::now();
     }
-    record_api_turn(state.store.as_ref(), state.telemetry.as_ref(), turn).await;
+
+    /// Record a response that was cut off, or that there was none in the whole session.
+    async fn end(mut self) {
+        if self.responding || !self.has_recorded {
+            self.record(NormalizedUsage::default(), self.responding)
+                .await;
+        }
+    }
+
+    /// Record one response. Without a price it is `unknown` if a model `ran`.
+    async fn record(&mut self, usage: NormalizedUsage, ran: bool) {
+        let ended_at = Utc::now();
+        let catalog = &self.state.catalog;
+        let model_for_cost = self.response_model.as_deref().unwrap_or(&self.model);
+        let price = catalog
+            .price_usage(model_for_cost, &usage, ended_at)
+            .or_else(|| catalog.price_usage(&self.model, &usage, ended_at));
+        let span_id = if self.has_recorded {
+            random_hex_16()
+        } else {
+            self.meta.span_id.clone()
+        };
+        self.has_recorded = true;
+        let mut turn = CapturedTurn {
+            trace_id: self.meta.trace_id.clone(),
+            span_id,
+            parent_span_id: self.meta.caller.parent_span_id.clone(),
+            billing_mode: BillingMode::Api,
+            provider: Provider::Openai,
+            model: self.model.clone(),
+            response_model: self.response_model.clone(),
+            operation: "realtime".to_owned(),
+            endpoint: "/openai/v1/realtime".to_owned(),
+            caller: self.meta.caller.clone(),
+            status_code: 101,
+            duration_ms: u64::try_from(self.meta.timer.elapsed().as_millis()).unwrap_or(u64::MAX),
+            usage,
+            ttft_ms: None,
+            catalog_cost_usd: None,
+            gross_catalog_cost_usd: None,
+            complimentary_discount_usd: 0.0,
+            cost_basis: Some(if ran {
+                CostBasis::Unknown
+            } else {
+                CostBasis::NotApplicable
+            }),
+            cost_basis_model: None,
+            fallback_count: 0,
+            tier_rate_missing: false,
+            request_headers: self.request_headers.clone(),
+            response_headers: HashMap::new(),
+            request_body: Value::Null,
+            response_body: Value::Null,
+            started_at: self.meta.started_at,
+            ended_at,
+        };
+        if let Some(price) = price {
+            turn.apply_price(price);
+        }
+        record_api_turn(
+            self.state.store.as_ref(),
+            self.state.telemetry.as_ref(),
+            turn,
+        )
+        .await;
+    }
 }
 
 /// A session is admitted before it has used any tokens, so each response counts when it finishes.
@@ -261,6 +299,17 @@ async fn count_session_tokens(store: &dyn GatewayStore, key_id: Uuid, usage: &No
     let tokens = i64::try_from(usage.total_tokens).unwrap_or(i64::MAX);
     if let Err(err) = store.adjust_rate_tokens(key_id, None, tokens).await {
         tracing::warn!(error = %err, "failed to count realtime tokens");
+    }
+}
+
+/// Whether a client message may lead to another response. Audio may too, as the provider can
+/// answer when the speaker stops.
+fn may_start_response(msg: &AxumWsMessage) -> bool {
+    match msg {
+        AxumWsMessage::Text(text) => !serde_json::from_str::<Value>(text)
+            .is_ok_and(|event| event["type"] == "response.cancel"),
+        AxumWsMessage::Binary(_) => true,
+        AxumWsMessage::Ping(_) | AxumWsMessage::Pong(_) | AxumWsMessage::Close(_) => false,
     }
 }
 

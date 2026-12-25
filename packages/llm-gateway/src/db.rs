@@ -14,7 +14,7 @@ use crate::types::{
 };
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-use sqlx::postgres::{PgPoolOptions, PgRow};
+use sqlx::postgres::PgRow;
 use sqlx::types::Json;
 use sqlx::{PgPool, Row};
 use std::collections::{BTreeMap, HashMap};
@@ -25,6 +25,7 @@ mod aliases;
 mod keys;
 mod limits;
 mod migrations;
+mod pool;
 use aliases::{ALIAS_COLUMNS, row_to_alias};
 use keys::row_to_virtual_key;
 
@@ -46,12 +47,7 @@ impl PostgresStore {
 
     /// Connect to PostgreSQL and run embedded schema migrations.
     pub async fn connect_and_migrate(database_url: &str) -> Result<Self, GatewayError> {
-        let pool = PgPoolOptions::new()
-            .max_connections(16)
-            .connect(database_url)
-            .await
-            .map_err(|err| GatewayError::Storage(format!("postgres connect failed: {err}")))?;
-
+        let pool = pool::connect(database_url).await?;
         migrations::run(&pool).await?;
 
         Ok(Self { pool })

@@ -40,16 +40,18 @@ pub(super) struct TeeStream<S> {
     buf: Vec<u8>,
     truncated: bool,
     max_bytes: usize,
+    expired: Pin<Box<dyn Future<Output = ()> + Send>>,
     tx: Option<oneshot::Sender<TeeCapture>>,
 }
 
 impl<S> TeeStream<S> {
-    /// Keep up to `max_bytes` for the archive.
+    /// Keep up to `max_bytes` for the archive. The stream breaks off once `expired` is over.
     pub(super) fn new(
         inner: S,
         observer: ResponseObserver,
         tx: oneshot::Sender<TeeCapture>,
         max_bytes: usize,
+        expired: impl Future<Output = ()> + Send + 'static,
     ) -> Self {
         Self {
             inner: Box::pin(inner),
@@ -57,6 +59,7 @@ impl<S> TeeStream<S> {
             buf: Vec::new(),
             truncated: false,
             max_bytes,
+            expired: Box::pin(expired),
             tx: Some(tx),
         }
     }
@@ -86,6 +89,10 @@ where
     type Item = Result<Bytes, std::io::Error>;
 
     fn poll_next(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
+        if self.tx.is_some() && self.expired.as_mut().poll(cx).is_ready() {
+            self.flush_capture();
+            return Poll::Ready(Some(Err(std::io::Error::other("the gateway is stopping"))));
+        }
         match self.inner.as_mut().poll_next(cx) {
             Poll::Pending => Poll::Pending,
             Poll::Ready(Some(Ok(chunk))) => {

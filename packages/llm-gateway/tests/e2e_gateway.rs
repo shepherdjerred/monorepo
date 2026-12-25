@@ -287,7 +287,7 @@ async fn e2e_reverse_proxy_alias_budget_metrics_and_admin() -> Result<(), Box<dy
         Some("0123456789abcdef0123456789abcdef")
     );
 
-    telemetry.abort_worker().await;
+    telemetry.finish(Duration::ZERO).await;
     Ok(())
 }
 
@@ -490,6 +490,6 @@ async fn e2e_connect_proxy_captures_muse_quota_and_trace() -> Result<(), Box<dyn
 
     let _ = shutdown_tx.send(true);
     let _ = proxy_task.await;
-    telemetry.abort_worker().await;
+    telemetry.finish(Duration::ZERO).await;
     Ok(())
 }

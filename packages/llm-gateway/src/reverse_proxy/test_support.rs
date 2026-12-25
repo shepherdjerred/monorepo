@@ -20,12 +20,16 @@ use tokio_tungstenite::tungstenite::client::IntoClientRequest;
 
 type BoxError = Box<dyn std::error::Error>;
 
+pub(super) type RealtimeClient =
+    tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>;
+
 pub(super) struct Gateway {
     addr: std::net::SocketAddr,
     key: String,
     key_id: Uuid,
     store: Arc<MemoryStore>,
     telemetry: Arc<RecordingTelemetry>,
+    pub(super) lifecycle: Lifecycle,
     client: reqwest::Client,
 }
 
@@ -102,20 +106,22 @@ impl Gateway {
         };
         adjust(&mut config);
         let telemetry = Arc::new(RecordingTelemetry::default());
-        let addr = serve(router(Arc::new(ReverseProxyState::new(
+        let state = ReverseProxyState::new(
             Arc::new(config),
             store.clone(),
             Arc::new(PolicyEngine::new(store.clone())),
             Arc::new(catalog),
             telemetry.clone(),
-        )?)))
-        .await?;
+        )?;
+        let lifecycle = state.lifecycle.clone();
+        let addr = serve(router(Arc::new(state))).await?;
         Ok(Self {
             addr,
             key,
             key_id: record.id,
             store,
             telemetry,
+            lifecycle,
             client: reqwest::Client::new(),
         })
     }
@@ -154,16 +160,20 @@ impl Gateway {
     }
 
     pub(super) async fn realtime_first_text(&self, query: &str) -> Result<String, BoxError> {
+        let mut ws = self.realtime(query).await?;
+        let text = ws.next().await.ok_or("no realtime frame")??.into_text()?;
+        let _ = ws.close(None).await;
+        Ok(text.as_str().to_owned())
+    }
+
+    pub(super) async fn realtime(&self, query: &str) -> Result<RealtimeClient, BoxError> {
         let mut req =
             format!("ws://{}/openai/v1/realtime{query}", self.addr).into_client_request()?;
         req.headers_mut().insert(
             "authorization",
             HeaderValue::from_str(&format!("Bearer {}", self.key))?,
         );
-        let (mut ws, _) = tokio_tungstenite::connect_async(req).await?;
-        let text = ws.next().await.ok_or("no realtime frame")??.into_text()?;
-        let _ = ws.close(None).await;
-        Ok(text.as_str().to_owned())
+        Ok(tokio_tungstenite::connect_async(req).await?.0)
     }
 
     /// Wait for the next recorded turn and take it.

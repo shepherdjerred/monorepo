@@ -53,8 +53,13 @@ test("an activated service renders HA workload, Postgres, 1Password secrets, CA 
   expect(deployment).toMatchObject({
     spec: {
       replicas: 2,
+      strategy: {
+        type: "RollingUpdate",
+        rollingUpdate: { maxSurge: 1, maxUnavailable: 0 },
+      },
       template: {
         spec: {
+          terminationGracePeriodSeconds: 900,
           securityContext: {
             fsGroup: 1000,
             runAsNonRoot: true,

@@ -1,6 +1,7 @@
 use super::*;
 use crate::archive::ArchiveConfig;
 use crate::db::MemoryStore;
+use crate::lifecycle::TELEMETRY_LIMIT;
 use crate::types::BudgetPeriod;
 use crate::types::limits::BudgetScope;
 use crate::types::routing::{FallbackAttempt, FallbackOutcome, FallbackReason};
@@ -198,7 +199,7 @@ async fn telemetry_pipeline_persists_archive_and_quota() -> Result<(), Box<dyn s
 
     pipeline.record_turn(turn.clone()).await;
     pipeline
-        .process_event_now(TelemetryEvent::Turn(Box::new(turn)))
+        .process_event_now(TelemetryEvent::Turn(Box::new(turn.clone())))
         .await;
 
     let traces = store.query_traces(TraceQuery::default()).await?;
@@ -207,6 +208,14 @@ async fn telemetry_pipeline_persists_archive_and_quota() -> Result<(), Box<dyn s
 
     let rendered = pipeline.render_metrics()?;
     assert!(rendered.contains("gateway_llm_requests_total"));
-    pipeline.abort_worker().await;
+
+    for n in 1..=5 {
+        let mut queued = turn.clone();
+        queued.span_id = format!("{n:016x}");
+        pipeline.record_turn(queued).await;
+    }
+    pipeline.finish(TELEMETRY_LIMIT).await;
+    let traces = store.query_traces(TraceQuery::default()).await?;
+    assert_eq!(traces.len(), 6, "what is queued is written before the end");
     Ok(())
 }

@@ -2,6 +2,7 @@ use crate::anthropic_batch::admission::BatchAdmission;
 use crate::anthropic_batch::ledger::{BatchLedger, BatchReservation, OwnedBatch};
 use crate::catalog::ModelCatalog;
 use crate::config::GatewayConfig;
+use crate::lifecycle::Lifecycle;
 use crate::policy::{PolicyEngine, check_key_active};
 use crate::types::{CallerContext, GatewayError, PolicyRejection, VirtualKeyRecord};
 use axum::body::{Body, Bytes};
@@ -86,6 +87,7 @@ pub(crate) struct BatchProxy {
     catalog: Arc<ModelCatalog>,
     config: Arc<GatewayConfig>,
     http: reqwest::Client,
+    lifecycle: Lifecycle,
 }
 
 #[derive(Deserialize)]
@@ -124,6 +126,7 @@ impl BatchProxy {
         pool: PgPool,
         config: Arc<GatewayConfig>,
         catalog: Arc<ModelCatalog>,
+        lifecycle: Lifecycle,
     ) -> Result<Self, GatewayError> {
         let http = reqwest::Client::builder()
             .redirect(reqwest::redirect::Policy::none())
@@ -138,6 +141,7 @@ impl BatchProxy {
             catalog,
             config,
             http,
+            lifecycle,
         })
     }
 
@@ -246,7 +250,7 @@ impl BatchProxy {
         // Keep the short create/commit sequence alive if the submitting client
         // disconnects after passing admission. A lost provider response leaves
         // the durable reservation charged and operator-visible for recovery.
-        let response = tokio::spawn(async move {
+        let response = self.lifecycle.spawn(async move {
             let result = owned
                 .submit(
                     reservation,

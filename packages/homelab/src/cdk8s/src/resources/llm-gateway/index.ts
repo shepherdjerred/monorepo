@@ -1,5 +1,12 @@
-import { ApiObject, JsonPatch, Size, type Chart } from "cdk8s";
-import { Cpu, EnvValue, Secret, Volume } from "cdk8s-plus-31";
+import { ApiObject, Duration, JsonPatch, Size, type Chart } from "cdk8s";
+import {
+  Cpu,
+  DeploymentStrategy,
+  EnvValue,
+  PercentOrAbsolute,
+  Secret,
+  Volume,
+} from "cdk8s-plus-31";
 import {
   IntOrString,
   KubePodDisruptionBudget,
@@ -47,6 +54,17 @@ const TEMPORAL_AGENT_WORKER_PEER = {
   podSelector: { matchLabels: { component: "agent-worker" } },
 };
 const LLM_GATEWAY_REPLICAS = 2;
+const LLM_GATEWAY_ROLLOUT = {
+  // The old Pod keeps serving until a new one is ready.
+  strategy: DeploymentStrategy.rollingUpdate({
+    maxSurge: PercentOrAbsolute.absolute(1),
+    maxUnavailable: PercentOrAbsolute.absolute(0),
+  }),
+  // A stopping gateway ends the requests it has and records them. It takes at most 895 s,
+  // and about 5 s when it has none. `src/lifecycle` in packages/llm-gateway checks its
+  // limits against this value, so change `GRACE_PERIOD` there too.
+  terminationGracePeriod: Duration.seconds(900),
+};
 
 const LLM_GATEWAY_RESOURCES = {
   cpu: { request: Cpu.millis(50), limit: Cpu.millis(500) },
@@ -71,6 +89,7 @@ export function createLlmGatewayDeployment(
         startup: { failureThreshold: 18 },
       },
       deployment: {
+        ...LLM_GATEWAY_ROLLOUT,
         automountServiceAccountToken: false,
         securityContext: {
           fsGroup: 1000,

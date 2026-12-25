@@ -180,38 +180,3 @@ pub(crate) fn finalize_total_tokens(usage: &mut NormalizedUsage) {
             .saturating_add(usage.output_tokens);
     }
 }
-
-pub(crate) fn accumulate_usage(acc: &mut NormalizedUsage, add: &NormalizedUsage) {
-    acc.input_tokens = acc.input_tokens.saturating_add(add.input_tokens);
-    acc.cached_input_tokens = acc
-        .cached_input_tokens
-        .saturating_add(add.cached_input_tokens);
-    acc.cache_read_tokens = acc.cache_read_tokens.saturating_add(add.cache_read_tokens);
-    acc.cache_write_tokens = acc
-        .cache_write_tokens
-        .saturating_add(add.cache_write_tokens);
-    acc.cache_write_5m_tokens = acc
-        .cache_write_5m_tokens
-        .saturating_add(add.cache_write_5m_tokens);
-    acc.cache_write_1h_tokens = acc
-        .cache_write_1h_tokens
-        .saturating_add(add.cache_write_1h_tokens);
-    acc.output_tokens = acc.output_tokens.saturating_add(add.output_tokens);
-    acc.reasoning_tokens = acc.reasoning_tokens.saturating_add(add.reasoning_tokens);
-    acc.total_tokens = acc.total_tokens.saturating_add(add.total_tokens);
-    acc.audio_input_tokens = acc
-        .audio_input_tokens
-        .saturating_add(add.audio_input_tokens);
-    acc.cached_audio_input_tokens = acc
-        .cached_audio_input_tokens
-        .saturating_add(add.cached_audio_input_tokens);
-    acc.audio_output_tokens = acc
-        .audio_output_tokens
-        .saturating_add(add.audio_output_tokens);
-    acc.web_search_requests = acc
-        .web_search_requests
-        .saturating_add(add.web_search_requests);
-    if add.service_tier.is_some() {
-        acc.service_tier.clone_from(&add.service_tier);
-    }
-}
