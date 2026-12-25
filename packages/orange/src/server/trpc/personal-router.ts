@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { loadSavedItems } from "@shepherdjerred/orange/server/saved-items.ts";
 import {
   AccountPreferencesPatchSchema,
   MuteFilterKindSchema,
@@ -140,7 +141,7 @@ function createLibraryRouter(deps: HnTrpcDeps) {
     listSaved: authedProcedure
       .input(z.object({ kind: SavedKindSchema.optional() }).optional())
       .query(({ ctx, input }) =>
-        deps.store.listSavedItems(ctx.viewer.account.id, input?.kind),
+        loadSavedItems(deps, ctx.viewer.account.id, input?.kind),
       ),
 
     toggleBookmark: authedProcedure

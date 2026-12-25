@@ -56,7 +56,7 @@ export function SavedPage(props: { readonly viewer: ViewerState | undefined }) {
   }
 
   return (
-    <div>
+    <div className="hn-saved-page">
       <PageTitle name="Saved" />
       <h1 className="sr-only">Saved &amp; Favorites</h1>
       <TextTabs
@@ -82,11 +82,13 @@ export function SavedPage(props: { readonly viewer: ViewerState | undefined }) {
                   <div>
                     {item.urlSnapshot === null ? (
                       <Link to="/item/$id" params={{ id: String(item.itemId) }}>
-                        {item.titleSnapshot ?? `Item #${String(item.itemId)}`}
+                        {item.titleSnapshot ??
+                          `Not available (item ${String(item.itemId)})`}
                       </Link>
                     ) : (
                       <a href={item.urlSnapshot} rel="noopener noreferrer">
-                        {item.titleSnapshot ?? `Item #${String(item.itemId)}`}
+                        {item.titleSnapshot ??
+                          `Not available (item ${String(item.itemId)})`}
                       </a>
                     )}
                   </div>
@@ -95,11 +97,19 @@ export function SavedPage(props: { readonly viewer: ViewerState | undefined }) {
                       {item.kind === "BOOKMARK" ? "saved" : "hn favorite"}
                     </span>
                     {item.authorSnapshot !== null && (
-                      <span>by {item.authorSnapshot}</span>
+                      <span>
+                        {item.excerptSnapshot !== null && "comment "}by{" "}
+                        <Link
+                          to="/user/$username"
+                          params={{ username: item.authorSnapshot }}
+                        >
+                          {item.authorSnapshot}
+                        </Link>
+                      </span>
                     )}
                     <span aria-hidden="true">|</span>
                     <Link to="/item/$id" params={{ id: String(item.itemId) }}>
-                      comments
+                      {item.excerptSnapshot === null ? "comments" : "context"}
                     </Link>
                     {item.kind === "BOOKMARK" && (
                       <>
@@ -118,6 +128,9 @@ export function SavedPage(props: { readonly viewer: ViewerState | undefined }) {
                       </>
                     )}
                   </div>
+                  {item.excerptSnapshot !== null && (
+                    <p className="hn-richtext">{item.excerptSnapshot}</p>
+                  )}
                 </li>
               ))}
             </ul>

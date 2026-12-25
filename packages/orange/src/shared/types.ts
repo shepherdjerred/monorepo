@@ -143,6 +143,8 @@ export const SavedItemDtoSchema = z.object({
   titleSnapshot: z.string().nullable(),
   urlSnapshot: z.string().nullable(),
   authorSnapshot: z.string().nullable(),
+  /** The start of a saved comment, whose title is its story's. */
+  excerptSnapshot: z.string().nullable(),
   createdAt: z.string(),
 });
 export type SavedItemDto = z.infer<typeof SavedItemDtoSchema>;

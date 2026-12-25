@@ -1,3 +1,4 @@
+import type { UpstreamItemSummary } from "./hn-upstream/types.ts";
 import type {
   AccountPreferences,
   MuteFilterDto,
@@ -36,6 +37,7 @@ import {
   listPrismaMuteFilters,
   listPrismaSavedItems,
   listPrismaUserNotes,
+  describePrismaSavedItems,
   mergePrismaSyncedFavorites,
   mergePrismaSyncedUpvotes,
   removePrismaMuteFilter,
@@ -256,6 +258,13 @@ export class PrismaHnStore extends PrismaCategoryStore implements HnStore {
     },
   ): Promise<void> {
     return setPrismaSavedItem(this.prisma, accountId, input);
+  }
+
+  describeSavedItems(
+    accountId: string,
+    summaries: readonly UpstreamItemSummary[],
+  ): Promise<void> {
+    return describePrismaSavedItems(this.prisma, accountId, summaries);
   }
 
   mergeSyncedFavorites(

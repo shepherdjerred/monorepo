@@ -121,14 +121,16 @@ model StoryVisit {
 }
 
 model SavedItem {
-  accountId      String    @map("account_id")
-  account        Account   @relation(fields: [accountId], references: [id], onDelete: Cascade)
-  itemId         Int       @map("item_id")
-  kind           SavedKind
-  titleSnapshot  String?   @map("title_snapshot")
-  urlSnapshot    String?   @map("url_snapshot")
-  authorSnapshot String?   @map("author_snapshot")
-  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  accountId       String    @map("account_id")
+  account         Account   @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  itemId          Int       @map("item_id")
+  kind            SavedKind
+  titleSnapshot   String?   @map("title_snapshot")
+  urlSnapshot     String?   @map("url_snapshot")
+  authorSnapshot  String?   @map("author_snapshot")
+  /// The start of a saved comment. Null for stories.
+  excerptSnapshot String?   @map("excerpt_snapshot")
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
 
   @@id([accountId, itemId, kind])
   @@index([accountId, createdAt(sort: Desc)])

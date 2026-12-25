@@ -536,16 +536,16 @@
     "packages/orange": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 23956,
-        "modules": 131,
-        "transitivePairs": 2057,
-        "edgesPerModule": 3.37,
-        "exports": 610,
+        "sourceLines": 23991,
+        "modules": 138,
+        "transitivePairs": 2291,
+        "edgesPerModule": 3.49,
+        "exports": 636,
         "entryPoints": 2,
         "versionedIds": 0,
         "workspaceDeps": 10
       },
-      "reason": null
+      "reason": "Saved-item lookups, daily chrono selection and the Catppuccin appearance setting add modules that both stores and the API share."
     },
     "packages/oxlint-config": {
       "mode": "growing",

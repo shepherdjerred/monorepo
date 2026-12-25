@@ -24,6 +24,7 @@ const REQUEST_TIMEOUT_MS = 10_000;
 const ITEM_CACHE_TTL_MS = 45_000;
 const ITEM_CACHE_MAX_ENTRIES = 1000;
 const USER_ACTIVITY_LIMIT = 20;
+const IDS_PER_REQUEST = 100;
 
 export type AlgoliaClientOptions = {
   readonly fetchImpl?: typeof fetch;
@@ -55,6 +56,9 @@ export type AlgoliaClient = {
     dayIso: string,
     limit: number,
   ) => Promise<readonly UpstreamStory[]>;
+  readonly fetchItemsByIds: (
+    ids: readonly number[],
+  ) => Promise<readonly UpstreamSearchHit[]>;
   readonly fetchUserActivity: (
     username: string,
   ) => Promise<AlgoliaUserActivity>;
@@ -224,6 +228,26 @@ export function createAlgoliaClient(
     return hits.flatMap((hit) => mapHitToStory(hit) ?? []);
   }
 
+  async function getItemsByIds(
+    ids: readonly number[],
+  ): Promise<readonly UpstreamSearchHit[]> {
+    const batches: string[] = [];
+    for (let start = 0; start < ids.length; start += IDS_PER_REQUEST) {
+      const batch = ids.slice(start, start + IDS_PER_REQUEST);
+      const params = new URLSearchParams({
+        filters: batch.map((id) => `objectID:${String(id)}`).join(" OR "),
+        hitsPerPage: String(batch.length),
+      });
+      batches.push(`search?${params.toString()}`);
+    }
+    const responses = await Promise.all(
+      batches.map(async (path) =>
+        AlgoliaSearchResponseSchema.parse(await requestJson(path)),
+      ),
+    );
+    return responses.flatMap(({ hits }) => mapSearchHits(hits));
+  }
+
   async function getUserActivity(
     username: string,
   ): Promise<AlgoliaUserActivity> {
@@ -250,6 +274,7 @@ export function createAlgoliaClient(
     searchAlgolia: search,
     fetchFrontPageByDate: getFrontPageByDate,
     fetchTopStoriesByDay: getTopStoriesByDay,
+    fetchItemsByIds: getItemsByIds,
     fetchUserActivity: getUserActivity,
     invalidateItem: (itemId: number) => {
       itemCache.delete(itemId);

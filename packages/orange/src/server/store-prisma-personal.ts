@@ -1,3 +1,4 @@
+import type { UpstreamItemSummary } from "./hn-upstream/types.ts";
 import type { PrismaClient } from "#generated/prisma/client.ts";
 import type {
   MuteFilterDto,
@@ -97,9 +98,29 @@ export async function listPrismaSavedItems(
 ): Promise<readonly SavedItemDto[]> {
   const rows = await prisma.savedItem.findMany({
     where: { accountId, ...(kind === undefined ? {} : { kind }) },
-    orderBy: { createdAt: "desc" },
+    orderBy: [{ createdAt: "desc" }, { itemId: "desc" }],
   });
   return rows.map((row) => toPrismaSavedDto(row));
+}
+
+export async function describePrismaSavedItems(
+  prisma: PrismaClient,
+  accountId: string,
+  summaries: readonly UpstreamItemSummary[],
+): Promise<void> {
+  await prisma.$transaction(
+    summaries.map((summary) =>
+      prisma.savedItem.updateMany({
+        where: { accountId, itemId: summary.id, titleSnapshot: null },
+        data: {
+          titleSnapshot: summary.title,
+          urlSnapshot: summary.url,
+          authorSnapshot: summary.by,
+          excerptSnapshot: summary.excerpt,
+        },
+      }),
+    ),
+  );
 }
 
 export async function mergePrismaSyncedFavorites(

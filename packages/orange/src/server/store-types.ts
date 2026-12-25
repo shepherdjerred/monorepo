@@ -1,3 +1,4 @@
+import type { UpstreamItemSummary } from "./hn-upstream/types.ts";
 import type {
   AccountPreferences,
   MuteFilterDto,
@@ -187,6 +188,11 @@ export type HnStore = HnCategoryStore & {
       readonly urlSnapshot?: string | null;
       readonly authorSnapshot?: string | null;
     },
+  ) => Promise<void>;
+  /** Fills in saved items that were stored with only an ID. */
+  readonly describeSavedItems: (
+    accountId: string,
+    summaries: readonly UpstreamItemSummary[],
   ) => Promise<void>;
   readonly mergeSyncedFavorites: (
     accountId: string,

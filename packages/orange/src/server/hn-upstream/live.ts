@@ -4,11 +4,13 @@ import type {
 } from "@shepherdjerred/orange/shared/types.ts";
 import { createAlgoliaClient } from "./algolia.ts";
 import { createFirebaseClient } from "./firebase.ts";
+import { summarizeHit } from "./item-summary.ts";
 import { parseHnHtmlToBlocks } from "./rich-text.ts";
 import type {
   HnUpstream,
   UpstreamFeedPage,
   UpstreamItemDetail,
+  UpstreamItemSummary,
   UpstreamSearchResult,
   UpstreamStory,
   UpstreamUserProfile,
@@ -76,6 +78,13 @@ export function createLiveHnUpstream(options?: {
     return firebase.getItemDetailFallback(itemId);
   }
 
+  async function getItemSummaries(
+    ids: readonly number[],
+  ): Promise<readonly UpstreamItemSummary[]> {
+    const hits = await algolia.fetchItemsByIds(ids);
+    return hits.flatMap((hit) => summarizeHit(hit) ?? []);
+  }
+
   async function getUserProfile(
     username: string,
   ): Promise<UpstreamUserProfile | null> {
@@ -128,6 +137,7 @@ export function createLiveHnUpstream(options?: {
     getTopStoryIds,
     getStoriesByIds,
     getItemDetail,
+    getItemSummaries,
     getUserProfile,
     search,
     getFrontPageByDate,
