@@ -22,17 +22,11 @@ import { RouterLink, useSearchUpdate } from "@shepherdjerred/console-client";
 import type { LiveEventItem, StageFilter } from "#shared/contract.ts";
 import {
   SiteFilterField,
+  STAGE_OPTIONS,
   useSiteOptions,
 } from "#client/components/filters.tsx";
 import { EventChip } from "#client/components/visuals.tsx";
 import { errorMessage, useTRPC } from "#client/trpc.ts";
-
-const STAGE_OPTIONS: readonly PickerOption[] = [
-  { value: "prod", label: "prod" },
-  { value: "beta", label: "beta" },
-  { value: "dev", label: "dev" },
-  { value: "all", label: "all" },
-];
 
 function extractStringProp(
   props: Readonly<Record<string, unknown>>,

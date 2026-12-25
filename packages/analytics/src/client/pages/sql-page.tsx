@@ -80,14 +80,14 @@ ORDER BY spend_usd DESC`,
     id: "friction-hotspots",
     label: "Friction Hotspots",
     query: `SELECT site_key, pathname, properties->>'tag' AS tag,
-       properties->>'track_id' AS track_id,
+       properties->>'role' AS role, properties->>'track_id' AS track_id,
        COUNT(*) FILTER (WHERE event = '$rageclick') AS rageclicks,
        COUNT(*) FILTER (WHERE event = '$dead_click') AS dead_clicks,
        COUNT(DISTINCT session_id) AS affected_sessions
 FROM resolved_events
 WHERE occurred_at >= NOW() - INTERVAL '7 days'
   AND event IN ('$rageclick', '$dead_click')
-GROUP BY 1, 2, 3, 4
+GROUP BY 1, 2, 3, 4, 5
 ORDER BY (COUNT(*)) DESC
 LIMIT 50`,
   },

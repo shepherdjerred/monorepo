@@ -14,7 +14,7 @@ import {
   type Figure,
 } from "@shepherdjerred/console-ui";
 import { useSearchUpdate } from "@shepherdjerred/console-client";
-import { useSiteOptions } from "#client/components/filters.tsx";
+import { STAGE_OPTIONS, useSiteOptions } from "#client/components/filters.tsx";
 import { formatInteger, rateInp, rateLcp } from "#client/format.ts";
 import {
   ENGAGEMENT_COLUMNS,
@@ -24,39 +24,83 @@ import {
   type SlowSiteRow,
 } from "#client/pages/friction-tables.tsx";
 import { errorMessage, useTRPC } from "#client/trpc.ts";
+import type { FrictionOutput, StageFilter } from "#shared/contract.ts";
 
 const DAY_TABS = [
   { value: "7", label: "7d" },
   { value: "30", label: "30d" },
 ] as const;
 
+function stageLabel(stage: StageFilter): string {
+  return stage === "all" ? "any stage" : stage;
+}
+
+function frictionFigures(input: {
+  readonly totals: FrictionOutput["totals"] | undefined;
+  readonly days: number;
+  readonly siteKey: string | undefined;
+  readonly stage: StageFilter;
+  readonly degradedVitalsCount: number;
+}): Figure[] {
+  const { totals, degradedVitalsCount } = input;
+  if (totals === undefined) return [];
+  // One site may have no traffic in one stage, so zero there isn't healthy.
+  const quiet: Pick<Figure, "severity"> =
+    input.siteKey === undefined || input.stage === "all"
+      ? { severity: "ok" }
+      : {};
+  const scope = `${String(input.days)}d, ${stageLabel(input.stage)}`;
+  return [
+    {
+      label: `Rageclicks (${scope})`,
+      value: formatInteger(totals.rageclicks),
+      ...(totals.rageclicks > 0 ? { severity: "error" } : quiet),
+    },
+    {
+      label: `Dead Clicks (${scope})`,
+      value: formatInteger(totals.deadClicks),
+      ...(totals.deadClicks > 0 ? { severity: "warning" } : quiet),
+    },
+    {
+      label: "Affected Sessions",
+      value: formatInteger(totals.affectedSessions),
+    },
+    {
+      label: "Slow Vital Sites",
+      value: formatInteger(degradedVitalsCount),
+      ...(degradedVitalsCount > 0 ? { severity: "warning" } : quiet),
+    },
+  ];
+}
+
 export function FrictionPage({
   days,
   siteKey,
+  stage,
 }: {
   readonly days: 7 | 30;
   readonly siteKey: string | undefined;
+  readonly stage: StageFilter;
 }): React.JSX.Element {
   const trpc = useTRPC();
   const updateSearch = useSearchUpdate();
   const windowValue: "7" | "30" = days === 30 ? "30" : "7";
+  const stageName = stageLabel(stage);
 
   const friction = useQuery(
     trpc.friction.queryOptions({
       days,
       siteKey,
-      stage: "prod",
+      stage,
       limit: 100,
     }),
   );
-  const overview = useQuery(
-    trpc.overview.queryOptions({ days, stage: "prod" }),
-  );
+  const overview = useQuery(trpc.overview.queryOptions({ days, stage }));
   const pageleaves = useQuery(
     trpc.liveEvents.queryOptions({
       siteKey,
       event: "$pageleave",
-      stage: "prod",
+      stage,
       limit: 100,
     }),
   );
@@ -102,31 +146,13 @@ export function FrictionPage({
     [slowSites],
   );
 
-  const figures = useMemo<Figure[]>(() => {
-    const totals = friction.data?.totals;
-    if (totals === undefined) return [];
-    return [
-      {
-        label: `Rageclicks (${String(days)}d)`,
-        value: formatInteger(totals.rageclicks),
-        severity: totals.rageclicks > 0 ? "error" : "ok",
-      },
-      {
-        label: `Dead Clicks (${String(days)}d)`,
-        value: formatInteger(totals.deadClicks),
-        severity: totals.deadClicks > 0 ? "warning" : "ok",
-      },
-      {
-        label: "Affected Sessions",
-        value: formatInteger(totals.affectedSessions),
-      },
-      {
-        label: "Slow Vital Sites",
-        value: formatInteger(degradedVitalsCount),
-        severity: degradedVitalsCount > 0 ? "warning" : "ok",
-      },
-    ];
-  }, [days, degradedVitalsCount, friction.data?.totals]);
+  const figures = frictionFigures({
+    totals: friction.data?.totals,
+    days,
+    siteKey,
+    stage,
+    degradedVitalsCount,
+  });
 
   const handleRefresh = (): void => {
     void friction.refetch();
@@ -156,7 +182,18 @@ export function FrictionPage({
               value={siteKey ?? ""}
               options={siteOptions}
               onValueChange={(next) => {
-                updateSearch({ siteKey: next === "" ? undefined : next });
+                updateSearch({
+                  siteKey: next === "" ? undefined : next,
+                  stage: undefined,
+                });
+              }}
+            />
+            <Select
+              label="Filter by stage"
+              value={stage}
+              options={STAGE_OPTIONS}
+              onValueChange={(next) => {
+                updateSearch({ stage: next });
               }}
             />
             <Button onClick={handleRefresh}>
@@ -199,15 +236,17 @@ export function FrictionPage({
               caption="UX friction hotspots"
               hideCaption
               rows={friction.data.hotspots}
-              rowKey={(row) => `${row.siteKey}:${row.pathname}:${row.selector}`}
+              rowKey={(row) =>
+                `${row.siteKey}:${row.host}:${row.pathname}:${row.selector}`
+              }
               columns={HOTSPOT_COLUMNS}
               defaultSort={{ key: "totalFriction", direction: "descending" }}
               searchText={(row) =>
-                `${row.siteKey} ${row.pathname} ${row.selector}`
+                `${row.siteKey} ${row.host} ${row.pathname} ${row.selector}`
               }
               searchPlaceholder="Filter hotspots…"
               exportFilename={`analytics-friction-${String(days)}d`}
-              emptyMessage="No rageclicks or dead clicks recorded in this window."
+              emptyMessage={`No rageclicks or dead clicks recorded in ${stageName} in this window.`}
             />
           </Section>
 
@@ -219,7 +258,7 @@ export function FrictionPage({
                 rows={slowSites}
                 rowKey={(row) => row.siteKey}
                 columns={VITAL_COLUMNS}
-                emptyMessage="No Web Vitals samples recorded in this window."
+                emptyMessage={`No Web Vitals samples recorded in ${stageName} in this window.`}
               />
             </Section>
 
@@ -234,7 +273,7 @@ export function FrictionPage({
                 rowKey={(row) => row.key}
                 columns={ENGAGEMENT_COLUMNS}
                 initialCap={12}
-                emptyMessage="No $pageleave engagement samples in this window."
+                emptyMessage={`No $pageleave engagement samples in ${stageName} in this window.`}
               />
             </Section>
           </div>

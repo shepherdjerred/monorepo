@@ -232,6 +232,34 @@ export const MOCK_FRICTION: FrictionOutput = {
   ],
 };
 
+/** A beta site has clicks in every-stage results and none in prod. */
+export const MOCK_SCOUT_BETA_FRICTION: readonly (readonly [
+  "all" | "prod",
+  FrictionOutput,
+])[] = [
+  [
+    "all",
+    {
+      ...MOCK_FRICTION,
+      hotspots: ["beta.scout.example", "public.scout.example"].flatMap((host) =>
+        MOCK_FRICTION.hotspots.map((row) => ({
+          ...row,
+          siteKey: "scout-beta",
+          host,
+        })),
+      ),
+    },
+  ],
+  [
+    "prod",
+    {
+      windowDays: 7,
+      totals: { rageclicks: 0, deadClicks: 0, affectedSessions: 0 },
+      hotspots: [],
+    },
+  ],
+];
+
 export const MOCK_SESSION: SessionTimelineOutput = {
   sessionId: "sess-friction-001",
   siteKey: "scout-web",

@@ -3,6 +3,13 @@ import { useQuery } from "@tanstack/react-query";
 import { Field, Select, type PickerOption } from "@shepherdjerred/console-ui";
 import { useTRPC } from "#client/trpc.ts";
 
+export const STAGE_OPTIONS: readonly PickerOption[] = [
+  { value: "prod", label: "prod" },
+  { value: "beta", label: "beta" },
+  { value: "dev", label: "dev" },
+  { value: "all", label: "all" },
+];
+
 /** Queries registered sites and formats them as picker options with an "All sites" entry. */
 export function useSiteOptions(): readonly PickerOption[] {
   const trpc = useTRPC();

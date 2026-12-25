@@ -82,6 +82,7 @@ export const exploreSearch = zodSearch({
 export const frictionSearch = zodSearch({
   days: ShortWindowSchema,
   siteKey: NonEmptyTextSchema,
+  stage: StageFilterSchema,
 });
 
 export const eventsSearch = zodSearch({
@@ -145,8 +146,14 @@ function ExploreRouteComponent(): React.JSX.Element {
 }
 
 function FrictionRouteComponent(): React.JSX.Element {
-  const { days = 7, siteKey } = useRouteSearch(frictionSearch);
-  return <FrictionPage days={days} siteKey={siteKey} />;
+  const {
+    days = 7,
+    siteKey,
+    // A beta site has no prod events, so one site covers every stage until the
+    // reader picks one.
+    stage = siteKey === undefined ? "prod" : "all",
+  } = useRouteSearch(frictionSearch);
+  return <FrictionPage days={days} siteKey={siteKey} stage={stage} />;
 }
 
 function SessionRouteComponent(): React.JSX.Element {

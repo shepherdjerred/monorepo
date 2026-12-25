@@ -92,8 +92,9 @@ export function analyticsPrivacySettings(activeConfig: AnalyticsConfig): {
     capturePageview: false,
     capturePageleave: true,
     captureWebVitals: true,
-    // Privacy-safe UX friction signals ($rageclick, $dead_click) emit only
-    // `{ tag, role?, track_id? }` and never read DOM text or attributes.
+    // UX friction signals ($rageclick, $dead_click) describe the element only
+    // as `{ tag, role?, track_id? }`, never its text. They also carry the page,
+    // which `beforeSend` masks like every other captured URL.
     captureFriction: activeConfig.captureFriction,
     respectDnt: true,
     respectGpc: true,

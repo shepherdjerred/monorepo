@@ -22,6 +22,7 @@ import {
   MOCK_OVERVIEW,
   MOCK_RETENTION,
   MOCK_SCHEMA,
+  MOCK_SCOUT_BETA_FRICTION,
   MOCK_SESSION,
   MOCK_SITES,
   MOCK_TRENDS,
@@ -179,6 +180,17 @@ function createSeededClient() {
     }),
     MOCK_FRICTION,
   );
+  for (const [stage, report] of MOCK_SCOUT_BETA_FRICTION) {
+    queryClient.setQueryData(
+      proxy.friction.queryKey({
+        days: 7,
+        siteKey: "scout-beta",
+        stage,
+        limit: 100,
+      }),
+      report,
+    );
+  }
   queryClient.setQueryData(
     proxy.liveEvents.queryKey({
       siteKey: undefined,
@@ -273,6 +285,20 @@ describe("analytics console routes", () => {
     expect(html).toContain("cta-pro");
     expect(html).toContain("/pricing");
     expect(html).toContain("/sessions/sess-friction-001");
+  });
+
+  test("covers every stage of a picked site and never calls one empty stage healthy", async () => {
+    const picked = await renderRoute("/friction?siteKey=scout-beta");
+    expect(picked).toContain("Rageclicks (7d, any stage)");
+    expect(picked).toContain("beta.scout.example");
+    expect(picked).toContain("public.scout.example");
+
+    const prod = await renderRoute("/friction?siteKey=scout-beta&stage=prod");
+    expect(prod).toContain("Rageclicks (7d, prod)");
+    expect(prod).toContain(
+      "No rageclicks or dead clicks recorded in prod in this window.",
+    );
+    expect(prod).not.toContain('data-sev="ok"');
   });
 
   test("renders /sessions/$sessionId chronological timeline with offsets and friction target", async () => {

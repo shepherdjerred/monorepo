@@ -1798,7 +1798,6 @@
     "packages/alert-dashboard/src/test-fixtures/reports-fixture.ts#fixtureReportIngestBatch": 271,
     "packages/analytics-client/src/test-browser-env.ts#createFakeBrowserEnv": 247,
     "packages/analytics/src/client/pages/events-page.tsx#EventsPage": 211,
-    "packages/analytics/src/client/pages/friction-page.tsx#FrictionPage": 201,
     "packages/analytics/src/infrastructure/dashboard-storm-streambot.ts#buildStreambotUsageTiles": 212,
     "packages/analytics/src/infrastructure/prisma/prisma-ops-facet.ts#prismaGetOpsFacet": 231,
     "packages/analytics/src/infrastructure/prisma/prisma-overview.ts#prismaGetOverview": 215,
