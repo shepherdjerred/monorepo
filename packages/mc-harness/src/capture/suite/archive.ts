@@ -2,7 +2,7 @@ import os from "node:os";
 import path from "node:path";
 import { access, cp, mkdir, readdir, readFile, rm } from "node:fs/promises";
 import { z } from "zod";
-import { RunSchema, type CaptureRun } from "#src/capture/model.ts";
+import { RunSchema, type CaptureRun } from "#protocol/capture-run.ts";
 import { toPosixPath } from "#protocol/local-path.ts";
 import { DocsFramesSchema } from "#protocol/media.ts";
 import { findPidsByCommandLine } from "#protocol/process-lookup.ts";

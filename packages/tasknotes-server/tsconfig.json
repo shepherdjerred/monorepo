@@ -31,6 +31,6 @@
     "strictBuiltinIteratorReturn": true,
     "noErrorTruncation": true
   },
-  "include": ["src/**/*", "scripts/**/*", "*.ts"],
+  "include": ["src/**/*", "scripts/**/*", "architecture/**/*.ts", "*.ts"],
   "exclude": ["node_modules", "dist", "generated"]
 }

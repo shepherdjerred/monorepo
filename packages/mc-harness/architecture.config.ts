@@ -1,4 +1,5 @@
 import { defineArchitecture } from "@shepherdjerred/architecture";
+import { everythingExcept } from "./architecture/layers.ts";
 
 /**
  * `protocol/` owns standalone contracts and build-directory coordination used by the compiled toolkit binary.
@@ -86,6 +87,82 @@ export default defineArchitecture({
         "Describes a server the harness can act on. The daemon and the live service build on it.",
       from: "target",
       to: ["daemon", "providers", "build", "playtest", "live", "capture"],
+    },
+    {
+      name: "bridge-is-a-wire-client",
+      comment:
+        "`bridge/` speaks the in-server plugin's protocol. Providers, sandboxes and the " +
+        "live guard all build on it, so it can depend on none of them.",
+      from: "bridge",
+      to: everythingExcept("bridge", "protocol"),
+    },
+    {
+      name: "build-is-a-daemon-client",
+      comment:
+        "Build directories are applied through the daemon socket. Like capture and " +
+        "playtests, they must not import the daemon, providers or the bridge client " +
+        "(which holds tokens).",
+      from: "build",
+      to: everythingExcept("build", "box", "pins", "protocol"),
+    },
+    {
+      name: "daemon-serves-its-clients",
+      comment:
+        "The daemon composes the server side. Builds, captures and playtests are its " +
+        "clients, so what it shares with them belongs in `protocol/`.",
+      from: "daemon",
+      to: everythingExcept(
+        "daemon",
+        "box",
+        "bridge",
+        "files",
+        "live",
+        "pins",
+        "protocol",
+        "providers",
+        "sandbox",
+        "target",
+      ),
+    },
+    {
+      name: "live-does-not-use-sandboxes",
+      comment:
+        "The guarded path to the production server. It takes no disposable sandbox " +
+        "behaviour and nothing from the daemon that calls it or from the daemon's " +
+        "clients.",
+      from: "live",
+      to: everythingExcept(
+        "live",
+        "box",
+        "bridge",
+        "files",
+        "pins",
+        "protocol",
+        "providers",
+        "target",
+      ),
+    },
+    {
+      name: "providers-run-sandboxes",
+      comment:
+        "Docker and Kubernetes run what `sandbox/` describes and reach it over the " +
+        "bridge. The daemon chooses a provider, never the reverse.",
+      from: "providers",
+      to: everythingExcept(
+        "providers",
+        "bridge",
+        "pins",
+        "protocol",
+        "sandbox",
+      ),
+    },
+    {
+      name: "sandbox-describes-a-disposable-server",
+      comment:
+        "Profiles, boot steps and records that every provider runs. Importing a provider " +
+        "or the daemon would tie a sandbox to one place it can run.",
+      from: "sandbox",
+      to: everythingExcept("sandbox", "bridge", "pins", "protocol"),
     },
   ],
 });

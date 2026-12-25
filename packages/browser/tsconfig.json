@@ -8,6 +8,7 @@
     "src/**/*",
     "test/**/*",
     "architecture.config.ts",
+    "architecture/**/*.ts",
     "oxlint.config.ts",
     "vitest.browser.config.ts"
   ],

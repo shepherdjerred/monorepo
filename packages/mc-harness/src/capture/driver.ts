@@ -24,8 +24,8 @@ import { createMessageControls } from "./messages.ts";
 import { createRecorder } from "./recording.ts";
 import { assertLanding } from "./landing.ts";
 import type { CaptureContext } from "./define.ts";
-
-import { save, type CaptureRun } from "./model.ts";
+import type { CaptureRun } from "#protocol/capture-run.ts";
+import { save } from "./model.ts";
 import { createLookAt } from "./camera.ts";
 import { createInteractions, createSceneActions } from "./interactions.ts";
 import { isImportedWorld } from "#sandbox/map-provenance.ts";

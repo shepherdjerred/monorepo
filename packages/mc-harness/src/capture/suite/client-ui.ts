@@ -2,7 +2,8 @@ import path from "node:path";
 import { z } from "zod";
 import { CaptureTransport } from "#src/capture/transport.ts";
 import { createCaptureSaver } from "#src/capture/artifacts.ts";
-import { save, type CaptureRun } from "#src/capture/model.ts";
+import type { CaptureRun } from "#protocol/capture-run.ts";
+import { save } from "#src/capture/model.ts";
 import {
   ClientStatusResponseSchema,
   ClientActionResponseSchema,

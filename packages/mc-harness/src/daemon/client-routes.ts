@@ -26,7 +26,7 @@ import { isLocalPaintingUse, isLocalEntityUse } from "./painting-target.ts";
 import path from "node:path";
 import { z } from "zod";
 import { MC_DIR } from "#protocol/paths.ts";
-import { RunSchema } from "#src/capture/model.ts";
+import { RunSchema } from "#protocol/capture-run.ts";
 import { recoveryInteraction } from "./capture-recovery.ts";
 
 /** The slice of the daemon context the client routes use. */

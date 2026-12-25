@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { CaptureRun } from "#src/capture/model.ts";
+import type { CaptureRun } from "#protocol/capture-run.ts";
 import type { ClientState } from "#protocol/client.ts";
 import type { CaptureBoundedActionSchema } from "#protocol/capture.ts";
 import { DaemonError } from "./http.ts";

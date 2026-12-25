@@ -4,7 +4,7 @@ import path from "node:path";
 import { it, expect } from "vitest";
 import { z } from "zod";
 import { observeCurrent } from "#src/capture/observe.ts";
-import { RunSchema } from "#src/capture/model.ts";
+import { RunSchema } from "#protocol/capture-run.ts";
 import { CaptureTransport } from "#src/capture/transport.ts";
 
 const uuid = "00000000-0000-4000-8000-000000000001";

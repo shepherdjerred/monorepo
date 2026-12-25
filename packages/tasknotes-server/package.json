@@ -4,6 +4,7 @@
   "type": "module",
   "imports": {
     "#architecture": "./architecture.config.ts",
+    "#architecture/*": "./architecture/*",
     "#generated/*": "./generated/*"
   },
   "scripts": {

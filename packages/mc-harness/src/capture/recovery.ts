@@ -8,7 +8,8 @@ import {
   PlayerCheckpointSchema,
 } from "#protocol/capture.ts";
 import type { CaptureScene } from "./define.ts";
-import { save, type CaptureRun } from "./model.ts";
+import type { CaptureRun } from "#protocol/capture-run.ts";
+import { save } from "./model.ts";
 import type { createDriver } from "./driver.ts";
 import { regionFingerprint } from "./admission.ts";
 import { fixtureAim } from "./camera.ts";

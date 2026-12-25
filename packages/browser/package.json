@@ -18,7 +18,9 @@
   },
   "imports": {
     "#architecture": "./architecture.config.ts",
+    "#architecture/*": "./architecture/*",
     "#smoke": "./src/smoke.ts",
+    "#client/*": "./src/client/*",
     "#protocol/*": "./src/protocol/*",
     "#contract/*": "./src/contract/*",
     "#security/*": "./src/security/*",

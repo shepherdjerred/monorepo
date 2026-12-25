@@ -1,4 +1,5 @@
 import { defineArchitecture } from "@shepherdjerred/architecture";
+import { everythingExcept } from "./architecture/layers.ts";
 
 /**
  * `protocol/`, `contract/`, and `client/` are bundled into the compiled
@@ -28,6 +29,53 @@ export default defineArchitecture({
         "`client/` talks over HTTP or AF_UNIX and must never import engine/core/server runtime code.",
       from: "client",
       to: ["engine", "core", "server"],
+    },
+    {
+      name: "core-is-the-session-manager",
+      comment:
+        "`core/` runs sessions and fleets on top of the engine, under the security " +
+        "policy. The server and the client call it, so it must not know how it is " +
+        "reached.",
+      from: "core",
+      to: everythingExcept(
+        "core",
+        "contract",
+        "engine",
+        "protocol",
+        "security",
+      ),
+    },
+    {
+      name: "engine-only-drives-the-browser",
+      comment:
+        "`engine/` is the Patchright and image adapter. It takes wire types from " +
+        "`contract/` and knows nothing of sessions, policy or transports.",
+      from: "engine",
+      to: everythingExcept("engine", "contract"),
+    },
+    {
+      name: "security-only-judges",
+      comment:
+        "`security/` decides what a page, origin or action may do. A policy that could " +
+        "reach the manager or a transport could be bypassed by what it guards.",
+      from: "security",
+      to: everythingExcept("security", "contract"),
+    },
+    {
+      name: "server-exposes-the-manager",
+      comment:
+        "`server/` puts the manager on HTTP and the CLI entry points. It is the outer " +
+        "layer, so it must not go back through `client/`, the caller's side of the same " +
+        "wire.",
+      from: "server",
+      to: everythingExcept(
+        "server",
+        "contract",
+        "core",
+        "engine",
+        "protocol",
+        "security",
+      ),
     },
   ],
   owners: [

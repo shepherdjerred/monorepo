@@ -1,4 +1,5 @@
 import { defineArchitecture } from "@shepherdjerred/architecture";
+import { everythingExcept } from "./architecture/layers.ts";
 
 /**
  * Toolkit is a CLI: `commands/` are the user-facing verbs, `handlers/` wire
@@ -25,6 +26,23 @@ export default defineArchitecture({
         "command, or the dispatcher.",
       from: "types",
       to: ["commands", "handlers", "lib"],
+    },
+    {
+      name: "commands-do-not-depend-on-the-dispatcher",
+      comment:
+        "A command is one verb built from `lib/`. A handler routes to commands, so " +
+        "importing one back couples the verb to argument routing; a shared client belongs " +
+        "in `lib/`.",
+      from: "commands",
+      to: everythingExcept("commands", "lib", "types"),
+    },
+    {
+      name: "handlers-only-route",
+      comment:
+        "Handlers parse a subcommand and call commands and `lib/`. The entry point and " +
+        "its command table sit above them.",
+      from: "handlers",
+      to: everythingExcept("handlers", "commands", "lib", "types"),
     },
   ],
   owners: [
