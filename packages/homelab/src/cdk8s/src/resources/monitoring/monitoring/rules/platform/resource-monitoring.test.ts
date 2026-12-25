@@ -304,13 +304,13 @@ describe("predictive PVC capacity alerts", () => {
       "max by (namespace, persistentvolumeclaim) (kubelet_volume_stats_available_bytes)",
     );
     expect(warning?.expr.value).toContain(
-      "max by (namespace, persistentvolumeclaim) (deriv(kubelet_volume_stats_used_bytes[7d])) > 0",
+      "max by (namespace, persistentvolumeclaim) (-deriv(kubelet_volume_stats_available_bytes[7d]))",
     );
     expect(warning?.expr.value).toContain(
       "max by (namespace, persistentvolumeclaim) (kubelet_volume_stats_used_bytes offset 7d)",
     );
     expect(warning?.expr.value).toContain(
-      "((max by (namespace, persistentvolumeclaim) (kubelet_volume_stats_used_bytes) / max by (namespace, persistentvolumeclaim) (kubelet_volume_stats_capacity_bytes)) >= 0.5)",
+      "((1 - max by (namespace, persistentvolumeclaim) (kubelet_volume_stats_available_bytes) / max by (namespace, persistentvolumeclaim) (kube_persistentvolumeclaim_resource_requests_storage_bytes)) >= 0.5)",
     );
     expect(warning?.expr.value).toContain("< 5184000");
     expect(warning?.for).toBe("6h");

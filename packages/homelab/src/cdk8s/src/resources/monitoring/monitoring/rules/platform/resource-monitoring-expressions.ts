@@ -53,19 +53,28 @@ function periodicallyPrunedClaimSelector(): string {
   ).join(" or ");
 }
 
+/**
+ * ZFS snapshots count against a claim's quota, so the filesystem reports a
+ * shrinking capacity while used bytes stay flat. Fill rate is therefore the
+ * faster of falling free space and growing used bytes (which still works for
+ * the week after a resize), and utilization is measured against the request.
+ */
 export function pvcProjectedFullExpression(days: number): string {
   const seconds = days * 24 * 60 * 60;
   const available =
     "max by (namespace, persistentvolumeclaim) (kubelet_volume_stats_available_bytes)";
-  const used =
-    "max by (namespace, persistentvolumeclaim) (kubelet_volume_stats_used_bytes)";
+  const requested =
+    "max by (namespace, persistentvolumeclaim) (kube_persistentvolumeclaim_resource_requests_storage_bytes)";
   const capacity =
     "max by (namespace, persistentvolumeclaim) (kubelet_volume_stats_capacity_bytes)";
-  const growth =
+  const usedGrowth =
     "max by (namespace, persistentvolumeclaim) (deriv(kubelet_volume_stats_used_bytes[7d]))";
+  const freeDecline =
+    "max by (namespace, persistentvolumeclaim) (-deriv(kubelet_volume_stats_available_bytes[7d]))";
+  const growth = `((${usedGrowth} > ${freeDecline}) or ${freeDecline})`;
   const utilizationFloor =
     days > 14
-      ? `\nand on (namespace, persistentvolumeclaim)\n((${used} / ${capacity}) >= 0.5)`
+      ? `\nand on (namespace, persistentvolumeclaim)\n((1 - ${available} / ${requested}) >= 0.5)`
       : "";
   return `(
   ${available}

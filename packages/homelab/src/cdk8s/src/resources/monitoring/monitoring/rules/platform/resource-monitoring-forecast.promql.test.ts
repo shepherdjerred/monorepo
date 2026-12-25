@@ -38,6 +38,31 @@ function growingClaim({
       series: `kubelet_volume_stats_capacity_bytes{${key}}`,
       values: `${String(CAPACITY)}+0x${String(HOURS)}`,
     },
+    requestSeries(namespace, claim),
+  ];
+}
+
+function requestSeries(namespace: string, claim: string) {
+  return {
+    series: `kube_persistentvolumeclaim_resource_requests_storage_bytes{namespace="${namespace}",persistentvolumeclaim="${claim}"}`,
+    values: `${String(CAPACITY)}+0x${String(HOURS)}`,
+  };
+}
+
+/** Snapshots eat the quota: used is flat while free space and capacity fall. */
+function snapshotHeavyClaim(claim: string, freeValues: string) {
+  const key = `namespace="media",persistentvolumeclaim="${claim}"`;
+  const used = 100_000_000_000;
+  return [
+    {
+      series: `kubelet_volume_stats_used_bytes{${key}}`,
+      values: `${String(used)}+0x${String(HOURS)}`,
+    },
+    {
+      series: `kubelet_volume_stats_available_bytes{${key}}`,
+      values: freeValues,
+    },
+    requestSeries("media", claim),
   ];
 }
 
@@ -80,6 +105,16 @@ describe("PVC fill projection", () => {
               initialUsedBytes: 0,
               growthPerHourBytes: 2_500_000_000,
             }),
+            // Flat used bytes, but snapshots leave 132 GB free and falling: both fire.
+            ...snapshotHeavyClaim(
+              "snapshot-heavy",
+              `900000000000-4000000000x${String(HOURS)}`,
+            ),
+            // The same claim with snapshots at a steady state: neither fires.
+            ...snapshotHeavyClaim(
+              "snapshot-steady",
+              `132000000000+0x${String(HOURS)}`,
+            ),
             // Periodically pruned cache >=50% full: still skipped.
             ...growingClaim({
               namespace: WOODPECKER_CI_NAMESPACE,
@@ -113,6 +148,11 @@ describe("PVC fill projection", () => {
                   value: 1_468_800,
                 },
                 {
+                  labels:
+                    '{namespace="media",persistentvolumeclaim="snapshot-heavy"}',
+                  value: 118_800,
+                },
+                {
                   labels: `{namespace="${WOODPECKER_CI_NAMESPACE}",persistentvolumeclaim="woodpecker-go-cache"}`,
                   value: 1_468_800,
                 },
@@ -122,6 +162,11 @@ describe("PVC fill projection", () => {
               expr: `round(${pvcProjectedFullExpression(14)})`,
               eval_time: `${String(HOURS)}h`,
               exp_samples: [
+                {
+                  labels:
+                    '{namespace="media",persistentvolumeclaim="snapshot-heavy"}',
+                  value: 118_800,
+                },
                 {
                   labels:
                     '{namespace="media",persistentvolumeclaim="steep-under-half"}',
