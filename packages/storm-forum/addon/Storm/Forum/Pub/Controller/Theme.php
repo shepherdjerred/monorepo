@@ -126,10 +126,11 @@ final class Theme extends \XF\Pub\Controller\AbstractController
                 $forumId = $this->filter('forum', 'uint');
                 if ($threadId) {
                     $thread = $this->em()->find('XF:Thread', $threadId, ['Forum']);
-                    if (!$thread || !$thread->canView()) {
+                    $threadForum = $thread?->Forum;
+                    if (!$thread || $threadForum === null || !$thread->canView()) {
                         return null;
                     }
-                    return ['title' => $thread->title, 'section' => $thread->Forum->title, 'description' => 'Join the conversation on The Storm.'];
+                    return ['title' => $thread->title, 'section' => $threadForum->title, 'description' => 'Join the conversation on The Storm.'];
                 }
                 if ($forumId) {
                     $forum = $this->em()->find('XF:Forum', $forumId);

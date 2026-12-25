@@ -561,8 +561,8 @@ Every other linter and formatter is relaxed in its own config file, and the
 same snapshot reads those too. Each tracked config is parsed with its real
 parser (YAML, TOML, JSONC, XML, or the TypeScript AST for the two checks that
 keep their list in code), and its entries are keyed by the file's path: the
-hadolint, kube-linter, golangci-lint, SwiftLint and PHPStan configs and SwiftLint
-baselines; `.editorconfig` analyzer severities lowered below `warning`, and
+hadolint, kube-linter, golangci-lint, SwiftLint and PHPStan configs (with every
+`allow*` exception under a PHPStan `disallowed*` rule) and SwiftLint baselines; `.editorconfig` analyzer severities lowered below `warning`, and
 MSBuild `NoWarn` or analyzers switched off; PMD excludes and suppress
 properties; Cargo lints set to `allow`; ruff and pyright excludes, ignored
 rules and quieted reports; markdownlint, oxfmt, jscpd and knip ignores; the

@@ -94,9 +94,13 @@ class UserMerge extends XFCP_UserMerge
                         if (!$thread) {
                             throw new \RuntimeException('Historical merge has a missing discussion.');
                         }
+                        $forum = $thread->Forum;
+                        if ($forum === null) {
+                            throw new \RuntimeException('Historical merge has a missing forum: ' . $thread->node_id . ' of discussion ' . $thread->thread_id . '.');
+                        }
                         $thread->rebuildCounters();
                         $thread->save();
-                        $forums[$thread->node_id] = $thread->Forum;
+                        $forums[$thread->node_id] = $forum;
                         $this->app->repository('XF:Thread')->rebuildThreadUserPostCounters($thread->thread_id);
                     }
                     foreach ($forums as $forum) {

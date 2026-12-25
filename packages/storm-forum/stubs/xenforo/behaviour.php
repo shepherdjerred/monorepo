@@ -121,7 +121,7 @@ namespace XF\Service {
 
     class UpdatePermissionsService extends AbstractService
     {
-        public function setUserGroup(?\XF\Entity\UserGroup $group): void {}
+        public function setUserGroup(\XF\Entity\UserGroup $group): void {}
 
         public function setContent(string $type, int $id): void {}
 

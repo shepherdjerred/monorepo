@@ -16,6 +16,11 @@ final class OwnedStyles extends \XF\Service\AbstractService
             }
             $app = $this->app;
             $catalog = ThemeCatalog::load(true);
+            // Read before the first write: an empty stylesheet would replace the live one.
+            $frame = file_get_contents('/opt/storm-forum/styles/frame.less');
+            if ($frame === false) {
+                throw new \RuntimeException('Cannot read the Storm frame stylesheet');
+            }
             foreach ($catalog['themes'] as $theme) {
                 $key = $mode . ':' . $theme['id'];
                 $style = $this->managedStyle($map, $key);
@@ -58,7 +63,7 @@ final class OwnedStyles extends \XF\Service\AbstractService
                 $template->type = 'public';
                 $template->title = 'extra.less';
                 $scene = $catalog['scenery'][$theme['scenery']];
-                $css = '@stormAccent: @xf-textColorFeature;' . "\n" . file_get_contents('/opt/storm-forum/styles/frame.less');
+                $css = '@stormAccent: @xf-textColorFeature;' . "\n" . $frame;
                 $css .= "\n" . 'body { background-image: linear-gradient(fade(#000, 35%), fade(#000, 35%)), url("styles/storm/' . $scene['desktop'] . '"); }';
                 $css .= "\n" . '@media (max-width: @xf-responsiveMedium) { body { background-image: linear-gradient(fade(#000, 35%), fade(#000, 35%)), url("styles/storm/' . $scene['mobile'] . '"); } }';
                 if ($theme['decoration']) {
