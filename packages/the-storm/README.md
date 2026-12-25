@@ -1395,7 +1395,8 @@ the town ([Reclaim a historical town](../docs/wiki/src/content/docs/how-to/recla
 Shared server land stays in `towns` protection, with required `SAFE`, `ARENA`
 and `PRESERVE` region profiles. Every loaded world's spawn gets a full-height
 safe region from its actual spawn position, except the End: its spawn is the dragon
-island, and vanilla rebuilds the arrival platform. Repository-owned regions in `towns.yml` cover the larger main spawn
+island, and vanilla rebuilds the arrival platform. Doors and switches work there, but
+containers and beds do not. At Spawn that includes beds inside a shop its owner rents. Repository-owned regions in `towns.yml` cover the larger main spawn
 and arenas. Safe regions deny all player damage, harmful potions, hostile spawns,
 fire and griefing without blocking the arena's declared gameplay allowances.
 
