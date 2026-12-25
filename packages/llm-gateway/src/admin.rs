@@ -223,6 +223,7 @@ pub fn router(state: Arc<AdminState>) -> Router {
         )
         .route("/finance/backfill", post(finance::backfill))
         .route("/finance/duplicates", post(finance::duplicates))
+        .route("/finance/billing-mode", post(finance::billing_mode))
         .route("/budgets/totals-check", get(reports::check_budget_totals))
         .route("/fleet/parity", get(reports::fleet_parity))
         .route("/spend", get(summarize_spend))

@@ -3,7 +3,8 @@
 use super::*;
 use crate::anthropic_batch::ledger::{budget_debit_since, shared_debit_since};
 use crate::db_usage::{SessionUsageQuery, summarize_session_usage_pg};
-use crate::finance::duplicates::{DuplicatesReport, DuplicatesRequest};
+use crate::finance::corrections::CorrectionReport;
+use crate::finance::duplicates::DuplicatesRequest;
 use crate::reports::spend::GroupBy;
 use crate::reports::{Reports, Window};
 use crate::types::{SpendLedger, TurnFilter};
@@ -11,7 +12,7 @@ use crate::types::{SpendLedger, TurnFilter};
 const SINCE: &str = "2026-12-01T00:00:00Z";
 const UNTIL: &str = "2026-12-24T00:00:00Z";
 
-async fn change(fixture: &Fixture, body: Value) -> Result<DuplicatesReport, GatewayError> {
+async fn change(fixture: &Fixture, body: Value) -> Result<CorrectionReport, GatewayError> {
     let request: DuplicatesRequest =
         serde_json::from_value(body).map_err(|err| GatewayError::BadRequest(err.to_string()))?;
     fixture.finance.change_duplicates(&request).await
@@ -22,11 +23,11 @@ fn duplicate(id: Uuid, of: Uuid, usd: f64) -> Value {
            "cost_usd": usd})
 }
 
-fn copy(trace: &str, usd: f64) -> Value {
+pub(super) fn copy(trace: &str, usd: f64) -> Value {
     json!({"trace_id": trace, "cost_usd": usd, "cost_basis": "catalog", "session_id": trace})
 }
 
-async fn create_key(fixture: &Fixture) -> TestResult<Uuid> {
+pub(super) async fn create_key(fixture: &Fixture) -> TestResult<Uuid> {
     let input = CreateVirtualKeyInput {
         name: "svc".to_owned(),
         ..CreateVirtualKeyInput::default()
@@ -37,7 +38,7 @@ async fn create_key(fixture: &Fixture) -> TestResult<Uuid> {
 }
 
 /// Every figure that recorded spend feeds.
-async fn figures(fixture: &Fixture) -> TestResult<Value> {
+pub(super) async fn figures(fixture: &Fixture) -> TestResult<Value> {
     let store = fixture.store();
     let pool = store.pool();
     let reports = Reports::new(pool.clone(), pool.clone(), test_catalog()?);

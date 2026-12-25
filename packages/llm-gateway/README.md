@@ -595,12 +595,29 @@ restores every figure. A turn of a virtual key cannot be marked.
 - A live request with a row that no longer fits the ledger changes nothing. That is a
   turn with other tokens or cost than listed, another trace or provider than the turn to
   keep, or a cost that the turn to keep does not have.
-- `packages/temporal/scripts/llm-ledger/mark-duplicate-spend.ts` sends a list from a
-  file in batches. The list describes real use, so never commit it.
+- `packages/temporal/scripts/llm-ledger/correct-spend.ts` sends a list from a file in
+  batches. The list describes real use, so never commit it.
+
+Some use from before 23 December 2026 is in no row at all: the archives of a few Codex
+runs were never imported.
 
 Imported turns of AI SDK callers have no cached token counts. The client did not
 archive them, so those turns are priced as if nothing was cached. This cannot be
 repaired.
+
+### `POST /admin/v1/finance/billing-mode`
+
+The same importer recorded some subscription use of coding agents as `api`. This
+corrects such turns to `subscription`, in the ledger and in the trace index. The turn
+keeps what it said in `spend_events.recorded_billing_mode`. Its tokens, cost and cost
+basis stay as they are, so the cost becomes a comparison and leaves API spend.
+
+- `action` is `correct` or `undo`. `undo` restores the turn exactly.
+- `rows` have `id`, `provider`, `input_tokens`, `output_tokens` and `cost_usd`.
+- `dry_run`, the row limit and the response are as for duplicates, and the same script
+  sends the list: `--kind billing-mode`.
+- A live request changes nothing if any row has other values than listed, belongs to a
+  virtual key, is a duplicate, or did not say `api` when it was recorded.
 
 ### Cost basis and spend coverage
 

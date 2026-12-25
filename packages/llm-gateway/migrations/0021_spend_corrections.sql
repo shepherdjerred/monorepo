@@ -9,7 +9,13 @@ ALTER TABLE spend_events
     REFERENCES spend_events (id) ON DELETE SET NULL NOT VALID,
   -- A turn of a key was recorded by the gateway itself, so it always counts against the key's budget.
   ADD CONSTRAINT spend_events_duplicate_of_check
-    CHECK (duplicate_of IS NULL OR (virtual_key_id IS NULL AND duplicate_of <> id)) NOT VALID;
+    CHECK (duplicate_of IS NULL OR (virtual_key_id IS NULL AND duplicate_of <> id)) NOT VALID,
+  -- Set when billing_mode was recorded wrongly and corrected: what it was before.
+  ADD COLUMN recorded_billing_mode TEXT,
+  ADD CONSTRAINT spend_events_recorded_billing_mode_check
+    CHECK (recorded_billing_mode IS NULL OR (virtual_key_id IS NULL
+      AND recorded_billing_mode IN ('api', 'subscription')
+      AND recorded_billing_mode <> billing_mode)) NOT VALID;
 
 CREATE INDEX spend_events_duplicate_of_idx ON spend_events (duplicate_of)
   WHERE duplicate_of IS NOT NULL;

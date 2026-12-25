@@ -3,6 +3,7 @@
 //! The caller knows which turns are the same call; this only refuses a list that no longer fits the
 //! ledger. Nothing but `duplicate_of` changes, so removing the marks restores every figure.
 
+use super::corrections::{CorrectionReport, check_ids, same_use, yes};
 use super::{Finance, decode};
 use crate::db::map_sqlx_err;
 use crate::db_ledger::change_many_totals;
@@ -11,10 +12,6 @@ use chrono::{DateTime, Duration, Utc};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use uuid::Uuid;
-
-pub(crate) const MAX_ROWS: usize = 500;
-/// JSON can move the last digit of a stored cost.
-const SAME_COST_USD: f64 = 1e-9;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -34,10 +31,6 @@ pub(crate) struct Duplicate {
     cost_usd: f64,
 }
 
-const fn yes() -> bool {
-    true
-}
-
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct DuplicatesRequest {
@@ -46,25 +39,6 @@ pub(crate) struct DuplicatesRequest {
     #[serde(default = "yes")]
     dry_run: bool,
     rows: Vec<Duplicate>,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize)]
-pub(crate) struct Refusal {
-    pub(crate) id: Uuid,
-    pub(crate) reason: &'static str,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize)]
-pub(crate) struct DuplicatesReport {
-    pub(crate) dry_run: bool,
-    /// Turns that change, or would change in a dry run.
-    pub(crate) changed: usize,
-    /// Turns that already are as requested.
-    pub(crate) unchanged: usize,
-    /// Recorded cost of the turns in `changed`.
-    pub(crate) changed_usd: f64,
-    /// Only a dry run fills it in. A live request with any refusal fails and changes nothing.
-    pub(crate) refused: Vec<Refusal>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -79,23 +53,6 @@ struct Stored {
     cost_usd: f64,
     duplicate_of: Option<Uuid>,
     has_duplicates: bool,
-}
-
-impl DuplicatesRequest {
-    fn check(&self) -> Result<(), GatewayError> {
-        if self.rows.len() > MAX_ROWS {
-            return Err(GatewayError::BadRequest(format!(
-                "at most {MAX_ROWS} rows per request"
-            )));
-        }
-        let ids: HashSet<Uuid> = self.rows.iter().map(|row| row.id).collect();
-        if ids.len() < self.rows.len() {
-            return Err(GatewayError::BadRequest(
-                "a turn is in the list twice".to_owned(),
-            ));
-        }
-        Ok(())
-    }
 }
 
 /// The gateway's first releases did not store the trace of a turn. Such a turn has to be a key's and
@@ -143,11 +100,10 @@ fn check_row(
     if turn.provider != kept.provider || !same_trace(turn, kept) {
         return Err("the two turns differ in trace or provider");
     }
-    if (turn.input_tokens, turn.output_tokens) != (row.input_tokens, row.output_tokens)
-        || (turn.cost_usd - row.cost_usd).abs() > SAME_COST_USD
-    {
-        return Err("tokens or cost are not what the list says");
-    }
+    same_use(
+        (turn.input_tokens, turn.output_tokens, turn.cost_usd),
+        (row.input_tokens, row.output_tokens, row.cost_usd),
+    )?;
     if turn.cost_usd > 0.0 && kept.cost_usd <= 0.0 {
         return Err("only the duplicate has a cost, so it is the one to keep");
     }
@@ -162,10 +118,10 @@ impl Finance {
     pub(crate) async fn change_duplicates(
         &self,
         request: &DuplicatesRequest,
-    ) -> Result<DuplicatesReport, GatewayError> {
-        request.check()?;
+    ) -> Result<CorrectionReport, GatewayError> {
         let db_error = |err| map_sqlx_err("duplicate turns", err);
         let ids: Vec<Uuid> = request.rows.iter().map(|row| row.id).collect();
+        check_ids(&ids)?;
         let kept: Vec<Uuid> = request.rows.iter().map(|row| row.duplicate_of).collect();
         let mut tx = self.store.pool().begin().await.map_err(db_error)?;
         // It also keeps other requests of this kind out until the check below is acted on.
@@ -190,38 +146,23 @@ impl Finance {
             .collect();
         let listed: HashSet<Uuid> = ids.iter().copied().collect();
 
-        let mut report = DuplicatesReport {
+        let mut report = CorrectionReport {
             dry_run: request.dry_run,
-            changed: 0,
-            unchanged: 0,
-            changed_usd: 0.0,
-            refused: Vec::new(),
+            ..CorrectionReport::default()
         };
         let (mut changed, mut targets) = (Vec::new(), Vec::new());
         for row in &request.rows {
-            match check_row(request.action, row, &stored, &listed) {
-                Ok(true) => {
-                    changed.push(row.id);
-                    targets.push((request.action == Action::Mark).then_some(row.duplicate_of));
-                    report.changed_usd += stored.get(&row.id).map_or(0.0, |turn| turn.cost_usd);
-                }
-                Ok(false) => report.unchanged += 1,
-                Err(reason) => report.refused.push(Refusal { id: row.id, reason }),
+            let usd = stored.get(&row.id).map_or(0.0, |turn| turn.cost_usd);
+            let checked = check_row(request.action, row, &stored, &listed);
+            if report.count(row.id, usd, checked) {
+                changed.push(row.id);
+                targets.push((request.action == Action::Mark).then_some(row.duplicate_of));
             }
         }
-        report.changed = changed.len();
         if request.dry_run {
             return Ok(report);
         }
-        if let Some(first) = report.refused.first() {
-            return Err(GatewayError::BadRequest(format!(
-                "nothing changed: {} of {} rows refused, first {}: {}",
-                report.refused.len(),
-                request.rows.len(),
-                first.id,
-                first.reason
-            )));
-        }
+        report.accept_all()?;
         sqlx::query(
             "UPDATE spend_events SET duplicate_of = new_duplicate_of \
              FROM UNNEST($1::uuid[], $2::uuid[]) AS change (event_id, new_duplicate_of) \

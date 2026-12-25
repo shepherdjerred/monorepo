@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod/v4";
 import {
-  markDuplicateSpend,
+  correctSpend,
   parseList,
-  type Duplicate,
-  type MarkOptions,
-} from "./mark-duplicate-spend.ts";
+  type Row,
+  type CorrectOptions,
+} from "./correct-spend.ts";
 
 const BodySchema = z.object({
   action: z.string(),
@@ -14,7 +14,7 @@ const BodySchema = z.object({
 });
 type Body = z.infer<typeof BodySchema>;
 
-function rows(count: number): Duplicate[] {
+function rows(count: number): Row[] {
   return Array.from({ length: count }, () => ({
     id: crypto.randomUUID(),
     duplicate_of: crypto.randomUUID(),
@@ -26,8 +26,10 @@ function rows(count: number): Duplicate[] {
 
 function gateway(refuse: (body: Body) => boolean = () => false) {
   const requests: Body[] = [];
-  const fetcher = (_url: string, init: RequestInit) => {
+  const urls: string[] = [];
+  const fetcher = (url: string, init: RequestInit) => {
     const body = BodySchema.parse(JSON.parse(z.string().parse(init.body)));
+    urls.push(url);
     requests.push(body);
     const refused = refuse(body)
       ? [{ id: body.rows[0]?.id, reason: "no such turn" }]
@@ -42,13 +44,14 @@ function gateway(refuse: (body: Body) => boolean = () => false) {
       }),
     );
   };
-  return { requests, fetcher };
+  return { requests, urls, fetcher };
 }
 
-function options(overrides: Partial<MarkOptions>): MarkOptions {
+function options(overrides: Partial<CorrectOptions>): CorrectOptions {
   return {
     rows: rows(600),
-    action: "mark",
+    kind: "duplicates",
+    undo: false,
     apply: false,
     expectRows: 600,
     expectUsd: 6,
@@ -59,10 +62,10 @@ function options(overrides: Partial<MarkOptions>): MarkOptions {
   };
 }
 
-describe("markDuplicateSpend", () => {
+describe("correctSpend", () => {
   it("only checks unless told to apply", async () => {
     const { requests, fetcher } = gateway();
-    const totals = await markDuplicateSpend(options({ fetcher }));
+    const totals = await correctSpend(options({ fetcher }));
     expect(totals.changed).toBe(600);
     expect(totals.changedUsd).toBeCloseTo(6);
     expect(requests.map((body) => body.rows.length)).toEqual([250, 250, 100]);
@@ -71,9 +74,7 @@ describe("markDuplicateSpend", () => {
 
   it("checks the whole list before the first change", async () => {
     const { requests, fetcher } = gateway();
-    await markDuplicateSpend(
-      options({ fetcher, apply: true, action: "unmark" }),
-    );
+    await correctSpend(options({ fetcher, apply: true, undo: true }));
     expect(requests.map((body) => body.dry_run)).toEqual([
       true,
       true,
@@ -85,10 +86,42 @@ describe("markDuplicateSpend", () => {
     expect(requests.every((body) => body.action === "unmark")).toBe(true);
   });
 
+  it("sends billing modes to their own endpoint", async () => {
+    const line = {
+      id: crypto.randomUUID(),
+      provider: "anthropic",
+      input_tokens: 10,
+      output_tokens: 1,
+      cost_usd: 0.5,
+    };
+    const list = parseList("billing-mode", JSON.stringify(line));
+    for (const undo of [false, true]) {
+      const { requests, urls, fetcher } = gateway();
+      await correctSpend(
+        options({
+          kind: "billing-mode",
+          rows: list,
+          expectRows: 1,
+          expectUsd: 0.5,
+          undo,
+          apply: true,
+          fetcher,
+        }),
+      );
+      expect(new Set(urls)).toEqual(
+        new Set(["http://gateway.test/admin/v1/finance/billing-mode"]),
+      );
+      expect(requests.map((body) => [body.action, body.dry_run])).toEqual([
+        [undo ? "undo" : "correct", true],
+        [undo ? "undo" : "correct", false],
+      ]);
+    }
+  });
+
   it("changes nothing when a later batch is refused", async () => {
     const { requests, fetcher } = gateway((body) => body.rows.length === 100);
     await expect(
-      markDuplicateSpend(options({ fetcher, apply: true })),
+      correctSpend(options({ fetcher, apply: true })),
     ).rejects.toThrow("no such turn");
     expect(requests.every((body) => body.dry_run)).toBe(true);
   });
@@ -96,15 +129,15 @@ describe("markDuplicateSpend", () => {
   it("sends nothing when the list is not the expected one", async () => {
     const { requests, fetcher } = gateway();
     await expect(
-      markDuplicateSpend(options({ fetcher, expectRows: 599 })),
+      correctSpend(options({ fetcher, expectRows: 599 })),
     ).rejects.toThrow("not what was expected");
     await expect(
-      markDuplicateSpend(options({ fetcher, expectUsd: 6.02 })),
+      correctSpend(options({ fetcher, expectUsd: 6.02 })),
     ).rejects.toThrow("not what was expected");
     const [first] = rows(1);
     if (first === undefined) throw new Error("no row");
     await expect(
-      markDuplicateSpend(
+      correctSpend(
         options({
           fetcher,
           rows: [first, first],
@@ -120,9 +153,13 @@ describe("markDuplicateSpend", () => {
 describe("parseList", () => {
   it("reads one row per line and refuses unknown fields", () => {
     const [row] = rows(1);
-    expect(parseList(`${JSON.stringify(row)}\n\n`)).toEqual([row]);
+    expect(parseList("duplicates", `${JSON.stringify(row)}\n\n`)).toEqual([
+      row,
+    ]);
     expect(() =>
-      parseList(JSON.stringify({ ...row, caller: "someone" })),
+      parseList("duplicates", JSON.stringify({ ...row, caller: "someone" })),
     ).toThrow();
+    // A list of one kind is not a list of the other.
+    expect(() => parseList("billing-mode", JSON.stringify(row))).toThrow();
   });
 });

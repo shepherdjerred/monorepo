@@ -147,13 +147,13 @@ impl MigrationSource<'static> for EmbeddedMigrations {
                 ),
                 (
                     21,
-                    "duplicate_spend",
-                    include_str!("../../migrations/0021_duplicate_spend.sql"),
+                    "spend_corrections",
+                    include_str!("../../migrations/0021_spend_corrections.sql"),
                 ),
                 (
                     22,
-                    "validate_duplicate_spend",
-                    include_str!("../../migrations/0022_validate_duplicate_spend.sql"),
+                    "validate_spend_corrections",
+                    include_str!("../../migrations/0022_validate_spend_corrections.sql"),
                 ),
             ]
             .into_iter()

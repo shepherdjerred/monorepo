@@ -1,9 +1,13 @@
 #!/usr/bin/env bun
 /**
- * Mark llm-gateway turns that repeat another turn, or remove those marks.
+ * Correct recorded llm-gateway turns, or undo such a correction.
  *
- *   LLM_GATEWAY_ADMIN_TOKEN=... bun scripts/llm-ledger/mark-duplicate-spend.ts \
- *     --list FILE --expect-rows N --expect-usd USD [--unmark] [--apply]
+ *   LLM_GATEWAY_ADMIN_TOKEN=... bun scripts/llm-ledger/correct-spend.ts \
+ *     --kind duplicates|billing-mode --list FILE --expect-rows N --expect-usd USD \
+ *     [--undo] [--apply]
+ *
+ * `duplicates` marks turns that repeat another turn. `billing-mode` corrects
+ * turns that a subscription paid for but that say `api`.
  *
  * FILE has one JSON object per line and describes real use, so never commit it.
  * Every run checks the whole list first. `--apply` then changes it in batches,
@@ -17,14 +21,28 @@ const DEFAULT_ADMIN_URL = "https://llm-gateway.tailnet-1a49.ts.net/admin/v1";
 const BATCH_SIZE = 250;
 const SAME_USD = 0.005;
 
-const DuplicateSchema = z.strictObject({
+const turn = {
   id: z.uuid(),
-  duplicate_of: z.uuid(),
   input_tokens: z.int().nonnegative(),
   output_tokens: z.int().nonnegative(),
   cost_usd: z.number().nonnegative(),
-});
-export type Duplicate = z.infer<typeof DuplicateSchema>;
+};
+
+const KINDS = {
+  duplicates: {
+    row: z.strictObject({ ...turn, duplicate_of: z.uuid() }),
+    apply: "mark",
+    undo: "unmark",
+  },
+  "billing-mode": {
+    row: z.strictObject({ ...turn, provider: z.string().min(1) }),
+    apply: "correct",
+    undo: "undo",
+  },
+} as const;
+const KindSchema = z.enum(["duplicates", "billing-mode"]);
+export type Kind = z.infer<typeof KindSchema>;
+export type Row = z.infer<(typeof KINDS)[Kind]["row"]>;
 
 const ReportSchema = z.object({
   dry_run: z.boolean(),
@@ -36,9 +54,10 @@ const ReportSchema = z.object({
 
 type Totals = { changed: number; unchanged: number; changedUsd: number };
 
-export type MarkOptions = {
-  readonly rows: readonly Duplicate[];
-  readonly action: "mark" | "unmark";
+export type CorrectOptions = {
+  readonly kind: Kind;
+  readonly rows: readonly Row[];
+  readonly undo: boolean;
   readonly apply: boolean;
   readonly expectRows: number;
   readonly expectUsd: number;
@@ -48,27 +67,32 @@ export type MarkOptions = {
   readonly log: (line: string) => void;
 };
 
-export function parseList(text: string): Duplicate[] {
+export function parseList(kind: Kind, text: string): Row[] {
   return text
     .split("\n")
     .filter((line) => line.trim() !== "")
-    .map((line) => DuplicateSchema.parse(JSON.parse(line)));
+    .map((line) => KINDS[kind].row.parse(JSON.parse(line)));
 }
 
 async function send(
-  options: MarkOptions,
-  rows: readonly Duplicate[],
+  options: CorrectOptions,
+  rows: readonly Row[],
   dryRun: boolean,
 ) {
+  const kind = KINDS[options.kind];
   const response = await (options.fetcher ?? fetch)(
-    `${options.adminUrl}/finance/duplicates`,
+    `${options.adminUrl}/finance/${options.kind}`,
     {
       method: "POST",
       headers: {
         authorization: `Bearer ${options.token}`,
         "content-type": "application/json",
       },
-      body: JSON.stringify({ action: options.action, dry_run: dryRun, rows }),
+      body: JSON.stringify({
+        action: options.undo ? kind.undo : kind.apply,
+        dry_run: dryRun,
+        rows,
+      }),
       redirect: "error",
       signal: AbortSignal.timeout(60_000),
     },
@@ -95,7 +119,10 @@ async function send(
   return report;
 }
 
-async function sendAll(options: MarkOptions, dryRun: boolean): Promise<Totals> {
+async function sendAll(
+  options: CorrectOptions,
+  dryRun: boolean,
+): Promise<Totals> {
   const totals: Totals = { changed: 0, unchanged: 0, changedUsd: 0 };
   for (let start = 0; start < options.rows.length; start += BATCH_SIZE) {
     const batch = options.rows.slice(start, start + BATCH_SIZE);
@@ -110,9 +137,7 @@ async function sendAll(options: MarkOptions, dryRun: boolean): Promise<Totals> {
   return totals;
 }
 
-export async function markDuplicateSpend(
-  options: MarkOptions,
-): Promise<Totals> {
+export async function correctSpend(options: CorrectOptions): Promise<Totals> {
   const listedUsd = options.rows.reduce((sum, row) => sum + row.cost_usd, 0);
   if (
     options.rows.length !== options.expectRows ||
@@ -133,10 +158,11 @@ export async function markDuplicateSpend(
 if (import.meta.main) {
   const { values } = parseArgs({
     options: {
+      kind: { type: "string" },
       list: { type: "string" },
       "expect-rows": { type: "string" },
       "expect-usd": { type: "string" },
-      unmark: { type: "boolean", default: false },
+      undo: { type: "boolean", default: false },
       apply: { type: "boolean", default: false },
     },
   });
@@ -145,15 +171,22 @@ if (import.meta.main) {
     throw new Error("LLM_GATEWAY_ADMIN_TOKEN is required");
   }
   const expected = z
-    .object({ list: z.string().min(1), rows: z.string(), usd: z.string() })
+    .object({
+      kind: KindSchema,
+      list: z.string().min(1),
+      rows: z.string(),
+      usd: z.string(),
+    })
     .parse({
+      kind: values.kind,
       list: values.list,
       rows: values["expect-rows"],
       usd: values["expect-usd"],
     });
-  const totals = await markDuplicateSpend({
-    rows: parseList(await Bun.file(expected.list).text()),
-    action: values.unmark ? "unmark" : "mark",
+  const totals = await correctSpend({
+    kind: expected.kind,
+    rows: parseList(expected.kind, await Bun.file(expected.list).text()),
+    undo: values.undo,
     apply: values.apply,
     expectRows: z.coerce.number().int().positive().parse(expected.rows),
     expectUsd: z.coerce.number().nonnegative().parse(expected.usd),
