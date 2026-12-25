@@ -116,8 +116,9 @@ request goes on without its caller, for at most 5 minutes:
 - **Fallbacks** are not asked any more.
 
 Abandoned requests of one replica share 32 MiB, which counts their text and its
-parsed form. One that finds no room ends at once and is recorded as `unknown`, so
-abandoned requests cannot hold up new ones.
+parsed form. That is half of the memory for parsed requests, so the other half stays
+free for requests whose caller waits. One that finds no room ends at once and is
+recorded as `unknown`.
 
 ## Routing
 

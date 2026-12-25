@@ -147,7 +147,8 @@ impl Exchange {
 
     /// About what the request takes until it is answered.
     fn memory_bytes(&self) -> usize {
-        let bytes = self.inbound.bytes().len() + self.inbound.json().map_or(0, value_bytes);
+        let parsed = self.inbound.json().map_or(0, value_bytes);
+        let bytes = self.inbound.bytes().len() + parsed.max(self.inbound.held_bytes());
         let mut targets = self.decision.fallbacks.iter().map(|target| target.provider);
         let to_claude = self.decision.provider == Provider::Anthropic
             || targets.any(|provider| provider == Provider::Anthropic);
@@ -205,7 +206,7 @@ impl Exchange {
     }
 
     /// Start to record the provider's answer, and turn it into the response for the caller.
-    async fn answer(self, served: Served, caller: &Caller) -> Answer {
+    async fn answer(self, mut served: Served, caller: &Caller) -> Answer {
         let upstream = served.response;
         let model = served.model.or_else(|| self.turn.requested_model.clone());
         let status =
@@ -245,8 +246,8 @@ impl Exchange {
         recorded.response_headers = sanitize_headers_for_capture(&headers);
         recorded.content_type.clone_from(&content_type);
         recorded.content_encoding = content_encoding;
-        if let Some(request) = &served.translated {
-            recorded.request.0 = request.body.clone();
+        if let Some(request) = &mut served.translated {
+            recorded.request.0 = std::mem::take(&mut request.body);
         }
         let (tx, rx) = oneshot::channel::<TeeCapture>();
         let client_status = record_when_done(&lifecycle, recorded, rx);
@@ -297,3 +298,5 @@ impl Exchange {
 
 #[cfg(test)]
 mod cut_off_tests;
+#[cfg(test)]
+mod memory_tests;

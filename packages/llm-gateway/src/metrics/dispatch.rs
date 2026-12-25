@@ -41,6 +41,7 @@ pub(super) async fn dispatch_event(
 ) {
     match event {
         TelemetryEvent::Turn(turn) => {
+            let turn = archive.redact(*turn);
             let archive_result = match archive.archive_and_record(&turn, store.as_ref()).await {
                 Ok(res) => Some(res),
                 Err(err) => {
