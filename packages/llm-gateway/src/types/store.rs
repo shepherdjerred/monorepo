@@ -1,6 +1,6 @@
 use super::{
     AgyQuotaResponse, BudgetPeriod, BudgetPolicy, CapturedTurn, CreateVirtualKeyInput,
-    DailySpendRow, GatewayError, KillSwitch, KillSwitchScope, ModelAlias, Provider,
+    DailySpendRow, GatewayError, KeepSaved, KillSwitch, KillSwitchScope, ModelAlias, Provider,
     ProviderPriority, QuotaSnapshot, RejectionReason, SessionUsageQuery, SessionUsageSummary,
     SpendEventRecord, SpendSummaryRow, TraceArchiveRow, TraceQuery, VirtualKeyRecord,
 };
@@ -64,7 +64,16 @@ pub trait GatewayStore: LimitStore {
         query: SessionUsageQuery,
     ) -> Result<Vec<SessionUsageSummary>, GatewayError>;
     async fn list_aliases(&self) -> Result<Vec<ModelAlias>, GatewayError>;
-    async fn upsert_alias(&self, alias: ModelAlias) -> Result<ModelAlias, GatewayError>;
+    async fn upsert_alias(&self, alias: ModelAlias) -> Result<ModelAlias, GatewayError> {
+        self.update_alias(alias, KeepSaved::default()).await
+    }
+    /// Save an alias in one step. Reading the kept fields first would let two updates undo each
+    /// other. A new alias takes them from `alias`.
+    async fn update_alias(
+        &self,
+        alias: ModelAlias,
+        keep: KeepSaved,
+    ) -> Result<ModelAlias, GatewayError>;
     async fn delete_alias(&self, alias: &str) -> Result<(), GatewayError>;
     async fn list_kill_switches(&self) -> Result<Vec<KillSwitch>, GatewayError>;
     async fn upsert_kill_switch(

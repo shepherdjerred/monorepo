@@ -32,7 +32,8 @@ fn a_refusal_is_carried_over_when_there_is_one() -> TestResult {
 #[test]
 fn an_answer_without_content_is_left_out() -> TestResult {
     let user = |text| json!({"role": "user", "content": text});
-    for content in [json!(""), json!(null), json!([])] {
+    let empty = json!([{"type": "text", "text": ""}, {"type": "refusal", "refusal": ""}]);
+    for content in [json!(""), json!(null), json!([]), empty] {
         let body = translate(hello(&json!({"messages": [
             user("hi"),
             {"role": "assistant", "content": content, "refusal": null},
@@ -197,6 +198,21 @@ fn callers_choose_what_to_cache_and_single_questions_are_not_cached() -> TestRes
     ]})))?;
     assert_eq!(body["system"][0]["cache_control"], mark);
     assert!(body.get("cache_control").is_none(), "the caller chose");
+
+    let parameters = json!({"type": "object", "properties": {"cache_control": {}}});
+    let body = translate(hello(&json!({
+        "messages": [
+            {"role": "user", "content": "hi"},
+            {"role": "assistant", "content": "hello"},
+            {"role": "user", "content": "bye"}
+        ],
+        "tools": [{"type": "function", "function": {"name": "f", "parameters": parameters}}]
+    })))?;
+    assert_eq!(
+        body["cache_control"],
+        json!({"type": "ephemeral"}),
+        "only a field name"
+    );
     Ok(())
 }
 
@@ -222,6 +238,7 @@ fn whatever_cannot_be_translated_is_refused_by_name() {
         (json!({"functions": []}), "'functions'"),
         (json!({"invented": 1}), "'invented'"),
         (json!({"temperature": 1.5}), "'temperature'"),
+        (json!({"temperature": -1}), "'temperature'"),
         (json!({"service_tier": "flex"}), "'service_tier'"),
         (json!({"reasoning_effort": "minimal"}), "'reasoning_effort'"),
         (
@@ -275,6 +292,7 @@ fn whatever_cannot_be_translated_is_refused_by_name() {
             "'refusal'",
         ),
         (message(json!({"role": "user", "content": ""})), "'user'"),
+        (user_part(json!({"type": "text", "text": ""})), "'user'"),
         (
             json!({"messages": [
                 {"role": "user", "content": "hi"}, {"role": "developer", "content": ""}
@@ -290,6 +308,33 @@ fn whatever_cannot_be_translated_is_refused_by_name() {
             "{extra}: {refused:?}"
         );
     }
+}
+
+#[test]
+fn an_incomplete_tool_call_is_an_error_and_not_a_call() -> TestResult {
+    for (missing, in_stream) in [("id", true), ("name", true), ("input", false)] {
+        let mut block = json!({"type": "tool_use", "id": "t1", "name": "f", "input": {}});
+        block
+            .as_object_mut()
+            .and_then(|block| block.remove(missing))
+            .ok_or("no such field")?;
+        let whole = json!({"content": [block], "stop_reason": "tool_use"});
+        let answer = translate_response(&serde_json::to_vec(&whole)?, 7);
+        assert!(
+            matches!(answer, Err(GatewayError::Upstream(_))),
+            "{missing}"
+        );
+        if in_stream {
+            let start = json!({"type": "content_block_start", "content_block": block});
+            let sent = ChunkTranslator::new(false, 7).push(format!("data: {start}\n").as_bytes());
+            let error = chunks(&sent)?;
+            assert_eq!(
+                error[0]["error"]["message"],
+                "Claude sent an unreadable tool call"
+            );
+        }
+    }
+    Ok(())
 }
 
 #[test]

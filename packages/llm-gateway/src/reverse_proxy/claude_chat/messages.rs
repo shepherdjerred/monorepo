@@ -73,9 +73,15 @@ fn tool_result(mut message: Fields) -> Result<Value> {
     Ok(json!({"type": "tool_result", "tool_use_id": id, "content": content}))
 }
 
+/// Claude refuses a text block without text, and clients send them.
+fn is_empty_text(part: &Value) -> bool {
+    ["text", "refusal"]
+        .iter()
+        .any(|kind| part["type"] == *kind && part[kind] == "")
+}
+
 fn parts(content: Value) -> Result<Vec<Fields>> {
     match content {
-        // Claude refuses an empty text block.
         Value::String(text) if text.is_empty() => Ok(Vec::new()),
         Value::String(text) => Ok(vec![Fields::new(
             json!({"type": "text", "text": text}),
@@ -83,6 +89,7 @@ fn parts(content: Value) -> Result<Vec<Fields>> {
         )?]),
         Value::Array(parts) => parts
             .into_iter()
+            .filter(|part| !is_empty_text(part))
             .map(|part| Fields::new(part, "a content part"))
             .collect(),
         _ => Err(bad("message content must be a string or an array")),

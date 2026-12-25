@@ -2,9 +2,9 @@ use super::*;
 use crate::db_usage::{SessionUsageQuery, SessionUsageSummary};
 use crate::types::limits::{LimitStore, RateOutcome, SharedBudget};
 use crate::types::{
-    BudgetPeriod, BudgetPolicy, CapturedTurn, CreateVirtualKeyInput, KillSwitch, KillSwitchScope,
-    ModelAlias, Provider, ProviderPriority, QuotaSnapshot, RejectionReason, SpendEventRecord,
-    SpendSummaryRow, TraceArchiveRow, TraceQuery, VirtualKeyRecord,
+    BudgetPeriod, BudgetPolicy, CapturedTurn, CreateVirtualKeyInput, KeepSaved, KillSwitch,
+    KillSwitchScope, ModelAlias, Provider, ProviderPriority, QuotaSnapshot, RejectionReason,
+    SpendEventRecord, SpendSummaryRow, TraceArchiveRow, TraceQuery, VirtualKeyRecord,
 };
 use async_trait::async_trait;
 use rcgen::{CertificateParams, DnType, KeyPair};
@@ -133,7 +133,11 @@ impl GatewayStore for MockSinkAndStore {
     async fn list_aliases(&self) -> Result<Vec<ModelAlias>, GatewayError> {
         Ok(Vec::new())
     }
-    async fn upsert_alias(&self, alias: ModelAlias) -> Result<ModelAlias, GatewayError> {
+    async fn update_alias(
+        &self,
+        alias: ModelAlias,
+        _keep: KeepSaved,
+    ) -> Result<ModelAlias, GatewayError> {
         Ok(alias)
     }
     async fn delete_alias(&self, _alias: &str) -> Result<(), GatewayError> {

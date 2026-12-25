@@ -15,7 +15,7 @@ mod rejection;
 pub mod routing;
 mod store;
 pub use alias::{
-    FallbackTarget, ModelAlias, RETRYABLE_STATUSES, RouteTarget, default_retry_statuses,
+    FallbackTarget, KeepSaved, ModelAlias, RETRYABLE_STATUSES, RouteTarget, default_retry_statuses,
 };
 pub use recorded_provider::{RecordedProvider, RetiredProvider};
 pub use rejection::{PolicyRejection, RejectionReason};

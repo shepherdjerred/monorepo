@@ -5,7 +5,7 @@ use crate::db_ledger::insert_spend_event;
 use crate::types::limits::BudgetScope;
 use crate::types::{
     BillingMode, BudgetPeriod, CallerContext, CostBasis, GatewayError, PolicyRejection, Provider,
-    SpendEventDetails, SpendEventRecord,
+    RejectionReason, SpendEventDetails, SpendEventRecord,
 };
 use chrono::{DateTime, Utc};
 use sqlx::{Executor, PgPool, Postgres};
@@ -93,19 +93,24 @@ impl BatchLedger {
         // Serialize new reservations for this exact virtual key across replicas. NO KEY leaves
         // other rows free to refer to the key: rate limits and spend would wait otherwise, each
         // with a connection of the pool.
-        let key_enabled = sqlx::query_scalar::<_, Uuid>(
-            "SELECT id FROM virtual_keys WHERE id = $1 AND enabled AND revoked_at IS NULL
-               AND (expires_at IS NULL OR expires_at > now()) FOR NO KEY UPDATE",
+        let key = sqlx::query_as::<_, (bool, bool)>(
+            "SELECT enabled AND revoked_at IS NULL, COALESCE(expires_at <= now(), FALSE)
+               FROM virtual_keys WHERE id = $1 FOR NO KEY UPDATE",
         )
         .bind(key_id)
         .fetch_optional(&mut *tx)
         .await
         .map_err(db_error)?;
-        if key_enabled.is_none() {
-            return Err(GatewayError::Forbidden(
-                "virtual key is disabled, revoked or expired".to_owned(),
-            )
-            .into());
+        let unusable = match key {
+            Some((true, false)) => None,
+            Some((true, true)) => Some(RejectionReason::KeyExpired),
+            Some((false, _)) | None => Some(RejectionReason::KeyDisabled),
+        };
+        if let Some(reason) = unusable {
+            return Err(PolicyRejection::new(
+                reason,
+                GatewayError::Forbidden("virtual key is disabled, revoked or expired".to_owned()),
+            ));
         }
 
         let estimate = reservation
