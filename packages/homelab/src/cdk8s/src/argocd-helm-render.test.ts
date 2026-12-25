@@ -442,7 +442,7 @@ async function helmTemplate(chart: ExternalChart): Promise<HelmTemplateResult> {
       // Bun reports exitCode === null when it had to kill the process (timeout/signal).
       // Treat that as both a failure AND a transient signal to retry.
       const timedOut = spawn.exitCode === null;
-      const exitCode = timedOut ? 124 : spawn.exitCode;
+      const exitCode = spawn.exitCode ?? 124;
       const isTransient = timedOut || TRANSIENT_HELM_ERROR_PATTERN.test(stderr);
 
       lastResult = { exitCode, stdout, stderr, transient: isTransient };

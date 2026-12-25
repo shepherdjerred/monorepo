@@ -16,7 +16,7 @@
     "@arcade/backend": "workspace:*",
     "@arcade/common": "workspace:*",
     "@shepherdjerred/oxlint-config": "workspace:*",
-    "@types/bun": "1.4.5",
+    "@types/bun": "1.5.0",
     "tsrs": "catalog:",
     "vitest": "5.1.2",
     "zod": "^4.4.3"

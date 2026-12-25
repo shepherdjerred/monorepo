@@ -85,7 +85,7 @@ function consolePackageJson(options: ResolvedServiceScaffoldSpec): string {
         "@tanstack/react-router": CATALOG,
         "@trpc/client": CATALOG,
         "@trpc/tanstack-react-query": CATALOG,
-        "@types/bun": "1.4.5",
+        "@types/bun": "1.5.0",
         "@types/react": CATALOG,
         "@types/react-dom": CATALOG,
         "@vitejs/plugin-react": CATALOG,

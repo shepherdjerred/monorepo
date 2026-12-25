@@ -316,6 +316,7 @@
     "unrs-resolver"
   ],
   "patchedDependencies": {
+    "bun-types@1.5.0": "patches/bun-types@1.5.0.patch",
     "@lng2004/node-datachannel@0.32.3-20260815.5": "patches/@lng2004%2Fnode-datachannel@0.32.3-20260815.5.patch",
     "mineflayer@4.39.0": "patches/mineflayer@4.39.0.patch",
     "discord.js-selfbot-v13@3.7.1": "patches/discord.js-selfbot-v13@3.7.1.patch",
@@ -324,5 +325,5 @@
     "@spectrum-ts/core@12.16.0": "patches/@spectrum-ts%2Fcore@12.16.0.patch",
     "@spectrum-ts/imessage@12.16.0": "patches/@spectrum-ts%2Fimessage@12.16.0.patch"
   },
-  "packageManager": "bun@1.4.5"
+  "packageManager": "bun@1.5.0"
 }

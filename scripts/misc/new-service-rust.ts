@@ -221,7 +221,7 @@ function rustPackageJson(options: ResolvedServiceScaffoldSpec): string {
           "@shepherdjerred/oxlint-config": "workspace:*",
           "@tanstack/react-query": CATALOG,
           "@tanstack/react-router": CATALOG,
-          "@types/bun": "1.4.5",
+          "@types/bun": "1.5.0",
           "@types/react": CATALOG,
           "@types/react-dom": CATALOG,
           "@vitejs/plugin-react": CATALOG,

@@ -108,7 +108,7 @@
     "@shepherdjerred/test-postgres": "workspace:*",
     "@types/node": "^26.1.1",
     "aws-sdk-client-mock": "^4.1.0",
-    "bun-types": "1.4.5",
+    "bun-types": "1.5.0",
     "typescript": "^6.0.3",
     "tsrs": "catalog:",
     "vitest": "5.1.2",

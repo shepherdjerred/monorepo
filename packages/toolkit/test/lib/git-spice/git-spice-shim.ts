@@ -51,17 +51,22 @@ type SpiceSnapshot = {
   continuations: ContEntry[];
 };
 
-function gitOut(cwd: string, args: readonly string[]) {
+function gitOut(
+  cwd: string,
+  args: readonly string[],
+  env: Record<string, string | undefined> = Bun.env,
+) {
   const proc = Bun.spawnSync(["git", ...args], {
     cwd,
-    env: Bun.env,
+    env,
     stdin: "ignore",
     stdout: "pipe",
     stderr: "pipe",
     windowsHide: true,
   });
   return {
-    exit: proc.exitCode,
+    // null means a signal ended Git, which is a failure.
+    exit: proc.exitCode ?? 1,
     stdout: proc.stdout.toString().trim(),
     stderr: proc.stderr.toString().trim(),
   };
@@ -364,15 +369,11 @@ async function handleRestack(
 }
 
 async function handleRebaseContinue(cwd: string): Promise<number> {
-  const cont = Bun.spawnSync(["git", "rebase", "--continue"], {
-    cwd,
-    env: { ...Bun.env, GIT_EDITOR: Bun.env["GIT_EDITOR"] ?? "true" },
-    stdin: "ignore",
-    stdout: "pipe",
-    stderr: "pipe",
-    windowsHide: true,
+  const cont = gitOut(cwd, ["rebase", "--continue"], {
+    ...Bun.env,
+    GIT_EDITOR: Bun.env["GIT_EDITOR"] ?? "true",
   });
-  if (cont.exitCode !== 0) return cont.exitCode;
+  if (cont.exit !== 0) return cont.exit;
 
   const snap = readSpiceSnapshot(cwd);
   const curBranch = mustGit(cwd, ["branch", "--show-current"]);

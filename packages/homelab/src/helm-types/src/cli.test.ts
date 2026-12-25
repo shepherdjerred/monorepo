@@ -14,7 +14,7 @@ describe("CLI", () => {
   function runCli(...args: string[]): {
     stdout: string;
     stderr: string;
-    exitCode: number;
+    exitCode: number | null;
   } {
     const proc = Bun.spawnSync(["bun", CLI_PATH, ...args], {
       stdout: "pipe",

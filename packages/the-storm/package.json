@@ -153,7 +153,7 @@
     "@shepherdjerred/oxlint-config": "workspace:*",
     "@shepherdjerred/mc-build": "workspace:*",
     "@shepherdjerred/mc-harness": "workspace:*",
-    "@types/bun": "1.4.5",
+    "@types/bun": "1.5.0",
     "@types/react": "catalog:",
     "tsrs": "catalog:",
     "minecraft-data": "3.119.0",

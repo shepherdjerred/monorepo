@@ -105,7 +105,7 @@ export function ensureTestTemplateSync(): void {
     );
     if (result.exitCode !== 0) {
       throw new Error(
-        `ensure-test-template exited with status ${result.exitCode.toString()}; the ${databaseName} template could not be rebuilt`,
+        `ensure-test-template exited with status ${String(result.exitCode)}; the ${databaseName} template could not be rebuilt`,
       );
     }
     if (!isTemplateDatabaseReadySync(databaseName, wanted)) {

@@ -46,7 +46,7 @@
   "devDependencies": {
     "@shepherdjerred/architecture": "workspace:*",
     "@shepherdjerred/oxlint-config": "workspace:*",
-    "@types/bun": "1.4.5",
+    "@types/bun": "1.5.0",
     "@types/express": "^5.0.1",
     "@types/node": "^26.1.1",
     "socket.io-client": "^4.8.1",
