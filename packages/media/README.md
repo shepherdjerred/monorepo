@@ -274,6 +274,17 @@ access was not verified within the last five minutes, so every `library` is
 `null` without meaning "not in the library"; the same condition makes
 `GET /api/v1/library` answer 403 `plex_library_access_required`.
 
+## Signed-in requests
+
+Media reads the session on every `/api` request, so signing out counts at once.
+It also asks Plex whether the account may still use the library. That takes
+several calls, so requests that only read share one answer per session for a
+minute, and requests that arrive while Plex is being asked wait for the same
+answer. A request that changes something always asks again, and so does
+`GET /api/v1/me`, which a page opens with to learn that access changed. Losing access to
+the library therefore stops changes at once and reading within a minute. A
+refusal or a failed check is never remembered.
+
 ## Artwork route
 
 Browsers never contact TMDB. `GET /api/v1/artwork/:size/:file` serves a TMDB
