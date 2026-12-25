@@ -200,6 +200,7 @@ export async function mergeTrainConfig(): Promise<MergeTrainConfig> {
     maxPrsPerTrain: settings.maxPrsPerTrain,
     speculativeOverlap: settings.speculativeOverlap,
     trainFirst: settings.trainFirst,
+    maxParallelTrains: settings.maxParallelTrains,
     flakeRetryEnabled,
     ejectEnabled,
   };
