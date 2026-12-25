@@ -1,6 +1,7 @@
 import { parsePorcelainPaths } from "#shared/porcelain.ts";
 import { disarmGitHooks } from "#activities/bot-clone.ts";
 import { captureCommand } from "#activities/command-runner.ts";
+import { classifyRedactedCommandFailure } from "#activities/command-failure.ts";
 
 type GitRunBaseOptions = {
   cwd: string;
@@ -46,57 +47,10 @@ export async function runCommand(
 
 export type GitCommandRunner = typeof runCommand;
 
-export type RedactedCommandFailureCategory =
-  | "authentication-or-authorization"
-  | "network"
-  | "protected-branch-policy"
-  | "remote-lease-rejected"
-  | "repository-not-found"
-  | "unknown";
-
-/**
- * Preserve the useful class of a redacted GitHub push failure without
- * returning remote output, which can contain credentials or repository data.
- * The categories deliberately describe only signals Git emits consistently;
- * ambiguous output remains `unknown` instead of being guessed.
- */
-export function classifyRedactedCommandFailure(
-  operation: string,
-  output: string,
-): RedactedCommandFailureCategory | "redacted" {
-  if (operation !== "branch-push") {
-    return "redacted";
-  }
-  if (
-    /authentication failed|could not read username|permission denied|\b403\b|access denied/i.test(
-      output,
-    )
-  ) {
-    return "authentication-or-authorization";
-  }
-  if (
-    /gh006|protected branch|hook declined|required status checks|branch policy/i.test(
-      output,
-    )
-  ) {
-    return "protected-branch-policy";
-  }
-  if (/repository not found|does not exist/i.test(output)) {
-    return "repository-not-found";
-  }
-  if (
-    /could not resolve host|connection timed out|network is unreachable|connection reset|connection refused|temporary failure in name resolution/i.test(
-      output,
-    )
-  ) {
-    return "network";
-  }
-  return /stale info|non-fast-forward/i.test(output)
-    ? "remote-lease-rejected"
-    : "unknown";
-}
-
-export async function writeGitAskpass(tempDir: string): Promise<string> {
+export async function writeGitAskpass(
+  tempDir: string,
+  run: GitCommandRunner = runCommand,
+): Promise<string> {
   const path = `${tempDir}/git-askpass.sh`;
   await Bun.write(
     path,
@@ -109,7 +63,7 @@ export async function writeGitAskpass(tempDir: string): Promise<string> {
       "",
     ].join("\n"),
   );
-  await runCommand(["chmod", "+x", path], { cwd: tempDir });
+  await run(["chmod", "+x", path], { cwd: tempDir });
   return path;
 }
 
@@ -200,6 +154,10 @@ export type OpenPrInput = {
   mainBranch: string;
   signal?: AbortSignal;
   beforePush?: (commitHash: string) => Promise<void>;
+  /** Runs with the files staged. A rejection stops the commit and the PR. */
+  beforeCommit?: () => Promise<void>;
+  /** Runs every command of the publication. */
+  commandRunner?: GitCommandRunner;
 };
 
 export type OpenPrResult = {
@@ -335,14 +293,15 @@ export async function assertRemoteBranchIsOurs(
   input: Pick<OpenPrInput, "repoDir" | "branch"> & {
     expectedRemoteSha: string;
   },
+  run: GitCommandRunner = runCommand,
 ): Promise<void> {
   // "<author> / <committer>" — an amend changes only the second.
   const identityOf = async (rev: string): Promise<string> =>
-    runCommand(["git", "log", "-1", "--format=%ae / %ce", rev], {
+    run(["git", "log", "-1", "--format=%ae / %ce", rev], {
       cwd: input.repoDir,
     });
   const ours = await identityOf("HEAD");
-  const remoteIdentities = await runCommand(
+  const remoteIdentities = await run(
     [
       "git",
       "log",
@@ -364,12 +323,15 @@ export async function assertRemoteBranchIsOurs(
 }
 
 /** Observe the exact remote commit, even when no PR was created before a crash. */
-export async function fetchGeneratedRemoteBranch(input: {
-  repoDir: string;
-  branch: string;
-  gitEnv: Record<string, string>;
-  signal?: AbortSignal;
-}): Promise<string | undefined> {
+export async function fetchGeneratedRemoteBranch(
+  input: {
+    repoDir: string;
+    branch: string;
+    gitEnv: Record<string, string>;
+    signal?: AbortSignal;
+  },
+  run: GitCommandRunner = runCommand,
+): Promise<string | undefined> {
   const signalOpt = input.signal === undefined ? {} : { signal: input.signal };
   const options = {
     cwd: input.repoDir,
@@ -377,7 +339,7 @@ export async function fetchGeneratedRemoteBranch(input: {
     ...signalOpt,
     redactOutput: true as const,
   };
-  const remote = await runCommand(
+  const remote = await run(
     ["git", "ls-remote", "--heads", "origin", `refs/heads/${input.branch}`],
     {
       ...options,
@@ -385,12 +347,12 @@ export async function fetchGeneratedRemoteBranch(input: {
     },
   );
   if (remote.length === 0) return undefined;
-  const shallow = await runCommand(
-    ["git", "rev-parse", "--is-shallow-repository"],
-    { cwd: input.repoDir, ...signalOpt },
-  );
+  const shallow = await run(["git", "rev-parse", "--is-shallow-repository"], {
+    cwd: input.repoDir,
+    ...signalOpt,
+  });
   if (shallow === "true") {
-    await runCommand(
+    await run(
       [
         "git",
         "fetch",
@@ -403,7 +365,7 @@ export async function fetchGeneratedRemoteBranch(input: {
       { ...options, operation: "main-ancestry-fetch" },
     );
   }
-  await runCommand(
+  await run(
     [
       "git",
       "fetch",
@@ -415,22 +377,25 @@ export async function fetchGeneratedRemoteBranch(input: {
       operation: "branch-fetch",
     },
   );
-  return await runCommand(
+  return await run(
     ["git", "rev-parse", `refs/remotes/origin/${input.branch}`],
     { cwd: input.repoDir, ...signalOpt },
   );
 }
 
 /** An empty expected SHA means create-only. A tracking-ref refresh cannot relax this lease. */
-export async function pushGeneratedBranch(input: {
-  repoDir: string;
-  branch: string;
-  gitEnv: Record<string, string>;
-  expectedRemoteSha: string | undefined;
-  signal?: AbortSignal;
-}): Promise<void> {
+export async function pushGeneratedBranch(
+  input: {
+    repoDir: string;
+    branch: string;
+    gitEnv: Record<string, string>;
+    expectedRemoteSha: string | undefined;
+    signal?: AbortSignal;
+  },
+  run: GitCommandRunner = runCommand,
+): Promise<void> {
   input.signal?.throwIfAborted();
-  await runCommand(
+  await run(
     [
       "git",
       "push",
@@ -449,28 +414,31 @@ export async function pushGeneratedBranch(input: {
 }
 
 /** Inspect the captured remote history, then publish under its exact lease. */
-export async function pushOwnedGeneratedCommit(input: {
-  repoDir: string;
-  branch: string;
-  gitEnv: Record<string, string>;
-  expectedRemoteSha: string | undefined;
-  signal?: AbortSignal;
-  beforePush?: (commitHash: string) => Promise<void>;
-}): Promise<string> {
+export async function pushOwnedGeneratedCommit(
+  input: {
+    repoDir: string;
+    branch: string;
+    gitEnv: Record<string, string>;
+    expectedRemoteSha: string | undefined;
+    signal?: AbortSignal;
+    beforePush?: (commitHash: string) => Promise<void>;
+  },
+  run: GitCommandRunner = runCommand,
+): Promise<string> {
   input.signal?.throwIfAborted();
   if (input.expectedRemoteSha !== undefined) {
-    await assertRemoteBranchIsOurs({
-      ...input,
-      expectedRemoteSha: input.expectedRemoteSha,
-    });
+    await assertRemoteBranchIsOurs(
+      { ...input, expectedRemoteSha: input.expectedRemoteSha },
+      run,
+    );
   }
-  const commitHash = await runCommand(["git", "rev-parse", "HEAD"], {
+  const commitHash = await run(["git", "rev-parse", "HEAD"], {
     cwd: input.repoDir,
     ...(input.signal === undefined ? {} : { signal: input.signal }),
   });
   await input.beforePush?.(commitHash);
   input.signal?.throwIfAborted();
-  await pushGeneratedBranch(input);
+  await pushGeneratedBranch(input, run);
   return commitHash;
 }
 
@@ -478,66 +446,77 @@ export async function openSeasonRefreshPr(
   input: OpenPrInput,
 ): Promise<OpenPrResult> {
   input.signal?.throwIfAborted();
+  const run = input.commandRunner ?? runCommand;
   const signalOpt = input.signal === undefined ? {} : { signal: input.signal };
   const repoOptions = { cwd: input.repoDir, ...signalOpt };
-  const askpass = await writeGitAskpass(input.tempDir);
+  const askpass = await writeGitAskpass(input.tempDir, run);
   const gitEnv = {
     GH_TOKEN: input.ghToken,
     GIT_ASKPASS: askpass,
     GIT_TERMINAL_PROMPT: "0",
   };
 
-  await runCommand(["git", "config", "user.email", "ci@sjer.red"], repoOptions);
-  await runCommand(["git", "config", "user.name", "CI Bot"], repoOptions);
+  await run(["git", "config", "user.email", "ci@sjer.red"], repoOptions);
+  await run(["git", "config", "user.name", "CI Bot"], repoOptions);
   // A retry (or a later scheduled run reusing an open proposal branch) starts
   // from a shallow main-only clone. Fetch the existing branch first so
   // --force-with-lease has an actual remote-tracking value to protect against
   // overwriting a concurrent update.
-  const expectedRemoteSha = await fetchGeneratedRemoteBranch({
-    repoDir: input.repoDir,
-    branch: input.branch,
-    gitEnv,
-    ...signalOpt,
-  });
+  const expectedRemoteSha = await fetchGeneratedRemoteBranch(
+    {
+      repoDir: input.repoDir,
+      branch: input.branch,
+      gitEnv,
+      ...signalOpt,
+    },
+    run,
+  );
   if (expectedRemoteSha !== undefined && input.beforePush !== undefined) {
     throw new Error(`Refusing to replace journaled branch ${input.branch}`);
   }
-  await runCommand(["git", "checkout", "-B", input.branch], repoOptions);
-  await runCommand(
+  await run(["git", "checkout", "-B", input.branch], repoOptions);
+  await run(
     ["git", "--literal-pathspecs", "add", "--", ...input.files],
     repoOptions,
   );
   // Disarm hooks right before the commit, not just via rootInstallWithoutHooks
   // earlier — an agentic Claude/Codex step upstream of this call may have
   // armed them on its own initiative (e.g. running a plain `bun install`).
-  await disarmGitHooks(input.repoDir);
+  await disarmGitHooks(input.repoDir, run);
   const commitArgs = ["git", "commit", "-m", input.title];
   if (input.commitBody !== undefined) commitArgs.push("-m", input.commitBody);
-  await runCommand(commitArgs, repoOptions);
-  const commitHash = await pushOwnedGeneratedCommit({
-    repoDir: input.repoDir,
-    branch: input.branch,
-    gitEnv,
-    expectedRemoteSha,
-    ...(input.beforePush === undefined ? {} : { beforePush: input.beforePush }),
-    ...signalOpt,
-  });
+  await input.beforeCommit?.();
+  input.signal?.throwIfAborted();
+  await run(commitArgs, repoOptions);
+  const commitHash = await pushOwnedGeneratedCommit(
+    {
+      repoDir: input.repoDir,
+      branch: input.branch,
+      gitEnv,
+      expectedRemoteSha,
+      ...(input.beforePush === undefined
+        ? {}
+        : { beforePush: input.beforePush }),
+      ...signalOpt,
+    },
+    run,
+  );
   // Idempotency across activity retries: if a PR for this head branch already
   // exists (a prior attempt created it, then timed out or the worker died
   // before Temporal recorded completion), reuse it instead of creating a
   // duplicate. The force-with-lease push above already updated its branch.
   input.signal?.throwIfAborted();
-  const existingPrUrl = await findOpenSeasonRefreshPr(input);
+  const existingPrUrl = await findOpenSeasonRefreshPr(input, run);
   if (existingPrUrl !== undefined) {
     // The shared branch can carry new edits, warnings, patch-note evidence, or
     // auto-merge guidance on a later scheduled run. Keep the review context in
     // lockstep with the pushed diff instead of returning yesterday's metadata.
     input.signal?.throwIfAborted();
-    await refreshSeasonRefreshPrMetadata(input, existingPrUrl);
+    await refreshSeasonRefreshPrMetadata(input, existingPrUrl, run);
     return { commitHash, prUrl: existingPrUrl };
   }
   input.signal?.throwIfAborted();
-  const prUrl = await runCommand(
+  const prUrl = await run(
     [
       "gh",
       "pr",

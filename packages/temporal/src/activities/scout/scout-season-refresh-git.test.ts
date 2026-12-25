@@ -3,7 +3,6 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import {
-  classifyRedactedCommandFailure,
   closeSeasonRefreshPr,
   isGeneratedAtOnlyDiff,
   refreshSeasonRefreshPrMetadata,
@@ -11,6 +10,7 @@ import {
   runCommand,
   type GitCommandRunner,
 } from "./scout-season-refresh-git.ts";
+import { classifyRedactedCommandFailure } from "#activities/command-failure.ts";
 import { gitProcessEnvironment } from "#lib/agent-workdir.ts";
 
 const TIMESTAMP_ONLY_DIFF = [

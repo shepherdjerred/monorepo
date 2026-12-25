@@ -11,7 +11,7 @@ import {
 import {
   activityCancellationSignalOrUndefined,
   startToCloseTimeoutMsOrUndefined,
-} from "#activities/agent/agent-task-runtime.ts";
+} from "#activities/temporal-context.ts";
 import {
   createAgentSecretRefreshHandler,
   createTemporalAgentEventHandler,

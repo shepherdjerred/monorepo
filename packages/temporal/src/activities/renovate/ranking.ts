@@ -11,10 +11,8 @@ import {
 } from "@shepherdjerred/ops-model/renovate-ranking.ts";
 
 import { envForEvidenceCollector } from "#activities/agent/agent-task-env.ts";
-import {
-  activityCancellationSignalOrUndefined,
-  safeHeartbeat,
-} from "#activities/agent/agent-task-runtime.ts";
+import { safeHeartbeat } from "#activities/agent/agent-task-runtime.ts";
+import { activityCancellationSignalOrUndefined } from "#activities/temporal-context.ts";
 import {
   rootInstallWithoutHooks,
   withTemporaryMonorepoClone,
