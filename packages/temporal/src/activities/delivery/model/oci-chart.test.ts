@@ -15,12 +15,11 @@ const calls = vi.hoisted(() => {
   const events: string[] = [];
   return { events };
 });
-vi.mock("@temporalio/activity", async (importOriginal) => ({
-  ...(await importOriginal<typeof Activity>()),
-  Context: {
-    current: () => ({ cancellationSignal: new AbortController().signal }),
-  },
-}));
+vi.mock("@temporalio/activity", async (importOriginal) => {
+  const { mockActivityModule } =
+    await import("#lib/delivery/model/step-testing.ts");
+  return await mockActivityModule(importOriginal<typeof Activity>);
+});
 vi.mock("#lib/delivery/argo-client.ts", async (importOriginal) => ({
   ...(await importOriginal<typeof ArgoClient>()),
   getArgoApplication: () => Promise.resolve(null),

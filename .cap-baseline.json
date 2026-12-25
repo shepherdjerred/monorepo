@@ -1561,7 +1561,6 @@
     "packages/temporal/src/activities/agent/chat/session-bundle.ts": 492,
     "packages/temporal/src/activities/ci/code-review-github.ts": 465,
     "packages/temporal/src/activities/data-dragon/data-dragon.ts": 480,
-    "packages/temporal/src/activities/delivery/model/kubernetes.ts": 433,
     "packages/temporal/src/activities/delivery/static-site.ts": 470,
     "packages/temporal/src/activities/discord-archive/discord-archive-io.ts": 474,
     "packages/temporal/src/activities/discord-archive/discord-archive-structure.ts": 404,
