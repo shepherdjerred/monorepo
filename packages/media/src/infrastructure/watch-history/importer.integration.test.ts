@@ -450,7 +450,11 @@ test("preserves UserWatchSummary after MediaItem deletion and updates on live co
     SERVER_ID,
     () => new Date("2026-10-02T01:00:00.000Z"),
   );
-  expect(await collector.reconcile()).toEqual({ observed: 1, completed: 1 });
+  expect(await collector.reconcile()).toEqual({
+    observed: 1,
+    completed: 1,
+    rejections: [],
+  });
   const summary = await db.userWatchSummary.findUnique({
     where: {
       userId_kind_tmdbId: {

@@ -1,13 +1,19 @@
 import type { MediaActor } from "#application/auth.ts";
 import { requireOwner } from "#application/errors.ts";
+import type { PlaybackCollector } from "#generated/prisma/client.ts";
 import type { Database } from "#infrastructure/database.ts";
 import type { PrismaAdminApplication } from "#infrastructure/admin-service.ts";
 import type { CapacityAdministration } from "#infrastructure/capacity/service.ts";
+import {
+  playbackCollectionGap,
+  playbackHoldUntil,
+} from "#domain/household/playback.ts";
 import {
   DEFAULT_STALE_LIBRARY_RULES,
   StaleLibraryRulesViewSchema,
   SystemOverviewSchema,
   UpdateStaleLibraryRulesSchema,
+  type PlaybackCollectorStatus,
   type StaleLibraryRulesView,
   type SystemOverview,
   type UpdateStaleLibraryRules,
@@ -22,6 +28,33 @@ const ACTIVE_DOWNLOAD_STATES = [
   "seeding",
 ];
 const OPEN_ISSUE_STATES = ["open", "triaged", "in_progress"];
+
+function collectorStatus(
+  collector: PlaybackCollector | null,
+): PlaybackCollectorStatus {
+  if (collector === null)
+    return {
+      active: false,
+      collectionStartedAt: null,
+      observedAt: null,
+      gap: "stale",
+      heldUntil: null,
+      rejectedAt: null,
+      rejectedSessions: 0,
+      version: 0,
+    };
+  const now = new Date();
+  return {
+    active: collector.collectionStartedAt !== null,
+    collectionStartedAt: collector.collectionStartedAt?.toISOString() ?? null,
+    observedAt: collector.observedAt?.toISOString() ?? null,
+    gap: playbackCollectionGap(collector, now),
+    heldUntil: playbackHoldUntil(collector, now)?.toISOString() ?? null,
+    rejectedAt: collector.rejectedAt?.toISOString() ?? null,
+    rejectedSessions: collector.rejectedSessions,
+    version: collector.version,
+  };
+}
 
 export async function readStaleLibraryRules(
   db: Database,
@@ -110,13 +143,7 @@ export function createSystemAdministration(deps: {
         capacity,
         activeDownloadCount,
         openIssueCount,
-        playbackCollector: {
-          active: collector?.collectionStartedAt != null,
-          collectionStartedAt:
-            collector?.collectionStartedAt?.toISOString() ?? null,
-          observedAt: collector?.observedAt?.toISOString() ?? null,
-          version: collector?.version ?? 0,
-        },
+        playbackCollector: collectorStatus(collector),
         retentionPolicy,
       });
     },

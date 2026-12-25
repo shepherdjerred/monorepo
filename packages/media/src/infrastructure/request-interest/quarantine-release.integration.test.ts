@@ -18,6 +18,7 @@ import { RemovalPlanSchema } from "#automation/files/types.ts";
 import { RequestInterestCommands } from "./commands.ts";
 import { MediaRequestCommands } from "#infrastructure/request-commands.ts";
 import { householdRetentionState } from "./protection.ts";
+import { PrismaPlaybackCollector } from "#infrastructure/playback/collector.ts";
 import type { InitialInterestScenario } from "./quarantine-release-test-fixture.ts";
 
 const h = automationTestHarness();
@@ -26,7 +27,7 @@ afterEach(async () => {
   for (const close of closers.splice(0)) await close();
 });
 
-async function ordinary(
+async function retained(
   scenario: InitialInterestScenario | "watched",
   shared = false,
 ) {
@@ -42,6 +43,11 @@ async function ordinary(
     h.context(),
     scenario === "watched" ? undefined : scenario,
   );
+  return { db, files, f };
+}
+
+async function ordinary(...input: Parameters<typeof retained>) {
+  const { db, files, f } = await retained(...input);
   const timing = await elapsedQuarantineClient(db, {
     ...f.retention.input,
     mediaIds: f.published.entry.mediaIds,
@@ -162,6 +168,42 @@ test.each([
   },
   60_000,
 );
+
+test("a title past its grace period stays for seven days after a playback outage ends", async () => {
+  const { db, f } = await retained("lost_interest");
+  const serverMachineId = f.files.context.serverMachineId;
+  if (serverMachineId === undefined)
+    throw new Error("Playback fixture requires its Plex server");
+  const where = { serverMachineId };
+  await db.playbackCollector.update({
+    where,
+    data: { observedAt: new Date(Date.now() - 90 * 60_000) },
+  });
+  await new PrismaPlaybackCollector(
+    db,
+    { sessions: () => Promise.resolve([]) },
+    serverMachineId,
+  ).reconcile();
+  const { resumedAt } = await db.playbackCollector.findUniqueOrThrow({ where });
+  if (resumedAt === null) throw new Error("The outage left no evidence");
+  const held = {
+    status: "protected",
+    reason: "playback_collection_incomplete",
+  };
+  expect(await f.refresh()).toMatchObject(held);
+  expect(await f.quarantine()).toMatchObject({ status: "protected" });
+
+  const endsIn = async (ms: number) =>
+    db.playbackCollector.update({
+      where,
+      data: { resumedAt: new Date(Date.now() - 7 * 86_400_000 + ms) },
+    });
+  await endsIn(60_000);
+  expect(await f.refresh()).toMatchObject(held);
+  await endsIn(-1);
+  expect(await f.refresh()).toMatchObject({ status: "quarantine" });
+  expect(await f.quarantine()).toEqual({ status: "quarantined" });
+}, 60_000);
 
 test.each(["following", "keep"] as const)(
   "a %s on the other leaf protects the whole actual shared-file cohort from purge",

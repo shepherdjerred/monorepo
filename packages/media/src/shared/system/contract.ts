@@ -55,6 +55,12 @@ export const PlaybackCollectorStatusSchema = z.strictObject({
   active: z.boolean(),
   collectionStartedAt: z.iso.datetime().nullable(),
   observedAt: z.iso.datetime().nullable(),
+  /** Any gap holds every lost-interest removal. */
+  gap: z.enum(["stale", "rejected", "resumed"]).nullable(),
+  /** Null without a hold, or while a stale collector makes its end unknown. */
+  heldUntil: z.iso.datetime().nullable(),
+  rejectedAt: z.iso.datetime().nullable(),
+  rejectedSessions: z.int().nonnegative(),
   version: z.int().nonnegative(),
 });
 export type PlaybackCollectorStatus = z.infer<

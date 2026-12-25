@@ -202,6 +202,10 @@ const administration: readonly FixtureEndpoint[] = [
         active: true,
         collectionStartedAt: "2026-09-01T00:00:00.000Z",
         observedAt: "2026-10-17T14:55:00.000Z",
+        gap: null,
+        heldUntil: null,
+        rejectedAt: null,
+        rejectedSessions: 0,
         version: 4,
       },
       retentionPolicy: {

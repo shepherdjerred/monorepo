@@ -7,6 +7,7 @@ import {
   DEFAULT_STALE_LIBRARY_RULES,
   SystemOverviewSchema,
 } from "#shared/system/contract.ts";
+import { dateLabel } from "#client/components.tsx";
 import { ShellUserContext } from "#client/shell/user.ts";
 import { CollectorCard } from "./collector-card.tsx";
 import { LibraryScanCard, ScanResult } from "./library-scan-card.tsx";
@@ -71,6 +72,10 @@ describe("/manage/system control panel cards", () => {
       active: false,
       collectionStartedAt: null,
       observedAt: null,
+      gap: "stale",
+      heldUntil: null,
+      rejectedAt: null,
+      rejectedSessions: 0,
       version: 0,
     },
     retentionPolicy: {
@@ -156,7 +161,47 @@ describe("/manage/system control panel cards", () => {
     expect(html).toContain("Activate playback collector");
     expect(html).toContain('href="/manage/downloads"');
     expect(html).toContain('href="/manage/issues"');
+    expect(html).not.toContain("Removals for lost interest");
   });
+
+  it.each([
+    [
+      "stale" as const,
+      null,
+      "No playback check has finished recently. Removals for lost interest wait until seven days after checks resume.",
+    ],
+    [
+      "rejected" as const,
+      "2026-10-21T15:00:00.000Z",
+      `(2 in total). Removals for lost interest wait until ${dateLabel("2026-10-21T15:00:00.000Z")}`,
+    ],
+    [
+      "resumed" as const,
+      "2026-10-21T15:00:00.000Z",
+      `was not recorded. Removals for lost interest wait until ${dateLabel("2026-10-21T15:00:00.000Z")}`,
+    ],
+  ])(
+    "says why lost-interest removals wait when collection is %s",
+    (gap, heldUntil, reason) => {
+      const html = renderWithProviders(
+        <CollectorCard
+          collector={{
+            active: true,
+            collectionStartedAt: "2026-10-01T00:00:00.000Z",
+            observedAt: "2026-10-14T15:00:00.000Z",
+            gap,
+            heldUntil,
+            rejectedAt: "2026-10-14T15:00:00.000Z",
+            rejectedSessions: 2,
+            version: 3,
+          }}
+          activeDownloadCount={0}
+          openIssueCount={0}
+        />,
+      );
+      expect(html).toContain(reason);
+    },
+  );
 
   it("renders RetentionRulesCard with Maintainerr-style Unwatched and Watched stale thresholds", () => {
     const html = renderWithProviders(

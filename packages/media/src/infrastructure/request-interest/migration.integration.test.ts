@@ -111,3 +111,41 @@ test("household migration keeps existing library without manufacturing permanent
     await cluster.close();
   }
 }, 60_000);
+
+test("every existing playback collector starts with the full lost-interest hold", async () => {
+  const cluster = await startMediaTestPostgres({
+    migrationCeiling: "20261017002300_plex_association_binding",
+  });
+  const current = createDatabase(cluster.url);
+  const added = "20261225000100_playback_rejections";
+  try {
+    const migrations = await readdir(
+      `${import.meta.dir}/../../../prisma/migrations`,
+    );
+    for (const name of migrations
+      .filter(
+        (candidate) =>
+          /^\d{14}_/u.test(candidate) &&
+          candidate > "20261017002300_plex_association_binding" &&
+          candidate < added,
+      )
+      .sort())
+      cluster.applyMigration(name);
+    await current.$executeRaw`
+      INSERT INTO "PlaybackCollector" ("serverMachineId", "collectionStartedAt", "observedAt")
+      VALUES ('server', '2026-12-01', '2026-12-25')
+    `;
+    const before = Date.now();
+    cluster.applyMigration(added);
+    const collector = await current.playbackCollector.findUniqueOrThrow({
+      where: { serverMachineId: "server" },
+    });
+    expect(collector).toMatchObject({ rejectedAt: null, rejectedSessions: 0 });
+    const resumedAt = collector.resumedAt?.getTime() ?? 0;
+    expect(resumedAt).toBeGreaterThanOrEqual(before - 1000);
+    expect(resumedAt).toBeLessThanOrEqual(Date.now() + 1000);
+  } finally {
+    await current.$disconnect();
+    await cluster.close();
+  }
+}, 60_000);

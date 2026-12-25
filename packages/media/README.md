@@ -68,6 +68,27 @@ or interested requester remains, removal still requires the existing identity,
 playback, ownership and file-cohort checks, a seven-day Leaving Soon period,
 and seven days of recoverable quarantine before purge.
 
+The playback collector runs every minute. Plex can keep one session id on a
+client after its title ends, so a reused id starts a new session once the title
+changes or the earlier session has ended. If the viewer or player changes while
+a session is open, that run rejects the sample and closes the session; the next
+run records the viewer Plex then reports. Sessions sharing one id in a single
+response are also rejected. Other sessions are still recorded.
+
+Expiry and removal for lost interest wait, server-wide, when someone may have
+watched without a record. Removal reports `playback_collection_incomplete`. The
+wait covers:
+
+- the time since the last successful run, once that is over ten minutes;
+- ten minutes after a rejected session;
+- seven days after collection resumes, or after a rejection that follows another
+  within ten minutes.
+
+Progress missed in an interruption is never recovered, so the seven days let a
+viewer play the title again and be recorded. Finished titles still count through
+Plex's own watched state. Manage → System shows the reason and when the wait
+ends.
+
 After Maintainerr and the other legacy writers have handed off, the Media
 watch sweep also projects Leaving Soon into the existing Plex Movies going
 away and Shows going away collections. A show can appear when one of its

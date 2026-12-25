@@ -33,8 +33,13 @@ function scope(): ReleasedWatchScope {
 test("released or pending-renewal claims preserve stable native false warnings", () => {
   const current = scope();
   expect(releasedWatchMayKeepWarning(current, "member", now)).toBe(true);
-  current.household.reason = "requester_playback_renewal_pending";
-  expect(releasedWatchMayKeepWarning(current, "member", now)).toBe(true);
+  for (const reason of [
+    "requester_playback_renewal_pending",
+    "playback_collection_incomplete",
+  ]) {
+    current.household.reason = reason;
+    expect(releasedWatchMayKeepWarning(current, "member", now)).toBe(true);
+  }
   expect(releasedWatchMayKeepWarning(current, "other", now)).toBe(false);
   expect(
     currentReleasedInterest(

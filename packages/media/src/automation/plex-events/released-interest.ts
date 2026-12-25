@@ -61,7 +61,8 @@ export function releasedWatchMayKeepWarning(
   const { household } = authority;
   if (
     household.reason !== null &&
-    household.reason !== "requester_playback_renewal_pending"
+    household.reason !== "requester_playback_renewal_pending" &&
+    household.reason !== "playback_collection_incomplete"
   )
     return false;
   const user = authority.participants.find((item) => item.id === userId);

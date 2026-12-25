@@ -550,7 +550,11 @@ describe("historical playback isolation and handoff", () => {
       f.server,
       () => f.time.now,
     );
-    expect(await collector.reconcile()).toEqual({ observed: 0, completed: 0 });
+    expect(await collector.reconcile()).toEqual({
+      observed: 0,
+      completed: 0,
+      rejections: [],
+    });
     expect(
       await f.db.playbackSession.count({
         where: { serverMachineId: f.server },
@@ -633,9 +637,17 @@ describe("live playback observation boundaries", () => {
     await f.collector.reconcile();
     await f.sample();
     await f.sample();
-    expect(await f.sample("stopped")).toEqual({ observed: 1, completed: 1 });
+    expect(await f.sample("stopped")).toEqual({
+      observed: 1,
+      completed: 1,
+      rejections: [],
+    });
     const stopped = f.time.now.toISOString();
-    expect(await f.sample("stopped")).toEqual({ observed: 1, completed: 0 });
+    expect(await f.sample("stopped")).toEqual({
+      observed: 1,
+      completed: 0,
+      rejections: [],
+    });
     expect(
       await f.service.history(f.member, { limit: 50, source: "plex" }),
     ).toMatchObject({
@@ -663,7 +675,11 @@ describe("live playback observation boundaries", () => {
     await f.sample();
     f.time.now = new Date(f.time.now.getTime() + 2000);
     late.resolve([]);
-    expect(await earlier).toEqual({ observed: 0, completed: 0 });
+    expect(await earlier).toEqual({
+      observed: 0,
+      completed: 0,
+      rejections: [],
+    });
     expect(await f.service.nowPlaying(f.member)).toMatchObject({
       items: [{ title: f.session.title, state: "playing" }],
     });
@@ -683,11 +699,230 @@ describe("live playback observation boundaries", () => {
     f.time.now = new Date(f.time.now.getTime() + 1000);
     await f.seal();
     late.resolve([liveSession()]);
-    expect(await beforeSeal).toEqual({ observed: 0, completed: 0 });
+    expect(await beforeSeal).toEqual({
+      observed: 0,
+      completed: 0,
+      rejections: [],
+    });
     expect(await f.service.nowPlaying(f.owner)).toEqual({
       observedAt: null,
       stale: true,
       items: [],
     });
+  });
+});
+
+type LiveFixture = Awaited<ReturnType<typeof liveFixture>>;
+
+/** One poll a minute later, with exactly these sessions playing. */
+function poll(f: LiveFixture, sessions: PlexPlaybackSession[]) {
+  f.time.now = new Date(f.time.now.getTime() + 60_000);
+  return new PrismaPlaybackCollector(
+    f.db,
+    { sessions: () => Promise.resolve(sessions) },
+    f.server,
+    () => f.time.now,
+  ).reconcile();
+}
+
+function recorded(f: LiveFixture) {
+  return f.db.playbackSession.findMany({
+    where: { serverMachineId: f.server, source: "plex" },
+    orderBy: [{ startedAt: "asc" }, { ratingKey: "asc" }],
+  });
+}
+
+const ACCEPTED = { rejections: [] };
+const REJECTED = { rejections: ["viewer_or_player_changed"] };
+
+describe("Plex session ids reused by a client", () => {
+  it("starts a new session for the next title and keeps each title's own progress", async () => {
+    const f = await liveFixture();
+    const first = { ...liveSession(), progressMs: 0 };
+    await poll(f, [first]);
+    await poll(f, [{ ...first, progressMs: 60_000 }]);
+    await poll(f, [{ ...first, progressMs: 120_000 }]);
+    const next = { ...first, ratingKey: "next", title: "Next title" };
+    expect(await poll(f, [{ ...next, progressMs: 125_000 }])).toMatchObject(
+      ACCEPTED,
+    );
+    await poll(f, [{ ...next, progressMs: 185_000 }]);
+    expect(await recorded(f)).toMatchObject([
+      {
+        ratingKey: "live",
+        state: "stopped",
+        watchedMs: 120_000,
+        maxProgressMs: 120_000,
+        userId: f.member.id,
+      },
+      {
+        ratingKey: "next",
+        state: "playing",
+        watchedMs: 60_000,
+        maxProgressMs: 185_000,
+        meaningfulProgressAt: null,
+        userId: f.member.id,
+      },
+    ]);
+  });
+
+  it.each(["another title", "the same title"])(
+    "records %s when the id belongs to a session that already ended",
+    async (kind) => {
+      const f = await liveFixture();
+      const first = liveSession();
+      await poll(f, [first]);
+      await poll(f, []);
+      const later =
+        kind === "another title" ? { ...first, ratingKey: "next" } : first;
+      await poll(f, [later]);
+      expect(await poll(f, [{ ...later, progressMs: 60_000 }])).toMatchObject(
+        ACCEPTED,
+      );
+      expect(await recorded(f)).toMatchObject([
+        { ratingKey: "live", state: "stopped", watchedMs: 0 },
+        { ratingKey: later.ratingKey, state: "playing", watchedMs: 60_000 },
+      ]);
+    },
+  );
+
+  it("never moves progress between accounts that alternate on one id", async () => {
+    const f = await liveFixture();
+    const other = await f.db.mediaUser.create({
+      data: { plexAccountId: crypto.randomUUID(), displayName: "Other" },
+    });
+    await f.db.plexIdentityMapping.create({
+      data: {
+        userId: other.id,
+        serverMachineId: f.server,
+        serverAccountId: "456",
+        kind: "shared",
+        verifiedAt: f.time.now,
+      },
+    });
+    const member = liveSession();
+    const second = { ...member, serverAccountId: "456" };
+    const bystander = {
+      ...member,
+      sessionId: "bystander",
+      playerId: "bystander",
+      ratingKey: "bystander",
+    };
+    await poll(f, [member, bystander]);
+    let progressMs = 0;
+    // Each switch is rejected while the other account's session is open. The
+    // next poll starts a separate session for whoever Plex then reports.
+    for (const viewer of [second, member, second]) {
+      progressMs += 60_000;
+      expect(
+        await poll(f, [
+          { ...viewer, progressMs },
+          { ...bystander, progressMs },
+        ]),
+      ).toMatchObject(REJECTED);
+      const open = await f.db.playbackSession.findMany({
+        where: { serverMachineId: f.server, state: { not: "stopped" } },
+      });
+      expect(open.map((row) => row.ratingKey)).toEqual(["bystander"]);
+      for (let sample = 0; sample < 2; sample++) {
+        progressMs += 60_000;
+        expect(
+          await poll(f, [
+            { ...viewer, progressMs },
+            { ...bystander, progressMs },
+          ]),
+        ).toMatchObject(ACCEPTED);
+      }
+    }
+    const rows = await recorded(f);
+    const shared = rows.filter((row) => row.ratingKey === "live");
+    expect(
+      shared.map((row) => [row.serverAccountId, row.userId, row.watchedMs]),
+    ).toEqual([
+      ["123", f.member.id, 0],
+      ["456", other.id, 60_000],
+      ["123", f.member.id, 60_000],
+      ["456", other.id, 60_000],
+    ]);
+    expect(rows.find((row) => row.ratingKey === "bystander")).toMatchObject({
+      userId: f.member.id,
+      watchedMs: 540_000,
+    });
+    expect(
+      await f.db.playbackCollector.findUniqueOrThrow({
+        where: { serverMachineId: f.server },
+      }),
+    ).toMatchObject({
+      observedAt: f.time.now,
+      rejectedAt: new Date(f.time.now.getTime() - 120_000),
+      // The second and third switches each follow another within ten minutes.
+      resumedAt: new Date(f.time.now.getTime() - 120_000),
+      rejectedSessions: 3,
+    });
+  });
+
+  it("counts every switch when an id changes account on each poll", async () => {
+    const f = await liveFixture();
+    const member = liveSession();
+    const second = { ...member, serverAccountId: "456" };
+    const results = [];
+    for (const session of [member, second, member, second, second, member])
+      results.push(await poll(f, [session]));
+    expect(results.map((result) => result.rejections.length)).toEqual([
+      0, 1, 0, 1, 0, 1,
+    ]);
+    const rows = await recorded(f);
+    expect(rows.map((row) => row.serverAccountId)).toEqual([
+      "123",
+      "123",
+      "456",
+    ]);
+    expect(rows.every((row) => row.watchedMs === 0)).toBe(true);
+    expect(
+      await f.db.playbackCollector.findUniqueOrThrow({
+        where: { serverMachineId: f.server },
+      }),
+    ).toMatchObject({
+      rejectedAt: f.time.now,
+      resumedAt: f.time.now,
+      rejectedSessions: 3,
+    });
+  });
+
+  it("keeps the evidence of an outage after a good run and leaves one rejection to its own limit", async () => {
+    const f = await liveFixture();
+    const collector = () =>
+      f.db.playbackCollector.findUniqueOrThrow({
+        where: { serverMachineId: f.server },
+      });
+    const member = liveSession();
+    await poll(f, [member]);
+    await poll(f, [{ ...member, serverAccountId: "456" }]);
+    expect(await collector()).toMatchObject({
+      rejectedAt: f.time.now,
+      resumedAt: null,
+    });
+    f.time.now = new Date(f.time.now.getTime() + 60 * 60_000);
+    await poll(f, []);
+    const resumedAt = f.time.now;
+    await poll(f, []);
+    expect(await collector()).toMatchObject({
+      observedAt: f.time.now,
+      resumedAt,
+    });
+  });
+
+  it("rejects only the sessions that share one id in a single response", async () => {
+    const f = await liveFixture();
+    const shared = liveSession();
+    const other = { ...shared, sessionId: "other", ratingKey: "other" };
+    expect(
+      await poll(f, [shared, { ...shared, playerId: "second" }, other]),
+    ).toEqual({
+      observed: 3,
+      completed: 0,
+      rejections: ["duplicate", "duplicate"],
+    });
+    expect(await recorded(f)).toMatchObject([{ ratingKey: "other" }]);
   });
 });
