@@ -9,6 +9,7 @@ import {
   disjointLaneFlakeRetryReason,
   enrichSingleBatchFailureReason,
 } from "./train-diagnostics.ts";
+import { triageFailedTrain, type TrainTriageIO } from "./train-triage.ts";
 
 const MAX_INFRA_RETRY_ATTEMPTS = 3;
 
@@ -51,6 +52,7 @@ export async function resolveFailedTrainPipeline(
     readonly failingStepSummary?:
       | ((pipeline: WoodpeckerPipeline) => Promise<string | null>)
       | undefined;
+    readonly failedStepLogs?: TrainTriageIO["failedStepLogs"];
   },
 ): Promise<MergeTrainOutcome> {
   const { pipeline, url } = found;
@@ -78,11 +80,11 @@ export async function resolveFailedTrainPipeline(
       pipelineUrl: url,
     };
   }
-  const flakeRetryReason = await disjointLaneFlakeRetryReason(
-    work,
-    pipeline,
-    deps.read,
-  );
+  const triage = await triageFailedTrain(work, pipeline, deps);
+  const flakeRetryReason =
+    triage.kind === "retry"
+      ? triage.reason
+      : await disjointLaneFlakeRetryReason(work, pipeline, deps.read);
   if (flakeRetryReason !== null) {
     await deps.cleanupStale();
     return {
@@ -106,7 +108,7 @@ export async function resolveFailedTrainPipeline(
     kind: "ci-failed",
     reason: await enrichSingleBatchFailureReason(
       work,
-      baseReason,
+      `${baseReason}${triage.kind === "proceed" ? triage.note : ""}`,
       pipeline,
       deps.failingStepSummary,
     ),

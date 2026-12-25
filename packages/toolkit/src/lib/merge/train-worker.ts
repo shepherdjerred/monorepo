@@ -16,7 +16,10 @@ import {
 } from "#lib/woodpecker/ci.ts";
 import { readMergeCommitSha } from "./adapter.ts";
 import { assembleTrain, cleanupTrain } from "./train-assemble.ts";
-import { fetchFailingStepSummary } from "./train-diagnostics.ts";
+import {
+  fetchFailedStepLogs,
+  fetchFailingStepSummary,
+} from "./train-diagnostics.ts";
 import { landTrain, verifyTrain, type TrainLandIO } from "./train-land.ts";
 import { reconcileTrain } from "./train-reconcile.ts";
 
@@ -124,6 +127,8 @@ export function trainWorkerAdapter(
       cancelTrainPipeline(woodpeckerConfig, branch, sha),
     failingStepSummary: (pipeline) =>
       fetchFailingStepSummary(pipeline, woodpeckerConfig),
+    failedStepLogs: (pipeline) =>
+      fetchFailedStepLogs(pipeline, woodpeckerConfig),
     read: async (path) => {
       const response = await send(path, { method: "GET" });
       if (!response.ok) {

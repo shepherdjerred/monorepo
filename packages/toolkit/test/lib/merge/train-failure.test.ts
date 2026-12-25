@@ -1,0 +1,281 @@
+import { describe, expect, test } from "vitest";
+import {
+  classifyTrainFailure,
+  type TrainFailureBatch,
+} from "#lib/merge/train-failure.ts";
+
+const ROOT = "/woodpecker/src/github.com/shepherdjerred/monorepo";
+
+/** A step log in Turbo's shape; `lines` are excerpts of real train failures. */
+function stepLog(
+  id: string,
+  dir: string,
+  lines: readonly string[],
+  extra: readonly string[] = [],
+): string {
+  const prefix = id.replace("#", ":");
+  return [
+    ...lines.map((line) => `${prefix}: ${line}`),
+    `${id}:  ERROR  command (${ROOT}/${dir}) /mise/bun run x exited (1)`,
+    ` Failed:    ${[id, ...extra].join(", ")}`,
+    "",
+  ].join("\n");
+}
+
+function batch(pr: number, ...files: string[]): TrainFailureBatch {
+  return { batchId: `MB-${String(pr)}`, members: [{ pr, files }] };
+}
+
+function classify(log: string, ...batches: TrainFailureBatch[]) {
+  return classifyTrainFailure({ steps: [step(log)], batches });
+}
+
+function step(log: string, name = "verify", exitCode = 1) {
+  return { name, exitCode, log };
+}
+
+const MEDIA_LINT = stepLog("@shepherdjerred/media#lint", "packages/media", [
+  "Found 0 warnings and 0 errors.",
+  "  \u{1B}[31merror\u{1B}[0m layer-coverage: src/testing/statement-count.ts belongs to no declared layer",
+]);
+
+const HOOK_TIMEOUT = stepLog("@homelab/cdktn#test:ci", "packages/cdktn", [
+  " RUN  v5.1.2 /woodpecker/src",
+  " FAIL  src/seaweedfs.test.ts > seaweedfs",
+  "HookTimeoutError: Hook timed out in 10000ms.",
+  "⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯",
+]);
+
+describe("culprit", () => {
+  test("blames the batch that added the file lint names (#7101)", () => {
+    expect(
+      classify(
+        MEDIA_LINT,
+        batch(7101, "packages/media/src/testing/statement-count.ts"),
+        batch(7102, "packages/media/src/other.ts"),
+      ),
+    ).toMatchObject({ kind: "culprit", batchId: "MB-7101", pr: 7101 });
+  });
+
+  test("names the PR inside a stacked batch", () => {
+    const stack = {
+      batchId: "MB-1",
+      members: [
+        { pr: 1, files: ["README.md"] },
+        { pr: 2, files: ["packages/media/src/testing/statement-count.ts"] },
+      ],
+    };
+    expect(classify(MEDIA_LINT, stack, batch(3, "a.ts"))).toMatchObject({
+      batchId: "MB-1",
+      pr: 2,
+    });
+  });
+
+  test("follows cap-ratchet's file", () => {
+    const log = stepLog("//#cap-ratchet", "", [
+      "FAIL max-lines ci/scripts/images/smoke-app-in-image.ts grew: 493 > 490 allowed",
+    ]);
+    expect(
+      classify(
+        log,
+        batch(6845, "ci/scripts/images/smoke-app-in-image.ts"),
+        batch(6940, "a.ts"),
+      ),
+    ).toMatchObject({ kind: "culprit", pr: 6845 });
+  });
+
+  test("follows the package over its system budget", () => {
+    const log = stepLog("//#check-system-budgets", "", [
+      "packages/temporal (frozen): transitivePairs is 19358, ceiling 19339 (baseline 19148 + 191).",
+    ]);
+    expect(
+      classify(
+        log,
+        batch(7075, "packages/temporal/src/a.ts"),
+        batch(7031, "b"),
+      ),
+    ).toMatchObject({ kind: "culprit", pr: 7075 });
+  });
+
+  test("follows a test standardization violation", () => {
+    const log = stepLog("//#check-test-standardization", "", [
+      "packages/browser/ci-tests.json (@shepherdjerred/browser): no step in either tier runs test/chromium.integration.test.ts",
+    ]);
+    expect(
+      classify(
+        log,
+        batch(7014, "packages/browser/ci-tests.json"),
+        batch(7015, "a"),
+      ),
+    ).toMatchObject({ kind: "culprit", pr: 7014 });
+  });
+
+  test("falls back to the only batch touching the failed package", () => {
+    const log = stepLog("@scope/streambot#test:ci", "packages/streambot", [
+      " FAIL  test/a.test.ts > a",
+      "AssertionError: expected 1 to be 2",
+      "⎯⎯⎯⎯[1/1]⎯",
+    ]);
+    expect(
+      classify(
+        log,
+        batch(1, "packages/streambot/src/a.ts"),
+        batch(2, "README.md"),
+      ),
+    ).toMatchObject({ kind: "culprit", pr: 1 });
+    expect(
+      classify(
+        log,
+        batch(1, "packages/streambot/src/a.ts"),
+        batch(2, "bun.lock"),
+      ),
+    ).toMatchObject({ kind: "bisect" });
+    expect(
+      classify(
+        log,
+        batch(1, "packages/streambot/src/a.ts"),
+        batch(2, "packages/streambot/src/b.ts"),
+      ),
+    ).toMatchObject({ kind: "bisect" });
+  });
+});
+
+describe("bisect", () => {
+  test("lint naming an untouched file is a break already on main", () => {
+    expect(
+      classify(
+        MEDIA_LINT,
+        batch(1, "packages/media/src/a.ts"),
+        batch(2, "a.ts"),
+      ),
+    ).toMatchObject({ kind: "bisect" });
+  });
+
+  test("never attributes check-flag-usage", () => {
+    const log = stepLog("//#check-flag-usage", "", [
+      "ERROR: packages/flags/src/flag-usage.generated.json is stale.",
+    ]);
+    expect(
+      classify(
+        log,
+        batch(1, "packages/flags/src/flag-usage.generated.json"),
+        batch(2, "a.ts"),
+      ),
+    ).toMatchObject({ kind: "bisect" });
+  });
+
+  test("a ratchet rule change does not blame the named file's author", () => {
+    const log = stepLog("//#lint-ratchet", "", [
+      "lint-ratchet: the change touches the rules; judging every file",
+      "FAIL custom-rules/no-use-effect new offender packages/orange/src/client/root-shell.tsx: 2",
+    ]);
+    expect(
+      classify(
+        log,
+        batch(6845, "packages/orange/src/client/root-shell.tsx"),
+        batch(6580, ".lint-ratchet-baseline.json"),
+      ),
+    ).toMatchObject({ kind: "bisect" });
+  });
+
+  test("a step without a failed task, such as a timeout", () => {
+    expect(
+      classify(
+        "Tasks:    101 successful, 103 total",
+        batch(1, "a"),
+        batch(2, "b"),
+      ),
+    ).toMatchObject({ kind: "bisect" });
+  });
+
+  test("unreadable changed files", () => {
+    expect(
+      classify(MEDIA_LINT, batch(1, "a"), {
+        batchId: "MB-2",
+        members: [{ pr: 2, files: null }],
+      }),
+    ).toMatchObject({ kind: "bisect" });
+  });
+
+  test("no failed step log", () => {
+    expect(classifyTrainFailure({ steps: [], batches: [] })).toMatchObject({
+      kind: "bisect",
+    });
+  });
+});
+
+describe("retry", () => {
+  test("a hook timeout, even for a single batch", () => {
+    expect(classify(HOOK_TIMEOUT, batch(6996, "a"))).toEqual({ kind: "retry" });
+  });
+
+  test("a network timeout outside Vitest", () => {
+    const log = stepLog("@scope/the-storm#build", "packages/the-storm", [
+      "                   > Read timed out",
+    ]);
+    expect(classify(log, batch(1, "a"))).toEqual({ kind: "retry" });
+  });
+
+  // The end of pipeline 30832's browser step, which `timeout` stopped.
+  const interrupted = [
+    '@shepherdjerred/console-audit:test:browser: error: script "test:browser" exited with code 130',
+    "  Tasks:    101 successful, 103 total",
+    "   Time:    29m21.914s ",
+  ].join("\n");
+
+  test("a browser step stopped by its time limit", () => {
+    const steps = [step(interrupted, "playwright-e2e", 124)];
+    expect(classifyTrainFailure({ steps, batches: [] })).toEqual({
+      kind: "retry",
+    });
+  });
+
+  test.each([
+    ["another exit code", step(interrupted, "playwright-e2e", 1)],
+    ["another step", step(interrupted, "verify", 124)],
+    [
+      "a test that had already failed",
+      step(
+        `${interrupted}\n@scope/a:test:e2e:   1 failed`,
+        "playwright-e2e",
+        124,
+      ),
+    ],
+  ])("not for %s", (_name, failed) => {
+    expect(
+      classifyTrainFailure({ steps: [failed], batches: [] }),
+    ).toMatchObject({ kind: "bisect" });
+  });
+
+  test("not when a timeout comes with an assertion", () => {
+    const log = stepLog("@scope/a#test", "packages/a", [
+      " FAIL  a.test.ts > slow",
+      "TestTimeoutError: Test timed out in 5000ms.",
+      "⎯⎯⎯⎯[1/2]⎯",
+      " FAIL  b.test.ts > wrong",
+      "AssertionError: expected 1 to be 2",
+      "⎯⎯⎯⎯[2/2]⎯",
+    ]);
+    expect(classify(log, batch(1, "a"))).toMatchObject({ kind: "bisect" });
+  });
+
+  test("not when coverage fails beside a test's injected network error", () => {
+    const log = stepLog("//#script-coverage", "", [
+      "Delivery API transport failed (ECONNRESET, attempt 1/3); retrying in 5ms",
+      "ERROR: Coverage for lines (88.15%) does not meet global threshold (90%)",
+    ]);
+    expect(classify(log, batch(1, "a"))).toMatchObject({ kind: "bisect" });
+  });
+
+  test("not when another failed task is a real defect", () => {
+    const defect = stepLog("@scope/b#typecheck", "packages/b", [
+      "src/a.ts(1,2): error TS2322: nope",
+    ]);
+    expect(
+      classifyTrainFailure({
+        steps: [step(HOOK_TIMEOUT), step(defect)],
+        batches: [batch(1, "a")],
+      }),
+    ).toMatchObject({ kind: "bisect" });
+  });
+});
