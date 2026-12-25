@@ -1,3 +1,4 @@
+import { managedBooleanDefault } from "@shepherdjerred/feature-flags/managed-flag-inventory.ts";
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
@@ -53,6 +54,8 @@ type AppOptions = {
   reports: ReportService;
   opsIngestToken: string;
   ciDashboard?: CiDashboardOptions;
+  /** The live grouping flag; the declared default applies when left out. */
+  renovateGroupingEnabled?: () => Promise<boolean>;
   promotionStatusUrl?: string;
   promotionFetch?: PromotionFetch;
   verifyHubOperator?: VerifyPromotionOperator;
@@ -92,6 +95,12 @@ export function createApp(options: AppOptions): Hono {
     options.ciDashboard === undefined
       ? undefined
       : createCiDashboardHandlers(options.ciDashboard);
+  const renovateGroupingEnabled =
+    options.renovateGroupingEnabled ??
+    (() =>
+      Promise.resolve(
+        managedBooleanDefault("alert-dashboard-renovate-grouping-enabled"),
+      ));
   const investigateOptions = {
     series: options.investigate?.series,
     loki: options.investigate?.loki,
@@ -177,6 +186,7 @@ export function createApp(options: AppOptions): Hono {
         metrics: options.metrics,
         opsIngestToken: options.opsIngestToken,
         ciDashboard: ciDashboardHandlers,
+        renovateGroupingEnabled,
         investigate: investigateHandlers,
         promotion: promotionHandlers,
         search: searchHandlers,

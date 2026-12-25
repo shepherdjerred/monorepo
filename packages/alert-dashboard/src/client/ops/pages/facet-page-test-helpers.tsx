@@ -78,6 +78,8 @@ export function renderSeededFacetRoute<K extends FacetKey>(options: {
   readonly data: FacetByKey[K] | null;
   readonly stale?: boolean;
   readonly children: ReactNode;
+  /** Other queries the page reads. */
+  readonly seed?: (queryClient: QueryClient) => void;
 }): string {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -90,6 +92,8 @@ export function renderSeededFacetRoute<K extends FacetKey>(options: {
     data: options.data,
   };
   queryClient.setQueryData(opsKeys.facet(options.key), envelope);
+
+  options.seed?.(queryClient);
 
   return renderWithRouter(options.children, { url: options.url, queryClient });
 }

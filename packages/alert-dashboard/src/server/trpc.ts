@@ -55,6 +55,7 @@ import {
   OpsFacetsResponseSchema,
   OpsIngestResultSchema,
   OpsSnapshotInputSchema,
+  RenovateViewSchema,
   SeriesInputSchema,
   SeriesResponseSchema,
   ServiceDetailSchema,
@@ -163,6 +164,11 @@ export const appRouter = t.router({
     facet: publicProcedure
       .input(z.object({ key: FacetKeySchema }))
       .query(({ ctx, input }) => translate(() => ctx.ops.facet(input.key))),
+    renovateView: publicProcedure
+      .output(RenovateViewSchema)
+      .query(async ({ ctx }) => ({
+        grouped: await ctx.renovateGroupingEnabled(),
+      })),
     changes: publicProcedure
       .input(ChangeListInputSchema.optional())
       .output(ChangeListResponseSchema)

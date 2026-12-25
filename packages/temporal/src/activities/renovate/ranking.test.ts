@@ -621,7 +621,10 @@ describe("Renovate advisory ranking", () => {
       advisories,
       releases: new Map(),
     });
+    // Hub finds vulnerability fixes by this sentence: change it together with
+    // `FIXED_ADVISORIES` in alert-dashboard's `renovate-group-state.ts`.
     expect(candidate).toMatchObject({
+      rationale: expect.stringMatching(/^Fixes known advisories GHSA-fixed\./u),
       urgency: "high",
       effort: "unknown",
       evidenceUrls: [

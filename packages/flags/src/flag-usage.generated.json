@@ -221,6 +221,26 @@
         "count": 1
       }
     ],
+    "alert-dashboard-renovate-grouping-enabled": [
+      {
+        "package": "@shepherdjerred/alert-dashboard",
+        "file": "packages/alert-dashboard/src/infrastructure/digest-flag.ts",
+        "kind": "call-argument",
+        "count": 1
+      },
+      {
+        "package": "@shepherdjerred/alert-dashboard",
+        "file": "packages/alert-dashboard/src/infrastructure/digest-flag.ts",
+        "kind": "config-flag-name",
+        "count": 1
+      },
+      {
+        "package": "@shepherdjerred/alert-dashboard",
+        "file": "packages/alert-dashboard/src/server/app.ts",
+        "kind": "call-argument",
+        "count": 1
+      }
+    ],
     "analytics-daily-row-limit": [
       {
         "package": "@shepherdjerred/analytics",

@@ -1,3 +1,4 @@
+import { Temporal } from "@js-temporal/polyfill";
 import type { RenovateFacet } from "@shepherdjerred/ops-model/facets.ts";
 import {
   compareRankedRenovateUpdates,
@@ -42,6 +43,8 @@ export type RankedRow = {
   readonly entries: Enrichment[string] | undefined;
   readonly disposition: RenovateDisposition | undefined;
   readonly status: keyof typeof STATUS;
+  /** Still inside its release-age wait, even if something else blocks it. */
+  readonly waiting: boolean;
   readonly evidence: EvidenceBucket;
   readonly hasOfficialPost: boolean;
   readonly hasBreaking: boolean;
@@ -112,6 +115,11 @@ export function buildRankedRows(
             stale,
             group.selected?.manual,
           ),
+          waiting:
+            candidate.bake.state === "waiting" &&
+            (candidate.bake.eligibleAt === null ||
+              Temporal.Instant.from(candidate.bake.eligibleAt)
+                .epochMilliseconds > now),
           evidence: candidateEvidenceBucket(entries),
           hasOfficialPost: hasPrimaryAnnouncement(entries),
           hasBreaking: hasBreakingChanges(entries),

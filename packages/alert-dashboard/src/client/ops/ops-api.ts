@@ -117,6 +117,15 @@ export function facetQuery<K extends FacetKey>(key: K) {
   });
 }
 
+export function renovateViewQuery() {
+  return queryOptions({
+    queryKey: [...opsKeys.all, "renovate-view"] as const,
+    queryFn: ({ signal }) =>
+      trpcClient.ops.renovateView.query(undefined, { signal }),
+    refetchInterval: REFRESH_MS,
+  });
+}
+
 export function serviceQuery(id: string) {
   return queryOptions({
     queryKey: [...opsKeys.all, "service", id] as const,
