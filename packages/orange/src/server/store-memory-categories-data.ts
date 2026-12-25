@@ -1,4 +1,4 @@
-import { THRESHOLD_MIN_PROBABILITY } from "@shepherdjerred/orange/shared/categories.ts";
+import { THRESHOLD_MIN_PROBABILITY } from "@shepherdjerred/orange/shared/preset-categories.ts";
 import {
   dedupeOrderedStrings,
   dedupeScoreInputs,

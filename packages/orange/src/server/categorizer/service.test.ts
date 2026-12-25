@@ -4,7 +4,7 @@ import { createFixtureContentResolver } from "@shepherdjerred/orange/server/cont
 import { createFixtureHnUpstream } from "@shepherdjerred/orange/server/hn-upstream/fixture.ts";
 import { createHnMetrics } from "@shepherdjerred/orange/server/metrics.ts";
 import { MemoryHnStore } from "@shepherdjerred/orange/server/store-memory.ts";
-import { PRESET_CATEGORIES } from "@shepherdjerred/orange/shared/categories.ts";
+import { PRESET_CATEGORIES } from "@shepherdjerred/orange/shared/preset-categories.ts";
 import {
   EvaluationError,
   fixtureEvaluator,

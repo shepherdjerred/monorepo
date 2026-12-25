@@ -209,7 +209,7 @@ function SearchHitRow(props: {
   );
 }
 
-export function SearchPage(props: {
+export default function SearchPage(props: {
   readonly search: SearchQueryInput;
   readonly viewer: ViewerState | undefined;
 }) {

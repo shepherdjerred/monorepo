@@ -1,10 +1,10 @@
 import {
   shortCategoryLabel,
-  THRESHOLD_MIN_PROBABILITY,
   type StoryCategoryScoreDto,
   type StoryMirrorLink,
   type TweetPreview,
 } from "@shepherdjerred/orange/shared/categories.ts";
+import { THRESHOLD_MIN_PROBABILITY } from "@shepherdjerred/orange/shared/preset-categories.ts";
 import type { HnStore } from "@shepherdjerred/orange/server/store-types.ts";
 
 export type StoryTopics = {

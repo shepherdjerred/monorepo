@@ -7,7 +7,9 @@ import { TextTabs } from "@shepherdjerred/orange/client/components/text-tabs.tsx
 import { PageTitle } from "@shepherdjerred/orange/client/lib/page-title.tsx";
 import { useTRPC } from "@shepherdjerred/orange/client/lib/trpc.ts";
 
-export function LoginPage(props: { readonly viewer: ViewerState | undefined }) {
+export default function LoginPage(props: {
+  readonly viewer: ViewerState | undefined;
+}) {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
   const navigate = useNavigate();

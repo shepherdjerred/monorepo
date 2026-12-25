@@ -1,6 +1,6 @@
 import os from "node:os";
 import path from "node:path";
-import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import { z } from "zod";
 import type {
   Bootstrap,
@@ -310,6 +310,53 @@ describe("surface isolation, static caching, and CSRF protection", () => {
     expect(csp).not.toContain(
       "script-src 'self' https://t.sjer.red 'unsafe-inline'",
     );
+  });
+
+  test("puts the first answers in the page, without letting them end the script", async () => {
+    const { apps, upstream } = createTestHarness({ clientDistDir: staticDir });
+    upstream.addStory("alice", "</script><script>alert(1)</script>");
+
+    const page = await apps.publicApp.fetch(new Request(`${TEST_ORIGIN}/new`));
+    const html = await page.text();
+    const text = /id="orange-data">(.*?)<\/script>/su.exec(html)?.[1];
+    expect(text).not.toContain("<");
+    const queries: unknown = JSON.parse(text ?? "");
+    expect(queries).toMatchObject([
+      { path: "auth.me", data: { authenticated: false } },
+      { path: "categories.list", input: {} },
+      {
+        path: "feeds.list",
+        input: { kind: "new", page: 1 },
+        data: {
+          items: expect.arrayContaining([
+            expect.objectContaining({
+              title: "</script><script>alert(1)</script>",
+            }),
+          ]),
+        },
+      },
+    ]);
+
+    const settings = await apps.publicApp.fetch(
+      new Request(`${TEST_ORIGIN}/settings`),
+    );
+    expect(await settings.text()).not.toContain("feeds.");
+  });
+
+  test.each([
+    ["fails", () => Promise.reject(new Error("database is down"))],
+    ["never answers", () => Promise.withResolvers<null>().promise],
+  ])("the page still loads when the database %s", async (_, lookup) => {
+    const { apps, store } = createTestHarness({ clientDistDir: staticDir });
+    vi.spyOn(console, "error").mockReturnValue();
+    vi.spyOn(store, "findSessionByTokenHash").mockImplementation(lookup);
+    const page = await apps.publicApp.fetch(
+      new Request(`${TEST_ORIGIN}/`, {
+        headers: { cookie: "orange_session=anything" },
+      }),
+    );
+    expect(page.status).toBe(200);
+    expect(await page.text()).toContain('<div id="root">');
   });
 
   test("enforces strict Origin CSRF checks on state-changing tRPC requests", async () => {

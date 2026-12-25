@@ -31,7 +31,7 @@ function PausedNotice(props: {
   );
 }
 
-export function FiltersPage(props: {
+export default function FiltersPage(props: {
   readonly viewer: ViewerState | undefined;
 }) {
   const { viewer } = props;

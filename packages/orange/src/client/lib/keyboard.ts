@@ -1,8 +1,6 @@
 import { useEffect } from "react";
-import {
-  rewriteXUrl,
-  type XMirrorPreference,
-} from "@shepherdjerred/orange/shared/categories.ts";
+import type { XMirrorPreference } from "@shepherdjerred/orange/shared/categories.ts";
+import { rewriteXUrl } from "@shepherdjerred/orange/shared/links.ts";
 
 function isEditableTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;

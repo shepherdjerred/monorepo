@@ -1,9 +1,7 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import {
-  hnItemUrl,
-  type StoryDetail,
-} from "@shepherdjerred/orange/shared/types.ts";
+import { hnItemUrl } from "@shepherdjerred/orange/shared/links.ts";
+import type { StoryDetail } from "@shepherdjerred/orange/shared/types.ts";
 import { RichText } from "@shepherdjerred/orange/client/components/rich-text.tsx";
 import { UserBadge } from "@shepherdjerred/orange/client/components/user-badge.tsx";
 import {

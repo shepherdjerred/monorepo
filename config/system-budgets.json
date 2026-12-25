@@ -536,16 +536,16 @@
     "packages/orange": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 23991,
-        "modules": 138,
-        "transitivePairs": 2291,
-        "edgesPerModule": 3.49,
-        "exports": 636,
+        "sourceLines": 24535,
+        "modules": 149,
+        "transitivePairs": 2751,
+        "edgesPerModule": 3.59,
+        "exports": 655,
         "entryPoints": 2,
         "versionedIds": 0,
         "workspaceDeps": 10
       },
-      "reason": "Saved-item lookups, daily chrono selection and the Catppuccin appearance setting add modules that both stores and the API share."
+      "reason": "Pages load on demand, so shared code moved out of the first script into small modules without Zod. Embedded page data and thread warming are new modules."
     },
     "packages/oxlint-config": {
       "mode": "growing",

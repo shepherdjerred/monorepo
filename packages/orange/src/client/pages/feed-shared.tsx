@@ -1,7 +1,7 @@
-import {
-  DEFAULT_ACCOUNT_PREFERENCES,
-  type StoryItem,
-  type ViewerState,
+import { DEFAULT_ACCOUNT_PREFERENCES } from "@shepherdjerred/orange/shared/choices.ts";
+import type {
+  StoryItem,
+  ViewerState,
 } from "@shepherdjerred/orange/shared/types.ts";
 import {
   evaluateStoryFilters,

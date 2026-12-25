@@ -9,7 +9,9 @@ import { useTRPC } from "@shepherdjerred/orange/client/lib/trpc.ts";
 import { MuteFiltersSection } from "./notes-filters-section.tsx";
 import { AddNoteSection, SavedNotesSection } from "./notes-sections.tsx";
 
-export function NotesPage(props: { readonly viewer: ViewerState | undefined }) {
+export default function NotesPage(props: {
+  readonly viewer: ViewerState | undefined;
+}) {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
   const [statusMessage, setStatusMessage] = useState<string | null>(null);

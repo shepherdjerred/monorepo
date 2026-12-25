@@ -1,9 +1,6 @@
 import { useState } from "react";
-import {
-  hnItemUrl,
-  hnReplyUrl,
-  type CommentNode,
-} from "@shepherdjerred/orange/shared/types.ts";
+import { hnItemUrl, hnReplyUrl } from "@shepherdjerred/orange/shared/links.ts";
+import type { CommentNode } from "@shepherdjerred/orange/shared/types.ts";
 import { InlineComposer } from "./comment-composer.tsx";
 import {
   CommentBody,

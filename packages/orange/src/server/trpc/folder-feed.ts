@@ -11,11 +11,11 @@ import type {
   AccountRecord,
   StoryRankRecord,
 } from "@shepherdjerred/orange/server/store-types.ts";
-import {
-  matchesCategoryThreshold,
-  type CategoryFolderDto,
-  type FolderSortMode,
+import type {
+  CategoryFolderDto,
+  FolderSortMode,
 } from "@shepherdjerred/orange/shared/categories.ts";
+import { matchesCategoryThreshold } from "@shepherdjerred/orange/shared/preset-categories.ts";
 import type { HnTrpcDeps } from "./context.ts";
 
 const FOLDER_CANDIDATE_LIMIT = 500;

@@ -1,8 +1,6 @@
 import { beforeEach, describe, expect, test } from "vitest";
-import {
-  PRESET_CATEGORIES,
-  type StoryCategoryScoreDto,
-} from "@shepherdjerred/orange/shared/categories.ts";
+import type { StoryCategoryScoreDto } from "@shepherdjerred/orange/shared/categories.ts";
+import { PRESET_CATEGORIES } from "@shepherdjerred/orange/shared/preset-categories.ts";
 import { readerLinks } from "@shepherdjerred/orange/client/components/story-links.tsx";
 import {
   evaluateStoryFilters,

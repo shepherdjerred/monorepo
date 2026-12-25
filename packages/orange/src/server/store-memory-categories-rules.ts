@@ -2,8 +2,8 @@ import { computePredicateHash } from "@shepherdjerred/orange/server/categorizer/
 import {
   MAX_CUSTOM_CATEGORIES_PER_ACCOUNT,
   MAX_CUSTOM_FOLDERS_PER_ACCOUNT,
-  PRESET_CATEGORIES,
 } from "@shepherdjerred/orange/shared/categories.ts";
+import { PRESET_CATEGORIES } from "@shepherdjerred/orange/shared/preset-categories.ts";
 import {
   CategoryLimitError,
   dedupeOrderedStrings,

@@ -3,10 +3,10 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
-import {
-  DEFAULT_ACCOUNT_PREFERENCES,
-  type ChronoFilter,
-  type ViewerState,
+import { DEFAULT_ACCOUNT_PREFERENCES } from "@shepherdjerred/orange/shared/choices.ts";
+import type {
+  ChronoFilter,
+  ViewerState,
 } from "@shepherdjerred/orange/shared/types.ts";
 import { FilterStrip } from "@shepherdjerred/orange/client/components/filter-strip.tsx";
 import { TextTabs } from "@shepherdjerred/orange/client/components/text-tabs.tsx";

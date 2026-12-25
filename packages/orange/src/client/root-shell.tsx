@@ -1,25 +1,21 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, Outlet, useNavigate } from "@tanstack/react-router";
+import { queryComponent } from "@shepherdjerred/loaded/query-component.tsx";
 import { LoadingBlockDefaults } from "@shepherdjerred/loaded/react.tsx";
-import type {
-  SearchQueryInput,
-  ViewerState,
-} from "@shepherdjerred/orange/shared/types.ts";
+import type { ViewerState } from "@shepherdjerred/orange/shared/types.ts";
 import { Header } from "./components/header.tsx";
-import { KeyboardHelpDialog } from "./components/keyboard-help-dialog.tsx";
 import { trackOrangeEvent } from "./lib/analytics.ts";
 import { useKeyboardShortcuts } from "./lib/keyboard.ts";
+import { DEFAULT_SEARCH_ROUTE } from "./lib/search-params.ts";
 import { useTRPC } from "./lib/trpc.ts";
 import { useFilters } from "./lib/use-filters.ts";
 
-export const DEFAULT_SEARCH_ROUTE: SearchQueryInput = {
-  q: "",
-  type: "story",
-  sort: "relevance",
-  range: "all",
-  page: 0,
-};
+const KeyboardHelpDialog = queryComponent(
+  "keyboard-help",
+  () => import("./components/keyboard-help-dialog.tsx"),
+  () => null,
+);
 
 export function useViewerState(): ViewerState | undefined {
   const trpc = useTRPC();
@@ -107,10 +103,9 @@ export function RootShell() {
           </a>
         </footer>
 
-        <KeyboardHelpDialog
-          open={shortcutsOpen}
-          onOpenChange={setShortcutsOpen}
-        />
+        {shortcutsOpen && (
+          <KeyboardHelpDialog open onOpenChange={setShortcutsOpen} />
+        )}
       </div>
     </LoadingBlockDefaults>
   );

@@ -1,7 +1,5 @@
-import {
-  DEFAULT_ACCOUNT_PREFERENCES,
-  type AccountPreferences,
-} from "@shepherdjerred/orange/shared/types.ts";
+import { DEFAULT_ACCOUNT_PREFERENCES } from "@shepherdjerred/orange/shared/choices.ts";
+import type { AccountPreferences } from "@shepherdjerred/orange/shared/types.ts";
 
 /** How Orange looks on this device. An account's own choices replace these. */
 export type Appearance = Pick<

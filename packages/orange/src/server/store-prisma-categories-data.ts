@@ -7,9 +7,9 @@ import {
 import { z } from "zod";
 import {
   StoryMirrorLinkSchema,
-  THRESHOLD_MIN_PROBABILITY,
   TweetPreviewSchema,
 } from "@shepherdjerred/orange/shared/categories.ts";
+import { THRESHOLD_MIN_PROBABILITY } from "@shepherdjerred/orange/shared/preset-categories.ts";
 import {
   ContentResolutionSourceSchema,
   dedupeOrderedStrings,

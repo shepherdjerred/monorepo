@@ -14,7 +14,7 @@ const SHORTCUTS: readonly { readonly key: string; readonly desc: string }[] = [
   { key: "?", desc: "Toggle this shortcuts dialog" },
 ];
 
-export function KeyboardHelpDialog(props: {
+export default function KeyboardHelpDialog(props: {
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
 }) {

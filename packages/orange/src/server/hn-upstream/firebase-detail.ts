@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { extractDomain } from "@shepherdjerred/orange/shared/types.ts";
+import { extractDomain } from "@shepherdjerred/orange/shared/links.ts";
 import { parseHnHtmlToBlocks } from "./rich-text.ts";
 import type {
   UpstreamComment,

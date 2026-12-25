@@ -1,7 +1,5 @@
-import {
-  extractDomain,
-  type SearchQueryInput,
-} from "@shepherdjerred/orange/shared/types.ts";
+import { extractDomain } from "@shepherdjerred/orange/shared/links.ts";
+import type { SearchQueryInput } from "@shepherdjerred/orange/shared/types.ts";
 import {
   DETAIL_ITEM_TYPES,
   RANGE_DAYS,

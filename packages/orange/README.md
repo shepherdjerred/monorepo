@@ -10,6 +10,7 @@ Minimal first-party unofficial Hacker News web frontend (`https://orange.sjer.re
 - **Reader links:** On the story page. Gift and archive links that people posted in the comments, `xcancel.com` for X posts, and archive.today or Wayback otherwise.
 - **Themes:** Classic (Hacker News) and Catppuccin (Latte and Mocha), each following the system's light or dark mode unless Settings picks one. A palette is one block of `--hn-*` tokens in `src/client/styles/tokens.css`.
 - **Well-known users:** `src/shared/known-users.json` gives public figures a short tag. Add someone only if their HN profile or another public source, linked in `source`, says who they are. A reader's own note replaces the tag, and Settings turns tags off.
+- **Speed:** The first script holds only the lists. Other pages, the note editor, and error reporting load later, so keep Zod and `@base-ui/react` out of what `main.tsx` imports directly. The server puts the first list or thread in the HTML when it is ready within 100 ms (`src/server/trpc/embedded-data.ts`). Threads are served from a copy up to 10 minutes old while a new one loads, and each rank snapshot refreshes the front page's 30.
 - **Density:** Lists match Hacker News' spacing. A browser test holds the header at 24px and stories at most 36px apart.
 
 ## How stories are categorized

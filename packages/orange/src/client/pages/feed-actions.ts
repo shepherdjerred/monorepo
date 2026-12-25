@@ -1,11 +1,11 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import {
-  DEFAULT_ACCOUNT_PREFERENCES,
-  hnItemUrl,
-  type StoryItem,
-  type ViewerState,
+import { DEFAULT_ACCOUNT_PREFERENCES } from "@shepherdjerred/orange/shared/choices.ts";
+import { hnItemUrl } from "@shepherdjerred/orange/shared/links.ts";
+import type {
+  StoryItem,
+  ViewerState,
 } from "@shepherdjerred/orange/shared/types.ts";
 import {
   openStoryTarget,
