@@ -4,7 +4,10 @@ import { resolveSource } from "@shepherdjerred/streambot/sources/resolve.ts";
 import * as probe from "@shepherdjerred/streambot/sources/probe.ts";
 import * as ytdlp from "@shepherdjerred/streambot/sources/ytdlp.ts";
 import type { ResolvedSource } from "@shepherdjerred/streambot/machine/types.ts";
-import { LolEsportsClient, lolSportsEvent } from "./lolesports.ts";
+import {
+  LolEsportsClient,
+  lolSportsEvent,
+} from "@shepherdjerred/streambot/sports/lolesports.ts";
 import { lolMatch } from "#lol-fixture";
 import { buildVideoPrepareOptions } from "@shepherdjerred/streambot/streamer/prepare-options.ts";
 import { prepareStream } from "@shepherdjerred/discord-video-stream";

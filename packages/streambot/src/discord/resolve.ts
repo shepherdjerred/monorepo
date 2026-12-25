@@ -5,18 +5,9 @@ import {
   type LibraryEntry,
 } from "@shepherdjerred/streambot/sources/library.ts";
 import { getErrorMessage } from "@shepherdjerred/streambot/util/errors.ts";
+import { isHttpUrl } from "@shepherdjerred/streambot/util/http-url.ts";
 import { UnsupportedVideoRequestError } from "@shepherdjerred/streambot/sources/resolve.ts";
 import { NoUsableFormatError } from "@shepherdjerred/streambot/sources/format-select.ts";
-
-/** True for an `http(s)://` URL. */
-export function isHttpUrl(value: string): boolean {
-  try {
-    const url = new URL(value);
-    return url.protocol === "http:" || url.protocol === "https:";
-  } catch {
-    return false;
-  }
-}
 
 /**
  * Turn a `/stream play` query into a concrete {@link Source}: prefer a local library match, then an

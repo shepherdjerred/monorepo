@@ -8,9 +8,9 @@ import type {
   PlaybackView,
   QueueItemView,
 } from "@shepherdjerred/streambot/machine/view.ts";
-import type { ScheduleTarget } from "./schedule-types.ts";
-import { LolPlaybackSchedules } from "./playback-schedules.ts";
-import { lolSportsEvent } from "./lolesports.ts";
+import type { ScheduleTarget } from "@shepherdjerred/streambot/sports/schedule-types.ts";
+import { LolPlaybackSchedules } from "@shepherdjerred/streambot/sports/playback-schedules.ts";
+import { lolSportsEvent } from "@shepherdjerred/streambot/sports/lolesports.ts";
 import { UserIdSchema } from "@shepherdjerred/streambot/types/ids.ts";
 import { lolMatch } from "#lol-fixture";
 

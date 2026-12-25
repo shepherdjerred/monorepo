@@ -12,7 +12,6 @@ import type {
 } from "@shepherdjerred/streambot/discord/commands/command-types.ts";
 import {
   classifyPlayError,
-  isHttpUrl,
   resolvePlayQuery,
 } from "@shepherdjerred/streambot/discord/resolve.ts";
 import {
@@ -28,6 +27,7 @@ import {
   type SubtitlePref,
 } from "@shepherdjerred/streambot/sources/source.ts";
 import { isLikelyPlaylist } from "@shepherdjerred/streambot/sources/ytdlp.ts";
+import { isHttpUrl } from "@shepherdjerred/streambot/util/http-url.ts";
 import {
   MediaModeSchema,
   type MediaMode,

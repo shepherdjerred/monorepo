@@ -10,6 +10,7 @@
   },
   "include": [
     "architecture.config.ts",
+    "architecture/**/*",
     "vite.config.ts",
     "src/**/*",
     "test/**/*",
