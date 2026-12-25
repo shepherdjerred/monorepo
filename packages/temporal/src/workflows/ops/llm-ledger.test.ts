@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import type {
   LlmPriceBackfillPage,
   LlmPriceBackfillPosition,
-} from "#activities/ops/llm/backfill-llm-prices.ts";
+} from "#activities/ops/llm/gateway-ledger.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 import { runLlmPriceBackfill } from "#workflows/index.ts";
 import {

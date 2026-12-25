@@ -12,7 +12,7 @@ const BootstrapSchema = z.object({
  * `failure` names the failure types, `<failure>Configuration` and
  * `<failure>Authorization`, that a retry cannot fix.
  */
-export async function postToLlmGateway(options: {
+async function postToLlmGateway(options: {
   readonly path: string;
   readonly failure: string;
   readonly timeoutMs: number;
@@ -57,3 +57,62 @@ export async function postToLlmGateway(options: {
   }
   return await response.json();
 }
+
+const ReconciliationSchema = z.object({
+  started: z.number().int().nonnegative(),
+  active: z.number().int().nonnegative(),
+  failed: z.array(z.uuid()),
+  unresolved_submissions: z.number().int().nonnegative(),
+});
+
+async function reconcileAnthropicBatches() {
+  return ReconciliationSchema.parse(
+    await postToLlmGateway({
+      path: "/internal/v1/anthropic-batches/reconcile",
+      failure: "AnthropicBatchReconciliation",
+      timeoutMs: 20_000,
+    }),
+  );
+}
+
+const PositionSchema = z.object({
+  created_at: z.string().min(1),
+  id: z.uuid(),
+});
+
+export type LlmPriceBackfillPosition = z.infer<typeof PositionSchema>;
+
+const PageSchema = z.object({
+  dry_run: z.literal(false),
+  scanned: z.number().int().nonnegative(),
+  priced: z.number().int().nonnegative(),
+  api_usd: z.number(),
+  subscription_equivalent_usd: z.number(),
+  next: PositionSchema.nullable(),
+});
+
+export type LlmPriceBackfillPage = z.infer<typeof PageSchema>;
+
+/**
+ * Price up to 1,000 recorded turns that have no price yet. The gateway never
+ * changes a priced turn, so a retry of a page that was saved finds less to do.
+ */
+async function backfillLlmPricesPage(
+  after: LlmPriceBackfillPosition | null,
+): Promise<LlmPriceBackfillPage> {
+  return PageSchema.parse(
+    await postToLlmGateway({
+      path: "/internal/v1/spend/backfill",
+      failure: "LlmPriceBackfill",
+      timeoutMs: 45_000,
+      body: { dry_run: false, after },
+    }),
+  );
+}
+
+export const llmLedgerActivities = {
+  reconcileAnthropicBatches,
+  backfillLlmPricesPage,
+};
+
+export type LlmLedgerActivities = typeof llmLedgerActivities;
