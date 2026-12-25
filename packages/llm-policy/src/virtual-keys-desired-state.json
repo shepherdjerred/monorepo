@@ -76,11 +76,6 @@
       "models": ["gpt-6.1-sol", "gpt-5.6-sol"],
       "rpmLimit": 35,
       "tpmLimit": 600000,
-      "measuredPeak": {
-        "caller": "temporal-infra-worker",
-        "rpm": 14,
-        "tpm": 251057
-      },
       "budgets": {
         "daily": {
           "softUsd": 8,
@@ -105,11 +100,6 @@
       "models": ["gpt-6-luna"],
       "rpmLimit": 60,
       "tpmLimit": 2000000,
-      "measuredPeak": {
-        "caller": "temporal-agent-runner",
-        "rpm": 26,
-        "tpm": 903888
-      },
       "budgets": {
         "daily": {
           "softUsd": 3,
@@ -134,11 +124,6 @@
       "models": ["gpt-*"],
       "rpmLimit": 100,
       "tpmLimit": 2200000,
-      "measuredPeak": {
-        "caller": "temporal-agent-runner",
-        "rpm": 26,
-        "tpm": 903888
-      },
       "budgets": {
         "daily": {
           "softUsd": 2,
@@ -163,11 +148,6 @@
       "models": ["gpt-*"],
       "rpmLimit": 100,
       "tpmLimit": 2200000,
-      "measuredPeak": {
-        "caller": "temporal-agent-runner",
-        "rpm": 26,
-        "tpm": 903888
-      },
       "budgets": {
         "daily": {
           "softUsd": 4,
@@ -192,11 +172,6 @@
       "models": ["gpt-6-luna"],
       "rpmLimit": 20,
       "tpmLimit": 600000,
-      "measuredPeak": {
-        "caller": "temporal-glitter-context-worker",
-        "rpm": 4,
-        "tpm": 252713
-      },
       "budgets": {
         "daily": {
           "softUsd": 1,
@@ -221,11 +196,6 @@
       "models": ["gpt-5.6-sol"],
       "rpmLimit": 175,
       "tpmLimit": 630000,
-      "measuredPeak": {
-        "caller": "temporal-scout-worker",
-        "rpm": 79,
-        "tpm": 232564
-      },
       "budgets": {
         "daily": {
           "softUsd": 1,
@@ -250,11 +220,6 @@
       "models": ["gpt-6-luna"],
       "rpmLimit": 60,
       "tpmLimit": 2000000,
-      "measuredPeak": {
-        "caller": "temporal-agent-runner",
-        "rpm": 26,
-        "tpm": 903888
-      },
       "budgets": {
         "daily": {
           "softUsd": 2,
@@ -279,11 +244,6 @@
       "models": ["claude-sonnet-5-5", "gpt-6-luna"],
       "rpmLimit": 175,
       "tpmLimit": 630000,
-      "measuredPeak": {
-        "caller": "temporal-scout-worker",
-        "rpm": 79,
-        "tpm": 232564
-      },
       "budgets": {
         "daily": {
           "softUsd": 5,
@@ -308,11 +268,6 @@
       "models": ["claude-opus-5-5", "claude-sonnet-5-5"],
       "rpmLimit": 175,
       "tpmLimit": 630000,
-      "measuredPeak": {
-        "caller": "temporal-scout-worker",
-        "rpm": 79,
-        "tpm": 232564
-      },
       "budgets": {
         "daily": {
           "softUsd": 5,
@@ -337,11 +292,6 @@
       "models": ["gpt-6.1-sol"],
       "rpmLimit": 35,
       "tpmLimit": 600000,
-      "measuredPeak": {
-        "caller": "temporal-infra-worker",
-        "rpm": 14,
-        "tpm": 251057
-      },
       "budgets": {
         "daily": {
           "softUsd": 1,
@@ -366,11 +316,6 @@
       "models": ["gpt-6.1-sol", "gpt-6-luna"],
       "rpmLimit": 60,
       "tpmLimit": 2000000,
-      "measuredPeak": {
-        "caller": "temporal-agent-runner",
-        "rpm": 26,
-        "tpm": 903888
-      },
       "budgets": {
         "daily": {
           "softUsd": 1,
@@ -395,11 +340,6 @@
       "models": ["gpt-6-luna"],
       "rpmLimit": 60,
       "tpmLimit": 2000000,
-      "measuredPeak": {
-        "caller": "temporal-agent-runner",
-        "rpm": 26,
-        "tpm": 903888
-      },
       "budgets": {
         "daily": {
           "softUsd": 3,
@@ -424,11 +364,6 @@
       "models": ["gpt-*"],
       "rpmLimit": 60,
       "tpmLimit": 2000000,
-      "measuredPeak": {
-        "caller": "temporal-agent-runner",
-        "rpm": 26,
-        "tpm": 903888
-      },
       "budgets": {
         "daily": {
           "softUsd": 4,
@@ -453,11 +388,6 @@
       "models": ["gpt-*"],
       "rpmLimit": 60,
       "tpmLimit": 600000,
-      "measuredPeak": {
-        "caller": "scout-prod",
-        "rpm": 9,
-        "tpm": 256801
-      },
       "budgets": {
         "daily": {
           "softUsd": 3,
@@ -482,7 +412,6 @@
       "models": ["gpt-4o-transcribe", "gpt-4o-mini-tts"],
       "rpmLimit": 120,
       "tpmLimit": 600000,
-      "measuredPeak": null,
       "budgets": {
         "daily": {
           "softUsd": 2,
@@ -507,11 +436,6 @@
       "models": ["gpt-*"],
       "rpmLimit": 60,
       "tpmLimit": 810000,
-      "measuredPeak": {
-        "caller": "scout-beta",
-        "rpm": 7,
-        "tpm": 240342
-      },
       "budgets": {
         "daily": {
           "softUsd": 2,
@@ -536,7 +460,6 @@
       "models": ["gpt-4o-transcribe", "gpt-4o-mini-tts"],
       "rpmLimit": 120,
       "tpmLimit": 600000,
-      "measuredPeak": null,
       "budgets": {
         "daily": {
           "softUsd": 1,
@@ -561,11 +484,6 @@
       "models": ["gpt-6-luna"],
       "rpmLimit": 60,
       "tpmLimit": 150000,
-      "measuredPeak": {
-        "caller": "media-api",
-        "rpm": 2,
-        "tpm": 1015
-      },
       "budgets": {
         "daily": {
           "softUsd": 1,
@@ -590,7 +508,6 @@
       "models": ["gpt-6-luna"],
       "rpmLimit": 120,
       "tpmLimit": 600000,
-      "measuredPeak": null,
       "budgets": {
         "daily": {
           "softUsd": 1,
@@ -615,7 +532,6 @@
       "models": ["gpt-6-luna"],
       "rpmLimit": 170,
       "tpmLimit": 500000,
-      "measuredPeak": null,
       "budgets": { "monthly": { "softUsd": 16, "hardUsd": 20 } },
       "onePassword": {
         "item": "orange",
@@ -631,11 +547,6 @@
       "models": "all",
       "rpmLimit": 120,
       "tpmLimit": 150000,
-      "measuredPeak": {
-        "caller": "storm-brain",
-        "rpm": 19,
-        "tpm": 2153
-      },
       "budgets": {
         "daily": {
           "softUsd": 1,
@@ -665,11 +576,6 @@
       ],
       "rpmLimit": 30,
       "tpmLimit": 150000,
-      "measuredPeak": {
-        "caller": "streambot",
-        "rpm": 2,
-        "tpm": 539
-      },
       "budgets": {
         "daily": {
           "softUsd": 2,
@@ -694,11 +600,6 @@
       "models": ["gpt-6-luna"],
       "rpmLimit": 20,
       "tpmLimit": 80000,
-      "measuredPeak": {
-        "caller": "streambot",
-        "rpm": 2,
-        "tpm": 539
-      },
       "budgets": {
         "daily": {
           "softUsd": 0.5,
@@ -723,7 +624,6 @@
       "models": ["gpt-4o-mini-transcribe", "gpt-5.4-mini"],
       "rpmLimit": 120,
       "tpmLimit": 600000,
-      "measuredPeak": null,
       "budgets": {
         "daily": {
           "softUsd": 0.5,
@@ -748,11 +648,6 @@
       "models": ["gpt-5.6-luna"],
       "rpmLimit": 45,
       "tpmLimit": 2900000,
-      "measuredPeak": {
-        "caller": "ci-release-refiner",
-        "rpm": 14,
-        "tpm": 805703
-      },
       "budgets": {
         "daily": {
           "softUsd": 2,
@@ -784,11 +679,6 @@
       ],
       "rpmLimit": 65,
       "tpmLimit": 2900000,
-      "measuredPeak": {
-        "caller": "hermes",
-        "rpm": 22,
-        "tpm": 787651
-      },
       "budgets": {
         "daily": {
           "softUsd": 5,
@@ -813,11 +703,6 @@
       "models": ["gpt-6-luna"],
       "rpmLimit": 30,
       "tpmLimit": 50000,
-      "measuredPeak": {
-        "caller": "herdr-naming",
-        "rpm": 2,
-        "tpm": 2705
-      },
       "budgets": {
         "daily": {
           "softUsd": 0.25,
@@ -842,11 +727,6 @@
       "models": ["gpt-*"],
       "rpmLimit": 30,
       "tpmLimit": 100000,
-      "measuredPeak": {
-        "caller": "monarch",
-        "rpm": 1,
-        "tpm": 18
-      },
       "budgets": {
         "daily": {
           "softUsd": 0.5,
@@ -871,7 +751,6 @@
       "models": ["gpt-6*", "claude-sonnet-5*", "gemini-*"],
       "rpmLimit": 120,
       "tpmLimit": 600000,
-      "measuredPeak": null,
       "budgets": {
         "daily": {
           "softUsd": 2,
@@ -896,7 +775,6 @@
       "models": ["gpt-*"],
       "rpmLimit": 120,
       "tpmLimit": 600000,
-      "measuredPeak": null,
       "budgets": {
         "daily": {
           "softUsd": 1,
@@ -921,11 +799,6 @@
       "models": "all",
       "rpmLimit": 60,
       "tpmLimit": 300000,
-      "measuredPeak": {
-        "caller": "developer",
-        "rpm": 1,
-        "tpm": 30
-      },
       "budgets": {
         "daily": {
           "softUsd": 5,

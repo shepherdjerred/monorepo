@@ -34,7 +34,6 @@ const desired = VirtualKeysDesiredStateSchema.parse({
       models: ["gpt-6-luna"],
       rpmLimit: 30,
       tpmLimit: 1000,
-      measuredPeak: null,
       budgets: limits,
       onePassword: { item: "worker-llm-gateway", field: "KEY" },
     },

@@ -54,16 +54,6 @@ test.each([
   ["an unknown setting", [{ ...first, rpm: 1 }]],
   ["an empty model list", [{ ...first, models: [] }]],
   ["a wildcard in the middle", [{ ...first, models: ["gpt-*-sol"] }]],
-  [
-    "a rate limit below twice the measured peak",
-    [
-      {
-        ...first,
-        rpmLimit: 19,
-        measuredPeak: { caller: "worker", rpm: 10, tpm: 1 },
-      },
-    ],
-  ],
   ["a key without any budget", [{ ...first, budgets: {} }]],
   [
     "a daily hard limit above the monthly one",

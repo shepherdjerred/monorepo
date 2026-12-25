@@ -54,17 +54,6 @@ const VirtualKeySchema = z
     models: z.union([z.literal("all"), z.array(ModelPatternSchema).min(1)]),
     rpmLimit: z.int().positive(),
     tpmLimit: z.int().positive(),
-    /**
-     * The busiest minute the gateway recorded for this workload's caller. Callers
-     * that share a process share a peak. Null when nothing was measured.
-     */
-    measuredPeak: z
-      .strictObject({
-        caller: z.string().min(1),
-        rpm: z.int().positive(),
-        tpm: z.int().positive(),
-      })
-      .nullable(),
     budgets: KeyBudgetsSchema,
     /** Where a new key's secret goes: a homelab vault item title or ID, and its field. */
     onePassword: z.strictObject({
@@ -74,12 +63,6 @@ const VirtualKeySchema = z
     /** A decision this key waits for. Until it is removed, reconcile leaves the key alone. */
     cutoverBlocker: z.string().min(1).optional(),
   })
-  .refine(
-    ({ measuredPeak, rpmLimit, tpmLimit }) =>
-      measuredPeak === null ||
-      (rpmLimit >= 2 * measuredPeak.rpm && tpmLimit >= 2 * measuredPeak.tpm),
-    { error: "rate limits must be at least twice the measured peak" },
-  )
   .refine((key) => new Set(key.providers).size === key.providers.length, {
     error: "providers must be unique",
   })

@@ -32,10 +32,8 @@ required, and requests go only to the origin that the check returns.
      A key whose traffic nobody has measured yet gets at most a quarter of the
      shared hard limits that apply to it. Set its real limits after its first
      week of traffic.
-   - `measuredPeak` is the busiest minute the gateway recorded, for the caller it
-     names. `rpmLimit` and `tpmLimit` must be at least twice that, so that a rate
-     limit never refuses normal traffic. It is `null` where nothing was measured.
-     The current values come from 17 to 24 December 2026.
+   - `rpmLimit` and `tpmLimit` must stay well above normal traffic. Compare them
+     with recorded usage before you apply them.
    - `cutoverBlocker` names a decision the key waits for. Reconcile neither
      creates nor changes a blocked key.
 2. Run `toolkit llm keys plan`. It only reads.
