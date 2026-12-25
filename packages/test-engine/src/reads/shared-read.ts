@@ -64,6 +64,11 @@ export class SharedRead<T> {
   ): Promise<T> {
     try {
       return await load(controller.signal);
+    } catch (error) {
+      // One failed part fails the whole read, so its other parts must not go on
+      // using the database for an answer nobody will get.
+      controller.abort();
+      throw error;
     } finally {
       this.forget(key, controller);
     }

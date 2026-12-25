@@ -24,6 +24,10 @@ import {
   emptyTableMessage,
   formatMs,
 } from "@shepherdjerred/test-engine/client/ui-helpers.tsx";
+import {
+  countFor,
+  figuresFor,
+} from "@shepherdjerred/test-engine/client/query-state.tsx";
 import type {
   SlowestTestRow,
   WindowDays,
@@ -125,7 +129,7 @@ export function SlowPage(): React.JSX.Element {
       <main id="main" className="te-stack">
         <FigureStrip
           label="Test duration summary"
-          figures={[
+          figures={figuresFor(slowest, [
             {
               label: "Tracked cases",
               value: formatCount(rows.length),
@@ -139,10 +143,13 @@ export function SlowPage(): React.JSX.Element {
               label: "Mean p50",
               value: formatMs(avgP50),
             },
-          ]}
+          ])}
         />
 
-        <Section title="Duration percentiles" count={rows.length}>
+        <Section
+          title="Duration percentiles"
+          count={countFor(slowest, rows.length)}
+        >
           <TableQueryNotices
             query={slowest}
             noun="slowest tests"

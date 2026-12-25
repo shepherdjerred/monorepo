@@ -32,6 +32,10 @@ import {
   shortSha,
   statusSeverity,
 } from "@shepherdjerred/test-engine/client/ui-helpers.tsx";
+import {
+  QueryError,
+  QueryPanel,
+} from "@shepherdjerred/test-engine/client/query-state.tsx";
 import type { RunExecutionRow } from "@shepherdjerred/test-engine/shared/ingest-schema.ts";
 
 const EXECUTION_COLUMNS: readonly DataTableColumn<RunExecutionRow>[] = [
@@ -69,23 +73,14 @@ export function RunDetailPage(): React.JSX.Element {
     />
   );
 
-  if (detail.isPending) {
+  if (detail.data === undefined) {
     return (
       <>
         <HeaderBar title="Run detail" lead={backLead} />
         <main id="main">
-          <State kind="loading">Loading run details…</State>
-        </main>
-      </>
-    );
-  }
-
-  if (detail.isError) {
-    return (
-      <>
-        <HeaderBar title="Run detail" lead={backLead} />
-        <main id="main">
-          <State kind="error">Failed to load run: {detail.error.message}</State>
+          <QueryPanel query={detail} noun="run" loading="Loading run details…">
+            {() => null}
+          </QueryPanel>
         </main>
       </>
     );
@@ -122,6 +117,7 @@ export function RunDetailPage(): React.JSX.Element {
         meta={`${run.branch} · ${shortSha(run.commitSha)}`}
       />
       <main id="main" className="te-stack">
+        <QueryError query={detail} noun="run" />
         <FigureStrip
           label="Run execution summary"
           figures={[

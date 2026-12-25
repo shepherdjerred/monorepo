@@ -7,7 +7,6 @@ import {
   DataTable,
   DescriptionList,
   ExactTime,
-  FigureStrip,
   HeaderBar,
   RelativeTime,
   Section,
@@ -15,7 +14,6 @@ import {
   State,
   StatusGlyph,
   Tabs,
-  formatCount,
   type DataTableColumn,
 } from "@shepherdjerred/console-ui";
 import { useTRPC } from "@shepherdjerred/test-engine/client/trpc.ts";
@@ -28,12 +26,18 @@ import {
   shortSha,
   statusSeverity,
 } from "@shepherdjerred/test-engine/client/ui-helpers.tsx";
+import {
+  QueryError,
+  QueryPanel,
+  countFor,
+} from "@shepherdjerred/test-engine/client/query-state.tsx";
 import type {
   EvalCaseRow,
   EvalMetricRow,
   EvalSuiteSummary,
   WindowDays,
 } from "@shepherdjerred/test-engine/shared/ingest-schema.ts";
+import { EvalsSummaryStrip } from "./evals-summary-strip.tsx";
 
 const CADENCE_TABS: readonly {
   readonly value: string;
@@ -142,19 +146,16 @@ function EvalRunDetailExpanded({
   const trpc = useTRPC();
   const detail = useQuery(trpc.evals.detail.queryOptions({ id: evalRunId }));
 
-  if (detail.isPending) {
+  if (detail.data === undefined) {
     return (
       <div className="te-expanded-detail">
-        <State kind="loading">Loading eval run breakdown…</State>
-      </div>
-    );
-  }
-  if (detail.isError) {
-    return (
-      <div className="te-expanded-detail">
-        <State kind="error">
-          Failed to load eval detail: {detail.error.message}
-        </State>
+        <QueryPanel
+          query={detail}
+          noun="eval detail"
+          loading="Loading eval run breakdown…"
+        >
+          {() => null}
+        </QueryPanel>
       </div>
     );
   }
@@ -162,6 +163,7 @@ function EvalRunDetailExpanded({
   const { run, metrics, cases } = detail.data;
   return (
     <div className="te-expanded-detail">
+      <QueryError query={detail} noun="eval detail" />
       <DescriptionList
         label={`Latest run metadata for ${run.suite}`}
         items={[
@@ -304,20 +306,13 @@ export function EvalsPage(): React.JSX.Element {
       ? allSuites
       : allSuites.filter((suite) => suite.cadence === cadenceFilter);
 
-  const passingCount = allSuites.filter(
-    (suite) => suite.latestStatus === "passed",
-  ).length;
   const staleSuites = allSuites.filter((suite) => suite.stale);
-  const scheduledCount = allSuites.filter(
-    (suite) => suite.cadence === "scheduled",
-  ).length;
-  const manualCount = allSuites.length - scheduledCount;
 
   return (
     <>
       <HeaderBar
         title="Evals"
-        meta={`${String(allSuites.length)} suites · Last ${String(windowDays)} days`}
+        meta={`${suitesQuery.data === undefined ? "" : `${String(allSuites.length)} suites · `}Last ${String(windowDays)} days`}
         tabs={
           <WindowTabs
             value={windowDays}
@@ -328,41 +323,7 @@ export function EvalsPage(): React.JSX.Element {
         }
       />
       <main id="main" className="te-stack">
-        <FigureStrip
-          label="Eval suite summary"
-          figures={[
-            {
-              label: "Eval suites",
-              value: formatCount(allSuites.length),
-              hint: `${String(scheduledCount)} scheduled · ${String(manualCount)} manual`,
-            },
-            {
-              label: "Passing",
-              value:
-                allSuites.length === 0
-                  ? "—"
-                  : `${String(passingCount)}/${String(allSuites.length)}`,
-              severity:
-                allSuites.length === 0
-                  ? "unknown"
-                  : passingCount === allSuites.length
-                    ? "ok"
-                    : "error",
-            },
-            {
-              label: "Stale (>7d)",
-              value: formatCount(staleSuites.length),
-              severity: staleSuites.length === 0 ? "ok" : "warning",
-            },
-            {
-              label: "Total runs",
-              value: formatCount(
-                allSuites.reduce((sum, suite) => sum + suite.runCount, 0),
-              ),
-              hint: `Last ${String(windowDays)} days`,
-            },
-          ]}
-        />
+        <EvalsSummaryStrip query={suitesQuery} windowDays={windowDays} />
 
         {staleSuites.length > 0 ? (
           <Banner severity="warning">
@@ -372,7 +333,10 @@ export function EvalsPage(): React.JSX.Element {
           </Banner>
         ) : null}
 
-        <Section title="Eval suites" count={filteredSuites.length}>
+        <Section
+          title="Eval suites"
+          count={countFor(suitesQuery, filteredSuites.length)}
+        >
           <div className="te-filter-strip">
             <Tabs
               label="Filter by cadence"
@@ -384,36 +348,34 @@ export function EvalsPage(): React.JSX.Element {
               Expand any row to inspect rubric metrics and per-case results
             </span>
           </div>
-          {suitesQuery.isPending ? (
-            <State kind="loading">Loading eval suites…</State>
-          ) : suitesQuery.isError ? (
-            <State kind="error">
-              Failed to load eval suites: {suitesQuery.error.message}
-            </State>
-          ) : filteredSuites.length === 0 ? (
-            <State kind="empty">
-              No eval runs recorded for this filter. Scheduled Temporal evals
-              and opt-in manual harnesses POST to{" "}
-              <span className="te-mono">/api/ingest/eval</span>.
-            </State>
-          ) : (
-            <DataTable
-              caption="Evaluation suites"
-              hideCaption
-              rows={filteredSuites}
-              rowKey={(row) => row.suite}
-              rowLabel={(row) => `${row.suite} (${row.workspace})`}
-              columns={SUITE_COLUMNS}
-              searchText={(row) =>
-                `${row.suite} ${row.workspace} ${row.target ?? ""} ${row.primaryMetricName}`
-              }
-              searchPlaceholder="Filter suites, workspaces, or targets…"
-              defaultSort={{ key: "lastRun", direction: "descending" }}
-              renderExpanded={(row) => (
-                <EvalRunDetailExpanded evalRunId={row.latestRunId} />
-              )}
-            />
-          )}
+          <QueryPanel query={suitesQuery} noun="eval suites">
+            {() =>
+              filteredSuites.length === 0 ? (
+                <State kind="empty">
+                  No eval runs recorded for this filter. Scheduled Temporal
+                  evals and opt-in manual harnesses POST to{" "}
+                  <span className="te-mono">/api/ingest/eval</span>.
+                </State>
+              ) : (
+                <DataTable
+                  caption="Evaluation suites"
+                  hideCaption
+                  rows={filteredSuites}
+                  rowKey={(row) => row.suite}
+                  rowLabel={(row) => `${row.suite} (${row.workspace})`}
+                  columns={SUITE_COLUMNS}
+                  searchText={(row) =>
+                    `${row.suite} ${row.workspace} ${row.target ?? ""} ${row.primaryMetricName}`
+                  }
+                  searchPlaceholder="Filter suites, workspaces, or targets…"
+                  defaultSort={{ key: "lastRun", direction: "descending" }}
+                  renderExpanded={(row) => (
+                    <EvalRunDetailExpanded evalRunId={row.latestRunId} />
+                  )}
+                />
+              )
+            }
+          </QueryPanel>
         </Section>
       </main>
     </>

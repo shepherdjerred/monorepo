@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import {
   FigureStrip,
   formatCount,
+  type Figure,
   type Severity,
 } from "@shepherdjerred/console-ui";
 import {
@@ -10,6 +11,10 @@ import {
   formatPct,
   passRateSeverity,
 } from "@shepherdjerred/test-engine/client/ui-helpers.tsx";
+import {
+  figuresFor,
+  type QueryState,
+} from "@shepherdjerred/test-engine/client/query-state.tsx";
 import type {
   OverviewSummary,
   WindowDays,
@@ -32,29 +37,24 @@ function evalsSummarySeverity(
   return stale > 0 ? "warning" : "ok";
 }
 
-type ExecutionStatsQuery = {
-  readonly data: OverviewExecutionStats | undefined;
-  readonly isError: boolean;
-};
-
-/** Loads after the other figures, so it says when it is late or missing. */
-function flakyTestsFigure({ data, isError }: ExecutionStatsQuery): {
-  readonly value: string;
-  readonly hint: string;
-  readonly severity: Severity;
-} {
-  if (data === undefined) {
-    return {
-      value: "—",
-      hint: isError ? "Failed to load" : "Counting executions…",
-      severity: "unknown",
-    };
-  }
-  return {
-    value: formatCount(data.flakyTestCount),
-    hint: `${formatCount(data.totalExecutions)} executions`,
-    severity: data.flakyTestCount === 0 ? "ok" : "warning",
-  };
+/** Loads after the other figures, from its own query. */
+function flakyTestsFigure(
+  query: QueryState<OverviewExecutionStats>,
+): readonly Figure[] {
+  const count = query.data?.flakyTestCount ?? 0;
+  return figuresFor(
+    query,
+    [
+      {
+        label: "Flaky tests",
+        value: formatCount(count),
+        hint: `${formatCount(query.data?.totalExecutions ?? 0)} executions`,
+        severity: count === 0 ? "ok" : "warning",
+        href: "/flakes",
+      },
+    ],
+    "Counting executions…",
+  );
 }
 
 export function OverviewSummaryStrip({
@@ -63,7 +63,7 @@ export function OverviewSummaryStrip({
   windowDays,
 }: {
   readonly data: OverviewSummary;
-  readonly executions: ExecutionStatsQuery;
+  readonly executions: QueryState<OverviewExecutionStats>;
   readonly windowDays: WindowDays;
 }): React.JSX.Element {
   const unitScope = data.coverageByScope.find((item) => item.scope === "unit");
@@ -108,11 +108,7 @@ export function OverviewSummaryStrip({
           ),
           href: "/runs",
         },
-        {
-          label: "Flaky tests",
-          ...flakyTestsFigure(executions),
-          href: "/flakes",
-        },
+        ...flakyTestsFigure(executions),
         {
           label: "Unit coverage",
           value: formatPct(unitPct),

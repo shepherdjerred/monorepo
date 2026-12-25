@@ -20,6 +20,10 @@ import {
   matrixCellSeverity,
 } from "@shepherdjerred/test-engine/client/ui-helpers.tsx";
 import {
+  QueryPanel,
+  type QueryState,
+} from "@shepherdjerred/test-engine/client/query-state.tsx";
+import {
   TestClassSchema,
   type ReadinessMatrixCell,
   type ReadinessMatrixClass,
@@ -178,28 +182,14 @@ function MatrixDrilldown({
 
 function ReadinessMatrixBody({
   rows,
-  isPending,
-  errorMessage,
   windowDays,
 }: {
-  readonly rows: readonly ReadinessMatrixRow[] | undefined;
-  readonly isPending: boolean;
-  readonly errorMessage: string | undefined;
+  readonly rows: readonly ReadinessMatrixRow[];
   readonly windowDays: WindowDays;
 }): React.JSX.Element {
   const [selected, setSelected] = useState<SelectedMatrixSlot | null>(null);
 
-  if (isPending) {
-    return <State kind="loading">Loading readiness matrix…</State>;
-  }
-  if (errorMessage !== undefined) {
-    return (
-      <State kind="error">
-        Failed to load readiness matrix: {errorMessage}
-      </State>
-    );
-  }
-  if (rows === undefined || rows.length === 0) {
+  if (rows.length === 0) {
     return (
       <State kind="empty">
         No test runs recorded in the last {String(windowDays)} days.
@@ -272,14 +262,10 @@ function ReadinessMatrixBody({
 }
 
 export function ReadinessMatrixSection({
-  rows,
-  isPending,
-  errorMessage,
+  query,
   windowDays,
 }: {
-  readonly rows: readonly ReadinessMatrixRow[] | undefined;
-  readonly isPending: boolean;
-  readonly errorMessage: string | undefined;
+  readonly query: QueryState<readonly ReadinessMatrixRow[]>;
   readonly windowDays: WindowDays;
 }): React.JSX.Element {
   return (
@@ -296,12 +282,9 @@ export function ReadinessMatrixSection({
         </Link>
       }
     >
-      <ReadinessMatrixBody
-        rows={rows}
-        isPending={isPending}
-        errorMessage={errorMessage}
-        windowDays={windowDays}
-      />
+      <QueryPanel query={query} noun="readiness matrix">
+        {(rows) => <ReadinessMatrixBody rows={rows} windowDays={windowDays} />}
+      </QueryPanel>
     </Section>
   );
 }

@@ -223,6 +223,33 @@ function explainingDb(prisma: PrismaClient) {
   return { db, plans };
 }
 
+/** The API over `prisma`, and the reads that wait for a lock in PostgreSQL. */
+function serveOver(prisma: PrismaClient) {
+  const app = createApp({
+    repository: new PrismaTestEngineRepository(prisma, () => fixedNow),
+    ready: () => Promise.resolve(true),
+    ingestToken: undefined,
+  });
+  return {
+    statusOf: async (procedure: string, signal?: AbortSignal) => {
+      const input = encodeURIComponent(JSON.stringify({ windowDays: 14 }));
+      const response = await app.request(
+        `/trpc/${procedure}?input=${input}`,
+        signal ? { signal } : {},
+      );
+      return response.status;
+    },
+    blockedReads: async () =>
+      z.array(z.object({ pid: z.number().int() })).parse(
+        await prisma.$queryRaw`
+          SELECT pid FROM pg_stat_activity
+          WHERE datname = current_database() AND wait_event_type = 'Lock'
+            AND query LIKE '%test_executions%'
+        `,
+      ),
+  };
+}
+
 /**
  * The pages slowed from about 2 s to 12 minutes as `test_executions` grew,
  * because two plans that were harmless on a small table got worse with it:
@@ -319,42 +346,46 @@ describe("execution reads keep their query plans at volume", () => {
 
   it("runs one query for concurrent callers and stops it when they leave", async () => {
     const { prisma } = handle;
-    const app = createApp({
-      repository: new PrismaTestEngineRepository(prisma, () => fixedNow),
-      ready: () => Promise.resolve(true),
-      ingestToken: undefined,
-    });
-    const blockedReads = async () => {
-      const rows = await prisma.$queryRaw`
-        SELECT pid FROM pg_stat_activity
-        WHERE datname = current_database() AND wait_event_type = 'Lock'
-          AND query LIKE '%test_executions%'
-      `;
-      return z.array(z.unknown()).parse(rows).length;
-    };
-    const path = `/trpc/tests.slowest?input=${encodeURIComponent(JSON.stringify({ windowDays: 14 }))}`;
-    const statusOf = async (signal?: AbortSignal) => {
-      const response = await app.request(path, signal ? { signal } : {});
-      return response.status;
-    };
+    const { blockedReads, statusOf: request } = serveOver(prisma);
+    const statusOf = (signal?: AbortSignal) => request("tests.slowest", signal);
     const callers = [new AbortController(), new AbortController()];
 
     // Holding the table makes the read wait for as long as the test needs.
     await prisma.$transaction(async (tx) => {
       await tx.$executeRaw`LOCK TABLE test_executions IN ACCESS EXCLUSIVE MODE`;
       const statuses = callers.map(({ signal }) => statusOf(signal));
-      await expect.poll(blockedReads, { timeout: 10_000 }).toBe(1);
+      await expect.poll(blockedReads, { timeout: 10_000 }).toHaveLength(1);
 
       callers[0]?.abort();
       expect(await statuses[0]).toBe(499);
-      expect(await blockedReads()).toBe(1);
+      expect(await blockedReads()).toHaveLength(1);
 
       callers[1]?.abort();
       expect(await statuses[1]).toBe(499);
-      await expect.poll(blockedReads, { timeout: 10_000 }).toBe(0);
+      await expect.poll(blockedReads, { timeout: 10_000 }).toHaveLength(0);
     });
 
     // The connection that was cancelled is healthy again.
     expect(await statusOf()).toBe(200);
+  });
+
+  it("does not start a page's other scans once one of them has failed", async () => {
+    const { prisma } = handle;
+    const { blockedReads, statusOf } = serveOver(prisma);
+    await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`LOCK TABLE test_executions IN ACCESS EXCLUSIVE MODE`;
+      const status = statusOf("overview.workspaces");
+      await expect.poll(blockedReads, { timeout: 10_000 }).toHaveLength(1);
+
+      // Ends the running scan with the same error code as a statement timeout.
+      const [running] = await blockedReads();
+      await prisma.$queryRaw`SELECT pg_cancel_backend(${running?.pid}::int)`;
+      expect(await status).toBe(500);
+
+      // The two waiting scans would take the lock queue one after the other.
+      await Bun.sleep(500);
+      expect(await blockedReads()).toHaveLength(0);
+    });
+    expect(await statusOf("overview.workspaces")).toBe(200);
   });
 });

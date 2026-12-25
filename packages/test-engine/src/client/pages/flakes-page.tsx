@@ -26,6 +26,10 @@ import {
   formatMs,
   formatPct,
 } from "@shepherdjerred/test-engine/client/ui-helpers.tsx";
+import {
+  countFor,
+  figuresFor,
+} from "@shepherdjerred/test-engine/client/query-state.tsx";
 import type {
   FlakyTestRow,
   WindowDays,
@@ -99,7 +103,7 @@ export function FlakesPage(): React.JSX.Element {
       <main id="main" className="te-stack">
         <FigureStrip
           label="Flaky test summary"
-          figures={[
+          figures={figuresFor(flakes, [
             {
               label: "Flaky test cases",
               value: formatCount(rows.length),
@@ -114,10 +118,13 @@ export function FlakesPage(): React.JSX.Element {
               value: rows.length === 0 ? "—" : formatPct(highestRate),
               severity: rows.length === 0 ? "ok" : flakeSeverity(highestRate),
             },
-          ]}
+          ])}
         />
 
-        <Section title="Flaky test leaderboard" count={rows.length}>
+        <Section
+          title="Flaky test leaderboard"
+          count={countFor(flakes, rows.length)}
+        >
           <TableQueryNotices
             query={flakes}
             noun="flaky tests"

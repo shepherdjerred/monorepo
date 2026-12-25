@@ -26,6 +26,7 @@ import {
   emptyTableMessage,
   formatPct,
 } from "@shepherdjerred/test-engine/client/ui-helpers.tsx";
+import { countFor } from "@shepherdjerred/test-engine/client/query-state.tsx";
 import {
   RunStatusSchema,
   type RunStatus,
@@ -132,9 +133,14 @@ export function RunsPage(): React.JSX.Element {
 
   return (
     <>
-      <HeaderBar title="Runs" meta={`${String(rows.length)} runs`} />
+      <HeaderBar
+        title="Runs"
+        meta={
+          runs.data === undefined ? undefined : `${String(rows.length)} runs`
+        }
+      />
       <main id="main">
-        <Section title="Ingested test runs" count={rows.length}>
+        <Section title="Ingested test runs" count={countFor(runs, rows.length)}>
           <TableQueryNotices
             query={runs}
             noun="runs"

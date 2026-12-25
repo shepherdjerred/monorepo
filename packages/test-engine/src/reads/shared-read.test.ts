@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { createConcurrencyLimiter } from "@shepherdjerred/test-engine/concurrency-limiter.ts";
 import { ReadAbandonedError, SharedRead } from "./shared-read.ts";
 
 /** A read that ends only when the test says so, recording how it was used. */
@@ -74,6 +75,40 @@ describe("SharedRead", () => {
     const retry = reads.run("14", undefined, load);
     pending[1]?.resolve("recovered");
     expect(await retry).toBe("recovered");
+  });
+
+  test("stops the other parts of a read when one part fails", async () => {
+    const reads = new SharedRead<string[]>();
+    const inTurn = createConcurrencyLimiter(1);
+    const cancelled = Promise.withResolvers<string>();
+    const started: string[] = [];
+    const part = (name: string, signal: AbortSignal, work: Promise<string>) =>
+      inTurn(() => {
+        signal.throwIfAborted();
+        started.push(name);
+        return work;
+      });
+    const failing = Promise.withResolvers<string>();
+    const answer = reads.run("14", undefined, (signal) => {
+      // As in PostgreSQL, a running part ends only once it has been cancelled.
+      signal.addEventListener("abort", () => {
+        started.push("cancelling");
+      });
+      return Promise.all([
+        failing.promise,
+        part("running", signal, cancelled.promise),
+        part("queued", signal, Promise.resolve("never")),
+      ]);
+    });
+    failing.reject(new Error("statement timeout"));
+    await expect(answer).rejects.toThrow("statement timeout");
+    expect(started).toEqual(["running", "cancelling"]);
+
+    // The next page waits for the cancelled part, and the queued one never starts.
+    const next = inTurn(() => Promise.resolve("next page"));
+    cancelled.reject(new Error("canceling statement"));
+    expect(await next).toBe("next page");
+    expect(started).toEqual(["running", "cancelling"]);
   });
 
   test("does not start a read for a caller that has already left", async () => {
