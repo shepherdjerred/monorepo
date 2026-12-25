@@ -33,8 +33,6 @@ export function useDeliveryHttp(options: {
   writesEnabled: boolean;
   defaultToken: string;
   qualifyBuild?: Parameters<typeof createApp>[0]["qualifyBuild"];
-  imageRefresh?: Parameters<typeof createApp>[0]["imageRefresh"];
-  imageRefreshReady?: () => boolean | Promise<boolean>;
 }) {
   let cluster: TestCluster | undefined;
   let delivery: Delivery;
@@ -48,12 +46,6 @@ export function useDeliveryHttp(options: {
       ciOrigin: "https://woodpecker.sjer.red",
       ciRepositoryId: 1,
       qualifyBuild: options.qualifyBuild ?? (() => Promise.resolve("pending")),
-      ...(options.imageRefresh === undefined
-        ? {}
-        : { imageRefresh: options.imageRefresh }),
-      ...(options.imageRefreshReady === undefined
-        ? {}
-        : { imageRefreshReady: options.imageRefreshReady }),
       peerAddress: () => "127.0.0.1",
       config: {
         publicOrigin: "http://delivery.test",

@@ -90,7 +90,6 @@ const commands: Record<string, SmokeCommand> = {
     command: [
       "set -eu",
       "cd /app/packages/delivery",
-      `bun -e 'const { readFile } = await import("node:fs/promises"); const { IMAGE_REFRESH_POLICY_IMPLEMENTATIONS } = await import("./src/infrastructure/image-refresh/image-refresh-source-policy.ts"); for (const [, specifier] of IMAGE_REFRESH_POLICY_IMPLEMENTATIONS) await readFile(new URL(import.meta.resolve(specifier)));'`,
       spaProbeSmoke("delivery", 17_353),
     ].join("\n"),
     env: localEnv(17_353, {

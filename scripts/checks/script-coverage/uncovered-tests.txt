@@ -54,10 +54,7 @@ scripts/ci/draft/preflight.test.ts: loads scripts/checks/check-merge-conflicts.t
 scripts/ci/gitleaks.test.ts: loads scripts/ci/gitleaks.ts, which is 59% covered
 scripts/ci/go-test-junit.test.ts: loads scripts/ci/go-test-junit.ts, which is 72% covered
 scripts/ci/gradle-junit.test.ts: loads scripts/ci/ci-reporting.ts, which the covered tests leave at 31%
-scripts/ci/image-refresh/image-refresh-cross-contract.test.ts: loads packages/delivery/src/infrastructure/artifact-stores/oci-registry.ts, which is 47% covered
-scripts/ci/image-refresh/image-refresh-scan.test.ts: loads scripts/ci/image-refresh/image-refresh-scan.ts, which is 69% covered
 scripts/ci/image-refresh/image-scan-inventory.test.ts: loads packages/s3-signed-request/src/index.ts, which is 88% covered
-scripts/ci/image-refresh/protected-image-refresh.test.ts: loads ci/scripts/images/bake-images.ts, which is 71% covered
 scripts/ci/merge-guard/measure-merge-guard-impact.test.ts: loads scripts/ci/merge-guard/measure-merge-guard-impact.ts, which is 67% covered
 scripts/ci/publish-delivery.test.ts: loads packages/delivery/src/shared/client.ts, which is 12% covered
 scripts/ci/reconcile-delivery-catalog.test.ts: loads packages/delivery/src/shared/model/recipe-view.ts, which is 0% covered
@@ -71,7 +68,6 @@ scripts/ci/verify.test.ts: loads scripts/verify.ts, which is 62% covered
 scripts/ci/write-site-archive-handoff.test.ts: loads packages/delivery/src/shared/client.ts, which is 12% covered
 scripts/e2e-affected.test.ts: loads scripts/e2e-affected.ts, which is 44% covered
 scripts/generate/flag-usage.test.ts: loads scripts/checks/check-flag-usage.ts, which is 38% covered
-scripts/image-refresh-bootstrap.test.ts: loads packages/delivery/src/shared/model/monitor-contract.ts, which is 42% covered
 scripts/lib/artifacts/immutable-archive.test.ts: loads scripts/lib/artifacts/immutable-archive.ts, which is 39% covered
 scripts/lib/artifacts/npm-package-archive.test.ts: loads packages/delivery/src/shared/model/recipe-view.ts, which is 0% covered
 scripts/lib/ci/ci-artifact.test.ts: loads scripts/lib/ci/ci-artifact-archive.ts, which is 84% covered

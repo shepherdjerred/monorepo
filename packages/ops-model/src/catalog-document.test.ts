@@ -15,12 +15,12 @@ const validateStructure = new Ajv2020({ strict: true }).compile(documentSchema);
 
 test("only pinned references can be optional", () => {
   const reference = {
-    name: "image:ci-image-refresh-verifier",
+    name: "image:arcade-toolchain",
     producer: "reference",
     optional: true,
     source: {
-      service: "ci-image-refresh-verifier",
-      component: "image:ci-image-refresh-verifier",
+      service: "arcade-toolchain",
+      component: "image:arcade-toolchain",
       mode: "pinned",
     },
   };

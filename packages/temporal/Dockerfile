@@ -546,7 +546,6 @@ COPY --parents \
   scripts/lib \
   packages/homelab/scripts/helm/helm-release-core.ts \
   packages/homelab/src/application-release-contract.ts \
-  packages/homelab/src/cdk8s/scripts/delivery/image-refresh-template.ts \
   packages/homelab/src/cdk8s/scripts/delivery/worker-pool-template.ts \
   packages/homelab/src/cdk8s/scripts/onepassword/audit-consumption.ts \
   packages/homelab/src/cdk8s/src/argocd-application-readiness.ts \

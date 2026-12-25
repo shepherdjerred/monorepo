@@ -6,21 +6,10 @@ const TERMINAL_DEPLOYMENT_STATUSES = new Set([
   "canceled",
 ]);
 const SETTLED_INTENT_STATES = new Set(["succeeded", "failed"]);
-const TERMINAL_IMAGE_REFRESH_INTENT_STATES = new Set([
-  "succeeded",
-  "failed",
-  "canceled",
-  "superseded",
-]);
 
 const NonEmptyStringSchema = z
   .string()
   .refine((value) => value.trim().length > 0);
-
-const SettledImageRefreshIntentSchema = z.object({
-  id: z.string().min(1),
-  state: z.string().min(1),
-});
 
 const SettledPlatformRecoveryInspectionSchema = z.object({
   intent: z.object({
@@ -114,26 +103,6 @@ export function isDeploymentSettledForJobReap(
     ...parsed.data.platformRecoveries,
   ];
   return allIntents.every((intent) => isRecoveryIntentSettled(intent));
-}
-
-/**
- * Fail-closed settlement check against `GET /api/v1/image-refresh/intents/:id`.
- * Only terminal settled states (`succeeded`, `failed`, `canceled`, `superseded`)
- * allow reaping; `requested`, `bound`, mismatched IDs, or invalid payloads
- * return `false`.
- */
-export function isImageRefreshIntentSettledForJobReap(
-  intentId: string,
-  rawDetail: unknown,
-): boolean {
-  const parsed = SettledImageRefreshIntentSchema.safeParse(rawDetail);
-  if (!parsed.success) {
-    return false;
-  }
-  return (
-    parsed.data.id === intentId &&
-    TERMINAL_IMAGE_REFRESH_INTENT_STATES.has(parsed.data.state)
-  );
 }
 
 /**

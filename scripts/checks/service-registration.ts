@@ -36,7 +36,6 @@
  * Every input is read from the given root except the Delivery policy and the
  * environment renames, which are this checkout's modules.
  */
-import { imageRepository } from "../../packages/ops-model/src/delivery-catalog/ops-view.ts";
 import { DEFAULT_BAKE_PATH } from "../../ci/scripts/images/bake/config.ts";
 import {
   collectImmutableRevisionFindings,
@@ -86,7 +85,7 @@ function imageFindings(
   const findings: Finding[] = [];
   const missing = (item: string) => findings.push({ subject: s.id, item });
   for (const img of s.images) {
-    if (!inputs.registryImages.has(imageRepository(img)))
+    if (!inputs.registryImages.has(img))
       missing(`image:${img}: add it to ${IMAGE_REGISTRY}`);
     if (img in inputs.exemptions.imagesBuiltOutsideBake) continue;
     const app = inputs.applicationTargets.has(img);

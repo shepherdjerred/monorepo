@@ -30,7 +30,6 @@ import versions, {
 } from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import { WOODPECKER_CI_NAMESPACE } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/ci/woodpecker-credentials.ts";
 import { CI_STEP_POD_LABEL } from "@shepherdjerred/homelab/cdk8s/src/resources/woodpecker/pod-labels.ts";
-import { imageRefreshBuildkitIngress } from "@shepherdjerred/homelab/cdk8s/src/resources/delivery/image-refresh-boundary.ts";
 import {
   dnsEgressRule,
   nsPeer,
@@ -128,7 +127,6 @@ export function createBuildkitdDeployment(
   chart: Chart,
   options: {
     readonly image?: BuildkitdImage;
-    readonly imageRefreshEnabled?: boolean;
   } = {},
 ) {
   // Own namespace, separate from `woodpecker-ci`: this is a long-running service,
@@ -311,9 +309,6 @@ export function createBuildkitdDeployment(
           ],
           ports: [tcp(PORT)],
         },
-        ...(options.imageRefreshEnabled === true
-          ? [imageRefreshBuildkitIngress()]
-          : []),
         // Prometheus scrapes the debug endpoint (/metrics, pprof) only.
         prometheusIngressRule([DEBUG_PORT]),
       ],

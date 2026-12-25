@@ -186,45 +186,25 @@ Without it, a command uses your Tailscale identity.
 
 Every route is under `/api/v1`.
 
-| Route                                              | Scope     | Toolkit command                                                                                | Model                                                       |
-| -------------------------------------------------- | --------- | ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| `POST /deployments`                                | `deploy`  | `deploy start`, `promote`, `rollback`, `rebind`                                                | [4.12](packages/delivery/docs/model.md#412-deployment)      |
-| `GET /environments/:id/selection`                  | `read`    | Read by `start`, `promote`, `rollback` and `rebind`                                            | [4.9](packages/delivery/docs/model.md#49-selection)         |
-| `GET /environments/:id/rollback-candidates`        | `read`    | `deploy candidates <ENVIRONMENT>`                                                              | [D9](packages/delivery/docs/model.md#412-deployment)        |
-| `GET /environments/:id/monitor`                    | `read`    | `deploy monitor <ENVIRONMENT>`                                                                 | [4.19](packages/delivery/docs/model.md#419-monitor)         |
-| `POST /deployments/:id/approval`                   | `approve` | `deploy approve`, `deploy reject`, with `--override`                                           | [4.13](packages/delivery/docs/model.md#413-approval)        |
-| `POST /deployments/:id/plan-approval`              | `approve` | `deploy approve-plan`, `deploy reject-plan`                                                    | [H6](packages/delivery/docs/model.md#413-approval)          |
-| `POST /deployments/:id/attestations`               | `attest`  | `deploy attest <DEPLOYMENT_ID>`                                                                | [section 5](packages/delivery/docs/model.md#5-target-kinds) |
-| `POST /deployments/:id/recovery-intents`           | `admin`   | `deploy recover <DEPLOYMENT_ID>`                                                               | [I1](packages/delivery/docs/model.md#415-recovery-intent)   |
-| `POST /recovery-intents/:id/settle`                | `admin`   | `deploy recover <DEPLOYMENT_ID> --operation-id <UUID>`                                         | [I2](packages/delivery/docs/model.md#415-recovery-intent)   |
-| `GET /recovery-intents/:id`                        | `read`    | `deploy recovery <INTENT_ID>`                                                                  | [4.15](packages/delivery/docs/model.md#415-recovery-intent) |
-| `POST /catalog/reconcile`                          | `admin`   | `deploy catalog reconcile --file <PATH>`                                                       | [4.1](packages/delivery/docs/model.md#41-catalog)           |
-| `GET /catalog`                                     | `read`    | None; the web app                                                                              | [4.1](packages/delivery/docs/model.md#41-catalog)           |
-| `POST /services/:id/retire`                        | `admin`   | `deploy retire <SERVICE>`                                                                      | [S3](packages/delivery/docs/model.md#42-service)            |
-| `GET /monitors/watching`                           | `execute` | None; the dispatch monitor loop                                                                | [W1](packages/delivery/docs/model.md#419-monitor)           |
-| `POST /deployments/:id/monitor/observations`       | `execute` | None; the dispatch monitor loop                                                                | [W2](packages/delivery/docs/model.md#419-monitor)           |
-| `POST /deployments/:id/handoff`                    | `execute` | None; the outgoing self-hosted executor                                                        | [D8](packages/delivery/docs/model.md#412-deployment)        |
-| `POST /deployments/:id/successor`                  | `execute` | None; the successor Workflow                                                                   | [D8](packages/delivery/docs/model.md#412-deployment)        |
-| `POST /image-refresh/intents`                      | `execute` | None; the image refresh Workflow                                                               | [routes](packages/delivery/src/server/app.ts)               |
-| `GET /image-refresh/intents/active`                | `execute` | None; the owning image refresh Workflow                                                        | [routes](packages/delivery/src/server/app.ts)               |
-| `GET /image-refresh/intents/:id`                   | `read`    | None; the image refresh Workflow                                                               | [routes](packages/delivery/src/server/app.ts)               |
-| `POST /image-refresh/intents/:id/bind-job`         | `execute` | None; the owning image refresh Workflow                                                        | [routes](packages/delivery/src/server/app.ts)               |
-| `POST /image-refresh/intents/:id/cancel`           | `execute` | None; the owning image refresh Workflow                                                        | [routes](packages/delivery/src/server/app.ts)               |
-| `POST /image-refresh/intents/:id/recover-terminal` | `execute` | None; the owning machine executor; discards a verified terminal Job without publishing results | [routes](packages/delivery/src/server/app.ts)               |
-| `POST /image-refresh/intents/:id/settle`           | `execute` | None; the owning image refresh Workflow                                                        | [routes](packages/delivery/src/server/app.ts)               |
-
-The protected Job's `GET /image-refresh/intents/:id/authorized-job` is served
-only on Delivery's dedicated TLS listener. It uses the Job's projected
-service-account credential, not the ordinary API's machine credential
-([Delivery server](packages/delivery/src/server/index.ts)).
-
-Terminal recovery verifies either the bound Job's identity and terminal
-condition or that Kubernetes authoritatively reports the bound Job absent (`v1`
-`Status` `NotFound`), and when an attested Pod is recorded, verifies that the
-Pod is likewise terminal (with matching identity and Job ownership) or
-authoritatively absent. When the Job exists and succeeded, an attested Pod is
-required. Recovery marks the intent canceled and does not publish its image
-results.
+| Route                                        | Scope     | Toolkit command                                        | Model                                                       |
+| -------------------------------------------- | --------- | ------------------------------------------------------ | ----------------------------------------------------------- |
+| `POST /deployments`                          | `deploy`  | `deploy start`, `promote`, `rollback`, `rebind`        | [4.12](packages/delivery/docs/model.md#412-deployment)      |
+| `GET /environments/:id/selection`            | `read`    | Read by `start`, `promote`, `rollback` and `rebind`    | [4.9](packages/delivery/docs/model.md#49-selection)         |
+| `GET /environments/:id/rollback-candidates`  | `read`    | `deploy candidates <ENVIRONMENT>`                      | [D9](packages/delivery/docs/model.md#412-deployment)        |
+| `GET /environments/:id/monitor`              | `read`    | `deploy monitor <ENVIRONMENT>`                         | [4.19](packages/delivery/docs/model.md#419-monitor)         |
+| `POST /deployments/:id/approval`             | `approve` | `deploy approve`, `deploy reject`, with `--override`   | [4.13](packages/delivery/docs/model.md#413-approval)        |
+| `POST /deployments/:id/plan-approval`        | `approve` | `deploy approve-plan`, `deploy reject-plan`            | [H6](packages/delivery/docs/model.md#413-approval)          |
+| `POST /deployments/:id/attestations`         | `attest`  | `deploy attest <DEPLOYMENT_ID>`                        | [section 5](packages/delivery/docs/model.md#5-target-kinds) |
+| `POST /deployments/:id/recovery-intents`     | `admin`   | `deploy recover <DEPLOYMENT_ID>`                       | [I1](packages/delivery/docs/model.md#415-recovery-intent)   |
+| `POST /recovery-intents/:id/settle`          | `admin`   | `deploy recover <DEPLOYMENT_ID> --operation-id <UUID>` | [I2](packages/delivery/docs/model.md#415-recovery-intent)   |
+| `GET /recovery-intents/:id`                  | `read`    | `deploy recovery <INTENT_ID>`                          | [4.15](packages/delivery/docs/model.md#415-recovery-intent) |
+| `POST /catalog/reconcile`                    | `admin`   | `deploy catalog reconcile --file <PATH>`               | [4.1](packages/delivery/docs/model.md#41-catalog)           |
+| `GET /catalog`                               | `read`    | None; the web app                                      | [4.1](packages/delivery/docs/model.md#41-catalog)           |
+| `POST /services/:id/retire`                  | `admin`   | `deploy retire <SERVICE>`                              | [S3](packages/delivery/docs/model.md#42-service)            |
+| `GET /monitors/watching`                     | `execute` | None; the dispatch monitor loop                        | [W1](packages/delivery/docs/model.md#419-monitor)           |
+| `POST /deployments/:id/monitor/observations` | `execute` | None; the dispatch monitor loop                        | [W2](packages/delivery/docs/model.md#419-monitor)           |
+| `POST /deployments/:id/handoff`              | `execute` | None; the outgoing self-hosted executor                | [D8](packages/delivery/docs/model.md#412-deployment)        |
+| `POST /deployments/:id/successor`            | `execute` | None; the successor Workflow                           | [D8](packages/delivery/docs/model.md#412-deployment)        |
 
 ## Backups
 

@@ -1,9 +1,5 @@
 import { z } from "zod";
 import type {
-  ImageRefreshIntentInput,
-  ImageRefreshJobReceipt,
-} from "#infrastructure/image-refresh/image-refresh-intents.ts";
-import type {
   CompleteForumBaseline,
   FailForumBaselineSchema,
   PublishForumBundle,
@@ -12,7 +8,6 @@ import type {
 } from "#shared/contract.ts";
 import type { SubmittedWorkflowInput } from "#server/handlers/execution-handlers.ts";
 import type { ForumHandlers } from "#server/forum-routes.ts";
-import type { ImageRefreshHandlers } from "#server/image-refresh/image-refresh-routes.ts";
 import {
   deliveryProcedure,
   readProcedure,
@@ -126,66 +121,6 @@ export function forumRouter(handlers: ForumHandlers) {
           input.id,
           ofBody(input.body),
         );
-      }),
-  });
-}
-
-export function imageRefreshRouter(handlers: ImageRefreshHandlers) {
-  return router({
-    /** `GET /image-refresh/readiness` */
-    readiness: readProcedure.query(({ ctx }) =>
-      handlers.readiness(ctx.principal),
-    ),
-    /** `GET /image-refresh/services?sourceRevision=` */
-    services: readProcedure
-      .input(z.object({ sourceRevision: z.string() }))
-      .query(({ ctx, input }) =>
-        handlers.services(ctx.principal, input.sourceRevision),
-      ),
-    /** `POST /image-refresh/intents` */
-    createIntent: writeProcedure
-      .input(body<ImageRefreshIntentInput>())
-      .mutation(async ({ ctx, input }) => {
-        await ctx.writable("/api/v1/image-refresh/intents");
-        return handlers.createIntent(ctx.principal, ofBody(input));
-      }),
-    /** `GET /image-refresh/intents/active` */
-    activeIntent: readProcedure.query(({ ctx }) =>
-      handlers.activeIntent(ctx.principal),
-    ),
-    /** `GET /image-refresh/intents/:id` */
-    intent: readProcedure
-      .input(ById)
-      .query(({ ctx, input }) => handlers.intent(ctx.principal, input.id)),
-    /** `POST /image-refresh/intents/:id/bind-job` */
-    bindJob: writeProcedure
-      .input(z.object({ id: Id, body: body<ImageRefreshJobReceipt>() }))
-      .mutation(async ({ ctx, input }) => {
-        await ctx.writable(rest.imageRefreshIntent(input.id, "bind-job"));
-        return handlers.bindJob(ctx.principal, input.id, ofBody(input.body));
-      }),
-    /** `POST /image-refresh/intents/:id/cancel` */
-    cancelIntent: writeProcedure
-      .input(ById)
-      .mutation(async ({ ctx, input }) => {
-        await ctx.writable(rest.imageRefreshIntent(input.id, "cancel"));
-        return handlers.cancelIntent(ctx.principal, input.id);
-      }),
-    /** `POST /image-refresh/intents/:id/settle` */
-    settleIntent: writeProcedure
-      .input(ById)
-      .mutation(async ({ ctx, input }) => {
-        await ctx.writable(rest.imageRefreshIntent(input.id, "settle"));
-        return handlers.settleIntent(ctx.principal, input.id);
-      }),
-    /** `POST /image-refresh/intents/:id/recover-terminal` */
-    recoverTerminalIntent: writeProcedure
-      .input(ById)
-      .mutation(async ({ ctx, input }) => {
-        await ctx.writable(
-          rest.imageRefreshIntent(input.id, "recover-terminal"),
-        );
-        return handlers.recoverTerminalIntent(ctx.principal, input.id);
       }),
   });
 }

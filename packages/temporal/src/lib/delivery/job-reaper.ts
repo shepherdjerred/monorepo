@@ -2,7 +2,6 @@ import { ApiException, type V1Job } from "@kubernetes/client-node";
 import { z } from "zod";
 import {
   isDeploymentSettledForJobReap,
-  isImageRefreshIntentSettledForJobReap,
   settledPlatformRecoveryDeploymentId,
 } from "./job-reaper/settlement.ts";
 
@@ -10,16 +9,13 @@ export const DELIVERY_REQUEST_ANNOTATION =
   "delivery.shepherdjerred.com/request";
 export const DELIVERY_WORKER_JOBS_NAMESPACE = "delivery-worker-jobs";
 export const DELIVERY_PLATFORM_JOBS_NAMESPACE = "delivery-platform-jobs";
-export const DELIVERY_IMAGE_REFRESH_JOBS_NAMESPACE =
-  "delivery-image-refresh-jobs";
 export const DELIVERY_RECOVERY_INSPECTOR_SERVICE_ACCOUNT =
   "delivery-recovery-inspector";
 export const MAX_CANDIDATES_PER_SWEEP = 100;
 
 export type DeliveryJobReaperNamespace =
   | typeof DELIVERY_WORKER_JOBS_NAMESPACE
-  | typeof DELIVERY_PLATFORM_JOBS_NAMESPACE
-  | typeof DELIVERY_IMAGE_REFRESH_JOBS_NAMESPACE;
+  | typeof DELIVERY_PLATFORM_JOBS_NAMESPACE;
 
 export type DeliveryJobCandidateKind = "deployment" | "platform-recovery";
 
@@ -60,16 +56,6 @@ export type DeliveryJobReaperDependencies = {
   signal?: AbortSignal;
   maxCandidates?: number;
   sweepIndex?: number;
-};
-
-export type ImageRefreshJobReaperDependencies = {
-  jobs: DeliveryJobReaperKubernetesClient;
-  inspectIntent: (intentId: string) => Promise<unknown>;
-  heartbeat?: (detail: unknown) => void;
-  signal?: AbortSignal;
-  maxCandidates?: number;
-  sweepIndex?: number;
-  ignoreMissingNamespace?: boolean;
 };
 
 function parseTimestampMs(
@@ -169,23 +155,6 @@ function selectSweepWindow<T>(
   );
 }
 
-async function listJobsForReap(
-  jobs: DeliveryJobReaperKubernetesClient,
-  namespace: DeliveryJobReaperNamespace,
-  ignoreMissingNamespace: boolean | undefined,
-): Promise<V1Job[] | undefined> {
-  try {
-    const listed = await jobs.listNamespacedJob({ namespace });
-    return listed.items;
-  } catch (error: unknown) {
-    const code = httpStatusCode(error);
-    if (ignoreMissingNamespace === true && (code === 403 || code === 404)) {
-      return undefined;
-    }
-    throw error;
-  }
-}
-
 async function checkSettledSafely(
   isSettled: (candidate: TerminalDeliveryJobCandidate) => Promise<boolean>,
   candidate: TerminalDeliveryJobCandidate,
@@ -205,24 +174,10 @@ async function reapSettledJobsInNamespace(options: {
   signal?: AbortSignal | undefined;
   maxCandidates?: number | undefined;
   sweepIndex?: number | undefined;
-  ignoreMissingNamespace?: boolean | undefined;
 }): Promise<DeliveryJobReapResult> {
   const { namespace } = options;
   options.heartbeat?.({ phase: "list-jobs", namespace });
-  const items = await listJobsForReap(
-    options.jobs,
-    namespace,
-    options.ignoreMissingNamespace,
-  );
-  if (items === undefined) {
-    return {
-      namespace,
-      scanned: 0,
-      candidates: 0,
-      deleted: [],
-      skippedUnsettled: 0,
-    };
-  }
+  const { items } = await options.jobs.listNamespacedJob({ namespace });
   const maxCandidates = options.maxCandidates ?? MAX_CANDIDATES_PER_SWEEP;
   const sweepIndex = options.sweepIndex ?? Math.floor(Date.now() / 60_000);
   const sortedCandidates = items
@@ -351,26 +306,5 @@ export async function reapSettledDeliveryJobs(
     signal: options.signal,
     maxCandidates: options.maxCandidates,
     sweepIndex: options.sweepIndex,
-  });
-}
-
-export async function reapSettledImageRefreshJobs(
-  options: ImageRefreshJobReaperDependencies,
-): Promise<DeliveryJobReapResult> {
-  return await reapSettledJobsInNamespace({
-    namespace: DELIVERY_IMAGE_REFRESH_JOBS_NAMESPACE,
-    jobs: options.jobs,
-    isSettled: async (candidate) => {
-      const detail = await options.inspectIntent(candidate.deploymentId);
-      return isImageRefreshIntentSettledForJobReap(
-        candidate.deploymentId,
-        detail,
-      );
-    },
-    heartbeat: options.heartbeat,
-    signal: options.signal,
-    maxCandidates: options.maxCandidates,
-    sweepIndex: options.sweepIndex,
-    ignoreMissingNamespace: options.ignoreMissingNamespace,
   });
 }

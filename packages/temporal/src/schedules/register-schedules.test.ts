@@ -683,17 +683,11 @@ const WORKFLOW_MAX_SLEEP_MS: Record<string, number> = {
   // or the Workflow's 5h deadline (one poll may start just before it).
   runCiExtendedVerifyWorkflow: 6 * ONE_HOUR + 3 * ONE_MINUTE,
   scanStormWeeklyNews: 48 * ONE_HOUR,
-  // The readiness/source poll and a queued protected Job can wait without a
-  // finite upper bound; the Workflow must retain ownership until settlement.
-  runImageRefreshWorkflow: Number.POSITIVE_INFINITY,
 };
 
 // Escape hatch for a long-sleeping workflow that deliberately runs without a
 // chain-wide execution timeout. Adding an exception requires an explicit rationale.
-const WORKFLOWS_WITHOUT_EXECUTION_TIMEOUT = new Set<string>([
-  // Kueue wait precedes the Job deadline; timing out would abandon ownership.
-  "runImageRefreshWorkflow",
-]);
+const WORKFLOWS_WITHOUT_EXECUTION_TIMEOUT = new Set<string>();
 
 const WORKFLOWS_WITHOUT_LONG_SLEEPS = new Set([
   "runStormRedditOutreach",
@@ -1098,6 +1092,9 @@ test("terminates workflows for schedules being removed", async () => {
     'WorkflowType = "runGlitterCorpusChannelOverlap" AND ExecutionStatus = "Running"',
     'WorkflowType = "runBrimArchiveRefresh" AND ExecutionStatus = "Running"',
     'WorkflowType = "runLlmArchiveIndex" AND ExecutionStatus = "Running"',
+    'WorkflowType = "runImageRefreshWorkflow" AND ExecutionStatus = "Running"',
+    'WorkflowType = "runImageRefreshServiceWorkflow" AND ExecutionStatus = "Running"',
+    'WorkflowType = "recoverTerminalImageRefreshWorkflow" AND ExecutionStatus = "Running"',
   ]);
 });
 

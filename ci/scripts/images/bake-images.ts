@@ -46,7 +46,7 @@ import {
   candidateIdentity,
   candidateSmoke,
   publishStarlightTag,
-} from "./smoke/infrastructure-smoke.ts";
+} from "./smoke/candidate.ts";
 import { runMain } from "../../../scripts/lib/transient.ts";
 import {
   lastSuccessfulImageReleaseCommit,
@@ -266,10 +266,9 @@ async function runProductionPush(
   runtime: {
     readonly executor: CommandExecutor;
     readonly environment: Readonly<Record<string, string | undefined>>;
-    readonly refresh: boolean;
   },
 ): Promise<void> {
-  const { executor, environment, refresh } = runtime;
+  const { executor, environment } = runtime;
   const caddyfileArguments = caddyfileEntitlementArguments(
     targets,
     environment["CADDYFILE_SMOKE_PATH"],
@@ -288,7 +287,6 @@ async function runProductionPush(
         "--builder",
         "ci",
         "--push",
-        ...(refresh ? ["--no-cache"] : []),
         ...caddyfileArguments,
         ...targets,
       ],
@@ -347,11 +345,8 @@ export async function pushImages(
   const getRuntimeFingerprint =
     dependencies.getRuntimeFingerprint ??
     (async (image) => imageRuntimeFingerprint(image, executor));
-  const smokeCandidate = candidateSmoke(
-    dependencies.smokeCandidate,
-    executor,
-    environment,
-  );
+  const smokeCandidate =
+    dependencies.smokeCandidate ?? candidateSmoke(executor, environment);
   const writeDeliveryMetadata =
     dependencies.writeDeliveryMetadata ?? setDeliveryDigestMetadata;
   const writeText = dependencies.writeText ?? Bun.write;
@@ -367,7 +362,7 @@ export async function pushImages(
   await runProductionPush(
     targets,
     { version: buildNumber, gitSha: commit, contractHash, candidateId },
-    { executor, environment, refresh: options.refresh === true },
+    { executor, environment },
   );
 
   const deliveryDigests: Record<string, string> = {};
@@ -385,8 +380,6 @@ export async function pushImages(
       { image, candidate, original },
       getRuntimeFingerprint,
     );
-    if (options.refresh === true)
-      await smokeCandidate(name, candidate, contractHash);
     outcomes.push({ image: name, outcome });
     if (original !== undefined && outcome === "content-unchanged") {
       // Same runtime bytes (VERSION/GIT_SHA excluded): Delivery keeps the
@@ -401,12 +394,8 @@ export async function pushImages(
       continue;
     }
     // Only a candidate Delivery will register is smoked at its exact digest.
-    if (applicationImage && options.refresh !== true)
-      await smokeCandidate(name, candidate, contractHash);
-    await publishStarlightTag(
-      { name, candidate, buildNumber, refresh: options.refresh === true },
-      executor,
-    );
+    if (applicationImage) await smokeCandidate(name, candidate, contractHash);
+    await publishStarlightTag({ name, candidate, buildNumber }, executor);
     deliveryDigests[`shepherdjerred/${name}`] = digest;
   }
   await writeDeliveryMetadata(deliveryDigests, retained);

@@ -307,7 +307,6 @@
     "javascript|lint": {
       "closes": "D-W2: lint first-party JavaScript",
       "files": {
-        "ci": 2,
         "packages/astro-opengraph-images": 2,
         "packages/cooklang-for-obsidian": 1,
         "packages/cross-compilers-site": 1,
@@ -444,7 +443,6 @@
       "closes": "A2: workspaces lint . instead of a path list; A3: TypeScript no lint reaches",
       "files": {
         ".": 1,
-        "ci": 1,
         "packages/agents": 1,
         "packages/astro-opengraph-images": 4,
         "packages/better-skill-capped": 1,

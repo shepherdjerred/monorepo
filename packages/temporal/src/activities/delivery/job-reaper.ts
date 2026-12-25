@@ -6,7 +6,6 @@ import {
   DELIVERY_PLATFORM_JOBS_NAMESPACE,
   DELIVERY_WORKER_JOBS_NAMESPACE,
   reapSettledDeliveryJobs,
-  reapSettledImageRefreshJobs,
   type DeliveryJobReapResult,
   type DeliveryJobReaperNamespace,
 } from "#lib/delivery/job-reaper.ts";
@@ -48,32 +47,7 @@ async function reapNamespace(
 }
 
 export async function reapSettledDeliveryWorkerJobs(): Promise<DeliveryJobReapResult> {
-  const result = await reapNamespace(DELIVERY_WORKER_JOBS_NAMESPACE);
-  const kubernetes = new KubeConfig();
-  kubernetes.loadFromCluster();
-  const context = Context.current();
-  const imageRefreshResult = await reapSettledImageRefreshJobs({
-    jobs: kubernetes.makeApiClient(BatchV1Api),
-    inspectIntent: async (intentId) =>
-      await deliveryRequest(
-        `image-refresh/intents/${encodeURIComponent(intentId)}`,
-        z.unknown(),
-      ),
-    heartbeat: (detail) => {
-      context.heartbeat(detail);
-    },
-    signal: context.cancellationSignal,
-    ignoreMissingNamespace: true,
-  });
-  if (imageRefreshResult.deleted.length > 0) {
-    log.info("Reaped settled Delivery image-refresh Jobs", {
-      namespace: imageRefreshResult.namespace,
-      deletedCount: imageRefreshResult.deleted.length,
-      scanned: imageRefreshResult.scanned,
-      skippedUnsettled: imageRefreshResult.skippedUnsettled,
-    });
-  }
-  return result;
+  return await reapNamespace(DELIVERY_WORKER_JOBS_NAMESPACE);
 }
 
 export async function reapSettledDeliveryPlatformJobs(): Promise<DeliveryJobReapResult> {

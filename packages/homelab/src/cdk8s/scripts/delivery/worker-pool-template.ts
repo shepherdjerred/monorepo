@@ -1,6 +1,5 @@
 import { parseAllDocuments, stringify } from "yaml";
 import { z } from "zod";
-import { imageRefreshTemplate } from "./image-refresh-template.ts";
 
 const Resource = z.looseObject({
   kind: z.string(),
@@ -170,7 +169,7 @@ function prototypeManifest(
 
 /** Use the source-owned candidate host recipe; PG supplies only identity, image and replicas. */
 export function workerPoolTemplate(manifest: string, chart: string): string {
-  if (!(chart in PROFILES)) return imageRefreshTemplate(manifest, chart);
+  if (!(chart in PROFILES)) return manifest;
   const profile =
     PROFILES[
       z.enum(["temporal-workers", "scout-beta", "scout-prod"]).parse(chart)

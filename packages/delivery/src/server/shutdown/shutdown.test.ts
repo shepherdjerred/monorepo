@@ -34,7 +34,6 @@ test("Delivery stops in the order its parts depend on each other", async () => {
   streams.signal.addEventListener("abort", () => ran.push("streams"));
   const steps = shutdownSteps({
     drain: { untilDrained: step("drain") },
-    imageRefreshListener: step("image refresh listener"),
     streams,
     server: { stop: step("server") },
     changeFeed: { stop: step("change feed") },
@@ -46,7 +45,6 @@ test("Delivery stops in the order its parts depend on each other", async () => {
   expect(await runShutdown(steps)).toBe(true);
   expect(ran).toEqual([
     "drain",
-    "image refresh listener",
     "streams",
     "server",
     "change feed",

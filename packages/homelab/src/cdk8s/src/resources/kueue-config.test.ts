@@ -647,7 +647,6 @@ describe("kueue-config queue wiring", () => {
                     "woodpecker-ci",
                     "delivery-worker-jobs",
                     "delivery-platform-jobs",
-                    "delivery-image-refresh-jobs",
                     // Qualification runs join under transition rendering.
                     ...(transitionRendering() ? ["mc-sandbox"] : []),
                   ],

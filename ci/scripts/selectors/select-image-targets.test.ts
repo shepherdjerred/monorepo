@@ -371,7 +371,7 @@ describe("selectImageTargets global inputs", () => {
       "docker-bake.json",
       "ci/scripts/images/bake-images.ts",
       "ci/scripts/images/prune-unaffected-targets.ts",
-      "ci/scripts/images/smoke/infrastructure-smoke.ts",
+      "ci/scripts/images/smoke/candidate.ts",
       "ci/scripts/images/smoke/image-runtime-change.ts",
       "ci/scripts/images/smoke/application-image-smoke.ts",
       "scripts/lib/json.ts",

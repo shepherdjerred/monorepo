@@ -4,16 +4,6 @@ import {
 } from "@shepherdjerred/ops-model/catalog.ts";
 import { componentType } from "@shepherdjerred/ops-model/catalog-document-shape.ts";
 import type { CatalogCore } from "./core.ts";
-import imageRepositoryAliases from "@shepherdjerred/ops-model/image-repository-aliases.json" with { type: "json" };
-
-/** Image components can identify distinct artifacts in the same OCI repository. */
-export function imageRepository(component: string): string {
-  return (
-    Object.entries(imageRepositoryAliases).find(
-      ([name]) => name === component,
-    )?.[1] ?? component
-  );
-}
 
 /**
  * The services.json-shaped ops view derived from the catalog document. Each
@@ -63,9 +53,7 @@ export function serviceCatalogView(core: CatalogCore): Catalog {
                   component.producer === "first-party" &&
                   componentType(component.name) === "image",
               )
-              .map((component) =>
-                imageRepository(component.name.slice("image:".length)),
-              ),
+              .map((component) => component.name.slice("image:".length)),
           ),
         ),
       ],

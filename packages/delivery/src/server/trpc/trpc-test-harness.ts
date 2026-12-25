@@ -93,20 +93,6 @@ export function createFullTestTrpcApp(
     qualifyBuild: () => Promise.resolve("verified" as const),
     verifyForumBundle: () => Promise.resolve(),
     peerAddress: () => "127.0.0.1",
-    imageRefreshReady: () => true,
-    imageRefresh: {
-      sourcePolicy: "head",
-      verifySource: () => Promise.resolve(),
-      freeze: () =>
-        Promise.resolve({
-          sourcePipelineNumber: 1,
-          runnerImage: `docker.io/shepherdjerred/ci-base@sha256:${"c".repeat(64)}`,
-          originalArtifacts: [],
-          targets: ["arcade"],
-        }),
-      verifyJob: () => Promise.resolve(),
-      services: () => Promise.resolve(["arcade"]),
-    },
     config: {
       publicOrigin: "http://delivery.test",
       operatorLogins: () => Promise.resolve([testOperator.id]),

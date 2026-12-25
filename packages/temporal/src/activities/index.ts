@@ -84,7 +84,6 @@ import { ciExtendedVerifyReportActivities } from "./maintenance/ci-extended-veri
 import { artifactsCleanupActivities } from "./maintenance/artifacts/artifacts-cleanup.ts";
 import { hubRetentionActivities } from "./maintenance/hub-retention.ts";
 import { browserFreshnessActivities } from "./maintenance/browser/freshness.ts";
-import { imageRefreshCiActivities } from "./maintenance/image-refresh.ts";
 import { scheduleRerunActivities } from "./maintenance/schedule-reruns/activities.ts";
 import { starlightKarmaRecapActivities } from "./maintenance/starlight-karma-recap.ts";
 import { trackerAttachmentActivities } from "./maintenance/tracker-attachments.ts";
@@ -165,7 +164,6 @@ export const opsWorkerActivities = {
 };
 
 export const repoActivities = {
-  ...imageRefreshCiActivities,
   ...renovateAutomationActivities,
   ...gitBackupActivities,
   ...ciMaintenanceActivities,

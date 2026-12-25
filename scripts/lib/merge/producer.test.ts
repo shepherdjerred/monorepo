@@ -24,7 +24,7 @@ const input = {
   headSha,
 } as const;
 const branches: Record<MergeProducer, string> = {
-  "ci-image-pin": "chore/ci-image-refresh-verifier-pin-pending",
+  "ci-image-pin": "chore/ci-base-pin-pending",
   "cooklang-release": "chore/cooklang-version-bump-pending",
   "data-dragon": "chore/scout-data-dragon-16.2.1",
   "scout-lane-priors": "chore/scout-lane-priors-acde12345678",

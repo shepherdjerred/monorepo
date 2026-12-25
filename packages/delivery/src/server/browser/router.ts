@@ -51,10 +51,7 @@ import {
   monitorsRouter,
   removalsRouter,
 } from "#server/trpc/execution-router.ts";
-import {
-  forumRouter,
-  imageRefreshRouter,
-} from "#server/trpc/forum-refresh-router.ts";
+import { forumRouter } from "#server/trpc/forum-refresh-router.ts";
 import { ById, Id, body, ofBody, rest, segment } from "#server/trpc/helpers.ts";
 import {
   contentRecoveryRouter,
@@ -336,7 +333,6 @@ export function createBrowserRouter(deps: ServerHandlers) {
     qualification: qualificationRouter(deps.qualification),
     ownership: ownershipRouter(deps.ownership),
     forum: forumRouter(deps.forum),
-    imageRefresh: imageRefreshRouter(deps.imageRefresh),
     events: router({
       /** `GET /events` (Server-Sent Events) */
       changes: readProcedure.subscription(({ signal }) =>

@@ -981,13 +981,9 @@
       ]
     },
     {
-      "description": "Keep the Temporal worker binary, refresh verifier image, and catalog Trivy image together.",
+      "description": "Keep the Temporal worker binary and catalog Trivy image together.",
       "groupName": "Trivy",
-      "matchPackageNames": [
-        "aquasecurity/trivy",
-        "aquasec/trivy",
-        "docker.io/aquasec/trivy"
-      ]
+      "matchPackageNames": ["aquasecurity/trivy", "aquasec/trivy"]
     },
     {
       "description": "The Semgrep image label points at a private repository. Semgrep publishes the matching CLI release notes in its public repository.",

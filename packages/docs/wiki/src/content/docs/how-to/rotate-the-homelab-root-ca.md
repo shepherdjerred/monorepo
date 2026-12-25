@@ -62,9 +62,7 @@ openssl s_client -starttls smtp -connect "${pki_host}:25" \
 ```
 
 For Temporal PostgreSQL, use `temporal-postgresql.temporal.svc.cluster.local`,
-port 5432, and `-starttls postgres`. For Delivery image-refresh attestation
-when deployed, use `delivery-attestation.delivery.svc.cluster.local`, port
-7354, and omit `-starttls`.
+port 5432, and `-starttls postgres`.
 Probe each serving replica and confirm the actual client flows succeed.
 Keep both roots until every affected endpoint presents a chain that
 verifies by hostname against the new root alone. Record those results and

@@ -81,10 +81,7 @@ import { createOrangeChart } from "./cdk8s-charts/orange/orange.ts";
 /**
  * Sets up all charts for the application
  */
-export async function setupCharts(
-  app: App,
-  qualifiedImageRefreshRunner?: string,
-): Promise<void> {
+export async function setupCharts(app: App): Promise<void> {
   // The probe registry is process-global module state (see probe-registry.ts)
   // — reset it so each independent setupCharts() run (the test suite calls
   // this many times per process, once per App instance) starts clean.
@@ -102,8 +99,7 @@ export async function setupCharts(
   // them; each owns its Namespace jointly with the application chart.
   createDeliveryDataChart(app);
   createTemporalDataChart(app);
-  const delivery = deliveryActivation(qualifiedImageRefreshRunner);
-  createDeliveryChart(app, delivery);
+  createDeliveryChart(app, deliveryActivation());
   createScoutChart(app, "beta");
   createScoutChart(app, "prod");
   createStarlightKarmaBotChart(app, "beta");
@@ -134,11 +130,8 @@ export async function setupCharts(
   createAlertDashboardChart(app);
   createTemporalChart(app);
   createTemporalWorkersChart(app);
-  createDeliveryControlPlaneChart(
-    app,
-    deliveryExecutorActivation(qualifiedImageRefreshRunner),
-  );
-  createBuildkitdChart(app, delivery);
+  createDeliveryControlPlaneChart(app, deliveryExecutorActivation());
+  createBuildkitdChart(app);
   createStashChart(app);
   createStormBrainChart(app);
   createMcSandboxChart(app);
