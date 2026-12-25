@@ -1,7 +1,11 @@
 import path from "node:path";
 import { homedir } from "node:os";
 import { z } from "zod";
-import type { MonarchCategory, MonarchTransaction } from "./types.ts";
+import type {
+  MonarchCategory,
+  MonarchTransaction,
+  SeparateDeepPathsResult,
+} from "./types.ts";
 import { MonarchTransactionSchema } from "./types.ts";
 import { log } from "../logger.ts";
 import {
@@ -420,21 +424,6 @@ export function isCostcoMerchant(name: string, plaidName: string): boolean {
     (p) => lower.includes(p) || plaidLower.includes(p),
   );
 }
-
-export type SeparateDeepPathsResult = {
-  amazonTransactions: MonarchTransaction[];
-  venmoTransactions: MonarchTransaction[];
-  biltTransactions: MonarchTransaction[];
-  usaaTransactions: MonarchTransaction[];
-  sclTransactions: MonarchTransaction[];
-  appleTransactions: MonarchTransaction[];
-  costcoTransactions: MonarchTransaction[];
-  paystubTransactions: MonarchTransaction[];
-  equityTransactions: MonarchTransaction[];
-  loanTransactions: MonarchTransaction[];
-  brokerageTransactions: MonarchTransaction[];
-  regularTransactions: MonarchTransaction[];
-};
 
 export function separateDeepPaths(
   transactions: MonarchTransaction[],

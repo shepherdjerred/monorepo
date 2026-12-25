@@ -1,6 +1,9 @@
 import type { Config } from "../config.ts";
-import type { MonarchTransaction, MonarchCategory } from "../monarch/types.ts";
-import type { SeparateDeepPathsResult } from "../monarch/client.ts";
+import type {
+  MonarchTransaction,
+  MonarchCategory,
+  SeparateDeepPathsResult,
+} from "../monarch/types.ts";
 import type { TransactionEnrichment, EnrichedTransaction } from "./types.ts";
 import type { MerchantKnowledge } from "../knowledge/types.ts";
 import type { ProposedChange } from "../classifier/types.ts";

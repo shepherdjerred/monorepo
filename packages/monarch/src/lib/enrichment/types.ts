@@ -105,3 +105,7 @@ export type EnrichedTransaction = {
     | "brokerage"
     | "regular";
 };
+
+// Notes written by this pipeline start with this marker so re-runs can
+// refresh them without ever clobbering a note the user wrote by hand.
+export const NOTE_PREFIX = "🧾 ";

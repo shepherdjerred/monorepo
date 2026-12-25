@@ -157,20 +157,25 @@ Caches that moved to the vault keep a one-time read of their old location, so an
 
 The deep paths are horizontal, not layered: they run sequentially and share
 nothing but the pipeline contracts in `classifier/`, `enrichment/` and
-`monarch/`. Two rules are machine-enforced by `check-architecture` (part of
-`bun run lint`), declared in `architecture.config.ts`:
+`monarch/`. `check-architecture` (part of `bun run lint`) enforces the rules
+declared in `architecture.config.ts`:
 
-| Rule                                             | What it forbids                                                                                                     |
-| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
-| `vendor-adapters-are-self-contained`             | Any deep path under `src/lib/` importing another. Pull genuinely common code up into the shared pipeline instead.   |
-| `monarch-client-does-not-depend-on-the-pipeline` | `lib/monarch/` — the Monarch Money API client — importing a deep path, the classifier, enrichment, or verification. |
+| File                         | What it declares                                                              |
+| ---------------------------- | ----------------------------------------------------------------------------- |
+| `architecture.config.ts`     | `vendor-adapters-are-self-contained`: no deep path imports another            |
+| `architecture/boundaries.ts` | What each other layer may import; anything not listed, new layers too, is not |
+| `architecture/owners.ts`     | Who may import the modules that write to Monarch or call a model              |
+| `architecture/layers.ts`     | The vendor list and every layer; a test keeps it equal to the directories     |
 
-The first is declared once as an isolation group and expands to one rule per
-vendor, so adding a deep path forbids it in both directions without a
-hand-maintained matrix. `lib/mail/`, `lib/pdf/` and `lib/csv/` are shared
-infrastructure rather than vendors and are deliberately outside the group, so
-any vendor may use them. Every rule has a committed negative fixture under
-`architecture-fixtures/` that proves it can fail;
+Writes to Monarch have one path. Only `monarch/client` imports the mutations in
+`monarch/api`, and only `index.ts`, `apply.ts` and `enrichment/notes.ts` import
+the client. Only `index.ts` imports `apply.ts` and `enrichment/notes.ts`. A
+model is reached only through `classifier/llm`, which the tiers, `index.ts` and
+the email judge import. `scripts/` is outside the source root, so these rules do
+not cover it.
+
+Every rule has a committed negative fixture under `architecture-fixtures/`, in
+`vendors/`, `boundaries/` or `owners/` by kind, that proves it can fail;
 `src/architecture-boundaries.test.ts` fails if a rule ever loses one.
 
 ## Module Map

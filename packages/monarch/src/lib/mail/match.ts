@@ -7,7 +7,7 @@ import type { TransactionCandidates } from "./candidates.ts";
 import { extractTextBody } from "./parse.ts";
 import { getRuntime, getModelId, getTracker } from "../classifier/llm.ts";
 import type { MonarchCategory } from "../monarch/types.ts";
-import { NOTE_PREFIX } from "../enrichment/notes.ts";
+import { NOTE_PREFIX } from "../enrichment/types.ts";
 
 export const EMAIL_NOTE_PREFIX = `${NOTE_PREFIX}Email: `;
 

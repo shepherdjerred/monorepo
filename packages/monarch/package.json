@@ -38,6 +38,8 @@
   "license": "GPL-3.0",
   "imports": {
     "#architecture": "./architecture.config.ts",
+    "#architecture/*": "./architecture/*",
+    "#index": "./src/index.ts",
     "#lib/*": "./src/lib/*"
   }
 }
