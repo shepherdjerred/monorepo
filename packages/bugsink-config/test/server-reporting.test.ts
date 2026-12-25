@@ -1,27 +1,53 @@
 import * as Sentry from "@sentry/bun";
-import { expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 import {
   flushServerErrors,
   initServerErrorReporting,
   reportServerError,
   resolveErrorsDsn,
+  resolveTemporalErrorsDsn,
   runWithServerErrors,
 } from "@shepherdjerred/bugsink-config/server";
 
-test("resolveErrorsDsn prefers canonical ERRORS_DSN and falls back to BUGSINK_DSN", () => {
+const NEW = "http://new@errors.invalid/1";
+const OLD = "http://old@errors.invalid/2";
+
+describe.each([
+  {
+    resolve: resolveErrorsDsn,
+    canonical: "ERRORS_DSN",
+    legacy: "BUGSINK_DSN",
+  },
+  {
+    resolve: resolveTemporalErrorsDsn,
+    canonical: "TEMPORAL_ERRORS_DSN",
+    legacy: "TEMPORAL_BUGSINK_DSN",
+  },
+])("$canonical with $legacy fallback", ({ resolve, canonical, legacy }) => {
+  test.each([
+    ["neither", undefined, undefined, undefined],
+    ["old only", undefined, OLD, OLD],
+    ["new only", NEW, undefined, NEW],
+    ["both, different values", NEW, OLD, NEW],
+    ["new empty, old set", "", OLD, OLD],
+    ["new blank, old set", "  ", OLD, OLD],
+    ["new set, old empty", NEW, "", NEW],
+    ["both empty", "", "", undefined],
+    ["surrounding whitespace", ` ${NEW}\n`, undefined, NEW],
+  ])("%s", (_name, newValue, oldValue, expected) => {
+    expect(resolve({ [canonical]: newValue, [legacy]: oldValue })).toBe(
+      expected,
+    );
+  });
+});
+
+test("a process's own DSN and the Temporal DSN never stand in for each other", () => {
   expect(
-    resolveErrorsDsn({
-      ERRORS_DSN: "http://new@errors/1",
-      BUGSINK_DSN: "http://old@errors/1",
-    }),
-  ).toBe("http://new@errors/1");
+    resolveTemporalErrorsDsn({ ERRORS_DSN: NEW, BUGSINK_DSN: OLD }),
+  ).toBeUndefined();
   expect(
-    resolveErrorsDsn({
-      ERRORS_DSN: "",
-      BUGSINK_DSN: "http://old@errors/1",
-    }),
-  ).toBe("http://old@errors/1");
-  expect(resolveErrorsDsn({})).toBeUndefined();
+    resolveErrorsDsn({ TEMPORAL_ERRORS_DSN: NEW, TEMPORAL_BUGSINK_DSN: OLD }),
+  ).toBeUndefined();
 });
 
 test("startup and explicit failures are sent once with private context removed", async () => {

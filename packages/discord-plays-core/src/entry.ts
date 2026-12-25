@@ -8,6 +8,7 @@ import type {
 } from "@shepherdjerred/discord-stream-lifecycle/lifecycle/game-bot";
 import { createSelfbotPooledUserbotFactory } from "@shepherdjerred/discord-stream-lifecycle/pool/selfbot-client";
 import type { SelfbotPooledUserbot } from "@shepherdjerred/discord-stream-lifecycle/pool/selfbot-client";
+import { gameErrorsDsn } from "#src/observability/errors-dsn.ts";
 import { initializeTracing } from "#src/observability/tracing.ts";
 import type { Logger } from "#src/logger.ts";
 
@@ -40,7 +41,7 @@ type GameBotWiring = Pick<
 export type BootGameBotOptions = {
   /** Resource `service.name` for tracing (e.g. "discord-plays-pokemon"). */
   serviceName: string;
-  /** Bugsink DSN fallback baked per game; BUGSINK_DSN env overrides it. */
+  /** Errors DSN baked per game; ERRORS_DSN or legacy BUGSINK_DSN overrides it. */
   bugsinkDsn: string;
   /** Structured logger the shared modules log through (the game's winston logger). */
   logger: Logger;
@@ -110,7 +111,7 @@ export function initializeGameObservability(
 ): void {
   Sentry.init({
     ...bugsinkServerOptions({
-      dsn: Bun.env["BUGSINK_DSN"] ?? options.bugsinkDsn,
+      dsn: gameErrorsDsn(options.bugsinkDsn),
       environment: Bun.env.NODE_ENV ?? "development",
       // VERSION is baked into the image at build time.
       release: Bun.env["VERSION"],

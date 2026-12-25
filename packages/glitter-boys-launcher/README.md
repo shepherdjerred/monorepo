@@ -242,7 +242,7 @@ release-label cardinality. `glitter_launcher_failures_total` breaks failed event
 down by step, `io_kind`, and OS error code, with at most 32 distinct codes.
 Metrics use at-least-once delivery, so a retried accepted batch can be counted
 twice. Failed operations and sanitized panic events forward to Bugsink using its
-bootstrap `BUGSINK_DSN`, tagged and fingerprinted by operation, failure, step,
+bootstrap `ERRORS_DSN` (or legacy `BUGSINK_DSN`), tagged and fingerprinted by operation, failure, step,
 and OS error so distinct causes stay separate issues. Native crash dumps and
 symbolicated stacks are not implemented.
 

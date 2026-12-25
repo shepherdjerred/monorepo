@@ -54,6 +54,6 @@ bun run smoke          # Smoke-test the built image
 | `AUTH_TOKEN`   | no       | empty       | Owner/admin bearer authentication token            |
 | `HOST`         | no       | `127.0.0.1` | HTTP bind address                                  |
 | `PORT`         | no       | `3000`      | HTTP port                                          |
-| `BUGSINK_DSN`  | no       | empty       | Optional Bugsink error reporting DSN               |
+| `ERRORS_DSN`   | no       | empty       | Error reporting DSN (fallback: `BUGSINK_DSN`)      |
 
 See [AGENTS.md](AGENTS.md) for scoped invariants.

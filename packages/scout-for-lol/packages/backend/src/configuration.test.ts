@@ -1,4 +1,4 @@
-import { describe, test, expect, afterEach } from "vitest";
+import { describe, test, expect, afterEach, vi } from "vitest";
 import configuration, {
   parseOperationsTokenDigest,
   parseProductAnalyticsConfiguration,
@@ -75,6 +75,34 @@ function restoreEnv(snapshot: Record<TrackedKey, string | undefined>) {
   }
   resetConfigurationForTests();
 }
+
+describe("Errors DSN", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    resetConfigurationForTests();
+  });
+
+  test.each([
+    ["neither", undefined, undefined, undefined],
+    ["old only", undefined, "http://old@errors.invalid/2", "old"],
+    ["new only", "http://new@errors.invalid/1", undefined, "new"],
+    [
+      "both",
+      "http://new@errors.invalid/1",
+      "http://old@errors.invalid/2",
+      "new",
+    ],
+    ["new empty", "", "http://old@errors.invalid/2", "old"],
+  ])("%s", (_name, newValue, oldValue, expectedKey) => {
+    vi.stubEnv("ERRORS_DSN", newValue);
+    vi.stubEnv("BUGSINK_DSN", oldValue);
+    resetConfigurationForTests();
+    const dsn = configuration.bugsinkDsn;
+    expect(dsn === undefined ? undefined : new URL(dsn).username).toBe(
+      expectedKey,
+    );
+  });
+});
 
 describe("resolveEnvironment", () => {
   const initial = snapshotEnv();

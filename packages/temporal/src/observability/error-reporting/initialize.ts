@@ -1,5 +1,8 @@
 import * as Sentry from "@sentry/bun";
-import { bugsinkServerOptions } from "@shepherdjerred/bugsink-config/server";
+import {
+  bugsinkServerOptions,
+  resolveErrorsDsn,
+} from "@shepherdjerred/bugsink-config/server";
 import { sanitizeHttpCredentialBreadcrumb } from "#observability/http-credentials.ts";
 import { log as jsonLog } from "#observability/log.ts";
 import { sanitizeWorkerError } from "#observability/sanitize-error.ts";
@@ -13,12 +16,12 @@ import { sanitizeWorkerError } from "#observability/sanitize-error.ts";
 export function initializeErrorReporting(
   env: Readonly<Record<string, string | undefined>> = Bun.env,
 ): void {
-  const dsn = env["BUGSINK_DSN"];
-  if (dsn === undefined || dsn === "") {
+  const dsn = resolveErrorsDsn(env);
+  if (dsn === undefined) {
     if (env["ENVIRONMENT"] === "production") {
       jsonLog(
         "error",
-        "BUGSINK_DSN is not set; this worker's failures will not reach Errors",
+        "ERRORS_DSN is not set; this worker's failures will not reach Errors",
         { workerRole: env["TEMPORAL_WORKER_ROLE"] },
       );
     }

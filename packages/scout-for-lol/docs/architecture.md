@@ -297,7 +297,7 @@ Required environment variables by component:
 | `LLM_GATEWAY_URL` + `LLM_GATEWAY_API_KEY` | Backend   | No (AI needs these or `OPENAI_API_KEY`)  |
 | `OPENAI_API_KEY`                          | Backend   | No (direct fallback without the gateway) |
 | `S3_BUCKET_NAME`                          | Backend   | No (disables storage)                    |
-| `BUGSINK_DSN`                             | Backend   | No (disables tracking)                   |
+| `ERRORS_DSN` (legacy: `BUGSINK_DSN`)      | Backend   | No (disables tracking)                   |
 
 ## Next Steps
 

@@ -38,6 +38,27 @@ func TestResolveDSNPrefersCanonicalOverLegacy(t *testing.T) {
 	}
 }
 
+func TestResolveDSNTreatsBlankAsUnset(t *testing.T) {
+	const newDSN = "https://new@logging.sjer.red/46"
+	const oldDSN = "https://old@logging.sjer.red/46"
+	for name, tc := range map[string]struct{ canonical, legacy, want string }{
+		"neither":             {"", "", ""},
+		"new only":            {newDSN, "", newDSN},
+		"new blank, old set":  {"  ", oldDSN, oldDSN},
+		"both blank":          {" ", "\t", ""},
+		"whitespace is shorn": {" " + newDSN + "\n", oldDSN, newDSN},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got := ResolveDSNWith(func(key string) string {
+				return map[string]string{"ERRORS_DSN": tc.canonical, "BUGSINK_DSN": tc.legacy}[key]
+			})
+			if got != tc.want {
+				t.Fatalf("got %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
 func TestParseDSNValidation(t *testing.T) {
 	parsed, err := ParseDSN("https://publickey@logging.sjer.red/46")
 	if err != nil {

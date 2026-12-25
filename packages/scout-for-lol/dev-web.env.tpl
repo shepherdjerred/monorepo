@@ -81,5 +81,6 @@ DATABASE_URL=postgres://scout@127.0.0.1:5472/scout_dev_3000
 S3_BUCKET_NAME=scout-beta
 
 # ── Optional: silence Bugsink locally ──────────────────────────────────
+ERRORS_DSN=
 BUGSINK_DSN=
 TELEMETRY_ENABLED=false

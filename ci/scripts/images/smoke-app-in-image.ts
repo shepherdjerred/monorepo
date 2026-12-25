@@ -339,6 +339,7 @@ const commands: Record<string, SmokeCommand> = {
       // the deployed 9464/9465 service ports are asserted by homelab tests.
       TEMPORAL_METRICS_ADDRESS: "127.0.0.1:0",
       APP_METRICS_PORT: "0",
+      ERRORS_DSN: "",
       BUGSINK_DSN: "",
       // main() calls initializeCallGraphTracing() -> initFeatureFlags()
       // before it ever gets to "Connecting to Temporal server", and that has
@@ -443,10 +444,7 @@ const commands: Record<string, SmokeCommand> = {
       "src/index.ts",
       String.raw`const health = await fetch("http://127.0.0.1:17370/healthz"); const ready = await fetch("http://127.0.0.1:17370/readyz"); const page = await fetch("http://127.0.0.1:17370/"); const html = await page.text(); if (health.status !== 200 || ready.status !== 200 || page.status !== 200 || !html.includes("<div id=\"root\"></div>")) process.exit(1); const asset = html.match(/src="([^"]+\.js)"/u)?.[1]; if (!asset || (await fetch(new URL(asset, page.url))).status !== 200) process.exit(1); const ingestHealth = await fetch("http://127.0.0.1:17371/healthz"); if (ingestHealth.status !== 200) process.exit(1); const adminOnIngest = await fetch("http://127.0.0.1:17371/api/v1/projects"); if (adminOnIngest.status !== 404) process.exit(1);`,
     ),
-    env: localEnv(17_370, {
-      ERRORS_INGEST_PORT: "17371",
-      ...TEST_MODE,
-    }),
+    env: localEnv(17_370, { ERRORS_INGEST_PORT: "17371", ...TEST_MODE }),
   },
   artifacts: {
     command: healthProbeSmoke("artifacts", 17_440),

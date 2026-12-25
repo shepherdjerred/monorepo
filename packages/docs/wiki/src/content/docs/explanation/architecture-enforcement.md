@@ -186,6 +186,12 @@ package. Its entry is written by hand, and the check refuses a reason that the
 merge base already used for that rule, so the starting entries' shared reason
 cannot be pasted onto a new one. The reviewer reads the argument in the diff.
 
+One rule serves a migration. `BUGSINK_DSN` is being renamed to `ERRORS_DSN`, and
+a service that reads only the old name would go silent when its chart stops
+emitting it. `legacy-errors-dsn` therefore fails any use of an old name as a
+value outside the shared resolvers, and any schema that lists an old name
+without the new one. It leaves with the fallback.
+
 The check has limits. It does not see a secret compared with `===`, which looks
 like any other comparison, nor two functions that sort keys by calling each
 other, nor other languages. It covers raw Hono apps only in the packages the

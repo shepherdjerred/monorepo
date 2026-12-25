@@ -50,6 +50,38 @@ test("Merge bootstrap and producer credentials are isolated", () => {
   ).toEqual({ "ci-image-pin": producer });
 });
 
+test.each([
+  ["neither", {}, undefined],
+  ["old only", { TEMPORAL_BUGSINK_DSN: "http://old@errors.invalid/2" }, "old"],
+  ["new only", { TEMPORAL_ERRORS_DSN: "http://new@errors.invalid/1" }, "new"],
+  [
+    "both",
+    {
+      TEMPORAL_ERRORS_DSN: "http://new@errors.invalid/1",
+      TEMPORAL_BUGSINK_DSN: "http://old@errors.invalid/2",
+    },
+    "new",
+  ],
+  [
+    "new empty",
+    {
+      TEMPORAL_ERRORS_DSN: "",
+      TEMPORAL_BUGSINK_DSN: "http://old@errors.invalid/2",
+    },
+    "old",
+  ],
+  [
+    "Hub's own DSN only",
+    { ERRORS_DSN: "http://hub@errors.invalid/3" },
+    undefined,
+  ],
+])("Temporal alert DSN: %s", (_name, env, expectedKey) => {
+  const dsn = readConfig({ ...base, ...env }).TEMPORAL_ERRORS_DSN;
+  expect(dsn === undefined ? undefined : new URL(dsn).username).toBe(
+    expectedKey,
+  );
+});
+
 describe("environment boundary", () => {
   test("email defaults off and supplies infrastructure defaults", () => {
     const config = readConfig(base);

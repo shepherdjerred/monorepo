@@ -160,11 +160,11 @@ const service = new AlertService({
   previews,
   clock: systemClock,
   emailEnabled: config.EMAIL_ENABLED,
-  ...(config.TEMPORAL_BUGSINK_DSN === undefined
+  ...(config.TEMPORAL_ERRORS_DSN === undefined
     ? {}
     : {
         reportTemporalAlerts: createTemporalAlertErrors(
-          config.TEMPORAL_BUGSINK_DSN,
+          config.TEMPORAL_ERRORS_DSN,
         ),
       }),
 });
