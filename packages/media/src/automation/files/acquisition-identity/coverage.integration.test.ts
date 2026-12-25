@@ -248,3 +248,11 @@ test.each([
     ).toEqual({ status: "blocked", reason: "coordinate_unmapped" });
   },
 );
+
+test("episodes titled after their own season arrive", async () => {
+  const f = await fixture("Example.Show.S01E01-E02.Season.1.1080p.WEB-DL.mkv");
+  const plan = await publish(f);
+  expect(plan.map((entry) => entry.mediaIds.toSorted())).toEqual([
+    [f.files.media.id, f.second.id].toSorted(),
+  ]);
+});

@@ -4,7 +4,7 @@ import type {
   EpisodeCoordinateEvidence,
 } from "#shared/acquisition/coordinates.ts";
 import type { TvSeasonDirectory } from "#shared/acquisition/tv-file-evidence-v2.ts";
-import { parseEpisodeCoordinates } from "./parser.ts";
+import { parseEpisodeFileCoordinates } from "./parser.ts";
 import { resolveEpisodeCoordinates } from "./coordinates.ts";
 
 type Result =
@@ -41,7 +41,7 @@ export function resolveTvMemberCoordinates(
   if (directories.length > 1)
     return { status: "protected", reason: "coordinate_conflict" };
   const directory = directories[0];
-  const parsed = parseEpisodeCoordinates(member);
+  const parsed = parseEpisodeFileCoordinates(member);
   if (parsed.invalid || parsed.forms.some((form) => form.kind !== "unknown")) {
     const result = resolveEpisodeCoordinates(parsed, snapshot);
     if (result.status === "protected") return result;
