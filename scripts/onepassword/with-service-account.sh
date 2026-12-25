@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if (( $# == 0 )); then
+if (($# == 0)); then
   echo "Usage: scripts/onepassword/with-service-account.sh <command> [args...]" >&2
   exit 2
 fi
@@ -46,9 +46,9 @@ if [[ -z "${OP_SERVICE_ACCOUNT_TOKEN:-}" ]]; then
     # session, read the enrolled token there without auto-starting an SSH core.
     if search_list="$(security list-keychains)" && [[ "$search_list" != *login.keychain* ]]; then
       hc="${HERDR_CORE_BIN:-$HOME/.local/bin/herdr-core}"
-      if [[ "${WITH_SERVICE_ACCOUNT_GUI_DELEGATED:-}" != "1" ]] &&
-        [[ -x "$hc" ]] &&
-        "$hc" server status --json >/dev/null; then
+      if [[ "${WITH_SERVICE_ACCOUNT_GUI_DELEGATED:-}" != "1" ]] \
+        && [[ -x "$hc" ]] \
+        && "$hc" server status --json >/dev/null; then
         service_token="$("$hc" exec \
           --env WITH_SERVICE_ACCOUNT_GUI_DELEGATED=1 \
           /usr/bin/security find-generic-password \
@@ -66,7 +66,7 @@ if [[ -z "${OP_SERVICE_ACCOUNT_TOKEN:-}" ]]; then
       exit 1
     fi
   fi
-  if (( ${#service_token} <= 128 )); then
+  if ((${#service_token} <= 128)); then
     echo "The Keychain token is incomplete; run the Swift enrollment helper." >&2
     exit 1
   fi
@@ -84,11 +84,11 @@ log_wrapper_use() {
   # diagnostics: report a failure to write it, but run the command.
   local file
   file="$directory/credential-reads-$(date -u +%Y-%m-%d).jsonl"
-  if ! { mkdir -p "$directory" &&
-    printf '{"ts":"%s","host":"%s","runtime":"wrapper","command":"%s","ppid":%d,"name":"OP_SERVICE_ACCOUNT_TOKEN","backend":"wrapper","outcome":"ok"}\n' \
+  if ! { mkdir -p "$directory" \
+    && printf '{"ts":"%s","host":"%s","runtime":"wrapper","command":"%s","ppid":%d,"name":"OP_SERVICE_ACCOUNT_TOKEN","backend":"wrapper","outcome":"ok"}\n' \
       "$(date -u +%Y-%m-%dT%H:%M:%S.000Z)" "$(hostname)" "$command${subcommand:+ $subcommand}" "$PPID" \
-      >>"$file" &&
-    find "$directory" -maxdepth 1 -name 'credential-reads-*.jsonl' -mtime +14 -delete; }; then
+      >>"$file" \
+    && find "$directory" -maxdepth 1 -name 'credential-reads-*.jsonl' -mtime +14 -delete; }; then
     echo "with-service-account.sh: could not write $file" >&2
   fi
 }

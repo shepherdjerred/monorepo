@@ -233,8 +233,8 @@ if rg -q '^overlap ' "$TEST_ROOT/locked.log"; then
   exit 1
 fi
 # Three preambles, each `install --yes bun` then `reshim`, strictly alternating.
-if [ "$(rg -c '^enter ' "$TEST_ROOT/locked.log")" -ne 6 ] ||
-  ! awk '
+if [ "$(rg -c '^enter ' "$TEST_ROOT/locked.log")" -ne 6 ] \
+  || ! awk '
     $1 == "enter" { if (open) exit 1; open = $2 }
     $1 == "leave" { if (open != $2) exit 1; open = "" }
     END { if (open != "") exit 1 }
@@ -297,9 +297,9 @@ if env HOME="$TEST_ROOT/lock-home" PATH="$TEST_ROOT/lock-timeout-bin:$TEST_ROOT/
   echo "toolchain.sh must fail when the shared mise claim lock never frees" >&2
   exit 1
 fi
-if [ -s "$TEST_ROOT/timeout.log" ] ||
-  ! rg -Fq 'gave up after 1200s' "$TEST_ROOT/timeout.stderr" ||
-  ! rg -Fq 'held by: ci-node pid 7 step hung-step' "$TEST_ROOT/timeout.stderr"; then
+if [ -s "$TEST_ROOT/timeout.log" ] \
+  || ! rg -Fq 'gave up after 1200s' "$TEST_ROOT/timeout.stderr" \
+  || ! rg -Fq 'held by: ci-node pid 7 step hung-step' "$TEST_ROOT/timeout.stderr"; then
   echo "a timed-out claim lock must skip mise and name its holder:" >&2
   cat "$TEST_ROOT/timeout.stderr" >&2
   exit 1

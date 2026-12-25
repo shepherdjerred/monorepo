@@ -55,8 +55,8 @@ fi
 if [ -n "${CI_CARGO_DEPENDENCY_DEBUG:-}" ]; then
   cargo_home="${CARGO_HOME:-$HOME/.cargo}"
   cargo_ci_config=$(printf '[profile.dev.package."*"]\ndebug = "%s"\n' "$CI_CARGO_DEPENDENCY_DEBUG")
-  if [ -e "$cargo_home/config.toml" ] &&
-    [ "$(cat "$cargo_home/config.toml")" != "$cargo_ci_config" ]; then
+  if [ -e "$cargo_home/config.toml" ] \
+    && [ "$(cat "$cargo_home/config.toml")" != "$cargo_ci_config" ]; then
     echo "toolchain: $cargo_home/config.toml exists and is not the CI dependency debuginfo override" >&2
     return 1
   fi
@@ -97,8 +97,8 @@ install_bootstrap_mise() {
   esac
   mise_asset="mise-${MISE_BOOTSTRAP_VERSION}-linux-${mise_arch}-musl.tar.gz"
   mise_download=$(mktemp -d)
-  printf '%s\n' "$MISE_BOOTSTRAP_SHA256" |
-    awk -v asset="$mise_asset" '$2 == asset' >"$mise_download/SHA256SUMS"
+  printf '%s\n' "$MISE_BOOTSTRAP_SHA256" \
+    | awk -v asset="$mise_asset" '$2 == asset' >"$mise_download/SHA256SUMS"
   if [ ! -s "$mise_download/SHA256SUMS" ]; then
     echo "toolchain: no pinned checksum for $mise_asset" >&2
     return 1
@@ -106,8 +106,8 @@ install_bootstrap_mise() {
   # The pinned checksum, not the host, authenticates the archive. Like the
   # upstream installer, prefer the release mirror and fall back to GitHub.
   curl -fsSL "https://mise.jdx.dev/${MISE_BOOTSTRAP_VERSION}/${mise_asset}" \
-    -o "$mise_download/$mise_asset" ||
-    curl -fsSL "https://github.com/jdx/mise/releases/download/${MISE_BOOTSTRAP_VERSION}/${mise_asset}" \
+    -o "$mise_download/$mise_asset" \
+    || curl -fsSL "https://github.com/jdx/mise/releases/download/${MISE_BOOTSTRAP_VERSION}/${mise_asset}" \
       -o "$mise_download/$mise_asset"
   (cd "$mise_download" && sha256sum -c SHA256SUMS)
   tar -xzf "$mise_download/$mise_asset" -C "$mise_download" mise/bin/mise
@@ -384,11 +384,14 @@ esac
 CI_TOOLCHAIN_SOURCE=${CI_COMMIT_SHA:-}
 if [ -n "${CI_MAINTENANCE_SOURCE:-}" ]; then
   case "$CI_MAINTENANCE_SOURCE" in
-    *[!0-9a-f]*) echo "Invalid maintenance source" >&2; false ;;
+    *[!0-9a-f]*)
+      echo "Invalid maintenance source" >&2
+      false
+      ;;
   esac
-  if [ "${#CI_MAINTENANCE_SOURCE}" -ne 40 ] || \
-    [ "${CI_PIPELINE_EVENT:-}" != manual ] || \
-    [ -z "${CI_MAINTENANCE_KIND:-}" ]; then
+  if [ "${#CI_MAINTENANCE_SOURCE}" -ne 40 ] \
+    || [ "${CI_PIPELINE_EVENT:-}" != manual ] \
+    || [ -z "${CI_MAINTENANCE_KIND:-}" ]; then
     echo "Invalid maintenance source context" >&2
     false
   fi
@@ -402,7 +405,7 @@ fi
 # Local shells without a CI commit do not produce pipeline evidence;
 # malformed commit identifiers are never interpolated.
 case "$CI_TOOLCHAIN_SOURCE" in
-  ''|*[!0-9a-f]*) ;;
+  '' | *[!0-9a-f]*) ;;
   *)
     if [ "${#CI_TOOLCHAIN_SOURCE}" -eq 40 ]; then
       CI_TOOLCHAIN_FINISHED=$(date +%s)

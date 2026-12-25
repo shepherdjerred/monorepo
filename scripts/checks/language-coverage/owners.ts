@@ -17,6 +17,7 @@ import {
   isShellcheckShebang,
   isShellcheckShebangCandidate,
 } from "../../tools/shellcheck.ts";
+import { isFishIndentTarget, isShfmtTarget } from "../../tools/shfmt.ts";
 import { isGoFormatCandidate } from "../../tools/golangci-fmt.ts";
 import { isPythonScript } from "../../tools/python-scripts.ts";
 import { selectSchemas } from "../prisma/check-prisma-schemas.ts";
@@ -171,6 +172,21 @@ export const TOOLS: readonly Tool[] = [
       (isShellcheckShebangCandidate(path) &&
         firstLine !== undefined &&
         isShellcheckShebang(firstLine)),
+  },
+  {
+    name: "shfmt",
+    aspect: "format",
+    types: ["shell"],
+    rootScript: "shfmt",
+    reaches: (path, _context, firstLine) => isShfmtTarget(path, firstLine),
+  },
+  {
+    // `scripts/tools/shfmt.ts` runs `fish_indent --check` beside shfmt.
+    name: "fish_indent",
+    aspect: "format",
+    types: ["fish"],
+    rootScript: "shfmt",
+    reaches: (path, _context, firstLine) => isFishIndentTarget(path, firstLine),
   },
   {
     name: "hadolint",

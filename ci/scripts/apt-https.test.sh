@@ -20,8 +20,8 @@ if bash "$APT_HTTPS" "$TEST_ROOT/no-ca" 2>"$TEST_ROOT/no-ca.log"; then
   fail "must refuse to switch sources before ca-certificates is installed"
 fi
 rg -Fq 'install ca-certificates' "$TEST_ROOT/no-ca.log" || fail "must name the missing ca-certificates"
-rg -Fq 'http://deb.debian.org' "$TEST_ROOT/no-ca/etc/apt/sources.list" ||
-  fail "must leave sources untouched when it refuses"
+rg -Fq 'http://deb.debian.org' "$TEST_ROOT/no-ca/etc/apt/sources.list" \
+  || fail "must leave sources untouched when it refuses"
 
 # Debian (deb822), Ubuntu (deb822) and legacy one-line sources all switch;
 # comments stay as written.
@@ -91,8 +91,8 @@ awk '
   END { if (!updated) exit 1 }
 ' "$SWIFTLINT_BOOTSTRAP" || fail "SwiftLint bootstrap must switch apt to HTTPS before apt-get update"
 for dockerfile in "${SCRIPT_DIR}/../ci-image/Dockerfile" "${SCRIPT_DIR}/../ci-playwright/Dockerfile"; do
-  rg -Fq -- '--mount=type=bind,source=ci/scripts/apt-https.sh,target=/tmp/apt-https.sh' "$dockerfile" ||
-    fail "$dockerfile must bake HTTPS apt sources"
+  rg -Fq -- '--mount=type=bind,source=ci/scripts/apt-https.sh,target=/tmp/apt-https.sh' "$dockerfile" \
+    || fail "$dockerfile must bake HTTPS apt sources"
 done
 
 echo "apt-https tests passed"

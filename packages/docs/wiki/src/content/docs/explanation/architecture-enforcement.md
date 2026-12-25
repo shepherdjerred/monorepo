@@ -719,9 +719,9 @@ quality ratchet and this check never disagree about what a file is; the
 ratchet folds the types into the comment syntax its patterns read. For each
 aspect, format and lint, the check works out
 which tools CI actually runs on it. It reads that from the same places the
-tools do: the root `format:check`, `markdownlint`, `shellcheck`, `hadolint`,
-`ruff`, `pyright`, `check-prisma-schemas` and `golangci-fmt` scripts with their
-ignore lists
+tools do: the root `format:check`, `markdownlint`, `shellcheck`, `shfmt`,
+`hadolint`, `ruff`, `pyright`, `check-prisma-schemas` and `golangci-fmt` scripts
+with their ignore lists
 (`.oxfmtrc.json`, `.markdownlint-cli2.jsonc`, `ruff.toml`,
 `pyrightconfig.json`); the `paths` in a `phpstan.neon`; each workspace's
 scripts that CI reaches from `VERIFY_TASKS`, its own `turbo.json` and the
@@ -766,7 +766,15 @@ strict mode recorded, with a reason, in
 `scripts/checks/shell/strict-mode-exemptions.json`. That file only shrinks: an
 entry for a script that now passes fails the check. `.golangci.yml` configures
 every Go module, `golangci-fmt` formats every tracked Go file with its
-formatters, and `nolintlint` fails a `//nolint` that suppresses nothing. Cargo
+formatters, and `nolintlint` fails a `//nolint` that suppresses nothing.
+
+The `shfmt` script checks shell formatting (`shfmt -i 2 -ci -bn`) on the
+scripts `shellcheck` selects plus the shell startup files, and runs
+`fish_indent --check` on fish files. Neither formatter can be switched off for
+a region: passing flags stops shfmt reading `.editorconfig`, and it has no
+ignore comment. Vendored agent skills and chezmoi templates are not formatted.
+
+Cargo
 shares lint levels only inside one workspace, so each Rust lint root copies
 `scripts/checks/rust/canonical-lints.toml` (plus the per-tree deltas declared
 there) and `check-rust-lints` fails when a copy differs. Clippy thresholds

@@ -94,17 +94,17 @@ while IFS=$'\t' read -r addr id; do
   # These are new managed rules, not pre-existing router configuration. Only
   # adopt them when the operator has confirmed they already exist remotely.
   case "$addr" in
-    asuswrt_port_forward.mario_kart_http|asuswrt_port_forward.mario_kart_https)
+    asuswrt_port_forward.mario_kart_http | asuswrt_port_forward.mario_kart_https)
       if [ "$import_mario_kart" = false ]; then
         echo "skip   $addr (created by apply; use --mario-kart-forwards-exist to adopt)"
         continue
       fi
       ;;
-    asuswrt_port_forward.minecraft_java|\
-    asuswrt_port_forward.minecraft_tsmc_bedrock_signaling|\
-    asuswrt_port_forward.minecraft_tsmc_bedrock_default|\
-    asuswrt_port_forward.minecraft_tsmc_bedrock_default_signaling|\
-    asuswrt_port_forward.minecraft_tsmc_bedrock_gameplay)
+    asuswrt_port_forward.minecraft_java | \
+      asuswrt_port_forward.minecraft_tsmc_bedrock_signaling | \
+      asuswrt_port_forward.minecraft_tsmc_bedrock_default | \
+      asuswrt_port_forward.minecraft_tsmc_bedrock_default_signaling | \
+      asuswrt_port_forward.minecraft_tsmc_bedrock_gameplay)
       if [ "$import_storm_forwards" = false ]; then
         echo "skip   $addr (created by apply; use --storm-forwards-exist to adopt)"
         continue

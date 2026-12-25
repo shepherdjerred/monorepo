@@ -130,7 +130,7 @@ catalog_versions="$(mise exec --cd /tmp "bun@$BUN_VERSION" -- bun -e '
   }
   console.log([agent[1], plugin[1], plugin[2]].join(" "));
 ' "$REPO_ROOT/packages/version-catalog/src/catalog.json")"
-read -r WOODPECKER_AGENT_VERSION PLUGIN_GIT_VERSION PLUGIN_GIT_SHA256 <<< "$catalog_versions"
+read -r WOODPECKER_AGENT_VERSION PLUGIN_GIT_VERSION PLUGIN_GIT_SHA256 <<<"$catalog_versions"
 
 # Woodpecker ships no Homebrew formula, so the agent is a released binary.
 # Pinned by version rather than tracking latest: the agent and server speak a
@@ -153,8 +153,8 @@ fi
 # The local backend executes the clone plugin as a host binary, not a
 # container. Keep the published darwin/arm64 plugin in the agent's PATH.
 PLUGIN_GIT_BIN="$HOME/.local/bin/plugin-git"
-if [[ ! -x "$PLUGIN_GIT_BIN" ]] ||
-  ! echo "$PLUGIN_GIT_SHA256  $PLUGIN_GIT_BIN" | shasum -a 256 -c - >/dev/null 2>&1; then
+if [[ ! -x "$PLUGIN_GIT_BIN" ]] \
+  || ! echo "$PLUGIN_GIT_SHA256  $PLUGIN_GIT_BIN" | shasum -a 256 -c - >/dev/null 2>&1; then
   echo "==> Installing plugin-git $PLUGIN_GIT_VERSION"
   plugin_download="$(mktemp "$HOME/.local/bin/plugin-git.XXXXXX")"
   curl -fsSL -o "$plugin_download" \

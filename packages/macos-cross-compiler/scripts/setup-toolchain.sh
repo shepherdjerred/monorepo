@@ -55,7 +55,7 @@ for sdk in 'macosx*' 'iphoneos*'; do
     <key>OTHER_SWIFT_FLAGS[sdk=$sdk]</key><string>\$(inherited) -load-plugin-executable $plugin</string>
 "
 done
-cat > /ToolchainInfo.plist <<PLIST
+cat >/ToolchainInfo.plist <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -74,10 +74,10 @@ PLIST
 support=$sdks/MacOSX.sdk/System/iOSSupport
 for arch in arm64 x86_64; do
   for os in macos macosx; do
-    printf -- '-isysroot %s\n--ld-path=/usr/local/bin/ld64\n' "$sdks/MacOSX.sdk" > "/usr/bin/$arch-apple-$os.cfg"
+    printf -- '-isysroot %s\n--ld-path=/usr/local/bin/ld64\n' "$sdks/MacOSX.sdk" >"/usr/bin/$arch-apple-$os.cfg"
   done
   printf -- '-isysroot %s\n--ld-path=/usr/local/bin/ld64\n-iframework %s\n-isystem %s\n-L%s\n' \
     "$sdks/MacOSX.sdk" "$support/System/Library/Frameworks" "$support/usr/include" "$support/usr/lib" \
-    > "/usr/bin/$arch-apple-ios-macabi.cfg"
+    >"/usr/bin/$arch-apple-ios-macabi.cfg"
 done
-printf -- '-isysroot %s\n--ld-path=/usr/local/bin/ld64\n' "$sdks/iPhoneOS.sdk" > /usr/bin/arm64-apple-ios.cfg
+printf -- '-isysroot %s\n--ld-path=/usr/local/bin/ld64\n' "$sdks/iPhoneOS.sdk" >/usr/bin/arm64-apple-ios.cfg

@@ -17,8 +17,8 @@ fail() {
 }
 
 mkdir -p "$out"
-[[ -z $(find "$out" -mindepth 1 -maxdepth 1 -print -quit) ]] ||
-  fail "output directory must be empty"
+[[ -z $(find "$out" -mindepth 1 -maxdepth 1 -print -quit) ]] \
+  || fail "output directory must be empty"
 [[ -f "$ui_dist/index.html" ]] || fail "storm-livemap UI bundle missing index.html"
 
 webapp=$(mktemp)
@@ -113,8 +113,8 @@ engine_name=livemap-engine-${engine_hash:0:16}.js
 mv -- "$script.branded" "$out/assets/$engine_name"
 rm -- "$script"
 
-sed 's/BlueMap/LiveMap/g' "$manifest" |
-  jq --arg small "$app_icon_192" --arg large "$app_icon_512" \
+sed 's/BlueMap/LiveMap/g' "$manifest" \
+  | jq --arg small "$app_icon_192" --arg large "$app_icon_512" \
     '.icons = [{src: $small, sizes: "192x192", type: "image/png"}, {src: $large, sizes: "512x512", type: "image/png"}]' >"$manifest.branded"
 manifest_hash=$(sha256sum "$manifest.branded" | cut -d ' ' -f 1)
 manifest_name=livemap-${manifest_hash:0:16}.webmanifest

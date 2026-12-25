@@ -27,8 +27,8 @@ err() { echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) [$LOG_PREFIX] ERROR: $*" >&2; }
 # for others (auth/login) on success -- treat any 2xx as success.
 is_success_status() {
   case "$1" in
-  2??) return 0 ;;
-  *) return 1 ;;
+    2??) return 0 ;;
+    *) return 1 ;;
   esac
 }
 
@@ -84,8 +84,8 @@ is_media_transfer() {
 }
 
 read_torrent() {
-  curl -fsS -b "$cookie_jar" "${QBT_URL}/api/v2/torrents/info?hashes=$1" |
-    jq -ce --arg hash "$1" '
+  curl -fsS -b "$cookie_jar" "${QBT_URL}/api/v2/torrents/info?hashes=$1" \
+    | jq -ce --arg hash "$1" '
       if length == 1 and (.[0].hash | ascii_downcase) == ($hash | ascii_downcase)
       then . else error("expected exactly the requested torrent") end
     '

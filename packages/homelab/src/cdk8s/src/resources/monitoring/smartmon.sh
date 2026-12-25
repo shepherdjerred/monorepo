@@ -81,10 +81,10 @@ parse_smartctl_attributes() {
   local disk="$1"
   local disk_type="$2"
   local labels="disk=\"${disk}\",type=\"${disk_type}\""
-  sed 's/^ \+//g' |
-    awk -v labels="${labels}" "${parse_smartctl_attributes_awk}" 2>/dev/null |
-    tr '[:upper:]' '[:lower:]' |
-    grep -E "(${smartmon_attrs})"
+  sed 's/^ \+//g' \
+    | awk -v labels="${labels}" "${parse_smartctl_attributes_awk}" 2>/dev/null \
+    | tr '[:upper:]' '[:lower:]' \
+    | grep -E "(${smartmon_attrs})"
 }
 
 parse_smartctl_scsi_attributes() {
@@ -95,12 +95,12 @@ parse_smartctl_scsi_attributes() {
     attr_type="$(echo "${line}" | tr '=' ':' | cut -f1 -d: | sed 's/^ \+//g' | tr ' ' '_')"
     attr_value="$(echo "${line}" | tr '=' ':' | cut -f2 -d: | sed 's/^ \+//g')"
     case "${attr_type}" in
-    number_of_hours_powered_up_) power_on="$(echo "${attr_value}" | awk '{ printf "%e\n", $1 }')" ;;
-    Current_Drive_Temperature) temp_cel="$(echo "${attr_value}" | cut -f1 -d' ' | awk '{ printf "%e\n", $1 }')" ;;
-    Blocks_sent_to_initiator_) lbas_read="$(echo "${attr_value}" | awk '{ printf "%e\n", $1 }')" ;;
-    Blocks_received_from_initiator_) lbas_written="$(echo "${attr_value}" | awk '{ printf "%e\n", $1 }')" ;;
-    Accumulated_start-stop_cycles) power_cycle="$(echo "${attr_value}" | awk '{ printf "%e\n", $1 }')" ;;
-    Elements_in_grown_defect_list) grown_defects="$(echo "${attr_value}" | awk '{ printf "%e\n", $1 }')" ;;
+      number_of_hours_powered_up_) power_on="$(echo "${attr_value}" | awk '{ printf "%e\n", $1 }')" ;;
+      Current_Drive_Temperature) temp_cel="$(echo "${attr_value}" | cut -f1 -d' ' | awk '{ printf "%e\n", $1 }')" ;;
+      Blocks_sent_to_initiator_) lbas_read="$(echo "${attr_value}" | awk '{ printf "%e\n", $1 }')" ;;
+      Blocks_received_from_initiator_) lbas_written="$(echo "${attr_value}" | awk '{ printf "%e\n", $1 }')" ;;
+      Accumulated_start-stop_cycles) power_cycle="$(echo "${attr_value}" | awk '{ printf "%e\n", $1 }')" ;;
+      Elements_in_grown_defect_list) grown_defects="$(echo "${attr_value}" | awk '{ printf "%e\n", $1 }')" ;;
     esac
   done
   [ -n "$power_on" ] && echo "power_on_hours_raw_value{${labels},smart_id=\"9\"} ${power_on}"
@@ -122,12 +122,12 @@ parse_smartctl_nvme_attributes() {
     value="$(echo "${line}" | cut -f2- -d: | sed 's/^ \+//g' | awk '{print $1}' | tr -d ',')"
 
     case "${key}" in
-    Temperature) temp_cel="${value}" ;;
-    Percentage_Used) percent_used="${value//%}" ;;
-    Power_Cycles) power_cycle="${value}" ;;
-    Power_On_Hours) power_on="${value}" ;;
-    Unsafe_Shutdowns) unsafe_shutdowns="${value}" ;;
-    Media_and_Data_Integrity_Errors) media_errors="${value}" ;;
+      Temperature) temp_cel="${value}" ;;
+      Percentage_Used) percent_used="${value//%/}" ;;
+      Power_Cycles) power_cycle="${value}" ;;
+      Power_On_Hours) power_on="${value}" ;;
+      Unsafe_Shutdowns) unsafe_shutdowns="${value}" ;;
+      Media_and_Data_Integrity_Errors) media_errors="${value}" ;;
     esac
   done
   # Map NVMe metrics to standard SMART attribute names for dashboard compatibility
@@ -150,34 +150,43 @@ parse_smartctl_info() {
     # GNU-only `\+`, which silently no-ops on BSD/macOS sed and leaves values padded.
     info_value="$(echo "${line}" | cut -f2- -d: | sed 's/^[[:space:]]*//' | sed 's/"/\\"/')"
     case "${info_type}" in
-    Model_Family) model_family="${info_value}" ;;
-    Device_Model) device_model="${info_value}" ;;
-    # NVMe reports the model as "Model Number" (SATA/ATA uses "Device Model");
-    # map both to device_model so NVMe device_info carries a model label too.
-    Model_Number) device_model="${info_value}" ;;
-    Serial_Number|Serial_number) serial_number="${info_value}" ;;
-    Firmware_Version) fw_version="${info_value}" ;;
-    Vendor) vendor="${info_value}" ;;
-    Product) product="${info_value}" ;;
-    Revision) revision="${info_value}" ;;
-    Logical_Unit_id) lun_id="${info_value}" ;;
+      Model_Family) model_family="${info_value}" ;;
+      Device_Model) device_model="${info_value}" ;;
+      # NVMe reports the model as "Model Number" (SATA/ATA uses "Device Model");
+      # map both to device_model so NVMe device_info carries a model label too.
+      Model_Number) device_model="${info_value}" ;;
+      Serial_Number | Serial_number) serial_number="${info_value}" ;;
+      Firmware_Version) fw_version="${info_value}" ;;
+      Vendor) vendor="${info_value}" ;;
+      Product) product="${info_value}" ;;
+      Revision) revision="${info_value}" ;;
+      Logical_Unit_id) lun_id="${info_value}" ;;
     esac
     if [[ "${info_type}" == 'SMART_support_is' ]]; then
       case "${info_value:0:7}" in
-      Enabled) smart_available=1; smart_enabled=1 ;;
-      Availab) smart_available=1; smart_enabled=0 ;;
-      Unavail) smart_available=0; smart_enabled=0 ;;
+        Enabled)
+          smart_available=1
+          smart_enabled=1
+          ;;
+        Availab)
+          smart_available=1
+          smart_enabled=0
+          ;;
+        Unavail)
+          smart_available=0
+          smart_enabled=0
+          ;;
       esac
     fi
     if [[ "${info_type}" == 'SMART_overall-health_self-assessment_test_result' ]]; then
       case "${info_value:0:6}" in
-      PASSED) smart_healthy=1 ;;
-      *) smart_healthy=0 ;;
+        PASSED) smart_healthy=1 ;;
+        *) smart_healthy=0 ;;
       esac
     elif [[ "${info_type}" == 'SMART_Health_Status' ]]; then
       case "${info_value:0:2}" in
-      OK) smart_healthy=1 ;;
-      *) smart_healthy=0 ;;
+        OK) smart_healthy=1 ;;
+        *) smart_healthy=0 ;;
       esac
     fi
   done
@@ -200,8 +209,8 @@ OUTPUTAWK
 )"
 
 format_output() {
-  sort |
-    awk -F'{' "${output_format_awk}"
+  sort \
+    | awk -F'{' "${output_format_awk}"
 }
 
 main() {
@@ -222,7 +231,7 @@ main() {
     active=1
     echo "smartctl_run{disk=\"${disk}\",type=\"${type}\"}" "$(TZ=UTC date '+%s')"
     # Check if the device is in a low-power mode
-    smartctl -n standby -d "${type}" "${disk}" > /dev/null || active=0
+    smartctl -n standby -d "${type}" "${disk}" >/dev/null || active=0
     echo "device_active{disk=\"${disk}\",type=\"${type}\"}" "${active}"
     # Skip further metrics to prevent the disk from spinning up
     test ${active} -eq 0 && continue
@@ -230,16 +239,16 @@ main() {
     smartctl -i -H -d "${type}" "${disk}" | parse_smartctl_info "${disk}" "${type}"
     # Get the SMART attributes
     case ${type} in
-    sat) smartctl -A -d "${type}" "${disk}" | parse_smartctl_attributes "${disk}" "${type}" ;;
-    sat+megaraid*) smartctl -A -d "${type}" "${disk}" | parse_smartctl_attributes "${disk}" "${type}" ;;
-    scsi) smartctl -A -d "${type}" "${disk}" | parse_smartctl_scsi_attributes "${disk}" "${type}" ;;
-    megaraid*) smartctl -A -d "${type}" "${disk}" | parse_smartctl_scsi_attributes "${disk}" "${type}" ;;
-    nvme*) smartctl -A -d "${type}" "${disk}" | parse_smartctl_nvme_attributes "${disk}" "${type}" ;;
-    usbprolific) smartctl -A -d "${type}" "${disk}" | parse_smartctl_attributes "${disk}" "${type}" ;;
-    *)
-      (>&2 echo "disk type is not sat, scsi, nvme or megaraid but ${type}")
-      exit
-      ;;
+      sat) smartctl -A -d "${type}" "${disk}" | parse_smartctl_attributes "${disk}" "${type}" ;;
+      sat+megaraid*) smartctl -A -d "${type}" "${disk}" | parse_smartctl_attributes "${disk}" "${type}" ;;
+      scsi) smartctl -A -d "${type}" "${disk}" | parse_smartctl_scsi_attributes "${disk}" "${type}" ;;
+      megaraid*) smartctl -A -d "${type}" "${disk}" | parse_smartctl_scsi_attributes "${disk}" "${type}" ;;
+      nvme*) smartctl -A -d "${type}" "${disk}" | parse_smartctl_nvme_attributes "${disk}" "${type}" ;;
+      usbprolific) smartctl -A -d "${type}" "${disk}" | parse_smartctl_attributes "${disk}" "${type}" ;;
+      *)
+        (>&2 echo "disk type is not sat, scsi, nvme or megaraid but ${type}")
+        exit
+        ;;
     esac
   done | format_output
 }

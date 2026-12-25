@@ -13,17 +13,24 @@ cd "$out"
 
 # expect <file> <platform: macos|ios|maccatalyst> <minos> <arch>...
 expect() {
-  local file=$1 platform=$2 minos=$3; shift 3
+  local file=$1 platform=$2 minos=$3
+  shift 3
   local want_platform
   case "$platform" in macos) want_platform=1 ;; ios) want_platform=2 ;; maccatalyst) want_platform=6 ;; esac
-  local archs; archs=$(lipo -archs "$file" | tr -s ' \n' '\n' | grep -v '^$' | sort | tr '\n' ' ')
-  local want; want=$(printf '%s\n' "$@" | sort | tr '\n' ' ')
-  [ "$archs" = "$want" ] || { echo "FAIL $file: architectures '$archs', want '$want'"; exit 1; }
+  local archs
+  archs=$(lipo -archs "$file" | tr -s ' \n' '\n' | grep -v '^$' | sort | tr '\n' ' ')
+  local want
+  want=$(printf '%s\n' "$@" | sort | tr '\n' ' ')
+  [ "$archs" = "$want" ] || {
+    echo "FAIL $file: architectures '$archs', want '$want'"
+    exit 1
+  }
   for arch in "$@"; do
     # llvm-otool ignores -arch; inspect each slice on its own.
     local slice=$file
     if [ $# -gt 1 ]; then slice=$(mktemp) && lipo "$file" -thin "$arch" -output "$slice"; fi
-    local build; build=$(otool -l "$slice" | grep -A4 LC_BUILD_VERSION)
+    local build
+    build=$(otool -l "$slice" | grep -A4 LC_BUILD_VERSION)
     local got_platform got_minos got_sdk
     got_platform=$(awk '/platform/ {print $2}' <<<"$build")
     got_minos=$(awk '/minos/ {print $2}' <<<"$build")
@@ -89,7 +96,10 @@ expect apps/HelloSwiftUI.app/Contents/MacOS/HelloSwiftUI macos 15.0 arm64 x86_64
 # Info.plist and resources.
 signature=$(rcodesign print-signature-info apps/HelloSwiftUI.app/Contents/MacOS/HelloSwiftUI)
 for want in "identifier: dev.macos-cross.HelloSwiftUI" "flags: CodeSignatureFlags(ADHOC)" "'Info (1): " "'Resources (3): "; do
-  grep -qF -- "$want" <<<"$signature" || { echo "FAIL apps/HelloSwiftUI.app: signature lacks $want"; exit 1; }
+  grep -qF -- "$want" <<<"$signature" || {
+    echo "FAIL apps/HelloSwiftUI.app: signature lacks $want"
+    exit 1
+  }
 done
 echo "ok   apps/HelloSwiftUI.app: ad-hoc signature seals Info.plist and resources"
 
@@ -98,10 +108,16 @@ applebuild "$samples/swiftui-app/project.yml" --target HelloTests --configuratio
 xctest=apps/tests/HelloSwiftUI.app/Contents/PlugIns/HelloTests.xctest/Contents/MacOS/HelloTests
 expect "$xctest" macos 15.0 arm64
 header=$(otool -hv "$xctest")
-grep -qw BUNDLE <<<"$header" || { echo "FAIL $xctest: not an MH_BUNDLE"; exit 1; }
+grep -qw BUNDLE <<<"$header" || {
+  echo "FAIL $xctest: not an MH_BUNDLE"
+  exit 1
+}
 libraries=$(otool -L "$xctest")
 for want in XCTest.framework/Versions/A/XCTest libXCTestSwiftSupport.dylib; do
-  grep -qF "$want" <<<"$libraries" || { echo "FAIL $xctest: does not link $want"; exit 1; }
+  grep -qF "$want" <<<"$libraries" || {
+    echo "FAIL $xctest: does not link $want"
+    exit 1
+  }
 done
 echo "ok   apps/tests/HelloSwiftUI.app: hosts HelloTests.xctest (XCTest and Swift Testing)"
 applebuild "$samples/ios-app/project.yml" --target HelloiOS --platform ios --output apps/ios --work work/ios
@@ -115,13 +131,22 @@ applebuild "$samples/mixed-app/project.yml" --target MixedApp --output apps --wo
 mixed=apps/MixedApp.app/Contents/MacOS/MixedApp
 expect "$mixed" macos 15.0 arm64 x86_64
 libraries=$(otool -L "$mixed")
-grep -qF '/usr/lib/libc++.1.dylib' <<<"$libraries" || { echo "FAIL $mixed: does not link libc++"; exit 1; }
+grep -qF '/usr/lib/libc++.1.dylib' <<<"$libraries" || {
+  echo "FAIL $mixed: does not link libc++"
+  exit 1
+}
 symbols=$(/usr/lib/llvm-apple/bin/llvm-nm "$mixed")
 for want in "_OBJC_CLASS_\$_Greeter" _mixed_add _mixed_word_count "_OBJC_CLASS_\$__TtC8MixedApp5Tally"; do
-  grep -qF -- "$want" <<<"$symbols" || { echo "FAIL $mixed: lacks $want"; exit 1; }
+  grep -qF -- "$want" <<<"$symbols" || {
+    echo "FAIL $mixed: lacks $want"
+    exit 1
+  }
 done
 headers=$(find apps/MixedApp.app -name '*.h')
-[ -z "$headers" ] || { echo "FAIL apps/MixedApp.app: headers copied into the bundle: $headers"; exit 1; }
+[ -z "$headers" ] || {
+  echo "FAIL apps/MixedApp.app: headers copied into the bundle: $headers"
+  exit 1
+}
 echo "ok   apps/MixedApp.app: Swift, Objective-C, C, and C++ linked together"
 
 echo "smoke: every sample built for every platform"

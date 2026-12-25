@@ -40,6 +40,11 @@ gradle = "9.9.3"
 # Repo-wide checks + git hooks (verify/pre-commit call these directly)
 gitleaks = "8.30.1"
 shellcheck = "0.12.0"
+# Shell formatter behind //#shfmt (scripts/tools/shfmt.ts).
+shfmt = "3.14.1"
+# //#shfmt checks fish files with fish's own fish_indent. The standalone
+# release is one binary that carries fish_indent as a builtin.
+fish = { version = "4.9.3", os = ["linux", "macos"] }
 # Dotfiles tests render real templates and validate TOML through chezmoi.
 chezmoi = "2.74.1"
 hadolint = "2.16.1"

@@ -14,7 +14,10 @@ case "$name" in
   *-clang++) prefix=${name%-clang++} ;;
   *-clang) prefix=${name%-clang} ;;
   *-swiftc) prefix=${name%-swiftc} ;;
-  *) echo "$name: invoke through a <triple>-clang or <triple>-swiftc link" >&2; exit 1 ;;
+  *)
+    echo "$name: invoke through a <triple>-clang or <triple>-swiftc link" >&2
+    exit 1
+    ;;
 esac
 
 case "$prefix" in
@@ -23,7 +26,10 @@ case "$prefix" in
   aarch64-apple-ios | arm64-apple-ios) arch=arm64 os=ios ;;
   aarch64-apple-ios-macabi | arm64-apple-ios-macabi) arch=arm64 os=macabi ;;
   x86_64-apple-ios-macabi) arch=x86_64 os=macabi ;;
-  *) echo "$name: unknown target $prefix" >&2; exit 1 ;;
+  *)
+    echo "$name: unknown target $prefix" >&2
+    exit 1
+    ;;
 esac
 
 explicit_minimum=false

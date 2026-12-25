@@ -442,6 +442,7 @@
         "scripts/tools/python-scripts.ts",
         "scripts/lib/tracked-files.ts",
         "scripts/tools/hadolint.ts",
+        "scripts/tools/shfmt.ts",
         "scripts/misc/migration-core.ts",
         "scripts/lib/run.ts",
         "scripts/checks/prisma/check-prisma-schemas.ts",
@@ -563,6 +564,19 @@
       "cache": false,
       "inputs": [
         ".shellcheckrc",
+        "scripts/tools/shellcheck.ts",
+        "scripts/tools/quality-ratchet-files.ts",
+        "scripts/misc/migration-core.ts",
+        "scripts/lib/run.ts",
+        "scripts/lib/tracked-files.ts"
+      ]
+    },
+    // Formats what it discovers with `git ls-files`, extensionless files
+    // included, so no input list can describe what it reads.
+    "//#shfmt": {
+      "cache": false,
+      "inputs": [
+        "scripts/tools/shfmt.ts",
         "scripts/tools/shellcheck.ts",
         "scripts/tools/quality-ratchet-files.ts",
         "scripts/misc/migration-core.ts",

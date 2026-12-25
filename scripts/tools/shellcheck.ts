@@ -42,8 +42,10 @@ export function isShellcheckShebangCandidate(path: string): boolean {
  * bare command name is linted too. chezmoi `.tmpl` files are Go templates, not
  * shell, and `sandbox/` shebang files are scratch.
  */
-export async function trackedShellScripts(): Promise<string[]> {
-  const tracked = await trackedExistingFiles();
+export async function trackedShellScripts(
+  trackedFiles?: readonly string[],
+): Promise<string[]> {
+  const tracked = trackedFiles ?? (await trackedExistingFiles());
   const byName = tracked.filter((path) => isShellcheckNamed(path));
   const named = new Set(byName);
   const candidates = tracked.filter(

@@ -8,7 +8,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
-XCODE_VERSION="$(tr -d '[:space:]' < "$REPO_ROOT/.xcode-version")"
+XCODE_VERSION="$(tr -d '[:space:]' <"$REPO_ROOT/.xcode-version")"
 RUN_BOOTSTRAP=1
 INSTALL_XCODE=1
 
@@ -41,7 +41,7 @@ while (($# > 0)); do
     --skip-xcode)
       INSTALL_XCODE=0
       ;;
-    --help|-h)
+    --help | -h)
       usage
       exit 0
       ;;

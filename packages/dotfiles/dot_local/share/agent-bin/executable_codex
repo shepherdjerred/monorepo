@@ -59,7 +59,7 @@ if [ -n "$real_codex" ] && [ -e "$real_codex" ] && command -v realpath >/dev/nul
               [ -d "$entry" ] || continue
               entry_name=${entry##*/}
               case "$entry_name" in
-                .*|"$version") continue ;;
+                .* | "$version") continue ;;
               esac
               case "$ps_snapshot" in
                 *"$entry/"*) ;;
@@ -69,9 +69,9 @@ if [ -n "$real_codex" ] && [ -e "$real_codex" ] && command -v realpath >/dev/nul
           fi
 
           pinned_dir="$state_root/$version"
-          if [ ! -x "$pinned_dir/bin/codex" ] ||
-            { [ -x "$cask_version_dir/bin/codex-code-mode-host" ] &&
-              [ ! -x "$pinned_dir/bin/codex-code-mode-host" ]; }; then
+          if [ ! -x "$pinned_dir/bin/codex" ] \
+            || { [ -x "$cask_version_dir/bin/codex-code-mode-host" ] \
+              && [ ! -x "$pinned_dir/bin/codex-code-mode-host" ]; }; then
             tmp_dir="$state_root/.staging.$$"
             rm -rf -- "$tmp_dir"
             copied=0
@@ -83,9 +83,9 @@ if [ -n "$real_codex" ] && [ -e "$real_codex" ] && command -v realpath >/dev/nul
             if [ "$copied" -eq 1 ]; then
               if [ ! -e "$pinned_dir" ]; then
                 mv "$tmp_dir" "$pinned_dir" || rm -rf -- "$tmp_dir"
-              elif [ ! -x "$pinned_dir/bin/codex" ] ||
-                { [ -x "$cask_version_dir/bin/codex-code-mode-host" ] &&
-                  [ ! -x "$pinned_dir/bin/codex-code-mode-host" ]; }; then
+              elif [ ! -x "$pinned_dir/bin/codex" ] \
+                || { [ -x "$cask_version_dir/bin/codex-code-mode-host" ] \
+                  && [ ! -x "$pinned_dir/bin/codex-code-mode-host" ]; }; then
                 rm -rf -- "$pinned_dir"
                 mv "$tmp_dir" "$pinned_dir" || rm -rf -- "$tmp_dir"
               else
@@ -96,9 +96,9 @@ if [ -n "$real_codex" ] && [ -e "$real_codex" ] && command -v realpath >/dev/nul
             fi
           fi
 
-          if [ -x "$pinned_dir/bin/codex" ] &&
-            { [ ! -x "$cask_version_dir/bin/codex-code-mode-host" ] ||
-              [ -x "$pinned_dir/bin/codex-code-mode-host" ]; }; then
+          if [ -x "$pinned_dir/bin/codex" ] \
+            && { [ ! -x "$cask_version_dir/bin/codex-code-mode-host" ] \
+              || [ -x "$pinned_dir/bin/codex-code-mode-host" ]; }; then
             codex_target="$pinned_dir/bin/codex"
           fi
           ;;

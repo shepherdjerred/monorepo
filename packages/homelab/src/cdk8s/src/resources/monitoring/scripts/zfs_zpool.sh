@@ -24,22 +24,22 @@ IFS=$'\t'
 
 echo "# HELP ${ZPOOL} Constant metric with metadata about the zpool"
 echo "# TYPE ${ZPOOL} gauge"
-zpool list -H -o name,health,version,readonly,ashift,autoreplace,failmode |
-while read -r name health version readonly ashift autoreplace failmode; do
-  echo "${ZPOOL}{${ZPOOL_NAME}=\"$name\",health=\"$health\",version=\"$version\",readonly=\"$readonly\",ashift=\"$ashift\",autoreplace=\"$autoreplace\",failmode=\"$failmode\"} 1"
-done
+zpool list -H -o name,health,version,readonly,ashift,autoreplace,failmode \
+  | while read -r name health version readonly ashift autoreplace failmode; do
+    echo "${ZPOOL}{${ZPOOL_NAME}=\"$name\",health=\"$health\",version=\"$version\",readonly=\"$readonly\",ashift=\"$ashift\",autoreplace=\"$autoreplace\",failmode=\"$failmode\"} 1"
+  done
 
 ### zpool metrics ###
 
-zpool_info="$(zpool list -Hp -o name,size,free,freeing,dedupratio,fragmentation 2>/dev/null)" &&
-[ -n "$zpool_info" ] &&
-while read -r col metric help; do
-  echo "# HELP ${ZPOOL}_${metric} ${help}"
-  echo "# TYPE ${ZPOOL}_${metric} gauge"
-  while read -r -a line; do
-    echo "${ZPOOL}_${metric}{${ZPOOL_NAME}=\"${line[0]}\"} ${line[$col]/%-/0}"
-  done <<<"$zpool_info"
-done <<<$'1\tsize_bytes\tTotal size of the storage pool
+zpool_info="$(zpool list -Hp -o name,size,free,freeing,dedupratio,fragmentation 2>/dev/null)" \
+  && [ -n "$zpool_info" ] \
+  && while read -r col metric help; do
+    echo "# HELP ${ZPOOL}_${metric} ${help}"
+    echo "# TYPE ${ZPOOL}_${metric} gauge"
+    while read -r -a line; do
+      echo "${ZPOOL}_${metric}{${ZPOOL_NAME}=\"${line[0]}\"} ${line[$col]/%-/0}"
+    done <<<"$zpool_info"
+  done <<<$'1\tsize_bytes\tTotal size of the storage pool
 2\tfree_bytes\tThe amount of free space available in the pool
 3\tfreeing_bytes\tThe amount of space waiting to be reclaimed from destroyed filesystems or snapshots
 4\tdedupratio\tThe deduplication ratio
@@ -47,15 +47,15 @@ done <<<$'1\tsize_bytes\tTotal size of the storage pool
 
 # Block cloning properties exist only in newer OpenZFS. Query them on their
 # own so a zpool without them drops only these metrics, not the pool's size.
-clone_info="$(zpool list -Hp -o name,bcloneused,bclonesaved,bcloneratio 2>/dev/null)" &&
-[ -n "$clone_info" ] &&
-while read -r col metric help; do
-  echo "# HELP ${ZPOOL}_${metric} ${help}"
-  echo "# TYPE ${ZPOOL}_${metric} gauge"
-  while read -r -a line; do
-    echo "${ZPOOL}_${metric}{${ZPOOL_NAME}=\"${line[0]}\"} ${line[$col]/%-/0}"
-  done <<<"$clone_info"
-done <<<$'1\tbcloneused_bytes\tThe amount of space used by block-cloned blocks
+clone_info="$(zpool list -Hp -o name,bcloneused,bclonesaved,bcloneratio 2>/dev/null)" \
+  && [ -n "$clone_info" ] \
+  && while read -r col metric help; do
+    echo "# HELP ${ZPOOL}_${metric} ${help}"
+    echo "# TYPE ${ZPOOL}_${metric} gauge"
+    while read -r -a line; do
+      echo "${ZPOOL}_${metric}{${ZPOOL_NAME}=\"${line[0]}\"} ${line[$col]/%-/0}"
+    done <<<"$clone_info"
+  done <<<$'1\tbcloneused_bytes\tThe amount of space used by block-cloned blocks
 2\tbclonesaved_bytes\tThe amount of space block cloning saves
 3\tbcloneratio\tThe block cloning ratio'
 
@@ -121,23 +121,23 @@ rm -f "$POOL_LIST_FILE"
 
 echo "# HELP ${DATASET} Constant metric with metadata about the zfs dataset"
 echo "# TYPE ${DATASET} gauge"
-zfs list -Hp -t $DATASET_TYPES -o name,type,creation,mounted,mountpoint,checksum,compression,readonly,version,dedup,volblocksize |
-while read -r name type creation mounted mountpoint checksum compression readonly version dedup volblocksize; do
-  echo "${DATASET}{$DATASET_NAME=\"$name\",$DATASET_TYPE=\"$type\",creation=\"$creation\",mounted=\"$mounted\",mountpoint=\"$mountpoint\",checksum=\"$checksum\",compression=\"$compression\",readonly=\"$readonly\",version=\"$version\",dedup=\"$dedup\",volblocksize=\"$volblocksize\"} 1"
-done
+zfs list -Hp -t $DATASET_TYPES -o name,type,creation,mounted,mountpoint,checksum,compression,readonly,version,dedup,volblocksize \
+  | while read -r name type creation mounted mountpoint checksum compression readonly version dedup volblocksize; do
+    echo "${DATASET}{$DATASET_NAME=\"$name\",$DATASET_TYPE=\"$type\",creation=\"$creation\",mounted=\"$mounted\",mountpoint=\"$mountpoint\",checksum=\"$checksum\",compression=\"$compression\",readonly=\"$readonly\",version=\"$version\",dedup=\"$dedup\",volblocksize=\"$volblocksize\"} 1"
+  done
 
 ### dataset metrics ###
 
-dataset_info="$(zfs list -Hp -t $DATASET_TYPES -o name,used,available,referenced,compressratio,reservation,refreservation,volsize)" &&
-[ -n "$dataset_info" ] &&
-while read -r col metric help; do
-  echo "# HELP ${DATASET}_${metric} ${help}"
-  echo "# TYPE ${DATASET}_${metric} gauge"
-  while read -r -a line; do
-    # change "-" to "0", and "1.43x" to "1.430"
-    echo "${DATASET}_${metric}{${DATASET_NAME}=\"${line[0]}\"} ${line[$col]/%[x-]/0}"
-  done <<<"$dataset_info"
-done <<<$'1\tused_bytes\tThe amount of space consumed by this dataset and all its descendents
+dataset_info="$(zfs list -Hp -t $DATASET_TYPES -o name,used,available,referenced,compressratio,reservation,refreservation,volsize)" \
+  && [ -n "$dataset_info" ] \
+  && while read -r col metric help; do
+    echo "# HELP ${DATASET}_${metric} ${help}"
+    echo "# TYPE ${DATASET}_${metric} gauge"
+    while read -r -a line; do
+      # change "-" to "0", and "1.43x" to "1.430"
+      echo "${DATASET}_${metric}{${DATASET_NAME}=\"${line[0]}\"} ${line[$col]/%[x-]/0}"
+    done <<<"$dataset_info"
+  done <<<$'1\tused_bytes\tThe amount of space consumed by this dataset and all its descendents
 2\tavailable_bytes\tThe amount of space available to the dataset and all its children
 3\treferenced_bytes\tThe amount of data that is accessible by this dataset, which may or may not be shared with other datasets in the pool
 4\tcompressratio\tFor non-snapshots, the compression ratio achieved for the used space of this dataset, expressed as a multiplier

@@ -17,8 +17,14 @@ set -euo pipefail
 developer=$(xcode-select -p)
 while [ $# -gt 0 ]; do
   case "$1" in
-    --developer-dir) developer=$2; shift 2 ;;
-    *) echo "usage: $0 [--developer-dir <Xcode.app/Contents/Developer>]" >&2; exit 2 ;;
+    --developer-dir)
+      developer=$2
+      shift 2
+      ;;
+    *)
+      echo "usage: $0 [--developer-dir <Xcode.app/Contents/Developer>]" >&2
+      exit 2
+      ;;
   esac
 done
 toolchain=$developer/Toolchains/XcodeDefault.xctoolchain
@@ -38,8 +44,8 @@ for platform in MacOSX iPhoneOS; do
   cp "$platforms/$platform.platform/Info.plist" "$platforms/$platform.platform/version.plist" "$stage/platforms/$platform.platform/"
   # PrivateFrameworks: XCTest re-exports XCTestCore from there, so linking
   # against XCTest needs it.
-  tar -C "$platforms/$platform.platform" -cf - Developer/Library/Frameworks Developer/Library/PrivateFrameworks Developer/usr/lib |
-    tar -C "$stage/platforms/$platform.platform" -xf -
+  tar -C "$platforms/$platform.platform" -cf - Developer/Library/Frameworks Developer/Library/PrivateFrameworks Developer/usr/lib \
+    | tar -C "$stage/platforms/$platform.platform" -xf -
 done
 
 # Swift's per-platform static runtime pieces (compatibility shims, C++
@@ -47,8 +53,8 @@ done
 # Apple's compiler for macOS hosts and are useless to the Linux one.
 for dir in apinotes macosx iphoneos maccatalyst; do
   if [ -d "$toolchain/usr/lib/swift/$dir" ]; then
-    tar -C "$toolchain/usr/lib/swift" -cf - --exclude prebuilt-modules --exclude '*.dylib' "$dir" |
-      tar -C "$stage/swift-resource" -xf -
+    tar -C "$toolchain/usr/lib/swift" -cf - --exclude prebuilt-modules --exclude '*.dylib' "$dir" \
+      | tar -C "$stage/swift-resource" -xf -
   fi
 done
 
@@ -61,8 +67,8 @@ tarball=$root/sdk-$sdk.tar.zst
 # Without these, macOS tar adds an AppleDouble `._<name>` entry for every file
 # carrying an xattr (com.apple.provenance, on everything Xcode installs), and
 # Linux extracts those as files: `._foo.h` beside each SDK header.
-COPYFILE_DISABLE=1 tar --no-mac-metadata --no-xattrs --no-fflags -C "$root" -cf - "$sdk" |
-  zstd -q -19 -T0 -f -o "$tarball"
-shasum -a 256 "$tarball" | cut -d' ' -f1 > "$tarball.sha256"
+COPYFILE_DISABLE=1 tar --no-mac-metadata --no-xattrs --no-fflags -C "$root" -cf - "$sdk" \
+  | zstd -q -19 -T0 -f -o "$tarball"
+shasum -a 256 "$tarball" | cut -d' ' -f1 >"$tarball.sha256"
 echo "staged Xcode $(plutil -extract CFBundleShortVersionString raw "$stage/version.plist") ($(plutil -extract ProductBuildVersion raw "$stage/version.plist")), macOS SDK $sdk_version, into $stage"
 echo "tarball $tarball sha256 $(cat "$tarball.sha256")"

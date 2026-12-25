@@ -126,6 +126,18 @@
         "oldEnoughOn": "2027-01-02"
       }
     },
+    "shfmt": {
+      "version": "3.14.1",
+      "released": "2026-09-06T15:02:21.000Z",
+      "adopted": "2026-12-25T14:05:19.641Z",
+      "source": "https://github.com/mvdan/sh/releases/tag/v3.14.1"
+    },
+    "fish": {
+      "version": "4.9.3",
+      "released": "2026-09-08T19:27:08.000Z",
+      "adopted": "2026-12-25T14:05:19.641Z",
+      "source": "https://github.com/fish-shell/fish-shell/releases/tag/4.9.3"
+    },
     "chezmoi": {
       "version": "2.74.1",
       "released": "2026-11-10T21:42:48.000Z",
