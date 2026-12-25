@@ -44,8 +44,10 @@ export function assertPromotionTaskReceipt(input: {
     throw new Error("Receipt requires exact browser readback");
   if (target.action === "reply")
     assertRedditCommentReceipt(target, pending, receipt, page);
-  else if (target.id.startsWith("reddit-"))
+  else if (target.id.startsWith("reddit-")) {
     assertRedditReceipt(pending, receipt, page, text);
+    assertReceiptIsNew(target, pending, receipt, page);
+  }
   if (receipt.status !== "verified") return;
   if (target.discord !== undefined)
     assertFreshDiscordReceipt(page.publishedAt, pending.attemptedAt);
@@ -65,13 +67,28 @@ export function assertPromotionTaskReceipt(input: {
     !pending.beforeSubmission.some((item) => item.url === page.url)
   )
     throw new Error("Bump receipt requires the original page baseline");
-  if (
-    pending.beforeSubmission.some(
-      (item) =>
-        item.url === page.url &&
-        promotionObservationText(item.text).includes(receipt.quote),
-    )
-  )
+  assertReceiptIsNew(target, pending, receipt, page);
+}
+
+/**
+ * An agent can click again on its new Reddit post, which records that page
+ * after the submission. Only an earlier capture shows an old Reddit post.
+ */
+function assertReceiptIsNew(
+  target: PromotionTarget,
+  pending: PromotionAttempt,
+  receipt: NonNullable<PromotionTaskResult["receipt"]>,
+  page: { url: string },
+) {
+  const reddit = target.id.startsWith("reddit-");
+  const present = pending.beforeSubmission.some(
+    (item) =>
+      item.url === page.url &&
+      (!reddit ||
+        Date.parse(item.capturedAt) <= Date.parse(pending.attemptedAt)) &&
+      promotionObservationText(item.text).includes(receipt.quote),
+  );
+  if (present)
     throw new Error("Receipt confirmation was already present before this run");
 }
 
@@ -140,12 +157,4 @@ function assertRedditReceipt(
     throw new Error(
       "Reddit receipt must match content entered by this occurrence",
     );
-  if (
-    pending.beforeSubmission.some(
-      (item) =>
-        item.url === page.url &&
-        promotionObservationText(item.text).includes(receipt.quote),
-    )
-  )
-    throw new Error("Receipt confirmation was already present before this run");
 }

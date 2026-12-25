@@ -218,3 +218,30 @@ describe("task receipt validation", () => {
     },
   );
 });
+
+function seenAt(capturedAt: string) {
+  return {
+    target,
+    pending: {
+      ...pending,
+      beforeSubmission: [
+        { id: "seen", capturedAt, url: page.url, text: page.text },
+      ],
+    },
+    page,
+    receipt,
+  };
+}
+
+describe("a new Reddit post the agent opened again", () => {
+  it("is accepted when the page was captured after submitting", () => {
+    expect(() =>
+      assertPromotionTaskReceipt(seenAt("2026-10-26T12:01:30.000Z")),
+    ).not.toThrow();
+  });
+  it("is refused when the page was captured before submitting", () => {
+    expect(() =>
+      assertPromotionTaskReceipt(seenAt("2026-10-26T11:59:59.000Z")),
+    ).toThrow("already present");
+  });
+});
