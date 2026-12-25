@@ -850,3 +850,27 @@ describe("test-engine test_cases concurrent and chunked sync", () => {
     }
   });
 });
+
+describe("test_executions indexes", () => {
+  it("replace the test/date index with a valid covering one", async () => {
+    if (handle === undefined) {
+      throw new Error("Test database handle was not initialized");
+    }
+    const rows = await handle.prisma.$queryRaw<
+      { valid: boolean; definition: string }[]
+    >`
+      SELECT indisvalid AS valid, pg_get_indexdef(indexrelid) AS definition
+      FROM pg_index
+      WHERE indrelid = 'test_executions'::regclass
+        AND pg_get_indexdef(indexrelid) LIKE '%(test_case_id, created_at)%'
+    `;
+    expect(rows).toEqual([
+      {
+        valid: true,
+        definition: expect.stringMatching(
+          /covering_idx .*\(test_case_id, created_at\) INCLUDE \(duration_ms, status\)$/u,
+        ),
+      },
+    ]);
+  });
+});
