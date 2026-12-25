@@ -204,13 +204,15 @@ thread and the command channel. The collector is split by concern under
 - `collector`: the two-second tick loop and its `ObservationTickContext`.
 - `pairing`: `handle_command`, `poll_pairing`, and `disconnect`.
 - `upload`: `upload_pending` and `apply_observation_receipt`.
+- `backend_outcome`: records what each backend call returned.
 - `gameflow`: one gameflow pass (`collect_once`, `collect_match_state`) and the
   lobby binding it carries.
 - `profile`, `history`, `clash`, `collection`: the independent, budgeted
   workers and the schedule that drives them.
 - `live_game`: the per-tick live game poll over `scout_client_core::live`; see
   "Live game state".
-- `replay`: replay scanning, offers, and upload.
+- `replay`: replay scanning. Its parts are `file` (a file's identity), `offer`,
+  `delivery`, `event` (diagnostics), and `inventory`.
 - `observe`: `ObservationSlot` and the `enqueue_*` functions that turn endpoint
   reads into outbox entries.
 - `state`: `RuntimeState`, `GameflowPhase` (re-exported from `scout_client_core::live::gameflow`), and the
