@@ -1160,7 +1160,7 @@
     "packages/homelab/src/cdk8s/src/misc/network-policies.ts": 426,
     "packages/homelab/src/cdk8s/src/misc/s3-static-site.ts": 473,
     "packages/homelab/src/cdk8s/src/platform-model/rules.ts": 409,
-    "packages/homelab/src/cdk8s/src/resources/argo-applications/games/minecraft-tsmc.ts": 472,
+    "packages/homelab/src/cdk8s/src/resources/argo-applications/games/minecraft-tsmc.ts": 471,
     "packages/homelab/src/cdk8s/src/resources/argo-applications/observability/loki.ts": 464,
     "packages/homelab/src/cdk8s/src/resources/argo-applications/observability/prometheus.ts": 478,
     "packages/homelab/src/cdk8s/src/resources/argo-applications/platform/argocd.ts": 418,

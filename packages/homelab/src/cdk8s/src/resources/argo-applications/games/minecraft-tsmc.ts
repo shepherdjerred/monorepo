@@ -4,6 +4,7 @@ import { publicHostname, tailnetService } from "homelab/src/platform-model.ts";
 import { siteAnalyticsConfiguration } from "@shepherdjerred/homelab/cdk8s/src/misc/analytics.ts";
 import { createMinecraftProxyTrust } from "@shepherdjerred/homelab/cdk8s/src/misc/minecraft/proxy-trust.ts";
 import { createMinecraftPublicStatus } from "@shepherdjerred/homelab/cdk8s/src/misc/minecraft/public-status.ts";
+import { createMinecraftTsmcDataVolume } from "@shepherdjerred/homelab/cdk8s/src/misc/minecraft/tsmc-data-volume.ts";
 import { createMinecraftTsmcEgress } from "@shepherdjerred/homelab/cdk8s/src/misc/minecraft/tsmc-egress.ts";
 import {
   createMinecraftTsmcMetrics,
@@ -113,6 +114,7 @@ export function createMinecraftTsmcResources(chart: Chart): void {
   createMinecraftPublicStatus(chart);
   createMinecraftTsmcEgress(chart);
   createMinecraftTsmcMetrics(chart);
+  createMinecraftTsmcDataVolume(chart);
   // The Storm bridge credentials. Required fields (UPPERCASE_SNAKE labels, matching
   // the env-var ref below): DISCORD_BOT_TOKEN. Channel routing lives in Git.
   onePasswordSecret(
@@ -176,10 +178,7 @@ export function createMinecraftTsmcResources(chart: Chart): void {
   // The companion updates routes before the server's player-offline gate.
   // A numeric target port keeps both revisions of the StatefulSet routable.
   new KubeService(chart, LIVEMAP_SERVICE, {
-    metadata: {
-      name: LIVEMAP_SERVICE,
-      namespace: NAMESPACE,
-    },
+    metadata: { name: LIVEMAP_SERVICE, namespace: NAMESPACE },
     spec: {
       selector: { app: "minecraft-tsmc" },
       ports: [
