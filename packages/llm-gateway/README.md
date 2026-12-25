@@ -314,6 +314,38 @@ provider-reported cost after complimentary usage, and track subscription credits
 separately when calculating cash spend.
 [OpenAI's complimentary token policy](https://help.openai.com/en/articles/10306912-sharing-feedback-evaluation-and-fine-tuning-data-and-api-inputs-and-outputs-with-openai#complimentary-tokens-on-prompts-and-completions-shared-with-openai)
 
+### Turns whose cost is unknown
+
+A turn with basis `unknown` can still have cost money: its caller left, its connection
+broke, or its provider never said what it used. Budgets count an estimate for it, in
+`estimated_cost_usd`. Spend never includes that estimate.
+
+- **Input** is one token for every 4 bytes of the request's text. An image or a file
+  counts as 1,600 tokens, however long its encoded text is. A model that writes text reads
+  at most its context window. All input counts at the full price, since nobody said what
+  came from a cache, so a long cached conversation can count many times its real cost.
+- **Output** is what a stream had sent when it ended. If nothing arrived, it is the
+  request's own output limit, up to 4,096 tokens. Hidden reasoning is not counted.
+- **A Realtime response** counts like the one before it in the same session, or as 4,096
+  output tokens if it is the first.
+- **No estimate** exists for a model without a price, for images and audio, or for a
+  subscription turn. Turns from before migration 23 have none either, so they count
+  nothing, as before.
+
+Soft and hard limits both read cost plus estimates; a soft limit only warns. `/budgets`
+and `/shared-budgets` report the estimated part as `estimated_usd`, next to `spent_usd`.
+An estimate counts until the budget's period ends or an operator clears it. The price
+backfill cannot replace it, because it prices from stored usage and these turns have none.
+The one exception is a model that the catalog later lists as free at the time of the turn:
+the backfill then sets its cost to zero, and the estimate no longer counts.
+
+If an estimate is far too high and holds up a key, find the turn through
+`GET /sessions/{session_key}/turns` and clear it. The totals follow at once.
+
+```sql
+UPDATE spend_events SET estimated_cost_usd = NULL WHERE id = '<turn>';
+```
+
 ### Daily totals
 
 Budgets read `spend_daily_totals`, which holds one sum per UTC day, billing mode,
@@ -327,7 +359,8 @@ price backfill, and SQL by hand, including `DELETE` and `TRUNCATE`.
 - The admin API keeps the row of a deleted key, so its totals stay as they are. If the
   row is deleted in SQL, its spend moves to the total without a key. It counts in shared
   budgets either way.
-- `GET /budgets/totals-check` compares every total with its turns. It returns the number
+- Costs and estimates have a column each, and budgets read their sum.
+- `GET /budgets/totals-check` compares both with the turns. It returns the number
   `checked`, the number `different` and up to 50 `examples`, and never changes a total.
   Temporal's `llm-budget-totals-check` Schedule asks daily through
   `POST /internal/v1/budgets/totals-check`, and `LlmGatewayBudgetTotalsWrong` alerts on
@@ -355,19 +388,19 @@ All `/admin/v1/*` routes require `Authorization: Bearer $ADMIN_TOKEN`.
 
 ### Policy
 
-| Route                                                                   | Purpose                                                      |
-| ----------------------------------------------------------------------- | ------------------------------------------------------------ |
-| `GET`, `POST /keys`                                                     | List keys with spend and current rate, or create one         |
-| `PATCH /keys/{id}`                                                      | Change limits, allowed providers and models, or metadata     |
-| `POST /keys/{id}/toggle`                                                | Enable or disable a key                                      |
-| `POST /keys/{id}/rotate`                                                | Replace the secret; `{"grace_seconds": n}` keeps the old one |
-| `DELETE /keys/{id}`                                                     | Revoke a key for good                                        |
-| `GET`, `PUT /budgets`, `DELETE /budgets/{id}`                           | Budgets of one key, with what is spent, reserved and left    |
-| `GET`, `PUT /shared-budgets`, `DELETE /shared-budgets/{id}`             | Budgets across keys, reported the same way                   |
-| `GET /budgets/totals-check`                                             | Whether the totals that budgets read equal the turns         |
-| `GET`, `PUT /kill-switches`, `DELETE /kill-switches/{id}`               | Kill switches                                                |
-| `GET`, `PUT /connect-passthrough`, `DELETE /connect-passthrough/{host}` | Subscription hosts to tunnel without decrypting              |
-| `GET /audit-log`                                                        | Policy changes, newest first                                 |
+| Route                                                                   | Purpose                                                              |
+| ----------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| `GET`, `POST /keys`                                                     | List keys with spend and current rate, or create one                 |
+| `PATCH /keys/{id}`                                                      | Change limits, allowed providers and models, or metadata             |
+| `POST /keys/{id}/toggle`                                                | Enable or disable a key                                              |
+| `POST /keys/{id}/rotate`                                                | Replace the secret; `{"grace_seconds": n}` keeps the old one         |
+| `DELETE /keys/{id}`                                                     | Revoke a key for good                                                |
+| `GET`, `PUT /budgets`, `DELETE /budgets/{id}`                           | Budgets of one key, with what is spent, estimated, reserved and left |
+| `GET`, `PUT /shared-budgets`, `DELETE /shared-budgets/{id}`             | Budgets across keys, reported the same way                           |
+| `GET /budgets/totals-check`                                             | Whether the totals that budgets read equal the turns                 |
+| `GET`, `PUT /kill-switches`, `DELETE /kill-switches/{id}`               | Kill switches                                                        |
+| `GET`, `PUT /connect-passthrough`, `DELETE /connect-passthrough/{host}` | Subscription hosts to tunnel without decrypting                      |
+| `GET /audit-log`                                                        | Policy changes, newest first                                         |
 
 - Kill switches, budgets and rate limits apply to API traffic only. No kill switch, not
   even the global one, stops subscription traffic through the CONNECT proxy.
@@ -524,9 +557,11 @@ replaces the stored one:
 `POST /finance/backfill` prices each turn from its stored usage, at the catalog
 price in force when it ran. It never changes a turn that has a price. The default
 is a dry run, which reports rows and dollars per model and, for each budget, its
-change in the current day, week and month. `newly_exceeded` marks a budget that
-would start refusing requests. A dry run reads at most 500,000 turns. If `next` is not
-`null`, there are more, and the report covers only those before it. `{"dry_run": false}` prices one page of at most
+change in the current day, week and month, beyond the estimates that count
+already. `newly_exceeded` marks a budget that would start refusing requests. A
+dry run reads at most 500,000 turns. If `next` is not `null`, there are more,
+and the report covers only those before it. `{"dry_run": false}` prices one page
+of at most
 1000 turns; send `next` back as `after` until it is `null`. Temporal's
 `llm-price-backfill` Schedule does this daily through
 `POST /internal/v1/spend/backfill`, which accepts

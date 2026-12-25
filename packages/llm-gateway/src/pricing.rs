@@ -100,6 +100,17 @@ pub(crate) fn price_subscription_turn<'a>(
     price_subscription_usage(catalog, turn.provider, model, &turn.usage, turn.ended_at)
 }
 
+impl SpendEventRecord {
+    /// What budgets count. PostgreSQL has the same rule in `open_estimate_usd`.
+    pub(crate) fn budget_usd(&self) -> f64 {
+        let estimate = self.details.estimated_cost_usd;
+        self.cost_usd
+            + estimate
+                .filter(|_| self.cost_basis == Some(CostBasis::Unknown))
+                .unwrap_or(0.0)
+    }
+}
+
 impl CapturedTurn {
     pub(crate) fn price_subscription(&mut self, catalog: Option<&ModelCatalog>) {
         if self.catalog_cost_usd.is_none()
@@ -160,6 +171,7 @@ impl CapturedTurn {
             complimentary_discount_usd: self.complimentary_discount_usd,
             fallback_count: self.fallback_count,
             span_id: Some(self.span_id.clone()).filter(|id| !id.is_empty()),
+            estimated_cost_usd: None,
         }
     }
 

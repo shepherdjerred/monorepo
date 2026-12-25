@@ -15,6 +15,8 @@ pub(super) struct ResponseFacts {
     pub(super) usage: NormalizedUsage,
     pub(super) model: Option<String>,
     pub(super) ttft_ms: Option<u64>,
+    /// About how many tokens of a stream arrived. Zero for a response sent whole.
+    pub(super) streamed_tokens: u64,
 }
 
 /// Watches a response body without buffering or altering it. Bytes it cannot understand cost only
@@ -134,11 +136,11 @@ struct Context<'a> {
 impl Context<'_> {
     fn record(&mut self, document: Document, is_stream: bool) {
         let facts = &mut *self.facts;
-        if facts.ttft_ms.is_none()
-            && (is_stream || document.in_chunk_array)
-            && document.has_output()
-        {
-            facts.ttft_ms = u64::try_from(self.started.elapsed().as_millis()).ok();
+        if (is_stream || document.in_chunk_array) && document.has_output() {
+            facts.streamed_tokens += document.output_tokens();
+            if facts.ttft_ms.is_none() {
+                facts.ttft_ms = u64::try_from(self.started.elapsed().as_millis()).ok();
+            }
         }
         let images = document.image_count(self.operation == Operation::Images);
         facts.usage.image_count = facts.usage.image_count.saturating_add(images);

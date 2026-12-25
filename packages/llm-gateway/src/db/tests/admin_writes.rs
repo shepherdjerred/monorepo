@@ -150,7 +150,8 @@ async fn postgres_deleted_keys_never_authenticate_again() -> TestResult {
     assert!(store.find_virtual_key_by_hash("hash-a").await?.is_none());
     let day_ago = now - Duration::days(1);
     let owner = BudgetOwner::VirtualKey(key.id);
-    assert_eq!(store.budget_spend(owner, day_ago).await?, (2.5, 0.0));
+    let spend = store.budget_spend(owner, day_ago).await?;
+    assert_eq!((spend.spent_usd, spend.reserved_usd), (2.5, 0.0));
     let again = store
         .create_virtual_key(input(), "gw_b".to_owned(), "hash-b".to_owned())
         .await?;

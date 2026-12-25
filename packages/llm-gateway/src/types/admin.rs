@@ -56,14 +56,24 @@ pub enum BudgetOwner {
     AllProviders,
 }
 
+/// What counts against a budget.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct BudgetSpend {
+    pub spent_usd: f64,
+    pub estimated_usd: f64,
+    pub reserved_usd: f64,
+}
+
 /// Where a budget stands in its current period.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct BudgetStanding {
     pub spent_usd: f64,
+    /// For turns whose cost is unknown. Not part of `spent_usd`, but it counts as well.
+    pub estimated_usd: f64,
     /// Held for batches that are admitted but not settled.
     pub reserved_usd: f64,
     pub remaining_usd: f64,
-    /// Spent and reserved as a share of the hard limit. Requests are refused from 1.
+    /// Spent, estimated and reserved as a share of the hard limit. Requests are refused from 1.
     pub utilization_ratio: f64,
     pub resets_at: DateTime<Utc>,
     pub soft_exceeded: bool,
@@ -71,14 +81,18 @@ pub struct BudgetStanding {
 
 impl BudgetStanding {
     pub(crate) fn new(
-        spent_usd: f64,
-        reserved_usd: f64,
+        BudgetSpend {
+            spent_usd,
+            estimated_usd,
+            reserved_usd,
+        }: BudgetSpend,
         (soft_limit_usd, hard_limit_usd): (Option<f64>, f64),
         resets_at: DateTime<Utc>,
     ) -> Self {
-        let debit = spent_usd + reserved_usd;
+        let debit = spent_usd + estimated_usd + reserved_usd;
         Self {
             spent_usd,
+            estimated_usd,
             reserved_usd,
             remaining_usd: (hard_limit_usd - debit).max(0.0),
             utilization_ratio: if hard_limit_usd > 0.0 {
@@ -138,12 +152,12 @@ pub trait AdminStore: SpendLedger + PassthroughStore {
     async fn delete_kill_switch(&self, id: Uuid) -> Result<(), GatewayError>;
     /// Keys without usage are absent.
     async fn key_usage(&self, now: DateTime<Utc>) -> Result<HashMap<Uuid, KeyUsage>, GatewayError>;
-    /// Settled spend since `since`, and what is reserved now.
+    /// Settled spend and estimates since `since`, and what is reserved now.
     async fn budget_spend(
         &self,
         owner: BudgetOwner,
         since: DateTime<Utc>,
-    ) -> Result<(f64, f64), GatewayError>;
+    ) -> Result<BudgetSpend, GatewayError>;
     async fn audit_log(&self, query: AuditQuery) -> Result<Vec<AuditEntry>, GatewayError>;
 }
 

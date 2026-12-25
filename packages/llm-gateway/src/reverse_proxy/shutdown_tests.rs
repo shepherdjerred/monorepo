@@ -176,7 +176,9 @@ async fn a_realtime_response_that_is_cut_off_is_unknown_and_an_idle_session_free
             ws.next().await.ok_or("no realtime frame")??;
         }
         drop(ws);
-        assert_eq!(gw.spend().await?.cost_basis, Some(basis));
+        let spend = gw.spend().await?;
+        assert_eq!(spend.cost_basis, Some(basis));
+        assert_eq!(spend.details.estimated_cost_usd.is_some(), asks);
         assert_eq!(gw.spend_event_count().await, 1);
     }
     Ok(())

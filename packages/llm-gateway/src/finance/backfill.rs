@@ -92,6 +92,8 @@ struct UnpricedTurn {
     provider: String,
     model: String,
     usage: NormalizedUsage,
+    /// What budgets count for it now.
+    estimate_usd: f64,
 }
 
 struct Price {
@@ -116,7 +118,7 @@ impl Price {
     }
 }
 
-/// A price that would count against budgets.
+/// What a price would add to budgets, beyond the estimate that they count already.
 struct Added {
     key: Option<Uuid>,
     provider: String,
@@ -161,7 +163,7 @@ impl Tally {
             provider: turn.provider,
             is_api,
             at: turn.position.created_at,
-            usd,
+            usd: usd - turn.estimate_usd,
         });
     }
 
@@ -205,6 +207,7 @@ fn decode_turn(row: &PgRow) -> Result<UnpricedTurn, GatewayError> {
         billing_mode: column(row, "billing_mode")?,
         provider: column(row, "provider")?,
         model: column(row, "model")?,
+        estimate_usd: column(row, "estimate_usd")?,
         usage: NormalizedUsage {
             input_tokens: count("input_tokens")?,
             cached_input_tokens: count("cached_input_tokens")?,
@@ -263,7 +266,9 @@ impl Finance {
              input_tokens, cached_input_tokens, cache_read_tokens, cache_write_tokens, \
              cache_write_5m_tokens, cache_write_1h_tokens, output_tokens, reasoning_tokens, \
              audio_input_tokens, cached_audio_input_tokens, audio_output_tokens, \
-             audio_duration_seconds, web_search_requests FROM counted_spend WHERE ",
+             audio_duration_seconds, web_search_requests, \
+             open_estimate_usd(cost_basis, estimated_cost_usd)::float8 AS estimate_usd \
+             FROM counted_spend WHERE ",
             unpriced_sql!()
         ));
         if let Some(after) = after {

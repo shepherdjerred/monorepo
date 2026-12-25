@@ -2,13 +2,15 @@
 
 use super::keys::key_not_found;
 use super::{MemoryStore, PostgresStore, map_sqlx_err};
-use crate::anthropic_batch::ledger::reserved_usd;
+use crate::anthropic_batch::ledger::{estimated_since, reserved_usd};
 use crate::db::report_pool::report;
 use crate::types::admin::{
-    ACTOR, AdminStore, AuditEntry, AuditQuery, BudgetOwner, KeyUsage, VirtualKeyPatch,
+    ACTOR, AdminStore, AuditEntry, AuditQuery, BudgetOwner, BudgetSpend, KeyUsage, VirtualKeyPatch,
 };
 use crate::types::limits::{LimitStore, RATE_LIMIT_WINDOW_SECONDS};
-use crate::types::{GatewayError, GatewayStore, Provider, VirtualKeyRecord};
+use crate::types::{
+    BillingMode, GatewayError, GatewayStore, Provider, SpendEventRecord, VirtualKeyRecord,
+};
 use async_trait::async_trait;
 use chrono::{DateTime, Duration, Utc};
 use sqlx::{Postgres, Transaction};
@@ -178,7 +180,7 @@ impl AdminStore for PostgresStore {
         &self,
         owner: BudgetOwner,
         since: DateTime<Utc>,
-    ) -> Result<(f64, f64), GatewayError> {
+    ) -> Result<BudgetSpend, GatewayError> {
         let (debit, reserved) = match owner {
             BudgetOwner::VirtualKey(id) => (
                 self.budget_debit_since(id, since).await?,
@@ -196,8 +198,18 @@ impl AdminStore for PostgresStore {
                 reserved_usd(&self.pool, None).await?,
             ),
         };
-        // A batch may settle between the two reads.
-        Ok(((debit - reserved).max(0.0), reserved))
+        let (key, provider) = match owner {
+            BudgetOwner::VirtualKey(id) => (Some(id), None),
+            BudgetOwner::Provider(provider) => (None, Some(provider)),
+            BudgetOwner::AllProviders => (None, None),
+        };
+        let estimated = estimated_since(&self.pool, key, provider, since).await?;
+        // A batch may settle, or a turn get its price, between these reads.
+        Ok(BudgetSpend {
+            spent_usd: (debit - reserved - estimated).max(0.0),
+            estimated_usd: estimated,
+            reserved_usd: reserved,
+        })
     }
 
     async fn audit_log(&self, query: AuditQuery) -> Result<Vec<AuditEntry>, GatewayError> {
@@ -329,14 +341,26 @@ impl AdminStore for MemoryStore {
         &self,
         owner: BudgetOwner,
         since: DateTime<Utc>,
-    ) -> Result<(f64, f64), GatewayError> {
-        let shared = |provider: Option<Provider>| self.shared_debit_since(provider, since);
-        let spent = match owner {
-            BudgetOwner::VirtualKey(id) => self.budget_debit_since(id, since).await?,
-            BudgetOwner::Provider(provider) => shared(Some(provider)).await?,
-            BudgetOwner::AllProviders => shared(None).await?,
+    ) -> Result<BudgetSpend, GatewayError> {
+        let is_counted = |event: &&SpendEventRecord| {
+            event.created_at >= since
+                && match owner {
+                    BudgetOwner::VirtualKey(id) => event.virtual_key_id == Some(id),
+                    BudgetOwner::Provider(provider) => {
+                        event.billing_mode == BillingMode::Api && event.provider == provider.into()
+                    }
+                    BudgetOwner::AllProviders => event.billing_mode == BillingMode::Api,
+                }
         };
-        Ok((spent, 0.0))
+        let state = self.state.read().await;
+        let events = state.spend_events.iter().filter(is_counted);
+        Ok(
+            events.fold(BudgetSpend::default(), |sum, event| BudgetSpend {
+                spent_usd: sum.spent_usd + event.cost_usd,
+                estimated_usd: sum.estimated_usd + event.budget_usd() - event.cost_usd,
+                reserved_usd: 0.0,
+            }),
+        )
     }
 
     async fn audit_log(&self, _query: AuditQuery) -> Result<Vec<AuditEntry>, GatewayError> {

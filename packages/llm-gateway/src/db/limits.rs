@@ -6,7 +6,9 @@ use crate::types::limits::{
     LimitStore, RATE_LIMIT_WINDOW_SECONDS, RateAdmission, RateOutcome, RateUsage, SharedBudget,
     SharedBudgetEnforcement,
 };
-use crate::types::{BillingMode, BudgetPeriod, GatewayError, Provider, VirtualKeyRecord};
+use crate::types::{
+    BillingMode, BudgetPeriod, GatewayError, Provider, SpendEventRecord, VirtualKeyRecord,
+};
 use async_trait::async_trait;
 use chrono::{DateTime, DurationRound, TimeDelta, Utc};
 use uuid::Uuid;
@@ -308,7 +310,7 @@ impl LimitStore for MemoryStore {
             .iter()
             .filter(|e| e.billing_mode == BillingMode::Api && e.created_at >= since)
             .filter(|e| provider.is_none_or(|p| e.provider == p.into()))
-            .map(|e| e.cost_usd)
+            .map(SpendEventRecord::budget_usd)
             .sum())
     }
 

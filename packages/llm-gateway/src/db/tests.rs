@@ -10,6 +10,8 @@ mod shared_limits;
 #[cfg(feature = "postgres-tests")]
 mod spend_details;
 #[cfg(feature = "postgres-tests")]
+mod spend_estimates;
+#[cfg(feature = "postgres-tests")]
 mod spend_totals;
 
 fn sample_trace(started_at: DateTime<Utc>) -> TraceArchiveRow {

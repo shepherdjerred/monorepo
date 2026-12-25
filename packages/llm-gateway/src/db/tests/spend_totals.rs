@@ -16,7 +16,7 @@ use serde_json::{Value, json};
 use sqlx::{Connection, PgConnection, PgPool};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
-type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
+pub(super) type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 
 const MIGRATION: &str = include_str!("../../../migrations/0018_spend_daily_totals.sql");
 const PROVIDERS: [&str; 3] = ["openai", "anthropic", "google"];
@@ -48,7 +48,7 @@ async fn insert(conn: &mut PgConnection, turn: &Turn) -> Result<(), sqlx::Error>
     Ok(())
 }
 
-async fn create_key(store: &PostgresStore) -> Result<Uuid, GatewayError> {
+pub(super) async fn create_key(store: &PostgresStore) -> Result<Uuid, GatewayError> {
     let input = CreateVirtualKeyInput {
         name: Uuid::new_v4().to_string(),
         ..Default::default()
@@ -63,7 +63,7 @@ async fn check(pool: &PgPool) -> TestResult<Value> {
     Ok(reports.check_budget_totals().await?)
 }
 
-async fn assert_totals_agree(pool: &PgPool) -> TestResult {
+pub(super) async fn assert_totals_agree(pool: &PgPool) -> TestResult {
     let report = check(pool).await?;
     assert_eq!(report["different"], 0, "{report}");
     assert_eq!(report["examples"], json!([]));
@@ -71,7 +71,11 @@ async fn assert_totals_agree(pool: &PgPool) -> TestResult {
 }
 
 /// Every budget sum there is for `keys`, from the totals or from the turns.
-async fn budget_sums(pool: &PgPool, keys: &[Uuid], from_turns: bool) -> TestResult<Vec<f64>> {
+pub(super) async fn budget_sums(
+    pool: &PgPool,
+    keys: &[Uuid],
+    from_turns: bool,
+) -> TestResult<Vec<f64>> {
     let mut tx = pool.begin().await?;
     sqlx::query("UPDATE budget_sums SET source = $1")
         .bind(if from_turns { "turns" } else { "totals" })
@@ -132,7 +136,7 @@ async fn change_spend(pool: &PgPool, keys: &[Uuid], seed: u64) -> TestResult {
         let mut tx = conn.begin().await?;
         change_many_totals(&mut tx).await?;
         for _ in 0..=dice.below(4) {
-            let sql = match dice.below(9) {
+            let sql = match dice.below(12) {
                 0 => "UPDATE spend_events SET cost_usd = cost_usd * 1.37 WHERE duration_ms = 1",
                 1 => {
                     "UPDATE spend_events SET created_at = created_at - INTERVAL '9 hours' \
@@ -147,6 +151,15 @@ async fn change_spend(pool: &PgPool, keys: &[Uuid], seed: u64) -> TestResult {
                     "UPDATE spend_events turn SET duplicate_of = CASE WHEN duplicate_of IS NULL \
                      THEN (SELECT id FROM spend_events kept WHERE kept.id <> turn.id LIMIT 1) END \
                      WHERE virtual_key_id IS NULL AND get_byte(uuid_send(id), 3) < 80"
+                }
+                5 => {
+                    "UPDATE spend_events SET cost_usd = 0, cost_basis = 'unknown', \
+                       estimated_cost_usd = duration_ms * 0.0123 \
+                     WHERE get_byte(uuid_send(id), 4) < 60"
+                }
+                6 => {
+                    "UPDATE spend_events SET cost_usd = 0.031, cost_basis = 'catalog' \
+                     WHERE cost_basis = 'unknown' AND get_byte(uuid_send(id), 5) < 90"
                 }
                 _ => {
                     let turn = dice.turn(keys)?;
@@ -275,6 +288,7 @@ async fn postgres_a_wrong_total_is_reported_and_only_a_rebuild_corrects_it() -> 
     let correct = budget_sums(pool, &[], true).await?;
     for wrong in [
         "UPDATE spend_daily_totals SET cost_usd = cost_usd + 0.0000001",
+        "UPDATE spend_daily_totals SET estimated_usd = estimated_usd + 0.0000001",
         "DELETE FROM spend_daily_totals",
         "INSERT INTO spend_daily_totals VALUES ('2020-01-01', 'api', 'openai', NULL, 1)",
     ] {
@@ -324,7 +338,7 @@ async fn postgres_a_budget_reached_exactly_is_reached() -> TestResult {
     Ok(schema.drop().await?)
 }
 
-fn unpriced(key: Uuid, minutes_ago: i64) -> SpendEventRecord {
+pub(super) fn unpriced(key: Uuid, minutes_ago: i64) -> SpendEventRecord {
     SpendEventRecord {
         id: Uuid::new_v4(),
         virtual_key_id: Some(key),
@@ -456,14 +470,10 @@ async fn postgres_totals_migration_counts_spend_recorded_while_it_runs() -> Test
         ready.notified().await;
         let mut tx = pool.begin().await?;
         sqlx::raw_sql(MIGRATION).execute(&mut *tx).await?;
-        // Wait until at least one concurrent recorder blocks on the migration lock,
-        // verifying that blocked writers neither fail nor lose a turn on commit.
+        // Wait until a concurrent recorder blocks on the migration lock.
         for _ in 0..200 {
             let waiting: i64 = sqlx::query_scalar(
-                "SELECT COUNT(*) FROM pg_stat_activity \
-                 WHERE datname = current_database() \
-                   AND wait_event_type = 'Lock' \
-                   AND state = 'active'",
+                "SELECT COUNT(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND state = 'active'",
             )
             .fetch_one(pool)
             .await?;
@@ -477,6 +487,10 @@ async fn postgres_totals_migration_counts_spend_recorded_while_it_runs() -> Test
         Ok(())
     };
     let (recorded, ()) = tokio::try_join!(try_join_all((0..6).map(recorder)), migrate())?;
+    // What migration 21 adds and the check reads.
+    sqlx::query("ALTER TABLE spend_daily_totals ADD estimated_usd NUMERIC NOT NULL DEFAULT 0")
+        .execute(pool)
+        .await?;
     let rows: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM spend_events")
         .fetch_one(pool)
         .await?;

@@ -50,6 +50,44 @@ async fn a_soft_limit_warns_the_caller_and_a_hard_limit_refuses() -> TestResult 
     Ok(())
 }
 
+/// A provider that sends a stream but never says what it used.
+#[tokio::test]
+async fn a_hard_limit_counts_what_turns_of_unknown_cost_may_have_cost() -> TestResult {
+    let stream = || async {
+        let delta = r#"{"model":"gpt-6-luna","choices":[{"delta":{"content":"abcdefgh"}}]}"#;
+        let events = format!("data: {delta}\n\n").repeat(100);
+        ([("content-type", "text/event-stream")], events)
+    };
+    let gw = Gateway::start(Router::new().route("/v1/chat/completions", post(stream))).await?;
+    let path = "/openai/v1/chat/completions";
+    let answered = ask(&gw, path).await?;
+    assert_eq!(answered.status(), StatusCode::OK);
+    answered.text().await?;
+    let spend = gw.spend().await?;
+    assert_eq!(spend.cost_usd, 0.0);
+    let estimate = spend.details.estimated_cost_usd.ok_or("no estimate")?;
+    // 200 tokens arrived, far fewer than are assumed of an answer that nobody saw.
+    let of_output = |tokens| {
+        let usage = crate::types::NormalizedUsage {
+            output_tokens: tokens,
+            ..Default::default()
+        };
+        super::tests::load_test_catalog().map(|c| c.compute_cost_usd(MODEL, &usage, Utc::now()))
+    };
+    assert!(Some(estimate) > of_output(200)?);
+    assert!(Some(estimate) < of_output(300)?);
+
+    gw.set_shared_budget(None, estimate / 2.0, estimate * 2.0)
+        .await?;
+    let warned = ask(&gw, path).await?;
+    assert_eq!(warned.status(), StatusCode::OK);
+    assert!(warned.headers().contains_key(BUDGET_WARNING_HEADER));
+    gw.set_shared_budget(None, 0.0, estimate).await?;
+    let refused = ask(&gw, path).await?;
+    assert_eq!(refused.status(), StatusCode::TOO_MANY_REQUESTS);
+    Ok(())
+}
+
 #[tokio::test]
 async fn a_request_that_is_too_large_is_refused_in_the_format_of_its_api() -> TestResult {
     let gw = Gateway::start(Router::new().fallback(|| async { axum::Json(json!({})) })).await?;
