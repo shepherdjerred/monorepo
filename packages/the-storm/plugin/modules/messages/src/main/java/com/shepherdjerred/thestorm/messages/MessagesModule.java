@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.messages;
 
 import com.shepherdjerred.thestorm.core.commands.CatalogCommands;
 import com.shepherdjerred.thestorm.core.expansion.ManagedGameplay;
+import com.shepherdjerred.thestorm.core.hud.TabFrameOwner;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.StormModule;
 import com.shepherdjerred.thestorm.core.players.HostPresence;
@@ -100,7 +101,13 @@ public final class MessagesModule implements StormModule {
     var tab =
         new TabFrame(
             MiniText.parse(config.tab().header(), "tab.header"),
-            MiniText.parse(config.tab().footer(), "tab.footer"));
+            MiniText.parse(config.tab().footer(), "tab.footer"),
+            id ->
+                context
+                    .services()
+                    .find(TabFrameOwner.class)
+                    .filter(game -> game.owns(id))
+                    .isPresent());
     var server = context.plugin().getServer();
     var seasonal =
         new SeasonalPresence(lines -> {

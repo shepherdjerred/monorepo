@@ -349,11 +349,15 @@ final class KitListener implements Listener {
     }
   }
 
-  /** An RPG explodes where it hits a block. */
+  /** An RPG explodes where it hits a block; any other arrow stays there. */
   @EventHandler(priority = EventPriority.HIGHEST)
   void onProjectileHit(ProjectileHitEvent event) {
     if (runner.powers().projectiles().hit(event.getEntity())) {
       event.setCancelled(true);
+    } else if (event.getHitBlock() != null
+        && event.getEntity() instanceof AbstractArrow arrow
+        && arrow.getWorld().equals(context.mapWorld())) {
+      runner.powers().projectiles().landed(arrow);
     }
   }
 

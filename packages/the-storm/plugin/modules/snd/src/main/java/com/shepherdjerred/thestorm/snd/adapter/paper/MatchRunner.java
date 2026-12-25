@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.snd.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.hud.TabFrameOwner;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.core.snapshot.PlayerStates;
 import com.shepherdjerred.thestorm.core.status.PublicGameDirectory;
@@ -185,6 +186,8 @@ final class MatchRunner implements MatchView, MatchEvents {
   private @Nullable Spectating spectating;
   private Optional<Ballot> lastBallot = Optional.empty();
   private final CandidateVisits visits;
+  private final MatchChat matchChat = new MatchChat();
+  private final MatchTab tab = new MatchTab(this);
   private final LobbySettings lobbySettings;
 
   /** The loaded map bots are to be drafted for, once the step's listeners have heard it. */
@@ -230,6 +233,7 @@ final class MatchRunner implements MatchView, MatchEvents {
     this.rotation = new MapRotation<>(parts.maps(), parts.context().random());
     this.visits = new CandidateVisits(this, parts.context(), rotation, parts.keys());
     this.lobbySettings = new LobbySettings(this, parts.context(), parts.config());
+    parts.context().services().provide(TabFrameOwner.class, tab);
     this.match = SndMatch.open(settings(), UUID.randomUUID(), parts.context().random().nextLong());
   }
 
@@ -1050,6 +1054,7 @@ final class MatchRunner implements MatchView, MatchEvents {
                     .render(
                         snapshot,
                         parts.bombs().concealed(BombMarkers.Sabotage.of(MatchRunner.this))));
+        current().ifPresent(snapshot -> tab.render(snapshot, humanEntities()));
         var chat = teamChat;
         if (chat != null) {
           chat.refresh();
@@ -1154,14 +1159,18 @@ final class MatchRunner implements MatchView, MatchEvents {
     }
 
     /**
-     * While previewing, a member who flies out of the map is brought back to its spectator point.
+     * While previewing, a member who flies out of the map is brought back to its spectator point,
+     * and one who changed kit, which grounds them, flies again.
      */
     private void previewTick() {
       var map = currentMap().orElseThrow();
       for (var member : match.members()) {
         entity(member.id())
-            .filter(player -> !member.id().isBot() && !map.containsVisit(Places.at(player)))
-            .ifPresent(player -> move(player, spectatorPoint()));
+            .filter(player -> !member.id().isBot())
+            .ifPresent(player -> {
+              if (!map.containsVisit(Places.at(player))) move(player, spectatorPoint());
+              Overflight.keep(player);
+            });
       }
     }
 
@@ -1733,12 +1742,10 @@ final class MatchRunner implements MatchView, MatchEvents {
       }
     }
 
-    /** A notice, unless it belongs to the death feed and that is off. */
     private void notice(Player player, Notice notice) {
-      if (!features.deathFeed() && Texts.DEATH_FEED.contains(notice.kind())) {
-        return;
+      if (matchChat.tells(player.getUniqueId(), notice, features.deathFeed())) {
+        Texts.notice(player, notice);
       }
-      Texts.notice(player, notice);
     }
 
     /**
@@ -1781,6 +1788,7 @@ final class MatchRunner implements MatchView, MatchEvents {
       awaitingSpectate.remove(id.uuid());
       poisoned.remove(id.uuid());
       frozen.remove(id.uuid());
+      matchChat.left(id.uuid());
       switch (id) {
         case CombatantId.Bot bot -> {
           entity(bot).ifPresent(parts.boards()::hide);
@@ -1822,13 +1830,7 @@ final class MatchRunner implements MatchView, MatchEvents {
                 chat.entered(player.getUniqueId());
               }
               parts.hud().show(player);
-              Texts.info(player, SndCopy.lobbyJoinHint());
-              if (visits.enabled()) {
-                Texts.info(player, SndCopy.lobbyVisitHint());
-              }
-              if (parts.recordings().enabled()) {
-                Texts.info(player, Texts.RECORDING_DISCLOSURE);
-              }
+              matchChat.entered(player, visits.enabled(), parts.recordings().enabled());
             }
           });
     }
@@ -1861,10 +1863,8 @@ final class MatchRunner implements MatchView, MatchEvents {
         // Bots wait in the lobby until the teams are dealt.
         return;
       }
-      player.setGameMode(GameMode.ADVENTURE);
-      player.setAllowFlight(true);
       move(player, Places.location(parts.context().mapWorld(), preview.at()));
-      player.setFlying(true);
+      Overflight.begin(player);
     }
 
     /** A member stands still at their spawn, back on their feet. */

@@ -210,11 +210,8 @@ final class CandidateVisits {
     if (!rotation.visitable(mapId)) return Optional.of(SndCopy.lobbyCandidateStillPreparing());
     var map = rotation.byId(mapId).orElseThrow();
     candidateVisitors.put(player.getUniqueId(), mapId);
-    player.setGameMode(GameMode.ADVENTURE);
-    player.setAllowFlight(true);
     runner.move(player, Places.location(context.mapWorld(), map.definition().spectatorPoint()));
-    player.setFlying(true);
-    player.setFallDistance(0);
+    Overflight.begin(player);
     Texts.info(player, SndCopy.lobbyCandidateVisiting(map.definition().name()));
     return Optional.empty();
   }
@@ -248,6 +245,9 @@ final class CandidateVisits {
       else if (!map.containsVisit(Places.at(player))) {
         runner.move(player, Places.location(context.mapWorld(), map.definition().spectatorPoint()));
         player.setFallDistance(0);
+      } else {
+        // Picking a kit while visiting grounds them.
+        Overflight.keep(player);
       }
     }
   }

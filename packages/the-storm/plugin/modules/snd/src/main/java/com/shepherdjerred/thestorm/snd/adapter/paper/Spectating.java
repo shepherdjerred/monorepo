@@ -62,9 +62,7 @@ final class Spectating implements Listener {
   /** The hotbar slot of the compass. */
   static final int COMPASS_SLOT = 0;
 
-  /**
-   * The hotbar slot of the kit layout item, beside the compass as the original's addItem put it.
-   */
+  /** The hotbar slot of the kit layout item, beside the compass as the original put it. */
   static final int KIT_LAYOUT_SLOT = 1;
 
   /** The hotbar slot of the "Join next game" item. */
@@ -72,6 +70,9 @@ final class Spectating implements Listener {
 
   /** The hotbar slot of the "Start new match" item, held while no human is left fighting. */
   static final int RESTART_SLOT = 7;
+
+  /** The hotbar slot of the lobby's leave item, which the dead hold too. */
+  static final int LEAVE_SLOT = 6;
 
   /** The kits whose {@code getHiddenKit} showed the enemy the default Trooper: Spy, Sacrificial. */
   static final Set<String> HIDDEN_AS_TROOPER = Set.of("spy", "sacrificial");
@@ -169,13 +170,12 @@ final class Spectating implements Listener {
     moved.setFlying(true);
     moved.setInvulnerable(true);
     moved.setCollidable(false);
-    // GameTeam#setDead: the compass, the kit layout item when there are layouts to edit, and the
-    // next game item in the last slot.
     moved.getInventory().setItem(COMPASS_SLOT, compass());
     if (kitLayouts.isPresent()) {
       moved.getInventory().setItem(KIT_LAYOUT_SLOT, kitLayoutItem());
     }
     moved.getInventory().setItem(NEXT_GAME_SLOT, nextGameItem());
+    moved.getInventory().setItem(LEAVE_SLOT, KitFactory.leaveItem(keys));
     if (restartOffered && !runner.isBot(id)) {
       moved.getInventory().setItem(RESTART_SLOT, restartItem());
     }

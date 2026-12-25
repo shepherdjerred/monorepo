@@ -2577,7 +2577,7 @@ Configuration and content live under `server/owned/plugins/TheStorm`:
 - `snd.yml`: the two worlds, the fallback spectator point, how matches fill
   and start (`minHumans`, `targetCombatants`, `maxCombatants`, the 90 s
   countdown, the 30 s no-humans abort, the 20 s `voteLead` the map vote closes
-  before the countdown ends, the 30 s `previewLength` and the 5 s
+  before the countdown ends, the 15 s `previewLength` and the 5 s
   `freezeLength`), the ported rule constants pinned to the code, rewards in
   Search and Destroy credits (10 win / 4 lose plus 1 a kill up to 5, scaled by the
   human share down to the 0.6 `botFloor`, the 2-credit AFK penalty, the
