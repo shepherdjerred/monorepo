@@ -373,6 +373,6 @@ export const EARLY_SCHEDULES = schedulesInNamespace("prod", [
     workflowExecutionTimeout: "2 hours",
     memo: "Price LLM turns whose model joined the catalog after they ran",
     initialPauseNote:
-      "Approve after reviewing the dry run from POST /admin/v1/finance/backfill",
+      "Approve after repeated turns are marked and the dry run from POST /admin/v1/finance/backfill is reviewed. Do not apply prices by hand before that either",
   },
 ]);
