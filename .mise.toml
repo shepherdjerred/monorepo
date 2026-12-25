@@ -60,7 +60,7 @@ golangci-lint = "2.16.0"
 # latest for 1.13.5); a rebuilt asset would also fail mise.lock's checksum.
 "github:php/frankenphp" = { version = "1.13.5", rename_exe = "frankenphp" }
 # Installs PHP-CS-Fixer from packages/storm-forum/composer.lock.
-"github:composer/composer" = { version = "2.11.2", asset_pattern = "composer.phar" }
+"github:composer/composer" = { version = "2.11.3", asset_pattern = "composer.phar" }
 # Release automation (cooklang publish, release commit-backs) shells out to gh
 gh = "2.106.1"
 # CI scripts (bake-images.ts affected-scoping + digest collection) use jq

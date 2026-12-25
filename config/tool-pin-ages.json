@@ -181,10 +181,10 @@
       "source": "https://github.com/php/frankenphp/releases/tag/v1.13.5"
     },
     "github:composer/composer": {
-      "version": "2.11.2",
-      "released": "2026-11-10T09:24:59.000Z",
-      "adopted": "2026-12-24T16:18:50.554Z",
-      "source": "https://github.com/composer/composer/releases/tag/2.11.2"
+      "version": "2.11.3",
+      "released": "2026-11-24T09:24:30.000Z",
+      "adopted": "2026-12-25T20:00:58.543Z",
+      "source": "https://github.com/composer/composer/releases/tag/2.11.3"
     },
     "gh": {
       "version": "2.106.1",
