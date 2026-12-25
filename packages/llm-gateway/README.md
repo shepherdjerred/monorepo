@@ -325,7 +325,8 @@ replaces the stored one:
 price in force when it ran. It never changes a turn that has a price. The default
 is a dry run, which reports rows and dollars per model and, for each budget, its
 change in the current day, week and month. `newly_exceeded` marks a budget that
-would start refusing requests. `{"dry_run": false}` prices one page of at most
+would start refusing requests. A dry run reads at most 500,000 turns. If `next` is not
+`null`, there are more, and the report covers only those before it. `{"dry_run": false}` prices one page of at most
 1000 turns; send `next` back as `after` until it is `null`. Temporal's
 `llm-price-backfill` Schedule does this daily through
 `POST /internal/v1/spend/backfill`, which accepts
