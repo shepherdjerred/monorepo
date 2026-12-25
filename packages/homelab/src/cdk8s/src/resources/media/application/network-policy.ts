@@ -20,7 +20,6 @@ import {
   BROWSER_ENDPOINT,
   LLM_GATEWAY_ENDPOINT,
   MAIL_API_ENDPOINT,
-  PINCHTAB_ENDPOINT,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 
 export function createMediaApplicationNetworkPolicies(
@@ -113,12 +112,6 @@ export function createMediaApplicationNetworkPolicies(
                 {
                   to: [BROWSER_ENDPOINT.namespacePeer()],
                   ports: [BROWSER_ENDPOINT.tcp()],
-                },
-                // Unused. It goes when the PinchTab chart stops admitting this pod:
-                // the fleet policy requires both sides of a rule.
-                {
-                  to: [PINCHTAB_ENDPOINT.namespacePeer()],
-                  ports: [PINCHTAB_ENDPOINT.tcp()],
                 },
                 {
                   to: [MAIL_API_ENDPOINT.peer()],

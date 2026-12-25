@@ -31,7 +31,6 @@ import {
   ANALYTICS_INGEST_ENDPOINT,
   BROWSER_ENDPOINT,
   ERRORS_INGEST_ENDPOINT,
-  PINCHTAB_ENDPOINT,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 import { BROWSER_VAULT_ITEM } from "@shepherdjerred/homelab/cdk8s/src/resources/browser/index.ts";
 import {
@@ -77,12 +76,6 @@ function streambotBrowserBindings(chart: Chart) {
       {
         to: [BROWSER_ENDPOINT.namespacePeer()],
         ports: [BROWSER_ENDPOINT.tcp()],
-      },
-      // Unused. It goes when the PinchTab chart stops admitting this pod:
-      // the fleet policy requires both sides of a rule.
-      {
-        to: [PINCHTAB_ENDPOINT.namespacePeer()],
-        ports: [PINCHTAB_ENDPOINT.tcp()],
       },
     ],
   };

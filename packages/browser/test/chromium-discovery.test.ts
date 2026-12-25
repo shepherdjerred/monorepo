@@ -2,14 +2,19 @@ import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { runBrowserDoctor } from "#core/doctor.ts";
 import {
+  ChromiumAdapter,
   findChromeForTesting,
   findOwnedChrome,
-  legacyPinchtabBrowsersDir,
 } from "#engine/chromium.ts";
 
-async function install(cache: string, revision: string): Promise<string> {
-  const file = path.join(cache, revision, "chrome-linux64", "chrome");
+async function install(
+  cache: string,
+  revision: string,
+  binary = "chrome-linux64/chrome",
+): Promise<string> {
+  const file = path.join(cache, revision, ...binary.split("/"));
   await mkdir(path.dirname(file), { recursive: true });
   await writeFile(file, "");
   await chmod(file, 0o755);
@@ -40,10 +45,37 @@ describe("browser discovery", () => {
 
   it("does not count another tool's browser as ours", async () => {
     expect(await findOwnedChrome(path.join(dir, "missing"))).toBeNull();
-    const legacy = legacyPinchtabBrowsersDir(dir, {
-      LOCALAPPDATA: path.join(dir, "AppData"),
+  });
+
+  it.each([
+    ["Linux x64", "chrome-linux64/chrome"],
+    ["Linux arm64", "chrome-linux-arm64/chrome"],
+    [
+      "macOS arm64",
+      "chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing",
+    ],
+    [
+      "macOS x64",
+      "chrome-mac-x64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing",
+    ],
+    ["Windows x64", "chrome-win64/chrome.exe"],
+  ])("finds what setup installs on %s", async (_platform, binary) => {
+    const installed = await install(dir, "chromium-1248", binary);
+    expect(await findOwnedChrome(dir)).toBe(installed);
+  });
+
+  it("names the fix when no browser is installed", async () => {
+    const report = await runBrowserDoctor({
+      host: "test",
+      binaryPath: null,
+      binaryVersion: null,
+      extensions: [],
+      adapter: new ChromiumAdapter(),
+      ensureSharedBrowser: () =>
+        Promise.reject(new Error("doctor must not launch a browser")),
     });
-    expect(legacy === null).toBe(process.platform === "linux");
-    if (legacy !== null) expect(legacy).toContain("pinchtab");
+    expect(report.ok).toBe(false);
+    expect(report.checks).toHaveLength(1);
+    expect(report.checks[0]?.detail).toContain("run `toolkit browser setup`");
   });
 });

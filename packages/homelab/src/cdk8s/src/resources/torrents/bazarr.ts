@@ -22,10 +22,7 @@ import {
   tcp,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
-import {
-  BROWSER_ENDPOINT,
-  PINCHTAB_ENDPOINT,
-} from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
+import { BROWSER_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 import { BROWSER_VAULT_ITEM } from "@shepherdjerred/homelab/cdk8s/src/resources/browser/index.ts";
 
 const providerSource = await Bun.file(
@@ -192,12 +189,6 @@ export function createBazarrDeployment(
           {
             to: [BROWSER_ENDPOINT.namespacePeer()],
             ports: [BROWSER_ENDPOINT.tcp()],
-          },
-          // Unused. It goes when the PinchTab chart stops admitting this pod:
-          // the fleet policy requires both sides of a rule.
-          {
-            to: [PINCHTAB_ENDPOINT.namespacePeer()],
-            ports: [PINCHTAB_ENDPOINT.tcp()],
           },
           // Bazarr signs in to Plex with OAuth and uses the server URL
           // plex.tv returns: the home WAN address's `plex.direct` name, which

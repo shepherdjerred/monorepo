@@ -1,6 +1,5 @@
 import { appendFile, mkdir } from "node:fs/promises";
 import os from "node:os";
-import type { LegacyPinchtabOptions } from "./leases/legacy-pinchtab.ts";
 import { sweepArtifacts } from "./artifacts.ts";
 import { sweepDedupe } from "./dedupe.ts";
 import {
@@ -104,7 +103,6 @@ export type RunTendOptions = {
   readonly sharedPostgresAdapter?: SharedPostgresAdapter | undefined;
   readonly processSignaler?: ProcessSignaler | undefined;
   readonly livenessOverride?: LivenessSnapshot | undefined;
-  readonly pinchtab?: LegacyPinchtabOptions | undefined;
   readonly statDisk?: StatDisk | undefined;
   /** Smallest file the dedupe surface replaces with a clone. */
   readonly dedupeMinSizeBytes?: number | undefined;
@@ -227,7 +225,6 @@ async function executeSelectedSurface(
         nowMs: ctx.nowMs,
         processes: ctx.liveness.processes,
         apply: ctx.apply,
-        pinchtab: ctx.options.pinchtab,
       });
       return res.sweep;
     }

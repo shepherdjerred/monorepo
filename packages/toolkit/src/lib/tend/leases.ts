@@ -7,10 +7,6 @@ import {
   reapBrowserLeaseTarget,
 } from "#lib/browser/spawn.ts";
 import { teardownExternalLease } from "./lease-teardown.ts";
-import {
-  type LegacyPinchtabOptions,
-  reapLegacyPinchtabLeaseTarget,
-} from "./leases/legacy-pinchtab.ts";
 import { parseDurationMs, resolveTendPaths, type TendPaths } from "./paths.ts";
 import { readSingleProcessStart } from "./process-probe.ts";
 import { processStartsMatch } from "./process-start.ts";
@@ -191,7 +187,7 @@ export async function listLeases(
 }
 
 function leaseTeardownOrder(item: ClassifiedLease): number {
-  if (item.lease.kind !== "pinchtab" && item.lease.kind !== "browser") {
+  if (item.lease.kind !== "browser") {
     return 2;
   }
   const target = item.lease.target.trim();
@@ -204,9 +200,6 @@ async function applyInactiveLeaseSweep(options: {
   readonly apply: boolean;
   readonly paths?: TendPaths | undefined;
   readonly reapBrowser: (target: string) => Promise<BrowserLeaseTeardownResult>;
-  readonly reapPinchtab: (
-    target: string,
-  ) => Promise<BrowserLeaseTeardownResult>;
   readonly warnings: string[];
 }): Promise<TendActionOutcome> {
   if (!options.apply) {
@@ -218,15 +211,6 @@ async function applyInactiveLeaseSweep(options: {
       item: options.item,
       candidate: options.candidate,
       reap: options.reapBrowser,
-      warnings: options.warnings,
-    });
-    if (failed !== null) return failed;
-  } else if (options.item.lease.kind === "pinchtab") {
-    const failed = await teardownExternalLease({
-      label: "PinchTab",
-      item: options.item,
-      candidate: options.candidate,
-      reap: options.reapPinchtab,
       warnings: options.warnings,
     });
     if (failed !== null) return failed;
@@ -245,11 +229,7 @@ export async function sweepLeases(options: {
   readonly nowMs?: number | undefined;
   readonly processes: ReadonlyMap<number, OsProcessEntry>;
   readonly apply: boolean;
-  readonly pinchtab?: LegacyPinchtabOptions | undefined;
   readonly reapBrowser?:
-    | ((target: string) => Promise<BrowserLeaseTeardownResult>)
-    | undefined;
-  readonly reapPinchtab?:
     | ((target: string) => Promise<BrowserLeaseTeardownResult>)
     | undefined;
 }): Promise<{
@@ -266,10 +246,6 @@ export async function sweepLeases(options: {
   const actions: TendActionOutcome[] = [];
   const warnings: string[] = [];
   const reapBrowser = options.reapBrowser ?? reapBrowserLeaseTarget;
-  const reapPinchtab =
-    options.reapPinchtab ??
-    ((target: string) =>
-      reapLegacyPinchtabLeaseTarget(target, options.pinchtab));
 
   const inactive = classified
     .filter((item) => item.status !== "active")
@@ -296,7 +272,6 @@ export async function sweepLeases(options: {
         apply: options.apply,
         paths: options.paths,
         reapBrowser,
-        reapPinchtab,
         warnings,
       }),
     );

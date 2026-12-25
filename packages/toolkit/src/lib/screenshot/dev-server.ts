@@ -52,14 +52,12 @@ async function probeReady(url: string, timeoutMs: number): Promise<boolean> {
 // whether the connection opens at all, so every handler is a no-op.
 const noopSocketHandler = (): void => undefined;
 // Browser credentials belong to the capturing process, not the page's server.
-// Devices may still export the PINCHTAB_* ones until PinchTab is uninstalled.
-const DEV_SERVER_BLOCKED_ENV =
-  /^(?:BROWSER_TOKEN|PINCHTAB_(?:CONFIG|SESSION|TOKEN))$/u;
+const DEV_SERVER_BLOCKED_ENV = new Set(["BROWSER_TOKEN"]);
 
 function devServerEnvironment(): Record<string, string> {
   const environment: Record<string, string> = {};
   for (const [key, value] of Object.entries(Bun.env)) {
-    if (value !== undefined && !DEV_SERVER_BLOCKED_ENV.test(key)) {
+    if (value !== undefined && !DEV_SERVER_BLOCKED_ENV.has(key)) {
       environment[key] = value;
     }
   }

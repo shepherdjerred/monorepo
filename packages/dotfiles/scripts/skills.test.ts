@@ -320,21 +320,6 @@ test("skill markdown references resolve to local resources", async () => {
   }
 }, 15_000);
 
-test("pinchtab-helper skill documents env -u PINCHTAB_SESSION cleanup and exit-0 403 hazard (AI-740)", async () => {
-  const pinchtabSkill = await Bun.file(
-    path.join(skillsRoot, "pinchtab-helper/SKILL.md"),
-  ).text();
-  expect(pinchtabSkill).toContain(
-    "env -u PINCHTAB_SESSION pinchtab session list",
-  );
-  expect(pinchtabSkill).toContain(
-    "env -u PINCHTAB_SESSION pinchtab session revoke",
-  );
-  expect(pinchtabSkill).toContain("session_scope_forbidden");
-  expect(pinchtabSkill).toContain('.status == "active"');
-  expect(pinchtabSkill).toMatch(/never[^.\n]*`tail -1`/iu);
-});
-
 test("disk-cleanup skill documents uplot visualizations, active agent query, and lossless git/syncthing guards", async () => {
   const diskSkill = await Bun.file(
     path.join(skillsRoot, "disk-cleanup/SKILL.md"),
@@ -365,7 +350,7 @@ test("disk-cleanup skill documents uplot visualizations, active agent query, and
   );
   expect(macosRef).toContain("device.plist");
   expect(macosRef).toContain("ffmpeg-static-nodejs");
-  expect(macosRef).toContain("~/.pinchtab/profiles");
+  expect(macosRef).toContain("~/.toolkit/browser/profiles");
   expect(macosRef).toContain("pgrep syncthing");
   expect(macosRef).not.toMatch(/^\s*hc exec --on mac-current/mu);
 

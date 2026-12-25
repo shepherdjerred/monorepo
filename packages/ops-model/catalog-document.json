@@ -1620,39 +1620,6 @@
       }
     },
     {
-      "id": "pinchtab",
-      "title": "PinchTab",
-      "package": "homelab",
-      "lifecycle": "active",
-      "selfHosted": false,
-      "group": "self-hosted-apps",
-      "components": [
-        {
-          "name": "chart:pinchtab",
-          "producer": "first-party"
-        },
-        {
-          "name": "image:temporal-worker",
-          "producer": "reference",
-          "source": {
-            "service": "temporal-workers",
-            "component": "image:temporal-worker",
-            "mode": "tracking",
-            "environment": "temporal-workers/prod"
-          }
-        }
-      ],
-      "ops": {
-        "kind": "workload",
-        "aliases": [],
-        "namespaces": ["pinchtab"],
-        "argoApps": ["pinchtab"],
-        "bugsinkProjects": [],
-        "analyticsSites": [],
-        "grafanaDashboards": []
-      }
-    },
-    {
       "id": "argocd",
       "title": "Argo CD",
       "lifecycle": "active",
@@ -3995,22 +3962,13 @@
       "configurationRevisionId": "syncthing/prod/1"
     },
     {
-      "id": "pinchtab/prod",
-      "role": "durable",
-      "lifecycle": "active",
-      "approvalPolicy": "none",
-      "automatic": true,
-      "recipeRevisionId": "pinchtab/prod/4",
-      "configurationRevisionId": "pinchtab/prod/1"
-    },
-    {
       "id": "argocd/prod",
       "role": "durable",
       "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "argocd/prod/2",
-      "configurationRevisionId": "argocd/prod/43"
+      "configurationRevisionId": "argocd/prod/44"
     },
     {
       "id": "tofu-anthropic/prod",
@@ -5641,36 +5599,6 @@
     {
       "dependent": "outbound-mail/prod",
       "prerequisite": "prometheus/prod",
-      "rule": "any-accepted"
-    },
-    {
-      "dependent": "pinchtab/prod",
-      "prerequisite": "1password/prod",
-      "rule": "any-accepted"
-    },
-    {
-      "dependent": "pinchtab/prod",
-      "prerequisite": "argocd/prod",
-      "rule": "any-accepted"
-    },
-    {
-      "dependent": "pinchtab/prod",
-      "prerequisite": "cluster-admission/prod",
-      "rule": "any-accepted"
-    },
-    {
-      "dependent": "pinchtab/prod",
-      "prerequisite": "cluster-platform/prod",
-      "rule": "any-accepted"
-    },
-    {
-      "dependent": "pinchtab/prod",
-      "prerequisite": "openebs/prod",
-      "rule": "any-accepted"
-    },
-    {
-      "dependent": "pinchtab/prod",
-      "prerequisite": "temporal-workers/prod",
       "rule": "any-accepted"
     },
     {

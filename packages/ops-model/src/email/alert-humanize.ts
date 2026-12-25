@@ -18,7 +18,6 @@ const SPECIFIC_APP_TITLES: Readonly<Record<string, string>> = {
   redlib: "Redlib",
   stash: "Stash",
   syncthing: "Syncthing",
-  pinchtab: "PinchTab",
   streambot: "Streambot",
   media: "Media",
   argocd: "Argo CD",

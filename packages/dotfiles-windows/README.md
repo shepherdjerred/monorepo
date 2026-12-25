@@ -277,27 +277,6 @@ chezmoi apply ~/.config/fish/config.fish
 When an app rewrites its own settings file, bring the change back with
 `chezmoi re-add <target>`.
 
-## PinchTab
-
-`run_onchange_install-pinchtab.ps1.tmpl` installs PinchTab `0.15.2` into
-`~/.local/bin`, Chrome for Testing `158.0.8127.107` under
-`%LOCALAPPDATA%\pinchtab`, and the same two unpacked extensions as the Mac
-daemon: uBlock Origin Lite (Cookie Notices ruleset, complete mode) and
-AntiCaptcha. The `PinchTab` logon task uses `pythonw.exe` and
-`~/.local/bin/pinchtab-server.pyw` to run `pinchtab server` without opening
-a terminal. The launcher returns the server's exit code to Task Scheduler
-for automatic restarts. Stopping the task also stops its bridge and browser.
-Config stays at `%APPDATA%\pinchtab\config.json`. Remove it with
-`Unregister-ScheduledTask PinchTab`.
-
-The AntiCaptcha key is read with the real WinGet `op.exe`. An SSH session
-cannot reach the 1Password desktop app, so the installer then starts a
-one-shot interactive task, `PinchTabAntiCaptchaKey`, in the logged-on
-session. That task removes itself when it finishes. The key is passed only
-through that process environment into the plugin config.
-For unattended provisioning, `PINCHTAB_ANTI_CAPTCHA_STDIN=1` makes the
-installer read the key from standard input instead of the desktop app.
-
 ## Riot Client auto-close
 
 Riot removed the option to close the Riot Client window when a game starts.

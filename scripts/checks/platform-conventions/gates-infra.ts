@@ -288,7 +288,6 @@ function isBespokeFirstPartyCandidate(relPath: string): boolean {
     "/media/tautulli",
     "/stash/",
     "/syncthing/",
-    "/pinchtab/",
     "/buildkitd",
     "/cluster-baseline/",
   ];

@@ -1,5 +1,4 @@
 import { parseArgs } from "node:util";
-import type { LegacyPinchtabOptions } from "#lib/tend/leases/legacy-pinchtab.ts";
 import { teardownLeaseTarget } from "#lib/tend/lease-teardown.ts";
 import {
   acquireLease,
@@ -171,7 +170,6 @@ async function runLeaseReleaseAction(
   args: readonly string[],
   paths: TendPaths,
   runner: CommandRunner,
-  pinchtab?: LegacyPinchtabOptions,
 ): Promise<void> {
   const { values, positionals } = parseArgs({
     args: [...args],
@@ -189,7 +187,6 @@ async function runLeaseReleaseAction(
       lease: existing.lease,
       onTailscaleServe: (target) =>
         releaseTailscaleServeTargetIfApplicable(target, runner),
-      pinchtab,
     });
     if (warning !== null) console.error(`Warning: ${warning}`);
   }
@@ -298,7 +295,6 @@ async function handleLeaseSubcommand(
   options: {
     readonly paths?: TendPaths | undefined;
     readonly runner?: CommandRunner | undefined;
-    readonly pinchtab?: LegacyPinchtabOptions | undefined;
   } = {},
 ): Promise<void> {
   const action = args[0];
@@ -321,7 +317,7 @@ async function handleLeaseSubcommand(
       await runLeaseListAction(tail, paths, runner);
       return;
     case "release":
-      await runLeaseReleaseAction(tail, paths, runner, options.pinchtab);
+      await runLeaseReleaseAction(tail, paths, runner);
       return;
     case "acquire":
       await runLeaseAcquireAction(tail, paths, runner);
@@ -340,7 +336,6 @@ export async function handleTendCommand(
   injected: {
     readonly runner?: CommandRunner | undefined;
     readonly paths?: TendPaths | undefined;
-    readonly pinchtab?: LegacyPinchtabOptions | undefined;
     readonly schedule?: TendScheduleDeps | undefined;
     readonly lockTiming?: LockTiming | undefined;
   } = {},
@@ -387,7 +382,6 @@ async function runTendSweepCommand(
   injected: {
     readonly runner?: CommandRunner | undefined;
     readonly paths?: TendPaths | undefined;
-    readonly pinchtab?: LegacyPinchtabOptions | undefined;
     readonly lockTiming?: LockTiming | undefined;
   },
 ): Promise<void> {
@@ -429,7 +423,6 @@ async function runTendSweepCommand(
     offline: values.offline,
     paths: injected.paths,
     runner: injected.runner,
-    pinchtab: injected.pinchtab,
   });
 
   console.log(

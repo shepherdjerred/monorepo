@@ -37,18 +37,6 @@
         }
       ]
     },
-    "pinchtab": {
-      "revision": 0,
-      "environment": "shared",
-      "consumer_probe": "PinchTab authenticated request from each declared consumer",
-      "onepassword_targets": [
-        {
-          "vault_item_id": "t2dgtdx47yd2gegad6zeelzylu",
-          "vault_field": "PINCHTAB_TOKEN",
-          "vault_field_id": "kqljw5m6f37h26vbeonltdcqja"
-        }
-      ]
-    },
     "scout_production": {
       "revision": 0,
       "environment": "production",

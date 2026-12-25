@@ -51,7 +51,6 @@ spotlight:
     - .copilot
     - .agents
     - .claude-extra
-    - .pinchtab
     - .maestro
     - .devframe
     - .herdr

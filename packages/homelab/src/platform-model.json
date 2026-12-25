@@ -422,11 +422,6 @@
       "exposure": "ingress"
     },
     {
-      "host": "pinchtab",
-      "namespace": "pinchtab",
-      "exposure": "ingress"
-    },
-    {
       "host": "plex",
       "namespace": "media",
       "exposure": "ingress"

@@ -231,15 +231,6 @@ export const OTLP_GATEWAY_ENDPOINT = defineEndpoint({
   appLabel: false,
 });
 
-/** PinchTab's browser automation API (`resources/pinchtab`). */
-export const PINCHTAB_ENDPOINT = defineEndpoint({
-  namespace: "pinchtab",
-  app: "pinchtab",
-  port: 9867,
-  portName: "http",
-  appLabel: false,
-});
-
 /** First-party browser automation service (`resources/browser`). */
 export const BROWSER_ENDPOINT = defineEndpoint({
   namespace: "browser",

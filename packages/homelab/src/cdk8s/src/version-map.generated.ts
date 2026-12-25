@@ -63,7 +63,6 @@ export const VersionMapSchema = z
     "grafana/grafana": z.string(),
     "grafana/grafana-image-renderer": z.string(),
     openebs: z.string(),
-    "pinchtab/pinchtab": z.string(),
     "texlive/texlive": z.string(),
     "grafana/tempo": z.string(),
     "minio/mc": z.string(),

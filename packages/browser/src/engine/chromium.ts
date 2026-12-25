@@ -74,6 +74,15 @@ async function findPlaywrightCacheChrome(
       path.join(
         cacheDir,
         dir,
+        "chrome-mac-x64",
+        "Google Chrome for Testing.app",
+        "Contents",
+        "MacOS",
+        "Google Chrome for Testing",
+      ),
+      path.join(
+        cacheDir,
+        dir,
         "chrome-mac",
         "Google Chrome for Testing.app",
         "Contents",
@@ -113,29 +122,6 @@ function relativeCftBinaryPath(): string {
     return path.join(`chrome-${cftPlatform}`, "chrome.exe");
   }
   return path.join(`chrome-${cftPlatform}`, "chrome");
-}
-
-/**
- * PinchTab's browser folder. Devices that ran PinchTab still start from it
- * until `toolkit browser setup` has installed a browser in our own folder.
- */
-export function legacyPinchtabBrowsersDir(
-  home: string,
-  env: Readonly<Record<string, string | undefined>>,
-): string | null {
-  if (process.platform === "darwin") {
-    return path.join(
-      home,
-      "Library",
-      "Application Support",
-      "pinchtab",
-      "browsers",
-    );
-  }
-  const localAppData = env["LOCALAPPDATA"];
-  return localAppData !== undefined && process.platform === "win32"
-    ? path.join(localAppData, "pinchtab", "browsers")
-    : null;
 }
 
 /** Finds a browser that `toolkit browser setup` installed in our own folder. */
@@ -185,11 +171,6 @@ export async function findChromeForTesting(
   const home = os.homedir();
   const owned = await findOwnedChrome(browsersDir);
   if (owned !== null) return owned;
-  const legacyDir = legacyPinchtabBrowsersDir(home, env);
-  if (legacyDir !== null) {
-    const legacy = path.join(legacyDir, relativeCftBinaryPath());
-    if (await isExecutable(legacy)) return legacy;
-  }
 
   for (const cacheDir of collectPlaywrightCacheDirs(home, env)) {
     const found = await findPlaywrightCacheChrome(cacheDir);
