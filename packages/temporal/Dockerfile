@@ -203,13 +203,13 @@ SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
 # Pinned operator CLI versions.
 # renovate: datasource=github-releases depName=cli/cli
-ARG GH_CLI_VERSION=2.106.1
+ARG GH_CLI_VERSION=2.108.0
 # renovate: datasource=github-releases depName=kubernetes/kubernetes
 ARG KUBECTL_VERSION=v1.37.3
 # renovate: datasource=github-releases depName=siderolabs/talos
 ARG TALOSCTL_VERSION=v1.14.8
 # renovate: datasource=github-releases depName=opentofu/opentofu
-ARG TOFU_VERSION=1.13.11
+ARG TOFU_VERSION=1.13.13
 # renovate: datasource=github-releases depName=argoproj/argo-cd
 ARG ARGOCD_CLI_VERSION=v3.6.3
 # renovate: datasource=github-releases depName=vmware-tanzu/velero
