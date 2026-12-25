@@ -140,6 +140,11 @@ describe("decideArtifactRetention", () => {
     ["an unknown producer prefix", "backups/", ".tar"],
     ["an unknown suffix", "sites/wiki/", ".zip"],
     ["a site archive without its site", "sites/", ".tar"],
+    ["a compressed site archive without its site", "sites/", ".tar.zst"],
+    ["a compressed OpenTofu archive", "tofu/cloudflare/", ".tar.zst"],
+    ["a compressed npm package", "npm/webring/", ".tar.zst"],
+    ["a compressed upstream source", "sources/owner/repo/", ".tar.zst"],
+    ["a compressed TRMNL plugin", "trmnl-plugins/weather/", ".tar.zst"],
   ])("%s makes nothing deletable", (_name, prefix, suffix) => {
     const result = decide(
       [object(1), object(2, { key: `${prefix}${digest(2)}${suffix}` })],

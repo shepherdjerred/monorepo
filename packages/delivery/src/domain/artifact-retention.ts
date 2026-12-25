@@ -29,10 +29,12 @@ const BLOCK_SAMPLES = 5;
  * any other shape has an owner this model does not know.
  */
 const ARCHIVE_KEY =
-  /^(?:sites\/[^/]+|tofu|trmnl-plugins|npm|sources)\/(?:[^/]+\/)*([a-f0-9]{64})\.(?:json|tar|tar\.zst|tgz|tar\.gz)$/u;
+  /^(?:sites\/[^/]+|tofu|trmnl-plugins|npm|sources)\/(?:[^/]+\/)*([a-f0-9]{64})\.(?:json|tar|tgz|tar\.gz)$/u;
+/** Only site archives are stored compressed. */
+const COMPRESSED_SITE_KEY = /^sites\/[^/]+\/([a-f0-9]{64})\.tar\.zst$/u;
 
 function keyDigest(key: string): string | undefined {
-  return ARCHIVE_KEY.exec(key)?.[1];
+  return (ARCHIVE_KEY.exec(key) ?? COMPRESSED_SITE_KEY.exec(key))?.[1];
 }
 
 function prefixOf(key: string): string {
