@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { composeVerifiedBuild } from "#infrastructure/composition/verified-build.ts";
+import { requestApproval } from "#infrastructure/delivery-data.ts";
 import { lock } from "#infrastructure/delivery-records.ts";
 import { deliveryOperationId } from "#shared/operation-id.ts";
 import { testExecutor, testOperator, testPublisher } from "#testing/seed.ts";
@@ -229,6 +230,22 @@ test.each(["legacy", "generation-scoped"] as const)(
   },
 );
 
+/**
+ * Puts a queued retirement in the state Delivery gave it while retirements
+ * still needed approval; such a row can be in flight when this version starts.
+ */
+async function awaitApproval(deploymentId: string) {
+  await suite.cluster.database.$transaction(async (tx) => {
+    const row = await tx.deployment.update({
+      where: { id: deploymentId },
+      data: { status: "awaiting_approval" },
+    });
+    await requestApproval(tx, row);
+    // Only an approved request is submitted to the executor.
+    await tx.outbox.delete({ where: { deploymentId } });
+  });
+}
+
 test.each(["manual", "approved"] as const)(
   "a newer release preserves a %s retirement",
   async (mode) => {
@@ -253,12 +270,14 @@ test.each(["manual", "approved"] as const)(
             retirementInput,
             testExecutor,
           );
-    if (mode === "approved")
+    if (mode === "approved") {
+      await awaitApproval(retirement.id);
       await delivery.approve(
         retirement.id,
         { decision: "approve", reason: "Exact retirement reviewed" },
         testOperator,
       );
+    }
     await fixture.publishRelease(3);
     expect(await reconcile()).toEqual([]);
     const detail = await delivery.detail(retirement.id);
@@ -606,7 +625,7 @@ test("an operator-canceled retirement is offered again once a different set revi
   });
 });
 
-/** The automatic pool, with every release and retirement awaiting approval. */
+/** The automatic pool, with every release awaiting approval. */
 async function approvalGatedWorkerPool() {
   const pool = await automaticWorkerPool();
   await suite.cluster.database.environment.update({
@@ -616,7 +635,7 @@ async function approvalGatedWorkerPool() {
   return pool;
 }
 
-test("an approval-gated environment's drained host is proposed and waits for a person", async () => {
+test("an approval-gated environment's drained host is proposed and queued without approval", async () => {
   const { delivery } = suite;
   const { env, host, retirementInput } = await approvalGatedWorkerPool();
   const { environments } = await delivery.retirementCandidates(testExecutor);
@@ -632,12 +651,12 @@ test("an approval-gated environment's drained host is proposed and waits for a p
   );
   expect(retirement).toMatchObject({
     kind: "retire-host",
-    status: "awaiting_approval",
+    status: "queued",
     requestedBy: AUTO_RETIRE_ACTOR.id,
   });
   const detail = await delivery.detail(retirement.id);
-  expect(detail.approval).toMatchObject({ status: "pending" });
-  // Nothing more is offered while the proposal waits.
+  expect(detail.approval).toBeNull();
+  // Nothing more is offered while the retirement is pending.
   const waiting = await delivery.retirementCandidates(testExecutor);
   expect(
     waiting.environments.some(({ environmentId }) => environmentId === env.id),
@@ -654,6 +673,7 @@ test("a newer automatic release supersedes a retirement awaiting an undecided ap
     retirementInput,
     testExecutor,
   );
+  await awaitApproval(retirement.id);
   const next = await fixture.publishRelease(3);
   const [releaseId] = await reconcile();
   if (releaseId === undefined)
@@ -695,7 +715,7 @@ test("a newer automatic release supersedes a retirement awaiting an undecided ap
   );
   expect(again.id).not.toBe(retirement.id);
   expect(again).toMatchObject({
-    status: "awaiting_approval",
+    status: "queued",
     versionSetRevisionId: next.version.id,
   });
 });
@@ -708,6 +728,7 @@ test("a granted retirement approval is never superseded (D3)", async () => {
     retirementInput,
     testExecutor,
   );
+  await awaitApproval(retirement.id);
   await delivery.approve(
     retirement.id,
     { decision: "approve", reason: "Retire the drained host" },

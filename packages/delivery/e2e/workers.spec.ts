@@ -1,4 +1,3 @@
-import { approveAndCancel, expectReasonRequired } from "./approval.ts";
 import { expect, test, type Page } from "@playwright/test";
 import { ArgoRuntimeIntegrationSchema } from "#shared/hub/integration-contract.ts";
 import { WorkerPoolStateSchema } from "#shared/worker-contract.ts";
@@ -257,7 +256,7 @@ test("an open question closes without acting when its build leaves the pool", as
   await expect(pool).toContainText("1 · selected");
 });
 
-test("review exact retained worker retirement before production approval without stopping the host", async ({
+test("a production retirement is queued without approval, freezes its exact worker and does not stop the host", async ({
   page,
   request,
 }) => {
@@ -275,9 +274,15 @@ test("review exact retained worker retirement before production approval without
   await confirm(page, "Confirm retirement request");
   await expect(page).toHaveURL(/\/deployments\/[\w-]+$/u);
   const detail = page.getByRole("main");
+  await expect(detail.getByText("queued", { exact: true })).toBeVisible();
   await expect(
-    detail.getByText("awaiting approval", { exact: true }),
-  ).toBeVisible();
+    detail.getByRole("button", { name: "Approve release" }),
+  ).toHaveCount(0);
+  // A queued deployment folds its frozen inputs; the pool opens on request.
+  await detail
+    .getByRole("region", { name: "Frozen inputs" })
+    .getByText("Worker pool", { exact: true })
+    .click();
   const frozen = detail.getByRole("region", {
     name: "Frozen worker pool",
     exact: true,
@@ -297,13 +302,10 @@ test("review exact retained worker retirement before production approval without
       expect.objectContaining({ buildId: "1".padEnd(40, "0"), replicas: 1 }),
     ]),
   });
-  await expectReasonRequired(page);
-  await detail
-    .getByRole("textbox", { name: "Reason" })
-    .fill(
-      "Reviewed exact retained artifact and fixed routing before executor drain proof",
-    );
-  await approveAndCancel(page);
+  // Cancellation leaves the environment as it was found.
+  await detail.getByRole("button", { name: "Request cancellation" }).click();
+  await confirm(page, "Request cancellation");
+  await expect(detail.getByText("canceled", { exact: true })).toBeVisible();
 });
 
 test("host-only baseline review distinguishes routed worker identity from full-app provenance and acceptance", async ({

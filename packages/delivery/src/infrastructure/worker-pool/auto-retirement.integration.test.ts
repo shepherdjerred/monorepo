@@ -396,7 +396,7 @@ test("offers follow the accepted set's frozen pool, not an accepted pointer that
   });
 });
 
-test("an environment whose releases require approval is offered, and its retirement awaits approval", async () => {
+test("an environment whose releases require approval is offered, and its retirement is queued without one", async () => {
   const { workerA, env } = await suite.fixture.acceptedPool();
   await suite.cluster.database.environment.update({
     where: { id: env.id },
@@ -415,11 +415,12 @@ test("an environment whose releases require approval is offered, and its retirem
   );
   expect(requested).toMatchObject({
     kind: "retire-host",
-    status: "awaiting_approval",
+    status: "queued",
   });
+  // Skipping approval never skips the drainage proof.
   await expect(
     suite.delivery.claim(requested.id, testExecutor),
-  ).rejects.toMatchObject({ code: "CONFLICT" });
+  ).rejects.toMatchObject({ code: "INVALID" });
 });
 
 test("an environment that no longer admits releases is never offered", async () => {

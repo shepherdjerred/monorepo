@@ -410,10 +410,9 @@ test("inactive-unreferenced retirement preserves fresh accepted-pool ownership w
   ).toBe(1);
 });
 
-test("Scout production retirement requires exact human approval before fresh executor claim", async () => {
+test("Scout production retirement needs fresh proof but no approval", async () => {
   await suite.useTarget("scout-prod");
   const { workerA, workerB, env } = await baseline();
-  const proof = freshWorkerProof(workerA, workerB.buildId);
   const selected = await suite.delivery.retireWorker(
     workerA.id,
     {
@@ -423,20 +422,16 @@ test("Scout production retirement requires exact human approval before fresh exe
     },
     testOperator,
   );
-  expect(selected.status).toBe("awaiting_approval");
+  expect(selected.status).toBe("queued");
   await expect(
-    suite.delivery.claim(selected.id, testExecutor, proof),
-  ).rejects.toMatchObject({ code: "CONFLICT" });
-  await suite.delivery.approve(
-    selected.id,
-    { decision: "approve", reason: "Retire the exact proven old host" },
-    testOperator,
-  );
+    suite.delivery.claim(selected.id, testExecutor),
+  ).rejects.toMatchObject({ code: "INVALID" });
   await suite.delivery.claim(
     selected.id,
     testExecutor,
     freshWorkerProof(workerA, workerB.buildId),
   );
   const detail = await suite.delivery.detail(selected.id);
+  expect(detail.approval).toBeNull();
   expect(detail.deployment.workerSnapshot).toEqual(selected.workerSnapshot);
 });

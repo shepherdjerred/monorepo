@@ -26,7 +26,6 @@ import type { Database } from "#infrastructure/database.ts";
 import {
   serviceCatalogRevision,
   id,
-  requestApproval,
   type Transaction,
 } from "#infrastructure/delivery-data.ts";
 import { requireIdleWorkerEnvironment } from "./registration.ts";
@@ -149,12 +148,13 @@ export async function createRetirementDeployment(
       workerSnapshot: frozen,
       expectedGeneration: env.generation,
       kind: "retire-host",
-      status:
-        env.approvalPolicy === "required" ? "awaiting_approval" : "queued",
+      // Never awaits approval, whatever the environment's policy (H1): the
+      // accepted selection is unchanged, and both claim fences refuse a host
+      // that is not freshly proven drained.
+      status: "queued",
       requestedBy: input.actor.id,
     },
   });
-  if (env.approvalPolicy === "required") await requestApproval(tx, row);
   await persistDeploymentRequest(tx, input.actor, {
     deployment: row,
     requestId: input.requestId,
