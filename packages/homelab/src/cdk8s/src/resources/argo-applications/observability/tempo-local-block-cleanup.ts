@@ -8,26 +8,39 @@ const LOCAL_BLOCKS_DIRECTORY = "/var/tempo/traces/single-tenant";
  * storage moved to S3 (#6844). Tempo no longer reads them and nothing expires
  * them. Remove this file and its use once the pod logs "removed".
  *
- * The script refuses, and deletes nothing, unless the path is exactly the real
- * directory above, holds only Tempo's two index files and at most the 334
- * blocks that were reviewed, and has had no file change for 24 hours. It always exits 0, so a refusal never
- * keeps Tempo down.
+ * The script deletes only when every check gives a positive answer: the path is
+ * exactly the real directory above, it holds only Tempo's two index files and 1
+ * to 334 blocks (the number reviewed), and no file changed for 24 hours. A check
+ * that fails to run is a refusal. It always exits 0, so a refusal never keeps
+ * Tempo down.
  */
 const CLEANUP_SCRIPT = `set -u
 target=${LOCAL_BLOCKS_DIRECTORY}
 say() { echo "local block cleanup: $1"; }
+refuse() { say "REFUSED, $1"; exit 0; }
 if [ ! -e "$target" ] && [ ! -L "$target" ]; then say "nothing to remove"; exit 0; fi
-resolved=$(readlink -f "$target") || { say "REFUSED, path cannot be resolved"; exit 0; }
-if [ "$resolved" != "${LOCAL_BLOCKS_DIRECTORY}" ] || [ ! -d "$target" ]; then
-  say "REFUSED, path resolves to $resolved"; exit 0
+resolved=$(readlink -f "$target") || refuse "path cannot be resolved"
+if [ "$resolved" = "${LOCAL_BLOCKS_DIRECTORY}" ] && [ -d "$target" ]; then :; else
+  refuse "path resolves to $resolved"
 fi
-entries=$(ls -A "$target") || { say "REFUSED, directory cannot be listed"; exit 0; }
-other=$(echo "$entries" | grep -vE "^([0-9a-f]{8}-[0-9a-f-]{27}|index[.]json[.]gz|index[.]pb[.]zst)$")
-if [ -n "$other" ]; then say "REFUSED, unexpected entry: $other"; exit 0; fi
-blocks=$(echo "$entries" | grep -vc "^index")
-if [ "$blocks" -gt 334 ]; then say "REFUSED, found $blocks blocks, expected at most 334"; exit 0; fi
-recent=$(find "$target" -type f -mmin -1440) || { say "REFUSED, file ages cannot be read"; exit 0; }
-if [ -n "$recent" ]; then say "REFUSED, a file changed in the last 24 hours"; exit 0; fi
+entries=$(ls -A "$target") || refuse "directory cannot be listed"
+blocks=0
+set -f
+IFS='
+'
+for name in $entries; do
+  case "$name" in
+    index.json.gz | index.pb.zst) ;;
+    *[!0-9a-f-]*) refuse "unexpected entry: $name" ;;
+    ????????-????-????-????-????????????) blocks=$((blocks + 1)) ;;
+    *) refuse "unexpected entry: $name" ;;
+  esac
+done
+if [ "$blocks" -ge 1 ] && [ "$blocks" -le 334 ]; then :; else
+  refuse "found $blocks blocks, expected 1 to 334"
+fi
+recent=$(find "$target" -type f -mmin -1440) || refuse "file ages cannot be read"
+if [ "$recent" = "" ]; then :; else refuse "a file changed in the last 24 hours"; fi
 rm -rf ${LOCAL_BLOCKS_DIRECTORY} || { say "FAILED, some files remain"; exit 0; }
 say "removed $blocks blocks"
 `;

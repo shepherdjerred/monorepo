@@ -37,10 +37,11 @@ async function volume(blocks: number) {
   return { root, directory };
 }
 
-function run(root: string): string {
+/** Run the script on `root`, after `prelude` has replaced any commands. */
+function run(root: string, prelude = ""): string {
   const script = tempoLocalBlockCleanup.command[2] ?? "";
   const result = Bun.spawnSync(
-    ["sh", "-c", script.replaceAll("/var/tempo", root)],
+    ["sh", "-c", `${prelude}\n${script.replaceAll("/var/tempo", root)}`],
     { windowsHide: true },
   );
   expect(result.exitCode).toBe(0);
@@ -83,6 +84,29 @@ it("refuses an entry that is not a block or an index", async () => {
   const { root, directory } = await volume(1);
   await mkdir(`${directory}/notes`);
   expect(run(root)).toContain("REFUSED, unexpected entry: notes");
+  expect(await readdir(directory)).toHaveLength(4);
+});
+
+it("refuses a directory without any block", async () => {
+  const { root, directory } = await volume(1);
+  await rm(`${directory}/${blockName(0)}`, { recursive: true });
+  expect(run(root)).toContain("REFUSED, found 0 blocks");
+  expect(await readdir(directory)).toHaveLength(2);
+});
+
+it.each(["readlink", "ls", "find"])(
+  "refuses when %s fails, with or without output",
+  async (command) => {
+    const { root, directory } = await volume(2);
+    for (const body of ["return 2", `command ${command} "$@"; return 1`])
+      expect(run(root, `${command}() { ${body}; }`)).toContain("REFUSED");
+    expect(await readdir(directory)).toHaveLength(4);
+  },
+);
+
+it("reports a failed delete and still lets Tempo start", async () => {
+  const { root, directory } = await volume(2);
+  expect(run(root, "rm() { return 1; }")).toContain("FAILED, some files");
   expect(await readdir(directory)).toHaveLength(4);
 });
 
