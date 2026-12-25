@@ -303,10 +303,12 @@ p50 exceeds three minutes is `extended`, and pull requests do not run it. The
 [test tier reference](/reference/ci-test-tiers/) holds the rule and the
 per-workspace classification.
 
-The extended tier runs in two places. The committer runs it locally for the
-workspaces a branch affects before marking the PR ready, and records the
-command and result in the PR body. A nightly Temporal schedule then dispatches
-a manual pipeline on main that emits `verify-extended`, `paper-smoke-nightly`,
+The extended tier runs nightly. Running every affected suite before each PR
+queued agents for hours on one machine, often for suites the change could not
+break, so a local run is the exception. Root
+[`AGENTS.md`](https://github.com/shepherdjerred/monorepo/blob/main/AGENTS.md#development-and-verification)
+states the rule. A nightly Temporal schedule dispatches a manual pipeline on
+main that emits `verify-extended`, `paper-smoke-nightly`,
 `verify-coverage-nightly` and `scout-design-audit-nightly` workflows at the
 lowest admission priority, so
 they wait behind every pull request and main push, and run uncached (see the
@@ -317,8 +319,8 @@ a safety net, not a main verdict: it gates no merge, and a red night raises an
 alert that names the pipeline, with `toolkit ci explain` giving the failing
 step.
 
-The accepted risk is that a PR whose author skips the local run can merge a
-regression that only the nightly catches, up to a day later.
+The accepted risk is that a PR can merge a regression that only the nightly
+catches, up to a day later.
 
 ## CI runs only for the owner's own accounts
 
@@ -417,15 +419,15 @@ The [browser lane](https://github.com/shepherdjerred/monorepo/blob/main/packages
 runs on the default branch, and on a pull request only when it changes
 `ci/ci-playwright/**`. It was the one pull-request lane past 15 minutes (29
 minutes at p90, with 13% of runs reaching its 30-minute timeout) and used about
-a third of CI CPU, so other pull requests skip it and the committer runs the
-affected projects locally with `bun run e2e:affected` before marking the PR
-ready. The exception exists for the `ci-playwright` image promotion, which
+a third of CI CPU, so other pull requests skip it. The exception exists for
+the `ci-playwright` image promotion, which
 auto-merges once CI is green and bumps the pinned `@playwright/test` versions:
 without it nothing would run the candidate image until the next main push. It
 is keyed on that directory, not on `bun.lock` or a root `package.json`, which
 would bring the lane back for most pull requests. A merge train that carries
 such a change splits the suites across the same three parallel workflows as
-main, because a new image discards every cached result. The command wraps the same
+main, because a new image discards every cached result.
+`bun run e2e:affected` wraps the same
 [selector](https://github.com/shepherdjerred/monorepo/blob/main/ci/scripts/selection/run-playwright.ts)
 the lane uses and compares against the merge base with `origin/main`; unlike the
 lane, it stops with an error when that base cannot be found rather than running
@@ -440,8 +442,8 @@ the builds they need, and site publication waits for both lanes: `sites` deploys
 the `sjer-red-dist` and `wiki-dist` bundles the lane publishes. Static wiki
 output has direct artifact checks, while browsers still exercise navigation and
 rendered behavior. The Paper smoke is likewise off pull requests: it runs as a
-second workflow of the nightly extended pipeline, and committers run `test:smoke`
-locally. The [portable Windows test graph](https://github.com/shepherdjerred/monorepo/blob/main/packages/tasknotes-windows/turbo.json)
+second workflow of the nightly extended pipeline. The
+[portable Windows test graph](https://github.com/shepherdjerred/monorepo/blob/main/packages/tasknotes-windows/turbo.json)
 produces test and coverage evidence in one execution; the coverage thresholds
 remain unchanged.
 
@@ -462,8 +464,7 @@ remain unchanged.
   `scout-design-audit-<surface>`. Neither updates goldens. See
   [Run the Scout design audit](/how-to/run-scout-design-audit/).
 - **Vitest browser mode** runs in the same lane, so it follows the lane's
-  placement: main pushes, not pull requests, with `bun run e2e:affected` before
-  a pull request is marked ready. A target in the list with
+  placement: main pushes, not pull requests. A target in the list with
   `task: "test:browser"` runs its package's `test:browser` script (Vitest in
   real Chromium, with axe) in the `ci-playwright` image, which already holds
   the matching browsers. The unit `test` task excludes `*.browser.test.*`

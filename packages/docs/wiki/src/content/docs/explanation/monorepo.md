@@ -96,8 +96,7 @@ Local and CI verification deliberately have different scopes:
   on every PR. That is the real gate.
 - The **`extended` tier** — steps a workspace's `ci-tests.json` marks
   `tier: "extended"` because they start a database, the Temporal test server
-  or a media tool — runs locally before a PR is marked ready and nightly on
-  main, never on pull requests. The
+  or a media tool — runs nightly on main, never on pull requests. The
   [test tier reference](/reference/ci-test-tiers/) lists the rule and what each
   workspace puts there.
 
