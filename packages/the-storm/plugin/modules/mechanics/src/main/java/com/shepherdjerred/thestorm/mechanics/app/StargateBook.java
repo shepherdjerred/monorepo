@@ -26,6 +26,15 @@ public final class StargateBook {
     }
   }
 
+  /** The owner already holds as many gates as their Mechanic level allows. */
+  public static final class GateLimitException extends IllegalArgumentException {
+    private static final long serialVersionUID = 1L;
+
+    public GateLimitException(int limit) {
+      super("This player can own at most " + limit + " Stargates");
+    }
+  }
+
   private final StargateStore store;
   private final Executor mainThread;
   private StargateStore.@Nullable Snapshot snapshot;
@@ -85,8 +94,10 @@ public final class StargateBook {
         new StargateStore.Snapshot(networks, current.gates()), () -> store.createNetwork(network));
   }
 
-  public CompletableFuture<Void> createGate(Stargate gate) {
+  /** Adds a gate unless its owner already holds {@code limit}; existing gates always stay. */
+  public CompletableFuture<Void> createGate(Stargate gate, int limit) {
     var current = current();
+    checkGateCapacity(current, gate, limit);
     checkAlwaysOpenCapacity(current, gate);
     var gates = new ArrayList<>(current.gates());
     gates.add(gate);
@@ -117,11 +128,13 @@ public final class StargateBook {
   }
 
   /** Commit an automatically created public network and its first gate together. */
-  public CompletableFuture<Void> createNetworkAndGate(StargateNetwork network, Stargate gate) {
+  public CompletableFuture<Void> createNetworkAndGate(
+      StargateNetwork network, Stargate gate, int limit) {
     if (!network.id().equals(gate.networkId())
         || !(network.access() instanceof NetworkAccess.Public))
       throw new IllegalArgumentException("gate must belong to the new public network");
     var current = current();
+    checkGateCapacity(current, gate, limit);
     checkAlwaysOpenCapacity(current, gate);
     var networks = new ArrayList<>(current.networks());
     networks.add(network);
@@ -130,6 +143,20 @@ public final class StargateBook {
     return save(
         new StargateStore.Snapshot(networks, gates),
         () -> store.createNetworkAndGate(network, gate));
+  }
+
+  /** How many gates this player owns across all networks. */
+  public int gateCount(UUID owner) {
+    return gateCount(current(), owner);
+  }
+
+  private static int gateCount(StargateStore.Snapshot current, UUID owner) {
+    return Math.toIntExact(
+        current.gates().stream().filter(gate -> gate.ownerId().equals(owner)).count());
+  }
+
+  private static void checkGateCapacity(StargateStore.Snapshot current, Stargate gate, int limit) {
+    if (gateCount(current, gate.ownerId()) >= limit) throw new GateLimitException(limit);
   }
 
   /** Whether this player can register another always-open gate across all networks. */

@@ -32,6 +32,7 @@ final class StargateCommands {
   private final PlayerDirectory players;
   private final StargatePortals portals;
   private final Protection protection;
+  private final StargateLimitText limitText;
 
   StargateCommands(
       ModuleContext context, StargateBook book, StargateAccess access, StargatePortals portals) {
@@ -41,6 +42,7 @@ final class StargateCommands {
     this.towns = context.services().require(TownMembership.class);
     this.players = context.services().require(PlayerDirectory.class);
     this.portals = portals;
+    this.limitText = new StargateLimitText(access.limits());
     this.protection = context.services().require(Protection.class);
   }
 
@@ -99,6 +101,13 @@ final class StargateCommands {
     for (var line : MechanicsCopy.stargateCommandHelp()) {
       sender.sendMessage(Component.text(line));
     }
+    if (sender instanceof Player player
+        && book.ready()
+        && access.tracks().isLoaded(player.getUniqueId())) {
+      sender.sendMessage(
+          Component.text(
+              limitText.status(access.level(player), book.gateCount(player.getUniqueId()))));
+    }
     return Command.SINGLE_SUCCESS;
   }
 
@@ -147,8 +156,7 @@ final class StargateCommands {
       }
       default -> throw new IllegalArgumentException("unknown network kind: " + kind);
     }
-    if (!access.mayCreate(player, policy))
-      return fail(sender, MechanicsCopy.stargateNeedMechanicAndAccess());
+    if (!access.mayCreate(player, policy)) return fail(sender, limitText.needsLevel());
     try {
       var id = new UUID(context.random().nextLong(), context.random().nextLong());
       var value = new StargateNetwork(id, name, policy);

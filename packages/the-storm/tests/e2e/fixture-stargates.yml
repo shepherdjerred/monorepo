@@ -1,5 +1,7 @@
 # Disposable full-suite coordinates; never copied to the server image.
 openFor: PT10S
+limits:
+  byMechanicLevel: [0, 1, 2, 4, 6]
 serverGates:
   - id: acceptance-hub
     world: world

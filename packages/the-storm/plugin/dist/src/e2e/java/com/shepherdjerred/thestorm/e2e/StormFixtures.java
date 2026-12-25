@@ -480,18 +480,17 @@ public final class StormFixtures extends JavaPlugin implements Listener {
         // Bukkit exposes nested YAML lists as maps; reload each activity as a section.
         var config = new YamlConfiguration();
         ((Map<?, ?>) activity).forEach((key, value) -> config.set(key.toString(), value));
-        if ("doors".equals(config.getString("type"))) {
-          config.getMapList("doors").forEach(this::seasonalDoor);
-        }
+        config.getMapList("doors").forEach(this::seasonalDoor);
       }
     }
   }
 
   /** Both halves of one authored door, standing on stone, at its offset from (0,65,0). */
   private void seasonalDoor(Map<?, ?> door) {
-    var x = ((Number) door.get("east")).intValue();
-    var y = 65 + ((Number) door.get("up")).intValue();
-    var z = ((Number) door.get("south")).intValue();
+    var offset = (Map<?, ?>) door.get("offset");
+    var x = ((Number) offset.get("east")).intValue();
+    var y = 65 + ((Number) offset.get("up")).intValue();
+    var z = ((Number) offset.get("south")).intValue();
     var material = Material.valueOf((String) door.get("material"));
     block(x, y - 1, z, Material.STONE);
     for (var half : Bisected.Half.values()) {

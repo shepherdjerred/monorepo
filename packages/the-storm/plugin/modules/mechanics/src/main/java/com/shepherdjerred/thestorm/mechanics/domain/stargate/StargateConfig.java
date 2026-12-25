@@ -4,7 +4,8 @@ import java.time.Duration;
 import java.util.List;
 
 /** Repository-owned Stargate settings. */
-public record StargateConfig(Duration openFor, List<ServerGate> serverGates) {
+public record StargateConfig(
+    Duration openFor, StargateLimits limits, List<ServerGate> serverGates) {
   public StargateConfig {
     serverGates = List.copyOf(serverGates);
     var ids = new java.util.HashSet<String>();
