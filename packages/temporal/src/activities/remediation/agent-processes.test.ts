@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { afterEach, beforeEach, expect, test } from "vitest";
-import { stopAgentProcesses } from "./agent-processes.ts";
+import { stopAgentProcesses } from "./checkouts.ts";
 
 const CHECKOUT = "/tmp/temporal-remediation-link-rot-a1/monorepo";
 const OTHER = "/tmp/temporal-remediation-link-rot-b2/monorepo";

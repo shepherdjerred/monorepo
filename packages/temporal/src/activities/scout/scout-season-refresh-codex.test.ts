@@ -6,7 +6,7 @@ vi.mock("#activities/agent/agent-task-env.ts", () => ({
   createAgentTaskSecretTokenState: mocks.secrets,
   envForTrustedAgent: (env: Record<string, string>) => env,
 }));
-vi.mock("#activities/agent/agent-task-runtime.ts", () => ({
+vi.mock("#activities/temporal-context.ts", () => ({
   activityCancellationSignalOrUndefined: vi.fn(),
   startToCloseTimeoutMsOrUndefined: vi.fn(),
 }));

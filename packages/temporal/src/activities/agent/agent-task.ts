@@ -44,14 +44,16 @@ import type {
 } from "#shared/agent/agent-task-result-types.ts";
 import { redactSecrets } from "#shared/redact.ts";
 import {
-  activityCancellationSignalOrUndefined,
   captureWithContext,
   currentWorkflowType,
   jsonLog,
   safeHeartbeat,
-  startToCloseTimeoutMsOrUndefined,
   throwIfAgentTaskSecretRedactionFailed,
 } from "#activities/agent/agent-task-runtime.ts";
+import {
+  activityCancellationSignalOrUndefined,
+  startToCloseTimeoutMsOrUndefined,
+} from "#activities/temporal-context.ts";
 import { decodeAgentTaskPayload } from "#activities/agent/agent-task-result.ts";
 import { prepareAgentTaskWorkdir } from "#activities/agent/agent-task-workdir.ts";
 import {
@@ -80,18 +82,16 @@ type AgentTaskSdkRunner = (
   input: AgentTaskSdkRunInput,
 ) => Promise<AgentTaskSdkResult>;
 
-function timeoutAbortController(startToCloseTimeoutMs: number | undefined): {
+function timeoutAbortController(): {
   controller: AbortController;
   timer: ReturnType<typeof setTimeout> | undefined;
 } {
   const controller = new AbortController();
-  if (startToCloseTimeoutMs === undefined) {
+  const limitMs = startToCloseTimeoutMsOrUndefined();
+  if (limitMs === undefined) {
     return { controller, timer: undefined };
   }
-  const timeoutMs = Math.max(
-    1,
-    startToCloseTimeoutMs - TEMPORAL_TIMEOUT_HEADROOM_MS,
-  );
+  const timeoutMs = Math.max(1, limitMs - TEMPORAL_TIMEOUT_HEADROOM_MS);
   const timer = setTimeout(() => {
     controller.abort(
       new Error("Agent SDK run stopped before Temporal start-to-close timeout"),
@@ -214,9 +214,7 @@ async function runAgent(
           });
         },
       );
-      const timeout = timeoutAbortController(
-        startToCloseTimeoutMsOrUndefined(),
-      );
+      const timeout = timeoutAbortController();
       const activityCancellationSignal =
         activityCancellationSignalOrUndefined();
       const signals = [

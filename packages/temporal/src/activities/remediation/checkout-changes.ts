@@ -9,7 +9,7 @@ import {
   type FileHandle,
 } from "node:fs/promises";
 import nodePath from "node:path";
-import type { RemediationCheckout } from "./checkouts.ts";
+import type { GitCommandRunner } from "#activities/scout/scout-season-refresh-git.ts";
 import { isSafeRelativeRepoPath } from "./codex-pr-remediation-git.ts";
 
 const MAX_FILE_BYTES = 16 * 1024 * 1024;
@@ -23,6 +23,14 @@ export class RemediationRefusedError extends Error {
     super(`Remediation stopped at ${JSON.stringify(path)}: ${reason}`);
   }
 }
+
+export type RemediationCheckout = {
+  /** Scratch directory of this checkout alone. */
+  dir: string;
+  repoDir: string;
+  /** Runs Git and the GitHub CLI with this checkout's own home directory. */
+  run: GitCommandRunner;
+};
 
 export type RemediationChange = {
   path: string;

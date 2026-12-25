@@ -95,29 +95,11 @@ export function safeHeartbeat(payload: Record<string, unknown>): void {
   }
 }
 
-export function activityCancellationSignalOrUndefined():
-  | AbortSignal
-  | undefined {
-  try {
-    return Context.current().cancellationSignal;
-  } catch {
-    return undefined;
-  }
-}
-
 export function currentWorkflowType(): string {
   try {
     return Context.current().info.workflowType ?? DEFAULT_WORKFLOW_TYPE;
   } catch {
     return DEFAULT_WORKFLOW_TYPE;
-  }
-}
-
-export function startToCloseTimeoutMsOrUndefined(): number | undefined {
-  try {
-    return Context.current().info.startToCloseTimeoutMs;
-  } catch {
-    return undefined;
   }
 }
 

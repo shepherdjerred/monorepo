@@ -29,11 +29,11 @@ import {
   ReportRemediationV1Schema,
   type ReportRemediationV1,
 } from "@shepherdjerred/ops-model/reports/report-envelope.ts";
-import { stopAgentProcesses } from "./agent-processes.ts";
-import { checkAgentChanges } from "./check-agent-changes.ts";
 import { RemediationRefusedError } from "./checkout-changes.ts";
 import {
+  checkAgentChanges,
   createRemediationGitRunner,
+  stopAgentProcesses,
   type RemediationCommands,
 } from "./checkouts.ts";
 import {

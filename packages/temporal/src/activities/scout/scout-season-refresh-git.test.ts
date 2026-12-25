@@ -10,7 +10,7 @@ import {
   runCommand,
   type GitCommandRunner,
 } from "./scout-season-refresh-git.ts";
-import { classifyRedactedCommandFailure } from "./command-failure-category.ts";
+import { classifyRedactedCommandFailure } from "#activities/command-failure.ts";
 import { gitProcessEnvironment } from "#lib/agent-workdir.ts";
 
 const TIMESTAMP_ONLY_DIFF = [

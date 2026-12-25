@@ -1,7 +1,7 @@
 import { parsePorcelainPaths } from "#shared/porcelain.ts";
 import { disarmGitHooks } from "#activities/bot-clone.ts";
 import { captureCommand } from "#activities/command-runner.ts";
-import { classifyRedactedCommandFailure } from "./command-failure-category.ts";
+import { classifyRedactedCommandFailure } from "#activities/command-failure.ts";
 
 type GitRunBaseOptions = {
   cwd: string;

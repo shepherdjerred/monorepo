@@ -6,10 +6,10 @@ import {
   refreshAgentTaskSecretTokenStateInBackground,
 } from "#activities/agent/agent-task-env.ts";
 import {
-  activityCancellationSignalOrUndefined,
   jsonLog,
   safeHeartbeat,
 } from "#activities/agent/agent-task-runtime.ts";
+import { activityCancellationSignalOrUndefined } from "#activities/temporal-context.ts";
 import { runTrackedAgentSubprocess } from "#shared/agent/agent-subprocess.ts";
 import { providerSubprocessCommand } from "#shared/agent/agent-subprocess-identity.ts";
 import {

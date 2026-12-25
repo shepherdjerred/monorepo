@@ -5,7 +5,7 @@ import {
   remediationAgentEnv,
   remediationDenyReadPaths,
 } from "./codex-pr-remediation-git.ts";
-import { configureRemediationPrAutoMerge } from "./codex-pr-remediation-auto-merge.ts";
+import { configureRemediationPrAutoMerge } from "./codex-pr-remediation-publish.ts";
 import {
   extractMarkdownHttpUrls,
   newlyIntroducedMarkdownHttpUrls,
