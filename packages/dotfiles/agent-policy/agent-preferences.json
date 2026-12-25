@@ -59,6 +59,20 @@
         "skipAutoPermissionPrompt": true,
         "permissions": {
           "defaultMode": "bypassPermissions"
+        },
+        "hooks": {
+          "PermissionRequest": [
+            {
+              "matcher": "Bash|Monitor",
+              "hooks": [
+                {
+                  "type": "command",
+                  "command": "bun \"$HOME/.local/share/agent-rm-guard.ts\"",
+                  "timeout": 10
+                }
+              ]
+            }
+          ]
         }
       },
       "remove": ["remoteControlAtStartup"],

@@ -122,6 +122,7 @@ AGENTS.md
 .config/muse
 .config/opencode
 .local/share/agent-bin
+.local/share/agent-rm-guard.ts
 .local/share/agent-statusline.mjs
 .local/share/toolkit
 install-claude-managed-settings.sh
