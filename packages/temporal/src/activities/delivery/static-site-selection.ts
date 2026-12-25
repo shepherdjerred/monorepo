@@ -9,7 +9,7 @@ import {
 import { siteReleaseOf } from "@shepherdjerred/delivery/model-contract";
 import { catalogEnvironmentOf } from "@shepherdjerred/ops-model/delivery-catalog/migration.ts";
 import { staticArchivePath } from "@shepherdjerred/root-scripts/lib/static-site-archive.ts";
-import { validateStaticArchiveUri } from "@shepherdjerred/root-scripts/lib/static-site-publication.ts";
+import { staticArchiveFormat } from "@shepherdjerred/root-scripts/lib/static-site-publication.ts";
 import type { StaticActivationReceipt } from "./static-site-effects.ts";
 
 type SelectionDetail = {
@@ -84,7 +84,7 @@ function selectedSite(detail: SelectionDetail, pipeline: SitePolicy) {
   const archive = detail.versionSet.components[pipeline.archiveComponent];
   if (archive?.kind !== "archive")
     throw new Error("Selected static-site archive is missing");
-  validateStaticArchiveUri(archive.uri, archive.digest);
+  const format = staticArchiveFormat(archive.uri, archive.digest);
   for (const prefix of pipeline.immutablePrefixes) {
     if (!prefix.endsWith("/"))
       throw new Error("Static immutable prefixes must end in a slash");
@@ -97,5 +97,5 @@ function selectedSite(detail: SelectionDetail, pipeline: SitePolicy) {
     archiveDigest: archive.digest,
     bucket: pipeline.bucket,
   };
-  return { pipeline, archive, receipt };
+  return { pipeline, archive, format, receipt };
 }

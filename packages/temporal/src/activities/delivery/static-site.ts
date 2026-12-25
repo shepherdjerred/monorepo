@@ -1,8 +1,7 @@
-import { mkdtemp, mkdir, rm } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { EvidenceInput } from "@shepherdjerred/delivery/contract";
-import { restoreStaticArchive } from "@shepherdjerred/root-scripts/lib/static-site-archive.ts";
 import {
   firstS3ObjectMismatch,
   isMissingS3Object,
@@ -31,6 +30,7 @@ import { effectContext } from "#lib/delivery/model/effect-signal.ts";
 import { notifyIndexNow } from "./static-site-indexnow.ts";
 import { verifyPublicStaticEntrypoint } from "./static-site-public.ts";
 import { purgeCloudflareUrls } from "./static-site-purge.ts";
+import { restoreSelected } from "./static-site-restore.ts";
 import {
   staticSiteSelection as selection,
   type StaticSiteSelection,
@@ -216,18 +216,15 @@ async function withArchiveOperation<T>(
 ): Promise<T> {
   const { signal } = runtime;
   signal.throwIfAborted();
-  const { archive, pipeline } = site;
+  const { pipeline } = site;
   const scratch = await mkdtemp(path.join(tmpdir(), "delivery-static-"));
   try {
-    const file = path.join(scratch, "archive.tar");
     const source = path.join(scratch, "site");
     runtime.heartbeat({
       deploymentId: site.receipt.deploymentId,
       phase: "archive",
     });
-    await io.download(archive.uri, file, signal);
-    await mkdir(source);
-    const files = await restoreStaticArchive(file, source, archive.digest);
+    const files = await restoreSelected(site, source, io.download, signal);
     assertNoReservedStaticFiles(files, pipeline.extraExcludes);
     for (const entrypoint of pipeline.entrypoints) {
       if (!files.includes(entrypoint))

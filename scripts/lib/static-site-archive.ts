@@ -1,5 +1,7 @@
-import { lstat, mkdir } from "node:fs/promises";
+import { lstat, mkdir, rm } from "node:fs/promises";
 import path from "node:path";
+import { pipeline } from "node:stream/promises";
+import { createZstdDecompress } from "node:zlib";
 import { createTarDecoder, createTarPacker } from "modern-tar";
 
 const MAX_ARCHIVE_BYTES = 2 * 1024 ** 3;
@@ -106,6 +108,65 @@ export async function createStaticArchive(
     throw error;
   }
   return { digest: await staticArchiveDigest(output), files };
+}
+
+const DAMAGED_ARCHIVE =
+  "Compressed static archive is truncated, damaged or not the selected artifact";
+
+function isDecoderError(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    "code" in error &&
+    /^Z(?:STD)?_/u.test(String(error.code))
+  );
+}
+
+/**
+ * Writes the tar inside a `.tar.zst` archive to `output`, and keeps it only if
+ * its bytes have the archive's digest: the digest names the uncompressed tar.
+ * Bun 1.4 decodes a truncated file without an error, so this check is what
+ * detects one. Decoding stops at the first chunk past the size limit.
+ */
+export async function decompressStaticArchive(input: {
+  archive: string;
+  output: string;
+  expectedDigest: string;
+  signal?: AbortSignal;
+  maxBytes?: number;
+}): Promise<void> {
+  const { archive, output, expectedDigest, signal } = input;
+  const maxBytes = input.maxBytes ?? MAX_ARCHIVE_BYTES;
+  const hasher = new Bun.CryptoHasher("sha256");
+  let size = 0;
+  try {
+    await pipeline(
+      Bun.file(archive).stream(),
+      createZstdDecompress(),
+      async (chunks: AsyncIterable<Uint8Array>) => {
+        const tar = Bun.file(output).writer();
+        try {
+          for await (const chunk of chunks) {
+            size += chunk.length;
+            if (size > maxBytes)
+              throw new Error("Static archive exceeds the 2 GiB release limit");
+            hasher.update(chunk);
+            await tar.write(chunk);
+            await tar.flush();
+          }
+        } finally {
+          await tar.end();
+        }
+      },
+      { signal },
+    );
+    if (`sha256:${hasher.digest("hex")}` !== expectedDigest)
+      throw new Error(DAMAGED_ARCHIVE);
+  } catch (error) {
+    await rm(output, { force: true });
+    if (isDecoderError(error))
+      throw new Error(DAMAGED_ARCHIVE, { cause: error });
+    throw error;
+  }
 }
 
 /** Verify bytes before decoding; reject links, duplicates and traversal paths. */

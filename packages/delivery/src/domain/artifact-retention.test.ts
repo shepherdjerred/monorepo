@@ -106,6 +106,36 @@ describe("decideArtifactRetention", () => {
     expect(result.totals).toMatchObject([{ verdict: "too-young", objects: 3 }]);
   });
 
+  test("a site stored plain and compressed is two objects, each judged on its own references", () => {
+    const compressed = `${key(1)}.zst`;
+    const result = decide(
+      [object(1), object(1, { key: compressed })],
+      [
+        reference(1),
+        reference(1, {
+          uri: `s3://delivery-artifacts/${compressed}`,
+          reasons: ["accepted"],
+        }),
+      ],
+    );
+    expect(result.blocked).toEqual([]);
+    expect(result.candidates.map((entry) => entry.key)).toEqual([key(1)]);
+  });
+
+  test("a listing may mix both site formats, but one unknown name still stops every delete", () => {
+    const known = [object(1), object(2, { key: `${key(2)}.zst` })];
+    const mixed = decide(known, [reference(1)]);
+    expect(mixed.blocked).toEqual([]);
+    expect(mixed.candidates.map((entry) => entry.key)).toEqual([
+      key(1),
+      `${key(2)}.zst`,
+    ]);
+    const unknown = `${key(3)}.br`;
+    const stopped = decide([...known, object(3, { key: unknown })], []);
+    expect(stopped.blocked).toEqual([`Unknown object key (1): ${unknown}`]);
+    expect(stopped.candidates).toEqual([]);
+  });
+
   test.each([
     ["an unknown producer prefix", "backups/", ".tar"],
     ["an unknown suffix", "sites/wiki/", ".zip"],

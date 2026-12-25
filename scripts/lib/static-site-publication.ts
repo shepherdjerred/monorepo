@@ -16,13 +16,30 @@ export function staticArchiveUri(bucket: string, digest: string): string {
   return `s3://${STATIC_ARCHIVE_BUCKET}/sites/${bucket}/${digest.slice("sha256:".length)}.tar`;
 }
 
-export function validateStaticArchiveUri(uri: string, digest: string): void {
-  const match =
-    /^s3:\/\/delivery-artifacts\/sites\/([a-z0-9][a-z0-9.-]{1,61}[a-z0-9])\/[a-f\d]{64}\.tar$/u.exec(
-      uri,
-    );
-  if (match?.[1] === undefined || staticArchiveUri(match[1], digest) !== uri)
-    throw new Error("Static archive URI does not match its immutable digest");
+/**
+ * Where a site archive can be stored: plain, or compressed with zstd. Both
+ * names carry the digest of the uncompressed tar, so they are one artifact.
+ */
+export function staticArchiveUris(
+  bucket: string,
+  digest: string,
+): { plain: string; compressed: string } {
+  const plain = staticArchiveUri(bucket, digest);
+  return { plain, compressed: `${plain}.zst` };
+}
+
+/** Which form a site archive URI names; refuses any other URI. */
+export function staticArchiveFormat(
+  uri: string,
+  digest: string,
+): "plain" | "compressed" {
+  const bucket = /^s3:\/\/delivery-artifacts\/sites\/([^/]+)\//u.exec(uri)?.[1];
+  if (bucket !== undefined && BucketPattern.test(bucket)) {
+    const uris = staticArchiveUris(bucket, digest);
+    if (uri === uris.plain) return "plain";
+    if (uri === uris.compressed) return "compressed";
+  }
+  throw new Error("Static archive URI does not match its immutable digest");
 }
 
 /** The component a site archive registers (`archive:<bucket>`). */
