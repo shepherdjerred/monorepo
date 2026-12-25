@@ -19,6 +19,7 @@ import { createLogger } from "#src/logger.ts";
 import { setDatabaseMetricSweepsEnabled } from "#src/metrics/sweep-policy.ts";
 import { setDiscordGatewayState } from "#src/metrics/platform/discord-gateway-health.ts";
 import { registerLakeStagingLagSweep } from "#src/report-lake/lake-staging-lag.ts";
+import { registerReportLakePublishedSweep } from "#src/report-lake/recovery/lake-recovery.ts";
 import type { ScoutRuntimeDependencies } from "#src/runtime/boot.ts";
 import type { ScoutTemporalSupervisor } from "#src/temporal/supervisor.ts";
 import { registerPostmatchMintGapSweep } from "#src/temporal/notification/postmatch-mint-gap.ts";
@@ -65,6 +66,7 @@ export function scoutRuntimeSubsystems(
       // client prematch coverage because it reads the prematch receipt kind.
       if (enabled) {
         registerLakeStagingLagSweep();
+        registerReportLakePublishedSweep();
         registerPostmatchMintGapSweep();
         registerPrematchCoverageSweep();
         registerCaptureBacklogSweep();
@@ -106,7 +108,7 @@ export function scoutRuntimeSubsystems(
        * throws), so every deployed pod keeps the refusal unconditionally.
        */
       "report-lake": async () => {
-        const { assertPublishedReportLake } =
+        const { assertPublishedReportLake, startWithoutReportLake } =
           await import("#src/runtime/report-lake-gate.ts");
         if (configuration.skipReportLakeFold) {
           logger.warn(
@@ -116,6 +118,14 @@ export function scoutRuntimeSubsystems(
           return;
         }
         if (capabilities.reportLakeFold) {
+          // Hosted stages have the fold Schedule to build the first lake. A
+          // development process may not, so it still rebuilds at boot.
+          if (
+            configuration.environment !== "dev" &&
+            (await startWithoutReportLake())
+          ) {
+            return;
+          }
           const { runReportLakeFold } =
             await import("#src/report-lake/compactor.ts");
           await runReportLakeFold();

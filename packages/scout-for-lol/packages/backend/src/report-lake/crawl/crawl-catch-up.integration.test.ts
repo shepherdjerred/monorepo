@@ -27,6 +27,7 @@ import {
   readCurrentBuildDir,
 } from "#src/report-lake/paths.ts";
 import { resolveCrawlLakeFiles } from "#src/reports/duckdb/lake/crawl-files.ts";
+import { commitCrawlSegment } from "#src/testing/report-lake/committed-crawl-segment.ts";
 import { crawlSegment } from "#src/testing/report-lake/crawl-segments.ts";
 import { createTestDatabase } from "#src/testing/test-database.ts";
 
@@ -60,20 +61,7 @@ let segments: EncodedSegment[];
 const lakeDirs: string[] = [];
 
 async function commit(segment: EncodedSegment): Promise<void> {
-  await prisma.crawlSegment.create({
-    data: {
-      sha256: segment.sha256,
-      objectKey: segment.objectKey,
-      route: "na1",
-      dt: segment.dt,
-      matchCount: 1,
-      bytes: segment.bytes.length,
-    },
-  });
-  s3.on(GetObjectCommand, { Key: segment.objectKey }).callsFake(() => ({
-    Body: { transformToByteArray: () => Promise.resolve(segment.bytes) },
-    $metadata: {},
-  }));
+  await commitCrawlSegment(prisma, s3, segment);
 }
 
 beforeEach(async () => {

@@ -2554,6 +2554,61 @@ Notes that are easy to get wrong:
   settlement as a _successful_ run that found nothing. Roles with
   `reportLakeAccess` and no fold assert a published build at boot and refuse to
   start without one.
+- **A hosted `application` starts on an empty lake volume.** A full rebuild
+  takes longer than the 40-minute startup probe allows, so rebuilding at boot
+  would restart the pod forever. It logs an error and starts
+  (`startWithoutReportLake`); the `report-lake-fold` Schedule then rebuilds the
+  lake in the same pod. Its Workflow runs on either Workflow poller, embedded or
+  versioned, and neither needs the lake. The first build holds the newest crawl
+  days and can take an hour or more. Older days arrive later: all 42 are
+  estimated to take 100 minutes or more, and any left over wait for the next
+  rebuild. Only a lake that never finished a build counts as empty: a damaged or
+  unreadable one still fails the boot. Development still rebuilds at boot, since
+  it may have no Schedule.
+- **Until that first build is published, Scout is partly down.**
+  `report_lake_published{role="application"}` is 0 and
+  `ScoutReportLakeNotPublished` fires. Pods that read the lake keep restarting:
+  `activity-worker` in both stages, which stops match processing, and
+  `gateway` in prod, which stops the Discord bot. Beta's gateway does not read
+  the lake. The website works, but reports, Explore and the champion meta API
+  answer that report data is being rebuilt. Finished matches are mostly fetched
+  afterwards; those found more than 15 minutes after they ended are saved
+  without a Discord post. Live-game notifications and snapshots from the outage
+  are lost. A release started meanwhile will probably time out, because those
+  pods cannot become ready within its 45-minute limit.
+- **After losing the production volume, restore its Velero backup.** That is
+  the normal way back. Leaving the new volume empty is the fallback: the
+  rebuild above needs no operator action, only the raw objects in S3 and the
+  database.
+- **Report lake without a CURRENT file.** When a finished build exists but
+  `CURRENT` is missing, the `application` refuses to start and names the newest
+  finished build. Either the pointer was lost, or the first rebuild was killed
+  just before writing it. A build is finished only if its `manifest.json` parses
+  and its `buildId` is the directory's name: an interrupted fold can leave a
+  partial build holding a copy of the previous build's manifest. With only
+  unfinished builds, the lake counts as empty and is rebuilt.
+
+  Follow these steps only while the `application` fails with this exact error.
+  If it is running, leave the lake alone: the next scheduled fold rebuilds and
+  publishes it.
+  1. [Check `spec.shared` on the volume](../../../docs/wiki/src/content/docs/how-to/share-a-zfs-volume-between-pods.md)
+     and set it if it is missing. The prod volume may lack it.
+  2. Start a temporary pod in the stage's namespace, on the same node, with the
+     `application` container's user and the stage's SELinux level
+     ([`selinux.ts`](../../../homelab/src/cdk8s/src/misc/selinux.ts)). Mount
+     `scout-storage-claim` read-write at `/data`, and run
+     `cd /data/report-lake`.
+  3. To keep the lake, run `echo <build id> > CURRENT` with the id from the
+     error. To rebuild it from S3 instead, check with `df -h .` and
+     `du -sh builds` that a second lake fits (beta's volume is only 48 GB), then
+     run `mv builds builds.old`.
+  4. The next restart of the `application` picks up either change. After a
+     rebuild, run `rm -rf builds.old` only once the new build is published.
+
+  Tested: the file commands in steps 3 and 4 except the space checks, on a local
+  folder with a one-match lake, in `report-lake-recovery.integration.test.ts`.
+  Not tested: the pod, the volume steps, or a production-sized lake.
+
 - **`application` does not wait for a shard.** The old Discord-before-HTTP
   ordering existed because web code read the guild cache; it goes through the
   ports above now, and this role has no gateway to wait for.

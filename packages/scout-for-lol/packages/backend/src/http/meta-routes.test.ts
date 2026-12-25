@@ -10,6 +10,7 @@ import { MatchupSliceSchema } from "@scout-for-lol/data/meta/meta-serving.ts";
 import {
   EMPTY_META_READER,
   fixtureMetaReader,
+  REBUILDING_META_READER,
 } from "#src/meta/meta-test-fixture.ts";
 
 /** Route behaviour over the in-memory meta: no lake, DuckDB or database. */
@@ -263,6 +264,18 @@ describe("meta routes", () => {
     expect(response.status).toBe(503);
     expect(response.headers.get("Retry-After")).toBe("300");
     expect(await errorCode(response)).toBe("meta_unavailable");
+  });
+
+  test("a lake being rebuilt has its own code, on every route", async () => {
+    for (const path of ["manifest", "tiers", "champions/1", "matchups/1"]) {
+      const response = await get(`/api/meta/v1/${path}`, {
+        reader: REBUILDING_META_READER,
+      });
+      expect(response.status, path).toBe(503);
+      expect(response.headers.get("Retry-After"), path).toBe("300");
+      expect(response.headers.get("Cache-Control"), path).toBe("no-store");
+      expect(await errorCode(response), path).toBe("report_lake_rebuilding");
+    }
   });
 
   test("unknown meta paths are 404", async () => {
