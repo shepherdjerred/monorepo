@@ -4,6 +4,7 @@ import path from "node:path";
 import { beforeEach, expect, test } from "vitest";
 import { automationTestHarness } from "#testing/automation.ts";
 import type { MediaAutomationContext } from "#automation/context.ts";
+import { ProviderAdmissionDeferred } from "#automation/providers.ts";
 import type { ProviderCandidate } from "#integrations/providers.ts";
 import { createLinkCheckFacet, type MediaSchedule } from "./links.ts";
 import { createWritableCheck } from "./writable.ts";
@@ -20,6 +21,8 @@ function check(
     found?: number;
     acquisition?: boolean;
     plexDown?: boolean;
+    /** When the tracker is next free, for each time it is asked too early. */
+    busyUntil?: Date[];
   } = {},
 ) {
   const context = harness.context((url) => {
@@ -50,14 +53,21 @@ function check(
     detailsUrl: "https://provider.fixture/1",
     download: { kind: "magnet", value: "magnet:" },
   };
+  const busyUntil = [...(change.busyUntil ?? [])];
   const providers: MediaAutomationContext["providers"] = {
-    withProvider: (_id, work) =>
-      work({
+    withProvider: (id, work) => {
+      const retryAt = busyUntil.shift();
+      if (retryAt !== undefined)
+        return Promise.reject(
+          new ProviderAdmissionDeferred(id, retryAt, "cooldown"),
+        );
+      return work({
         search: () =>
           Promise.resolve(
             Array.from({ length: change.found ?? 1 }, () => candidate),
           ),
-      }),
+      });
+    },
   };
   return createLinkCheckFacet(
     {
@@ -117,6 +127,35 @@ test("each broken link is named, without hiding the others", async () => {
     link: "schedules",
     message: "Paused: media-feeds",
   });
+});
+
+test("a tracker that is only waiting for its turn is not broken", async () => {
+  const soon = new Date(Date.now() + 20);
+  expect(await check({ busyUntil: [soon, soon] })).toEqual([]);
+});
+
+test("a tracker that stays out of reach is broken", async () => {
+  const later = new Date(Date.now() + 3_600_000);
+  expect(await check({ busyUntil: [later] })).toEqual([
+    {
+      link: "tracker knaben",
+      message: `No turn before ${later.toISOString()}`,
+    },
+  ]);
+});
+
+test("subtitle sites are not searched for releases", async () => {
+  await harness.database().mediaProvider.upsert({
+    where: { id: "assrt" },
+    create: { id: "assrt", enabled: true },
+    update: { enabled: true },
+  });
+  expect(await check({ found: 0 })).toEqual([
+    {
+      link: "tracker knaben",
+      message: "A search for a familiar title found nothing",
+    },
+  ]);
 });
 
 test("the library check writes nothing that stays", async () => {

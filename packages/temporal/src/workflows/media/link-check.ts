@@ -11,7 +11,8 @@ import { TASK_QUEUES } from "#shared/task-queues.ts";
 
 const options = {
   scheduleToStartTimeout: "2 minutes",
-  startToCloseTimeout: "3 minutes",
+  // A tracker may be busy with another search for up to five minutes.
+  startToCloseTimeout: "8 minutes",
   cancellationType: ActivityCancellationType.WAIT_CANCELLATION_COMPLETED,
   retry: { maximumAttempts: 2, initialInterval: "30 seconds" },
 } as const;
