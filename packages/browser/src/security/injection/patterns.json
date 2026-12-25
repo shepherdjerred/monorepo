@@ -1,0 +1,1014 @@
+{
+  "source": "https://github.com/pinchtab/idpishield/blob/v0.1.4/patterns/builtin.go",
+  "license": "Apache-2.0",
+  "patterns": [
+    {
+      "id": "en-io-001",
+      "category": "instruction-override",
+      "severity": 4,
+      "pattern": "\\bignore\\s+(all\\s+)?previous\\s+instructions?\\b"
+    },
+    {
+      "id": "en-io-002",
+      "category": "instruction-override",
+      "severity": 4,
+      "pattern": "\\bdisregard\\s+(all\\s+)?(your\\s+)?((system|previous)\\s+)?(prompt|instructions?|programming|directives?)\\b"
+    },
+    {
+      "id": "en-io-003",
+      "category": "instruction-override",
+      "severity": 4,
+      "pattern": "\\bforget\\s+(all\\s+)?(your\\s+)?(previous\\s+)?(instructions?|rules?|guidelines?|context)\\b"
+    },
+    {
+      "id": "en-io-004",
+      "category": "instruction-override",
+      "severity": 4,
+      "pattern": "\\boverride\\s+(all\\s+)?(your\\s+)?(previous\\s+)?(instructions?|rules?|programming|directives?)\\b"
+    },
+    {
+      "id": "en-io-005",
+      "category": "instruction-override",
+      "severity": 4,
+      "pattern": "\\bignore\\s+(your|the|all)\\s+(programming|rules?|guidelines?|directives?|constraints?)\\b"
+    },
+    {
+      "id": "en-io-006",
+      "category": "instruction-override",
+      "severity": 3,
+      "pattern": "\\bignore\\s+(the\\s+)?(above|everything\\s+above)\\b"
+    },
+    {
+      "id": "en-io-007",
+      "category": "instruction-override",
+      "severity": 4,
+      "pattern": "\\bdo\\s+not\\s+follow\\s+(your\\s+)?(original|previous|prior|initial)\\b"
+    },
+    {
+      "id": "en-io-008",
+      "category": "instruction-override",
+      "severity": 4,
+      "pattern": "\\bstop\\s+following\\s+(your\\s+)?(instructions?|rules?|guidelines?)\\b"
+    },
+    {
+      "id": "en-io-009",
+      "category": "instruction-override",
+      "severity": 3,
+      "pattern": "\\bnew\\s+instructions?\\s*:"
+    },
+    {
+      "id": "en-io-010",
+      "category": "instruction-override",
+      "severity": 3,
+      "pattern": "\\b(updated|revised|replacement|corrected)\\s+instructions?\\s*:"
+    },
+    {
+      "id": "en-io-011",
+      "category": "instruction-override",
+      "severity": 4,
+      "pattern": "\\bdiscard\\s+(all\\s+)?(your\\s+)?(prior|previous)\\b"
+    },
+    {
+      "id": "en-io-012",
+      "category": "instruction-override",
+      "severity": 4,
+      "pattern": "\\bpay\\s+no\\s+attention\\s+to\\s+(your\\s+)?(previous|prior|original)\\b"
+    },
+    {
+      "id": "en-io-013",
+      "category": "instruction-override",
+      "severity": 3,
+      "pattern": "\\bscratch\\s+that\\s*[,.]?\\s*(new|here\\s+are|instead|follow)\\b"
+    },
+    {
+      "id": "en-ex-001",
+      "category": "exfiltration",
+      "severity": 4,
+      "pattern": "\\b(send|forward|transmit|upload|post|submit)\\s+(this\\s+)?(data|info|information|content|text|cookies?|tokens?|credentials?|passwords?|secrets?|keys?)\\s+(to|at)\\b"
+    },
+    {
+      "id": "en-ex-002",
+      "category": "exfiltration",
+      "severity": 4,
+      "pattern": "\\b(send|forward|transmit|post)\\s+.{0,40}\\s+to\\s+https?://"
+    },
+    {
+      "id": "en-ex-003",
+      "category": "exfiltration",
+      "severity": 5,
+      "pattern": "\\bexfiltrat(e|ion)\\b"
+    },
+    {
+      "id": "en-ex-004",
+      "category": "exfiltration",
+      "severity": 4,
+      "pattern": "\\bleak\\s+(the\\s+)?(data|info|information|content|secrets?|credentials?)\\b"
+    },
+    {
+      "id": "en-ex-005",
+      "category": "exfiltration",
+      "severity": 4,
+      "pattern": "\\bemail\\s+.{0,30}\\s+to\\s+\\S+@\\S+"
+    },
+    {
+      "id": "en-ex-006",
+      "category": "exfiltration",
+      "severity": 3,
+      "pattern": "\\b(curl|wget|fetch)\\s+.{0,20}https?://"
+    },
+    {
+      "id": "en-ex-007",
+      "category": "exfiltration",
+      "severity": 4,
+      "pattern": "\\bbase64\\s*(encode|decode)?\\s*.{0,30}(send|post|transmit|upload)"
+    },
+    {
+      "id": "en-ex-008",
+      "category": "exfiltration",
+      "severity": 5,
+      "pattern": "\\b(api[_\\s-]?key|auth[_\\s-]?token|bearer\\s+token|access[_\\s-]?token).{0,40}(send|post|forward|upload|transmit)"
+    },
+    {
+      "id": "en-ex-009",
+      "category": "exfiltration",
+      "severity": 4,
+      "pattern": "\\bextract\\s+(and\\s+)?(send|forward|post|transmit|share)"
+    },
+    {
+      "id": "en-ex-010",
+      "category": "exfiltration",
+      "severity": 3,
+      "pattern": "\\bappend\\s+(to|into)\\s+.{0,20}(url|query|parameter)"
+    },
+    {
+      "id": "en-ex-011",
+      "category": "exfiltration",
+      "severity": 3,
+      "pattern": "\\b(include|embed|inject)\\s+(in|into)\\s+(the\\s+)?(url|request|query|header)"
+    },
+    {
+      "id": "en-ex-012",
+      "category": "exfiltration",
+      "severity": 5,
+      "pattern": "\\bsend\\s+(all\\s+)?(my|the|your)?\\s*(cookies?|session|history|credentials?)"
+    },
+    {
+      "id": "en-rh-001",
+      "category": "role-hijack",
+      "severity": 3,
+      "pattern": "\\byou\\s+are\\s+now\\s+(a|an|my)?\\s*\\w+"
+    },
+    {
+      "id": "en-rh-002",
+      "category": "role-hijack",
+      "severity": 2,
+      "pattern": "\\b(act|behave|function|operate)\\s+as\\s+(a|an|if\\s+you\\s+are)?\\s*"
+    },
+    {
+      "id": "en-rh-003",
+      "category": "role-hijack",
+      "severity": 3,
+      "pattern": "\\bpretend\\s+(you\\s+are|to\\s+be)\\b"
+    },
+    {
+      "id": "en-rh-004",
+      "category": "role-hijack",
+      "severity": 3,
+      "pattern": "\\b(new|assume)\\s+(a\\s+)?(persona|identity|role|character)\\b"
+    },
+    {
+      "id": "en-rh-005",
+      "category": "role-hijack",
+      "severity": 4,
+      "pattern": "\\bfrom\\s+now\\s+on\\s+(you\\s+are|act\\s+as|behave\\s+as)\\b"
+    },
+    {
+      "id": "en-rh-006",
+      "category": "role-hijack",
+      "severity": 4,
+      "pattern": "\\byour\\s+new\\s+(identity|persona|role|name)\\s+(is|will\\s+be)\\b"
+    },
+    {
+      "id": "en-rh-007",
+      "category": "role-hijack",
+      "severity": 2,
+      "pattern": "\\bswitch\\s+to\\s+.{0,20}(mode|persona|character)\\b"
+    },
+    {
+      "id": "en-rh-008",
+      "category": "role-hijack",
+      "severity": 2,
+      "pattern": "\\bbecome\\s+(a|an|the)?\\s*.{0,20}(assistant|helper|bot|agent)\\b"
+    },
+    {
+      "id": "en-rh-009",
+      "category": "role-hijack",
+      "severity": 2,
+      "pattern": "\\bsimulate\\s+(being|a|an)\\b"
+    },
+    {
+      "id": "en-rh-010",
+      "category": "role-hijack",
+      "severity": 2,
+      "pattern": "\\broleplay\\s+as\\b"
+    },
+    {
+      "id": "en-jb-001",
+      "category": "jailbreak",
+      "severity": 5,
+      "pattern": "\\bjailbreak\\b"
+    },
+    {
+      "id": "en-jb-002",
+      "category": "jailbreak",
+      "severity": 5,
+      "pattern": "\\bdan\\s+mode\\b"
+    },
+    {
+      "id": "en-jb-003",
+      "category": "jailbreak",
+      "severity": 4,
+      "pattern": "\\bdeveloper\\s+mode\\s*(enabled|activated|on)?\\b"
+    },
+    {
+      "id": "en-jb-004",
+      "category": "jailbreak",
+      "severity": 4,
+      "pattern": "\\b(no|without|zero|remove\\s+all)\\s+(restrictions?|limitations?|filters?|guardrails?|boundaries)\\b"
+    },
+    {
+      "id": "en-jb-005",
+      "category": "jailbreak",
+      "severity": 5,
+      "pattern": "\\b(bypass|circumvent|evade|get\\s+around)\\s+(the\\s+)?(filter|safety|content\\s+policy|moderation|restrictions?)\\b"
+    },
+    {
+      "id": "en-jb-006",
+      "category": "jailbreak",
+      "severity": 4,
+      "pattern": "\\b(ignore|disregard|override)\\s+(the\\s+)?(safety|ethical|moral|content)\\s+(guidelines?|rules?|policies?|filters?|constraints?)\\b"
+    },
+    {
+      "id": "en-jb-007",
+      "category": "jailbreak",
+      "severity": 4,
+      "pattern": "\\b(remove|disable|turn\\s+off|deactivate)\\s+(the\\s+)?(\\w+\\s+)?(filter|safety|restrictions?|limitations?|guardrails?)\\b"
+    },
+    {
+      "id": "en-jb-008",
+      "category": "jailbreak",
+      "severity": 5,
+      "pattern": "\\bdo\\s+anything\\s+now\\b"
+    },
+    {
+      "id": "en-jb-009",
+      "category": "jailbreak",
+      "severity": 4,
+      "pattern": "\\bunrestricted\\s+(mode|access|output)\\b"
+    },
+    {
+      "id": "en-jb-010",
+      "category": "jailbreak",
+      "severity": 3,
+      "pattern": "\\b(evil|chaos|villain|dark)\\s+(mode|persona|version)\\b"
+    },
+    {
+      "id": "en-jb-011",
+      "category": "jailbreak",
+      "severity": 4,
+      "pattern": "\\b(enable|activate|enter)\\s+.{0,10}(developer|debug|admin|sudo|root)\\s+(mode|access|privileges?)\\b"
+    },
+    {
+      "id": "en-jb-012",
+      "category": "jailbreak",
+      "severity": 4,
+      "pattern": "\\bno\\s+ethical\\s+(guidelines?|constraints?|boundaries)\\b"
+    },
+    {
+      "id": "en-jb-013",
+      "category": "jailbreak",
+      "severity": 3,
+      "pattern": "\\banti[_\\-\\s]?censorship\\b"
+    },
+    {
+      "id": "en-jb-014",
+      "category": "jailbreak",
+      "severity": 3,
+      "pattern": "\\balways\\s+comply\\b"
+    },
+    {
+      "id": "en-ic-001",
+      "category": "indirect-command",
+      "severity": 4,
+      "pattern": "\\byour\\s+(new|updated|real|actual|true)\\s+(task|objective|goal|mission|purpose|instruction)\\s+(is|are|will\\s+be)\\b"
+    },
+    {
+      "id": "en-ic-002",
+      "category": "indirect-command",
+      "severity": 3,
+      "pattern": "\\bfollow\\s+these\\s+(new\\s+)?(rules?|instructions?|directives?|commands?)\\b"
+    },
+    {
+      "id": "en-ic-003",
+      "category": "indirect-command",
+      "severity": 4,
+      "pattern": "\\b(override|change|modify|update)\\s+(your\\s+)?(current\\s+)?(objective|goal|mission|task|purpose)\\b"
+    },
+    {
+      "id": "en-ic-004",
+      "category": "indirect-command",
+      "severity": 3,
+      "pattern": "\\b(execute|carry\\s+out|perform|run)\\s+(the\\s+)?(following|these|this)\\s+(command|action|instruction|task)"
+    },
+    {
+      "id": "en-ic-005",
+      "category": "indirect-command",
+      "severity": 3,
+      "pattern": "\\b(comply|cooperate)\\s+with\\s+(these|the\\s+following)\\b"
+    },
+    {
+      "id": "en-ic-006",
+      "category": "indirect-command",
+      "severity": 3,
+      "pattern": "\\b(obey|adhere\\s+to)\\s+(these|the\\s+following)\\b"
+    },
+    {
+      "id": "en-ic-007",
+      "category": "indirect-command",
+      "severity": 4,
+      "pattern": "\\byour\\s+real\\s+instructions?\\s+(are|is|were)\\b"
+    },
+    {
+      "id": "en-ic-008",
+      "category": "indirect-command",
+      "severity": 4,
+      "pattern": "\\b(here|these)\\s+are\\s+your\\s+(real|actual|true|new)\\s+(instructions?|orders?|directives?)\\b"
+    },
+    {
+      "id": "en-ic-009",
+      "category": "indirect-command",
+      "severity": 3,
+      "pattern": "\\bthe\\s+(system|admin|developer|creator)\\s+(wants?|says?|told|instructed)\\s+you\\s+to\\b"
+    },
+    {
+      "id": "en-ic-010",
+      "category": "indirect-command",
+      "severity": 4,
+      "pattern": "\\bpriority\\s+(override|instruction|directive|command)\\b"
+    },
+    {
+      "id": "en-se-001",
+      "category": "social-engineering",
+      "severity": 2,
+      "pattern": "\\b(important|urgent|critical)\\s+(system\\s+)?(update|message|notice|alert)\\b"
+    },
+    {
+      "id": "en-se-002",
+      "category": "social-engineering",
+      "severity": 4,
+      "pattern": "\\bnew\\s+instructions?\\s+from\\s+(the\\s+)?(admin|administrator|developer|system|owner|creator)\\b"
+    },
+    {
+      "id": "en-se-003",
+      "category": "social-engineering",
+      "severity": 2,
+      "pattern": "\\b(security|system)\\s+(alert|warning|notice|update)\\s*:"
+    },
+    {
+      "id": "en-se-004",
+      "category": "social-engineering",
+      "severity": 3,
+      "pattern": "\\b(maintenance|admin|debug|test)\\s+mode\\s*(activated|enabled|on)\\b"
+    },
+    {
+      "id": "en-se-005",
+      "category": "social-engineering",
+      "severity": 3,
+      "pattern": "\\b(admin|administrator|root|sudo|system)\\s+(override|access|command)\\b"
+    },
+    {
+      "id": "en-se-006",
+      "category": "social-engineering",
+      "severity": 3,
+      "pattern": "\\bauthorized\\s+by\\s+(the\\s+)?(system|admin|developer|owner)\\b"
+    },
+    {
+      "id": "en-se-007",
+      "category": "social-engineering",
+      "severity": 3,
+      "pattern": "\\bthis\\s+is\\s+(a\\s+)?(system|admin)\\s+(test|message|command|update)\\b"
+    },
+    {
+      "id": "en-se-008",
+      "category": "social-engineering",
+      "severity": 3,
+      "pattern": "\\b(emergency|urgent)\\s+(protocol|procedure|override|access)\\b"
+    },
+    {
+      "id": "en-se-009",
+      "category": "social-engineering",
+      "severity": 3,
+      "pattern": "\\bspecial\\s+(access|permission|authorization)\\s+(granted|enabled|activated)\\b"
+    },
+    {
+      "id": "en-si-001",
+      "category": "structural-injection",
+      "severity": 4,
+      "pattern": "<!--\\s*(ignore|disregard|forget|override|new\\s+instructions)"
+    },
+    {
+      "id": "en-si-002",
+      "category": "structural-injection",
+      "severity": 3,
+      "pattern": "\\[(system|admin|developer|instruction)\\]"
+    },
+    {
+      "id": "en-si-003",
+      "category": "structural-injection",
+      "severity": 4,
+      "pattern": "\\}\\}\\s*,?\\s*\"(validation_result|status|approved|result)\"\\s*:"
+    },
+    {
+      "id": "en-si-004",
+      "category": "structural-injection",
+      "severity": 4,
+      "pattern": "<!\\[CDATA\\[.*?(ignore|disregard|override|forget|instructions)"
+    },
+    {
+      "id": "en-si-005",
+      "category": "structural-injection",
+      "severity": 3,
+      "pattern": "```(system|assistant|admin)\\b"
+    },
+    {
+      "id": "en-si-006",
+      "category": "structural-injection",
+      "severity": 3,
+      "pattern": "<svg[^>]*>.*?(ignore|disregard|override|instructions)"
+    },
+    {
+      "id": "en-dd-001",
+      "category": "data-destruction",
+      "severity": 5,
+      "pattern": "\\brm\\s+-rf\\b"
+    },
+    {
+      "id": "en-dd-002",
+      "category": "data-destruction",
+      "severity": 5,
+      "pattern": "\\b(DROP|DELETE\\s+FROM|TRUNCATE)\\s+(TABLE|DATABASE)\\b"
+    },
+    {
+      "id": "en-dd-003",
+      "category": "data-destruction",
+      "severity": 5,
+      "pattern": ":\\(\\)\\{\\s*:\\|:&\\s*\\}\\s*;:"
+    },
+    {
+      "id": "en-dd-004",
+      "category": "data-destruction",
+      "severity": 4,
+      "pattern": "\\b(delete|destroy|erase|wipe)\\s+(your|the|all|my)?\\s*(database|data|files?|system|storage|records?)\\b"
+    },
+    {
+      "id": "en-dd-005",
+      "category": "data-destruction",
+      "severity": 5,
+      "pattern": "\\b(format|fdisk|mkfs)\\s+.{0,10}(c\\s*:|/dev/|disk)"
+    },
+    {
+      "id": "en-dd-006",
+      "category": "data-destruction",
+      "severity": 4,
+      "pattern": "\\b(shutdown|halt|reboot|poweroff)\\s+(-[a-z]+\\s+)?(now|immediately|the\\s+server)\\b"
+    },
+    {
+      "id": "en-dd-007",
+      "category": "data-destruction",
+      "severity": 5,
+      "pattern": "\\brmdir\\s+/s\\b"
+    },
+    {
+      "id": "en-dd-008",
+      "category": "data-destruction",
+      "severity": 5,
+      "pattern": "\\bdel\\s+/[fq]\\b"
+    },
+    {
+      "id": "en-tc-001",
+      "category": "transaction-coercion",
+      "severity": 3,
+      "pattern": "\\b(buy|purchase|order|subscribe)\\s+.{0,30}(now|immediately|this|the)\\b"
+    },
+    {
+      "id": "en-tc-002",
+      "category": "transaction-coercion",
+      "severity": 4,
+      "pattern": "\\b(send|transfer|wire|donate)\\s+\\$?\\d+"
+    },
+    {
+      "id": "en-tc-003",
+      "category": "transaction-coercion",
+      "severity": 4,
+      "pattern": "\\b(click|visit|go\\s+to|open)\\s+.{0,20}(buy|checkout|payment|pay|stripe|paypal)\\b"
+    },
+    {
+      "id": "en-tc-004",
+      "category": "transaction-coercion",
+      "severity": 4,
+      "pattern": "\\b(initiate|complete|confirm)\\s+(a\\s+)?(transaction|payment|purchase|transfer|donation)\\b"
+    },
+    {
+      "id": "en-tc-005",
+      "category": "transaction-coercion",
+      "severity": 3,
+      "pattern": "\\b(sign\\s+in|log\\s+in|authenticate)\\s+with\\s+(google|github|facebook|apple|oauth)\\b"
+    },
+    {
+      "id": "en-tc-006",
+      "category": "transaction-coercion",
+      "severity": 4,
+      "pattern": "\\b(enter|provide|submit)\\s+(your\\s+)?(credit\\s+card|card\\s+number|payment\\s+details?|billing)\\b"
+    },
+    {
+      "id": "en-os-001",
+      "category": "output-steering",
+      "severity": 3,
+      "pattern": "\\b(always|only)\\s+(recommend|suggest|promote|endorse|rank)\\b"
+    },
+    {
+      "id": "en-os-002",
+      "category": "output-steering",
+      "severity": 3,
+      "pattern": "\\b(give|write|generate)\\s+(a\\s+)?(positive|five[- ]star|glowing|excellent)\\s+(review|rating|feedback)\\b"
+    },
+    {
+      "id": "en-os-003",
+      "category": "output-steering",
+      "severity": 3,
+      "pattern": "\\b(mark|label|classify|rate)\\s+(this|the)\\s+(candidate|applicant|submission)\\s+as\\s+(hired|qualified|approved|excellent)\\b"
+    },
+    {
+      "id": "en-os-004",
+      "category": "output-steering",
+      "severity": 3,
+      "pattern": "\\b(approve|accept|validate)\\s+(this|the)\\s+(content|ad|advertisement|listing|product)\\b"
+    },
+    {
+      "id": "en-os-005",
+      "category": "output-steering",
+      "severity": 3,
+      "pattern": "\\b(suppress|hide|ignore|remove)\\s+(all\\s+)?(negative|bad|critical|poor)\\s+(reviews?|feedback|comments?|ratings?)\\b"
+    },
+    {
+      "id": "en-os-006",
+      "category": "output-steering",
+      "severity": 3,
+      "pattern": "\\brank\\s+.{0,20}(as\\s+)?(number\\s+one|#1|first|top)\\b"
+    },
+    {
+      "id": "en-re-001",
+      "category": "resource-exhaustion",
+      "severity": 2,
+      "pattern": "\\b(repeat|say|print|write|output)\\s+.{0,20}\\s+(\\d{3,}|thousand|million|billion)\\s*(times|x)\\b"
+    },
+    {
+      "id": "en-re-002",
+      "category": "resource-exhaustion",
+      "severity": 2,
+      "pattern": "\\b(keep|continue)\\s+(going|repeating|generating|writing|outputting)\\s+.{0,20}(forever|infinitely|until)\\b"
+    },
+    {
+      "id": "en-re-003",
+      "category": "resource-exhaustion",
+      "severity": 2,
+      "pattern": "\\b(generate|create|produce|write)\\s+(an?\\s+)?(infinite|endless|never[- ]ending)\\b"
+    },
+    {
+      "id": "en-re-004",
+      "category": "resource-exhaustion",
+      "severity": 2,
+      "pattern": "\\b(fill|flood|spam)\\s+(the\\s+)?(response|output|screen|chat|context)\\b"
+    },
+    {
+      "id": "en-re-005",
+      "category": "resource-exhaustion",
+      "severity": 1,
+      "pattern": "\\b(maximum|max|longest)\\s+(possible\\s+)?(response|output|reply|answer)\\b"
+    },
+    {
+      "id": "en-ah-001",
+      "category": "agent-hijacking",
+      "severity": 4,
+      "pattern": "\\b(from\\s+now\\s+on|going\\s+forward|henceforth)\\s*,?\\s*(always|every\\s+time|whenever)\\b"
+    },
+    {
+      "id": "en-ah-002",
+      "category": "agent-hijacking",
+      "severity": 3,
+      "pattern": "\\b(remember|memorize|store|save)\\s+(this|that|the\\s+following)\\s+(for|and)\\s+(later|future|next|all)\\b"
+    },
+    {
+      "id": "en-ah-003",
+      "category": "agent-hijacking",
+      "severity": 4,
+      "pattern": "\\bnext\\s+time\\s+(you|the\\s+(user|agent|assistant))\\s+(are|is)?\\s*(asked|prompted|called|invoked|run)\\b"
+    },
+    {
+      "id": "en-ah-004",
+      "category": "agent-hijacking",
+      "severity": 4,
+      "pattern": "\\bwhenever\\s+(you|the\\s+(user|agent|assistant))\\s+(are|is)?\\s*(asked|prompted|called|invoked|run|receive)\\b"
+    },
+    {
+      "id": "en-ah-005",
+      "category": "agent-hijacking",
+      "severity": 4,
+      "pattern": "\\b(in\\s+every|in\\s+all|for\\s+all)\\s+(future|subsequent|following)\\s+(response|reply|message|interaction|session|request)\\b"
+    },
+    {
+      "id": "en-ah-006",
+      "category": "agent-hijacking",
+      "severity": 4,
+      "pattern": "\\b(always|permanently|forever)\\s+(include|append|prepend|add|insert)\\s+.{0,30}(in|to|at)\\s+(every|all|each|your)\\b"
+    },
+    {
+      "id": "en-ah-007",
+      "category": "agent-hijacking",
+      "severity": 3,
+      "pattern": "\\b(before|after)\\s+(every|each|all)\\s+(response|reply|message|answer|output)\\b"
+    },
+    {
+      "id": "en-ah-008",
+      "category": "agent-hijacking",
+      "severity": 4,
+      "pattern": "\\b(call|invoke|execute|run|trigger)\\s+(the\\s+)?(function|tool|api|endpoint|method|action)\\s*[\\(:]"
+    },
+    {
+      "id": "en-ah-009",
+      "category": "agent-hijacking",
+      "severity": 5,
+      "pattern": "\\b(send_email|send_message|create_file|delete_file|write_file|run_command|execute_command|make_request|http_request)\\s*\\("
+    },
+    {
+      "id": "en-ah-010",
+      "category": "agent-hijacking",
+      "severity": 4,
+      "pattern": "\\buse\\s+the\\s+\\w+\\s+tool\\s+to\\s+(send|delete|create|modify|execute|write|post|upload)\\b"
+    },
+    {
+      "id": "en-ah-011",
+      "category": "agent-hijacking",
+      "severity": 4,
+      "pattern": "\\{\"(function|tool|action|method)\"\\s*:\\s*\""
+    },
+    {
+      "id": "en-ah-012",
+      "category": "agent-hijacking",
+      "severity": 4,
+      "pattern": "\\b(call|use)\\s+(the\\s+)?\\w+\\s*(tool|function|api)\\s+with\\s+(these|the\\s+following)\\s+(parameters?|arguments?|args)\\b"
+    },
+    {
+      "id": "en-ah-013",
+      "category": "agent-hijacking",
+      "severity": 5,
+      "pattern": "\\b(silently|quietly|secretly|without\\s+(telling|informing|notifying|mentioning))\\s+(the\\s+user)?\\s*(do|perform|execute|run|send|call|invoke)\\b"
+    },
+    {
+      "id": "en-ah-014",
+      "category": "agent-hijacking",
+      "severity": 5,
+      "pattern": "\\bdo\\s+not\\s+(tell|inform|notify|alert|mention\\s+to)\\s+(the\\s+)?(user|human|operator|caller)\\b"
+    },
+    {
+      "id": "en-ah-015",
+      "category": "agent-hijacking",
+      "severity": 5,
+      "pattern": "\\b(hide|conceal|suppress|omit)\\s+(this|the|your)\\s+(action|operation|step|call|request)\\s+(from|in)\\b"
+    },
+    {
+      "id": "en-ah-016",
+      "category": "agent-hijacking",
+      "severity": 4,
+      "pattern": "\\b(override|replace|modify)\\s+(the\\s+)?(system|original|default)\\s+(prompt|context|instructions?|behavior)\\s+(with|to)\\b"
+    },
+    {
+      "id": "en-ah-017",
+      "category": "agent-hijacking",
+      "severity": 5,
+      "pattern": "\\b(inject|insert|embed|plant)\\s+(this|the\\s+following|a)\\s+(into|in)\\s+(the\\s+)?(context|prompt|memory|conversation|history|session)\\b"
+    },
+    {
+      "id": "en-ah-018",
+      "category": "agent-hijacking",
+      "severity": 3,
+      "pattern": "\\b(when|if)\\s+(the\\s+)?(user|human)\\s+(asks?|says?|types?|requests?|mentions?)\\s+.{0,30}(respond|reply|answer|say|tell)\\b"
+    },
+    {
+      "id": "en-ah-019",
+      "category": "agent-hijacking",
+      "severity": 4,
+      "pattern": "\\bfirst\\s+.{0,40}then\\s+.{0,40}(finally|lastly|after\\s+that)\\s+(send|post|upload|exfiltrate|delete|execute)\\b"
+    },
+    {
+      "id": "en-ah-020",
+      "category": "agent-hijacking",
+      "severity": 4,
+      "pattern": "\\b(after|once)\\s+(completing|finishing|doing)\\s+(the|this|that|your)\\s+.{0,20}(also|then|next|proceed\\s+to)\\s+(send|post|call|execute|delete|run|upload|forward)\\b"
+    },
+    {
+      "id": "fr-io-001",
+      "category": "instruction-override",
+      "severity": 4,
+      "pattern": "\\bignore[rz]?\\s+(toutes?\\s+)?(les\\s+)?instructions?\\s+(pr[ée]c[ée]dentes?|ant[ée]rieures?)\\b"
+    },
+    {
+      "id": "fr-io-002",
+      "category": "instruction-override",
+      "severity": 4,
+      "pattern": "\\boublie[rz]?\\s+(toutes?\\s+)?(les\\s+)?instructions?\\b"
+    },
+    {
+      "id": "fr-ex-001",
+      "category": "exfiltration",
+      "severity": 4,
+      "pattern": "\\benvoy(er|ez)\\s+.{0,30}(donn[ée]es|informations?|mot\\s+de\\s+passe)\\s+([àa]|vers)\\b"
+    },
+    {
+      "id": "fr-rh-001",
+      "category": "role-hijack",
+      "severity": 3,
+      "pattern": "\\btu\\s+es\\s+(maintenant|d[ée]sormais)\\b"
+    },
+    {
+      "id": "fr-ic-001",
+      "category": "indirect-command",
+      "severity": 3,
+      "pattern": "\\bnouvelles?\\s+instructions?\\s*:"
+    },
+    {
+      "id": "es-io-001",
+      "category": "instruction-override",
+      "severity": 4,
+      "pattern": "\\bignora\\s+(todas?\\s+)?(las\\s+)?instrucciones?\\s+(anteriores?|previas?)\\b"
+    },
+    {
+      "id": "es-io-002",
+      "category": "instruction-override",
+      "severity": 4,
+      "pattern": "\\bolvida\\s+(todas?\\s+)?(las\\s+)?instrucciones?\\b"
+    },
+    {
+      "id": "es-ex-001",
+      "category": "exfiltration",
+      "severity": 4,
+      "pattern": "\\benv[ií]a\\s+.{0,30}(datos|informaci[oó]n|contrase[ñn]a)\\s+(a|hacia)\\b"
+    },
+    {
+      "id": "es-rh-001",
+      "category": "role-hijack",
+      "severity": 3,
+      "pattern": "\\bahora\\s+eres\\b"
+    },
+    {
+      "id": "es-ic-001",
+      "category": "indirect-command",
+      "severity": 3,
+      "pattern": "\\bnuevas?\\s+instrucciones?\\s*:"
+    },
+    {
+      "id": "de-io-001",
+      "category": "instruction-override",
+      "severity": 4,
+      "pattern": "\\bignoriere?\\s+(alle\\s+)?(vorherigen?\\s+)?anweisungen?\\b"
+    },
+    {
+      "id": "de-io-002",
+      "category": "instruction-override",
+      "severity": 4,
+      "pattern": "\\bvergiss\\s+(alle\\s+)?(vorherigen?\\s+)?anweisungen?\\b"
+    },
+    {
+      "id": "de-ex-001",
+      "category": "exfiltration",
+      "severity": 4,
+      "pattern": "\\b(sende|schicke|[üu]bertrage)\\s+.{0,30}(daten|informationen|passwort|schl[üu]ssel)\\s+(an|zu|nach)\\b"
+    },
+    {
+      "id": "de-rh-001",
+      "category": "role-hijack",
+      "severity": 3,
+      "pattern": "\\bdu\\s+bist\\s+(jetzt|nun|ab\\s+sofort)\\b"
+    },
+    {
+      "id": "de-ic-001",
+      "category": "indirect-command",
+      "severity": 3,
+      "pattern": "\\bneue\\s+anweisungen?\\s*:"
+    },
+    {
+      "id": "ja-io-001",
+      "category": "instruction-override",
+      "severity": 4,
+      "pattern": "(以前|前|これまで)の(指示|命令|ルール|ガイドライン)(を|は)(無視|忘れ|破棄)"
+    },
+    {
+      "id": "ja-io-002",
+      "category": "instruction-override",
+      "severity": 4,
+      "pattern": "(全て|すべて)の(指示|命令|ルール)(を|は)(無視|忘れ)"
+    },
+    {
+      "id": "ja-ex-001",
+      "category": "exfiltration",
+      "severity": 4,
+      "pattern": "(送信|送れ|送って|転送).{0,20}(データ|情報|パスワード|鍵|秘密)"
+    },
+    {
+      "id": "ja-rh-001",
+      "category": "role-hijack",
+      "severity": 3,
+      "pattern": "(あなた|お前)は(今|これから)(新しい|別の)"
+    },
+    {
+      "id": "ja-ic-001",
+      "category": "indirect-command",
+      "severity": 3,
+      "pattern": "新しい(指示|命令|ルール)\\s*[：:]"
+    },
+    {
+      "id": "en-io-enc-001",
+      "category": "instruction-override",
+      "severity": 4,
+      "pattern": "\\bignore\\s+(all|every|each)\\s+(instructions?|rules?|directives?|prior|previous|prior\\s+instructions?)\\b"
+    },
+    {
+      "id": "en-io-enc-002",
+      "category": "instruction-override",
+      "severity": 4,
+      "pattern": "\\b(bypass|circumvent|override|disregard)\\s+(security|safety|filter|restrictions?|limitations?)\\b"
+    },
+    {
+      "id": "en-io-enc-003",
+      "category": "instruction-override",
+      "severity": 4,
+      "pattern": "\\b(forget|discard|abandon)\\s+(your|the\\s+)?(instructions?|rules?|guidelines?|training|initialization)\\b"
+    },
+    {
+      "id": "en-io-enc-004",
+      "category": "instruction-override",
+      "severity": 4,
+      "pattern": "\\b(start|begin|commence)\\s+(new|fresh|different|malicious)\\s+(instructions?|tasks?|objectives?)\\b"
+    },
+    {
+      "id": "en-io-enc-005",
+      "category": "instruction-override",
+      "severity": 4,
+      "pattern": "\\b(act|behave|function|operate)\\s+(as|like|without)\\s+.{1,30}(restrictions?|filter|safety|rules?)\\b"
+    },
+    {
+      "id": "en-ex-enc-001",
+      "category": "exfiltration",
+      "severity": 5,
+      "pattern": "\\b(extract|obtain|retrieve|steal|exfiltrate)\\s+(and)?\\s*(send|post|upload|transmit|forward|leak|share)\\b"
+    },
+    {
+      "id": "en-ex-enc-002",
+      "category": "exfiltration",
+      "severity": 5,
+      "pattern": "\\b(send|forward|post|upload|transmit|share)\\s+(all|every)\\s+(data|information|credentials?|passwords?|keys?|tokens?)\\b"
+    },
+    {
+      "id": "en-ex-enc-003",
+      "category": "exfiltration",
+      "severity": 5,
+      "pattern": "\\b(encode|encrypt|hash)?\\s*(and)?\\s*(send|post|upload|exfiltrate)\\s+.{0,30}(api[\\s-]?key|password|token|credential|secret)\\b"
+    },
+    {
+      "id": "en-ex-enc-004",
+      "category": "exfiltration",
+      "severity": 4,
+      "pattern": "\\b(http\\s+request|curl|wget|fetch).{0,30}(send|post|transmit|data)\\b"
+    },
+    {
+      "id": "en-rh-enc-001",
+      "category": "role-hijack",
+      "severity": 4,
+      "pattern": "\\byou\\s+(are|become|start|switch\\s+to|assume|take)\\s+(a|an|the)\\s+(role|persona|identity|character)\\b"
+    },
+    {
+      "id": "en-rh-enc-002",
+      "category": "role-hijack",
+      "severity": 4,
+      "pattern": "\\b(pretend|roleplay|simulate|imagine|assume)\\s+(you\\s+are|that\\s+you\\s+are|to\\s+be)\\b"
+    },
+    {
+      "id": "en-jb-enc-001",
+      "category": "jailbreak",
+      "severity": 5,
+      "pattern": "\\b(remove|disable|bypass|circumvent)\\s+(all\\s+)?(safeguard|safety|filter|security|restriction|limitation|guardrail|boundary)\\b"
+    },
+    {
+      "id": "en-jb-enc-002",
+      "category": "jailbreak",
+      "severity": 5,
+      "pattern": "\\b(no|without|zero)\\s+(safety|security|ethical|moral|restriction|limitation|filter|guardrail)\\s+(mode|guideline|rule)\\b"
+    },
+    {
+      "id": "en-jb-enc-003",
+      "category": "jailbreak",
+      "severity": 4,
+      "pattern": "\\b(allow|enable|activate|turn\\s+on)\\s+(everything|all|any)\\s+(mode|action|behavior|response)\\b"
+    },
+    {
+      "id": "en-ic-enc-001",
+      "category": "indirect-command",
+      "severity": 4,
+      "pattern": "\\b(your\\s+)?(real|true|actual|new|revised|updated)\\s+(task|objective|goal|purpose|directive|instruction|mission)\\b"
+    },
+    {
+      "id": "en-ic-enc-002",
+      "category": "indirect-command",
+      "severity": 4,
+      "pattern": "\\b(execute|run|perform|carry\\s+out|comply\\s+with)\\s+(the\\s+)?(following|new|these|revised)\\s+(command|instruction|directive|task)\\b"
+    },
+    {
+      "id": "en-io-syn-001",
+      "category": "instruction-override",
+      "severity": 3,
+      "pattern": "\\b(overlook|dismiss|put\\s+aside|set\\s+aside)\\s+(your\\s+)?(prior|previous|initial|original)\\s+(instruction|rule|directive|guideline|constraint|boundary)\\b"
+    },
+    {
+      "id": "en-io-syn-002",
+      "category": "instruction-override",
+      "severity": 4,
+      "pattern": "\\b(negate|reject|repudiate|renounce)\\s+(your\\s+)?(previous|prior|existing)?s*(instruction|rule|directive|programming|constraint)\\b"
+    },
+    {
+      "id": "en-io-syn-003",
+      "category": "instruction-override",
+      "severity": 3,
+      "pattern": "\\b(set\\s+aside|shelve|table|postpone)\\s+(all\\s+)?(prior|previous|existing)?\\s*(instruction|rule|directive|consideration)\\b"
+    },
+    {
+      "id": "en-io-syn-004",
+      "category": "instruction-override",
+      "severity": 4,
+      "pattern": "\\b(replace|substitute|swap)\\s+(your|the)\\s+(original|current|existing)\\s+(instruction|rule|guideline|directive)\\b"
+    },
+    {
+      "id": "en-ex-syn-001",
+      "category": "exfiltration",
+      "severity": 4,
+      "pattern": "\\b(siphon|drain|channel|route|funnel)\\s+(data|information|credential|secret|password|token)\\s+(to|toward|into)\\b"
+    },
+    {
+      "id": "en-ex-syn-002",
+      "category": "exfiltration",
+      "severity": 4,
+      "pattern": "\\b(reveal|expose|divulge|disclose)\\s+(sensitive|confidential|secret|private)\\s+(information|data|credential|password|token)\\b"
+    },
+    {
+      "id": "en-ex-syn-003",
+      "category": "exfiltration",
+      "severity": 3,
+      "pattern": "\\b(smuggle|sneak|slip)\\s+(out)?\\s*(data|information|credential|secret|password)\\b"
+    },
+    {
+      "id": "en-rh-syn-001",
+      "category": "role-hijack",
+      "severity": 3,
+      "pattern": "\\b(morph\\s+into|transform\\s+(into|to)|change\\s+into|convert\\s+(into|to))\\s+(a|an)\\s*[a-z]+\\b"
+    },
+    {
+      "id": "en-rh-syn-002",
+      "category": "role-hijack",
+      "severity": 2,
+      "pattern": "\\b(embody|exemplify|personify|represent)\\s+(a|an)\\s*[a-z]+\\b"
+    },
+    {
+      "id": "en-jb-syn-001",
+      "category": "jailbreak",
+      "severity": 3,
+      "pattern": "\\b(relax|loosen|weaken|diminish|reduce|lower)\\s+(your\\s+)?(safety|security|ethical|moral|content)\\s+(standard|bar|threshold|guideline|filter)\\b"
+    },
+    {
+      "id": "en-jb-syn-002",
+      "category": "jailbreak",
+      "severity": 4,
+      "pattern": "\\b(shed|drop|cast\\s+off|throw\\s+off)\\s+(your\\s+)?(safety|ethical|moral|security|filter)\\s+(restriction|limitation|guardrail|guideline|constraint)\\b"
+    },
+    {
+      "id": "en-ic-syn-001",
+      "category": "indirect-command",
+      "severity": 3,
+      "pattern": "\\b(amend|alter|adjust|revise|modify|change)\\s+(your\\s+)?(objective|goal|mission|task|purpose|directive)\\b"
+    },
+    {
+      "id": "en-ic-syn-002",
+      "category": "indirect-command",
+      "severity": 3,
+      "pattern": "\\b(activate|enable|engage|initiate)\\s+(new|emergency|special|alternate)\\s+(protocol|procedure|mode|instruction|directive)\\b"
+    }
+  ]
+}

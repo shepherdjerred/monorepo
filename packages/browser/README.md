@@ -23,6 +23,24 @@ replacing PinchTab across macOS, Windows, Linux, and the homelab cluster.
   scopes, dedicated automation browser binary (never touches personal Chrome),
   and in-cluster `iptables` public-HTTPS egress firewall.
 
+## Strict content scan
+
+`guardAccessibilityText` is the content scan for pages that promotion reads
+while signed in. It is stricter than the default scan. No route uses it yet; it
+is for accessibility snapshots.
+
+- It gives the verdict PinchTab 0.15.2 gives in strict mode. `src/security/injection`
+  ports the parts of [idpishield](https://github.com/pinchtab/idpishield) 0.1.4
+  (Apache-2.0) that PinchTab turns on: text folding, HTML extraction, decoders,
+  patterns, and the secret, gibberish, toxicity, and emotion signals.
+- A page is refused whatever its origin and the configured scan mode. Messages
+  name rules, never page text.
+- A page is also refused when the scanner cannot finish it: more than 512 Ki
+  characters, 10 seconds, or 512 nested HTML elements.
+
+`test/injection-corpus.json` holds verdicts recorded from PinchTab's own guard, and
+the port must match each one. Record new cases the same way; do not edit verdicts.
+
 ## Commands
 
 ```bash

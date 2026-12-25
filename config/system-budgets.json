@@ -116,16 +116,16 @@
     "packages/browser": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 5730,
-        "modules": 35,
-        "transitivePairs": 280,
-        "edgesPerModule": 2.86,
-        "exports": 202,
+        "sourceLines": 7461,
+        "modules": 48,
+        "transitivePairs": 325,
+        "edgesPerModule": 2.67,
+        "exports": 243,
         "entryPoints": 10,
         "versionedIds": 0,
         "workspaceDeps": 6
       },
-      "reason": null
+      "reason": "Added a port of the idpishield 0.1.4 content scan that PinchTab 0.15.2 runs in strict mode (src/security/injection), so signed-in promotion pages can leave PinchTab without a weaker scan."
     },
     "packages/code-review": {
       "mode": "growing",

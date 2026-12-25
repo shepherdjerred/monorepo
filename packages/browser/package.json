@@ -42,6 +42,7 @@
     "@trpc/client": "catalog:",
     "@trpc/server": "catalog:",
     "hono": "catalog:",
+    "parse5": "8.1.1",
     "patchright-core": "1.64.3",
     "sharp": "0.35.5",
     "zod": "catalog:"
