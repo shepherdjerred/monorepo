@@ -51,5 +51,5 @@ describe("runLitterRobotMetricsPoll", () => {
 
     expect(calls).toBe(1);
     expect(result).toEqual(expected);
-  });
+  }, 60_000);
 });

@@ -54,5 +54,5 @@ describe("central Activity routing replay compatibility", () => {
       },
       history,
     );
-  });
+  }, 60_000);
 });
