@@ -34,20 +34,29 @@ impl Gateway {
         upstream: Router,
         models: &[&str],
     ) -> Result<Self, BoxError> {
-        Self::build(upstream, models, load_test_catalog()?).await
+        Self::build(upstream, models, load_test_catalog()?, |_| {}).await
     }
 
     pub(super) async fn start_with_catalog(
         upstream: Router,
         catalog: ModelCatalog,
     ) -> Result<Self, BoxError> {
-        Self::build(upstream, &[], catalog).await
+        Self::build(upstream, &[], catalog, |_| {}).await
+    }
+
+    /// Start with a configuration that differs from the usual one.
+    pub(super) async fn start_with(
+        upstream: Router,
+        adjust: impl FnOnce(&mut GatewayConfig),
+    ) -> Result<Self, BoxError> {
+        Self::build(upstream, &[], load_test_catalog()?, adjust).await
     }
 
     async fn build(
         upstream: Router,
         models: &[&str],
         catalog: ModelCatalog,
+        adjust: impl FnOnce(&mut GatewayConfig),
     ) -> Result<Self, BoxError> {
         let upstream_addr = serve(upstream).await?;
         let store = Arc::new(MemoryStore::new());
@@ -76,6 +85,7 @@ impl Gateway {
             google: base.clone(),
             groq: base,
         };
+        adjust(&mut config);
         let telemetry = Arc::new(RecordingTelemetry::default());
         let addr = serve(router(Arc::new(ReverseProxyState::new(
             Arc::new(config),

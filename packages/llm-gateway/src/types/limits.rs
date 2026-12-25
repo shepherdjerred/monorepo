@@ -162,3 +162,10 @@ pub(crate) async fn settle_admission(
         tracing::warn!(error = %err, "failed to correct rate-limit token count");
     }
 }
+
+/// Give back the estimate of a request that no provider received.
+pub(crate) async fn release_admission(store: &dyn LimitStore, admission: Option<&RateAdmission>) {
+    if let Some(admission) = admission {
+        settle_admission(store, admission, 0).await;
+    }
+}

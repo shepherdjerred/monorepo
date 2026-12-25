@@ -64,10 +64,10 @@ Gateway replicas share every limit through PostgreSQL.
   the usage the provider reported. The correction applies to the second in which
   the request was admitted, so it has no effect once a request has run for longer
   than the 60-second window: until then its estimate counts, and tokens beyond the
-  estimate never do. Realtime sessions count each response's tokens when it
-  finishes. Clocks come from the database, and an old second
-  counts until it is entirely outside the window, so a limit can be reached up
-  to a second early.
+  estimate never do. A request that no provider received gives its estimate back.
+  Realtime sessions count each response's tokens when it finishes. Clocks come from
+  the database, and an old second counts until it is entirely outside the window,
+  so a limit can be reached up to a second early.
 - **Expiry** (`expires_at` on a key, RFC 3339) refuses the key from that time on.
 
 A request over a hard limit gets `429`. A request over a soft limit proceeds, and

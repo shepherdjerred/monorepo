@@ -3,7 +3,7 @@ use crate::auth;
 use crate::catalog::ModelCatalog;
 use crate::config::GatewayConfig;
 use crate::policy::PolicyEngine;
-use crate::types::limits::{RateAdmission, settle_admission};
+use crate::types::limits::{RateAdmission, release_admission, settle_admission};
 use crate::types::{
     BillingMode, CallerContext, CapturedTurn, CostBasis, GatewayError, GatewayStore,
     NormalizedUsage, PolicyRejection, Provider, RejectionReason, TelemetrySink,
@@ -253,15 +253,18 @@ async fn handle_proxy(
     };
     rejections.note_soft_limits(&decision.soft_limits_exceeded);
 
+    let unsent = async |error: GatewayError| {
+        release_admission(state.store.as_ref(), decision.admission.as_ref()).await;
+        error_response(&error)
+    };
     let target_provider = decision.provider;
     if target_provider == Provider::Anthropic && route_provider != Provider::Anthropic {
         match BatchRoute::from_path(&parts.method, &rest) {
             Ok(Some(_)) => {
-                return error_response(&GatewayError::BadRequest(
-                    "Anthropic batches require the /anthropic route".to_owned(),
-                ));
+                let why = "Anthropic batches require the /anthropic route".to_owned();
+                return unsent(GatewayError::BadRequest(why)).await;
             }
-            Err(error) => return error_response(&error),
+            Err(error) => return unsent(error).await,
             Ok(None) => {}
         }
     }
@@ -283,7 +286,7 @@ async fn handle_proxy(
 
     let upstream_key = match resolve_upstream_key(&state.config, target_provider) {
         Ok(k) => k,
-        Err(err) => return error_response(&err),
+        Err(err) => return unsent(err).await,
     };
 
     let upstream_url = match build_upstream_url(
@@ -293,7 +296,7 @@ async fn handle_proxy(
         parts.uri.query(),
     ) {
         Ok(u) => u,
-        Err(err) => return error_response(&err),
+        Err(err) => return unsent(err).await,
     };
 
     let forward_headers = build_upstream_headers(&parts.headers, target_provider, upstream_key);
@@ -301,18 +304,9 @@ async fn handle_proxy(
     let submitted_usage = inbound.submitted_usage(operation);
     let (outbound_bytes, captured_req_body) = inbound.into_parts();
 
-    let reqwest_method = match reqwest::Method::from_bytes(parts.method.as_str().as_bytes()) {
-        Ok(m) => m,
-        Err(err) => {
-            return error_response(&GatewayError::BadRequest(format!(
-                "invalid HTTP method: {err}"
-            )));
-        }
-    };
-
     let upstream_resp = match state
         .http_client
-        .request(reqwest_method, &upstream_url)
+        .request(parts.method, &upstream_url)
         .headers(forward_headers)
         .body(outbound_bytes)
         .send()
@@ -320,10 +314,15 @@ async fn handle_proxy(
     {
         Ok(r) => r,
         Err(err) => {
-            return error_response(&GatewayError::Upstream(format!(
+            let error = GatewayError::Upstream(format!(
                 "upstream {} request failed: {err}",
                 target_provider.as_str()
-            )));
+            ));
+            if err.is_connect() {
+                return unsent(error).await;
+            }
+            // The provider may have run it, so the estimate stands.
+            return error_response(&error);
         }
     };
 

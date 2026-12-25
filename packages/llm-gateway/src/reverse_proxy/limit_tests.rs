@@ -4,6 +4,7 @@ use super::test_support::Gateway;
 use super::*;
 use axum::extract::ws::{Message as AxumWsMessage, WebSocketUpgrade};
 use axum::routing::{get, post};
+use tokio::io::AsyncReadExt;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -72,6 +73,59 @@ async fn a_token_limit_counts_what_requests_used() -> TestResult {
         StatusCode::TOO_MANY_REQUESTS
     );
     assert_eq!(gw.rejection_reasons().await, ["tpm_limit"]);
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_request_that_no_provider_received_gives_its_estimate_back() -> TestResult {
+    // Nothing listens at this address any more.
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+    let address = listener.local_addr()?;
+    drop(listener);
+    let gw = Gateway::start_with(Router::new(), |config| {
+        config.upstream_urls.openai = format!("http://{address}");
+        config.upstream_keys.google = None;
+    })
+    .await?;
+    gw.set_tokens_per_minute(1_000).await;
+    // OpenAI cannot be reached, and the gateway has no key for Google.
+    for path in [
+        "/openai/v1/responses",
+        "/google/v1beta/openai/chat/completions",
+    ] {
+        for _ in 0..3 {
+            let body = json!({"model": MODEL, "input": "x".repeat(3_000)});
+            let body = serde_json::to_vec(&body)?;
+            let failed = gw.post(path, "application/json", body).await?;
+            assert_eq!(failed.status(), StatusCode::BAD_GATEWAY, "{path}");
+        }
+    }
+    assert!(gw.rejection_reasons().await.is_empty());
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_request_that_a_provider_may_have_run_keeps_its_estimate() -> TestResult {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+    let address = listener.local_addr()?;
+    let hang_up = tokio::spawn(async move {
+        while let Ok((mut socket, _)) = listener.accept().await {
+            let _ = socket.read(&mut [0; 4096]).await;
+        }
+    });
+    let gw = Gateway::start_with(Router::new(), |config| {
+        config.upstream_urls.openai = format!("http://{address}");
+    })
+    .await?;
+    gw.set_tokens_per_minute(1_000).await;
+    let body = serde_json::to_vec(&json!({"model": MODEL, "input": "x".repeat(3_000)}))?;
+    for status in [StatusCode::BAD_GATEWAY, StatusCode::TOO_MANY_REQUESTS] {
+        let answer = gw
+            .post("/openai/v1/responses", "application/json", body.clone())
+            .await?;
+        assert_eq!(answer.status(), status);
+    }
+    hang_up.abort();
     Ok(())
 }
 
