@@ -8,18 +8,23 @@ import {
 import type { CreateDeploymentV2 } from "#shared/model/contract.ts";
 import {
   configurationRevision,
-  environment,
   version,
   type Transaction,
 } from "#infrastructure/delivery-data.ts";
 import type { Database } from "#infrastructure/database.ts";
-import { lock, required, wire } from "#infrastructure/delivery-records.ts";
+import { required, wire } from "#infrastructure/delivery-records.ts";
 import {
   optionalComponents,
   requiredComponents,
 } from "#infrastructure/composition/automatic.ts";
 import { RecipeDefinitionSchema } from "#shared/model/recipe-contract.ts";
 import { recipeComponents } from "#shared/model/recipe-bindings.ts";
+import {
+  acceptedDeployment,
+  carriedSetId,
+  promotionSource,
+  sourceRefusal,
+} from "./promotion-source.ts";
 
 /** The frozen inputs a request selects (model 4.9). */
 export type FrozenSelection = {
@@ -45,17 +50,6 @@ export function legacyPlatformRecipe({ definition }: PipelineRevision) {
     definition.kind === "control-plane" ||
     (definition.kind === "tofu" && "runnerImage" in definition)
   );
-}
-
-async function acceptedDeployment(tx: Transaction, env: Environment) {
-  return env.acceptedDeploymentId === null
-    ? null
-    : required(
-        await tx.deployment.findUnique({
-          where: { id: env.acceptedDeploymentId },
-        }),
-        "Accepted deployment",
-      );
 }
 
 /**
@@ -148,174 +142,6 @@ export async function rebindEligibility(
   return reasons;
 }
 
-/**
- * A promotion source's current acceptance: the set revision it accepted, in
- * the form this service selects it (section 7), and whether its monitor has
- * settled (M2, W3). Null when the source has accepted nothing.
- */
-async function sourceAcceptance(
-  tx: Transaction,
-  sourceId: string,
-  serviceId: string,
-) {
-  const accepted = await acceptedDeployment(
-    tx,
-    await environment(tx, sourceId),
-  );
-  if (accepted === null) return null;
-  return {
-    versionSetId: await carriedSetId(
-      tx,
-      accepted.versionSetRevisionId,
-      serviceId,
-    ),
-    monitorState: accepted.monitorState,
-    settled:
-      accepted.monitorState === "settled" ||
-      accepted.monitorState === "unmonitored",
-  };
-}
-
-function unsettled(
-  sourceId: string,
-  accepted: { monitorState: string | null },
-) {
-  return `${sourceId}'s accepted selection is ${accepted.monitorState ?? "unobserved"}, not settled (W3)`;
-}
-
-/**
- * Why a set revision is not the promotion source's current, settled
- * acceptance, or null when it is; `waiting` when only that acceptance's
- * monitor has yet to settle. Deploy eligibility, promote and admission share
- * this one test (4.12, M2, W3).
- */
-async function sourceRefusal(
-  tx: Transaction,
-  sourceId: string,
-  serviceId: string,
-  versionSetId: string,
-): Promise<{ reason: string; waiting: boolean } | null> {
-  const accepted = await sourceAcceptance(tx, sourceId, serviceId);
-  if (accepted === null)
-    return { reason: `${sourceId} has no accepted selection`, waiting: false };
-  if (accepted.versionSetId !== versionSetId)
-    return {
-      reason: `set revision is not ${sourceId}'s accepted selection`,
-      waiting: false,
-    };
-  if (accepted.settled) return null;
-  return {
-    reason: unsettled(sourceId, accepted),
-    waiting: accepted.monitorState !== "alarmed",
-  };
-}
-
-async function acceptedIdOf(tx: Transaction, environmentId: string) {
-  const row = await environment(tx, environmentId);
-  return row.acceptedDeploymentId;
-}
-
-/**
- * Admission holds the source's accepted deployment under the lock a monitor
- * observation takes (W1), so the acceptance and monitor state it reads next
- * cannot change before admission commits. Admission already holds
- * `delivery:claim`, which every acceptance change takes, and its own
- * deployment and environment. The source's acceptance belongs to another
- * environment, and every transaction that holds a deployment lock takes at
- * most that deployment's own environment after it, so this wait closes no
- * lock cycle.
- */
-async function holdSourceAcceptance(tx: Transaction, sourceId: string) {
-  let held: string | null = null;
-  let accepted = await acceptedIdOf(tx, sourceId);
-  while (accepted !== null && accepted !== held) {
-    await lock(tx, `deployment:${accepted}`);
-    held = accepted;
-    accepted = await acceptedIdOf(tx, sourceId);
-  }
-}
-
-/** The kinds whose plain request is gated by eligibility (4.12, H4). */
-const ELIGIBILITY_GATED = new Set([
-  "deploy",
-  "channel-publish",
-  "operator-run",
-]);
-
-/**
- * A promote always takes its source's acceptance; a plain deploy-like
- * request was admitted through eligibility, while an approved override
- * already decided on an ineligible set (H4) and is not rechecked.
- */
-async function sourceGated(tx: Transaction, row: { id: string; kind: string }) {
-  if (row.kind === "promote") return true;
-  if (!ELIGIBILITY_GATED.has(row.kind)) return false;
-  const approval = await tx.approval.findUnique({
-    where: { deploymentId: row.id },
-    select: { override: true },
-  });
-  return approval?.override !== true;
-}
-
-/**
- * M2 at admission: a queued promote, or a deploy eligible only through its
- * promotion source, still takes that source's current, settled acceptance.
- * While that acceptance's monitor has yet to settle the deployment stays
- * queued (Z1); a source that replaced the set, accepted nothing or alarmed
- * made the frozen inputs stale, and the reason is returned.
- */
-export async function staleSource(
-  tx: Transaction,
-  row: {
-    id: string;
-    kind: string;
-    versionSetRevisionId: string;
-    sourceEnvironmentId: string | null;
-  },
-  env: Environment,
-) {
-  const sourceId = env.promotionSourceEnvironmentId;
-  if (row.kind === "promote" && row.sourceEnvironmentId !== sourceId)
-    return `${env.id} no longer promotes from ${row.sourceEnvironmentId ?? "no source"}; request a new deployment (M2)`;
-  if (sourceId === null || !(await sourceGated(tx, row))) return null;
-  await holdSourceAcceptance(tx, sourceId);
-  const refused = await sourceRefusal(
-    tx,
-    sourceId,
-    env.serviceId,
-    row.versionSetRevisionId,
-  );
-  if (refused === null) return null;
-  if (refused.waiting)
-    throw new DeliveryError(
-      "BUSY",
-      `${refused.reason}; the deployment stays queued (M2)`,
-    );
-  return `Deployment inputs are stale: ${refused.reason}; request a new deployment (M2)`;
-}
-
-/** The source's accepted selection must be settled before it promotes (M2, W3). */
-async function promotionSource(
-  tx: Transaction,
-  env: Environment,
-  sourceId: string | undefined,
-) {
-  if (sourceId === undefined || env.promotionSourceEnvironmentId !== sourceId)
-    throw new DeliveryError(
-      "INVALID",
-      `Promotion into ${env.id} takes the accepted selection of ${env.promotionSourceEnvironmentId ?? "no source"}`,
-    );
-  const accepted = await sourceAcceptance(tx, sourceId, env.serviceId);
-  if (accepted === null)
-    throw new DeliveryError(
-      "CONFLICT",
-      `${sourceId} has no accepted selection to promote`,
-    );
-  if (!accepted.settled)
-    throw new DeliveryError("CONFLICT", unsettled(sourceId, accepted));
-  return accepted.versionSetId;
-}
-
 async function rebindSelection(
   tx: Transaction,
   input: CreateDeploymentV2,
@@ -355,25 +181,6 @@ async function rebindSelection(
     recipeId,
     configurationId,
   };
-}
-
-/**
- * Section 7: a v1 set revision the catalog carried for this service is
- * selected in its carried form, under the component names and owners the
- * catalog declares; every other set revision is selected as it is.
- */
-async function carriedSetId(
-  tx: Transaction,
-  versionSetId: string,
-  serviceId: string,
-) {
-  const carried = await tx.versionSet.findUnique({
-    where: {
-      migratedFromId_serviceId: { migratedFromId: versionSetId, serviceId },
-    },
-    select: { id: true },
-  });
-  return carried?.id ?? versionSetId;
 }
 
 async function frozen(

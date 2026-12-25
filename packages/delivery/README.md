@@ -614,7 +614,10 @@ Artifact requirements bind dependent components to exact digests; an incompatibl
 combination fails release qualification with a visible reason. Automatic selection
 coalesces only queued, unapproved automatic requests. Cancellation, rejection or
 a monitor alarm suppresses that revision until a new eligible revision or explicit
-operator request.
+operator request. An environment that another one promotes from waits for its
+accepted deployment's monitor before it takes a newer automatic release, and then
+takes only the newest ([D3](docs/model.md#412-deployment)). `POST /reconcile`
+lists it under `skipped` with the reason. An operator's request is not held.
 
 OS package refreshes process image-owning services sequentially, using a
 separate, single-active Delivery intent for each service. The source is an
@@ -845,8 +848,13 @@ with the reason any is excluded: a lowered `forwardOnly` key, a crossed
 archive past the rollback window
 ([D9](docs/model.md#412-deployment)). Admission refuses an excluded candidate
 with that reason. Promotion requires the source's accepted deployment to be
-`settled` or `unmonitored`, and retries recheck it
-([M2](docs/model.md#416-promotion-tree)).
+`settled` or `unmonitored`, and retries recheck it. An approved promotion also
+stays valid when the source has only moved forward since
+([M2](docs/model.md#416-promotion-tree)). A running deployment's detail then names
+that source acceptance as `promotedAcceptanceId`, and the worker preflight proves
+it instead of the source's live routing. The executor declares this ability in the
+`x-delivery-executor-capabilities` claim header; without it, a worker promotion
+whose source moved on is refused as stale.
 
 A deployment has one approval decision, made by a human and bound to its
 frozen selection ([4.13](docs/model.md#413-approval)). A request in an

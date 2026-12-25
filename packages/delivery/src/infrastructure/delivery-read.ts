@@ -15,6 +15,7 @@ import type { Prisma } from "#generated/prisma/client.ts";
 import type { Database } from "./database.ts";
 import { wire, required } from "./delivery-records.ts";
 import { approvalView } from "./selection/views.ts";
+import { promotedAcceptanceId } from "./selection/source-acceptance.ts";
 import { selfHealingApplications } from "#shared/model/recipe-view.ts";
 import type { DeliveryContext } from "./delivery-context.ts";
 import { readRecoveredForumRuntime } from "./forum/recovered-runtime.ts";
@@ -301,6 +302,7 @@ export async function detailWithRow(
         row.id,
       ),
       environment: env,
+      promotedAcceptanceId: await promotedAcceptanceId(this.database, row),
       versionSet: selected,
       previousAcceptedVersionSet,
       previousAcceptedPipeline,

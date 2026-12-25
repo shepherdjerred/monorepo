@@ -239,14 +239,14 @@ describe("transition rendering", () => {
     expect(guard).not.toContain("the-storm-server@sha256:");
   });
 
-  test("loads the Delivery monitor alarm and labels Scout's interrupted attempts by environment", () => {
-    expect(
-      JSON.stringify(
-        chartObjects("delivery").filter(
-          (manifest) => manifest.kind === "PrometheusRule",
-        ),
+  test("loads the Delivery monitor alerts and labels Scout's interrupted attempts by environment", () => {
+    const delivery = JSON.stringify(
+      chartObjects("delivery").filter(
+        (manifest) => manifest.kind === "PrometheusRule",
       ),
-    ).toContain('"alert":"DeliveryMonitorAlarmed"');
+    );
+    expect(delivery).toContain('"alert":"DeliveryMonitorAlarmed"');
+    expect(delivery).toContain('"alert":"DeliveryPromotionSourceHeld"');
     const scout = JSON.stringify(
       chartObjects(ROOT_CHART).filter(
         (manifest) => manifest.kind === "PrometheusRule",

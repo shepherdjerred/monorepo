@@ -314,8 +314,7 @@ export const FinishDeploymentSchema = z
 export const DeploymentDetailSchema = z.object({
   forumRecoveredRuntime: ForumRecoveredRuntimeSchema.nullable().default(null),
   deployment: DeploymentSchema,
-  /** The service is self-hosted: its executor hands off after applying (D8). */
-  selfHosted: z.boolean().default(false),
+  ...deployments.executionFacts,
   environment: EnvironmentSchema,
   versionSet: VersionSetRevisionSchema,
   previousAcceptedVersionSet: VersionSetRevisionSchema.nullable().default(null),

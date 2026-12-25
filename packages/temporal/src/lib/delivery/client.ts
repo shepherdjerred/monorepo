@@ -90,6 +90,7 @@ export async function deliveryRequest<T>(
   path: string,
   schema: z.ZodType<T>,
   body?: unknown,
+  headers: Readonly<Record<string, string>> = {},
 ): Promise<T> {
   const base = Bun.env["DELIVERY_API_URL"];
   const token = Bun.env["DELIVERY_EXECUTOR_TOKEN"];
@@ -107,6 +108,7 @@ export async function deliveryRequest<T>(
         headers: {
           authorization: `Bearer ${token}`,
           "content-type": "application/json",
+          ...headers,
         },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
         signal: AbortSignal.timeout(30_000),

@@ -26,6 +26,15 @@ export const ExecutorIdentitySchema = z
 export type ExecutorIdentity = z.infer<typeof ExecutorIdentitySchema>;
 
 /**
+ * What the claiming executor can do beyond the identity it names, as a
+ * comma-separated request header: an API that does not know one ignores it,
+ * and an executor that sends none gets the older admission rule.
+ */
+export const EXECUTOR_CAPABILITIES_HEADER = "x-delivery-executor-capabilities";
+/** Proves a worker promotion from its source's recorded acceptance (M2). */
+export const PROVES_SOURCE_ACCEPTANCE = "proves-source-acceptance";
+
+/**
  * A stored recipe revision (model 4.7; the code name is retained). Rows
  * registered before the cutover hold v1 pipeline definitions; catalog
  * reconcile registers model recipes. Both stay readable forever (P1).

@@ -1588,6 +1588,11 @@ and replay, then the pinned canary, any acceptance prerequisite and the stable
 route in each namespace. Preflight changes no routing. Each phase writes a
 `worker-release-phase` JSON line with its outcome and duration to the Job log.
 
+The acceptance prerequisite proves that Scout beta routes the exact candidate.
+When beta has already moved forward from an approved promotion, the Job carries
+beta's settled acceptance record of the same set and image instead, as a rollback
+carries the acceptance it restores.
+
 After a guarded native sync succeeds, transport timeouts recording its completion
 are handled by bounded, identical journal POSTs with fresh claim, operation and
 frozen-selection checks. A committed acknowledgement is read back rather than

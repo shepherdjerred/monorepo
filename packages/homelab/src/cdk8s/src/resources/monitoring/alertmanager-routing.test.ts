@@ -816,6 +816,7 @@ describe("Incidents auto-open route", () => {
   it("leaves uncurated Delivery alerts off the Incidents receiver", () => {
     for (const alertname of [
       "DeliveryMonitorAlarmed",
+      "DeliveryPromotionSourceHeld",
       "DeliveryStaleOwnershipReleased",
     ]) {
       expect(

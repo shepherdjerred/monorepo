@@ -81,9 +81,13 @@ function renderDeliveryMetrics(
   );
   metric(
     "delivery_monitor_state",
-    "Monitor state of each environment's accepted selection (1 for its current state).",
+    "Monitor state of each environment's accepted selection (1 for its current state); a promotion source takes no newer automatic release while watching (D3).",
     snapshot.monitors.map((row) => ({
-      labels: { environment: row.environment, state: row.state },
+      labels: {
+        environment: row.environment,
+        state: row.state,
+        promotion_source: String(row.promotionSource),
+      },
       value: 1,
     })),
   );

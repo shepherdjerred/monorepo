@@ -197,7 +197,7 @@ describe("monitor (4.19)", () => {
     });
     expect(evidence).toHaveLength(1);
     expect(await deliveryMetrics(context.cluster.database)).toContain(
-      'delivery_monitor_state{environment="arcade/prod",state="settled"} 1',
+      'delivery_monitor_state{environment="arcade/prod",state="settled",promotion_source="false"} 1',
     );
   });
 

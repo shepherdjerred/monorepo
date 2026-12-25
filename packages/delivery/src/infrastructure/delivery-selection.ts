@@ -17,6 +17,10 @@ import {
   submitAutomatic,
   supersedeQueuedAutomatic,
 } from "./selection/automatic-submission.ts";
+import {
+  requireWatchFinished,
+  staysOffered,
+} from "./selection/source-acceptance.ts";
 import { releaseStrandedOwnership } from "./terminal-ownership.ts";
 
 /** Platform and control-plane pipelines reconcile through their own typed requests. */
@@ -83,11 +87,17 @@ async function reconcileEnvironment(
       { row, definition, last },
       actor,
     );
+  await requireWatchFinished(this.database, row);
   const replaceRetirementId =
     last?.kind === "retire-host" ? last.id : undefined;
   const blocked =
     replaceRetirementId === undefined &&
-    (await automaticSelectionBlocked.call(this, last, target.id, actor));
+    (await automaticSelectionBlocked.call(
+      this,
+      { last, sourceId: row.promotionSourceEnvironmentId },
+      target.id,
+      actor,
+    ));
   return blocked
     ? null
     : requestAutomatic.call(
@@ -296,10 +306,14 @@ export async function expireLeases(this: DeliveryContext, actor: Principal) {
 
 export async function automaticSelectionBlocked(
   this: DeliveryContext,
-  last: { id: string; status: string; versionSetRevisionId: string } | null,
+  input: {
+    last: (Parameters<typeof staysOffered>[2] & { id: string }) | null;
+    sourceId: string | null;
+  },
   targetId: string,
   actor: Principal,
 ) {
+  const { last, sourceId } = input;
   if (last === null) return false;
   switch (last.status) {
     case "canceled":
@@ -309,6 +323,7 @@ export async function automaticSelectionBlocked(
     case "awaiting_approval":
       return (
         last.versionSetRevisionId === targetId ||
+        (await staysOffered(this.database, sourceId, last)) ||
         !(await supersedeQueuedAutomatic.call(this, last.id, targetId, actor))
       );
     default:

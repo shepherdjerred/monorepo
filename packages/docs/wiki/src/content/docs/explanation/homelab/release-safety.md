@@ -204,6 +204,19 @@ settled beta ([section 6](packages/delivery/docs/model.md#6-flows)). The
 monitor's shape is in the
 [monitor contract](packages/delivery/src/shared/model/monitor-contract.ts).
 
+Two rules keep a busy source from starving production. An environment that
+another one promotes from takes no newer automatic release while its current one
+is still watched ([D3](packages/delivery/docs/model.md#412-deployment)).
+Otherwise each release would be replaced before it could settle and be offered.
+An approved promotion also stays valid when its source has only moved forward
+([M2](packages/delivery/docs/model.md#416-promotion-tree)). The approved set
+passed its own watch there, so a newer release does not weaken that proof. A
+rollback past the set or an alarm on it does, and the promotion is refused.
+
+The hold has no time limit, so a source that sees no traffic keeps waiting. After
+six hours the `DeliveryPromotionSourceHeld` alert says so. An operator can start
+a release there at any time.
+
 ## Why edges replace sync waves
 
 The root Application ordered everything by sync-wave numbers. A wave says
