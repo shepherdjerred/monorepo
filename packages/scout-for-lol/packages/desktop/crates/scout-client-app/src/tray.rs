@@ -10,6 +10,8 @@
 //! The same loop holds the global push-to-talk, mute and overlay keys
 //! ([`crate::hotkeys::Registrar`]), which need it for the same reason.
 
+use std::sync::Arc;
+
 use scout_client_core::profile::ReleaseProfile;
 use tokio::sync::mpsc::UnboundedSender;
 use tray_icon::menu::{Menu, MenuEvent, MenuItem};
@@ -113,7 +115,7 @@ fn create_tray(control: UnboundedSender<Control>) -> Option<TrayIcon> {
     }
     let open_id = open.id().clone();
     let quit_id = quit.id().clone();
-    MenuEvent::set_event_handler(Some(move |event: MenuEvent| {
+    MenuEvent::set_event_handler(Some(Arc::new(move |event: MenuEvent| {
         let command = if event.id == open_id {
             Control::OpenWindow
         } else if event.id == quit_id {
@@ -124,7 +126,7 @@ fn create_tray(control: UnboundedSender<Control>) -> Option<TrayIcon> {
         if control.send(command).is_err() {
             tracing::info!("the Scout Client supervisor had already stopped");
         }
-    }));
+    })));
     let icon_pixels = [59, 130, 246, 255].repeat(32 * 32);
     let icon = match Icon::from_rgba(icon_pixels, 32, 32) {
         Ok(icon) => icon,
