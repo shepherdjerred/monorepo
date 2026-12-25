@@ -4065,6 +4065,18 @@
       "thresholdRollouts": []
     },
     {
+      "key": "analytics-console-capture-enabled",
+      "owner": "analytics",
+      "namespace": "analytics",
+      "source": "code",
+      "purpose": "Store route views and slow API calls that the operator consoles report over the tailnet.",
+      "type": "boolean",
+      "default": true,
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
       "key": "analytics-sql-explorer-enabled",
       "owner": "analytics",
       "namespace": "analytics",
