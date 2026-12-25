@@ -872,16 +872,16 @@
     "packages/toolkit": {
       "mode": "frozen",
       "baseline": {
-        "sourceLines": 102960,
-        "modules": 501,
-        "transitivePairs": 7518,
-        "edgesPerModule": 2.92,
-        "exports": 2718,
+        "sourceLines": 103419,
+        "modules": 506,
+        "transitivePairs": 7674,
+        "edgesPerModule": 2.93,
+        "exports": 2734,
         "entryPoints": 1,
         "versionedIds": 2,
         "workspaceDeps": 24
       },
-      "reason": null
+      "reason": "The CI scorecard now reports images waits, incidents, Merge Trains, CI writes and wait spread. Each is its own module under lib/ci/scorecard, because one file would pass the max-lines limit."
     },
     "packages/tracker": {
       "mode": "growing",

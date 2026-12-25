@@ -2,12 +2,11 @@ import { expect, test } from "vitest";
 import {
   formatScorecard,
   pipelineScorecard,
-  spread,
   verifyPods,
-  writerOf,
-  writesScorecard,
   type Scorecard,
 } from "#lib/ci/scorecard/scorecard.ts";
+import { writerOf, writesScorecard } from "#lib/ci/scorecard/writes.ts";
+import { spread } from "#lib/ci/scorecard/spread.ts";
 import type { Metric } from "#lib/ci/load.ts";
 import type { WoodpeckerPipeline } from "#lib/woodpecker/ci.ts";
 
@@ -182,7 +181,7 @@ test("sums workspace writes from the counter maximum and the rest from increase"
 test("prints each section, reporting an unavailable source in place", () => {
   const writes = writesScorecard([], [], null);
   const report: Scorecard = {
-    schemaVersion: 1,
+    schemaVersion: 2,
     window: { since: "a", until: "b" },
     pipelines: 3,
     latency: {
@@ -194,11 +193,58 @@ test("prints each section, reporting an unavailable source in place", () => {
     },
     queue: { available: false, error: "queue down" },
     writes: { available: true, data: writes },
+    trains: { available: false, error: "hub down" },
+    images: { available: true, data: { wait: spread([120]), superseded: 0 } },
+    incidents: { available: false, error: "hub down" },
   };
   const text = formatScorecard(report);
   expect(text).toContain("end to end");
   expect(text).toContain("gate unavailable: no samples");
   expect(text).toContain("Woodpecker queue unavailable: queue down");
   expect(text).toContain("workspaces");
+  expect(text).toContain("wait to start  p50    2.0m");
+  expect(text).toContain("Merge Trains unavailable: hub down");
+  expect(text).toContain("Incidents unavailable: hub down");
   expect(text).toContain("pool physical writes: unavailable");
+});
+
+test("counts a cancellation recorded as a failure apart from failures", () => {
+  const stopped = (
+    number: number,
+    error: string,
+    stepState: string,
+  ): WoodpeckerPipeline =>
+    readyPr(number, {
+      status: "failure",
+      workflows: [
+        {
+          name: "verify",
+          state: "failure",
+          error,
+          children: [
+            {
+              id: number,
+              pid: 1,
+              name: "verify",
+              state: stepState,
+              exit_code: 0,
+            },
+          ],
+        },
+        { name: "ci-complete", state: "skipped" },
+      ],
+    });
+  const card = pipelineScorecard(
+    [
+      readyPr(1),
+      stopped(2, "context canceled", "canceled"),
+      // A step that failed before the cancel is still a failure.
+      stopped(3, "context canceled", "failure"),
+      stopped(4, "pod was evicted", "canceled"),
+    ],
+    [],
+    0,
+    10_000,
+  );
+  expect(card.readyPr).toMatchObject({ finished: 3, failed: 2, canceled: 1 });
 });
