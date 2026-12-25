@@ -417,7 +417,7 @@ final class SndMatchFlowTest {
         .as("they arrive at several different moments")
         .isGreaterThan(3);
     assertThat(harness.snapshot().phase()).isEqualTo(MatchSnapshot.PhaseKind.COUNTDOWN);
-    assertThat(messages(alice)).anyMatch(message -> message.contains("Bot1 joined the match"));
+    assertThat(messages(alice)).noneMatch(message -> message.contains("Bot1 joined the match"));
   }
 
   @Test

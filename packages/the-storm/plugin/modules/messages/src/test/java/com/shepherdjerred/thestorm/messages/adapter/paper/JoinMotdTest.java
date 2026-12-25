@@ -26,7 +26,7 @@ final class JoinMotdTest {
 
   private static final String FIRST_JOIN = "<#4DCCC4><player></#4DCCC4> joined for the first time!";
   private static final TabFrame TAB =
-      new TabFrame(Component.text("header"), Component.text("footer"));
+      new TabFrame(Component.text("header"), Component.text("footer"), id -> false);
 
   private static final List<Component> LINES =
       List.of(
@@ -196,6 +196,17 @@ final class JoinMotdTest {
     TAB.show(player, Optional.empty());
     assertThat(plain(player.header)).isEqualTo("header\n2/20 online");
     assertThat(player.sent).isEqualTo(2);
+  }
+
+  @Test
+  void theTabFrameLeavesAPlayerInAMatchAlone() {
+    var player = new TabPlayer(server);
+    server.addPlayer(player);
+
+    new TabFrame(Component.text("header"), Component.text("footer"), player.getUniqueId()::equals)
+        .show(player, Optional.empty());
+
+    assertThat(player.sent).isZero();
   }
 
   private static final class TabPlayer extends PlayerMock {

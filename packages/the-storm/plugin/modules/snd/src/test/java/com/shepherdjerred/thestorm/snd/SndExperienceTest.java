@@ -145,6 +145,28 @@ final class SndExperienceTest {
   }
 
   @Test
+  void changingKitDuringThePreviewKeepsThePlayerFlying() {
+    var harness = start();
+    var alice = harness.loadedPlayer("Alice");
+    KitFight.own(harness, alice.getUniqueId(), "berserker");
+    harness.enter(alice);
+    harness.until(() -> harness.snapshot().phase() == PhaseKind.COUNTDOWN);
+    harness.letBotsArrive();
+    tickUntil(harness, PhaseKind.PREVIEW, 40);
+    assertThat(alice.isFlying()).isTrue();
+
+    harness.until(() -> {
+      alice.performCommand("snd kit berserker");
+      return harness.combatant(alice).kit().filter("berserker"::equals).isPresent();
+    });
+    harness.ticks(2);
+
+    assertThat(harness.snapshot().phase()).isEqualTo(PhaseKind.PREVIEW);
+    assertThat(alice.getAllowFlight()).isTrue();
+    assertThat(alice.isFlying()).isTrue();
+  }
+
+  @Test
   void theMapPreviewsThenEveryoneFreezesAtTheirStartUntilTheGameBegins() {
     var harness = start();
     var alice = harness.loadedPlayer("Alice");

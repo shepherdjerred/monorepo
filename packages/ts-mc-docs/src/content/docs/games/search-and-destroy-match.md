@@ -48,13 +48,15 @@ yet:
   `/snd vote <map>` or by right-clicking a podium's lodestone. The vote
   closes 20 seconds before the start, and the map with the most votes wins.
 - **Preview and freeze.** Before the round, everyone looks around the chosen
-  map for 10 seconds (you can still change kit), then teams are dealt and
+  map for 15 seconds, flying (you can still change kit), then teams are dealt and
   everyone is frozen at their start for 5 seconds.
 - **Straight into the next round.** When a round ends, you go back to the
   lobby with your kit and play the next round without typing `/snd join`
-  again. `/snd leave` still takes you back to survival.
+  again. `/snd leave`, or the **red dye** you hold once you are out, takes you
+  back to survival.
 - **Death messages and assists.** Every death is announced in team colours,
-  the tab list shows kills, and if you did more than a tenth of the damage
+  the tab list shows how many are alive on each team, your teammates' kits and
+  everyone's kills, and if you did more than a tenth of the damage
   to someone a teammate killed, you are told your assist.
 - **Team chat.** During a round your chat goes to your team; start a line
   with `@` (or use `/g`) to talk to everyone, and `/snd teamchat` flips the

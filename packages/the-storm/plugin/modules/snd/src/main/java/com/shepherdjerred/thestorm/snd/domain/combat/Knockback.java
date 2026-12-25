@@ -57,6 +57,16 @@ public final class Knockback {
     return finish(result);
   }
 
+  /**
+   * Where an arrow flying at {@code flight} came from as {@code victim} sees it, for {@link
+   * Params#attacker}: straight back along its horizontal flight, or {@code at} when it fell on them
+   * from directly above.
+   */
+  public static Vec3 shotFrom(Vec3 victim, Vec3 flight, Vec3 at) {
+    var back = new Vec3(-flight.x(), 0, -flight.z());
+    return back.x() * back.x() + back.z() * back.z() < DEGENERATE ? at : victim.plus(back);
+  }
+
   /** The extra push an arrow with {@code punch} adds along {@code knockback}. */
   public static Vec3 arrow(Vec3 knockback, int punch) {
     var dist = Math.sqrt(knockback.x() * knockback.x() + knockback.z() * knockback.z());

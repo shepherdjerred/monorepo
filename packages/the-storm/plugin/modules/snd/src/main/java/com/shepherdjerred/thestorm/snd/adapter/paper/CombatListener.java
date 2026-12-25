@@ -9,11 +9,9 @@ import com.shepherdjerred.thestorm.snd.domain.combat.DamageFormula;
 import com.shepherdjerred.thestorm.snd.domain.combat.HitWindow;
 import com.shepherdjerred.thestorm.snd.domain.combat.Knockback;
 import com.shepherdjerred.thestorm.snd.domain.combatant.TeamColor;
-import com.shepherdjerred.thestorm.snd.domain.geometry.Vec3;
 import io.papermc.paper.event.entity.EntityKnockbackEvent;
 import io.papermc.paper.event.entity.EntityPushedByEntityAttackEvent;
 import java.util.Optional;
-import java.util.random.RandomGenerator;
 import org.bukkit.Material;
 import org.bukkit.Sound;
 import org.bukkit.attribute.Attribute;
@@ -21,7 +19,6 @@ import org.bukkit.entity.AbstractArrow;
 import org.bukkit.entity.Arrow;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Firework;
-import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
 import org.bukkit.entity.SpectralArrow;
@@ -238,43 +235,16 @@ final class CombatListener implements Listener {
         strike.type());
     Harm.take(victim, landed);
     runner.kits().hit(strike.attacker(), victim, strike.type(), landed);
+    LandedArrows.inBody(strike.source(), victim);
   }
 
   private void knockback(Strike strike) {
     var victim = strike.victim();
-    var knockback = push(strike.source(), strike.attacker(), victim, context.random());
+    var knockback = HitKnockback.push(strike.source(), strike.attacker(), victim, context.random());
     victim.setVelocity(KnockbackShare.landing(runner, victim, Places.vector(knockback)));
     if (strike.type().has(AttackType.Flag.MELEE)) {
       sprintReset(strike.attacker());
     }
-  }
-
-  /**
-   * The knockback {@code attacker}'s hit through {@code source} (themselves for melee, or their
-   * projectile) gives {@code victim}: a level for sprinting and each of the weapon's Knockback in
-   * melee, the bow's Punch for an arrow.
-   */
-  static Vec3 push(Entity source, Player attacker, LivingEntity victim, RandomGenerator random) {
-    var level = 0;
-    if (source instanceof Player) {
-      level =
-          (attacker.isSprinting() ? 1 : 0)
-              + KitFactory.enchantmentLevel(
-                  attacker.getInventory().getItemInMainHand(), "knockback");
-    }
-    var params =
-        Knockback.Params.hit(
-            Places.vec(source.getLocation()),
-            Places.vec(Places.at(victim)),
-            Places.vec(victim.getVelocity()),
-            level);
-    var knockback = Knockback.compute(params, random);
-    if (source instanceof AbstractArrow arrow) {
-      var bow = arrow.getWeapon();
-      var punch = bow == null ? 0 : KitFactory.enchantmentLevel(bow, "punch");
-      knockback = Knockback.finish(knockback.plus(Knockback.arrow(knockback, punch)));
-    }
-    return knockback;
   }
 
   /** A sprinting attacker who lands a melee hit stops sprinting and slows. */

@@ -198,6 +198,16 @@ final class CombatTest {
     }
 
     @Test
+    void anArrowComesFromStraightBackAlongItsFlight() {
+      var victim = new Vec3(5, 64, 5);
+      var inside = new Vec3(5.2, 65, 4.9);
+
+      assertThat(Knockback.shotFrom(victim, new Vec3(3, -1, 0), inside))
+          .isEqualTo(new Vec3(2, 64, 5));
+      assertThat(Knockback.shotFrom(victim, new Vec3(0, -3, 0), inside)).isEqualTo(inside);
+    }
+
+    @Test
     void standingInsideTheVictimStillPushesSomewhere() {
       var params = Knockback.Params.hit(Vec3.ZERO, Vec3.ZERO, Vec3.ZERO, 0);
 
