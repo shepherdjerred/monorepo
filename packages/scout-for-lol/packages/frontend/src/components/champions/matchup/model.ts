@@ -18,8 +18,8 @@ import type {
 } from "#src/lib/champion-meta/snapshot-v2-schema.ts";
 
 /**
- * Everything the public matchup page states, worked out from one matchup file
- * and the two champion files around it. Words are chosen here so the page
+ * Everything the public matchup page states, worked out from one matchup and
+ * the two champion files around it. Words are chosen here so the page
  * claims only what an interval supports: an edge is named when the matchup's
  * interval is wholly on one side of 50%, and a figure the file does not hold
  * is left out, never filled in.

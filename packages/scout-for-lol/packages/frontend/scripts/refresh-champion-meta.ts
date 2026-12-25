@@ -49,6 +49,6 @@ if (snapshotDir === undefined) {
   assertSnapshotWithinBudget(files);
   const changes = await refreshSnapshotDirectory(snapshotDir, files);
   console.warn(
-    `champion-meta snapshot v2: ${split.champions.size.toString()} champions, ${split.matchups.size.toString()} matchups in ${files.size.toString()} files; ${changedFileCount(changes).toString()} changed (${changes.added.length.toString()} added, ${changes.modified.length.toString()} rewritten, ${changes.removed.length.toString()} removed)`,
+    `champion-meta snapshot v2: ${split.champions.size.toString()} champions in ${files.size.toString()} files; ${changedFileCount(changes).toString()} changed (${changes.added.length.toString()} added, ${changes.modified.length.toString()} rewritten, ${changes.removed.length.toString()} removed)`,
   );
 }

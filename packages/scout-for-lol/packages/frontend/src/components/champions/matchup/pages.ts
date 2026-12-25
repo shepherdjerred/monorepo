@@ -4,8 +4,7 @@ import type { SnapshotChampion } from "#src/lib/champion-meta/snapshot-v2-schema
 
 /**
  * Which matchup pages exist. A page is generated for exactly the opponents a
- * champion file lists, because each listed opponent has one matchup file, so
- * a link is drawn only to a pair this module names.
+ * champion file lists, so a link is drawn only to a pair this module names.
  */
 
 export type ListedMatchup = {

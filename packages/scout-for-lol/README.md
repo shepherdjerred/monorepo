@@ -111,8 +111,8 @@ are one-shot and each command starts a new saved conversation.
   `/champions/<slug>/<role>/`, `/champions/<slug>/<role>/vs/<opponent>/`) are
   static, built from the committed snapshot v2 (below) on the friendly design
   system: the index reads `index.json` and the champion files for its lane
-  figures, a champion page its one champion file, a matchup page its one
-  matchup file. A matchup page exists for exactly the opponents a champion file
+  figures, a champion page its one champion file, a matchup page the two
+  champions' files. A matchup page exists for exactly the opponents a champion file
   lists, and the champion page links only those.
   Every page states the patch, queue, rank bracket and the days its games were
   played; an API with nothing published yields an empty snapshot, which renders
@@ -124,9 +124,9 @@ are one-shot and each command starts a new saved conversation.
   `scout-champion-meta-weekly-refresh` regenerates the split snapshot from the
   production `/api/meta/v1` API and opens a PR when it changes. Minimum samples
   are the API's.
-- Snapshot v2 splits the same numbers so a static page loads one small file:
-  `frontend/src/data/generated/champion-meta/` holds `index.json`,
-  `champions/<slug>.json` and `matchups/<slug>/<role>/<opponent>.json`
+- Snapshot v2 splits the same numbers into one file per champion:
+  `frontend/src/data/generated/champion-meta/` holds `index.json`
+  and `champions/<slug>.json`, which carries its record against each opponent
   (`frontend/src/lib/champion-meta/snapshot-v2-schema.ts`). The refresh script
   writes it with `bun run refresh-champion-meta --origin <origin> --snapshot-dir
   <absolute path ending in champion-meta>` in `frontend`, using

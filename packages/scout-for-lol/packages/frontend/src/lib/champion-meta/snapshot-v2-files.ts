@@ -6,21 +6,18 @@ import {
 } from "@scout-for-lol/data/meta/snapshot-v2-budget.ts";
 import {
   championFile,
-  matchupFile,
   SNAPSHOT_V2_INDEX_PATH,
   SnapshotChampionSchema,
   SnapshotIndexSchema,
-  SnapshotMatchupSchema,
   type SnapshotChampion,
   type SnapshotIndex,
-  type SnapshotMatchup,
   type SnapshotV2,
 } from "./snapshot-v2-schema.ts";
 
 /**
  * The snapshot v2 as files: a path-to-text map the refresh writes into the
  * committed directory and a reader parses back, validating every cross
- * reference. Compact JSON, one file per page's data, in a fixed order so a
+ * reference. Compact JSON, one file per champion, in a fixed order so a
  * re-run over unchanged API data is byte-identical.
  */
 
@@ -35,9 +32,6 @@ export function serializeSnapshotV2(snapshot: SnapshotV2): Map<string, string> {
   files.set(SNAPSHOT_V2_INDEX_PATH, text(snapshot.index));
   for (const [path, champion] of snapshot.champions) {
     files.set(path, text(champion));
-  }
-  for (const [path, matchup] of snapshot.matchups) {
-    files.set(path, text(matchup));
   }
   return files;
 }
@@ -86,33 +80,11 @@ export function parseChampion(
   return { path, champion };
 }
 
-export function parseMatchup(
-  files: SnapshotTexts,
-  champion: SnapshotChampion,
-  role: SnapshotMatchup["context"]["role"],
-  opponent: SnapshotChampion["matchups"][number]["opponents"][number],
-): { path: string; matchup: SnapshotMatchup } {
-  const path = matchupFile(champion.slug, role, opponent.slug);
-  const matchup = SnapshotMatchupSchema.parse(
-    parseJson(path, fileText(files, path)),
-  );
-  if (
-    matchup.buildId !== champion.buildId ||
-    matchup.champion.id !== champion.id ||
-    matchup.opponent.id !== opponent.id ||
-    matchup.context.role !== role
-  ) {
-    throw new Error(`${path} is not the matchup ${champion.slug} lists`);
-  }
-  return { path, matchup };
-}
-
 /**
  * Parse every file and check the references between them: the index names
- * exactly the champion files present, each champion's listed opponents are
- * exactly its matchup files, and every file is from the index's build and
- * context. A file the index does not reach is an error, so a removed matchup
- * cannot linger.
+ * exactly the champion files present, with as many opponents per role as each
+ * file lists, and every file is from the index's build. A file the index does
+ * not reach is an error, so a removed champion cannot linger.
  */
 export function parseSnapshotV2(files: SnapshotTexts): SnapshotV2 {
   const index = SnapshotIndexSchema.parse(
@@ -121,22 +93,14 @@ export function parseSnapshotV2(files: SnapshotTexts): SnapshotV2 {
   const snapshot: SnapshotV2 = {
     index,
     champions: new Map(),
-    matchups: new Map(),
   };
   for (const listed of index.champions) {
     const { path, champion } = parseChampion(files, index, listed);
     snapshot.champions.set(path, champion);
-    for (const group of champion.matchups) {
-      for (const opponent of group.opponents) {
-        const parsed = parseMatchup(files, champion, group.role, opponent);
-        snapshot.matchups.set(parsed.path, parsed.matchup);
-      }
-    }
   }
   const reached = new Set([
     SNAPSHOT_V2_INDEX_PATH,
     ...snapshot.champions.keys(),
-    ...snapshot.matchups.keys(),
   ]);
   const extra = [...files.keys()].filter((path) => !reached.has(path));
   if (extra.length > 0) {
@@ -150,7 +114,6 @@ export function parseSnapshotV2(files: SnapshotTexts): SnapshotV2 {
 export function classOf(path: string): SnapshotV2FileClass {
   if (path === SNAPSHOT_V2_INDEX_PATH) return "index";
   if (path.startsWith("champions/")) return "champion";
-  if (path.startsWith("matchups/")) return "matchup";
   throw new Error(`Not a snapshot v2 file: ${path}`);
 }
 
@@ -169,14 +132,12 @@ export function snapshotBudgetViolations(files: SnapshotTexts): string[] {
       );
     }
   }
-  for (const kind of ["champion", "matchup"] as const) {
-    const total = totals.get(kind) ?? 0;
-    const { totalMaxBytes } = SNAPSHOT_V2_BUDGET[kind];
-    if (total > totalMaxBytes) {
-      violations.push(
-        `${kind} files: ${total.toString()} bytes in total exceeds ${totalMaxBytes.toString()}`,
-      );
-    }
+  const total = totals.get("champion") ?? 0;
+  const { totalMaxBytes } = SNAPSHOT_V2_BUDGET.champion;
+  if (total > totalMaxBytes) {
+    violations.push(
+      `champion files: ${total.toString()} bytes in total exceeds ${totalMaxBytes.toString()}`,
+    );
   }
   return violations;
 }

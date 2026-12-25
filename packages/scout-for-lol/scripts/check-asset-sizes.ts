@@ -51,8 +51,8 @@ const checks: readonly AssetCheck[] = [
     totalMaxBytes: 3 * BYTES_PER_MIB,
     patterns: ["packages/data/src/data-dragon/assets/facts/**/*.json"],
   },
-  // The champion meta snapshot v2: one file per page's data, so each stays
-  // small whatever the total (see snapshot-v2-budget.ts).
+  // The champion meta snapshot v2: one file per champion (see
+  // snapshot-v2-budget.ts).
   {
     label: "Champion meta snapshot index",
     maxBytes: SNAPSHOT_V2_BUDGET.index.maxBytes,
@@ -63,12 +63,6 @@ const checks: readonly AssetCheck[] = [
     maxBytes: SNAPSHOT_V2_BUDGET.champion.maxBytes,
     totalMaxBytes: SNAPSHOT_V2_BUDGET.champion.totalMaxBytes,
     patterns: [`${snapshot}/champions/*.json`],
-  },
-  {
-    label: "Champion meta snapshot matchup file",
-    maxBytes: SNAPSHOT_V2_BUDGET.matchup.maxBytes,
-    totalMaxBytes: SNAPSHOT_V2_BUDGET.matchup.totalMaxBytes,
-    patterns: [`${snapshot}/matchups/**/*.json`],
   },
   {
     label: "Scout top-level image asset",
