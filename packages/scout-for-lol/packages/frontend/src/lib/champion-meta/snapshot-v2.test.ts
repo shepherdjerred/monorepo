@@ -486,6 +486,16 @@ function syntheticFiles(count: number, content = "{}\n", offset = 0) {
   );
 }
 
+/** Ten champions on `patch`, `secondRoles` of them with two roles. */
+function withIndex(patch: string, secondRoles: number) {
+  const files = syntheticFiles(10);
+  const champions = Array.from({ length: 10 }, (_, index) => ({
+    roles: index < secondRoles ? [{}, {}] : [{}],
+  }));
+  files.set("index.json", JSON.stringify({ context: { patch }, champions }));
+  return files;
+}
+
 describe("snapshot v2 refresh guard", () => {
   // A small limit exercises the same guard as the production 2,500 in milliseconds.
   const LIMIT = 10;
@@ -564,6 +574,52 @@ describe("snapshot v2 refresh guard", () => {
     await expect(
       refreshSnapshotDirectory(target, syntheticFiles(3, "{}\n", 100), LIMIT),
     ).rejects.toThrow(/11 files \(3 added, 0 rewritten, 8 removed\)/u);
+  });
+
+  test.each([
+    ["an empty snapshot", 0],
+    ["far fewer champions", 7],
+  ])("refuses %s and writes nothing", async (_case, count) => {
+    const target = path.join(directory, "champion-meta");
+    const committed = syntheticFiles(10);
+    await refreshSnapshotDirectory(target, committed);
+    const refused = refreshSnapshotDirectory(target, syntheticFiles(count));
+    await expect(refused).rejects.toThrow(
+      `has ${count.toString()} champions, and the committed snapshot has 10`,
+    );
+    await expect(refused).rejects.toThrow(/champion-meta-snapshot-guard/u);
+    expect(await readSnapshotDirectory(target)).toEqual(committed);
+  });
+
+  test("refuses far fewer roles within a patch and writes nothing", async () => {
+    const target = path.join(directory, "champion-meta");
+    const committed = withIndex("16.24", 10);
+    await refreshSnapshotDirectory(target, committed);
+    await expect(
+      refreshSnapshotDirectory(target, withIndex("16.24", 5)),
+    ).rejects.toThrow("has 15 roles, and the committed snapshot has 20");
+    expect(await readSnapshotDirectory(target)).toEqual(committed);
+    // Exactly 80% is kept.
+    await refreshSnapshotDirectory(target, withIndex("16.24", 6));
+  });
+
+  test("accepts far fewer roles on a new patch", async () => {
+    const target = path.join(directory, "champion-meta");
+    await refreshSnapshotDirectory(target, withIndex("16.24", 10));
+    const next = withIndex("17.1", 0);
+    await refreshSnapshotDirectory(target, next);
+    expect(await readSnapshotDirectory(target)).toEqual(next);
+  });
+
+  test("accepts losing a few champions, and refuses an empty first snapshot", async () => {
+    const target = path.join(directory, "champion-meta");
+    await expect(
+      refreshSnapshotDirectory(target, syntheticFiles(0)),
+    ).rejects.toThrow("has 0 champions");
+    await refreshSnapshotDirectory(target, syntheticFiles(10));
+    await refreshSnapshotDirectory(target, syntheticFiles(8));
+    const written = await readSnapshotDirectory(target);
+    expect(written.size).toBe(8);
   });
 
   test("a refresh over the size budget names AI-1031 and plan (b) too", () => {

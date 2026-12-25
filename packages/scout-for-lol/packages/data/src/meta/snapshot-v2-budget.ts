@@ -29,6 +29,14 @@ export type SnapshotV2FileClass = keyof typeof SNAPSHOT_V2_BUDGET;
  */
 export const SNAPSHOT_V2_MAX_CHANGED_FILES = 2500;
 
+/**
+ * The smallest share of the committed champions, and within one patch of their
+ * roles, a refresh may keep. Each one missing loses its public page. A few days
+ * of crawl already cover every champion, and roles only grow within a patch, so
+ * a bigger drop means the API had only part of its data.
+ */
+export const SNAPSHOT_V2_MIN_KEPT_SHARE = 0.8;
+
 /** Tracker issue holding the design of the move off committing the snapshot. */
 export const SNAPSHOT_V2_GUARD_ISSUE = "AI-1031";
 

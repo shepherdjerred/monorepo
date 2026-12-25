@@ -123,7 +123,11 @@ are one-shot and each command starts a new saved conversation.
   with `bun run scripts/write-champion-meta-fixture.ts` in `frontend`.
   `scout-champion-meta-weekly-refresh` regenerates the split snapshot from the
   production `/api/meta/v1` API and opens a PR when it changes. Minimum samples
-  are the API's.
+  are the API's. It fails without writing when the new snapshot is empty or has
+  fewer than 80% of the committed champions, since each missing one loses its
+  page. On an unchanged patch the same limit applies to roles, which have their
+  own pages. To accept a smaller snapshot, delete the committed directory and
+  run the refresh by hand.
 - Snapshot v2 splits the same numbers into one file per champion:
   `frontend/src/data/generated/champion-meta/` holds `index.json`
   and `champions/<slug>.json`, which carries its record against each opponent

@@ -1,12 +1,15 @@
 import { mkdir, readdir, rm } from "node:fs/promises";
 import path from "node:path";
+import { z } from "zod";
 import {
   SNAPSHOT_V2_DIRECTORY,
   SNAPSHOT_V2_GUARD_HINT,
   SNAPSHOT_V2_GUARD_MARKER,
   SNAPSHOT_V2_MAX_CHANGED_FILES,
+  SNAPSHOT_V2_MIN_KEPT_SHARE,
 } from "@scout-for-lol/data/meta/snapshot-v2-budget.ts";
 import type { SnapshotTexts } from "./snapshot-v2-files.ts";
+import { SNAPSHOT_V2_INDEX_PATH } from "./snapshot-v2-schema.ts";
 
 /**
  * Write and read the committed snapshot directory. The directory is replaced
@@ -56,7 +59,11 @@ export async function readSnapshotDirectory(
   }
   const glob = new Bun.Glob("**/*.json");
   for await (const relative of glob.scan({ cwd: directory })) {
-    files.set(relative, await Bun.file(path.join(directory, relative)).text());
+    // Snapshot paths use "/" on every platform; the glob uses the platform's.
+    files.set(
+      relative.replaceAll(path.sep, "/"),
+      await Bun.file(path.join(directory, relative)).text(),
+    );
   }
   return files;
 }
@@ -103,22 +110,76 @@ export function assertChangeSetWithinLimit(
   }
 }
 
+function championCount(files: SnapshotTexts): number {
+  return [...files.keys()].filter((file) => file.startsWith("champions/"))
+    .length;
+}
+
+/** Only what the role check reads, so a new index format can replace an old one. */
+const RoleCountIndexSchema = z.object({
+  context: z.object({ patch: z.string() }).nullable(),
+  champions: z.array(z.object({ roles: z.array(z.unknown()) })),
+});
+
+/** The index's patch and role count; undefined when no index was committed. */
+function rolesOf(
+  files: SnapshotTexts,
+): { patch: string | undefined; roles: number } | undefined {
+  const text = files.get(SNAPSHOT_V2_INDEX_PATH);
+  if (text === undefined) return undefined;
+  const index = RoleCountIndexSchema.parse(JSON.parse(text));
+  return {
+    patch: index.context?.patch,
+    roles: index.champions.reduce((sum, { roles }) => sum + roles.length, 0),
+  };
+}
+
+/**
+ * A refresh that would empty the public champion pages, or remove many, fails.
+ * Every role has its own page too, but a new patch starts with few of them, so
+ * roles are compared only within a patch.
+ */
+export function assertPagesKept(
+  existing: SnapshotTexts,
+  next: SnapshotTexts,
+): void {
+  const champions = championCount(next);
+  if (champions === 0) refuseSmaller("champions", championCount(existing), 0);
+  assertShareKept("champions", championCount(existing), champions);
+  const before = rolesOf(existing);
+  const after = rolesOf(next);
+  if (before === undefined || after === undefined) return;
+  if (before.patch !== after.patch) return;
+  assertShareKept("roles", before.roles, after.roles);
+}
+
+function assertShareKept(what: string, before: number, after: number): void {
+  if (after < before * SNAPSHOT_V2_MIN_KEPT_SHARE)
+    refuseSmaller(what, before, after);
+}
+
+function refuseSmaller(what: string, before: number, after: number): never {
+  throw new Error(
+    `Champion meta snapshot refresh has ${after.toString()} ${what}, and the committed snapshot has ${before.toString()}. The meta API probably has only part of its data. Nothing was written. To accept a smaller snapshot, delete the committed directory, run the refresh by hand and commit the result. An empty snapshot is always refused.\n${SNAPSHOT_V2_GUARD_MARKER}`,
+  );
+}
+
 /**
  * Replace the committed snapshot directory with `files`, after checking the
  * change set against `limit` (the production limit unless a caller passes
- * another, as tests do). The limit is checked before anything is removed, so
- * a refused refresh leaves the directory as it was.
+ * another, as tests do) and that it keeps enough pages. Both are checked
+ * before anything is removed, so a refused refresh leaves the directory as it
+ * was.
  */
 export async function refreshSnapshotDirectory(
   directory: string,
   files: SnapshotTexts,
   limit: number = SNAPSHOT_V2_MAX_CHANGED_FILES,
 ): Promise<SnapshotChangeSet> {
-  const changes = snapshotChangeSet(
-    await readSnapshotDirectory(directory),
-    files,
-  );
+  const existing = await readSnapshotDirectory(directory);
+  const changes = snapshotChangeSet(existing, files);
   assertChangeSetWithinLimit(changes, limit);
+  assertPagesKept(existing, files);
   await writeSnapshotDirectory(directory, files);
   return changes;
 }
