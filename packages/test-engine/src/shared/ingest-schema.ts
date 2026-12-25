@@ -198,8 +198,6 @@ export type OverviewSummary = {
   readonly nightlyWorkflowCount: number;
   readonly nightlyPassedCount: number;
   readonly nightlyWorkflows: readonly string[];
-  readonly totalExecutions: number;
-  readonly flakyTestCount: number;
   readonly avgRunDurationMs: number | null;
   readonly latestLineCoveragePct: number | null;
   readonly coverageByScope: readonly CoverageScopeSummary[];

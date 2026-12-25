@@ -28,13 +28,21 @@ import {
   formatDeltaPct,
   formatPct,
 } from "@shepherdjerred/test-engine/client/ui-helpers.tsx";
+import {
+  QueryPanel,
+  countFor,
+  figuresFor,
+  type QueryState,
+} from "@shepherdjerred/test-engine/client/query-state.tsx";
 import type {
   CoverageScope,
   CoverageScopeSummary,
   CoverageTrendPoint,
+  OverviewSummary,
   WindowDays,
   WorkspaceCoverageComparisonRow,
 } from "@shepherdjerred/test-engine/shared/ingest-schema.ts";
+import { CoverageSummaryStrip } from "./coverage-summary-strip.tsx";
 
 export type CoverageTab = CoverageScope | "compare";
 
@@ -145,58 +153,6 @@ const COMPARISON_COLUMNS: readonly DataTableColumn<WorkspaceCoverageComparisonRo
     },
   ];
 
-function CoverageSummaryStrip({
-  scopeLabel,
-  latest,
-  workspaceCount,
-  snapshotCount,
-}: {
-  readonly scopeLabel: string;
-  readonly latest: CoverageTrendPoint | undefined;
-  readonly workspaceCount: number;
-  readonly snapshotCount: number;
-}): React.JSX.Element {
-  return (
-    <FigureStrip
-      label={`${scopeLabel} coverage summary`}
-      figures={[
-        {
-          label: `${scopeLabel} lines`,
-          value: formatPct(latest?.linePct ?? null),
-          hint:
-            latest === undefined
-              ? "No runs"
-              : `${formatCount(latest.linesCovered)} / ${formatCount(latest.linesTotal)}`,
-          severity: coverageSeverity(latest?.linePct ?? null),
-        },
-        {
-          label: "Functions",
-          value: formatPct(latest?.functionPct ?? null),
-          hint:
-            latest === undefined
-              ? undefined
-              : `${formatCount(latest.functionsCovered)} / ${formatCount(latest.functionsTotal)}`,
-          severity: coverageSeverity(latest?.functionPct ?? null),
-        },
-        {
-          label: "Branches",
-          value: formatPct(latest?.branchPct ?? null),
-          hint:
-            latest === undefined
-              ? undefined
-              : `${formatCount(latest.branchesCovered)} / ${formatCount(latest.branchesTotal)}`,
-          severity: coverageSeverity(latest?.branchPct ?? null),
-        },
-        {
-          label: "Workspaces",
-          value: formatCount(workspaceCount),
-          hint: `${String(snapshotCount)} snapshots`,
-        },
-      ]}
-    />
-  );
-}
-
 function scopeSummaryFigure(
   label: string,
   item: CoverageScopeSummary | undefined,
@@ -215,16 +171,17 @@ function scopeSummaryFigure(
 
 function CompareAllScopesView({
   windowDays,
-  scopes,
+  summary,
 }: {
   readonly windowDays: WindowDays;
-  readonly scopes: readonly CoverageScopeSummary[];
+  readonly summary: QueryState<OverviewSummary>;
 }): React.JSX.Element {
   const trpc = useTRPC();
   const comparison = useQuery(
     trpc.coverage.comparison.queryOptions({ windowDays }),
   );
   const rows = comparison.data ?? [];
+  const scopes = summary.data?.coverageByScope ?? [];
   const unit = scopes.find((item) => item.scope === "unit");
   const browser = scopes.find((item) => item.scope === "browser");
   const extended = scopes.find((item) => item.scope === "extended");
@@ -234,49 +191,55 @@ function CompareAllScopesView({
       <FigureStrip
         label="3-scope nightly coverage summary"
         figures={[
-          scopeSummaryFigure("Unit scope", unit),
-          scopeSummaryFigure("Browser scope", browser),
-          scopeSummaryFigure("Extended scope", extended),
-          {
-            label: "Covered workspaces",
-            value: formatCount(rows.length),
-            hint: "Across all 3 scopes",
-          },
+          ...figuresFor(summary, [
+            scopeSummaryFigure("Unit scope", unit),
+            scopeSummaryFigure("Browser scope", browser),
+            scopeSummaryFigure("Extended scope", extended),
+          ]),
+          ...figuresFor(comparison, [
+            {
+              label: "Covered workspaces",
+              value: formatCount(rows.length),
+              hint: "Across all 3 scopes",
+            },
+          ]),
         ]}
       />
 
       <Section
         title="Side-by-side workspace coverage"
-        count={rows.length}
+        count={countFor(comparison, rows.length)}
         actions={
           <span className="te-subtle">
             Nightly scopes remain isolated so trends never mix
           </span>
         }
       >
-        {comparison.isPending ? (
-          <State kind="loading">Loading 3-scope coverage comparison…</State>
-        ) : comparison.isError ? (
-          <State kind="error">
-            Failed to load comparison: {comparison.error.message}
-          </State>
-        ) : rows.length === 0 ? (
-          <State kind="empty">
-            No workspace coverage snapshots recorded in the last{" "}
-            {String(windowDays)} days.
-          </State>
-        ) : (
-          <DataTable
-            caption="Workspace coverage comparison across unit, browser, and extended scopes"
-            hideCaption
-            rows={rows}
-            rowKey={(row) => `${row.workspace}:${row.format}`}
-            columns={COMPARISON_COLUMNS}
-            searchText={(row) => `${row.workspace} ${row.format}`}
-            searchPlaceholder="Filter workspaces…"
-            defaultSort={{ key: "unitLinePct", direction: "descending" }}
-          />
-        )}
+        <QueryPanel
+          query={comparison}
+          noun="comparison"
+          loading="Loading 3-scope coverage comparison…"
+        >
+          {() =>
+            rows.length === 0 ? (
+              <State kind="empty">
+                No workspace coverage snapshots recorded in the last{" "}
+                {String(windowDays)} days.
+              </State>
+            ) : (
+              <DataTable
+                caption="Workspace coverage comparison across unit, browser, and extended scopes"
+                hideCaption
+                rows={rows}
+                rowKey={(row) => `${row.workspace}:${row.format}`}
+                columns={COMPARISON_COLUMNS}
+                searchText={(row) => `${row.workspace} ${row.format}`}
+                searchPlaceholder="Filter workspaces…"
+                defaultSort={{ key: "unitLinePct", direction: "descending" }}
+              />
+            )
+          }
+        </QueryPanel>
       </Section>
     </>
   );
@@ -306,79 +269,74 @@ function SingleScopeCoverageView({
     <>
       <CoverageSummaryStrip
         scopeLabel={scopeLabel}
-        latest={latest}
-        workspaceCount={wsRows.length}
-        snapshotCount={trendPoints.length}
+        trends={trends}
+        workspaces={workspaces}
       />
 
       <Section
         title={`${scopeLabel} coverage by workspace`}
-        count={wsRows.length}
+        count={countFor(workspaces, wsRows.length)}
       >
-        {workspaces.isPending ? (
-          <State kind="loading">Loading workspace coverage…</State>
-        ) : workspaces.isError ? (
-          <State kind="error">
-            Failed to load workspace coverage: {workspaces.error.message}
-          </State>
-        ) : wsRows.length === 0 ? (
-          <State kind="empty">
-            No {scopeLabel.toLowerCase()} workspace coverage recorded in the
-            last {String(windowDays)} days.
-          </State>
-        ) : (
-          <DataTable
-            caption={`${scopeLabel} coverage by workspace`}
-            hideCaption
-            rows={wsRows}
-            rowKey={(row) => `${row.workspace}:${row.format}`}
-            columns={WORKSPACE_COLUMNS}
-            searchText={(row) => `${row.workspace} ${row.format}`}
-            searchPlaceholder="Filter workspaces…"
-            defaultSort={{ key: "linePct", direction: "ascending" }}
-          />
-        )}
+        <QueryPanel query={workspaces} noun="workspace coverage">
+          {() =>
+            wsRows.length === 0 ? (
+              <State kind="empty">
+                No {scopeLabel.toLowerCase()} workspace coverage recorded in the
+                last {String(windowDays)} days.
+              </State>
+            ) : (
+              <DataTable
+                caption={`${scopeLabel} coverage by workspace`}
+                hideCaption
+                rows={wsRows}
+                rowKey={(row) => `${row.workspace}:${row.format}`}
+                columns={WORKSPACE_COLUMNS}
+                searchText={(row) => `${row.workspace} ${row.format}`}
+                searchPlaceholder="Filter workspaces…"
+                defaultSort={{ key: "linePct", direction: "ascending" }}
+              />
+            )
+          }
+        </QueryPanel>
       </Section>
 
       <Section
         title={`${scopeLabel} coverage history`}
-        count={trendPoints.length}
+        count={countFor(trends, trendPoints.length)}
       >
-        {trends.isPending ? (
-          <State kind="loading">Loading coverage history…</State>
-        ) : trends.isError ? (
-          <State kind="error">
-            Failed to load coverage history: {trends.error.message}
-          </State>
-        ) : trendPoints.length === 0 ? (
-          <State kind="empty">
-            No {scopeLabel.toLowerCase()} coverage runs recorded in the last{" "}
-            {String(windowDays)} days.
-          </State>
-        ) : (
-          <>
-            <div className="te-trend-bar">
-              <Sparkline
-                values={trendPoints.map((point) => point.linePct)}
-                width={280}
-                height={40}
-                severity={coverageSeverity(latest?.linePct ?? null)}
-                label={`${scopeLabel} line coverage over recent runs`}
-              />
-              <span className="te-subtle">
-                Showing {String(trendPoints.length)} {scopeLabel.toLowerCase()}{" "}
-                runs in ascending time order
-              </span>
-            </div>
-            <DataTable
-              caption={`${scopeLabel} coverage trend history`}
-              hideCaption
-              rows={[...trendPoints].reverse()}
-              rowKey={(row) => row.runId}
-              columns={TREND_COLUMNS}
-            />
-          </>
-        )}
+        <QueryPanel query={trends} noun="coverage history">
+          {() =>
+            trendPoints.length === 0 ? (
+              <State kind="empty">
+                No {scopeLabel.toLowerCase()} coverage runs recorded in the last{" "}
+                {String(windowDays)} days.
+              </State>
+            ) : (
+              <>
+                <div className="te-trend-bar">
+                  <Sparkline
+                    values={trendPoints.map((point) => point.linePct)}
+                    width={280}
+                    height={40}
+                    severity={coverageSeverity(latest?.linePct ?? null)}
+                    label={`${scopeLabel} line coverage over recent runs`}
+                  />
+                  <span className="te-subtle">
+                    Showing {String(trendPoints.length)}{" "}
+                    {scopeLabel.toLowerCase()} runs in ascending time order
+                  </span>
+                </div>
+                <DataTable
+                  caption={`${scopeLabel} coverage trend history`}
+                  hideCaption
+                  rows={[...trendPoints].reverse()}
+                  rowKey={(row) => row.runId}
+                  columns={TREND_COLUMNS}
+                />
+              </>
+            )
+          }
+        </QueryPanel>
       </Section>
     </>
   );
@@ -428,10 +386,7 @@ export function CoveragePage(): React.JSX.Element {
         </div>
 
         {activeScope === "compare" ? (
-          <CompareAllScopesView
-            windowDays={windowDays}
-            scopes={summary.data?.coverageByScope ?? []}
-          />
+          <CompareAllScopesView windowDays={windowDays} summary={summary} />
         ) : (
           <SingleScopeCoverageView
             windowDays={windowDays}

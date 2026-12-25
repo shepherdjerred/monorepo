@@ -1,9 +1,9 @@
 import {
-  State,
   Tabs,
   formatDuration,
   type Severity,
 } from "@shepherdjerred/console-ui";
+import { QueryError, type QueryState } from "./query-state.tsx";
 import type {
   CoverageScope,
   EvalCadence,
@@ -39,11 +39,7 @@ export function TableQueryNotices({
   empty,
   rowCount,
 }: {
-  readonly query: {
-    readonly isPending: boolean;
-    readonly isError: boolean;
-    readonly error: { readonly message: string } | null;
-  };
+  readonly query: QueryState & { readonly isPending: boolean };
   readonly noun: string;
   readonly empty: string;
   readonly rowCount: number;
@@ -55,12 +51,7 @@ export function TableQueryNotices({
           ? ""
           : emptyTableMessage(query, noun, empty)}
       </span>
-      {query.error === null ? null : (
-        <State kind="error">
-          Failed to load {noun}: {query.error.message}
-          {rowCount > 0 ? ". Showing the last loaded results." : ""}
-        </State>
-      )}
+      <QueryError query={query} noun={noun} />
     </>
   );
 }

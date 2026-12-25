@@ -3,7 +3,6 @@ import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import {
   Chip,
   DataTable,
-  FigureStrip,
   HeaderBar,
   Meter,
   RelativeTime,
@@ -11,9 +10,7 @@ import {
   Sparkline,
   State,
   StatusGlyph,
-  formatCount,
   type DataTableColumn,
-  type Severity,
 } from "@shepherdjerred/console-ui";
 import {
   branchCommitColumn,
@@ -25,7 +22,10 @@ import {
   testClassColumn,
   triggerColumn,
 } from "@shepherdjerred/test-engine/client/columns.tsx";
-import { useTRPC } from "@shepherdjerred/test-engine/client/trpc.ts";
+import {
+  CANCELLABLE,
+  useTRPC,
+} from "@shepherdjerred/test-engine/client/trpc.ts";
 import {
   COVERAGE_SCOPE_LABELS,
   EVAL_CADENCE_LABELS,
@@ -35,16 +35,19 @@ import {
   formatDeltaPct,
   formatEvalMetric,
   formatPct,
-  passRateSeverity,
 } from "@shepherdjerred/test-engine/client/ui-helpers.tsx";
+import {
+  QueryPanel,
+  type QueryState,
+} from "@shepherdjerred/test-engine/client/query-state.tsx";
 import type {
-  CoverageScopeSummary,
   EvalSuiteSummary,
   FlakyTestRow,
   OverviewSummary,
   RunSummaryRow,
   WindowDays,
 } from "@shepherdjerred/test-engine/shared/ingest-schema.ts";
+import { OverviewSummaryStrip } from "./overview-summary-strip.tsx";
 import { ReadinessMatrixSection } from "./readiness-matrix-section.tsx";
 
 const FLAKY_COLUMNS = flakyBaseColumns("Flakes / Runs");
@@ -71,131 +74,11 @@ const RECENT_RUN_COLUMNS: readonly DataTableColumn<RunSummaryRow>[] = [
   relativeTimeColumn("started", "Started", (row) => row.startedAt),
 ];
 
-const EMPTY_SCOPES: readonly CoverageScopeSummary[] = (
-  ["unit", "browser", "extended"] as const
-).map((scope) => ({
-  scope,
-  latestLinePct: null,
-  deltaLinePct: null,
-  workspaceCount: 0,
-  latestRunId: null,
-  latestStartedAt: null,
-}));
-
-function nightlySeverity(passed: number, total: number): Severity {
-  if (total === 0) return "unknown";
-  if (passed === total) return "ok";
-  return passed === 0 ? "error" : "warning";
-}
-
-function evalsSummarySeverity(
-  passing: number,
-  total: number,
-  stale: number,
-): Severity {
-  if (total === 0) return "unknown";
-  if (passing < total) return "error";
-  return stale > 0 ? "warning" : "ok";
-}
-
-function OverviewSummaryStrip({
-  data,
-  windowDays,
-}: {
-  readonly data: OverviewSummary;
-  readonly windowDays: WindowDays;
-}): React.JSX.Element {
-  const unitScope = data.coverageByScope.find((item) => item.scope === "unit");
-  const unitPct = unitScope?.latestLinePct ?? data.latestLineCoveragePct;
-  const passRate =
-    data.mainTotalRuns > 0 ? data.mainPassRate : data.runPassRate;
-  const passHint =
-    data.mainTotalRuns > 0
-      ? `${formatCount(data.mainPassedRuns)} of ${formatCount(data.mainTotalRuns)} main runs`
-      : `${formatCount(data.passedRuns)} of ${formatCount(data.totalRuns)} runs`;
-  const evalsHint =
-    data.evalSuitesTotal === 0
-      ? "No eval runs yet"
-      : data.evalSuitesStale > 0
-        ? `${String(data.evalSuitesStale)} stale (>7d)`
-        : "All suites fresh";
-
-  return (
-    <FigureStrip
-      label="Test engine readiness summary"
-      figures={[
-        {
-          label: "Main pass rate",
-          value: formatPct(passRate),
-          hint: passHint,
-          severity: passRateSeverity(passRate),
-          href: "/runs",
-        },
-        {
-          label: "Nightly (02:00 PT)",
-          value:
-            data.nightlyWorkflowCount === 0
-              ? "—"
-              : `${String(data.nightlyPassedCount)}/${String(data.nightlyWorkflowCount)}`,
-          hint:
-            data.nightlyWorkflowCount === 0
-              ? "No nightly runs"
-              : "Extended, coverage & smoke",
-          severity: nightlySeverity(
-            data.nightlyPassedCount,
-            data.nightlyWorkflowCount,
-          ),
-          href: "/runs",
-        },
-        {
-          label: "Flaky tests",
-          value: formatCount(data.flakyTestCount),
-          hint: `${formatCount(data.totalExecutions)} executions`,
-          severity: data.flakyTestCount === 0 ? "ok" : "warning",
-          href: "/flakes",
-        },
-        {
-          label: "Unit coverage",
-          value: formatPct(unitPct),
-          hint:
-            formatDeltaPct(unitScope?.deltaLinePct ?? null) ??
-            `${String(data.workspaces.length)} workspaces`,
-          severity: coverageSeverity(unitPct),
-          href: "/coverage",
-        },
-        {
-          label: "Evals passing",
-          value:
-            data.evalSuitesTotal === 0
-              ? "—"
-              : `${String(data.evalSuitesPassing)}/${String(data.evalSuitesTotal)}`,
-          hint: evalsHint,
-          severity: evalsSummarySeverity(
-            data.evalSuitesPassing,
-            data.evalSuitesTotal,
-            data.evalSuitesStale,
-          ),
-          href: "/evals",
-        },
-      ]}
-      renderLink={(linkProps) => (
-        <Link
-          to={linkProps.href}
-          search={linkProps.href === "/runs" ? {} : { window: windowDays }}
-          className={linkProps.className}
-        >
-          {linkProps.children}
-        </Link>
-      )}
-    />
-  );
-}
-
 function CoverageScopesPreview({
-  scopes,
+  query,
   windowDays,
 }: {
-  readonly scopes: readonly CoverageScopeSummary[];
+  readonly query: QueryState<OverviewSummary>;
   readonly windowDays: WindowDays;
 }): React.JSX.Element {
   return (
@@ -211,62 +94,56 @@ function CoverageScopesPreview({
         </Link>
       }
     >
-      <div className="te-scope-grid">
-        {scopes.map((item) => {
-          const delta = formatDeltaPct(item.deltaLinePct);
-          return (
-            <Link
-              key={item.scope}
-              to="/coverage"
-              search={{ window: windowDays, scope: item.scope }}
-              className="te-scope-tile"
-            >
-              <div className="te-scope-head">
-                <span className="te-scope-title">
-                  {COVERAGE_SCOPE_LABELS[item.scope]}
-                </span>
-                <span className="te-subtle">
-                  {String(item.workspaceCount)} ws
-                </span>
-              </div>
-              <span className="te-scope-value">
-                {formatPct(item.latestLinePct)}
-              </span>
-              {item.latestLinePct === null ? (
-                <span className="te-subtle">No nightly snapshot yet</span>
-              ) : (
-                <Meter
-                  value={item.latestLinePct}
-                  max={100}
-                  severity={coverageSeverity(item.latestLinePct)}
-                  label={`${COVERAGE_SCOPE_LABELS[item.scope]} line coverage`}
-                  text={delta ?? `${formatPct(item.latestLinePct)} lines`}
-                />
-              )}
-            </Link>
-          );
-        })}
-      </div>
+      <QueryPanel query={query} noun="coverage">
+        {({ coverageByScope }) => (
+          <div className="te-scope-grid">
+            {coverageByScope.map((item) => {
+              const delta = formatDeltaPct(item.deltaLinePct);
+              return (
+                <Link
+                  key={item.scope}
+                  to="/coverage"
+                  search={{ window: windowDays, scope: item.scope }}
+                  className="te-scope-tile"
+                >
+                  <div className="te-scope-head">
+                    <span className="te-scope-title">
+                      {COVERAGE_SCOPE_LABELS[item.scope]}
+                    </span>
+                    <span className="te-subtle">
+                      {String(item.workspaceCount)} ws
+                    </span>
+                  </div>
+                  <span className="te-scope-value">
+                    {formatPct(item.latestLinePct)}
+                  </span>
+                  {item.latestLinePct === null ? (
+                    <span className="te-subtle">No nightly snapshot yet</span>
+                  ) : (
+                    <Meter
+                      value={item.latestLinePct}
+                      max={100}
+                      severity={coverageSeverity(item.latestLinePct)}
+                      label={`${COVERAGE_SCOPE_LABELS[item.scope]} line coverage`}
+                      text={delta ?? `${formatPct(item.latestLinePct)} lines`}
+                    />
+                  )}
+                </Link>
+              );
+            })}
+          </div>
+        )}
+      </QueryPanel>
     </Section>
   );
 }
 
 function EvalsPreviewBody({
   suites,
-  isPending,
-  errorMessage,
 }: {
-  readonly suites: readonly EvalSuiteSummary[] | undefined;
-  readonly isPending: boolean;
-  readonly errorMessage: string | undefined;
+  readonly suites: readonly EvalSuiteSummary[];
 }): React.JSX.Element {
-  if (isPending) {
-    return <State kind="loading">Loading eval suites…</State>;
-  }
-  if (errorMessage !== undefined) {
-    return <State kind="error">Failed to load evals: {errorMessage}</State>;
-  }
-  if (suites === undefined || suites.length === 0) {
+  if (suites.length === 0) {
     return (
       <State kind="empty">
         No eval runs ingested yet. Scheduled weekly and opt-in manual evals
@@ -315,25 +192,13 @@ function EvalsPreviewBody({
 }
 
 function FlakyPreviewBody({
-  isPending,
-  errorMessage,
   rows,
   windowDays,
 }: {
-  readonly isPending: boolean;
-  readonly errorMessage: string | undefined;
-  readonly rows: readonly FlakyTestRow[] | undefined;
+  readonly rows: readonly FlakyTestRow[];
   readonly windowDays: WindowDays;
 }): React.JSX.Element {
-  if (isPending) {
-    return <State kind="loading">Loading flaky tests…</State>;
-  }
-  if (errorMessage !== undefined) {
-    return (
-      <State kind="error">Failed to load flaky tests: {errorMessage}</State>
-    );
-  }
-  if (rows === undefined || rows.length === 0) {
+  if (rows.length === 0) {
     return (
       <State kind="empty">
         No flaky tests detected in the last {String(windowDays)} days.
@@ -353,21 +218,11 @@ function FlakyPreviewBody({
 }
 
 function RecentRunsPreviewBody({
-  isPending,
-  errorMessage,
   rows,
 }: {
-  readonly isPending: boolean;
-  readonly errorMessage: string | undefined;
-  readonly rows: readonly RunSummaryRow[] | undefined;
+  readonly rows: readonly RunSummaryRow[];
 }): React.JSX.Element {
-  if (isPending) {
-    return <State kind="loading">Loading recent runs…</State>;
-  }
-  if (errorMessage !== undefined) {
-    return <State kind="error">Failed to load runs: {errorMessage}</State>;
-  }
-  if (rows === undefined || rows.length === 0) {
+  if (rows.length === 0) {
     return (
       <State kind="empty">
         No test runs have been ingested yet. POST to{" "}
@@ -393,10 +248,15 @@ export function OverviewPage(): React.JSX.Element {
   const windowDays: WindowDays = search.window;
 
   const summary = useQuery(trpc.overview.summary.queryOptions({ windowDays }));
-  const matrix = useQuery(trpc.overview.matrix.queryOptions({ windowDays }));
+  const executions = useQuery(
+    trpc.overview.executions.queryOptions({ windowDays }, CANCELLABLE),
+  );
+  const matrix = useQuery(
+    trpc.overview.matrix.queryOptions({ windowDays }, CANCELLABLE),
+  );
   const evalSuites = useQuery(trpc.evals.suites.queryOptions({ windowDays }));
   const flakes = useQuery(
-    trpc.flakes.list.queryOptions({ windowDays, limit: 6 }),
+    trpc.flakes.list.queryOptions({ windowDays, limit: 6 }, CANCELLABLE),
   );
   const runs = useQuery(trpc.runs.list.queryOptions({ limit: 8 }));
 
@@ -412,28 +272,24 @@ export function OverviewPage(): React.JSX.Element {
         tabs={<WindowTabs value={windowDays} onChange={setWindow} />}
       />
       <main id="main" className="te-stack">
-        {summary.isPending ? (
-          <State kind="loading">Loading test analytics overview…</State>
-        ) : summary.isError ? (
-          <State kind="error">
-            Failed to load overview: {summary.error.message}
-          </State>
-        ) : (
-          <OverviewSummaryStrip data={summary.data} windowDays={windowDays} />
-        )}
+        <QueryPanel
+          query={summary}
+          noun="overview"
+          loading="Loading test analytics overview…"
+        >
+          {(data) => (
+            <OverviewSummaryStrip
+              data={data}
+              executions={executions}
+              windowDays={windowDays}
+            />
+          )}
+        </QueryPanel>
 
-        <ReadinessMatrixSection
-          rows={matrix.data}
-          isPending={matrix.isPending}
-          errorMessage={matrix.isError ? matrix.error.message : undefined}
-          windowDays={windowDays}
-        />
+        <ReadinessMatrixSection query={matrix} windowDays={windowDays} />
 
         <div className="te-two-col">
-          <CoverageScopesPreview
-            scopes={summary.data?.coverageByScope ?? EMPTY_SCOPES}
-            windowDays={windowDays}
-          />
+          <CoverageScopesPreview query={summary} windowDays={windowDays} />
           <Section
             title="Eval scorecards"
             count={evalSuites.data?.length}
@@ -447,13 +303,13 @@ export function OverviewPage(): React.JSX.Element {
               </Link>
             }
           >
-            <EvalsPreviewBody
-              suites={evalSuites.data}
-              isPending={evalSuites.isPending}
-              errorMessage={
-                evalSuites.isError ? evalSuites.error.message : undefined
-              }
-            />
+            <QueryPanel
+              query={evalSuites}
+              noun="evals"
+              loading="Loading eval suites…"
+            >
+              {(suites) => <EvalsPreviewBody suites={suites} />}
+            </QueryPanel>
           </Section>
         </div>
 
@@ -470,12 +326,9 @@ export function OverviewPage(): React.JSX.Element {
             </Link>
           }
         >
-          <FlakyPreviewBody
-            isPending={flakes.isPending}
-            errorMessage={flakes.isError ? flakes.error.message : undefined}
-            rows={flakes.data}
-            windowDays={windowDays}
-          />
+          <QueryPanel query={flakes} noun="flaky tests">
+            {(rows) => <FlakyPreviewBody rows={rows} windowDays={windowDays} />}
+          </QueryPanel>
         </Section>
 
         <Section
@@ -487,11 +340,9 @@ export function OverviewPage(): React.JSX.Element {
             </Link>
           }
         >
-          <RecentRunsPreviewBody
-            isPending={runs.isPending}
-            errorMessage={runs.isError ? runs.error.message : undefined}
-            rows={runs.data}
-          />
+          <QueryPanel query={runs} noun="runs" loading="Loading recent runs…">
+            {(rows) => <RecentRunsPreviewBody rows={rows} />}
+          </QueryPanel>
         </Section>
       </main>
     </>

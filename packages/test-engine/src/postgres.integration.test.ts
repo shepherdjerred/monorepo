@@ -1,17 +1,6 @@
-import path from "node:path";
-import {
-  currentDatabaseOwner,
-  databaseUrlFromAdmin,
-  ensureSharedPostgres,
-  envWithPostgresBin,
-  ownerCommentSql,
-  psqlMaintenanceCommandsAsync,
-  runCommandAsync,
-} from "@shepherdjerred/test-postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 import type { PrismaClient } from "#generated/prisma/client.ts";
-import { createPrismaClient } from "./db.ts";
 import {
   buildMultiClassSampleRuns,
   buildSampleEvalRuns,
@@ -22,6 +11,10 @@ import {
   MAX_RUN_DETAIL_EXECUTIONS,
   PrismaTestEngineRepository,
 } from "./repository-prisma.ts";
+import {
+  provisionTestDatabase,
+  type TestDatabaseHandle,
+} from "./postgres-test-database.ts";
 import { createApp } from "./server.ts";
 
 const IngestResponseSchema = z.object({
@@ -38,45 +31,6 @@ const DetailEnvelopeSchema = z.object({
     }),
   }),
 });
-
-type TestDatabaseHandle = {
-  readonly prisma: PrismaClient;
-  readonly teardown: () => Promise<void>;
-};
-
-async function provisionTestDatabase(): Promise<TestDatabaseHandle> {
-  const { superUrl } = ensureSharedPostgres();
-  const dbName = `test_engine_int_${crypto.randomUUID().replaceAll("-", "")}`;
-  const targetUrl = databaseUrlFromAdmin(superUrl, dbName);
-  const owner = currentDatabaseOwner();
-
-  await psqlMaintenanceCommandsAsync(
-    [`CREATE DATABASE "${dbName}"`, ownerCommentSql(dbName, owner)],
-    { adminUrl: superUrl },
-  );
-
-  const migration = await runCommandAsync(["bun", "run", "migrate:deploy"], {
-    cwd: path.resolve(import.meta.dir, ".."),
-    env: envWithPostgresBin({ DATABASE_URL: targetUrl }),
-  });
-  if (migration.exitCode !== 0) {
-    throw new Error(
-      `Prisma migrate deploy failed: ${migration.stderr || migration.stdout}`,
-    );
-  }
-
-  const client = createPrismaClient(targetUrl);
-  return {
-    prisma: client,
-    teardown: async () => {
-      await client.$disconnect();
-      await psqlMaintenanceCommandsAsync(
-        [`DROP DATABASE IF EXISTS "${dbName}" WITH (FORCE)`],
-        { adminUrl: superUrl },
-      );
-    },
-  };
-}
 
 let handle: TestDatabaseHandle | undefined;
 
@@ -106,6 +60,12 @@ async function assertParityWithInMemory(
       ({ latestRunId: _, ...rest }) => rest,
     ),
   });
+
+  for (const trigger of [undefined, "main", "pr"] as const) {
+    expect(await repo.getOverviewExecutionStats(14, trigger)).toEqual(
+      await memRepo.getOverviewExecutionStats(14, trigger),
+    );
+  }
 
   const pgMatrix = await repo.getReadinessMatrix(14);
   const memMatrix = await memRepo.getReadinessMatrix(14);
@@ -250,8 +210,10 @@ describe("test-engine PostgreSQL integration", () => {
     expect(overview.totalRuns).toBe(3);
     expect(overview.passedRuns).toBe(2);
     expect(overview.failedRuns).toBe(1);
-    expect(overview.flakyTestCount).toBe(1);
     expect(overview.latestLineCoveragePct).toBe(83.9);
+    expect(await repo.getOverviewExecutionStats(14)).toMatchObject({
+      flakyTestCount: 1,
+    });
 
     const flakes = await repo.listFlakyTests({ windowDays: 14 });
     expect(flakes).toHaveLength(1);

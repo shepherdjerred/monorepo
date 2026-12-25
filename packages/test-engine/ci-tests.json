@@ -12,6 +12,7 @@
       "tier": "extended",
       "args": [
         "src/postgres.integration.test.ts",
+        "src/execution-reads.integration.test.ts",
         "--testTimeout",
         "60000",
         "--hookTimeout",

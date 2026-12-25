@@ -3,6 +3,7 @@ import type { Context, MiddlewareHandler } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import type { z } from "zod";
 import { Prisma } from "#generated/prisma/client.ts";
+import { createConcurrencyLimiter } from "./concurrency-limiter.ts";
 import type { TestEngineRepository } from "./repository.ts";
 import {
   IngestEvalPayloadSchema,
@@ -32,42 +33,6 @@ function getTransientPrismaErrorCode(error: unknown): string | null {
     return error.code;
   }
   return null;
-}
-
-function createConcurrencyLimiter(maxConcurrent: number) {
-  const limit = Math.max(1, Math.floor(maxConcurrent));
-  let active = 0;
-  const queue: (() => void)[] = [];
-
-  const acquire = (): Promise<void> => {
-    if (active < limit) {
-      active += 1;
-      return Promise.resolve();
-    }
-    return new Promise<void>((resolve) => {
-      queue.push(resolve);
-    });
-  };
-
-  const release = (): void => {
-    const next = queue.shift();
-    if (next !== undefined) {
-      // Transfer the active slot directly to the queued waiter so no
-      // concurrent arrival can jump the queue or exceed `limit`.
-      next();
-      return;
-    }
-    active -= 1;
-  };
-
-  return async function run<T>(task: () => Promise<T>): Promise<T> {
-    await acquire();
-    try {
-      return await task();
-    } finally {
-      release();
-    }
-  };
 }
 
 function tokensMatch(expected: string, actual: string): boolean {

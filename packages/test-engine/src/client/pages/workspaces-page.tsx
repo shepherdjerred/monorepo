@@ -1,11 +1,9 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import {
   Button,
   Chip,
   DataTable,
-  FigureStrip,
   HeaderBar,
   Meter,
   RelativeTime,
@@ -17,7 +15,7 @@ import {
   formatCount,
   type DataTableColumn,
 } from "@shepherdjerred/console-ui";
-import { useTRPC } from "@shepherdjerred/test-engine/client/trpc.ts";
+import { useWorkspaceHealth } from "@shepherdjerred/test-engine/client/trpc.ts";
 import {
   EVAL_CADENCE_LABELS,
   TEST_CLASS_LABELS,
@@ -32,11 +30,16 @@ import {
   statusSeverity,
   triggerSeverity,
 } from "@shepherdjerred/test-engine/client/ui-helpers.tsx";
+import {
+  QueryPanel,
+  countFor,
+} from "@shepherdjerred/test-engine/client/query-state.tsx";
 import type {
   ReadinessMatrixClass,
   WindowDays,
   WorkspaceHealthRow,
 } from "@shepherdjerred/test-engine/shared/ingest-schema.ts";
+import { WorkspacesSummaryStrip } from "./workspaces-summary-strip.tsx";
 
 const CLASS_FILTER_OPTIONS: readonly {
   readonly value: string;
@@ -264,7 +267,6 @@ function WorkspaceInspectorSheet({
 }
 
 export function WorkspacesPage(): React.JSX.Element {
-  const trpc = useTRPC();
   const navigate = useNavigate();
   const search = useSearch({ from: "/workspaces" });
   const windowDays: WindowDays = search.window;
@@ -273,7 +275,7 @@ export function WorkspacesPage(): React.JSX.Element {
     string | null
   >(null);
 
-  const query = useQuery(trpc.overview.workspaces.queryOptions({ windowDays }));
+  const query = useWorkspaceHealth(windowDays);
   const allRows = query.data ?? [];
   const filteredRows = allRows.filter((row) =>
     matchesClassFilter(row, classFilter),
@@ -283,21 +285,6 @@ export function WorkspacesPage(): React.JSX.Element {
       ? null
       : (allRows.find((row) => row.workspace === selectedWorkspaceName) ??
         null);
-
-  const healthyCount = allRows.filter(
-    (row) =>
-      row.classes.every((entry) => entry.status === "passed") &&
-      row.evals.every((entry) => entry.status === "passed"),
-  ).length;
-  const flakyWorkspaceCount = allRows.filter(
-    (row) => row.flakyCount > 0,
-  ).length;
-  const coveredRows = allRows.filter((row) => row.unitCoveragePct !== null);
-  const avgUnitCov =
-    coveredRows.length === 0
-      ? null
-      : coveredRows.reduce((sum, row) => sum + (row.unitCoveragePct ?? 0), 0) /
-        coveredRows.length;
 
   const columns: readonly DataTableColumn<WorkspaceHealthRow>[] = [
     {
@@ -386,7 +373,7 @@ export function WorkspacesPage(): React.JSX.Element {
     <>
       <HeaderBar
         title="Workspaces"
-        meta={`${String(allRows.length)} workspaces · Last ${String(windowDays)} days`}
+        meta={`${query.data === undefined ? "" : `${String(allRows.length)} workspaces · `}Last ${String(windowDays)} days`}
         tabs={
           <WindowTabs
             value={windowDays}
@@ -397,40 +384,11 @@ export function WorkspacesPage(): React.JSX.Element {
         }
       />
       <main id="main" className="te-stack">
-        <FigureStrip
-          label="Workspace health summary"
-          figures={[
-            {
-              label: "Workspaces tracked",
-              value: formatCount(allRows.length),
-            },
-            {
-              label: "All classes green",
-              value: formatCount(healthyCount),
-              hint: `of ${formatCount(allRows.length)}`,
-              severity:
-                allRows.length === 0
-                  ? "unknown"
-                  : healthyCount === allRows.length
-                    ? "ok"
-                    : "warning",
-            },
-            {
-              label: "With flakes",
-              value: formatCount(flakyWorkspaceCount),
-              severity: flakyWorkspaceCount === 0 ? "ok" : "warning",
-            },
-            {
-              label: "Mean unit coverage",
-              value: formatPct(avgUnitCov),
-              severity: coverageSeverity(avgUnitCov),
-            },
-          ]}
-        />
+        <WorkspacesSummaryStrip query={query} />
 
         <Section
           title="Workspace health"
-          count={filteredRows.length}
+          count={countFor(query, filteredRows.length)}
           actions={
             <span className="te-subtle">
               Click any workspace to open the inspector
@@ -448,30 +406,28 @@ export function WorkspacesPage(): React.JSX.Element {
               U=Unit · I=Int · B=Browser · E=E2E · S=Smoke · D=Audit · V=Eval
             </span>
           </div>
-          {query.isPending ? (
-            <State kind="loading">Loading workspace health…</State>
-          ) : query.isError ? (
-            <State kind="error">
-              Failed to load workspace health: {query.error.message}
-            </State>
-          ) : filteredRows.length === 0 ? (
-            <State kind="empty">
-              No workspaces match the selected test class filter.
-            </State>
-          ) : (
-            <DataTable
-              caption="Workspace health by test class and nightly coverage"
-              hideCaption
-              rows={filteredRows}
-              rowKey={(row) => row.workspace}
-              columns={columns}
-              searchText={(row) =>
-                `${row.workspace} ${row.classes.map((entry) => entry.testClass).join(" ")} ${row.evals.map((entry) => entry.suite).join(" ")}`
-              }
-              searchPlaceholder="Filter workspaces…"
-              defaultSort={{ key: "flakyCount", direction: "descending" }}
-            />
-          )}
+          <QueryPanel query={query} noun="workspace health">
+            {() =>
+              filteredRows.length === 0 ? (
+                <State kind="empty">
+                  No workspaces match the selected test class filter.
+                </State>
+              ) : (
+                <DataTable
+                  caption="Workspace health by test class and nightly coverage"
+                  hideCaption
+                  rows={filteredRows}
+                  rowKey={(row) => row.workspace}
+                  columns={columns}
+                  searchText={(row) =>
+                    `${row.workspace} ${row.classes.map((entry) => entry.testClass).join(" ")} ${row.evals.map((entry) => entry.suite).join(" ")}`
+                  }
+                  searchPlaceholder="Filter workspaces…"
+                  defaultSort={{ key: "flakyCount", direction: "descending" }}
+                />
+              )
+            }
+          </QueryPanel>
         </Section>
       </main>
 

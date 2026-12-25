@@ -10,6 +10,8 @@ import {
   deriveTestClass,
   deriveTrigger,
 } from "./shared/classification.ts";
+import { isFlakyExecution } from "./repository.ts";
+import type { OverviewExecutionStats } from "./shared/execution-stats.ts";
 import type {
   CoverageScope,
   IngestEvalPayload,
@@ -84,6 +86,11 @@ export type StoredCoverageRun = {
   coveredBranches: number;
   createdAt: Date;
   workspaces: StoredWorkspaceCoverage[];
+};
+
+export type CoverageOfRun = {
+  readonly cov: StoredCoverageRun;
+  readonly run: StoredRun;
 };
 
 export type MemoryStore = {
@@ -256,5 +263,28 @@ export function ingestEvalIntoStore(
     evalRunId,
     metricsIngested: payload.metrics.length,
     casesIngested: payload.cases.length,
+  };
+}
+
+/** Counts the executions since `cutoff`, optionally of one trigger's runs. */
+export function summarizeStoredExecutions(
+  store: Pick<MemoryStore, "runs" | "executions">,
+  cutoff: Date,
+  trigger: string | undefined,
+): OverviewExecutionStats {
+  const executions = store.executions.filter(
+    (exec) =>
+      exec.createdAt.getTime() >= cutoff.getTime() &&
+      (trigger === undefined ||
+        store.runs.get(exec.runId)?.trigger === trigger),
+  );
+  const flakyCaseIds = new Set(
+    executions
+      .filter((exec) => isFlakyExecution(exec.status, exec.retries))
+      .map((exec) => exec.testCaseId),
+  );
+  return {
+    totalExecutions: executions.length,
+    flakyTestCount: flakyCaseIds.size,
   };
 }

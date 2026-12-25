@@ -14,13 +14,20 @@ import {
   runnerColumn,
   testCaseColumn,
 } from "@shepherdjerred/test-engine/client/columns.tsx";
-import { useTRPC } from "@shepherdjerred/test-engine/client/trpc.ts";
+import {
+  CANCELLABLE,
+  useTRPC,
+} from "@shepherdjerred/test-engine/client/trpc.ts";
 import {
   WindowTabs,
   TableQueryNotices,
   emptyTableMessage,
   formatMs,
 } from "@shepherdjerred/test-engine/client/ui-helpers.tsx";
+import {
+  countFor,
+  figuresFor,
+} from "@shepherdjerred/test-engine/client/query-state.tsx";
 import type {
   SlowestTestRow,
   WindowDays,
@@ -73,12 +80,15 @@ export function SlowPage(): React.JSX.Element {
   const windowDays: WindowDays = search.window;
 
   const slowest = useQuery(
-    trpc.tests.slowest.queryOptions({
-      windowDays,
-      workspace: search.workspace,
-      runner: search.runner,
-      limit: 100,
-    }),
+    trpc.tests.slowest.queryOptions(
+      {
+        windowDays,
+        workspace: search.workspace,
+        runner: search.runner,
+        limit: 100,
+      },
+      CANCELLABLE,
+    ),
   );
 
   const rows = slowest.data ?? [];
@@ -119,7 +129,7 @@ export function SlowPage(): React.JSX.Element {
       <main id="main" className="te-stack">
         <FigureStrip
           label="Test duration summary"
-          figures={[
+          figures={figuresFor(slowest, [
             {
               label: "Tracked cases",
               value: formatCount(rows.length),
@@ -133,10 +143,13 @@ export function SlowPage(): React.JSX.Element {
               label: "Mean p50",
               value: formatMs(avgP50),
             },
-          ]}
+          ])}
         />
 
-        <Section title="Duration percentiles" count={rows.length}>
+        <Section
+          title="Duration percentiles"
+          count={countFor(slowest, rows.length)}
+        >
           <TableQueryNotices
             query={slowest}
             noun="slowest tests"
