@@ -21,8 +21,17 @@ const BrowserLocationSchema = z.object({
 });
 const BrowserTextSchema = z.object({ text: z.string() });
 
-async function runBrowserJson(args: readonly string[]): Promise<unknown> {
-  const stdout = await runBrowser(args);
+export type DiscordSmokeBrowser = {
+  readonly run: (args: readonly string[]) => Promise<string>;
+  readonly now: () => number;
+  readonly sleep: (milliseconds: number) => Promise<void>;
+};
+
+async function runBrowserJson(
+  browser: DiscordSmokeBrowser,
+  args: readonly string[],
+): Promise<unknown> {
+  const stdout = await browser.run(args);
   const parsed: unknown = JSON.parse(stdout);
   return parsed;
 }
@@ -36,13 +45,22 @@ async function runBrowser(args: readonly string[]): Promise<string> {
   return readPipedProcess(child, "toolkit browser command failed");
 }
 
+const toolkitBrowser: DiscordSmokeBrowser = {
+  run: runBrowser,
+  now: Date.now,
+  sleep: async (milliseconds) => {
+    await Bun.sleep(milliseconds);
+  },
+};
+
 async function ensureProfileTab(
+  browser: DiscordSmokeBrowser,
   profileName: string,
   url: string,
 ): Promise<string> {
   const profiles = z
     .array(ProfileSchema)
-    .parse(await runBrowserJson(["profile", "list", "--json"]));
+    .parse(await runBrowserJson(browser, ["profile", "list", "--json"]));
   const profile = profiles.find((candidate) => candidate.name === profileName);
   if (profile === undefined) {
     throw new Error(
@@ -50,20 +68,32 @@ async function ensureProfileTab(
     );
   }
   if (!profile.running) {
-    await runBrowserJson(["profile", "start", profileName, "--json"]);
+    await runBrowserJson(browser, ["profile", "start", profileName, "--json"]);
   }
   const tabs = z
     .array(TabSchema)
     .parse(
-      await runBrowserJson(["tab", "list", "--profile", profileName, "--json"]),
+      await runBrowserJson(browser, [
+        "tab",
+        "list",
+        "--profile",
+        profileName,
+        "--json",
+      ]),
     );
   const existing = tabs[0];
   if (existing !== undefined) {
-    await runBrowserJson(["nav", url, "--tab", existing.id, "--json"]);
+    await runBrowserJson(browser, ["nav", url, "--tab", existing.id, "--json"]);
     return existing.id;
   }
   const opened = TabSchema.parse(
-    await runBrowserJson(["open", url, "--profile", profileName, "--json"]),
+    await runBrowserJson(browser, [
+      "open",
+      url,
+      "--profile",
+      profileName,
+      "--json",
+    ]),
   );
   return opened.id;
 }
@@ -72,11 +102,12 @@ export async function verifyPinchTabProfile(
   profileName: string,
   guildId: string,
   channelId: string,
+  browser: DiscordSmokeBrowser = toolkitBrowser,
 ): Promise<void> {
   const channelUrl = `https://discord.com/channels/${guildId}/${channelId}`;
-  const tabId = await ensureProfileTab(profileName, channelUrl);
+  const tabId = await ensureProfileTab(browser, profileName, channelUrl);
   const location = BrowserLocationSchema.parse(
-    await runBrowserJson(["url", "--tab", tabId, "--json"]),
+    await runBrowserJson(browser, ["url", "--tab", tabId, "--json"]),
   );
   if (new URL(location.url).pathname.startsWith("/login")) {
     throw new Error(
@@ -97,14 +128,16 @@ export async function captureDiscordMessage(input: {
   readonly messageId: z.input<typeof DiscordMessageIdSchema>;
   readonly expectedVisibleFragments: readonly string[];
   readonly outputPath: string;
+  readonly browser?: DiscordSmokeBrowser | undefined;
 }): Promise<void> {
+  const browser = input.browser ?? toolkitBrowser;
   const messageUrl = `https://discord.com/channels/${input.guildId}/${input.channelId}/${input.messageId}`;
-  const tabId = await ensureProfileTab(input.profileName, messageUrl);
-  const deadline = Date.now() + 30_000;
+  const tabId = await ensureProfileTab(browser, input.profileName, messageUrl);
+  const deadline = browser.now() + 30_000;
   let lastText = "";
-  while (Date.now() < deadline) {
+  while (browser.now() < deadline) {
     const page = BrowserTextSchema.parse(
-      await runBrowserJson(["text", "--tab", tabId, "--json"]),
+      await runBrowserJson(browser, ["text", "--tab", tabId, "--json"]),
     );
     lastText = page.text;
     if (
@@ -114,7 +147,7 @@ export async function captureDiscordMessage(input: {
     ) {
       break;
     }
-    await Bun.sleep(500);
+    await browser.sleep(500);
   }
   for (const fragment of input.expectedVisibleFragments) {
     if (!lastText.includes(fragment)) {
@@ -124,7 +157,7 @@ export async function captureDiscordMessage(input: {
     }
   }
   await mkdir(path.dirname(input.outputPath), { recursive: true });
-  await runBrowser([
+  await browser.run([
     "screenshot",
     "--tab",
     tabId,
