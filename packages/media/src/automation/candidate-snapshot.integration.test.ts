@@ -62,6 +62,24 @@ function decrypt(row: {
     ),
   );
 }
+test("episodes that find the same new release at the same moment all save it", async () => {
+  const f = await snapshotFixture();
+  const providerReleaseId = crypto.randomUUID();
+  const saved = await Promise.all(
+    Array.from({ length: 8 }, () =>
+      persistCandidateSnapshot(f.ctx, {
+        source: { ...f.source, providerReleaseId },
+        attributes: { ...f.attributes, id: crypto.randomUUID() },
+        evaluation,
+      }),
+    ),
+  );
+  const rows = await database().releaseCandidate.findMany({
+    where: { providerReleaseId },
+  });
+  expect(rows).toHaveLength(1);
+  expect(new Set(saved.map((one) => one?.id))).toEqual(new Set([rows[0]?.id]));
+});
 test("reused provider ID cannot change a claimed source or reselect old attributes for a new download", async () => {
   const f = await snapshotFixture();
   await database().acquisitionAttempt.create({ data: f.claim });
