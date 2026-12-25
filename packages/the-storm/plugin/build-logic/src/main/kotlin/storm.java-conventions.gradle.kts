@@ -35,6 +35,14 @@ dependencies {
   testRuntimeOnly(lib("junit-platform-launcher"))
 }
 
+// maven 3.9 (via paper-api) uses the XML classes that plexus-utils 4 no longer
+// ships. Tie plexus-xml to plexus-utils so it reaches only the same classpaths.
+dependencies.components {
+  withModule("org.codehaus.plexus:plexus-utils") {
+    allVariants { withDependencies { add(lib("security-plexus-xml").get().toString()) } }
+  }
+}
+
 // Include custom source sets such as dist's e2e configuration, which does not
 // inherit implementation. Constraints add no new libraries; remove each once
 // the upstream dependency graph carries its patched minimum.
