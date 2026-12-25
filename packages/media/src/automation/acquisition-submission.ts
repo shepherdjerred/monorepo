@@ -321,10 +321,10 @@ async function registerObservedSubmission(
     });
     if (!torrent.owned || torrent.ownershipEpoch !== attempt.recoveryEpoch)
       throw new Error("Cannot adopt unowned torrent");
-    await tx.acquisitionAttempt.updateMany({
+    const { count } = await tx.acquisitionAttempt.updateMany({
       where: {
         id: attempt.id,
-        ...(managed
+        ...(managed || canProject
           ? { state: { notIn: ["validating", "imported", "completed"] } }
           : {}),
       },
@@ -343,7 +343,7 @@ async function registerObservedSubmission(
       targetId: torrent.id,
       payload: { torrentId: torrent.id },
     });
-    if (canProject) {
+    if (canProject && count > 0) {
       await tx.mediaItem.updateMany({
         where: { id: { in: attempt.mediaIds } },
         data: { availability: "downloading" },

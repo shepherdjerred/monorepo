@@ -145,21 +145,9 @@ test("running child, unknown Temporal history, and old recovery epochs cannot au
   ).toMatchObject({ state: "submission_unknown", recoveryEpoch: 0 });
 });
 
-test("inventory persists bounded Plex pages without adopting foreign files; absent paths require completed enumeration", async () => {
-  const f = await fixture();
-  const db = database();
-  const asset = await db.libraryAsset.create({
-    data: {
-      path: "/library/missing.mkv",
-      sizeBytes: 10n,
-      checksum: "fixture",
-      owned: true,
-      state: "published",
-      properties: {},
-      coverage: { create: { mediaId: f.media.id, current: true } },
-    },
-  });
-  const ctx = context(async (url) => {
+/** Plex lists one file in each library. */
+function plexListing(part: { id: number; file: string }) {
+  return context(async (url) => {
     if (url.pathname.endsWith("/library/sections"))
       return Response.json({
         MediaContainer: {
@@ -179,12 +167,54 @@ test("inventory persists bounded Plex pages without adopting foreign files; abse
             ratingKey: url.pathname.includes("/1/") ? "movie" : "episode",
             type: "movie",
             title: "Foreign",
-            Media: [{ Part: [{ id: 1, file: "/library/foreign.mkv" }] }],
+            Media: [{ Part: [part] }],
           },
         ],
       },
     });
   });
+}
+
+test("inventory keeps the part id that replacing a file needs", async () => {
+  const f = await fixture();
+  const db = database();
+  const file = "/library/owned.mkv";
+  const asset = await db.libraryAsset.create({
+    data: {
+      path: file,
+      sizeBytes: 10n,
+      checksum: "fixture",
+      owned: true,
+      state: "published",
+      properties: {},
+      coverage: { create: { mediaId: f.media.id, current: true } },
+    },
+  });
+  const ctx = plexListing({ id: 77, file });
+  const scanId = crypto.randomUUID();
+  await sweepInventory(ctx, scanId);
+  await sweepInventory(ctx, scanId);
+  await sweepInventory(ctx, scanId);
+  expect(
+    await db.plexBinding.findFirstOrThrow({ where: { mediaId: f.media.id } }),
+  ).toMatchObject({ assetId: asset.id, filePath: file, partKey: "77" });
+});
+
+test("inventory persists bounded Plex pages without adopting foreign files; absent paths require completed enumeration", async () => {
+  const f = await fixture();
+  const db = database();
+  const asset = await db.libraryAsset.create({
+    data: {
+      path: "/library/missing.mkv",
+      sizeBytes: 10n,
+      checksum: "fixture",
+      owned: true,
+      state: "published",
+      properties: {},
+      coverage: { create: { mediaId: f.media.id, current: true } },
+    },
+  });
+  const ctx = plexListing({ id: 1, file: "/library/foreign.mkv" });
   const scanId = crypto.randomUUID();
   const firstPage = await sweepInventory(ctx, scanId);
   expect(firstPage.nextCursor).not.toBeNull();

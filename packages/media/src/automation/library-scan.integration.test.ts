@@ -182,6 +182,19 @@ test("scanMediaLibrary adopts movies and TV episodes idempotently against Postgr
     videoCodec: "hevc",
     videoHeight: 2160,
   });
+  // Installed subtitles are bound to the version, which only a new file changes.
+  expect(movieAsset.version).toBe(0);
+
+  await Bun.write(moviePath, "a-replacement-of-another-size");
+  await scanMediaLibrary(db, {
+    moviesRoot,
+    tvRoot,
+    resolveCatalog: resolveSeverance,
+    probeFile: probeHevc,
+  });
+  expect(
+    await db.libraryAsset.findUniqueOrThrow({ where: { path: moviePath } }),
+  ).toMatchObject({ version: 1 });
 });
 
 test("re-scanning preserves managed asset properties and catalog refresh reuses scanned season/episode rows", async () => {

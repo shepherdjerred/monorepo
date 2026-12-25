@@ -131,12 +131,7 @@ async function reconcile(
   });
   if (hold !== null) return hold;
   const profile = await loadProfile(context.db, input.mediaId);
-  if (profile === null)
-    return {
-      status: "blocked",
-      attemptId: null,
-      reason: "quality_profile_required",
-    };
+  if (profile === null) return withoutProfile(context, input, intent);
   const adopted = await adoptReservation(context, input, profile);
   if (adopted !== null) return adopted;
   if (await arrivesElsewhere(context, intent.media))
@@ -150,6 +145,25 @@ async function reconcile(
     epoch: runtime.epoch,
     media: intent.media,
   });
+}
+
+/** A file from elsewhere is complete as it is; only a wanted title needs a profile. */
+async function withoutProfile(
+  context: MediaAutomationContext,
+  input: MediaReconcileOperation,
+  intent: { availability: string },
+): ReturnType<AcquisitionActivities["reconcileMediaIntent"]> {
+  const operation = await context.db.operation.findUniqueOrThrow({
+    where: { id: input.operationId },
+  });
+  return intent.availability === "available" &&
+    parseSelectionPayload(operation.payload).releaseId === undefined
+    ? { status: "available", attemptId: null, reason: "no_quality_profile" }
+    : {
+        status: "blocked",
+        attemptId: null,
+        reason: "quality_profile_required",
+      };
 }
 
 async function reconcileSelection(
