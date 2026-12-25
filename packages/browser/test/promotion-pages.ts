@@ -33,9 +33,11 @@ const COMPOSER = `<title>Composer</title>
 </main>
 <footer><p>End of page</p></footer>`;
 
+// The open menu covers the button that opened it, so the menu's own hover must
+// keep it open; otherwise it closes again whenever Chrome updates the hover.
 const CONTROLS = `<title>Controls</title>
 <style>#covered-box{position:relative;width:200px;height:40px} #cover{position:absolute;inset:0;background:#ccc}
-#far{margin-top:3000px} #late:hover + #menu{display:block} #menu{display:none;position:fixed;inset:0;background:#eee}</style>
+#far{margin-top:3000px} #menu{display:none;position:fixed;inset:0;background:#eee} #late:hover + #menu,#menu:hover{display:block}</style>
 <div id="log"></div>
 <button id="plain" onclick="note('plain')" onmousemove="moved(event)">Plain</button>
 <div id="covered-box"><button id="covered" onclick="note('covered')">Covered</button><div id="cover"></div></div>
