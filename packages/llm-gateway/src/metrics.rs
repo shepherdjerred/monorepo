@@ -15,7 +15,8 @@ use crate::types::{
 };
 use async_trait::async_trait;
 use body_memory::{BodyCuts, BodyMemory};
-use dispatch::dispatch_event;
+pub use dispatch::TelemetryEvent;
+use dispatch::{QueuedEvent, dispatch_event, dispatch_queued};
 pub use labels::{
     BudgetRejectedLabels, FallbackLabels, QuotaLabels, RequestLabels, SoftLimitLabels, TierLabels,
     TokenLabels, TurnDimensionLabels, UnrecordedTunnelLabels,
@@ -30,13 +31,11 @@ use prometheus_client::registry::Registry;
 use std::sync::Arc;
 use std::sync::atomic::AtomicU64;
 use std::time::Duration;
-use tokio::sync::{Mutex, OwnedSemaphorePermit, mpsc};
+use tokio::sync::{Mutex, mpsc};
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
 
 const DEFAULT_TELEMETRY_CHANNEL_CAPACITY: usize = 1024;
-/// An event, with its share of the memory for bodies.
-type QueuedEvent = (TelemetryEvent, Option<OwnedSemaphorePermit>);
 const DURATION_BUCKETS: [f64; 14] = [
     0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0, 60.0, 120.0,
 ];
@@ -339,21 +338,9 @@ impl GatewayMetrics {
             return;
         }
         self.tokens
-            .get_or_create(&TokenLabels {
-                provider: dims.provider.clone(),
-                model: dims.model.clone(),
-                billing_mode: dims.billing_mode.clone(),
-                caller: dims.caller.clone(),
-                token_type: token_type.to_owned(),
-            })
+            .get_or_create(&TokenLabels::new(dims, token_type))
             .inc_by(count);
     }
-}
-
-#[derive(Debug, Clone)]
-pub enum TelemetryEvent {
-    Turn(Box<CapturedTurn>),
-    Quota(QuotaSnapshot),
 }
 
 pub struct TelemetryPipeline {
@@ -404,25 +391,17 @@ impl TelemetryPipeline {
         capacity: usize,
     ) -> Self {
         let bounded_capacity = capacity.max(1);
-        let (sender, mut receiver) = mpsc::channel::<QueuedEvent>(bounded_capacity);
+        let (sender, receiver) = mpsc::channel::<QueuedEvent>(bounded_capacity);
         let metrics = Arc::new(GatewayMetrics::new());
 
-        let worker_store = Arc::clone(&store);
-        let worker_archive = archive.clone();
-        let worker_otlp = otlp.clone();
         let finishing = CancellationToken::new();
-        let finish = finishing.clone();
-        let handle = tokio::spawn(async move {
-            loop {
-                tokio::select! {
-                    event = receiver.recv() => {
-                        let Some((event, _held)) = event else { break };
-                        dispatch_event(&worker_store, &worker_archive, &worker_otlp, event).await;
-                    }
-                    () = finish.cancelled(), if !receiver.is_closed() => receiver.close(),
-                }
-            }
-        });
+        let handle = tokio::spawn(dispatch_queued(
+            receiver,
+            finishing.clone(),
+            Arc::clone(&store),
+            archive.clone(),
+            otlp.clone(),
+        ));
 
         Self {
             store,

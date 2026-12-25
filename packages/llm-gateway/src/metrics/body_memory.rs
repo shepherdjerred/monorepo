@@ -1,6 +1,7 @@
 //! The memory for the bodies of turns that wait for the archive.
 
-use crate::body_scan::json_memory::{is_unparsed, value_bytes};
+use crate::body_scan::json_memory::is_unparsed;
+use crate::body_scan::value_memory::value_bytes;
 use crate::types::CapturedTurn;
 use crate::types::body_cut::BodyCut;
 use prometheus_client::encoding::EncodeLabelSet;
