@@ -184,6 +184,7 @@ final class JooqSeasonalStoreTest {
         new Activity.Goal(
             "light",
             "Light",
+            "Place lanterns, candles or campfires",
             new Metric.BlocksPlaced(Set.of("LANTERN")),
             1,
             List.of(new GoalTier(20, COOKIES)));
@@ -213,6 +214,7 @@ final class JooqSeasonalStoreTest {
         new Activity.Goal(
             "light",
             "Light the Vigil",
+            "Place lanterns, candles or campfires",
             new Metric.BlocksPlaced(Set.of("LANTERN")),
             5,
             List.of(new GoalTier(20, COOKIES), new GoalTier(40, CRYSTALS)));
@@ -251,6 +253,7 @@ final class JooqSeasonalStoreTest {
         new Activity.Goal(
             "light",
             "Light",
+            "Place lanterns, candles or campfires",
             new Metric.BlocksPlaced(Set.of("LANTERN")),
             1,
             List.of(new GoalTier(5, COOKIES)));
