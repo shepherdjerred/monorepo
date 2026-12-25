@@ -155,9 +155,50 @@ function switchedOff(value: unknown, prefix = ""): string[] {
   );
 }
 
+/** The keys by which a `disallowed*` rule names what it bans. */
+const DISALLOWED_TARGETS = new Set([
+  "attribute",
+  "class",
+  "constant",
+  "controlStructure",
+  "enum",
+  "function",
+  "keyword",
+  "method",
+  "namespace",
+  "property",
+  "structure",
+  "superglobal",
+]);
+
 /**
- * PHPStan: ignored errors, excluded paths, checks switched off and a level
- * below the strictest. A NEON file must stay readable as YAML; the baseline
+ * Every exception a rule of `spaze/phpstan-disallowed-calls` accepts, such as
+ * `allowIn`, one entry for each value.
+ */
+function disallowedExceptions(parameters: unknown): string[] {
+  return fields(parameters)
+    .filter(([name]) => name.startsWith("disallowed"))
+    .flatMap(([name, rules]) =>
+      list(rules).flatMap((rule) => {
+        const target = fields(rule)
+          .filter(([key]) => DISALLOWED_TARGETS.has(key))
+          .flatMap(([, value]) => strings(value))
+          .join(",");
+        return fields(rule)
+          .filter(([key]) => key.startsWith("allow"))
+          .flatMap(([key, value]) =>
+            list(value).map(
+              (item) =>
+                `${name} ${target} ${key} ${typeof item === "string" ? item : JSON.stringify(item)}`,
+            ),
+          );
+      }),
+    );
+}
+
+/**
+ * PHPStan: ignored errors, excluded paths, checks switched off, exceptions to
+ * a disallowed call and a level below the strictest. A NEON file must stay readable as YAML; the baseline
  * PHPStan writes is not, and the quality ratchet counts it instead.
  */
 export const phpstan: Collector = {
@@ -182,6 +223,7 @@ export const phpstan: Collector = {
           )
         : []),
       ...switchedOff(parameters),
+      ...disallowedExceptions(parameters),
       ...(level === 10 ? [] : [`level ${JSON.stringify(level ?? null)}`]),
     ]);
   },

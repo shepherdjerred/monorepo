@@ -282,6 +282,19 @@ const CASES: Case[] = [
     added: "ignore #mixed#",
   },
   {
+    collector: phpstan,
+    path: "packages/forum/phpstan.neon",
+    base: "parameters:\n  level: 10\n  disallowedSuperglobals:\n    - superglobal:\n        - $_GET\n        - $_POST\n      message: use the request\n      allowIn:\n        - runtime/a.php\n        - runtime/b.php\n      allowInUse: true\n",
+    entries: [
+      "disallowedSuperglobals $_GET,$_POST allowIn runtime/a.php",
+      "disallowedSuperglobals $_GET,$_POST allowIn runtime/b.php",
+      "disallowedSuperglobals $_GET,$_POST allowInUse true",
+    ],
+    seeded:
+      "parameters:\n  level: 10\n  disallowedFunctionCalls:\n    - function: 'exec()'\n      allowIn: [addon/legacy/*]\n",
+    added: "disallowedFunctionCalls exec() allowIn addon/legacy/*",
+  },
+  {
     collector: gitleaks,
     path: ".gitleaks.toml",
     base: "[extend]\nuseDefault = true\n[[allowlists]]\npaths = ['''a/''']\nregexes = ['''^x$''']\n",

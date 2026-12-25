@@ -1,9 +1,9 @@
 <?php
 
 // Runs only in a disposable container with EmptyDir-style application storage.
-$check = static function (bool $condition): void {
+$check = static function (bool $condition, string $detail = ''): void {
     if (!$condition) {
-        throw new RuntimeException('Assembly retry fixture failed');
+        throw new RuntimeException('Assembly retry fixture failed' . ($detail === '' ? '' : ":\n" . $detail));
     }
 };
 $zip = new ZipArchive();
@@ -13,8 +13,12 @@ foreach (['src/XF.php', 'src/XF/App.php', 'index.php', 'cmd.php', 'data/.htacces
 }
 $check($zip->close());
 $sha = hash_file('sha256', '/tmp/assembly.zip');
-$assemble = static function () use ($check, $sha): void {
-    $process = proc_open(['php', '/opt/storm-forum/runtime/assemble.php', '/tmp/assembly.zip', $sha], [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+if ($sha === false) {
+    throw new RuntimeException('Cannot read the assembly fixture archive');
+}
+/** @return array{int, string} */
+$run = static function (string $archive) use ($sha): array {
+    $process = proc_open(['php', '/opt/storm-forum/runtime/assemble.php', $archive, $sha], [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
     if (!is_resource($process)) {
         throw new RuntimeException('Cannot start assembly fixture');
     }
@@ -22,8 +26,14 @@ $assemble = static function () use ($check, $sha): void {
     $output = stream_get_contents($pipes[1]) . stream_get_contents($pipes[2]);
     fclose($pipes[1]);
     fclose($pipes[2]);
-    $check(proc_close($process) === 0);
+    return [proc_close($process), $output];
 };
+$assemble = static function () use ($check, $run): void {
+    [$status, $output] = $run('/tmp/assembly.zip');
+    $check($status === 0, $output);
+};
+[$status, $output] = $run('/tmp/missing-bundle.zip');
+$check($status !== 0 && str_contains($output, 'Cannot read private bundle: /tmp/missing-bundle.zip'), $output);
 $assemble();
 $check(hash_file('sha256', '/app/forum/favicon.ico') === hash_file('sha256', '/opt/storm-theme/assets/brand/favicon.ico'));
 $check(hash_file('sha256', '/app/forum/apple-touch-icon.png') === hash_file('sha256', '/opt/storm-theme/assets/brand/icon-180.png'));

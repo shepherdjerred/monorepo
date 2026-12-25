@@ -2,6 +2,7 @@
 
 namespace Storm\Forum\Cli\Command;
 
+use Storm\Forum\Service\HistoryRecords;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
@@ -158,7 +159,7 @@ final class History extends \XF\Cli\Command\AbstractCommand
                 $db->beginTransaction();
                 try {
                     $first = $record['posts'][0];
-                    $forum = $app->em()->find('XF:Forum', $nodes['node:' . $record['node']]);
+                    $forum = HistoryRecords::find($app, 'XF:Forum', $nodes['node:' . $record['node']]);
                     $thread = $app->em()->create('XF:Thread');
                     $thread->setOption('log_moderator', false);
                     $thread->bulkSet(['node_id' => $forum->node_id, 'title' => $record['title'], 'user_id' => $users[self::key($record, $first['originalUserId'])]['userId'],
@@ -299,13 +300,16 @@ final class History extends \XF\Cli\Command\AbstractCommand
                     foreach ($record['posts'] as $item) {
                         $postId = $entry['posts'][$item['key']];
                         $current = $db->fetchOne('SELECT message FROM xf_post WHERE post_id = ? FOR UPDATE', $postId);
-                        $post = $app->em()->find('XF:Post', $postId);
+                        $post = HistoryRecords::find($app, 'XF:Post', $postId);
                         $post->setOption('log_moderator', false);
                         $userId = $users[self::key($record, $item['originalUserId'])]['userId'];
-                        if ($post->user_id && $post->user_id !== $userId) {
+                        if (($ownerId = HistoryRecords::id($userId)) === null) {
+                            throw new \RuntimeException('Historical post has no mapped account: ' . $post->post_id);
+                        }
+                        if ($post->user_id && $post->user_id !== $ownerId) {
                             throw new \RuntimeException('Historical post has conflicting account ownership');
                         }
-                        $post->user_id = $userId;
+                        $post->user_id = $ownerId;
                         $expected = $entry['messageHashes'][$item['key']] ?? $item['previousMessageHash'];
                         if (hash('sha256', $current) === $expected) {
                             $message = self::rewriteLinks($item['message'], $app, $map, $users, $postLinks, $attachmentLinks, $record['era'] ?? 'original');
@@ -316,6 +320,9 @@ final class History extends \XF\Cli\Command\AbstractCommand
                                 }
                                 return '[ATTACH type="full"]' . $native . '[/ATTACH]';
                             }, $message);
+                            if ($message === null) {
+                                throw new \RuntimeException('Cannot rewrite historical attachments: ' . preg_last_error_msg());
+                            }
                             $post->message = $message;
                             $entry['messageHashes'][$item['key']] = hash('sha256', $message);
                         } else {
@@ -325,7 +332,7 @@ final class History extends \XF\Cli\Command\AbstractCommand
                         $post->save();
                     }
                     $first = $record['posts'][0];
-                    $thread = $app->em()->find('XF:Thread', $entry['threadId'], ['Forum']);
+                    $thread = HistoryRecords::find($app, 'XF:Thread', $entry['threadId'], ['Forum']);
                     $thread->setOption('log_moderator', false);
                     $thread->bulkSet(['title' => $record['title'], 'node_id' => $nodes['node:' . $record['node']], 'user_id' => $users[self::key($record, $first['originalUserId'])]['userId'], 'username' => $first['author']]);
                     $thread->save();
@@ -356,7 +363,7 @@ final class History extends \XF\Cli\Command\AbstractCommand
                 $db->query('UPDATE xf_user SET message_count = (SELECT COUNT(*) FROM xf_post p INNER JOIN xf_thread t ON t.thread_id = p.thread_id INNER JOIN xf_forum f ON f.node_id = t.node_id WHERE p.user_id = ? AND p.message_state = ? AND t.discussion_state = ? AND f.count_messages = 1) WHERE user_id = ?', [$item['userId'], 'visible', 'visible', $item['userId']]);
             }
             foreach ($map as $entry) {
-                $thread = $app->em()->find('XF:Thread', $entry['threadId']);
+                $thread = HistoryRecords::find($app, 'XF:Thread', $entry['threadId']);
                 $thread->rebuildCounters();
                 $thread->save();
             }
@@ -469,10 +476,10 @@ final class History extends \XF\Cli\Command\AbstractCommand
         }
         return preg_replace_callback('/\[URL=(https?:\/\/(?:(?:www|forums?)\.)?ts-mc\.net(?::80)?\/[^\]]+)\]/i', static function ($match) use ($app, $threads, $users, $posts, $attachments) {
             $url = $match[1];
-            $path = preg_replace('#^/xf/#', '/', parse_url($url, PHP_URL_PATH));
+            $path = HistoryRecords::linkPath($url);
             $native = null;
             if (preg_match('#^/threads/(?:[^/]+\.)?(\d+)(?:/|$)#', $path, $id) && isset($threads[(int) $id[1]])) {
-                $thread = $app->em()->find('XF:Thread', $threads[(int) $id[1]]['threadId']);
+                $thread = HistoryRecords::find($app, 'XF:Thread', $threads[(int) $id[1]]['threadId']);
                 $native = $app->router('public')->buildLink('canonical:threads', $thread);
                 if (preg_match('/#post-(\d+)/', $url, $anchor)) {
                     $post = $threads[(int) $id[1]]['originalPosts'][(int) $anchor[1]] ?? null;
@@ -481,11 +488,11 @@ final class History extends \XF\Cli\Command\AbstractCommand
                     }
                 }
             } elseif (preg_match('#^/members/(?:[^/]+\.)?(\d+)(?:/|$)#', $path, $id) && isset($users[(int) $id[1]])) {
-                $native = $app->router('public')->buildLink('canonical:members', $app->em()->find('XF:User', $users[(int) $id[1]]['userId']));
+                $native = $app->router('public')->buildLink('canonical:members', HistoryRecords::find($app, 'XF:User', $users[(int) $id[1]]['userId']));
             } elseif (preg_match('#^/posts/(\d+)(?:/|$)#', $path, $id) && isset($posts[$id[1]])) {
-                $native = $app->router('public')->buildLink('canonical:posts', $app->em()->find('XF:Post', $posts[$id[1]]));
+                $native = $app->router('public')->buildLink('canonical:posts', HistoryRecords::find($app, 'XF:Post', $posts[$id[1]]));
             } elseif (preg_match('#^/attachments/(?:[^/]+\.)?(\d+)(?:/|$)#', $path, $id) && isset($attachments[(int) $id[1]])) {
-                $native = $app->router('public')->buildLink('canonical:attachments', $app->em()->find('XF:Attachment', $attachments[(int) $id[1]]));
+                $native = $app->router('public')->buildLink('canonical:attachments', HistoryRecords::find($app, 'XF:Attachment', $attachments[(int) $id[1]]));
             }
             return '[URL=' . ($native ?: $url) . ']';
         }, $message);

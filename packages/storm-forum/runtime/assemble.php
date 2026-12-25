@@ -4,7 +4,11 @@
 if ($argc !== 3 || !preg_match('/^[a-f0-9]{64}$/', $argv[2])) {
     throw new RuntimeException('Usage: assemble.php <private-archive.zip> <sha256>');
 }
-if (!hash_equals($argv[2], hash_file('sha256', $argv[1]))) {
+$digest = hash_file('sha256', $argv[1]);
+if ($digest === false) {
+    throw new RuntimeException('Cannot read private bundle: ' . $argv[1]);
+}
+if (!hash_equals($argv[2], $digest)) {
     throw new RuntimeException('Private bundle checksum mismatch');
 }
 $zip = new ZipArchive();
@@ -15,7 +19,9 @@ if ($zip->open($argv[1]) !== true) {
 $paths = [];
 for ($i = 0; $i < $zip->numFiles; $i++) {
     $name = $zip->getNameIndex($i);
-    $zip->getExternalAttributesIndex($i, $opsys, $attributes);
+    if ($name === false || !$zip->getExternalAttributesIndex($i, $opsys, $attributes)) {
+        throw new RuntimeException("Unreadable private archive entry: {$i}");
+    }
     if ($name === '' || str_contains($name, '\\') || str_starts_with($name, '/') || preg_match('#(^|/)\.\.?(/|$)#', $name) || str_contains($name, ':') || (($attributes >> 16) & 0170000) === 0120000 || isset($paths[$name])) {
         throw new RuntimeException('Unsafe private archive entry');
     }

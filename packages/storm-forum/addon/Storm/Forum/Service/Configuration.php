@@ -64,8 +64,12 @@ final class Configuration extends \XF\Service\AbstractService
                 }
             }
         }
+        $group = $this->em()->find('XF:UserGroup', $groupId);
+        if ($group === null) {
+            throw new \RuntimeException("Managed user group missing: {$groupId}");
+        }
         $service = $this->service('XF:UpdatePermissions');
-        $service->setUserGroup($this->em()->find('XF:UserGroup', $groupId));
+        $service->setUserGroup($group);
         if ($nodeId !== null) {
             $service->setContent('node', $nodeId);
         }

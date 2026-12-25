@@ -541,72 +541,6 @@ parameters:
 			path: addon/Storm/Forum/Cli/Command/History.php
 
 		-
-			rawMessage: Cannot access property $TypeHandler on XF\Entity\Forum|null.
-			identifier: property.nonObject
-			count: 1
-			path: addon/Storm/Forum/Cli/Command/History.php
-
-		-
-			rawMessage: Cannot access property $attach_count on XF\Entity\Post|null.
-			identifier: property.nonObject
-			count: 1
-			path: addon/Storm/Forum/Cli/Command/History.php
-
-		-
-			rawMessage: Cannot access property $message on XF\Entity\Post|null.
-			identifier: property.nonObject
-			count: 1
-			path: addon/Storm/Forum/Cli/Command/History.php
-
-		-
-			rawMessage: Cannot access property $node_id on XF\Entity\Forum|null.
-			identifier: property.nonObject
-			count: 1
-			path: addon/Storm/Forum/Cli/Command/History.php
-
-		-
-			rawMessage: Cannot access property $user_id on XF\Entity\Post|null.
-			identifier: property.nonObject
-			count: 3
-			path: addon/Storm/Forum/Cli/Command/History.php
-
-		-
-			rawMessage: 'Cannot call method bulkSet() on XF\Entity\Thread|null.'
-			identifier: method.nonObject
-			count: 1
-			path: addon/Storm/Forum/Cli/Command/History.php
-
-		-
-			rawMessage: 'Cannot call method rebuildCounters() on XF\Entity\Thread|null.'
-			identifier: method.nonObject
-			count: 1
-			path: addon/Storm/Forum/Cli/Command/History.php
-
-		-
-			rawMessage: 'Cannot call method save() on XF\Entity\Post|null.'
-			identifier: method.nonObject
-			count: 1
-			path: addon/Storm/Forum/Cli/Command/History.php
-
-		-
-			rawMessage: 'Cannot call method save() on XF\Entity\Thread|null.'
-			identifier: method.nonObject
-			count: 2
-			path: addon/Storm/Forum/Cli/Command/History.php
-
-		-
-			rawMessage: 'Cannot call method setOption() on XF\Entity\Post|null.'
-			identifier: method.nonObject
-			count: 1
-			path: addon/Storm/Forum/Cli/Command/History.php
-
-		-
-			rawMessage: 'Cannot call method setOption() on XF\Entity\Thread|null.'
-			identifier: method.nonObject
-			count: 1
-			path: addon/Storm/Forum/Cli/Command/History.php
-
-		-
 			rawMessage: Cannot cast mixed to int.
 			identifier: cast.int
 			count: 1
@@ -931,12 +865,6 @@ parameters:
 			path: addon/Storm/Forum/Cli/Command/History.php
 
 		-
-			rawMessage: 'Parameter #1 $forum of method XF\ForumType\AbstractHandler::getDefaultThreadType() expects XF\Entity\Forum, XF\Entity\Forum|null given.'
-			identifier: argument.type
-			count: 1
-			path: addon/Storm/Forum/Cli/Command/History.php
-
-		-
 			rawMessage: 'Parameter #1 $history of static method Storm\Forum\Cli\Command\History::assertMappedMetadataUnchanged() expects array, mixed given.'
 			identifier: argument.type
 			count: 2
@@ -1045,12 +973,6 @@ parameters:
 			path: addon/Storm/Forum/Cli/Command/History.php
 
 		-
-			rawMessage: 'Parameter #2 $data of function hash expects string, string|null given.'
-			identifier: argument.type
-			count: 1
-			path: addon/Storm/Forum/Cli/Command/History.php
-
-		-
 			rawMessage: 'Parameter #2 $fileName of class XF\FileWrapper constructor expects string, mixed given.'
 			identifier: argument.type
 			count: 1
@@ -1065,7 +987,7 @@ parameters:
 		-
 			rawMessage: 'Parameter #2 $id of method XF\Mvc\Entity\Manager::find() expects int|string, mixed given.'
 			identifier: argument.type
-			count: 13
+			count: 5
 			path: addon/Storm/Forum/Cli/Command/History.php
 
 		-
@@ -1111,19 +1033,7 @@ parameters:
 			path: addon/Storm/Forum/Cli/Command/History.php
 
 		-
-			rawMessage: 'Parameter #2 $subject of function preg_match expects string, string|null given.'
-			identifier: argument.type
-			count: 4
-			path: addon/Storm/Forum/Cli/Command/History.php
-
-		-
 			rawMessage: 'Parameter #2 $userId of method XF\Service\Attachment\PreparerService::insertDataFromFile() expects int, mixed given.'
-			identifier: argument.type
-			count: 1
-			path: addon/Storm/Forum/Cli/Command/History.php
-
-		-
-			rawMessage: 'Parameter #3 $subject of function preg_replace expects array<float|int|string>|string, string|false|null given.'
 			identifier: argument.type
 			count: 1
 			path: addon/Storm/Forum/Cli/Command/History.php
@@ -1827,12 +1737,6 @@ parameters:
 		-
 			rawMessage: Cannot access offset string on mixed.
 			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: addon/Storm/Forum/Pub/Controller/Theme.php
-
-		-
-			rawMessage: Cannot access property $title on XF\Entity\Forum|null.
-			identifier: property.nonObject
 			count: 1
 			path: addon/Storm/Forum/Pub/Controller/Theme.php
 
@@ -3577,18 +3481,6 @@ parameters:
 			path: addon/Storm/Forum/Service/UserMerge.php
 
 		-
-			rawMessage: 'Cannot call method rebuildLastPost() on XF\Entity\Forum|null.'
-			identifier: method.nonObject
-			count: 1
-			path: addon/Storm/Forum/Service/UserMerge.php
-
-		-
-			rawMessage: 'Cannot call method save() on XF\Entity\Forum|null.'
-			identifier: method.nonObject
-			count: 1
-			path: addon/Storm/Forum/Service/UserMerge.php
-
-		-
 			rawMessage: 'Construct empty() is not allowed. Use more strict comparison.'
 			identifier: empty.notAllowed
 			count: 1
@@ -3751,39 +3643,9 @@ parameters:
 			path: runtime/assemble.php
 
 		-
-			rawMessage: 'Parameter #1 $haystack of function str_contains expects string, string|false given.'
-			identifier: argument.type
-			count: 2
-			path: runtime/assemble.php
-
-		-
-			rawMessage: 'Parameter #1 $haystack of function str_starts_with expects string, string|false given.'
-			identifier: argument.type
-			count: 1
-			path: runtime/assemble.php
-
-		-
 			rawMessage: 'Parameter #1 $string of function trim expects string, string|false given.'
 			identifier: argument.type
 			count: 1
-			path: runtime/assemble.php
-
-		-
-			rawMessage: 'Parameter #2 $subject of function preg_match expects string, string|false given.'
-			identifier: argument.type
-			count: 1
-			path: runtime/assemble.php
-
-		-
-			rawMessage: 'Parameter #2 $user_string of function hash_equals expects string, string|false given.'
-			identifier: argument.type
-			count: 1
-			path: runtime/assemble.php
-
-		-
-			rawMessage: Possibly invalid array key type string|false.
-			identifier: offsetAccess.invalidOffset
-			count: 2
 			path: runtime/assemble.php
 
 		-
@@ -5932,18 +5794,6 @@ parameters:
 			rawMessage: 'Offset 2 might not exist on array<0|1|2, resource>.'
 			identifier: offsetAccess.notFound
 			count: 2
-			path: test/assembly.php
-
-		-
-			rawMessage: 'Parameter #1 $command of function proc_open expects list<string>|string, array{''php'', ''/opt/storm-forum…'', ''/tmp/assembly.zip'', non-falsy-string|false} given.'
-			identifier: argument.type
-			count: 1
-			path: test/assembly.php
-
-		-
-			rawMessage: Variable $output is never read.
-			identifier: variable.unused
-			count: 1
 			path: test/assembly.php
 
 		-
