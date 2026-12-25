@@ -79,11 +79,12 @@ function requireEnrichment(enrichment: Enrichment | undefined) {
 /**
  * Committed changes as they happen. The listener is attached before `ready`
  * is sent, so a browser that refetches on `ready` misses nothing; changes
- * made while it was disconnected are not replayed.
+ * made while it was disconnected are not replayed. It ends when the browser
+ * leaves or the server stops; the browser then subscribes again.
  */
 async function* changeStream(
   feed: ChangeFeed | undefined,
-  signal: AbortSignal | undefined,
+  signal: AbortSignal,
 ): AsyncGenerator<ChangeFeedEvent> {
   const queue: FeedMessage[] = [];
   let wake: (() => void) | undefined;
@@ -96,11 +97,11 @@ async function* changeStream(
       // A feed-less app (tests without PostgreSQL LISTEN) only pings.
     });
   const onAbort = () => wake?.();
-  signal?.addEventListener("abort", onAbort);
+  signal.addEventListener("abort", onAbort);
   try {
     yield { type: "ready" };
     for (;;) {
-      if (signal?.aborted === true) return;
+      if (signal.aborted) return;
       const message = queue.shift();
       if (message === undefined) {
         await new Promise<void>((resolve) => {
@@ -111,7 +112,7 @@ async function* changeStream(
       else yield { type: "change", change: message.change };
     }
   } finally {
-    signal?.removeEventListener("abort", onAbort);
+    signal.removeEventListener("abort", onAbort);
     unsubscribe();
   }
 }
@@ -339,7 +340,12 @@ export function createBrowserRouter(deps: ServerHandlers) {
     events: router({
       /** `GET /events` (Server-Sent Events) */
       changes: readProcedure.subscription(({ signal }) =>
-        changeStream(deps.changeFeed, signal),
+        changeStream(
+          deps.changeFeed,
+          signal === undefined
+            ? deps.streamsEnd
+            : AbortSignal.any([signal, deps.streamsEnd]),
+        ),
       ),
     }),
   });

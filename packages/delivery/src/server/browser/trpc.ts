@@ -113,7 +113,7 @@ function deliveryFailure(cause: unknown): DeliveryTRPCError | null {
   return null;
 }
 
-const { t, router } = createConsoleTRPC<
+const { publicProcedure, router } = createConsoleTRPC<
   DeliveryTRPCContext,
   { deliveryCode: string | null }
 >({
@@ -129,8 +129,8 @@ const { t, router } = createConsoleTRPC<
 
 export { router };
 
-/** Every Delivery procedure: its failures read as REST's do, and its invocations are metered. */
-export const deliveryProcedure = t.procedure.use(
+/** Every Delivery procedure: its failures read as REST's do, and its invocations are traced and metered. */
+export const deliveryProcedure = publicProcedure.use(
   async ({ ctx, path, type, next }) => {
     const result = await next();
     ctx.recordProcedure?.(path, type, result.ok ? "ok" : "error");

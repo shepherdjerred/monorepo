@@ -3,7 +3,10 @@ import { createPrivateKey } from "node:crypto";
 import { access } from "node:fs/promises";
 import * as Sentry from "@sentry/bun";
 import { privateServerErrorOptions } from "@shepherdjerred/bugsink-config/server";
-import { sanitizeConsoleError } from "@shepherdjerred/console-server";
+import {
+  initConsoleTracing,
+  sanitizeConsoleError,
+} from "@shepherdjerred/console-server";
 import {
   initFeatureFlags,
   shutdownFeatureFlags,
@@ -35,6 +38,7 @@ import { createWorkerRecoveryReader } from "#infrastructure/worker-pool/recovery
 import { createChangeListener } from "#infrastructure/change-feed/listener.ts";
 import { createEnrichment } from "#infrastructure/enrichment/enrichment.ts";
 import { createDrain } from "./drain.ts";
+import { runShutdown, shutdownSteps } from "./shutdown/shutdown.ts";
 import { createRequestLoad, MEMORY_WATCH_MS } from "./request-load.ts";
 import { createEndpointDrainObserver } from "#infrastructure/kubernetes/endpoint-reader.ts";
 import { approvedImageRefreshRunner } from "#infrastructure/image-refresh/image-refresh-config.ts";
@@ -49,6 +53,7 @@ Sentry.init({
   beforeSend: (event, hint) =>
     sanitizeConsoleError(event, hint.originalException, errorReplacement),
 });
+const tracing = initConsoleTracing({ defaultServiceName: "delivery" });
 const bootstrap = BootstrapSchema.parse(Bun.env);
 await initFeatureFlags({
   onInitializationFailure: () => {
@@ -107,6 +112,7 @@ const drain = createDrain({
   unrouted: createEndpointDrainObserver(hostname()),
 });
 const load = createRequestLoad();
+const streams = new AbortController();
 const approvedRunner = await approvedImageRefreshRunner(
   "/etc/delivery/image-refresh/runner-image",
 );
@@ -153,6 +159,7 @@ const app = createApp({
     Sentry.captureException(error);
   },
   drain,
+  streamsEnd: streams.signal,
   load,
   ...(imageRefresh === undefined ? {} : { imageRefresh: imageRefresh.routes }),
   imageRefreshReady: async () => {
@@ -248,20 +255,26 @@ imageRefreshListener.current =
         },
       });
 console.warn(`Delivery listening on ${String(server.port)}`);
-async function shutdown() {
-  // Stop only once proxies have stopped routing here (drain.ts); a pod that
-  // stops listening at once refuses its own rollout's readbacks.
-  await drain.untilDrained();
-  await imageRefreshListener.current?.close();
-  await server.stop();
-  await changeFeed.stop();
-  await database.$disconnect();
-  await shutdownFeatureFlags();
-  await Sentry.close(2000);
+async function stop() {
+  const clean = await runShutdown(
+    shutdownSteps({
+      drain,
+      imageRefreshListener: async () => imageRefreshListener.current?.close(),
+      streams,
+      server,
+      changeFeed,
+      database,
+      featureFlags: shutdownFeatureFlags,
+      errorReporting: () => Sentry.close(2000),
+      tracing,
+    }),
+  );
+  // A dropped trace connection would keep the process alive.
+  process.exit(clean ? 0 : 1);
 }
 process.once("SIGINT", () => {
-  void shutdown();
+  void stop();
 });
 process.once("SIGTERM", () => {
-  void shutdown();
+  void stop();
 });
