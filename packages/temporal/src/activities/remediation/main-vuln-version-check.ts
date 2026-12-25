@@ -4,7 +4,6 @@ import {
   compareSemver,
   parseSemver,
 } from "#activities/ops/renovate-delta/semver-utils.ts";
-import { runCommand as defaultRunCommand } from "#activities/scout/scout-season-refresh-git.ts";
 import {
   FullCatalogSchema,
   VERSION_CATALOG_PATH,
@@ -144,48 +143,6 @@ function extractRegexCaptures(content: string, pattern: RegExp): string[] {
   return results;
 }
 
-function extractTomlOrPythonVersions(
-  content: string,
-  pkgName: string,
-): { versions: string[]; unparseableMatch: boolean } {
-  const escapedPkg = escapeRegExp(pkgName);
-  const rawSpecs = [
-    ...extractRegexCaptures(
-      content,
-      new RegExp(String.raw`"?${escapedPkg}"?\s*=\s*"([^"]+)"`, "gu"),
-    ),
-    ...extractRegexCaptures(
-      content,
-      new RegExp(
-        String.raw`${escapedPkg}\s*=\s*\{[^}]*?version\s*=\s*"([^"]+)"`,
-        "gu",
-      ),
-    ),
-    ...extractRegexCaptures(
-      content,
-      new RegExp(
-        String.raw`"${escapedPkg}\s*(?:>=|==|~=|[\^~=])\s*([^",;\s]+)"`,
-        "gu",
-      ),
-    ),
-  ];
-  const versions: string[] = [];
-  let unparseableMatch = false;
-  for (const spec of rawSpecs) {
-    const bound = extractSpecifierLowerBound(spec);
-    if (bound === null || bound === "workspace:*") {
-      unparseableMatch = true;
-    } else {
-      versions.push(bound);
-    }
-  }
-  return {
-    versions,
-    unparseableMatch:
-      unparseableMatch || (versions.length === 0 && content.includes(pkgName)),
-  };
-}
-
 function extractTargetVersions(
   target: string,
   content: string,
@@ -220,30 +177,7 @@ function extractTargetVersions(
       unparseableMatch: versions.length === 0 && content.includes(pkgName),
     };
   }
-  if (target.endsWith("Cargo.lock") || target.endsWith("uv.lock")) {
-    const versions = extractRegexCaptures(
-      content,
-      new RegExp(
-        String.raw`name\s*=\s*"${escapedPkg}"[\s\S]{0,160}?version\s*=\s*"([^"]+)"`,
-        "gu",
-      ),
-    );
-    return {
-      versions,
-      unparseableMatch: versions.length === 0 && content.includes(pkgName),
-    };
-  }
-  if (target.endsWith("go.mod") || target.endsWith("go.sum")) {
-    const versions = extractRegexCaptures(
-      content,
-      new RegExp(String.raw`(?:^|\s)${escapedPkg}\s+v?([^\s/]+)`, "gmu"),
-    );
-    return {
-      versions,
-      unparseableMatch: versions.length === 0 && content.includes(pkgName),
-    };
-  }
-  return extractTomlOrPythonVersions(content, pkgName);
+  return { versions: [], unparseableMatch: true };
 }
 
 export function isTargetAdvisoryResolved(
@@ -269,92 +203,166 @@ export function isTargetAdvisoryResolved(
       );
 }
 
-function canonicalJsonValue(value: unknown): unknown {
-  if (Array.isArray(value)) {
-    return value.map((item) => canonicalJsonValue(item));
+const JsonTokenPattern =
+  /[ \t\r\n]+|(?<text>"(?:[^"\\]|\\.)*")|(?<mark>[{}[\],:])|[\w.+-]+/guy;
+
+/**
+ * Parsers disagree on which value of a repeated key counts, so Bun could read
+ * another file than the checks do. Comments are refused as well.
+ */
+export function assertUnambiguousJson(file: string, text: string): void {
+  const open: Set<string>[] = [];
+  let previous: string | undefined;
+  let end = 0;
+  for (const token of text.matchAll(JsonTokenPattern)) {
+    end = token.index + token[0].length;
+    const { text: string, mark } = token.groups ?? {};
+    if (mark === ":") {
+      const key = z.string().parse(JSON.parse(previous ?? "null"));
+      const keys = open.at(-1);
+      if (key === "__proto__" || keys === undefined || keys.has(key)) {
+        throw new Error(`Repeated or reserved key ${key} in ${file}`);
+      }
+      keys.add(key);
+    }
+    if (mark === "{" || mark === "[") open.push(new Set());
+    if (mark === "}" || mark === "]") open.pop();
+    if (token[0].trim() !== "") previous = string;
   }
-  if (typeof value === "object" && value !== null) {
-    const entries = Object.entries(value).sort(([left], [right]) =>
-      left.localeCompare(right),
-    );
-    return Object.fromEntries(
-      entries.map(([key, child]) => [key, canonicalJsonValue(child)]),
-    );
-  }
-  return value;
+  if (end !== text.length) throw new Error(`${file} is not plain JSON`);
 }
 
-function stripAllowedDependencySections(
-  manifest: Readonly<Record<string, unknown>>,
-): string {
-  const allowedSet = new Set<string>(PACKAGE_JSON_SECTIONS);
-  const rest = Object.fromEntries(
-    Object.entries(manifest).filter(([key]) => !allowedSet.has(key)),
+function withoutKeys(
+  record: Readonly<Record<string, unknown>>,
+  keys: readonly string[],
+): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(record).filter(([key]) => !keys.includes(key)),
   );
-  return JSON.stringify(canonicalJsonValue(rest));
 }
 
-export async function assertOnlyDependencyFieldsChanged(
-  repoDir: string,
-  changedFiles: readonly string[],
-): Promise<void> {
-  for (const file of changedFiles) {
-    if (!file.endsWith("package.json")) {
-      continue;
-    }
-    const beforeRaw = await defaultRunCommand(["git", "show", `HEAD:${file}`], {
-      cwd: repoDir,
-    });
-    const afterRaw = await Bun.file(`${repoDir}/${file}`).text();
-    const beforeParsed = ManifestRecordSchema.parse(JSON.parse(beforeRaw));
-    const afterParsed = ManifestRecordSchema.parse(JSON.parse(afterRaw));
-    if (
-      stripAllowedDependencySections(beforeParsed) !==
-      stripAllowedDependencySections(afterParsed)
-    ) {
-      throw new Error(
-        `Non-dependency field (such as scripts) modified in ${file}`,
-      );
-    }
-  }
+/** A plain version or minimum version, with the package an alias points to. */
+const VersionSpecPattern =
+  /^(?:npm:(?<alias>(?:@[^/@\s]+\/)?[^/@\s]+)@)?(?:[~^]|>=)?(?<version>\d+(?:\.\d+){0,2}(?:[-+][\w.+-]+)?)$/u;
+/** Only these sections name packages that no manifest depends on directly. */
+const PIN_SECTIONS: ReadonlySet<string> = new Set(["overrides", "resolutions"]);
+
+function parseVersionSpec(value: unknown): Record<string, string> | undefined {
+  return typeof value === "string"
+    ? VersionSpecPattern.exec(value)?.groups
+    : undefined;
 }
 
-export async function findWorkspacesDeclaringPackages(
-  repoDir: string,
-  packageNames: ReadonlySet<string>,
-): Promise<string[]> {
-  if (packageNames.size === 0) {
-    return [];
+/** Versions that cannot be compared count as lower. */
+export function isNotLower(
+  after: string | undefined,
+  before: string | undefined,
+): boolean {
+  return (compareSemver(after ?? "", before ?? "") ?? -1) >= 0;
+}
+
+function isRaisedVersion(
+  section: string,
+  before: unknown,
+  after: unknown,
+): boolean {
+  const next = parseVersionSpec(after);
+  if (next === undefined) return false;
+  if (before === undefined) {
+    return PIN_SECTIONS.has(section) && next["alias"] === undefined;
   }
-  const matched: string[] = [];
-  const glob = new Bun.Glob("packages/**/package.json");
-  for await (const relativePath of glob.scan({ cwd: repoDir })) {
-    if (relativePath.includes("node_modules/")) {
-      continue;
-    }
-    try {
-      const parsed = ManifestRecordSchema.parse(
-        await Bun.file(`${repoDir}/${relativePath}`).json(),
-      );
-      const wsName = parsed["name"];
-      if (typeof wsName !== "string" || wsName === "") {
-        continue;
-      }
-      const declaresAny = PACKAGE_JSON_SECTIONS.some((section) => {
-        const block = parsed[section];
-        return (
-          typeof block === "object" &&
-          block !== null &&
-          !Array.isArray(block) &&
-          Object.keys(block).some((dep) => packageNames.has(dep))
+  const old = parseVersionSpec(before);
+  return (
+    old !== undefined &&
+    old["alias"] === next["alias"] &&
+    isNotLower(next["version"], old["version"])
+  );
+}
+
+export function assertManifestVersions(
+  file: string,
+  beforeText: string,
+  afterText: string,
+): void {
+  const before = ManifestRecordSchema.parse(JSON.parse(beforeText));
+  const after = ManifestRecordSchema.parse(JSON.parse(afterText));
+  if (
+    !Bun.deepEquals(
+      withoutKeys(before, PACKAGE_JSON_SECTIONS),
+      withoutKeys(after, PACKAGE_JSON_SECTIONS),
+    )
+  ) {
+    throw new Error(
+      `Non-dependency field (such as scripts) modified in ${file}`,
+    );
+  }
+  for (const section of PACKAGE_JSON_SECTIONS) {
+    const old = ManifestRecordSchema.parse(before[section] ?? {});
+    const current = ManifestRecordSchema.parse(after[section] ?? {});
+    for (const name of new Set([
+      ...Object.keys(old),
+      ...Object.keys(current),
+    ])) {
+      if (
+        !Bun.deepEquals(old[name], current[name]) &&
+        !isRaisedVersion(section, old[name], current[name])
+      ) {
+        throw new Error(
+          `${section} entry ${name} in ${file} is not a version update`,
         );
-      });
-      if (declaresAny) {
-        matched.push(wsName);
       }
-    } catch {
-      // Ignore unreadable or non-standard nested package.json files.
     }
   }
-  return [...new Set(matched)].sort((left, right) => left.localeCompare(right));
+}
+
+const BunLockSchema = z.looseObject({
+  packages: z.record(z.string(), z.array(z.unknown())),
+});
+const LockedPackageSchema = z.tuple([
+  z
+    .string()
+    .regex(/^(?:@[^/@\s]+\/)?[^/@\s]+@\d+\.\d+\.\d+(?:[-+][\w.+-]+)?$/u),
+  // Empty means the default registry.
+  z.literal(""),
+  z.unknown(),
+  z.string().startsWith("sha512-"),
+]);
+
+function splitLocked(entry: readonly unknown[]): [string, string] {
+  const spec = String(entry[0]);
+  const at = spec.lastIndexOf("@");
+  return [spec.slice(0, at), spec.slice(at + 1)];
+}
+
+export function assertBunLockVersions(
+  beforeText: string,
+  afterText: string,
+): void {
+  const before = BunLockSchema.parse(Bun.JSONC.parse(beforeText));
+  const after = BunLockSchema.parse(Bun.JSONC.parse(afterText));
+  // The frozen install compares workspaces and overrides with the manifests.
+  const versioned = ["workspaces", "overrides", "packages"];
+  if (
+    !Bun.deepEquals(
+      withoutKeys(before, versioned),
+      withoutKeys(after, versioned),
+    )
+  ) {
+    throw new Error("Settings other than versions modified in bun.lock");
+  }
+  for (const [key, entry] of Object.entries(after.packages)) {
+    const old = before.packages[key];
+    if (Bun.deepEquals(old, entry)) continue;
+    const [name, version] = splitLocked(entry);
+    const [oldName, oldVersion] = old === undefined ? [] : splitLocked(old);
+    const samePackage =
+      old === undefined
+        ? key === name || key.endsWith(`/${name}`)
+        : oldName === name && isNotLower(version, oldVersion);
+    if (!samePackage || !LockedPackageSchema.safeParse(entry).success) {
+      throw new Error(
+        `Entry ${key} in bun.lock is not a version update from the registry`,
+      );
+    }
+  }
 }

@@ -1,9 +1,11 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { createRemediationTestGitRepo } from "#activities/remediation/remediation-test-git.ts";
+import { RemediationRefusedError } from "#activities/remediation/checkout-changes.ts";
 import { runCommand } from "#activities/scout/scout-season-refresh-git.ts";
 import {
   countAddressedVulnerabilities,
   isAllowedMainVulnPath,
+  remediateMainVulnerabilities,
   verifyMainVulnRemediation,
 } from "./main-vuln-remediation.ts";
 import type { GroupedVulnerability } from "./main-vuln-scan-report.ts";
@@ -28,17 +30,24 @@ const UNFIXABLE_ADVISORY: GroupedVulnerability = {
   targets: ["bun.lock"],
 };
 
+const lock = (
+  packages: Readonly<Record<string, readonly unknown[]>>,
+  extra: Readonly<Record<string, unknown>> = {},
+): string => JSON.stringify({ lockfileVersion: 1, ...extra, packages });
+const locked = (spec: string, registry = ""): unknown[] => [
+  spec,
+  registry,
+  {},
+  "sha512-dGVzdA==",
+];
+const LEFT_PAD_LOCK = lock({ "left-pad": locked("left-pad@1.3.0") });
+const LEFT_PAD_FIXED_LOCK = lock({ "left-pad": locked("left-pad@1.3.1") });
+
 describe("isAllowedMainVulnPath", () => {
   test("allows manifests, lockfiles, and catalog.json while strictly rejecting .trivyignore and source files", () => {
     expect(isAllowedMainVulnPath("package.json")).toBe(true);
     expect(isAllowedMainVulnPath("packages/temporal/package.json")).toBe(true);
     expect(isAllowedMainVulnPath("bun.lock")).toBe(true);
-    expect(isAllowedMainVulnPath("packages/foo/Cargo.toml")).toBe(true);
-    expect(isAllowedMainVulnPath("Cargo.lock")).toBe(true);
-    expect(isAllowedMainVulnPath("packages/go-app/go.mod")).toBe(true);
-    expect(isAllowedMainVulnPath("packages/go-app/go.sum")).toBe(true);
-    expect(isAllowedMainVulnPath("packages/py/pyproject.toml")).toBe(true);
-    expect(isAllowedMainVulnPath("packages/py/uv.lock")).toBe(true);
     expect(
       isAllowedMainVulnPath("packages/version-catalog/src/catalog.json"),
     ).toBe(true);
@@ -48,11 +57,21 @@ describe("isAllowedMainVulnPath", () => {
     expect(isAllowedMainVulnPath("node_modules/pkg/package.json")).toBe(false);
     expect(isAllowedMainVulnPath("sandbox/archive/package.json")).toBe(false);
     expect(isAllowedMainVulnPath("packages/temporal/src/index.ts")).toBe(false);
+    for (const file of [
+      "Cargo.toml",
+      "Cargo.lock",
+      "go.mod",
+      "go.sum",
+      "pyproject.toml",
+      "uv.lock",
+    ]) {
+      expect(isAllowedMainVulnPath(`packages/foo/${file}`)).toBe(false);
+    }
   });
 });
 
 describe("verifyMainVulnRemediation", () => {
-  test("verifies frozen lockfile + touched workspace typecheck and leaves autoMerge false", async () => {
+  test("checks a version update without running anything from it and leaves autoMerge false", async () => {
     const fixture = await createRemediationTestGitRepo({
       prefix: "vuln-rem-test-",
       files: {
@@ -60,7 +79,7 @@ describe("verifyMainVulnRemediation", () => {
           name: "@shepherdjerred/demo",
           dependencies: { "left-pad": "1.3.0" },
         }),
-        "bun.lock": '"left-pad@1.3.0"\n',
+        "bun.lock": LEFT_PAD_LOCK,
       },
     });
 
@@ -72,7 +91,7 @@ describe("verifyMainVulnRemediation", () => {
           dependencies: { "left-pad": "1.3.1" },
         }),
       );
-      await Bun.write(`${fixture.repoDir}/bun.lock`, '"left-pad@1.3.1"\n');
+      await Bun.write(`${fixture.repoDir}/bun.lock`, LEFT_PAD_FIXED_LOCK);
 
       const commands: string[][] = [];
       const result = await verifyMainVulnRemediation({
@@ -91,83 +110,68 @@ describe("verifyMainVulnRemediation", () => {
         unresolvedCount: 1,
         autoMerge: false,
       });
-      expect(commands).toContainEqual([
-        "bun",
-        "install",
-        "--frozen-lockfile",
-        "--ignore-scripts",
+      expect(commands).toEqual([
+        ["bun", "install", "--frozen-lockfile", "--ignore-scripts"],
       ]);
-      expect(commands).toContainEqual([
-        "bunx",
-        "--no-install",
-        "turbo",
-        "run",
-        "typecheck",
-        "--filter=@shepherdjerred/demo",
-      ]);
+      expect(result.verificationSummary).toContain("only in the merge CI");
     } finally {
       await fixture.cleanup();
     }
   });
 
-  test("reverts candidate manifests when frozen lockfile check fails", async () => {
+  test("refuses the proposal when the frozen lockfile check fails", async () => {
     const fixture = await createRemediationTestGitRepo({
       prefix: "vuln-rem-fail-",
       files: {
-        "bun.lock": '"left-pad@1.3.0"\n',
+        "bun.lock": LEFT_PAD_LOCK,
       },
     });
 
     try {
       await Bun.write(
         `${fixture.repoDir}/bun.lock`,
-        '"left-pad@1.3.1-drifted"\n',
+        lock({ "left-pad": locked("left-pad@1.3.1-drifted") }),
       );
-      const result = await verifyMainVulnRemediation({
+      const refused = verifyMainVulnRemediation({
         repoDir: fixture.repoDir,
         changedFiles: ["bun.lock"],
         allGroups: [FIXABLE_ADVISORY],
-        commandRunner: (cmd, options) =>
-          cmd[0] === "bun" && cmd[1] === "install"
-            ? Promise.reject(new Error("frozen-lockfile mismatch"))
-            : runCommand(cmd, options),
+        commandRunner: () =>
+          Promise.reject(new Error("frozen-lockfile mismatch")),
       });
 
-      expect(result.verifiedFiles).toEqual([]);
-      expect(result.verificationSummary).toContain("frozen-lockfile mismatch");
-      expect(await Bun.file(`${fixture.repoDir}/bun.lock`).text()).toBe(
-        '"left-pad@1.3.0"\n',
-      );
+      await expect(refused).rejects.toThrow(RemediationRefusedError);
+      await expect(refused).rejects.toThrow("frozen-lockfile mismatch");
     } finally {
       await fixture.cleanup();
     }
   });
 
-  test("rejects downgrades or unpatched versions below fixedVersion and validates multi-branch fixedVersion ranges", async () => {
+  test("refuses unpatched versions below fixedVersion and validates multi-branch fixedVersion ranges", async () => {
     const fixture = await createRemediationTestGitRepo({
       prefix: "vuln-rem-range-",
       files: {
-        "bun.lock": '"left-pad@1.3.0"\n',
+        "bun.lock": LEFT_PAD_LOCK,
       },
     });
 
     try {
-      // Downgrading 1.3.0 -> 1.2.0 when fix is 1.3.1 must NOT count as resolved and must revert
-      await Bun.write(`${fixture.repoDir}/bun.lock`, '"left-pad@1.2.0"\n');
-      const downgradeResult = await verifyMainVulnRemediation({
-        repoDir: fixture.repoDir,
-        changedFiles: ["bun.lock"],
-        allGroups: [FIXABLE_ADVISORY],
-        commandRunner: (cmd, options) =>
-          cmd[0] === "git" ? runCommand(cmd, options) : Promise.resolve(""),
-      });
-
-      expect(downgradeResult.verifiedFiles).toEqual([]);
-      expect(downgradeResult.resolvedCount).toBe(0);
-      expect(downgradeResult.unresolvedCount).toBe(1);
-      expect(await Bun.file(`${fixture.repoDir}/bun.lock`).text()).toBe(
-        '"left-pad@1.3.0"\n',
+      // The lockfile changes, but the reported package keeps its version.
+      await Bun.write(
+        `${fixture.repoDir}/bun.lock`,
+        lock({
+          "left-pad": locked("left-pad@1.3.0"),
+          other: locked("other@1.0.0"),
+        }),
       );
+      await expect(
+        verifyMainVulnRemediation({
+          repoDir: fixture.repoDir,
+          changedFiles: ["bun.lock"],
+          allGroups: [FIXABLE_ADVISORY],
+          commandRunner: () => Promise.resolve(""),
+        }),
+      ).rejects.toThrow("no reported advisory moved to a patched version");
 
       // Multi-branch Trivy fixedVersion ("5.7.2, 6.3.1, 7.5.2"): 6.0.0 is still vulnerable on 6.x, while 6.3.1 is patched
       const multiBranchAdvisory: GroupedVulnerability = {
@@ -202,7 +206,7 @@ describe("verifyMainVulnRemediation", () => {
     }
   });
 
-  test("rejects package.json script tampering before running typecheck", async () => {
+  test("rejects package.json script changes before the install", async () => {
     const fixture = await createRemediationTestGitRepo({
       prefix: "vuln-rem-scripts-",
       files: {
@@ -211,7 +215,7 @@ describe("verifyMainVulnRemediation", () => {
           scripts: { typecheck: "tsc --noEmit" },
           dependencies: { "left-pad": "1.3.0" },
         }),
-        "bun.lock": '"left-pad@1.3.0"\n',
+        "bun.lock": LEFT_PAD_LOCK,
       },
     });
 
@@ -224,10 +228,10 @@ describe("verifyMainVulnRemediation", () => {
           dependencies: { "left-pad": "1.3.1" },
         }),
       );
-      await Bun.write(`${fixture.repoDir}/bun.lock`, '"left-pad@1.3.1"\n');
+      await Bun.write(`${fixture.repoDir}/bun.lock`, LEFT_PAD_FIXED_LOCK);
 
       const invoked: string[][] = [];
-      const result = await verifyMainVulnRemediation({
+      const refused = verifyMainVulnRemediation({
         repoDir: fixture.repoDir,
         changedFiles: ["bun.lock", "packages/demo/package.json"],
         allGroups: [FIXABLE_ADVISORY],
@@ -239,11 +243,240 @@ describe("verifyMainVulnRemediation", () => {
         },
       });
 
-      expect(result.verifiedFiles).toEqual([]);
-      expect(result.verificationSummary).toContain("Non-dependency field");
-      expect(invoked.some((cmd) => cmd.includes("turbo"))).toBe(false);
+      await expect(refused).rejects.toThrow("Non-dependency field");
+      expect(invoked.some((cmd) => cmd[0] !== "git")).toBe(false);
     } finally {
       await fixture.cleanup();
     }
   });
+});
+
+const manifest = (fields: Readonly<Record<string, unknown>>): string =>
+  JSON.stringify({ name: "@shepherdjerred/demo", ...fields });
+const DEMO = "packages/demo/package.json";
+
+/** The commands besides Git, and the summary, for one changed file. */
+async function check(
+  file: string,
+  before: string,
+  after: string,
+): Promise<{ commands: string[][]; summary: string }> {
+  const fixture = await createRemediationTestGitRepo({
+    prefix: "vuln-rem-source-",
+    files: { [file]: before },
+  });
+  try {
+    await Bun.write(`${fixture.repoDir}/${file}`, after);
+    const commands: string[][] = [];
+    const summary = await verifyMainVulnRemediation({
+      repoDir: fixture.repoDir,
+      changedFiles: [file],
+      allGroups: [{ ...FIXABLE_ADVISORY, targets: [file] }],
+      commandRunner: (cmd, options) => {
+        if (cmd[0] === "git") return runCommand(cmd, options);
+        commands.push(cmd);
+        return Promise.resolve("");
+      },
+    }).then(
+      (result) => result.verificationSummary,
+      (error: unknown) => {
+        expect(error).toBeInstanceOf(RemediationRefusedError);
+        return `Refused: ${String(error)}`;
+      },
+    );
+    return { commands, summary };
+  } finally {
+    await fixture.cleanup();
+  }
+}
+
+describe("proposed dependency changes", () => {
+  test.each([
+    ["an alias to another package", "npm:other@1.3.1"],
+    ["a Git source", "github:other/left-pad"],
+    ["a URL", "https://example.com/left-pad.tgz"],
+    ["a file", "file:../left-pad"],
+    ["a tag", "latest"],
+    ["a lower version", "1.2.0"],
+  ])("refuses %s in package.json before the install", async (_name, value) => {
+    const result = await check(
+      DEMO,
+      manifest({ dependencies: { "left-pad": "1.3.0" } }),
+      manifest({ dependencies: { "left-pad": value } }),
+    );
+    expect(result.summary).toContain("is not a version update");
+    expect(result.commands).toEqual([]);
+  });
+
+  test("accepts a new version pin but not a new dependency", async () => {
+    const before = manifest({
+      devDependencies: { ts: "npm:typescript@7.0.2" },
+    });
+    const pinned = await check(
+      DEMO,
+      before,
+      manifest({
+        devDependencies: { ts: "npm:typescript@7.0.3" },
+        overrides: { "left-pad": "^1.3.1" },
+      }),
+    );
+    expect(pinned.commands).toHaveLength(1);
+    const added = await check(
+      DEMO,
+      before,
+      manifest({
+        devDependencies: { ts: "npm:typescript@7.0.2", "left-pad": "1.3.1" },
+      }),
+    );
+    expect(added.summary).toContain("is not a version update");
+  });
+
+  test.each([
+    ["another package", { "left-pad": locked("other@1.3.1") }],
+    ["a lower version", { "left-pad": locked("left-pad@1.2.0") }],
+    ["a URL", { "left-pad": locked("left-pad@https://example.com/x.tgz") }],
+    [
+      "another registry",
+      { "left-pad": locked("left-pad@1.3.1", "https://example.com/") },
+    ],
+    ["no hash", { "left-pad": ["left-pad@1.3.1", "", {}] }],
+    [
+      "a new entry with another name",
+      { "left-pad": locked("left-pad@1.3.1"), turbo: locked("other@1.0.0") },
+    ],
+  ])("refuses %s in bun.lock before the install", async (_name, packages) => {
+    const result = await check("bun.lock", LEFT_PAD_LOCK, lock(packages));
+    expect(result.summary).toContain(
+      "is not a version update from the registry",
+    );
+    expect(result.commands).toEqual([]);
+  });
+
+  test("accepts new and nested registry packages in bun.lock, but no new setting", async () => {
+    const packages = {
+      "left-pad": locked("left-pad@1.3.1"),
+      "left-pad/@scope/a": locked("@scope/a@2.0.0"),
+    };
+    const accepted = await check("bun.lock", LEFT_PAD_LOCK, lock(packages));
+    expect(accepted.commands).toHaveLength(1);
+    const refused = await check(
+      "bun.lock",
+      LEFT_PAD_LOCK,
+      lock(packages, { trustedDependencies: ["left-pad"] }),
+    );
+    expect(refused.commands).toEqual([]);
+    expect(refused.summary).toContain("Settings other than versions");
+  });
+
+  test.each([
+    [
+      DEMO,
+      manifest({ scripts: {}, dependencies: { "left-pad": "1.3.0" } }),
+      '{"scripts":{"x":"y"},"scripts":{},',
+    ],
+    [
+      DEMO,
+      manifest({ scripts: {}, dependencies: { "left-pad": "1.3.0" } }),
+      String.raw`{"scripts":{"x":"y"},"scr\u0069pts":{},`,
+    ],
+    [
+      DEMO,
+      manifest({ scripts: {}, dependencies: { "left-pad": "1.3.0" } }),
+      '{"__proto__":{"scripts":{"x":"y"}},',
+    ],
+    [
+      "bun.lock",
+      LEFT_PAD_LOCK,
+      '{"packages":{"left-pad":["left-pad@github:other/left-pad"]},',
+    ],
+    ["bun.lock", LEFT_PAD_LOCK, String.raw`{"\u005f_proto__":{},`],
+    ["bun.lock", LEFT_PAD_LOCK, '{/* "packages": */'],
+    ["bun.lock", LEFT_PAD_LOCK, "{'workspaces':{},"],
+    ["packages/version-catalog/src/catalog.json", "{}", '{"entries":[],'],
+  ])(
+    "refuses a repeated or reserved key in %s before the install",
+    async (file, before, start) => {
+      const fixed =
+        file === DEMO
+          ? manifest({
+              scripts: {},
+              dependencies: { "left-pad": "1.3.1" },
+            })
+          : file === "bun.lock"
+            ? LEFT_PAD_FIXED_LOCK
+            : '{"entries":[]}';
+      const result = await check(
+        file,
+        before,
+        fixed.replace("{", () => start),
+      );
+      expect(result.summary).toMatch(
+        /Repeated or reserved key|is not plain JSON/u,
+      );
+      expect(result.commands).toEqual([]);
+    },
+  );
+
+  test("accepts only new values in the version catalog", async () => {
+    const entry = {
+      name: "left-pad",
+      value: "1.3.0",
+      category: "upstream",
+      artifactType: "package",
+      management: { managed: true, datasource: "npm", versioning: "semver" },
+    };
+    const catalog = (fields: Readonly<Record<string, unknown>>): string =>
+      JSON.stringify({
+        $schema: "x",
+        schemaVersion: 1,
+        entries: [{ ...entry, ...fields }],
+      });
+    const file = "packages/version-catalog/src/catalog.json";
+    const raised = await check(file, catalog({}), catalog({ value: "1.3.1" }));
+    expect(raised.summary).toContain("addressed 1/1");
+    for (const fields of [
+      { value: "https://example.com/x" },
+      { value: "1.2.0" },
+      {
+        value: "1.3.1",
+        management: { ...entry.management, packageName: "other" },
+      },
+    ]) {
+      const refused = await check(file, catalog({}), catalog(fields));
+      expect(refused.summary).toContain("Fields other than versions");
+    }
+  });
+});
+
+test("reports advisories in other files without an agent turn", async () => {
+  const agentTurn = vi.fn();
+  const remediation = await remediateMainVulnerabilities(
+    {
+      repoSha: "a".repeat(40),
+      observedAt: "2026-12-24T00:00:00.000Z",
+      command: "trivy",
+      exitCode: 0,
+      excerpt: "",
+      vulnerabilities: ["packages/demo/Cargo.lock", "packages/demo/go.mod"].map(
+        (target) => ({
+          vulnerabilityId: "CVE-2026-1234",
+          pkgName: "demo",
+          installedVersion: "1.0.0",
+          fixedVersion: "1.0.1",
+          severity: "HIGH" as const,
+          target,
+        }),
+      ),
+    },
+    {
+      runAgentTurn: agentTurn,
+      isRemediationEnabled: () => Promise.resolve(true),
+    },
+  );
+  expect(agentTurn).not.toHaveBeenCalled();
+  expect(remediation).toMatchObject({
+    outcome: "no-changes",
+    unresolvedCount: 1,
+  });
+  expect(remediation.summary).toContain("in a file this job updates");
 });
