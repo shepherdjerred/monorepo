@@ -3,6 +3,7 @@
   "private": true,
   "scripts": {
     "verify": "bun scripts/verify.ts",
+    "gates": "bun scripts/gates.ts",
     "verify:extended": "bun scripts/verify-extended.ts",
     "verify:coverage": "bun scripts/verify-coverage.ts",
     "e2e:affected": "bun scripts/e2e-affected.ts",

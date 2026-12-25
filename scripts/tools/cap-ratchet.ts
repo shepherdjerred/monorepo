@@ -34,7 +34,7 @@ import {
 
 export const CAP_BASELINE_FILE = ".cap-baseline.json";
 
-export const CAP_TARGETS: ReadonlyMap<string, number> = new Map([
+const CAP_TARGETS: ReadonlyMap<string, number> = new Map([
   ["complexity", 15],
   ["max-depth", 3],
   ["max-lines", 400],
@@ -60,7 +60,7 @@ export const CAP_SPEC: RatchetSpec = {
  * gitignored output, and tracked `src/build/` directories are real source.
  * The test globs are the preset's test-file definition.
  */
-export const CAP_IGNORE_PATTERNS: readonly string[] = [
+const CAP_IGNORE_PATTERNS: readonly string[] = [
   "**/generated/**",
   "**/*.generated.ts",
   "**/architecture-fixtures/**",
@@ -86,7 +86,7 @@ export const CAP_LINT_TARGETS: readonly string[] = [
   "vitest.config.ts",
 ];
 
-export type OxlintRuleEntry =
+type OxlintRuleEntry =
   | ["error" | "off"]
   | ["error" | "off", Record<string, unknown>];
 
@@ -158,7 +158,7 @@ const ReportSchema = z.object({
   number_of_files: z.number().int().nonnegative(),
   number_of_rules: z.number().int().nonnegative(),
 });
-export type ProbeReport = z.infer<typeof ReportSchema>;
+type ProbeReport = z.infer<typeof ReportSchema>;
 
 /**
  * Message formats by diagnostic code. `max-lines` carries its maximum in
@@ -199,7 +199,7 @@ const MESSAGE_PATTERNS = new Map<string, { rule: string; pattern: RegExp }>([
   ],
 ]);
 
-export type Offender = {
+type Offender = {
   rule: string;
   file: string;
   name: string | undefined;
@@ -380,13 +380,12 @@ export async function measureCaps(
   return buildCapValues(offenders);
 }
 
-/** The file universe: every path `git ls-files` lists. */
+/** The file universe: every tracked path, and every new one git would add. */
 export async function trackedFiles(repoRoot: string): Promise<Set<string>> {
-  const result = await run(["git", "ls-files", "-z"], {
-    cwd: repoRoot,
-    capture: true,
-    echoCapturedStdout: false,
-  });
+  const result = await run(
+    ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+    { cwd: repoRoot, capture: true, echoCapturedStdout: false },
+  );
   return new Set(result.stdout.split("\0").filter((file) => file !== ""));
 }
 

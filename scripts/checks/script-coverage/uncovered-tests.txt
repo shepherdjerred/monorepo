@@ -58,8 +58,6 @@ scripts/ci/image-refresh/image-scan-inventory.test.ts: loads packages/s3-signed-
 scripts/ci/merge-guard/measure-merge-guard-impact.test.ts: loads scripts/ci/merge-guard/measure-merge-guard-impact.ts, which is 67% covered
 scripts/ci/publish-delivery.test.ts: loads packages/delivery/src/shared/client.ts, which is 12% covered
 scripts/ci/reconcile-delivery-catalog.test.ts: loads packages/delivery/src/shared/model/recipe-view.ts, which is 0% covered
-scripts/ci/repo-shards.test.ts: loads scripts/ci/root-check-inputs.ts, which is 81% covered
-scripts/ci/root-check-inputs.test.ts: loads scripts/ci/root-check-inputs.ts, which is 81% covered
 scripts/ci/root-library-inputs.test.ts: starts turbo child processes and loads no measured source
 scripts/ci/run-shard-check.test.ts: loads scripts/ci/run-shard-check.ts, which is 66% covered
 scripts/ci/storm-theme-inputs.test.ts: starts turbo child processes and loads no measured source

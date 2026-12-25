@@ -1701,7 +1701,7 @@
     "packages/toolkit/src/lib/git-spice/branch-create.ts": 488,
     "packages/toolkit/src/lib/git-spice/github-proxy.ts": 499,
     "packages/toolkit/src/lib/git-spice/merge.ts": 499,
-    "packages/toolkit/src/lib/git-spice/submit.ts": 499,
+    "packages/toolkit/src/lib/git-spice/submit.ts": 483,
     "packages/toolkit/src/lib/incidents/wait.ts": 478,
     "packages/toolkit/src/lib/screenshot/dev-server.ts": 473,
     "packages/toolkit/src/lib/tend/artifacts.ts": 462,

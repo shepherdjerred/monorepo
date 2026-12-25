@@ -1,0 +1,224 @@
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  readdir,
+  rm,
+  writeFile,
+} from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { applyHermeticGitEnv, createTempGitRepo } from "../test-git.ts";
+import type { TempGitRepo } from "../test-git.ts";
+import { VERIFY_TASKS } from "../../verify-tasks.ts";
+import { main, ROOT_GATES } from "./gates.ts";
+import { failedTasks } from "./turbo.ts";
+
+let repo: TempGitRepo;
+let origin: string;
+let cacheRoot: string;
+let restoreEnv: () => void;
+
+async function put(file: string, text: string): Promise<void> {
+  const target = path.join(repo.directory, file);
+  await mkdir(path.dirname(target), { recursive: true });
+  await writeFile(target, text);
+}
+
+async function commit(message: string): Promise<void> {
+  await repo.git(["add", "--all"]);
+  await repo.git(["commit", "--quiet", "-m", message]);
+}
+
+beforeEach(async () => {
+  repo = await createTempGitRepo("gates-repo-");
+  restoreEnv = applyHermeticGitEnv(repo.directory);
+  origin = await mkdtemp(path.join(tmpdir(), "gates-origin-"));
+  cacheRoot = await mkdtemp(path.join(tmpdir(), "gates-cache-"));
+  await repo.git(["init", "--quiet", "--bare", origin]);
+  await repo.git(["remote", "add", "origin", origin]);
+  await put("package.json", JSON.stringify({ workspaces: ["packages/a"] }));
+  await put(
+    "packages/a/package.json",
+    JSON.stringify({ name: "a", scripts: { lint: "true" } }),
+  );
+  await commit("base");
+  await repo.git(["push", "--quiet", "origin", "main"]);
+  await repo.git(["switch", "--quiet", "-c", "feature"]);
+});
+
+afterEach(async () => {
+  restoreEnv();
+  await repo.cleanup();
+  await rm(origin, { recursive: true, force: true });
+  await rm(cacheRoot, { recursive: true, force: true });
+});
+
+type Seen = { files: string[]; tasks: readonly string[] };
+
+/** Runs the gates with `fails` deciding which tasks fail in each checkout. */
+async function gates(
+  fails: (tree: string) => string[],
+  args: readonly string[] = [],
+): Promise<{ code: number; seen: Seen[] }> {
+  const seen: Seen[] = [];
+  const code = await main(repo.directory, args, {
+    cacheRoot,
+    install: () => Promise.resolve(),
+    runTasks: async (tree, _base, tasks) => {
+      const present = await readdir(path.join(tree, "packages/a"));
+      const files = present.filter((file) => file.endsWith(".ts")).toSorted();
+      seen.push({ files, tasks });
+      return fails(tree).filter((task) => tasks.includes(task));
+    },
+  });
+  return { code, seen };
+}
+
+describe("main", () => {
+  test("judges uncommitted and untracked work merged with origin/main", async () => {
+    await put("packages/a/branch.ts", "export {};\n");
+    await commit("branch");
+    await repo.git(["switch", "--quiet", "main"]);
+    await put("packages/a/main.ts", "export {};\n");
+    await commit("main moves on");
+    await repo.git(["push", "--quiet", "origin", "main"]);
+    await repo.git(["switch", "--quiet", "feature"]);
+    await put("packages/a/new.ts", "export {};\n");
+
+    const { code, seen } = await gates(() => []);
+
+    expect(code).toBe(0);
+    expect(seen).toHaveLength(1);
+    expect(seen[0]?.files).toEqual(["branch.ts", "main.ts", "new.ts"]);
+    expect(seen[0]?.tasks).toContain("//#cap-ratchet");
+    expect(seen[0]?.tasks).toContain("a#lint");
+    // The author's index is left as it was.
+    expect(await repo.git(["diff", "--cached", "--name-only"])).toBe("");
+  });
+
+  test("--ref judges that commit, not the working tree", async () => {
+    await put("packages/a/new.ts", "export {};\n");
+
+    const { seen } = await gates(() => [], ["--ref", "feature"]);
+
+    expect(seen[0]?.files).toEqual([]);
+    expect(seen[0]?.tasks).not.toContain("a#lint");
+  });
+
+  test("blocks a failure main does not have", async () => {
+    await put("packages/a/branch.ts", "export {};\n");
+    let calls = 0;
+    const log = vi.spyOn(console, "log");
+
+    const { code, seen } = await gates(() => {
+      calls += 1;
+      return calls === 1 ? ["//#cap-ratchet"] : [];
+    });
+
+    expect(code).toBe(1);
+    expect(seen[1]?.tasks).toEqual(["//#cap-ratchet"]);
+    expect(log).toHaveBeenCalledWith(
+      expect.stringContaining("FAILED //#cap-ratchet\n  fix: bun run cap-"),
+    );
+    log.mockRestore();
+  });
+
+  test("lets through a failure origin/main shares, and reuses the checkout", async () => {
+    await put("packages/a/branch.ts", "export {};\n");
+
+    const { code, seen } = await gates(() => ["//#ruff"]);
+    const again = await gates(() => []);
+
+    expect(code).toBe(0);
+    expect(seen[1]?.files).toEqual([]);
+    expect(again.code).toBe(0);
+    expect(again.seen[0]?.files).toEqual(["branch.ts"]);
+  });
+
+  test("still judges a branch that conflicts with main", async () => {
+    await put("packages/a/main.ts", "export const value = 1;\n");
+    await commit("branch");
+    await repo.git(["switch", "--quiet", "main"]);
+    await put("packages/a/main.ts", "export const value = 2;\n");
+    await commit("main moves on");
+    await repo.git(["push", "--quiet", "origin", "main"]);
+    await repo.git(["switch", "--quiet", "feature"]);
+
+    const { code, seen } = await gates(() => ["//#ruff"]);
+
+    expect(code).toBe(1);
+    expect(seen).toHaveLength(1);
+  });
+
+  test("recovers a checkout that a killed run left locked", async () => {
+    await put("packages/a/branch.ts", "export {};\n");
+    await gates(() => []);
+    const lock = await repo.git(["worktree", "list", "--porcelain"]);
+    const tree = lock
+      .split("\n")
+      .find((line) => line.startsWith("worktree ") && line.endsWith("/tree"))
+      ?.slice("worktree ".length);
+    if (tree === undefined) throw new Error("no scratch checkout");
+    const gitDir = await readFile(path.join(tree, ".git"), "utf8");
+    await writeFile(
+      path.join(gitDir.replace("gitdir: ", "").trim(), "index.lock"),
+      "",
+    );
+
+    const { code, seen } = await gates(() => []);
+
+    expect(code).toBe(0);
+    expect(seen[0]?.files).toEqual(["branch.ts"]);
+  });
+
+  test("removes only the checkouts whose worktree is gone", async () => {
+    for (const [name, source] of [
+      ["gone", path.join(cacheRoot, "no-such-worktree")],
+      ["kept", repo.directory],
+    ] as const) {
+      await mkdir(path.join(cacheRoot, name));
+      await writeFile(path.join(cacheRoot, name, "source.txt"), source);
+    }
+    await mkdir(path.join(cacheRoot, "unrelated"));
+
+    await gates(() => []);
+
+    const left = await readdir(cacheRoot);
+    expect(left).toEqual(expect.arrayContaining(["kept", "unrelated"]));
+    expect(left).not.toContain("gone");
+  });
+
+  test("rejects arguments it does not know", async () => {
+    const { code } = await gates(() => [], ["--skip"]);
+    expect(code).toBe(2);
+  });
+});
+
+describe("failedTasks", () => {
+  test("counts a requested task that never ran and a broken dependency", () => {
+    const summary = {
+      tasks: [
+        { taskId: "//#ruff", execution: { exitCode: 0 } },
+        { taskId: "a#build", execution: { exitCode: 1 } },
+        { taskId: "a#lint" },
+        { taskId: "b#lint", execution: { exitCode: null } },
+      ],
+    };
+    expect(failedTasks(["//#ruff", "a#lint", "b#lint"], summary)).toEqual([
+      "a#build",
+      "a#lint",
+      "b#lint",
+    ]);
+  });
+});
+
+describe("catalog", () => {
+  test("every gate is one CI runs", () => {
+    const verify = new Set<string>(VERIFY_TASKS);
+    expect([...ROOT_GATES.keys()].filter((task) => !verify.has(task))).toEqual(
+      [],
+    );
+  });
+});

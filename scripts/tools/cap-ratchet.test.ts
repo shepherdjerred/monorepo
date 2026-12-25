@@ -19,6 +19,7 @@ import {
   measureCaps,
   parseDiagnostic,
   runProbe,
+  trackedFiles,
   type Diagnostic,
 } from "./cap-ratchet.ts";
 import { resolveChangeScope } from "./change-scope.ts";
@@ -511,7 +512,7 @@ describe("resolveChangeScope", () => {
     });
   }
 
-  test("committed, staged, unstaged and renamed files are all changed", async () => {
+  test("committed, staged, unstaged, renamed and new files are all changed", async () => {
     const base = git(repo, ["rev-parse", "HEAD"]);
     git(repo, ["update-ref", "refs/remotes/origin/main", base]);
     git(repo, ["switch", "--quiet", "-c", "feature"]);
@@ -522,16 +523,22 @@ describe("resolveChangeScope", () => {
     await put("c.ts", "export const c = 1;\n");
     git(repo, ["add", "c.ts"]);
     await put("untracked.ts", "export const u = 1;\n");
+    await put(".gitignore", "ignored.ts\n");
+    await put("ignored.ts", "export const i = 1;\n");
 
     const scope = await scopeFor({});
     expect(scope.base).toBe(base);
     expect([...scope.groups].sort()).toEqual([
+      ".gitignore",
       "a.ts",
       "b.ts",
       "c.ts",
       "d.ts",
       "e.ts",
+      "untracked.ts",
     ]);
+    expect([...(await trackedFiles(repo))]).toContain("untracked.ts");
+    expect([...(await trackedFiles(repo))]).not.toContain("ignored.ts");
     expect(scope.baseBaseline).toBeUndefined();
   });
 

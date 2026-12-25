@@ -872,16 +872,16 @@
     "packages/toolkit": {
       "mode": "frozen",
       "baseline": {
-        "sourceLines": 104102,
-        "modules": 510,
-        "transitivePairs": 7774,
-        "edgesPerModule": 2.94,
-        "exports": 2748,
+        "sourceLines": 104196,
+        "modules": 511,
+        "transitivePairs": 7796,
+        "edgesPerModule": 2.93,
+        "exports": 2752,
         "entryPoints": 1,
         "versionedIds": 2,
         "workspaceDeps": 24
       },
-      "reason": "Merge Train failure triage and the unattended incident sweep are new behaviours, each a library module with its own command or caller, on top of the CI scorecard modules."
+      "reason": "Merge Train failure triage and the unattended incident sweep are new behaviours, each a library module with its own command or caller, on top of the CI scorecard modules. Submit also gained the push gates, one module it calls before pushing."
     },
     "packages/tracker": {
       "mode": "growing",
