@@ -1,4 +1,11 @@
+import { setTimeout } from "node:timers/promises";
 import type { MediaAutomationContext } from "#automation/context.ts";
+import {
+  ProviderAdmissionDeferred,
+  ProviderIdSchema,
+  type ProviderRegistry,
+} from "#automation/providers.ts";
+import type { ProviderCandidate } from "#integrations/providers.ts";
 import type {
   LinkCheckNetworkActivities,
   LinkFailure,
@@ -11,6 +18,32 @@ const PAUSED_ON_PURPOSE = new Set(["media-plex-presentation"]);
 /** Any working tracker has plenty of these. */
 const FAMILIAR = { query: "The Office", kind: "tv" } as const;
 const HANDOVER_RECENT_MS = 3_600_000;
+/** Longer than one search may hold a tracker. */
+const TRACKER_TURN_MS = 330_000;
+
+/** Media spaces its own calls to a tracker. Waiting for a turn is not a fault. */
+async function searchInTurn(
+  providers: ProviderRegistry,
+  id: string,
+): Promise<ProviderCandidate[]> {
+  const deadline = Date.now() + TRACKER_TURN_MS;
+  for (;;) {
+    try {
+      return await providers.withProvider(
+        id,
+        (client) => client.search(FAMILIAR),
+        { deferLocalPacing: true },
+      );
+    } catch (error) {
+      if (!(error instanceof ProviderAdmissionDeferred)) throw error;
+      if (error.retryAt.getTime() > deadline)
+        throw new Error(`No turn before ${error.retryAt.toISOString()}`, {
+          cause: error,
+        });
+      await setTimeout(Math.max(0, error.retryAt.getTime() - Date.now()));
+    }
+  }
+}
 
 export async function checkLinks(
   links: Readonly<Record<string, () => Promise<void>>>,
@@ -44,7 +77,8 @@ export function createLinkCheckFacet(
   return {
     async checkMediaNetworkLinks() {
       const providers = await context.db.mediaProvider.findMany({
-        where: { enabled: true },
+        // Subtitle sites share this table but cannot search for releases.
+        where: { enabled: true, id: { in: ProviderIdSchema.options } },
         select: { id: true },
         orderBy: { id: "asc" },
       });
@@ -58,9 +92,7 @@ export function createLinkCheckFacet(
           providers.map(({ id }) => [
             `tracker ${id}`,
             async () => {
-              const found = await context.providers.withProvider(id, (client) =>
-                client.search(FAMILIAR),
-              );
+              const found = await searchInTurn(context.providers, id);
               if (found.length === 0)
                 throw new Error("A search for a familiar title found nothing");
             },

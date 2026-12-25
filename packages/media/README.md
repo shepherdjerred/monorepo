@@ -2852,7 +2852,8 @@ sweep sends them, so a notice can come up to six hours after the day is over.
 The `media-link-check` schedule runs `checkMediaLinksWorkflow` once a day. It
 downloads nothing and checks that:
 
-- downloads are switched on, and every enabled tracker finds a familiar title;
+- downloads are switched on, and every enabled tracker finds a familiar title
+  (it waits up to five and a half minutes for its turn, because Media spaces its own calls);
 - qBittorrent and Plex answer;
 - both library folders can be written to;
 - no Media schedule is paused, except `media-plex-presentation`;
