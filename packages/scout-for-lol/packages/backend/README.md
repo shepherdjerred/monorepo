@@ -2851,6 +2851,11 @@ tick, the target also on every Riot admission.
   - Every publish checks that the build it was made from is still live
     (`replaceBuild`) and fails otherwise, so a job cannot overwrite a build
     that another process, such as `compact-report-lake.ts`, published meanwhile.
+    In a live pod, a rebuild by hand with `compact:report-lake` takes 40 minutes
+    or more while folds publish every 15, so it is almost always refused at the
+    end: pause the `report-lake-fold` Schedule first, or start
+    `scoutReportLakeWorkflow` with `kind: "rebuild"` through Temporal instead. A
+    fold by hand during the nightly rebuild makes that rebuild start over.
   - The job holds the only `lake` slot for up to 115 minutes. Queued lake
     Activities start late afterwards, so
     `ScoutTemporalBackgroundScheduleToStartHigh` (p95 wait over 60 seconds for
