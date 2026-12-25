@@ -15,9 +15,10 @@ Every `GET /:short` and `GET /:short/*` request evaluates five deterministic tie
 5. **Parameterized Shortcut (`shortcut`)**:
    - `gh` / `gh/<rest>` -> `https://github.com/shepherdjerred/[<rest>]`
    - `mono` / `mono/<rest>` -> `https://github.com/shepherdjerred/monorepo[/<rest>]`
-   - `pr` / `pr/<num>` -> `https://github.com/shepherdjerred/monorepo/pulls` or `/pull/<num>`
+   - `pr` / `pr/<num>` | `pr-<num>` -> `https://github.com/shepherdjerred/monorepo/pulls` or `/pull/<num>`
    - `commit/<sha>` -> `https://github.com/shepherdjerred/monorepo/commit/<sha>`
    - `ai/<num>` | `ai-<num>`, `sj/<num>` | `sj-<num>`, `fm/<num>` | `fm-<num>` -> Tracker issues and forum threads.
+   - `inc-<num>`, `sec-<num>`, `mb-<num>`, `mt-<num>` -> Hub incidents, security findings (by search) and the merge queue. Together with the hyphenated forms above, these are the typed references in `@shepherdjerred/ops-model/entity-refs.ts`, in either case.
 
 Tiers 1–4 forward any request subpath and merge query parameters onto the destination URL. Tiers 2–5 are gated together by the `golink-dynamic-aliases-enabled` feature flag.
 
