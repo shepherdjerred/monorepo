@@ -4,6 +4,7 @@ import type {
 } from "@shepherdjerred/ops-model/merge-train.ts";
 import { z } from "zod";
 import { boundedLogs } from "#lib/ci/native-logs.ts";
+import type { TrainFailedStep } from "./train-failure.ts";
 import { sanitizeText } from "#lib/ci/redaction.ts";
 import { isFailure } from "#lib/ci/status.ts";
 import { pullPath, type GitHubRead } from "#lib/git-spice/merge-stack.ts";
@@ -16,6 +17,7 @@ import {
 const MAX_EXCERPT_CHARS = 400;
 const MAX_EXCERPT_LINES = 3;
 const STEP_SUMMARY_TIMEOUT_MS = 8000;
+const FAILED_LOGS_TIMEOUT_MS = 30_000;
 const PR_FILES_PER_PAGE = 100;
 const MAX_PR_FILES_PAGES = 3;
 
@@ -114,7 +116,7 @@ export function shouldDeferEarlyFailureForDisjointLane(
   );
 }
 
-async function readPrChangedFiles(
+export async function readPrChangedFiles(
   pr: number,
   read: GitHubRead,
 ): Promise<string[] | null> {
@@ -319,6 +321,51 @@ export async function fetchFailingStepSummary(
       return extractFailureExcerpt(fallbackError, { secrets: [config.token] });
     }
     return null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Full logs of every failed step, for the failure classifier. Null when any of
+ * them is missing, because a verdict on part of the evidence could be wrong.
+ */
+export async function fetchFailedStepLogs(
+  pipeline: WoodpeckerPipeline,
+  config: WoodpeckerConfig,
+): Promise<TrainFailedStep[] | null> {
+  if (config.token === "") return null;
+  const failed = pipeline.workflows.filter(
+    (workflow) =>
+      workflow.name !== "ci-complete" &&
+      (workflow.state === "failure" || workflow.state === "error"),
+  );
+  const steps = failed.map((workflow) =>
+    (workflow.children ?? []).filter(
+      (child) =>
+        (child.state === "failure" || child.state === "error") &&
+        child.type !== "service",
+    ),
+  );
+  if (failed.length === 0 || steps.some((found) => found.length === 0)) {
+    return null;
+  }
+  const signal = AbortSignal.timeout(FAILED_LOGS_TIMEOUT_MS);
+  try {
+    return await Promise.all(
+      steps.flat().map(async (step) => {
+        const lines = await boundedLogs(
+          `/api/repos/${String(config.repoId)}/logs/${String(pipeline.number)}/${String(step.id)}`,
+          config,
+          signal,
+        );
+        return {
+          name: step.name,
+          exitCode: step.exit_code,
+          log: sanitizeText(lines.join("\n"), [config.token]),
+        };
+      }),
+    );
   } catch {
     return null;
   }

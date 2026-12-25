@@ -15,6 +15,7 @@ import {
   enrichSingleBatchFailureReason,
   shouldDeferEarlyFailureForDisjointLane,
 } from "./train-diagnostics.ts";
+import { triageFailedTrain, type TrainTriageIO } from "./train-triage.ts";
 import {
   pipelineCiWindow,
   resolveFailedTrainPipeline,
@@ -37,6 +38,7 @@ export type TrainLandIO = TrainGitApi & {
   ) => Promise<{ pipeline: WoodpeckerPipeline; url: string } | null>;
   cancelTrainPipeline?: (branch: string, sha: string) => Promise<void>;
   failingStepSummary?: (pipeline: WoodpeckerPipeline) => Promise<string | null>;
+  failedStepLogs?: TrainTriageIO["failedStepLogs"];
   sleep?: (ms: number) => Promise<void>;
 };
 
@@ -90,13 +92,6 @@ async function handleRunningTrainPipeline(
       pipelineUrl: url,
     };
   }
-  if (shouldDeferEarlyFailureForDisjointLane(work, pipeline, earlyFailures)) {
-    return {
-      kind: "pending",
-      reason: `Waiting for verify to settle before evaluating disjoint-lane retry (#${String(pipeline.number)})`,
-      pipelineUrl: url,
-    };
-  }
   const main = await io.mainStatus();
   if (main.state === "red" && work.incidentId === undefined) {
     return {
@@ -106,20 +101,30 @@ async function handleRunningTrainPipeline(
       pipelineUrl: url,
     };
   }
-  if (work.branchName !== null && work.trainSha !== null) {
-    try {
-      await io.cancelTrainPipeline?.(work.branchName, work.trainSha);
-    } catch {
-      // Best-effort cancellation; bisection proceeds even if Woodpecker stop fails.
-    }
+  const triage = await triageFailedTrain(work, pipeline, io);
+  if (triage.kind === "retry") {
+    await cleanupStaleTrain(work, io);
+    return {
+      kind: "stale-base",
+      newBaseSha: work.baseSha,
+      flakeRetry: true,
+      reason: triage.reason,
+    };
   }
-  await bestEffortDeleteTrainBranch(work, io);
+  if (shouldDeferEarlyFailureForDisjointLane(work, pipeline, earlyFailures)) {
+    return {
+      kind: "pending",
+      reason: `Waiting for verify to settle before evaluating disjoint-lane retry (#${String(pipeline.number)})`,
+      pipelineUrl: url,
+    };
+  }
+  await cleanupStaleTrain(work, io);
   const baseReason = `Merge Train CI #${String(pipeline.number)} failed early (${earlyFailures.join(", ")})`;
   return {
     kind: "ci-failed",
     reason: await enrichSingleBatchFailureReason(
       work,
-      baseReason,
+      `${baseReason}${triage.note}`,
       pipeline,
       io.failingStepSummary,
     ),
@@ -176,6 +181,7 @@ export async function verifyTrain(
     cleanupStale: () => cleanupStaleTrain(work, io),
     deleteTrainBranch: () => bestEffortDeleteTrainBranch(work, io),
     failingStepSummary: io.failingStepSummary,
+    failedStepLogs: io.failedStepLogs,
   });
 }
 
